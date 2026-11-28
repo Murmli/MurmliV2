@@ -88,6 +88,17 @@ void main() {
           ),
         );
     await database
+        .into(database.accountSettings)
+        .insert(
+          AccountSettingsCompanion.insert(
+            scopeId: 'personal',
+            language: const Value('german'),
+          ),
+        );
+    await database
+        .into(database.accountSettingsReconciliations)
+        .insert(const AccountSettingsReconciliationsCompanion(id: Value(1)));
+    await database
         .into(database.syncMembers)
         .insert(
           SyncMembersCompanion.insert(

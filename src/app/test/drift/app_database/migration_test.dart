@@ -11,6 +11,7 @@ import 'generated/schema_v1.dart' as v1;
 import 'generated/schema_v2.dart' as v2;
 import 'generated/schema_v3.dart' as v3;
 import 'generated/schema_v4.dart' as v4;
+import 'generated/schema_v5.dart' as v5;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -214,6 +215,58 @@ void main() {
         );
         expect(await newDb.select(newDb.syncCommands).get(), [
           v4.SyncCommandsData.fromJson(oldCommand.toJson()),
+        ]);
+      },
+    );
+  });
+
+  test('migration from v4 to v5 adds empty account settings, keeps the queue '
+      'and waits for a new first sync', () async {
+    const oldState = v4.SyncStatesData(
+      id: 1,
+      accountId: 'account',
+      deviceId: 'device',
+      token: 'token',
+      clockOffsetMilliseconds: 0,
+      localStateGeneration: 2,
+      firstSyncCompleted: 1,
+    );
+    const oldCommand = v4.SyncCommandsData(
+      sequence: 1,
+      id: 'command',
+      kind: 'setFields',
+      scopeId: 'list',
+      dataType: 'shoppingListItem',
+      recordId: 'item',
+      fields: '{"checked":true}',
+      time: 3,
+      failedAttempts: 0,
+    );
+
+    await verifier.testWithDataIntegrity(
+      oldVersion: 4,
+      newVersion: 5,
+      createOld: v4.DatabaseAtV4.new,
+      createNew: v5.DatabaseAtV5.new,
+      openTestedDatabase: AppDatabase.new,
+      createItems: (batch, oldDb) {
+        batch
+          ..insert(oldDb.syncStates, oldState)
+          ..insert(oldDb.syncCommands, oldCommand);
+      },
+      validateItems: (newDb) async {
+        expect(await newDb.select(newDb.accountSettings).get(), isEmpty);
+        expect(
+          await newDb.select(newDb.accountSettingsReconciliations).get(),
+          isEmpty,
+        );
+        final state = await newDb.select(newDb.syncStates).getSingle();
+        expect(
+          (state.accountId, state.deviceId, state.firstSyncCompleted),
+          ('account', 'device', 0),
+        );
+        expect(await newDb.select(newDb.syncCommands).get(), [
+          v5.SyncCommandsData.fromJson(oldCommand.toJson()),
         ]);
       },
     );

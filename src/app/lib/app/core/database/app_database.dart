@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import 'app_database.steps.dart';
+import 'tables/account_settings_tables.dart';
 import 'tables/shopping_list_tables.dart';
 import 'tables/sync_tables.dart';
 
@@ -17,13 +18,15 @@ part 'app_database.g.dart';
     SyncScopes,
     SyncMembers,
     SyncNotices,
+    AccountSettings,
+    AccountSettingsReconciliations,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -61,6 +64,16 @@ class AppDatabase extends _$AppDatabase {
         from3To4: (migrator, schema) => transaction(() async {
           await migrator.deleteTable('shopping_category_positions');
           await migrator.createTable(schema.shoppingCategoryOrders);
+        }),
+        // The merge of the device settings into the account waits for the
+        // first full state with the new data type, or its create could
+        // overwrite values other devices already wrote.
+        from4To5: (migrator, schema) => transaction(() async {
+          await migrator.createTable(schema.accountSettings);
+          await migrator.createTable(schema.accountSettingsReconciliations);
+          await customStatement(
+            'UPDATE sync_states SET first_sync_completed = 0',
+          );
         }),
       ),
     );

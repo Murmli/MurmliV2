@@ -3,7 +3,7 @@ import 'package:drift/drift.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/sync/sync_command_kind.dart';
 import '../../../core/sync/sync_data_type.dart';
-import 'sync_field_reading.dart';
+import '../../../core/sync/sync_field_reading.dart';
 
 const _maxNameLength = 100;
 
