@@ -61,11 +61,7 @@ class DriftShoppingListRepository implements ShoppingListRepository {
             ),
           ])
           ..addColumns([openItemCount, isOwned])
-          ..groupBy([_lists.id])
-          ..orderBy([
-            OrderingTerm.asc(_lists.name),
-            OrderingTerm.asc(_lists.id),
-          ]);
+          ..groupBy([_lists.id]);
     return query.watch().map(
       (rows) => [
         for (final row in rows)
@@ -75,8 +71,23 @@ class DriftShoppingListRepository implements ShoppingListRepository {
             openItemCount: row.read(openItemCount)!,
             isOwned: row.read(isOwned)!,
           ),
-      ],
+      ]..sort(_byNameIgnoringCase),
     );
+  }
+
+  // Sorted in Dart because SQLite's lower() and NOCASE fold only ASCII.
+  static int _byNameIgnoringCase(
+    ShoppingListSummary first,
+    ShoppingListSummary second,
+  ) {
+    final byFoldedName = first.name.toLowerCase().compareTo(
+      second.name.toLowerCase(),
+    );
+    if (byFoldedName != 0) {
+      return byFoldedName;
+    }
+    final byName = first.name.compareTo(second.name);
+    return byName != 0 ? byName : first.id.compareTo(second.id);
   }
 
   @override

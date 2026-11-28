@@ -250,6 +250,28 @@ void main() {
     },
   );
 
+  test(
+    'watchLists orders the lists by name ignoring case, also for umlauts',
+    () async {
+      const zooListId = '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
+      const upperUmlautListId = '1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e';
+      const lowerUmlautListId = '2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f';
+      await harness.completeFirstRound(
+        scopes: [
+          _listBlock(listId: zooListId, name: 'Zoo'),
+          _listBlock(name: 'einkauf'),
+          _listBlock(listId: lowerUmlautListId, name: 'ärger'),
+          _listBlock(listId: upperUmlautListId, name: 'Ärger'),
+        ],
+      );
+
+      expect(
+        [for (final list in await repository.watchLists().first) list.name],
+        ['einkauf', 'Zoo', 'Ärger', 'ärger'],
+      );
+    },
+  );
+
   test('watchLists marks a list the account is only a member of as not '
       'owned', () async {
     await harness.completeFirstRound(scopes: [_listBlock(ownRole: 'member')]);
