@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart';
 
 import '../../../../i18n/strings.g.dart';
 import '../../../core/database/app_database.dart';
@@ -11,11 +12,13 @@ import '../models/measurement_unit.dart';
 import '../models/recipe_share.dart';
 import '../models/shopping_list.dart';
 import '../models/shopping_list_item.dart';
+import '../sync/shopping_category_order_data_type.dart';
 import '../sync/shopping_list_item_data_type.dart';
 import 'shopping_list_repository.dart';
 
 const _maxItemsPerList = 1000;
 const _itemType = ShoppingListItemDataType();
+const _categoryOrderType = ShoppingCategoryOrderDataType();
 
 class DriftShoppingListRepository implements ShoppingListRepository {
   DriftShoppingListRepository(this._database, this._syncCore);
@@ -27,8 +30,8 @@ class DriftShoppingListRepository implements ShoppingListRepository {
   $ShoppingListItemsTable get _items => _database.shoppingListItems;
   $ShoppingListItemRecipesTable get _recipes =>
       _database.shoppingListItemRecipes;
-  $ShoppingCategoryPositionsTable get _categoryPositions =>
-      _database.shoppingCategoryPositions;
+  $ShoppingCategoryOrdersTable get _categoryOrders =>
+      _database.shoppingCategoryOrders;
 
   @override
   Stream<ShoppingList?> watchList() =>
@@ -117,21 +120,25 @@ class DriftShoppingListRepository implements ShoppingListRepository {
   };
 
   @override
-  Stream<List<MarketCategory>> watchCategoryOrder() {
-    final query = _database.select(_categoryPositions)
-      ..orderBy([(position) => OrderingTerm.asc(position.position)]);
-    return query.watch().map((positions) {
-      final storedCategories = {
-        for (final position in positions)
-          ?MarketCategory.fromKey(position.category),
-      };
-      return [
-        ...storedCategories,
-        ...MarketCategory.values.where(
-          (category) => !storedCategories.contains(category),
-        ),
-      ];
-    });
+  Stream<List<MarketCategory>> watchCategoryOrder() =>
+      (_database.select(_categoryOrders)..limit(1)).watchSingleOrNull().map(
+        (row) => _categoryOrderOf(row?.categories ?? const []),
+      );
+
+  // A category the stored order does not name, such as a new one, goes
+  // directly after the category that precedes it in the default order.
+  List<MarketCategory> _categoryOrderOf(List<String> storedKeys) {
+    final order = {for (final key in storedKeys) ?MarketCategory.fromKey(key)}
+        .toList();
+    for (final (index, category) in MarketCategory.values.indexed) {
+      if (!order.contains(category)) {
+        order.insert(
+          index == 0 ? 0 : order.indexOf(MarketCategory.values[index - 1]) + 1,
+          category,
+        );
+      }
+    }
+    return order;
   }
 
   @override
@@ -215,22 +222,78 @@ class DriftShoppingListRepository implements ShoppingListRepository {
 
   @override
   Future<void> setCategoryOrder(List<MarketCategory> categories) =>
-      _database.transaction(() async {
-        await _database.delete(_categoryPositions).go();
-        await _database.batch(
-          (batch) => batch.insertAll(_categoryPositions, [
-            for (final (index, category) in categories.indexed)
-              ShoppingCategoryPositionsCompanion.insert(
-                category: category.key,
-                position: index,
-              ),
-          ]),
+      _write((transaction) async {
+        final storedKeys = await _storedCategoryKeys(transaction);
+        await _writeCategoryOrder(
+          transaction,
+          storedKeys,
+          _withUnknownKeys(categories, storedKeys ?? const []),
         );
       });
 
+  // The default order is an empty list, the record itself is never deleted.
   @override
-  Future<void> resetCategoryOrder() =>
-      _database.transaction(() => _database.delete(_categoryPositions).go());
+  Future<void> resetCategoryOrder() => _write(
+    (transaction) async => _writeCategoryOrder(
+      transaction,
+      await _storedCategoryKeys(transaction),
+      const [],
+    ),
+  );
+
+  Future<List<String>?> _storedCategoryKeys(
+    SyncWriteTransaction transaction,
+  ) async {
+    final row =
+        await (_database.select(_categoryOrders)..where(
+              (order) => order.scopeId.equals(transaction.personalScopeId),
+            ))
+            .getSingleOrNull();
+    return row?.categories;
+  }
+
+  // Keys of categories this version does not know go back directly after the
+  // key they followed in the stored order, so they survive a reorder.
+  List<String> _withUnknownKeys(
+    List<MarketCategory> categories,
+    List<String> storedKeys,
+  ) {
+    final keys = [for (final category in categories) category.key];
+    String? previousKey;
+    for (final key in storedKeys) {
+      if (MarketCategory.fromKey(key) == null && !keys.contains(key)) {
+        keys.insert(
+          previousKey == null ? 0 : keys.indexOf(previousKey) + 1,
+          key,
+        );
+      }
+      previousKey = key;
+    }
+    return keys;
+  }
+
+  Future<void> _writeCategoryOrder(
+    SyncWriteTransaction transaction,
+    List<String>? storedKeys,
+    List<String> keys,
+  ) async {
+    final scopeId = transaction.personalScopeId;
+    if (storedKeys == null) {
+      await transaction.create(
+        dataType: _categoryOrderType,
+        scopeId: scopeId,
+        recordId: scopeId,
+        fields: {'categories': keys},
+      );
+    } else if (!listEquals(storedKeys, keys)) {
+      await transaction.setFields(
+        dataType: _categoryOrderType,
+        scopeId: scopeId,
+        recordId: scopeId,
+        fields: {'categories': keys},
+      );
+    }
+  }
 
   @override
   Future<void> deleteCheckedItems(String listId) => _write((transaction) async {

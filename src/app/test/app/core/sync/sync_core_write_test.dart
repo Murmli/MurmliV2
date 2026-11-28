@@ -45,6 +45,31 @@ void main() {
     expect(await harness.core.watchFirstSyncCompleted().first, isFalse);
   });
 
+  test('personalScopeId after the first completed round is the id of the '
+      'personal scope', () async {
+    await harness.completeFirstRound();
+
+    expect(
+      await harness.core.write(
+        (transaction) async => transaction.personalScopeId,
+      ),
+      personalScopeId,
+    );
+  });
+
+  test('personalScopeId after a first round without the personal scope throws '
+      'SyncNotReadyException', () async {
+    harness.server.answer(
+      (_) => harness.response(token: firstToken, coversAllScopes: true),
+    );
+    await harness.core.runRound();
+
+    await expectLater(
+      harness.core.write((transaction) async => transaction.personalScopeId),
+      throwsA(isA<SyncNotReadyException>()),
+    );
+  });
+
   group('write after the first completed round', () {
     setUp(() async {
       await harness.completeFirstRound(

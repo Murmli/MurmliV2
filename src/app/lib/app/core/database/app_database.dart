@@ -11,7 +11,7 @@ part 'app_database.g.dart';
     ShoppingLists,
     ShoppingListItems,
     ShoppingListItemRecipes,
-    ShoppingCategoryPositions,
+    ShoppingCategoryOrders,
     SyncCommands,
     SyncStates,
     SyncScopes,
@@ -23,7 +23,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -58,6 +58,10 @@ class AppDatabase extends _$AppDatabase {
             schema.shoppingListItems.changedBy,
           ),
         ),
+        from3To4: (migrator, schema) => transaction(() async {
+          await migrator.deleteTable('shopping_category_positions');
+          await migrator.createTable(schema.shoppingCategoryOrders);
+        }),
       ),
     );
     final foreignKeyViolations = await customSelect('PRAGMA foreign_key_check')

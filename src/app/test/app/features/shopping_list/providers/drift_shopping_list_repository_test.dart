@@ -11,12 +11,30 @@ import 'package:app/app/features/shopping_list/models/recipe_share.dart';
 import 'package:app/app/features/shopping_list/models/shopping_list.dart';
 import 'package:app/app/features/shopping_list/models/shopping_list_item.dart';
 import 'package:app/app/features/shopping_list/providers/shopping_list_repository.dart';
+import 'package:app/app/features/shopping_list/sync/shopping_category_order_data_type.dart';
 import 'package:app/app/features/shopping_list/sync/shopping_list_data_type.dart';
 import 'package:app/app/features/shopping_list/sync/shopping_list_item_data_type.dart';
 
 import '../../../core/sync/sync_test_setup.dart';
 
 const _listId = '6f1c2a3b-4d5e-4f60-8a71-b2c3d4e5f607';
+final _frozenFirst = [
+  MarketCategory.frozen,
+  ...MarketCategory.values.where(
+    (category) => category != MarketCategory.frozen,
+  ),
+];
+final _beveragesFirst = [
+  MarketCategory.beverages,
+  ...MarketCategory.values.where(
+    (category) => category != MarketCategory.beverages,
+  ),
+];
+
+List<String> _keysOf(Iterable<MarketCategory> categories) => [
+  for (final category in categories) category.key,
+];
+
 const _goulash = RecipeShare(
   recipeId: 'goulash',
   recipeTitle: 'Gulasch',
@@ -53,6 +71,12 @@ Map<String, Object?> _itemRecord(
   },
 };
 
+Map<String, Object?> _categoryOrderRecord(List<String> categories) => {
+  'dataType': 'shoppingCategoryOrder',
+  'id': personalScopeId,
+  'fields': {'categories': categories},
+};
+
 Map<String, Object?> _listBlock({
   String listId = _listId,
   String name = '',
@@ -74,7 +98,11 @@ void main() {
 
   setUp(() async {
     harness = await SyncTestHarness.start(
-      dataTypes: const [ShoppingListDataType(), ShoppingListItemDataType()],
+      dataTypes: const [
+        ShoppingListDataType(),
+        ShoppingListItemDataType(),
+        ShoppingCategoryOrderDataType(),
+      ],
     );
     harness.now = creationTime;
     database = harness.database;
@@ -159,6 +187,17 @@ void main() {
     );
 
     expect((await latestList())?.name, 'Drogerie');
+  });
+
+  test('setCategoryOrder before the first completed sync throws '
+      'SyncNotReadyException and the default order stays', () async {
+    await expectLater(
+      repository.setCategoryOrder(_frozenFirst),
+      throwsA(isA<SyncNotReadyException>()),
+    );
+
+    expect(await harness.readCommands(), isEmpty);
+    expect(await repository.watchCategoryOrder().first, MarketCategory.values);
   });
 
   test('a write before the first completed sync throws SyncNotReadyException '
@@ -516,8 +555,13 @@ void main() {
         'order', () async {
       final milkId = await addItem('Milch');
       final breadId = await addItem('Brot');
+      await repository.setCategoryOrder([
+        MarketCategory.frozen,
+        ...MarketCategory.values.where(
+          (category) => category != MarketCategory.frozen,
+        ),
+      ]);
       await harness.database.delete(database.syncCommands).go();
-      await repository.setCategoryOrder([MarketCategory.frozen]);
 
       await repository.deleteAllItems(_listId);
 
@@ -543,38 +587,120 @@ void main() {
       );
     });
 
-    test('setCategoryOrder emits the stored categories first and the missing '
-        'ones after them in the default order and queues nothing', () async {
-      await repository.setCategoryOrder([
-        MarketCategory.frozen,
-        MarketCategory.bakery,
-      ]);
+    test('setCategoryOrder without a stored order queues a create of the '
+        'record in the personal scope and emits the new order', () async {
+      await repository.setCategoryOrder(_frozenFirst);
 
-      expect(await repository.watchCategoryOrder().first, [
-        MarketCategory.frozen,
-        MarketCategory.bakery,
-        ...MarketCategory.values.where(
-          (category) =>
-              category != MarketCategory.frozen &&
-              category != MarketCategory.bakery,
-        ),
+      expect(await readCommands(), [
+        [
+          'create',
+          'shoppingCategoryOrder',
+          personalScopeId,
+          {'categories': _keysOf(_frozenFirst)},
+        ],
       ]);
-      expect(await harness.readCommands(), isEmpty);
+      expect(await repository.watchCategoryOrder().first, _frozenFirst);
     });
 
-    test(
-      'resetCategoryOrder after a stored order emits the default order',
-      () async {
-        await repository.setCategoryOrder([MarketCategory.frozen]);
+    test('setCategoryOrder after a stored order queues setFields with the '
+        'whole new order', () async {
+      await repository.setCategoryOrder(_frozenFirst);
 
-        await repository.resetCategoryOrder();
+      await repository.setCategoryOrder(_beveragesFirst);
 
-        expect(
-          await repository.watchCategoryOrder().first,
-          MarketCategory.values,
+      expect((await readCommands()).last, [
+        'setFields',
+        'shoppingCategoryOrder',
+        personalScopeId,
+        {'categories': _keysOf(_beveragesFirst)},
+      ]);
+      expect(await repository.watchCategoryOrder().first, _beveragesFirst);
+    });
+
+    test('setCategoryOrder with the stored order queues nothing', () async {
+      await repository.setCategoryOrder(_frozenFirst);
+
+      await repository.setCategoryOrder(_frozenFirst);
+
+      expect(await harness.readCommands(), hasLength(1));
+    });
+
+    test('resetCategoryOrder after a stored order queues setFields with no '
+        'categories and emits the default order', () async {
+      await repository.setCategoryOrder(_frozenFirst);
+
+      await repository.resetCategoryOrder();
+
+      expect((await readCommands()).last, [
+        'setFields',
+        'shoppingCategoryOrder',
+        personalScopeId,
+        {'categories': <String>[]},
+      ]);
+      expect(
+        await repository.watchCategoryOrder().first,
+        MarketCategory.values,
+      );
+    });
+  });
+
+  group('after the first sync with a category order', () {
+    Future<void> completeFirstRoundWithOrder(List<String> categories) =>
+        harness.completeFirstRound(
+          records: [_categoryOrderRecord(categories)],
+          scopes: [_listBlock()],
         );
+
+    test(
+      'watchCategoryOrder skips unknown and repeated keys and places a '
+      'missing category after its predecessor in the default order',
+      () async {
+        await completeFirstRoundWithOrder([
+          'frozen',
+          'unknownCategory',
+          'frozen',
+          'vegetables',
+        ]);
+
+        expect(await repository.watchCategoryOrder().first, [
+          MarketCategory.frozen,
+          MarketCategory.miscellaneous,
+          ...MarketCategory.values.where(
+            (category) =>
+                category != MarketCategory.frozen &&
+                category != MarketCategory.miscellaneous,
+          ),
+        ]);
       },
     );
+
+    test('setCategoryOrder keeps unknown keys after the key they followed and '
+        'at the front without one', () async {
+      await completeFirstRoundWithOrder([
+        'unknownFirst',
+        'frozen',
+        'unknownAfterFrozen',
+      ]);
+
+      await repository.setCategoryOrder(_beveragesFirst);
+
+      final frozenIndex = _beveragesFirst.indexOf(MarketCategory.frozen);
+      expect(await readCommands(), [
+        [
+          'setFields',
+          'shoppingCategoryOrder',
+          personalScopeId,
+          {
+            'categories': [
+              'unknownFirst',
+              ..._keysOf(_beveragesFirst.take(frozenIndex + 1)),
+              'unknownAfterFrozen',
+              ..._keysOf(_beveragesFirst.skip(frozenIndex + 1)),
+            ],
+          },
+        ],
+      ]);
+    });
   });
 
   group('after the first sync with items the device knows', () {

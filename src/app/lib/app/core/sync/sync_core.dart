@@ -39,6 +39,7 @@ const _clockJumpTolerance = Duration(minutes: 5);
 const _applyFailuresBeforeDiscardingToken = 3;
 const _problemTypePrefix = 'tag:murmli.de,2026:';
 const _requestTimeout = Duration(seconds: 60);
+const _personalScopeKind = 'personal';
 
 @Riverpod(keepAlive: true)
 SyncCore syncCore(Ref ref) {
@@ -131,10 +132,16 @@ class SyncCore {
       if (!_isReady(state)) {
         throw const SyncNotReadyException();
       }
+      final personalScope =
+          await (_database.select(_database.syncScopes)
+                ..where((scope) => scope.kind.equals(_personalScopeKind))
+                ..limit(1))
+              .getSingleOrNull();
       final transaction = _SyncWriteTransaction(
         local: _local,
         clock: _clock,
         state: state,
+        personalScopeId: personalScope?.scopeId,
       );
       final result = await action(transaction);
       if (transaction.lastCommandTime != state.lastCommandTime) {
@@ -552,14 +559,20 @@ class _SyncWriteTransaction implements SyncWriteTransaction {
     required this._local,
     required this._clock,
     required SyncState state,
+    required this._personalScopeId,
   }) : _clockOffsetMilliseconds = state.clockOffsetMilliseconds,
        lastCommandTime = state.lastCommandTime;
 
   final SyncLocalData _local;
   final Clock _clock;
   final int _clockOffsetMilliseconds;
+  final String? _personalScopeId;
   int? lastCommandTime;
   var queuedCommand = false;
+
+  @override
+  String get personalScopeId =>
+      _personalScopeId ?? (throw const SyncNotReadyException());
 
   @override
   Future<void> create({

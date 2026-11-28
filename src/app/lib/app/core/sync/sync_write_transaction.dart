@@ -4,6 +4,10 @@ import 'sync_data_type.dart';
 /// limits of the data type first and throws [SyncLimitExceededException]
 /// before anything changes.
 abstract interface class SyncWriteTransaction {
+  /// The id of the personal scope of the account. Throws
+  /// `SyncNotReadyException` while the server has not sent that scope.
+  String get personalScopeId;
+
   Future<void> create({
     required SyncDataType dataType,
     required String scopeId,

@@ -10,6 +10,7 @@ import 'generated/schema.dart';
 import 'generated/schema_v1.dart' as v1;
 import 'generated/schema_v2.dart' as v2;
 import 'generated/schema_v3.dart' as v3;
+import 'generated/schema_v4.dart' as v4;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -170,4 +171,51 @@ void main() {
       );
     },
   );
+
+  test('migration from v3 to v4 drops the local category positions and keeps '
+      'the queue', () async {
+    const oldPosition = v3.ShoppingCategoryPositionsData(
+      category: 'dairy',
+      position: 3,
+    );
+    const oldCommand = v3.SyncCommandsData(
+      sequence: 1,
+      id: 'command',
+      kind: 'setFields',
+      scopeId: 'list',
+      dataType: 'shoppingListItem',
+      recordId: 'item',
+      fields: '{"checked":true}',
+      time: 3,
+      failedAttempts: 0,
+    );
+
+    await verifier.testWithDataIntegrity(
+      oldVersion: 3,
+      newVersion: 4,
+      createOld: v3.DatabaseAtV3.new,
+      createNew: v4.DatabaseAtV4.new,
+      openTestedDatabase: AppDatabase.new,
+      createItems: (batch, oldDb) {
+        batch
+          ..insert(oldDb.shoppingCategoryPositions, oldPosition)
+          ..insert(oldDb.syncCommands, oldCommand);
+      },
+      validateItems: (newDb) async {
+        expect(await newDb.select(newDb.shoppingCategoryOrders).get(), isEmpty);
+        expect(
+          await newDb
+              .customSelect(
+                "SELECT name FROM sqlite_master "
+                "WHERE name = 'shopping_category_positions'",
+              )
+              .get(),
+          isEmpty,
+        );
+        expect(await newDb.select(newDb.syncCommands).get(), [
+          v4.SyncCommandsData.fromJson(oldCommand.toJson()),
+        ]);
+      },
+    );
+  });
 }

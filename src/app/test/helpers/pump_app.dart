@@ -72,8 +72,8 @@ Future<ProviderContainer> pumpApp(
   return container;
 }
 
-/// Stores the state after the first completed sync of [account] with the
-/// [shoppingList] it brought, so the sync core accepts writes without a round
+/// Stores the state after the first completed sync of [account] with its
+/// personal scope and the [shoppingList] it brought, so the sync core accepts writes without a round
 /// against a server.
 Future<void> completeFirstSync(
   WidgetTester tester,
@@ -93,6 +93,11 @@ Future<void> completeFirstSync(
             accountId: Value(account.id),
             firstSyncCompleted: const Value(true),
           ),
+        );
+    await database
+        .into(database.syncScopes)
+        .insert(
+          SyncScopesCompanion.insert(scopeId: 'personal', kind: 'personal'),
         );
     if (shoppingList != null) {
       await storeShoppingList(database, shoppingList);

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 
 @DataClassName('ShoppingListRow')
@@ -40,11 +42,24 @@ class ShoppingListItemRecipes extends Table {
   Set<Column<Object>> get primaryKey => {itemId, recipeId};
 }
 
-@DataClassName('ShoppingCategoryPositionRow')
-class ShoppingCategoryPositions extends Table {
-  TextColumn get category => text()();
-  IntColumn get position => integer()();
+/// The category order of the account, one row in its personal scope.
+/// Keys this version does not know stay in [categories].
+@DataClassName('ShoppingCategoryOrderRow')
+class ShoppingCategoryOrders extends Table {
+  TextColumn get scopeId => text()();
+  TextColumn get categories => text().map(const KeyListConverter())();
 
   @override
-  Set<Column<Object>> get primaryKey => {category};
+  Set<Column<Object>> get primaryKey => {scopeId};
+}
+
+class KeyListConverter extends TypeConverter<List<String>, String> {
+  const KeyListConverter();
+
+  @override
+  List<String> fromSql(String fromDb) =>
+      (jsonDecode(fromDb) as List<Object?>).cast<String>();
+
+  @override
+  String toSql(List<String> value) => jsonEncode(value);
 }

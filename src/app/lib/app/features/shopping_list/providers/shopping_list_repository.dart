@@ -16,10 +16,10 @@ ShoppingListRepository shoppingListRepository(Ref ref) =>
       ref.watch(syncCoreProvider),
     );
 
-/// Writes to the list and its items go through the sync core and throw
-/// [SyncNotReadyException] before the first completed sync and
-/// [ShoppingListLimitExceededException] over a limit of the server, both
-/// without any change. The category order stays on the device.
+/// Every write goes through the sync core and throws [SyncNotReadyException]
+/// before the first completed sync and [ShoppingListLimitExceededException]
+/// over a limit of the server, both without any change. The category order is
+/// one per account for all its lists.
 abstract interface class ShoppingListRepository {
   /// The first list by name, until the app can switch between lists.
   Stream<ShoppingList?> watchList();

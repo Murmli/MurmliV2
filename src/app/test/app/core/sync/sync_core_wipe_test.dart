@@ -80,6 +80,14 @@ void main() {
           SyncScopesCompanion.insert(scopeId: 'scope', kind: 'shoppingList'),
         );
     await database
+        .into(database.shoppingCategoryOrders)
+        .insert(
+          ShoppingCategoryOrdersCompanion.insert(
+            scopeId: 'personal',
+            categories: [MarketCategory.frozen.key],
+          ),
+        );
+    await database
         .into(database.syncMembers)
         .insert(
           SyncMembersCompanion.insert(
@@ -115,8 +123,6 @@ void main() {
         await signIn(container);
         await pumpEventQueue();
         await storeListWithRecipeItem();
-        final repository = container.read(shoppingListRepositoryProvider);
-        await repository.setCategoryOrder([MarketCategory.frozen]);
         await insertSyncRows();
 
         await container.read(signedInAccountProvider.notifier).signOut();
@@ -125,7 +131,13 @@ void main() {
         await signIn(container);
         await pumpEventQueue();
 
-        expect(await repository.watchList().first, isNull);
+        expect(
+          await container
+              .read(shoppingListRepositoryProvider)
+              .watchList()
+              .first,
+          isNull,
+        );
       },
     );
 
@@ -134,9 +146,6 @@ void main() {
       await signIn(previousSession);
       await pumpEventQueue();
       await storeListWithRecipeItem();
-      await previousSession
-          .read(shoppingListRepositoryProvider)
-          .setCategoryOrder([MarketCategory.frozen]);
       await insertSyncRows();
       previousSession.dispose();
       expect((await rowCountsByTable()).values, everyElement(isPositive));
