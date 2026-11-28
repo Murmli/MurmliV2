@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../i18n/strings.g.dart';
 import '../app_language.dart';
+import '../providers/account_settings_sync_provider.dart';
 import '../providers/app_language_provider.dart';
 import 'settings_row.dart';
 import 'settings_section.dart';
@@ -32,7 +33,9 @@ class LanguageSection extends ConsumerWidget {
             },
             isSelected: language == selectedLanguage,
             onTap: () => unawaited(
-              ref.read(selectedAppLanguageProvider.notifier).select(language),
+              ref
+                  .read(accountSettingsSyncProvider.notifier)
+                  .setLanguage(language),
             ),
           ),
       ],

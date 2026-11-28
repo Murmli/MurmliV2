@@ -304,9 +304,14 @@ void main() {
         expect(await const FlutterSecureStorage().readAll(), isEmpty);
         final storedPreferences = await reopenPreferences();
         expect(storedPreferences.keys, {
+          PreferenceKeys.appLanguage,
           PreferenceKeys.crashReportingEnabled,
           PreferenceKeys.installed,
         });
+        expect(
+          storedPreferences.getString(PreferenceKeys.appLanguage),
+          'english',
+        );
         expect(
           storedPreferences.getBool(PreferenceKeys.crashReportingEnabled),
           isCrashReportingEnabled,
@@ -316,7 +321,7 @@ void main() {
           tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
           ThemeMode.system,
         );
-        expect(LocaleSettings.currentLocale, AppLocale.de);
+        expect(LocaleSettings.currentLocale, AppLocale.en);
       }
 
       testWidgets(
@@ -364,7 +369,7 @@ void main() {
       );
 
       testWidgets(
-        'confirming the deletion deletes the account at the API, removes the device data except the crash reporting consent and the installation marker, removes the crash reporting user and shows the onboarding page',
+        'confirming the deletion deletes the account at the API, removes the device data except the language, the crash reporting consent and the installation marker, removes the crash reporting user and shows the onboarding page',
         (tester) async {
           final container = await openSettingsWithStoredPreferences(
             tester,
@@ -398,7 +403,7 @@ void main() {
       );
 
       testWidgets(
-        'confirming the deletion when auth rejects the session on the token renewal removes the device data except the crash reporting opt-out and the installation marker and shows the onboarding page',
+        'confirming the deletion when auth rejects the session on the token renewal removes the device data except the language, the crash reporting opt-out and the installation marker and shows the onboarding page',
         (tester) async {
           final container = await openSettingsWithStoredPreferences(
             tester,

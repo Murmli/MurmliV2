@@ -9,6 +9,7 @@ import 'package:drift/drift.dart' show OrderingTerm;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:hooks_riverpod/misc.dart';
 
 import 'package:app/app/core/api/api_client_provider.dart';
 import 'package:app/app/core/crash_reporting/crash_reporter_provider.dart';
@@ -46,19 +47,22 @@ class SyncTestHarness {
   static Future<SyncTestHarness> start({
     List<SyncDataType> dataTypes = testDataTypes,
     Clock? clock,
+    Map<String, Object> storedPreferences = const {},
+    List<Override> overrides = const [],
   }) async {
     final harness = SyncTestHarness._(dataTypes);
     final database = AppDatabase(NativeDatabase.memory());
     addTearDown(database.close);
     await createTestTables(database, [...dataTypes.whereType<TestDataType>()]);
     final container = createContainer(
-      await createPreferences(),
+      await createPreferences(storedPreferences),
       database: database,
       clock: clock ?? Clock(() => harness.now),
       overrides: [
         syncDataTypesProvider.overrideWithValue(dataTypes),
         appForegroundProvider.overrideWithBuild((ref, notifier) => true),
         syncRandomProvider.overrideWithValue(harness.random),
+        ...overrides,
       ],
     );
     addTearDown(container.dispose);

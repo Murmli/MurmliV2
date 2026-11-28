@@ -8,8 +8,6 @@ import '../../../core/storage/preference_keys.dart';
 import '../../../core/storage/shared_preferences_provider.dart';
 import '../../shopping_list/providers/checked_section_expanded_provider.dart';
 import '../../shopping_list/providers/opened_shopping_list_provider.dart';
-import '../app_language.dart';
-import 'app_language_provider.dart';
 import 'apple_disconnect_notice_provider.dart';
 import 'theme_mode_provider.dart';
 
@@ -18,6 +16,7 @@ part 'account_actions_provider.g.dart';
 enum AccountAction { signOut, deletion }
 
 const _preferenceKeysKeptAfterDeletion = {
+  PreferenceKeys.appLanguage,
   PreferenceKeys.crashReportingEnabled,
   PreferenceKeys.installed,
 };
@@ -59,11 +58,9 @@ class AccountActions extends _$AccountActions {
       await preferences.remove(key);
     }
     ref
-      ..invalidate(selectedAppLanguageProvider)
       ..invalidate(appThemeModeProvider)
       ..invalidate(checkedSectionExpandedProvider)
       ..invalidate(lastOpenedShoppingListIdProvider);
-    await AppLanguage.system.apply();
   }
 
   bool _signsInWithApple() =>
