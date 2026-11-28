@@ -74,7 +74,9 @@
     "limits": {
       "itemName": "Der Name ist zu lang (höchstens 256 Zeichen).",
       "quantity": "Die Menge ist ungültig. Gib eine Zahl größer als 0 bis 999.999,999 mit höchstens drei Nachkommastellen ein.",
-      "itemsPerList": "Die Liste ist voll (höchstens 1.000 Artikel)."
+      "itemsPerList": "Die Liste ist voll (höchstens 1.000 Artikel).",
+      "listName": "Der Name ist zu lang (höchstens 100 Zeichen).",
+      "listsPerAccount": "Du hast schon 42 eigene Listen. Lösche eine, um eine neue anzulegen."
     },
     "categories": {
       "vegetables": "Gemüse",
@@ -230,6 +232,18 @@
           "one": "$n Artikel entfernen",
           "other": "$n Artikel entfernen"
         }
+      },
+      "rename": "Umbenennen",
+      "deleteList": "Liste löschen",
+      "deleteListDialog": {
+        "title": "$name löschen?",
+        "message(plural)": {
+          "zero": "Die leere Liste wird endgültig gelöscht.",
+          "one": "Die Liste und ihr einziger Artikel werden endgültig gelöscht.",
+          "other": "Die Liste und alle $n Artikel werden endgültig gelöscht."
+        },
+        "cancel": "Abbrechen",
+        "confirm": "Liste löschen"
       }
     },
     "categoryOrder": {
@@ -242,6 +256,36 @@
         "message": "Deine eigene Reihenfolge geht dabei verloren.",
         "cancel": "Abbrechen",
         "confirm": "Zurücksetzen"
+      }
+    },
+    "openItemCount(plural)": {
+      "zero": "Nichts offen",
+      "one": "$n offen",
+      "other": "$n offen"
+    },
+    "lists": {
+      "switchHint": "Liste wechseln",
+      "title": "Deine Listen",
+      "expand": "Vergrößern",
+      "collapse": "Verkleinern",
+      "unavailable": "Die geöffnete Liste steht nicht mehr zur Verfügung.",
+      "newList": "Neue Liste",
+      "nameLabel": "Name der Liste",
+      "createDialog": {
+        "title": "Neue Liste",
+        "hint": "Den Namen kannst du später im Listenmenü ändern.",
+        "confirm": "Anlegen",
+        "cancel": "Abbrechen"
+      },
+      "renameDialog": {
+        "title": "Liste umbenennen",
+        "confirm": "Speichern",
+        "cancel": "Abbrechen"
+      },
+      "noList": {
+        "title": "Du hast gerade keine Einkaufsliste",
+        "hint": "Leg eine neue Liste an.",
+        "create": "Liste anlegen"
       }
     }
   },

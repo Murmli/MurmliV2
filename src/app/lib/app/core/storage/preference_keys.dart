@@ -4,6 +4,7 @@ abstract final class PreferenceKeys {
   static const crashReportingEnabled = 'crash_reporting_enabled';
   static const installed = 'installed';
   static const shoppingListCheckedExpanded = 'shopping_list_checked_expanded';
+  static const lastOpenedShoppingListId = 'last_opened_shopping_list_id';
 
   static const all = {
     appLanguage,
@@ -11,5 +12,6 @@ abstract final class PreferenceKeys {
     crashReportingEnabled,
     installed,
     shoppingListCheckedExpanded,
+    lastOpenedShoppingListId,
   };
 }

@@ -24,6 +24,8 @@ Future<bool> runShoppingListWrite(
             ShoppingListLimit.itemName => limits.itemName,
             ShoppingListLimit.quantity => limits.quantity,
             ShoppingListLimit.itemsPerList => limits.itemsPerList,
+            ShoppingListLimit.listName => limits.listName,
+            ShoppingListLimit.listsPerAccount => limits.listsPerAccount,
           }),
         ),
       );

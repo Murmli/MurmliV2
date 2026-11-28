@@ -6,13 +6,18 @@ import '../models/shopping_list_group.dart';
 import '../models/shopping_list_item.dart';
 import '../models/shopping_list_overview.dart';
 import 'leaving_shopping_list_items_provider.dart';
+import 'opened_shopping_list_provider.dart';
 import 'shopping_list_repository.dart';
 
 part 'shopping_list_overview_provider.g.dart';
 
 @riverpod
-Stream<ShoppingList?> currentShoppingList(Ref ref) =>
-    ref.watch(shoppingListRepositoryProvider).watchList();
+Stream<ShoppingList?> currentShoppingList(Ref ref) {
+  final listId = ref.watch(currentShoppingListIdProvider);
+  return listId == null
+      ? Stream.value(null)
+      : ref.watch(shoppingListRepositoryProvider).watchList(listId);
+}
 
 @riverpod
 Stream<List<MarketCategory>> marketCategoryOrder(Ref ref) =>

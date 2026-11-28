@@ -43,7 +43,10 @@ void main() {
     WidgetTester tester,
     ProviderContainer container,
   ) async => (await tester.runAsync(
-    () => container.read(shoppingListRepositoryProvider).watchList().first,
+    () => container
+        .read(shoppingListRepositoryProvider)
+        .watchList(const TestShoppingList().id)
+        .first,
   ))!;
 
   group('CaloriesPage', () {

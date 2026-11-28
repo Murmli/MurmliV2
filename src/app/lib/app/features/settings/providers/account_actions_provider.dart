@@ -7,6 +7,7 @@ import '../../../core/flavor/flavor_provider.dart';
 import '../../../core/storage/preference_keys.dart';
 import '../../../core/storage/shared_preferences_provider.dart';
 import '../../shopping_list/providers/checked_section_expanded_provider.dart';
+import '../../shopping_list/providers/opened_shopping_list_provider.dart';
 import '../app_language.dart';
 import 'app_language_provider.dart';
 import 'apple_disconnect_notice_provider.dart';
@@ -60,7 +61,8 @@ class AccountActions extends _$AccountActions {
     ref
       ..invalidate(selectedAppLanguageProvider)
       ..invalidate(appThemeModeProvider)
-      ..invalidate(checkedSectionExpandedProvider);
+      ..invalidate(checkedSectionExpandedProvider)
+      ..invalidate(lastOpenedShoppingListIdProvider);
     await AppLanguage.system.apply();
   }
 

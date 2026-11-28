@@ -12,11 +12,14 @@ import '../models/measurement_unit.dart';
 import '../models/recipe_share.dart';
 import '../models/shopping_list.dart';
 import '../models/shopping_list_item.dart';
+import '../models/shopping_list_summary.dart';
 import '../sync/shopping_category_order_data_type.dart';
+import '../sync/shopping_list_data_type.dart';
 import '../sync/shopping_list_item_data_type.dart';
 import 'shopping_list_repository.dart';
 
 const _maxItemsPerList = 1000;
+const _listType = ShoppingListDataType();
 const _itemType = ShoppingListItemDataType();
 const _categoryOrderType = ShoppingCategoryOrderDataType();
 
@@ -33,32 +36,71 @@ class DriftShoppingListRepository implements ShoppingListRepository {
   $ShoppingCategoryOrdersTable get _categoryOrders =>
       _database.shoppingCategoryOrders;
 
-  @override
-  Stream<ShoppingList?> watchList() =>
-      _listQuery().watch().map(_shoppingListOf);
+  // A list counts as owned unless the own member entry has a role other than
+  // owner. A list created on this device has no member entries until the
+  // server confirms it.
+  Expression<bool> get _isOwned => notExistsQuery(
+    _database.select(_database.syncMembers)..where(
+      (member) =>
+          member.scopeId.equalsExp(_lists.id) &
+          member.isOwn &
+          member.role.equals('owner').not(),
+    ),
+  );
 
-  JoinedSelectStatement<HasResultSet, dynamic> _listQuery() =>
-      _database.select(_lists).join([
-        leftOuterJoin(_items, _items.scopeId.equalsExp(_lists.id)),
-        leftOuterJoin(_recipes, _recipes.itemId.equalsExp(_items.id)),
-      ])..orderBy([
-        OrderingTerm.asc(_lists.name),
-        OrderingTerm.asc(_lists.id),
-        OrderingTerm.asc(_items.createdAt),
-        OrderingTerm.asc(_items.id),
-        OrderingTerm.asc(_recipes.recipeId),
-      ]);
+  @override
+  Stream<List<ShoppingListSummary>> watchLists() {
+    final openItemCount = _items.id.count(filter: _items.checked.not());
+    final isOwned = _isOwned;
+    final query =
+        _database.select(_lists).join([
+            leftOuterJoin(
+              _items,
+              _items.scopeId.equalsExp(_lists.id),
+              useColumns: false,
+            ),
+          ])
+          ..addColumns([openItemCount, isOwned])
+          ..groupBy([_lists.id])
+          ..orderBy([
+            OrderingTerm.asc(_lists.name),
+            OrderingTerm.asc(_lists.id),
+          ]);
+    return query.watch().map(
+      (rows) => [
+        for (final row in rows)
+          ShoppingListSummary(
+            id: row.readTable(_lists).id,
+            name: row.readTable(_lists).name,
+            openItemCount: row.read(openItemCount)!,
+            isOwned: row.read(isOwned)!,
+          ),
+      ],
+    );
+  }
+
+  @override
+  Stream<ShoppingList?> watchList(String listId) {
+    final query =
+        _database.select(_lists).join([
+            leftOuterJoin(_items, _items.scopeId.equalsExp(_lists.id)),
+            leftOuterJoin(_recipes, _recipes.itemId.equalsExp(_items.id)),
+          ])
+          ..where(_lists.id.equals(listId))
+          ..orderBy([
+            OrderingTerm.asc(_items.createdAt),
+            OrderingTerm.asc(_items.id),
+            OrderingTerm.asc(_recipes.recipeId),
+          ]);
+    return query.watch().map(_shoppingListOf);
+  }
 
   ShoppingList? _shoppingListOf(List<TypedResult> rows) {
     if (rows.isEmpty) {
       return null;
     }
     final list = rows.first.readTable(_lists);
-    return ShoppingList(
-      id: list.id,
-      name: list.name,
-      items: _itemsOf(rows.where((row) => row.readTable(_lists).id == list.id)),
-    );
+    return ShoppingList(id: list.id, name: list.name, items: _itemsOf(rows));
   }
 
   List<ShoppingListItem> _itemsOf(Iterable<TypedResult> rows) {
@@ -140,6 +182,60 @@ class DriftShoppingListRepository implements ShoppingListRepository {
     }
     return order;
   }
+
+  @override
+  Future<String> createList(String name) => _write((transaction) async {
+    final count = _lists.id.count();
+    final ownedListCount =
+        await (_database.selectOnly(_lists)
+              ..addColumns([count])
+              ..where(_isOwned))
+            .map((row) => row.read(count)!)
+            .getSingle();
+    if (ownedListCount >= maxOwnedShoppingLists) {
+      throw const ShoppingListLimitExceededException(
+        ShoppingListLimit.listsPerAccount,
+      );
+    }
+    final listId = newUuid();
+    await transaction.create(
+      dataType: _listType,
+      scopeId: listId,
+      recordId: listId,
+      fields: {'name': name},
+    );
+    return listId;
+  });
+
+  @override
+  Future<void> renameList(String listId, String name) =>
+      _write((transaction) async {
+        final list = await _listRow(listId);
+        if (list != null && list.name != name) {
+          await transaction.setFields(
+            dataType: _listType,
+            scopeId: listId,
+            recordId: listId,
+            fields: {'name': name},
+          );
+        }
+      });
+
+  // Deleting the root record removes the scope with all its items.
+  @override
+  Future<void> deleteList(String listId) => _write((transaction) async {
+    if (await _listRow(listId) != null) {
+      await transaction.delete(
+        dataType: _listType,
+        scopeId: listId,
+        recordId: listId,
+      );
+    }
+  });
+
+  Future<ShoppingListRow?> _listRow(String listId) => (_database.select(
+    _lists,
+  )..where((list) => list.id.equals(listId))).getSingleOrNull();
 
   @override
   Future<String> addItem({
@@ -368,13 +464,15 @@ class DriftShoppingListRepository implements ShoppingListRepository {
     try {
       return await _syncCore.write(action);
     } on SyncLimitExceededException catch (exception) {
-      final limit = exception.dataType == _itemType.name
-          ? switch (exception.field) {
-              'name' => ShoppingListLimit.itemName,
-              'quantity' => ShoppingListLimit.quantity,
-              _ => null,
-            }
-          : null;
+      final limit = switch ((exception.dataType, exception.field)) {
+        (final dataType, 'name') when dataType == _itemType.name =>
+          ShoppingListLimit.itemName,
+        (final dataType, 'quantity') when dataType == _itemType.name =>
+          ShoppingListLimit.quantity,
+        (final dataType, 'name') when dataType == _listType.name =>
+          ShoppingListLimit.listName,
+        _ => null,
+      };
       if (limit == null) {
         rethrow;
       }

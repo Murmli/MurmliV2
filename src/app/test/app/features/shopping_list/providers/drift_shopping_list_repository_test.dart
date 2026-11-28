@@ -10,6 +10,7 @@ import 'package:app/app/features/shopping_list/models/measurement_unit.dart';
 import 'package:app/app/features/shopping_list/models/recipe_share.dart';
 import 'package:app/app/features/shopping_list/models/shopping_list.dart';
 import 'package:app/app/features/shopping_list/models/shopping_list_item.dart';
+import 'package:app/app/features/shopping_list/models/shopping_list_summary.dart';
 import 'package:app/app/features/shopping_list/providers/shopping_list_repository.dart';
 import 'package:app/app/features/shopping_list/sync/shopping_category_order_data_type.dart';
 import 'package:app/app/features/shopping_list/sync/shopping_list_data_type.dart';
@@ -81,11 +82,32 @@ Map<String, Object?> _listBlock({
   String listId = _listId,
   String name = '',
   List<Map<String, Object?>> items = const [],
+  String ownRole = 'owner',
 }) => scopeBlock(
   listId,
   kind: 'shoppingList',
   fullState: true,
   records: [_listRecord(listId, name), ...items],
+  members: [
+    {
+      'memberId': 'member',
+      'name': '',
+      'role': ownRole,
+      'state': 'active',
+      'isOwn': true,
+    },
+  ],
+);
+
+String _numberedListId(int number) =>
+    '00000000-0000-4000-8000-${number.toString().padLeft(12, '0')}';
+
+Matcher _throwsLimit(ShoppingListLimit limit) => throwsA(
+  isA<ShoppingListLimitExceededException>().having(
+    (exception) => exception.limit,
+    'limit',
+    limit,
+  ),
 );
 
 void main() {
@@ -108,7 +130,7 @@ void main() {
     database = harness.database;
     repository = harness.container.read(shoppingListRepositoryProvider);
     emittedLists = [];
-    final subscription = repository.watchList().listen(emittedLists.add);
+    final subscription = repository.watchList(_listId).listen(emittedLists.add);
     addTearDown(subscription.cancel);
   });
 
@@ -170,23 +192,154 @@ void main() {
     List<Map<String, Object?>> items = const [],
   }) => harness.completeFirstRound(scopes: [_listBlock(items: items)]);
 
-  test('watchList without a list emits null', () async {
+  test('watchList without the list emits null', () async {
     await harness.completeFirstRound();
 
     expect(await latestList(), isNull);
   });
 
-  test('watchList with several lists from the server emits the first by '
-      'name', () async {
+  test('watchList emits only the requested list among several', () async {
     const otherListId = '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
     await harness.completeFirstRound(
       scopes: [
-        _listBlock(name: 'Wochenende'),
-        _listBlock(listId: otherListId, name: 'Drogerie'),
+        _listBlock(name: 'Wochenende', items: [_itemRecord('item')]),
+        _listBlock(
+          listId: otherListId,
+          name: 'Drogerie',
+          items: [_itemRecord('other-item', name: 'Seife')],
+        ),
       ],
     );
 
-    expect((await latestList())?.name, 'Drogerie');
+    final list = (await latestList())!;
+    expect(list.name, 'Wochenende');
+    expect([for (final item in list.items) item.name], ['Milch']);
+  });
+
+  test(
+    'watchLists orders the lists by name and counts their open items',
+    () async {
+      const otherListId = '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
+      await harness.completeFirstRound(
+        scopes: [
+          _listBlock(
+            name: 'Wochenende',
+            items: [
+              _itemRecord('open-item'),
+              _itemRecord('checked-item', checked: true),
+            ],
+          ),
+          _listBlock(listId: otherListId, name: 'Drogerie'),
+        ],
+      );
+
+      expect(await repository.watchLists().first, [
+        const ShoppingListSummary(
+          id: otherListId,
+          name: 'Drogerie',
+          openItemCount: 0,
+          isOwned: true,
+        ),
+        const ShoppingListSummary(
+          id: _listId,
+          name: 'Wochenende',
+          openItemCount: 1,
+          isOwned: true,
+        ),
+      ]);
+    },
+  );
+
+  test('watchLists marks a list the account is only a member of as not '
+      'owned', () async {
+    await harness.completeFirstRound(scopes: [_listBlock(ownRole: 'member')]);
+
+    expect((await repository.watchLists().first).single.isOwned, isFalse);
+  });
+
+  test('createList queues a create of the list in a new scope with the list '
+      'id and shows the list as owned', () async {
+    await harness.completeFirstRound();
+
+    final listId = await repository.createList('Grillabend');
+
+    expect(await readCommands(), [
+      [
+        'create',
+        'shoppingList',
+        listId,
+        {'name': 'Grillabend'},
+      ],
+    ]);
+    expect((await harness.readCommands()).single.scopeId, listId);
+    expect(await harness.readScopeIds(), contains(listId));
+    expect(await repository.watchLists().first, [
+      ShoppingListSummary(
+        id: listId,
+        name: 'Grillabend',
+        openItemCount: 0,
+        isOwned: true,
+      ),
+    ]);
+  });
+
+  test('createList with a name over 100 UTF-16 units throws for the list name '
+      'and changes nothing', () async {
+    await harness.completeFirstRound();
+
+    await expectLater(
+      repository.createList('\u{1F600}' * 51),
+      _throwsLimit(ShoppingListLimit.listName),
+    );
+
+    expect(await harness.readCommands(), isEmpty);
+    expect(await repository.watchLists().first, isEmpty);
+  });
+
+  test('createList at 42 own lists throws for the lists per account and '
+      'changes nothing', () async {
+    await harness.completeFirstRound(
+      scopes: [
+        for (var number = 0; number < 42; number++)
+          _listBlock(listId: _numberedListId(number)),
+      ],
+    );
+
+    await expectLater(
+      repository.createList('Grillabend'),
+      _throwsLimit(ShoppingListLimit.listsPerAccount),
+    );
+
+    expect(await harness.readCommands(), isEmpty);
+    expect(await repository.watchLists().first, hasLength(42));
+  });
+
+  test('createList at 42 lists does not count a list the account is only a '
+      'member of', () async {
+    await harness.completeFirstRound(
+      scopes: [
+        _listBlock(ownRole: 'member'),
+        for (var number = 0; number < 41; number++)
+          _listBlock(listId: _numberedListId(number)),
+      ],
+    );
+
+    await repository.createList('Grillabend');
+
+    expect(await repository.watchLists().first, hasLength(43));
+  });
+
+  test('lists created on this device count towards the 42 own lists', () async {
+    await harness.completeFirstRound();
+    for (var number = 0; number < 42; number++) {
+      await repository.createList('Liste $number');
+    }
+
+    await expectLater(
+      repository.createList('Grillabend'),
+      _throwsLimit(ShoppingListLimit.listsPerAccount),
+    );
+    expect(await harness.readCommands(), hasLength(42));
   });
 
   test('setCategoryOrder before the first completed sync throws '
@@ -217,6 +370,59 @@ void main() {
 
   group('after the first sync with the list', () {
     setUp(completeFirstRoundWithList);
+
+    test('renameList queues setFields with the name and shows it', () async {
+      await repository.renameList(_listId, 'Wocheneinkauf');
+
+      expect(await readCommands(), [
+        [
+          'setFields',
+          'shoppingList',
+          _listId,
+          {'name': 'Wocheneinkauf'},
+        ],
+      ]);
+      expect((await latestList())!.name, 'Wocheneinkauf');
+    });
+
+    test('renameList with the current name queues nothing', () async {
+      await repository.renameList(_listId, '');
+
+      expect(await readCommands(), isEmpty);
+    });
+
+    test('renameList with a name over 100 characters throws for the list name '
+        'and keeps the name', () async {
+      await expectLater(
+        repository.renameList(_listId, 'a' * 101),
+        _throwsLimit(ShoppingListLimit.listName),
+      );
+
+      expect(await readCommands(), isEmpty);
+      expect((await latestList())!.name, isEmpty);
+    });
+
+    test('deleteList queues a delete of the list and removes it with its items '
+        'and its scope', () async {
+      await addItem('Milch', shares: [_goulash]);
+
+      await repository.deleteList(_listId);
+
+      expect((await readCommands()).last, [
+        'delete',
+        'shoppingList',
+        _listId,
+        null,
+      ]);
+      expect(await latestList(), isNull);
+      expect(await repository.watchLists().first, isEmpty);
+      expect(await database.select(database.shoppingListItems).get(), isEmpty);
+      expect(
+        await database.select(database.shoppingListItemRecipes).get(),
+        isEmpty,
+      );
+      expect(await harness.readScopeIds(), isNot(contains(_listId)));
+    });
 
     test('addItem queues a create with every field and the app language and '
         'shows the item created and changed now', () async {

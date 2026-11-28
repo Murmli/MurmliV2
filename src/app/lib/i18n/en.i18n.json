@@ -74,7 +74,9 @@
     "limits": {
       "itemName": "The name is too long (at most 256 characters).",
       "quantity": "The quantity is invalid. Enter a number greater than 0 up to 999,999.999 with at most three decimal places.",
-      "itemsPerList": "The list is full (at most 1,000 items)."
+      "itemsPerList": "The list is full (at most 1,000 items).",
+      "listName": "The name is too long (at most 100 characters).",
+      "listsPerAccount": "You already have 42 lists of your own. Delete one to create a new one."
     },
     "categories": {
       "vegetables": "Vegetables",
@@ -230,6 +232,18 @@
           "one": "Remove $n item",
           "other": "Remove $n items"
         }
+      },
+      "rename": "Rename",
+      "deleteList": "Delete list",
+      "deleteListDialog": {
+        "title": "Delete $name?",
+        "message(plural)": {
+          "zero": "The empty list will be deleted for good.",
+          "one": "The list and its only item will be deleted for good.",
+          "other": "The list and all $n items will be deleted for good."
+        },
+        "cancel": "Cancel",
+        "confirm": "Delete list"
       }
     },
     "categoryOrder": {
@@ -242,6 +256,36 @@
         "message": "Your own order will be lost.",
         "cancel": "Cancel",
         "confirm": "Reset"
+      }
+    },
+    "openItemCount(plural)": {
+      "zero": "Nothing open",
+      "one": "$n open",
+      "other": "$n open"
+    },
+    "lists": {
+      "switchHint": "Switch list",
+      "title": "Your lists",
+      "expand": "Expand",
+      "collapse": "Collapse",
+      "unavailable": "The open list is no longer available.",
+      "newList": "New list",
+      "nameLabel": "List name",
+      "createDialog": {
+        "title": "New list",
+        "hint": "You can change the name later in the list menu.",
+        "confirm": "Create",
+        "cancel": "Cancel"
+      },
+      "renameDialog": {
+        "title": "Rename list",
+        "confirm": "Save",
+        "cancel": "Cancel"
+      },
+      "noList": {
+        "title": "You have no shopping list right now",
+        "hint": "Create a new list.",
+        "create": "Create list"
       }
     }
   },

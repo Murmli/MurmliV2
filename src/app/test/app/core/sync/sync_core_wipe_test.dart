@@ -134,9 +134,9 @@ void main() {
         expect(
           await container
               .read(shoppingListRepositoryProvider)
-              .watchList()
+              .watchLists()
               .first,
-          isNull,
+          isEmpty,
         );
       },
     );
