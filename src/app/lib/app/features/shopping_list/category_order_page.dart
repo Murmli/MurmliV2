@@ -14,6 +14,7 @@ import '../../core/widgets/round_icon_button.dart';
 import 'models/market_category.dart';
 import 'providers/shopping_list_overview_provider.dart';
 import 'providers/shopping_list_repository.dart';
+import 'shopping_list_write.dart';
 import 'widgets/market_category_tile.dart';
 
 @RoutePage()
@@ -34,7 +35,12 @@ class CategoryOrderPage extends HookConsumerWidget {
       newOrder.insert(newIndex, newOrder.removeAt(oldIndex));
       localOrder.value = newOrder;
       unawaited(
-        ref.read(shoppingListRepositoryProvider).setCategoryOrder(newOrder),
+        runShoppingListWrite(
+          context,
+          () => ref
+              .read(shoppingListRepositoryProvider)
+              .setCategoryOrder(newOrder),
+        ),
       );
     }
 
@@ -52,7 +58,10 @@ class CategoryOrderPage extends HookConsumerWidget {
         return;
       }
       localOrder.value = MarketCategory.values;
-      await ref.read(shoppingListRepositoryProvider).resetCategoryOrder();
+      await runShoppingListWrite(
+        context,
+        ref.read(shoppingListRepositoryProvider).resetCategoryOrder,
+      );
     }
 
     return Scaffold(
