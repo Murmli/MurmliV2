@@ -27,11 +27,32 @@ class ShoppingListLoadingState extends StatelessWidget {
   );
 }
 
+class ShoppingListNoListState extends StatelessWidget {
+  const ShoppingListNoListState({required this.onCreateList, super.key});
+
+  final VoidCallback onCreateList;
+
+  @override
+  Widget build(BuildContext context) {
+    final noList = context.t.shoppingList.lists.noList;
+    return _StateMessage(
+      title: noList.title,
+      hint: noList.hint,
+      action: FilledButton(
+        style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+        onPressed: onCreateList,
+        child: Text(noList.create),
+      ),
+    );
+  }
+}
+
 class _StateMessage extends StatelessWidget {
-  const _StateMessage({required this.title, required this.hint});
+  const _StateMessage({required this.title, required this.hint, this.action});
 
   final String title;
   final String? hint;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -71,6 +92,10 @@ class _StateMessage extends StatelessWidget {
                 ),
                 textAlign: TextAlign.center,
               ),
+            ],
+            if (action case final action?) ...[
+              const SizedBox(height: AppSpacing.space24),
+              action,
             ],
           ],
         ),

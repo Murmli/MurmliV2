@@ -15,6 +15,7 @@ class ShoppingListSheetEntry extends StatelessWidget {
     this.semanticsLabel,
     this.semanticsValue,
     this.isExpanded,
+    this.isSelected,
     super.key,
   });
 
@@ -29,6 +30,9 @@ class ShoppingListSheetEntry extends StatelessWidget {
 
   /// Non-null marks the entry as an expander in the given state.
   final bool? isExpanded;
+
+  /// Non-null marks the entry as a choice in the given state.
+  final bool? isSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -47,6 +51,7 @@ class ShoppingListSheetEntry extends StatelessWidget {
       label: semanticsLabel ?? label,
       value: semanticsValue ?? subtitle,
       expanded: isExpanded,
+      selected: isSelected,
       onTap: onTap,
       excludeSemantics: true,
       child: Material(

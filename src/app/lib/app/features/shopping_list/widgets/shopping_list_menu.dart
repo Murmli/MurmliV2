@@ -7,12 +7,20 @@ import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../providers/shopping_list_overview_provider.dart';
+import '../shopping_list_actions.dart';
 import '../shopping_list_cleanup.dart';
 import '../shopping_list_name.dart';
 import 'count_badge.dart';
 import 'shopping_list_sheet_entry.dart';
 
-enum _ListAction { sortCategories, deleteChecked, deleteAll, settings }
+enum _ListAction {
+  sortCategories,
+  rename,
+  deleteList,
+  deleteChecked,
+  deleteAll,
+  settings,
+}
 
 Future<void> showShoppingListMenu(BuildContext context, WidgetRef ref) async {
   final action = await showModalBottomSheet<_ListAction>(
@@ -27,6 +35,10 @@ Future<void> showShoppingListMenu(BuildContext context, WidgetRef ref) async {
   switch (action) {
     case _ListAction.sortCategories:
       await context.router.push(const CategoryOrderRoute());
+    case _ListAction.rename:
+      await renameOpenedShoppingList(context, ref);
+    case _ListAction.deleteList:
+      await confirmAndDeleteOpenedShoppingList(context, ref);
     case _ListAction.deleteChecked:
       await confirmAndDeleteCheckedItems(context, ref);
     case _ListAction.deleteAll:
@@ -97,6 +109,17 @@ class _ShoppingListMenu extends ConsumerWidget {
             icon: Icons.swap_vert,
             label: menu.sortCategories,
             onTap: () => close(_ListAction.sortCategories),
+          ),
+          ShoppingListSheetEntry(
+            icon: Icons.edit_outlined,
+            label: menu.rename,
+            onTap: () => close(_ListAction.rename),
+          ),
+          ShoppingListSheetEntry(
+            icon: Icons.delete_outline,
+            label: menu.deleteList,
+            isDestructive: true,
+            onTap: () => close(_ListAction.deleteList),
           ),
           const Divider(),
           ShoppingListSheetEntry(

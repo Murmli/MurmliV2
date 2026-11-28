@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -13,6 +15,7 @@ import 'package:app/app/features/shopping_list/models/market_category.dart';
 import 'package:app/app/features/shopping_list/models/measurement_unit.dart';
 import 'package:app/app/features/shopping_list/models/shopping_list.dart';
 import 'package:app/app/features/shopping_list/models/shopping_list_item.dart';
+import 'package:app/app/features/shopping_list/providers/opened_shopping_list_provider.dart';
 import 'package:app/app/features/shopping_list/providers/shopping_list_overview_provider.dart';
 import 'package:app/app/features/shopping_list/providers/shopping_list_repository.dart';
 import 'package:app/app/features/shopping_list/widgets/shopping_list_checked_section_sliver.dart';
@@ -2006,7 +2009,7 @@ void main() {
     });
 
     testWidgets(
-      'after the first sync without a list creates no list and shows the loading state without the offline hint',
+      'after the first sync without a list creates no list and shows the hint to create one instead of the loading state',
       (tester) async {
         final container = await openShoppingListTabWith(
           tester,
@@ -2022,7 +2025,9 @@ void main() {
           ),
           isEmpty,
         );
-        expect(find.text(loading.title), findsOneWidget);
+        expect(find.text(shoppingList.lists.noList.title), findsOneWidget);
+        expect(find.text(shoppingList.lists.noList.create), findsOneWidget);
+        expect(find.text(loading.title), findsNothing);
         expect(find.text(loading.offline), findsNothing);
         expect(find.byType(ShoppingListEntryField), findsNothing);
       },
@@ -2144,5 +2149,458 @@ void main() {
       expect(storedItems(container), hasLength(1000));
       expect(await queuedCommandCount(tester, container), 0);
     });
+  });
+
+  group('lists', () {
+    final lists = shoppingList.lists;
+    final menu = shoppingList.menu;
+    final deleteDialog = menu.deleteListDialog;
+
+    const drugstore = TestShoppingList(
+      id: 'drugstore',
+      name: 'Drogerie',
+      items: [
+        TestShoppingListItem('Seife', MarketCategory.personalCare),
+        TestShoppingListItem('Zahnpasta', MarketCategory.personalCare),
+      ],
+    );
+    const weekend = TestShoppingList(id: 'weekend', name: 'Wochenende');
+    const defaultList = TestShoppingList(
+      items: [
+        TestShoppingListItem('Milch', MarketCategory.dairy),
+        TestShoppingListItem('Brot', MarketCategory.bakery, checked: true),
+      ],
+    );
+
+    Finder inHeader(Finder finder) =>
+        find.descendant(of: find.byType(HomeHeader), matching: finder);
+
+    Finder inDialog(Finder finder) =>
+        find.descendant(of: find.byType(Dialog), matching: finder);
+
+    Finder sheetEntry(String label) =>
+        inSheet(find.widgetWithText(ShoppingListSheetEntry, label));
+
+    Future<void> storeLists(
+      WidgetTester tester,
+      ProviderContainer container,
+      List<TestShoppingList> lists,
+    ) async {
+      final database = container.read(appDatabaseProvider);
+      await tester.runAsync(
+        () => database.transaction(() async {
+          for (final list in lists) {
+            await storeShoppingList(database, list);
+          }
+        }),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<ProviderContainer> openTabWithLists(
+      WidgetTester tester, {
+      List<TestShoppingList> otherLists = const [drugstore],
+    }) async {
+      final container = await openShoppingListTabWith(
+        tester,
+        shoppingList: defaultList,
+      );
+      await storeLists(tester, container, otherLists);
+      return container;
+    }
+
+    Future<void> openSwitcher(WidgetTester tester, String title) async {
+      await tester.tap(inHeader(find.text(title)));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> openList(WidgetTester tester, String name) async {
+      await openSwitcher(tester, shoppingList.defaultName);
+      await tester.tap(sheetEntry(name));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> tapMenuEntry(WidgetTester tester, String label) async {
+      await tester.tap(find.byTooltip(menu.tooltip));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(sheetEntry(label));
+      await tester.pumpAndSettle();
+      await tester.tap(sheetEntry(label));
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> tapDialogButton(WidgetTester tester, String label) async {
+      // Rebuilds the dialog so the button's callback sees the entered text.
+      await tester.pump();
+      await tester.tap(inDialog(find.text(label)));
+      await tester.pumpAndSettle();
+    }
+
+    Future<List<List<Object?>>> queuedListCommands(
+      WidgetTester tester,
+      ProviderContainer container,
+    ) async {
+      final database = container.read(appDatabaseProvider);
+      final commands = await tester.runAsync(
+        () => database.select(database.syncCommands).get(),
+      );
+      return [
+        for (final command in commands!)
+          if (command.dataType == 'shoppingList')
+            [
+              command.kind,
+              command.scopeId == command.recordId,
+              switch (command.fields) {
+                final fields? => jsonDecode(fields),
+                null => null,
+              },
+            ],
+      ];
+    }
+
+    testWidgets('the header shows the open item count under the title', (
+      tester,
+    ) async {
+      await openShoppingListTabWith(tester, shoppingList: defaultList);
+
+      expect(
+        inHeader(find.text(shoppingList.openItemCount(n: 1))),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets(
+      'tapping the title shows every list with its open item count and marks the opened one',
+      (tester) async {
+        await openTabWithLists(tester);
+
+        await openSwitcher(tester, shoppingList.defaultName);
+
+        expect(inSheet(find.text(lists.title)), findsOneWidget);
+        expect(
+          find.descendant(
+            of: sheetEntry(shoppingList.defaultName),
+            matching: find.text(shoppingList.openItemCount(n: 1)),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: sheetEntry('Drogerie'),
+            matching: find.text(shoppingList.openItemCount(n: 2)),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: sheetEntry(shoppingList.defaultName),
+            matching: find.byIcon(Icons.check),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: sheetEntry('Drogerie'),
+            matching: find.byIcon(Icons.check),
+          ),
+          findsNothing,
+        );
+      },
+    );
+
+    testWidgets(
+      'tapping a list in the sheet opens it and stores it as the last opened list',
+      (tester) async {
+        final container = await openTabWithLists(tester);
+
+        await openList(tester, 'Drogerie');
+
+        expect(find.byType(BottomSheet), findsNothing);
+        expect(inHeader(find.text('Drogerie')), findsOneWidget);
+        expect(inOpenGroups('Seife'), findsOneWidget);
+        expect(inOpenGroups('Milch'), findsNothing);
+        expect(
+          container
+              .read(sharedPreferencesProvider)
+              .getString(PreferenceKeys.lastOpenedShoppingListId),
+          drugstore.id,
+        );
+      },
+    );
+
+    testWidgets('the corner button expands the sheet to the full height', (
+      tester,
+    ) async {
+      await openTabWithLists(tester);
+      await openSwitcher(tester, shoppingList.defaultName);
+      final collapsedHeight = tester.getSize(find.byType(BottomSheet)).height;
+
+      await tester.tap(find.byTooltip(lists.expand));
+      await tester.pumpAndSettle();
+
+      final screenHeight =
+          tester.view.physicalSize.height / tester.view.devicePixelRatio;
+      final topPadding = tester.view.padding.top / tester.view.devicePixelRatio;
+      expect(
+        tester.getSize(find.byType(BottomSheet)).height,
+        allOf(greaterThan(collapsedHeight), screenHeight - topPadding),
+      );
+      expect(find.byTooltip(lists.collapse), findsOneWidget);
+    });
+
+    testWidgets('new items from the entry field land in the opened list', (
+      tester,
+    ) async {
+      final container = await openTabWithLists(tester);
+      await openList(tester, 'Drogerie');
+
+      await enterAndSubmit(tester, 'Duschgel');
+      await finishParsing(tester);
+
+      final item = storedItems(container)
+          .singleWhere((item) => item.name == 'Duschgel');
+      expect(item.listId, drugstore.id);
+      expect(inOpenGroups('Duschgel'), findsOneWidget);
+    });
+
+    group('new list', () {
+      Future<void> startNewList(WidgetTester tester) async {
+        await openSwitcher(tester, shoppingList.defaultName);
+        await tester.tap(inSheet(find.text(lists.newList)));
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets(
+        'creates the list with the entered name, opens it and queues its create',
+        (tester) async {
+          final container = await openShoppingListTabWith(
+            tester,
+            shoppingList: defaultList,
+          );
+
+          await startNewList(tester);
+          await tester.enterText(
+            inDialog(find.byType(TextField)),
+            '  Grillabend ',
+          );
+          await tapDialogButton(tester, lists.createDialog.confirm);
+
+          expect(find.byType(Dialog), findsNothing);
+          expect(inHeader(find.text('Grillabend')), findsOneWidget);
+          expect(find.byType(ShoppingListEmptyState), findsOneWidget);
+          expect(await queuedListCommands(tester, container), [
+            [
+              'create',
+              true,
+              {'name': 'Grillabend'},
+            ],
+          ]);
+        },
+      );
+
+      testWidgets('cannot be created with an empty name or only spaces', (
+        tester,
+      ) async {
+        final container = await openShoppingListTabWith(
+          tester,
+          shoppingList: defaultList,
+        );
+        await startNewList(tester);
+        Finder confirmButton() => inDialog(
+          find.widgetWithText(FilledButton, lists.createDialog.confirm),
+        );
+
+        expect(tester.widget<FilledButton>(confirmButton()).onPressed, isNull);
+        await tester.enterText(inDialog(find.byType(TextField)), '   ');
+        await tester.pump();
+        expect(tester.widget<FilledButton>(confirmButton()).onPressed, isNull);
+
+        await tapDialogButton(tester, lists.createDialog.cancel);
+        expect(await queuedListCommands(tester, container), isEmpty);
+        expect(inHeader(find.text(shoppingList.defaultName)), findsOneWidget);
+      });
+
+      testWidgets('takes at most 100 characters for the name', (tester) async {
+        final container = await openShoppingListTabWith(
+          tester,
+          shoppingList: defaultList,
+        );
+
+        await startNewList(tester);
+        await tester.enterText(inDialog(find.byType(TextField)), 'a' * 101);
+        await tapDialogButton(tester, lists.createDialog.confirm);
+
+        expect(await queuedListCommands(tester, container), [
+          [
+            'create',
+            true,
+            {'name': 'a' * 100},
+          ],
+        ]);
+      });
+
+      testWidgets('at 42 own lists the button does nothing', (tester) async {
+        final container = await openTabWithLists(
+          tester,
+          otherLists: [
+            for (var number = 1; number < 42; number++)
+              TestShoppingList(id: 'list-$number', name: 'Liste $number'),
+          ],
+        );
+
+        await startNewList(tester);
+
+        expect(find.byType(Dialog), findsNothing);
+        expect(
+          tester
+              .widget<ButtonStyleButton>(
+                find.ancestor(
+                  of: find.text(lists.newList),
+                  matching: find.bySubtype<ButtonStyleButton>(),
+                ),
+              )
+              .onPressed,
+          isNull,
+        );
+        expect(await queuedListCommands(tester, container), isEmpty);
+      });
+    });
+
+    testWidgets('renaming changes the name of the opened list', (tester) async {
+      final container = await openTabWithLists(tester);
+      await openList(tester, 'Drogerie');
+
+      await tapMenuEntry(tester, menu.rename);
+      expect(
+        tester
+            .widget<TextField>(inDialog(find.byType(TextField)))
+            .controller!
+            .text,
+        'Drogerie',
+      );
+      await tester.enterText(inDialog(find.byType(TextField)), 'Apotheke');
+      await tapDialogButton(tester, lists.renameDialog.confirm);
+
+      expect(inHeader(find.text('Apotheke')), findsOneWidget);
+      expect(await queuedListCommands(tester, container), [
+        [
+          'setFields',
+          true,
+          {'name': 'Apotheke'},
+        ],
+      ]);
+    });
+
+    group('deleting', () {
+      testWidgets(
+        'asks with the name and the item count and cancelling keeps the list',
+        (tester) async {
+          final container = await openTabWithLists(tester);
+          await openList(tester, 'Drogerie');
+
+          await tapMenuEntry(tester, menu.deleteList);
+
+          expect(
+            inDialog(find.text(deleteDialog.title(name: 'Drogerie'))),
+            findsOneWidget,
+          );
+          expect(
+            inDialog(find.text(deleteDialog.message(n: 2))),
+            findsOneWidget,
+          );
+          await tapDialogButton(tester, deleteDialog.cancel);
+          expect(inHeader(find.text('Drogerie')), findsOneWidget);
+          expect(await queuedListCommands(tester, container), isEmpty);
+        },
+      );
+
+      testWidgets(
+        'after confirming removes the list with its items, queues its delete and opens the next list by name without the hint',
+        (tester) async {
+          final container = await openTabWithLists(
+            tester,
+            otherLists: const [drugstore, weekend],
+          );
+          await openList(tester, 'Drogerie');
+
+          await tapMenuEntry(tester, menu.deleteList);
+          await tapDialogButton(tester, deleteDialog.confirm);
+
+          expect(inHeader(find.text('Wochenende')), findsOneWidget);
+          expect(find.text(lists.unavailable), findsNothing);
+          expect(find.byType(BottomSheet), findsNothing);
+          expect(
+            container
+                .read(shoppingListsProvider)
+                .requireValue
+                .map((list) => list.name),
+            ['', 'Wochenende'],
+          );
+          final database = container.read(appDatabaseProvider);
+          final remainingItems = await tester.runAsync(
+            () => database.select(database.shoppingListItems).get(),
+          );
+          expect(
+            remainingItems!.where((item) => item.scopeId == drugstore.id),
+            isEmpty,
+          );
+          expect(await queuedListCommands(tester, container), [
+            ['delete', true, null],
+          ]);
+        },
+      );
+
+      testWidgets(
+        'the last list shows the hint with the button that creates a list',
+        (tester) async {
+          final container = await openShoppingListTabWith(
+            tester,
+            shoppingList: defaultList,
+          );
+
+          await tapMenuEntry(tester, menu.deleteList);
+          await tapDialogButton(tester, deleteDialog.confirm);
+
+          expect(find.text(lists.noList.title), findsOneWidget);
+          expect(find.text(lists.unavailable), findsNothing);
+          expect(find.byType(ShoppingListEntryField), findsNothing);
+
+          await tester.tap(find.text(lists.noList.create));
+          await tester.pumpAndSettle();
+          await tester.enterText(inDialog(find.byType(TextField)), 'Neustart');
+          await tapDialogButton(tester, lists.createDialog.confirm);
+
+          expect(inHeader(find.text('Neustart')), findsOneWidget);
+          expect(find.byType(ShoppingListEntryField), findsOneWidget);
+          expect(
+            (await queuedListCommands(
+              tester,
+              container,
+            )).map((command) => command.first),
+            ['delete', 'create'],
+          );
+        },
+      );
+    });
+
+    testWidgets(
+      'when the opened list disappears elsewhere opens the sheet with the hint and the next list',
+      (tester) async {
+        final container = await openTabWithLists(tester);
+        await openList(tester, 'Drogerie');
+
+        final database = container.read(appDatabaseProvider);
+        await tester.runAsync(
+          () => (database.delete(
+            database.shoppingLists,
+          )..where((list) => list.id.equals(drugstore.id))).go(),
+        );
+        await tester.pumpAndSettle();
+
+        expect(inSheet(find.text(lists.unavailable)), findsOneWidget);
+        expect(inSheet(find.text('Drogerie')), findsNothing);
+        expect(inHeader(find.text(shoppingList.defaultName)), findsOneWidget);
+      },
+    );
   });
 }

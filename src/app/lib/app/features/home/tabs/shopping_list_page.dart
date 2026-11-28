@@ -10,8 +10,11 @@ import '../../../core/sync/sync_core.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/round_icon_button.dart';
+import '../../shopping_list/models/shopping_list_summary.dart';
+import '../../shopping_list/providers/opened_shopping_list_provider.dart';
 import '../../shopping_list/providers/pending_shopping_list_entries_provider.dart';
 import '../../shopping_list/providers/shopping_list_overview_provider.dart';
+import '../../shopping_list/shopping_list_actions.dart';
 import '../../shopping_list/shopping_list_name.dart';
 import '../../shopping_list/widgets/shopping_list_all_checked_banner.dart';
 import '../../shopping_list/widgets/shopping_list_checked_section_sliver.dart';
@@ -20,6 +23,7 @@ import '../../shopping_list/widgets/shopping_list_entry_field.dart';
 import '../../shopping_list/widgets/shopping_list_group_sliver.dart';
 import '../../shopping_list/widgets/shopping_list_menu.dart';
 import '../../shopping_list/widgets/shopping_list_pending_entries.dart';
+import '../../shopping_list/widgets/shopping_list_switcher.dart';
 import '../home_tab.dart';
 import '../widgets/home_header.dart';
 
@@ -36,8 +40,34 @@ class ShoppingListPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen(
+      shoppingListsProvider,
+      (previous, next) => _openSwitcherIfOpenedListVanished(
+        context,
+        ref,
+        previous?.value,
+        next.value,
+      ),
+    );
     final overview = ref.watch(shoppingListOverviewProvider);
     final firstSyncCompleted = ref.watch(firstSyncCompletedProvider).value;
+    if (firstSyncCompleted == true &&
+        ref.watch(shoppingListsProvider).value?.isEmpty == true) {
+      return Column(
+        children: [
+          HomeHeader(
+            title: HomeTab.shoppingList.title(context.t),
+            padding: _headerPadding,
+          ),
+          Expanded(
+            child: ShoppingListNoListState(
+              onCreateList: () =>
+                  unawaited(createAndOpenShoppingList(context, ref)),
+            ),
+          ),
+        ],
+      );
+    }
     if (overview == null || firstSyncCompleted != true) {
       return Column(
         children: [
@@ -67,6 +97,12 @@ class ShoppingListPage extends ConsumerWidget {
             color: colors.background,
             child: HomeHeader(
               title: title,
+              subtitle: context.t.shoppingList.openItemCount(
+                n: overview.totalCount - overview.checkedCount,
+              ),
+              onTitleTap: () =>
+                  unawaited(showShoppingListSwitcher(context, ref)),
+              titleTapHint: context.t.shoppingList.lists.switchHint,
               padding: _headerPadding,
               trailing: RoundIconButton(
                 icon: Icons.more_horiz,
@@ -118,5 +154,25 @@ class ShoppingListPage extends ConsumerWidget {
         ),
       ],
     );
+  }
+
+  // Without any list left the page shows its own hint instead.
+  void _openSwitcherIfOpenedListVanished(
+    BuildContext context,
+    WidgetRef ref,
+    List<ShoppingListSummary>? previousLists,
+    List<ShoppingListSummary>? lists,
+  ) {
+    if (previousLists == null || lists == null || lists.isEmpty) {
+      return;
+    }
+    final openedListId = openedShoppingListIdOf(
+      previousLists,
+      ref.read(lastOpenedShoppingListIdProvider),
+    );
+    if (openedListId != null &&
+        lists.every((list) => list.id != openedListId)) {
+      unawaited(showShoppingListSwitcher(context, ref, listUnavailable: true));
+    }
   }
 }
