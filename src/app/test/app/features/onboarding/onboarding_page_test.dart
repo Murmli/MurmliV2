@@ -6,18 +6,24 @@ import 'package:google_sign_in_platform_interface/google_sign_in_platform_interf
 import 'package:material_ui/material_ui.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
+import 'package:app/app/core/crash_reporting/crash_reporter_provider.dart';
 import 'package:app/app/core/flavor/flavor.dart';
+import 'package:app/app/core/storage/preference_keys.dart';
 import 'package:app/app/features/home/home_page.dart';
 import 'package:app/app/features/onboarding/onboarding_page.dart';
+import 'package:app/app/features/settings/settings_page.dart';
 import 'package:app/i18n/strings.g.dart';
 
 import '../../../helpers/authentication.dart';
+import '../../../helpers/crash_reporter.dart';
 import '../../../helpers/google_sign_in.dart';
+import '../../../helpers/preferences.dart';
 import '../../../helpers/pump_app.dart';
 import '../../../helpers/sign_in_with_apple.dart';
 
 void main() {
-  final translations = AppLocale.de.buildSync().onboarding;
+  final germanTranslations = AppLocale.de.buildSync();
+  final translations = germanTranslations.onboarding;
 
   final mobilePlatforms = TargetPlatformVariant({
     TargetPlatform.iOS,
@@ -35,6 +41,21 @@ void main() {
 
   Finder googleButton() =>
       find.bySemanticsLabel(translations.continueWithGoogle);
+
+  Finder crashReportingSwitch() => find.widgetWithText(
+    SwitchListTile,
+    germanTranslations.settings.crashReporting.send,
+  );
+
+  bool crashReportingSwitchValue(WidgetTester tester) =>
+      tester.widget<SwitchListTile>(crashReportingSwitch()).value;
+
+  Future<void> tapCrashReportingSwitch(WidgetTester tester) async {
+    await tester.ensureVisible(crashReportingSwitch());
+    await tester.pump();
+    await tester.tap(crashReportingSwitch());
+    await tester.pumpAndSettle();
+  }
 
   Future<void> enterCredentials(WidgetTester tester) async {
     await tester.enterText(emailField(), '  $signInEmail ');
@@ -336,6 +357,72 @@ void main() {
           hasLength(1),
         );
         expect(find.byType(HomePage), findsOneWidget);
+      },
+    );
+
+    testWidgets('without a stored choice the error reports switch is on', (
+      tester,
+    ) async {
+      await pumpApp(tester, flavor: Flavor.local);
+
+      expect(crashReportingSwitchValue(tester), isTrue);
+    });
+
+    testWidgets('with error reports switched off the switch is off', (
+      tester,
+    ) async {
+      await pumpApp(
+        tester,
+        flavor: Flavor.local,
+        storedPreferences: {PreferenceKeys.crashReportingEnabled: false},
+      );
+
+      expect(crashReportingSwitchValue(tester), isFalse);
+    });
+
+    testWidgets(
+      'switching error reports off before the sign-in stores it and stops crash reporting',
+      (tester) async {
+        final container = await pumpApp(tester, flavor: Flavor.local);
+
+        await tapCrashReportingSwitch(tester);
+
+        expect(crashReportingSwitchValue(tester), isFalse);
+        expect(
+          (await reopenPreferences()).getBool(
+            PreferenceKeys.crashReportingEnabled,
+          ),
+          isFalse,
+        );
+        expect(
+          (container.read(
+            crashReporterProvider,
+          ) as RecordingCrashReporter).calls,
+          ['stop'],
+        );
+      },
+    );
+
+    testWidgets(
+      'error reports switched off before the sign-in are off in the settings after it',
+      (tester) async {
+        final container = await pumpApp(tester, flavor: Flavor.local);
+        recordAuthenticationRequests(container);
+        await tapCrashReportingSwitch(tester);
+        await enterCredentials(tester);
+        await tester.ensureVisible(submitButton());
+        await tester.pump();
+        await tester.tap(submitButton());
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.byTooltip(germanTranslations.home.settingsTooltip),
+        );
+        await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(crashReportingSwitch(), 100);
+
+        expect(find.byType(SettingsPage), findsOneWidget);
+        expect(crashReportingSwitchValue(tester), isFalse);
       },
     );
   });
