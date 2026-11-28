@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart' show Value;
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:app/app/core/authentication/account.dart';
@@ -7,6 +8,7 @@ import 'package:app/app/core/database/app_database.dart';
 import 'package:app/app/core/sync/sync_core.dart';
 import 'package:app/app/core/sync/sync_round_outcome.dart';
 
+import '../../../helpers/authentication.dart';
 import 'sync_test_setup.dart';
 import 'test_data_types.dart';
 
@@ -200,7 +202,8 @@ void main() {
     });
   });
 
-  test('runRound answered with account-gone wipes all local data', () async {
+  test('runRound answered with account-gone wipes all local data and signs '
+      'out on the device', () async {
     await fillLocalData();
     harness.server.answerProblem(410, code: 'account-gone');
 
@@ -210,6 +213,8 @@ void main() {
     await expectNoLocalData();
     final state = await harness.readState();
     expect((state.accountId, state.deviceId, state.token), (null, null, null));
+    expect(harness.container.read(signedInAccountProvider), isNull);
+    expect(await const FlutterSecureStorage().readAll(), isEmpty);
   });
 
   group('runRound with a response to an outdated state', () {
@@ -285,6 +290,24 @@ void main() {
 
       expect(await round, roundOutcome);
       expect(await harness.snapshot(), afterAccountChange);
+    });
+
+    test('answered with account-gone after the token changed stays signed '
+        'in', () async {
+      final held = harness.server.answerAfterRelease(
+        (_) => {'type': 'tag:murmli.de,2026:account-gone', 'status': 410},
+        status: 410,
+      );
+
+      final round = harness.core.runRound();
+      await held.arrived;
+      await harness.core.discardToken();
+      held.release();
+      await round;
+
+      expect(harness.container.read(signedInAccountProvider)?.id, accountId);
+      expect(await const FlutterSecureStorage().readAll(), isNotEmpty);
+      expect((await harness.readState()).accountId, accountId);
     });
 
     test('answered with request-too-large after the generation changed '

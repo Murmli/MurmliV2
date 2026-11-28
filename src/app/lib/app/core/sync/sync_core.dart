@@ -46,6 +46,8 @@ SyncCore syncCore(Ref ref) {
     dataTypes: ref.watch(syncDataTypesProvider),
     crashReporter: ref.watch(crashReporterProvider),
     talker: ref.watch(talkerProvider),
+    signOutLocally: () =>
+        ref.read(signedInAccountProvider.notifier).signOutLocally(),
   );
   ref
     ..onDispose(core.dispose)
@@ -85,6 +87,7 @@ class SyncCore {
     required List<SyncDataType> dataTypes,
     required this._crashReporter,
     required this._talker,
+    required this._signOutLocally,
   }) : _database = database,
        _local = SyncLocalData(database: database, dataTypes: dataTypes);
 
@@ -93,6 +96,7 @@ class SyncCore {
   final Clock _clock;
   final CrashReporter _crashReporter;
   final Talker _talker;
+  final Future<bool> Function() _signOutLocally;
   final SyncLocalData _local;
   late final _applier = SyncResponseApplier(local: _local, talker: _talker);
   final _commandsQueued = StreamController<void>.broadcast();
@@ -388,6 +392,7 @@ class SyncCore {
           return const SyncRoundOutcome.completed(runAgainImmediately: false);
         }
         _resetInMemoryLimits();
+        await _signOutAfterAccountGone(request.state.accountId);
         return const SyncRoundOutcome.accountGone();
       case (403, '${_problemTypePrefix}app-version-unsupported'):
         return const SyncRoundOutcome.appVersionUnsupported();
@@ -411,6 +416,17 @@ class SyncCore {
         }
     }
     return const SyncRoundOutcome.failed();
+  }
+
+  // Awaiting this in a round cannot deadlock: the adoptAccount(null) that the
+  // sign-out triggers waits only for account operations, never for rounds.
+  Future<void> _signOutAfterAccountGone(String? accountId) async {
+    if (accountId != _expectedAccountId) {
+      return;
+    }
+    if (!await _signOutLocally()) {
+      _talker.warning('Signing out after the account was gone failed');
+    }
   }
 
   /// Returns `false` for a response that no longer belongs to the local data.

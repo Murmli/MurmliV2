@@ -98,7 +98,7 @@ Ergebnis ist ein `SyncRoundOutcome` für die Anstöße aus [#126](https://github
 | `completed(runAgainImmediately)` | lesbare Antwort angewendet oder als veraltet verworfen, außerdem nach 413 `request-too-large` (dann mit `runAgainImmediately`); sonst `runAgainImmediately` nach den Regeln der [Antwort](#antwort). Auch 410 `account-gone` und 413 `request-too-large` gelten nur, wenn Token und `localStateGeneration` noch die der Anfrage sind; sonst ändern sie nichts und die Runde endet ohne `runAgainImmediately` |
 | `notSignedIn` | kein Konto, nicht das erwartete Konto oder keine Geräte-ID |
 | `retryAfter(delay)` | 429 `rate-limited` oder 503 `service-unavailable` mit `Retry-After` ab 1 Sekunde |
-| `accountGone` | 410 `account-gone`, die lokalen Daten sind schon gelöscht |
+| `accountGone` | 410 `account-gone`, die lokalen Daten sind schon gelöscht; danach beendet der Kern die Sitzung auf dem Gerät (`signOutLocally`), sofern noch das Konto der Anfrage angemeldet ist, damit die Anmeldung erscheint (die Sitzungen bei `auth` hat die Kontolöschung schon beendet) |
 | `appVersionUnsupported` | 403 `app-version-unsupported` |
 | `failed` | alles andere ([Fehler der ganzen Anfrage](#fehler-der-ganzen-anfrage)), auch die 401 der Anmeldung und jeder Fehler in der Runde selbst; `runRound` endet nie mit einem Fehler, ein `Error` (keine `Exception`) geht zusätzlich an Sentry |
 
