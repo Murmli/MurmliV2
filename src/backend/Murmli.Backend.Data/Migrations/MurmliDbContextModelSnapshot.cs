@@ -23,6 +23,48 @@ namespace Murmli.Backend.Data.Migrations
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "pg_trgm");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Murmli.Backend.Data.Accounts.AccountSettings", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Language")
+                        .HasColumnType("text")
+                        .HasColumnName("language");
+
+                    b.Property<DateTimeOffset>("LanguageChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("language_changed_at");
+
+                    b.Property<Guid>("ScopeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scope_id");
+
+                    b.Property<bool?>("SendErrorReports")
+                        .HasColumnType("boolean")
+                        .HasColumnName("send_error_reports");
+
+                    b.Property<DateTimeOffset>("SendErrorReportsChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("send_error_reports_changed_at");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_settings");
+
+                    b.HasIndex("ScopeId", "Version")
+                        .HasDatabaseName("ix_settings_scope_id_version");
+
+                    b.ToTable("settings", "accounts", t =>
+                        {
+                            t.HasCheckConstraint("ck_settings_scope_id", "scope_id = id");
+                        });
+                });
+
             modelBuilder.Entity("Murmli.Backend.Data.Identity.DeletedUser", b =>
                 {
                     b.Property<long>("Id")
@@ -632,6 +674,16 @@ namespace Murmli.Backend.Data.Migrations
                         .HasDatabaseName("ix_tombstones_scope_id_version");
 
                     b.ToTable("tombstones", "sync");
+                });
+
+            modelBuilder.Entity("Murmli.Backend.Data.Accounts.AccountSettings", b =>
+                {
+                    b.HasOne("Murmli.Backend.Data.Sync.SyncScope", null)
+                        .WithMany()
+                        .HasForeignKey("ScopeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_settings_scopes_scope_id");
                 });
 
             modelBuilder.Entity("Murmli.Backend.Data.ShoppingLists.ShoppingCategoryOrder", b =>

@@ -6,6 +6,7 @@
 - `auth` migriert `better-auth` beim Start, bevor es lauscht: `getMigrations` aus `better-auth/db/migration` vergleicht mit dem Live-Schema, ergänzt nur, ist idempotent und wirft bei unsicheren Änderungen. Bringt ein Update von Better Auth eine Pflichtspalte ohne Default, startet die neue Revision nicht. Keine Sperre, weil `auth` höchstens 1 Replica hat, mit mehr braucht es ein Advisory Lock.
 - `backend-identity` darf als Entra-Admin Schemas anlegen: `murmli` gehört in Azure `azure_pg_admin`, auf Dev am 2026-11-14 geprüft (`has_database_privilege(..., 'CREATE')` true, `CREATE SCHEMA` läuft).
 - `sync`: Tabellen des Sync-Kerns (`scopes`, `member_entries`, `processed_commands`, `tombstones`, `database_identity`, `cleanup_lease`), geschrieben nur von `Murmli.Backend.Sync`, außer `database_identity` nach dem Einspielen einer Sicherung ([Abgleich](#abgleich)).
+- `accounts`: Einstellungen des Kontos (`settings`), geschrieben nur von `Murmli.Backend.Sync` ([sync.md](sync.md#einstellungen-des-kontos)).
 - `shopping`: Tabellen der Einkaufsliste (`lists`, `items`, `category_orders`), geschrieben nur von `Murmli.Backend.Sync` ([sync.md](sync.md#einkaufsliste)).
 - `synctest`: nur in Tests, Tabellen der künstlichen Datentypen, angelegt per handgeschriebenem DDL in `ApiHost`, nie migriert.
 

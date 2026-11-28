@@ -17,7 +17,7 @@ public class SyncEndpointsCaseCollectionTests(SyncApiFixture fixture) : IClassFi
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
     };
 
-    private static readonly string[] CaseAreas = ["core", "shopping"];
+    private static readonly string[] CaseAreas = ["account", "core", "shopping"];
 
     public static TheoryData<string> CaseFiles =>
         new(

@@ -1,0 +1,19 @@
+{
+  "format": 1,
+  "id": "account/settings/different-settings-both-kept",
+  "rule": "https://github.com/Murmli/MurmliV2/issues/195 Jede Einstellung ist eine eigene Gruppe, verschiedene Einstellungen zweier Geräte bleiben beide",
+  "dataTypes": ["accountSettings"],
+  "devices": { "phone": { "account": "alice" }, "tablet": { "account": "alice" } },
+  "given": [
+    { "device": "phone", "kind": "create", "dataType": "accountSettings", "scope": "$personal", "record": "$personal", "at": -60000, "fields": { "language": "german", "sendErrorReports": true } }
+  ],
+  "race": [
+    { "label": "phone", "device": "phone", "kind": "setFields", "dataType": "accountSettings", "scope": "$personal", "record": "$personal", "at": -2000, "fields": { "language": "english" } },
+    { "label": "tablet", "device": "tablet", "kind": "setFields", "dataType": "accountSettings", "scope": "$personal", "record": "$personal", "at": -1000, "fields": { "sendErrorReports": false } }
+  ],
+  "expect": {
+    "results": { "phone": { "status": "applied" }, "tablet": { "status": "applied" } },
+    "records": [ { "dataType": "accountSettings", "record": "$personal", "fields": { "language": "english", "sendErrorReports": false } } ],
+    "absent": []
+  }
+}
