@@ -305,7 +305,12 @@ public abstract class SyncDataType<TRecord> : SyncDataType
 
         foreach (var group in Layout.Groups)
         {
-            group.SetChangedAt(typedRecord, commandTime);
+            if (typedChanges.Groups.All(change => change.Group != group))
+            {
+                // A group the create did not send counts as never written, so every write of it wins regardless of arrival order
+                group.SetChangedAt(typedRecord, DateTimeOffset.UnixEpoch);
+            }
+
             appliedProperties.UnionWith(group.Fields.Select(field => field.PropertyName));
         }
 
