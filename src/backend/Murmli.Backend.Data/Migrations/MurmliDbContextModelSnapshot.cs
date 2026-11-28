@@ -224,6 +224,41 @@ namespace Murmli.Backend.Data.Migrations
                     b.ToTable("product_import_runs", "products");
                 });
 
+            modelBuilder.Entity("Murmli.Backend.Data.ShoppingLists.ShoppingCategoryOrder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.PrimitiveCollection<string[]>("Categories")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("categories");
+
+                    b.Property<DateTimeOffset>("CategoriesChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("categories_changed_at");
+
+                    b.Property<Guid>("ScopeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scope_id");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_category_orders");
+
+                    b.HasIndex("ScopeId", "Version")
+                        .HasDatabaseName("ix_category_orders_scope_id_version");
+
+                    b.ToTable("category_orders", "shopping", t =>
+                        {
+                            t.HasCheckConstraint("ck_category_orders_scope_id", "scope_id = id");
+                        });
+                });
+
             modelBuilder.Entity("Murmli.Backend.Data.ShoppingLists.ShoppingList", b =>
                 {
                     b.Property<Guid>("Id")
@@ -597,6 +632,16 @@ namespace Murmli.Backend.Data.Migrations
                         .HasDatabaseName("ix_tombstones_scope_id_version");
 
                     b.ToTable("tombstones", "sync");
+                });
+
+            modelBuilder.Entity("Murmli.Backend.Data.ShoppingLists.ShoppingCategoryOrder", b =>
+                {
+                    b.HasOne("Murmli.Backend.Data.Sync.SyncScope", null)
+                        .WithMany()
+                        .HasForeignKey("ScopeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_category_orders_scopes_scope_id");
                 });
 
             modelBuilder.Entity("Murmli.Backend.Data.ShoppingLists.ShoppingList", b =>

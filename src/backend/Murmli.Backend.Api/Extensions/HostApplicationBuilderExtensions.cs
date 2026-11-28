@@ -65,7 +65,10 @@ public static class HostApplicationBuilderExtensions
 
         builder.Services.AddSingleton(TimeProvider.System);
         builder.AddSync();
-        builder.Services.AddSyncDataType<ShoppingListType>().AddSyncDataType<ShoppingListItemType>();
+        builder
+            .Services.AddSyncDataType<ShoppingListType>()
+            .AddSyncDataType<ShoppingListItemType>()
+            .AddSyncDataType<ShoppingCategoryOrderType>();
         builder.Services.AddSyncAccountBootstrapContributor<FirstShoppingListContributor>();
         builder
             .Services.AddOptions<ShoppingListOptions>()

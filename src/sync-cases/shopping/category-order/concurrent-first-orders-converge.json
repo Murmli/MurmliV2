@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "id": "shopping/category-order/concurrent-first-orders-converge",
+  "rule": "https://github.com/Murmli/MurmliV2/issues/122 create auf eine vorhandene ID im selben Bereich wirkt wie setFields mit allen gesendeten Gruppen",
+  "dataTypes": ["shoppingCategoryOrder"],
+  "devices": { "phone": { "account": "alice" }, "tablet": { "account": "alice" } },
+  "given": [],
+  "race": [
+    { "label": "phone", "device": "phone", "kind": "create", "dataType": "shoppingCategoryOrder", "scope": "$personal", "record": "$personal", "at": -2000, "fields": { "categories": ["dairy", "bakery"] } },
+    { "label": "tablet", "device": "tablet", "kind": "create", "dataType": "shoppingCategoryOrder", "scope": "$personal", "record": "$personal", "at": -1000, "fields": { "categories": ["fruits"] } }
+  ],
+  "expect": {
+    "results": { "phone": { "status": "applied" }, "tablet": { "status": "applied" } },
+    "records": [ { "dataType": "shoppingCategoryOrder", "record": "$personal", "fields": { "categories": ["fruits"] } } ],
+    "absent": []
+  },
+  "expectByOrder": {
+    "tablet>phone": { "results": { "phone": { "status": "ignored", "cause": "lostToNewer" }, "tablet": { "status": "applied" } } }
+  }
+}

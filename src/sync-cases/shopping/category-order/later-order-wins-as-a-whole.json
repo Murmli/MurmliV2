@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "id": "shopping/category-order/later-order-wins-as-a-whole",
+  "rule": "https://github.com/Murmli/MurmliV2/issues/122 Je Feld gewinnt die spätere Zeit",
+  "dataTypes": ["shoppingCategoryOrder"],
+  "devices": { "phone": { "account": "alice" }, "tablet": { "account": "alice" } },
+  "given": [
+    { "device": "phone", "kind": "create", "dataType": "shoppingCategoryOrder", "scope": "$personal", "record": "$personal", "at": -60000, "fields": { "categories": ["dairy", "bakery", "fruits"] } }
+  ],
+  "race": [
+    { "label": "phone", "device": "phone", "kind": "setFields", "dataType": "shoppingCategoryOrder", "scope": "$personal", "record": "$personal", "at": -2000, "fields": { "categories": ["fruits", "dairy", "bakery"] } },
+    { "label": "tablet", "device": "tablet", "kind": "setFields", "dataType": "shoppingCategoryOrder", "scope": "$personal", "record": "$personal", "at": -1000, "fields": { "categories": ["bakery", "vegetables", "dairy"] } }
+  ],
+  "expect": {
+    "results": { "phone": { "status": "applied" }, "tablet": { "status": "applied" } },
+    "records": [ { "dataType": "shoppingCategoryOrder", "record": "$personal", "fields": { "categories": ["bakery", "vegetables", "dairy"] } } ],
+    "absent": []
+  },
+  "expectByOrder": {
+    "tablet>phone": { "results": { "phone": { "status": "ignored", "cause": "lostToNewer" }, "tablet": { "status": "applied" } } }
+  }
+}
