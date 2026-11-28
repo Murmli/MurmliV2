@@ -206,6 +206,10 @@ Konvention, geht die vor.
 - Vor dem Anlegen die fachliche Konzeption im Dialog schärfen: Unklarheiten,
   Edge-Cases und offene Entscheidungen aktiv ansprechen und klären – ein
   Issue wird erst angelegt, wenn keine Fragen offen sind.
+- Bestehende Issues nie still umschreiben: Jede Änderung am Text bleibt
+  sichtbar, entweder im Text selbst (Altes als `~~gestrichen~~` neben dem
+  Neuen) oder als Kommentar unter dem Issue, der nennt, was sich geändert
+  hat und warum.
 - Hat ein Eltern-Issue Kinder (Epic mit Teilaufgaben), die Kinder als
   GitHub-Sub-Issues verknüpfen – nicht als Markdown-Liste oder Task-Liste
   mit `#123`-Links im Body: `gh issue create --parent <eltern-nummer>` beim
