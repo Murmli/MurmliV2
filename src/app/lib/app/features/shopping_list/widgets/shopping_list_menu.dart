@@ -36,7 +36,15 @@ Future<void> showShoppingListMenu(BuildContext context, WidgetRef ref) async {
     case _ListAction.sortCategories:
       await context.router.push(const CategoryOrderRoute());
     case _ListAction.rename:
-      await renameOpenedShoppingList(context, ref);
+      final list = ref.read(currentShoppingListProvider).value;
+      if (list != null) {
+        await renameShoppingList(
+          context,
+          ref,
+          listId: list.id,
+          currentName: list.name,
+        );
+      }
     case _ListAction.deleteList:
       await confirmAndDeleteOpenedShoppingList(context, ref);
     case _ListAction.deleteChecked:

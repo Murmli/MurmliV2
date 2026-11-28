@@ -67,17 +67,36 @@ class _ShoppingListSwitcher extends HookConsumerWidget {
       itemBuilder: (_, index) {
         final list = lists[index];
         final isOpened = list.id == openedListId;
-        return ShoppingListSheetEntry(
-          icon: HomeTab.shoppingList.icon,
-          label: shoppingListDisplayName(list.name, translations),
-          subtitle: translations.shoppingList.openItemCount(
-            n: list.openItemCount,
-          ),
-          isSelected: isOpened,
-          trailing: isOpened
-              ? Icon(Icons.check, size: 22, color: colors.primaryText)
-              : null,
-          onTap: () => unawaited(open(list)),
+        final displayName = shoppingListDisplayName(list.name, translations);
+        return Row(
+          children: [
+            Expanded(
+              child: ShoppingListSheetEntry(
+                icon: HomeTab.shoppingList.icon,
+                label: displayName,
+                subtitle: translations.shoppingList.openItemCount(
+                  n: list.openItemCount,
+                ),
+                isSelected: isOpened,
+                trailing: isOpened
+                    ? Icon(Icons.check, size: 22, color: colors.primaryText)
+                    : null,
+                onTap: () => unawaited(open(list)),
+              ),
+            ),
+            IconButton(
+              tooltip: listsTranslations.renameList(name: displayName),
+              icon: Icon(Icons.edit_outlined, color: colors.inkSecondary),
+              onPressed: () => unawaited(
+                renameShoppingList(
+                  context,
+                  ref,
+                  listId: list.id,
+                  currentName: list.name,
+                ),
+              ),
+            ),
+          ],
         );
       },
     );

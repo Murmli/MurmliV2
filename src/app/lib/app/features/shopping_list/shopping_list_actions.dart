@@ -38,28 +38,26 @@ Future<void> createAndOpenShoppingList(
   }
 }
 
-Future<void> renameOpenedShoppingList(
+Future<void> renameShoppingList(
   BuildContext context,
-  WidgetRef ref,
-) async {
-  final list = ref.read(currentShoppingListProvider).value;
-  if (list == null) {
-    return;
-  }
+  WidgetRef ref, {
+  required String listId,
+  required String currentName,
+}) async {
   final dialog = context.t.shoppingList.lists.renameDialog;
   final name = await showShoppingListNameDialog(
     context,
     title: dialog.title,
     confirmLabel: dialog.confirm,
     cancelLabel: dialog.cancel,
-    initialName: list.name,
+    initialName: currentName,
   );
   if (name == null || !context.mounted) {
     return;
   }
   await runShoppingListWrite(
     context,
-    () => ref.read(shoppingListRepositoryProvider).renameList(list.id, name),
+    () => ref.read(shoppingListRepositoryProvider).renameList(listId, name),
   );
 }
 

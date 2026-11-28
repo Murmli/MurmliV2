@@ -269,6 +269,7 @@
       "expand": "Vergrößern",
       "collapse": "Verkleinern",
       "unavailable": "Die geöffnete Liste steht nicht mehr zur Verfügung.",
+      "renameList": "„$name“ umbenennen",
       "newList": "Neue Liste",
       "nameLabel": "Name der Liste",
       "createDialog": {

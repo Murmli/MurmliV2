@@ -269,6 +269,7 @@
       "expand": "Expand",
       "collapse": "Collapse",
       "unavailable": "The open list is no longer available.",
+      "renameList": "Rename “$name”",
       "newList": "New list",
       "nameLabel": "List name",
       "createDialog": {

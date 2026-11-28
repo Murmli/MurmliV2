@@ -2491,6 +2491,39 @@ void main() {
       ]);
     });
 
+    testWidgets(
+      'the pen in the sheet renames that list and keeps the opened list and the sheet',
+      (tester) async {
+        final container = await openTabWithLists(tester);
+        await openSwitcher(tester, shoppingList.defaultName);
+
+        await tester.tap(
+          inSheet(find.byTooltip(lists.renameList(name: 'Drogerie'))),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<TextField>(inDialog(find.byType(TextField)))
+              .controller!
+              .text,
+          'Drogerie',
+        );
+        await tester.enterText(inDialog(find.byType(TextField)), 'Apotheke');
+        await tapDialogButton(tester, lists.renameDialog.confirm);
+
+        expect(sheetEntry('Apotheke'), findsOneWidget);
+        expect(sheetEntry('Drogerie'), findsNothing);
+        expect(inHeader(find.text(shoppingList.defaultName)), findsOneWidget);
+        expect(await queuedListCommands(tester, container), [
+          [
+            'setFields',
+            true,
+            {'name': 'Apotheke'},
+          ],
+        ]);
+      },
+    );
+
     group('deleting', () {
       testWidgets(
         'asks with the name and the item count and cancelling keeps the list',
