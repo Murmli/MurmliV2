@@ -71,20 +71,25 @@ class DriftShoppingListRepository implements ShoppingListRepository {
             openItemCount: row.read(openItemCount)!,
             isOwned: row.read(isOwned)!,
           ),
-      ]..sort(_byNameIgnoringCase),
+      ]..sort(_byNameIgnoringCaseAndAccents),
     );
   }
 
-  // Sorted in Dart because SQLite's lower() and NOCASE fold only ASCII.
-  static int _byNameIgnoringCase(
+  // SQLite folds only ASCII case; accents sort with their base letter.
+  static int _byNameIgnoringCaseAndAccents(
     ShoppingListSummary first,
     ShoppingListSummary second,
   ) {
-    final byFoldedName = first.name.toLowerCase().compareTo(
+    final byBaseLetters = _foldToBaseLetters(first.name)
+        .compareTo(_foldToBaseLetters(second.name));
+    if (byBaseLetters != 0) {
+      return byBaseLetters;
+    }
+    final byLowercaseName = first.name.toLowerCase().compareTo(
       second.name.toLowerCase(),
     );
-    if (byFoldedName != 0) {
-      return byFoldedName;
+    if (byLowercaseName != 0) {
+      return byLowercaseName;
     }
     final byName = first.name.compareTo(second.name);
     return byName != 0 ? byName : first.id.compareTo(second.id);
@@ -491,3 +496,44 @@ class DriftShoppingListRepository implements ShoppingListRepository {
     }
   }
 }
+
+const _baseLettersByAccentedLetter = {
+  'à': 'a',
+  'á': 'a',
+  'â': 'a',
+  'ã': 'a',
+  'ä': 'a',
+  'å': 'a',
+  'ā': 'a',
+  'æ': 'ae',
+  'ç': 'c',
+  'è': 'e',
+  'é': 'e',
+  'ê': 'e',
+  'ë': 'e',
+  'ì': 'i',
+  'í': 'i',
+  'î': 'i',
+  'ï': 'i',
+  'ñ': 'n',
+  'ò': 'o',
+  'ó': 'o',
+  'ô': 'o',
+  'õ': 'o',
+  'ö': 'o',
+  'ø': 'o',
+  'œ': 'oe',
+  'ß': 'ss',
+  'ù': 'u',
+  'ú': 'u',
+  'û': 'u',
+  'ü': 'u',
+  'ý': 'y',
+  'ÿ': 'y',
+};
+
+String _foldToBaseLetters(String name) => name
+    .toLowerCase()
+    .split('')
+    .map((character) => _baseLettersByAccentedLetter[character] ?? character)
+    .join();
