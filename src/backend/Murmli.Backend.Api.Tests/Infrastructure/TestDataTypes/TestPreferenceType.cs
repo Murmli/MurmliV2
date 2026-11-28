@@ -12,5 +12,6 @@ internal sealed class TestPreferenceType : SyncDataType<TestPreference>
         type.Named(DataTypeName, SyncScope.PersonalKind).SingletonInScope();
         type.Field("tags", preference => preference.Tags, preference => preference.TagsChangedAt, SyncFieldTypes.KeyList(["red", "green", "blue"]))
             .RequiredOnCreate();
+        type.Field("muted", preference => preference.Muted, preference => preference.MutedChangedAt, SyncFieldTypes.NullableBoolean());
     }
 }

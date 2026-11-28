@@ -25,6 +25,8 @@ internal sealed class TestPreferenceConfiguration : IEntityTypeConfiguration<Tes
         builder.Property(preference => preference.Version).HasColumnName("version");
         builder.Property(preference => preference.Tags).HasColumnName("tags");
         builder.Property(preference => preference.TagsChangedAt).HasColumnName("tags_changed_at");
+        builder.Property(preference => preference.Muted).HasColumnName("muted");
+        builder.Property(preference => preference.MutedChangedAt).HasColumnName("muted_changed_at");
 
         builder
             .HasOne<SyncScope>()

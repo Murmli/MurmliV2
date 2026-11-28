@@ -670,9 +670,66 @@ public class SyncEndpointsCommandTests(SyncApiFixture fixture) : IClassFixture<S
 
         var record = Assert.Single(Assert.Single((await SyncPreferencesAsync(device.OtherDevice())).Scopes).Records);
         Assert.Equal(
-            (TestPreferenceType.DataTypeName, device.PersonalScopeId, $$"""{"tags":{{tagsJson}}}"""),
+            (TestPreferenceType.DataTypeName, device.PersonalScopeId, $$"""{"tags":{{tagsJson}},"muted":null}"""),
             (record.DataType, record.Id, record.Fields.GetRawText())
         );
+    }
+
+    [Theory]
+    [InlineData("true")]
+    [InlineData("false")]
+    [InlineData("null")]
+    public async Task Sync_PreferenceWithNullableBoolean_KeepsValue(string mutedJson)
+    {
+        var device = await SyncTestDevice.SignInAsync(fixture.Api);
+        var create = CreatePreference(device, fixture.Api.TimeProvider.GetUtcNow(), new JsonArray("red"));
+        create["fields"]!["muted"] = JsonNode.Parse(mutedJson);
+
+        var response = await SyncPreferencesAsync(device, create);
+
+        Assert.Equal(new SyncCommandResult(SyncTestCommands.GetId(create), "applied"), Assert.Single(response.Results));
+        var record = Assert.Single(Assert.Single((await SyncPreferencesAsync(device.OtherDevice())).Scopes).Records);
+        Assert.Equal($$"""{"tags":["red"],"muted":{{mutedJson}}}""", record.Fields.GetRawText());
+    }
+
+    [Theory]
+    [InlineData("\"true\"")]
+    [InlineData("0")]
+    [InlineData("{}")]
+    public async Task Sync_PreferenceWithInvalidNullableBoolean_RejectedInvalid(string mutedJson)
+    {
+        var device = await SyncTestDevice.SignInAsync(fixture.Api);
+        var create = CreatePreference(device, fixture.Api.TimeProvider.GetUtcNow(), new JsonArray("red"));
+        create["fields"]!["muted"] = JsonNode.Parse(mutedJson);
+
+        var response = await SyncPreferencesAsync(device, create);
+
+        Assert.Equal(new SyncCommandResult(SyncTestCommands.GetId(create), "rejected", "invalid"), Assert.Single(response.Results));
+        Assert.Null(await ReadPreferenceTagsAsync(device.PersonalScopeId));
+    }
+
+    [Theory]
+    [InlineData(true, "true")]
+    [InlineData(false, "false")]
+    [InlineData(null, "null")]
+    public async Task WriteAsync_PreferenceWithNullableBoolean_KeepsValue(bool? muted, string expectedMutedJson)
+    {
+        var device = await SyncTestDevice.SignInAsync(fixture.Api);
+        var command = new SyncServerCommand(
+            Guid.NewGuid(),
+            SyncActor.OnBehalfOf(device.AccountId),
+            SyncCommandKind.Create,
+            device.PersonalScopeId,
+            TestPreferenceType.DataTypeName,
+            device.PersonalScopeId,
+            SyncServerFields.Of(("tags", new[] { "red" }), ("muted", muted))
+        );
+
+        var result = await fixture.Api.WriteAsServerAsync(command);
+
+        Assert.Equal(new SyncServerWriteResult("applied", null, null), result);
+        var record = Assert.Single(Assert.Single((await SyncPreferencesAsync(device.OtherDevice())).Scopes).Records);
+        Assert.Equal($$"""{"tags":["red"],"muted":{{expectedMutedJson}}}""", record.Fields.GetRawText());
     }
 
     [Theory]
@@ -733,7 +790,7 @@ public class SyncEndpointsCommandTests(SyncApiFixture fixture) : IClassFixture<S
             Assert.Single(response.Results)
         );
         var record = Assert.Single(Assert.Single((await SyncPreferencesAsync(first.OtherDevice())).Scopes).Records);
-        Assert.Equal($$"""{"tags":{{expectedTagsJson}}}""", record.Fields.GetRawText());
+        Assert.Equal($$"""{"tags":{{expectedTagsJson}},"muted":null}""", record.Fields.GetRawText());
     }
 
     [Theory]

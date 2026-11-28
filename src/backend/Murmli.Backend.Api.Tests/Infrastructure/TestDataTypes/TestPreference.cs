@@ -7,4 +7,8 @@ internal sealed class TestPreference : SyncRecord
     public string[] Tags { get; set; } = [];
 
     public DateTimeOffset TagsChangedAt { get; set; }
+
+    public bool? Muted { get; set; }
+
+    public DateTimeOffset MutedChangedAt { get; set; }
 }
