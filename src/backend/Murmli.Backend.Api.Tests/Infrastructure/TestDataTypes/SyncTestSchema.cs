@@ -47,5 +47,14 @@ internal static class SyncTestSchema
         CREATE INDEX IF NOT EXISTS ix_cards_changed_by_member_id ON synctest.cards (changed_by_member_id) WHERE changed_by_member_id IS NOT NULL;
         CREATE INDEX IF NOT EXISTS ix_cards_created_by_member_id ON synctest.cards (created_by_member_id) WHERE created_by_member_id IS NOT NULL;
         CREATE INDEX IF NOT EXISTS ix_cards_done_by_member_id ON synctest.cards (done_by_member_id) WHERE done_by_member_id IS NOT NULL;
+        CREATE TABLE IF NOT EXISTS synctest.preferences (
+          id              uuid         NOT NULL CONSTRAINT pk_preferences PRIMARY KEY,
+          scope_id        uuid         NOT NULL CONSTRAINT fk_preferences_scopes_scope_id REFERENCES sync.scopes (id) ON DELETE CASCADE,
+          version         bigint       NOT NULL,
+          tags            text[]       NOT NULL,
+          tags_changed_at timestamptz  NOT NULL,
+          CONSTRAINT ck_preferences_scope_id CHECK (scope_id = id)
+        );
+        CREATE INDEX IF NOT EXISTS ix_preferences_scope_id_version ON synctest.preferences (scope_id, version);
         """;
 }

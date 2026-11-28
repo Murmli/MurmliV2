@@ -60,7 +60,10 @@ public class SyncEndpointsCaseCollectionTests(SyncApiFixture fixture) : IClassFi
         foreach (var command in syncCase.Given.Concat(syncCase.Race))
         {
             Assert.True(syncCase.Devices.ContainsKey(command.Device), $"{caseId}: the device '{command.Device}' is not in devices");
-            Assert.True(command.Record != PersonalScopeName, $"{caseId}: {PersonalScopeName} names the record of a command");
+            Assert.True(
+                command.Record != PersonalScopeName || command.Scope == PersonalScopeName,
+                $"{caseId}: {PersonalScopeName} names the record of a command outside the personal scope"
+            );
         }
 
         var overrides = syncCase.ExpectByOrder ?? new Dictionary<string, SyncCaseExpectationOverride>();
@@ -88,7 +91,6 @@ public class SyncEndpointsCaseCollectionTests(SyncApiFixture fixture) : IClassFi
                 syncCase.DataTypes.Contains(reference.DataType),
                 $"{caseId}: the data type '{reference.DataType}' of the expected record '{reference.Record}' is not in dataTypes"
             );
-            Assert.True(reference.Record != PersonalScopeName, $"{caseId}: {PersonalScopeName} names an expected record");
         }
     }
 
@@ -186,6 +188,7 @@ public class SyncEndpointsCaseCollectionTests(SyncApiFixture fixture) : IClassFi
         {
             var device = devices[command.Device];
             var scopeId = command.Scope == PersonalScopeName ? device.PersonalScopeId : GetOrCreateId(command.Scope);
+            var recordId = command.Record == PersonalScopeName ? device.PersonalScopeId : GetOrCreateId(command.Record);
             var response = await device.SyncAsync(
                 syncCase.DataTypes,
                 [
@@ -193,7 +196,7 @@ public class SyncEndpointsCaseCollectionTests(SyncApiFixture fixture) : IClassFi
                         command.Kind,
                         command.DataType,
                         scopeId,
-                        GetOrCreateId(command.Record),
+                        recordId,
                         start.AddMilliseconds(command.At),
                         command.Fields?.DeepClone().AsObject()
                     ),
@@ -205,8 +208,18 @@ public class SyncEndpointsCaseCollectionTests(SyncApiFixture fixture) : IClassFi
 
         List<SyncRecordEntry> FindRecords(string dataType, string name)
         {
-            Assert.True(ids.TryGetValue(name, out var recordId), $"{run}: no command names the record '{name}'");
-            return [.. records.Where(record => record.DataType == dataType && record.Id == recordId)];
+            HashSet<Guid> recordIds;
+            if (name == PersonalScopeName)
+            {
+                recordIds = [.. devices.Values.Select(device => device.PersonalScopeId)];
+            }
+            else
+            {
+                Assert.True(ids.TryGetValue(name, out var recordId), $"{run}: no command names the record '{name}'");
+                recordIds = [recordId];
+            }
+
+            return [.. records.Where(record => record.DataType == dataType && recordIds.Contains(record.Id))];
         }
     }
 }

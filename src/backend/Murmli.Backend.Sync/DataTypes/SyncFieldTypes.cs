@@ -18,6 +18,8 @@ public static class SyncFieldTypes
 
     public static SyncFieldType<string?> NullableKey(IReadOnlyCollection<string> keys) => new NullableKeyFieldType(ToKeySet(keys));
 
+    public static SyncFieldType<string[]> KeyList(IReadOnlyCollection<string> keys) => new KeyListFieldType(ToKeySet(keys));
+
     public static SyncFieldType<decimal?> Decimal(decimal exclusiveMinimum, decimal maximum, int maximumScale)
     {
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(exclusiveMinimum, maximum);

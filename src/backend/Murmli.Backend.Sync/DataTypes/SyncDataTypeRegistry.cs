@@ -24,7 +24,10 @@ internal sealed class SyncDataTypeRegistry
             dataTypesByName.Add(dataType.Name, dataType);
             var maximum = dataTypeOptions.GetValueOrDefault(dataType.Name)?.MaxRecordsPerScope ?? dataType.Definition.MaximumRecordsPerScope;
             maximumRecordsPerScope.Add(dataType, maximum);
-            deletionThresholds[dataType.ScopeKind] = (int)Math.Min((long)deletionThresholds.GetValueOrDefault(dataType.ScopeKind) + maximum, int.MaxValue);
+            // A singleton record is never deleted, so it adds no tombstone to a delta
+            var deletableMaximum = dataType.IsScopeSingleton ? 0 : maximum;
+            deletionThresholds[dataType.ScopeKind] = (int)
+                Math.Min((long)deletionThresholds.GetValueOrDefault(dataType.ScopeKind) + deletableMaximum, int.MaxValue);
             if (dataType.IsScopeRoot)
             {
                 maximumOwnedScopesPerAccount.Add(

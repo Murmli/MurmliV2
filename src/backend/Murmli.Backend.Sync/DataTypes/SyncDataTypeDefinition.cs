@@ -1,3 +1,9 @@
 namespace Murmli.Backend.Sync.DataTypes;
 
-internal sealed record SyncDataTypeDefinition(string Name, string ScopeKind, int MaximumRecordsPerScope, int? MaximumOwnedScopesPerAccount);
+internal sealed record SyncDataTypeDefinition(
+    string Name,
+    string ScopeKind,
+    int MaximumRecordsPerScope,
+    int? MaximumOwnedScopesPerAccount,
+    bool IsScopeSingleton
+);

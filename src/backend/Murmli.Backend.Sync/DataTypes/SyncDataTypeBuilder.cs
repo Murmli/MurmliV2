@@ -14,7 +14,7 @@ public sealed class SyncDataTypeBuilder<TRecord>
 
     private readonly List<SyncField<TRecord>> serverFields = [];
 
-    private SyncDataTypeDefinition definition = new("", "", 0, null);
+    private SyncDataTypeDefinition definition = new("", "", 0, null, false);
 
     internal SyncDataTypeBuilder() { }
 
@@ -27,6 +27,12 @@ public sealed class SyncDataTypeBuilder<TRecord>
     public SyncDataTypeBuilder<TRecord> ScopeRoot(int maximumOwnedScopesPerAccount)
     {
         definition = definition with { MaximumOwnedScopesPerAccount = maximumOwnedScopesPerAccount };
+        return this;
+    }
+
+    public SyncDataTypeBuilder<TRecord> SingletonInScope()
+    {
+        definition = definition with { IsScopeSingleton = true, MaximumRecordsPerScope = 1 };
         return this;
     }
 

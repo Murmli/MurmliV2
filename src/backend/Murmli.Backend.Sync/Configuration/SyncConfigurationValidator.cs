@@ -45,6 +45,14 @@ internal sealed class SyncConfigurationValidator(IEnumerable<SyncDataType> dataT
                 errors.Add($"{SyncOptions.SectionName}:DataTypes:{dataTypeName}:MaxOwnedScopesPerAccount applies only to scope root types.");
             }
 
+            if (
+                dataTypeOptions is { MaxRecordsPerScope: not null }
+                && definitions.Any(definition => definition.Name == dataTypeName && definition.IsScopeSingleton)
+            )
+            {
+                errors.Add($"{SyncOptions.SectionName}:DataTypes:{dataTypeName}:MaxRecordsPerScope does not apply to singleton types.");
+            }
+
             if (dataTypeOptions is { MaxRecordsPerScope: < 1 })
             {
                 errors.Add($"{SyncOptions.SectionName}:DataTypes:{dataTypeName}:MaxRecordsPerScope must be at least 1.");

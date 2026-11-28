@@ -111,7 +111,8 @@ public sealed partial class SyncServerWriter
         if (
             !registry.TryGet(command.DataType, out var dataType)
             || !SyncCommandKind.TryParse(command.Kind.Key, out var kind)
-            || (dataType.IsScopeRoot ? command.RecordId != command.ScopeId : command.RecordId == command.ScopeId)
+            || (dataType.UsesScopeIdAsRecordId ? command.RecordId != command.ScopeId : command.RecordId == command.ScopeId)
+            || (dataType.IsScopeSingleton && kind == SyncCommandKind.Delete)
             || (accountId is null && dataType.IsScopeRoot && (kind == SyncCommandKind.Create || kind == SyncCommandKind.Delete))
             || (command.Precondition is not null && dataType.IsScopeRoot && kind == SyncCommandKind.Delete)
             || command.ScopeId.Version != 4

@@ -9,7 +9,9 @@ using Microsoft.Extensions.Logging;
 using Murmli.Backend.Api.Tests.Infrastructure;
 using Murmli.Backend.Api.Tests.Infrastructure.TestDataTypes;
 using Murmli.Backend.Data.Sync;
+using Murmli.Backend.Sync.DataTypes;
 using Murmli.Backend.Sync.Protocol;
+using Murmli.Backend.Sync.Writing;
 using OpenTelemetry.Logs;
 
 namespace Murmli.Backend.Api.Tests.Sync;
@@ -636,6 +638,137 @@ public class SyncEndpointsCommandTests(SyncApiFixture fixture) : IClassFixture<S
         Assert.Empty(await TestNoteQueries.ReadProcessedCommandsAsync(fixture.Api, device.AccountId));
     }
 
+    [Theory]
+    [InlineData("\"red\"")]
+    [InlineData("null")]
+    [InlineData("[1]")]
+    [InlineData("[\"purple\"]")]
+    [InlineData("[\"red\",\"red\"]")]
+    [InlineData("[null]")]
+    [InlineData("[[\"red\"]]")]
+    public async Task Sync_PreferenceWithInvalidKeyList_RejectedInvalid(string tagsJson)
+    {
+        var device = await SyncTestDevice.SignInAsync(fixture.Api);
+        var create = CreatePreference(device, fixture.Api.TimeProvider.GetUtcNow(), JsonNode.Parse(tagsJson));
+
+        var response = await SyncPreferencesAsync(device, create);
+
+        Assert.Equal(new SyncCommandResult(SyncTestCommands.GetId(create), "rejected", "invalid"), Assert.Single(response.Results));
+        Assert.Null(await ReadPreferenceTagsAsync(device.PersonalScopeId));
+    }
+
+    [Theory]
+    [InlineData("[]")]
+    [InlineData("[\"blue\",\"red\"]")]
+    [InlineData("[\"green\",\"blue\",\"red\"]")]
+    public async Task Sync_PreferenceWithValidKeyList_KeepsKeysInOrder(string tagsJson)
+    {
+        var device = await SyncTestDevice.SignInAsync(fixture.Api);
+        var create = CreatePreference(device, fixture.Api.TimeProvider.GetUtcNow(), JsonNode.Parse(tagsJson));
+
+        await SyncPreferencesAsync(device, create);
+
+        var record = Assert.Single(Assert.Single((await SyncPreferencesAsync(device.OtherDevice())).Scopes).Records);
+        Assert.Equal(
+            (TestPreferenceType.DataTypeName, device.PersonalScopeId, $$"""{"tags":{{tagsJson}}}"""),
+            (record.DataType, record.Id, record.Fields.GetRawText())
+        );
+    }
+
+    [Theory]
+    [InlineData("createWithOtherRecordId")]
+    [InlineData("setFieldsWithOtherRecordId")]
+    [InlineData("delete")]
+    public async Task Sync_SingletonCommandBreakingItsIdentity_RejectedInvalidAndKeepsRecord(string scenario)
+    {
+        var device = await SyncTestDevice.SignInAsync(fixture.Api);
+        var now = fixture.Api.TimeProvider.GetUtcNow();
+        await SyncPreferencesAsync(device, CreatePreference(device, now.AddSeconds(-10), new JsonArray("red")));
+        var otherRecordId = Guid.NewGuid();
+        var command = scenario switch
+        {
+            "createWithOtherRecordId" => PreferenceCommand("create", otherRecordId),
+            "setFieldsWithOtherRecordId" => PreferenceCommand("setFields", otherRecordId),
+            "delete" => device.CreateCommand("delete", TestPreferenceType.DataTypeName, device.PersonalScopeId, device.PersonalScopeId, now, null),
+            _ => throw new ArgumentOutOfRangeException(nameof(scenario), scenario, null),
+        };
+
+        var response = await SyncPreferencesAsync(device, command);
+
+        Assert.Equal(new SyncCommandResult(SyncTestCommands.GetId(command), "rejected", "invalid"), Assert.Single(response.Results));
+        Assert.Equal(new[] { "red" }, await ReadPreferenceTagsAsync(device.PersonalScopeId));
+
+        JsonObject PreferenceCommand(string kind, Guid recordId) =>
+            device.CreateCommand(
+                kind,
+                TestPreferenceType.DataTypeName,
+                device.PersonalScopeId,
+                recordId,
+                now,
+                new JsonObject { ["tags"] = new JsonArray("blue") }
+            );
+    }
+
+    [Theory]
+    [InlineData(-10, -20, "ignored", "lostToNewer", "[\"red\"]")]
+    [InlineData(-20, -10, "applied", null, "[\"blue\"]")]
+    public async Task Sync_SingletonCreatedOnTwoDevices_LaterTimeWins(
+        int firstOffsetSeconds,
+        int secondOffsetSeconds,
+        string expectedSecondStatus,
+        string? expectedSecondCause,
+        string expectedTagsJson
+    )
+    {
+        var first = await SyncTestDevice.SignInAsync(fixture.Api);
+        var second = first.OtherDevice();
+        var now = fixture.Api.TimeProvider.GetUtcNow();
+        await SyncPreferencesAsync(first, CreatePreference(first, now.AddSeconds(firstOffsetSeconds), new JsonArray("red")));
+        var secondCreate = CreatePreference(second, now.AddSeconds(secondOffsetSeconds), new JsonArray("blue"));
+
+        var response = await SyncPreferencesAsync(second, secondCreate);
+
+        Assert.Equal(
+            new SyncCommandResult(SyncTestCommands.GetId(secondCreate), expectedSecondStatus, Cause: expectedSecondCause),
+            Assert.Single(response.Results)
+        );
+        var record = Assert.Single(Assert.Single((await SyncPreferencesAsync(first.OtherDevice())).Scopes).Records);
+        Assert.Equal($$"""{"tags":{{expectedTagsJson}}}""", record.Fields.GetRawText());
+    }
+
+    [Theory]
+    [InlineData("createWithOtherRecordId")]
+    [InlineData("delete")]
+    public async Task WriteAsync_SingletonCommandBreakingItsIdentity_RejectedInvalidWithoutClaim(string scenario)
+    {
+        var device = await SyncTestDevice.SignInAsync(fixture.Api);
+        await SyncPreferencesAsync(device, CreatePreference(device, fixture.Api.TimeProvider.GetUtcNow().AddSeconds(-10), new JsonArray("red")));
+        var create = new SyncServerCommand(
+            Guid.NewGuid(),
+            SyncActor.OnBehalfOf(device.AccountId),
+            SyncCommandKind.Create,
+            device.PersonalScopeId,
+            TestPreferenceType.DataTypeName,
+            Guid.NewGuid(),
+            SyncServerFields.Of(("tags", new[] { "blue" }))
+        );
+        var command = scenario switch
+        {
+            "createWithOtherRecordId" => create,
+            "delete" => create with { Kind = SyncCommandKind.Delete, RecordId = device.PersonalScopeId, Fields = null },
+            _ => throw new ArgumentOutOfRangeException(nameof(scenario), scenario, null),
+        };
+
+        var result = await fixture.Api.WriteAsServerAsync(command);
+
+        Assert.Equal(new SyncServerWriteResult("rejected", "invalid", null), result);
+        Assert.DoesNotContain(
+            await TestNoteQueries.ReadProcessedCommandsAsync(fixture.Api, device.AccountId),
+            processedCommand => processedCommand.CommandId == command.CommandId
+        );
+        Assert.Equal(new[] { "red" }, await ReadPreferenceTagsAsync(device.PersonalScopeId));
+    }
+
     private static string CreateInvalidCommand(SyncTestDevice device, DateTimeOffset now, string invalidity)
     {
         var noteId = Guid.NewGuid();
@@ -685,6 +818,28 @@ public class SyncEndpointsCommandTests(SyncApiFixture fixture) : IClassFixture<S
 
         JsonObject CreateStyled() => device.CreateNote(noteId, now, PlaceholderTitle, "red", 1m);
     }
+
+    private static JsonObject CreatePreference(SyncTestDevice device, DateTimeOffset time, JsonNode? tags) =>
+        device.CreateCommand(
+            "create",
+            TestPreferenceType.DataTypeName,
+            device.PersonalScopeId,
+            device.PersonalScopeId,
+            time,
+            new JsonObject { ["tags"] = tags }
+        );
+
+    private static Task<SyncResponse> SyncPreferencesAsync(SyncTestDevice device, params JsonObject[] commands) =>
+        device.SyncAsync([TestPreferenceType.DataTypeName], commands);
+
+    private Task<string[]?> ReadPreferenceTagsAsync(Guid personalScopeId) =>
+        fixture.Api.QueryDatabaseAsync(context =>
+            context
+                .Set<TestPreference>()
+                .Where(preference => preference.Id == personalScopeId)
+                .Select(preference => preference.Tags)
+                .SingleOrDefaultAsync(TestContext.Current.CancellationToken)
+        );
 
     private static string PlainNoteFields(string title) => $$"""{"title":"{{title}}","color":null,"weight":null,"pinned":false}""";
 

@@ -17,6 +17,10 @@ public abstract class SyncDataType
 
     public bool IsScopeRoot => Definition.MaximumOwnedScopesPerAccount is not null;
 
+    public bool IsScopeSingleton => Definition.IsScopeSingleton;
+
+    internal bool UsesScopeIdAsRecordId => IsScopeRoot || IsScopeSingleton;
+
     public virtual SyncMemberRole MinimumRole(SyncCommandKind kind) => SyncMemberRole.Member;
 
     internal abstract SyncDataTypeDefinition Definition { get; }
@@ -74,6 +78,11 @@ public abstract class SyncDataType<TRecord> : SyncDataType
         if (Definition.MaximumOwnedScopesPerAccount < 1)
         {
             errors.Add($"The data type {DisplayName} must call ScopeRoot with a value of at least 1.");
+        }
+
+        if (Definition.IsScopeSingleton && Definition.MaximumOwnedScopesPerAccount is not null)
+        {
+            errors.Add($"The data type {DisplayName} calls both SingletonInScope and ScopeRoot.");
         }
 
         var createRole = MinimumRole(SyncCommandKind.Create);
