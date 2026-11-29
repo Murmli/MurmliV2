@@ -8,6 +8,66 @@ namespace Murmli.Backend.Api.Tests.Sharing;
 public class OwnershipEndpointsTests(SyncApiFixture fixture) : IClassFixture<SyncApiFixture>
 {
     [Fact]
+    public async Task OfferThenAccept_SwapsRolesOldOwnerStaysMemberAndEndsInvitations()
+    {
+        var (owner, boardId) = await SharingSteps.CreateBoardAsync(fixture.Api);
+        var recipient = await SyncTestDevice.SignInAsync(fixture.Api);
+        var recipientId = await SharingSteps.AddMemberAsync(fixture.Api, owner, recipient, boardId);
+        var previousOwnerId = await ReadMemberIdAsync(boardId, owner);
+        await owner.CreateValidInvitationAsync(boardId);
+        await owner.OfferOwnershipValidAsync(boardId, recipientId);
+        var version = await ReadVersionAsync(boardId);
+        var now = fixture.Api.TimeProvider.GetUtcNow();
+
+        await recipient.AcceptOwnershipOfferValidAsync(boardId);
+
+        var scope = await SharedScopeQueries.ReadScopeAsync(fixture.Api, boardId);
+        Assert.Equal(((Guid?)recipient.AccountId, version + 1), (scope?.OwnerAccountId, scope?.Version));
+        var invitations = await SharedScopeQueries.ReadInvitationsAsync(fixture.Api, boardId);
+        Assert.Equal(2, invitations.Count);
+        Assert.All(invitations, invitation => Assert.Equal<DateTimeOffset?>(now, invitation.EndedAt));
+        Assert.Equal(
+            new[]
+            {
+                new SyncMember(previousOwnerId, owner.DisplayName, "member", "active", IsOwn: true, OwnershipOffered: false),
+                new SyncMember(recipientId, recipient.DisplayName, "owner", "active", IsOwn: false, OwnershipOffered: false),
+            },
+            await SyncMembersAsync(owner, boardId)
+        );
+        Assert.Equal(
+            new[]
+            {
+                new SyncMember(previousOwnerId, owner.DisplayName, "member", "active", IsOwn: false, OwnershipOffered: false),
+                new SyncMember(recipientId, recipient.DisplayName, "owner", "active", IsOwn: true, OwnershipOffered: false),
+            },
+            await SyncMembersAsync(recipient, boardId)
+        );
+    }
+
+    [Fact]
+    public async Task Offer_NotEffectiveUntilAccepted()
+    {
+        var (owner, boardId) = await SharingSteps.CreateBoardAsync(fixture.Api);
+        var recipient = await SyncTestDevice.SignInAsync(fixture.Api);
+        var recipientId = await SharingSteps.AddMemberAsync(fixture.Api, owner, recipient, boardId);
+        await owner.OfferOwnershipValidAsync(boardId, recipientId);
+
+        using var invitation = await recipient.CreateInvitationAsync(boardId);
+        var deletion = Assert.Single(
+            (await recipient.SyncAllAsync(recipient.DeleteBoard(boardId, fixture.Api.TimeProvider.GetUtcNow()))).Results
+        );
+
+        await SyncTestDevice.AssertProblemAsync(invitation, HttpStatusCode.Forbidden, TestProblemTypes.NotScopeOwner);
+        Assert.Equal(("rejected", "noAccess"), (deletion.Status, deletion.Reason));
+        Assert.Equal(owner.AccountId, (await SharedScopeQueries.ReadScopeAsync(fixture.Api, boardId))?.OwnerAccountId);
+        Assert.Equal(
+            new[] { ("owner", false), ("member", true) },
+            (await SyncMembersAsync(owner, boardId)).Select(member => (member.Role, member.OwnershipOffered))
+        );
+        await owner.CreateValidInvitationAsync(boardId);
+    }
+
+    [Fact]
     public async Task Offer_VisibleOnlyToOwnerAndRecipient()
     {
         var (owner, boardId) = await SharingSteps.CreateBoardAsync(fixture.Api);
@@ -114,6 +174,7 @@ public class OwnershipEndpointsTests(SyncApiFixture fixture) : IClassFixture<Syn
     [Theory]
     [InlineData("offer")]
     [InlineData("withdraw")]
+    [InlineData("accept")]
     [InlineData("decline")]
     public async Task OwnershipOperation_ByStranger_ReturnsScopeNotFound(string operation)
     {
@@ -127,6 +188,7 @@ public class OwnershipEndpointsTests(SyncApiFixture fixture) : IClassFixture<Syn
         {
             "offer" => await stranger.OfferOwnershipAsync(boardId, recipientId),
             "withdraw" => await stranger.WithdrawOwnershipOfferAsync(boardId),
+            "accept" => await stranger.AcceptOwnershipOfferAsync(boardId),
             "decline" => await stranger.DeclineOwnershipOfferAsync(boardId),
             _ => throw new ArgumentOutOfRangeException(nameof(operation), operation, "The theory has no operation with this name."),
         };
@@ -134,6 +196,19 @@ public class OwnershipEndpointsTests(SyncApiFixture fixture) : IClassFixture<Syn
         await SyncTestDevice.AssertProblemAsync(response, HttpStatusCode.NotFound, TestProblemTypes.ScopeNotFound);
         Assert.Equal(version, await ReadVersionAsync(boardId));
         Assert.Equal(recipientId, await ReadOfferedMemberIdAsync(boardId));
+    }
+
+    [Fact]
+    public async Task Accept_ByStrangerWithoutPersonalScope_ReturnsScopeNotFound()
+    {
+        var (_, boardId) = await SharingSteps.CreateBoardAsync(fixture.Api);
+        var stranger = await SyncTestDevice.SignInAsync(fixture.Api, firstSync: false);
+        var version = await ReadVersionAsync(boardId);
+
+        using var response = await stranger.AcceptOwnershipOfferAsync(boardId);
+
+        await SyncTestDevice.AssertProblemAsync(response, HttpStatusCode.NotFound, TestProblemTypes.ScopeNotFound);
+        Assert.Equal(version, await ReadVersionAsync(boardId));
     }
 
     [Theory]
@@ -209,6 +284,108 @@ public class OwnershipEndpointsTests(SyncApiFixture fixture) : IClassFixture<Syn
     }
 
     [Theory]
+    [InlineData("none")]
+    [InlineData("toOtherMember")]
+    public async Task Accept_WithoutOffer_ReturnsOwnershipOfferNotFound(string offer)
+    {
+        var (owner, boardId) = await SharingSteps.CreateBoardAsync(fixture.Api);
+        var member = await SyncTestDevice.SignInAsync(fixture.Api);
+        await SharingSteps.AddMemberAsync(fixture.Api, owner, member, boardId);
+        var otherMemberId = await SharingSteps.AddMemberAsync(fixture.Api, owner, await SyncTestDevice.SignInAsync(fixture.Api), boardId);
+        if (offer == "toOtherMember")
+        {
+            await owner.OfferOwnershipValidAsync(boardId, otherMemberId);
+        }
+
+        var version = await ReadVersionAsync(boardId);
+
+        using var response = await member.AcceptOwnershipOfferAsync(boardId);
+
+        await SyncTestDevice.AssertProblemAsync(response, HttpStatusCode.NotFound, TestProblemTypes.OwnershipOfferNotFound);
+        Assert.Equal(version, await ReadVersionAsync(boardId));
+        Assert.Equal(owner.AccountId, (await SharedScopeQueries.ReadScopeAsync(fixture.Api, boardId))?.OwnerAccountId);
+        Assert.Equal(offer == "toOtherMember" ? otherMemberId : (Guid?)null, await ReadOfferedMemberIdAsync(boardId));
+    }
+
+    [Fact]
+    public async Task Accept_AboveOwnedLimit_RejectsKeepsOwnerAndOffer()
+    {
+        // TestBoardType allows five owned boards per account
+        const int ownedBoardLimit = 5;
+        var (owner, boardId) = await SharingSteps.CreateBoardAsync(fixture.Api);
+        var recipient = await SyncTestDevice.SignInAsync(fixture.Api);
+        var recipientId = await SharingSteps.AddMemberAsync(fixture.Api, owner, recipient, boardId);
+        var now = fixture.Api.TimeProvider.GetUtcNow();
+        Guid[] ownBoardIds = [.. Enumerable.Range(0, ownedBoardLimit).Select(_ => Guid.NewGuid())];
+        await recipient.ApplyAllAsync([.. ownBoardIds.Select(ownBoardId => recipient.CreateBoard(ownBoardId, now, "own board"))]);
+        await owner.OfferOwnershipValidAsync(boardId, recipientId);
+        var version = await ReadVersionAsync(boardId);
+
+        using var response = await recipient.AcceptOwnershipOfferAsync(boardId);
+
+        await SyncTestDevice.AssertProblemAsync(response, HttpStatusCode.Conflict, TestProblemTypes.OwnedScopeLimitReached);
+        Assert.Equal(version, await ReadVersionAsync(boardId));
+        Assert.Equal(owner.AccountId, (await SharedScopeQueries.ReadScopeAsync(fixture.Api, boardId))?.OwnerAccountId);
+        Assert.Equal(recipientId, await ReadOfferedMemberIdAsync(boardId));
+        await recipient.ApplyAllAsync(recipient.DeleteBoard(ownBoardIds[0], now));
+        await recipient.AcceptOwnershipOfferValidAsync(boardId);
+        Assert.Equal(recipient.AccountId, (await SharedScopeQueries.ReadScopeAsync(fixture.Api, boardId))?.OwnerAccountId);
+    }
+
+    [Fact]
+    public async Task Accept_OwnerMarkedForDeletion_ReturnsScopeNotFound()
+    {
+        var (owner, boardId) = await SharingSteps.CreateBoardAsync(fixture.Api);
+        var recipient = await SyncTestDevice.SignInAsync(fixture.Api);
+        var recipientId = await SharingSteps.AddMemberAsync(fixture.Api, owner, recipient, boardId);
+        await owner.OfferOwnershipValidAsync(boardId, recipientId);
+        var administration = new DatabaseAdministration(fixture.ConnectionString);
+        Task<HttpResponseMessage> accept;
+        Task<HttpStatusCode> ownerDeletion;
+        // Queued before the deletion, the accept gets the scope first and finds the owner already marked
+        await using (await administration.LockScopeRowAsync(boardId))
+        {
+            accept = recipient.AcceptOwnershipOfferAsync(boardId);
+            await administration.WaitForLockWaitersAsync(1);
+            ownerDeletion = fixture.Api.DeleteMeAsync(owner.AuthUserId);
+            await administration.WaitForLockWaitersAsync(2);
+        }
+
+        using var response = await accept;
+
+        await SyncTestDevice.AssertProblemAsync(response, HttpStatusCode.NotFound, TestProblemTypes.ScopeNotFound);
+        Assert.Equal(HttpStatusCode.NoContent, await ownerDeletion);
+        Assert.Null(await SharedScopeQueries.ReadScopeAsync(fixture.Api, boardId));
+    }
+
+    [Fact]
+    public async Task Accept_PreviousOwnerQueuedRootDelete_RejectedNoAccessAndScopeStays()
+    {
+        var (owner, boardId) = await SharingSteps.CreateBoardAsync(fixture.Api);
+        var recipient = await SyncTestDevice.SignInAsync(fixture.Api);
+        var recipientId = await SharingSteps.AddMemberAsync(fixture.Api, owner, recipient, boardId);
+        var previousOwnerId = await ReadMemberIdAsync(boardId, owner);
+        var queuedDelete = owner.DeleteBoard(boardId, fixture.Api.TimeProvider.GetUtcNow());
+        await owner.OfferOwnershipValidAsync(boardId, recipientId);
+        await recipient.AcceptOwnershipOfferValidAsync(boardId);
+
+        var deletion = await owner.SyncAllAsync(queuedDelete);
+
+        var result = Assert.Single(deletion.Results);
+        Assert.Equal(("rejected", "noAccess"), (result.Status, result.Reason));
+        Assert.DoesNotContain(deletion.RemovedScopes, removedScope => removedScope.ScopeId == boardId);
+        Assert.NotNull(await SharedScopeQueries.ReadScopeAsync(fixture.Api, boardId));
+        Assert.Contains((await recipient.SyncAllAsync()).Scopes, block => block.ScopeId == boardId);
+        using (var removal = await owner.RemoveMemberAsync(boardId, recipientId))
+        {
+            await SyncTestDevice.AssertProblemAsync(removal, HttpStatusCode.Forbidden, TestProblemTypes.NotScopeOwner);
+        }
+
+        await recipient.RemoveMemberValidAsync(boardId, previousOwnerId);
+        Assert.Contains(new SyncRemovedScope(boardId, false), (await owner.SyncAllAsync()).RemovedScopes);
+    }
+
+    [Theory]
     [InlineData("leave")]
     [InlineData("remove")]
     public async Task LeaveOrRemoveOfRecipient_EndsOffer(string operation)
@@ -259,10 +436,44 @@ public class OwnershipEndpointsTests(SyncApiFixture fixture) : IClassFixture<Syn
         Assert.Equal(("offerOwnership", boardId, recipientId, SyncResultStatus.Applied), (stored.Kind, stored.ScopeId, stored.RecordId, stored.Status));
     }
 
+    [Fact]
+    public async Task Accept_SameOperationIdRepeated_ReturnsFirstAnswer()
+    {
+        var (owner, boardId) = await SharingSteps.CreateBoardAsync(fixture.Api);
+        var recipient = await SyncTestDevice.SignInAsync(fixture.Api);
+        var recipientId = await SharingSteps.AddMemberAsync(fixture.Api, owner, recipient, boardId);
+        var operationId = Guid.NewGuid();
+        using (var first = await recipient.AcceptOwnershipOfferAsync(boardId, operationId))
+        {
+            await SyncTestDevice.AssertProblemAsync(first, HttpStatusCode.NotFound, TestProblemTypes.OwnershipOfferNotFound);
+        }
+
+        await owner.OfferOwnershipValidAsync(boardId, recipientId);
+        var version = await ReadVersionAsync(boardId);
+
+        using var repeated = await recipient.AcceptOwnershipOfferAsync(boardId, operationId);
+
+        await SyncTestDevice.AssertProblemAsync(repeated, HttpStatusCode.NotFound, TestProblemTypes.OwnershipOfferNotFound);
+        Assert.Equal(version, await ReadVersionAsync(boardId));
+        Assert.Equal(owner.AccountId, (await SharedScopeQueries.ReadScopeAsync(fixture.Api, boardId))?.OwnerAccountId);
+        Assert.Equal(recipientId, await ReadOfferedMemberIdAsync(boardId));
+        var stored = Assert.Single(
+            await TestNoteQueries.ReadProcessedCommandsAsync(fixture.Api, recipient.AccountId),
+            command => command.CommandId == operationId
+        );
+        Assert.Equal(
+            ("acceptOwnershipOffer", boardId, boardId, SyncResultStatus.Rejected, "ownershipOfferNotFound"),
+            (stored.Kind, stored.ScopeId, stored.RecordId, stored.Status, stored.Reason)
+        );
+    }
+
     private static async Task<IReadOnlyList<SyncMember>> SyncMembersAsync(SyncTestDevice device, Guid scopeId) =>
         Assert.Single((await device.SyncAllAsync()).Scopes, block => block.ScopeId == scopeId).Members;
 
     private async Task<long?> ReadVersionAsync(Guid scopeId) => (await SharedScopeQueries.ReadScopeAsync(fixture.Api, scopeId))?.Version;
+
+    private async Task<Guid> ReadMemberIdAsync(Guid scopeId, SyncTestDevice device) =>
+        Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(fixture.Api, scopeId), entry => entry.AccountId == device.AccountId).Id;
 
     private async Task<Guid?> ReadOfferedMemberIdAsync(Guid scopeId) =>
         (await SharedScopeQueries.ReadMemberEntriesAsync(fixture.Api, scopeId)).SingleOrDefault(entry => entry.OwnershipOfferedAt is not null)?.Id;

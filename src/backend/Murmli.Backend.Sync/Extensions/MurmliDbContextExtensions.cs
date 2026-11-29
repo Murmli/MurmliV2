@@ -29,6 +29,9 @@ internal static class MurmliDbContextExtensions
                 .ToListAsync(cancellationToken)
         ).SingleOrDefault();
 
+    public static IQueryable<SyncScope> OwnedScopesOf(this MurmliDbContext context, Guid accountId, string scopeKind) =>
+        context.Set<SyncScope>().Where(scope => scope.OwnerAccountId == accountId && scope.Kind == scopeKind);
+
     public static async Task<SyncScope?> LockPersonalScopeAsync(
         this MurmliDbContext context,
         Guid accountId,

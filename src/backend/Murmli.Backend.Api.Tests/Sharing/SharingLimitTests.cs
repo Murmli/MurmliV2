@@ -1,7 +1,9 @@
 using System.Diagnostics;
 using System.Net;
 using Murmli.Backend.Api.Tests.Infrastructure;
+using Murmli.Backend.Api.Tests.Infrastructure.TestDataTypes;
 using Murmli.Backend.Data.Sync;
+using Murmli.Backend.Sync.Protocol;
 
 namespace Murmli.Backend.Api.Tests.Sharing;
 
@@ -176,6 +178,45 @@ public class SharingLimitTests(PostgresFixture postgres) : IClassFixture<Postgre
             secondRecipientId,
             Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, boardId), entry => entry.OwnershipOfferedAt is not null).Id
         );
+    }
+
+    [Fact]
+    public async Task Accept_ConcurrentWithRootCreateAtOwnedLimit_KeepsOwnedLimit()
+    {
+        var connectionString = postgres.CreateDatabaseConnectionString();
+        await using var api = await ApiHost.StartAsync(
+            connectionString,
+            new Dictionary<string, string?> { ["Sync:DataTypes:testBoard:MaxOwnedScopesPerAccount"] = "1" },
+            testDataTypes: true
+        );
+        var (owner, boardId) = await SharingSteps.CreateBoardAsync(api);
+        var recipient = await SyncTestDevice.SignInAsync(api);
+        var recipientId = await SharingSteps.AddMemberAsync(api, owner, recipient, boardId);
+        await owner.OfferOwnershipValidAsync(boardId, recipientId);
+        var administration = new DatabaseAdministration(connectionString);
+        Task<HttpResponseMessage> accept;
+        Task<SyncResponse> rootCreate;
+        await using (await administration.LockScopeRowAsync(recipient.PersonalScopeId))
+        {
+            accept = recipient.AcceptOwnershipOfferAsync(boardId);
+            rootCreate = recipient.SyncAllAsync(recipient.CreateBoard(Guid.NewGuid(), api.TimeProvider.GetUtcNow(), "own board"));
+            await administration.WaitForLockWaitersAsync(2);
+        }
+
+        using var acceptResponse = await accept;
+        var createResult = Assert.Single((await rootCreate).Results);
+
+        if (acceptResponse.StatusCode == HttpStatusCode.NoContent)
+        {
+            Assert.Equal(("rejected", "limitExceeded"), (createResult.Status, createResult.Reason));
+        }
+        else
+        {
+            await SyncTestDevice.AssertProblemAsync(acceptResponse, HttpStatusCode.Conflict, TestProblemTypes.OwnedScopeLimitReached);
+            Assert.Equal("applied", createResult.Status);
+        }
+
+        Assert.Equal(1, await SharedScopeQueries.CountOwnedScopesAsync(api, recipient.AccountId, TestBoardType.ScopeKindName));
     }
 
     [Fact]

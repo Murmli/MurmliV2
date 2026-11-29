@@ -14,6 +14,10 @@ public static class SyncMembershipRejection
 
     public const string MembershipLimitReached = "membershipLimitReached";
 
+    public const string OwnedScopeLimitReached = "ownedScopeLimitReached";
+
+    public const string OwnershipOfferNotFound = "ownershipOfferNotFound";
+
     public const string InvitationNotFound = "invitationNotFound";
 
     public const string InvitationExpired = "invitationExpired";

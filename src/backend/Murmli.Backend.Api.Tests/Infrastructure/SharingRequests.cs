@@ -121,6 +121,19 @@ internal static class SharingRequests
     public static Task<HttpResponseMessage> WithdrawOwnershipOfferAsync(this SyncTestDevice device, Guid scopeId, Guid? operationId = null) =>
         device.SendOperationAsync(HttpMethod.Delete, $"/v1/scopes/{scopeId}/ownership-offer", (operationId ?? Guid.NewGuid()).ToString());
 
+    public static Task<HttpResponseMessage> AcceptOwnershipOfferAsync(this SyncTestDevice device, Guid scopeId, Guid? operationId = null) =>
+        device.SendOperationAsync(
+            HttpMethod.Post,
+            $"/v1/scopes/{scopeId}/ownership-offer/accept",
+            (operationId ?? Guid.NewGuid()).ToString()
+        );
+
+    public static async Task AcceptOwnershipOfferValidAsync(this SyncTestDevice device, Guid scopeId, Guid? operationId = null)
+    {
+        using var response = await device.AcceptOwnershipOfferAsync(scopeId, operationId);
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+    }
+
     public static Task<HttpResponseMessage> DeclineOwnershipOfferAsync(this SyncTestDevice device, Guid scopeId, Guid? operationId = null) =>
         device.SendOperationAsync(
             HttpMethod.Post,

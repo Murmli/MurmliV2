@@ -317,6 +317,33 @@ internal static class SharingEndpoints
         return FromOperationResult(await membership.WithdrawOwnershipOfferAsync(account.AccountId, operationId, scopeId, cancellationToken));
     }
 
+    public static async Task<IResult> AcceptOwnershipOfferAsync(
+        HttpContext httpContext,
+        Guid scopeId,
+        [FromHeader(Name = OperationIdHeader)] string? operationIdHeader,
+        [FromServices] SyncMembership membership,
+        [FromServices] SharingRateLimiter rateLimiter,
+        CancellationToken cancellationToken
+    )
+    {
+        if (httpContext.Features.Get<AccountFeature>() is not { IsBeingDeleted: false } account)
+        {
+            return AccountGone();
+        }
+
+        if (!TryReadOperationId(operationIdHeader, out var operationId))
+        {
+            return InvalidRequest();
+        }
+
+        if (!rateLimiter.TryAcquireOperation(account.AccountId, out var retryAfter))
+        {
+            return new RateLimitedProblem(retryAfter);
+        }
+
+        return FromOperationResult(await membership.AcceptOwnershipOfferAsync(account.AccountId, operationId, scopeId, cancellationToken));
+    }
+
     public static async Task<IResult> DeclineOwnershipOfferAsync(
         HttpContext httpContext,
         Guid scopeId,

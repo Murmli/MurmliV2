@@ -105,9 +105,13 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
         Assert.True(offerOwnership.GetProperty("requestBody").GetProperty("content").TryGetProperty("application/json", out _));
         var withdrawOwnershipOffer = ownershipOffer.GetProperty("delete");
         AssertDescribedOperation(withdrawOwnershipOffer, ["204", "400", "403", "404", "410", "429", "503"]);
+        var acceptOwnershipOffer = paths.GetProperty("/v1/scopes/{scopeId}/ownership-offer/accept").GetProperty("post");
+        AssertDescribedOperation(acceptOwnershipOffer, ["204", "400", "404", "409", "410", "429", "503"]);
         var declineOwnershipOffer = paths.GetProperty("/v1/scopes/{scopeId}/ownership-offer/decline").GetProperty("post");
         AssertDescribedOperation(declineOwnershipOffer, ["204", "400", "404", "410", "429", "503"]);
-        foreach (var operation in new[] { removeMember, leave, endSharing, offerOwnership, withdrawOwnershipOffer, declineOwnershipOffer })
+        foreach (
+            var operation in new[] { removeMember, leave, endSharing, offerOwnership, withdrawOwnershipOffer, acceptOwnershipOffer, declineOwnershipOffer }
+        )
         {
             Assert.Contains(
                 operation.GetProperty("parameters").EnumerateArray(),

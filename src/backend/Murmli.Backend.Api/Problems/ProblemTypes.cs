@@ -22,7 +22,11 @@ internal static class ProblemTypes
 
     public const string NotScopeOwner = "tag:murmli.de,2026:not-scope-owner";
 
+    public const string OwnedScopeLimitReached = "tag:murmli.de,2026:owned-scope-limit-reached";
+
     public const string OwnerCannotLeave = "tag:murmli.de,2026:owner-cannot-leave";
+
+    public const string OwnershipOfferNotFound = "tag:murmli.de,2026:ownership-offer-not-found";
 
     public const string RateLimited = "tag:murmli.de,2026:rate-limited";
 

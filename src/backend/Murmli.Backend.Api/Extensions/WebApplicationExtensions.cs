@@ -168,6 +168,19 @@ public static class WebApplicationExtensions
             )
             .AddEndpointFilter<DatabaseDisturbanceFilter>();
         version1
+            .MapPost("/scopes/{scopeId}/ownership-offer/accept", SharingEndpoints.AcceptOwnershipOfferAsync)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .WithDescription(
+                "Accepts the ownership offer the account holds in a shared scope: the account becomes the owner, the previous owner stays as a member and the open invitations end. The operation ID, the rules for retries, the limits and the problem types are described in docs/api.md."
+            )
+            .AddEndpointFilter<DatabaseDisturbanceFilter>();
+        version1
             .MapPost("/scopes/{scopeId}/ownership-offer/decline", SharingEndpoints.DeclineOwnershipOfferAsync)
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status400BadRequest)

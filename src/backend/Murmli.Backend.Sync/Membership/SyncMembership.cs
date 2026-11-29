@@ -30,6 +30,8 @@ public sealed partial class SyncMembership
 
     private const string WithdrawOwnershipOfferKind = "withdrawOwnershipOffer";
 
+    private const string AcceptOwnershipOfferKind = "acceptOwnershipOffer";
+
     private const string DeclineOwnershipOfferKind = "declineOwnershipOffer";
 
     private readonly MurmliDbContext context;
@@ -279,6 +281,22 @@ public sealed partial class SyncMembership
         return RunLoggedOperationAsync(
             claim,
             attemptCancellationToken => WithdrawScopeOwnershipOfferAsync(claim, attemptCancellationToken),
+            cancellationToken
+        );
+    }
+
+    public Task<SyncMembershipResult> AcceptOwnershipOfferAsync(
+        Guid accountId,
+        Guid operationId,
+        Guid scopeId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var now = timeProvider.GetUtcNowInMilliseconds();
+        var claim = CreateClaim(accountId, operationId, AcceptOwnershipOfferKind, scopeId, scopeId, now);
+        return RunLoggedOperationAsync(
+            claim,
+            attemptCancellationToken => AcceptScopeOwnershipOfferAsync(claim, now, attemptCancellationToken),
             cancellationToken
         );
     }
@@ -683,6 +701,95 @@ public sealed partial class SyncMembership
             scope.Version++;
         }
 
+        return await StoreResultAsync(claim, rejection: null, cancellationToken);
+    }
+
+    private async Task<SyncMembershipResult> AcceptScopeOwnershipOfferAsync(
+        ProcessedSyncCommand claim,
+        DateTimeOffset now,
+        CancellationToken cancellationToken
+    )
+    {
+        var accountId = claim.AccountId;
+        // A scope's kind never changes, so it is read before the locks and the owned count can run under the personal scope lock
+        var scopeKind = await context
+            .Set<SyncScope>()
+            .Where(scope => scope.Id == claim.ScopeId)
+            .Select(scope => scope.Kind)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (scopeKind is null || !registry.TryGetRoot(scopeKind, out var root))
+        {
+            return await StoreResultAsync(claim, SyncMembershipRejection.ScopeNotFound, cancellationToken);
+        }
+
+        // Like a root create, so an accept and a root create of the recipient never pass the owned limit together
+        var hasPersonalScope = await context.LockPersonalScopeAsync(accountId, cancellationToken) is not null;
+        var ownedScopes = context.OwnedScopesOf(accountId, scopeKind);
+        var recipient = await context
+            .Users.Where(user => user.Id == accountId)
+            .Select(user => new { IsBeingDeleted = user.DeletionStartedAt != null, OwnedScopeCount = ownedScopes.Count() })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (recipient is not { IsBeingDeleted: false })
+        {
+            throw new SyncAccountGoneException();
+        }
+
+        // A join and a root create both create the personal scope first, so an account without one is a member nowhere
+        if (!hasPersonalScope)
+        {
+            return await StoreResultAsync(claim, SyncMembershipRejection.ScopeNotFound, cancellationToken);
+        }
+
+        var scope = await context.LockScopeAsync(claim.ScopeId, cancellationToken);
+        if (scope is null)
+        {
+            return await StoreResultAsync(claim, SyncMembershipRejection.ScopeNotFound, cancellationToken);
+        }
+
+        var ownEntry = await context
+            .Set<SyncMemberEntry>()
+            .Where(entry => entry.ScopeId == scope.Id && entry.AccountId == accountId && entry.State == SyncMemberState.Active)
+            .Select(entry => new { entry.Id, HoldsOffer = entry.OwnershipOfferedAt != null })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (ownEntry is null)
+        {
+            return await StoreResultAsync(claim, SyncMembershipRejection.ScopeNotFound, cancellationToken);
+        }
+
+        if (!ownEntry.HoldsOffer)
+        {
+            return await StoreResultAsync(claim, SyncMembershipRejection.OwnershipOfferNotFound, cancellationToken);
+        }
+
+        // The deletion of the owner's account deletes the scope, and a transfer must not take it out of that deletion
+        if (await context.Users.AnyAsync(user => user.Id == scope.OwnerAccountId && user.DeletionStartedAt != null, cancellationToken))
+        {
+            return await StoreResultAsync(claim, SyncMembershipRejection.ScopeNotFound, cancellationToken);
+        }
+
+        if (recipient.OwnedScopeCount >= registry.GetMaximumOwnedScopesPerAccount(root))
+        {
+            return await StoreResultAsync(claim, SyncMembershipRejection.OwnedScopeLimitReached, cancellationToken);
+        }
+
+        // Postgres checks the unique index on the owner entry row by row, not at the end of the statement, so the previous owner steps down in an earlier statement
+        await context
+            .Set<SyncMemberEntry>()
+            .Where(entry => entry.ScopeId == scope.Id && entry.Role == SyncMemberRole.Owner.Key)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(entry => entry.Role, SyncMemberRole.Member.Key), cancellationToken);
+        await context
+            .Set<SyncMemberEntry>()
+            .Where(entry => entry.Id == ownEntry.Id)
+            .ExecuteUpdateAsync(
+                setters =>
+                    setters
+                        .SetProperty(entry => entry.Role, SyncMemberRole.Owner.Key)
+                        .SetProperty(entry => entry.OwnershipOfferedAt, (DateTimeOffset?)null),
+                cancellationToken
+            );
+        await EndOpenInvitationsAsync(scope.Id, now, cancellationToken);
+        scope.OwnerAccountId = accountId;
+        scope.Version++;
         return await StoreResultAsync(claim, rejection: null, cancellationToken);
     }
 

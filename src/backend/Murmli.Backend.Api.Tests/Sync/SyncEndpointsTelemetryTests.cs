@@ -779,6 +779,12 @@ public class SyncEndpointsTelemetryTests(PostgresFixture postgres)
         Assert.Equal(boardId, await leaver.JoinValidAsync(invitation.GetSecret()));
         await leaver.ApplyAllAsync(leaver.SetCardFields(boardId, cardId, now.AddSeconds(2), new JsonObject { ["done"] = true }));
         await leaver.LeaveValidAsync(boardId);
+        var memberId = Assert.Single(boardBlock.Members, boardMember => boardMember.IsOwn).MemberId;
+        var ownerId = Assert.Single(boardBlock.Members, boardMember => boardMember.Role == "owner").MemberId;
+        await owner.OfferOwnershipValidAsync(boardId, memberId);
+        await member.AcceptOwnershipOfferValidAsync(boardId);
+        await member.OfferOwnershipValidAsync(boardId, ownerId);
+        await owner.AcceptOwnershipOfferValidAsync(boardId);
         using (var memberNotFoundResponse = await owner.RemoveMemberAsync(boardId, Guid.NewGuid()))
         {
             await SyncTestDevice.AssertProblemAsync(memberNotFoundResponse, HttpStatusCode.NotFound, TestProblemTypes.MemberNotFound);

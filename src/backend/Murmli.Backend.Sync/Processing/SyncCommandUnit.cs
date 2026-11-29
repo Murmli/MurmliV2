@@ -187,15 +187,14 @@ internal sealed class SyncCommandUnit(MurmliDbContext context, SyncDataTypeRegis
                 throw new SyncAccountGoneException();
             }
 
+            var ownedScopes = context.OwnedScopesOf(accountId, dataType.ScopeKind);
             var account = await context
                 .Users.Where(user => user.Id == accountId)
                 .Select(user => new
                 {
                     IsBeingDeleted = user.DeletionStartedAt != null,
                     user.DisplayName,
-                    OwnedScopeCount = context
-                        .Set<SyncScope>()
-                        .Count(scope => scope.OwnerAccountId == accountId && scope.Kind == dataType.ScopeKind),
+                    OwnedScopeCount = ownedScopes.Count(),
                 })
                 .SingleOrDefaultAsync(cancellationToken);
             if (account is not { IsBeingDeleted: false })
