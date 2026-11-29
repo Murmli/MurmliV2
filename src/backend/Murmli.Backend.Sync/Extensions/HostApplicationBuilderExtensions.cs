@@ -63,6 +63,7 @@ public static class HostApplicationBuilderExtensions
         builder.Services.AddScoped(provider => new SyncMembership(
             provider.GetRequiredService<MurmliDbContext>(),
             provider.GetRequiredService<SyncDataTypeRegistry>(),
+            provider.GetRequiredService<SyncAccountLifecycle>(),
             provider.GetRequiredService<TimeProvider>(),
             provider.GetRequiredService<IOptions<SyncOptions>>(),
             provider.GetRequiredService<ILogger<SyncMembership>>()

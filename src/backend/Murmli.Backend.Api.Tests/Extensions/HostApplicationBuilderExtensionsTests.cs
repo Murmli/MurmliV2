@@ -106,6 +106,9 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
     )]
     [InlineData("ownedScopeLimitOnNonRoot", "Sync:DataTypes:testNote:MaxOwnedScopesPerAccount applies only to scope root types.")]
     [InlineData("ownedScopeLimitBelowOne", "Sync:DataTypes:testBoard:MaxOwnedScopesPerAccount must be at least 1.")]
+    [InlineData("memberLimitOnNonRoot", "Sync:DataTypes:testNote:MaxMembersPerScope applies only to scope root types.")]
+    [InlineData("memberLimitBelowTwo", "Sync:DataTypes:testBoard:MaxMembersPerScope must be at least 2.")]
+    [InlineData("rootWithoutScopeLabel", "The data type 'secondBoard' (SecondRootBoardType) is a scope root, so it must call ScopeLabel.")]
     [InlineData("scopeRootBelowOne", "The data type 'zeroRootBoard' (ZeroRootBoardType) must call ScopeRoot with a value of at least 1.")]
     [InlineData("singletonScopeRoot", "The data type 'rootPreference' (RootPreferenceType) calls both SingletonInScope and ScopeRoot.")]
     [InlineData("recordLimitOnSingleton", "Sync:DataTypes:testPreference:MaxRecordsPerScope does not apply to singleton types.")]
@@ -162,6 +165,7 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
     [InlineData("Sync:RateLimits:AccountCommandsPerHour", "499", "Sync:RateLimits:AccountCommandsPerHour must be at least Sync:MaxCommandsPerRequest.")]
     [InlineData("Sync:RateLimits:DeviceRequestsPerMinute", "0", "DeviceRequestsPerMinute")]
     [InlineData("Sync:RateLimits:AccountRequestsPerMinute", "0", "AccountRequestsPerMinute")]
+    [InlineData("Sync:Membership:MaxForeignScopesPerAccount", "0", "MaxForeignScopesPerAccount")]
     public async Task AddApi_SyncOptionInvalid_FailsOptionsValidation(string key, string value, string expectedError)
     {
         await using var application = CreateApiBuilder(new Dictionary<string, string?> { [key] = value }).Build();
@@ -282,7 +286,12 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
                 break;
             case "ownedScopeLimitOnNonRoot":
             case "ownedScopeLimitBelowOne":
+            case "memberLimitOnNonRoot":
+            case "memberLimitBelowTwo":
                 builder.Services.AddSyncDataType<TestNoteType>().AddSyncDataType<TestBoardType>().AddSyncDataType<TestCardType>();
+                break;
+            case "rootWithoutScopeLabel":
+                builder.Services.AddSyncDataType<SecondRootBoardType>();
                 break;
             case "scopeRootBelowOne":
                 builder.Services.AddSyncDataType<ZeroRootBoardType>();
@@ -318,6 +327,8 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
         {
             "ownedScopeLimitOnNonRoot" => new() { ["Sync:DataTypes:testNote:MaxOwnedScopesPerAccount"] = "1" },
             "ownedScopeLimitBelowOne" => new() { ["Sync:DataTypes:testBoard:MaxOwnedScopesPerAccount"] = "0" },
+            "memberLimitOnNonRoot" => new() { ["Sync:DataTypes:testNote:MaxMembersPerScope"] = "2" },
+            "memberLimitBelowTwo" => new() { ["Sync:DataTypes:testBoard:MaxMembersPerScope"] = "1" },
             "recordLimitOnSingleton" => new() { ["Sync:DataTypes:testPreference:MaxRecordsPerScope"] = "1" },
             _ => null,
         };

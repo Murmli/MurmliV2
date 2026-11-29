@@ -412,6 +412,64 @@ public class UserEndpointsTests(PostgresFixture postgres) : IClassFixture<Postgr
     }
 
     [Fact]
+    public async Task PutDisplayName_MemberRenamed_OtherMembersDevicesSeeNewNameOnTheirRecords()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString, testDataTypes: true);
+        var (owner, boardId) = await SharingSteps.CreateBoardAsync(api);
+        var member = await SyncTestDevice.SignInAsync(api);
+        var otherMember = await SyncTestDevice.SignInAsync(api);
+        var memberId = await SharingSteps.AddMemberAsync(api, owner, member, boardId);
+        await SharingSteps.AddMemberAsync(api, owner, otherMember, boardId);
+        var cardId = Guid.NewGuid();
+        await member.ApplyAllAsync(member.CreateCard(boardId, cardId, api.TimeProvider.GetUtcNow(), "card"));
+        SyncTestDevice[] otherDevices = [owner, otherMember];
+        foreach (var device in otherDevices)
+        {
+            var block = Assert.Single((await device.SyncAllAsync()).Scopes, block => block.ScopeId == boardId);
+            Assert.Equal(memberId, Assert.Single(block.Records, record => record.Id == cardId).Fields.GetProperty("changedBy").GetGuid());
+        }
+
+        using var response = await member.SetDisplayNameAsync("Anna");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        foreach (var device in otherDevices)
+        {
+            Assert.Contains(
+                new SyncMember(memberId, "Anna", "member", "active", IsOwn: false),
+                Assert.Single((await device.SyncAllAsync()).Scopes, block => block.ScopeId == boardId).Members
+            );
+        }
+    }
+
+    [Fact]
+    public async Task PutDisplayName_TwoRenamesInQuickSuccession_EndWithLatestName()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString, testDataTypes: true);
+        var (owner, boardId) = await SharingSteps.CreateBoardAsync(api);
+        var member = await SyncTestDevice.SignInAsync(api);
+        var memberId = await SharingSteps.AddMemberAsync(api, owner, member, boardId);
+        var administration = new DatabaseAdministration(connectionString);
+        Task<HttpResponseMessage> firstRename;
+        Task<HttpResponseMessage> secondRename;
+        await using (await administration.LockScopeRowAsync(boardId))
+        {
+            // The first rename waits for the scope in its propagation, holding the personal scope the second one needs
+            firstRename = member.SetDisplayNameAsync("Anna");
+            await administration.WaitForLockWaitersAsync(1);
+            secondRename = member.SetDisplayNameAsync("Berta");
+            await administration.WaitForLockWaitersAsync(2);
+        }
+
+        using var firstResponse = await firstRename;
+        using var secondResponse = await secondRename;
+
+        Assert.Equal(HttpStatusCode.OK, firstResponse.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, secondResponse.StatusCode);
+        Assert.Equal("Berta", (await ReadUserAsync(api, member.AccountId)).DisplayName);
+        Assert.Equal("Berta", Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, boardId), entry => entry.Id == memberId).Name);
+    }
+
+    [Fact]
     public async Task DeleteMe_ExistingUser_DeletesUserAndAuthUser()
     {
         const string authUserId = "AuthUser0000000000000000000001";

@@ -12,7 +12,13 @@ internal static class SharingProblems
         {
             SyncMembershipRejection.ScopeNotFound => Problem(StatusCodes.Status404NotFound, ProblemTypes.ScopeNotFound),
             SyncMembershipRejection.NotScopeOwner => Problem(StatusCodes.Status403Forbidden, ProblemTypes.NotScopeOwner),
+            SyncMembershipRejection.ScopeFull => Problem(StatusCodes.Status409Conflict, ProblemTypes.ScopeFull),
+            SyncMembershipRejection.MembershipLimitReached => Problem(StatusCodes.Status409Conflict, ProblemTypes.MembershipLimitReached),
+            SyncMembershipRejection.InvitationNotFound => Problem(StatusCodes.Status404NotFound, ProblemTypes.InvitationNotFound),
+            SyncMembershipRejection.InvitationExpired => Problem(StatusCodes.Status410Gone, ProblemTypes.InvitationExpired),
             SyncMembershipRejection.InvitationLimitReached => Problem(StatusCodes.Status409Conflict, ProblemTypes.InvitationLimitReached),
+            SyncMembershipRejection.AccountGone => Problem(StatusCodes.Status410Gone, ProblemTypes.AccountGone),
+            SyncMembershipRejection.OperationConflict => Problem(StatusCodes.Status400BadRequest, ProblemTypes.InvalidRequest),
             _ => throw new UnreachableException(),
         };
 

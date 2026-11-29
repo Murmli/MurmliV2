@@ -7,22 +7,28 @@ internal sealed class SharingRateLimiter : IDisposable
 {
     private readonly PartitionedRateLimiter<Guid> invitations;
 
+    private readonly PartitionedRateLimiter<Guid> invitationUses;
+
     private readonly PartitionedRateLimiter<Guid> operations;
 
     public SharingRateLimiter(IOptions<SharingOptions> options)
     {
         var rateLimits = options.Value.RateLimits;
         invitations = CreateFixedWindowLimiter(rateLimits.InvitationsPerHour, TimeSpan.FromHours(1));
+        invitationUses = CreateFixedWindowLimiter(rateLimits.InvitationUsesPerMinute, TimeSpan.FromMinutes(1));
         operations = CreateFixedWindowLimiter(rateLimits.OperationsPerMinute, TimeSpan.FromMinutes(1));
     }
 
     public bool TryAcquireInvitation(Guid accountId, out TimeSpan retryAfter) => TryAcquire(invitations, accountId, out retryAfter);
+
+    public bool TryAcquireInvitationUse(Guid accountId, out TimeSpan retryAfter) => TryAcquire(invitationUses, accountId, out retryAfter);
 
     public bool TryAcquireOperation(Guid accountId, out TimeSpan retryAfter) => TryAcquire(operations, accountId, out retryAfter);
 
     public void Dispose()
     {
         invitations.Dispose();
+        invitationUses.Dispose();
         operations.Dispose();
     }
 

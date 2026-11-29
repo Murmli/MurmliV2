@@ -6,5 +6,17 @@ public static class SyncMembershipRejection
 
     public const string NotScopeOwner = "notScopeOwner";
 
+    public const string ScopeFull = "scopeFull";
+
+    public const string MembershipLimitReached = "membershipLimitReached";
+
+    public const string InvitationNotFound = "invitationNotFound";
+
+    public const string InvitationExpired = "invitationExpired";
+
     public const string InvitationLimitReached = "invitationLimitReached";
+
+    public const string AccountGone = "accountGone";
+
+    public const string OperationConflict = "operationConflict";
 }

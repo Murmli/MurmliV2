@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
@@ -9,6 +10,8 @@ namespace Murmli.Backend.Api.Sharing;
 
 internal static class SharingEndpoints
 {
+    public const string OperationIdHeader = "Murmli-Operation-Id";
+
     public static async Task<IResult> CreateInvitationAsync(
         HttpContext httpContext,
         Guid scopeId,
@@ -92,6 +95,86 @@ internal static class SharingEndpoints
             ? SharingProblems.FromRejection(rejection)
             : TypedResults.NoContent();
     }
+
+    public static async Task<IResult> PreviewInvitationAsync(
+        HttpContext httpContext,
+        [FromBody] InvitationSecretRequest? request,
+        [FromServices] SyncMembership membership,
+        [FromServices] SharingRateLimiter rateLimiter,
+        CancellationToken cancellationToken
+    )
+    {
+        if (httpContext.Features.Get<AccountFeature>() is not { IsBeingDeleted: false } account)
+        {
+            return AccountGone();
+        }
+
+        if (!rateLimiter.TryAcquireInvitationUse(account.AccountId, out var retryAfter))
+        {
+            return new RateLimitedProblem(retryAfter);
+        }
+
+        if (request?.Secret is not { } secret)
+        {
+            return InvalidRequest();
+        }
+
+        if (!InvitationLinks.TryHash(secret, out var secretHash))
+        {
+            return SharingProblems.FromRejection(SyncMembershipRejection.InvitationNotFound);
+        }
+
+        var preview = await membership.PreviewInvitationAsync(account.AccountId, secretHash, cancellationToken);
+        return preview.Rejection is { } rejection
+            ? SharingProblems.FromRejection(rejection)
+            : TypedResults.Ok(new InvitationPreviewResponse(preview.Kind, preview.Label, preview.OwnerName, preview.IsMember));
+    }
+
+    public static async Task<IResult> JoinAsync(
+        HttpContext httpContext,
+        [FromHeader(Name = OperationIdHeader)] string? operationIdHeader,
+        [FromBody] InvitationSecretRequest? request,
+        [FromServices] SyncMembership membership,
+        [FromServices] SharingRateLimiter rateLimiter,
+        CancellationToken cancellationToken
+    )
+    {
+        if (httpContext.Features.Get<AccountFeature>() is not { IsBeingDeleted: false } account)
+        {
+            return AccountGone();
+        }
+
+        if (!Guid.TryParseExact(operationIdHeader, "D", out var operationId) || operationId.Version != 4)
+        {
+            return InvalidRequest();
+        }
+
+        if (!rateLimiter.TryAcquireInvitationUse(account.AccountId, out var retryAfter))
+        {
+            return new RateLimitedProblem(retryAfter);
+        }
+
+        if (request?.Secret is not { } secret)
+        {
+            return InvalidRequest();
+        }
+
+        if (!InvitationLinks.TryHash(secret, out var secretHash))
+        {
+            return SharingProblems.FromRejection(SyncMembershipRejection.InvitationNotFound);
+        }
+
+        var result = await membership.JoinAsync(account.AccountId, operationId, secretHash, cancellationToken);
+        return result switch
+        {
+            { Reason: { } reason } => SharingProblems.FromRejection(reason),
+            { ScopeId: { } scopeId } => TypedResults.Ok(new JoinResponse(scopeId)),
+            _ => throw new UnreachableException(),
+        };
+    }
+
+    private static ProblemHttpResult InvalidRequest() =>
+        TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest, type: ProblemTypes.InvalidRequest);
 
     private static ProblemHttpResult AccountGone() => TypedResults.Problem(statusCode: StatusCodes.Status410Gone, type: ProblemTypes.AccountGone);
 }

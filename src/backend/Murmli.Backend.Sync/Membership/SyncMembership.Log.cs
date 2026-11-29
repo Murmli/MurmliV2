@@ -12,4 +12,22 @@ public sealed partial class SyncMembership
         Message = "Created the invitation {" + LogProperties.InvitationId + "} to the sync scope {" + LogProperties.ScopeId + "}"
     )]
     private partial void LogInvitationCreated(Guid invitationId, Guid scopeId);
+
+    [LoggerMessage(
+        EventId = LogEvents.SyncInvitationUsed,
+        EventName = nameof(LogEvents.SyncInvitationUsed),
+        Level = LogLevel.Information,
+        Message = "The invitation {"
+            + LogProperties.InvitationId
+            + "} to the sync scope {"
+            + LogProperties.ScopeId
+            + "} was used for {"
+            + LogProperties.OperationKind
+            + "} with the status {"
+            + LogProperties.Status
+            + "} and the reason {"
+            + LogProperties.Reason
+            + "}"
+    )]
+    private partial void LogInvitationUsed(string operationKind, Guid? invitationId, Guid? scopeId, string status, string? reason);
 }

@@ -185,6 +185,11 @@ internal sealed class SyncTestDevice
     public async Task<HttpResponseMessage> SendAuthorizedAsync(HttpMethod method, string path)
     {
         using var request = new HttpRequestMessage(method, path);
+        return await SendAuthorizedAsync(request);
+    }
+
+    public async Task<HttpResponseMessage> SendAuthorizedAsync(HttpRequestMessage request)
+    {
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", TestTokens.Create(AuthUserId));
         return await api.HttpClient.SendAsync(request, TestContext.Current.CancellationToken);
     }

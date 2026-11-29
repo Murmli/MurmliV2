@@ -6,7 +6,7 @@ internal sealed class RootPreferenceType : SyncDataType<TestBoard>
 {
     protected override void Define(SyncDataTypeBuilder<TestBoard> type)
     {
-        type.Named("rootPreference", TestBoardType.ScopeKindName).ScopeRoot(1).SingletonInScope();
+        type.Named("rootPreference", TestBoardType.ScopeKindName).ScopeRoot(1, 42).SingletonInScope();
         type.Field("title", board => board.Title, board => board.TitleChangedAt, SyncFieldTypes.Text(0, 100));
     }
 }

@@ -82,4 +82,145 @@ public class SharingLimitTests(PostgresFixture postgres) : IClassFixture<Postgre
 
         await otherOwner.CreateValidInvitationAsync(otherBoardId);
     }
+
+    [Fact]
+    public async Task Join_ScopeFull_RejectsScopeFull()
+    {
+        await using var api = await StartApiAsync("Sync:DataTypes:testBoard:MaxMembersPerScope", "2");
+        var (owner, boardId) = await SharingSteps.CreateBoardAsync(api);
+        var invitation = await owner.CreateValidInvitationAsync(boardId);
+        var member = await SyncTestDevice.SignInAsync(api);
+        var latecomer = await SyncTestDevice.SignInAsync(api);
+        await member.JoinValidAsync(invitation.GetSecret());
+        var scope = await SharedScopeQueries.ReadScopeAsync(api, boardId);
+
+        using var rejected = await latecomer.JoinAsync(invitation.GetSecret());
+
+        await SyncTestDevice.AssertProblemAsync(rejected, HttpStatusCode.Conflict, TestProblemTypes.ScopeFull);
+        Assert.Equal(
+            new Guid?[] { owner.AccountId, member.AccountId }.Order(),
+            (await SharedScopeQueries.ReadMemberEntriesAsync(api, boardId)).Select(entry => entry.AccountId).Order()
+        );
+        Assert.Equal(scope?.Version, (await SharedScopeQueries.ReadScopeAsync(api, boardId))?.Version);
+    }
+
+    [Fact]
+    public async Task Join_ForeignLimitReached_RejectsMembershipLimitReached()
+    {
+        await using var api = await StartApiAsync("Sync:Membership:MaxForeignScopesPerAccount", "1");
+        var (firstOwner, firstBoardId) = await SharingSteps.CreateBoardAsync(api);
+        var (secondOwner, secondBoardId) = await SharingSteps.CreateBoardAsync(api);
+        var joiner = await SyncTestDevice.SignInAsync(api);
+        await joiner.ApplyAllAsync(joiner.CreateBoard(Guid.NewGuid(), api.TimeProvider.GetUtcNow(), "own board"));
+        await SharingSteps.AddMemberAsync(api, firstOwner, joiner, firstBoardId);
+        var invitation = await secondOwner.CreateValidInvitationAsync(secondBoardId);
+
+        using var rejected = await joiner.JoinAsync(invitation.GetSecret());
+
+        await SyncTestDevice.AssertProblemAsync(rejected, HttpStatusCode.Conflict, TestProblemTypes.MembershipLimitReached);
+        Assert.Equal(secondOwner.AccountId, Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, secondBoardId)).AccountId);
+    }
+
+    [Fact]
+    public async Task Join_ConcurrentAtPersonLimit_AdmitsExactlyOne()
+    {
+        var connectionString = postgres.CreateDatabaseConnectionString();
+        await using var api = await ApiHost.StartAsync(
+            connectionString,
+            new Dictionary<string, string?> { ["Sync:DataTypes:testBoard:MaxMembersPerScope"] = "2" },
+            testDataTypes: true
+        );
+        var (owner, boardId) = await SharingSteps.CreateBoardAsync(api);
+        var secret = (await owner.CreateValidInvitationAsync(boardId)).GetSecret();
+        var first = await SyncTestDevice.SignInAsync(api);
+        var second = await SyncTestDevice.SignInAsync(api);
+        var administration = new DatabaseAdministration(connectionString);
+        Task<HttpResponseMessage> firstJoin;
+        Task<HttpResponseMessage> secondJoin;
+        await using (await administration.LockScopeRowAsync(boardId))
+        {
+            firstJoin = first.JoinAsync(secret);
+            secondJoin = second.JoinAsync(secret);
+            await administration.WaitForLockWaitersAsync(2);
+        }
+
+        using var firstResponse = await firstJoin;
+        using var secondResponse = await secondJoin;
+
+        var rejected = Assert.Single(new[] { firstResponse, secondResponse }, response => response.StatusCode != HttpStatusCode.OK);
+        await SyncTestDevice.AssertProblemAsync(rejected, HttpStatusCode.Conflict, TestProblemTypes.ScopeFull);
+        Assert.Equal(2, (await SharedScopeQueries.ReadMemberEntriesAsync(api, boardId)).Count);
+    }
+
+    [Fact]
+    public async Task Join_ConcurrentOfOneAccountAtForeignLimit_AdmitsExactlyOne()
+    {
+        var connectionString = postgres.CreateDatabaseConnectionString();
+        await using var api = await ApiHost.StartAsync(
+            connectionString,
+            new Dictionary<string, string?> { ["Sync:Membership:MaxForeignScopesPerAccount"] = "1" },
+            testDataTypes: true
+        );
+        var (firstOwner, firstBoardId) = await SharingSteps.CreateBoardAsync(api);
+        var (secondOwner, secondBoardId) = await SharingSteps.CreateBoardAsync(api);
+        var firstSecret = (await firstOwner.CreateValidInvitationAsync(firstBoardId)).GetSecret();
+        var secondSecret = (await secondOwner.CreateValidInvitationAsync(secondBoardId)).GetSecret();
+        var joiner = await SyncTestDevice.SignInAsync(api);
+        var administration = new DatabaseAdministration(connectionString);
+        Task<HttpResponseMessage> firstJoin;
+        Task<HttpResponseMessage> secondJoin;
+        await using (await administration.LockScopeRowAsync(joiner.PersonalScopeId))
+        {
+            firstJoin = joiner.JoinAsync(firstSecret);
+            secondJoin = joiner.JoinAsync(secondSecret);
+            await administration.WaitForLockWaitersAsync(2);
+        }
+
+        using var firstResponse = await firstJoin;
+        using var secondResponse = await secondJoin;
+
+        var rejected = Assert.Single(new[] { firstResponse, secondResponse }, response => response.StatusCode != HttpStatusCode.OK);
+        await SyncTestDevice.AssertProblemAsync(rejected, HttpStatusCode.Conflict, TestProblemTypes.MembershipLimitReached);
+        var joinedEntries = (await SharedScopeQueries.ReadMemberEntriesAsync(api, firstBoardId))
+            .Concat(await SharedScopeQueries.ReadMemberEntriesAsync(api, secondBoardId))
+            .Where(entry => entry.AccountId == joiner.AccountId);
+        Assert.Single(joinedEntries);
+    }
+
+    [Fact]
+    public async Task PreviewAndJoin_ShareOneMinuteWindow_Returns429WithRetryAfter()
+    {
+        await using var api = await StartApiAsync("Sharing:RateLimits:InvitationUsesPerMinute", "2");
+        var windowStart = Stopwatch.GetTimestamp();
+        var (owner, boardId) = await SharingSteps.CreateBoardAsync(api);
+        var secret = (await owner.CreateValidInvitationAsync(boardId)).GetSecret();
+        var joiner = await SyncTestDevice.SignInAsync(api);
+        var stranger = await SyncTestDevice.SignInAsync(api);
+        await joiner.PreviewValidInvitationAsync(secret);
+        await joiner.JoinValidAsync(secret);
+
+        using var preview = await joiner.PreviewInvitationAsync(secret);
+        using var join = await joiner.JoinAsync(secret);
+
+        foreach (var rejected in new[] { preview, join })
+        {
+            await SyncTestDevice.AssertProblemAsync(rejected, HttpStatusCode.TooManyRequests, TestProblemTypes.RateLimited);
+            // The window of a new partition starts at its first request, which comes after windowStart
+            Assert.InRange(
+                Assert.NotNull(rejected.Headers.RetryAfter?.Delta),
+                TimeSpan.FromMinutes(1) - Stopwatch.GetElapsedTime(windowStart),
+                TimeSpan.FromMinutes(1)
+            );
+        }
+
+        using (var listed = await joiner.ListInvitationsAsync(boardId))
+        {
+            await SyncTestDevice.AssertProblemAsync(listed, HttpStatusCode.Forbidden, TestProblemTypes.NotScopeOwner);
+        }
+
+        await stranger.PreviewValidInvitationAsync(secret);
+    }
+
+    private Task<ApiHost> StartApiAsync(string key, string value) =>
+        ApiHost.StartAsync(postgres.CreateDatabaseConnectionString(), new Dictionary<string, string?> { [key] = value }, testDataTypes: true);
 }

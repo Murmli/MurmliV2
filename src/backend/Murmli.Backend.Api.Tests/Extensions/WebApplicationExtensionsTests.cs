@@ -85,9 +85,20 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
             paths.GetProperty("/v1/scopes/{scopeId}/invitations/{invitationId}").GetProperty("delete"),
             ["204", "403", "404", "410", "429", "503"]
         );
+        var preview = paths.GetProperty("/v1/invitations/preview").GetProperty("post");
+        AssertDescribedOperation(preview, ["200", "400", "404", "410", "429", "503"]);
+        Assert.True(preview.GetProperty("requestBody").GetProperty("content").TryGetProperty("application/json", out _));
+        var join = paths.GetProperty("/v1/invitations/join").GetProperty("post");
+        AssertDescribedOperation(join, ["200", "400", "404", "409", "410", "429", "503"]);
+        Assert.True(join.GetProperty("requestBody").GetProperty("content").TryGetProperty("application/json", out _));
+        var operationId = Assert.Single(join.GetProperty("parameters").EnumerateArray());
+        Assert.Equal(("Murmli-Operation-Id", "header"), (operationId.GetProperty("name").GetString(), operationId.GetProperty("in").GetString()));
         var schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
         Assert.True(schemas.TryGetProperty("CreatedInvitationResponse", out _));
         Assert.True(schemas.TryGetProperty("InvitationListResponse", out _));
+        Assert.True(schemas.TryGetProperty("InvitationSecretRequest", out _));
+        Assert.True(schemas.TryGetProperty("InvitationPreviewResponse", out _));
+        Assert.True(schemas.TryGetProperty("JoinResponse", out _));
     }
 
     [Fact]

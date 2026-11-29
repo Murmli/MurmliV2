@@ -35,6 +35,8 @@ public abstract class SyncDataType
 
     internal abstract Task<int> CountInScopeAsync(MurmliDbContext context, Guid scopeId, CancellationToken cancellationToken);
 
+    internal abstract Task<string> ReadScopeLabelAsync(MurmliDbContext context, Guid scopeId, CancellationToken cancellationToken);
+
     internal abstract SyncRecord CreateRecord(Guid recordId, Guid scopeId);
 
     internal abstract IReadOnlySet<string> ApplyChanges(SyncRecord record, SyncFieldChanges changes, DateTimeOffset commandTime, bool isNew);
@@ -82,9 +84,23 @@ public abstract class SyncDataType<TRecord> : SyncDataType
             errors.Add($"The data type {DisplayName} must call ScopeRoot with a value of at least 1.");
         }
 
+        if (Definition.MaximumMembersPerScope < 2)
+        {
+            errors.Add($"The data type {DisplayName} must call ScopeRoot with at least 2 members per scope, because the owner counts.");
+        }
+
         if (Definition.IsScopeSingleton && Definition.MaximumOwnedScopesPerAccount is not null)
         {
             errors.Add($"The data type {DisplayName} calls both SingletonInScope and ScopeRoot.");
+        }
+
+        if (IsScopeRoot && Layout.ScopeLabel is null)
+        {
+            errors.Add($"The data type {DisplayName} is a scope root, so it must call ScopeLabel.");
+        }
+        else if (!IsScopeRoot && Layout.ScopeLabel is not null)
+        {
+            errors.Add($"The data type {DisplayName} calls ScopeLabel, which only a scope root may.");
         }
 
         var createRole = MinimumRole(SyncCommandKind.Create);
@@ -270,6 +286,14 @@ public abstract class SyncDataType<TRecord> : SyncDataType
 
     internal sealed override Task<int> CountInScopeAsync(MurmliDbContext context, Guid scopeId, CancellationToken cancellationToken) =>
         context.Set<TRecord>().CountAsync(record => record.ScopeId == scopeId, cancellationToken);
+
+    internal sealed override async Task<string> ReadScopeLabelAsync(MurmliDbContext context, Guid scopeId, CancellationToken cancellationToken) =>
+        await context
+            .Set<TRecord>()
+            .Where(record => record.Id == scopeId)
+            .Select(Layout.ScopeLabel ?? throw new InvalidOperationException($"The data type {DisplayName} declares no scope label."))
+            .SingleOrDefaultAsync(cancellationToken)
+        ?? "";
 
     internal sealed override SyncRecord CreateRecord(Guid recordId, Guid scopeId)
     {

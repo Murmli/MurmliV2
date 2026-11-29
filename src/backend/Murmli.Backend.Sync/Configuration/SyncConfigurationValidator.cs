@@ -46,12 +46,17 @@ internal sealed class SyncConfigurationValidator(IEnumerable<SyncDataType> dataT
             {
                 errors.Add($"{SyncOptions.SectionName}:DataTypes:{dataTypeName} names no registered data type.");
             }
-            else if (
-                dataTypeOptions is { MaxOwnedScopesPerAccount: not null }
-                && !definitions.Any(definition => definition.Name == dataTypeName && definition.MaximumOwnedScopesPerAccount is not null)
-            )
+            else if (!definitions.Any(definition => definition.Name == dataTypeName && definition.MaximumOwnedScopesPerAccount is not null))
             {
-                errors.Add($"{SyncOptions.SectionName}:DataTypes:{dataTypeName}:MaxOwnedScopesPerAccount applies only to scope root types.");
+                if (dataTypeOptions is { MaxOwnedScopesPerAccount: not null })
+                {
+                    errors.Add($"{SyncOptions.SectionName}:DataTypes:{dataTypeName}:MaxOwnedScopesPerAccount applies only to scope root types.");
+                }
+
+                if (dataTypeOptions is { MaxMembersPerScope: not null })
+                {
+                    errors.Add($"{SyncOptions.SectionName}:DataTypes:{dataTypeName}:MaxMembersPerScope applies only to scope root types.");
+                }
             }
 
             if (
@@ -70,6 +75,11 @@ internal sealed class SyncConfigurationValidator(IEnumerable<SyncDataType> dataT
             if (dataTypeOptions is { MaxOwnedScopesPerAccount: < 1 })
             {
                 errors.Add($"{SyncOptions.SectionName}:DataTypes:{dataTypeName}:MaxOwnedScopesPerAccount must be at least 1.");
+            }
+
+            if (dataTypeOptions is { MaxMembersPerScope: < 2 })
+            {
+                errors.Add($"{SyncOptions.SectionName}:DataTypes:{dataTypeName}:MaxMembersPerScope must be at least 2.");
             }
         }
 

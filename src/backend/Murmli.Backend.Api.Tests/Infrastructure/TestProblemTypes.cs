@@ -10,13 +10,21 @@ internal static class TestProblemTypes
 
     public const string InvalidRequest = "tag:murmli.de,2026:invalid-request";
 
+    public const string InvitationExpired = "tag:murmli.de,2026:invitation-expired";
+
     public const string InvitationLimitReached = "tag:murmli.de,2026:invitation-limit-reached";
+
+    public const string InvitationNotFound = "tag:murmli.de,2026:invitation-not-found";
+
+    public const string MembershipLimitReached = "tag:murmli.de,2026:membership-limit-reached";
 
     public const string NotScopeOwner = "tag:murmli.de,2026:not-scope-owner";
 
     public const string RateLimited = "tag:murmli.de,2026:rate-limited";
 
     public const string RequestTooLarge = "tag:murmli.de,2026:request-too-large";
+
+    public const string ScopeFull = "tag:murmli.de,2026:scope-full";
 
     public const string ScopeNotFound = "tag:murmli.de,2026:scope-not-found";
 

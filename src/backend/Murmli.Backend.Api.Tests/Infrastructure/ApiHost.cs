@@ -96,6 +96,7 @@ internal sealed class ApiHost : IAsyncDisposable
                 ["Sync:MaxDisplayNameChangesPerDay"] = "1000",
                 ["Sharing:InvitationLinkBaseAddress"] = "https://invite.test",
                 ["Sharing:RateLimits:InvitationsPerHour"] = "1000000",
+                ["Sharing:RateLimits:InvitationUsesPerMinute"] = "1000000",
                 ["Sharing:RateLimits:OperationsPerMinute"] = "1000000",
             }
         );
