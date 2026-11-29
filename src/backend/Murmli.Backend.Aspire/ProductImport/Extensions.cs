@@ -1,4 +1,5 @@
 using Aspire.Hosting.Azure;
+using Murmli.Backend.Aspire.ContainerImage;
 using Murmli.Backend.Aspire.Telemetry;
 
 namespace Murmli.Backend.Aspire.ProductImport;
@@ -18,6 +19,7 @@ public static class Extensions
             .WaitFor(database)
             .WithAzureUserAssignedIdentity(identity)
             .WithTelemetry(applicationInsights)
+            .WithContainerImageTag()
             // Keeps aspire run and dotnet test from downloading the export
             .WithExplicitStart()
             // Cron is UTC, Open Food Facts uploads the export around 05:30 UTC

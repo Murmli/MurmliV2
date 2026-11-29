@@ -372,6 +372,7 @@ Hintergrund und Entscheidungen: [docs/azure.md](docs/azure.md)
 - Subscription-ID und andere Azure-IDs nie ins Repo, im GitHub-Environment `development` nur als Secrets, nie als Variablen. `deploy-backend.yml` reicht die Subscription-ID als `Azure__SubscriptionId` an den AppHost.
 - In `deploy-backend.yml` behalten: `shell: bash` am Step „Deploy“ (nur damit läuft das Skript mit `pipefail`), bis zu zwei Wiederholungen von `aspire deploy`, Anmeldung über die `az`-Session mit Token-Abruf direkt nach dem Login, Resource-Strings ohne Schrägstrich am Ende. Braucht Aspire eine weitere Audience, sie dort ergänzen (sonst AADSTS700024). `~/.aspire/deployments` nie cachen oder hochladen.
 - Die Version von `Aspire.AppHost.Sdk` nur im `Sdk`-Attribut des AppHost-csproj pflegen.
+- Jede App mit eigenem Image bekommt `WithContainerImageTag()` ([docs/azure.md](docs/azure.md#umgebungen-und-deploy)). Kein weiteres `WithImagePushOptions` oder `WithRemoteImageTag`: Jeder Push-Callback ersetzt Aspires eindeutigen Deploy-Tag durch `latest`.
 - Neue Rollenzuweisungen im AppHost und neue Resource Provider erst einbauen, wenn ein Mensch sie in Azure vorbereitet hat (Bedingung erweitern bzw. Provider registrieren).
 - Die Registry im RBAC-Modus lassen.
 
