@@ -8,24 +8,56 @@ using Murmli.Backend.Data;
 using Murmli.Backend.Data.Identity;
 using Murmli.Backend.Data.Sync;
 using Murmli.Backend.Sync.Configuration;
+using Murmli.Backend.Sync.DataTypes;
 using Murmli.Backend.Sync.Extensions;
+using Murmli.Backend.Sync.Membership;
 using Murmli.Backend.Sync.Processing;
 using Murmli.Backend.Sync.Writing;
 using Npgsql;
 
 namespace Murmli.Backend.Sync.Accounts;
 
-public sealed partial class SyncAccountLifecycle(
-    MurmliDbContext context,
-    SyncServerWriter writer,
-    IEnumerable<ISyncAccountBootstrapContributor> bootstrapContributors,
-    ISyncAccountNameContributor nameContributor,
-    TimeProvider timeProvider,
-    IOptions<SyncOptions> options,
-    ILogger<SyncAccountLifecycle> logger
-)
+public sealed partial class SyncAccountLifecycle
 {
-    private readonly string lockTimeout = options.Value.GetLockTimeoutSetting();
+    private readonly MurmliDbContext context;
+
+    private readonly SyncDataTypeRegistry registry;
+
+    private readonly SyncServerWriter writer;
+
+    private readonly IEnumerable<ISyncAccountBootstrapContributor> bootstrapContributors;
+
+    private readonly ISyncAccountNameContributor nameContributor;
+
+    private readonly TimeProvider timeProvider;
+
+    private readonly IOptions<SyncOptions> options;
+
+    private readonly string lockTimeout;
+
+    private readonly ILogger<SyncAccountLifecycle> logger;
+
+    internal SyncAccountLifecycle(
+        MurmliDbContext context,
+        SyncDataTypeRegistry registry,
+        SyncServerWriter writer,
+        IEnumerable<ISyncAccountBootstrapContributor> bootstrapContributors,
+        ISyncAccountNameContributor nameContributor,
+        TimeProvider timeProvider,
+        IOptions<SyncOptions> options,
+        ILogger<SyncAccountLifecycle> logger
+    )
+    {
+        this.context = context;
+        this.registry = registry;
+        this.writer = writer;
+        this.bootstrapContributors = bootstrapContributors;
+        this.nameContributor = nameContributor;
+        this.timeProvider = timeProvider;
+        this.options = options;
+        lockTimeout = options.Value.GetLockTimeoutSetting();
+        this.logger = logger;
+    }
 
     private string? OwnerForeignKeyName =>
         context
@@ -62,6 +94,28 @@ public sealed partial class SyncAccountLifecycle(
             await strategy.ExecuteInTransactionAsync(
                 attemptCancellationToken => DeleteOwnedScopeAsync(accountId, scopeId, attemptCancellationToken),
                 // A replay after an ambiguous commit finds nothing left to delete
+                _ => Task.FromResult(false),
+                IsolationLevel.ReadCommitted,
+                cancellationToken
+            );
+        }
+    }
+
+    public async Task EndMembershipsAsync(Guid accountId, CancellationToken cancellationToken = default)
+    {
+        var strategy = context.Database.CreateExecutionStrategy();
+        var scopeIds = await strategy.ExecuteInTransactionAsync(
+            attemptCancellationToken => ReadMembershipScopeIdsAsync(accountId, attemptCancellationToken),
+            // A replay after an ambiguous commit only reads again
+            _ => Task.FromResult(false),
+            IsolationLevel.ReadCommitted,
+            cancellationToken
+        );
+        foreach (var scopeId in scopeIds)
+        {
+            await strategy.ExecuteInTransactionAsync(
+                attemptCancellationToken => EndMembershipAsync(accountId, scopeId, attemptCancellationToken),
+                // A replay after an ambiguous commit finds the entry ended or deleted and changes nothing
                 _ => Task.FromResult(false),
                 IsolationLevel.ReadCommitted,
                 cancellationToken
@@ -224,6 +278,49 @@ public sealed partial class SyncAccountLifecycle(
             .Set<SyncScope>()
             .Where(scope => scope.Id == scopeId && scope.OwnerAccountId == accountId)
             .ExecuteDeleteAsync(cancellationToken);
+    }
+
+    private async Task<List<Guid>> ReadMembershipScopeIdsAsync(Guid accountId, CancellationToken cancellationToken)
+    {
+        context.PrepareSyncUnitAttempt();
+        await context.SetLockTimeoutAsync(lockTimeout, cancellationToken);
+        // A join holds this lock from reading the deletion marker until its commit, so every join that missed the marker has committed its entry
+        await context.LockPersonalScopeAsync(accountId, cancellationToken);
+        return await context
+            .Set<SyncMemberEntry>()
+            .Where(entry => entry.AccountId == accountId)
+            .OrderBy(entry => entry.ScopeId)
+            .Select(entry => entry.ScopeId)
+            .ToListAsync(cancellationToken);
+    }
+
+    private async Task EndMembershipAsync(Guid accountId, Guid scopeId, CancellationToken cancellationToken)
+    {
+        context.PrepareSyncUnitAttempt();
+        await context.SetLockTimeoutAsync(lockTimeout, cancellationToken);
+        if (await context.LockScopeAsync(scopeId, cancellationToken) is not { } scope)
+        {
+            return;
+        }
+
+        var memberEntry = await context
+            .Set<SyncMemberEntry>()
+            .Where(entry => entry.ScopeId == scopeId && entry.AccountId == accountId)
+            .Select(entry => new { entry.Id, IsActive = entry.State == SyncMemberState.Active })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (memberEntry is null)
+        {
+            return;
+        }
+
+        var changedCount = memberEntry.IsActive
+            ? await SyncMemberEntries.EndAsync(context, registry, scope, [memberEntry.Id], cancellationToken)
+            : await SyncMemberEntries.DeleteUnreferencedFormerAsync(context, registry, scope, [memberEntry.Id], cancellationToken);
+        if (changedCount > 0)
+        {
+            scope.Version++;
+            await context.SaveChangesAsync(cancellationToken);
+        }
     }
 
     private async Task<bool> SetMissingDisplayNameAsync(Guid accountId, string displayName, CancellationToken cancellationToken)

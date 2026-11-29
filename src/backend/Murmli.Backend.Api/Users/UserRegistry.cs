@@ -82,6 +82,7 @@ internal sealed partial class UserRegistry(
         if (userId is { } accountId)
         {
             await syncAccountLifecycle.DeleteOwnedScopesAsync(accountId, cancellationToken);
+            await syncAccountLifecycle.EndMembershipsAsync(accountId, cancellationToken);
         }
 
         if (!await authServiceClient.TryDeleteUserAsync(authUserId, cancellationToken))

@@ -51,6 +51,13 @@ internal static class SharedScopeQueries
             context.Set<TestCard>().CountAsync(card => card.ScopeId == scopeId, TestContext.Current.CancellationToken)
         );
 
+    public static Task<int> CountActiveEntriesWithoutAccountAsync(ApiHost api) =>
+        api.QueryDatabaseAsync(context =>
+            context
+                .Set<SyncMemberEntry>()
+                .CountAsync(entry => entry.AccountId == null && entry.State == SyncMemberState.Active, TestContext.Current.CancellationToken)
+        );
+
     public static Task<int> CountOwnedScopesAsync(ApiHost api, Guid accountId, string kind) =>
         api.QueryDatabaseAsync(context =>
             context

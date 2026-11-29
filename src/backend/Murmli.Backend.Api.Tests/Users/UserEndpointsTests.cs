@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -481,55 +482,247 @@ public class UserEndpointsTests(PostgresFixture postgres) : IClassFixture<Postgr
     }
 
     [Fact]
-    public async Task DeleteMe_WithOwnedSharedScopeAndForeignMembership_DeletesOwnScopesAndDetachesForeignEntry()
+    public async Task DeleteMe_OwnerWithMembersAndOpenOffer_ScopeGoneAndMembersGetRemovedNotByOwnAccount()
     {
         await using var api = await ApiHost.StartAsync(connectionString, testDataTypes: true);
-        var now = api.TimeProvider.GetUtcNow();
+        var (owner, boardId) = await SharingSteps.CreateBoardAsync(api);
+        var recipient = await SyncTestDevice.SignInAsync(api);
+        var member = await SyncTestDevice.SignInAsync(api);
+        var recipientId = await SharingSteps.AddMemberAsync(api, owner, recipient, boardId);
+        await SharingSteps.AddMemberAsync(api, owner, member, boardId);
+        await owner.OfferOwnershipValidAsync(boardId, recipientId);
+        await recipient.SyncAllAsync();
+        await member.SyncAllAsync();
+
+        var statusCode = await DeleteMeAsync(api, TestTokens.Create(owner.AuthUserId));
+
+        Assert.Equal(HttpStatusCode.NoContent, statusCode);
+        Assert.Null(await SharedScopeQueries.ReadScopeAsync(api, boardId));
+        Assert.Empty(await SharedScopeQueries.ReadMemberEntriesAsync(api, boardId));
+        foreach (var device in new[] { recipient, member })
+        {
+            var response = await device.SyncAllAsync();
+            Assert.DoesNotContain(response.Scopes, block => block.ScopeId == boardId);
+            Assert.Equal(new SyncRemovedScope(boardId, RemovedByOwnAccount: false), Assert.Single(response.RemovedScopes));
+        }
+
+        Assert.Equal(0, await SharedScopeQueries.CountActiveEntriesWithoutAccountAsync(api));
+    }
+
+    [Fact]
+    public async Task DeleteMe_MemberWithRecords_KeepsRecordsWithNameEntryFormerOthersSeeIt()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString, testDataTypes: true);
+        var (owner, boardId) = await SharingSteps.CreateBoardAsync(api);
         var deletedUser = await SyncTestDevice.SignInAsync(api);
-        var otherUser = await SyncTestDevice.SignInAsync(api);
-        var ownBoardId = Guid.NewGuid();
+        var deletedUserEntryId = await SharingSteps.AddMemberAsync(api, owner, deletedUser, boardId);
         var cardId = Guid.NewGuid();
-        var foreignBoardId = Guid.NewGuid();
-        await deletedUser.ApplyAllAsync(deletedUser.CreateBoard(ownBoardId, now.AddSeconds(-30), "board"));
-        await deletedUser.ApplyAllAsync(deletedUser.CreateCard(ownBoardId, cardId, now.AddSeconds(-20), "milk"));
-        await otherUser.ApplyAllAsync(otherUser.CreateBoard(foreignBoardId, now.AddSeconds(-30), "board"));
-        var otherOwnerEntryId = Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, foreignBoardId)).Id;
-        await SharingSteps.AddMemberAsync(api, deletedUser, otherUser, ownBoardId);
-        var deletedUserEntryId = await SharingSteps.AddMemberAsync(api, otherUser, deletedUser, foreignBoardId);
+        await deletedUser.ApplyAllAsync(deletedUser.CreateCard(boardId, cardId, api.TimeProvider.GetUtcNow(), "milk"));
+        var version = (await SharedScopeQueries.ReadScopeAsync(api, boardId))?.Version;
 
         var statusCode = await DeleteMeAsync(api, TestTokens.Create(deletedUser.AuthUserId));
 
         Assert.Equal(HttpStatusCode.NoContent, statusCode);
-        Assert.Equal(otherUser.AccountId, Assert.Single(await ReadUsersAsync(api)).Id);
-        Assert.False(
-            await api.QueryDatabaseAsync(context =>
-                context
-                    .Set<SyncScope>()
-                    .AnyAsync(scope => scope.OwnerAccountId == deletedUser.AccountId, TestContext.Current.CancellationToken)
-            )
+        Assert.Equal(owner.AccountId, Assert.Single(await ReadUsersAsync(api)).Id);
+        Assert.Equal(version + 1, (await SharedScopeQueries.ReadScopeAsync(api, boardId))?.Version);
+        var entry = Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, boardId), entry => entry.Id == deletedUserEntryId);
+        Assert.Equal(((Guid?)null, deletedUser.DisplayName, SyncMemberState.Former), (entry.AccountId, entry.Name, entry.State));
+        var ownerBlock = Assert.Single((await owner.SyncAllAsync()).Scopes, block => block.ScopeId == boardId);
+        Assert.Equal(deletedUserEntryId, Assert.Single(ownerBlock.Records, record => record.Id == cardId).Fields.GetProperty("changedBy").GetGuid());
+        Assert.Contains(
+            new SyncMember(deletedUserEntryId, deletedUser.DisplayName, "member", "former", IsOwn: false, OwnershipOffered: false),
+            ownerBlock.Members
         );
-        Assert.Empty(await SharedScopeQueries.ReadMemberEntriesAsync(api, ownBoardId));
-        Assert.Null(await SharedScopeQueries.ReadCardAsync(api, cardId));
-        Assert.NotNull(await SharedScopeQueries.ReadScopeAsync(api, foreignBoardId));
+        Assert.Equal(0, await SharedScopeQueries.CountActiveEntriesWithoutAccountAsync(api));
+    }
+
+    [Fact]
+    public async Task DeleteMe_MemberWithoutRecords_RemovesEntry()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString, testDataTypes: true);
+        var (owner, boardId) = await SharingSteps.CreateBoardAsync(api);
+        var deletedUser = await SyncTestDevice.SignInAsync(api);
+        var deletedUserEntryId = await SharingSteps.AddMemberAsync(api, owner, deletedUser, boardId);
+        await owner.SyncAllAsync();
+        var version = (await SharedScopeQueries.ReadScopeAsync(api, boardId))?.Version;
+
+        var statusCode = await DeleteMeAsync(api, TestTokens.Create(deletedUser.AuthUserId));
+
+        Assert.Equal(HttpStatusCode.NoContent, statusCode);
+        Assert.Equal(version + 1, (await SharedScopeQueries.ReadScopeAsync(api, boardId))?.Version);
+        Assert.Equal(owner.AccountId, Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, boardId)).AccountId);
+        var ownerBlock = Assert.Single((await owner.SyncAllAsync()).Scopes, block => block.ScopeId == boardId);
+        Assert.DoesNotContain(ownerBlock.Members, ownerBlockMember => ownerBlockMember.MemberId == deletedUserEntryId);
+        Assert.Equal(0, await SharedScopeQueries.CountActiveEntriesWithoutAccountAsync(api));
+    }
+
+    [Fact]
+    public async Task DeleteMe_FormerEntriesInLeftScopes_LeaveNoEntryLinkedToAccount()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString, testDataTypes: true);
+        var (owner, referencedBoardId) = await SharingSteps.CreateBoardAsync(api);
+        var unreferencedBoardId = Guid.NewGuid();
+        await owner.ApplyAllAsync(owner.CreateBoard(unreferencedBoardId, api.TimeProvider.GetUtcNow(), "board"));
+        var deletedUser = await SyncTestDevice.SignInAsync(api);
+        var (referencedEntryId, _) = await SharingSteps.AddFormerMemberAsync(api, owner, deletedUser, referencedBoardId);
+        var (unreferencedEntryId, cardId) = await SharingSteps.AddFormerMemberAsync(api, owner, deletedUser, unreferencedBoardId);
+        await owner.ApplyAllAsync(owner.DeleteCard(unreferencedBoardId, cardId, api.TimeProvider.GetUtcNow()));
+        var referencedVersion = (await SharedScopeQueries.ReadScopeAsync(api, referencedBoardId))?.Version;
+        var unreferencedVersion = (await SharedScopeQueries.ReadScopeAsync(api, unreferencedBoardId))?.Version;
+
+        var statusCode = await DeleteMeAsync(api, TestTokens.Create(deletedUser.AuthUserId));
+
+        Assert.Equal(HttpStatusCode.NoContent, statusCode);
+        var referencedEntry = Assert.Single(
+            await SharedScopeQueries.ReadMemberEntriesAsync(api, referencedBoardId),
+            entry => entry.Id == referencedEntryId
+        );
+        Assert.Equal(((Guid?)null, SyncMemberState.Former), (referencedEntry.AccountId, referencedEntry.State));
+        Assert.Equal(referencedVersion, (await SharedScopeQueries.ReadScopeAsync(api, referencedBoardId))?.Version);
+        Assert.DoesNotContain(await SharedScopeQueries.ReadMemberEntriesAsync(api, unreferencedBoardId), entry => entry.Id == unreferencedEntryId);
+        Assert.Equal(unreferencedVersion + 1, (await SharedScopeQueries.ReadScopeAsync(api, unreferencedBoardId))?.Version);
+        Assert.Equal(0, await SharedScopeQueries.CountActiveEntriesWithoutAccountAsync(api));
+    }
+
+    [Fact]
+    public async Task DeleteMe_JoinAndAcceptAfterMarker_ReturnAccountGone()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString, testDataTypes: true);
+        var (owner, offeredBoardId) = await SharingSteps.CreateBoardAsync(api);
+        var invitingBoardId = Guid.NewGuid();
+        await owner.ApplyAllAsync(owner.CreateBoard(invitingBoardId, api.TimeProvider.GetUtcNow(), "board"));
+        var deletedUser = await SyncTestDevice.SignInAsync(api);
+        var deletedUserEntryId = await SharingSteps.AddMemberAsync(api, owner, deletedUser, offeredBoardId);
+        await owner.OfferOwnershipValidAsync(offeredBoardId, deletedUserEntryId);
+        var invitation = await owner.CreateValidInvitationAsync(invitingBoardId);
+        api.AuthService.ResponseStatusCode = HttpStatusCode.ServiceUnavailable;
+        Assert.Equal(HttpStatusCode.BadGateway, await DeleteMeAsync(api, TestTokens.Create(deletedUser.AuthUserId)));
+
+        using var join = await deletedUser.JoinAsync(invitation.GetSecret());
+        using var accept = await deletedUser.AcceptOwnershipOfferAsync(offeredBoardId);
+        api.AuthService.ResponseStatusCode = HttpStatusCode.NoContent;
+        var statusCode = await DeleteMeAsync(api, TestTokens.Create(deletedUser.AuthUserId));
+
+        await SyncTestDevice.AssertProblemAsync(join, HttpStatusCode.Gone, TestProblemTypes.AccountGone);
+        await SyncTestDevice.AssertProblemAsync(accept, HttpStatusCode.Gone, TestProblemTypes.AccountGone);
+        Assert.Equal(HttpStatusCode.NoContent, statusCode);
+        Assert.Equal(owner.AccountId, Assert.Single(await ReadUsersAsync(api)).Id);
+        Assert.Equal(owner.AccountId, Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, offeredBoardId)).AccountId);
+        Assert.Equal(owner.AccountId, Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, invitingBoardId)).AccountId);
+        Assert.Equal(owner.AccountId, (await SharedScopeQueries.ReadScopeAsync(api, offeredBoardId))?.OwnerAccountId);
+        Assert.Equal(0, await SharedScopeQueries.CountActiveEntriesWithoutAccountAsync(api));
+    }
+
+    [Fact]
+    public async Task DeleteMe_AcceptQueuedBeforeRecipientMarker_ReturnsAccountGoneAndStoresNothing()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString, testDataTypes: true);
+        var (owner, boardId) = await SharingSteps.CreateBoardAsync(api);
+        var deletedUser = await SyncTestDevice.SignInAsync(api);
+        var deletedUserEntryId = await SharingSteps.AddMemberAsync(api, owner, deletedUser, boardId);
+        await owner.OfferOwnershipValidAsync(boardId, deletedUserEntryId);
+        var operationId = Guid.NewGuid();
+        var administration = new DatabaseAdministration(connectionString);
+        api.AuthService.ResponseStatusCode = HttpStatusCode.ServiceUnavailable;
+        Task<HttpResponseMessage> accept;
+        // The table lock stops the accept at its claim, after the endpoint read the marker unset, so only the core check under the personal scope lock can reject it
+        await using (await administration.LockProcessedCommandsTableAsync())
+        {
+            accept = deletedUser.AcceptOwnershipOfferAsync(boardId, operationId);
+            await administration.WaitForLockWaitersAsync(1);
+            Assert.Equal(HttpStatusCode.BadGateway, await DeleteMeAsync(api, TestTokens.Create(deletedUser.AuthUserId)));
+        }
+
+        using var response = await accept;
+
+        await SyncTestDevice.AssertProblemAsync(response, HttpStatusCode.Gone, TestProblemTypes.AccountGone);
+        Assert.Equal(owner.AccountId, (await SharedScopeQueries.ReadScopeAsync(api, boardId))?.OwnerAccountId);
+        Assert.DoesNotContain(
+            await TestNoteQueries.ReadProcessedCommandsAsync(api, deletedUser.AccountId),
+            command => command.CommandId == operationId
+        );
+    }
+
+    [Fact]
+    public async Task DeleteMe_FirstJoinHoldingPersonalLock_EndsItsMembershipBeforeAuth()
+    {
+        await using var api = await ApiHost.StartAsync(
+            connectionString,
+            new Dictionary<string, string?> { ["Sync:LockTimeout"] = "00:00:30" },
+            testDataTypes: true
+        );
+        var (owner, boardId) = await SharingSteps.CreateBoardAsync(api);
+        var invitation = await owner.CreateValidInvitationAsync(boardId);
+        var deletedUser = await SyncTestDevice.SignInAsync(api, firstSync: false);
+        var administration = new DatabaseAdministration(connectionString);
+        Task<HttpStatusCode> deletion;
+        Task<HttpResponseMessage> join;
+        await using (await administration.LockScopeRowAsync(boardId))
+        {
+            // Without a personal scope the marker waits only for the users row, so the join creates it and reads the marker unset
+            await using (await administration.BeginLastRequestUpdateAsync(deletedUser.AccountId, new DateOnly(2026, 1, 1)))
+            {
+                deletion = DeleteMeAsync(api, TestTokens.Create(deletedUser.AuthUserId));
+                await administration.WaitForLockWaitersAsync(1);
+                join = deletedUser.JoinAsync(invitation.GetSecret());
+                await administration.WaitForLockWaitersAsync(2);
+            }
+
+            await WaitForDeletionMarkerAsync(api, deletedUser.AccountId);
+            await administration.WaitForLockWaitersAsync(2);
+        }
+
+        using var response = await join;
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, await deletion);
+        Assert.Equal(owner.AccountId, Assert.Single(await ReadUsersAsync(api)).Id);
+        Assert.Equal(owner.AccountId, Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, boardId)).AccountId);
+        Assert.Equal(0, await SharedScopeQueries.CountActiveEntriesWithoutAccountAsync(api));
+    }
+
+    [Fact]
+    public async Task DeleteMe_AcceptQueuedBeforeOwnerDeletion_KeepsScopeAndEndsOwnerMembership()
+    {
+        await using var api = await ApiHost.StartAsync(
+            connectionString,
+            new Dictionary<string, string?> { ["Sync:LockTimeout"] = "00:00:30" },
+            testDataTypes: true
+        );
+        var (owner, boardId) = await SharingSteps.CreateBoardAsync(api);
+        var ownerEntryId = Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, boardId)).Id;
+        var cardId = Guid.NewGuid();
+        await owner.ApplyAllAsync(owner.CreateCard(boardId, cardId, api.TimeProvider.GetUtcNow(), "milk"));
+        var recipient = await SyncTestDevice.SignInAsync(api);
+        var recipientId = await SharingSteps.AddMemberAsync(api, owner, recipient, boardId);
+        await owner.OfferOwnershipValidAsync(boardId, recipientId);
+        var administration = new DatabaseAdministration(connectionString);
+        Task<HttpResponseMessage> accept;
+        Task<HttpStatusCode> deletion;
+        // The table lock stops the accept only at its write, after it read the owner's marker unset, and the deletion only at its scope delete, after the marker
+        await using (await administration.LockScopesTableAsync())
+        {
+            accept = recipient.AcceptOwnershipOfferAsync(boardId);
+            await administration.WaitForLockWaitersAsync(1);
+            deletion = DeleteMeAsync(api, TestTokens.Create(owner.AuthUserId));
+            await administration.WaitForLockWaitersAsync(2);
+        }
+
+        using var response = await accept;
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, await deletion);
+        Assert.Equal(recipient.AccountId, (await SharedScopeQueries.ReadScopeAsync(api, boardId))?.OwnerAccountId);
         Assert.Equal(
             new (Guid, Guid?, string, SyncMemberState)[]
             {
-                (otherOwnerEntryId, otherUser.AccountId, "owner", SyncMemberState.Active),
-                (deletedUserEntryId, null, "member", SyncMemberState.Active),
+                (ownerEntryId, null, "member", SyncMemberState.Former),
+                (recipientId, recipient.AccountId, "owner", SyncMemberState.Active),
             },
-            (await SharedScopeQueries.ReadMemberEntriesAsync(api, foreignBoardId)).Select(entry =>
-                (entry.Id, entry.AccountId, entry.Role, entry.State)
-            )
+            (await SharedScopeQueries.ReadMemberEntriesAsync(api, boardId)).Select(entry => (entry.Id, entry.AccountId, entry.Role, entry.State))
         );
-        var foreignBlock = Assert.Single((await otherUser.SyncAllAsync()).Scopes, block => block.ScopeId == foreignBoardId);
-        Assert.Equal(
-            new[]
-            {
-                new SyncMember(otherOwnerEntryId, otherUser.DisplayName, "owner", "active", true, OwnershipOffered: false),
-                new SyncMember(deletedUserEntryId, deletedUser.DisplayName, "member", "active", false, OwnershipOffered: false),
-            },
-            foreignBlock.Members
-        );
+        Assert.NotNull(await SharedScopeQueries.ReadCardAsync(api, cardId));
+        Assert.Equal(0, await SharedScopeQueries.CountActiveEntriesWithoutAccountAsync(api));
     }
 
     [Fact]
@@ -977,6 +1170,16 @@ public class UserEndpointsTests(PostgresFixture postgres) : IClassFixture<Postgr
         api.QueryDatabaseAsync(context =>
             context.Users.AsNoTracking().SingleAsync(user => user.Id == accountId, TestContext.Current.CancellationToken)
         );
+
+    private static async Task WaitForDeletionMarkerAsync(ApiHost api, Guid accountId)
+    {
+        var start = Stopwatch.GetTimestamp();
+        while ((await ReadUserAsync(api, accountId)).DeletionStartedAt is null)
+        {
+            Assert.True(Stopwatch.GetElapsedTime(start) < TimeSpan.FromSeconds(10), "The deletion marker was not set within 10 seconds.");
+            await Task.Delay(TimeSpan.FromMilliseconds(20), TestContext.Current.CancellationToken);
+        }
+    }
 
     private static Task<(string DisplayName, bool DisplayNameConfirmed, long Version)> ReadProfileAsync(ApiHost api, Guid personalScopeId) =>
         api.QueryDatabaseAsync(async context =>

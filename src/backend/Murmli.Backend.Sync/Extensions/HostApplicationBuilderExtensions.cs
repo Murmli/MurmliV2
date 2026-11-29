@@ -32,7 +32,16 @@ public static class HostApplicationBuilderExtensions
         builder.Services.AddSingleton<SyncCommandParser>();
         builder.Services.AddSingleton<SyncTelemetry>();
         builder.Services.AddScoped<SyncCommandUnit>();
-        builder.Services.AddScoped<SyncAccountLifecycle>();
+        builder.Services.AddScoped(provider => new SyncAccountLifecycle(
+            provider.GetRequiredService<MurmliDbContext>(),
+            provider.GetRequiredService<SyncDataTypeRegistry>(),
+            provider.GetRequiredService<SyncServerWriter>(),
+            provider.GetRequiredService<IEnumerable<ISyncAccountBootstrapContributor>>(),
+            provider.GetRequiredService<ISyncAccountNameContributor>(),
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<IOptions<SyncOptions>>(),
+            provider.GetRequiredService<ILogger<SyncAccountLifecycle>>()
+        ));
         builder.Services.AddScoped<SyncChangeReader>();
         builder.Services.AddSingleton(provider => new SyncCleanupRunner(
             provider.GetRequiredService<IServiceScopeFactory>(),
