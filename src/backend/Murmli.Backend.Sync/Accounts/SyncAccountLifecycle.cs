@@ -25,6 +25,8 @@ public sealed partial class SyncAccountLifecycle(
     ILogger<SyncAccountLifecycle> logger
 )
 {
+    private readonly string lockTimeout = options.Value.GetLockTimeoutSetting();
+
     private string? OwnerForeignKeyName =>
         context
             .Model.FindEntityType(typeof(SyncScope))!
@@ -173,7 +175,7 @@ public sealed partial class SyncAccountLifecycle(
     )
     {
         context.PrepareSyncUnitAttempt();
-        await SetLockTimeoutAsync(cancellationToken);
+        await context.SetLockTimeoutAsync(lockTimeout, cancellationToken);
         // ON CONFLICT infers the partial unique index only from a literal predicate
         var inserted = await context.Database.ExecuteSqlAsync(
             $"""
@@ -206,7 +208,7 @@ public sealed partial class SyncAccountLifecycle(
     private async Task SetDeletionMarkerAsync(Guid accountId, DateTimeOffset now, CancellationToken cancellationToken)
     {
         context.PrepareSyncUnitAttempt();
-        await SetLockTimeoutAsync(cancellationToken);
+        await context.SetLockTimeoutAsync(lockTimeout, cancellationToken);
         // Root creates read the marker after taking this lock, so none adds a scope once it is set
         await context.LockPersonalScopeAsync(accountId, cancellationToken);
         await context
@@ -217,7 +219,7 @@ public sealed partial class SyncAccountLifecycle(
     private async Task DeleteOwnedScopeAsync(Guid accountId, Guid scopeId, CancellationToken cancellationToken)
     {
         context.PrepareSyncUnitAttempt();
-        await SetLockTimeoutAsync(cancellationToken);
+        await context.SetLockTimeoutAsync(lockTimeout, cancellationToken);
         await context
             .Set<SyncScope>()
             .Where(scope => scope.Id == scopeId && scope.OwnerAccountId == accountId)
@@ -227,7 +229,7 @@ public sealed partial class SyncAccountLifecycle(
     private async Task<bool> SetMissingDisplayNameAsync(Guid accountId, string displayName, CancellationToken cancellationToken)
     {
         context.PrepareSyncUnitAttempt();
-        await SetLockTimeoutAsync(cancellationToken);
+        await context.SetLockTimeoutAsync(lockTimeout, cancellationToken);
         var personalScope = await context.LockPersonalScopeAsync(accountId, cancellationToken);
         // The condition lets only the first of concurrent calls write
         var updated = await context
@@ -254,7 +256,7 @@ public sealed partial class SyncAccountLifecycle(
     )
     {
         context.PrepareSyncUnitAttempt();
-        await SetLockTimeoutAsync(cancellationToken);
+        await context.SetLockTimeoutAsync(lockTimeout, cancellationToken);
         var personalScope = await context.LockPersonalScopeAsync(accountId, cancellationToken);
         var account = await context
             .Users.Where(user => user.Id == accountId)
@@ -362,7 +364,7 @@ public sealed partial class SyncAccountLifecycle(
     private async Task<bool> RenameMemberEntryAsync(Guid accountId, Guid scopeId, CancellationToken cancellationToken)
     {
         context.PrepareSyncUnitAttempt();
-        await SetLockTimeoutAsync(cancellationToken);
+        await context.SetLockTimeoutAsync(lockTimeout, cancellationToken);
         await context.LockPersonalScopeAsync(accountId, cancellationToken);
         var displayName = await context
             .Users.Where(user => user.Id == accountId)
@@ -388,7 +390,4 @@ public sealed partial class SyncAccountLifecycle(
         await context.SaveChangesAsync(cancellationToken);
         return true;
     }
-
-    private Task SetLockTimeoutAsync(CancellationToken cancellationToken) =>
-        context.Database.ExecuteSqlAsync($"SELECT set_config('lock_timeout', {options.Value.GetLockTimeoutSetting()}, true)", cancellationToken);
 }

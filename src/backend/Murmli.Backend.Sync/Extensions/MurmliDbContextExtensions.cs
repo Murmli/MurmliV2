@@ -13,6 +13,9 @@ internal static class MurmliDbContextExtensions
         context.Database.AutoSavepointsEnabled = false;
     }
 
+    public static Task SetLockTimeoutAsync(this MurmliDbContext context, string setting, CancellationToken cancellationToken = default) =>
+        context.Database.ExecuteSqlAsync($"SELECT set_config('lock_timeout', {setting}, true)", cancellationToken);
+
     public static async Task<SyncScope?> LockScopeAsync(
         this MurmliDbContext context,
         Guid scopeId,

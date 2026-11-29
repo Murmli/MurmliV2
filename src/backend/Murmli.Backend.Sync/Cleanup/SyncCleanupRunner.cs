@@ -221,7 +221,7 @@ public sealed partial class SyncCleanupRunner
     )
     {
         context.PrepareSyncUnitAttempt();
-        await SetLockTimeoutAsync(context, cancellationToken);
+        await context.SetLockTimeoutAsync(lockTimeout, cancellationToken);
         var floor = await context
             .Set<SyncTombstone>()
             .Where(tombstone => tombstone.ScopeId == scopeId && tombstone.DeletedAt < cutoff)
@@ -277,7 +277,7 @@ public sealed partial class SyncCleanupRunner
     )
     {
         context.PrepareSyncUnitAttempt();
-        await SetLockTimeoutAsync(context, cancellationToken);
+        await context.SetLockTimeoutAsync(lockTimeout, cancellationToken);
         return await context
             .Set<ProcessedSyncCommand>()
             .Where(command =>
@@ -334,9 +334,6 @@ public sealed partial class SyncCleanupRunner
             lastEntryId = entries[^1].Id;
         }
     }
-
-    private Task SetLockTimeoutAsync(MurmliDbContext context, CancellationToken cancellationToken) =>
-        context.Database.ExecuteSqlAsync($"SELECT set_config('lock_timeout', {lockTimeout}, true)", cancellationToken);
 
     private async Task ReleaseLeaseAsync(MurmliDbContext context, Guid runId)
     {

@@ -111,12 +111,12 @@ internal sealed class SyncCommandUnit(MurmliDbContext context, SyncDataTypeRegis
         };
         if (input.PreCheckRejection is { } rejection)
         {
-            return await ClaimRejectedAsync(processedCommand, rejection, cancellationToken)
+            return await SyncClaims.ClaimRejectedAsync(context, processedCommand, rejection.Key, lockTimeout, cancellationToken)
                 ? Rejected(claim, rejection)
                 : await ReadAlreadyProcessedAsync(processedCommand, cancellationToken);
         }
 
-        if (!await ClaimAsync(processedCommand, cancellationToken))
+        if (!await SyncClaims.ClaimAsync(context, processedCommand, lockTimeout, cancellationToken))
         {
             return await ReadAlreadyProcessedAsync(processedCommand, cancellationToken);
         }
@@ -128,7 +128,7 @@ internal sealed class SyncCommandUnit(MurmliDbContext context, SyncDataTypeRegis
             context.ChangeTracker.Clear();
         }
 
-        StoreResult(processedCommand, outcome);
+        SyncClaims.StoreResult(context, processedCommand, outcome.Status, outcome.Reason, outcome.Cause);
         try
         {
             await context.SaveChangesAsync(cancellationToken);
@@ -154,59 +154,15 @@ internal sealed class SyncCommandUnit(MurmliDbContext context, SyncDataTypeRegis
             .Select(scope => (Guid?)scope.OwnerAccountId)
             .SingleOrDefaultAsync(cancellationToken);
 
-    private async Task<bool> ClaimAsync(ProcessedSyncCommand processedCommand, CancellationToken cancellationToken) =>
-        await context.Database.ExecuteSqlAsync(
-            $"""
-            INSERT INTO sync.processed_commands (account_id, command_id, kind, scope_id, data_type, record_id, processed_at, retain_from)
-            SELECT {processedCommand.AccountId}, {processedCommand.CommandId}, {processedCommand.Kind}, {processedCommand.ScopeId},
-                {processedCommand.DataType}, {processedCommand.RecordId}, {processedCommand.ProcessedAt}, {processedCommand.RetainFrom}
-            FROM (SELECT set_config('lock_timeout', {lockTimeout}, true)) AS settings
-            ON CONFLICT (account_id, command_id) DO NOTHING
-            """,
-            cancellationToken
-        ) == 1;
-
-    private async Task<bool> ClaimRejectedAsync(
-        ProcessedSyncCommand processedCommand,
-        SyncRejectionReason reason,
-        CancellationToken cancellationToken
-    ) =>
-        await context.Database.ExecuteSqlAsync(
-            $"""
-            INSERT INTO sync.processed_commands (account_id, command_id, kind, scope_id, data_type, record_id, processed_at, retain_from, status, reason)
-            SELECT {processedCommand.AccountId}, {processedCommand.CommandId}, {processedCommand.Kind}, {processedCommand.ScopeId},
-                {processedCommand.DataType}, {processedCommand.RecordId}, {processedCommand.ProcessedAt}, {processedCommand.RetainFrom},
-                {SyncResultStatus.Rejected.Key}, {reason.Key}
-            FROM (SELECT set_config('lock_timeout', {lockTimeout}, true)) AS settings
-            ON CONFLICT (account_id, command_id) DO NOTHING
-            """,
-            cancellationToken
-        ) == 1;
-
     private async Task<SyncCommandOutcome> ReadAlreadyProcessedAsync(ProcessedSyncCommand processedCommand, CancellationToken cancellationToken)
     {
-        // ON CONFLICT DO NOTHING locks no row, so the cleanup or an account deletion can remove it before this read
-        var stored = await context
-            .Set<ProcessedSyncCommand>()
-            .Where(command => command.AccountId == processedCommand.AccountId && command.CommandId == processedCommand.CommandId)
-            .Select(command => new
-            {
-                command.Status,
-                command.Reason,
-                command.Cause,
-                command.Kind,
-                command.ScopeId,
-                command.DataType,
-                command.RecordId,
-            })
-            .SingleOrDefaultAsync(cancellationToken) ?? throw new SyncClaimRaceException();
-        var status = stored.Status ?? throw new InvalidOperationException("A processed sync command has no stored result.");
+        var stored = await SyncClaims.ReadStoredAsync(context, processedCommand.AccountId, processedCommand.CommandId, cancellationToken);
         return new SyncCommandOutcome(
             processedCommand.CommandId,
             SyncResultStatus.AlreadyProcessed,
             null,
             null,
-            new SyncStoredResult(status.Key, stored.Reason, stored.Cause),
+            new SyncStoredResult(stored.Status.Key, stored.Reason, stored.Cause),
             SyncCommandTarget.FromCommand(stored.ScopeId, stored.DataType, stored.RecordId, stored.Kind, IsScopeRoot(stored.DataType))
         );
     }
@@ -464,16 +420,5 @@ internal sealed class SyncCommandUnit(MurmliDbContext context, SyncDataTypeRegis
         );
         context.Add(record);
         return (Applied(claim), true);
-    }
-
-    private void StoreResult(ProcessedSyncCommand processedCommand, SyncCommandOutcome outcome)
-    {
-        var entry = context.Attach(processedCommand);
-        processedCommand.Status = outcome.Status;
-        processedCommand.Reason = outcome.Reason;
-        processedCommand.Cause = outcome.Cause;
-        entry.Property(command => command.Status).IsModified = true;
-        entry.Property(command => command.Reason).IsModified = true;
-        entry.Property(command => command.Cause).IsModified = true;
     }
 }
