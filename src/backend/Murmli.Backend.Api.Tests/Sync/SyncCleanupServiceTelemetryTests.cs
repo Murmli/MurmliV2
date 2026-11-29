@@ -36,7 +36,13 @@ public class SyncCleanupServiceTelemetryTests(PostgresFixture postgres)
             var device = await SyncTestDevice.SignInAsync(api);
             var now = api.TimeProvider.GetUtcNow();
             var noteId = Guid.NewGuid();
-            await device.ApplyAllAsync(device.CreateNote(noteId, now, "note"), device.DeleteNote(noteId, now));
+            var boardId = Guid.NewGuid();
+            await device.ApplyAllAsync(
+                device.CreateNote(noteId, now, "note"),
+                device.DeleteNote(noteId, now),
+                device.CreateBoard(boardId, now, "board")
+            );
+            await device.CreateValidInvitationAsync(boardId);
             runTime = now + Retention + SafetyMargin + TimeSpan.FromMinutes(1);
             api.TimeProvider.SetUtcNow(runTime);
 
@@ -54,11 +60,12 @@ public class SyncCleanupServiceTelemetryTests(PostgresFixture postgres)
             new Dictionary<string, long>
             {
                 ["tombstones"] = 1,
-                ["processed_commands"] = 4,
+                ["processed_commands"] = 5,
                 ["stale_account_deletions"] = 0,
                 ["checked_shopping_list_items"] = 0,
                 ["test_throwing"] = 0,
                 [ConstantCleanupContributor.ContributorName] = ConstantCleanupContributor.RemovedRecordCount,
+                ["invitations"] = 1,
             },
             TestMetrics.SumByTags(metricSnapshots, "murmli.sync.cleanup.removed", "murmli.sync.cleanup.kind")
         );
@@ -116,7 +123,12 @@ public class SyncCleanupServiceTelemetryTests(PostgresFixture postgres)
         );
         Assert.Equal(new Dictionary<string, long> { [""] = 1 }, TestMetrics.CountByTags(metricSnapshots, "murmli.sync.cleanup.duration"));
         Assert.Equal(
-            new Dictionary<string, long> { ["tombstones"] = 0, ["processed_commands"] = 0 },
+            new Dictionary<string, long>
+            {
+                ["tombstones"] = 0,
+                ["processed_commands"] = 0,
+                ["invitations"] = 0,
+            },
             TestMetrics.SumByTags(metricSnapshots, "murmli.sync.cleanup.removed", "murmli.sync.cleanup.kind")
         );
         Assert.Null(TestMetrics.GetLastGaugeValue(metricSnapshots, "murmli.sync.cleanup.last_success_time"));
@@ -160,6 +172,7 @@ public class SyncCleanupServiceTelemetryTests(PostgresFixture postgres)
                 ["stale_account_deletions"] = 0,
                 ["checked_shopping_list_items"] = 0,
                 ["test_disturbed"] = 0,
+                ["invitations"] = 0,
             },
             TestMetrics.SumByTags(metricSnapshots, "murmli.sync.cleanup.removed", "murmli.sync.cleanup.kind")
         );
@@ -192,6 +205,7 @@ public class SyncCleanupServiceTelemetryTests(PostgresFixture postgres)
                 ["stale_account_deletions"] = 0,
                 ["checked_shopping_list_items"] = 0,
                 ["test_cancelling"] = CancellingCleanupContributor.RemovedRecordCount,
+                ["invitations"] = 0,
             },
             TestMetrics.SumByTags(metricSnapshots, "murmli.sync.cleanup.removed", "murmli.sync.cleanup.kind")
         );
@@ -231,7 +245,12 @@ public class SyncCleanupServiceTelemetryTests(PostgresFixture postgres)
         Assert.Equal(new Dictionary<string, long> { [""] = 1 }, TestMetrics.CountByTags(metricSnapshots, "murmli.sync.cleanup.duration"));
         Assert.InRange(TestMetrics.HistogramSumByTags(metricSnapshots, "murmli.sync.cleanup.duration")[""], 1.0, 60.0);
         Assert.Equal(
-            new Dictionary<string, long> { ["tombstones"] = 1, ["processed_commands"] = 0 },
+            new Dictionary<string, long>
+            {
+                ["tombstones"] = 1,
+                ["processed_commands"] = 0,
+                ["invitations"] = 0,
+            },
             TestMetrics.SumByTags(metricSnapshots, "murmli.sync.cleanup.removed", "murmli.sync.cleanup.kind")
         );
         Assert.Null(TestMetrics.GetLastGaugeValue(metricSnapshots, "murmli.sync.cleanup.last_success_time"));

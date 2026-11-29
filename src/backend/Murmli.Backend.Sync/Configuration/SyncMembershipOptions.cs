@@ -12,4 +12,7 @@ public sealed class SyncMembershipOptions
 
     [Range(1, 1_000)]
     public int MaxValidInvitationsPerScope { get; set; } = 10;
+
+    [Range(typeof(TimeSpan), "00:00:00", "30.00:00:00")]
+    public TimeSpan EndedInvitationRetention { get; set; } = TimeSpan.FromDays(1);
 }

@@ -82,6 +82,13 @@ public sealed partial class SyncCleanupRunner
                 timeLimit.Token
             );
             await RunContributorsAsync(scope.ServiceProvider, now, cleanupOptions.BatchSize, removed, timeLimit.Token);
+            await RemoveExpiredInvitationsAsync(
+                context,
+                now - syncOptions.Membership.EndedInvitationRetention,
+                cleanupOptions.BatchSize,
+                removed,
+                timeLimit.Token
+            );
             await ReconcileMemberNamesAsync(
                 context,
                 scope.ServiceProvider.GetRequiredService<SyncAccountLifecycle>(),
@@ -289,6 +296,46 @@ public sealed partial class SyncCleanupRunner
             .ExecuteDeleteAsync(cancellationToken);
     }
 
+    private async Task RemoveExpiredInvitationsAsync(
+        MurmliDbContext context,
+        DateTimeOffset cutoff,
+        int batchSize,
+        RemovedCounts removed,
+        CancellationToken cancellationToken
+    )
+    {
+        int batchCount;
+        do
+        {
+            batchCount = await context
+                .Database.CreateExecutionStrategy()
+                .ExecuteInTransactionAsync(
+                    attemptCancellationToken => DeleteExpiredInvitationsAsync(context, cutoff, batchSize, attemptCancellationToken),
+                    _ => Task.FromResult(false),
+                    IsolationLevel.ReadCommitted,
+                    cancellationToken
+                );
+            removed.Invitations += batchCount;
+        } while (batchCount > 0);
+    }
+
+    private async Task<int> DeleteExpiredInvitationsAsync(
+        MurmliDbContext context,
+        DateTimeOffset cutoff,
+        int batchSize,
+        CancellationToken cancellationToken
+    )
+    {
+        context.PrepareSyncUnitAttempt();
+        await context.SetLockTimeoutAsync(lockTimeout, cancellationToken);
+        return await context
+            .Set<SyncInvitation>()
+            .Where(invitation => invitation.ExpiresAt < cutoff)
+            .OrderBy(invitation => invitation.ExpiresAt)
+            .Take(batchSize)
+            .ExecuteDeleteAsync(cancellationToken);
+    }
+
     private static async Task ReconcileMemberNamesAsync(
         MurmliDbContext context,
         SyncAccountLifecycle lifecycle,
@@ -360,6 +407,7 @@ public sealed partial class SyncCleanupRunner
             removed.Tombstones,
             removed.ProcessedCommands,
             removed.Records,
+            removed.Invitations,
             removed.ReconciledMemberNames
         );
 
@@ -369,6 +417,7 @@ public sealed partial class SyncCleanupRunner
             removed.Tombstones,
             removed.ProcessedCommands,
             removed.Records,
+            removed.Invitations,
             removed.ReconciledMemberNames
         );
 
@@ -377,7 +426,12 @@ public sealed partial class SyncCleanupRunner
         telemetry.RecordCleanupRun(
             result,
             Stopwatch.GetElapsedTime(start),
-            [(SyncTelemetry.TombstonesKind, removed.Tombstones), (SyncTelemetry.ProcessedCommandsKind, removed.ProcessedCommands), .. removed.Contributors],
+            [
+                (SyncTelemetry.TombstonesKind, removed.Tombstones),
+                (SyncTelemetry.ProcessedCommandsKind, removed.ProcessedCommands),
+                .. removed.Contributors,
+                (SyncTelemetry.InvitationsKind, removed.Invitations),
+            ],
             runTime
         );
         if (result == SyncTelemetry.CleanupFailed)
@@ -393,6 +447,8 @@ public sealed partial class SyncCleanupRunner
         public int ProcessedCommands { get; set; }
 
         public List<(string Kind, int Count)> Contributors { get; } = [];
+
+        public int Invitations { get; set; }
 
         public int ReconciledMemberNames { get; set; }
 

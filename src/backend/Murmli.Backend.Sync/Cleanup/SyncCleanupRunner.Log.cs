@@ -13,9 +13,11 @@ public sealed partial class SyncCleanupRunner
             + LogProperties.RemovedTombstoneCount
             + "} tombstones, {"
             + LogProperties.RemovedProcessedCommandCount
-            + "} processed commands and {"
+            + "} processed commands, {"
             + LogProperties.RemovedRecordCount
-            + "} records and reconciled {"
+            + "} records and {"
+            + LogProperties.RemovedInvitationCount
+            + "} invitations and reconciled {"
             + LogProperties.ReconciledMemberNameCount
             + "} member names in {"
             + LogProperties.DurationMilliseconds
@@ -26,6 +28,7 @@ public sealed partial class SyncCleanupRunner
         int removedTombstoneCount,
         int removedProcessedCommandCount,
         int removedRecordCount,
+        int removedInvitationCount,
         int reconciledMemberNameCount
     );
 
@@ -37,9 +40,11 @@ public sealed partial class SyncCleanupRunner
             + LogProperties.RemovedTombstoneCount
             + "} tombstones, {"
             + LogProperties.RemovedProcessedCommandCount
-            + "} processed commands and {"
+            + "} processed commands, {"
             + LogProperties.RemovedRecordCount
-            + "} records and reconciling {"
+            + "} records and {"
+            + LogProperties.RemovedInvitationCount
+            + "} invitations and reconciling {"
             + LogProperties.ReconciledMemberNameCount
             + "} member names in {"
             + LogProperties.DurationMilliseconds
@@ -50,6 +55,7 @@ public sealed partial class SyncCleanupRunner
         int removedTombstoneCount,
         int removedProcessedCommandCount,
         int removedRecordCount,
+        int removedInvitationCount,
         int reconciledMemberNameCount
     );
 
