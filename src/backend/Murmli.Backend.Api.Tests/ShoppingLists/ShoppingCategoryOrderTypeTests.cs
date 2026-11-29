@@ -61,7 +61,9 @@ public class ShoppingCategoryOrderTypeTests(SyncApiFixture fixture) : IClassFixt
     public async Task DeleteMe_WithCategoryOrder_LeavesNoOrder()
     {
         var device = await SyncTestDevice.SignInAsync(fixture.Api);
-        await SyncOrderAsync(device, CreateOrder(device, fixture.Api.TimeProvider.GetUtcNow(), new JsonArray("dairy")));
+        var create = CreateOrder(device, fixture.Api.TimeProvider.GetUtcNow(), new JsonArray("dairy"));
+        var setup = await SyncOrderAsync(device, create);
+        Assert.Equal(new SyncCommandResult(SyncTestCommands.GetId(create), "applied"), Assert.Single(setup.Results));
 
         var statusCode = await fixture.Api.DeleteMeAsync(device.AuthUserId);
 

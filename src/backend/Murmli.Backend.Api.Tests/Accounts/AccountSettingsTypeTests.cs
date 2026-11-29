@@ -98,7 +98,9 @@ public class AccountSettingsTypeTests(SyncApiFixture fixture) : IClassFixture<Sy
     public async Task DeleteMe_WithSettings_LeavesNoSettings()
     {
         var device = await SyncTestDevice.SignInAsync(fixture.Api);
-        await SyncSettingsAsync(device, CreateSettings(device, new JsonObject { ["language"] = "english", ["sendErrorReports"] = false }));
+        var create = CreateSettings(device, new JsonObject { ["language"] = "english", ["sendErrorReports"] = false });
+        var setup = await SyncSettingsAsync(device, create);
+        Assert.Equal(new SyncCommandResult(SyncTestCommands.GetId(create), "applied"), Assert.Single(setup.Results));
 
         var statusCode = await fixture.Api.DeleteMeAsync(device.AuthUserId);
 
