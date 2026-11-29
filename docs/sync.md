@@ -466,7 +466,7 @@ Hat die Anfrage keine Kommandos und nennt ihr lesbares Token mit der aktuellen K
 | die Epoche weicht ab | `false` |
 | die Version im Token liegt unter der Untergrenze des Bereichs | `false` |
 | die Version im Token liegt über der des Servers | `false` |
-| über der Version im Token liegen mehr Löschmarkierungen der Datentypen aus `dataTypes` als die Schwelle: die Summe der Höchstzahlen an Datensätzen je Bereich über die Datentypen der Art | `false` |
+| über der Version im Token liegen mehr Löschmarkierungen der Datentypen aus `dataTypes` als die Schwelle: die Summe der Höchstzahlen an Datensätzen je Bereich über die Datentypen der Art ohne Einzel-Datentypen | `false` |
 | ein `delete` des Wurzel-Datensatzes dieses Bereichs in dieser Anfrage wurde nicht angewendet | `false` |
 
 Sonst gibt eine Version im Token unter der des Servers einen Block mit allem darüber: geänderte Datensätze, Löschungen und bei geteilten Bereichen `members`. Bei gleicher Version gibt es keinen Block, außer der mitgelieferte Stand verlangt einen. Der Server schickt nur Datensätze und Löschungen der Datentypen aus `dataTypes`.
@@ -863,7 +863,7 @@ Die Konfliktregeln liegen zusätzlich als gemeinsame Fallsammlung vor: Ausgangss
 - Den Endstand prüft je Konto ein frisches Gerät mit einem Abgleich ohne Token. Ein Datensatz aus `records` muss in mindestens einer dieser Antworten mit den erwarteten Werten stehen, einer aus `absent` in keiner.
 - Eine spätere Version des Formats kann weitere Schritte bringen, wenn ein Fall sie braucht. Grenzen, Sprünge der Uhr und das Aufräumen prüfen eigene Tests mit kleinen Grenzen oder gesteuerter Uhr, keine Fälle.
 
-Im Backend liest `SyncEndpointsCaseCollectionTests` jede Datei in den Unterordnern von `core/` und `shopping/` als eigenen Fall (in `src/backend`: `dotnet test --project Murmli.Backend.Api.Tests --filter-class "*SyncEndpointsCaseCollectionTests"`); das Testprojekt übernimmt `src/sync-cases/` in seine Ausgabe. Der Leser prüft zusätzlich, dass die Datei dem Format genau folgt (unbekannte oder doppelte Felder und fehlende Pflichtfelder lassen den Fall scheitern), dass `id` ihrem Pfad ohne `.json` entspricht und dass jedes Kommando aus `given` `applied` ist.
+Im Backend liest `SyncEndpointsCaseCollectionTests` jede Datei in den Unterordnern der Bereiche aus `CaseAreas` als eigenen Fall (in `src/backend`: `dotnet test --project Murmli.Backend.Api.Tests --filter-class "*SyncEndpointsCaseCollectionTests"`); das Testprojekt übernimmt `src/sync-cases/` in seine Ausgabe. Der Leser prüft zusätzlich, dass die Datei dem Format genau folgt (unbekannte oder doppelte Felder und fehlende Pflichtfelder lassen den Fall scheitern), dass `id` ihrem Pfad ohne `.json` entspricht und dass jedes Kommando aus `given` `applied` ist.
 
 Entschieden, noch nicht gebaut: der Leser in der Simulation der App. Entfällt, sobald die Simulation aus [#136](https://github.com/Murmli/MurmliV2/issues/136) gebaut ist.
 
