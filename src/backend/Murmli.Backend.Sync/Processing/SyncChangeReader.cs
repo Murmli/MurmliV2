@@ -384,8 +384,20 @@ internal sealed class SyncChangeReader(
                 entry.Role,
                 entry.State,
                 IsOwn = entry.AccountId == accountId,
+                IsOffered = entry.OwnershipOfferedAt != null,
             })
             .ToListAsync(cancellationToken);
-        return [.. rows.Select(row => new SyncMember(row.Id, row.Name, row.Role, row.State.Key, row.IsOwn))];
+        var viewerIsOwner = rows.Any(row => row.IsOwn && row.Role == SyncMemberRole.Owner.Key);
+        return
+        [
+            .. rows.Select(row => new SyncMember(
+                row.Id,
+                row.Name,
+                row.Role,
+                row.State.Key,
+                row.IsOwn,
+                OwnershipOffered: row.IsOffered && (row.IsOwn || viewerIsOwner)
+            )),
+        ];
     }
 }

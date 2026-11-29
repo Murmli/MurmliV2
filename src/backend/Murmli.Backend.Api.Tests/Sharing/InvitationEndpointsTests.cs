@@ -261,8 +261,8 @@ public class InvitationEndpointsTests(SyncApiFixture fixture) : IClassFixture<Sy
             Assert.Equal(
                 new[]
                 {
-                    new SyncMember(ownerMemberId, owner.DisplayName, "owner", "active", IsOwn: false),
-                    new SyncMember(memberId, joiner.DisplayName, "member", "active", IsOwn: true),
+                    new SyncMember(ownerMemberId, owner.DisplayName, "owner", "active", IsOwn: false, OwnershipOffered: false),
+                    new SyncMember(memberId, joiner.DisplayName, "member", "active", IsOwn: true, OwnershipOffered: false),
                 }.OrderBy(member => member.MemberId),
                 block.Members.OrderBy(member => member.MemberId)
             );
@@ -272,7 +272,7 @@ public class InvitationEndpointsTests(SyncApiFixture fixture) : IClassFixture<Sy
         Assert.False(ownerBlock.FullState);
         Assert.Empty(ownerBlock.Records);
         Assert.Empty(ownerBlock.DeletedRecords);
-        Assert.Contains(new SyncMember(memberId, joiner.DisplayName, "member", "active", IsOwn: false), ownerBlock.Members);
+        Assert.Contains(new SyncMember(memberId, joiner.DisplayName, "member", "active", IsOwn: false, OwnershipOffered: false), ownerBlock.Members);
         foreach (var responseBody in new[] { body }.Concat(joiner.ResponseBodies).Concat(joinerFreshDevice.ResponseBodies).Concat(ownerSecondDevice.ResponseBodies))
         {
             Assert.DoesNotContain(joiner.AccountId.ToString(), responseBody, StringComparison.OrdinalIgnoreCase);
@@ -521,7 +521,7 @@ public class InvitationEndpointsTests(SyncApiFixture fixture) : IClassFixture<Sy
         Assert.Equal(HttpStatusCode.OK, renamed.StatusCode);
         var memberId = Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(fixture.Api, boardId), entry => entry.AccountId == joiner.AccountId).Id;
         Assert.Contains(
-            new SyncMember(memberId, "Anna", "member", "active", IsOwn: false),
+            new SyncMember(memberId, "Anna", "member", "active", IsOwn: false, OwnershipOffered: false),
             Assert.Single((await owner.SyncAllAsync()).Scopes, block => block.ScopeId == boardId).Members
         );
     }

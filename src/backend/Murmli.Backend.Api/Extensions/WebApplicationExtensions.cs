@@ -140,6 +140,45 @@ public static class WebApplicationExtensions
                 "Removes every member from a shared scope the account owns and ends its open invitations. The operation ID, the rules for retries, the limits and the problem types are described in docs/api.md."
             )
             .AddEndpointFilter<DatabaseDisturbanceFilter>();
+        version1
+            .MapPut("/scopes/{scopeId}/ownership-offer", SharingEndpoints.OfferOwnershipAsync)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .WithDescription(
+                "Offers the ownership of a shared scope the account owns to one of its members and replaces an open offer to another member. The operation ID, the rules for retries, the limits and the problem types are described in docs/api.md."
+            )
+            .AddEndpointFilter<DatabaseDisturbanceFilter>();
+        version1
+            .MapDelete("/scopes/{scopeId}/ownership-offer", SharingEndpoints.WithdrawOwnershipOfferAsync)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .WithDescription(
+                "Withdraws the open ownership offer of a shared scope the account owns, also when there is none. The operation ID, the rules for retries, the limits and the problem types are described in docs/api.md."
+            )
+            .AddEndpointFilter<DatabaseDisturbanceFilter>();
+        version1
+            .MapPost("/scopes/{scopeId}/ownership-offer/decline", SharingEndpoints.DeclineOwnershipOfferAsync)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .WithDescription(
+                "Declines the ownership offer the account holds in a shared scope, also when there is none. The operation ID, the rules for retries, the limits and the problem types are described in docs/api.md."
+            )
+            .AddEndpointFilter<DatabaseDisturbanceFilter>();
         version1.MapGet("/products", ProductEndpoints.SearchAsync);
         var syncOptions = application.Services.GetRequiredService<IOptions<SyncOptions>>().Value;
         version1

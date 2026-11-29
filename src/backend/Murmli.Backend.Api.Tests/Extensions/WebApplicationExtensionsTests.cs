@@ -99,7 +99,15 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
         AssertDescribedOperation(leave, ["204", "400", "404", "409", "410", "429", "503"]);
         var endSharing = paths.GetProperty("/v1/scopes/{scopeId}/end-sharing").GetProperty("post");
         AssertDescribedOperation(endSharing, ["204", "400", "403", "404", "410", "429", "503"]);
-        foreach (var operation in new[] { removeMember, leave, endSharing })
+        var ownershipOffer = paths.GetProperty("/v1/scopes/{scopeId}/ownership-offer");
+        var offerOwnership = ownershipOffer.GetProperty("put");
+        AssertDescribedOperation(offerOwnership, ["204", "400", "403", "404", "409", "410", "429", "503"]);
+        Assert.True(offerOwnership.GetProperty("requestBody").GetProperty("content").TryGetProperty("application/json", out _));
+        var withdrawOwnershipOffer = ownershipOffer.GetProperty("delete");
+        AssertDescribedOperation(withdrawOwnershipOffer, ["204", "400", "403", "404", "410", "429", "503"]);
+        var declineOwnershipOffer = paths.GetProperty("/v1/scopes/{scopeId}/ownership-offer/decline").GetProperty("post");
+        AssertDescribedOperation(declineOwnershipOffer, ["204", "400", "404", "410", "429", "503"]);
+        foreach (var operation in new[] { removeMember, leave, endSharing, offerOwnership, withdrawOwnershipOffer, declineOwnershipOffer })
         {
             Assert.Contains(
                 operation.GetProperty("parameters").EnumerateArray(),
@@ -114,6 +122,7 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
         Assert.True(schemas.TryGetProperty("InvitationSecretRequest", out _));
         Assert.True(schemas.TryGetProperty("InvitationPreviewResponse", out _));
         Assert.True(schemas.TryGetProperty("JoinResponse", out _));
+        Assert.True(schemas.TryGetProperty("OwnershipOfferRequest", out _));
     }
 
     [Fact]

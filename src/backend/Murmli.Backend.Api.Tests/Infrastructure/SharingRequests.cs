@@ -90,6 +90,44 @@ internal static class SharingRequests
     public static Task<HttpResponseMessage> EndSharingAsync(this SyncTestDevice device, Guid scopeId, Guid? operationId = null) =>
         device.SendOperationAsync(HttpMethod.Post, $"/v1/scopes/{scopeId}/end-sharing", (operationId ?? Guid.NewGuid()).ToString());
 
+    public static Task<HttpResponseMessage> OfferOwnershipAsync(this SyncTestDevice device, Guid scopeId, Guid? memberId, Guid? operationId = null) =>
+        device.OfferOwnershipWithOperationIdHeaderAsync(scopeId, memberId, (operationId ?? Guid.NewGuid()).ToString());
+
+    public static async Task<HttpResponseMessage> OfferOwnershipWithOperationIdHeaderAsync(
+        this SyncTestDevice device,
+        Guid scopeId,
+        Guid? memberId,
+        string? operationIdHeader
+    )
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Put, $"/v1/scopes/{scopeId}/ownership-offer")
+        {
+            Content = JsonContent.Create(new OwnershipOfferRequest(memberId)),
+        };
+        if (operationIdHeader is not null)
+        {
+            request.Headers.TryAddWithoutValidation(OperationIdHeader, operationIdHeader);
+        }
+
+        return await device.SendAuthorizedAsync(request);
+    }
+
+    public static async Task OfferOwnershipValidAsync(this SyncTestDevice device, Guid scopeId, Guid memberId, Guid? operationId = null)
+    {
+        using var response = await device.OfferOwnershipAsync(scopeId, memberId, operationId);
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+    }
+
+    public static Task<HttpResponseMessage> WithdrawOwnershipOfferAsync(this SyncTestDevice device, Guid scopeId, Guid? operationId = null) =>
+        device.SendOperationAsync(HttpMethod.Delete, $"/v1/scopes/{scopeId}/ownership-offer", (operationId ?? Guid.NewGuid()).ToString());
+
+    public static Task<HttpResponseMessage> DeclineOwnershipOfferAsync(this SyncTestDevice device, Guid scopeId, Guid? operationId = null) =>
+        device.SendOperationAsync(
+            HttpMethod.Post,
+            $"/v1/scopes/{scopeId}/ownership-offer/decline",
+            (operationId ?? Guid.NewGuid()).ToString()
+        );
+
     public static async Task<HttpResponseMessage> SendOperationAsync(
         this SyncTestDevice device,
         HttpMethod method,

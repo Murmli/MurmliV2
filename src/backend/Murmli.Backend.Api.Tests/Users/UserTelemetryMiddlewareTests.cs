@@ -260,7 +260,7 @@ public class UserTelemetryMiddlewareTests(PostgresFixture postgres) : IClassFixt
             (await SharedScopeQueries.ReadScopeAsync(api, sharedListId))?.Version
         );
         Assert.Contains(
-            new SyncMember(memberId, user.DisplayName, "member", "active", false),
+            new SyncMember(memberId, user.DisplayName, "member", "active", false, OwnershipOffered: false),
             Assert.Single((await owner.SyncShoppingAsync()).Scopes, block => block.ScopeId == sharedListId).Members
         );
     }

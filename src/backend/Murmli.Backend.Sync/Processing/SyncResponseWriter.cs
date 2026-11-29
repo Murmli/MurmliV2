@@ -83,6 +83,7 @@ internal sealed class SyncResponseWriter : IDisposable
             Json.WriteString("role", member.Role);
             Json.WriteString("state", member.State);
             Json.WriteBoolean("isOwn", member.IsOwn);
+            Json.WriteBoolean("ownershipOffered", member.OwnershipOffered);
             Json.WriteEndObject();
         }
 

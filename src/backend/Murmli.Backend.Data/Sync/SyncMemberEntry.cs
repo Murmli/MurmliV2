@@ -14,5 +14,7 @@ public class SyncMemberEntry
 
     public SyncMemberState State { get; set; } = SyncMemberState.Active;
 
+    public DateTimeOffset? OwnershipOfferedAt { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 }

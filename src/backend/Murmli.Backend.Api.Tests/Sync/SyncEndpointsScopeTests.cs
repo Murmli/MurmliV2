@@ -24,7 +24,7 @@ public class SyncEndpointsScopeTests(SyncApiFixture fixture) : IClassFixture<Syn
         Assert.Equal((TestBoardType.DataTypeName, boardId, """{"title":"board"}"""), (record.DataType, record.Id, record.Fields.GetRawText()));
         Assert.Empty(block.DeletedRecords);
         var member = Assert.Single(block.Members);
-        Assert.Equal(new SyncMember(member.MemberId, device.DisplayName, "owner", "active", true), member);
+        Assert.Equal(new SyncMember(member.MemberId, device.DisplayName, "owner", "active", true, OwnershipOffered: false), member);
         var scope = await SharedScopeQueries.ReadScopeAsync(fixture.Api, boardId);
         Assert.NotNull(scope);
         var tokenScopes = SyncTokenFormat.Decode(response.Token).Scopes;
@@ -148,8 +148,8 @@ public class SyncEndpointsScopeTests(SyncApiFixture fixture) : IClassFixture<Syn
             Assert.Equal(
                 new[]
                 {
-                    new SyncMember(ownerMemberId, owner.DisplayName, "owner", "active", false),
-                    new SyncMember(memberId, member.DisplayName, role, state, true),
+                    new SyncMember(ownerMemberId, owner.DisplayName, "owner", "active", false, OwnershipOffered: false),
+                    new SyncMember(memberId, member.DisplayName, role, state, true, OwnershipOffered: false),
                 },
                 block.Members
             );
@@ -172,8 +172,8 @@ public class SyncEndpointsScopeTests(SyncApiFixture fixture) : IClassFixture<Syn
         Assert.Equal(
             new[]
             {
-                new SyncMember(ownerMemberId, owner.DisplayName, "owner", "active", true),
-                new SyncMember(memberId, member.DisplayName, role, state, false),
+                new SyncMember(ownerMemberId, owner.DisplayName, "owner", "active", true, OwnershipOffered: false),
+                new SyncMember(memberId, member.DisplayName, role, state, false, OwnershipOffered: false),
             },
             Assert.Single((await owner.SyncAllAsync()).Scopes, block => block.ScopeId == boardId).Members
         );
@@ -396,8 +396,8 @@ public class SyncEndpointsScopeTests(SyncApiFixture fixture) : IClassFixture<Syn
         Assert.Equal(
             new[]
             {
-                new SyncMember(ownerMemberId, owner.DisplayName, "owner", "active", isOwnerSender),
-                new SyncMember(memberId, member.DisplayName, "member", "active", !isOwnerSender),
+                new SyncMember(ownerMemberId, owner.DisplayName, "owner", "active", isOwnerSender, OwnershipOffered: false),
+                new SyncMember(memberId, member.DisplayName, "member", "active", !isOwnerSender, OwnershipOffered: false),
             },
             block.Members
         );

@@ -25,7 +25,7 @@ public class FirstShoppingListContributorTests(SyncApiFixture fixture) : IClassF
             (record.DataType, record.Id, record.Fields.GetRawText())
         );
         var entry = Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(fixture.Api, block.ScopeId));
-        Assert.Equal(new SyncMember(entry.Id, device.DisplayName, "owner", "active", true), Assert.Single(block.Members));
+        Assert.Equal(new SyncMember(entry.Id, device.DisplayName, "owner", "active", true, OwnershipOffered: false), Assert.Single(block.Members));
         Assert.True(response.CoversAllScopes);
         Assert.Equal([block.ScopeId], await ShoppingListQueries.ReadOwnedListIdsAsync(fixture.Api, device.AccountId));
         var processedCommand = Assert.Single(

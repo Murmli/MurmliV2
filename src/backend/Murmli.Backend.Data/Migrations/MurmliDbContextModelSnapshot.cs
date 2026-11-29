@@ -676,6 +676,10 @@ namespace Murmli.Backend.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("name");
 
+                    b.Property<DateTimeOffset?>("OwnershipOfferedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ownership_offered_at");
+
                     b.Property<string>("Role")
                         .IsRequired()
                         .HasColumnType("text")
@@ -704,7 +708,18 @@ namespace Murmli.Backend.Data.Migrations
                         .IsUnique()
                         .HasDatabaseName("ux_member_entries_scope_id_account_id");
 
-                    b.ToTable("member_entries", "sync");
+                    b.HasIndex(new[] { "ScopeId" }, "ux_member_entries_scope_id_owner")
+                        .IsUnique()
+                        .HasFilter("role = 'owner'");
+
+                    b.HasIndex(new[] { "ScopeId" }, "ux_member_entries_scope_id_ownership_offer")
+                        .IsUnique()
+                        .HasFilter("ownership_offered_at IS NOT NULL");
+
+                    b.ToTable("member_entries", "sync", t =>
+                        {
+                            t.HasCheckConstraint("ck_member_entries_ownership_offer", "ownership_offered_at IS NULL OR (state = 'active' AND role = 'member')");
+                        });
                 });
 
             modelBuilder.Entity("Murmli.Backend.Data.Sync.SyncScope", b =>

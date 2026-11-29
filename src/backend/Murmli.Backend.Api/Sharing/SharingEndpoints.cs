@@ -255,6 +255,95 @@ internal static class SharingEndpoints
         return FromOperationResult(await membership.EndSharingAsync(account.AccountId, operationId, scopeId, cancellationToken));
     }
 
+    public static async Task<IResult> OfferOwnershipAsync(
+        HttpContext httpContext,
+        Guid scopeId,
+        [FromHeader(Name = OperationIdHeader)] string? operationIdHeader,
+        [FromBody] OwnershipOfferRequest? request,
+        [FromServices] SyncMembership membership,
+        [FromServices] SharingRateLimiter rateLimiter,
+        CancellationToken cancellationToken
+    )
+    {
+        if (httpContext.Features.Get<AccountFeature>() is not { IsBeingDeleted: false } account)
+        {
+            return AccountGone();
+        }
+
+        if (!TryReadOperationId(operationIdHeader, out var operationId))
+        {
+            return InvalidRequest();
+        }
+
+        if (!rateLimiter.TryAcquireOperation(account.AccountId, out var retryAfter))
+        {
+            return new RateLimitedProblem(retryAfter);
+        }
+
+        if (request?.MemberId is not { } memberId)
+        {
+            return InvalidRequest();
+        }
+
+        return FromOperationResult(
+            await membership.OfferOwnershipAsync(account.AccountId, operationId, scopeId, memberId, cancellationToken)
+        );
+    }
+
+    public static async Task<IResult> WithdrawOwnershipOfferAsync(
+        HttpContext httpContext,
+        Guid scopeId,
+        [FromHeader(Name = OperationIdHeader)] string? operationIdHeader,
+        [FromServices] SyncMembership membership,
+        [FromServices] SharingRateLimiter rateLimiter,
+        CancellationToken cancellationToken
+    )
+    {
+        if (httpContext.Features.Get<AccountFeature>() is not { IsBeingDeleted: false } account)
+        {
+            return AccountGone();
+        }
+
+        if (!TryReadOperationId(operationIdHeader, out var operationId))
+        {
+            return InvalidRequest();
+        }
+
+        if (!rateLimiter.TryAcquireOperation(account.AccountId, out var retryAfter))
+        {
+            return new RateLimitedProblem(retryAfter);
+        }
+
+        return FromOperationResult(await membership.WithdrawOwnershipOfferAsync(account.AccountId, operationId, scopeId, cancellationToken));
+    }
+
+    public static async Task<IResult> DeclineOwnershipOfferAsync(
+        HttpContext httpContext,
+        Guid scopeId,
+        [FromHeader(Name = OperationIdHeader)] string? operationIdHeader,
+        [FromServices] SyncMembership membership,
+        [FromServices] SharingRateLimiter rateLimiter,
+        CancellationToken cancellationToken
+    )
+    {
+        if (httpContext.Features.Get<AccountFeature>() is not { IsBeingDeleted: false } account)
+        {
+            return AccountGone();
+        }
+
+        if (!TryReadOperationId(operationIdHeader, out var operationId))
+        {
+            return InvalidRequest();
+        }
+
+        if (!rateLimiter.TryAcquireOperation(account.AccountId, out var retryAfter))
+        {
+            return new RateLimitedProblem(retryAfter);
+        }
+
+        return FromOperationResult(await membership.DeclineOwnershipOfferAsync(account.AccountId, operationId, scopeId, cancellationToken));
+    }
+
     private static bool TryReadOperationId(string? operationIdHeader, out Guid operationId) =>
         Guid.TryParseExact(operationIdHeader, "D", out operationId) && operationId.Version == 4;
 

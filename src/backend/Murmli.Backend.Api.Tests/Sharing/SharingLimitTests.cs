@@ -123,6 +123,62 @@ public class SharingLimitTests(PostgresFixture postgres) : IClassFixture<Postgre
     }
 
     [Fact]
+    public async Task Join_OwnerWithOpenOfferAtForeignLimit_RejectsMembershipLimitReached()
+    {
+        await using var api = await StartApiAsync("Sync:Membership:MaxForeignScopesPerAccount", "1");
+        var (owner, boardId) = await SharingSteps.CreateBoardAsync(api);
+        var (otherOwner, otherBoardId) = await SharingSteps.CreateBoardAsync(api);
+        var recipientId = await SharingSteps.AddMemberAsync(api, owner, await SyncTestDevice.SignInAsync(api), boardId);
+        var secret = (await otherOwner.CreateValidInvitationAsync(otherBoardId)).GetSecret();
+        await owner.OfferOwnershipValidAsync(boardId, recipientId);
+
+        using var rejected = await owner.JoinAsync(secret);
+
+        await SyncTestDevice.AssertProblemAsync(rejected, HttpStatusCode.Conflict, TestProblemTypes.MembershipLimitReached);
+        Assert.Equal(otherOwner.AccountId, Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, otherBoardId)).AccountId);
+        using (var withdrawn = await owner.WithdrawOwnershipOfferAsync(boardId))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, withdrawn.StatusCode);
+        }
+
+        Assert.Equal(otherBoardId, await owner.JoinValidAsync(secret));
+    }
+
+    [Fact]
+    public async Task Offer_OwnerAtForeignLimit_RejectsMembershipLimitReached()
+    {
+        await using var api = await StartApiAsync("Sync:Membership:MaxForeignScopesPerAccount", "1");
+        var (owner, boardId) = await SharingSteps.CreateBoardAsync(api);
+        var (otherOwner, otherBoardId) = await SharingSteps.CreateBoardAsync(api);
+        var recipientId = await SharingSteps.AddMemberAsync(api, owner, await SyncTestDevice.SignInAsync(api), boardId);
+        await SharingSteps.AddMemberAsync(api, otherOwner, owner, otherBoardId);
+        var scope = await SharedScopeQueries.ReadScopeAsync(api, boardId);
+
+        using var rejected = await owner.OfferOwnershipAsync(boardId, recipientId);
+
+        await SyncTestDevice.AssertProblemAsync(rejected, HttpStatusCode.Conflict, TestProblemTypes.MembershipLimitReached);
+        Assert.Equal(scope?.Version, (await SharedScopeQueries.ReadScopeAsync(api, boardId))?.Version);
+        Assert.All(await SharedScopeQueries.ReadMemberEntriesAsync(api, boardId), entry => Assert.Null(entry.OwnershipOfferedAt));
+    }
+
+    [Fact]
+    public async Task Offer_ReplacingOpenOfferAtForeignLimit_ReplacesOffer()
+    {
+        await using var api = await StartApiAsync("Sync:Membership:MaxForeignScopesPerAccount", "1");
+        var (owner, boardId) = await SharingSteps.CreateBoardAsync(api);
+        var firstRecipientId = await SharingSteps.AddMemberAsync(api, owner, await SyncTestDevice.SignInAsync(api), boardId);
+        var secondRecipientId = await SharingSteps.AddMemberAsync(api, owner, await SyncTestDevice.SignInAsync(api), boardId);
+        await owner.OfferOwnershipValidAsync(boardId, firstRecipientId);
+
+        await owner.OfferOwnershipValidAsync(boardId, secondRecipientId);
+
+        Assert.Equal(
+            secondRecipientId,
+            Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, boardId), entry => entry.OwnershipOfferedAt is not null).Id
+        );
+    }
+
+    [Fact]
     public async Task Join_FormerMemberAtPersonLimit_AdmitsJoin()
     {
         await using var api = await StartApiAsync("Sync:DataTypes:testBoard:MaxMembersPerScope", "2");
@@ -219,6 +275,39 @@ public class SharingLimitTests(PostgresFixture postgres) : IClassFixture<Postgre
             .Concat(await SharedScopeQueries.ReadMemberEntriesAsync(api, secondBoardId))
             .Where(entry => entry.AccountId == joiner.AccountId);
         Assert.Single(joinedEntries);
+    }
+
+    [Fact]
+    public async Task Offer_ConcurrentWithJoinOfOwnerAtForeignLimit_AdmitsExactlyOne()
+    {
+        var connectionString = postgres.CreateDatabaseConnectionString();
+        await using var api = await ApiHost.StartAsync(
+            connectionString,
+            new Dictionary<string, string?> { ["Sync:Membership:MaxForeignScopesPerAccount"] = "1" },
+            testDataTypes: true
+        );
+        var (owner, boardId) = await SharingSteps.CreateBoardAsync(api);
+        var (otherOwner, otherBoardId) = await SharingSteps.CreateBoardAsync(api);
+        var recipientId = await SharingSteps.AddMemberAsync(api, owner, await SyncTestDevice.SignInAsync(api), boardId);
+        var secret = (await otherOwner.CreateValidInvitationAsync(otherBoardId)).GetSecret();
+        var administration = new DatabaseAdministration(connectionString);
+        Task<HttpResponseMessage> offer;
+        Task<HttpResponseMessage> join;
+        await using (await administration.LockScopeRowAsync(owner.PersonalScopeId))
+        {
+            offer = owner.OfferOwnershipAsync(boardId, recipientId);
+            join = owner.JoinAsync(secret);
+            await administration.WaitForLockWaitersAsync(2);
+        }
+
+        using var offerResponse = await offer;
+        using var joinResponse = await join;
+
+        var rejected = Assert.Single(new[] { offerResponse, joinResponse }, response => !response.IsSuccessStatusCode);
+        await SyncTestDevice.AssertProblemAsync(rejected, HttpStatusCode.Conflict, TestProblemTypes.MembershipLimitReached);
+        var offered = (await SharedScopeQueries.ReadMemberEntriesAsync(api, boardId)).Any(entry => entry.OwnershipOfferedAt is not null);
+        var joined = (await SharedScopeQueries.ReadMemberEntriesAsync(api, otherBoardId)).Any(entry => entry.AccountId == owner.AccountId);
+        Assert.NotEqual(offered, joined);
     }
 
     [Fact]

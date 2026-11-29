@@ -23,7 +23,13 @@ internal static class SyncMemberEntries
         var ended = await context
             .Set<SyncMemberEntry>()
             .Where(entry => entry.ScopeId == scope.Id && entryIds.Contains(entry.Id) && entry.State == SyncMemberState.Active)
-            .ExecuteUpdateAsync(setters => setters.SetProperty(entry => entry.State, SyncMemberState.Former), cancellationToken);
+            .ExecuteUpdateAsync(
+                setters =>
+                    setters
+                        .SetProperty(entry => entry.State, SyncMemberState.Former)
+                        .SetProperty(entry => entry.OwnershipOfferedAt, (DateTimeOffset?)null),
+                cancellationToken
+            );
         await DeleteUnreferencedFormerAsync(context, registry, scope, entryIds, cancellationToken);
         return ended;
     }

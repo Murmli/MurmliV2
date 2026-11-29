@@ -274,7 +274,7 @@ public class UserEndpointsTests(PostgresFixture postgres) : IClassFixture<Postgr
         Assert.Equal(activeBoard.Version + 1, (await SharedScopeQueries.ReadScopeAsync(api, activeBoardId))?.Version);
         Assert.Equal(formerBoard.Version, (await SharedScopeQueries.ReadScopeAsync(api, formerBoardId))?.Version);
         Assert.Contains(
-            new SyncMember(activeEntryId, "Anna", "member", "active", false),
+            new SyncMember(activeEntryId, "Anna", "member", "active", false, OwnershipOffered: false),
             Assert.Single((await owner.SyncAllAsync()).Scopes, block => block.ScopeId == activeBoardId).Members
         );
     }
@@ -423,7 +423,7 @@ public class UserEndpointsTests(PostgresFixture postgres) : IClassFixture<Postgr
         foreach (var device in otherDevices)
         {
             Assert.Contains(
-                new SyncMember(memberId, "Anna", "member", "active", IsOwn: false),
+                new SyncMember(memberId, "Anna", "member", "active", IsOwn: false, OwnershipOffered: false),
                 Assert.Single((await device.SyncAllAsync()).Scopes, block => block.ScopeId == boardId).Members
             );
         }
@@ -525,8 +525,8 @@ public class UserEndpointsTests(PostgresFixture postgres) : IClassFixture<Postgr
         Assert.Equal(
             new[]
             {
-                new SyncMember(otherOwnerEntryId, otherUser.DisplayName, "owner", "active", true),
-                new SyncMember(deletedUserEntryId, deletedUser.DisplayName, "member", "active", false),
+                new SyncMember(otherOwnerEntryId, otherUser.DisplayName, "owner", "active", true, OwnershipOffered: false),
+                new SyncMember(deletedUserEntryId, deletedUser.DisplayName, "member", "active", false, OwnershipOffered: false),
             },
             foreignBlock.Members
         );
