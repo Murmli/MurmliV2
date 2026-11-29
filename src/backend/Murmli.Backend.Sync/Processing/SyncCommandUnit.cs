@@ -223,6 +223,7 @@ internal sealed class SyncCommandUnit(MurmliDbContext context, SyncDataTypeRegis
         var isSystemWrite = input.IsServerWrite && input.AccountId is null;
         var isRootCreate = dataType.IsScopeRoot && command.Kind == SyncCommandKind.Create;
         int? ownedScopeCount = null;
+        string? ownerDisplayName = null;
         if (isRootCreate)
         {
             if (await context.LockPersonalScopeAsync(accountId, cancellationToken) is null)
@@ -235,6 +236,7 @@ internal sealed class SyncCommandUnit(MurmliDbContext context, SyncDataTypeRegis
                 .Select(user => new
                 {
                     IsBeingDeleted = user.DeletionStartedAt != null,
+                    user.DisplayName,
                     OwnedScopeCount = context
                         .Set<SyncScope>()
                         .Count(scope => scope.OwnerAccountId == accountId && scope.Kind == dataType.ScopeKind),
@@ -246,18 +248,13 @@ internal sealed class SyncCommandUnit(MurmliDbContext context, SyncDataTypeRegis
             }
 
             ownedScopeCount = account.OwnedScopeCount;
+            ownerDisplayName = account.DisplayName;
         }
 
-        var scope = (
-            await context
-                .Set<SyncScope>()
-                .FromSql($"SELECT * FROM sync.scopes WHERE id = {claim.ScopeId} FOR NO KEY UPDATE")
-                .AsTracking()
-                .ToListAsync(cancellationToken)
-        ).SingleOrDefault();
+        var scope = await context.LockScopeAsync(claim.ScopeId, cancellationToken);
         if (scope is null)
         {
-            return ownedScopeCount is { } count ? CreateScope(input, accountId, count)
+            return ownedScopeCount is { } count ? CreateScope(input, accountId, count, ownerDisplayName)
                 : isSystemWrite ? (Ignored(claim, SyncIgnoreCause.TargetDeleted), false)
                 : (Rejected(claim, SyncRejectionReason.NoAccess), false);
         }
@@ -413,7 +410,12 @@ internal sealed class SyncCommandUnit(MurmliDbContext context, SyncDataTypeRegis
         return (Applied(claim), isNew);
     }
 
-    private (SyncCommandOutcome Outcome, bool IsNew) CreateScope(SyncCommandUnitInput input, Guid accountId, int ownedScopeCount)
+    private (SyncCommandOutcome Outcome, bool IsNew) CreateScope(
+        SyncCommandUnitInput input,
+        Guid accountId,
+        int ownedScopeCount,
+        string? ownerDisplayName
+    )
     {
         var command = input.Command!;
         var claim = command.Claim;
@@ -454,7 +456,7 @@ internal sealed class SyncCommandUnit(MurmliDbContext context, SyncDataTypeRegis
                 Id = seed.OwnerMemberId,
                 ScopeId = claim.ScopeId,
                 AccountId = accountId,
-                Name = "",
+                Name = ownerDisplayName ?? "",
                 Role = SyncMemberRole.Owner.Key,
                 State = SyncMemberState.Active,
                 CreatedAt = input.Now,

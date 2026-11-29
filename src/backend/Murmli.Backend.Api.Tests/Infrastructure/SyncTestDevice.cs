@@ -38,17 +38,20 @@ internal sealed class SyncTestDevice
 
     private Guid? personalScopeId;
 
-    private SyncTestDevice(ApiHost api, string authUserId, Guid accountId, Guid? personalScopeId)
+    private SyncTestDevice(ApiHost api, string authUserId, Guid accountId, string displayName, Guid? personalScopeId)
     {
         this.api = api;
         AuthUserId = authUserId;
         AccountId = accountId;
+        DisplayName = displayName;
         this.personalScopeId = personalScopeId;
     }
 
     public string AuthUserId { get; }
 
     public Guid AccountId { get; }
+
+    public string DisplayName { get; }
 
     public Guid DeviceId { get; } = Guid.NewGuid();
 
@@ -64,7 +67,8 @@ internal sealed class SyncTestDevice
     public static async Task<SyncTestDevice> SignInAsync(ApiHost api, string? authUserId = null, bool firstSync = true)
     {
         var subject = authUserId ?? CreateAuthUserId();
-        var device = new SyncTestDevice(api, subject, await api.GetMeAsync(subject), personalScopeId: null);
+        var user = await api.GetUserAsync(subject);
+        var device = new SyncTestDevice(api, subject, user.Id, user.DisplayName, personalScopeId: null);
         if (firstSync)
         {
             await device.SyncAsync();
@@ -73,7 +77,7 @@ internal sealed class SyncTestDevice
         return device;
     }
 
-    public static SyncTestDevice WithoutAccount(ApiHost api) => new(api, CreateAuthUserId(), Guid.Empty, personalScopeId: null);
+    public static SyncTestDevice WithoutAccount(ApiHost api) => new(api, CreateAuthUserId(), Guid.Empty, displayName: "", personalScopeId: null);
 
     public static async Task<SyncResponse> ReadResponseAsync(HttpResponseMessage response, bool compressed = false) =>
         DeserializeResponse(await ReadBodyAsync(response, compressed));
@@ -115,7 +119,7 @@ internal sealed class SyncTestDevice
     public static JsonObject ItemFields(string name, string category = "dairy", string language = "de") =>
         new() { ["name"] = name, ["category"] = category, ["language"] = language };
 
-    public SyncTestDevice OtherDevice(ApiHost? otherApi = null) => new(otherApi ?? api, AuthUserId, AccountId, personalScopeId);
+    public SyncTestDevice OtherDevice(ApiHost? otherApi = null) => new(otherApi ?? api, AuthUserId, AccountId, DisplayName, personalScopeId);
 
     public Task<SyncResponse> SyncAsync(params JsonObject[] commands) => SyncAsync([TestNoteType.DataTypeName], commands);
 

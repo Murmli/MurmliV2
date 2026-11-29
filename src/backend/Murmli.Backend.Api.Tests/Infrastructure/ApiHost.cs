@@ -197,14 +197,16 @@ internal sealed class ApiHost : IAsyncDisposable
         );
     }
 
-    public async Task<Guid> GetMeAsync(string authUserId)
+    public async Task<Guid> GetMeAsync(string authUserId) => (await GetUserAsync(authUserId)).Id;
+
+    public async Task<UserResponse> GetUserAsync(string authUserId)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, "/v1/users/me");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", TestTokens.Create(authUserId));
         using var response = await HttpClient.SendAsync(request, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var user = await response.Content.ReadFromJsonAsync<UserResponse>(TestContext.Current.CancellationToken);
-        return Assert.IsType<UserResponse>(user).Id;
+        return Assert.IsType<UserResponse>(user);
     }
 
     public async Task<HttpStatusCode> DeleteMeAsync(string authUserId)

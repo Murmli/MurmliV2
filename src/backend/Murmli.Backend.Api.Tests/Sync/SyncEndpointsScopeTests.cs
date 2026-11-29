@@ -24,7 +24,7 @@ public class SyncEndpointsScopeTests(SyncApiFixture fixture) : IClassFixture<Syn
         Assert.Equal((TestBoardType.DataTypeName, boardId, """{"title":"board"}"""), (record.DataType, record.Id, record.Fields.GetRawText()));
         Assert.Empty(block.DeletedRecords);
         var member = Assert.Single(block.Members);
-        Assert.Equal(new SyncMember(member.MemberId, "", "owner", "active", true), member);
+        Assert.Equal(new SyncMember(member.MemberId, device.DisplayName, "owner", "active", true), member);
         var scope = await SharedScopeQueries.ReadScopeAsync(fixture.Api, boardId);
         Assert.NotNull(scope);
         var tokenScopes = SyncTokenFormat.Decode(response.Token).Scopes;
@@ -39,7 +39,7 @@ public class SyncEndpointsScopeTests(SyncApiFixture fixture) : IClassFixture<Syn
         );
         var entry = Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(fixture.Api, boardId));
         Assert.Equal(
-            (member.MemberId, (Guid?)device.AccountId, "", "owner", SyncMemberState.Active),
+            (member.MemberId, (Guid?)device.AccountId, device.DisplayName, "owner", SyncMemberState.Active),
             (entry.Id, entry.AccountId, entry.Name, entry.Role, entry.State)
         );
     }
@@ -132,7 +132,8 @@ public class SyncEndpointsScopeTests(SyncApiFixture fixture) : IClassFixture<Syn
             member.AccountId,
             now.AddMilliseconds(1),
             role,
-            state
+            state,
+            member.DisplayName
         );
         var create = member.CreateCard(boardId, cardId, now, "bread");
 
@@ -144,7 +145,11 @@ public class SyncEndpointsScopeTests(SyncApiFixture fixture) : IClassFixture<Syn
             var block = Assert.Single(response.Scopes, block => block.ScopeId == boardId);
             Assert.True(block.FullState);
             Assert.Equal(
-                new[] { new SyncMember(ownerMemberId, "", "owner", "active", false), new SyncMember(memberId, "", role, state, true) },
+                new[]
+                {
+                    new SyncMember(ownerMemberId, owner.DisplayName, "owner", "active", false),
+                    new SyncMember(memberId, member.DisplayName, role, state, true),
+                },
                 block.Members
             );
             Assert.Equal(
@@ -164,7 +169,11 @@ public class SyncEndpointsScopeTests(SyncApiFixture fixture) : IClassFixture<Syn
 
         Assert.Equal(expectedStatus == "applied" ? 1 : 0, await SharedScopeQueries.CountCardsAsync(fixture.Api, boardId));
         Assert.Equal(
-            new[] { new SyncMember(ownerMemberId, "", "owner", "active", true), new SyncMember(memberId, "", role, state, false) },
+            new[]
+            {
+                new SyncMember(ownerMemberId, owner.DisplayName, "owner", "active", true),
+                new SyncMember(memberId, member.DisplayName, role, state, false),
+            },
             Assert.Single((await owner.SyncAllAsync()).Scopes, block => block.ScopeId == boardId).Members
         );
     }
@@ -386,8 +395,8 @@ public class SyncEndpointsScopeTests(SyncApiFixture fixture) : IClassFixture<Syn
         Assert.Equal(
             new[]
             {
-                new SyncMember(ownerMemberId, "", "owner", "active", isOwnerSender),
-                new SyncMember(memberId, "", "member", "active", !isOwnerSender),
+                new SyncMember(ownerMemberId, owner.DisplayName, "owner", "active", isOwnerSender),
+                new SyncMember(memberId, member.DisplayName, "member", "active", !isOwnerSender),
             },
             block.Members
         );
@@ -779,7 +788,8 @@ public class SyncEndpointsScopeTests(SyncApiFixture fixture) : IClassFixture<Syn
         var memberId = await new DatabaseAdministration(fixture.ConnectionString).InsertMemberEntryAsync(
             boardId,
             member.AccountId,
-            now.AddMilliseconds(1)
+            now.AddMilliseconds(1),
+            name: member.DisplayName
         );
         await member.SyncAllAsync();
         return memberId;

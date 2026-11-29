@@ -74,6 +74,9 @@ internal sealed class DatabaseAdministration(string connectionString)
     public Task ClearLastRequestAsync(Guid userId) =>
         UpdateSingleRowAsync("UPDATE identity.users SET last_request_on = NULL WHERE id = @target", ("target", userId));
 
+    public Task ClearDisplayNameAsync(Guid userId) =>
+        UpdateSingleRowAsync("UPDATE identity.users SET display_name = NULL WHERE id = @target", ("target", userId));
+
     public async Task FailLastRequestUpdatesAsync()
     {
         await using var connection = new NpgsqlConnection(connectionStringBuilder.ConnectionString);

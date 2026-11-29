@@ -111,6 +111,22 @@ namespace Murmli.Backend.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deletion_started_at");
 
+                    b.Property<string>("DisplayName")
+                        .HasColumnType("text")
+                        .HasColumnName("display_name");
+
+                    b.Property<int?>("DisplayNameChangeCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("display_name_change_count");
+
+                    b.Property<DateOnly?>("DisplayNameChangedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("display_name_changed_on");
+
+                    b.Property<DateTimeOffset?>("DisplayNameConfirmedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("display_name_confirmed_at");
+
                     b.Property<DateOnly?>("LastRequestOn")
                         .HasColumnType("date")
                         .HasColumnName("last_request_on");

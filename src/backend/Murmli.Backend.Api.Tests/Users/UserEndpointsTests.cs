@@ -65,6 +65,19 @@ public class UserEndpointsTests(PostgresFixture postgres) : IClassFixture<Postgr
     }
 
     [Fact]
+    public async Task GetMe_NewAccount_ReturnsUnconfirmedRandomDisplayName()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString);
+
+        var user = await api.GetUserAsync("AuthUser0000000000000000000001");
+
+        Assert.Matches(@"\AMurmli [1-9][0-9]{3}\z", user.DisplayName);
+        Assert.False(user.DisplayNameConfirmed);
+        var storedUser = Assert.Single(await ReadUsersAsync(api));
+        Assert.Equal((user.DisplayName, (DateTimeOffset?)null), (storedUser.DisplayName, storedUser.DisplayNameConfirmedAt));
+    }
+
+    [Fact]
     public async Task GetMe_ConcurrentFirstRequests_CreateOneUser()
     {
         await using var api = await ApiHost.StartAsync(connectionString);
@@ -126,7 +139,12 @@ public class UserEndpointsTests(PostgresFixture postgres) : IClassFixture<Postgr
         var otherOwnerEntryId = Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, foreignBoardId)).Id;
         var administration = new DatabaseAdministration(connectionString);
         await administration.InsertMemberEntryAsync(ownBoardId, otherUser.AccountId, now.AddMilliseconds(1));
-        var deletedUserEntryId = await administration.InsertMemberEntryAsync(foreignBoardId, deletedUser.AccountId, now.AddMilliseconds(1));
+        var deletedUserEntryId = await administration.InsertMemberEntryAsync(
+            foreignBoardId,
+            deletedUser.AccountId,
+            now.AddMilliseconds(1),
+            name: deletedUser.DisplayName
+        );
 
         var statusCode = await DeleteMeAsync(api, TestTokens.Create(deletedUser.AuthUserId));
 
@@ -156,8 +174,8 @@ public class UserEndpointsTests(PostgresFixture postgres) : IClassFixture<Postgr
         Assert.Equal(
             new[]
             {
-                new SyncMember(otherOwnerEntryId, "", "owner", "active", true),
-                new SyncMember(deletedUserEntryId, "", "member", "active", false),
+                new SyncMember(otherOwnerEntryId, otherUser.DisplayName, "owner", "active", true),
+                new SyncMember(deletedUserEntryId, deletedUser.DisplayName, "member", "active", false),
             },
             foreignBlock.Members
         );

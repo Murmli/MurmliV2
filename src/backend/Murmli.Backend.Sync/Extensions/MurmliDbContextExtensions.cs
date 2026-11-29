@@ -13,6 +13,19 @@ internal static class MurmliDbContextExtensions
         context.Database.AutoSavepointsEnabled = false;
     }
 
+    public static async Task<SyncScope?> LockScopeAsync(
+        this MurmliDbContext context,
+        Guid scopeId,
+        CancellationToken cancellationToken = default
+    ) =>
+        (
+            await context
+                .Set<SyncScope>()
+                .FromSql($"SELECT * FROM sync.scopes WHERE id = {scopeId} FOR NO KEY UPDATE")
+                .AsTracking()
+                .ToListAsync(cancellationToken)
+        ).SingleOrDefault();
+
     public static async Task<SyncScope?> LockPersonalScopeAsync(
         this MurmliDbContext context,
         Guid accountId,

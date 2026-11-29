@@ -11,4 +11,12 @@ public class User
     public DateTimeOffset? DeletionStartedAt { get; set; }
 
     public DateOnly? LastRequestOn { get; set; }
+
+    public string? DisplayName { get; set; }
+
+    public DateTimeOffset? DisplayNameConfirmedAt { get; set; }
+
+    public DateOnly? DisplayNameChangedOn { get; set; }
+
+    public int? DisplayNameChangeCount { get; set; }
 }

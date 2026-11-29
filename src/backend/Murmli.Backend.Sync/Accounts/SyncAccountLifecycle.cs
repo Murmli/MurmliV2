@@ -65,6 +65,23 @@ public sealed partial class SyncAccountLifecycle(
         }
     }
 
+    public async Task EnsureDisplayNameAsync(Guid accountId, string fallbackName, CancellationToken cancellationToken = default)
+    {
+        var assigned = await context
+            .Database.CreateExecutionStrategy()
+            .ExecuteInTransactionAsync(
+                attemptCancellationToken => SetMissingDisplayNameAsync(accountId, fallbackName, attemptCancellationToken),
+                // A replay after an ambiguous commit finds the name and changes nothing
+                _ => Task.FromResult(false),
+                IsolationLevel.ReadCommitted,
+                cancellationToken
+            );
+        if (assigned)
+        {
+            await PropagateDisplayNameAsync(accountId, cancellationToken);
+        }
+    }
+
     internal async Task<SyncBootstrapResult> EnsurePersonalScopeAsync(Guid accountId, CancellationToken cancellationToken = default)
     {
         var personalScopeId = Guid.NewGuid();
@@ -155,6 +172,70 @@ public sealed partial class SyncAccountLifecycle(
             .Set<SyncScope>()
             .Where(scope => scope.Id == scopeId && scope.OwnerAccountId == accountId)
             .ExecuteDeleteAsync(cancellationToken);
+    }
+
+    private async Task<bool> SetMissingDisplayNameAsync(Guid accountId, string displayName, CancellationToken cancellationToken)
+    {
+        context.PrepareSyncUnitAttempt();
+        await SetLockTimeoutAsync(cancellationToken);
+        await context.LockPersonalScopeAsync(accountId, cancellationToken);
+        // The condition lets only the first of concurrent calls write
+        var updated = await context
+            .Users.Where(user => user.Id == accountId && user.DisplayName == null && user.DeletionStartedAt == null)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(user => user.DisplayName, displayName), cancellationToken);
+        return updated == 1;
+    }
+
+    private async Task PropagateDisplayNameAsync(Guid accountId, CancellationToken cancellationToken)
+    {
+        var scopeIds = await context
+            .Set<SyncMemberEntry>()
+            .Where(entry =>
+                entry.AccountId == accountId
+                && entry.State == SyncMemberState.Active
+                && context.Users.Any(user => user.Id == accountId && user.DisplayName != null && user.DisplayName != entry.Name)
+            )
+            .OrderBy(entry => entry.ScopeId)
+            .Select(entry => entry.ScopeId)
+            .ToListAsync(cancellationToken);
+        var strategy = context.Database.CreateExecutionStrategy();
+        foreach (var scopeId in scopeIds)
+        {
+            await strategy.ExecuteInTransactionAsync(
+                attemptCancellationToken => UpdateMemberNameAsync(accountId, scopeId, attemptCancellationToken),
+                // A replay after an ambiguous commit finds the entry renamed and changes nothing
+                _ => Task.FromResult(false),
+                IsolationLevel.ReadCommitted,
+                cancellationToken
+            );
+        }
+    }
+
+    private async Task UpdateMemberNameAsync(Guid accountId, Guid scopeId, CancellationToken cancellationToken)
+    {
+        context.PrepareSyncUnitAttempt();
+        await SetLockTimeoutAsync(cancellationToken);
+        await context.LockPersonalScopeAsync(accountId, cancellationToken);
+        var displayName = await context
+            .Users.Where(user => user.Id == accountId)
+            .Select(user => user.DisplayName)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (displayName is null || await context.LockScopeAsync(scopeId, cancellationToken) is not { } scope)
+        {
+            return;
+        }
+
+        var renamed = await context
+            .Set<SyncMemberEntry>()
+            .Where(entry =>
+                entry.ScopeId == scopeId && entry.AccountId == accountId && entry.State == SyncMemberState.Active && entry.Name != displayName
+            )
+            .ExecuteUpdateAsync(setters => setters.SetProperty(entry => entry.Name, displayName), cancellationToken);
+        if (renamed > 0)
+        {
+            scope.Version++;
+            await context.SaveChangesAsync(cancellationToken);
+        }
     }
 
     private Task SetLockTimeoutAsync(CancellationToken cancellationToken) =>

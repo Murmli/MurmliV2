@@ -27,7 +27,8 @@ internal static class UserEndpoints
             return TypedResults.Unauthorized();
         }
 
-        return TypedResults.Ok(new UserResponse(account.Id));
+        // Null only for a row an older revision inserted after the lookup of this request
+        return TypedResults.Ok(new UserResponse(account.Id, account.DisplayName ?? "", account.DisplayNameConfirmedAt is not null));
     }
 
     public static async Task<Results<NoContent, ProblemHttpResult>> DeleteMeAsync(ClaimsPrincipal user, UserRegistry userRegistry)
