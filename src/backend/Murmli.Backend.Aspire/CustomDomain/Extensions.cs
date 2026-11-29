@@ -16,6 +16,18 @@ public static class Extensions
             ? resource.PublishAsAzureContainerApp(configureCustomDomain)
             : resource;
 
+    public static ReferenceExpression GetPublicUrl<T>(this IResourceBuilder<T> resource)
+        where T : IResourceWithEndpoints
+    {
+        if (!resource.ApplicationBuilder.ExecutionContext.IsPublishMode)
+        {
+            return ReferenceExpression.Create($"{resource.GetEndpoint("http")}");
+        }
+
+        var customDomain = resource.ApplicationBuilder.CreateResourceBuilder<ParameterResource>(CustomDomainParameterName(resource.Resource.Name)).Resource;
+        return ReferenceExpression.Create($"https://{customDomain}");
+    }
+
     private static Action<AzureResourceInfrastructure, ContainerApp>? AddCustomDomainConfiguration(IDistributedApplicationBuilder builder, string resourceName)
     {
         // Publish only, aspire run would otherwise ask for values it never uses
@@ -24,9 +36,11 @@ public static class Extensions
             return null;
         }
 
-        var customDomain = builder.AddParameter($"{resourceName}-custom-domain");
+        var customDomain = builder.AddParameter(CustomDomainParameterName(resourceName));
         // Aspire treats an empty configured value as missing, the value overload keeps it
         var certificateName = builder.AddParameter($"{resourceName}-certificate-name", builder.Configuration[$"Parameters:{resourceName}-certificate-name"] ?? string.Empty);
         return (_, containerApp) => containerApp.ConfigureCustomDomain(customDomain, certificateName);
     }
+
+    private static string CustomDomainParameterName(string resourceName) => $"{resourceName}-custom-domain";
 }

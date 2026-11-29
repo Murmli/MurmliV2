@@ -15,9 +15,7 @@ class AppEndpoints {
       ),
       Flavor.development => AppEndpoints._(
         api: Uri.https('api.dev.murmli.de'),
-        auth: Uri.https(
-          'auth.kinddune-9cab4a57.francecentral.azurecontainerapps.io',
-        ),
+        auth: Uri.https('id.dev.murmli.de'),
       ),
       Flavor.production => throw UnimplementedError(
         'The production flavor has no endpoints until the release.',

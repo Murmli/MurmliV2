@@ -111,6 +111,21 @@ public class ExtensionsTests
         Assert.DoesNotContain("Authentication__Schemes__Bearer__RequireHttpsMetadata", environment.Keys);
     }
 
+    [Fact]
+    public async Task WithAuth_PublishMode_PointsIssuerAtAuthCustomDomain()
+    {
+        var authEnvironment = await AppHostEnvironment.GetAsync("auth", AppHostEnvironment.PublishModeArguments);
+        var apiEnvironment = await AppHostEnvironment.GetAsync("api", AppHostEnvironment.PublishModeArguments);
+
+        Assert.Equal("https://{auth-custom-domain.value}", authEnvironment["BETTER_AUTH_URL"]);
+        Assert.Equal(authEnvironment["BETTER_AUTH_URL"], apiEnvironment["Authentication__Schemes__Bearer__ValidIssuer"]);
+        Assert.Equal(
+            "https://{auth-custom-domain.value}/.well-known/openid-configuration",
+            apiEnvironment["Authentication__Schemes__Bearer__MetadataAddress"]
+        );
+        Assert.Equal("{auth.bindings.http.url}", apiEnvironment["AuthService__BaseAddress"]);
+    }
+
     private static async Task<string[]> GetInstallArgumentsAsync(string[] arguments)
     {
         await using var appHost = await DistributedApplicationTestingBuilder.CreateAsync<Projects.Murmli_Backend_Aspire>(
