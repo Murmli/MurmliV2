@@ -28,7 +28,7 @@ Ein Managed Certificate lässt sich erst anlegen, wenn der Hostname an der App h
 
 Bis zum Deploy aus Schritt 4 setzt jeder Deploy die Bindung aus Schritt 3 wieder auf `Disabled`. Das Managed Certificate bleibt in der Umgebung, der Deploy aus Schritt 4 bindet es wieder.
 
-Noch nicht erledigt: Schritte 3 und 4 für `id.dev.murmli.de`. Bis dahin ist die Bindung deaktiviert, die App spricht `auth` über dessen Standard-Domain an, und `BETTER_AUTH_URL` (Issuer der JWTs) ist die Adresse von `auth` aus Aspire. Entschieden, aber noch nicht gebaut: Mit Schritt 4 wechseln die Adresse in der App, `BETTER_AUTH_URL` und `ValidIssuer` der API auf `https://id.dev.murmli.de`, nicht vorher, weil die API die Signaturschlüssel über `jwks_uri` aus `BETTER_AUTH_URL` holt und ohne Zertifikat jedes Token ablehnte. Die Notiz entfällt, sobald `auth-certificate-name` in `appsettings.azure-dev.json` gesetzt ist.
+Nach einer Neuanlage der Umgebung zuerst beide Zertifikatsnamen leeren, sonst verweist der Deploy auf Zertifikate, die es in der neuen Umgebung nicht gibt, dann ab Schritt 1 (neue Standard-Domain und Verification-ID). Bis zum Deploy aus Schritt 4 scheitert jede Anmeldung: Im Publish-Mode ist der Issuer der JWTs (`BETTER_AUTH_URL`, `ValidIssuer` und `MetadataAddress` der API) `https://<auth-custom-domain>` (`GetPublicUrl` in `CustomDomain/Extensions.cs`), ohne Zertifikat lädt die API über `jwks_uri` keine Signaturschlüssel.
 
 ## Anmeldung beim Deploy (Aspire 13.6.5)
 
