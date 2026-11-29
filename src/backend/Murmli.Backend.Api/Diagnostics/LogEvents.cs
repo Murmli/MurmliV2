@@ -13,4 +13,6 @@ internal static class LogEvents
     public const int StaleAccountDeletionCompleted = 2004;
 
     public const int AccountResolutionFailed = 2005;
+
+    public const int StaleAccountDeletionDeferred = 2006;
 }
