@@ -47,25 +47,28 @@ internal sealed class SyncCommandUnit(MurmliDbContext context, SyncDataTypeRegis
     public Task<SyncCommandOutcome> RunInCurrentTransactionAsync(SyncCommandUnitInput input, CancellationToken cancellationToken = default) =>
         RunAttemptAsync(input, cancellationToken);
 
-    private static SyncCommandOutcome Applied(SyncCommandClaim claim) => CreateOutcome(claim, SyncResultStatus.Applied, null, null);
+    private SyncCommandOutcome Applied(SyncCommandClaim claim) => CreateOutcome(claim, SyncResultStatus.Applied, null, null);
 
-    private static SyncCommandOutcome Ignored(SyncCommandClaim claim, SyncIgnoreCause cause) =>
+    private SyncCommandOutcome Ignored(SyncCommandClaim claim, SyncIgnoreCause cause) =>
         CreateOutcome(claim, SyncResultStatus.Ignored, null, cause.Key);
 
-    private static SyncCommandOutcome Rejected(SyncCommandClaim claim, SyncRejectionReason reason) =>
+    private SyncCommandOutcome Rejected(SyncCommandClaim claim, SyncRejectionReason reason) =>
         CreateOutcome(claim, SyncResultStatus.Rejected, reason.Key, null);
 
-    private static SyncCommandOutcome CreateOutcome(SyncCommandClaim claim, SyncResultStatus status, string? reason, string? cause) =>
+    private SyncCommandOutcome CreateOutcome(SyncCommandClaim claim, SyncResultStatus status, string? reason, string? cause) =>
         new(
             claim.CommandId,
             status,
             reason,
             cause,
             null,
-            SyncCommandTarget.FromCommand(claim.ScopeId, claim.DataType, claim.RecordId, claim.Kind)
+            SyncCommandTarget.FromCommand(claim.ScopeId, claim.DataType, claim.RecordId, claim.Kind, IsScopeRoot(claim.DataType))
         );
 
-    private static SyncCommandOutcome? GetRuleOutcome(SyncCommandClaim claim, SyncRuleDecision decision) =>
+    // A processed command can name a data type a later deploy removed
+    private bool IsScopeRoot(string dataTypeName) => registry.TryGet(dataTypeName, out var dataType) && dataType.IsScopeRoot;
+
+    private SyncCommandOutcome? GetRuleOutcome(SyncCommandClaim claim, SyncRuleDecision decision) =>
         decision switch
         {
             { RejectionReason: { } reason } => Rejected(claim, reason),
@@ -204,7 +207,7 @@ internal sealed class SyncCommandUnit(MurmliDbContext context, SyncDataTypeRegis
             null,
             null,
             new SyncStoredResult(status.Key, stored.Reason, stored.Cause),
-            SyncCommandTarget.FromCommand(stored.ScopeId, stored.DataType, stored.RecordId, stored.Kind)
+            SyncCommandTarget.FromCommand(stored.ScopeId, stored.DataType, stored.RecordId, stored.Kind, IsScopeRoot(stored.DataType))
         );
     }
 

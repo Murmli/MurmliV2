@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "id": "core/singletons/unsent-group-loses-to-any-write",
+  "rule": "https://github.com/Murmli/MurmliV2/issues/195 Eine Gruppe, die ein create nicht sendet, gilt als nie geschrieben",
+  "dataTypes": ["testPreference"],
+  "devices": { "phone": { "account": "alice" }, "tablet": { "account": "alice" } },
+  "given": [],
+  "race": [
+    { "label": "phone", "device": "phone", "kind": "create", "dataType": "testPreference", "scope": "$personal", "record": "$personal", "at": -2000, "fields": { "tags": ["red"], "muted": false } },
+    { "label": "tablet", "device": "tablet", "kind": "create", "dataType": "testPreference", "scope": "$personal", "record": "$personal", "at": -1000, "fields": { "tags": ["blue"] } }
+  ],
+  "expect": {
+    "results": { "phone": { "status": "applied" }, "tablet": { "status": "applied" } },
+    "records": [ { "dataType": "testPreference", "record": "$personal", "fields": { "tags": ["blue"], "muted": false } } ],
+    "absent": []
+  }
+}

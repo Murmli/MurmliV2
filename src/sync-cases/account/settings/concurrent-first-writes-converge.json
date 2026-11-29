@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "id": "account/settings/concurrent-first-writes-converge",
+  "rule": "https://github.com/Murmli/MurmliV2/issues/195 Eine Gruppe, die ein create nicht sendet, gilt als nie geschrieben",
+  "dataTypes": ["accountSettings"],
+  "devices": { "phone": { "account": "alice" }, "tablet": { "account": "alice" } },
+  "given": [],
+  "race": [
+    { "label": "phone", "device": "phone", "kind": "create", "dataType": "accountSettings", "scope": "$personal", "record": "$personal", "at": -2000, "fields": { "language": "german", "sendErrorReports": false } },
+    { "label": "tablet", "device": "tablet", "kind": "create", "dataType": "accountSettings", "scope": "$personal", "record": "$personal", "at": -1000, "fields": { "sendErrorReports": true } }
+  ],
+  "expect": {
+    "results": { "phone": { "status": "applied" }, "tablet": { "status": "applied" } },
+    "records": [ { "dataType": "accountSettings", "record": "$personal", "fields": { "language": "german", "sendErrorReports": true } } ],
+    "absent": []
+  }
+}

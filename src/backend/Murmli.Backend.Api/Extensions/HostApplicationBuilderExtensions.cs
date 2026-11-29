@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
+using Murmli.Backend.Api.Accounts;
 using Murmli.Backend.Api.AuthService;
 using Murmli.Backend.Api.Database;
 using Murmli.Backend.Api.Diagnostics;
@@ -65,7 +66,11 @@ public static class HostApplicationBuilderExtensions
 
         builder.Services.AddSingleton(TimeProvider.System);
         builder.AddSync();
-        builder.Services.AddSyncDataType<ShoppingListType>().AddSyncDataType<ShoppingListItemType>();
+        builder
+            .Services.AddSyncDataType<ShoppingListType>()
+            .AddSyncDataType<ShoppingListItemType>()
+            .AddSyncDataType<ShoppingCategoryOrderType>()
+            .AddSyncDataType<AccountSettingsType>();
         builder.Services.AddSyncAccountBootstrapContributor<FirstShoppingListContributor>();
         builder
             .Services.AddOptions<ShoppingListOptions>()

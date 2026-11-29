@@ -63,7 +63,7 @@ internal sealed class SyncCommandParser(SyncDataTypeRegistry registry)
         var dataType = dataTypeName is not null && registry.TryGet(dataTypeName, out var registeredDataType) ? registeredDataType : null;
         var target =
             scopeId is { } targetScopeId && recordId is { } targetRecordId && dataType is not null
-                ? SyncCommandTarget.FromCommand(targetScopeId, dataType.Name, targetRecordId, kind)
+                ? SyncCommandTarget.FromCommand(targetScopeId, dataType.Name, targetRecordId, kind, dataType.IsScopeRoot)
                 : null;
         // Unknown kinds and data types stay unclaimed: sync.processed_commands holds no string a device chose
         if (
@@ -79,11 +79,12 @@ internal sealed class SyncCommandParser(SyncDataTypeRegistry registry)
         }
 
         var claim = new SyncCommandClaim(claimedCommandId, commandKind.Key, claimedScopeId, dataType.Name, claimedRecordId, time);
-        var claimedTarget = SyncCommandTarget.FromCommand(claimedScopeId, dataType.Name, claimedRecordId, claim.Kind);
+        var claimedTarget = SyncCommandTarget.FromCommand(claimedScopeId, dataType.Name, claimedRecordId, claim.Kind, dataType.IsScopeRoot);
         if (
             hasUnknownMember
             || !listedTypes.Contains(dataType)
-            || (dataType.IsScopeRoot ? claimedRecordId != claimedScopeId : claimedRecordId == claimedScopeId)
+            || (dataType.UsesScopeIdAsRecordId ? claimedRecordId != claimedScopeId : claimedRecordId == claimedScopeId)
+            || (dataType.IsScopeSingleton && commandKind == SyncCommandKind.Delete)
             || !TryParseFields(members, commandKind, dataType, out var changes)
         )
         {

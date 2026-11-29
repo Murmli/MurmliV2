@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "id": "account/settings/later-language-wins",
+  "rule": "https://github.com/Murmli/MurmliV2/issues/122 Je Feld gewinnt die spätere Zeit",
+  "dataTypes": ["accountSettings"],
+  "devices": { "phone": { "account": "alice" }, "tablet": { "account": "alice" } },
+  "given": [
+    { "device": "phone", "kind": "create", "dataType": "accountSettings", "scope": "$personal", "record": "$personal", "at": -60000, "fields": { "language": "system", "sendErrorReports": true } }
+  ],
+  "race": [
+    { "label": "phone", "device": "phone", "kind": "setFields", "dataType": "accountSettings", "scope": "$personal", "record": "$personal", "at": -2000, "fields": { "language": "german" } },
+    { "label": "tablet", "device": "tablet", "kind": "setFields", "dataType": "accountSettings", "scope": "$personal", "record": "$personal", "at": -1000, "fields": { "language": "english" } }
+  ],
+  "expect": {
+    "results": { "phone": { "status": "applied" }, "tablet": { "status": "applied" } },
+    "records": [ { "dataType": "accountSettings", "record": "$personal", "fields": { "language": "english", "sendErrorReports": true } } ],
+    "absent": []
+  },
+  "expectByOrder": {
+    "tablet>phone": { "results": { "phone": { "status": "ignored", "cause": "lostToNewer" }, "tablet": { "status": "applied" } } }
+  }
+}

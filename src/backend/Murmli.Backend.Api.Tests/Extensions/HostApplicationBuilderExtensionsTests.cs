@@ -102,6 +102,8 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
     [InlineData("ownedScopeLimitOnNonRoot", "Sync:DataTypes:testNote:MaxOwnedScopesPerAccount applies only to scope root types.")]
     [InlineData("ownedScopeLimitBelowOne", "Sync:DataTypes:testBoard:MaxOwnedScopesPerAccount must be at least 1.")]
     [InlineData("scopeRootBelowOne", "The data type 'zeroRootBoard' (ZeroRootBoardType) must call ScopeRoot with a value of at least 1.")]
+    [InlineData("singletonScopeRoot", "The data type 'rootPreference' (RootPreferenceType) calls both SingletonInScope and ScopeRoot.")]
+    [InlineData("recordLimitOnSingleton", "Sync:DataTypes:testPreference:MaxRecordsPerScope does not apply to singleton types.")]
     [InlineData(
         "createRoleBelowSetFieldsRole",
         "The data type 'lowerCreateRoleCard' (LowerCreateRoleCardType) requires the role 'member' for create, which does not satisfy the role 'owner' for setFields"
@@ -238,6 +240,12 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
             case "scopeRootBelowOne":
                 builder.Services.AddSyncDataType<ZeroRootBoardType>();
                 break;
+            case "singletonScopeRoot":
+                builder.Services.AddSyncDataType<RootPreferenceType>();
+                break;
+            case "recordLimitOnSingleton":
+                builder.Services.AddSyncDataType<TestPreferenceType>();
+                break;
             case "createRoleBelowSetFieldsRole":
                 builder.Services.AddSyncDataType<TestBoardType>().AddSyncDataType<LowerCreateRoleCardType>();
                 break;
@@ -251,6 +259,7 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
         {
             "ownedScopeLimitOnNonRoot" => new() { ["Sync:DataTypes:testNote:MaxOwnedScopesPerAccount"] = "1" },
             "ownedScopeLimitBelowOne" => new() { ["Sync:DataTypes:testBoard:MaxOwnedScopesPerAccount"] = "0" },
+            "recordLimitOnSingleton" => new() { ["Sync:DataTypes:testPreference:MaxRecordsPerScope"] = "1" },
             _ => null,
         };
 

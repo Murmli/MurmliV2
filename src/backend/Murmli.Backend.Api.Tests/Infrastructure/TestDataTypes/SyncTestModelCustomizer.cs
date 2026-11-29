@@ -11,5 +11,6 @@ internal sealed class SyncTestModelCustomizer(ModelCustomizerDependencies depend
         modelBuilder.ApplyConfiguration(new TestNoteConfiguration());
         modelBuilder.ApplyConfiguration(new TestBoardConfiguration());
         modelBuilder.ApplyConfiguration(new TestCardConfiguration());
+        modelBuilder.ApplyConfiguration(new TestPreferenceConfiguration());
     }
 }
