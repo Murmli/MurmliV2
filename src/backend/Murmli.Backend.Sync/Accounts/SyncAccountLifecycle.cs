@@ -152,6 +152,17 @@ public sealed partial class SyncAccountLifecycle(
         }
     }
 
+    internal Task<bool> UpdateMemberNameAsync(Guid accountId, Guid scopeId, CancellationToken cancellationToken = default) =>
+        context
+            .Database.CreateExecutionStrategy()
+            .ExecuteInTransactionAsync(
+                attemptCancellationToken => RenameMemberEntryAsync(accountId, scopeId, attemptCancellationToken),
+                // A replay after an ambiguous commit finds the entry renamed and changes nothing
+                _ => Task.FromResult(false),
+                IsolationLevel.ReadCommitted,
+                cancellationToken
+            );
+
     private async Task<SyncBootstrapResult> InsertPersonalScopeAsync(
         Guid accountId,
         Guid personalScopeId,
@@ -342,20 +353,13 @@ public sealed partial class SyncAccountLifecycle(
             .OrderBy(entry => entry.ScopeId)
             .Select(entry => entry.ScopeId)
             .ToListAsync(cancellationToken);
-        var strategy = context.Database.CreateExecutionStrategy();
         foreach (var scopeId in scopeIds)
         {
-            await strategy.ExecuteInTransactionAsync(
-                attemptCancellationToken => UpdateMemberNameAsync(accountId, scopeId, attemptCancellationToken),
-                // A replay after an ambiguous commit finds the entry renamed and changes nothing
-                _ => Task.FromResult(false),
-                IsolationLevel.ReadCommitted,
-                cancellationToken
-            );
+            await UpdateMemberNameAsync(accountId, scopeId, cancellationToken);
         }
     }
 
-    private async Task UpdateMemberNameAsync(Guid accountId, Guid scopeId, CancellationToken cancellationToken)
+    private async Task<bool> RenameMemberEntryAsync(Guid accountId, Guid scopeId, CancellationToken cancellationToken)
     {
         context.PrepareSyncUnitAttempt();
         await SetLockTimeoutAsync(cancellationToken);
@@ -366,7 +370,7 @@ public sealed partial class SyncAccountLifecycle(
             .SingleOrDefaultAsync(cancellationToken);
         if (displayName is null || await context.LockScopeAsync(scopeId, cancellationToken) is not { } scope)
         {
-            return;
+            return false;
         }
 
         var renamed = await context
@@ -375,11 +379,14 @@ public sealed partial class SyncAccountLifecycle(
                 entry.ScopeId == scopeId && entry.AccountId == accountId && entry.State == SyncMemberState.Active && entry.Name != displayName
             )
             .ExecuteUpdateAsync(setters => setters.SetProperty(entry => entry.Name, displayName), cancellationToken);
-        if (renamed > 0)
+        if (renamed == 0)
         {
-            scope.Version++;
-            await context.SaveChangesAsync(cancellationToken);
+            return false;
         }
+
+        scope.Version++;
+        await context.SaveChangesAsync(cancellationToken);
+        return true;
     }
 
     private Task SetLockTimeoutAsync(CancellationToken cancellationToken) =>

@@ -20,6 +20,8 @@ internal static class LogProperties
 
     public const string RemovedRecordCount = "RemovedRecordCount";
 
+    public const string ReconciledMemberNameCount = "ReconciledMemberNameCount";
+
     public const string ScopeId = "ScopeId";
 
     public const string RecordId = "RecordId";

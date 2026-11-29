@@ -8,6 +8,7 @@ using Microsoft.Extensions.Options;
 using Murmli.Backend.Data;
 using Murmli.Backend.Data.Extensions;
 using Murmli.Backend.Data.Sync;
+using Murmli.Backend.Sync.Accounts;
 using Murmli.Backend.Sync.Configuration;
 using Murmli.Backend.Sync.DataTypes;
 using Murmli.Backend.Sync.Diagnostics;
@@ -81,6 +82,13 @@ public sealed partial class SyncCleanupRunner
                 timeLimit.Token
             );
             await RunContributorsAsync(scope.ServiceProvider, now, cleanupOptions.BatchSize, removed, timeLimit.Token);
+            await ReconcileMemberNamesAsync(
+                context,
+                scope.ServiceProvider.GetRequiredService<SyncAccountLifecycle>(),
+                cleanupOptions.BatchSize,
+                removed,
+                timeLimit.Token
+            );
             LogCompleted(start, removed);
             result = SyncTelemetry.CleanupSucceeded;
         }
@@ -281,6 +289,52 @@ public sealed partial class SyncCleanupRunner
             .ExecuteDeleteAsync(cancellationToken);
     }
 
+    private static async Task ReconcileMemberNamesAsync(
+        MurmliDbContext context,
+        SyncAccountLifecycle lifecycle,
+        int batchSize,
+        RemovedCounts removed,
+        CancellationToken cancellationToken
+    )
+    {
+        var lastEntryId = Guid.Empty;
+        while (true)
+        {
+            var entries = await context
+                .Set<SyncMemberEntry>()
+                .Where(entry =>
+                    entry.Id.CompareTo(lastEntryId) > 0
+                    && entry.State == SyncMemberState.Active
+                    && context.Users.Any(user => user.Id == entry.AccountId && user.DisplayName != null && user.DisplayName != entry.Name)
+                )
+                .OrderBy(entry => entry.Id)
+                .Select(entry => new { entry.Id, AccountId = entry.AccountId!.Value, entry.ScopeId })
+                .Take(batchSize)
+                .ToListAsync(cancellationToken);
+            foreach (var entry in entries)
+            {
+                try
+                {
+                    if (await lifecycle.UpdateMemberNameAsync(entry.AccountId, entry.ScopeId, cancellationToken))
+                    {
+                        removed.ReconciledMemberNames++;
+                    }
+                }
+                catch (Exception exception) when (exception.IsLockTimeout())
+                {
+                    // The next run tries the entry again
+                }
+            }
+
+            if (entries.Count < batchSize)
+            {
+                return;
+            }
+
+            lastEntryId = entries[^1].Id;
+        }
+    }
+
     private Task SetLockTimeoutAsync(MurmliDbContext context, CancellationToken cancellationToken) =>
         context.Database.ExecuteSqlAsync($"SELECT set_config('lock_timeout', {lockTimeout}, true)", cancellationToken);
 
@@ -308,7 +362,8 @@ public sealed partial class SyncCleanupRunner
             (long)Stopwatch.GetElapsedTime(start).TotalMilliseconds,
             removed.Tombstones,
             removed.ProcessedCommands,
-            removed.Records
+            removed.Records,
+            removed.ReconciledMemberNames
         );
 
     private void LogCompleted(long start, RemovedCounts removed) =>
@@ -316,7 +371,8 @@ public sealed partial class SyncCleanupRunner
             (long)Stopwatch.GetElapsedTime(start).TotalMilliseconds,
             removed.Tombstones,
             removed.ProcessedCommands,
-            removed.Records
+            removed.Records,
+            removed.ReconciledMemberNames
         );
 
     private void RecordRun(Activity? activity, string result, long start, RemovedCounts removed, DateTimeOffset runTime)
@@ -340,6 +396,8 @@ public sealed partial class SyncCleanupRunner
         public int ProcessedCommands { get; set; }
 
         public List<(string Kind, int Count)> Contributors { get; } = [];
+
+        public int ReconciledMemberNames { get; set; }
 
         public int Records => Contributors.Sum(contributor => contributor.Count);
     }
