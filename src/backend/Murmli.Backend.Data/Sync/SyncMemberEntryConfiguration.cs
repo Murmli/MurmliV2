@@ -15,6 +15,7 @@ internal sealed class SyncMemberEntryConfiguration : IEntityTypeConfiguration<Sy
             .IsUnique()
             .HasDatabaseName("ux_member_entries_scope_id_account_id");
         builder.HasIndex(entry => entry.AccountId).HasDatabaseName("ix_member_entries_account_id");
+        builder.HasIndex(entry => entry.ScopeId).HasFilter("state = 'former'").HasDatabaseName("ix_member_entries_scope_id_former");
 
         builder.Property(entry => entry.Id).HasColumnName("id").ValueGeneratedNever();
         builder.Property(entry => entry.ScopeId).HasColumnName("scope_id");

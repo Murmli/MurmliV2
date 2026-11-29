@@ -30,4 +30,20 @@ public sealed partial class SyncMembership
             + "}"
     )]
     private partial void LogInvitationUsed(string operationKind, Guid? invitationId, Guid? scopeId, string status, string? reason);
+
+    [LoggerMessage(
+        EventId = LogEvents.SyncMembershipOperationRejected,
+        EventName = nameof(LogEvents.SyncMembershipOperationRejected),
+        Level = LogLevel.Information,
+        Message = "The membership operation {"
+            + LogProperties.OperationId
+            + "} of the kind {"
+            + LogProperties.OperationKind
+            + "} on the sync scope {"
+            + LogProperties.ScopeId
+            + "} was rejected with the reason {"
+            + LogProperties.Reason
+            + "}"
+    )]
+    private partial void LogMembershipOperationRejected(Guid operationId, string operationKind, Guid scopeId, string reason);
 }

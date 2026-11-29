@@ -23,4 +23,6 @@ internal static class LogEvents
     public const int SyncInvitationCreated = 3009;
 
     public const int SyncInvitationUsed = 3010;
+
+    public const int SyncMembershipOperationRejected = 3011;
 }

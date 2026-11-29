@@ -227,12 +227,12 @@ internal sealed class SyncChangeReader(
         }
 
         var removedScopeIds = GetRemovedScopeIds(token?.Scopes ?? [], outcomes, heads.Select(head => head.Id).ToHashSet());
-        var ownRootDeleteScopeIds = removedScopeIds.Count == 0 ? [] : await ReadOwnRootDeleteScopeIdsAsync(accountId, removedScopeIds, cancellationToken);
+        var ownRemovalScopeIds = removedScopeIds.Count == 0 ? [] : await ReadOwnRemovalScopeIdsAsync(accountId, removedScopeIds, cancellationToken);
         IReadOnlyList<SyncRemovedScope> removedScopes =
         [
             .. removedScopeIds.Select(scopeId => new SyncRemovedScope(
                 scopeId,
-                Array.BinarySearch(ownRootDeleteScopeIds, scopeId, BigEndianGuidComparer.Instance) >= 0
+                Array.BinarySearch(ownRemovalScopeIds, scopeId, BigEndianGuidComparer.Instance) >= 0
             )),
         ];
 
@@ -267,14 +267,10 @@ internal sealed class SyncChangeReader(
         return written;
     }
 
-    private async Task<Guid[]> ReadOwnRootDeleteScopeIdsAsync(
-        Guid accountId,
-        List<Guid> removedScopeIds,
-        CancellationToken cancellationToken
-    )
+    private async Task<Guid[]> ReadOwnRemovalScopeIdsAsync(Guid accountId, List<Guid> removedScopeIds, CancellationToken cancellationToken)
     {
         var scopeIds = removedScopeIds.ToArray();
-        var ownRootDeletes = await context
+        var ownRootDeletes = context
             .Set<ProcessedSyncCommand>()
             .Where(command =>
                 command.AccountId == accountId
@@ -284,9 +280,13 @@ internal sealed class SyncChangeReader(
                 && command.RecordId == command.ScopeId
                 && scopeIds.Contains(command.ScopeId)
             )
-            .Select(command => command.ScopeId)
-            .ToListAsync(cancellationToken);
-        return ownRootDeletes.Order(BigEndianGuidComparer.Instance).ToArray();
+            .Select(command => command.ScopeId);
+        var departures = context
+            .Set<SyncDeparture>()
+            .Where(departure => departure.AccountId == accountId && scopeIds.Contains(departure.ScopeId))
+            .Select(departure => departure.ScopeId);
+        var ownRemovals = await ownRootDeletes.Concat(departures).ToListAsync(cancellationToken);
+        return ownRemovals.Order(BigEndianGuidComparer.Instance).ToArray();
     }
 
     private async Task<bool> HasTooManyDeletionsAsync(

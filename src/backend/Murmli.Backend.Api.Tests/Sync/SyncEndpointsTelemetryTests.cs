@@ -739,6 +739,7 @@ public class SyncEndpointsTelemetryTests(PostgresFixture postgres)
 
         var owner = await SyncTestDevice.SignInAsync(api);
         var member = await SyncTestDevice.SignInAsync(api);
+        var leaver = await SyncTestDevice.SignInAsync(api);
         var now = api.TimeProvider.GetUtcNow();
         await owner.ApplyAllAsync(
             owner.CreateNote(noteId, now, marker),
@@ -770,6 +771,23 @@ public class SyncEndpointsTelemetryTests(PostgresFixture postgres)
         Assert.Contains(boardBlock.Members, boardMember => boardMember.Name == marker);
         member.Token = memberResponse.Token;
         await member.ApplyAllAsync(member.SetCardFields(boardId, cardId, now.AddSeconds(1), new JsonObject { ["text"] = $"{marker}b" }));
+        using (var leaverDisplayNameResponse = await leaver.SetDisplayNameAsync(marker))
+        {
+            Assert.Equal(HttpStatusCode.OK, leaverDisplayNameResponse.StatusCode);
+        }
+
+        Assert.Equal(boardId, await leaver.JoinValidAsync(invitation.GetSecret()));
+        await leaver.ApplyAllAsync(leaver.SetCardFields(boardId, cardId, now.AddSeconds(2), new JsonObject { ["done"] = true }));
+        await leaver.LeaveValidAsync(boardId);
+        using (var memberNotFoundResponse = await owner.RemoveMemberAsync(boardId, Guid.NewGuid()))
+        {
+            await SyncTestDevice.AssertProblemAsync(memberNotFoundResponse, HttpStatusCode.NotFound, TestProblemTypes.MemberNotFound);
+        }
+
+        using (var endSharingResponse = await owner.EndSharingAsync(boardId))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, endSharingResponse.StatusCode);
+        }
 
         var outdatedTitle = owner.SetNoteFields(noteId, now.AddSeconds(-1), SyncTestCommands.TitleFields($"{marker}c"));
         Assert.Equal("ignored", Assert.Single((await owner.SyncAllAsync(outdatedTitle)).Results).Status);
@@ -834,11 +852,11 @@ public class SyncEndpointsTelemetryTests(PostgresFixture postgres)
         string[] syncTokens =
         [
             memberResponse.Token,
-            .. owner.ResponseBodies.Concat(member.ResponseBodies).Select(body => SyncTestDevice.DeserializeResponse(body).Token),
+            .. owner.ResponseBodies.Concat(member.ResponseBodies).Concat(leaver.ResponseBodies).Select(body => SyncTestDevice.DeserializeResponse(body).Token),
         ];
         return new RecordedTelemetry(
             marker,
-            [marker, owner.AuthUserId, member.AuthUserId],
+            [marker, owner.AuthUserId, member.AuthUserId, leaver.AuthUserId],
             ["eyJhbGci", invitation.Link, invitation.GetSecret(), .. syncTokens.Distinct()],
             activities,
             logRecords,

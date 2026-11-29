@@ -12,6 +12,8 @@ internal static class SharingProblems
         {
             SyncMembershipRejection.ScopeNotFound => Problem(StatusCodes.Status404NotFound, ProblemTypes.ScopeNotFound),
             SyncMembershipRejection.NotScopeOwner => Problem(StatusCodes.Status403Forbidden, ProblemTypes.NotScopeOwner),
+            SyncMembershipRejection.OwnerCannotLeave => Problem(StatusCodes.Status409Conflict, ProblemTypes.OwnerCannotLeave),
+            SyncMembershipRejection.MemberNotFound => Problem(StatusCodes.Status404NotFound, ProblemTypes.MemberNotFound),
             SyncMembershipRejection.ScopeFull => Problem(StatusCodes.Status409Conflict, ProblemTypes.ScopeFull),
             SyncMembershipRejection.MembershipLimitReached => Problem(StatusCodes.Status409Conflict, ProblemTypes.MembershipLimitReached),
             SyncMembershipRejection.InvitationNotFound => Problem(StatusCodes.Status404NotFound, ProblemTypes.InvitationNotFound),

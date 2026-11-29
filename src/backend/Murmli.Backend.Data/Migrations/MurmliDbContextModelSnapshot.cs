@@ -602,6 +602,22 @@ namespace Murmli.Backend.Data.Migrations
                     b.ToTable("processed_commands", "sync");
                 });
 
+            modelBuilder.Entity("Murmli.Backend.Data.Sync.SyncDeparture", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<Guid>("ScopeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scope_id");
+
+                    b.HasKey("AccountId", "ScopeId")
+                        .HasName("pk_departures");
+
+                    b.ToTable("departures", "sync");
+                });
+
             modelBuilder.Entity("Murmli.Backend.Data.Sync.SyncInvitation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -679,6 +695,10 @@ namespace Murmli.Backend.Data.Migrations
 
                     b.HasIndex("AccountId")
                         .HasDatabaseName("ix_member_entries_account_id");
+
+                    b.HasIndex("ScopeId")
+                        .HasDatabaseName("ix_member_entries_scope_id_former")
+                        .HasFilter("state = 'former'");
 
                     b.HasIndex("ScopeId", "AccountId")
                         .IsUnique()
@@ -836,6 +856,16 @@ namespace Murmli.Backend.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_processed_commands_users_account_id");
+                });
+
+            modelBuilder.Entity("Murmli.Backend.Data.Sync.SyncDeparture", b =>
+                {
+                    b.HasOne("Murmli.Backend.Data.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_departures_users_account_id");
                 });
 
             modelBuilder.Entity("Murmli.Backend.Data.Sync.SyncInvitation", b =>

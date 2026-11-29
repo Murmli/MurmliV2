@@ -144,7 +144,7 @@ internal static class SharingEndpoints
             return AccountGone();
         }
 
-        if (!Guid.TryParseExact(operationIdHeader, "D", out var operationId) || operationId.Version != 4)
+        if (!TryReadOperationId(operationIdHeader, out var operationId))
         {
             return InvalidRequest();
         }
@@ -172,6 +172,94 @@ internal static class SharingEndpoints
             _ => throw new UnreachableException(),
         };
     }
+
+    public static async Task<IResult> RemoveMemberAsync(
+        HttpContext httpContext,
+        Guid scopeId,
+        Guid memberId,
+        [FromHeader(Name = OperationIdHeader)] string? operationIdHeader,
+        [FromServices] SyncMembership membership,
+        [FromServices] SharingRateLimiter rateLimiter,
+        CancellationToken cancellationToken
+    )
+    {
+        if (httpContext.Features.Get<AccountFeature>() is not { IsBeingDeleted: false } account)
+        {
+            return AccountGone();
+        }
+
+        if (!TryReadOperationId(operationIdHeader, out var operationId))
+        {
+            return InvalidRequest();
+        }
+
+        if (!rateLimiter.TryAcquireOperation(account.AccountId, out var retryAfter))
+        {
+            return new RateLimitedProblem(retryAfter);
+        }
+
+        return FromOperationResult(await membership.RemoveMemberAsync(account.AccountId, operationId, scopeId, memberId, cancellationToken));
+    }
+
+    public static async Task<IResult> LeaveAsync(
+        HttpContext httpContext,
+        Guid scopeId,
+        [FromHeader(Name = OperationIdHeader)] string? operationIdHeader,
+        [FromServices] SyncMembership membership,
+        [FromServices] SharingRateLimiter rateLimiter,
+        CancellationToken cancellationToken
+    )
+    {
+        if (httpContext.Features.Get<AccountFeature>() is not { IsBeingDeleted: false } account)
+        {
+            return AccountGone();
+        }
+
+        if (!TryReadOperationId(operationIdHeader, out var operationId))
+        {
+            return InvalidRequest();
+        }
+
+        if (!rateLimiter.TryAcquireOperation(account.AccountId, out var retryAfter))
+        {
+            return new RateLimitedProblem(retryAfter);
+        }
+
+        return FromOperationResult(await membership.LeaveAsync(account.AccountId, operationId, scopeId, cancellationToken));
+    }
+
+    public static async Task<IResult> EndSharingAsync(
+        HttpContext httpContext,
+        Guid scopeId,
+        [FromHeader(Name = OperationIdHeader)] string? operationIdHeader,
+        [FromServices] SyncMembership membership,
+        [FromServices] SharingRateLimiter rateLimiter,
+        CancellationToken cancellationToken
+    )
+    {
+        if (httpContext.Features.Get<AccountFeature>() is not { IsBeingDeleted: false } account)
+        {
+            return AccountGone();
+        }
+
+        if (!TryReadOperationId(operationIdHeader, out var operationId))
+        {
+            return InvalidRequest();
+        }
+
+        if (!rateLimiter.TryAcquireOperation(account.AccountId, out var retryAfter))
+        {
+            return new RateLimitedProblem(retryAfter);
+        }
+
+        return FromOperationResult(await membership.EndSharingAsync(account.AccountId, operationId, scopeId, cancellationToken));
+    }
+
+    private static bool TryReadOperationId(string? operationIdHeader, out Guid operationId) =>
+        Guid.TryParseExact(operationIdHeader, "D", out operationId) && operationId.Version == 4;
+
+    private static IResult FromOperationResult(SyncMembershipResult result) =>
+        result.Reason is { } reason ? SharingProblems.FromRejection(reason) : TypedResults.NoContent();
 
     private static ProblemHttpResult InvalidRequest() =>
         TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest, type: ProblemTypes.InvalidRequest);

@@ -53,6 +53,8 @@ internal sealed class SyncDataTypeRegistry
 
     public bool TryGetRoot(string scopeKind, [NotNullWhen(true)] out SyncDataType? root) => rootsByScopeKind.TryGetValue(scopeKind, out root);
 
+    public IReadOnlyList<SyncDataType> GetOfKind(string scopeKind) => [.. All.Where(dataType => dataType.ScopeKind == scopeKind)];
+
     public IReadOnlyList<SyncDataType> GetListed(IReadOnlyList<string> dataTypes)
     {
         var listedNames = dataTypes.ToHashSet(StringComparer.Ordinal);

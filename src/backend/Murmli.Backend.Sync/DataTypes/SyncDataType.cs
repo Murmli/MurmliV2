@@ -37,6 +37,13 @@ public abstract class SyncDataType
 
     internal abstract Task<string> ReadScopeLabelAsync(MurmliDbContext context, Guid scopeId, CancellationToken cancellationToken);
 
+    internal abstract Task<IReadOnlySet<Guid>> ReadReferencedMemberIdsAsync(
+        MurmliDbContext context,
+        Guid scopeId,
+        IReadOnlyCollection<Guid> memberIds,
+        CancellationToken cancellationToken
+    );
+
     internal abstract SyncRecord CreateRecord(Guid recordId, Guid scopeId);
 
     internal abstract IReadOnlySet<string> ApplyChanges(SyncRecord record, SyncFieldChanges changes, DateTimeOffset commandTime, bool isNew);
@@ -198,6 +205,24 @@ public abstract class SyncDataType<TRecord> : SyncDataType
             }
         }
 
+        var memberReferencePropertyNames = Layout
+            .ServerFields.Where(field => field.IsMemberReference)
+            .Select(field => field.PropertyName)
+            .ToHashSet(StringComparer.Ordinal);
+        foreach (
+            var foreignKey in entityType
+                .GetForeignKeys()
+                .Where(foreignKey => foreignKey.PrincipalEntityType.ClrType == typeof(SyncMemberEntry))
+        )
+        {
+            if (foreignKey.Properties is not [var property] || !memberReferencePropertyNames.Contains(property.Name))
+            {
+                errors.Add(
+                    $"The foreign key {foreignKey.GetConstraintName()} of the data type {DisplayName} references member entries, but its property {string.Join(", ", foreignKey.Properties.Select(foreignKeyProperty => foreignKeyProperty.Name))} binds no MemberReference server field."
+                );
+            }
+        }
+
         foreach (var group in Layout.Groups)
         {
             var property = entityType.FindProperty(group.ChangedAtPropertyName);
@@ -294,6 +319,28 @@ public abstract class SyncDataType<TRecord> : SyncDataType
             .Select(Layout.ScopeLabel ?? throw new InvalidOperationException($"The data type {DisplayName} declares no scope label."))
             .SingleOrDefaultAsync(cancellationToken)
         ?? "";
+
+    internal sealed override async Task<IReadOnlySet<Guid>> ReadReferencedMemberIdsAsync(
+        MurmliDbContext context,
+        Guid scopeId,
+        IReadOnlyCollection<Guid> memberIds,
+        CancellationToken cancellationToken
+    )
+    {
+        IQueryable<Guid>? references = null;
+        foreach (var field in Layout.ServerFields.Where(field => field.IsMemberReference))
+        {
+            var propertyName = field.PropertyName;
+            var fieldReferences = context
+                .Set<TRecord>()
+                .Select(record => new { record.ScopeId, MemberId = EF.Property<Guid?>(record, propertyName) })
+                .Where(reference => reference.ScopeId == scopeId && reference.MemberId != null && memberIds.Contains(reference.MemberId.Value))
+                .Select(reference => reference.MemberId!.Value);
+            references = references is null ? fieldReferences : references.Union(fieldReferences);
+        }
+
+        return references is null ? new HashSet<Guid>() : await references.ToHashSetAsync(cancellationToken);
+    }
 
     internal sealed override SyncRecord CreateRecord(Guid recordId, Guid scopeId)
     {

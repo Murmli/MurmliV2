@@ -68,4 +68,41 @@ internal static class SharingRequests
         var joined = await response.Content.ReadFromJsonAsync<JoinResponse>(TestContext.Current.CancellationToken);
         return Assert.IsType<JoinResponse>(joined).ScopeId;
     }
+
+    public static Task<HttpResponseMessage> RemoveMemberAsync(this SyncTestDevice device, Guid scopeId, Guid memberId, Guid? operationId = null) =>
+        device.SendOperationAsync(HttpMethod.Delete, $"/v1/scopes/{scopeId}/members/{memberId}", (operationId ?? Guid.NewGuid()).ToString());
+
+    public static async Task RemoveMemberValidAsync(this SyncTestDevice device, Guid scopeId, Guid memberId, Guid? operationId = null)
+    {
+        using var response = await device.RemoveMemberAsync(scopeId, memberId, operationId);
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+    }
+
+    public static Task<HttpResponseMessage> LeaveAsync(this SyncTestDevice device, Guid scopeId, Guid? operationId = null) =>
+        device.SendOperationAsync(HttpMethod.Post, $"/v1/scopes/{scopeId}/leave", (operationId ?? Guid.NewGuid()).ToString());
+
+    public static async Task LeaveValidAsync(this SyncTestDevice device, Guid scopeId, Guid? operationId = null)
+    {
+        using var response = await device.LeaveAsync(scopeId, operationId);
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+    }
+
+    public static Task<HttpResponseMessage> EndSharingAsync(this SyncTestDevice device, Guid scopeId, Guid? operationId = null) =>
+        device.SendOperationAsync(HttpMethod.Post, $"/v1/scopes/{scopeId}/end-sharing", (operationId ?? Guid.NewGuid()).ToString());
+
+    public static async Task<HttpResponseMessage> SendOperationAsync(
+        this SyncTestDevice device,
+        HttpMethod method,
+        string path,
+        string? operationIdHeader
+    )
+    {
+        using var request = new HttpRequestMessage(method, path);
+        if (operationIdHeader is not null)
+        {
+            request.Headers.TryAddWithoutValidation(OperationIdHeader, operationIdHeader);
+        }
+
+        return await device.SendAuthorizedAsync(request);
+    }
 }

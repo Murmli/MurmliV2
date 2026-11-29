@@ -93,6 +93,21 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
         Assert.True(join.GetProperty("requestBody").GetProperty("content").TryGetProperty("application/json", out _));
         var operationId = Assert.Single(join.GetProperty("parameters").EnumerateArray());
         Assert.Equal(("Murmli-Operation-Id", "header"), (operationId.GetProperty("name").GetString(), operationId.GetProperty("in").GetString()));
+        var removeMember = paths.GetProperty("/v1/scopes/{scopeId}/members/{memberId}").GetProperty("delete");
+        AssertDescribedOperation(removeMember, ["204", "400", "403", "404", "410", "429", "503"]);
+        var leave = paths.GetProperty("/v1/scopes/{scopeId}/leave").GetProperty("post");
+        AssertDescribedOperation(leave, ["204", "400", "404", "409", "410", "429", "503"]);
+        var endSharing = paths.GetProperty("/v1/scopes/{scopeId}/end-sharing").GetProperty("post");
+        AssertDescribedOperation(endSharing, ["204", "400", "403", "404", "410", "429", "503"]);
+        foreach (var operation in new[] { removeMember, leave, endSharing })
+        {
+            Assert.Contains(
+                operation.GetProperty("parameters").EnumerateArray(),
+                parameter =>
+                    parameter.GetProperty("in").GetString() == "header" && parameter.GetProperty("name").GetString() == "Murmli-Operation-Id"
+            );
+        }
+
         var schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
         Assert.True(schemas.TryGetProperty("CreatedInvitationResponse", out _));
         Assert.True(schemas.TryGetProperty("InvitationListResponse", out _));

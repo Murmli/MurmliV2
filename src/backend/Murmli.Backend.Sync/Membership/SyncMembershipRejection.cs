@@ -6,6 +6,10 @@ public static class SyncMembershipRejection
 
     public const string NotScopeOwner = "notScopeOwner";
 
+    public const string OwnerCannotLeave = "ownerCannotLeave";
+
+    public const string MemberNotFound = "memberNotFound";
+
     public const string ScopeFull = "scopeFull";
 
     public const string MembershipLimitReached = "membershipLimitReached";

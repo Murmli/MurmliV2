@@ -16,9 +16,13 @@ internal static class ProblemTypes
 
     public const string InvitationNotFound = "tag:murmli.de,2026:invitation-not-found";
 
+    public const string MemberNotFound = "tag:murmli.de,2026:member-not-found";
+
     public const string MembershipLimitReached = "tag:murmli.de,2026:membership-limit-reached";
 
     public const string NotScopeOwner = "tag:murmli.de,2026:not-scope-owner";
+
+    public const string OwnerCannotLeave = "tag:murmli.de,2026:owner-cannot-leave";
 
     public const string RateLimited = "tag:murmli.de,2026:rate-limited";
 

@@ -93,6 +93,10 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
         "The field 'changedBy' of the data type 'deviceReferenceCard' (DeviceReferenceCardType) is a member reference"
     )]
     [InlineData(
+        "memberReferenceForeignKeyWithoutField",
+        "The foreign key fk_cards_member_entries_done_by_member_id of the data type 'undeclaredReferenceCard' (UndeclaredReferenceCardType) references member entries, but its property DoneByMemberId binds no MemberReference server field."
+    )]
+    [InlineData(
         "createOnlyKeyWithoutRequiredOnCreate",
         "The field 'category' of the data type 'optionalCreateOnlyKeyCard' (OptionalCreateOnlyKeyCardType) has no default on create, so it must be RequiredOnCreate."
     )]
@@ -274,6 +278,9 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
                 break;
             case "memberReferenceOnDeviceField":
                 builder.Services.AddSyncDataType<TestBoardType>().AddSyncDataType<DeviceReferenceCardType>();
+                break;
+            case "memberReferenceForeignKeyWithoutField":
+                builder.Services.AddSyncDataType<TestBoardType>().AddSyncDataType<UndeclaredReferenceCardType>();
                 break;
             case "createOnlyKeyWithoutRequiredOnCreate":
                 builder.Services.AddSyncDataType<TestBoardType>().AddSyncDataType<OptionalCreateOnlyKeyCardType>();
