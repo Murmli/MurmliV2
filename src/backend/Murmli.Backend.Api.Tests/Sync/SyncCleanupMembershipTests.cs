@@ -123,9 +123,9 @@ public class SyncCleanupMembershipTests(PostgresFixture postgres) : IClassFixtur
         var owner = await SyncTestDevice.SignInAsync(api);
         var (firstBoardId, secondBoardId) = await CreateBoardsInRunOrderAsync(api, owner);
         // The first board keeps its only former entry, so with a batch size of 1 the run has to page on to the second board
-        var (firstBoardMemberId, _) = await AddFormerMemberWithCardAsync(api, owner, firstBoardId);
-        var (keptMemberId, keptCardId) = await AddFormerMemberWithCardAsync(api, owner, secondBoardId);
-        var (removedMemberId, removedCardId) = await AddFormerMemberWithCardAsync(api, owner, secondBoardId);
+        var (firstBoardMemberId, _) = await SharingSteps.AddFormerMemberAsync(api, owner, await SyncTestDevice.SignInAsync(api), firstBoardId);
+        var (keptMemberId, keptCardId) = await SharingSteps.AddFormerMemberAsync(api, owner, await SyncTestDevice.SignInAsync(api), secondBoardId);
+        var (removedMemberId, removedCardId) = await SharingSteps.AddFormerMemberAsync(api, owner, await SyncTestDevice.SignInAsync(api), secondBoardId);
         var now = api.TimeProvider.GetUtcNow();
         await owner.ApplyAllAsync(
             owner.SetCardFields(secondBoardId, keptCardId, now, new JsonObject { ["text"] = "changed" }),
@@ -157,7 +157,7 @@ public class SyncCleanupMembershipTests(PostgresFixture postgres) : IClassFixtur
         var (lockedBoardId, otherBoardId) = await CreateBoardsInRunOrderAsync(api, owner);
         foreach (var boardId in new[] { lockedBoardId, otherBoardId })
         {
-            var (_, cardId) = await AddFormerMemberWithCardAsync(api, owner, boardId);
+            var (_, cardId) = await SharingSteps.AddFormerMemberAsync(api, owner, await SyncTestDevice.SignInAsync(api), boardId);
             await owner.ApplyAllAsync(owner.DeleteCard(boardId, cardId, api.TimeProvider.GetUtcNow()));
         }
 
@@ -174,16 +174,6 @@ public class SyncCleanupMembershipTests(PostgresFixture postgres) : IClassFixtur
         Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, lockedBoardId));
         Assert.Equal([1, 1], ReadCompletedRunCounts(RemovedMemberEntryCount));
         Assert.DoesNotContain(logRecords, logRecord => logRecord.EventId.Name == FailedEvent);
-    }
-
-    private static async Task<(Guid MemberId, Guid CardId)> AddFormerMemberWithCardAsync(ApiHost api, SyncTestDevice owner, Guid boardId)
-    {
-        var member = await SyncTestDevice.SignInAsync(api);
-        var memberId = await SharingSteps.AddMemberAsync(api, owner, member, boardId);
-        var cardId = Guid.NewGuid();
-        await member.ApplyAllAsync(member.CreateCard(boardId, cardId, api.TimeProvider.GetUtcNow(), "card"));
-        await member.LeaveValidAsync(boardId);
-        return (memberId, cardId);
     }
 
     private static async Task<(Guid First, Guid Second)> CreateBoardsInRunOrderAsync(ApiHost api, SyncTestDevice owner)

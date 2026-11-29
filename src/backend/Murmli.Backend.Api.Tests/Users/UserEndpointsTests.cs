@@ -257,13 +257,7 @@ public class UserEndpointsTests(PostgresFixture postgres) : IClassFixture<Postgr
         var formerBoardId = Guid.NewGuid();
         await owner.ApplyAllAsync(owner.CreateBoard(activeBoardId, now, "board"), owner.CreateBoard(formerBoardId, now, "board"));
         var activeEntryId = await SharingSteps.AddMemberAsync(api, owner, device, activeBoardId);
-        var formerEntryId = await new DatabaseAdministration(connectionString).InsertMemberEntryAsync(
-            formerBoardId,
-            device.AccountId,
-            now.AddMilliseconds(1),
-            state: "former",
-            name: device.DisplayName
-        );
+        var (formerEntryId, _) = await SharingSteps.AddFormerMemberAsync(api, owner, device, formerBoardId);
         var activeBoard = await SharedScopeQueries.ReadScopeAsync(api, activeBoardId);
         Assert.NotNull(activeBoard);
         var formerBoard = await SharedScopeQueries.ReadScopeAsync(api, formerBoardId);

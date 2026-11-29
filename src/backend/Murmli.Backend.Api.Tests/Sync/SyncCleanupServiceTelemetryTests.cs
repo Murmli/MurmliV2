@@ -42,11 +42,7 @@ public class SyncCleanupServiceTelemetryTests(PostgresFixture postgres)
                 device.DeleteNote(noteId, now),
                 device.CreateBoard(boardId, now, "board")
             );
-            var member = await SyncTestDevice.SignInAsync(api);
-            await SharingSteps.AddMemberAsync(api, device, member, boardId);
-            var cardId = Guid.NewGuid();
-            await member.ApplyAllAsync(member.CreateCard(boardId, cardId, now, "card"));
-            await member.LeaveValidAsync(boardId);
+            var (_, cardId) = await SharingSteps.AddFormerMemberAsync(api, device, await SyncTestDevice.SignInAsync(api), boardId);
             await device.ApplyAllAsync(device.DeleteCard(boardId, cardId, now));
             runTime = now + Retention + SafetyMargin + TimeSpan.FromMinutes(1);
             api.TimeProvider.SetUtcNow(runTime);

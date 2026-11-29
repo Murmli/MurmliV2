@@ -18,4 +18,14 @@ internal static class SharingSteps
         Assert.Equal(scopeId, await member.JoinValidAsync(invitation.GetSecret()));
         return Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, scopeId), entry => entry.AccountId == member.AccountId).Id;
     }
+
+    public static async Task<(Guid MemberId, Guid CardId)> AddFormerMemberAsync(ApiHost api, SyncTestDevice owner, SyncTestDevice member, Guid boardId)
+    {
+        var memberId = await AddMemberAsync(api, owner, member, boardId);
+        var cardId = Guid.NewGuid();
+        // Leaving removes an entry that no record references, so the card keeps it as a former entry
+        await member.ApplyAllAsync(member.CreateCard(boardId, cardId, api.TimeProvider.GetUtcNow(), "card"));
+        await member.LeaveValidAsync(boardId);
+        return (memberId, cardId);
+    }
 }

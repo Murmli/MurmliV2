@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net;
 using Murmli.Backend.Api.Tests.Infrastructure;
+using Murmli.Backend.Data.Sync;
 
 namespace Murmli.Backend.Api.Tests.Sharing;
 
@@ -119,6 +120,39 @@ public class SharingLimitTests(PostgresFixture postgres) : IClassFixture<Postgre
 
         await SyncTestDevice.AssertProblemAsync(rejected, HttpStatusCode.Conflict, TestProblemTypes.MembershipLimitReached);
         Assert.Equal(secondOwner.AccountId, Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, secondBoardId)).AccountId);
+    }
+
+    [Fact]
+    public async Task Join_FormerMemberAtPersonLimit_AdmitsJoin()
+    {
+        await using var api = await StartApiAsync("Sync:DataTypes:testBoard:MaxMembersPerScope", "2");
+        var (owner, boardId) = await SharingSteps.CreateBoardAsync(api);
+        var (formerMemberId, _) = await SharingSteps.AddFormerMemberAsync(api, owner, await SyncTestDevice.SignInAsync(api), boardId);
+        var joiner = await SyncTestDevice.SignInAsync(api);
+
+        await SharingSteps.AddMemberAsync(api, owner, joiner, boardId);
+
+        Assert.Equal(
+            SyncMemberState.Former,
+            Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, boardId), entry => entry.Id == formerMemberId).State
+        );
+    }
+
+    [Fact]
+    public async Task Join_FormerMembershipAtForeignLimit_AdmitsJoin()
+    {
+        await using var api = await StartApiAsync("Sync:Membership:MaxForeignScopesPerAccount", "1");
+        var (firstOwner, firstBoardId) = await SharingSteps.CreateBoardAsync(api);
+        var (secondOwner, secondBoardId) = await SharingSteps.CreateBoardAsync(api);
+        var joiner = await SyncTestDevice.SignInAsync(api);
+        var (formerMemberId, _) = await SharingSteps.AddFormerMemberAsync(api, firstOwner, joiner, firstBoardId);
+
+        await SharingSteps.AddMemberAsync(api, secondOwner, joiner, secondBoardId);
+
+        Assert.Equal(
+            SyncMemberState.Former,
+            Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, firstBoardId), entry => entry.Id == formerMemberId).State
+        );
     }
 
     [Fact]

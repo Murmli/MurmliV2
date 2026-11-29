@@ -104,17 +104,9 @@ internal sealed class DatabaseAdministration(string connectionString)
         await ExecuteAsync(connection, "ALTER TABLE identity.users DROP COLUMN last_request_on");
     }
 
-    public async Task<Guid> InsertMemberEntryAsync(
-        Guid scopeId,
-        Guid accountId,
-        DateTimeOffset createdAt,
-        string role = "member",
-        string state = "active",
-        string name = ""
-    )
+    public async Task SetMemberRoleAsync(Guid scopeId, Guid memberId, string role)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var memberId = Guid.NewGuid();
         await using var connection = new NpgsqlConnection(connectionStringBuilder.ConnectionString);
         await connection.OpenAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
@@ -127,20 +119,12 @@ internal sealed class DatabaseAdministration(string connectionString)
         await ExecuteSingleRowAsync(
             connection,
             transaction,
-            """
-            INSERT INTO sync.member_entries (id, scope_id, account_id, name, role, state, created_at)
-            VALUES (@id, @scope, @account, @name, @role, @state, @createdAt)
-            """,
-            ("id", memberId),
-            ("scope", scopeId),
-            ("account", accountId),
-            ("name", name),
+            "UPDATE sync.member_entries SET role = @role WHERE id = @member AND scope_id = @scope",
             ("role", role),
-            ("state", state),
-            ("createdAt", createdAt)
+            ("member", memberId),
+            ("scope", scopeId)
         );
         await transaction.CommitAsync(cancellationToken);
-        return memberId;
     }
 
     public Task<HeldTransaction> LockScopeRowAsync(Guid scopeId) =>

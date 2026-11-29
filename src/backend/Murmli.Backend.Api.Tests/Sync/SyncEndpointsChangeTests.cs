@@ -835,15 +835,9 @@ public class SyncEndpointsChangeTests(SyncApiFixture fixture) : IClassFixture<Sy
     [Fact]
     public async Task WriteAsync_OnBehalfOfFormerMember_FillsFormerEntryAndClaimsForAccount()
     {
-        var (_, boardId, cardId) = await SignInWithBoardAndCardAsync(fixture.Api);
+        var (owner, boardId, cardId) = await SignInWithBoardAndCardAsync(fixture.Api);
         var member = await SyncTestDevice.SignInAsync(fixture.Api);
-        var formerEntryId = await new DatabaseAdministration(fixture.ConnectionString).InsertMemberEntryAsync(
-            boardId,
-            member.AccountId,
-            fixture.Api.TimeProvider.GetUtcNow(),
-            "member",
-            "former"
-        );
+        var (formerEntryId, _) = await SharingSteps.AddFormerMemberAsync(fixture.Api, owner, member, boardId);
         var commandId = Guid.NewGuid();
 
         var result = await fixture.Api.WriteAsServerAsync(

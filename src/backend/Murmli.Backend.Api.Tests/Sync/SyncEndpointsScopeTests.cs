@@ -128,16 +128,14 @@ public class SyncEndpointsScopeTests(SyncApiFixture fixture) : IClassFixture<Syn
         var ownerMemberId = await ReadOwnerMemberIdAsync(boardId);
         var member = await SyncTestDevice.SignInAsync(fixture.Api);
         var memberId =
-            role == "member" && state == "active"
-                ? await SharingSteps.AddMemberAsync(fixture.Api, owner, member, boardId)
-                : await new DatabaseAdministration(fixture.ConnectionString).InsertMemberEntryAsync(
-                    boardId,
-                    member.AccountId,
-                    now.AddMilliseconds(1),
-                    role,
-                    state,
-                    member.DisplayName
-                );
+            state == "former"
+                ? (await SharingSteps.AddFormerMemberAsync(fixture.Api, owner, member, boardId)).MemberId
+                : await SharingSteps.AddMemberAsync(fixture.Api, owner, member, boardId);
+        if (role != "member")
+        {
+            await new DatabaseAdministration(fixture.ConnectionString).SetMemberRoleAsync(boardId, memberId, role);
+        }
+
         var create = member.CreateCard(boardId, cardId, now, "bread");
 
         var response = await member.SyncAllAsync(create);
@@ -167,10 +165,10 @@ public class SyncEndpointsScopeTests(SyncApiFixture fixture) : IClassFixture<Syn
         else
         {
             Assert.DoesNotContain(response.Scopes, block => block.ScopeId == boardId);
-            Assert.Equal(new SyncRemovedScope(boardId, false), Assert.Single(response.RemovedScopes));
+            Assert.Equal(new SyncRemovedScope(boardId, true), Assert.Single(response.RemovedScopes));
         }
 
-        Assert.Equal(expectedStatus == "applied" ? 1 : 0, await SharedScopeQueries.CountCardsAsync(fixture.Api, boardId));
+        Assert.Equal(expectedStatus == "applied", await SharedScopeQueries.ReadCardAsync(fixture.Api, cardId) is not null);
         Assert.Equal(
             new[]
             {
