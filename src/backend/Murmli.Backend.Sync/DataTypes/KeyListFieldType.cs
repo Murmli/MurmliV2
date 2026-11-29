@@ -19,7 +19,7 @@ internal sealed class KeyListFieldType(FrozenSet<string> keys) : SyncFieldType<s
             return false;
         }
 
-        var readKeys = new List<string>(element.GetArrayLength());
+        var readKeys = new List<string>();
         var seenKeys = new HashSet<string>(StringComparer.Ordinal);
         foreach (var item in element.EnumerateArray())
         {
