@@ -1,6 +1,8 @@
 using System.Net;
+using System.Text.Json.Nodes;
 using Microsoft.Extensions.DependencyInjection;
 using Murmli.Backend.Api.Tests.Infrastructure;
+using Murmli.Backend.Data.Sync;
 using Murmli.Backend.Sync.Cleanup;
 using OpenTelemetry.Logs;
 
@@ -15,6 +17,8 @@ public class SyncCleanupMembershipTests(PostgresFixture postgres) : IClassFixtur
     private const string ReconciledMemberNameCount = "ReconciledMemberNameCount";
 
     private const string RemovedInvitationCount = "RemovedInvitationCount";
+
+    private const string RemovedMemberEntryCount = "RemovedMemberEntryCount";
 
     private static readonly TimeSpan EndedInvitationRetention = TimeSpan.FromDays(1);
 
@@ -108,6 +112,87 @@ public class SyncCleanupMembershipTests(PostgresFixture postgres) : IClassFixtur
         using var previewAfterRetention = await stranger.PreviewInvitationAsync(expired.GetSecret());
         await SyncTestDevice.AssertProblemAsync(previewAfterRetention, HttpStatusCode.NotFound, TestProblemTypes.InvitationNotFound);
         Assert.Equal([0, 2], ReadCompletedRunCounts(RemovedInvitationCount));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(1000)]
+    public async Task RunAsync_FormerEntries_RemovesUnreferencedKeepsReferenced(int batchSize)
+    {
+        await using var api = await StartApiAsync(batchSize);
+        var owner = await SyncTestDevice.SignInAsync(api);
+        var (firstBoardId, secondBoardId) = await CreateBoardsInRunOrderAsync(api, owner);
+        // The first board keeps its only former entry, so with a batch size of 1 the run has to page on to the second board
+        var (firstBoardMemberId, _) = await AddFormerMemberWithCardAsync(api, owner, firstBoardId);
+        var (keptMemberId, keptCardId) = await AddFormerMemberWithCardAsync(api, owner, secondBoardId);
+        var (removedMemberId, removedCardId) = await AddFormerMemberWithCardAsync(api, owner, secondBoardId);
+        var now = api.TimeProvider.GetUtcNow();
+        await owner.ApplyAllAsync(
+            owner.SetCardFields(secondBoardId, keptCardId, now, new JsonObject { ["text"] = "changed" }),
+            owner.DeleteCard(secondBoardId, removedCardId, now)
+        );
+        Assert.NotEqual(keptMemberId, (await SharedScopeQueries.ReadCardAsync(api, keptCardId))?.ChangedByMemberId);
+        var firstBoardVersion = (await SharedScopeQueries.ReadScopeAsync(api, firstBoardId))?.Version;
+        var secondBoardVersion = (await SharedScopeQueries.ReadScopeAsync(api, secondBoardId))?.Version;
+
+        await RunCleanupAsync(api);
+
+        Assert.Equal(
+            SyncMemberState.Former,
+            Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, firstBoardId), entry => entry.Id == firstBoardMemberId).State
+        );
+        var secondBoardEntries = await SharedScopeQueries.ReadMemberEntriesAsync(api, secondBoardId);
+        Assert.Equal([keptMemberId], secondBoardEntries.Where(entry => entry.State == SyncMemberState.Former).Select(entry => entry.Id));
+        Assert.DoesNotContain(secondBoardEntries, entry => entry.Id == removedMemberId);
+        Assert.Equal(firstBoardVersion, (await SharedScopeQueries.ReadScopeAsync(api, firstBoardId))?.Version);
+        Assert.Equal(secondBoardVersion + 1, (await SharedScopeQueries.ReadScopeAsync(api, secondBoardId))?.Version);
+        Assert.Equal([1], ReadCompletedRunCounts(RemovedMemberEntryCount));
+    }
+
+    [Fact]
+    public async Task RunAsync_FormerEntryScopeLocked_SkipsScope()
+    {
+        await using var api = await StartApiAsync();
+        var owner = await SyncTestDevice.SignInAsync(api);
+        var (lockedBoardId, otherBoardId) = await CreateBoardsInRunOrderAsync(api, owner);
+        foreach (var boardId in new[] { lockedBoardId, otherBoardId })
+        {
+            var (_, cardId) = await AddFormerMemberWithCardAsync(api, owner, boardId);
+            await owner.ApplyAllAsync(owner.DeleteCard(boardId, cardId, api.TimeProvider.GetUtcNow()));
+        }
+
+        await using (await new DatabaseAdministration(connectionString).LockScopeRowAsync(lockedBoardId))
+        {
+            await RunCleanupAsync(api);
+        }
+
+        var lockedBoardEntryCountAfterLockedRun = (await SharedScopeQueries.ReadMemberEntriesAsync(api, lockedBoardId)).Count;
+        var otherBoardEntryCountAfterLockedRun = (await SharedScopeQueries.ReadMemberEntriesAsync(api, otherBoardId)).Count;
+        await RunCleanupAsync(api);
+
+        Assert.Equal((2, 1), (lockedBoardEntryCountAfterLockedRun, otherBoardEntryCountAfterLockedRun));
+        Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, lockedBoardId));
+        Assert.Equal([1, 1], ReadCompletedRunCounts(RemovedMemberEntryCount));
+        Assert.DoesNotContain(logRecords, logRecord => logRecord.EventId.Name == FailedEvent);
+    }
+
+    private static async Task<(Guid MemberId, Guid CardId)> AddFormerMemberWithCardAsync(ApiHost api, SyncTestDevice owner, Guid boardId)
+    {
+        var member = await SyncTestDevice.SignInAsync(api);
+        var memberId = await SharingSteps.AddMemberAsync(api, owner, member, boardId);
+        var cardId = Guid.NewGuid();
+        await member.ApplyAllAsync(member.CreateCard(boardId, cardId, api.TimeProvider.GetUtcNow(), "card"));
+        await member.LeaveValidAsync(boardId);
+        return (memberId, cardId);
+    }
+
+    private static async Task<(Guid First, Guid Second)> CreateBoardsInRunOrderAsync(ApiHost api, SyncTestDevice owner)
+    {
+        // The run visits scopes in the order of their uuid, which Postgres compares like their text
+        Guid[] boardIds = [.. new[] { Guid.NewGuid(), Guid.NewGuid() }.OrderBy(boardId => boardId.ToString(), StringComparer.Ordinal)];
+        var now = api.TimeProvider.GetUtcNow();
+        await owner.ApplyAllAsync([.. boardIds.Select(boardId => owner.CreateBoard(boardId, now, "board"))]);
+        return (boardIds[0], boardIds[1]);
     }
 
     private static async Task RenameWithFailedPropagationAsync(SyncTestDevice device, string displayName)

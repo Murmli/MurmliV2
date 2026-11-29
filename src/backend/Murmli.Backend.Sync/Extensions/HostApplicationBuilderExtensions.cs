@@ -38,6 +38,7 @@ public static class HostApplicationBuilderExtensions
             provider.GetRequiredService<IServiceScopeFactory>(),
             provider.GetRequiredService<TimeProvider>(),
             provider.GetRequiredService<IOptions<SyncOptions>>(),
+            provider.GetRequiredService<SyncDataTypeRegistry>(),
             provider.GetRequiredService<SyncTelemetry>(),
             provider.GetRequiredService<ILogger<SyncCleanupRunner>>()
         ));

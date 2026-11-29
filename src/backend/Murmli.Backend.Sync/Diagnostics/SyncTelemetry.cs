@@ -23,6 +23,8 @@ internal sealed class SyncTelemetry
 
     public const string ProcessedCommandsKind = "processed_commands";
 
+    public const string FormerMemberEntriesKind = "former_member_entries";
+
     public const string InvitationsKind = "invitations";
 
     private const string SourceName = "Murmli.Backend.Sync";

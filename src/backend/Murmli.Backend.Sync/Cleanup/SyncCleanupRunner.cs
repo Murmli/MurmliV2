@@ -13,6 +13,7 @@ using Murmli.Backend.Sync.Configuration;
 using Murmli.Backend.Sync.DataTypes;
 using Murmli.Backend.Sync.Diagnostics;
 using Murmli.Backend.Sync.Extensions;
+using Murmli.Backend.Sync.Membership;
 
 namespace Murmli.Backend.Sync.Cleanup;
 
@@ -28,6 +29,8 @@ public sealed partial class SyncCleanupRunner
 
     private readonly IOptions<SyncOptions> options;
 
+    private readonly SyncDataTypeRegistry registry;
+
     private readonly SyncTelemetry telemetry;
 
     private readonly ILogger<SyncCleanupRunner> logger;
@@ -38,6 +41,7 @@ public sealed partial class SyncCleanupRunner
         IServiceScopeFactory scopeFactory,
         TimeProvider timeProvider,
         IOptions<SyncOptions> options,
+        SyncDataTypeRegistry registry,
         SyncTelemetry telemetry,
         ILogger<SyncCleanupRunner> logger
     )
@@ -45,6 +49,7 @@ public sealed partial class SyncCleanupRunner
         this.scopeFactory = scopeFactory;
         this.timeProvider = timeProvider;
         this.options = options;
+        this.registry = registry;
         this.telemetry = telemetry;
         this.logger = logger;
         lockTimeout = options.Value.GetLockTimeoutSetting();
@@ -82,6 +87,7 @@ public sealed partial class SyncCleanupRunner
                 timeLimit.Token
             );
             await RunContributorsAsync(scope.ServiceProvider, now, cleanupOptions.BatchSize, removed, timeLimit.Token);
+            await RemoveFormerMemberEntriesAsync(context, cleanupOptions.BatchSize, removed, timeLimit.Token);
             await RemoveExpiredInvitationsAsync(
                 context,
                 now - syncOptions.Membership.EndedInvitationRetention,
@@ -296,6 +302,84 @@ public sealed partial class SyncCleanupRunner
             .ExecuteDeleteAsync(cancellationToken);
     }
 
+    private async Task RemoveFormerMemberEntriesAsync(
+        MurmliDbContext context,
+        int batchSize,
+        RemovedCounts removed,
+        CancellationToken cancellationToken
+    )
+    {
+        var lastScopeId = Guid.Empty;
+        while (true)
+        {
+            var scopeIds = await context
+                .Set<SyncMemberEntry>()
+                .Where(entry => entry.State == SyncMemberState.Former && entry.ScopeId.CompareTo(lastScopeId) > 0)
+                .Select(entry => entry.ScopeId)
+                .Distinct()
+                .OrderBy(scopeId => scopeId)
+                .Take(batchSize)
+                .ToListAsync(cancellationToken);
+            foreach (var scopeId in scopeIds)
+            {
+                try
+                {
+                    removed.MemberEntries += await RemoveScopeFormerMemberEntriesAsync(context, scopeId, cancellationToken);
+                }
+                catch (Exception exception) when (exception.IsLockTimeout())
+                {
+                    // The next run tries the scope again
+                }
+            }
+
+            if (scopeIds.Count < batchSize)
+            {
+                return;
+            }
+
+            lastScopeId = scopeIds[^1];
+        }
+    }
+
+    private Task<int> RemoveScopeFormerMemberEntriesAsync(MurmliDbContext context, Guid scopeId, CancellationToken cancellationToken) =>
+        context
+            .Database.CreateExecutionStrategy()
+            .ExecuteInTransactionAsync(
+                attemptCancellationToken => DeleteUnreferencedFormerMemberEntriesAsync(context, scopeId, attemptCancellationToken),
+                _ => Task.FromResult(false),
+                IsolationLevel.ReadCommitted,
+                cancellationToken
+            );
+
+    private async Task<int> DeleteUnreferencedFormerMemberEntriesAsync(
+        MurmliDbContext context,
+        Guid scopeId,
+        CancellationToken cancellationToken
+    )
+    {
+        context.PrepareSyncUnitAttempt();
+        await context.SetLockTimeoutAsync(lockTimeout, cancellationToken);
+        var scope = await context.LockScopeAsync(scopeId, cancellationToken);
+        if (scope is null)
+        {
+            return 0;
+        }
+
+        var formerEntryIds = await context
+            .Set<SyncMemberEntry>()
+            .Where(entry => entry.ScopeId == scopeId && entry.State == SyncMemberState.Former)
+            .Select(entry => entry.Id)
+            .ToListAsync(cancellationToken);
+        var deletedCount = await SyncMemberEntries.DeleteUnreferencedFormerAsync(context, registry, scope, formerEntryIds, cancellationToken);
+        if (deletedCount > 0)
+        {
+            scope.Version++;
+            await context.SaveChangesAsync(cancellationToken);
+        }
+
+        return deletedCount;
+    }
+
     private async Task RemoveExpiredInvitationsAsync(
         MurmliDbContext context,
         DateTimeOffset cutoff,
@@ -407,6 +491,7 @@ public sealed partial class SyncCleanupRunner
             removed.Tombstones,
             removed.ProcessedCommands,
             removed.Records,
+            removed.MemberEntries,
             removed.Invitations,
             removed.ReconciledMemberNames
         );
@@ -417,6 +502,7 @@ public sealed partial class SyncCleanupRunner
             removed.Tombstones,
             removed.ProcessedCommands,
             removed.Records,
+            removed.MemberEntries,
             removed.Invitations,
             removed.ReconciledMemberNames
         );
@@ -430,6 +516,7 @@ public sealed partial class SyncCleanupRunner
                 (SyncTelemetry.TombstonesKind, removed.Tombstones),
                 (SyncTelemetry.ProcessedCommandsKind, removed.ProcessedCommands),
                 .. removed.Contributors,
+                (SyncTelemetry.FormerMemberEntriesKind, removed.MemberEntries),
                 (SyncTelemetry.InvitationsKind, removed.Invitations),
             ],
             runTime
@@ -447,6 +534,8 @@ public sealed partial class SyncCleanupRunner
         public int ProcessedCommands { get; set; }
 
         public List<(string Kind, int Count)> Contributors { get; } = [];
+
+        public int MemberEntries { get; set; }
 
         public int Invitations { get; set; }
 

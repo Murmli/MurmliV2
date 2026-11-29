@@ -42,7 +42,12 @@ public class SyncCleanupServiceTelemetryTests(PostgresFixture postgres)
                 device.DeleteNote(noteId, now),
                 device.CreateBoard(boardId, now, "board")
             );
-            await device.CreateValidInvitationAsync(boardId);
+            var member = await SyncTestDevice.SignInAsync(api);
+            await SharingSteps.AddMemberAsync(api, device, member, boardId);
+            var cardId = Guid.NewGuid();
+            await member.ApplyAllAsync(member.CreateCard(boardId, cardId, now, "card"));
+            await member.LeaveValidAsync(boardId);
+            await device.ApplyAllAsync(device.DeleteCard(boardId, cardId, now));
             runTime = now + Retention + SafetyMargin + TimeSpan.FromMinutes(1);
             api.TimeProvider.SetUtcNow(runTime);
 
@@ -59,12 +64,13 @@ public class SyncCleanupServiceTelemetryTests(PostgresFixture postgres)
         Assert.Equal(
             new Dictionary<string, long>
             {
-                ["tombstones"] = 1,
-                ["processed_commands"] = 5,
+                ["tombstones"] = 2,
+                ["processed_commands"] = 11,
                 ["stale_account_deletions"] = 0,
                 ["checked_shopping_list_items"] = 0,
                 ["test_throwing"] = 0,
                 [ConstantCleanupContributor.ContributorName] = ConstantCleanupContributor.RemovedRecordCount,
+                ["former_member_entries"] = 1,
                 ["invitations"] = 1,
             },
             TestMetrics.SumByTags(metricSnapshots, "murmli.sync.cleanup.removed", "murmli.sync.cleanup.kind")
@@ -127,6 +133,7 @@ public class SyncCleanupServiceTelemetryTests(PostgresFixture postgres)
             {
                 ["tombstones"] = 0,
                 ["processed_commands"] = 0,
+                ["former_member_entries"] = 0,
                 ["invitations"] = 0,
             },
             TestMetrics.SumByTags(metricSnapshots, "murmli.sync.cleanup.removed", "murmli.sync.cleanup.kind")
@@ -172,6 +179,7 @@ public class SyncCleanupServiceTelemetryTests(PostgresFixture postgres)
                 ["stale_account_deletions"] = 0,
                 ["checked_shopping_list_items"] = 0,
                 ["test_disturbed"] = 0,
+                ["former_member_entries"] = 0,
                 ["invitations"] = 0,
             },
             TestMetrics.SumByTags(metricSnapshots, "murmli.sync.cleanup.removed", "murmli.sync.cleanup.kind")
@@ -205,6 +213,7 @@ public class SyncCleanupServiceTelemetryTests(PostgresFixture postgres)
                 ["stale_account_deletions"] = 0,
                 ["checked_shopping_list_items"] = 0,
                 ["test_cancelling"] = CancellingCleanupContributor.RemovedRecordCount,
+                ["former_member_entries"] = 0,
                 ["invitations"] = 0,
             },
             TestMetrics.SumByTags(metricSnapshots, "murmli.sync.cleanup.removed", "murmli.sync.cleanup.kind")
@@ -249,6 +258,7 @@ public class SyncCleanupServiceTelemetryTests(PostgresFixture postgres)
             {
                 ["tombstones"] = 1,
                 ["processed_commands"] = 0,
+                ["former_member_entries"] = 0,
                 ["invitations"] = 0,
             },
             TestMetrics.SumByTags(metricSnapshots, "murmli.sync.cleanup.removed", "murmli.sync.cleanup.kind")
