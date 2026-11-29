@@ -84,6 +84,37 @@ public sealed partial class SyncAccountLifecycle(
         }
     }
 
+    public async Task<SyncDisplayNameChange> ChangeDisplayNameAsync(
+        Guid accountId,
+        string displayName,
+        CancellationToken cancellationToken = default
+    )
+    {
+        // Once the personal scope is committed, no later bootstrap can overwrite the profile written below
+        if (await EnsurePersonalScopeAsync(accountId, cancellationToken) == SyncBootstrapResult.AccountGone)
+        {
+            return new SyncDisplayNameChange(SyncDisplayNameChangeStatus.AccountGone, NextChangeAt: null);
+        }
+
+        var now = timeProvider.GetUtcNowInMilliseconds();
+        var change = await context
+            .Database.CreateExecutionStrategy()
+            .ExecuteInTransactionAsync(
+                attemptCancellationToken => SetDisplayNameAsync(accountId, displayName, now, attemptCancellationToken),
+                // A replay after an ambiguous commit finds the name set and confirms it without counting again
+                _ => Task.FromResult(false),
+                IsolationLevel.ReadCommitted,
+                cancellationToken
+            );
+        // Also after an unchanged name, so repeating a request finishes a propagation that failed partway
+        if (change.Status is SyncDisplayNameChangeStatus.Changed or SyncDisplayNameChangeStatus.Confirmed)
+        {
+            await PropagateDisplayNameAsync(accountId, cancellationToken);
+        }
+
+        return change;
+    }
+
     internal async Task<SyncBootstrapResult> EnsurePersonalScopeAsync(Guid accountId, CancellationToken cancellationToken = default)
     {
         var personalScopeId = Guid.NewGuid();
@@ -112,6 +143,11 @@ public sealed partial class SyncAccountLifecycle(
         catch (PostgresException exception)
             when (exception.SqlState == PostgresErrorCodes.ForeignKeyViolation && exception.ConstraintName == OwnerForeignKeyName)
         {
+            return SyncBootstrapResult.AccountGone;
+        }
+        catch (SyncAccountGoneException)
+        {
+            // A root create of a contributor finds the deletion marker that committed after the personal scope insert
             return SyncBootstrapResult.AccountGone;
         }
     }
@@ -191,15 +227,91 @@ public sealed partial class SyncAccountLifecycle(
             return false;
         }
 
-        if (
-            personalScope is not null
-            && (await WriteAccountProfileAsync(accountId, personalScope.Id, cancellationToken))?.Status != SyncResultStatus.Applied
-        )
+        if (personalScope is not null)
         {
-            throw new InvalidOperationException("The account profile command was not applied.");
+            await WriteAppliedAccountProfileAsync(accountId, personalScope.Id, cancellationToken);
         }
 
         return true;
+    }
+
+    private async Task<SyncDisplayNameChange> SetDisplayNameAsync(
+        Guid accountId,
+        string displayName,
+        DateTimeOffset now,
+        CancellationToken cancellationToken
+    )
+    {
+        context.PrepareSyncUnitAttempt();
+        await SetLockTimeoutAsync(cancellationToken);
+        var personalScope = await context.LockPersonalScopeAsync(accountId, cancellationToken);
+        var account = await context
+            .Users.Where(user => user.Id == accountId)
+            .Select(user => new
+            {
+                user.DeletionStartedAt,
+                user.DisplayName,
+                user.DisplayNameConfirmedAt,
+                user.DisplayNameChangedOn,
+                user.DisplayNameChangeCount,
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (personalScope is null || account is null || account.DeletionStartedAt is not null)
+        {
+            return new SyncDisplayNameChange(SyncDisplayNameChangeStatus.AccountGone, NextChangeAt: null);
+        }
+
+        SyncDisplayNameChangeStatus status;
+        if (string.Equals(account.DisplayName, displayName, StringComparison.Ordinal))
+        {
+            if (account.DisplayNameConfirmedAt is not null)
+            {
+                return new SyncDisplayNameChange(SyncDisplayNameChangeStatus.Confirmed, NextChangeAt: null);
+            }
+
+            await context
+                .Users.Where(user => user.Id == accountId)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(user => user.DisplayNameConfirmedAt, now), cancellationToken);
+            status = SyncDisplayNameChangeStatus.Confirmed;
+        }
+        else
+        {
+            var today = DateOnly.FromDateTime(now.UtcDateTime);
+            // now is read before the lock, so a concurrent change may already have counted on the next day
+            var changeDay = account.DisplayNameChangedOn is { } changedOn && changedOn > today ? changedOn : today;
+            var changeCount = account.DisplayNameChangedOn == changeDay ? account.DisplayNameChangeCount ?? 0 : 0;
+            if (changeCount >= options.Value.MaxDisplayNameChangesPerDay)
+            {
+                return new SyncDisplayNameChange(
+                    SyncDisplayNameChangeStatus.LimitReached,
+                    new DateTimeOffset(changeDay.AddDays(1), TimeOnly.MinValue, TimeSpan.Zero)
+                );
+            }
+
+            await context
+                .Users.Where(user => user.Id == accountId)
+                .ExecuteUpdateAsync(
+                    setters =>
+                        setters
+                            .SetProperty(user => user.DisplayName, displayName)
+                            .SetProperty(user => user.DisplayNameConfirmedAt, account.DisplayNameConfirmedAt ?? now)
+                            .SetProperty(user => user.DisplayNameChangedOn, changeDay)
+                            .SetProperty(user => user.DisplayNameChangeCount, changeCount + 1),
+                    cancellationToken
+                );
+            status = SyncDisplayNameChangeStatus.Changed;
+        }
+
+        await WriteAppliedAccountProfileAsync(accountId, personalScope.Id, cancellationToken);
+        return new SyncDisplayNameChange(status, NextChangeAt: null);
+    }
+
+    private async Task WriteAppliedAccountProfileAsync(Guid accountId, Guid personalScopeId, CancellationToken cancellationToken)
+    {
+        if ((await WriteAccountProfileAsync(accountId, personalScopeId, cancellationToken))?.Status != SyncResultStatus.Applied)
+        {
+            throw new InvalidOperationException("The account profile command was not applied.");
+        }
     }
 
     private async Task<SyncCommandOutcome?> WriteAccountProfileAsync(Guid accountId, Guid personalScopeId, CancellationToken cancellationToken)

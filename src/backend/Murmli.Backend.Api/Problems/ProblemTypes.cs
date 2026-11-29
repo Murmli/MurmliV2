@@ -4,6 +4,10 @@ internal static class ProblemTypes
 {
     public const string AccountGone = "tag:murmli.de,2026:account-gone";
 
+    public const string DisplayNameChangeLimitReached = "tag:murmli.de,2026:display-name-change-limit-reached";
+
+    public const string DisplayNameInvalid = "tag:murmli.de,2026:display-name-invalid";
+
     public const string InvalidRequest = "tag:murmli.de,2026:invalid-request";
 
     public const string RateLimited = "tag:murmli.de,2026:rate-limited";

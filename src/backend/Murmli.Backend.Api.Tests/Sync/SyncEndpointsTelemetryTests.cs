@@ -745,6 +745,11 @@ public class SyncEndpointsTelemetryTests(PostgresFixture postgres)
             owner.CreateBoard(boardId, now, marker),
             owner.CreateCard(boardId, cardId, now, marker)
         );
+        using (var displayNameResponse = await owner.SetDisplayNameAsync(marker))
+        {
+            Assert.Equal(HttpStatusCode.OK, displayNameResponse.StatusCode);
+        }
+
         await new DatabaseAdministration(connectionString).InsertMemberEntryAsync(boardId, member.AccountId, now, name: marker);
 
         using var memberHttpResponse = await member.SendAsync(

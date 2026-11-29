@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Murmli.Backend.Api.Tests.Infrastructure.TestDataTypes;
+using Murmli.Backend.Api.Users;
 using Murmli.Backend.Data.Sync;
 using Murmli.Backend.Sync.Protocol;
 
@@ -178,6 +179,16 @@ internal sealed class SyncTestDevice
             request.Headers.TryAddWithoutValidation("Accept-Encoding", acceptEncoding);
         }
 
+        return await api.HttpClient.SendAsync(request, TestContext.Current.CancellationToken);
+    }
+
+    public Task<HttpResponseMessage> SetDisplayNameAsync(string displayName) =>
+        PutDisplayNameAsync(JsonContent.Create(new DisplayNameRequest(displayName)));
+
+    public async Task<HttpResponseMessage> PutDisplayNameAsync(HttpContent? content)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Put, "/v1/users/me/display-name") { Content = content };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", TestTokens.Create(AuthUserId));
         return await api.HttpClient.SendAsync(request, TestContext.Current.CancellationToken);
     }
 

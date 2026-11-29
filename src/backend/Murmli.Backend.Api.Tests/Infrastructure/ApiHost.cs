@@ -93,6 +93,7 @@ internal sealed class ApiHost : IAsyncDisposable
                 ["Sync:RateLimits:DeviceRequestsPerMinute"] = "1000000",
                 ["Sync:RateLimits:AccountRequestsPerMinute"] = "1000000",
                 ["Sync:RateLimits:AccountCommandsPerHour"] = "100000000",
+                ["Sync:MaxDisplayNameChangesPerDay"] = "1000",
             }
         );
         builder.Configuration.AddInMemoryCollection(additionalConfiguration);

@@ -2,10 +2,13 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Net.Sockets;
+using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Murmli.Backend.Api.Tests.Infrastructure;
 using Murmli.Backend.Api.Tests.Infrastructure.TestDataTypes;
+using Murmli.Backend.Api.Users;
+using Murmli.Backend.Data.Accounts;
 using Murmli.Backend.Data.Identity;
 using Murmli.Backend.Data.Sync;
 using Murmli.Backend.Sync.Protocol;
@@ -29,6 +32,19 @@ public class UserEndpointsTests(PostgresFixture postgres) : IClassFixture<Postgr
                 "Connection refused (auth.test:80)",
                 new SocketException((int)SocketError.ConnectionRefused)
             ),
+        };
+
+    public static TheoryData<string, string> InvalidDisplayNames =>
+        new()
+        {
+            { "", "empty" },
+            { "   ", "empty" },
+            { new string('a', 41), "tooLong" },
+            { "a\nb", "invalidCharacters" },
+            { "a\u0007", "invalidCharacters" },
+            { "a\u2028b", "invalidCharacters" },
+            { "\u202Eab", "invalidCharacters" },
+            { "a\uFFFE", "invalidCharacters" },
         };
 
     [Fact]
@@ -98,6 +114,301 @@ public class UserEndpointsTests(PostgresFixture postgres) : IClassFixture<Postgr
 
         Assert.Equal(firstUserId, secondUserId);
         Assert.Single(await ReadUsersAsync(api));
+    }
+
+    [Fact]
+    public async Task PutDisplayName_ValidName_ConfirmsAndSecondDeviceReceivesProfile()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString);
+        var device = await SyncTestDevice.SignInAsync(api);
+        var secondDevice = await SyncProfileOnSecondDeviceAsync(device);
+
+        using var response = await device.SetDisplayNameAsync("Anna");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var expectedUser = new UserResponse(device.AccountId, "Anna", DisplayNameConfirmed: true);
+        Assert.Equal(expectedUser, await response.Content.ReadFromJsonAsync<UserResponse>(TestContext.Current.CancellationToken));
+        Assert.Equal(expectedUser, await api.GetUserAsync(device.AuthUserId));
+        var user = await ReadUserAsync(api, device.AccountId);
+        Assert.Equal(
+            ((DateTimeOffset?)api.TimeProvider.GetUtcNow(), (DateOnly?)new DateOnly(2026, 1, 1), (int?)1),
+            (user.DisplayNameConfirmedAt, user.DisplayNameChangedOn, user.DisplayNameChangeCount)
+        );
+        Assert.Equal(ConfirmedProfileJson("Anna"), await ReadProfileChangeAsync(secondDevice));
+    }
+
+    [Fact]
+    public async Task PutDisplayName_BeforeFirstSync_CreatesPersonalScopeWithFirstListAndConfirmedProfile()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString);
+        var device = await SyncTestDevice.SignInAsync(api, firstSync: false);
+
+        using var response = await device.SetDisplayNameAsync("Anna");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var firstSync = await device.SyncAsync([SyncTestDevice.AccountProfileDataType, SyncTestDevice.ShoppingListDataType], []);
+        var personalScope = Assert.Single(firstSync.Scopes, block => block.Kind == SyncScope.PersonalKind);
+        Assert.Equal(ConfirmedProfileJson("Anna"), Assert.Single(personalScope.Records).Fields.GetRawText());
+        Assert.Single(firstSync.Scopes, block => block.Kind == SyncTestDevice.ShoppingListScopeKind);
+    }
+
+    [Fact]
+    public async Task PutDisplayName_SameUnconfirmedName_ConfirmsWithoutCountingChange()
+    {
+        await using var api = await ApiHost.StartAsync(
+            connectionString,
+            new Dictionary<string, string?> { ["Sync:MaxDisplayNameChangesPerDay"] = "1" }
+        );
+        var device = await SyncTestDevice.SignInAsync(api);
+        var secondDevice = await SyncProfileOnSecondDeviceAsync(device);
+
+        using var confirmation = await device.SetDisplayNameAsync(device.DisplayName);
+
+        Assert.Equal(HttpStatusCode.OK, confirmation.StatusCode);
+        Assert.Equal(
+            new UserResponse(device.AccountId, device.DisplayName, DisplayNameConfirmed: true),
+            await confirmation.Content.ReadFromJsonAsync<UserResponse>(TestContext.Current.CancellationToken)
+        );
+        var user = await ReadUserAsync(api, device.AccountId);
+        Assert.Equal(
+            ((DateTimeOffset?)api.TimeProvider.GetUtcNow(), (DateOnly?)null, (int?)null),
+            (user.DisplayNameConfirmedAt, user.DisplayNameChangedOn, user.DisplayNameChangeCount)
+        );
+        Assert.Equal(ConfirmedProfileJson(device.DisplayName), await ReadProfileChangeAsync(secondDevice));
+        using var change = await device.SetDisplayNameAsync("Anna");
+        Assert.Equal(HttpStatusCode.OK, change.StatusCode);
+    }
+
+    [Fact]
+    public async Task PutDisplayName_EmojiSequenceWithOuterSpaces_StoresTrimmedName()
+    {
+        const string family = "\U0001F469\u200D\U0001F469\u200D\U0001F467";
+        const string englandFlag = "\U0001F3F4\U000E0067\U000E0062\U000E0065\U000E006E\U000E0067\U000E007F";
+        const string displayName = $"Anna {family}{englandFlag}";
+        await using var api = await ApiHost.StartAsync(connectionString);
+        var device = await SyncTestDevice.SignInAsync(api);
+
+        using var response = await device.SetDisplayNameAsync($"\u00A0 {displayName}\u2003 ");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var user = await response.Content.ReadFromJsonAsync<UserResponse>(TestContext.Current.CancellationToken);
+        Assert.Equal(displayName, user?.DisplayName);
+        Assert.Equal(displayName, (await ReadUserAsync(api, device.AccountId)).DisplayName);
+    }
+
+    [Fact]
+    public async Task PutDisplayName_FortyCharactersWithOuterSpaces_StoresTrimmedName()
+    {
+        var displayName = new string('a', 40);
+        await using var api = await ApiHost.StartAsync(connectionString);
+        var device = await SyncTestDevice.SignInAsync(api);
+
+        using var response = await device.SetDisplayNameAsync($"  {displayName} ");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(displayName, (await ReadUserAsync(api, device.AccountId)).DisplayName);
+    }
+
+    [Theory]
+    [MemberData(nameof(InvalidDisplayNames))]
+    public async Task PutDisplayName_InvalidName_RejectsWithReasonAndChangesNothing(string displayName, string expectedReason)
+    {
+        await using var api = await ApiHost.StartAsync(connectionString);
+        var device = await SyncTestDevice.SignInAsync(api);
+        var userBefore = await ReadUserAsync(api, device.AccountId);
+        var profileBefore = await ReadProfileAsync(api, device.PersonalScopeId);
+        var scopeVersionsBefore = await ReadOwnedScopeVersionsAsync(api, device.AccountId);
+
+        using var response = await device.SetDisplayNameAsync(displayName);
+
+        var problem = await SyncTestDevice.AssertProblemAsync(response, HttpStatusCode.BadRequest, TestProblemTypes.DisplayNameInvalid);
+        Assert.Equal(expectedReason, problem.GetProperty("reason").GetString());
+        var userAfter = await ReadUserAsync(api, device.AccountId);
+        Assert.Equal(
+            (userBefore.DisplayName, userBefore.DisplayNameConfirmedAt, userBefore.DisplayNameChangedOn, userBefore.DisplayNameChangeCount),
+            (userAfter.DisplayName, userAfter.DisplayNameConfirmedAt, userAfter.DisplayNameChangedOn, userAfter.DisplayNameChangeCount)
+        );
+        Assert.Equal(profileBefore, await ReadProfileAsync(api, device.PersonalScopeId));
+        Assert.Equal(scopeVersionsBefore, await ReadOwnedScopeVersionsAsync(api, device.AccountId));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("{}")]
+    [InlineData("""{"displayName":null}""")]
+    public async Task PutDisplayName_MissingDisplayName_ReturnsInvalidRequest(string? body)
+    {
+        await using var api = await ApiHost.StartAsync(connectionString);
+        var device = await SyncTestDevice.SignInAsync(api, firstSync: false);
+
+        using var response = await device.PutDisplayNameAsync(body is null ? null : new StringContent(body, Encoding.UTF8, "application/json"));
+
+        await SyncTestDevice.AssertProblemAsync(response, HttpStatusCode.BadRequest, TestProblemTypes.InvalidRequest);
+    }
+
+    [Fact]
+    public async Task PutDisplayName_ActiveAndFormerEntries_RenamesActiveOnly()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString, testDataTypes: true);
+        var now = api.TimeProvider.GetUtcNow();
+        var device = await SyncTestDevice.SignInAsync(api);
+        var owner = await SyncTestDevice.SignInAsync(api);
+        var activeBoardId = Guid.NewGuid();
+        var formerBoardId = Guid.NewGuid();
+        await owner.ApplyAllAsync(owner.CreateBoard(activeBoardId, now, "board"), owner.CreateBoard(formerBoardId, now, "board"));
+        var administration = new DatabaseAdministration(connectionString);
+        var activeEntryId = await administration.InsertMemberEntryAsync(
+            activeBoardId,
+            device.AccountId,
+            now.AddMilliseconds(1),
+            name: device.DisplayName
+        );
+        var formerEntryId = await administration.InsertMemberEntryAsync(
+            formerBoardId,
+            device.AccountId,
+            now.AddMilliseconds(1),
+            state: "former",
+            name: device.DisplayName
+        );
+        var activeBoard = await SharedScopeQueries.ReadScopeAsync(api, activeBoardId);
+        Assert.NotNull(activeBoard);
+        var formerBoard = await SharedScopeQueries.ReadScopeAsync(api, formerBoardId);
+        Assert.NotNull(formerBoard);
+
+        using var response = await device.SetDisplayNameAsync("Anna");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("Anna", Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, activeBoardId), entry => entry.Id == activeEntryId).Name);
+        Assert.Equal(
+            device.DisplayName,
+            Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, formerBoardId), entry => entry.Id == formerEntryId).Name
+        );
+        Assert.Equal(activeBoard.Version + 1, (await SharedScopeQueries.ReadScopeAsync(api, activeBoardId))?.Version);
+        Assert.Equal(formerBoard.Version, (await SharedScopeQueries.ReadScopeAsync(api, formerBoardId))?.Version);
+        Assert.Contains(
+            new SyncMember(activeEntryId, "Anna", "member", "active", false),
+            Assert.Single((await owner.SyncAllAsync()).Scopes, block => block.ScopeId == activeBoardId).Members
+        );
+    }
+
+    [Fact]
+    public async Task PutDisplayName_AboveDailyLimit_RejectsWithNextChangeAtUntilNextUtcDay()
+    {
+        var nextUtcDay = new DateTimeOffset(2026, 1, 2, 0, 0, 0, TimeSpan.Zero);
+        await using var api = await ApiHost.StartAsync(
+            connectionString,
+            new Dictionary<string, string?> { ["Sync:MaxDisplayNameChangesPerDay"] = "2" }
+        );
+        var device = await SyncTestDevice.SignInAsync(api);
+        api.TimeProvider.Advance(TimeSpan.FromHours(15));
+        foreach (var displayName in new[] { "Anna", "Berta" })
+        {
+            using var change = await device.SetDisplayNameAsync(displayName);
+            Assert.Equal(HttpStatusCode.OK, change.StatusCode);
+        }
+
+        api.TimeProvider.SetUtcNow(nextUtcDay.AddMilliseconds(-1));
+
+        using var rejection = await device.SetDisplayNameAsync("Clara");
+
+        var problem = await SyncTestDevice.AssertProblemAsync(
+            rejection,
+            HttpStatusCode.Conflict,
+            TestProblemTypes.DisplayNameChangeLimitReached
+        );
+        Assert.Equal(nextUtcDay.ToUnixTimeMilliseconds(), problem.GetProperty("nextChangeAt").GetInt64());
+        Assert.Equal("Berta", (await ReadUserAsync(api, device.AccountId)).DisplayName);
+        api.TimeProvider.SetUtcNow(nextUtcDay);
+        using var nextDayChange = await device.SetDisplayNameAsync("Clara");
+        Assert.Equal(HttpStatusCode.OK, nextDayChange.StatusCode);
+        var user = await ReadUserAsync(api, device.AccountId);
+        Assert.Equal(
+            ("Clara", (DateOnly?)new DateOnly(2026, 1, 2), (int?)1),
+            (user.DisplayName, user.DisplayNameChangedOn, user.DisplayNameChangeCount)
+        );
+    }
+
+    [Fact]
+    public async Task PutDisplayName_RequestTimeBeforeDayOfLastChange_CountsOnThatDay()
+    {
+        var nextUtcDay = new DateTimeOffset(2026, 1, 2, 0, 0, 0, TimeSpan.Zero);
+        await using var api = await ApiHost.StartAsync(
+            connectionString,
+            new Dictionary<string, string?> { ["Sync:MaxDisplayNameChangesPerDay"] = "2" }
+        );
+        var device = await SyncTestDevice.SignInAsync(api);
+        api.TimeProvider.SetUtcNow(nextUtcDay);
+        using (var nextDayChange = await device.SetDisplayNameAsync("Anna"))
+        {
+            Assert.Equal(HttpStatusCode.OK, nextDayChange.StatusCode);
+        }
+
+        // Stands for a request that read the clock before the change on the next UTC day committed
+        api.TimeProvider.AdjustTime(nextUtcDay.AddMilliseconds(-1));
+
+        using var lateChange = await device.SetDisplayNameAsync("Berta");
+
+        Assert.Equal(HttpStatusCode.OK, lateChange.StatusCode);
+        var user = await ReadUserAsync(api, device.AccountId);
+        Assert.Equal(
+            ("Berta", (DateOnly?)new DateOnly(2026, 1, 2), (int?)2),
+            (user.DisplayName, user.DisplayNameChangedOn, user.DisplayNameChangeCount)
+        );
+        using var rejection = await device.SetDisplayNameAsync("Clara");
+        var problem = await SyncTestDevice.AssertProblemAsync(
+            rejection,
+            HttpStatusCode.Conflict,
+            TestProblemTypes.DisplayNameChangeLimitReached
+        );
+        Assert.Equal(nextUtcDay.AddDays(1).ToUnixTimeMilliseconds(), problem.GetProperty("nextChangeAt").GetInt64());
+    }
+
+    [Fact]
+    public async Task PutDisplayName_MarkedAccount_ReturnsAccountGone()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString);
+        var device = await SyncTestDevice.SignInAsync(api);
+        api.AuthService.ResponseStatusCode = HttpStatusCode.ServiceUnavailable;
+        Assert.Equal(HttpStatusCode.BadGateway, await DeleteMeAsync(api, TestTokens.Create(device.AuthUserId)));
+
+        using var response = await device.SetDisplayNameAsync("Anna");
+
+        await SyncTestDevice.AssertProblemAsync(response, HttpStatusCode.Gone, TestProblemTypes.AccountGone);
+        var user = await ReadUserAsync(api, device.AccountId);
+        Assert.Equal((device.DisplayName, (DateTimeOffset?)null), (user.DisplayName, user.DisplayNameConfirmedAt));
+    }
+
+    [Fact]
+    public async Task PutDisplayName_ScopeLockedDuringPropagation_ReturnsServiceUnavailableAndRetryCompletes()
+    {
+        await using var api = await ApiHost.StartAsync(
+            connectionString,
+            new Dictionary<string, string?> { ["Sync:LockTimeout"] = "00:00:01", ["Database:MaxRetryDelay"] = "00:00:00.100" },
+            testDataTypes: true
+        );
+        var now = api.TimeProvider.GetUtcNow();
+        var device = await SyncTestDevice.SignInAsync(api);
+        var owner = await SyncTestDevice.SignInAsync(api);
+        var boardId = Guid.NewGuid();
+        await owner.ApplyAllAsync(owner.CreateBoard(boardId, now, "board"));
+        var administration = new DatabaseAdministration(connectionString);
+        var entryId = await administration.InsertMemberEntryAsync(boardId, device.AccountId, now.AddMilliseconds(1), name: device.DisplayName);
+        await using (await administration.LockScopeRowAsync(boardId))
+        {
+            using var lockedResponse = await device.SetDisplayNameAsync("Anna");
+
+            await SyncTestDevice.AssertProblemAsync(lockedResponse, HttpStatusCode.ServiceUnavailable, TestProblemTypes.ServiceUnavailable);
+            Assert.NotNull(lockedResponse.Headers.RetryAfter);
+        }
+
+        Assert.Equal("Anna", (await ReadUserAsync(api, device.AccountId)).DisplayName);
+        Assert.Equal(device.DisplayName, Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, boardId), entry => entry.Id == entryId).Name);
+
+        using var retryResponse = await device.SetDisplayNameAsync("Anna");
+
+        Assert.Equal(HttpStatusCode.OK, retryResponse.StatusCode);
+        Assert.Equal("Anna", Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, boardId), entry => entry.Id == entryId).Name);
+        Assert.Equal(1, (await ReadUserAsync(api, device.AccountId)).DisplayNameChangeCount);
     }
 
     [Fact]
@@ -621,6 +932,51 @@ public class UserEndpointsTests(PostgresFixture postgres) : IClassFixture<Postgr
 
     private static Task<User[]> ReadUsersAsync(ApiHost api) =>
         api.QueryDatabaseAsync(context => context.Users.AsNoTracking().ToArrayAsync(TestContext.Current.CancellationToken));
+
+    private static Task<User> ReadUserAsync(ApiHost api, Guid accountId) =>
+        api.QueryDatabaseAsync(context =>
+            context.Users.AsNoTracking().SingleAsync(user => user.Id == accountId, TestContext.Current.CancellationToken)
+        );
+
+    private static Task<(string DisplayName, bool DisplayNameConfirmed, long Version)> ReadProfileAsync(ApiHost api, Guid personalScopeId) =>
+        api.QueryDatabaseAsync(async context =>
+        {
+            var profile = await context
+                .Set<AccountProfile>()
+                .AsNoTracking()
+                .SingleAsync(profile => profile.Id == personalScopeId, TestContext.Current.CancellationToken);
+            return (profile.DisplayName, profile.DisplayNameConfirmed, profile.Version);
+        });
+
+    private static async Task<SyncTestDevice> SyncProfileOnSecondDeviceAsync(SyncTestDevice device)
+    {
+        var secondDevice = device.OtherDevice();
+        await secondDevice.SyncAsync([SyncTestDevice.AccountProfileDataType], []);
+        return secondDevice;
+    }
+
+    private static async Task<string> ReadProfileChangeAsync(SyncTestDevice secondDevice)
+    {
+        var response = await secondDevice.SyncAsync([SyncTestDevice.AccountProfileDataType], []);
+        var personalScope = Assert.Single(response.Scopes);
+        Assert.False(personalScope.FullState);
+        return Assert.Single(personalScope.Records).Fields.GetRawText();
+    }
+
+    private static async Task<(Guid ScopeId, long Version)[]> ReadOwnedScopeVersionsAsync(ApiHost api, Guid accountId)
+    {
+        var scopes = await api.QueryDatabaseAsync(context =>
+            context
+                .Set<SyncScope>()
+                .Where(scope => scope.OwnerAccountId == accountId)
+                .OrderBy(scope => scope.Id)
+                .Select(scope => new { scope.Id, scope.Version })
+                .ToListAsync(TestContext.Current.CancellationToken)
+        );
+        return [.. scopes.Select(scope => (scope.Id, scope.Version))];
+    }
+
+    private static string ConfirmedProfileJson(string displayName) => $$"""{"displayName":"{{displayName}}","displayNameConfirmed":true}""";
 
     private static Task<DeletedUser[]> ReadDeletedUsersAsync(ApiHost api) =>
         api.QueryDatabaseAsync(context => context.DeletedUsers.AsNoTracking().ToArrayAsync(TestContext.Current.CancellationToken));

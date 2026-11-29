@@ -52,6 +52,25 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
     }
 
     [Fact]
+    public async Task UseApi_OpenApiEnabled_DescribesDisplayNameEndpoint()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString, OpenApiEnabled);
+
+        using var document = await ReadDocumentAsync(api);
+
+        var displayName = document.RootElement.GetProperty("paths").GetProperty("/v1/users/me/display-name").GetProperty("put");
+        Assert.Contains("docs/api.md", displayName.GetProperty("description").GetString());
+        Assert.True(displayName.GetProperty("requestBody").GetProperty("content").TryGetProperty("application/json", out _));
+        Assert.Equal(
+            new[] { "200", "400", "409", "410", "503" },
+            displayName.GetProperty("responses").EnumerateObject().Select(response => response.Name).Order(StringComparer.Ordinal)
+        );
+        var schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
+        Assert.True(schemas.TryGetProperty("DisplayNameRequest", out _));
+        Assert.True(schemas.TryGetProperty("UserResponse", out _));
+    }
+
+    [Fact]
     public async Task UseApi_OpenApiEnabled_DescribesOnlyVersionedPaths()
     {
         await using var api = await ApiHost.StartAsync(connectionString, OpenApiEnabled);

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Murmli.Backend.Api.Database;
 using Murmli.Backend.Api.Products;
 using Murmli.Backend.Api.Sync;
 using Murmli.Backend.Api.Users;
@@ -26,6 +27,17 @@ public static class WebApplicationExtensions
         var version1 = application.MapGroup("/v1");
         version1.MapGet("/users/me", UserEndpoints.GetMeAsync);
         version1.MapDelete("/users/me", UserEndpoints.DeleteMeAsync);
+        version1
+            .MapPut("/users/me/display-name", UserEndpoints.SetDisplayNameAsync)
+            .Produces<UserResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .WithDescription(
+                "Sets or confirms the display name of the account. The rules for names, the daily limit of changes and the problem types are described in docs/api.md."
+            )
+            .AddEndpointFilter<DatabaseDisturbanceFilter>();
         version1.MapGet("/products", ProductEndpoints.SearchAsync);
         var syncOptions = application.Services.GetRequiredService<IOptions<SyncOptions>>().Value;
         version1

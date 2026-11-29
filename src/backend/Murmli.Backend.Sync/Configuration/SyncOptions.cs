@@ -35,6 +35,9 @@ public sealed class SyncOptions
     [EnumDataType(typeof(CompressionLevel))]
     public CompressionLevel FullStateCompressionLevel { get; set; } = CompressionLevel.Fastest;
 
+    [Range(1, 1_000)]
+    public int MaxDisplayNameChangesPerDay { get; set; } = 5;
+
     public Dictionary<string, SyncDataTypeOptions> DataTypes { get; set; } = [];
 
     [ValidateObjectMembers]
