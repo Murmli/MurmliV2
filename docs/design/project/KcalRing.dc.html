@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Kalorienring</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./murmli.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Plus+Jakarta+Sans:wght@400..800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div role="img" aria-label="{{r.label}}" style="position: relative; width: {{r.px}}; height: {{r.px}}; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: var(--m-ink)">
+<svg width="100%" height="100%" viewBox="0 0 200 200" aria-hidden="true" style="display: block">
+<circle cx="100" cy="100" r="88" fill="none" stroke="var(--m-surface-2)" stroke-width="16"/>
+<circle cx="100" cy="100" r="88" fill="none" stroke="var(--m-primary)" stroke-width="16" stroke-linecap="round" stroke-dasharray="{{r.dash}}" transform="rotate(-90 100 100)"/>
+</svg>
+<div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px">
+<span style="font-family: 'Bricolage Grotesque', 'Plus Jakarta Sans', sans-serif; font-weight: 700; letter-spacing: -0.02em; line-height: 1; font-size: {{r.numSize}}">{{r.left}}</span>
+<span style="font-weight: 600; color: var(--m-ink-2); font-size: {{r.capSize}}">{{r.caption}}</span>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"size":{"editor":"int","default":220,"min":80,"max":300},"left":{"editor":"int","default":493},"pct":{"editor":"float","default":0.73,"min":0,"max":1,"step":0.01},"caption":{"editor":"text","default":"kcal übrig"},"$preview":{"width":220,"height":220}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const size = Number(this.props.size ?? 220);
+    const left = Number(this.props.left ?? 493);
+    const pct = Math.max(0, Math.min(1, Number(this.props.pct ?? 0.73)));
+    const caption = this.props.caption ?? 'kcal übrig';
+    const C = 2 * Math.PI * 88;
+    return {
+      r: {
+        px: size + 'px',
+        left: String(left),
+        caption: caption,
+        numSize: Math.round(size * 0.25) + 'px',
+        capSize: Math.max(11, Math.round(size * 0.075)) + 'px',
+        dash: (pct * C).toFixed(1) + ' ' + C.toFixed(1),
+        label: left + ' ' + caption
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Eingabefeld mit Media</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./murmli.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Plus+Jakarta+Sans:wght@400..800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+input::placeholder{color:var(--m-ink-3);opacity:1}
+</style>
+</helmet>
+<div style="display: flex; gap: 80px; width: 860px; height: 880px; font-family: 'Plus Jakarta Sans', system-ui, sans-serif">
+<sc-for list="{{themes}}" as="t" hint-placeholder-count="2">
+<div class="{{t.cls}}" style="width: 390px; flex-shrink: 0; box-sizing: border-box; background: var(--m-bg); color: var(--m-ink); border: 1px solid var(--m-line); border-radius: 28px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<span style="font-size: 13px; font-weight: 700; letter-spacing: 0.06em; color: var(--m-ink-3)">{{t.label}}</span>
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: var(--m-ink-3)">LEER</span>
+<div style="height: 52px; border-radius: 26px; background: var(--m-surface); box-shadow: var(--m-shadow); display: flex; align-items: center; padding: 0 5px 0 20px; gap: 4px">
+<input type="text" placeholder="Artikel hinzufügen" aria-label="Neuer Artikel" style="flex: 1; min-width: 0; border: 0; background: transparent; outline: 0; font-size: 15px; font-weight: 500; color: var(--m-ink)">
+<button type="button" aria-label="Foto oder Sprachnotiz anhängen" style="width: 42px; height: 42px; flex-shrink: 0; border: 0; border-radius: 21px; background: var(--m-surface-2); color: var(--m-ink-3); display: flex; align-items: center; justify-content: center">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+</button>
+<button type="button" aria-label="Senden" disabled style="width: 42px; height: 42px; flex-shrink: 0; border: 0; border-radius: 21px; background: var(--m-surface-2); color: var(--m-ink-3); display: flex; align-items: center; justify-content: center">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+</button>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: var(--m-ink-3)">TEXT GETIPPT</span>
+<div style="height: 52px; border-radius: 26px; background: var(--m-surface); box-shadow: var(--m-shadow); display: flex; align-items: center; padding: 0 5px 0 20px; gap: 4px">
+<input type="text" value="Milch, 10 Eier, Brot" aria-label="Neuer Artikel" style="flex: 1; min-width: 0; border: 0; background: transparent; outline: 0; font-size: 15px; font-weight: 500; color: var(--m-ink)">
+<button type="button" aria-label="Foto oder Sprachnotiz anhängen" style="width: 42px; height: 42px; flex-shrink: 0; border: 0; border-radius: 21px; background: var(--m-surface-2); color: var(--m-ink-3); display: flex; align-items: center; justify-content: center">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+</button>
+<button type="button" aria-label="Senden" style="width: 42px; height: 42px; flex-shrink: 0; border: 0; border-radius: 21px; background: var(--m-primary); color: var(--m-on-primary); display: flex; align-items: center; justify-content: center">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+</button>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: var(--m-ink-3)">MEDIA GEÖFFNET</span>
+<div style="border-radius: 26px; background: var(--m-surface); box-shadow: var(--m-shadow); display: flex; flex-direction: column">
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 10px 10px 4px">
+<button type="button" style="height: 76px; border: 0; border-radius: 18px; background: var(--m-surface-2); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--m-ink)">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--m-primary-text)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>Kamera</button>
+<button type="button" style="height: 76px; border: 0; border-radius: 18px; background: var(--m-surface-2); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--m-ink)">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--m-primary-text)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>Galerie</button>
+<button type="button" style="height: 76px; border: 0; border-radius: 18px; background: var(--m-surface-2); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--m-ink)">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--m-primary-text)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>Sprachnotiz</button>
+</div>
+<div style="height: 52px; display: flex; align-items: center; padding: 0 5px 0 20px; gap: 4px">
+<input type="text" placeholder="Artikel hinzufügen" aria-label="Neuer Artikel" style="flex: 1; min-width: 0; border: 0; background: transparent; outline: 0; font-size: 15px; font-weight: 500; color: var(--m-ink)">
+<button type="button" aria-label="Media schließen" aria-expanded="true" style="width: 42px; height: 42px; flex-shrink: 0; border: 0; border-radius: 21px; background: var(--m-primary-soft); color: var(--m-primary-text); display: flex; align-items: center; justify-content: center">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+</button>
+<button type="button" aria-label="Senden" disabled style="width: 42px; height: 42px; flex-shrink: 0; border: 0; border-radius: 21px; background: var(--m-surface-2); color: var(--m-ink-3); display: flex; align-items: center; justify-content: center">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+</button>
+</div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: var(--m-ink-3)">SPRACHNOTIZ LÄUFT</span>
+<div style="border-radius: 26px; background: var(--m-surface); box-shadow: var(--m-shadow); display: flex; flex-direction: column">
+<div style="margin: 10px 10px 4px; height: 56px; border-radius: 18px; background: var(--m-primary-soft); display: flex; align-items: center; gap: 8px; padding: 0 6px 0 14px">
+<span style="width: 10px; height: 10px; border-radius: 5px; background: var(--m-cat-red); flex-shrink: 0"></span>
+<span style="font-size: 14px; font-weight: 700; color: var(--m-primary-text); font-variant-numeric: tabular-nums; flex-shrink: 0">0:07</span>
+<div aria-hidden="true" style="flex: 1; min-width: 0; height: 26px; display: flex; align-items: center; gap: 3px; overflow: hidden">
+<sc-for list="{{wave}}" as="w" hint-placeholder-count="24"><span style="width: 3px; flex-shrink: 0; border-radius: 2px; background: var(--m-primary-text); height: {{w.h}}"></span></sc-for>
+</div>
+<button type="button" aria-label="Aufnahme beenden" style="width: 44px; height: 44px; flex-shrink: 0; border: 0; border-radius: 22px; background: var(--m-primary); color: var(--m-on-primary); display: flex; align-items: center; justify-content: center">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect width="14" height="14" x="5" y="5" rx="3"/></svg>
+</button>
+</div>
+<div style="height: 52px; display: flex; align-items: center; padding: 0 5px 0 20px; gap: 4px">
+<input type="text" placeholder="Artikel hinzufügen" aria-label="Neuer Artikel" style="flex: 1; min-width: 0; border: 0; background: transparent; outline: 0; font-size: 15px; font-weight: 500; color: var(--m-ink)">
+<button type="button" aria-label="Media schließen" aria-expanded="true" style="width: 42px; height: 42px; flex-shrink: 0; border: 0; border-radius: 21px; background: var(--m-primary-soft); color: var(--m-primary-text); display: flex; align-items: center; justify-content: center">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+</button>
+<button type="button" aria-label="Senden" disabled style="width: 42px; height: 42px; flex-shrink: 0; border: 0; border-radius: 21px; background: var(--m-surface-2); color: var(--m-ink-3); display: flex; align-items: center; justify-content: center">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+</button>
+</div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: var(--m-ink-3)">BEREIT</span>
+<div style="border-radius: 26px; background: var(--m-surface); box-shadow: var(--m-shadow); display: flex; flex-direction: column">
+<div style="padding: 10px 10px 0; display: flex; align-items: center; gap: 8px">
+<div style="position: relative; width: 52px; height: 52px; flex-shrink: 0">
+<img src="/_blob/b90a55caf590184c28a9e602d1570e5e" alt="Angehängtes Foto" style="width: 52px; height: 52px; border-radius: 14px; object-fit: cover; display: block">
+<button type="button" aria-label="Foto entfernen" style="position: absolute; top: -6px; right: -6px; width: 24px; height: 24px; border: 2px solid var(--m-surface); border-radius: 12px; background: var(--m-ink); color: var(--m-bg); padding: 0; display: flex; align-items: center; justify-content: center">
+<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+</button>
+</div>
+<span style="height: 52px; padding: 0 12px 0 4px; border-radius: 14px; background: var(--m-primary-soft); color: var(--m-primary-text); display: flex; align-items: center; gap: 2px; font-size: 13px; font-weight: 700">
+<button type="button" aria-label="Sprachnotiz abspielen" style="width: 40px; height: 44px; border: 0; background: transparent; color: var(--m-primary-text); padding: 0; display: flex; align-items: center; justify-content: center">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5Z"/></svg>
+</button>Sprachnotiz · 0:12</span>
+</div>
+<div style="height: 52px; display: flex; align-items: center; padding: 0 5px 0 20px; gap: 4px">
+<input type="text" placeholder="Notiz ergänzen (optional)" aria-label="Notiz zum Anhang" style="flex: 1; min-width: 0; border: 0; background: transparent; outline: 0; font-size: 15px; font-weight: 500; color: var(--m-ink)">
+<button type="button" aria-label="Weitere Medien anhängen, 2 angehängt" style="width: 42px; height: 42px; flex-shrink: 0; border: 0; border-radius: 21px; background: var(--m-surface-2); color: var(--m-ink-2); display: flex; align-items: center; justify-content: center">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+</button>
+<button type="button" aria-label="Senden" style="width: 42px; height: 42px; flex-shrink: 0; border: 0; border-radius: 21px; background: var(--m-primary); color: var(--m-on-primary); display: flex; align-items: center; justify-content: center">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+</button>
+</div>
+</div>
+</div>
+
+<span style="font-size: 12px; line-height: 16px; font-weight: 500; color: var(--m-ink-2)">Im Kalorienzähler hat das Media-Menü eine vierte Kachel: Barcode.</span>
+</div>
+</sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":860,"height":880}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const toBars = (heights) => heights.map((h) => ({ h: h + 'px' }));
+    return {
+      themes: [{ cls: '', label: 'LIGHT' }, { cls: 'm-dark', label: 'DARK' }],
+      wave: toBars([6, 10, 16, 22, 14, 8, 12, 20, 26, 18, 10, 6, 9, 15, 24, 20, 12, 7, 11, 18, 14, 9, 6, 4])
+    };
+  }
+}
+</script>
+</body>
+</html>

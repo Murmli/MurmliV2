@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Kategorie-Icons</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./murmli.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Plus+Jakarta+Sans:wght@400..800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="display: flex; gap: 40px; width: 860px; font-family: 'Plus Jakarta Sans', system-ui, sans-serif">
+<sc-for list="{{themes}}" as="t" hint-placeholder-count="2">
+<section class="{{t.cls}}" style="width: 410px; box-sizing: border-box; flex-shrink: 0; padding: 28px 20px 24px; border-radius: 32px; background: var(--m-bg); color: var(--m-ink); box-shadow: var(--m-phone-edge)">
+<h2 style="margin: 0 0 4px; padding: 0 4px; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 24px; line-height: 28px; letter-spacing: -0.01em">Supermarkt-Kategorien</h2>
+<p style="margin: 0 0 18px; padding: 0 4px; font-size: 13px; line-height: 18px; font-weight: 500; color: var(--m-ink-2)">Ein Icon und eine Farbe je Kategorie, in Liste, Planer und Scanner immer dieselben. Reihenfolge wie im Laufweg.</p>
+<div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px 0">
+<sc-for list="{{cats}}" as="c" hint-placeholder-count="22">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center">
+<dc-import name="KatIcon" cat="{{c.key}}" size="48" hint-size="48px,48px"></dc-import>
+<span style="font-size: 11px; line-height: 14px; font-weight: 700; color: var(--m-ink-2); padding: 0 2px">{{c.label}}</span>
+</div>
+</sc-for>
+</div>
+</section>
+</sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":860,"height":760}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      themes: [{ cls: '' }, { cls: 'm-dark' }],
+      cats: [
+        { key: 'Vegetables', label: 'Gemüse' },
+        { key: 'Bakery', label: 'Bäckerei' },
+        { key: 'Beverages', label: 'Getränke' },
+        { key: 'Fruits', label: 'Früchte' },
+        { key: 'Nuts', label: 'Nüsse' },
+        { key: 'Dairy', label: 'Milchprodukte' },
+        { key: 'Frozen', label: 'Tiefkühlkost' },
+        { key: 'GrainsAndPasta', label: 'Pasta, Reis & Getreide' },
+        { key: 'BakingAndCooking', label: 'Backen & Kochen' },
+        { key: 'BrothsAndSauces', label: 'Brühen & Saucen' },
+        { key: 'MeatAndFish', label: 'Fleisch & Fisch' },
+        { key: 'CannedGoods', label: 'Konserven' },
+        { key: 'CerealsAndMuesli', label: 'Müsli & Cornflakes' },
+        { key: 'Spices', label: 'Gewürze' },
+        { key: 'VinegarAndOils', label: 'Essige & Öle' },
+        { key: 'Snacks', label: 'Snacks' },
+        { key: 'Refrigerated', label: 'Kühlregal' },
+        { key: 'Sweets', label: 'Süßigkeiten' },
+        { key: 'PetFood', label: 'Tiernahrung' },
+        { key: 'HouseholdGoods', label: 'Haushaltswaren' },
+        { key: 'PersonalCare', label: 'Körperpflege' },
+        { key: 'Miscellaneous', label: 'Verschiedenes' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

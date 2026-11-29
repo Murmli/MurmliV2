@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Design-Basis</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./murmli.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Plus+Jakarta+Sans:wght@400..800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 1280px; height: 2000px; box-sizing: border-box; padding: 64px; background: var(--m-bg); color: var(--m-ink); font-family: 'Plus Jakarta Sans', system-ui, sans-serif; display: flex; flex-direction: column; gap: 48px">
+
+<header style="display: flex; flex-direction: column; gap: 14px; max-width: 860px">
+<span style="font-size: 13px; font-weight: 700; letter-spacing: 0.1em; color: var(--m-primary-text)">MURMLI · APP-DESIGN V0.1</span>
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', 'Plus Jakarta Sans', sans-serif; font-size: 68px; line-height: 1; font-weight: 700; letter-spacing: -0.02em">Design-Basis</h1>
+<p style="margin: 0; font-size: 17px; line-height: 1.55; color: var(--m-ink-2); text-wrap: pretty">Orange bleibt die Markenfarbe, die Makrofarben stammen aus dem Old Design. Neu sind der warme Grund, große Radien, ruhige Flächen statt Schatten-Karten und eine schwebende Navigation. Alle Werte sind Tokens und passen 1:1 nach lib/app/core/theme/ (app_colors.dart, app_typography.dart).</p>
+</header>
+
+<section style="display: grid; grid-template-columns: 1.25fr 1fr; gap: 32px; align-items: start">
+
+<div style="background: var(--m-surface); border-radius: 28px; padding: 32px; border: 1px solid var(--m-line); display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px">
+<h2 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 24px; font-weight: 700">Farben</h2>
+<span style="font-size: 12px; font-weight: 600; color: var(--m-ink-3)">Light · Dark</span>
+</div>
+<sc-for list="{{colorRows}}" as="r" hint-placeholder-count="15">
+<sc-if value="{{r.isHead}}" hint-placeholder-val="{{ false }}">
+<div style="padding-top: 14px; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; color: var(--m-ink-3)">{{r.label}}</div>
+</sc-if>
+<sc-if value="{{r.isRow}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; align-items: center; gap: 14px; min-height: 44px">
+<div style="display: flex; gap: 6px">
+<div style="width: 36px; height: 36px; border-radius: 12px; border: 1px solid var(--m-line); background: {{r.light}}"></div>
+<div style="width: 36px; height: 36px; border-radius: 12px; border: 1px solid var(--m-line); background: {{r.dark}}"></div>
+</div>
+<div style="display: flex; flex-direction: column; flex-grow: 1; min-width: 0">
+<span style="font-size: 14px; font-weight: 700">{{r.token}}</span>
+<span style="font-size: 12px; color: var(--m-ink-2)">{{r.role}}</span>
+</div>
+<span style="font-size: 12px; font-weight: 600; color: var(--m-ink-3); font-variant-numeric: tabular-nums; white-space: nowrap">{{r.light}} · {{r.dark}}</span>
+</div>
+</sc-if>
+</sc-for>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 32px">
+
+<div style="background: var(--m-surface); border-radius: 28px; padding: 32px; border: 1px solid var(--m-line); display: flex; flex-direction: column; gap: 20px">
+<h2 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 24px; font-weight: 700">Typografie</h2>
+<div style="display: flex; flex-direction: column; gap: 3px">
+<span style="font-size: 11px; font-weight: 600; color: var(--m-ink-3)">Display · Bricolage Grotesque 700 · 34/38</span>
+<span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 34px; line-height: 38px; font-weight: 700; letter-spacing: -0.01em">493 kcal übrig</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 3px">
+<span style="font-size: 11px; font-weight: 600; color: var(--m-ink-3)">Titel · Bricolage Grotesque 700 · 24/30</span>
+<span style="font-family: 'Bricolage Grotesque', sans-serif; font-size: 24px; line-height: 30px; font-weight: 700">Wochenplan</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 3px">
+<span style="font-size: 11px; font-weight: 600; color: var(--m-ink-3)">Überschrift · Plus Jakarta Sans 700 · 17/24</span>
+<span style="font-size: 17px; line-height: 24px; font-weight: 700">Pasta, Reis &amp; Getreide</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 3px">
+<span style="font-size: 11px; font-weight: 600; color: var(--m-ink-3)">Body · Plus Jakarta Sans 500 · 15/22</span>
+<span style="font-size: 15px; line-height: 22px; font-weight: 500">Süßkartoffeln backen, Salat anmachen, anrichten.</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 3px">
+<span style="font-size: 11px; font-weight: 600; color: var(--m-ink-3)">Label · Plus Jakarta Sans 600 · 13/18</span>
+<span style="font-size: 13px; line-height: 18px; font-weight: 600">Eiweiß 72 / 87 g</span>
+</div>
+<div style="display: flex; flex-direction: column; gap: 3px">
+<span style="font-size: 11px; font-weight: 600; color: var(--m-ink-3)">Caption · Plus Jakarta Sans 600 · 11/16</span>
+<span style="font-size: 11px; line-height: 16px; font-weight: 600; color: var(--m-ink-2)">Daten: Open Food Facts, ODbL</span>
+</div>
+</div>
+
+<div style="background: var(--m-surface); border-radius: 28px; padding: 32px; border: 1px solid var(--m-line); display: flex; flex-direction: column; gap: 20px">
+<h2 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 24px; font-weight: 700">Form &amp; Raum</h2>
+<div style="display: flex; align-items: flex-end; gap: 14px">
+<div style="display: flex; flex-direction: column; gap: 8px; align-items: center"><div style="width: 56px; height: 56px; background: var(--m-primary-soft); border-radius: 12px"></div><span style="font-size: 11px; font-weight: 600; color: var(--m-ink-2)">12</span></div>
+<div style="display: flex; flex-direction: column; gap: 8px; align-items: center"><div style="width: 56px; height: 56px; background: var(--m-primary-soft); border-radius: 16px"></div><span style="font-size: 11px; font-weight: 600; color: var(--m-ink-2)">16</span></div>
+<div style="display: flex; flex-direction: column; gap: 8px; align-items: center"><div style="width: 56px; height: 56px; background: var(--m-primary-soft); border-radius: 24px"></div><span style="font-size: 11px; font-weight: 600; color: var(--m-ink-2)">24</span></div>
+<div style="display: flex; flex-direction: column; gap: 8px; align-items: center"><div style="width: 56px; height: 56px; background: var(--m-primary-soft); border-radius: 28px"></div><span style="font-size: 11px; font-weight: 600; color: var(--m-ink-2)">28</span></div>
+<div style="display: flex; flex-direction: column; gap: 8px; align-items: center"><div style="width: 56px; height: 56px; background: var(--m-primary-soft); border-radius: 999px"></div><span style="font-size: 11px; font-weight: 600; color: var(--m-ink-2)">Pill</span></div>
+</div>
+<p style="margin: 0; font-size: 13px; line-height: 1.5; color: var(--m-ink-2)">Chips und Felder 12–16, Karten 24, Buttons und Navigation Pill. Raster 4 pt: 4 · 8 · 12 · 16 · 20 · 24 · 32. Außenrand der Screens 20.</p>
+<div style="display: flex; gap: 14px">
+<div style="flex: 1; height: 56px; border-radius: 16px; background: var(--m-surface); border: 1px solid var(--m-line); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; color: var(--m-ink-2)">Flach</div>
+<div style="flex: 1; height: 56px; border-radius: 16px; background: var(--m-surface); box-shadow: var(--m-shadow); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; color: var(--m-ink-2)">Karte</div>
+<div style="flex: 1; height: 56px; border-radius: 16px; background: var(--m-surface); box-shadow: var(--m-shadow-nav); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; color: var(--m-ink-2)">Schwebend</div>
+</div>
+</div>
+
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 20px">
+<h2 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 24px; font-weight: 700">Komponenten</h2>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px">
+<sc-for list="{{themes}}" as="t" hint-placeholder-count="2">
+<div class="{{t.cls}}" style="background: var(--m-bg); color: var(--m-ink); border-radius: 28px; border: 1px solid var(--m-line); padding: 28px; display: flex; flex-direction: column; gap: 22px; font-family: 'Plus Jakarta Sans', system-ui, sans-serif">
+<span style="font-size: 11px; font-weight: 700; letter-spacing: 0.1em; color: var(--m-ink-3)">{{t.label}}</span>
+
+<div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center">
+<button type="button" style="height: 48px; padding: 0 22px; border: 0; border-radius: 24px; background: var(--m-primary); color: var(--m-on-primary); font-size: 15px; font-weight: 700">Zum Tagebuch</button>
+<button type="button" style="height: 48px; padding: 0 20px; border: 0; border-radius: 24px; background: var(--m-primary-soft); color: var(--m-primary-text); font-size: 15px; font-weight: 700">Korrigieren</button>
+<button type="button" style="height: 48px; padding: 0 20px; border: 1px solid var(--m-line); border-radius: 24px; background: transparent; color: var(--m-ink); font-size: 15px; font-weight: 700">Abbrechen</button>
+<button type="button" aria-label="Hinzufügen" style="width: 48px; height: 48px; border: 0; border-radius: 24px; background: var(--m-surface); box-shadow: var(--m-shadow); color: var(--m-ink); display: flex; align-items: center; justify-content: center">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+</button>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<span style="height: 36px; padding: 0 16px; border-radius: 18px; background: var(--m-ink); color: var(--m-bg); font-size: 13px; font-weight: 700; display: flex; align-items: center">Auf der Liste</span>
+<span style="height: 36px; padding: 0 16px; border-radius: 18px; background: var(--m-surface); border: 1px solid var(--m-line); color: var(--m-ink); font-size: 13px; font-weight: 600; display: flex; align-items: center">Eigene</span>
+<span style="height: 36px; padding: 0 16px; border-radius: 18px; background: var(--m-surface); border: 1px solid var(--m-line); color: var(--m-ink); font-size: 13px; font-weight: 600; display: flex; align-items: center">Favoriten</span>
+<span style="height: 36px; padding: 0 14px; border-radius: 18px; background: var(--m-primary-soft); color: var(--m-primary-text); font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 6px">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/></svg>
+182
+</span>
+</div>
+
+<div style="height: 52px; border-radius: 26px; background: var(--m-surface); box-shadow: var(--m-shadow); display: flex; align-items: center; padding: 0 5px 0 20px; gap: 4px">
+<input type="text" placeholder="Was hast du gegessen?" aria-label="Neuen Eintrag tracken" style="flex: 1; min-width: 0; border: 0; background: transparent; outline: 0; font-size: 15px; font-weight: 500; color: var(--m-ink)">
+<button type="button" aria-label="Foto oder Sprachnotiz anhängen" style="width: 42px; height: 42px; flex-shrink: 0; border: 0; border-radius: 21px; background: var(--m-surface-2); color: var(--m-ink-3); display: flex; align-items: center; justify-content: center">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+</button>
+<button type="button" aria-label="Senden" disabled style="width: 42px; height: 42px; flex-shrink: 0; border: 0; border-radius: 21px; background: var(--m-surface-2); color: var(--m-ink-3); display: flex; align-items: center; justify-content: center">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+</button>
+</div>
+
+<div style="background: var(--m-surface); border-radius: 24px; padding: 20px; box-shadow: var(--m-shadow); display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 600"><span>Eiweiß</span><span style="color: var(--m-ink-2)">72 / 87 g</span></div>
+<div style="height: 8px; border-radius: 4px; background: var(--m-surface-2)"><div style="width: 83%; height: 8px; border-radius: 4px; background: var(--m-protein)"></div></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 600"><span>Kohlenhydrate</span><span style="color: var(--m-ink-2)">95 / 203 g</span></div>
+<div style="height: 8px; border-radius: 4px; background: var(--m-surface-2)"><div style="width: 47%; height: 8px; border-radius: 4px; background: var(--m-carb)"></div></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; justify-content: space-between; font-size: 13px; font-weight: 600"><span>Fett</span><span style="color: var(--m-over)">71 / 52 g · über Ziel</span></div>
+<div style="height: 8px; border-radius: 4px; background: var(--m-surface-2)"><div style="width: 100%; height: 8px; border-radius: 4px; background: var(--m-fat)"></div></div>
+</div>
+</div>
+
+<div style="background: var(--m-surface); border-radius: 24px; padding: 6px 20px; box-shadow: var(--m-shadow); display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; gap: 14px; min-height: 56px; border-bottom: 1px solid var(--m-line)">
+<span style="width: 26px; height: 26px; border-radius: 13px; border: 2px solid var(--m-ink-3); flex-shrink: 0"></span>
+<div style="flex-shrink: 0"><dc-import name="KatIcon" cat="Vegetables" size="40" hint-size="40px,40px"></dc-import></div>
+<span style="flex-grow: 1; font-size: 15px; font-weight: 600">Süßkartoffeln</span>
+<span style="font-size: 13px; font-weight: 600; color: var(--m-ink-2)">2 Stk.</span>
+</div>
+<div style="display: flex; align-items: center; gap: 14px; min-height: 56px">
+<span style="width: 26px; height: 26px; border-radius: 13px; background: var(--m-ok); color: var(--m-surface); display: flex; align-items: center; justify-content: center; flex-shrink: 0">
+<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+</span>
+<div style="flex-shrink: 0; opacity: 0.5"><dc-import name="KatIcon" cat="Dairy" size="40" hint-size="40px,40px"></dc-import></div>
+<span style="flex-grow: 1; font-size: 15px; font-weight: 600; color: var(--m-ink-3); text-decoration: line-through">Hafermilch</span>
+<span style="font-size: 13px; font-weight: 600; color: var(--m-ink-3)">1 l</span>
+</div>
+</div>
+
+</div>
+</sc-for>
+</div>
+</section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":2000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      themes: [
+        { cls: '', label: 'LIGHT' },
+        { cls: 'm-dark', label: 'DARK' }
+      ],
+      colorRows: [
+        { isHead: true, isRow: false, label: 'MARKE' },
+        { isHead: false, isRow: true, token: 'primary', role: 'Füllung für Aktionen, Chat-Blase, Chat-Button', light: '#F57F17', dark: '#FF9A3D' },
+        { isHead: false, isRow: true, token: 'on-primary', role: 'Text und Icons auf Primär (6,6:1)', light: '#2B1500', dark: '#2B1500' },
+        { isHead: false, isRow: true, token: 'primary-soft', role: 'Chips, aktive Tab-Fläche, Hinweise', light: '#FFE8CF', dark: '#3B2410' },
+        { isHead: false, isRow: true, token: 'primary-text', role: 'Orange als Text und Link (4,5:1+)', light: '#9A4500', dark: '#FFB366' },
+        { isHead: true, isRow: false, label: 'NEUTRAL, WARM GETÖNT' },
+        { isHead: false, isRow: true, token: 'bg', role: 'Grund der App', light: '#FFF9F1', dark: '#17110C' },
+        { isHead: false, isRow: true, token: 'surface', role: 'Karten, Navigation, Eingabefelder', light: '#FFFFFF', dark: '#221A13' },
+        { isHead: false, isRow: true, token: 'surface-2', role: 'Balken-Spuren, versenkte Flächen', light: '#F6EFE5', dark: '#2E241B' },
+        { isHead: false, isRow: true, token: 'line', role: 'Haarlinien und Trenner', light: '#ECE2D4', dark: '#3A2E23' },
+        { isHead: false, isRow: true, token: 'ink', role: 'Haupttext', light: '#2B2118', dark: '#F7EEE3' },
+        { isHead: false, isRow: true, token: 'ink-2', role: 'Sekundärtext', light: '#66584B', dark: '#C9BAA9' },
+        { isHead: false, isRow: true, token: 'ink-3', role: 'Hinweise, Platzhalter', light: '#766759', dark: '#A39382' },
+        { isHead: true, isRow: false, label: 'MAKROS, AUS DEM OLD DESIGN' },
+        { isHead: false, isRow: true, token: 'protein', role: 'Eiweiß', light: '#1E88E5', dark: '#5AA9F0' },
+        { isHead: false, isRow: true, token: 'carb', role: 'Kohlenhydrate', light: '#43A047', dark: '#66BB6A' },
+        { isHead: false, isRow: true, token: 'fat', role: 'Fett', light: '#FFB300', dark: '#FFC947' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

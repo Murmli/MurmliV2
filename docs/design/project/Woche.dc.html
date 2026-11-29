@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Planer Woche</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./murmli.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Plus+Jakarta+Sans:wght@400..800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="display: flex; gap: 80px; width: 860px; height: 844px; font-family: 'Plus Jakarta Sans', system-ui, sans-serif">
+<sc-for list="{{themes}}" as="t" hint-placeholder-count="2">
+<div class="{{t.cls}}" style="position: relative; width: 390px; height: 844px; flex-shrink: 0; overflow: hidden; border-radius: 44px; background: var(--m-bg); color: var(--m-ink); box-shadow: var(--m-phone-edge); display: flex; flex-direction: column; gap: 14px">
+
+<header style="display: flex; align-items: flex-end; justify-content: space-between; padding: 28px 20px 0">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div role="tablist" aria-label="Planer-Ansicht" style="display: flex; gap: 2px; padding: 3px; border-radius: 24px; background: var(--m-surface-2)">
+<button type="button" role="tab" aria-selected="false" style="height: 42px; padding: 0 18px; border: 0; border-radius: 21px; background: transparent; color: var(--m-ink-2); font-size: 14px; font-weight: 600">Entdecken</button>
+<button type="button" role="tab" aria-selected="true" style="height: 42px; padding: 0 18px; border: 0; border-radius: 21px; background: var(--m-surface); box-shadow: var(--m-shadow); color: var(--m-ink); font-size: 14px; font-weight: 700">Woche</button>
+</div>
+<span style="padding-left: 4px; font-size: 13px; font-weight: 600; color: var(--m-ink-2)">KW 43 · 19.–25. Oktober</span>
+</div>
+<div style="display: flex; gap: 8px">
+<button type="button" aria-label="Vorherige Woche" style="width: 48px; height: 48px; border: 0; border-radius: 24px; background: var(--m-surface); box-shadow: var(--m-shadow); color: var(--m-ink); display: flex; align-items: center; justify-content: center">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+</button>
+<button type="button" aria-label="Nächste Woche" style="width: 48px; height: 48px; border: 0; border-radius: 24px; background: var(--m-surface); box-shadow: var(--m-shadow); color: var(--m-ink); display: flex; align-items: center; justify-content: center">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+</button>
+</div>
+</header>
+
+<div style="display: flex; gap: 4px; padding: 0 20px">
+<sc-for list="{{days}}" as="d" hint-placeholder-count="7">
+<button type="button" aria-label="{{d.aria}}" style="flex: 1; min-width: 0; height: 76px; border: 0; border-radius: 23px; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: {{d.bg}}; color: {{d.ink}}">
+<span style="font-size: 11px; font-weight: 700; color: {{d.sub}}">{{d.wd}}</span>
+<span style="font-size: 16px; font-weight: 700">{{d.d}}</span>
+<span style="display: flex; gap: 3px; height: 6px">
+<span style="width: 6px; height: 6px; border-radius: 3px; background: {{d.dot1}}"></span>
+<span style="width: 6px; height: 6px; border-radius: 3px; background: {{d.dot2}}"></span>
+<span style="width: 6px; height: 6px; border-radius: 3px; background: {{d.dot3}}"></span>
+</span>
+</button>
+</sc-for>
+</div>
+
+<section style="margin: 0 20px; background: var(--m-surface); border-radius: 24px; box-shadow: var(--m-shadow); padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: baseline; justify-content: space-between">
+<h2 style="margin: 0; font-size: 17px; font-weight: 700; line-height: 24px">Mittwoch, 21. Oktober</h2>
+<span style="font-size: 12px; font-weight: 700; color: var(--m-ink-2)">1.180 kcal offen</span>
+</div>
+<div style="height: 8px; border-radius: 4px; background: var(--m-surface-2)"><div style="width: 46%; height: 8px; border-radius: 4px; background: var(--m-primary)"></div></div>
+<div style="display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; color: var(--m-ink-2)">
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 8px; height: 8px; border-radius: 4px; background: var(--m-protein)"></span>Eiweiß 63 / 160 g</span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 8px; height: 8px; border-radius: 4px; background: var(--m-carb)"></span>Carbs 118 g</span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 8px; height: 8px; border-radius: 4px; background: var(--m-fat)"></span>Fett 36 g</span>
+</div>
+</section>
+
+<div style="margin: 0 20px; display: flex; flex-direction: column; gap: 10px">
+
+<article style="background: var(--m-surface); border-radius: 24px; box-shadow: var(--m-shadow); padding: 10px 4px 10px 10px; display: flex; align-items: center; gap: 12px">
+<img src="/_blob/1bd08c6b139543f5923ac7df52cfc015" alt="Quinoa-Falafel" style="width: 60px; height: 60px; border-radius: 16px; object-fit: cover; flex-shrink: 0">
+<div style="display: flex; flex-direction: column; gap: 3px; flex-grow: 1; min-width: 0">
+<span style="font-size: 14px; line-height: 18px; font-weight: 700">Quinoa-Falafel mit Schafskäse</span>
+<span style="font-size: 12px; font-weight: 600; color: var(--m-ink-2)">2 Pers. · 520 kcal</span>
+<span style="align-self: flex-start; height: 22px; padding: 0 9px; border-radius: 11px; background: var(--m-primary-soft); color: var(--m-primary-text); font-size: 11px; font-weight: 700; display: flex; align-items: center">Meal-Prep · Reste für Do</span>
+</div>
+<button type="button" aria-label="Mahlzeit verschieben" style="width: 44px; height: 44px; border: 0; background: transparent; color: var(--m-ink-3); display: flex; align-items: center; justify-content: center; flex-shrink: 0">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h.01"/><path d="M15 6h.01"/><path d="M9 12h.01"/><path d="M15 12h.01"/><path d="M9 18h.01"/><path d="M15 18h.01"/></svg>
+</button>
+</article>
+
+<article style="background: var(--m-surface); border-radius: 24px; box-shadow: var(--m-shadow); padding: 10px 4px 10px 10px; display: flex; align-items: center; gap: 12px">
+<img src="/_blob/b90a55caf590184c28a9e602d1570e5e" alt="Gebackene Süßkartoffeln" style="width: 60px; height: 60px; border-radius: 16px; object-fit: cover; object-position: 35% 50%; flex-shrink: 0">
+<div style="display: flex; flex-direction: column; gap: 3px; flex-grow: 1; min-width: 0">
+<span style="font-size: 14px; line-height: 18px; font-weight: 700">Süßkartoffeln mit frischem Salat</span>
+<span style="font-size: 12px; font-weight: 600; color: var(--m-ink-2)">1 Pers. · 320 kcal</span>
+</div>
+<button type="button" aria-label="Mahlzeit verschieben" style="width: 44px; height: 44px; border: 0; background: transparent; color: var(--m-ink-3); display: flex; align-items: center; justify-content: center; flex-shrink: 0">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h.01"/><path d="M15 6h.01"/><path d="M9 12h.01"/><path d="M15 12h.01"/><path d="M9 18h.01"/><path d="M15 18h.01"/></svg>
+</button>
+</article>
+
+<article style="background: var(--m-surface); border-radius: 24px; box-shadow: var(--m-shadow); padding: 10px 4px 10px 10px; display: flex; align-items: center; gap: 12px">
+<span style="width: 60px; height: 60px; border-radius: 16px; background: var(--m-primary-soft); color: var(--m-primary-text); display: flex; align-items: center; justify-content: center; flex-shrink: 0">
+<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
+</span>
+<div style="display: flex; flex-direction: column; gap: 3px; flex-grow: 1; min-width: 0">
+<span style="font-size: 14px; line-height: 18px; font-weight: 700">Magerquark mit Beeren</span>
+<span style="font-size: 12px; font-weight: 600; color: var(--m-ink-2)">1 Pers. · 180 kcal · 35 g Eiweiß</span>
+<span style="align-self: flex-start; height: 22px; padding: 0 9px; border-radius: 11px; background: var(--m-protein-soft); font-size: 11px; font-weight: 700; display: flex; align-items: center">Von Murmli ergänzt</span>
+</div>
+<button type="button" aria-label="Mahlzeit verschieben" style="width: 44px; height: 44px; border: 0; background: transparent; color: var(--m-ink-3); display: flex; align-items: center; justify-content: center; flex-shrink: 0">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h.01"/><path d="M15 6h.01"/><path d="M9 12h.01"/><path d="M15 12h.01"/><path d="M9 18h.01"/><path d="M15 18h.01"/></svg>
+</button>
+</article>
+
+<button type="button" style="height: 52px; border: 2px dashed var(--m-line); border-radius: 24px; background: transparent; color: var(--m-ink-2); font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+Mahlzeit hinzufügen
+</button>
+
+<button type="button" style="height: 52px; border: 0; border-radius: 26px; background: var(--m-primary-soft); color: var(--m-primary-text); font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>
+Zutaten auf die Liste setzen · 14 Artikel
+</button>
+
+</div>
+
+<div style="position: absolute; left: 0; right: 0; bottom: 0">
+<dc-import name="TabBar" active="planner" hint-size="390px,104px"></dc-import>
+</div>
+
+</div>
+</sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":860,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const on = 'var(--m-primary)';
+    const off = 'transparent';
+    const raw = [
+      { wd: 'Mo', d: '19', n: 2 },
+      { wd: 'Di', d: '20', n: 3 },
+      { wd: 'Mi', d: '21', n: 3, sel: true },
+      { wd: 'Do', d: '22', n: 1 },
+      { wd: 'Fr', d: '23', n: 2 },
+      { wd: 'Sa', d: '24', n: 0 },
+      { wd: 'So', d: '25', n: 1 }
+    ];
+    const days = raw.map((x) => {
+      const dotOn = x.sel ? 'var(--m-on-primary)' : on;
+      const dotOff = x.sel ? 'rgba(43, 21, 0, 0.25)' : 'var(--m-line)';
+      return {
+        wd: x.wd,
+        d: x.d,
+        aria: x.wd + ', ' + x.d + '. Oktober, ' + x.n + ' Mahlzeiten',
+        bg: x.sel ? 'var(--m-primary)' : 'transparent',
+        ink: x.sel ? 'var(--m-on-primary)' : 'var(--m-ink)',
+        sub: x.sel ? 'var(--m-on-primary)' : 'var(--m-ink-3)',
+        dot1: x.n >= 1 ? dotOn : dotOff,
+        dot2: x.n >= 2 ? dotOn : dotOff,
+        dot3: x.n >= 3 ? dotOn : dotOff
+      };
+    });
+    return {
+      themes: [{ cls: '' }, { cls: 'm-dark' }],
+      days: days
+    };
+  }
+}
+</script>
+</body>
+</html>

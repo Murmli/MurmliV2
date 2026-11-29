@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Einkaufsliste · Artikel</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./murmli.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Plus+Jakarta+Sans:wght@400..800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+input::placeholder{color:var(--m-ink-3);opacity:1}
+</style>
+</helmet>
+<div style="display: flex; gap: 80px; width: 1800px; height: 880px; font-family: 'Plus Jakarta Sans', system-ui, sans-serif">
+
+<div style="display: flex; flex-direction: column; gap: 12px; width: 390px">
+<span style="height: 24px; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; color: var(--m-ink-3)">ARTIKEL-MENÜ</span>
+<div style="position: relative; width: 390px; height: 844px; flex-shrink: 0; overflow: hidden; border-radius: 44px; background: var(--m-bg); color: var(--m-ink); box-shadow: var(--m-phone-edge); display: flex; flex-direction: column; gap: 12px">
+
+<header style="display: flex; align-items: flex-end; justify-content: space-between; padding: 28px 20px 0">
+<div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<div style="display: flex; align-items: center; gap: 2px">
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 32px; line-height: 36px; letter-spacing: -0.01em">Wocheneinkauf</h1>
+<button type="button" aria-label="Liste wechseln" style="width: 44px; height: 44px; border: 0; border-radius: 22px; background: transparent; color: var(--m-ink-2); display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+</div>
+<span style="font-size: 13px; font-weight: 600; color: var(--m-ink-2)">Geteilt · 6 offen</span>
+</div>
+<button type="button" aria-label="Listenoptionen" style="width: 48px; height: 48px; border: 0; border-radius: 24px; background: var(--m-surface); box-shadow: var(--m-shadow); color: var(--m-ink); display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>
+</header>
+
+<div style="margin: 0 20px; height: 52px; flex-shrink: 0; border-radius: 26px; background: var(--m-surface); box-shadow: var(--m-shadow); display: flex; align-items: center; padding: 0 5px 0 20px; gap: 4px">
+<input type="text" placeholder="Artikel hinzufügen" aria-label="Neuer Artikel" style="flex: 1; min-width: 0; border: 0; background: transparent; outline: 0; font-size: 15px; font-weight: 500; color: var(--m-ink)">
+<button type="button" aria-label="Foto oder Sprachnotiz anhängen" style="width: 42px; height: 42px; flex-shrink: 0; border: 0; border-radius: 21px; background: var(--m-surface-2); color: var(--m-ink-3); display: flex; align-items: center; justify-content: center">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+</button>
+<button type="button" aria-label="Senden" disabled style="width: 42px; height: 42px; flex-shrink: 0; border: 0; border-radius: 21px; background: var(--m-surface-2); color: var(--m-ink-3); display: flex; align-items: center; justify-content: center">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+</button>
+</div>
+
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="2">
+<section style="margin: 0 20px; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: baseline; justify-content: space-between; padding: 0 4px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; line-height: 20px; color: var(--m-ink-2)">{{g.name}}</h2>
+<span style="font-size: 12px; font-weight: 600; color: var(--m-ink-3)">{{g.count}}</span>
+</div>
+<div style="background: var(--m-surface); border-radius: 22px; box-shadow: var(--m-shadow); padding: 0 16px 0 6px; display: flex; flex-direction: column">
+<sc-for list="{{g.items}}" as="i" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; gap: 10px; min-height: 48px; border-top: {{i.border}}">
+<button type="button" aria-label="{{i.aria}}" style="width: 44px; height: 44px; border: 0; background: transparent; padding: 0; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><dc-import name="KatIcon" cat="{{i.cat}}" size="36" hint-size="36px,36px"></dc-import></button>
+<div style="display: flex; flex-direction: column; gap: 1px; flex-grow: 1; min-width: 0">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">{{i.name}}</span>
+<sc-if value="{{i.hasRecipe}}" hint-placeholder-val="{{ false }}">
+<span style="display: flex; align-items: center; gap: 6px; font-size: 11px; line-height: 14px; font-weight: 700; color: var(--m-primary-text)"><span aria-hidden="true" style="width: 6px; height: 6px; border-radius: 3px; background: var(--m-primary); flex-shrink: 0"></span><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{i.recipe}}</span></span>
+</sc-if>
+</div>
+<span style="font-size: 13px; font-weight: 600; color: var(--m-ink-2); flex-shrink: 0">{{i.qty}}</span>
+</div>
+</sc-for>
+</div>
+</section>
+</sc-for>
+
+<div style="position: absolute; left: 0; right: 0; bottom: 0"><dc-import name="TabBar" active="list" hint-size="390px,104px"></dc-import></div>
+
+<div style="position: absolute; inset: 0; background: rgba(23, 17, 12, 0.45)"></div>
+
+<section aria-label="Artikel-Menü" style="position: absolute; left: 0; right: 0; bottom: 0; background: var(--m-surface); border-radius: 28px 28px 0 0; padding: 20px 20px 34px; display: flex; flex-direction: column; gap: 8px">
+<span style="position: absolute; top: 10px; left: 177px; width: 36px; height: 4px; border-radius: 2px; background: var(--m-line)"></span>
+<div style="display: flex; align-items: center; gap: 12px; padding: 8px 0 12px; border-bottom: 1px solid var(--m-line)">
+<dc-import name="KatIcon" cat="Vegetables" size="44" hint-size="44px,44px"></dc-import>
+<div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<h2 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 22px; line-height: 28px">Süßkartoffeln · 3 Stk.</h2>
+<span style="font-size: 12px; font-weight: 600; color: var(--m-ink-2)">Gemüse · hinzugefügt von Lea</span>
+</div>
+</div>
+
+<button type="button" style="min-height: 56px; border: 0; background: transparent; padding: 0; display: flex; align-items: center; gap: 14px; text-align: start">
+<span style="width: 40px; height: 40px; border-radius: 14px; background: var(--m-surface-2); color: var(--m-ink-2); display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></svg></span>
+<span style="flex-grow: 1; font-size: 15px; font-weight: 600">Bearbeiten</span>
+</button>
+
+<button type="button" style="min-height: 56px; border: 0; background: transparent; padding: 0; display: flex; align-items: center; gap: 14px; text-align: start">
+<span style="width: 40px; height: 40px; border-radius: 14px; background: var(--m-primary-soft); color: var(--m-primary-text); display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg></span>
+<span style="flex-grow: 1; font-size: 15px; font-weight: 600">Alternative finden</span>
+<span style="height: 28px; padding: 0 10px 0 8px; border-radius: 14px; background: var(--m-primary-soft); color: var(--m-primary-text); font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 5px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--m-primary)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/></svg>2</span>
+</button>
+
+<button type="button" style="min-height: 56px; border: 0; background: transparent; padding: 0; display: flex; align-items: center; gap: 14px; text-align: start">
+<span style="width: 40px; height: 40px; border-radius: 14px; background: var(--m-surface-2); color: var(--m-ink-2); display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21a1 1 0 0 0 1-1v-5.35c0-.457.316-.844.727-1.041a4 4 0 0 0-2.134-7.589 5 5 0 0 0-9.186 0 4 4 0 0 0-2.134 7.588c.411.198.727.585.727 1.041V20a1 1 0 0 0 1 1Z"/><path d="M6 17h12"/></svg></span>
+<span style="display: flex; flex-direction: column; flex-grow: 1; min-width: 0"><span style="font-size: 15px; font-weight: 600">Rezept anzeigen</span><span style="font-size: 12px; font-weight: 600; color: var(--m-ink-2)">Süßkartoffeln mit Salat</span></span>
+</button>
+
+<button type="button" style="min-height: 56px; border: 0; background: transparent; padding: 0; display: flex; align-items: center; gap: 14px; text-align: start">
+<span style="width: 40px; height: 40px; border-radius: 14px; background: var(--m-cat-red-soft); color: var(--m-cat-red); display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></span>
+<span style="flex-grow: 1; font-size: 15px; font-weight: 600; color: var(--m-cat-red)">Löschen</span>
+</button>
+</section>
+
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px; width: 390px">
+<span style="height: 24px; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; color: var(--m-ink-3)">ARTIKEL BEARBEITEN</span>
+<div style="position: relative; width: 390px; height: 844px; flex-shrink: 0; overflow: hidden; border-radius: 44px; background: var(--m-bg); color: var(--m-ink); box-shadow: var(--m-phone-edge); display: flex; flex-direction: column; gap: 12px">
+
+<header style="display: flex; align-items: flex-end; justify-content: space-between; padding: 28px 20px 0">
+<div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<div style="display: flex; align-items: center; gap: 2px">
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 32px; line-height: 36px; letter-spacing: -0.01em">Wocheneinkauf</h1>
+<button type="button" aria-label="Liste wechseln" style="width: 44px; height: 44px; border: 0; border-radius: 22px; background: transparent; color: var(--m-ink-2); display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+</div>
+<span style="font-size: 13px; font-weight: 600; color: var(--m-ink-2)">Geteilt · 6 offen</span>
+</div>
+<button type="button" aria-label="Listenoptionen" style="width: 48px; height: 48px; border: 0; border-radius: 24px; background: var(--m-surface); box-shadow: var(--m-shadow); color: var(--m-ink); display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>
+</header>
+
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="2">
+<section style="margin: 0 20px; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: baseline; justify-content: space-between; padding: 0 4px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; line-height: 20px; color: var(--m-ink-2)">{{g.name}}</h2>
+<span style="font-size: 12px; font-weight: 600; color: var(--m-ink-3)">{{g.count}}</span>
+</div>
+<div style="background: var(--m-surface); border-radius: 22px; box-shadow: var(--m-shadow); padding: 0 16px 0 6px; display: flex; flex-direction: column">
+<sc-for list="{{g.items}}" as="i" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; gap: 10px; min-height: 48px; border-top: {{i.border}}">
+<span style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><dc-import name="KatIcon" cat="{{i.cat}}" size="36" hint-size="36px,36px"></dc-import></span>
+<span style="flex-grow: 1; min-width: 0; font-size: 15px; line-height: 20px; font-weight: 600">{{i.name}}</span>
+<span style="font-size: 13px; font-weight: 600; color: var(--m-ink-2); flex-shrink: 0">{{i.qty}}</span>
+</div>
+</sc-for>
+</div>
+</section>
+</sc-for>
+
+<div style="position: absolute; inset: 0; background: rgba(23, 17, 12, 0.45)"></div>
+
+<form aria-label="Artikel bearbeiten" style="position: absolute; left: 0; right: 0; bottom: 0; margin: 0; background: var(--m-surface); border-radius: 28px 28px 0 0; padding: 20px 20px 34px; display: flex; flex-direction: column; gap: 16px">
+<span style="position: absolute; top: 10px; left: 177px; width: 36px; height: 4px; border-radius: 2px; background: var(--m-line)"></span>
+<h2 style="margin: 8px 0 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 22px; line-height: 28px">Artikel bearbeiten</h2>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="edit-name" style="font-size: 13px; font-weight: 700; color: var(--m-ink-2)">Name</label>
+<input id="edit-name" type="text" value="Süßkartoffeln" style="height: 52px; box-sizing: border-box; border: 1px solid var(--m-line); border-radius: 16px; background: var(--m-bg); padding: 0 16px; outline: 0; font-size: 15px; font-weight: 600; color: var(--m-ink)">
+</div>
+
+<div style="display: flex; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 6px; width: 96px; flex-shrink: 0">
+<label for="edit-qty" style="font-size: 13px; font-weight: 700; color: var(--m-ink-2)">Menge</label>
+<input id="edit-qty" type="text" inputmode="decimal" value="3" style="height: 52px; box-sizing: border-box; border: 1px solid var(--m-line); border-radius: 16px; background: var(--m-bg); padding: 0 16px; outline: 0; font-size: 15px; font-weight: 600; color: var(--m-ink)">
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; flex-grow: 1; min-width: 0">
+<span id="edit-unit" style="font-size: 13px; font-weight: 700; color: var(--m-ink-2)">Einheit</span>
+<div role="group" aria-labelledby="edit-unit" style="display: flex; gap: 6px; flex-wrap: wrap">
+<button type="button" aria-pressed="true" style="height: 44px; padding: 0 14px; border: 0; border-radius: 22px; background: var(--m-ink); color: var(--m-bg); font-size: 13px; font-weight: 700">Stk.</button>
+<button type="button" aria-pressed="false" style="height: 44px; padding: 0 14px; border: 1px solid var(--m-line); border-radius: 22px; background: var(--m-surface); font-size: 13px; font-weight: 600">g</button>
+<button type="button" aria-pressed="false" style="height: 44px; padding: 0 14px; border: 1px solid var(--m-line); border-radius: 22px; background: var(--m-surface); font-size: 13px; font-weight: 600">kg</button>
+<button type="button" aria-label="Weitere Einheiten" style="height: 44px; padding: 0 12px; border: 1px solid var(--m-line); border-radius: 22px; background: var(--m-surface); font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 4px">Mehr<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+</div>
+</div>
+</div>
+<span style="margin-top: -8px; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--m-ink-2)">Menge und Einheit dürfen leer bleiben.</span>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 13px; font-weight: 700; color: var(--m-ink-2)">Kategorie</span>
+<button type="button" aria-label="Kategorie ändern, aktuell Gemüse" style="height: 56px; border: 1px solid var(--m-line); border-radius: 16px; background: var(--m-bg); padding: 0 12px 0 8px; display: flex; align-items: center; gap: 12px; text-align: start">
+<dc-import name="KatIcon" cat="Vegetables" size="36" hint-size="36px,36px"></dc-import>
+<span style="flex-grow: 1; font-size: 15px; font-weight: 600">Gemüse</span>
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--m-ink-2)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+</button>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px; margin-top: 4px">
+<button type="submit" style="height: 48px; border: 0; border-radius: 24px; background: var(--m-primary); color: var(--m-on-primary); font-size: 15px; font-weight: 700">Speichern</button>
+<button type="button" style="height: 48px; border: 1px solid var(--m-line); border-radius: 24px; background: var(--m-surface); color: var(--m-ink); font-size: 15px; font-weight: 700">Abbrechen</button>
+</div>
+</form>
+
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px; width: 390px">
+<span style="height: 24px; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; color: var(--m-ink-3)">ALTERNATIVE FINDEN</span>
+<div style="position: relative; width: 390px; height: 844px; flex-shrink: 0; overflow: hidden; border-radius: 44px; background: var(--m-bg); color: var(--m-ink); box-shadow: var(--m-phone-edge); display: flex; flex-direction: column; gap: 12px">
+
+<header style="display: flex; align-items: flex-end; justify-content: space-between; padding: 28px 20px 0">
+<div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<div style="display: flex; align-items: center; gap: 2px">
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 32px; line-height: 36px; letter-spacing: -0.01em">Wocheneinkauf</h1>
+<button type="button" aria-label="Liste wechseln" style="width: 44px; height: 44px; border: 0; border-radius: 22px; background: transparent; color: var(--m-ink-2); display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+</div>
+<span style="font-size: 13px; font-weight: 600; color: var(--m-ink-2)">Geteilt · 6 offen</span>
+</div>
+<button type="button" aria-label="Listenoptionen" style="width: 48px; height: 48px; border: 0; border-radius: 24px; background: var(--m-surface); box-shadow: var(--m-shadow); color: var(--m-ink); display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>
+</header>
+
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="2">
+<section style="margin: 0 20px; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: baseline; justify-content: space-between; padding: 0 4px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; line-height: 20px; color: var(--m-ink-2)">{{g.name}}</h2>
+<span style="font-size: 12px; font-weight: 600; color: var(--m-ink-3)">{{g.count}}</span>
+</div>
+<div style="background: var(--m-surface); border-radius: 22px; box-shadow: var(--m-shadow); padding: 0 16px 0 6px; display: flex; flex-direction: column">
+<sc-for list="{{g.items}}" as="i" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; gap: 10px; min-height: 48px; border-top: {{i.border}}">
+<span style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><dc-import name="KatIcon" cat="{{i.cat}}" size="36" hint-size="36px,36px"></dc-import></span>
+<span style="flex-grow: 1; min-width: 0; font-size: 15px; line-height: 20px; font-weight: 600">{{i.name}}</span>
+<span style="font-size: 13px; font-weight: 600; color: var(--m-ink-2); flex-shrink: 0">{{i.qty}}</span>
+</div>
+</sc-for>
+</div>
+</section>
+</sc-for>
+
+<div style="position: absolute; inset: 0; background: rgba(23, 17, 12, 0.45)"></div>
+
+<section aria-label="Alternative finden" style="position: absolute; left: 0; right: 0; bottom: 0; background: var(--m-surface); border-radius: 28px 28px 0 0; padding: 20px 20px 34px; display: flex; flex-direction: column; gap: 12px">
+<span style="position: absolute; top: 10px; left: 177px; width: 36px; height: 4px; border-radius: 2px; background: var(--m-line)"></span>
+<div style="display: flex; flex-direction: column; gap: 4px; margin-top: 8px">
+<h2 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 22px; line-height: 28px">Alternative für Süßkartoffeln</h2>
+<span style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--m-ok)">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8 12.5 2.8 2.8L16.5 9.5"/></svg>
+3 Vorschläge gefunden
+<span style="font-weight: 600; color: var(--m-ink-2)">· 2 Tokens</span>
+</span>
+</div>
+
+<div style="background: var(--m-bg); border-radius: 22px; padding: 0 12px 0 8px; display: flex; flex-direction: column">
+<sc-for list="{{alternatives}}" as="a" hint-placeholder-count="3">
+<div style="display: flex; align-items: center; gap: 12px; min-height: 72px; border-top: {{a.border}}">
+<dc-import name="KatIcon" cat="Vegetables" size="40" hint-size="40px,40px"></dc-import>
+<div style="display: flex; flex-direction: column; gap: 2px; flex-grow: 1; min-width: 0">
+<span style="font-size: 15px; font-weight: 700">{{a.name}} <span style="font-weight: 600; color: var(--m-ink-2)">· {{a.qty}}</span></span>
+<span style="font-size: 12px; line-height: 16px; font-weight: 500; color: var(--m-ink-2)">{{a.reason}}</span>
+</div>
+<button type="button" aria-label="{{a.aria}}" style="height: 44px; padding: 0 14px; border: 0; border-radius: 22px; background: var(--m-primary-soft); color: var(--m-primary-text); font-size: 13px; font-weight: 700; flex-shrink: 0">Ersetzen</button>
+</div>
+</sc-for>
+</div>
+
+<button type="button" style="height: 44px; border: 0; background: transparent; color: var(--m-primary-text); font-size: 14px; font-weight: 700">Keine passende dabei</button>
+</section>
+
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px; width: 390px">
+<span style="height: 24px; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; color: var(--m-ink-3)">ABGEHAKT + RÜCKGÄNGIG</span>
+<div style="position: relative; width: 390px; height: 844px; flex-shrink: 0; overflow: hidden; border-radius: 44px; background: var(--m-bg); color: var(--m-ink); box-shadow: var(--m-phone-edge); display: flex; flex-direction: column; gap: 12px">
+
+<header style="display: flex; align-items: flex-end; justify-content: space-between; padding: 28px 20px 0">
+<div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<div style="display: flex; align-items: center; gap: 2px">
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 32px; line-height: 36px; letter-spacing: -0.01em">Wocheneinkauf</h1>
+<button type="button" aria-label="Liste wechseln" style="width: 44px; height: 44px; border: 0; border-radius: 22px; background: transparent; color: var(--m-ink-2); display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+</div>
+<span style="font-size: 13px; font-weight: 600; color: var(--m-ink-2)">Geteilt · 5 offen</span>
+</div>
+<button type="button" aria-label="Listenoptionen" style="width: 48px; height: 48px; border: 0; border-radius: 24px; background: var(--m-surface); box-shadow: var(--m-shadow); color: var(--m-ink); display: flex; align-items: center; justify-content: center; flex-shrink: 0"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></button>
+</header>
+
+<div style="margin: 0 20px; height: 52px; flex-shrink: 0; border-radius: 26px; background: var(--m-surface); box-shadow: var(--m-shadow); display: flex; align-items: center; padding: 0 5px 0 20px; gap: 4px">
+<input type="text" placeholder="Artikel hinzufügen" aria-label="Neuer Artikel" style="flex: 1; min-width: 0; border: 0; background: transparent; outline: 0; font-size: 15px; font-weight: 500; color: var(--m-ink)">
+<button type="button" aria-label="Foto oder Sprachnotiz anhängen" style="width: 42px; height: 42px; flex-shrink: 0; border: 0; border-radius: 21px; background: var(--m-surface-2); color: var(--m-ink-3); display: flex; align-items: center; justify-content: center">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+</button>
+<button type="button" aria-label="Senden" disabled style="width: 42px; height: 42px; flex-shrink: 0; border: 0; border-radius: 21px; background: var(--m-surface-2); color: var(--m-ink-3); display: flex; align-items: center; justify-content: center">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+</button>
+</div>
+
+<section style="margin: 0 20px; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: baseline; justify-content: space-between; padding: 0 4px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; line-height: 20px; color: var(--m-ink-2)">Gemüse</h2>
+<span style="font-size: 12px; font-weight: 600; color: var(--m-ink-3)">2</span>
+</div>
+<div style="background: var(--m-surface); border-radius: 22px; box-shadow: var(--m-shadow); padding: 0 16px 0 6px; display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; gap: 10px; min-height: 52px">
+<button type="button" aria-label="Süßkartoffeln abhaken" style="width: 44px; height: 44px; border: 0; background: transparent; padding: 0; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><dc-import name="KatIcon" cat="Vegetables" size="36" hint-size="36px,36px"></dc-import></button>
+<div style="display: flex; flex-direction: column; gap: 1px; flex-grow: 1; min-width: 0">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Süßkartoffeln</span>
+<span style="display: flex; align-items: center; gap: 5px; font-size: 11px; line-height: 14px; font-weight: 700; color: var(--m-ink-3)"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 2 20 20"/><path d="M5.782 5.782A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.307-.193"/><path d="M21.532 16.5A4.5 4.5 0 0 0 17.5 10h-1.79A7.008 7.008 0 0 0 10 5.07"/></svg>Nur auf diesem Gerät</span>
+</div>
+<span style="font-size: 13px; font-weight: 600; color: var(--m-ink-2); flex-shrink: 0">3 Stk.</span>
+</div>
+<div style="display: flex; align-items: center; gap: 10px; min-height: 48px; border-top: 1px solid var(--m-line)">
+<button type="button" aria-label="Rucola abhaken" style="width: 44px; height: 44px; border: 0; background: transparent; padding: 0; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><dc-import name="KatIcon" cat="Vegetables" size="36" hint-size="36px,36px"></dc-import></button>
+<div style="display: flex; flex-direction: column; gap: 1px; flex-grow: 1; min-width: 0">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600">Rucola</span>
+<span style="display: flex; align-items: center; gap: 6px; font-size: 11px; line-height: 14px; font-weight: 700; color: var(--m-primary-text)"><span aria-hidden="true" style="width: 6px; height: 6px; border-radius: 3px; background: var(--m-primary)"></span>Süßkartoffeln mit Salat</span>
+</div>
+<span style="font-size: 13px; font-weight: 600; color: var(--m-ink-2); flex-shrink: 0">1 Bund</span>
+</div>
+</div>
+</section>
+
+<section style="margin: 0 20px; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: baseline; justify-content: space-between; padding: 0 4px">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; line-height: 20px; color: var(--m-ink-2)">Verschiedenes</h2>
+<span style="font-size: 12px; font-weight: 600; color: var(--m-ink-3)">1</span>
+</div>
+<div style="background: var(--m-surface); border-radius: 22px; box-shadow: var(--m-shadow); padding: 0 16px 0 6px; display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; gap: 10px; min-height: 52px">
+<button type="button" aria-label="2 dosen kichererbsen abhaken" style="width: 44px; height: 44px; border: 0; background: transparent; padding: 0; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><dc-import name="KatIcon" cat="Miscellaneous" size="36" hint-size="36px,36px"></dc-import></button>
+<div style="display: flex; flex-direction: column; gap: 1px; flex-grow: 1; min-width: 0">
+<span style="font-size: 15px; line-height: 20px; font-weight: 600; color: var(--m-ink-2)">2 dosen kichererbsen</span>
+<span style="display: flex; align-items: center; gap: 5px; font-size: 11px; line-height: 14px; font-weight: 700; color: var(--m-ink-3)"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>Wird noch von der KI aufgeräumt</span>
+</div>
+</div>
+</div>
+</section>
+
+<section style="margin: 0 20px; display: flex; flex-direction: column; gap: 4px">
+<button type="button" aria-expanded="false" style="min-height: 44px; border: 0; background: transparent; padding: 0 4px; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--m-ink-2); text-align: start">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+Abgehakt · 3
+</button>
+<div style="background: var(--m-surface-2); border-radius: 22px; padding: 0 16px 0 6px; display: flex; align-items: center; gap: 10px; min-height: 52px; box-shadow: 0 0 0 2px var(--m-ok)">
+<span style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; flex-shrink: 0"><span style="width: 36px; height: 36px; border-radius: 12px; background: var(--m-ok); color: var(--m-surface); display: flex; align-items: center; justify-content: center"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span></span>
+<span style="flex-grow: 1; font-size: 15px; font-weight: 600; color: var(--m-ink-3); text-decoration: line-through">Brokkoli</span>
+<span style="font-size: 13px; font-weight: 600; color: var(--m-ink-3)">1 Stk.</span>
+</div>
+</section>
+
+<div role="status" style="position: absolute; left: 16px; right: 16px; bottom: 120px; min-height: 52px; box-sizing: border-box; border-radius: 16px; background: var(--m-ink); color: var(--m-bg); padding: 0 8px 0 16px; display: flex; align-items: center; gap: 8px; box-shadow: var(--m-shadow-nav)">
+<span style="flex-grow: 1; font-size: 14px; font-weight: 600">Brokkoli abgehakt</span>
+<button type="button" style="height: 44px; padding: 0 12px; border: 0; border-radius: 22px; background: transparent; color: var(--m-primary); font-size: 14px; font-weight: 700">Rückgängig</button>
+</div>
+
+<div style="position: absolute; left: 0; right: 0; bottom: 0"><dc-import name="TabBar" active="list" hint-size="390px,104px"></dc-import></div>
+
+</div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1800,"height":880}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const line = '1px solid var(--m-line)';
+    const open = [
+      { name: 'Gemüse', items: [
+        { cat: 'Vegetables', name: 'Süßkartoffeln', qty: '3 Stk.', recipe: 'Süßkartoffeln mit Salat' },
+        { cat: 'Vegetables', name: 'Brokkoli', qty: '1 Stk.', recipe: '' },
+        { cat: 'Vegetables', name: 'Rucola', qty: '1 Bund', recipe: 'Süßkartoffeln mit Salat' }
+      ] },
+      { name: 'Milchprodukte', items: [
+        { cat: 'Dairy', name: 'Schafskäse', qty: '200 g', recipe: 'Quinoa-Falafel' },
+        { cat: 'Dairy', name: 'Hafermilch', qty: '1 l', recipe: '' }
+      ] },
+      { name: 'Pasta, Reis & Getreide', items: [
+        { cat: 'GrainsAndPasta', name: 'Quinoa', qty: '250 g', recipe: 'Quinoa-Falafel' }
+      ] }
+    ];
+    const groups = open.map((group) => ({
+      name: group.name,
+      count: String(group.items.length),
+      items: group.items.map((item, index) => ({
+        cat: item.cat,
+        name: item.name,
+        qty: item.qty,
+        recipe: item.recipe,
+        hasRecipe: item.recipe !== '',
+        aria: item.name + ' abhaken',
+        border: index === 0 ? '0' : line
+      }))
+    }));
+    const alternatives = [
+      { name: 'Kürbis', qty: '1 Stk.', reason: 'Ähnlich süß und cremig, gerade Saison' },
+      { name: 'Karotten', qty: '500 g', reason: 'Gleiche Garzeit im Ofen, günstiger' },
+      { name: 'Kartoffeln', qty: '750 g', reason: 'Neutraler im Geschmack, passt zum Salat' }
+    ].map((alternative, index) => ({
+      ...alternative,
+      aria: 'Durch ' + alternative.name + ' ersetzen',
+      border: index === 0 ? '0' : line
+    }));
+    return { groups, alternatives };
+  }
+}
+</script>
+</body>
+</html>

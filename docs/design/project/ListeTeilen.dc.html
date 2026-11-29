@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Liste teilen und beitreten</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./murmli.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Plus+Jakarta+Sans:wght@400..800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+input::placeholder{color:var(--m-ink-3);opacity:1}
+</style>
+</helmet>
+<div style="display: flex; gap: 80px; width: 1800px; height: 880px; font-family: 'Plus Jakarta Sans', system-ui, sans-serif">
+
+<div style="display: flex; flex-direction: column; gap: 12px; width: 390px">
+<span style="height: 24px; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; color: var(--m-ink-3)">LISTE TEILEN</span>
+<div style="position: relative; width: 390px; height: 844px; flex-shrink: 0; overflow: hidden; border-radius: 44px; background: var(--m-bg); color: var(--m-ink); box-shadow: var(--m-phone-edge); display: flex; flex-direction: column; gap: 12px">
+
+<header style="display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 28px 20px 0">
+<div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<span style="height: 40px; display: flex; align-items: center; gap: 6px">
+<span style="font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 32px; line-height: 36px; letter-spacing: -0.01em; white-space: nowrap">Wocheneinkauf</span>
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+</span>
+<span style="font-size: 13px; font-weight: 600; color: var(--m-ink-2)">Geteilt · 6 offen</span>
+</div>
+<span aria-hidden="true" style="width: 48px; height: 48px; flex-shrink: 0; border-radius: 24px; background: var(--m-surface); box-shadow: var(--m-shadow)"></span>
+</header>
+
+<div style="margin: 0 20px; height: 52px; flex-shrink: 0; border-radius: 26px; background: var(--m-surface); box-shadow: var(--m-shadow)"></div>
+
+<div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(23, 17, 12, 0.45)"></div>
+
+<section aria-label="Wocheneinkauf teilen" style="position: absolute; left: 0; right: 0; bottom: 0; background: var(--m-surface); border-radius: 28px 28px 0 0; padding: 20px 20px 34px; display: flex; flex-direction: column; gap: 12px">
+<span aria-hidden="true" style="position: absolute; top: 10px; left: 50%; margin-left: -18px; width: 36px; height: 4px; border-radius: 2px; background: var(--m-line)"></span>
+<div style="display: flex; flex-direction: column; gap: 4px; margin-top: 8px">
+<h2 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 22px; line-height: 28px">Wocheneinkauf teilen</h2>
+<p style="margin: 0; font-size: 14px; line-height: 20px; font-weight: 500; color: var(--m-ink-2)">Wer den Link öffnet oder den Code scannt, kann der Liste beitreten.</p>
+</div>
+
+<div style="display: flex; align-items: center; gap: 14px">
+<div role="img" aria-label="QR-Code der Einladung" style="flex-shrink: 0; padding: 10px; border-radius: 18px; border: 1px solid var(--m-line); background: var(--m-surface)">
+<div style="display: grid; grid-template-columns: repeat(21, 6px); grid-auto-rows: 6px">
+<sc-for list="{{qr}}" as="cell" hint-placeholder-count="441">
+<span style="background: {{cell.fill}}"></span>
+</sc-for>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px; min-width: 0; flex-grow: 1">
+<span style="font-size: 12px; font-weight: 700; color: var(--m-ink-2)">Einladungslink</span>
+<div style="height: 44px; border-radius: 22px; background: var(--m-surface-2); display: flex; align-items: center; padding: 0 2px 0 14px; gap: 4px">
+<span style="flex-grow: 1; min-width: 0; font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">murmli.de/e/7Kq2Xa</span>
+<button type="button" aria-label="Link kopieren" style="width: 40px; height: 40px; flex-shrink: 0; border: 0; border-radius: 20px; background: transparent; color: var(--m-ink-2); display: flex; align-items: center; justify-content: center">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+</button>
+</div>
+<span style="display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--m-primary-text)">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+Noch 58 Minuten gültig
+</span>
+<span style="font-size: 12px; line-height: 16px; font-weight: 500; color: var(--m-ink-2)">Link und Code siehst du nur auf diesem Gerät.</span>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<button type="button" style="height: 48px; border: 0; border-radius: 24px; background: var(--m-primary); color: var(--m-on-primary); font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px">
+<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.42" x2="8.59" y1="6.51" y2="10.49"/></svg>
+Link teilen
+</button>
+<button type="button" style="height: 48px; border: 0; border-radius: 24px; background: var(--m-primary-soft); color: var(--m-primary-text); font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px">
+<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+Mit der Familie teilen
+</button>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 2px">
+<div style="display: flex; align-items: center; justify-content: space-between; min-height: 32px">
+<h3 style="margin: 0; font-size: 13px; font-weight: 700; color: var(--m-ink-2)">Offene Einladungen · 2</h3>
+<button type="button" style="height: 44px; margin: -6px -4px; padding: 0 4px; border: 0; background: transparent; color: var(--m-primary-text); font-size: 13px; font-weight: 700">Neue Einladung</button>
+</div>
+<sc-for list="{{invites}}" as="invite" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; gap: 12px; min-height: 56px; border-top: {{invite.border}}">
+<span style="width: 40px; height: 40px; border-radius: 14px; background: var(--m-surface-2); color: var(--m-ink-2); display: flex; align-items: center; justify-content: center; flex-shrink: 0">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+</span>
+<span style="display: flex; flex-direction: column; gap: 2px; flex-grow: 1; min-width: 0">
+<span style="font-size: 15px; font-weight: 600">{{invite.created}}</span>
+<span style="font-size: 12px; font-weight: 600; color: var(--m-ink-2)">{{invite.left}}</span>
+</span>
+<button type="button" aria-label="{{invite.aria}}" style="height: 44px; padding: 0 8px; border: 0; background: transparent; color: var(--m-cat-red); font-size: 13px; font-weight: 700">Widerrufen</button>
+</div>
+</sc-for>
+</div>
+</section>
+
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px; width: 390px">
+<span style="height: 24px; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; color: var(--m-ink-3)">EINLADUNG SCANNEN</span>
+<div style="position: relative; width: 390px; height: 844px; flex-shrink: 0; overflow: hidden; border-radius: 44px; background: var(--m-bg); color: var(--m-ink); box-shadow: var(--m-phone-edge); display: flex; flex-direction: column; gap: 16px">
+
+<header style="display: flex; align-items: center; gap: 12px; padding: 24px 16px 0">
+<button type="button" aria-label="Zurück" style="width: 48px; height: 48px; flex-shrink: 0; border: 0; border-radius: 24px; background: var(--m-surface); box-shadow: var(--m-shadow); color: var(--m-ink); display: flex; align-items: center; justify-content: center">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+</button>
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 24px; line-height: 30px">Liste beitreten</h1>
+</header>
+
+<div role="img" aria-label="Kamerabild mit Scan-Rahmen" style="position: relative; margin: 0 20px; height: 330px; flex-shrink: 0; border-radius: 28px; background: var(--m-ink); overflow: hidden; display: flex; align-items: center; justify-content: center">
+<div style="position: relative; width: 200px; height: 200px">
+<span style="position: absolute; top: 0; left: 0; width: 40px; height: 40px; border-top: 4px solid var(--m-primary); border-left: 4px solid var(--m-primary); border-radius: 18px 0 0 0"></span>
+<span style="position: absolute; top: 0; right: 0; width: 40px; height: 40px; border-top: 4px solid var(--m-primary); border-right: 4px solid var(--m-primary); border-radius: 0 18px 0 0"></span>
+<span style="position: absolute; bottom: 0; left: 0; width: 40px; height: 40px; border-bottom: 4px solid var(--m-primary); border-left: 4px solid var(--m-primary); border-radius: 0 0 0 18px"></span>
+<span style="position: absolute; bottom: 0; right: 0; width: 40px; height: 40px; border-bottom: 4px solid var(--m-primary); border-right: 4px solid var(--m-primary); border-radius: 0 0 18px 0"></span>
+</div>
+<span style="position: absolute; left: 0; right: 0; bottom: 18px; text-align: center; font-size: 13px; font-weight: 700; color: var(--m-bg)">QR-Code in den Rahmen halten</span>
+</div>
+
+<p style="margin: 0 24px; font-size: 15px; line-height: 22px; font-weight: 500; color: var(--m-ink-2); text-wrap: pretty">Scanne den Code, den dir jemand in der Liste unter „Liste teilen“ zeigt.</p>
+
+<div style="margin: 0 20px; display: flex; flex-direction: column; gap: 6px">
+<label for="invite-link" style="padding: 0 4px; font-size: 13px; font-weight: 700; color: var(--m-ink-2)">Oder Link einfügen</label>
+<div style="height: 56px; border-radius: 28px; background: var(--m-surface); box-shadow: var(--m-shadow); display: flex; align-items: center; padding: 0 6px 0 22px; gap: 4px">
+<input id="invite-link" type="text" placeholder="Einladungslink einfügen" style="flex: 1; min-width: 0; border: 0; background: transparent; outline: 0; font-size: 15px; font-weight: 500; color: var(--m-ink)">
+<button type="button" style="height: 44px; padding: 0 16px; flex-shrink: 0; border: 0; border-radius: 22px; background: var(--m-primary-soft); color: var(--m-primary-text); font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 6px">
+<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg>
+Einfügen
+</button>
+</div>
+</div>
+
+<div style="margin: 0 20px; border-radius: 20px; background: var(--m-surface-2); padding: 12px 14px; display: flex; align-items: flex-start; gap: 12px">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--m-ink-2)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; margin-top: 1px"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+<span style="font-size: 13px; line-height: 18px; font-weight: 500; color: var(--m-ink-2)">Murmli nutzt die Kamera nur zum Scannen. Beim ersten Mal fragt dein Handy nach der Erlaubnis.</span>
+</div>
+
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px; width: 390px">
+<span style="height: 24px; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; color: var(--m-ink-3)">EINLADUNG ANNEHMEN</span>
+<div style="position: relative; width: 390px; height: 844px; flex-shrink: 0; overflow: hidden; border-radius: 44px; background: var(--m-bg); color: var(--m-ink); box-shadow: var(--m-phone-edge); display: flex; flex-direction: column">
+
+<header style="display: flex; align-items: center; padding: 24px 16px 0">
+<button type="button" aria-label="Schließen" style="width: 48px; height: 48px; border: 0; border-radius: 24px; background: var(--m-surface); box-shadow: var(--m-shadow); color: var(--m-ink); display: flex; align-items: center; justify-content: center">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+</button>
+</header>
+
+<div style="flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 0 20px 24px">
+<section style="background: var(--m-surface); border-radius: 28px; box-shadow: var(--m-shadow); padding: 28px 24px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center">
+<span style="width: 64px; height: 64px; border-radius: 22px; background: var(--m-primary-soft); color: var(--m-primary-text); display: flex; align-items: center; justify-content: center">
+<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>
+</span>
+<span style="margin-top: 6px; font-size: 13px; font-weight: 700; color: var(--m-ink-2)">Anna lädt dich zu ihrer Einkaufsliste ein</span>
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 32px; line-height: 36px; letter-spacing: -0.01em">Grillabend</h1>
+<div style="display: flex; align-items: center; gap: 10px; margin-top: 6px">
+<div style="display: flex">
+<sc-for list="{{members}}" as="member" hint-placeholder-count="3">
+<span style="width: 36px; height: 36px; margin-left: {{member.offset}}; border-radius: 18px; box-shadow: 0 0 0 3px var(--m-surface); background: {{member.bg}}; color: {{member.fg}}; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 800">{{member.initial}}</span>
+</sc-for>
+</div>
+<span style="font-size: 13px; font-weight: 600; color: var(--m-ink-2)">Anna, Max und Tim · 11 offen</span>
+</div>
+<p style="margin: 8px 0 0; font-size: 14px; line-height: 20px; font-weight: 500; color: var(--m-ink-2); text-wrap: pretty">Ihr seht und bearbeitet die Liste gemeinsam. Du kannst sie jederzeit wieder verlassen.</p>
+</section>
+</div>
+
+<div style="padding: 0 20px 34px; display: flex; flex-direction: column; gap: 8px">
+<button type="button" style="height: 56px; border: 0; border-radius: 28px; background: var(--m-primary); color: var(--m-on-primary); font-size: 16px; font-weight: 700">Beitreten</button>
+<button type="button" style="height: 48px; border: 1px solid var(--m-line); border-radius: 24px; background: var(--m-surface); color: var(--m-ink); font-size: 15px; font-weight: 700">Ablehnen</button>
+</div>
+
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px; width: 390px">
+<span style="height: 24px; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; color: var(--m-ink-3)">EINLADUNG UNGÜLTIG</span>
+<div style="position: relative; width: 390px; height: 844px; flex-shrink: 0; overflow: hidden; border-radius: 44px; background: var(--m-bg); color: var(--m-ink); box-shadow: var(--m-phone-edge); display: flex; flex-direction: column; gap: 16px">
+
+<header style="display: flex; align-items: center; gap: 12px; padding: 24px 16px 0">
+<span aria-hidden="true" style="width: 48px; height: 48px; flex-shrink: 0; border-radius: 24px; background: var(--m-surface); box-shadow: var(--m-shadow)"></span>
+<span style="font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 24px; line-height: 30px">Liste beitreten</span>
+</header>
+<div aria-hidden="true" style="margin: 0 20px; height: 330px; flex-shrink: 0; border-radius: 28px; background: var(--m-ink)"></div>
+
+<div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(23, 17, 12, 0.45)"></div>
+
+<div style="position: absolute; inset: 0; display: flex; align-items: center">
+<section aria-label="Einladung abgelaufen" style="flex: 1; margin: 0 24px; background: var(--m-surface); border-radius: 28px; padding: 24px; display: flex; flex-direction: column; gap: 12px">
+<span style="width: 48px; height: 48px; border-radius: 16px; background: var(--m-primary-soft); color: var(--m-primary-text); display: flex; align-items: center; justify-content: center">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+</span>
+<h2 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 22px; line-height: 28px">Diese Einladung ist abgelaufen</h2>
+<p style="margin: 0; font-size: 15px; line-height: 22px; font-weight: 500; color: var(--m-ink-2)">Einladungen gelten eine Stunde. Bitte Anna um einen neuen Link.</p>
+<button type="button" style="height: 48px; margin-top: 4px; border: 0; border-radius: 24px; background: var(--m-primary); color: var(--m-on-primary); font-size: 15px; font-weight: 700">OK</button>
+<div style="height: 1px; background: var(--m-line); margin: 6px 0 2px"></div>
+<span style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: var(--m-ink-3)">WEITERE FÄLLE, GLEICHER DIALOG</span>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<sc-for list="{{errors}}" as="error" hint-placeholder-count="3">
+<div style="border-radius: 14px; background: var(--m-surface-2); padding: 10px 12px; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 13px; font-weight: 700">{{error.title}}</span>
+<span style="font-size: 12px; line-height: 16px; font-weight: 500; color: var(--m-ink-2)">{{error.text}}</span>
+</div>
+</sc-for>
+</div>
+</section>
+</div>
+
+</div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1800,"height":880}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const size = 21;
+    const isFinder = (x, y) => (x < 7 && y < 7) || (x >= size - 7 && y < 7) || (x < 7 && y >= size - 7);
+    const finderDark = (x, y) => {
+      const localX = x >= size - 7 ? x - (size - 7) : x;
+      const localY = y >= size - 7 ? y - (size - 7) : y;
+      const ring = Math.min(localX, localY, 6 - localX, 6 - localY);
+      return ring === 0 || ring >= 2;
+    };
+    const isSeparator = (x, y) => (x === 7 && (y < 8 || y >= size - 8)) || (y === 7 && (x < 8 || x >= size - 8)) || (x === size - 8 && y < 8) || (y === size - 8 && x < 8);
+    const qr = [];
+    for (let y = 0; y < size; y += 1) {
+      for (let x = 0; x < size; x += 1) {
+        let dark;
+        if (isFinder(x, y)) {
+          dark = finderDark(x, y);
+        } else if (isSeparator(x, y)) {
+          dark = false;
+        } else {
+          dark = ((x * 7 + y * 13 + x * y * 3) % 5) < 2;
+        }
+        qr.push({ fill: dark ? 'var(--m-ink)' : 'transparent' });
+      }
+    }
+    const line = '1px solid var(--m-line)';
+    const invites = [
+      { created: 'Erstellt heute, 14:02', left: 'Noch 58 Minuten · wird oben angezeigt' },
+      { created: 'Erstellt heute, 13:40', left: 'Noch 36 Minuten' }
+    ].map((invite, index) => ({
+      ...invite,
+      border: index === 0 ? '0' : line,
+      aria: 'Einladung von ' + invite.created.replace('Erstellt ', '') + ' widerrufen'
+    }));
+    const members = [
+      { initial: 'A', bg: 'var(--m-cat-pink-soft)', fg: 'var(--m-cat-pink)' },
+      { initial: 'M', bg: 'var(--m-cat-indigo-soft)', fg: 'var(--m-cat-indigo)' },
+      { initial: 'T', bg: 'var(--m-cat-lime-soft)', fg: 'var(--m-cat-lime)' }
+    ].map((member, index) => ({ ...member, offset: index === 0 ? '0' : '-8px' }));
+    const errors = [
+      { title: 'Einladung ungültig', text: 'Der Link wurde widerrufen oder ist unbekannt. Bitte um einen neuen Link.' },
+      { title: 'Liste ist voll', text: 'Grillabend hat schon 42 Mitglieder.' },
+      { title: 'Zu viele Listen', text: 'Du bist schon in 42 anderen Listen. Verlasse eine, um beizutreten.' }
+    ];
+    return { qr: qr, invites: invites, members: members, errors: errors };
+  }
+}
+</script>
+</body>
+</html>

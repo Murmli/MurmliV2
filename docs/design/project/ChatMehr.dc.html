@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Chat · weitere Zustände</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./murmli.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Plus+Jakarta+Sans:wght@400..800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+input::placeholder{color:var(--m-ink-3);opacity:1}
+</style>
+</helmet>
+<div style="display: flex; gap: 80px; width: 1800px; height: 880px; font-family: 'Plus Jakarta Sans', system-ui, sans-serif">
+
+<div style="display: flex; flex-direction: column; gap: 12px; width: 390px">
+<span style="height: 24px; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; color: var(--m-ink-3)">VORRAT PRÜFEN</span>
+<div style="position: relative; width: 390px; height: 844px; flex-shrink: 0; overflow: hidden; border-radius: 44px; background: var(--m-bg); color: var(--m-ink); box-shadow: var(--m-phone-edge); display: flex; flex-direction: column">
+
+<header style="display: flex; align-items: center; justify-content: space-between; padding: 28px 20px 10px">
+<div style="display: flex; align-items: center; gap: 10px">
+<span style="width: 38px; height: 38px; border-radius: 13px; background: var(--m-primary); color: var(--m-on-primary); display: flex; align-items: center; justify-content: center; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 22px; line-height: 1">m</span>
+<div style="display: flex; flex-direction: column"><span style="font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 20px; line-height: 24px">Murmli</span><span style="font-size: 11px; font-weight: 600; color: var(--m-ink-3)">Dein Assistent</span></div>
+</div>
+<button type="button" aria-label="Token-Guthaben: 174" style="height: 44px; padding: 0 16px 0 12px; border: 0; border-radius: 22px; background: var(--m-surface); box-shadow: var(--m-shadow); display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: var(--m-ink)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--m-primary)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/></svg>174</button>
+</header>
+
+<div style="flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: 12px; padding: 0 20px 14px; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 28px); mask-image: linear-gradient(to bottom, transparent 0, #000 28px)">
+
+<div style="align-self: flex-end; max-width: 78%; background: var(--m-primary); color: var(--m-on-primary); border-radius: 22px 22px 6px 22px; padding: 12px 16px; font-size: 15px; line-height: 22px; font-weight: 600">Passt, übernimm den Plan</div>
+
+<div style="background: var(--m-surface); border-radius: 8px 24px 24px 24px; box-shadow: var(--m-shadow); padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span style="display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--m-primary)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>Was hast du schon da?</span>
+<span style="font-size: 13px; line-height: 18px; font-weight: 500; color: var(--m-ink-2)">Abgehakte Zutaten kommen nicht auf die Liste.</span>
+</div>
+<div style="display: flex; flex-direction: column">
+<sc-for list="{{pantry}}" as="p" hint-placeholder-count="11">
+<label style="display: flex; align-items: center; gap: 12px; min-height: 40px; border-top: {{p.border}}">
+<input type="checkbox" checked="{{p.atHome}}" aria-label="{{p.aria}}" style="position: absolute; opacity: 0; width: 1px; height: 1px">
+<span aria-hidden="true" style="width: 24px; height: 24px; box-sizing: border-box; border-radius: 8px; border: {{p.boxBorder}}; background: {{p.boxBg}}; color: var(--m-surface); display: flex; align-items: center; justify-content: center; flex-shrink: 0">
+<sc-if value="{{p.atHome}}" hint-placeholder-val="{{ false }}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></sc-if>
+</span>
+<span style="flex-grow: 1; font-size: 14px; font-weight: 600; color: {{p.ink}}">{{p.name}}</span>
+<span style="font-size: 12px; font-weight: 600; color: var(--m-ink-2)">{{p.qty}}</span>
+</label>
+</sc-for>
+</div>
+<button type="button" style="height: 48px; border: 0; border-radius: 24px; background: var(--m-primary); color: var(--m-on-primary); font-size: 14px; font-weight: 700">8 Zutaten auf die Liste</button>
+<span style="align-self: center; font-size: 12px; font-weight: 600; color: var(--m-ink-2)">Ziel: Wocheneinkauf</span>
+</div>
+
+</div>
+
+<div style="margin: 0 20px 112px; height: 52px; flex-shrink: 0; border-radius: 26px; background: var(--m-surface); box-shadow: var(--m-shadow); display: flex; align-items: center; padding: 0 5px 0 20px; gap: 4px">
+<input type="text" placeholder="Frag Murmli …" aria-label="Nachricht an Murmli" style="flex: 1; min-width: 0; border: 0; background: transparent; outline: 0; font-size: 15px; font-weight: 500; color: var(--m-ink)">
+<button type="button" aria-label="Foto oder Sprachnotiz anhängen" style="width: 42px; height: 42px; flex-shrink: 0; border: 0; border-radius: 21px; background: var(--m-surface-2); color: var(--m-ink-3); display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button>
+<button type="button" aria-label="Senden" disabled style="width: 42px; height: 42px; flex-shrink: 0; border: 0; border-radius: 21px; background: var(--m-surface-2); color: var(--m-ink-3); display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg></button>
+</div>
+
+<div style="position: absolute; left: 0; right: 0; bottom: 0"><dc-import name="TabBar" active="chat" hint-size="390px,104px"></dc-import></div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px; width: 390px">
+<span style="height: 24px; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; color: var(--m-ink-3)">ZIEL-LISTE</span>
+<div style="position: relative; width: 390px; height: 844px; flex-shrink: 0; overflow: hidden; border-radius: 44px; background: var(--m-bg); color: var(--m-ink); box-shadow: var(--m-phone-edge); display: flex; flex-direction: column">
+
+<header style="display: flex; align-items: center; justify-content: space-between; padding: 28px 20px 10px">
+<div style="display: flex; align-items: center; gap: 10px">
+<span style="width: 38px; height: 38px; border-radius: 13px; background: var(--m-primary); color: var(--m-on-primary); display: flex; align-items: center; justify-content: center; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 22px; line-height: 1">m</span>
+<div style="display: flex; flex-direction: column"><span style="font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 20px; line-height: 24px">Murmli</span><span style="font-size: 11px; font-weight: 600; color: var(--m-ink-3)">Dein Assistent</span></div>
+</div>
+<button type="button" aria-label="Token-Guthaben: 174" style="height: 44px; padding: 0 16px 0 12px; border: 0; border-radius: 22px; background: var(--m-surface); box-shadow: var(--m-shadow); display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: var(--m-ink)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--m-primary)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/></svg>174</button>
+</header>
+
+<div style="flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: 12px; padding: 0 20px 14px; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 28px); mask-image: linear-gradient(to bottom, transparent 0, #000 28px)">
+
+<div style="align-self: center; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; color: var(--m-ink-3)">HEUTE</div>
+
+<div style="align-self: flex-end; max-width: 78%; background: var(--m-primary); color: var(--m-on-primary); border-radius: 22px 22px 6px 22px; padding: 12px 16px; font-size: 15px; line-height: 22px; font-weight: 600">Setz Milch, Eier und Brot auf die Liste</div>
+
+<div style="position: relative; background: var(--m-surface); border-radius: 8px 24px 24px 24px; box-shadow: var(--m-shadow); padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<span style="font-size: 15px; font-weight: 700">3 Artikel hinzufügen zu</span>
+<button type="button" aria-haspopup="listbox" aria-expanded="true" aria-label="Ziel-Liste wählen, aktuell Wocheneinkauf" style="align-self: flex-start; height: 44px; padding: 0 12px 0 16px; border: 1px solid var(--m-primary); border-radius: 22px; background: var(--m-primary-soft); color: var(--m-primary-text); font-size: 14px; font-weight: 700; display: flex; align-items: center; gap: 6px">Wocheneinkauf<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg></button>
+
+<div role="listbox" aria-label="Listen" style="background: var(--m-surface); border: 1px solid var(--m-line); border-radius: 20px; box-shadow: var(--m-shadow-nav); padding: 6px; display: flex; flex-direction: column">
+<sc-for list="{{targetLists}}" as="l" hint-placeholder-count="3">
+<button type="button" role="option" aria-selected="{{l.selected}}" style="min-height: 52px; border: 0; border-radius: 14px; background: {{l.bg}}; padding: 0 12px; display: flex; align-items: center; gap: 10px; text-align: start">
+<span style="display: flex; flex-direction: column; flex-grow: 1; min-width: 0"><span style="font-size: 14px; font-weight: 700">{{l.name}}</span><span style="font-size: 12px; font-weight: 600; color: var(--m-ink-2)">{{l.meta}}</span></span>
+<sc-if value="{{l.isSelected}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--m-primary-text)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></sc-if>
+</button>
+</sc-for>
+</div>
+
+<div style="display: flex; gap: 6px; flex-wrap: wrap">
+<span style="height: 32px; padding: 0 12px 0 4px; border-radius: 16px; background: var(--m-surface-2); font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px"><dc-import name="KatIcon" cat="Dairy" size="24" hint-size="24px,24px"></dc-import>Milch · 1 l</span>
+<span style="height: 32px; padding: 0 12px 0 4px; border-radius: 16px; background: var(--m-surface-2); font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px"><dc-import name="KatIcon" cat="Refrigerated" size="24" hint-size="24px,24px"></dc-import>Eier · 10 Stk.</span>
+<span style="height: 32px; padding: 0 12px 0 4px; border-radius: 16px; background: var(--m-surface-2); font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px"><dc-import name="KatIcon" cat="Bakery" size="24" hint-size="24px,24px"></dc-import>Brot · 1 Stk.</span>
+</div>
+
+<div style="display: flex; gap: 8px">
+<button type="button" style="flex: 1; height: 48px; border: 0; border-radius: 24px; background: var(--m-primary); color: var(--m-on-primary); font-size: 14px; font-weight: 700">Hinzufügen</button>
+<button type="button" style="flex: 1; height: 48px; border: 1px solid var(--m-line); border-radius: 24px; background: var(--m-surface); color: var(--m-ink); font-size: 14px; font-weight: 700">Abbrechen</button>
+</div>
+</div>
+
+</div>
+
+<div style="margin: 0 20px 112px; height: 52px; flex-shrink: 0; border-radius: 26px; background: var(--m-surface); box-shadow: var(--m-shadow); display: flex; align-items: center; padding: 0 5px 0 20px; gap: 4px">
+<input type="text" placeholder="Frag Murmli …" aria-label="Nachricht an Murmli" style="flex: 1; min-width: 0; border: 0; background: transparent; outline: 0; font-size: 15px; font-weight: 500; color: var(--m-ink)">
+<button type="button" aria-label="Foto oder Sprachnotiz anhängen" style="width: 42px; height: 42px; flex-shrink: 0; border: 0; border-radius: 21px; background: var(--m-surface-2); color: var(--m-ink-3); display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button>
+<button type="button" aria-label="Senden" disabled style="width: 42px; height: 42px; flex-shrink: 0; border: 0; border-radius: 21px; background: var(--m-surface-2); color: var(--m-ink-3); display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg></button>
+</div>
+
+<div style="position: absolute; left: 0; right: 0; bottom: 0"><dc-import name="TabBar" active="chat" hint-size="390px,104px"></dc-import></div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px; width: 390px">
+<span style="height: 24px; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; color: var(--m-ink-3)">WARTE AUF VERBINDUNG</span>
+<div style="position: relative; width: 390px; height: 844px; flex-shrink: 0; overflow: hidden; border-radius: 44px; background: var(--m-bg); color: var(--m-ink); box-shadow: var(--m-phone-edge); display: flex; flex-direction: column">
+
+<header style="display: flex; align-items: center; justify-content: space-between; padding: 28px 20px 10px">
+<div style="display: flex; align-items: center; gap: 10px">
+<span style="width: 38px; height: 38px; border-radius: 13px; background: var(--m-primary); color: var(--m-on-primary); display: flex; align-items: center; justify-content: center; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 22px; line-height: 1">m</span>
+<div style="display: flex; flex-direction: column"><span style="font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 20px; line-height: 24px">Murmli</span><span style="font-size: 11px; font-weight: 600; color: var(--m-ink-3)">Dein Assistent</span></div>
+</div>
+<button type="button" aria-label="Token-Guthaben: 174" style="height: 44px; padding: 0 16px 0 12px; border: 0; border-radius: 22px; background: var(--m-surface); box-shadow: var(--m-shadow); display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: var(--m-ink)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--m-primary)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/></svg>174</button>
+</header>
+
+<div style="flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: 12px; padding: 0 20px 14px; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 28px); mask-image: linear-gradient(to bottom, transparent 0, #000 28px)">
+
+<div style="align-self: flex-end; max-width: 78%; background: var(--m-primary); color: var(--m-on-primary); border-radius: 22px 22px 6px 22px; padding: 12px 16px; font-size: 15px; line-height: 22px; font-weight: 600">Was koche ich heute mit Linsen?</div>
+
+<div style="max-width: 86%; background: var(--m-surface); border-radius: 8px 24px 24px 24px; box-shadow: var(--m-shadow); padding: 14px 16px; font-size: 15px; line-height: 22px; font-weight: 500">Wie wäre ein Linsen-Dal mit Kokosmilch? 30 Minuten, rund 480 kcal pro Portion. Soll ich dir das Rezept zeigen?</div>
+
+<div style="align-self: center; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; color: var(--m-ink-3)">18:42</div>
+
+<div style="align-self: flex-end; max-width: 78%; background: var(--m-primary); color: var(--m-on-primary); border-radius: 22px 22px 6px 22px; padding: 12px 16px; font-size: 15px; line-height: 22px; font-weight: 600">Ja, zeig es mir</div>
+
+<div style="align-self: flex-end; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; max-width: 78%">
+<div style="background: var(--m-primary-soft); color: var(--m-primary-text); border: 1px dashed var(--m-primary); border-radius: 22px 22px 6px 22px; padding: 12px 16px; font-size: 15px; line-height: 22px; font-weight: 600">Und setz die Zutaten auf meine Liste</div>
+<span role="status" style="display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--m-ink-2)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>Warte auf Verbindung…</span>
+</div>
+
+</div>
+
+<div style="margin: 0 20px 112px; height: 52px; flex-shrink: 0; border-radius: 26px; background: var(--m-surface); box-shadow: var(--m-shadow); display: flex; align-items: center; padding: 0 5px 0 20px; gap: 4px">
+<input type="text" placeholder="Frag Murmli …" aria-label="Nachricht an Murmli" style="flex: 1; min-width: 0; border: 0; background: transparent; outline: 0; font-size: 15px; font-weight: 500; color: var(--m-ink)">
+<button type="button" aria-label="Foto oder Sprachnotiz anhängen" style="width: 42px; height: 42px; flex-shrink: 0; border: 0; border-radius: 21px; background: var(--m-surface-2); color: var(--m-ink-3); display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button>
+<button type="button" aria-label="Senden" disabled style="width: 42px; height: 42px; flex-shrink: 0; border: 0; border-radius: 21px; background: var(--m-surface-2); color: var(--m-ink-3); display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg></button>
+</div>
+
+<div style="position: absolute; left: 0; right: 0; bottom: 0"><dc-import name="TabBar" active="chat" hint-size="390px,104px"></dc-import></div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px; width: 390px">
+<span style="height: 24px; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; color: var(--m-ink-3)">CHAT ZURÜCKSETZEN</span>
+<div style="position: relative; width: 390px; height: 844px; flex-shrink: 0; overflow: hidden; border-radius: 44px; background: var(--m-bg); color: var(--m-ink); box-shadow: var(--m-phone-edge); display: flex; flex-direction: column">
+
+<header style="display: flex; align-items: center; justify-content: space-between; padding: 28px 20px 10px">
+<div style="display: flex; align-items: center; gap: 10px">
+<span style="width: 38px; height: 38px; border-radius: 13px; background: var(--m-primary); color: var(--m-on-primary); display: flex; align-items: center; justify-content: center; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 22px; line-height: 1">m</span>
+<div style="display: flex; flex-direction: column"><span style="font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 20px; line-height: 24px">Murmli</span><span style="font-size: 11px; font-weight: 600; color: var(--m-ink-3)">Dein Assistent</span></div>
+</div>
+<button type="button" aria-label="Token-Guthaben: 174" style="height: 44px; padding: 0 16px 0 12px; border: 0; border-radius: 22px; background: var(--m-surface); box-shadow: var(--m-shadow); display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: var(--m-ink)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--m-primary)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/></svg>174</button>
+</header>
+
+<div style="flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: 12px; padding: 0 20px 14px">
+<div style="align-self: flex-end; max-width: 78%; background: var(--m-primary); color: var(--m-on-primary); border-radius: 22px 22px 6px 22px; padding: 12px 16px; font-size: 15px; line-height: 22px; font-weight: 600">200 g Lachs mit Brokkoli gegessen</div>
+<div style="max-width: 86%; background: var(--m-surface); border-radius: 8px 24px 24px 24px; box-shadow: var(--m-shadow); padding: 14px 16px; font-size: 15px; line-height: 22px; font-weight: 500">Verbucht: 467 kcal. Du hast heute noch 493 kcal übrig.</div>
+</div>
+
+<div style="margin: 0 20px 112px; height: 56px; flex-shrink: 0; border-radius: 28px; background: var(--m-surface); box-shadow: var(--m-shadow)"></div>
+
+<div style="position: absolute; left: 0; right: 0; bottom: 0"><dc-import name="TabBar" active="chat" hint-size="390px,104px"></dc-import></div>
+
+<div style="position: absolute; inset: 0; background: rgba(23, 17, 12, 0.45); display: flex; align-items: center">
+<section role="alertdialog" aria-labelledby="reset-chat-title" style="flex: 1; margin: 0 24px; background: var(--m-surface); border-radius: 28px; padding: 24px; display: flex; flex-direction: column; gap: 12px">
+<span style="width: 48px; height: 48px; border-radius: 16px; background: var(--m-primary-soft); color: var(--m-primary-text); display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg></span>
+<h2 id="reset-chat-title" style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 22px; line-height: 28px">Unterhaltung archivieren?</h2>
+<p style="margin: 0; font-size: 15px; line-height: 22px; font-weight: 500; color: var(--m-ink-2)">Murmli startet frisch. Archiviert kannst du den Verlauf später noch lesen, beim Neubeginn wird er gelöscht. Verbuchte Einträge bleiben in jedem Fall erhalten.</p>
+<div style="display: flex; flex-direction: column; gap: 8px; margin-top: 8px">
+<button type="button" style="height: 48px; border: 0; border-radius: 24px; background: var(--m-primary); color: var(--m-on-primary); font-size: 15px; font-weight: 700">Archivieren</button>
+<button type="button" style="height: 48px; border: 1px solid var(--m-line); border-radius: 24px; background: var(--m-surface); color: var(--m-cat-red); font-size: 15px; font-weight: 700">Neu beginnen, Verlauf löschen</button>
+<button type="button" style="height: 44px; border: 0; border-radius: 22px; background: transparent; color: var(--m-primary-text); font-size: 14px; font-weight: 700">Abbrechen</button>
+</div>
+</section>
+</div>
+
+</div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1800,"height":880}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const line = '1px solid var(--m-line)';
+    const pantry = [
+      { name: 'Quinoa', qty: '250 g', atHome: true },
+      { name: 'Kichererbsen', qty: '2 Dosen', atHome: false },
+      { name: 'Schafskäse', qty: '200 g', atHome: false },
+      { name: 'Süßkartoffeln', qty: '3 Stk.', atHome: false },
+      { name: 'Rucola', qty: '1 Bund', atHome: false },
+      { name: 'Olivenöl', qty: '4 EL', atHome: true },
+      { name: 'Kokosmilch', qty: '400 ml', atHome: false },
+      { name: 'Rote Currypaste', qty: '2 EL', atHome: true },
+      { name: 'Reisnudeln', qty: '250 g', atHome: false },
+      { name: 'Pak Choi', qty: '2 Stk.', atHome: false },
+      { name: 'Limette', qty: '1 Stk.', atHome: false }
+    ].map((item, index) => ({
+      ...item,
+      aria: item.name + (item.atHome ? ' ist vorrätig' : ' ist nicht vorrätig'),
+      border: index === 0 ? '0' : line,
+      boxBorder: item.atHome ? '0' : '2px solid var(--m-ink-3)',
+      boxBg: item.atHome ? 'var(--m-ok)' : 'transparent',
+      ink: item.atHome ? 'var(--m-ink-3)' : 'var(--m-ink)'
+    }));
+    const targetLists = [
+      { name: 'Wocheneinkauf', meta: 'Geteilt · 6 offen', isSelected: true },
+      { name: 'Drogerie', meta: 'Nur du · 2 offen', isSelected: false },
+      { name: 'Grillabend', meta: 'Geteilt von Jonas · 11 offen', isSelected: false }
+    ].map((list) => ({
+      ...list,
+      selected: list.isSelected ? 'true' : 'false',
+      bg: list.isSelected ? 'var(--m-primary-soft)' : 'transparent'
+    }));
+    return { pantry, targetLists };
+  }
+}
+</script>
+</body>
+</html>

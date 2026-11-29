@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Abo teilen</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./murmli.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Plus+Jakarta+Sans:wght@400..800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="display: flex; gap: 80px; width: 1330px; height: 880px; font-family: 'Plus Jakarta Sans', system-ui, sans-serif">
+
+<div style="display: flex; flex-direction: column; gap: 12px; width: 390px">
+<span style="height: 24px; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; color: var(--m-ink-3)">ABO TEILEN</span>
+<div style="position: relative; width: 390px; height: 844px; flex-shrink: 0; overflow: hidden; border-radius: 44px; background: var(--m-bg); color: var(--m-ink); box-shadow: var(--m-phone-edge)">
+
+<div style="display: flex; flex-direction: column; gap: 14px">
+<header style="display: flex; align-items: center; gap: 12px; padding: 24px 16px 0">
+<span style="width: 48px; height: 48px; border-radius: 24px; background: var(--m-surface); box-shadow: var(--m-shadow); flex-shrink: 0"></span>
+<span style="font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 24px; line-height: 30px">Abo verwalten</span>
+</header>
+<div style="margin: 0 20px; height: 150px; background: var(--m-surface); border-radius: 28px; box-shadow: var(--m-shadow)"></div>
+</div>
+
+<div style="position: absolute; inset: 0; background: rgba(23, 17, 12, 0.45)"></div>
+
+<div role="dialog" aria-modal="true" aria-labelledby="share-sub-title" style="position: absolute; left: 0; right: 0; bottom: 0; background: var(--m-surface); border-radius: 28px 28px 0 0; padding: 20px 20px 34px; display: flex; flex-direction: column; gap: 14px">
+<span aria-hidden="true" style="position: absolute; top: 10px; left: 50%; margin-left: -18px; width: 36px; height: 4px; border-radius: 2px; background: var(--m-line)"></span>
+<h2 id="share-sub-title" style="margin: 8px 0 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 22px; line-height: 28px">Abo teilen</h2>
+<p style="margin: 0; font-size: 15px; line-height: 22px; font-weight: 500; color: var(--m-ink-2)">Wer den Link öffnet, kann eine Anfrage stellen. Du gibst jeden Beitritt selbst frei.</p>
+
+<div style="align-self: center; padding: 14px; border-radius: 24px; background: var(--m-surface); border: 1px solid var(--m-line)">
+<div role="img" aria-label="QR-Code der Einladung" style="display: grid; grid-template-columns: repeat(21, 8px); grid-auto-rows: 8px">
+<sc-for list="{{qr}}" as="c" hint-placeholder-count="441">
+<span style="background: {{c.bg}}"></span>
+</sc-for>
+</div>
+</div>
+
+<div style="align-self: center; height: 32px; padding: 0 14px; border-radius: 16px; background: var(--m-surface-2); display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--m-ink-2)">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+Gültig noch 23 Std. 41 Min.
+</div>
+
+<button type="button" style="height: 56px; border: 0; border-radius: 28px; background: var(--m-primary); color: var(--m-on-primary); font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" x2="12" y1="2" y2="15"/></svg>
+Link teilen
+</button>
+<p style="margin: 0; text-align: center; font-size: 12px; line-height: 17px; font-weight: 500; color: var(--m-ink-2)">Bis zu 42 Personen · 3 sind schon dabei</p>
+</div>
+
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px; width: 390px">
+<span style="height: 24px; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; color: var(--m-ink-3)">MITGLIED ENTFERNEN</span>
+<div style="position: relative; width: 390px; height: 844px; flex-shrink: 0; overflow: hidden; border-radius: 44px; background: var(--m-bg); color: var(--m-ink); box-shadow: var(--m-phone-edge)">
+
+<div style="display: flex; flex-direction: column; gap: 14px">
+<header style="display: flex; align-items: center; gap: 12px; padding: 24px 16px 0">
+<span style="width: 48px; height: 48px; border-radius: 24px; background: var(--m-surface); box-shadow: var(--m-shadow); flex-shrink: 0"></span>
+<span style="font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 24px; line-height: 30px">Abo verwalten</span>
+</header>
+<div style="margin: 0 20px; height: 150px; background: var(--m-surface); border-radius: 28px; box-shadow: var(--m-shadow)"></div>
+<div style="margin: 0 20px; height: 232px; background: var(--m-surface); border-radius: 24px; box-shadow: var(--m-shadow)"></div>
+</div>
+
+<div style="position: absolute; inset: 0; background: rgba(23, 17, 12, 0.45); display: flex; align-items: center">
+<div role="dialog" aria-modal="true" aria-labelledby="remove-title" style="margin: 0 24px; flex-grow: 1; background: var(--m-surface); border-radius: 28px; padding: 24px; display: flex; flex-direction: column; gap: 12px">
+<h2 id="remove-title" style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 22px; line-height: 28px">Jonas entfernen?</h2>
+<p style="margin: 0; font-size: 15px; line-height: 22px; font-weight: 500; color: var(--m-ink-2)">Jonas verliert sofort den Zugang zu deinem Abo und kann keine Tokens mehr daraus nutzen.</p>
+<div style="border-radius: 18px; background: var(--m-surface-2); padding: 12px 14px; display: flex; align-items: center; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 2px; flex-grow: 1; min-width: 0">
+<span id="remove-lists-label" style="font-size: 14px; font-weight: 700">Auch aus den Listen entfernen</span>
+<span style="font-size: 12px; line-height: 17px; font-weight: 500; color: var(--m-ink-2)">Jonas ist Mitglied in 2 deiner Listen</span>
+</div>
+<button type="button" role="switch" aria-checked="true" aria-labelledby="remove-lists-label" style="width: 52px; height: 32px; padding: 0 4px; border: 0; border-radius: 16px; background: var(--m-primary); display: flex; align-items: center; justify-content: flex-end; flex-shrink: 0">
+<span style="width: 24px; height: 24px; border-radius: 12px; background: var(--m-surface)"></span>
+</button>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px; margin-top: 4px">
+<button type="button" style="height: 48px; border: 0; border-radius: 24px; background: var(--m-cat-red); color: var(--m-surface); font-size: 15px; font-weight: 700">Entfernen</button>
+<button type="button" style="height: 48px; border: 1px solid var(--m-line); border-radius: 24px; background: var(--m-surface); color: var(--m-ink); font-size: 15px; font-weight: 700">Abbrechen</button>
+</div>
+</div>
+</div>
+
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px; width: 390px">
+<span style="height: 24px; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; color: var(--m-ink-3)">GETEILTEM ABO BEITRETEN</span>
+<div style="position: relative; width: 390px; height: 844px; flex-shrink: 0; overflow: hidden; border-radius: 44px; background: var(--m-bg); color: var(--m-ink); box-shadow: var(--m-phone-edge); display: flex; flex-direction: column; gap: 14px">
+
+<header style="display: flex; align-items: center; gap: 12px; padding: 24px 16px 0">
+<button type="button" aria-label="Zurück" style="width: 48px; height: 48px; border: 0; border-radius: 24px; background: var(--m-surface); box-shadow: var(--m-shadow); color: var(--m-ink); display: flex; align-items: center; justify-content: center; flex-shrink: 0">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+</button>
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 24px; line-height: 30px">Einladung</h1>
+</header>
+
+<section style="margin: 0 20px; background: var(--m-surface); border-radius: 28px; box-shadow: var(--m-shadow); padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center; gap: 14px">
+<span aria-hidden="true" style="width: 52px; height: 52px; border-radius: 26px; background: var(--m-primary-soft); color: var(--m-primary-text); display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 800; flex-shrink: 0">M</span>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span style="font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 20px; line-height: 26px">Mia lädt dich ein</span>
+<span style="font-size: 13px; font-weight: 600; color: var(--m-ink-2)">Murmli Plus · geteiltes Abo</span>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--m-line); padding-top: 14px">
+<span style="display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--m-ok)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+Tokens aus dem gemeinsamen Monatsguthaben
+</span>
+<span style="display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--m-ok)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+Murmli-Chat inklusive
+</span>
+<span style="display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--m-ok)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+Listen mit der Familie teilen
+</span>
+</div>
+</section>
+
+<section style="margin: 0 20px; border-radius: 24px; background: var(--m-fat-soft); padding: 16px; display: flex; gap: 12px; align-items: flex-start">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--m-over)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; margin-top: 1px"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 15px; font-weight: 700; color: var(--m-over)">Du hast schon Murmli Plus</span>
+<span style="font-size: 13px; line-height: 19px; font-weight: 500; color: var(--m-ink-2)">Wenn du beitrittst, verfallen deine restlichen 120 Tokens. Sie werden nicht erstattet.</span>
+</div>
+</section>
+
+<label style="margin: 0 20px; display: flex; gap: 12px; align-items: flex-start; min-height: 44px; padding: 4px; font-size: 14px; line-height: 20px; font-weight: 600">
+<input type="checkbox" checked style="width: 24px; height: 24px; margin: 0; flex-shrink: 0; accent-color: var(--m-primary)">
+Ich verstehe, dass meine 120 Tokens beim Beitritt verfallen.
+</label>
+
+<div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 20px 30px; background: var(--m-bg); border-top: 1px solid var(--m-line); display: flex; flex-direction: column; gap: 10px">
+<button type="button" style="height: 56px; border: 0; border-radius: 28px; background: var(--m-primary); color: var(--m-on-primary); font-size: 16px; font-weight: 700">Beitritt anfragen</button>
+<span style="text-align: center; font-size: 12px; line-height: 17px; font-weight: 500; color: var(--m-ink-2)">Mia muss deinen Beitritt noch freigeben.</span>
+</div>
+
+</div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1330,"height":880}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const size = 21;
+    const isFinder = (row, column) => {
+      const corners = [[0, 0], [0, size - 7], [size - 7, 0]];
+      return corners.some(([top, left]) => {
+        const localRow = row - top;
+        const localColumn = column - left;
+        if (localRow < 0 || localRow > 6 || localColumn < 0 || localColumn > 6) return null;
+        const ring = localRow === 0 || localRow === 6 || localColumn === 0 || localColumn === 6;
+        const core = localRow >= 2 && localRow <= 4 && localColumn >= 2 && localColumn <= 4;
+        return ring || core;
+      });
+    };
+    const inFinderArea = (row, column) =>
+      (row < 8 && column < 8) || (row < 8 && column >= size - 8) || (row >= size - 8 && column < 8);
+    const cells = [];
+    for (let row = 0; row < size; row += 1) {
+      for (let column = 0; column < size; column += 1) {
+        const filled = inFinderArea(row, column)
+          ? isFinder(row, column)
+          : ((row * 7 + column * 13 + row * column) % 5) < 2;
+        cells.push({ bg: filled ? 'var(--m-ink)' : 'transparent' });
+      }
+    }
+    return { qr: cells };
+  }
+}
+</script>
+</body>
+</html>

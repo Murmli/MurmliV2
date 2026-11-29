@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Rezeptdetail</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./murmli.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Plus+Jakarta+Sans:wght@400..800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="display: flex; gap: 80px; width: 860px; height: 844px; font-family: 'Plus Jakarta Sans', system-ui, sans-serif">
+<sc-for list="{{themes}}" as="t" hint-placeholder-count="2">
+<div class="{{t.cls}}" style="position: relative; width: 390px; height: 844px; flex-shrink: 0; overflow: hidden; border-radius: 44px; background: var(--m-bg); color: var(--m-ink); box-shadow: var(--m-phone-edge)">
+
+<img src="/_blob/1bd08c6b139543f5923ac7df52cfc015" alt="Knusprige Quinoa-Falafel mit gebackenem Schafskäse" style="position: absolute; top: 0; left: 0; width: 390px; height: 330px; object-fit: cover; object-position: 50% 55%; display: block">
+
+<div style="position: absolute; top: 24px; left: 16px; right: 16px; display: flex; align-items: center; justify-content: space-between">
+<button type="button" aria-label="Zurück" style="width: 48px; height: 48px; border: 0; border-radius: 24px; background: var(--m-surface); box-shadow: var(--m-shadow); color: var(--m-ink); display: flex; align-items: center; justify-content: center">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+</button>
+<div style="display: flex; gap: 8px">
+<button type="button" aria-label="Rezept teilen" style="width: 48px; height: 48px; border: 0; border-radius: 24px; background: var(--m-surface); box-shadow: var(--m-shadow); color: var(--m-ink); display: flex; align-items: center; justify-content: center">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.42" x2="8.59" y1="6.51" y2="10.49"/></svg>
+</button>
+<button type="button" aria-label="Als Favorit speichern" style="width: 48px; height: 48px; border: 0; border-radius: 24px; background: var(--m-surface); box-shadow: var(--m-shadow); color: var(--m-ink); display: flex; align-items: center; justify-content: center">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+</button>
+</div>
+</div>
+
+<div style="position: absolute; top: 296px; left: 0; right: 0; bottom: 0; background: var(--m-bg); border-radius: 32px 32px 0 0; padding: 24px 20px 0; display: flex; flex-direction: column; gap: 16px; overflow: hidden">
+
+<h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 26px; line-height: 30px; letter-spacing: -0.01em; text-wrap: balance">Knusprige Quinoa-Falafel mit gebackenem Schafskäse</h1>
+
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+<div style="background: var(--m-surface); border-radius: 18px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; box-shadow: var(--m-shadow)"><span style="font-size: 11px; font-weight: 600; color: var(--m-ink-3)">Zeit</span><span style="font-size: 15px; font-weight: 700">35 min</span></div>
+<div style="background: var(--m-surface); border-radius: 18px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; box-shadow: var(--m-shadow)"><span style="font-size: 11px; font-weight: 600; color: var(--m-ink-3)">Gesund</span><span style="font-size: 15px; font-weight: 700">8 / 10</span></div>
+<div style="background: var(--m-surface); border-radius: 18px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; box-shadow: var(--m-shadow)"><span style="font-size: 11px; font-weight: 600; color: var(--m-ink-3)">Preis</span><span style="font-size: 15px; font-weight: 700">3 / 10</span></div>
+<div style="background: var(--m-surface); border-radius: 18px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; box-shadow: var(--m-shadow)"><span style="font-size: 11px; font-weight: 600; color: var(--m-ink-3)">Aufwand</span><span style="font-size: 15px; font-weight: 700">3 / 10</span></div>
+</div>
+
+<section style="background: var(--m-surface); border-radius: 24px; box-shadow: var(--m-shadow); padding: 16px 16px 18px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; align-items: center; justify-content: space-between">
+<span style="font-size: 15px; font-weight: 700">Portionen</span>
+<div style="display: flex; align-items: center; gap: 2px; background: var(--m-surface-2); border-radius: 24px; padding: 2px">
+<button type="button" aria-label="Eine Portion weniger" style="width: 44px; height: 44px; border: 0; border-radius: 22px; background: transparent; color: var(--m-ink); display: flex; align-items: center; justify-content: center">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/></svg>
+</button>
+<span style="min-width: 54px; text-align: center; font-size: 15px; font-weight: 700">2 Pers.</span>
+<button type="button" aria-label="Eine Portion mehr" style="width: 44px; height: 44px; border: 0; border-radius: 22px; background: transparent; color: var(--m-ink); display: flex; align-items: center; justify-content: center">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+</button>
+</div>
+</div>
+<div style="height: 1px; background: var(--m-line)"></div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+<div style="display: flex; flex-direction: column">
+<span style="font-size: 11px; font-weight: 600; color: var(--m-ink-3)">Nährwerte pro Portion</span>
+<span style="font-family: 'Bricolage Grotesque', sans-serif; font-weight: 700; font-size: 34px; line-height: 38px; letter-spacing: -0.02em">520<span style="font-size: 15px; font-weight: 600; color: var(--m-ink-2); margin-left: 4px; font-family: 'Plus Jakarta Sans', sans-serif; letter-spacing: 0">kcal</span></span>
+</div>
+<div style="display: flex; gap: 14px">
+<div style="display: flex; flex-direction: column; gap: 4px; align-items: flex-start"><span style="width: 26px; height: 6px; border-radius: 3px; background: var(--m-protein)"></span><span style="font-size: 15px; font-weight: 700">24 g</span><span style="font-size: 11px; font-weight: 600; color: var(--m-ink-2)">Eiweiß</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px; align-items: flex-start"><span style="width: 26px; height: 6px; border-radius: 3px; background: var(--m-carb)"></span><span style="font-size: 15px; font-weight: 700">58 g</span><span style="font-size: 11px; font-weight: 600; color: var(--m-ink-2)">Carbs</span></div>
+<div style="display: flex; flex-direction: column; gap: 4px; align-items: flex-start"><span style="width: 26px; height: 6px; border-radius: 3px; background: var(--m-fat)"></span><span style="font-size: 15px; font-weight: 700">20 g</span><span style="font-size: 11px; font-weight: 600; color: var(--m-ink-2)">Fett</span></div>
+</div>
+</div>
+</section>
+
+<section style="background: var(--m-surface); border-radius: 24px; box-shadow: var(--m-shadow); padding: 4px 16px; display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; justify-content: space-between; min-height: 52px; border-bottom: 1px solid var(--m-line)">
+<span style="font-size: 15px; font-weight: 700">Zutaten vorbereiten</span>
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--m-ink-2)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg>
+</div>
+<div style="display: flex; justify-content: space-between; min-height: 40px; align-items: center; font-size: 14px; font-weight: 500"><span>Quinoa, gekocht</span><span style="font-weight: 600; color: var(--m-ink-2)">150 g</span></div>
+<div style="display: flex; justify-content: space-between; min-height: 40px; align-items: center; font-size: 14px; font-weight: 500"><span>Kichererbsen</span><span style="font-weight: 600; color: var(--m-ink-2)">1 Dose</span></div>
+</section>
+
+</div>
+
+<div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 20px 30px; background: var(--m-bg); border-top: 1px solid var(--m-line); display: flex; align-items: center; gap: 12px">
+<button type="button" aria-label="Als Mahlzeit tracken" style="width: 56px; height: 56px; flex-shrink: 0; border: 0; border-radius: 28px; background: var(--m-primary-soft); color: var(--m-primary-text); display: flex; align-items: center; justify-content: center">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
+</button>
+<button type="button" style="flex: 1; height: 56px; border: 0; border-radius: 28px; background: var(--m-primary); color: var(--m-on-primary); font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
+Assistent öffnen</button>
+</div>
+
+</div>
+</sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":860,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      themes: [{ cls: '' }, { cls: 'm-dark' }]
+    };
+  }
+}
+</script>
+</body>
+</html>

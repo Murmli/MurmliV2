@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Kategorie-Icon</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./murmli.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div aria-hidden="true" style="width: {{r.px}}; height: {{r.px}}; border-radius: {{r.radius}}; background: {{r.bg}}; color: {{r.fg}}; display: flex; align-items: center; justify-content: center; flex-shrink: 0">
+<svg width="{{r.icon}}" height="{{r.icon}}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display: block"><path d="{{r.d}}"/></svg>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"cat":{"editor":"enum","options":["Vegetables","Bakery","Beverages","Fruits","Nuts","Dairy","Frozen","GrainsAndPasta","BakingAndCooking","BrothsAndSauces","MeatAndFish","CannedGoods","CerealsAndMuesli","Spices","VinegarAndOils","Snacks","Refrigerated","Sweets","PetFood","HouseholdGoods","PersonalCare","Miscellaneous"],"default":"Vegetables"},"size":{"editor":"int","default":40,"min":24,"max":72},"$preview":{"width":40,"height":40}}'>
+// Ein Icon je Supermarkt-Kategorie (Schlüssel = MarketCategory aus ENUMS.md).
+// 24er-Raster, Strich 2, runde Enden. Jede Kategorie hat genau ein Icon, in jeder Ansicht gleich.
+const ICONS = {
+  Vegetables: 'M2.27 21.7s9.87-3.5 12.73-6.36a4.5 4.5 0 0 0-6.36-6.37C5.77 11.84 2.27 21.7 2.27 21.7zM8.64 14l-2.05-2.04M15.34 15l-2.46-2.46M22 9s-1.33-2-3.5-2C16.86 7 15 9 15 9s1.33 2 3.5 2S22 9 22 9zM15 2s-2 1.33-2 3.5S15 9 15 9s2-1.84 2-3.5C17 3.33 15 2 15 2z',
+  Bakery: 'M6 21a1 1 0 0 1-1-1v-7.5a4 4 0 0 1-2-3.5C3 5.7 5.2 4 8 4h8c2.8 0 5 1.7 5 5a4 4 0 0 1-2 3.5V20a1 1 0 0 1-1 1z',
+  Beverages: 'M10 2h4v5l2 3v10a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V10l2-3zM8 14h8',
+  Fruits: 'M12 20.94c1.5 0 2.75 1.06 4 1.06 3 0 6-8 6-12.22A4.91 4.91 0 0 0 17 5c-2.22 0-4 1.44-5 2-1-.56-2.78-2-5-2a4.9 4.9 0 0 0-5 4.78C2 14 5 22 8 22c1.25 0 2.5-1.06 4-1.06ZM10 2c1 .5 2 2 2 5',
+  Nuts: 'M5 11h14c0-3.5-3-6.5-7-6.5S5 7.5 5 11zM12 4.5V2.5M7 11c0 4.5 2 8 5 10.5 3-2.5 5-6 5-10.5',
+  Dairy: 'M8 2h8M9 2v2.789a4 4 0 0 1-.672 2.219l-.656.984A4 4 0 0 0 7 10.212V20a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-9.789a4 4 0 0 0-.672-2.219l-.656-.984A4 4 0 0 1 15 4.788V2M7 15a6.472 6.472 0 0 1 5 0 6.47 6.47 0 0 0 5 0',
+  Frozen: 'm10 20-1.25-2.5L6 18M10 4 8.75 6.5 6 6M14 20l1.25-2.5L18 18M14 4l1.25 2.5L18 6M17 21l-3-6h-4M17 3l-3 6 1.5 3M2 12h6.5L10 9M20 10l-1.5 2 1.5 2M22 12h-6.5L14 15M4 10l1.5 2L4 14M7 21l3-6-1.5-3M7 3l3 6h4',
+  GrainsAndPasta: 'M2 22 16 8M3.47 12.53 5 11l1.53 1.53a3.5 3.5 0 0 1 0 4.94L5 19l-1.53-1.53a3.5 3.5 0 0 1 0-4.94ZM7.47 8.53 9 7l1.53 1.53a3.5 3.5 0 0 1 0 4.94L9 15l-1.53-1.53a3.5 3.5 0 0 1 0-4.94ZM11.47 4.53 13 3l1.53 1.53a3.5 3.5 0 0 1 0 4.94L13 11l-1.53-1.53a3.5 3.5 0 0 1 0-4.94ZM20 2h2v2a4 4 0 0 1-4 4h-2V6a4 4 0 0 1 4-4ZM11.47 17.47 13 19l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L5 19l1.53-1.53a3.5 3.5 0 0 1 4.94 0ZM15.47 13.47 17 15l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L9 15l1.53-1.53a3.5 3.5 0 0 1 4.94 0ZM19.47 9.47 21 11l-1.53 1.53a3.5 3.5 0 0 1-4.94 0L13 11l1.53-1.53a3.5 3.5 0 0 1 4.94 0Z',
+  BakingAndCooking: 'M12 2a10 10 0 1 0 10 10 4 4 0 0 1-5-5 4 4 0 0 1-5-5M8.5 8.5v.01M16 15.5v.01M12 12v.01M11 17v.01M7 14v.01',
+  BrothsAndSauces: 'M12 21a9 9 0 0 0 9-9H3a9 9 0 0 0 9 9ZM7 21h10M19.5 12 22 6M16.25 3c.27.1.8.53.75 1.36-.06.83-.93 1.2-1 2.02-.05.78.34 1.24.73 1.62M11.25 3c.27.1.8.53.74 1.36-.05.83-.93 1.2-.98 2.02-.06.78.33 1.24.72 1.62M6.25 3c.27.1.8.53.75 1.36-.06.83-.93 1.2-1 2.02-.05.78.34 1.24.74 1.62',
+  MeatAndFish: 'M15.4 15.63a7.875 6 135 1 1 6.23-6.23 4.5 3.43 135 0 0-6.23 6.23ZM8.29 12.71l-2.6 2.6a2.5 2.5 0 1 0-1.65 4.65A2.5 2.5 0 1 0 8.7 18.3l2.59-2.59',
+  CannedGoods: 'M7 3h10a1 1 0 0 1 1 1v1H6V4a1 1 0 0 1 1-1zM6 5v15a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V5M6 9h12M6 16h12',
+  CerealsAndMuesli: 'M3 12h18a9 9 0 0 1-18 0zM8 8h.01M12 6.5h.01M16 8h.01',
+  Spices: 'M8 2h8a1 1 0 0 1 1 1v3H7V3a1 1 0 0 1 1-1zM7 6h10l-1 14a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2L7 6zM10.5 4h.01M13.5 4h.01M9.5 13h5',
+  VinegarAndOils: 'M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z',
+  Snacks: 'M18 8a2 2 0 0 0 0-4 2 2 0 0 0-4 0 2 2 0 0 0-4 0 2 2 0 0 0-4 0 2 2 0 0 0 0 4M10 22 9 8M14 22l1-14M20 8c.5 0 .9.4.8 1l-2.6 12c-.1.5-.7 1-1.2 1H7c-.6 0-1.1-.4-1.2-1L3.2 9c-.1-.6.3-1 .8-1Z',
+  Refrigerated: 'M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM5 10h14M9 6v1M9 13v3',
+  Sweets: 'M8 8h8a4 4 0 0 1 0 8H8a4 4 0 0 1 0-8zM4 12 1 9M4 12l-3 3M20 12l3-3M20 12l3 3M10 8v8M14 8v8',
+  PetFood: 'M13 4a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM20 8a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM22 16a2 2 0 1 1-4 0 2 2 0 0 1 4 0ZM9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z',
+  HouseholdGoods: 'M3 3h.01M7 5h.01M11 7h.01M3 7h.01M7 9h.01M3 11h.01M15 5h4v4h-4zM19 9l2 2v10c0 .6-.4 1-1 1h-6c-.6 0-1-.4-1-1V11l2-2M13 14l8-2M13 19l8-2',
+  PersonalCare: 'm4 4 2.5 2.5M13.5 6.5a4.95 4.95 0 0 0-7 7M15 5 5 15M14 17v.01M10 16v.01M13 13v.01M16 10v.01M11 20v.01M17 14v.01M20 11v.01',
+  Miscellaneous: 'M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42zM7.5 7.5h.01'
+};
+// Farbfamilie je Kategorie (Tokens --m-cat-<familie> und --m-cat-<familie>-soft in murmli.css).
+// 12 Familien für 22 Kategorien, benachbarte Kategorien im Laufweg haben nie dieselbe.
+const FAMILY = {
+  Vegetables: 'green', Bakery: 'yellow', Beverages: 'teal', Fruits: 'red', Nuts: 'brown',
+  Dairy: 'blue', Frozen: 'cyan', GrainsAndPasta: 'brown', BakingAndCooking: 'indigo',
+  BrothsAndSauces: 'red', MeatAndFish: 'pink', CannedGoods: 'slate', CerealsAndMuesli: 'yellow',
+  Spices: 'lime', VinegarAndOils: 'yellow', Snacks: 'purple', Refrigerated: 'cyan',
+  Sweets: 'pink', PetFood: 'brown', HouseholdGoods: 'blue', PersonalCare: 'cyan', Miscellaneous: 'slate'
+};
+class Component extends DCLogic {
+  renderVals() {
+    const size = Number(this.props.size ?? 40);
+    const cat = this.props.cat ?? 'Vegetables';
+    const fam = FAMILY[cat] ?? 'slate';
+    return {
+      r: {
+        d: ICONS[cat] ?? ICONS.Miscellaneous,
+        bg: 'var(--m-cat-' + fam + '-soft)',
+        fg: 'var(--m-cat-' + fam + ')',
+        px: size + 'px',
+        icon: String(Math.round(size * 0.55)),
+        radius: Math.round(size * 0.32) + 'px'
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>

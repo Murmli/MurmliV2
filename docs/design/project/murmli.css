@@ -1,0 +1,89 @@
+/* Murmli Design-Tokens. Farben aus dem Old Design abgeleitet:
+   Orange #F57F17 (Marke), Eiweiß-Blau, Kohlenhydrat-Grün, Fett-Amber.
+   Alles andere (Radien, Typografie, Komponenten) ist neu. */
+:root {
+  --m-bg: #FFF9F1;
+  --m-surface: #FFFFFF;
+  --m-surface-2: #F6EFE5;
+  --m-line: #ECE2D4;
+  --m-ink: #2B2118;
+  --m-ink-2: #66584B;
+  --m-ink-3: #766759;
+
+  --m-primary: #F57F17;
+  --m-on-primary: #2B1500;
+  --m-primary-soft: #FFE8CF;
+  --m-primary-text: #9A4500;
+
+  --m-protein: #1E88E5;
+  --m-protein-soft: #DCEBFB;
+  --m-carb: #43A047;
+  --m-carb-soft: #E1F2E2;
+  --m-fat: #FFB300;
+  --m-fat-soft: #FFF0C7;
+  --m-ok: #2E7D32;
+  --m-over: #B45309;
+
+  /* Warengruppen-Farben (Einkaufsliste). 12 Familien, je Kachel-Hintergrund und Icon-Farbe.
+     Die 22 Kategorien teilen sich diese Familien, benachbarte Kategorien haben nie dieselbe. */
+  --m-cat-green: #2E7D32;   --m-cat-green-soft: #E3F2E1;
+  --m-cat-yellow: #8A5E00;  --m-cat-yellow-soft: #FFF0C2;
+  --m-cat-teal: #12766E;    --m-cat-teal-soft: #DAF0EC;
+  --m-cat-red: #C0392B;     --m-cat-red-soft: #FCE4DF;
+  --m-cat-brown: #8A5426;   --m-cat-brown-soft: #F0E4D8;
+  --m-cat-blue: #1F62C4;    --m-cat-blue-soft: #E1EBFB;
+  --m-cat-cyan: #0A7BA3;    --m-cat-cyan-soft: #DAF0F9;
+  --m-cat-indigo: #4A43B5;  --m-cat-indigo-soft: #E7E5FA;
+  --m-cat-pink: #B5306A;    --m-cat-pink-soft: #FBE3ED;
+  --m-cat-slate: #565B6B;   --m-cat-slate-soft: #E8E9ED;
+  --m-cat-lime: #5A7410;    --m-cat-lime-soft: #ECF2D0;
+  --m-cat-purple: #7E36A8;  --m-cat-purple-soft: #EFE3F8;
+
+  --m-shadow: 0 1px 2px rgba(60, 35, 10, 0.05), 0 10px 24px -12px rgba(60, 35, 10, 0.16);
+  --m-shadow-nav: 0 12px 32px -8px rgba(60, 35, 10, 0.26);
+  --m-phone-edge: 0 0 0 1px rgba(43, 33, 24, 0.10), 0 32px 64px -32px rgba(43, 33, 24, 0.40);
+}
+
+.m-dark {
+  --m-bg: #17110C;
+  --m-surface: #221A13;
+  --m-surface-2: #2E241B;
+  --m-line: #3A2E23;
+  --m-ink: #F7EEE3;
+  --m-ink-2: #C9BAA9;
+  --m-ink-3: #A39382;
+
+  --m-primary: #FF9A3D;
+  --m-on-primary: #2B1500;
+  --m-primary-soft: #3B2410;
+  --m-primary-text: #FFB366;
+
+  --m-protein: #5AA9F0;
+  --m-protein-soft: #14283E;
+  --m-carb: #66BB6A;
+  --m-carb-soft: #1C3320;
+  --m-fat: #FFC947;
+  --m-fat-soft: #3A2E10;
+  --m-ok: #7BD17F;
+  --m-over: #FFB366;
+
+  --m-cat-green: #7BD07F;   --m-cat-green-soft: #1F3320;
+  --m-cat-yellow: #F2C94C;  --m-cat-yellow-soft: #3A2E10;
+  --m-cat-teal: #5CCBC0;    --m-cat-teal-soft: #17332F;
+  --m-cat-red: #FF8A78;     --m-cat-red-soft: #3E211D;
+  --m-cat-brown: #D9A06B;   --m-cat-brown-soft: #36271B;
+  --m-cat-blue: #7FAEF5;    --m-cat-blue-soft: #1A2A45;
+  --m-cat-cyan: #5CC6EC;    --m-cat-cyan-soft: #14313D;
+  --m-cat-indigo: #A9A3F5;  --m-cat-indigo-soft: #26234A;
+  --m-cat-pink: #F58AB5;    --m-cat-pink-soft: #3F2030;
+  --m-cat-slate: #A9AEBD;   --m-cat-slate-soft: #2A2C33;
+  --m-cat-lime: #B5D35A;    --m-cat-lime-soft: #2B3314;
+  --m-cat-purple: #CF9AEF;  --m-cat-purple-soft: #35213F;
+
+  --m-shadow: 0 1px 2px rgba(0, 0, 0, 0.30), 0 10px 24px -12px rgba(0, 0, 0, 0.60);
+  --m-shadow-nav: 0 12px 32px -8px rgba(0, 0, 0, 0.70);
+  --m-phone-edge: 0 0 0 1px rgba(255, 255, 255, 0.10), 0 32px 64px -32px rgba(0, 0, 0, 0.70);
+}
+
+button { font: inherit; color: inherit; cursor: pointer; }
+input { font: inherit; color: inherit; }

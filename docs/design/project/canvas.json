@@ -1,0 +1,395 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "Abo.dc.html": {
+      "h": 844,
+      "title": "Abo & Tokens · Paywall, Light & Dark",
+      "w": 860,
+      "x": 0,
+      "y": 8100
+    },
+    "AboTeilen.dc.html": {
+      "h": 880,
+      "title": "Geteiltes Abo · Light",
+      "w": 1330,
+      "x": 1880,
+      "y": 10940
+    },
+    "AboVerwaltung.dc.html": {
+      "h": 880,
+      "title": "Abo verwalten, Token-Verlauf, Zustände · Light",
+      "w": 1800,
+      "x": 0,
+      "y": 10940
+    },
+    "AppWeit.dc.html": {
+      "h": 880,
+      "title": "Fehler, Update, Hinweis · Light",
+      "w": 1330,
+      "x": 0,
+      "y": 19840
+    },
+    "Chat.dc.html": {
+      "h": 844,
+      "title": "Chat · Light & Dark",
+      "w": 860,
+      "x": 0,
+      "y": 2360
+    },
+    "ChatMehr.dc.html": {
+      "h": 880,
+      "title": "Chat: Vorrat, Ziel-Liste, Offline, Zurücksetzen · Light",
+      "w": 1800,
+      "x": 0,
+      "y": 17080
+    },
+    "Eingabe.dc.html": {
+      "h": 880,
+      "title": "Komponente · Eingabefeld mit Media · Light & Dark",
+      "w": 860,
+      "x": 3290,
+      "y": 14700
+    },
+    "Einkaufsliste2.dc.html": {
+      "h": 844,
+      "title": "Einkaufsliste · mehrere Listen, Sync-Markierungen, Light & Dark",
+      "w": 860,
+      "x": 1880,
+      "y": 2360
+    },
+    "Kalorien.dc.html": {
+      "h": 844,
+      "title": "Kalorienzähler · Datum, Indikatoren, 10-Tage-Verlauf · Light & Dark",
+      "w": 860,
+      "x": 940,
+      "y": 2360
+    },
+    "KalorienMehr.dc.html": {
+      "h": 880,
+      "title": "Kalorien: Datum, Indikatoren, Menü, Eintrag, Bearbeiten, Menge, Favoriten · Light",
+      "w": 3210,
+      "x": 0,
+      "y": 18460
+    },
+    "KatIcon.dc.html": {
+      "h": 56,
+      "title": "Komponente · Kategorie-Icon",
+      "w": 56,
+      "x": 1600,
+      "y": 184
+    },
+    "Kategorien.dc.html": {
+      "h": 700,
+      "title": "Kategorie-Icons · Light & Dark",
+      "w": 860,
+      "x": 1830,
+      "y": 0
+    },
+    "KcalRing.dc.html": {
+      "h": 220,
+      "title": "Komponente · Kalorienring",
+      "w": 220,
+      "x": 1360,
+      "y": 184
+    },
+    "Konto.dc.html": {
+      "h": 880,
+      "title": "Konto & Einstellungen · Light",
+      "w": 1800,
+      "x": 0,
+      "y": 9560
+    },
+    "ListeDetail.dc.html": {
+      "h": 880,
+      "title": "Artikel: Menü, Bearbeiten, Alternative, Abhaken · Light",
+      "w": 1800,
+      "x": 0,
+      "y": 14700
+    },
+    "ListeMenue.dc.html": {
+      "h": 880,
+      "title": "Listenoptionen & Kategorien sortieren · Light",
+      "w": 1330,
+      "x": 1880,
+      "y": 14700
+    },
+    "ListeTeilen.dc.html": {
+      "h": 880,
+      "title": "Liste teilen & beitreten · Light",
+      "w": 1800,
+      "x": 0,
+      "y": 13320
+    },
+    "Listen.dc.html": {
+      "h": 880,
+      "title": "Mehrere Listen · Light",
+      "w": 1800,
+      "x": 0,
+      "y": 12320
+    },
+    "Main.dc.html": {
+      "h": 2000,
+      "title": "Design-Basis",
+      "w": 1280,
+      "x": 0,
+      "y": 0
+    },
+    "Mitglieder.dc.html": {
+      "h": 880,
+      "title": "Mitglieder & Besitz · Light",
+      "w": 1330,
+      "x": 1880,
+      "y": 12320
+    },
+    "Onboarding.dc.html": {
+      "h": 844,
+      "title": "Onboarding · Light & Dark",
+      "w": 860,
+      "x": 1410,
+      "y": 6896
+    },
+    "Planer.dc.html": {
+      "h": 1768,
+      "title": "Rezept-Tinder · Filter, Swipen, Übertrag (Light oben, Dark unten)",
+      "w": 1330,
+      "x": 0,
+      "y": 4768
+    },
+    "Rezeptdetail.dc.html": {
+      "h": 844,
+      "title": "Rezeptdetail · Light & Dark",
+      "w": 860,
+      "x": 940,
+      "y": 3564
+    },
+    "Rezepte.dc.html": {
+      "h": 844,
+      "title": "Rezepte · Light & Dark",
+      "w": 860,
+      "x": 0,
+      "y": 3564
+    },
+    "RezepteMehr.dc.html": {
+      "h": 880,
+      "title": "Rezepte: Katalog, Aktionen, Assistent, Erstellen · Light",
+      "w": 1800,
+      "x": 0,
+      "y": 16080
+    },
+    "Scanner.dc.html": {
+      "h": 844,
+      "title": "Barcode-Scanner · Scan, Produkt Light & Dark",
+      "w": 1330,
+      "x": 0,
+      "y": 6896
+    },
+    "ScannerMehr.dc.html": {
+      "h": 880,
+      "title": "Scanner: nicht gefunden, ausgelastet · Light",
+      "w": 860,
+      "x": 3290,
+      "y": 18460
+    },
+    "TabBar.dc.html": {
+      "h": 104,
+      "title": "Komponente · Navigationsleiste",
+      "w": 390,
+      "x": 1360,
+      "y": 0
+    },
+    "Widgets.dc.html": {
+      "h": 844,
+      "title": "Homescreen-Widgets · Light & Dark",
+      "w": 860,
+      "x": 940,
+      "y": 8100
+    },
+    "Woche.dc.html": {
+      "h": 844,
+      "title": "Wochenplaner · später, nicht im ersten Release",
+      "w": 860,
+      "x": 1410,
+      "y": 4768
+    },
+    "KalorienEingabe.dc.html": {
+      "x": 4230,
+      "y": 18460,
+      "w": 2740,
+      "h": 880,
+      "title": "Kalorien: Eingabe mit Anhängen & Barcode, Einträge, Eintrag-Detail · Light"
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-11-22T12:00:00Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "noteOrder": [
+    "t-basis",
+    "t-core",
+    "t-recipes",
+    "t-planer",
+    "t-scan",
+    "t-abo",
+    "t-konto",
+    "t-abo2",
+    "t-listen",
+    "t-liste-detail",
+    "t-rezepte-chat",
+    "t-kalorien2",
+    "t-appweit",
+    "s-woche"
+  ],
+  "notes": {
+    "s-woche": {
+      "fill": "orange",
+      "text": "Wochenplaner mit Tagen ist laut Konzept für später. Im ersten Release ist der Planer-Tab der Rezept-Tinder.",
+      "w": 320,
+      "x": 2350,
+      "y": 4768
+    },
+    "t-abo": {
+      "kind": "title1",
+      "maxW": 1800,
+      "text": "Abo & Homescreen-Widgets",
+      "w": 240,
+      "x": 0,
+      "y": 7840
+    },
+    "t-abo2": {
+      "kind": "title1",
+      "maxW": 3210,
+      "text": "Abo & Tokens · Verwaltung und Teilen",
+      "w": 240,
+      "x": 0,
+      "y": 10680
+    },
+    "t-appweit": {
+      "kind": "title1",
+      "maxW": 1330,
+      "text": "App-weite Zustände",
+      "w": 240,
+      "x": 0,
+      "y": 19580
+    },
+    "t-basis": {
+      "kind": "title1",
+      "maxW": 1750,
+      "text": "Murmli · Design-Basis",
+      "w": 240,
+      "x": 0,
+      "y": -260
+    },
+    "t-core": {
+      "kind": "title1",
+      "maxW": 3680,
+      "text": "Kernscreens · Chat, Kalorien, Liste (V1 und V2)",
+      "w": 240,
+      "x": 0,
+      "y": 2100
+    },
+    "t-kalorien2": {
+      "kind": "title1",
+      "maxW": 6970,
+      "text": "Kalorien & Scanner · Erweiterungen",
+      "w": 240,
+      "x": 0,
+      "y": 18200
+    },
+    "t-konto": {
+      "kind": "title1",
+      "maxW": 1800,
+      "text": "Konto & Einstellungen",
+      "w": 240,
+      "x": 0,
+      "y": 9300
+    },
+    "t-liste-detail": {
+      "kind": "title1",
+      "maxW": 3210,
+      "text": "Einkaufsliste im Detail",
+      "w": 240,
+      "x": 0,
+      "y": 14440
+    },
+    "t-listen": {
+      "kind": "title1",
+      "maxW": 3210,
+      "text": "Mehrere & geteilte Listen",
+      "w": 240,
+      "x": 0,
+      "y": 12060
+    },
+    "t-planer": {
+      "kind": "title1",
+      "maxW": 2270,
+      "text": "Rezept-Tinder · Rezepte swipen",
+      "w": 240,
+      "x": 0,
+      "y": 4508
+    },
+    "t-recipes": {
+      "kind": "title1",
+      "maxW": 1800,
+      "text": "Rezepte",
+      "w": 240,
+      "x": 0,
+      "y": 3304
+    },
+    "t-rezepte-chat": {
+      "kind": "title1",
+      "maxW": 1800,
+      "text": "Rezepte & Chat · Erweiterungen",
+      "w": 240,
+      "x": 0,
+      "y": 15820
+    },
+    "t-scan": {
+      "kind": "title1",
+      "maxW": 2270,
+      "text": "Barcode-Scanner & Onboarding",
+      "w": 240,
+      "x": 0,
+      "y": 6636
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "TabBar.dc.html",
+    "KcalRing.dc.html",
+    "Kategorien.dc.html",
+    "KatIcon.dc.html",
+    "Eingabe.dc.html",
+    "Chat.dc.html",
+    "Kalorien.dc.html",
+    "Einkaufsliste2.dc.html",
+    "Rezepte.dc.html",
+    "Rezeptdetail.dc.html",
+    "Planer.dc.html",
+    "Woche.dc.html",
+    "Scanner.dc.html",
+    "Onboarding.dc.html",
+    "Abo.dc.html",
+    "Widgets.dc.html",
+    "Konto.dc.html",
+    "AboVerwaltung.dc.html",
+    "AboTeilen.dc.html",
+    "Listen.dc.html",
+    "Mitglieder.dc.html",
+    "ListeTeilen.dc.html",
+    "ListeDetail.dc.html",
+    "ListeMenue.dc.html",
+    "RezepteMehr.dc.html",
+    "ChatMehr.dc.html",
+    "KalorienMehr.dc.html",
+    "ScannerMehr.dc.html",
+    "KalorienEingabe.dc.html",
+    "AppWeit.dc.html"
+  ],
+  "pages": [],
+  "title": "Murmli App Design · Flutter"
+}

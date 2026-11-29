@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Homescreen-Widgets</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./murmli.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Plus+Jakarta+Sans:wght@400..800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="display: flex; gap: 80px; width: 860px; height: 844px; font-family: 'Plus Jakarta Sans', system-ui, sans-serif">
+<sc-for list="{{themes}}" as="t" hint-placeholder-count="2">
+<div class="{{t.cls}}" style="position: relative; width: 390px; height: 844px; flex-shrink: 0; overflow: hidden; border-radius: 44px; background: {{t.wall}}; color: var(--m-ink); box-shadow: var(--m-phone-edge); display: flex; flex-direction: column; gap: 6px; padding: 52px 20px 0; box-sizing: border-box">
+
+<span style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: var(--m-ink-2)">QUICK-ACTION-LEISTE · 4×1</span>
+<div style="height: 72px; flex-shrink: 0; border-radius: 28px; background: var(--m-surface); box-shadow: var(--m-shadow); display: flex; align-items: center; padding: 0 10px; gap: 6px">
+<span role="img" aria-label="Ziel: Kalorienzähler" style="width: 48px; height: 48px; border-radius: 24px; background: var(--m-primary-soft); color: var(--m-primary-text); display: flex; align-items: center; justify-content: center; flex-shrink: 0">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>
+</span>
+<button type="button" style="flex: 1; height: 52px; border: 0; border-radius: 26px; background: var(--m-surface-2); color: var(--m-ink); font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 6px">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+Text
+</button>
+<button type="button" style="flex: 1; height: 52px; border: 0; border-radius: 26px; background: var(--m-surface-2); color: var(--m-ink); font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 6px">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+Audio
+</button>
+<button type="button" style="flex: 1; height: 52px; border: 0; border-radius: 26px; background: var(--m-primary); color: var(--m-on-primary); font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 6px">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+Foto
+</button>
+</div>
+
+<span style="margin-top: 8px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: var(--m-ink-2)">KALORIEN-DASHBOARD · 4×2</span>
+<div style="flex-shrink: 0; border-radius: 28px; background: var(--m-surface); box-shadow: var(--m-shadow); padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 16px">
+<dc-import name="KcalRing" size="124" left="493" pct="0.73" caption="kcal übrig" hint-size="124px,124px"></dc-import>
+<div style="display: flex; flex-direction: column; gap: 12px; flex-grow: 1; min-width: 0">
+<div style="display: flex; flex-direction: column; gap: 4px"><div style="display: flex; justify-content: space-between; font-size: 12px; font-weight: 700"><span>Eiweiß</span><span style="color: var(--m-ink-2)">72 / 87 g</span></div><div style="height: 6px; border-radius: 3px; background: var(--m-surface-2)"><div style="width: 83%; height: 6px; border-radius: 3px; background: var(--m-protein)"></div></div></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><div style="display: flex; justify-content: space-between; font-size: 12px; font-weight: 700"><span>Carbs</span><span style="color: var(--m-ink-2)">95 / 203 g</span></div><div style="height: 6px; border-radius: 3px; background: var(--m-surface-2)"><div style="width: 47%; height: 6px; border-radius: 3px; background: var(--m-carb)"></div></div></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><div style="display: flex; justify-content: space-between; font-size: 12px; font-weight: 700"><span>Fett</span><span style="color: var(--m-over)">71 / 52 g</span></div><div style="height: 6px; border-radius: 3px; background: var(--m-surface-2)"><div style="width: 100%; height: 6px; border-radius: 3px; background: var(--m-fat)"></div></div></div>
+</div>
+</div>
+<div style="display: flex; gap: 8px">
+<button type="button" aria-label="Foto aufnehmen" style="flex: 1; height: 44px; border: 0; border-radius: 22px; background: var(--m-primary); color: var(--m-on-primary); display: flex; align-items: center; justify-content: center">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+</button>
+<button type="button" aria-label="Sprachaufnahme starten" style="flex: 1; height: 44px; border: 0; border-radius: 22px; background: var(--m-surface-2); color: var(--m-ink); display: flex; align-items: center; justify-content: center">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+</button>
+<button type="button" aria-label="Text eingeben" style="flex: 1; height: 44px; border: 0; border-radius: 22px; background: var(--m-surface-2); color: var(--m-ink); display: flex; align-items: center; justify-content: center">
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+</button>
+</div>
+</div>
+
+<span style="margin-top: 8px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: var(--m-ink-2)">EINKAUFSLISTE INTERAKTIV · 4×2</span>
+<div style="flex-shrink: 0; border-radius: 28px; background: var(--m-surface); box-shadow: var(--m-shadow); padding: 12px 16px 14px; display: flex; flex-direction: column">
+<div style="display: flex; align-items: baseline; justify-content: space-between; padding: 2px 0 2px">
+<span style="font-size: 15px; font-weight: 700">Einkaufsliste</span>
+<span style="font-size: 12px; font-weight: 600; color: var(--m-ink-2)">5 offen</span>
+</div>
+<div style="display: flex; align-items: center; gap: 4px; min-height: 44px"><button type="button" aria-label="Süßkartoffeln abhaken" style="width: 44px; height: 44px; margin-left: -10px; border: 0; background: transparent; padding: 0; display: flex; align-items: center; justify-content: center"><span style="width: 22px; height: 22px; border-radius: 11px; border: 2px solid var(--m-ink-3)"></span></button><div style="flex-shrink: 0; margin: 0 6px 0 2px"><dc-import name="KatIcon" cat="Vegetables" size="30" hint-size="30px,30px"></dc-import></div><span style="flex-grow: 1; font-size: 14px; font-weight: 600">Süßkartoffeln</span><span style="font-size: 12px; font-weight: 600; color: var(--m-ink-2)">2 Stk.</span></div>
+<div style="display: flex; align-items: center; gap: 4px; min-height: 44px"><button type="button" aria-label="Brokkoli abhaken" style="width: 44px; height: 44px; margin-left: -10px; border: 0; background: transparent; padding: 0; display: flex; align-items: center; justify-content: center"><span style="width: 22px; height: 22px; border-radius: 11px; border: 2px solid var(--m-ink-3)"></span></button><div style="flex-shrink: 0; margin: 0 6px 0 2px"><dc-import name="KatIcon" cat="Vegetables" size="30" hint-size="30px,30px"></dc-import></div><span style="flex-grow: 1; font-size: 14px; font-weight: 600">Brokkoli</span><span style="font-size: 12px; font-weight: 600; color: var(--m-ink-2)">1 Stk.</span></div>
+<div style="display: flex; align-items: center; gap: 4px; min-height: 44px"><button type="button" aria-label="Hafermilch abhaken" style="width: 44px; height: 44px; margin-left: -10px; border: 0; background: transparent; padding: 0; display: flex; align-items: center; justify-content: center"><span style="width: 22px; height: 22px; border-radius: 11px; border: 2px solid var(--m-ink-3)"></span></button><div style="flex-shrink: 0; margin: 0 6px 0 2px"><dc-import name="KatIcon" cat="Dairy" size="30" hint-size="30px,30px"></dc-import></div><span style="flex-grow: 1; font-size: 14px; font-weight: 600">Hafermilch</span><span style="font-size: 12px; font-weight: 600; color: var(--m-ink-2)">1 l</span></div>
+<div style="margin-top: 6px; height: 44px; border-radius: 22px; background: var(--m-surface-2); display: flex; align-items: center; padding: 0 4px 0 16px; gap: 6px">
+<span style="flex-grow: 1; font-size: 13px; font-weight: 500; color: var(--m-ink-2)">Artikel hinzufügen</span>
+<span role="img" aria-label="Diktieren" style="width: 36px; height: 36px; border-radius: 18px; background: var(--m-primary); color: var(--m-on-primary); display: flex; align-items: center; justify-content: center">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+</span>
+</div>
+</div>
+
+<span style="margin-top: 8px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: var(--m-ink-2)">LAUNCHER · 1×1</span>
+<div style="display: flex; justify-content: space-between; padding: 0 4px">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 4px">
+<button type="button" aria-label="Mahlzeiten-Kamera" style="width: 64px; height: 64px; border: 0; border-radius: 22px; background: var(--m-primary); color: var(--m-on-primary); box-shadow: var(--m-shadow); display: flex; align-items: center; justify-content: center">
+<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+</button>
+<span style="font-size: 11px; font-weight: 600; color: var(--m-ink-2)">Mahlzeit</span>
+</div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 4px">
+<button type="button" aria-label="Einkaufs-Diktat" style="width: 64px; height: 64px; border: 0; border-radius: 22px; background: var(--m-surface); color: var(--m-ink); box-shadow: var(--m-shadow); display: flex; align-items: center; justify-content: center">
+<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+</button>
+<span style="font-size: 11px; font-weight: 600; color: var(--m-ink-2)">Einkauf</span>
+</div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 4px">
+<button type="button" aria-label="Barcode scannen" style="width: 64px; height: 64px; border: 0; border-radius: 22px; background: var(--m-surface); color: var(--m-ink); box-shadow: var(--m-shadow); display: flex; align-items: center; justify-content: center">
+<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 7v10"/><path d="M12 7v10"/><path d="M16 7v10"/></svg>
+</button>
+<span style="font-size: 11px; font-weight: 600; color: var(--m-ink-2)">Scan</span>
+</div>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 4px">
+<button type="button" aria-label="Murmli Chat" style="width: 64px; height: 64px; border: 0; border-radius: 22px; background: var(--m-surface); color: var(--m-ink); box-shadow: var(--m-shadow); display: flex; align-items: center; justify-content: center">
+<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>
+</button>
+<span style="font-size: 11px; font-weight: 600; color: var(--m-ink-2)">Murmli</span>
+</div>
+</div>
+
+</div>
+</sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":860,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      themes: [
+        { cls: '', wall: '#E9D9C5' },
+        { cls: 'm-dark', wall: '#0C0805' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
