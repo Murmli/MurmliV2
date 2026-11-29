@@ -26,8 +26,14 @@ public static class WebApplicationExtensions
         application.MapHealthChecks("/health").AllowAnonymous();
 
         var version1 = application.MapGroup("/v1");
-        version1.MapGet("/users/me", UserEndpoints.GetMeAsync);
-        version1.MapDelete("/users/me", UserEndpoints.DeleteMeAsync);
+        version1
+            .MapGet("/users/me", UserEndpoints.GetMeAsync)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .AddEndpointFilter<DatabaseDisturbanceFilter>();
+        version1
+            .MapDelete("/users/me", UserEndpoints.DeleteMeAsync)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .AddEndpointFilter<DatabaseDisturbanceFilter>();
         version1
             .MapPut("/users/me/display-name", UserEndpoints.SetDisplayNameAsync)
             .Produces<UserResponse>(StatusCodes.Status200OK)

@@ -726,6 +726,31 @@ public class UserEndpointsTests(PostgresFixture postgres) : IClassFixture<Postgr
     }
 
     [Fact]
+    public async Task DeleteMe_ScopeLockedPastTimeout_ReturnsServiceUnavailableAndKeepsAccountMarked()
+    {
+        await using var api = await ApiHost.StartAsync(
+            connectionString,
+            new Dictionary<string, string?> { ["Sync:LockTimeout"] = "00:00:01", ["Database:MaxRetryDelay"] = "00:00:00.100" },
+            testDataTypes: true
+        );
+        var (owner, boardId) = await SharingSteps.CreateBoardAsync(api);
+        var deletedUser = await SyncTestDevice.SignInAsync(api);
+        var deletedUserEntryId = await SharingSteps.AddMemberAsync(api, owner, deletedUser, boardId);
+        await using (await new DatabaseAdministration(connectionString).LockScopeRowAsync(boardId))
+        {
+            using var response = await SendAsync(api, HttpMethod.Delete, TestTokens.Create(deletedUser.AuthUserId));
+
+            await SyncTestDevice.AssertProblemAsync(response, HttpStatusCode.ServiceUnavailable, TestProblemTypes.ServiceUnavailable);
+            Assert.NotNull(response.Headers.RetryAfter);
+        }
+
+        Assert.NotNull(Assert.Single(await ReadUsersAsync(api), user => user.Id == deletedUser.AccountId).DeletionStartedAt);
+        var deletedUserEntry = Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, boardId), entry => entry.Id == deletedUserEntryId);
+        Assert.Equal((deletedUser.AccountId, SyncMemberState.Active), (deletedUserEntry.AccountId, deletedUserEntry.State));
+        Assert.Empty(api.AuthService.Requests);
+    }
+
+    [Fact]
     public async Task DeleteMe_AuthServiceFails_AllowsRetryWithSameToken()
     {
         const string authUserId = "AuthUser0000000000000000000001";
@@ -1087,6 +1112,28 @@ public class UserEndpointsTests(PostgresFixture postgres) : IClassFixture<Postgr
     }
 
     [Fact]
+    public async Task GetMe_MarkedAccountScopeLockedPastTimeout_ReturnsServiceUnavailableAndKeepsAccountMarked()
+    {
+        await using var api = await ApiHost.StartAsync(
+            connectionString,
+            new Dictionary<string, string?> { ["Sync:LockTimeout"] = "00:00:01", ["Database:MaxRetryDelay"] = "00:00:00.100" },
+            testDataTypes: true
+        );
+        var (device, boardId) = await CreateMarkedAccountWithOwnedBoardAsync(api);
+        await using (await new DatabaseAdministration(connectionString).LockScopeRowAsync(boardId))
+        {
+            using var response = await SendGetMeAsync(api, TestTokens.Create(device.AuthUserId));
+
+            await SyncTestDevice.AssertProblemAsync(response, HttpStatusCode.ServiceUnavailable, TestProblemTypes.ServiceUnavailable);
+            Assert.NotNull(response.Headers.RetryAfter);
+        }
+
+        Assert.NotNull(Assert.Single(await ReadUsersAsync(api)).DeletionStartedAt);
+        Assert.NotNull(await SharedScopeQueries.ReadScopeAsync(api, boardId));
+        Assert.Empty(api.AuthService.Requests);
+    }
+
+    [Fact]
     public async Task GetMe_TokenIssuedWhileMarked_AfterCompletion_ReturnsUnauthorizedAndCreatesNoAccount()
     {
         const string authUserId = "AuthUser0000000000000000000001";
@@ -1142,7 +1189,7 @@ public class UserEndpointsTests(PostgresFixture postgres) : IClassFixture<Postgr
         await device.ApplyAllAsync(device.CreateBoard(boardId, api.TimeProvider.GetUtcNow(), "board"));
         await using (await new DatabaseAdministration(connectionString).LockScopeRowAsync(boardId))
         {
-            Assert.Equal(HttpStatusCode.InternalServerError, await DeleteMeAsync(api, TestTokens.Create(device.AuthUserId)));
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, await DeleteMeAsync(api, TestTokens.Create(device.AuthUserId)));
         }
 
         return (device, boardId);

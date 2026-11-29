@@ -47,8 +47,8 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
         using var document = await ReadDocumentAsync(api);
 
         var userEndpoints = document.RootElement.GetProperty("paths").GetProperty("/v1/users/me");
-        Assert.True(userEndpoints.TryGetProperty("get", out _));
-        Assert.True(userEndpoints.TryGetProperty("delete", out _));
+        Assert.Equal(new[] { "200", "401", "503" }, ReadResponses(userEndpoints.GetProperty("get")));
+        Assert.Equal(new[] { "204", "503" }, ReadResponses(userEndpoints.GetProperty("delete")));
     }
 
     [Fact]
@@ -229,8 +229,11 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
     private static void AssertDescribedOperation(JsonElement operation, string[] expectedResponses)
     {
         Assert.Contains("docs/api.md", operation.GetProperty("description").GetString());
-        Assert.Equal(expectedResponses, operation.GetProperty("responses").EnumerateObject().Select(response => response.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(expectedResponses, ReadResponses(operation));
     }
+
+    private static IEnumerable<string> ReadResponses(JsonElement operation) =>
+        operation.GetProperty("responses").EnumerateObject().Select(response => response.Name).Order(StringComparer.Ordinal);
 
     private static async Task<JsonDocument> ReadDocumentAsync(ApiHost api)
     {

@@ -93,7 +93,7 @@ public class StaleAccountDeletionContributorTests(PostgresFixture postgres) : IC
         var completedAccountId = await api.GetMeAsync(completedAuthUserId);
         await using (await new DatabaseAdministration(connectionString).LockScopeRowAsync(boardId))
         {
-            Assert.NotEqual(HttpStatusCode.NoContent, await api.DeleteMeAsync(deferredUser.AuthUserId));
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, await api.DeleteMeAsync(deferredUser.AuthUserId));
             api.TimeProvider.Advance(TimeSpan.FromMinutes(1));
             api.AuthService.ResponseStatusCode = HttpStatusCode.ServiceUnavailable;
             Assert.Equal(HttpStatusCode.BadGateway, await api.DeleteMeAsync(completedAuthUserId));
