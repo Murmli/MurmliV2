@@ -127,14 +127,17 @@ public class SyncEndpointsScopeTests(SyncApiFixture fixture) : IClassFixture<Syn
         await owner.ApplyAllAsync(owner.CreateBoard(boardId, now.AddSeconds(-30), "board"));
         var ownerMemberId = await ReadOwnerMemberIdAsync(boardId);
         var member = await SyncTestDevice.SignInAsync(fixture.Api);
-        var memberId = await new DatabaseAdministration(fixture.ConnectionString).InsertMemberEntryAsync(
-            boardId,
-            member.AccountId,
-            now.AddMilliseconds(1),
-            role,
-            state,
-            member.DisplayName
-        );
+        var memberId =
+            role == "member" && state == "active"
+                ? await SharingSteps.AddMemberAsync(fixture.Api, owner, member, boardId)
+                : await new DatabaseAdministration(fixture.ConnectionString).InsertMemberEntryAsync(
+                    boardId,
+                    member.AccountId,
+                    now.AddMilliseconds(1),
+                    role,
+                    state,
+                    member.DisplayName
+                );
         var create = member.CreateCard(boardId, cardId, now, "bread");
 
         var response = await member.SyncAllAsync(create);
@@ -315,7 +318,7 @@ public class SyncEndpointsScopeTests(SyncApiFixture fixture) : IClassFixture<Syn
         var boardId = Guid.NewGuid();
         await CreateBoardWithCardAsync(owner, boardId, Guid.NewGuid(), now);
         var member = await SyncTestDevice.SignInAsync(fixture.Api);
-        await JoinAsync(member, boardId, now);
+        await JoinAsync(owner, member, boardId);
         var delete = member.DeleteBoard(boardId, now);
 
         var response = await member.SyncAllAsync(delete);
@@ -335,7 +338,7 @@ public class SyncEndpointsScopeTests(SyncApiFixture fixture) : IClassFixture<Syn
         var cardId = Guid.NewGuid();
         await CreateBoardWithCardAsync(owner, boardId, cardId, now);
         var member = await SyncTestDevice.SignInAsync(fixture.Api);
-        await JoinAsync(member, boardId, now);
+        await JoinAsync(owner, member, boardId);
         var memberDelete = member.DeleteCard(boardId, cardId, now);
         var ownerDelete = owner.DeleteCard(boardId, cardId, now);
 
@@ -362,7 +365,7 @@ public class SyncEndpointsScopeTests(SyncApiFixture fixture) : IClassFixture<Syn
         await CreateBoardWithCardAsync(owner, boardId, cardId, now);
         var ownerMemberId = await ReadOwnerMemberIdAsync(boardId);
         var member = await SyncTestDevice.SignInAsync(fixture.Api);
-        var memberId = await JoinAsync(member, boardId, now);
+        var memberId = await JoinAsync(owner, member, boardId);
         var isOwnerSender = scenario == "ownerDeleteAheadOfClock";
         var sender = isOwnerSender ? owner : member;
         var delete = isOwnerSender ? owner.DeleteBoard(boardId, now.AddMinutes(6)) : member.DeleteBoard(boardId, now);
@@ -442,7 +445,7 @@ public class SyncEndpointsScopeTests(SyncApiFixture fixture) : IClassFixture<Syn
         var boardId = Guid.NewGuid();
         await owner.ApplyAllAsync(owner.CreateBoard(boardId, now.AddSeconds(-30), "board"));
         var member = await SyncTestDevice.SignInAsync(fixture.Api);
-        await JoinAsync(member, boardId, now);
+        await JoinAsync(owner, member, boardId);
         await member.ApplyAllAsync(member.SetBoardTitle(boardId, now.AddSeconds(-10), "renamed"));
         var memberDelete = member.DeleteBoard(boardId, now);
         var memberDeleteResponse = await member.SyncAllAsync(memberDelete);
@@ -565,7 +568,7 @@ public class SyncEndpointsScopeTests(SyncApiFixture fixture) : IClassFixture<Syn
         await owner.ApplyAllAsync(owner.CreateCard(boardId, cardId, now.AddSeconds(-10), "milk"));
         var ownerMemberId = await ReadOwnerMemberIdAsync(boardId);
         var member = await SyncTestDevice.SignInAsync(fixture.Api);
-        var memberId = await JoinAsync(member, boardId, now);
+        var memberId = await JoinAsync(owner, member, boardId);
 
         await member.ApplyAllAsync(member.SetCardFields(boardId, cardId, now.AddSeconds(-5), new JsonObject { ["done"] = true }));
         var afterDone = await SharedScopeQueries.ReadCardAsync(fixture.Api, cardId);
@@ -599,7 +602,7 @@ public class SyncEndpointsScopeTests(SyncApiFixture fixture) : IClassFixture<Syn
         var ownerMemberId = await ReadOwnerMemberIdAsync(boardId);
         var creatorBeforeChange = (await SharedScopeQueries.ReadCardAsync(fixture.Api, cardId))?.CreatedByMemberId;
         var member = await SyncTestDevice.SignInAsync(fixture.Api);
-        var memberId = await JoinAsync(member, boardId, now);
+        var memberId = await JoinAsync(owner, member, boardId);
         await member.ApplyAllAsync(member.SetCardFields(boardId, cardId, now.AddSeconds(-10), new JsonObject { ["text"] = "changed" }));
         var otherDevice = owner.OtherDevice();
 
@@ -625,7 +628,7 @@ public class SyncEndpointsScopeTests(SyncApiFixture fixture) : IClassFixture<Syn
         await owner.ApplyAllAsync(owner.CreateCard(boardId, cardId, now.AddSeconds(-10), "milk"));
         var ownerMemberId = await ReadOwnerMemberIdAsync(boardId);
         var member = await SyncTestDevice.SignInAsync(fixture.Api);
-        var memberId = await JoinAsync(member, boardId, now);
+        var memberId = await JoinAsync(owner, member, boardId);
         var create = member.CreateCard(boardId, cardId, now.AddSeconds(-5), "other");
 
         var response = await member.SyncAllAsync(create);
@@ -654,7 +657,7 @@ public class SyncEndpointsScopeTests(SyncApiFixture fixture) : IClassFixture<Syn
             owner.SetCardFields(boardId, cardIds[1], now.AddSeconds(-15), new JsonObject { ["done"] = true })
         );
         var member = await SyncTestDevice.SignInAsync(fixture.Api);
-        await JoinAsync(member, boardId, now);
+        await JoinAsync(owner, member, boardId);
         await member.ApplyAllAsync(member.CreateCard(boardId, cardIds[2], now.AddSeconds(-10), "butter"));
         var delete = owner.DeleteBoard(boardId, now);
 
@@ -680,7 +683,7 @@ public class SyncEndpointsScopeTests(SyncApiFixture fixture) : IClassFixture<Syn
         var cardId = Guid.NewGuid();
         await CreateBoardWithCardAsync(owner, boardId, cardId, now);
         var member = await SyncTestDevice.SignInAsync(fixture.Api);
-        await JoinAsync(member, boardId, now);
+        await JoinAsync(owner, member, boardId);
         await member.ApplyAllAsync(member.SetCardFields(boardId, cardId, now.AddSeconds(-10), new JsonObject { ["text"] = "changed" }));
         await owner.SyncAllAsync();
         await owner.ApplyAllAsync(owner.DeleteCard(boardId, cardId, now));
@@ -783,14 +786,9 @@ public class SyncEndpointsScopeTests(SyncApiFixture fixture) : IClassFixture<Syn
     private async Task<Guid> ReadOwnerMemberIdAsync(Guid boardId) =>
         Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(fixture.Api, boardId)).Id;
 
-    private async Task<Guid> JoinAsync(SyncTestDevice member, Guid boardId, DateTimeOffset now)
+    private async Task<Guid> JoinAsync(SyncTestDevice owner, SyncTestDevice member, Guid boardId)
     {
-        var memberId = await new DatabaseAdministration(fixture.ConnectionString).InsertMemberEntryAsync(
-            boardId,
-            member.AccountId,
-            now.AddMilliseconds(1),
-            name: member.DisplayName
-        );
+        var memberId = await SharingSteps.AddMemberAsync(fixture.Api, owner, member, boardId);
         await member.SyncAllAsync();
         return memberId;
     }

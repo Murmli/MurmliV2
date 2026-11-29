@@ -400,7 +400,7 @@ public class SyncEndpointsChangeTests(SyncApiFixture fixture) : IClassFixture<Sy
         var boardId = Guid.NewGuid();
         await owner.ApplyAllAsync(owner.CreateBoard(boardId, now.AddSeconds(-30), "board"));
         var member = await SyncTestDevice.SignInAsync(api);
-        await new DatabaseAdministration(connectionString).InsertMemberEntryAsync(boardId, member.AccountId, now.AddMilliseconds(1));
+        await SharingSteps.AddMemberAsync(api, owner, member, boardId);
         await member.SyncAllAsync();
         var cardIds = Enumerable.Range(0, deletions).Select(_ => Guid.NewGuid()).ToArray();
         foreach (var chunk in cardIds.Chunk(cardLimit))
@@ -878,7 +878,7 @@ public class SyncEndpointsChangeTests(SyncApiFixture fixture) : IClassFixture<Sy
         await owner.SyncAsync(owner.CreateNote(noteId, now.AddSeconds(-10), OriginalTitle));
         if (scenario == "memberDeletesCard")
         {
-            await new DatabaseAdministration(fixture.ConnectionString).InsertMemberEntryAsync(boardId, actor.AccountId, now);
+            await SharingSteps.AddMemberAsync(fixture.Api, owner, actor, boardId);
         }
 
         var cardChange = new SyncServerCommand(
@@ -1123,11 +1123,7 @@ public class SyncEndpointsChangeTests(SyncApiFixture fixture) : IClassFixture<Sy
     {
         var (owner, boardId, _) = await SignInWithBoardAndCardAsync(fixture.Api);
         var member = await SyncTestDevice.SignInAsync(fixture.Api);
-        await new DatabaseAdministration(fixture.ConnectionString).InsertMemberEntryAsync(
-            boardId,
-            member.AccountId,
-            fixture.Api.TimeProvider.GetUtcNow()
-        );
+        await SharingSteps.AddMemberAsync(fixture.Api, owner, member, boardId);
         var boardVersion = (await SharedScopeQueries.ReadScopeAsync(fixture.Api, boardId))!.Version;
         var deleter = deleterIsOwner ? owner : member;
         var commandId = Guid.NewGuid();

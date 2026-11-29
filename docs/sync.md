@@ -1003,7 +1003,7 @@ Eine Karte löscht nur der Besitzer (`MinimumRole`).
 | `tags` | eigene Gruppe, Pflicht bei `create` | Liste von Schlüsseln aus `red`, `green` und `blue` |
 | `muted` | eigene Gruppe | `true`, `false` oder `null`, beim Anlegen ohne Angabe `null` |
 
-Mitglieder lassen Tests über eine Einladung beitreten (`SharingSteps.AddMemberAsync`, Anfragen in `SharingRequests`). Bis zu den übrigen Vorgängen an der Mitgliedschaft aus [#129](https://github.com/Murmli/MurmliV2/issues/129) legen ältere Tests Mitgliedseinträge weiterer Konten noch über `DatabaseAdministration` an (`InsertMemberEntryAsync`, Rolle `member`, für die Prüfung der Rollen auch `readOnly` und der Zustand `former`), immer zusammen mit der Erhöhung der Version des Bereichs. Den Namen des Eintrags nennen sie dabei selbst, meist `SyncTestDevice.DisplayName` aus `GET /v1/users/me`.
+Mitglieder lassen Tests nur über eine Einladung beitreten (`SharingSteps.AddMemberAsync`, Anfragen in `SharingRequests`), aktive Einträge mit der Rolle `member` entstehen in Tests nur so. Bis die übrigen Vorgänge an der Mitgliedschaft aus [#129](https://github.com/Murmli/MurmliV2/issues/129) gebaut sind (Verlassen, Entfernen, Teilen beenden), legen Tests ehemalige Einträge (Zustand `former`) und Einträge mit der Rolle `readOnly` noch über `DatabaseAdministration.InsertMemberEntryAsync` an, immer zusammen mit der Erhöhung der Version des Bereichs. Den Namen des Eintrags nennen sie dabei selbst, meist `SyncTestDevice.DisplayName` aus `GET /v1/users/me`.
 
 Ein Konto von vor dem Anzeigenamen stellen Tests mit `DatabaseAdministration.ClearDisplayNameAsync` nach, das nur `identity.users.display_name` leert (nicht abgeglichen).
 

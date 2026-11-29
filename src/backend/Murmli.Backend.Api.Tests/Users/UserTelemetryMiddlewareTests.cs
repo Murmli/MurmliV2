@@ -235,7 +235,8 @@ public class UserTelemetryMiddlewareTests(PostgresFixture postgres) : IClassFixt
         await device.SyncShoppingAsync(device.CreateList(ownListId, now, "Einkauf"));
         await owner.SyncShoppingAsync(owner.CreateList(sharedListId, now, "Drogerie"));
         var administration = new DatabaseAdministration(connectionString);
-        var memberId = await administration.InsertMemberEntryAsync(sharedListId, device.AccountId, now.AddMilliseconds(1));
+        var memberId = await SharingSteps.AddMemberAsync(api, owner, device, sharedListId);
+        var joinedName = Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, sharedListId), entry => entry.Id == memberId).Name;
         var sharedList = await SharedScopeQueries.ReadScopeAsync(api, sharedListId);
         Assert.NotNull(sharedList);
         var personalScope = await SharedScopeQueries.ReadScopeAsync(api, device.PersonalScopeId);
@@ -253,7 +254,11 @@ public class UserTelemetryMiddlewareTests(PostgresFixture postgres) : IClassFixt
         );
         Assert.Equal($$"""{"displayName":"{{user.DisplayName}}","displayNameConfirmed":false}""", profile.Fields.GetRawText());
         Assert.Equal(user.DisplayName, Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, ownListId)).Name);
-        Assert.Equal(sharedList.Version + 1, (await SharedScopeQueries.ReadScopeAsync(api, sharedListId))?.Version);
+        // A new random name can repeat the one from the join, then the shared list keeps its entry and version
+        Assert.Equal(
+            user.DisplayName == joinedName ? sharedList.Version : sharedList.Version + 1,
+            (await SharedScopeQueries.ReadScopeAsync(api, sharedListId))?.Version
+        );
         Assert.Contains(
             new SyncMember(memberId, user.DisplayName, "member", "active", false),
             Assert.Single((await owner.SyncShoppingAsync()).Scopes, block => block.ScopeId == sharedListId).Members

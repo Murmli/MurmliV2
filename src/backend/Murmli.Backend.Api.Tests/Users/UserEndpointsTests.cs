@@ -256,14 +256,8 @@ public class UserEndpointsTests(PostgresFixture postgres) : IClassFixture<Postgr
         var activeBoardId = Guid.NewGuid();
         var formerBoardId = Guid.NewGuid();
         await owner.ApplyAllAsync(owner.CreateBoard(activeBoardId, now, "board"), owner.CreateBoard(formerBoardId, now, "board"));
-        var administration = new DatabaseAdministration(connectionString);
-        var activeEntryId = await administration.InsertMemberEntryAsync(
-            activeBoardId,
-            device.AccountId,
-            now.AddMilliseconds(1),
-            name: device.DisplayName
-        );
-        var formerEntryId = await administration.InsertMemberEntryAsync(
+        var activeEntryId = await SharingSteps.AddMemberAsync(api, owner, device, activeBoardId);
+        var formerEntryId = await new DatabaseAdministration(connectionString).InsertMemberEntryAsync(
             formerBoardId,
             device.AccountId,
             now.AddMilliseconds(1),
@@ -392,7 +386,7 @@ public class UserEndpointsTests(PostgresFixture postgres) : IClassFixture<Postgr
         var boardId = Guid.NewGuid();
         await owner.ApplyAllAsync(owner.CreateBoard(boardId, now, "board"));
         var administration = new DatabaseAdministration(connectionString);
-        var entryId = await administration.InsertMemberEntryAsync(boardId, device.AccountId, now.AddMilliseconds(1), name: device.DisplayName);
+        var entryId = await SharingSteps.AddMemberAsync(api, owner, device, boardId);
         await using (await administration.LockScopeRowAsync(boardId))
         {
             using var lockedResponse = await device.SetDisplayNameAsync("Anna");
@@ -506,14 +500,8 @@ public class UserEndpointsTests(PostgresFixture postgres) : IClassFixture<Postgr
         await deletedUser.ApplyAllAsync(deletedUser.CreateCard(ownBoardId, cardId, now.AddSeconds(-20), "milk"));
         await otherUser.ApplyAllAsync(otherUser.CreateBoard(foreignBoardId, now.AddSeconds(-30), "board"));
         var otherOwnerEntryId = Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, foreignBoardId)).Id;
-        var administration = new DatabaseAdministration(connectionString);
-        await administration.InsertMemberEntryAsync(ownBoardId, otherUser.AccountId, now.AddMilliseconds(1));
-        var deletedUserEntryId = await administration.InsertMemberEntryAsync(
-            foreignBoardId,
-            deletedUser.AccountId,
-            now.AddMilliseconds(1),
-            name: deletedUser.DisplayName
-        );
+        await SharingSteps.AddMemberAsync(api, deletedUser, otherUser, ownBoardId);
+        var deletedUserEntryId = await SharingSteps.AddMemberAsync(api, otherUser, deletedUser, foreignBoardId);
 
         var statusCode = await DeleteMeAsync(api, TestTokens.Create(deletedUser.AuthUserId));
 
@@ -947,7 +935,7 @@ public class UserEndpointsTests(PostgresFixture postgres) : IClassFixture<Postgr
         var cardId = Guid.NewGuid();
         await deletedUser.ApplyAllAsync(deletedUser.CreateBoard(ownBoardId, now, "board"), deletedUser.CreateCard(ownBoardId, cardId, now, "milk"));
         var administration = new DatabaseAdministration(connectionString);
-        await administration.InsertMemberEntryAsync(ownBoardId, otherUser.AccountId, now.AddMilliseconds(1));
+        await SharingSteps.AddMemberAsync(api, deletedUser, otherUser, ownBoardId);
 
         await using (var deletion = await administration.BeginUserDeletionAsync(deletedUser.AccountId))
         {

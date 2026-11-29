@@ -49,12 +49,13 @@ public class InvitationEndpointsTests(SyncApiFixture fixture) : IClassFixture<Sy
         var invitation = await owner.CreateValidInvitationAsync(boardId);
         var (device, scopeId) = caller switch
         {
-            "member" => (await SignInMemberAsync(boardId), boardId),
+            "member" => (await SignInMemberAsync(owner, boardId), boardId),
             "stranger" => (await SyncTestDevice.SignInAsync(fixture.Api), boardId),
             "unknownScope" => (owner, Guid.NewGuid()),
             "personalScope" => (owner, owner.PersonalScopeId),
             _ => throw new ArgumentOutOfRangeException(nameof(caller), caller, "The theory has no caller with this name."),
         };
+        var invitationIds = (await SharedScopeQueries.ReadInvitationsAsync(fixture.Api, boardId)).Select(stored => stored.Id).ToArray();
 
         using var created = await device.CreateInvitationAsync(scopeId);
         using var listed = await device.ListInvitationsAsync(scopeId);
@@ -65,9 +66,9 @@ public class InvitationEndpointsTests(SyncApiFixture fixture) : IClassFixture<Sy
             await SyncTestDevice.AssertProblemAsync(response, expectedStatus, expectedProblemType);
         }
 
-        var stored = Assert.Single(await SharedScopeQueries.ReadInvitationsAsync(fixture.Api, boardId));
-        Assert.Equal(invitation.InvitationId, stored.Id);
-        Assert.Null(stored.EndedAt);
+        var storedInvitations = await SharedScopeQueries.ReadInvitationsAsync(fixture.Api, boardId);
+        Assert.Equal(invitationIds, storedInvitations.Select(stored => stored.Id));
+        Assert.All(storedInvitations, stored => Assert.Null(stored.EndedAt));
     }
 
     [Fact]
@@ -625,15 +626,10 @@ public class InvitationEndpointsTests(SyncApiFixture fixture) : IClassFixture<Sy
             ),
         ];
 
-    private async Task<SyncTestDevice> SignInMemberAsync(Guid boardId)
+    private async Task<SyncTestDevice> SignInMemberAsync(SyncTestDevice owner, Guid boardId)
     {
         var member = await SyncTestDevice.SignInAsync(fixture.Api);
-        await new DatabaseAdministration(fixture.ConnectionString).InsertMemberEntryAsync(
-            boardId,
-            member.AccountId,
-            fixture.Api.TimeProvider.GetUtcNow().AddMilliseconds(1),
-            name: member.DisplayName
-        );
+        await SharingSteps.AddMemberAsync(fixture.Api, owner, member, boardId);
         return member;
     }
 }
