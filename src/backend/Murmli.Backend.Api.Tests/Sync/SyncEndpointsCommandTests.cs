@@ -766,6 +766,22 @@ public class SyncEndpointsCommandTests(SyncApiFixture fixture) : IClassFixture<S
             );
     }
 
+    [Fact]
+    public async Task Sync_RejectedSingletonDelete_IncludesRecordWithoutFullState()
+    {
+        var device = await SyncTestDevice.SignInAsync(fixture.Api);
+        var now = fixture.Api.TimeProvider.GetUtcNow();
+        await SyncPreferencesAsync(device, CreatePreference(device, now.AddSeconds(-10), new JsonArray("red")));
+        var delete = device.CreateCommand("delete", TestPreferenceType.DataTypeName, device.PersonalScopeId, device.PersonalScopeId, now, null);
+
+        var response = await SyncPreferencesAsync(device, delete);
+
+        Assert.Equal(new SyncCommandResult(SyncTestCommands.GetId(delete), "rejected", "invalid"), Assert.Single(response.Results));
+        var block = Assert.Single(response.Scopes, block => block.ScopeId == device.PersonalScopeId);
+        Assert.False(block.FullState);
+        Assert.Equal(new[] { (TestPreferenceType.DataTypeName, device.PersonalScopeId) }, block.Records.Select(record => (record.DataType, record.Id)));
+    }
+
     [Theory]
     [InlineData(-10, -20, "ignored", "lostToNewer", "[\"red\"]")]
     [InlineData(-20, -10, "applied", null, "[\"blue\"]")]
