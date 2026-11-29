@@ -53,7 +53,7 @@ public static class Extensions
                     container.Resources.Memory = "0.5Gi";
                 }
             );
-        auth.WithEnvironment("BETTER_AUTH_URL", auth.GetEndpoint("http"));
+        auth.WithEnvironment("BETTER_AUTH_URL", auth.GetPublicUrl());
 
         if (builder.ExecutionContext.IsPublishMode)
         {
@@ -75,11 +75,12 @@ public static class Extensions
         IResourceBuilder<ParameterResource> serviceKey
     )
     {
-        var endpoint = auth.GetEndpoint("http");
-        api.WithEnvironment("Authentication__Schemes__Bearer__MetadataAddress", $"{endpoint}/.well-known/openid-configuration")
-            .WithEnvironment("Authentication__Schemes__Bearer__ValidIssuer", endpoint)
+        var issuer = auth.GetPublicUrl();
+        api.WithEnvironment("Authentication__Schemes__Bearer__MetadataAddress", $"{issuer}/.well-known/openid-configuration")
+            .WithEnvironment("Authentication__Schemes__Bearer__ValidIssuer", issuer)
             .WithEnvironment("Authentication__Schemes__Bearer__ValidAudiences__0", JwtAudience)
-            .WithEnvironment("AuthService__BaseAddress", endpoint)
+            // Calls from the API skip the custom domain, so they keep working without its certificate
+            .WithEnvironment("AuthService__BaseAddress", auth.GetEndpoint("http"))
             .WithEnvironment("AuthService__Key", serviceKey)
             .WaitFor(auth);
 
