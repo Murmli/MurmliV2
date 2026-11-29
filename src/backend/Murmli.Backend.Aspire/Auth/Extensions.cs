@@ -1,5 +1,6 @@
 using Aspire.Hosting.Azure;
 using Aspire.Hosting.JavaScript;
+using Murmli.Backend.Aspire.ContainerImage;
 using Murmli.Backend.Aspire.CustomDomain;
 using Murmli.Backend.Aspire.Telemetry;
 
@@ -38,6 +39,7 @@ public static class Extensions
             .WaitFor(database)
             .WithAzureUserAssignedIdentity(identity)
             .WithTelemetry(applicationInsights)
+            .WithContainerImageTag()
             .WithEnvironment("BETTER_AUTH_SECRET", betterAuthSecret)
             .WithEnvironment("AUTH_SERVICE_KEY", serviceKey)
             .WithEnvironment("JWT_AUDIENCE", JwtAudience)

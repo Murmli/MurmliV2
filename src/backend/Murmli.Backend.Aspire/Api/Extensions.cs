@@ -2,6 +2,7 @@ using Aspire.Hosting.Azure;
 using Aspire.Hosting.JavaScript;
 using Microsoft.Extensions.Configuration;
 using Murmli.Backend.Aspire.Auth;
+using Murmli.Backend.Aspire.ContainerImage;
 using Murmli.Backend.Aspire.CustomDomain;
 using Murmli.Backend.Aspire.Telemetry;
 
@@ -23,6 +24,7 @@ public static class Extensions
             .WaitFor(database)
             .WithAzureUserAssignedIdentity(identity)
             .WithTelemetry(applicationInsights)
+            .WithContainerImageTag()
             .WithAuth(auth, authServiceKey)
             .WithOpenApiDocument()
             .WithExternalHttpEndpoints()

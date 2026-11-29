@@ -7,6 +7,7 @@ Betriebsdoku (Einrichtung, Deploy-Ablauf): [BackOffice, docs/03_Betrieb/Deployme
 - Umgebungen heißen `azure-<name>`, derzeit `azure-dev` in `rg-murmli-dev`.
 - Dev deployt nur `deploy-backend.yml` über das GitHub-Environment `development` (nur `main`): OIDC als Managed Identity mit Contributor und einem auf AcrPull beschränkten RBAC Administrator auf `rg-murmli-dev`.
 - `deploy-backend.yml` liest die Aspire-CLI-Version aus dem `Sdk`-Attribut des AppHost-csproj.
+- Die Images von `api`, `auth` und `product-import` tragen den Tag `<Run-Nummer>-<kurzer Commit-SHA>` (etwa `412-c631ea7`): `deploy-backend.yml` setzt `ContainerImage__Tag`, `WithContainerImageTag` (`ContainerImage/Extensions.cs`) übernimmt ihn. Beim Aufruf aus `ci.yml` ist es die Run-Nummer des CI-Laufs, beim manuellen Start die von „Deploy backend“. Ohne `ContainerImage:Tag`, also bei einem lokalen Deploy, bleibt Aspires Tag `aspire-deploy-<Zeitstempel>`.
 
 ## Secret-Parameter
 
@@ -52,6 +53,7 @@ Nach dem Einspielen einer Sicherung erneuert ein Mensch die Kennung der Datenban
 | `Azure:*`-Werte nur in `appsettings.azure-<name>.json` | Sonst bindet sie auch `aspire run`. |
 | Custom Domain im AppHost statt nur im Portal | Jeder Deploy wendet die Container App vollständig neu an und entfernt eine nur im Portal angelegte Domain samt Bindung. |
 | Bis zu zwei Wiederholungen von `aspire deploy` | Aspire provisioniert pro App mit Datenbankzugriff (derzeit `api`, `auth`, `product-import`) parallel ein eigenes Postgres-Admin-Modul, Flexible Server lehnt das mitunter mit `ServerIsBusy` ab. Eine Wiederholung nutzt den Deploy-Stand auf dem Runner und wiederholt nur gescheiterte Module. |
+| Image-Tag aus Run-Nummer und Commit-SHA | Aspires Tag `aspire-deploy-<Zeitstempel>` lässt sich keinem CI-Lauf zuordnen. Jeder eigene Push-Callback ersetzt ihn durch `latest`, deshalb registriert der AppHost den Tag nur, wenn er gesetzt ist. Re-runs und die Wiederholungen von `aspire deploy` pushen denselben Tag erneut, für denselben Commit unschädlich. |
 | `shell: bash` am Step „Deploy“ | Ohne startet der Runner `bash -e` ohne `-o pipefail`, der Step meldete dann ein gescheitertes `git ls-remote` als „Skipped“ und endete grün. |
 | `~/.aspire/deployments` nie cachen oder hochladen | Enthält Subscription und Ressourcen-IDs. |
 | Rollenzuweisungen und Resource Provider erst nach Vorbereitung in Azure | Sonst scheitert der Deploy. Application Insights braucht `Microsoft.Insights`, ein Mensch registriert ihn vor dem ersten Deploy. |
