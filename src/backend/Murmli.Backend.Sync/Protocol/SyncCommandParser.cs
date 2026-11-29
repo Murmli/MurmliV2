@@ -83,6 +83,7 @@ internal sealed class SyncCommandParser(SyncDataTypeRegistry registry)
         if (
             hasUnknownMember
             || !listedTypes.Contains(dataType)
+            || dataType.IsWrittenOnlyByServer
             || (dataType.UsesScopeIdAsRecordId ? claimedRecordId != claimedScopeId : claimedRecordId == claimedScopeId)
             || (dataType.IsScopeSingleton && commandKind == SyncCommandKind.Delete)
             || !TryParseFields(members, commandKind, dataType, out var changes)

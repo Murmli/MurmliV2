@@ -19,6 +19,8 @@ public abstract class SyncDataType
 
     public bool IsScopeSingleton => Definition.IsScopeSingleton;
 
+    public bool IsWrittenOnlyByServer => Definition.IsWrittenOnlyByServer;
+
     internal bool UsesScopeIdAsRecordId => IsScopeRoot || IsScopeSingleton;
 
     public virtual SyncMemberRole MinimumRole(SyncCommandKind kind) => SyncMemberRole.Member;
@@ -94,7 +96,19 @@ public abstract class SyncDataType<TRecord> : SyncDataType
             );
         }
 
-        if (Layout.Groups.Count == 0)
+        if (Definition.IsWrittenOnlyByServer)
+        {
+            if (Layout.Groups.Count > 0 || Layout.CreateOnlyFields.Count > 0)
+            {
+                errors.Add($"The data type {DisplayName} is written only by the server, so it must not declare Field, Group or CreateOnly.");
+            }
+
+            if (Layout.ServerFields.Count == 0)
+            {
+                errors.Add($"The data type {DisplayName} is written only by the server, so it must declare at least one ServerField.");
+            }
+        }
+        else if (Layout.Groups.Count == 0)
         {
             errors.Add($"The data type {DisplayName} declares no field group.");
         }

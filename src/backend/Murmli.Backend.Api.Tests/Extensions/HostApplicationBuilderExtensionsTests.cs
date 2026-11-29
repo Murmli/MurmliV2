@@ -108,6 +108,14 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
         "createRoleBelowSetFieldsRole",
         "The data type 'lowerCreateRoleCard' (LowerCreateRoleCardType) requires the role 'member' for create, which does not satisfy the role 'owner' for setFields"
     )]
+    [InlineData(
+        "serverWrittenTypeWithFieldGroup",
+        "The data type 'groupedServerWrittenPreference' (GroupedServerWrittenPreferenceType) is written only by the server, so it must not declare Field, Group or CreateOnly."
+    )]
+    [InlineData(
+        "serverWrittenTypeWithoutServerField",
+        "The data type 'fieldlessServerWrittenPreference' (FieldlessServerWrittenPreferenceType) is written only by the server, so it must declare at least one ServerField."
+    )]
     public async Task AddApi_SyncDataTypeRegistrationBroken_FailsOptionsValidation(string scenario, string expectedError)
     {
         var builder = CreateSyncTestApiBuilder(BrokenConfigurationOf(scenario));
@@ -248,6 +256,12 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
                 break;
             case "createRoleBelowSetFieldsRole":
                 builder.Services.AddSyncDataType<TestBoardType>().AddSyncDataType<LowerCreateRoleCardType>();
+                break;
+            case "serverWrittenTypeWithFieldGroup":
+                builder.Services.AddSyncDataType<GroupedServerWrittenPreferenceType>();
+                break;
+            case "serverWrittenTypeWithoutServerField":
+                builder.Services.AddSyncDataType<FieldlessServerWrittenPreferenceType>();
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(scenario), scenario, "The scenario names no broken registration.");

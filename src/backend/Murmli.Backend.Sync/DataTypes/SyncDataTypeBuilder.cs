@@ -14,7 +14,7 @@ public sealed class SyncDataTypeBuilder<TRecord>
 
     private readonly List<SyncField<TRecord>> serverFields = [];
 
-    private SyncDataTypeDefinition definition = new("", "", 0, null, false);
+    private SyncDataTypeDefinition definition = new("", "", 0, null, false, false);
 
     internal SyncDataTypeBuilder() { }
 
@@ -39,6 +39,12 @@ public sealed class SyncDataTypeBuilder<TRecord>
     public SyncDataTypeBuilder<TRecord> MaximumRecordsPerScope(int maximum)
     {
         definition = definition with { MaximumRecordsPerScope = maximum };
+        return this;
+    }
+
+    public SyncDataTypeBuilder<TRecord> WrittenOnlyByServer()
+    {
+        definition = definition with { IsWrittenOnlyByServer = true };
         return this;
     }
 
