@@ -25,7 +25,11 @@ internal static class TestNoteQueries
             context
                 .Set<ProcessedSyncCommand>()
                 .AsNoTracking()
-                .Where(command => command.AccountId == accountId && command.DataType != SyncTestDevice.ShoppingListDataType)
+                .Where(command =>
+                    command.AccountId == accountId
+                    && command.DataType != SyncTestDevice.ShoppingListDataType
+                    && command.DataType != SyncTestDevice.AccountProfileDataType
+                )
                 .ToListAsync(TestContext.Current.CancellationToken)
         );
 }

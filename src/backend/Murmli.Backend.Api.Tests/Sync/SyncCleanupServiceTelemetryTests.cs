@@ -54,7 +54,7 @@ public class SyncCleanupServiceTelemetryTests(PostgresFixture postgres)
             new Dictionary<string, long>
             {
                 ["tombstones"] = 1,
-                ["processed_commands"] = 3,
+                ["processed_commands"] = 4,
                 ["stale_account_deletions"] = 0,
                 ["checked_shopping_list_items"] = 0,
                 ["test_throwing"] = 0,
@@ -156,7 +156,7 @@ public class SyncCleanupServiceTelemetryTests(PostgresFixture postgres)
             new Dictionary<string, long>
             {
                 ["tombstones"] = 1,
-                ["processed_commands"] = 3,
+                ["processed_commands"] = 4,
                 ["stale_account_deletions"] = 0,
                 ["checked_shopping_list_items"] = 0,
                 ["test_disturbed"] = 0,

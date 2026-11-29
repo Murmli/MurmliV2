@@ -224,7 +224,7 @@ public class UserTelemetryMiddlewareTests(PostgresFixture postgres) : IClassFixt
     }
 
     [Fact]
-    public async Task InvokeAsync_AccountWithoutDisplayName_AssignsNameAndUpdatesEntries()
+    public async Task InvokeAsync_AccountWithoutDisplayName_AssignsNameAndUpdatesProfileAndEntries()
     {
         await using var api = await StartApiAsync();
         var now = api.TimeProvider.GetUtcNow();
@@ -238,6 +238,8 @@ public class UserTelemetryMiddlewareTests(PostgresFixture postgres) : IClassFixt
         var memberId = await administration.InsertMemberEntryAsync(sharedListId, device.AccountId, now.AddMilliseconds(1));
         var sharedList = await SharedScopeQueries.ReadScopeAsync(api, sharedListId);
         Assert.NotNull(sharedList);
+        var personalScope = await SharedScopeQueries.ReadScopeAsync(api, device.PersonalScopeId);
+        Assert.NotNull(personalScope);
         await administration.ClearDisplayNameAsync(device.AccountId);
 
         await SendAsync(api, HttpMethod.Get, ProductSearchPath, TestTokens.Create(AuthUserId), HttpStatusCode.OK);
@@ -245,6 +247,11 @@ public class UserTelemetryMiddlewareTests(PostgresFixture postgres) : IClassFixt
         var user = await api.GetUserAsync(AuthUserId);
         Assert.Matches(@"\AMurmli [1-9][0-9]{3}\z", user.DisplayName);
         Assert.False(user.DisplayNameConfirmed);
+        Assert.Equal(personalScope.Version + 1, (await SharedScopeQueries.ReadScopeAsync(api, device.PersonalScopeId))?.Version);
+        var profile = Assert.Single(
+            Assert.Single((await device.OtherDevice().SyncAsync([SyncTestDevice.AccountProfileDataType], [])).Scopes).Records
+        );
+        Assert.Equal($$"""{"displayName":"{{user.DisplayName}}","displayNameConfirmed":false}""", profile.Fields.GetRawText());
         Assert.Equal(user.DisplayName, Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, ownListId)).Name);
         Assert.Equal(sharedList.Version + 1, (await SharedScopeQueries.ReadScopeAsync(api, sharedListId))?.Version);
         Assert.Contains(

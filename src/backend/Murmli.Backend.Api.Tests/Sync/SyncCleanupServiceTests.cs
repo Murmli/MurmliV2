@@ -58,14 +58,14 @@ public class SyncCleanupServiceTests(PostgresFixture postgres) : IClassFixture<P
             new[] { withinMargin.CreateId, withinMargin.DeleteId, young.CreateId, young.DeleteId }.Order(),
             (await TestNoteQueries.ReadProcessedCommandsAsync(api, device.AccountId)).Select(command => command.CommandId).Order()
         );
-        Assert.Equal(4, (await SharedScopeQueries.ReadScopeAsync(api, device.PersonalScopeId))!.TombstoneFloor);
+        Assert.Equal(5, (await SharedScopeQueries.ReadScopeAsync(api, device.PersonalScopeId))!.TombstoneFloor);
         await AssertLeaseReleasedAsync(api);
         var completed = Assert.Single(logRecords, logRecord => logRecord.EventId.Name == CompletedEvent);
         Assert.Equal(LogLevel.Information, completed.LogLevel);
         var attributes = completed.Attributes!.ToDictionary();
         Assert.Equal(2, attributes["RemovedTombstoneCount"]);
-        // Includes the create of the first list from the sign-in
-        Assert.Equal(3, attributes["RemovedProcessedCommandCount"]);
+        // Includes the creates of the first list and the account profile from the sign-in
+        Assert.Equal(4, attributes["RemovedProcessedCommandCount"]);
         Assert.Equal(0, attributes["RemovedRecordCount"]);
         Assert.IsType<long>(attributes["DurationMilliseconds"]);
         Assert.DoesNotContain(logRecords, logRecord => logRecord.EventId.Name is SkippedEvent or FailedEvent);
@@ -83,7 +83,7 @@ public class SyncCleanupServiceTests(PostgresFixture postgres) : IClassFixture<P
         await RunCleanupAsync(api);
 
         Assert.Equal([youngerNoteId], (await ReadTombstonesAsync(api)).Select(tombstone => tombstone.RecordId));
-        Assert.Equal(4, (await SharedScopeQueries.ReadScopeAsync(api, device.PersonalScopeId))!.TombstoneFloor);
+        Assert.Equal(5, (await SharedScopeQueries.ReadScopeAsync(api, device.PersonalScopeId))!.TombstoneFloor);
     }
 
     [Fact]
@@ -100,7 +100,7 @@ public class SyncCleanupServiceTests(PostgresFixture postgres) : IClassFixture<P
         await RunCleanupAsync(api);
 
         Assert.Empty(await ReadTombstonesAsync(api));
-        Assert.Equal(4, (await SharedScopeQueries.ReadScopeAsync(api, device.PersonalScopeId))!.TombstoneFloor);
+        Assert.Equal(5, (await SharedScopeQueries.ReadScopeAsync(api, device.PersonalScopeId))!.TombstoneFloor);
     }
 
     [Fact]
@@ -230,9 +230,9 @@ public class SyncCleanupServiceTests(PostgresFixture postgres) : IClassFixture<P
         }
 
         Assert.Equal(new SyncCommandResult(SyncTestCommands.GetId(create), expectedStatus, expectedReason), Assert.Single((await resend).Results));
-        // Includes the create of the first list from the sign-in
+        // Includes the creates of the first list and the account profile from the sign-in
         Assert.Equal(
-            2,
+            3,
             Assert.Single(logRecords, logRecord => logRecord.EventId.Name == CompletedEvent).Attributes!.ToDictionary()["RemovedProcessedCommandCount"]
         );
     }
@@ -356,7 +356,7 @@ public class SyncCleanupServiceTests(PostgresFixture postgres) : IClassFixture<P
         await firstRun;
 
         Assert.Empty(await ReadTombstonesAsync(firstApi));
-        Assert.Equal(2, (await SharedScopeQueries.ReadScopeAsync(firstApi, device.PersonalScopeId))!.TombstoneFloor);
+        Assert.Equal(3, (await SharedScopeQueries.ReadScopeAsync(firstApi, device.PersonalScopeId))!.TombstoneFloor);
         await AssertLeaseReleasedAsync(firstApi);
         Assert.Equal([SkippedEvent], secondLogRecords.Select(logRecord => logRecord.EventId.Name).Where(IsCleanupEvent));
         Assert.Equal([CompletedEvent], firstLogRecords.Select(logRecord => logRecord.EventId.Name).Where(IsCleanupEvent));

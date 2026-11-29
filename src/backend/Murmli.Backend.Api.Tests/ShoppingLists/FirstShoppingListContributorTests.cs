@@ -33,7 +33,7 @@ public class FirstShoppingListContributorTests(SyncApiFixture fixture) : IClassF
                 context
                     .Set<ProcessedSyncCommand>()
                     .AsNoTracking()
-                    .Where(command => command.AccountId == device.AccountId)
+                    .Where(command => command.AccountId == device.AccountId && command.DataType == SyncTestDevice.ShoppingListDataType)
                     .ToListAsync(TestContext.Current.CancellationToken)
             )
         );

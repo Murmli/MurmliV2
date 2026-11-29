@@ -9,6 +9,7 @@ using Murmli.Backend.Data.Identity;
 using Murmli.Backend.Data.Sync;
 using Murmli.Backend.Sync.Configuration;
 using Murmli.Backend.Sync.Extensions;
+using Murmli.Backend.Sync.Processing;
 using Murmli.Backend.Sync.Writing;
 using Npgsql;
 
@@ -18,6 +19,7 @@ public sealed partial class SyncAccountLifecycle(
     MurmliDbContext context,
     SyncServerWriter writer,
     IEnumerable<ISyncAccountBootstrapContributor> bootstrapContributors,
+    ISyncAccountNameContributor nameContributor,
     TimeProvider timeProvider,
     IOptions<SyncOptions> options,
     ILogger<SyncAccountLifecycle> logger
@@ -143,6 +145,7 @@ public sealed partial class SyncAccountLifecycle(
                 await writer.WriteInCurrentTransactionAsync(command, cancellationToken);
             }
 
+            await WriteAccountProfileAsync(accountId, personalScopeId, cancellationToken);
             return SyncBootstrapResult.Created;
         }
 
@@ -178,12 +181,41 @@ public sealed partial class SyncAccountLifecycle(
     {
         context.PrepareSyncUnitAttempt();
         await SetLockTimeoutAsync(cancellationToken);
-        await context.LockPersonalScopeAsync(accountId, cancellationToken);
+        var personalScope = await context.LockPersonalScopeAsync(accountId, cancellationToken);
         // The condition lets only the first of concurrent calls write
         var updated = await context
             .Users.Where(user => user.Id == accountId && user.DisplayName == null && user.DeletionStartedAt == null)
             .ExecuteUpdateAsync(setters => setters.SetProperty(user => user.DisplayName, displayName), cancellationToken);
-        return updated == 1;
+        if (updated == 0)
+        {
+            return false;
+        }
+
+        if (
+            personalScope is not null
+            && (await WriteAccountProfileAsync(accountId, personalScope.Id, cancellationToken))?.Status != SyncResultStatus.Applied
+        )
+        {
+            throw new InvalidOperationException("The account profile command was not applied.");
+        }
+
+        return true;
+    }
+
+    private async Task<SyncCommandOutcome?> WriteAccountProfileAsync(Guid accountId, Guid personalScopeId, CancellationToken cancellationToken)
+    {
+        var account = await context
+            .Users.Where(user => user.Id == accountId)
+            .Select(user => new { user.DisplayName, user.DisplayNameConfirmedAt })
+            .SingleAsync(cancellationToken);
+        return account.DisplayName is null
+            ? null
+            : await writer.WriteInCurrentTransactionAsync(
+                nameContributor.CreateCommand(
+                    new SyncAccountName(accountId, personalScopeId, account.DisplayName, account.DisplayNameConfirmedAt is not null)
+                ),
+                cancellationToken
+            );
     }
 
     private async Task PropagateDisplayNameAsync(Guid accountId, CancellationToken cancellationToken)

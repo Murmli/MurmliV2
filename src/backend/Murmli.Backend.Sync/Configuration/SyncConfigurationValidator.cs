@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Murmli.Backend.Data;
 using Murmli.Backend.Data.Sync;
+using Murmli.Backend.Sync.Accounts;
 using Murmli.Backend.Sync.DataTypes;
 
 namespace Murmli.Backend.Sync.Configuration;
@@ -31,6 +32,14 @@ internal sealed class SyncConfigurationValidator(IEnumerable<SyncDataType> dataT
         }
 
         ValidateScopeRoots(definitions, errors);
+        var nameContributorCount = scope.ServiceProvider.GetServices<ISyncAccountNameContributor>().Count();
+        if (nameContributorCount != 1)
+        {
+            errors.Add(
+                $"Exactly one {nameof(ISyncAccountNameContributor)} must be registered with AddSyncAccountNameContributor, but {nameContributorCount} are."
+            );
+        }
+
         foreach (var (dataTypeName, dataTypeOptions) in options.DataTypes)
         {
             if (!dataTypeNames.Contains(dataTypeName))

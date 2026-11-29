@@ -23,6 +23,41 @@ namespace Murmli.Backend.Data.Migrations
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "pg_trgm");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Murmli.Backend.Data.Accounts.AccountProfile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("display_name");
+
+                    b.Property<bool>("DisplayNameConfirmed")
+                        .HasColumnType("boolean")
+                        .HasColumnName("display_name_confirmed");
+
+                    b.Property<Guid>("ScopeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scope_id");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_profiles");
+
+                    b.HasIndex("ScopeId", "Version")
+                        .HasDatabaseName("ix_profiles_scope_id_version");
+
+                    b.ToTable("profiles", "accounts", t =>
+                        {
+                            t.HasCheckConstraint("ck_profiles_scope_id", "scope_id = id");
+                        });
+                });
+
             modelBuilder.Entity("Murmli.Backend.Data.Accounts.AccountSettings", b =>
                 {
                     b.Property<Guid>("Id")
@@ -690,6 +725,16 @@ namespace Murmli.Backend.Data.Migrations
                         .HasDatabaseName("ix_tombstones_scope_id_version");
 
                     b.ToTable("tombstones", "sync");
+                });
+
+            modelBuilder.Entity("Murmli.Backend.Data.Accounts.AccountProfile", b =>
+                {
+                    b.HasOne("Murmli.Backend.Data.Sync.SyncScope", null)
+                        .WithMany()
+                        .HasForeignKey("ScopeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_profiles_scopes_scope_id");
                 });
 
             modelBuilder.Entity("Murmli.Backend.Data.Accounts.AccountSettings", b =>

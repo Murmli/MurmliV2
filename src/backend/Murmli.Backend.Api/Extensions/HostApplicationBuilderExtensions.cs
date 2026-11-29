@@ -70,8 +70,10 @@ public static class HostApplicationBuilderExtensions
             .Services.AddSyncDataType<ShoppingListType>()
             .AddSyncDataType<ShoppingListItemType>()
             .AddSyncDataType<ShoppingCategoryOrderType>()
-            .AddSyncDataType<AccountSettingsType>();
+            .AddSyncDataType<AccountSettingsType>()
+            .AddSyncDataType<AccountProfileType>();
         builder.Services.AddSyncAccountBootstrapContributor<FirstShoppingListContributor>();
+        builder.Services.AddSyncAccountNameContributor<AccountProfileNameContributor>();
         builder
             .Services.AddOptions<ShoppingListOptions>()
             .BindConfiguration(ShoppingListOptions.SectionName)

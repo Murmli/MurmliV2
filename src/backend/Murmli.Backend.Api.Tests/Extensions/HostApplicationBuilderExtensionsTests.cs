@@ -5,12 +5,14 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Murmli.Backend.Api.Extensions;
 using Murmli.Backend.Api.Tests.Infrastructure;
 using Murmli.Backend.Api.Tests.Infrastructure.TestDataTypes;
 using Murmli.Backend.Data;
+using Murmli.Backend.Sync.Accounts;
 using Murmli.Backend.Sync.Configuration;
 using Murmli.Backend.Sync.Extensions;
 
@@ -115,6 +117,14 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
     [InlineData(
         "serverWrittenTypeWithoutServerField",
         "The data type 'fieldlessServerWrittenPreference' (FieldlessServerWrittenPreferenceType) is written only by the server, so it must declare at least one ServerField."
+    )]
+    [InlineData(
+        "withoutAccountNameContributor",
+        "Exactly one ISyncAccountNameContributor must be registered with AddSyncAccountNameContributor, but 0 are."
+    )]
+    [InlineData(
+        "twoAccountNameContributors",
+        "Exactly one ISyncAccountNameContributor must be registered with AddSyncAccountNameContributor, but 2 are."
     )]
     public async Task AddApi_SyncDataTypeRegistrationBroken_FailsOptionsValidation(string scenario, string expectedError)
     {
@@ -262,6 +272,12 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
                 break;
             case "serverWrittenTypeWithoutServerField":
                 builder.Services.AddSyncDataType<FieldlessServerWrittenPreferenceType>();
+                break;
+            case "withoutAccountNameContributor":
+                builder.Services.RemoveAll<ISyncAccountNameContributor>();
+                break;
+            case "twoAccountNameContributors":
+                builder.Services.AddSyncAccountNameContributor<SecondAccountNameContributor>();
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(scenario), scenario, "The scenario names no broken registration.");

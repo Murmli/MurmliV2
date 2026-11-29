@@ -665,8 +665,8 @@ public class SyncEndpointsTelemetryTests(PostgresFixture postgres)
         DatabaseAdministration administration
     )
     {
-        var versionZeroToken = device.Token!;
-        var (identity, tokenScopes) = SyncTokenFormat.Decode(versionZeroToken);
+        var firstSyncToken = device.Token!;
+        var (identity, tokenScopes) = SyncTokenFormat.Decode(firstSyncToken);
         var personalScope = Assert.Single(tokenScopes);
         var now = api.TimeProvider.GetUtcNow();
         var boardId = Guid.NewGuid();
@@ -679,15 +679,15 @@ public class SyncEndpointsTelemetryTests(PostgresFixture postgres)
                 return ("%%%", noteTypes, []);
             case "rotatedIdentity":
                 await administration.RotateDatabaseIdentityAsync();
-                return (versionZeroToken, noteTypes, []);
+                return (firstSyncToken, noteTypes, []);
             case "unknownScope":
                 return (SyncTokenFormat.Encode(identity, [(Guid.NewGuid(), 0, 0)]), noteTypes, []);
             case "otherEpoch":
                 return (SyncTokenFormat.Encode(identity, [personalScope with { Epoch = personalScope.Epoch + 1 }]), noteTypes, []);
             case "belowTombstoneFloor":
                 await device.ApplyOnOtherDeviceAsync(device.CreateNote(Guid.NewGuid(), now, "note"));
-                await administration.RaiseTombstoneFloorAsync(device.PersonalScopeId, 1);
-                return (versionZeroToken, noteTypes, []);
+                await administration.RaiseTombstoneFloorAsync(device.PersonalScopeId, personalScope.Version + 1);
+                return (firstSyncToken, noteTypes, []);
             case "aboveServerVersion":
                 return (SyncTokenFormat.Encode(identity, [personalScope with { Version = 99 }]), noteTypes, []);
             case "tooManyDeletions":
@@ -696,7 +696,7 @@ public class SyncEndpointsTelemetryTests(PostgresFixture postgres)
                     await device.ApplyOnOtherDeviceAsync(device.CreateNote(noteId, now, "note"), device.DeleteNote(noteId, now));
                 }
 
-                return (versionZeroToken, noteTypes, []);
+                return (firstSyncToken, noteTypes, []);
             case "rootDeleteNotApplied":
                 await device.ApplyAllAsync(device.CreateBoard(boardId, now, "board"));
                 return (device.Token, SyncTestDevice.AllDataTypes, [device.DeleteBoard(boardId, now.AddDays(1))]);
@@ -707,10 +707,10 @@ public class SyncEndpointsTelemetryTests(PostgresFixture postgres)
                 {
                     var creation = await device.OtherDevice().SyncAllAsync(device.CreateBoard(boardId, now, "board"));
                     Assert.Equal("applied", Assert.Single(creation.Results).Status);
-                    return (versionZeroToken, SyncTestDevice.AllDataTypes, [device.DeleteBoard(boardId, now.AddDays(1))]);
+                    return (firstSyncToken, SyncTestDevice.AllDataTypes, [device.DeleteBoard(boardId, now.AddDays(1))]);
                 }
             case "unchanged":
-                return (versionZeroToken, noteTypes, []);
+                return (firstSyncToken, noteTypes, []);
             default:
                 throw new ArgumentOutOfRangeException(nameof(condition), condition, "The theory has no full-state condition with this name.");
         }

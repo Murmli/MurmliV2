@@ -200,7 +200,7 @@ public class SyncEndpointsChangeTests(SyncApiFixture fixture) : IClassFixture<Sy
     )
     {
         var device = await SyncTestDevice.SignInAsync(fixture.Api);
-        var versionZeroToken = device.Token;
+        var firstSyncToken = device.Token;
         var now = fixture.Api.TimeProvider.GetUtcNow();
         var noteId = Guid.NewGuid();
         var otherNoteId = Guid.NewGuid();
@@ -216,14 +216,14 @@ public class SyncEndpointsChangeTests(SyncApiFixture fixture) : IClassFixture<Sy
                 await administration.RotateDatabaseIdentityAsync();
                 break;
             case "belowTombstoneFloor":
-                await administration.RaiseTombstoneFloorAsync(personalScope.ScopeId, 1);
+                await administration.RaiseTombstoneFloorAsync(personalScope.ScopeId, personalScope.Version);
                 break;
             case "changedByOtherDevice":
                 await device.ApplyOnOtherDeviceAsync(device.CreateNote(otherNoteId, now, "b"), device.DeleteNote(noteId, now));
                 break;
             case "tombstoneFloorAtTokenVersion":
                 await device.ApplyOnOtherDeviceAsync(device.CreateNote(otherNoteId, now, "b"));
-                await administration.RaiseTombstoneFloorAsync(personalScope.ScopeId, 1);
+                await administration.RaiseTombstoneFloorAsync(personalScope.ScopeId, personalScope.Version);
                 break;
         }
 
@@ -251,7 +251,7 @@ public class SyncEndpointsChangeTests(SyncApiFixture fixture) : IClassFixture<Sy
                 [],
                 []
             ),
-            "belowTombstoneFloor" => (versionZeroToken, [noteId], [], []),
+            "belowTombstoneFloor" => (firstSyncToken, [noteId], [], []),
             "aboveServerVersion" => (SyncTokenFormat.Encode(databaseIdentity, [personalScope with { Version = 99 }]), [noteId], [], []),
             "changedByOtherDevice" => (currentToken, [otherNoteId], [noteId], []),
             "tombstoneFloorAtTokenVersion" => (currentToken, [otherNoteId], [], []),
@@ -286,7 +286,7 @@ public class SyncEndpointsChangeTests(SyncApiFixture fixture) : IClassFixture<Sy
         await writer.SyncAsync(writer.DeleteNote(deletedNoteId, now));
         api.TimeProvider.Advance(PastRetention);
         await api.Services.GetRequiredService<SyncCleanupRunner>().RunAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(3, (await SharedScopeQueries.ReadScopeAsync(api, writer.PersonalScopeId))!.TombstoneFloor);
+        Assert.Equal(4, (await SharedScopeQueries.ReadScopeAsync(api, writer.PersonalScopeId))!.TombstoneFloor);
 
         var response = await reader.SyncAsync();
 
@@ -316,7 +316,7 @@ public class SyncEndpointsChangeTests(SyncApiFixture fixture) : IClassFixture<Sy
         api.TimeProvider.Advance(PastRetention);
         await writer.SyncAsync(writer.DeleteNote(laterDeletedNoteId, api.TimeProvider.GetUtcNow()));
         await api.Services.GetRequiredService<SyncCleanupRunner>().RunAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(3, (await SharedScopeQueries.ReadScopeAsync(api, writer.PersonalScopeId))!.TombstoneFloor);
+        Assert.Equal(4, (await SharedScopeQueries.ReadScopeAsync(api, writer.PersonalScopeId))!.TombstoneFloor);
 
         var response = await reader.SyncAsync();
 

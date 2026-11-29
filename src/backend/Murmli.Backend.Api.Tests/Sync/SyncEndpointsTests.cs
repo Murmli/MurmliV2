@@ -50,7 +50,7 @@ public class SyncEndpointsTests(SyncApiFixture fixture) : IClassFixture<SyncApiF
         var databaseIdentity = await new DatabaseAdministration(fixture.ConnectionString).ReadDatabaseIdentityAsync();
         var token = SyncTokenFormat.Decode(syncResponse.Token);
         Assert.Equal(databaseIdentity, token.DatabaseIdentity);
-        Assert.Equal((block.ScopeId, scope.Epoch, 0L), Assert.Single(token.Scopes));
+        Assert.Equal((block.ScopeId, scope.Epoch, 1L), Assert.Single(token.Scopes));
         Assert.Equal(scope.Id, block.ScopeId);
     }
 

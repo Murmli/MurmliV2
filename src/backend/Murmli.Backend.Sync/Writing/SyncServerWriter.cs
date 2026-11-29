@@ -76,12 +76,12 @@ public sealed partial class SyncServerWriter
         }
     }
 
-    internal async Task WriteInCurrentTransactionAsync(SyncServerCommand command, CancellationToken cancellationToken = default)
+    internal async Task<SyncCommandOutcome> WriteInCurrentTransactionAsync(SyncServerCommand command, CancellationToken cancellationToken = default)
     {
         var input =
             CreateInput(command)
-            ?? throw new InvalidOperationException($"The bootstrap command for the data type {command.DataType} is invalid.");
-        await unit.RunInCurrentTransactionAsync(input, cancellationToken);
+            ?? throw new InvalidOperationException($"The server command for the data type {command.DataType} in the current transaction is invalid.");
+        return await unit.RunInCurrentTransactionAsync(input, cancellationToken);
     }
 
     private void RecordCommand(SyncServerCommand command, SyncResultStatus status, string? reasonOrCause) =>
