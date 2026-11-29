@@ -12,6 +12,8 @@ internal sealed class SyncDataTypeRegistry
 
     private readonly Dictionary<SyncDataType, int> maximumOwnedScopesPerAccount = [];
 
+    private readonly Dictionary<string, SyncDataType> rootsByScopeKind = new(StringComparer.Ordinal);
+
     private readonly Dictionary<string, int> deletionThresholds = new(StringComparer.Ordinal);
 
     public SyncDataTypeRegistry(IEnumerable<SyncDataType> dataTypes, IOptions<SyncOptions> options)
@@ -34,6 +36,7 @@ internal sealed class SyncDataTypeRegistry
                     dataType,
                     dataTypeOptions.GetValueOrDefault(dataType.Name)?.MaxOwnedScopesPerAccount ?? dataType.Definition.MaximumOwnedScopesPerAccount!.Value
                 );
+                rootsByScopeKind.Add(dataType.ScopeKind, dataType);
             }
         }
     }
@@ -41,6 +44,8 @@ internal sealed class SyncDataTypeRegistry
     public IReadOnlyList<SyncDataType> All { get; }
 
     public bool TryGet(string name, [NotNullWhen(true)] out SyncDataType? dataType) => dataTypesByName.TryGetValue(name, out dataType);
+
+    public bool TryGetRoot(string scopeKind, [NotNullWhen(true)] out SyncDataType? root) => rootsByScopeKind.TryGetValue(scopeKind, out root);
 
     public IReadOnlyList<SyncDataType> GetListed(IReadOnlyList<string> dataTypes)
     {

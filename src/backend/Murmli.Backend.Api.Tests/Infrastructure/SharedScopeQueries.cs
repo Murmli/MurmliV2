@@ -22,6 +22,16 @@ internal static class SharedScopeQueries
                 .ToListAsync(TestContext.Current.CancellationToken)
         );
 
+    public static Task<List<SyncInvitation>> ReadInvitationsAsync(ApiHost api, Guid scopeId) =>
+        api.QueryDatabaseAsync(context =>
+            context
+                .Set<SyncInvitation>()
+                .AsNoTracking()
+                .Where(invitation => invitation.ScopeId == scopeId)
+                .OrderBy(invitation => invitation.Id)
+                .ToListAsync(TestContext.Current.CancellationToken)
+        );
+
     public static Task<string?> ReadBoardTitleAsync(ApiHost api, Guid boardId) =>
         api.QueryDatabaseAsync(context =>
             context

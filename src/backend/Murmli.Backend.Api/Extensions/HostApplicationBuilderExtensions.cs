@@ -10,6 +10,7 @@ using Murmli.Backend.Api.AuthService;
 using Murmli.Backend.Api.Database;
 using Murmli.Backend.Api.Diagnostics;
 using Murmli.Backend.Api.Products;
+using Murmli.Backend.Api.Sharing;
 using Murmli.Backend.Api.ShoppingLists;
 using Murmli.Backend.Api.Sync;
 using Murmli.Backend.Api.Users;
@@ -80,6 +81,14 @@ public static class HostApplicationBuilderExtensions
             .ValidateDataAnnotations()
             .ValidateOnStart();
         builder.Services.AddSingleton<SyncRateLimiter>();
+        builder
+            .Services.AddOptions<SharingOptions>()
+            .BindConfiguration(SharingOptions.SectionName)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        builder.Services.AddSingleton<IValidateOptions<SharingOptions>, SharingOptionsValidator>();
+        builder.Services.AddSingleton<SharingRateLimiter>();
+        builder.Services.AddSingleton<InvitationLinks>();
         builder.Services.AddSingleton<ApiTelemetry>();
         builder.Services.AddHostedService<SyncCleanupService>();
         builder.Services.AddSyncCleanupContributor<StaleAccountDeletionContributor>();

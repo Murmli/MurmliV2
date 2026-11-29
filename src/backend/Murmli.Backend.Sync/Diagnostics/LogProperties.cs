@@ -24,6 +24,8 @@ internal static class LogProperties
 
     public const string ScopeId = "ScopeId";
 
+    public const string InvitationId = "InvitationId";
+
     public const string RecordId = "RecordId";
 
     public const string Reason = "Reason";

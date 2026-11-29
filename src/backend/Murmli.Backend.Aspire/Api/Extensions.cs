@@ -2,6 +2,7 @@ using Aspire.Hosting.Azure;
 using Aspire.Hosting.JavaScript;
 using Microsoft.Extensions.Configuration;
 using Murmli.Backend.Aspire.Auth;
+using Murmli.Backend.Aspire.Configuration;
 using Murmli.Backend.Aspire.ContainerImage;
 using Murmli.Backend.Aspire.CustomDomain;
 using Murmli.Backend.Aspire.Telemetry;
@@ -27,6 +28,7 @@ public static class Extensions
             .WithContainerImageTag()
             .WithAuth(auth, authServiceKey)
             .WithOpenApiDocument()
+            .WithInvitationLinks()
             .WithExternalHttpEndpoints()
             .WithHttpHealthCheck("/health")
             .WithCustomDomain()
@@ -50,4 +52,10 @@ public static class Extensions
 
         return resource;
     }
+
+    private static IResourceBuilder<ProjectResource> WithInvitationLinks(this IResourceBuilder<ProjectResource> resource) =>
+        resource.WithEnvironment(
+            "Sharing__InvitationLinkBaseAddress",
+            resource.ApplicationBuilder.GetRequiredConfigurationValue("Sharing:InvitationLinkBaseAddress")
+        );
 }

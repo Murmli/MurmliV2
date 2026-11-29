@@ -182,6 +182,13 @@ internal sealed class SyncTestDevice
         return await api.HttpClient.SendAsync(request, TestContext.Current.CancellationToken);
     }
 
+    public async Task<HttpResponseMessage> SendAuthorizedAsync(HttpMethod method, string path)
+    {
+        using var request = new HttpRequestMessage(method, path);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", TestTokens.Create(AuthUserId));
+        return await api.HttpClient.SendAsync(request, TestContext.Current.CancellationToken);
+    }
+
     public Task<HttpResponseMessage> SetDisplayNameAsync(string displayName) =>
         PutDisplayNameAsync(JsonContent.Create(new DisplayNameRequest(displayName)));
 

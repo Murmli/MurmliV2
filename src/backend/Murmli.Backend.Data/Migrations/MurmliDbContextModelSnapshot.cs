@@ -602,6 +602,45 @@ namespace Murmli.Backend.Data.Migrations
                     b.ToTable("processed_commands", "sync");
                 });
 
+            modelBuilder.Entity("Murmli.Backend.Data.Sync.SyncInvitation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_at");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<Guid>("ScopeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scope_id");
+
+                    b.Property<byte[]>("SecretHash")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("secret_hash");
+
+                    b.HasKey("Id")
+                        .HasName("pk_invitations");
+
+                    b.HasIndex("ExpiresAt")
+                        .HasDatabaseName("ix_invitations_expires_at");
+
+                    b.HasIndex("SecretHash")
+                        .IsUnique()
+                        .HasDatabaseName("ux_invitations_secret_hash");
+
+                    b.HasIndex("ScopeId", "ExpiresAt")
+                        .HasDatabaseName("ix_invitations_scope_id_expires_at");
+
+                    b.ToTable("invitations", "sync");
+                });
+
             modelBuilder.Entity("Murmli.Backend.Data.Sync.SyncMemberEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -797,6 +836,16 @@ namespace Murmli.Backend.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_processed_commands_users_account_id");
+                });
+
+            modelBuilder.Entity("Murmli.Backend.Data.Sync.SyncInvitation", b =>
+                {
+                    b.HasOne("Murmli.Backend.Data.Sync.SyncScope", null)
+                        .WithMany()
+                        .HasForeignKey("ScopeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_invitations_scopes_scope_id");
                 });
 
             modelBuilder.Entity("Murmli.Backend.Data.Sync.SyncMemberEntry", b =>

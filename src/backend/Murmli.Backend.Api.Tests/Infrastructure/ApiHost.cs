@@ -94,6 +94,9 @@ internal sealed class ApiHost : IAsyncDisposable
                 ["Sync:RateLimits:AccountRequestsPerMinute"] = "1000000",
                 ["Sync:RateLimits:AccountCommandsPerHour"] = "100000000",
                 ["Sync:MaxDisplayNameChangesPerDay"] = "1000",
+                ["Sharing:InvitationLinkBaseAddress"] = "https://invite.test",
+                ["Sharing:RateLimits:InvitationsPerHour"] = "1000000",
+                ["Sharing:RateLimits:OperationsPerMinute"] = "1000000",
             }
         );
         builder.Configuration.AddInMemoryCollection(additionalConfiguration);

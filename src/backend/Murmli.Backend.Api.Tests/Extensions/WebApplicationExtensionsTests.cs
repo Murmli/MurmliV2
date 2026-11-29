@@ -71,6 +71,26 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
     }
 
     [Fact]
+    public async Task UseApi_OpenApiEnabled_DescribesSharingEndpoints()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString, OpenApiEnabled);
+
+        using var document = await ReadDocumentAsync(api);
+
+        var paths = document.RootElement.GetProperty("paths");
+        var invitations = paths.GetProperty("/v1/scopes/{scopeId}/invitations");
+        AssertDescribedOperation(invitations.GetProperty("post"), ["200", "403", "404", "409", "410", "429", "503"]);
+        AssertDescribedOperation(invitations.GetProperty("get"), ["200", "403", "404", "410", "429", "503"]);
+        AssertDescribedOperation(
+            paths.GetProperty("/v1/scopes/{scopeId}/invitations/{invitationId}").GetProperty("delete"),
+            ["204", "403", "404", "410", "429", "503"]
+        );
+        var schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
+        Assert.True(schemas.TryGetProperty("CreatedInvitationResponse", out _));
+        Assert.True(schemas.TryGetProperty("InvitationListResponse", out _));
+    }
+
+    [Fact]
     public async Task UseApi_OpenApiEnabled_DescribesOnlyVersionedPaths()
     {
         await using var api = await ApiHost.StartAsync(connectionString, OpenApiEnabled);
@@ -165,6 +185,12 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
         var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>(TestContext.Current.CancellationToken);
         Assert.Equal(StatusCodes.Status500InternalServerError, Assert.IsType<ProblemDetails>(problem).Status);
+    }
+
+    private static void AssertDescribedOperation(JsonElement operation, string[] expectedResponses)
+    {
+        Assert.Contains("docs/api.md", operation.GetProperty("description").GetString());
+        Assert.Equal(expectedResponses, operation.GetProperty("responses").EnumerateObject().Select(response => response.Name).Order(StringComparer.Ordinal));
     }
 
     private static async Task<JsonDocument> ReadDocumentAsync(ApiHost api)

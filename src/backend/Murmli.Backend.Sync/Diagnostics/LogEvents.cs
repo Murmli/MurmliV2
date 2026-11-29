@@ -19,4 +19,6 @@ internal static class LogEvents
     public const int SyncCleanupFailed = 3007;
 
     public const int SyncCleanupStopped = 3008;
+
+    public const int SyncInvitationCreated = 3009;
 }

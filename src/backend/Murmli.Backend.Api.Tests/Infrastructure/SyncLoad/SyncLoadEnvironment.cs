@@ -324,6 +324,7 @@ public sealed class SyncLoadEnvironment : IAsyncLifetime
             ["Sync__RateLimits__DeviceRequestsPerMinute"] = "1000000",
             ["Sync__RateLimits__AccountRequestsPerMinute"] = "1000000",
             ["Sync__RateLimits__AccountCommandsPerHour"] = "100000000",
+            ["Sharing__InvitationLinkBaseAddress"] = "https://invite.test",
             ["Logging__Console__LogLevel__Default"] = "Warning",
         };
 

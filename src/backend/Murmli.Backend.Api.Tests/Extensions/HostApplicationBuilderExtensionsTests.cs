@@ -20,6 +20,9 @@ namespace Murmli.Backend.Api.Tests.Extensions;
 
 public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>
 {
+    private const string InvalidInvitationLinkBaseAddressError =
+        "Sharing:InvitationLinkBaseAddress must be an absolute https address with the path / and without query or fragment.";
+
     private readonly string connectionString = postgres.CreateDatabaseConnectionString();
 
     [Fact]
@@ -179,19 +182,45 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
                     ["ShoppingLists:CheckedItemRetention"] = "00:00:59",
                     ["AuthService:BaseAddress"] = "http://auth.test",
                     ["AuthService:Key"] = ApiHost.AuthServiceKey,
+                    ["Sharing:InvitationLinkBaseAddress"] = "https://invite.test",
                 }
             )
             .Build();
 
-        var exception = await Assert.ThrowsAsync<OptionsValidationException>(async () =>
-        {
-            foreach (var startupValidator in application.Services.GetServices<IAsyncStartupValidator>())
-            {
-                await startupValidator.ValidateAsync(TestContext.Current.CancellationToken);
-            }
-        });
+        var exception = await Assert.ThrowsAsync<OptionsValidationException>(() => ValidateOnStartAsync(application));
 
         Assert.Contains("CheckedItemRetention", exception.Message);
+    }
+
+    [Theory]
+    [InlineData(null, "InvitationLinkBaseAddress")]
+    [InlineData("http://invite.test", InvalidInvitationLinkBaseAddressError)]
+    [InlineData("https://invite.test/links", InvalidInvitationLinkBaseAddressError)]
+    [InlineData("https://invite.test/?source=app", InvalidInvitationLinkBaseAddressError)]
+    [InlineData("https://invite.test/#start", InvalidInvitationLinkBaseAddressError)]
+    public async Task AddApi_InvitationLinkBaseAddressInvalid_FailsStartupValidation(string? address, string expectedError)
+    {
+        await using var application = CreateApiBuilder(
+                new Dictionary<string, string?>
+                {
+                    ["AuthService:BaseAddress"] = "http://auth.test",
+                    ["AuthService:Key"] = ApiHost.AuthServiceKey,
+                    ["Sharing:InvitationLinkBaseAddress"] = address,
+                }
+            )
+            .Build();
+
+        var exception = await Assert.ThrowsAsync<OptionsValidationException>(() => ValidateOnStartAsync(application));
+
+        Assert.Contains(expectedError, exception.Message);
+    }
+
+    private static async Task ValidateOnStartAsync(WebApplication application)
+    {
+        foreach (var startupValidator in application.Services.GetServices<IAsyncStartupValidator>())
+        {
+            await startupValidator.ValidateAsync(TestContext.Current.CancellationToken);
+        }
     }
 
     private static WebApplicationBuilder CreateApiBuilder(IReadOnlyDictionary<string, string?>? configuration = null)

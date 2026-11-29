@@ -45,4 +45,7 @@ public sealed class SyncOptions
 
     [ValidateObjectMembers]
     public SyncRateLimitOptions RateLimits { get; set; } = new();
+
+    [ValidateObjectMembers]
+    public SyncMembershipOptions Membership { get; set; } = new();
 }

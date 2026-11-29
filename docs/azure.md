@@ -7,6 +7,7 @@ Betriebsdoku (Einrichtung, Deploy-Ablauf): [BackOffice, docs/03_Betrieb/Deployme
 - Umgebungen heißen `azure-<name>`, derzeit `azure-dev` in `rg-murmli-dev`.
 - Dev deployt nur `deploy-backend.yml` über das GitHub-Environment `development` (nur `main`): OIDC als Managed Identity mit Contributor und einem auf AcrPull beschränkten RBAC Administrator auf `rg-murmli-dev`.
 - `deploy-backend.yml` liest die Aspire-CLI-Version aus dem `Sdk`-Attribut des AppHost-csproj.
+- Die Basis der Einladungslinks ([api.md](api.md#teilen)) steht je Umgebung als `Sharing:InvitationLinkBaseAddress` in `appsettings.azure-<name>.json` (in Dev `https://dev.murmli.de`, lokal ebenso aus `appsettings.Development.json`), nie in `appsettings.json`. `WithInvitationLinks` (`Api/Extensions.cs`) reicht sie als `Sharing__InvitationLinkBaseAddress` an `api`; fehlt sie, bricht der AppHost ab (`GetRequiredConfigurationValue` in `Configuration/ConfigurationExtensions.cs`, wie bei `Apple:BundleIdentifier` und `Google:WebClientId`).
 - Die Images von `api`, `auth`, `product-import` und `website` tragen den Tag `<Run-Nummer>-<kurzer Commit-SHA>` (etwa `412-c631ea7`): `deploy-backend.yml` setzt `ContainerImage__Tag`, `WithContainerImageTag` (`ContainerImage/Extensions.cs`) übernimmt ihn. Beim Aufruf aus `ci.yml` ist es die Run-Nummer des CI-Laufs, beim manuellen Start die von „Deploy backend“. Ohne `ContainerImage:Tag`, also bei einem lokalen Deploy, bleibt Aspires Tag `aspire-deploy-<Zeitstempel>`.
 
 ## Secret-Parameter

@@ -79,6 +79,7 @@ requests
 | 3006 | `SyncCleanupSkipped` | Information | – | ein anderer Lauf hält die Lease |
 | 3007 | `SyncCleanupFailed` | Error mit Exception | – | ein Beitrag oder der ganze Lauf scheitert, sein Aufrufer bricht ihn ab oder die Lease lässt sich nicht freigeben (dann auch nach `SyncCleanupCompleted` oder `SyncCleanupStopped`; die Lease läuft nach `Sync:Cleanup:LeaseDuration` ab) |
 | 3008 | `SyncCleanupStopped` | Warning | `DurationMilliseconds`, `RemovedTombstoneCount`, `RemovedProcessedCommandCount`, `RemovedRecordCount`, `ReconciledMemberNameCount` | ein Aufräum-Lauf endet an seiner Zeitgrenze; den Rest erledigt der nächste Lauf |
+| 3009 | `SyncInvitationCreated` | Information | `InvitationId`, `ScopeId` | der Besitzer eines Bereichs erzeugt eine Einladung ([sync.md](sync.md#mitgliedschaft)); nie mit Geheimnis, Hash oder Link |
 
 Logs innerhalb einer Anfrage tragen `UserId` aus dem Scope der `UserTelemetryMiddleware`, der Kern setzt sie nie selbst; die Logs des Aufräum-Laufs sind ohne `UserId`, außer beim Abschließen hängengebliebener Kontolöschungen ([Konto-Id](#konto-id)). Übernommene Kommandos loggt der Server nicht einzeln, die Logs ergeben keinen Verlauf, wer wann was geändert hat ([#138](https://github.com/Murmli/MurmliV2/issues/138)).
 
@@ -86,7 +87,7 @@ Der Aufräum-Lauf öffnet den Span `sync cleanup run` (Quelle `Murmli.Backend.Sy
 
 Was die App zum Abgleich loggt und an Sentry meldet, steht in [sync.md](sync.md#telemetrie-der-app); über die Trace-ID ihres Logeintrags bzw. den Support-Code findet sich der Request in `requests`.
 
-Eigener Code schreibt nie Feldwerte, Anzeigenamen, das Token der Anmeldung, `sub`, das Token des Abgleichs oder Bodys in Logs, Span-Attribute, Metrik-Tags oder Meldungen von Exceptions; Ids von Bereichen, Datensätzen, Kommandos und Geräten nur in Logs und Span-Attribute. Inhalte erscheinen nur unter `Telemetry:RecordSensitiveData` in den EF-Core-Command-Logs ([Sensible Daten](#sensible-daten)).
+Eigener Code schreibt nie Feldwerte, Anzeigenamen, das Token der Anmeldung, `sub`, das Token des Abgleichs, Geheimnisse und Links von Einladungen oder Bodys in Logs, Span-Attribute, Metrik-Tags oder Meldungen von Exceptions; Ids von Bereichen, Datensätzen, Kommandos, Geräten und Einladungen nur in Logs und Span-Attribute. Das Geheimnis einer Einladung ist auch nie ein SQL-Parameter, der Kern bekommt nur seinen SHA-256 ([api.md](api.md#teilen)). Inhalte erscheinen nur unter `Telemetry:RecordSensitiveData` in den EF-Core-Command-Logs ([Sensible Daten](#sensible-daten)).
 
 ## Export
 
@@ -94,7 +95,7 @@ OTLP nur mit `OTEL_EXPORTER_OTLP_ENDPOINT` (setzt Aspire im Run-Mode), Azure Mon
 
 ## Sensible Daten
 
-`Telemetry:RecordSensitiveData` (Standard aus) schaltet LLM-Inhalte (`OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT`) und SQL-Parameterwerte in den EF-Core-Command-Logs (`EnableSensitiveDataLogging`) ein. An ist er nur lokal und in Azure Dev, wo es nur Testdaten gibt (`appsettings.Development.json` und `appsettings.azure-dev.json` des AppHost). Ausnahme für Dev ([#138](https://github.com/Murmli/MurmliV2/issues/138)): Der Sync-Kern schreibt Datensätze über EF Core, mit dem Schalter tragen die EF-Core-Command-Logs deshalb auch Inhalte abgeglichener Datensätze und Anzeigenamen als SQL-Parameterwerte, in Azure Dev bis in Application Insights. Eigener Code loggt nie Inhalte. Ohne den Schalter (Standard und jede andere Umgebung) loggt EF Core keine Parameterwerte, und Npgsql-Spans tragen nur das SQL mit Platzhaltern. `SyncEndpointsTelemetryTests` prüft beides über alle Vorgänge des Abgleichs samt dem Setzen des Anzeigenamens: Ohne den Schalter stehen Feldwerte, Anzeigenamen, `sub` und Tokens in keinem Log, keinem Span und keiner Metrik, mit ihm Feldwerte, Anzeigenamen und `sub` nur in Logs der Kategorie `Microsoft.EntityFrameworkCore.Database.Command`.
+`Telemetry:RecordSensitiveData` (Standard aus) schaltet LLM-Inhalte (`OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT`) und SQL-Parameterwerte in den EF-Core-Command-Logs (`EnableSensitiveDataLogging`) ein. An ist er nur lokal und in Azure Dev, wo es nur Testdaten gibt (`appsettings.Development.json` und `appsettings.azure-dev.json` des AppHost). Ausnahme für Dev ([#138](https://github.com/Murmli/MurmliV2/issues/138)): Der Sync-Kern schreibt Datensätze über EF Core, mit dem Schalter tragen die EF-Core-Command-Logs deshalb auch Inhalte abgeglichener Datensätze und Anzeigenamen als SQL-Parameterwerte, in Azure Dev bis in Application Insights. Eigener Code loggt nie Inhalte. Ohne den Schalter (Standard und jede andere Umgebung) loggt EF Core keine Parameterwerte, und Npgsql-Spans tragen nur das SQL mit Platzhaltern. `SyncEndpointsTelemetryTests` prüft beides über alle Vorgänge des Abgleichs samt dem Setzen des Anzeigenamens und dem Erzeugen einer Einladung: Ohne den Schalter stehen Feldwerte, Anzeigenamen, `sub`, Tokens und Geheimnis und Link der Einladung in keinem Log, keinem Span und keiner Metrik, mit ihm Feldwerte, Anzeigenamen und `sub` nur in Logs der Kategorie `Microsoft.EntityFrameworkCore.Database.Command`, Tokens, Geheimnis und Link weiter nirgends.
 
 ## `auth`
 

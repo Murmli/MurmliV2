@@ -19,4 +19,22 @@ public class ExtensionsTests
 
         Assert.DoesNotContain("OpenApi__Enabled", environment.Keys);
     }
+
+    [Fact]
+    public async Task AddApi_InvitationLinkBaseAddressSet_PassesItToApi()
+    {
+        var environment = await AppHostEnvironment.GetAsync("api", ["--Sharing:InvitationLinkBaseAddress=https://invite.example"]);
+
+        Assert.Equal("https://invite.example", environment["Sharing__InvitationLinkBaseAddress"]);
+    }
+
+    [Fact]
+    public async Task AddApi_InvitationLinkBaseAddressMissing_Throws()
+    {
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            AppHostEnvironment.GetAsync("api", ["--Sharing:InvitationLinkBaseAddress="])
+        );
+
+        Assert.Contains("Sharing:InvitationLinkBaseAddress", exception.Message);
+    }
 }

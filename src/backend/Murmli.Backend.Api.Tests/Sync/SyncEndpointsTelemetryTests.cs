@@ -750,6 +750,8 @@ public class SyncEndpointsTelemetryTests(PostgresFixture postgres)
             Assert.Equal(HttpStatusCode.OK, displayNameResponse.StatusCode);
         }
 
+        var invitationLink = (await owner.CreateValidInvitationAsync(boardId)).Link;
+
         await new DatabaseAdministration(connectionString).InsertMemberEntryAsync(boardId, member.AccountId, now, name: marker);
 
         using var memberHttpResponse = await member.SendAsync(
@@ -832,7 +834,7 @@ public class SyncEndpointsTelemetryTests(PostgresFixture postgres)
         return new RecordedTelemetry(
             marker,
             [marker, owner.AuthUserId, member.AuthUserId],
-            ["eyJhbGci", .. syncTokens.Distinct()],
+            ["eyJhbGci", invitationLink, invitationLink[(invitationLink.IndexOf('#') + 1)..], .. syncTokens.Distinct()],
             activities,
             logRecords,
             metricSnapshots

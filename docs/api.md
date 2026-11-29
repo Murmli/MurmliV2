@@ -21,6 +21,7 @@ Der Pfad trägt die Major-Version (`/v1/...`), weil alte App-Versionen aus den S
 - Eingeschaltet nur lokal und in Azure Dev (`OpenApi:Enabled`, vom AppHost als `OpenApi__Enabled` weitergereicht), dort ohne Anmeldung erreichbar. Sonst ist die Route nicht gemappt (401 bzw. 404 wie bei Pfaden ohne Version).
 - `/v1/sync` deklariert Anfrage, Antwort und Problem-Typen ausdrücklich (`Accepts`, `Produces`, `ProducesProblem`), weil der Endpunkt den Body selbst liest und ein eigenes `IResult` zurückgibt; Kommandos und `fields` sind darin freie Objekte, die Felder je Datentyp stehen in [sync.md](sync.md).
 - `PUT /v1/users/me/display-name` deklariert Antwort und Problem-Typen ausdrücklich (`Produces`, `ProducesProblem`), weil der Handler `IResult` zurückgibt und `ServiceUnavailableProblem` keine Metadaten trägt; den Body (`DisplayNameRequest`) beschreibt das Binding von Minimal API selbst.
+- Die Endpunkte des Teilens ([Teilen](#teilen)) deklarieren Antworten und Problem-Typen aus demselben Grund ausdrücklich, auch 429 und 503, deren `RateLimitedProblem` und `ServiceUnavailableProblem` keine Metadaten tragen.
 
 ## Produktsuche
 
@@ -48,7 +49,31 @@ Thekenartikel brauchen keine eigene Regel: Ihr Code wechselt mit jeder Packung u
 
 Nach dem Commit übernimmt der Kern den Namen in die aktiven Mitgliedseinträge des Kontos ([sync.md](sync.md#bereiche-und-mitglieder)), auch bei unverändertem Namen. Scheitert diese Übernahme an einer Störung der Datenbank, etwa an einer Sperre, bleibt der Name gesetzt und der Endpunkt antwortet mit 503; dieselbe Anfrage noch einmal holt die Übernahme nach, ohne als Änderung zu zählen. Der Handler gibt dem Kern `CancellationToken.None` mit, damit eine abgebrochene Verbindung die Übernahme nicht mittendrin beendet.
 
-Störungen der Datenbank (`IsDatabaseDisturbance()`, auch eine Sperre nach erschöpften Retries) fängt der Endpunktfilter `DatabaseDisturbanceFilter` (`Murmli.Backend.Api/Database`, per `AddEndpointFilter`): Er loggt `DatabaseUnavailable` (2003, Warning mit Exception und `UserId`) und antwortet mit `ServiceUnavailableProblem` wie die `UserTelemetryMiddleware` ([Pipeline](#pipeline)). Derzeit hat ihn nur dieser Endpunkt, `/v1/sync` behandelt Störungen selbst. Als Endpunktfilter, nicht als `IExceptionHandler`, lässt er `ExceptionHandlerOptions.SuppressDiagnosticsCallback` unberührt.
+Störungen der Datenbank (`IsDatabaseDisturbance()`, auch eine Sperre nach erschöpften Retries) fängt der Endpunktfilter `DatabaseDisturbanceFilter` (`Murmli.Backend.Api/Database`, per `AddEndpointFilter`): Er loggt `DatabaseUnavailable` (2003, Warning mit Exception und `UserId`) und antwortet mit `ServiceUnavailableProblem` wie die `UserTelemetryMiddleware` ([Pipeline](#pipeline)). Derzeit haben ihn dieser Endpunkt und die Endpunkte des Teilens ([Teilen](#teilen)), `/v1/sync` behandelt Störungen selbst. Als Endpunktfilter, nicht als `IExceptionHandler`, lässt er `ExceptionHandlerOptions.SuppressDiagnosticsCallback` unberührt.
+
+## Teilen
+
+Einladungen in geteilte Bereiche ([#143](https://github.com/Murmli/MurmliV2/issues/143)), die Regeln des Kerns stehen in [sync.md](sync.md#mitgliedschaft). Die Endpunkte liegen in `Murmli.Backend.Api/Sharing` (`SharingEndpoints`); Zeiten sind Unix-Millisekunden, Konto-IDs stehen in keiner Anfrage und keiner Antwort.
+
+| Methode und Pfad | Antwort | Rate-Limit |
+| --- | --- | --- |
+| `POST /v1/scopes/{scopeId}/invitations` | 200 `{"invitationId":"…","link":"https://dev.murmli.de/invite#<Geheimnis>","expiresAt":1764417600000}` | Einladungen |
+| `GET /v1/scopes/{scopeId}/invitations` | 200 `{"invitations":[{"invitationId":"…","expiresAt":1764417600000}],"serverTime":1764414000000}`: die gültigen Einladungen (weder widerrufen noch abgelaufen) nach ihrem Ablauf, `serverTime` ist die Uhr des Servers | übrige Vorgänge |
+| `DELETE /v1/scopes/{scopeId}/invitations/{invitationId}` | 204, auch für eine schon widerrufene, abgelaufene oder unbekannte Einladung | übrige Vorgänge |
+
+Jeder Handler prüft in dieser Reihenfolge:
+
+1. Konto aus dem `AccountFeature`: Fehlt es oder hat die Löschung des Kontos begonnen, 410 `account-gone`.
+2. Rate-Limit über `SharingRateLimiter`, sonst 429 `rate-limited`.
+3. Kern (`SyncMembership`); `SharingProblems.FromRejection` übersetzt seine Ablehnung: Gibt es den Bereich nicht, ist er persönlich oder hat das Konto dort keinen aktiven Mitgliedseintrag, 404 `scope-not-found` (so erfährt niemand außerhalb, ob es den Bereich gibt); ist das Konto Mitglied, aber nicht Besitzer, 403 `not-scope-owner`; hat der Bereich beim Erzeugen schon `Sync:Membership:MaxValidInvitationsPerScope` gültige Einladungen, 409 `invitation-limit-reached`.
+
+Eine ID im Pfad, die keine UUID ist, beantwortet das Binding von Minimal API mit 400 ohne Problem-Typ, bevor der Handler läuft.
+
+Für jede Einladung erzeugt `InvitationLinks` ein Geheimnis aus 32 zufälligen Bytes; der Kern bekommt und speichert nur dessen SHA-256. Der Link ist `https://<Host>/invite#<Geheimnis>` mit dem Host aus `Sharing:InvitationLinkBaseAddress` und dem Geheimnis als Base64url ohne Padding (43 Zeichen) im Fragment, das Clients nie an einen Server senden. Das Geheimnis steht nie in Pfad oder Query, in Logs, Span-Attributen, Metriken oder Meldungen von Exceptions und nie als SQL-Parameter. Den Link gibt es nur in der Antwort auf das Erzeugen, danach kann ihn auch der Server nicht mehr bilden. `Sharing:InvitationLinkBaseAddress` ist Pflicht und eine absolute `https`-Adresse mit dem Pfad `/`, ohne Query und Fragment (`SharingOptionsValidator`), sonst startet die API nicht; der AppHost reicht sie aus seiner Konfiguration weiter, lokal und in Dev `https://dev.murmli.de` ([azure.md](azure.md#umgebungen-und-deploy)).
+
+Die Rate-Limits hält `SharingRateLimiter` (Singleton in `Murmli.Backend.Api/Sharing`) wie `SyncRateLimiter` ([Abgleich](#abgleich)) in `PartitionedRateLimiter` mit festen Fenstern je Konto, Erlaubnisse nur per `AttemptAcquire` ohne Warteschlange: für das Erzeugen von Einladungen `Sharing:RateLimits:InvitationsPerHour` Erlaubnisse je Stunde (Standard 20), für die übrigen Endpunkte des Teilens `Sharing:RateLimits:OperationsPerMinute` je Minute (Standard 60), je 1 bis 1.000.000. `Retry-After` nennt die Zeit bis zum Ende des Fensters, bei Einladungen also bis zu einer Stunde. Die Tokens für Kommandos von `/v1/sync` verbrauchen sie nicht. Die Zähler liegen im Speicher der Instanz.
+
+Störungen der Datenbank beantwortet an allen Endpunkten des Teilens `DatabaseDisturbanceFilter` mit 503 ([Anzeigename](#anzeigename)).
 
 ## Abgleich
 
@@ -62,12 +87,15 @@ Fehler, auf die Clients eigens reagieren, sind Problem Details mit `type` `tag:m
 
 | Code | Status | Header | Quelle |
 | --- | --- | --- | --- |
-| `service-unavailable` | 503 | `Retry-After` | `UserTelemetryMiddleware`, wenn der Abruf der Konto-Id, das Schreiben des Tags der letzten Anfrage oder die Vergabe des Anzeigenamens an einer Störung der Datenbank scheitert ([Pipeline](#pipeline)); `/v1/sync`, wenn der Kern an einer Störung der Datenbank scheitert oder die Frist der Anfrage abläuft; `PUT /v1/users/me/display-name` über `DatabaseDisturbanceFilter` ([Anzeigename](#anzeigename)) |
-| `account-gone` | 410 | – | `/v1/sync` und `PUT /v1/users/me/display-name`: kein Konto zu `sub`, die Löschung des Kontos hat begonnen, oder das Konto wurde während der Anfrage gelöscht |
+| `service-unavailable` | 503 | `Retry-After` | `UserTelemetryMiddleware`, wenn der Abruf der Konto-Id, das Schreiben des Tags der letzten Anfrage oder die Vergabe des Anzeigenamens an einer Störung der Datenbank scheitert ([Pipeline](#pipeline)); `/v1/sync`, wenn der Kern an einer Störung der Datenbank scheitert oder die Frist der Anfrage abläuft; `PUT /v1/users/me/display-name` und die Endpunkte des Teilens über `DatabaseDisturbanceFilter` ([Anzeigename](#anzeigename)) |
+| `account-gone` | 410 | – | `/v1/sync`, `PUT /v1/users/me/display-name` und die Endpunkte des Teilens: kein Konto zu `sub`, die Löschung des Kontos hat begonnen, oder das Konto wurde während der Anfrage gelöscht |
+| `scope-not-found` | 404 | – | Endpunkte des Teilens: Bereich unbekannt, persönlich oder ohne aktiven Mitgliedseintrag des Kontos ([Teilen](#teilen)) |
+| `not-scope-owner` | 403 | – | Endpunkte des Teilens: Das Konto ist Mitglied, aber nicht Besitzer des Bereichs |
+| `invitation-limit-reached` | 409 | – | `POST /v1/scopes/{scopeId}/invitations`: Der Bereich hat schon `Sync:Membership:MaxValidInvitationsPerScope` gültige Einladungen |
 | `display-name-invalid` | 400 | – | `PUT /v1/users/me/display-name`: Name ungültig, mit dem Feld `reason`: `empty`, `tooLong` oder `invalidCharacters` (`offensive` reserviert) |
 | `display-name-change-limit-reached` | 409 | – | `PUT /v1/users/me/display-name`: Grenze der Änderungen je UTC-Tag erreicht; mit dem Feld `nextChangeAt` (Unix-Millisekunden, die nächste Mitternacht UTC) |
 | `request-too-large` | 413 | – | `/v1/sync`: Body über `Sync:MaxRequestBytes` oder mehr Kommandos als `Sync:MaxCommandsPerRequest`; mit den Feldern `maxRequestBytes` und `maxCommandsPerRequest` |
-| `rate-limited` | 429 | `Retry-After` | `/v1/sync`: zu viele Anfragen je Gerät oder Konto oder zu viele Kommandos je Konto ([sync.md](sync.md#grenzen)) |
+| `rate-limited` | 429 | `Retry-After` | `/v1/sync`: zu viele Anfragen je Gerät oder Konto oder zu viele Kommandos je Konto ([sync.md](sync.md#grenzen)); Endpunkte des Teilens: zu viele Einladungen oder übrige Vorgänge je Konto ([Teilen](#teilen)) |
 | `invalid-request` | 400, 415 | – | `/v1/sync`: Geräte-ID fehlt oder ist keine UUID v4, Body kein JSON oder Rahmen falsch (400); `Content-Type` fehlt (415). `PUT /v1/users/me/display-name`: Body oder `displayName` fehlt (400) |
 
 ## Entscheidungen
@@ -77,7 +105,7 @@ Fehler, auf die Clients eigens reagieren, sind Problem Details mit `type` `tag:m
 | Präfix per `MapGroup` statt Asp.Versioning | Asp.Versioning hat noch kein Release für .NET 11, sein OpenAPI-Paket hängt an Microsoft.OpenApi 2.x, ASP.NET Core 11 braucht 3.x. Der Wechsel ist [#68](https://github.com/Murmli/MurmliV2/issues/68) und behält Pfade und Dokumentnamen. |
 | Kein `WithGroupName("v1")` | Mit nur dem Dokument `v1` landen alle Endpunkte ohnehin darin, ab einer zweiten Version setzt Asp.Versioning die Gruppennamen. |
 | Schalter `OpenApi:Enabled` statt `IsDevelopment()` | Die API läuft in Azure Dev als Production, `Development` setzt nur `aspire run` über die launchSettings. |
-| Problem Details über `AddProblemDetails()` | `UseExceptionHandler()` ohne Pfad braucht den `IProblemDetailsService`. Über ihn schreiben auch `TypedResults.ValidationProblem` (400) und `TypedResults.Problem` (502 beim Löschen des Kontos, 503 bei einer Störung der Datenbank, 400, 410, 413, 415 und 429 von `/v1/sync`, 400, 409 und 410 beim Setzen des Anzeigenamens) samt `traceId`, ohne JSON im `Accept`-Header schreiben die beiden ihre Problem Details selbst. Ebenso die 500 der `UserTelemetryMiddleware`, ohne JSON im `Accept`-Header wie die des Handlers ohne Body. |
+| Problem Details über `AddProblemDetails()` | `UseExceptionHandler()` ohne Pfad braucht den `IProblemDetailsService`. Über ihn schreiben auch `TypedResults.ValidationProblem` (400) und `TypedResults.Problem` (502 beim Löschen des Kontos, 503 bei einer Störung der Datenbank, 400, 410, 413, 415 und 429 von `/v1/sync`, 400, 409 und 410 beim Setzen des Anzeigenamens, 403, 404, 409, 410 und 429 der Endpunkte des Teilens) samt `traceId`, ohne JSON im `Accept`-Header schreiben die beiden ihre Problem Details selbst. Ebenso die 500 der `UserTelemetryMiddleware`, ohne JSON im `Accept`-Header wie die des Handlers ohne Body. |
 | Zahlen im JSON der API streng (`ConfigureHttpJsonOptions` mit `NumberHandling = JsonNumberHandling.Strict`) | Eine Zahl in einem String gilt wie im Rahmen von `/v1/sync` als falscher Typ; Bodys, die Minimal API bindet, lesen Zahlen nur als Zahlen (derzeit bindet nur `PUT /v1/users/me/display-name` einen Body, ohne Zahlen). Das OpenAPI-Dokument beschreibt Zahlen als `integer` bzw. `number` statt als Zahl oder String mit `pattern`, was ein Client-Generator für Flutter sonst für jede Zahl übernähme. Gemeint ist nur `JsonNumberHandling.Strict`, nicht die Vorgabe `JsonSerializerOptions.Strict`. Verworfen: die Web-Standards (`AllowReadingFromString`). |
 | Suchbegriff im Query-String | Suchbegriffe sind keine Gesundheitsdaten, „Keine Gesundheitsdaten in URLs“ greift nicht. |
 | Problem-Typen als `tag:`-URI | `type` ist der Bezeichner aus RFC 9457, eine Tag-URI (RFC 4151) ist für Bezeichner ohne Seite dahinter gedacht. Verworfen: nur der Status, ein eigenes Feld `code`, `https:`-URIs ohne Seite. |
@@ -94,4 +122,7 @@ Fehler, auf die Clients eigens reagieren, sind Problem Details mit `type` `tag:m
 | Fehler beim Setzen des Anzeigenamens als Problem Details statt 200 mit einem Ergebnis | Clients reagieren auf `type` wie bei jedem anderen Fehler, und 200 bleibt der eine Erfolg mit dem Body von `GET /v1/users/me`. Verworfen: 200 mit einem Feld für das Ergebnis (jeder Client müsste jede 200 auswerten). |
 | Body von `PUT /v1/users/me/display-name` per Minimal API gebunden | Anders als bei `/v1/sync` läuft vor dem Body keine Prüfung, die das Binding überholen würde, und ein kaputter Body betrifft nur diese eine Anfrage. Kaputtes JSON bekommt die 400 des Frameworks ohne Problem-Typ; die App sendet nur `DisplayNameRequest`. |
 | Störungen der Datenbank außerhalb von `/v1/sync` per Endpunktfilter `DatabaseDisturbanceFilter` | Ein `IExceptionHandler` unterdrückte für die Exceptions, die er behandelt, den Log `UnhandledException` samt `UserId`, solange `SuppressDiagnosticsCallback` nicht angepasst ist; der Filter läuft im Scope mit `UserId` und loggt selbst `DatabaseUnavailable`. Verworfen: ein `IExceptionHandler`, Störungen in jedem Handler einzeln abfangen. |
+| Ablehnungen des Teilens als Problem Details statt 200 mit einem Ergebnis | Wie beim Anzeigenamen reagieren Clients auf `type`, und eine Ablehnung ändert nichts. Verworfen: 200 mit einem Feld für das Ergebnis wie bei Kommandos des Abgleichs. |
+| Keine Vorgangs-ID beim Erzeugen einer Einladung | Der Server speichert das Geheimnis nicht, eine Wiederholung mit derselben ID könnte den Link nicht noch einmal liefern. Eine Wiederholung nach ausgebliebener Antwort erzeugt deshalb eine weitere Einladung, die in der Liste steht und sich widerrufen lässt. |
+| Link vom Server gebaut, Geheimnis im Fragment | Die App muss das Format nicht kennen, und der Pfad `/invite` steht für die Links in der App ([#145](https://github.com/Murmli/MurmliV2/issues/145)) fest; ihn nach einem Release der App zu ändern, bräche alte Links. Das Fragment erreicht keinen Server und kein Zugriffslog. Verworfen: das Geheimnis in Pfad oder Query. |
 | Exceptions der eigenen Anweisungen in `UserTelemetryMiddleware` selbst behandelt | `UseExceptionHandler()` steht nach ihr, damit unbehandelte Exceptions `UserId` tragen; ihre eigenen Anweisungen liegen davor und kämen sonst als 500 ohne Body bei Kestrel an. Verworfen: ein zweites `UseExceptionHandler()` vor der Middleware (sein Log käme nach dem Ende des Scopes ohne `UserId`, bei begonnener Antwort loggte ein zweiter Handler `UnhandledException` erneut), das Schreiben des Tags in einer eigenen Middleware nach `UseExceptionHandler()` (die Abfrage der Konto-Id bliebe unbehandelt). |
