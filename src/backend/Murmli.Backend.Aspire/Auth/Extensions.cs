@@ -1,5 +1,6 @@
 using Aspire.Hosting.Azure;
 using Aspire.Hosting.JavaScript;
+using Murmli.Backend.Aspire.Configuration;
 using Murmli.Backend.Aspire.ContainerImage;
 using Murmli.Backend.Aspire.CustomDomain;
 using Murmli.Backend.Aspire.Telemetry;
@@ -25,8 +26,8 @@ public static class Extensions
         IResourceBuilder<ParameterResource> serviceKey
     )
     {
-        var appleBundleIdentifier = RequiredConfigurationValue(builder, "Apple:BundleIdentifier");
-        var googleWebClientId = RequiredConfigurationValue(builder, "Google:WebClientId");
+        var appleBundleIdentifier = builder.GetRequiredConfigurationValue("Apple:BundleIdentifier");
+        var googleWebClientId = builder.GetRequiredConfigurationValue("Google:WebClientId");
 
         var auth = builder
             .AddNodeApp("auth", "../../auth", "src/main.ts")
@@ -93,16 +94,5 @@ public static class Extensions
         }
 
         return api;
-    }
-
-    private static string RequiredConfigurationValue(IDistributedApplicationBuilder builder, string key)
-    {
-        var value = builder.Configuration[key];
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            throw new InvalidOperationException($"The configuration value {key} is not set.");
-        }
-
-        return value;
     }
 }

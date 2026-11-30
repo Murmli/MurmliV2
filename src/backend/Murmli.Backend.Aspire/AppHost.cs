@@ -5,6 +5,7 @@ using Murmli.Backend.Aspire.ContainerAppEnvironment;
 using Murmli.Backend.Aspire.Database;
 using Murmli.Backend.Aspire.Identity;
 using Murmli.Backend.Aspire.ProductImport;
+using Murmli.Backend.Aspire.Website;
 
 var builder = DistributedApplication.CreateBuilder(args);
 
@@ -17,5 +18,6 @@ var authServiceKey = builder.AddAuthServiceKey();
 var auth = builder.AddAuth(database, identity, applicationInsights, betterAuthSecret, authServiceKey);
 builder.AddApi(database, identity, applicationInsights, auth, authServiceKey);
 builder.AddProductImport(database, identity, applicationInsights);
+builder.AddWebsite();
 
 builder.Build().Run();

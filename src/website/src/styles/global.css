@@ -1,0 +1,81 @@
+:root {
+	color-scheme: light dark;
+	--background: #fff9f1;
+	--ink: #2b2118;
+	--ink-secondary: #66584b;
+	--primary: #f57f17;
+	--primary-text: #9a4500;
+	background-color: var(--background);
+	color: var(--ink);
+	font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+	line-height: 1.5;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		--background: #17110c;
+		--ink: #f7eee3;
+		--ink-secondary: #c9baa9;
+		--primary: #ff9a3d;
+		--primary-text: #ffb366;
+	}
+}
+
+body {
+	margin: 0;
+}
+
+main {
+	box-sizing: border-box;
+	max-width: 36rem;
+	margin: 0 auto;
+	padding: 4rem 1.5rem;
+	text-align: center;
+}
+
+.logo {
+	display: block;
+	width: 160px;
+	height: 160px;
+	margin: 0 auto 2rem;
+}
+
+h1 {
+	margin: 0 0 1rem;
+	font-size: 1.75rem;
+	line-height: 1.25;
+}
+
+p {
+	margin: 0 0 1rem;
+	color: var(--ink-secondary);
+}
+
+a {
+	color: var(--primary-text);
+	text-underline-offset: 0.2em;
+}
+
+a:focus-visible {
+	outline: 2px solid var(--primary);
+	outline-offset: 2px;
+	border-radius: 2px;
+}
+
+section + section {
+	margin-top: 3rem;
+}
+
+.languages {
+	display: flex;
+	justify-content: center;
+	gap: 1.5rem;
+	margin-top: 3rem;
+	font-size: 0.875rem;
+}
+
+.languages a[aria-current="page"] {
+	color: var(--ink);
+	font-weight: 600;
+	text-decoration: none;
+}

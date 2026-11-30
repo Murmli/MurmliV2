@@ -58,6 +58,13 @@
       "command": "npm run check",
       "options": { "cwd": "${workspaceFolder}/src/auth" },
       "problemMatcher": "$tsc"
+    },
+    {
+      "label": "Website: check",
+      "type": "shell",
+      "command": "npm run check",
+      "options": { "cwd": "${workspaceFolder}/src/website" },
+      "problemMatcher": []
     }
   ]
 }

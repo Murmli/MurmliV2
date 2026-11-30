@@ -19,6 +19,7 @@ public sealed class AppHostFixture : IAsyncLifetime
         await App.StartAsync(cancellationToken);
         await App.ResourceNotifications.WaitForResourceHealthyAsync("api", cancellationToken);
         await App.ResourceNotifications.WaitForResourceHealthyAsync("auth", cancellationToken);
+        await App.ResourceNotifications.WaitForResourceHealthyAsync("website", cancellationToken);
     }
 
     public async ValueTask DisposeAsync()

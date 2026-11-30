@@ -1,0 +1,19 @@
+---
+import type { GetStaticPaths } from "astro";
+import logo from "../../assets/murmli-logo.svg";
+import Layout from "../../layouts/Layout.astro";
+import { type Locale, locales, texts } from "../../translations";
+
+export const getStaticPaths = (() =>
+	locales.map((locale) => ({ params: { locale } }))) satisfies GetStaticPaths;
+
+const locale = Astro.params.locale as Locale;
+const text = texts[locale];
+---
+
+<Layout locale={locale} title={text.inviteTitle} noindex>
+	<img class="logo" src={logo.src} alt="Murmli" width="160" height="160" />
+	<h1>{text.inviteHeading}</h1>
+	<p>{text.inviteBody}</p>
+	<p>{text.inviteTesters}</p>
+</Layout>

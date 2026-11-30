@@ -11,6 +11,7 @@ public class ExtensionsTests
     [InlineData("api")]
     [InlineData("auth")]
     [InlineData("product-import")]
+    [InlineData("website")]
     public async Task WithContainerImageTag_TagConfigured_TagsPushedImage(string resourceName)
     {
         await using var appHost = await AppHostEnvironment.CreatePublishModeAppHostAsync(["--ContainerImage:Tag=412-c631ea7"]);
@@ -26,6 +27,7 @@ public class ExtensionsTests
     [InlineData("api")]
     [InlineData("auth")]
     [InlineData("product-import")]
+    [InlineData("website")]
     public async Task WithContainerImageTag_NoTagConfigured_KeepsAspireDefaultTag(string resourceName)
     {
         await using var appHost = await AppHostEnvironment.CreatePublishModeAppHostAsync([]);

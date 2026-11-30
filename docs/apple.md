@@ -25,7 +25,7 @@ Signieren der iOS-App und Auslieferung über TestFlight. Flavors und Bundle-IDs 
 
 ## Secrets
 
-Repository-Secrets ([Entscheidungen](#entscheidungen)): `APPLE_CERTIFICATE_DATA` (.p12, Base64), `APPLE_CERTIFICATE_PASSPHRASE`, `APPLE_APP_STORE_CONNECT_KEY` (.p8, Base64), `APPLE_APP_STORE_CONNECT_KEY_ID`, `APPLE_APP_STORE_CONNECT_ISSUER_ID`, `APPLE_TEAM_ID`.
+Repository-Secrets ([Entscheidungen](#entscheidungen)): `APPLE_CERTIFICATE_DATA` (.p12, Base64), `APPLE_CERTIFICATE_PASSPHRASE`, `APPLE_APP_STORE_CONNECT_KEY` (.p8, Base64), `APPLE_APP_STORE_CONNECT_KEY_ID`, `APPLE_APP_STORE_CONNECT_ISSUER_ID`, `APPLE_TEAM_ID`. Die Team-ID steht zusätzlich als `Apple:TeamId` in den appsettings des AppHost, für die AASA-Datei der Website ([website.md](website.md#deploy-und-werte)), dort ist sie ohnehin öffentlich.
 
 ## Build-Nummer
 

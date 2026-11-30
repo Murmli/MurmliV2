@@ -339,9 +339,10 @@ Hintergrund und Entscheidungen: [docs/ci.md](docs/ci.md)
   - App (`src/app`): `fvm flutter pub get --enforce-lockfile`, `fvm dart run build_runner build`, `fvm dart run drift_dev make-migrations` mit anschließendem `git add --intent-to-add drift_schemas test/drift lib/app/core/database` und `git diff --exit-code -- drift_schemas test/drift lib/app/core/database`, `fvm dart format --output=none --set-exit-if-changed .`, `fvm flutter analyze`, `fvm flutter test`.
   - Backend (`src/backend`): `dotnet format --verify-no-changes`, `dotnet test`, `dotnet restore --force -warnaserror:NU1900,NU1901,NU1902,NU1903,NU1904`.
   - Auth (`src/auth`): `npm ci`, `npm run check`.
+  - Website (`src/website`): `npm ci`, `npm run check`.
 - Lasttests laufen nie in der CI.
 - Generierte Dateien (`*.g.dart`, `*.gr.dart`, `*.mapper.dart`) werden nicht committet; CI erzeugt sie in der Composite-Action `.github/actions/setup-app` per build_runner.
-- Funde ohne Fix unterdrücken: Backend per `<NuGetAuditSuppress>` im csproj, App (auch `src/app/Gemfile.lock`) per `[[IgnoredVulns]]` in `src/app/osv-scanner.toml`, Auth per `[[IgnoredVulns]]` in `src/auth/osv-scanner.toml`.
+- Funde ohne Fix unterdrücken: Backend per `<NuGetAuditSuppress>` im csproj, App (auch `src/app/Gemfile.lock`) per `[[IgnoredVulns]]` in `src/app/osv-scanner.toml`, Auth per `[[IgnoredVulns]]` in `src/auth/osv-scanner.toml`, Website per `[[IgnoredVulns]]` in `src/website/osv-scanner.toml`.
 - Concurrency nur in `ci.yml` setzen. Ausnahme: `deploy-backend.yml` und jeder weitere Workflow, der Dev ändert, bekommt die feste Gruppe `deploy-dev` mit `cancel-in-progress: false`, der aufrufende `deploy-backend`-Job in `ci.yml` keine. `deliver-app.yml` ändert Dev nicht und bekommt keine Gruppe `deploy-dev`, nur sein Android-Job hat die feste Gruppe `google-play-upload` mit `cancel-in-progress: false`.
 - Debug-Symbole und R8-Mappings lädt nur `build-app.yml` mit dem Input `deliver` hoch (der iOS-Job legt damit zusätzlich die IPA als Artifact für `deliver-app.yml` ab, der Android-Job das App-Bundle als Artifact `android-aab`), `ci.yml` setzt ihn nur bei Push auf `main`. `dart run sentry_dart_plugin` und sentry-cli nie lokal oder in Pull Requests aufrufen und die Gradle-Property `sentryUploadProguardMapping` dort nie setzen, auch nicht durch Agents (das Gradle-Plugin ruft sentry-cli in jedem Release-Build selbst auf, ohne die Property nur im Dry-Run mit `--no-upload`). `SENTRY_AUTH_TOKEN` liegt nur im Environment `development`, Jobs nennen es nur bei `deliver` und mit `deployment: false`.
 - Release-Builds in `build-app.yml` behalten `--split-debug-info=build/debug-info` (gleich `symbols_path` im Abschnitt `sentry:` der `src/app/pubspec.yaml`) und laufen ohne `--obfuscate`.
@@ -379,7 +380,7 @@ Hintergrund und Entscheidungen: [docs/azure.md](docs/azure.md)
 ### Ressourcen
 
 - Pro Service ein Ordner im AppHost (`src/backend/Murmli.Backend.Aspire`) mit `Extensions.cs` und `Add<Service>`-Extension, querschnittliche Konfiguration mehrerer Apps (`Telemetry`, `CustomDomain`) je ein Ordner mit `With<Thema>`-Extension, `AppHost.cs` verdrahtet nur.
-- Die Ressourcennamen `env`, `postgres`, `murmli`, `api`, `auth`, `backend-identity`, `product-import`, `app-insights`, `better-auth-secret` und `auth-service-key` und das Naming-Schema der Umgebung nie ändern.
+- Die Ressourcennamen `env`, `postgres`, `murmli`, `api`, `auth`, `backend-identity`, `product-import`, `website`, `app-insights`, `better-auth-secret` und `auth-service-key` und das Naming-Schema der Umgebung nie ändern.
 - Jede App mit Datenbankzugriff bekommt `backend-identity` (`WithAzureUserAssignedIdentity`).
 - Nie verwenden: Aspire-Dashboard in Azure, ACA Express, Dedicated Workload Profiles, Private Endpoints, geplante Wartungsfenster.
 - Container-Apps-Probes erst beim ersten konkreten Bedarf ergänzen. Kein ServiceDefaults-Template, Telemetrie siehe „Telemetrie“.
@@ -428,7 +429,7 @@ Hintergrund und Entscheidungen: [docs/authentication.md](docs/authentication.md)
 - `@better-auth/core` bleibt auf derselben Version wie `better-auth`.
 - Was `auth` zur Laufzeit importiert, gehört in `dependencies`, das Image enthält keine `devDependencies`. `--omit=dev` nur im Publish-Mode setzen (`AddAuth()`), im Run-Mode entfernte Aspires Installer sonst Biome und tsc aus `src/auth/node_modules`.
 - `OpenApi:Enabled` nur in `appsettings.Development.json` und `appsettings.azure-dev.json` des AppHost setzen, sonst ist das OpenAPI-Dokument in weiteren Umgebungen ohne Anmeldung erreichbar.
-- `Apple:BundleIdentifier` und `Google:WebClientId` nur in `appsettings.Development.json` und `appsettings.azure-<name>.json` des AppHost setzen, nie in `appsettings.json` (eine neue Umgebung erbte sonst die Werte von Dev).
+- `Apple:BundleIdentifier`, `Apple:TeamId`, `Android:ApplicationId`, `Android:CertificateFingerprints` und `Google:WebClientId` nur in `appsettings.Development.json` und `appsettings.azure-<name>.json` des AppHost setzen, nie in `appsettings.json` (eine neue Umgebung erbte sonst die Werte von Dev).
 - Sign in with Apple und Google nur über das ID-Token (`POST /api/auth/sign-in/social` mit `idToken`), ohne Client Secret, ohne Scopes bei Apple. In `auth` `mapProfileToUser` behalten: Platzhalter-E-Mail für beide, bei Google zusätzlich leerer Name und kein Bild (ohne Platzhalter lehnt Better Auth jede Anmeldung mit Apple ab, mit `profile.email` oder ohne die Google-Felder speicherte es Adressen, Namen und Bilder). Ebenso die `databaseHooks` für `account` behalten, die `idToken` auf `NULL` setzen.
 - Tests stellen eigene Tokens aus (`TestTokens`) und ersetzen `auth` durch `AuthServiceHttpMessageHandler`; die Lasttests geben der API im Container nur eine nie aufgerufene Adresse für `auth` und löschen deshalb kein Konto ([docs/sync.md](docs/sync.md#lasttests)). Echte Tokens nur im End-to-End-Test `AuthenticationTests` gegen das lokal gestartete `auth`, kein Test spricht mit Azure.
 - `TokenValidationParameters` im Code nie ersetzen, die Werte kommen aus der Bindung von `Authentication:Schemes:Bearer`.
@@ -437,7 +438,7 @@ Hintergrund und Entscheidungen: [docs/authentication.md](docs/authentication.md)
 
 Hintergrund und Entscheidungen: [docs/telemetry.md](docs/telemetry.md)
 
-- Jeder .NET-Host ruft `builder.AddTelemetry()` nach dem Hinzufügen aller Konfigurationsquellen und vor `Build()` auf (es liest `Telemetry:RecordSensitiveData` beim Aufruf), jede App-Ressource im AppHost bekommt `.WithTelemetry(applicationInsights)`.
+- Jeder .NET-Host ruft `builder.AddTelemetry()` nach dem Hinzufügen aller Konfigurationsquellen und vor `Build()` auf (es liest `Telemetry:RecordSensitiveData` beim Aufruf), jede App-Ressource im AppHost bekommt `.WithTelemetry(applicationInsights)`, außer `website` (nginx ohne Telemetrie).
 - Application Insights und die tägliche Obergrenze des Workspaces nur über `AddApplicationInsights` in `ApplicationInsights/Extensions.cs` des AppHost, den Wert der Obergrenze pro Umgebung nur in `appsettings.azure-<name>.json` (`LogAnalytics:DailyQuotaGb`). Der AppHost fügt Application Insights nur im Publish-Mode hinzu, nie im Run-Mode, sonst provisioniert Aspire es bei `aspire run` und `dotnet test` in Azure.
 - Eigene `ActivitySource`s und `Meter` heißen `Murmli.*`, Meter nur über `IMeterFactory` (`SyncTelemetry` im Kern, `ApiTelemetry` in der API). Namen von Instrumenten und Tag-Schlüssel im Stil von OpenTelemetry (`murmli.<bereich>.<name>`, klein mit Punkten und Unterstrichen), Span-Attribute und Log-Properties in PascalCase aus `LogProperties`.
 - Werte von Metrik-Tags nur aus festen Mengen des Servers (Status, Gründe, Ursachen, Namen registrierter Datentypen und Beiträge, sonst `unknown`), nie Strings aus einer Anfrage, nie Ids, nie `UserId`.
@@ -543,3 +544,14 @@ Hintergrund und Entscheidungen: [docs/google-play.md](docs/google-play.md)
 - `ANDROID_*` nur als Repository-Secrets, `ci.yml` reicht sie namentlich an `build-app.yml`. `GOOGLE_PLAY_SERVICE_ACCOUNT_KEY` (Base64) nur im Environment `development`, `ci.yml` reicht ihn namentlich nur an `deliver-app.yml`, dessen Job Android das Environment mit `deployment: false` nennt.
 - Den Schlüssel des Service-Accounts nie in eine Datei schreiben, fastlane bekommt ihn per `json_key_data`, im Speicher aus der Umgebungsvariable dekodiert. Sonst gilt die Regel zu „Remove signing secrets“ unter [CI](#ci).
 - Apps, Tester, den Upload-Schlüssel, den Service-Account samt Schlüssel und Berechtigungen sowie Releases in der Play Console legt nur ein Mensch an oder ändert sie, ausgenommen die Releases im internen Test aus `deliver-app.yml`. Der Service-Account behält nur die App-Berechtigung „Release apps to testing tracks“ für die Apps der Flavors, die die CI baut (derzeit „Murmli Dev“). Der erste Upload jeder App läuft von Hand.
+
+## Website
+
+Hintergrund und Entscheidungen: [docs/website.md](docs/website.md)
+
+- Die Website (`src/website`) ist rein statisch (Astro, `output: "static"`) und läuft nur über nginx aus `src/website/Dockerfile` (`nginx.conf` als `conf.d/default.conf`), nie über YARP oder `PublishAsStaticWebsite`.
+- Kein JavaScript (kein `<script>`, keine Client-Direktiven, keine Event-Handler-Attribute), nichts von fremden Servern (Schriften, Bilder, Skripte, Analytics), kein Tracking, keine Inline-Styles. Die CSP in `nginx.conf` nie lockern: Das Geheimnis einer Einladung steht im Fragment von `/invite`.
+- Seiten nur unter `src/website/src/pages/[locale]/` (außer `404.astro` und den Endpunkten unter `.well-known/`), Texte immer in `de` und `en` in `src/website/src/translations.ts`. Die Sprache von `/` und `/invite` wählt `nginx.conf` per `Accept-Language`, nie per Weiterleitung. `/invite` und die Dateien unter `/.well-known/` antworten nie mit einer Weiterleitung, die AASA-Datei immer als `application/json`. Die Seite `/invite` verlinkt keine eigenen Seiten (das Fragment ginge verloren).
+- Die Werte der Dateien unter `/.well-known/` nur aus den Build-Variablen `APPLE_APP_ID`, `ANDROID_APPLICATION_ID` und `ANDROID_CERTIFICATE_FINGERPRINTS` (`astro:env`), nie fest in `src/website`. Sie setzt nur `AddWebsite` (`src/backend/Murmli.Backend.Aspire/Website/Extensions.cs`) als Build-Argumente aus `Apple:TeamId` und `Apple:BundleIdentifier`, `Android:ApplicationId` und `Android:CertificateFingerprints`.
+- Kommt für eine Android-App ein Signaturschlüssel hinzu oder ändert er sich, seinen SHA-256 in derselben Änderung in `Android:CertificateFingerprints` ihrer Umgebung eintragen ([docs/website.md](docs/website.md#wenn-sich-ein-wert-ändert)).
+- Die Node-Version in `src/website/.nvmrc` und im Basis-Image des `Dockerfile` gleich halten, beide nur als Major.

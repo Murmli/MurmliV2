@@ -1,0 +1,17 @@
+---
+import logo from "../assets/murmli-logo.svg";
+import Layout from "../layouts/Layout.astro";
+import { texts } from "../translations";
+---
+
+<Layout locale="en" title="Murmli" noindex>
+	<img class="logo" src={logo.src} alt="Murmli" width="160" height="160" />
+	<section lang="de">
+		<h1>{texts.de.notFoundHeading}</h1>
+		<p><a href="/">{texts.de.notFoundLink}</a></p>
+	</section>
+	<section>
+		<h1>{texts.en.notFoundHeading}</h1>
+		<p><a href="/">{texts.en.notFoundLink}</a></p>
+	</section>
+</Layout>

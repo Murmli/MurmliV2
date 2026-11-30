@@ -10,7 +10,7 @@
 
 ## Tasks
 
-`tasks.json` enthält die lokalen Checks aus [AGENTS.md](../AGENTS.md#ci) als Tasks (`App: …`, `Backend: …`, `Auth: …`), ohne `pub get`, `npm ci` und `dotnet restore`. `App: test` und `Backend: test` liegen in der Gruppe `test` („Tasks: Run Test Task“).
+`tasks.json` enthält die lokalen Checks aus [AGENTS.md](../AGENTS.md#ci) als Tasks (`App: …`, `Backend: …`, `Auth: …`, `Website: …`), ohne `pub get`, `npm ci` und `dotnet restore`. `App: test` und `Backend: test` liegen in der Gruppe `test` („Tasks: Run Test Task“).
 
 ## Settings
 
