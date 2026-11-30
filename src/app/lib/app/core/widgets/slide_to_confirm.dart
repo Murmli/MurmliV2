@@ -64,7 +64,7 @@ class _SlideToConfirmState extends State<SlideToConfirm>
       _progress.animateTo(
         0,
         duration: AppMotion.short(context),
-        curve: Curves.easeOut,
+        curve: AppMotion.curve,
       ),
     );
   }

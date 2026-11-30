@@ -11,6 +11,10 @@ abstract final class AppSpacing {
 }
 
 abstract final class AppRadius {
+  static const double small = 12;
+  static const double medium = 16;
+  static const double inlineHint = 18;
+  static const double dialogTextField = 26;
   static const double iconTile = 14;
   static const double brandMark = 15;
   static const double navigationIndicator = 15;

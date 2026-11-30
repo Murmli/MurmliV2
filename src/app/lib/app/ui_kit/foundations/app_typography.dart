@@ -49,6 +49,15 @@ abstract final class AppTypography {
     fontVariations: [FontVariation.opticalSize(24)],
   );
 
+  static const dialogTitle = TextStyle(
+    fontFamily: displayFontFamily,
+    fontWeight: FontWeight.w700,
+    fontSize: 22,
+    height: 28 / 22,
+    letterSpacing: 0,
+    fontVariations: [FontVariation.opticalSize(22)],
+  );
+
   static const heading = TextStyle(
     fontFamily: bodyFontFamily,
     fontWeight: FontWeight.w700,
@@ -82,6 +91,13 @@ abstract final class AppTypography {
     fontWeight: FontWeight.w600,
     fontSize: 13,
     height: 18 / 13,
+  );
+
+  static const smallLabel = TextStyle(
+    fontFamily: bodyFontFamily,
+    fontWeight: FontWeight.w600,
+    fontSize: 12,
+    height: 16 / 12,
   );
 
   static const caption = TextStyle(

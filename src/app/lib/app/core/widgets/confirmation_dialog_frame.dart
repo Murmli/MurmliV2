@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../ui_kit/foundations/app_colors.dart';
 import '../../ui_kit/foundations/app_spacing.dart';
+import '../../ui_kit/foundations/app_typography.dart';
 
 class ConfirmationDialogFrame extends StatelessWidget {
   const ConfirmationDialogFrame({
@@ -51,14 +52,7 @@ class ConfirmationDialogFrame extends StatelessWidget {
               Semantics(
                 header: true,
                 namesRoute: true,
-                child: Text(
-                  title,
-                  style: textTheme.headlineSmall!.copyWith(
-                    fontSize: 22,
-                    height: 28 / 22,
-                    fontVariations: const [FontVariation.opticalSize(22)],
-                  ),
-                ),
+                child: Text(title, style: AppTypography.dialogTitle),
               ),
               Text(
                 message,
@@ -120,7 +114,7 @@ class _DialogIconTile extends StatelessWidget {
       height: 48,
       decoration: BoxDecoration(
         color: isDestructive ? colors.categoryRedSoft : colors.primarySoft,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadius.medium),
       ),
       child: Icon(
         icon,
