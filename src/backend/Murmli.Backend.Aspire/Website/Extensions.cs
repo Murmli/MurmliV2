@@ -1,5 +1,6 @@
 using Murmli.Backend.Aspire.Configuration;
 using Murmli.Backend.Aspire.ContainerImage;
+using Murmli.Backend.Aspire.CustomDomain;
 
 namespace Murmli.Backend.Aspire.Website;
 
@@ -23,6 +24,7 @@ public static class Extensions
             .WithExternalHttpEndpoints()
             .WithHttpHealthCheck("/")
             .WithContainerImageTag()
+            .WithCustomDomain()
             .PublishAsAzureContainerApp(
                 (_, containerApp) =>
                 {

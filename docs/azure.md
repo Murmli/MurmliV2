@@ -18,7 +18,7 @@ Betriebsdoku (Einrichtung, Deploy-Ablauf): [BackOffice, docs/03_Betrieb/Deployme
 
 ## Custom Domain
 
-Der AppHost hängt eigene Domains per `WithCustomDomain` (`CustomDomain/Extensions.cs`, ruft `ConfigureCustomDomain`) an Container Apps: `api.dev.murmli.de` an `api`, `id.dev.murmli.de` an `auth`. Die Parameter heißen `<app>-custom-domain` und `<app>-certificate-name`. Er legt sie nur im Publish-Mode an, sonst fragt `aspire run` nach Werten. Die Werte stehen in `appsettings.azure-dev.json`, sie sind nicht geheim. Den Zertifikatsnamen übergibt der AppHost als festen Wert aus `Parameters:<app>-certificate-name` (leer, wenn er fehlt): Aspire 13.6.5 wertet einen leeren Wert unter `Parameters:<name>` als fehlend (`MissingParameterValueException`), ein Deploy ohne Interaktion scheitert dann. Ein leerer Zertifikatsname erzeugt eine deaktivierte Bindung (`bindingType` `Disabled`), ein gesetzter eine Bindung per SNI an das gleichnamige Managed Certificate der Umgebung.
+Der AppHost hängt eigene Domains per `WithCustomDomain` (`CustomDomain/Extensions.cs`, ruft `ConfigureCustomDomain`) an Container Apps: `api.dev.murmli.de` an `api`, `id.dev.murmli.de` an `auth`, `dev.murmli.de` an `website`. Die Parameter heißen `<app>-custom-domain` und `<app>-certificate-name`. Er legt sie nur im Publish-Mode an, sonst fragt `aspire run` nach Werten. Die Werte stehen in `appsettings.azure-dev.json`, sie sind nicht geheim. Den Zertifikatsnamen übergibt der AppHost als festen Wert aus `Parameters:<app>-certificate-name` (leer, wenn er fehlt): Aspire 13.6.5 wertet einen leeren Wert unter `Parameters:<name>` als fehlend (`MissingParameterValueException`), ein Deploy ohne Interaktion scheitert dann. Ein leerer Zertifikatsname erzeugt eine deaktivierte Bindung (`bindingType` `Disabled`), ein gesetzter eine Bindung per SNI an das gleichnamige Managed Certificate der Umgebung.
 
 Ein Managed Certificate lässt sich erst anlegen, wenn der Hostname an der App hängt. Eine neue Domain braucht deshalb zwei Deploys:
 
@@ -29,7 +29,7 @@ Ein Managed Certificate lässt sich erst anlegen, wenn der Hostname an der App h
 
 Bis zum Deploy aus Schritt 4 setzt jeder Deploy die Bindung aus Schritt 3 wieder auf `Disabled`. Das Managed Certificate bleibt in der Umgebung, der Deploy aus Schritt 4 bindet es wieder.
 
-Nach einer Neuanlage der Umgebung zuerst beide Zertifikatsnamen leeren, sonst verweist der Deploy auf Zertifikate, die es in der neuen Umgebung nicht gibt, dann ab Schritt 1 (neue Standard-Domain und Verification-ID). Bis zum Deploy aus Schritt 4 scheitert jede Anmeldung: Im Publish-Mode ist der Issuer der JWTs (`BETTER_AUTH_URL`, `ValidIssuer` und `MetadataAddress` der API) `https://<auth-custom-domain>` (`GetPublicUrl` in `CustomDomain/Extensions.cs`), ohne Zertifikat lädt die API über `jwks_uri` keine Signaturschlüssel.
+Nach einer Neuanlage der Umgebung zuerst alle Zertifikatsnamen leeren, sonst verweist der Deploy auf Zertifikate, die es in der neuen Umgebung nicht gibt, dann ab Schritt 1 (neue Standard-Domain und Verification-ID). Bis zum Deploy aus Schritt 4 scheitert jede Anmeldung: Im Publish-Mode ist der Issuer der JWTs (`BETTER_AUTH_URL`, `ValidIssuer` und `MetadataAddress` der API) `https://<auth-custom-domain>` (`GetPublicUrl` in `CustomDomain/Extensions.cs`), ohne Zertifikat lädt die API über `jwks_uri` keine Signaturschlüssel.
 
 ## Anmeldung beim Deploy (Aspire 13.6.5)
 
