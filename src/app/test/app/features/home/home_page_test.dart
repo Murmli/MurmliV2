@@ -2,9 +2,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:app/app/core/authentication/account.dart';
+import 'package:app/app/core/flavor/flavor.dart';
 import 'package:app/app/core/theme/app_spacing.dart';
 import 'package:app/app/features/home/home_page.dart';
 import 'package:app/app/features/home/home_tab.dart';
+import 'package:app/app/features/home/tabs/calories_page.dart';
 import 'package:app/app/features/home/tabs/shopping_list_page.dart';
 import 'package:app/app/features/home/tabs/tab_placeholder.dart';
 import 'package:app/app/features/home/widgets/home_header.dart';
@@ -70,6 +72,35 @@ void main() {
             matching: find.text(translations.shoppingList.title),
           ),
           findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'the calories tab in a debug build of the local flavor shows only the coming soon placeholder',
+      (tester) async {
+        await pumpApp(
+          tester,
+          signedInAccount: const Account(id: 'account'),
+          flavor: Flavor.local,
+        );
+
+        await tester.tap(find.text(translations.calories.label));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.descendant(
+            of: find.byType(CaloriesPage),
+            matching: find.byType(TabPlaceholder),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(CaloriesPage),
+            matching: find.byType(OutlinedButton),
+          ),
+          findsNothing,
         );
       },
     );
