@@ -3,7 +3,8 @@ WORKDIR /website
 ENV ASTRO_TELEMETRY_DISABLED=1
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
-COPY . .
+COPY astro.config.mjs tsconfig.json ./
+COPY src ./src
 ARG APPLE_APP_ID
 ARG ANDROID_APPLICATION_ID
 ARG ANDROID_CERTIFICATE_FINGERPRINTS

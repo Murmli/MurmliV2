@@ -1,6 +1,6 @@
 # Website
 
-Statische Platzhalterseite für Murmli V2, in Dev die Container App `website`. Bis ihre Custom Domain eingerichtet ist, ist sie nur unter der Standard-Domain der Container App erreichbar; `dev.murmli.de` folgt nach dem ersten Deploy, sobald ein Mensch die DNS-Einträge angelegt hat ([azure.md](azure.md#custom-domain)). Sie liefert die Dateien für Einladungslinks der App (`https://dev.murmli.de/invite#<Geheimnis>`): die Zuordnungen für Universal Links (iOS) und App Links (Android) sowie die Seite `/invite`, die der Browser zeigt, wenn die App den Link nicht öffnet.
+Statische Platzhalterseite für Murmli V2, in Dev die Container App `website`. Bis ihre Custom Domain eingerichtet ist, ist sie nur unter der Standard-Domain der Container App erreichbar; `dev.murmli.de` folgt nach dem ersten Deploy, sobald ein Mensch die DNS-Einträge angelegt hat ([azure.md](azure.md#custom-domain)). Sie liefert die Dateien für Einladungslinks der App (`https://dev.murmli.de/invite#<Geheimnis>`): die Zuordnungen für Universal Links (iOS) und App Links (Android) sowie die Seite `/invite`, die der Browser zeigt, wenn die App den Link nicht öffnet. Bis [#144](https://github.com/Murmli/MurmliV2/issues/144) umgesetzt ist (Associated Domains unter iOS, App Links unter Android), öffnet die App diese Links nicht, der Browser zeigt immer `/invite`.
 
 ## Aufbau
 
@@ -11,7 +11,7 @@ Statische Platzhalterseite für Murmli V2, in Dev die Container App `website`. B
 
 ## Sprache
 
-`/` und `/invite` (auch `/invite/`) liefern die deutsche oder englische Seite ohne Weiterleitung unter derselben Adresse aus, mit `Vary: Accept-Language` und `Content-Language`. nginx wählt Deutsch, wenn `Accept-Language` mit Deutsch beginnt (`de`, `de-DE`, …), sonst Englisch, auch ohne Header. Gewichtungen (`q`) wertet es nicht aus. Fest auf eine Sprache zeigen `/de/` und `/en/` (ebenso `/de/invite/` und `/en/invite/`), die Sprachwahl der Startseite verlinkt sie.
+`/` und `/invite` (auch `/invite/`) liefern die deutsche oder englische Seite ohne Weiterleitung unter derselben Adresse aus, mit `Vary: Accept-Language` und `Content-Language`. nginx wählt Deutsch, wenn `Accept-Language` mit Deutsch beginnt (`de`, `de-DE`, …), sonst Englisch, auch ohne Header. Gewichtungen (`q`) wertet es nicht aus. Fest auf eine Sprache zeigen `/de/` und `/en/` (ebenso `/de/invite/` und `/en/invite/`), die Sprachwahl der Startseite verlinkt sie. Alle gebauten Dateien haben dieselbe Änderungszeit (die Startseiten auch dieselbe Größe), nginx beantwortete eine Revalidierung deshalb sonst mit 304 in der anderen Sprache. `/` und `/invite` senden daher kein `ETag` und ignorieren `If-Modified-Since` (`etag off`, `if_modified_since off`), eine Revalidierung liefert immer die Seite in der aktuellen Sprache.
 
 ## Sicherheit
 
@@ -26,7 +26,7 @@ Statische Platzhalterseite für Murmli V2, in Dev die Container App `website`. B
 
 ### Wenn sich ein Wert ändert
 
-- Neuer oder weiterer Signaturschlüssel einer Android-App (App-Signaturschlüssel von Play App Signing, Upload-Schlüssel, Schlüssel der internen App-Freigabe): seinen SHA-256 in `Android:CertificateFingerprints` der Umgebung ergänzen (Play Console, „App-Integrität“). Einen Schlüssel erst entfernen, wenn kein installierter Build mehr mit ihm signiert ist. Upload-Schlüssel ersetzen: [google-play.md](google-play.md#upload-schlüssel-erzeugen-oder-ersetzen).
+- Neuer oder weiterer Signaturschlüssel einer Android-App: seinen SHA-256 in `Android:CertificateFingerprints` der Umgebung ergänzen. Dort stehen alle Schlüssel, die die Play Console unter „App-Integrität“ nennt: die App-Signaturschlüssel samt „Previous app signing keys“ (Play signiert ältere Android-Versionen weiter damit), der Upload-Schlüssel und der Schlüssel der internen App-Freigabe. Einen Schlüssel erst entfernen, wenn kein installierter Build mehr mit ihm signiert ist. Upload-Schlüssel ersetzen: [google-play.md](google-play.md#upload-schlüssel-erzeugen-oder-ersetzen).
 - Neue Bundle- oder App-ID: `Apple:BundleIdentifier` (gilt auch für Sign in with Apple in `auth`) bzw. `Android:ApplicationId` ändern.
 - Neues Team bei Apple: `Apple:TeamId` ändern.
 
@@ -55,6 +55,8 @@ docker run --rm -p 8080:8080 murmli-website
 | nginx statt YARP bzw. `PublishAsStaticWebsite` | YARP in Aspire 13.6.5 liefert Dateien ohne Endung (die AASA-Datei) gar nicht aus, kann keine Header setzen und fällt für unbekannte Pfade auf `index.html` zurück. |
 | Kein JavaScript | Das Geheimnis im Fragment von `/invite` bleibt für die Seite unlesbar, die CSP erzwingt das. |
 | Sprache per `Accept-Language` ohne Weiterleitung | Links bleiben `/invite`, das Fragment bleibt erhalten, und Apple und Google bekommen keine Weiterleitung zu sehen. |
+| Ohne `ETag` und ohne Prüfung von `If-Modified-Since` auf `/` und `/invite` | Alle gebauten Dateien haben dieselbe Änderungszeit (die Startseiten auch dieselbe Größe), nginx beantwortete eine Revalidierung sonst mit 304 in der anderen Sprache. Mit `etag off` und `if_modified_since off` liefert eine Revalidierung immer die Seite in der aktuellen Sprache. |
+| Keine Sprachwahl und keine Links auf eigene Seiten auf `/invite` | Jeder Wechsel auf eine andere Seite verliert das Fragment mit dem Geheimnis. Store-Links gibt es in Dev nicht öffentlich (TestFlight und interner Test nur für eingeladene Tester), und ein Link „App öffnen“ auf denselben Host öffnet unter iOS die App nicht, das klärt [#144](https://github.com/Murmli/MurmliV2/issues/144). |
 | TypeScript 6 statt 7 | `@astrojs/check` 0.9.12 akzeptiert nur TypeScript 5 und 6 (`src/auth` nutzt 7). |
 | Gleitende Tags `node:26-alpine` und `nginx/nginx-unprivileged:1.30-alpine` | Ohne Dependabot zieht so jeder Deploy den aktuellen Patch. Der Node-Major entspricht `.nvmrc`. |
 | Keine Access-Logs | Keine IP-Adressen in Log Analytics, spart Volumen gegen die tägliche Obergrenze. |

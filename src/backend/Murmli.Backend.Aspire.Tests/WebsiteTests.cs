@@ -72,8 +72,12 @@ public sealed class WebsiteTests(AppHostFixture appHost) : IDisposable
     public async Task GetPage_AcceptLanguageGiven_ServesMatchingLanguageWithoutRedirect(string path, string acceptLanguage, string expectedLanguage)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
+        using var otherLanguageRequest = new HttpRequestMessage(HttpMethod.Get, path);
+        otherLanguageRequest.Headers.AcceptLanguage.ParseAdd(expectedLanguage == "de" ? "en-US,en;q=0.9" : "de-DE,de;q=0.9");
+        using var otherLanguageResponse = await websiteClient.SendAsync(otherLanguageRequest, cancellationToken);
         using var request = new HttpRequestMessage(HttpMethod.Get, path);
         request.Headers.AcceptLanguage.ParseAdd(acceptLanguage);
+        request.Headers.IfModifiedSince = otherLanguageResponse.Content.Headers.LastModified;
 
         using var response = await websiteClient.SendAsync(request, cancellationToken);
 
@@ -82,6 +86,7 @@ public sealed class WebsiteTests(AppHostFixture appHost) : IDisposable
         Assert.Contains($"<html lang=\"{expectedLanguage}\">", await response.Content.ReadAsStringAsync(cancellationToken));
         Assert.Contains("Accept-Language", response.Headers.Vary);
         Assert.Equal([expectedLanguage], response.Content.Headers.ContentLanguage);
+        Assert.Null(response.Headers.ETag);
     }
 
     [Fact(Timeout = 60_000)]
