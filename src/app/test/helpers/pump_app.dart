@@ -60,7 +60,9 @@ Future<ProviderContainer> pumpApp(
     }
   }
   await container.read(signedInAccountProvider.notifier).restore();
-  await container.read(selectedAppLanguageProvider).apply();
+  // Loading the deferred translations of a stored non-base language ends with
+  // a timer, which the fake clock of the test zone fires only on a pump.
+  await tester.runAsync(container.read(selectedAppLanguageProvider).apply);
 
   await tester.pumpWidget(
     UncontrolledProviderScope(
