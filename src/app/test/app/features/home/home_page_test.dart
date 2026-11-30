@@ -6,6 +6,7 @@ import 'package:app/app/core/theme/app_spacing.dart';
 import 'package:app/app/features/home/home_page.dart';
 import 'package:app/app/features/home/home_tab.dart';
 import 'package:app/app/features/home/tabs/shopping_list_page.dart';
+import 'package:app/app/features/home/tabs/tab_placeholder.dart';
 import 'package:app/app/features/home/widgets/home_header.dart';
 import 'package:app/i18n/strings.g.dart';
 
@@ -29,68 +30,77 @@ void main() {
       expect(find.text(translations.chat.title), findsNothing);
     });
 
+    testWidgets('a tab shows its title and the settings button in the header', (
+      tester,
+    ) async {
+      await pumpApp(tester, signedInAccount: const Account(id: 'account'));
+
+      await tester.tap(find.text(translations.recipes.label));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byType(HomeHeader),
+          matching: find.text(translations.recipes.title),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byTooltip(home.settingsTooltip), findsOneWidget);
+    });
+
     testWidgets(
-      'a tab without its own header shows its title and the settings button in the header',
+      'the shopping list tab shows the coming soon placeholder below the header',
       (tester) async {
         await pumpApp(tester, signedInAccount: const Account(id: 'account'));
 
-        await tester.tap(find.text(translations.recipes.label));
+        await tester.tap(find.text(translations.shoppingList.label));
         await tester.pumpAndSettle();
 
         expect(
           find.descendant(
-            of: find.byType(HomeHeader),
-            matching: find.text(translations.recipes.title),
+            of: find.byType(ShoppingListPage),
+            matching: find.byType(TabPlaceholder),
           ),
           findsOneWidget,
         );
-        expect(find.byTooltip(home.settingsTooltip), findsOneWidget);
+        expect(find.text(home.comingSoon), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(HomeHeader),
+            matching: find.text(translations.shoppingList.title),
+          ),
+          findsOneWidget,
+        );
       },
     );
 
-    testWidgets(
-      'every tab shows the settings button at the far right except the shopping list, which shows its options button there',
-      (tester) async {
-        final semantics = tester.ensureSemantics();
-        await pumpApp(tester, signedInAccount: const Account(id: 'account'));
-        final appTranslations = AppLocale.de.buildSync();
-        final screenWidth = tester.getSize(find.byType(HomePage)).width;
+    testWidgets('every tab shows the settings button at the far right', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await pumpApp(tester, signedInAccount: const Account(id: 'account'));
+      final appTranslations = AppLocale.de.buildSync();
+      final screenWidth = tester.getSize(find.byType(HomePage)).width;
 
-        for (final tab in HomeTab.values) {
-          await tester.tap(find.bySemanticsLabel(tab.label(appTranslations)));
-          await tester.pumpAndSettle();
-          final isShoppingList = tab == HomeTab.shoppingList;
+      for (final tab in HomeTab.values) {
+        await tester.tap(find.bySemanticsLabel(tab.label(appTranslations)));
+        await tester.pumpAndSettle();
 
-          expect(
-            tester
-                .getTopRight(
-                  find.ancestor(
-                    of: find.byTooltip(
-                      isShoppingList
-                          ? appTranslations.shoppingList.menu.tooltip
-                          : home.settingsTooltip,
-                    ),
-                    matching: find.byType(IconButton),
-                  ),
-                )
-                .dx,
-            screenWidth -
-                (isShoppingList ? AppSpacing.screenMargin : AppSpacing.space8),
-            reason: tab.name,
-          );
-          if (isShoppingList) {
-            expect(
-              find.descendant(
-                of: find.byType(ShoppingListPage),
-                matching: find.byTooltip(home.settingsTooltip),
-              ),
-              findsNothing,
-            );
-          }
-        }
-        semantics.dispose();
-      },
-    );
+        expect(
+          tester
+              .getTopRight(
+                find.ancestor(
+                  of: find.byTooltip(home.settingsTooltip),
+                  matching: find.byType(IconButton),
+                ),
+              )
+              .dx,
+          screenWidth - AppSpacing.space8,
+          reason: tab.name,
+        );
+      }
+      semantics.dispose();
+    });
 
     testWidgets(
       'activating a navigation bar tab through the screen reader shows that tab',

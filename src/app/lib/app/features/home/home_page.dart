@@ -23,8 +23,7 @@ class HomePage extends StatelessWidget {
             bottom: false,
             child: Column(
               children: [
-                if (!activeTab.rendersOwnHeader)
-                  HomeHeader(title: activeTab.title(context.t)),
+                HomeHeader(title: activeTab.title(context.t)),
                 Expanded(child: child),
               ],
             ),
