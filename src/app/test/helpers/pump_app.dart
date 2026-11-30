@@ -23,7 +23,6 @@ Future<ProviderContainer> pumpApp(
   WidgetTester tester, {
   Map<String, Object> storedPreferences = const {},
   Flavor? flavor,
-  bool? debugBuild,
   Account? signedInAccount,
   bool firstSyncCompleted = true,
   Clock? clock,
@@ -39,7 +38,6 @@ Future<ProviderContainer> pumpApp(
       ...storedPreferences,
     }),
     flavor: flavor,
-    debugBuild: debugBuild,
     clock: clock,
     secureStorage: {
       if (signedInAccount != null) ...storedSession(signedInAccount.id),
