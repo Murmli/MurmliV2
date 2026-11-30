@@ -50,6 +50,8 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.navigationShadow,
   });
 
+  static const scrim = Color(0x7317110C);
+
   static const light = AppColors(
     background: Color(0xFFFFF9F1),
     surface: Color(0xFFFFFFFF),
