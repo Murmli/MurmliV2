@@ -58,6 +58,7 @@ Ersetzen geht nur über Google, der App-Signaturschlüssel bleibt unberührt:
 2. In jeder App unter „Play App Signing“ das Zurücksetzen des Upload-Schlüssels beantragen und `upload_certificate.pem` hochladen.
 3. Nach Googles Bestätigung beide Secrets ersetzen.
 4. Im Google-Cloud-Projekt „Murmli Dev“ den SHA-1 im Android-Client des Upload-Schlüssels durch den des neuen ersetzen, sonst können sich mit ihm signierte Builds nicht mit Google anmelden ([authentication.md](authentication.md#sign-in-with-google)).
+5. Den SHA-256 des neuen Upload-Schlüssels in `Android:CertificateFingerprints` jeder Umgebung ergänzen, sonst öffnen mit ihm signierte Builds keine Einladungslinks; den alten erst entfernen, wenn kein installierter Build mehr mit ihm signiert ist ([website.md](website.md#wenn-sich-ein-wert-ändert)).
 
 ### Service-Account-Schlüssel ersetzen
 

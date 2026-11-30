@@ -1,6 +1,6 @@
 # Website
 
-Statische Platzhalterseite für Murmli V2 unter `dev.murmli.de`. Sie liefert die Dateien für Einladungslinks der App (`https://dev.murmli.de/invite#<Geheimnis>`): die Zuordnungen für Universal Links (iOS) und App Links (Android) sowie die Seite `/invite`, die der Browser zeigt, wenn die App den Link nicht öffnet.
+Statische Platzhalterseite für Murmli V2, in Dev die Container App `website`. Bis ihre Custom Domain eingerichtet ist, ist sie nur unter der Standard-Domain der Container App erreichbar; `dev.murmli.de` folgt nach dem ersten Deploy, sobald ein Mensch die DNS-Einträge angelegt hat ([azure.md](azure.md#custom-domain)). Sie liefert die Dateien für Einladungslinks der App (`https://dev.murmli.de/invite#<Geheimnis>`): die Zuordnungen für Universal Links (iOS) und App Links (Android) sowie die Seite `/invite`, die der Browser zeigt, wenn die App den Link nicht öffnet.
 
 ## Aufbau
 
@@ -19,6 +19,18 @@ Statische Platzhalterseite für Murmli V2 unter `dev.murmli.de`. Sie liefert die
 - Nichts von fremden Servern: keine Schriften, Bilder, Skripte oder Analytics. Einziger Link nach außen ist der auf Version 1 (`https://www.murmli.de`) auf der Startseite.
 - nginx setzt an jeder Antwort, auch an 404, die CSP `default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` sowie `Referrer-Policy: no-referrer` und `X-Content-Type-Options: nosniff`. Mit `add_header_inherit merge` (ab nginx 1.29.3) behalten Locations mit eigenen Headern diese. Die CSP verhindert auch eingeschleuste Skripte.
 - Keine Access-Logs (`access_log off`), deshalb keine IP-Adressen in den Logs.
+
+## Deploy und Werte
+
+`AddWebsite` in `Website/Extensions.cs` des AppHost baut das Image aus `src/website/Dockerfile` mit den Build-Variablen aus der Konfiguration des AppHost (`appsettings.Development.json` und `appsettings.azure-<name>.json`): `APPLE_APP_ID` aus `Apple:TeamId` und `Apple:BundleIdentifier`, `ANDROID_APPLICATION_ID` aus `Android:ApplicationId` und `ANDROID_CERTIFICATE_FINGERPRINTS` aus der Liste `Android:CertificateFingerprints`. Fehlt einer der Werte oder ist er leer, startet der AppHost nicht. In Azure läuft die Website als Container App mit 0 bis 1 Replikaten, 0,25 CPU und 0,5 Gi Speicher, den Health-Check auf `/` gibt es nur lokal. `aspire run` und `dotnet test` bauen das Image lokal.
+
+### Wenn sich ein Wert ändert
+
+- Neuer oder weiterer Signaturschlüssel einer Android-App (App-Signaturschlüssel von Play App Signing, Upload-Schlüssel, Schlüssel der internen App-Freigabe): seinen SHA-256 in `Android:CertificateFingerprints` der Umgebung ergänzen (Play Console, „App-Integrität“). Einen Schlüssel erst entfernen, wenn kein installierter Build mehr mit ihm signiert ist. Upload-Schlüssel ersetzen: [google-play.md](google-play.md#upload-schlüssel-erzeugen-oder-ersetzen).
+- Neue Bundle- oder App-ID: `Apple:BundleIdentifier` (gilt auch für Sign in with Apple in `auth`) bzw. `Android:ApplicationId` ändern.
+- Neues Team bei Apple: `Apple:TeamId` ändern.
+
+Änderungen wirken mit dem nächsten Deploy. Apple holt die AASA-Datei über sein CDN und hält sie zwischen (bis etwa einen Tag), Geräte prüfen erneut bei Installation oder Update der App.
 
 ## Lokal prüfen
 
@@ -48,3 +60,7 @@ docker run --rm -p 8080:8080 murmli-website
 | Keine Access-Logs | Keine IP-Adressen in Log Analytics, spart Volumen gegen die tägliche Obergrenze. |
 | Stylesheets als Dateien (`build.inlineStylesheets: "never"`) | Die CSP braucht kein `'unsafe-inline'`. |
 | Eigenes Verzeichnis `/usr/share/nginx/website` statt `/usr/share/nginx/html` | Das Image bringt dort eine eigene `index.html` und `50x.html` mit, die sonst mit ausgeliefert würden. |
+| Build-Variablen statt Umgebungsvariablen zur Laufzeit | Die Ausgabe ist statisch, Aspire baut das Image bei jedem Deploy und je Umgebung. |
+| Team-ID in den appsettings statt als Secret | Sie steht ohnehin öffentlich in der AASA-Datei. |
+| Kein `WithTelemetry` für `website` | nginx hat kein OpenTelemetry, Access-Logs sind aus. |
+| 0 Replikate im Leerlauf | Kosten. Ein Kaltstart kann den Abruf durch Apple oder Google verzögern, für Dev hinnehmbar, für Produktion neu bewerten. |
