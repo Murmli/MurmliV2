@@ -8,9 +8,11 @@ import 'themes/chip_theme.dart';
 import 'themes/dialog_theme.dart';
 import 'themes/divider_theme.dart';
 import 'themes/filled_button_theme.dart';
+import 'themes/input_decoration_theme.dart';
 import 'themes/list_tile_theme.dart';
 import 'themes/outlined_button_theme.dart';
 import 'themes/progress_indicator_theme.dart';
+import 'themes/switch_theme.dart';
 import 'themes/text_button_theme.dart';
 
 abstract final class AppTheme {
@@ -79,6 +81,8 @@ abstract final class AppTheme {
       dialogTheme: buildDialogTheme(colors),
       bottomSheetTheme: buildBottomSheetTheme(colors),
       progressIndicatorTheme: buildProgressIndicatorTheme(colors),
+      switchTheme: buildSwitchTheme(colors),
+      inputDecorationTheme: buildInputDecorationTheme(colors),
       extensions: [colors],
     );
   }
