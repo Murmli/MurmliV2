@@ -18,7 +18,6 @@ import 'package:app/i18n/strings.g.dart';
 import 'authentication.dart';
 import 'preferences.dart';
 import 'provider_container.dart';
-import 'shopping_list.dart';
 
 Future<ProviderContainer> pumpApp(
   WidgetTester tester, {
@@ -27,7 +26,6 @@ Future<ProviderContainer> pumpApp(
   bool? debugBuild,
   Account? signedInAccount,
   bool firstSyncCompleted = true,
-  TestShoppingList? shoppingList = const TestShoppingList(),
   Clock? clock,
   Future<ResponseBody> Function(RequestOptions request) respondFromAuth =
       respondAsAuth,
@@ -51,12 +49,7 @@ Future<ProviderContainer> pumpApp(
   if (signedInAccount != null) {
     recordAuthenticationRequests(container, respondFromAuth: respondFromAuth);
     if (firstSyncCompleted) {
-      await completeFirstSync(
-        tester,
-        container,
-        signedInAccount,
-        shoppingList: shoppingList,
-      );
+      await completeFirstSync(tester, container, signedInAccount);
     }
   }
   await container.read(signedInAccountProvider.notifier).restore();
@@ -73,14 +66,13 @@ Future<ProviderContainer> pumpApp(
 }
 
 /// Stores the state after the first completed sync of [account] with its
-/// personal scope and the [shoppingList] it brought, so the sync core accepts writes without a round
-/// against a server.
+/// personal scope, so the sync core accepts writes without a round against a
+/// server.
 Future<void> completeFirstSync(
   WidgetTester tester,
   ProviderContainer container,
-  Account account, {
-  TestShoppingList? shoppingList,
-}) => tester.runAsync(() {
+  Account account,
+) => tester.runAsync(() {
   final database = container.read(appDatabaseProvider);
   // One transaction like the first sync: a second write in the same runAsync
   // would wait for the queries it triggers in the fake zone.
@@ -99,8 +91,5 @@ Future<void> completeFirstSync(
         .insert(
           SyncScopesCompanion.insert(scopeId: 'personal', kind: 'personal'),
         );
-    if (shoppingList != null) {
-      await storeShoppingList(database, shoppingList);
-    }
   });
 });
