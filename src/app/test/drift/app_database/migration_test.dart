@@ -12,6 +12,7 @@ import 'generated/schema_v2.dart' as v2;
 import 'generated/schema_v3.dart' as v3;
 import 'generated/schema_v4.dart' as v4;
 import 'generated/schema_v5.dart' as v5;
+import 'generated/schema_v6.dart' as v6;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -268,6 +269,126 @@ void main() {
         expect(await newDb.select(newDb.syncCommands).get(), [
           v5.SyncCommandsData.fromJson(oldCommand.toJson()),
         ]);
+      },
+    );
+  });
+
+  test('migration from v5 to v6 drops the shopping list tables and keeps the '
+      'queue, the account settings and the scopes', () async {
+    const oldList = v5.ShoppingListsData(id: 'list', name: 'Groceries');
+    const oldItem = v5.ShoppingListItemsData(
+      id: 'item',
+      scopeId: 'list',
+      name: 'Milk',
+      quantity: 2,
+      unit: 'liter',
+      category: 'dairy',
+      checked: 1,
+      language: 'de',
+      createdAt: 1,
+      changedAt: 2,
+    );
+    const oldRecipe = v5.ShoppingListItemRecipesData(
+      itemId: 'item',
+      recipeId: 'recipe',
+      recipeTitle: 'Pancakes',
+      quantity: 0.5,
+    );
+    const oldCategoryOrder = v5.ShoppingCategoryOrdersData(
+      scopeId: 'personal',
+      categories: '["frozen"]',
+    );
+    const oldCommand = v5.SyncCommandsData(
+      sequence: 1,
+      id: 'command',
+      kind: 'setFields',
+      scopeId: 'list',
+      dataType: 'shoppingListItem',
+      recordId: 'item',
+      fields: '{"checked":true}',
+      time: 3,
+      failedAttempts: 0,
+    );
+    const oldSettings = v5.AccountSettingsData(
+      scopeId: 'personal',
+      language: 'german',
+      sendErrorReports: 0,
+    );
+    const oldListScope = v5.SyncScopesData(
+      scopeId: 'list',
+      kind: 'shoppingList',
+    );
+    const oldPersonalScope = v5.SyncScopesData(
+      scopeId: 'personal',
+      kind: 'personal',
+    );
+    const oldState = v5.SyncStatesData(
+      id: 1,
+      accountId: 'account',
+      deviceId: 'device',
+      token: 'token',
+      clockOffsetMilliseconds: 0,
+      localStateGeneration: 2,
+      firstSyncCompleted: 1,
+    );
+
+    await verifier.testWithDataIntegrity(
+      oldVersion: 5,
+      newVersion: 6,
+      createOld: v5.DatabaseAtV5.new,
+      createNew: v6.DatabaseAtV6.new,
+      openTestedDatabase: AppDatabase.new,
+      createItems: (batch, oldDb) {
+        batch
+          ..insert(oldDb.shoppingLists, oldList)
+          ..insert(oldDb.shoppingListItems, oldItem)
+          ..insert(oldDb.shoppingListItemRecipes, oldRecipe)
+          ..insert(oldDb.shoppingCategoryOrders, oldCategoryOrder)
+          ..insert(oldDb.syncCommands, oldCommand)
+          ..insert(oldDb.accountSettings, oldSettings)
+          ..insert(oldDb.syncScopes, oldListScope)
+          ..insert(oldDb.syncScopes, oldPersonalScope)
+          ..insert(oldDb.syncStates, oldState);
+      },
+      validateItems: (newDb) async {
+        expect(
+          await newDb
+              .customSelect(
+                'SELECT name FROM sqlite_master WHERE name IN '
+                "('shopping_lists', 'shopping_list_items', "
+                "'shopping_list_item_recipes', 'shopping_category_orders')",
+              )
+              .get(),
+          isEmpty,
+        );
+        expect(
+          await newDb.customSelect('PRAGMA foreign_key_check').get(),
+          isEmpty,
+        );
+        expect(await newDb.select(newDb.syncCommands).get(), [
+          v6.SyncCommandsData.fromJson(oldCommand.toJson()),
+        ]);
+        expect(await newDb.select(newDb.accountSettings).get(), [
+          v6.AccountSettingsData.fromJson(oldSettings.toJson()),
+        ]);
+        expect(
+          await newDb.select(newDb.syncScopes).get(),
+          unorderedEquals([
+            v6.SyncScopesData.fromJson(oldListScope.toJson()),
+            v6.SyncScopesData.fromJson(oldPersonalScope.toJson()),
+          ]),
+        );
+        final state = await newDb.select(newDb.syncStates).getSingle();
+        expect(
+          (
+            state.accountId,
+            state.deviceId,
+            state.token,
+            state.localStateGeneration,
+            state.firstSyncCompleted,
+          ),
+          ('account', 'device', null, 3, 1),
+        );
       },
     );
   });

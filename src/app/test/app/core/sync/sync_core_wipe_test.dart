@@ -37,32 +37,6 @@ void main() {
     expect((state.accountId, state.deviceId, state.token), (null, null, null));
   }
 
-  Future<void> insertShoppingListRows() async {
-    await database
-        .into(database.shoppingLists)
-        .insert(ShoppingListsCompanion.insert(id: 'list', name: 'Groceries'));
-    await database
-        .into(database.shoppingListItems)
-        .insert(
-          ShoppingListItemsCompanion.insert(
-            id: 'item',
-            scopeId: 'list',
-            name: 'Paprika',
-            category: 'vegetables',
-            language: 'de',
-          ),
-        );
-    await database
-        .into(database.shoppingListItemRecipes)
-        .insert(
-          ShoppingListItemRecipesCompanion.insert(
-            itemId: 'item',
-            recipeId: 'goulash',
-            recipeTitle: 'Goulash',
-          ),
-        );
-  }
-
   Future<void> insertSyncRows() async {
     await database
         .into(database.syncCommands)
@@ -87,14 +61,6 @@ void main() {
     await database
         .into(database.syncScopes)
         .insert(SyncScopesCompanion.insert(scopeId: 'scope', kind: 'personal'));
-    await database
-        .into(database.shoppingCategoryOrders)
-        .insert(
-          ShoppingCategoryOrdersCompanion.insert(
-            scopeId: 'personal',
-            categories: ['frozen'],
-          ),
-        );
     await database
         .into(database.accountSettings)
         .insert(
@@ -139,7 +105,6 @@ void main() {
       final container = await startApp();
       await signIn(container);
       await pumpEventQueue();
-      await insertShoppingListRows();
       await insertSyncRows();
 
       await container.read(signedInAccountProvider.notifier).signOut();
@@ -151,7 +116,6 @@ void main() {
       final previousSession = await startApp();
       await signIn(previousSession);
       await pumpEventQueue();
-      await insertShoppingListRows();
       await insertSyncRows();
       previousSession.dispose();
       expect((await rowCountsByTable()).values, everyElement(isPositive));

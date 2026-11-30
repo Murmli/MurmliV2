@@ -51,7 +51,8 @@ void main() {
     final schema = await verifier.schemaAt(GeneratedHelper.versions.last);
     schema.rawDatabase
       ..execute(
-        "INSERT INTO shopping_lists (id, name) VALUES ('list', 'Groceries')",
+        'INSERT INTO account_settings (scope_id, language) '
+        "VALUES ('personal', 'german')",
       )
       ..execute(
         'INSERT INTO sync_states (id, token, local_state_generation) '
@@ -68,7 +69,7 @@ void main() {
       options: const ValidationOptions(validateDropped: true),
     );
 
-    expect(await database.select(database.shoppingLists).get(), isEmpty);
+    expect(await database.select(database.accountSettings).get(), isEmpty);
     expect(await database.select(database.syncStates).get(), isEmpty);
   });
 }
