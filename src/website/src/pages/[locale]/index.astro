@@ -1,0 +1,31 @@
+---
+import type { GetStaticPaths } from "astro";
+import logo from "../../assets/murmli-logo.svg";
+import Layout from "../../layouts/Layout.astro";
+import { type Locale, locales, texts } from "../../translations";
+
+export const getStaticPaths = (() =>
+	locales.map((locale) => ({ params: { locale } }))) satisfies GetStaticPaths;
+
+const locale = Astro.params.locale as Locale;
+const text = texts[locale];
+---
+
+<Layout locale={locale} title="Murmli">
+	<img class="logo" src={logo.src} alt="Murmli" width="160" height="160" />
+	<h1>{text.startHeading}</h1>
+	<p><a href="https://www.murmli.de">{text.startLink}</a></p>
+	<nav class="languages">
+		{
+			locales.map((linkLocale) => (
+				<a
+					href={`/${linkLocale}/`}
+					lang={linkLocale}
+					aria-current={linkLocale === locale ? "page" : undefined}
+				>
+					{texts[linkLocale].languageName}
+				</a>
+			))
+		}
+	</nav>
+</Layout>

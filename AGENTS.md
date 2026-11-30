@@ -543,3 +543,13 @@ Hintergrund und Entscheidungen: [docs/google-play.md](docs/google-play.md)
 - `ANDROID_*` nur als Repository-Secrets, `ci.yml` reicht sie namentlich an `build-app.yml`. `GOOGLE_PLAY_SERVICE_ACCOUNT_KEY` (Base64) nur im Environment `development`, `ci.yml` reicht ihn namentlich nur an `deliver-app.yml`, dessen Job Android das Environment mit `deployment: false` nennt.
 - Den Schlüssel des Service-Accounts nie in eine Datei schreiben, fastlane bekommt ihn per `json_key_data`, im Speicher aus der Umgebungsvariable dekodiert. Sonst gilt die Regel zu „Remove signing secrets“ unter [CI](#ci).
 - Apps, Tester, den Upload-Schlüssel, den Service-Account samt Schlüssel und Berechtigungen sowie Releases in der Play Console legt nur ein Mensch an oder ändert sie, ausgenommen die Releases im internen Test aus `deliver-app.yml`. Der Service-Account behält nur die App-Berechtigung „Release apps to testing tracks“ für die Apps der Flavors, die die CI baut (derzeit „Murmli Dev“). Der erste Upload jeder App läuft von Hand.
+
+## Website
+
+Hintergrund und Entscheidungen: [docs/website.md](docs/website.md)
+
+- Die Website (`src/website`) ist rein statisch (Astro, `output: "static"`) und läuft nur über nginx aus `src/website/Dockerfile` (`nginx.conf` als `conf.d/default.conf`), nie über YARP oder `PublishAsStaticWebsite`.
+- Kein JavaScript (kein `<script>`, keine Client-Direktiven, keine Event-Handler-Attribute), nichts von fremden Servern (Schriften, Bilder, Skripte, Analytics), kein Tracking, keine Inline-Styles. Die CSP in `nginx.conf` nie lockern: Das Geheimnis einer Einladung steht im Fragment von `/invite`.
+- Seiten nur unter `src/website/src/pages/[locale]/` (außer `404.astro` und den Endpunkten unter `.well-known/`), Texte immer in `de` und `en` in `src/website/src/translations.ts`. Die Sprache von `/` und `/invite` wählt `nginx.conf` per `Accept-Language`, nie per Weiterleitung. `/invite` und die Dateien unter `/.well-known/` antworten nie mit einer Weiterleitung, die AASA-Datei immer als `application/json`. Die Seite `/invite` enthält keine Links.
+- Die Werte der Dateien unter `/.well-known/` nur aus den Build-Variablen `APPLE_APP_ID`, `ANDROID_APPLICATION_ID` und `ANDROID_CERTIFICATE_FINGERPRINTS` (`astro:env`), nie fest in `src/website`.
+- Die Node-Version in `src/website/.nvmrc` und im Basis-Image des `Dockerfile` gleich halten, beide nur als Major.

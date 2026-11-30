@@ -1,0 +1,50 @@
+# Website
+
+Statische Platzhalterseite für Murmli V2 unter `dev.murmli.de`. Sie liefert die Dateien für Einladungslinks der App (`https://dev.murmli.de/invite#<Geheimnis>`): die Zuordnungen für Universal Links (iOS) und App Links (Android) sowie die Seite `/invite`, die der Browser zeigt, wenn die App den Link nicht öffnet.
+
+## Aufbau
+
+- Astro in `src/website` mit `output: "static"`, ausgeliefert von nginx aus `src/website/Dockerfile`. `nginx.conf` ersetzt dort `conf.d/default.conf`, die `nginx.conf` des Images bleibt.
+- Seiten unter `src/pages/[locale]/` je für `de` und `en`: die Startseite (`index.astro`) mit dem Link auf Version 1 und der Sprachwahl, die Einladungsseite (`invite.astro`) ohne Links. Dazu eine zweisprachige 404-Seite (`src/pages/404.astro`). Alle Texte stehen in `src/translations.ts`, der Typ verlangt jeden Text in beiden Sprachen.
+- Einladungslinks brauchen drei Pfade: `/invite` (Seite in der Sprache aus [Sprache](#sprache)), `/.well-known/apple-app-site-association` (ohne Endung, als `application/json`), die `/invite` der App `APPLE_APP_ID` zuordnet, und `/.well-known/assetlinks.json`, die die Domain für das Paket `ANDROID_APPLICATION_ID` mit den SHA-256-Fingerabdrücken aus `ANDROID_CERTIFICATE_FINGERPRINTS` (durch Kommas getrennt) freigibt. Beide Dateien erzeugen Endpunkte unter `src/pages/.well-known/` beim Build.
+- `APPLE_APP_ID`, `ANDROID_APPLICATION_ID` und `ANDROID_CERTIFICATE_FINGERPRINTS` sind Pflichtfelder in `astro:env` (`astro.config.mjs`) und werden beim Build gelesen, fehlt einer, bricht `astro build` ab. Im Docker-Build kommen sie per `--build-arg`.
+
+## Sprache
+
+`/` und `/invite` (auch `/invite/`) liefern die deutsche oder englische Seite ohne Weiterleitung unter derselben Adresse aus, mit `Vary: Accept-Language` und `Content-Language`. nginx wählt Deutsch, wenn `Accept-Language` mit Deutsch beginnt (`de`, `de-DE`, …), sonst Englisch, auch ohne Header. Gewichtungen (`q`) wertet es nicht aus. Fest auf eine Sprache zeigen `/de/` und `/en/` (ebenso `/de/invite/` und `/en/invite/`), die Sprachwahl der Startseite verlinkt sie.
+
+## Sicherheit
+
+- Kein JavaScript: Das Geheimnis einer Einladung steht im Fragment von `/invite`, das der Browser nie an den Server schickt. Ohne Skript liest es auch auf der Seite niemand.
+- Nichts von fremden Servern: keine Schriften, Bilder, Skripte oder Analytics. Einziger Link nach außen ist der auf Version 1 (`https://www.murmli.de`) auf der Startseite.
+- nginx setzt an jeder Antwort, auch an 404, die CSP `default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` sowie `Referrer-Policy: no-referrer` und `X-Content-Type-Options: nosniff`. Mit `add_header_inherit merge` (ab nginx 1.29.3) behalten Locations mit eigenen Headern diese. Die CSP verhindert auch eingeschleuste Skripte.
+- Keine Access-Logs (`access_log off`), deshalb keine IP-Adressen in den Logs.
+
+## Lokal prüfen
+
+In `src/website` mit Node aus `.nvmrc` (`npm run check` braucht die Build-Variablen nicht):
+
+```bash
+npm ci
+npm run check
+```
+
+Container bauen und starten, für einen lokalen Test genügen beliebige Werte:
+
+```bash
+docker build -t murmli-website --build-arg APPLE_APP_ID=TEAMID.de.murmli.app.dev --build-arg ANDROID_APPLICATION_ID=de.murmli.app.dev --build-arg ANDROID_CERTIFICATE_FINGERPRINTS=AA:AA,BB:BB .
+docker run --rm -p 8080:8080 murmli-website
+```
+
+## Entscheidungen
+
+| Entscheidung | Grund |
+| --- | --- |
+| nginx statt YARP bzw. `PublishAsStaticWebsite` | YARP in Aspire 13.6.5 liefert Dateien ohne Endung (die AASA-Datei) gar nicht aus, kann keine Header setzen und fällt für unbekannte Pfade auf `index.html` zurück. |
+| Kein JavaScript | Das Geheimnis im Fragment von `/invite` bleibt für die Seite unlesbar, die CSP erzwingt das. |
+| Sprache per `Accept-Language` ohne Weiterleitung | Links bleiben `/invite`, das Fragment bleibt erhalten, und Apple und Google bekommen keine Weiterleitung zu sehen. |
+| TypeScript 6 statt 7 | `@astrojs/check` 0.9.12 akzeptiert nur TypeScript 5 und 6 (`src/auth` nutzt 7). |
+| Gleitende Tags `node:26-alpine` und `nginx/nginx-unprivileged:1.30-alpine` | Ohne Dependabot zieht so jeder Deploy den aktuellen Patch. Der Node-Major entspricht `.nvmrc`. |
+| Keine Access-Logs | Keine IP-Adressen in Log Analytics, spart Volumen gegen die tägliche Obergrenze. |
+| Stylesheets als Dateien (`build.inlineStylesheets: "never"`) | Die CSP braucht kein `'unsafe-inline'`. |
+| Eigenes Verzeichnis `/usr/share/nginx/website` statt `/usr/share/nginx/html` | Das Image bringt dort eine eigene `index.html` und `50x.html` mit, die sonst mit ausgeliefert würden. |

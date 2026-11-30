@@ -1,0 +1,22 @@
+{
+	"name": "murmli-website",
+	"private": true,
+	"type": "module",
+	"engines": {
+		"node": ">=26"
+	},
+	"scripts": {
+		"build": "astro build",
+		"check": "biome ci && astro check",
+		"dev": "astro dev",
+		"format": "biome check --write"
+	},
+	"dependencies": {
+		"astro": "7.4.13"
+	},
+	"devDependencies": {
+		"@astrojs/check": "0.9.12",
+		"@biomejs/biome": "2.6.9",
+		"typescript": "6.0.3"
+	}
+}

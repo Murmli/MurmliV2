@@ -1,0 +1,29 @@
+---
+import logo from "../assets/murmli-logo.svg";
+import "../styles/global.css";
+import type { Locale } from "../translations";
+
+interface Props {
+	locale: Locale;
+	title: string;
+	noindex?: boolean;
+}
+
+const { locale, title, noindex = false } = Astro.props;
+---
+
+<!doctype html>
+<html lang={locale}>
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		{noindex && <meta name="robots" content="noindex" />}
+		<title>{title}</title>
+		<link rel="icon" type="image/svg+xml" href={logo.src} />
+	</head>
+	<body>
+		<main>
+			<slot />
+		</main>
+	</body>
+</html>
