@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../i18n/strings.g.dart';
-import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_spacing.dart';
-import '../../../core/theme/app_typography.dart';
+import '../../../ui_kit/foundations/app_colors.dart';
+import '../../../ui_kit/foundations/app_spacing.dart';
+import '../../../ui_kit/foundations/app_typography.dart';
 
 class Brand extends StatelessWidget {
   const Brand({super.key});

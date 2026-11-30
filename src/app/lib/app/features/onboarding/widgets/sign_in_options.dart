@@ -12,7 +12,7 @@ import '../../../core/authentication/signed_in_account_provider.dart';
 import '../../../core/flavor/flavor.dart';
 import '../../../core/flavor/flavor_provider.dart';
 import '../../../core/router/app_router.dart';
-import '../../../core/theme/app_spacing.dart';
+import '../../../ui_kit/foundations/app_spacing.dart';
 
 const _appleButtonHeight = 44.0;
 

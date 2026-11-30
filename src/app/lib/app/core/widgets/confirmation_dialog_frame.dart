@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../theme/app_colors.dart';
-import '../theme/app_spacing.dart';
+import '../../ui_kit/foundations/app_colors.dart';
+import '../../ui_kit/foundations/app_spacing.dart';
 
 class ConfirmationDialogFrame extends StatelessWidget {
   const ConfirmationDialogFrame({

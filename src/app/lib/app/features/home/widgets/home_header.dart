@@ -5,8 +5,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../i18n/strings.g.dart';
 import '../../../core/router/app_router.dart';
-import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_spacing.dart';
+import '../../../ui_kit/foundations/app_colors.dart';
+import '../../../ui_kit/foundations/app_spacing.dart';
 
 class HomeHeader extends StatelessWidget {
   const HomeHeader({required this.title, super.key});

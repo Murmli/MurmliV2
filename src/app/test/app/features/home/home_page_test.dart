@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:app/app/core/authentication/account.dart';
 import 'package:app/app/core/flavor/flavor.dart';
-import 'package:app/app/core/theme/app_spacing.dart';
+import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:app/app/features/home/home_page.dart';
 import 'package:app/app/features/home/home_tab.dart';
 import 'package:app/app/features/home/tabs/calories_page.dart';

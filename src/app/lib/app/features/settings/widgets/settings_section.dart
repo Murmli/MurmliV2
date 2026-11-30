@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_spacing.dart';
+import '../../../ui_kit/foundations/app_colors.dart';
+import '../../../ui_kit/foundations/app_spacing.dart';
 
 class SettingsSection extends StatelessWidget {
   const SettingsSection({
