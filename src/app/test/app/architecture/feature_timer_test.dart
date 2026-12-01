@@ -5,7 +5,8 @@ import '../../helpers/source_files.dart';
 const featuresRoot = 'lib/app/features/';
 
 final _timerCall = RegExp(
-  r'\b(?:Timer\s*\(|Timer\s*\.\s*periodic\s*\(|Future\s*\.\s*delayed\s*\()',
+  r'\b(?:Timer\s*\(|Timer\s*\.\s*(?:new|periodic)\s*\(|'
+  r'Future\s*(?:<(?:[^<>;]|<[^<>;]*>)*>)?\s*\.\s*delayed\s*\()',
 );
 
 final _whitespace = RegExp(r'\s+');
@@ -99,12 +100,32 @@ const _reportedExamples = [
     2,
     'Timer.periodic(',
   ),
+  _ReportedExample(
+    'a generic delayed Future',
+    'Future<void> wait() => Future<void>.delayed(duration);',
+    1,
+    'Future<void>.delayed(',
+  ),
+  _ReportedExample(
+    'a delayed Future with a nested type argument',
+    'final result = Future<List<int>>.delayed(duration);',
+    1,
+    'Future<List<int>>.delayed(',
+  ),
+  _ReportedExample(
+    'a Timer.new constructor call',
+    'final timer = Timer.new(duration, () {});',
+    1,
+    'Timer.new(',
+  ),
 ];
 
 const _hiddenForms = [
   _Form('a Timer constructor call', 'Timer(duration, callback)'),
   _Form('a periodic Timer', 'Timer.periodic(duration, callback)'),
   _Form('a delayed Future', 'Future.delayed(duration)'),
+  _Form('a generic delayed Future', 'Future<void>.delayed(duration)'),
+  _Form('a Timer.new constructor call', 'Timer.new(duration, callback)'),
 ];
 
 final _hidings = [
@@ -114,6 +135,11 @@ final _hidings = [
 ];
 
 const _allowedExamples = [
+  _AllowedExample(
+    'a Future type without delayed',
+    _examplePath,
+    'Future<void> wait() => load();',
+  ),
   _AllowedExample(
     'a longer identifier ending in Timer',
     _examplePath,
