@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers/source_files.dart';
@@ -117,6 +119,14 @@ final _forbiddenExamples = [
   _Example.importing('dart:io'),
   _Example.importing('dart:ffi'),
   _Example.importing('../components/button.dart'),
+  _Example.importing('package:app/app/ui_kit/../core/x.dart'),
+  _Example.importing('file:///x.dart'),
+  _Example.importing('/abs/x.dart'),
+  _Example.importing('package:murmli_widgetbook/main.dart'),
+  const _Example(
+    'a second directive on the same line',
+    "import 'app_colors.dart'; import 'package:dio/dio.dart';",
+  ),
   const _Example(
     'an export of a feature',
     "export '../../features/home/home_page.dart';",
@@ -137,6 +147,9 @@ final _allowedExamples = [
   _Example.importing('app_colors.dart'),
   _Example.importing('package:app/app/ui_kit/foundations/app_spacing.dart'),
   _Example.importing('../foundations/app_colors.dart', path: _componentsFile),
+  _Example.importing(
+    'package:app/app/ui_kit/components/../foundations/app_spacing.dart',
+  ),
 ];
 
 final _hiddenExamples = [
@@ -212,6 +225,16 @@ void main() {
 
       expect(violations, hasLength(1));
       expect(violations.single, contains(_foundationsFile));
+    });
+
+    test('the widgetbook package name matches the name the gates resolve', () {
+      final pubspec = File('../widgetbook/pubspec.yaml').readAsStringSync();
+      final name = RegExp(
+        r'^name:\s*(\S+)',
+        multiLine: true,
+      ).firstMatch(pubspec)!.group(1);
+
+      expect(name, widgetbookPackage);
     });
   });
 }

@@ -1,9 +1,12 @@
 import 'dart:io';
 
+const widgetbookPackage = 'murmli_widgetbook';
+const widgetbookLibrary = '../widgetbook/lib';
+
 const _generatedSuffixes = ['.g.dart', '.gr.dart', '.mapper.dart'];
 
 final _directivePattern = RegExp(
-  r'''^[ \t]*(?:(?:import|export|part)|part\s+of)\s*['"][^;]*;''',
+  r'''(?<=^|;)[ \t]*(?:(?:import|export|part)|part\s+of)\s*['"][^;]*;''',
   multiLine: true,
 );
 final _quotedPattern = RegExp(r'''['"]([^'"]+)['"]''');
@@ -45,24 +48,31 @@ List<String> directiveTargets(String source) {
 }
 
 String resolveImport(String fromPath, String importTarget) {
-  if (importTarget.startsWith('package:app/')) {
-    return 'lib/${importTarget.substring('package:app/'.length)}';
-  }
-  if (importTarget.startsWith('dart:') || importTarget.startsWith('package:')) {
+  final target = Uri.parse(importTarget);
+  if (target.scheme == 'dart') {
     return importTarget;
   }
-  final directory = fromPath.replaceAll(r'\', '/').split('/')..removeLast();
-  final resolved = <String>[];
-  for (final segment in [...directory, ...importTarget.split('/')]) {
-    if (segment == '..') {
-      if (resolved.isNotEmpty) {
-        resolved.removeLast();
-      }
-    } else if (segment.isNotEmpty && segment != '.') {
-      resolved.add(segment);
+  if (target.scheme == 'package') {
+    final segments = target.pathSegments;
+    final base = switch (segments.first) {
+      'app' => 'lib',
+      widgetbookPackage => widgetbookLibrary,
+      _ => null,
+    };
+    if (base == null) {
+      return importTarget;
     }
+    return Uri(pathSegments: [...base.split('/'), ...segments.skip(1)])
+        .normalizePath()
+        .path;
   }
-  return resolved.join('/');
+  if (target.hasScheme || target.path.startsWith('/')) {
+    return importTarget;
+  }
+  return Uri(pathSegments: fromPath.replaceAll(r'\', '/').split('/'))
+      .resolveUri(target)
+      .normalizePath()
+      .path;
 }
 
 int lineCount(String source) => '\n'.allMatches(source).length;
