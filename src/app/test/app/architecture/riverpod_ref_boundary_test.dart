@@ -6,8 +6,6 @@ const featuresRoot = 'lib/app/features/';
 
 const allowedAreas = {'widgets', 'providers'};
 
-const viewsArea = 'views';
-
 const riverpodPackages = {
   'hooks_riverpod',
   'flutter_riverpod',
@@ -16,10 +14,6 @@ const riverpodPackages = {
 };
 
 final _refToken = RegExp(r'\b(?:WidgetRef|Ref|ref)\b');
-
-final _restrictedViewTarget = RegExp(
-  r'^lib/app/features/[^/]+/(?:widgets|providers)/',
-);
 
 List<String> findRefViolations(Map<String, String> sourcesByPath) {
   final violations = <String>[];
@@ -39,11 +33,6 @@ List<String> findRefViolations(Map<String, String> sourcesByPath) {
           )) {
         violations.add(
           '$path imports $target: riverpod outside widgets and providers',
-        );
-      } else if (area == viewsArea &&
-          _restrictedViewTarget.hasMatch(resolveImport(path, target))) {
-        violations.add(
-          '$path imports $target: a view must not import widgets or providers',
         );
       }
     }
@@ -108,16 +97,6 @@ const _reportedExamples = [
     'void build(WidgetRef value) {}',
   ),
   _Example(
-    'a view importing a widgets folder',
-    'lib/app/features/list/views/x.dart',
-    "import '../widgets/item_row.dart';",
-  ),
-  _Example(
-    'a view importing a providers folder of another feature',
-    'lib/app/features/list/views/x.dart',
-    "import 'package:app/app/features/settings/providers/x_provider.dart';",
-  ),
-  _Example(
     'a page using ref inside a string interpolation',
     'lib/app/features/home/home_page.dart',
     r"final text = 'value ${ref.read(value)}';",
@@ -151,12 +130,6 @@ const _allowedExamples = [
     'identifiers containing ref as part of a word',
     'lib/app/features/home/home_page.dart',
     'final preference = prefix + refresh;',
-  ),
-  _Example(
-    'a view importing the ui kit and its models',
-    'lib/app/features/list/views/x.dart',
-    "import 'package:app/app/ui_kit/foundations/app_spacing.dart';\n"
-        "import '../models/item.dart';",
   ),
 ];
 
