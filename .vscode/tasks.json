@@ -38,6 +38,50 @@
       "problemMatcher": []
     },
     {
+      "label": "Widgetbook: build_runner",
+      "type": "shell",
+      "command": "fvm dart run build_runner build",
+      "options": { "cwd": "${workspaceFolder}/src/widgetbook" },
+      "dependsOn": "App: build_runner",
+      "problemMatcher": []
+    },
+    {
+      "label": "Widgetbook: lockfile check",
+      "type": "shell",
+      "command": "fvm dart run tool/check_lockfiles.dart",
+      "options": { "cwd": "${workspaceFolder}/src/widgetbook" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Widgetbook: format check",
+      "type": "shell",
+      "command": "fvm dart format --output=none --set-exit-if-changed .",
+      "options": { "cwd": "${workspaceFolder}/src/widgetbook" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Widgetbook: analyze",
+      "type": "shell",
+      "command": "fvm flutter analyze",
+      "options": { "cwd": "${workspaceFolder}/src/widgetbook" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Widgetbook: test",
+      "type": "shell",
+      "command": "fvm flutter test",
+      "options": { "cwd": "${workspaceFolder}/src/widgetbook" },
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "Widgetbook: build web",
+      "type": "shell",
+      "command": "fvm flutter build web --release --base-href /MurmliV2/",
+      "options": { "cwd": "${workspaceFolder}/src/widgetbook" },
+      "problemMatcher": []
+    },
+    {
       "label": "Backend: format check",
       "type": "shell",
       "command": "dotnet format --verify-no-changes",
