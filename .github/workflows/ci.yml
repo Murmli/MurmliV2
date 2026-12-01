@@ -35,11 +35,14 @@ jobs:
       ANDROID_UPLOAD_KEYSTORE: ${{ secrets.ANDROID_UPLOAD_KEYSTORE }}
       ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
 
+  build-widgetbook:
+    uses: ./.github/workflows/build-widgetbook.yml
+
   vulnerability-scan:
     uses: ./.github/workflows/vulnerability-scan.yml
 
   deploy-backend:
-    needs: [lint, test, build-app, vulnerability-scan]
+    needs: [lint, test, build-app, build-widgetbook, vulnerability-scan]
     if: github.event_name == 'push'
     uses: ./.github/workflows/deploy-backend.yml
     permissions:
@@ -53,7 +56,7 @@ jobs:
       AUTH_SERVICE_KEY: ${{ secrets.AUTH_SERVICE_KEY }}
 
   deliver-app:
-    needs: [lint, test, build-app, vulnerability-scan]
+    needs: [lint, test, build-app, build-widgetbook, vulnerability-scan]
     if: github.event_name == 'push'
     uses: ./.github/workflows/deliver-app.yml
     with:
