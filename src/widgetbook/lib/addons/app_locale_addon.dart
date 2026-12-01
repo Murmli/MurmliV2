@@ -32,6 +32,7 @@ class AppLocaleAddon extends WidgetbookAddon<AppLocale> {
         child: Localizations.override(
           context: context,
           locale: setting.flutterLocale,
+          delegates: GlobalMaterialLocalizations.delegates,
           child: child,
         ),
       );
