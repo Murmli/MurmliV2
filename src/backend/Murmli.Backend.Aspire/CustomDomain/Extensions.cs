@@ -16,6 +16,11 @@ public static class Extensions
             ? resource.PublishAsAzureContainerApp(configureCustomDomain)
             : resource;
 
+    public static IResourceBuilder<ContainerResource> WithCustomDomain(this IResourceBuilder<ContainerResource> resource) =>
+        AddCustomDomainConfiguration(resource.ApplicationBuilder, resource.Resource.Name) is { } configureCustomDomain
+            ? resource.PublishAsAzureContainerApp(configureCustomDomain)
+            : resource;
+
     public static ReferenceExpression GetPublicUrl<T>(this IResourceBuilder<T> resource)
         where T : IResourceWithEndpoints
     {
