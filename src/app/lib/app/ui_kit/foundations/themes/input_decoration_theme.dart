@@ -31,6 +31,7 @@ InputDecorationThemeData buildInputDecorationTheme(AppColors colors) {
     labelStyle: labelStyle,
     floatingLabelStyle: labelStyle,
     helperStyle: helperStyle,
+    errorStyle: helperStyle.copyWith(color: colors.categoryRed),
     counterStyle: helperStyle.copyWith(color: colors.inkTertiary),
   );
 }
