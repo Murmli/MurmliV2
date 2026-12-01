@@ -174,6 +174,7 @@ void main() {
       final sources = readSources(['lib/app/features']);
 
       expect(sources, isNotEmpty);
+      expect(sources.keys, anyElement(startsWith(featuresRoot)));
       expect(findTimerViolations(sources), isEmpty);
     });
 
