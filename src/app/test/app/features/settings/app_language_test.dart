@@ -1,9 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter_test/flutter_test.dart';
-
 import 'package:app/app/features/settings/app_language.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('the keys of the languages are the languages the server accepts', () {

@@ -1,13 +1,5 @@
 import 'dart:async';
 
-import 'package:clock/clock.dart';
-import 'package:drift/native.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:hooks_riverpod/misc.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:talker/talker.dart';
-
 import 'package:app/app/core/authentication/account.dart';
 import 'package:app/app/core/authentication/signed_in_account_provider.dart';
 import 'package:app/app/core/build_mode/debug_build_provider.dart';
@@ -20,6 +12,13 @@ import 'package:app/app/core/logging/talker_provider.dart';
 import 'package:app/app/core/network/network_available_provider.dart';
 import 'package:app/app/core/storage/shared_preferences_provider.dart';
 import 'package:app/app/core/time/clock_provider.dart';
+import 'package:clock/clock.dart';
+import 'package:drift/native.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:hooks_riverpod/misc.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:talker/talker.dart';
 
 import 'crash_reporter.dart';
 

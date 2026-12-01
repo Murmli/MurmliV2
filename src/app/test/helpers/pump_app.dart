@@ -1,10 +1,3 @@
-import 'package:clock/clock.dart';
-import 'package:dio/dio.dart';
-import 'package:drift/drift.dart' show Value;
-import 'package:flutter_test/flutter_test.dart';
-import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:material_ui/material_ui.dart';
-
 import 'package:app/app/app.dart';
 import 'package:app/app/core/authentication/account.dart';
 import 'package:app/app/core/authentication/signed_in_account_provider.dart';
@@ -14,6 +7,12 @@ import 'package:app/app/core/flavor/flavor.dart';
 import 'package:app/app/core/storage/preference_keys.dart';
 import 'package:app/app/features/settings/providers/app_language_provider.dart';
 import 'package:app/i18n/strings.g.dart';
+import 'package:clock/clock.dart';
+import 'package:dio/dio.dart';
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'authentication.dart';
 import 'preferences.dart';

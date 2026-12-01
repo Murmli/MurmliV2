@@ -1,13 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:dio/dio.dart';
-import 'package:flutter_test/flutter_test.dart';
-
 import 'package:app/app/core/api/api_client_provider.dart';
 import 'package:app/app/core/api/failed_api_request_trace_id_provider.dart';
 import 'package:app/app/core/sync/sync_notice.dart';
 import 'package:app/app/core/sync/sync_round_outcome.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 import 'sync_test_setup.dart';
 import 'test_data_types.dart';

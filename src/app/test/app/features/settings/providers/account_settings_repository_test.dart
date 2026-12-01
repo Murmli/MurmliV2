@@ -1,11 +1,10 @@
 import 'dart:convert';
 
-import 'package:flutter_test/flutter_test.dart';
-
 import 'package:app/app/core/sync/sync_core.dart';
 import 'package:app/app/features/settings/app_language.dart';
 import 'package:app/app/features/settings/providers/account_settings_repository.dart';
 import 'package:app/app/features/settings/sync/account_settings_data_type.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../helpers/authentication.dart';
 import '../../../core/sync/sync_test_setup.dart';

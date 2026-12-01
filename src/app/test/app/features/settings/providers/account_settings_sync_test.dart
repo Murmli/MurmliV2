@@ -1,7 +1,5 @@
 import 'dart:convert';
 
-import 'package:flutter_test/flutter_test.dart';
-
 import 'package:app/app/core/build_mode/debug_build_provider.dart';
 import 'package:app/app/core/crash_reporting/crash_reporting_provider.dart';
 import 'package:app/app/core/flavor/flavor.dart';
@@ -13,6 +11,7 @@ import 'package:app/app/features/settings/providers/account_settings_sync_provid
 import 'package:app/app/features/settings/providers/app_language_provider.dart';
 import 'package:app/app/features/settings/sync/account_settings_data_type.dart';
 import 'package:app/i18n/strings.g.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 import '../../../core/sync/sync_test_setup.dart';
 

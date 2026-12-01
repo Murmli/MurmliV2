@@ -1,11 +1,10 @@
+import 'package:app/app/core/authentication/signed_in_account_provider.dart';
+import 'package:app/app/core/database/app_database.dart';
+import 'package:app/app/core/sync/sync_core.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-
-import 'package:app/app/core/authentication/signed_in_account_provider.dart';
-import 'package:app/app/core/database/app_database.dart';
-import 'package:app/app/core/sync/sync_core.dart';
 
 import '../../../helpers/authentication.dart';
 import '../../../helpers/preferences.dart';

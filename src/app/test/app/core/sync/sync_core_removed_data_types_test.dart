@@ -1,11 +1,10 @@
-import 'package:drift/drift.dart' show Value;
-import 'package:flutter_test/flutter_test.dart';
-
 import 'package:app/app/core/database/app_database.dart';
 import 'package:app/app/core/logging/talker_provider.dart';
 import 'package:app/app/core/sync/sync_data_types_provider.dart';
 import 'package:app/app/core/sync/sync_notice.dart';
 import 'package:app/app/features/settings/sync/account_settings_data_type.dart';
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers/preferences.dart';
 import '../../../helpers/provider_container.dart';

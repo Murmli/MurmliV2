@@ -1,17 +1,16 @@
 import 'dart:async';
 
-import 'package:auto_route/auto_route.dart';
-import 'package:dio/dio.dart';
-import 'package:flutter_test/flutter_test.dart';
-
 import 'package:app/app/core/authentication/account.dart';
 import 'package:app/app/core/router/app_router.dart';
-import 'package:app/app/features/home/widgets/floating_navigation_bar.dart';
 import 'package:app/app/features/home/home_page.dart';
 import 'package:app/app/features/home/home_tab.dart';
 import 'package:app/app/features/home/tabs/chat_page.dart';
+import 'package:app/app/features/home/widgets/floating_navigation_bar.dart';
 import 'package:app/app/features/onboarding/onboarding_page.dart';
 import 'package:app/app/features/settings/settings_page.dart';
+import 'package:auto_route/auto_route.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers/pump_app.dart';
 

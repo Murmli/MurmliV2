@@ -1,16 +1,15 @@
-import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
-
 import 'package:app/app/core/authentication/account.dart';
 import 'package:app/app/core/flavor/flavor.dart';
-import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:app/app/features/home/home_page.dart';
 import 'package:app/app/features/home/home_tab.dart';
 import 'package:app/app/features/home/tabs/calories_page.dart';
 import 'package:app/app/features/home/tabs/shopping_list_page.dart';
 import 'package:app/app/features/home/tabs/tab_placeholder.dart';
 import 'package:app/app/features/home/widgets/home_header.dart';
+import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:app/i18n/strings.g.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../helpers/pump_app.dart';
 

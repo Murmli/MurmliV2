@@ -1,9 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../i18n/strings.g.dart';
+import '../../../core/widgets/icon_tile.dart';
 import '../../../ui_kit/foundations/app_colors.dart';
 import '../../../ui_kit/foundations/app_spacing.dart';
-import '../../../core/widgets/icon_tile.dart';
 
 class FeatureCard extends StatelessWidget {
   const FeatureCard({super.key});

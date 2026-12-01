@@ -5,9 +5,9 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../i18n/strings.g.dart';
+import '../../ui_kit/foundations/app_spacing.dart';
 import '../api/failed_api_request_trace_id_provider.dart';
 import '../router/app_router_provider.dart';
-import '../../ui_kit/foundations/app_spacing.dart';
 
 class ApiErrorDialogListener extends HookConsumerWidget {
   const ApiErrorDialogListener({required this.child, super.key});

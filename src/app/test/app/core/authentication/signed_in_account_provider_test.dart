@@ -1,6 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:app/app/core/api/api_client_provider.dart';
+import 'package:app/app/core/api/failed_api_request_trace_id_provider.dart';
+import 'package:app/app/core/authentication/signed_in_account_provider.dart';
+import 'package:app/app/core/flavor/flavor.dart';
+import 'package:app/app/core/logging/talker_provider.dart';
+import 'package:app/app/core/storage/preference_keys.dart';
 import 'package:clock/clock.dart';
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
@@ -11,13 +17,6 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sign_in_with_apple_platform_interface/sign_in_with_apple_platform_interface.dart';
 import 'package:talker/talker.dart';
-
-import 'package:app/app/core/api/api_client_provider.dart';
-import 'package:app/app/core/api/failed_api_request_trace_id_provider.dart';
-import 'package:app/app/core/authentication/signed_in_account_provider.dart';
-import 'package:app/app/core/flavor/flavor.dart';
-import 'package:app/app/core/logging/talker_provider.dart';
-import 'package:app/app/core/storage/preference_keys.dart';
 
 import '../../../helpers/authentication.dart';
 import '../../../helpers/google_sign_in.dart';

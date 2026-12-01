@@ -1,10 +1,9 @@
+import 'package:app/app/core/api/api_client_provider.dart';
+import 'package:app/i18n/strings.g.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-
-import 'package:app/app/core/api/api_client_provider.dart';
-import 'package:app/i18n/strings.g.dart';
 
 import '../../../helpers/authentication.dart';
 import '../../../helpers/http_client_adapter.dart';

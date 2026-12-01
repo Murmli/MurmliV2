@@ -3,14 +3,6 @@ import 'dart:collection';
 import 'dart:convert';
 import 'dart:math';
 
-import 'package:clock/clock.dart';
-import 'package:dio/dio.dart';
-import 'package:drift/drift.dart' show OrderingTerm;
-import 'package:drift/native.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:hooks_riverpod/misc.dart';
-
 import 'package:app/app/core/api/api_client_provider.dart';
 import 'package:app/app/core/crash_reporting/crash_reporter_provider.dart';
 import 'package:app/app/core/database/app_database.dart';
@@ -20,6 +12,13 @@ import 'package:app/app/core/sync/sync_data_type.dart';
 import 'package:app/app/core/sync/sync_data_types_provider.dart';
 import 'package:app/app/core/sync/sync_random_provider.dart';
 import 'package:app/app/core/sync/sync_round_outcome.dart';
+import 'package:clock/clock.dart';
+import 'package:dio/dio.dart';
+import 'package:drift/drift.dart' show OrderingTerm;
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:hooks_riverpod/misc.dart';
 
 import '../../../helpers/authentication.dart';
 import '../../../helpers/crash_reporter.dart';

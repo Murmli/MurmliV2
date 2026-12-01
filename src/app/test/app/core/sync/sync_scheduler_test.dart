@@ -1,9 +1,5 @@
 import 'dart:async';
 
-import 'package:dio/dio.dart';
-import 'package:fake_async/fake_async.dart';
-import 'package:flutter_test/flutter_test.dart';
-
 import 'package:app/app/core/api/api_client_provider.dart';
 import 'package:app/app/core/authentication/account.dart';
 import 'package:app/app/core/authentication/signed_in_account_provider.dart';
@@ -11,6 +7,9 @@ import 'package:app/app/core/lifecycle/app_foreground_provider.dart';
 import 'package:app/app/core/network/network_available_provider.dart';
 import 'package:app/app/core/sync/sync_activity.dart';
 import 'package:app/app/core/sync/sync_scheduler.dart';
+import 'package:dio/dio.dart';
+import 'package:fake_async/fake_async.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers/authentication.dart';
 import '../../../helpers/http_client_adapter.dart';

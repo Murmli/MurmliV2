@@ -17,3 +17,4 @@ linter:
   rules:
     - discarded_futures
     - unawaited_futures
+    - directives_ordering
