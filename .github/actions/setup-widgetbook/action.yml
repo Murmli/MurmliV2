@@ -1,0 +1,15 @@
+name: Set up widgetbook
+description: Sets up the app (Flutter version from src/app/.fvmrc, locked dependencies, code generation), then resolves the locked dependencies of the widgetbook and runs its code generation.
+
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/setup-app
+
+    - run: flutter pub get --enforce-lockfile
+      shell: bash
+      working-directory: src/widgetbook
+
+    - run: dart run build_runner build
+      shell: bash
+      working-directory: src/widgetbook

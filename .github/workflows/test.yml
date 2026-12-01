@@ -33,3 +33,14 @@ jobs:
         with:
           global-json-file: src/backend/global.json
       - run: dotnet test
+
+  widgetbook:
+    name: Widgetbook
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/widgetbook
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-widgetbook
+      - run: flutter test
