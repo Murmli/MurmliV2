@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/widgets/icon_tile.dart';
+import '../../../ui_kit/components/icon_tile.dart';
 import '../../../ui_kit/foundations/app_colors.dart';
 
 class SettingsRow extends StatelessWidget {

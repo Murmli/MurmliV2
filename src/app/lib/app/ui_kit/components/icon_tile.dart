@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../ui_kit/foundations/app_colors.dart';
-import '../../ui_kit/foundations/app_spacing.dart';
+import '../foundations/app_colors.dart';
+import '../foundations/app_spacing.dart';
 
 class IconTile extends StatelessWidget {
   const IconTile({required this.icon, super.key});

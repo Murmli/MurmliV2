@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../i18n/strings.g.dart';
 import '../../../core/crash_reporting/crash_reporting_provider.dart';
-import '../../../core/widgets/icon_tile.dart';
+import '../../../ui_kit/components/icon_tile.dart';
 import '../providers/account_settings_sync_provider.dart';
 
 class CrashReportingSwitch extends ConsumerWidget {
