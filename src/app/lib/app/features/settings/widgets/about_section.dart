@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../i18n/strings.g.dart';
 import '../../../ui_kit/components/list_entry.dart';
+import '../../../ui_kit/components/section_card.dart';
 import '../providers/app_version_provider.dart';
-import 'settings_section.dart';
 
 class AboutSection extends StatelessWidget {
   const AboutSection({super.key});
@@ -12,7 +12,7 @@ class AboutSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final translations = context.t.settings.about;
-    return SettingsSection(
+    return SectionCard(
       title: translations.section,
       children: [
         ListEntry(

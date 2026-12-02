@@ -9,8 +9,8 @@ import '../../../core/widgets/confirmation_dialog.dart';
 import '../../../core/widgets/message_dialog.dart';
 import '../../../core/widgets/slide_to_confirm_dialog.dart';
 import '../../../ui_kit/components/list_entry.dart';
+import '../../../ui_kit/components/section_card.dart';
 import '../providers/account_actions_provider.dart';
-import 'settings_section.dart';
 
 class AccountSection extends ConsumerWidget {
   const AccountSection({super.key});
@@ -19,7 +19,7 @@ class AccountSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final translations = context.t.settings.account;
     final runningAction = ref.watch(accountActionsProvider);
-    return SettingsSection(
+    return SectionCard(
       title: translations.section,
       children: [
         ListEntry(
