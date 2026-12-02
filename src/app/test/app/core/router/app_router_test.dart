@@ -5,9 +5,9 @@ import 'package:app/app/core/router/app_router.dart';
 import 'package:app/app/features/home/home_page.dart';
 import 'package:app/app/features/home/home_tab.dart';
 import 'package:app/app/features/home/tabs/chat_page.dart';
-import 'package:app/app/features/home/widgets/floating_navigation_bar.dart';
 import 'package:app/app/features/onboarding/onboarding_page.dart';
 import 'package:app/app/features/settings/settings_page.dart';
+import 'package:app/app/ui_kit/components/floating_navigation_bar.dart';
 import 'package:auto_route/auto_route.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -35,8 +35,8 @@ void main() {
       expect(
         tester
             .widget<FloatingNavigationBar>(find.byType(FloatingNavigationBar))
-            .activeTab,
-        HomeTab.chat,
+            .selectedIndex,
+        HomeTab.chat.index,
       );
     });
 
