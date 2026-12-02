@@ -24,6 +24,9 @@ public sealed class SyncLoadEnvironment : IAsyncLifetime
 
     private const long ApiMemoryBytes = 512L * 1024 * 1024;
 
+    // Like the termination grace period of the Container App api
+    private const uint ApiStopTimeoutSeconds = 90;
+
     private const long DatabaseNanoCpus = 1_000_000_000;
 
     private const long DatabaseMemoryBytes = 2L * 1024 * 1024 * 1024;
@@ -39,6 +42,10 @@ public sealed class SyncLoadEnvironment : IAsyncLifetime
     private static readonly string[] DurableSettings = ["fsync", "full_page_writes", "synchronous_commit"];
 
     private static readonly string[] ReportedSettings = [.. DurableSettings, "max_connections", "superuser_reserved_connections", "server_version"];
+
+    private static readonly Uri PlaceholderAddress = new("http://api.load");
+
+    private static readonly TimeSpan StatePollInterval = TimeSpan.FromMilliseconds(100);
 
     private Task? startup;
 
@@ -58,9 +65,15 @@ public sealed class SyncLoadEnvironment : IAsyncLifetime
 
     private HttpClient? httpClient;
 
+    private Uri? apiAddress;
+
+    private int? configuredShutdownReconnectWindowSeconds;
+
     internal SyncLoadSettings Settings => settings ?? throw new InvalidOperationException(NotStartedMessage);
 
     internal HttpClient HttpClient => httpClient ?? throw new InvalidOperationException(NotStartedMessage);
+
+    private Uri ApiAddress => apiAddress ?? throw new InvalidOperationException(NotStartedMessage);
 
     private PostgreSqlContainer DatabaseContainer => database ?? throw new InvalidOperationException(NotStartedMessage);
 
@@ -99,7 +112,62 @@ public sealed class SyncLoadEnvironment : IAsyncLifetime
 
         var end = await ReadApiContainerAsync();
         await AssertApiRunningAsync();
-        return new SyncLoadWindow(units, start, end, ApiNanoCpus / 1_000_000_000d);
+        return CreateWindow(units, start, end);
+    }
+
+    internal SyncLoadWindow CreateWindow(int units, SyncLoadContainerReading start, SyncLoadContainerReading end) =>
+        new(units, start, end, ApiNanoCpus / 1_000_000_000d);
+
+    internal async Task ConfigureShutdownReconnectWindowAsync(int seconds)
+    {
+        if (configuredShutdownReconnectWindowSeconds == seconds)
+        {
+            return;
+        }
+
+        try
+        {
+            await ApiContainer.DisposeAsync();
+            api = null;
+            await StartApiAsync(seconds);
+        }
+        catch
+        {
+            await StopAsync();
+            startup = null;
+            largestAccount = null;
+            throw;
+        }
+    }
+
+    internal async Task<long> StopApiAsync(bool kill)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        if (kill)
+        {
+            await DockerEngine.Containers.KillContainerAsync(ApiContainer.Id, new ContainerKillParameters(), cancellationToken);
+        }
+        else
+        {
+            await DockerEngine.Containers.StopContainerAsync(
+                ApiContainer.Id,
+                new ContainerStopParameters { WaitBeforeKillSeconds = ApiStopTimeoutSeconds },
+                cancellationToken
+            );
+        }
+
+        while (await ReadApiStateAsync() is { Running: true })
+        {
+            await Task.Delay(StatePollInterval, cancellationToken);
+        }
+
+        return (await ReadApiStateAsync()).ExitCode;
+    }
+
+    internal async Task StartStoppedApiAsync()
+    {
+        await DockerEngine.Containers.StartContainerAsync(ApiContainer.Id, new ContainerStartParameters(), TestContext.Current.CancellationToken);
+        apiAddress = await ReadApiAddressAsync();
     }
 
     internal async Task<(long ProcessedCommandBytes, long TombstoneBytes, long ProcessedCommands, long Tombstones)> ReadSyncTablesAsync(IReadOnlyList<Guid> scopeIds)
@@ -169,6 +237,8 @@ public sealed class SyncLoadEnvironment : IAsyncLifetime
     {
         httpClient?.Dispose();
         httpClient = null;
+        apiAddress = null;
+        configuredShutdownReconnectWindowSeconds = null;
         docker?.Dispose();
         docker = null;
         if (api is not null)
@@ -246,12 +316,30 @@ public sealed class SyncLoadEnvironment : IAsyncLifetime
         Assert.Equal(("35", "0"), (databaseSettings["max_connections"], databaseSettings["superuser_reserved_connections"]));
         Assert.Equal((DatabaseNanoCpus, DatabaseMemoryBytes), (databaseHostConfiguration.NanoCPUs, databaseHostConfiguration.Memory));
 
+        // The handler sends each request to the current address of the API container, whose host port changes with every start
+        httpClient = new HttpClient(new SyncLoadApiAddressHandler(() => ApiAddress)) { BaseAddress = PlaceholderAddress, Timeout = TimeSpan.FromMinutes(5) };
+        await StartApiAsync(shutdownReconnectWindowSeconds: null);
+        SyncLoadReport.Write(
+            "environment",
+            "settings",
+            ("seed", settings.Seed),
+            ("lists", settings.Lists),
+            ("itemsPerList", settings.ItemsPerList),
+            ("queueCommands", settings.QueueCommands),
+            ("settleSeconds", settings.Settle.TotalSeconds),
+            ("windowLimitSeconds", settings.Window.TotalSeconds)
+        );
+    }
+
+    private async Task StartApiAsync(int? shutdownReconnectWindowSeconds)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
         api = new ContainerBuilder(ApiImage)
-            .WithBindMount(publishDirectory, ApiDirectory, AccessMode.ReadOnly)
+            .WithBindMount(publishDirectory ?? throw new InvalidOperationException(NotStartedMessage), ApiDirectory, AccessMode.ReadOnly)
             .WithWorkingDirectory(ApiDirectory)
             .WithEntrypoint("dotnet", "Murmli.Backend.Api.Host.dll")
-            .WithEnvironment(CreateApiEnvironment())
-            .WithNetwork(network)
+            .WithEnvironment(CreateApiEnvironment(shutdownReconnectWindowSeconds))
+            .WithNetwork(network ?? throw new InvalidOperationException(NotStartedMessage))
             .WithPortBinding(ApiPort, assignRandomHostPort: true)
             .WithCreateParameterModifier(parameters => LimitResources(parameters, ApiNanoCpus, ApiMemoryBytes))
             .WithWaitStrategy(
@@ -273,12 +361,7 @@ public sealed class SyncLoadEnvironment : IAsyncLifetime
             throw;
         }
 
-        httpClient = new HttpClient(new SocketsHttpHandler { UseProxy = false })
-        {
-            BaseAddress = new Uri($"http://{api.Hostname}:{api.GetMappedPublicPort(ApiPort)}"),
-            Timeout = TimeSpan.FromMinutes(5),
-        };
-        var inspection = await docker.Containers.InspectContainerAsync(api.Id, cancellationToken);
+        var inspection = await DockerEngine.Containers.InspectContainerAsync(api.Id, cancellationToken);
         var apiHostConfiguration = inspection.HostConfig ?? throw new InvalidOperationException("Docker returned no host config.");
         SyncLoadReport.WriteText(
             "environment",
@@ -287,23 +370,17 @@ public sealed class SyncLoadEnvironment : IAsyncLifetime
             ("runtime", inspection.Config?.Env?.SingleOrDefault(variable => variable.StartsWith(RuntimeVersionVariable, StringComparison.Ordinal))?[RuntimeVersionVariable.Length..] ?? "unknown"),
             ("nanoCpus", apiHostConfiguration.NanoCPUs.ToString(CultureInfo.InvariantCulture)),
             ("memoryBytes", apiHostConfiguration.Memory.ToString(CultureInfo.InvariantCulture)),
-            ("memorySwapBytes", apiHostConfiguration.MemorySwap.ToString(CultureInfo.InvariantCulture))
-        );
-        SyncLoadReport.Write(
-            "environment",
-            "settings",
-            ("seed", settings.Seed),
-            ("lists", settings.Lists),
-            ("itemsPerList", settings.ItemsPerList),
-            ("queueCommands", settings.QueueCommands),
-            ("settleSeconds", settings.Settle.TotalSeconds),
-            ("windowLimitSeconds", settings.Window.TotalSeconds)
+            ("memorySwapBytes", apiHostConfiguration.MemorySwap.ToString(CultureInfo.InvariantCulture)),
+            ("shutdownReconnectWindowSeconds", shutdownReconnectWindowSeconds?.ToString(CultureInfo.InvariantCulture) ?? "default")
         );
         Assert.Equal((ApiNanoCpus, ApiMemoryBytes), (apiHostConfiguration.NanoCPUs, apiHostConfiguration.Memory));
+        apiAddress = await ReadApiAddressAsync();
+        configuredShutdownReconnectWindowSeconds = shutdownReconnectWindowSeconds;
     }
 
-    private Dictionary<string, string> CreateApiEnvironment() =>
-        new()
+    private static Dictionary<string, string> CreateApiEnvironment(int? shutdownReconnectWindowSeconds)
+    {
+        var environment = new Dictionary<string, string>
         {
             ["ConnectionStrings__murmli"] = new NpgsqlConnectionStringBuilder
             {
@@ -324,9 +401,21 @@ public sealed class SyncLoadEnvironment : IAsyncLifetime
             ["Sync__RateLimits__DeviceRequestsPerMinute"] = "1000000",
             ["Sync__RateLimits__AccountRequestsPerMinute"] = "1000000",
             ["Sync__RateLimits__AccountCommandsPerHour"] = "100000000",
+            ["Sync__RateLimits__LiveConnectsPerDevicePerMinute"] = "1000000",
+            ["Sync__Live__MaxConnectionsPerAccount"] = "1000",
+            ["Sharing__RateLimits__InvitationsPerHour"] = "1000000",
+            ["Sharing__RateLimits__InvitationUsesPerMinute"] = "1000000",
+            ["Sharing__RateLimits__OperationsPerMinute"] = "1000000",
             ["Sharing__InvitationLinkBaseAddress"] = "https://invite.test",
             ["Logging__Console__LogLevel__Default"] = "Warning",
         };
+        if (shutdownReconnectWindowSeconds is { } seconds)
+        {
+            environment["Sync__Live__ShutdownReconnectWindowSeconds"] = seconds.ToString(CultureInfo.InvariantCulture);
+        }
+
+        return environment;
+    }
 
     private async Task<SyncLoadAccount> CreateLargestAccountAsync()
     {
@@ -339,18 +428,35 @@ public sealed class SyncLoadEnvironment : IAsyncLifetime
 
     private async Task AssertApiRunningAsync()
     {
-        var state = (await DockerEngine.Containers.InspectContainerAsync(ApiContainer.Id, TestContext.Current.CancellationToken)).State
-            ?? throw new InvalidOperationException("Docker returned no container state.");
-        if (state.Running && !state.OOMKilled)
+        var state = await ReadApiStateAsync();
+        if (state.Running && !state.OutOfMemoryKilled)
         {
             return;
         }
 
         await WriteApiLogsAsync();
-        Assert.Fail($"The API container stopped (OOMKilled {state.OOMKilled}, exit code {state.ExitCode}).");
+        Assert.Fail($"The API container stopped (OOMKilled {state.OutOfMemoryKilled}, exit code {state.ExitCode}).");
     }
 
-    private async Task<SyncLoadContainerReading> ReadApiContainerAsync()
+    private async Task<(bool Running, bool OutOfMemoryKilled, long ExitCode)> ReadApiStateAsync()
+    {
+        var state =
+            (await DockerEngine.Containers.InspectContainerAsync(ApiContainer.Id, TestContext.Current.CancellationToken)).State
+            ?? throw new InvalidOperationException("Docker returned no container state.");
+        return (state.Running, state.OOMKilled, state.ExitCode);
+    }
+
+    private async Task<Uri> ReadApiAddressAsync()
+    {
+        var inspection = await DockerEngine.Containers.InspectContainerAsync(ApiContainer.Id, TestContext.Current.CancellationToken);
+        var binding =
+            inspection.NetworkSettings?.Ports is { } ports && ports.TryGetValue($"{ApiPort}/tcp", out var bindings) && bindings?.FirstOrDefault() is { } first
+                ? first
+                : throw new InvalidOperationException("Docker returned no host port of the API.");
+        return new UriBuilder(Uri.UriSchemeHttp, ApiContainer.Hostname, int.Parse(binding.HostPort, CultureInfo.InvariantCulture)).Uri;
+    }
+
+    internal async Task<SyncLoadContainerReading> ReadApiContainerAsync()
     {
         var statisticsReport = new StatisticsReport();
         await DockerEngine.Containers.GetContainerStatsAsync(

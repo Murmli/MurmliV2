@@ -6,7 +6,7 @@ namespace Murmli.Backend.Api.Tests.Infrastructure;
 
 internal static class SharingRequests
 {
-    private const string OperationIdHeader = "Murmli-Operation-Id";
+    public const string OperationIdHeader = "Murmli-Operation-Id";
 
     public static string GetSecret(this CreatedInvitationResponse invitation) => invitation.Link[(invitation.Link.IndexOf('#') + 1)..];
 
