@@ -1,4 +1,5 @@
 import 'package:app/app/core/api/api_client_provider.dart';
+import 'package:app/app/ui_kit/components/message_dialog.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -42,7 +43,7 @@ void main() {
 
         await failRequest(tester);
 
-        expect(find.byType(AlertDialog), findsOneWidget);
+        expect(find.byType(MessageDialog), findsOneWidget);
         expect(find.text(sentTraceId(adapter.requests.single)), findsOneWidget);
       },
     );
@@ -55,7 +56,7 @@ void main() {
         await failRequest(tester);
         await failRequest(tester);
 
-        expect(find.byType(AlertDialog), findsOneWidget);
+        expect(find.byType(MessageDialog), findsOneWidget);
         expect(find.text(sentTraceId(adapter.requests.first)), findsOneWidget);
       },
     );
@@ -70,7 +71,7 @@ void main() {
 
         await failRequest(tester);
 
-        expect(find.byType(AlertDialog), findsOneWidget);
+        expect(find.byType(MessageDialog), findsOneWidget);
         expect(find.text(sentTraceId(adapter.requests.last)), findsOneWidget);
       },
     );
@@ -85,7 +86,7 @@ void main() {
         await changeLifecycleState(tester, AppLifecycleState.resumed);
         await tester.pumpAndSettle();
 
-        expect(find.byType(AlertDialog), findsNothing);
+        expect(find.byType(MessageDialog), findsNothing);
       },
     );
   });
