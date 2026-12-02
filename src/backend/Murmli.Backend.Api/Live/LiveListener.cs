@@ -103,13 +103,13 @@ internal sealed partial class LiveListener(
         NpgsqlConnection connection;
         await using (var scope = scopeFactory.CreateAsyncScope())
         {
-            var efConnection = (NpgsqlConnection)scope.ServiceProvider.GetRequiredService<MurmliDbContext>().Database.GetDbConnection();
-            var connectionString = new NpgsqlConnectionStringBuilder(efConnection.ConnectionString)
+            var entityFrameworkConnection = (NpgsqlConnection)scope.ServiceProvider.GetRequiredService<MurmliDbContext>().Database.GetDbConnection();
+            var connectionString = new NpgsqlConnectionStringBuilder(entityFrameworkConnection.ConnectionString)
             {
                 Pooling = false,
                 ApplicationName = ApplicationName,
             }.ConnectionString;
-            connection = await efConnection.CloneWithAsync(connectionString, cancellationToken);
+            connection = await entityFrameworkConnection.CloneWithAsync(connectionString, cancellationToken);
         }
 
         try
