@@ -7,6 +7,7 @@ Betriebsdoku (Einrichtung, Deploy-Ablauf): [BackOffice, docs/03_Betrieb/Deployme
 - Umgebungen heißen `azure-<name>`, derzeit `azure-dev` in `rg-murmli-dev`.
 - Dev deployt nur `deploy-backend.yml` über das GitHub-Environment `development` (nur `main`): OIDC als Managed Identity mit Contributor und einem auf AcrPull beschränkten RBAC Administrator auf `rg-murmli-dev`.
 - `deploy-backend.yml` liest die Aspire-CLI-Version aus dem `Sdk`-Attribut des AppHost-csproj.
+- Die Basis der Einladungslinks ([api.md](api.md#teilen)) steht je Umgebung als `Sharing:InvitationLinkBaseAddress` in `appsettings.azure-<name>.json` (in Dev `https://dev.murmli.de`, lokal ebenso aus `appsettings.Development.json`), nie in `appsettings.json`. `WithInvitationLinks` (`Api/Extensions.cs`) reicht sie als `Sharing__InvitationLinkBaseAddress` an `api`; fehlt sie, bricht der AppHost ab (`GetRequiredConfigurationValue` in `Configuration/ConfigurationExtensions.cs`, wie bei `Apple:BundleIdentifier` und `Google:WebClientId`).
 - Die Images von `api`, `auth`, `product-import` und `website` tragen den Tag `<Run-Nummer>-<kurzer Commit-SHA>` (etwa `412-c631ea7`): `deploy-backend.yml` setzt `ContainerImage__Tag`, `WithContainerImageTag` (`ContainerImage/Extensions.cs`) übernimmt ihn. Beim Aufruf aus `ci.yml` ist es die Run-Nummer des CI-Laufs, beim manuellen Start die von „Deploy backend“. Ohne `ContainerImage:Tag`, also bei einem lokalen Deploy, bleibt Aspires Tag `aspire-deploy-<Zeitstempel>`.
 
 ## Secret-Parameter
@@ -38,7 +39,32 @@ Nach einer Neuanlage der Umgebung zuerst alle Zertifikatsnamen leeren, sonst ver
 
 ## Aufräumen des Abgleichs
 
-Abgelaufene Löschmarkierungen und Kommando-IDs entfernt der Hintergrunddienst `SyncCleanupService` in der API ([sync.md](sync.md#aufbewahrung-und-aufräumen)), ohne eigene Ressource; derselbe Lauf schließt hängengebliebene Kontolöschungen ab ([authentication.md](authentication.md#konto-löschen)). Er läuft eine Minute nach jedem Start der API und danach alle 24 Stunden, solange die Instanz läuft. In Dev, wo die API auf null Instanzen herunterfährt, läuft er also bei jedem Kaltstart und täglich nur während der Nutzung; ohne Nutzung wächst dort nichts nach. Mehrere Instanzen und die Revisionen eines Deploys stören sich nicht, die Lease in `sync.cleanup_lease` lässt höchstens einen Lauf zu. `Sync:Cleanup:Enabled=false` schaltet ihn ab; derzeit setzt keine Umgebung einen `Sync:Cleanup:*`-Wert.
+Abgelaufene Löschmarkierungen, Kommando-IDs und Einladungen entfernt der Hintergrunddienst `SyncCleanupService` in der API ([sync.md](sync.md#aufbewahrung-und-aufräumen)), ohne eigene Ressource; derselbe Lauf schließt hängengebliebene Kontolöschungen ab ([authentication.md](authentication.md#konto-löschen)). Er läuft eine Minute nach jedem Start der API und danach alle 24 Stunden, solange die Instanz läuft. In Dev, wo die API auf null Instanzen herunterfährt, läuft er also bei jedem Kaltstart und täglich nur während der Nutzung; ohne Nutzung wächst dort nichts nach. Mehrere Instanzen und die Revisionen eines Deploys stören sich nicht, die Lease in `sync.cleanup_lease` lässt höchstens einen Lauf zu. `Sync:Cleanup:Enabled=false` schaltet ihn ab; derzeit setzt keine Umgebung einen `Sync:Cleanup:*`-Wert.
+
+## Verbindungen der Datenbank
+
+Das Pool-Maximum der API steht je Umgebung als `Database:MaxPoolSize` in `appsettings.azure-<name>.json` (in Dev 10), nie in `appsettings.json`: Eine neue Umgebung erbte sonst den Wert von Dev. `WithDatabasePool` (`Api/Extensions.cs`) reicht ihn als `Database__MaxPoolSize` an `api`; fehlt er, bleibt der Standard von Npgsql (100), so bei `aspire run` und in den Aspire-Tests ([database.md](database.md#verbindungspool)). Eine weitere Umgebung, etwa Produktion, setzt ihren eigenen Wert in ihrer `appsettings.azure-<name>.json`.
+
+Der Wert folgt aus den Verbindungen, die der Server Anwendungen erlaubt (Burstable B1ms: 35, [#140](https://github.com/Murmli/MurmliV2/issues/140)). Dagegen zählen:
+
+1. je Instanz der API ihr Pool-Maximum (`Database:MaxPoolSize`) und eine Verbindung zum Mithören ([sync.md](sync.md#mithören)).
+2. zwei Instanzen der API, auch bei `MaxReplicas = 1`: Bei jedem Deploy laufen die alte und die neue Revision kurz nebeneinander ([Herunterfahren](#herunterfahren)).
+3. der Pool von `auth`: node-postgres mit seinem Standard von 10 Verbindungen, `src/auth/src/infrastructure/database.ts` setzt kein `max`.
+4. der Produktimport, solange er läuft.
+5. eine Reserve für die Wartung (eigener Zugang zur Datenbank, siehe Betriebsdoku).
+
+Standardregel: 2 × (`Database:MaxPoolSize` + 1) + 10 (`auth`) + Produktimport + Reserve ≤ Verbindungen des Servers für Anwendungen. Messwerte, Faustregeln und Kosten stehen nur in [Murmli/BackOffice#18](https://github.com/Murmli/BackOffice/issues/18).
+
+## Herunterfahren
+
+Ersetzt oder entfernt Container Apps eine Revision, etwa bei einem Deploy, sendet es der API SIGTERM und beendet den Prozess nach `terminationGracePeriodSeconds` mit SIGKILL. Danach läuft es so ab:
+
+1. SIGTERM löst `ApplicationStopping` aus. Jede Verbindung des Live-Kanals sendet `closing` mit `Sync:Live:ShutdownReconnectWindowSeconds` und endet ([sync.md](sync.md#dauer-und-herunterfahren)).
+2. Kestrel nimmt keine neuen Verbindungen mehr an. Laufende Anfragen haben bis zur Zeitgrenze des Herunterfahrens der API Zeit, fest 60 s (`HostOptions.ShutdownTimeout`, gesetzt in `AddApi()` aus `HostApplicationBuilderExtensions.ShutdownTimeout`), danach bricht Kestrel sie ab.
+3. `Sync:RequestDeadline` (45 s) bleibt unter dieser Zeitgrenze, sonst startet die API nicht (`SyncRequestDeadlineValidator`, `ValidateOnStart`). Eine Anfrage an `/v1/sync`, die beim SIGTERM läuft, endet also vorher, mit Antwort oder 503.
+4. `terminationGracePeriodSeconds` der Container App `api` ist 90 (`Api/Extensions.cs`, Standard von Container Apps: 30) und liegt über den 60 s, so trifft SIGKILL nie eine laufende Anfrage; der Rest bleibt für das Entsorgen des Hosts samt der zuletzt gepufferten Telemetrie (`await using var app` in `Program.cs`).
+
+Während des Wechsels laufen alte und neue Revision nebeneinander, deshalb rechnet die Formel unter [Verbindungen der Datenbank](#verbindungen-der-datenbank) mit zwei Instanzen.
 
 ## Sicherung einspielen
 
@@ -51,6 +77,9 @@ Nach dem Einspielen einer Sicherung erneuert ein Mensch die Kennung der Datenban
 | `aspire run`/`dotnet test` nur mit lokalen Ressourcen | Sonst legen sie echte Azure-Ressourcen an. |
 | Subscription-ID nur als Secret | Das Repo ist öffentlich. |
 | `Azure:*`-Werte nur in `appsettings.azure-<name>.json` | Sonst bindet sie auch `aspire run`. |
+| Pool-Maximum der API je Umgebung, gerechnet mit zwei Instanzen | Während eines Deploys halten alte und neue Revision je einen eigenen Pool. Verworfen: die Verbindungen der alten Revision beim SIGTERM freigeben (die Datenquelle von EF Core ist nur über interne API erreichbar, und `NpgsqlDataSource.Clear()` schließt nur freie Verbindungen), ein fester Wert in `appsettings.json` (gälte für jede Umgebung). |
+| Feste Zeitgrenze des Herunterfahrens der API (60 s) statt einer Einstellung | Sie bildet mit `terminationGracePeriodSeconds` im AppHost ein gekoppeltes Paar, das sich nur gemeinsam ändern lässt; eine Einstellung je Umgebung könnte über die Wartezeit von Container Apps wachsen, ohne dass der AppHost folgt. `Sync:RequestDeadline` prüft die API beim Start gegen sie. |
+| `terminationGracePeriodSeconds` 90 statt des Standards 30 | Mit 30 s träfe SIGKILL Anfragen an `/v1/sync`, die bis zu `Sync:RequestDeadline` (45 s) laufen; der Standard von `HostOptions.ShutdownTimeout` (30 s) hätte sie schon vorher abgebrochen. |
 | Custom Domain im AppHost statt nur im Portal | Jeder Deploy wendet die Container App vollständig neu an und entfernt eine nur im Portal angelegte Domain samt Bindung. |
 | Bis zu zwei Wiederholungen von `aspire deploy` | Aspire provisioniert pro App mit Datenbankzugriff (derzeit `api`, `auth`, `product-import`) parallel ein eigenes Postgres-Admin-Modul, Flexible Server lehnt das mitunter mit `ServerIsBusy` ab. Eine Wiederholung nutzt den Deploy-Stand auf dem Runner und wiederholt nur gescheiterte Module. |
 | Image-Tag aus Run-Nummer und Commit-SHA | Aspires Tag `aspire-deploy-<Zeitstempel>` lässt sich keinem CI-Lauf zuordnen. Jeder eigene Push-Callback ersetzt ihn durch `latest`, deshalb registriert der AppHost den Tag nur, wenn er gesetzt ist. Re-runs und die Wiederholungen von `aspire deploy` pushen denselben Tag erneut, für denselben Commit unschädlich. |
@@ -61,6 +90,6 @@ Nach dem Einspielen einer Sicherung erneuert ein Mensch die Kennung der Datenban
 | Ressourcennamen und Naming-Schema bleiben | Eine Umbenennung legt neue, leere Ressourcen an. Aspire löscht beim Deploy nie etwas, die alten kosten weiter. |
 | Gemeinsame Identity `backend-identity` | Aspire macht jede Identity zu einem eigenen Postgres-Entra-Admin mit eigener Rolle, Tabellen gehören der migrierenden Rolle. Verworfen: getrennte Identities, gegenseitiger Zugriff ginge nur über Azure-spezifisches Verhalten von `azure_pg_admin` und wäre lokal nicht testbar. Auch `auth` hat sie, sein Modul `auth-roles-postgres` gleicht denen der anderen Apps (derselbe Principal) und brauchte keine Vorbereitung in Azure. |
 | Ausgeschlossene Azure-Features | Preview oder Zusatzkosten. |
-| Aufräumen des Abgleichs als Hintergrunddienst in der API | Keine neue Ressource und kein neuer Ressourcenname, kein weiteres Postgres-Admin-Modul je Deploy (`ServerIsBusy`), kein eigener Verbindungspool neben den 35 Verbindungen des Servers. Dass er in Dev nur läuft, während die API läuft, ist unschädlich, ohne Nutzung wächst nichts nach. Verworfen: geplanter Container-Apps-Job. |
+| Aufräumen des Abgleichs als Hintergrunddienst in der API | Keine neue Ressource und kein neuer Ressourcenname, kein weiteres Postgres-Admin-Modul je Deploy (`ServerIsBusy`), kein eigener Verbindungspool, der gegen die Verbindungen des Servers zählt ([Verbindungen der Datenbank](#verbindungen-der-datenbank)). Dass er in Dev nur läuft, während die API läuft, ist unschädlich, ohne Nutzung wächst nichts nach. Verworfen: geplanter Container-Apps-Job. |
 
 Verworfene Wege für Telemetrie (OpenTelemetry-Agent der Umgebung, OTLP-Aufnahme von Azure Monitor): [telemetry.md](telemetry.md#entscheidungen).

@@ -2,6 +2,7 @@ using Aspire.Hosting.Azure;
 using Aspire.Hosting.JavaScript;
 using Microsoft.Extensions.Configuration;
 using Murmli.Backend.Aspire.Auth;
+using Murmli.Backend.Aspire.Configuration;
 using Murmli.Backend.Aspire.ContainerImage;
 using Murmli.Backend.Aspire.CustomDomain;
 using Murmli.Backend.Aspire.Telemetry;
@@ -27,6 +28,9 @@ public static class Extensions
             .WithContainerImageTag()
             .WithAuth(auth, authServiceKey)
             .WithOpenApiDocument()
+            .WithInvitationLinks()
+            .WithDatabasePool()
+            .WithLiveSettings()
             .WithExternalHttpEndpoints()
             .WithHttpHealthCheck("/health")
             .WithCustomDomain()
@@ -35,6 +39,8 @@ public static class Extensions
                 {
                     containerApp.Template.Scale.MinReplicas = 0;
                     containerApp.Template.Scale.MaxReplicas = 1;
+                    // Must stay above the API's shutdown timeout of 60 s
+                    containerApp.Template.TerminationGracePeriodSeconds = 90;
                     var container = containerApp.Template.Containers.Single().Value!;
                     container.Resources.Cpu = 0.25;
                     container.Resources.Memory = "0.5Gi";
@@ -50,4 +56,33 @@ public static class Extensions
 
         return resource;
     }
+
+    private static IResourceBuilder<ProjectResource> WithDatabasePool(this IResourceBuilder<ProjectResource> resource)
+    {
+        if (resource.ApplicationBuilder.Configuration["Database:MaxPoolSize"] is { Length: > 0 } maximum)
+        {
+            resource.WithEnvironment("Database__MaxPoolSize", maximum);
+        }
+
+        return resource;
+    }
+
+    private static IResourceBuilder<ProjectResource> WithLiveSettings(this IResourceBuilder<ProjectResource> resource)
+    {
+        foreach (var setting in (string[])["MaxConnectionsPerAccount", "ShutdownReconnectWindowSeconds"])
+        {
+            if (resource.ApplicationBuilder.Configuration[$"Sync:Live:{setting}"] is { Length: > 0 } value)
+            {
+                resource.WithEnvironment($"Sync__Live__{setting}", value);
+            }
+        }
+
+        return resource;
+    }
+
+    private static IResourceBuilder<ProjectResource> WithInvitationLinks(this IResourceBuilder<ProjectResource> resource) =>
+        resource.WithEnvironment(
+            "Sharing__InvitationLinkBaseAddress",
+            resource.ApplicationBuilder.GetRequiredConfigurationValue("Sharing:InvitationLinkBaseAddress")
+        );
 }

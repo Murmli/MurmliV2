@@ -25,6 +25,26 @@ internal static class TestMetrics
             ? Assert.Single(snapshot.MetricPoints).GetGaugeLastValueLong()
             : null;
 
+    public static List<string?> GetTagValues(IEnumerable<MetricSnapshot> snapshots, string name, string tagKey)
+    {
+        var values = new List<string?>();
+        foreach (var snapshot in snapshots.Where(snapshot => snapshot.Name == name))
+        {
+            foreach (var point in snapshot.MetricPoints)
+            {
+                foreach (var tag in point.Tags)
+                {
+                    if (tag.Key == tagKey)
+                    {
+                        values.Add(Convert.ToString(tag.Value, CultureInfo.InvariantCulture));
+                    }
+                }
+            }
+        }
+
+        return values;
+    }
+
     private static List<(string Key, MetricPoint Point)> GetPoints(IEnumerable<MetricSnapshot> snapshots, string name, string[] tagKeys)
     {
         var points = new List<(string Key, MetricPoint Point)>();

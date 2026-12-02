@@ -4,7 +4,7 @@ using Murmli.Backend.Sync.Protocol;
 
 namespace Murmli.Backend.Api.Tests.Infrastructure.SyncLoad;
 
-internal sealed record SyncLoadExchange(HttpStatusCode Status, TimeSpan Duration, int WireBytes, byte[] Body, bool Compressed)
+internal sealed record SyncLoadExchange(HttpStatusCode Status, TimeSpan Duration, int WireBytes, byte[] Body, bool Compressed, TimeSpan? RetryAfter)
 {
     public SyncResponse ReadResponse()
     {

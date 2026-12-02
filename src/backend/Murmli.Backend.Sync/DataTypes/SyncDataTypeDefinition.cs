@@ -5,5 +5,7 @@ internal sealed record SyncDataTypeDefinition(
     string ScopeKind,
     int MaximumRecordsPerScope,
     int? MaximumOwnedScopesPerAccount,
-    bool IsScopeSingleton
+    int? MaximumMembersPerScope,
+    bool IsScopeSingleton,
+    bool IsWrittenOnlyByServer
 );

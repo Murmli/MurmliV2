@@ -4,7 +4,10 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Murmli.Backend.Api.Database;
+using Murmli.Backend.Api.Live;
 using Murmli.Backend.Api.Products;
+using Murmli.Backend.Api.Sharing;
 using Murmli.Backend.Api.Sync;
 using Murmli.Backend.Api.Users;
 using Murmli.Backend.Sync.Configuration;
@@ -24,8 +27,178 @@ public static class WebApplicationExtensions
         application.MapHealthChecks("/health").AllowAnonymous();
 
         var version1 = application.MapGroup("/v1");
-        version1.MapGet("/users/me", UserEndpoints.GetMeAsync);
-        version1.MapDelete("/users/me", UserEndpoints.DeleteMeAsync);
+        version1
+            .MapGet("/users/me", UserEndpoints.GetMeAsync)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .AddEndpointFilter<DatabaseDisturbanceFilter>();
+        version1
+            .MapDelete("/users/me", UserEndpoints.DeleteMeAsync)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .AddEndpointFilter<DatabaseDisturbanceFilter>();
+        version1
+            .MapPut("/users/me/display-name", UserEndpoints.SetDisplayNameAsync)
+            .Produces<UserResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .WithDescription(
+                "Sets or confirms the display name of the account. The rules for names, the daily limit of changes and the problem types are described in docs/api.md."
+            )
+            .AddEndpointFilter<DatabaseDisturbanceFilter>();
+        version1
+            .MapPost("/scopes/{scopeId}/invitations", SharingEndpoints.CreateInvitationAsync)
+            .Produces<CreatedInvitationResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .WithDescription(
+                "Creates an invitation link to a shared scope the account owns. The link, the limits and the problem types are described in docs/api.md."
+            )
+            .AddEndpointFilter<DatabaseDisturbanceFilter>();
+        version1
+            .MapGet("/scopes/{scopeId}/invitations", SharingEndpoints.ListInvitationsAsync)
+            .Produces<InvitationListResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .WithDescription(
+                "Lists the valid invitations of a shared scope the account owns. The limits and the problem types are described in docs/api.md."
+            )
+            .AddEndpointFilter<DatabaseDisturbanceFilter>();
+        version1
+            .MapDelete("/scopes/{scopeId}/invitations/{invitationId}", SharingEndpoints.RevokeInvitationAsync)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .WithDescription(
+                "Revokes an invitation of a shared scope the account owns, also one that is already ended or unknown. The limits and the problem types are described in docs/api.md."
+            )
+            .AddEndpointFilter<DatabaseDisturbanceFilter>();
+        version1
+            .MapPost("/invitations/preview", SharingEndpoints.PreviewInvitationAsync)
+            .Produces<InvitationPreviewResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .WithDescription(
+                "Shows the shared scope an invitation leads to before joining. The secret, the limits and the problem types are described in docs/api.md."
+            )
+            .AddEndpointFilter<DatabaseDisturbanceFilter>();
+        version1
+            .MapPost("/invitations/join", SharingEndpoints.JoinAsync)
+            .Produces<JoinResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .WithDescription(
+                "Joins the shared scope of an invitation. The operation ID, the rules for retries, the limits and the problem types are described in docs/api.md."
+            )
+            .AddEndpointFilter<DatabaseDisturbanceFilter>();
+        version1
+            .MapDelete("/scopes/{scopeId}/members/{memberId}", SharingEndpoints.RemoveMemberAsync)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .WithDescription(
+                "Removes a member from a shared scope the account owns and ends its open invitations. The operation ID, the rules for retries, the limits and the problem types are described in docs/api.md."
+            )
+            .AddEndpointFilter<DatabaseDisturbanceFilter>();
+        version1
+            .MapPost("/scopes/{scopeId}/leave", SharingEndpoints.LeaveAsync)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .WithDescription(
+                "Leaves a shared scope the account is a member of but does not own. The operation ID, the rules for retries, the limits and the problem types are described in docs/api.md."
+            )
+            .AddEndpointFilter<DatabaseDisturbanceFilter>();
+        version1
+            .MapPost("/scopes/{scopeId}/end-sharing", SharingEndpoints.EndSharingAsync)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .WithDescription(
+                "Removes every member from a shared scope the account owns and ends its open invitations. The operation ID, the rules for retries, the limits and the problem types are described in docs/api.md."
+            )
+            .AddEndpointFilter<DatabaseDisturbanceFilter>();
+        version1
+            .MapPut("/scopes/{scopeId}/ownership-offer", SharingEndpoints.OfferOwnershipAsync)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .WithDescription(
+                "Offers the ownership of a shared scope the account owns to one of its members and replaces an open offer to another member. The operation ID, the rules for retries, the limits and the problem types are described in docs/api.md."
+            )
+            .AddEndpointFilter<DatabaseDisturbanceFilter>();
+        version1
+            .MapDelete("/scopes/{scopeId}/ownership-offer", SharingEndpoints.WithdrawOwnershipOfferAsync)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .WithDescription(
+                "Withdraws the open ownership offer of a shared scope the account owns, also when there is none. The operation ID, the rules for retries, the limits and the problem types are described in docs/api.md."
+            )
+            .AddEndpointFilter<DatabaseDisturbanceFilter>();
+        version1
+            .MapPost("/scopes/{scopeId}/ownership-offer/accept", SharingEndpoints.AcceptOwnershipOfferAsync)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .WithDescription(
+                "Accepts the ownership offer the account holds in a shared scope: the account becomes the owner, the previous owner stays as a member and the open invitations end. The operation ID, the rules for retries, the limits and the problem types are described in docs/api.md."
+            )
+            .AddEndpointFilter<DatabaseDisturbanceFilter>();
+        version1
+            .MapPost("/scopes/{scopeId}/ownership-offer/decline", SharingEndpoints.DeclineOwnershipOfferAsync)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .WithDescription(
+                "Declines the ownership offer the account holds in a shared scope, also when there is none. The operation ID, the rules for retries, the limits and the problem types are described in docs/api.md."
+            )
+            .AddEndpointFilter<DatabaseDisturbanceFilter>();
         version1.MapGet("/products", ProductEndpoints.SearchAsync);
         var syncOptions = application.Services.GetRequiredService<IOptions<SyncOptions>>().Value;
         version1
@@ -42,6 +215,16 @@ public static class WebApplicationExtensions
                 "Processes the device's waiting commands and returns the changes since its token. The contract, the fields per data type and the problem types are described in docs/sync.md."
             )
             .WithMetadata(new RequestSizeLimitAttribute(syncOptions.MaxRequestBytes));
+        version1
+            .MapGet("/sync/live", LiveEndpoints.Connect)
+            .Produces<string>(StatusCodes.Status200OK, "text/event-stream")
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .WithDescription(
+                "Opens the live connection of a device as a stream of server-sent events that nudge the device to sync. The events, the limits and the problem types are described in docs/sync.md."
+            )
+            .DisableHttpMetrics();
 
         if (application.Configuration.GetValue<bool>("OpenApi:Enabled"))
         {

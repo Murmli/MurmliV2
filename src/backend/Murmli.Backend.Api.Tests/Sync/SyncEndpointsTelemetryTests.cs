@@ -665,8 +665,8 @@ public class SyncEndpointsTelemetryTests(PostgresFixture postgres)
         DatabaseAdministration administration
     )
     {
-        var versionZeroToken = device.Token!;
-        var (identity, tokenScopes) = SyncTokenFormat.Decode(versionZeroToken);
+        var firstSyncToken = device.Token!;
+        var (identity, tokenScopes) = SyncTokenFormat.Decode(firstSyncToken);
         var personalScope = Assert.Single(tokenScopes);
         var now = api.TimeProvider.GetUtcNow();
         var boardId = Guid.NewGuid();
@@ -679,15 +679,15 @@ public class SyncEndpointsTelemetryTests(PostgresFixture postgres)
                 return ("%%%", noteTypes, []);
             case "rotatedIdentity":
                 await administration.RotateDatabaseIdentityAsync();
-                return (versionZeroToken, noteTypes, []);
+                return (firstSyncToken, noteTypes, []);
             case "unknownScope":
                 return (SyncTokenFormat.Encode(identity, [(Guid.NewGuid(), 0, 0)]), noteTypes, []);
             case "otherEpoch":
                 return (SyncTokenFormat.Encode(identity, [personalScope with { Epoch = personalScope.Epoch + 1 }]), noteTypes, []);
             case "belowTombstoneFloor":
                 await device.ApplyOnOtherDeviceAsync(device.CreateNote(Guid.NewGuid(), now, "note"));
-                await administration.RaiseTombstoneFloorAsync(device.PersonalScopeId, 1);
-                return (versionZeroToken, noteTypes, []);
+                await administration.RaiseTombstoneFloorAsync(device.PersonalScopeId, personalScope.Version + 1);
+                return (firstSyncToken, noteTypes, []);
             case "aboveServerVersion":
                 return (SyncTokenFormat.Encode(identity, [personalScope with { Version = 99 }]), noteTypes, []);
             case "tooManyDeletions":
@@ -696,7 +696,7 @@ public class SyncEndpointsTelemetryTests(PostgresFixture postgres)
                     await device.ApplyOnOtherDeviceAsync(device.CreateNote(noteId, now, "note"), device.DeleteNote(noteId, now));
                 }
 
-                return (versionZeroToken, noteTypes, []);
+                return (firstSyncToken, noteTypes, []);
             case "rootDeleteNotApplied":
                 await device.ApplyAllAsync(device.CreateBoard(boardId, now, "board"));
                 return (device.Token, SyncTestDevice.AllDataTypes, [device.DeleteBoard(boardId, now.AddDays(1))]);
@@ -707,10 +707,10 @@ public class SyncEndpointsTelemetryTests(PostgresFixture postgres)
                 {
                     var creation = await device.OtherDevice().SyncAllAsync(device.CreateBoard(boardId, now, "board"));
                     Assert.Equal("applied", Assert.Single(creation.Results).Status);
-                    return (versionZeroToken, SyncTestDevice.AllDataTypes, [device.DeleteBoard(boardId, now.AddDays(1))]);
+                    return (firstSyncToken, SyncTestDevice.AllDataTypes, [device.DeleteBoard(boardId, now.AddDays(1))]);
                 }
             case "unchanged":
-                return (versionZeroToken, noteTypes, []);
+                return (firstSyncToken, noteTypes, []);
             default:
                 throw new ArgumentOutOfRangeException(nameof(condition), condition, "The theory has no full-state condition with this name.");
         }
@@ -739,13 +739,26 @@ public class SyncEndpointsTelemetryTests(PostgresFixture postgres)
 
         var owner = await SyncTestDevice.SignInAsync(api);
         var member = await SyncTestDevice.SignInAsync(api);
+        var leaver = await SyncTestDevice.SignInAsync(api);
         var now = api.TimeProvider.GetUtcNow();
         await owner.ApplyAllAsync(
             owner.CreateNote(noteId, now, marker),
             owner.CreateBoard(boardId, now, marker),
             owner.CreateCard(boardId, cardId, now, marker)
         );
-        await new DatabaseAdministration(connectionString).InsertMemberEntryAsync(boardId, member.AccountId, now, name: marker);
+        using (var displayNameResponse = await owner.SetDisplayNameAsync(marker))
+        {
+            Assert.Equal(HttpStatusCode.OK, displayNameResponse.StatusCode);
+        }
+
+        var invitation = await owner.CreateValidInvitationAsync(boardId);
+        using (var memberDisplayNameResponse = await member.SetDisplayNameAsync(marker))
+        {
+            Assert.Equal(HttpStatusCode.OK, memberDisplayNameResponse.StatusCode);
+        }
+
+        Assert.False((await member.PreviewValidInvitationAsync(invitation.GetSecret())).IsMember);
+        Assert.Equal(boardId, await member.JoinValidAsync(invitation.GetSecret()));
 
         using var memberHttpResponse = await member.SendAsync(
             JsonContent.Create(member.CreateBody(SyncTestDevice.AllDataTypes, [])),
@@ -758,6 +771,29 @@ public class SyncEndpointsTelemetryTests(PostgresFixture postgres)
         Assert.Contains(boardBlock.Members, boardMember => boardMember.Name == marker);
         member.Token = memberResponse.Token;
         await member.ApplyAllAsync(member.SetCardFields(boardId, cardId, now.AddSeconds(1), new JsonObject { ["text"] = $"{marker}b" }));
+        using (var leaverDisplayNameResponse = await leaver.SetDisplayNameAsync(marker))
+        {
+            Assert.Equal(HttpStatusCode.OK, leaverDisplayNameResponse.StatusCode);
+        }
+
+        Assert.Equal(boardId, await leaver.JoinValidAsync(invitation.GetSecret()));
+        await leaver.ApplyAllAsync(leaver.SetCardFields(boardId, cardId, now.AddSeconds(2), new JsonObject { ["done"] = true }));
+        await leaver.LeaveValidAsync(boardId);
+        var memberId = Assert.Single(boardBlock.Members, boardMember => boardMember.IsOwn).MemberId;
+        var ownerId = Assert.Single(boardBlock.Members, boardMember => boardMember.Role == "owner").MemberId;
+        await owner.OfferOwnershipValidAsync(boardId, memberId);
+        await member.AcceptOwnershipOfferValidAsync(boardId);
+        await member.OfferOwnershipValidAsync(boardId, ownerId);
+        await owner.AcceptOwnershipOfferValidAsync(boardId);
+        using (var memberNotFoundResponse = await owner.RemoveMemberAsync(boardId, Guid.NewGuid()))
+        {
+            await SyncTestDevice.AssertProblemAsync(memberNotFoundResponse, HttpStatusCode.NotFound, TestProblemTypes.MemberNotFound);
+        }
+
+        using (var endSharingResponse = await owner.EndSharingAsync(boardId))
+        {
+            Assert.Equal(HttpStatusCode.NoContent, endSharingResponse.StatusCode);
+        }
 
         var outdatedTitle = owner.SetNoteFields(noteId, now.AddSeconds(-1), SyncTestCommands.TitleFields($"{marker}c"));
         Assert.Equal("ignored", Assert.Single((await owner.SyncAllAsync(outdatedTitle)).Results).Status);
@@ -822,12 +858,12 @@ public class SyncEndpointsTelemetryTests(PostgresFixture postgres)
         string[] syncTokens =
         [
             memberResponse.Token,
-            .. owner.ResponseBodies.Concat(member.ResponseBodies).Select(body => SyncTestDevice.DeserializeResponse(body).Token),
+            .. owner.ResponseBodies.Concat(member.ResponseBodies).Concat(leaver.ResponseBodies).Select(body => SyncTestDevice.DeserializeResponse(body).Token),
         ];
         return new RecordedTelemetry(
             marker,
-            [marker, owner.AuthUserId, member.AuthUserId],
-            ["eyJhbGci", .. syncTokens.Distinct()],
+            [marker, owner.AuthUserId, member.AuthUserId, leaver.AuthUserId],
+            ["eyJhbGci", invitation.Link, invitation.GetSecret(), .. syncTokens.Distinct()],
             activities,
             logRecords,
             metricSnapshots

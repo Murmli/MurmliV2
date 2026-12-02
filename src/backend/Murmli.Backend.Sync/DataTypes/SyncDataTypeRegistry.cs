@@ -12,6 +12,10 @@ internal sealed class SyncDataTypeRegistry
 
     private readonly Dictionary<SyncDataType, int> maximumOwnedScopesPerAccount = [];
 
+    private readonly Dictionary<SyncDataType, int> maximumMembersPerScope = [];
+
+    private readonly Dictionary<string, SyncDataType> rootsByScopeKind = new(StringComparer.Ordinal);
+
     private readonly Dictionary<string, int> deletionThresholds = new(StringComparer.Ordinal);
 
     public SyncDataTypeRegistry(IEnumerable<SyncDataType> dataTypes, IOptions<SyncOptions> options)
@@ -34,6 +38,11 @@ internal sealed class SyncDataTypeRegistry
                     dataType,
                     dataTypeOptions.GetValueOrDefault(dataType.Name)?.MaxOwnedScopesPerAccount ?? dataType.Definition.MaximumOwnedScopesPerAccount!.Value
                 );
+                maximumMembersPerScope.Add(
+                    dataType,
+                    dataTypeOptions.GetValueOrDefault(dataType.Name)?.MaxMembersPerScope ?? dataType.Definition.MaximumMembersPerScope!.Value
+                );
+                rootsByScopeKind.Add(dataType.ScopeKind, dataType);
             }
         }
     }
@@ -41,6 +50,10 @@ internal sealed class SyncDataTypeRegistry
     public IReadOnlyList<SyncDataType> All { get; }
 
     public bool TryGet(string name, [NotNullWhen(true)] out SyncDataType? dataType) => dataTypesByName.TryGetValue(name, out dataType);
+
+    public bool TryGetRoot(string scopeKind, [NotNullWhen(true)] out SyncDataType? root) => rootsByScopeKind.TryGetValue(scopeKind, out root);
+
+    public IReadOnlyList<SyncDataType> GetOfKind(string scopeKind) => [.. All.Where(dataType => dataType.ScopeKind == scopeKind)];
 
     public IReadOnlyList<SyncDataType> GetListed(IReadOnlyList<string> dataTypes)
     {
@@ -51,6 +64,8 @@ internal sealed class SyncDataTypeRegistry
     public int GetMaximumRecordsPerScope(SyncDataType dataType) => maximumRecordsPerScope[dataType];
 
     public int GetMaximumOwnedScopesPerAccount(SyncDataType rootType) => maximumOwnedScopesPerAccount[rootType];
+
+    public int GetMaximumMembersPerScope(SyncDataType rootType) => maximumMembersPerScope[rootType];
 
     public int GetDeletionThreshold(string scopeKind) => deletionThresholds.GetValueOrDefault(scopeKind);
 }

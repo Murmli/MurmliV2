@@ -169,7 +169,7 @@ public sealed partial class SyncProcessor
             {
                 var now = timeProvider.GetUtcNowInMilliseconds();
                 parsed = parser.Parse(command, listed);
-                outcome = await ProcessCommandAsync(caller.AccountId, parsed, now, cancellationToken);
+                outcome = await ProcessCommandAsync(caller, parsed, now, cancellationToken);
             }
             catch (Exception exception) when (IsCommandFailure(exception, cancellationToken))
             {
@@ -189,7 +189,7 @@ public sealed partial class SyncProcessor
     }
 
     private async Task<SyncCommandOutcome> ProcessCommandAsync(
-        Guid accountId,
+        SyncCaller caller,
         SyncParsedCommand parsed,
         DateTimeOffset now,
         CancellationToken cancellationToken
@@ -210,7 +210,15 @@ public sealed partial class SyncProcessor
         var preCheckRejection = parsed.Command is null ? SyncRejectionReason.Invalid : GetClockRejection(claim.Time, now);
         var command = preCheckRejection is null ? parsed.Command : null;
         return await unit.RunAsync(
-            new SyncCommandUnitInput(accountId, claim, now, command, preCheckRejection, SyncScopeSeed.For(command)),
+            new SyncCommandUnitInput(
+                caller.AccountId,
+                claim,
+                now,
+                command,
+                preCheckRejection,
+                SyncScopeSeed.For(command),
+                DeviceId: caller.DeviceId
+            ),
             cancellationToken
         );
     }

@@ -42,6 +42,7 @@ internal sealed partial class UserRegistry(
             AuthUserId = authUserId,
             CreatedAt = now,
             LastRequestOn = DateOnly.FromDateTime(now.UtcDateTime),
+            DisplayName = DisplayNames.CreateRandom(),
         };
         context.Users.Add(user);
         try
@@ -59,6 +60,9 @@ internal sealed partial class UserRegistry(
         LogUserCreated(user.Id);
         return user;
     }
+
+    public Task AssignDisplayNameAsync(Guid accountId, CancellationToken cancellationToken = default) =>
+        syncAccountLifecycle.EnsureDisplayNameAsync(accountId, DisplayNames.CreateRandom(), cancellationToken);
 
     public async Task<bool> DeleteAsync(string authUserId, CancellationToken cancellationToken = default)
     {
@@ -78,6 +82,7 @@ internal sealed partial class UserRegistry(
         if (userId is { } accountId)
         {
             await syncAccountLifecycle.DeleteOwnedScopesAsync(accountId, cancellationToken);
+            await syncAccountLifecycle.EndMembershipsAsync(accountId, cancellationToken);
         }
 
         if (!await authServiceClient.TryDeleteUserAsync(authUserId, cancellationToken))

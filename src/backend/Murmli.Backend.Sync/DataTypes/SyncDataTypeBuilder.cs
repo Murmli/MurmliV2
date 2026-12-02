@@ -14,7 +14,9 @@ public sealed class SyncDataTypeBuilder<TRecord>
 
     private readonly List<SyncField<TRecord>> serverFields = [];
 
-    private SyncDataTypeDefinition definition = new("", "", 0, null, false);
+    private SyncDataTypeDefinition definition = new("", "", 0, null, null, false, false);
+
+    private Expression<Func<TRecord, string>>? scopeLabel;
 
     internal SyncDataTypeBuilder() { }
 
@@ -24,9 +26,19 @@ public sealed class SyncDataTypeBuilder<TRecord>
         return this;
     }
 
-    public SyncDataTypeBuilder<TRecord> ScopeRoot(int maximumOwnedScopesPerAccount)
+    public SyncDataTypeBuilder<TRecord> ScopeRoot(int maximumOwnedScopesPerAccount, int maximumMembersPerScope)
     {
-        definition = definition with { MaximumOwnedScopesPerAccount = maximumOwnedScopesPerAccount };
+        definition = definition with
+        {
+            MaximumOwnedScopesPerAccount = maximumOwnedScopesPerAccount,
+            MaximumMembersPerScope = maximumMembersPerScope,
+        };
+        return this;
+    }
+
+    public SyncDataTypeBuilder<TRecord> ScopeLabel(Expression<Func<TRecord, string>> label)
+    {
+        scopeLabel = label;
         return this;
     }
 
@@ -39,6 +51,12 @@ public sealed class SyncDataTypeBuilder<TRecord>
     public SyncDataTypeBuilder<TRecord> MaximumRecordsPerScope(int maximum)
     {
         definition = definition with { MaximumRecordsPerScope = maximum };
+        return this;
+    }
+
+    public SyncDataTypeBuilder<TRecord> WrittenOnlyByServer()
+    {
+        definition = definition with { IsWrittenOnlyByServer = true };
         return this;
     }
 
@@ -96,5 +114,6 @@ public sealed class SyncDataTypeBuilder<TRecord>
         serverFields.Add(field);
     }
 
-    internal SyncDataTypeLayout<TRecord> Build() => new(definition, [.. groups], [.. declaredFields], [.. createOnlyFields], [.. serverFields]);
+    internal SyncDataTypeLayout<TRecord> Build() =>
+        new(definition, [.. groups], [.. declaredFields], [.. createOnlyFields], [.. serverFields], scopeLabel);
 }

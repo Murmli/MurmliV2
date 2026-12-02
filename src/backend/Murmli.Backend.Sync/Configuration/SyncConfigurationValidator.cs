@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Murmli.Backend.Data;
 using Murmli.Backend.Data.Sync;
+using Murmli.Backend.Sync.Accounts;
 using Murmli.Backend.Sync.DataTypes;
 
 namespace Murmli.Backend.Sync.Configuration;
@@ -10,6 +11,8 @@ namespace Murmli.Backend.Sync.Configuration;
 internal sealed class SyncConfigurationValidator(IEnumerable<SyncDataType> dataTypes, IServiceScopeFactory scopeFactory)
     : IValidateOptions<SyncOptions>
 {
+    private static readonly TimeSpan MaximumLiveDuration = TimeSpan.FromMinutes(29);
+
     public ValidateOptionsResult Validate(string? name, SyncOptions options)
     {
         using var scope = scopeFactory.CreateScope();
@@ -31,18 +34,31 @@ internal sealed class SyncConfigurationValidator(IEnumerable<SyncDataType> dataT
         }
 
         ValidateScopeRoots(definitions, errors);
+        var nameContributorCount = scope.ServiceProvider.GetServices<ISyncAccountNameContributor>().Count();
+        if (nameContributorCount != 1)
+        {
+            errors.Add(
+                $"Exactly one {nameof(ISyncAccountNameContributor)} must be registered with AddSyncAccountNameContributor, but {nameContributorCount} are."
+            );
+        }
+
         foreach (var (dataTypeName, dataTypeOptions) in options.DataTypes)
         {
             if (!dataTypeNames.Contains(dataTypeName))
             {
                 errors.Add($"{SyncOptions.SectionName}:DataTypes:{dataTypeName} names no registered data type.");
             }
-            else if (
-                dataTypeOptions is { MaxOwnedScopesPerAccount: not null }
-                && !definitions.Any(definition => definition.Name == dataTypeName && definition.MaximumOwnedScopesPerAccount is not null)
-            )
+            else if (!definitions.Any(definition => definition.Name == dataTypeName && definition.MaximumOwnedScopesPerAccount is not null))
             {
-                errors.Add($"{SyncOptions.SectionName}:DataTypes:{dataTypeName}:MaxOwnedScopesPerAccount applies only to scope root types.");
+                if (dataTypeOptions is { MaxOwnedScopesPerAccount: not null })
+                {
+                    errors.Add($"{SyncOptions.SectionName}:DataTypes:{dataTypeName}:MaxOwnedScopesPerAccount applies only to scope root types.");
+                }
+
+                if (dataTypeOptions is { MaxMembersPerScope: not null })
+                {
+                    errors.Add($"{SyncOptions.SectionName}:DataTypes:{dataTypeName}:MaxMembersPerScope applies only to scope root types.");
+                }
             }
 
             if (
@@ -62,6 +78,11 @@ internal sealed class SyncConfigurationValidator(IEnumerable<SyncDataType> dataT
             {
                 errors.Add($"{SyncOptions.SectionName}:DataTypes:{dataTypeName}:MaxOwnedScopesPerAccount must be at least 1.");
             }
+
+            if (dataTypeOptions is { MaxMembersPerScope: < 2 })
+            {
+                errors.Add($"{SyncOptions.SectionName}:DataTypes:{dataTypeName}:MaxMembersPerScope must be at least 2.");
+            }
         }
 
         if (options.Cleanup.SafetyMargin < options.ClockAheadTolerance + options.RequestDeadline)
@@ -76,6 +97,18 @@ internal sealed class SyncConfigurationValidator(IEnumerable<SyncDataType> dataT
             errors.Add(
                 $"{SyncOptions.SectionName}:RateLimits:AccountCommandsPerHour must be at least {SyncOptions.SectionName}:MaxCommandsPerRequest."
             );
+        }
+
+        if (options.Live.MaxDuration + options.Live.MaxDurationSpread > MaximumLiveDuration)
+        {
+            errors.Add(
+                $"{SyncOptions.SectionName}:Live:MaxDuration plus {SyncOptions.SectionName}:Live:MaxDurationSpread must be at most {MaximumLiveDuration}."
+            );
+        }
+
+        if (options.Live.SelfCheckTimeout > options.Live.SelfCheckInterval)
+        {
+            errors.Add($"{SyncOptions.SectionName}:Live:SelfCheckTimeout must be at most {SyncOptions.SectionName}:Live:SelfCheckInterval.");
         }
 
         return errors.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(errors);

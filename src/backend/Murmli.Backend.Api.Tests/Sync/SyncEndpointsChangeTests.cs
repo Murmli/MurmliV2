@@ -200,7 +200,7 @@ public class SyncEndpointsChangeTests(SyncApiFixture fixture) : IClassFixture<Sy
     )
     {
         var device = await SyncTestDevice.SignInAsync(fixture.Api);
-        var versionZeroToken = device.Token;
+        var firstSyncToken = device.Token;
         var now = fixture.Api.TimeProvider.GetUtcNow();
         var noteId = Guid.NewGuid();
         var otherNoteId = Guid.NewGuid();
@@ -216,14 +216,14 @@ public class SyncEndpointsChangeTests(SyncApiFixture fixture) : IClassFixture<Sy
                 await administration.RotateDatabaseIdentityAsync();
                 break;
             case "belowTombstoneFloor":
-                await administration.RaiseTombstoneFloorAsync(personalScope.ScopeId, 1);
+                await administration.RaiseTombstoneFloorAsync(personalScope.ScopeId, personalScope.Version);
                 break;
             case "changedByOtherDevice":
                 await device.ApplyOnOtherDeviceAsync(device.CreateNote(otherNoteId, now, "b"), device.DeleteNote(noteId, now));
                 break;
             case "tombstoneFloorAtTokenVersion":
                 await device.ApplyOnOtherDeviceAsync(device.CreateNote(otherNoteId, now, "b"));
-                await administration.RaiseTombstoneFloorAsync(personalScope.ScopeId, 1);
+                await administration.RaiseTombstoneFloorAsync(personalScope.ScopeId, personalScope.Version);
                 break;
         }
 
@@ -251,7 +251,7 @@ public class SyncEndpointsChangeTests(SyncApiFixture fixture) : IClassFixture<Sy
                 [],
                 []
             ),
-            "belowTombstoneFloor" => (versionZeroToken, [noteId], [], []),
+            "belowTombstoneFloor" => (firstSyncToken, [noteId], [], []),
             "aboveServerVersion" => (SyncTokenFormat.Encode(databaseIdentity, [personalScope with { Version = 99 }]), [noteId], [], []),
             "changedByOtherDevice" => (currentToken, [otherNoteId], [noteId], []),
             "tombstoneFloorAtTokenVersion" => (currentToken, [otherNoteId], [], []),
@@ -286,7 +286,7 @@ public class SyncEndpointsChangeTests(SyncApiFixture fixture) : IClassFixture<Sy
         await writer.SyncAsync(writer.DeleteNote(deletedNoteId, now));
         api.TimeProvider.Advance(PastRetention);
         await api.Services.GetRequiredService<SyncCleanupRunner>().RunAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(3, (await SharedScopeQueries.ReadScopeAsync(api, writer.PersonalScopeId))!.TombstoneFloor);
+        Assert.Equal(4, (await SharedScopeQueries.ReadScopeAsync(api, writer.PersonalScopeId))!.TombstoneFloor);
 
         var response = await reader.SyncAsync();
 
@@ -316,7 +316,7 @@ public class SyncEndpointsChangeTests(SyncApiFixture fixture) : IClassFixture<Sy
         api.TimeProvider.Advance(PastRetention);
         await writer.SyncAsync(writer.DeleteNote(laterDeletedNoteId, api.TimeProvider.GetUtcNow()));
         await api.Services.GetRequiredService<SyncCleanupRunner>().RunAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(3, (await SharedScopeQueries.ReadScopeAsync(api, writer.PersonalScopeId))!.TombstoneFloor);
+        Assert.Equal(4, (await SharedScopeQueries.ReadScopeAsync(api, writer.PersonalScopeId))!.TombstoneFloor);
 
         var response = await reader.SyncAsync();
 
@@ -400,7 +400,7 @@ public class SyncEndpointsChangeTests(SyncApiFixture fixture) : IClassFixture<Sy
         var boardId = Guid.NewGuid();
         await owner.ApplyAllAsync(owner.CreateBoard(boardId, now.AddSeconds(-30), "board"));
         var member = await SyncTestDevice.SignInAsync(api);
-        await new DatabaseAdministration(connectionString).InsertMemberEntryAsync(boardId, member.AccountId, now.AddMilliseconds(1));
+        await SharingSteps.AddMemberAsync(api, owner, member, boardId);
         await member.SyncAllAsync();
         var cardIds = Enumerable.Range(0, deletions).Select(_ => Guid.NewGuid()).ToArray();
         foreach (var chunk in cardIds.Chunk(cardLimit))
@@ -835,15 +835,9 @@ public class SyncEndpointsChangeTests(SyncApiFixture fixture) : IClassFixture<Sy
     [Fact]
     public async Task WriteAsync_OnBehalfOfFormerMember_FillsFormerEntryAndClaimsForAccount()
     {
-        var (_, boardId, cardId) = await SignInWithBoardAndCardAsync(fixture.Api);
+        var (owner, boardId, cardId) = await SignInWithBoardAndCardAsync(fixture.Api);
         var member = await SyncTestDevice.SignInAsync(fixture.Api);
-        var formerEntryId = await new DatabaseAdministration(fixture.ConnectionString).InsertMemberEntryAsync(
-            boardId,
-            member.AccountId,
-            fixture.Api.TimeProvider.GetUtcNow(),
-            "member",
-            "former"
-        );
+        var (formerEntryId, _) = await SharingSteps.AddFormerMemberAsync(fixture.Api, owner, member, boardId);
         var commandId = Guid.NewGuid();
 
         var result = await fixture.Api.WriteAsServerAsync(
@@ -878,7 +872,7 @@ public class SyncEndpointsChangeTests(SyncApiFixture fixture) : IClassFixture<Sy
         await owner.SyncAsync(owner.CreateNote(noteId, now.AddSeconds(-10), OriginalTitle));
         if (scenario == "memberDeletesCard")
         {
-            await new DatabaseAdministration(fixture.ConnectionString).InsertMemberEntryAsync(boardId, actor.AccountId, now);
+            await SharingSteps.AddMemberAsync(fixture.Api, owner, actor, boardId);
         }
 
         var cardChange = new SyncServerCommand(
@@ -1123,11 +1117,7 @@ public class SyncEndpointsChangeTests(SyncApiFixture fixture) : IClassFixture<Sy
     {
         var (owner, boardId, _) = await SignInWithBoardAndCardAsync(fixture.Api);
         var member = await SyncTestDevice.SignInAsync(fixture.Api);
-        await new DatabaseAdministration(fixture.ConnectionString).InsertMemberEntryAsync(
-            boardId,
-            member.AccountId,
-            fixture.Api.TimeProvider.GetUtcNow()
-        );
+        await SharingSteps.AddMemberAsync(fixture.Api, owner, member, boardId);
         var boardVersion = (await SharedScopeQueries.ReadScopeAsync(fixture.Api, boardId))!.Version;
         var deleter = deleterIsOwner ? owner : member;
         var commandId = Guid.NewGuid();

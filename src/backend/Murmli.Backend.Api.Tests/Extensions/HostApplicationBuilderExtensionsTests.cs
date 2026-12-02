@@ -5,19 +5,25 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Murmli.Backend.Api.Extensions;
 using Murmli.Backend.Api.Tests.Infrastructure;
 using Murmli.Backend.Api.Tests.Infrastructure.TestDataTypes;
 using Murmli.Backend.Data;
+using Murmli.Backend.Sync.Accounts;
 using Murmli.Backend.Sync.Configuration;
 using Murmli.Backend.Sync.Extensions;
+using Npgsql;
 
 namespace Murmli.Backend.Api.Tests.Extensions;
 
 public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>
 {
+    private const string InvalidInvitationLinkBaseAddressError =
+        "Sharing:InvitationLinkBaseAddress must be an absolute https address with the path / and without query or fragment.";
+
     private readonly string connectionString = postgres.CreateDatabaseConnectionString();
 
     [Fact]
@@ -45,7 +51,8 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
     [Theory]
     [InlineData("Database:MaxRetryCount", "11", "MaxRetryCount")]
     [InlineData("Database:MaxRetryDelay", "00:00:31", "MaxRetryDelay")]
-    public async Task AddApi_DatabaseRetryOptionInvalid_FailsOptionsValidationWhenResolvingContext(string key, string value, string expectedError)
+    [InlineData("Database:MaxPoolSize", "0", "MaxPoolSize")]
+    public async Task AddApi_DatabaseOptionInvalid_FailsOptionsValidationWhenResolvingContext(string key, string value, string expectedError)
     {
         await using var application = CreateApiBuilder(new Dictionary<string, string?> { [key] = value }).Build();
         await using var scope = application.Services.CreateAsyncScope();
@@ -53,6 +60,22 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
         var exception = Assert.Throws<OptionsValidationException>(() => scope.ServiceProvider.GetRequiredService<MurmliDbContext>());
 
         Assert.Contains(expectedError, exception.Message);
+    }
+
+    [Fact]
+    public async Task AddApi_DatabaseMaxPoolSizeSet_AppliesItToTheConnection()
+    {
+        await using var application = CreateApiBuilder(new Dictionary<string, string?> { ["Database:MaxPoolSize"] = "20" }).Build();
+
+        Assert.Equal(20, await ReadMaxPoolSizeAsync(application));
+    }
+
+    [Fact]
+    public async Task AddApi_DatabaseMaxPoolSizeUnset_KeepsNpgsqlDefault()
+    {
+        await using var application = CreateApiBuilder().Build();
+
+        Assert.Equal(100, await ReadMaxPoolSizeAsync(application));
     }
 
     [Fact]
@@ -88,6 +111,10 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
         "The field 'changedBy' of the data type 'deviceReferenceCard' (DeviceReferenceCardType) is a member reference"
     )]
     [InlineData(
+        "memberReferenceForeignKeyWithoutField",
+        "The foreign key fk_cards_member_entries_done_by_member_id of the data type 'undeclaredReferenceCard' (UndeclaredReferenceCardType) references member entries, but its property DoneByMemberId binds no MemberReference server field."
+    )]
+    [InlineData(
         "createOnlyKeyWithoutRequiredOnCreate",
         "The field 'category' of the data type 'optionalCreateOnlyKeyCard' (OptionalCreateOnlyKeyCardType) has no default on create, so it must be RequiredOnCreate."
     )]
@@ -101,12 +128,31 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
     )]
     [InlineData("ownedScopeLimitOnNonRoot", "Sync:DataTypes:testNote:MaxOwnedScopesPerAccount applies only to scope root types.")]
     [InlineData("ownedScopeLimitBelowOne", "Sync:DataTypes:testBoard:MaxOwnedScopesPerAccount must be at least 1.")]
+    [InlineData("memberLimitOnNonRoot", "Sync:DataTypes:testNote:MaxMembersPerScope applies only to scope root types.")]
+    [InlineData("memberLimitBelowTwo", "Sync:DataTypes:testBoard:MaxMembersPerScope must be at least 2.")]
+    [InlineData("rootWithoutScopeLabel", "The data type 'secondBoard' (SecondRootBoardType) is a scope root, so it must call ScopeLabel.")]
     [InlineData("scopeRootBelowOne", "The data type 'zeroRootBoard' (ZeroRootBoardType) must call ScopeRoot with a value of at least 1.")]
     [InlineData("singletonScopeRoot", "The data type 'rootPreference' (RootPreferenceType) calls both SingletonInScope and ScopeRoot.")]
     [InlineData("recordLimitOnSingleton", "Sync:DataTypes:testPreference:MaxRecordsPerScope does not apply to singleton types.")]
     [InlineData(
         "createRoleBelowSetFieldsRole",
         "The data type 'lowerCreateRoleCard' (LowerCreateRoleCardType) requires the role 'member' for create, which does not satisfy the role 'owner' for setFields"
+    )]
+    [InlineData(
+        "serverWrittenTypeWithFieldGroup",
+        "The data type 'groupedServerWrittenPreference' (GroupedServerWrittenPreferenceType) is written only by the server, so it must not declare Field, Group or CreateOnly."
+    )]
+    [InlineData(
+        "serverWrittenTypeWithoutServerField",
+        "The data type 'fieldlessServerWrittenPreference' (FieldlessServerWrittenPreferenceType) is written only by the server, so it must declare at least one ServerField."
+    )]
+    [InlineData(
+        "withoutAccountNameContributor",
+        "Exactly one ISyncAccountNameContributor must be registered with AddSyncAccountNameContributor, but 0 are."
+    )]
+    [InlineData(
+        "twoAccountNameContributors",
+        "Exactly one ISyncAccountNameContributor must be registered with AddSyncAccountNameContributor, but 2 are."
     )]
     public async Task AddApi_SyncDataTypeRegistrationBroken_FailsOptionsValidation(string scenario, string expectedError)
     {
@@ -141,6 +187,26 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
     [InlineData("Sync:RateLimits:AccountCommandsPerHour", "499", "Sync:RateLimits:AccountCommandsPerHour must be at least Sync:MaxCommandsPerRequest.")]
     [InlineData("Sync:RateLimits:DeviceRequestsPerMinute", "0", "DeviceRequestsPerMinute")]
     [InlineData("Sync:RateLimits:AccountRequestsPerMinute", "0", "AccountRequestsPerMinute")]
+    [InlineData("Sync:Membership:MaxForeignScopesPerAccount", "0", "MaxForeignScopesPerAccount")]
+    [InlineData("Sync:RateLimits:LiveConnectsPerDevicePerMinute", "0", "LiveConnectsPerDevicePerMinute")]
+    [InlineData("Sync:Live:HeartbeatSeconds", "121", "HeartbeatSeconds")]
+    [InlineData("Sync:Live:MaxDuration", "00:00:00.099", "MaxDuration")]
+    [InlineData("Sync:Live:MaxDurationSpread", "-00:00:01", "MaxDurationSpread")]
+    [InlineData("Sync:Live:ShutdownReconnectWindowSeconds", "-1", "ShutdownReconnectWindowSeconds")]
+    [InlineData("Sync:Live:UnannouncedReconnectWindowSeconds", "0", "UnannouncedReconnectWindowSeconds")]
+    [InlineData("Sync:Live:MaxConnectionsPerAccount", "0", "MaxConnectionsPerAccount")]
+    [InlineData("Sync:Live:ConnectionLimitRetryAfter", "00:00:00.999", "ConnectionLimitRetryAfter")]
+    [InlineData("Sync:Live:MaxDuration", "00:24:01", "Sync:Live:MaxDuration plus Sync:Live:MaxDurationSpread must be at most 00:29:00.")]
+    [InlineData("Sync:Live:MaxDurationSpread", "00:09:01", "Sync:Live:MaxDuration plus Sync:Live:MaxDurationSpread must be at most 00:29:00.")]
+    [InlineData("Sync:Live:SelfCheckInterval", "00:00:00.099", "SelfCheckInterval")]
+    [InlineData("Sync:Live:SelfCheckInterval", "00:10:00.001", "SelfCheckInterval")]
+    [InlineData("Sync:Live:SelfCheckTimeout", "00:00:00.099", "SelfCheckTimeout")]
+    [InlineData("Sync:Live:SelfCheckTimeout", "00:01:00.001", "SelfCheckTimeout")]
+    [InlineData("Sync:Live:SelfCheckInterval", "00:00:09.999", "Sync:Live:SelfCheckTimeout must be at most Sync:Live:SelfCheckInterval.")]
+    [InlineData("Sync:Live:NudgeCoalescingWindow", "-00:00:00.001", "NudgeCoalescingWindow")]
+    [InlineData("Sync:Live:NudgeCoalescingWindow", "00:00:10.001", "NudgeCoalescingWindow")]
+    [InlineData("Sync:RequestDeadline", "00:01:00", "Sync:RequestDeadline must be shorter than the API's shutdown timeout of 60 seconds.")]
+    [InlineData("Sync:RequestDeadline", "00:01:30", "Sync:RequestDeadline must be shorter than the API's shutdown timeout of 60 seconds.")]
     public async Task AddApi_SyncOptionInvalid_FailsOptionsValidation(string key, string value, string expectedError)
     {
         await using var application = CreateApiBuilder(new Dictionary<string, string?> { [key] = value }).Build();
@@ -161,19 +227,52 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
                     ["ShoppingLists:CheckedItemRetention"] = "00:00:59",
                     ["AuthService:BaseAddress"] = "http://auth.test",
                     ["AuthService:Key"] = ApiHost.AuthServiceKey,
+                    ["Sharing:InvitationLinkBaseAddress"] = "https://invite.test",
                 }
             )
             .Build();
 
-        var exception = await Assert.ThrowsAsync<OptionsValidationException>(async () =>
-        {
-            foreach (var startupValidator in application.Services.GetServices<IAsyncStartupValidator>())
-            {
-                await startupValidator.ValidateAsync(TestContext.Current.CancellationToken);
-            }
-        });
+        var exception = await Assert.ThrowsAsync<OptionsValidationException>(() => ValidateOnStartAsync(application));
 
         Assert.Contains("CheckedItemRetention", exception.Message);
+    }
+
+    [Theory]
+    [InlineData(null, "InvitationLinkBaseAddress")]
+    [InlineData("http://invite.test", InvalidInvitationLinkBaseAddressError)]
+    [InlineData("https://invite.test/links", InvalidInvitationLinkBaseAddressError)]
+    [InlineData("https://invite.test/?source=app", InvalidInvitationLinkBaseAddressError)]
+    [InlineData("https://invite.test/#start", InvalidInvitationLinkBaseAddressError)]
+    public async Task AddApi_InvitationLinkBaseAddressInvalid_FailsStartupValidation(string? address, string expectedError)
+    {
+        await using var application = CreateApiBuilder(
+                new Dictionary<string, string?>
+                {
+                    ["AuthService:BaseAddress"] = "http://auth.test",
+                    ["AuthService:Key"] = ApiHost.AuthServiceKey,
+                    ["Sharing:InvitationLinkBaseAddress"] = address,
+                }
+            )
+            .Build();
+
+        var exception = await Assert.ThrowsAsync<OptionsValidationException>(() => ValidateOnStartAsync(application));
+
+        Assert.Contains(expectedError, exception.Message);
+    }
+
+    private static async Task<int> ReadMaxPoolSizeAsync(WebApplication application)
+    {
+        await using var scope = application.Services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<MurmliDbContext>();
+        return new NpgsqlConnectionStringBuilder(context.Database.GetDbConnection().ConnectionString).MaxPoolSize;
+    }
+
+    private static async Task ValidateOnStartAsync(WebApplication application)
+    {
+        foreach (var startupValidator in application.Services.GetServices<IAsyncStartupValidator>())
+        {
+            await startupValidator.ValidateAsync(TestContext.Current.CancellationToken);
+        }
     }
 
     private static WebApplicationBuilder CreateApiBuilder(IReadOnlyDictionary<string, string?>? configuration = null)
@@ -224,6 +323,9 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
             case "memberReferenceOnDeviceField":
                 builder.Services.AddSyncDataType<TestBoardType>().AddSyncDataType<DeviceReferenceCardType>();
                 break;
+            case "memberReferenceForeignKeyWithoutField":
+                builder.Services.AddSyncDataType<TestBoardType>().AddSyncDataType<UndeclaredReferenceCardType>();
+                break;
             case "createOnlyKeyWithoutRequiredOnCreate":
                 builder.Services.AddSyncDataType<TestBoardType>().AddSyncDataType<OptionalCreateOnlyKeyCardType>();
                 break;
@@ -235,7 +337,12 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
                 break;
             case "ownedScopeLimitOnNonRoot":
             case "ownedScopeLimitBelowOne":
+            case "memberLimitOnNonRoot":
+            case "memberLimitBelowTwo":
                 builder.Services.AddSyncDataType<TestNoteType>().AddSyncDataType<TestBoardType>().AddSyncDataType<TestCardType>();
+                break;
+            case "rootWithoutScopeLabel":
+                builder.Services.AddSyncDataType<SecondRootBoardType>();
                 break;
             case "scopeRootBelowOne":
                 builder.Services.AddSyncDataType<ZeroRootBoardType>();
@@ -249,6 +356,18 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
             case "createRoleBelowSetFieldsRole":
                 builder.Services.AddSyncDataType<TestBoardType>().AddSyncDataType<LowerCreateRoleCardType>();
                 break;
+            case "serverWrittenTypeWithFieldGroup":
+                builder.Services.AddSyncDataType<GroupedServerWrittenPreferenceType>();
+                break;
+            case "serverWrittenTypeWithoutServerField":
+                builder.Services.AddSyncDataType<FieldlessServerWrittenPreferenceType>();
+                break;
+            case "withoutAccountNameContributor":
+                builder.Services.RemoveAll<ISyncAccountNameContributor>();
+                break;
+            case "twoAccountNameContributors":
+                builder.Services.AddSyncAccountNameContributor<SecondAccountNameContributor>();
+                break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(scenario), scenario, "The scenario names no broken registration.");
         }
@@ -259,6 +378,8 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
         {
             "ownedScopeLimitOnNonRoot" => new() { ["Sync:DataTypes:testNote:MaxOwnedScopesPerAccount"] = "1" },
             "ownedScopeLimitBelowOne" => new() { ["Sync:DataTypes:testBoard:MaxOwnedScopesPerAccount"] = "0" },
+            "memberLimitOnNonRoot" => new() { ["Sync:DataTypes:testNote:MaxMembersPerScope"] = "2" },
+            "memberLimitBelowTwo" => new() { ["Sync:DataTypes:testBoard:MaxMembersPerScope"] = "1" },
             "recordLimitOnSingleton" => new() { ["Sync:DataTypes:testPreference:MaxRecordsPerScope"] = "1" },
             _ => null,
         };

@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Logging;
 using Murmli.Backend.Api.Tests.Infrastructure;
+using Murmli.Backend.Sync.Protocol;
 using Npgsql;
 using OpenTelemetry.Logs;
 
@@ -86,12 +87,13 @@ public class UserTelemetryMiddlewareTests(PostgresFixture postgres) : IClassFixt
     public async Task InvokeAsync_DatabaseUnavailable_ReturnsServiceUnavailable()
     {
         var traceId = ActivityTraceId.CreateRandom();
+        var administration = new DatabaseAdministration(connectionString);
         await using (var api = await StartApiAsync())
         {
             await api.GetMeAsync(AuthUserId);
             try
             {
-                await SetConnectionsAllowedAsync(false);
+                await administration.SetConnectionsAllowedAsync(false);
                 using var response = await SendAsync(api, HttpMethod.Get, ProductSearchPath, TestTokens.Create(AuthUserId), traceId);
                 Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
                 Assert.InRange(Assert.NotNull(response.Headers.RetryAfter?.Delta), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(20));
@@ -102,7 +104,7 @@ public class UserTelemetryMiddlewareTests(PostgresFixture postgres) : IClassFixt
             }
             finally
             {
-                await SetConnectionsAllowedAsync(true);
+                await administration.SetConnectionsAllowedAsync(true);
             }
         }
 
@@ -223,6 +225,102 @@ public class UserTelemetryMiddlewareTests(PostgresFixture postgres) : IClassFixt
     }
 
     [Fact]
+    public async Task InvokeAsync_AccountWithoutDisplayName_AssignsNameAndUpdatesProfileAndEntries()
+    {
+        await using var api = await StartApiAsync();
+        var now = api.TimeProvider.GetUtcNow();
+        var device = await SyncTestDevice.SignInAsync(api, AuthUserId, firstSync: false);
+        var owner = await SyncTestDevice.SignInAsync(api, OtherAuthUserId, firstSync: false);
+        var ownListId = Guid.NewGuid();
+        var sharedListId = Guid.NewGuid();
+        await device.SyncShoppingAsync(device.CreateList(ownListId, now, "Einkauf"));
+        await owner.SyncShoppingAsync(owner.CreateList(sharedListId, now, "Drogerie"));
+        var administration = new DatabaseAdministration(connectionString);
+        var memberId = await SharingSteps.AddMemberAsync(api, owner, device, sharedListId);
+        var joinedName = Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, sharedListId), entry => entry.Id == memberId).Name;
+        var sharedList = await SharedScopeQueries.ReadScopeAsync(api, sharedListId);
+        Assert.NotNull(sharedList);
+        var personalScope = await SharedScopeQueries.ReadScopeAsync(api, device.PersonalScopeId);
+        Assert.NotNull(personalScope);
+        await administration.ClearDisplayNameAsync(device.AccountId);
+
+        await SendAsync(api, HttpMethod.Get, ProductSearchPath, TestTokens.Create(AuthUserId), HttpStatusCode.OK);
+
+        var user = await api.GetUserAsync(AuthUserId);
+        Assert.Matches(@"\AMurmli [1-9][0-9]{3}\z", user.DisplayName);
+        Assert.False(user.DisplayNameConfirmed);
+        Assert.Equal(personalScope.Version + 1, (await SharedScopeQueries.ReadScopeAsync(api, device.PersonalScopeId))?.Version);
+        var profile = Assert.Single(
+            Assert.Single((await device.OtherDevice().SyncAsync([SyncTestDevice.AccountProfileDataType], [])).Scopes).Records
+        );
+        Assert.Equal($$"""{"displayName":"{{user.DisplayName}}","displayNameConfirmed":false}""", profile.Fields.GetRawText());
+        Assert.Equal(user.DisplayName, Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, ownListId)).Name);
+        // A new random name can repeat the one from the join, then the shared list keeps its entry and version
+        Assert.Equal(
+            user.DisplayName == joinedName ? sharedList.Version : sharedList.Version + 1,
+            (await SharedScopeQueries.ReadScopeAsync(api, sharedListId))?.Version
+        );
+        Assert.Contains(
+            new SyncMember(memberId, user.DisplayName, "member", "active", false, OwnershipOffered: false),
+            Assert.Single((await owner.SyncShoppingAsync()).Scopes, block => block.ScopeId == sharedListId).Members
+        );
+    }
+
+    [Fact]
+    public async Task InvokeAsync_ConcurrentRequestsOfAccountWithoutDisplayName_AssignOneName()
+    {
+        await using var api = await StartApiAsync();
+        var userId = await api.GetMeAsync(AuthUserId);
+        await new DatabaseAdministration(connectionString).ClearDisplayNameAsync(userId);
+
+        var users = await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => api.GetUserAsync(AuthUserId)));
+
+        var displayName = await api.QueryDatabaseAsync(context =>
+            context.Users.Where(user => user.Id == userId).Select(user => user.DisplayName).SingleAsync(TestContext.Current.CancellationToken)
+        );
+        Assert.NotNull(displayName);
+        Assert.All(users, user => Assert.Equal(displayName, user.DisplayName));
+    }
+
+    [Fact]
+    public async Task InvokeAsync_PersonalScopeLockedDuringNameAssignment_ReturnsServiceUnavailableAndNextRequestAssignsName()
+    {
+        var traceId = ActivityTraceId.CreateRandom();
+        Guid userId;
+        await using (
+            var api = await StartApiAsync(
+                new Dictionary<string, string?> { ["Sync:LockTimeout"] = "00:00:01", ["Database:MaxRetryDelay"] = "00:00:00.100" }
+            )
+        )
+        {
+            var device = await SyncTestDevice.SignInAsync(api, AuthUserId);
+            userId = device.AccountId;
+            var administration = new DatabaseAdministration(connectionString);
+            await administration.ClearDisplayNameAsync(userId);
+            await using (await administration.LockScopeRowAsync(device.PersonalScopeId))
+            {
+                using var response = await SendAsync(api, HttpMethod.Get, ProductSearchPath, TestTokens.Create(AuthUserId), traceId);
+
+                Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+                Assert.NotNull(response.Headers.RetryAfter);
+                var problem = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
+                Assert.Equal(TestProblemTypes.ServiceUnavailable, problem.GetProperty("type").GetString());
+            }
+
+            Assert.Null(
+                await api.QueryDatabaseAsync(context =>
+                    context.Users.Where(user => user.Id == userId).Select(user => user.DisplayName).SingleAsync(TestContext.Current.CancellationToken)
+                )
+            );
+            Assert.Matches(@"\AMurmli [1-9][0-9]{3}\z", (await api.GetUserAsync(AuthUserId)).DisplayName);
+        }
+
+        var unavailableLog = Assert.Single(GetLogRecords(traceId), logRecord => logRecord.EventId.Name == "DatabaseUnavailable");
+        Assert.IsType<RetryLimitExceededException>(unavailableLog.Exception);
+        Assert.Equal(userId, TestTelemetry.FindUserId(unavailableLog));
+    }
+
+    [Fact]
     public async Task InvokeAsync_DatabaseUnavailableDuringLastRequestUpdate_ReturnsServiceUnavailable()
     {
         var traceId = ActivityTraceId.CreateRandom();
@@ -327,30 +425,6 @@ public class UserTelemetryMiddlewareTests(PostgresFixture postgres) : IClassFixt
         }
 
         return await api.HttpClient.SendAsync(request, TestContext.Current.CancellationToken);
-    }
-
-    private async Task SetConnectionsAllowedAsync(bool allowed)
-    {
-        var database = new NpgsqlConnectionStringBuilder(connectionString).Database;
-        Assert.NotNull(database);
-        await using var connection = new NpgsqlConnection(
-            new NpgsqlConnectionStringBuilder(connectionString) { Database = "postgres", Pooling = false }.ConnectionString
-        );
-        await connection.OpenAsync(TestContext.Current.CancellationToken);
-        await using var alterCommand = new NpgsqlCommand(
-            $"""ALTER DATABASE "{database}" WITH ALLOW_CONNECTIONS {(allowed ? "true" : "false")}""",
-            connection
-        );
-        await alterCommand.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
-        if (!allowed)
-        {
-            await using var terminateCommand = new NpgsqlCommand(
-                "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = @database AND pid <> pg_backend_pid()",
-                connection
-            );
-            terminateCommand.Parameters.AddWithValue("database", database);
-            await terminateCommand.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
-        }
     }
 
     private static Task<DateOnly?> ReadLastRequestOnAsync(ApiHost api) =>

@@ -37,7 +37,7 @@ public class SyncEndpointsTests(SyncApiFixture fixture) : IClassFixture<SyncApiF
         Assert.True(syncResponse.CoversAllScopes);
         Assert.False(syncResponse.HasMore);
         Assert.Equal(fixture.Api.TimeProvider.GetUtcNow().ToUnixTimeMilliseconds(), syncResponse.ServerTime);
-        Assert.Equal(new SyncSettings(60, 500, 1_000_000), syncResponse.Settings);
+        Assert.Equal(new SyncSettings(60, 500, 1_000_000, 25, 5), syncResponse.Settings);
         var scope = await fixture.Api.QueryDatabaseAsync(context =>
             context
                 .Set<SyncScope>()
@@ -50,7 +50,7 @@ public class SyncEndpointsTests(SyncApiFixture fixture) : IClassFixture<SyncApiF
         var databaseIdentity = await new DatabaseAdministration(fixture.ConnectionString).ReadDatabaseIdentityAsync();
         var token = SyncTokenFormat.Decode(syncResponse.Token);
         Assert.Equal(databaseIdentity, token.DatabaseIdentity);
-        Assert.Equal((block.ScopeId, scope.Epoch, 0L), Assert.Single(token.Scopes));
+        Assert.Equal((block.ScopeId, scope.Epoch, 1L), Assert.Single(token.Scopes));
         Assert.Equal(scope.Id, block.ScopeId);
     }
 

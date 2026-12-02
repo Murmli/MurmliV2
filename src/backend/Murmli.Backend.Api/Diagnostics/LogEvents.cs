@@ -13,4 +13,14 @@ internal static class LogEvents
     public const int StaleAccountDeletionCompleted = 2004;
 
     public const int AccountResolutionFailed = 2005;
+
+    public const int StaleAccountDeletionDeferred = 2006;
+
+    public const int LiveListenerStarted = 2007;
+
+    public const int LiveListenerReconnected = 2008;
+
+    public const int LiveListenerConnectionLost = 2009;
+
+    public const int LiveListenerSelfCheckMissed = 2010;
 }

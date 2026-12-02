@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "id": "account/profile/device-creates-are-rejected",
+  "rule": "https://github.com/Murmli/MurmliV2/issues/146 Den Datensatz accountProfile schreibt nur der Server, jedes Kommando eines Geräts ist rejected mit invalid",
+  "dataTypes": ["accountProfile"],
+  "devices": { "phone": { "account": "alice" }, "tablet": { "account": "alice" } },
+  "given": [],
+  "race": [
+    { "label": "phone", "device": "phone", "kind": "create", "dataType": "accountProfile", "scope": "$personal", "record": "$personal", "at": -2000, "fields": { "displayName": "Alice" } },
+    { "label": "tablet", "device": "tablet", "kind": "create", "dataType": "accountProfile", "scope": "$personal", "record": "$personal", "at": -1000, "fields": {} }
+  ],
+  "expect": {
+    "results": { "phone": { "status": "rejected", "reason": "invalid" }, "tablet": { "status": "rejected", "reason": "invalid" } },
+    "records": [ { "dataType": "accountProfile", "record": "$personal", "fields": { "displayNameConfirmed": false } } ],
+    "absent": []
+  }
+}

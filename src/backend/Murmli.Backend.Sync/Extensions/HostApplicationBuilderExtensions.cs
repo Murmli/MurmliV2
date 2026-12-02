@@ -9,6 +9,7 @@ using Murmli.Backend.Sync.Cleanup;
 using Murmli.Backend.Sync.Configuration;
 using Murmli.Backend.Sync.DataTypes;
 using Murmli.Backend.Sync.Diagnostics;
+using Murmli.Backend.Sync.Membership;
 using Murmli.Backend.Sync.Processing;
 using Murmli.Backend.Sync.Protocol;
 using Murmli.Backend.Sync.Writing;
@@ -31,12 +32,22 @@ public static class HostApplicationBuilderExtensions
         builder.Services.AddSingleton<SyncCommandParser>();
         builder.Services.AddSingleton<SyncTelemetry>();
         builder.Services.AddScoped<SyncCommandUnit>();
-        builder.Services.AddScoped<SyncAccountLifecycle>();
+        builder.Services.AddScoped(provider => new SyncAccountLifecycle(
+            provider.GetRequiredService<MurmliDbContext>(),
+            provider.GetRequiredService<SyncDataTypeRegistry>(),
+            provider.GetRequiredService<SyncServerWriter>(),
+            provider.GetRequiredService<IEnumerable<ISyncAccountBootstrapContributor>>(),
+            provider.GetRequiredService<ISyncAccountNameContributor>(),
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<IOptions<SyncOptions>>(),
+            provider.GetRequiredService<ILogger<SyncAccountLifecycle>>()
+        ));
         builder.Services.AddScoped<SyncChangeReader>();
         builder.Services.AddSingleton(provider => new SyncCleanupRunner(
             provider.GetRequiredService<IServiceScopeFactory>(),
             provider.GetRequiredService<TimeProvider>(),
             provider.GetRequiredService<IOptions<SyncOptions>>(),
+            provider.GetRequiredService<SyncDataTypeRegistry>(),
             provider.GetRequiredService<SyncTelemetry>(),
             provider.GetRequiredService<ILogger<SyncCleanupRunner>>()
         ));
@@ -58,6 +69,14 @@ public static class HostApplicationBuilderExtensions
             provider.GetRequiredService<TimeProvider>(),
             provider.GetRequiredService<SyncTelemetry>(),
             provider.GetRequiredService<ILogger<SyncServerWriter>>()
+        ));
+        builder.Services.AddScoped(provider => new SyncMembership(
+            provider.GetRequiredService<MurmliDbContext>(),
+            provider.GetRequiredService<SyncDataTypeRegistry>(),
+            provider.GetRequiredService<SyncAccountLifecycle>(),
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<IOptions<SyncOptions>>(),
+            provider.GetRequiredService<ILogger<SyncMembership>>()
         ));
     }
 }

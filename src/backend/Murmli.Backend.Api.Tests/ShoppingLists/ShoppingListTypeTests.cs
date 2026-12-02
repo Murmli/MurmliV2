@@ -30,7 +30,7 @@ public class ShoppingListTypeTests(SyncApiFixture fixture) : IClassFixture<SyncA
                 (record.DataType, record.Id, record.Fields.GetRawText())
             );
             var member = Assert.Single(block.Members);
-            Assert.Equal(new SyncMember(member.MemberId, "", "owner", "active", true), member);
+            Assert.Equal(new SyncMember(member.MemberId, device.DisplayName, "owner", "active", true, OwnershipOffered: false), member);
         }
         else
         {

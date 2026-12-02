@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Murmli.Backend.Api.Tests.Infrastructure.TestDataTypes;
+using Murmli.Backend.Api.Users;
 using Murmli.Backend.Data.Sync;
 using Murmli.Backend.Sync.Protocol;
 
@@ -23,6 +24,8 @@ internal sealed class SyncTestDevice
 
     public const string ShoppingListScopeKind = "shoppingList";
 
+    public const string AccountProfileDataType = "accountProfile";
+
     public static readonly string[] AllDataTypes = [TestNoteType.DataTypeName, TestBoardType.DataTypeName, TestCardType.DataTypeName];
 
     public static readonly string[] ShoppingDataTypes = [ShoppingListDataType, ShoppingListItemDataType];
@@ -38,17 +41,20 @@ internal sealed class SyncTestDevice
 
     private Guid? personalScopeId;
 
-    private SyncTestDevice(ApiHost api, string authUserId, Guid accountId, Guid? personalScopeId)
+    private SyncTestDevice(ApiHost api, string authUserId, Guid accountId, string displayName, Guid? personalScopeId)
     {
         this.api = api;
         AuthUserId = authUserId;
         AccountId = accountId;
+        DisplayName = displayName;
         this.personalScopeId = personalScopeId;
     }
 
     public string AuthUserId { get; }
 
     public Guid AccountId { get; }
+
+    public string DisplayName { get; }
 
     public Guid DeviceId { get; } = Guid.NewGuid();
 
@@ -64,7 +70,8 @@ internal sealed class SyncTestDevice
     public static async Task<SyncTestDevice> SignInAsync(ApiHost api, string? authUserId = null, bool firstSync = true)
     {
         var subject = authUserId ?? CreateAuthUserId();
-        var device = new SyncTestDevice(api, subject, await api.GetMeAsync(subject), personalScopeId: null);
+        var user = await api.GetUserAsync(subject);
+        var device = new SyncTestDevice(api, subject, user.Id, user.DisplayName, personalScopeId: null);
         if (firstSync)
         {
             await device.SyncAsync();
@@ -73,7 +80,7 @@ internal sealed class SyncTestDevice
         return device;
     }
 
-    public static SyncTestDevice WithoutAccount(ApiHost api) => new(api, CreateAuthUserId(), Guid.Empty, personalScopeId: null);
+    public static SyncTestDevice WithoutAccount(ApiHost api) => new(api, CreateAuthUserId(), Guid.Empty, displayName: "", personalScopeId: null);
 
     public static async Task<SyncResponse> ReadResponseAsync(HttpResponseMessage response, bool compressed = false) =>
         DeserializeResponse(await ReadBodyAsync(response, compressed));
@@ -115,7 +122,7 @@ internal sealed class SyncTestDevice
     public static JsonObject ItemFields(string name, string category = "dairy", string language = "de") =>
         new() { ["name"] = name, ["category"] = category, ["language"] = language };
 
-    public SyncTestDevice OtherDevice(ApiHost? otherApi = null) => new(otherApi ?? api, AuthUserId, AccountId, personalScopeId);
+    public SyncTestDevice OtherDevice(ApiHost? otherApi = null) => new(otherApi ?? api, AuthUserId, AccountId, DisplayName, personalScopeId);
 
     public Task<SyncResponse> SyncAsync(params JsonObject[] commands) => SyncAsync([TestNoteType.DataTypeName], commands);
 
@@ -172,6 +179,34 @@ internal sealed class SyncTestDevice
             request.Headers.TryAddWithoutValidation("Accept-Encoding", acceptEncoding);
         }
 
+        return await api.HttpClient.SendAsync(request, TestContext.Current.CancellationToken);
+    }
+
+    public Task<LiveStream> OpenLiveAsync(bool ownHttpClient = false, string? acceptEncoding = null) =>
+        LiveStream.OpenAsync(api.HttpClient, AuthUserId, DeviceId, ownHttpClient, acceptEncoding);
+
+    public Task<HttpResponseMessage> SendLiveAsync(string? deviceIdHeader) =>
+        LiveStream.SendAsync(api.HttpClient, TestTokens.Create(AuthUserId), deviceIdHeader);
+
+    public async Task<HttpResponseMessage> SendAuthorizedAsync(HttpMethod method, string path)
+    {
+        using var request = new HttpRequestMessage(method, path);
+        return await SendAuthorizedAsync(request);
+    }
+
+    public async Task<HttpResponseMessage> SendAuthorizedAsync(HttpRequestMessage request)
+    {
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", TestTokens.Create(AuthUserId));
+        return await api.HttpClient.SendAsync(request, TestContext.Current.CancellationToken);
+    }
+
+    public Task<HttpResponseMessage> SetDisplayNameAsync(string displayName) =>
+        PutDisplayNameAsync(JsonContent.Create(new DisplayNameRequest(displayName)));
+
+    public async Task<HttpResponseMessage> PutDisplayNameAsync(HttpContent? content)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Put, "/v1/users/me/display-name") { Content = content };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", TestTokens.Create(AuthUserId));
         return await api.HttpClient.SendAsync(request, TestContext.Current.CancellationToken);
     }
 

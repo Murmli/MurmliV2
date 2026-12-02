@@ -54,6 +54,11 @@ internal sealed partial class UserTelemetryMiddleware(
             try
             {
                 await RecordLastRequestAsync(users, account);
+                if (!account.HasDisplayName && account.DeletionStartedAt is null)
+                {
+                    // A client disconnecting must not stop the assigned name halfway through the member entries
+                    await context.RequestServices.GetRequiredService<UserRegistry>().AssignDisplayNameAsync(account.Id, CancellationToken.None);
+                }
             }
             catch (Exception exception)
             {
@@ -70,7 +75,7 @@ internal sealed partial class UserTelemetryMiddleware(
     private static Task<StoredAccount?> FindAccountAsync(DbSet<User> users, string authUserId) =>
         users
             .Where(user => user.AuthUserId == authUserId)
-            .Select(user => new StoredAccount(user.Id, user.DeletionStartedAt, user.LastRequestOn))
+            .Select(user => new StoredAccount(user.Id, user.DeletionStartedAt, user.LastRequestOn, user.DisplayName != null))
             .SingleOrDefaultAsync(CancellationToken.None);
 
     // A client disconnecting during the lookup must not drop a started account deletion
@@ -108,5 +113,5 @@ internal sealed partial class UserTelemetryMiddleware(
         );
     }
 
-    private sealed record StoredAccount(Guid Id, DateTimeOffset? DeletionStartedAt, DateOnly? LastRequestOn);
+    private sealed record StoredAccount(Guid Id, DateTimeOffset? DeletionStartedAt, DateOnly? LastRequestOn, bool HasDisplayName);
 }

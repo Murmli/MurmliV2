@@ -9,6 +9,17 @@ internal sealed class DatabaseAdministration(string connectionString)
 
     private static readonly TimeSpan LockWaiterPollInterval = TimeSpan.FromMilliseconds(20);
 
+    private static readonly TimeSpan LiveListenerTimeout = TimeSpan.FromSeconds(10);
+
+    private const string LiveListenerApplicationName = "murmli-live-listener";
+
+    // An idle listener last ran its LISTEN or, after a self-check, its probe
+    private const string ListeningLiveListenersQuery = """
+        SELECT count(*) FROM pg_stat_activity
+        WHERE datname = @database AND application_name = @application AND state = 'idle'
+        AND (query = 'LISTEN murmli_sync_live' OR query LIKE 'SELECT pg_notify(%')
+        """;
+
     private readonly NpgsqlConnectionStringBuilder connectionStringBuilder = new(connectionString) { Pooling = false };
 
     private readonly NpgsqlConnectionStringBuilder maintenanceConnectionStringBuilder = new(connectionString)
@@ -32,12 +43,31 @@ internal sealed class DatabaseAdministration(string connectionString)
         await using var connection = new NpgsqlConnection(maintenanceConnectionStringBuilder.ConnectionString);
         await connection.OpenAsync(TestContext.Current.CancellationToken);
         await ExecuteAsync(connection, $"DROP DATABASE IF EXISTS \"{snapshotDatabase}\"");
-        await ExecuteAsync(
-            connection,
-            "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = @database",
-            ("database", connectionStringBuilder.Database!)
-        );
-        await ExecuteAsync(connection, $"CREATE DATABASE \"{snapshotDatabase}\" TEMPLATE \"{connectionStringBuilder.Database}\"");
+        // The live listener reconnects at once, the copy would then fail with "source database is being accessed by other users"
+        try
+        {
+            await SetConnectionsAllowedAsync(false);
+            await ExecuteAsync(connection, $"CREATE DATABASE \"{snapshotDatabase}\" TEMPLATE \"{connectionStringBuilder.Database}\"");
+        }
+        finally
+        {
+            await SetConnectionsAllowedAsync(true);
+        }
+    }
+
+    public async Task SetConnectionsAllowedAsync(bool allowed)
+    {
+        await using var connection = new NpgsqlConnection(maintenanceConnectionStringBuilder.ConnectionString);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await ExecuteAsync(connection, $"ALTER DATABASE \"{connectionStringBuilder.Database}\" WITH ALLOW_CONNECTIONS {(allowed ? "true" : "false")}");
+        if (!allowed)
+        {
+            await ExecuteAsync(
+                connection,
+                "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = @database",
+                ("database", connectionStringBuilder.Database!)
+            );
+        }
     }
 
     public async Task<bool> RestoreSnapshotAsync(string snapshotName)
@@ -74,6 +104,9 @@ internal sealed class DatabaseAdministration(string connectionString)
     public Task ClearLastRequestAsync(Guid userId) =>
         UpdateSingleRowAsync("UPDATE identity.users SET last_request_on = NULL WHERE id = @target", ("target", userId));
 
+    public Task ClearDisplayNameAsync(Guid userId) =>
+        UpdateSingleRowAsync("UPDATE identity.users SET display_name = NULL WHERE id = @target", ("target", userId));
+
     public async Task FailLastRequestUpdatesAsync()
     {
         await using var connection = new NpgsqlConnection(connectionStringBuilder.ConnectionString);
@@ -94,6 +127,35 @@ internal sealed class DatabaseAdministration(string connectionString)
         );
     }
 
+    public async Task FailCommitsOfScopeUpdatesAsync()
+    {
+        await using var connection = new NpgsqlConnection(connectionStringBuilder.ConnectionString);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await ExecuteAsync(
+            connection,
+            """
+            CREATE FUNCTION sync.fail_scope_update_commit() RETURNS trigger LANGUAGE plpgsql
+            AS $$ BEGIN RAISE EXCEPTION 'The commit of a scope update failed on purpose'; END $$
+            """
+        );
+        // Deferred, so the transaction fails only at its commit, after every statement of the unit ran
+        await ExecuteAsync(
+            connection,
+            """
+            CREATE CONSTRAINT TRIGGER fail_scope_update_commit AFTER UPDATE ON sync.scopes
+            DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION sync.fail_scope_update_commit()
+            """
+        );
+    }
+
+    public async Task StopFailingCommitsOfScopeUpdatesAsync()
+    {
+        await using var connection = new NpgsqlConnection(connectionStringBuilder.ConnectionString);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await ExecuteAsync(connection, "DROP TRIGGER fail_scope_update_commit ON sync.scopes");
+        await ExecuteAsync(connection, "DROP FUNCTION sync.fail_scope_update_commit()");
+    }
+
     public async Task DropLastRequestColumnAsync()
     {
         await using var connection = new NpgsqlConnection(connectionStringBuilder.ConnectionString);
@@ -101,17 +163,9 @@ internal sealed class DatabaseAdministration(string connectionString)
         await ExecuteAsync(connection, "ALTER TABLE identity.users DROP COLUMN last_request_on");
     }
 
-    public async Task<Guid> InsertMemberEntryAsync(
-        Guid scopeId,
-        Guid accountId,
-        DateTimeOffset createdAt,
-        string role = "member",
-        string state = "active",
-        string name = ""
-    )
+    public async Task SetMemberRoleAsync(Guid scopeId, Guid memberId, string role)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var memberId = Guid.NewGuid();
         await using var connection = new NpgsqlConnection(connectionStringBuilder.ConnectionString);
         await connection.OpenAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
@@ -124,20 +178,12 @@ internal sealed class DatabaseAdministration(string connectionString)
         await ExecuteSingleRowAsync(
             connection,
             transaction,
-            """
-            INSERT INTO sync.member_entries (id, scope_id, account_id, name, role, state, created_at)
-            VALUES (@id, @scope, @account, @name, @role, @state, @createdAt)
-            """,
-            ("id", memberId),
-            ("scope", scopeId),
-            ("account", accountId),
-            ("name", name),
+            "UPDATE sync.member_entries SET role = @role WHERE id = @member AND scope_id = @scope",
             ("role", role),
-            ("state", state),
-            ("createdAt", createdAt)
+            ("member", memberId),
+            ("scope", scopeId)
         );
         await transaction.CommitAsync(cancellationToken);
-        return memberId;
     }
 
     public Task<HeldTransaction> LockScopeRowAsync(Guid scopeId) =>
@@ -178,6 +224,54 @@ internal sealed class DatabaseAdministration(string connectionString)
             );
             await Task.Delay(LockWaiterPollInterval, cancellationToken);
         }
+    }
+
+    public async Task<int> TerminateLiveListenerAsync()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var connection = new NpgsqlConnection(connectionStringBuilder.ConnectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(
+            """
+            SELECT count(*) FILTER (WHERE pg_terminate_backend(pid)) FROM pg_stat_activity
+            WHERE datname = @database AND application_name = @application
+            """,
+            connection
+        );
+        command.Parameters.AddWithValue("database", connectionStringBuilder.Database!);
+        command.Parameters.AddWithValue("application", LiveListenerApplicationName);
+        return (int)(long)(await command.ExecuteScalarAsync(cancellationToken))!;
+    }
+
+    public async Task<int> CountListeningLiveListenersAsync()
+    {
+        await using var connection = new NpgsqlConnection(connectionStringBuilder.ConnectionString);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        return await CountListeningLiveListenersAsync(connection);
+    }
+
+    public async Task WaitForListeningLiveListenersAsync(int count)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var connection = new NpgsqlConnection(connectionStringBuilder.ConnectionString);
+        await connection.OpenAsync(cancellationToken);
+        var start = Stopwatch.GetTimestamp();
+        while (await CountListeningLiveListenersAsync(connection) < count)
+        {
+            Assert.True(
+                Stopwatch.GetElapsedTime(start) < LiveListenerTimeout,
+                $"Fewer than {count} live listeners listened within {LiveListenerTimeout.TotalSeconds} seconds."
+            );
+            await Task.Delay(LockWaiterPollInterval, cancellationToken);
+        }
+    }
+
+    private async Task<int> CountListeningLiveListenersAsync(NpgsqlConnection connection)
+    {
+        await using var command = new NpgsqlCommand(ListeningLiveListenersQuery, connection);
+        command.Parameters.AddWithValue("database", connectionStringBuilder.Database!);
+        command.Parameters.AddWithValue("application", LiveListenerApplicationName);
+        return (int)(long)(await command.ExecuteScalarAsync(TestContext.Current.CancellationToken))!;
     }
 
     private static async Task ExecuteSingleRowAsync(

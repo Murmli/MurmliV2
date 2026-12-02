@@ -8,6 +8,7 @@ using Murmli.Backend.Data.Sync;
 using Murmli.Backend.Sync.Configuration;
 using Murmli.Backend.Sync.DataTypes;
 using Murmli.Backend.Sync.Extensions;
+using Murmli.Backend.Sync.Live;
 using Murmli.Backend.Sync.Protocol;
 using Npgsql;
 
@@ -111,24 +112,28 @@ internal sealed class SyncCommandUnit(MurmliDbContext context, SyncDataTypeRegis
         };
         if (input.PreCheckRejection is { } rejection)
         {
-            return await ClaimRejectedAsync(processedCommand, rejection, cancellationToken)
+            return await SyncClaims.ClaimRejectedAsync(context, processedCommand, rejection.Key, lockTimeout, cancellationToken)
                 ? Rejected(claim, rejection)
                 : await ReadAlreadyProcessedAsync(processedCommand, cancellationToken);
         }
 
-        if (!await ClaimAsync(processedCommand, cancellationToken))
+        if (!await SyncClaims.ClaimAsync(context, processedCommand, lockTimeout, cancellationToken))
         {
             return await ReadAlreadyProcessedAsync(processedCommand, cancellationToken);
         }
 
         var command = input.Command!;
-        var (outcome, isNew) = await ApplyAsync(input, accountId.Value, cancellationToken);
-        if (outcome.Status != SyncResultStatus.Applied)
+        var (outcome, isNew, affectedAccountIds) = await ApplyAsync(input, accountId.Value, cancellationToken);
+        if (outcome.Status == SyncResultStatus.Applied)
+        {
+            await SyncLiveNotifications.NotifyAsync(context, affectedAccountIds, input.AccountId, input.DeviceId, cancellationToken);
+        }
+        else
         {
             context.ChangeTracker.Clear();
         }
 
-        StoreResult(processedCommand, outcome);
+        SyncClaims.StoreResult(context, processedCommand, outcome.Status, outcome.Reason, outcome.Cause);
         try
         {
             await context.SaveChangesAsync(cancellationToken);
@@ -154,64 +159,20 @@ internal sealed class SyncCommandUnit(MurmliDbContext context, SyncDataTypeRegis
             .Select(scope => (Guid?)scope.OwnerAccountId)
             .SingleOrDefaultAsync(cancellationToken);
 
-    private async Task<bool> ClaimAsync(ProcessedSyncCommand processedCommand, CancellationToken cancellationToken) =>
-        await context.Database.ExecuteSqlAsync(
-            $"""
-            INSERT INTO sync.processed_commands (account_id, command_id, kind, scope_id, data_type, record_id, processed_at, retain_from)
-            SELECT {processedCommand.AccountId}, {processedCommand.CommandId}, {processedCommand.Kind}, {processedCommand.ScopeId},
-                {processedCommand.DataType}, {processedCommand.RecordId}, {processedCommand.ProcessedAt}, {processedCommand.RetainFrom}
-            FROM (SELECT set_config('lock_timeout', {lockTimeout}, true)) AS settings
-            ON CONFLICT (account_id, command_id) DO NOTHING
-            """,
-            cancellationToken
-        ) == 1;
-
-    private async Task<bool> ClaimRejectedAsync(
-        ProcessedSyncCommand processedCommand,
-        SyncRejectionReason reason,
-        CancellationToken cancellationToken
-    ) =>
-        await context.Database.ExecuteSqlAsync(
-            $"""
-            INSERT INTO sync.processed_commands (account_id, command_id, kind, scope_id, data_type, record_id, processed_at, retain_from, status, reason)
-            SELECT {processedCommand.AccountId}, {processedCommand.CommandId}, {processedCommand.Kind}, {processedCommand.ScopeId},
-                {processedCommand.DataType}, {processedCommand.RecordId}, {processedCommand.ProcessedAt}, {processedCommand.RetainFrom},
-                {SyncResultStatus.Rejected.Key}, {reason.Key}
-            FROM (SELECT set_config('lock_timeout', {lockTimeout}, true)) AS settings
-            ON CONFLICT (account_id, command_id) DO NOTHING
-            """,
-            cancellationToken
-        ) == 1;
-
     private async Task<SyncCommandOutcome> ReadAlreadyProcessedAsync(ProcessedSyncCommand processedCommand, CancellationToken cancellationToken)
     {
-        // ON CONFLICT DO NOTHING locks no row, so the cleanup or an account deletion can remove it before this read
-        var stored = await context
-            .Set<ProcessedSyncCommand>()
-            .Where(command => command.AccountId == processedCommand.AccountId && command.CommandId == processedCommand.CommandId)
-            .Select(command => new
-            {
-                command.Status,
-                command.Reason,
-                command.Cause,
-                command.Kind,
-                command.ScopeId,
-                command.DataType,
-                command.RecordId,
-            })
-            .SingleOrDefaultAsync(cancellationToken) ?? throw new SyncClaimRaceException();
-        var status = stored.Status ?? throw new InvalidOperationException("A processed sync command has no stored result.");
+        var stored = await SyncClaims.ReadStoredAsync(context, processedCommand.AccountId, processedCommand.CommandId, cancellationToken);
         return new SyncCommandOutcome(
             processedCommand.CommandId,
             SyncResultStatus.AlreadyProcessed,
             null,
             null,
-            new SyncStoredResult(status.Key, stored.Reason, stored.Cause),
+            new SyncStoredResult(stored.Status.Key, stored.Reason, stored.Cause),
             SyncCommandTarget.FromCommand(stored.ScopeId, stored.DataType, stored.RecordId, stored.Kind, IsScopeRoot(stored.DataType))
         );
     }
 
-    private async Task<(SyncCommandOutcome Outcome, bool IsNew)> ApplyAsync(
+    private async Task<(SyncCommandOutcome Outcome, bool IsNew, IReadOnlyCollection<Guid> AffectedAccountIds)> ApplyAsync(
         SyncCommandUnitInput input,
         Guid accountId,
         CancellationToken cancellationToken
@@ -223,6 +184,7 @@ internal sealed class SyncCommandUnit(MurmliDbContext context, SyncDataTypeRegis
         var isSystemWrite = input.IsServerWrite && input.AccountId is null;
         var isRootCreate = dataType.IsScopeRoot && command.Kind == SyncCommandKind.Create;
         int? ownedScopeCount = null;
+        string? ownerDisplayName = null;
         if (isRootCreate)
         {
             if (await context.LockPersonalScopeAsync(accountId, cancellationToken) is null)
@@ -230,14 +192,14 @@ internal sealed class SyncCommandUnit(MurmliDbContext context, SyncDataTypeRegis
                 throw new SyncAccountGoneException();
             }
 
+            var ownedScopes = context.OwnedScopesOf(accountId, dataType.ScopeKind);
             var account = await context
                 .Users.Where(user => user.Id == accountId)
                 .Select(user => new
                 {
                     IsBeingDeleted = user.DeletionStartedAt != null,
-                    OwnedScopeCount = context
-                        .Set<SyncScope>()
-                        .Count(scope => scope.OwnerAccountId == accountId && scope.Kind == dataType.ScopeKind),
+                    user.DisplayName,
+                    OwnedScopeCount = ownedScopes.Count(),
                 })
                 .SingleOrDefaultAsync(cancellationToken);
             if (account is not { IsBeingDeleted: false })
@@ -246,20 +208,15 @@ internal sealed class SyncCommandUnit(MurmliDbContext context, SyncDataTypeRegis
             }
 
             ownedScopeCount = account.OwnedScopeCount;
+            ownerDisplayName = account.DisplayName;
         }
 
-        var scope = (
-            await context
-                .Set<SyncScope>()
-                .FromSql($"SELECT * FROM sync.scopes WHERE id = {claim.ScopeId} FOR NO KEY UPDATE")
-                .AsTracking()
-                .ToListAsync(cancellationToken)
-        ).SingleOrDefault();
+        var scope = await context.LockScopeAsync(claim.ScopeId, cancellationToken);
         if (scope is null)
         {
-            return ownedScopeCount is { } count ? CreateScope(input, accountId, count)
-                : isSystemWrite ? (Ignored(claim, SyncIgnoreCause.TargetDeleted), false)
-                : (Rejected(claim, SyncRejectionReason.NoAccess), false);
+            return ownedScopeCount is { } count ? CreateScope(input, accountId, count, ownerDisplayName)
+                : isSystemWrite ? (Ignored(claim, SyncIgnoreCause.TargetDeleted), false, [])
+                : (Rejected(claim, SyncRejectionReason.NoAccess), false, []);
         }
 
         SyncMemberRole? memberRole = null;
@@ -279,7 +236,7 @@ internal sealed class SyncCommandUnit(MurmliDbContext context, SyncDataTypeRegis
         {
             if (scope.OwnerAccountId != accountId)
             {
-                return (Rejected(claim, SyncRejectionReason.NoAccess), false);
+                return (Rejected(claim, SyncRejectionReason.NoAccess), false, []);
             }
         }
         else
@@ -296,7 +253,7 @@ internal sealed class SyncCommandUnit(MurmliDbContext context, SyncDataTypeRegis
                 .SingleOrDefaultAsync(cancellationToken);
             if (entry is null || entry.State != SyncMemberState.Active)
             {
-                return (Rejected(claim, SyncRejectionReason.NoAccess), false);
+                return (Rejected(claim, SyncRejectionReason.NoAccess), false, []);
             }
 
             memberRole = new SyncMemberRole(entry.Role);
@@ -305,31 +262,32 @@ internal sealed class SyncCommandUnit(MurmliDbContext context, SyncDataTypeRegis
 
         if (dataType.ScopeKind != scope.Kind)
         {
-            return (Rejected(claim, SyncRejectionReason.Invalid), false);
+            return (Rejected(claim, SyncRejectionReason.Invalid), false, []);
         }
 
         var isRootDelete = dataType.IsScopeRoot && command.Kind == SyncCommandKind.Delete;
         if (memberRole is { } role && !role.Satisfies(isRootDelete ? SyncMemberRole.Owner : dataType.MinimumRole(command.Kind)))
         {
-            return (Rejected(claim, SyncRejectionReason.NoAccess), false);
+            return (Rejected(claim, SyncRejectionReason.NoAccess), false, []);
         }
 
         if (input.IsServerWrite && (isRootCreate || isRootDelete) && scope.OwnerAccountId != accountId)
         {
-            return (Rejected(claim, SyncRejectionReason.NoAccess), false);
+            return (Rejected(claim, SyncRejectionReason.NoAccess), false, []);
         }
 
         if (isRootDelete)
         {
+            var memberAccountIds = await SyncLiveNotifications.ReadVisibleAccountIdsAsync(context, scope, cancellationToken);
             // One statement: a tracked member entry would make EF Core delete it before the scope and fail on the person references
             await context.Set<SyncScope>().Where(target => target.Id == scope.Id).ExecuteDeleteAsync(cancellationToken);
-            return (Applied(claim), false);
+            return (Applied(claim), false, memberAccountIds);
         }
 
         var record = await dataType.FindTrackedAsync(context, claim.RecordId, cancellationToken);
         if (record is not null && record.ScopeId != claim.ScopeId)
         {
-            return (Rejected(claim, SyncRejectionReason.NoAccess), false);
+            return (Rejected(claim, SyncRejectionReason.NoAccess), false, []);
         }
 
         var isNew = false;
@@ -342,17 +300,17 @@ internal sealed class SyncCommandUnit(MurmliDbContext context, SyncDataTypeRegis
                 .SingleOrDefaultAsync(cancellationToken);
             if (tombstoneScopeId is not null && tombstoneScopeId != claim.ScopeId)
             {
-                return (Rejected(claim, SyncRejectionReason.NoAccess), false);
+                return (Rejected(claim, SyncRejectionReason.NoAccess), false, []);
             }
 
             if (tombstoneScopeId is not null || command.Kind != SyncCommandKind.Create)
             {
-                return (Ignored(claim, SyncIgnoreCause.TargetDeleted), false);
+                return (Ignored(claim, SyncIgnoreCause.TargetDeleted), false, []);
             }
 
             if (await dataType.CountInScopeAsync(context, claim.ScopeId, cancellationToken) >= registry.GetMaximumRecordsPerScope(dataType))
             {
-                return (Rejected(claim, SyncRejectionReason.LimitExceeded), false);
+                return (Rejected(claim, SyncRejectionReason.LimitExceeded), false, []);
             }
 
             record = dataType.CreateRecord(claim.RecordId, claim.ScopeId);
@@ -361,7 +319,7 @@ internal sealed class SyncCommandUnit(MurmliDbContext context, SyncDataTypeRegis
 
         if (!isNew && input.Precondition is { } precondition && !precondition(record))
         {
-            return (Ignored(claim, SyncIgnoreCause.LostToNewer), false);
+            return (Ignored(claim, SyncIgnoreCause.LostToNewer), false, []);
         }
 
         var appliedProperties = NoAppliedProperties;
@@ -370,7 +328,7 @@ internal sealed class SyncCommandUnit(MurmliDbContext context, SyncDataTypeRegis
             appliedProperties = dataType.ApplyChanges(record, command.Changes!, claim.Time, isNew);
             if (appliedProperties.Count == 0)
             {
-                return (Ignored(claim, SyncIgnoreCause.LostToNewer), false);
+                return (Ignored(claim, SyncIgnoreCause.LostToNewer), false, []);
             }
         }
 
@@ -382,9 +340,10 @@ internal sealed class SyncCommandUnit(MurmliDbContext context, SyncDataTypeRegis
         );
         if (GetRuleOutcome(claim, dataType.EvaluateRules(record, ruleInput)) is { } ruleOutcome)
         {
-            return (ruleOutcome, false);
+            return (ruleOutcome, false, []);
         }
 
+        var visibleAccountIds = await SyncLiveNotifications.ReadVisibleAccountIdsAsync(context, scope, cancellationToken);
         var version = scope.Version + 1;
         scope.Version = version;
         if (command.Kind == SyncCommandKind.Delete)
@@ -400,7 +359,7 @@ internal sealed class SyncCommandUnit(MurmliDbContext context, SyncDataTypeRegis
                     DeletedAt = input.Now,
                 }
             );
-            return (Applied(claim), false);
+            return (Applied(claim), false, visibleAccountIds);
         }
 
         dataType.ApplyFills(record, isNew, claim.Time, actingMemberId, isSystemWrite);
@@ -410,17 +369,22 @@ internal sealed class SyncCommandUnit(MurmliDbContext context, SyncDataTypeRegis
             context.Add(record);
         }
 
-        return (Applied(claim), isNew);
+        return (Applied(claim), isNew, visibleAccountIds);
     }
 
-    private (SyncCommandOutcome Outcome, bool IsNew) CreateScope(SyncCommandUnitInput input, Guid accountId, int ownedScopeCount)
+    private (SyncCommandOutcome Outcome, bool IsNew, IReadOnlyCollection<Guid> AffectedAccountIds) CreateScope(
+        SyncCommandUnitInput input,
+        Guid accountId,
+        int ownedScopeCount,
+        string? ownerDisplayName
+    )
     {
         var command = input.Command!;
         var claim = command.Claim;
         var dataType = command.DataType;
         if (ownedScopeCount >= registry.GetMaximumOwnedScopesPerAccount(dataType))
         {
-            return (Rejected(claim, SyncRejectionReason.LimitExceeded), false);
+            return (Rejected(claim, SyncRejectionReason.LimitExceeded), false, []);
         }
 
         var seed = input.ScopeSeed!;
@@ -431,7 +395,7 @@ internal sealed class SyncCommandUnit(MurmliDbContext context, SyncDataTypeRegis
             is { } ruleOutcome
         )
         {
-            return (ruleOutcome, false);
+            return (ruleOutcome, false, []);
         }
 
         dataType.ApplyFills(record, isNew: true, claim.Time, seed.OwnerMemberId, isSystemWrite: false);
@@ -454,24 +418,13 @@ internal sealed class SyncCommandUnit(MurmliDbContext context, SyncDataTypeRegis
                 Id = seed.OwnerMemberId,
                 ScopeId = claim.ScopeId,
                 AccountId = accountId,
-                Name = "",
+                Name = ownerDisplayName ?? "",
                 Role = SyncMemberRole.Owner.Key,
                 State = SyncMemberState.Active,
                 CreatedAt = input.Now,
             }
         );
         context.Add(record);
-        return (Applied(claim), true);
-    }
-
-    private void StoreResult(ProcessedSyncCommand processedCommand, SyncCommandOutcome outcome)
-    {
-        var entry = context.Attach(processedCommand);
-        processedCommand.Status = outcome.Status;
-        processedCommand.Reason = outcome.Reason;
-        processedCommand.Cause = outcome.Cause;
-        entry.Property(command => command.Status).IsModified = true;
-        entry.Property(command => command.Reason).IsModified = true;
-        entry.Property(command => command.Cause).IsModified = true;
+        return (Applied(claim), true, [accountId]);
     }
 }

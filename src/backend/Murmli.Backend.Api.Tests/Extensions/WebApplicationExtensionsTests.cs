@@ -47,8 +47,86 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
         using var document = await ReadDocumentAsync(api);
 
         var userEndpoints = document.RootElement.GetProperty("paths").GetProperty("/v1/users/me");
-        Assert.True(userEndpoints.TryGetProperty("get", out _));
-        Assert.True(userEndpoints.TryGetProperty("delete", out _));
+        Assert.Equal(new[] { "200", "401", "503" }, ReadResponses(userEndpoints.GetProperty("get")));
+        Assert.Equal(new[] { "204", "503" }, ReadResponses(userEndpoints.GetProperty("delete")));
+    }
+
+    [Fact]
+    public async Task UseApi_OpenApiEnabled_DescribesDisplayNameEndpoint()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString, OpenApiEnabled);
+
+        using var document = await ReadDocumentAsync(api);
+
+        var displayName = document.RootElement.GetProperty("paths").GetProperty("/v1/users/me/display-name").GetProperty("put");
+        Assert.Contains("docs/api.md", displayName.GetProperty("description").GetString());
+        Assert.True(displayName.GetProperty("requestBody").GetProperty("content").TryGetProperty("application/json", out _));
+        Assert.Equal(
+            new[] { "200", "400", "409", "410", "503" },
+            displayName.GetProperty("responses").EnumerateObject().Select(response => response.Name).Order(StringComparer.Ordinal)
+        );
+        var schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
+        Assert.True(schemas.TryGetProperty("DisplayNameRequest", out _));
+        Assert.True(schemas.TryGetProperty("UserResponse", out _));
+    }
+
+    [Fact]
+    public async Task UseApi_OpenApiEnabled_DescribesSharingEndpoints()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString, OpenApiEnabled);
+
+        using var document = await ReadDocumentAsync(api);
+
+        var paths = document.RootElement.GetProperty("paths");
+        var invitations = paths.GetProperty("/v1/scopes/{scopeId}/invitations");
+        AssertDescribedOperation(invitations.GetProperty("post"), ["200", "403", "404", "409", "410", "429", "503"]);
+        AssertDescribedOperation(invitations.GetProperty("get"), ["200", "403", "404", "410", "429", "503"]);
+        AssertDescribedOperation(
+            paths.GetProperty("/v1/scopes/{scopeId}/invitations/{invitationId}").GetProperty("delete"),
+            ["204", "403", "404", "410", "429", "503"]
+        );
+        var preview = paths.GetProperty("/v1/invitations/preview").GetProperty("post");
+        AssertDescribedOperation(preview, ["200", "400", "404", "410", "429", "503"]);
+        Assert.True(preview.GetProperty("requestBody").GetProperty("content").TryGetProperty("application/json", out _));
+        var join = paths.GetProperty("/v1/invitations/join").GetProperty("post");
+        AssertDescribedOperation(join, ["200", "400", "404", "409", "410", "429", "503"]);
+        Assert.True(join.GetProperty("requestBody").GetProperty("content").TryGetProperty("application/json", out _));
+        var operationId = Assert.Single(join.GetProperty("parameters").EnumerateArray());
+        Assert.Equal(("Murmli-Operation-Id", "header"), (operationId.GetProperty("name").GetString(), operationId.GetProperty("in").GetString()));
+        var removeMember = paths.GetProperty("/v1/scopes/{scopeId}/members/{memberId}").GetProperty("delete");
+        AssertDescribedOperation(removeMember, ["204", "400", "403", "404", "410", "429", "503"]);
+        var leave = paths.GetProperty("/v1/scopes/{scopeId}/leave").GetProperty("post");
+        AssertDescribedOperation(leave, ["204", "400", "404", "409", "410", "429", "503"]);
+        var endSharing = paths.GetProperty("/v1/scopes/{scopeId}/end-sharing").GetProperty("post");
+        AssertDescribedOperation(endSharing, ["204", "400", "403", "404", "410", "429", "503"]);
+        var ownershipOffer = paths.GetProperty("/v1/scopes/{scopeId}/ownership-offer");
+        var offerOwnership = ownershipOffer.GetProperty("put");
+        AssertDescribedOperation(offerOwnership, ["204", "400", "403", "404", "409", "410", "429", "503"]);
+        Assert.True(offerOwnership.GetProperty("requestBody").GetProperty("content").TryGetProperty("application/json", out _));
+        var withdrawOwnershipOffer = ownershipOffer.GetProperty("delete");
+        AssertDescribedOperation(withdrawOwnershipOffer, ["204", "400", "403", "404", "410", "429", "503"]);
+        var acceptOwnershipOffer = paths.GetProperty("/v1/scopes/{scopeId}/ownership-offer/accept").GetProperty("post");
+        AssertDescribedOperation(acceptOwnershipOffer, ["204", "400", "404", "409", "410", "429", "503"]);
+        var declineOwnershipOffer = paths.GetProperty("/v1/scopes/{scopeId}/ownership-offer/decline").GetProperty("post");
+        AssertDescribedOperation(declineOwnershipOffer, ["204", "400", "404", "410", "429", "503"]);
+        foreach (
+            var operation in new[] { removeMember, leave, endSharing, offerOwnership, withdrawOwnershipOffer, acceptOwnershipOffer, declineOwnershipOffer }
+        )
+        {
+            Assert.Contains(
+                operation.GetProperty("parameters").EnumerateArray(),
+                parameter =>
+                    parameter.GetProperty("in").GetString() == "header" && parameter.GetProperty("name").GetString() == "Murmli-Operation-Id"
+            );
+        }
+
+        var schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
+        Assert.True(schemas.TryGetProperty("CreatedInvitationResponse", out _));
+        Assert.True(schemas.TryGetProperty("InvitationListResponse", out _));
+        Assert.True(schemas.TryGetProperty("InvitationSecretRequest", out _));
+        Assert.True(schemas.TryGetProperty("InvitationPreviewResponse", out _));
+        Assert.True(schemas.TryGetProperty("JoinResponse", out _));
+        Assert.True(schemas.TryGetProperty("OwnershipOfferRequest", out _));
     }
 
     [Fact]
@@ -84,6 +162,26 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
         var schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
         Assert.True(schemas.TryGetProperty("SyncRequest", out _));
         Assert.True(schemas.TryGetProperty("SyncResponse", out _));
+    }
+
+    [Fact]
+    public async Task UseApi_OpenApiEnabled_DescribesLiveEndpoint()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString, OpenApiEnabled);
+
+        using var document = await ReadDocumentAsync(api);
+
+        var live = document.RootElement.GetProperty("paths").GetProperty("/v1/sync/live").GetProperty("get");
+        Assert.Contains("docs/sync.md", live.GetProperty("description").GetString());
+        Assert.Contains(
+            live.GetProperty("parameters").EnumerateArray(),
+            parameter => parameter.GetProperty("in").GetString() == "header" && parameter.GetProperty("name").GetString() == "Murmli-Device-Id"
+        );
+        Assert.Equal(
+            new[] { "200", "400", "410", "429" },
+            live.GetProperty("responses").EnumerateObject().Select(response => response.Name).Order(StringComparer.Ordinal)
+        );
+        Assert.True(live.GetProperty("responses").GetProperty("200").GetProperty("content").TryGetProperty("text/event-stream", out _));
     }
 
     [Fact]
@@ -147,6 +245,15 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
         var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>(TestContext.Current.CancellationToken);
         Assert.Equal(StatusCodes.Status500InternalServerError, Assert.IsType<ProblemDetails>(problem).Status);
     }
+
+    private static void AssertDescribedOperation(JsonElement operation, string[] expectedResponses)
+    {
+        Assert.Contains("docs/api.md", operation.GetProperty("description").GetString());
+        Assert.Equal(expectedResponses, ReadResponses(operation));
+    }
+
+    private static IEnumerable<string> ReadResponses(JsonElement operation) =>
+        operation.GetProperty("responses").EnumerateObject().Select(response => response.Name).Order(StringComparer.Ordinal);
 
     private static async Task<JsonDocument> ReadDocumentAsync(ApiHost api)
     {

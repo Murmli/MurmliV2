@@ -12,4 +12,7 @@ public sealed class SyncRateLimitOptions
 
     [Range(1, 100_000_000)]
     public int AccountCommandsPerHour { get; set; } = 2_000;
+
+    [Range(1, 1_000_000)]
+    public int LiveConnectsPerDevicePerMinute { get; set; } = 10;
 }

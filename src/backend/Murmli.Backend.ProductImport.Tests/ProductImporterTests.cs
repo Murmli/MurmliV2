@@ -276,7 +276,7 @@ public class ProductImporterTests(PostgresFixture postgres) : IClassFixture<Post
             runs.Select(run => run.Status)
         );
         Assert.Equal(StartTime + ImportDuration, runs[1].FinishedAt);
-        Assert.True(runs[1].PeakMemoryBytes > 0);
+        AssertPeakMemoryAsReported(runs[1].PeakMemoryBytes);
     }
 
     [Fact]
@@ -486,7 +486,7 @@ public class ProductImporterTests(PostgresFixture postgres) : IClassFixture<Post
         Assert.Equal(ProductImportRunStatus.Succeeded, run.Status);
         Assert.Equal(StartTime, run.StartedAt);
         Assert.Equal(StartTime + ImportDuration, run.FinishedAt);
-        Assert.True(run.PeakMemoryBytes > 0);
+        AssertPeakMemoryAsReported(run.PeakMemoryBytes);
     }
 
     [Fact]
@@ -697,5 +697,18 @@ public class ProductImporterTests(PostgresFixture postgres) : IClassFixture<Post
         await scope
             .ServiceProvider.GetRequiredService<ProductImporter>()
             .ImportAsync(TestContext.Current.CancellationToken);
+    }
+
+    // macOS reports no peak working set
+    private static void AssertPeakMemoryAsReported(long? peakMemoryBytes)
+    {
+        if (OperatingSystem.IsMacOS())
+        {
+            Assert.Null(peakMemoryBytes);
+        }
+        else
+        {
+            Assert.True(peakMemoryBytes > 0);
+        }
     }
 }

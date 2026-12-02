@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Murmli.Backend.Data.Sync;
 
 namespace Murmli.Backend.Sync.DataTypes;
@@ -10,10 +11,12 @@ internal sealed class SyncDataTypeLayout<TRecord>
         IReadOnlyList<SyncFieldGroup<TRecord>> groups,
         IReadOnlyList<SyncField<TRecord>> fields,
         IReadOnlyList<SyncField<TRecord>> createOnlyFields,
-        IReadOnlyList<SyncField<TRecord>> serverFields
+        IReadOnlyList<SyncField<TRecord>> serverFields,
+        Expression<Func<TRecord, string>>? scopeLabel
     )
     {
         Definition = definition;
+        ScopeLabel = scopeLabel;
         Groups = groups;
         Fields = fields;
         ServerFields = serverFields;
@@ -59,4 +62,6 @@ internal sealed class SyncDataTypeLayout<TRecord>
     public IReadOnlyList<SyncField<TRecord>> SentFields { get; }
 
     public IReadOnlyList<SyncField<TRecord>> RequiredOnCreateFields { get; }
+
+    public Expression<Func<TRecord, string>>? ScopeLabel { get; }
 }

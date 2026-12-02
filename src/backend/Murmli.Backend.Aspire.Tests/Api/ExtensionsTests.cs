@@ -19,4 +19,60 @@ public class ExtensionsTests
 
         Assert.DoesNotContain("OpenApi__Enabled", environment.Keys);
     }
+
+    [Fact]
+    public async Task AddApi_DatabaseMaxPoolSizeConfigured_PassesItToTheApi()
+    {
+        var environment = await AppHostEnvironment.GetAsync("api", ["--Database:MaxPoolSize=20"]);
+
+        Assert.Equal("20", environment["Database__MaxPoolSize"]);
+    }
+
+    [Fact]
+    public async Task AddApi_DatabaseMaxPoolSizeMissing_PassesNoPoolSize()
+    {
+        var environment = await AppHostEnvironment.GetAsync("api", []);
+
+        Assert.DoesNotContain("Database__MaxPoolSize", environment.Keys);
+    }
+
+    [Fact]
+    public async Task AddApi_LiveSettingsConfigured_PassesThemToTheApi()
+    {
+        var environment = await AppHostEnvironment.GetAsync(
+            "api",
+            ["--Sync:Live:MaxConnectionsPerAccount=7", "--Sync:Live:ShutdownReconnectWindowSeconds=90"]
+        );
+
+        Assert.Equal(("7", "90"), (environment["Sync__Live__MaxConnectionsPerAccount"], environment["Sync__Live__ShutdownReconnectWindowSeconds"]));
+    }
+
+    [Fact]
+    public async Task AddApi_LiveSettingsMissing_PassesNoLiveSettings()
+    {
+        var environment = await AppHostEnvironment.GetAsync(
+            "api",
+            ["--Sync:Live:MaxConnectionsPerAccount=", "--Sync:Live:ShutdownReconnectWindowSeconds="]
+        );
+
+        Assert.DoesNotContain(environment.Keys, key => key.StartsWith("Sync__Live__", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task AddApi_InvitationLinkBaseAddressSet_PassesItToApi()
+    {
+        var environment = await AppHostEnvironment.GetAsync("api", ["--Sharing:InvitationLinkBaseAddress=https://invite.example"]);
+
+        Assert.Equal("https://invite.example", environment["Sharing__InvitationLinkBaseAddress"]);
+    }
+
+    [Fact]
+    public async Task AddApi_InvitationLinkBaseAddressMissing_Throws()
+    {
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            AppHostEnvironment.GetAsync("api", ["--Sharing:InvitationLinkBaseAddress="])
+        );
+
+        Assert.Contains("Sharing:InvitationLinkBaseAddress", exception.Message);
+    }
 }

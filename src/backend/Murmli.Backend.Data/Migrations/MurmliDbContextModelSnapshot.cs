@@ -23,6 +23,41 @@ namespace Murmli.Backend.Data.Migrations
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "pg_trgm");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Murmli.Backend.Data.Accounts.AccountProfile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("display_name");
+
+                    b.Property<bool>("DisplayNameConfirmed")
+                        .HasColumnType("boolean")
+                        .HasColumnName("display_name_confirmed");
+
+                    b.Property<Guid>("ScopeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scope_id");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_profiles");
+
+                    b.HasIndex("ScopeId", "Version")
+                        .HasDatabaseName("ix_profiles_scope_id_version");
+
+                    b.ToTable("profiles", "accounts", t =>
+                        {
+                            t.HasCheckConstraint("ck_profiles_scope_id", "scope_id = id");
+                        });
+                });
+
             modelBuilder.Entity("Murmli.Backend.Data.Accounts.AccountSettings", b =>
                 {
                     b.Property<Guid>("Id")
@@ -110,6 +145,22 @@ namespace Murmli.Backend.Data.Migrations
                     b.Property<DateTimeOffset?>("DeletionStartedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deletion_started_at");
+
+                    b.Property<string>("DisplayName")
+                        .HasColumnType("text")
+                        .HasColumnName("display_name");
+
+                    b.Property<int?>("DisplayNameChangeCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("display_name_change_count");
+
+                    b.Property<DateOnly?>("DisplayNameChangedOn")
+                        .HasColumnType("date")
+                        .HasColumnName("display_name_changed_on");
+
+                    b.Property<DateTimeOffset?>("DisplayNameConfirmedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("display_name_confirmed_at");
 
                     b.Property<DateOnly?>("LastRequestOn")
                         .HasColumnType("date")
@@ -551,6 +602,61 @@ namespace Murmli.Backend.Data.Migrations
                     b.ToTable("processed_commands", "sync");
                 });
 
+            modelBuilder.Entity("Murmli.Backend.Data.Sync.SyncDeparture", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<Guid>("ScopeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scope_id");
+
+                    b.HasKey("AccountId", "ScopeId")
+                        .HasName("pk_departures");
+
+                    b.ToTable("departures", "sync");
+                });
+
+            modelBuilder.Entity("Murmli.Backend.Data.Sync.SyncInvitation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("EndedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ended_at");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<Guid>("ScopeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scope_id");
+
+                    b.Property<byte[]>("SecretHash")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("secret_hash");
+
+                    b.HasKey("Id")
+                        .HasName("pk_invitations");
+
+                    b.HasIndex("ExpiresAt")
+                        .HasDatabaseName("ix_invitations_expires_at");
+
+                    b.HasIndex("SecretHash")
+                        .IsUnique()
+                        .HasDatabaseName("ux_invitations_secret_hash");
+
+                    b.HasIndex("ScopeId", "ExpiresAt")
+                        .HasDatabaseName("ix_invitations_scope_id_expires_at");
+
+                    b.ToTable("invitations", "sync");
+                });
+
             modelBuilder.Entity("Murmli.Backend.Data.Sync.SyncMemberEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -569,6 +675,10 @@ namespace Murmli.Backend.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("name");
+
+                    b.Property<DateTimeOffset?>("OwnershipOfferedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ownership_offered_at");
 
                     b.Property<string>("Role")
                         .IsRequired()
@@ -590,11 +700,26 @@ namespace Murmli.Backend.Data.Migrations
                     b.HasIndex("AccountId")
                         .HasDatabaseName("ix_member_entries_account_id");
 
+                    b.HasIndex("ScopeId")
+                        .HasDatabaseName("ix_member_entries_scope_id_former")
+                        .HasFilter("state = 'former'");
+
                     b.HasIndex("ScopeId", "AccountId")
                         .IsUnique()
                         .HasDatabaseName("ux_member_entries_scope_id_account_id");
 
-                    b.ToTable("member_entries", "sync");
+                    b.HasIndex(new[] { "ScopeId" }, "ux_member_entries_scope_id_owner")
+                        .IsUnique()
+                        .HasFilter("role = 'owner'");
+
+                    b.HasIndex(new[] { "ScopeId" }, "ux_member_entries_scope_id_ownership_offer")
+                        .IsUnique()
+                        .HasFilter("ownership_offered_at IS NOT NULL");
+
+                    b.ToTable("member_entries", "sync", t =>
+                        {
+                            t.HasCheckConstraint("ck_member_entries_ownership_offer", "ownership_offered_at IS NULL OR (state = 'active' AND role = 'member')");
+                        });
                 });
 
             modelBuilder.Entity("Murmli.Backend.Data.Sync.SyncScope", b =>
@@ -676,6 +801,16 @@ namespace Murmli.Backend.Data.Migrations
                     b.ToTable("tombstones", "sync");
                 });
 
+            modelBuilder.Entity("Murmli.Backend.Data.Accounts.AccountProfile", b =>
+                {
+                    b.HasOne("Murmli.Backend.Data.Sync.SyncScope", null)
+                        .WithMany()
+                        .HasForeignKey("ScopeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_profiles_scopes_scope_id");
+                });
+
             modelBuilder.Entity("Murmli.Backend.Data.Accounts.AccountSettings", b =>
                 {
                     b.HasOne("Murmli.Backend.Data.Sync.SyncScope", null)
@@ -736,6 +871,26 @@ namespace Murmli.Backend.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_processed_commands_users_account_id");
+                });
+
+            modelBuilder.Entity("Murmli.Backend.Data.Sync.SyncDeparture", b =>
+                {
+                    b.HasOne("Murmli.Backend.Data.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_departures_users_account_id");
+                });
+
+            modelBuilder.Entity("Murmli.Backend.Data.Sync.SyncInvitation", b =>
+                {
+                    b.HasOne("Murmli.Backend.Data.Sync.SyncScope", null)
+                        .WithMany()
+                        .HasForeignKey("ScopeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_invitations_scopes_scope_id");
                 });
 
             modelBuilder.Entity("Murmli.Backend.Data.Sync.SyncMemberEntry", b =>

@@ -13,9 +13,15 @@ public sealed partial class SyncCleanupRunner
             + LogProperties.RemovedTombstoneCount
             + "} tombstones, {"
             + LogProperties.RemovedProcessedCommandCount
-            + "} processed commands and {"
+            + "} processed commands, {"
             + LogProperties.RemovedRecordCount
-            + "} records in {"
+            + "} records, {"
+            + LogProperties.RemovedMemberEntryCount
+            + "} former member entries and {"
+            + LogProperties.RemovedInvitationCount
+            + "} invitations and reconciled {"
+            + LogProperties.ReconciledMemberNameCount
+            + "} member names in {"
             + LogProperties.DurationMilliseconds
             + "} ms"
     )]
@@ -23,7 +29,10 @@ public sealed partial class SyncCleanupRunner
         long durationMilliseconds,
         int removedTombstoneCount,
         int removedProcessedCommandCount,
-        int removedRecordCount
+        int removedRecordCount,
+        int removedMemberEntryCount,
+        int removedInvitationCount,
+        int reconciledMemberNameCount
     );
 
     [LoggerMessage(
@@ -34,9 +43,15 @@ public sealed partial class SyncCleanupRunner
             + LogProperties.RemovedTombstoneCount
             + "} tombstones, {"
             + LogProperties.RemovedProcessedCommandCount
-            + "} processed commands and {"
+            + "} processed commands, {"
             + LogProperties.RemovedRecordCount
-            + "} records in {"
+            + "} records, {"
+            + LogProperties.RemovedMemberEntryCount
+            + "} former member entries and {"
+            + LogProperties.RemovedInvitationCount
+            + "} invitations and reconciling {"
+            + LogProperties.ReconciledMemberNameCount
+            + "} member names in {"
             + LogProperties.DurationMilliseconds
             + "} ms"
     )]
@@ -44,7 +59,10 @@ public sealed partial class SyncCleanupRunner
         long durationMilliseconds,
         int removedTombstoneCount,
         int removedProcessedCommandCount,
-        int removedRecordCount
+        int removedRecordCount,
+        int removedMemberEntryCount,
+        int removedInvitationCount,
+        int reconciledMemberNameCount
     );
 
     [LoggerMessage(

@@ -18,7 +18,7 @@ internal sealed record SyncLoadSettings(int Seed, int Lists, int ItemsPerList, i
             TimeSpan.FromSeconds(Read("SYNC_LOAD_WINDOW_SECONDS", 60, 1, 3_600))
         );
 
-    private static int Read(string name, int defaultValue, int minimum, int maximum)
+    public static int Read(string name, int defaultValue, int minimum, int maximum)
     {
         var text = Environment.GetEnvironmentVariable(name);
         if (string.IsNullOrEmpty(text))

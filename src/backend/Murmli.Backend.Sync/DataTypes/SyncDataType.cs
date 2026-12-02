@@ -19,6 +19,8 @@ public abstract class SyncDataType
 
     public bool IsScopeSingleton => Definition.IsScopeSingleton;
 
+    public bool IsWrittenOnlyByServer => Definition.IsWrittenOnlyByServer;
+
     internal bool UsesScopeIdAsRecordId => IsScopeRoot || IsScopeSingleton;
 
     public virtual SyncMemberRole MinimumRole(SyncCommandKind kind) => SyncMemberRole.Member;
@@ -32,6 +34,15 @@ public abstract class SyncDataType
     internal abstract Task<SyncRecord?> FindTrackedAsync(MurmliDbContext context, Guid recordId, CancellationToken cancellationToken);
 
     internal abstract Task<int> CountInScopeAsync(MurmliDbContext context, Guid scopeId, CancellationToken cancellationToken);
+
+    internal abstract Task<string> ReadScopeLabelAsync(MurmliDbContext context, Guid scopeId, CancellationToken cancellationToken);
+
+    internal abstract Task<IReadOnlySet<Guid>> ReadReferencedMemberIdsAsync(
+        MurmliDbContext context,
+        Guid scopeId,
+        IReadOnlyCollection<Guid> memberIds,
+        CancellationToken cancellationToken
+    );
 
     internal abstract SyncRecord CreateRecord(Guid recordId, Guid scopeId);
 
@@ -80,9 +91,23 @@ public abstract class SyncDataType<TRecord> : SyncDataType
             errors.Add($"The data type {DisplayName} must call ScopeRoot with a value of at least 1.");
         }
 
+        if (Definition.MaximumMembersPerScope < 2)
+        {
+            errors.Add($"The data type {DisplayName} must call ScopeRoot with at least 2 members per scope, because the owner counts.");
+        }
+
         if (Definition.IsScopeSingleton && Definition.MaximumOwnedScopesPerAccount is not null)
         {
             errors.Add($"The data type {DisplayName} calls both SingletonInScope and ScopeRoot.");
+        }
+
+        if (IsScopeRoot && Layout.ScopeLabel is null)
+        {
+            errors.Add($"The data type {DisplayName} is a scope root, so it must call ScopeLabel.");
+        }
+        else if (!IsScopeRoot && Layout.ScopeLabel is not null)
+        {
+            errors.Add($"The data type {DisplayName} calls ScopeLabel, which only a scope root may.");
         }
 
         var createRole = MinimumRole(SyncCommandKind.Create);
@@ -94,7 +119,19 @@ public abstract class SyncDataType<TRecord> : SyncDataType
             );
         }
 
-        if (Layout.Groups.Count == 0)
+        if (Definition.IsWrittenOnlyByServer)
+        {
+            if (Layout.Groups.Count > 0 || Layout.CreateOnlyFields.Count > 0)
+            {
+                errors.Add($"The data type {DisplayName} is written only by the server, so it must not declare Field, Group or CreateOnly.");
+            }
+
+            if (Layout.ServerFields.Count == 0)
+            {
+                errors.Add($"The data type {DisplayName} is written only by the server, so it must declare at least one ServerField.");
+            }
+        }
+        else if (Layout.Groups.Count == 0)
         {
             errors.Add($"The data type {DisplayName} declares no field group.");
         }
@@ -164,6 +201,24 @@ public abstract class SyncDataType<TRecord> : SyncDataType
             {
                 errors.Add(
                     $"The field '{field.Name}' of the data type {DisplayName} is {(field.IsNullable ? "nullable" : "not nullable")}, but its property {field.PropertyName} is {(property.IsNullable ? "nullable" : "required")} in the model."
+                );
+            }
+        }
+
+        var memberReferencePropertyNames = Layout
+            .ServerFields.Where(field => field.IsMemberReference)
+            .Select(field => field.PropertyName)
+            .ToHashSet(StringComparer.Ordinal);
+        foreach (
+            var foreignKey in entityType
+                .GetForeignKeys()
+                .Where(foreignKey => foreignKey.PrincipalEntityType.ClrType == typeof(SyncMemberEntry))
+        )
+        {
+            if (foreignKey.Properties is not [var property] || !memberReferencePropertyNames.Contains(property.Name))
+            {
+                errors.Add(
+                    $"The foreign key {foreignKey.GetConstraintName()} of the data type {DisplayName} references member entries, but its property {string.Join(", ", foreignKey.Properties.Select(foreignKeyProperty => foreignKeyProperty.Name))} binds no MemberReference server field."
                 );
             }
         }
@@ -256,6 +311,36 @@ public abstract class SyncDataType<TRecord> : SyncDataType
 
     internal sealed override Task<int> CountInScopeAsync(MurmliDbContext context, Guid scopeId, CancellationToken cancellationToken) =>
         context.Set<TRecord>().CountAsync(record => record.ScopeId == scopeId, cancellationToken);
+
+    internal sealed override async Task<string> ReadScopeLabelAsync(MurmliDbContext context, Guid scopeId, CancellationToken cancellationToken) =>
+        await context
+            .Set<TRecord>()
+            .Where(record => record.Id == scopeId)
+            .Select(Layout.ScopeLabel ?? throw new InvalidOperationException($"The data type {DisplayName} declares no scope label."))
+            .SingleOrDefaultAsync(cancellationToken)
+        ?? "";
+
+    internal sealed override async Task<IReadOnlySet<Guid>> ReadReferencedMemberIdsAsync(
+        MurmliDbContext context,
+        Guid scopeId,
+        IReadOnlyCollection<Guid> memberIds,
+        CancellationToken cancellationToken
+    )
+    {
+        IQueryable<Guid>? references = null;
+        foreach (var field in Layout.ServerFields.Where(field => field.IsMemberReference))
+        {
+            var propertyName = field.PropertyName;
+            var fieldReferences = context
+                .Set<TRecord>()
+                .Select(record => new { record.ScopeId, MemberId = EF.Property<Guid?>(record, propertyName) })
+                .Where(reference => reference.ScopeId == scopeId && reference.MemberId != null && memberIds.Contains(reference.MemberId.Value))
+                .Select(reference => reference.MemberId!.Value);
+            references = references is null ? fieldReferences : references.Union(fieldReferences);
+        }
+
+        return references is null ? new HashSet<Guid>() : await references.ToHashSetAsync(cancellationToken);
+    }
 
     internal sealed override SyncRecord CreateRecord(Guid recordId, Guid scopeId)
     {

@@ -15,4 +15,7 @@ public static class ServiceCollectionExtensions
 
     public static IServiceCollection AddSyncAccountBootstrapContributor<TContributor>(this IServiceCollection services)
         where TContributor : class, ISyncAccountBootstrapContributor => services.AddScoped<ISyncAccountBootstrapContributor, TContributor>();
+
+    public static IServiceCollection AddSyncAccountNameContributor<TContributor>(this IServiceCollection services)
+        where TContributor : class, ISyncAccountNameContributor => services.AddScoped<ISyncAccountNameContributor, TContributor>();
 }

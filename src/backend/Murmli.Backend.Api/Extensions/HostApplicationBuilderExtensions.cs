@@ -9,24 +9,37 @@ using Murmli.Backend.Api.Accounts;
 using Murmli.Backend.Api.AuthService;
 using Murmli.Backend.Api.Database;
 using Murmli.Backend.Api.Diagnostics;
+using Murmli.Backend.Api.Live;
 using Murmli.Backend.Api.Products;
+using Murmli.Backend.Api.Sharing;
 using Murmli.Backend.Api.ShoppingLists;
 using Murmli.Backend.Api.Sync;
 using Murmli.Backend.Api.Users;
 using Murmli.Backend.Data.Extensions;
+using Murmli.Backend.Sync.Configuration;
 using Murmli.Backend.Sync.Extensions;
 
 namespace Murmli.Backend.Api.Extensions;
 
 public static class HostApplicationBuilderExtensions
 {
+    internal static readonly TimeSpan ShutdownTimeout = TimeSpan.FromSeconds(60);
+
     public static void AddApi(this IHostApplicationBuilder builder)
     {
+        builder.Services.Configure<HostOptions>(options => options.ShutdownTimeout = ShutdownTimeout);
         builder.AddMurmliDbContext(
             configureNpgsql: (services, npgsql) =>
             {
                 var databaseOptions = services.GetRequiredService<IOptions<DatabaseOptions>>().Value;
                 npgsql.EnableRetryOnFailure(databaseOptions.MaxRetryCount, databaseOptions.MaxRetryDelay, errorCodesToAdd: null);
+            },
+            configureConnectionString: (services, connection) =>
+            {
+                if (services.GetRequiredService<IOptions<DatabaseOptions>>().Value.MaxPoolSize is { } maximum)
+                {
+                    connection.MaxPoolSize = maximum;
+                }
             }
         );
         builder
@@ -66,20 +79,33 @@ public static class HostApplicationBuilderExtensions
 
         builder.Services.AddSingleton(TimeProvider.System);
         builder.AddSync();
+        builder.Services.AddSingleton<IValidateOptions<SyncOptions>, SyncRequestDeadlineValidator>();
         builder
             .Services.AddSyncDataType<ShoppingListType>()
             .AddSyncDataType<ShoppingListItemType>()
             .AddSyncDataType<ShoppingCategoryOrderType>()
-            .AddSyncDataType<AccountSettingsType>();
+            .AddSyncDataType<AccountSettingsType>()
+            .AddSyncDataType<AccountProfileType>();
         builder.Services.AddSyncAccountBootstrapContributor<FirstShoppingListContributor>();
+        builder.Services.AddSyncAccountNameContributor<AccountProfileNameContributor>();
         builder
             .Services.AddOptions<ShoppingListOptions>()
             .BindConfiguration(ShoppingListOptions.SectionName)
             .ValidateDataAnnotations()
             .ValidateOnStart();
         builder.Services.AddSingleton<SyncRateLimiter>();
+        builder.Services.AddSingleton<LiveConnectionRegistry>();
+        builder
+            .Services.AddOptions<SharingOptions>()
+            .BindConfiguration(SharingOptions.SectionName)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        builder.Services.AddSingleton<IValidateOptions<SharingOptions>, SharingOptionsValidator>();
+        builder.Services.AddSingleton<SharingRateLimiter>();
+        builder.Services.AddSingleton<InvitationLinks>();
         builder.Services.AddSingleton<ApiTelemetry>();
         builder.Services.AddHostedService<SyncCleanupService>();
+        builder.Services.AddHostedService<LiveListener>();
         builder.Services.AddSyncCleanupContributor<StaleAccountDeletionContributor>();
         builder.Services.AddSyncCleanupContributor<CheckedItemsCleanupContributor>();
         builder.Services.AddScoped<UserRegistry>();

@@ -38,6 +38,10 @@ internal sealed class ApiHost : IAsyncDisposable
 
     public const string ExplicitlyAuthorizedEndpointPath = "/explicitly-authorized";
 
+    private static readonly TimeSpan MetricTimeout = TimeSpan.FromSeconds(10);
+
+    private static readonly TimeSpan MetricPollInterval = TimeSpan.FromMilliseconds(50);
+
     private readonly WebApplication application;
 
     private ApiHost(WebApplication application, HttpClient httpClient, FakeTimeProvider timeProvider, AuthServiceHttpMessageHandler authService)
@@ -93,6 +97,13 @@ internal sealed class ApiHost : IAsyncDisposable
                 ["Sync:RateLimits:DeviceRequestsPerMinute"] = "1000000",
                 ["Sync:RateLimits:AccountRequestsPerMinute"] = "1000000",
                 ["Sync:RateLimits:AccountCommandsPerHour"] = "100000000",
+                ["Sync:RateLimits:LiveConnectsPerDevicePerMinute"] = "1000000",
+                ["Sync:Live:MaxConnectionsPerAccount"] = "1000",
+                ["Sync:MaxDisplayNameChangesPerDay"] = "1000",
+                ["Sharing:InvitationLinkBaseAddress"] = "https://invite.test",
+                ["Sharing:RateLimits:InvitationsPerHour"] = "1000000",
+                ["Sharing:RateLimits:InvitationUsesPerMinute"] = "1000000",
+                ["Sharing:RateLimits:OperationsPerMinute"] = "1000000",
             }
         );
         builder.Configuration.AddInMemoryCollection(additionalConfiguration);
@@ -187,24 +198,40 @@ internal sealed class ApiHost : IAsyncDisposable
             application.MapGet(ExplicitlyAuthorizedEndpointPath, () => TypedResults.Ok()).RequireAuthorization();
         }
 
+        // Changes committed before the first LISTEN would reach no stream, and the nudge after it would surprise a test that opened one meanwhile
+        var administration = new DatabaseAdministration(connectionString);
+        int listeningLiveListeners;
+        // Keeps the spans of these queries out of tests that count the spans of their database
+        using (SuppressInstrumentationScope.Begin())
+        {
+            listeningLiveListeners = await administration.CountListeningLiveListenersAsync();
+        }
+
         await application.StartAsync(cancellationToken);
+        using (SuppressInstrumentationScope.Begin())
+        {
+            await administration.WaitForListeningLiveListenersAsync(listeningLiveListeners + 1);
+        }
 
         return new ApiHost(
             application,
-            new HttpClient { BaseAddress = new Uri(application.Urls.Single()) },
+            // A live stream disposed between two reads closes its connection at once instead of draining it for up to two seconds
+            new HttpClient(new SocketsHttpHandler { ResponseDrainTimeout = TimeSpan.Zero }) { BaseAddress = new Uri(application.Urls.Single()) },
             timeProvider,
             authService
         );
     }
 
-    public async Task<Guid> GetMeAsync(string authUserId)
+    public async Task<Guid> GetMeAsync(string authUserId) => (await GetUserAsync(authUserId)).Id;
+
+    public async Task<UserResponse> GetUserAsync(string authUserId)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, "/v1/users/me");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", TestTokens.Create(authUserId));
         using var response = await HttpClient.SendAsync(request, TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var user = await response.Content.ReadFromJsonAsync<UserResponse>(TestContext.Current.CancellationToken);
-        return Assert.IsType<UserResponse>(user).Id;
+        return Assert.IsType<UserResponse>(user);
     }
 
     public async Task<HttpStatusCode> DeleteMeAsync(string authUserId)
@@ -228,6 +255,22 @@ internal sealed class ApiHost : IAsyncDisposable
     }
 
     public void FlushMetrics() => Assert.True(Services.GetRequiredService<MeterProvider>().ForceFlush());
+
+    public async Task WaitForMetricsAsync(Func<bool> condition)
+    {
+        var start = Stopwatch.GetTimestamp();
+        while (true)
+        {
+            FlushMetrics();
+            if (condition())
+            {
+                return;
+            }
+
+            Assert.True(Stopwatch.GetElapsedTime(start) < MetricTimeout, $"The expected metrics did not arrive within {MetricTimeout.TotalSeconds} seconds.");
+            await Task.Delay(MetricPollInterval, TestContext.Current.CancellationToken);
+        }
+    }
 
     public async ValueTask DisposeAsync()
     {
