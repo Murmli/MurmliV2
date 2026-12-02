@@ -2,6 +2,7 @@ import 'package:app/app/ui_kit/components/icon_tile.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:murmli_widgetbook/support/icon_choices.dart';
+import 'package:murmli_widgetbook/support/state_cell.dart';
 import 'package:widgetbook/widgetbook.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
@@ -17,7 +18,40 @@ Widget defaultIconTile(BuildContext context) => Center(
         labelBuilder: (icon) =>
             iconChoices.entries.firstWhere((entry) => entry.value == icon).key,
       ),
+      tone: context.knobs.object.dropdown<IconTileTone>(
+        label: 'Tone',
+        options: IconTileTone.values,
+        initialOption: IconTileTone.brand,
+        labelBuilder: (tone) => tone.name,
+      ),
+      size: context.knobs.object.dropdown<IconTileSize>(
+        label: 'Size',
+        options: IconTileSize.values,
+        initialOption: IconTileSize.small,
+        labelBuilder: (size) => size.name,
+      ),
     ),
+  ),
+);
+
+@widgetbook.UseCase(
+  name: 'Tones and sizes',
+  type: IconTile,
+  path: '[Components]',
+)
+Widget tonesAndSizesIconTile(BuildContext context) => SingleChildScrollView(
+  padding: const EdgeInsetsDirectional.all(AppSpacing.space24),
+  child: Wrap(
+    spacing: AppSpacing.space16,
+    runSpacing: AppSpacing.space16,
+    children: [
+      for (final size in IconTileSize.values)
+        for (final tone in IconTileTone.values)
+          StateCell(
+            label: '${size.name}, ${tone.name}',
+            child: IconTile(icon: Icons.settings, tone: tone, size: size),
+          ),
+    ],
   ),
 );
 
