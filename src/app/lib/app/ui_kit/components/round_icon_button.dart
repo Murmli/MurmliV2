@@ -2,36 +2,71 @@ import 'package:material_ui/material_ui.dart';
 
 import '../foundations/app_colors.dart';
 
+enum RoundIconButtonVariant {
+  elevated(diameter: 48, iconSize: 22),
+  plain(diameter: 44, iconSize: 22),
+  plainSmallIcon(diameter: 44, iconSize: 18),
+  tonal(diameter: 44, iconSize: 20);
+
+  const RoundIconButtonVariant({
+    required this.diameter,
+    required this.iconSize,
+  });
+
+  final double diameter;
+  final double iconSize;
+}
+
 class RoundIconButton extends StatelessWidget {
   const RoundIconButton({
     required this.icon,
     required this.tooltip,
     required this.onPressed,
-    this.iconSize,
+    this.variant = RoundIconButtonVariant.elevated,
     super.key,
   });
 
   final IconData icon;
   final String tooltip;
   final VoidCallback onPressed;
-  final double? iconSize;
+  final RoundIconButtonVariant variant;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return DecoratedBox(
-      decoration: ShapeDecoration(
-        shape: const CircleBorder(),
-        color: colors.surface,
-        shadows: colors.cardShadow,
+    final (fill, shadows, foreground) = switch (variant) {
+      RoundIconButtonVariant.elevated => (
+        colors.surface,
+        colors.cardShadow,
+        colors.ink,
       ),
-      child: IconButton(
-        tooltip: tooltip,
-        constraints: BoxConstraints.tight(const Size.square(48)),
-        iconSize: iconSize,
-        color: colors.ink,
-        icon: Icon(icon),
-        onPressed: onPressed,
+      RoundIconButtonVariant.plain || RoundIconButtonVariant.plainSmallIcon => (
+        null,
+        null,
+        colors.inkSecondary,
+      ),
+      RoundIconButtonVariant.tonal => (
+        colors.primarySoft,
+        null,
+        colors.primaryText,
+      ),
+    };
+    return SizedBox.square(
+      dimension: variant.diameter,
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          shape: const CircleBorder(),
+          color: fill,
+          shadows: shadows,
+        ),
+        child: IconButton(
+          tooltip: tooltip,
+          constraints: BoxConstraints.tight(Size.square(variant.diameter)),
+          iconSize: variant.iconSize,
+          color: foreground,
+          icon: Icon(icon),
+          onPressed: onPressed,
+        ),
       ),
     );
   }

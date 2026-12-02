@@ -3,6 +3,7 @@ import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:murmli_widgetbook/support/icon_choices.dart';
+import 'package:murmli_widgetbook/support/state_cell.dart';
 import 'package:widgetbook/widgetbook.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
@@ -26,28 +27,39 @@ Widget defaultRoundIconButton(BuildContext context) => Center(
       icon: _iconKnob(context),
       tooltip: context.t.home.settingsTooltip,
       onPressed: () {},
+      variant: context.knobs.object.dropdown<RoundIconButtonVariant>(
+        label: 'Variant',
+        options: RoundIconButtonVariant.values,
+        initialOption: RoundIconButtonVariant.elevated,
+        labelBuilder: (variant) => variant.name,
+      ),
     ),
   ),
 );
 
 @widgetbook.UseCase(
-  name: 'Icon size',
+  name: 'Variants',
   type: RoundIconButton,
   path: '[Components]',
 )
-Widget iconSizeRoundIconButton(BuildContext context) => Center(
+Widget variantsRoundIconButton(BuildContext context) => Center(
   child: Padding(
     padding: const EdgeInsets.all(AppSpacing.space24),
-    child: RoundIconButton(
-      icon: _iconKnob(context),
-      iconSize: context.knobs.double.slider(
-        label: 'Icon size',
-        initialValue: 24,
-        min: 16,
-        max: 32,
-      ),
-      tooltip: context.t.home.settingsTooltip,
-      onPressed: () {},
+    child: Wrap(
+      spacing: AppSpacing.space16,
+      runSpacing: AppSpacing.space16,
+      children: [
+        for (final variant in RoundIconButtonVariant.values)
+          StateCell(
+            label: variant.name,
+            child: RoundIconButton(
+              icon: Icons.settings,
+              tooltip: context.t.home.settingsTooltip,
+              onPressed: () {},
+              variant: variant,
+            ),
+          ),
+      ],
     ),
   ),
 );
