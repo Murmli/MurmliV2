@@ -8,8 +8,8 @@ import '../../../core/authentication/signed_in_account_provider.dart';
 import '../../../core/widgets/confirmation_dialog.dart';
 import '../../../core/widgets/message_dialog.dart';
 import '../../../core/widgets/slide_to_confirm_dialog.dart';
+import '../../../ui_kit/components/list_entry.dart';
 import '../providers/account_actions_provider.dart';
-import 'settings_row.dart';
 import 'settings_section.dart';
 
 class AccountSection extends ConsumerWidget {
@@ -22,9 +22,9 @@ class AccountSection extends ConsumerWidget {
     return SettingsSection(
       title: translations.section,
       children: [
-        SettingsRow(
+        ListEntry(
           icon: Icons.logout,
-          label: translations.signOut,
+          title: translations.signOut,
           trailing: runningAction == AccountAction.signOut
               ? const _ProgressIndicator()
               : null,
@@ -32,9 +32,9 @@ class AccountSection extends ConsumerWidget {
               ? null
               : () => unawaited(_signOut(context, ref)),
         ),
-        SettingsRow(
+        ListEntry(
           icon: Icons.delete_outline,
-          label: translations.deleteAccount,
+          title: translations.deleteAccount,
           trailing: runningAction == AccountAction.deletion
               ? const _ProgressIndicator()
               : null,

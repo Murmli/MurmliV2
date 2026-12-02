@@ -4,8 +4,8 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../i18n/strings.g.dart';
+import '../../../ui_kit/components/list_entry.dart';
 import '../providers/theme_mode_provider.dart';
-import 'settings_row.dart';
 import 'settings_section.dart';
 
 class ThemeSection extends ConsumerWidget {
@@ -19,13 +19,13 @@ class ThemeSection extends ConsumerWidget {
       title: translations.section,
       children: [
         for (final themeMode in ThemeMode.values)
-          SettingsRow(
+          ListEntry(
             icon: switch (themeMode) {
               ThemeMode.system => Icons.brightness_auto_outlined,
               ThemeMode.light => Icons.light_mode_outlined,
               ThemeMode.dark => Icons.dark_mode_outlined,
             },
-            label: switch (themeMode) {
+            title: switch (themeMode) {
               ThemeMode.system => translations.system,
               ThemeMode.light => translations.light,
               ThemeMode.dark => translations.dark,
