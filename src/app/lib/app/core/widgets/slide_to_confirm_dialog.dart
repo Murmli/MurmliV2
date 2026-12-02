@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'confirmation_dialog_frame.dart';
+import '../../ui_kit/components/dialog_frame.dart';
 import 'slide_to_confirm.dart';
 
 Future<bool> showSlideToConfirmDialog(
@@ -13,13 +13,14 @@ Future<bool> showSlideToConfirmDialog(
 }) async =>
     await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => ConfirmationDialogFrame(
+      builder: (dialogContext) => DialogFrame(
         icon: icon,
-        isDestructive: true,
+        tone: DialogTone.destructive,
         title: title,
         message: message,
         cancelLabel: cancelLabel,
-        confirmation: SlideToConfirm(
+        onCancel: () => Navigator.of(dialogContext).pop(false),
+        primaryAction: SlideToConfirm(
           label: slideLabel,
           onConfirmed: () => Navigator.of(dialogContext).pop(true),
         ),

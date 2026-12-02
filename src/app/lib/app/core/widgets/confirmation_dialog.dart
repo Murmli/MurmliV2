@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'confirmation_dialog_frame.dart';
+import '../../ui_kit/components/dialog_frame.dart';
 
 Future<bool> showConfirmationDialog(
   BuildContext context, {
@@ -13,13 +13,14 @@ Future<bool> showConfirmationDialog(
 }) async =>
     await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => ConfirmationDialogFrame(
+      builder: (dialogContext) => DialogFrame(
         icon: icon,
-        isDestructive: isDestructive,
+        tone: isDestructive ? DialogTone.destructive : DialogTone.brand,
         title: title,
         message: message,
         cancelLabel: cancelLabel,
-        confirmation: FilledButton(
+        onCancel: () => Navigator.of(dialogContext).pop(false),
+        primaryAction: FilledButton(
           onPressed: () => Navigator.of(dialogContext).pop(true),
           child: Text(confirmLabel),
         ),
