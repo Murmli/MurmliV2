@@ -41,7 +41,7 @@ class DialogFrame extends StatelessWidget {
     final message = this.message;
     final content = this.content;
     final cancelLabel = this.cancelLabel;
-    final isDestructive = tone == DialogTone.destructive;
+    final destructive = tone == DialogTone.destructive;
     final buttonTextStyle = textTheme.bodyMedium!.copyWith(
       fontWeight: FontWeight.w700,
     );
@@ -63,7 +63,7 @@ class DialogFrame extends StatelessWidget {
                   child: IconTile(
                     icon: icon,
                     size: IconTileSize.medium,
-                    tone: isDestructive
+                    tone: destructive
                         ? IconTileTone.destructive
                         : IconTileTone.brand,
                   ),
@@ -90,10 +90,8 @@ class DialogFrame extends StatelessWidget {
                     style: FilledButton.styleFrom(
                       minimumSize: buttonSize,
                       textStyle: buttonTextStyle,
-                      backgroundColor: isDestructive
-                          ? colors.categoryRed
-                          : null,
-                      foregroundColor: isDestructive ? colors.surface : null,
+                      backgroundColor: destructive ? colors.categoryRed : null,
+                      foregroundColor: destructive ? colors.surface : null,
                     ).merge(theme.filledButtonTheme.style),
                   ),
                   child: Column(
