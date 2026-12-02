@@ -19,6 +19,7 @@ public class LiveNudgeTests(SyncApiFixture fixture) : IClassFixture<SyncApiFixtu
         var (owner, boardId) = await SharingSteps.CreateBoardAsync(Api);
         var member = await SyncTestDevice.SignInAsync(Api);
         await SharingSteps.AddMemberAsync(Api, owner, member, boardId);
+        await LiveSteps.WaitForEarlierNudgesAsync(Api);
         var ownerOtherDevice = owner.OtherDevice();
         await using var senderStream = await owner.OpenLiveAsync();
         await using var otherDeviceStream = await ownerOtherDevice.OpenLiveAsync();
@@ -44,6 +45,7 @@ public class LiveNudgeTests(SyncApiFixture fixture) : IClassFixture<SyncApiFixtu
         var device = await SyncTestDevice.SignInAsync(Api);
         var otherDevice = device.OtherDevice();
         var otherAccount = await SyncTestDevice.SignInAsync(Api);
+        await LiveSteps.WaitForEarlierNudgesAsync(Api);
         await using var senderStream = await device.OpenLiveAsync();
         await using var otherDeviceStream = await otherDevice.OpenLiveAsync();
         await using var otherAccountStream = await otherAccount.OpenLiveAsync();
@@ -90,7 +92,7 @@ public class LiveNudgeTests(SyncApiFixture fixture) : IClassFixture<SyncApiFixtu
     [Fact]
     public async Task DeleteMe_OpenConnection_AnnouncesZeroWindowAndEnds()
     {
-        var device = await SyncTestDevice.SignInAsync(Api);
+        var device = await SyncTestDevice.SignInAsync(Api, firstSync: false);
         await using var stream = await device.OpenLiveAsync();
         await stream.ReadEventAsync("connected");
 
@@ -162,8 +164,8 @@ public class LiveNudgeTests(SyncApiFixture fixture) : IClassFixture<SyncApiFixtu
             new Dictionary<string, string?> { ["Sync:Live:UnannouncedReconnectWindowSeconds"] = "4" },
             testDataTypes: true
         );
-        var first = await SyncTestDevice.SignInAsync(api);
-        var second = await SyncTestDevice.SignInAsync(api);
+        var first = await SyncTestDevice.SignInAsync(api, firstSync: false);
+        var second = await SyncTestDevice.SignInAsync(api, firstSync: false);
         await using var firstStream = await first.OpenLiveAsync();
         await using var secondStream = await second.OpenLiveAsync();
         await Task.WhenAll(firstStream.ReadEventAsync("connected"), secondStream.ReadEventAsync("connected"));
@@ -177,8 +179,7 @@ public class LiveNudgeTests(SyncApiFixture fixture) : IClassFixture<SyncApiFixtu
         // Two connections are nudged at offsets 0 and half the window after the reconnect; delays only lengthen both spans
         Assert.True(Stopwatch.GetElapsedTime(terminating, arrivals[1]) >= reconnectWindow / 2 - TimeSpan.FromMilliseconds(50));
         Assert.True(Stopwatch.GetElapsedTime(arrivals[0], arrivals[1]) >= reconnectWindow / 4);
-        var firstOtherDevice = first.OtherDevice();
-        await firstOtherDevice.ApplyAllAsync(firstOtherDevice.CreateNote(Guid.NewGuid(), api.TimeProvider.GetUtcNow(), "note"));
+        await first.OtherDevice().SyncAsync();
         Assert.Equal("", await firstStream.ReadEventAsync("changed"));
     }
 

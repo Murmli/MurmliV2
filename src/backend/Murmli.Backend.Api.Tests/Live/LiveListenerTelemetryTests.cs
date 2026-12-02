@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Net;
 using Microsoft.Extensions.Logging;
 using Murmli.Backend.Api.Tests.Infrastructure;
@@ -10,9 +9,7 @@ namespace Murmli.Backend.Api.Tests.Live;
 [Collection<TelemetryCollection>]
 public class LiveListenerTelemetryTests(PostgresFixture postgres)
 {
-    private static readonly TimeSpan MetricTimeout = TimeSpan.FromSeconds(10);
-
-    private static readonly TimeSpan MetricPollInterval = TimeSpan.FromMilliseconds(50);
+    private static readonly TimeSpan EndTimeout = TimeSpan.FromSeconds(10);
 
     [Fact]
     public async Task Listener_SelfChecksDue_RecordsSucceededChecksAndConnectedListener()
@@ -24,7 +21,7 @@ public class LiveListenerTelemetryTests(PostgresFixture postgres)
             metricSnapshots: metricSnapshots
         );
 
-        await WaitForMetricsAsync(api, () => ReadSelfChecks(metricSnapshots).GetValueOrDefault("succeeded") >= 2);
+        await api.WaitForMetricsAsync(() => ReadSelfChecks(metricSnapshots).GetValueOrDefault("succeeded") >= 2);
 
         Assert.Equal(["succeeded"], ReadSelfChecks(metricSnapshots).Keys);
         Assert.Equal(1, TestMetrics.GetLastGaugeValue(metricSnapshots, "murmli.sync.live.listener.connected"));
@@ -42,8 +39,7 @@ public class LiveListenerTelemetryTests(PostgresFixture postgres)
         {
             Assert.Equal(1, await new DatabaseAdministration(connectionString).TerminateLiveListenerAsync());
 
-            await WaitForMetricsAsync(
-                api,
+            await api.WaitForMetricsAsync(
                 () => TestMetrics.CountByTags(metricSnapshots, "murmli.sync.live.listener.outage.duration").GetValueOrDefault("") >= 1
             );
 
@@ -75,8 +71,7 @@ public class LiveListenerTelemetryTests(PostgresFixture postgres)
             try
             {
                 await administration.SetConnectionsAllowedAsync(false);
-                await WaitForMetricsAsync(
-                    api,
+                await api.WaitForMetricsAsync(
                     () =>
                         TestMetrics.GetLastGaugeValue(metricSnapshots, "murmli.sync.live.listener.connected") == 0
                         && TestMetrics.SumByTags(metricSnapshots, "murmli.sync.live.listener.restarts").GetValueOrDefault("") >= 2
@@ -87,8 +82,7 @@ public class LiveListenerTelemetryTests(PostgresFixture postgres)
                 await administration.SetConnectionsAllowedAsync(true);
             }
 
-            await WaitForMetricsAsync(
-                api,
+            await api.WaitForMetricsAsync(
                 () => TestMetrics.CountByTags(metricSnapshots, "murmli.sync.live.listener.outage.duration").GetValueOrDefault("") >= 1
             );
             Assert.Equal(1, TestMetrics.GetLastGaugeValue(metricSnapshots, "murmli.sync.live.listener.connected"));
@@ -112,22 +106,25 @@ public class LiveListenerTelemetryTests(PostgresFixture postgres)
             testDataTypes: true,
             metricSnapshots: metricSnapshots
         );
-        var device = await SyncTestDevice.SignInAsync(api);
+        var device = await SyncTestDevice.SignInAsync(api, firstSync: false);
         var writer = device.OtherDevice();
+        var barrier = await SyncTestDevice.SignInAsync(api, firstSync: false);
         await using var stream = await device.OpenLiveAsync();
-        await stream.ReadEventAsync("connected");
-        await writer.ApplyAllAsync(writer.CreateNote(Guid.NewGuid(), api.TimeProvider.GetUtcNow(), "first"));
+        await using var barrierStream = await barrier.OpenLiveAsync();
+        await Task.WhenAll(stream.ReadEventAsync("connected"), barrierStream.ReadEventAsync("connected"));
+        // The listener handles a commit's notification asynchronously, so the account's first sync waits until the stream is registered
+        await writer.SyncAsync();
         await stream.ReadEventAsync("changed");
 
         await writer.ApplyAllAsync(writer.CreateNote(Guid.NewGuid(), api.TimeProvider.GetUtcNow(), "pending"));
         await writer.ApplyAllAsync(writer.CreateNote(Guid.NewGuid(), api.TimeProvider.GetUtcNow(), "coalesced"));
+        // The listener handles notifications in commit order, so the barrier's nudge proves that both notes were handled
+        await barrier.OtherDevice().SyncAsync();
+        await barrierStream.ReadEventAsync("changed");
 
-        await WaitForMetricsAsync(
-            api,
-            () => TestMetrics.SumByTags(metricSnapshots, "murmli.sync.live.nudges.coalesced").GetValueOrDefault("") >= 1
-        );
+        await api.WaitForMetricsAsync(() => TestMetrics.SumByTags(metricSnapshots, "murmli.sync.live.nudges.sent").GetValueOrDefault("") >= 2);
         Assert.Equal(
-            (1, 1, 0),
+            (2, 1, 0),
             (
                 TestMetrics.SumByTags(metricSnapshots, "murmli.sync.live.nudges.sent").GetValueOrDefault(""),
                 TestMetrics.SumByTags(metricSnapshots, "murmli.sync.live.nudges.coalesced").GetValueOrDefault(""),
@@ -141,16 +138,15 @@ public class LiveListenerTelemetryTests(PostgresFixture postgres)
     {
         var metricSnapshots = new List<MetricSnapshot>();
         await using var api = await ApiHost.StartAsync(postgres.CreateDatabaseConnectionString(), metricSnapshots: metricSnapshots);
-        var device = await SyncTestDevice.SignInAsync(api);
+        var device = await SyncTestDevice.SignInAsync(api, firstSync: false);
         await using var stream = await device.OpenLiveAsync();
         await stream.ReadEventAsync("connected");
 
         Assert.Equal(HttpStatusCode.NoContent, await api.DeleteMeAsync(device.AuthUserId));
 
         await stream.ReadEventAsync("closing");
-        await stream.Completion.WaitAsync(MetricTimeout, TestContext.Current.CancellationToken);
-        await WaitForMetricsAsync(
-            api,
+        await stream.Completion.WaitAsync(EndTimeout, TestContext.Current.CancellationToken);
+        await api.WaitForMetricsAsync(
             () => TestMetrics.SumByTags(metricSnapshots, "murmli.sync.live.connections.ended", "murmli.sync.live.end.reason").Count > 0
         );
         Assert.Equal(
@@ -161,20 +157,4 @@ public class LiveListenerTelemetryTests(PostgresFixture postgres)
 
     private static Dictionary<string, long> ReadSelfChecks(List<MetricSnapshot> metricSnapshots) =>
         TestMetrics.SumByTags(metricSnapshots, "murmli.sync.live.listener.self_checks", "murmli.sync.live.self_check.result");
-
-    private static async Task WaitForMetricsAsync(ApiHost api, Func<bool> condition)
-    {
-        var start = Stopwatch.GetTimestamp();
-        while (true)
-        {
-            api.FlushMetrics();
-            if (condition())
-            {
-                return;
-            }
-
-            Assert.True(Stopwatch.GetElapsedTime(start) < MetricTimeout, $"The expected metrics did not arrive within {MetricTimeout.TotalSeconds} seconds.");
-            await Task.Delay(MetricPollInterval, TestContext.Current.CancellationToken);
-        }
-    }
 }

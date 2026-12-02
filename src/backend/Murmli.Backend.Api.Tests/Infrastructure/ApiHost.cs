@@ -38,6 +38,10 @@ internal sealed class ApiHost : IAsyncDisposable
 
     public const string ExplicitlyAuthorizedEndpointPath = "/explicitly-authorized";
 
+    private static readonly TimeSpan MetricTimeout = TimeSpan.FromSeconds(10);
+
+    private static readonly TimeSpan MetricPollInterval = TimeSpan.FromMilliseconds(50);
+
     private readonly WebApplication application;
 
     private ApiHost(WebApplication application, HttpClient httpClient, FakeTimeProvider timeProvider, AuthServiceHttpMessageHandler authService)
@@ -211,7 +215,8 @@ internal sealed class ApiHost : IAsyncDisposable
 
         return new ApiHost(
             application,
-            new HttpClient { BaseAddress = new Uri(application.Urls.Single()) },
+            // A live stream disposed between two reads closes its connection at once instead of draining it for up to two seconds
+            new HttpClient(new SocketsHttpHandler { ResponseDrainTimeout = TimeSpan.Zero }) { BaseAddress = new Uri(application.Urls.Single()) },
             timeProvider,
             authService
         );
@@ -250,6 +255,22 @@ internal sealed class ApiHost : IAsyncDisposable
     }
 
     public void FlushMetrics() => Assert.True(Services.GetRequiredService<MeterProvider>().ForceFlush());
+
+    public async Task WaitForMetricsAsync(Func<bool> condition)
+    {
+        var start = Stopwatch.GetTimestamp();
+        while (true)
+        {
+            FlushMetrics();
+            if (condition())
+            {
+                return;
+            }
+
+            Assert.True(Stopwatch.GetElapsedTime(start) < MetricTimeout, $"The expected metrics did not arrive within {MetricTimeout.TotalSeconds} seconds.");
+            await Task.Delay(MetricPollInterval, TestContext.Current.CancellationToken);
+        }
+    }
 
     public async ValueTask DisposeAsync()
     {

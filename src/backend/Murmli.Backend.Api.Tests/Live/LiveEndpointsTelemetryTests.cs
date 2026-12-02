@@ -68,6 +68,11 @@ public class LiveEndpointsTelemetryTests(PostgresFixture postgres)
                 await closedByDevice.ReadEventAsync("connected");
             }
 
+            // The server sees the closed device only once Kestrel cancels RequestAborted; stopping the host earlier ends the stream as shutdown
+            await api.WaitForMetricsAsync(() =>
+                TestMetrics.SumByTags(metricSnapshots, "murmli.sync.live.connections.ended", "murmli.sync.live.end.reason").Values.Sum() == 4
+            );
+
             shutdownStream = await second.OpenLiveAsync(ownHttpClient: true);
             await shutdownStream.ReadEventAsync("connected");
         }
