@@ -14,4 +14,7 @@ internal sealed class DatabaseOptions
 
     [Range(typeof(TimeSpan), "00:00:01", "00:05:00")]
     public TimeSpan UnavailableRetryAfter { get; set; } = TimeSpan.FromSeconds(10);
+
+    [Range(1, 1000)]
+    public int? MaxPoolSize { get; set; }
 }

@@ -21,6 +21,22 @@ public class ExtensionsTests
     }
 
     [Fact]
+    public async Task AddApi_DatabaseMaxPoolSizeConfigured_PassesItToTheApi()
+    {
+        var environment = await AppHostEnvironment.GetAsync("api", ["--Database:MaxPoolSize=20"]);
+
+        Assert.Equal("20", environment["Database__MaxPoolSize"]);
+    }
+
+    [Fact]
+    public async Task AddApi_DatabaseMaxPoolSizeMissing_PassesNoPoolSize()
+    {
+        var environment = await AppHostEnvironment.GetAsync("api", []);
+
+        Assert.DoesNotContain("Database__MaxPoolSize", environment.Keys);
+    }
+
+    [Fact]
     public async Task AddApi_InvitationLinkBaseAddressSet_PassesItToApi()
     {
         var environment = await AppHostEnvironment.GetAsync("api", ["--Sharing:InvitationLinkBaseAddress=https://invite.example"]);

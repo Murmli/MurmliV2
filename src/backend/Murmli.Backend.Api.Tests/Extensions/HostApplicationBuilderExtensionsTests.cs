@@ -15,6 +15,7 @@ using Murmli.Backend.Data;
 using Murmli.Backend.Sync.Accounts;
 using Murmli.Backend.Sync.Configuration;
 using Murmli.Backend.Sync.Extensions;
+using Npgsql;
 
 namespace Murmli.Backend.Api.Tests.Extensions;
 
@@ -50,7 +51,8 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
     [Theory]
     [InlineData("Database:MaxRetryCount", "11", "MaxRetryCount")]
     [InlineData("Database:MaxRetryDelay", "00:00:31", "MaxRetryDelay")]
-    public async Task AddApi_DatabaseRetryOptionInvalid_FailsOptionsValidationWhenResolvingContext(string key, string value, string expectedError)
+    [InlineData("Database:MaxPoolSize", "0", "MaxPoolSize")]
+    public async Task AddApi_DatabaseOptionInvalid_FailsOptionsValidationWhenResolvingContext(string key, string value, string expectedError)
     {
         await using var application = CreateApiBuilder(new Dictionary<string, string?> { [key] = value }).Build();
         await using var scope = application.Services.CreateAsyncScope();
@@ -58,6 +60,22 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
         var exception = Assert.Throws<OptionsValidationException>(() => scope.ServiceProvider.GetRequiredService<MurmliDbContext>());
 
         Assert.Contains(expectedError, exception.Message);
+    }
+
+    [Fact]
+    public async Task AddApi_DatabaseMaxPoolSizeSet_AppliesItToTheConnection()
+    {
+        await using var application = CreateApiBuilder(new Dictionary<string, string?> { ["Database:MaxPoolSize"] = "20" }).Build();
+
+        Assert.Equal(20, await ReadMaxPoolSizeAsync(application));
+    }
+
+    [Fact]
+    public async Task AddApi_DatabaseMaxPoolSizeUnset_KeepsNpgsqlDefault()
+    {
+        await using var application = CreateApiBuilder().Build();
+
+        Assert.Equal(100, await ReadMaxPoolSizeAsync(application));
     }
 
     [Fact]
@@ -221,6 +239,13 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
         var exception = await Assert.ThrowsAsync<OptionsValidationException>(() => ValidateOnStartAsync(application));
 
         Assert.Contains(expectedError, exception.Message);
+    }
+
+    private static async Task<int> ReadMaxPoolSizeAsync(WebApplication application)
+    {
+        await using var scope = application.Services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<MurmliDbContext>();
+        return new NpgsqlConnectionStringBuilder(context.Database.GetDbConnection().ConnectionString).MaxPoolSize;
     }
 
     private static async Task ValidateOnStartAsync(WebApplication application)

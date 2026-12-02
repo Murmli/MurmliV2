@@ -28,6 +28,13 @@ public static class HostApplicationBuilderExtensions
             {
                 var databaseOptions = services.GetRequiredService<IOptions<DatabaseOptions>>().Value;
                 npgsql.EnableRetryOnFailure(databaseOptions.MaxRetryCount, databaseOptions.MaxRetryDelay, errorCodesToAdd: null);
+            },
+            configureConnectionString: (services, connection) =>
+            {
+                if (services.GetRequiredService<IOptions<DatabaseOptions>>().Value.MaxPoolSize is { } maximum)
+                {
+                    connection.MaxPoolSize = maximum;
+                }
             }
         );
         builder

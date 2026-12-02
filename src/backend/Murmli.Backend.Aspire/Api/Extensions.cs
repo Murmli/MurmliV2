@@ -29,6 +29,7 @@ public static class Extensions
             .WithAuth(auth, authServiceKey)
             .WithOpenApiDocument()
             .WithInvitationLinks()
+            .WithDatabasePool()
             .WithExternalHttpEndpoints()
             .WithHttpHealthCheck("/health")
             .WithCustomDomain()
@@ -48,6 +49,16 @@ public static class Extensions
         if (resource.ApplicationBuilder.Configuration.GetValue<bool>("OpenApi:Enabled"))
         {
             resource.WithEnvironment("OpenApi__Enabled", "true");
+        }
+
+        return resource;
+    }
+
+    private static IResourceBuilder<ProjectResource> WithDatabasePool(this IResourceBuilder<ProjectResource> resource)
+    {
+        if (resource.ApplicationBuilder.Configuration["Database:MaxPoolSize"] is { Length: > 0 } maximum)
+        {
+            resource.WithEnvironment("Database__MaxPoolSize", maximum);
         }
 
         return resource;
