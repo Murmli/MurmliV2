@@ -12,5 +12,6 @@ internal sealed record SyncCommandUnitInput(
     SyncRejectionReason? PreCheckRejection,
     SyncScopeSeed? ScopeSeed,
     bool IsServerWrite = false,
-    Func<SyncRecord, bool>? Precondition = null
+    Func<SyncRecord, bool>? Precondition = null,
+    Guid? DeviceId = null
 );

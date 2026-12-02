@@ -13,6 +13,7 @@ using Murmli.Backend.Sync.Configuration;
 using Murmli.Backend.Sync.DataTypes;
 using Murmli.Backend.Sync.Diagnostics;
 using Murmli.Backend.Sync.Extensions;
+using Murmli.Backend.Sync.Live;
 using Murmli.Backend.Sync.Membership;
 
 namespace Murmli.Backend.Sync.Cleanup;
@@ -374,6 +375,13 @@ public sealed partial class SyncCleanupRunner
         if (deletedCount > 0)
         {
             scope.Version++;
+            await SyncLiveNotifications.NotifyAsync(
+                context,
+                await SyncLiveNotifications.ReadVisibleAccountIdsAsync(context, scope, cancellationToken),
+                originAccountId: null,
+                originDeviceId: null,
+                cancellationToken
+            );
             await context.SaveChangesAsync(cancellationToken);
         }
 

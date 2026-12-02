@@ -97,6 +97,35 @@ internal sealed class DatabaseAdministration(string connectionString)
         );
     }
 
+    public async Task FailCommitsOfScopeUpdatesAsync()
+    {
+        await using var connection = new NpgsqlConnection(connectionStringBuilder.ConnectionString);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await ExecuteAsync(
+            connection,
+            """
+            CREATE FUNCTION sync.fail_scope_update_commit() RETURNS trigger LANGUAGE plpgsql
+            AS $$ BEGIN RAISE EXCEPTION 'The commit of a scope update failed on purpose'; END $$
+            """
+        );
+        // Deferred, so the transaction fails only at its commit, after every statement of the unit ran
+        await ExecuteAsync(
+            connection,
+            """
+            CREATE CONSTRAINT TRIGGER fail_scope_update_commit AFTER UPDATE ON sync.scopes
+            DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION sync.fail_scope_update_commit()
+            """
+        );
+    }
+
+    public async Task StopFailingCommitsOfScopeUpdatesAsync()
+    {
+        await using var connection = new NpgsqlConnection(connectionStringBuilder.ConnectionString);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await ExecuteAsync(connection, "DROP TRIGGER fail_scope_update_commit ON sync.scopes");
+        await ExecuteAsync(connection, "DROP FUNCTION sync.fail_scope_update_commit()");
+    }
+
     public async Task DropLastRequestColumnAsync()
     {
         await using var connection = new NpgsqlConnection(connectionStringBuilder.ConnectionString);

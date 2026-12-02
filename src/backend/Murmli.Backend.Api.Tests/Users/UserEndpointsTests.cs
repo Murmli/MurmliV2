@@ -699,7 +699,7 @@ public class UserEndpointsTests(PostgresFixture postgres) : IClassFixture<Postgr
         var administration = new DatabaseAdministration(connectionString);
         Task<HttpResponseMessage> accept;
         Task<HttpStatusCode> deletion;
-        // The table lock stops the accept only at its write, after it read the owner's marker unset, and the deletion only at its scope delete, after the marker
+        // The table lock stops the accept only at its write, after it read the owner's marker unset and while it holds the board's row lock, so the deletion waits at its scope lock after the marker and then finds the new owner
         await using (await administration.LockScopesTableAsync())
         {
             accept = recipient.AcceptOwnershipOfferAsync(boardId);

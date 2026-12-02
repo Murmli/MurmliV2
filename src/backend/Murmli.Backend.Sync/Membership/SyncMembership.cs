@@ -9,6 +9,7 @@ using Murmli.Backend.Sync.Accounts;
 using Murmli.Backend.Sync.Configuration;
 using Murmli.Backend.Sync.DataTypes;
 using Murmli.Backend.Sync.Extensions;
+using Murmli.Backend.Sync.Live;
 using Murmli.Backend.Sync.Processing;
 using Npgsql;
 
@@ -518,6 +519,7 @@ public sealed partial class SyncMembership
             .Where(departure => departure.AccountId == accountId && departure.ScopeId == scopeId)
             .ExecuteDeleteAsync(cancellationToken);
         scope.Version++;
+        await NotifyMembersAsync(claim, scope, [accountId], cancellationToken);
         return await StoreResultAsync(claim, rejection: null, cancellationToken);
     }
 
@@ -539,17 +541,17 @@ public sealed partial class SyncMembership
             return await StoreResultAsync(claim, rejection, cancellationToken);
         }
 
-        var isRemovable = await context
+        var removedEntry = await context
             .Set<SyncMemberEntry>()
-            .AnyAsync(
-                entry =>
-                    entry.Id == memberId
-                    && entry.ScopeId == scope.Id
-                    && entry.State == SyncMemberState.Active
-                    && entry.Role != SyncMemberRole.Owner.Key,
-                cancellationToken
-            );
-        if (!isRemovable)
+            .Where(entry =>
+                entry.Id == memberId
+                && entry.ScopeId == scope.Id
+                && entry.State == SyncMemberState.Active
+                && entry.Role != SyncMemberRole.Owner.Key
+            )
+            .Select(entry => new { entry.AccountId })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (removedEntry is null)
         {
             return await StoreResultAsync(claim, SyncMembershipRejection.MemberNotFound, cancellationToken);
         }
@@ -557,6 +559,7 @@ public sealed partial class SyncMembership
         await SyncMemberEntries.EndAsync(context, registry, scope, [memberId], cancellationToken);
         await EndOpenInvitationsAsync(scope.Id, now, cancellationToken);
         scope.Version++;
+        await NotifyMembersAsync(claim, scope, removedEntry.AccountId is { } removedAccountId ? [removedAccountId] : [], cancellationToken);
         return await StoreResultAsync(claim, rejection: null, cancellationToken);
     }
 
@@ -586,6 +589,7 @@ public sealed partial class SyncMembership
         await SyncMemberEntries.EndAsync(context, registry, scope, [entryId], cancellationToken);
         context.Add(new SyncDeparture { AccountId = claim.AccountId, ScopeId = scope.Id });
         scope.Version++;
+        await NotifyMembersAsync(claim, scope, [claim.AccountId], cancellationToken);
         return await StoreResultAsync(claim, rejection: null, cancellationToken);
     }
 
@@ -606,16 +610,28 @@ public sealed partial class SyncMembership
             return await StoreResultAsync(claim, rejection, cancellationToken);
         }
 
-        var memberEntryIds = await context
+        var memberEntries = await context
             .Set<SyncMemberEntry>()
             .Where(entry => entry.ScopeId == scope.Id && entry.State == SyncMemberState.Active && entry.Role != SyncMemberRole.Owner.Key)
-            .Select(entry => entry.Id)
+            .Select(entry => new { entry.Id, entry.AccountId })
             .ToListAsync(cancellationToken);
-        var endedCount = await SyncMemberEntries.EndAsync(context, registry, scope, memberEntryIds, cancellationToken);
+        var endedCount = await SyncMemberEntries.EndAsync(
+            context,
+            registry,
+            scope,
+            [.. memberEntries.Select(entry => entry.Id)],
+            cancellationToken
+        );
         await EndOpenInvitationsAsync(scope.Id, now, cancellationToken);
         if (endedCount > 0)
         {
             scope.Version++;
+            await NotifyMembersAsync(
+                claim,
+                scope,
+                [.. memberEntries.Where(entry => entry.AccountId != null).Select(entry => entry.AccountId!.Value)],
+                cancellationToken
+            );
         }
 
         return await StoreResultAsync(claim, rejection: null, cancellationToken);
@@ -680,6 +696,7 @@ public sealed partial class SyncMembership
             .Where(entry => entry.Id == memberId)
             .ExecuteUpdateAsync(setters => setters.SetProperty(entry => entry.OwnershipOfferedAt, now), cancellationToken);
         scope.Version++;
+        await NotifyMembersAsync(claim, scope, touchedAccountIds: [], cancellationToken);
         return await StoreResultAsync(claim, rejection: null, cancellationToken);
     }
 
@@ -699,6 +716,7 @@ public sealed partial class SyncMembership
         if (await ClearOwnershipOfferAsync(context.Set<SyncMemberEntry>().Where(entry => entry.ScopeId == scope.Id), cancellationToken) > 0)
         {
             scope.Version++;
+            await NotifyMembersAsync(claim, scope, touchedAccountIds: [], cancellationToken);
         }
 
         return await StoreResultAsync(claim, rejection: null, cancellationToken);
@@ -790,6 +808,7 @@ public sealed partial class SyncMembership
         await EndOpenInvitationsAsync(scope.Id, now, cancellationToken);
         scope.OwnerAccountId = accountId;
         scope.Version++;
+        await NotifyMembersAsync(claim, scope, touchedAccountIds: [], cancellationToken);
         return await StoreResultAsync(claim, rejection: null, cancellationToken);
     }
 
@@ -805,10 +824,26 @@ public sealed partial class SyncMembership
         if (await ClearOwnershipOfferAsync(ownEntry, cancellationToken) > 0)
         {
             scope.Version++;
+            await NotifyMembersAsync(claim, scope, touchedAccountIds: [], cancellationToken);
         }
 
         return await StoreResultAsync(claim, rejection: null, cancellationToken);
     }
+
+    // The active entries are read after the change, so the caller adds what that read misses: the accounts the operation removed and a new entry saved only with the result
+    private async Task NotifyMembersAsync(
+        ProcessedSyncCommand claim,
+        SyncScope scope,
+        IReadOnlyCollection<Guid> touchedAccountIds,
+        CancellationToken cancellationToken
+    ) =>
+        await SyncLiveNotifications.NotifyAsync(
+            context,
+            [.. await SyncLiveNotifications.ReadVisibleAccountIdsAsync(context, scope, cancellationToken), .. touchedAccountIds],
+            claim.AccountId,
+            originDeviceId: null,
+            cancellationToken
+        );
 
     private static Task<int> ClearOwnershipOfferAsync(IQueryable<SyncMemberEntry> entries, CancellationToken cancellationToken) =>
         entries

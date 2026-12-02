@@ -10,6 +10,7 @@ using Murmli.Backend.Data.Sync;
 using Murmli.Backend.Sync.Configuration;
 using Murmli.Backend.Sync.DataTypes;
 using Murmli.Backend.Sync.Extensions;
+using Murmli.Backend.Sync.Live;
 using Murmli.Backend.Sync.Membership;
 using Murmli.Backend.Sync.Processing;
 using Murmli.Backend.Sync.Writing;
@@ -265,19 +266,28 @@ public sealed partial class SyncAccountLifecycle
         await context.SetLockTimeoutAsync(lockTimeout, cancellationToken);
         // Root creates read the marker after taking this lock, so none adds a scope once it is set
         await context.LockPersonalScopeAsync(accountId, cancellationToken);
-        await context
+        var marked = await context
             .Users.Where(user => user.Id == accountId && user.DeletionStartedAt == null)
             .ExecuteUpdateAsync(setters => setters.SetProperty(user => user.DeletionStartedAt, now), cancellationToken);
+        if (marked > 0)
+        {
+            await SyncLiveNotifications.NotifyAccountGoneAsync(context, accountId, cancellationToken);
+        }
     }
 
     private async Task DeleteOwnedScopeAsync(Guid accountId, Guid scopeId, CancellationToken cancellationToken)
     {
         context.PrepareSyncUnitAttempt();
         await context.SetLockTimeoutAsync(lockTimeout, cancellationToken);
-        await context
-            .Set<SyncScope>()
-            .Where(scope => scope.Id == scopeId && scope.OwnerAccountId == accountId)
-            .ExecuteDeleteAsync(cancellationToken);
+        // An accepted ownership offer can have moved the scope to another account since it was listed
+        if (await context.LockScopeAsync(scopeId, cancellationToken) is not { } scope || scope.OwnerAccountId != accountId)
+        {
+            return;
+        }
+
+        var memberAccountIds = await SyncLiveNotifications.ReadVisibleAccountIdsAsync(context, scope, cancellationToken);
+        await SyncLiveNotifications.NotifyAsync(context, memberAccountIds, originAccountId: null, originDeviceId: null, cancellationToken);
+        await context.Set<SyncScope>().Where(target => target.Id == scope.Id).ExecuteDeleteAsync(cancellationToken);
     }
 
     private async Task<List<Guid>> ReadMembershipScopeIdsAsync(Guid accountId, CancellationToken cancellationToken)
@@ -319,6 +329,14 @@ public sealed partial class SyncAccountLifecycle
         if (changedCount > 0)
         {
             scope.Version++;
+            // The deleting account's devices sync once more, get account-gone and stop
+            await SyncLiveNotifications.NotifyAsync(
+                context,
+                [.. await SyncLiveNotifications.ReadVisibleAccountIdsAsync(context, scope, cancellationToken), accountId],
+                originAccountId: null,
+                originDeviceId: null,
+                cancellationToken
+            );
             await context.SaveChangesAsync(cancellationToken);
         }
     }
@@ -484,6 +502,13 @@ public sealed partial class SyncAccountLifecycle
         }
 
         scope.Version++;
+        await SyncLiveNotifications.NotifyAsync(
+            context,
+            await SyncLiveNotifications.ReadVisibleAccountIdsAsync(context, scope, cancellationToken),
+            originAccountId: null,
+            originDeviceId: null,
+            cancellationToken
+        );
         await context.SaveChangesAsync(cancellationToken);
         return true;
     }
