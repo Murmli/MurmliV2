@@ -6,6 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import '../foundations/app_motion.dart';
 import '../foundations/app_spacing.dart';
 
+const _thumbSize = 48.0;
+const _thumbInset = AppSpacing.space4;
+
 class SlideToConfirm extends StatefulWidget {
   const SlideToConfirm({
     required this.label,
@@ -22,9 +25,6 @@ class SlideToConfirm extends StatefulWidget {
 
 class _SlideToConfirmState extends State<SlideToConfirm>
     with SingleTickerProviderStateMixin {
-  static const _thumbSize = 48.0;
-  static const _thumbInset = AppSpacing.space4;
-
   late final _progress = AnimationController(vsync: this);
   var _isConfirmed = false;
 
@@ -92,8 +92,7 @@ class _SlideToConfirmState extends State<SlideToConfirm>
                 child: CustomPaint(
                   painter: _TrailPainter(
                     progress: _progress,
-                    color: colorScheme.error.withValues(alpha: 0.35),
-                    leadingLength: _thumbSize + 2 * _thumbInset,
+                    colorScheme: colorScheme,
                     textDirection: Directionality.of(context),
                   ),
                 ),
@@ -151,18 +150,17 @@ class _SlideToConfirmState extends State<SlideToConfirm>
 class _TrailPainter extends CustomPainter {
   _TrailPainter({
     required this.progress,
-    required this.color,
-    required this.leadingLength,
+    required this.colorScheme,
     required this.textDirection,
   }) : super(repaint: progress);
 
   final Animation<double> progress;
-  final Color color;
-  final double leadingLength;
+  final ColorScheme colorScheme;
   final TextDirection textDirection;
 
   @override
   void paint(Canvas canvas, Size size) {
+    const leadingLength = _thumbSize + 2 * _thumbInset;
     final width = leadingLength + progress.value * (size.width - leadingLength);
     final left = textDirection == TextDirection.rtl ? size.width - width : 0.0;
     canvas.drawRRect(
@@ -170,14 +168,13 @@ class _TrailPainter extends CustomPainter {
         Rect.fromLTWH(left, 0, width, size.height),
         Radius.circular(size.height / 2),
       ),
-      Paint()..color = color,
+      Paint()..color = colorScheme.error.withValues(alpha: 0.35),
     );
   }
 
   @override
   bool shouldRepaint(_TrailPainter oldDelegate) =>
-      color != oldDelegate.color ||
-      leadingLength != oldDelegate.leadingLength ||
+      colorScheme != oldDelegate.colorScheme ||
       textDirection != oldDelegate.textDirection ||
       progress != oldDelegate.progress;
 }
