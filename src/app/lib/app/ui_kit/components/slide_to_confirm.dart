@@ -120,6 +120,7 @@ class _SlideToConfirmState extends State<SlideToConfirm>
                           2 * _progress.value - 1,
                           0,
                         ),
+                        heightFactor: 1,
                         child: child,
                       ),
                       child: DecoratedBox(
