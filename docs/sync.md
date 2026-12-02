@@ -521,7 +521,7 @@ Ein einzelnes Kommando lässt nie die ganze Anfrage scheitern. In den Fällen de
 | App-Version wird nicht mehr unterstützt (reserviert, [#69](https://github.com/Murmli/MurmliV2/issues/69)) | 403 | `app-version-unsupported` | – | App bis zum Update sperren |
 | Body über `maxRequestBytes` oder mehr als `maxCommandsPerRequest` Kommandos ([Vorgaben](#vorgaben)), nichts verarbeitet | 413 | `request-too-large` | Felder `maxRequestBytes` und `maxCommandsPerRequest`; eventuell `Connection: close` | mit halb so vielen Kommandos wiederholen; ist schon ein einzelnes Kommando zu groß, es aussortieren ([Aussortieren](#aussortieren)) |
 | Rate-Limit: Anfragen je Gerät oder Konto, Kommandos je Konto | 429 | `rate-limited` | `Retry-After` in ganzen Sekunden, aufgerundet, mindestens 1 | genau so lange warten, dann wiederholen |
-| Störung der Datenbank, Überlast, Frist der Anfrage (45 s) überschritten | 503 | `service-unavailable` | `Retry-After`, eine zufällige ganze Zahl von Sekunden zwischen `Database:UnavailableRetryAfter` (10 s) und dem Doppelten | genau so lange warten, dann wiederholen |
+| Störung der Datenbank, Überlast, Frist der Anfrage (`Sync:RequestDeadline`, 45 s, höchstens 55 s und kürzer als die Zeitgrenze des Herunterfahrens der API, [azure.md](azure.md#herunterfahren)) überschritten | 503 | `service-unavailable` | `Retry-After`, eine zufällige ganze Zahl von Sekunden zwischen `Database:UnavailableRetryAfter` (10 s) und dem Doppelten | genau so lange warten, dann wiederholen |
 | `Murmli-Device-Id` fehlt oder ist keine UUID v4, Body kein JSON, Rahmen mit falschen Typen oder ohne `dataTypes` bzw. `commands` | 400 | `invalid-request` | – | später wiederholen, mit wachsendem Abstand |
 | `Content-Type` fehlt | 415 | `invalid-request` | – | später wiederholen, mit wachsendem Abstand |
 | `Content-Type` ist kein JSON, weder `application/json` noch ein `+json`-Typ | 415 aus dem Routing, ohne Body | – | – | später wiederholen, mit wachsendem Abstand |
@@ -932,7 +932,7 @@ Entfällt, sobald die App den Kanal nutzt und ihr Abschnitt hier steht.
 ### Dauer und Herunterfahren
 
 - Das Token prüft der Server nur beim Verbinden. Jede Verbindung endet deshalb spätestens nach `Sync:Live:MaxDuration` (Standard 20 Minuten) plus einem zufälligen Anteil von `Sync:Live:MaxDurationSpread` (Standard 5 Minuten), mit `closing` und Fenster 0; das Gerät verbindet sich mit einem frischen Token neu ([authentication.md](authentication.md#anmeldung)). Die Summe beider Werte darf 29 Minuten nicht übersteigen.
-- Fährt eine Instanz herunter (`IHostApplicationLifetime.ApplicationStopping`), sendet jede ihrer Verbindungen `closing` mit `Sync:Live:ShutdownReconnectWindowSeconds` und endet, so verteilen sich die Geräte beim Wiederverbinden über das Fenster.
+- Fährt eine Instanz herunter (`IHostApplicationLifetime.ApplicationStopping`), sendet jede ihrer Verbindungen `closing` mit `Sync:Live:ShutdownReconnectWindowSeconds` und endet, so verteilen sich die Geräte beim Wiederverbinden über das Fenster. Laufende Anfragen an `/v1/sync` beendet die Instanz noch: Die Frist `Sync:RequestDeadline` (45 s) muss kürzer sein als die Zeitgrenze des Herunterfahrens der API (60 s), sonst startet sie nicht. Zeitlicher Ablauf: [azure.md](azure.md#herunterfahren).
 - Lebenszeichen, Höchstdauer, Streuung, Fenster und das Zusammenfassen der Anstöße laufen in Echtzeit, nie über den `TimeProvider`.
 
 ### Mithören

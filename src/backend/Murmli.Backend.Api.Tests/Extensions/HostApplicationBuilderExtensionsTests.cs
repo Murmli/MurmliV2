@@ -205,6 +205,8 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
     [InlineData("Sync:Live:SelfCheckInterval", "00:00:09.999", "Sync:Live:SelfCheckTimeout must be at most Sync:Live:SelfCheckInterval.")]
     [InlineData("Sync:Live:NudgeCoalescingWindow", "-00:00:00.001", "NudgeCoalescingWindow")]
     [InlineData("Sync:Live:NudgeCoalescingWindow", "00:00:10.001", "NudgeCoalescingWindow")]
+    [InlineData("Sync:RequestDeadline", "00:01:00", "Sync:RequestDeadline must be shorter than the API's shutdown timeout of 60 seconds.")]
+    [InlineData("Sync:RequestDeadline", "00:01:30", "Sync:RequestDeadline must be shorter than the API's shutdown timeout of 60 seconds.")]
     public async Task AddApi_SyncOptionInvalid_FailsOptionsValidation(string key, string value, string expectedError)
     {
         await using var application = CreateApiBuilder(new Dictionary<string, string?> { [key] = value }).Build();

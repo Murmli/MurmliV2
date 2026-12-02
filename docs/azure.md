@@ -48,12 +48,23 @@ Das Pool-Maximum der API steht je Umgebung als `Database:MaxPoolSize` in `appset
 Der Wert folgt aus den Verbindungen, die der Server Anwendungen erlaubt (Burstable B1ms: 35, [#140](https://github.com/Murmli/MurmliV2/issues/140)). Dagegen zählen:
 
 1. je Instanz der API ihr Pool-Maximum (`Database:MaxPoolSize`) und eine Verbindung zum Mithören ([sync.md](sync.md#mithören)).
-2. zwei Instanzen der API, auch bei `MaxReplicas = 1`: Bei jedem Deploy laufen die alte und die neue Revision kurz nebeneinander.
+2. zwei Instanzen der API, auch bei `MaxReplicas = 1`: Bei jedem Deploy laufen die alte und die neue Revision kurz nebeneinander ([Herunterfahren](#herunterfahren)).
 3. der Pool von `auth`: node-postgres mit seinem Standard von 10 Verbindungen, `src/auth/src/infrastructure/database.ts` setzt kein `max`.
 4. der Produktimport, solange er läuft.
 5. eine Reserve für die Wartung (eigener Zugang zur Datenbank, siehe Betriebsdoku).
 
 Standardregel: 2 × (`Database:MaxPoolSize` + 1) + 10 (`auth`) + Produktimport + Reserve ≤ Verbindungen des Servers für Anwendungen. Messwerte, Faustregeln und Kosten stehen nur in [Murmli/BackOffice#18](https://github.com/Murmli/BackOffice/issues/18).
+
+## Herunterfahren
+
+Ersetzt oder entfernt Container Apps eine Revision, etwa bei einem Deploy, sendet es der API SIGTERM und beendet den Prozess nach `terminationGracePeriodSeconds` mit SIGKILL. Danach läuft es so ab:
+
+1. SIGTERM löst `ApplicationStopping` aus. Jede Verbindung des Live-Kanals sendet `closing` mit `Sync:Live:ShutdownReconnectWindowSeconds` und endet ([sync.md](sync.md#dauer-und-herunterfahren)).
+2. Kestrel nimmt keine neuen Verbindungen mehr an. Laufende Anfragen haben bis zur Zeitgrenze des Herunterfahrens der API Zeit, fest 60 s (`HostOptions.ShutdownTimeout`, gesetzt in `AddApi()` aus `HostApplicationBuilderExtensions.ShutdownTimeout`), danach bricht Kestrel sie ab.
+3. `Sync:RequestDeadline` (45 s) bleibt unter dieser Zeitgrenze, sonst startet die API nicht (`SyncRequestDeadlineValidator`, `ValidateOnStart`). Eine Anfrage an `/v1/sync`, die beim SIGTERM läuft, endet also vorher, mit Antwort oder 503.
+4. `terminationGracePeriodSeconds` der Container App `api` ist 90 (`Api/Extensions.cs`, Standard von Container Apps: 30) und liegt über den 60 s, so trifft SIGKILL nie eine laufende Anfrage; der Rest bleibt für das Entsorgen des Hosts samt der zuletzt gepufferten Telemetrie (`await using var app` in `Program.cs`).
+
+Während des Wechsels laufen alte und neue Revision nebeneinander, deshalb rechnet die Formel unter [Verbindungen der Datenbank](#verbindungen-der-datenbank) mit zwei Instanzen.
 
 ## Sicherung einspielen
 
@@ -67,6 +78,8 @@ Nach dem Einspielen einer Sicherung erneuert ein Mensch die Kennung der Datenban
 | Subscription-ID nur als Secret | Das Repo ist öffentlich. |
 | `Azure:*`-Werte nur in `appsettings.azure-<name>.json` | Sonst bindet sie auch `aspire run`. |
 | Pool-Maximum der API je Umgebung, gerechnet mit zwei Instanzen | Während eines Deploys halten alte und neue Revision je einen eigenen Pool. Verworfen: die Verbindungen der alten Revision beim SIGTERM freigeben (die Datenquelle von EF Core ist nur über interne API erreichbar, und `NpgsqlDataSource.Clear()` schließt nur freie Verbindungen), ein fester Wert in `appsettings.json` (gälte für jede Umgebung). |
+| Feste Zeitgrenze des Herunterfahrens der API (60 s) statt einer Einstellung | Sie bildet mit `terminationGracePeriodSeconds` im AppHost ein gekoppeltes Paar, das sich nur gemeinsam ändern lässt; eine Einstellung je Umgebung könnte über die Wartezeit von Container Apps wachsen, ohne dass der AppHost folgt. `Sync:RequestDeadline` prüft die API beim Start gegen sie. |
+| `terminationGracePeriodSeconds` 90 statt des Standards 30 | Mit 30 s träfe SIGKILL Anfragen an `/v1/sync`, die bis zu `Sync:RequestDeadline` (45 s) laufen; der Standard von `HostOptions.ShutdownTimeout` (30 s) hätte sie schon vorher abgebrochen. |
 | Custom Domain im AppHost statt nur im Portal | Jeder Deploy wendet die Container App vollständig neu an und entfernt eine nur im Portal angelegte Domain samt Bindung. |
 | Bis zu zwei Wiederholungen von `aspire deploy` | Aspire provisioniert pro App mit Datenbankzugriff (derzeit `api`, `auth`, `product-import`) parallel ein eigenes Postgres-Admin-Modul, Flexible Server lehnt das mitunter mit `ServerIsBusy` ab. Eine Wiederholung nutzt den Deploy-Stand auf dem Runner und wiederholt nur gescheiterte Module. |
 | Image-Tag aus Run-Nummer und Commit-SHA | Aspires Tag `aspire-deploy-<Zeitstempel>` lässt sich keinem CI-Lauf zuordnen. Jeder eigene Push-Callback ersetzt ihn durch `latest`, deshalb registriert der AppHost den Tag nur, wenn er gesetzt ist. Re-runs und die Wiederholungen von `aspire deploy` pushen denselben Tag erneut, für denselben Commit unschädlich. |

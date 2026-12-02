@@ -16,14 +16,18 @@ using Murmli.Backend.Api.ShoppingLists;
 using Murmli.Backend.Api.Sync;
 using Murmli.Backend.Api.Users;
 using Murmli.Backend.Data.Extensions;
+using Murmli.Backend.Sync.Configuration;
 using Murmli.Backend.Sync.Extensions;
 
 namespace Murmli.Backend.Api.Extensions;
 
 public static class HostApplicationBuilderExtensions
 {
+    internal static readonly TimeSpan ShutdownTimeout = TimeSpan.FromSeconds(60);
+
     public static void AddApi(this IHostApplicationBuilder builder)
     {
+        builder.Services.Configure<HostOptions>(options => options.ShutdownTimeout = ShutdownTimeout);
         builder.AddMurmliDbContext(
             configureNpgsql: (services, npgsql) =>
             {
@@ -75,6 +79,7 @@ public static class HostApplicationBuilderExtensions
 
         builder.Services.AddSingleton(TimeProvider.System);
         builder.AddSync();
+        builder.Services.AddSingleton<IValidateOptions<SyncOptions>, SyncRequestDeadlineValidator>();
         builder
             .Services.AddSyncDataType<ShoppingListType>()
             .AddSyncDataType<ShoppingListItemType>()

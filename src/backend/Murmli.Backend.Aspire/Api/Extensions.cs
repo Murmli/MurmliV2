@@ -39,6 +39,8 @@ public static class Extensions
                 {
                     containerApp.Template.Scale.MinReplicas = 0;
                     containerApp.Template.Scale.MaxReplicas = 1;
+                    // Must stay above the API's shutdown timeout of 60 s
+                    containerApp.Template.TerminationGracePeriodSeconds = 90;
                     var container = containerApp.Template.Containers.Single().Value!;
                     container.Resources.Cpu = 0.25;
                     container.Resources.Memory = "0.5Gi";
