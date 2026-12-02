@@ -100,6 +100,7 @@ public static class HostApplicationBuilderExtensions
         builder.Services.AddSingleton<InvitationLinks>();
         builder.Services.AddSingleton<ApiTelemetry>();
         builder.Services.AddHostedService<SyncCleanupService>();
+        builder.Services.AddHostedService<LiveListener>();
         builder.Services.AddSyncCleanupContributor<StaleAccountDeletionContributor>();
         builder.Services.AddSyncCleanupContributor<CheckedItemsCleanupContributor>();
         builder.Services.AddScoped<UserRegistry>();

@@ -22,11 +22,12 @@ Ohne `UserId` bleiben:
 - Kind-Spans (Npgsql, HttpClient), sie hängen über die Trace-ID am Request.
 - Logs vor der Middleware (Authentifizierung) und die der Abfrage der Konto-Id samt `DatabaseUnavailable` oder `AccountResolutionFailed`, wenn sie scheitert.
 - Der Aufräum-Lauf des Abgleichs samt seinem Span `sync cleanup run`, er läuft ohne Anfrage. Ausgenommen ist das Abschließen hängengebliebener Kontolöschungen: Es loggt je Konto mit `UserId` als Log-Scope ([authentication.md](authentication.md#konto-löschen)).
+- Das Mithören des Abgleichs (`LiveListener`) mit seinen Logs 2007 bis 2010, es läuft ohne Anfrage ([Live-Kanal](#live-kanal)).
 - Metriken, ihre Tags tragen nie Ids.
 
 ### Abgleich
 
-Der Kern zeichnet über `SyncTelemetry` auf (Meter und `ActivitySource` `Murmli.Backend.Sync`, den Meter aus `IMeterFactory`), die API zählt abgewiesene Anfragen und die Verbindungen des Live-Kanals über `ApiTelemetry` (Meter `Murmli.Backend.Api`). Instrumente und Tags heißen im Stil von OpenTelemetry (`murmli.sync.*`), Span-Attribute und Log-Properties in PascalCase aus `LogProperties` wie `UserId`. Werte von Tags stammen nur aus festen Mengen des Servers: Status, Gründe und Ursachen aus [sync.md](sync.md#ergebnisse) unverändert (`none`, wenn ein Ergebnis keins von beiden hat), Kommandoart und Datentyp nur, wenn der Server sie kennt, sonst `unknown`.
+Der Kern zeichnet über `SyncTelemetry` auf (Meter und `ActivitySource` `Murmli.Backend.Sync`, den Meter aus `IMeterFactory`), die API zählt abgewiesene Anfragen, die Verbindungen und Anstöße des Live-Kanals und das Mithören über `ApiTelemetry` (Meter `Murmli.Backend.Api`). Instrumente und Tags heißen im Stil von OpenTelemetry (`murmli.sync.*`), Span-Attribute und Log-Properties in PascalCase aus `LogProperties` wie `UserId`. Werte von Tags stammen nur aus festen Mengen des Servers: Status, Gründe und Ursachen aus [sync.md](sync.md#ergebnisse) unverändert (`none`, wenn ein Ergebnis keins von beiden hat), Kommandoart und Datentyp nur, wenn der Server sie kennt, sonst `unknown`.
 
 | Instrument | Art, Einheit | Tags | Aufgezeichnet |
 | --- | --- | --- | --- |
@@ -40,9 +41,16 @@ Der Kern zeichnet über `SyncTelemetry` auf (Meter und `ActivitySource` `Murmli.
 | `murmli.sync.scopes.removed` | Counter `{scope}` | `murmli.sync.removed_by_own_account` | je Bereich in `removedScopes` |
 | `murmli.sync.requests.rejected` | Counter `{request}` | `murmli.sync.rejection.reason`: `account_gone` (410), `invalid_request` (400, 415 ohne `Content-Type`), `request_too_large` (413), `rate_limited_device`, `rate_limited_account`, `rate_limited_commands` (429), `service_unavailable` (503) | je Anfrage, die `/v1/sync` selbst abweist; nicht die 401 und 403 der Anmeldung, die 415 des Routings und die 503 der `UserTelemetryMiddleware` (Log `DatabaseUnavailable`) |
 | `murmli.sync.live.connections.opened` | Counter `{connection}` | – | je Verbindung des [Live-Kanals](#live-kanal), deren Strom beginnt |
-| `murmli.sync.live.connections.ended` | Counter `{connection}` | `murmli.sync.live.end.reason`: `device_closed` (das Gerät hat abgebrochen), `max_duration`, `replaced` (dasselbe Gerät hat neu verbunden), `shutdown` (die Instanz fährt herunter), `error` (Schreiben gescheitert, ohne Abbruch des Geräts) | je beendeter Verbindung |
+| `murmli.sync.live.connections.ended` | Counter `{connection}` | `murmli.sync.live.end.reason`: `device_closed` (das Gerät hat abgebrochen), `max_duration`, `replaced` (dasselbe Gerät hat neu verbunden), `shutdown` (die Instanz fährt herunter), `account_deleted` (die Löschung des Kontos hat begonnen, Meldung `gone`), `error` (Schreiben gescheitert, ohne Abbruch des Geräts) | je beendeter Verbindung |
 | `murmli.sync.live.connections.rejected` | Counter `{connection}` | `murmli.sync.live.rejection.reason`: `account_gone` (410), `invalid_request` (400), `rate_limited` (429, Verbindungsaufbau je Gerät), `connection_limit` (429, Höchstzahl je Konto) | je Verbindung, die `GET /v1/sync/live` selbst abweist; nicht die 401 und 403 der Anmeldung und die 503 der `UserTelemetryMiddleware` |
 | `murmli.sync.live.connections.active` | ObservableGauge `{connection}` | – | offene Verbindungen dieser Instanz, nur im Speicher |
+| `murmli.sync.live.nudges.sent` | Counter `{nudge}` | – | je `changed`, das ein Strom geschrieben hat |
+| `murmli.sync.live.nudges.coalesced` | Counter `{nudge}` | – | je Anstoß, der in einem schon wartenden aufgeht, während der Strom nicht schreibt |
+| `murmli.sync.live.nudges.dropped` | Counter `{nudge}` | – | ebenso, während der Strom gerade schreibt (eine langsame Verbindung) |
+| `murmli.sync.live.listener.connected` | ObservableGauge `{connection}` | – | 1, solange das Mithören dieser Instanz mithört, sonst 0 (auch vor dem ersten `LISTEN`), nur im Speicher |
+| `murmli.sync.live.listener.restarts` | Counter `{restart}` | – | je Verlust der Verbindung des Mithörens: Abbruch, gescheitertes Öffnen oder `LISTEN`, ausgebliebene Selbstprüfung; je gescheitertem Versuch einer |
+| `murmli.sync.live.listener.outage.duration` | Histogram `s` | – | je Wiederverbinden: Zeit vom ersten Verlust bis zum erfolgreichen `LISTEN`, nicht beim ersten Start ohne Fehlschlag |
+| `murmli.sync.live.listener.self_checks` | Counter `{check}` | `murmli.sync.live.self_check.result`: `succeeded`, `missed` | je Selbstprüfung des Mithörens |
 | `murmli.sync.cleanup.runs` | Counter `{run}` | `murmli.sync.cleanup.result`: `succeeded` (auch wenn ein Beitrag mit einer Exception scheitert, die keine Störung der Datenbank ist), `stopped` (an der Zeitgrenze), `failed`, `skipped` | je Aufräum-Lauf |
 | `murmli.sync.cleanup.duration` | Histogram `s` | – | je Lauf außer `skipped` |
 | `murmli.sync.cleanup.removed` | Counter `{row}` | `murmli.sync.cleanup.kind`: `tombstones`, `processed_commands`, `former_member_entries`, `invitations` und der `Name` jedes Beitrags | je Lauf außer `skipped`, auch mit 0: `tombstones`, `processed_commands`, `former_member_entries` und `invitations` immer, jeder Beitrag, den der Lauf startet, mit dem, was er über `SyncCleanupContext.AddRemovedRecords` gemeldet hat – läuft er durch, alles, wirft er (auch mit einer Störung der Datenbank) oder bricht ihn die Zeitgrenze oder der Aufrufer ab, alles bis dahin; Beiträge, die der Lauf nicht mehr startet, fehlen; `stale_account_deletions` zählt immer 0, abgeschlossene Kontolöschungen zeigt `StaleAccountDeletionCompleted` (2004), wegen einer Sperre aufgeschobene `StaleAccountDeletionDeferred` (2006) |
@@ -105,6 +113,17 @@ requests
 ```
 
 Die Dauer in `http.server.request.duration` schaltet der Endpunkt ab (`DisableHttpMetrics`), offene Verbindungen zeigt `murmli.sync.live.connections.active`. Der Strom loggt nichts: Weder Beginn noch Ende noch ein Abbruch durch das Gerät erzeugen einen Log, die Zähler oben ersetzen sie.
+
+Das Mithören ([sync.md](sync.md#mithören)) erzeugt keine Spans (`SuppressInstrumentationScope` um Öffnen, `LISTEN` und Selbstprüfung) und loggt ohne `UserId` ([Konto-Id](#konto-id)):
+
+| Id | Event | Level | Properties | Wann |
+| --- | --- | --- | --- | --- |
+| 2007 | `LiveListenerStarted` | Information | – | das erste `LISTEN` einer Instanz ohne vorherigen Fehlschlag |
+| 2008 | `LiveListenerReconnected` | Information | `OutageDurationMilliseconds` | jedes `LISTEN` nach einem Verlust, mit der Zeit seit dem ersten Verlust |
+| 2009 | `LiveListenerConnectionLost` | Warning, mit Exception außer nach einer ausgebliebenen Selbstprüfung | – | je Verlust der Verbindung und je gescheitertem Versuch |
+| 2010 | `LiveListenerSelfCheckMissed` | Warning | – | eine Selbstprüfung bleibt bis `Sync:Live:SelfCheckTimeout` aus, danach folgt `LiveListenerConnectionLost` |
+
+Den Alarm „Mithören länger als 2 Minuten ohne Verbindung“ richtet ein Mensch für Produktion über `murmli.sync.live.listener.connected` und `LiveListenerConnectionLost` ohne folgendes `LiveListenerReconnected` ein; seine Definition gehört in die Betriebsdoku im BackOffice.
 
 ## Export
 

@@ -18,6 +18,8 @@ internal sealed class LiveStreamResult(
     // Events without content still carry an empty data line, parsers following the specification drop events without one
     private static readonly byte[] ConnectedFrame = "event: connected\ndata:\n\n"u8.ToArray();
 
+    private static readonly byte[] ChangedFrame = "event: changed\ndata:\n\n"u8.ToArray();
+
     private static readonly byte[] HeartbeatFrame = ": heartbeat\n\n"u8.ToArray();
 
     public async Task ExecuteAsync(HttpContext httpContext)
@@ -54,13 +56,31 @@ internal sealed class LiveStreamResult(
         using var serverEnd = CancellationTokenSource.CreateLinkedTokenSource(requestAborted, applicationStopping);
         serverEnd.CancelAfter(options.MaxDuration + Random.Shared.NextDouble() * options.MaxDurationSpread);
         var heartbeatInterval = TimeSpan.FromSeconds(options.HeartbeatSeconds);
+        var heartbeat = Task.Delay(heartbeatInterval, serverEnd.Token);
+        var coalescing = Task.CompletedTask;
         while (true)
         {
-            var heartbeat = Task.Delay(heartbeatInterval, serverEnd.Token);
-            var completed = await Task.WhenAny(heartbeat, connection.ServerEnded);
+            // After a written nudge the next one waits for the coalescing window; ends and heartbeats keep working meanwhile
+            var nudge = coalescing.IsCompleted ? connection.NudgeRequested : coalescing;
+            var completed = await Task.WhenAny(connection.ServerEnded, heartbeat, nudge);
             if (completed == heartbeat && heartbeat.IsCompletedSuccessfully)
             {
                 await WriteAsync(response, HeartbeatFrame, requestAborted);
+                heartbeat = Task.Delay(heartbeatInterval, serverEnd.Token);
+                continue;
+            }
+
+            if (completed == nudge && nudge.IsCompletedSuccessfully)
+            {
+                if (nudge != coalescing)
+                {
+                    connection.TakeNudge();
+                    await WriteAsync(response, ChangedFrame, requestAborted);
+                    telemetry.RecordLiveNudgeSent();
+                    coalescing = Task.Delay(options.NudgeCoalescingWindow, serverEnd.Token);
+                    heartbeat = Task.Delay(heartbeatInterval, serverEnd.Token);
+                }
+
                 continue;
             }
 
@@ -84,9 +104,17 @@ internal sealed class LiveStreamResult(
             string.Create(CultureInfo.InvariantCulture, $"event: closing\ndata: {{\"reconnectWindowSeconds\":{reconnectWindowSeconds}}}\n\n")
         );
 
-    private static async Task WriteAsync(HttpResponse response, byte[] frame, CancellationToken cancellationToken)
+    private async Task WriteAsync(HttpResponse response, byte[] frame, CancellationToken cancellationToken)
     {
-        await response.Body.WriteAsync(frame, cancellationToken);
-        await response.Body.FlushAsync(cancellationToken);
+        connection.BeginWrite();
+        try
+        {
+            await response.Body.WriteAsync(frame, cancellationToken);
+            await response.Body.FlushAsync(cancellationToken);
+        }
+        finally
+        {
+            connection.EndWrite();
+        }
     }
 }

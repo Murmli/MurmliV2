@@ -41,9 +41,14 @@ internal static class LiveEndpoints
         }
 
         var options = syncOptions.Value.Live;
-        return registry.TryRegister(account.AccountId, device, out var connection)
-            ? new LiveStreamResult(connection, registry, telemetry, options, lifetime.ApplicationStopping)
-            : Rejected(telemetry, LiveConnectionRejection.ConnectionLimit, new RateLimitedProblem(options.ConnectionLimitRetryAfter));
+        if (registry.TryRegister(account.AccountId, device, out var connection, out var rejection))
+        {
+            return new LiveStreamResult(connection, registry, telemetry, options, lifetime.ApplicationStopping);
+        }
+
+        return rejection == LiveConnectionRejection.AccountGone
+            ? Rejected(telemetry, rejection, Problem(StatusCodes.Status410Gone, ProblemTypes.AccountGone))
+            : Rejected(telemetry, rejection, new RateLimitedProblem(options.ConnectionLimitRetryAfter));
     }
 
     private static IResult Rejected(ApiTelemetry telemetry, string rejection, IResult result)

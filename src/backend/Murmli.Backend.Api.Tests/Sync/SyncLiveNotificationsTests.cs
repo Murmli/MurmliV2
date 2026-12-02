@@ -5,6 +5,7 @@ using Murmli.Backend.Api.Tests.Infrastructure;
 using Murmli.Backend.Api.Tests.Infrastructure.TestDataTypes;
 using Murmli.Backend.Sync.Cleanup;
 using Murmli.Backend.Sync.DataTypes;
+using Murmli.Backend.Sync.Live;
 using Murmli.Backend.Sync.Writing;
 
 namespace Murmli.Backend.Api.Tests.Sync;
@@ -407,6 +408,30 @@ public class SyncLiveNotificationsTests(SyncApiFixture fixture) : IClassFixture<
 
         Assert.NotEqual(0, (await SharedScopeQueries.ReadScopeAsync(api, device.PersonalScopeId))!.TombstoneFloor);
         Assert.Empty(await recorder.ReadCommittedAsync(notification => notification.AccountIds.Contains(device.AccountId)));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("nudge")]
+    [InlineData("nudge - -")]
+    [InlineData("nudge - - not-a-guid")]
+    [InlineData("nudge - - 6f9619ff8b86d011b42d00c04fc964ff extra")]
+    [InlineData("nudge - - 6f9619ff-8b86-d011-b42d-00c04fc964ff")]
+    [InlineData("nudge x - 6f9619ff8b86d011b42d00c04fc964ff")]
+    [InlineData("nudge - 6f9619ff - 6f9619ff8b86d011b42d00c04fc964ff")]
+    [InlineData("nudge  - - 6f9619ff8b86d011b42d00c04fc964ff")]
+    [InlineData("NUDGE - - 6f9619ff8b86d011b42d00c04fc964ff")]
+    [InlineData("gone")]
+    [InlineData("gone not-a-guid")]
+    [InlineData("gone 6f9619ff8b86d011b42d00c04fc964ff 6f9619ff8b86d011b42d00c04fc964ff")]
+    [InlineData("probe 6f9619ff8b86d011b42d00c04fc964ff")]
+    [InlineData("probe 6f9619ff8b86d011b42d00c04fc964ff not-a-guid")]
+    [InlineData("unknown 6f9619ff8b86d011b42d00c04fc964ff")]
+    public void TryParse_MalformedPayload_ReturnsFalse(string payload)
+    {
+        var parsed = SyncLiveNotifications.TryParse(payload, out var message);
+
+        Assert.Equal((false, null), (parsed, message));
     }
 
     private static async Task<LiveNotification> ReadMembershipNudgeAsync(LiveNotificationRecorder recorder, SyncTestDevice actor)

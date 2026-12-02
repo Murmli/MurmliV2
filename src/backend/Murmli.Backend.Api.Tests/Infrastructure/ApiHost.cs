@@ -194,7 +194,20 @@ internal sealed class ApiHost : IAsyncDisposable
             application.MapGet(ExplicitlyAuthorizedEndpointPath, () => TypedResults.Ok()).RequireAuthorization();
         }
 
+        // Changes committed before the first LISTEN would reach no stream, and the nudge after it would surprise a test that opened one meanwhile
+        var administration = new DatabaseAdministration(connectionString);
+        int listeningLiveListeners;
+        // Keeps the spans of these queries out of tests that count the spans of their database
+        using (SuppressInstrumentationScope.Begin())
+        {
+            listeningLiveListeners = await administration.CountListeningLiveListenersAsync();
+        }
+
         await application.StartAsync(cancellationToken);
+        using (SuppressInstrumentationScope.Begin())
+        {
+            await administration.WaitForListeningLiveListenersAsync(listeningLiveListeners + 1);
+        }
 
         return new ApiHost(
             application,

@@ -198,6 +198,13 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
     [InlineData("Sync:Live:ConnectionLimitRetryAfter", "00:00:00.999", "ConnectionLimitRetryAfter")]
     [InlineData("Sync:Live:MaxDuration", "00:24:01", "Sync:Live:MaxDuration plus Sync:Live:MaxDurationSpread must be at most 00:29:00.")]
     [InlineData("Sync:Live:MaxDurationSpread", "00:09:01", "Sync:Live:MaxDuration plus Sync:Live:MaxDurationSpread must be at most 00:29:00.")]
+    [InlineData("Sync:Live:SelfCheckInterval", "00:00:00.099", "SelfCheckInterval")]
+    [InlineData("Sync:Live:SelfCheckInterval", "00:10:00.001", "SelfCheckInterval")]
+    [InlineData("Sync:Live:SelfCheckTimeout", "00:00:00.099", "SelfCheckTimeout")]
+    [InlineData("Sync:Live:SelfCheckTimeout", "00:01:00.001", "SelfCheckTimeout")]
+    [InlineData("Sync:Live:SelfCheckInterval", "00:00:09.999", "Sync:Live:SelfCheckTimeout must be at most Sync:Live:SelfCheckInterval.")]
+    [InlineData("Sync:Live:NudgeCoalescingWindow", "-00:00:00.001", "NudgeCoalescingWindow")]
+    [InlineData("Sync:Live:NudgeCoalescingWindow", "00:00:10.001", "NudgeCoalescingWindow")]
     public async Task AddApi_SyncOptionInvalid_FailsOptionsValidation(string key, string value, string expectedError)
     {
         await using var application = CreateApiBuilder(new Dictionary<string, string?> { [key] = value }).Build();

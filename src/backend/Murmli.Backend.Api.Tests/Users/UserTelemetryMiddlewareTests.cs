@@ -87,12 +87,13 @@ public class UserTelemetryMiddlewareTests(PostgresFixture postgres) : IClassFixt
     public async Task InvokeAsync_DatabaseUnavailable_ReturnsServiceUnavailable()
     {
         var traceId = ActivityTraceId.CreateRandom();
+        var administration = new DatabaseAdministration(connectionString);
         await using (var api = await StartApiAsync())
         {
             await api.GetMeAsync(AuthUserId);
             try
             {
-                await SetConnectionsAllowedAsync(false);
+                await administration.SetConnectionsAllowedAsync(false);
                 using var response = await SendAsync(api, HttpMethod.Get, ProductSearchPath, TestTokens.Create(AuthUserId), traceId);
                 Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
                 Assert.InRange(Assert.NotNull(response.Headers.RetryAfter?.Delta), TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(20));
@@ -103,7 +104,7 @@ public class UserTelemetryMiddlewareTests(PostgresFixture postgres) : IClassFixt
             }
             finally
             {
-                await SetConnectionsAllowedAsync(true);
+                await administration.SetConnectionsAllowedAsync(true);
             }
         }
 
@@ -424,30 +425,6 @@ public class UserTelemetryMiddlewareTests(PostgresFixture postgres) : IClassFixt
         }
 
         return await api.HttpClient.SendAsync(request, TestContext.Current.CancellationToken);
-    }
-
-    private async Task SetConnectionsAllowedAsync(bool allowed)
-    {
-        var database = new NpgsqlConnectionStringBuilder(connectionString).Database;
-        Assert.NotNull(database);
-        await using var connection = new NpgsqlConnection(
-            new NpgsqlConnectionStringBuilder(connectionString) { Database = "postgres", Pooling = false }.ConnectionString
-        );
-        await connection.OpenAsync(TestContext.Current.CancellationToken);
-        await using var alterCommand = new NpgsqlCommand(
-            $"""ALTER DATABASE "{database}" WITH ALLOW_CONNECTIONS {(allowed ? "true" : "false")}""",
-            connection
-        );
-        await alterCommand.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
-        if (!allowed)
-        {
-            await using var terminateCommand = new NpgsqlCommand(
-                "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = @database AND pid <> pg_backend_pid()",
-                connection
-            );
-            terminateCommand.Parameters.AddWithValue("database", database);
-            await terminateCommand.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
-        }
     }
 
     private static Task<DateOnly?> ReadLastRequestOnAsync(ApiHost api) =>

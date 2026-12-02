@@ -27,6 +27,11 @@ internal sealed class LiveNotificationRecorder : IAsyncDisposable
         connection = new NpgsqlConnection(this.connectionString);
         connection.Notification += (_, notification) =>
         {
+            if (LiveNotification.IsProbe(notification.Payload))
+            {
+                return;
+            }
+
             lock (payloads)
             {
                 payloads.Add(notification.Payload);

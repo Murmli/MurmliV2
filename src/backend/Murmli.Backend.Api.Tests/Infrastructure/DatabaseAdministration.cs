@@ -9,6 +9,17 @@ internal sealed class DatabaseAdministration(string connectionString)
 
     private static readonly TimeSpan LockWaiterPollInterval = TimeSpan.FromMilliseconds(20);
 
+    private static readonly TimeSpan LiveListenerTimeout = TimeSpan.FromSeconds(10);
+
+    private const string LiveListenerApplicationName = "murmli-live-listener";
+
+    // An idle listener last ran its LISTEN or, after a self-check, its probe
+    private const string ListeningLiveListenersQuery = """
+        SELECT count(*) FROM pg_stat_activity
+        WHERE datname = @database AND application_name = @application AND state = 'idle'
+        AND (query = 'LISTEN murmli_sync_live' OR query LIKE 'SELECT pg_notify(%')
+        """;
+
     private readonly NpgsqlConnectionStringBuilder connectionStringBuilder = new(connectionString) { Pooling = false };
 
     private readonly NpgsqlConnectionStringBuilder maintenanceConnectionStringBuilder = new(connectionString)
@@ -32,12 +43,31 @@ internal sealed class DatabaseAdministration(string connectionString)
         await using var connection = new NpgsqlConnection(maintenanceConnectionStringBuilder.ConnectionString);
         await connection.OpenAsync(TestContext.Current.CancellationToken);
         await ExecuteAsync(connection, $"DROP DATABASE IF EXISTS \"{snapshotDatabase}\"");
-        await ExecuteAsync(
-            connection,
-            "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = @database",
-            ("database", connectionStringBuilder.Database!)
-        );
-        await ExecuteAsync(connection, $"CREATE DATABASE \"{snapshotDatabase}\" TEMPLATE \"{connectionStringBuilder.Database}\"");
+        // The live listener reconnects at once, the copy would then fail with "source database is being accessed by other users"
+        try
+        {
+            await SetConnectionsAllowedAsync(false);
+            await ExecuteAsync(connection, $"CREATE DATABASE \"{snapshotDatabase}\" TEMPLATE \"{connectionStringBuilder.Database}\"");
+        }
+        finally
+        {
+            await SetConnectionsAllowedAsync(true);
+        }
+    }
+
+    public async Task SetConnectionsAllowedAsync(bool allowed)
+    {
+        await using var connection = new NpgsqlConnection(maintenanceConnectionStringBuilder.ConnectionString);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await ExecuteAsync(connection, $"ALTER DATABASE \"{connectionStringBuilder.Database}\" WITH ALLOW_CONNECTIONS {(allowed ? "true" : "false")}");
+        if (!allowed)
+        {
+            await ExecuteAsync(
+                connection,
+                "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = @database",
+                ("database", connectionStringBuilder.Database!)
+            );
+        }
     }
 
     public async Task<bool> RestoreSnapshotAsync(string snapshotName)
@@ -194,6 +224,54 @@ internal sealed class DatabaseAdministration(string connectionString)
             );
             await Task.Delay(LockWaiterPollInterval, cancellationToken);
         }
+    }
+
+    public async Task<int> TerminateLiveListenerAsync()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var connection = new NpgsqlConnection(connectionStringBuilder.ConnectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(
+            """
+            SELECT count(*) FILTER (WHERE pg_terminate_backend(pid)) FROM pg_stat_activity
+            WHERE datname = @database AND application_name = @application
+            """,
+            connection
+        );
+        command.Parameters.AddWithValue("database", connectionStringBuilder.Database!);
+        command.Parameters.AddWithValue("application", LiveListenerApplicationName);
+        return (int)(long)(await command.ExecuteScalarAsync(cancellationToken))!;
+    }
+
+    public async Task<int> CountListeningLiveListenersAsync()
+    {
+        await using var connection = new NpgsqlConnection(connectionStringBuilder.ConnectionString);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        return await CountListeningLiveListenersAsync(connection);
+    }
+
+    public async Task WaitForListeningLiveListenersAsync(int count)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var connection = new NpgsqlConnection(connectionStringBuilder.ConnectionString);
+        await connection.OpenAsync(cancellationToken);
+        var start = Stopwatch.GetTimestamp();
+        while (await CountListeningLiveListenersAsync(connection) < count)
+        {
+            Assert.True(
+                Stopwatch.GetElapsedTime(start) < LiveListenerTimeout,
+                $"Fewer than {count} live listeners listened within {LiveListenerTimeout.TotalSeconds} seconds."
+            );
+            await Task.Delay(LockWaiterPollInterval, cancellationToken);
+        }
+    }
+
+    private async Task<int> CountListeningLiveListenersAsync(NpgsqlConnection connection)
+    {
+        await using var command = new NpgsqlCommand(ListeningLiveListenersQuery, connection);
+        command.Parameters.AddWithValue("database", connectionStringBuilder.Database!);
+        command.Parameters.AddWithValue("application", LiveListenerApplicationName);
+        return (int)(long)(await command.ExecuteScalarAsync(TestContext.Current.CancellationToken))!;
     }
 
     private static async Task ExecuteSingleRowAsync(

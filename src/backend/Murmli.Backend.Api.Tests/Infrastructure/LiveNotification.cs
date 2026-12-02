@@ -6,6 +6,10 @@ internal sealed record LiveNotification(string Kind, Guid? OriginAccountId, Guid
 
     public const string AccountGoneKind = "gone";
 
+    public const string ProbeKind = "probe";
+
+    public static bool IsProbe(string payload) => payload.Split(' ') is [ProbeKind, _, _];
+
     public static LiveNotification Parse(string payload) =>
         payload.Split(' ') switch
         {

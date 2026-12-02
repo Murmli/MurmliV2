@@ -106,6 +106,11 @@ internal sealed class SyncConfigurationValidator(IEnumerable<SyncDataType> dataT
             );
         }
 
+        if (options.Live.SelfCheckTimeout > options.Live.SelfCheckInterval)
+        {
+            errors.Add($"{SyncOptions.SectionName}:Live:SelfCheckTimeout must be at most {SyncOptions.SectionName}:Live:SelfCheckInterval.");
+        }
+
         return errors.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(errors);
     }
 

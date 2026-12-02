@@ -123,6 +123,34 @@ internal sealed class LiveStream : IAsyncDisposable
         }
     }
 
+    public async Task<int> CountEventsAsync(string eventName, TimeSpan duration)
+    {
+        using var waiting = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        waiting.CancelAfter(duration);
+        var count = 0;
+        try
+        {
+            while (true)
+            {
+                var item = await items.Reader.ReadAsync(waiting.Token);
+                if (item.Comment is null)
+                {
+                    Assert.Equal(eventName, item.EventName);
+                    count++;
+                }
+            }
+        }
+        catch (OperationCanceledException) when (waiting.IsCancellationRequested && !TestContext.Current.CancellationToken.IsCancellationRequested)
+        {
+            return count;
+        }
+        catch (ChannelClosedException)
+        {
+            Assert.Fail($"The live connection ended within {duration.TotalSeconds} seconds.");
+            throw;
+        }
+    }
+
     public async ValueTask DisposeAsync()
     {
         await stopping.CancelAsync();

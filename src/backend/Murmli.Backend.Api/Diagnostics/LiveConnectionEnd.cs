@@ -11,4 +11,6 @@ internal static class LiveConnectionEnd
     public const string Replaced = "replaced";
 
     public const string Error = "error";
+
+    public const string AccountDeleted = "account_deleted";
 }

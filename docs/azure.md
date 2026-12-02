@@ -47,7 +47,7 @@ Das Pool-Maximum der API steht je Umgebung als `Database:MaxPoolSize` in `appset
 
 Der Wert folgt aus den Verbindungen, die der Server Anwendungen erlaubt (Burstable B1ms: 35, [#140](https://github.com/Murmli/MurmliV2/issues/140)). Dagegen zählen:
 
-1. je Instanz der API ihr Pool-Maximum (`Database:MaxPoolSize`) und eine Verbindung zum Mithören. Entschieden, noch nicht gebaut: die Verbindung zum Mithören ([#125](https://github.com/Murmli/MurmliV2/issues/125)), die Rechnung hält ihren Platz schon frei. Entfällt mit [#125](https://github.com/Murmli/MurmliV2/issues/125).
+1. je Instanz der API ihr Pool-Maximum (`Database:MaxPoolSize`) und eine Verbindung zum Mithören ([sync.md](sync.md#mithören)).
 2. zwei Instanzen der API, auch bei `MaxReplicas = 1`: Bei jedem Deploy laufen die alte und die neue Revision kurz nebeneinander.
 3. der Pool von `auth`: node-postgres mit seinem Standard von 10 Verbindungen, `src/auth/src/infrastructure/database.ts` setzt kein `max`.
 4. der Produktimport, solange er läuft.
