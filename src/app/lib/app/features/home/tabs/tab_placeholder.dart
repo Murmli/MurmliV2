@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../i18n/strings.g.dart';
+import '../../../ui_kit/components/icon_tile.dart';
 import '../../../ui_kit/foundations/app_colors.dart';
 import '../../../ui_kit/foundations/app_spacing.dart';
 import '../home_tab.dart';
@@ -19,15 +20,7 @@ class TabPlaceholder extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(
-                color: colors.primarySoft,
-                borderRadius: BorderRadius.circular(AppRadius.card),
-              ),
-              child: Icon(tab.icon, size: 30, color: colors.primaryText),
-            ),
+            IconTile(icon: tab.icon, size: IconTileSize.large),
             const SizedBox(height: AppSpacing.space16),
             Text(
               tab.title(context.t),

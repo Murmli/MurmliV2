@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../ui_kit/components/icon_tile.dart';
 import '../../ui_kit/foundations/app_colors.dart';
 import '../../ui_kit/foundations/app_spacing.dart';
 import '../../ui_kit/foundations/app_typography.dart';
@@ -44,9 +45,12 @@ class ConfirmationDialogFrame extends StatelessWidget {
             children: [
               Align(
                 alignment: AlignmentDirectional.centerStart,
-                child: _DialogIconTile(
+                child: IconTile(
                   icon: icon,
-                  isDestructive: isDestructive,
+                  size: IconTileSize.medium,
+                  tone: isDestructive
+                      ? IconTileTone.destructive
+                      : IconTileTone.brand,
                 ),
               ),
               Semantics(
@@ -95,31 +99,6 @@ class ConfirmationDialogFrame extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _DialogIconTile extends StatelessWidget {
-  const _DialogIconTile({required this.icon, required this.isDestructive});
-
-  final IconData icon;
-  final bool isDestructive;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    return Container(
-      width: 48,
-      height: 48,
-      decoration: BoxDecoration(
-        color: isDestructive ? colors.categoryRedSoft : colors.primarySoft,
-        borderRadius: BorderRadius.circular(AppRadius.medium),
-      ),
-      child: Icon(
-        icon,
-        size: 24,
-        color: isDestructive ? colors.categoryRed : colors.primaryText,
       ),
     );
   }
