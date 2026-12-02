@@ -26,7 +26,7 @@ Ohne `UserId` bleiben:
 
 ### Abgleich
 
-Der Kern zeichnet über `SyncTelemetry` auf (Meter und `ActivitySource` `Murmli.Backend.Sync`, den Meter aus `IMeterFactory`), die API zählt abgewiesene Anfragen über `ApiTelemetry` (Meter `Murmli.Backend.Api`). Instrumente und Tags heißen im Stil von OpenTelemetry (`murmli.sync.*`), Span-Attribute und Log-Properties in PascalCase aus `LogProperties` wie `UserId`. Werte von Tags stammen nur aus festen Mengen des Servers: Status, Gründe und Ursachen aus [sync.md](sync.md#ergebnisse) unverändert (`none`, wenn ein Ergebnis keins von beiden hat), Kommandoart und Datentyp nur, wenn der Server sie kennt, sonst `unknown`.
+Der Kern zeichnet über `SyncTelemetry` auf (Meter und `ActivitySource` `Murmli.Backend.Sync`, den Meter aus `IMeterFactory`), die API zählt abgewiesene Anfragen und die Verbindungen des Live-Kanals über `ApiTelemetry` (Meter `Murmli.Backend.Api`). Instrumente und Tags heißen im Stil von OpenTelemetry (`murmli.sync.*`), Span-Attribute und Log-Properties in PascalCase aus `LogProperties` wie `UserId`. Werte von Tags stammen nur aus festen Mengen des Servers: Status, Gründe und Ursachen aus [sync.md](sync.md#ergebnisse) unverändert (`none`, wenn ein Ergebnis keins von beiden hat), Kommandoart und Datentyp nur, wenn der Server sie kennt, sonst `unknown`.
 
 | Instrument | Art, Einheit | Tags | Aufgezeichnet |
 | --- | --- | --- | --- |
@@ -39,6 +39,10 @@ Der Kern zeichnet über `SyncTelemetry` auf (Meter und `ActivitySource` `Murmli.
 | `murmli.sync.full_state.scopes` | Counter `{scope}` | `murmli.sync.full_state.reason` (Tabelle unten) | je Bereich mit vollständigem Stand |
 | `murmli.sync.scopes.removed` | Counter `{scope}` | `murmli.sync.removed_by_own_account` | je Bereich in `removedScopes` |
 | `murmli.sync.requests.rejected` | Counter `{request}` | `murmli.sync.rejection.reason`: `account_gone` (410), `invalid_request` (400, 415 ohne `Content-Type`), `request_too_large` (413), `rate_limited_device`, `rate_limited_account`, `rate_limited_commands` (429), `service_unavailable` (503) | je Anfrage, die `/v1/sync` selbst abweist; nicht die 401 und 403 der Anmeldung, die 415 des Routings und die 503 der `UserTelemetryMiddleware` (Log `DatabaseUnavailable`) |
+| `murmli.sync.live.connections.opened` | Counter `{connection}` | – | je Verbindung des [Live-Kanals](#live-kanal), deren Strom beginnt |
+| `murmli.sync.live.connections.ended` | Counter `{connection}` | `murmli.sync.live.end.reason`: `device_closed` (das Gerät hat abgebrochen), `max_duration`, `replaced` (dasselbe Gerät hat neu verbunden), `shutdown` (die Instanz fährt herunter), `error` (Schreiben gescheitert, ohne Abbruch des Geräts) | je beendeter Verbindung |
+| `murmli.sync.live.connections.rejected` | Counter `{connection}` | `murmli.sync.live.rejection.reason`: `account_gone` (410), `invalid_request` (400), `rate_limited` (429, Verbindungsaufbau je Gerät), `connection_limit` (429, Höchstzahl je Konto) | je Verbindung, die `GET /v1/sync/live` selbst abweist; nicht die 401 und 403 der Anmeldung und die 503 der `UserTelemetryMiddleware` |
+| `murmli.sync.live.connections.active` | ObservableGauge `{connection}` | – | offene Verbindungen dieser Instanz, nur im Speicher |
 | `murmli.sync.cleanup.runs` | Counter `{run}` | `murmli.sync.cleanup.result`: `succeeded` (auch wenn ein Beitrag mit einer Exception scheitert, die keine Störung der Datenbank ist), `stopped` (an der Zeitgrenze), `failed`, `skipped` | je Aufräum-Lauf |
 | `murmli.sync.cleanup.duration` | Histogram `s` | – | je Lauf außer `skipped` |
 | `murmli.sync.cleanup.removed` | Counter `{row}` | `murmli.sync.cleanup.kind`: `tombstones`, `processed_commands`, `former_member_entries`, `invitations` und der `Name` jedes Beitrags | je Lauf außer `skipped`, auch mit 0: `tombstones`, `processed_commands`, `former_member_entries` und `invitations` immer, jeder Beitrag, den der Lauf startet, mit dem, was er über `SyncCleanupContext.AddRemovedRecords` gemeldet hat – läuft er durch, alles, wirft er (auch mit einer Störung der Datenbank) oder bricht ihn die Zeitgrenze oder der Aufrufer ab, alles bis dahin; Beiträge, die der Lauf nicht mehr startet, fehlen; `stale_account_deletions` zählt immer 0, abgeschlossene Kontolöschungen zeigt `StaleAccountDeletionCompleted` (2004), wegen einer Sperre aufgeschobene `StaleAccountDeletionDeferred` (2006) |
@@ -90,6 +94,17 @@ Der Aufräum-Lauf öffnet den Span `sync cleanup run` (Quelle `Murmli.Backend.Sy
 Was die App zum Abgleich loggt und an Sentry meldet, steht in [sync.md](sync.md#telemetrie-der-app); über die Trace-ID ihres Logeintrags bzw. den Support-Code findet sich der Request in `requests`.
 
 Eigener Code schreibt nie Feldwerte, Anzeigenamen, das Token der Anmeldung, `sub`, das Token des Abgleichs, Geheimnisse und Links von Einladungen oder Bodys in Logs, Span-Attribute, Metrik-Tags oder Meldungen von Exceptions; Ids von Bereichen, Datensätzen, Kommandos, Geräten, Einladungen und Vorgängen nur in Logs und Span-Attribute. Das Geheimnis einer Einladung ist auch nie ein SQL-Parameter, der Kern bekommt nur seinen SHA-256 ([api.md](api.md#teilen)). Inhalte erscheinen nur unter `Telemetry:RecordSensitiveData` in den EF-Core-Command-Logs ([Sensible Daten](#sensible-daten)).
+
+### Live-Kanal
+
+Am Request-Span von `GET /v1/sync/live` setzt der Endpunkt `DeviceId`, sobald die Geräte-ID gültig ist. Der Request erscheint in Application Insights erst mit seinem Ende, mit der ganzen Dauer der Verbindung (bis rund 25 Minuten); Auswertungen und Alarme zur Dauer von Anfragen lassen ihn deshalb aus:
+
+```kusto
+requests
+| where name != "GET /v1/sync/live"
+```
+
+Die Dauer in `http.server.request.duration` schaltet der Endpunkt ab (`DisableHttpMetrics`), offene Verbindungen zeigt `murmli.sync.live.connections.active`. Der Strom loggt nichts: Weder Beginn noch Ende noch ein Abbruch durch das Gerät erzeugen einen Log, die Zähler oben ersetzen sie.
 
 ## Export
 
@@ -144,7 +159,8 @@ OTLP nur mit `OTEL_EXPORTER_OTLP_ENDPOINT` (setzt Aspire im Run-Mode), Azure Mon
 | Perzentile des Rückstands aus Span-Attributen, Histogramme nur für Minimum und Maximum | Application Insights speichert von Histogrammen nur Summe, Anzahl, Minimum und Maximum. Verworfen: Buckets als eigene Counter (eine Zeitreihe je Bucket). |
 | Keine Kind-Spans je Phase des Abgleichs | Die Npgsql-Spans zeigen die Zeiten der Datenbank; weitere Spans je Anfrage kosteten Volumen gegen die tägliche Obergrenze von Dev. |
 | Werte von Metrik-Tags nur aus festen Mengen des Servers | Strings aus der Anfrage könnten Inhalte tragen und machten aus jedem Wert eine eigene Zeitreihe. Unbekannte Kommandoarten und Datentypen zählen als `unknown`. |
-| Abgewiesene Anfragen zählt nur `/v1/sync` selbst | Die 503 der `UserTelemetryMiddleware` gilt für jeden Endpunkt und hat ihren Log `DatabaseUnavailable`; die 415 des Routings sowie 401 und 403 der Anmeldung erreichen den Endpunkt nie. Alle stehen mit ihrem Status in `requests`. |
+| Dauer des Live-Kanals nicht in `http.server.request.duration` | Eine Verbindung dauert bis rund 25 Minuten und verzerrte Mittel, Maximum und Alarme aller Anfragen der API. Die Tabelle `requests` hat sie trotzdem, weil der Request-Span bleibt und über seine Trace-ID auffindbar sein soll; Abfragen filtern ihn über den Namen. |
+| Abgewiesene Anfragen zählen nur `POST /v1/sync` und `GET /v1/sync/live` selbst | Die 503 der `UserTelemetryMiddleware` gilt für jeden Endpunkt und hat ihren Log `DatabaseUnavailable`; die 415 des Routings (nur `POST /v1/sync`) sowie 401 und 403 der Anmeldung erreichen den Endpunkt nie. Alle stehen mit ihrem Status in `requests`. |
 | Kommandos der Beiträge zum ersten Abgleich und des Profils des Kontos nicht in `murmli.sync.commands` | Sie laufen in der Transaktion, die den persönlichen Bereich anlegt oder den Anzeigenamen vergibt und die die Execution Strategy wiederholen kann, und liefern der API kein Ergebnis; den ersten Abgleich meldet `SyncAccountBootstrapped`. |
 | `SyncCommandRejected` nur für Kommandos von Geräten | Ein Kommando des Servers liefert sein Ergebnis dem aufrufenden Code, `murmli.sync.commands` zählt es mit `server`. |
 | `SyncScopeRemoved` höchstens 100 je Antwort | Das Token ist nicht signiert, ein gefälschtes kann bis zur Grenze des Bodys rund 26.700 unbekannte Bereiche nennen, die alle als entfernt zurückkommen. Ein Log je Bereich brächte die tägliche Obergrenze von Dev mit rund 15 Anfragen eines Kontos an ihr Ende. Ein echtes Token nennt höchstens 85 Bereiche, `murmli.sync.scopes.removed` zählt alle. |

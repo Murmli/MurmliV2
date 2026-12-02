@@ -9,6 +9,7 @@ using Murmli.Backend.Api.Accounts;
 using Murmli.Backend.Api.AuthService;
 using Murmli.Backend.Api.Database;
 using Murmli.Backend.Api.Diagnostics;
+using Murmli.Backend.Api.Live;
 using Murmli.Backend.Api.Products;
 using Murmli.Backend.Api.Sharing;
 using Murmli.Backend.Api.ShoppingLists;
@@ -88,6 +89,7 @@ public static class HostApplicationBuilderExtensions
             .ValidateDataAnnotations()
             .ValidateOnStart();
         builder.Services.AddSingleton<SyncRateLimiter>();
+        builder.Services.AddSingleton<LiveConnectionRegistry>();
         builder
             .Services.AddOptions<SharingOptions>()
             .BindConfiguration(SharingOptions.SectionName)

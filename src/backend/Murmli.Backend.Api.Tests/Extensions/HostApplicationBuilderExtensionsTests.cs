@@ -188,6 +188,16 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
     [InlineData("Sync:RateLimits:DeviceRequestsPerMinute", "0", "DeviceRequestsPerMinute")]
     [InlineData("Sync:RateLimits:AccountRequestsPerMinute", "0", "AccountRequestsPerMinute")]
     [InlineData("Sync:Membership:MaxForeignScopesPerAccount", "0", "MaxForeignScopesPerAccount")]
+    [InlineData("Sync:RateLimits:LiveConnectsPerDevicePerMinute", "0", "LiveConnectsPerDevicePerMinute")]
+    [InlineData("Sync:Live:HeartbeatSeconds", "121", "HeartbeatSeconds")]
+    [InlineData("Sync:Live:MaxDuration", "00:00:00.099", "MaxDuration")]
+    [InlineData("Sync:Live:MaxDurationSpread", "-00:00:01", "MaxDurationSpread")]
+    [InlineData("Sync:Live:ShutdownReconnectWindowSeconds", "-1", "ShutdownReconnectWindowSeconds")]
+    [InlineData("Sync:Live:UnannouncedReconnectWindowSeconds", "0", "UnannouncedReconnectWindowSeconds")]
+    [InlineData("Sync:Live:MaxConnectionsPerAccount", "0", "MaxConnectionsPerAccount")]
+    [InlineData("Sync:Live:ConnectionLimitRetryAfter", "00:00:00.999", "ConnectionLimitRetryAfter")]
+    [InlineData("Sync:Live:MaxDuration", "00:24:01", "Sync:Live:MaxDuration plus Sync:Live:MaxDurationSpread must be at most 00:29:00.")]
+    [InlineData("Sync:Live:MaxDurationSpread", "00:09:01", "Sync:Live:MaxDuration plus Sync:Live:MaxDurationSpread must be at most 00:29:00.")]
     public async Task AddApi_SyncOptionInvalid_FailsOptionsValidation(string key, string value, string expectedError)
     {
         await using var application = CreateApiBuilder(new Dictionary<string, string?> { [key] = value }).Build();

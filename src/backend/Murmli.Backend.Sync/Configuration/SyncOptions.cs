@@ -48,4 +48,7 @@ public sealed class SyncOptions
 
     [ValidateObjectMembers]
     public SyncMembershipOptions Membership { get; set; } = new();
+
+    [ValidateObjectMembers]
+    public SyncLiveOptions Live { get; set; } = new();
 }

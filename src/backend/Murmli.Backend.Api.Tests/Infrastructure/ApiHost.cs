@@ -93,6 +93,8 @@ internal sealed class ApiHost : IAsyncDisposable
                 ["Sync:RateLimits:DeviceRequestsPerMinute"] = "1000000",
                 ["Sync:RateLimits:AccountRequestsPerMinute"] = "1000000",
                 ["Sync:RateLimits:AccountCommandsPerHour"] = "100000000",
+                ["Sync:RateLimits:LiveConnectsPerDevicePerMinute"] = "1000000",
+                ["Sync:Live:MaxConnectionsPerAccount"] = "1000",
                 ["Sync:MaxDisplayNameChangesPerDay"] = "1000",
                 ["Sharing:InvitationLinkBaseAddress"] = "https://invite.test",
                 ["Sharing:RateLimits:InvitationsPerHour"] = "1000000",

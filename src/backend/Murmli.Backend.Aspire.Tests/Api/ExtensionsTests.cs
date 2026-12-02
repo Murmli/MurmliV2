@@ -37,6 +37,28 @@ public class ExtensionsTests
     }
 
     [Fact]
+    public async Task AddApi_LiveSettingsConfigured_PassesThemToTheApi()
+    {
+        var environment = await AppHostEnvironment.GetAsync(
+            "api",
+            ["--Sync:Live:MaxConnectionsPerAccount=7", "--Sync:Live:ShutdownReconnectWindowSeconds=90"]
+        );
+
+        Assert.Equal(("7", "90"), (environment["Sync__Live__MaxConnectionsPerAccount"], environment["Sync__Live__ShutdownReconnectWindowSeconds"]));
+    }
+
+    [Fact]
+    public async Task AddApi_LiveSettingsMissing_PassesNoLiveSettings()
+    {
+        var environment = await AppHostEnvironment.GetAsync(
+            "api",
+            ["--Sync:Live:MaxConnectionsPerAccount=", "--Sync:Live:ShutdownReconnectWindowSeconds="]
+        );
+
+        Assert.DoesNotContain(environment.Keys, key => key.StartsWith("Sync__Live__", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task AddApi_InvitationLinkBaseAddressSet_PassesItToApi()
     {
         var environment = await AppHostEnvironment.GetAsync("api", ["--Sharing:InvitationLinkBaseAddress=https://invite.example"]);

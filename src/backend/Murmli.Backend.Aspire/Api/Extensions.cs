@@ -30,6 +30,7 @@ public static class Extensions
             .WithOpenApiDocument()
             .WithInvitationLinks()
             .WithDatabasePool()
+            .WithLiveSettings()
             .WithExternalHttpEndpoints()
             .WithHttpHealthCheck("/health")
             .WithCustomDomain()
@@ -59,6 +60,19 @@ public static class Extensions
         if (resource.ApplicationBuilder.Configuration["Database:MaxPoolSize"] is { Length: > 0 } maximum)
         {
             resource.WithEnvironment("Database__MaxPoolSize", maximum);
+        }
+
+        return resource;
+    }
+
+    private static IResourceBuilder<ProjectResource> WithLiveSettings(this IResourceBuilder<ProjectResource> resource)
+    {
+        foreach (var setting in (string[])["MaxConnectionsPerAccount", "ShutdownReconnectWindowSeconds"])
+        {
+            if (resource.ApplicationBuilder.Configuration[$"Sync:Live:{setting}"] is { Length: > 0 } value)
+            {
+                resource.WithEnvironment($"Sync__Live__{setting}", value);
+            }
         }
 
         return resource;

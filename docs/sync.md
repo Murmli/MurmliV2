@@ -2,7 +2,7 @@
 
 Vertrag zwischen App und API für den Abgleich ([#122](https://github.com/Murmli/MurmliV2/issues/122)), Aufbau und Begriffe in [#121](https://github.com/Murmli/MurmliV2/issues/121). Ein einziger Endpunkt nimmt die wartenden Kommandos eines Geräts an und liefert in derselben Antwort, was sich seit dessen Token geändert hat; ein neuer Datentyp braucht keinen neuen Endpunkt. Der Server entscheidet: Das Gerät wendet eigene Änderungen sofort an, Konfliktregeln gibt es nur am Server. Er liefert den aktuellen Stand geänderter Datensätze statt Änderungsfolgen, ein vollständiger Stand repariert jede Abweichung. Jede Anfrage darf beliebig oft wiederholt werden, ohne dass etwas doppelt wirkt, und kein Kommando hält die Warteschlange auf Dauer auf.
 
-Die App hat den Kern des Abgleichs aus [#124](https://github.com/Murmli/MurmliV2/issues/124) ([Kern der App](#kern-der-app)), die Steuerung der Runden aus [#126](https://github.com/Murmli/MurmliV2/issues/126) ([Steuerung der Runden](#steuerung-der-runden)) die Telemetrie aus [#139](https://github.com/Murmli/MurmliV2/issues/139) ([Telemetrie der App](#telemetrie-der-app)), die Anbindung der Einkaufsliste aus [#142](https://github.com/Murmli/MurmliV2/issues/142) ([Einkaufsliste in der App](#einkaufsliste-in-der-app)) und die der Einstellungen des Kontos aus [#195](https://github.com/Murmli/MurmliV2/issues/195) ([Einstellungen in der App](#einstellungen-in-der-app)). Der Server meldet jede festgeschriebene Änderung an die betroffenen Konten ([#125](https://github.com/Murmli/MurmliV2/issues/125), [Betroffene Konten](#betroffene-konten)). Entschieden, noch nicht gebaut: die Live-Verbindung ([#127](https://github.com/Murmli/MurmliV2/issues/127)), die Simulation ([#136](https://github.com/Murmli/MurmliV2/issues/136)), die Anzeige der Hinweise ([#148](https://github.com/Murmli/MurmliV2/issues/148)) sowie Empfang dieser Meldungen und Live-Kanal, über den der Server die Geräte der betroffenen Konten anstößt ([#125](https://github.com/Murmli/MurmliV2/issues/125)). Jeder Punkt entfällt mit seinem Issue.
+Die App hat den Kern des Abgleichs aus [#124](https://github.com/Murmli/MurmliV2/issues/124) ([Kern der App](#kern-der-app)), die Steuerung der Runden aus [#126](https://github.com/Murmli/MurmliV2/issues/126) ([Steuerung der Runden](#steuerung-der-runden)) die Telemetrie aus [#139](https://github.com/Murmli/MurmliV2/issues/139) ([Telemetrie der App](#telemetrie-der-app)), die Anbindung der Einkaufsliste aus [#142](https://github.com/Murmli/MurmliV2/issues/142) ([Einkaufsliste in der App](#einkaufsliste-in-der-app)) und die der Einstellungen des Kontos aus [#195](https://github.com/Murmli/MurmliV2/issues/195) ([Einstellungen in der App](#einstellungen-in-der-app)). Der Server meldet jede festgeschriebene Änderung an die betroffenen Konten ([#125](https://github.com/Murmli/MurmliV2/issues/125), [Betroffene Konten](#betroffene-konten)), und die API hält den Live-Kanal offen, über den Geräte Anstöße empfangen ([Live-Kanal](#live-kanal)). Entschieden, noch nicht gebaut: die Live-Verbindung der App ([#127](https://github.com/Murmli/MurmliV2/issues/127)), die Simulation ([#136](https://github.com/Murmli/MurmliV2/issues/136)), die Anzeige der Hinweise ([#148](https://github.com/Murmli/MurmliV2/issues/148)) sowie der Empfang dieser Meldungen, mit dem der Server die Geräte der betroffenen Konten über den Live-Kanal anstößt ([#125](https://github.com/Murmli/MurmliV2/issues/125)). Jeder Punkt entfällt mit seinem Issue.
 
 | Begriff | Im Vertrag | Bedeutung |
 | --- | --- | --- |
@@ -22,7 +22,7 @@ Die App hat den Kern des Abgleichs aus [#124](https://github.com/Murmli/MurmliV2
 
 ### Kern
 
-Der Kern ist die Bibliothek `Murmli.Backend.Sync` (ohne ASP.NET Core). Er kennt keine Datentypen: Er verwaltet Bereiche, Mitgliedseinträge, Einladungen, Austritte, verarbeitete Kommandos, Löschmarkierungen und die Kennung der Datenbank, wendet Kommandos an, liefert Änderungen, meldet jede festgeschriebene Änderung an die betroffenen Konten (intern `SyncLiveNotifications`, [Betroffene Konten](#betroffene-konten)) und räumt abgelaufene Löschmarkierungen, Kommando-IDs und Einladungen sowie ehemalige Mitgliedseinträge ohne Verweis auf ([Aufbewahrung und Aufräumen](#aufbewahrung-und-aufräumen)). Den Endpunkt `POST /v1/sync` samt seiner Rate-Limits (`SyncRateLimiter`) und den Hintergrunddienst des Aufräumens (`SyncCleanupService`) stellt die API (`Murmli.Backend.Api/Sync`, [api.md](api.md#abgleich)), Abhängigkeiten laufen `Telemetry ← Data ← Sync ← Api ← Api.Host`. Öffentlich ist nur, was die API braucht: die Typen von Anfrage und Antwort (`Protocol`), `SyncProcessor` mit `SyncCaller`, `SyncResponseEncoding` und `SyncOutcome`, der Vertrag der Datentypen (`DataTypes`), der Server als Schreiber (`SyncServerWriter` mit `SyncServerCommand`, `SyncActor` und `SyncServerWriteResult`, [Server als Schreiber](#server-als-schreiber)), die Beiträge zum ersten Abgleich eines Kontos (`ISyncAccountBootstrapContributor`, [Erster Abgleich eines Kontos](#erster-abgleich-eines-kontos)), der Beitrag für das Profil des Kontos (`ISyncAccountNameContributor` mit `SyncAccountName`, [Anzeigename des Kontos](#anzeigename-des-kontos)), das Aufräumen (`SyncCleanupRunner`, `ISyncCleanupContributor`, `SyncCleanupContext`), `SyncAccountLifecycle` mit den Schritten des Abgleichs in der Kontolöschung (`MarkDeletingAsync`, `DeleteOwnedScopesAsync`, `EndMembershipsAsync`, [Kontolöschung](#kontolöschung)), der Vergabe des Anzeigenamens (`EnsureDisplayNameAsync`, [Bereiche und Mitglieder](#bereiche-und-mitglieder)) und seiner Änderung (`ChangeDisplayNameAsync` mit `SyncDisplayNameChange` und `SyncDisplayNameChangeStatus`, [Anzeigename des Kontos](#anzeigename-des-kontos)), Einladungen, Beitritt, das Ende von Mitgliedschaften sowie Angebot und Wechsel des Besitzes (`SyncMembership` mit `SyncInvitationCreation`, `SyncInvitationListing`, `SyncInvitationSummary`, `SyncInvitationPreview`, `SyncMembershipResult` und `SyncMembershipRejection`, [Mitgliedschaft](#mitgliedschaft)), `SyncOptions` samt `SyncDataTypeOptions`, `SyncCleanupOptions`, `SyncRateLimitOptions` und `SyncMembershipOptions` sowie `AddSync()`, `AddSyncDataType<T>()`, `AddSyncCleanupContributor<T>()`, `AddSyncAccountBootstrapContributor<T>()` und `AddSyncAccountNameContributor<T>()`; alles andere ist intern. Die Entitäten der Kerntabellen und die Basisklasse `SyncRecord` liegen in `Murmli.Backend.Data/Sync`, ohne `DbSet` am `MurmliDbContext`; der Kern liest und schreibt sie über `context.Set<T>()`.
+Der Kern ist die Bibliothek `Murmli.Backend.Sync` (ohne ASP.NET Core). Er kennt keine Datentypen: Er verwaltet Bereiche, Mitgliedseinträge, Einladungen, Austritte, verarbeitete Kommandos, Löschmarkierungen und die Kennung der Datenbank, wendet Kommandos an, liefert Änderungen, meldet jede festgeschriebene Änderung an die betroffenen Konten (intern `SyncLiveNotifications`, [Betroffene Konten](#betroffene-konten)) und räumt abgelaufene Löschmarkierungen, Kommando-IDs und Einladungen sowie ehemalige Mitgliedseinträge ohne Verweis auf ([Aufbewahrung und Aufräumen](#aufbewahrung-und-aufräumen)). Den Endpunkt `POST /v1/sync` samt seiner Rate-Limits (`SyncRateLimiter`) und den Hintergrunddienst des Aufräumens (`SyncCleanupService`) stellt die API (`Murmli.Backend.Api/Sync`, [api.md](api.md#abgleich)), ebenso den Live-Kanal `GET /v1/sync/live` (`Murmli.Backend.Api/Live`, [Live-Kanal](#live-kanal)), Abhängigkeiten laufen `Telemetry ← Data ← Sync ← Api ← Api.Host`. Öffentlich ist nur, was die API braucht: die Typen von Anfrage und Antwort (`Protocol`), `SyncProcessor` mit `SyncCaller`, `SyncResponseEncoding` und `SyncOutcome`, der Vertrag der Datentypen (`DataTypes`), der Server als Schreiber (`SyncServerWriter` mit `SyncServerCommand`, `SyncActor` und `SyncServerWriteResult`, [Server als Schreiber](#server-als-schreiber)), die Beiträge zum ersten Abgleich eines Kontos (`ISyncAccountBootstrapContributor`, [Erster Abgleich eines Kontos](#erster-abgleich-eines-kontos)), der Beitrag für das Profil des Kontos (`ISyncAccountNameContributor` mit `SyncAccountName`, [Anzeigename des Kontos](#anzeigename-des-kontos)), das Aufräumen (`SyncCleanupRunner`, `ISyncCleanupContributor`, `SyncCleanupContext`), `SyncAccountLifecycle` mit den Schritten des Abgleichs in der Kontolöschung (`MarkDeletingAsync`, `DeleteOwnedScopesAsync`, `EndMembershipsAsync`, [Kontolöschung](#kontolöschung)), der Vergabe des Anzeigenamens (`EnsureDisplayNameAsync`, [Bereiche und Mitglieder](#bereiche-und-mitglieder)) und seiner Änderung (`ChangeDisplayNameAsync` mit `SyncDisplayNameChange` und `SyncDisplayNameChangeStatus`, [Anzeigename des Kontos](#anzeigename-des-kontos)), Einladungen, Beitritt, das Ende von Mitgliedschaften sowie Angebot und Wechsel des Besitzes (`SyncMembership` mit `SyncInvitationCreation`, `SyncInvitationListing`, `SyncInvitationSummary`, `SyncInvitationPreview`, `SyncMembershipResult` und `SyncMembershipRejection`, [Mitgliedschaft](#mitgliedschaft)), `SyncOptions` samt `SyncDataTypeOptions`, `SyncCleanupOptions`, `SyncRateLimitOptions`, `SyncMembershipOptions` und `SyncLiveOptions` sowie `AddSync()`, `AddSyncDataType<T>()`, `AddSyncCleanupContributor<T>()`, `AddSyncAccountBootstrapContributor<T>()` und `AddSyncAccountNameContributor<T>()`; alles andere ist intern. Die Entitäten der Kerntabellen und die Basisklasse `SyncRecord` liegen in `Murmli.Backend.Data/Sync`, ohne `DbSet` am `MurmliDbContext`; der Kern liest und schreibt sie über `context.Set<T>()`.
 
 ### Tragende Regel
 
@@ -200,7 +200,7 @@ Kern und Endpunkt ändern sich dafür nicht.
 | Kennung | Vergibt | Regel |
 | --- | --- | --- |
 | Konto | Server, aus der Anmeldung | steht nie im Body einer Anfrage und in keiner Antwort |
-| Gerät (`Murmli-Device-Id`) | App, je Installation und Anmeldung | endet mit der Abmeldung; dient der Grenze je Gerät, der Telemetrie und als Absender in den Meldungen an die betroffenen Konten ([Betroffene Konten](#betroffene-konten)), später dem Live-Kanal ([#125](https://github.com/Murmli/MurmliV2/issues/125)) und Push |
+| Gerät (`Murmli-Device-Id`) | App, je Installation und Anmeldung | endet mit der Abmeldung; dient der Grenze je Gerät, der Telemetrie, als Absender in den Meldungen an die betroffenen Konten ([Betroffene Konten](#betroffene-konten)) und dem Live-Kanal ([Live-Kanal](#live-kanal)), später Push |
 | Bereich (`scopeId`) | App für Bereiche, die auf dem Gerät entstehen; Server für den persönlichen Bereich und Bereiche, die er selbst anlegt | bei einem geteilten Bereich zugleich die ID seines Wurzel-Datensatzes, bei Listen also die ID der Liste |
 | Datensatz (`recordId`, in Antworten `id`) | wer ihn anlegt, meist die App | gibt es je Datentyp nur einmal, über alle Bereiche hinweg; bei einem Einzel-Datentyp ([Datentypen](#datentypen)) die Bereichs-ID |
 | Kommando (`id`, in Ergebnissen `commandId`) | App | gilt je Konto, ein fremdes Konto kann eine ID nicht vorab belegen; der Server führt jede ID höchstens einmal aus |
@@ -390,14 +390,14 @@ Meldet die Antwort `hasMore` oder hat die Runde mindestens ein Kommando entfernt
   "token": "AY7M2xR...Gw",
   "hasMore": false,
   "serverTime": 1795400043000,
-  "settings": { "pollIntervalSeconds": 60, "maxCommandsPerRequest": 500, "maxRequestBytes": 1000000 }
+  "settings": { "pollIntervalSeconds": 60, "maxCommandsPerRequest": 500, "maxRequestBytes": 1000000, "liveHeartbeatSeconds": 25, "liveReconnectWindowSeconds": 5 }
 }
 ```
 
 Der häufigste Fall, ein Abruf ohne Änderungen, wiederholt das Token der Anfrage, hier das der Antwort oben:
 
 ```json
-{ "results": [], "scopes": [], "removedScopes": [], "coversAllScopes": false, "token": "AY7M2xR...Gw", "hasMore": false, "serverTime": 1795400103000, "settings": { "pollIntervalSeconds": 60, "maxCommandsPerRequest": 500, "maxRequestBytes": 1000000 } }
+{ "results": [], "scopes": [], "removedScopes": [], "coversAllScopes": false, "token": "AY7M2xR...Gw", "hasMore": false, "serverTime": 1795400103000, "settings": { "pollIntervalSeconds": 60, "maxCommandsPerRequest": 500, "maxRequestBytes": 1000000, "liveHeartbeatSeconds": 25, "liveReconnectWindowSeconds": 5 } }
 ```
 
 ### Ergebnisse
@@ -549,10 +549,12 @@ Jede Antwort trägt in `settings` Vorgaben des Servers, damit sie sich ohne neue
 | `pollIntervalSeconds` | 60 | Abstand des regelmäßigen Abrufs in Sekunden ([Steuerung der Runden](#steuerung-der-runden)) |
 | `maxCommandsPerRequest` | 500 | Höchstzahl der Kommandos je Anfrage, das Gerät darf weniger senden |
 | `maxRequestBytes` | 1000000 | Höchstgröße des UTF-8-Bodys einer Anfrage in Byte |
+| `liveHeartbeatSeconds` | 25 | Abstand der Lebenszeichen auf dem [Live-Kanal](#live-kanal) in Sekunden |
+| `liveReconnectWindowSeconds` | 5 | Zeitfenster in Sekunden, über das ein Gerät sein Wiederverbinden streut, wenn der Live-Kanal ohne Ankündigung endet; nach einer Ankündigung nennt der Server das Fenster in ihr ([Endpunkt und Ereignisse](#endpunkt-und-ereignisse)) |
 
-- Jede Vorgabe ist für die App optional: Fehlt eine, behält das Gerät den zuletzt erhaltenen Wert, sonst nimmt es seinen eingebauten, für `maxRequestBytes` 1.000.000. Unplausible Werte ignoriert es ebenso ([Abgleichsrunde der App](#abgleichsrunde-der-app)). Innerhalb von `v1` können weitere dazukommen, etwa zur Live-Verbindung ([#125](https://github.com/Murmli/MurmliV2/issues/125)).
+- Jede Vorgabe ist für die App optional: Fehlt eine, behält das Gerät den zuletzt erhaltenen Wert, sonst nimmt es seinen eingebauten, für `maxRequestBytes` 1.000.000. Unplausible Werte ignoriert es ebenso ([Abgleichsrunde der App](#abgleichsrunde-der-app)). Innerhalb von `v1` können weitere dazukommen; die beiden zum Live-Kanal kamen so dazu.
 - `maxRequestBytes` bindet das Gerät: Es serialisiert jede Anfrage und schickt weniger Kommandos, wenn der Body sonst größer wäre. Ein einzelnes Kommando, das allein die Grenze überschreitet, sortiert es aus wie nach „Anfrage zu groß“ ([Aussortieren](#aussortieren)). Die 413 des Servers ist nur ein Sicherheitsnetz.
-- Am Server kommen die Werte aus `Sync:PollIntervalSeconds`, `Sync:MaxCommandsPerRequest` und `Sync:MaxRequestBytes`.
+- Am Server kommen die Werte aus `Sync:PollIntervalSeconds`, `Sync:MaxCommandsPerRequest`, `Sync:MaxRequestBytes`, `Sync:Live:HeartbeatSeconds` und `Sync:Live:UnannouncedReconnectWindowSeconds`.
 
 ### Verträglichkeit
 
@@ -860,7 +862,7 @@ Jede Einheit, die die Version eines Bereichs erhöht oder einen Bereich löscht,
 - Die Meldungen tragen nur Konto-IDs und die Geräte-ID, nie Inhalte, und eigener Code loggt sie nie; mit `Telemetry:RecordSensitiveData` stehen sie samt Konto-IDs als Parameter von `pg_notify` in den EF-Core-Command-Logs ([telemetry.md](telemetry.md#sensible-daten)).
 - Tests hören den Kanal mit `LiveNotificationRecorder` (`Murmli.Backend.Api.Tests/Infrastructure`) auf einer eigenen Verbindung ohne Pool mit; der Kanal gilt je Datenbank, so sehen Tests mit eigener Datenbank nur ihre eigenen Meldungen.
 
-Entschieden, noch nicht gebaut: Empfang der Meldungen und Live-Kanal ([#125](https://github.com/Murmli/MurmliV2/issues/125)). Eine Instanz der API hört den Kanal mit, stößt die Geräte der gemeldeten Konten an (außer dem Gerät des Absenders, verglichen mit Konto und Gerät; ohne Gerät des Absenders, etwa nach Vorgängen an der Mitgliedschaft, alle Geräte der Konten) und beendet bei `gone` die Verbindungen des Kontos. Bis dahin hört keine Instanz mit, und Geräte erfahren jede Änderung über den regelmäßigen Abruf. Entfällt mit dem Mithören.
+Entschieden, noch nicht gebaut: der Empfang der Meldungen ([#125](https://github.com/Murmli/MurmliV2/issues/125)). Eine Instanz der API hört den Kanal mit, stößt die Geräte der gemeldeten Konten über den [Live-Kanal](#live-kanal) an (außer dem Gerät des Absenders, verglichen mit Konto und Gerät; ohne Gerät des Absenders, etwa nach Vorgängen an der Mitgliedschaft, alle Geräte der Konten) und beendet bei `gone` die Verbindungen des Kontos. Bis dahin hört keine Instanz mit, der Live-Kanal sendet keine Anstöße, und Geräte erfahren jede Änderung über den regelmäßigen Abruf. Entfällt mit dem Mithören.
 
 ### Besitzwechsel
 
@@ -879,6 +881,73 @@ Anbieten, Zurückziehen, Annehmen und Ablehnen laufen wie das Ende einer Mitglie
 - Ab dem Wechsel hat der bisherige Besitzer die Rechte eines Mitglieds: Das Löschen des Wurzel-Datensatzes von einem seiner Geräte, auch eines, das schon vor dem Wechsel wartete, ist `noAccess`, und der Bereich bleibt für alle bestehen. Einladen, Mitglieder entfernen, das Teilen beenden und den Besitz anbieten kann nur noch der neue Besitzer. Die Geräte aller Mitglieder sehen die neuen Rollen mit dem nächsten Abgleich in `members`.
 - Endet die Mitgliedschaft des Empfängers (Verlassen, Entfernen, Teilen beenden), endet das Angebot in derselben Anweisung ([Ende einer Mitgliedschaft](#ende-einer-mitgliedschaft)); ein ehemaliger Eintrag trägt nie ein Angebot.
 - Geräte erfahren ein Angebot nur über `ownershipOffered` in `members` ([Bereiche und Mitglieder](#bereiche-und-mitglieder)), `true` nur für Besitzer und Empfänger. Jede Änderung eines Angebots erhöht die Version des Bereichs, so sehen beide sie mit dem nächsten Abgleich.
+
+## Live-Kanal
+
+Über den Live-Kanal stößt der Server Geräte zum Abgleich an, damit Änderungen anderer Geräte und Mitglieder ohne Warten auf den regelmäßigen Abruf ankommen ([#125](https://github.com/Murmli/MurmliV2/issues/125)). Er trägt nur Anstöße, nie Daten: Was sich geändert hat, holt das Gerät mit einer normalen Runde über `POST /v1/sync`. Bis zum Mithören (siehe unten) sendet der Server keine Anstöße, der Kanal steht aber mit allen Grenzen, Lebenszeichen und Ankündigungen.
+
+### Endpunkt und Ereignisse
+
+`GET /v1/sync/live` mit Anmeldung und dem Header `Murmli-Device-Id` (wie bei `/v1/sync`, [Kennungen](#kennungen)) antwortet mit 200 und einem Strom von Server-Sent Events (`text/event-stream`), ohne Caching (`Cache-Control: no-cache,no-store`, `Pragma: no-cache`) und ohne Kompression (`Content-Encoding: identity`). Jeder Rahmen geht sofort über die Leitung. Prüfungen vor dem Strom und ihre Antworten stehen in [api.md](api.md#live-kanal).
+
+| Rahmen | Wann |
+| --- | --- |
+| `event: connected` mit leerer Zeile `data:` | als Erstes, sobald die Verbindung steht |
+| Kommentar `: heartbeat` | alle `liveHeartbeatSeconds` Sekunden (Standard 25), solange sonst nichts kommt; hält Zwischenstationen offen, das Gerät erkennt daran eine tote Verbindung |
+| `event: closing` mit `data: {"reconnectWindowSeconds":n}` | als Letztes, wenn der Server die Verbindung beendet; danach schließt er den Strom |
+
+`reconnectWindowSeconds` ist das Zeitfenster in Sekunden, über das das Gerät sein Wiederverbinden zufällig streut:
+
+| Ende | `reconnectWindowSeconds` |
+| --- | --- |
+| Höchstdauer erreicht | 0 |
+| Dasselbe Gerät hat eine neue Verbindung geöffnet (ersetzt) | 0 |
+| Die Instanz fährt herunter | `Sync:Live:ShutdownReconnectWindowSeconds` (Standard 60) |
+
+Der Strom trägt keine IDs und keine Inhalte, die Rahmen haben kein Feld `id`, und der Server wertet `Last-Event-ID` nicht aus: Ein verpasster Anstoß geht nicht verloren, weil die Runde nach dem nächsten `connected` alles holt. Bricht das Gerät die Verbindung ab, endet sie auf dem Server still, ohne Log.
+
+Entschieden, noch nicht gebaut ([#125](https://github.com/Murmli/MurmliV2/issues/125)): das Ereignis `changed`, mit dem der Server das Gerät zu einer Runde anstößt, und das Ende aller Verbindungen eines Kontos bei `gone` ([Betroffene Konten](#betroffene-konten)). Entfällt mit dem Mithören.
+
+### Verhalten der App
+
+Entschieden, noch nicht gebaut: die Live-Verbindung der App ([#127](https://github.com/Murmli/MurmliV2/issues/127)). Sie hält sich an diesen Vertrag:
+
+1. Nach `connected` startet sie eine Runde, denn zwischen zwei Verbindungen kann sie Anstöße verpasst haben.
+2. Nach `closing` wartet sie eine zufällige Zeit innerhalb von `reconnectWindowSeconds` und verbindet sich neu (bei 0 sofort).
+3. Endet der Strom ohne `closing` (Netz, Abbruch, ausbleibende Lebenszeichen), wartet sie eine zufällige Zeit innerhalb von `liveReconnectWindowSeconds` aus den [Vorgaben](#vorgaben) und verbindet sich neu.
+4. Antwortet der Server statt mit dem Strom mit einem Fehler, gilt Punkt 3 nicht: Bei 429 `rate-limited` oder 503 `service-unavailable` wartet sie genau `Retry-After` (wie bei `/v1/sync`, [Fehler der ganzen Anfrage](#fehler-der-ganzen-anfrage)), bei 401 erneuert sie das Token wie bei jedem Endpunkt, bei 410 `account-gone` verbindet sie sich nicht neu und startet eine Runde, deren `accountGone` das Konto auf dem Gerät beendet. Scheitert der Verbindungsaufbau sonst (kein Netz, Zeitüberschreitung, 400, andere Statuscodes), wartet sie wie nach einer gescheiterten Runde eine zufällige Zeit bis zum nächsten Abstand der Folge 1, 2, 5, 10, 30, 60 s ([Steuerung der Runden](#steuerung-der-runden)); erst ein `connected` setzt die Folge zurück.
+
+Entfällt, sobald die App den Kanal nutzt und ihr Abschnitt hier steht.
+
+### Verbindungen einer Instanz
+
+`LiveConnectionRegistry` hält die offenen Verbindungen jeder Instanz der API im Speicher, nach dem Konto, das der Server zum Token gefunden hat; Geräte-IDs vergleicht sie nur innerhalb der Verbindungen eines Kontos.
+
+- Je Konto und Gerät gibt es höchstens eine Verbindung: Eine neue Verbindung desselben Geräts ersetzt die alte, die mit `closing` und Fenster 0 endet.
+- Je Konto höchstens `Sync:Live:MaxConnectionsPerAccount` Verbindungen (Standard 3, in Dev und lokal 10). Ist die Zahl erreicht, weist der Server ein weiteres Gerät mit 429 `rate-limited` und `Retry-After` aus `Sync:Live:ConnectionLimitRetryAfter` (Standard 5 Minuten) ab und lässt die bestehenden Verbindungen offen.
+- Unter einer Sperre zählt, ersetzt und entfernt die Registry nur; das Ende einer ersetzten Verbindung signalisiert sie erst nach der Sperre, über eine `TaskCompletionSource` mit asynchronen Fortsetzungen, damit der Strom der alten Verbindung nie auf dem Thread der neuen weiterläuft. Eine Verbindung entfernt nur sich selbst, nie eine neuere desselben Geräts.
+- Die Zähler gelten je Instanz; mit zwei Instanzen kann ein Konto bis zum Doppelten offen halten.
+
+### Dauer und Herunterfahren
+
+- Das Token prüft der Server nur beim Verbinden. Jede Verbindung endet deshalb spätestens nach `Sync:Live:MaxDuration` (Standard 20 Minuten) plus einem zufälligen Anteil von `Sync:Live:MaxDurationSpread` (Standard 5 Minuten), mit `closing` und Fenster 0; das Gerät verbindet sich mit einem frischen Token neu ([authentication.md](authentication.md#anmeldung)). Die Summe beider Werte darf 29 Minuten nicht übersteigen.
+- Fährt eine Instanz herunter (`IHostApplicationLifetime.ApplicationStopping`), sendet jede ihrer Verbindungen `closing` mit `Sync:Live:ShutdownReconnectWindowSeconds` und endet, so verteilen sich die Geräte beim Wiederverbinden über das Fenster.
+- Lebenszeichen, Höchstdauer, Streuung und Fenster laufen in Echtzeit, nie über den `TimeProvider`.
+
+### Einstellungen
+
+| Schlüssel | Standard | Erlaubt |
+| --- | --- | --- |
+| `Sync:Live:HeartbeatSeconds` | 25 | 1 bis 120 |
+| `Sync:Live:MaxDuration` | 00:20:00 | 100 ms bis 29 Minuten |
+| `Sync:Live:MaxDurationSpread` | 00:05:00 | 0 bis 29 Minuten, mit `MaxDuration` zusammen höchstens 29 Minuten |
+| `Sync:Live:ShutdownReconnectWindowSeconds` | 60 | 0 bis 3.600 |
+| `Sync:Live:UnannouncedReconnectWindowSeconds` | 5 | 1 bis 3.600 |
+| `Sync:Live:MaxConnectionsPerAccount` | 3 | 1 bis 1.000 |
+| `Sync:Live:ConnectionLimitRetryAfter` | 00:05:00 | 1 Sekunde bis 1 Stunde |
+| `Sync:RateLimits:LiveConnectsPerDevicePerMinute` | 10 | 1 bis 1.000.000 |
+
+`Sync:Live:MaxConnectionsPerAccount` und `Sync:Live:ShutdownReconnectWindowSeconds` reicht der AppHost je Umgebung als `Sync__Live__…` an `api`, nur wenn sie gesetzt sind (`WithLiveSettings` in `Api/Extensions.cs`, Werte nur in `appsettings.azure-<name>.json` und `appsettings.Development.json`); sonst gilt der Standard.
 
 ## Grenzen
 
@@ -901,8 +970,10 @@ Anbieten, Zurückziehen, Annehmen und Ablehnen laufen wie das Ende einer Mitglie
 | Einladungen erzeugen | 20 je Konto und Stunde | 429 ([api.md](api.md#teilen)) |
 | Vorschau und Beitritt | zusammen 30 je Konto und Minute | 429 ([api.md](api.md#teilen)) |
 | Übrige Vorgänge des Teilens | 60 je Konto und Minute | 429 ([api.md](api.md#teilen)) |
+| Live-Verbindungen je Konto | 3 gleichzeitig, je Instanz; eine neue Verbindung desselben Geräts ersetzt die alte | 429 `rate-limited` mit `Retry-After` 5 Minuten, die bestehenden bleiben ([Live-Kanal](#verbindungen-einer-instanz)) |
+| Verbindungsaufbau des Live-Kanals je Gerät | 10 je Minute, je Konto und Gerät | 429 |
 
-- Die Werte sind Standards im Code, Umgebungen können sie überschreiben (`Sync:MaxRequestBytes`, `Sync:MaxCommandsPerRequest`, `Sync:CommandPhaseBudget`, `Sync:RateLimits:DeviceRequestsPerMinute`, `Sync:RateLimits:AccountRequestsPerMinute`, `Sync:RateLimits:AccountCommandsPerHour`, `Sync:DataTypes:<name>:MaxRecordsPerScope`, `Sync:DataTypes:<name>:MaxOwnedScopesPerAccount`, `Sync:MaxDisplayNameChangesPerDay` von 1 bis 1.000, `Sync:Membership:MaxValidInvitationsPerScope`, `Sync:Membership:MaxForeignScopesPerAccount`, `Sync:DataTypes:<name>:MaxMembersPerScope`, `Sharing:RateLimits:InvitationsPerHour`, `Sharing:RateLimits:InvitationUsesPerMinute`, `Sharing:RateLimits:OperationsPerMinute`); Längen von Feldern stehen nur im Code. Die App prüft dieselben Grenzen der Datentypen vor dem Einreihen, so entsteht kein Kommando, das der Server nie annimmt ([Schreiben](#schreiben)).
+- Die Werte sind Standards im Code, Umgebungen können sie überschreiben (`Sync:MaxRequestBytes`, `Sync:MaxCommandsPerRequest`, `Sync:CommandPhaseBudget`, `Sync:RateLimits:DeviceRequestsPerMinute`, `Sync:RateLimits:AccountRequestsPerMinute`, `Sync:RateLimits:AccountCommandsPerHour`, `Sync:DataTypes:<name>:MaxRecordsPerScope`, `Sync:DataTypes:<name>:MaxOwnedScopesPerAccount`, `Sync:MaxDisplayNameChangesPerDay` von 1 bis 1.000, `Sync:Membership:MaxValidInvitationsPerScope`, `Sync:Membership:MaxForeignScopesPerAccount`, `Sync:DataTypes:<name>:MaxMembersPerScope`, `Sharing:RateLimits:InvitationsPerHour`, `Sharing:RateLimits:InvitationUsesPerMinute`, `Sharing:RateLimits:OperationsPerMinute`, `Sync:Live:MaxConnectionsPerAccount`, `Sync:Live:ConnectionLimitRetryAfter`, `Sync:RateLimits:LiveConnectsPerDevicePerMinute`); Längen von Feldern stehen nur im Code. Die App prüft dieselben Grenzen der Datentypen vor dem Einreihen, so entsteht kein Kommando, das der Server nie annimmt ([Schreiben](#schreiben)).
 - Die Grenze je Gerät gilt je Konto und Gerät, eine geratene Geräte-ID bremst kein anderes Konto. Erneut gesendete, schon verarbeitete Kommandos zählen mit. Die Zähler gelten je Instanz der API.
 - Anfragen je Gerät und je Konto zählen in festen Fenstern von einer Minute; `Retry-After` nennt die Zeit bis zum Ende des laufenden Fensters. Kommandos je Konto fasst ein Eimer mit `Sync:RateLimits:AccountCommandsPerHour` Plätzen, den der Server laufend um ein Sechzigstel davon je Minute auffüllt, abgerundet und mindestens um eins; `Retry-After` nennt die ganzen Minuten, bis genug nachgefüllt ist.
 - Ein Gerät, das genau `Retry-After` wartet, kann noch einmal 429 bekommen, bei jeder der drei Grenzen: Bei Anfragen je Gerät und je Konto wechselt das Fenster nur in Schritten von 100 ms, oder statt der einen der beiden Grenzen greift nun die andere; bei Kommandos je Konto kann `Retry-After` bis zu einer Minute zu kurz sein, die nächste 429 nennt dann eine Minute. Das Gerät behandelt jede weitere 429 wie die erste und verliert nichts.
@@ -1028,7 +1099,9 @@ Die Tests des Backends laufen gegen ein echtes Postgres (Testcontainers) und `Ap
 
 Der geplante Aufräum-Lauf ist in den Tests über `ApiHost` standardmäßig aus: `ApiHost` setzt `Sync:Cleanup:Enabled=false`, nur der Test des Zeitplans schaltet ihn ein; diese Tests starten `SyncCleanupRunner.RunAsync` selbst über `ApiHost.Services`. Die Tests in `Murmli.Backend.Aspire.Tests` starten die echte API über den AppHost, dort ist er eingeschaltet. Mit `testCleanupContributors: true` registriert `ApiHost` zwei Beiträge aus dem Testcode: einen, der wirft, und einen, der drei entfernte Datensätze meldet, ohne Daten anzufassen; mit `cleanupContexts` einen, der den Kontext jedes Laufs in die übergebene Liste schreibt; mit `waitingCleanupContributor: true` einen, der bis zur Zeitgrenze des Laufs wartet; mit `disturbedCleanupContributor: true` einen, der mit einer Störung der Datenbank (`TimeoutException`) scheitert und den Lauf als `failed` beendet; mit `cleanupCancellation` einen, der zwei entfernte Datensätze meldet und den Lauf dann über die übergebene `CancellationTokenSource` abbricht. Nur Tests mit `waitingCleanupContributor: true` warten die Zeitgrenze ab, mit `Sync:Cleanup:LeaseDuration=00:02:00` (dem kleinsten erlaubten Wert) eine Minute in Echtzeit.
 
-`ApiHost` hebt die Rate-Limits weit über die Last der Tests an, auch die des Teilens; nur die Tests der Rate-Limits in `SyncEndpointsLimitTests` und `SharingLimitTests` und die Zählung abgewiesener Anfragen in `SyncEndpointsTelemetryTests` setzen kleine Werte. Die Basis der Einladungslinks setzt es auf `https://invite.test`. Ebenso hebt es die Änderungen des Anzeigenamens je Tag an (`Sync:MaxDisplayNameChangesPerDay=1000`), nur Tests der Grenze in `UserEndpointsTests` setzen kleine Werte. Die Rate-Limits laufen in Echtzeit und folgen nicht dem `TimeProvider`; kein Test wartet ein `Retry-After` ab, weil ein Fenster mindestens eine Minute dauert.
+`ApiHost` hebt die Rate-Limits weit über die Last der Tests an, auch die des Teilens; nur die Tests der Rate-Limits in `SyncEndpointsLimitTests` und `SharingLimitTests` und die Zählung abgewiesener Anfragen in `SyncEndpointsTelemetryTests` setzen kleine Werte. Ebenso hebt es die Live-Verbindungen je Konto (`Sync:Live:MaxConnectionsPerAccount=1000`) und den Verbindungsaufbau je Gerät (`Sync:RateLimits:LiveConnectsPerDevicePerMinute=1000000`) an; nur die Tests der Grenzen in `LiveEndpointsTests` und die Zählung in `LiveEndpointsTelemetryTests` setzen kleine Werte. Die Basis der Einladungslinks setzt es auf `https://invite.test`. Ebenso hebt es die Änderungen des Anzeigenamens je Tag an (`Sync:MaxDisplayNameChangesPerDay=1000`), nur Tests der Grenze in `UserEndpointsTests` setzen kleine Werte. Die Rate-Limits laufen in Echtzeit und folgen nicht dem `TimeProvider`; kein Test wartet ein `Retry-After` ab, weil ein Fenster mindestens eine Minute dauert.
+
+Den Live-Kanal öffnen Tests über `SyncTestDevice.OpenLiveAsync`, das einen `LiveStream` (`Murmli.Backend.Api.Tests/Infrastructure`) liefert: Er liest die Rahmen im Hintergrund und gibt Ereignisse und Kommentare einzeln heraus. Ströme, die das Herunterfahren des Hosts überdauern sollen, öffnen Tests mit `ownHttpClient: true` über einen eigenen `HttpClient`, denn der Client von `ApiHost` endet mit dem Host. Tests, die Höchstdauer oder Lebenszeichen abwarten, setzen sie auf wenige Sekunden.
 
 Als Server schreiben Tests mit `ApiHost.WriteAsServerAsync`, das `SyncServerWriter` in einem eigenen Scope auflöst.
 
@@ -1187,6 +1260,11 @@ Die Tests prüfen nur Folgendes, nie Schwellen für Dauer oder Verbrauch:
 | Zeitpunkte als ganze Unix-Millisekunden in UTC, Dauern als ganze Sekunden | Keine Zeitzonen beim Lesen, exakte Gleichheit. Verworfen: ISO-8601-Strings (Werte ohne Offset werden als Ortszeit gelesen, unterschiedliche Genauigkeit). |
 | Geräte-ID im Header `Murmli-Device-Id` | Die Grenze je Gerät greift, bevor der Body gelesen wird, und das `GET` des Live-Kanals ([#125](https://github.com/Murmli/MurmliV2/issues/125)) nutzt denselben Header. Verworfen: Feld im Body. |
 | Meldung an die betroffenen Konten per `pg_notify` in der Transaktion der Einheit, mit Konto-IDs | Postgres stellt sie nur nach dem Commit zu, und die Einheit kennt die betroffenen Konten unter ihrer Sperre, auch die, deren Einträge sie gerade beendet. Verworfen: Melden nach dem Commit durch den Aufrufer (ginge bei einem Abbruch zwischen Commit und Meldung verloren), die Bereichs-ID statt der Konten (jede mithörende Instanz müsste die Mitglieder lesen, entfernte fände sie nicht mehr). |
+| Live-Kanal als Server-Sent Events über `GET /v1/sync/live` | Der Kanal trägt nur Anstöße vom Server zum Gerät, dafür genügt ein einfacher HTTP-Strom durch dieselbe Pipeline mit Anmeldung, Versionierung und Problem Details. Verworfen: WebSocket (Rückkanal unnötig, eigene Behandlung von Anmeldung und Fehlern), SignalR (eigenes Protokoll und Client in der App, Backplane für mehrere Instanzen). Der Pfad liegt unter `/v1/sync`, weil der Kanal Teil des Abgleichs ist. |
+| Eigenes `IResult` statt `TypedResults.ServerSentEvents` | Dessen `SseFormatter` schreibt keine Kommentarzeilen, das Lebenszeichen soll aber kein Ereignis sein, das Parser an die App weiterreichen. |
+| Bei erreichter Zahl je Konto die neue Verbindung abweisen, nie eine bestehende verdrängen | Zwei Geräte über der Grenze verdrängten sich sonst gegenseitig im Kreis. Ein Gerät, das sich neu verbindet, ersetzt nur seine eigene alte Verbindung. Abgewiesen als 429 `rate-limited` mit `Retry-After`, weil das Gerät nach dem Vertrag ([Verhalten der App](#verhalten-der-app)) ohnehin `Retry-After` abwartet; ein eigener Problemtyp brächte der App kein anderes Verhalten. |
+| Token nur beim Verbinden prüfen, Höchstdauer mit Streuung unter 30 Minuten | Ein abgelaufenes oder gelöschtes Konto hält die Verbindung höchstens bis zur Höchstdauer, ohne dass der Strom das Token erneut lesen muss. Die Streuung verteilt das Wiederverbinden vieler Geräte, die gleichzeitig verbunden haben. Unter 30 Minuten, weil ein einzelner Bericht für gestreamte Antworten in Container Apps eine Grenze von 30 Minuten nennt. |
+| Ende einer ersetzten Verbindung erst nach der Sperre der Registry signalisieren | Unter der Sperre liefe sonst Code des alten Stroms, und ein langsamer Strom hielte das Verbinden aller Konten der Instanz auf. |
 | Rahmen der Anfrage tolerant, Kommandos streng | Ein Rollback der API darf neuere Apps nicht abweisen, deshalb ignoriert der Server unbekannte Felder im Rahmen. Unbekannte Felder eines Kommandos machen nur dieses ungültig, wie [#122](https://github.com/Murmli/MurmliV2/issues/122) es verlangt. Verworfen: überall ignorieren (widerspricht [#122](https://github.com/Murmli/MurmliV2/issues/122)), überall streng samt strengem Lesen des ganzen Bodys (ein einziges fehlerhaftes Kommando würde zur 400 der ganzen Anfrage, die die App endlos wiederholt). |
 | Problemtypen als Tag-URI `tag:murmli.de,2026:<code>` in `type` | `type` ist nach RFC 9457 die eigentliche Kennung, Tag-URIs sind für Kennungen gedacht, die sich nicht abrufen lassen. Verworfen: nur der Statuscode (Zwischenstationen und das Framework liefern dieselben), eine Erweiterung `code`, `urn:`- oder `https:`-URIs. |
 | Token binär mit fester Breite, base64url | Einfach zu prüfen, deterministisch. Verworfen: JSON-Map (größer, keine feste Reihenfolge), Versionen als LEB128 (etwas kleiner, mehr Parsen). |

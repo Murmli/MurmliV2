@@ -5,6 +5,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Murmli.Backend.Api.Database;
+using Murmli.Backend.Api.Live;
 using Murmli.Backend.Api.Products;
 using Murmli.Backend.Api.Sharing;
 using Murmli.Backend.Api.Sync;
@@ -214,6 +215,16 @@ public static class WebApplicationExtensions
                 "Processes the device's waiting commands and returns the changes since its token. The contract, the fields per data type and the problem types are described in docs/sync.md."
             )
             .WithMetadata(new RequestSizeLimitAttribute(syncOptions.MaxRequestBytes));
+        version1
+            .MapGet("/sync/live", LiveEndpoints.Connect)
+            .Produces<string>(StatusCodes.Status200OK, "text/event-stream")
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .WithDescription(
+                "Opens the live connection of a device as a stream of server-sent events that nudge the device to sync. The events, the limits and the problem types are described in docs/sync.md."
+            )
+            .DisableHttpMetrics();
 
         if (application.Configuration.GetValue<bool>("OpenApi:Enabled"))
         {

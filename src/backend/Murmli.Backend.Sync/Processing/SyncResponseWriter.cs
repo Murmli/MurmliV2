@@ -125,6 +125,8 @@ internal sealed class SyncResponseWriter : IDisposable
         Json.WriteNumber("pollIntervalSeconds", options.PollIntervalSeconds);
         Json.WriteNumber("maxCommandsPerRequest", options.MaxCommandsPerRequest);
         Json.WriteNumber("maxRequestBytes", options.MaxRequestBytes);
+        Json.WriteNumber("liveHeartbeatSeconds", options.Live.HeartbeatSeconds);
+        Json.WriteNumber("liveReconnectWindowSeconds", options.Live.UnannouncedReconnectWindowSeconds);
         Json.WriteEndObject();
         Json.WriteEndObject();
         var uncompressedLength = Json.BytesCommitted + Json.BytesPending;

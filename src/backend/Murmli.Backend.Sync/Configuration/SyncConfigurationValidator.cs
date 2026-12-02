@@ -11,6 +11,8 @@ namespace Murmli.Backend.Sync.Configuration;
 internal sealed class SyncConfigurationValidator(IEnumerable<SyncDataType> dataTypes, IServiceScopeFactory scopeFactory)
     : IValidateOptions<SyncOptions>
 {
+    private static readonly TimeSpan MaximumLiveDuration = TimeSpan.FromMinutes(29);
+
     public ValidateOptionsResult Validate(string? name, SyncOptions options)
     {
         using var scope = scopeFactory.CreateScope();
@@ -94,6 +96,13 @@ internal sealed class SyncConfigurationValidator(IEnumerable<SyncDataType> dataT
         {
             errors.Add(
                 $"{SyncOptions.SectionName}:RateLimits:AccountCommandsPerHour must be at least {SyncOptions.SectionName}:MaxCommandsPerRequest."
+            );
+        }
+
+        if (options.Live.MaxDuration + options.Live.MaxDurationSpread > MaximumLiveDuration)
+        {
+            errors.Add(
+                $"{SyncOptions.SectionName}:Live:MaxDuration plus {SyncOptions.SectionName}:Live:MaxDurationSpread must be at most {MaximumLiveDuration}."
             );
         }
 

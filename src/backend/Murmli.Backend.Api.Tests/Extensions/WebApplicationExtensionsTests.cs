@@ -165,6 +165,26 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
     }
 
     [Fact]
+    public async Task UseApi_OpenApiEnabled_DescribesLiveEndpoint()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString, OpenApiEnabled);
+
+        using var document = await ReadDocumentAsync(api);
+
+        var live = document.RootElement.GetProperty("paths").GetProperty("/v1/sync/live").GetProperty("get");
+        Assert.Contains("docs/sync.md", live.GetProperty("description").GetString());
+        Assert.Contains(
+            live.GetProperty("parameters").EnumerateArray(),
+            parameter => parameter.GetProperty("in").GetString() == "header" && parameter.GetProperty("name").GetString() == "Murmli-Device-Id"
+        );
+        Assert.Equal(
+            new[] { "200", "400", "410", "429" },
+            live.GetProperty("responses").EnumerateObject().Select(response => response.Name).Order(StringComparer.Ordinal)
+        );
+        Assert.True(live.GetProperty("responses").GetProperty("200").GetProperty("content").TryGetProperty("text/event-stream", out _));
+    }
+
+    [Fact]
     public async Task UseApi_OpenApiEnabled_DescribesNumbersWithoutStrings()
     {
         await using var api = await ApiHost.StartAsync(connectionString, OpenApiEnabled);

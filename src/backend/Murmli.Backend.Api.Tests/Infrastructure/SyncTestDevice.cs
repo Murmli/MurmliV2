@@ -182,6 +182,12 @@ internal sealed class SyncTestDevice
         return await api.HttpClient.SendAsync(request, TestContext.Current.CancellationToken);
     }
 
+    public Task<LiveStream> OpenLiveAsync(bool ownHttpClient = false, string? acceptEncoding = null) =>
+        LiveStream.OpenAsync(api.HttpClient, AuthUserId, DeviceId, ownHttpClient, acceptEncoding);
+
+    public Task<HttpResponseMessage> SendLiveAsync(string? deviceIdHeader) =>
+        LiveStream.SendAsync(api.HttpClient, TestTokens.Create(AuthUserId), deviceIdHeader);
+
     public async Task<HttpResponseMessage> SendAuthorizedAsync(HttpMethod method, string path)
     {
         using var request = new HttpRequestMessage(method, path);
