@@ -1,21 +1,14 @@
 import 'package:app/app/ui_kit/components/status_message.dart';
-import 'package:app/app/ui_kit/foundations/app_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-Future<void> _pump(WidgetTester tester, StatusMessage message) =>
-    tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.light,
-        home: Scaffold(body: message),
-      ),
-    );
+import '../../../helpers/pump_component.dart';
 
 void main() {
   group('StatusMessage', () {
     testWidgets('tapping the action calls onAction', (tester) async {
       var actionCalls = 0;
-      await _pump(
+      await pumpComponent(
         tester,
         StatusMessage(
           icon: Icons.shopping_cart,
@@ -31,7 +24,7 @@ void main() {
     });
 
     testWidgets('without an action no button is shown', (tester) async {
-      await _pump(
+      await pumpComponent(
         tester,
         const StatusMessage(
           icon: Icons.shopping_cart,
