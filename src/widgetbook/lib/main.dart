@@ -28,6 +28,15 @@ class WidgetbookApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       home: Material(child: child),
     ),
-    addons: [buildCatalogThemeAddon(), AppLocaleAddon(translations)],
+    addons: [
+      ViewportAddon(const [
+        IosViewports.iPhone13,
+        AndroidViewports.samsungGalaxyS20,
+        IosViewports.iPhoneSE,
+        Viewports.none,
+      ]),
+      buildCatalogThemeAddon(),
+      AppLocaleAddon(translations),
+    ],
   );
 }
