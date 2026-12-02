@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../ui_kit/components/dialog_frame.dart';
-import 'slide_to_confirm.dart';
+import '../../ui_kit/components/slide_to_confirm.dart';
 
 Future<bool> showSlideToConfirmDialog(
   BuildContext context, {

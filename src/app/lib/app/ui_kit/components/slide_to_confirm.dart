@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../ui_kit/foundations/app_motion.dart';
-import '../../ui_kit/foundations/app_spacing.dart';
+import '../foundations/app_motion.dart';
+import '../foundations/app_spacing.dart';
 
 class SlideToConfirm extends StatefulWidget {
   const SlideToConfirm({
