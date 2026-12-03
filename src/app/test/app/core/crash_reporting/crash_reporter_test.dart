@@ -92,7 +92,11 @@ void main() {
 List<String> _filesIn(Directory directory) => directory
     .listSync(recursive: true)
     .whereType<File>()
-    .map((file) => file.path.substring(directory.path.length + 1))
+    .map(
+      (file) => file.path
+          .substring(directory.path.length + 1)
+          .replaceAll(Platform.pathSeparator, '/'),
+    )
     .toList();
 
 class _FakePathProviderPlatform extends PathProviderPlatform {
