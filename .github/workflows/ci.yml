@@ -37,6 +37,8 @@ jobs:
 
   build-widgetbook:
     uses: ./.github/workflows/build-widgetbook.yml
+    with:
+      publish: ${{ github.event_name == 'push' }}
 
   vulnerability-scan:
     uses: ./.github/workflows/vulnerability-scan.yml
@@ -66,3 +68,12 @@ jobs:
       APPLE_APP_STORE_CONNECT_KEY_ID: ${{ secrets.APPLE_APP_STORE_CONNECT_KEY_ID }}
       APPLE_APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APPLE_APP_STORE_CONNECT_ISSUER_ID }}
       GOOGLE_PLAY_SERVICE_ACCOUNT_KEY: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_KEY }}
+
+  deploy-widgetbook:
+    needs: [lint, test, build-app, build-widgetbook, vulnerability-scan]
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/deploy-widgetbook.yml
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
