@@ -1,6 +1,6 @@
 # CI
 
-Auslieferung von `main`: `deploy-backend.yml` ([azure.md](azure.md)), parallel `deliver-app.yml` nach TestFlight ([apple.md](apple.md#upload-nach-testflight)) und Google Play ([google-play.md](google-play.md#upload-nach-google-play)).
+Auslieferung von `main`: `deploy-backend.yml` ([azure.md](azure.md)), parallel `deliver-app.yml` nach TestFlight ([apple.md](apple.md#upload-nach-testflight)) und Google Play ([google-play.md](google-play.md#upload-nach-google-play)) sowie `deploy-widgetbook.yml` auf GitHub Pages ([Widgetbook](#widgetbook)).
 
 Lokale Checks (Befehle in [AGENTS.md](../AGENTS.md#ci)):
 
@@ -22,8 +22,9 @@ Lasttests laufen nie in der CI ([#137](https://github.com/Murmli/MurmliV2/issues
 
 - `.github/actions/setup-widgetbook` ruft `setup-app` auf (Flutter aus `src/app/.fvmrc`, `pub get --enforce-lockfile` und build_runner der App), danach `pub get --enforce-lockfile` und build_runner in `src/widgetbook` ([app.md](app.md#widgetbook)).
 - Jobs `Widgetbook` in `lint.yml` (Lockfile-Prüfung `tool/check_lockfiles.dart`, Format, Analyze), `test.yml` (`flutter test`) und `vulnerability-scan.yml` (OSV-Scanner über `src/widgetbook`).
-- `build-widgetbook.yml` baut das Widgetbook als Release-Web-App mit dem Base-Href der späteren Pages-Adresse (aus dem Repository-Namen), ohne Flavor und ohne Artifact. `deploy-backend` und `deliver-app` warten in `ci.yml` auf den Job.
-- Entschieden, noch nicht gebaut: Veröffentlichung des Widgetbooks auf GitHub Pages ([#210](https://github.com/Murmli/MurmliV2/issues/210)); entfällt mit dem Deploy-Workflow.
+- `build-widgetbook.yml` baut das Widgetbook als Release-Web-App mit dem Base-Href der Pages-Adresse (aus dem Repository-Namen), ohne Flavor. Nur mit dem Input `publish`, den `ci.yml` nur bei Push auf `main` setzt, lädt der Job `Web` danach `src/widgetbook/build/web` per `actions/upload-pages-artifact` als Artifact `github-pages` hoch; Pull Requests veröffentlichen nichts. Das Artifact bleibt nach dem Standard der Action einen Tag erhalten: Ein späteres „Re-run failed jobs“ des Deploys scheitert dann, und erst der nächste Push auf `main` veröffentlicht wieder. `deploy-backend`, `deliver-app` und `deploy-widgetbook` warten in `ci.yml` auf den Job.
+- `deploy-widgetbook.yml` veröffentlicht dieses Artifact im Job `Pages` per `actions/deploy-pages` in die Umgebung `github-pages`, deren `url` die `page_url` des Deploys ist (https://murmli.github.io/MurmliV2/); der Job hat keinen Checkout und der Workflow keinen eigenen Auslöser. Die feste Gruppe `pages` des Jobs mit `cancel-in-progress: false` lässt einen laufenden Deploy zu Ende laufen, ein wartender wird vom nächsten wartenden ersetzt: Bei drei oder mehr schnellen Pushes fällt ein mittlerer Deploy als abgebrochen aus, online kommt der neueste. Sonst serialisiert nichts die Läufe auf `main`, denn die Gruppe von `ci.yml` enthält bei Push die `run_id` und ist je Lauf eigen. Ein älterer Lauf, der seinen Deploy erst nach einem neueren erreicht, oder ein von Hand wiederholter älterer Lauf veröffentlicht deshalb seinen älteren Stand, bis der nächste Push auf `main` ihn ersetzt. Pages mit der Quelle „GitHub Actions“ und die Beschränkung der Umgebung `github-pages` auf `main` richtet nur ein Mensch ein; fehlen sie, scheitert der Deploy.
+- Die Seite trägt `<meta name="robots" content="noindex">` in `src/widgetbook/web/index.html` ([Entscheidungen](#entscheidungen)).
 
 ## Entscheidungen
 
@@ -34,6 +35,14 @@ Lasttests laufen nie in der CI ([#137](https://github.com/Murmli/MurmliV2/issues
 | Gruppe `deploy-dev` am Job, ohne Cancel | Ein Abbruch bräche laufende ARM-Deployments ab. |
 | Keine Gruppe am aufrufenden `deploy-backend`-Job | Sonst wartet der Deploy auf eine Sperre, die sein eigener Caller hält. |
 | Gruppe `google-play-upload` am Android-Job von `deliver-app.yml`, ohne Cancel | Gleichzeitige Uploads nach Google Play scheitern gegenseitig ([google-play.md](google-play.md#entscheidungen)). |
+| Gruppe `pages` am Job `Pages` von `deploy-widgetbook.yml`, ohne Cancel | Ein Abbruch ließe einen halb veröffentlichten Stand stehen. Ein wartender Deploy wird vom nächsten wartenden ersetzt, online kommt so der neueste Stand. |
+| Keine Gruppe am aufrufenden `deploy-widgetbook`-Job | Sonst wartet der Deploy auf eine Sperre, die sein eigener Caller hält. |
+| Pages-Artifact nur mit dem Input `publish`, kein zweiter Build zum Veröffentlichen | Online steht genau der Build, den der Lauf geprüft hat. Verworfen: ein Deploy-Workflow, der selbst neu baut. |
+| Kein `workflow_dispatch` am Deploy-Workflow | Ein zweiter Weg zum Deploy bräuchte einen eigenen Build. Neu veröffentlicht der nächste Push, nach einem gescheiterten Deploy ein „Re-run failed jobs“ durch einen Menschen. |
+| Pages-Deploy ohne Schalter und ohne `continue-on-error` | Ein gescheiterter Deploy, etwa ohne aktivierte Pages, soll den Lauf rot machen wie Upload-Fehler. Backend-Deploy und Auslieferung hängen nicht von ihm ab. |
+| `deploy-widgetbook` wartet auf alle fünf Checks und läuft bei jedem Push auf `main` | Online steht nur ein Stand, der komplett grün war, wie bei `deploy-backend` und `deliver-app`. Verworfen: nur `build-widgetbook` abwarten (ein roter Stand könnte online gehen) und eine Pfad-Erkennung (eine zusätzliche Action für wenig Ersparnis). |
+| Kein `actions/configure-pages` | Der Base-Href kommt schon aus dem Repository-Namen; Upload und Deploy brauchen die Action nicht. |
+| `noindex` als Meta-Tag statt `robots.txt` | Das Widgetbook ist ein Werkzeug fürs Team, kein Produktauftritt. Eine `robots.txt` liest eine Suchmaschine nur an der Wurzel der Domain, bei einer Projektseite also nie. |
 | Backend-Formatierung nur mit `dotnet format` (ohne `.editorconfig`) | Verworfen (2026-11-14): CSharpier bricht Argumente nur nach Zeilenbreite um und widerspricht dem vollen `dotnet format`. ReSharper `jb cleanupcode` erzwingt ein Argument pro Zeile, verlängert den Code aber stark, ist 190 MB groß, proprietär und ohne Prüfmodus. `dotnet format` kann Argumentlisten weder umbrechen noch prüfen. |
 | `setup-widgetbook` ruft `setup-app` auf, statt es zu erweitern | Jeder App-Job löste sonst ein zweites Paket auf. |
 | Der Repository-Name erreicht den Build-Schritt des Widgetbooks nur über `env` | So steht kein Ausdruck im `run`-Text. |
