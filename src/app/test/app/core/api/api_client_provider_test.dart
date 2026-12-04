@@ -1,16 +1,15 @@
 import 'dart:io';
 
-import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:talker/talker.dart';
-
 import 'package:app/app/core/api/api_client_provider.dart';
 import 'package:app/app/core/api/failed_api_request_trace_id_provider.dart';
 import 'package:app/app/core/flavor/app_endpoints.dart';
 import 'package:app/app/core/flavor/flavor.dart';
 import 'package:app/app/core/logging/talker_provider.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:talker/talker.dart';
 
 import '../../../helpers/authentication.dart';
 import '../../../helpers/http_client_adapter.dart';

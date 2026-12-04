@@ -1,0 +1,10 @@
+targets:
+  $default:
+    builders:
+      widgetbook_generator:telemetry:
+        enabled: false
+      widgetbook_generator:addons_configs_builder:
+        enabled: false
+      widgetbook_generator:use_case_builder:
+        generate_for:
+          - lib/use_cases/**

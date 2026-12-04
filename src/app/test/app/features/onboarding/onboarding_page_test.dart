@@ -1,11 +1,5 @@
 import 'dart:async';
 
-import 'package:dio/dio.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:google_sign_in_platform_interface/google_sign_in_platform_interface.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:sign_in_with_apple/sign_in_with_apple.dart';
-
 import 'package:app/app/core/crash_reporting/crash_reporter_provider.dart';
 import 'package:app/app/core/flavor/flavor.dart';
 import 'package:app/app/core/storage/preference_keys.dart';
@@ -13,6 +7,11 @@ import 'package:app/app/features/home/home_page.dart';
 import 'package:app/app/features/onboarding/onboarding_page.dart';
 import 'package:app/app/features/settings/settings_page.dart';
 import 'package:app/i18n/strings.g.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:google_sign_in_platform_interface/google_sign_in_platform_interface.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 import '../../../helpers/authentication.dart';
 import '../../../helpers/crash_reporter.dart';

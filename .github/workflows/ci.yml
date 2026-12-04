@@ -35,11 +35,16 @@ jobs:
       ANDROID_UPLOAD_KEYSTORE: ${{ secrets.ANDROID_UPLOAD_KEYSTORE }}
       ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
 
+  build-widgetbook:
+    uses: ./.github/workflows/build-widgetbook.yml
+    with:
+      publish: ${{ github.event_name == 'push' }}
+
   vulnerability-scan:
     uses: ./.github/workflows/vulnerability-scan.yml
 
   deploy-backend:
-    needs: [lint, test, build-app, vulnerability-scan]
+    needs: [lint, test, build-app, build-widgetbook, vulnerability-scan]
     if: github.event_name == 'push'
     uses: ./.github/workflows/deploy-backend.yml
     permissions:
@@ -53,7 +58,7 @@ jobs:
       AUTH_SERVICE_KEY: ${{ secrets.AUTH_SERVICE_KEY }}
 
   deliver-app:
-    needs: [lint, test, build-app, vulnerability-scan]
+    needs: [lint, test, build-app, build-widgetbook, vulnerability-scan]
     if: github.event_name == 'push'
     uses: ./.github/workflows/deliver-app.yml
     with:
@@ -63,3 +68,12 @@ jobs:
       APPLE_APP_STORE_CONNECT_KEY_ID: ${{ secrets.APPLE_APP_STORE_CONNECT_KEY_ID }}
       APPLE_APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APPLE_APP_STORE_CONNECT_ISSUER_ID }}
       GOOGLE_PLAY_SERVICE_ACCOUNT_KEY: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_KEY }}
+
+  deploy-widgetbook:
+    needs: [lint, test, build-app, build-widgetbook, vulnerability-scan]
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/deploy-widgetbook.yml
+    permissions:
+      contents: read
+      pages: write
+      id-token: write

@@ -1,9 +1,8 @@
+import 'package:app/app/core/api/api_client_provider.dart';
+import 'package:app/app/core/crash_reporting/crash_reporting_options.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
-
-import 'package:app/app/core/api/api_client_provider.dart';
-import 'package:app/app/core/crash_reporting/crash_reporting_options.dart';
 
 import '../../../helpers/authentication.dart';
 import '../../../helpers/http_client_adapter.dart';

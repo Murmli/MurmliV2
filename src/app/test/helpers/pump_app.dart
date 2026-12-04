@@ -1,10 +1,3 @@
-import 'package:clock/clock.dart';
-import 'package:dio/dio.dart';
-import 'package:drift/drift.dart' show Value;
-import 'package:flutter_test/flutter_test.dart';
-import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:material_ui/material_ui.dart';
-
 import 'package:app/app/app.dart';
 import 'package:app/app/core/authentication/account.dart';
 import 'package:app/app/core/authentication/signed_in_account_provider.dart';
@@ -14,20 +7,23 @@ import 'package:app/app/core/flavor/flavor.dart';
 import 'package:app/app/core/storage/preference_keys.dart';
 import 'package:app/app/features/settings/providers/app_language_provider.dart';
 import 'package:app/i18n/strings.g.dart';
+import 'package:clock/clock.dart';
+import 'package:dio/dio.dart';
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'authentication.dart';
 import 'preferences.dart';
 import 'provider_container.dart';
-import 'shopping_list.dart';
 
 Future<ProviderContainer> pumpApp(
   WidgetTester tester, {
   Map<String, Object> storedPreferences = const {},
   Flavor? flavor,
-  bool? debugBuild,
   Account? signedInAccount,
   bool firstSyncCompleted = true,
-  TestShoppingList? shoppingList = const TestShoppingList(),
   Clock? clock,
   Future<ResponseBody> Function(RequestOptions request) respondFromAuth =
       respondAsAuth,
@@ -41,7 +37,6 @@ Future<ProviderContainer> pumpApp(
       ...storedPreferences,
     }),
     flavor: flavor,
-    debugBuild: debugBuild,
     clock: clock,
     secureStorage: {
       if (signedInAccount != null) ...storedSession(signedInAccount.id),
@@ -51,12 +46,7 @@ Future<ProviderContainer> pumpApp(
   if (signedInAccount != null) {
     recordAuthenticationRequests(container, respondFromAuth: respondFromAuth);
     if (firstSyncCompleted) {
-      await completeFirstSync(
-        tester,
-        container,
-        signedInAccount,
-        shoppingList: shoppingList,
-      );
+      await completeFirstSync(tester, container, signedInAccount);
     }
   }
   await container.read(signedInAccountProvider.notifier).restore();
@@ -73,14 +63,13 @@ Future<ProviderContainer> pumpApp(
 }
 
 /// Stores the state after the first completed sync of [account] with its
-/// personal scope and the [shoppingList] it brought, so the sync core accepts writes without a round
-/// against a server.
+/// personal scope, so the sync core accepts writes without a round against a
+/// server.
 Future<void> completeFirstSync(
   WidgetTester tester,
   ProviderContainer container,
-  Account account, {
-  TestShoppingList? shoppingList,
-}) => tester.runAsync(() {
+  Account account,
+) => tester.runAsync(() {
   final database = container.read(appDatabaseProvider);
   // One transaction like the first sync: a second write in the same runAsync
   // would wait for the queries it triggers in the fake zone.
@@ -99,8 +88,5 @@ Future<void> completeFirstSync(
         .insert(
           SyncScopesCompanion.insert(scopeId: 'personal', kind: 'personal'),
         );
-    if (shoppingList != null) {
-      await storeShoppingList(database, shoppingList);
-    }
   });
 });

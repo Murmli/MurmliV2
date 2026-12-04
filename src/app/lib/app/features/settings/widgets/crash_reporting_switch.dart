@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../i18n/strings.g.dart';
 import '../../../core/crash_reporting/crash_reporting_provider.dart';
-import '../../../core/widgets/icon_tile.dart';
+import '../../../ui_kit/components/switch_entry.dart';
 import '../providers/account_settings_sync_provider.dart';
 
 class CrashReportingSwitch extends ConsumerWidget {
@@ -14,10 +14,10 @@ class CrashReportingSwitch extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final translations = context.t.settings.crashReporting;
-    return SwitchListTile(
-      secondary: const IconTile(icon: Icons.bug_report_outlined),
-      title: Text(translations.send),
-      subtitle: Text(translations.description),
+    return SwitchEntry(
+      icon: Icons.bug_report_outlined,
+      title: translations.send,
+      subtitle: translations.description,
       value: ref.watch(crashReportingProvider),
       onChanged: (isEnabled) => unawaited(
         ref

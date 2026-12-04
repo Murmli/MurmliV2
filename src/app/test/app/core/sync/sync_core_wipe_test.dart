@@ -1,18 +1,14 @@
+import 'package:app/app/core/authentication/signed_in_account_provider.dart';
+import 'package:app/app/core/database/app_database.dart';
+import 'package:app/app/core/sync/sync_core.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-import 'package:app/app/core/authentication/signed_in_account_provider.dart';
-import 'package:app/app/core/database/app_database.dart';
-import 'package:app/app/core/sync/sync_core.dart';
-import 'package:app/app/features/shopping_list/models/market_category.dart';
-import 'package:app/app/features/shopping_list/providers/shopping_list_repository.dart';
-
 import '../../../helpers/authentication.dart';
 import '../../../helpers/preferences.dart';
 import '../../../helpers/provider_container.dart';
-import '../../../helpers/shopping_list.dart';
 
 void main() {
   late AppDatabase database;
@@ -40,19 +36,6 @@ void main() {
     expect((state.accountId, state.deviceId, state.token), (null, null, null));
   }
 
-  Future<void> storeListWithRecipeItem() => storeShoppingList(
-    database,
-    const TestShoppingList(
-      items: [
-        TestShoppingListItem(
-          'Paprika',
-          MarketCategory.vegetables,
-          recipeShares: [(goulash, 3)],
-        ),
-      ],
-    ),
-  );
-
   Future<void> insertSyncRows() async {
     await database
         .into(database.syncCommands)
@@ -61,7 +44,7 @@ void main() {
             id: 'command',
             kind: 'upsert',
             scopeId: 'scope',
-            dataType: 'shoppingListItem',
+            dataType: 'accountSettings',
             recordId: 'record',
             time: 1,
           ),
@@ -76,17 +59,7 @@ void main() {
         );
     await database
         .into(database.syncScopes)
-        .insert(
-          SyncScopesCompanion.insert(scopeId: 'scope', kind: 'shoppingList'),
-        );
-    await database
-        .into(database.shoppingCategoryOrders)
-        .insert(
-          ShoppingCategoryOrdersCompanion.insert(
-            scopeId: 'personal',
-            categories: [MarketCategory.frozen.key],
-          ),
-        );
+        .insert(SyncScopesCompanion.insert(scopeId: 'scope', kind: 'personal'));
     await database
         .into(database.accountSettings)
         .insert(
@@ -127,36 +100,21 @@ void main() {
   });
 
   group('SyncCore wipe', () {
-    test(
-      'sign-out empties all tables and the next sign-in creates no list',
-      () async {
-        final container = await startApp();
-        await signIn(container);
-        await pumpEventQueue();
-        await storeListWithRecipeItem();
-        await insertSyncRows();
+    test('sign-out empties all tables', () async {
+      final container = await startApp();
+      await signIn(container);
+      await pumpEventQueue();
+      await insertSyncRows();
 
-        await container.read(signedInAccountProvider.notifier).signOut();
-        await pumpEventQueue();
-        await expectAllLocalDataWiped();
-        await signIn(container);
-        await pumpEventQueue();
-
-        expect(
-          await container
-              .read(shoppingListRepositoryProvider)
-              .watchLists()
-              .first,
-          isEmpty,
-        );
-      },
-    );
+      await container.read(signedInAccountProvider.notifier).signOut();
+      await pumpEventQueue();
+      await expectAllLocalDataWiped();
+    });
 
     test('start without sign-in empties all tables', () async {
       final previousSession = await startApp();
       await signIn(previousSession);
       await pumpEventQueue();
-      await storeListWithRecipeItem();
       await insertSyncRows();
       previousSession.dispose();
       expect((await rowCountsByTable()).values, everyElement(isPositive));

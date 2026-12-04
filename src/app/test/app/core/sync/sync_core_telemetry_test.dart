@@ -1,10 +1,9 @@
 import 'dart:io';
 
-import 'package:flutter_test/flutter_test.dart';
-import 'package:talker/talker.dart';
-
 import 'package:app/app/core/logging/talker_provider.dart';
 import 'package:app/app/core/sync/sync_round_outcome.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:talker/talker.dart';
 
 import '../../../helpers/authentication.dart';
 import '../../../helpers/http_client_adapter.dart';

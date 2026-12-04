@@ -1,0 +1,33 @@
+name: Build widgetbook
+
+on:
+  workflow_call:
+    inputs:
+      publish:
+        description: Keep the web build as the Pages artifact github-pages for deploy-widgetbook.yml.
+        type: boolean
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    name: Web
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/widgetbook
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-widgetbook
+      - name: Build web app
+        env:
+          REPOSITORY: ${{ github.event.repository.name }}
+        # The base href matches the GitHub Pages address of the repository.
+        run: flutter build web --release --base-href "/$REPOSITORY/"
+      - name: Keep web build for deployment
+        if: inputs.publish
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: src/widgetbook/build/web

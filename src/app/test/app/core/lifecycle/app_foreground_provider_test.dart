@@ -1,8 +1,7 @@
+import 'package:app/app/core/lifecycle/app_foreground_provider.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-
-import 'package:app/app/core/lifecycle/app_foreground_provider.dart';
 
 import '../../../helpers/lifecycle.dart';
 

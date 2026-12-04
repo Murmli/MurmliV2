@@ -1,0 +1,11 @@
+include: ../app/analysis_options.yaml
+
+analyzer:
+  exclude:
+    - build/**
+    - web/**
+    - "**/*.g.dart"
+
+linter:
+  rules:
+    - directives_ordering

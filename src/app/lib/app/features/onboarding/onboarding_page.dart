@@ -2,8 +2,8 @@ import 'package:auto_route/auto_route.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../i18n/strings.g.dart';
-import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_spacing.dart';
+import '../../ui_kit/foundations/app_colors.dart';
+import '../../ui_kit/foundations/app_spacing.dart';
 import '../settings/widgets/crash_reporting_switch.dart';
 import 'widgets/brand.dart';
 import 'widgets/feature_card.dart';

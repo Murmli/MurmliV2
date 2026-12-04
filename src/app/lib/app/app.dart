@@ -8,11 +8,11 @@ import '../i18n/strings.g.dart';
 import 'core/authentication/signed_in_account_provider.dart';
 import 'core/router/app_router.dart';
 import 'core/router/app_router_provider.dart';
-import 'core/theme/app_theme.dart';
 import 'core/widgets/api_error_dialog_listener.dart';
 import 'core/widgets/flavor_banner.dart';
 import 'features/settings/providers/theme_mode_provider.dart';
 import 'features/settings/widgets/apple_disconnect_notice_listener.dart';
+import 'ui_kit/foundations/app_theme.dart';
 
 class MurmliApp extends HookConsumerWidget {
   const MurmliApp({super.key});

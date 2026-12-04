@@ -31,27 +31,30 @@ void main() {
     expect(foreignKeys.read<int>('foreign_keys'), 1);
   });
 
-  test('an upgrade from version 2 discards the sync token and increases the '
-      'generation', () async {
-    final schema = await verifier.schemaAt(2);
-    schema.rawDatabase.execute(
-      'INSERT INTO sync_states (id, token, local_state_generation) '
-      "VALUES (1, 'token', 3)",
-    );
-    final database = AppDatabase(schema.newConnection());
-    addTearDown(database.close);
+  for (final version in [2, 5]) {
+    test('an upgrade from version $version discards the sync token and '
+        'increases the generation', () async {
+      final schema = await verifier.schemaAt(version);
+      schema.rawDatabase.execute(
+        'INSERT INTO sync_states (id, token, local_state_generation) '
+        "VALUES (1, 'token', 3)",
+      );
+      final database = AppDatabase(schema.newConnection());
+      addTearDown(database.close);
 
-    await verifier.migrateAndValidate(database, database.schemaVersion);
+      await verifier.migrateAndValidate(database, database.schemaVersion);
 
-    final state = await database.select(database.syncStates).getSingle();
-    expect((state.token, state.localStateGeneration), (null, 4));
-  });
+      final state = await database.select(database.syncStates).getSingle();
+      expect((state.token, state.localStateGeneration), (null, 4));
+    });
+  }
 
   test('a downgrade recreates all tables empty', () async {
     final schema = await verifier.schemaAt(GeneratedHelper.versions.last);
     schema.rawDatabase
       ..execute(
-        "INSERT INTO shopping_lists (id, name) VALUES ('list', 'Groceries')",
+        'INSERT INTO account_settings (scope_id, language) '
+        "VALUES ('personal', 'german')",
       )
       ..execute(
         'INSERT INTO sync_states (id, token, local_state_generation) '
@@ -68,7 +71,7 @@ void main() {
       options: const ValidationOptions(validateDropped: true),
     );
 
-    expect(await database.select(database.shoppingLists).get(), isEmpty);
+    expect(await database.select(database.accountSettings).get(), isEmpty);
     expect(await database.select(database.syncStates).get(), isEmpty);
   });
 }

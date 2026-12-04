@@ -4,11 +4,11 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../i18n/strings.g.dart';
+import '../../../ui_kit/components/list_entry.dart';
+import '../../../ui_kit/components/section_card.dart';
 import '../app_language.dart';
 import '../providers/account_settings_sync_provider.dart';
 import '../providers/app_language_provider.dart';
-import 'settings_row.dart';
-import 'settings_section.dart';
 
 class LanguageSection extends ConsumerWidget {
   const LanguageSection({super.key});
@@ -17,16 +17,16 @@ class LanguageSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final translations = context.t.settings.language;
     final selectedLanguage = ref.watch(selectedAppLanguageProvider);
-    return SettingsSection(
+    return SectionCard(
       title: translations.section,
       children: [
         for (final language in AppLanguage.values)
-          SettingsRow(
+          ListEntry(
             icon: switch (language) {
               AppLanguage.system => Icons.smartphone_outlined,
               AppLanguage.german || AppLanguage.english => Icons.translate,
             },
-            label: switch (language) {
+            title: switch (language) {
               AppLanguage.system => translations.system,
               AppLanguage.german => translations.german,
               AppLanguage.english => translations.english,

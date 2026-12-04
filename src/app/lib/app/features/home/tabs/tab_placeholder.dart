@@ -1,8 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../i18n/strings.g.dart';
-import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/app_spacing.dart';
+import '../../../ui_kit/components/status_message.dart';
 import '../home_tab.dart';
 
 class TabPlaceholder extends StatelessWidget {
@@ -11,39 +10,9 @@ class TabPlaceholder extends StatelessWidget {
   final HomeTab tab;
 
   @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.screenMargin),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(
-                color: colors.primarySoft,
-                borderRadius: BorderRadius.circular(AppRadius.card),
-              ),
-              child: Icon(tab.icon, size: 30, color: colors.primaryText),
-            ),
-            const SizedBox(height: AppSpacing.space16),
-            Text(
-              tab.title(context.t),
-              style: TextTheme.of(context).titleLarge,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: AppSpacing.space4),
-            Text(
-              context.t.home.comingSoon,
-              style: TextTheme.of(context).bodyMedium
-                  ?.copyWith(color: colors.inkSecondary),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => StatusMessage(
+    icon: tab.icon,
+    title: tab.title(context.t),
+    hint: context.t.home.comingSoon,
+  );
 }

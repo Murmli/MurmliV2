@@ -2,17 +2,12 @@ import 'package:drift/drift.dart';
 
 import 'app_database.steps.dart';
 import 'tables/account_settings_tables.dart';
-import 'tables/shopping_list_tables.dart';
 import 'tables/sync_tables.dart';
 
 part 'app_database.g.dart';
 
 @DriftDatabase(
   tables: [
-    ShoppingLists,
-    ShoppingListItems,
-    ShoppingListItemRecipes,
-    ShoppingCategoryOrders,
     SyncCommands,
     SyncStates,
     SyncScopes,
@@ -26,7 +21,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -74,6 +69,14 @@ class AppDatabase extends _$AppDatabase {
           await customStatement(
             'UPDATE sync_states SET first_sync_completed = 0',
           );
+        }),
+        // Local list data is dropped on purpose; it returns with the full
+        // state after the list is rebuilt.
+        from5To6: (migrator, _) => transaction(() async {
+          await migrator.deleteTable('shopping_list_item_recipes');
+          await migrator.deleteTable('shopping_list_items');
+          await migrator.deleteTable('shopping_lists');
+          await migrator.deleteTable('shopping_category_orders');
         }),
       ),
     );

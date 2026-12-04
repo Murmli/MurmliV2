@@ -1,8 +1,7 @@
-import 'package:flutter/foundation.dart';
-import 'package:flutter_test/flutter_test.dart';
-
 import 'package:app/app/core/flavor/app_endpoints.dart';
 import 'package:app/app/core/flavor/flavor.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('AppEndpoints', () {

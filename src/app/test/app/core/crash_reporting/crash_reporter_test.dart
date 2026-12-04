@@ -1,10 +1,9 @@
 import 'dart:io';
 
+import 'package:app/app/core/crash_reporting/crash_reporter.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
-
-import 'package:app/app/core/crash_reporting/crash_reporter.dart';
 
 import '../../../helpers/sentry.dart';
 

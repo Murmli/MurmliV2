@@ -5,9 +5,9 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../i18n/strings.g.dart';
+import '../../ui_kit/components/message_dialog.dart';
 import '../api/failed_api_request_trace_id_provider.dart';
 import '../router/app_router_provider.dart';
-import '../theme/app_spacing.dart';
 
 class ApiErrorDialogListener extends HookConsumerWidget {
   const ApiErrorDialogListener({required this.child, super.key});
@@ -27,10 +27,18 @@ class ApiErrorDialogListener extends HookConsumerWidget {
         return;
       }
       isDialogOpen.value = true;
+      final translations = navigatorContext.t.apiError;
       unawaited(
-        showDialog<void>(
-          context: navigatorContext,
-          builder: (_) => _ApiErrorDialog(traceId: traceId),
+        showMessageDialog(
+          navigatorContext,
+          icon: Icons.error_outline,
+          title: translations.title,
+          message: translations.message,
+          confirmLabel: translations.close,
+          content: SelectableText(
+            traceId,
+            style: TextTheme.of(navigatorContext).titleSmall,
+          ),
         ).whenComplete(() => isDialogOpen.value = false),
       );
     });
@@ -44,32 +52,3 @@ bool _isAppVisible() => switch (WidgetsBinding.instance.lifecycleState) {
   AppLifecycleState.detached => false,
   AppLifecycleState.resumed || AppLifecycleState.inactive || null => true,
 };
-
-class _ApiErrorDialog extends StatelessWidget {
-  const _ApiErrorDialog({required this.traceId});
-
-  final String traceId;
-
-  @override
-  Widget build(BuildContext context) {
-    final translations = context.t.apiError;
-    return AlertDialog(
-      title: Text(translations.title),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(translations.message),
-          const SizedBox(height: AppSpacing.space12),
-          SelectableText(traceId, style: TextTheme.of(context).titleSmall),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(translations.close),
-        ),
-      ],
-    );
-  }
-}
