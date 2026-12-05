@@ -45,10 +45,20 @@ class DriftShoppingCategoryOrderRepository
               .getSingleOrNull())
           ?.categories;
 
+  static void _requireEachCategoryOnce(List<MarketCategory> categories) {
+    if (categories.length != MarketCategory.values.length ||
+        categories.toSet().length != MarketCategory.values.length) {
+      throw const ShoppingListLimitExceededException(
+        ShoppingListLimit.invalidValue,
+      );
+    }
+  }
+
   @override
   Future<void> setCategoryOrder(List<MarketCategory> categories) =>
       withShoppingListLimits(
         () => _syncCore.write((transaction) async {
+          _requireEachCategoryOnce(categories);
           final scopeId = transaction.personalScopeId;
           final storedKeys = await _readStoredKeys(scopeId);
           final shownOrder = resolveCategoryOrder(storedKeys ?? const []);

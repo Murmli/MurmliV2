@@ -2,12 +2,14 @@ import 'dart:convert';
 
 import 'package:app/app/core/sync/sync_core.dart';
 import 'package:app/app/features/shopping_list/data/shopping_category_order_repository.dart';
+import 'package:app/app/features/shopping_list/data/shopping_list_exceptions.dart';
 import 'package:app/app/features/shopping_list/models/market_category.dart';
 import 'package:app/app/features/shopping_list/providers/shopping_category_order_repository_provider.dart';
 import 'package:app/app/features/shopping_list/sync/shopping_category_order_data_type.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../core/sync/sync_test_setup.dart';
+import 'drift_shopping_list_repository_test.dart' show throwsLimit;
 
 Map<String, Object?> orderRecord(List<Object?> categories) => {
   'dataType': 'shoppingCategoryOrder',
@@ -124,9 +126,50 @@ void main() {
         MarketCategory.values,
       );
     });
+
+    test('setCategoryOrder with an incomplete order throws '
+        'SyncNotReadyException and queues nothing', () async {
+      await expectLater(
+        repository.setCategoryOrder(MarketCategory.values.skip(1).toList()),
+        throwsA(isA<SyncNotReadyException>()),
+      );
+
+      expect(await harness.readCommands(), isEmpty);
+    });
   });
 
   group('setCategoryOrder', () {
+    final invalidOrders = [
+      ('an order without one category', MarketCategory.values.skip(1).toList()),
+      (
+        'an order with a category twice in place of another',
+        [MarketCategory.fruits, ...MarketCategory.values.skip(1)],
+      ),
+      (
+        'an order with an additional duplicate',
+        [...MarketCategory.values, MarketCategory.dairy],
+      ),
+    ];
+    for (final (description, order) in invalidOrders) {
+      test('rejects $description with invalidValue, '
+          'queues nothing and keeps the stored order', () async {
+        await harness.completeFirstRound(
+          records: [
+            orderRecord(['dairy']),
+          ],
+        );
+        final shownBefore = await repository.watchCategoryOrder().first;
+
+        await expectLater(
+          repository.setCategoryOrder(order),
+          throwsLimit(ShoppingListLimit.invalidValue),
+        );
+
+        expect(await harness.readCommands(), isEmpty);
+        expect(await repository.watchCategoryOrder().first, shownBefore);
+      });
+    }
+
     test('without a stored order creates the record in the personal scope '
         'with the record id equal to the scope id', () async {
       await harness.completeFirstRound();
