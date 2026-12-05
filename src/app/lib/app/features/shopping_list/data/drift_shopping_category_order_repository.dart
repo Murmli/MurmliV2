@@ -9,9 +9,6 @@ import '../sync/shopping_category_order_data_type.dart';
 import 'shopping_category_order_repository.dart';
 import 'shopping_list_exceptions.dart';
 
-/// Every write goes through the sync core and throws [SyncNotReadyException]
-/// before the first completed sync of the signed-in account, without any
-/// change.
 class DriftShoppingCategoryOrderRepository
     implements ShoppingCategoryOrderRepository {
   DriftShoppingCategoryOrderRepository(this._database, this._syncCore);

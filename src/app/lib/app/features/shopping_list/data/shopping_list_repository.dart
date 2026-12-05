@@ -1,6 +1,10 @@
+import '../../../core/sync/sync_core.dart';
 import '../models/shopping_list.dart';
 import '../models/shopping_list_summary.dart';
 
+/// Every write goes through the sync core and throws [SyncNotReadyException]
+/// before the first completed sync of the signed-in account, ahead of any
+/// check of its input and without any change.
 abstract interface class ShoppingListRepository {
   Stream<List<ShoppingListSummary>> watchLists();
 

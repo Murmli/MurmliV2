@@ -1,6 +1,10 @@
+import '../../../core/sync/sync_core.dart';
 import '../models/market_category.dart';
 import 'shopping_list_exceptions.dart';
 
+/// Every write goes through the sync core and throws [SyncNotReadyException]
+/// before the first completed sync of the signed-in account, ahead of any
+/// check of its input and without any change.
 abstract interface class ShoppingCategoryOrderRepository {
   /// The 22 categories in the order of the account, the default order while
   /// no order is stored.

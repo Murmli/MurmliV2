@@ -11,9 +11,6 @@ import '../sync/shopping_list_data_type.dart';
 import 'shopping_list_exceptions.dart';
 import 'shopping_list_repository.dart';
 
-/// Every write goes through the sync core and throws [SyncNotReadyException]
-/// before the first completed sync of the signed-in account, without any
-/// change.
 class DriftShoppingListRepository implements ShoppingListRepository {
   DriftShoppingListRepository(this._database, this._syncCore);
 

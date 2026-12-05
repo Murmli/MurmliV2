@@ -13,9 +13,7 @@ import 'shopping_item_mapping.dart';
 import 'shopping_item_repository.dart';
 import 'shopping_list_exceptions.dart';
 
-/// Every write goes through the sync core and throws [SyncNotReadyException]
-/// before the first completed sync of the signed-in account, without any
-/// change. The recipe link is a local row that never reaches the sync core.
+/// The recipe link is a local row that never reaches the sync core.
 class DriftShoppingItemRepository implements ShoppingItemRepository {
   DriftShoppingItemRepository(this._database, this._syncCore);
 
@@ -49,7 +47,7 @@ class DriftShoppingItemRepository implements ShoppingItemRepository {
             ],
           );
 
-  Future<void> _requireRoomFor(String listId, int newItemCount) async {
+  Future<void> _requireListWithRoomFor(String listId, int newItemCount) async {
     final list = await (_database.select(
       _database.shoppingLists,
     )..where((list) => list.id.equals(listId))).getSingleOrNull();
@@ -84,7 +82,7 @@ class DriftShoppingItemRepository implements ShoppingItemRepository {
         for (final draft in items)
           (link: draft.recipeLink, fields: createFieldsOf(draft, language)),
       ];
-      await _requireRoomFor(listId, entries.length);
+      await _requireListWithRoomFor(listId, entries.length);
       final itemIds = <String>[];
       for (final entry in entries) {
         final itemId = newUuid();
