@@ -30,6 +30,10 @@ void main() {
     expect(sortedNames(['Ozean', 'Œuvre']), ['Œuvre', 'Ozean']);
   });
 
+  test('compareListNames sorts a decomposed umlaut under its base letter', () {
+    expect(sortedNames(['Azur', 'A\u0308pfel']), ['A\u0308pfel', 'Azur']);
+  });
+
   const baseLettersByAccentedLetters = {
     'a': 'àáâãäåā',
     'ae': 'æ',

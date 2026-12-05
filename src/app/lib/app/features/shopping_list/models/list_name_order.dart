@@ -1,6 +1,6 @@
 import 'shopping_list_summary.dart';
 
-// Letters outside this table, such as ł or š, stay unfolded.
+// Precomposed letters outside this table, such as ł or š, stay unfolded.
 const _baseLettersByAccentedLetter = {
   'à': 'a',
   'á': 'a',
@@ -36,8 +36,11 @@ const _baseLettersByAccentedLetter = {
   'ÿ': 'y',
 };
 
+final _combiningDiacriticalMarks = RegExp('[\u0300-\u036f]');
+
 String _foldToBaseLetters(String name) => name
     .toLowerCase()
+    .replaceAll(_combiningDiacriticalMarks, '')
     .split('')
     .map((character) => _baseLettersByAccentedLetter[character] ?? character)
     .join();
