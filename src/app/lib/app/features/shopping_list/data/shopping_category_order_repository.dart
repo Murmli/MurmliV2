@@ -4,4 +4,12 @@ abstract interface class ShoppingCategoryOrderRepository {
   /// The 22 categories in the order of the account, the default order while
   /// no order is stored.
   Stream<List<MarketCategory>> watchCategoryOrder();
+
+  /// Sends the whole order and keeps the keys this version does not know at
+  /// their place. Does nothing when [categories] equals the order shown now.
+  Future<void> setCategoryOrder(List<MarketCategory> categories);
+
+  /// Stores an explicitly empty order, which reads as the default order.
+  /// Does nothing when no order is stored or the stored one is empty.
+  Future<void> resetCategoryOrder();
 }

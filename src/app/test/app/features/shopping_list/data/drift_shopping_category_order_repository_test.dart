@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:app/app/core/sync/sync_core.dart';
 import 'package:app/app/features/shopping_list/data/shopping_category_order_repository.dart';
 import 'package:app/app/features/shopping_list/models/market_category.dart';
 import 'package:app/app/features/shopping_list/providers/shopping_category_order_repository_provider.dart';
@@ -88,5 +91,182 @@ void main() {
     await pumpEventQueue();
 
     expect(emissions.last, MarketCategory.values);
+  });
+
+  List<MarketCategory> reordered() => [
+    MarketCategory.frozen,
+    ...MarketCategory.values.where(
+      (category) => category != MarketCategory.frozen,
+    ),
+  ];
+
+  Future<List<String>> readCommandKeys(int index) async {
+    final command = (await harness.readCommands())[index];
+    final fields = jsonDecode(command.fields!) as Map<String, Object?>;
+    return (fields['categories']! as List<Object?>).cast<String>();
+  }
+
+  group('before the first completed sync', () {
+    test('setCategoryOrder and resetCategoryOrder throw SyncNotReadyException '
+        'and the default order stays', () async {
+      await expectLater(
+        repository.setCategoryOrder(reordered()),
+        throwsA(isA<SyncNotReadyException>()),
+      );
+      await expectLater(
+        repository.resetCategoryOrder(),
+        throwsA(isA<SyncNotReadyException>()),
+      );
+
+      expect(await harness.readCommands(), isEmpty);
+      expect(
+        await repository.watchCategoryOrder().first,
+        MarketCategory.values,
+      );
+    });
+  });
+
+  group('setCategoryOrder', () {
+    test('without a stored order creates the record in the personal scope '
+        'with the record id equal to the scope id', () async {
+      await harness.completeFirstRound();
+
+      await repository.setCategoryOrder(reordered());
+
+      final commands = await harness.readCommands();
+      expect(commands, hasLength(1));
+      expect(commands.single.kind, 'create');
+      expect(commands.single.dataType, 'shoppingCategoryOrder');
+      expect(commands.single.scopeId, personalScopeId);
+      expect(commands.single.recordId, personalScopeId);
+      expect(await readCommandKeys(0), [
+        for (final category in reordered()) category.key,
+      ]);
+      expect(await repository.watchCategoryOrder().first, reordered());
+    });
+
+    test(
+      'with a stored order sends the whole new order as setFields',
+      () async {
+        await harness.completeFirstRound(
+          records: [
+            orderRecord(['dairy']),
+          ],
+        );
+
+        await repository.setCategoryOrder(reordered());
+
+        final commands = await harness.readCommands();
+        expect(commands, hasLength(1));
+        expect(commands.single.kind, 'setFields');
+        expect(commands.single.recordId, personalScopeId);
+        expect(await readCommandKeys(0), [
+          for (final category in reordered()) category.key,
+        ]);
+        expect(await repository.watchCategoryOrder().first, reordered());
+      },
+    );
+
+    test('with the order shown from a stored one queues nothing', () async {
+      await harness.completeFirstRound(
+        records: [
+          orderRecord(['dairy', 'toys']),
+        ],
+      );
+
+      await repository.setCategoryOrder(
+        await repository.watchCategoryOrder().first,
+      );
+
+      expect(await harness.readCommands(), isEmpty);
+    });
+
+    test('with the default order and no stored order queues nothing', () async {
+      await harness.completeFirstRound();
+
+      await repository.setCategoryOrder(MarketCategory.values);
+
+      expect(await harness.readCommands(), isEmpty);
+    });
+
+    test(
+      'with a stored empty list and another order sends setFields',
+      () async {
+        await harness.completeFirstRound(records: [orderRecord([])]);
+
+        await repository.setCategoryOrder(reordered());
+
+        expect((await harness.readCommands()).single.kind, 'setFields');
+      },
+    );
+
+    test('keeps unknown stored keys at their place in the new order', () async {
+      await harness.completeFirstRound(
+        records: [
+          orderRecord(['toys', 'vegetables', 'garden']),
+        ],
+      );
+
+      await repository.setCategoryOrder(
+        MarketCategory.values.reversed.toList(),
+      );
+
+      final keys = await readCommandKeys(0);
+      expect(keys.first, 'toys');
+      expect(keys[keys.indexOf('vegetables') + 1], 'garden');
+      expect(keys.where((key) => MarketCategory.fromKey(key) != null), [
+        for (final category in MarketCategory.values.reversed) category.key,
+      ]);
+    });
+  });
+
+  group('resetCategoryOrder', () {
+    test('after a stored order sends an empty list and shows the default '
+        'order', () async {
+      await harness.completeFirstRound(
+        records: [
+          orderRecord(['dairy', 'toys']),
+        ],
+      );
+
+      await repository.resetCategoryOrder();
+
+      final commands = await harness.readCommands();
+      expect(commands, hasLength(1));
+      expect(commands.single.kind, 'setFields');
+      expect(await readCommandKeys(0), isEmpty);
+      expect(
+        await repository.watchCategoryOrder().first,
+        MarketCategory.values,
+      );
+    });
+
+    test('without a stored order queues nothing', () async {
+      await harness.completeFirstRound();
+
+      await repository.resetCategoryOrder();
+
+      expect(await harness.readCommands(), isEmpty);
+    });
+
+    test('with a stored empty list queues nothing', () async {
+      await harness.completeFirstRound(records: [orderRecord([])]);
+
+      await repository.resetCategoryOrder();
+
+      expect(await harness.readCommands(), isEmpty);
+    });
+
+    test('queues no delete after any change of the order', () async {
+      await harness.completeFirstRound();
+
+      await repository.setCategoryOrder(reordered());
+      await repository.resetCategoryOrder();
+
+      expect(
+        [for (final command in await harness.readCommands()) command.kind],
+        ['create', 'setFields'],
+      );
+    });
   });
 }
