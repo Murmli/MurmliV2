@@ -48,9 +48,10 @@ class SyncTestHarness {
     Clock? clock,
     Map<String, Object> storedPreferences = const {},
     List<Override> overrides = const [],
+    AppDatabase? database,
   }) async {
     final harness = SyncTestHarness._(dataTypes);
-    final database = AppDatabase(NativeDatabase.memory());
+    database ??= AppDatabase(NativeDatabase.memory());
     addTearDown(database.close);
     await createTestTables(database, [...dataTypes.whereType<TestDataType>()]);
     final container = createContainer(

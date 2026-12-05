@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import 'app_database.steps.dart';
 import 'tables/account_settings_tables.dart';
+import 'tables/shopping_list_tables.dart';
 import 'tables/sync_tables.dart';
 
 part 'app_database.g.dart';
@@ -15,13 +16,17 @@ part 'app_database.g.dart';
     SyncNotices,
     AccountSettings,
     AccountSettingsReconciliations,
+    ShoppingLists,
+    ShoppingListItems,
+    ShoppingListItemRecipes,
+    ShoppingCategoryOrders,
   ],
 )
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -77,6 +82,18 @@ class AppDatabase extends _$AppDatabase {
           await migrator.deleteTable('shopping_list_items');
           await migrator.deleteTable('shopping_lists');
           await migrator.deleteTable('shopping_category_orders');
+        }),
+        // Writes wait for the first full state, which carries the list data
+        // types this version registers.
+        from6To7: (migrator, schema) => transaction(() async {
+          await migrator.createTable(schema.shoppingLists);
+          await migrator.createTable(schema.shoppingListItems);
+          await migrator.createIndex(schema.shoppingListItemsScopeId);
+          await migrator.createTable(schema.shoppingListItemRecipes);
+          await migrator.createTable(schema.shoppingCategoryOrders);
+          await customStatement(
+            'UPDATE sync_states SET first_sync_completed = 0',
+          );
         }),
       ),
     );

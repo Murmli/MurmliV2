@@ -31,7 +31,7 @@ void main() {
     expect(foreignKeys.read<int>('foreign_keys'), 1);
   });
 
-  for (final version in [2, 5]) {
+  for (final version in [2, 5, 6]) {
     test('an upgrade from version $version discards the sync token and '
         'increases the generation', () async {
       final schema = await verifier.schemaAt(version);
