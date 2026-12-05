@@ -4,9 +4,9 @@ import '../../../core/database/app_database.dart';
 import '../../../core/sync/sync_command_kind.dart';
 import '../../../core/sync/sync_data_type.dart';
 import '../../../core/sync/sync_field_reading.dart';
+import '../models/shopping_limits.dart';
 
 const shoppingListNameField = 'name';
-const shoppingListNameMaxLength = 100;
 
 /// The root record of a shopping list scope, its id is the id of the scope.
 class ShoppingListDataType implements SyncDataType {
@@ -25,7 +25,7 @@ class ShoppingListDataType implements SyncDataType {
       return;
     }
     final isValid = switch (fields[shoppingListNameField]) {
-      final String listName => listName.length <= shoppingListNameMaxLength,
+      final String listName => listName.length <= maxListNameLength,
       _ => false,
     };
     if (!isValid) {
