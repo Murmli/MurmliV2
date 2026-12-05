@@ -100,49 +100,45 @@ class DriftShoppingListRepository implements ShoppingListRepository {
   }
 
   @override
-  Future<String> createList(String name) async {
-    final trimmedName = trimName(name);
-    _requireValidListName(trimmedName);
-    final listId = newUuid();
-    return withShoppingListLimits(
-      () => _syncCore.write((transaction) async {
-        if (await _countOwnLists() >= maxOwnListsPerAccount) {
-          throw const ShoppingListLimitExceededException(
-            ShoppingListLimit.listsPerAccount,
-          );
-        }
-        await transaction.create(
-          dataType: _listType,
-          scopeId: listId,
-          recordId: listId,
-          fields: {shoppingListNameField: trimmedName},
+  Future<String> createList(String name) => withShoppingListLimits(
+    () => _syncCore.write((transaction) async {
+      final trimmedName = trimName(name);
+      _requireValidListName(trimmedName);
+      if (await _countOwnLists() >= maxOwnListsPerAccount) {
+        throw const ShoppingListLimitExceededException(
+          ShoppingListLimit.listsPerAccount,
         );
-        return listId;
-      }),
-    );
-  }
+      }
+      final listId = newUuid();
+      await transaction.create(
+        dataType: _listType,
+        scopeId: listId,
+        recordId: listId,
+        fields: {shoppingListNameField: trimmedName},
+      );
+      return listId;
+    }),
+  );
 
   @override
-  Future<void> renameList(String listId, String name) async {
-    final trimmedName = trimName(name);
-    _requireValidListName(trimmedName);
-    return withShoppingListLimits(
-      () => _syncCore.write((transaction) async {
-        final stored = await (_database.select(
-          _lists,
-        )..where((list) => list.id.equals(listId))).getSingleOrNull();
-        if (stored == null || stored.name == trimmedName) {
-          return;
-        }
-        await transaction.setFields(
-          dataType: _listType,
-          scopeId: listId,
-          recordId: listId,
-          fields: {shoppingListNameField: trimmedName},
-        );
-      }),
-    );
-  }
+  Future<void> renameList(String listId, String name) => withShoppingListLimits(
+    () => _syncCore.write((transaction) async {
+      final trimmedName = trimName(name);
+      _requireValidListName(trimmedName);
+      final stored = await (_database.select(
+        _lists,
+      )..where((list) => list.id.equals(listId))).getSingleOrNull();
+      if (stored == null || stored.name == trimmedName) {
+        return;
+      }
+      await transaction.setFields(
+        dataType: _listType,
+        scopeId: listId,
+        recordId: listId,
+        fields: {shoppingListNameField: trimmedName},
+      );
+    }),
+  );
 
   @override
   Future<void> deleteList(String listId) => withShoppingListLimits(

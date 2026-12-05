@@ -75,43 +75,41 @@ class DriftShoppingItemRepository implements ShoppingItemRepository {
     String listId,
     List<NewShoppingItem> items, {
     required String language,
-  }) async {
-    if (items.isEmpty) {
-      return const [];
-    }
-    final entries = [
-      for (final draft in items)
-        (link: draft.recipeLink, fields: createFieldsOf(draft, language)),
-    ];
-    return withShoppingListLimits(
-      () => _syncCore.write((transaction) async {
-        await _requireRoomFor(listId, entries.length);
-        final itemIds = <String>[];
-        for (final entry in entries) {
-          final itemId = newUuid();
-          await transaction.create(
-            dataType: _itemType,
-            scopeId: listId,
-            recordId: itemId,
-            fields: entry.fields,
-          );
-          if (entry.link case final link?) {
-            await _database
-                .into(_recipes)
-                .insert(
-                  ShoppingListItemRecipesCompanion.insert(
-                    itemId: itemId,
-                    recipeId: link.recipeId,
-                    recipeName: link.recipeName,
-                  ),
-                );
-          }
-          itemIds.add(itemId);
+  }) => withShoppingListLimits(
+    () => _syncCore.write((transaction) async {
+      if (items.isEmpty) {
+        return const [];
+      }
+      final entries = [
+        for (final draft in items)
+          (link: draft.recipeLink, fields: createFieldsOf(draft, language)),
+      ];
+      await _requireRoomFor(listId, entries.length);
+      final itemIds = <String>[];
+      for (final entry in entries) {
+        final itemId = newUuid();
+        await transaction.create(
+          dataType: _itemType,
+          scopeId: listId,
+          recordId: itemId,
+          fields: entry.fields,
+        );
+        if (entry.link case final link?) {
+          await _database
+              .into(_recipes)
+              .insert(
+                ShoppingListItemRecipesCompanion.insert(
+                  itemId: itemId,
+                  recipeId: link.recipeId,
+                  recipeName: link.recipeName,
+                ),
+              );
         }
-        return itemIds;
-      }),
-    );
-  }
+        itemIds.add(itemId);
+      }
+      return itemIds;
+    }),
+  );
 
   /// An unknown unit key is admitted only when it is the one stored, which a
   /// quantity-only edit hands back unchanged so a unit of a newer catalog stays.
@@ -139,35 +137,33 @@ class DriftShoppingItemRepository implements ShoppingItemRepository {
     required double? quantity,
     required String? unitKey,
     required MarketCategory category,
-  }) async {
-    final trimmedName = requireValidItemName(name);
-    final roundedQuantity = requireValidQuantity(quantity);
-    return withShoppingListLimits(
-      () => _syncCore.write((transaction) async {
-        final stored = await _readItem(itemId);
-        if (stored == null) {
-          return;
-        }
-        _requireKnownOrStoredUnit(unitKey, stored.unit);
-        final fields = changedFieldsOf(
-          stored,
-          name: trimmedName,
-          quantity: roundedQuantity,
-          unitKey: unitKey,
-          category: category,
-        );
-        if (fields.isEmpty) {
-          return;
-        }
-        await transaction.setFields(
-          dataType: _itemType,
-          scopeId: stored.scopeId,
-          recordId: itemId,
-          fields: fields,
-        );
-      }),
-    );
-  }
+  }) => withShoppingListLimits(
+    () => _syncCore.write((transaction) async {
+      final trimmedName = requireValidItemName(name);
+      final roundedQuantity = requireValidQuantity(quantity);
+      final stored = await _readItem(itemId);
+      if (stored == null) {
+        return;
+      }
+      _requireKnownOrStoredUnit(unitKey, stored.unit);
+      final fields = changedFieldsOf(
+        stored,
+        name: trimmedName,
+        quantity: roundedQuantity,
+        unitKey: unitKey,
+        category: category,
+      );
+      if (fields.isEmpty) {
+        return;
+      }
+      await transaction.setFields(
+        dataType: _itemType,
+        scopeId: stored.scopeId,
+        recordId: itemId,
+        fields: fields,
+      );
+    }),
+  );
 
   @override
   Future<void> setChecked(String itemId, {required bool checked}) =>
@@ -187,27 +183,25 @@ class DriftShoppingItemRepository implements ShoppingItemRepository {
       );
 
   @override
-  Future<void> deleteItems(Iterable<String> itemIds) async {
-    final ids = itemIds.toSet();
-    if (ids.isEmpty) {
-      return;
-    }
-    return withShoppingListLimits(
-      () => _syncCore.write((transaction) async {
-        final stored = await (_database.select(
-          _items,
-        )..where((item) => item.id.isIn(ids))).get();
-        final storedById = {for (final item in stored) item.id: item};
-        for (final itemId in ids) {
-          if (storedById[itemId] case final item?) {
-            await transaction.delete(
-              dataType: _itemType,
-              scopeId: item.scopeId,
-              recordId: itemId,
-            );
-          }
+  Future<void> deleteItems(Iterable<String> itemIds) => withShoppingListLimits(
+    () => _syncCore.write((transaction) async {
+      final ids = itemIds.toSet();
+      if (ids.isEmpty) {
+        return;
+      }
+      final stored = await (_database.select(
+        _items,
+      )..where((item) => item.id.isIn(ids))).get();
+      final storedById = {for (final item in stored) item.id: item};
+      for (final itemId in ids) {
+        if (storedById[itemId] case final item?) {
+          await transaction.delete(
+            dataType: _itemType,
+            scopeId: item.scopeId,
+            recordId: itemId,
+          );
         }
-      }),
-    );
-  }
+      }
+    }),
+  );
 }

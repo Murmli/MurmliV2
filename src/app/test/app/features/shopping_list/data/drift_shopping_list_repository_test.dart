@@ -92,6 +92,27 @@ void main() {
     );
   });
 
+  test(
+    'createList and renameList with an invalid name before the first '
+    'completed sync throw SyncNotReadyException and change nothing',
+    () async {
+      await expectLater(
+        repository.createList('   '),
+        throwsA(isA<SyncNotReadyException>()),
+      );
+      await expectLater(
+        repository.renameList('list-a', 'x' * 101),
+        throwsA(isA<SyncNotReadyException>()),
+      );
+
+      expect(await harness.readCommands(), isEmpty);
+      expect(
+        await harness.database.select(harness.database.shoppingLists).get(),
+        isEmpty,
+      );
+    },
+  );
+
   test('createList queues a create of the list in a new scope with the list id '
       'and the server state replaces its name', () async {
     await harness.completeFirstRound();

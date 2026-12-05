@@ -1004,4 +1004,35 @@ void main() {
 
     await expectNothingWritten();
   });
+
+  final notReadyCases = <(String, Future<void> Function())>[
+    (
+      'addItems without drafts',
+      () => repository.addItems(listId, const [], language: 'en'),
+    ),
+    (
+      'addItems with an empty name',
+      () => repository.addItems(listId, [draft('   ')], language: 'en'),
+    ),
+    (
+      'updateItem with an empty name',
+      () => repository.updateItem(
+        'item-1',
+        name: '   ',
+        quantity: null,
+        unitKey: null,
+        category: MarketCategory.dairy,
+      ),
+    ),
+    ('deleteItems without ids', () => repository.deleteItems(const [])),
+  ];
+  for (final (description, write) in notReadyCases) {
+    test('$description before the first completed sync throws '
+        'SyncNotReadyException and changes nothing', () async {
+      await expectLater(write(), throwsA(isA<SyncNotReadyException>()));
+
+      await expectNothingWritten();
+      expect(await readItemRows(), isEmpty);
+    });
+  }
 }
