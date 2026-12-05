@@ -9,12 +9,14 @@ import 'package:app/app/features/shopping_list/models/measurement_unit.dart';
 import 'package:app/app/features/shopping_list/models/new_shopping_item.dart';
 import 'package:app/app/features/shopping_list/models/recipe_link.dart';
 import 'package:app/app/features/shopping_list/providers/shopping_item_repository_provider.dart';
+import 'package:app/app/features/shopping_list/sync/shopping_category_order_data_type.dart';
 import 'package:app/app/features/shopping_list/sync/shopping_list_data_type.dart';
 import 'package:app/app/features/shopping_list/sync/shopping_list_item_data_type.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../core/sync/sync_test_setup.dart';
-import 'drift_shopping_list_repository_test.dart' show listBlock, throwsLimit;
+import 'drift_shopping_list_repository_test.dart'
+    show listBlock, ownMember, throwsLimit;
 
 const listId = 'list-a';
 
@@ -60,7 +62,11 @@ void main() {
 
   setUp(() async {
     harness = await SyncTestHarness.start(
-      dataTypes: const [ShoppingListDataType(), ShoppingListItemDataType()],
+      dataTypes: const [
+        ShoppingListDataType(),
+        ShoppingListItemDataType(),
+        ShoppingCategoryOrderDataType(),
+      ],
     );
     repository = harness.container.read(shoppingItemRepositoryProvider);
   });
@@ -449,6 +455,543 @@ void main() {
       await repository.addItems('list-b', [draft('Milk')], language: 'en');
 
       expect(await readItemRows(), hasLength(2));
+    });
+  });
+
+  group('updateItem', () {
+    Future<void> startWithMilk() => startWithList(
+      items: [serverItem('item-1', quantity: 2, unit: 'liter')],
+    );
+
+    Future<void> updateMilk({
+      String name = 'Milk',
+      double? quantity = 2,
+      String? unitKey = 'liter',
+      MarketCategory category = MarketCategory.dairy,
+    }) => repository.updateItem(
+      'item-1',
+      name: name,
+      quantity: quantity,
+      unitKey: unitKey,
+      category: category,
+    );
+
+    Future<void> expectNothingQueued() async {
+      expect(await harness.readCommands(), isEmpty);
+    }
+
+    test('queues nothing for the values of the read model', () async {
+      await startWithMilk();
+      final item = (await repository.watchItems(listId).first).single;
+
+      await repository.updateItem(
+        item.id,
+        name: item.name,
+        quantity: item.quantity,
+        unitKey: item.unitKey,
+        category: item.category,
+      );
+
+      await expectNothingQueued();
+    });
+
+    test('compares the trimmed name and the rounded quantity', () async {
+      await startWithMilk();
+
+      await updateMilk(name: '  Milk ', quantity: 2.0001);
+
+      await expectNothingQueued();
+    });
+
+    test('queues one setFields with the three changed groups and keeps the '
+        'creation time and the recipe link', () async {
+      await startWithList();
+      final itemId = (await repository.addItems(listId, [
+        draft(
+          'Milk',
+          quantity: 2,
+          unit: MeasurementUnit.liter,
+          recipeLink: const RecipeLink(recipeId: 'r-1', recipeName: 'Soup'),
+        ),
+      ], language: 'en')).single;
+      final createdAt = harness.now;
+      harness.now = harness.now.add(const Duration(minutes: 5));
+
+      await repository.updateItem(
+        itemId,
+        name: ' Oat milk ',
+        quantity: 1.23456,
+        unitKey: 'kilogram',
+        category: MarketCategory.beverages,
+      );
+
+      final commands = await harness.readCommands();
+      expect(commands, hasLength(2));
+      expect(commands.last.kind, 'setFields');
+      expect(commands.last.recordId, itemId);
+      expect(jsonDecode(commands.last.fields!), {
+        'name': 'Oat milk',
+        'quantity': 1.235,
+        'unit': 'kilogram',
+        'category': 'beverages',
+      });
+      final item = (await repository.watchItems(listId).first).single;
+      expect(item.name, 'Oat milk');
+      expect(item.createdAt, createdAt);
+      expect(item.changedAt, harness.now);
+      expect(
+        item.recipeLink,
+        const RecipeLink(recipeId: 'r-1', recipeName: 'Soup'),
+      );
+    });
+
+    final cases =
+        <
+          (
+            String,
+            ({
+              String name,
+              double? quantity,
+              String? unitKey,
+              MarketCategory category,
+            }),
+            Map<String, Object?>,
+          )
+        >[
+          (
+            'only the unit changed queues quantity and unit together',
+            (
+              name: 'Milk',
+              quantity: 2,
+              unitKey: 'gram',
+              category: MarketCategory.dairy,
+            ),
+            {'quantity': 2, 'unit': 'gram'},
+          ),
+          (
+            'only the quantity changed queues quantity with the unchanged '
+                'unit',
+            (
+              name: 'Milk',
+              quantity: 3,
+              unitKey: 'liter',
+              category: MarketCategory.dairy,
+            ),
+            {'quantity': 3, 'unit': 'liter'},
+          ),
+          (
+            'only the category changed queues only the category',
+            (
+              name: 'Milk',
+              quantity: 2,
+              unitKey: 'liter',
+              category: MarketCategory.beverages,
+            ),
+            {'category': 'beverages'},
+          ),
+          (
+            'a cleared quantity with the unit kept is accepted',
+            (
+              name: 'Milk',
+              quantity: null,
+              unitKey: 'liter',
+              category: MarketCategory.dairy,
+            ),
+            {'quantity': null, 'unit': 'liter'},
+          ),
+          (
+            'a cleared unit with the quantity kept is accepted',
+            (
+              name: 'Milk',
+              quantity: 2,
+              unitKey: null,
+              category: MarketCategory.dairy,
+            ),
+            {'quantity': 2, 'unit': null},
+          ),
+        ];
+    for (final (description, values, expectedFields) in cases) {
+      test(description, () async {
+        await startWithMilk();
+
+        await updateMilk(
+          name: values.name,
+          quantity: values.quantity,
+          unitKey: values.unitKey,
+          category: values.category,
+        );
+
+        expect(await readCommandFields(), [expectedFields]);
+      });
+    }
+
+    test('rejects a quantity over the maximum and changes nothing', () async {
+      await startWithMilk();
+
+      await expectLater(
+        updateMilk(quantity: 1000000),
+        throwsLimit(ShoppingListLimit.quantityOutOfRange),
+      );
+
+      await expectNothingQueued();
+      expect((await readItemRows()).single.quantity, 2);
+    });
+
+    test('rejects an empty and a too long name and changes nothing', () async {
+      await startWithMilk();
+
+      await expectLater(
+        updateMilk(name: '  '),
+        throwsLimit(ShoppingListLimit.itemNameEmpty),
+      );
+      await expectLater(
+        updateMilk(name: 'x' * 257),
+        throwsLimit(ShoppingListLimit.itemNameTooLong),
+      );
+
+      await expectNothingQueued();
+      expect((await readItemRows()).single.name, 'Milk');
+    });
+
+    group('with a unit key this version does not know', () {
+      setUp(() async {
+        await startWithList(
+          items: [
+            serverItem(
+              'item-1',
+              name: 'Milk',
+              quantity: 2,
+              unit: 'bucket',
+              category: 'toys',
+            ),
+          ],
+        );
+      });
+
+      Future<void> updateBucket({
+        String name = 'Milk',
+        double? quantity = 2,
+        String? unitKey = 'bucket',
+      }) => repository.updateItem(
+        'item-1',
+        name: name,
+        quantity: quantity,
+        unitKey: unitKey,
+        category: MarketCategory.miscellaneous,
+      );
+
+      test('a changed quantity sends the stored key back unchanged and the '
+          'row keeps it', () async {
+        await updateBucket(quantity: 3);
+
+        expect(await readCommandFields(), [
+          {'quantity': 3, 'unit': 'bucket'},
+        ]);
+        final row = (await readItemRows()).single;
+        expect(row.quantity, 3);
+        expect(row.unit, 'bucket');
+      });
+
+      test('a cleared quantity sends the stored key back unchanged', () async {
+        await updateBucket(quantity: null);
+
+        expect(await readCommandFields(), [
+          {'quantity': null, 'unit': 'bucket'},
+        ]);
+        expect((await readItemRows()).single.unit, 'bucket');
+      });
+
+      test(
+        'another unknown key throws invalidValue and changes nothing',
+        () async {
+          await expectLater(
+            updateBucket(quantity: 3, unitKey: 'crate'),
+            throwsLimit(ShoppingListLimit.invalidValue),
+          );
+
+          await expectNothingQueued();
+          final row = (await readItemRows()).single;
+          expect(row.quantity, 2);
+          expect(row.unit, 'bucket');
+        },
+      );
+
+      test('a chosen known unit replaces the stored key', () async {
+        await updateBucket(unitKey: 'liter');
+
+        expect(await readCommandFields(), [
+          {'quantity': 2, 'unit': 'liter'},
+        ]);
+        expect((await readItemRows()).single.unit, 'liter');
+      });
+
+      test('a chosen no unit replaces the stored key', () async {
+        await updateBucket(unitKey: null);
+
+        expect(await readCommandFields(), [
+          {'quantity': 2, 'unit': null},
+        ]);
+        expect((await readItemRows()).single.unit, isNull);
+      });
+
+      test('a changed name sends only the name and keeps both stored '
+          'keys', () async {
+        await updateBucket(name: 'Oat milk');
+
+        expect(await readCommandFields(), [
+          {'name': 'Oat milk'},
+        ]);
+        final row = (await readItemRows()).single;
+        expect(row.category, 'toys');
+        expect(row.unit, 'bucket');
+      });
+    });
+
+    test('does nothing for an item that does not exist locally', () async {
+      await startWithMilk();
+
+      await repository.updateItem(
+        'missing',
+        name: 'Oat milk',
+        quantity: 1,
+        unitKey: null,
+        category: MarketCategory.dairy,
+      );
+
+      await expectNothingQueued();
+    });
+  });
+
+  group('setChecked', () {
+    setUp(() async {
+      await startWithList(items: [serverItem('item-1')]);
+    });
+
+    test('queues checked true and shows the item checked', () async {
+      await repository.setChecked('item-1', checked: true);
+
+      expect(await readCommandFields(), [
+        {'checked': true},
+      ]);
+      expect(
+        (await repository.watchItems(listId).first).single.checked,
+        isTrue,
+      );
+    });
+
+    test('queues checked false for a checked item', () async {
+      await repository.setChecked('item-1', checked: true);
+      await repository.setChecked('item-1', checked: false);
+
+      expect(await readCommandFields(), [
+        {'checked': true},
+        {'checked': false},
+      ]);
+      expect(
+        (await repository.watchItems(listId).first).single.checked,
+        isFalse,
+      );
+    });
+
+    test('queues the value again when the item already has it', () async {
+      await repository.setChecked('item-1', checked: false);
+
+      expect(await readCommandFields(), [
+        {'checked': false},
+      ]);
+    });
+
+    test('does nothing for an item that does not exist locally', () async {
+      await repository.setChecked('missing', checked: true);
+
+      expect(await harness.readCommands(), isEmpty);
+    });
+  });
+
+  group('deleteItems', () {
+    test('queues a delete and removes the item with its recipe link', () async {
+      await startWithList();
+      final itemId = (await repository.addItems(listId, [
+        draft(
+          'Milk',
+          recipeLink: const RecipeLink(recipeId: 'r-1', recipeName: 'Soup'),
+        ),
+      ], language: 'en')).single;
+
+      await repository.deleteItems([itemId]);
+
+      final command = (await harness.readCommands()).last;
+      expect(command.kind, 'delete');
+      expect(command.scopeId, listId);
+      expect(command.recordId, itemId);
+      expect(await readItemRows(), isEmpty);
+      expect(await readRecipeRows(), isEmpty);
+    });
+
+    test('queues one delete per item and leaves the category order '
+        'unchanged', () async {
+      await harness.completeFirstRound(
+        records: [
+          {
+            'dataType': 'shoppingCategoryOrder',
+            'id': personalScopeId,
+            'fields': {
+              'categories': ['dairy', 'vegetables'],
+            },
+          },
+        ],
+        scopes: [
+          listBlock(
+            listId,
+            'Alpha',
+            items: [serverItem('item-1'), serverItem('item-2')],
+          ),
+        ],
+      );
+
+      await repository.deleteItems(['item-1', 'item-2']);
+
+      final commands = await harness.readCommands();
+      expect(
+        [for (final command in commands) command.kind],
+        ['delete', 'delete'],
+      );
+      expect(
+        {for (final command in commands) command.recordId},
+        {'item-1', 'item-2'},
+      );
+      expect(await readItemRows(), isEmpty);
+      final orders = await harness.database
+          .select(harness.database.shoppingCategoryOrders)
+          .get();
+      expect(orders.single.categories, ['dairy', 'vegetables']);
+    });
+
+    test('queues deletes only for the ids the device knows', () async {
+      await startWithList(
+        items: [
+          serverItem('item-1', checked: true),
+          serverItem('item-2'),
+          serverItem('item-3', checked: true),
+        ],
+      );
+
+      await repository.deleteItems(['item-1', 'item-3', 'unknown', 'item-1']);
+
+      expect(
+        [for (final command in await harness.readCommands()) command.recordId],
+        ['item-1', 'item-3'],
+      );
+      expect([for (final row in await readItemRows()) row.id], ['item-2']);
+    });
+
+    test('does nothing for no ids and for ids that do not exist', () async {
+      await startWithList(items: [serverItem('item-1')]);
+
+      await repository.deleteItems(const []);
+      await repository.deleteItems(['missing']);
+
+      expect(await harness.readCommands(), isEmpty);
+      expect(await readItemRows(), hasLength(1));
+    });
+  });
+
+  group('recipe links and full states', () {
+    const link = RecipeLink(recipeId: 'r-1', recipeName: 'Soup');
+
+    Map<String, Object?> fullStateOf(List<Object?> items) => scopeBlock(
+      listId,
+      kind: 'shoppingList',
+      fullState: true,
+      records: [
+        {
+          'dataType': 'shoppingList',
+          'id': listId,
+          'fields': {'name': 'Alpha'},
+        },
+        ...items,
+      ],
+      members: [ownMember('owner')],
+    );
+
+    Future<List<String>> addTwoLinkedItems() async {
+      await startWithList();
+      return repository.addItems(listId, [
+        draft('Milk', recipeLink: link),
+        draft('Eggs', recipeLink: link),
+      ], language: 'en');
+    }
+
+    test('a full state keeps the link of an item it contains and removes '
+        'the item it no longer contains with its link', () async {
+      final itemIds = await addTwoLinkedItems();
+      harness.server.answer(
+        (requestBody) => harness.response(
+          token: 'second-token',
+          results: [
+            for (final commandId in sentCommandIds(requestBody))
+              commandResult(commandId, 'applied'),
+          ],
+          scopes: [
+            fullStateOf([serverItem(itemIds.first, name: 'Milk')]),
+          ],
+        ),
+      );
+
+      expect(await harness.core.runRound(), roundOutcome);
+
+      final items = await repository.watchItems(listId).first;
+      expect([for (final item in items) item.id], [itemIds.first]);
+      expect(items.single.recipeLink, link);
+      expect(
+        [for (final row in await readRecipeRows()) row.itemId],
+        [itemIds.first],
+      );
+    });
+
+    test('a server update of an item keeps its link', () async {
+      final itemIds = await addTwoLinkedItems();
+      harness.server.answer(
+        (requestBody) => harness.response(
+          token: 'second-token',
+          results: [
+            for (final commandId in sentCommandIds(requestBody))
+              commandResult(commandId, 'applied'),
+          ],
+          scopes: [
+            scopeBlock(
+              listId,
+              kind: 'shoppingList',
+              records: [serverItem(itemIds.first, name: 'Oat milk')],
+            ),
+          ],
+        ),
+      );
+
+      expect(await harness.core.runRound(), roundOutcome);
+
+      final item = (await repository.watchItems(listId).first).first;
+      expect(item.name, 'Oat milk');
+      expect(item.recipeLink, link);
+    });
+
+    test('a full state that arrives before the server processed the create '
+        'removes the link and the queued create brings the item back without '
+        'it', () async {
+      final itemIds = await addTwoLinkedItems();
+      harness.server.answer(
+        (_) => harness.response(
+          token: 'second-token',
+          scopes: [fullStateOf(const [])],
+        ),
+      );
+
+      expect(await harness.core.runRound(), roundOutcome);
+
+      final items = await repository.watchItems(listId).first;
+      expect({for (final item in items) item.id}, itemIds.toSet());
+      expect([for (final item in items) item.recipeLink], [null, null]);
+      expect(await readRecipeRows(), isEmpty);
     });
   });
 

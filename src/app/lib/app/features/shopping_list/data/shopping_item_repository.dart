@@ -1,3 +1,4 @@
+import '../models/market_category.dart';
 import '../models/new_shopping_item.dart';
 import '../models/shopping_item.dart';
 
@@ -12,4 +13,21 @@ abstract interface class ShoppingItemRepository {
     List<NewShoppingItem> items, {
     required String language,
   });
+
+  /// Sends only the groups that differ from the stored item. [unitKey] is
+  /// [ShoppingItem.unitKey] when the user left the unit alone, the key of a
+  /// chosen unit, or `null` for an explicitly chosen no unit. Does nothing
+  /// for an item that does not exist locally.
+  Future<void> updateItem(
+    String itemId, {
+    required String name,
+    required double? quantity,
+    required String? unitKey,
+    required MarketCategory category,
+  });
+
+  Future<void> setChecked(String itemId, {required bool checked});
+
+  /// Queues one delete for every id the device knows and skips the others.
+  Future<void> deleteItems(Iterable<String> itemIds);
 }

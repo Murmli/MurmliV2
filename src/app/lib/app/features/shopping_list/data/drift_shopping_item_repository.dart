@@ -3,6 +3,8 @@ import 'package:drift/drift.dart';
 import '../../../core/database/app_database.dart';
 import '../../../core/identifiers/new_uuid.dart';
 import '../../../core/sync/sync_core.dart';
+import '../models/market_category.dart';
+import '../models/measurement_unit.dart';
 import '../models/new_shopping_item.dart';
 import '../models/shopping_item.dart';
 import '../models/shopping_limits.dart';
@@ -107,6 +109,104 @@ class DriftShoppingItemRepository implements ShoppingItemRepository {
           itemIds.add(itemId);
         }
         return itemIds;
+      }),
+    );
+  }
+
+  /// An unknown unit key is admitted only when it is the one stored, which a
+  /// quantity-only edit hands back unchanged so a unit of a newer catalog stays.
+  static void _requireKnownOrStoredUnit(
+    String? unitKey,
+    String? storedUnitKey,
+  ) {
+    if (unitKey != null &&
+        unitKey != storedUnitKey &&
+        MeasurementUnit.fromKey(unitKey) == null) {
+      throw const ShoppingListLimitExceededException(
+        ShoppingListLimit.invalidValue,
+      );
+    }
+  }
+
+  Future<ShoppingListItemRow?> _readItem(String itemId) => (_database.select(
+    _items,
+  )..where((item) => item.id.equals(itemId))).getSingleOrNull();
+
+  @override
+  Future<void> updateItem(
+    String itemId, {
+    required String name,
+    required double? quantity,
+    required String? unitKey,
+    required MarketCategory category,
+  }) async {
+    final trimmedName = requireValidItemName(name);
+    final roundedQuantity = requireValidQuantity(quantity);
+    return withShoppingListLimits(
+      () => _syncCore.write((transaction) async {
+        final stored = await _readItem(itemId);
+        if (stored == null) {
+          return;
+        }
+        _requireKnownOrStoredUnit(unitKey, stored.unit);
+        final fields = changedFieldsOf(
+          stored,
+          name: trimmedName,
+          quantity: roundedQuantity,
+          unitKey: unitKey,
+          category: category,
+        );
+        if (fields.isEmpty) {
+          return;
+        }
+        await transaction.setFields(
+          dataType: _itemType,
+          scopeId: stored.scopeId,
+          recordId: itemId,
+          fields: fields,
+        );
+      }),
+    );
+  }
+
+  @override
+  Future<void> setChecked(String itemId, {required bool checked}) =>
+      withShoppingListLimits(
+        () => _syncCore.write((transaction) async {
+          final stored = await _readItem(itemId);
+          if (stored == null) {
+            return;
+          }
+          await transaction.setFields(
+            dataType: _itemType,
+            scopeId: stored.scopeId,
+            recordId: itemId,
+            fields: {'checked': checked},
+          );
+        }),
+      );
+
+  @override
+  Future<void> deleteItems(Iterable<String> itemIds) async {
+    final ids = itemIds.toSet();
+    if (ids.isEmpty) {
+      return;
+    }
+    return withShoppingListLimits(
+      () => _syncCore.write((transaction) async {
+        final stored = await (_database.select(
+          _items,
+        )..where((item) => item.id.isIn(ids))).get();
+        final storedById = {for (final item in stored) item.id: item};
+        for (final itemId in ids) {
+          if (storedById[itemId] case final item?) {
+            await transaction.delete(
+              dataType: _itemType,
+              scopeId: item.scopeId,
+              recordId: itemId,
+            );
+          }
+        }
       }),
     );
   }
