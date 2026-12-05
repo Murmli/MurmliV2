@@ -63,18 +63,23 @@ class ShoppingListDataType implements SyncDataType {
     required String recordId,
     required Map<String, Object?> fields,
     required int time,
-  }) => database
-      .into(database.shoppingLists)
-      .insert(
-        ShoppingListsCompanion.insert(
-          id: recordId,
-          name: switch (fields[shoppingListNameField]) {
-            final String listName => listName,
-            _ => '',
-          },
-        ),
-        mode: InsertMode.insertOrIgnore,
-      );
+  }) async {
+    if (recordId != scopeId) {
+      return;
+    }
+    await database
+        .into(database.shoppingLists)
+        .insert(
+          ShoppingListsCompanion.insert(
+            id: recordId,
+            name: switch (fields[shoppingListNameField]) {
+              final String listName => listName,
+              _ => '',
+            },
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
+  }
 
   @override
   Future<void> updateRecordIfPresent(

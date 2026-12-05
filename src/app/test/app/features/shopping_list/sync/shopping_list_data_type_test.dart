@@ -103,6 +103,21 @@ void main() {
       expect(await readLists(), [const ShoppingListRow(id: 'list', name: '')]);
     });
 
+    test(
+      'a create with an id that differs from the scope creates nothing',
+      () async {
+        await dataType.createRecordIfMissing(
+          database,
+          scopeId: 'list',
+          recordId: 'other',
+          fields: {'name': 'List'},
+          time: 1000,
+        );
+
+        expect(await readLists(), isEmpty);
+      },
+    );
+
     test('a setFields with a name that is no text keeps the name', () async {
       await writeServerList({'name': 'List'});
 
