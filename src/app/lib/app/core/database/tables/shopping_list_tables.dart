@@ -61,7 +61,7 @@ class KeyListConverter extends TypeConverter<List<String>, String> {
 
   @override
   List<String> fromSql(String fromDb) =>
-      (jsonDecode(fromDb) as List<Object?>).cast<String>();
+      List<String>.from(jsonDecode(fromDb) as List<Object?>);
 
   @override
   String toSql(List<String> value) => jsonEncode(value);
