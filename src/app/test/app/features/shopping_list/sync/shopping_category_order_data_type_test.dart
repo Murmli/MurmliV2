@@ -41,7 +41,7 @@ void main() {
   group('checkLimits', () {
     for (final (description, categories) in [
       ('an empty list', <String>[]),
-      ('a list with a known key', ['toys']),
+      ('a list with a known key', ['dairy']),
       ('a list with unknown keys', ['frozen', 'unknownCategory']),
     ]) {
       test('a create with $description passes', () {
