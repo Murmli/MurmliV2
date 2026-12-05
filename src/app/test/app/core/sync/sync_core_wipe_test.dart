@@ -133,7 +133,8 @@ void main() {
   });
 
   group('SyncCore wipe', () {
-    test('sign-out empties all tables', () async {
+    test('sign-out empties all tables and the next sign-in creates no list '
+        'locally', () async {
       final container = await startApp();
       await signIn(container);
       await pumpEventQueue();
@@ -142,6 +143,10 @@ void main() {
       await container.read(signedInAccountProvider.notifier).signOut();
       await pumpEventQueue();
       await expectAllLocalDataWiped();
+
+      await signIn(container);
+      await pumpEventQueue();
+      expect(await database.select(database.shoppingLists).get(), isEmpty);
     });
 
     test('start without sign-in empties all tables', () async {
