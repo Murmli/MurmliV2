@@ -92,6 +92,39 @@ void main() {
             createdAt: 1,
           ),
         );
+    await database
+        .into(database.shoppingLists)
+        .insert(ShoppingListsCompanion.insert(id: 'scope', name: 'Groceries'));
+    await database
+        .into(database.shoppingListItems)
+        .insert(
+          ShoppingListItemsCompanion.insert(
+            id: 'item',
+            scopeId: 'scope',
+            name: 'Milk',
+            category: 'dairy',
+            language: 'de',
+            createdAt: 1,
+            changedAt: 1,
+          ),
+        );
+    await database
+        .into(database.shoppingListItemRecipes)
+        .insert(
+          ShoppingListItemRecipesCompanion.insert(
+            itemId: 'item',
+            recipeId: 'recipe',
+            recipeName: 'Pancakes',
+          ),
+        );
+    await database
+        .into(database.shoppingCategoryOrders)
+        .insert(
+          ShoppingCategoryOrdersCompanion.insert(
+            scopeId: 'personal',
+            categories: const ['frozen'],
+          ),
+        );
   }
 
   setUp(() {
