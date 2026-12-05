@@ -129,7 +129,7 @@ Oberfläche noch nicht gebaut: Die Datenschicht der neuen Einkaufsliste besteht,
 
 - `models/`: reines Dart ohne Kern, drift oder Riverpod, mit den Katalog-Enums (Kategorien und Einheiten), den Grenzen in `shopping_limits.dart` und den Reihenfolgen (Kategorien und Listennamen).
 - `sync/`: die drei Datentypen `shoppingList`, `shoppingListItem` und `shoppingCategoryOrder`, eingetragen in `syncDataTypesProvider`.
-- `data/`: je Aggregat ein Interface und seine drift-Umsetzung, die nur über `SyncCore.write` schreibt.
+- `data/`: je Aggregat ein Interface und seine drift-Umsetzung, die nur über `SyncCore.write` schreibt, dazu `shopping_list_exceptions.dart` mit den typisierten Fehlern, die alle Repositories gemeinsam werfen.
 - `providers/`: je Repository ein Provider.
 
 Die Preference-Schlüssel `shopping_list_checked_expanded` und `last_opened_shopping_list_id` kommen unter denselben Namen zurück in `PreferenceKeys.all`; bis dahin bleiben Werte älterer Builds unsichtbar auf dem Gerät, auch nach der Kontolöschung. Die Kategorie-Icons unter `src/app/assets/icons/categories/` samt Eintrag in `pubspec.yaml` bleiben für die Oberfläche liegen. Der letzte Stand mit der alten Liste ist das Tag `shopping-list-before-rip-out`. Entfällt, sobald der Tab „Liste“ an die neue Liste angebunden ist.
