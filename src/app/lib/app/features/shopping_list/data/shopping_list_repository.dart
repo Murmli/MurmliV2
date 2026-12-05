@@ -7,4 +7,8 @@ abstract interface class ShoppingListRepository {
   Stream<ShoppingList?> watchList(String listId);
 
   Future<String> createList(String name);
+
+  Future<void> renameList(String listId, String name);
+
+  Future<void> deleteList(String listId);
 }

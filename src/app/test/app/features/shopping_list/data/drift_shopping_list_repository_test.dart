@@ -1,6 +1,8 @@
 import 'dart:convert';
 
+import 'package:app/app/core/database/app_database.dart';
 import 'package:app/app/core/sync/sync_core.dart';
+import 'package:app/app/features/shopping_list/data/shopping_list_exceptions.dart';
 import 'package:app/app/features/shopping_list/data/shopping_list_repository.dart';
 import 'package:app/app/features/shopping_list/models/market_category.dart';
 import 'package:app/app/features/shopping_list/models/shopping_list.dart';
@@ -52,6 +54,14 @@ Map<String, Object?> itemRecord(String itemId, {bool checked = false}) => {
     'changedAt': 1,
   },
 };
+
+Matcher throwsLimit(ShoppingListLimit limit) => throwsA(
+  isA<ShoppingListLimitExceededException>().having(
+    (exception) => exception.limit,
+    'limit',
+    limit,
+  ),
+);
 
 void main() {
   late SyncTestHarness harness;
@@ -239,5 +249,226 @@ void main() {
         isOwned: true,
       ),
     ]);
+  });
+
+  Future<List<ShoppingListRow>> readListRows() =>
+      harness.database.select(harness.database.shoppingLists).get();
+
+  Future<void> expectNothingWritten({required int lists}) async {
+    expect(await harness.readCommands(), isEmpty);
+    expect(await readListRows(), hasLength(lists));
+  }
+
+  group('createList', () {
+    test('stores the trimmed name', () async {
+      await harness.completeFirstRound();
+
+      final listId = await repository.createList('  Groceries  ');
+
+      final commands = await harness.readCommands();
+      expect(jsonDecode(commands.single.fields!), {'name': 'Groceries'});
+      expect(await repository.watchList(listId).first, isNotNull);
+    });
+
+    test('accepts a name of 100 UTF-16 units', () async {
+      await harness.completeFirstRound();
+
+      await repository.createList('😀' * 50);
+
+      expect(await readListRows(), hasLength(1));
+    });
+
+    test('rejects a name of only whitespace and writes nothing', () async {
+      await harness.completeFirstRound();
+
+      await expectLater(
+        repository.createList('   '),
+        throwsLimit(ShoppingListLimit.listNameEmpty),
+      );
+
+      await expectNothingWritten(lists: 0);
+    });
+
+    test('rejects a name over 100 UTF-16 units and writes nothing', () async {
+      await harness.completeFirstRound();
+
+      await expectLater(
+        repository.createList('😀' * 51),
+        throwsLimit(ShoppingListLimit.listNameTooLong),
+      );
+
+      await expectNothingWritten(lists: 0);
+    });
+
+    test('at 42 own lists throws the limit and changes nothing', () async {
+      await harness.completeFirstRound(
+        scopes: [
+          for (var index = 0; index < 42; index++)
+            listBlock('list-$index', 'List $index'),
+        ],
+      );
+
+      await expectLater(
+        repository.createList('One too many'),
+        throwsLimit(ShoppingListLimit.listsPerAccount),
+      );
+
+      await expectNothingWritten(lists: 42);
+    });
+
+    test('does not count lists the account is only a member of', () async {
+      await harness.completeFirstRound(
+        scopes: [
+          for (var index = 0; index < 41; index++)
+            listBlock('list-$index', 'List $index'),
+          listBlock('shared', 'Shared', ownRole: 'member'),
+        ],
+      );
+
+      await repository.createList('Forty-second');
+
+      expect(await harness.readCommands(), hasLength(1));
+      expect(await readListRows(), hasLength(43));
+    });
+
+    test(
+      'counts lists created on this device without a member entry',
+      () async {
+        await harness.completeFirstRound();
+        for (var index = 0; index < 42; index++) {
+          await repository.createList('List $index');
+        }
+
+        await expectLater(
+          repository.createList('One too many'),
+          throwsLimit(ShoppingListLimit.listsPerAccount),
+        );
+
+        expect(await readListRows(), hasLength(42));
+        expect(await harness.readCommands(), hasLength(42));
+      },
+    );
+  });
+
+  group('renameList', () {
+    setUp(() async {
+      await harness.completeFirstRound(scopes: [listBlock('list-a', 'Alpha')]);
+    });
+
+    test('queues the trimmed name and shows it', () async {
+      await repository.renameList('list-a', '  Beta  ');
+
+      final command = (await harness.readCommands()).single;
+      expect(command.kind, 'setFields');
+      expect(command.scopeId, 'list-a');
+      expect(command.recordId, 'list-a');
+      expect(jsonDecode(command.fields!), {'name': 'Beta'});
+      expect(
+        await repository.watchList('list-a').first,
+        ShoppingList(id: 'list-a', name: 'Beta'),
+      );
+    });
+
+    test('queues nothing for the current name, also with spaces', () async {
+      await repository.renameList('list-a', 'Alpha');
+      await repository.renameList('list-a', '  Alpha ');
+
+      expect(await harness.readCommands(), isEmpty);
+    });
+
+    test('rejects a name over 100 UTF-16 units and keeps the name', () async {
+      await expectLater(
+        repository.renameList('list-a', 'x' * 101),
+        throwsLimit(ShoppingListLimit.listNameTooLong),
+      );
+
+      expect(await harness.readCommands(), isEmpty);
+      expect(
+        await repository.watchList('list-a').first,
+        ShoppingList(id: 'list-a', name: 'Alpha'),
+      );
+    });
+
+    test('rejects a name of only whitespace', () async {
+      await expectLater(
+        repository.renameList('list-a', '   '),
+        throwsLimit(ShoppingListLimit.listNameEmpty),
+      );
+
+      expect(await harness.readCommands(), isEmpty);
+    });
+
+    test('does nothing for a list that does not exist locally', () async {
+      await repository.renameList('missing', 'Beta');
+
+      expect(await harness.readCommands(), isEmpty);
+    });
+  });
+
+  group('deleteList', () {
+    Future<List<ShoppingListItemRow>> readItemRows() =>
+        harness.database.select(harness.database.shoppingListItems).get();
+
+    test('removes a list created on this device and queues a delete', () async {
+      await harness.completeFirstRound();
+      final listId = await repository.createList('Groceries');
+
+      await repository.deleteList(listId);
+
+      expect((await harness.readCommands()).last.kind, 'delete');
+      expect(await readListRows(), isEmpty);
+      expect(await harness.readScopeIds(), isNot(contains(listId)));
+    });
+
+    test('removes an own server list with its items and its scope', () async {
+      await harness.completeFirstRound(
+        scopes: [
+          listBlock('list-a', 'Alpha', items: [itemRecord('item-1')]),
+        ],
+      );
+
+      await repository.deleteList('list-a');
+
+      final command = (await harness.readCommands()).single;
+      expect(command.kind, 'delete');
+      expect(command.dataType, 'shoppingList');
+      expect(command.scopeId, 'list-a');
+      expect(command.recordId, 'list-a');
+      expect(await readListRows(), isEmpty);
+      expect(await readItemRows(), isEmpty);
+      expect(await harness.readScopeIds(), isNot(contains('list-a')));
+    });
+
+    test('does nothing for a list that does not exist locally', () async {
+      await harness.completeFirstRound();
+
+      await repository.deleteList('missing');
+
+      expect(await harness.readCommands(), isEmpty);
+    });
+
+    test('throws for a list the account is only a member of and keeps '
+        'everything', () async {
+      await harness.completeFirstRound(
+        scopes: [
+          listBlock(
+            'shared',
+            'Shared',
+            ownRole: 'member',
+            items: [itemRecord('item-1')],
+          ),
+        ],
+      );
+
+      await expectLater(
+        repository.deleteList('shared'),
+        throwsA(isA<ShoppingListNotOwnedException>()),
+      );
+
+      expect(await harness.readCommands(), isEmpty);
+      expect(await repository.watchList('shared').first, isNotNull);
+      expect((await repository.watchLists().first).single.openItemCount, 1);
+      expect(await harness.readScopeIds(), contains('shared'));
+    });
   });
 }
