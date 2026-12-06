@@ -116,6 +116,104 @@
       "licenses": "Lizenzen"
     }
   },
+  "shoppingList": {
+    "lists": {
+      "noList": {
+        "title": "Du hast gerade keine Einkaufsliste",
+        "hint": "Leg eine neue Liste an.",
+        "create": "Liste anlegen"
+      }
+    },
+    "entry": {
+      "hint": "Artikel hinzufügen",
+      "label": "Neuer Artikel",
+      "send": "Senden",
+      "attach": "Foto oder Sprachnotiz anhängen",
+      "processing": "„$text“ wird verarbeitet"
+    },
+    "empty": {
+      "title": "Keine offenen Artikel",
+      "hint": "Trag oben ein, was du brauchst, zum Beispiel „2 Liter Milch“."
+    },
+    "allChecked": {
+      "title": "Alles erledigt",
+      "hint": "Du hast alle Artikel abgehakt."
+    },
+    "loading": {
+      "title": "Deine Liste wird geladen …",
+      "offline": "Sobald du online bist, erscheint deine Liste."
+    },
+    "progress": "$checked von $total erledigt",
+    "checkItem": "$name abhaken",
+    "uncheckItem": "$name wieder öffnen",
+    "item": {
+      "openMenu": "Aktionen anzeigen",
+      "openDetails": "Alle Angaben bearbeiten",
+      "delete": "Löschen"
+    },
+    "checkedSection": "Abgehakt · $count",
+    "checkedSectionClear": "Leeren",
+    "decimalSeparator": ",",
+    "categories": {
+      "vegetables": "Gemüse",
+      "fruits": "Früchte",
+      "bakery": "Bäckerei",
+      "refrigerated": "Kühlregal",
+      "dairy": "Milchprodukte",
+      "meatAndFish": "Fleisch & Fisch",
+      "grainsAndPasta": "Pasta, Reis & Getreide",
+      "cannedGoods": "Konserven",
+      "brothsAndSauces": "Brühen & Saucen",
+      "spices": "Gewürze",
+      "vinegarAndOils": "Essige & Öle",
+      "bakingAndCooking": "Backen & Kochen",
+      "cerealsAndMuesli": "Müsli & Cornflakes",
+      "nuts": "Nüsse",
+      "snacks": "Snacks",
+      "sweets": "Süßigkeiten",
+      "beverages": "Getränke",
+      "householdGoods": "Haushaltswaren",
+      "personalCare": "Körperpflege",
+      "petFood": "Tiernahrung",
+      "frozen": "Tiefkühlkost",
+      "miscellaneous": "Verschiedenes"
+    },
+    "units": {
+      "gram": {
+        "abbreviation": "g"
+      },
+      "kilogram": {
+        "abbreviation": "kg"
+      },
+      "milliliter": {
+        "abbreviation": "ml"
+      },
+      "liter": {
+        "abbreviation": "l"
+      },
+      "piece": {
+        "abbreviation": "Stk."
+      },
+      "tablespoon": {
+        "abbreviation": "EL"
+      },
+      "teaspoon": {
+        "abbreviation": "TL"
+      },
+      "pinch": {
+        "abbreviation": "Prise"
+      },
+      "slice": {
+        "abbreviation": "Scheibe"
+      },
+      "can": {
+        "abbreviation": "Dose"
+      },
+      "package": {
+        "abbreviation": "Pck."
+      }
+    }
+  },
   "apiError": {
     "title": "Da ist etwas schiefgelaufen",
     "message": "Murmli konnte die Anfrage nicht ausführen. Wenn du dich an den Support wendest, nenne bitte diesen Support-Code:",
