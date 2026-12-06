@@ -9,6 +9,7 @@ import 'package:app/app/features/shopping_list/sync/shopping_list_data_type.dart
 import 'package:app/app/features/shopping_list/sync/shopping_list_item_data_type.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:hooks_riverpod/misc.dart';
 
 import '../../../core/sync/sync_test_setup.dart';
 import '../data/drift_shopping_list_repository_test.dart' show listBlock;
@@ -51,10 +52,12 @@ class CollectedOpenedList {
 Future<CollectedOpenedList> startWithLists(
   List<Object?> scopes, {
   String? openedListId,
+  List<Override> overrides = const [],
 }) async {
   final harness = await SyncTestHarness.start(
     dataTypes: const [ShoppingListDataType(), ShoppingListItemDataType()],
     storedPreferences: {PreferenceKeys.lastOpenedShoppingListId: ?openedListId},
+    overrides: overrides,
   );
   final states = <OpenedShoppingListState>[];
   final subscription = harness.container.listen(

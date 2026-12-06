@@ -1,7 +1,10 @@
 import 'dart:async';
 
+import 'package:hooks_riverpod/hooks_riverpod.dart'
+    show ProviderListenableSelect;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../../core/authentication/signed_in_account_provider.dart';
 import '../../../core/storage/preference_keys.dart';
 import '../../../core/storage/shared_preferences_provider.dart';
 import '../models/list_neighbor.dart';
@@ -19,13 +22,29 @@ part 'opened_shopping_list_provider.g.dart';
 class OpenedShoppingList extends _$OpenedShoppingList {
   final _ownDeletedListIds = <String>{};
   List<ShoppingListSummary>? _lastLists;
+  String? _previousAccountId;
+  var _ignoringListsUntilNotReady = false;
 
   @override
   OpenedShoppingListState build() {
+    final accountId = ref.watch(
+      signedInAccountProvider.select((account) => account?.id),
+    );
     final lists = ref.read(readyShoppingListsProvider);
+    final switchedAccount =
+        _previousAccountId != null && accountId != _previousAccountId;
+    _previousAccountId = accountId;
     _ownDeletedListIds.clear();
-    _lastLists = lists;
     ref.listen(readyShoppingListsProvider, (_, lists) => _onLists(lists));
+    // The wipe of the previous account reaches the list stream and the first
+    // sync flag in no fixed order, so lists read before the flag turns false
+    // still belong to the previous account.
+    _ignoringListsUntilNotReady = switchedAccount && lists != null;
+    if (_ignoringListsUntilNotReady) {
+      _lastLists = null;
+      return const OpenedShoppingListState();
+    }
+    _lastLists = lists;
     return OpenedShoppingListState(listId: _startListId(lists));
   }
 
@@ -69,6 +88,12 @@ class OpenedShoppingList extends _$OpenedShoppingList {
   }
 
   void _onLists(List<ShoppingListSummary>? lists) {
+    if (_ignoringListsUntilNotReady) {
+      if (lists != null) {
+        return;
+      }
+      _ignoringListsUntilNotReady = false;
+    }
     final previousLists = _lastLists;
     _lastLists = lists;
     if (lists == null) {
