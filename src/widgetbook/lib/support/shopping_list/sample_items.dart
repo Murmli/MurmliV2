@@ -110,3 +110,59 @@ final checkedSampleItem = sampleShoppingItem(
   unitKey: 'piece',
   checked: true,
 );
+
+final vegetableSectionSamples = [
+  sampleShoppingItem(
+    id: 'section-carrots',
+    name: 'Karotten',
+    category: MarketCategory.vegetables,
+    quantity: 500,
+    unitKey: 'gram',
+  ),
+  sampleShoppingItem(
+    id: 'section-zucchini',
+    name: 'Zucchini',
+    category: MarketCategory.vegetables,
+    quantity: 2,
+    recipeLink: const RecipeLink(
+      recipeId: 'section-recipe',
+      recipeName: 'Gemüsepfanne mit Reis',
+    ),
+  ),
+  sampleShoppingItem(
+    id: 'section-spinach',
+    name: 'Blattspinat',
+    category: MarketCategory.vegetables,
+    quantity: 1,
+    unitKey: 'bunch',
+  ),
+];
+
+final checkedSectionSamples = [
+  sampleShoppingItem(
+    id: 'section-checked-bread',
+    name: 'Vollkornbrot',
+    category: MarketCategory.bakery,
+    quantity: 1,
+    unitKey: 'piece',
+    checked: true,
+    minute: 1,
+  ),
+  sampleShoppingItem(
+    id: 'section-checked-yoghurt',
+    name: 'Naturjoghurt',
+    category: MarketCategory.dairy,
+    quantity: 500,
+    unitKey: 'gram',
+    checked: true,
+    minute: 2,
+  ),
+  sampleShoppingItem(
+    id: 'section-checked-apples',
+    name: 'Äpfel',
+    category: MarketCategory.fruits,
+    quantity: 6,
+    checked: true,
+    minute: 3,
+  ),
+];
