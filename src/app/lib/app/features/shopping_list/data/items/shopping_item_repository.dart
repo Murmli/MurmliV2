@@ -34,4 +34,8 @@ abstract interface class ShoppingItemRepository {
 
   /// Queues one delete for every id the device knows and skips the others.
   Future<void> deleteItems(Iterable<String> itemIds);
+
+  /// Like [deleteItems], but only for items that are still checked when the
+  /// write runs; the other ids are skipped.
+  Future<void> deleteCheckedItems(Iterable<String> itemIds);
 }

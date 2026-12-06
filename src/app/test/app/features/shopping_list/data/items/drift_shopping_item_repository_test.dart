@@ -897,6 +897,37 @@ void main() {
     });
   });
 
+  group('deleteCheckedItems', () {
+    test(
+      'queues deletes only for known ids whose item is still checked',
+      () async {
+        await startWithList(
+          items: [
+            serverItem('item-1', checked: true),
+            serverItem('item-2'),
+            serverItem('item-3', checked: true),
+          ],
+        );
+
+        await repository.deleteCheckedItems([
+          'item-1',
+          'item-2',
+          'unknown',
+          'item-3',
+        ]);
+
+        expect(
+          [
+            for (final command in await harness.readCommands())
+              command.recordId,
+          ],
+          ['item-1', 'item-3'],
+        );
+        expect([for (final row in await readItemRows()) row.id], ['item-2']);
+      },
+    );
+  });
+
   group('recipe links and full states', () {
     const link = RecipeLink(recipeId: 'r-1', recipeName: 'Soup');
 
@@ -1026,6 +1057,10 @@ void main() {
       ),
     ),
     ('deleteItems without ids', () => repository.deleteItems(const [])),
+    (
+      'deleteCheckedItems without ids',
+      () => repository.deleteCheckedItems(const []),
+    ),
   ];
   for (final (description, write) in notReadyCases) {
     test('$description before the first completed sync throws '

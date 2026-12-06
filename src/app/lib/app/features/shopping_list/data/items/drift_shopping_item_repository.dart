@@ -182,7 +182,17 @@ class DriftShoppingItemRepository implements ShoppingItemRepository {
       );
 
   @override
-  Future<void> deleteItems(Iterable<String> itemIds) => withShoppingListLimits(
+  Future<void> deleteItems(Iterable<String> itemIds) =>
+      _deleteKnownItems(itemIds, onlyChecked: false);
+
+  @override
+  Future<void> deleteCheckedItems(Iterable<String> itemIds) =>
+      _deleteKnownItems(itemIds, onlyChecked: true);
+
+  Future<void> _deleteKnownItems(
+    Iterable<String> itemIds, {
+    required bool onlyChecked,
+  }) => withShoppingListLimits(
     () => _syncCore.write((transaction) async {
       final ids = itemIds.toSet();
       if (ids.isEmpty) {
@@ -193,7 +203,8 @@ class DriftShoppingItemRepository implements ShoppingItemRepository {
       )..where((item) => item.id.isIn(ids))).get();
       final storedById = {for (final item in stored) item.id: item};
       for (final itemId in ids) {
-        if (storedById[itemId] case final item?) {
+        if (storedById[itemId] case final item?
+            when !onlyChecked || item.checked) {
           await transaction.delete(
             dataType: _itemType,
             scopeId: item.scopeId,

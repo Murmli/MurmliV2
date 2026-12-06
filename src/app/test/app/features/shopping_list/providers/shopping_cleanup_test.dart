@@ -53,7 +53,7 @@ void main() {
   Future<ShoppingWriteResult> confirm(CleanupPreview preview) => harness
       .container
       .read(shoppingItemActionsProvider)
-      .delete(preview.itemIds);
+      .confirmCleanup(preview);
 
   test('confirming clearing the list deletes exactly the previewed items, '
       'keeps an item added afterwards and writes no category order', () async {
@@ -115,5 +115,36 @@ void main() {
     final commands = await harness.readCommands();
     expect([for (final command in commands) command.kind], ['delete']);
     expect(commands.single.recordId, 'item-4');
+  });
+
+  test('confirming a checked-only cleanup keeps an item unchecked after the '
+      'preview', () async {
+    await completeFirstRoundWithItems();
+    final preview = previewOf(CleanupScope.checkedOnly);
+    await harness.container
+        .read(shoppingItemActionsProvider)
+        .setChecked('item-3', checked: false);
+    await pumpEventQueue();
+
+    final result = await confirm(preview);
+
+    expect(result, const ShoppingWriteResult.written());
+    final commands = await harness.readCommands();
+    expect(
+      [
+        for (final command in commands.where(
+          (command) => command.kind == 'delete',
+        ))
+          command.recordId,
+      ],
+      ['item-4'],
+    );
+    final remaining = await harness.container
+        .read(shoppingItemRepositoryProvider)
+        .watchItems('list-a')
+        .first;
+    expect([
+      for (final item in remaining) item.id,
+    ], unorderedEquals(['item-1', 'item-2', 'item-3']));
   });
 }
