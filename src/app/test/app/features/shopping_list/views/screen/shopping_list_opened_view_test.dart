@@ -1,0 +1,346 @@
+import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
+import 'package:app/app/features/shopping_list/models/items/pending_shopping_entry.dart';
+import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
+import 'package:app/app/features/shopping_list/models/lists/shopping_list_summary.dart';
+import 'package:app/app/features/shopping_list/models/screen/shopping_list_projection.dart';
+import 'package:app/app/features/shopping_list/models/screen/shopping_list_screen_state.dart';
+import 'package:app/app/features/shopping_list/views/entry/shopping_entry_field.dart';
+import 'package:app/app/features/shopping_list/views/items/shopping_item_row.dart';
+import 'package:app/app/features/shopping_list/views/screen/shopping_list_opened_view.dart';
+import 'package:app/app/ui_kit/components/inputs/progress_pill.dart';
+import 'package:app/app/ui_kit/components/tiles/category_tile.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../../helpers/pump/pump_view.dart';
+import '../../../../../helpers/reduced_motion.dart';
+
+ShoppingItem _item(
+  String name, {
+  MarketCategory category = MarketCategory.vegetables,
+  bool checked = false,
+}) => ShoppingItem(
+  id: name,
+  listId: 'list',
+  name: name,
+  quantity: null,
+  unitKey: null,
+  category: category,
+  checked: checked,
+  language: 'de',
+  createdAt: DateTime.utc(2026),
+  changedAt: DateTime.utc(2026),
+  changedBy: null,
+  recipeLink: null,
+);
+
+List<MarketCategory> _orderStartingWith(List<MarketCategory> first) => [
+  ...first,
+  for (final category in MarketCategory.values)
+    if (!first.contains(category)) category,
+];
+
+class _Host extends StatefulWidget {
+  const _Host({
+    required this.items,
+    this.categoryOrder,
+    this.pendingEntries = const [],
+    super.key,
+  });
+
+  final List<ShoppingItem> items;
+  final List<MarketCategory>? categoryOrder;
+  final List<PendingShoppingEntry> pendingEntries;
+
+  @override
+  State<_Host> createState() => _HostState();
+}
+
+class _HostState extends State<_Host> {
+  late var _items = widget.items;
+  var _changes = 0;
+
+  void _toggle(ShoppingItem item) => setState(() {
+    _changes++;
+    _items = [
+      for (final candidate in _items)
+        if (candidate.id == item.id)
+          candidate.copyWith(
+            checked: !candidate.checked,
+            changedAt: DateTime.utc(2026).add(Duration(minutes: _changes)),
+          )
+        else
+          candidate,
+    ];
+  });
+
+  @override
+  Widget build(BuildContext context) => ShoppingListOpenedView(
+    state: buildShoppingListScreenState(
+      lists: const [
+        ShoppingListSummary(
+          id: 'list',
+          name: 'Liste',
+          openItemCount: 0,
+          isOwned: true,
+        ),
+      ],
+      openedListId: 'list',
+      items: _items,
+      categoryOrder: widget.categoryOrder ?? MarketCategory.values,
+      checkedExpanded: true,
+    ) as ShoppingListScreenOpened,
+    pendingEntries: widget.pendingEntries,
+    onSubmitEntry: (_) {},
+    onToggleChecked: _toggle,
+    onOpenMenu: (_) {},
+    onEdit: (_) {},
+    onDelete: (_) async => false,
+    onToggleCheckedSection: () {},
+    onClearChecked: () {},
+  );
+}
+
+Finder _tileOf(String name) => find.descendant(
+  of: find.ancestor(
+    of: find.text(name),
+    matching: find.byType(ShoppingItemRow),
+  ),
+  matching: find.byType(CategoryTile),
+);
+
+double _top(WidgetTester tester, String text) =>
+    tester.getTopLeft(find.text(text)).dy;
+
+void main() {
+  group('ShoppingListOpenedView', () {
+    testWidgets('only categories with open items show a header', (
+      tester,
+    ) async {
+      await pumpView(
+        tester,
+        _Host(
+          items: [
+            _item('Karotte'),
+            _item('Joghurt', category: MarketCategory.dairy),
+          ],
+        ),
+      );
+
+      expect(find.text('Gemüse').hitTestable(), findsOneWidget);
+      expect(find.text('Milchprodukte').hitTestable(), findsOneWidget);
+      expect(find.text('Früchte').hitTestable(), findsNothing);
+    });
+
+    testWidgets('the headers follow the category order of the state', (
+      tester,
+    ) async {
+      final items = [
+        _item('Karotte'),
+        _item('Joghurt', category: MarketCategory.dairy),
+      ];
+      await pumpView(tester, _Host(items: items));
+      expect(_top(tester, 'Gemüse'), lessThan(_top(tester, 'Milchprodukte')));
+
+      await pumpView(
+        tester,
+        _Host(
+          key: UniqueKey(),
+          items: items,
+          categoryOrder: _orderStartingWith([
+            MarketCategory.dairy,
+            MarketCategory.vegetables,
+          ]),
+        ),
+      );
+      expect(_top(tester, 'Milchprodukte'), lessThan(_top(tester, 'Gemüse')));
+    });
+
+    testWidgets('the checked section lies below the last category header', (
+      tester,
+    ) async {
+      await pumpView(
+        tester,
+        _Host(
+          items: [
+            _item('Karotte'),
+            _item('Joghurt', category: MarketCategory.dairy),
+            _item('Brot', category: MarketCategory.bakery, checked: true),
+          ],
+        ),
+      );
+
+      expect(
+        _top(tester, 'Abgehakt · 1'),
+        greaterThan(_top(tester, 'Milchprodukte')),
+      );
+    });
+
+    testWidgets('a list without items shows the empty message and no pill', (
+      tester,
+    ) async {
+      await pumpView(tester, const _Host(items: []));
+
+      expect(find.text('Keine offenen Artikel'), findsOneWidget);
+      expect(find.byType(ProgressPill), findsNothing);
+    });
+
+    testWidgets(
+      'only checked items show the notice above the checked section',
+      (tester) async {
+        await pumpView(
+          tester,
+          _Host(
+            items: [
+              _item('Brot', category: MarketCategory.bakery, checked: true),
+              _item('Milch', category: MarketCategory.dairy, checked: true),
+            ],
+          ),
+        );
+
+        expect(find.text('Alles erledigt'), findsOneWidget);
+        expect(find.text('Keine offenen Artikel'), findsNothing);
+        expect(
+          _top(tester, 'Alles erledigt'),
+          lessThan(_top(tester, 'Abgehakt · 2')),
+        );
+      },
+    );
+
+    testWidgets(
+      'one open item shows neither the empty message nor the notice',
+      (tester) async {
+        await pumpView(tester, _Host(items: [_item('Karotte')]));
+
+        expect(find.text('Keine offenen Artikel'), findsNothing);
+        expect(find.text('Alles erledigt'), findsNothing);
+      },
+    );
+
+    testWidgets('under reduced motion checking moves the item in one frame', (
+      tester,
+    ) async {
+      disableAnimations(tester);
+      await pumpView(
+        tester,
+        _Host(
+          items: [
+            _item('Karotte'),
+            _item('Joghurt', category: MarketCategory.dairy),
+          ],
+        ),
+      );
+
+      await tester.tap(_tileOf('Karotte'));
+      await tester.pump();
+
+      expect(find.text('Gemüse').hitTestable(), findsNothing);
+      expect(find.text('Abgehakt · 1'), findsOneWidget);
+      expect(
+        _top(tester, 'Karotte'),
+        greaterThan(_top(tester, 'Abgehakt · 1')),
+      );
+    });
+
+    testWidgets('with animations the leaving row already shows the check', (
+      tester,
+    ) async {
+      await pumpView(
+        tester,
+        _Host(
+          items: [
+            _item('Karotte'),
+            _item('Joghurt', category: MarketCategory.dairy),
+          ],
+        ),
+      );
+
+      await tester.tap(_tileOf('Karotte'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey(MarketCategory.vegetables)),
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is Semantics &&
+                widget.properties.label == 'Karotte wieder öffnen',
+          ),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('quick successive checks move every item exactly once', (
+      tester,
+    ) async {
+      await pumpView(
+        tester,
+        _Host(
+          items: [
+            _item('Karotte'),
+            _item('Zucchini'),
+            _item('Spinat'),
+            _item('Joghurt', category: MarketCategory.dairy),
+          ],
+        ),
+      );
+
+      for (final name in ['Karotte', 'Zucchini', 'Spinat']) {
+        await tester.tap(_tileOf(name));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.pumpAndSettle();
+
+      for (final name in ['Karotte', 'Zucchini', 'Spinat']) {
+        expect(find.text(name), findsOneWidget);
+        expect(_top(tester, name), greaterThan(_top(tester, 'Abgehakt · 3')));
+      }
+      expect(find.text('Gemüse').hitTestable(), findsNothing);
+    });
+
+    testWidgets('a waiting entry on an empty list shows the turning pill and '
+        'the announcement', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpView(
+        tester,
+        const _Host(
+          items: [],
+          pendingEntries: [
+            PendingShoppingEntry(id: 'milk', listId: 'list', text: 'Milch'),
+          ],
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 600));
+
+      expect(find.byType(ProgressPill), findsOneWidget);
+      expect(
+        find.semantics
+            .byLabel('„Milch“ wird verarbeitet')
+            .evaluate()
+            .where((node) => isSemantics(isLiveRegion: true).matches(node, {})),
+        isNotEmpty,
+      );
+      handle.dispose();
+    });
+
+    testWidgets('the entry field stays on top while the list scrolls', (
+      tester,
+    ) async {
+      await pumpView(
+        tester,
+        _Host(
+          items: [for (var index = 0; index < 24; index++) _item('A$index')],
+        ),
+      );
+      final before = tester.getTopLeft(find.byType(ShoppingEntryField));
+
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -500));
+      await tester.pumpAndSettle();
+
+      expect(tester.getTopLeft(find.byType(ShoppingEntryField)), before);
+      expect(find.text('A0'), findsNothing);
+    });
+  });
+}
