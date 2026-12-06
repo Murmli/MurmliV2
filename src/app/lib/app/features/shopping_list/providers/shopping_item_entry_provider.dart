@@ -1,5 +1,8 @@
+import 'package:hooks_riverpod/hooks_riverpod.dart'
+    show ProviderListenableSelect;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../../core/authentication/signed_in_account_provider.dart';
 import '../../../core/identifiers/new_uuid.dart';
 import '../../../core/localization/effective_language_code_provider.dart';
 import '../../../core/logging/talker_provider.dart';
@@ -18,9 +21,14 @@ part 'shopping_item_entry_provider.g.dart';
 @Riverpod(keepAlive: true)
 class ShoppingItemEntry extends _$ShoppingItemEntry {
   Future<void> _operations = Future.value();
+  var _accountEpoch = 0;
 
   @override
-  List<PendingShoppingEntry> build() => const [];
+  List<PendingShoppingEntry> build() {
+    ref.watch(signedInAccountProvider.select((account) => account?.id));
+    _accountEpoch++;
+    return const [];
+  }
 
   /// Returns null when the text is empty and nothing was submitted.
   Future<ShoppingWriteResult?> submit({
@@ -37,21 +45,29 @@ class ShoppingItemEntry extends _$ShoppingItemEntry {
       );
     }
     final language = ref.read(effectiveLanguageCodeProvider);
+    final accountEpoch = _accountEpoch;
     final entry = PendingShoppingEntry(
       id: newUuid(),
       listId: listId,
       text: trimmedText,
     );
     state = [...state, entry];
-    return _enqueue(() => _process(entry, language));
+    return _enqueue(() => _process(entry, language, accountEpoch));
   }
 
   Future<ShoppingWriteResult> _process(
     PendingShoppingEntry entry,
     String language,
+    int accountEpoch,
   ) async {
     try {
+      if (accountEpoch != _accountEpoch) {
+        return const ShoppingWriteResult.notReady();
+      }
       final items = await _parse(entry.text, language);
+      if (accountEpoch != _accountEpoch) {
+        return const ShoppingWriteResult.notReady();
+      }
       return await guardShoppingWrite(
         () => ref
             .read(shoppingItemRepositoryProvider)
