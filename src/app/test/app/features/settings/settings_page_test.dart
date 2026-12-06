@@ -7,6 +7,7 @@ import 'package:app/app/core/flavor/flavor.dart';
 import 'package:app/app/core/storage/preference_keys.dart';
 import 'package:app/app/features/onboarding/onboarding_page.dart';
 import 'package:app/app/features/settings/settings_page.dart';
+import 'package:app/app/features/shopping_list/providers/checked_section_expanded_provider.dart';
 import 'package:app/app/ui_kit/components/slide_to_confirm.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:dio/dio.dart';
@@ -266,6 +267,8 @@ void main() {
       final storedPreferencesBeforeDeletion = {
         PreferenceKeys.appLanguage: 'english',
         PreferenceKeys.themeMode: 'dark',
+        PreferenceKeys.shoppingListCheckedExpanded: false,
+        PreferenceKeys.lastOpenedShoppingListId: 'list-id',
       };
 
       setUpAll(() async => englishTranslations = await AppLocale.en.build());
@@ -378,9 +381,11 @@ void main() {
             container,
             respondFromApi: (_) async => ResponseBody.fromString('', 204),
           );
+          expect(container.read(checkedSectionExpandedProvider), isFalse);
 
           await confirmDeletion(tester);
 
+          expect(container.read(checkedSectionExpandedProvider), isTrue);
           final deletion = requests.api.requests.single;
           expect(deletion.method, 'DELETE');
           expect(deletion.uri.path, '/v1/users/me');
