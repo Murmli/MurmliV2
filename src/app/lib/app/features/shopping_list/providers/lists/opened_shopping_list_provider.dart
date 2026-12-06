@@ -49,6 +49,10 @@ class OpenedShoppingList extends _$OpenedShoppingList {
   }
 
   void open(String listId) {
+    final lists = _lastLists;
+    if (lists == null || !lists.any((list) => list.id == listId)) {
+      return;
+    }
     if (state.listId != listId || state.notice != null) {
       _select(listId);
     }

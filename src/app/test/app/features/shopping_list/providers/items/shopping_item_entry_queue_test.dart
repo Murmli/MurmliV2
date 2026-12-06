@@ -54,12 +54,18 @@ void main() {
         parser,
         scopes: [listBlock('list-b', 'Beta')],
       );
+      harness.container.listen(openedShoppingListProvider, (_, _) {});
+      await pumpEventQueue();
 
       final result = entryOf(harness).submit(listId: 'list-a', text: 'Apfel');
       await pumpEventQueue();
       harness.container
           .read(openedShoppingListProvider.notifier)
           .open('list-b');
+      expect(
+        harness.container.read(openedShoppingListProvider).listId,
+        'list-b',
+      );
       parser.complete(0, single('Apfel'));
 
       expect(await result, const ShoppingWriteResult.written());

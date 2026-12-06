@@ -177,6 +177,32 @@ void main() {
     );
   });
 
+  test('open with an id that is not among the lists keeps the opened list and '
+      'the remembered id', () async {
+    final harness = await startHarness();
+    await harness.completeFirstRound(
+      scopes: [listBlock('list-a', 'Alpha'), listBlock('list-b', 'Beta')],
+    );
+    await pumpEventQueue();
+    final notifier = harness.container.read(openedShoppingListProvider.notifier)
+      ..open('list-b');
+    await pumpEventQueue();
+
+    notifier.open('list-gone');
+    await pumpEventQueue();
+
+    expect(
+      harness.container.read(openedShoppingListProvider),
+      const OpenedShoppingListState(listId: 'list-b'),
+    );
+    expect(
+      harness.container
+          .read(sharedPreferencesProvider)
+          .getString(PreferenceKeys.lastOpenedShoppingListId),
+      'list-b',
+    );
+  });
+
   test('createList with a whitespace-only name returns limitExceeded and '
       'writes nothing', () async {
     final harness = await startHarness();
