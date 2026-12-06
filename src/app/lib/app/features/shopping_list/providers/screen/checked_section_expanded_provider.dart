@@ -15,10 +15,9 @@ class CheckedSectionExpanded extends _$CheckedSectionExpanded {
       true;
 
   Future<void> toggle() async {
-    final expanded = !state;
+    state = !state;
     await ref
         .read(sharedPreferencesProvider)
-        .setBool(PreferenceKeys.shoppingListCheckedExpanded, expanded);
-    state = expanded;
+        .setBool(PreferenceKeys.shoppingListCheckedExpanded, state);
   }
 }

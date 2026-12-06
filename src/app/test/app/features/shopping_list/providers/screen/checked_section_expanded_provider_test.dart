@@ -30,6 +30,18 @@ void main() {
       expect(restartedContainer.read(checkedSectionExpandedProvider), isTrue);
     });
 
+    test('two toggles without waiting in between end expanded and persist the '
+        'expanded state', () async {
+      final container = createContainer(await createPreferences());
+      final notifier = container.read(checkedSectionExpandedProvider.notifier);
+
+      await Future.wait([notifier.toggle(), notifier.toggle()]);
+
+      expect(container.read(checkedSectionExpandedProvider), isTrue);
+      final restartedContainer = createContainer(await reopenPreferences());
+      expect(restartedContainer.read(checkedSectionExpandedProvider), isTrue);
+    });
+
     test('build with stored false returns collapsed', () async {
       final container = createContainer(
         await createPreferences({
