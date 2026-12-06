@@ -1,0 +1,17 @@
+import '../../../core/sync/sync_core.dart';
+import '../data/shopping_list_exceptions.dart';
+import '../models/shopping_write_result.dart';
+
+// ShoppingListNotOwnedException propagates: only owned lists offer deletion.
+Future<ShoppingWriteResult> guardShoppingWrite(
+  Future<void> Function() write,
+) async {
+  try {
+    await write();
+    return const ShoppingWriteResult.written();
+  } on SyncNotReadyException {
+    return const ShoppingWriteResult.notReady();
+  } on ShoppingListUnavailableException {
+    return const ShoppingWriteResult.listUnavailable();
+  }
+}
