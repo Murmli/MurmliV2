@@ -1,4 +1,4 @@
-import '../database/app_database.dart';
+import '../../database/app_database.dart';
 import 'sync_command_kind.dart';
 
 abstract interface class SyncDataType {

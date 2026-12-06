@@ -1,4 +1,4 @@
-import '../../../core/sync/sync_data_type.dart';
+import '../../../core/sync/data_types/sync_data_type.dart';
 import '../models/writing/shopping_list_limit.dart';
 import '../sync/shopping_list_data_type.dart';
 import '../sync/shopping_list_item_data_type.dart';

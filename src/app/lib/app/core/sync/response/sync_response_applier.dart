@@ -1,12 +1,12 @@
 import 'package:drift/drift.dart';
 import 'package:talker/talker.dart';
 
-import '../database/app_database.dart';
-import 'protocol/sync_response.dart';
-import 'protocol/sync_server_settings.dart';
-import 'sync_data_type.dart';
-import 'sync_local_data.dart';
-import 'sync_notice.dart';
+import '../../database/app_database.dart';
+import '../data_types/sync_data_type.dart';
+import '../protocol/sync_response.dart';
+import '../protocol/sync_server_settings.dart';
+import '../sync_local_data.dart';
+import '../sync_notice.dart';
 
 const _attemptsBeforeParking = 5;
 const _failingPeriodBeforeParking = Duration(hours: 1);

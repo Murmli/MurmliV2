@@ -1,6 +1,6 @@
 import 'package:app/app/core/database/app_database.dart';
-import 'package:app/app/core/sync/sync_command_kind.dart';
-import 'package:app/app/core/sync/sync_data_type.dart';
+import 'package:app/app/core/sync/data_types/sync_command_kind.dart';
+import 'package:app/app/core/sync/data_types/sync_data_type.dart';
 import 'package:app/app/features/shopping_list/sync/shopping_list_item_data_type.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';

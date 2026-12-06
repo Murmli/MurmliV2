@@ -1,8 +1,8 @@
 import 'dart:convert';
 
-import 'protocol/sync_problem_details.dart';
-import 'protocol/sync_response.dart';
-import 'protocol/sync_server_settings.dart';
+import '../protocol/sync_problem_details.dart';
+import '../protocol/sync_response.dart';
+import '../protocol/sync_server_settings.dart';
 
 typedef ReadSyncResponse = ({
   SyncResponse response,
