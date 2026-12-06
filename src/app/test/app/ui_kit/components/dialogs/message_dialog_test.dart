@@ -4,7 +4,7 @@ import 'package:app/app/ui_kit/components/dialogs/message_dialog.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../helpers/pump_dialog_host.dart';
+import '../../../../helpers/pump/pump_dialog_host.dart';
 
 void main() {
   group('MessageDialog', () {

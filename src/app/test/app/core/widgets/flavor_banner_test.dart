@@ -3,7 +3,7 @@ import 'package:app/app/core/widgets/flavor_banner.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../helpers/pump_app.dart';
+import '../../../helpers/pump/pump_app.dart';
 
 void main() {
   final flavorBanner = find.descendant(

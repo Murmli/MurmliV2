@@ -18,10 +18,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../../helpers/authentication.dart';
-import '../../../helpers/crash_reporter.dart';
+import '../../../helpers/fakes/crash_reporter.dart';
+import '../../../helpers/fakes/secure_storage.dart';
 import '../../../helpers/preferences.dart';
-import '../../../helpers/pump_app.dart';
-import '../../../helpers/secure_storage.dart';
+import '../../../helpers/pump/pump_app.dart';
 
 void main() {
   final germanTranslations = AppLocale.de.buildSync();

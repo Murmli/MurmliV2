@@ -7,7 +7,7 @@ import 'package:app/app/core/logging/talker_provider.dart';
 import 'package:dio/dio.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
-import 'http_client_adapter.dart';
+import 'fakes/http_client_adapter.dart';
 
 const socialSignInPath = '/api/auth/sign-in/social';
 const emailSignInPath = '/api/auth/sign-in/email';

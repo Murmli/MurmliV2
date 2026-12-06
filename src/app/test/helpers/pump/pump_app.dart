@@ -14,9 +14,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'authentication.dart';
-import 'preferences.dart';
-import 'provider_container.dart';
+import '../authentication.dart';
+import '../preferences.dart';
+import '../provider_container.dart';
 
 Future<ProviderContainer> pumpApp(
   WidgetTester tester, {

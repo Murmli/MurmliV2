@@ -12,7 +12,7 @@ import 'package:auto_route/auto_route.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../helpers/pump_app.dart';
+import '../../../helpers/pump/pump_app.dart';
 
 void main() {
   group('AppRouter', () {

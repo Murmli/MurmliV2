@@ -21,8 +21,8 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:hooks_riverpod/misc.dart';
 
 import '../../../helpers/authentication.dart';
-import '../../../helpers/crash_reporter.dart';
-import '../../../helpers/http_client_adapter.dart';
+import '../../../helpers/fakes/crash_reporter.dart';
+import '../../../helpers/fakes/http_client_adapter.dart';
 import '../../../helpers/preferences.dart';
 import '../../../helpers/provider_container.dart';
 import 'test_data_types.dart';

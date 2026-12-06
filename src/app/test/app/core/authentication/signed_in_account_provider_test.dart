@@ -19,12 +19,12 @@ import 'package:sign_in_with_apple_platform_interface/sign_in_with_apple_platfor
 import 'package:talker/talker.dart';
 
 import '../../../helpers/authentication.dart';
-import '../../../helpers/google_sign_in.dart';
-import '../../../helpers/http_client_adapter.dart';
+import '../../../helpers/fakes/google_sign_in.dart';
+import '../../../helpers/fakes/http_client_adapter.dart';
+import '../../../helpers/fakes/secure_storage.dart';
+import '../../../helpers/fakes/sign_in_with_apple.dart';
 import '../../../helpers/preferences.dart';
 import '../../../helpers/provider_container.dart';
-import '../../../helpers/secure_storage.dart';
-import '../../../helpers/sign_in_with_apple.dart';
 
 void main() {
   late ProviderContainer container;

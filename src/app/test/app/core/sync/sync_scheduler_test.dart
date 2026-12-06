@@ -12,7 +12,7 @@ import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../helpers/authentication.dart';
-import '../../../helpers/http_client_adapter.dart';
+import '../../../helpers/fakes/http_client_adapter.dart';
 import 'sync_test_setup.dart';
 import 'test_data_types.dart';
 

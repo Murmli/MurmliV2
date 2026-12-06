@@ -7,9 +7,9 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../helpers/authentication.dart';
-import '../../../helpers/http_client_adapter.dart';
+import '../../../helpers/fakes/http_client_adapter.dart';
 import '../../../helpers/lifecycle.dart';
-import '../../../helpers/pump_app.dart';
+import '../../../helpers/pump/pump_app.dart';
 
 void main() {
   final translations = AppLocale.de.buildSync().apiError;

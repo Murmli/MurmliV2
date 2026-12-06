@@ -2,7 +2,7 @@ import 'package:app/app/ui_kit/components/navigation/floating_navigation_bar.dar
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../helpers/pump_component.dart';
+import '../../../../helpers/pump/pump_component.dart';
 
 Future<void> _pumpBar(
   WidgetTester tester, {
