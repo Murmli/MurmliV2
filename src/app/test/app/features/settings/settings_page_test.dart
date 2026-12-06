@@ -7,7 +7,8 @@ import 'package:app/app/core/flavor/flavor.dart';
 import 'package:app/app/core/storage/preference_keys.dart';
 import 'package:app/app/features/onboarding/onboarding_page.dart';
 import 'package:app/app/features/settings/settings_page.dart';
-import 'package:app/app/ui_kit/components/slide_to_confirm.dart';
+import 'package:app/app/features/shopping_list/providers/screen/checked_section_expanded_provider.dart';
+import 'package:app/app/ui_kit/components/dialogs/slide_to_confirm.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -17,10 +18,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../../helpers/authentication.dart';
-import '../../../helpers/crash_reporter.dart';
+import '../../../helpers/fakes/crash_reporter.dart';
+import '../../../helpers/fakes/secure_storage.dart';
 import '../../../helpers/preferences.dart';
-import '../../../helpers/pump_app.dart';
-import '../../../helpers/secure_storage.dart';
+import '../../../helpers/pump/pump_app.dart';
 
 void main() {
   final germanTranslations = AppLocale.de.buildSync();
@@ -266,6 +267,8 @@ void main() {
       final storedPreferencesBeforeDeletion = {
         PreferenceKeys.appLanguage: 'english',
         PreferenceKeys.themeMode: 'dark',
+        PreferenceKeys.shoppingListCheckedExpanded: false,
+        PreferenceKeys.lastOpenedShoppingListId: 'list-id',
       };
 
       setUpAll(() async => englishTranslations = await AppLocale.en.build());
@@ -378,9 +381,11 @@ void main() {
             container,
             respondFromApi: (_) async => ResponseBody.fromString('', 204),
           );
+          expect(container.read(checkedSectionExpandedProvider), isFalse);
 
           await confirmDeletion(tester);
 
+          expect(container.read(checkedSectionExpandedProvider), isTrue);
           final deletion = requests.api.requests.single;
           expect(deletion.method, 'DELETE');
           expect(deletion.uri.path, '/v1/users/me');

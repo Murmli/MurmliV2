@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../i18n/strings.g.dart';
-import '../../../ui_kit/components/section_card.dart';
+import '../../../ui_kit/components/lists/section_card.dart';
 import 'crash_reporting_switch.dart';
 
 class CrashReportingSection extends StatelessWidget {

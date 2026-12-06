@@ -2,7 +2,7 @@ import 'package:auto_route/auto_route.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../i18n/strings.g.dart';
-import '../../ui_kit/components/floating_navigation_bar.dart';
+import '../../ui_kit/components/navigation/floating_navigation_bar.dart';
 import 'home_tab.dart';
 import 'widgets/home_header.dart';
 

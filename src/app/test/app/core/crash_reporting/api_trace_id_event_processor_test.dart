@@ -7,7 +7,7 @@ import 'package:hooks_riverpod/misc.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
 import '../../../helpers/authentication.dart';
-import '../../../helpers/http_client_adapter.dart';
+import '../../../helpers/fakes/http_client_adapter.dart';
 import '../../../helpers/preferences.dart';
 import '../../../helpers/provider_container.dart';
 

@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-import 'sync_command_kind.dart';
+import 'data_types/sync_command_kind.dart';
 
 enum SyncNoticeKind { rejectedCommand, parkedCommand, removedScope }
 

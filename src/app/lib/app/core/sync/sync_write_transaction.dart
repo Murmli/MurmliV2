@@ -1,4 +1,4 @@
-import 'sync_data_type.dart';
+import 'data_types/sync_data_type.dart';
 
 /// Changes local data and queues the matching commands. Every call checks the
 /// limits of the data type first and throws [SyncLimitExceededException]

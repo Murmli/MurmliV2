@@ -20,7 +20,7 @@ import 'package:hooks_riverpod/misc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:talker/talker.dart';
 
-import 'crash_reporter.dart';
+import 'fakes/crash_reporter.dart';
 
 ProviderContainer createContainer(
   SharedPreferencesWithCache preferences, {

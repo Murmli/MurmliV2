@@ -1,12 +1,12 @@
 import 'package:drift/drift.dart';
 
 import '../../../core/database/app_database.dart';
-import '../../../core/sync/sync_command_kind.dart';
-import '../../../core/sync/sync_data_type.dart';
-import '../../../core/sync/sync_field_reading.dart';
-import '../models/market_category.dart';
-import '../models/measurement_unit.dart';
-import '../models/shopping_limits.dart';
+import '../../../core/sync/data_types/sync_command_kind.dart';
+import '../../../core/sync/data_types/sync_data_type.dart';
+import '../../../core/sync/data_types/sync_field_reading.dart';
+import '../models/categories/market_category.dart';
+import '../models/items/measurement_unit.dart';
+import '../models/writing/shopping_limits.dart';
 
 /// An item of a shopping list. Category and unit keep keys this version does
 /// not know, so they survive until a newer version can show them.

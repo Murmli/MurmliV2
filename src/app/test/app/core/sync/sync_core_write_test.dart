@@ -1,5 +1,5 @@
+import 'package:app/app/core/sync/data_types/sync_data_type.dart';
 import 'package:app/app/core/sync/sync_core.dart';
-import 'package:app/app/core/sync/sync_data_type.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'sync_test_setup.dart';
