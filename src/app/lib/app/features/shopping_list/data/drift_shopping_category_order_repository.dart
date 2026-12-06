@@ -5,6 +5,7 @@ import '../../../core/database/app_database.dart';
 import '../../../core/sync/sync_core.dart';
 import '../models/category_order.dart';
 import '../models/market_category.dart';
+import '../models/shopping_list_limit.dart';
 import '../sync/shopping_category_order_data_type.dart';
 import 'shopping_category_order_repository.dart';
 import 'shopping_list_exceptions.dart';

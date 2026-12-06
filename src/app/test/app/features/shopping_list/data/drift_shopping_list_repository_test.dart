@@ -6,6 +6,7 @@ import 'package:app/app/features/shopping_list/data/shopping_list_exceptions.dar
 import 'package:app/app/features/shopping_list/data/shopping_list_repository.dart';
 import 'package:app/app/features/shopping_list/models/market_category.dart';
 import 'package:app/app/features/shopping_list/models/shopping_list.dart';
+import 'package:app/app/features/shopping_list/models/shopping_list_limit.dart';
 import 'package:app/app/features/shopping_list/models/shopping_list_summary.dart';
 import 'package:app/app/features/shopping_list/providers/shopping_list_repository_provider.dart';
 import 'package:app/app/features/shopping_list/sync/shopping_list_data_type.dart';

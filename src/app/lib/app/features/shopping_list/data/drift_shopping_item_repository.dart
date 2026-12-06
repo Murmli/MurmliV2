@@ -8,6 +8,7 @@ import '../models/measurement_unit.dart';
 import '../models/new_shopping_item.dart';
 import '../models/shopping_item.dart';
 import '../models/shopping_limits.dart';
+import '../models/shopping_list_limit.dart';
 import '../sync/shopping_list_item_data_type.dart';
 import 'shopping_item_mapping.dart';
 import 'shopping_item_repository.dart';

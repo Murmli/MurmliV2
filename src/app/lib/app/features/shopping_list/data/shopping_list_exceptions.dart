@@ -1,20 +1,7 @@
 import '../../../core/sync/sync_data_type.dart';
+import '../models/shopping_list_limit.dart';
 import '../sync/shopping_list_data_type.dart';
 import '../sync/shopping_list_item_data_type.dart';
-
-enum ShoppingListLimit {
-  itemNameEmpty,
-  itemNameTooLong,
-  quantityOutOfRange,
-  itemsPerList,
-  listNameEmpty,
-  listNameTooLong,
-  listsPerAccount,
-
-  /// A value without a limit of its own to show, such as a language code or a
-  /// key. Only a caller that bypasses the typed API reaches it.
-  invalidValue,
-}
 
 class ShoppingListLimitExceededException implements Exception {
   const ShoppingListLimitExceededException(this.limit);

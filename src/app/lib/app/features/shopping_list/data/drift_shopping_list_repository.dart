@@ -6,6 +6,7 @@ import '../../../core/sync/sync_core.dart';
 import '../models/list_name_order.dart';
 import '../models/shopping_limits.dart';
 import '../models/shopping_list.dart';
+import '../models/shopping_list_limit.dart';
 import '../models/shopping_list_summary.dart';
 import '../sync/shopping_list_data_type.dart';
 import 'shopping_list_exceptions.dart';

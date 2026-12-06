@@ -2,8 +2,8 @@ import 'dart:convert';
 
 import 'package:app/app/core/sync/sync_core.dart';
 import 'package:app/app/features/shopping_list/data/shopping_category_order_repository.dart';
-import 'package:app/app/features/shopping_list/data/shopping_list_exceptions.dart';
 import 'package:app/app/features/shopping_list/models/market_category.dart';
+import 'package:app/app/features/shopping_list/models/shopping_list_limit.dart';
 import 'package:app/app/features/shopping_list/providers/shopping_category_order_repository_provider.dart';
 import 'package:app/app/features/shopping_list/sync/shopping_category_order_data_type.dart';
 import 'package:flutter_test/flutter_test.dart';

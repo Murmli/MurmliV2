@@ -8,6 +8,7 @@ import 'package:app/app/features/shopping_list/models/market_category.dart';
 import 'package:app/app/features/shopping_list/models/measurement_unit.dart';
 import 'package:app/app/features/shopping_list/models/new_shopping_item.dart';
 import 'package:app/app/features/shopping_list/models/recipe_link.dart';
+import 'package:app/app/features/shopping_list/models/shopping_list_limit.dart';
 import 'package:app/app/features/shopping_list/providers/shopping_item_repository_provider.dart';
 import 'package:app/app/features/shopping_list/sync/shopping_category_order_data_type.dart';
 import 'package:app/app/features/shopping_list/sync/shopping_list_data_type.dart';

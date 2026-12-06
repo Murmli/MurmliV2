@@ -4,6 +4,7 @@ import '../models/new_shopping_item.dart';
 import '../models/recipe_link.dart';
 import '../models/shopping_item.dart';
 import '../models/shopping_limits.dart';
+import '../models/shopping_list_limit.dart';
 import 'shopping_list_exceptions.dart';
 
 ShoppingItem shoppingItemOf(
