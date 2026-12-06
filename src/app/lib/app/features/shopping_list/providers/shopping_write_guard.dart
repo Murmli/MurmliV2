@@ -9,6 +9,8 @@ Future<ShoppingWriteResult> guardShoppingWrite(
   try {
     await write();
     return const ShoppingWriteResult.written();
+  } on ShoppingListLimitExceededException catch (exception) {
+    return ShoppingWriteResult.limitExceeded(exception.limit);
   } on SyncNotReadyException {
     return const ShoppingWriteResult.notReady();
   } on ShoppingListUnavailableException {

@@ -1,6 +1,7 @@
 import 'package:app/app/core/storage/preference_keys.dart';
 import 'package:app/app/core/storage/shared_preferences_provider.dart';
 import 'package:app/app/features/shopping_list/models/opened_shopping_list_state.dart';
+import 'package:app/app/features/shopping_list/models/shopping_list_limit.dart';
 import 'package:app/app/features/shopping_list/models/shopping_write_result.dart';
 import 'package:app/app/features/shopping_list/providers/opened_shopping_list_provider.dart';
 import 'package:app/app/features/shopping_list/sync/shopping_list_data_type.dart';
@@ -19,6 +20,23 @@ Future<SyncTestHarness> startHarness({
   );
   harness.container.listen(openedShoppingListProvider, (_, _) {});
   return harness;
+}
+
+Future<void> expectCreateRejected(
+  SyncTestHarness harness,
+  String name,
+  ShoppingListLimit limit,
+) async {
+  final openedBefore = harness.container.read(openedShoppingListProvider);
+
+  final result = await harness.container
+      .read(openedShoppingListProvider.notifier)
+      .createList(name);
+
+  expect(openedBefore.listId, isNotNull);
+  expect(result, ShoppingWriteResult.limitExceeded(limit));
+  expect(await harness.readCommands(), isEmpty);
+  expect(harness.container.read(openedShoppingListProvider), openedBefore);
 }
 
 void main() {
@@ -155,6 +173,60 @@ void main() {
           .read(sharedPreferencesProvider)
           .getString(PreferenceKeys.lastOpenedShoppingListId),
       'list-b',
+    );
+  });
+
+  test('createList with a whitespace-only name returns limitExceeded and '
+      'writes nothing', () async {
+    final harness = await startHarness();
+    await harness.completeFirstRound(scopes: [listBlock('list-a', 'Alpha')]);
+    await pumpEventQueue();
+
+    await expectCreateRejected(harness, '   ', ShoppingListLimit.listNameEmpty);
+  });
+
+  test('createList with a name of 101 UTF-16 units after trimming returns '
+      'limitExceeded and writes nothing', () async {
+    final harness = await startHarness();
+    await harness.completeFirstRound(scopes: [listBlock('list-a', 'Alpha')]);
+    await pumpEventQueue();
+
+    await expectCreateRejected(
+      harness,
+      '  ${'x' * 101}  ',
+      ShoppingListLimit.listNameTooLong,
+    );
+  });
+
+  test('createList with a name of 100 UTF-16 units writes the list', () async {
+    final harness = await startHarness();
+    await harness.completeFirstRound(scopes: [listBlock('list-a', 'Alpha')]);
+    await pumpEventQueue();
+
+    final result = await harness.container
+        .read(openedShoppingListProvider.notifier)
+        .createList('😀' * 50);
+
+    expect(result, const ShoppingWriteResult.written());
+    expect(await harness.readCommands(), hasLength(1));
+  });
+
+  test('createList at 42 own lists returns limitExceeded and writes nothing, '
+      'a shared list does not count', () async {
+    final harness = await startHarness();
+    await harness.completeFirstRound(
+      scopes: [
+        for (var index = 0; index < 42; index++)
+          listBlock('list-$index', 'List $index'),
+        listBlock('shared', 'Shared', ownRole: 'member'),
+      ],
+    );
+    await pumpEventQueue();
+
+    await expectCreateRejected(
+      harness,
+      'One too many',
+      ShoppingListLimit.listsPerAccount,
     );
   });
 }
