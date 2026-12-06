@@ -11,8 +11,17 @@ final _timerCall = RegExp(
 
 final _whitespace = RegExp(r'\s+');
 
-List<String> findTimerViolations(Map<String, String> sourcesByPath) {
+const timerExceptions = <String, String>{
+  'lib/app/features/shopping_list/data/mock_shopping_item_parser.dart':
+      'Mock simuliert die Antwortzeit bis zum echten Parser',
+};
+
+List<String> findTimerViolations(
+  Map<String, String> sourcesByPath, {
+  Map<String, String> exceptions = timerExceptions,
+}) {
   final violations = <String>[];
+  final pathsWithTimerCall = <String>{};
   for (final entry in sourcesByPath.entries) {
     final path = entry.key.replaceAll(r'\', '/');
     if (!path.startsWith(featuresRoot)) {
@@ -20,9 +29,18 @@ List<String> findTimerViolations(Map<String, String> sourcesByPath) {
     }
     final code = stripCommentsAndStrings(entry.value);
     for (final match in _timerCall.allMatches(code)) {
+      pathsWithTimerCall.add(path);
+      if (exceptions.containsKey(path)) {
+        continue;
+      }
       final line = '\n'.allMatches(code.substring(0, match.start)).length + 1;
       final call = match.group(0)!.replaceAll(_whitespace, '');
       violations.add('$path:$line: $call');
+    }
+  }
+  for (final path in exceptions.keys) {
+    if (!pathsWithTimerCall.contains(path)) {
+      violations.add('$path: stale timer exception');
     }
   }
   return violations;
@@ -65,6 +83,11 @@ class _AllowedExample {
 }
 
 const _examplePath = 'lib/app/features/home/home_page.dart';
+const _exceptionPath =
+    'lib/app/features/shopping_list/data/example_parser.dart';
+const _delayedFuture = 'Future<void> wait() => Future.delayed(duration);';
+const _exceptions = {_exceptionPath: 'a reason'};
+const _noExceptions = <String, String>{};
 
 const _reportedExamples = [
   _ReportedExample(
@@ -180,7 +203,9 @@ void main() {
 
     for (final example in _reportedExamples) {
       test('${example.description} is reported with path and line', () {
-        final violations = findTimerViolations({_examplePath: example.source});
+        final violations = findTimerViolations({
+          _examplePath: example.source,
+        }, exceptions: _noExceptions);
 
         expect(violations, [
           '$_examplePath:${example.line}: ${example.matchedText}',
@@ -195,7 +220,7 @@ void main() {
           () {
             final violations = findTimerViolations({
               _examplePath: hiding.wrap(form.code),
-            });
+            }, exceptions: _noExceptions);
 
             expect(violations, isEmpty);
           },
@@ -203,9 +228,45 @@ void main() {
       }
     }
 
+    test('a timer call in an excepted file is not reported', () {
+      final violations = findTimerViolations({
+        _exceptionPath: _delayedFuture,
+      }, exceptions: _exceptions);
+
+      expect(violations, isEmpty);
+    });
+
+    test('an exception whose file is missing is reported as stale', () {
+      final violations = findTimerViolations({
+        _examplePath: 'final value = 1;',
+      }, exceptions: _exceptions);
+
+      expect(violations, ['$_exceptionPath: stale timer exception']);
+    });
+
+    test('an exception whose file has no timer call is reported as stale', () {
+      final violations = findTimerViolations({
+        _exceptionPath: 'final value = 1;',
+      }, exceptions: _exceptions);
+
+      expect(violations, ['$_exceptionPath: stale timer exception']);
+    });
+
+    test('a timer call in another feature file is reported next to an '
+        'exception', () {
+      final violations = findTimerViolations({
+        _exceptionPath: _delayedFuture,
+        _examplePath: _delayedFuture,
+      }, exceptions: _exceptions);
+
+      expect(violations, ['$_examplePath:1: Future.delayed(']);
+    });
+
     for (final example in _allowedExamples) {
       test('${example.description} is not reported', () {
-        final violations = findTimerViolations({example.path: example.source});
+        final violations = findTimerViolations({
+          example.path: example.source,
+        }, exceptions: _noExceptions);
 
         expect(violations, isEmpty);
       });
