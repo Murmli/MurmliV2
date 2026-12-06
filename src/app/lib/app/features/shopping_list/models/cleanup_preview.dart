@@ -1,0 +1,46 @@
+import 'package:dart_mappable/dart_mappable.dart';
+
+import 'cleanup_scope.dart';
+import 'shopping_list_screen_state.dart';
+
+part 'cleanup_preview.mapper.dart';
+
+const _maxNamedItems = 3;
+
+@MappableClass()
+class CleanupPreview with CleanupPreviewMappable {
+  const CleanupPreview({
+    required this.listId,
+    required this.itemIds,
+    required this.names,
+  });
+
+  final String listId;
+  final List<String> itemIds;
+
+  /// In display order, empty when more than three items would be removed.
+  final List<String> names;
+
+  int get count => itemIds.length;
+}
+
+CleanupPreview? buildCleanupPreview(
+  ShoppingListScreenOpened state,
+  CleanupScope scope,
+) {
+  final items = [
+    if (scope == CleanupScope.all)
+      for (final group in state.groups) ...group.items,
+    ...state.checkedItems,
+  ];
+  if (items.isEmpty) {
+    return null;
+  }
+  return CleanupPreview(
+    listId: state.listId,
+    itemIds: [for (final item in items) item.id],
+    names: items.length <= _maxNamedItems
+        ? [for (final item in items) item.name]
+        : const [],
+  );
+}
