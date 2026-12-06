@@ -91,7 +91,8 @@ class ShoppingItemEntry extends _$ShoppingItemEntry {
       if (items.isNotEmpty) {
         return items;
       }
-    } on Exception catch (exception, stackTrace) {
+    } catch (exception, stackTrace) {
+      // Errors too: every parser failure falls back to a miscellaneous item
       ref
           .read(talkerProvider)
           .error(

@@ -287,6 +287,34 @@ void main() {
       );
     });
 
+    test(
+      'when the parser throws an error, without the text in the log',
+      () async {
+        final harness = await startEntryHarness(
+          ThrowingShoppingItemParser(StateError('cannot read Milch')),
+        );
+        final talker = harness.container.read(talkerProvider)..cleanHistory();
+
+        final result = await entryOf(harness)
+            .submit(listId: 'list-a', text: 'Milch');
+
+        expect(result, const ShoppingWriteResult.written());
+        final fields = (await readCreatedFields(harness)).single;
+        expect(fields['name'], 'Milch');
+        expect(fields['category'], 'miscellaneous');
+        expect(talker.history, hasLength(1));
+        final message = talker.history.single.generateTextMessage();
+        expect(message, contains('StateError'));
+        expect(message, isNot(contains('Milch')));
+        expect(
+          harness.crashReporter.calls.where(
+            (call) => call.startsWith('problem'),
+          ),
+          isEmpty,
+        );
+      },
+    );
+
     test('when the parser returns no item', () async {
       final harness = await startEntryHarness(
         const FixedShoppingItemParser([]),
