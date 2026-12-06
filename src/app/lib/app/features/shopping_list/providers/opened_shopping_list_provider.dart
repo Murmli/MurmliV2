@@ -4,9 +4,11 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/storage/preference_keys.dart';
 import '../../../core/storage/shared_preferences_provider.dart';
+import '../models/list_neighbor.dart';
 import '../models/opened_shopping_list_state.dart';
 import '../models/shopping_list_summary.dart';
 import '../models/shopping_write_result.dart';
+import '../models/vanished_shopping_list.dart';
 import 'ready_shopping_lists_provider.dart';
 import 'shopping_list_repository_provider.dart';
 import 'shopping_write_guard.dart';
@@ -15,18 +17,26 @@ part 'opened_shopping_list_provider.g.dart';
 
 @Riverpod(keepAlive: true)
 class OpenedShoppingList extends _$OpenedShoppingList {
+  final _ownDeletedListIds = <String>{};
+  List<ShoppingListSummary>? _lastLists;
+
   @override
   OpenedShoppingListState build() {
+    final lists = ref.read(readyShoppingListsProvider);
+    _ownDeletedListIds.clear();
+    _lastLists = lists;
     ref.listen(readyShoppingListsProvider, (_, lists) => _onLists(lists));
-    return OpenedShoppingListState(
-      listId: _startListId(ref.read(readyShoppingListsProvider)),
-    );
+    return OpenedShoppingListState(listId: _startListId(lists));
   }
 
   void open(String listId) {
-    if (state.listId != listId) {
+    if (state.listId != listId || state.notice != null) {
       _select(listId);
     }
+  }
+
+  void acknowledgeNotice() {
+    state = OpenedShoppingListState(listId: state.listId);
   }
 
   Future<ShoppingWriteResult> createList(String name) async {
@@ -40,15 +50,69 @@ class OpenedShoppingList extends _$OpenedShoppingList {
     return result;
   }
 
+  Future<ShoppingWriteResult> deleteList(String listId) async {
+    if (listId == state.listId) {
+      _ownDeletedListIds.add(listId);
+    }
+    final listsBeforeDeletion = _lastLists ?? const [];
+    try {
+      final result = await guardShoppingWrite(
+        () => ref.read(shoppingListRepositoryProvider).deleteList(listId),
+      );
+      if (result is ShoppingWritten && ref.mounted && state.listId == listId) {
+        _select(neighborListId(listsBeforeDeletion, listId));
+      }
+      return result;
+    } finally {
+      _ownDeletedListIds.remove(listId);
+    }
+  }
+
   void _onLists(List<ShoppingListSummary>? lists) {
+    final previousLists = _lastLists;
+    _lastLists = lists;
     if (lists == null) {
       state = const OpenedShoppingListState();
-    } else if (state.listId == null) {
+      return;
+    }
+    final openedListId = state.listId;
+    if (openedListId == null) {
       final listId = _startListId(lists);
       if (listId != null) {
-        state = OpenedShoppingListState(listId: listId);
+        state = OpenedShoppingListState(listId: listId, notice: state.notice);
       }
+    } else if (previousLists != null &&
+        !lists.any((list) => list.id == openedListId)) {
+      _onOpenedListMissing(previousLists, lists, openedListId);
     }
+  }
+
+  void _onOpenedListMissing(
+    List<ShoppingListSummary> previousLists,
+    List<ShoppingListSummary> lists,
+    String openedListId,
+  ) {
+    final vanishedList = previousLists
+        .where((list) => list.id == openedListId)
+        .firstOrNull;
+    if (vanishedList == null) {
+      return;
+    }
+    final remainingListIds = {for (final list in lists) list.id};
+    final neighborId = neighborListId([
+      for (final list in previousLists)
+        if (list.id == openedListId || remainingListIds.contains(list.id)) list,
+    ], openedListId);
+    final isOwnDeletion = _ownDeletedListIds.remove(openedListId);
+    _select(
+      neighborId,
+      notice: isOwnDeletion
+          ? null
+          : VanishedShoppingList(
+              listId: openedListId,
+              listName: vanishedList.name,
+            ),
+    );
   }
 
   String? _startListId(List<ShoppingListSummary>? lists) {
@@ -63,12 +127,14 @@ class OpenedShoppingList extends _$OpenedShoppingList {
         : lists.first.id;
   }
 
-  void _select(String listId) {
-    state = OpenedShoppingListState(listId: listId);
-    unawaited(
-      ref
-          .read(sharedPreferencesProvider)
-          .setString(PreferenceKeys.lastOpenedShoppingListId, listId),
-    );
+  void _select(String? listId, {VanishedShoppingList? notice}) {
+    state = OpenedShoppingListState(listId: listId, notice: notice);
+    if (listId != null) {
+      unawaited(
+        ref
+            .read(sharedPreferencesProvider)
+            .setString(PreferenceKeys.lastOpenedShoppingListId, listId),
+      );
+    }
   }
 }
