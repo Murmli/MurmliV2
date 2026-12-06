@@ -4,16 +4,16 @@ import 'app_colors.dart';
 import 'app_typography.dart';
 import 'themes/app_bar_theme.dart';
 import 'themes/bottom_sheet_theme.dart';
+import 'themes/buttons/filled_button_theme.dart';
+import 'themes/buttons/outlined_button_theme.dart';
+import 'themes/buttons/text_button_theme.dart';
 import 'themes/chip_theme.dart';
 import 'themes/dialog_theme.dart';
 import 'themes/divider_theme.dart';
-import 'themes/filled_button_theme.dart';
 import 'themes/input_decoration_theme.dart';
-import 'themes/list_tile_theme.dart';
-import 'themes/outlined_button_theme.dart';
+import 'themes/lists/list_tile_theme.dart';
 import 'themes/progress_indicator_theme.dart';
 import 'themes/switch_theme.dart';
-import 'themes/text_button_theme.dart';
 
 abstract final class AppTheme {
   static final light = _build(AppColors.light, Brightness.light);

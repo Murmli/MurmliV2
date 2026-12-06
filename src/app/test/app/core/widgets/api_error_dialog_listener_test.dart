@@ -1,5 +1,5 @@
 import 'package:app/app/core/api/api_client_provider.dart';
-import 'package:app/app/ui_kit/components/message_dialog.dart';
+import 'package:app/app/ui_kit/components/dialogs/message_dialog.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';

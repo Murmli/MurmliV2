@@ -5,7 +5,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../i18n/strings.g.dart';
-import '../../ui_kit/components/message_dialog.dart';
+import '../../ui_kit/components/dialogs/message_dialog.dart';
 import '../api/failed_api_request_trace_id_provider.dart';
 import '../router/app_router_provider.dart';
 
