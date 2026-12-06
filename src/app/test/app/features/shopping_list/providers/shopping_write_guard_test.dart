@@ -1,7 +1,7 @@
 import 'package:app/app/core/sync/sync_core.dart';
 import 'package:app/app/features/shopping_list/data/shopping_list_exceptions.dart';
-import 'package:app/app/features/shopping_list/models/shopping_list_limit.dart';
-import 'package:app/app/features/shopping_list/models/shopping_write_result.dart';
+import 'package:app/app/features/shopping_list/models/writing/shopping_list_limit.dart';
+import 'package:app/app/features/shopping_list/models/writing/shopping_write_result.dart';
 import 'package:app/app/features/shopping_list/providers/shopping_write_guard.dart';
 import 'package:flutter_test/flutter_test.dart';
 

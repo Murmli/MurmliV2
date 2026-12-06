@@ -12,8 +12,8 @@ final _timerCall = RegExp(
 final _whitespace = RegExp(r'\s+');
 
 const timerExceptions = <String, String>{
-  'lib/app/features/shopping_list/data/mock_shopping_item_parser.dart':
-      'Mock simuliert die Antwortzeit bis zum echten Parser',
+  'lib/app/features/shopping_list/data/parser/mock_shopping_item_parser.dart':
+      'The mock simulates the response time until the real parser replaces it',
 };
 
 List<String> findTimerViolations(

@@ -1,15 +1,15 @@
-import 'package:app/app/features/shopping_list/models/cleanup_preview.dart';
-import 'package:app/app/features/shopping_list/models/cleanup_scope.dart';
-import 'package:app/app/features/shopping_list/models/market_category.dart';
-import 'package:app/app/features/shopping_list/models/new_shopping_item.dart';
-import 'package:app/app/features/shopping_list/models/shopping_write_result.dart';
-import 'package:app/app/features/shopping_list/providers/shopping_item_actions_provider.dart';
-import 'package:app/app/features/shopping_list/providers/shopping_item_repository_provider.dart';
+import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
+import 'package:app/app/features/shopping_list/models/items/new_shopping_item.dart';
+import 'package:app/app/features/shopping_list/models/screen/cleanup_preview.dart';
+import 'package:app/app/features/shopping_list/models/screen/cleanup_scope.dart';
+import 'package:app/app/features/shopping_list/models/writing/shopping_write_result.dart';
+import 'package:app/app/features/shopping_list/providers/items/shopping_item_actions_provider.dart';
+import 'package:app/app/features/shopping_list/providers/items/shopping_item_repository_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../core/sync/sync_test_setup.dart';
-import '../data/drift_shopping_list_repository_test.dart' show listBlock;
-import 'shopping_list_screen_state_provider_test.dart'
+import '../data/lists/drift_shopping_list_repository_test.dart' show listBlock;
+import 'screen/shopping_list_screen_state_provider_test.dart'
     show itemOf, openedStateOf, startHarness;
 
 void main() {

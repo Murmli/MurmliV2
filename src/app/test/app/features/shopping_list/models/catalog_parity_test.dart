@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:app/app/features/shopping_list/models/market_category.dart';
-import 'package:app/app/features/shopping_list/models/measurement_unit.dart';
+import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
+import 'package:app/app/features/shopping_list/models/items/measurement_unit.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
