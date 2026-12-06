@@ -6,7 +6,7 @@ const featuresRoot = 'lib/app/features/';
 
 final _timerCall = RegExp(
   r'\b(?:Timer\s*\(|Timer\s*\.\s*(?:new|periodic)\s*\(|'
-  r'Future\s*(?:<(?:[^<>;]|<[^<>;]*>)*>)?\s*\.\s*delayed\s*\()',
+  r'Future\s*(?:<(?:[^<>;]|<(?:[^<>;]|<[^<>;]*>)*>)*>)?\s*\.\s*delayed\s*\()',
 );
 
 final _whitespace = RegExp(r'\s+');
@@ -134,6 +134,12 @@ const _reportedExamples = [
     'final result = Future<List<int>>.delayed(duration);',
     1,
     'Future<List<int>>.delayed(',
+  ),
+  _ReportedExample(
+    'a delayed Future with a type argument nested two levels deep',
+    'final result = Future<Map<String, List<int>>>.delayed(duration);',
+    1,
+    'Future<Map<String,List<int>>>.delayed(',
   ),
   _ReportedExample(
     'a Timer.new constructor call',
