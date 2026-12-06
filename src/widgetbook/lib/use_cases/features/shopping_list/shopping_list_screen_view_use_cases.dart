@@ -1,0 +1,83 @@
+import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
+import 'package:app/app/features/shopping_list/models/items/pending_shopping_entry.dart';
+import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
+import 'package:app/app/features/shopping_list/models/lists/shopping_list_summary.dart';
+import 'package:app/app/features/shopping_list/models/screen/shopping_list_projection.dart';
+import 'package:app/app/features/shopping_list/views/screen/shopping_list_screen_view.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:murmli_widgetbook/support/shopping_list/sample_items.dart';
+import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
+
+const _sampleLists = [
+  ShoppingListSummary(
+    id: 'sample-list',
+    name: 'Wocheneinkauf',
+    openItemCount: 0,
+    isOwned: true,
+  ),
+];
+
+Widget _screenView({
+  List<ShoppingListSummary>? lists = _sampleLists,
+  List<ShoppingItem>? items,
+  List<PendingShoppingEntry> pendingEntries = const [],
+  bool isOffline = false,
+}) => ShoppingListScreenView(
+  state: buildShoppingListScreenState(
+    lists: lists,
+    openedListId: 'sample-list',
+    items: items,
+    categoryOrder: MarketCategory.values,
+    checkedExpanded: true,
+  ),
+  pendingEntries: pendingEntries,
+  isOffline: isOffline,
+  onCreateList: () {},
+  onSubmitEntry: (_) {},
+  onToggleChecked: (_) {},
+  onOpenMenu: (_) {},
+  onEdit: (_) {},
+  onDelete: (_) => Future.value(false),
+  onToggleCheckedSection: () {},
+  onClearChecked: () {},
+);
+
+@widgetbook.UseCase(
+  name: 'Loading',
+  type: ShoppingListScreenView,
+  path: '[Features]/Shopping list',
+)
+Widget loadingShoppingListScreenView(BuildContext context) =>
+    _screenView(lists: null);
+
+@widgetbook.UseCase(
+  name: 'Loading offline',
+  type: ShoppingListScreenView,
+  path: '[Features]/Shopping list',
+)
+Widget loadingOfflineShoppingListScreenView(BuildContext context) =>
+    _screenView(lists: null, isOffline: true);
+
+@widgetbook.UseCase(
+  name: 'No list',
+  type: ShoppingListScreenView,
+  path: '[Features]/Shopping list',
+)
+Widget noListShoppingListScreenView(BuildContext context) =>
+    _screenView(lists: const []);
+
+@widgetbook.UseCase(
+  name: 'Parsing',
+  type: ShoppingListScreenView,
+  path: '[Features]/Shopping list',
+)
+Widget parsingShoppingListScreenView(BuildContext context) => _screenView(
+  items: [...vegetableSectionSamples, ...checkedSectionSamples],
+  pendingEntries: const [
+    PendingShoppingEntry(
+      id: 'sample-entry',
+      listId: 'sample-list',
+      text: 'Hafermilch',
+    ),
+  ],
+);
