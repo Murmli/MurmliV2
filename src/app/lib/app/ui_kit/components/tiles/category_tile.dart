@@ -95,25 +95,34 @@ class CategoryTile extends StatelessWidget {
           color: isChecked ? colors.onTarget : family.background(colors),
           borderRadius: BorderRadius.circular(size.radius),
         ),
-        child: AnimatedSwitcher(
-          duration: duration,
-          child: isChecked
-              ? Icon(
-                  Icons.check_rounded,
-                  key: const ValueKey('checked'),
-                  size: size.iconSize,
-                  color: colors.surface,
-                )
-              : SvgPicture.asset(
-                  iconAsset,
-                  key: const ValueKey('category'),
-                  width: size.iconSize,
-                  height: size.iconSize,
-                  colorFilter: ColorFilter.mode(
-                    family.foreground(colors),
-                    BlendMode.srcIn,
-                  ),
+        // Both layers stay mounted because a keyed child switcher with
+        // constant keys collides when the tile flips again within the fade.
+        child: Stack(
+          alignment: AlignmentDirectional.center,
+          children: [
+            AnimatedOpacity(
+              opacity: isChecked ? 0 : 1,
+              duration: duration,
+              child: SvgPicture.asset(
+                iconAsset,
+                width: size.iconSize,
+                height: size.iconSize,
+                colorFilter: ColorFilter.mode(
+                  family.foreground(colors),
+                  BlendMode.srcIn,
                 ),
+              ),
+            ),
+            AnimatedOpacity(
+              opacity: isChecked ? 1 : 0,
+              duration: duration,
+              child: Icon(
+                Icons.check_rounded,
+                size: size.iconSize,
+                color: colors.surface,
+              ),
+            ),
+          ],
         ),
       ),
     );

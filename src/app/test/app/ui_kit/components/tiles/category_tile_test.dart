@@ -20,40 +20,70 @@ Widget _tile({
   ),
 );
 
+double _opacityOf(WidgetTester tester, Finder layer) => tester
+    .widget<FadeTransition>(
+      find.ancestor(of: layer, matching: find.byType(FadeTransition)).first,
+    )
+    .opacity
+    .value;
+
 void main() {
   group('CategoryTile', () {
-    testWidgets('unchecked shows the category icon and no check icon', (
+    testWidgets(
+      'three flips within one fade end on the last state without an error',
+      (tester) async {
+        await pumpComponent(tester, _tile());
+        for (final isChecked in [true, false, true]) {
+          await pumpComponent(tester, _tile(isChecked: isChecked));
+          await tester.pump(const Duration(milliseconds: 40));
+          expect(tester.takeException(), isNull);
+        }
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+        expect(_opacityOf(tester, find.byIcon(Icons.check_rounded)), 1);
+        expect(_opacityOf(tester, find.byType(SvgPicture)), 0);
+      },
+    );
+
+    testWidgets('unchecked shows the category icon and hides the check icon', (
       tester,
     ) async {
       await pumpComponent(tester, _tile());
 
-      expect(find.byType(SvgPicture), findsOneWidget);
-      expect(find.byIcon(Icons.check_rounded), findsNothing);
+      expect(_opacityOf(tester, find.byType(SvgPicture)), 1);
+      expect(_opacityOf(tester, find.byIcon(Icons.check_rounded)), 0);
     });
 
-    testWidgets('checked shows the check icon instead of the category icon', (
+    testWidgets('checked shows the check icon and hides the category icon', (
       tester,
     ) async {
       await pumpComponent(tester, _tile(isChecked: true));
       await tester.pumpAndSettle();
 
-      expect(find.byIcon(Icons.check_rounded), findsOneWidget);
-      expect(find.byType(SvgPicture), findsNothing);
+      expect(_opacityOf(tester, find.byIcon(Icons.check_rounded)), 1);
+      expect(_opacityOf(tester, find.byType(SvgPicture)), 0);
     });
 
-    testWidgets('checking keeps the category icon while the change runs', (
+    testWidgets('checking fades both icons while the change runs', (
       tester,
     ) async {
       await pumpComponent(tester, _tile());
       await pumpComponent(tester, _tile(isChecked: true));
       await tester.pump(const Duration(milliseconds: 50));
 
-      expect(find.byType(SvgPicture), findsOneWidget);
-      expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+      expect(
+        _opacityOf(tester, find.byType(SvgPicture)),
+        allOf(greaterThan(0), lessThan(1)),
+      );
+      expect(
+        _opacityOf(tester, find.byIcon(Icons.check_rounded)),
+        allOf(greaterThan(0), lessThan(1)),
+      );
 
       await tester.pumpAndSettle();
 
-      expect(find.byType(SvgPicture), findsNothing);
+      expect(_opacityOf(tester, find.byType(SvgPicture)), 0);
     });
 
     testWidgets('checking changes in the same frame under reduced motion', (
@@ -64,8 +94,8 @@ void main() {
       await pumpComponent(tester, _tile(isChecked: true));
       await tester.pump();
 
-      expect(find.byType(SvgPicture), findsNothing);
-      expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+      expect(_opacityOf(tester, find.byType(SvgPicture)), 0);
+      expect(_opacityOf(tester, find.byIcon(Icons.check_rounded)), 1);
     });
 
     testWidgets('unchecking brings the category icon back', (tester) async {
@@ -73,8 +103,8 @@ void main() {
       await pumpComponent(tester, _tile());
       await tester.pumpAndSettle();
 
-      expect(find.byType(SvgPicture), findsOneWidget);
-      expect(find.byIcon(Icons.check_rounded), findsNothing);
+      expect(_opacityOf(tester, find.byType(SvgPicture)), 1);
+      expect(_opacityOf(tester, find.byIcon(Icons.check_rounded)), 0);
     });
 
     for (final size in CategoryTileSize.values) {
