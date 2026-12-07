@@ -1,0 +1,68 @@
+import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
+import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
+import 'package:app/app/features/shopping_list/views/items/quantity_label.dart';
+import 'package:app/i18n/strings.g.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+ShoppingItem _item({double? quantity, String? unitKey}) => ShoppingItem(
+  id: 'item',
+  listId: 'list',
+  name: 'Milk',
+  quantity: quantity,
+  unitKey: unitKey,
+  category: MarketCategory.dairy,
+  checked: false,
+  language: 'de',
+  createdAt: DateTime.utc(2026),
+  changedAt: DateTime.utc(2026),
+  changedBy: null,
+  recipeLink: null,
+);
+
+void main() {
+  final german = AppLocale.de.buildSync();
+  late final Translations english;
+
+  setUpAll(() async {
+    english = await AppLocale.en.build();
+  });
+
+  group('quantityLabel', () {
+    test('joins number and unit with the separator of the language', () {
+      final item = _item(quantity: 1.5, unitKey: 'liter');
+
+      expect(quantityLabel(item, german), '1,5 l');
+      expect(quantityLabel(item, english), '1.5 l');
+    });
+
+    test('shows a whole quantity without decimals', () {
+      expect(
+        quantityLabel(_item(quantity: 200, unitKey: 'gram'), german),
+        '200 g',
+      );
+    });
+
+    test('shows the number only without a unit', () {
+      expect(quantityLabel(_item(quantity: 3), german), '3');
+    });
+
+    test('shows the abbreviation only without a quantity', () {
+      final item = _item(unitKey: 'piece');
+
+      expect(quantityLabel(item, german), 'Stk.');
+      expect(quantityLabel(item, english), 'pc.');
+    });
+
+    test('shows the number only for a unit key this version does not know', () {
+      expect(quantityLabel(_item(quantity: 3, unitKey: 'bunch'), german), '3');
+    });
+
+    test('gives no label without quantity and unit', () {
+      expect(quantityLabel(_item(), german), isNull);
+    });
+
+    test('gives no label for an unknown unit key without a quantity', () {
+      expect(quantityLabel(_item(unitKey: 'bunch'), german), isNull);
+    });
+  });
+}

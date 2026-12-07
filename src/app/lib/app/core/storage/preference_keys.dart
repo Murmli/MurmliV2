@@ -3,6 +3,15 @@ abstract final class PreferenceKeys {
   static const themeMode = 'theme_mode';
   static const crashReportingEnabled = 'crash_reporting_enabled';
   static const installed = 'installed';
+  static const lastOpenedShoppingListId = 'last_opened_shopping_list_id';
+  static const shoppingListCheckedExpanded = 'shopping_list_checked_expanded';
 
-  static const all = {appLanguage, themeMode, crashReportingEnabled, installed};
+  static const all = {
+    appLanguage,
+    themeMode,
+    crashReportingEnabled,
+    installed,
+    lastOpenedShoppingListId,
+    shoppingListCheckedExpanded,
+  };
 }

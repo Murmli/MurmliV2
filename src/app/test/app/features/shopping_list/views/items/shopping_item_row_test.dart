@@ -1,0 +1,275 @@
+import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
+import 'package:app/app/features/shopping_list/models/items/recipe_link.dart';
+import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
+import 'package:app/app/features/shopping_list/views/items/shopping_item_row.dart';
+import 'package:app/app/ui_kit/components/tiles/category_tile.dart';
+import 'package:app/i18n/strings.g.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../../helpers/pump/pump_view.dart';
+
+ShoppingItem _item({
+  String name = 'Milch',
+  double? quantity,
+  String? unitKey,
+  bool checked = false,
+  RecipeLink? recipeLink,
+}) => ShoppingItem(
+  id: 'item',
+  listId: 'list',
+  name: name,
+  quantity: quantity,
+  unitKey: unitKey,
+  category: MarketCategory.dairy,
+  checked: checked,
+  language: 'de',
+  createdAt: DateTime.utc(2026),
+  changedAt: DateTime.utc(2026),
+  changedBy: null,
+  recipeLink: recipeLink,
+);
+
+const _recipeLink = RecipeLink(recipeId: 'recipe', recipeName: 'Pfannkuchen');
+
+class _Calls {
+  int toggled = 0;
+  int menuOpened = 0;
+  int edited = 0;
+  int deleted = 0;
+
+  Future<bool> delete() async {
+    deleted++;
+    return false;
+  }
+}
+
+Future<_Calls> _pumpRow(
+  WidgetTester tester,
+  ShoppingItem item, {
+  TextDirection textDirection = TextDirection.ltr,
+}) async {
+  final calls = _Calls();
+  await pumpView(
+    tester,
+    ListView(
+      children: [
+        ShoppingItemRow(
+          item: item,
+          showDivider: false,
+          onToggleChecked: () => calls.toggled++,
+          onOpenMenu: () => calls.menuOpened++,
+          onEdit: () => calls.edited++,
+          onDelete: calls.delete,
+        ),
+      ],
+    ),
+    textDirection: textDirection,
+  );
+  return calls;
+}
+
+void main() {
+  setUpAll(() async {
+    await AppLocale.en.build();
+  });
+
+  tearDown(() => LocaleSettings.setLocaleSync(AppLocale.de));
+
+  group('ShoppingItemRow gestures', () {
+    testWidgets('a tap on the tile only toggles', (tester) async {
+      final calls = await _pumpRow(tester, _item());
+
+      await tester.tap(find.byType(CategoryTile));
+
+      expect(
+        (calls.toggled, calls.menuOpened, calls.edited, calls.deleted),
+        (1, 0, 0, 0),
+      );
+    });
+
+    testWidgets('a tap on the name only opens the menu', (tester) async {
+      final calls = await _pumpRow(tester, _item());
+
+      await tester.tap(find.text('Milch'));
+
+      expect(
+        (calls.toggled, calls.menuOpened, calls.edited, calls.deleted),
+        (0, 1, 0, 0),
+      );
+    });
+
+    testWidgets('a long press on the name only edits', (tester) async {
+      final calls = await _pumpRow(tester, _item());
+
+      await tester.longPress(find.text('Milch'));
+
+      expect(
+        (calls.toggled, calls.menuOpened, calls.edited, calls.deleted),
+        (0, 0, 1, 0),
+      );
+    });
+
+    testWidgets('the check target reaches the top and bottom edge of a row '
+        'with a recipe line', (tester) async {
+      final calls = await _pumpRow(tester, _item(recipeLink: _recipeLink));
+      final rect = tester.getRect(find.byType(ShoppingItemRow));
+
+      await tester.tapAt(Offset(rect.left + 24, rect.top + 2));
+      await tester.tapAt(Offset(rect.left + 24, rect.bottom - 2));
+
+      expect((calls.toggled, calls.menuOpened), (2, 0));
+    });
+
+    testWidgets('the check target stays at the line start under right to left '
+        'text', (tester) async {
+      final calls = await _pumpRow(
+        tester,
+        _item(),
+        textDirection: TextDirection.rtl,
+      );
+      final rect = tester.getRect(find.byType(ShoppingItemRow));
+
+      await tester.tapAt(Offset(rect.right - 24, rect.center.dy));
+
+      expect((calls.toggled, calls.menuOpened), (1, 0));
+    });
+
+    testWidgets('a swipe toward the line start deletes', (tester) async {
+      final calls = await _pumpRow(tester, _item());
+
+      await tester.drag(find.text('Milch'), const Offset(-400, 0));
+      await tester.pumpAndSettle();
+
+      expect(calls.deleted, 1);
+    });
+  });
+
+  group('ShoppingItemRow semantics', () {
+    testWidgets('the tile is a button that names the action', (tester) async {
+      final handle = tester.ensureSemantics();
+      final calls = await _pumpRow(tester, _item());
+
+      final node = tester.getSemantics(find.bySemanticsLabel('Milch abhaken'));
+      expect(node, isSemantics(isButton: true, hasTapAction: true));
+      tester.semantics.tap(find.semantics.byLabel('Milch abhaken'));
+
+      expect(calls.toggled, 1);
+      handle.dispose();
+    });
+
+    testWidgets('the tile of a checked item offers to reopen it', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await _pumpRow(tester, _item(checked: true));
+
+      expect(find.bySemanticsLabel('Milch wieder öffnen'), findsOneWidget);
+      expect(find.bySemanticsLabel('Milch abhaken'), findsNothing);
+      handle.dispose();
+    });
+
+    testWidgets('the delete action sits on the labelled node and deletes', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final calls = await _pumpRow(
+        tester,
+        _item(quantity: 1.5, unitKey: 'liter'),
+      );
+      const deleteAction = CustomSemanticsAction(label: 'Löschen');
+      final menuNode = find.semantics.byLabel(RegExp(r'^Milch\n1,5 l'));
+
+      expect(
+        tester.getSemantics(find.text('Milch')),
+        isSemantics(isButton: true, label: 'Milch\n1,5 l'),
+      );
+      tester.semantics.customAction(menuNode, deleteAction);
+      expect(calls.deleted, 1);
+
+      await tester.drag(find.text('Milch'), const Offset(-400, 0));
+      await tester.pumpAndSettle();
+      expect(calls.deleted, 2);
+      handle.dispose();
+    });
+  });
+
+  group('ShoppingItemRow content', () {
+    testWidgets('an open item with a recipe link shows the recipe name', (
+      tester,
+    ) async {
+      await _pumpRow(tester, _item(recipeLink: _recipeLink));
+
+      expect(find.text('Pfannkuchen'), findsOneWidget);
+    });
+
+    testWidgets('a checked item hides the recipe name', (tester) async {
+      await _pumpRow(tester, _item(checked: true, recipeLink: _recipeLink));
+
+      expect(find.text('Pfannkuchen'), findsNothing);
+    });
+
+    testWidgets('an open item without a recipe link shows no recipe line', (
+      tester,
+    ) async {
+      await _pumpRow(tester, _item());
+
+      expect(find.text('Pfannkuchen'), findsNothing);
+    });
+
+    testWidgets('a checked item strikes its name through', (tester) async {
+      await _pumpRow(tester, _item(checked: true));
+
+      final style = tester.widget<Text>(find.text('Milch')).style;
+      expect(style?.decoration, TextDecoration.lineThrough);
+    });
+
+    testWidgets('a quantity with a unit uses the German separator', (
+      tester,
+    ) async {
+      await _pumpRow(tester, _item(quantity: 1.5, unitKey: 'liter'));
+
+      expect(find.text('1,5 l'), findsOneWidget);
+    });
+
+    testWidgets('a quantity with a unit uses the English separator', (
+      tester,
+    ) async {
+      LocaleSettings.setLocaleSync(AppLocale.en);
+      await _pumpRow(tester, _item(quantity: 1.5, unitKey: 'liter'));
+
+      expect(find.text('1.5 l'), findsOneWidget);
+    });
+
+    testWidgets('an item without quantity and unit shows no quantity text', (
+      tester,
+    ) async {
+      await _pumpRow(tester, _item());
+
+      expect(find.byType(Text), findsOneWidget);
+    });
+
+    testWidgets('a long name stays on one line and the quantity stays at the '
+        'line end', (tester) async {
+      await _pumpRow(
+        tester,
+        _item(
+          name: 'Haferflocken kernig aus ökologischem Anbau ' * 4,
+          quantity: 2,
+        ),
+      );
+
+      final name = tester.widget<Text>(find.textContaining('Haferflocken'));
+      final rect = tester.getRect(find.byType(ShoppingItemRow));
+      expect(name.maxLines, 1);
+      expect(name.overflow, TextOverflow.ellipsis);
+      expect(
+        tester.getRect(find.text('2')).right,
+        lessThanOrEqualTo(rect.right),
+      );
+      expect(tester.getRect(find.text('2')).right, closeTo(rect.right, 0.5));
+      expect(tester.takeException(), isNull);
+    });
+  });
+}

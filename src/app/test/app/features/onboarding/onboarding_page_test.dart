@@ -14,11 +14,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 import '../../../helpers/authentication.dart';
-import '../../../helpers/crash_reporter.dart';
-import '../../../helpers/google_sign_in.dart';
+import '../../../helpers/fakes/crash_reporter.dart';
+import '../../../helpers/fakes/google_sign_in.dart';
+import '../../../helpers/fakes/sign_in_with_apple.dart';
 import '../../../helpers/preferences.dart';
-import '../../../helpers/pump_app.dart';
-import '../../../helpers/sign_in_with_apple.dart';
+import '../../../helpers/pump/pump_app.dart';
 
 void main() {
   final germanTranslations = AppLocale.de.buildSync();

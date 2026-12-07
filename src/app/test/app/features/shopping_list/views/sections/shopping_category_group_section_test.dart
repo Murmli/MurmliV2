@@ -1,0 +1,167 @@
+import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
+import 'package:app/app/features/shopping_list/models/categories/shopping_category_group.dart';
+import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
+import 'package:app/app/features/shopping_list/views/items/shopping_item_row.dart';
+import 'package:app/app/features/shopping_list/views/sections/shopping_category_group_section.dart';
+import 'package:app/app/ui_kit/components/tiles/category_tile.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../../helpers/pump/pump_view.dart';
+import '../../../../../helpers/reduced_motion.dart';
+
+const _shortDuration = Duration(milliseconds: 200);
+
+ShoppingItem _item(String name, {bool checked = false}) => ShoppingItem(
+  id: name,
+  listId: 'list',
+  name: name,
+  quantity: null,
+  unitKey: null,
+  category: MarketCategory.vegetables,
+  checked: checked,
+  language: 'de',
+  createdAt: DateTime.utc(2026),
+  changedAt: DateTime.utc(2026),
+  changedBy: null,
+  recipeLink: null,
+);
+
+ShoppingCategoryGroup _group(List<ShoppingItem> items) =>
+    ShoppingCategoryGroup(category: MarketCategory.vegetables, items: items);
+
+class _Calls {
+  final toggled = <ShoppingItem>[];
+  final menuOpened = <ShoppingItem>[];
+}
+
+Future<_Calls> _pumpSection(
+  WidgetTester tester,
+  ValueNotifier<ShoppingCategoryGroup> group, {
+  ShoppingItem Function(ShoppingItem removedItem)? latestItemOf,
+}) async {
+  final calls = _Calls();
+  await pumpView(
+    tester,
+    ValueListenableBuilder(
+      valueListenable: group,
+      builder: (context, value, child) => CustomScrollView(
+        slivers: [
+          ShoppingCategoryGroupSection(
+            group: value,
+            onToggleChecked: calls.toggled.add,
+            onOpenMenu: calls.menuOpened.add,
+            onEdit: (_) {},
+            onDelete: (_) async => false,
+            latestItemOf: latestItemOf,
+          ),
+        ],
+      ),
+    ),
+  );
+  return calls;
+}
+
+double _sectionExtent(WidgetTester tester) => tester
+    .renderObject<RenderSliver>(
+      find.byType(SliverMainAxisGroup, skipOffstage: false),
+    )
+    .geometry!
+    .scrollExtent;
+
+void main() {
+  group('ShoppingCategoryGroupSection', () {
+    testWidgets('shows the category name as a header, the count, a row per '
+        'item and a divider above every row but the first', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _pumpSection(
+        tester,
+        ValueNotifier(_group([_item('Eins'), _item('Zwei'), _item('Drei')])),
+      );
+
+      expect(find.text('Gemüse'), findsOneWidget);
+      expect(find.text('3'), findsOneWidget);
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Gemüse')),
+        isSemantics(isHeader: true),
+      );
+      expect(find.byType(ShoppingItemRow), findsNWidgets(3));
+      expect(find.byType(Divider), findsNWidgets(2));
+      handle.dispose();
+    });
+
+    testWidgets('a single item has no divider', (tester) async {
+      await _pumpSection(tester, ValueNotifier(_group([_item('Eins')])));
+
+      expect(find.byType(ShoppingItemRow), findsOneWidget);
+      expect(find.byType(Divider), findsNothing);
+    });
+
+    testWidgets('a tap on the tile toggles and a tap on the name opens the '
+        'menu of that item', (tester) async {
+      final second = _item('Zwei');
+      final calls = await _pumpSection(
+        tester,
+        ValueNotifier(_group([_item('Eins'), second])),
+      );
+
+      await tester.tap(find.byType(CategoryTile).at(1));
+      await tester.tap(find.text('Zwei'));
+
+      expect(calls.toggled, [second]);
+      expect(calls.menuOpened, [second]);
+    });
+
+    testWidgets('keeps the last count while the section hides and has no '
+        'extent after the short duration', (tester) async {
+      final group = ValueNotifier(_group([_item('Eins')]));
+      await _pumpSection(tester, group);
+      expect(_sectionExtent(tester), greaterThan(0));
+
+      group.value = _group([]);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.text('1', skipOffstage: false), findsOneWidget);
+      expect(_sectionExtent(tester), greaterThan(0));
+
+      await tester.pumpAndSettle(_shortDuration);
+
+      expect(_sectionExtent(tester), 0);
+    });
+
+    testWidgets('hides in the same frame under reduced motion', (tester) async {
+      disableAnimations(tester);
+      final group = ValueNotifier(_group([_item('Eins')]));
+      await _pumpSection(tester, group);
+
+      group.value = _group([]);
+      await tester.pump();
+
+      expect(_sectionExtent(tester), 0);
+    });
+
+    testWidgets('shows the latest version of an item while its row leaves', (
+      tester,
+    ) async {
+      final leaving = _item('Eins');
+      final group = ValueNotifier(_group([leaving, _item('Zwei')]));
+      await _pumpSection(
+        tester,
+        group,
+        latestItemOf: (removedItem) => removedItem.copyWith(checked: true),
+      );
+      bool isCheckedTile(Widget widget) =>
+          widget is CategoryTile && widget.isChecked;
+      expect(find.byWidgetPredicate(isCheckedTile), findsNothing);
+
+      group.value = _group([_item('Zwei')]);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.byWidgetPredicate(isCheckedTile), findsOneWidget);
+      expect(find.text('Eins'), findsOneWidget);
+    });
+  });
+}

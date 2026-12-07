@@ -1,5 +1,5 @@
 import 'package:app/app/core/api/api_client_provider.dart';
-import 'package:app/app/ui_kit/components/message_dialog.dart';
+import 'package:app/app/ui_kit/components/dialogs/message_dialog.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,9 +7,9 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../helpers/authentication.dart';
-import '../../../helpers/http_client_adapter.dart';
+import '../../../helpers/fakes/http_client_adapter.dart';
 import '../../../helpers/lifecycle.dart';
-import '../../../helpers/pump_app.dart';
+import '../../../helpers/pump/pump_app.dart';
 
 void main() {
   final translations = AppLocale.de.buildSync().apiError;

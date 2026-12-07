@@ -1,6 +1,6 @@
 import 'package:app/app/core/database/app_database.dart';
 import 'package:app/app/core/logging/talker_provider.dart';
-import 'package:app/app/core/sync/sync_data_types_provider.dart';
+import 'package:app/app/core/sync/data_types/sync_data_types_provider.dart';
 import 'package:app/app/core/sync/sync_notice.dart';
 import 'package:app/app/features/settings/sync/account_settings_data_type.dart';
 import 'package:drift/drift.dart' show Value;
@@ -21,11 +21,11 @@ Map<String, Object?> _record(
 
 Map<String, Object?> _listScopeBlock() => scopeBlock(
   _listScopeId,
-  kind: 'shoppingList',
+  kind: 'retiredBoard',
   fullState: true,
   records: [
-    _record('shoppingList', _listScopeId, {'name': 'Groceries'}),
-    _record('shoppingListItem', 'item-1', {
+    _record('retiredBoard', _listScopeId, {'name': 'Groceries'}),
+    _record('retiredCard', 'item-1', {
       'name': 'Milk',
       'category': 'dairy',
       'checked': false,
@@ -36,7 +36,8 @@ Map<String, Object?> _listScopeBlock() => scopeBlock(
 );
 
 void main() {
-  test('syncDataTypes registers only the account settings', () async {
+  test('syncDataTypes registers the account settings and the three shopping '
+      'list data types', () async {
     final container = createContainer(await createPreferences({}));
 
     final names = [
@@ -44,10 +45,15 @@ void main() {
         dataType.name,
     ];
 
-    expect(names, ['accountSettings']);
+    expect(names, [
+      'accountSettings',
+      'shoppingList',
+      'shoppingListItem',
+      'shoppingCategoryOrder',
+    ]);
   });
 
-  group('SyncCore without the shopping list data types', () {
+  group('SyncCore without an unregistered root data type', () {
     late SyncTestHarness harness;
 
     setUp(() async {
@@ -64,7 +70,7 @@ void main() {
           records: [
             serverRecord(testNote, 'note-1', 'one'),
             _record('accountSettings', personalScopeId, {'language': 'german'}),
-            _record('shoppingCategoryOrder', personalScopeId, {
+            _record('retiredOrder', personalScopeId, {
               'categories': ['frozen'],
             }),
           ],
@@ -137,7 +143,7 @@ void main() {
               id: 'list-command',
               kind: 'setFields',
               scopeId: _listScopeId,
-              dataType: 'shoppingListItem',
+              dataType: 'retiredCard',
               recordId: 'item-1',
               fields: const Value('{"checked":true}'),
               time: harness.now.millisecondsSinceEpoch,
@@ -168,14 +174,7 @@ void main() {
           for (final notice in await harness.core.watchNotices().first)
             (notice.kind, notice.dataType, notice.recordId, notice.reason),
         ],
-        [
-          (
-            SyncNoticeKind.rejectedCommand,
-            'shoppingListItem',
-            'item-1',
-            'invalid',
-          ),
-        ],
+        [(SyncNoticeKind.rejectedCommand, 'retiredCard', 'item-1', 'invalid')],
       );
       expect(await testNote.readRecords(harness.database), {'note-2': 'two'});
       expect(

@@ -12,10 +12,10 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:talker/talker.dart';
 
 import '../../../helpers/authentication.dart';
-import '../../../helpers/http_client_adapter.dart';
+import '../../../helpers/fakes/http_client_adapter.dart';
+import '../../../helpers/fakes/sentry.dart';
 import '../../../helpers/preferences.dart';
 import '../../../helpers/provider_container.dart';
-import '../../../helpers/sentry.dart';
 
 void main() {
   late ProviderContainer container;

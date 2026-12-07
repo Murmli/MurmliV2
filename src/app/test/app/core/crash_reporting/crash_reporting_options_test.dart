@@ -5,10 +5,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
 import '../../../helpers/authentication.dart';
-import '../../../helpers/http_client_adapter.dart';
+import '../../../helpers/fakes/http_client_adapter.dart';
+import '../../../helpers/fakes/sentry.dart';
 import '../../../helpers/preferences.dart';
 import '../../../helpers/provider_container.dart';
-import '../../../helpers/sentry.dart';
 
 void main() {
   group('configureCrashReporting', () {

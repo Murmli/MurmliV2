@@ -2,8 +2,8 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../i18n/strings.g.dart';
-import '../../../ui_kit/components/list_entry.dart';
-import '../../../ui_kit/components/section_card.dart';
+import '../../../ui_kit/components/lists/list_entry.dart';
+import '../../../ui_kit/components/lists/section_card.dart';
 import '../providers/app_version_provider.dart';
 
 class AboutSection extends StatelessWidget {

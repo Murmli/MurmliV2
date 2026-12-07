@@ -1,0 +1,379 @@
+import 'package:app/app/ui_kit/components/inputs/pill_input_field.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../helpers/pump/pump_component.dart';
+
+const _hint = 'Artikel hinzufügen';
+const _label = 'Neuer Artikel';
+const _sendLabel = 'Senden';
+const _attachLabel = 'Anhängen';
+const _accessoryLabel = '2 von 16 erledigt';
+const _announcement = '„Milch“ wird verarbeitet';
+
+final _accessory = Semantics(
+  label: _accessoryLabel,
+  child: SizedBox(width: 36, height: 22),
+);
+
+Future<List<String>> _pumpField(
+  WidgetTester tester, {
+  Widget? accessory,
+  String? announcement,
+  String? attachLabel,
+  VoidCallback? onAttach,
+  int? maxLength,
+  String initialText = '',
+}) async {
+  final submitted = <String>[];
+  await pumpComponent(
+    tester,
+    Align(
+      alignment: Alignment.topCenter,
+      child: PillInputField(
+        hint: _hint,
+        label: _label,
+        sendLabel: _sendLabel,
+        onSubmitted: submitted.add,
+        accessory: accessory,
+        announcement: announcement,
+        attachLabel: attachLabel,
+        onAttach: onAttach,
+        maxLength: maxLength,
+        initialText: initialText,
+      ),
+    ),
+  );
+  return submitted;
+}
+
+Future<void> _enterText(WidgetTester tester, String text) async {
+  await tester.enterText(find.byType(TextField), text);
+  await tester.pump();
+}
+
+String _fieldText(WidgetTester tester) =>
+    tester.widget<TextField>(find.byType(TextField)).controller!.text;
+
+bool _hasFocus(WidgetTester tester) =>
+    tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus;
+
+Future<void> _tapSend(WidgetTester tester) async {
+  await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+  await tester.pump();
+}
+
+void main() {
+  group('PillInputField', () {
+    group('sending', () {
+      testWidgets('empty field disables send and a tap sends nothing', (
+        tester,
+      ) async {
+        final handle = tester.ensureSemantics();
+        final submitted = await _pumpField(tester);
+
+        expect(
+          tester.getSemantics(find.bySemanticsLabel(_sendLabel)),
+          isSemantics(
+            isButton: true,
+            hasEnabledState: true,
+            isEnabled: false,
+            hasTapAction: false,
+          ),
+        );
+        await _tapSend(tester);
+
+        expect(submitted, isEmpty);
+        handle.dispose();
+      });
+
+      testWidgets('spaces only disable send and neither send nor done send', (
+        tester,
+      ) async {
+        final handle = tester.ensureSemantics();
+        final submitted = await _pumpField(tester);
+
+        await _enterText(tester, '   ');
+
+        expect(
+          tester.getSemantics(find.bySemanticsLabel(_sendLabel)),
+          isSemantics(hasEnabledState: true, isEnabled: false),
+        );
+        await _tapSend(tester);
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pump();
+
+        expect(submitted, isEmpty);
+        expect(_fieldText(tester), '   ');
+        handle.dispose();
+      });
+
+      testWidgets(
+        'send hands over the untrimmed text, clears and keeps focus',
+        (tester) async {
+          final submitted = await _pumpField(tester);
+
+          await _enterText(tester, '  Milch ');
+          await _tapSend(tester);
+
+          expect(submitted, ['  Milch ']);
+          expect(_fieldText(tester), isEmpty);
+          expect(_hasFocus(tester), isTrue);
+        },
+      );
+
+      testWidgets('done key hands over the text, clears and keeps focus', (
+        tester,
+      ) async {
+        final submitted = await _pumpField(tester);
+
+        await _enterText(tester, 'Brot');
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pump();
+
+        expect(submitted, ['Brot']);
+        expect(_fieldText(tester), isEmpty);
+        expect(_hasFocus(tester), isTrue);
+      });
+
+      testWidgets(
+        'typed text enables send and carries the field label as hint',
+        (tester) async {
+          final handle = tester.ensureSemantics();
+          await _pumpField(tester);
+
+          await _enterText(tester, 'Milch');
+
+          expect(
+            tester.getSemantics(find.bySemanticsLabel(_sendLabel)),
+            isSemantics(
+              isButton: true,
+              hasEnabledState: true,
+              isEnabled: true,
+              hasTapAction: true,
+              hint: _label,
+            ),
+          );
+          handle.dispose();
+        },
+      );
+
+      testWidgets('initial text is shown and enables send', (tester) async {
+        final submitted = await _pumpField(tester, initialText: 'Milch');
+
+        expect(_fieldText(tester), 'Milch');
+        await _tapSend(tester);
+
+        expect(submitted, ['Milch']);
+      });
+    });
+
+    group('attach button', () {
+      testWidgets('without an attach label there is no attach button', (
+        tester,
+      ) async {
+        await _pumpField(tester);
+
+        expect(find.byIcon(Icons.attach_file), findsNothing);
+      });
+
+      testWidgets('without onAttach it is disabled and a tap does nothing', (
+        tester,
+      ) async {
+        final handle = tester.ensureSemantics();
+        final submitted = await _pumpField(tester, attachLabel: _attachLabel);
+
+        expect(
+          tester.getSemantics(find.bySemanticsLabel(_attachLabel)),
+          isSemantics(
+            isButton: true,
+            hasEnabledState: true,
+            isEnabled: false,
+            hasTapAction: false,
+          ),
+        );
+        await tester.tap(find.byIcon(Icons.attach_file));
+        await tester.pump();
+
+        expect(submitted, isEmpty);
+        expect(tester.takeException(), isNull);
+        handle.dispose();
+      });
+
+      testWidgets('with onAttach a tap calls it', (tester) async {
+        var attached = 0;
+        await _pumpField(
+          tester,
+          attachLabel: _attachLabel,
+          onAttach: () => attached++,
+        );
+
+        await tester.tap(find.byIcon(Icons.attach_file));
+
+        expect(attached, 1);
+      });
+    });
+
+    group('input filtering', () {
+      testWidgets('windows line breaks become one space', (tester) async {
+        await _pumpField(tester);
+
+        await _enterText(tester, 'Milch\r\nBrot');
+
+        expect(_fieldText(tester), 'Milch Brot');
+      });
+
+      testWidgets('300 letters are cut silently at 256', (tester) async {
+        await _pumpField(tester, maxLength: 256);
+
+        await _enterText(tester, 'a' * 300);
+
+        expect(_fieldText(tester), 'a' * 256);
+      });
+
+      testWidgets('300 emoji are cut at 256 UTF-16 units', (tester) async {
+        await _pumpField(tester, maxLength: 256);
+
+        await _enterText(tester, '😀' * 300);
+
+        final text = _fieldText(tester);
+        expect(text.length, 256);
+        expect(text.codeUnitAt(255), inInclusiveRange(0xDC00, 0xDFFF));
+      });
+
+      testWidgets('a cut inside a surrogate pair drops the high surrogate', (
+        tester,
+      ) async {
+        await _pumpField(tester, maxLength: 256);
+
+        await _enterText(tester, 'a${'😀' * 300}');
+
+        final text = _fieldText(tester);
+        expect(text.length, 255);
+        expect(text.codeUnitAt(254), inInclusiveRange(0xDC00, 0xDFFF));
+      });
+
+      testWidgets('without maxLength the text is not cut', (tester) async {
+        await _pumpField(tester);
+
+        await _enterText(tester, 'a' * 300);
+
+        expect(_fieldText(tester), hasLength(300));
+      });
+
+      testWidgets(
+        'a line break pasted at the limit is replaced before cutting',
+        (tester) async {
+          await _pumpField(tester, maxLength: 5);
+
+          await _enterText(tester, 'ab\r\ncdef');
+
+          expect(_fieldText(tester), 'ab cd');
+        },
+      );
+    });
+
+    group('accessory and announcement', () {
+      testWidgets(
+        'accessory is hidden while typing and returns after sending',
+        (tester) async {
+          final handle = tester.ensureSemantics();
+          await _pumpField(tester, accessory: _accessory);
+          expect(find.semantics.byLabel(_accessoryLabel), findsOneWidget);
+
+          await _enterText(tester, 'Milch');
+          expect(find.semantics.byLabel(_accessoryLabel), findsNothing);
+
+          await _tapSend(tester);
+          expect(find.semantics.byLabel(_accessoryLabel), findsOneWidget);
+          handle.dispose();
+        },
+      );
+
+      testWidgets('accessory returns after the text is cleared', (
+        tester,
+      ) async {
+        final handle = tester.ensureSemantics();
+        await _pumpField(tester, accessory: _accessory);
+
+        await _enterText(tester, 'Milch');
+        await _enterText(tester, '');
+
+        expect(find.semantics.byLabel(_accessoryLabel), findsOneWidget);
+        handle.dispose();
+      });
+
+      testWidgets('an accessory that appears does so without animation', (
+        tester,
+      ) async {
+        await _pumpField(tester);
+
+        await _pumpField(tester, accessory: _accessory);
+
+        expect(tester.hasRunningAnimations, isFalse);
+        expect(find.byWidget(_accessory), findsOneWidget);
+        expect(tester.getSize(find.byWidget(_accessory)).width, 36);
+      });
+
+      testWidgets('announcement is one live region with an empty field', (
+        tester,
+      ) async {
+        final handle = tester.ensureSemantics();
+        await _pumpField(
+          tester,
+          accessory: _accessory,
+          announcement: _announcement,
+        );
+
+        expect(find.semantics.byLabel(_announcement), findsOneWidget);
+        expect(
+          tester.getSemantics(find.bySemanticsLabel(_announcement)),
+          isSemantics(isLiveRegion: true),
+        );
+        handle.dispose();
+      });
+
+      testWidgets('announcement stays while text hides the accessory', (
+        tester,
+      ) async {
+        final handle = tester.ensureSemantics();
+        await _pumpField(
+          tester,
+          accessory: _accessory,
+          announcement: _announcement,
+        );
+
+        await _enterText(tester, 'Brot');
+
+        expect(find.semantics.byLabel(_accessoryLabel), findsNothing);
+        expect(find.semantics.byLabel(_announcement), findsOneWidget);
+        expect(
+          tester.getSemantics(find.bySemanticsLabel(_announcement)),
+          isSemantics(isLiveRegion: true),
+        );
+        handle.dispose();
+      });
+
+      testWidgets('no announcement gives no live region', (tester) async {
+        final handle = tester.ensureSemantics();
+        await _pumpField(tester, accessory: _accessory);
+
+        expect(find.semantics.byLabel(_announcement), findsNothing);
+        handle.dispose();
+      });
+    });
+
+    testWidgets('text field label is read together with the placeholder', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await _pumpField(tester);
+
+      expect(
+        tester.getSemantics(find.byType(TextField)),
+        isSemantics(isTextField: true, label: '$_label\n$_hint'),
+      );
+      handle.dispose();
+    });
+  });
+}

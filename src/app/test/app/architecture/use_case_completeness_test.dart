@@ -12,6 +12,16 @@ const widgetBases = {
 
 const allowedCatalogPaths = {'[Foundations]', '[Components]'};
 
+final _featureCatalogPath = RegExp(r'^\[Features\]/[A-Z][a-z]*(?: [a-z]+)*$');
+
+final _featureViewPath = RegExp(r'^lib/app/features/[a-z_]+/views/');
+
+Map<String, String> onlyFeatureViews(Map<String, String> sources) => {
+  for (final entry in sources.entries)
+    if (_featureViewPath.hasMatch(entry.key.replaceAll(r'\', '/')))
+      entry.key: entry.value,
+};
+
 final _classPattern = RegExp(
   r'(abstract\s+)?\bclass\s+([A-Z]\w*)(?:\s*<[^{]*?>)?\s+extends\s+([A-Za-z_]\w*)',
 );
@@ -134,9 +144,13 @@ List<String> _pathViolations(String file, _UseCaseAnnotation annotation) {
   final value =
       _pathLiteral.firstMatch(annotation.withStrings)?.group(1) ??
       '<not a string literal>';
-  return allowedCatalogPaths.contains(value)
+  return allowedCatalogPaths.contains(value) ||
+          _featureCatalogPath.hasMatch(value)
       ? const []
-      : ['$file: @UseCase path $value is not one of $allowedCatalogPaths'];
+      : [
+          '$file: @UseCase path $value is not one of '
+              '$allowedCatalogPaths or [Features]/<Feature>',
+        ];
 }
 
 const _componentFile = 'lib/app/ui_kit/components/badge.dart';
@@ -229,6 +243,19 @@ const _invalidPathExamples = [
     "@UseCase(name: 'Default', type: Badge, path: '[Features]')",
   ),
   _Example(
+    'a use case with a feature category without a feature',
+    "@UseCase(name: 'Default', type: Badge, path: '[Features]/')",
+  ),
+  _Example(
+    'a use case with a lower case feature',
+    "@UseCase(name: 'Default', type: Badge, path: '[Features]/shopping list')",
+  ),
+  _Example(
+    'a use case with a nested folder under a feature',
+    "@UseCase(name: 'Default', type: Badge, "
+        "path: '[Features]/Shopping list/Rows')",
+  ),
+  _Example(
     'a use case with a path that is no literal',
     "@UseCase(name: 'Default', type: Badge, path: componentsPath)",
   ),
@@ -248,6 +275,10 @@ const _coveredAnnotations = [
     "@UseCase(name: 'Default', type: Badge, path: '[Foundations]')",
   ),
   _Example(
+    'an annotation for a feature',
+    "@UseCase(name: 'Default', type: Badge, path: '[Features]/Shopping list')",
+  ),
+  _Example(
     'an annotation with a parenthesis in its name',
     "@UseCase(name: 'Open (draft', type: Badge, path: '[Components]')",
   ),
@@ -264,14 +295,18 @@ Map<String, String> _catalog(String source) => {_catalogFile: source};
 
 void main() {
   group('use case completeness', () {
-    test('every ui kit component has a use case in an allowed path', () {
-      final components = readSources(['lib/app/ui_kit/components']);
+    test('every kit component and feature view has a use case in an '
+        'allowed path', () {
+      final kitComponents = readSources(['lib/app/ui_kit/components']);
+      final featureViews = onlyFeatureViews(readSources(['lib/app/features']));
+      final components = {...kitComponents, ...featureViews};
       final catalog = readSources([widgetbookLibrary]);
 
       expect(
-        components.keys,
+        kitComponents.keys,
         anyElement(startsWith('lib/app/ui_kit/components/')),
       );
+      expect(featureViews.keys, anyElement(contains('/views/')));
       expect(catalog.keys, anyElement(startsWith('$widgetbookLibrary/')));
       expect(
         findMissingUseCases(components: components, catalog: catalog),
@@ -372,6 +407,33 @@ void main() {
         expect(violations.single, startsWith('$_catalogFile: @UseCase'));
       });
     }
+
+    test(
+      'a widget under a feature views folder without use case is reported',
+      () {
+        const viewFile = 'lib/app/features/list/views/row.dart';
+        final violations = findMissingUseCases(
+          components: onlyFeatureViews({
+            viewFile: 'class Row extends StatelessWidget {}',
+          }),
+          catalog: _catalog(''),
+        );
+
+        expect(violations, ['Row in $viewFile has no @UseCase']);
+      },
+    );
+
+    test('a widget under a feature widgets folder is not checked', () {
+      final checked = onlyFeatureViews({
+        'lib/app/features/list/widgets/row.dart':
+            'class Row extends StatelessWidget {}',
+        'lib/app/features/list/models/item.dart': 'class Item {}',
+        'lib/app/features/list/views/items/row.dart':
+            'class Row extends StatelessWidget {}',
+      });
+
+      expect(checked.keys, ['lib/app/features/list/views/items/row.dart']);
+    });
 
     test('a use case path is checked in every catalog file', () {
       final violations = findMissingUseCases(

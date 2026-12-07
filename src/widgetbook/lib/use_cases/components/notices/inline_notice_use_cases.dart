@@ -1,0 +1,25 @@
+import 'package:app/app/ui_kit/components/notices/inline_notice.dart';
+import 'package:app/i18n/strings.g.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:widgetbook/widgetbook.dart';
+import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
+
+@widgetbook.UseCase(name: 'Success', type: InlineNotice, path: '[Components]')
+Widget successInlineNotice(BuildContext context) => InlineNotice(
+  icon: Icons.check_circle_rounded,
+  title: context.t.shoppingList.allChecked.title,
+  message: context.t.shoppingList.allChecked.hint,
+);
+
+@widgetbook.UseCase(name: 'Long text', type: InlineNotice, path: '[Components]')
+Widget longTextInlineNotice(BuildContext context) => InlineNotice(
+  icon: Icons.check_circle_rounded,
+  title: context.knobs.string(
+    label: 'Title',
+    initialValue: context.t.shoppingList.empty.hint,
+  ),
+  message: context.knobs.string(
+    label: 'Message',
+    initialValue: context.t.shoppingList.empty.hint,
+  ),
+);

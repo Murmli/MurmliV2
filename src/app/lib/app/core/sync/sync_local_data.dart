@@ -4,8 +4,8 @@ import 'package:drift/drift.dart';
 
 import '../database/app_database.dart';
 import '../identifiers/new_uuid.dart';
-import 'sync_command_kind.dart';
-import 'sync_data_type.dart';
+import 'data_types/sync_command_kind.dart';
+import 'data_types/sync_data_type.dart';
 import 'sync_notice.dart';
 
 const _stateId = 1;

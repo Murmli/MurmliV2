@@ -116,6 +116,104 @@
       "licenses": "Licenses"
     }
   },
+  "shoppingList": {
+    "lists": {
+      "noList": {
+        "title": "You have no shopping list right now",
+        "hint": "Create a new list.",
+        "create": "Create list"
+      }
+    },
+    "entry": {
+      "hint": "Add item",
+      "label": "New item",
+      "send": "Send",
+      "attach": "Attach photo or voice note",
+      "processing": "Processing “$text”"
+    },
+    "empty": {
+      "title": "No open items",
+      "hint": "Type what you need above, for example “2 liters of milk”."
+    },
+    "allChecked": {
+      "title": "All done",
+      "hint": "You have checked off every item."
+    },
+    "loading": {
+      "title": "Your list is loading …",
+      "offline": "Your list appears as soon as you are online."
+    },
+    "progress": "$checked of $total done",
+    "checkItem": "Check off $name",
+    "uncheckItem": "Reopen $name",
+    "item": {
+      "openMenu": "Show actions",
+      "openDetails": "Edit all details",
+      "delete": "Delete"
+    },
+    "checkedSection": "Checked · $count",
+    "checkedSectionClear": "Clear",
+    "decimalSeparator": ".",
+    "categories": {
+      "vegetables": "Vegetables",
+      "fruits": "Fruits",
+      "bakery": "Bakery",
+      "refrigerated": "Refrigerated",
+      "dairy": "Dairy",
+      "meatAndFish": "Meat & fish",
+      "grainsAndPasta": "Pasta, rice & grains",
+      "cannedGoods": "Canned goods",
+      "brothsAndSauces": "Broths & sauces",
+      "spices": "Spices",
+      "vinegarAndOils": "Vinegars & oils",
+      "bakingAndCooking": "Baking & cooking",
+      "cerealsAndMuesli": "Cereals & muesli",
+      "nuts": "Nuts",
+      "snacks": "Snacks",
+      "sweets": "Sweets",
+      "beverages": "Beverages",
+      "householdGoods": "Household goods",
+      "personalCare": "Personal care",
+      "petFood": "Pet food",
+      "frozen": "Frozen food",
+      "miscellaneous": "Miscellaneous"
+    },
+    "units": {
+      "gram": {
+        "abbreviation": "g"
+      },
+      "kilogram": {
+        "abbreviation": "kg"
+      },
+      "milliliter": {
+        "abbreviation": "ml"
+      },
+      "liter": {
+        "abbreviation": "l"
+      },
+      "piece": {
+        "abbreviation": "pc."
+      },
+      "tablespoon": {
+        "abbreviation": "tbsp"
+      },
+      "teaspoon": {
+        "abbreviation": "tsp"
+      },
+      "pinch": {
+        "abbreviation": "pinch"
+      },
+      "slice": {
+        "abbreviation": "slice"
+      },
+      "can": {
+        "abbreviation": "can"
+      },
+      "package": {
+        "abbreviation": "pkg."
+      }
+    }
+  },
   "apiError": {
     "title": "Something went wrong",
     "message": "Murmli couldn't complete the request. If you contact support, please include this support code:",

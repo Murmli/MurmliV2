@@ -1,8 +1,8 @@
 import 'dart:convert';
 
 import 'package:app/app/core/database/app_database.dart';
-import 'package:app/app/core/sync/sync_command_kind.dart';
-import 'package:app/app/core/sync/sync_data_type.dart';
+import 'package:app/app/core/sync/data_types/sync_command_kind.dart';
+import 'package:app/app/core/sync/data_types/sync_data_type.dart';
 import 'package:drift/drift.dart';
 
 const testNoteMaxTextLength = 20;

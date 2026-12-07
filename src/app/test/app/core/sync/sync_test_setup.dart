@@ -7,9 +7,9 @@ import 'package:app/app/core/api/api_client_provider.dart';
 import 'package:app/app/core/crash_reporting/crash_reporter_provider.dart';
 import 'package:app/app/core/database/app_database.dart';
 import 'package:app/app/core/lifecycle/app_foreground_provider.dart';
+import 'package:app/app/core/sync/data_types/sync_data_type.dart';
+import 'package:app/app/core/sync/data_types/sync_data_types_provider.dart';
 import 'package:app/app/core/sync/sync_core.dart';
-import 'package:app/app/core/sync/sync_data_type.dart';
-import 'package:app/app/core/sync/sync_data_types_provider.dart';
 import 'package:app/app/core/sync/sync_random_provider.dart';
 import 'package:app/app/core/sync/sync_round_outcome.dart';
 import 'package:clock/clock.dart';
@@ -21,8 +21,8 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:hooks_riverpod/misc.dart';
 
 import '../../../helpers/authentication.dart';
-import '../../../helpers/crash_reporter.dart';
-import '../../../helpers/http_client_adapter.dart';
+import '../../../helpers/fakes/crash_reporter.dart';
+import '../../../helpers/fakes/http_client_adapter.dart';
 import '../../../helpers/preferences.dart';
 import '../../../helpers/provider_container.dart';
 import 'test_data_types.dart';
@@ -48,9 +48,10 @@ class SyncTestHarness {
     Clock? clock,
     Map<String, Object> storedPreferences = const {},
     List<Override> overrides = const [],
+    AppDatabase? database,
   }) async {
     final harness = SyncTestHarness._(dataTypes);
-    final database = AppDatabase(NativeDatabase.memory());
+    database ??= AppDatabase(NativeDatabase.memory());
     addTearDown(database.close);
     await createTestTables(database, [...dataTypes.whereType<TestDataType>()]);
     final container = createContainer(

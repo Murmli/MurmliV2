@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../i18n/strings.g.dart';
-import '../../../ui_kit/components/card_group.dart';
-import '../../../ui_kit/components/list_entry.dart';
+import '../../../ui_kit/components/lists/card_group.dart';
+import '../../../ui_kit/components/lists/list_entry.dart';
 
 class FeatureCard extends StatelessWidget {
   const FeatureCard({super.key});
