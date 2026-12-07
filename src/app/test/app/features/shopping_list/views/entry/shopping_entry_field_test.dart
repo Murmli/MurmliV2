@@ -1,6 +1,7 @@
 import 'package:app/app/features/shopping_list/models/items/pending_shopping_entry.dart';
 import 'package:app/app/features/shopping_list/views/entry/shopping_entry_field.dart';
 import 'package:app/app/ui_kit/components/inputs/progress_pill.dart';
+import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -123,6 +124,45 @@ void main() {
       await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
 
       expect(submitted, ['a' * 256]);
+    });
+
+    testWidgets('a narrow screen at text scale 2 keeps the text field usable', (
+      tester,
+    ) async {
+      tester.view
+        ..physicalSize = const Size(320, 640)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      await pumpView(
+        tester,
+        Builder(
+          builder: (context) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(2)),
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.symmetric(
+                  horizontal: AppSpacing.screenMargin,
+                ),
+                child: ShoppingEntryField(
+                  checkedCount: 100,
+                  totalCount: 100,
+                  pendingEntries: const [],
+                  onSubmitted: (_) {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getSize(find.byType(TextField)).width,
+        greaterThanOrEqualTo(kMinInteractiveDimension),
+      );
     });
 
     testWidgets('initial text is shown in the field', (tester) async {

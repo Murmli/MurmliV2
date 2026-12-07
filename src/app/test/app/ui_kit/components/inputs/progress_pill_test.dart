@@ -6,6 +6,7 @@ import '../../../../helpers/pump/pump_component.dart';
 import '../../../../helpers/reduced_motion.dart';
 
 const _label = '2 von 16 erledigt';
+const _maximumPillWidth = 96.0;
 
 ProgressPill _pill({
   int checkedCount = 2,
@@ -45,6 +46,30 @@ void main() {
       expect(find.text('2/16'), findsOneWidget);
       expect(find.text('2 / 16'), findsNothing);
     });
+
+    testWidgets(
+      'a long counter at large text scale stays within the label width',
+      (tester) async {
+        await pumpComponent(
+          tester,
+          Center(
+            child: Builder(
+              builder: (context) => MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: const TextScaler.linear(2)),
+                child: _pill(checkedCount: 1000, totalCount: 1000),
+              ),
+            ),
+          ),
+        );
+
+        expect(find.text('1000/1000'), findsOneWidget);
+        expect(
+          tester.getSize(find.byType(ProgressPill)).width,
+          lessThanOrEqualTo(_maximumPillWidth),
+        );
+      },
+    );
 
     testWidgets('semantics label is one node without a live region', (
       tester,

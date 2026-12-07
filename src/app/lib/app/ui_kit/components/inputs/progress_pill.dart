@@ -108,7 +108,15 @@ class _ProgressPillState extends State<ProgressPill>
                       width: _processingContentWidth,
                       child: Text('', style: style),
                     )
-                  : Text(_label(context, style), style: style),
+                  : ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        maxWidth: _maxLabelWidth,
+                      ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(_label(context, style), style: style),
+                      ),
+                    ),
             ),
           ),
         ),
