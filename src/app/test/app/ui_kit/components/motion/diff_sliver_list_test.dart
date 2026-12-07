@@ -216,19 +216,96 @@ void main() {
       },
     );
 
-    testWidgets('a reorder ends in the new order with every id once', (
-      tester,
-    ) async {
-      await _pumpList(tester, _items(['a', 'b', 'c']));
+    for (final (description, steps) in const [
+      (
+        'a,b,c then b,c then b,a,c',
+        [
+          ['a', 'b', 'c'],
+          ['b', 'c'],
+          ['b', 'a', 'c'],
+        ],
+      ),
+      (
+        'a,b,c then c,a,b then b,c,a',
+        [
+          ['a', 'b', 'c'],
+          ['c', 'a', 'b'],
+          ['b', 'c', 'a'],
+        ],
+      ),
+      (
+        'a,b,c then b,c then c,b',
+        [
+          ['a', 'b', 'c'],
+          ['b', 'c'],
+          ['c', 'b'],
+        ],
+      ),
+    ]) {
+      testWidgets(
+        'quick updates $description end with every id once in the new order',
+        (tester) async {
+          await _pumpList(tester, _items(steps.first));
+          for (final step in steps.skip(1)) {
+            await _pumpList(tester, _items(step));
+            await tester.pump(const Duration(milliseconds: 60));
+            expect(tester.takeException(), isNull);
+          }
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
 
-      await _pumpList(tester, _items(['c', 'a', 'b']));
-      await tester.pumpAndSettle();
+          for (final (index, label) in steps.last.indexed) {
+            expect(find.text(label), findsOneWidget);
+            expect(_topOf(tester, label), index * _rowHeight);
+          }
+          for (final id in steps.first.where(
+            (id) => !steps.last.contains(id),
+          )) {
+            expect(find.text(id), findsNothing);
+          }
+        },
+      );
+    }
 
-      for (final (index, label) in ['c', 'a', 'b'].indexed) {
-        expect(find.text(label), findsOneWidget);
-        expect(_topOf(tester, label), index * _rowHeight);
-      }
-    });
+    for (final order in const [
+      ['c', 'a', 'b'],
+      ['b', 'c', 'a'],
+    ]) {
+      testWidgets(
+        'a reorder to ${order.join(',')} lands in the next frame without animating',
+        (tester) async {
+          await _pumpList(tester, _items(['a', 'b', 'c']));
+
+          await _pumpList(tester, _items(order));
+          await tester.pump();
+
+          for (final (index, label) in order.indexed) {
+            expect(find.text(label), findsOneWidget);
+            expect(_topOf(tester, label), index * _rowHeight);
+          }
+          expect(tester.hasRunningAnimations, isFalse);
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+
+    testWidgets(
+      'an id that returns after its exit finished animates in again',
+      (tester) async {
+        await _pumpList(tester, _items(['a', 'b', 'c']));
+        await _pumpList(tester, _items(['b', 'c']));
+        await tester.pumpAndSettle();
+
+        await _pumpList(tester, _items(['a', 'b', 'c']));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+
+        expect(
+          _extentOf(tester, 'a'),
+          allOf(greaterThan(0), lessThan(_rowHeight)),
+        );
+      },
+    );
 
     testWidgets(
       'a content change without an id change rebuilds the row without animating',

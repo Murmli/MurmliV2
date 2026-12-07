@@ -34,6 +34,12 @@ ShoppingItem _item(
   recipeLink: null,
 );
 
+ShoppingItem _itemChangedAt(String name, int minute, {bool checked = true}) =>
+    _item(
+      name,
+      checked: checked,
+    ).copyWith(changedAt: DateTime.utc(2026).add(Duration(minutes: minute)));
+
 List<MarketCategory> _orderStartingWith(List<MarketCategory> first) => [
   ...first,
   for (final category in MarketCategory.values)
@@ -59,6 +65,14 @@ class _Host extends StatefulWidget {
 class _HostState extends State<_Host> {
   late var _items = widget.items;
   var _changes = 0;
+
+  @override
+  void didUpdateWidget(_Host oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(widget.items, oldWidget.items)) {
+      _items = widget.items;
+    }
+  }
 
   void _toggle(ShoppingItem item) => setState(() {
     _changes++;
@@ -299,6 +313,58 @@ void main() {
       }
       expect(find.text('Gemüse').hitTestable(), findsNothing);
     });
+
+    testWidgets(
+      'quick changes in the checked section keep every item once in order',
+      (tester) async {
+        final steps = [
+          [
+            _itemChangedAt('Karotte', 3),
+            _itemChangedAt('Zucchini', 2),
+            _itemChangedAt('Spinat', 1),
+          ],
+          [
+            _itemChangedAt('Karotte', 4, checked: false),
+            _itemChangedAt('Zucchini', 2),
+            _itemChangedAt('Spinat', 1),
+          ],
+          [
+            _itemChangedAt('Karotte', 6),
+            _itemChangedAt('Zucchini', 2),
+            _itemChangedAt('Spinat', 5),
+          ],
+          [
+            _itemChangedAt('Karotte', 8),
+            _itemChangedAt('Zucchini', 9),
+            _itemChangedAt('Spinat', 7, checked: false),
+          ],
+          [
+            _itemChangedAt('Karotte', 8),
+            _itemChangedAt('Zucchini', 9),
+            _itemChangedAt('Spinat', 10),
+          ],
+        ];
+        await pumpView(tester, _Host(items: steps.first));
+
+        for (final step in steps.skip(1)) {
+          await pumpView(tester, _Host(items: step));
+          await tester.pump(const Duration(milliseconds: 60));
+          expect(tester.takeException(), isNull);
+        }
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        for (final name in ['Karotte', 'Zucchini', 'Spinat']) {
+          expect(find.text(name), findsOneWidget);
+        }
+        expect(
+          _top(tester, 'Spinat'),
+          greaterThan(_top(tester, 'Abgehakt · 3')),
+        );
+        expect(_top(tester, 'Zucchini'), greaterThan(_top(tester, 'Spinat')));
+        expect(_top(tester, 'Karotte'), greaterThan(_top(tester, 'Zucchini')));
+      },
+    );
 
     testWidgets('a waiting entry on an empty list shows the turning pill and '
         'the announcement', (tester) async {
