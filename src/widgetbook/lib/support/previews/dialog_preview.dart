@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 class DialogPreview extends StatelessWidget {
@@ -13,7 +15,7 @@ class DialogPreview extends StatelessWidget {
       children: [
         dialog,
         TextButton(
-          onPressed: () => open(context),
+          onPressed: () => unawaited(open(context)),
           child: const Text('Open as dialog'),
         ),
       ],

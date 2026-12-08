@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:app/app/ui_kit/components/sheets/bottom_sheet_frame.dart';
 import 'package:app/app/ui_kit/foundations/app_colors.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
@@ -56,7 +58,7 @@ class SheetPreview extends StatelessWidget {
         ),
         TextButton(
           onPressed: () =>
-              showAppBottomSheet<Object?>(context, builder: builder),
+              unawaited(showAppBottomSheet<Object?>(context, builder: builder)),
           child: const Text('Open as sheet'),
         ),
       ],

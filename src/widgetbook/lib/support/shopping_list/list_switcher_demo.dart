@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:app/app/features/shopping_list/models/lists/shopping_list_choices.dart';
 import 'package:app/app/features/shopping_list/models/lists/shopping_list_summary.dart';
 import 'package:app/app/features/shopping_list/models/lists/vanished_shopping_list.dart';
@@ -123,8 +125,8 @@ class _ListSwitcherDemoState extends State<ListSwitcherDemo> {
           _state.open(id);
           close(null);
         },
-        onRenameList: (id) => _rename(context, id),
-        onCreateList: () => _create(context),
+        onRenameList: (id) => unawaited(_rename(context, id)),
+        onCreateList: () => unawaited(_create(context)),
         onClosed: _acknowledgeVanished,
       ),
     ),
