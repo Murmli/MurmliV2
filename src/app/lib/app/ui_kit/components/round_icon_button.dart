@@ -21,14 +21,16 @@ class RoundIconButton extends StatelessWidget {
   const RoundIconButton({
     required this.icon,
     required this.tooltip,
-    required this.onPressed,
+    this.onPressed,
     this.variant = RoundIconButtonVariant.elevated,
     super.key,
   });
 
   final IconData icon;
   final String tooltip;
-  final VoidCallback onPressed;
+
+  /// Without it the button is disabled.
+  final VoidCallback? onPressed;
   final RoundIconButtonVariant variant;
 
   @override
@@ -64,6 +66,7 @@ class RoundIconButton extends StatelessWidget {
           constraints: BoxConstraints.tight(Size.square(variant.diameter)),
           iconSize: variant.iconSize,
           color: foreground,
+          disabledColor: colors.inkTertiary,
           icon: Icon(icon),
           onPressed: onPressed,
         ),

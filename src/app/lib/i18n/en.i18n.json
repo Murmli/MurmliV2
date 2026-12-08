@@ -117,11 +117,40 @@
     }
   },
   "shoppingList": {
+    "defaultName": "Shopping list",
+    "openItemCount(plural)": {
+      "zero": "Nothing open",
+      "one": "$n open",
+      "other": "$n open"
+    },
     "lists": {
       "noList": {
         "title": "You have no shopping list right now",
         "hint": "Create a new list.",
         "create": "Create list"
+      },
+      "title": "Your lists",
+      "newList": "New list",
+      "switchHint": "Switch list",
+      "expand": "Expand",
+      "collapse": "Collapse",
+      "renameList": "Rename “$name”",
+      "opened": "currently open",
+      "unavailable": {
+        "title": "The open list is no longer available.",
+        "message": "Affected list: “$name”"
+      },
+      "nameLabel": "List name",
+      "createDialog": {
+        "title": "New list",
+        "hint": "You can change the name later in the list menu.",
+        "confirm": "Create",
+        "cancel": "Cancel"
+      },
+      "renameDialog": {
+        "title": "Rename list",
+        "confirm": "Save",
+        "cancel": "Cancel"
       }
     },
     "entry": {
@@ -149,7 +178,12 @@
     "item": {
       "openMenu": "Show actions",
       "openDetails": "Edit all details",
-      "delete": "Delete"
+      "delete": "Delete",
+      "edit": "Edit",
+      "alternative": "Find alternative",
+      "showRecipe": "Show recipe",
+      "comingSoon": "Soon",
+      "comingSoonHint": "coming soon"
     },
     "checkedSection": "Checked · $count",
     "checkedSectionClear": "Clear",
@@ -180,37 +214,130 @@
     },
     "units": {
       "gram": {
+        "name": "Gram",
         "abbreviation": "g"
       },
       "kilogram": {
+        "name": "Kilogram",
         "abbreviation": "kg"
       },
       "milliliter": {
+        "name": "Milliliter",
         "abbreviation": "ml"
       },
       "liter": {
+        "name": "Liter",
         "abbreviation": "l"
       },
       "piece": {
+        "name": "Piece",
         "abbreviation": "pc."
       },
       "tablespoon": {
+        "name": "Tablespoon",
         "abbreviation": "tbsp"
       },
       "teaspoon": {
+        "name": "Teaspoon",
         "abbreviation": "tsp"
       },
       "pinch": {
+        "name": "Pinch",
         "abbreviation": "pinch"
       },
       "slice": {
+        "name": "Slice",
         "abbreviation": "slice"
       },
       "can": {
+        "name": "Can",
         "abbreviation": "can"
       },
       "package": {
+        "name": "Package",
         "abbreviation": "pkg."
+      }
+    },
+    "menu": {
+      "tooltip": "List options",
+      "sectionCleanup": "Clean up",
+      "sectionList": "List",
+      "sectionDevelopment": "Development",
+      "deleteChecked": "Remove checked items",
+      "deleteAll": "Clear list",
+      "sortCategories": "Sort categories",
+      "rename": "Rename",
+      "deleteList": "Delete list",
+      "addSampleItems": "Add sample items",
+      "itemCount(plural)": {
+        "one": "$n item",
+        "other": "$n items"
+      },
+      "and": "and",
+      "deleteCheckedDialog": {
+        "title(plural)": {
+          "one": "Remove $n checked item?",
+          "other": "Remove $n checked items?"
+        },
+        "namedMessage(plural)": {
+          "one": "$names will be removed. This can't be undone.",
+          "other": "$names will be removed. This can't be undone."
+        },
+        "countMessage": "$n checked items will be removed. This can't be undone.",
+        "confirm(plural)": {
+          "one": "Remove $n item",
+          "other": "Remove $n items"
+        },
+        "cancel": "Cancel"
+      },
+      "deleteAllDialog": {
+        "title": "Clear list?",
+        "namedMessage(plural)": {
+          "one": "$names will be removed. This can't be undone.",
+          "other": "$names will be removed, including open ones. This can't be undone."
+        },
+        "countMessage": "All $n items will be removed, including open ones. This can't be undone.",
+        "confirm(plural)": {
+          "one": "Remove $n item",
+          "other": "Remove $n items"
+        },
+        "cancel": "Cancel"
+      },
+      "deleteListDialog": {
+        "title": "Delete $name?",
+        "message(plural)": {
+          "zero": "The empty list will be deleted for good.",
+          "one": "The list and its only item will be deleted for good.",
+          "other": "The list and all $n items will be deleted for good."
+        },
+        "confirm": "Delete list",
+        "cancel": "Cancel"
+      }
+    },
+    "editor": {
+      "title": "Edit item",
+      "name": "Name",
+      "quantity": "Quantity",
+      "unit": "Unit",
+      "category": "Category",
+      "moreUnits": "More",
+      "hint": "Quantity and unit may stay empty.",
+      "invalidQuantity": "Invalid quantity. Use a number above 0, up to 999,999.999, with at most three decimals.",
+      "save": "Save",
+      "cancel": "Cancel",
+      "categorySheetTitle": "Choose a category"
+    },
+    "categoryOrder": {
+      "intro": "Order it like your route through the store.",
+      "moveUp": "Move $name up",
+      "moveDown": "Move $name down",
+      "restoreDefault": "Restore default",
+      "position": "$name, $index of $count",
+      "resetDialog": {
+        "title": "Restore the default order?",
+        "message": "Your own order will be lost.",
+        "confirm": "Reset",
+        "cancel": "Cancel"
       }
     }
   },

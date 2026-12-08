@@ -117,11 +117,40 @@
     }
   },
   "shoppingList": {
+    "defaultName": "Einkaufsliste",
+    "openItemCount(plural)": {
+      "zero": "Nichts offen",
+      "one": "$n offen",
+      "other": "$n offen"
+    },
     "lists": {
       "noList": {
         "title": "Du hast gerade keine Einkaufsliste",
         "hint": "Leg eine neue Liste an.",
         "create": "Liste anlegen"
+      },
+      "title": "Deine Listen",
+      "newList": "Neue Liste",
+      "switchHint": "Liste wechseln",
+      "expand": "Vergrößern",
+      "collapse": "Verkleinern",
+      "renameList": "„$name“ umbenennen",
+      "opened": "geöffnet",
+      "unavailable": {
+        "title": "Die geöffnete Liste steht nicht mehr zur Verfügung.",
+        "message": "Betroffene Liste: „$name“"
+      },
+      "nameLabel": "Name der Liste",
+      "createDialog": {
+        "title": "Neue Liste",
+        "hint": "Den Namen kannst du später im Listenmenü ändern.",
+        "confirm": "Anlegen",
+        "cancel": "Abbrechen"
+      },
+      "renameDialog": {
+        "title": "Liste umbenennen",
+        "confirm": "Speichern",
+        "cancel": "Abbrechen"
       }
     },
     "entry": {
@@ -149,7 +178,12 @@
     "item": {
       "openMenu": "Aktionen anzeigen",
       "openDetails": "Alle Angaben bearbeiten",
-      "delete": "Löschen"
+      "delete": "Löschen",
+      "edit": "Bearbeiten",
+      "alternative": "Alternative finden",
+      "showRecipe": "Rezept anzeigen",
+      "comingSoon": "Bald",
+      "comingSoonHint": "bald verfügbar"
     },
     "checkedSection": "Abgehakt · $count",
     "checkedSectionClear": "Leeren",
@@ -180,37 +214,130 @@
     },
     "units": {
       "gram": {
+        "name": "Gramm",
         "abbreviation": "g"
       },
       "kilogram": {
+        "name": "Kilogramm",
         "abbreviation": "kg"
       },
       "milliliter": {
+        "name": "Milliliter",
         "abbreviation": "ml"
       },
       "liter": {
+        "name": "Liter",
         "abbreviation": "l"
       },
       "piece": {
+        "name": "Stück",
         "abbreviation": "Stk."
       },
       "tablespoon": {
+        "name": "Esslöffel",
         "abbreviation": "EL"
       },
       "teaspoon": {
+        "name": "Teelöffel",
         "abbreviation": "TL"
       },
       "pinch": {
+        "name": "Prise",
         "abbreviation": "Prise"
       },
       "slice": {
+        "name": "Scheibe",
         "abbreviation": "Scheibe"
       },
       "can": {
+        "name": "Dose",
         "abbreviation": "Dose"
       },
       "package": {
+        "name": "Packung",
         "abbreviation": "Pck."
+      }
+    },
+    "menu": {
+      "tooltip": "Optionen der Liste",
+      "sectionCleanup": "Aufräumen",
+      "sectionList": "Liste",
+      "sectionDevelopment": "Entwicklung",
+      "deleteChecked": "Abgehakte entfernen",
+      "deleteAll": "Liste leeren",
+      "sortCategories": "Kategorien sortieren",
+      "rename": "Umbenennen",
+      "deleteList": "Liste löschen",
+      "addSampleItems": "Beispielartikel hinzufügen",
+      "itemCount(plural)": {
+        "one": "$n Artikel",
+        "other": "$n Artikel"
+      },
+      "and": "und",
+      "deleteCheckedDialog": {
+        "title(plural)": {
+          "one": "$n abgehakten Artikel entfernen?",
+          "other": "$n abgehakte Artikel entfernen?"
+        },
+        "namedMessage(plural)": {
+          "one": "$names wird entfernt. Das lässt sich nicht rückgängig machen.",
+          "other": "$names werden entfernt. Das lässt sich nicht rückgängig machen."
+        },
+        "countMessage": "$n abgehakte Artikel werden entfernt. Das lässt sich nicht rückgängig machen.",
+        "confirm(plural)": {
+          "one": "$n Artikel entfernen",
+          "other": "$n Artikel entfernen"
+        },
+        "cancel": "Abbrechen"
+      },
+      "deleteAllDialog": {
+        "title": "Liste leeren?",
+        "namedMessage(plural)": {
+          "one": "$names wird entfernt. Das lässt sich nicht rückgängig machen.",
+          "other": "$names werden entfernt, auch die offenen. Das lässt sich nicht rückgängig machen."
+        },
+        "countMessage": "Alle $n Artikel werden entfernt, auch die offenen. Das lässt sich nicht rückgängig machen.",
+        "confirm(plural)": {
+          "one": "$n Artikel entfernen",
+          "other": "$n Artikel entfernen"
+        },
+        "cancel": "Abbrechen"
+      },
+      "deleteListDialog": {
+        "title": "$name löschen?",
+        "message(plural)": {
+          "zero": "Die leere Liste wird endgültig gelöscht.",
+          "one": "Die Liste und ihr einziger Artikel werden endgültig gelöscht.",
+          "other": "Die Liste und alle $n Artikel werden endgültig gelöscht."
+        },
+        "confirm": "Liste löschen",
+        "cancel": "Abbrechen"
+      }
+    },
+    "editor": {
+      "title": "Artikel bearbeiten",
+      "name": "Name",
+      "quantity": "Menge",
+      "unit": "Einheit",
+      "category": "Kategorie",
+      "moreUnits": "Mehr",
+      "hint": "Menge und Einheit dürfen leer bleiben.",
+      "invalidQuantity": "Menge ungültig. Erlaubt ist eine Zahl über 0 bis 999.999,999 mit höchstens drei Nachkommastellen.",
+      "save": "Speichern",
+      "cancel": "Abbrechen",
+      "categorySheetTitle": "Kategorie wählen"
+    },
+    "categoryOrder": {
+      "intro": "Reihenfolge wie dein Laufweg im Markt.",
+      "moveUp": "$name nach oben",
+      "moveDown": "$name nach unten",
+      "restoreDefault": "Standard wiederherstellen",
+      "position": "$name, $index von $count",
+      "resetDialog": {
+        "title": "Standardreihenfolge wiederherstellen?",
+        "message": "Deine eigene Reihenfolge geht dabei verloren.",
+        "confirm": "Zurücksetzen",
+        "cancel": "Abbrechen"
       }
     }
   },

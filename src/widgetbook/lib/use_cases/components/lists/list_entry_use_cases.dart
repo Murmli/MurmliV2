@@ -1,5 +1,10 @@
+import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
+import 'package:app/app/features/shopping_list/views/categories/market_category_appearance.dart';
+import 'package:app/app/features/shopping_list/views/categories/market_category_label.dart';
 import 'package:app/app/ui_kit/components/count_badge.dart';
 import 'package:app/app/ui_kit/components/lists/list_entry.dart';
+import 'package:app/app/ui_kit/components/round_icon_button.dart';
+import 'package:app/app/ui_kit/components/tiles/category_tile.dart';
 import 'package:app/app/ui_kit/foundations/app_motion.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:app/i18n/strings.g.dart';
@@ -7,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:murmli_widgetbook/support/foundation_page.dart';
 import 'package:murmli_widgetbook/support/group_card.dart';
 import 'package:murmli_widgetbook/support/icon_choices.dart';
+import 'package:murmli_widgetbook/support/shopping_list/sample_list_names.dart';
 import 'package:murmli_widgetbook/support/state_cell.dart';
 import 'package:widgetbook/widgetbook.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
@@ -92,6 +98,38 @@ List<Widget> _stateCells(BuildContext context, ListEntryVariant variant) {
         variant: variant,
         icon: Icons.translate,
         title: translations.language.english,
+        isSelected: true,
+        onTap: () {},
+      ),
+    ),
+    _StateEntry(
+      label: 'Selected with trailing button',
+      child: ListEntry(
+        variant: variant,
+        icon: Icons.list_alt,
+        title: sampleListName,
+        isSelected: true,
+        trailing: RoundIconButton(
+          icon: Icons.edit_outlined,
+          tooltip: context.t.shoppingList.lists.renameList(
+            name: sampleListName,
+          ),
+          variant: RoundIconButtonVariant.plain,
+          onPressed: () {},
+        ),
+        onTap: () {},
+      ),
+    ),
+    _StateEntry(
+      label: 'With category tile',
+      child: ListEntry(
+        variant: variant,
+        leading: CategoryTile(
+          family: MarketCategory.vegetables.tileFamily,
+          iconAsset: MarketCategory.vegetables.iconAsset,
+          size: CategoryTileSize.alternative,
+        ),
+        title: marketCategoryLabel(context.t, MarketCategory.vegetables),
         isSelected: true,
         onTap: () {},
       ),

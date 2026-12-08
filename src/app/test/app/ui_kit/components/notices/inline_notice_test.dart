@@ -34,6 +34,62 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets(
+      'a live region notice announces title and message as one node',
+      (tester) async {
+        final handle = tester.ensureSemantics();
+        await pumpComponent(
+          tester,
+          const InlineNotice(
+            icon: Icons.info_outline,
+            title: 'Die Liste steht nicht mehr zur Verfügung.',
+            message: 'Betroffene Liste: „Grillabend“',
+            tone: InlineNoticeTone.info,
+            isLiveRegion: true,
+          ),
+        );
+
+        expect(
+          tester.getSemantics(
+            find.descendant(
+              of: find.byType(InlineNotice),
+              matching: find.byType(MergeSemantics),
+            ),
+          ),
+          isSemantics(
+            label: 'Die Liste steht nicht mehr zur Verfügung.\nBetroffene Liste: „Grillabend“',
+            isLiveRegion: true,
+          ),
+        );
+        handle.dispose();
+      },
+    );
+
+    testWidgets('an info notice without a live region announces nothing', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await pumpComponent(
+        tester,
+        const InlineNotice(
+          icon: Icons.info_outline,
+          title: 'Hinweis',
+          tone: InlineNoticeTone.info,
+        ),
+      );
+
+      expect(
+        tester.getSemantics(
+          find.descendant(
+            of: find.byType(InlineNotice),
+            matching: find.byType(MergeSemantics),
+          ),
+        ),
+        isSemantics(label: 'Hinweis', isLiveRegion: false),
+      );
+      handle.dispose();
+    });
+
     testWidgets('without a message only the title is shown', (tester) async {
       await pumpComponent(
         tester,

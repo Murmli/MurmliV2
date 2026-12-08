@@ -7,6 +7,35 @@ import '../icon_tile.dart';
 
 enum DialogTone { brand, destructive }
 
+const _actionButtonSize = Size.fromHeight(48);
+
+TextStyle _actionButtonTextStyle(BuildContext context) =>
+    Theme.of(context).textTheme.bodyMedium!
+        .copyWith(fontWeight: FontWeight.w700);
+
+FilledButtonThemeData actionFilledButtonTheme(
+  BuildContext context, {
+  bool isDestructive = false,
+}) {
+  final colors = context.colors;
+  return FilledButtonThemeData(
+    style: FilledButton.styleFrom(
+      minimumSize: _actionButtonSize,
+      textStyle: _actionButtonTextStyle(context),
+      backgroundColor: isDestructive ? colors.categoryRed : null,
+      foregroundColor: isDestructive ? colors.surface : null,
+    ).merge(Theme.of(context).filledButtonTheme.style),
+  );
+}
+
+OutlinedButtonThemeData actionOutlinedButtonTheme(BuildContext context) =>
+    OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        minimumSize: _actionButtonSize,
+        textStyle: _actionButtonTextStyle(context),
+      ),
+    );
+
 class DialogFrame extends StatelessWidget {
   const DialogFrame({
     required this.title,
@@ -42,10 +71,6 @@ class DialogFrame extends StatelessWidget {
     final content = this.content;
     final cancelLabel = this.cancelLabel;
     final destructive = tone == DialogTone.destructive;
-    final buttonTextStyle = textTheme.bodyMedium!.copyWith(
-      fontWeight: FontWeight.w700,
-    );
-    const buttonSize = Size.fromHeight(48);
     return Dialog(
       child: SingleChildScrollView(
         padding: const EdgeInsetsDirectional.all(AppSpacing.space24),
@@ -86,13 +111,9 @@ class DialogFrame extends StatelessWidget {
                   top: AppSpacing.space8,
                 ),
                 child: FilledButtonTheme(
-                  data: FilledButtonThemeData(
-                    style: FilledButton.styleFrom(
-                      minimumSize: buttonSize,
-                      textStyle: buttonTextStyle,
-                      backgroundColor: destructive ? colors.categoryRed : null,
-                      foregroundColor: destructive ? colors.surface : null,
-                    ).merge(theme.filledButtonTheme.style),
+                  data: actionFilledButtonTheme(
+                    context,
+                    isDestructive: destructive,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -101,10 +122,7 @@ class DialogFrame extends StatelessWidget {
                       primaryAction,
                       if (cancelLabel != null)
                         OutlinedButton(
-                          style: OutlinedButton.styleFrom(
-                            minimumSize: buttonSize,
-                            textStyle: buttonTextStyle,
-                          ),
+                          style: actionOutlinedButtonTheme(context).style,
                           onPressed: onCancel,
                           child: Text(cancelLabel),
                         ),
