@@ -149,7 +149,12 @@
     "item": {
       "openMenu": "Aktionen anzeigen",
       "openDetails": "Alle Angaben bearbeiten",
-      "delete": "Löschen"
+      "delete": "Löschen",
+      "edit": "Bearbeiten",
+      "alternative": "Alternative finden",
+      "showRecipe": "Rezept anzeigen",
+      "comingSoon": "Bald",
+      "comingSoonHint": "bald verfügbar"
     },
     "checkedSection": "Abgehakt · $count",
     "checkedSectionClear": "Leeren",

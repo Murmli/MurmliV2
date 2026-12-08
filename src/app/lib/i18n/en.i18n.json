@@ -149,7 +149,12 @@
     "item": {
       "openMenu": "Show actions",
       "openDetails": "Edit all details",
-      "delete": "Delete"
+      "delete": "Delete",
+      "edit": "Edit",
+      "alternative": "Find alternative",
+      "showRecipe": "Show recipe",
+      "comingSoon": "Soon",
+      "comingSoonHint": "coming soon"
     },
     "checkedSection": "Checked · $count",
     "checkedSectionClear": "Clear",

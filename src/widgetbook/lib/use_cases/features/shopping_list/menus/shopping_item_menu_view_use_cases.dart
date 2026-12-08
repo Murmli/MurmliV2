@@ -1,0 +1,62 @@
+import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
+import 'package:app/app/features/shopping_list/views/menus/shopping_item_menu_view.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:murmli_widgetbook/support/previews/sheet_preview.dart';
+import 'package:murmli_widgetbook/support/shopping_list/sample_items.dart';
+import 'package:widgetbook/widgetbook.dart';
+import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
+
+Widget _menu(ShoppingItem item) => SheetPreview(
+  builder: (context, close) =>
+      ShoppingItemMenuView(item: item, onEdit: () {}, onDelete: () {}),
+);
+
+@widgetbook.UseCase(
+  name: 'Default',
+  type: ShoppingItemMenuView,
+  path: '[Features]/Shopping list',
+)
+Widget defaultShoppingItemMenuView(BuildContext context) =>
+    _menu(openSampleItem);
+
+@widgetbook.UseCase(
+  name: 'With recipe',
+  type: ShoppingItemMenuView,
+  path: '[Features]/Shopping list',
+)
+Widget withRecipeShoppingItemMenuView(BuildContext context) =>
+    _menu(recipeSampleItem);
+
+@widgetbook.UseCase(
+  name: 'No quantity',
+  type: ShoppingItemMenuView,
+  path: '[Features]/Shopping list',
+)
+Widget noQuantityShoppingItemMenuView(BuildContext context) => _menu(
+  sampleShoppingItem(
+    id: 'sample-no-quantity',
+    name: openSampleItem.name,
+    category: openSampleItem.category,
+  ),
+);
+
+@widgetbook.UseCase(
+  name: 'Long name',
+  type: ShoppingItemMenuView,
+  path: '[Features]/Shopping list',
+)
+Widget longNameShoppingItemMenuView(BuildContext context) {
+  final name = context.knobs.string(
+    label: 'Name',
+    initialValue: sampleLongName,
+  );
+  return _menu(
+    sampleShoppingItem(
+      id: 'sample-long-name',
+      name: name,
+      category: openSampleItem.category,
+      quantity: openSampleItem.quantity,
+      unitKey: openSampleItem.unitKey,
+    ),
+  );
+}
