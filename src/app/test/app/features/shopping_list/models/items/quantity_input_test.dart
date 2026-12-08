@@ -1,0 +1,56 @@
+import 'package:app/app/features/shopping_list/models/items/quantity_input.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  group('isValidQuantityInput', () {
+    test('accepts empty and blank input as no quantity', () {
+      expect(isValidQuantityInput(''), isTrue);
+      expect(isValidQuantityInput('  '), isTrue);
+    });
+
+    test('accepts comma and point as decimal separator', () {
+      expect(isValidQuantityInput('1,5'), isTrue);
+      expect(isValidQuantityInput('1.5'), isTrue);
+    });
+
+    test('accepts the borders of the allowed range', () {
+      expect(isValidQuantityInput('999999,999'), isTrue);
+      expect(isValidQuantityInput('0,001'), isTrue);
+    });
+
+    test('rejects zero and values above the maximum', () {
+      expect(isValidQuantityInput('0'), isFalse);
+      expect(isValidQuantityInput('0,000'), isFalse);
+      expect(isValidQuantityInput('1000000'), isFalse);
+      expect(isValidQuantityInput('999999,9991'), isFalse);
+    });
+
+    test('rejects more than three decimals', () {
+      expect(isValidQuantityInput('1,2345'), isFalse);
+    });
+
+    test('rejects text that is not a plain number', () {
+      expect(isValidQuantityInput('abc'), isFalse);
+      expect(isValidQuantityInput('1,000.5'), isFalse);
+      expect(isValidQuantityInput('-1'), isFalse);
+      expect(isValidQuantityInput('1e3'), isFalse);
+      expect(isValidQuantityInput('NaN'), isFalse);
+      expect(isValidQuantityInput(','), isFalse);
+    });
+  });
+
+  group('parseQuantityInput', () {
+    test('gives null for empty and blank input', () {
+      expect(parseQuantityInput(''), isNull);
+      expect(parseQuantityInput('   '), isNull);
+    });
+
+    test('reads a comma as decimal separator', () {
+      expect(parseQuantityInput('1,5'), 1.5);
+    });
+
+    test('ignores surrounding whitespace', () {
+      expect(parseQuantityInput(' 2 '), 2.0);
+    });
+  });
+}
