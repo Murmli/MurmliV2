@@ -38,6 +38,14 @@ class ShoppingCategoryOrderView extends HookWidget {
     final textTheme = TextTheme.of(context);
     final localOrder = useState<_LocalOrder?>(null);
 
+    useEffect(() {
+      final local = localOrder.value;
+      if (local != null && !listEquals(local.base, order)) {
+        localOrder.value = null;
+      }
+      return null;
+    }, [order]);
+
     List<MarketCategory> currentOrder() {
       final local = localOrder.value;
       return local != null && listEquals(local.base, order)

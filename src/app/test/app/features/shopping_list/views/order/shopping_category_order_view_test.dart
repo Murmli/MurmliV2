@@ -305,6 +305,21 @@ void main() {
 
       expect(_shownOrder(tester), reversed);
     });
+
+    testWidgets('takes the old base order again after a different one', (
+      tester,
+    ) async {
+      final reports = await _pumpOrder(tester);
+      await tester.tap(_button('Gemüse nach unten'));
+      await tester.pumpAndSettle();
+
+      await tester.pumpWidget(
+        _view(MarketCategory.values.reversed.toList(), reports),
+      );
+      await tester.pumpWidget(_view([...MarketCategory.values], reports));
+
+      expect(_shownOrder(tester), MarketCategory.values);
+    });
   });
 
   group('ShoppingCategoryOrderView backstop', () {
