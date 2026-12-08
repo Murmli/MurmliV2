@@ -1,0 +1,145 @@
+import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../../i18n/strings.g.dart';
+import '../../../../ui_kit/components/lists/list_entry.dart';
+import '../../../../ui_kit/components/notices/inline_notice.dart';
+import '../../../../ui_kit/components/round_icon_button.dart';
+import '../../../../ui_kit/components/sheets/bottom_sheet_frame.dart';
+import '../../../../ui_kit/foundations/app_spacing.dart';
+import '../../models/lists/shopping_list_choices.dart';
+import '../../models/lists/shopping_list_summary.dart';
+import '../../models/lists/vanished_shopping_list.dart';
+import 'open_item_count_label.dart';
+import 'shopping_list_name.dart';
+
+class ShoppingListSwitcherView extends HookWidget {
+  const ShoppingListSwitcherView({
+    required this.choices,
+    required this.onOpenList,
+    required this.onRenameList,
+    required this.onCreateList,
+    this.vanished,
+    this.onClosed,
+    super.key,
+  });
+
+  final ShoppingListChoices choices;
+  final VanishedShoppingList? vanished;
+  final ValueChanged<String> onOpenList;
+  final ValueChanged<String> onRenameList;
+  final VoidCallback onCreateList;
+
+  /// Runs once after the view has left the tree, and only when a vanished list
+  /// was shown. The host acknowledges the notice here.
+  final VoidCallback? onClosed;
+
+  @override
+  Widget build(BuildContext context) {
+    final translations = context.t;
+    final listTranslations = translations.shoppingList.lists;
+    final vanished = this.vanished;
+    final isExpanded = useState(false);
+    final latest = useRef((vanished: vanished, onClosed: onClosed));
+    latest.value = (vanished: vanished, onClosed: onClosed);
+    useEffect(
+      () => () {
+        // Dispose runs with a locked tree, so the host may only set state after the frame.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final current = latest.value;
+          if (current.vanished != null) {
+            current.onClosed?.call();
+          }
+        });
+      },
+      const [],
+    );
+    return BottomSheetFrame(
+      title: listTranslations.title,
+      height: isExpanded.value
+          ? BottomSheetHeight.expanded
+          : BottomSheetHeight.capped,
+      trailing: RoundIconButton(
+        variant: RoundIconButtonVariant.plain,
+        icon: isExpanded.value ? Icons.close_fullscreen : Icons.open_in_full,
+        tooltip: isExpanded.value
+            ? listTranslations.collapse
+            : listTranslations.expand,
+        onPressed: () => isExpanded.value = !isExpanded.value,
+      ),
+      actions: FilledButton.tonalIcon(
+        icon: const Icon(Icons.add),
+        label: Text(listTranslations.newList),
+        onPressed: choices.canCreateList ? onCreateList : null,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (vanished != null)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(
+                top: AppSpacing.space8,
+                bottom: AppSpacing.space12,
+              ),
+              child: InlineNotice(
+                tone: InlineNoticeTone.info,
+                icon: Icons.info_outline,
+                title: listTranslations.unavailable.title,
+                message: listTranslations.unavailable.message(
+                  name: shoppingListDisplayName(
+                    vanished.listName,
+                    translations,
+                  ),
+                ),
+                isLiveRegion: true,
+              ),
+            ),
+          for (final (index, list) in choices.lists.indexed) ...[
+            if (index > 0) const Divider(),
+            _ListRow(
+              list: list,
+              isOpened: list.id == choices.openedListId,
+              onOpenList: onOpenList,
+              onRenameList: onRenameList,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ListRow extends StatelessWidget {
+  const _ListRow({
+    required this.list,
+    required this.isOpened,
+    required this.onOpenList,
+    required this.onRenameList,
+  });
+
+  final ShoppingListSummary list;
+  final bool isOpened;
+  final ValueChanged<String> onOpenList;
+  final ValueChanged<String> onRenameList;
+
+  @override
+  Widget build(BuildContext context) {
+    final translations = context.t;
+    final displayName = shoppingListDisplayName(list.name, translations);
+    return ListEntry(
+      variant: ListEntryVariant.menu,
+      icon: Icons.shopping_cart_outlined,
+      title: displayName,
+      subtitle: openItemCountLabel(translations, list.openItemCount),
+      isSelected: isOpened,
+      semanticsValue: isOpened ? translations.shoppingList.lists.opened : null,
+      onTap: () => onOpenList(list.id),
+      trailing: RoundIconButton(
+        variant: RoundIconButtonVariant.plain,
+        icon: Icons.edit_outlined,
+        tooltip: translations.shoppingList.lists.renameList(name: displayName),
+        onPressed: () => onRenameList(list.id),
+      ),
+    );
+  }
+}
