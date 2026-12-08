@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +7,7 @@ import '../../foundations/app_motion.dart';
 import '../../foundations/app_spacing.dart';
 import '../motion/reveal.dart';
 import '../motion/reveal_transition.dart';
+import 'utf16_length_limit.dart';
 
 const _fieldHeight = 52.0;
 const _buttonDiameter = 42.0;
@@ -99,7 +98,7 @@ class PillInputField extends HookWidget {
                         replacementString: ' ',
                       ),
                       if (maxLength case final limit?)
-                        _Utf16LengthFormatter(limit),
+                        Utf16LengthLimitingFormatter(limit),
                     ],
                     onTapOutside: (_) => focusNode.unfocus(),
                     onEditingComplete: submit,
@@ -213,38 +212,6 @@ class _FieldActionButton extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _Utf16LengthFormatter extends TextInputFormatter {
-  const _Utf16LengthFormatter(this.maxLength);
-
-  final int maxLength;
-
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    final text = newValue.text;
-    if (text.length <= maxLength) {
-      return newValue;
-    }
-    var end = maxLength;
-    final lastKept = end > 0 ? text.codeUnitAt(end - 1) : 0;
-    if (lastKept >= 0xD800 && lastKept <= 0xDBFF) {
-      end--;
-    }
-    final selection = newValue.selection;
-    return TextEditingValue(
-      text: text.substring(0, end),
-      selection: selection.isValid
-          ? TextSelection(
-              baseOffset: math.min(selection.baseOffset, end),
-              extentOffset: math.min(selection.extentOffset, end),
-            )
-          : selection,
     );
   }
 }
