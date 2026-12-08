@@ -1,3 +1,5 @@
+import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
+import 'package:app/app/features/shopping_list/views/categories/market_category_label.dart';
 import 'package:app/app/ui_kit/components/round_icon_button.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:app/i18n/strings.g.dart';
@@ -56,6 +58,34 @@ Widget variantsRoundIconButton(BuildContext context) => Center(
               icon: Icons.settings,
               tooltip: context.t.home.settingsTooltip,
               onPressed: () {},
+              variant: variant,
+            ),
+          ),
+      ],
+    ),
+  ),
+);
+
+@widgetbook.UseCase(
+  name: 'Disabled',
+  type: RoundIconButton,
+  path: '[Components]',
+)
+Widget disabledRoundIconButton(BuildContext context) => Center(
+  child: Padding(
+    padding: const EdgeInsets.all(AppSpacing.space24),
+    child: Wrap(
+      spacing: AppSpacing.space16,
+      runSpacing: AppSpacing.space16,
+      children: [
+        for (final variant in RoundIconButtonVariant.values)
+          StateCell(
+            label: variant.name,
+            child: RoundIconButton(
+              icon: Icons.arrow_upward,
+              tooltip: context.t.shoppingList.categoryOrder.moveUp(
+                name: marketCategoryLabel(context.t, MarketCategory.vegetables),
+              ),
               variant: variant,
             ),
           ),

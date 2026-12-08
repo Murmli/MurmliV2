@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../foundations/app_colors.dart';
+import '../../foundations/app_spacing.dart';
 import '../../foundations/themes/lists/menu_list_tile_theme.dart';
 import '../icon_tile.dart';
 
@@ -21,8 +22,9 @@ enum ListEntryVariant {
 
 class ListEntry extends StatelessWidget {
   const ListEntry({
-    required this.icon,
     required this.title,
+    this.icon,
+    this.leading,
     this.variant = ListEntryVariant.standard,
     this.subtitle,
     this.trailing,
@@ -33,9 +35,15 @@ class ListEntry extends StatelessWidget {
     this.isExpanded,
     this.semanticsValue,
     super.key,
-  });
+  }) : assert(
+         (icon == null) != (leading == null),
+         'Pass exactly one of icon and leading.',
+       );
 
-  final IconData icon;
+  final IconData? icon;
+
+  /// Replaces the icon tile. The entry draws it as is, in every state.
+  final Widget? leading;
   final String title;
   final ListEntryVariant variant;
   final String? subtitle;
@@ -45,6 +53,9 @@ class ListEntry extends StatelessWidget {
   /// button in the semantics.
   final VoidCallback? onTap;
   final bool isEnabled;
+
+  /// Shows a check at the end of the entry, before [trailing] when both are
+  /// set.
   final bool isSelected;
   final bool isDestructive;
 
@@ -62,11 +73,20 @@ class ListEntry extends StatelessWidget {
         ? colors.categoryRed
         : null;
     final subtitle = this.subtitle;
+    final icon = this.icon;
+    final trailing = this.trailing;
+    final check = Icon(
+      Icons.check,
+      size: variant.checkIconSize,
+      color: colors.primaryText,
+    );
     Widget tile = ListTile(
-      leading: IconTile(
-        icon: icon,
-        tone: isDestructive ? IconTileTone.destructive : variant.tileTone,
-      ),
+      leading:
+          leading ??
+          IconTile(
+            icon: icon!,
+            tone: isDestructive ? IconTileTone.destructive : variant.tileTone,
+          ),
       title: Text(
         title,
         style: titleColor == null ? null : TextStyle(color: titleColor),
@@ -85,13 +105,15 @@ class ListEntry extends StatelessWidget {
       textColor: titleColor == null
           ? null
           : WidgetStateColor.resolveWith((states) => colors.inkSecondary),
-      trailing: isSelected
-          ? Icon(
-              Icons.check,
-              size: variant.checkIconSize,
-              color: colors.primaryText,
-            )
-          : trailing,
+      trailing: !isSelected
+          ? trailing
+          : trailing == null
+          ? check
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: AppSpacing.space4,
+              children: [check, trailing],
+            ),
       onTap: onTap,
     );
     if (variant == ListEntryVariant.menu) {
