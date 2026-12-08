@@ -76,10 +76,19 @@ class _ListSwitcherDemoState extends State<ListSwitcherDemo> {
     widget.vanished,
   );
 
+  var _isDisposed = false;
+
   @override
   void dispose() {
+    _isDisposed = true;
     _state.dispose();
     super.dispose();
+  }
+
+  void _acknowledgeVanished() {
+    if (!_isDisposed) {
+      _state.acknowledgeVanished();
+    }
   }
 
   Future<void> _rename(BuildContext context, String id) async {
@@ -116,7 +125,7 @@ class _ListSwitcherDemoState extends State<ListSwitcherDemo> {
         },
         onRenameList: (id) => _rename(context, id),
         onCreateList: () => _create(context),
-        onClosed: _state.acknowledgeVanished,
+        onClosed: _acknowledgeVanished,
       ),
     ),
   );

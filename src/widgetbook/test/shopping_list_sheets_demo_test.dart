@@ -143,5 +143,29 @@ void main() {
 
       expect(find.byType(InlineNotice), findsNothing);
     });
+
+    testWidgets('leaving the demo while the vanished notice is shown does not '
+        'notify the disposed state', (tester) async {
+      await _pump(
+        tester,
+        ListSwitcherDemo(
+          initialChoices: sampleListChoices(
+            fiveSampleLists(),
+            openedIndex: null,
+          ),
+          vanished: const VanishedShoppingList(
+            listId: 'gone',
+            listName: 'Grillabend bei Anna',
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: Text('Elsewhere'))),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+    });
   });
 }
