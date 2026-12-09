@@ -147,32 +147,6 @@ final _reportedExamples = [
   ),
 ];
 
-const _requiredDeniedPackages = [
-  'hooks_riverpod',
-  'flutter_riverpod',
-  'riverpod',
-  'riverpod_annotation',
-  'drift',
-  'drift_flutter',
-  'dio',
-  'retrofit',
-  'auto_route',
-  'sentry',
-  'sentry_flutter',
-  'flutter_secure_storage',
-  'shared_preferences',
-  'connectivity_plus',
-  'talker',
-  'talker_flutter',
-  'talker_dio_logger',
-  'talker_riverpod_logger',
-  'sign_in_with_apple',
-  'google_sign_in_android',
-  'google_sign_in_platform_interface',
-  'path_provider',
-  'package_info_plus',
-];
-
 const _allowedViewSources = {
   _widgetbookFile:
       "import 'package:app/app/features/list/views/item_view.dart';",
@@ -202,7 +176,7 @@ void main() {
       });
     }
 
-    for (final package in _requiredDeniedPackages) {
+    for (final package in _deniedPackageNames) {
       test('a view importing package:$package is reported', () {
         final violations = findChainViolations({
           _widgetbookFile: _importing(
