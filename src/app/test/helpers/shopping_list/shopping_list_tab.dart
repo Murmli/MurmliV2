@@ -1,4 +1,5 @@
 import 'package:app/app/core/authentication/account.dart';
+import 'package:app/app/core/flavor/flavor.dart';
 import 'package:app/app/core/network/network_available_provider.dart';
 import 'package:app/app/features/shopping_list/data/parser/mock_shopping_item_parser.dart';
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
@@ -12,6 +13,7 @@ import 'package:app/i18n/strings.g.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:hooks_riverpod/misc.dart' show Override;
 
 import '../pump/pump_app.dart';
 
@@ -25,12 +27,17 @@ Future<ProviderContainer> openShoppingListTab(
   WidgetTester tester, {
   bool firstSyncCompleted = true,
   bool networkAvailable = true,
+  Flavor? flavor,
+  bool? debugBuild,
+  List<Override> overrides = const [],
 }) async {
   final container = await pumpApp(
     tester,
+    flavor: flavor,
+    debugBuild: debugBuild,
     signedInAccount: shoppingListTestAccount,
     firstSyncCompleted: firstSyncCompleted,
-    overrides: [_instantParser],
+    overrides: [_instantParser, ...overrides],
   );
   container.read(networkAvailableProvider.notifier).state = networkAvailable;
   await tester.tap(

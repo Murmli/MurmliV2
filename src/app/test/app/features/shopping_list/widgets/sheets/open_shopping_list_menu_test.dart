@@ -1,6 +1,10 @@
 import 'package:app/app/core/database/app_database.dart';
 import 'package:app/app/core/database/app_database_provider.dart';
+import 'package:app/app/core/flavor/app_endpoints.dart';
+import 'package:app/app/core/flavor/app_endpoints_provider.dart';
+import 'package:app/app/core/flavor/flavor.dart';
 import 'package:app/app/features/settings/settings_page.dart';
+import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
 import 'package:app/app/features/shopping_list/models/screen/shopping_list_screen_state.dart';
 import 'package:app/app/features/shopping_list/providers/items/shopping_items_provider.dart';
 import 'package:app/app/features/shopping_list/providers/lists/opened_shopping_list_provider.dart';
@@ -18,6 +22,10 @@ void main() {
   final translations = AppLocale.de.buildSync();
   final shoppingList = translations.shoppingList;
   final menu = shoppingList.menu;
+  final developmentEndpoints = appEndpointsProvider.overrideWithValue(
+    AppEndpoints.of(Flavor.development, TargetPlatform.android),
+  );
+  final developmentLabel = menu.sectionDevelopment.toUpperCase();
 
   Future<void> openMenu(WidgetTester tester) async {
     await tester.tap(find.byTooltip(shoppingList.menu.tooltip));
@@ -33,6 +41,24 @@ void main() {
       () => container.read(shoppingItemsProvider(listId).future),
     );
     return [for (final item in items!) item.name];
+  }
+
+  Future<List<ShoppingItem>> storedItems(
+    WidgetTester tester,
+    ProviderContainer container,
+  ) async {
+    final listId = container.read(openedShoppingListProvider).listId!;
+    final items = await tester.runAsync(
+      () => container.read(shoppingItemsProvider(listId).future),
+    );
+    return items!;
+  }
+
+  Future<void> tapDebugEntry(WidgetTester tester, String title) async {
+    await tester.ensureVisible(find.text(title));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(title));
+    await settleShoppingWrite(tester);
   }
 
   String openedListName(ProviderContainer container) => (container.read(
@@ -246,7 +272,7 @@ void main() {
       },
     );
 
-    testWidgets('without a list the stub menu offers only the settings', (
+    testWidgets('without a list the stub menu offers the settings', (
       tester,
     ) async {
       await openShoppingListTab(tester);
@@ -258,6 +284,148 @@ void main() {
       await tester.tap(find.text(translations.settings.title));
       await tester.pumpAndSettle();
       expect(find.byType(SettingsPage), findsOneWidget);
+    });
+
+    group('debug section', () {
+      testWidgets(
+        'in a debug build it is the last section and adds the sample items',
+        (tester) async {
+          final container = await openShoppingListTabWithItems(
+            tester,
+            openNames: ['Joghurt'],
+            checkedNames: [],
+          );
+          await openMenu(tester);
+
+          expect(
+            tester.getTopLeft(find.text(developmentLabel)).dy,
+            greaterThan(tester.getTopLeft(find.text(menu.rename)).dy),
+          );
+          expect(
+            tester.getTopLeft(find.text(developmentLabel)).dy,
+            greaterThan(
+              tester.getTopLeft(find.text(translations.settings.title)).dy,
+            ),
+          );
+          await tapDebugEntry(tester, menu.addSampleItems);
+
+          final items = await storedItems(tester, container);
+          expect(items, hasLength(17));
+          expect(
+            [for (final item in items.where((item) => item.checked)) item.name],
+            unorderedEquals([
+              shoppingList.samples.bananas,
+              shoppingList.samples.milk,
+            ]),
+          );
+          expect(
+            items.where(
+              (item) =>
+                  item.recipeLink?.recipeName ==
+                  shoppingList.samples.recipeName,
+            ),
+            hasLength(5),
+          );
+          expect(find.text(developmentLabel), findsNothing);
+        },
+      );
+
+      testWidgets('filling the list brings it to 1,000 items', (tester) async {
+        final container = await openShoppingListTabWithItems(
+          tester,
+          openNames: ['Joghurt'],
+          checkedNames: [],
+        );
+        await openMenu(tester);
+
+        await tapDebugEntry(tester, menu.fillList);
+
+        expect(await storedItems(tester, container), hasLength(1000));
+      });
+
+      testWidgets('at 990 items adding samples shows the limit message and '
+          'adds nothing', (tester) async {
+        final container = await openShoppingListTabWithItems(
+          tester,
+          openNames: [
+            for (var number = 0; number < 990; number++) 'Artikel $number',
+          ],
+          checkedNames: [],
+        );
+        await openMenu(tester);
+
+        await tapDebugEntry(tester, menu.addSampleItems);
+
+        expect(find.text(shoppingList.limits.itemsPerList), findsOneWidget);
+        expect(await storedItems(tester, container), hasLength(990));
+      });
+
+      testWidgets('without a list the stub menu shows both entries disabled', (
+        tester,
+      ) async {
+        await openShoppingListTab(tester);
+
+        await openMenu(tester);
+
+        expect(find.text(developmentLabel), findsOneWidget);
+        for (final title in [menu.addSampleItems, menu.fillList]) {
+          expect(
+            tester
+                .widget<ListTile>(
+                  find.ancestor(
+                    of: find.text(title),
+                    matching: find.byType(ListTile),
+                  ),
+                )
+                .enabled,
+            isFalse,
+            reason: title,
+          );
+        }
+      });
+
+      for (final (debugBuild, flavor, shown) in [
+        (false, Flavor.local, true),
+        (false, Flavor.development, false),
+        (false, Flavor.production, false),
+      ]) {
+        final scenario =
+            'with debugBuild $debugBuild and flavor ${flavor.name} the section '
+            'is ${shown ? 'shown' : 'hidden'}';
+
+        testWidgets('$scenario in the full menu', (tester) async {
+          final container = await openShoppingListTab(
+            tester,
+            debugBuild: debugBuild,
+            flavor: flavor,
+            overrides: [developmentEndpoints],
+          );
+          await createShoppingList(tester, container, 'Wocheneinkauf');
+
+          await openMenu(tester);
+
+          expect(
+            find.text(developmentLabel),
+            shown ? findsOneWidget : findsNothing,
+          );
+        });
+
+        testWidgets('$scenario in the stub menu', (tester) async {
+          await openShoppingListTab(
+            tester,
+            debugBuild: debugBuild,
+            flavor: flavor,
+            overrides: [developmentEndpoints],
+          );
+
+          await openMenu(tester);
+
+          expect(
+            find.text(developmentLabel),
+            shown ? findsOneWidget : findsNothing,
+          );
+        });
+      }
     });
   });
 }
