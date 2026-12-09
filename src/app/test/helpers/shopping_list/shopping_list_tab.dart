@@ -6,8 +6,10 @@ import 'package:app/app/features/shopping_list/models/items/new_shopping_item.da
 import 'package:app/app/features/shopping_list/providers/items/shopping_item_parser_provider.dart';
 import 'package:app/app/features/shopping_list/providers/items/shopping_item_repository_provider.dart';
 import 'package:app/app/features/shopping_list/providers/lists/shopping_list_repository_provider.dart';
+import 'package:app/app/features/shopping_list/widgets/screen/shopping_list_screen.dart';
 import 'package:app/app/ui_kit/components/inputs/select_field.dart';
 import 'package:app/i18n/strings.g.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -36,6 +38,13 @@ Future<ProviderContainer> openShoppingListTab(
   );
   await tester.pumpAndSettle();
   return container;
+}
+
+(BuildContext, WidgetRef) shoppingListScreenContext(WidgetTester tester) {
+  final element = tester.element(
+    find.byType(ShoppingListScreen, skipOffstage: false),
+  );
+  return (element, element as WidgetRef);
 }
 
 Future<void> settleShoppingWrite(WidgetTester tester) async {
