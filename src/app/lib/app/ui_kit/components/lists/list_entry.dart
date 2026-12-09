@@ -117,7 +117,10 @@ class ListEntry extends StatelessWidget {
       onTap: onTap,
     );
     if (variant == ListEntryVariant.menu) {
-      tile = ListTileTheme(data: buildMenuListTileTheme(colors), child: tile);
+      tile = ListTileTheme(
+        data: buildMenuListTileTheme(colors, ListTileTheme.of(context)),
+        child: tile,
+      );
     }
     return Semantics(
       container: true,

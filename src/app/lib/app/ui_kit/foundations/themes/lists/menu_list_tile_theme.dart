@@ -4,8 +4,11 @@ import '../../app_colors.dart';
 import '../../app_spacing.dart';
 import '../../app_typography.dart';
 
-ListTileThemeData buildMenuListTileTheme(AppColors colors) {
-  return ListTileThemeData(
+ListTileThemeData buildMenuListTileTheme(
+  AppColors colors,
+  ListTileThemeData base,
+) {
+  return base.copyWith(
     contentPadding: EdgeInsets.zero,
     horizontalTitleGap: 14,
     minTileHeight: 56,
