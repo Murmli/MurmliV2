@@ -13,6 +13,11 @@ import '../../models/items/shopping_item.dart';
 import '../categories/market_category_appearance.dart';
 import 'quantity_label.dart';
 
+const double _contentInset = 6;
+const double _contentSpacing = 10;
+const double _recipeLineSpacing = 6;
+const double _recipeDotSize = 6;
+
 class ShoppingItemRow extends StatelessWidget {
   const ShoppingItemRow({
     required this.item,
@@ -24,7 +29,7 @@ class ShoppingItemRow extends StatelessWidget {
     super.key,
   });
 
-  static const double _targetWidth = 48;
+  static const double _targetWidth = kMinInteractiveDimension;
 
   final ShoppingItem item;
   final bool showDivider;
@@ -73,9 +78,13 @@ class ShoppingItemRow extends StatelessWidget {
                         onTap: onOpenMenu,
                         onLongPress: onEdit,
                         child: ConstrainedBox(
-                          constraints: const BoxConstraints(minHeight: 48),
+                          constraints: const BoxConstraints(
+                            minHeight: kMinInteractiveDimension,
+                          ),
                           child: Padding(
-                            padding: const EdgeInsetsDirectional.only(start: 6),
+                            padding: const EdgeInsetsDirectional.only(
+                              start: _contentInset,
+                            ),
                             child: _RowContent(item: item),
                           ),
                         ),
@@ -105,7 +114,9 @@ class ShoppingItemRow extends StatelessWidget {
                       child: Align(
                         alignment: AlignmentDirectional.centerStart,
                         child: Padding(
-                          padding: const EdgeInsetsDirectional.only(start: 4),
+                          padding: const EdgeInsetsDirectional.only(
+                            start: AppSpacing.space4,
+                          ),
                           child: CategoryTile(
                             iconAsset: item.category.iconAsset,
                             family: item.category.tileFamily,
@@ -137,7 +148,7 @@ class _RowContent extends StatelessWidget {
     final recipeLink = item.recipeLink;
     final quantity = quantityLabel(context.t, item);
     return Row(
-      spacing: 10,
+      spacing: _contentSpacing,
       children: [
         Expanded(
           child: Padding(
@@ -190,7 +201,7 @@ class _RecipeLine extends StatelessWidget {
     final colors = context.colors;
     return Row(
       mainAxisSize: MainAxisSize.min,
-      spacing: 6,
+      spacing: _recipeLineSpacing,
       children: [
         ExcludeSemantics(
           child: DecoratedBox(
@@ -198,7 +209,7 @@ class _RecipeLine extends StatelessWidget {
               color: colors.primary,
               shape: BoxShape.circle,
             ),
-            child: const SizedBox.square(dimension: 6),
+            child: const SizedBox.square(dimension: _recipeDotSize),
           ),
         ),
         Flexible(

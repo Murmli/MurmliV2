@@ -89,7 +89,7 @@ class ShoppingListOpenedView extends HookWidget {
           SliverFillRemaining(
             hasScrollBody: false,
             child: Padding(
-              padding: EdgeInsets.only(bottom: bottomGap),
+              padding: EdgeInsetsDirectional.only(bottom: bottomGap),
               child: StatusMessage(
                 icon: Icons.shopping_cart_outlined,
                 title: translations.empty.title,

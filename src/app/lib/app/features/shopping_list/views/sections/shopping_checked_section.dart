@@ -8,6 +8,7 @@ import '../../../../ui_kit/components/sections/sticky_section.dart';
 import '../../../../ui_kit/foundations/app_colors.dart';
 import '../../../../ui_kit/foundations/app_motion.dart';
 import '../../../../ui_kit/foundations/app_spacing.dart';
+import '../../../../ui_kit/foundations/themes/buttons/inline_text_button_theme.dart';
 import '../../models/items/shopping_item.dart';
 import 'shopping_section_rows.dart';
 
@@ -64,6 +65,9 @@ class ShoppingCheckedSection extends HookWidget {
   }
 }
 
+const double _labelSpacing = 6;
+const double _chevronSize = 16;
+
 class _Header extends StatelessWidget {
   const _Header({
     required this.count,
@@ -101,20 +105,22 @@ class _Header extends StatelessWidget {
               child: InkWell(
                 onTap: onToggle,
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48),
+                  constraints: const BoxConstraints(
+                    minHeight: kMinInteractiveDimension,
+                  ),
                   child: Padding(
                     padding: const EdgeInsetsDirectional.only(
                       start: AppSpacing.space4,
                     ),
                     child: Row(
-                      spacing: 6,
+                      spacing: _labelSpacing,
                       children: [
                         AnimatedRotation(
                           turns: isExpanded ? 0 : collapsedTurns,
                           duration: AppMotion.short(context),
                           child: Icon(
                             Icons.expand_more,
-                            size: 16,
+                            size: _chevronSize,
                             color: colors.inkSecondary,
                           ),
                         ),
@@ -134,13 +140,12 @@ class _Header extends StatelessWidget {
             ),
           ),
         ),
-        TextButton(
-          style: TextButton.styleFrom(
-            minimumSize: const Size(0, 48),
-            padding: const EdgeInsetsDirectional.symmetric(horizontal: 4),
+        TextButtonTheme(
+          data: buildInlineTextButtonTheme(colors),
+          child: TextButton(
+            onPressed: onClear,
+            child: Text(translations.checkedSectionClear),
           ),
-          onPressed: onClear,
-          child: Text(translations.checkedSectionClear),
         ),
       ],
     );
