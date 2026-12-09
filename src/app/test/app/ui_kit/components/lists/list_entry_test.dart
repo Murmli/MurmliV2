@@ -1,97 +1,118 @@
 import 'package:app/app/ui_kit/components/icon_tile.dart';
 import 'package:app/app/ui_kit/components/lists/list_entry.dart';
 import 'package:app/app/ui_kit/components/round_icon_button.dart';
+import 'package:app/app/ui_kit/foundations/app_colors.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/pump/pump_component.dart';
+
+Color? paintedColor(WidgetTester tester, String text) => tester
+    .widget<RichText>(
+      find.descendant(of: find.text(text), matching: find.byType(RichText)),
+    )
+    .text
+    .style
+    ?.color;
+
+Future<void> withSemantics(
+  WidgetTester tester,
+  Future<void> Function() body,
+) async {
+  final semanticsHandle = tester.ensureSemantics();
+  try {
+    await body();
+  } finally {
+    semanticsHandle.dispose();
+  }
+}
 
 void main() {
   group('ListEntry', () {
     testWidgets('tapping an entry calls onTap and announces its title', (
       tester,
     ) async {
-      final semanticsHandle = tester.ensureSemantics();
-      var tapCount = 0;
-      await pumpComponent(
-        tester,
-        ListEntry(
-          icon: Icons.description_outlined,
-          title: 'Lizenzen',
-          onTap: () => tapCount++,
-        ),
-      );
+      await withSemantics(tester, () async {
+        var tapCount = 0;
+        await pumpComponent(
+          tester,
+          ListEntry(
+            icon: Icons.description_outlined,
+            title: 'Lizenzen',
+            onTap: () => tapCount++,
+          ),
+        );
 
-      await tester.tap(find.byType(ListEntry));
-      await tester.pump();
+        await tester.tap(find.byType(ListEntry));
+        await tester.pump();
 
-      expect(tapCount, 1);
-      expect(
-        tester.getSemantics(find.byType(ListEntry)),
-        isSemantics(label: 'Lizenzen'),
-      );
-      semanticsHandle.dispose();
+        expect(tapCount, 1);
+        expect(
+          tester.getSemantics(find.byType(ListEntry)),
+          isSemantics(label: 'Lizenzen'),
+        );
+      });
     });
 
     testWidgets('an entry without onTap is no button and stays enabled', (
       tester,
     ) async {
-      final semanticsHandle = tester.ensureSemantics();
-      await pumpComponent(
-        tester,
-        const ListEntry(icon: Icons.info_outline, title: 'Version'),
-      );
+      await withSemantics(tester, () async {
+        await pumpComponent(
+          tester,
+          const ListEntry(icon: Icons.info_outline, title: 'Version'),
+        );
 
-      expect(
-        tester.getSemantics(find.byType(ListEntry)),
-        isSemantics(isButton: false, hasEnabledState: true, isEnabled: true),
-      );
-      semanticsHandle.dispose();
+        expect(
+          tester.getSemantics(find.byType(ListEntry)),
+          isSemantics(isButton: false, hasEnabledState: true, isEnabled: true),
+        );
+      });
     });
 
     testWidgets('a disabled entry ignores taps and is announced as disabled', (
       tester,
     ) async {
-      final semanticsHandle = tester.ensureSemantics();
-      var tapCount = 0;
-      await pumpComponent(
-        tester,
-        ListEntry(
-          icon: Icons.logout,
-          title: 'Abmelden',
-          isEnabled: false,
-          onTap: () => tapCount++,
-        ),
-      );
+      await withSemantics(tester, () async {
+        var tapCount = 0;
+        await pumpComponent(
+          tester,
+          ListEntry(
+            icon: Icons.logout,
+            title: 'Abmelden',
+            isEnabled: false,
+            onTap: () => tapCount++,
+          ),
+        );
 
-      await tester.tap(find.byType(ListEntry), warnIfMissed: false);
-      await tester.pump();
+        await tester.tap(find.byType(ListEntry), warnIfMissed: false);
+        await tester.pump();
 
-      expect(tapCount, 0);
-      expect(
-        tester.getSemantics(find.byType(ListEntry)),
-        isSemantics(isButton: true, hasEnabledState: true, isEnabled: false),
-      );
-      semanticsHandle.dispose();
+        expect(tapCount, 0);
+        expect(
+          tester.getSemantics(find.byType(ListEntry)),
+          isSemantics(isButton: true, hasEnabledState: true, isEnabled: false),
+        );
+      });
     });
 
     testWidgets('a selected entry is announced as selected', (tester) async {
-      final semanticsHandle = tester.ensureSemantics();
-      await pumpComponent(
-        tester,
-        ListEntry(
-          icon: Icons.translate,
-          title: 'Deutsch',
-          isSelected: true,
-          onTap: () {},
-        ),
-      );
+      await withSemantics(tester, () async {
+        await pumpComponent(
+          tester,
+          ListEntry(
+            icon: Icons.translate,
+            title: 'Deutsch',
+            isSelected: true,
+            onTap: () {},
+          ),
+        );
 
-      expect(
-        tester.getSemantics(find.byType(ListEntry)),
-        isSemantics(hasSelectedState: true, isSelected: true),
-      );
-      semanticsHandle.dispose();
+        expect(
+          tester.getSemantics(find.byType(ListEntry)),
+          isSemantics(hasSelectedState: true, isSelected: true),
+        );
+      });
     });
 
     test('an entry needs exactly one of icon and leading', () {
@@ -192,45 +213,108 @@ void main() {
     });
 
     testWidgets('an entry announces whether it is expanded', (tester) async {
-      final semanticsHandle = tester.ensureSemantics();
-      Widget entry({required bool isExpanded}) => ListEntry(
-        icon: Icons.expand_more,
-        title: 'Erledigt',
-        isExpanded: isExpanded,
-        onTap: () {},
-      );
+      await withSemantics(tester, () async {
+        Widget entry({required bool isExpanded}) => ListEntry(
+          icon: Icons.expand_more,
+          title: 'Erledigt',
+          isExpanded: isExpanded,
+          onTap: () {},
+        );
 
-      await pumpComponent(tester, entry(isExpanded: false));
-      expect(
-        tester.getSemantics(find.byType(ListEntry)),
-        isSemantics(hasExpandedState: true, isExpanded: false),
-      );
+        await pumpComponent(tester, entry(isExpanded: false));
+        expect(
+          tester.getSemantics(find.byType(ListEntry)),
+          isSemantics(hasExpandedState: true, isExpanded: false),
+        );
 
-      await pumpComponent(tester, entry(isExpanded: true));
-      expect(
-        tester.getSemantics(find.byType(ListEntry)),
-        isSemantics(hasExpandedState: true, isExpanded: true),
-      );
-      semanticsHandle.dispose();
+        await pumpComponent(tester, entry(isExpanded: true));
+        expect(
+          tester.getSemantics(find.byType(ListEntry)),
+          isSemantics(hasExpandedState: true, isExpanded: true),
+        );
+      });
     });
 
     testWidgets('an entry announces its semantics value', (tester) async {
-      final semanticsHandle = tester.ensureSemantics();
+      await withSemantics(tester, () async {
+        await pumpComponent(
+          tester,
+          ListEntry(
+            icon: Icons.description_outlined,
+            title: 'Lizenzen',
+            semanticsValue: '3',
+            onTap: () {},
+          ),
+        );
+
+        expect(
+          tester.getSemantics(find.byType(ListEntry)),
+          isSemantics(value: '3'),
+        );
+      });
+    });
+
+    testWidgets(
+      'a menu entry keeps the surrounding list tile theme and applies the menu measures',
+      (tester) async {
+        const surroundingTileColor = Color(0xFF123456);
+        await pumpComponent(
+          tester,
+          ListTileTheme(
+            data: const ListTileThemeData(tileColor: surroundingTileColor),
+            child: ListEntry(
+              icon: Icons.settings,
+              title: 'Einstellungen',
+              variant: ListEntryVariant.menu,
+              onTap: () {},
+            ),
+          ),
+        );
+
+        final theme = ListTileTheme.of(tester.element(find.byType(ListTile)));
+
+        expect(theme.tileColor, surroundingTileColor);
+        expect(theme.minTileHeight, 56);
+        expect(theme.horizontalTitleGap, 14);
+      },
+    );
+
+    testWidgets('a destructive entry paints its title in categoryRed', (
+      tester,
+    ) async {
       await pumpComponent(
         tester,
         ListEntry(
-          icon: Icons.description_outlined,
-          title: 'Lizenzen',
-          semanticsValue: '3',
+          icon: Icons.delete_outline,
+          title: 'Konto löschen',
+          isDestructive: true,
           onTap: () {},
         ),
       );
 
       expect(
-        tester.getSemantics(find.byType(ListEntry)),
-        isSemantics(value: '3'),
+        paintedColor(tester, 'Konto löschen'),
+        tester.element(find.byType(ListEntry)).colors.categoryRed,
       );
-      semanticsHandle.dispose();
+    });
+
+    testWidgets('a disabled entry keeps its subtitle in inkSecondary', (
+      tester,
+    ) async {
+      await pumpComponent(
+        tester,
+        ListEntry(
+          icon: Icons.logout,
+          title: 'Abmelden',
+          subtitle: 'Nicht verfügbar',
+          isEnabled: false,
+          onTap: () {},
+        ),
+      );
+
+      final colors = tester.element(find.byType(ListEntry)).colors;
+      expect(paintedColor(tester, 'Abmelden'), colors.inkTertiary);
+      expect(paintedColor(tester, 'Nicht verfügbar'), colors.inkSecondary);
     });
   });
 }
