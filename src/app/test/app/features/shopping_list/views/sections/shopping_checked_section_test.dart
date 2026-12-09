@@ -158,6 +158,22 @@ void main() {
       });
     }
 
+    testWidgets('the clear button is at least 48 high', (tester) async {
+      await _pumpSection(tester, ValueNotifier(_State([_item('A')])));
+
+      expect(
+        tester
+            .getSize(
+              find.descendant(
+                of: find.byType(TextButton),
+                matching: find.byType(InkWell),
+              ),
+            )
+            .height,
+        greaterThanOrEqualTo(48),
+      );
+    });
+
     testWidgets('collapsed shows no row and expanding builds them', (
       tester,
     ) async {
