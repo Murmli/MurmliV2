@@ -8,6 +8,16 @@ const widgetBases = {
   'HookWidget',
   'StatefulHookWidget',
   'InheritedWidget',
+  'AnimatedWidget',
+  'ImplicitlyAnimatedWidget',
+  'ProxyWidget',
+  'InheritedModel',
+  'InheritedNotifier',
+  'ParentDataWidget',
+  'LeafRenderObjectWidget',
+  'SingleChildRenderObjectWidget',
+  'MultiChildRenderObjectWidget',
+  'Widget',
 };
 
 const allowedCatalogPaths = {'[Foundations]', '[Components]'};
@@ -23,8 +33,9 @@ Map<String, String> onlyFeatureViews(Map<String, String> sources) => {
 };
 
 final _classPattern = RegExp(
-  r'(abstract\s+)?\bclass\s+([A-Z]\w*)(?:\s*<[^{]*?>)?\s+extends\s+([A-Za-z_]\w*)',
+  r'((?:\b(?:abstract|base|final|sealed|interface)\s+)*)\bclass\s+([A-Z]\w*)(?:\s*<[^{]*?>)?\s+extends\s+([A-Za-z_]\w*)',
 );
+final _uninstantiableModifier = RegExp(r'\b(?:abstract|sealed)\b');
 final _useCasePattern = RegExp(r'@(?:\w+\s*\.\s*)?UseCase\s*\(');
 final _typeArgument = RegExp(r'\btype\s*:\s*([A-Za-z_]\w*)');
 final _pathArgument = RegExp(r'\bpath\s*:');
@@ -82,7 +93,7 @@ List<_ComponentClass> _classesOf(String code) => [
     _ComponentClass(
       match.group(2)!,
       match.group(3)!,
-      isAbstract: match.group(1) != null,
+      isAbstract: _uninstantiableModifier.hasMatch(match.group(1)!),
     ),
 ];
 
@@ -171,6 +182,59 @@ class _Example {
   final String description;
   final String source;
 }
+
+const _addedWidgetBases = [
+  'AnimatedWidget',
+  'ImplicitlyAnimatedWidget',
+  'ProxyWidget',
+  'InheritedModel',
+  'InheritedNotifier',
+  'ParentDataWidget',
+  'LeafRenderObjectWidget',
+  'SingleChildRenderObjectWidget',
+  'MultiChildRenderObjectWidget',
+  'Widget',
+];
+
+const _modifiedMissingExamples = [
+  _MissingExample(
+    'a final widget without use case',
+    'final class Badge extends StatelessWidget {}',
+    'Badge',
+  ),
+  _MissingExample(
+    'a base widget without use case',
+    'base class Badge extends StatelessWidget {}',
+    'Badge',
+  ),
+  _MissingExample(
+    'an interface widget without use case',
+    'interface class Badge extends StatelessWidget {}',
+    'Badge',
+  ),
+  _MissingExample(
+    'a widget below a sealed intermediate class without use case',
+    'sealed class BaseBadge extends StatelessWidget {}\n'
+        'final class Badge extends BaseBadge {}',
+    'Badge',
+  ),
+];
+
+const _modifiedHiddenExamples = [
+  _Example('a sealed widget', 'sealed class Badge extends StatelessWidget {}'),
+  _Example(
+    'an abstract final widget',
+    'abstract final class Badge extends StatelessWidget {}',
+  ),
+  _Example(
+    'an abstract base widget',
+    'abstract base class Badge extends StatelessWidget {}',
+  ),
+  _Example(
+    'an abstract interface widget',
+    'abstract interface class Badge extends StatelessWidget {}',
+  ),
+];
 
 const _missingExamples = [
   _MissingExample(
@@ -324,6 +388,41 @@ void main() {
         expect(violations, [
           '${example.className} in $_componentFile has no @UseCase',
         ]);
+      });
+    }
+
+    for (final base in _addedWidgetBases) {
+      test('a widget extending $base without use case is reported', () {
+        final violations = findMissingUseCases(
+          components: _component('class Badge extends $base {}'),
+          catalog: _catalog(''),
+        );
+
+        expect(violations, ['Badge in $_componentFile has no @UseCase']);
+      });
+    }
+
+    for (final example in _modifiedMissingExamples) {
+      test('${example.description} is reported', () {
+        final violations = findMissingUseCases(
+          components: _component(example.component),
+          catalog: _catalog(''),
+        );
+
+        expect(violations, [
+          '${example.className} in $_componentFile has no @UseCase',
+        ]);
+      });
+    }
+
+    for (final example in _modifiedHiddenExamples) {
+      test('${example.description} needs no use case', () {
+        final violations = findMissingUseCases(
+          components: _component(example.source),
+          catalog: _catalog(''),
+        );
+
+        expect(violations, isEmpty);
       });
     }
 
