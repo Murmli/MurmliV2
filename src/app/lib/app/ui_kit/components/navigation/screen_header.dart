@@ -71,7 +71,7 @@ class ScreenHeader extends StatelessWidget {
                     child: titleText,
                   )
                 else
-                  titleText,
+                  Semantics(header: true, child: titleText),
                 if (subtitle != null)
                   Row(
                     spacing: _subtitleIconGap,
