@@ -1,4 +1,5 @@
 import 'package:app/app/ui_kit/components/inputs/labeled_text_field.dart';
+import 'package:app/app/ui_kit/foundations/app_colors.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -9,7 +10,7 @@ const _label = 'Name der Liste';
 Future<TextEditingController> _pumpField(
   WidgetTester tester, {
   int? maxLength,
-  String? errorText,
+  bool hasError = false,
   LabeledTextFieldShape shape = LabeledTextFieldShape.rounded,
 }) async {
   final controller = TextEditingController();
@@ -23,11 +24,21 @@ Future<TextEditingController> _pumpField(
         controller: controller,
         shape: shape,
         maxLength: maxLength,
-        errorText: errorText,
+        hasError: hasError,
       ),
     ),
   );
   return controller;
+}
+
+Color _borderColor(WidgetTester tester) {
+  final container = tester.widget<Container>(
+    find.byWidgetPredicate(
+      (widget) => widget is Container && widget.foregroundDecoration != null,
+    ),
+  );
+  final decoration = container.foregroundDecoration! as ShapeDecoration;
+  return (decoration.shape as RoundedRectangleBorder).side.color;
 }
 
 Future<void> _enterText(WidgetTester tester, String text) async {
@@ -91,12 +102,23 @@ void main() {
         handle.dispose();
       });
 
-      testWidgets('an error text is not shown inside the field', (
+      testWidgets('the error state draws a red border and no extra text', (
         tester,
       ) async {
-        await _pumpField(tester, errorText: 'Menge ungültig');
+        await _pumpField(tester, hasError: true);
 
-        expect(find.text('Menge ungültig'), findsNothing);
+        final colors = tester.element(find.byType(LabeledTextField)).colors;
+        expect(_borderColor(tester), colors.categoryRed);
+        expect(find.byType(Text), findsOneWidget);
+      });
+
+      testWidgets('without the error state the border is not red', (
+        tester,
+      ) async {
+        await _pumpField(tester);
+
+        final colors = tester.element(find.byType(LabeledTextField)).colors;
+        expect(_borderColor(tester), isNot(colors.categoryRed));
       });
 
       for (final shape in LabeledTextFieldShape.values) {

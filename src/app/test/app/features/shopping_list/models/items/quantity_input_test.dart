@@ -39,6 +39,31 @@ void main() {
     });
   });
 
+  group('isQuantityInputIncomplete', () {
+    test('is true for a beginning that can still become valid', () {
+      for (final text in ['0', '0,', '0.', '0,0', '0,00', ',', '.', ' 0 ']) {
+        expect(isQuantityInputIncomplete(text), isTrue, reason: text);
+      }
+    });
+
+    test('is false for empty, valid and hopeless input', () {
+      for (final text in [
+        '',
+        '  ',
+        '0,000',
+        '1',
+        '0,5',
+        '1000000',
+        '1,2345',
+        '0,0001',
+        'abc',
+        '1,000.5',
+      ]) {
+        expect(isQuantityInputIncomplete(text), isFalse, reason: text);
+      }
+    });
+  });
+
   group('parseQuantityInput', () {
     test('gives null for empty and blank input', () {
       expect(parseQuantityInput(''), isNull);

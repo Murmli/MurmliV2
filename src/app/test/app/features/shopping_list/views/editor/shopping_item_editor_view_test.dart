@@ -152,45 +152,103 @@ void main() {
       expect(_isSaveEnabled(tester), isFalse);
     });
 
-    for (final quantity in ['0', '1000000', '1,2345']) {
-      testWidgets('explains and blocks the invalid quantity "$quantity"', (
+    for (final quantity in ['1000000', '1,2345']) {
+      testWidgets(
+        'explains and blocks the hopeless quantity "$quantity" at once',
+        (tester) async {
+          final handle = tester.ensureSemantics();
+          await _pump(tester, _item());
+
+          await tester.enterText(_quantityField, quantity);
+          await tester.pump();
+
+          expect(find.text(_invalidQuantityText), findsOneWidget);
+          expect(find.text(_hintText), findsNothing);
+          expect(
+            find.semantics
+                .byLabel(_invalidQuantityText)
+                .evaluate()
+                .where(
+                  (node) => isSemantics(isLiveRegion: true).matches(node, {}),
+                )
+                .length,
+            1,
+          );
+          expect(
+            tester
+                .widgetList<LabeledTextField>(find.byType(LabeledTextField))
+                .where((field) => field.hasError)
+                .map((field) => field.label),
+            ['Menge'],
+          );
+          expect(_isSaveEnabled(tester), isFalse);
+          handle.dispose();
+        },
+      );
+    }
+
+    for (final prefix in ['0', '0,', '0,0']) {
+      testWidgets('waits with the error while "$prefix" can still grow', (
         tester,
       ) async {
-        final handle = tester.ensureSemantics();
         await _pump(tester, _item());
 
-        await tester.enterText(_quantityField, quantity);
+        await tester.enterText(_quantityField, prefix);
         await tester.pump();
 
-        expect(find.text(_invalidQuantityText), findsOneWidget);
-        expect(find.text(_hintText), findsNothing);
-        expect(
-          find.semantics
-              .byLabel(_invalidQuantityText)
-              .evaluate()
-              .where(
-                (node) => isSemantics(isLiveRegion: true).matches(node, {}),
-              )
-              .length,
-          1,
-        );
-        expect(
-          tester
-              .widgetList<LabeledTextField>(find.byType(LabeledTextField))
-              .where((field) => field.errorText != null)
-              .map((field) => field.label),
-          ['Menge'],
-        );
+        expect(find.text(_invalidQuantityText), findsNothing);
+        expect(find.text(_hintText), findsOneWidget);
         expect(_isSaveEnabled(tester), isFalse);
-        handle.dispose();
       });
     }
+
+    testWidgets('enables saving once the prefix grows into a valid quantity', (
+      tester,
+    ) async {
+      await _pump(tester, _item());
+      await tester.enterText(_quantityField, '0');
+      await tester.pump();
+
+      await tester.enterText(_quantityField, '0,5');
+      await tester.pump();
+
+      expect(_isSaveEnabled(tester), isTrue);
+      expect(find.text(_invalidQuantityText), findsNothing);
+    });
+
+    testWidgets('explains a prefix as soon as the quantity field is left', (
+      tester,
+    ) async {
+      await _pump(tester, _item());
+      await tester.enterText(_quantityField, '0');
+      await tester.pump();
+
+      await tester.enterText(_nameField, 'Brot');
+      await tester.pump();
+
+      expect(find.text(_invalidQuantityText), findsOneWidget);
+      expect(_isSaveEnabled(tester), isFalse);
+    });
+
+    testWidgets('hides the error of a prefix again when it regains focus', (
+      tester,
+    ) async {
+      await _pump(tester, _item());
+      await tester.enterText(_quantityField, '0');
+      await tester.enterText(_nameField, 'Brot');
+      await tester.pump();
+
+      await tester.showKeyboard(_quantityField);
+      await tester.pump();
+
+      expect(find.text(_invalidQuantityText), findsNothing);
+    });
 
     testWidgets('shows the hint again after the quantity is fixed', (
       tester,
     ) async {
       await _pump(tester, _item());
-      await tester.enterText(_quantityField, '0');
+      await tester.enterText(_quantityField, '1,2345');
       await tester.pump();
 
       await tester.enterText(_quantityField, '2');
@@ -419,7 +477,7 @@ void main() {
         size: const Size(320, 800),
       );
 
-      await tester.enterText(_quantityField, '0');
+      await tester.enterText(_quantityField, '1000000');
       await tester.pump();
 
       expect(tester.takeException(), isNull);

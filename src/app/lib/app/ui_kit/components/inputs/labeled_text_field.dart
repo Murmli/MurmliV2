@@ -40,7 +40,7 @@ class LabeledTextField extends HookWidget {
     required this.controller,
     this.shape = LabeledTextFieldShape.rounded,
     this.maxLength,
-    this.errorText,
+    this.hasError = false,
     this.keyboardType,
     this.inputFormatters = const [],
     this.textCapitalization = TextCapitalization.sentences,
@@ -55,7 +55,7 @@ class LabeledTextField extends HookWidget {
   final TextEditingController controller;
   final LabeledTextFieldShape shape;
   final int? maxLength;
-  final String? errorText;
+  final bool hasError;
   final TextInputType? keyboardType;
   final List<TextInputFormatter> inputFormatters;
   final TextCapitalization textCapitalization;
@@ -138,7 +138,7 @@ class LabeledTextField extends HookWidget {
   }
 
   BorderSide _borderSide(AppColors colors, {required bool hasFocus}) {
-    if (errorText != null) {
+    if (hasError) {
       return BorderSide(color: colors.categoryRed, width: _activeBorderWidth);
     }
     if (hasFocus) {
