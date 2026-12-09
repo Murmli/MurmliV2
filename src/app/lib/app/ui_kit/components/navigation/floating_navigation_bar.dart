@@ -5,6 +5,21 @@ import '../../foundations/app_motion.dart';
 import '../../foundations/app_spacing.dart';
 import '../../foundations/app_typography.dart';
 
+const _barMinimumHeight = 68.0;
+const _itemMinimumHeight = 60.0;
+const _indicatorWidth = 52.0;
+const _indicatorHeight = 30.0;
+const _standardIconSize = 22.0;
+const _prominentMinimumWidth = 72.0;
+const _prominentLift = Offset(0, -9);
+const _prominentDiameter = 56.0;
+const _prominentIconSize = 26.0;
+const _prominentGlowAlpha = 0.55;
+const _prominentGlowOffset = Offset(0, 10);
+const _prominentGlowBlurRadius = 20.0;
+const _prominentGlowSpreadRadius = -6.0;
+const _prominentSelectionRingSpreadRadius = 4.0;
+
 enum FloatingNavigationItemVariant { standard, prominent }
 
 class FloatingNavigationItem {
@@ -51,7 +66,7 @@ class FloatingNavigationBar extends StatelessWidget {
           0,
         ),
         child: Container(
-          constraints: const BoxConstraints(minHeight: 68),
+          constraints: const BoxConstraints(minHeight: _barMinimumHeight),
           padding: const EdgeInsetsDirectional.symmetric(
             horizontal: AppSpacing.space8,
           ),
@@ -122,7 +137,7 @@ class _StandardItemButton extends StatelessWidget {
         onTap: onPressed,
         borderRadius: BorderRadius.circular(AppRadius.navigationTab),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 60),
+          constraints: const BoxConstraints(minHeight: _itemMinimumHeight),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
@@ -130,15 +145,19 @@ class _StandardItemButton extends StatelessWidget {
             children: [
               AnimatedContainer(
                 duration: AppMotion.short(context),
-                width: 52,
-                height: 30,
+                width: _indicatorWidth,
+                height: _indicatorHeight,
                 decoration: BoxDecoration(
                   color: isSelected ? colors.primarySoft : Colors.transparent,
                   borderRadius: BorderRadius.circular(
                     AppRadius.navigationIndicator,
                   ),
                 ),
-                child: Icon(icon, size: 22, color: foregroundColor),
+                child: Icon(
+                  icon,
+                  size: _standardIconSize,
+                  color: foregroundColor,
+                ),
               ),
               Text(
                 label,
@@ -183,34 +202,43 @@ class _ProminentItemButton extends StatelessWidget {
         onTap: onPressed,
         borderRadius: BorderRadius.circular(AppRadius.navigationTab),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: 72, minHeight: 60),
+          constraints: const BoxConstraints(
+            minWidth: _prominentMinimumWidth,
+            minHeight: _itemMinimumHeight,
+          ),
           child: Center(
             heightFactor: 1,
             child: Transform.translate(
-              offset: const Offset(0, -9),
+              offset: _prominentLift,
               child: AnimatedContainer(
                 duration: AppMotion.short(context),
-                width: 56,
-                height: 56,
+                width: _prominentDiameter,
+                height: _prominentDiameter,
                 decoration: BoxDecoration(
                   color: colors.primary,
                   shape: BoxShape.circle,
                   boxShadow: [
                     BoxShadow(
-                      color: colors.primary.withValues(alpha: 0.55),
-                      offset: const Offset(0, 10),
-                      blurRadius: 20,
-                      spreadRadius: -6,
+                      color: colors.primary.withValues(
+                        alpha: _prominentGlowAlpha,
+                      ),
+                      offset: _prominentGlowOffset,
+                      blurRadius: _prominentGlowBlurRadius,
+                      spreadRadius: _prominentGlowSpreadRadius,
                     ),
                     BoxShadow(
                       color: isSelected
                           ? colors.primarySoft
                           : Colors.transparent,
-                      spreadRadius: 4,
+                      spreadRadius: _prominentSelectionRingSpreadRadius,
                     ),
                   ],
                 ),
-                child: Icon(icon, size: 26, color: colors.onPrimary),
+                child: Icon(
+                  icon,
+                  size: _prominentIconSize,
+                  color: colors.onPrimary,
+                ),
               ),
             ),
           ),
