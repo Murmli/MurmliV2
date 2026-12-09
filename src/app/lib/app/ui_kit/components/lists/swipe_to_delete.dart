@@ -12,6 +12,7 @@ class SwipeToDelete extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = ColorScheme.of(context);
     return Dismissible(
+      // Keys only need to be unique among siblings; this Dismissible has none.
       key: const ValueKey<String>('swipe-to-delete'),
       direction: DismissDirection.endToStart,
       resizeDuration: null,
