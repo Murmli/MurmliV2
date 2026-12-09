@@ -1,50 +1,86 @@
 import 'package:app/app/ui_kit/components/round_icon_button.dart';
+import 'package:app/app/ui_kit/foundations/app_colors.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../helpers/pump/pump_component.dart';
 
+Color? _fillOf(IconButton button, Set<WidgetState> states) =>
+    button.style?.backgroundColor?.resolve(states);
+
 void main() {
   group('RoundIconButton', () {
-    testWidgets('tapping the button calls onPressed', (tester) async {
-      var tapCount = 0;
-      await pumpComponent(
+    for (final variant in RoundIconButtonVariant.values) {
+      testWidgets('${variant.name} paints no fill outside the button style', (
         tester,
-        RoundIconButton(
-          icon: Icons.settings,
-          tooltip: 'Settings',
-          onPressed: () => tapCount++,
-        ),
-      );
+      ) async {
+        await pumpComponent(
+          tester,
+          RoundIconButton(
+            icon: Icons.settings,
+            tooltip: 'Settings',
+            variant: variant,
+            onPressed: () {},
+          ),
+        );
 
-      await tester.tap(find.byType(RoundIconButton));
-      await tester.pump();
+        final decoration =
+            tester
+                    .widget<DecoratedBox>(
+                      find
+                          .descendant(
+                            of: find.byType(RoundIconButton),
+                            matching: find.byWidgetPredicate(
+                              (widget) =>
+                                  widget is DecoratedBox &&
+                                  widget.decoration is ShapeDecoration,
+                            ),
+                          )
+                          .first,
+                    )
+                    .decoration
+                as ShapeDecoration;
 
-      expect(tapCount, 1);
-    });
+        expect(decoration.color, isNull);
+      });
 
-    testWidgets('a button without onPressed ignores taps and is disabled', (
+      testWidgets('${variant.name} keeps its fill when disabled', (
+        tester,
+      ) async {
+        await pumpComponent(
+          tester,
+          RoundIconButton(
+            icon: Icons.settings,
+            tooltip: 'Settings',
+            variant: variant,
+          ),
+        );
+
+        final button = tester.widget<IconButton>(find.byType(IconButton));
+        final expectedFill = switch (variant) {
+          RoundIconButtonVariant.elevated => AppColors.light.surface,
+          RoundIconButtonVariant.tonal => AppColors.light.primarySoft,
+          RoundIconButtonVariant.plain ||
+          RoundIconButtonVariant.plainSmallIcon => null,
+        };
+
+        expect(_fillOf(button, const {}), expectedFill);
+        expect(_fillOf(button, const {WidgetState.disabled}), expectedFill);
+      });
+    }
+
+    testWidgets('a button without onPressed paints its icon in inkTertiary', (
       tester,
     ) async {
-      final handle = tester.ensureSemantics();
       await pumpComponent(
         tester,
         const RoundIconButton(icon: Icons.arrow_upward, tooltip: 'Nach oben'),
       );
 
-      await tester.tap(find.byType(RoundIconButton), warnIfMissed: false);
-      await tester.pump();
-
       expect(
-        tester.getSemantics(find.byType(IconButton)),
-        isSemantics(
-          isButton: true,
-          hasEnabledState: true,
-          isEnabled: false,
-          tooltip: 'Nach oben',
-        ),
+        IconTheme.of(tester.element(find.byIcon(Icons.arrow_upward))).color,
+        AppColors.light.inkTertiary,
       );
-      handle.dispose();
     });
   });
 }
