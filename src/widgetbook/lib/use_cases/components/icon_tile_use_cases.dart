@@ -15,8 +15,7 @@ Widget defaultIconTile(BuildContext context) => Center(
         label: 'Icon',
         options: iconChoices.values.toList(),
         initialOption: Icons.settings,
-        labelBuilder: (icon) =>
-            iconChoices.entries.firstWhere((entry) => entry.value == icon).key,
+        labelBuilder: iconChoiceLabel,
       ),
       tone: context.knobs.object.dropdown<IconTileTone>(
         label: 'Tone',

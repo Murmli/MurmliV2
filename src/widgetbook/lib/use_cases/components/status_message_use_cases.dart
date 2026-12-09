@@ -11,8 +11,7 @@ Widget defaultStatusMessage(BuildContext context) => StatusMessage(
     label: 'Icon',
     options: iconChoices.values.toList(),
     initialOption: Icons.shopping_cart,
-    labelBuilder: (icon) =>
-        iconChoices.entries.firstWhere((entry) => entry.value == icon).key,
+    labelBuilder: iconChoiceLabel,
   ),
   title: context.knobs.string(
     label: 'Title',

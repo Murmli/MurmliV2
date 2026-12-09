@@ -13,8 +13,7 @@ IconData _iconKnob(BuildContext context) => context.knobs.object.dropdown(
   label: 'Icon',
   options: iconChoices.values.toList(),
   initialOption: Icons.settings,
-  labelBuilder: (icon) =>
-      iconChoices.entries.firstWhere((entry) => entry.value == icon).key,
+  labelBuilder: iconChoiceLabel,
 );
 
 @widgetbook.UseCase(

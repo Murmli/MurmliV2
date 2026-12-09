@@ -8,3 +8,6 @@ const iconChoices = <String, IconData>{
   'mic': Icons.mic,
   'favorite': Icons.favorite,
 };
+
+String iconChoiceLabel(IconData icon) =>
+    iconChoices.entries.firstWhere((entry) => entry.value == icon).key;

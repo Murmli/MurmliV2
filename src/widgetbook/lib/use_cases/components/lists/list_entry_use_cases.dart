@@ -36,9 +36,7 @@ Widget defaultListEntry(BuildContext context) => Center(
           label: 'Icon',
           options: iconChoices.values.toList(),
           initialOption: Icons.settings,
-          labelBuilder: (icon) => iconChoices.entries
-              .firstWhere((entry) => entry.value == icon)
-              .key,
+          labelBuilder: iconChoiceLabel,
         ),
         title: context.knobs.string(
           label: 'Title',
