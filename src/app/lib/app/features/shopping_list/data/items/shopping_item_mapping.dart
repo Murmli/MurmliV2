@@ -64,23 +64,23 @@ Map<String, Object?> createFieldsOf(NewShoppingItem draft, String language) => {
   'language': language,
 };
 
-/// The groups of an edit that differ from the stored item. An unknown stored
-/// category counts as unchanged while the edit keeps the category it reads as.
+/// The groups the user changed against [original] that also differ from the
+/// stored row. A touched amount group sends quantity and unit as edited, never
+/// one of them from the stored row.
 Map<String, Object?> changedFieldsOf(
-  ShoppingListItemRow stored, {
+  ShoppingListItemRow stored,
+  ShoppingItem original, {
   required String name,
   required double? quantity,
   required String? unitKey,
   required MarketCategory category,
-}) {
-  final storedCategory =
-      MarketCategory.fromKey(stored.category) ?? MarketCategory.miscellaneous;
-  return {
-    if (name != stored.name) 'name': name,
-    if (quantity != stored.quantity || unitKey != stored.unit) ...{
-      'quantity': quantity,
-      'unit': unitKey,
-    },
-    if (category != storedCategory) 'category': category.key,
-  };
-}
+}) => {
+  if (name != original.name && name != stored.name) 'name': name,
+  if ((quantity != original.quantity || unitKey != original.unitKey) &&
+      (quantity != stored.quantity || unitKey != stored.unit)) ...{
+    'quantity': quantity,
+    'unit': unitKey,
+  },
+  if (category != original.category && category.key != stored.category)
+    'category': category.key,
+};

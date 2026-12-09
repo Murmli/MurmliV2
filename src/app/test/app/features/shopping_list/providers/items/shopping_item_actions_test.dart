@@ -1,9 +1,11 @@
 import 'dart:convert';
 
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
+import 'package:app/app/features/shopping_list/models/items/shopping_item_edit.dart';
 import 'package:app/app/features/shopping_list/models/writing/shopping_list_limit.dart';
 import 'package:app/app/features/shopping_list/models/writing/shopping_write_result.dart';
 import 'package:app/app/features/shopping_list/providers/items/shopping_item_actions_provider.dart';
+import 'package:app/app/features/shopping_list/providers/items/shopping_item_repository_provider.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../core/sync/sync_test_setup.dart';
@@ -57,16 +59,28 @@ void main() {
   });
 
   group('update', () {
+    Future<ShoppingWriteResult> updateFirstItem(String name) async {
+      final original =
+          (await harness.container
+                  .read(shoppingItemRepositoryProvider)
+                  .watchItems('list-a')
+                  .first)
+              .firstWhere((item) => item.id == 'item-1');
+      return actions.update(
+        original,
+        ShoppingItemEdit(
+          name: name,
+          quantity: null,
+          unitKey: null,
+          category: MarketCategory.dairy,
+        ),
+      );
+    }
+
     test('queues the changed name and returns written', () async {
       await completeFirstRoundWithItems();
 
-      final result = await actions.update(
-        'item-1',
-        name: 'Oat milk',
-        quantity: null,
-        unitKey: null,
-        category: MarketCategory.dairy,
-      );
+      final result = await updateFirstItem('Oat milk');
 
       expect(result, const ShoppingWriteResult.written());
       final command = (await harness.readCommands()).single;
@@ -78,13 +92,7 @@ void main() {
         'nothing', () async {
       await completeFirstRoundWithItems();
 
-      final result = await actions.update(
-        'item-1',
-        name: 'x' * 257,
-        quantity: null,
-        unitKey: null,
-        category: MarketCategory.dairy,
-      );
+      final result = await updateFirstItem('x' * 257);
 
       expect(
         result,

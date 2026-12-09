@@ -9,6 +9,7 @@ import '../../models/items/shopping_item.dart';
 import '../../models/items/shopping_item_edit.dart';
 import '../../providers/categories/shopping_category_order_provider.dart';
 import '../../providers/items/shopping_item_actions_provider.dart';
+import '../../providers/items/shopping_items_provider.dart';
 import '../../views/editor/shopping_item_editor_view.dart';
 import '../../views/menus/shopping_item_menu_view.dart';
 import '../feedback/show_shopping_write_result.dart';
@@ -51,12 +52,21 @@ Future<void> openShoppingItemMenu(
   await followUp?.call();
 }
 
+ShoppingItem _storedItemOf(WidgetRef ref, String listId, ShoppingItem item) {
+  final items = ref.read(shoppingItemsProvider(listId)).value ?? const [];
+  return items.firstWhere(
+    (candidate) => candidate.id == item.id,
+    orElse: () => item,
+  );
+}
+
 Future<void> openShoppingItemEditor(
   BuildContext context,
   WidgetRef ref,
   String listId,
-  ShoppingItem item,
+  ShoppingItem tappedItem,
 ) async {
+  final current = _storedItemOf(ref, listId, tappedItem);
   final messenger = ScaffoldMessenger.of(context);
   final translations = context.t;
   final actions = ref.read(shoppingItemActionsProvider);
@@ -67,10 +77,10 @@ Future<void> openShoppingItemEditor(
     routeSettings: shoppingListOverlaySettings,
     builder: (_, close) => ShoppingItemSheetGuard(
       listId: listId,
-      itemId: item.id,
+      itemId: current.id,
       onGone: () => close(null),
       child: ShoppingItemEditorView(
-        item: item,
+        item: current,
         categoryOrder: categoryOrder,
         onSave: close,
         onCancel: () => close(null),
@@ -83,12 +93,6 @@ Future<void> openShoppingItemEditor(
   showShoppingWriteResult(
     messenger,
     translations,
-    await actions.update(
-      item.id,
-      name: edit.name,
-      quantity: edit.quantity,
-      unitKey: edit.unitKey,
-      category: edit.category,
-    ),
+    await actions.update(current, edit),
   );
 }

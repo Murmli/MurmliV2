@@ -1,7 +1,7 @@
 import '../../../../core/sync/sync_core.dart';
-import '../../models/categories/market_category.dart';
 import '../../models/items/new_shopping_item.dart';
 import '../../models/items/shopping_item.dart';
+import '../../models/items/shopping_item_edit.dart';
 
 /// Every write goes through the sync core and throws [SyncNotReadyException]
 /// before the first completed sync of the signed-in account, ahead of any
@@ -18,17 +18,14 @@ abstract interface class ShoppingItemRepository {
     required String language,
   });
 
-  /// Sends only the groups that differ from the stored item. [unitKey] is
-  /// [ShoppingItem.unitKey] when the user left the unit alone, the key of a
-  /// chosen unit, or `null` for an explicitly chosen no unit. Does nothing
-  /// for an item that does not exist locally.
-  Future<void> updateItem(
-    String itemId, {
-    required String name,
-    required double? quantity,
-    required String? unitKey,
-    required MarketCategory category,
-  });
+  /// Applies the groups [edit] changes against [original], the item the editor
+  /// started from, onto the item as stored when the write runs, each only when
+  /// it then differs from the stored one: a group changed elsewhere meanwhile
+  /// stays unless the user changed it too. Quantity and unit travel together as
+  /// the editor shows them. An unknown unit key passes only when the edit
+  /// leaves the unit as it started. Does nothing for an item that does not
+  /// exist locally.
+  Future<void> updateItem(ShoppingItem original, ShoppingItemEdit edit);
 
   Future<void> setChecked(String itemId, {required bool checked});
 
