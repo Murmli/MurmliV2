@@ -20,6 +20,7 @@ enum ListEntryVariant {
   final int? subtitleMaxLines;
 }
 
+/// Needs a [Material] ancestor, like the [ListTile] it draws.
 class ListEntry extends StatelessWidget {
   const ListEntry({
     required this.title,
@@ -102,6 +103,8 @@ class ListEntry extends StatelessWidget {
             ),
       selected: isSelected,
       enabled: isEnabled,
+      // Without the pin a disabled tile paints subtitle and trailing text in
+      // ThemeData.disabledColor, which is no token.
       textColor: titleColor == null
           ? null
           : WidgetStateColor.resolveWith((states) => colors.inkSecondary),

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../icon_tile.dart';
 
+/// Needs a [Material] ancestor, like the [SwitchListTile] it draws.
 class SwitchEntry extends StatelessWidget {
   const SwitchEntry({
     required this.icon,
