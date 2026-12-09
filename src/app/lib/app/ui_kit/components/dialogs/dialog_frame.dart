@@ -3,38 +3,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../foundations/app_colors.dart';
 import '../../foundations/app_spacing.dart';
 import '../../foundations/app_typography.dart';
+import '../../foundations/themes/buttons/compact_filled_button_theme.dart';
+import '../../foundations/themes/buttons/compact_outlined_button_theme.dart';
 import '../icon_tile.dart';
 
 enum DialogTone { brand, destructive }
-
-const _actionButtonSize = Size.fromHeight(48);
-
-TextStyle _actionButtonTextStyle(BuildContext context) =>
-    Theme.of(context).textTheme.bodyMedium!
-        .copyWith(fontWeight: FontWeight.w700);
-
-FilledButtonThemeData actionFilledButtonTheme(
-  BuildContext context, {
-  bool isDestructive = false,
-}) {
-  final colors = context.colors;
-  return FilledButtonThemeData(
-    style: FilledButton.styleFrom(
-      minimumSize: _actionButtonSize,
-      textStyle: _actionButtonTextStyle(context),
-      backgroundColor: isDestructive ? colors.categoryRed : null,
-      foregroundColor: isDestructive ? colors.surface : null,
-    ).merge(Theme.of(context).filledButtonTheme.style),
-  );
-}
-
-OutlinedButtonThemeData actionOutlinedButtonTheme(BuildContext context) =>
-    OutlinedButtonThemeData(
-      style: OutlinedButton.styleFrom(
-        minimumSize: _actionButtonSize,
-        textStyle: _actionButtonTextStyle(context),
-      ),
-    );
 
 class DialogFrame extends StatelessWidget {
   const DialogFrame({
@@ -111,7 +84,7 @@ class DialogFrame extends StatelessWidget {
                   top: AppSpacing.space8,
                 ),
                 child: FilledButtonTheme(
-                  data: actionFilledButtonTheme(
+                  data: buildCompactFilledButtonTheme(
                     context,
                     isDestructive: destructive,
                   ),
@@ -122,7 +95,7 @@ class DialogFrame extends StatelessWidget {
                       primaryAction,
                       if (cancelLabel != null)
                         OutlinedButton(
-                          style: actionOutlinedButtonTheme(context).style,
+                          style: buildCompactOutlinedButtonTheme(context).style,
                           onPressed: onCancel,
                           child: Text(cancelLabel),
                         ),
