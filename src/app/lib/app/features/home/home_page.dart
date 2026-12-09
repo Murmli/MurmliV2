@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../i18n/strings.g.dart';
 import '../../ui_kit/components/navigation/floating_navigation_bar.dart';
-import '../shopping_list/widgets/screen/shopping_list_header.dart';
 import 'home_tab.dart';
 import 'widgets/home_header.dart';
 
@@ -24,9 +23,7 @@ class HomePage extends StatelessWidget {
             bottom: false,
             child: Column(
               children: [
-                if (activeTab == HomeTab.shoppingList)
-                  const ShoppingListHeader()
-                else
+                if (activeTab != HomeTab.shoppingList)
                   HomeHeader(title: activeTab.title(context.t)),
                 Expanded(child: child),
               ],

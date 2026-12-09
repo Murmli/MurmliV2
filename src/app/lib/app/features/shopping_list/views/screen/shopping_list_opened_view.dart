@@ -2,6 +2,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../i18n/strings.g.dart';
+import '../../../../ui_kit/components/navigation/scroll_away_header.dart';
 import '../../../../ui_kit/components/notices/inline_notice.dart';
 import '../../../../ui_kit/components/status_message.dart';
 import '../../../../ui_kit/foundations/app_colors.dart';
@@ -18,6 +19,7 @@ import '../sections/shopping_checked_section.dart';
 
 class ShoppingListOpenedView extends HookWidget {
   const ShoppingListOpenedView({
+    required this.header,
     required this.state,
     required this.pendingEntries,
     required this.onSubmitEntry,
@@ -30,6 +32,7 @@ class ShoppingListOpenedView extends HookWidget {
     super.key,
   });
 
+  final Widget header;
   final ShoppingListScreenOpened state;
   final List<PendingShoppingEntry> pendingEntries;
   final ValueChanged<String> onSubmitEntry;
@@ -63,6 +66,7 @@ class ShoppingListOpenedView extends HookWidget {
     final bottomGap = MediaQuery.paddingOf(context).bottom + AppSpacing.space16;
     return CustomScrollView(
       slivers: [
+        ScrollAwayHeader(child: header),
         PinnedHeaderSliver(
           child: ColoredBox(
             color: context.colors.background,

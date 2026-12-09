@@ -196,6 +196,27 @@ void main() {
       expect(find.byType(ShoppingListSwitcherView), findsNothing);
     });
 
+    testWidgets('a list synced in while the switcher shows the notice does not '
+        'reopen it after closing', (tester) async {
+      final container = await openShoppingListTab(tester);
+      final alphaId = await createShoppingList(tester, container, 'Alpha');
+      await removeFromOutside(tester, container, alphaId);
+      expectSwitcherWithNotice();
+
+      await createShoppingList(tester, container, 'Beta');
+      expect(find.byType(ShoppingListSwitcherView), findsOneWidget);
+
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+      for (var frame = 0; frame < 5; frame++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+
+      expect(container.read(openedShoppingListProvider).notice, isNull);
+      expect(find.byType(ShoppingListSwitcherView), findsNothing);
+      expect(inHeader(find.text('Beta')), findsOneWidget);
+    });
+
     testWidgets('deleting the opened list through the options menu shows no '
         'notice', (tester) async {
       final (container, _) = await openTabWithAlphaAndBeta(tester);

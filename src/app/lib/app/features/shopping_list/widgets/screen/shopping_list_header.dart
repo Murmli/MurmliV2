@@ -12,18 +12,12 @@ import '../../views/lists/open_item_count_label.dart';
 import '../../views/lists/shopping_list_name.dart';
 import '../sheets/open_shopping_list_menu.dart';
 import '../sheets/open_shopping_list_switcher.dart';
-import 'vanished_list_switcher.dart';
 
-class ShoppingListHeader extends HookConsumerWidget {
+class ShoppingListHeader extends ConsumerWidget {
   const ShoppingListHeader({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    useVanishedListSwitcher(
-      context,
-      ref,
-      openSwitcher: () => openShoppingListSwitcher(context, ref),
-    );
     final translations = context.t;
     final state = ref.watch(shoppingListScreenStateProvider);
     final (title, subtitle) = switch (state) {

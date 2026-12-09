@@ -5,11 +5,47 @@ import 'package:app/app/features/shopping_list/models/items/pending_shopping_ent
 import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
 import 'package:app/app/features/shopping_list/models/lists/shopping_list_summary.dart';
 import 'package:app/app/features/shopping_list/models/screen/shopping_list_projection.dart';
+import 'package:app/app/features/shopping_list/models/screen/shopping_list_screen_state.dart';
+import 'package:app/app/features/shopping_list/views/lists/open_item_count_label.dart';
+import 'package:app/app/features/shopping_list/views/lists/shopping_list_name.dart';
 import 'package:app/app/features/shopping_list/views/screen/shopping_list_screen_view.dart';
+import 'package:app/app/ui_kit/components/navigation/screen_header.dart';
+import 'package:app/app/ui_kit/components/round_icon_button.dart';
+import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
 
 const _listId = 'sample-list';
 const _parsingDuration = Duration(seconds: 2);
+
+/// What the tab shows above its list for [state]; the app builds the same
+/// header from `HomeHeader`, which this package cannot reach.
+Widget sampleShoppingListHeader(
+  BuildContext context,
+  ShoppingListScreenState state,
+) {
+  final translations = context.t;
+  final (title, subtitle) = switch (state) {
+    ShoppingListScreenOpened(:final name, :final openItemCount) => (
+      shoppingListDisplayName(translations, name),
+      openItemCountLabel(translations, openItemCount),
+    ),
+    _ => (translations.home.tabs.shoppingList.title, null),
+  };
+  final canOpenSwitcher = state is! ShoppingListScreenLoading;
+  return ScreenHeader(
+    title: title,
+    subtitle: subtitle,
+    onTitleTap: canOpenSwitcher ? () {} : null,
+    titleTapHint: canOpenSwitcher
+        ? translations.shoppingList.lists.switchHint
+        : null,
+    trailing: RoundIconButton(
+      icon: Icons.more_horiz,
+      tooltip: translations.shoppingList.menu.tooltip,
+      onPressed: () {},
+    ),
+  );
+}
 
 class ShoppingListDemo extends StatefulWidget {
   const ShoppingListDemo({
@@ -107,8 +143,8 @@ class _ShoppingListDemoState extends State<ShoppingListDemo> {
   }
 
   @override
-  Widget build(BuildContext context) => ShoppingListScreenView(
-    state: buildShoppingListScreenState(
+  Widget build(BuildContext context) {
+    final state = buildShoppingListScreenState(
       lists: [
         ShoppingListSummary(
           id: _listId,
@@ -121,17 +157,21 @@ class _ShoppingListDemoState extends State<ShoppingListDemo> {
       items: _items,
       categoryOrder: MarketCategory.values,
       checkedExpanded: _checkedExpanded,
-    ),
-    pendingEntries: _pendingEntries,
-    isOffline: false,
-    onCreateList: () {},
-    onSubmitEntry: _submitEntry,
-    onToggleChecked: _toggleChecked,
-    onOpenMenu: (_) {},
-    onEdit: (_) {},
-    onDelete: _delete,
-    onToggleCheckedSection: () =>
-        setState(() => _checkedExpanded = !_checkedExpanded),
-    onClearChecked: () {},
-  );
+    );
+    return ShoppingListScreenView(
+      state: state,
+      header: sampleShoppingListHeader(context, state),
+      pendingEntries: _pendingEntries,
+      isOffline: false,
+      onCreateList: () {},
+      onSubmitEntry: _submitEntry,
+      onToggleChecked: _toggleChecked,
+      onOpenMenu: (_) {},
+      onEdit: (_) {},
+      onDelete: _delete,
+      onToggleCheckedSection: () =>
+          setState(() => _checkedExpanded = !_checkedExpanded),
+      onClearChecked: () {},
+    );
+  }
 }

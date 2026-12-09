@@ -1,10 +1,59 @@
 import 'package:app/app/core/database/app_database.dart';
 import 'package:app/app/core/database/app_database_provider.dart';
 import 'package:app/app/features/home/widgets/home_header.dart';
+import 'package:app/app/features/shopping_list/views/entry/shopping_entry_field.dart';
+import 'package:app/app/features/shopping_list/views/lists/shopping_list_switcher_view.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../../helpers/shopping_list/shopping_list_tab.dart';
+
+const _fingerStep = 10.0;
+
+ScrollPosition _listPosition(WidgetTester tester) => tester
+    .state<ScrollableState>(
+      find
+          .descendant(
+            of: find.byType(CustomScrollView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    )
+    .position;
+
+Future<double> _scroll(WidgetTester tester, double fingerDistance) async {
+  final position = _listPosition(tester);
+  final pixelsBefore = position.pixels;
+  final gesture = await tester.startGesture(
+    tester.getCenter(find.byType(CustomScrollView)),
+  );
+  var remaining = fingerDistance.abs();
+  while (remaining > 0) {
+    final step = remaining < _fingerStep ? remaining : _fingerStep;
+    await gesture.moveBy(Offset(0, fingerDistance.sign * step));
+    await tester.pump();
+    remaining -= step;
+  }
+  await gesture.up();
+  await tester.pumpAndSettle();
+  return position.pixels - pixelsBefore;
+}
+
+Future<double> scrollTowardEnd(WidgetTester tester, double distance) =>
+    _scroll(tester, -distance);
+
+Future<double> scrollTowardTop(WidgetTester tester, double distance) =>
+    _scroll(tester, distance);
+
+Finder _listName() => find.descendant(
+  of: find.byType(HomeHeader),
+  matching: find.text('Wocheneinkauf'),
+);
+
+double _entryFieldTop(WidgetTester tester) =>
+    tester.getTopLeft(find.byType(ShoppingEntryField)).dy -
+    tester.getTopLeft(find.byType(CustomScrollView)).dy;
 
 void main() {
   final translations = AppLocale.de.buildSync();
@@ -83,6 +132,71 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(translations.settings.title), findsOneWidget);
+    });
+  });
+
+  group('ShoppingListHeader while the opened list scrolls', () {
+    Future<double> openListAndHideHeader(WidgetTester tester) async {
+      await openShoppingListTabWithItems(
+        tester,
+        openNames: [for (var index = 0; index < 30; index++) 'Artikel $index'],
+        checkedNames: [],
+      );
+      final headerHeight = tester.getSize(find.byType(HomeHeader)).height;
+      expect(await scrollTowardEnd(tester, 600), greaterThan(headerHeight));
+      expect(_listName().hitTestable(), findsNothing);
+      expect(_entryFieldTop(tester), 0);
+      return headerHeight;
+    }
+
+    testWidgets('scrolling toward the end hides the header and keeps the '
+        'entry field at the top', (tester) async {
+      await openListAndHideHeader(tester);
+    });
+
+    testWidgets('scrolling toward the top by less than its height keeps the '
+        'header hidden', (tester) async {
+      final headerHeight = await openListAndHideHeader(tester);
+
+      final change = await scrollTowardTop(tester, 50);
+
+      expect(change, allOf(lessThan(0), greaterThan(-headerHeight)));
+      expect(_listName().hitTestable(), findsNothing);
+      expect(_entryFieldTop(tester), 0);
+    });
+
+    testWidgets('scrolling toward the top by its height brings the header '
+        'back above the entry field and its title opens the switcher', (
+      tester,
+    ) async {
+      final headerHeight = await openListAndHideHeader(tester);
+
+      final change = await scrollTowardTop(tester, headerHeight + 60);
+
+      expect(change, lessThan(-headerHeight));
+      expect(_listName().hitTestable(), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.byType(HomeHeader)).dy -
+            tester.getTopLeft(find.byType(CustomScrollView)).dy,
+        0,
+      );
+      expect(_entryFieldTop(tester), headerHeight);
+
+      await tester.tap(inHeader(find.text('Wocheneinkauf')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ShoppingListSwitcherView), findsOneWidget);
+    });
+
+    testWidgets('the options button opens the menu after the header came '
+        'back', (tester) async {
+      final headerHeight = await openListAndHideHeader(tester);
+      await scrollTowardTop(tester, headerHeight + 60);
+
+      await tester.tap(find.byTooltip(shoppingList.menu.tooltip));
+      await tester.pumpAndSettle();
+
+      expect(find.text(shoppingList.menu.rename), findsOneWidget);
     });
   });
 }

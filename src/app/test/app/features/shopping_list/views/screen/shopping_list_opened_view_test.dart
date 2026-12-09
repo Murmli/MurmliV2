@@ -51,9 +51,11 @@ class _Host extends StatefulWidget {
     required this.items,
     this.categoryOrder,
     this.pendingEntries = const [],
+    this.header = const SizedBox.shrink(),
     super.key,
   });
 
+  final Widget header;
   final List<ShoppingItem> items;
   final List<MarketCategory>? categoryOrder;
   final List<PendingShoppingEntry> pendingEntries;
@@ -90,6 +92,7 @@ class _HostState extends State<_Host> {
 
   @override
   Widget build(BuildContext context) => ShoppingListOpenedView(
+    header: widget.header,
     state: buildShoppingListScreenState(
       lists: const [
         ShoppingListSummary(
@@ -391,21 +394,24 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('the entry field stays on top while the list scrolls', (
-      tester,
-    ) async {
+    testWidgets('the entry field starts below the header and stays on top '
+        'once the list scrolls it away', (tester) async {
       await pumpView(
         tester,
         _Host(
+          header: const SizedBox(height: 80),
           items: [for (var index = 0; index < 24; index++) _item('A$index')],
         ),
       );
-      final before = tester.getTopLeft(find.byType(ShoppingEntryField));
+      double fieldTop() =>
+          tester.getTopLeft(find.byType(ShoppingEntryField)).dy -
+          tester.getTopLeft(find.byType(CustomScrollView)).dy;
+      expect(fieldTop(), 80);
 
       await tester.drag(find.byType(CustomScrollView), const Offset(0, -500));
       await tester.pumpAndSettle();
 
-      expect(tester.getTopLeft(find.byType(ShoppingEntryField)), before);
+      expect(fieldTop(), 0);
       expect(find.text('A0'), findsNothing);
     });
 

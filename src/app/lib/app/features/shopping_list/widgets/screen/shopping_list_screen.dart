@@ -16,13 +16,21 @@ import '../../providers/screen/shopping_list_screen_state_provider.dart';
 import '../../views/screen/shopping_list_screen_view.dart';
 import '../dialogs/shopping_list_dialogs.dart';
 import '../feedback/show_shopping_write_result.dart';
+import '../sheets/open_shopping_list_switcher.dart';
 import '../sheets/shopping_item_sheets.dart';
+import 'shopping_list_header.dart';
+import 'vanished_list_switcher.dart';
 
-class ShoppingListScreen extends ConsumerWidget {
+class ShoppingListScreen extends HookConsumerWidget {
   const ShoppingListScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    useVanishedListSwitcher(
+      context,
+      ref,
+      openSwitcher: () => openShoppingListSwitcher(context, ref),
+    );
     final state = ref.watch(shoppingListScreenStateProvider);
     final messenger = ScaffoldMessenger.of(context);
     final translations = context.t;
@@ -36,6 +44,7 @@ class ShoppingListScreen extends ConsumerWidget {
 
     return ShoppingListScreenView(
       state: state,
+      header: const ShoppingListHeader(),
       pendingEntries: ref.watch(shoppingItemEntryProvider),
       isOffline: !ref.watch(networkAvailableProvider),
       onCreateList: () => unawaited(openCreateShoppingListDialog(context, ref)),
