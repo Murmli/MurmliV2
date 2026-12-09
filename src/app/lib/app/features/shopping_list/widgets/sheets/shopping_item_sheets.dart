@@ -1,0 +1,78 @@
+import 'package:flutter/foundation.dart' show AsyncCallback;
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../../i18n/strings.g.dart';
+import '../../../../ui_kit/components/sheets/bottom_sheet_frame.dart';
+import '../../models/categories/market_category.dart';
+import '../../models/items/shopping_item.dart';
+import '../../models/items/shopping_item_edit.dart';
+import '../../providers/categories/shopping_category_order_provider.dart';
+import '../../providers/items/shopping_item_actions_provider.dart';
+import '../../views/editor/shopping_item_editor_view.dart';
+import '../../views/menus/shopping_item_menu_view.dart';
+import '../feedback/show_shopping_write_result.dart';
+
+Future<void> openShoppingItemMenu(
+  BuildContext context,
+  WidgetRef ref,
+  ShoppingItem item,
+) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final translations = context.t;
+  final actions = ref.read(shoppingItemActionsProvider);
+  final followUp = await showAppBottomSheet<AsyncCallback>(
+    context,
+    builder: (_, close) => ShoppingItemMenuView(
+      item: item,
+      onEdit: () => close(() async {
+        if (context.mounted) {
+          await openShoppingItemEditor(context, ref, item);
+        }
+      }),
+      onDelete: () => close(
+        () async => showShoppingWriteResult(
+          messenger,
+          translations,
+          await actions.delete([item.id]),
+        ),
+      ),
+    ),
+  );
+  await followUp?.call();
+}
+
+Future<void> openShoppingItemEditor(
+  BuildContext context,
+  WidgetRef ref,
+  ShoppingItem item,
+) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final translations = context.t;
+  final actions = ref.read(shoppingItemActionsProvider);
+  final categoryOrder =
+      ref.read(shoppingCategoryOrderProvider).value ?? MarketCategory.values;
+  final edit = await showAppBottomSheet<ShoppingItemEdit>(
+    context,
+    builder: (_, close) => ShoppingItemEditorView(
+      item: item,
+      categoryOrder: categoryOrder,
+      onSave: close,
+      onCancel: () => close(null),
+    ),
+  );
+  if (edit == null) {
+    return;
+  }
+  showShoppingWriteResult(
+    messenger,
+    translations,
+    await actions.update(
+      item.id,
+      name: edit.name,
+      quantity: edit.quantity,
+      unitKey: edit.unitKey,
+      category: edit.category,
+    ),
+  );
+}

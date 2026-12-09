@@ -6,6 +6,7 @@ import 'package:app/app/features/home/tabs/calories_page.dart';
 import 'package:app/app/features/home/tabs/shopping_list_page.dart';
 import 'package:app/app/features/home/tabs/tab_placeholder.dart';
 import 'package:app/app/features/home/widgets/home_header.dart';
+import 'package:app/app/features/shopping_list/views/screen/shopping_list_screen_view.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -49,31 +50,36 @@ void main() {
       expect(find.byTooltip(home.settingsTooltip), findsOneWidget);
     });
 
-    testWidgets(
-      'the shopping list tab shows the coming soon placeholder below the header',
-      (tester) async {
-        await pumpApp(tester, signedInAccount: const Account(id: 'account'));
+    testWidgets('the shopping list tab shows the list below the header', (
+      tester,
+    ) async {
+      await pumpApp(tester, signedInAccount: const Account(id: 'account'));
 
-        await tester.tap(find.text(translations.shoppingList.label));
-        await tester.pumpAndSettle();
+      await tester.tap(find.text(translations.shoppingList.label));
+      await tester.pumpAndSettle();
 
-        expect(
-          find.descendant(
-            of: find.byType(ShoppingListPage),
-            matching: find.byType(TabPlaceholder),
-          ),
-          findsOneWidget,
-        );
-        expect(find.text(home.comingSoon), findsOneWidget);
-        expect(
-          find.descendant(
-            of: find.byType(HomeHeader),
-            matching: find.text(translations.shoppingList.title),
-          ),
-          findsOneWidget,
-        );
-      },
-    );
+      expect(
+        find.descendant(
+          of: find.byType(ShoppingListPage),
+          matching: find.byType(ShoppingListScreenView),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(ShoppingListPage),
+          matching: find.byType(TabPlaceholder),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(HomeHeader),
+          matching: find.text(translations.shoppingList.title),
+        ),
+        findsOneWidget,
+      );
+    });
 
     testWidgets(
       'the calories tab in a debug build of the local flavor shows only the coming soon placeholder',

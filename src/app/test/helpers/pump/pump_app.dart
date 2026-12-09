@@ -12,6 +12,7 @@ import 'package:dio/dio.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:hooks_riverpod/misc.dart' show Override;
 import 'package:material_ui/material_ui.dart';
 
 import '../authentication.dart';
@@ -24,6 +25,7 @@ Future<ProviderContainer> pumpApp(
   Flavor? flavor,
   Account? signedInAccount,
   bool firstSyncCompleted = true,
+  List<Override> overrides = const [],
   Clock? clock,
   Future<ResponseBody> Function(RequestOptions request) respondFromAuth =
       respondAsAuth,
@@ -38,6 +40,7 @@ Future<ProviderContainer> pumpApp(
     }),
     flavor: flavor,
     clock: clock,
+    overrides: overrides,
     secureStorage: {
       if (signedInAccount != null) ...storedSession(signedInAccount.id),
     },
