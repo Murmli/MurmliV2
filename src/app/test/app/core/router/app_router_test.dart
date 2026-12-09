@@ -7,6 +7,7 @@ import 'package:app/app/features/home/home_tab.dart';
 import 'package:app/app/features/home/tabs/chat_page.dart';
 import 'package:app/app/features/onboarding/onboarding_page.dart';
 import 'package:app/app/features/settings/settings_page.dart';
+import 'package:app/app/features/shopping_list/shopping_category_order_page.dart';
 import 'package:app/app/ui_kit/components/navigation/floating_navigation_bar.dart';
 import 'package:auto_route/auto_route.dart';
 import 'package:dio/dio.dart';
@@ -68,6 +69,25 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(SettingsPage), findsNothing);
+        expect(find.byType(OnboardingPage), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'navigating to the category sort page while signed out shows the '
+      'onboarding page',
+      (tester) async {
+        await pumpApp(tester);
+
+        unawaited(
+          tester
+              .element(find.byType(OnboardingPage))
+              .router
+              .push(const ShoppingCategoryOrderRoute()),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ShoppingCategoryOrderPage), findsNothing);
         expect(find.byType(OnboardingPage), findsOneWidget);
       },
     );
