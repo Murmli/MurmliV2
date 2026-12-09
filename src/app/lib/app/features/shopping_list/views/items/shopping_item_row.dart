@@ -135,7 +135,7 @@ class _RowContent extends StatelessWidget {
     final colors = context.colors;
     final textTheme = TextTheme.of(context);
     final recipeLink = item.recipeLink;
-    final quantity = quantityLabel(item, context.t);
+    final quantity = quantityLabel(context.t, item);
     return Row(
       spacing: 10,
       children: [

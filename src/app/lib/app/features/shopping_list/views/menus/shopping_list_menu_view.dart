@@ -41,7 +41,7 @@ class ShoppingListMenuView extends StatelessWidget {
     final onDeleteList = this.onDeleteList;
     final onAddSampleItems = this.onAddSampleItems;
     return BottomSheetFrame(
-      title: shoppingListDisplayName(listName, translations),
+      title: shoppingListDisplayName(translations, listName),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

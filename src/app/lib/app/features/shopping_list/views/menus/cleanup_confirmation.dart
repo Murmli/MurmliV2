@@ -69,7 +69,7 @@ String deleteListConfirmationTitle(
   Translations translations,
   String listName,
 ) => translations.shoppingList.menu.deleteListDialog.title(
-  name: shoppingListDisplayName(listName, translations),
+  name: shoppingListDisplayName(translations, listName),
 );
 
 String deleteListConfirmationMessage(

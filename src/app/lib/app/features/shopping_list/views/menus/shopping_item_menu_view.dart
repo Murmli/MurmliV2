@@ -82,7 +82,7 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final translations = context.t;
     final colors = context.colors;
-    final quantity = quantityLabel(item, translations);
+    final quantity = quantityLabel(translations, item);
     return Row(
       spacing: AppSpacing.space12,
       children: [

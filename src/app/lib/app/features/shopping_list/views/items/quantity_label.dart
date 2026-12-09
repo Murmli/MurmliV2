@@ -3,7 +3,7 @@ import '../../models/items/quantity_format.dart';
 import '../../models/items/shopping_item.dart';
 import 'measurement_unit_text.dart';
 
-String? quantityLabel(ShoppingItem item, Translations translations) {
+String? quantityLabel(Translations translations, ShoppingItem item) {
   final quantity = item.quantity;
   final unit = item.unit;
   final parts = [
