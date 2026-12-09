@@ -1,3 +1,4 @@
+import 'package:app/app/features/shopping_list/models/writing/shopping_limits.dart';
 import 'package:app/app/features/shopping_list/models/writing/shopping_list_limit.dart';
 import 'package:app/app/features/shopping_list/models/writing/shopping_write_result.dart';
 import 'package:app/app/features/shopping_list/views/feedback/shopping_write_message.dart';
@@ -17,11 +18,19 @@ void main() {
   group('shoppingWriteMessage', () {
     test('each limit with a sentence of its own maps to that sentence', () {
       final expectedMessages = {
-        ShoppingListLimit.itemsPerList: limits.itemsPerList,
-        ShoppingListLimit.itemNameTooLong: limits.itemName,
-        ShoppingListLimit.listNameTooLong: limits.listName,
-        ShoppingListLimit.quantityOutOfRange: limits.quantity,
-        ShoppingListLimit.listsPerAccount: limits.listsPerAccount,
+        ShoppingListLimit.itemsPerList: limits.itemsPerList(
+          max: maxItemsPerList,
+        ),
+        ShoppingListLimit.itemNameTooLong: limits.itemName(
+          max: maxItemNameLength,
+        ),
+        ShoppingListLimit.listNameTooLong: limits.listName(
+          max: maxListNameLength,
+        ),
+        ShoppingListLimit.quantityOutOfRange: limits.quantity(max: maxQuantity),
+        ShoppingListLimit.listsPerAccount: limits.listsPerAccount(
+          max: maxOwnListsPerAccount,
+        ),
       };
 
       for (final entry in expectedMessages.entries) {
@@ -64,8 +73,17 @@ void main() {
             ShoppingListLimit.itemsPerList,
           ),
         ),
-        english.shoppingList.limits.itemsPerList,
+        english.shoppingList.limits.itemsPerList(max: maxItemsPerList),
       );
+    });
+
+    test('the quantity limit is shown with the grouping of the locale', () {
+      const result = ShoppingWriteResult.limitExceeded(
+        ShoppingListLimit.quantityOutOfRange,
+      );
+
+      expect(shoppingWriteMessage(german, result), contains('999.999,999'));
+      expect(shoppingWriteMessage(english, result), contains('999,999.999'));
     });
 
     test('a written, not ready or unavailable result stays silent', () {

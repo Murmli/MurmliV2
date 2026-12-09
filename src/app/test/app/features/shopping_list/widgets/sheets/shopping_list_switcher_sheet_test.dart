@@ -144,7 +144,12 @@ void main() {
 
         expect(find.byType(TextInputDialog), findsNothing);
         expect(find.byType(ShoppingListSwitcherView), findsNothing);
-        expect(find.text(shoppingList.limits.listsPerAccount), findsOneWidget);
+        expect(
+          find.text(
+            shoppingList.limits.listsPerAccount(max: maxOwnListsPerAccount),
+          ),
+          findsOneWidget,
+        );
         expect(await listNames(tester, container), isNot(contains('Party')));
       },
     );

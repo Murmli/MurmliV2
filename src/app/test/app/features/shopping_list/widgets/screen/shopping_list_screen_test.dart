@@ -114,7 +114,10 @@ void main() {
         await tester.testTextInput.receiveAction(TextInputAction.done);
         await settleShoppingWrite(tester);
 
-        expect(find.text(shoppingList.limits.itemsPerList), findsOneWidget);
+        expect(
+          find.text(shoppingList.limits.itemsPerList(max: maxItemsPerList)),
+          findsOneWidget,
+        );
         final items = await tester.runAsync(
           () => container.read(shoppingItemsProvider(listId).future),
         );

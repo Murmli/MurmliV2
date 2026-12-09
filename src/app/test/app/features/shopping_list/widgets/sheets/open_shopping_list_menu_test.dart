@@ -519,7 +519,10 @@ void main() {
 
         await tapDebugEntry(tester, menu.addSampleItems);
 
-        expect(find.text(shoppingList.limits.itemsPerList), findsOneWidget);
+        expect(
+          find.text(shoppingList.limits.itemsPerList(max: maxItemsPerList)),
+          findsOneWidget,
+        );
         expect(await storedItems(tester, container), hasLength(990));
       });
 
