@@ -18,11 +18,16 @@ class SectionCard extends StatelessWidget {
       spacing: AppSpacing.space8,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.space4),
-          child: Text(
-            title,
-            style: TextTheme.of(context).labelLarge
-                ?.copyWith(color: colors.inkSecondary),
+          padding: const EdgeInsetsDirectional.symmetric(
+            horizontal: AppSpacing.space4,
+          ),
+          child: Semantics(
+            header: true,
+            child: Text(
+              title,
+              style: TextTheme.of(context).labelLarge
+                  ?.copyWith(color: colors.inkSecondary),
+            ),
           ),
         ),
         CardGroup(children: children),
