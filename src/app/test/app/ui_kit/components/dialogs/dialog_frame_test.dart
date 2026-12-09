@@ -51,5 +51,23 @@ void main() {
 
       expect(find.byType(OutlinedButton), findsNothing);
     });
+
+    testWidgets('both actions of a dialog are 48 high', (tester) async {
+      await pumpComponent(
+        tester,
+        DialogFrame(
+          title: 'Titel',
+          primaryAction: FilledButton(
+            onPressed: () {},
+            child: const Text('Bestätigen'),
+          ),
+          cancelLabel: 'Abbrechen',
+          onCancel: () {},
+        ),
+      );
+
+      expect(tester.getSize(find.byType(FilledButton)).height, 48);
+      expect(tester.getSize(find.byType(OutlinedButton)).height, 48);
+    });
   });
 }
