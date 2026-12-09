@@ -25,6 +25,7 @@ Future<ProviderContainer> pumpApp(
   Flavor? flavor,
   bool? debugBuild,
   Account? signedInAccount,
+  AppDatabase? database,
   bool firstSyncCompleted = true,
   List<Override> overrides = const [],
   Clock? clock,
@@ -42,6 +43,7 @@ Future<ProviderContainer> pumpApp(
     flavor: flavor,
     debugBuild: debugBuild,
     clock: clock,
+    database: database,
     overrides: overrides,
     secureStorage: {
       if (signedInAccount != null) ...storedSession(signedInAccount.id),

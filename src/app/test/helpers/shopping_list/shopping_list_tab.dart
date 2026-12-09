@@ -1,4 +1,5 @@
 import 'package:app/app/core/authentication/account.dart';
+import 'package:app/app/core/database/app_database.dart';
 import 'package:app/app/core/flavor/flavor.dart';
 import 'package:app/app/core/network/network_available_provider.dart';
 import 'package:app/app/features/shopping_list/data/parser/mock_shopping_item_parser.dart';
@@ -27,12 +28,16 @@ Future<ProviderContainer> openShoppingListTab(
   WidgetTester tester, {
   bool firstSyncCompleted = true,
   bool networkAvailable = true,
+  Map<String, Object> storedPreferences = const {},
+  AppDatabase? database,
   Flavor? flavor,
   bool? debugBuild,
   List<Override> overrides = const [],
 }) async {
   final container = await pumpApp(
     tester,
+    storedPreferences: storedPreferences,
+    database: database,
     flavor: flavor,
     debugBuild: debugBuild,
     signedInAccount: shoppingListTestAccount,
