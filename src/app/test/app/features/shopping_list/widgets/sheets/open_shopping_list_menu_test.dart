@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:app/app/core/database/app_database.dart';
 import 'package:app/app/core/database/app_database_provider.dart';
 import 'package:app/app/features/settings/settings_page.dart';
@@ -8,7 +6,6 @@ import 'package:app/app/features/shopping_list/providers/items/shopping_items_pr
 import 'package:app/app/features/shopping_list/providers/lists/opened_shopping_list_provider.dart';
 import 'package:app/app/features/shopping_list/providers/screen/shopping_list_screen_state_provider.dart';
 import 'package:app/app/features/shopping_list/shopping_category_order_page.dart';
-import 'package:app/app/features/shopping_list/widgets/sheets/open_shopping_list_menu.dart';
 import 'package:app/app/ui_kit/components/dialogs/text_input_dialog.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,8 +20,7 @@ void main() {
   final menu = shoppingList.menu;
 
   Future<void> openMenu(WidgetTester tester) async {
-    final (context, ref) = shoppingListScreenContext(tester);
-    unawaited(openShoppingListMenu(context, ref));
+    await tester.tap(find.byTooltip(shoppingList.menu.tooltip));
     await tester.pumpAndSettle();
   }
 

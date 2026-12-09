@@ -9,17 +9,40 @@ import '../../../ui_kit/components/navigation/screen_header.dart';
 import '../../../ui_kit/foundations/app_colors.dart';
 
 class HomeHeader extends StatelessWidget {
-  const HomeHeader({required this.title, super.key});
+  const HomeHeader({
+    required this.title,
+    this.subtitle,
+    this.onTitleTap,
+    this.titleTapHint,
+    this.trailing,
+    super.key,
+  });
 
   final String title;
+  final String? subtitle;
+  final VoidCallback? onTitleTap;
+  final String? titleTapHint;
+
+  /// Replaces the settings button, which every tab without its own trailing
+  /// widget shows at the far right.
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) => ScreenHeader(
     title: title,
-    trailing: IconButton(
-      tooltip: context.t.home.settingsTooltip,
-      icon: Icon(Icons.settings_outlined, color: context.colors.inkSecondary),
-      onPressed: () => unawaited(context.router.push(const SettingsRoute())),
-    ),
+    subtitle: subtitle,
+    onTitleTap: onTitleTap,
+    titleTapHint: titleTapHint,
+    trailing:
+        trailing ??
+        IconButton(
+          tooltip: context.t.home.settingsTooltip,
+          icon: Icon(
+            Icons.settings_outlined,
+            color: context.colors.inkSecondary,
+          ),
+          onPressed: () =>
+              unawaited(context.router.push(const SettingsRoute())),
+        ),
   );
 }

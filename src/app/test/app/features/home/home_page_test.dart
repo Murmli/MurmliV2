@@ -7,6 +7,7 @@ import 'package:app/app/features/home/tabs/shopping_list_page.dart';
 import 'package:app/app/features/home/tabs/tab_placeholder.dart';
 import 'package:app/app/features/home/widgets/home_header.dart';
 import 'package:app/app/features/shopping_list/views/screen/shopping_list_screen_view.dart';
+import 'package:app/app/ui_kit/components/round_icon_button.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -110,33 +111,42 @@ void main() {
       },
     );
 
-    testWidgets('every tab shows the settings button at the far right', (
-      tester,
-    ) async {
-      final semantics = tester.ensureSemantics();
-      await pumpApp(tester, signedInAccount: const Account(id: 'account'));
-      final appTranslations = AppLocale.de.buildSync();
-      final screenWidth = tester.getSize(find.byType(HomePage)).width;
+    testWidgets(
+      'every tab shows its button at the far right, the options button in the tab Liste and the settings button elsewhere',
+      (tester) async {
+        final semantics = tester.ensureSemantics();
+        await pumpApp(tester, signedInAccount: const Account(id: 'account'));
+        final appTranslations = AppLocale.de.buildSync();
+        final optionsTooltip = appTranslations.shoppingList.menu.tooltip;
+        final screenWidth = tester.getSize(find.byType(HomePage)).width;
 
-      for (final tab in HomeTab.values) {
-        await tester.tap(find.bySemanticsLabel(tab.label(appTranslations)));
-        await tester.pumpAndSettle();
+        for (final tab in HomeTab.values) {
+          await tester.tap(find.bySemanticsLabel(tab.label(appTranslations)));
+          await tester.pumpAndSettle();
 
-        expect(
-          tester
-              .getTopRight(
-                find.ancestor(
-                  of: find.byTooltip(home.settingsTooltip),
-                  matching: find.byType(IconButton),
-                ),
-              )
-              .dx,
-          screenWidth - AppSpacing.space8,
-          reason: tab.name,
-        );
-      }
-      semantics.dispose();
-    });
+          final isShoppingList = tab == HomeTab.shoppingList;
+          final button = find.ancestor(
+            of: find.byTooltip(
+              isShoppingList ? optionsTooltip : home.settingsTooltip,
+            ),
+            matching: find.byType(
+              isShoppingList ? RoundIconButton : IconButton,
+            ),
+          );
+          expect(
+            tester.getTopRight(button).dx,
+            screenWidth - AppSpacing.space8,
+            reason: tab.name,
+          );
+          expect(
+            find.byTooltip(home.settingsTooltip),
+            isShoppingList ? findsNothing : findsOneWidget,
+            reason: tab.name,
+          );
+        }
+        semantics.dispose();
+      },
+    );
 
     testWidgets(
       'activating a navigation bar tab through the screen reader shows that tab',
