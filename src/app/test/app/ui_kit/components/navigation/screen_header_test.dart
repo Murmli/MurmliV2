@@ -39,6 +39,19 @@ void main() {
       semanticsHandle.dispose();
     });
 
+    testWidgets('a title without onTitleTap is announced as a header', (
+      tester,
+    ) async {
+      final semanticsHandle = tester.ensureSemantics();
+      await pumpComponent(tester, const ScreenHeader(title: 'Rezepte'));
+
+      expect(
+        tester.getSemantics(find.text('Rezepte')),
+        isSemantics(label: 'Rezepte', isHeader: true),
+      );
+      semanticsHandle.dispose();
+    });
+
     testWidgets('a tappable title is announced as one button with its hint', (
       tester,
     ) async {
