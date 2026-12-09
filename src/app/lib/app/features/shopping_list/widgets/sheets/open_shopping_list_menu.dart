@@ -53,30 +53,49 @@ Future<AsyncCallback?> _showListMenu(
     checkedItemCount: state.checkedItemCount,
     totalItemCount: state.totalItemCount,
     onRemoveChecked: () => close(
-      () => confirmShoppingListCleanup(
-        context,
+      _onCurrentList(
         ref,
-        state,
-        CleanupScope.checkedOnly,
+        state.listId,
+        (list) => confirmShoppingListCleanup(
+          context,
+          ref,
+          list,
+          CleanupScope.checkedOnly,
+        ),
       ),
     ),
     onClearList: () => close(
-      () => confirmShoppingListCleanup(context, ref, state, CleanupScope.all),
+      _onCurrentList(
+        ref,
+        state.listId,
+        (list) =>
+            confirmShoppingListCleanup(context, ref, list, CleanupScope.all),
+      ),
     ),
     onSortCategories: () => close(() async {
       unawaited(context.router.push(const ShoppingCategoryOrderRoute()));
     }),
     onRename: () => close(
-      () => openRenameShoppingListDialog(
-        context,
+      _onCurrentList(
         ref,
-        listId: state.listId,
-        currentName: state.name,
-        routeSettings: shoppingListOverlaySettings,
+        state.listId,
+        (list) => openRenameShoppingListDialog(
+          context,
+          ref,
+          listId: list.listId,
+          currentName: list.name,
+          routeSettings: shoppingListOverlaySettings,
+        ),
       ),
     ),
     onDeleteList: state.isOwned
-        ? () => close(() => confirmDeleteShoppingList(context, ref, state))
+        ? () => close(
+            _onCurrentList(ref, state.listId, (list) async {
+              if (list.isOwned) {
+                await confirmDeleteShoppingList(context, ref, list);
+              }
+            }),
+          )
         : null,
     onOpenSettings: () => close(() => _openSettings(context)),
     debugSection: sampleItems == null
@@ -95,6 +114,17 @@ Future<AsyncCallback?> _showListMenu(
           ),
   ),
 );
+
+AsyncCallback _onCurrentList(
+  WidgetRef ref,
+  String listId,
+  Future<void> Function(ShoppingListScreenOpened list) action,
+) => () async {
+  final current = ref.read(shoppingListScreenStateProvider);
+  if (current is ShoppingListScreenOpened && current.listId == listId) {
+    await action(current);
+  }
+};
 
 Future<AsyncCallback?> _showStubMenu(
   BuildContext context, {

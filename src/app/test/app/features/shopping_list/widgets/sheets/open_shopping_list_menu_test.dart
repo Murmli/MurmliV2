@@ -10,8 +10,10 @@ import 'package:app/app/features/shopping_list/providers/items/shopping_items_pr
 import 'package:app/app/features/shopping_list/providers/lists/opened_shopping_list_provider.dart';
 import 'package:app/app/features/shopping_list/providers/screen/shopping_list_screen_state_provider.dart';
 import 'package:app/app/features/shopping_list/shopping_category_order_page.dart';
+import 'package:app/app/ui_kit/components/dialogs/dialog_frame.dart';
 import 'package:app/app/ui_kit/components/dialogs/text_input_dialog.dart';
 import 'package:app/i18n/strings.g.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -65,6 +67,70 @@ void main() {
     shoppingListScreenStateProvider,
   ) as ShoppingListScreenOpened).name;
 
+  Future<void> becomeMemberOnly(
+    WidgetTester tester,
+    ProviderContainer container,
+    String listId,
+  ) async {
+    final database = container.read(appDatabaseProvider);
+    await tester.runAsync(
+      () => database
+          .into(database.syncMembers)
+          .insert(
+            SyncMembersCompanion.insert(
+              scopeId: listId,
+              memberId: 'own-member',
+              name: 'Me',
+              role: 'member',
+              state: 'active',
+              isOwn: true,
+            ),
+          ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> syncInItem(
+    WidgetTester tester,
+    ProviderContainer container,
+    String listId,
+    String name,
+  ) async {
+    final database = container.read(appDatabaseProvider);
+    await tester.runAsync(
+      () => database
+          .into(database.shoppingListItems)
+          .insert(
+            ShoppingListItemsCompanion.insert(
+              id: 'synced-$name',
+              scopeId: listId,
+              name: name,
+              category: 'miscellaneous',
+              language: 'de',
+              createdAt: 1,
+              changedAt: 1,
+            ),
+          ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> syncInName(
+    WidgetTester tester,
+    ProviderContainer container,
+    String listId,
+    String name,
+  ) async {
+    final database = container.read(appDatabaseProvider);
+    await tester.runAsync(
+      () =>
+          (database.update(database.shoppingLists)
+                ..where((list) => list.id.equals(listId)))
+              .write(ShoppingListsCompanion(name: Value(name))),
+    );
+    await tester.pumpAndSettle();
+  }
+
   group('openShoppingListMenu', () {
     testWidgets('an own list offers all six entries', (tester) async {
       await openShoppingListTabWithItems(
@@ -96,22 +162,7 @@ void main() {
           container,
           'Wocheneinkauf',
         );
-        final database = container.read(appDatabaseProvider);
-        await tester.runAsync(
-          () => database
-              .into(database.syncMembers)
-              .insert(
-                SyncMembersCompanion.insert(
-                  scopeId: listId,
-                  memberId: 'own-member',
-                  name: 'Me',
-                  role: 'member',
-                  state: 'active',
-                  isOwn: true,
-                ),
-              ),
-        );
-        await tester.pumpAndSettle();
+        await becomeMemberOnly(tester, container, listId);
 
         await openMenu(tester);
 
@@ -271,6 +322,116 @@ void main() {
         expect(container.read(openedShoppingListProvider).notice, isNull);
       },
     );
+
+    group('follow-ups read the list when they run', () {
+      testWidgets(
+        'clearing the list also removes an item synced in while the menu was open',
+        (tester) async {
+          final container = await openShoppingListTabWithItems(
+            tester,
+            openNames: ['Joghurt'],
+            checkedNames: ['Eier'],
+          );
+          final listId = container.read(openedShoppingListProvider).listId!;
+          await openMenu(tester);
+          await syncInItem(tester, container, listId, 'Brot');
+
+          await tester.tap(find.text(menu.deleteAll));
+          await tester.pumpAndSettle();
+          await tester.tap(
+            find.widgetWithText(
+              FilledButton,
+              menu.deleteAllDialog.confirm(n: 3),
+            ),
+          );
+          await settleShoppingWrite(tester);
+
+          expect(await storedNames(tester, container), isEmpty);
+        },
+      );
+
+      testWidgets(
+        'renaming starts from a name synced in while the menu was open',
+        (tester) async {
+          final container = await openShoppingListTabWithItems(
+            tester,
+            openNames: ['Joghurt'],
+            checkedNames: [],
+          );
+          final listId = container.read(openedShoppingListProvider).listId!;
+          await openMenu(tester);
+          await syncInName(tester, container, listId, 'Party');
+
+          await tester.tap(find.text(menu.rename));
+          await tester.pumpAndSettle();
+
+          final field = tester.widget<TextField>(
+            find.descendant(
+              of: find.byType(TextInputDialog),
+              matching: find.byType(TextField),
+            ),
+          );
+          expect(field.controller!.text, 'Party');
+        },
+      );
+
+      for (final title in [
+        menu.deleteChecked,
+        menu.deleteAll,
+        menu.rename,
+        menu.deleteList,
+      ]) {
+        testWidgets(
+          'choosing "$title" after another list was opened does nothing',
+          (tester) async {
+            final container = await openShoppingListTabWithItems(
+              tester,
+              openNames: ['Joghurt'],
+              checkedNames: ['Eier'],
+            );
+            final listId = container.read(openedShoppingListProvider).listId!;
+            final betaId = await createShoppingList(tester, container, 'Beta');
+            await openMenu(tester);
+            container.read(openedShoppingListProvider.notifier).open(betaId);
+            await tester.pumpAndSettle();
+
+            await tester.tap(find.text(title));
+            await tester.pumpAndSettle();
+
+            expect(find.byType(DialogFrame), findsNothing);
+            final database = container.read(appDatabaseProvider);
+            final rows = await tester.runAsync(
+              () => (database.select(
+                database.shoppingListItems,
+              )..where((item) => item.scopeId.equals(listId))).get(),
+            );
+            expect([
+              for (final row in rows!) row.name,
+            ], unorderedEquals(['Joghurt', 'Eier']));
+          },
+        );
+      }
+
+      testWidgets(
+        'deleting the list does nothing once the account no longer owns it',
+        (tester) async {
+          final container = await openShoppingListTabWithItems(
+            tester,
+            openNames: ['Joghurt'],
+            checkedNames: [],
+          );
+          final listId = container.read(openedShoppingListProvider).listId!;
+          await openMenu(tester);
+          await becomeMemberOnly(tester, container, listId);
+
+          await tester.tap(find.text(menu.deleteList));
+          await tester.pumpAndSettle();
+
+          expect(find.byType(DialogFrame), findsNothing);
+          expect(container.read(openedShoppingListProvider).listId, listId);
+        },
+      );
+    });
 
     testWidgets('without a list the stub menu offers the settings', (
       tester,
