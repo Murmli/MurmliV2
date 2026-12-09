@@ -2,9 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../foundations/app_colors.dart';
 import '../../foundations/app_spacing.dart';
+import 'field_label.dart';
 
 const _fieldHeight = 56.0;
-const _labelGap = 6.0;
 const _borderWidth = 1.0;
 const _startPadding = 8.0;
 const _startPaddingWithoutLeading = 16.0;
@@ -38,68 +38,53 @@ class SelectField extends StatelessWidget {
       value: value,
       onTap: onTap,
       excludeSemantics: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: _labelGap,
-        children: [
-          Padding(
-            padding: const EdgeInsetsDirectional.symmetric(
-              horizontal: AppSpacing.space4,
-            ),
-            child: Text(
-              label,
-              style: textTheme.labelLarge?.copyWith(
-                color: colors.inkSecondary,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
+      child: FieldLabel(
+        label: label,
+        child: Material(
+          color: colors.background,
+          shape: RoundedRectangleBorder(
+            borderRadius: borderRadius,
+            side: BorderSide(color: colors.line, width: _borderWidth),
           ),
-          Material(
-            color: colors.background,
-            shape: RoundedRectangleBorder(
-              borderRadius: borderRadius,
-              side: BorderSide(color: colors.line, width: _borderWidth),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: onTap,
-              borderRadius: borderRadius,
-              child: SizedBox(
-                height: _fieldHeight,
-                child: Padding(
-                  padding: EdgeInsetsDirectional.only(
-                    start: leading == null
-                        ? _startPaddingWithoutLeading
-                        : _startPadding,
-                    end: _endPadding,
-                  ),
-                  child: Row(
-                    spacing: AppSpacing.space12,
-                    children: [
-                      ?leading,
-                      Expanded(
-                        child: Text(
-                          value,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: textTheme.bodyMedium?.copyWith(
-                            color: colors.ink,
-                            fontWeight: FontWeight.w600,
-                          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: borderRadius,
+            child: SizedBox(
+              height: _fieldHeight,
+              child: Padding(
+                padding: EdgeInsetsDirectional.only(
+                  start: leading == null
+                      ? _startPaddingWithoutLeading
+                      : _startPadding,
+                  end: _endPadding,
+                ),
+                child: Row(
+                  spacing: AppSpacing.space12,
+                  children: [
+                    ?leading,
+                    Expanded(
+                      child: Text(
+                        value,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.bodyMedium?.copyWith(
+                          color: colors.ink,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
-                      Icon(
-                        Icons.expand_more,
-                        size: _chevronSize,
-                        color: colors.inkSecondary,
-                      ),
-                    ],
-                  ),
+                    ),
+                    Icon(
+                      Icons.expand_more,
+                      size: _chevronSize,
+                      color: colors.inkSecondary,
+                    ),
+                  ],
                 ),
               ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }
