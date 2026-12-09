@@ -160,11 +160,13 @@ class _CurvedRevealState extends State<_CurvedReveal> {
     super.dispose();
   }
 
+  bool get _isExiting => widget.onExited != null;
+
   @override
   Widget build(BuildContext context) => IgnorePointer(
-    ignoring: widget.onExited != null,
+    ignoring: _isExiting,
     child: ExcludeSemantics(
-      excluding: widget.onExited != null,
+      excluding: _isExiting,
       child: RevealTransition(animation: _curved, child: widget.child),
     ),
   );
