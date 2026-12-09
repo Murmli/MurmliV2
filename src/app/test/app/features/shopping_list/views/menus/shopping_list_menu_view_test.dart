@@ -1,3 +1,4 @@
+import 'package:app/app/features/shopping_list/views/menus/shopping_debug_menu_section.dart';
 import 'package:app/app/features/shopping_list/views/menus/shopping_list_menu_view.dart';
 import 'package:app/app/ui_kit/components/count_badge.dart';
 import 'package:app/app/ui_kit/components/lists/list_entry.dart';
@@ -38,7 +39,11 @@ Future<_Calls> _pump(
       onRename: calls.record('rename'),
       onOpenSettings: calls.record('openSettings'),
       onDeleteList: canDelete ? calls.record('deleteList') : null,
-      onAddSampleItems: withSampleItems ? calls.record('addSampleItems') : null,
+      debugSection: withSampleItems
+          ? ShoppingDebugMenuSection(
+              onAddSampleItems: calls.record('addSampleItems'),
+            )
+          : null,
     ),
   );
   return calls;

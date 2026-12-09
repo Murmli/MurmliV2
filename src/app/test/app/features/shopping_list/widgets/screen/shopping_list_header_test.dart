@@ -1,0 +1,202 @@
+import 'package:app/app/core/database/app_database.dart';
+import 'package:app/app/core/database/app_database_provider.dart';
+import 'package:app/app/features/home/widgets/home_header.dart';
+import 'package:app/app/features/shopping_list/views/entry/shopping_entry_field.dart';
+import 'package:app/app/features/shopping_list/views/lists/shopping_list_switcher_view.dart';
+import 'package:app/i18n/strings.g.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../../helpers/shopping_list/shopping_list_tab.dart';
+
+const _fingerStep = 10.0;
+
+ScrollPosition _listPosition(WidgetTester tester) => tester
+    .state<ScrollableState>(
+      find
+          .descendant(
+            of: find.byType(CustomScrollView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    )
+    .position;
+
+Future<double> _scroll(WidgetTester tester, double fingerDistance) async {
+  final position = _listPosition(tester);
+  final pixelsBefore = position.pixels;
+  final gesture = await tester.startGesture(
+    tester.getCenter(find.byType(CustomScrollView)),
+  );
+  var remaining = fingerDistance.abs();
+  while (remaining > 0) {
+    final step = remaining < _fingerStep ? remaining : _fingerStep;
+    await gesture.moveBy(Offset(0, fingerDistance.sign * step));
+    await tester.pump();
+    remaining -= step;
+  }
+  await gesture.up();
+  await tester.pumpAndSettle();
+  return position.pixels - pixelsBefore;
+}
+
+Future<double> scrollTowardEnd(WidgetTester tester, double distance) =>
+    _scroll(tester, -distance);
+
+Future<double> scrollTowardTop(WidgetTester tester, double distance) =>
+    _scroll(tester, distance);
+
+Finder _listName() => find.descendant(
+  of: find.byType(HomeHeader),
+  matching: find.text('Wocheneinkauf'),
+);
+
+double _entryFieldTop(WidgetTester tester) =>
+    tester.getTopLeft(find.byType(ShoppingEntryField)).dy -
+    tester.getTopLeft(find.byType(CustomScrollView)).dy;
+
+void main() {
+  final translations = AppLocale.de.buildSync();
+  final shoppingList = translations.shoppingList;
+  final tabTitle = translations.home.tabs.shoppingList.title;
+
+  Finder inHeader(Finder finder) =>
+      find.descendant(of: find.byType(HomeHeader), matching: finder);
+
+  group('ShoppingListHeader', () {
+    testWidgets('while loading it shows the tab title without a subtitle', (
+      tester,
+    ) async {
+      await openShoppingListTab(tester, firstSyncCompleted: false);
+
+      expect(inHeader(find.text(tabTitle)), findsOneWidget);
+      expect(inHeader(find.textContaining('offen')), findsNothing);
+      expect(find.byTooltip(shoppingList.menu.tooltip), findsOneWidget);
+    });
+
+    testWidgets('without a list it shows the tab title without a subtitle', (
+      tester,
+    ) async {
+      await openShoppingListTab(tester);
+
+      expect(inHeader(find.text(tabTitle)), findsOneWidget);
+      expect(inHeader(find.textContaining('offen')), findsNothing);
+      expect(find.byTooltip(shoppingList.menu.tooltip), findsOneWidget);
+    });
+
+    testWidgets('an opened list shows its name and its open item count', (
+      tester,
+    ) async {
+      await openShoppingListTabWithItems(
+        tester,
+        openNames: ['Joghurt', 'Brot'],
+        checkedNames: ['Eier'],
+      );
+
+      expect(inHeader(find.text('Wocheneinkauf')), findsOneWidget);
+      expect(inHeader(find.text(shoppingList.openItemCount(n: 2))), findsOne);
+      expect(inHeader(find.text(tabTitle)), findsNothing);
+    });
+
+    testWidgets('an unnamed list shows the default name', (tester) async {
+      final container = await openShoppingListTab(tester);
+      final database = container.read(appDatabaseProvider);
+      await tester.runAsync(
+        () => database
+            .into(database.shoppingLists)
+            .insert(ShoppingListsCompanion.insert(id: 'unnamed', name: '')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(inHeader(find.text(shoppingList.defaultName)), findsOneWidget);
+    });
+
+    testWidgets('a list with only checked items shows nothing open', (
+      tester,
+    ) async {
+      await openShoppingListTabWithItems(
+        tester,
+        openNames: [],
+        checkedNames: ['Eier'],
+      );
+
+      expect(inHeader(find.text(shoppingList.openItemCount(n: 0))), findsOne);
+    });
+
+    testWidgets('tapping the options button opens the options menu', (
+      tester,
+    ) async {
+      await openShoppingListTab(tester);
+
+      await tester.tap(find.byTooltip(shoppingList.menu.tooltip));
+      await tester.pumpAndSettle();
+
+      expect(find.text(translations.settings.title), findsOneWidget);
+    });
+  });
+
+  group('ShoppingListHeader while the opened list scrolls', () {
+    Future<double> openListAndHideHeader(WidgetTester tester) async {
+      await openShoppingListTabWithItems(
+        tester,
+        openNames: [for (var index = 0; index < 30; index++) 'Artikel $index'],
+        checkedNames: [],
+      );
+      final headerHeight = tester.getSize(find.byType(HomeHeader)).height;
+      expect(await scrollTowardEnd(tester, 600), greaterThan(headerHeight));
+      expect(_listName().hitTestable(), findsNothing);
+      expect(_entryFieldTop(tester), 0);
+      return headerHeight;
+    }
+
+    testWidgets('scrolling toward the end hides the header and keeps the '
+        'entry field at the top', (tester) async {
+      await openListAndHideHeader(tester);
+    });
+
+    testWidgets('scrolling toward the top by less than its height keeps the '
+        'header hidden', (tester) async {
+      final headerHeight = await openListAndHideHeader(tester);
+
+      final change = await scrollTowardTop(tester, 50);
+
+      expect(change, allOf(lessThan(0), greaterThan(-headerHeight)));
+      expect(_listName().hitTestable(), findsNothing);
+      expect(_entryFieldTop(tester), 0);
+    });
+
+    testWidgets('scrolling toward the top by its height brings the header '
+        'back above the entry field and its title opens the switcher', (
+      tester,
+    ) async {
+      final headerHeight = await openListAndHideHeader(tester);
+
+      final change = await scrollTowardTop(tester, headerHeight + 60);
+
+      expect(change, lessThan(-headerHeight));
+      expect(_listName().hitTestable(), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.byType(HomeHeader)).dy -
+            tester.getTopLeft(find.byType(CustomScrollView)).dy,
+        0,
+      );
+      expect(_entryFieldTop(tester), headerHeight);
+
+      await tester.tap(inHeader(find.text('Wocheneinkauf')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ShoppingListSwitcherView), findsOneWidget);
+    });
+
+    testWidgets('the options button opens the menu after the header came '
+        'back', (tester) async {
+      final headerHeight = await openListAndHideHeader(tester);
+      await scrollTowardTop(tester, headerHeight + 60);
+
+      await tester.tap(find.byTooltip(shoppingList.menu.tooltip));
+      await tester.pumpAndSettle();
+
+      expect(find.text(shoppingList.menu.rename), findsOneWidget);
+    });
+  });
+}

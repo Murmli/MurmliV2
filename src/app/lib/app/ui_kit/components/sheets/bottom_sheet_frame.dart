@@ -6,6 +6,7 @@ import '../../foundations/app_motion.dart';
 import '../../foundations/app_spacing.dart';
 import '../../foundations/app_typography.dart';
 import '../dialogs/dialog_frame.dart';
+import 'overlay_route_settings.dart';
 
 enum BottomSheetHeight {
   fitContent(maxHeightFactor: 1),
@@ -156,10 +157,12 @@ Future<T?> showAppBottomSheet<T>(
   BuildContext context, {
   required Widget Function(BuildContext context, ValueChanged<T?> close)
   builder,
+  RouteSettings? routeSettings,
 }) {
   var isClosed = false;
   return showModalBottomSheet<T>(
     context: context,
+    routeSettings: overlayRouteSettings(context, routeSettings),
     useRootNavigator: true,
     isScrollControlled: true,
     useSafeArea: true,

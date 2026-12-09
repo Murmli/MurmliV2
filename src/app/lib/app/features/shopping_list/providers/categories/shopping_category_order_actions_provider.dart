@@ -9,15 +9,27 @@ import 'shopping_category_order_repository_provider.dart';
 part 'shopping_category_order_actions_provider.g.dart';
 
 class ShoppingCategoryOrderActions {
-  const ShoppingCategoryOrderActions(this._repository);
+  ShoppingCategoryOrderActions(this._repository);
 
   final ShoppingCategoryOrderRepository _repository;
+  Future<void> _operations = Future.value();
 
   Future<ShoppingWriteResult> change(List<MarketCategory> categories) =>
-      guardShoppingWrite(() => _repository.setCategoryOrder(categories));
+      _enqueue(
+        () =>
+            guardShoppingWrite(() => _repository.setCategoryOrder(categories)),
+      );
 
   Future<ShoppingWriteResult> reset() =>
-      guardShoppingWrite(_repository.resetCategoryOrder);
+      _enqueue(() => guardShoppingWrite(_repository.resetCategoryOrder));
+
+  Future<ShoppingWriteResult> _enqueue(
+    Future<ShoppingWriteResult> Function() step,
+  ) {
+    final result = _operations.then((_) => step());
+    _operations = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
+  }
 }
 
 @Riverpod(keepAlive: true)

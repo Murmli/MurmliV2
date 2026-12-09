@@ -1,5 +1,6 @@
 import 'package:app/app/features/shopping_list/models/items/measurement_unit.dart';
 import 'package:app/app/features/shopping_list/views/editor/shopping_unit_chips.dart';
+import 'package:app/app/ui_kit/components/inputs/labeled_text_field.dart';
 import 'package:app/app/ui_kit/components/inputs/selectable_chip.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -153,6 +154,39 @@ void main() {
       await tester.tap(find.text('ml'));
 
       expect(reports.units, [null]);
+    });
+  });
+
+  group('ShoppingUnitChips label', () {
+    testWidgets('sits at the same inset as the label of a text field', (
+      tester,
+    ) async {
+      final controller = TextEditingController();
+      addTearDown(controller.dispose);
+      await pumpView(
+        tester,
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 96,
+              child: LabeledTextField(label: 'Menge', controller: controller),
+            ),
+            Expanded(
+              child: ShoppingUnitChips(selectedUnit: null, onChanged: (_) {}),
+            ),
+          ],
+        ),
+      );
+
+      double inset(String label, Type owner) =>
+          tester.getTopLeft(find.text(label)).dx -
+          tester.getTopLeft(find.byType(owner)).dx;
+      expect(
+        inset('Einheit', ShoppingUnitChips),
+        inset('Menge', LabeledTextField),
+      );
+      expect(inset('Einheit', ShoppingUnitChips), greaterThan(0));
     });
   });
 

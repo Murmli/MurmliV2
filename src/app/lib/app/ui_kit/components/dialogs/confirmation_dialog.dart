@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../sheets/overlay_route_settings.dart';
 import 'dialog_frame.dart';
 
 class ConfirmationDialog extends StatelessWidget {
@@ -47,9 +48,11 @@ Future<bool> showConfirmationDialog(
   required String cancelLabel,
   required String confirmLabel,
   DialogTone tone = DialogTone.brand,
+  RouteSettings? routeSettings,
 }) async =>
     await showDialog<bool>(
       context: context,
+      routeSettings: overlayRouteSettings(context, routeSettings),
       builder: (dialogContext) => ConfirmationDialog(
         icon: icon,
         tone: tone,

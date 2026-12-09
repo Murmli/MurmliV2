@@ -12,14 +12,14 @@ void main() {
 
   group('shoppingListDisplayName', () {
     test('shows the default name for an unnamed list', () {
-      expect(shoppingListDisplayName('', german), 'Einkaufsliste');
-      expect(shoppingListDisplayName('', english), 'Shopping list');
+      expect(shoppingListDisplayName(german, ''), 'Einkaufsliste');
+      expect(shoppingListDisplayName(english, ''), 'Shopping list');
     });
 
     test('shows the name of a named list unchanged', () {
-      expect(shoppingListDisplayName('Wocheneinkauf', german), 'Wocheneinkauf');
+      expect(shoppingListDisplayName(german, 'Wocheneinkauf'), 'Wocheneinkauf');
       expect(
-        shoppingListDisplayName('Wocheneinkauf', english),
+        shoppingListDisplayName(english, 'Wocheneinkauf'),
         'Wocheneinkauf',
       );
     });

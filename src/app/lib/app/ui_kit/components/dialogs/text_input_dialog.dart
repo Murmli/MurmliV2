@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../foundations/app_colors.dart';
 import '../../foundations/app_spacing.dart';
 import '../inputs/labeled_text_field.dart';
+import '../sheets/overlay_route_settings.dart';
 import 'dialog_frame.dart';
 
 class TextInputDialog extends HookWidget {
@@ -97,10 +98,12 @@ Future<String?> showTextInputDialog(
   required int maxLength,
   String? hint,
   String initialText = '',
+  RouteSettings? routeSettings,
 }) {
   var isClosed = false;
   return showDialog<String>(
     context: context,
+    routeSettings: overlayRouteSettings(context, routeSettings),
     builder: (dialogContext) {
       void close(String? value) {
         // Submit and cancel in one frame, or a tap during the closing

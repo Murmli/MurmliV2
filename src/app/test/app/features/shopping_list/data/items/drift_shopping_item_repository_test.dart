@@ -8,6 +8,8 @@ import 'package:app/app/features/shopping_list/models/categories/market_category
 import 'package:app/app/features/shopping_list/models/items/measurement_unit.dart';
 import 'package:app/app/features/shopping_list/models/items/new_shopping_item.dart';
 import 'package:app/app/features/shopping_list/models/items/recipe_link.dart';
+import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
+import 'package:app/app/features/shopping_list/models/items/shopping_item_edit.dart';
 import 'package:app/app/features/shopping_list/models/writing/shopping_list_limit.dart';
 import 'package:app/app/features/shopping_list/providers/items/shopping_item_repository_provider.dart';
 import 'package:app/app/features/shopping_list/sync/shopping_category_order_data_type.dart';
@@ -464,17 +466,22 @@ void main() {
       items: [serverItem('item-1', quantity: 2, unit: 'liter')],
     );
 
+    Future<ShoppingItem> readOnlyItem() async =>
+        (await repository.watchItems(listId).first).single;
+
     Future<void> updateMilk({
       String name = 'Milk',
       double? quantity = 2,
       String? unitKey = 'liter',
       MarketCategory category = MarketCategory.dairy,
-    }) => repository.updateItem(
-      'item-1',
-      name: name,
-      quantity: quantity,
-      unitKey: unitKey,
-      category: category,
+    }) async => repository.updateItem(
+      await readOnlyItem(),
+      ShoppingItemEdit(
+        name: name,
+        quantity: quantity,
+        unitKey: unitKey,
+        category: category,
+      ),
     );
 
     Future<void> expectNothingQueued() async {
@@ -483,14 +490,16 @@ void main() {
 
     test('queues nothing for the values of the read model', () async {
       await startWithMilk();
-      final item = (await repository.watchItems(listId).first).single;
+      final item = await readOnlyItem();
 
       await repository.updateItem(
-        item.id,
-        name: item.name,
-        quantity: item.quantity,
-        unitKey: item.unitKey,
-        category: item.category,
+        item,
+        ShoppingItemEdit(
+          name: item.name,
+          quantity: item.quantity,
+          unitKey: item.unitKey,
+          category: item.category,
+        ),
       );
 
       await expectNothingQueued();
@@ -519,11 +528,13 @@ void main() {
       harness.now = harness.now.add(const Duration(minutes: 5));
 
       await repository.updateItem(
-        itemId,
-        name: ' Oat milk ',
-        quantity: 1.23456,
-        unitKey: 'kilogram',
-        category: MarketCategory.beverages,
+        await readOnlyItem(),
+        const ShoppingItemEdit(
+          name: ' Oat milk ',
+          quantity: 1.23456,
+          unitKey: 'kilogram',
+          category: MarketCategory.beverages,
+        ),
       );
 
       final commands = await harness.readCommands();
@@ -544,6 +555,82 @@ void main() {
         item.recipeLink,
         const RecipeLink(recipeId: 'r-1', recipeName: 'Soup'),
       );
+    });
+
+    group('after a sync round changed the item', () {
+      late ShoppingItem start;
+
+      setUp(() async {
+        await startWithMilk();
+        start = (await repository.watchItems(listId).first).single;
+        harness.server.answer(
+          (requestBody) => harness.response(
+            token: 'second-token',
+            scopes: [
+              scopeBlock(
+                listId,
+                kind: 'shoppingList',
+                records: [
+                  serverItem(
+                    'item-1',
+                    quantity: 5,
+                    unit: 'kilogram',
+                    category: 'beverages',
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+        expect(await harness.core.runRound(), roundOutcome);
+      });
+
+      Future<void> updateStart({
+        String? name,
+        double? quantity,
+        MarketCategory? category,
+      }) => repository.updateItem(
+        start,
+        ShoppingItemEdit(
+          name: name ?? start.name,
+          quantity: quantity ?? start.quantity,
+          unitKey: start.unitKey,
+          category: category ?? start.category,
+        ),
+      );
+
+      test('a changed name sends only the name and keeps the synced '
+          'groups', () async {
+        await updateStart(name: 'Oat milk');
+
+        expect(await readCommandFields(), [
+          {'name': 'Oat milk'},
+        ]);
+        final row = (await readItemRows()).single;
+        expect(row.name, 'Oat milk');
+        expect(row.quantity, 5);
+        expect(row.unit, 'kilogram');
+        expect(row.category, 'beverages');
+      });
+
+      test('a changed quantity sends the whole amount group as edited and '
+          'keeps the synced category', () async {
+        await updateStart(quantity: 3);
+
+        expect(await readCommandFields(), [
+          {'quantity': 3, 'unit': 'liter'},
+        ]);
+        final row = (await readItemRows()).single;
+        expect(row.quantity, 3);
+        expect(row.unit, 'liter');
+        expect(row.category, 'beverages');
+      });
+
+      test('a category already stored by the sync queues nothing', () async {
+        await updateStart(category: MarketCategory.beverages);
+
+        await expectNothingQueued();
+      });
     });
 
     final cases =
@@ -673,12 +760,14 @@ void main() {
         String name = 'Milk',
         double? quantity = 2,
         String? unitKey = 'bucket',
-      }) => repository.updateItem(
-        'item-1',
-        name: name,
-        quantity: quantity,
-        unitKey: unitKey,
-        category: MarketCategory.miscellaneous,
+      }) async => repository.updateItem(
+        await readOnlyItem(),
+        ShoppingItemEdit(
+          name: name,
+          quantity: quantity,
+          unitKey: unitKey,
+          category: MarketCategory.miscellaneous,
+        ),
       );
 
       test('a changed quantity sends the stored key back unchanged and the '
@@ -751,12 +840,16 @@ void main() {
     test('does nothing for an item that does not exist locally', () async {
       await startWithMilk();
 
+      final item = await readOnlyItem();
+
       await repository.updateItem(
-        'missing',
-        name: 'Oat milk',
-        quantity: 1,
-        unitKey: null,
-        category: MarketCategory.dairy,
+        item.copyWith(id: 'missing'),
+        const ShoppingItemEdit(
+          name: 'Oat milk',
+          quantity: 1,
+          unitKey: null,
+          category: MarketCategory.dairy,
+        ),
       );
 
       await expectNothingQueued();
@@ -1049,11 +1142,26 @@ void main() {
     (
       'updateItem with an empty name',
       () => repository.updateItem(
-        'item-1',
-        name: '   ',
-        quantity: null,
-        unitKey: null,
-        category: MarketCategory.dairy,
+        ShoppingItem(
+          id: 'item-1',
+          listId: listId,
+          name: 'Milk',
+          quantity: null,
+          unitKey: null,
+          category: MarketCategory.dairy,
+          checked: false,
+          language: 'en',
+          createdAt: DateTime.utc(2026),
+          changedAt: DateTime.utc(2026),
+          changedBy: null,
+          recipeLink: null,
+        ),
+        const ShoppingItemEdit(
+          name: '   ',
+          quantity: null,
+          unitKey: null,
+          category: MarketCategory.dairy,
+        ),
       ),
     ),
     ('deleteItems without ids', () => repository.deleteItems(const [])),

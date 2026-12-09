@@ -31,38 +31,38 @@ void main() {
     test('joins number and unit with the separator of the language', () {
       final item = _item(quantity: 1.5, unitKey: 'liter');
 
-      expect(quantityLabel(item, german), '1,5 l');
-      expect(quantityLabel(item, english), '1.5 l');
+      expect(quantityLabel(german, item), '1,5 l');
+      expect(quantityLabel(english, item), '1.5 l');
     });
 
     test('shows a whole quantity without decimals', () {
       expect(
-        quantityLabel(_item(quantity: 200, unitKey: 'gram'), german),
+        quantityLabel(german, _item(quantity: 200, unitKey: 'gram')),
         '200 g',
       );
     });
 
     test('shows the number only without a unit', () {
-      expect(quantityLabel(_item(quantity: 3), german), '3');
+      expect(quantityLabel(german, _item(quantity: 3)), '3');
     });
 
     test('shows the abbreviation only without a quantity', () {
       final item = _item(unitKey: 'piece');
 
-      expect(quantityLabel(item, german), 'Stk.');
-      expect(quantityLabel(item, english), 'pc.');
+      expect(quantityLabel(german, item), 'Stk.');
+      expect(quantityLabel(english, item), 'pc.');
     });
 
     test('shows the number only for a unit key this version does not know', () {
-      expect(quantityLabel(_item(quantity: 3, unitKey: 'bunch'), german), '3');
+      expect(quantityLabel(german, _item(quantity: 3, unitKey: 'bunch')), '3');
     });
 
     test('gives no label without quantity and unit', () {
-      expect(quantityLabel(_item(), german), isNull);
+      expect(quantityLabel(german, _item()), isNull);
     });
 
     test('gives no label for an unknown unit key without a quantity', () {
-      expect(quantityLabel(_item(unitKey: 'bunch'), german), isNull);
+      expect(quantityLabel(german, _item(unitKey: 'bunch')), isNull);
     });
   });
 }

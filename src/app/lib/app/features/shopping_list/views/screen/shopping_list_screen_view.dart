@@ -10,6 +10,7 @@ import 'shopping_list_opened_view.dart';
 class ShoppingListScreenView extends StatelessWidget {
   const ShoppingListScreenView({
     required this.state,
+    required this.header,
     required this.pendingEntries,
     required this.isOffline,
     required this.onCreateList,
@@ -24,6 +25,10 @@ class ShoppingListScreenView extends StatelessWidget {
   });
 
   final ShoppingListScreenState state;
+
+  /// Fixed above the loading and no-list views; with an opened list it is the
+  /// first sliver of the list and scrolls away with it.
+  final Widget header;
   final List<PendingShoppingEntry> pendingEntries;
   final bool isOffline;
   final VoidCallback onCreateList;
@@ -37,13 +42,16 @@ class ShoppingListScreenView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => switch (state) {
-    ShoppingListScreenLoading() => ShoppingListLoadingView(
-      isOffline: isOffline,
+    ShoppingListScreenLoading() => _FixedHeader(
+      header: header,
+      child: ShoppingListLoadingView(isOffline: isOffline),
     ),
-    ShoppingListScreenNoList() => ShoppingListNoListView(
-      onCreateList: onCreateList,
+    ShoppingListScreenNoList() => _FixedHeader(
+      header: header,
+      child: ShoppingListNoListView(onCreateList: onCreateList),
     ),
     final ShoppingListScreenOpened opened => ShoppingListOpenedView(
+      header: header,
       state: opened,
       pendingEntries: pendingEntries,
       onSubmitEntry: onSubmitEntry,
@@ -55,4 +63,19 @@ class ShoppingListScreenView extends StatelessWidget {
       onClearChecked: onClearChecked,
     ),
   };
+}
+
+class _FixedHeader extends StatelessWidget {
+  const _FixedHeader({required this.header, required this.child});
+
+  final Widget header;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      header,
+      Expanded(child: child),
+    ],
+  );
 }

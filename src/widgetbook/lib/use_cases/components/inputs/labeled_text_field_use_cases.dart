@@ -12,7 +12,7 @@ class _FieldDemo extends StatefulWidget {
     required this.shape,
     required this.initialText,
     this.maxLength,
-    this.errorText,
+    this.hasError = false,
     super.key,
   });
 
@@ -20,7 +20,7 @@ class _FieldDemo extends StatefulWidget {
   final LabeledTextFieldShape shape;
   final String initialText;
   final int? maxLength;
-  final String? errorText;
+  final bool hasError;
 
   @override
   State<_FieldDemo> createState() => _FieldDemoState();
@@ -52,11 +52,11 @@ class _FieldDemoState extends State<_FieldDemo> {
               controller: _controller,
               shape: widget.shape,
               maxLength: widget.maxLength,
-              errorText: widget.errorText,
+              hasError: widget.hasError,
             ),
-            if (widget.errorText case final message?)
+            if (widget.hasError)
               Text(
-                message,
+                context.t.shoppingList.editor.invalidQuantity,
                 style: TextTheme.of(context).labelLarge
                     ?.copyWith(color: context.colors.categoryRed),
               ),
@@ -73,7 +73,7 @@ Widget _demo(
   required String initialLabel,
   String initialText = '',
   int? maxLength,
-  String? errorText,
+  bool hasError = false,
 }) {
   final text = context.knobs.string(label: 'Text', initialValue: initialText);
   return _FieldDemo(
@@ -82,7 +82,7 @@ Widget _demo(
     shape: shape,
     initialText: text,
     maxLength: maxLength,
-    errorText: errorText,
+    hasError: context.knobs.boolean(label: 'Has error', initialValue: hasError),
   );
 }
 
@@ -110,7 +110,7 @@ Widget errorLabeledTextField(BuildContext context) => _demo(
   shape: LabeledTextFieldShape.rounded,
   initialLabel: context.t.shoppingList.editor.quantity,
   initialText: '0',
-  errorText: context.t.shoppingList.editor.invalidQuantity,
+  hasError: true,
 );
 
 @widgetbook.UseCase(

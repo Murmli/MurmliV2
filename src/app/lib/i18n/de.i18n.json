@@ -172,6 +172,14 @@
       "title": "Deine Liste wird geladen …",
       "offline": "Sobald du online bist, erscheint deine Liste."
     },
+    "limits": {
+      "itemsPerList": "Die Liste ist voll (höchstens 1.000 Artikel).",
+      "itemName": "Der Name ist zu lang (höchstens 256 Zeichen).",
+      "quantity": "Die Menge ist ungültig. Gib eine Zahl größer als 0 bis 999.999,999 mit höchstens drei Nachkommastellen ein.",
+      "listName": "Der Name ist zu lang (höchstens 100 Zeichen).",
+      "listsPerAccount": "Du hast schon 42 eigene Listen. Lösche eine, um eine neue anzulegen.",
+      "generic": "Das hat nicht geklappt."
+    },
     "progress": "$checked von $total erledigt",
     "checkItem": "$name abhaken",
     "uncheckItem": "$name wieder öffnen",
@@ -269,6 +277,7 @@
       "rename": "Umbenennen",
       "deleteList": "Liste löschen",
       "addSampleItems": "Beispielartikel hinzufügen",
+      "fillList": "Liste auf 1.000 Artikel auffüllen",
       "itemCount(plural)": {
         "one": "$n Artikel",
         "other": "$n Artikel"
@@ -339,6 +348,26 @@
         "confirm": "Zurücksetzen",
         "cancel": "Abbrechen"
       }
+    },
+    "samples": {
+      "bellPeppers": "Paprika",
+      "onions": "Zwiebeln",
+      "potatoes": "Kartoffeln",
+      "apples": "Äpfel",
+      "bananas": "Bananen",
+      "wholegrainBread": "Vollkornbrot",
+      "eggs": "Eier",
+      "sourCream": "Sauerrahm",
+      "milk": "Milch",
+      "stewingBeef": "Rindergulasch",
+      "spaghetti": "Spaghetti",
+      "choppedTomatoes": "Gehackte Tomaten",
+      "paprikaPowder": "Paprikapulver",
+      "oliveOil": "Olivenöl",
+      "mineralWater": "Mineralwasser",
+      "dishSoap": "Spülmittel",
+      "recipeName": "Gulasch",
+      "fillerItem": "Testartikel $number"
     }
   },
   "apiError": {

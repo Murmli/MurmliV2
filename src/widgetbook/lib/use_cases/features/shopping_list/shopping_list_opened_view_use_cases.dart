@@ -5,6 +5,7 @@ import 'package:app/app/features/shopping_list/models/screen/shopping_list_scree
 import 'package:app/app/features/shopping_list/views/screen/shopping_list_opened_view.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:murmli_widgetbook/support/shopping_list/sample_items.dart';
+import 'package:murmli_widgetbook/support/shopping_list/shopping_list_demo.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
 @widgetbook.UseCase(
@@ -12,32 +13,35 @@ import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
   type: ShoppingListOpenedView,
   path: '[Features]/Shopping list',
 )
-Widget defaultShoppingListOpenedView(BuildContext context) =>
-    ShoppingListOpenedView(
-      state: buildShoppingListScreenState(
-        lists: const [
-          ShoppingListSummary(
-            id: 'sample-list',
-            name: 'Wocheneinkauf',
-            openItemCount: 0,
-            isOwned: true,
-          ),
-        ],
-        openedListId: 'sample-list',
-        items: [
-          ...vegetableSectionSamples,
-          ...quantityFormatSamples,
-          ...checkedSectionSamples,
-        ],
-        categoryOrder: MarketCategory.values,
-        checkedExpanded: true,
-      ) as ShoppingListScreenOpened,
-      pendingEntries: const [],
-      onSubmitEntry: (_) {},
-      onToggleChecked: (_) {},
-      onOpenMenu: (_) {},
-      onEdit: (_) {},
-      onDelete: (_) => Future.value(false),
-      onToggleCheckedSection: () {},
-      onClearChecked: () {},
-    );
+Widget defaultShoppingListOpenedView(BuildContext context) {
+  final state = buildShoppingListScreenState(
+    lists: const [
+      ShoppingListSummary(
+        id: 'sample-list',
+        name: 'Wocheneinkauf',
+        openItemCount: 0,
+        isOwned: true,
+      ),
+    ],
+    openedListId: 'sample-list',
+    items: [
+      ...vegetableSectionSamples,
+      ...quantityFormatSamples,
+      ...checkedSectionSamples,
+    ],
+    categoryOrder: MarketCategory.values,
+    checkedExpanded: true,
+  ) as ShoppingListScreenOpened;
+  return ShoppingListOpenedView(
+    header: sampleShoppingListHeader(context, state),
+    state: state,
+    pendingEntries: const [],
+    onSubmitEntry: (_) {},
+    onToggleChecked: (_) {},
+    onOpenMenu: (_) {},
+    onEdit: (_) {},
+    onDelete: (_) => Future.value(false),
+    onToggleCheckedSection: () {},
+    onClearChecked: () {},
+  );
+}

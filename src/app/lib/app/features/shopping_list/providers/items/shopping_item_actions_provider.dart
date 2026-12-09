@@ -1,7 +1,8 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../data/items/shopping_item_repository.dart';
-import '../../models/categories/market_category.dart';
+import '../../models/items/shopping_item.dart';
+import '../../models/items/shopping_item_edit.dart';
 import '../../models/screen/cleanup_preview.dart';
 import '../../models/screen/cleanup_scope.dart';
 import '../../models/writing/shopping_write_result.dart';
@@ -23,20 +24,9 @@ class ShoppingItemActions {
   );
 
   Future<ShoppingWriteResult> update(
-    String itemId, {
-    required String name,
-    required double? quantity,
-    required String? unitKey,
-    required MarketCategory category,
-  }) => guardShoppingWrite(
-    () => _repository.updateItem(
-      itemId,
-      name: name,
-      quantity: quantity,
-      unitKey: unitKey,
-      category: category,
-    ),
-  );
+    ShoppingItem original,
+    ShoppingItemEdit edit,
+  ) => guardShoppingWrite(() => _repository.updateItem(original, edit));
 
   Future<ShoppingWriteResult> delete(Iterable<String> itemIds) =>
       guardShoppingWrite(() => _repository.deleteItems(itemIds));

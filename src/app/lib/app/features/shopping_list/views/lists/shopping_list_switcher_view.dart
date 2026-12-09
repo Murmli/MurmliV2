@@ -87,8 +87,8 @@ class ShoppingListSwitcherView extends HookWidget {
                 title: listTranslations.unavailable.title,
                 message: listTranslations.unavailable.message(
                   name: shoppingListDisplayName(
-                    vanished.listName,
                     translations,
+                    vanished.listName,
                   ),
                 ),
                 isLiveRegion: true,
@@ -125,7 +125,7 @@ class _ListRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final translations = context.t;
-    final displayName = shoppingListDisplayName(list.name, translations);
+    final displayName = shoppingListDisplayName(translations, list.name);
     return ListEntry(
       variant: ListEntryVariant.menu,
       icon: Icons.shopping_cart_outlined,

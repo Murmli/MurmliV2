@@ -6,6 +6,7 @@ import 'package:app/app/features/shopping_list/models/screen/shopping_list_proje
 import 'package:app/app/features/shopping_list/models/screen/shopping_list_screen_state.dart';
 import 'package:app/app/features/shopping_list/views/entry/shopping_entry_field.dart';
 import 'package:app/app/features/shopping_list/views/screen/shopping_list_screen_view.dart';
+import 'package:app/app/ui_kit/components/navigation/scroll_away_header.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -50,8 +51,10 @@ Widget _view(
   bool isOffline = false,
   List<PendingShoppingEntry> pendingEntries = const [],
   VoidCallback? onCreateList,
+  Widget header = const SizedBox.shrink(),
 }) => ShoppingListScreenView(
   state: state,
+  header: header,
   pendingEntries: pendingEntries,
   isOffline: isOffline,
   onCreateList: onCreateList ?? () {},
@@ -118,6 +121,50 @@ void main() {
       expect(find.text('Karotte'), findsOneWidget);
       expect(find.text(_loadingTitle), findsNothing);
       expect(find.text('Liste anlegen'), findsNothing);
+    });
+
+    testWidgets('the header is fixed above the loading and no-list views and '
+        'the first sliver of an opened list', (tester) async {
+      const header = Text('Kopf');
+      Finder scrollable() => find.ancestor(
+        of: find.text('Kopf'),
+        matching: find.byType(Scrollable),
+      );
+
+      await pumpView(
+        tester,
+        _view(const ShoppingListScreenState.loading(), header: header),
+      );
+      expect(scrollable(), findsNothing);
+      expect(
+        tester.getBottomLeft(find.text('Kopf')).dy,
+        lessThan(tester.getTopLeft(find.text(_loadingTitle)).dy),
+      );
+
+      await pumpView(
+        tester,
+        _view(const ShoppingListScreenState.noList(), header: header),
+      );
+      expect(scrollable(), findsNothing);
+      expect(
+        tester.getBottomLeft(find.text('Kopf')).dy,
+        lessThan(tester.getTopLeft(find.text('Liste anlegen')).dy),
+      );
+
+      await pumpView(tester, _view(_openedState(), header: header));
+      expect(
+        find.ancestor(
+          of: find.text('Kopf'),
+          matching: find.byType(ScrollAwayHeader),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester.getBottomLeft(find.text('Kopf')).dy,
+        lessThanOrEqualTo(
+          tester.getTopLeft(find.byType(ShoppingEntryField)).dy,
+        ),
+      );
     });
   });
 }

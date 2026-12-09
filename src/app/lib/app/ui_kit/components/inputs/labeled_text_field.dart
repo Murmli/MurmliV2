@@ -4,10 +4,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../foundations/app_colors.dart';
 import '../../foundations/app_spacing.dart';
+import 'field_label.dart';
 import 'utf16_length_limit.dart';
 
 const _fieldHeight = 52.0;
-const _labelGap = 6.0;
 const _restingBorderWidth = 1.0;
 const _activeBorderWidth = 2.0;
 
@@ -40,7 +40,7 @@ class LabeledTextField extends HookWidget {
     required this.controller,
     this.shape = LabeledTextFieldShape.rounded,
     this.maxLength,
-    this.errorText,
+    this.hasError = false,
     this.keyboardType,
     this.inputFormatters = const [],
     this.textCapitalization = TextCapitalization.sentences,
@@ -55,7 +55,7 @@ class LabeledTextField extends HookWidget {
   final TextEditingController controller;
   final LabeledTextFieldShape shape;
   final int? maxLength;
-  final String? errorText;
+  final bool hasError;
   final TextInputType? keyboardType;
   final List<TextInputFormatter> inputFormatters;
   final TextCapitalization textCapitalization;
@@ -76,69 +76,54 @@ class LabeledTextField extends HookWidget {
     );
 
     return MergeSemantics(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: _labelGap,
-        children: [
-          Padding(
-            padding: const EdgeInsetsDirectional.symmetric(
-              horizontal: AppSpacing.space4,
+      child: FieldLabel(
+        label: label,
+        child: Container(
+          height: _fieldHeight,
+          padding: EdgeInsetsDirectional.symmetric(
+            horizontal: shape.horizontalPadding,
+          ),
+          alignment: Alignment.center,
+          decoration: ShapeDecoration(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(shape.radius),
             ),
-            child: Text(
-              label,
-              style: textTheme.labelLarge?.copyWith(
-                color: colors.inkSecondary,
-                fontWeight: FontWeight.w700,
+            color: shape.isElevated ? colors.surface : colors.background,
+            shadows: shape.isElevated ? colors.cardShadow : null,
+          ),
+          foregroundDecoration: ShapeDecoration(shape: borderShape),
+          child: Semantics(
+            hint: semanticsHint,
+            child: TextField(
+              controller: controller,
+              focusNode: focusNode,
+              autofocus: autofocus,
+              decoration: const InputDecoration.collapsed(hintText: null),
+              style: textTheme.bodyMedium?.copyWith(
+                color: colors.ink,
+                fontWeight: FontWeight.w600,
               ),
+              cursorColor: colors.primary,
+              keyboardType: keyboardType,
+              textInputAction: textInputAction,
+              textCapitalization: textCapitalization,
+              maxLines: 1,
+              inputFormatters: [
+                if (maxLength case final limit?)
+                  Utf16LengthLimitingFormatter(limit),
+                ...inputFormatters,
+              ],
+              onTapOutside: (_) => focusNode.unfocus(),
+              onSubmitted: onSubmitted,
             ),
           ),
-          Container(
-            height: _fieldHeight,
-            padding: EdgeInsetsDirectional.symmetric(
-              horizontal: shape.horizontalPadding,
-            ),
-            alignment: Alignment.center,
-            decoration: ShapeDecoration(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(shape.radius),
-              ),
-              color: shape.isElevated ? colors.surface : colors.background,
-              shadows: shape.isElevated ? colors.cardShadow : null,
-            ),
-            foregroundDecoration: ShapeDecoration(shape: borderShape),
-            child: Semantics(
-              hint: semanticsHint,
-              child: TextField(
-                controller: controller,
-                focusNode: focusNode,
-                autofocus: autofocus,
-                decoration: const InputDecoration.collapsed(hintText: null),
-                style: textTheme.bodyMedium?.copyWith(
-                  color: colors.ink,
-                  fontWeight: FontWeight.w600,
-                ),
-                cursorColor: colors.primary,
-                keyboardType: keyboardType,
-                textInputAction: textInputAction,
-                textCapitalization: textCapitalization,
-                maxLines: 1,
-                inputFormatters: [
-                  if (maxLength case final limit?)
-                    Utf16LengthLimitingFormatter(limit),
-                  ...inputFormatters,
-                ],
-                onTapOutside: (_) => focusNode.unfocus(),
-                onSubmitted: onSubmitted,
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
 
   BorderSide _borderSide(AppColors colors, {required bool hasFocus}) {
-    if (errorText != null) {
+    if (hasError) {
       return BorderSide(color: colors.categoryRed, width: _activeBorderWidth);
     }
     if (hasFocus) {

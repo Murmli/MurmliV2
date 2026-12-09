@@ -1,0 +1,300 @@
+import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
+import 'package:app/app/features/shopping_list/models/items/new_shopping_item.dart';
+import 'package:app/app/features/shopping_list/providers/items/shopping_item_repository_provider.dart';
+import 'package:app/app/features/shopping_list/providers/items/shopping_items_provider.dart';
+import 'package:app/app/features/shopping_list/providers/lists/opened_shopping_list_provider.dart';
+import 'package:app/app/features/shopping_list/views/items/shopping_item_row.dart';
+import 'package:app/i18n/strings.g.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../../helpers/shopping_list/shopping_list_tab.dart';
+
+void main() {
+  final translations = AppLocale.de.buildSync();
+  final shoppingList = translations.shoppingList;
+  const maximumItemsPerList = 1000;
+
+  Future<List<String>> storedNames(
+    WidgetTester tester,
+    ProviderContainer container,
+  ) async {
+    final listId = container.read(openedShoppingListProvider).listId!;
+    final items = await tester.runAsync(
+      () => container.read(shoppingItemsProvider(listId).future),
+    );
+    return [for (final item in items!) item.name];
+  }
+
+  Future<void> fillList(
+    WidgetTester tester,
+    ProviderContainer container,
+    String listId,
+    int count,
+  ) async {
+    await tester.runAsync(
+      () => container.read(shoppingItemRepositoryProvider).addItems(listId, [
+        for (var index = 0; index < count; index++)
+          NewShoppingItem(
+            name: 'Artikel $index',
+            category: MarketCategory.miscellaneous,
+          ),
+      ], language: 'de'),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  group('ShoppingListScreen', () {
+    testWidgets(
+      'before the first sync only the loading state shows without the entry field',
+      (tester) async {
+        await openShoppingListTab(tester, firstSyncCompleted: false);
+
+        expect(find.text(shoppingList.loading.title), findsOneWidget);
+        expect(find.byType(TextField), findsNothing);
+        expect(find.text(shoppingList.loading.offline), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'before the first sync without a network the loading state explains that the list appears once online',
+      (tester) async {
+        await openShoppingListTab(
+          tester,
+          firstSyncCompleted: false,
+          networkAvailable: false,
+        );
+
+        expect(find.text(shoppingList.loading.title), findsOneWidget);
+        expect(find.text(shoppingList.loading.offline), findsOneWidget);
+        expect(find.byType(TextField), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'after the first sync without a list the hint shows and creating a list opens it with the entry field',
+      (tester) async {
+        final container = await openShoppingListTab(tester);
+
+        expect(find.text(shoppingList.lists.noList.title), findsOneWidget);
+        expect(find.byType(TextField), findsNothing);
+
+        await tester.tap(find.text(shoppingList.lists.noList.create));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), 'Wocheneinkauf');
+        await tester.pump();
+        await tester.tap(
+          find.widgetWithText(
+            FilledButton,
+            shoppingList.lists.createDialog.confirm,
+          ),
+        );
+        await settleShoppingWrite(tester);
+
+        expect(find.text(shoppingList.lists.noList.title), findsNothing);
+        expect(find.byType(TextField), findsOneWidget);
+        expect(container.read(openedShoppingListProvider).listId, isNotNull);
+      },
+    );
+
+    testWidgets(
+      'submitting text on a list with 1,000 items shows the full list message and adds nothing',
+      (tester) async {
+        final container = await openShoppingListTab(tester);
+        final listId = await createShoppingList(
+          tester,
+          container,
+          'Wocheneinkauf',
+        );
+        await fillList(tester, container, listId, maximumItemsPerList);
+
+        await tester.enterText(find.byType(TextField).first, 'Milch');
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await settleShoppingWrite(tester);
+
+        expect(find.text(shoppingList.limits.itemsPerList), findsOneWidget);
+        final items = await tester.runAsync(
+          () => container.read(shoppingItemsProvider(listId).future),
+        );
+        expect(items, hasLength(maximumItemsPerList));
+      },
+    );
+
+    testWidgets(
+      'a list filled to 1,000 items builds a bounded number of rows and the header reports the open count',
+      (tester) async {
+        final container = await openShoppingListTab(tester);
+        final listId = await createShoppingList(
+          tester,
+          container,
+          'Wocheneinkauf',
+        );
+
+        await tester.tap(find.byTooltip(shoppingList.menu.tooltip));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text(shoppingList.menu.fillList));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(shoppingList.menu.fillList));
+        await settleShoppingWrite(tester);
+
+        final items = await tester.runAsync(
+          () => container.read(shoppingItemsProvider(listId).future),
+        );
+        final openCount = items!.where((item) => !item.checked).length;
+        expect(items, hasLength(maximumItemsPerList));
+        expect(
+          find.text(shoppingList.openItemCount(n: openCount)),
+          findsOneWidget,
+        );
+        expect(
+          tester
+              .widgetList(find.byType(ShoppingItemRow, skipOffstage: false))
+              .length,
+          allOf(greaterThan(0), lessThan(60)),
+        );
+      },
+    );
+
+    testWidgets('editing an item through the item menu saves the new name', (
+      tester,
+    ) async {
+      await openShoppingListTabWithItems(
+        tester,
+        openNames: ['Joghurt'],
+        checkedNames: [],
+      );
+
+      await tester.tap(find.text('Joghurt'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(shoppingList.item.edit));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find
+            .descendant(
+              of: find.byType(BottomSheet),
+              matching: find.byType(TextField),
+            )
+            .first,
+        'Joghurt natur',
+      );
+      await tester.pump();
+      await tester.tap(
+        find.widgetWithText(FilledButton, shoppingList.editor.save),
+      );
+      await settleShoppingWrite(tester);
+
+      expect(find.text('Joghurt natur'), findsOneWidget);
+      expect(find.text('Joghurt'), findsNothing);
+      expect(find.text(shoppingList.editor.title), findsNothing);
+    });
+
+    testWidgets(
+      'deleting an item through the item menu removes the row without a message',
+      (tester) async {
+        await openShoppingListTabWithItems(
+          tester,
+          openNames: ['Joghurt', 'Brot'],
+          checkedNames: [],
+        );
+
+        await tester.tap(find.text('Joghurt'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(shoppingList.item.delete));
+        await settleShoppingWrite(tester);
+
+        expect(find.text('Joghurt'), findsNothing);
+        expect(find.text('Brot'), findsOneWidget);
+        expect(find.byType(SnackBar), findsNothing);
+      },
+    );
+
+    testWidgets('swiping a row removes the item', (tester) async {
+      final container = await openShoppingListTabWithItems(
+        tester,
+        openNames: ['Joghurt', 'Brot'],
+        checkedNames: [],
+      );
+
+      await tester.drag(find.text('Joghurt'), const Offset(-400, 0));
+      await settleShoppingWrite(tester);
+
+      expect(await storedNames(tester, container), ['Brot']);
+      expect(find.text('Joghurt'), findsNothing);
+    });
+
+    testWidgets(
+      'tapping the tile of an item moves it into the checked section',
+      (tester) async {
+        final semantics = tester.ensureSemantics();
+        await openShoppingListTabWithItems(
+          tester,
+          openNames: ['Joghurt'],
+          checkedNames: [],
+        );
+
+        await tester.tap(
+          find.bySemanticsLabel(shoppingList.checkItem(name: 'Joghurt')),
+        );
+        await settleShoppingWrite(tester);
+
+        expect(
+          find.bySemanticsLabel(shoppingList.uncheckItem(name: 'Joghurt')),
+          findsOneWidget,
+        );
+        expect(
+          find.text(shoppingList.checkedSection(count: 1)),
+          findsOneWidget,
+        );
+        semantics.dispose();
+      },
+    );
+
+    testWidgets(
+      'confirming the cleanup of the checked section removes only the checked items',
+      (tester) async {
+        final container = await openShoppingListTabWithItems(
+          tester,
+          openNames: ['Joghurt', 'Brot'],
+          checkedNames: ['Eier', 'Saft'],
+        );
+
+        await tester.tap(find.text(shoppingList.checkedSectionClear));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.widgetWithText(
+            FilledButton,
+            shoppingList.menu.deleteCheckedDialog.confirm(n: 2),
+          ),
+        );
+        await settleShoppingWrite(tester);
+
+        expect(
+          await storedNames(tester, container),
+          unorderedEquals(['Joghurt', 'Brot']),
+        );
+        expect(find.byType(ShoppingItemRow), findsNWidgets(2));
+      },
+    );
+
+    testWidgets(
+      'cancelling the cleanup of the checked section keeps every item',
+      (tester) async {
+        final container = await openShoppingListTabWithItems(
+          tester,
+          openNames: ['Joghurt'],
+          checkedNames: ['Eier'],
+        );
+
+        await tester.tap(find.text(shoppingList.checkedSectionClear));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.text(shoppingList.menu.deleteCheckedDialog.cancel),
+        );
+        await settleShoppingWrite(tester);
+
+        expect(await storedNames(tester, container), hasLength(2));
+      },
+    );
+  });
+}

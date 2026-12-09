@@ -6,6 +6,7 @@ import 'package:app/app/features/shopping_list/models/screen/shopping_list_proje
 import 'package:app/app/features/shopping_list/views/screen/shopping_list_screen_view.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:murmli_widgetbook/support/shopping_list/sample_items.dart';
+import 'package:murmli_widgetbook/support/shopping_list/shopping_list_demo.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
 const _sampleLists = [
@@ -17,30 +18,35 @@ const _sampleLists = [
   ),
 ];
 
-Widget _screenView({
+Widget _screenView(
+  BuildContext context, {
   List<ShoppingListSummary>? lists = _sampleLists,
   List<ShoppingItem>? items,
   List<PendingShoppingEntry> pendingEntries = const [],
   bool isOffline = false,
-}) => ShoppingListScreenView(
-  state: buildShoppingListScreenState(
+}) {
+  final state = buildShoppingListScreenState(
     lists: lists,
     openedListId: 'sample-list',
     items: items,
     categoryOrder: MarketCategory.values,
     checkedExpanded: true,
-  ),
-  pendingEntries: pendingEntries,
-  isOffline: isOffline,
-  onCreateList: () {},
-  onSubmitEntry: (_) {},
-  onToggleChecked: (_) {},
-  onOpenMenu: (_) {},
-  onEdit: (_) {},
-  onDelete: (_) => Future.value(false),
-  onToggleCheckedSection: () {},
-  onClearChecked: () {},
-);
+  );
+  return ShoppingListScreenView(
+    state: state,
+    header: sampleShoppingListHeader(context, state),
+    pendingEntries: pendingEntries,
+    isOffline: isOffline,
+    onCreateList: () {},
+    onSubmitEntry: (_) {},
+    onToggleChecked: (_) {},
+    onOpenMenu: (_) {},
+    onEdit: (_) {},
+    onDelete: (_) => Future.value(false),
+    onToggleCheckedSection: () {},
+    onClearChecked: () {},
+  );
+}
 
 @widgetbook.UseCase(
   name: 'Loading',
@@ -48,7 +54,7 @@ Widget _screenView({
   path: '[Features]/Shopping list',
 )
 Widget loadingShoppingListScreenView(BuildContext context) =>
-    _screenView(lists: null);
+    _screenView(context, lists: null);
 
 @widgetbook.UseCase(
   name: 'Loading offline',
@@ -56,7 +62,7 @@ Widget loadingShoppingListScreenView(BuildContext context) =>
   path: '[Features]/Shopping list',
 )
 Widget loadingOfflineShoppingListScreenView(BuildContext context) =>
-    _screenView(lists: null, isOffline: true);
+    _screenView(context, lists: null, isOffline: true);
 
 @widgetbook.UseCase(
   name: 'No list',
@@ -64,7 +70,7 @@ Widget loadingOfflineShoppingListScreenView(BuildContext context) =>
   path: '[Features]/Shopping list',
 )
 Widget noListShoppingListScreenView(BuildContext context) =>
-    _screenView(lists: const []);
+    _screenView(context, lists: const []);
 
 @widgetbook.UseCase(
   name: 'Parsing',
@@ -72,6 +78,7 @@ Widget noListShoppingListScreenView(BuildContext context) =>
   path: '[Features]/Shopping list',
 )
 Widget parsingShoppingListScreenView(BuildContext context) => _screenView(
+  context,
   items: [...vegetableSectionSamples, ...checkedSectionSamples],
   pendingEntries: const [
     PendingShoppingEntry(

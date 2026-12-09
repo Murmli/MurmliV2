@@ -3,10 +3,10 @@ import 'package:drift/drift.dart';
 import '../../../../core/database/app_database.dart';
 import '../../../../core/identifiers/new_uuid.dart';
 import '../../../../core/sync/sync_core.dart';
-import '../../models/categories/market_category.dart';
 import '../../models/items/measurement_unit.dart';
 import '../../models/items/new_shopping_item.dart';
 import '../../models/items/shopping_item.dart';
+import '../../models/items/shopping_item_edit.dart';
 import '../../models/writing/shopping_limits.dart';
 import '../../models/writing/shopping_list_limit.dart';
 import '../../sync/shopping_list_item_data_type.dart';
@@ -110,14 +110,15 @@ class DriftShoppingItemRepository implements ShoppingItemRepository {
     }),
   );
 
-  /// An unknown unit key is admitted only when it is the one stored, which a
-  /// quantity-only edit hands back unchanged so a unit of a newer catalog stays.
-  static void _requireKnownOrStoredUnit(
+  /// An unknown unit key is admitted only when it is the one the editor started
+  /// with, which a quantity-only edit hands back unchanged so a unit of a newer
+  /// catalog stays.
+  static void _requireKnownOrOriginalUnit(
     String? unitKey,
-    String? storedUnitKey,
+    String? originalUnitKey,
   ) {
     if (unitKey != null &&
-        unitKey != storedUnitKey &&
+        unitKey != originalUnitKey &&
         MeasurementUnit.fromKey(unitKey) == null) {
       throw const ShoppingListLimitExceededException(
         ShoppingListLimit.invalidValue,
@@ -130,39 +131,35 @@ class DriftShoppingItemRepository implements ShoppingItemRepository {
   )..where((item) => item.id.equals(itemId))).getSingleOrNull();
 
   @override
-  Future<void> updateItem(
-    String itemId, {
-    required String name,
-    required double? quantity,
-    required String? unitKey,
-    required MarketCategory category,
-  }) => withShoppingListLimits(
-    () => _syncCore.write((transaction) async {
-      final trimmedName = requireValidItemName(name);
-      final roundedQuantity = requireValidQuantity(quantity);
-      final stored = await _readItem(itemId);
-      if (stored == null) {
-        return;
-      }
-      _requireKnownOrStoredUnit(unitKey, stored.unit);
-      final fields = changedFieldsOf(
-        stored,
-        name: trimmedName,
-        quantity: roundedQuantity,
-        unitKey: unitKey,
-        category: category,
+  Future<void> updateItem(ShoppingItem original, ShoppingItemEdit edit) =>
+      withShoppingListLimits(
+        () => _syncCore.write((transaction) async {
+          final trimmedName = requireValidItemName(edit.name);
+          final roundedQuantity = requireValidQuantity(edit.quantity);
+          _requireKnownOrOriginalUnit(edit.unitKey, original.unitKey);
+          final stored = await _readItem(original.id);
+          if (stored == null) {
+            return;
+          }
+          final fields = changedFieldsOf(
+            stored,
+            original,
+            name: trimmedName,
+            quantity: roundedQuantity,
+            unitKey: edit.unitKey,
+            category: edit.category,
+          );
+          if (fields.isEmpty) {
+            return;
+          }
+          await transaction.setFields(
+            dataType: _itemType,
+            scopeId: stored.scopeId,
+            recordId: original.id,
+            fields: fields,
+          );
+        }),
       );
-      if (fields.isEmpty) {
-        return;
-      }
-      await transaction.setFields(
-        dataType: _itemType,
-        scopeId: stored.scopeId,
-        recordId: itemId,
-        fields: fields,
-      );
-    }),
-  );
 
   @override
   Future<void> setChecked(String itemId, {required bool checked}) =>

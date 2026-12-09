@@ -172,6 +172,14 @@
       "title": "Your list is loading …",
       "offline": "Your list appears as soon as you are online."
     },
+    "limits": {
+      "itemsPerList": "The list is full (at most 1,000 items).",
+      "itemName": "The name is too long (at most 256 characters).",
+      "quantity": "The quantity is invalid. Enter a number greater than 0 up to 999,999.999 with at most three decimal places.",
+      "listName": "The name is too long (at most 100 characters).",
+      "listsPerAccount": "You already have 42 lists of your own. Delete one to create a new one.",
+      "generic": "That did not work."
+    },
     "progress": "$checked of $total done",
     "checkItem": "Check off $name",
     "uncheckItem": "Reopen $name",
@@ -269,6 +277,7 @@
       "rename": "Rename",
       "deleteList": "Delete list",
       "addSampleItems": "Add sample items",
+      "fillList": "Fill the list to 1,000 items",
       "itemCount(plural)": {
         "one": "$n item",
         "other": "$n items"
@@ -339,6 +348,26 @@
         "confirm": "Reset",
         "cancel": "Cancel"
       }
+    },
+    "samples": {
+      "bellPeppers": "Bell peppers",
+      "onions": "Onions",
+      "potatoes": "Potatoes",
+      "apples": "Apples",
+      "bananas": "Bananas",
+      "wholegrainBread": "Wholegrain bread",
+      "eggs": "Eggs",
+      "sourCream": "Sour cream",
+      "milk": "Milk",
+      "stewingBeef": "Stewing beef",
+      "spaghetti": "Spaghetti",
+      "choppedTomatoes": "Chopped tomatoes",
+      "paprikaPowder": "Paprika powder",
+      "oliveOil": "Olive oil",
+      "mineralWater": "Mineral water",
+      "dishSoap": "Dish soap",
+      "recipeName": "Goulash",
+      "fillerItem": "Test item $number"
     }
   },
   "apiError": {
