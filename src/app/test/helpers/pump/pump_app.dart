@@ -23,6 +23,7 @@ Future<ProviderContainer> pumpApp(
   WidgetTester tester, {
   Map<String, Object> storedPreferences = const {},
   Flavor? flavor,
+  bool? debugBuild,
   Account? signedInAccount,
   bool firstSyncCompleted = true,
   List<Override> overrides = const [],
@@ -39,6 +40,7 @@ Future<ProviderContainer> pumpApp(
       ...storedPreferences,
     }),
     flavor: flavor,
+    debugBuild: debugBuild,
     clock: clock,
     overrides: overrides,
     secureStorage: {

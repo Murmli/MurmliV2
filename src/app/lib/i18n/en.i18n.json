@@ -348,6 +348,26 @@
         "confirm": "Reset",
         "cancel": "Cancel"
       }
+    },
+    "samples": {
+      "bellPeppers": "Bell peppers",
+      "onions": "Onions",
+      "potatoes": "Potatoes",
+      "apples": "Apples",
+      "bananas": "Bananas",
+      "wholegrainBread": "Wholegrain bread",
+      "eggs": "Eggs",
+      "sourCream": "Sour cream",
+      "milk": "Milk",
+      "stewingBeef": "Stewing beef",
+      "spaghetti": "Spaghetti",
+      "choppedTomatoes": "Chopped tomatoes",
+      "paprikaPowder": "Paprika powder",
+      "oliveOil": "Olive oil",
+      "mineralWater": "Mineral water",
+      "dishSoap": "Dish soap",
+      "recipeName": "Goulash",
+      "fillerItem": "Test item $number"
     }
   },
   "apiError": {

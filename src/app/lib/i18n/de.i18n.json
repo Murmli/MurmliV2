@@ -348,6 +348,26 @@
         "confirm": "Zurücksetzen",
         "cancel": "Abbrechen"
       }
+    },
+    "samples": {
+      "bellPeppers": "Paprika",
+      "onions": "Zwiebeln",
+      "potatoes": "Kartoffeln",
+      "apples": "Äpfel",
+      "bananas": "Bananen",
+      "wholegrainBread": "Vollkornbrot",
+      "eggs": "Eier",
+      "sourCream": "Sauerrahm",
+      "milk": "Milch",
+      "stewingBeef": "Rindergulasch",
+      "spaghetti": "Spaghetti",
+      "choppedTomatoes": "Gehackte Tomaten",
+      "paprikaPowder": "Paprikapulver",
+      "oliveOil": "Olivenöl",
+      "mineralWater": "Mineralwasser",
+      "dishSoap": "Spülmittel",
+      "recipeName": "Gulasch",
+      "fillerItem": "Testartikel $number"
     }
   },
   "apiError": {
