@@ -9,7 +9,7 @@ import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 @widgetbook.UseCase(name: 'Default', type: IconTile, path: '[Components]')
 Widget defaultIconTile(BuildContext context) => Center(
   child: Padding(
-    padding: const EdgeInsets.all(AppSpacing.space24),
+    padding: const EdgeInsetsDirectional.all(AppSpacing.space24),
     child: IconTile(
       icon: context.knobs.object.dropdown<IconData>(
         label: 'Icon',
@@ -57,7 +57,7 @@ Widget tonesAndSizesIconTile(BuildContext context) => SingleChildScrollView(
 @widgetbook.UseCase(name: 'Icon variants', type: IconTile, path: '[Components]')
 Widget iconVariantsIconTile(BuildContext context) => Center(
   child: Padding(
-    padding: const EdgeInsets.all(AppSpacing.space24),
+    padding: const EdgeInsetsDirectional.all(AppSpacing.space24),
     child: Wrap(
       spacing: AppSpacing.space12,
       runSpacing: AppSpacing.space12,

@@ -22,7 +22,7 @@ const _cellWidth = 280.0;
 @widgetbook.UseCase(name: 'Default', type: ListEntry, path: '[Components]')
 Widget defaultListEntry(BuildContext context) => Center(
   child: Padding(
-    padding: const EdgeInsets.all(AppSpacing.space24),
+    padding: const EdgeInsetsDirectional.all(AppSpacing.space24),
     child: Material(
       type: MaterialType.transparency,
       child: ListEntry(
