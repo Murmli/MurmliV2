@@ -65,6 +65,15 @@ void main() {
       semanticsHandle.dispose();
     });
 
+    testWidgets('slide to confirm is 56 high', (tester) async {
+      await pumpComponent(
+        tester,
+        SlideToConfirm(label: 'Zum Löschen schieben', onConfirmed: () {}),
+      );
+
+      expect(tester.getSize(find.byType(SlideToConfirm)).height, 56);
+    });
+
     testWidgets('under right to left the drag towards the start confirms', (
       tester,
     ) async {
