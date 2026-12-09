@@ -16,7 +16,7 @@ class StateCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
+    final textTheme = TextTheme.of(context);
     return SizedBox(
       width: width,
       child: Column(

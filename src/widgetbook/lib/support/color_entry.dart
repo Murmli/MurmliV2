@@ -12,7 +12,7 @@ class ColorEntry extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final textTheme = Theme.of(context).textTheme;
+    final textTheme = TextTheme.of(context);
     return MergeSemantics(
       child: SizedBox(
         width: 240,

@@ -48,7 +48,7 @@ class _ShadowLevel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final textTheme = Theme.of(context).textTheme;
+    final textTheme = TextTheme.of(context);
     final captionStyle = textTheme.bodySmall?.copyWith(
       color: colors.inkSecondary,
     );
