@@ -5,6 +5,7 @@ import '../../../../i18n/strings.g.dart';
 import '../../../ui_kit/components/lists/list_entry.dart';
 import '../../../ui_kit/components/lists/section_card.dart';
 import '../providers/app_version_provider.dart';
+import 'settings_progress_indicator.dart';
 
 class AboutSection extends StatelessWidget {
   const AboutSection({super.key});
@@ -39,10 +40,7 @@ class _AppVersionText extends ConsumerWidget {
     return switch (ref.watch(appVersionProvider)) {
       AsyncData(:final value) => Text(value),
       AsyncError() => Text(context.t.settings.about.versionUnavailable),
-      _ => const SizedBox.square(
-        dimension: 16,
-        child: CircularProgressIndicator(),
-      ),
+      _ => const SettingsProgressIndicator(),
     };
   }
 }
