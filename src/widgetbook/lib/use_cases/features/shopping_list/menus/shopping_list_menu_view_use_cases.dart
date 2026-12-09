@@ -1,3 +1,4 @@
+import 'package:app/app/features/shopping_list/views/menus/shopping_debug_menu_section.dart';
 import 'package:app/app/features/shopping_list/views/menus/shopping_list_menu_view.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:murmli_widgetbook/support/previews/sheet_preview.dart';
@@ -21,7 +22,9 @@ Widget _menu({
     onRename: () {},
     onOpenSettings: () {},
     onDeleteList: () {},
-    onAddSampleItems: withSampleItems ? () {} : null,
+    debugSection: withSampleItems
+        ? ShoppingDebugMenuSection(onAddSampleItems: () {}, onFillList: () {})
+        : null,
   ),
 );
 

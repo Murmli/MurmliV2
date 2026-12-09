@@ -19,7 +19,7 @@ class ShoppingListMenuView extends StatelessWidget {
     required this.onRename,
     required this.onOpenSettings,
     this.onDeleteList,
-    this.onAddSampleItems,
+    this.debugSection,
     super.key,
   });
 
@@ -32,14 +32,13 @@ class ShoppingListMenuView extends StatelessWidget {
   final VoidCallback onRename;
   final VoidCallback onOpenSettings;
   final VoidCallback? onDeleteList;
-  final VoidCallback? onAddSampleItems;
+  final Widget? debugSection;
 
   @override
   Widget build(BuildContext context) {
     final translations = context.t;
     final menuTranslations = translations.shoppingList.menu;
     final onDeleteList = this.onDeleteList;
-    final onAddSampleItems = this.onAddSampleItems;
     return BottomSheetFrame(
       title: shoppingListDisplayName(translations, listName),
       child: Column(
@@ -89,18 +88,7 @@ class ShoppingListMenuView extends StatelessWidget {
             title: translations.settings.title,
             onTap: onOpenSettings,
           ),
-          if (onAddSampleItems != null) ...[
-            SectionLabel(
-              text: menuTranslations.sectionDevelopment,
-              hasDivider: true,
-            ),
-            ListEntry(
-              variant: ListEntryVariant.menu,
-              icon: Icons.playlist_add,
-              title: menuTranslations.addSampleItems,
-              onTap: onAddSampleItems,
-            ),
-          ],
+          ?debugSection,
         ],
       ),
     );

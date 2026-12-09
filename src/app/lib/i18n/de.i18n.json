@@ -277,6 +277,7 @@
       "rename": "Umbenennen",
       "deleteList": "Liste löschen",
       "addSampleItems": "Beispielartikel hinzufügen",
+      "fillList": "Liste auf 1.000 Artikel auffüllen",
       "itemCount(plural)": {
         "one": "$n Artikel",
         "other": "$n Artikel"
