@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../foundations/app_colors.dart';
 import '../foundations/app_spacing.dart';
+import '../foundations/themes/buttons/compact_filled_button_theme.dart';
 import 'icon_tile.dart';
 
 class StatusMessage extends StatelessWidget {
@@ -25,13 +26,12 @@ class StatusMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final textTheme = theme.textTheme;
+    final textTheme = TextTheme.of(context);
     final hint = this.hint;
     final actionLabel = this.actionLabel;
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.screenMargin),
+      child: SingleChildScrollView(
+        padding: const EdgeInsetsDirectional.all(AppSpacing.screenMargin),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -55,14 +55,7 @@ class StatusMessage extends StatelessWidget {
             if (actionLabel != null) ...[
               const SizedBox(height: AppSpacing.space24),
               FilledButtonTheme(
-                data: FilledButtonThemeData(
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(48),
-                    textStyle: textTheme.bodyMedium!.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ).merge(theme.filledButtonTheme.style),
-                ),
+                data: buildCompactFilledButtonTheme(context),
                 child: FilledButton(
                   onPressed: onAction,
                   child: Text(actionLabel),
