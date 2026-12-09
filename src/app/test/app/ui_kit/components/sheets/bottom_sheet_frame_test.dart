@@ -231,6 +231,28 @@ void main() {
       );
     });
 
+    testWidgets('both actions are 48 high', (tester) async {
+      unawaited(
+        showAppBottomSheet<void>(
+          await pumpDialogHost(tester),
+          builder: (context, close) => BottomSheetFrame(
+            actions: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                FilledButton(onPressed: () {}, child: const Text('Ok')),
+                OutlinedButton(onPressed: () {}, child: const Text('Nein')),
+              ],
+            ),
+            child: const Text('Inhalt'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.getSize(find.byType(FilledButton)).height, 48);
+      expect(tester.getSize(find.byType(OutlinedButton)).height, 48);
+    });
+
     test('a title together with a header is rejected', () {
       expect(
         () => BottomSheetFrame(

@@ -23,6 +23,47 @@ void main() {
       expect(actionCalls, 1);
     });
 
+    testWidgets('the action is 48 high', (tester) async {
+      await pumpComponent(
+        tester,
+        StatusMessage(
+          icon: Icons.shopping_cart,
+          title: 'Einkaufsliste',
+          actionLabel: 'Anlegen',
+          onAction: () {},
+        ),
+      );
+
+      expect(tester.getSize(find.byType(FilledButton)).height, 48);
+    });
+
+    testWidgets('a short status message scrolls to its action', (tester) async {
+      var actionCalls = 0;
+      await pumpComponent(
+        tester,
+        Align(
+          alignment: Alignment.topCenter,
+          child: SizedBox(
+            height: 150,
+            child: StatusMessage(
+              icon: Icons.shopping_cart,
+              title: 'Einkaufsliste',
+              hint: 'Kommt bald',
+              actionLabel: 'Anlegen',
+              onAction: () => actionCalls++,
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+
+      await tester.ensureVisible(find.byType(FilledButton));
+      await tester.pump();
+      await tester.tap(find.byType(FilledButton));
+
+      expect(actionCalls, 1);
+    });
+
     testWidgets('without an action no button is shown', (tester) async {
       await pumpComponent(
         tester,
