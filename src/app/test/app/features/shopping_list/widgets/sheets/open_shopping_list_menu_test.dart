@@ -6,6 +6,7 @@ import 'package:app/app/core/flavor/flavor.dart';
 import 'package:app/app/features/settings/settings_page.dart';
 import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
 import 'package:app/app/features/shopping_list/models/screen/shopping_list_screen_state.dart';
+import 'package:app/app/features/shopping_list/models/writing/shopping_limits.dart';
 import 'package:app/app/features/shopping_list/providers/items/shopping_items_provider.dart';
 import 'package:app/app/features/shopping_list/providers/lists/opened_shopping_list_provider.dart';
 import 'package:app/app/features/shopping_list/providers/screen/shopping_list_screen_state_provider.dart';
@@ -499,7 +500,8 @@ void main() {
         );
         await openMenu(tester);
 
-        await tapDebugEntry(tester, menu.fillList);
+        expect(find.text('Liste auf 1.000 Artikel auffüllen'), findsOneWidget);
+        await tapDebugEntry(tester, menu.fillList(max: maxItemsPerList));
 
         expect(await storedItems(tester, container), hasLength(1000));
       });
@@ -529,7 +531,10 @@ void main() {
         await openMenu(tester);
 
         expect(find.text(developmentLabel), findsOneWidget);
-        for (final title in [menu.addSampleItems, menu.fillList]) {
+        for (final title in [
+          menu.addSampleItems,
+          menu.fillList(max: maxItemsPerList),
+        ]) {
           expect(
             tester
                 .widget<ListTile>(

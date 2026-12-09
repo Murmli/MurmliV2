@@ -277,7 +277,7 @@
       "rename": "Rename",
       "deleteList": "Delete list",
       "addSampleItems": "Add sample items",
-      "fillList": "Fill the list to 1,000 items",
+      "fillList": "Fill the list to ${max: decimalPattern} items",
       "itemCount(plural)": {
         "one": "$n item",
         "other": "$n items"

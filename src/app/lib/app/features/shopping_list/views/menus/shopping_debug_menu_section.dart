@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../i18n/strings.g.dart';
 import '../../../../ui_kit/components/lists/list_entry.dart';
 import '../../../../ui_kit/components/lists/section_label.dart';
+import '../../models/writing/shopping_limits.dart';
 
 class ShoppingDebugMenuSection extends StatelessWidget {
   const ShoppingDebugMenuSection({
@@ -34,7 +35,7 @@ class ShoppingDebugMenuSection extends StatelessWidget {
         ListEntry(
           variant: ListEntryVariant.menu,
           icon: Icons.format_list_numbered,
-          title: menuTranslations.fillList,
+          title: menuTranslations.fillList(max: maxItemsPerList),
           isEnabled: onFillList != null,
           onTap: onFillList,
         ),
