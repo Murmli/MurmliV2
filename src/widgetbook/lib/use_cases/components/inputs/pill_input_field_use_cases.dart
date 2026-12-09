@@ -42,14 +42,14 @@ Widget _field(
 }
 
 Widget _pill(BuildContext context, {bool isProcessing = false}) {
-  final t = context.t.shoppingList;
+  final translations = context.t.shoppingList;
   return ProgressPill(
     checkedCount: 2,
     totalCount: 16,
     isProcessing: isProcessing,
     semanticsLabel: isProcessing
-        ? t.entry.processing(text: 'Milch')
-        : t.progress(checked: 2, total: 16),
+        ? translations.entry.processing(text: 'Milch')
+        : translations.progress(checked: 2, total: 16),
   );
 }
 

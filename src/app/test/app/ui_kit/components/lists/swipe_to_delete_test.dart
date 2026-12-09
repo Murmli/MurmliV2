@@ -53,8 +53,8 @@ Future<GlobalKey<_HostState>> _pumpSwipe(
   return hostKey;
 }
 
-Future<void> _drag(WidgetTester tester, double dx) async {
-  await tester.drag(find.byKey(_rowKey), Offset(dx, 0));
+Future<void> _drag(WidgetTester tester, double distance) async {
+  await tester.drag(find.byKey(_rowKey), Offset(distance, 0));
   await tester.pumpAndSettle();
 }
 
