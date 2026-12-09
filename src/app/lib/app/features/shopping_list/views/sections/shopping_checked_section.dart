@@ -9,7 +9,7 @@ import '../../../../ui_kit/foundations/app_colors.dart';
 import '../../../../ui_kit/foundations/app_motion.dart';
 import '../../../../ui_kit/foundations/app_spacing.dart';
 import '../../models/items/shopping_item.dart';
-import '../items/shopping_item_row.dart';
+import 'shopping_section_rows.dart';
 
 class ShoppingCheckedSection extends HookWidget {
   const ShoppingCheckedSection({
@@ -37,14 +37,11 @@ class ShoppingCheckedSection extends HookWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lastCount = useRef(0);
-    if (items.isNotEmpty) {
-      lastCount.value = items.length;
-    }
+    final count = useLastNonEmptyCount(items.length);
     return StickySection(
       isVisible: items.isNotEmpty,
       header: _Header(
-        count: lastCount.value,
+        count: count,
         isExpanded: isExpanded,
         onToggle: onToggleCheckedSection,
         onClear: onClearChecked,
@@ -55,13 +52,11 @@ class ShoppingCheckedSection extends HookWidget {
           items: isExpanded ? items : const [],
           idOf: (item) => item.id,
           latestItemOf: latestItemOf,
-          itemBuilder: (context, item, index) => ShoppingItemRow(
-            item: item,
-            showDivider: index > 0,
-            onToggleChecked: () => onToggleChecked(item),
-            onOpenMenu: () => onOpenMenu(item),
-            onEdit: () => onEdit(item),
-            onDelete: () => onDelete(item),
+          itemBuilder: shoppingItemRowBuilder(
+            onToggleChecked: onToggleChecked,
+            onOpenMenu: onOpenMenu,
+            onEdit: onEdit,
+            onDelete: onDelete,
           ),
         ),
       ),

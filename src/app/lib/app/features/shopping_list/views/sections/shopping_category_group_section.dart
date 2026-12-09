@@ -11,7 +11,7 @@ import '../../../../ui_kit/foundations/app_typography.dart';
 import '../../models/categories/shopping_category_group.dart';
 import '../../models/items/shopping_item.dart';
 import '../categories/market_category_label.dart';
-import '../items/shopping_item_row.dart';
+import 'shopping_section_rows.dart';
 
 class ShoppingCategoryGroupSection extends HookWidget {
   const ShoppingCategoryGroupSection({
@@ -33,15 +33,12 @@ class ShoppingCategoryGroupSection extends HookWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lastCount = useRef(0);
-    if (group.items.isNotEmpty) {
-      lastCount.value = group.items.length;
-    }
+    final count = useLastNonEmptyCount(group.items.length);
     return StickySection(
       isVisible: group.items.isNotEmpty,
       header: _Header(
         name: marketCategoryLabel(context.t, group.category),
-        count: lastCount.value,
+        count: count,
       ),
       body: CardSliver(
         variant: CardSliverVariant.elevated,
@@ -49,13 +46,11 @@ class ShoppingCategoryGroupSection extends HookWidget {
           items: group.items,
           idOf: (item) => item.id,
           latestItemOf: latestItemOf,
-          itemBuilder: (context, item, index) => ShoppingItemRow(
-            item: item,
-            showDivider: index > 0,
-            onToggleChecked: () => onToggleChecked(item),
-            onOpenMenu: () => onOpenMenu(item),
-            onEdit: () => onEdit(item),
-            onDelete: () => onDelete(item),
+          itemBuilder: shoppingItemRowBuilder(
+            onToggleChecked: onToggleChecked,
+            onOpenMenu: onOpenMenu,
+            onEdit: onEdit,
+            onDelete: onDelete,
           ),
         ),
       ),
