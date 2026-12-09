@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import '../tool/check_lockfiles.dart';
+import '../tool/src/lockfiles.dart';
 
 void main() {
   group('findMismatches', () {
@@ -43,6 +43,27 @@ void main() {
           '{"flutter": "3.51.0"}',
         ),
         'Flutter version: 3.50.0 in app, 3.51.0 in widgetbook',
+      );
+    });
+
+    test('a missing Flutter version in the app reports the app', () {
+      expect(
+        findFlutterVersionMismatch('{}', '{"flutter": "3.50.0"}'),
+        'Flutter version missing in app',
+      );
+    });
+
+    test('a missing Flutter version in the widgetbook reports it', () {
+      expect(
+        findFlutterVersionMismatch('{"flutter": "3.50.0"}', '{}'),
+        'Flutter version missing in widgetbook',
+      );
+    });
+
+    test('a missing Flutter version in both files reports both', () {
+      expect(
+        findFlutterVersionMismatch('{}', '{}'),
+        'Flutter version missing in app and widgetbook',
       );
     });
   });
