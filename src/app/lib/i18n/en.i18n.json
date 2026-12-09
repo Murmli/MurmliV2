@@ -331,7 +331,7 @@
       "category": "Category",
       "moreUnits": "More",
       "hint": "Quantity and unit may stay empty.",
-      "invalidQuantity": "Invalid quantity. Use a number above 0, up to 999,999.999, with at most three decimals.",
+      "invalidQuantity": "Invalid quantity. Use a number above 0, up to ${max: decimalPattern}, with at most three decimals.",
       "save": "Save",
       "cancel": "Cancel",
       "categorySheetTitle": "Choose a category"

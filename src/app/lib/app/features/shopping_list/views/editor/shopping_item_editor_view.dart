@@ -193,7 +193,7 @@ class _QuantityMessage extends StatelessWidget {
     return Semantics(
       liveRegion: true,
       child: Text(
-        editor.invalidQuantity,
+        editor.invalidQuantity(max: maxQuantity),
         style: AppTypography.smallLabel.copyWith(color: colors.categoryRed),
       ),
     );
