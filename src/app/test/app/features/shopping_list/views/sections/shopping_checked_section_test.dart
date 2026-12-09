@@ -204,6 +204,21 @@ void main() {
       expect(_sectionExtent(tester), 0);
     });
 
+    testWidgets('collapsed section disappears without a stale header when its '
+        'only item is reopened', (tester) async {
+      final state = ValueNotifier(_State([_item('A')], isExpanded: false));
+      await _pumpSection(tester, state);
+      expect(find.text('Abgehakt · 1'), findsOneWidget);
+
+      state.value = const _State([], isExpanded: false);
+      await tester.pumpAndSettle(_shortDuration);
+
+      expect(_sectionExtent(tester), 0);
+      expect(find.text('Abgehakt · 1'), findsNothing);
+      expect(find.text('Leeren'), findsNothing);
+      expect(_rows(), findsNothing);
+    });
+
     testWidgets('keeps the last count while the section hides', (tester) async {
       final state = ValueNotifier(_State([_item('A')]));
       await _pumpSection(tester, state);
