@@ -240,7 +240,6 @@ void main() {
         )..where((table) => table.id.equals(alphaId))).go(),
       );
       await tester.pumpAndSettle();
-      await openSwitcher(tester, 'Beta');
       expect(find.text(shoppingList.lists.unavailable.title), findsOneWidget);
 
       await tester.tapAt(const Offset(5, 5));
