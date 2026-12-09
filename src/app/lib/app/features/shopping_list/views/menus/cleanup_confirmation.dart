@@ -87,8 +87,9 @@ String _joinNames(Translations translations, List<String> names) {
 
 Future<bool> showCleanupConfirmation(
   BuildContext context,
-  CleanupPreview preview,
-) {
+  CleanupPreview preview, {
+  RouteSettings? routeSettings,
+}) {
   final translations = context.t;
   final menuTranslations = translations.shoppingList.menu;
   return showConfirmationDialog(
@@ -102,6 +103,7 @@ Future<bool> showCleanupConfirmation(
       CleanupScope.all => menuTranslations.deleteAllDialog.cancel,
     },
     confirmLabel: cleanupConfirmationAction(translations, preview),
+    routeSettings: routeSettings,
   );
 }
 
@@ -109,6 +111,7 @@ Future<bool> showDeleteListConfirmation(
   BuildContext context, {
   required String listName,
   required int itemCount,
+  RouteSettings? routeSettings,
 }) {
   final translations = context.t;
   final dialogTranslations = translations.shoppingList.menu.deleteListDialog;
@@ -120,5 +123,6 @@ Future<bool> showDeleteListConfirmation(
     message: deleteListConfirmationMessage(translations, itemCount),
     cancelLabel: dialogTranslations.cancel,
     confirmLabel: dialogTranslations.confirm,
+    routeSettings: routeSettings,
   );
 }

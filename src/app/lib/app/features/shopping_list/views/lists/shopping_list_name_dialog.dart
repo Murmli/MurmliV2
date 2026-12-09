@@ -10,6 +10,7 @@ Future<String?> showShoppingListNameDialog(
   BuildContext context, {
   required ShoppingListNameDialogKind kind,
   String initialName = '',
+  RouteSettings? routeSettings,
 }) {
   final listTranslations = context.t.shoppingList.lists;
   return switch (kind) {
@@ -21,6 +22,7 @@ Future<String?> showShoppingListNameDialog(
       confirmLabel: listTranslations.createDialog.confirm,
       cancelLabel: listTranslations.createDialog.cancel,
       maxLength: maxListNameLength,
+      routeSettings: routeSettings,
     ),
     ShoppingListNameDialogKind.rename => showTextInputDialog(
       context,
@@ -30,6 +32,7 @@ Future<String?> showShoppingListNameDialog(
       cancelLabel: listTranslations.renameDialog.cancel,
       initialText: initialName,
       maxLength: maxListNameLength,
+      routeSettings: routeSettings,
     ),
   };
 }

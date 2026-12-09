@@ -52,8 +52,16 @@ class ShoppingListScreen extends ConsumerWidget {
                   showShoppingWriteResult(messenger, translations, result),
             ),
       ),
-      onOpenMenu: (item) => unawaited(openShoppingItemMenu(context, ref, item)),
-      onEdit: (item) => unawaited(openShoppingItemEditor(context, ref, item)),
+      onOpenMenu: (item) {
+        if (state case ShoppingListScreenOpened(:final listId)) {
+          unawaited(openShoppingItemMenu(context, ref, listId, item));
+        }
+      },
+      onEdit: (item) {
+        if (state case ShoppingListScreenOpened(:final listId)) {
+          unawaited(openShoppingItemEditor(context, ref, listId, item));
+        }
+      },
       onDelete: (item) async => await deleteItem(item) is ShoppingWritten,
       onToggleCheckedSection: () =>
           unawaited(ref.read(checkedSectionExpandedProvider.notifier).toggle()),

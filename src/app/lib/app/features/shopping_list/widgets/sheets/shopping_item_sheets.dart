@@ -12,10 +12,13 @@ import '../../providers/items/shopping_item_actions_provider.dart';
 import '../../views/editor/shopping_item_editor_view.dart';
 import '../../views/menus/shopping_item_menu_view.dart';
 import '../feedback/show_shopping_write_result.dart';
+import 'shopping_item_sheet_guard.dart';
+import 'shopping_list_overlays.dart';
 
 Future<void> openShoppingItemMenu(
   BuildContext context,
   WidgetRef ref,
+  String listId,
   ShoppingItem item,
 ) async {
   final messenger = ScaffoldMessenger.of(context);
@@ -23,18 +26,24 @@ Future<void> openShoppingItemMenu(
   final actions = ref.read(shoppingItemActionsProvider);
   final followUp = await showAppBottomSheet<AsyncCallback>(
     context,
-    builder: (_, close) => ShoppingItemMenuView(
-      item: item,
-      onEdit: () => close(() async {
-        if (context.mounted) {
-          await openShoppingItemEditor(context, ref, item);
-        }
-      }),
-      onDelete: () => close(
-        () async => showShoppingWriteResult(
-          messenger,
-          translations,
-          await actions.delete([item.id]),
+    routeSettings: shoppingListOverlaySettings,
+    builder: (_, close) => ShoppingItemSheetGuard(
+      listId: listId,
+      itemId: item.id,
+      onGone: () => close(null),
+      child: ShoppingItemMenuView(
+        item: item,
+        onEdit: () => close(() async {
+          if (context.mounted) {
+            await openShoppingItemEditor(context, ref, listId, item);
+          }
+        }),
+        onDelete: () => close(
+          () async => showShoppingWriteResult(
+            messenger,
+            translations,
+            await actions.delete([item.id]),
+          ),
         ),
       ),
     ),
@@ -45,6 +54,7 @@ Future<void> openShoppingItemMenu(
 Future<void> openShoppingItemEditor(
   BuildContext context,
   WidgetRef ref,
+  String listId,
   ShoppingItem item,
 ) async {
   final messenger = ScaffoldMessenger.of(context);
@@ -54,11 +64,17 @@ Future<void> openShoppingItemEditor(
       ref.read(shoppingCategoryOrderProvider).value ?? MarketCategory.values;
   final edit = await showAppBottomSheet<ShoppingItemEdit>(
     context,
-    builder: (_, close) => ShoppingItemEditorView(
-      item: item,
-      categoryOrder: categoryOrder,
-      onSave: close,
-      onCancel: () => close(null),
+    routeSettings: shoppingListOverlaySettings,
+    builder: (_, close) => ShoppingItemSheetGuard(
+      listId: listId,
+      itemId: item.id,
+      onGone: () => close(null),
+      child: ShoppingItemEditorView(
+        item: item,
+        categoryOrder: categoryOrder,
+        onSave: close,
+        onCancel: () => close(null),
+      ),
     ),
   );
   if (edit == null) {

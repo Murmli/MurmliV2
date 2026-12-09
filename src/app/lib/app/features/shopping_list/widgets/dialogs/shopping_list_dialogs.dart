@@ -10,6 +10,7 @@ import '../../providers/lists/opened_shopping_list_provider.dart';
 import '../../views/lists/shopping_list_name_dialog.dart';
 import '../../views/menus/cleanup_confirmation.dart';
 import '../feedback/show_shopping_write_result.dart';
+import '../sheets/shopping_list_overlays.dart';
 
 Future<void> openCreateShoppingListDialog(
   BuildContext context,
@@ -45,7 +46,11 @@ Future<void> confirmShoppingListCleanup(
   final messenger = ScaffoldMessenger.of(context);
   final translations = context.t;
   final actions = ref.read(shoppingItemActionsProvider);
-  if (!await showCleanupConfirmation(context, preview)) {
+  if (!await showCleanupConfirmation(
+    context,
+    preview,
+    routeSettings: shoppingListOverlaySettings,
+  )) {
     return;
   }
   showShoppingWriteResult(

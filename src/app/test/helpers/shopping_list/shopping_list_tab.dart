@@ -1,0 +1,100 @@
+import 'package:app/app/core/authentication/account.dart';
+import 'package:app/app/core/network/network_available_provider.dart';
+import 'package:app/app/features/shopping_list/data/parser/mock_shopping_item_parser.dart';
+import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
+import 'package:app/app/features/shopping_list/models/items/new_shopping_item.dart';
+import 'package:app/app/features/shopping_list/providers/items/shopping_item_parser_provider.dart';
+import 'package:app/app/features/shopping_list/providers/items/shopping_item_repository_provider.dart';
+import 'package:app/app/features/shopping_list/providers/lists/shopping_list_repository_provider.dart';
+import 'package:app/app/ui_kit/components/inputs/select_field.dart';
+import 'package:app/i18n/strings.g.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+
+import '../pump/pump_app.dart';
+
+const shoppingListTestAccount = Account(id: 'account');
+
+final _instantParser = shoppingItemParserProvider.overrideWithValue(
+  const MockShoppingItemParser(delay: Duration.zero),
+);
+
+Future<ProviderContainer> openShoppingListTab(
+  WidgetTester tester, {
+  bool firstSyncCompleted = true,
+  bool networkAvailable = true,
+}) async {
+  final container = await pumpApp(
+    tester,
+    signedInAccount: shoppingListTestAccount,
+    firstSyncCompleted: firstSyncCompleted,
+    overrides: [_instantParser],
+  );
+  container.read(networkAvailableProvider.notifier).state = networkAvailable;
+  await tester.tap(
+    find.text(AppLocale.de.buildSync().home.tabs.shoppingList.label),
+  );
+  await tester.pumpAndSettle();
+  return container;
+}
+
+Future<void> settleShoppingWrite(WidgetTester tester) async {
+  for (var round = 0; round < 5; round++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pumpAndSettle();
+  }
+}
+
+Future<String> createShoppingList(
+  WidgetTester tester,
+  ProviderContainer container,
+  String name,
+) async {
+  final listId = await tester.runAsync(
+    () => container.read(shoppingListRepositoryProvider).createList(name),
+  );
+  await tester.pumpAndSettle();
+  return listId!;
+}
+
+Future<ProviderContainer> openShoppingListTabWithItems(
+  WidgetTester tester, {
+  required List<String> openNames,
+  required List<String> checkedNames,
+}) async {
+  final container = await openShoppingListTab(tester);
+  final listId = await createShoppingList(tester, container, 'Wocheneinkauf');
+  final itemIds = await tester.runAsync(
+    () => container.read(shoppingItemRepositoryProvider).addItems(listId, [
+      for (final name in [...openNames, ...checkedNames])
+        NewShoppingItem(name: name, category: MarketCategory.miscellaneous),
+    ], language: 'de'),
+  );
+  for (final itemId in itemIds!.skip(openNames.length)) {
+    await tester.runAsync(
+      () => container
+          .read(shoppingItemRepositoryProvider)
+          .setChecked(itemId, checked: true),
+    );
+  }
+  await tester.pumpAndSettle();
+  return container;
+}
+
+Future<void> openShoppingItemEditorFromList(
+  WidgetTester tester,
+  String itemName,
+) async {
+  final translations = AppLocale.de.buildSync().shoppingList;
+  await tester.tap(find.text(itemName));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(translations.item.edit));
+  await tester.pumpAndSettle();
+}
+
+Future<void> openCategorySheetFromEditor(WidgetTester tester) async {
+  await tester.tap(find.byType(SelectField));
+  await tester.pumpAndSettle();
+}
