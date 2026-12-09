@@ -408,5 +408,69 @@ void main() {
       expect(tester.getTopLeft(find.byType(ShoppingEntryField)), before);
       expect(find.text('A0'), findsNothing);
     });
+
+    group('with 1,000 items', () {
+      const itemCount = 1000;
+      const maximumDrags = 80;
+
+      int builtRows(WidgetTester tester) => tester
+          .widgetList(find.byType(ShoppingItemRow, skipOffstage: false))
+          .length;
+
+      testWidgets(
+        'only a bounded number of open rows is built before and after scrolling to the end',
+        (tester) async {
+          final items = [
+            for (var index = 0; index < itemCount; index++)
+              _item(
+                'Artikel $index',
+                category:
+                    MarketCategory.values[index % MarketCategory.values.length],
+              ),
+          ];
+          await pumpView(tester, _Host(items: items));
+          expect(builtRows(tester), lessThan(60));
+
+          final lastItem = find.text(
+            items
+                .lastWhere(
+                  (item) => item.category == MarketCategory.values.last,
+                )
+                .name,
+          );
+          var drags = 0;
+          while (lastItem.evaluate().isEmpty && drags < maximumDrags) {
+            await tester.drag(
+              find.byType(CustomScrollView),
+              const Offset(0, -3000),
+            );
+            await tester.pump();
+            drags++;
+          }
+
+          expect(lastItem, findsOneWidget);
+          expect(builtRows(tester), lessThan(60));
+        },
+      );
+
+      testWidgets(
+        'only a bounded number of checked rows is built with the checked section expanded',
+        (tester) async {
+          await pumpView(
+            tester,
+            _Host(
+              items: [
+                for (var index = 0; index < itemCount; index++)
+                  _itemChangedAt('Artikel $index', index),
+              ],
+            ),
+          );
+
+          expect(find.text('Abgehakt · $itemCount'), findsOneWidget);
+          expect(builtRows(tester), greaterThan(0));
+          expect(builtRows(tester), lessThan(60));
+        },
+      );
+    });
   });
 }

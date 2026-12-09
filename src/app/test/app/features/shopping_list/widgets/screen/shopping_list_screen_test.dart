@@ -121,6 +121,41 @@ void main() {
       },
     );
 
+    testWidgets(
+      'a list filled to 1,000 items builds a bounded number of rows and the header reports the open count',
+      (tester) async {
+        final container = await openShoppingListTab(tester);
+        final listId = await createShoppingList(
+          tester,
+          container,
+          'Wocheneinkauf',
+        );
+
+        await tester.tap(find.byTooltip(shoppingList.menu.tooltip));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text(shoppingList.menu.fillList));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(shoppingList.menu.fillList));
+        await settleShoppingWrite(tester);
+
+        final items = await tester.runAsync(
+          () => container.read(shoppingItemsProvider(listId).future),
+        );
+        final openCount = items!.where((item) => !item.checked).length;
+        expect(items, hasLength(maximumItemsPerList));
+        expect(
+          find.text(shoppingList.openItemCount(n: openCount)),
+          findsOneWidget,
+        );
+        expect(
+          tester
+              .widgetList(find.byType(ShoppingItemRow, skipOffstage: false))
+              .length,
+          allOf(greaterThan(0), lessThan(60)),
+        );
+      },
+    );
+
     testWidgets('editing an item through the item menu saves the new name', (
       tester,
     ) async {
