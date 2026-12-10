@@ -56,7 +56,7 @@ class ShoppingLists extends Table
   }
 
   @override
-  List<String> get customConstraints => const ['PRIMARY KEY(id)'];
+  List<String> get customConstraints => const ['PRIMARY KEY (id)'];
   @override
   bool get dontWriteConstraints => true;
 }
@@ -350,7 +350,7 @@ class ShoppingListItems extends Table
   }
 
   @override
-  List<String> get customConstraints => const ['PRIMARY KEY(id)'];
+  List<String> get customConstraints => const ['PRIMARY KEY (id)'];
   @override
   bool get dontWriteConstraints => true;
 }
@@ -713,7 +713,7 @@ class ShoppingListItemRecipes extends Table
     type: DriftSqlType.string,
     requiredDuringInsert: true,
     $customConstraints:
-        'NOT NULL REFERENCES shopping_list_items(id)ON DELETE CASCADE',
+        'NOT NULL REFERENCES shopping_list_items(id) ON DELETE CASCADE',
   );
   late final GeneratedColumn<String> recipeId = GeneratedColumn<String>(
     'recipe_id',
@@ -786,7 +786,7 @@ class ShoppingListItemRecipes extends Table
 
   @override
   List<String> get customConstraints => const [
-    'PRIMARY KEY(item_id, recipe_id)',
+    'PRIMARY KEY (item_id, recipe_id)',
   ];
   @override
   bool get dontWriteConstraints => true;
@@ -1041,7 +1041,7 @@ class ShoppingCategoryPositions extends Table
   }
 
   @override
-  List<String> get customConstraints => const ['PRIMARY KEY(category)'];
+  List<String> get customConstraints => const ['PRIMARY KEY (category)'];
   @override
   bool get dontWriteConstraints => true;
 }

@@ -679,8 +679,8 @@ class SyncStates extends Table with TableInfo<SyncStates, SyncStatesData> {
 
   @override
   List<String> get customConstraints => const [
-    'PRIMARY KEY(id)',
-    'CHECK(id = 1)',
+    'PRIMARY KEY (id)',
+    'CHECK (id = 1)',
   ];
   @override
   bool get dontWriteConstraints => true;
@@ -1146,7 +1146,7 @@ class SyncScopes extends Table with TableInfo<SyncScopes, SyncScopesData> {
   }
 
   @override
-  List<String> get customConstraints => const ['PRIMARY KEY(scope_id)'];
+  List<String> get customConstraints => const ['PRIMARY KEY (scope_id)'];
   @override
   bool get dontWriteConstraints => true;
 }
@@ -1386,7 +1386,7 @@ class SyncMembers extends Table with TableInfo<SyncMembers, SyncMembersData> {
 
   @override
   List<String> get customConstraints => const [
-    'PRIMARY KEY(scope_id, member_id)',
+    'PRIMARY KEY (scope_id, member_id)',
   ];
   @override
   bool get dontWriteConstraints => true;
@@ -2151,7 +2151,7 @@ class AccountSettings extends Table
   }
 
   @override
-  List<String> get customConstraints => const ['PRIMARY KEY(scope_id)'];
+  List<String> get customConstraints => const ['PRIMARY KEY (scope_id)'];
   @override
   bool get dontWriteConstraints => true;
 }
@@ -2377,8 +2377,8 @@ class AccountSettingsReconciliations extends Table
 
   @override
   List<String> get customConstraints => const [
-    'PRIMARY KEY(id)',
-    'CHECK(id = 1)',
+    'PRIMARY KEY (id)',
+    'CHECK (id = 1)',
   ];
   @override
   bool get dontWriteConstraints => true;
