@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 typedef _CatalogEntry = ({String shownName, String tokenName});
 
 const _foundationsPath = '../app/lib/app/ui_kit/foundations';
-const _catalogPath = 'lib/use_cases/foundations';
+const _catalogPath = 'lib/use_cases/foundations/tokens';
 
 final _constantDeclaration = RegExp(
   r'^\s*static const double (\w+)',
