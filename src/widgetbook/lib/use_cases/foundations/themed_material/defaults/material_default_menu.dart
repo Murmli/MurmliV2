@@ -12,7 +12,7 @@ const _cellWidth = 280.0;
 @widgetbook.UseCase(
   name: 'Menu (Material default)',
   type: AppTheme,
-  path: '[Foundations]',
+  path: '[Foundations]/Material',
 )
 Widget materialDefaultMenu(BuildContext context) {
   final strings = context.t.settings.theme;

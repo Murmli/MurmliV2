@@ -9,7 +9,7 @@ import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 @widgetbook.UseCase(
   name: 'Manual progress',
   type: RevealTransition,
-  path: '[Components]',
+  path: '[Components]/Motion',
 )
 Widget manualProgressRevealTransition(BuildContext context) {
   final animation = AlwaysStoppedAnimation<double>(

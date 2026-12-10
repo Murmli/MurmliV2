@@ -9,7 +9,7 @@ import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 @widgetbook.UseCase(
   name: 'Surfaces and text',
   type: AppColors,
-  path: '[Foundations]',
+  path: '[Foundations]/Tokens',
 )
 Widget surfacesAndTextColors(BuildContext context) {
   final colors = context.colors;

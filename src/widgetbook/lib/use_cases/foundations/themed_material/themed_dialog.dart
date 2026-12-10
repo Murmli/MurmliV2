@@ -5,7 +5,11 @@ import 'package:murmli_widgetbook/support/foundation_page.dart';
 import 'package:murmli_widgetbook/support/group_card.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
-@widgetbook.UseCase(name: 'Dialog', type: AppTheme, path: '[Foundations]')
+@widgetbook.UseCase(
+  name: 'Dialog',
+  type: AppTheme,
+  path: '[Foundations]/Material',
+)
 Widget themedDialog(BuildContext context) {
   final texts = context.t.settings.account.signOutOfflineDialog;
   return FoundationPage(

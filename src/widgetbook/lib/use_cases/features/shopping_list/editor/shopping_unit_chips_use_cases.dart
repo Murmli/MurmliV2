@@ -7,7 +7,7 @@ import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 @widgetbook.UseCase(
   name: 'Default',
   type: ShoppingUnitChips,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Editor',
 )
 Widget defaultShoppingUnitChips(BuildContext context) =>
     const _UnitChipsDemo(initialUnit: MeasurementUnit.gram);
@@ -15,7 +15,7 @@ Widget defaultShoppingUnitChips(BuildContext context) =>
 @widgetbook.UseCase(
   name: 'Extra unit',
   type: ShoppingUnitChips,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Editor',
 )
 Widget extraUnitShoppingUnitChips(BuildContext context) =>
     const _UnitChipsDemo(initialUnit: MeasurementUnit.milliliter);

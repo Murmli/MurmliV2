@@ -8,7 +8,7 @@ import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 @widgetbook.UseCase(
   name: 'Default',
   type: ShoppingCategoryGroupSection,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Sections',
 )
 Widget defaultShoppingCategoryGroupSection(BuildContext context) =>
     CustomScrollView(

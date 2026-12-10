@@ -31,7 +31,7 @@ Widget _menu({
 @widgetbook.UseCase(
   name: 'Default',
   type: ShoppingListMenuView,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Menus',
 )
 Widget defaultShoppingListMenuView(BuildContext context) => _menu(
   listName: sampleListName,
@@ -52,7 +52,7 @@ Widget defaultShoppingListMenuView(BuildContext context) => _menu(
 @widgetbook.UseCase(
   name: 'Nothing to clean up',
   type: ShoppingListMenuView,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Menus',
 )
 Widget nothingToCleanUpShoppingListMenuView(BuildContext context) =>
     _menu(listName: sampleListName, checkedItemCount: 0, totalItemCount: 0);
@@ -60,7 +60,7 @@ Widget nothingToCleanUpShoppingListMenuView(BuildContext context) =>
 @widgetbook.UseCase(
   name: 'With sample items',
   type: ShoppingListMenuView,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Menus',
 )
 Widget withSampleItemsShoppingListMenuView(BuildContext context) => _menu(
   listName: sampleListName,
@@ -72,7 +72,7 @@ Widget withSampleItemsShoppingListMenuView(BuildContext context) => _menu(
 @widgetbook.UseCase(
   name: 'Long name',
   type: ShoppingListMenuView,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Menus',
 )
 Widget longNameShoppingListMenuView(BuildContext context) => _menu(
   listName: context.knobs.string(

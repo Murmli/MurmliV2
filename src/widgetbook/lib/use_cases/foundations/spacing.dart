@@ -18,7 +18,11 @@ const _scale = <({String name, double value})>[
 final _screenMarginCaption =
     '= ${_scale.firstWhere((step) => step.value == AppSpacing.screenMargin).name}';
 
-@widgetbook.UseCase(name: 'Scale', type: AppSpacing, path: '[Foundations]')
+@widgetbook.UseCase(
+  name: 'Scale',
+  type: AppSpacing,
+  path: '[Foundations]/Tokens',
+)
 Widget spacingScale(BuildContext context) => FoundationPage(
   groups: [
     GroupCard(

@@ -5,7 +5,11 @@ import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
-@widgetbook.UseCase(name: 'Default', type: SectionCard, path: '[Components]')
+@widgetbook.UseCase(
+  name: 'Default',
+  type: SectionCard,
+  path: '[Components]/Lists',
+)
 Widget defaultSectionCard(BuildContext context) {
   final translations = context.t.settings.theme;
   return SingleChildScrollView(

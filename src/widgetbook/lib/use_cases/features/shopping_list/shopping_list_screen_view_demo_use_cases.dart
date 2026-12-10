@@ -7,7 +7,7 @@ import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 @widgetbook.UseCase(
   name: 'Empty',
   type: ShoppingListScreenView,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Screen',
 )
 Widget emptyShoppingListDemo(BuildContext context) =>
     const ShoppingListDemo(initialItems: []);
@@ -15,7 +15,7 @@ Widget emptyShoppingListDemo(BuildContext context) =>
 @widgetbook.UseCase(
   name: 'Filled',
   type: ShoppingListScreenView,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Screen',
 )
 Widget filledShoppingListDemo(BuildContext context) =>
     ShoppingListDemo(initialItems: filledSampleItems);
@@ -23,7 +23,7 @@ Widget filledShoppingListDemo(BuildContext context) =>
 @widgetbook.UseCase(
   name: 'All checked',
   type: ShoppingListScreenView,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Screen',
 )
 Widget allCheckedShoppingListDemo(BuildContext context) =>
     ShoppingListDemo(initialItems: allCheckedSampleItems);
@@ -31,7 +31,7 @@ Widget allCheckedShoppingListDemo(BuildContext context) =>
 @widgetbook.UseCase(
   name: 'Checked collapsed',
   type: ShoppingListScreenView,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Screen',
 )
 Widget checkedCollapsedShoppingListDemo(BuildContext context) =>
     ShoppingListDemo(
@@ -42,7 +42,7 @@ Widget checkedCollapsedShoppingListDemo(BuildContext context) =>
 @widgetbook.UseCase(
   name: 'Many items',
   type: ShoppingListScreenView,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Screen',
 )
 Widget manyItemsShoppingListDemo(BuildContext context) =>
     ShoppingListDemo(initialItems: manySampleItems(1000));

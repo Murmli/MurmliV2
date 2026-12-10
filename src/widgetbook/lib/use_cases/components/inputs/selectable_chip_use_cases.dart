@@ -5,7 +5,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:murmli_widgetbook/support/state_cell.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
-@widgetbook.UseCase(name: 'States', type: SelectableChip, path: '[Components]')
+@widgetbook.UseCase(
+  name: 'States',
+  type: SelectableChip,
+  path: '[Components]/Inputs',
+)
 Widget statesSelectableChip(BuildContext context) {
   final shoppingList = context.t.shoppingList;
   return SingleChildScrollView(
@@ -44,7 +48,11 @@ Widget statesSelectableChip(BuildContext context) {
   );
 }
 
-@widgetbook.UseCase(name: 'Group', type: SelectableChip, path: '[Components]')
+@widgetbook.UseCase(
+  name: 'Group',
+  type: SelectableChip,
+  path: '[Components]/Inputs',
+)
 Widget groupSelectableChip(BuildContext context) => const _ChipGroupDemo();
 
 class _ChipGroupDemo extends StatefulWidget {

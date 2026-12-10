@@ -46,7 +46,7 @@ Widget _card(BuildContext context, List<ShoppingItem> items) {
 @widgetbook.UseCase(
   name: 'Open',
   type: ShoppingItemRow,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Items',
 )
 Widget openShoppingItemRow(BuildContext context) {
   final name = context.knobs.string(
@@ -79,7 +79,7 @@ Widget openShoppingItemRow(BuildContext context) {
 @widgetbook.UseCase(
   name: 'With recipe',
   type: ShoppingItemRow,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Items',
 )
 Widget withRecipeShoppingItemRow(BuildContext context) =>
     _card(context, [recipeSampleItem]);
@@ -87,7 +87,7 @@ Widget withRecipeShoppingItemRow(BuildContext context) =>
 @widgetbook.UseCase(
   name: 'Quantity formats',
   type: ShoppingItemRow,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Items',
 )
 Widget quantityFormatsShoppingItemRow(BuildContext context) =>
     _card(context, quantityFormatSamples);
@@ -95,7 +95,7 @@ Widget quantityFormatsShoppingItemRow(BuildContext context) =>
 @widgetbook.UseCase(
   name: 'Long name',
   type: ShoppingItemRow,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Items',
 )
 Widget longNameShoppingItemRow(BuildContext context) {
   final name = context.knobs.string(
@@ -116,7 +116,7 @@ Widget longNameShoppingItemRow(BuildContext context) {
 @widgetbook.UseCase(
   name: 'Checked',
   type: ShoppingItemRow,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Items',
 )
 Widget checkedShoppingItemRow(BuildContext context) =>
     _card(context, [checkedSampleItem]);

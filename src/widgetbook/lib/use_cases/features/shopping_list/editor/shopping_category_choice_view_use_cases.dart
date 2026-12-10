@@ -15,7 +15,7 @@ Widget _choice(MarketCategory selected) => SheetPreview(
 @widgetbook.UseCase(
   name: 'Default',
   type: ShoppingCategoryChoiceView,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Editor',
 )
 Widget defaultShoppingCategoryChoiceView(BuildContext context) =>
     _choice(MarketCategory.dairy);
@@ -23,7 +23,7 @@ Widget defaultShoppingCategoryChoiceView(BuildContext context) =>
 @widgetbook.UseCase(
   name: 'Last selected',
   type: ShoppingCategoryChoiceView,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Editor',
 )
 Widget lastSelectedShoppingCategoryChoiceView(BuildContext context) =>
     _choice(MarketCategory.miscellaneous);

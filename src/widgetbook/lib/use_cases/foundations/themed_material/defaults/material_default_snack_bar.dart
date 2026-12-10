@@ -12,7 +12,7 @@ const _cellWidth = 280.0;
 @widgetbook.UseCase(
   name: 'Snack bar (Material default)',
   type: AppTheme,
-  path: '[Foundations]',
+  path: '[Foundations]/Material',
 )
 Widget materialDefaultSnackBar(BuildContext context) => FoundationPage(
   groups: [

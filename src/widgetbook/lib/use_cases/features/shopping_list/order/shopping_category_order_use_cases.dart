@@ -15,7 +15,7 @@ final _changedOrder = [
 @widgetbook.UseCase(
   name: 'Default order',
   type: ShoppingCategoryOrderView,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Order',
 )
 Widget defaultOrderShoppingCategoryOrderView(BuildContext context) =>
     const _OrderDemo(initialOrder: MarketCategory.values);
@@ -23,7 +23,7 @@ Widget defaultOrderShoppingCategoryOrderView(BuildContext context) =>
 @widgetbook.UseCase(
   name: 'Changed order',
   type: ShoppingCategoryOrderView,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Order',
 )
 Widget changedOrderShoppingCategoryOrderView(BuildContext context) =>
     _OrderDemo(initialOrder: _changedOrder);
@@ -31,7 +31,7 @@ Widget changedOrderShoppingCategoryOrderView(BuildContext context) =>
 @widgetbook.UseCase(
   name: 'Header',
   type: ShoppingCategoryOrderHeader,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Order',
 )
 Widget headerShoppingCategoryOrderHeader(BuildContext context) =>
     Material(child: ShoppingCategoryOrderHeader(onBack: () {}));
@@ -39,7 +39,7 @@ Widget headerShoppingCategoryOrderHeader(BuildContext context) =>
 @widgetbook.UseCase(
   name: 'Default',
   type: ShoppingCategoryOrderRow,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Order',
 )
 Widget defaultShoppingCategoryOrderRow(BuildContext context) => Material(
   child: ShoppingCategoryOrderRow(
@@ -54,7 +54,7 @@ Widget defaultShoppingCategoryOrderRow(BuildContext context) => Material(
 @widgetbook.UseCase(
   name: 'First row',
   type: ShoppingCategoryOrderRow,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Order',
 )
 Widget firstRowShoppingCategoryOrderRow(BuildContext context) => Material(
   child: ShoppingCategoryOrderRow(

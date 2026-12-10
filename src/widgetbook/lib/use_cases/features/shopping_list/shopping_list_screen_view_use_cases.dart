@@ -51,7 +51,7 @@ Widget _screenView(
 @widgetbook.UseCase(
   name: 'Loading',
   type: ShoppingListScreenView,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Screen',
 )
 Widget loadingShoppingListScreenView(BuildContext context) =>
     _screenView(context, lists: null);
@@ -59,7 +59,7 @@ Widget loadingShoppingListScreenView(BuildContext context) =>
 @widgetbook.UseCase(
   name: 'Loading offline',
   type: ShoppingListScreenView,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Screen',
 )
 Widget loadingOfflineShoppingListScreenView(BuildContext context) =>
     _screenView(context, lists: null, isOffline: true);
@@ -67,7 +67,7 @@ Widget loadingOfflineShoppingListScreenView(BuildContext context) =>
 @widgetbook.UseCase(
   name: 'No list',
   type: ShoppingListScreenView,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Screen',
 )
 Widget noListShoppingListScreenView(BuildContext context) =>
     _screenView(context, lists: const []);
@@ -75,7 +75,7 @@ Widget noListShoppingListScreenView(BuildContext context) =>
 @widgetbook.UseCase(
   name: 'Parsing',
   type: ShoppingListScreenView,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Screen',
 )
 Widget parsingShoppingListScreenView(BuildContext context) => _screenView(
   context,

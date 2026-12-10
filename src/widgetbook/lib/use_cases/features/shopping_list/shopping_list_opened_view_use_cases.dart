@@ -11,7 +11,7 @@ import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 @widgetbook.UseCase(
   name: 'Default',
   type: ShoppingListOpenedView,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Screen',
 )
 Widget defaultShoppingListOpenedView(BuildContext context) {
   final state = buildShoppingListScreenState(

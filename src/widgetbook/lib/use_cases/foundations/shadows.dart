@@ -6,7 +6,11 @@ import 'package:murmli_widgetbook/support/group_card.dart';
 import 'package:murmli_widgetbook/support/hex_code.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
-@widgetbook.UseCase(name: 'Shadows', type: AppColors, path: '[Foundations]')
+@widgetbook.UseCase(
+  name: 'Shadows',
+  type: AppColors,
+  path: '[Foundations]/Tokens',
+)
 Widget shadowLevels(BuildContext context) {
   final colors = context.colors;
   return FoundationPage(

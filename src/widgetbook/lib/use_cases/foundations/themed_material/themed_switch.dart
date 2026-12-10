@@ -9,7 +9,11 @@ import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
 const _cellWidth = 280.0;
 
-@widgetbook.UseCase(name: 'Switch', type: AppTheme, path: '[Foundations]')
+@widgetbook.UseCase(
+  name: 'Switch',
+  type: AppTheme,
+  path: '[Foundations]/Material',
+)
 Widget themedSwitch(BuildContext context) {
   final label = context.t.settings.crashReporting.send;
   return FoundationPage(

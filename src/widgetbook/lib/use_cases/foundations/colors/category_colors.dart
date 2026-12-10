@@ -6,7 +6,11 @@ import 'package:murmli_widgetbook/support/foundation_page.dart';
 import 'package:murmli_widgetbook/support/group_card.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
-@widgetbook.UseCase(name: 'Categories', type: AppColors, path: '[Foundations]')
+@widgetbook.UseCase(
+  name: 'Categories',
+  type: AppColors,
+  path: '[Foundations]/Tokens',
+)
 Widget categoryColors(BuildContext context) {
   final colors = context.colors;
   return FoundationPage(

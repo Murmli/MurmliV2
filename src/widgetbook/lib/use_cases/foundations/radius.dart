@@ -20,7 +20,11 @@ const _radii = <({String name, double value})>[
   (name: 'navigationBar', value: AppRadius.navigationBar),
 ];
 
-@widgetbook.UseCase(name: 'Scale', type: AppRadius, path: '[Foundations]')
+@widgetbook.UseCase(
+  name: 'Scale',
+  type: AppRadius,
+  path: '[Foundations]/Tokens',
+)
 Widget radiusScale(BuildContext context) {
   final sortedRadii = [..._radii]
     ..sort((first, second) {

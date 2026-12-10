@@ -41,7 +41,7 @@ const _rows = <({String name, TextStyle style, List<String> roles})>[
 @widgetbook.UseCase(
   name: 'Text styles',
   type: AppTypography,
-  path: '[Foundations]',
+  path: '[Foundations]/Tokens',
 )
 Widget textStyles(BuildContext context) => FoundationPage(
   groups: [

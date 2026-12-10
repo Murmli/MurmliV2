@@ -20,9 +20,18 @@ const widgetBases = {
   'Widget',
 };
 
-const allowedCatalogPaths = {'[Foundations]', '[Components]'};
+const foundationsCatalogPaths = {
+  '[Foundations]/Tokens',
+  '[Foundations]/Material',
+};
 
-final _featureCatalogPath = RegExp(r'^\[Features\]/[A-Z][a-z]*(?: [a-z]+)*$');
+final _componentSourcePath = RegExp(
+  r'^lib/app/ui_kit/components/((?:[^/]+/)*)[^/]+\.dart$',
+);
+
+final _featureViewSourcePath = RegExp(
+  r'^lib/app/features/([^/]+)/views/((?:[^/]+/)*)[^/]+\.dart$',
+);
 
 final _featureViewPath = RegExp(r'^lib/app/features/[a-z_]+/views/');
 
@@ -49,12 +58,50 @@ class _ComponentClass {
   final bool isAbstract;
 }
 
+String? _expectedCatalogPath(String sourcePath) {
+  final component = _componentSourcePath.firstMatch(sourcePath);
+  if (component != null) {
+    return _withFolders('[Components]', component.group(1)!);
+  }
+  final view = _featureViewSourcePath.firstMatch(sourcePath);
+  if (view != null) {
+    return _withFolders(
+      '[Features]/${_catalogSegment(view.group(1)!)}',
+      view.group(2)!,
+    );
+  }
+  return null;
+}
+
+String _withFolders(String root, String folders) => [
+  root,
+  for (final folder in folders.split('/'))
+    if (folder.isNotEmpty) _catalogSegment(folder),
+].join('/');
+
+String _catalogSegment(String folderName) {
+  final spaced = folderName.replaceAll('_', ' ');
+  return spaced[0].toUpperCase() + spaced.substring(1);
+}
+
 List<String> findMissingUseCases({
   required Map<String, String> components,
   required Map<String, String> catalog,
 }) {
   final violations = <String>[];
   final coveredTypes = <String>{};
+  final classesByPath = {
+    for (final entry in components.entries)
+      entry.key.replaceAll(r'\', '/'): _classesOf(
+        stripCommentsAndStrings(entry.value),
+      ),
+  };
+  final expectedPaths = {
+    for (final entry in classesByPath.entries)
+      if (_expectedCatalogPath(entry.key) case final expectedPath?)
+        for (final componentClass in entry.value)
+          componentClass.name: expectedPath,
+  };
   for (final entry in catalog.entries) {
     final path = entry.key.replaceAll(r'\', '/');
     for (final annotation in _useCaseAnnotations(entry.value)) {
@@ -62,15 +109,11 @@ List<String> findMissingUseCases({
       if (type != null) {
         coveredTypes.add(type);
       }
-      violations.addAll(_pathViolations(path, annotation));
+      violations.addAll(
+        _pathViolations(path, annotation, type, expectedPaths[type]),
+      );
     }
   }
-  final classesByPath = {
-    for (final entry in components.entries)
-      entry.key.replaceAll(r'\', '/'): _classesOf(
-        stripCommentsAndStrings(entry.value),
-      ),
-  };
   final widgetNames = _widgetClassNames([
     for (final classes in classesByPath.values) ...classes,
   ]);
@@ -148,23 +191,33 @@ _UseCaseAnnotation _annotationAt(String code, String withStrings, int start) {
   );
 }
 
-List<String> _pathViolations(String file, _UseCaseAnnotation annotation) {
+List<String> _pathViolations(
+  String file,
+  _UseCaseAnnotation annotation,
+  String? type,
+  String? expectedPath,
+) {
   if (!_pathArgument.hasMatch(annotation.code)) {
     return ['$file: @UseCase without path'];
   }
   final value =
       _pathLiteral.firstMatch(annotation.withStrings)?.group(1) ??
       '<not a string literal>';
-  return allowedCatalogPaths.contains(value) ||
-          _featureCatalogPath.hasMatch(value)
+  if (expectedPath != null) {
+    return value == expectedPath
+        ? const []
+        : ['$file: @UseCase path $value for $type is not $expectedPath'];
+  }
+  return foundationsCatalogPaths.contains(value)
       ? const []
       : [
           '$file: @UseCase path $value is not one of '
-              '$allowedCatalogPaths or [Features]/<Feature>',
+              '$foundationsCatalogPaths',
         ];
 }
 
 const _componentFile = 'lib/app/ui_kit/components/badge.dart';
+const _dialogFile = 'lib/app/ui_kit/components/dialogs/notice.dart';
 const _catalogFile =
     '../widgetbook/lib/use_cases/components/badge_use_cases.dart';
 
@@ -296,32 +349,125 @@ const _hiddenClassExamples = [
 const _invalidPathExamples = [
   _Example(
     'a use case without a path',
-    "@UseCase(name: 'Default', type: Badge)",
-  ),
-  _Example(
-    'a use case with a lower case path',
-    "@UseCase(name: 'Default', type: Badge, path: 'components')",
-  ),
-  _Example(
-    'a use case with another bracketed path',
-    "@UseCase(name: 'Default', type: Badge, path: '[Features]')",
-  ),
-  _Example(
-    'a use case with a feature category without a feature',
-    "@UseCase(name: 'Default', type: Badge, path: '[Features]/')",
-  ),
-  _Example(
-    'a use case with a lower case feature',
-    "@UseCase(name: 'Default', type: Badge, path: '[Features]/shopping list')",
-  ),
-  _Example(
-    'a use case with a nested folder under a feature',
-    "@UseCase(name: 'Default', type: Badge, "
-        "path: '[Features]/Shopping list/Rows')",
+    "@UseCase(name: 'Default', type: Notice)",
   ),
   _Example(
     'a use case with a path that is no literal',
-    "@UseCase(name: 'Default', type: Badge, path: componentsPath)",
+    "@UseCase(name: 'Default', type: Notice, path: dialogsPath)",
+  ),
+  _Example(
+    'a use case with the source folder as path',
+    "@UseCase(name: 'Default', type: Notice, path: 'components/dialogs')",
+  ),
+  _Example(
+    'a use case with a lower case folder',
+    "@UseCase(name: 'Default', type: Notice, path: '[Components]/dialogs')",
+  ),
+  _Example(
+    'a use case with an empty path segment',
+    "@UseCase(name: 'Default', type: Notice, path: '[Components]//Dialogs')",
+  ),
+  _Example(
+    'a use case with a trailing slash',
+    "@UseCase(name: 'Default', type: Notice, path: '[Components]/Dialogs/')",
+  ),
+  _Example(
+    'a use case without the folder of its source',
+    "@UseCase(name: 'Default', type: Notice, path: '[Components]')",
+  ),
+  _Example(
+    'a use case in another component folder',
+    "@UseCase(name: 'Default', type: Notice, path: '[Components]/Inputs')",
+  ),
+  _Example(
+    'a use case below the folder of its source',
+    "@UseCase(name: 'Default', type: Notice, "
+        "path: '[Components]/Dialogs/Confirm')",
+  ),
+  _Example(
+    'a use case in a feature for a kit component',
+    "@UseCase(name: 'Default', type: Notice, "
+        "path: '[Features]/Shopping list/Dialogs')",
+  ),
+  _Example(
+    'a use case in the tokens group for a kit component',
+    "@UseCase(name: 'Default', type: Notice, path: '[Foundations]/Tokens')",
+  ),
+];
+
+const _invalidFoundationsExamples = [
+  _Example(
+    'a foundations use case without a group',
+    "@UseCase(name: 'Default', type: AppColors, path: '[Foundations]')",
+  ),
+  _Example(
+    'a foundations use case in an unknown group',
+    "@UseCase(name: 'Default', type: AppColors, path: '[Foundations]/Colors')",
+  ),
+  _Example(
+    'a foundations use case with a lower case group',
+    "@UseCase(name: 'Default', type: AppColors, path: '[Foundations]/tokens')",
+  ),
+  _Example(
+    'a foundations use case below a group',
+    "@UseCase(name: 'Default', type: AppColors, "
+        "path: '[Foundations]/Tokens/Colors')",
+  ),
+  _Example(
+    'a foundations use case in the components category',
+    "@UseCase(name: 'Default', type: AppColors, path: '[Components]')",
+  ),
+];
+
+const _validFoundationsExamples = [
+  _Example(
+    'a token use case',
+    "@UseCase(name: 'Default', type: AppColors, path: '[Foundations]/Tokens')",
+  ),
+  _Example(
+    'a themed material use case',
+    "@UseCase(name: 'Default', type: AppTheme, path: '[Foundations]/Material')",
+  ),
+];
+
+class _Placement {
+  const _Placement(this.description, this.sourceFile, this.path);
+
+  final String description;
+  final String sourceFile;
+  final String path;
+}
+
+const _validPlacements = [
+  _Placement(
+    'a component directly in the components folder',
+    'lib/app/ui_kit/components/notice.dart',
+    '[Components]',
+  ),
+  _Placement(
+    'a component in a components subfolder',
+    _dialogFile,
+    '[Components]/Dialogs',
+  ),
+  _Placement(
+    'a component in a nested components subfolder',
+    'lib/app/ui_kit/components/dialogs/frames/notice.dart',
+    '[Components]/Dialogs/Frames',
+  ),
+  _Placement(
+    'a component in a components subfolder with an underscore',
+    'lib/app/ui_kit/components/date_pickers/notice.dart',
+    '[Components]/Date pickers',
+  ),
+  _Placement(
+    'a view directly in the views folder',
+    'lib/app/features/shopping_list/views/notice.dart',
+    '[Features]/Shopping list',
+  ),
+  _Placement(
+    'a view in a views subfolder',
+    'lib/app/features/shopping_list/views/menus/notice.dart',
+    '[Features]/Shopping list/Menus',
   ),
 ];
 
@@ -333,14 +479,6 @@ const _coveredAnnotations = [
   _Example(
     'an annotation without an alias',
     "@UseCase(name: 'Default', type: Badge, path: '[Components]')",
-  ),
-  _Example(
-    'an annotation for the foundations',
-    "@UseCase(name: 'Default', type: Badge, path: '[Foundations]')",
-  ),
-  _Example(
-    'an annotation for a feature',
-    "@UseCase(name: 'Default', type: Badge, path: '[Features]/Shopping list')",
   ),
   _Example(
     'an annotation with a parenthesis in its name',
@@ -359,8 +497,8 @@ Map<String, String> _catalog(String source) => {_catalogFile: source};
 
 void main() {
   group('use case completeness', () {
-    test('every kit component and feature view has a use case in an '
-        'allowed path', () {
+    test('every kit component and feature view has a use case in the catalog '
+        'path of its source folder', () {
       final kitComponents = readSources(['lib/app/ui_kit/components']);
       final featureViews = onlyFeatureViews(readSources(['lib/app/features']));
       final components = {...kitComponents, ...featureViews};
@@ -498,7 +636,7 @@ void main() {
     for (final example in _invalidPathExamples) {
       test('${example.description} is reported', () {
         final violations = findMissingUseCases(
-          components: _component('class Badge extends StatelessWidget {}'),
+          components: {_dialogFile: 'class Notice extends StatelessWidget {}'},
           catalog: _catalog(example.source),
         );
 
@@ -506,6 +644,72 @@ void main() {
         expect(violations.single, startsWith('$_catalogFile: @UseCase'));
       });
     }
+
+    for (final example in _invalidFoundationsExamples) {
+      test('${example.description} is reported', () {
+        final violations = findMissingUseCases(
+          components: const {},
+          catalog: _catalog(example.source),
+        );
+
+        expect(violations, hasLength(1));
+        expect(violations.single, startsWith('$_catalogFile: @UseCase'));
+      });
+    }
+
+    for (final example in _validFoundationsExamples) {
+      test('${example.description} needs no component', () {
+        final violations = findMissingUseCases(
+          components: const {},
+          catalog: _catalog(example.source),
+        );
+
+        expect(violations, isEmpty);
+      });
+    }
+
+    for (final placement in _validPlacements) {
+      test('${placement.description} sits in its catalog path', () {
+        final violations = findMissingUseCases(
+          components: {
+            placement.sourceFile: 'class Notice extends StatelessWidget {}',
+          },
+          catalog: _catalog(
+            "@UseCase(name: 'Default', type: Notice, path: '${placement.path}')",
+          ),
+        );
+
+        expect(violations, isEmpty);
+      });
+    }
+
+    test('a mismatching path names the path of the source folder', () {
+      final violations = findMissingUseCases(
+        components: {_dialogFile: 'class Notice extends StatelessWidget {}'},
+        catalog: _catalog(
+          "@UseCase(name: 'Default', type: Notice, path: '[Components]')",
+        ),
+      );
+
+      expect(violations, [
+        '$_catalogFile: @UseCase path [Components] for Notice is not '
+            '[Components]/Dialogs',
+      ]);
+    });
+
+    test('a foundations path outside the groups names both groups', () {
+      final violations = findMissingUseCases(
+        components: const {},
+        catalog: _catalog(
+          "@UseCase(name: 'Default', type: AppColors, path: '[Foundations]')",
+        ),
+      );
+
+      expect(violations, [
+        '$_catalogFile: @UseCase path [Foundations] is not one of '
+            '{[Foundations]/Tokens, [Foundations]/Material}',
+      ]);
+    });
 
     test(
       'a widget under a feature views folder without use case is reported',
@@ -538,7 +742,7 @@ void main() {
       final violations = findMissingUseCases(
         components: const {},
         catalog: {
-          '../widgetbook/lib/use_cases/foundations/colors.dart': "@UseCase(name: 'Default', type: AppColors, path: '[Foundations]')",
+          '../widgetbook/lib/use_cases/foundations/colors.dart': "@UseCase(name: 'Default', type: AppColors, path: '[Foundations]/Tokens')",
           _catalogFile: "@UseCase(name: 'Default', type: Badge, path: 'x')",
         },
       );

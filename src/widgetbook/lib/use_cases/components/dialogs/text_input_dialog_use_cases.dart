@@ -38,7 +38,11 @@ Widget _preview(
   ),
 );
 
-@widgetbook.UseCase(name: 'Empty', type: TextInputDialog, path: '[Components]')
+@widgetbook.UseCase(
+  name: 'Empty',
+  type: TextInputDialog,
+  path: '[Components]/Dialogs',
+)
 Widget emptyTextInputDialog(BuildContext context) {
   final dialog = context.t.shoppingList.lists.createDialog;
   return _preview(
@@ -53,7 +57,7 @@ Widget emptyTextInputDialog(BuildContext context) {
 @widgetbook.UseCase(
   name: 'Prefilled',
   type: TextInputDialog,
-  path: '[Components]',
+  path: '[Components]/Dialogs',
 )
 Widget prefilledTextInputDialog(BuildContext context) {
   final dialog = context.t.shoppingList.lists.renameDialog;
@@ -69,7 +73,7 @@ Widget prefilledTextInputDialog(BuildContext context) {
 @widgetbook.UseCase(
   name: 'Max length',
   type: TextInputDialog,
-  path: '[Components]',
+  path: '[Components]/Dialogs',
 )
 Widget maxLengthTextInputDialog(BuildContext context) {
   final dialog = context.t.shoppingList.lists.renameDialog;

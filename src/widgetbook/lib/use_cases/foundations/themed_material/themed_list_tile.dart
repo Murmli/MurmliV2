@@ -9,7 +9,11 @@ import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
 const _cellWidth = 280.0;
 
-@widgetbook.UseCase(name: 'List tile', type: AppTheme, path: '[Foundations]')
+@widgetbook.UseCase(
+  name: 'List tile',
+  type: AppTheme,
+  path: '[Foundations]/Material',
+)
 Widget themedListTile(BuildContext context) {
   final title = Text(context.t.settings.crashReporting.send);
   final subtitle = Text(context.t.settings.crashReporting.description);

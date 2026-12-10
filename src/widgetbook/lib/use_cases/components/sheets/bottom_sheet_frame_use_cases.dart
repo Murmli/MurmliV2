@@ -45,7 +45,7 @@ Widget _rows(BuildContext context) {
 @widgetbook.UseCase(
   name: 'Default',
   type: BottomSheetFrame,
-  path: '[Components]',
+  path: '[Components]/Sheets',
 )
 Widget defaultBottomSheetFrame(BuildContext context) {
   final height = context.knobs.object.dropdown<BottomSheetHeight>(
@@ -66,7 +66,7 @@ Widget defaultBottomSheetFrame(BuildContext context) {
 @widgetbook.UseCase(
   name: 'With header',
   type: BottomSheetFrame,
-  path: '[Components]',
+  path: '[Components]/Sheets',
 )
 Widget withHeaderBottomSheetFrame(BuildContext context) => SheetPreview(
   builder: (sheetContext, close) {
@@ -107,7 +107,7 @@ Widget withHeaderBottomSheetFrame(BuildContext context) => SheetPreview(
 @widgetbook.UseCase(
   name: 'With actions',
   type: BottomSheetFrame,
-  path: '[Components]',
+  path: '[Components]/Sheets',
 )
 Widget withActionsBottomSheetFrame(BuildContext context) {
   final translations = context.t.shoppingList;
@@ -141,7 +141,7 @@ Widget withActionsBottomSheetFrame(BuildContext context) {
 @widgetbook.UseCase(
   name: 'Long content',
   type: BottomSheetFrame,
-  path: '[Components]',
+  path: '[Components]/Sheets',
 )
 Widget longContentBottomSheetFrame(BuildContext context) => SheetPreview(
   builder: (sheetContext, close) => BottomSheetFrame(

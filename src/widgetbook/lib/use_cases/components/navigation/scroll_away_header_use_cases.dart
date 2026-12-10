@@ -14,7 +14,7 @@ const _rowCount = 40;
 @widgetbook.UseCase(
   name: 'Default',
   type: ScrollAwayHeader,
-  path: '[Components]',
+  path: '[Components]/Navigation',
 )
 Widget defaultScrollAwayHeader(BuildContext context) => CustomScrollView(
   slivers: [

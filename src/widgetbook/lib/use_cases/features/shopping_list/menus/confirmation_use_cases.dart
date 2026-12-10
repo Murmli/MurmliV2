@@ -37,7 +37,7 @@ Widget _confirmation({
 @widgetbook.UseCase(
   name: 'Remove checked',
   type: ConfirmationDialog,
-  path: '[Features]/Shopping list',
+  path: '[Components]/Dialogs',
 )
 Widget removeCheckedConfirmation(BuildContext context) {
   final translations = context.t;
@@ -58,7 +58,7 @@ Widget removeCheckedConfirmation(BuildContext context) {
 @widgetbook.UseCase(
   name: 'Remove checked (many)',
   type: ConfirmationDialog,
-  path: '[Features]/Shopping list',
+  path: '[Components]/Dialogs',
 )
 Widget removeCheckedManyConfirmation(BuildContext context) {
   final translations = context.t;
@@ -80,7 +80,7 @@ Widget removeCheckedManyConfirmation(BuildContext context) {
 @widgetbook.UseCase(
   name: 'Clear list',
   type: ConfirmationDialog,
-  path: '[Features]/Shopping list',
+  path: '[Components]/Dialogs',
 )
 Widget clearListConfirmation(BuildContext context) {
   final translations = context.t;
@@ -102,7 +102,7 @@ Widget clearListConfirmation(BuildContext context) {
 @widgetbook.UseCase(
   name: 'Delete list',
   type: ConfirmationDialog,
-  path: '[Features]/Shopping list',
+  path: '[Components]/Dialogs',
 )
 Widget deleteListConfirmation(BuildContext context) {
   final translations = context.t;
@@ -124,7 +124,7 @@ Widget deleteListConfirmation(BuildContext context) {
 @widgetbook.UseCase(
   name: 'Reset order',
   type: ConfirmationDialog,
-  path: '[Features]/Shopping list',
+  path: '[Components]/Dialogs',
 )
 Widget resetOrderConfirmation(BuildContext context) {
   final dialogTranslations = context.t.shoppingList.categoryOrder.resetDialog;

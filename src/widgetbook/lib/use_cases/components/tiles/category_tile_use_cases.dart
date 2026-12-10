@@ -7,7 +7,11 @@ import 'package:murmli_widgetbook/support/state_cell.dart';
 import 'package:widgetbook/widgetbook.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
-@widgetbook.UseCase(name: 'Families', type: CategoryTile, path: '[Components]')
+@widgetbook.UseCase(
+  name: 'Families',
+  type: CategoryTile,
+  path: '[Components]/Tiles',
+)
 Widget familiesCategoryTile(BuildContext context) => SingleChildScrollView(
   padding: const EdgeInsetsDirectional.all(AppSpacing.space24),
   child: Wrap(
@@ -29,7 +33,11 @@ Widget familiesCategoryTile(BuildContext context) => SingleChildScrollView(
   ),
 );
 
-@widgetbook.UseCase(name: 'Sizes', type: CategoryTile, path: '[Components]')
+@widgetbook.UseCase(
+  name: 'Sizes',
+  type: CategoryTile,
+  path: '[Components]/Tiles',
+)
 Widget sizesCategoryTile(BuildContext context) => SingleChildScrollView(
   padding: const EdgeInsetsDirectional.all(AppSpacing.space24),
   child: Wrap(
@@ -49,7 +57,11 @@ Widget sizesCategoryTile(BuildContext context) => SingleChildScrollView(
   ),
 );
 
-@widgetbook.UseCase(name: 'Checked', type: CategoryTile, path: '[Components]')
+@widgetbook.UseCase(
+  name: 'Checked',
+  type: CategoryTile,
+  path: '[Components]/Tiles',
+)
 Widget checkedCategoryTile(BuildContext context) => Center(
   child: _TogglingCategoryTile(
     isChecked: context.knobs.boolean(label: 'Checked'),

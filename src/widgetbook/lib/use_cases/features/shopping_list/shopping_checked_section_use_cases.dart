@@ -36,7 +36,7 @@ class _CheckedSectionDemoState extends State<_CheckedSectionDemo> {
 @widgetbook.UseCase(
   name: 'Expanded',
   type: ShoppingCheckedSection,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Sections',
 )
 Widget expandedShoppingCheckedSection(BuildContext context) =>
     const _CheckedSectionDemo(startsExpanded: true);
@@ -44,7 +44,7 @@ Widget expandedShoppingCheckedSection(BuildContext context) =>
 @widgetbook.UseCase(
   name: 'Collapsed',
   type: ShoppingCheckedSection,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Sections',
 )
 Widget collapsedShoppingCheckedSection(BuildContext context) =>
     const _CheckedSectionDemo(startsExpanded: false);

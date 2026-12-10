@@ -11,7 +11,11 @@ import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
 const _rowCount = 40;
 
-@widgetbook.UseCase(name: 'Default', type: StickySection, path: '[Components]')
+@widgetbook.UseCase(
+  name: 'Default',
+  type: StickySection,
+  path: '[Components]/Sections',
+)
 Widget defaultStickySection(BuildContext context) {
   final isSecondSectionVisible = context.knobs.boolean(
     label: 'Second section visible',

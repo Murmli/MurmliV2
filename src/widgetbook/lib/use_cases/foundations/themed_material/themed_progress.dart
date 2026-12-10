@@ -8,7 +8,11 @@ import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
 const _cellWidth = 280.0;
 
-@widgetbook.UseCase(name: 'Progress', type: AppTheme, path: '[Foundations]')
+@widgetbook.UseCase(
+  name: 'Progress',
+  type: AppTheme,
+  path: '[Foundations]/Material',
+)
 Widget themedProgress(BuildContext context) => FoundationPage(
   groups: [
     GroupCard(

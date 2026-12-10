@@ -6,7 +6,7 @@ import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 @widgetbook.UseCase(
   name: 'Default',
   type: SlideToConfirmDialog,
-  path: '[Components]',
+  path: '[Components]/Dialogs',
 )
 Widget defaultSlideToConfirmDialog(BuildContext context) {
   final dialog = context.t.settings.account.deleteDialog;

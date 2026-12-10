@@ -23,7 +23,7 @@ class WidgetbookApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Widgetbook(
     directories: directories,
-    initialRoute: '/?path=foundations/appcolors/surfaces-and-text',
+    initialRoute: '/?path=foundations/tokens/appcolors/surfaces-and-text',
     appBuilder: (context, child) => MaterialApp(
       debugShowCheckedModeBanner: false,
       home: Material(child: child),

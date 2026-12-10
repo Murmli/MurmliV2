@@ -16,14 +16,18 @@ Widget _label(BuildContext context, {required bool hasDivider}) => Padding(
   ),
 );
 
-@widgetbook.UseCase(name: 'Default', type: SectionLabel, path: '[Components]')
+@widgetbook.UseCase(
+  name: 'Default',
+  type: SectionLabel,
+  path: '[Components]/Lists',
+)
 Widget defaultSectionLabel(BuildContext context) =>
     _label(context, hasDivider: false);
 
 @widgetbook.UseCase(
   name: 'With divider',
   type: SectionLabel,
-  path: '[Components]',
+  path: '[Components]/Lists',
 )
 Widget withDividerSectionLabel(BuildContext context) =>
     _label(context, hasDivider: true);

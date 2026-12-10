@@ -7,7 +7,11 @@ import 'package:murmli_widgetbook/support/foundation_page.dart';
 import 'package:murmli_widgetbook/support/group_card.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
-@widgetbook.UseCase(name: 'Bottom sheet', type: AppTheme, path: '[Foundations]')
+@widgetbook.UseCase(
+  name: 'Bottom sheet',
+  type: AppTheme,
+  path: '[Foundations]/Material',
+)
 Widget themedBottomSheet(BuildContext context) => FoundationPage(
   groups: [
     GroupCard(

@@ -7,7 +7,11 @@ import 'package:murmli_widgetbook/support/group_card.dart';
 import 'package:murmli_widgetbook/support/state_cell.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
-@widgetbook.UseCase(name: 'Chip', type: AppTheme, path: '[Foundations]')
+@widgetbook.UseCase(
+  name: 'Chip',
+  type: AppTheme,
+  path: '[Foundations]/Material',
+)
 Widget themedChip(BuildContext context) => FoundationPage(
   groups: [
     GroupCard(

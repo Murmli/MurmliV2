@@ -5,14 +5,22 @@ import 'package:murmli_widgetbook/support/shopping_list/sample_list_names.dart';
 import 'package:widgetbook/widgetbook.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
-@widgetbook.UseCase(name: 'Success', type: InlineNotice, path: '[Components]')
+@widgetbook.UseCase(
+  name: 'Success',
+  type: InlineNotice,
+  path: '[Components]/Notices',
+)
 Widget successInlineNotice(BuildContext context) => InlineNotice(
   icon: Icons.check_circle_rounded,
   title: context.t.shoppingList.allChecked.title,
   message: context.t.shoppingList.allChecked.hint,
 );
 
-@widgetbook.UseCase(name: 'Info', type: InlineNotice, path: '[Components]')
+@widgetbook.UseCase(
+  name: 'Info',
+  type: InlineNotice,
+  path: '[Components]/Notices',
+)
 Widget infoInlineNotice(BuildContext context) => InlineNotice(
   icon: Icons.info_outline,
   title: context.knobs.string(
@@ -29,7 +37,11 @@ Widget infoInlineNotice(BuildContext context) => InlineNotice(
   isLiveRegion: true,
 );
 
-@widgetbook.UseCase(name: 'Long text', type: InlineNotice, path: '[Components]')
+@widgetbook.UseCase(
+  name: 'Long text',
+  type: InlineNotice,
+  path: '[Components]/Notices',
+)
 Widget longTextInlineNotice(BuildContext context) => InlineNotice(
   icon: Icons.check_circle_rounded,
   title: context.knobs.string(

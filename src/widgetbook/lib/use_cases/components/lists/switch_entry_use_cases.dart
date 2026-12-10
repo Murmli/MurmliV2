@@ -10,7 +10,11 @@ import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
 const _cellWidth = 280.0;
 
-@widgetbook.UseCase(name: 'Default', type: SwitchEntry, path: '[Components]')
+@widgetbook.UseCase(
+  name: 'Default',
+  type: SwitchEntry,
+  path: '[Components]/Lists',
+)
 Widget defaultSwitchEntry(BuildContext context) {
   final translations = context.t.settings.crashReporting;
   return Center(
@@ -31,7 +35,11 @@ Widget defaultSwitchEntry(BuildContext context) {
   );
 }
 
-@widgetbook.UseCase(name: 'States', type: SwitchEntry, path: '[Components]')
+@widgetbook.UseCase(
+  name: 'States',
+  type: SwitchEntry,
+  path: '[Components]/Lists',
+)
 Widget statesSwitchEntry(BuildContext context) {
   final translations = context.t.settings.crashReporting;
   Widget cell(String label, {required bool isOn, bool isEnabled = true}) =>

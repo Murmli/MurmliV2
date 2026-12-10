@@ -87,7 +87,11 @@ Widget _demo(
   );
 }
 
-@widgetbook.UseCase(name: 'Pill', type: LabeledTextField, path: '[Components]')
+@widgetbook.UseCase(
+  name: 'Pill',
+  type: LabeledTextField,
+  path: '[Components]/Inputs',
+)
 Widget pillLabeledTextField(BuildContext context) => _demo(
   context,
   shape: LabeledTextFieldShape.pill,
@@ -97,7 +101,7 @@ Widget pillLabeledTextField(BuildContext context) => _demo(
 @widgetbook.UseCase(
   name: 'Rounded',
   type: LabeledTextField,
-  path: '[Components]',
+  path: '[Components]/Inputs',
 )
 Widget roundedLabeledTextField(BuildContext context) => _demo(
   context,
@@ -105,7 +109,11 @@ Widget roundedLabeledTextField(BuildContext context) => _demo(
   initialLabel: context.t.shoppingList.editor.name,
 );
 
-@widgetbook.UseCase(name: 'Error', type: LabeledTextField, path: '[Components]')
+@widgetbook.UseCase(
+  name: 'Error',
+  type: LabeledTextField,
+  path: '[Components]/Inputs',
+)
 Widget errorLabeledTextField(BuildContext context) => _demo(
   context,
   shape: LabeledTextFieldShape.rounded,
@@ -117,7 +125,7 @@ Widget errorLabeledTextField(BuildContext context) => _demo(
 @widgetbook.UseCase(
   name: 'Max length',
   type: LabeledTextField,
-  path: '[Components]',
+  path: '[Components]/Inputs',
 )
 Widget maxLengthLabeledTextField(BuildContext context) => _demo(
   context,

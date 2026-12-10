@@ -6,7 +6,7 @@ import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 @widgetbook.UseCase(
   name: 'Default',
   type: ShoppingListLoadingView,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Screen',
 )
 Widget defaultShoppingListLoadingView(BuildContext context) =>
     const ShoppingListLoadingView(isOffline: false);
@@ -14,7 +14,7 @@ Widget defaultShoppingListLoadingView(BuildContext context) =>
 @widgetbook.UseCase(
   name: 'Default',
   type: ShoppingListNoListView,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Screen',
 )
 Widget defaultShoppingListNoListView(BuildContext context) =>
     ShoppingListNoListView(onCreateList: () {});

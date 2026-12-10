@@ -14,7 +14,7 @@ Widget _menu(ShoppingItem item) => SheetPreview(
 @widgetbook.UseCase(
   name: 'Default',
   type: ShoppingItemMenuView,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Menus',
 )
 Widget defaultShoppingItemMenuView(BuildContext context) =>
     _menu(openSampleItem);
@@ -22,7 +22,7 @@ Widget defaultShoppingItemMenuView(BuildContext context) =>
 @widgetbook.UseCase(
   name: 'With recipe',
   type: ShoppingItemMenuView,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Menus',
 )
 Widget withRecipeShoppingItemMenuView(BuildContext context) =>
     _menu(recipeSampleItem);
@@ -30,7 +30,7 @@ Widget withRecipeShoppingItemMenuView(BuildContext context) =>
 @widgetbook.UseCase(
   name: 'No quantity',
   type: ShoppingItemMenuView,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Menus',
 )
 Widget noQuantityShoppingItemMenuView(BuildContext context) => _menu(
   sampleShoppingItem(
@@ -43,7 +43,7 @@ Widget noQuantityShoppingItemMenuView(BuildContext context) => _menu(
 @widgetbook.UseCase(
   name: 'Long name',
   type: ShoppingItemMenuView,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Menus',
 )
 Widget longNameShoppingItemMenuView(BuildContext context) {
   final name = context.knobs.string(

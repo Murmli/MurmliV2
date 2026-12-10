@@ -20,10 +20,18 @@ Widget _cardSliverDemo(CardSliverVariant variant) => CustomScrollView(
   ],
 );
 
-@widgetbook.UseCase(name: 'Elevated', type: CardSliver, path: '[Components]')
+@widgetbook.UseCase(
+  name: 'Elevated',
+  type: CardSliver,
+  path: '[Components]/Sections',
+)
 Widget elevatedCardSliver(BuildContext context) =>
     _cardSliverDemo(CardSliverVariant.elevated);
 
-@widgetbook.UseCase(name: 'Tinted', type: CardSliver, path: '[Components]')
+@widgetbook.UseCase(
+  name: 'Tinted',
+  type: CardSliver,
+  path: '[Components]/Sections',
+)
 Widget tintedCardSliver(BuildContext context) =>
     _cardSliverDemo(CardSliverVariant.tinted);

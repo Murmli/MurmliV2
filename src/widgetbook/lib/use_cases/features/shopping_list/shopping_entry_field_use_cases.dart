@@ -28,14 +28,14 @@ Widget _field({
 @widgetbook.UseCase(
   name: 'Empty',
   type: ShoppingEntryField,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Entry',
 )
 Widget emptyShoppingEntryField(BuildContext context) => _field();
 
 @widgetbook.UseCase(
   name: 'Typed',
   type: ShoppingEntryField,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Entry',
 )
 Widget typedShoppingEntryField(BuildContext context) => _field(
   checkedCount: 2,
@@ -49,7 +49,7 @@ Widget typedShoppingEntryField(BuildContext context) => _field(
 @widgetbook.UseCase(
   name: 'Progress',
   type: ShoppingEntryField,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Entry',
 )
 Widget progressShoppingEntryField(BuildContext context) =>
     _field(checkedCount: 2, totalCount: 16);
@@ -57,7 +57,7 @@ Widget progressShoppingEntryField(BuildContext context) =>
 @widgetbook.UseCase(
   name: 'Parsing',
   type: ShoppingEntryField,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Entry',
 )
 Widget parsingShoppingEntryField(BuildContext context) => _field(
   checkedCount: 2,

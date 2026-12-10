@@ -7,7 +7,7 @@ import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 @widgetbook.UseCase(
   name: 'Brand',
   type: ConfirmationDialog,
-  path: '[Components]',
+  path: '[Components]/Dialogs',
 )
 Widget brandConfirmationDialog(BuildContext context) {
   final dialog = context.t.settings.account.signOutOfflineDialog;
@@ -25,7 +25,7 @@ Widget brandConfirmationDialog(BuildContext context) {
 @widgetbook.UseCase(
   name: 'Destructive',
   type: ConfirmationDialog,
-  path: '[Components]',
+  path: '[Components]/Dialogs',
 )
 Widget destructiveConfirmationDialog(BuildContext context) {
   final account = context.t.settings.account;

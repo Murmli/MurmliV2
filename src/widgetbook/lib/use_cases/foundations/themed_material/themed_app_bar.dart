@@ -9,7 +9,11 @@ import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
 const _cellWidth = 280.0;
 
-@widgetbook.UseCase(name: 'App bar', type: AppTheme, path: '[Foundations]')
+@widgetbook.UseCase(
+  name: 'App bar',
+  type: AppTheme,
+  path: '[Foundations]/Material',
+)
 Widget themedAppBar(BuildContext context) => FoundationPage(
   groups: [
     GroupCard(

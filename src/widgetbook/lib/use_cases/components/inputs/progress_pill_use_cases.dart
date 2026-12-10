@@ -24,7 +24,11 @@ Widget _counter(BuildContext context, int checkedCount, int totalCount) =>
       ),
     );
 
-@widgetbook.UseCase(name: 'Progress', type: ProgressPill, path: '[Components]')
+@widgetbook.UseCase(
+  name: 'Progress',
+  type: ProgressPill,
+  path: '[Components]/Inputs',
+)
 Widget progressProgressPill(BuildContext context) {
   final checkedCount = context.knobs.int.slider(
     label: 'Checked',
@@ -41,16 +45,24 @@ Widget progressProgressPill(BuildContext context) {
   return _counter(context, checkedCount, totalCount);
 }
 
-@widgetbook.UseCase(name: 'Empty rim', type: ProgressPill, path: '[Components]')
+@widgetbook.UseCase(
+  name: 'Empty rim',
+  type: ProgressPill,
+  path: '[Components]/Inputs',
+)
 Widget emptyRimProgressPill(BuildContext context) => _counter(context, 0, 5);
 
-@widgetbook.UseCase(name: 'Complete', type: ProgressPill, path: '[Components]')
+@widgetbook.UseCase(
+  name: 'Complete',
+  type: ProgressPill,
+  path: '[Components]/Inputs',
+)
 Widget completeProgressPill(BuildContext context) => _counter(context, 16, 16);
 
 @widgetbook.UseCase(
   name: 'Large text',
   type: ProgressPill,
-  path: '[Components]',
+  path: '[Components]/Inputs',
 )
 Widget largeTextProgressPill(BuildContext context) {
   final textScale = context.knobs.double.slider(
@@ -69,7 +81,7 @@ Widget largeTextProgressPill(BuildContext context) {
 @widgetbook.UseCase(
   name: 'Processing',
   type: ProgressPill,
-  path: '[Components]',
+  path: '[Components]/Inputs',
 )
 Widget processingProgressPill(BuildContext context) => _centered(
   ProgressPill(
