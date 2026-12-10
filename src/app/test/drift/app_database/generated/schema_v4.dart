@@ -56,7 +56,7 @@ class ShoppingLists extends Table
   }
 
   @override
-  List<String> get customConstraints => const ['PRIMARY KEY(id)'];
+  List<String> get customConstraints => const ['PRIMARY KEY (id)'];
   @override
   bool get dontWriteConstraints => true;
 }
@@ -363,7 +363,7 @@ class ShoppingListItems extends Table
   }
 
   @override
-  List<String> get customConstraints => const ['PRIMARY KEY(id)'];
+  List<String> get customConstraints => const ['PRIMARY KEY (id)'];
   @override
   bool get dontWriteConstraints => true;
 }
@@ -753,7 +753,7 @@ class ShoppingListItemRecipes extends Table
     type: DriftSqlType.string,
     requiredDuringInsert: true,
     $customConstraints:
-        'NOT NULL REFERENCES shopping_list_items(id)ON DELETE CASCADE',
+        'NOT NULL REFERENCES shopping_list_items(id) ON DELETE CASCADE',
   );
   late final GeneratedColumn<String> recipeId = GeneratedColumn<String>(
     'recipe_id',
@@ -826,7 +826,7 @@ class ShoppingListItemRecipes extends Table
 
   @override
   List<String> get customConstraints => const [
-    'PRIMARY KEY(item_id, recipe_id)',
+    'PRIMARY KEY (item_id, recipe_id)',
   ];
   @override
   bool get dontWriteConstraints => true;
@@ -1081,7 +1081,7 @@ class ShoppingCategoryOrders extends Table
   }
 
   @override
-  List<String> get customConstraints => const ['PRIMARY KEY(scope_id)'];
+  List<String> get customConstraints => const ['PRIMARY KEY (scope_id)'];
   @override
   bool get dontWriteConstraints => true;
 }
@@ -1904,8 +1904,8 @@ class SyncStates extends Table with TableInfo<SyncStates, SyncStatesData> {
 
   @override
   List<String> get customConstraints => const [
-    'PRIMARY KEY(id)',
-    'CHECK(id = 1)',
+    'PRIMARY KEY (id)',
+    'CHECK (id = 1)',
   ];
   @override
   bool get dontWriteConstraints => true;
@@ -2371,7 +2371,7 @@ class SyncScopes extends Table with TableInfo<SyncScopes, SyncScopesData> {
   }
 
   @override
-  List<String> get customConstraints => const ['PRIMARY KEY(scope_id)'];
+  List<String> get customConstraints => const ['PRIMARY KEY (scope_id)'];
   @override
   bool get dontWriteConstraints => true;
 }
@@ -2611,7 +2611,7 @@ class SyncMembers extends Table with TableInfo<SyncMembers, SyncMembersData> {
 
   @override
   List<String> get customConstraints => const [
-    'PRIMARY KEY(scope_id, member_id)',
+    'PRIMARY KEY (scope_id, member_id)',
   ];
   @override
   bool get dontWriteConstraints => true;
