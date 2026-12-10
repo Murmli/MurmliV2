@@ -6,30 +6,35 @@ import 'package:app/app/core/router/app_router.dart';
 import 'package:app/app/core/router/app_router_provider.dart';
 import 'package:app/app/features/home/home_page.dart';
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
+import 'package:app/app/features/shopping_list/providers/categories/shopping_category_order_provider.dart';
 import 'package:app/app/features/shopping_list/providers/categories/shopping_category_order_repository_provider.dart';
 import 'package:app/app/features/shopping_list/providers/lists/shopping_list_repository_provider.dart';
 import 'package:app/app/features/shopping_list/shopping_category_order_page.dart';
 import 'package:app/app/features/shopping_list/views/order/shopping_category_order_row.dart';
 import 'package:app/i18n/strings.g.dart';
-import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:hooks_riverpod/misc.dart' show Override;
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../../helpers/shopping_list/shopping_list_tab.dart';
 
 void main() {
   final categoryOrder = AppLocale.de.buildSync().shoppingList.categoryOrder;
+  final sortTitle = AppLocale.de.buildSync().shoppingList.menu.sortCategories;
   final reversed = MarketCategory.values.reversed.toList();
 
   Future<ProviderContainer> openSortPage(
     WidgetTester tester, {
     List<MarketCategory>? storedOrder,
+    List<Override> overrides = const [],
+    bool settle = true,
   }) async {
     tester.view
       ..physicalSize = const Size(400, 4000)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final container = await openShoppingListTab(tester);
+    final container = await openShoppingListTab(tester, overrides: overrides);
     if (storedOrder != null) {
       await tester.runAsync(
         () => container
@@ -42,7 +47,13 @@ void main() {
           .read(appRouterProvider)
           .push(const ShoppingCategoryOrderRoute()),
     );
-    await tester.pumpAndSettle();
+    if (settle) {
+      await tester.pumpAndSettle();
+    } else {
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+    }
     return container;
   }
 
@@ -113,6 +124,67 @@ void main() {
 
     testWidgets('the back button returns to the list', (tester) async {
       await openSortPage(tester);
+
+      await tester.tap(find.byTooltip('Zurück'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ShoppingCategoryOrderPage), findsNothing);
+      expect(find.byType(HomePage), findsOneWidget);
+    });
+
+    testWidgets('shows the header with a progress indicator while the order '
+        'is loading', (tester) async {
+      final neverEmitting = StreamController<List<MarketCategory>>();
+      addTearDown(neverEmitting.close);
+
+      await openSortPage(
+        tester,
+        settle: false,
+        overrides: [
+          shoppingCategoryOrderProvider.overrideWith(
+            (ref) => neverEmitting.stream,
+          ),
+        ],
+      );
+
+      expect(find.text(sortTitle), findsOneWidget);
+      expect(find.byTooltip('Zurück'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(ShoppingCategoryOrderRow), findsNothing);
+    });
+
+    testWidgets('shows the header when the order cannot be read', (
+      tester,
+    ) async {
+      await openSortPage(
+        tester,
+        overrides: [
+          shoppingCategoryOrderProvider.overrideWith(
+            (ref) => Stream.error(StateError('unreadable')),
+          ),
+        ],
+      );
+
+      expect(find.text(sortTitle), findsOneWidget);
+      expect(find.byTooltip('Zurück'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(ShoppingCategoryOrderRow), findsNothing);
+    });
+
+    testWidgets('the back button leaves the page while the order is loading', (
+      tester,
+    ) async {
+      final neverEmitting = StreamController<List<MarketCategory>>();
+      addTearDown(neverEmitting.close);
+      await openSortPage(
+        tester,
+        settle: false,
+        overrides: [
+          shoppingCategoryOrderProvider.overrideWith(
+            (ref) => neverEmitting.stream,
+          ),
+        ],
+      );
 
       await tester.tap(find.byTooltip('Zurück'));
       await tester.pumpAndSettle();

@@ -4,6 +4,7 @@ import '../../../../../i18n/strings.g.dart';
 import '../../../../core/identifiers/new_uuid.dart';
 import '../../../../core/localization/effective_language_code_provider.dart';
 import '../../data/items/shopping_item_repository.dart';
+import '../../data/shopping_list_exceptions.dart';
 import '../../models/items/new_shopping_item.dart';
 import '../../models/samples/filler_shopping_items.dart';
 import '../../models/samples/sample_shopping_items.dart';
@@ -30,28 +31,25 @@ class ShoppingSampleItems {
         _write(listId, sampleShoppingItems(translations, recipeId: newUuid())),
   );
 
-  Future<ShoppingWriteResult> fill(
-    String listId,
-    Translations translations,
-  ) async {
-    final existingCount = (await _repository.watchItems(listId).first).length;
-    final room = maxItemsPerList - existingCount;
-    if (room <= 0) {
-      return const ShoppingWriteResult.limitExceeded(
-        ShoppingListLimit.itemsPerList,
-      );
-    }
-    return guardShoppingWrite(
-      () => _write(
-        listId,
-        fillerShoppingItems(
-          translations,
-          startNumber: existingCount + 1,
-          count: room,
-        ),
-      ),
-    );
-  }
+  Future<ShoppingWriteResult> fill(String listId, Translations translations) =>
+      guardShoppingWrite(() async {
+        final existingCount =
+            (await _repository.watchItems(listId).first).length;
+        final room = maxItemsPerList - existingCount;
+        if (room <= 0) {
+          throw const ShoppingListLimitExceededException(
+            ShoppingListLimit.itemsPerList,
+          );
+        }
+        await _write(
+          listId,
+          fillerShoppingItems(
+            translations,
+            startNumber: existingCount + 1,
+            count: room,
+          ),
+        );
+      });
 
   Future<void> _write(
     String listId,

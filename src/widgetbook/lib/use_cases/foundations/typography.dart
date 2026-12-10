@@ -74,7 +74,7 @@ class _TextStyleRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final textTheme = Theme.of(context).textTheme;
+    final textTheme = TextTheme.of(context);
     final fontSize = style.fontSize!;
     final lineHeight = (fontSize * style.height!).round();
     final details = [

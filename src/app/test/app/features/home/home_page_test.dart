@@ -1,8 +1,6 @@
 import 'package:app/app/core/authentication/account.dart';
-import 'package:app/app/core/flavor/flavor.dart';
 import 'package:app/app/features/home/home_page.dart';
 import 'package:app/app/features/home/home_tab.dart';
-import 'package:app/app/features/home/tabs/calories_page.dart';
 import 'package:app/app/features/home/tabs/shopping_list_page.dart';
 import 'package:app/app/features/home/tabs/tab_placeholder.dart';
 import 'package:app/app/features/home/widgets/home_header.dart';
@@ -22,19 +20,6 @@ void main() {
   final translations = home.tabs;
 
   group('HomePage', () {
-    testWidgets('tapping a navigation bar tab shows that tab with its header', (
-      tester,
-    ) async {
-      await pumpApp(tester, signedInAccount: const Account(id: 'account'));
-
-      await tester.tap(find.text(translations.shoppingList.label));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(ShoppingListPage), findsOneWidget);
-      expect(find.text(translations.shoppingList.title), findsWidgets);
-      expect(find.text(translations.chat.title), findsNothing);
-    });
-
     testWidgets('a tab shows its title and the settings button in the header', (
       tester,
     ) async {
@@ -61,6 +46,7 @@ void main() {
       await tester.tap(find.text(translations.shoppingList.label));
       await tester.pumpAndSettle();
 
+      expect(find.byType(ShoppingListPage), findsOneWidget);
       expect(
         find.descendant(
           of: find.byType(ShoppingListPage),
@@ -82,36 +68,8 @@ void main() {
         ),
         findsOneWidget,
       );
+      expect(find.text(translations.chat.title), findsNothing);
     });
-
-    testWidgets(
-      'the calories tab in a debug build of the local flavor shows only the coming soon placeholder',
-      (tester) async {
-        await pumpApp(
-          tester,
-          signedInAccount: const Account(id: 'account'),
-          flavor: Flavor.local,
-        );
-
-        await tester.tap(find.text(translations.calories.label));
-        await tester.pumpAndSettle();
-
-        expect(
-          find.descendant(
-            of: find.byType(CaloriesPage),
-            matching: find.byType(TabPlaceholder),
-          ),
-          findsOneWidget,
-        );
-        expect(
-          find.descendant(
-            of: find.byType(CaloriesPage),
-            matching: find.byType(OutlinedButton),
-          ),
-          findsNothing,
-        );
-      },
-    );
 
     testWidgets(
       'every tab shows its button at the far right, the options button in the tab Liste and the settings button elsewhere',

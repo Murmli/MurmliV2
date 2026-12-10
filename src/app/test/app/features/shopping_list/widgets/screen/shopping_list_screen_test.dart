@@ -1,5 +1,6 @@
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
 import 'package:app/app/features/shopping_list/models/items/new_shopping_item.dart';
+import 'package:app/app/features/shopping_list/models/writing/shopping_limits.dart';
 import 'package:app/app/features/shopping_list/providers/items/shopping_item_repository_provider.dart';
 import 'package:app/app/features/shopping_list/providers/items/shopping_items_provider.dart';
 import 'package:app/app/features/shopping_list/providers/lists/opened_shopping_list_provider.dart';
@@ -113,7 +114,10 @@ void main() {
         await tester.testTextInput.receiveAction(TextInputAction.done);
         await settleShoppingWrite(tester);
 
-        expect(find.text(shoppingList.limits.itemsPerList), findsOneWidget);
+        expect(
+          find.text(shoppingList.limits.itemsPerList(max: maxItemsPerList)),
+          findsOneWidget,
+        );
         final items = await tester.runAsync(
           () => container.read(shoppingItemsProvider(listId).future),
         );
@@ -133,9 +137,12 @@ void main() {
 
         await tester.tap(find.byTooltip(shoppingList.menu.tooltip));
         await tester.pumpAndSettle();
-        await tester.ensureVisible(find.text(shoppingList.menu.fillList));
+        final fillEntry = find.text(
+          shoppingList.menu.fillList(max: maxItemsPerList),
+        );
+        await tester.ensureVisible(fillEntry);
         await tester.pumpAndSettle();
-        await tester.tap(find.text(shoppingList.menu.fillList));
+        await tester.tap(fillEntry);
         await settleShoppingWrite(tester);
 
         final items = await tester.runAsync(

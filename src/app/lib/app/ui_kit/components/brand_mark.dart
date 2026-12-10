@@ -16,19 +16,21 @@ class BrandMark extends StatelessWidget {
     return Row(
       spacing: AppSpacing.space12,
       children: [
-        Container(
-          width: 44,
-          height: 44,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: colors.primary,
-            borderRadius: BorderRadius.circular(AppRadius.brandMark),
-          ),
-          child: Text(
-            initial,
-            style: AppTypography.brand.copyWith(
-              fontWeight: FontWeight.w800,
-              color: colors.onPrimary,
+        ExcludeSemantics(
+          child: Container(
+            width: 44,
+            height: 44,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: colors.primary,
+              borderRadius: BorderRadius.circular(AppRadius.brandMark),
+            ),
+            child: Text(
+              initial,
+              style: AppTypography.brand.copyWith(
+                fontWeight: FontWeight.w800,
+                color: colors.onPrimary,
+              ),
             ),
           ),
         ),

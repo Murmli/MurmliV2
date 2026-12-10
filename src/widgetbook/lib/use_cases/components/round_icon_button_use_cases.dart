@@ -13,8 +13,7 @@ IconData _iconKnob(BuildContext context) => context.knobs.object.dropdown(
   label: 'Icon',
   options: iconChoices.values.toList(),
   initialOption: Icons.settings,
-  labelBuilder: (icon) =>
-      iconChoices.entries.firstWhere((entry) => entry.value == icon).key,
+  labelBuilder: iconChoiceLabel,
 );
 
 @widgetbook.UseCase(
@@ -24,7 +23,7 @@ IconData _iconKnob(BuildContext context) => context.knobs.object.dropdown(
 )
 Widget defaultRoundIconButton(BuildContext context) => Center(
   child: Padding(
-    padding: const EdgeInsets.all(AppSpacing.space24),
+    padding: const EdgeInsetsDirectional.all(AppSpacing.space24),
     child: RoundIconButton(
       icon: _iconKnob(context),
       tooltip: context.t.home.settingsTooltip,
@@ -46,7 +45,7 @@ Widget defaultRoundIconButton(BuildContext context) => Center(
 )
 Widget variantsRoundIconButton(BuildContext context) => Center(
   child: Padding(
-    padding: const EdgeInsets.all(AppSpacing.space24),
+    padding: const EdgeInsetsDirectional.all(AppSpacing.space24),
     child: Wrap(
       spacing: AppSpacing.space16,
       runSpacing: AppSpacing.space16,
@@ -73,7 +72,7 @@ Widget variantsRoundIconButton(BuildContext context) => Center(
 )
 Widget disabledRoundIconButton(BuildContext context) => Center(
   child: Padding(
-    padding: const EdgeInsets.all(AppSpacing.space24),
+    padding: const EdgeInsetsDirectional.all(AppSpacing.space24),
     child: Wrap(
       spacing: AppSpacing.space16,
       runSpacing: AppSpacing.space16,

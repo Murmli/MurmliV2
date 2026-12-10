@@ -50,7 +50,7 @@ Widget tappableTitleScreenHeader(BuildContext context) => Align(
     subtitle: context.t.home.comingSoon,
     subtitleIcon: Icons.people_outline,
     onTitleTap: () {},
-    titleTapHint: context.t.home.tabs.shoppingList.label,
+    titleTapHint: context.t.shoppingList.lists.switchHint,
     trailing: RoundIconButton(
       icon: Icons.settings_outlined,
       tooltip: context.t.home.settingsTooltip,
@@ -77,7 +77,7 @@ Widget longTitleScreenHeader(BuildContext context) => Align(
     ),
     subtitleIcon: Icons.people_outline,
     onTitleTap: () {},
-    titleTapHint: context.t.home.tabs.shoppingList.label,
+    titleTapHint: context.t.shoppingList.lists.switchHint,
     trailing: RoundIconButton(
       icon: Icons.settings_outlined,
       tooltip: context.t.home.settingsTooltip,

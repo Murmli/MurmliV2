@@ -11,6 +11,7 @@ import '../../../ui_kit/components/dialogs/slide_to_confirm_dialog.dart';
 import '../../../ui_kit/components/lists/list_entry.dart';
 import '../../../ui_kit/components/lists/section_card.dart';
 import '../providers/account_actions_provider.dart';
+import 'settings_progress_indicator.dart';
 
 class AccountSection extends ConsumerWidget {
   const AccountSection({super.key});
@@ -26,7 +27,7 @@ class AccountSection extends ConsumerWidget {
           icon: Icons.logout,
           title: translations.signOut,
           trailing: runningAction == AccountAction.signOut
-              ? const _ProgressIndicator()
+              ? const SettingsProgressIndicator()
               : null,
           onTap: runningAction != null
               ? null
@@ -36,7 +37,7 @@ class AccountSection extends ConsumerWidget {
           icon: Icons.delete_outline,
           title: translations.deleteAccount,
           trailing: runningAction == AccountAction.deletion
-              ? const _ProgressIndicator()
+              ? const SettingsProgressIndicator()
               : null,
           onTap: runningAction != null
               ? null
@@ -93,12 +94,4 @@ class AccountSection extends ConsumerWidget {
       await accountActions.delete();
     }
   }
-}
-
-class _ProgressIndicator extends StatelessWidget {
-  const _ProgressIndicator();
-
-  @override
-  Widget build(BuildContext context) =>
-      const SizedBox.square(dimension: 16, child: CircularProgressIndicator());
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:app/app/ui_kit/foundations/app_theme.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
@@ -62,7 +64,7 @@ class _StaticBottomSheetState extends State<_StaticBottomSheet>
   @override
   Widget build(BuildContext context) => BottomSheet(
     animationController: _controller,
-    onClosing: () {},
+    onClosing: () => unawaited(_controller.forward()),
     builder: widget.builder,
   );
 }

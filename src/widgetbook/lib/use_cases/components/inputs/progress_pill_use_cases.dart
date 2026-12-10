@@ -7,7 +7,7 @@ import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
 Widget _centered(Widget pill) => Center(
   child: Padding(
-    padding: const EdgeInsets.all(AppSpacing.space24),
+    padding: const EdgeInsetsDirectional.all(AppSpacing.space24),
     child: pill,
   ),
 );

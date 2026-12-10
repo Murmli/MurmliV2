@@ -10,12 +10,14 @@ class _ImportRule {
     required this.filePattern,
     required this.allowedPackages,
     required this.allowedTargets,
+    this.forbiddenTargets = const [],
   });
 
   final String name;
   final String filePattern;
   final Set<String> allowedPackages;
   final List<String> allowedTargets;
+  final List<String> forbiddenTargets;
 }
 
 class _ForbiddenReach {
@@ -59,6 +61,7 @@ const importRules = [
       r'^lib/i18n/',
       r'^lib/app/features/[^/]+/(?:views|models)/',
     ],
+    forbiddenTargets: [r'^package:flutter/material\.dart$'],
   ),
 ];
 
@@ -74,6 +77,19 @@ const allowedDartLibraries = {
   'typed_data',
   'ui',
 };
+
+final _bannedWidgetbookApiPattern = RegExp(
+  r'\b(Widgetbook\.material|MaterialThemeAddon|DeviceFrameAddon)\b',
+);
+
+List<String> findBannedWidgetbookApis(Map<String, String> sourcesByPath) => [
+  for (final entry in sourcesByPath.entries)
+    if (entry.key.replaceAll(r'\', '/').startsWith('$widgetbookLibrary/'))
+      for (final match in _bannedWidgetbookApiPattern.allMatches(
+        stripCommentsAndStrings(entry.value),
+      ))
+        '${entry.key} uses ${match.group(1)}',
+];
 
 List<String> findImportViolations(Map<String, String> sourcesByPath) {
   final violations = <String>[];
@@ -111,6 +127,11 @@ String? _violationReason(
   RegExpMatch fileMatch,
 ) {
   final resolved = resolveImport(path, target);
+  if (rule.forbiddenTargets.any(
+    (pattern) => RegExp(pattern).hasMatch(resolved),
+  )) {
+    return 'import is forbidden (${rule.name})';
+  }
   if (resolved.startsWith('dart:')) {
     return allowedDartLibraries.contains(resolved.substring('dart:'.length))
         ? null
@@ -299,6 +320,7 @@ final _widgetbookForbiddenExamples = [
   ),
   _Example.importing('dart:io', path: _widgetbookFile),
   _Example.importing('../../../../app/lib/main.dart', path: _widgetbookFile),
+  _Example.importing('package:flutter/material.dart', path: _widgetbookFile),
 ];
 
 final _widgetbookAllowedExamples = [
@@ -315,6 +337,7 @@ final _widgetbookAllowedExamples = [
     path: _widgetbookFile,
   ),
   _Example.importing('package:flutter/services.dart', path: _widgetbookFile),
+  _Example.importing('package:flutter/widgets.dart', path: _widgetbookFile),
   _Example.importing(
     'package:app/app/ui_kit/components/round_icon_button.dart',
     path: _widgetbookFile,
@@ -362,12 +385,47 @@ import 'package:dio/dio.dart';
 """),
 ];
 
+final _bannedApiExamples = [
+  const _Example(
+    'Widgetbook.material',
+    'final book = Widgetbook.material(directories: directories);',
+    path: _widgetbookFile,
+  ),
+  const _Example(
+    'MaterialThemeAddon',
+    'final addon = MaterialThemeAddon(themes: themes);',
+    path: _widgetbookFile,
+  ),
+  const _Example(
+    'DeviceFrameAddon',
+    'final addon = DeviceFrameAddon(devices: devices);',
+    path: _widgetbookFile,
+  ),
+];
+
+final _unbannedApiExamples = [
+  const _Example(
+    'a comment',
+    '// Widgetbook.material and MaterialThemeAddon are banned',
+    path: _widgetbookFile,
+  ),
+  const _Example(
+    'a string literal',
+    "const text = 'DeviceFrameAddon';",
+    path: _widgetbookFile,
+  ),
+];
+
 void main() {
   group('import boundaries', () {
     test('the ui kit, views and the widgetbook import only allowed files', () {
       final sources = readSources(['lib', widgetbookLibrary]);
 
       expect(sources.keys, anyElement(startsWith('lib/app/ui_kit/')));
+      expect(
+        sources.keys,
+        anyElement(matches(r'^lib/app/features/[^/]+/views/')),
+      );
       expect(sources.keys, anyElement(startsWith('$widgetbookLibrary/')));
       expect(findImportViolations(sources), isEmpty);
     });
@@ -406,6 +464,45 @@ void main() {
         expect(violations, isEmpty);
       });
     }
+
+    test('the widgetbook uses none of the banned Material APIs', () {
+      expect(
+        findBannedWidgetbookApis(readSources([widgetbookLibrary])),
+        isEmpty,
+      );
+    });
+
+    for (final example in _bannedApiExamples) {
+      test('a widgetbook file using ${example.description} is reported', () {
+        final findings = findBannedWidgetbookApis({
+          example.path: example.source,
+        });
+
+        expect(findings, hasLength(1));
+        expect(findings.single, contains(example.description));
+      });
+    }
+
+    for (final example in _unbannedApiExamples) {
+      test(
+        'a banned API name inside ${example.description} is not reported',
+        () {
+          final findings = findBannedWidgetbookApis({
+            example.path: example.source,
+          });
+
+          expect(findings, isEmpty);
+        },
+      );
+    }
+
+    test('a ui kit file naming a banned widgetbook API is not scanned', () {
+      final findings = findBannedWidgetbookApis({
+        _componentsFile: 'final addon = DeviceFrameAddon(devices: devices);',
+      });
+
+      expect(findings, isEmpty);
+    });
 
     test('a feature file outside views is not checked', () {
       final violations = findImportViolations({

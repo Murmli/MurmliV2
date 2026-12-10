@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:auto_route/auto_route.dart';
 import 'package:flutter/foundation.dart' show AsyncCallback;
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -72,9 +70,8 @@ Future<AsyncCallback?> _showListMenu(
             confirmShoppingListCleanup(context, ref, list, CleanupScope.all),
       ),
     ),
-    onSortCategories: () => close(() async {
-      unawaited(context.router.push(const ShoppingCategoryOrderRoute()));
-    }),
+    onSortCategories: () =>
+        close(() => context.router.push(const ShoppingCategoryOrderRoute())),
     onRename: () => close(
       _onCurrentList(
         ref,
@@ -152,6 +149,5 @@ Future<void> _writeSampleItems(
   );
 }
 
-Future<void> _openSettings(BuildContext context) async {
-  unawaited(context.router.push(const SettingsRoute()));
-}
+Future<void> _openSettings(BuildContext context) =>
+    context.router.push(const SettingsRoute());

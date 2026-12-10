@@ -75,8 +75,9 @@ class AppDatabase extends _$AppDatabase {
             'UPDATE sync_states SET first_sync_completed = 0',
           );
         }),
-        // Local list data is dropped on purpose; it returns with the full
-        // state after the list is rebuilt.
+        // Local list data is dropped on purpose; from6To7 recreates the
+        // tables and the sync token discarded after the steps brings the
+        // full state back.
         from5To6: (migrator, _) => transaction(() async {
           await migrator.deleteTable('shopping_list_item_recipes');
           await migrator.deleteTable('shopping_list_items');

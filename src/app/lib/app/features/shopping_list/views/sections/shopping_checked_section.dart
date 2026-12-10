@@ -8,8 +8,9 @@ import '../../../../ui_kit/components/sections/sticky_section.dart';
 import '../../../../ui_kit/foundations/app_colors.dart';
 import '../../../../ui_kit/foundations/app_motion.dart';
 import '../../../../ui_kit/foundations/app_spacing.dart';
+import '../../../../ui_kit/foundations/themes/buttons/inline_text_button_theme.dart';
 import '../../models/items/shopping_item.dart';
-import '../items/shopping_item_row.dart';
+import 'shopping_section_rows.dart';
 
 class ShoppingCheckedSection extends HookWidget {
   const ShoppingCheckedSection({
@@ -37,14 +38,11 @@ class ShoppingCheckedSection extends HookWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lastCount = useRef(0);
-    if (items.isNotEmpty) {
-      lastCount.value = items.length;
-    }
+    final count = useLastNonEmptyCount(items.length);
     return StickySection(
       isVisible: items.isNotEmpty,
       header: _Header(
-        count: lastCount.value,
+        count: count,
         isExpanded: isExpanded,
         onToggle: onToggleCheckedSection,
         onClear: onClearChecked,
@@ -55,19 +53,20 @@ class ShoppingCheckedSection extends HookWidget {
           items: isExpanded ? items : const [],
           idOf: (item) => item.id,
           latestItemOf: latestItemOf,
-          itemBuilder: (context, item, index) => ShoppingItemRow(
-            item: item,
-            showDivider: index > 0,
-            onToggleChecked: () => onToggleChecked(item),
-            onOpenMenu: () => onOpenMenu(item),
-            onEdit: () => onEdit(item),
-            onDelete: () => onDelete(item),
+          itemBuilder: shoppingItemRowBuilder(
+            onToggleChecked: onToggleChecked,
+            onOpenMenu: onOpenMenu,
+            onEdit: onEdit,
+            onDelete: onDelete,
           ),
         ),
       ),
     );
   }
 }
+
+const double _labelSpacing = 6;
+const double _chevronSize = 16;
 
 class _Header extends StatelessWidget {
   const _Header({
@@ -106,20 +105,22 @@ class _Header extends StatelessWidget {
               child: InkWell(
                 onTap: onToggle,
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48),
+                  constraints: const BoxConstraints(
+                    minHeight: kMinInteractiveDimension,
+                  ),
                   child: Padding(
                     padding: const EdgeInsetsDirectional.only(
                       start: AppSpacing.space4,
                     ),
                     child: Row(
-                      spacing: 6,
+                      spacing: _labelSpacing,
                       children: [
                         AnimatedRotation(
                           turns: isExpanded ? 0 : collapsedTurns,
                           duration: AppMotion.short(context),
                           child: Icon(
                             Icons.expand_more,
-                            size: 16,
+                            size: _chevronSize,
                             color: colors.inkSecondary,
                           ),
                         ),
@@ -139,13 +140,12 @@ class _Header extends StatelessWidget {
             ),
           ),
         ),
-        TextButton(
-          style: TextButton.styleFrom(
-            minimumSize: const Size(0, 48),
-            padding: const EdgeInsetsDirectional.symmetric(horizontal: 4),
+        TextButtonTheme(
+          data: buildInlineTextButtonTheme(colors),
+          child: TextButton(
+            onPressed: onClear,
+            child: Text(translations.checkedSectionClear),
           ),
-          onPressed: onClear,
-          child: Text(translations.checkedSectionClear),
         ),
       ],
     );

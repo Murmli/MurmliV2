@@ -7,7 +7,7 @@ import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 @widgetbook.UseCase(name: 'Default', type: CountBadge, path: '[Components]')
 Widget defaultCountBadge(BuildContext context) => Center(
   child: Padding(
-    padding: const EdgeInsets.all(AppSpacing.space24),
+    padding: const EdgeInsetsDirectional.all(AppSpacing.space24),
     child: CountBadge(
       count: context.knobs.int.slider(
         label: 'Count',
@@ -22,7 +22,7 @@ Widget defaultCountBadge(BuildContext context) => Center(
 @widgetbook.UseCase(name: 'Digits', type: CountBadge, path: '[Components]')
 Widget digitsCountBadge(BuildContext context) => const Center(
   child: Padding(
-    padding: EdgeInsets.all(AppSpacing.space24),
+    padding: EdgeInsetsDirectional.all(AppSpacing.space24),
     child: Wrap(
       spacing: AppSpacing.space12,
       runSpacing: AppSpacing.space12,

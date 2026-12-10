@@ -173,11 +173,11 @@
       "offline": "Your list appears as soon as you are online."
     },
     "limits": {
-      "itemsPerList": "The list is full (at most 1,000 items).",
-      "itemName": "The name is too long (at most 256 characters).",
-      "quantity": "The quantity is invalid. Enter a number greater than 0 up to 999,999.999 with at most three decimal places.",
-      "listName": "The name is too long (at most 100 characters).",
-      "listsPerAccount": "You already have 42 lists of your own. Delete one to create a new one.",
+      "itemsPerList": "The list is full (at most ${max: decimalPattern} items).",
+      "itemName": "The name is too long (at most ${max: decimalPattern} characters).",
+      "quantity": "The quantity is invalid. Enter a number greater than 0 up to ${max: decimalPattern} with at most three decimal places.",
+      "listName": "The name is too long (at most ${max: decimalPattern} characters).",
+      "listsPerAccount": "You already have ${max: decimalPattern} lists of your own. Delete one to create a new one.",
       "generic": "That did not work."
     },
     "progress": "$checked of $total done",
@@ -277,7 +277,7 @@
       "rename": "Rename",
       "deleteList": "Delete list",
       "addSampleItems": "Add sample items",
-      "fillList": "Fill the list to 1,000 items",
+      "fillList": "Fill the list to ${max: decimalPattern} items",
       "itemCount(plural)": {
         "one": "$n item",
         "other": "$n items"
@@ -331,7 +331,7 @@
       "category": "Category",
       "moreUnits": "More",
       "hint": "Quantity and unit may stay empty.",
-      "invalidQuantity": "Invalid quantity. Use a number above 0, up to 999,999.999, with at most three decimals.",
+      "invalidQuantity": "Invalid quantity. Use a number above 0, up to ${max: decimalPattern}, with at most three decimals.",
       "save": "Save",
       "cancel": "Cancel",
       "categorySheetTitle": "Choose a category"

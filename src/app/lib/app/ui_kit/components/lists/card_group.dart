@@ -36,7 +36,9 @@ class CardGroup extends StatelessWidget {
         borderRadius: borderRadius,
         clipBehavior: Clip.antiAlias,
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: AppSpacing.space8),
+          padding: const EdgeInsetsDirectional.symmetric(
+            vertical: AppSpacing.space8,
+          ),
           child: Column(
             children: [
               for (final (index, child) in children.indexed) ...[

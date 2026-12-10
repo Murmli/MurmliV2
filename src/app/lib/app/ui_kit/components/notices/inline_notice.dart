@@ -46,7 +46,7 @@ class InlineNotice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final textTheme = Theme.of(context).textTheme;
+    final textTheme = TextTheme.of(context);
     final message = this.message;
     Widget notice = DecoratedBox(
       decoration: BoxDecoration(
@@ -55,7 +55,7 @@ class InlineNotice extends StatelessWidget {
         boxShadow: tone.shadows(colors),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.space16),
+        padding: const EdgeInsetsDirectional.all(AppSpacing.space16),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

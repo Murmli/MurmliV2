@@ -15,7 +15,7 @@ Widget defaultSwitchEntry(BuildContext context) {
   final translations = context.t.settings.crashReporting;
   return Center(
     child: Padding(
-      padding: const EdgeInsets.all(AppSpacing.space24),
+      padding: const EdgeInsetsDirectional.all(AppSpacing.space24),
       child: _SwitchEntryCell(
         title: context.knobs.string(
           label: 'Title',

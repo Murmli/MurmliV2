@@ -1,4 +1,5 @@
 import 'package:app/app/ui_kit/components/inputs/progress_pill.dart';
+import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -6,7 +7,8 @@ import '../../../../helpers/pump/pump_component.dart';
 import '../../../../helpers/reduced_motion.dart';
 
 const _label = '2 von 16 erledigt';
-const _maximumPillWidth = 96.0;
+const _maximumLabelWidth = 80.0;
+const _maximumPillWidth = _maximumLabelWidth + 2 * AppSpacing.space8;
 
 ProgressPill _pill({
   int checkedCount = 2,

@@ -15,6 +15,9 @@ const _scale = <({String name, double value})>[
   (name: 'space32', value: AppSpacing.space32),
 ];
 
+final _screenMarginCaption =
+    '= ${_scale.firstWhere((step) => step.value == AppSpacing.screenMargin).name}';
+
 @widgetbook.UseCase(name: 'Scale', type: AppSpacing, path: '[Foundations]')
 Widget spacingScale(BuildContext context) => FoundationPage(
   groups: [
@@ -31,9 +34,9 @@ Widget spacingScale(BuildContext context) => FoundationPage(
             ),
             const SizedBox(height: AppSpacing.space12),
           ],
-          const _SpacingRow(
+          _SpacingRow(
             name: 'screenMargin',
-            caption: '= space20',
+            caption: _screenMarginCaption,
             barWidth: AppSpacing.screenMargin,
           ),
         ],
@@ -56,7 +59,7 @@ class _SpacingRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final textTheme = Theme.of(context).textTheme;
+    final textTheme = TextTheme.of(context);
     return MergeSemantics(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

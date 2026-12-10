@@ -5,7 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../foundations/app_motion.dart';
 import '../../foundations/app_spacing.dart';
 import '../../foundations/app_typography.dart';
-import '../dialogs/dialog_frame.dart';
+import '../../foundations/themes/buttons/compact_filled_button_theme.dart';
+import '../../foundations/themes/buttons/compact_outlined_button_theme.dart';
 import 'overlay_route_settings.dart';
 
 enum BottomSheetHeight {
@@ -109,9 +110,9 @@ class BottomSheetFrame extends StatelessWidget {
                         top: AppSpacing.space20,
                       ),
                       child: FilledButtonTheme(
-                        data: actionFilledButtonTheme(context),
+                        data: buildCompactFilledButtonTheme(context),
                         child: OutlinedButtonTheme(
-                          data: actionOutlinedButtonTheme(context),
+                          data: buildCompactOutlinedButtonTheme(context),
                           child: actions,
                         ),
                       ),

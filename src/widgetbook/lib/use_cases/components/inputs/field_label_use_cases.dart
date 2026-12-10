@@ -1,3 +1,4 @@
+import 'package:app/app/features/shopping_list/models/writing/shopping_limits.dart';
 import 'package:app/app/ui_kit/components/inputs/field_label.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:app/i18n/strings.g.dart';
@@ -21,5 +22,7 @@ Widget defaultFieldLabel(BuildContext context) =>
     _demo(context, initialLabel: context.t.shoppingList.editor.name);
 
 @widgetbook.UseCase(name: 'Long label', type: FieldLabel, path: '[Components]')
-Widget longLabelFieldLabel(BuildContext context) =>
-    _demo(context, initialLabel: context.t.shoppingList.editor.invalidQuantity);
+Widget longLabelFieldLabel(BuildContext context) => _demo(
+  context,
+  initialLabel: context.t.shoppingList.editor.invalidQuantity(max: maxQuantity),
+);

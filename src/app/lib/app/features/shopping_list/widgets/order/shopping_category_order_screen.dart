@@ -7,10 +7,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../i18n/strings.g.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/router/app_router_provider.dart';
+import '../../../../ui_kit/foundations/app_colors.dart';
 import '../../models/writing/shopping_write_result.dart';
 import '../../providers/categories/shopping_category_order_actions_provider.dart';
 import '../../providers/categories/shopping_category_order_provider.dart';
 import '../../providers/lists/opened_shopping_list_provider.dart';
+import '../../views/order/shopping_category_order_header.dart';
 import '../../views/order/shopping_category_order_view.dart';
 import '../feedback/show_shopping_write_result.dart';
 
@@ -27,9 +29,23 @@ class ShoppingCategoryOrderScreen extends ConsumerWidget {
         ref.read(appRouterProvider).popUntilRouteWithName(HomeRoute.name);
       }
     });
-    final order = ref.watch(shoppingCategoryOrderProvider).value;
+    void leave() => unawaited(context.router.maybePop());
+    final orderState = ref.watch(shoppingCategoryOrderProvider);
+    final order = orderState.value;
     if (order == null) {
-      return const Scaffold();
+      return Scaffold(
+        backgroundColor: context.colors.background,
+        body: Column(
+          children: [
+            ShoppingCategoryOrderHeader(onBack: leave),
+            Expanded(
+              child: orderState.isLoading
+                  ? const Center(child: CircularProgressIndicator())
+                  : const SizedBox.shrink(),
+            ),
+          ],
+        ),
+      );
     }
     final messenger = ScaffoldMessenger.of(context);
     final translations = context.t;
@@ -45,7 +61,7 @@ class ShoppingCategoryOrderScreen extends ConsumerWidget {
       order: order,
       onOrderChanged: (categories) => report(actions.change(categories)),
       onResetOrder: () => report(actions.reset()),
-      onBack: () => unawaited(context.router.maybePop()),
+      onBack: leave,
     );
   }
 }

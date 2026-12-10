@@ -22,7 +22,7 @@ class GroupCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: Theme.of(context).textTheme.titleMedium),
+            Text(title, style: TextTheme.of(context).titleMedium),
             const SizedBox(height: AppSpacing.space12),
             child,
           ],

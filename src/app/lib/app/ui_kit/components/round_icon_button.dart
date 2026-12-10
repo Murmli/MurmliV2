@@ -58,10 +58,13 @@ class RoundIconButton extends StatelessWidget {
       child: DecoratedBox(
         decoration: ShapeDecoration(
           shape: const CircleBorder(),
-          color: fill,
           shadows: shadows,
         ),
         child: IconButton(
+          style: IconButton.styleFrom(
+            backgroundColor: fill,
+            disabledBackgroundColor: fill,
+          ),
           tooltip: tooltip,
           constraints: BoxConstraints.tight(Size.square(variant.diameter)),
           iconSize: variant.iconSize,

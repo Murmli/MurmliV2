@@ -1,3 +1,4 @@
+import 'package:app/app/features/shopping_list/models/writing/shopping_limits.dart';
 import 'package:app/app/ui_kit/components/inputs/labeled_text_field.dart';
 import 'package:app/app/ui_kit/foundations/app_colors.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
@@ -56,7 +57,7 @@ class _FieldDemoState extends State<_FieldDemo> {
             ),
             if (widget.hasError)
               Text(
-                context.t.shoppingList.editor.invalidQuantity,
+                context.t.shoppingList.editor.invalidQuantity(max: maxQuantity),
                 style: TextTheme.of(context).labelLarge
                     ?.copyWith(color: context.colors.categoryRed),
               ),

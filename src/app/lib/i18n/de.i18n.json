@@ -173,11 +173,11 @@
       "offline": "Sobald du online bist, erscheint deine Liste."
     },
     "limits": {
-      "itemsPerList": "Die Liste ist voll (höchstens 1.000 Artikel).",
-      "itemName": "Der Name ist zu lang (höchstens 256 Zeichen).",
-      "quantity": "Die Menge ist ungültig. Gib eine Zahl größer als 0 bis 999.999,999 mit höchstens drei Nachkommastellen ein.",
-      "listName": "Der Name ist zu lang (höchstens 100 Zeichen).",
-      "listsPerAccount": "Du hast schon 42 eigene Listen. Lösche eine, um eine neue anzulegen.",
+      "itemsPerList": "Die Liste ist voll (höchstens ${max: decimalPattern} Artikel).",
+      "itemName": "Der Name ist zu lang (höchstens ${max: decimalPattern} Zeichen).",
+      "quantity": "Die Menge ist ungültig. Gib eine Zahl größer als 0 bis ${max: decimalPattern} mit höchstens drei Nachkommastellen ein.",
+      "listName": "Der Name ist zu lang (höchstens ${max: decimalPattern} Zeichen).",
+      "listsPerAccount": "Du hast schon ${max: decimalPattern} eigene Listen. Lösche eine, um eine neue anzulegen.",
       "generic": "Das hat nicht geklappt."
     },
     "progress": "$checked von $total erledigt",
@@ -277,7 +277,7 @@
       "rename": "Umbenennen",
       "deleteList": "Liste löschen",
       "addSampleItems": "Beispielartikel hinzufügen",
-      "fillList": "Liste auf 1.000 Artikel auffüllen",
+      "fillList": "Liste auf ${max: decimalPattern} Artikel auffüllen",
       "itemCount(plural)": {
         "one": "$n Artikel",
         "other": "$n Artikel"
@@ -331,7 +331,7 @@
       "category": "Kategorie",
       "moreUnits": "Mehr",
       "hint": "Menge und Einheit dürfen leer bleiben.",
-      "invalidQuantity": "Menge ungültig. Erlaubt ist eine Zahl über 0 bis 999.999,999 mit höchstens drei Nachkommastellen.",
+      "invalidQuantity": "Menge ungültig. Erlaubt ist eine Zahl über 0 bis ${max: decimalPattern} mit höchstens drei Nachkommastellen.",
       "save": "Speichern",
       "cancel": "Abbrechen",
       "categorySheetTitle": "Kategorie wählen"
