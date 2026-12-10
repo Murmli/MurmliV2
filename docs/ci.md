@@ -56,3 +56,4 @@ Lasttests laufen nie in der CI ([#137](https://github.com/Murmli/MurmliV2/issues
 | Backend-Job mit `timeout-minutes: 20` | Die Tests des Abgleichs mit gleichzeitigen Anfragen können bei einem Fehler hängen; ohne Timeout liefe der Job bis zum Standard von 6 Stunden. |
 | Widgetbook-Jobs mit `timeout-minutes` 20 (`Web`) und 10 (`Pages`) | Ein hängender Build oder Deploy liefe sonst bis zum Standard von 6 Stunden und hielte die feste Gruppe `pages` besetzt. |
 | Lasttests nie in der CI | Ein Lauf dauert lange, und auf geteilten Runnern entstünden keine vergleichbaren Werte; Messwerte gehören ohnehin ins BackOffice ([sync.md](sync.md#lasttests)). |
+| Gepatchte transitive Pakete im Backend per direkter `PackageReference` statt `CentralPackageTransitivePinningEnabled` | Transitive Pinning pinnte jede Version aus `Directory.Packages.props` in allen Projekten, nicht nur das betroffene Paket. |
