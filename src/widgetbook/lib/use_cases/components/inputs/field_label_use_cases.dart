@@ -17,11 +17,19 @@ Widget _demo(BuildContext context, {required String initialLabel}) => Padding(
   ),
 );
 
-@widgetbook.UseCase(name: 'Default', type: FieldLabel, path: '[Components]')
+@widgetbook.UseCase(
+  name: 'Default',
+  type: FieldLabel,
+  path: '[Components]/Inputs',
+)
 Widget defaultFieldLabel(BuildContext context) =>
     _demo(context, initialLabel: context.t.shoppingList.editor.name);
 
-@widgetbook.UseCase(name: 'Long label', type: FieldLabel, path: '[Components]')
+@widgetbook.UseCase(
+  name: 'Long label',
+  type: FieldLabel,
+  path: '[Components]/Inputs',
+)
 Widget longLabelFieldLabel(BuildContext context) => _demo(
   context,
   initialLabel: context.t.shoppingList.editor.invalidQuantity(max: maxQuantity),

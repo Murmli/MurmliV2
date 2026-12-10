@@ -34,7 +34,7 @@ List<FloatingNavigationItem> _items(BuildContext context) {
 @widgetbook.UseCase(
   name: 'Default',
   type: FloatingNavigationBar,
-  path: '[Components]',
+  path: '[Components]/Navigation',
 )
 Widget defaultFloatingNavigationBar(BuildContext context) {
   final items = _items(context);
@@ -56,7 +56,7 @@ Widget defaultFloatingNavigationBar(BuildContext context) {
 @widgetbook.UseCase(
   name: 'Prominent selected',
   type: FloatingNavigationBar,
-  path: '[Components]',
+  path: '[Components]/Navigation',
 )
 Widget prominentSelectedFloatingNavigationBar(BuildContext context) => Align(
   alignment: AlignmentDirectional.bottomCenter,

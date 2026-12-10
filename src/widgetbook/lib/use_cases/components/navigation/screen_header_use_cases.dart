@@ -12,7 +12,11 @@ Widget _settingsButton(BuildContext context) => IconButton(
   onPressed: () {},
 );
 
-@widgetbook.UseCase(name: 'Default', type: ScreenHeader, path: '[Components]')
+@widgetbook.UseCase(
+  name: 'Default',
+  type: ScreenHeader,
+  path: '[Components]/Navigation',
+)
 Widget defaultScreenHeader(BuildContext context) => Align(
   alignment: AlignmentDirectional.topCenter,
   child: ScreenHeader(
@@ -27,7 +31,7 @@ Widget defaultScreenHeader(BuildContext context) => Align(
 @widgetbook.UseCase(
   name: 'With subtitle',
   type: ScreenHeader,
-  path: '[Components]',
+  path: '[Components]/Navigation',
 )
 Widget withSubtitleScreenHeader(BuildContext context) => Align(
   alignment: AlignmentDirectional.topCenter,
@@ -41,7 +45,7 @@ Widget withSubtitleScreenHeader(BuildContext context) => Align(
 @widgetbook.UseCase(
   name: 'Tappable title',
   type: ScreenHeader,
-  path: '[Components]',
+  path: '[Components]/Navigation',
 )
 Widget tappableTitleScreenHeader(BuildContext context) => Align(
   alignment: AlignmentDirectional.topCenter,
@@ -62,7 +66,7 @@ Widget tappableTitleScreenHeader(BuildContext context) => Align(
 @widgetbook.UseCase(
   name: 'Long title',
   type: ScreenHeader,
-  path: '[Components]',
+  path: '[Components]/Navigation',
 )
 Widget longTitleScreenHeader(BuildContext context) => Align(
   alignment: AlignmentDirectional.topCenter,

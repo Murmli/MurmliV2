@@ -18,7 +18,7 @@ Widget _editor(ShoppingItem item) => SheetPreview(
 @widgetbook.UseCase(
   name: 'Default',
   type: ShoppingItemEditorView,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Editor',
 )
 Widget defaultShoppingItemEditorView(BuildContext context) =>
     _editor(openSampleItem);
@@ -26,7 +26,7 @@ Widget defaultShoppingItemEditorView(BuildContext context) =>
 @widgetbook.UseCase(
   name: 'Unit without quantity',
   type: ShoppingItemEditorView,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Editor',
 )
 Widget unitWithoutQuantityShoppingItemEditorView(BuildContext context) =>
     _editor(
@@ -41,7 +41,7 @@ Widget unitWithoutQuantityShoppingItemEditorView(BuildContext context) =>
 @widgetbook.UseCase(
   name: 'Invalid quantity',
   type: ShoppingItemEditorView,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Editor',
 )
 Widget invalidQuantityShoppingItemEditorView(BuildContext context) => _editor(
   sampleShoppingItem(
@@ -56,7 +56,7 @@ Widget invalidQuantityShoppingItemEditorView(BuildContext context) => _editor(
 @widgetbook.UseCase(
   name: 'Unknown unit',
   type: ShoppingItemEditorView,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Editor',
 )
 Widget unknownUnitShoppingItemEditorView(BuildContext context) => _editor(
   sampleShoppingItem(
@@ -71,7 +71,7 @@ Widget unknownUnitShoppingItemEditorView(BuildContext context) => _editor(
 @widgetbook.UseCase(
   name: 'Empty name',
   type: ShoppingItemEditorView,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Editor',
 )
 Widget emptyNameShoppingItemEditorView(BuildContext context) => _editor(
   sampleShoppingItem(

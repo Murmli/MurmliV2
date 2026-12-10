@@ -6,7 +6,11 @@ import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
 const _exampleTraceId = '4bf92f3577b34da6a3ce929d0e0e4736';
 
-@widgetbook.UseCase(name: 'Brand', type: DialogFrame, path: '[Components]')
+@widgetbook.UseCase(
+  name: 'Brand',
+  type: DialogFrame,
+  path: '[Components]/Dialogs',
+)
 Widget brandDialogFrame(BuildContext context) {
   final dialog = context.t.settings.account.signOutOfflineDialog;
   return DialogFrame(
@@ -22,7 +26,7 @@ Widget brandDialogFrame(BuildContext context) {
 @widgetbook.UseCase(
   name: 'Destructive',
   type: DialogFrame,
-  path: '[Components]',
+  path: '[Components]/Dialogs',
 )
 Widget destructiveDialogFrame(BuildContext context) {
   final dialog = context.t.settings.account.deleteDialog;
@@ -40,7 +44,11 @@ Widget destructiveDialogFrame(BuildContext context) {
   );
 }
 
-@widgetbook.UseCase(name: 'Long text', type: DialogFrame, path: '[Components]')
+@widgetbook.UseCase(
+  name: 'Long text',
+  type: DialogFrame,
+  path: '[Components]/Dialogs',
+)
 Widget longTextDialogFrame(BuildContext context) {
   final dialog = context.t.settings.account.appleDisconnectDialog;
   return DialogFrame(
@@ -57,7 +65,7 @@ Widget longTextDialogFrame(BuildContext context) {
 @widgetbook.UseCase(
   name: 'With content',
   type: DialogFrame,
-  path: '[Components]',
+  path: '[Components]/Dialogs',
 )
 Widget withContentDialogFrame(BuildContext context) {
   final dialog = context.t.apiError;
@@ -76,7 +84,7 @@ Widget withContentDialogFrame(BuildContext context) {
 @widgetbook.UseCase(
   name: 'Without icon',
   type: DialogFrame,
-  path: '[Components]',
+  path: '[Components]/Dialogs',
 )
 Widget withoutIconDialogFrame(BuildContext context) {
   final account = context.t.settings.account;

@@ -53,10 +53,18 @@ Widget _pill(BuildContext context, {bool isProcessing = false}) {
   );
 }
 
-@widgetbook.UseCase(name: 'Empty', type: PillInputField, path: '[Components]')
+@widgetbook.UseCase(
+  name: 'Empty',
+  type: PillInputField,
+  path: '[Components]/Inputs',
+)
 Widget emptyPillInputField(BuildContext context) => _field(context);
 
-@widgetbook.UseCase(name: 'Typed', type: PillInputField, path: '[Components]')
+@widgetbook.UseCase(
+  name: 'Typed',
+  type: PillInputField,
+  path: '[Components]/Inputs',
+)
 Widget typedPillInputField(BuildContext context) => _field(
   context,
   initialText: context.knobs.string(
@@ -68,7 +76,7 @@ Widget typedPillInputField(BuildContext context) => _field(
 @widgetbook.UseCase(
   name: 'With progress pill',
   type: PillInputField,
-  path: '[Components]',
+  path: '[Components]/Inputs',
 )
 Widget withProgressPillPillInputField(BuildContext context) =>
     _field(context, accessory: _pill(context));
@@ -76,7 +84,7 @@ Widget withProgressPillPillInputField(BuildContext context) =>
 @widgetbook.UseCase(
   name: 'Processing',
   type: PillInputField,
-  path: '[Components]',
+  path: '[Components]/Inputs',
 )
 Widget processingPillInputField(BuildContext context) => _field(
   context,
@@ -87,7 +95,7 @@ Widget processingPillInputField(BuildContext context) => _field(
 @widgetbook.UseCase(
   name: 'Long text',
   type: PillInputField,
-  path: '[Components]',
+  path: '[Components]/Inputs',
 )
 Widget longTextPillInputField(BuildContext context) =>
     _field(context, initialText: _longText.substring(0, 256), maxLength: 256);

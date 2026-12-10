@@ -19,7 +19,11 @@ import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
 const _cellWidth = 280.0;
 
-@widgetbook.UseCase(name: 'Default', type: ListEntry, path: '[Components]')
+@widgetbook.UseCase(
+  name: 'Default',
+  type: ListEntry,
+  path: '[Components]/Lists',
+)
 Widget defaultListEntry(BuildContext context) => Center(
   child: Padding(
     padding: const EdgeInsetsDirectional.all(AppSpacing.space24),
@@ -55,12 +59,16 @@ Widget defaultListEntry(BuildContext context) => Center(
 @widgetbook.UseCase(
   name: 'Standard states',
   type: ListEntry,
-  path: '[Components]',
+  path: '[Components]/Lists',
 )
 Widget standardStatesListEntry(BuildContext context) =>
     _statesPage(context, ListEntryVariant.standard);
 
-@widgetbook.UseCase(name: 'Menu states', type: ListEntry, path: '[Components]')
+@widgetbook.UseCase(
+  name: 'Menu states',
+  type: ListEntry,
+  path: '[Components]/Lists',
+)
 Widget menuStatesListEntry(BuildContext context) =>
     _statesPage(context, ListEntryVariant.menu);
 

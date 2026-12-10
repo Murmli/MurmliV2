@@ -15,7 +15,7 @@ Widget _section(ShoppingDebugMenuSection section) => SheetPreview(
 @widgetbook.UseCase(
   name: 'Enabled',
   type: ShoppingDebugMenuSection,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Menus',
 )
 Widget enabledShoppingDebugMenuSection(BuildContext context) => _section(
   ShoppingDebugMenuSection(onAddSampleItems: () {}, onFillList: () {}),
@@ -24,7 +24,7 @@ Widget enabledShoppingDebugMenuSection(BuildContext context) => _section(
 @widgetbook.UseCase(
   name: 'Disabled',
   type: ShoppingDebugMenuSection,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Menus',
 )
 Widget disabledShoppingDebugMenuSection(BuildContext context) =>
     _section(const ShoppingDebugMenuSection());

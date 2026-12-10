@@ -9,13 +9,17 @@ import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
-@widgetbook.UseCase(name: 'Default', type: SwipeToDelete, path: '[Components]')
+@widgetbook.UseCase(
+  name: 'Default',
+  type: SwipeToDelete,
+  path: '[Components]/Lists',
+)
 Widget defaultSwipeToDelete(BuildContext context) => const _SwipeDemo();
 
 @widgetbook.UseCase(
   name: 'Right to left',
   type: SwipeToDelete,
-  path: '[Components]',
+  path: '[Components]/Lists',
 )
 Widget rightToLeftSwipeToDelete(BuildContext context) =>
     const Directionality(textDirection: TextDirection.rtl, child: _SwipeDemo());

@@ -30,14 +30,22 @@ Widget _demo(
   ),
 );
 
-@widgetbook.UseCase(name: 'Default', type: SelectField, path: '[Components]')
+@widgetbook.UseCase(
+  name: 'Default',
+  type: SelectField,
+  path: '[Components]/Inputs',
+)
 Widget defaultSelectField(BuildContext context) => _demo(
   context,
   category: MarketCategory.vegetables,
   value: marketCategoryLabel(context.t, MarketCategory.vegetables),
 );
 
-@widgetbook.UseCase(name: 'Long value', type: SelectField, path: '[Components]')
+@widgetbook.UseCase(
+  name: 'Long value',
+  type: SelectField,
+  path: '[Components]/Inputs',
+)
 Widget longValueSelectField(BuildContext context) => _demo(
   context,
   category: MarketCategory.grainsAndPasta,

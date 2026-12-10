@@ -8,7 +8,7 @@ import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 @widgetbook.UseCase(
   name: 'Lists',
   type: ShoppingListSwitcherView,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Lists',
 )
 Widget listsShoppingListSwitcherView(BuildContext context) =>
     ListSwitcherDemo(initialChoices: sampleListChoices(fiveSampleLists()));
@@ -16,7 +16,7 @@ Widget listsShoppingListSwitcherView(BuildContext context) =>
 @widgetbook.UseCase(
   name: 'Vanished list',
   type: ShoppingListSwitcherView,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Lists',
 )
 Widget vanishedListShoppingListSwitcherView(BuildContext context) =>
     ListSwitcherDemo(
@@ -30,7 +30,7 @@ Widget vanishedListShoppingListSwitcherView(BuildContext context) =>
 @widgetbook.UseCase(
   name: 'Limit reached',
   type: ShoppingListSwitcherView,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Lists',
 )
 Widget limitReachedShoppingListSwitcherView(BuildContext context) =>
     ListSwitcherDemo(initialChoices: sampleListChoices(limitSampleLists()));
@@ -38,7 +38,7 @@ Widget limitReachedShoppingListSwitcherView(BuildContext context) =>
 @widgetbook.UseCase(
   name: 'No lists',
   type: ShoppingListSwitcherView,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Lists',
 )
 Widget noListsShoppingListSwitcherView(BuildContext context) =>
     ListSwitcherDemo(initialChoices: sampleListChoices([], openedIndex: null));
@@ -46,7 +46,7 @@ Widget noListsShoppingListSwitcherView(BuildContext context) =>
 @widgetbook.UseCase(
   name: 'Many lists',
   type: ShoppingListSwitcherView,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Lists',
 )
 Widget manyListsShoppingListSwitcherView(BuildContext context) =>
     ListSwitcherDemo(initialChoices: sampleListChoices(manySampleLists()));

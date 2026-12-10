@@ -6,7 +6,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:murmli_widgetbook/support/numbered_row.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
-@widgetbook.UseCase(name: 'Default', type: DiffSliverList, path: '[Components]')
+@widgetbook.UseCase(
+  name: 'Default',
+  type: DiffSliverList,
+  path: '[Components]/Motion',
+)
 Widget defaultDiffSliverList(BuildContext context) =>
     const _DiffSliverListDemo();
 

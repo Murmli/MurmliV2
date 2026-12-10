@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:widgetbook/widgetbook.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
-@widgetbook.UseCase(name: 'Default', type: Reveal, path: '[Components]')
+@widgetbook.UseCase(name: 'Default', type: Reveal, path: '[Components]/Motion')
 Widget defaultReveal(BuildContext context) => Padding(
   padding: const EdgeInsetsDirectional.all(AppSpacing.space24),
   child: Column(
@@ -28,7 +28,11 @@ Widget defaultReveal(BuildContext context) => Padding(
   ),
 );
 
-@widgetbook.UseCase(name: 'Horizontal', type: Reveal, path: '[Components]')
+@widgetbook.UseCase(
+  name: 'Horizontal',
+  type: Reveal,
+  path: '[Components]/Motion',
+)
 Widget horizontalReveal(BuildContext context) => Padding(
   padding: const EdgeInsetsDirectional.all(AppSpacing.space24),
   child: Row(

@@ -7,7 +7,7 @@ import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 @widgetbook.UseCase(
   name: 'Default',
   type: ShoppingListStubMenuView,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Menus',
 )
 Widget defaultShoppingListStubMenuView(BuildContext context) => SheetPreview(
   builder: (context, close) => ShoppingListStubMenuView(onOpenSettings: () {}),
@@ -16,7 +16,7 @@ Widget defaultShoppingListStubMenuView(BuildContext context) => SheetPreview(
 @widgetbook.UseCase(
   name: 'With debug section',
   type: ShoppingListStubMenuView,
-  path: '[Features]/Shopping list',
+  path: '[Features]/Shopping list/Menus',
 )
 Widget withDebugSectionShoppingListStubMenuView(BuildContext context) =>
     SheetPreview(

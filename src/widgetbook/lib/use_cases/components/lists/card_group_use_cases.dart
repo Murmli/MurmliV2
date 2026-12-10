@@ -5,7 +5,11 @@ import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
-@widgetbook.UseCase(name: 'Standard', type: CardGroup, path: '[Components]')
+@widgetbook.UseCase(
+  name: 'Standard',
+  type: CardGroup,
+  path: '[Components]/Lists',
+)
 Widget standardCardGroup(BuildContext context) {
   final translations = context.t.settings.language;
   return SingleChildScrollView(
@@ -33,7 +37,11 @@ Widget standardCardGroup(BuildContext context) {
   );
 }
 
-@widgetbook.UseCase(name: 'Feature', type: CardGroup, path: '[Components]')
+@widgetbook.UseCase(
+  name: 'Feature',
+  type: CardGroup,
+  path: '[Components]/Lists',
+)
 Widget featureCardGroup(BuildContext context) {
   final features = context.t.onboarding.features;
   return SingleChildScrollView(

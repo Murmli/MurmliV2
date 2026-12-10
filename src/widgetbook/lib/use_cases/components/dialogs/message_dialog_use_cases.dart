@@ -6,7 +6,11 @@ import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
 const _exampleTraceId = '4bf92f3577b34da6a3ce929d0e0e4736';
 
-@widgetbook.UseCase(name: 'Default', type: MessageDialog, path: '[Components]')
+@widgetbook.UseCase(
+  name: 'Default',
+  type: MessageDialog,
+  path: '[Components]/Dialogs',
+)
 Widget defaultMessageDialog(BuildContext context) {
   final dialog = context.t.settings.account.signOutFailedDialog;
   return MessageDialog(
@@ -21,7 +25,7 @@ Widget defaultMessageDialog(BuildContext context) {
 @widgetbook.UseCase(
   name: 'Long text',
   type: MessageDialog,
-  path: '[Components]',
+  path: '[Components]/Dialogs',
 )
 Widget longTextMessageDialog(BuildContext context) {
   final dialog = context.t.settings.account.appleDisconnectDialog;
@@ -40,7 +44,7 @@ Widget longTextMessageDialog(BuildContext context) {
 @widgetbook.UseCase(
   name: 'With content',
   type: MessageDialog,
-  path: '[Components]',
+  path: '[Components]/Dialogs',
 )
 Widget withContentMessageDialog(BuildContext context) {
   final dialog = context.t.apiError;

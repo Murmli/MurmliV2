@@ -4,7 +4,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:widgetbook/widgetbook.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
-@widgetbook.UseCase(name: 'Default', type: SlideToConfirm, path: '[Components]')
+@widgetbook.UseCase(
+  name: 'Default',
+  type: SlideToConfirm,
+  path: '[Components]/Dialogs',
+)
 Widget defaultSlideToConfirm(BuildContext context) => Center(
   child: SizedBox(
     width: 280,
@@ -18,7 +22,7 @@ Widget defaultSlideToConfirm(BuildContext context) => Center(
 @widgetbook.UseCase(
   name: 'Long label',
   type: SlideToConfirm,
-  path: '[Components]',
+  path: '[Components]/Dialogs',
 )
 Widget longLabelSlideToConfirm(BuildContext context) => Center(
   child: SizedBox(
