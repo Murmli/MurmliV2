@@ -66,3 +66,4 @@ docker run --rm -p 8080:8080 murmli-website
 | Team-ID in den appsettings statt als Secret | Sie steht ohnehin öffentlich in der AASA-Datei. |
 | Kein `WithTelemetry` für `website` | nginx hat kein OpenTelemetry, Access-Logs sind aus. |
 | 0 Replikate im Leerlauf | Kosten. Ein Kaltstart kann den Abruf durch Apple oder Google verzögern, für Dev hinnehmbar, für Produktion neu bewerten. |
+| `css-what` per `overrides` auf 8.1.0 | `svgo` 4.1.0 (über `astro`) und sein `css-select` 6.0.0 verlangen `css-what` ^7, 7.x hat keinen Fix für [GHSA-2xp8-p559-r942](https://github.com/advisories/GHSA-2xp8-p559-r942), [GHSA-4x64-245j-54h4](https://github.com/advisories/GHSA-4x64-245j-54h4) und [GHSA-9j36-46c5-8qff](https://github.com/advisories/GHSA-9j36-46c5-8qff). Die Schnittstelle von 8.x entspricht der von 7.x, Node 26 lädt das reine ESM-Paket auch per `require`. Entfällt, sobald `svgo` und sein `css-select` `css-what` ab 8.1.0 verlangen. |
