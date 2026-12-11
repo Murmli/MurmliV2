@@ -1,6 +1,7 @@
 # Murmli
 
 [![CI](https://github.com/Murmli/MurmliV2/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Murmli/MurmliV2/actions/workflows/ci.yml?query=branch%3Amain)
+[![Deployment Dev](https://img.shields.io/github/deployments/Murmli/MurmliV2/development?label=Deployment%20Dev&logo=githubactions&logoColor=white)](https://dev.murmli.de)
 [![Widgetbook](https://img.shields.io/website?url=https%3A%2F%2Fmurmli.github.io%2FMurmliV2%2F&label=Widgetbook&logo=githubpages&logoColor=white&up_message=online&down_message=offline)](https://murmli.github.io/MurmliV2/)
 [![Flutter](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FMurmli%2FMurmliV2%2Fmain%2Fsrc%2Fapp%2F.fvmrc&query=%24.flutter&label=Flutter&logo=flutter&logoColor=white&color=02569B)](https://github.com/Murmli/MurmliV2/blob/main/src/app/.fvmrc)
 [![.NET](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FMurmli%2FMurmliV2%2Fmain%2Fsrc%2Fbackend%2Fglobal.json&query=%24.sdk.version&label=.NET&logo=dotnet&logoColor=white&color=512BD4)](https://github.com/Murmli/MurmliV2/blob/main/src/backend/global.json)
