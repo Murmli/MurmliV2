@@ -16,6 +16,7 @@ import {
 	treeChangeReason,
 	writeManifest,
 } from "./manifest.ts";
+import { checkPrerequisites } from "./preflight.ts";
 import { createRunFolder, runFolderName } from "./run-folder.ts";
 import { startServer } from "./server.ts";
 
@@ -26,6 +27,12 @@ if ("error" in parsed) {
 }
 
 const locations = resolveLocations();
+const missingPrerequisites = await checkPrerequisites(locations);
+if (missingPrerequisites.length > 0) {
+	console.error(missingPrerequisites.join("\n"));
+	process.exit(2);
+}
+
 const startedAt = new Date();
 const devices = [phoneDevices[0]];
 const [theme] = themes;
