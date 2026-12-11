@@ -52,6 +52,7 @@ import {
 import { type CaptureTarget, captureFileName } from "./route.ts";
 import { createRunFolder, runFolderName } from "./run-folder.ts";
 import { startServer } from "./server.ts";
+import type { UnstableCapture } from "./stability.ts";
 import { runWorkers } from "./workers.ts";
 
 const argumentsResult = parseArguments(process.argv.slice(2));
@@ -88,6 +89,7 @@ let targets: CaptureTarget[] = [];
 const writtenCaptures = new Map<string, number>();
 const captureProblems: CaptureProblem[] = [];
 let readback: ReadbackEntry[] = [];
+const unstableCaptures: UnstableCapture[] = [];
 const events: ErrorEvent[] = [];
 let canaryEvents: CanaryEvents | undefined;
 const fullReports = new Map<string, string>();
@@ -229,6 +231,9 @@ async function review(): Promise<void> {
 			devices: deviceDescriptions,
 			readback,
 			captureProblems,
+			unstable: unstableCaptures.toSorted((left, right) =>
+				left.file.localeCompare(right.file),
+			),
 			errors: {
 				groups: groups.length,
 				occurrences: groups.reduce(
@@ -251,6 +256,7 @@ async function review(): Promise<void> {
 		await writeManifest(runFolder, manifest);
 		if (selected.length > 0) {
 			console.log(`${describeCounts()} in ${runFolder}`);
+			console.log(`unstable captures: ${unstableCaptures.length}`);
 		}
 		if (!manifest.valid) {
 			console.error(invalidReasons.join("\n"));
@@ -295,12 +301,15 @@ async function capture(
 					);
 					return {
 						async work(target: CaptureTarget) {
-							const { image, problems } = await captureUseCase(
+							const { image, problems, unstableReason } = await captureUseCase(
 								capturePage,
 								target,
 								welcomeHashes,
 							);
 							const file = captureFileName(target);
+							if (unstableReason !== undefined) {
+								unstableCaptures.push({ file, reason: unstableReason });
+							}
 							await writeFile(join(runFolder, "captures", file), image);
 							if (problems.length > 0) {
 								captureProblems.push({ file, problems });

@@ -11,6 +11,7 @@ import type { Selection } from "./groups.ts";
 import type { Locations } from "./locations.ts";
 import { runCommand } from "./process.ts";
 import type { ReadbackEntry } from "./readback.ts";
+import type { UnstableCapture } from "./stability.ts";
 
 export type Environment = {
 	flutter: string;
@@ -45,6 +46,7 @@ export type Manifest = {
 	devices: DeviceDescription[];
 	readback: ReadbackEntry[];
 	captureProblems: CaptureProblem[];
+	unstable: UnstableCapture[];
 	errors: { groups: number; occurrences: number };
 	workers: number;
 	expected: number;
