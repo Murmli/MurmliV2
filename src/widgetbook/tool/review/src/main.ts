@@ -1,19 +1,23 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { chromium } from "playwright";
+import { type Browser, chromium } from "playwright";
 import { parseArguments, usage } from "./arguments.ts";
-import { buildWidgetbook } from "./build.ts";
+import { buildWidgetbook, runBuildRunner } from "./build.ts";
+import {
+	type CanaryReport,
+	canaryPaths,
+	canaryResidue,
+	partitionUseCases,
+	removeCanary,
+} from "./canary.ts";
 import { captureFileName, captureUseCase, openCapturePage } from "./capture.ts";
 import { type Device, languages, themes } from "./devices.ts";
-import {
-	countGeneratedUseCases,
-	parseUseCases,
-	type UseCase,
-} from "./enumeration.ts";
+import { parseUseCases, type UseCase } from "./enumeration.ts";
 import { readHead, readStatus } from "./git.ts";
 import { selectUseCases, unassignedPaths } from "./groups.ts";
 import { captureJobs } from "./jobs.ts";
 import { resolveLocations } from "./locations.ts";
+import { acquireLock } from "./lock.ts";
 import {
 	collectEnvironment,
 	describeDevices,
@@ -28,11 +32,12 @@ import { createRunFolder, runFolderName } from "./run-folder.ts";
 import { startServer } from "./server.ts";
 import { runWorkers } from "./workers.ts";
 
-const parsed = parseArguments(process.argv.slice(2));
-if ("error" in parsed) {
-	console.error(`${parsed.error}\n${usage}`);
+const argumentsResult = parseArguments(process.argv.slice(2));
+if ("error" in argumentsResult) {
+	console.error(`${argumentsResult.error}\n${usage}`);
 	process.exit(2);
 }
+const parsed = argumentsResult;
 
 const locations = resolveLocations();
 const missingPrerequisites = await checkPrerequisites(locations);
@@ -41,12 +46,18 @@ if (missingPrerequisites.length > 0) {
 	process.exit(2);
 }
 
-const startedAt = new Date();
-const sha = await readHead(locations.repositoryRoot);
-const statusBefore = await readStatus(locations.repositoryRoot);
-const runId = runFolderName(startedAt, sha);
-const runFolder = await createRunFolder(locations.reviewOutputDirectory, runId);
-const useCasesFile = join(runFolder, "use-cases.json");
+const lock = await acquireLock(locations.lockFile, new Date()).catch(
+	(error: unknown) => {
+		console.error(error instanceof Error ? error.message : String(error));
+		return process.exit(1);
+	},
+);
+
+const cleanups: (() => Promise<void>)[] = [onceOnly(() => lock.release())];
+let cleanupRun: Promise<void> | undefined;
+let signalReceived = false;
+process.on("SIGINT", handleSignal);
+process.on("SIGTERM", handleSignal);
 
 const invalidReasons: string[] = [];
 let usageFailure = false;
@@ -54,98 +65,147 @@ let selected: UseCase[] = [];
 let targets: CaptureTarget[] = [];
 const writtenCaptures = new Map<string, number>();
 
-const browser = await chromium.launch();
 try {
-	await buildWidgetbook(locations, useCasesFile);
-	const useCases = parseUseCases(await readFile(useCasesFile, "utf8"));
-	const generatedCount = countGeneratedUseCases(
-		await readFile(locations.generatedDirectoriesFile, "utf8"),
+	await review();
+} finally {
+	await runCleanups();
+}
+
+async function review(): Promise<void> {
+	const startedAt = new Date();
+	const sha = await readHead(locations.repositoryRoot);
+	const statusBefore = await readStatus(locations.repositoryRoot);
+	const runId = runFolderName(startedAt, sha);
+	const runFolder = await createRunFolder(
+		locations.reviewOutputDirectory,
+		runId,
 	);
-	const unassigned = unassignedPaths(useCases);
-	if (unassigned.length > 0) {
-		invalidReasons.push(`use cases without group: ${unassigned.join(", ")}`);
-	}
-	if (generatedCount !== useCases.length) {
-		invalidReasons.push(
-			`enumeration incomplete: ${generatedCount} generated, ${useCases.length} enumerated`,
+	const useCasesFile = join(runFolder, "use-cases.json");
+	const canary: CanaryReport = {
+		installed: false,
+		removed: false,
+		pathsInBuild: [],
+	};
+
+	const browser = await chromium.launch();
+	cleanups.push(onceOnly(() => browser.close()));
+	try {
+		cleanups.push(onceOnly(removeAndRegenerateCanary));
+		if (await removeCanary(locations)) {
+			console.log("removed a canary left by an interrupted run");
+			await runBuildRunner(locations);
+		}
+		const generatedCount = await buildWidgetbook(
+			locations,
+			useCasesFile,
+			canary,
 		);
-	}
-	selected = selectUseCases(useCases, parsed.selection);
-	if (invalidReasons.length === 0) {
-		if (selected.length === 0) {
-			usageFailure = true;
+		const useCases = parseUseCases(await readFile(useCasesFile, "utf8"));
+		const partition = partitionUseCases(useCases);
+		canary.pathsInBuild = partition.canary.map((useCase) => useCase.path);
+		if (
+			Object.values(canaryPaths).some(
+				(path) => !canary.pathsInBuild.includes(path),
+			)
+		) {
+			invalidReasons.push("canary use cases missing from the build");
+		}
+		const unassigned = unassignedPaths(useCases);
+		if (unassigned.length > 0) {
+			invalidReasons.push(`use cases without group: ${unassigned.join(", ")}`);
+		}
+		if (generatedCount !== useCases.length) {
 			invalidReasons.push(
-				`No use case matches the selection ${JSON.stringify(parsed.selection)}.`,
+				`enumeration incomplete: ${generatedCount} generated, ${useCases.length} enumerated`,
 			);
-		} else {
-			targets = captureJobs(selected);
-			await capture(parsed.workers);
-			if (
-				capturedUseCases() !== selected.length ||
-				capturedCaptures() !== targets.length
-			) {
+		}
+		selected = selectUseCases(partition.real, parsed.selection);
+		if (invalidReasons.length === 0) {
+			if (selected.length === 0) {
+				usageFailure = true;
 				invalidReasons.push(
-					`capture incomplete: ${describeCounts()} (expected ${selected.length} use cases, ${targets.length} captures)`,
+					`No use case matches the selection ${JSON.stringify(parsed.selection)}.`,
 				);
+			} else {
+				targets = captureJobs(selected);
+				await capture(browser, runFolder, parsed.workers);
+				if (
+					capturedUseCases() !== selected.length ||
+					capturedCaptures() !== targets.length
+				) {
+					invalidReasons.push(
+						`capture incomplete: ${describeCounts()} (expected ${selected.length} use cases, ${targets.length} captures)`,
+					);
+				}
 			}
 		}
-	}
-} catch (error) {
-	invalidReasons.push(error instanceof Error ? error.message : String(error));
-} finally {
-	const treeChange = treeChangeReason(
-		statusBefore,
-		await readStatus(locations.repositoryRoot),
-	);
-	if (treeChange !== undefined) {
-		invalidReasons.push(treeChange);
-	}
-	const finishedAt = new Date();
-	const versions = await collectEnvironment(locations, browser);
-	await browser.close();
-	const deviceDescriptions = describeDevices(devicesOf(targets));
-	const manifest: Manifest = {
-		schemaVersion: 1,
-		runId,
-		startedAt: startedAt.toISOString(),
-		finishedAt: finishedAt.toISOString(),
-		durationSeconds: Math.round(
-			(finishedAt.getTime() - startedAt.getTime()) / 1000,
-		),
-		git: { sha, dirty: statusBefore !== "" },
-		buildMode: "debug",
-		versions,
-		selection: {
-			...parsed.selection,
-			themes,
-			languages,
-			useCases: selected,
-		},
-		devices: deviceDescriptions,
-		workers: parsed.workers,
-		expected: selected.length,
-		captured: capturedUseCases(),
-		expectedCaptures: targets.length,
-		capturedCaptures: capturedCaptures(),
-		environmentFingerprint: environmentFingerprint(
+	} catch (error) {
+		invalidReasons.push(error instanceof Error ? error.message : String(error));
+	} finally {
+		const residue = await canaryResidue(locations);
+		if (residue !== undefined) {
+			invalidReasons.push(residue);
+		}
+		const treeChange = treeChangeReason(
+			statusBefore,
+			await readStatus(locations.repositoryRoot),
+		);
+		if (treeChange !== undefined) {
+			invalidReasons.push(treeChange);
+		}
+		const finishedAt = new Date();
+		const versions = await collectEnvironment(locations, browser);
+		const deviceDescriptions = describeDevices(devicesOf(targets));
+		const manifest: Manifest = {
+			schemaVersion: 1,
+			runId,
+			startedAt: startedAt.toISOString(),
+			finishedAt: finishedAt.toISOString(),
+			durationSeconds: Math.round(
+				(finishedAt.getTime() - startedAt.getTime()) / 1000,
+			),
+			git: { sha, dirty: statusBefore !== "" },
+			buildMode: "debug",
 			versions,
-			deviceDescriptions,
-		),
-		valid: invalidReasons.length === 0,
-		invalidReasons,
-	};
-	await writeManifest(runFolder, manifest);
-	if (selected.length > 0) {
-		console.log(`${describeCounts()} in ${runFolder}`);
-	}
-	if (!manifest.valid) {
-		console.error(invalidReasons.join("\n"));
-		process.exitCode = usageFailure ? 2 : 1;
+			selection: {
+				...parsed.selection,
+				themes,
+				languages,
+				useCases: selected,
+			},
+			canary,
+			devices: deviceDescriptions,
+			workers: parsed.workers,
+			expected: selected.length,
+			captured: capturedUseCases(),
+			expectedCaptures: targets.length,
+			capturedCaptures: capturedCaptures(),
+			environmentFingerprint: environmentFingerprint(
+				versions,
+				deviceDescriptions,
+			),
+			valid: invalidReasons.length === 0,
+			invalidReasons,
+		};
+		await writeManifest(runFolder, manifest);
+		if (selected.length > 0) {
+			console.log(`${describeCounts()} in ${runFolder}`);
+		}
+		if (!manifest.valid) {
+			console.error(invalidReasons.join("\n"));
+			process.exitCode = usageFailure ? 2 : 1;
+		}
 	}
 }
 
-async function capture(workerCount: number): Promise<void> {
+async function capture(
+	browser: Browser,
+	runFolder: string,
+	workerCount: number,
+): Promise<void> {
 	const server = await startServer(locations.webBuildDirectory);
+	const closeServer = onceOnly(() => server.close());
+	cleanups.push(closeServer);
 	try {
 		for (const device of devicesOf(targets)) {
 			await runWorkers(
@@ -170,8 +230,45 @@ async function capture(workerCount: number): Promise<void> {
 			);
 		}
 	} finally {
-		await server.close();
+		await closeServer();
 	}
+}
+
+async function removeAndRegenerateCanary(): Promise<void> {
+	if (await removeCanary(locations)) {
+		await runBuildRunner(locations);
+	}
+}
+
+function onceOnly(action: () => Promise<unknown>): () => Promise<void> {
+	let started: Promise<unknown> | undefined;
+	return async () => {
+		started ??= action();
+		await started;
+	};
+}
+
+function runCleanups(): Promise<void> {
+	cleanupRun ??= (async () => {
+		for (const cleanup of cleanups.toReversed()) {
+			try {
+				await cleanup();
+			} catch (error) {
+				console.error(
+					`cleanup failed: ${error instanceof Error ? error.message : String(error)}`,
+				);
+			}
+		}
+	})();
+	return cleanupRun;
+}
+
+function handleSignal(): void {
+	if (signalReceived) {
+		process.exit(130);
+	}
+	signalReceived = true;
+	void runCleanups().finally(() => process.exit(130));
 }
 
 function devicesOf(captureTargets: readonly CaptureTarget[]): Device[] {

@@ -1,3 +1,4 @@
+import { isCanaryPath } from "./canary.ts";
 import type { UseCase } from "./enumeration.ts";
 
 export type GroupName =
@@ -57,7 +58,7 @@ export function groupOf(path: string): GroupName | undefined {
 export function unassignedPaths(useCases: readonly UseCase[]): string[] {
 	return useCases
 		.map((useCase) => useCase.path)
-		.filter((path) => groupOf(path) === undefined);
+		.filter((path) => !isCanaryPath(path) && groupOf(path) === undefined);
 }
 
 export function selectUseCases(

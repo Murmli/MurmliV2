@@ -7,6 +7,10 @@ export type Locations = {
 	webBuildDirectory: string;
 	reviewOutputDirectory: string;
 	generatedDirectoriesFile: string;
+	canarySourceFile: string;
+	canaryTargetFile: string;
+	canaryTargetDirectory: string;
+	lockFile: string;
 };
 
 export function resolveLocations(): Locations {
@@ -22,5 +26,12 @@ export function resolveLocations(): Locations {
 			widgetbookDirectory,
 			"lib/main.directories.g.dart",
 		),
+		canarySourceFile: resolve(toolDirectory, "canary/canary_use_cases.dart"),
+		canaryTargetFile: resolve(
+			widgetbookDirectory,
+			"lib/use_cases/review/canary_use_cases.g.dart",
+		),
+		canaryTargetDirectory: resolve(widgetbookDirectory, "lib/use_cases/review"),
+		lockFile: resolve(widgetbookDirectory, "build/review/.lock"),
 	};
 }

@@ -3,6 +3,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { platform, release } from "node:os";
 import { join } from "node:path";
 import type { Browser } from "playwright";
+import type { CanaryReport } from "./canary.ts";
 import type { Device } from "./devices.ts";
 import type { UseCase } from "./enumeration.ts";
 import type { Selection } from "./groups.ts";
@@ -38,6 +39,7 @@ export type Manifest = {
 		languages: readonly string[];
 		useCases: UseCase[];
 	};
+	canary: CanaryReport;
 	devices: DeviceDescription[];
 	workers: number;
 	expected: number;
