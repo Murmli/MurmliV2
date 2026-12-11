@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Browser, Page } from "playwright";
 import type { Device } from "./devices.ts";
+import { attachErrorCollector, type ErrorEvent } from "./errors.ts";
 import { type CaptureTarget, groupValue, routeFor } from "./route.ts";
 
 const clockStart = Date.UTC(2026, 0, 1);
@@ -10,6 +11,11 @@ const captureSettleMilliseconds = 1000;
 const pngWidthOffset = 16;
 const pngHeightOffset = 20;
 const listedProblemFilesLimit = 20;
+
+export type CapturePage = {
+	page: Page;
+	setTarget(target: CaptureTarget): void;
+};
 
 export type CaptureProblem = { file: string; problems: string[] };
 
@@ -25,7 +31,8 @@ export async function openCapturePage(
 	browser: Browser,
 	baseUrl: string,
 	device: Device,
-): Promise<Page> {
+	events: ErrorEvent[],
+): Promise<CapturePage> {
 	const context = await browser.newContext({
 		viewport: { width: device.width, height: device.height },
 		deviceScaleFactor: device.deviceScaleFactor,
@@ -33,18 +40,26 @@ export async function openCapturePage(
 		serviceWorkers: "block",
 	});
 	const page = await context.newPage();
+	let currentTarget: CaptureTarget | undefined;
+	await attachErrorCollector(page, context, () => currentTarget, events);
 	await page.clock.install({ time: clockStart });
 	await page.goto(`${baseUrl}/`);
 	await page.waitForSelector("flt-glass-pane", { state: "attached" });
 	await page.waitForTimeout(startUpSettleMilliseconds);
 	await page.clock.pauseAt(clockStart + clockPauseOffsetMilliseconds);
-	return page;
+	return {
+		page,
+		setTarget: (target) => {
+			currentTarget = target;
+		},
+	};
 }
 
 export async function navigateTo(
-	page: Page,
+	{ page, setTarget }: CapturePage,
 	target: CaptureTarget,
 ): Promise<void> {
+	setTarget(target);
 	await page.evaluate((hash) => {
 		location.hash = hash;
 	}, routeFor(target));
@@ -52,11 +67,12 @@ export async function navigateTo(
 }
 
 export async function captureUseCase(
-	page: Page,
+	capturePage: CapturePage,
 	target: CaptureTarget,
 	welcomeHashes: ReadonlySet<string>,
 ): Promise<{ image: Buffer; problems: string[] }> {
-	await navigateTo(page, target);
+	await navigateTo(capturePage, target);
+	const { page } = capturePage;
 	const observed = await page.evaluate(() => ({
 		hash: location.hash,
 		documentLanguage: document.documentElement.lang,
@@ -109,11 +125,6 @@ export function captureProblemsReason(
 
 export function hashImage(image: Buffer): string {
 	return createHash("sha256").update(image).digest("hex");
-}
-
-export function captureFileName(target: CaptureTarget): string {
-	const name = `${target.path.replaceAll("/", "__")}--${target.device.slug}--${target.theme}-${target.language}`;
-	return `${name.replace(/[^A-Za-z0-9()_.-]/g, "-")}.png`;
 }
 
 function queryProblems(target: CaptureTarget, hash: string): string[] {

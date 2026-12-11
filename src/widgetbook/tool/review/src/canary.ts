@@ -7,7 +7,11 @@ import {
 	rmdir,
 	stat,
 } from "node:fs/promises";
+import type { Browser } from "playwright";
+import { captureUseCase, openCapturePage } from "./capture.ts";
+import { languages, phoneDevices, themes } from "./devices.ts";
 import type { UseCase } from "./enumeration.ts";
+import type { ErrorEvent } from "./errors.ts";
 import type { Locations } from "./locations.ts";
 
 export const canaryPaths = {
@@ -17,11 +21,26 @@ export const canaryPaths = {
 	probe: "review/canary/text/probe",
 } as const;
 
+export type CanaryName = "overflow" | "exception" | "async";
+
+export type CanaryDetection = Record<CanaryName, boolean>;
+
+export type CanaryEvents = Record<CanaryName, ErrorEvent[]>;
+
 export type CanaryReport = {
 	installed: boolean;
 	removed: boolean;
 	pathsInBuild: string[];
+	detected: CanaryDetection;
 };
+
+export const canaryNames: readonly CanaryName[] = [
+	"overflow",
+	"exception",
+	"async",
+];
+
+const exceptionCanaryText = "canary build exception";
 
 const canaryPrefix = "review/";
 
@@ -36,6 +55,49 @@ export function partitionUseCases(useCases: readonly UseCase[]): {
 	return {
 		canary: useCases.filter((useCase) => isCanaryPath(useCase.path)),
 		real: useCases.filter((useCase) => !isCanaryPath(useCase.path)),
+	};
+}
+
+export function assessCanary(events: CanaryEvents): CanaryDetection {
+	return {
+		overflow: events.overflow.some((event) => event.kind === "overflow"),
+		exception: events.exception.some(
+			(event) =>
+				event.kind === "exception" && event.text.includes(exceptionCanaryText),
+		),
+		async: events.async.some((event) => event.kind === "page-error"),
+	};
+}
+
+export async function runCanaryPass(
+	browser: Browser,
+	baseUrl: string,
+	events: ErrorEvent[],
+): Promise<CanaryEvents> {
+	const device = phoneDevices[0];
+	const capturePage = await openCapturePage(browser, baseUrl, device, events);
+	try {
+		for (const name of canaryNames) {
+			await captureUseCase(
+				capturePage,
+				{
+					path: canaryPaths[name],
+					device,
+					theme: themes[0],
+					language: languages[0],
+				},
+				new Set(),
+			);
+		}
+	} finally {
+		await capturePage.page.context().close();
+	}
+	const eventsOf = (name: CanaryName): ErrorEvent[] =>
+		events.filter((event) => event.target?.path === canaryPaths[name]);
+	return {
+		overflow: eventsOf("overflow"),
+		exception: eventsOf("exception"),
+		async: eventsOf("async"),
 	};
 }
 

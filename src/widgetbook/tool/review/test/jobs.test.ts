@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { captureFileName } from "../src/capture.ts";
 import { captureJobs } from "../src/jobs.ts";
+import { captureFileName } from "../src/route.ts";
 
 const atomsUseCase = { path: "components/badges/default", name: "Default" };
 const foundationsUseCase = {

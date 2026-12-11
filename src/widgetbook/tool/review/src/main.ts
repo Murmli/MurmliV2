@@ -4,21 +4,31 @@ import { type Browser, chromium } from "playwright";
 import { parseArguments, usage } from "./arguments.ts";
 import { buildWidgetbook, runBuildRunner } from "./build.ts";
 import {
+	assessCanary,
+	type CanaryEvents,
 	type CanaryReport,
+	canaryNames,
 	canaryPaths,
 	canaryResidue,
+	isCanaryPath,
 	partitionUseCases,
 	removeCanary,
+	runCanaryPass,
 } from "./canary.ts";
 import {
 	type CaptureProblem,
-	captureFileName,
 	captureProblemsReason,
 	captureUseCase,
 	openCapturePage,
 } from "./capture.ts";
 import { type Device, languages, themes } from "./devices.ts";
 import { parseUseCases, type UseCase } from "./enumeration.ts";
+import {
+	type ErrorEvent,
+	isTargeted,
+	occurrenceOf,
+	type TargetedErrorEvent,
+} from "./errors.ts";
 import { readHead, readStatus } from "./git.ts";
 import { selectUseCases, unassignedPaths } from "./groups.ts";
 import { captureJobs } from "./jobs.ts";
@@ -38,7 +48,7 @@ import {
 	readbackReasons,
 	runProbePass,
 } from "./readback.ts";
-import type { CaptureTarget } from "./route.ts";
+import { type CaptureTarget, captureFileName } from "./route.ts";
 import { createRunFolder, runFolderName } from "./run-folder.ts";
 import { startServer } from "./server.ts";
 import { runWorkers } from "./workers.ts";
@@ -77,6 +87,8 @@ let targets: CaptureTarget[] = [];
 const writtenCaptures = new Map<string, number>();
 const captureProblems: CaptureProblem[] = [];
 let readback: ReadbackEntry[] = [];
+const events: ErrorEvent[] = [];
+let canaryEvents: CanaryEvents | undefined;
 
 try {
 	await review();
@@ -98,6 +110,7 @@ async function review(): Promise<void> {
 		installed: false,
 		removed: false,
 		pathsInBuild: [],
+		detected: { overflow: false, exception: false, async: false },
 	};
 
 	const browser = await chromium.launch();
@@ -160,6 +173,29 @@ async function review(): Promise<void> {
 		if (problemsReason !== undefined) {
 			invalidReasons.push(problemsReason);
 		}
+		if (canaryEvents !== undefined) {
+			canary.detected = assessCanary(canaryEvents);
+			for (const name of canaryNames) {
+				if (!canary.detected[name]) {
+					invalidReasons.push(`canary not detected: ${name}`);
+				}
+			}
+		}
+		const startupEvents = events.filter((event) => event.target === undefined);
+		if (startupEvents.length > 0) {
+			invalidReasons.push(
+				`errors during page start-up: ${startupEvents.length}`,
+			);
+		}
+		const groups = realEvents().map((event) => ({
+			kind: event.kind,
+			summary: event.text,
+			occurrences: [occurrenceOf(event)],
+		}));
+		await writeFile(
+			join(runFolder, "errors.json"),
+			`${JSON.stringify({ startup: startupEvents, canary: canaryEvents ?? { overflow: [], exception: [], async: [] }, groups }, null, 2)}\n`,
+		);
 		const residue = await canaryResidue(locations);
 		if (residue !== undefined) {
 			invalidReasons.push(residue);
@@ -195,6 +231,13 @@ async function review(): Promise<void> {
 			devices: deviceDescriptions,
 			readback,
 			captureProblems,
+			errors: {
+				groups: groups.length,
+				occurrences: groups.reduce(
+					(sum, group) => sum + group.occurrences.length,
+					0,
+				),
+			},
 			workers: parsed.workers,
 			expected: selected.length,
 			captured: capturedUseCases(),
@@ -230,11 +273,13 @@ async function capture(
 		const devices = devicesOf(targets);
 		const probePass = await runProbePass(browser, server.url, devices);
 		readback = probePass.readback;
+		events.push(...probePass.startupEvents);
 		const readbackFailures = readbackReasons(readback);
 		invalidReasons.push(...readbackFailures);
 		if (readbackFailures.length > 0) {
 			return false;
 		}
+		canaryEvents = await runCanaryPass(browser, server.url, events);
 		for (const device of devices) {
 			const welcomeHashes = probePass.welcomeHashes.get(device.slug);
 			if (welcomeHashes === undefined) {
@@ -244,11 +289,16 @@ async function capture(
 				targets.filter((target) => target.device === device),
 				workerCount,
 				async () => {
-					const page = await openCapturePage(browser, server.url, device);
+					const capturePage = await openCapturePage(
+						browser,
+						server.url,
+						device,
+						events,
+					);
 					return {
 						async work(target: CaptureTarget) {
 							const { image, problems } = await captureUseCase(
-								page,
+								capturePage,
 								target,
 								welcomeHashes,
 							);
@@ -262,7 +312,7 @@ async function capture(
 								(writtenCaptures.get(target.path) ?? 0) + 1,
 							);
 						},
-						close: () => page.context().close(),
+						close: () => capturePage.page.context().close(),
 					};
 				},
 			);
@@ -308,6 +358,12 @@ function handleSignal(): void {
 	}
 	signalReceived = true;
 	void runCleanups().finally(() => process.exit(130));
+}
+
+function realEvents(): TargetedErrorEvent[] {
+	return events
+		.filter(isTargeted)
+		.filter((event) => !isCanaryPath(event.target.path));
 }
 
 function devicesOf(captureTargets: readonly CaptureTarget[]): Device[] {

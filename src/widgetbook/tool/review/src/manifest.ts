@@ -45,6 +45,7 @@ export type Manifest = {
 	devices: DeviceDescription[];
 	readback: ReadbackEntry[];
 	captureProblems: CaptureProblem[];
+	errors: { groups: number; occurrences: number };
 	workers: number;
 	expected: number;
 	captured: number;

@@ -1,7 +1,13 @@
-import type { Browser, Page } from "playwright";
+import type { Browser } from "playwright";
 import { canaryPaths } from "./canary.ts";
-import { hashImage, navigateTo, openCapturePage } from "./capture.ts";
+import {
+	type CapturePage,
+	hashImage,
+	navigateTo,
+	openCapturePage,
+} from "./capture.ts";
 import { type Device, languages, themes } from "./devices.ts";
+import type { ErrorEvent } from "./errors.ts";
 
 export type ProbeState = {
 	width: number;
@@ -23,6 +29,7 @@ export type ReadbackEntry = {
 export type ProbePassResult = {
 	readback: ReadbackEntry[];
 	welcomeHashes: Map<string, Set<string>>;
+	startupEvents: ErrorEvent[];
 };
 
 const welcomePath = "review/unknown-path";
@@ -83,28 +90,40 @@ export async function runProbePass(
 ): Promise<ProbePassResult> {
 	const readback: ReadbackEntry[] = [];
 	const welcomeHashes = new Map<string, Set<string>>();
+	const events: ErrorEvent[] = [];
 	for (const device of devices) {
-		readback.push(...(await readDevice(browser, baseUrl, device)));
+		readback.push(...(await readDevice(browser, baseUrl, device, events)));
 		welcomeHashes.set(
 			device.slug,
-			await collectWelcomeHashes(browser, baseUrl, device),
+			await collectWelcomeHashes(browser, baseUrl, device, events),
 		);
 	}
-	return { readback, welcomeHashes };
+	return {
+		readback,
+		welcomeHashes,
+		startupEvents: events.filter((event) => event.target === undefined),
+	};
 }
 
 async function readDevice(
 	browser: Browser,
 	baseUrl: string,
 	device: Device,
+	events: ErrorEvent[],
 ): Promise<ReadbackEntry[]> {
-	const page = await openCapturePage(browser, baseUrl, device);
+	const capturePage = await openCapturePage(browser, baseUrl, device, events);
+	const { page } = capturePage;
 	try {
 		await page.locator("flt-semantics-placeholder").dispatchEvent("click");
 		const entries: ReadbackEntry[] = [];
 		for (const theme of themes) {
 			for (const language of languages) {
-				const mismatches = await readCombination(page, device, theme, language);
+				const mismatches = await readCombination(
+					capturePage,
+					device,
+					theme,
+					language,
+				);
 				entries.push({
 					device: device.label,
 					theme,
@@ -121,19 +140,19 @@ async function readDevice(
 }
 
 async function readCombination(
-	page: Page,
+	capturePage: CapturePage,
 	device: Device,
 	theme: string,
 	language: string,
 ): Promise<string[]> {
 	try {
-		await navigateTo(page, {
+		await navigateTo(capturePage, {
 			path: canaryPaths.probe,
 			device,
 			theme,
 			language,
 		});
-		const lines = await page.evaluate(() =>
+		const lines = await capturePage.page.evaluate(() =>
 			[...document.querySelectorAll("flt-semantics")].map(
 				(element) => element.textContent ?? "",
 			),
@@ -151,13 +170,20 @@ async function collectWelcomeHashes(
 	browser: Browser,
 	baseUrl: string,
 	device: Device,
+	events: ErrorEvent[],
 ): Promise<Set<string>> {
-	const page = await openCapturePage(browser, baseUrl, device);
+	const capturePage = await openCapturePage(browser, baseUrl, device, events);
+	const { page } = capturePage;
 	try {
 		const hashes = new Set<string>();
 		for (const theme of themes) {
 			for (const language of languages) {
-				await navigateTo(page, { path: welcomePath, device, theme, language });
+				await navigateTo(capturePage, {
+					path: welcomePath,
+					device,
+					theme,
+					language,
+				});
 				hashes.add(hashImage(await page.screenshot()));
 			}
 		}

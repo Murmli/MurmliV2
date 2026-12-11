@@ -1,0 +1,34 @@
+══╡ EXCEPTION CAUGHT BY RENDERING LIBRARY ╞═════════════════════════════════════════════════════════
+The following assertion was thrown during layout:
+A RenderFlex overflowed by 200 pixels on the right.
+
+Widget creation tracking is currently disabled. Enabling it enables improved error messages. It can
+be enabled by passing `--track-widget-creation` to `flutter run` or `flutter test`.
+
+The overflowing RenderFlex has an orientation of Axis.horizontal.
+The edge of the RenderFlex that is overflowing has been marked in the rendering with a yellow and
+black striped pattern. This is usually caused by the contents being too big for the RenderFlex.
+Consider applying a flex factor (e.g. using an Expanded widget) to force the children of the
+RenderFlex to fit within the available space instead of being sized to their natural size.
+This is considered an error condition because it indicates that there is content that cannot be
+seen. If the content is legitimately bigger than the available space, consider clipping it with a
+ClipRect widget before putting it in the flex, or using a scrollable container rather than a Flex,
+like a ListView.
+The specific RenderFlex in question is: RenderFlex#037b0 relayoutBoundary=up2 OVERFLOWING:
+  creator: Row ← SizedBox ←
+    UseCaseBuilder-[</?path=review%2Fcanary%2Frow%2Foverflow&viewport=%7Bname%3AiPhone%252013%7D&theme=%7Bname%3ALight%7D&language=%7Bname%3Ade%7D>]
+    ← Stack ← _WorkbenchBuilder ← Directionality ← _LocalizationsScope-[GlobalKey#79322] ← Semantics ←
+    Localizations ← InheritedLocaleData<AppLocale, Translations> ← SingleChildBuilder ← _NestedHook ←
+    ⋯
+  parentData: <none> (can use size)
+  constraints: BoxConstraints(w=100.0, 0.0<=h<=844.0)
+  size: Size(100.0, 20.0)
+  direction: horizontal
+  mainAxisAlignment: start
+  mainAxisSize: max
+  crossAxisAlignment: center
+  textDirection: ltr
+  verticalDirection: down
+  spacing: 0.0
+◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤◢◤
+════════════════════════════════════════════════════════════════════════════════════════════════════

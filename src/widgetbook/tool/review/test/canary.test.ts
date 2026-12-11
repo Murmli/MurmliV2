@@ -5,6 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import {
+	assessCanary,
+	type CanaryEvents,
 	canaryPaths,
 	canaryResidue,
 	installCanary,
@@ -12,8 +14,10 @@ import {
 	removeCanary,
 } from "../src/canary.ts";
 import { parseUseCases } from "../src/enumeration.ts";
+import type { ErrorEvent } from "../src/errors.ts";
 import { unassignedPaths } from "../src/groups.ts";
 import type { Locations } from "../src/locations.ts";
+import { readConsoleFixture } from "./console-fixtures.ts";
 
 const realUseCases = parseUseCases(
 	readFileSync(new URL("fixtures/use-cases.json", import.meta.url), "utf8"),
@@ -133,5 +137,58 @@ describe("canaryResidue", () => {
 				"canary left in the generated tree",
 			);
 		});
+	});
+});
+
+describe("assessCanary", () => {
+	const event = (kind: ErrorEvent["kind"], text: string): ErrorEvent => ({
+		kind,
+		text,
+		target: undefined,
+	});
+	const detectedEvents: CanaryEvents = {
+		overflow: [
+			event("overflow", readConsoleFixture("overflow-full-report.txt")),
+		],
+		exception: [
+			event("exception", readConsoleFixture("exception-summary.txt")),
+		],
+		async: [event("page-error", readConsoleFixture("async-page-error.txt"))],
+	};
+
+	test("the three real canary outputs are all detected", () => {
+		assert.deepEqual(assessCanary(detectedEvents), {
+			overflow: true,
+			exception: true,
+			async: true,
+		});
+	});
+
+	test("an overflow canary without an overflow event is reported missing", () => {
+		assert.deepEqual(assessCanary({ ...detectedEvents, overflow: [] }), {
+			overflow: false,
+			exception: true,
+			async: true,
+		});
+	});
+
+	test("an exception canary whose error lacks the canary text is reported missing", () => {
+		assert.equal(
+			assessCanary({
+				...detectedEvents,
+				exception: [event("exception", "Bad state: something else")],
+			}).exception,
+			false,
+		);
+	});
+
+	test("an async canary with only a console error is reported missing", () => {
+		assert.equal(
+			assessCanary({
+				...detectedEvents,
+				async: [event("exception", "Error")],
+			}).async,
+			false,
+		);
 	});
 });
