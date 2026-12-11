@@ -1,32 +1,20 @@
-<div align="center">
+<p align="center">
+  <img src="src/app/assets/icons/murmli_logo_1024.png" alt="Murmli" width="120">
+</p>
 
-<img src="src/app/assets/icons/murmli_logo_1024.png" alt="App-Icon von Murmli" width="120">
+<p align="center">
+  <a href="https://github.com/Murmli/MurmliV2/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://github.com/Murmli/MurmliV2/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://dev.murmli.de"><img src="https://img.shields.io/github/deployments/Murmli/MurmliV2/development?label=Deployment%20Dev&logo=githubactions&logoColor=white" alt="Deployment Dev"></a>
+  <a href="https://murmli.github.io/MurmliV2/"><img src="https://img.shields.io/website?url=https%3A%2F%2Fmurmli.github.io%2FMurmliV2%2F&label=Widgetbook&logo=flutter&logoColor=white&up_message=online&down_message=offline" alt="Widgetbook"></a>
+  <br>
+  <a href="https://github.com/Murmli/MurmliV2/blob/main/src/app/.fvmrc"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FMurmli%2FMurmliV2%2Fmain%2Fsrc%2Fapp%2F.fvmrc&query=%24.flutter&label=Flutter&logo=flutter&logoColor=white&color=02569B" alt="Flutter"></a>
+  <a href="https://github.com/Murmli/MurmliV2/blob/main/src/backend/global.json"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FMurmli%2FMurmliV2%2Fmain%2Fsrc%2Fbackend%2Fglobal.json&query=%24.sdk.version&label=.NET&logo=dotnet&logoColor=white&color=512BD4" alt=".NET"></a>
+  <a href="https://github.com/Murmli/MurmliV2/blob/main/src/backend/Murmli.Backend.Aspire/Murmli.Backend.Aspire.csproj"><img src="https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Fraw.githubusercontent.com%2FMurmli%2FMurmliV2%2Fmain%2Fsrc%2Fbackend%2FMurmli.Backend.Aspire%2FMurmli.Backend.Aspire.csproj&query=substring-after%28%2FProject%2F%40Sdk%2C%27%2F%27%29&label=Aspire&logo=dotnet&logoColor=white&color=512BD4" alt="Aspire"></a>
+  <a href="https://github.com/Murmli/MurmliV2/blob/main/src/auth/.nvmrc"><img src="https://img.shields.io/badge/dynamic/yaml?url=https%3A%2F%2Fraw.githubusercontent.com%2FMurmli%2FMurmliV2%2Fmain%2Fsrc%2Fauth%2F.nvmrc&query=%24&label=Node.js&logo=nodedotjs&logoColor=white&color=5FA04E" alt="Node.js"></a>
+  <a href="https://github.com/Murmli/MurmliV2/blob/main/src/website/package.json"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FMurmli%2FMurmliV2%2Fmain%2Fsrc%2Fwebsite%2Fpackage.json&query=%24.dependencies.astro&label=Astro&logo=astro&logoColor=white&color=BC52EE" alt="Astro"></a>
+</p>
 
-# Murmli
-
-Auf dem Weg zum Alltagsbegleiter rund ums Essen
-
-[![CI](https://github.com/Murmli/MurmliV2/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Murmli/MurmliV2/actions/workflows/ci.yml?query=branch%3Amain)
-[![Deployment Dev](https://img.shields.io/github/deployments/Murmli/MurmliV2/development?label=Deployment%20Dev&logo=githubactions&logoColor=white)](https://dev.murmli.de)
-[![Widgetbook](https://img.shields.io/website?url=https%3A%2F%2Fmurmli.github.io%2FMurmliV2%2F&label=Widgetbook&logo=flutter&logoColor=white&up_message=online&down_message=offline)](https://murmli.github.io/MurmliV2/)
-
-[![Flutter](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FMurmli%2FMurmliV2%2Fmain%2Fsrc%2Fapp%2F.fvmrc&query=%24.flutter&label=Flutter&logo=flutter&logoColor=white&color=02569B)](https://github.com/Murmli/MurmliV2/blob/main/src/app/.fvmrc)
-[![.NET](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FMurmli%2FMurmliV2%2Fmain%2Fsrc%2Fbackend%2Fglobal.json&query=%24.sdk.version&label=.NET&logo=dotnet&logoColor=white&color=512BD4)](https://github.com/Murmli/MurmliV2/blob/main/src/backend/global.json)
-[![Aspire](https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Fraw.githubusercontent.com%2FMurmli%2FMurmliV2%2Fmain%2Fsrc%2Fbackend%2FMurmli.Backend.Aspire%2FMurmli.Backend.Aspire.csproj&query=substring-after%28%2FProject%2F%40Sdk%2C%27%2F%27%29&label=Aspire&logo=dotnet&logoColor=white&color=512BD4)](https://github.com/Murmli/MurmliV2/blob/main/src/backend/Murmli.Backend.Aspire/Murmli.Backend.Aspire.csproj)
-[![Node.js](https://img.shields.io/badge/dynamic/yaml?url=https%3A%2F%2Fraw.githubusercontent.com%2FMurmli%2FMurmliV2%2Fmain%2Fsrc%2Fauth%2F.nvmrc&query=%24&label=Node.js&logo=nodedotjs&logoColor=white&color=5FA04E)](https://github.com/Murmli/MurmliV2/blob/main/src/auth/.nvmrc)
-[![Astro](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FMurmli%2FMurmliV2%2Fmain%2Fsrc%2Fwebsite%2Fpackage.json&query=%24.dependencies.astro&label=Astro&logo=astro&logoColor=white&color=BC52EE)](https://github.com/Murmli/MurmliV2/blob/main/src/website/package.json)
-
-</div>
-
-Murmli soll Rezepte, Wochenplan, Einkaufsliste und Kalorienzähler in einer App für iOS und Android vereinen und dazu einen Assistenten bieten, dem man per Text, Sprache oder Foto sagt, was man braucht. Gedacht ist es für Einzelne und Haushalte, die gemeinsam planen und einkaufen.
-
-## Stand
-
-Murmli V2 ist der Neubau von [Version 1](https://www.murmli.de) und steckt noch im Test.
-
-- **Gebaut** ist bisher vor allem die Einkaufsliste, die auch ohne Netz funktioniert und sich über die eigenen Geräte abgleicht, samt Backend, Anmeldung mit Apple bzw. Google und Produktdatenbank aus Open Food Facts.
-- **Im Backend** steht das Teilen von Listen mit anderen Konten, in der App fehlt es noch ([#144](https://github.com/Murmli/MurmliV2/issues/144)).
-- **Geplant** sind Rezepte, Wochenplan, Kalorienzähler und Assistent.
+**Murmli** soll Rezepte, Wochenplan, Einkaufsliste und Kalorienzähler in einer App für iOS und Android vereinen und dazu einen Assistenten bieten, dem man per Text, Sprache oder Foto sagt, was man braucht. Gedacht ist es für Einzelne und Haushalte, die gemeinsam planen und einkaufen.
 
 ## Aufbau
 
