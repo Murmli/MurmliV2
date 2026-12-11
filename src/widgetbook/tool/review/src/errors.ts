@@ -23,6 +23,20 @@ export type Occurrence = {
 	capture: string;
 };
 
+export type ErrorGroup = {
+	fingerprint: string;
+	kind: ErrorKind;
+	summary: string;
+	source?: string;
+	detail?: string;
+	occurrences: Occurrence[];
+};
+
+const anotherExceptionPrefix = "Another exception was thrown: ";
+const thrownMarker = /^The following .+ was thrown/;
+const relevantWidgetMarker = "The relevant error-causing widget was";
+const creationLocation = /(?:package:|file:\/\/\/)[^\s)]+\.dart:\d+:\d+/;
+const numberPattern = /\d+(?:\.\d+)?/g;
 const allowedHostname = "127.0.0.1";
 const failedStatusThreshold = 400;
 
@@ -36,11 +50,91 @@ export function classifyMessage(
 	return text.includes("overflowed by") ? "overflow" : "exception";
 }
 
+export function normalizeSummary(text: string): string {
+	const lines = (
+		text.startsWith(anotherExceptionPrefix)
+			? text.slice(anotherExceptionPrefix.length)
+			: text
+	).split(/\r?\n/);
+	const thrownIndex = lines.findIndex((line) => thrownMarker.test(line));
+	const summaryLine =
+		lines.slice(thrownIndex + 1).find((line) => line.trim() !== "") ?? "";
+	return summaryLine.replace(numberPattern, "#").trim();
+}
+
+export function extractSource(fullReport: string): string | undefined {
+	const markerIndex = fullReport.indexOf(relevantWidgetMarker);
+	if (markerIndex < 0) {
+		return undefined;
+	}
+	return creationLocation.exec(fullReport.slice(markerIndex))?.[0];
+}
+
+export function errorFingerprint(
+	kind: ErrorKind,
+	summary: string,
+	source: string | undefined,
+	useCasePath: string,
+): string {
+	return `${kind}|${summary}|${source ?? useCasePath}`;
+}
+
+export function groupErrors(
+	events: readonly TargetedErrorEvent[],
+	details: ReadonlyMap<string, string>,
+): ErrorGroup[] {
+	const groups = new Map<string, ErrorGroup>();
+	for (const event of events) {
+		const summary = normalizeSummary(event.text);
+		const detail = details.get(event.target.path);
+		const matchingDetail =
+			detail !== undefined && normalizeSummary(detail) === summary
+				? detail
+				: undefined;
+		const source =
+			matchingDetail === undefined ? undefined : extractSource(matchingDetail);
+		const fingerprint = errorFingerprint(
+			event.kind,
+			summary,
+			source,
+			event.target.path,
+		);
+		const group = groups.get(fingerprint) ?? {
+			fingerprint,
+			kind: event.kind,
+			summary,
+			...(source === undefined ? {} : { source }),
+			...(matchingDetail === undefined ? {} : { detail: matchingDetail }),
+			occurrences: [],
+		};
+		const occurrence = occurrenceOf(event);
+		if (
+			!group.occurrences.some((known) => known.capture === occurrence.capture)
+		) {
+			group.occurrences.push(occurrence);
+		}
+		groups.set(fingerprint, group);
+	}
+	return [...groups.values()]
+		.map((group) => ({
+			...group,
+			occurrences: group.occurrences.toSorted((left, right) =>
+				left.capture.localeCompare(right.capture),
+			),
+		}))
+		.sort(
+			(left, right) =>
+				left.kind.localeCompare(right.kind) ||
+				left.summary.localeCompare(right.summary) ||
+				left.fingerprint.localeCompare(right.fingerprint),
+		);
+}
+
 export function isTargeted(event: ErrorEvent): event is TargetedErrorEvent {
 	return event.target !== undefined;
 }
 
-export function occurrenceOf({ target }: TargetedErrorEvent): Occurrence {
+function occurrenceOf({ target }: TargetedErrorEvent): Occurrence {
 	return {
 		useCase: target.path,
 		device: target.device.label,

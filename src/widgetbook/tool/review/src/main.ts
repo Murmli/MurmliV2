@@ -22,11 +22,12 @@ import {
 	openCapturePage,
 } from "./capture.ts";
 import { type Device, languages, themes } from "./devices.ts";
+import { collectFullReports } from "./diagnostics.ts";
 import { parseUseCases, type UseCase } from "./enumeration.ts";
 import {
 	type ErrorEvent,
+	groupErrors,
 	isTargeted,
-	occurrenceOf,
 	type TargetedErrorEvent,
 } from "./errors.ts";
 import { readHead, readStatus } from "./git.ts";
@@ -89,6 +90,7 @@ const captureProblems: CaptureProblem[] = [];
 let readback: ReadbackEntry[] = [];
 const events: ErrorEvent[] = [];
 let canaryEvents: CanaryEvents | undefined;
+let fullReports = new Map<string, string>();
 
 try {
 	await review();
@@ -187,14 +189,10 @@ async function review(): Promise<void> {
 				`errors during page start-up: ${startupEvents.length}`,
 			);
 		}
-		const groups = realEvents().map((event) => ({
-			kind: event.kind,
-			summary: event.text,
-			occurrences: [occurrenceOf(event)],
-		}));
+		const groups = groupErrors(realEvents(), fullReports);
 		await writeFile(
 			join(runFolder, "errors.json"),
-			`${JSON.stringify({ startup: startupEvents, canary: canaryEvents ?? { overflow: [], exception: [], async: [] }, groups }, null, 2)}\n`,
+			`${JSON.stringify({ startup: startupEvents, canary: canaryEvents ?? null, groups }, null, 2)}\n`,
 		);
 		const residue = await canaryResidue(locations);
 		if (residue !== undefined) {
@@ -317,6 +315,7 @@ async function capture(
 				},
 			);
 		}
+		fullReports = await collectFullReports(browser, server.url, realEvents());
 		return true;
 	} finally {
 		await closeServer();
