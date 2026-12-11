@@ -83,6 +83,7 @@ describe("parseArguments", () => {
 		assert.deepEqual(parseArguments(["run"]), {
 			command: "run",
 			selection: { all: true },
+			workers: 3,
 		});
 	});
 
@@ -90,13 +91,18 @@ describe("parseArguments", () => {
 		assert.deepEqual(parseArguments(["run", "--group", "shopping"]), {
 			command: "run",
 			selection: { group: "shopping" },
+			workers: 3,
 		});
 	});
 
 	test("a path prefix selects that prefix", () => {
 		assert.deepEqual(
 			parseArguments(["run", "--path-prefix", "components/dialogs/"]),
-			{ command: "run", selection: { pathPrefix: "components/dialogs/" } },
+			{
+				command: "run",
+				selection: { pathPrefix: "components/dialogs/" },
+				workers: 3,
+			},
 		);
 	});
 
@@ -125,5 +131,24 @@ describe("parseArguments", () => {
 
 	test("an empty path prefix is a usage error", () => {
 		assert.ok("error" in parseArguments(["run", "--path-prefix", ""]));
+	});
+
+	test("a worker count from 1 to 6 is accepted", () => {
+		for (const workers of [1, 6]) {
+			assert.deepEqual(parseArguments(["run", "--workers", String(workers)]), {
+				command: "run",
+				selection: { all: true },
+				workers,
+			});
+		}
+	});
+
+	test("a worker count outside 1 to 6 or not an integer is a usage error", () => {
+		for (const workers of ["0", "7", "-1", "2.5", "three", ""]) {
+			assert.ok(
+				"error" in parseArguments(["run", "--workers", workers]),
+				workers,
+			);
+		}
 	});
 });

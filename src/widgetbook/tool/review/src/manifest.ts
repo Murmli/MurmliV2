@@ -34,13 +34,16 @@ export type Manifest = {
 	buildMode: "debug";
 	versions: Environment;
 	selection: Selection & {
-		theme: string;
-		language: string;
+		themes: readonly string[];
+		languages: readonly string[];
 		useCases: UseCase[];
 	};
 	devices: DeviceDescription[];
+	workers: number;
 	expected: number;
 	captured: number;
+	expectedCaptures: number;
+	capturedCaptures: number;
 	environmentFingerprint: string;
 	valid: boolean;
 	invalidReasons: string[];
