@@ -10,7 +10,13 @@ import {
 	partitionUseCases,
 	removeCanary,
 } from "./canary.ts";
-import { captureFileName, captureUseCase, openCapturePage } from "./capture.ts";
+import {
+	type CaptureProblem,
+	captureFileName,
+	captureProblemsReason,
+	captureUseCase,
+	openCapturePage,
+} from "./capture.ts";
 import { type Device, languages, themes } from "./devices.ts";
 import { parseUseCases, type UseCase } from "./enumeration.ts";
 import { readHead, readStatus } from "./git.ts";
@@ -27,6 +33,11 @@ import {
 	writeManifest,
 } from "./manifest.ts";
 import { checkPrerequisites } from "./preflight.ts";
+import {
+	type ReadbackEntry,
+	readbackReasons,
+	runProbePass,
+} from "./readback.ts";
 import type { CaptureTarget } from "./route.ts";
 import { createRunFolder, runFolderName } from "./run-folder.ts";
 import { startServer } from "./server.ts";
@@ -64,6 +75,8 @@ let usageFailure = false;
 let selected: UseCase[] = [];
 let targets: CaptureTarget[] = [];
 const writtenCaptures = new Map<string, number>();
+const captureProblems: CaptureProblem[] = [];
+let readback: ReadbackEntry[] = [];
 
 try {
 	await review();
@@ -128,10 +141,11 @@ async function review(): Promise<void> {
 				);
 			} else {
 				targets = captureJobs(selected);
-				await capture(browser, runFolder, parsed.workers);
+				const proceeded = await capture(browser, runFolder, parsed.workers);
 				if (
-					capturedUseCases() !== selected.length ||
-					capturedCaptures() !== targets.length
+					proceeded &&
+					(capturedUseCases() !== selected.length ||
+						capturedCaptures() !== targets.length)
 				) {
 					invalidReasons.push(
 						`capture incomplete: ${describeCounts()} (expected ${selected.length} use cases, ${targets.length} captures)`,
@@ -142,6 +156,10 @@ async function review(): Promise<void> {
 	} catch (error) {
 		invalidReasons.push(error instanceof Error ? error.message : String(error));
 	} finally {
+		const problemsReason = captureProblemsReason(captureProblems);
+		if (problemsReason !== undefined) {
+			invalidReasons.push(problemsReason);
+		}
 		const residue = await canaryResidue(locations);
 		if (residue !== undefined) {
 			invalidReasons.push(residue);
@@ -175,6 +193,8 @@ async function review(): Promise<void> {
 			},
 			canary,
 			devices: deviceDescriptions,
+			readback,
+			captureProblems,
 			workers: parsed.workers,
 			expected: selected.length,
 			captured: capturedUseCases(),
@@ -202,12 +222,24 @@ async function capture(
 	browser: Browser,
 	runFolder: string,
 	workerCount: number,
-): Promise<void> {
+): Promise<boolean> {
 	const server = await startServer(locations.webBuildDirectory);
 	const closeServer = onceOnly(() => server.close());
 	cleanups.push(closeServer);
 	try {
-		for (const device of devicesOf(targets)) {
+		const devices = devicesOf(targets);
+		const probePass = await runProbePass(browser, server.url, devices);
+		readback = probePass.readback;
+		const readbackFailures = readbackReasons(readback);
+		invalidReasons.push(...readbackFailures);
+		if (readbackFailures.length > 0) {
+			return false;
+		}
+		for (const device of devices) {
+			const welcomeHashes = probePass.welcomeHashes.get(device.slug);
+			if (welcomeHashes === undefined) {
+				throw new Error(`no welcome page reference for ${device.label}`);
+			}
 			await runWorkers(
 				targets.filter((target) => target.device === device),
 				workerCount,
@@ -215,10 +247,16 @@ async function capture(
 					const page = await openCapturePage(browser, server.url, device);
 					return {
 						async work(target: CaptureTarget) {
-							await writeFile(
-								join(runFolder, "captures", captureFileName(target)),
-								await captureUseCase(page, target),
+							const { image, problems } = await captureUseCase(
+								page,
+								target,
+								welcomeHashes,
 							);
+							const file = captureFileName(target);
+							await writeFile(join(runFolder, "captures", file), image);
+							if (problems.length > 0) {
+								captureProblems.push({ file, problems });
+							}
 							writtenCaptures.set(
 								target.path,
 								(writtenCaptures.get(target.path) ?? 0) + 1,
@@ -229,6 +267,7 @@ async function capture(
 				},
 			);
 		}
+		return true;
 	} finally {
 		await closeServer();
 	}

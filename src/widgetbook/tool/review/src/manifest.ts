@@ -4,11 +4,13 @@ import { platform, release } from "node:os";
 import { join } from "node:path";
 import type { Browser } from "playwright";
 import type { CanaryReport } from "./canary.ts";
+import type { CaptureProblem } from "./capture.ts";
 import type { Device } from "./devices.ts";
 import type { UseCase } from "./enumeration.ts";
 import type { Selection } from "./groups.ts";
 import type { Locations } from "./locations.ts";
 import { runCommand } from "./process.ts";
+import type { ReadbackEntry } from "./readback.ts";
 
 export type Environment = {
 	flutter: string;
@@ -41,6 +43,8 @@ export type Manifest = {
 	};
 	canary: CanaryReport;
 	devices: DeviceDescription[];
+	readback: ReadbackEntry[];
+	captureProblems: CaptureProblem[];
 	workers: number;
 	expected: number;
 	captured: number;
