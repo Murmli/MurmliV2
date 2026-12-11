@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium } from "playwright";
 import { parseArguments, usage } from "./arguments.ts";
@@ -6,7 +6,17 @@ import { buildWidgetbook } from "./build.ts";
 import { captureFileName, captureUseCase, openCapturePage } from "./capture.ts";
 import { languages, phoneDevices, themes } from "./devices.ts";
 import { countGeneratedUseCases, parseUseCases } from "./enumeration.ts";
+import { readHead, readStatus } from "./git.ts";
 import { resolveLocations } from "./locations.ts";
+import {
+	collectEnvironment,
+	describeDevices,
+	environmentFingerprint,
+	type Manifest,
+	treeChangeReason,
+	writeManifest,
+} from "./manifest.ts";
+import { createRunFolder, runFolderName } from "./run-folder.ts";
 import { startServer } from "./server.ts";
 
 const parsed = parseArguments(process.argv.slice(2));
@@ -16,18 +26,23 @@ if ("error" in parsed) {
 }
 
 const locations = resolveLocations();
-const [device] = phoneDevices;
+const startedAt = new Date();
+const devices = [phoneDevices[0]];
 const [theme] = themes;
 const [language] = languages;
 
-const runDirectory = join(
-	locations.reviewOutputDirectory,
-	new Date().toISOString().replaceAll(":", "-"),
-);
-const capturesDirectory = join(runDirectory, "captures");
-const useCasesFile = join(runDirectory, "use-cases.json");
-await mkdir(capturesDirectory, { recursive: true });
+const sha = await readHead(locations.repositoryRoot);
+const statusBefore = await readStatus(locations.repositoryRoot);
+const runId = runFolderName(startedAt, sha);
+const runFolder = await createRunFolder(locations.reviewOutputDirectory, runId);
+const useCasesFile = join(runFolder, "use-cases.json");
 
+const invalidReasons: string[] = [];
+let usageFailure = false;
+let selected: { path: string; name: string }[] = [];
+let captured = 0;
+
+const browser = await chromium.launch();
 try {
 	await buildWidgetbook(locations, useCasesFile);
 	const useCases = parseUseCases(await readFile(useCasesFile, "utf8"));
@@ -39,50 +54,79 @@ try {
 			`The enumeration lists ${useCases.length} use cases, the generated directories ${generatedCount}.`,
 		);
 	}
-	const selected = useCases.filter((useCase) =>
+	selected = useCases.filter((useCase) =>
 		useCase.path.startsWith(parsed.pathPrefix),
 	);
 	if (selected.length === 0) {
-		console.error(`No use case path starts with ${parsed.pathPrefix}.`);
-		process.exitCode = 2;
+		usageFailure = true;
+		invalidReasons.push(`No use case path starts with ${parsed.pathPrefix}.`);
 	} else {
 		await capture(selected.map((useCase) => useCase.path));
-		await writeFile(
-			join(runDirectory, "manifest.json"),
-			JSON.stringify(
-				{
-					buildMode: "debug",
-					pathPrefix: parsed.pathPrefix,
-					device: device.label,
-					theme,
-					language,
-					useCases: selected,
-				},
-				null,
-				2,
-			),
-		);
-		console.log(`${selected.length} captures in ${runDirectory}`);
 	}
 } catch (error) {
-	console.error(error instanceof Error ? error.message : error);
-	process.exitCode = 1;
+	invalidReasons.push(error instanceof Error ? error.message : String(error));
+} finally {
+	const treeChange = treeChangeReason(
+		statusBefore,
+		await readStatus(locations.repositoryRoot),
+	);
+	if (treeChange !== undefined) {
+		invalidReasons.push(treeChange);
+	}
+	const finishedAt = new Date();
+	const versions = await collectEnvironment(locations, browser);
+	await browser.close();
+	const deviceDescriptions = describeDevices(devices);
+	const manifest: Manifest = {
+		schemaVersion: 1,
+		runId,
+		startedAt: startedAt.toISOString(),
+		finishedAt: finishedAt.toISOString(),
+		durationSeconds: Math.round(
+			(finishedAt.getTime() - startedAt.getTime()) / 1000,
+		),
+		git: { sha, dirty: statusBefore !== "" },
+		buildMode: "debug",
+		versions,
+		selection: {
+			pathPrefix: parsed.pathPrefix,
+			theme,
+			language,
+			useCases: selected,
+		},
+		devices: deviceDescriptions,
+		expected: selected.length,
+		captured,
+		environmentFingerprint: environmentFingerprint(
+			versions,
+			deviceDescriptions,
+		),
+		valid: invalidReasons.length === 0,
+		invalidReasons,
+	};
+	await writeManifest(runFolder, manifest);
+	if (manifest.valid) {
+		console.log(`${captured} captures in ${runFolder}`);
+	} else {
+		console.error(invalidReasons.join("\n"));
+		process.exitCode = usageFailure ? 2 : 1;
+	}
 }
 
 async function capture(paths: readonly string[]): Promise<void> {
+	const [device] = devices;
 	const server = await startServer(locations.webBuildDirectory);
-	const browser = await chromium.launch();
 	try {
 		const page = await openCapturePage(browser, server.url, device);
 		for (const path of paths) {
 			const target = { path, device, theme, language };
 			await writeFile(
-				join(capturesDirectory, captureFileName(target)),
+				join(runFolder, "captures", captureFileName(target)),
 				await captureUseCase(page, target),
 			);
+			captured += 1;
 		}
 	} finally {
-		await browser.close();
 		await server.close();
 	}
 }
