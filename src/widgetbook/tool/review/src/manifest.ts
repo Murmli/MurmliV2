@@ -5,6 +5,7 @@ import { join } from "node:path";
 import type { Browser } from "playwright";
 import type { Device } from "./devices.ts";
 import type { UseCase } from "./enumeration.ts";
+import type { Selection } from "./groups.ts";
 import type { Locations } from "./locations.ts";
 import { runCommand } from "./process.ts";
 
@@ -32,8 +33,7 @@ export type Manifest = {
 	git: { sha: string; dirty: boolean };
 	buildMode: "debug";
 	versions: Environment;
-	selection: {
-		pathPrefix: string;
+	selection: Selection & {
 		theme: string;
 		language: string;
 		useCases: UseCase[];

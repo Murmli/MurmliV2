@@ -1,10 +1,13 @@
 import { parseArgs } from "node:util";
+import { groups, type Selection } from "./groups.ts";
 
-export type Arguments = { command: "run"; pathPrefix: string };
+export type Arguments = { command: "run"; selection: Selection };
 
 export type ArgumentsResult = Arguments | { error: string };
 
-export const usage = "Usage: npm run review -- --path-prefix <prefix>";
+const groupNames: readonly string[] = groups.map((group) => group.name);
+
+export const usage = `Usage: npm run review -- [--group <${groupNames.join("|")}> | --path-prefix <prefix>]`;
 
 export function parseArguments(argv: readonly string[]): ArgumentsResult {
 	let parsed: ReturnType<typeof parse>;
@@ -17,25 +20,41 @@ export function parseArguments(argv: readonly string[]): ArgumentsResult {
 	if (positionals.length !== 1 || positionals[0] !== "run") {
 		return { error: "The only command is run." };
 	}
+	const group = values.group;
 	const pathPrefix = values["path-prefix"];
-	if (
-		pathPrefix === undefined ||
-		pathPrefix === "" ||
-		pathPrefix.startsWith("/") ||
-		/\s/.test(pathPrefix)
-	) {
-		return {
-			error:
-				"--path-prefix is required and must not be empty, start with / or contain whitespace.",
-		};
+	if (group !== undefined && pathPrefix !== undefined) {
+		return { error: "--group and --path-prefix cannot be combined." };
 	}
-	return { command: "run", pathPrefix };
+	if (group !== undefined) {
+		const matched = groups.find((candidate) => candidate.name === group);
+		if (matched === undefined) {
+			return { error: `--group must be one of ${groupNames.join(", ")}.` };
+		}
+		return { command: "run", selection: { group: matched.name } };
+	}
+	if (pathPrefix !== undefined) {
+		if (
+			pathPrefix === "" ||
+			pathPrefix.startsWith("/") ||
+			/\s/.test(pathPrefix)
+		) {
+			return {
+				error:
+					"--path-prefix must not be empty, start with / or contain whitespace.",
+			};
+		}
+		return { command: "run", selection: { pathPrefix } };
+	}
+	return { command: "run", selection: { all: true } };
 }
 
 function parse(argv: readonly string[]) {
 	return parseArgs({
 		args: [...argv],
-		options: { "path-prefix": { type: "string" } },
+		options: {
+			group: { type: "string" },
+			"path-prefix": { type: "string" },
+		},
 		allowPositionals: true,
 		strict: true,
 	});

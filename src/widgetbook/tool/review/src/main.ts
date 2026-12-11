@@ -7,6 +7,7 @@ import { captureFileName, captureUseCase, openCapturePage } from "./capture.ts";
 import { languages, phoneDevices, themes } from "./devices.ts";
 import { countGeneratedUseCases, parseUseCases } from "./enumeration.ts";
 import { readHead, readStatus } from "./git.ts";
+import { selectUseCases, unassignedPaths } from "./groups.ts";
 import { resolveLocations } from "./locations.ts";
 import {
 	collectEnvironment,
@@ -56,19 +57,25 @@ try {
 	const generatedCount = countGeneratedUseCases(
 		await readFile(locations.generatedDirectoriesFile, "utf8"),
 	);
+	const unassigned = unassignedPaths(useCases);
+	if (unassigned.length > 0) {
+		invalidReasons.push(`use cases without group: ${unassigned.join(", ")}`);
+	}
 	if (generatedCount !== useCases.length) {
-		throw new Error(
-			`The enumeration lists ${useCases.length} use cases, the generated directories ${generatedCount}.`,
+		invalidReasons.push(
+			`enumeration incomplete: ${generatedCount} generated, ${useCases.length} enumerated`,
 		);
 	}
-	selected = useCases.filter((useCase) =>
-		useCase.path.startsWith(parsed.pathPrefix),
-	);
-	if (selected.length === 0) {
-		usageFailure = true;
-		invalidReasons.push(`No use case path starts with ${parsed.pathPrefix}.`);
-	} else {
-		await capture(selected.map((useCase) => useCase.path));
+	selected = selectUseCases(useCases, parsed.selection);
+	if (invalidReasons.length === 0) {
+		if (selected.length === 0) {
+			usageFailure = true;
+			invalidReasons.push(
+				`No use case matches the selection ${JSON.stringify(parsed.selection)}.`,
+			);
+		} else {
+			await capture(selected.map((useCase) => useCase.path));
+		}
 	}
 } catch (error) {
 	invalidReasons.push(error instanceof Error ? error.message : String(error));
@@ -96,7 +103,7 @@ try {
 		buildMode: "debug",
 		versions,
 		selection: {
-			pathPrefix: parsed.pathPrefix,
+			...parsed.selection,
 			theme,
 			language,
 			useCases: selected,
