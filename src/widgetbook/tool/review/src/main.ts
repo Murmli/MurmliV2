@@ -2,6 +2,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { type Browser, chromium } from "playwright";
 import { parseArguments, usage } from "./arguments.ts";
+import { deriveAutoFindings, singleGroupOf } from "./auto-findings.ts";
 import { buildWidgetbook, runBuildRunner } from "./build.ts";
 import {
 	assessCanary,
@@ -216,6 +217,11 @@ async function review(): Promise<void> {
 			join(runFolder, "flags.json"),
 			`${JSON.stringify({ thresholds: flagThresholds, flags }, null, 2)}\n`,
 		);
+		const autoFindings = deriveAutoFindings(groups, flags, runId);
+		await writeFile(
+			join(runFolder, "auto-findings.json"),
+			`${JSON.stringify({ run: runId, group: singleGroupOf(selected.map((useCase) => useCase.path)), findings: autoFindings }, null, 2)}\n`,
+		);
 		const residue = await canaryResidue(locations);
 		if (residue !== undefined) {
 			invalidReasons.push(residue);
@@ -278,6 +284,7 @@ async function review(): Promise<void> {
 		if (selected.length > 0) {
 			console.log(`${describeCounts()} in ${runFolder}`);
 			console.log(`unstable captures: ${unstableCaptures.length}`);
+			console.log(`automatic findings: ${autoFindings.length}`);
 			console.log(
 				`flags: ${Object.entries(manifest.flags)
 					.map(([kind, count]) => `${kind} ${count}`)
