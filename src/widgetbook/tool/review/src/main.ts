@@ -19,6 +19,7 @@ import {
 	type CaptureProblem,
 	captureProblemsReason,
 	captureUseCase,
+	hashImage,
 	openCapturePage,
 } from "./capture.ts";
 import { type Device, languages, themes } from "./devices.ts";
@@ -30,6 +31,14 @@ import {
 	isTargeted,
 	type TargetedErrorEvent,
 } from "./errors.ts";
+import {
+	captureFlags,
+	countFlags,
+	type Flag,
+	flagThresholds,
+	type HashedCapture,
+	pairFlags,
+} from "./flags.ts";
 import { readHead, readStatus } from "./git.ts";
 import { selectUseCases, unassignedPaths } from "./groups.ts";
 import { captureJobs } from "./jobs.ts";
@@ -90,6 +99,8 @@ const writtenCaptures = new Map<string, number>();
 const captureProblems: CaptureProblem[] = [];
 let readback: ReadbackEntry[] = [];
 const unstableCaptures: UnstableCapture[] = [];
+const hashedCaptures: HashedCapture[] = [];
+const captureFlagList: Flag[] = [];
 const events: ErrorEvent[] = [];
 let canaryEvents: CanaryEvents | undefined;
 const fullReports = new Map<string, string>();
@@ -196,6 +207,15 @@ async function review(): Promise<void> {
 			join(runFolder, "errors.json"),
 			`${JSON.stringify({ startup: startupEvents, canary: canaryEvents ?? null, groups }, null, 2)}\n`,
 		);
+		const flags = [...captureFlagList, ...pairFlags(hashedCaptures)].toSorted(
+			(left, right) =>
+				left.kind.localeCompare(right.kind) ||
+				left.files[0].localeCompare(right.files[0]),
+		);
+		await writeFile(
+			join(runFolder, "flags.json"),
+			`${JSON.stringify({ thresholds: flagThresholds, flags }, null, 2)}\n`,
+		);
 		const residue = await canaryResidue(locations);
 		if (residue !== undefined) {
 			invalidReasons.push(residue);
@@ -234,6 +254,7 @@ async function review(): Promise<void> {
 			unstable: unstableCaptures.toSorted((left, right) =>
 				left.file.localeCompare(right.file),
 			),
+			flags: countFlags(flags),
 			errors: {
 				groups: groups.length,
 				occurrences: groups.reduce(
@@ -257,6 +278,11 @@ async function review(): Promise<void> {
 		if (selected.length > 0) {
 			console.log(`${describeCounts()} in ${runFolder}`);
 			console.log(`unstable captures: ${unstableCaptures.length}`);
+			console.log(
+				`flags: ${Object.entries(manifest.flags)
+					.map(([kind, count]) => `${kind} ${count}`)
+					.join(", ")}`,
+			);
 		}
 		if (!manifest.valid) {
 			console.error(invalidReasons.join("\n"));
@@ -311,6 +337,8 @@ async function capture(
 								unstableCaptures.push({ file, reason: unstableReason });
 							}
 							await writeFile(join(runFolder, "captures", file), image);
+							hashedCaptures.push({ target, file, sha256: hashImage(image) });
+							captureFlagList.push(...captureFlags(target, file, image));
 							if (problems.length > 0) {
 								captureProblems.push({ file, problems });
 							}

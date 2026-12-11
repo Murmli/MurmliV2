@@ -7,6 +7,7 @@ import type { CanaryReport } from "./canary.ts";
 import type { CaptureProblem } from "./capture.ts";
 import type { Device } from "./devices.ts";
 import type { UseCase } from "./enumeration.ts";
+import type { FlagKind } from "./flags.ts";
 import type { Selection } from "./groups.ts";
 import type { Locations } from "./locations.ts";
 import { runCommand } from "./process.ts";
@@ -47,6 +48,7 @@ export type Manifest = {
 	readback: ReadbackEntry[];
 	captureProblems: CaptureProblem[];
 	unstable: UnstableCapture[];
+	flags: Record<FlagKind, number>;
 	errors: { groups: number; occurrences: number };
 	workers: number;
 	expected: number;
