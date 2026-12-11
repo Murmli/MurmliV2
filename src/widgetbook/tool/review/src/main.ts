@@ -22,7 +22,7 @@ import {
 	openCapturePage,
 } from "./capture.ts";
 import { type Device, languages, themes } from "./devices.ts";
-import { collectFullReports } from "./diagnostics.ts";
+import { rerunWithFullReport } from "./diagnostics.ts";
 import { parseUseCases, type UseCase } from "./enumeration.ts";
 import {
 	type ErrorEvent,
@@ -90,7 +90,7 @@ const captureProblems: CaptureProblem[] = [];
 let readback: ReadbackEntry[] = [];
 const events: ErrorEvent[] = [];
 let canaryEvents: CanaryEvents | undefined;
-let fullReports = new Map<string, string>();
+const fullReports = new Map<string, string>();
 
 try {
 	await review();
@@ -315,7 +315,7 @@ async function capture(
 				},
 			);
 		}
-		fullReports = await collectFullReports(browser, server.url, realEvents());
+		await collectFullReports(browser, server.url);
 		return true;
 	} finally {
 		await closeServer();
@@ -357,6 +357,24 @@ function handleSignal(): void {
 	}
 	signalReceived = true;
 	void runCleanups().finally(() => process.exit(130));
+}
+
+async function collectFullReports(
+	browser: Browser,
+	baseUrl: string,
+): Promise<void> {
+	const firstTargets = new Map<string, CaptureTarget>();
+	for (const { target } of realEvents()) {
+		if (!firstTargets.has(target.path)) {
+			firstTargets.set(target.path, target);
+		}
+	}
+	for (const [path, target] of firstTargets) {
+		const report = await rerunWithFullReport(browser, baseUrl, target);
+		if (report !== undefined) {
+			fullReports.set(path, report);
+		}
+	}
 }
 
 function realEvents(): TargetedErrorEvent[] {
