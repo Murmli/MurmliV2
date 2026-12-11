@@ -215,6 +215,19 @@ Konvention, geht die vor.
   mit `#123`-Links im Body: `gh issue create --parent <eltern-nummer>` beim
   Anlegen bzw. `gh issue edit <eltern-nummer> --add-sub-issue <nummer>`
   nachträglich.
+- Jedes neue Issue bekommt beim Anlegen genau einen Issue-Type
+  (`gh issue create --type <typ>`): `Bug` für fehlerhaftes oder
+  unzuverlässiges Verhalten, `Feature` für Verhalten, das Nutzer bemerken,
+  `Task` für alles ohne neues Verhalten für Nutzer (Updates, Umbau ohne
+  sichtbare Änderung, Infrastruktur, CI, Tooling, Doku, Klärungen). Die Art
+  trägt nur der Type, Labels wie `bug` oder `enhancement` gibt es nicht.
+- Jedes neue Issue bekommt per `--label` jedes `area:`-Label, dessen Bereich
+  sich für das erwartete Verhalten ändern muss, mehrere sind normal:
+  `area: frontend` (App und Widgetbook), `area: backend` (API, Abgleich,
+  Datenbank, Produktimport, Aspire und Azure), `area: auth` (Better Auth),
+  `area: website` (Website) und `area: documentation` nur, wenn Doku das
+  eigentliche Ergebnis ist, nicht für die Doku, die jede Änderung mitzieht.
+  Keine neuen Labels anlegen.
 
 ## Pull Requests
 
