@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, test } from "node:test";
 import { parseArguments } from "../src/arguments.ts";
 import { parseUseCases } from "../src/enumeration.ts";
@@ -13,6 +14,18 @@ import {
 const useCases = parseUseCases(
 	readFileSync(new URL("fixtures/use-cases.json", import.meta.url), "utf8"),
 );
+
+const reportArguments = [
+	"report",
+	"--run",
+	"build/review/run-1",
+	"--findings",
+	"findings.json",
+	"--known-decisions",
+	"known.md",
+	"--board-excerpt",
+	"board.md",
+];
 
 describe("groups", () => {
 	test("the 164 enumerated use cases split into 20, 35, 18, 36 and 55 per group", () => {
@@ -150,5 +163,39 @@ describe("parseArguments", () => {
 				workers,
 			);
 		}
+	});
+
+	test("the report command resolves its four paths against the current directory", () => {
+		assert.deepEqual(parseArguments(reportArguments), {
+			command: "report",
+			run: resolve("build/review/run-1"),
+			findings: resolve("findings.json"),
+			knownDecisions: resolve("known.md"),
+			boardExcerpt: resolve("board.md"),
+		});
+	});
+
+	test("the report command without --board-excerpt names the missing option", () => {
+		const result = parseArguments(reportArguments.slice(0, -2));
+
+		assert.deepEqual(result, {
+			error: "The report command needs --board-excerpt.",
+		});
+	});
+
+	test("the report command rejects an option of the run command", () => {
+		const result = parseArguments([...reportArguments, "--group", "atoms"]);
+
+		assert.ok("error" in result);
+	});
+
+	test("the run command rejects an option of the report command", () => {
+		const result = parseArguments(["run", "--run", "x"]);
+
+		assert.ok("error" in result);
+	});
+
+	test("an unknown command gives an error", () => {
+		assert.ok("error" in parseArguments(["publish"]));
 	});
 });

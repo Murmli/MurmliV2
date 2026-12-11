@@ -60,6 +60,7 @@ import {
 	runProbePass,
 } from "./readback.ts";
 import { renderReport } from "./report.ts";
+import { runReportCommand } from "./report-command.ts";
 import { readReportData } from "./report-data.ts";
 import { type CaptureTarget, captureFileName } from "./route.ts";
 import { createRunFolder, runFolderName } from "./run-folder.ts";
@@ -71,6 +72,9 @@ const argumentsResult = parseArguments(process.argv.slice(2));
 if ("error" in argumentsResult) {
 	console.error(`${argumentsResult.error}\n${usage}`);
 	process.exit(2);
+}
+if (argumentsResult.command === "report") {
+	process.exit(await runReportCommand(argumentsResult));
 }
 const parsed = argumentsResult;
 

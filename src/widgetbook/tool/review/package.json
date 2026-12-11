@@ -7,6 +7,7 @@
 	},
 	"scripts": {
 		"review": "node src/main.ts run",
+		"report": "node src/main.ts report",
 		"test": "node --test \"test/**/*.test.ts\"",
 		"check": "biome ci && tsc --noEmit && node --test \"test/**/*.test.ts\"",
 		"format": "biome check --write"
