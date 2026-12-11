@@ -59,6 +59,8 @@ import {
 	readbackReasons,
 	runProbePass,
 } from "./readback.ts";
+import { renderReport } from "./report.ts";
+import { readReportData } from "./report-data.ts";
 import { type CaptureTarget, captureFileName } from "./route.ts";
 import { createRunFolder, runFolderName } from "./run-folder.ts";
 import { startServer } from "./server.ts";
@@ -281,6 +283,12 @@ async function review(): Promise<void> {
 			invalidReasons,
 		};
 		await writeManifest(runFolder, manifest);
+		const reportFile = join(runFolder, "report.html");
+		await writeFile(
+			reportFile,
+			renderReport((await readReportData(runFolder)).data),
+		);
+		console.log(`report: ${reportFile}`);
 		if (selected.length > 0) {
 			console.log(`${describeCounts()} in ${runFolder}`);
 			console.log(`unstable captures: ${unstableCaptures.length}`);
