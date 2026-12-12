@@ -86,7 +86,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.bySemanticsLabel('Brot abhaken'), findsOneWidget);
-      expect(find.text('Bäckerei').hitTestable(), findsOneWidget);
+      expect(find.text('Bäckerei · 1').hitTestable(), findsOneWidget);
       handle.dispose();
     });
 
@@ -126,13 +126,13 @@ void main() {
       await tester.pump(const Duration(milliseconds: 600));
 
       expect(_liveRegionCount('„Milch“ wird verarbeitet'), 1);
-      expect(find.text('Verschiedenes'), findsNothing);
+      expect(find.textContaining('Verschiedenes'), findsNothing);
 
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
 
       expect(find.text('Milch'), findsOneWidget);
-      expect(find.text('Verschiedenes').hitTestable(), findsOneWidget);
+      expect(find.text('Verschiedenes · 1').hitTestable(), findsOneWidget);
       expect(_liveRegionCount('„Milch“ wird verarbeitet'), 0);
       handle.dispose();
     });

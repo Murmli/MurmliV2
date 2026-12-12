@@ -198,6 +198,7 @@
       "multiple": "$count Artikel gelöscht",
       "undo": "Rückgängig"
     },
+    "categorySection": "$name · $count",
     "checkedSection": "Abgehakt · $count",
     "checkedSectionClear": "Leeren",
     "decimalSeparator": ",",
@@ -338,7 +339,6 @@
       "hint": "Menge und Einheit dürfen leer bleiben.",
       "invalidQuantity": "Menge ungültig. Erlaubt ist eine Zahl über 0 bis ${max: decimalPattern} mit höchstens drei Nachkommastellen.",
       "save": "Speichern",
-      "cancel": "Abbrechen",
       "categorySheetTitle": "Kategorie wählen"
     },
     "categoryOrder": {

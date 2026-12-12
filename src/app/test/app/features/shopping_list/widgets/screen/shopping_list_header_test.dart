@@ -86,7 +86,7 @@ void main() {
       expect(find.byTooltip(shoppingList.menu.tooltip), findsOneWidget);
     });
 
-    testWidgets('an opened list shows its name and its open item count', (
+    testWidgets('an opened list shows only its name without a count', (
       tester,
     ) async {
       await openShoppingListTabWithItems(
@@ -96,7 +96,7 @@ void main() {
       );
 
       expect(inHeader(find.text('Wocheneinkauf')), findsOneWidget);
-      expect(inHeader(find.text(shoppingList.openItemCount(n: 2))), findsOne);
+      expect(inHeader(find.textContaining('offen')), findsNothing);
       expect(inHeader(find.text(tabTitle)), findsNothing);
     });
 
@@ -111,18 +111,6 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(inHeader(find.text(shoppingList.defaultName)), findsOneWidget);
-    });
-
-    testWidgets('a list with only checked items shows nothing open', (
-      tester,
-    ) async {
-      await openShoppingListTabWithItems(
-        tester,
-        openNames: [],
-        checkedNames: ['Eier'],
-      );
-
-      expect(inHeader(find.text(shoppingList.openItemCount(n: 0))), findsOne);
     });
 
     testWidgets('tapping the options button opens the options menu', (

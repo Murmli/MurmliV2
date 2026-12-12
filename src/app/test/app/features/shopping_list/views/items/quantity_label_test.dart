@@ -43,14 +43,37 @@ void main() {
     });
 
     test('shows the number only without a unit', () {
-      expect(quantityLabel(german, _item(quantity: 3)), '3');
+      expect(quantityLabel(german, _item(quantity: 2)), '2');
     });
 
     test('shows the abbreviation only without a quantity', () {
-      final item = _item(unitKey: 'piece');
+      final item = _item(unitKey: 'kilogram');
 
-      expect(quantityLabel(german, item), 'Stk.');
-      expect(quantityLabel(english, item), 'pc.');
+      expect(quantityLabel(german, item), 'kg');
+      expect(quantityLabel(english, item), 'kg');
+    });
+
+    test('shows a quantity of one with its unit', () {
+      expect(
+        quantityLabel(german, _item(quantity: 1, unitKey: 'kilogram')),
+        '1 kg',
+      );
+    });
+
+    test('shows pieces with a quantity', () {
+      final item = _item(quantity: 2, unitKey: 'piece');
+
+      expect(quantityLabel(german, item), '2 Stk.');
+      expect(quantityLabel(english, item), '2 pc.');
+    });
+
+    test('gives no label for a quantity of one without a unit', () {
+      expect(quantityLabel(german, _item(quantity: 1)), isNull);
+    });
+
+    test('gives no label for pieces without a quantity', () {
+      expect(quantityLabel(german, _item(unitKey: 'piece')), isNull);
+      expect(quantityLabel(english, _item(unitKey: 'piece')), isNull);
     });
 
     test('shows the number only for a unit key this version does not know', () {

@@ -145,9 +145,9 @@ void main() {
         ),
       );
 
-      expect(find.text('Gemüse').hitTestable(), findsOneWidget);
-      expect(find.text('Milchprodukte').hitTestable(), findsOneWidget);
-      expect(find.text('Früchte').hitTestable(), findsNothing);
+      expect(find.text('Gemüse · 1').hitTestable(), findsOneWidget);
+      expect(find.text('Milchprodukte · 1').hitTestable(), findsOneWidget);
+      expect(find.textContaining('Früchte').hitTestable(), findsNothing);
     });
 
     testWidgets('the headers follow the category order of the state', (
@@ -158,7 +158,10 @@ void main() {
         _item('Joghurt', category: MarketCategory.dairy),
       ];
       await pumpView(tester, _Host(items: items));
-      expect(_top(tester, 'Gemüse'), lessThan(_top(tester, 'Milchprodukte')));
+      expect(
+        _top(tester, 'Gemüse · 1'),
+        lessThan(_top(tester, 'Milchprodukte · 1')),
+      );
 
       await pumpView(
         tester,
@@ -171,7 +174,10 @@ void main() {
           ]),
         ),
       );
-      expect(_top(tester, 'Milchprodukte'), lessThan(_top(tester, 'Gemüse')));
+      expect(
+        _top(tester, 'Milchprodukte · 1'),
+        lessThan(_top(tester, 'Gemüse · 1')),
+      );
     });
 
     testWidgets('the checked section lies below the last category header', (
@@ -190,7 +196,7 @@ void main() {
 
       expect(
         _top(tester, 'Abgehakt · 1'),
-        greaterThan(_top(tester, 'Milchprodukte')),
+        greaterThan(_top(tester, 'Milchprodukte · 1')),
       );
     });
 
@@ -252,7 +258,7 @@ void main() {
       await tester.tap(_tileOf('Karotte'));
       await tester.pump();
 
-      expect(find.text('Gemüse').hitTestable(), findsNothing);
+      expect(find.textContaining('Gemüse').hitTestable(), findsNothing);
       expect(find.text('Abgehakt · 1'), findsOneWidget);
       expect(
         _top(tester, 'Karotte'),
@@ -315,7 +321,7 @@ void main() {
         expect(find.text(name), findsOneWidget);
         expect(_top(tester, name), greaterThan(_top(tester, 'Abgehakt · 3')));
       }
-      expect(find.text('Gemüse').hitTestable(), findsNothing);
+      expect(find.textContaining('Gemüse').hitTestable(), findsNothing);
     });
 
     testWidgets(

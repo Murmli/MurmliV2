@@ -65,10 +65,10 @@ void main() {
       await _pump(tester);
 
       final titles = [
-        'AUFRÄUMEN',
+        'Aufräumen',
         'Abgehakte entfernen',
         'Liste leeren',
-        'LISTE',
+        'Liste',
         'Kategorien sortieren',
         'Umbenennen',
         'Liste löschen',
@@ -79,7 +79,7 @@ void main() {
       ];
 
       expect(verticalPositions, orderedEquals([...verticalPositions]..sort()));
-      expect(find.text('ENTWICKLUNG'), findsNothing);
+      expect(find.text('Entwicklung'), findsNothing);
     });
 
     testWidgets('puts the development group after the settings entry', (
@@ -88,7 +88,7 @@ void main() {
       await _pump(tester, withSampleItems: true);
 
       expect(
-        tester.getTopLeft(find.text('ENTWICKLUNG')).dy,
+        tester.getTopLeft(find.text('Entwicklung')).dy,
         greaterThan(tester.getTopLeft(find.text('Einstellungen')).dy),
       );
       expect(find.text('Beispielartikel hinzufügen'), findsOneWidget);
@@ -178,12 +178,22 @@ void main() {
       expect(find.text('Umbenennen'), findsOneWidget);
     });
 
-    testWidgets('marks deleting the list as destructive', (tester) async {
+    testWidgets('marks every irreversible removal as destructive', (
+      tester,
+    ) async {
       await _pump(tester);
 
       expect(
-        tester.widget<ListEntry>(_entry('Liste löschen')).isDestructive,
-        isTrue,
+        [
+          for (final title in [
+            'Abgehakte entfernen',
+            'Liste leeren',
+            'Liste löschen',
+            'Kategorien sortieren',
+          ])
+            tester.widget<ListEntry>(_entry(title)).isDestructive,
+        ],
+        [true, true, true, false],
       );
     });
   });

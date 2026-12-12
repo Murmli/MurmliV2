@@ -116,6 +116,7 @@ class _CleanupEntry extends StatelessWidget {
       variant: ListEntryVariant.menu,
       icon: icon,
       title: title,
+      isDestructive: true,
       isEnabled: hasItems,
       onTap: hasItems ? onTap : null,
       trailing: hasItems

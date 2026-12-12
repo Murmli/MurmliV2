@@ -2,6 +2,7 @@ import 'package:app/app/features/shopping_list/models/categories/market_category
 import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
 import 'package:app/app/features/shopping_list/views/items/shopping_item_row.dart';
 import 'package:app/app/features/shopping_list/views/sections/shopping_checked_section.dart';
+import 'package:app/app/ui_kit/foundations/app_colors.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -157,6 +158,26 @@ void main() {
         );
       });
     }
+
+    testWidgets('the clear button is red because clearing is irreversible', (
+      tester,
+    ) async {
+      await _pumpSection(tester, ValueNotifier(_State([_item('A')])));
+
+      expect(
+        tester
+            .widget<RichText>(
+              find.descendant(
+                of: find.byType(TextButton),
+                matching: find.byType(RichText),
+              ),
+            )
+            .text
+            .style
+            ?.color,
+        AppColors.light.categoryRed,
+      );
+    });
 
     testWidgets('the clear button is at least 48 high', (tester) async {
       await _pumpSection(tester, ValueNotifier(_State([_item('A')])));

@@ -7,7 +7,6 @@ import '../../../../ui_kit/components/sections/card_sliver.dart';
 import '../../../../ui_kit/components/sections/sticky_section.dart';
 import '../../../../ui_kit/foundations/app_colors.dart';
 import '../../../../ui_kit/foundations/app_spacing.dart';
-import '../../../../ui_kit/foundations/app_typography.dart';
 import '../../models/categories/shopping_category_group.dart';
 import '../../models/items/shopping_item.dart';
 import '../categories/market_category_label.dart';
@@ -66,33 +65,20 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     return Padding(
       padding: const EdgeInsetsDirectional.symmetric(
         horizontal: AppSpacing.space4,
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
-        children: [
-          Expanded(
-            child: Semantics(
-              header: true,
-              child: Text(
-                name,
-                style: TextTheme.of(context).titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  height: 20 / 13,
-                  color: colors.inkSecondary,
-                ),
-              ),
-            ),
+      child: Semantics(
+        header: true,
+        child: Text(
+          context.t.shoppingList.categorySection(name: name, count: count),
+          style: TextTheme.of(context).titleSmall?.copyWith(
+            fontWeight: FontWeight.w700,
+            height: 20 / 13,
+            color: context.colors.inkSecondary,
           ),
-          Text(
-            '$count',
-            style: AppTypography.smallLabel.copyWith(color: colors.inkTertiary),
-          ),
-        ],
+        ),
       ),
     );
   }

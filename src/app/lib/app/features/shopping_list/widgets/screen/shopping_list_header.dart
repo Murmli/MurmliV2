@@ -9,7 +9,6 @@ import '../../../../ui_kit/foundations/app_symbols.dart';
 import '../../../home/widgets/home_header.dart';
 import '../../models/screen/shopping_list_screen_state.dart';
 import '../../providers/screen/shopping_list_screen_state_provider.dart';
-import '../../views/lists/open_item_count_label.dart';
 import '../../views/lists/shopping_list_name.dart';
 import '../sheets/open_shopping_list_menu.dart';
 import '../sheets/open_shopping_list_switcher.dart';
@@ -21,17 +20,16 @@ class ShoppingListHeader extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final translations = context.t;
     final state = ref.watch(shoppingListScreenStateProvider);
-    final (title, subtitle) = switch (state) {
-      ShoppingListScreenOpened(:final name, :final openItemCount) => (
-        shoppingListDisplayName(translations, name),
-        openItemCountLabel(translations, openItemCount),
+    final title = switch (state) {
+      ShoppingListScreenOpened(:final name) => shoppingListDisplayName(
+        translations,
+        name,
       ),
-      _ => (translations.home.tabs.shoppingList.title, null),
+      _ => translations.home.tabs.shoppingList.title,
     };
     final canOpenSwitcher = state is! ShoppingListScreenLoading;
     return HomeHeader(
       title: title,
-      subtitle: subtitle,
       onTitleTap: canOpenSwitcher
           ? () => unawaited(openShoppingListSwitcher(context, ref))
           : null,

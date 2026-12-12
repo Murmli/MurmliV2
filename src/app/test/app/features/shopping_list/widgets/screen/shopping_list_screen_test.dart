@@ -8,6 +8,7 @@ import 'package:app/app/features/shopping_list/providers/lists/opened_shopping_l
 import 'package:app/app/features/shopping_list/views/items/shopping_item_row.dart';
 import 'package:app/app/features/shopping_list/views/sections/shopping_category_group_section.dart';
 import 'package:app/app/features/shopping_list/views/sections/shopping_checked_section.dart';
+import 'package:app/app/ui_kit/components/inputs/progress_pill.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -186,7 +187,7 @@ void main() {
     );
 
     testWidgets(
-      'a list filled to 1,000 items builds a bounded number of rows and the header reports the open count',
+      'a list filled to 1,000 items builds a bounded number of rows and the progress pill counts every item',
       (tester) async {
         final container = await openShoppingListTab(tester);
         final listId = await createShoppingList(
@@ -208,11 +209,13 @@ void main() {
         final items = await tester.runAsync(
           () => container.read(shoppingItemsProvider(listId).future),
         );
-        final openCount = items!.where((item) => !item.checked).length;
+        final progressPill = tester.widget<ProgressPill>(
+          find.byType(ProgressPill),
+        );
         expect(items, hasLength(maximumItemsPerList));
         expect(
-          find.text(shoppingList.openItemCount(n: openCount)),
-          findsOneWidget,
+          (progressPill.checkedCount, progressPill.totalCount),
+          (items!.where((item) => item.checked).length, maximumItemsPerList),
         );
         expect(
           tester

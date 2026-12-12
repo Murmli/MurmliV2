@@ -28,7 +28,7 @@ void main() {
   final developmentEndpoints = appEndpointsProvider.overrideWithValue(
     AppEndpoints.of(Flavor.development, TargetPlatform.android),
   );
-  final developmentLabel = menu.sectionDevelopment.toUpperCase();
+  final developmentLabel = menu.sectionDevelopment;
 
   Future<void> openMenu(WidgetTester tester) async {
     await tester.tap(find.byTooltip(shoppingList.menu.tooltip));

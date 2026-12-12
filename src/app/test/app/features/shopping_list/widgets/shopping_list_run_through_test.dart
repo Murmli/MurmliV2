@@ -77,7 +77,7 @@ void main() {
   }
 
   double headerTop(WidgetTester tester, String categoryName) =>
-      tester.getTopLeft(find.text(categoryName)).dy;
+      tester.getTopLeft(find.textContaining('$categoryName · ')).dy;
 
   Future<String> seedListWithCheckedItem(
     WidgetTester tester,

@@ -6,7 +6,6 @@ import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
 import 'package:app/app/features/shopping_list/models/lists/shopping_list_summary.dart';
 import 'package:app/app/features/shopping_list/models/screen/shopping_list_projection.dart';
 import 'package:app/app/features/shopping_list/models/screen/shopping_list_screen_state.dart';
-import 'package:app/app/features/shopping_list/views/lists/open_item_count_label.dart';
 import 'package:app/app/features/shopping_list/views/lists/shopping_list_name.dart';
 import 'package:app/app/features/shopping_list/views/screen/shopping_list_screen_view.dart';
 import 'package:app/app/ui_kit/components/navigation/screen_header.dart';
@@ -25,17 +24,16 @@ Widget sampleShoppingListHeader(
   ShoppingListScreenState state,
 ) {
   final translations = context.t;
-  final (title, subtitle) = switch (state) {
-    ShoppingListScreenOpened(:final name, :final openItemCount) => (
-      shoppingListDisplayName(translations, name),
-      openItemCountLabel(translations, openItemCount),
+  final title = switch (state) {
+    ShoppingListScreenOpened(:final name) => shoppingListDisplayName(
+      translations,
+      name,
     ),
-    _ => (translations.home.tabs.shoppingList.title, null),
+    _ => translations.home.tabs.shoppingList.title,
   };
   final canOpenSwitcher = state is! ShoppingListScreenLoading;
   return ScreenHeader(
     title: title,
-    subtitle: subtitle,
     onTitleTap: canOpenSwitcher ? () {} : null,
     titleTapHint: canOpenSwitcher
         ? translations.shoppingList.lists.switchHint

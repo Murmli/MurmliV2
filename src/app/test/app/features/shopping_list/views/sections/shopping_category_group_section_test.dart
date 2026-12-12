@@ -72,18 +72,19 @@ double _sectionExtent(WidgetTester tester) => tester
 
 void main() {
   group('ShoppingCategoryGroupSection', () {
-    testWidgets('shows the category name as a header, the count, a row per '
-        'item and a divider above every row but the first', (tester) async {
+    testWidgets('shows the category name with the count right after it as a '
+        'header, a row per item and a divider above every row but the first', (
+      tester,
+    ) async {
       final handle = tester.ensureSemantics();
       await _pumpSection(
         tester,
         ValueNotifier(_group([_item('Eins'), _item('Zwei'), _item('Drei')])),
       );
 
-      expect(find.text('Gemüse'), findsOneWidget);
-      expect(find.text('3'), findsOneWidget);
+      expect(find.text('Gemüse · 3'), findsOneWidget);
       expect(
-        tester.getSemantics(find.bySemanticsLabel('Gemüse')),
+        tester.getSemantics(find.bySemanticsLabel('Gemüse · 3')),
         isSemantics(isHeader: true),
       );
       expect(find.byType(ShoppingItemRow), findsNWidgets(3));
@@ -123,7 +124,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
-      expect(find.text('1', skipOffstage: false), findsOneWidget);
+      expect(find.text('Gemüse · 1', skipOffstage: false), findsOneWidget);
       expect(_sectionExtent(tester), greaterThan(0));
 
       await tester.pumpAndSettle(_shortDuration);
