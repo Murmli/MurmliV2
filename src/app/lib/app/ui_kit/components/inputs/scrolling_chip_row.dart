@@ -24,6 +24,7 @@ class ScrollingChipRow extends HookWidget {
   @override
   Widget build(BuildContext context) {
     final rowKey = useMemoized(GlobalKey.new);
+    final hasMoreAtStart = useState(false);
     final hasMoreAtEnd = useState(false);
     useEffect(() {
       final index = initiallyVisibleIndex;
@@ -42,37 +43,64 @@ class ScrollingChipRow extends HookWidget {
       return null;
     }, const []);
 
-    bool trackEnd(ScrollMetrics metrics) {
+    bool trackEdges(ScrollMetrics metrics) {
+      hasMoreAtStart.value = metrics.extentBefore > 0;
       hasMoreAtEnd.value = metrics.extentAfter > 0;
       return false;
     }
 
-    final textDirection = Directionality.of(context);
     return SizedBox(
       height: LabeledTextField.fieldHeight,
-      child: ShaderMask(
-        blendMode: hasMoreAtEnd.value ? BlendMode.dstIn : BlendMode.dst,
-        shaderCallback: (bounds) => LinearGradient(
-          begin: AlignmentDirectional.centerStart,
-          end: AlignmentDirectional.centerEnd,
-          colors: const [_opaque, _opaque, _transparent],
-          stops: [0, math.max(0, 1 - _fadeWidth / bounds.width), 1],
-        ).createShader(bounds, textDirection: textDirection),
-        child: NotificationListener<ScrollMetricsNotification>(
-          onNotification: (notification) => trackEnd(notification.metrics),
-          child: NotificationListener<ScrollNotification>(
-            onNotification: (notification) => trackEnd(notification.metrics),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                key: rowKey,
-                spacing: AppSpacing.space8,
-                children: children,
+      child: _EdgeFade(
+        edge: AlignmentDirectional.centerStart,
+        isActive: hasMoreAtStart.value,
+        child: _EdgeFade(
+          edge: AlignmentDirectional.centerEnd,
+          isActive: hasMoreAtEnd.value,
+          child: NotificationListener<ScrollMetricsNotification>(
+            onNotification: (notification) => trackEdges(notification.metrics),
+            child: NotificationListener<ScrollNotification>(
+              onNotification: (notification) =>
+                  trackEdges(notification.metrics),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  key: rowKey,
+                  spacing: AppSpacing.space8,
+                  children: children,
+                ),
               ),
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+class _EdgeFade extends StatelessWidget {
+  const _EdgeFade({
+    required this.edge,
+    required this.isActive,
+    required this.child,
+  });
+
+  final AlignmentDirectional edge;
+  final bool isActive;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final textDirection = Directionality.of(context);
+    return ShaderMask(
+      blendMode: isActive ? BlendMode.dstIn : BlendMode.dst,
+      shaderCallback: (bounds) => LinearGradient(
+        begin: edge,
+        end: -edge,
+        colors: const [_transparent, _opaque],
+        stops: [0, math.min(1, _fadeWidth / bounds.width)],
+      ).createShader(bounds, textDirection: textDirection),
+      child: child,
     );
   }
 }
