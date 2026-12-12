@@ -13,6 +13,7 @@ import 'themes/divider_theme.dart';
 import 'themes/input_decoration_theme.dart';
 import 'themes/lists/list_tile_theme.dart';
 import 'themes/progress_indicator_theme.dart';
+import 'themes/snack_bar_theme.dart';
 import 'themes/switch_theme.dart';
 
 abstract final class AppTheme {
@@ -82,6 +83,7 @@ abstract final class AppTheme {
       bottomSheetTheme: buildBottomSheetTheme(colors),
       progressIndicatorTheme: buildProgressIndicatorTheme(colors),
       switchTheme: buildSwitchTheme(colors),
+      snackBarTheme: buildSnackBarTheme(colors),
       inputDecorationTheme: buildInputDecorationTheme(colors),
       extensions: [colors],
     );

@@ -10,11 +10,11 @@ import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 const _cellWidth = 280.0;
 
 @widgetbook.UseCase(
-  name: 'Snack bar (Material default)',
+  name: 'Snack bar',
   type: AppTheme,
   path: '[Foundations]/Material',
 )
-Widget materialDefaultSnackBar(BuildContext context) => FoundationPage(
+Widget themedSnackBar(BuildContext context) => FoundationPage(
   groups: [
     GroupCard(
       title: 'Snack bar',
@@ -23,7 +23,7 @@ Widget materialDefaultSnackBar(BuildContext context) => FoundationPage(
         runSpacing: AppSpacing.space16,
         children: [
           StateCell(
-            label: 'Material default, not themed yet',
+            label: 'Default',
             width: _cellWidth,
             child: MediaQuery.removePadding(
               context: context,
