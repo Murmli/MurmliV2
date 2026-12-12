@@ -2,6 +2,7 @@ import 'package:app/app/ui_kit/components/inputs/progress_pill.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:murmli_widgetbook/support/state_cell.dart';
 import 'package:widgetbook/widgetbook.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
@@ -12,17 +13,25 @@ Widget _centered(Widget pill) => Center(
   ),
 );
 
-Widget _counter(BuildContext context, int checkedCount, int totalCount) =>
-    _centered(
-      ProgressPill(
-        checkedCount: checkedCount,
-        totalCount: totalCount,
-        semanticsLabel: context.t.shoppingList.progress(
-          checked: checkedCount,
-          total: totalCount,
-        ),
+Widget _counterPill(BuildContext context, int checkedCount, int totalCount) =>
+    ProgressPill(
+      checkedCount: checkedCount,
+      totalCount: totalCount,
+      semanticsLabel: context.t.shoppingList.progress(
+        checked: checkedCount,
+        total: totalCount,
       ),
     );
+
+Widget _counter(BuildContext context, int checkedCount, int totalCount) =>
+    _centered(_counterPill(context, checkedCount, totalCount));
+
+Widget _processingPill(BuildContext context) => ProgressPill(
+  checkedCount: 0,
+  totalCount: 0,
+  isProcessing: true,
+  semanticsLabel: context.t.shoppingList.entry.processing(text: 'Milch'),
+);
 
 @widgetbook.UseCase(
   name: 'Progress',
@@ -83,11 +92,24 @@ Widget largeTextProgressPill(BuildContext context) {
   type: ProgressPill,
   path: '[Components]/Inputs',
 )
-Widget processingProgressPill(BuildContext context) => _centered(
-  ProgressPill(
-    checkedCount: 0,
-    totalCount: 0,
-    isProcessing: true,
-    semanticsLabel: context.t.shoppingList.entry.processing(text: 'Milch'),
+Widget processingProgressPill(BuildContext context) =>
+    _centered(_processingPill(context));
+
+@widgetbook.UseCase(
+  name: 'States',
+  type: ProgressPill,
+  path: '[Components]/Inputs',
+)
+Widget statesProgressPill(BuildContext context) => SingleChildScrollView(
+  padding: const EdgeInsetsDirectional.all(AppSpacing.space24),
+  child: Wrap(
+    spacing: AppSpacing.space16,
+    runSpacing: AppSpacing.space16,
+    children: [
+      StateCell(label: 'Empty', child: _counterPill(context, 0, 8)),
+      StateCell(label: 'In progress', child: _counterPill(context, 5, 8)),
+      StateCell(label: 'Complete', child: _counterPill(context, 8, 8)),
+      StateCell(label: 'Processing', child: _processingPill(context)),
+    ],
   ),
 );

@@ -1,15 +1,14 @@
 import 'package:app/app/ui_kit/components/navigation/screen_header.dart';
 import 'package:app/app/ui_kit/components/round_icon_button.dart';
-import 'package:app/app/ui_kit/foundations/app_colors.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:murmli_widgetbook/support/shopping_list/sample_list_names.dart';
 import 'package:widgetbook/widgetbook.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
-Widget _settingsButton(BuildContext context) => IconButton(
+Widget _settingsButton(BuildContext context) => RoundIconButton(
+  icon: Icons.settings_outlined,
   tooltip: context.t.home.settingsTooltip,
-  icon: Icon(Icons.settings_outlined, color: context.colors.inkSecondary),
   onPressed: () {},
 );
 

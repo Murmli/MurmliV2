@@ -3,8 +3,18 @@ import 'package:app/app/ui_kit/components/icon_tile.dart';
 import 'package:app/app/ui_kit/components/motion/reveal_transition.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:murmli_widgetbook/support/state_cell.dart';
 import 'package:widgetbook/widgetbook.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
+
+const _revealedRow = Row(
+  mainAxisSize: MainAxisSize.min,
+  children: [
+    IconTile(icon: Icons.shopping_cart),
+    SizedBox(width: AppSpacing.space12),
+    CountBadge(count: 12),
+  ],
+);
 
 @widgetbook.UseCase(
   name: 'Manual progress',
@@ -25,31 +35,14 @@ Widget manualProgressRevealTransition(BuildContext context) {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        RevealTransition(
-          animation: animation,
-          child: const Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconTile(icon: Icons.shopping_cart),
-              SizedBox(width: AppSpacing.space12),
-              CountBadge(count: 12),
-            ],
-          ),
-        ),
+        RevealTransition(animation: animation, child: _revealedRow),
         const Divider(),
         Row(
           children: [
             RevealTransition(
               animation: animation,
               axis: RevealAxis.horizontal,
-              child: const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconTile(icon: Icons.shopping_cart),
-                  SizedBox(width: AppSpacing.space12),
-                  CountBadge(count: 12),
-                ],
-              ),
+              child: _revealedRow,
             ),
             const VerticalDivider(),
           ],
@@ -58,3 +51,30 @@ Widget manualProgressRevealTransition(BuildContext context) {
     ),
   );
 }
+
+@widgetbook.UseCase(
+  name: 'States',
+  type: RevealTransition,
+  path: '[Components]/Motion',
+)
+Widget statesRevealTransition(BuildContext context) => SingleChildScrollView(
+  padding: const EdgeInsetsDirectional.all(AppSpacing.space24),
+  child: Wrap(
+    spacing: AppSpacing.space16,
+    runSpacing: AppSpacing.space16,
+    children: [
+      for (final (label, progress) in const [
+        ('Hidden', 0.0),
+        ('Half', 0.5),
+        ('Visible', 1.0),
+      ])
+        StateCell(
+          label: label,
+          child: RevealTransition(
+            animation: AlwaysStoppedAnimation<double>(progress),
+            child: _revealedRow,
+          ),
+        ),
+    ],
+  ),
+);

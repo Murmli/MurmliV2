@@ -1,4 +1,4 @@
-import 'package:app/app/ui_kit/components/icon_tile.dart';
+import 'package:app/app/ui_kit/components/inputs/pill_input_field.dart';
 import 'package:app/app/ui_kit/components/navigation/screen_header.dart';
 import 'package:app/app/ui_kit/components/navigation/scroll_away_header.dart';
 import 'package:app/app/ui_kit/components/round_icon_button.dart';
@@ -32,9 +32,15 @@ Widget defaultScrollAwayHeader(BuildContext context) => CustomScrollView(
     PinnedHeaderSliver(
       child: ColoredBox(
         color: context.colors.background,
-        child: const Padding(
-          padding: EdgeInsetsDirectional.all(AppSpacing.screenMargin),
-          child: IconTile(icon: Icons.search, size: IconTileSize.medium),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.all(AppSpacing.screenMargin),
+          child: PillInputField(
+            hint: context.t.shoppingList.entry.hint,
+            label: context.t.shoppingList.entry.label,
+            sendLabel: context.t.shoppingList.entry.send,
+            attachLabel: context.t.shoppingList.entry.attach,
+            onSubmitted: (_) {},
+          ),
         ),
       ),
     ),
