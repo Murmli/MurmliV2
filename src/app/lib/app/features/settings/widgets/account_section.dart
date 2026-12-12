@@ -37,6 +37,7 @@ class AccountSection extends ConsumerWidget {
         ListEntry(
           icon: Symbols.delete_rounded,
           title: translations.deleteAccount,
+          isDestructive: true,
           trailing: runningAction == AccountAction.deletion
               ? const SettingsProgressIndicator()
               : null,
