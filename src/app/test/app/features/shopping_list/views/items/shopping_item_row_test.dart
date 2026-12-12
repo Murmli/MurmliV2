@@ -2,7 +2,7 @@ import 'package:app/app/features/shopping_list/models/categories/market_category
 import 'package:app/app/features/shopping_list/models/items/recipe_link.dart';
 import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
 import 'package:app/app/features/shopping_list/views/items/shopping_item_row.dart';
-import 'package:app/app/ui_kit/components/tiles/category_tile.dart';
+import 'package:app/app/ui_kit/components/tiles/check_circle.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -78,10 +78,10 @@ void main() {
   tearDown(() => LocaleSettings.setLocaleSync(AppLocale.de));
 
   group('ShoppingItemRow gestures', () {
-    testWidgets('a tap on the tile only toggles', (tester) async {
+    testWidgets('a tap on the check circle only toggles', (tester) async {
       final calls = await _pumpRow(tester, _item());
 
-      await tester.tap(find.byType(CategoryTile));
+      await tester.tap(find.byType(CheckCircle));
 
       expect(
         (calls.toggled, calls.menuOpened, calls.edited, calls.deleted),
@@ -136,6 +136,57 @@ void main() {
       expect((calls.toggled, calls.menuOpened), (1, 0));
     });
 
+    testWidgets('a tap on the quantity only toggles', (tester) async {
+      final calls = await _pumpRow(
+        tester,
+        _item(quantity: 1.5, unitKey: 'liter'),
+      );
+
+      await tester.tap(find.text('1,5 l'));
+
+      expect(
+        (calls.toggled, calls.menuOpened, calls.edited, calls.deleted),
+        (1, 0, 0, 0),
+      );
+    });
+
+    testWidgets('a long press on the quantity only edits', (tester) async {
+      final calls = await _pumpRow(
+        tester,
+        _item(quantity: 1.5, unitKey: 'liter'),
+      );
+
+      await tester.longPress(find.text('1,5 l'));
+
+      expect(
+        (calls.toggled, calls.menuOpened, calls.edited, calls.deleted),
+        (0, 0, 1, 0),
+      );
+    });
+
+    testWidgets('without a quantity a tap near the line end still toggles', (
+      tester,
+    ) async {
+      final calls = await _pumpRow(tester, _item());
+      final rect = tester.getRect(find.byType(ShoppingItemRow));
+
+      await tester.tapAt(Offset(rect.right - 24, rect.center.dy));
+
+      expect((calls.toggled, calls.menuOpened), (1, 0));
+    });
+
+    testWidgets('a swipe toward the line end toggles and keeps the row', (
+      tester,
+    ) async {
+      final calls = await _pumpRow(tester, _item());
+
+      await tester.drag(find.text('Milch'), const Offset(400, 0));
+      await tester.pumpAndSettle();
+
+      expect((calls.toggled, calls.deleted), (1, 0));
+      expect(find.text('Milch'), findsOneWidget);
+    });
+
     testWidgets('a swipe toward the line start deletes', (tester) async {
       final calls = await _pumpRow(tester, _item());
 
@@ -147,7 +198,9 @@ void main() {
   });
 
   group('ShoppingItemRow semantics', () {
-    testWidgets('the tile is a button that names the action', (tester) async {
+    testWidgets('the check circle is a button that names the action', (
+      tester,
+    ) async {
       final handle = tester.ensureSemantics();
       final calls = await _pumpRow(tester, _item());
 
@@ -159,7 +212,7 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('the tile of a checked item offers to reopen it', (
+    testWidgets('the check circle of a checked item offers to reopen it', (
       tester,
     ) async {
       final handle = tester.ensureSemantics();
@@ -184,6 +237,10 @@ void main() {
       expect(
         tester.getSemantics(find.text('Milch')),
         isSemantics(isButton: true, label: 'Milch\n1,5 l'),
+      );
+      expect(
+        tester.getSemantics(find.text('1,5 l')),
+        isSemantics(label: 'Milch\n1,5 l'),
       );
       tester.semantics.customAction(menuNode, deleteAction);
       expect(calls.deleted, 1);
@@ -250,8 +307,8 @@ void main() {
       expect(find.byType(Text), findsOneWidget);
     });
 
-    testWidgets('a long name stays on one line and the quantity stays at the '
-        'line end', (tester) async {
+    testWidgets('a long name wraps to two lines, grows the row and keeps '
+        'check circle and quantity centered at the line ends', (tester) async {
       await _pumpRow(
         tester,
         _item(
@@ -260,10 +317,22 @@ void main() {
         ),
       );
 
-      final name = tester.widget<Text>(find.textContaining('Haferflocken'));
+      final nameFinder = find.textContaining('Haferflocken');
+      final name = tester.widget<Text>(nameFinder);
       final rect = tester.getRect(find.byType(ShoppingItemRow));
-      expect(name.maxLines, 1);
+      final nameHeight = tester.getSize(nameFinder).height;
+      expect(name.maxLines, 2);
       expect(name.overflow, TextOverflow.ellipsis);
+      expect(
+        nameHeight,
+        greaterThan(tester.getSize(find.text('2')).height * 1.5),
+      );
+      expect(rect.height, greaterThan(kMinInteractiveDimension));
+      expect(
+        tester.getCenter(find.byType(CheckCircle)).dy,
+        closeTo(rect.center.dy, 0.5),
+      );
+      expect(tester.getCenter(find.text('2')).dy, closeTo(rect.center.dy, 0.5));
       expect(
         tester.getRect(find.text('2')).right,
         lessThanOrEqualTo(rect.right),

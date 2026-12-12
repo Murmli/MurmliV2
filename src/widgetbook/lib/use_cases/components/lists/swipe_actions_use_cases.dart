@@ -1,28 +1,28 @@
-import 'package:app/app/features/shopping_list/views/categories/market_category_appearance.dart';
 import 'package:app/app/ui_kit/components/count_badge.dart';
 import 'package:app/app/ui_kit/components/icon_tile.dart';
-import 'package:app/app/ui_kit/components/lists/swipe_to_delete.dart';
-import 'package:app/app/ui_kit/components/tiles/category_tile.dart';
+import 'package:app/app/ui_kit/components/lists/swipe_actions.dart';
+import 'package:app/app/ui_kit/components/tiles/check_circle.dart';
 import 'package:app/app/ui_kit/foundations/app_colors.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:app/app/ui_kit/foundations/app_symbols.dart';
+import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:murmli_widgetbook/support/shopping_list/sample_items.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
 @widgetbook.UseCase(
   name: 'Default',
-  type: SwipeToDelete,
+  type: SwipeActions,
   path: '[Components]/Lists',
 )
-Widget defaultSwipeToDelete(BuildContext context) => const _SwipeDemo();
+Widget defaultSwipeActions(BuildContext context) => const _SwipeDemo();
 
 @widgetbook.UseCase(
   name: 'Right to left',
-  type: SwipeToDelete,
+  type: SwipeActions,
   path: '[Components]/Lists',
 )
-Widget rightToLeftSwipeToDelete(BuildContext context) =>
+Widget rightToLeftSwipeActions(BuildContext context) =>
     const Directionality(textDirection: TextDirection.rtl, child: _SwipeDemo());
 
 class _SwipeDemo extends StatefulWidget {
@@ -34,6 +34,7 @@ class _SwipeDemo extends StatefulWidget {
 
 class _SwipeDemoState extends State<_SwipeDemo> {
   bool _hasRow = true;
+  bool _isChecked = false;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -41,11 +42,15 @@ class _SwipeDemoState extends State<_SwipeDemo> {
     child: Align(
       alignment: AlignmentDirectional.topStart,
       child: _hasRow
-          ? SwipeToDelete(
+          ? SwipeActions(
               onDelete: () async {
                 setState(() => _hasRow = false);
                 return true;
               },
+              onCheck: () => setState(() => _isChecked = !_isChecked),
+              checkLabel: _isChecked
+                  ? context.t.shoppingList.item.uncheck
+                  : context.t.shoppingList.item.check,
               child: SizedBox(
                 width: double.infinity,
                 child: ColoredBox(
@@ -56,10 +61,7 @@ class _SwipeDemoState extends State<_SwipeDemo> {
                     ),
                     child: Row(
                       children: [
-                        CategoryTile(
-                          family: openSampleItem.category.tileFamily,
-                          iconAsset: openSampleItem.category.iconAsset,
-                        ),
+                        CheckCircle(isChecked: _isChecked),
                         const SizedBox(width: AppSpacing.space12),
                         Expanded(child: Text(openSampleItem.name)),
                         const SizedBox(width: AppSpacing.space12),

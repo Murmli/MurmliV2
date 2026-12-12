@@ -184,6 +184,8 @@
     "checkItem": "$name abhaken",
     "uncheckItem": "$name wieder öffnen",
     "item": {
+      "check": "Abhaken",
+      "uncheck": "Wieder öffnen",
       "openMenu": "Aktionen anzeigen",
       "openDetails": "Alle Angaben bearbeiten",
       "delete": "Löschen",

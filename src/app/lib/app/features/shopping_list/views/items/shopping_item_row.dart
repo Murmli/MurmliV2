@@ -4,13 +4,12 @@ import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../i18n/strings.g.dart';
-import '../../../../ui_kit/components/lists/swipe_to_delete.dart';
-import '../../../../ui_kit/components/tiles/category_tile.dart';
+import '../../../../ui_kit/components/lists/swipe_actions.dart';
+import '../../../../ui_kit/components/tiles/check_circle.dart';
 import '../../../../ui_kit/foundations/app_colors.dart';
 import '../../../../ui_kit/foundations/app_haptics.dart';
 import '../../../../ui_kit/foundations/app_spacing.dart';
 import '../../models/items/shopping_item.dart';
-import '../categories/market_category_appearance.dart';
 import 'quantity_label.dart';
 
 const double _recipeLineSpacing = 6;
@@ -51,8 +50,12 @@ class ShoppingItemRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (showDivider) const Divider(),
-        SwipeToDelete(
+        SwipeActions(
           onDelete: onDelete,
+          onCheck: toggleChecked,
+          checkLabel: item.checked
+              ? translations.shoppingList.item.uncheck
+              : translations.shoppingList.item.check,
           // The stack gives the check target the full row height without
           // measuring intrinsic heights.
           child: Stack(
@@ -83,7 +86,10 @@ class ShoppingItemRow extends StatelessWidget {
                             padding: const EdgeInsetsDirectional.only(
                               start: AppSpacing.space8,
                             ),
-                            child: _RowContent(item: item),
+                            child: _RowContent(
+                              item: item,
+                              onQuantityTap: toggleChecked,
+                            ),
                           ),
                         ),
                       ),
@@ -109,18 +115,8 @@ class ShoppingItemRow extends StatelessWidget {
                     child: InkWell(
                       customBorder: const CircleBorder(),
                       onTap: toggleChecked,
-                      child: Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: Padding(
-                          padding: const EdgeInsetsDirectional.only(
-                            start: AppSpacing.space4,
-                          ),
-                          child: CategoryTile(
-                            iconAsset: item.category.iconAsset,
-                            family: item.category.tileFamily,
-                            isChecked: item.checked,
-                          ),
-                        ),
+                      child: Center(
+                        child: CheckCircle(isChecked: item.checked),
                       ),
                     ),
                   ),
@@ -135,9 +131,10 @@ class ShoppingItemRow extends StatelessWidget {
 }
 
 class _RowContent extends StatelessWidget {
-  const _RowContent({required this.item});
+  const _RowContent({required this.item, required this.onQuantityTap});
 
   final ShoppingItem item;
+  final VoidCallback onQuantityTap;
 
   @override
   Widget build(BuildContext context) {
@@ -146,7 +143,7 @@ class _RowContent extends StatelessWidget {
     final recipeLink = item.recipeLink;
     final quantity = quantityLabel(context.t, item);
     return Row(
-      spacing: AppSpacing.space12,
+      spacing: AppSpacing.space8,
       children: [
         Expanded(
           child: Padding(
@@ -168,7 +165,7 @@ class _RowContent extends StatelessWidget {
                         ? TextDecoration.lineThrough
                         : null,
                   ),
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
                 if (!item.checked && recipeLink != null)
@@ -177,13 +174,34 @@ class _RowContent extends StatelessWidget {
             ),
           ),
         ),
-        if (quantity != null)
-          Text(
-            quantity,
-            style: textTheme.labelLarge?.copyWith(
-              color: item.checked ? colors.inkTertiary : colors.inkSecondary,
+        // Not a button of its own for screen readers: the quantity stays in
+        // the row's label and the check target names the same action.
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          excludeFromSemantics: true,
+          onTap: onQuantityTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              minWidth: kMinInteractiveDimension,
+              minHeight: kMinInteractiveDimension,
+            ),
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              widthFactor: 1,
+              heightFactor: 1,
+              child: quantity == null
+                  ? null
+                  : Text(
+                      quantity,
+                      style: textTheme.labelLarge?.copyWith(
+                        color: item.checked
+                            ? colors.inkTertiary
+                            : colors.inkSecondary,
+                      ),
+                    ),
             ),
           ),
+        ),
       ],
     );
   }

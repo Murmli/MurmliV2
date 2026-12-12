@@ -4,6 +4,7 @@ import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
 import 'package:app/app/features/shopping_list/views/items/shopping_item_row.dart';
 import 'package:app/app/features/shopping_list/views/sections/shopping_category_group_section.dart';
 import 'package:app/app/ui_kit/components/tiles/category_tile.dart';
+import 'package:app/app/ui_kit/components/tiles/check_circle.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -89,6 +90,11 @@ void main() {
       );
       expect(find.byType(ShoppingItemRow), findsNWidgets(3));
       expect(find.byType(Divider), findsNWidgets(2));
+      final tile = tester.widget<CategoryTile>(find.byType(CategoryTile));
+      expect(
+        (tile.family, tile.size),
+        (CategoryTileFamily.green, CategoryTileSize.sectionHeader),
+      );
       handle.dispose();
     });
 
@@ -99,20 +105,23 @@ void main() {
       expect(find.byType(Divider), findsNothing);
     });
 
-    testWidgets('a tap on the tile toggles and a tap on the name opens the '
-        'menu of that item', (tester) async {
-      final second = _item('Zwei');
-      final calls = await _pumpSection(
-        tester,
-        ValueNotifier(_group([_item('Eins'), second])),
-      );
+    testWidgets(
+      'a tap on the check circle toggles and a tap on the name opens the '
+      'menu of that item',
+      (tester) async {
+        final second = _item('Zwei');
+        final calls = await _pumpSection(
+          tester,
+          ValueNotifier(_group([_item('Eins'), second])),
+        );
 
-      await tester.tap(find.byType(CategoryTile).at(1));
-      await tester.tap(find.text('Zwei'));
+        await tester.tap(find.byType(CheckCircle).at(1));
+        await tester.tap(find.text('Zwei'));
 
-      expect(calls.toggled, [second]);
-      expect(calls.menuOpened, [second]);
-    });
+        expect(calls.toggled, [second]);
+        expect(calls.menuOpened, [second]);
+      },
+    );
 
     testWidgets('keeps the last count while the section hides and has no '
         'extent after the short duration', (tester) async {
@@ -153,15 +162,15 @@ void main() {
         group,
         latestItemOf: (removedItem) => removedItem.copyWith(checked: true),
       );
-      bool isCheckedTile(Widget widget) =>
-          widget is CategoryTile && widget.isChecked;
-      expect(find.byWidgetPredicate(isCheckedTile), findsNothing);
+      bool isCheckedCircle(Widget widget) =>
+          widget is CheckCircle && widget.isChecked;
+      expect(find.byWidgetPredicate(isCheckedCircle), findsNothing);
 
       group.value = _group([_item('Zwei')]);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
-      expect(find.byWidgetPredicate(isCheckedTile), findsOneWidget);
+      expect(find.byWidgetPredicate(isCheckedCircle), findsOneWidget);
       expect(find.text('Eins'), findsOneWidget);
     });
   });

@@ -184,6 +184,8 @@
     "checkItem": "Check off $name",
     "uncheckItem": "Reopen $name",
     "item": {
+      "check": "Check off",
+      "uncheck": "Reopen",
       "openMenu": "Show actions",
       "openDetails": "Edit all details",
       "delete": "Delete",
