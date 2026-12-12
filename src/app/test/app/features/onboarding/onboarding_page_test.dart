@@ -5,6 +5,7 @@ import 'package:app/app/core/flavor/flavor.dart';
 import 'package:app/app/core/storage/preference_keys.dart';
 import 'package:app/app/features/home/home_page.dart';
 import 'package:app/app/features/onboarding/onboarding_page.dart';
+import 'package:app/app/features/onboarding/widgets/sign_in_options.dart';
 import 'package:app/app/features/settings/settings_page.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:dio/dio.dart';
@@ -203,6 +204,27 @@ void main() {
         await tester.pumpAndSettle();
         expect(googleSignIn.authenticateCalls, 1);
         expect(find.byType(HomePage), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'with the flavor development on a small screen shows the sign-in options fully without scrolling',
+      variant: mobilePlatforms,
+      (tester) async {
+        const screenSize = Size(375, 667);
+        tester.view
+          ..physicalSize = screenSize
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await pumpApp(tester, flavor: Flavor.development);
+
+        final signInOptions = tester.getRect(find.byType(SignInOptions));
+
+        expect(signInOptions.isEmpty, isFalse);
+        expect(
+          (Offset.zero & screenSize).intersect(signInOptions),
+          signInOptions,
+        );
       },
     );
 
