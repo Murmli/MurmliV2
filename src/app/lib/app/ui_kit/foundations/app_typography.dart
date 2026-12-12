@@ -99,11 +99,4 @@ abstract final class AppTypography {
     fontSize: 12,
     height: 16 / 12,
   );
-
-  static const caption = TextStyle(
-    fontFamily: bodyFontFamily,
-    fontWeight: FontWeight.w600,
-    fontSize: 11,
-    height: 16 / 11,
-  );
 }

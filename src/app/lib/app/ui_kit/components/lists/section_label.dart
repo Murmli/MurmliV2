@@ -36,7 +36,7 @@ class SectionLabel extends StatelessWidget {
               text.toUpperCase(),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: AppTypography.caption.copyWith(
+              style: AppTypography.smallLabel.copyWith(
                 fontWeight: FontWeight.w700,
                 letterSpacing: _letterSpacing,
                 color: colors.inkTertiary,

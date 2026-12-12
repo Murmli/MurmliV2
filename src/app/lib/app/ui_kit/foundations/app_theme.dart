@@ -58,10 +58,10 @@ abstract final class AppTheme {
       titleSmall: AppTypography.label,
       bodyLarge: AppTypography.bodyLarge,
       bodyMedium: AppTypography.body,
-      bodySmall: AppTypography.caption.copyWith(fontWeight: FontWeight.w500),
+      bodySmall: AppTypography.smallLabel.copyWith(fontWeight: FontWeight.w500),
       labelLarge: AppTypography.label,
       labelMedium: AppTypography.label,
-      labelSmall: AppTypography.caption,
+      labelSmall: AppTypography.smallLabel,
     ).apply(bodyColor: colors.ink, displayColor: colors.ink);
 
     return ThemeData(
