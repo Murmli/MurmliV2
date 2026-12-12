@@ -89,9 +89,7 @@ void main() {
             of: find.byTooltip(
               isShoppingList ? optionsTooltip : home.settingsTooltip,
             ),
-            matching: find.byType(
-              isShoppingList ? RoundIconButton : IconButton,
-            ),
+            matching: find.byType(RoundIconButton),
           );
           expect(
             tester.getTopRight(button).dx,

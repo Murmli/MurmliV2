@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../i18n/strings.g.dart';
 import '../../../core/router/app_router.dart';
 import '../../../ui_kit/components/navigation/screen_header.dart';
-import '../../../ui_kit/foundations/app_colors.dart';
+import '../../../ui_kit/components/round_icon_button.dart';
 
 class HomeHeader extends StatelessWidget {
   const HomeHeader({
@@ -35,12 +35,9 @@ class HomeHeader extends StatelessWidget {
     titleTapHint: titleTapHint,
     trailing:
         trailing ??
-        IconButton(
+        RoundIconButton(
+          icon: Icons.settings_outlined,
           tooltip: context.t.home.settingsTooltip,
-          icon: Icon(
-            Icons.settings_outlined,
-            color: context.colors.inkSecondary,
-          ),
           onPressed: () =>
               unawaited(context.router.push(const SettingsRoute())),
         ),
