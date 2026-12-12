@@ -59,26 +59,26 @@ class RoundIconButton extends StatelessWidget {
         ? colors.surfaceSecondary
         : enabledFill;
     final shadows = isDisabled ? null : enabledShadows;
-    return SizedBox.square(
-      dimension: variant.diameter,
-      child: DecoratedBox(
-        decoration: ShapeDecoration(
-          shape: const CircleBorder(),
-          shadows: shadows,
+    // Only the 48 px variant casts a shadow, so the decoration may span the
+    // padded tap target of the smaller ones.
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        shape: const CircleBorder(),
+        shadows: shadows,
+      ),
+      child: IconButton(
+        style: IconButton.styleFrom(
+          backgroundColor: fill,
+          disabledBackgroundColor: fill,
+          tapTargetSize: MaterialTapTargetSize.padded,
         ),
-        child: IconButton(
-          style: IconButton.styleFrom(
-            backgroundColor: fill,
-            disabledBackgroundColor: fill,
-          ),
-          tooltip: tooltip,
-          constraints: BoxConstraints.tight(Size.square(variant.diameter)),
-          iconSize: variant.iconSize,
-          color: foreground,
-          disabledColor: colors.inkTertiary,
-          icon: Icon(icon),
-          onPressed: onPressed,
-        ),
+        tooltip: tooltip,
+        constraints: BoxConstraints.tight(Size.square(variant.diameter)),
+        iconSize: variant.iconSize,
+        color: foreground,
+        disabledColor: colors.inkTertiary,
+        icon: Icon(icon),
+        onPressed: onPressed,
       ),
     );
   }

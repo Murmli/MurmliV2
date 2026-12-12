@@ -86,6 +86,32 @@ void main() {
       expect(_decorationOf(tester).shadows, AppColors.light.cardShadow);
     });
 
+    testWidgets('a plain button takes a 48 px square for layout and taps', (
+      tester,
+    ) async {
+      var pressCount = 0;
+      await pumpComponent(
+        tester,
+        Center(
+          child: RoundIconButton(
+            icon: Icons.settings,
+            tooltip: 'Settings',
+            variant: RoundIconButtonVariant.plain,
+            onPressed: () => pressCount++,
+          ),
+        ),
+      );
+      final button = find.byType(RoundIconButton);
+
+      await tester.tapAt(tester.getCenter(button) + const Offset(23, 0));
+
+      expect(
+        tester.getSize(button),
+        const Size.square(kMinInteractiveDimension),
+      );
+      expect(pressCount, 1);
+    });
+
     testWidgets('a button without onPressed paints its icon in inkTertiary', (
       tester,
     ) async {
