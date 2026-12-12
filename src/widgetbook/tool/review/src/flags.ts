@@ -36,7 +36,7 @@ export type HashedCapture = {
 
 const percentDigits = 2;
 
-export function analyzeCapture(
+function analyzeCapture(
 	png: Buffer,
 	deviceScaleFactor: number,
 ): { kind: FlagKind; detail: string }[] {

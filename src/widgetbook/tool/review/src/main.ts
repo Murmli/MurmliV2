@@ -20,9 +20,9 @@ import {
 	type CaptureProblem,
 	captureProblemsReason,
 	captureUseCase,
-	hashImage,
 	openCapturePage,
 } from "./capture.ts";
+import { hashImage } from "./capture-check.ts";
 import { type Device, languages, themes } from "./devices.ts";
 import { rerunWithFullReport } from "./diagnostics.ts";
 import { parseUseCases, type UseCase } from "./enumeration.ts";

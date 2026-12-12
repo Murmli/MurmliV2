@@ -10,7 +10,7 @@ import type { AddressInfo } from "node:net";
 import { extname, join, resolve, sep } from "node:path";
 import { pipeline } from "node:stream/promises";
 
-export type LocalServer = {
+type LocalServer = {
 	url: string;
 	close(): Promise<void>;
 };

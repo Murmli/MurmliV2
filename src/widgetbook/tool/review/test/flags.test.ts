@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { PNG } from "pngjs";
 import { phoneDevices } from "../src/devices.ts";
 import {
-	analyzeCapture,
+	captureFlags,
 	countFlags,
 	type HashedCapture,
 	pairFlags,
@@ -34,16 +34,26 @@ function makePng(
 	return PNG.sync.write(png);
 }
 
-function kinds(png: Buffer, deviceScaleFactor = 1): string[] {
-	return analyzeCapture(png, deviceScaleFactor).map(({ kind }) => kind);
+function flagsOf(png: Buffer, deviceScaleFactor = 1) {
+	const target = {
+		path: "components/a/b",
+		device: { ...phoneDevices[0], deviceScaleFactor },
+		theme: "Light",
+		language: "de",
+	};
+	return captureFlags(target, "capture.png", png);
 }
 
-test("analyzeCapture flags a single colour image as monochrome and not as empty", () => {
+function kinds(png: Buffer, deviceScaleFactor = 1): string[] {
+	return flagsOf(png, deviceScaleFactor).map(({ kind }) => kind);
+}
+
+test("captureFlags flags a single colour image as monochrome and not as empty", () => {
 	assert.deepEqual(kinds(makePng(100, [])), ["monochrome"]);
 });
 
-test("analyzeCapture flags an image with 99.96 percent background as empty and not as monochrome", () => {
-	const flags = analyzeCapture(
+test("captureFlags flags an image with 99.96 percent background as empty and not as monochrome", () => {
+	const flags = flagsOf(
 		makePng(100, [{ left: 49, top: 49, width: 2, height: 2 }]),
 		1,
 	);
@@ -55,15 +65,15 @@ test("analyzeCapture flags an image with 99.96 percent background as empty and n
 	assert.equal(flags[0].detail, "share 99.96 %");
 });
 
-test("analyzeCapture gives no flag for an image with 99 percent background", () => {
+test("captureFlags gives no flag for an image with 99 percent background", () => {
 	assert.deepEqual(
 		kinds(makePng(100, [{ left: 45, top: 45, width: 10, height: 10 }])),
 		[],
 	);
 });
 
-test("analyzeCapture flags content within the right edge band of only some rows as edge naming the rows", () => {
-	const flags = analyzeCapture(
+test("captureFlags flags content within the right edge band of only some rows as edge naming the rows", () => {
+	const flags = flagsOf(
 		makePng(100, [{ left: 98, top: 10, width: 2, height: 10 }]),
 		2,
 	);
@@ -75,8 +85,8 @@ test("analyzeCapture flags content within the right edge band of only some rows 
 	assert.equal(flags[0].detail, "10 rows on the right");
 });
 
-test("analyzeCapture names the left side for content in the left edge band", () => {
-	const flags = analyzeCapture(
+test("captureFlags names the left side for content in the left edge band", () => {
+	const flags = flagsOf(
 		makePng(100, [{ left: 0, top: 30, width: 2, height: 1 }]),
 		2,
 	);
@@ -87,7 +97,7 @@ test("analyzeCapture names the left side for content in the left edge band", () 
 	);
 });
 
-test("analyzeCapture gives no edge flag when both outer bands hold content in the same rows", () => {
+test("captureFlags gives no edge flag when both outer bands hold content in the same rows", () => {
 	assert.deepEqual(
 		kinds(
 			makePng(100, [
@@ -100,7 +110,7 @@ test("analyzeCapture gives no edge flag when both outer bands hold content in th
 	);
 });
 
-test("analyzeCapture ignores content just inside the edge band", () => {
+test("captureFlags ignores content just inside the edge band", () => {
 	assert.deepEqual(
 		kinds(makePng(100, [{ left: 96, top: 10, width: 2, height: 10 }]), 2),
 		[],

@@ -1,4 +1,4 @@
-export type FlutterVersion = {
+type FlutterVersion = {
 	frameworkVersion: string;
 	dartSdkVersion: string;
 };

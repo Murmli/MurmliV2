@@ -1,22 +1,14 @@
 import type { Browser } from "playwright";
 import { canaryPaths } from "./canary.ts";
-import {
-	type CapturePage,
-	hashImage,
-	navigateTo,
-	openCapturePage,
-} from "./capture.ts";
+import { type CapturePage, navigateTo, openCapturePage } from "./capture.ts";
+import { hashImage } from "./capture-check.ts";
 import { type Device, languages, themes } from "./devices.ts";
 import type { ErrorEvent } from "./errors.ts";
-
-export type ProbeState = {
-	width: number;
-	height: number;
-	devicePixelRatio: number;
-	brightness: string;
-	locale: string;
-	disableAnimations: boolean;
-};
+import {
+	expectedProbeState,
+	parseProbeText,
+	probeMismatches,
+} from "./probe-state.ts";
 
 export type ReadbackEntry = {
 	device: string;
@@ -33,46 +25,6 @@ export type ProbePassResult = {
 };
 
 const welcomePath = "review/unknown-path";
-const number = "\\d+(?:\\.\\d+)?";
-
-export function parseProbeText(lines: readonly string[]): ProbeState {
-	const [width, height] = findValue(lines, "size", `${number}x${number}`)
-		.split("x")
-		.map(Number);
-	return {
-		width,
-		height,
-		devicePixelRatio: Number(findValue(lines, "dpr", number)),
-		brightness: findValue(lines, "brightness", "\\w+"),
-		locale: findValue(lines, "locale", "[\\w-]+"),
-		disableAnimations:
-			findValue(lines, "disableAnimations", "true|false") === "true",
-	};
-}
-
-export function expectedProbeState(
-	device: Device,
-	theme: string,
-	language: string,
-): ProbeState {
-	return {
-		width: device.width,
-		height: device.height,
-		devicePixelRatio: device.addonPixelRatio,
-		brightness: theme.toLowerCase(),
-		locale: language,
-		disableAnimations: true,
-	};
-}
-
-export function probeMismatches(
-	expected: ProbeState,
-	actual: ProbeState,
-): string[] {
-	return (Object.keys(expected) as (keyof ProbeState)[])
-		.filter((key) => expected[key] !== actual[key])
-		.map((key) => `${key} expected ${expected[key]}, got ${actual[key]}`);
-}
 
 export function readbackReasons(entries: readonly ReadbackEntry[]): string[] {
 	return entries
@@ -191,19 +143,4 @@ async function collectWelcomeHashes(
 	} finally {
 		await page.context().close();
 	}
-}
-
-function findValue(
-	lines: readonly string[],
-	key: string,
-	valuePattern: string,
-): string {
-	const pattern = new RegExp(`^${key}=(${valuePattern})$`);
-	for (const line of lines) {
-		const value = pattern.exec(line)?.[1];
-		if (value !== undefined) {
-			return value;
-		}
-	}
-	throw new Error(`the probe shows no ${key} line`);
 }

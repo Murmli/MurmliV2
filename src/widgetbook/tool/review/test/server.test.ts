@@ -3,11 +3,11 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
-import { type LocalServer, startServer } from "../src/server.ts";
+import { startServer } from "../src/server.ts";
 
 describe("startServer", () => {
 	let workDirectory: string;
-	let server: LocalServer;
+	let server: Awaited<ReturnType<typeof startServer>>;
 
 	before(async () => {
 		workDirectory = await mkdtemp(join(tmpdir(), "review-server-"));
