@@ -4,9 +4,9 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../i18n/strings.g.dart';
-import '../../../ui_kit/components/lists/list_entry.dart';
+import '../../../ui_kit/components/inputs/theme_mode_toggle.dart';
 import '../../../ui_kit/components/lists/section_card.dart';
-import '../../../ui_kit/foundations/app_symbols.dart';
+import '../../../ui_kit/foundations/app_spacing.dart';
 import '../providers/theme_mode_provider.dart';
 
 class ThemeSection extends ConsumerWidget {
@@ -15,27 +15,21 @@ class ThemeSection extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final translations = context.t.settings.theme;
-    final selectedThemeMode = ref.watch(appThemeModeProvider);
     return SectionCard(
       title: translations.section,
       children: [
-        for (final themeMode in ThemeMode.values)
-          ListEntry(
-            icon: switch (themeMode) {
-              ThemeMode.system => Symbols.brightness_auto_rounded,
-              ThemeMode.light => Symbols.light_mode_rounded,
-              ThemeMode.dark => Symbols.dark_mode_rounded,
-            },
-            title: switch (themeMode) {
-              ThemeMode.system => translations.system,
-              ThemeMode.light => translations.light,
-              ThemeMode.dark => translations.dark,
-            },
-            isSelected: themeMode == selectedThemeMode,
-            onTap: () => unawaited(
+        Padding(
+          padding: const EdgeInsetsDirectional.all(AppSpacing.space16),
+          child: ThemeModeToggle(
+            value: ref.watch(appThemeModeProvider),
+            onChanged: (themeMode) => unawaited(
               ref.read(appThemeModeProvider.notifier).select(themeMode),
             ),
+            lightLabel: translations.light,
+            systemLabel: translations.system,
+            darkLabel: translations.dark,
           ),
+        ),
       ],
     );
   }
