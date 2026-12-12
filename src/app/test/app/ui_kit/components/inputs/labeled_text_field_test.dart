@@ -31,12 +31,12 @@ Future<TextEditingController> _pumpField(
   return controller;
 }
 
+final _decoratedContainer = find.byWidgetPredicate(
+  (widget) => widget is Container && widget.foregroundDecoration != null,
+);
+
 Color _borderColor(WidgetTester tester) {
-  final container = tester.widget<Container>(
-    find.byWidgetPredicate(
-      (widget) => widget is Container && widget.foregroundDecoration != null,
-    ),
-  );
+  final container = tester.widget<Container>(_decoratedContainer);
   final decoration = container.foregroundDecoration! as ShapeDecoration;
   return (decoration.shape as RoundedRectangleBorder).side.color;
 }
@@ -129,6 +129,20 @@ void main() {
 
           expect(find.text(_label), findsOneWidget);
           expect(find.byType(TextField), findsOneWidget);
+        });
+
+        testWidgets('the ${shape.name} shape centers the text vertically', (
+          tester,
+        ) async {
+          await _pumpField(tester, shape: shape);
+
+          expect(
+            tester.getCenter(find.byType(EditableText)).dy,
+            moreOrLessEquals(
+              tester.getCenter(_decoratedContainer).dy,
+              epsilon: 1,
+            ),
+          );
         });
       }
     });

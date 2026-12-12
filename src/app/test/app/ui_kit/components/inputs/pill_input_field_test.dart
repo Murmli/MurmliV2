@@ -375,5 +375,19 @@ void main() {
       );
       handle.dispose();
     });
+
+    testWidgets('the placeholder is centered vertically in the field', (
+      tester,
+    ) async {
+      await _pumpField(tester);
+
+      expect(
+        tester.getCenter(find.byType(EditableText)).dy,
+        moreOrLessEquals(
+          tester.getCenter(find.byType(PillInputField)).dy,
+          epsilon: 1,
+        ),
+      );
+    });
   });
 }

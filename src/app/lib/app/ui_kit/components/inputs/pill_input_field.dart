@@ -86,6 +86,8 @@ class PillInputField extends HookWidget {
                       hintStyle: textTheme.bodyMedium?.copyWith(
                         color: colors.inkTertiary,
                       ),
+                      // Overrides the theme's 56 px minimum, which would push the text to the top.
+                      constraints: const BoxConstraints(),
                     ),
                     style: textTheme.bodyMedium?.copyWith(color: colors.ink),
                     textInputAction: TextInputAction.done,

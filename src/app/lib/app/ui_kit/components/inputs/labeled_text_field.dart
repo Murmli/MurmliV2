@@ -98,7 +98,11 @@ class LabeledTextField extends HookWidget {
               controller: controller,
               focusNode: focusNode,
               autofocus: autofocus,
-              decoration: const InputDecoration.collapsed(hintText: null),
+              decoration: const InputDecoration.collapsed(
+                hintText: null,
+                // Overrides the theme's 56 px minimum, which would push the text to the top.
+                constraints: BoxConstraints(),
+              ),
               style: textTheme.bodyMedium?.copyWith(
                 color: colors.ink,
                 fontWeight: FontWeight.w600,
