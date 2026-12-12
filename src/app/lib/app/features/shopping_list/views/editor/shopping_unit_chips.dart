@@ -2,8 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../i18n/strings.g.dart';
 import '../../../../ui_kit/components/inputs/field_label.dart';
+import '../../../../ui_kit/components/inputs/scrolling_chip_row.dart';
 import '../../../../ui_kit/components/inputs/selectable_chip.dart';
-import '../../../../ui_kit/foundations/app_spacing.dart';
 import '../../../../ui_kit/foundations/app_symbols.dart';
 import '../../models/items/measurement_unit.dart';
 import '../items/measurement_unit_text.dart';
@@ -35,13 +35,15 @@ class ShoppingUnitChips extends StatelessWidget {
       for (final unit in MeasurementUnit.values)
         if (!_fixedUnits.contains(unit)) unit,
     ];
+    final chipUnits = [..._fixedUnits, ?extraUnit];
     return FieldLabel(
       label: translations.shoppingList.editor.unit,
-      child: Wrap(
-        spacing: AppSpacing.space8,
-        runSpacing: AppSpacing.space8,
+      child: ScrollingChipRow(
+        initiallyVisibleIndex: selected == null
+            ? null
+            : chipUnits.indexOf(selected),
         children: [
-          for (final unit in [..._fixedUnits, ?extraUnit])
+          for (final unit in chipUnits)
             SelectableChip(
               label: measurementUnitAbbreviation(translations, unit),
               semanticsLabel: measurementUnitName(translations, unit),

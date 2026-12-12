@@ -35,14 +35,12 @@ class ShoppingItemEditorView extends HookWidget {
     required this.item,
     required this.categoryOrder,
     required this.onSave,
-    required this.onCancel,
     super.key,
   });
 
   final ShoppingItem item;
   final List<MarketCategory> categoryOrder;
   final ValueChanged<ShoppingItemEdit> onSave;
-  final VoidCallback onCancel;
 
   @override
   Widget build(BuildContext context) {
@@ -105,16 +103,9 @@ class ShoppingItemEditorView extends HookWidget {
     final currentUnitKey = unitKey.value;
     return BottomSheetFrame(
       title: editor.title,
-      actions: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: AppSpacing.space8,
-        children: [
-          FilledButton(
-            onPressed: canSave ? save : null,
-            child: Text(editor.save),
-          ),
-          OutlinedButton(onPressed: onCancel, child: Text(editor.cancel)),
-        ],
+      actions: FilledButton(
+        onPressed: canSave ? save : null,
+        child: Text(editor.save),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

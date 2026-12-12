@@ -35,7 +35,7 @@ class SelectableChip extends StatelessWidget {
       fontWeight: FontWeight.w600,
     );
     final selectedStyle = labelStyle.copyWith(
-      color: colors.background,
+      color: colors.primaryText,
       fontWeight: FontWeight.w700,
     );
     final icon = trailingIcon;
@@ -57,10 +57,10 @@ class SelectableChip extends StatelessWidget {
             selection,
           )!;
           return Material(
-            color: Color.lerp(colors.surface, colors.ink, selection),
+            color: Color.lerp(colors.surface, colors.primarySoft, selection),
             shape: StadiumBorder(
               side: BorderSide(
-                color: Color.lerp(colors.line, colors.ink, selection)!,
+                color: Color.lerp(colors.line, colors.primaryText, selection)!,
                 width: _borderWidth,
               ),
             ),

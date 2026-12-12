@@ -84,7 +84,6 @@ Future<void> openShoppingItemEditor(
         item: current,
         categoryOrder: categoryOrder,
         onSave: close,
-        onCancel: () => close(null),
       ),
     ),
   );

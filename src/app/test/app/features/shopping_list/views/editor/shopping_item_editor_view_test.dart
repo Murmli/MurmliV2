@@ -1,8 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
 import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
 import 'package:app/app/features/shopping_list/models/items/shopping_item_edit.dart';
 import 'package:app/app/features/shopping_list/views/editor/shopping_item_editor_view.dart';
 import 'package:app/app/ui_kit/components/inputs/labeled_text_field.dart';
+import 'package:app/app/ui_kit/components/inputs/scrolling_chip_row.dart';
 import 'package:app/app/ui_kit/components/inputs/select_field.dart';
 import 'package:app/app/ui_kit/components/inputs/selectable_chip.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -37,7 +40,6 @@ ShoppingItem _item({
 
 class _Calls {
   final saved = <ShoppingItemEdit>[];
-  int cancelled = 0;
 }
 
 ShoppingItemEditorView _editor(_Calls calls, ShoppingItem item) =>
@@ -45,7 +47,6 @@ ShoppingItemEditorView _editor(_Calls calls, ShoppingItem item) =>
       item: item,
       categoryOrder: MarketCategory.values,
       onSave: calls.saved.add,
-      onCancel: () => calls.cancelled++,
     );
 
 Future<_Calls> _pump(
@@ -316,16 +317,6 @@ void main() {
       expect(calls.saved.single.unitKey, 'milliliter');
     });
 
-    testWidgets('cancel reports nothing but the cancellation', (tester) async {
-      final calls = await _pump(tester, _item());
-
-      await tester.enterText(_nameField, 'Brot');
-      await tester.tap(find.widgetWithText(OutlinedButton, 'Abbrechen'));
-
-      expect(calls.cancelled, 1);
-      expect(calls.saved, isEmpty);
-    });
-
     testWidgets('keeps name and quantity through unit and category changes', (
       tester,
     ) async {
@@ -462,6 +453,44 @@ void main() {
 
       expect(tester.getRect(_saveButton).bottom, lessThanOrEqualTo(300));
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('lines up every unit chip in one row beside the quantity', (
+      tester,
+    ) async {
+      await _pump(tester, _item(), size: const Size(320, 800));
+
+      final quantityFieldCenter = tester.getCenter(_quantityField).dy;
+      final chipCenters = tester
+          .widgetList<SelectableChip>(find.byType(SelectableChip))
+          .map((chip) => tester.getCenter(find.byWidget(chip)).dy)
+          .toSet();
+      expect(chipCenters, {quantityFieldCenter});
+      final chipStarts = tester
+          .widgetList<SelectableChip>(find.byType(SelectableChip))
+          .map((chip) => tester.getTopLeft(find.byWidget(chip)).dx)
+          .toList();
+      expect(chipStarts.last, chipStarts.reduce(math.max));
+      expect(
+        tester.getTopRight(find.widgetWithText(SelectableChip, 'Mehr')).dx,
+        greaterThan(tester.getTopRight(find.byType(ScrollingChipRow)).dx),
+      );
+    });
+
+    testWidgets('scrolls a selected unit at the end of the row into view', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        _item(quantity: 250, unitKey: 'milliliter'),
+        size: const Size(320, 800),
+      );
+      await tester.pump();
+
+      final row = tester.getRect(find.byType(ScrollingChipRow));
+      final chip = tester.getRect(find.widgetWithText(SelectableChip, 'ml'));
+      expect(chip.left, greaterThanOrEqualTo(row.left));
+      expect(chip.right, lessThanOrEqualTo(row.right));
     });
 
     testWidgets('fits 320 px with a long name, a menu unit and an error', (

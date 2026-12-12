@@ -7,7 +7,6 @@ import '../../foundations/app_spacing.dart';
 import 'field_label.dart';
 import 'utf16_length_limit.dart';
 
-const _fieldHeight = 52.0;
 const _restingBorderWidth = 1.0;
 const _activeBorderWidth = 2.0;
 
@@ -49,6 +48,8 @@ class LabeledTextField extends HookWidget {
     super.key,
   });
 
+  static const fieldHeight = 52.0;
+
   final String label;
   final TextEditingController controller;
   final LabeledTextFieldShape shape;
@@ -76,7 +77,7 @@ class LabeledTextField extends HookWidget {
       child: FieldLabel(
         label: label,
         child: Container(
-          height: _fieldHeight,
+          height: fieldHeight,
           padding: EdgeInsetsDirectional.symmetric(
             horizontal: shape.horizontalPadding,
           ),

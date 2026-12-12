@@ -85,12 +85,12 @@ void main() {
       await pumpComponent(tester, _chip(isSelected: true));
       await tester.pump(const Duration(milliseconds: 20));
 
-      expect(_fill(tester), isNot(AppColors.light.ink));
+      expect(_fill(tester), isNot(AppColors.light.primarySoft));
       expect(_fill(tester), isNot(AppColors.light.surface));
 
       await tester.pumpAndSettle();
 
-      expect(_fill(tester), AppColors.light.ink);
+      expect(_fill(tester), AppColors.light.primarySoft);
     });
 
     testWidgets('selecting switches the fill at once under reduced motion', (
@@ -101,7 +101,7 @@ void main() {
       await pumpComponent(tester, _chip(isSelected: true));
       await tester.pump();
 
-      expect(_fill(tester), AppColors.light.ink);
+      expect(_fill(tester), AppColors.light.primarySoft);
     });
   });
 }
