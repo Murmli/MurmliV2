@@ -28,6 +28,7 @@ import { rerunWithFullReport } from "./diagnostics.ts";
 import { parseUseCases, type UseCase } from "./enumeration.ts";
 import {
 	type ErrorEvent,
+	errorKey,
 	groupErrors,
 	isTargeted,
 	type TargetedErrorEvent,
@@ -120,7 +121,7 @@ const hashedCaptures: HashedCapture[] = [];
 const captureFlagList: Flag[] = [];
 const events: ErrorEvent[] = [];
 let canaryEvents: CanaryEvents | undefined;
-const fullReports = new Map<string, string>();
+const fullReports = new Map<string, string[]>();
 
 try {
 	await review();
@@ -460,16 +461,17 @@ async function collectFullReports(
 	baseUrl: string,
 ): Promise<void> {
 	const firstTargets = new Map<string, CaptureTarget>();
-	for (const { target } of realEvents()) {
-		if (!firstTargets.has(target.path)) {
-			firstTargets.set(target.path, target);
+	for (const event of realEvents()) {
+		const key = errorKey(event);
+		if (
+			(event.kind === "overflow" || event.kind === "exception") &&
+			!firstTargets.has(key)
+		) {
+			firstTargets.set(key, event.target);
 		}
 	}
-	for (const [path, target] of firstTargets) {
-		const report = await rerunWithFullReport(browser, baseUrl, target);
-		if (report !== undefined) {
-			fullReports.set(path, report);
-		}
+	for (const [key, target] of firstTargets) {
+		fullReports.set(key, await rerunWithFullReport(browser, baseUrl, target));
 	}
 }
 

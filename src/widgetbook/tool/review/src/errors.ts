@@ -70,35 +70,26 @@ export function extractSource(fullReport: string): string | undefined {
 	return creationLocation.exec(fullReport.slice(markerIndex))?.[0];
 }
 
-export function errorFingerprint(
-	kind: ErrorKind,
-	summary: string,
-	source: string | undefined,
-	useCasePath: string,
-): string {
-	return `${kind}|${summary}|${source ?? useCasePath}`;
+export function errorKey({ kind, text }: ErrorEvent): string {
+	return `${kind}|${normalizeSummary(text)}`;
 }
 
 export function groupErrors(
 	events: readonly TargetedErrorEvent[],
-	details: ReadonlyMap<string, string>,
+	details: ReadonlyMap<string, readonly string[]>,
 ): ErrorGroup[] {
 	const groups = new Map<string, ErrorGroup>();
 	for (const event of events) {
 		const summary = normalizeSummary(event.text);
-		const detail = details.get(event.target.path);
-		const matchingDetail =
-			detail !== undefined && normalizeSummary(detail) === summary
-				? detail
-				: undefined;
+		const key = errorKey(event);
+		const matchingDetail = details
+			.get(key)
+			?.find(
+				(text) => isFullReport(text) && normalizeSummary(text) === summary,
+			);
 		const source =
 			matchingDetail === undefined ? undefined : extractSource(matchingDetail);
-		const fingerprint = errorFingerprint(
-			event.kind,
-			summary,
-			source,
-			event.target.path,
-		);
+		const fingerprint = source === undefined ? key : `${key}|${source}`;
 		const group = groups.get(fingerprint) ?? {
 			fingerprint,
 			kind: event.kind,
@@ -132,6 +123,10 @@ export function groupErrors(
 
 export function isTargeted(event: ErrorEvent): event is TargetedErrorEvent {
 	return event.target !== undefined;
+}
+
+function isFullReport(text: string): boolean {
+	return text.split(/\r?\n/).some((line) => thrownMarker.test(line));
 }
 
 function occurrenceOf({ target }: TargetedErrorEvent): Occurrence {

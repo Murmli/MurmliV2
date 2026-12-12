@@ -7,7 +7,7 @@ export async function rerunWithFullReport(
 	browser: Browser,
 	baseUrl: string,
 	target: CaptureTarget,
-): Promise<string | undefined> {
+): Promise<string[]> {
 	const events: ErrorEvent[] = [];
 	const capturePage = await openCapturePage(
 		browser,
@@ -17,9 +17,11 @@ export async function rerunWithFullReport(
 	);
 	try {
 		await navigateTo(capturePage, target);
-		return events.find(
-			(event) => event.kind === "overflow" || event.kind === "exception",
-		)?.text;
+		return events
+			.filter(
+				(event) => event.kind === "overflow" || event.kind === "exception",
+			)
+			.map((event) => event.text);
 	} finally {
 		await capturePage.page.context().close();
 	}

@@ -157,11 +157,30 @@ describe("groupErrors", () => {
 		);
 	});
 
-	test("overflows of two use cases without a source stay separate groups", () => {
+	test("the same overflow in two use cases merges into one group naming both use cases", () => {
 		const groups = groupErrors(
 			[
 				overflow("components/a/one", iPhone13, "Light", "de"),
-				overflow("components/a/two", iPhone13, "Light", "de"),
+				overflow("components/a/two", iPhone13, "Light", "de", 80),
+			],
+			new Map(),
+		);
+
+		assert.equal(groups.length, 1);
+		assert.deepEqual(
+			groups[0].occurrences.map(({ useCase }) => useCase),
+			["components/a/one", "components/a/two"],
+		);
+	});
+
+	test("errors of different kinds with the same text stay separate groups", () => {
+		const groups = groupErrors(
+			[
+				overflow("components/a/one", iPhone13, "Light", "de"),
+				{
+					...overflow("components/a/two", iPhone13, "Light", "de"),
+					kind: "exception",
+				},
 			],
 			new Map(),
 		);
@@ -184,8 +203,10 @@ describe("groupErrors", () => {
 				overflow("components/a/two", iPhone13, "Light", "de"),
 			],
 			new Map([
-				["components/a/one", report],
-				["components/a/two", report],
+				[
+					"overflow|A RenderFlex overflowed by # pixels on the right.",
+					[report],
+				],
 			]),
 		);
 
@@ -212,11 +233,52 @@ describe("groupErrors", () => {
 				},
 			],
 			new Map([
-				["components/a/one", readConsoleFixture("overflow-full-report.txt")],
+				[
+					"exception|Bad state: other",
+					[readConsoleFixture("overflow-full-report.txt")],
+				],
 			]),
 		);
 
 		assert.equal(groups[0].detail, undefined);
+	});
+
+	test("the full report of the group is picked among the reports of the rerun and a short repeat is not used", () => {
+		const fullReport = [
+			"The following StateError was thrown building Foo:",
+			"Bad state: other",
+			"",
+			"The relevant error-causing widget was:",
+			"  Foo Foo:file:///repo/src/app/lib/foo.dart:5:3",
+		].join("\n");
+
+		const groups = groupErrors(
+			[
+				{
+					kind: "exception",
+					text: "Another exception was thrown: Bad state: other",
+					target: {
+						path: "components/a/one",
+						device: iPhone13,
+						theme: "Light",
+						language: "de",
+					},
+				},
+			],
+			new Map([
+				[
+					"exception|Bad state: other",
+					[
+						readConsoleFixture("overflow-full-report.txt"),
+						"Another exception was thrown: Bad state: other",
+						fullReport,
+					],
+				],
+			]),
+		);
+
+		assert.equal(groups[0].detail, fullReport);
+		assert.equal(groups[0].source, "file:///repo/src/app/lib/foo.dart:5:3");
 	});
 
 	test("the same capture reported twice counts once", () => {
