@@ -12,6 +12,14 @@ Widget defaultShoppingListLoadingView(BuildContext context) =>
     const ShoppingListLoadingView(isOffline: false);
 
 @widgetbook.UseCase(
+  name: 'Offline',
+  type: ShoppingListLoadingView,
+  path: '[Features]/Shopping list/Screen',
+)
+Widget offlineShoppingListLoadingView(BuildContext context) =>
+    const ShoppingListLoadingView(isOffline: true);
+
+@widgetbook.UseCase(
   name: 'Default',
   type: ShoppingListNoListView,
   path: '[Features]/Shopping list/Screen',

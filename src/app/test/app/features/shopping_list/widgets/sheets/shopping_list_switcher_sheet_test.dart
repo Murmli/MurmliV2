@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../helpers/reduced_motion.dart';
 import '../../../../../helpers/shopping_list/shopping_list_tab.dart';
 
 void main() {
@@ -198,6 +199,7 @@ void main() {
     );
 
     testWidgets('while loading the title has no tap action', (tester) async {
+      disableAnimations(tester);
       await openShoppingListTab(tester, firstSyncCompleted: false);
 
       final header = tester.widget<HomeHeader>(find.byType(HomeHeader));

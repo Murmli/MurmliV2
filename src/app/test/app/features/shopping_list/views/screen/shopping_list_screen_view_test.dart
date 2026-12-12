@@ -6,6 +6,7 @@ import 'package:app/app/features/shopping_list/models/screen/shopping_list_proje
 import 'package:app/app/features/shopping_list/models/screen/shopping_list_screen_state.dart';
 import 'package:app/app/features/shopping_list/views/entry/shopping_entry_field.dart';
 import 'package:app/app/features/shopping_list/views/screen/shopping_list_screen_view.dart';
+import 'package:app/app/ui_kit/components/lists/placeholder_rows.dart';
 import 'package:app/app/ui_kit/components/navigation/scroll_away_header.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -69,11 +70,11 @@ Widget _view(
 
 void main() {
   group('ShoppingListScreenView', () {
-    testWidgets('loading online shows the title without entry field, spinner '
-        'and offline sentence', (tester) async {
+    testWidgets('loading online announces the title without entry field, '
+        'spinner and offline sentence', (tester) async {
       await pumpView(tester, _view(const ShoppingListScreenState.loading()));
 
-      expect(find.text(_loadingTitle), findsOneWidget);
+      expect(find.bySemanticsLabel(_loadingTitle), findsOneWidget);
       expect(find.text(_offlineSentence), findsNothing);
       expect(find.byType(ShoppingEntryField), findsNothing);
       expect(find.byType(TextField), findsNothing);
@@ -81,7 +82,9 @@ void main() {
       expect(find.byType(LinearProgressIndicator), findsNothing);
     });
 
-    testWidgets('loading offline adds the offline sentence', (tester) async {
+    testWidgets('loading offline shows the title and the offline sentence', (
+      tester,
+    ) async {
       await pumpView(
         tester,
         _view(const ShoppingListScreenState.loading(), isOffline: true),
@@ -138,7 +141,7 @@ void main() {
       expect(scrollable(), findsNothing);
       expect(
         tester.getBottomLeft(find.text('Kopf')).dy,
-        lessThan(tester.getTopLeft(find.text(_loadingTitle)).dy),
+        lessThan(tester.getTopLeft(find.byType(PlaceholderRows)).dy),
       );
 
       await pumpView(

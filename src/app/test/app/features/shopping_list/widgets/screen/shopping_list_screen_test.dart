@@ -11,6 +11,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../helpers/haptics.dart';
+import '../../../../../helpers/reduced_motion.dart';
 import '../../../../../helpers/shopping_list/shopping_list_tab.dart';
 
 void main() {
@@ -49,11 +50,15 @@ void main() {
 
   group('ShoppingListScreen', () {
     testWidgets(
-      'before the first sync only the loading state shows without the entry field',
+      'before the first sync only the loading state is announced without the entry field',
       (tester) async {
+        disableAnimations(tester);
         await openShoppingListTab(tester, firstSyncCompleted: false);
 
-        expect(find.text(shoppingList.loading.title), findsOneWidget);
+        expect(
+          find.bySemanticsLabel(shoppingList.loading.title),
+          findsOneWidget,
+        );
         expect(find.byType(TextField), findsNothing);
         expect(find.text(shoppingList.loading.offline), findsNothing);
       },

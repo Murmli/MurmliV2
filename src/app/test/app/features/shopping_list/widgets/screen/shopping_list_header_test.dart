@@ -7,6 +7,7 @@ import 'package:app/i18n/strings.g.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../helpers/reduced_motion.dart';
 import '../../../../../helpers/shopping_list/shopping_list_tab.dart';
 
 const _fingerStep = 10.0;
@@ -67,6 +68,7 @@ void main() {
     testWidgets('while loading it shows the tab title without a subtitle', (
       tester,
     ) async {
+      disableAnimations(tester);
       await openShoppingListTab(tester, firstSyncCompleted: false);
 
       expect(inHeader(find.text(tabTitle)), findsOneWidget);
