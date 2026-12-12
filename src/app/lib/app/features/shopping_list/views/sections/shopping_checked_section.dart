@@ -117,7 +117,7 @@ class _Header extends StatelessWidget {
                       children: [
                         AnimatedRotation(
                           turns: isExpanded ? 0 : collapsedTurns,
-                          duration: AppMotion.short(context),
+                          duration: AppMotion.medium(context),
                           child: Icon(
                             Icons.expand_more,
                             size: _chevronSize,

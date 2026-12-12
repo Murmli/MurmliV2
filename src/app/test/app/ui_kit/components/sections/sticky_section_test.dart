@@ -13,7 +13,7 @@ const _headerGap = 4.0;
 const _sectionGap = 12.0;
 const _rowHeight = 48.0;
 const _rowsPerSection = 500;
-const _shortDuration = Duration(milliseconds: 200);
+const _mediumDuration = Duration(milliseconds: 300);
 const _firstHeaderKey = Key('header-first');
 const _secondHeaderKey = Key('header-second');
 
@@ -189,7 +189,7 @@ void main() {
           inExclusiveRange(0, _headerHeight + _headerGap),
         );
 
-        await tester.pump(_shortDuration);
+        await tester.pump(_mediumDuration);
 
         expect(_extentOfSizeTransitions(tester, _firstHeaderKey), 0);
       },

@@ -38,7 +38,7 @@ class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
     if (oldWidget.isVisible == widget.isVisible) {
       return;
     }
-    final duration = AppMotion.short(context);
+    final duration = AppMotion.medium(context);
     _controller
       ..duration = duration
       ..reverseDuration = duration;

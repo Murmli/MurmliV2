@@ -6,7 +6,7 @@ import '../../../../helpers/pump/pump_component.dart';
 import '../../../../helpers/reduced_motion.dart';
 
 const _rowHeight = 48.0;
-const _shortDuration = Duration(milliseconds: 200);
+const _mediumDuration = Duration(milliseconds: 300);
 
 typedef _Item = ({String id, String label});
 
@@ -90,7 +90,7 @@ void main() {
       expect(_extentOf(tester, 'b'), inExclusiveRange(0, _rowHeight));
       expect(_topOf(tester, 'c'), inExclusiveRange(_rowHeight, 2 * _rowHeight));
 
-      await tester.pump(_shortDuration);
+      await tester.pump(_mediumDuration);
       await tester.pump();
 
       expect(find.text('b'), findsNothing);
@@ -107,7 +107,7 @@ void main() {
       expect(_extentOf(tester, 'b'), inExclusiveRange(0, _rowHeight));
       expect(_topOf(tester, 'c'), inExclusiveRange(_rowHeight, 2 * _rowHeight));
 
-      await tester.pump(_shortDuration);
+      await tester.pump(_mediumDuration);
 
       expect(_extentOf(tester, 'b'), _rowHeight);
       expect(_topOf(tester, 'c'), 2 * _rowHeight);

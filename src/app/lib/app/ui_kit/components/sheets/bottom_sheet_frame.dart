@@ -122,7 +122,7 @@ class BottomSheetFrame extends StatelessWidget {
             ),
           ),
         );
-        final duration = AppMotion.short(context);
+        final duration = AppMotion.medium(context);
         // AnimatedSize mutates its own layout when a zero duration meets a size change.
         return duration == Duration.zero
             ? sheet

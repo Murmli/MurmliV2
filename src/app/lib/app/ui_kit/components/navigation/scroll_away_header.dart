@@ -28,7 +28,7 @@ class _ScrollAwayHeaderState extends State<ScrollAwayHeader>
   @override
   Widget build(BuildContext context) => _ScrollAwayHeaderSliver(
     vsync: this,
-    snapDuration: AppMotion.short(context),
+    snapDuration: AppMotion.medium(context),
     child: _SnapTrigger(
       child: Material(color: context.colors.background, child: widget.child),
     ),
