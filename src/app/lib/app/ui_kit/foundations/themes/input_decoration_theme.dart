@@ -23,14 +23,18 @@ InputDecorationThemeData buildInputDecorationTheme(AppColors colors) {
   return InputDecorationThemeData(
     filled: true,
     fillColor: colors.surface,
-    border: fieldBorder(BorderSide(color: colors.line)),
-    enabledBorder: fieldBorder(BorderSide(color: colors.line)),
-    focusedBorder: fieldBorder(BorderSide(color: colors.primaryText, width: 2)),
-    errorBorder: fieldBorder(BorderSide(color: colors.categoryRed)),
-    focusedErrorBorder: fieldBorder(
-      BorderSide(color: colors.categoryRed, width: 2),
-    ),
-    disabledBorder: fieldBorder(BorderSide(color: colors.line)),
+    border: WidgetStateInputBorder.resolveWith((states) {
+      final isFocused = states.contains(WidgetState.focused);
+      if (states.contains(WidgetState.error)) {
+        return fieldBorder(
+          BorderSide(color: colors.categoryRed, width: isFocused ? 2 : 1),
+        );
+      }
+      if (isFocused) {
+        return fieldBorder(BorderSide(color: colors.primaryText, width: 2));
+      }
+      return fieldBorder(BorderSide(color: colors.line));
+    }),
     constraints: const BoxConstraints(minHeight: _fieldHeight),
     contentPadding: const EdgeInsetsDirectional.symmetric(
       horizontal: AppSpacing.space20,
