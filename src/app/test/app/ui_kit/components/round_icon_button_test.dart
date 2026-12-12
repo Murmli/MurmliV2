@@ -8,6 +8,23 @@ import '../../../helpers/pump/pump_component.dart';
 Color? _fillOf(IconButton button, Set<WidgetState> states) =>
     button.style?.backgroundColor?.resolve(states);
 
+ShapeDecoration _decorationOf(WidgetTester tester) =>
+    tester
+            .widget<DecoratedBox>(
+              find
+                  .descendant(
+                    of: find.byType(RoundIconButton),
+                    matching: find.byWidgetPredicate(
+                      (widget) =>
+                          widget is DecoratedBox &&
+                          widget.decoration is ShapeDecoration,
+                    ),
+                  )
+                  .first,
+            )
+            .decoration
+        as ShapeDecoration;
+
 void main() {
   group('RoundIconButton', () {
     for (final variant in RoundIconButtonVariant.values) {
@@ -24,27 +41,10 @@ void main() {
           ),
         );
 
-        final decoration =
-            tester
-                    .widget<DecoratedBox>(
-                      find
-                          .descendant(
-                            of: find.byType(RoundIconButton),
-                            matching: find.byWidgetPredicate(
-                              (widget) =>
-                                  widget is DecoratedBox &&
-                                  widget.decoration is ShapeDecoration,
-                            ),
-                          )
-                          .first,
-                    )
-                    .decoration
-                as ShapeDecoration;
-
-        expect(decoration.color, isNull);
+        expect(_decorationOf(tester).color, isNull);
       });
 
-      testWidgets('${variant.name} keeps its fill when disabled', (
+      testWidgets('${variant.name} turns neutral and flat when disabled', (
         tester,
       ) async {
         await pumpComponent(
@@ -58,16 +58,33 @@ void main() {
 
         final button = tester.widget<IconButton>(find.byType(IconButton));
         final expectedFill = switch (variant) {
-          RoundIconButtonVariant.elevated => AppColors.light.surface,
-          RoundIconButtonVariant.tonal => AppColors.light.primarySoft,
+          RoundIconButtonVariant.elevated ||
+          RoundIconButtonVariant.tonal => AppColors.light.surfaceSecondary,
           RoundIconButtonVariant.plain ||
           RoundIconButtonVariant.plainSmallIcon => null,
         };
 
-        expect(_fillOf(button, const {}), expectedFill);
         expect(_fillOf(button, const {WidgetState.disabled}), expectedFill);
+        expect(_decorationOf(tester).shadows, isNull);
       });
     }
+
+    testWidgets('an enabled elevated button keeps its fill and card shadow', (
+      tester,
+    ) async {
+      await pumpComponent(
+        tester,
+        RoundIconButton(
+          icon: Icons.settings,
+          tooltip: 'Settings',
+          onPressed: () {},
+        ),
+      );
+
+      final button = tester.widget<IconButton>(find.byType(IconButton));
+      expect(_fillOf(button, const {}), AppColors.light.surface);
+      expect(_decorationOf(tester).shadows, AppColors.light.cardShadow);
+    });
 
     testWidgets('a button without onPressed paints its icon in inkTertiary', (
       tester,

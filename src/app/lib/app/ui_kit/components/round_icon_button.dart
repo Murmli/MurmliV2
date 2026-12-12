@@ -36,7 +36,7 @@ class RoundIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final (fill, shadows, foreground) = switch (variant) {
+    final (enabledFill, enabledShadows, foreground) = switch (variant) {
       RoundIconButtonVariant.elevated => (
         colors.surface,
         colors.cardShadow,
@@ -53,6 +53,11 @@ class RoundIconButton extends StatelessWidget {
         colors.primaryText,
       ),
     };
+    final isDisabled = onPressed == null;
+    final fill = isDisabled && enabledFill != null
+        ? colors.surfaceSecondary
+        : enabledFill;
+    final shadows = isDisabled ? null : enabledShadows;
     return SizedBox.square(
       dimension: variant.diameter,
       child: DecoratedBox(
