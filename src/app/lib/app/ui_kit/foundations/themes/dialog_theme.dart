@@ -10,7 +10,7 @@ DialogThemeData buildDialogTheme(AppColors colors) {
     barrierColor: AppColors.scrim,
     insetPadding: const EdgeInsets.all(AppSpacing.space24),
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.all(Radius.circular(AppRadius.featureCard)),
+      borderRadius: BorderRadius.all(Radius.circular(AppRadius.extraLarge)),
     ),
   );
 }

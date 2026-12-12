@@ -14,7 +14,7 @@ Widget _card(BuildContext context, List<ShoppingItem> items) {
     child: DecoratedBox(
       decoration: BoxDecoration(
         color: colors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.listGroup),
+        borderRadius: BorderRadius.circular(AppRadius.large),
         boxShadow: colors.cardShadow,
       ),
       child: Padding(

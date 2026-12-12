@@ -23,7 +23,7 @@ class CardSliver extends StatelessWidget {
     return DecoratedSliver(
       decoration: BoxDecoration(
         color: color,
-        borderRadius: BorderRadius.circular(AppRadius.listGroup),
+        borderRadius: BorderRadius.circular(AppRadius.large),
         boxShadow: shadow,
       ),
       sliver: SliverPadding(

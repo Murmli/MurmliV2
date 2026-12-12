@@ -51,7 +51,7 @@ class InlineNotice extends StatelessWidget {
     Widget notice = DecoratedBox(
       decoration: BoxDecoration(
         color: tone.surfaceColor(colors),
-        borderRadius: BorderRadius.circular(AppRadius.listGroup),
+        borderRadius: BorderRadius.circular(AppRadius.large),
         boxShadow: tone.shadows(colors),
       ),
       child: Padding(
@@ -59,7 +59,7 @@ class InlineNotice extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, size: 24, color: tone.iconColor(colors)),
+            Icon(icon, size: AppIconSize.medium, color: tone.iconColor(colors)),
             const SizedBox(width: AppSpacing.space12),
             Expanded(
               child: Column(

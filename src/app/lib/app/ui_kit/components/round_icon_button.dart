@@ -1,12 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../foundations/app_colors.dart';
+import '../foundations/app_spacing.dart';
 
 enum RoundIconButtonVariant {
-  elevated(diameter: 48, iconSize: 22),
-  plain(diameter: 44, iconSize: 22),
-  plainSmallIcon(diameter: 44, iconSize: 18),
-  tonal(diameter: 44, iconSize: 20);
+  elevated(diameter: 48, iconSize: AppIconSize.medium),
+  plain(diameter: 44, iconSize: AppIconSize.medium),
+  plainSmallIcon(diameter: 44, iconSize: AppIconSize.small),
+  tonal(diameter: 44, iconSize: AppIconSize.medium);
 
   const RoundIconButtonVariant({
     required this.diameter,

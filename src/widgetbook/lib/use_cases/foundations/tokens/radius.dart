@@ -8,16 +8,8 @@ import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 const _radii = <({String name, double value})>[
   (name: 'small', value: AppRadius.small),
   (name: 'medium', value: AppRadius.medium),
-  (name: 'inlineHint', value: AppRadius.inlineHint),
-  (name: 'dialogTextField', value: AppRadius.dialogTextField),
-  (name: 'iconTile', value: AppRadius.iconTile),
-  (name: 'brandMark', value: AppRadius.brandMark),
-  (name: 'navigationIndicator', value: AppRadius.navigationIndicator),
-  (name: 'listGroup', value: AppRadius.listGroup),
-  (name: 'card', value: AppRadius.card),
-  (name: 'featureCard', value: AppRadius.featureCard),
-  (name: 'navigationTab', value: AppRadius.navigationTab),
-  (name: 'navigationBar', value: AppRadius.navigationBar),
+  (name: 'large', value: AppRadius.large),
+  (name: 'extraLarge', value: AppRadius.extraLarge),
 ];
 
 @widgetbook.UseCase(

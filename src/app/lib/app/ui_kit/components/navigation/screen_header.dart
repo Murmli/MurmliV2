@@ -129,7 +129,7 @@ class _TitleButton extends StatelessWidget {
     excludeSemantics: true,
     child: InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(AppRadius.iconTile),
+      borderRadius: BorderRadius.circular(AppRadius.small),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
         child: Row(

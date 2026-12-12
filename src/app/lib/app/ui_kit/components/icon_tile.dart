@@ -4,9 +4,9 @@ import '../foundations/app_colors.dart';
 import '../foundations/app_spacing.dart';
 
 enum IconTileSize {
-  small(edge: 40, radius: AppRadius.iconTile, iconSize: 22),
-  medium(edge: 48, radius: AppRadius.medium, iconSize: 24),
-  large(edge: 64, radius: AppRadius.card, iconSize: 30);
+  small(edge: 40, radius: AppRadius.small, iconSize: AppIconSize.medium),
+  medium(edge: 48, radius: AppRadius.medium, iconSize: AppIconSize.medium),
+  large(edge: 64, radius: AppRadius.large, iconSize: AppIconSize.large);
 
   const IconTileSize({
     required this.edge,

@@ -4,8 +4,8 @@ import '../../foundations/app_colors.dart';
 import '../../foundations/app_spacing.dart';
 
 enum CardGroupVariant {
-  standard(radius: AppRadius.card),
-  feature(radius: AppRadius.featureCard);
+  standard(radius: AppRadius.large),
+  feature(radius: AppRadius.extraLarge);
 
   const CardGroupVariant({required this.radius});
 

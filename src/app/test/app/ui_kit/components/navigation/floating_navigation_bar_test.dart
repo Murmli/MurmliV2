@@ -52,9 +52,9 @@ List<BoxShadow> _prominentShadowsOf(WidgetTester tester) =>
             as BoxDecoration)
         .boxShadow!;
 
-bool _hasPrimaryRing(List<BoxShadow> shadows) => shadows.any(
+bool _hasPrimaryTextRing(List<BoxShadow> shadows) => shadows.any(
   (shadow) =>
-      shadow.color == AppColors.light.primary && shadow.spreadRadius > 0,
+      shadow.color == AppColors.light.primaryText && shadow.spreadRadius > 0,
 );
 
 void main() {
@@ -132,12 +132,12 @@ void main() {
       await _pumpBar(tester, selectedIndex: 2, onSelected: (_) {});
       await tester.pumpAndSettle();
 
-      expect(_hasPrimaryRing(_prominentShadowsOf(tester)), isTrue);
+      expect(_hasPrimaryTextRing(_prominentShadowsOf(tester)), isTrue);
 
       await _pumpBar(tester, selectedIndex: 0, onSelected: (_) {});
       await tester.pumpAndSettle();
 
-      expect(_hasPrimaryRing(_prominentShadowsOf(tester)), isFalse);
+      expect(_hasPrimaryTextRing(_prominentShadowsOf(tester)), isFalse);
     });
 
     testWidgets(

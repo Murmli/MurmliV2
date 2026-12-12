@@ -58,7 +58,7 @@ class _ShadowLevel extends StatelessWidget {
           DecoratedBox(
             decoration: BoxDecoration(
               color: colors.surface,
-              borderRadius: BorderRadius.circular(AppRadius.card),
+              borderRadius: BorderRadius.circular(AppRadius.large),
               boxShadow: shadows,
             ),
             child: const SizedBox(width: 160, height: 96),

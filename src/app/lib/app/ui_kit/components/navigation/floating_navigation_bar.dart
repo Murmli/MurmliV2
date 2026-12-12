@@ -12,11 +12,9 @@ const _barMinimumHeight = 68.0;
 const _itemMinimumHeight = 60.0;
 const _indicatorWidth = 52.0;
 const _indicatorHeight = 30.0;
-const _standardIconSize = 22.0;
 const _prominentMinimumWidth = 72.0;
 const _prominentLift = Offset(0, -9);
 const _prominentDiameter = 56.0;
-const _prominentIconSize = 26.0;
 const _prominentGlowAlpha = 0.55;
 const _prominentGlowOffset = Offset(0, 10);
 const _prominentGlowBlurRadius = 20.0;
@@ -60,11 +58,10 @@ class FloatingNavigationBar extends StatelessWidget {
           padding: const EdgeInsetsDirectional.symmetric(
             horizontal: AppSpacing.space8,
           ),
-          decoration: BoxDecoration(
+          decoration: ShapeDecoration(
             color: colors.surface,
-            borderRadius: BorderRadius.circular(AppRadius.navigationBar),
-            border: Border.all(color: colors.line),
-            boxShadow: colors.navigationShadow,
+            shape: StadiumBorder(side: BorderSide(color: colors.line)),
+            shadows: colors.navigationShadow,
           ),
           child: Material(
             type: MaterialType.transparency,
@@ -125,7 +122,7 @@ class _StandardItemButton extends StatelessWidget {
       onTap: onPressed,
       child: InkWell(
         onTap: onPressed,
-        borderRadius: BorderRadius.circular(AppRadius.navigationTab),
+        customBorder: const StadiumBorder(),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: _itemMinimumHeight),
           child: Column(
@@ -137,15 +134,13 @@ class _StandardItemButton extends StatelessWidget {
                 duration: AppMotion.short(context),
                 width: _indicatorWidth,
                 height: _indicatorHeight,
-                decoration: BoxDecoration(
+                decoration: ShapeDecoration(
                   color: isSelected ? colors.primarySoft : Colors.transparent,
-                  borderRadius: BorderRadius.circular(
-                    AppRadius.navigationIndicator,
-                  ),
+                  shape: const StadiumBorder(),
                 ),
                 child: Icon(
                   icon,
-                  size: _standardIconSize,
+                  size: AppIconSize.medium,
                   color: foregroundColor,
                 ),
               ),
@@ -191,7 +186,7 @@ class _ProminentItemButton extends StatelessWidget {
       onTap: onPressed,
       child: InkWell(
         onTap: onPressed,
-        borderRadius: BorderRadius.circular(AppRadius.navigationTab),
+        customBorder: const StadiumBorder(),
         child: ConstrainedBox(
           constraints: const BoxConstraints(
             minWidth: _prominentMinimumWidth,
@@ -216,7 +211,9 @@ class _ProminentItemButton extends StatelessWidget {
                       spreadRadius: _prominentGlowSpreadRadius,
                     ),
                     BoxShadow(
-                      color: isSelected ? colors.primary : Colors.transparent,
+                      color: isSelected
+                          ? colors.primaryText
+                          : Colors.transparent,
                       spreadRadius: _prominentSelectionRingSpreadRadius,
                     ),
                     BoxShadow(
@@ -227,7 +224,7 @@ class _ProminentItemButton extends StatelessWidget {
                 ),
                 child: Icon(
                   icon,
-                  size: _prominentIconSize,
+                  size: AppIconSize.large,
                   color: colors.onPrimary,
                 ),
               ),

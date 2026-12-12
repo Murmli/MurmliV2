@@ -12,26 +12,24 @@ const _restingBorderWidth = 1.0;
 const _activeBorderWidth = 2.0;
 
 enum LabeledTextFieldShape {
-  pill(
-    radius: AppRadius.dialogTextField,
-    horizontalPadding: AppSpacing.space20,
-    isElevated: true,
-  ),
-  rounded(
-    radius: AppRadius.medium,
-    horizontalPadding: AppSpacing.space16,
-    isElevated: false,
-  );
+  pill(horizontalPadding: AppSpacing.space20, isElevated: true),
+  rounded(horizontalPadding: AppSpacing.space16, isElevated: false);
 
   const LabeledTextFieldShape({
-    required this.radius,
     required this.horizontalPadding,
     required this.isElevated,
   });
 
-  final double radius;
   final double horizontalPadding;
   final bool isElevated;
+
+  OutlinedBorder outline([BorderSide side = BorderSide.none]) => switch (this) {
+    LabeledTextFieldShape.pill => StadiumBorder(side: side),
+    LabeledTextFieldShape.rounded => RoundedRectangleBorder(
+      borderRadius: const BorderRadius.all(Radius.circular(AppRadius.medium)),
+      side: side,
+    ),
+  };
 }
 
 class LabeledTextField extends HookWidget {
@@ -70,9 +68,8 @@ class LabeledTextField extends HookWidget {
     final textTheme = TextTheme.of(context);
     final focusNode = useFocusNode();
     useListenable(focusNode);
-    final borderShape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(shape.radius),
-      side: _borderSide(colors, hasFocus: focusNode.hasFocus),
+    final borderShape = shape.outline(
+      _borderSide(colors, hasFocus: focusNode.hasFocus),
     );
 
     return MergeSemantics(
@@ -85,9 +82,7 @@ class LabeledTextField extends HookWidget {
           ),
           alignment: Alignment.center,
           decoration: ShapeDecoration(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(shape.radius),
-            ),
+            shape: shape.outline(),
             color: shape.isElevated ? colors.surface : colors.background,
             shadows: shape.isElevated ? colors.cardShadow : null,
           ),
@@ -127,7 +122,7 @@ class LabeledTextField extends HookWidget {
       return BorderSide(color: colors.categoryRed, width: _activeBorderWidth);
     }
     if (hasFocus) {
-      return BorderSide(color: colors.primary, width: _activeBorderWidth);
+      return BorderSide(color: colors.primaryText, width: _activeBorderWidth);
     }
     return switch (shape) {
       LabeledTextFieldShape.pill => BorderSide.none,

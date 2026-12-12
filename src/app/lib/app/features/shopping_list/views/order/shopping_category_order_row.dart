@@ -11,7 +11,6 @@ import '../categories/market_category_label.dart';
 
 const _minimumRowHeight = 56.0;
 const _handleWidth = 32.0;
-const _handleIconSize = 20.0;
 
 class ShoppingCategoryOrderRow extends StatelessWidget {
   const ShoppingCategoryOrderRow({
@@ -50,7 +49,7 @@ class ShoppingCategoryOrderRow extends StatelessWidget {
               child: ExcludeSemantics(
                 child: Icon(
                   Icons.drag_indicator,
-                  size: _handleIconSize,
+                  size: AppIconSize.medium,
                   color: context.colors.inkTertiary,
                 ),
               ),

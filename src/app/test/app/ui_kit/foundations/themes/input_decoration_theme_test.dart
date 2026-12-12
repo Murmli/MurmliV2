@@ -30,13 +30,26 @@ void main() {
     });
 
     testWidgets(
-      'a text field has a pill border of radius 28 without a border side',
+      'an enabled text field has a pill border of radius 28 in the line color',
       (tester) async {
         final decoration = await pumpTextField(tester);
 
-        final border = decoration.border! as UnderlineInputBorder;
+        final border = decoration.enabledBorder! as OutlineInputBorder;
         expect(border.borderRadius, BorderRadius.circular(28));
-        expect(border.borderSide, BorderSide.none);
+        expect(border.borderSide, BorderSide(color: AppColors.light.line));
+      },
+    );
+
+    testWidgets(
+      'a focused text field has a 2 wide border in the primary text color',
+      (tester) async {
+        final decoration = await pumpTextField(tester);
+
+        final border = decoration.focusedBorder! as OutlineInputBorder;
+        expect(
+          border.borderSide,
+          BorderSide(color: AppColors.light.primaryText, width: 2),
+        );
       },
     );
 

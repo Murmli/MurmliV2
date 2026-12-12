@@ -200,7 +200,7 @@ class _FieldActionButton extends StatelessWidget {
                 dimension: _buttonDiameter,
                 child: Icon(
                   icon,
-                  size: 20,
+                  size: AppIconSize.medium,
                   color: Color.lerp(
                     colors.inkTertiary,
                     colors.onPrimary,

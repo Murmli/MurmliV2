@@ -13,7 +13,10 @@ ChipThemeData buildChipTheme(AppColors colors) {
       fontWeight: FontWeight.w700,
       color: colors.primaryText,
     ),
-    iconTheme: IconThemeData(size: 18, color: colors.primaryText),
+    iconTheme: IconThemeData(
+      size: AppIconSize.small,
+      color: colors.primaryText,
+    ),
     padding: const EdgeInsetsDirectional.only(
       start: AppSpacing.space12,
       end: AppSpacing.space16,

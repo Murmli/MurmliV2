@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../foundations/app_colors.dart';
 import '../../foundations/app_motion.dart';
+import '../../foundations/app_spacing.dart';
 
 enum CategoryTileFamily {
   green,
@@ -50,10 +51,10 @@ enum CategoryTileFamily {
 }
 
 enum CategoryTileSize {
-  row(edge: 36, radius: 12, iconSize: 20),
-  alternative(edge: 40, radius: 13, iconSize: 22),
-  menuHeader(edge: 44, radius: 14, iconSize: 24),
-  grid(edge: 48, radius: 15, iconSize: 26);
+  row(edge: 36, radius: AppRadius.small, iconSize: AppIconSize.small),
+  alternative(edge: 40, radius: AppRadius.small, iconSize: AppIconSize.medium),
+  menuHeader(edge: 44, radius: AppRadius.small, iconSize: AppIconSize.medium),
+  grid(edge: 48, radius: AppRadius.medium, iconSize: AppIconSize.large);
 
   const CategoryTileSize({
     required this.edge,

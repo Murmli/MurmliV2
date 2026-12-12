@@ -31,7 +31,7 @@ class SheetPreview extends StatelessWidget {
             color: colors.surface,
             shape: const RoundedRectangleBorder(
               borderRadius: BorderRadius.vertical(
-                top: Radius.circular(AppRadius.featureCard),
+                top: Radius.circular(AppRadius.extraLarge),
               ),
             ),
             child: Column(
