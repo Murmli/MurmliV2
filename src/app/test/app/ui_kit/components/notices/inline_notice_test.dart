@@ -102,5 +102,23 @@ void main() {
       expect(find.text('Alles erledigt'), findsOneWidget);
       expect(find.byType(Text), findsOneWidget);
     });
+
+    testWidgets('with loose height the notice is only as tall as its text', (
+      tester,
+    ) async {
+      await pumpComponent(
+        tester,
+        const Align(
+          alignment: Alignment.topCenter,
+          child: InlineNotice(
+            icon: Icons.check_circle_rounded,
+            title: 'Alles erledigt',
+            message: 'Du hast alle Artikel abgehakt.',
+          ),
+        ),
+      );
+
+      expect(tester.getSize(find.byType(InlineNotice)).height, lessThan(200));
+    });
   });
 }

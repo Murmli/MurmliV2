@@ -63,6 +63,7 @@ class InlineNotice extends StatelessWidget {
             const SizedBox(width: AppSpacing.space12),
             Expanded(
               child: Column(
+                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
