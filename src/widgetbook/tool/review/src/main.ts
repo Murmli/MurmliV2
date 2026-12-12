@@ -51,6 +51,7 @@ import {
 	environmentFingerprint,
 	type Manifest,
 	treeChangeReason,
+	unknownEnvironment,
 	writeManifest,
 } from "./manifest.ts";
 import { checkPrerequisites } from "./preflight.ts";
@@ -189,7 +190,7 @@ async function review(): Promise<void> {
 			}
 		}
 	} catch (error) {
-		invalidReasons.push(error instanceof Error ? error.message : String(error));
+		invalidReasons.push(errorMessage(error));
 	} finally {
 		const problemsReason = captureProblemsReason(captureProblems);
 		if (problemsReason !== undefined) {
@@ -228,19 +229,31 @@ async function review(): Promise<void> {
 			join(runFolder, "auto-findings.json"),
 			`${JSON.stringify({ run: runId, group: singleGroupOf(selected.map((useCase) => useCase.path)), findings: autoFindings }, null, 2)}\n`,
 		);
-		const residue = await canaryResidue(locations);
+		const residue = await orInvalid(
+			"canary residue check",
+			() => canaryResidue(locations),
+			undefined,
+		);
 		if (residue !== undefined) {
 			invalidReasons.push(residue);
 		}
 		const treeChange = treeChangeReason(
 			statusBefore,
-			await readStatus(locations.repositoryRoot),
+			await orInvalid(
+				"tree check",
+				() => readStatus(locations.repositoryRoot),
+				statusBefore,
+			),
 		);
 		if (treeChange !== undefined) {
 			invalidReasons.push(treeChange);
 		}
 		const finishedAt = new Date();
-		const versions = await collectEnvironment(locations, browser);
+		const versions = await orInvalid(
+			"environment check",
+			() => collectEnvironment(locations, browser),
+			unknownEnvironment,
+		);
 		const deviceDescriptions = describeDevices(devicesOf(targets));
 		const manifest: Manifest = {
 			schemaVersion: 1,
@@ -308,6 +321,23 @@ async function review(): Promise<void> {
 			process.exitCode = usageFailure ? 2 : 1;
 		}
 	}
+}
+
+async function orInvalid<Value>(
+	description: string,
+	action: () => Promise<Value>,
+	fallback: Value,
+): Promise<Value> {
+	try {
+		return await action();
+	} catch (error) {
+		invalidReasons.push(`${description} failed: ${errorMessage(error)}`);
+		return fallback;
+	}
+}
+
+function errorMessage(error: unknown): string {
+	return error instanceof Error ? error.message : String(error);
 }
 
 async function capture(
@@ -398,9 +428,7 @@ function runCleanups(): Promise<void> {
 			try {
 				await cleanup();
 			} catch (error) {
-				console.error(
-					`cleanup failed: ${error instanceof Error ? error.message : String(error)}`,
-				);
+				console.error(`cleanup failed: ${errorMessage(error)}`);
 			}
 		}
 	})();

@@ -8,6 +8,7 @@ import type { CaptureProblem } from "./capture.ts";
 import type { Device } from "./devices.ts";
 import type { UseCase } from "./enumeration.ts";
 import type { FlagKind } from "./flags.ts";
+import { parseFlutterVersion } from "./flutter-version.ts";
 import type { Selection } from "./groups.ts";
 import type { Locations } from "./locations.ts";
 import { runCommand } from "./process.ts";
@@ -60,6 +61,16 @@ export type Manifest = {
 	invalidReasons: string[];
 };
 
+export const unknownEnvironment: Environment = {
+	flutter: "unknown",
+	dart: "unknown",
+	widgetbook: "unknown",
+	playwright: "unknown",
+	chromium: "unknown",
+	node: "unknown",
+	os: "unknown",
+};
+
 export function describeDevices(
 	devices: readonly Device[],
 ): DeviceDescription[] {
@@ -75,11 +86,11 @@ export async function collectEnvironment(
 	locations: Locations,
 	browser: Browser,
 ): Promise<Environment> {
-	const flutterVersion = JSON.parse(
+	const flutterVersion = parseFlutterVersion(
 		await runCommand("fvm", ["flutter", "--version", "--machine"], {
 			cwd: locations.widgetbookDirectory,
 		}),
-	) as { frameworkVersion: string; dartSdkVersion: string };
+	);
 	const playwrightPackage = JSON.parse(
 		await readFile(
 			join(locations.toolDirectory, "node_modules/playwright/package.json"),
