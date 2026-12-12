@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../foundations/app_colors.dart';
+import '../../foundations/app_haptics.dart';
 import '../../foundations/app_motion.dart';
 import '../../foundations/app_spacing.dart';
 import '../../foundations/app_typography.dart';
@@ -40,6 +43,13 @@ class FloatingNavigationBar extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onSelected;
 
+  void _select(int index) {
+    if (index != selectedIndex) {
+      unawaited(AppHaptics.selection());
+    }
+    onSelected(index);
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
@@ -75,7 +85,7 @@ class FloatingNavigationBar extends StatelessWidget {
                         icon: item.icon,
                         label: item.label,
                         isSelected: index == selectedIndex,
-                        onPressed: () => onSelected(index),
+                        onPressed: () => _select(index),
                       ),
                     ),
                     FloatingNavigationItemVariant.prominent =>
@@ -83,7 +93,7 @@ class FloatingNavigationBar extends StatelessWidget {
                         icon: item.icon,
                         label: item.label,
                         isSelected: index == selectedIndex,
-                        onPressed: () => onSelected(index),
+                        onPressed: () => _select(index),
                       ),
                   },
               ],
@@ -148,7 +158,7 @@ class _StandardItemButton extends StatelessWidget {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: AppTypography.caption.copyWith(
+                style: AppTypography.smallLabel.copyWith(
                   fontWeight: FontWeight.w700,
                   color: foregroundColor,
                 ),

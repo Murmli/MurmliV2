@@ -1,13 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/semantics.dart';
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../i18n/strings.g.dart';
 import '../../../../ui_kit/components/lists/swipe_to_delete.dart';
 import '../../../../ui_kit/components/tiles/category_tile.dart';
 import '../../../../ui_kit/foundations/app_colors.dart';
+import '../../../../ui_kit/foundations/app_haptics.dart';
 import '../../../../ui_kit/foundations/app_spacing.dart';
 import '../../models/items/shopping_item.dart';
 import '../categories/market_category_appearance.dart';
@@ -44,7 +44,7 @@ class ShoppingItemRow extends StatelessWidget {
     final name = item.name;
 
     void toggleChecked() {
-      unawaited(HapticFeedback.selectionClick());
+      unawaited(AppHaptics.selection());
       onToggleChecked();
     }
 

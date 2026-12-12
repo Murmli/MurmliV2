@@ -3,6 +3,7 @@ import 'package:app/app/ui_kit/foundations/app_colors.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../helpers/haptics.dart';
 import '../../../../helpers/pump/pump_component.dart';
 
 Future<void> _pumpBar(
@@ -85,6 +86,30 @@ void main() {
       await tester.pump();
 
       expect(reportedIndex, 2);
+    });
+
+    testWidgets('tapping another item plays a selection click', (tester) async {
+      final haptics = recordHaptics(tester);
+      await _pumpBar(tester, selectedIndex: 0, onSelected: (_) {});
+
+      await tester.tap(find.text('Liste'));
+      await tester.tap(find.byIcon(Icons.auto_awesome));
+      await tester.pump();
+
+      expect(haptics, [
+        'HapticFeedbackType.selectionClick',
+        'HapticFeedbackType.selectionClick',
+      ]);
+    });
+
+    testWidgets('tapping the selected item plays no haptics', (tester) async {
+      final haptics = recordHaptics(tester);
+      await _pumpBar(tester, selectedIndex: 3, onSelected: (_) {});
+
+      await tester.tap(find.text('Liste'));
+      await tester.pump();
+
+      expect(haptics, isEmpty);
     });
 
     testWidgets('announces the selected item as a selected button', (

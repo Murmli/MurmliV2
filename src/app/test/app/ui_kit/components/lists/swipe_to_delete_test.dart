@@ -2,6 +2,7 @@ import 'package:app/app/ui_kit/components/lists/swipe_to_delete.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../helpers/haptics.dart';
 import '../../../../helpers/pump/pump_component.dart';
 
 const _rowKey = ValueKey<String>('row');
@@ -158,6 +159,17 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.byKey(_rowKey), findsNothing);
+    });
+
+    testWidgets('dragging past the threshold plays a medium impact once', (
+      tester,
+    ) async {
+      final haptics = recordHaptics(tester);
+      await _pumpSwipe(tester, onDelete: () async => false);
+
+      await _drag(tester, -_dragDistance);
+
+      expect(haptics, ['HapticFeedbackType.mediumImpact']);
     });
 
     testWidgets('carries no semantic action of its own', (tester) async {

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../i18n/strings.g.dart';
 import '../../../../core/network/network_available_provider.dart';
+import '../../../../ui_kit/foundations/app_haptics.dart';
 import '../../models/items/shopping_item.dart';
 import '../../models/screen/cleanup_scope.dart';
 import '../../models/screen/shopping_list_screen_state.dart';
@@ -99,6 +100,9 @@ class ShoppingListScreen extends HookConsumerWidget {
     final result = await ref
         .read(shoppingItemEntryProvider.notifier)
         .submit(listId: listId, text: text);
+    if (result is ShoppingWritten) {
+      unawaited(AppHaptics.confirmation());
+    }
     if (result != null) {
       showShoppingWriteResult(messenger, translations, result);
     }

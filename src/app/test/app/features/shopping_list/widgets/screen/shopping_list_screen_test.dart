@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../helpers/haptics.dart';
 import '../../../../../helpers/shopping_list/shopping_list_tab.dart';
 
 void main() {
@@ -99,8 +100,22 @@ void main() {
       },
     );
 
+    testWidgets('submitting text that adds an item plays a light impact', (
+      tester,
+    ) async {
+      final container = await openShoppingListTab(tester);
+      await createShoppingList(tester, container, 'Wocheneinkauf');
+      final haptics = recordHaptics(tester);
+
+      await tester.enterText(find.byType(TextField).first, 'Milch');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await settleShoppingWrite(tester);
+
+      expect(haptics, ['HapticFeedbackType.lightImpact']);
+    });
+
     testWidgets(
-      'submitting text on a list with 1,000 items shows the full list message and adds nothing',
+      'submitting text on a list with 1,000 items shows the full list message, plays a heavy impact and adds nothing',
       (tester) async {
         final container = await openShoppingListTab(tester);
         final listId = await createShoppingList(
@@ -109,6 +124,7 @@ void main() {
           'Wocheneinkauf',
         );
         await fillList(tester, container, listId, maximumItemsPerList);
+        final haptics = recordHaptics(tester);
 
         await tester.enterText(find.byType(TextField).first, 'Milch');
         await tester.testTextInput.receiveAction(TextInputAction.done);
@@ -118,6 +134,7 @@ void main() {
           find.text(shoppingList.limits.itemsPerList(max: maxItemsPerList)),
           findsOneWidget,
         );
+        expect(haptics, ['HapticFeedbackType.heavyImpact']);
         final items = await tester.runAsync(
           () => container.read(shoppingItemsProvider(listId).future),
         );

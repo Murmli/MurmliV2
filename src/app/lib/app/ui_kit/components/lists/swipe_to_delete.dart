@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../../foundations/app_haptics.dart';
 import '../../foundations/app_spacing.dart';
 
 class SwipeToDelete extends StatelessWidget {
@@ -16,6 +19,11 @@ class SwipeToDelete extends StatelessWidget {
       key: const ValueKey<String>('swipe-to-delete'),
       direction: DismissDirection.endToStart,
       resizeDuration: null,
+      onUpdate: (details) {
+        if (details.reached && !details.previousReached) {
+          unawaited(AppHaptics.threshold());
+        }
+      },
       confirmDismiss: (_) => onDelete(),
       background: ColoredBox(
         color: colorScheme.errorContainer,

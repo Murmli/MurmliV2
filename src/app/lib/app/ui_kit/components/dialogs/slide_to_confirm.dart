@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../foundations/app_haptics.dart';
 import '../../foundations/app_motion.dart';
 import '../../foundations/app_spacing.dart';
 
@@ -40,7 +40,7 @@ class _SlideToConfirmState extends State<SlideToConfirm>
     }
     _isConfirmed = true;
     _progress.value = 1;
-    unawaited(HapticFeedback.mediumImpact());
+    unawaited(AppHaptics.threshold());
     widget.onConfirmed();
   }
 
