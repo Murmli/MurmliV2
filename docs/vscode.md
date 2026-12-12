@@ -14,6 +14,8 @@
 
 Das Widgetbook hat die Tasks `Widgetbook: build_runner`, `Widgetbook: lockfile check`, `Widgetbook: format check`, `Widgetbook: analyze`, `Widgetbook: test` und `Widgetbook: build web`, alle in `src/widgetbook` und ebenfalls ohne `pub get`. `Widgetbook: test` liegt in der Gruppe `test`, `Widgetbook: build_runner` führt vorher `App: build_runner` aus, weil das Widgetbook die generierten Dateien der App braucht.
 
+Dazu kommen `Widgetbook: review` (führt `npm run review` in `src/widgetbook/tool/review` aus, die Gruppe oder alle Use Cases wählt der Input `reviewGroup`, `App: build_runner` läuft vorher) und `Widgetbook: review check` (`npm run check` dort). Beide sind keine CI-Checks und brauchen einmal `npm ci` im Ordner des Werkzeugs ([app.md](app.md#durchsicht-des-widgetbooks)).
+
 ## Settings
 
 - `dart.flutterSdkPath` zeigt auf `src/app/.fvm/flutter_sdk`. Den Link legt `fvm install` in `src/app` an, er ist nicht im Repo. So nutzt die Dart-Extension die Flutter-Version aus `src/app/.fvmrc`, obwohl der Workspace der Repo-Root ist.

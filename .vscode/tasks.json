@@ -82,6 +82,21 @@
       "problemMatcher": []
     },
     {
+      "label": "Widgetbook: review",
+      "type": "shell",
+      "command": "npm run review -- ${input:reviewGroup}",
+      "options": { "cwd": "${workspaceFolder}/src/widgetbook/tool/review" },
+      "dependsOn": "App: build_runner",
+      "problemMatcher": []
+    },
+    {
+      "label": "Widgetbook: review check",
+      "type": "shell",
+      "command": "npm run check",
+      "options": { "cwd": "${workspaceFolder}/src/widgetbook/tool/review" },
+      "problemMatcher": "$tsc"
+    },
+    {
       "label": "Backend: format check",
       "type": "shell",
       "command": "dotnet format --verify-no-changes",
@@ -109,6 +124,22 @@
       "command": "npm run check",
       "options": { "cwd": "${workspaceFolder}/src/website" },
       "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    {
+      "id": "reviewGroup",
+      "type": "pickString",
+      "description": "Gruppe der Durchsicht",
+      "options": [
+        { "label": "foundations", "value": "--group foundations" },
+        { "label": "atoms", "value": "--group atoms" },
+        { "label": "lists", "value": "--group lists" },
+        { "label": "navigation", "value": "--group navigation" },
+        { "label": "shopping", "value": "--group shopping" },
+        { "label": "alle Use Cases", "value": "" }
+      ],
+      "default": "--group foundations"
     }
   ]
 }

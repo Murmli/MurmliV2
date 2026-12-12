@@ -1,0 +1,439 @@
+[
+	{ "path": "components/brandmark/default", "name": "Default" },
+	{ "path": "components/countbadge/default", "name": "Default" },
+	{ "path": "components/countbadge/digits", "name": "Digits" },
+	{ "path": "components/dialogs/confirmationdialog/brand", "name": "Brand" },
+	{
+		"path": "components/dialogs/confirmationdialog/clear-list",
+		"name": "Clear list"
+	},
+	{
+		"path": "components/dialogs/confirmationdialog/delete-list",
+		"name": "Delete list"
+	},
+	{
+		"path": "components/dialogs/confirmationdialog/destructive",
+		"name": "Destructive"
+	},
+	{
+		"path": "components/dialogs/confirmationdialog/remove-checked",
+		"name": "Remove checked"
+	},
+	{
+		"path": "components/dialogs/confirmationdialog/remove-checked-(many)",
+		"name": "Remove checked (many)"
+	},
+	{
+		"path": "components/dialogs/confirmationdialog/reset-order",
+		"name": "Reset order"
+	},
+	{ "path": "components/dialogs/dialogframe/brand", "name": "Brand" },
+	{
+		"path": "components/dialogs/dialogframe/destructive",
+		"name": "Destructive"
+	},
+	{ "path": "components/dialogs/dialogframe/long-text", "name": "Long text" },
+	{
+		"path": "components/dialogs/dialogframe/with-content",
+		"name": "With content"
+	},
+	{
+		"path": "components/dialogs/dialogframe/without-icon",
+		"name": "Without icon"
+	},
+	{ "path": "components/dialogs/messagedialog/default", "name": "Default" },
+	{ "path": "components/dialogs/messagedialog/long-text", "name": "Long text" },
+	{
+		"path": "components/dialogs/messagedialog/with-content",
+		"name": "With content"
+	},
+	{ "path": "components/dialogs/slidetoconfirm/default", "name": "Default" },
+	{
+		"path": "components/dialogs/slidetoconfirm/long-label",
+		"name": "Long label"
+	},
+	{
+		"path": "components/dialogs/slidetoconfirmdialog/default",
+		"name": "Default"
+	},
+	{ "path": "components/dialogs/textinputdialog/empty", "name": "Empty" },
+	{
+		"path": "components/dialogs/textinputdialog/max-length",
+		"name": "Max length"
+	},
+	{
+		"path": "components/dialogs/textinputdialog/prefilled",
+		"name": "Prefilled"
+	},
+	{ "path": "components/icontile/default", "name": "Default" },
+	{ "path": "components/icontile/icon-variants", "name": "Icon variants" },
+	{ "path": "components/icontile/tones-and-sizes", "name": "Tones and sizes" },
+	{ "path": "components/inputs/fieldlabel/default", "name": "Default" },
+	{ "path": "components/inputs/fieldlabel/long-label", "name": "Long label" },
+	{ "path": "components/inputs/labeledtextfield/error", "name": "Error" },
+	{
+		"path": "components/inputs/labeledtextfield/max-length",
+		"name": "Max length"
+	},
+	{ "path": "components/inputs/labeledtextfield/pill", "name": "Pill" },
+	{ "path": "components/inputs/labeledtextfield/rounded", "name": "Rounded" },
+	{ "path": "components/inputs/pillinputfield/empty", "name": "Empty" },
+	{ "path": "components/inputs/pillinputfield/long-text", "name": "Long text" },
+	{
+		"path": "components/inputs/pillinputfield/processing",
+		"name": "Processing"
+	},
+	{ "path": "components/inputs/pillinputfield/typed", "name": "Typed" },
+	{
+		"path": "components/inputs/pillinputfield/with-progress-pill",
+		"name": "With progress pill"
+	},
+	{ "path": "components/inputs/progresspill/complete", "name": "Complete" },
+	{ "path": "components/inputs/progresspill/empty-rim", "name": "Empty rim" },
+	{ "path": "components/inputs/progresspill/large-text", "name": "Large text" },
+	{ "path": "components/inputs/progresspill/processing", "name": "Processing" },
+	{ "path": "components/inputs/progresspill/progress", "name": "Progress" },
+	{ "path": "components/inputs/selectfield/default", "name": "Default" },
+	{ "path": "components/inputs/selectfield/long-value", "name": "Long value" },
+	{ "path": "components/inputs/selectablechip/group", "name": "Group" },
+	{ "path": "components/inputs/selectablechip/states", "name": "States" },
+	{ "path": "components/lists/cardgroup/feature", "name": "Feature" },
+	{ "path": "components/lists/cardgroup/standard", "name": "Standard" },
+	{ "path": "components/lists/listentry/default", "name": "Default" },
+	{ "path": "components/lists/listentry/menu-states", "name": "Menu states" },
+	{
+		"path": "components/lists/listentry/standard-states",
+		"name": "Standard states"
+	},
+	{ "path": "components/lists/sectioncard/default", "name": "Default" },
+	{ "path": "components/lists/sectionlabel/default", "name": "Default" },
+	{
+		"path": "components/lists/sectionlabel/with-divider",
+		"name": "With divider"
+	},
+	{ "path": "components/lists/swipetodelete/default", "name": "Default" },
+	{
+		"path": "components/lists/swipetodelete/right-to-left",
+		"name": "Right to left"
+	},
+	{ "path": "components/lists/switchentry/default", "name": "Default" },
+	{ "path": "components/lists/switchentry/states", "name": "States" },
+	{ "path": "components/motion/diffsliverlist/default", "name": "Default" },
+	{ "path": "components/motion/reveal/default", "name": "Default" },
+	{ "path": "components/motion/reveal/horizontal", "name": "Horizontal" },
+	{
+		"path": "components/motion/revealtransition/manual-progress",
+		"name": "Manual progress"
+	},
+	{
+		"path": "components/navigation/floatingnavigationbar/default",
+		"name": "Default"
+	},
+	{
+		"path": "components/navigation/floatingnavigationbar/prominent-selected",
+		"name": "Prominent selected"
+	},
+	{ "path": "components/navigation/screenheader/default", "name": "Default" },
+	{
+		"path": "components/navigation/screenheader/long-title",
+		"name": "Long title"
+	},
+	{
+		"path": "components/navigation/screenheader/tappable-title",
+		"name": "Tappable title"
+	},
+	{
+		"path": "components/navigation/screenheader/with-subtitle",
+		"name": "With subtitle"
+	},
+	{
+		"path": "components/navigation/scrollawayheader/default",
+		"name": "Default"
+	},
+	{ "path": "components/notices/inlinenotice/info", "name": "Info" },
+	{ "path": "components/notices/inlinenotice/long-text", "name": "Long text" },
+	{ "path": "components/notices/inlinenotice/success", "name": "Success" },
+	{ "path": "components/roundiconbutton/default", "name": "Default" },
+	{ "path": "components/roundiconbutton/disabled", "name": "Disabled" },
+	{ "path": "components/roundiconbutton/variants", "name": "Variants" },
+	{ "path": "components/sections/cardsliver/elevated", "name": "Elevated" },
+	{ "path": "components/sections/cardsliver/tinted", "name": "Tinted" },
+	{ "path": "components/sections/stickysection/default", "name": "Default" },
+	{ "path": "components/sheets/bottomsheetframe/default", "name": "Default" },
+	{
+		"path": "components/sheets/bottomsheetframe/long-content",
+		"name": "Long content"
+	},
+	{
+		"path": "components/sheets/bottomsheetframe/with-actions",
+		"name": "With actions"
+	},
+	{
+		"path": "components/sheets/bottomsheetframe/with-header",
+		"name": "With header"
+	},
+	{ "path": "components/statusmessage/default", "name": "Default" },
+	{ "path": "components/statusmessage/with-action", "name": "With action" },
+	{ "path": "components/statusmessage/without-hint", "name": "Without hint" },
+	{ "path": "components/tiles/categorytile/checked", "name": "Checked" },
+	{ "path": "components/tiles/categorytile/families", "name": "Families" },
+	{ "path": "components/tiles/categorytile/sizes", "name": "Sizes" },
+	{
+		"path": "features/shopping-list/editor/shoppingcategorychoiceview/default",
+		"name": "Default"
+	},
+	{
+		"path": "features/shopping-list/editor/shoppingcategorychoiceview/last-selected",
+		"name": "Last selected"
+	},
+	{
+		"path": "features/shopping-list/editor/shoppingitemeditorview/default",
+		"name": "Default"
+	},
+	{
+		"path": "features/shopping-list/editor/shoppingitemeditorview/empty-name",
+		"name": "Empty name"
+	},
+	{
+		"path": "features/shopping-list/editor/shoppingitemeditorview/invalid-quantity",
+		"name": "Invalid quantity"
+	},
+	{
+		"path": "features/shopping-list/editor/shoppingitemeditorview/unit-without-quantity",
+		"name": "Unit without quantity"
+	},
+	{
+		"path": "features/shopping-list/editor/shoppingitemeditorview/unknown-unit",
+		"name": "Unknown unit"
+	},
+	{
+		"path": "features/shopping-list/editor/shoppingunitchips/default",
+		"name": "Default"
+	},
+	{
+		"path": "features/shopping-list/editor/shoppingunitchips/extra-unit",
+		"name": "Extra unit"
+	},
+	{
+		"path": "features/shopping-list/entry/shoppingentryfield/empty",
+		"name": "Empty"
+	},
+	{
+		"path": "features/shopping-list/entry/shoppingentryfield/parsing",
+		"name": "Parsing"
+	},
+	{
+		"path": "features/shopping-list/entry/shoppingentryfield/progress",
+		"name": "Progress"
+	},
+	{
+		"path": "features/shopping-list/entry/shoppingentryfield/typed",
+		"name": "Typed"
+	},
+	{
+		"path": "features/shopping-list/items/shoppingitemrow/checked",
+		"name": "Checked"
+	},
+	{
+		"path": "features/shopping-list/items/shoppingitemrow/long-name",
+		"name": "Long name"
+	},
+	{
+		"path": "features/shopping-list/items/shoppingitemrow/open",
+		"name": "Open"
+	},
+	{
+		"path": "features/shopping-list/items/shoppingitemrow/quantity-formats",
+		"name": "Quantity formats"
+	},
+	{
+		"path": "features/shopping-list/items/shoppingitemrow/with-recipe",
+		"name": "With recipe"
+	},
+	{
+		"path": "features/shopping-list/lists/shoppinglistswitcherview/limit-reached",
+		"name": "Limit reached"
+	},
+	{
+		"path": "features/shopping-list/lists/shoppinglistswitcherview/lists",
+		"name": "Lists"
+	},
+	{
+		"path": "features/shopping-list/lists/shoppinglistswitcherview/many-lists",
+		"name": "Many lists"
+	},
+	{
+		"path": "features/shopping-list/lists/shoppinglistswitcherview/no-lists",
+		"name": "No lists"
+	},
+	{
+		"path": "features/shopping-list/lists/shoppinglistswitcherview/vanished-list",
+		"name": "Vanished list"
+	},
+	{
+		"path": "features/shopping-list/menus/shoppingdebugmenusection/disabled",
+		"name": "Disabled"
+	},
+	{
+		"path": "features/shopping-list/menus/shoppingdebugmenusection/enabled",
+		"name": "Enabled"
+	},
+	{
+		"path": "features/shopping-list/menus/shoppingitemmenuview/default",
+		"name": "Default"
+	},
+	{
+		"path": "features/shopping-list/menus/shoppingitemmenuview/long-name",
+		"name": "Long name"
+	},
+	{
+		"path": "features/shopping-list/menus/shoppingitemmenuview/no-quantity",
+		"name": "No quantity"
+	},
+	{
+		"path": "features/shopping-list/menus/shoppingitemmenuview/with-recipe",
+		"name": "With recipe"
+	},
+	{
+		"path": "features/shopping-list/menus/shoppinglistmenuview/default",
+		"name": "Default"
+	},
+	{
+		"path": "features/shopping-list/menus/shoppinglistmenuview/long-name",
+		"name": "Long name"
+	},
+	{
+		"path": "features/shopping-list/menus/shoppinglistmenuview/nothing-to-clean-up",
+		"name": "Nothing to clean up"
+	},
+	{
+		"path": "features/shopping-list/menus/shoppinglistmenuview/with-sample-items",
+		"name": "With sample items"
+	},
+	{
+		"path": "features/shopping-list/menus/shoppingliststubmenuview/default",
+		"name": "Default"
+	},
+	{
+		"path": "features/shopping-list/menus/shoppingliststubmenuview/with-debug-section",
+		"name": "With debug section"
+	},
+	{
+		"path": "features/shopping-list/order/shoppingcategoryorderheader/header",
+		"name": "Header"
+	},
+	{
+		"path": "features/shopping-list/order/shoppingcategoryorderrow/default",
+		"name": "Default"
+	},
+	{
+		"path": "features/shopping-list/order/shoppingcategoryorderrow/first-row",
+		"name": "First row"
+	},
+	{
+		"path": "features/shopping-list/order/shoppingcategoryorderview/changed-order",
+		"name": "Changed order"
+	},
+	{
+		"path": "features/shopping-list/order/shoppingcategoryorderview/default-order",
+		"name": "Default order"
+	},
+	{
+		"path": "features/shopping-list/screen/shoppinglistloadingview/default",
+		"name": "Default"
+	},
+	{
+		"path": "features/shopping-list/screen/shoppinglistnolistview/default",
+		"name": "Default"
+	},
+	{
+		"path": "features/shopping-list/screen/shoppinglistopenedview/default",
+		"name": "Default"
+	},
+	{
+		"path": "features/shopping-list/screen/shoppinglistscreenview/all-checked",
+		"name": "All checked"
+	},
+	{
+		"path": "features/shopping-list/screen/shoppinglistscreenview/checked-collapsed",
+		"name": "Checked collapsed"
+	},
+	{
+		"path": "features/shopping-list/screen/shoppinglistscreenview/empty",
+		"name": "Empty"
+	},
+	{
+		"path": "features/shopping-list/screen/shoppinglistscreenview/filled",
+		"name": "Filled"
+	},
+	{
+		"path": "features/shopping-list/screen/shoppinglistscreenview/loading",
+		"name": "Loading"
+	},
+	{
+		"path": "features/shopping-list/screen/shoppinglistscreenview/loading-offline",
+		"name": "Loading offline"
+	},
+	{
+		"path": "features/shopping-list/screen/shoppinglistscreenview/many-items",
+		"name": "Many items"
+	},
+	{
+		"path": "features/shopping-list/screen/shoppinglistscreenview/no-list",
+		"name": "No list"
+	},
+	{
+		"path": "features/shopping-list/screen/shoppinglistscreenview/parsing",
+		"name": "Parsing"
+	},
+	{
+		"path": "features/shopping-list/sections/shoppingcategorygroupsection/default",
+		"name": "Default"
+	},
+	{
+		"path": "features/shopping-list/sections/shoppingcheckedsection/collapsed",
+		"name": "Collapsed"
+	},
+	{
+		"path": "features/shopping-list/sections/shoppingcheckedsection/expanded",
+		"name": "Expanded"
+	},
+	{ "path": "foundations/material/apptheme/app-bar", "name": "App bar" },
+	{
+		"path": "foundations/material/apptheme/bottom-sheet",
+		"name": "Bottom sheet"
+	},
+	{ "path": "foundations/material/apptheme/buttons", "name": "Buttons" },
+	{ "path": "foundations/material/apptheme/chip", "name": "Chip" },
+	{ "path": "foundations/material/apptheme/dialog", "name": "Dialog" },
+	{ "path": "foundations/material/apptheme/divider", "name": "Divider" },
+	{
+		"path": "foundations/material/apptheme/input-field",
+		"name": "Input field"
+	},
+	{ "path": "foundations/material/apptheme/list-tile", "name": "List tile" },
+	{
+		"path": "foundations/material/apptheme/menu-(material-default)",
+		"name": "Menu (Material default)"
+	},
+	{ "path": "foundations/material/apptheme/progress", "name": "Progress" },
+	{
+		"path": "foundations/material/apptheme/snack-bar-(material-default)",
+		"name": "Snack bar (Material default)"
+	},
+	{ "path": "foundations/material/apptheme/switch", "name": "Switch" },
+	{ "path": "foundations/tokens/appcolors/categories", "name": "Categories" },
+	{ "path": "foundations/tokens/appcolors/nutrients", "name": "Nutrients" },
+	{ "path": "foundations/tokens/appcolors/primary", "name": "Primary" },
+	{ "path": "foundations/tokens/appcolors/shadows", "name": "Shadows" },
+	{
+		"path": "foundations/tokens/appcolors/surfaces-and-text",
+		"name": "Surfaces and text"
+	},
+	{ "path": "foundations/tokens/appradius/scale", "name": "Scale" },
+	{ "path": "foundations/tokens/appspacing/scale", "name": "Scale" },
+	{
+		"path": "foundations/tokens/apptypography/text-styles",
+		"name": "Text styles"
+	}
+]

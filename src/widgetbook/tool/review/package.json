@@ -1,0 +1,25 @@
+{
+	"name": "murmli-widgetbook-review",
+	"private": true,
+	"type": "module",
+	"engines": {
+		"node": ">=26"
+	},
+	"scripts": {
+		"review": "node src/main.ts run",
+		"report": "node src/main.ts report",
+		"test": "node --test \"test/**/*.test.ts\"",
+		"check": "biome ci && tsc --noEmit && node --test \"test/**/*.test.ts\"",
+		"format": "biome check --write"
+	},
+	"dependencies": {
+		"playwright": "1.66.0",
+		"pngjs": "7.0.0"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "2.6.10",
+		"@types/node": "26.6.12",
+		"@types/pngjs": "6.0.5",
+		"typescript": "7.0.2"
+	}
+}
