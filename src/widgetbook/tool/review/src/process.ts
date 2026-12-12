@@ -8,9 +8,10 @@ const children = new Set<ChildProcess>();
 export function runCommand(
 	command: string,
 	args: readonly string[],
-	options: { cwd: string; env?: Record<string, string> },
+	options: { cwd: string; env?: Record<string, string>; signal?: AbortSignal },
 ): Promise<string> {
 	return new Promise((resolve, reject) => {
+		options.signal?.throwIfAborted();
 		const child = spawn(command, args, {
 			cwd: options.cwd,
 			env: { ...process.env, ...options.env },
@@ -19,6 +20,14 @@ export function runCommand(
 			detached: process.platform !== "win32",
 		});
 		children.add(child);
+		const stop = () => {
+			void terminate(child);
+		};
+		options.signal?.addEventListener("abort", stop, { once: true });
+		const forget = () => {
+			children.delete(child);
+			options.signal?.removeEventListener("abort", stop);
+		};
 		let standardOutput = "";
 		let combinedOutput = "";
 		child.stdout.setEncoding("utf8");
@@ -31,13 +40,17 @@ export function runCommand(
 			combinedOutput += chunk;
 		});
 		child.on("error", (error) => {
-			children.delete(child);
+			forget();
 			reject(error);
 		});
-		child.on("close", (code, signal) => {
-			children.delete(child);
+		child.on("close", (code, terminationSignal) => {
+			forget();
 			if (code === 0) {
 				resolve(standardOutput);
+				return;
+			}
+			if (options.signal?.aborted) {
+				reject(options.signal.reason);
 				return;
 			}
 			const tail = combinedOutput
@@ -47,7 +60,7 @@ export function runCommand(
 				.join("\n");
 			reject(
 				new Error(
-					`${[command, ...args].join(" ")} failed with exit code ${code ?? signal}\n${tail}`,
+					`${[command, ...args].join(" ")} failed with exit code ${code ?? terminationSignal}\n${tail}`,
 				),
 			);
 		});

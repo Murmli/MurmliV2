@@ -8,11 +8,13 @@ export async function buildWidgetbook(
 	locations: Locations,
 	useCasesFile: string,
 	canary: CanaryReport,
+	signal: AbortSignal,
 ): Promise<number> {
 	const cwd = locations.widgetbookDirectory;
+	signal.throwIfAborted();
 	await installCanary(locations);
 	canary.installed = true;
-	await runBuildRunner(locations);
+	await runBuildRunner(locations, signal);
 	const generatedCount = countGeneratedUseCases(
 		await readFile(locations.generatedDirectoriesFile, "utf8"),
 	);
@@ -20,7 +22,7 @@ export async function buildWidgetbook(
 		runCommand(
 			"fvm",
 			["flutter", "test", "tool/review/enumerate_use_cases.dart"],
-			{ cwd, env: { REVIEW_USE_CASES_FILE: useCasesFile } },
+			{ cwd, env: { REVIEW_USE_CASES_FILE: useCasesFile }, signal },
 		),
 	);
 	await timed("web build", () =>
@@ -37,16 +39,20 @@ export async function buildWidgetbook(
 				"--output",
 				"build/review-web",
 			],
-			{ cwd },
+			{ cwd, signal },
 		),
 	);
 	return generatedCount;
 }
 
-export async function runBuildRunner(locations: Locations): Promise<void> {
+export async function runBuildRunner(
+	locations: Locations,
+	signal?: AbortSignal,
+): Promise<void> {
 	await timed("build_runner", () =>
 		runCommand("fvm", ["dart", "run", "build_runner", "build"], {
 			cwd: locations.widgetbookDirectory,
+			signal,
 		}),
 	);
 }

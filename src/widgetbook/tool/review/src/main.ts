@@ -103,8 +103,7 @@ const restoreCanary = onceOnly(async () => {
 	return removed;
 });
 const cleanups: (() => Promise<unknown>)[] = [onceOnly(() => lock.release())];
-let cleanupRun: Promise<void> | undefined;
-let signalReceived = false;
+const interruption = new AbortController();
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"] as const) {
 	process.on(signal, handleSignal);
 }
@@ -128,6 +127,9 @@ try {
 } finally {
 	await runCleanups();
 }
+if (interruption.signal.aborted) {
+	process.exit(130);
+}
 
 async function review(): Promise<void> {
 	const startedAt = new Date();
@@ -146,13 +148,31 @@ async function review(): Promise<void> {
 		detected: { overflow: false, exception: false, async: false },
 	};
 
-	const browser = await chromium.launch();
-	cleanups.push(onceOnly(() => browser.close()));
+	// Playwright's SIGINT handler exits the process once the browser is closed and cuts the cleanup of this tool short
+	const browser = await chromium.launch({
+		handleSIGINT: false,
+		handleSIGTERM: false,
+		handleSIGHUP: false,
+	});
+	const closeBrowser = onceOnly(() => browser.close());
+	cleanups.push(closeBrowser);
+	interruption.signal.addEventListener(
+		"abort",
+		() => {
+			closeBrowser().catch(() => undefined);
+		},
+		{ once: true },
+	);
 	try {
 		cleanups.push(restoreCanary);
 		let generatedCount: number;
 		try {
-			generatedCount = await buildWidgetbook(locations, useCasesFile, canary);
+			generatedCount = await buildWidgetbook(
+				locations,
+				useCasesFile,
+				canary,
+				interruption.signal,
+			);
 		} finally {
 			canary.removed = await restoreCanary();
 		}
@@ -197,7 +217,9 @@ async function review(): Promise<void> {
 			}
 		}
 	} catch (error) {
-		invalidReasons.push(errorMessage(error));
+		if (!interruption.signal.aborted) {
+			invalidReasons.push(errorMessage(error));
+		}
 	} finally {
 		const problemsReason = captureProblemsReason(captureProblems);
 		if (problemsReason !== undefined) {
@@ -262,6 +284,9 @@ async function review(): Promise<void> {
 			unknownEnvironment,
 		);
 		const deviceDescriptions = describeDevices(devicesOf(targets));
+		if (interruption.signal.aborted) {
+			invalidReasons.push(errorMessage(interruption.signal.reason));
+		}
 		const manifest: Manifest = {
 			schemaVersion: 1,
 			runId,
@@ -423,37 +448,26 @@ function onceOnly<Value>(action: () => Promise<Value>): () => Promise<Value> {
 	};
 }
 
-function runCleanups(): Promise<void> {
-	cleanupRun ??= (async () => {
-		for (
-			let cleanup = cleanups.pop();
-			cleanup !== undefined;
-			cleanup = cleanups.pop()
-		) {
-			try {
-				await cleanup();
-			} catch (error) {
-				console.error(`cleanup failed: ${errorMessage(error)}`);
-			}
+async function runCleanups(): Promise<void> {
+	for (
+		let cleanup = cleanups.pop();
+		cleanup !== undefined;
+		cleanup = cleanups.pop()
+	) {
+		try {
+			await cleanup();
+		} catch (error) {
+			console.error(`cleanup failed: ${errorMessage(error)}`);
 		}
-	})();
-	return cleanupRun;
+	}
 }
 
-function handleSignal(): void {
-	if (signalReceived) {
+function handleSignal(signal: NodeJS.Signals): void {
+	if (interruption.signal.aborted) {
 		void terminateChildren().finally(() => process.exit(130));
 		return;
 	}
-	signalReceived = true;
-	void interrupt();
-}
-
-async function interrupt(): Promise<void> {
-	await terminateChildren();
-	await runCleanups();
-	await terminateChildren();
-	process.exit(130);
+	interruption.abort(new Error(`interrupted by ${signal}`));
 }
 
 async function collectFullReports(

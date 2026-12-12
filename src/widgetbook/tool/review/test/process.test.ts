@@ -4,6 +4,34 @@ import { runCommand, terminateChildren } from "../src/process.ts";
 
 const idleForOneMinute = ["--eval", "setTimeout(() => {}, 60_000)"];
 
+describe("runCommand with an abort signal", () => {
+	test("aborting ends the running command and rejects with the abort reason", async () => {
+		const interruption = new AbortController();
+		const running = runCommand(process.execPath, idleForOneMinute, {
+			cwd: process.cwd(),
+			signal: interruption.signal,
+		});
+		const reason = new Error("interrupted by SIGINT");
+		const rejected = assert.rejects(running, reason);
+
+		interruption.abort(reason);
+
+		await rejected;
+	});
+
+	test("an already aborted signal rejects before the command starts", async () => {
+		const reason = new Error("interrupted by SIGINT");
+
+		await assert.rejects(
+			runCommand(process.execPath, ["--eval", "console.log('started')"], {
+				cwd: process.cwd(),
+				signal: AbortSignal.abort(reason),
+			}),
+			reason,
+		);
+	});
+});
+
 describe("terminateChildren", () => {
 	test("a running command fails once its process is terminated", async () => {
 		const running = runCommand(process.execPath, idleForOneMinute, {
