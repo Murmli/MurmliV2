@@ -6,21 +6,26 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../i18n/strings.g.dart';
 import '../../../../core/network/network_available_provider.dart';
 import '../../../../ui_kit/foundations/app_haptics.dart';
+import '../../../../ui_kit/hooks/use_restartable_delay.dart';
 import '../../models/items/shopping_item.dart';
 import '../../models/screen/cleanup_scope.dart';
 import '../../models/screen/shopping_list_screen_state.dart';
 import '../../models/writing/shopping_write_result.dart';
+import '../../providers/items/held_checked_items_provider.dart';
 import '../../providers/items/shopping_item_actions_provider.dart';
 import '../../providers/items/shopping_item_entry_provider.dart';
 import '../../providers/screen/checked_section_expanded_provider.dart';
 import '../../providers/screen/shopping_list_screen_state_provider.dart';
 import '../../views/screen/shopping_list_screen_view.dart';
 import '../dialogs/shopping_list_dialogs.dart';
+import '../feedback/show_deletion_undo.dart';
 import '../feedback/show_shopping_write_result.dart';
 import '../sheets/open_shopping_list_switcher.dart';
 import '../sheets/shopping_item_sheets.dart';
 import 'shopping_list_header.dart';
 import 'vanished_list_switcher.dart';
+
+const _checkedItemHoldDuration = Duration(milliseconds: 1500);
 
 class ShoppingListScreen extends HookConsumerWidget {
   const ShoppingListScreen({super.key});
@@ -36,11 +41,22 @@ class ShoppingListScreen extends HookConsumerWidget {
     final messenger = ScaffoldMessenger.of(context);
     final translations = context.t;
     final actions = ref.watch(shoppingItemActionsProvider);
+    final heldItems = ref.read(heldCheckedItemsProvider.notifier);
+    final restartHold = useRestartableDelay(
+      _checkedItemHoldDuration,
+      heldItems.releaseAll,
+    );
 
-    Future<ShoppingWriteResult> deleteItem(ShoppingItem item) async {
-      final result = await actions.delete([item.id]);
+    Future<void> toggleChecked(ShoppingItem item) async {
+      if (!item.checked) {
+        heldItems.hold(item.id);
+        restartHold();
+      }
+      final result = await actions.setChecked(item.id, checked: !item.checked);
+      if (item.checked && context.mounted) {
+        heldItems.release(item.id);
+      }
       showShoppingWriteResult(messenger, translations, result);
-      return result;
     }
 
     return ShoppingListScreenView(
@@ -54,14 +70,7 @@ class ShoppingListScreen extends HookConsumerWidget {
           unawaited(_submitEntry(ref, messenger, translations, listId, text));
         }
       },
-      onToggleChecked: (item) => unawaited(
-        actions
-            .setChecked(item.id, checked: !item.checked)
-            .then(
-              (result) =>
-                  showShoppingWriteResult(messenger, translations, result),
-            ),
-      ),
+      onToggleChecked: (item) => unawaited(toggleChecked(item)),
       onOpenMenu: (item) {
         if (state case ShoppingListScreenOpened(:final listId)) {
           unawaited(openShoppingItemMenu(context, ref, listId, item));
@@ -72,7 +81,9 @@ class ShoppingListScreen extends HookConsumerWidget {
           unawaited(openShoppingItemEditor(context, ref, listId, item));
         }
       },
-      onDelete: (item) async => await deleteItem(item) is ShoppingWritten,
+      onDelete: (item) async =>
+          await deleteShoppingItemWithUndo(ref, messenger, translations, item)
+              is ShoppingWritten,
       onToggleCheckedSection: () =>
           unawaited(ref.read(checkedSectionExpandedProvider.notifier).toggle()),
       onClearChecked: () {

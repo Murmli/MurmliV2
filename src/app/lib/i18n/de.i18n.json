@@ -193,6 +193,11 @@
       "comingSoon": "Bald",
       "comingSoonHint": "bald verfügbar"
     },
+    "deletion": {
+      "single": "„$name“ gelöscht",
+      "multiple": "$count Artikel gelöscht",
+      "undo": "Rückgängig"
+    },
     "checkedSection": "Abgehakt · $count",
     "checkedSectionClear": "Leeren",
     "decimalSeparator": ",",

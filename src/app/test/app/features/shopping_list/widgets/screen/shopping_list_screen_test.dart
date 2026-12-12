@@ -1,10 +1,13 @@
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
 import 'package:app/app/features/shopping_list/models/items/new_shopping_item.dart';
 import 'package:app/app/features/shopping_list/models/writing/shopping_limits.dart';
+import 'package:app/app/features/shopping_list/providers/items/deletion_undo_queue_provider.dart';
 import 'package:app/app/features/shopping_list/providers/items/shopping_item_repository_provider.dart';
 import 'package:app/app/features/shopping_list/providers/items/shopping_items_provider.dart';
 import 'package:app/app/features/shopping_list/providers/lists/opened_shopping_list_provider.dart';
 import 'package:app/app/features/shopping_list/views/items/shopping_item_row.dart';
+import 'package:app/app/features/shopping_list/views/sections/shopping_category_group_section.dart';
+import 'package:app/app/features/shopping_list/views/sections/shopping_checked_section.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -17,6 +20,7 @@ import '../../../../../helpers/shopping_list/shopping_list_tab.dart';
 void main() {
   final translations = AppLocale.de.buildSync();
   final shoppingList = translations.shoppingList;
+  final deletion = shoppingList.deletion;
   const maximumItemsPerList = 1000;
 
   Future<List<String>> storedNames(
@@ -46,6 +50,40 @@ void main() {
       ], language: 'de'),
     );
     await tester.pumpAndSettle();
+  }
+
+  Future<void> completeWriteWithoutTime(WidgetTester tester) async {
+    for (var round = 0; round < 5; round++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump();
+    }
+  }
+
+  Future<void> check(WidgetTester tester, String name) async {
+    await tester.tap(find.bySemanticsLabel(shoppingList.checkItem(name: name)));
+    await completeWriteWithoutTime(tester);
+  }
+
+  Finder inOpenGroup(String name) => find.descendant(
+    of: find.byType(ShoppingCategoryGroupSection),
+    matching: find.text(name),
+  );
+
+  Finder inCheckedSection(String name) => find.descendant(
+    of: find.byType(ShoppingCheckedSection),
+    matching: find.text(name),
+  );
+
+  Future<void> swipeAway(WidgetTester tester, String name) async {
+    await tester.drag(find.text(name), const Offset(-400, 0));
+    await settleShoppingWrite(tester);
+  }
+
+  Future<void> undo(WidgetTester tester) async {
+    await tester.tap(find.text(deletion.undo));
+    await settleShoppingWrite(tester);
   }
 
   group('ShoppingListScreen', () {
@@ -219,9 +257,9 @@ void main() {
     });
 
     testWidgets(
-      'deleting an item through the item menu removes the row without a message',
+      'deleting an item through the item menu removes the row and offers to undo it by name',
       (tester) async {
-        await openShoppingListTabWithItems(
+        final container = await openShoppingListTabWithItems(
           tester,
           openNames: ['Joghurt', 'Brot'],
           checkedNames: [],
@@ -232,9 +270,15 @@ void main() {
         await tester.tap(find.text(shoppingList.item.delete));
         await settleShoppingWrite(tester);
 
-        expect(find.text('Joghurt'), findsNothing);
-        expect(find.text('Brot'), findsOneWidget);
-        expect(find.byType(SnackBar), findsNothing);
+        expect(find.text(deletion.single(name: 'Joghurt')), findsOneWidget);
+        expect(await storedNames(tester, container), ['Brot']);
+
+        await undo(tester);
+
+        expect(
+          await storedNames(tester, container),
+          unorderedEquals(['Brot', 'Joghurt']),
+        );
       },
     );
 
@@ -253,28 +297,136 @@ void main() {
     });
 
     testWidgets(
-      'tapping the tile of an item moves it into the checked section',
+      'swiping a row offers to undo the deletion and undoing restores the item',
+      (tester) async {
+        final container = await openShoppingListTabWithItems(
+          tester,
+          openNames: ['Joghurt', 'Brot'],
+          checkedNames: [],
+        );
+
+        await swipeAway(tester, 'Joghurt');
+
+        expect(find.text(deletion.single(name: 'Joghurt')), findsOneWidget);
+
+        await undo(tester);
+
+        expect(
+          await storedNames(tester, container),
+          unorderedEquals(['Brot', 'Joghurt']),
+        );
+        expect(find.text('Joghurt'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'two deletions within the undo time count both and undoing restores both',
+      (tester) async {
+        final container = await openShoppingListTabWithItems(
+          tester,
+          openNames: ['Joghurt', 'Brot', 'Eier'],
+          checkedNames: [],
+        );
+
+        await swipeAway(tester, 'Joghurt');
+        await swipeAway(tester, 'Brot');
+
+        expect(find.text(deletion.multiple(count: 2)), findsOneWidget);
+        expect(find.text(deletion.single(name: 'Joghurt')), findsNothing);
+
+        await undo(tester);
+
+        expect(
+          await storedNames(tester, container),
+          unorderedEquals(['Eier', 'Joghurt', 'Brot']),
+        );
+      },
+    );
+
+    testWidgets(
+      'after the undo time the deletion stays final and a later undo restores only the later deletion',
+      (tester) async {
+        final container = await openShoppingListTabWithItems(
+          tester,
+          openNames: ['Joghurt', 'Brot', 'Eier'],
+          checkedNames: [],
+        );
+
+        await swipeAway(tester, 'Joghurt');
+        await tester.pump(const Duration(seconds: 4));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(SnackBar), findsNothing);
+        expect(container.read(deletionUndoQueueProvider), isEmpty);
+
+        await swipeAway(tester, 'Brot');
+
+        expect(find.text(deletion.single(name: 'Brot')), findsOneWidget);
+
+        await undo(tester);
+
+        expect(
+          await storedNames(tester, container),
+          unorderedEquals(['Eier', 'Brot']),
+        );
+      },
+    );
+
+    testWidgets(
+      'a checked item stays in its group for a moment, then moves into the checked section',
       (tester) async {
         final semantics = tester.ensureSemantics();
         await openShoppingListTabWithItems(
           tester,
-          openNames: ['Joghurt'],
+          openNames: ['Joghurt', 'Brot'],
           checkedNames: [],
         );
 
-        await tester.tap(
-          find.bySemanticsLabel(shoppingList.checkItem(name: 'Joghurt')),
-        );
-        await settleShoppingWrite(tester);
+        await check(tester, 'Joghurt');
+        await tester.pump(const Duration(seconds: 1));
 
+        expect(inOpenGroup('Joghurt'), findsOneWidget);
         expect(
           find.bySemanticsLabel(shoppingList.uncheckItem(name: 'Joghurt')),
           findsOneWidget,
         );
+
+        await tester.pump(const Duration(milliseconds: 600));
+        await tester.pumpAndSettle();
+
+        expect(inCheckedSection('Joghurt'), findsOneWidget);
         expect(
           find.text(shoppingList.checkedSection(count: 1)),
           findsOneWidget,
         );
+        semantics.dispose();
+      },
+    );
+
+    testWidgets(
+      'items checked one second apart move into the checked section together',
+      (tester) async {
+        final semantics = tester.ensureSemantics();
+        await openShoppingListTabWithItems(
+          tester,
+          openNames: ['Joghurt', 'Brot', 'Eier'],
+          checkedNames: [],
+        );
+
+        await check(tester, 'Joghurt');
+        await tester.pump(const Duration(seconds: 1));
+        await check(tester, 'Brot');
+        await tester.pump(const Duration(seconds: 1));
+
+        expect(inOpenGroup('Joghurt'), findsOneWidget);
+        expect(inOpenGroup('Brot'), findsOneWidget);
+
+        await tester.pump(const Duration(milliseconds: 600));
+        await tester.pumpAndSettle();
+
+        expect(inCheckedSection('Joghurt'), findsOneWidget);
+        expect(inCheckedSection('Brot'), findsOneWidget);
+        expect(inOpenGroup('Eier'), findsOneWidget);
         semantics.dispose();
       },
     );

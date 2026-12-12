@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
+import 'package:app/app/features/shopping_list/models/items/recipe_link.dart';
+import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
 import 'package:app/app/features/shopping_list/models/items/shopping_item_edit.dart';
 import 'package:app/app/features/shopping_list/models/writing/shopping_list_limit.dart';
 import 'package:app/app/features/shopping_list/models/writing/shopping_write_result.dart';
@@ -100,6 +102,119 @@ void main() {
           ShoppingListLimit.itemNameTooLong,
         ),
       );
+      expect(await harness.readCommands(), isEmpty);
+    });
+  });
+
+  group('restore', () {
+    Future<List<ShoppingItem>> readItems() => harness.container
+        .read(shoppingItemRepositoryProvider)
+        .watchItems('list-a')
+        .first;
+
+    test('creates every item under a new id with its values in one write '
+        'and keeps the recipe link', () async {
+      await harness.completeFirstRound(
+        scopes: [
+          listBlock(
+            'list-a',
+            'Alpha',
+            items: [
+              serverItem('item-1', quantity: 2, unit: 'liter', checked: true),
+              serverItem('item-2', name: 'Bread', category: 'bakery'),
+            ],
+          ),
+        ],
+      );
+      await pumpEventQueue();
+      final deleted = await readItems();
+      await actions.delete(['item-1', 'item-2']);
+      final linked = [
+        deleted.first.copyWith(
+          recipeLink: const RecipeLink(recipeId: 'r', recipeName: 'Soup'),
+        ),
+        deleted.last,
+      ];
+
+      final result = await actions.restore(linked);
+
+      expect(result, const ShoppingWriteResult.written());
+      final creates = [
+        for (final command in await harness.readCommands())
+          if (command.kind == 'create') command,
+      ];
+      expect(
+        [for (final command in creates) jsonDecode(command.fields!)],
+        [
+          {
+            'name': 'Milk',
+            'quantity': 2,
+            'unit': 'liter',
+            'category': 'dairy',
+            'checked': true,
+            'language': 'en',
+          },
+          {
+            'name': 'Bread',
+            'quantity': null,
+            'unit': null,
+            'category': 'bakery',
+            'checked': false,
+            'language': 'en',
+          },
+        ],
+      );
+      final restored = await readItems();
+      expect(
+        {for (final item in restored) item.id},
+        {for (final command in creates) command.recordId},
+      );
+      expect({
+        for (final item in restored) item.id,
+      }, isNot(anyOf(contains('item-1'), contains('item-2'))));
+      expect(
+        {for (final item in restored) item.name: item.recipeLink},
+        {
+          'Milk': const RecipeLink(recipeId: 'r', recipeName: 'Soup'),
+          'Bread': null,
+        },
+      );
+    });
+
+    test('that would exceed the items per list returns itemsPerList and '
+        'creates none of them', () async {
+      await harness.completeFirstRound(
+        scopes: [
+          listBlock(
+            'list-a',
+            'Alpha',
+            items: [
+              for (var index = 0; index < 999; index++)
+                serverItem('item-$index'),
+            ],
+          ),
+        ],
+      );
+      await pumpEventQueue();
+      final item = (await readItems()).first;
+
+      final result = await actions.restore([item, item]);
+
+      expect(
+        result,
+        const ShoppingWriteResult.limitExceeded(ShoppingListLimit.itemsPerList),
+      );
+      expect(await harness.readCommands(), isEmpty);
+    });
+
+    test('into a list that no longer exists returns listUnavailable and '
+        'writes nothing', () async {
+      await completeFirstRoundWithItems();
+      final item = (await readItems()).first.copyWith(listId: 'missing');
+
+      final result = await actions.restore([item]);
+
+      expect(result, const ShoppingWriteResult.listUnavailable());
       expect(await harness.readCommands(), isEmpty);
     });
   });

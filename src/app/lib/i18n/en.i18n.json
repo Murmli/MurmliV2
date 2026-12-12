@@ -193,6 +193,11 @@
       "comingSoon": "Soon",
       "comingSoonHint": "coming soon"
     },
+    "deletion": {
+      "single": "“$name” deleted",
+      "multiple": "$count items deleted",
+      "undo": "Undo"
+    },
     "checkedSection": "Checked · $count",
     "checkedSectionClear": "Clear",
     "decimalSeparator": ".",

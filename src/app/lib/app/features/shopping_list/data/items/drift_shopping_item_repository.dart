@@ -3,8 +3,10 @@ import 'package:drift/drift.dart';
 import '../../../../core/database/app_database.dart';
 import '../../../../core/identifiers/new_uuid.dart';
 import '../../../../core/sync/sync_core.dart';
+import '../../../../core/sync/sync_write_transaction.dart';
 import '../../models/items/measurement_unit.dart';
 import '../../models/items/new_shopping_item.dart';
+import '../../models/items/recipe_link.dart';
 import '../../models/items/shopping_item.dart';
 import '../../models/items/shopping_item_edit.dart';
 import '../../models/writing/shopping_limits.dart';
@@ -84,31 +86,59 @@ class DriftShoppingItemRepository implements ShoppingItemRepository {
           (link: draft.recipeLink, fields: createFieldsOf(draft, language)),
       ];
       await _requireListWithRoomFor(listId, entries.length);
-      final itemIds = <String>[];
-      for (final entry in entries) {
-        final itemId = newUuid();
-        await transaction.create(
-          dataType: _itemType,
-          scopeId: listId,
-          recordId: itemId,
-          fields: entry.fields,
-        );
-        if (entry.link case final link?) {
-          await _database
-              .into(_recipes)
-              .insert(
-                ShoppingListItemRecipesCompanion.insert(
-                  itemId: itemId,
-                  recipeId: link.recipeId,
-                  recipeName: link.recipeName,
-                ),
-              );
-        }
-        itemIds.add(itemId);
-      }
-      return itemIds;
+      return [
+        for (final entry in entries)
+          await _createItem(transaction, listId, entry.fields, entry.link),
+      ];
     }),
   );
+
+  @override
+  Future<void> restoreItems(List<ShoppingItem> items) => withShoppingListLimits(
+    () => _syncCore.write((transaction) async {
+      for (final listId in {for (final item in items) item.listId}) {
+        await _requireListWithRoomFor(
+          listId,
+          items.where((item) => item.listId == listId).length,
+        );
+      }
+      for (final item in items) {
+        await _createItem(
+          transaction,
+          item.listId,
+          restoredFieldsOf(item),
+          item.recipeLink,
+        );
+      }
+    }),
+  );
+
+  Future<String> _createItem(
+    SyncWriteTransaction transaction,
+    String listId,
+    Map<String, Object?> fields,
+    RecipeLink? link,
+  ) async {
+    final itemId = newUuid();
+    await transaction.create(
+      dataType: _itemType,
+      scopeId: listId,
+      recordId: itemId,
+      fields: fields,
+    );
+    if (link != null) {
+      await _database
+          .into(_recipes)
+          .insert(
+            ShoppingListItemRecipesCompanion.insert(
+              itemId: itemId,
+              recipeId: link.recipeId,
+              recipeName: link.recipeName,
+            ),
+          );
+    }
+    return itemId;
+  }
 
   /// An unknown unit key is admitted only when it is the one the editor started
   /// with, which a quantity-only edit hands back unchanged so a unit of a newer

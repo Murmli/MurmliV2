@@ -18,6 +18,12 @@ abstract interface class ShoppingItemRepository {
     required String language,
   });
 
+  /// Creates every item again as a new item with a new id and its values,
+  /// recipe link included, in one atomic write; a deleted item never comes
+  /// back under its old id. Nothing is written when one list is missing or
+  /// would exceed its limit of items.
+  Future<void> restoreItems(List<ShoppingItem> items);
+
   /// Applies the groups [edit] changes against [original], the item the editor
   /// started from, onto the item as stored when the write runs, each only when
   /// it then differs from the stored one: a group changed elsewhere meanwhile

@@ -12,6 +12,7 @@ import '../../providers/items/shopping_item_actions_provider.dart';
 import '../../providers/items/shopping_items_provider.dart';
 import '../../views/editor/shopping_item_editor_view.dart';
 import '../../views/menus/shopping_item_menu_view.dart';
+import '../feedback/show_deletion_undo.dart';
 import '../feedback/show_shopping_write_result.dart';
 import 'shopping_item_sheet_guard.dart';
 import 'shopping_list_overlays.dart';
@@ -24,7 +25,6 @@ Future<void> openShoppingItemMenu(
 ) async {
   final messenger = ScaffoldMessenger.of(context);
   final translations = context.t;
-  final actions = ref.read(shoppingItemActionsProvider);
   final followUp = await showAppBottomSheet<AsyncCallback>(
     context,
     routeSettings: shoppingListOverlaySettings,
@@ -40,10 +40,11 @@ Future<void> openShoppingItemMenu(
           }
         }),
         onDelete: () => close(
-          () async => showShoppingWriteResult(
+          () => deleteShoppingItemWithUndo(
+            ref,
             messenger,
             translations,
-            await actions.delete([item.id]),
+            _storedItemOf(ref, listId, item),
           ),
         ),
       ),

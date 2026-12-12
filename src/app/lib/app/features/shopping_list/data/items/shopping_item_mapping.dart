@@ -64,6 +64,17 @@ Map<String, Object?> createFieldsOf(NewShoppingItem draft, String language) => {
   'language': language,
 };
 
+/// The stored values of [item] for a new item that takes its place, also a unit
+/// key this version does not know, which the limits then reject.
+Map<String, Object?> restoredFieldsOf(ShoppingItem item) => {
+  'name': item.name,
+  'quantity': item.quantity,
+  'unit': item.unitKey,
+  'category': item.category.key,
+  'checked': item.checked,
+  'language': item.language,
+};
+
 /// The groups the user changed against [original] that also differ from the
 /// stored row. A touched amount group sends quantity and unit as edited, never
 /// one of them from the stored row.
