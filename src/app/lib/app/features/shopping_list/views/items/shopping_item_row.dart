@@ -13,8 +13,6 @@ import '../../models/items/shopping_item.dart';
 import '../categories/market_category_appearance.dart';
 import 'quantity_label.dart';
 
-const double _contentInset = 6;
-const double _contentSpacing = 10;
 const double _recipeLineSpacing = 6;
 const double _recipeDotSize = 6;
 
@@ -83,7 +81,7 @@ class ShoppingItemRow extends StatelessWidget {
                           ),
                           child: Padding(
                             padding: const EdgeInsetsDirectional.only(
-                              start: _contentInset,
+                              start: AppSpacing.space8,
                             ),
                             child: _RowContent(item: item),
                           ),
@@ -148,7 +146,7 @@ class _RowContent extends StatelessWidget {
     final recipeLink = item.recipeLink;
     final quantity = quantityLabel(context.t, item);
     return Row(
-      spacing: _contentSpacing,
+      spacing: AppSpacing.space12,
       children: [
         Expanded(
           child: Padding(
