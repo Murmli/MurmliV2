@@ -14,10 +14,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:hooks_riverpod/misc.dart' show Override;
 import 'package:material_ui/material_ui.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import '../authentication.dart';
 import '../preferences.dart';
 import '../provider_container.dart';
+
+const pumpedAppVersion = '1.2.3';
+const pumpedBuildNumber = '45';
 
 Future<ProviderContainer> pumpApp(
   WidgetTester tester, {
@@ -34,6 +38,13 @@ Future<ProviderContainer> pumpApp(
 }) async {
   tester.platformDispatcher.localesTestValue = const [Locale('de', 'DE')];
   addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+  PackageInfo.setMockInitialValues(
+    appName: 'Murmli',
+    packageName: 'app',
+    version: pumpedAppVersion,
+    buildNumber: pumpedBuildNumber,
+    buildSignature: '',
+  );
 
   final container = createContainer(
     await createPreferences({

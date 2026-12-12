@@ -15,7 +15,6 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../../helpers/authentication.dart';
 import '../../../helpers/fakes/crash_reporter.dart';
@@ -50,16 +49,6 @@ void main() {
     final slider = find.byType(SlideToConfirm);
     await tester.drag(slider, Offset(tester.getSize(slider).width, 0));
   }
-
-  setUp(() {
-    PackageInfo.setMockInitialValues(
-      appName: 'Murmli',
-      packageName: 'app',
-      version: '1.2.3',
-      buildNumber: '45',
-      buildSignature: '',
-    );
-  });
 
   tearDown(() => LocaleSettings.setLocale(AppLocale.de));
 
@@ -591,9 +580,10 @@ void main() {
     testWidgets('about section shows the app version', (tester) async {
       await openSettings(tester);
 
-      await tester.scrollUntilVisible(find.text('1.2.3 (45)'), 100);
+      const versionLabel = '$pumpedAppVersion ($pumpedBuildNumber)';
+      await tester.scrollUntilVisible(find.text(versionLabel), 100);
 
-      expect(find.text('1.2.3 (45)'), findsOneWidget);
+      expect(find.text(versionLabel), findsOneWidget);
     });
   });
 }
