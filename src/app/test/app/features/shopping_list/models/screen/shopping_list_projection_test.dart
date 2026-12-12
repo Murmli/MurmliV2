@@ -41,12 +41,14 @@ ShoppingListScreenState project({
   List<ShoppingItem>? items = const [],
   List<MarketCategory>? categoryOrder,
   bool checkedExpanded = false,
+  Set<String> heldItemIds = const {},
 }) => buildShoppingListScreenState(
   lists: lists,
   openedListId: openedListId,
   items: items,
   categoryOrder: categoryOrder ?? defaultOrder,
   checkedExpanded: checkedExpanded,
+  heldItemIds: heldItemIds,
 );
 
 ShoppingListScreenOpened openedOf(ShoppingListScreenState state) =>
@@ -85,6 +87,7 @@ void main() {
           items: const [],
           categoryOrder: null,
           checkedExpanded: false,
+          heldItemIds: const {},
         ),
         isA<ShoppingListScreenLoading>(),
       );
@@ -198,6 +201,39 @@ void main() {
         (state.openItemCount, state.checkedItemCount, state.totalItemCount),
         (2, 1, 3),
       );
+    });
+
+    test('a held checked item stays in its group and counts as checked', () {
+      final state = openedOf(
+        project(
+          items: [
+            itemOf('d1', category: MarketCategory.dairy),
+            itemOf('d2', category: MarketCategory.dairy, checked: true),
+            itemOf('c1', checked: true),
+          ],
+          heldItemIds: {'d2'},
+        ),
+      );
+
+      expect(
+        [for (final item in state.groups.single.items) item.id],
+        ['d1', 'd2'],
+      );
+      expect([for (final item in state.checkedItems) item.id], ['c1']);
+      expect((state.openItemCount, state.checkedItemCount), (1, 2));
+    });
+
+    test('held ids of unchecked or missing items change nothing', () {
+      final state = openedOf(
+        project(
+          items: [itemOf('o1'), itemOf('c1', checked: true)],
+          heldItemIds: {'o1', 'missing'},
+        ),
+      );
+
+      expect([for (final item in state.groups.single.items) item.id], ['o1']);
+      expect([for (final item in state.checkedItems) item.id], ['c1']);
+      expect((state.openItemCount, state.checkedItemCount), (1, 1));
     });
 
     test('carries the list identity, the name and the checked state', () {

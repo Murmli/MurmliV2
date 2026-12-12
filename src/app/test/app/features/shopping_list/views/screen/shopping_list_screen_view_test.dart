@@ -44,6 +44,7 @@ ShoppingListScreenState _openedState() {
     items: [item],
     categoryOrder: MarketCategory.values,
     checkedExpanded: false,
+    heldItemIds: const {},
   );
 }
 

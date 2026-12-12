@@ -154,6 +154,7 @@ void main() {
           find.bySemanticsLabel(shoppingList.checkItem(name: 'Milch')),
         );
         await settleShoppingWrite(tester);
+        await waitForCheckedItemsToMove(tester);
         expect(
           find.text(shoppingList.checkedSection(count: 1)),
           findsOneWidget,

@@ -31,6 +31,7 @@ Widget defaultShoppingListOpenedView(BuildContext context) {
     ],
     categoryOrder: MarketCategory.values,
     checkedExpanded: true,
+    heldItemIds: const {},
   ) as ShoppingListScreenOpened;
   return ShoppingListOpenedView(
     header: sampleShoppingListHeader(context, state),

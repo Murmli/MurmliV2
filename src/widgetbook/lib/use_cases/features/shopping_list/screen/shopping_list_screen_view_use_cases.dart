@@ -31,6 +31,7 @@ Widget _screenView(
     items: items,
     categoryOrder: MarketCategory.values,
     checkedExpanded: true,
+    heldItemIds: const {},
   );
   return ShoppingListScreenView(
     state: state,

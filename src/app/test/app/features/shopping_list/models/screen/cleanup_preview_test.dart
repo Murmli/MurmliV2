@@ -54,6 +54,26 @@ void main() {
       expect(preview?.count, 2);
     });
 
+    test('checkedOnly takes checked items still held in their group first', () {
+      final preview = buildCleanupPreview(
+        stateOf(
+          groups: [
+            ShoppingCategoryGroup(
+              category: MarketCategory.dairy,
+              items: [
+                itemOf('d1', MarketCategory.dairy),
+                itemOf('d2', MarketCategory.dairy).copyWith(checked: true),
+              ],
+            ),
+          ],
+          checkedItems: [itemOf('c1', MarketCategory.bakery)],
+        ),
+        CleanupScope.checkedOnly,
+      );
+
+      expect(preview?.itemIds, ['d2', 'c1']);
+    });
+
     test('all takes the open items by category, then the checked section', () {
       final preview = buildCleanupPreview(
         stateOf(

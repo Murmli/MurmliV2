@@ -106,6 +106,7 @@ class _HostState extends State<_Host> {
       items: _items,
       categoryOrder: widget.categoryOrder ?? MarketCategory.values,
       checkedExpanded: true,
+      heldItemIds: const {},
     ) as ShoppingListScreenOpened,
     pendingEntries: widget.pendingEntries,
     onSubmitEntry: (_) {},

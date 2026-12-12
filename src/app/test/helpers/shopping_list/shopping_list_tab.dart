@@ -68,6 +68,11 @@ Future<void> settleShoppingWrite(WidgetTester tester) async {
   }
 }
 
+Future<void> waitForCheckedItemsToMove(WidgetTester tester) async {
+  await tester.pump(const Duration(milliseconds: 1500));
+  await tester.pumpAndSettle();
+}
+
 Future<String> createShoppingList(
   WidgetTester tester,
   ProviderContainer container,

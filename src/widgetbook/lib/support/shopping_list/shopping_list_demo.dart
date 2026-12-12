@@ -158,6 +158,7 @@ class _ShoppingListDemoState extends State<ShoppingListDemo> {
       items: _items,
       categoryOrder: MarketCategory.values,
       checkedExpanded: _checkedExpanded,
+      heldItemIds: const {},
     );
     return ShoppingListScreenView(
       state: state,

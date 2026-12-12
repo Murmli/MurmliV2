@@ -31,8 +31,9 @@ CleanupPreview? buildCleanupPreview(
   CleanupScope scope,
 ) {
   final items = [
-    if (scope == CleanupScope.all)
-      for (final group in state.groups) ...group.items,
+    for (final group in state.groups)
+      for (final item in group.items)
+        if (scope == CleanupScope.all || item.checked) item,
     ...state.checkedItems,
   ];
   if (items.isEmpty) {
