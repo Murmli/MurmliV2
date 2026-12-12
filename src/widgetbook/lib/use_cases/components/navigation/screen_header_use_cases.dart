@@ -3,6 +3,7 @@ import 'package:app/app/ui_kit/components/round_icon_button.dart';
 import 'package:app/app/ui_kit/foundations/app_colors.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:murmli_widgetbook/support/shopping_list/sample_list_names.dart';
 import 'package:widgetbook/widgetbook.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
@@ -73,7 +74,7 @@ Widget longTitleScreenHeader(BuildContext context) => Align(
   child: ScreenHeader(
     title: context.knobs.string(
       label: 'Title',
-      initialValue: context.t.settings.account.deleteDialog.title,
+      initialValue: longSampleListName,
     ),
     subtitle: context.knobs.string(
       label: 'Subtitle',

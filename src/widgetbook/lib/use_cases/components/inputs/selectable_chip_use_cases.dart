@@ -63,7 +63,7 @@ class _ChipGroupDemo extends StatefulWidget {
 }
 
 class _ChipGroupDemoState extends State<_ChipGroupDemo> {
-  int? _selectedIndex;
+  int? _selectedIndex = 1;
 
   @override
   Widget build(BuildContext context) {

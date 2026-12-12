@@ -64,7 +64,7 @@ Widget sizesCategoryTile(BuildContext context) => SingleChildScrollView(
 )
 Widget checkedCategoryTile(BuildContext context) => Center(
   child: _TogglingCategoryTile(
-    isChecked: context.knobs.boolean(label: 'Checked'),
+    isChecked: context.knobs.boolean(label: 'Checked', initialValue: true),
   ),
 );
 

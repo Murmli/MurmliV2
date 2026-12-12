@@ -18,8 +18,14 @@ class SheetPreview extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     return Column(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        TextButton(
+          onPressed: () =>
+              unawaited(showAppBottomSheet<Object?>(context, builder: builder)),
+          child: const Text('Open as sheet'),
+        ),
         Flexible(
           child: Material(
             color: colors.surface,
@@ -55,11 +61,6 @@ class SheetPreview extends StatelessWidget {
               ],
             ),
           ),
-        ),
-        TextButton(
-          onPressed: () =>
-              unawaited(showAppBottomSheet<Object?>(context, builder: builder)),
-          child: const Text('Open as sheet'),
         ),
       ],
     );

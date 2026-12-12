@@ -44,7 +44,7 @@ Widget defaultListEntry(BuildContext context) => Center(
         ),
         title: context.knobs.string(
           label: 'Title',
-          initialValue: context.t.settings.about.licenses,
+          initialValue: context.t.settings.crashReporting.send,
         ),
         subtitle: context.knobs.string(
           label: 'Subtitle',
@@ -76,7 +76,7 @@ Widget _statesPage(BuildContext context, ListEntryVariant variant) =>
     FoundationPage(
       groups: [
         GroupCard(
-          title: variant.name,
+          title: variant.name[0].toUpperCase() + variant.name.substring(1),
           child: Wrap(
             spacing: AppSpacing.space16,
             runSpacing: AppSpacing.space16,

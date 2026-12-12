@@ -1,4 +1,3 @@
-import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
 import 'package:app/app/features/shopping_list/views/categories/market_category_appearance.dart';
 import 'package:app/app/ui_kit/components/count_badge.dart';
 import 'package:app/app/ui_kit/components/icon_tile.dart';
@@ -7,6 +6,7 @@ import 'package:app/app/ui_kit/components/tiles/category_tile.dart';
 import 'package:app/app/ui_kit/foundations/app_colors.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:murmli_widgetbook/support/shopping_list/sample_items.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
 @widgetbook.UseCase(
@@ -45,19 +45,26 @@ class _SwipeDemoState extends State<_SwipeDemo> {
                 setState(() => _hasRow = false);
                 return true;
               },
-              child: ColoredBox(
-                color: context.colors.surface,
-                child: Padding(
-                  padding: const EdgeInsetsDirectional.all(AppSpacing.space12),
-                  child: Row(
-                    children: [
-                      CategoryTile(
-                        family: MarketCategory.vegetables.tileFamily,
-                        iconAsset: MarketCategory.vegetables.iconAsset,
-                      ),
-                      const SizedBox(width: AppSpacing.space12),
-                      const CountBadge(count: 3),
-                    ],
+              child: SizedBox(
+                width: double.infinity,
+                child: ColoredBox(
+                  color: context.colors.surface,
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.all(
+                      AppSpacing.space12,
+                    ),
+                    child: Row(
+                      children: [
+                        CategoryTile(
+                          family: openSampleItem.category.tileFamily,
+                          iconAsset: openSampleItem.category.iconAsset,
+                        ),
+                        const SizedBox(width: AppSpacing.space12),
+                        Expanded(child: Text(openSampleItem.name)),
+                        const SizedBox(width: AppSpacing.space12),
+                        const CountBadge(count: 3),
+                      ],
+                    ),
                   ),
                 ),
               ),

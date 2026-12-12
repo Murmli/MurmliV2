@@ -33,23 +33,31 @@ Widget defaultReveal(BuildContext context) => Padding(
   type: Reveal,
   path: '[Components]/Motion',
 )
-Widget horizontalReveal(BuildContext context) => Padding(
-  padding: const EdgeInsetsDirectional.all(AppSpacing.space24),
-  child: Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      const VerticalDivider(),
-      Reveal(
-        isVisible: context.knobs.boolean(label: 'Visible', initialValue: true),
-        axis: RevealAxis.horizontal,
-        child: const Padding(
-          padding: EdgeInsetsDirectional.symmetric(
-            horizontal: AppSpacing.space12,
+Widget horizontalReveal(BuildContext context) => Align(
+  alignment: AlignmentDirectional.topStart,
+  child: Padding(
+    padding: const EdgeInsetsDirectional.all(AppSpacing.space24),
+    child: IntrinsicHeight(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const VerticalDivider(),
+          Reveal(
+            isVisible: context.knobs.boolean(
+              label: 'Visible',
+              initialValue: true,
+            ),
+            axis: RevealAxis.horizontal,
+            child: const Padding(
+              padding: EdgeInsetsDirectional.symmetric(
+                horizontal: AppSpacing.space12,
+              ),
+              child: CountBadge(count: 12),
+            ),
           ),
-          child: CountBadge(count: 12),
-        ),
+          const VerticalDivider(),
+        ],
       ),
-      const VerticalDivider(),
-    ],
+    ),
   ),
 );
