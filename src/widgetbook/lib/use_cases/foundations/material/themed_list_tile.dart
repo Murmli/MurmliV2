@@ -1,4 +1,5 @@
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:app/app/ui_kit/foundations/app_theme.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
@@ -44,7 +45,7 @@ Widget themedListTile(BuildContext context) {
                 ListTile(
                   title: title,
                   subtitle: subtitle,
-                  trailing: const Icon(Icons.check, size: 24),
+                  trailing: const Icon(Symbols.check_rounded, size: 24),
                   selected: true,
                   onTap: () {},
                 ),

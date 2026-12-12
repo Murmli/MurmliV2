@@ -7,6 +7,7 @@ import '../../../../ui_kit/components/notices/inline_notice.dart';
 import '../../../../ui_kit/components/status_message.dart';
 import '../../../../ui_kit/foundations/app_colors.dart';
 import '../../../../ui_kit/foundations/app_spacing.dart';
+import '../../../../ui_kit/foundations/app_symbols.dart';
 import '../../models/categories/displayed_category_order.dart';
 import '../../models/categories/market_category.dart';
 import '../../models/categories/shopping_category_group.dart';
@@ -91,7 +92,7 @@ class ShoppingListOpenedView extends HookWidget {
             child: Padding(
               padding: EdgeInsetsDirectional.only(bottom: bottomGap),
               child: StatusMessage(
-                icon: Icons.shopping_cart_outlined,
+                icon: Symbols.shopping_cart_rounded,
                 title: translations.empty.title,
                 hint: translations.empty.hint,
               ),
@@ -106,7 +107,7 @@ class ShoppingListOpenedView extends HookWidget {
                 bottom: AppSpacing.space12,
               ),
               child: InlineNotice(
-                icon: Icons.check_circle_rounded,
+                icon: Symbols.check_circle_rounded,
                 title: translations.allChecked.title,
                 message: translations.allChecked.hint,
               ),

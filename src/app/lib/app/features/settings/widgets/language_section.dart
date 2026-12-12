@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../i18n/strings.g.dart';
 import '../../../ui_kit/components/lists/list_entry.dart';
 import '../../../ui_kit/components/lists/section_card.dart';
+import '../../../ui_kit/foundations/app_symbols.dart';
 import '../app_language.dart';
 import '../providers/account_settings_sync_provider.dart';
 import '../providers/app_language_provider.dart';
@@ -23,8 +24,9 @@ class LanguageSection extends ConsumerWidget {
         for (final language in AppLanguage.values)
           ListEntry(
             icon: switch (language) {
-              AppLanguage.system => Icons.smartphone_outlined,
-              AppLanguage.german || AppLanguage.english => Icons.translate,
+              AppLanguage.system => Symbols.smartphone_rounded,
+              AppLanguage.german ||
+              AppLanguage.english => Symbols.translate_rounded,
             },
             title: switch (language) {
               AppLanguage.system => translations.system,

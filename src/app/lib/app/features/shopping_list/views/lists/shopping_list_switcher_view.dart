@@ -7,6 +7,7 @@ import '../../../../ui_kit/components/notices/inline_notice.dart';
 import '../../../../ui_kit/components/round_icon_button.dart';
 import '../../../../ui_kit/components/sheets/bottom_sheet_frame.dart';
 import '../../../../ui_kit/foundations/app_spacing.dart';
+import '../../../../ui_kit/foundations/app_symbols.dart';
 import '../../models/lists/shopping_list_choices.dart';
 import '../../models/lists/shopping_list_summary.dart';
 import '../../models/lists/vanished_shopping_list.dart';
@@ -61,14 +62,16 @@ class ShoppingListSwitcherView extends HookWidget {
           : BottomSheetHeight.capped,
       trailing: RoundIconButton(
         variant: RoundIconButtonVariant.plain,
-        icon: isExpanded.value ? Icons.close_fullscreen : Icons.open_in_full,
+        icon: isExpanded.value
+            ? Symbols.close_fullscreen_rounded
+            : Symbols.open_in_full_rounded,
         tooltip: isExpanded.value
             ? listTranslations.collapse
             : listTranslations.expand,
         onPressed: () => isExpanded.value = !isExpanded.value,
       ),
       actions: FilledButton.tonalIcon(
-        icon: const Icon(Icons.add),
+        icon: const Icon(Symbols.add_rounded),
         label: Text(listTranslations.newList),
         onPressed: choices.canCreateList ? onCreateList : null,
       ),
@@ -83,7 +86,7 @@ class ShoppingListSwitcherView extends HookWidget {
               ),
               child: InlineNotice(
                 tone: InlineNoticeTone.info,
-                icon: Icons.info_outline,
+                icon: Symbols.info_rounded,
                 title: listTranslations.unavailable.title,
                 message: listTranslations.unavailable.message(
                   name: shoppingListDisplayName(
@@ -128,7 +131,7 @@ class _ListRow extends StatelessWidget {
     final displayName = shoppingListDisplayName(translations, list.name);
     return ListEntry(
       variant: ListEntryVariant.menu,
-      icon: Icons.shopping_cart_outlined,
+      icon: Symbols.shopping_cart_rounded,
       title: displayName,
       subtitle: openItemCountLabel(translations, list.openItemCount),
       isSelected: isOpened,
@@ -136,7 +139,7 @@ class _ListRow extends StatelessWidget {
       onTap: () => onOpenList(list.id),
       trailing: RoundIconButton(
         variant: RoundIconButtonVariant.plain,
-        icon: Icons.edit_outlined,
+        icon: Symbols.edit_rounded,
         tooltip: translations.shoppingList.lists.renameList(name: displayName),
         onPressed: () => onRenameList(list.id),
       ),

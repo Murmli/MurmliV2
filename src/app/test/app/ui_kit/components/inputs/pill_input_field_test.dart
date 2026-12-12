@@ -1,4 +1,5 @@
 import 'package:app/app/ui_kit/components/inputs/pill_input_field.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -59,7 +60,7 @@ bool _hasFocus(WidgetTester tester) =>
     tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus;
 
 Future<void> _tapSend(WidgetTester tester) async {
-  await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+  await tester.tap(find.byIcon(Symbols.arrow_upward_rounded));
   await tester.pump();
 }
 
@@ -174,7 +175,7 @@ void main() {
       ) async {
         await _pumpField(tester);
 
-        expect(find.byIcon(Icons.attach_file), findsNothing);
+        expect(find.byIcon(Symbols.attach_file_rounded), findsNothing);
       });
 
       testWidgets('without onAttach it is disabled and a tap does nothing', (
@@ -192,7 +193,7 @@ void main() {
             hasTapAction: false,
           ),
         );
-        await tester.tap(find.byIcon(Icons.attach_file));
+        await tester.tap(find.byIcon(Symbols.attach_file_rounded));
         await tester.pump();
 
         expect(submitted, isEmpty);
@@ -208,7 +209,7 @@ void main() {
           onAttach: () => attached++,
         );
 
-        await tester.tap(find.byIcon(Icons.attach_file));
+        await tester.tap(find.byIcon(Symbols.attach_file_rounded));
 
         expect(attached, 1);
       });

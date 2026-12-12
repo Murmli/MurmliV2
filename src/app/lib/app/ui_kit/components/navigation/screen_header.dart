@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../foundations/app_colors.dart';
 import '../../foundations/app_spacing.dart';
+import '../../foundations/app_symbols.dart';
 
 const _textGap = 2.0;
 const _subtitleIconGap = 6.0;
@@ -138,7 +139,7 @@ class _TitleButton extends StatelessWidget {
           children: [
             Flexible(child: child),
             Icon(
-              Icons.keyboard_arrow_down,
+              Symbols.keyboard_arrow_down_rounded,
               size: _chevronSize,
               color: context.colors.inkSecondary,
             ),

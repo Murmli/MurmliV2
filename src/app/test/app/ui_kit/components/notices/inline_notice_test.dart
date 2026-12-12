@@ -1,4 +1,5 @@
 import 'package:app/app/ui_kit/components/notices/inline_notice.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -13,7 +14,7 @@ void main() {
       await pumpComponent(
         tester,
         const InlineNotice(
-          icon: Icons.check_circle_rounded,
+          icon: Symbols.check_circle_rounded,
           title: 'Alles erledigt',
           message: 'Du hast alle Artikel abgehakt.',
         ),
@@ -41,7 +42,7 @@ void main() {
         await pumpComponent(
           tester,
           const InlineNotice(
-            icon: Icons.info_outline,
+            icon: Symbols.info_rounded,
             title: 'Die Liste steht nicht mehr zur Verfügung.',
             message: 'Betroffene Liste: „Grillabend“',
             tone: InlineNoticeTone.info,
@@ -72,7 +73,7 @@ void main() {
       await pumpComponent(
         tester,
         const InlineNotice(
-          icon: Icons.info_outline,
+          icon: Symbols.info_rounded,
           title: 'Hinweis',
           tone: InlineNoticeTone.info,
         ),
@@ -94,7 +95,7 @@ void main() {
       await pumpComponent(
         tester,
         const InlineNotice(
-          icon: Icons.check_circle_rounded,
+          icon: Symbols.check_circle_rounded,
           title: 'Alles erledigt',
         ),
       );
@@ -111,7 +112,7 @@ void main() {
         const Align(
           alignment: Alignment.topCenter,
           child: InlineNotice(
-            icon: Icons.check_circle_rounded,
+            icon: Symbols.check_circle_rounded,
             title: 'Alles erledigt',
             message: 'Du hast alle Artikel abgehakt.',
           ),

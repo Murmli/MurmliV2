@@ -1,4 +1,5 @@
 import 'package:app/app/ui_kit/components/tiles/category_tile.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -41,7 +42,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
-        expect(_opacityOf(tester, find.byIcon(Icons.check_rounded)), 1);
+        expect(_opacityOf(tester, find.byIcon(Symbols.check_rounded)), 1);
         expect(_opacityOf(tester, find.byType(SvgPicture)), 0);
       },
     );
@@ -52,7 +53,7 @@ void main() {
       await pumpComponent(tester, _tile());
 
       expect(_opacityOf(tester, find.byType(SvgPicture)), 1);
-      expect(_opacityOf(tester, find.byIcon(Icons.check_rounded)), 0);
+      expect(_opacityOf(tester, find.byIcon(Symbols.check_rounded)), 0);
     });
 
     testWidgets('checked shows the check icon and hides the category icon', (
@@ -61,7 +62,7 @@ void main() {
       await pumpComponent(tester, _tile(isChecked: true));
       await tester.pumpAndSettle();
 
-      expect(_opacityOf(tester, find.byIcon(Icons.check_rounded)), 1);
+      expect(_opacityOf(tester, find.byIcon(Symbols.check_rounded)), 1);
       expect(_opacityOf(tester, find.byType(SvgPicture)), 0);
     });
 
@@ -77,7 +78,7 @@ void main() {
         allOf(greaterThan(0), lessThan(1)),
       );
       expect(
-        _opacityOf(tester, find.byIcon(Icons.check_rounded)),
+        _opacityOf(tester, find.byIcon(Symbols.check_rounded)),
         allOf(greaterThan(0), lessThan(1)),
       );
 
@@ -95,7 +96,7 @@ void main() {
       await tester.pump();
 
       expect(_opacityOf(tester, find.byType(SvgPicture)), 0);
-      expect(_opacityOf(tester, find.byIcon(Icons.check_rounded)), 1);
+      expect(_opacityOf(tester, find.byIcon(Symbols.check_rounded)), 1);
     });
 
     testWidgets('unchecking brings the category icon back', (tester) async {
@@ -104,7 +105,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(_opacityOf(tester, find.byType(SvgPicture)), 1);
-      expect(_opacityOf(tester, find.byIcon(Icons.check_rounded)), 0);
+      expect(_opacityOf(tester, find.byIcon(Symbols.check_rounded)), 0);
     });
 
     for (final size in CategoryTileSize.values) {

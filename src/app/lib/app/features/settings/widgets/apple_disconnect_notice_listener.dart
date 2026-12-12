@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../i18n/strings.g.dart';
 import '../../../core/router/app_router_provider.dart';
 import '../../../ui_kit/components/dialogs/message_dialog.dart';
+import '../../../ui_kit/foundations/app_symbols.dart';
 import '../providers/apple_disconnect_notice_provider.dart';
 
 class AppleDisconnectNoticeListener extends ConsumerWidget {
@@ -44,7 +45,7 @@ class AppleDisconnectNoticeListener extends ConsumerWidget {
     unawaited(
       showMessageDialog(
         navigatorContext,
-        icon: Icons.link_off,
+        icon: Symbols.link_off_rounded,
         title: translations.title,
         message: translations.message,
         confirmLabel: translations.confirm,

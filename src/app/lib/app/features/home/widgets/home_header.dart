@@ -7,6 +7,7 @@ import '../../../../i18n/strings.g.dart';
 import '../../../core/router/app_router.dart';
 import '../../../ui_kit/components/navigation/screen_header.dart';
 import '../../../ui_kit/components/round_icon_button.dart';
+import '../../../ui_kit/foundations/app_symbols.dart';
 
 class HomeHeader extends StatelessWidget {
   const HomeHeader({
@@ -36,7 +37,7 @@ class HomeHeader extends StatelessWidget {
     trailing:
         trailing ??
         RoundIconButton(
-          icon: Icons.settings_outlined,
+          icon: Symbols.settings_rounded,
           tooltip: context.t.home.settingsTooltip,
           onPressed: () =>
               unawaited(context.router.push(const SettingsRoute())),

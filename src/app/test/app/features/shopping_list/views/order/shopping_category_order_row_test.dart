@@ -1,5 +1,6 @@
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
 import 'package:app/app/features/shopping_list/views/order/shopping_category_order_row.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -28,8 +29,8 @@ IconButton _button(WidgetTester tester, String tooltip) => tester
     .widget<IconButton>(find.widgetWithIcon(IconButton, _iconOf(tooltip)));
 
 IconData _iconOf(String tooltip) => tooltip.endsWith('oben')
-    ? Icons.keyboard_arrow_up
-    : Icons.keyboard_arrow_down;
+    ? Symbols.keyboard_arrow_up_rounded
+    : Symbols.keyboard_arrow_down_rounded;
 
 void main() {
   group('ShoppingCategoryOrderRow', () {
@@ -55,7 +56,7 @@ void main() {
       );
 
       expect(_button(tester, 'Verschiedenes nach unten').onPressed, isNull);
-      await tester.tap(find.byIcon(Icons.keyboard_arrow_up));
+      await tester.tap(find.byIcon(Symbols.keyboard_arrow_up_rounded));
 
       expect(movedUp, 1);
     });
@@ -82,7 +83,7 @@ void main() {
       await _pumpRow(tester, onMoveDown: () {});
 
       final exclusion = find.ancestor(
-        of: find.byIcon(Icons.drag_indicator),
+        of: find.byIcon(Symbols.drag_indicator_rounded),
         matching: find.byType(ExcludeSemantics),
       );
       expect(
@@ -105,7 +106,7 @@ void main() {
       );
 
       expect(find.text('Pasta, Reis & Getreide'), findsOneWidget);
-      expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
+      expect(find.byIcon(Symbols.keyboard_arrow_down_rounded), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });

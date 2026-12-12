@@ -1,6 +1,8 @@
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
 import 'package:app/app/features/shopping_list/views/editor/shopping_category_choice_view.dart';
 import 'package:app/app/ui_kit/components/lists/list_entry.dart';
+import 'package:app/app/ui_kit/components/tiles/category_tile.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -77,7 +79,14 @@ void main() {
           .where((entry) => entry.isSelected)
           .toList();
       expect(selectedEntries.single.title, 'Milchprodukte');
-      expect(find.byIcon(Icons.check), findsOneWidget);
+      final selectionMarks = find
+          .byIcon(Symbols.check_rounded)
+          .evaluate()
+          .where(
+            (icon) =>
+                icon.findAncestorWidgetOfExactType<CategoryTile>() == null,
+          );
+      expect(selectionMarks, hasLength(1));
     });
 
     testWidgets('reports the tapped category once', (tester) async {

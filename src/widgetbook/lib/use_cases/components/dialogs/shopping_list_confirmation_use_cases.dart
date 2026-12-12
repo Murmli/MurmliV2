@@ -3,6 +3,7 @@ import 'package:app/app/features/shopping_list/views/menus/cleanup_confirmation.
 import 'package:app/app/features/shopping_list/views/order/reset_order_confirmation.dart';
 import 'package:app/app/ui_kit/components/dialogs/confirmation_dialog.dart';
 import 'package:app/app/ui_kit/components/dialogs/dialog_frame.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:murmli_widgetbook/support/previews/dialog_preview.dart';
@@ -108,7 +109,7 @@ Widget deleteListConfirmation(BuildContext context) {
   final translations = context.t;
   final dialogTranslations = translations.shoppingList.menu.deleteListDialog;
   return _confirmation(
-    icon: Icons.delete_outline,
+    icon: Symbols.delete_rounded,
     title: deleteListConfirmationTitle(translations, sampleListName),
     message: deleteListConfirmationMessage(translations, _sampleItemCount),
     cancelLabel: dialogTranslations.cancel,
@@ -129,7 +130,7 @@ Widget deleteListConfirmation(BuildContext context) {
 Widget resetOrderConfirmation(BuildContext context) {
   final dialogTranslations = context.t.shoppingList.categoryOrder.resetDialog;
   return _confirmation(
-    icon: Icons.restart_alt,
+    icon: Symbols.restart_alt_rounded,
     tone: DialogTone.brand,
     title: dialogTranslations.title,
     message: dialogTranslations.message,

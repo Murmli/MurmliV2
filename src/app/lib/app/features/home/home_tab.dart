@@ -3,13 +3,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../i18n/strings.g.dart';
 import '../../core/router/app_router.dart';
+import '../../ui_kit/foundations/app_symbols.dart';
 
 enum HomeTab {
-  recipes(icon: Icons.restaurant_menu, route: RecipesRoute()),
-  planner(icon: Icons.calendar_today_outlined, route: PlannerRoute()),
-  chat(icon: Icons.auto_awesome, route: ChatRoute()),
-  shoppingList(icon: Icons.shopping_cart_outlined, route: ShoppingListRoute()),
-  calories(icon: Icons.local_fire_department_outlined, route: CaloriesRoute());
+  recipes(icon: Symbols.restaurant_menu_rounded, route: RecipesRoute()),
+  planner(icon: Symbols.calendar_today_rounded, route: PlannerRoute()),
+  chat(icon: Symbols.auto_awesome_rounded, route: ChatRoute()),
+  shoppingList(icon: Symbols.shopping_cart_rounded, route: ShoppingListRoute()),
+  calories(icon: Symbols.local_fire_department_rounded, route: CaloriesRoute());
 
   const HomeTab({required this.icon, required this.route});
 

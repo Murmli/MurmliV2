@@ -10,6 +10,7 @@ import 'package:app/app/features/shopping_list/shopping_category_order_page.dart
 import 'package:app/app/features/shopping_list/views/lists/shopping_list_switcher_view.dart';
 import 'package:app/app/features/shopping_list/views/order/shopping_category_order_row.dart';
 import 'package:app/app/ui_kit/components/dialogs/text_input_dialog.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -212,7 +213,7 @@ void main() {
           tester.getCenter(
             find.descendant(
               of: dairyRow,
-              matching: find.byIcon(Icons.drag_indicator),
+              matching: find.byIcon(Symbols.drag_indicator_rounded),
             ),
           ),
         );

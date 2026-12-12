@@ -1,4 +1,5 @@
 import 'package:app/app/ui_kit/components/status_message.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:murmli_widgetbook/support/icon_choices.dart';
@@ -10,7 +11,7 @@ Widget defaultStatusMessage(BuildContext context) => StatusMessage(
   icon: context.knobs.object.dropdown<IconData>(
     label: 'Icon',
     options: iconChoices.values.toList(),
-    initialOption: Icons.shopping_cart,
+    initialOption: Symbols.shopping_cart_rounded,
     labelBuilder: iconChoiceLabel,
   ),
   title: context.knobs.string(
@@ -26,7 +27,7 @@ Widget defaultStatusMessage(BuildContext context) => StatusMessage(
   path: '[Components]',
 )
 Widget withoutHintStatusMessage(BuildContext context) => StatusMessage(
-  icon: Icons.shopping_cart,
+  icon: Symbols.shopping_cart_rounded,
   title: context.t.home.tabs.shoppingList.title,
 );
 
@@ -36,7 +37,7 @@ Widget withoutHintStatusMessage(BuildContext context) => StatusMessage(
   path: '[Components]',
 )
 Widget withActionStatusMessage(BuildContext context) => StatusMessage(
-  icon: Icons.shopping_cart,
+  icon: Symbols.shopping_cart_rounded,
   title: context.t.home.tabs.shoppingList.title,
   hint: context.t.home.comingSoon,
   actionLabel: context.t.onboarding.emailSignIn.submit,

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../i18n/strings.g.dart';
 import '../../../../ui_kit/components/dialogs/confirmation_dialog.dart';
 import '../../../../ui_kit/components/dialogs/dialog_frame.dart';
+import '../../../../ui_kit/foundations/app_symbols.dart';
 import '../../models/screen/cleanup_preview.dart';
 import '../../models/screen/cleanup_scope.dart';
 import '../lists/shopping_list_name.dart';
@@ -61,8 +62,8 @@ String cleanupConfirmationAction(
 }
 
 IconData cleanupConfirmationIcon(CleanupScope scope) => switch (scope) {
-  CleanupScope.checkedOnly => Icons.checklist_rtl,
-  CleanupScope.all => Icons.delete_sweep_outlined,
+  CleanupScope.checkedOnly => Symbols.checklist_rtl_rounded,
+  CleanupScope.all => Symbols.delete_sweep_rounded,
 };
 
 String deleteListConfirmationTitle(
@@ -117,7 +118,7 @@ Future<bool> showDeleteListConfirmation(
   final dialogTranslations = translations.shoppingList.menu.deleteListDialog;
   return showConfirmationDialog(
     context,
-    icon: Icons.delete_outline,
+    icon: Symbols.delete_rounded,
     tone: DialogTone.destructive,
     title: deleteListConfirmationTitle(translations, listName),
     message: deleteListConfirmationMessage(translations, itemCount),

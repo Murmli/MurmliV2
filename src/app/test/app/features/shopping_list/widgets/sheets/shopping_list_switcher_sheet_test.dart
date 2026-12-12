@@ -7,6 +7,7 @@ import 'package:app/app/features/shopping_list/providers/lists/opened_shopping_l
 import 'package:app/app/features/shopping_list/providers/lists/shopping_list_repository_provider.dart';
 import 'package:app/app/features/shopping_list/views/lists/shopping_list_switcher_view.dart';
 import 'package:app/app/ui_kit/components/dialogs/text_input_dialog.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -192,7 +193,7 @@ void main() {
         expect(find.byType(ShoppingListSwitcherView), findsOneWidget);
         expect(find.text(shoppingList.lists.newList), findsOneWidget);
         expect(
-          inSwitcher(find.byIcon(Icons.shopping_cart_outlined)),
+          inSwitcher(find.byIcon(Symbols.shopping_cart_rounded)),
           findsNothing,
         );
       },

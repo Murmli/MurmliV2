@@ -4,6 +4,7 @@ import '../../../../../i18n/strings.g.dart';
 import '../../../../ui_kit/components/inputs/field_label.dart';
 import '../../../../ui_kit/components/inputs/selectable_chip.dart';
 import '../../../../ui_kit/foundations/app_spacing.dart';
+import '../../../../ui_kit/foundations/app_symbols.dart';
 import '../../models/items/measurement_unit.dart';
 import '../items/measurement_unit_text.dart';
 
@@ -58,7 +59,7 @@ class ShoppingUnitChips extends StatelessWidget {
             builder: (context, controller, _) => SelectableChip(
               label: translations.shoppingList.editor.moreUnits,
               isSelected: false,
-              trailingIcon: Icons.expand_more,
+              trailingIcon: Symbols.expand_more_rounded,
               onTap: () =>
                   controller.isOpen ? controller.close() : controller.open(),
             ),

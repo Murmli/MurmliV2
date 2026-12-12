@@ -4,6 +4,7 @@ import 'package:app/app/ui_kit/components/navigation/scroll_away_header.dart';
 import 'package:app/app/ui_kit/components/round_icon_button.dart';
 import 'package:app/app/ui_kit/foundations/app_colors.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:murmli_widgetbook/support/numbered_row.dart';
@@ -23,7 +24,7 @@ Widget defaultScrollAwayHeader(BuildContext context) => CustomScrollView(
         title: context.t.home.tabs.shoppingList.title,
         subtitle: context.t.home.comingSoon,
         trailing: RoundIconButton(
-          icon: Icons.more_horiz,
+          icon: Symbols.more_horiz_rounded,
           tooltip: context.t.shoppingList.menu.tooltip,
           onPressed: () {},
         ),

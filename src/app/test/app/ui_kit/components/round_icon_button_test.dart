@@ -1,5 +1,6 @@
 import 'package:app/app/ui_kit/components/round_icon_button.dart';
 import 'package:app/app/ui_kit/foundations/app_colors.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -34,7 +35,7 @@ void main() {
         await pumpComponent(
           tester,
           RoundIconButton(
-            icon: Icons.settings,
+            icon: Symbols.settings_rounded,
             tooltip: 'Settings',
             variant: variant,
             onPressed: () {},
@@ -50,7 +51,7 @@ void main() {
         await pumpComponent(
           tester,
           RoundIconButton(
-            icon: Icons.settings,
+            icon: Symbols.settings_rounded,
             tooltip: 'Settings',
             variant: variant,
           ),
@@ -75,7 +76,7 @@ void main() {
       await pumpComponent(
         tester,
         RoundIconButton(
-          icon: Icons.settings,
+          icon: Symbols.settings_rounded,
           tooltip: 'Settings',
           onPressed: () {},
         ),
@@ -94,7 +95,7 @@ void main() {
         tester,
         Center(
           child: RoundIconButton(
-            icon: Icons.settings,
+            icon: Symbols.settings_rounded,
             tooltip: 'Settings',
             variant: RoundIconButtonVariant.plain,
             onPressed: () => pressCount++,
@@ -117,11 +118,15 @@ void main() {
     ) async {
       await pumpComponent(
         tester,
-        const RoundIconButton(icon: Icons.arrow_upward, tooltip: 'Nach oben'),
+        const RoundIconButton(
+          icon: Symbols.arrow_upward_rounded,
+          tooltip: 'Nach oben',
+        ),
       );
 
       expect(
-        IconTheme.of(tester.element(find.byIcon(Icons.arrow_upward))).color,
+        IconTheme.of(tester.element(find.byIcon(Symbols.arrow_upward_rounded)))
+            .color,
         AppColors.light.inkTertiary,
       );
     });

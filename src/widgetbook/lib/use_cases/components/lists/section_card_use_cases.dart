@@ -1,6 +1,7 @@
 import 'package:app/app/ui_kit/components/lists/list_entry.dart';
 import 'package:app/app/ui_kit/components/lists/section_card.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
@@ -18,18 +19,18 @@ Widget defaultSectionCard(BuildContext context) {
       title: translations.section,
       children: [
         ListEntry(
-          icon: Icons.brightness_auto_outlined,
+          icon: Symbols.brightness_auto_rounded,
           title: translations.system,
           onTap: () {},
         ),
         ListEntry(
-          icon: Icons.light_mode_outlined,
+          icon: Symbols.light_mode_rounded,
           title: translations.light,
           isSelected: true,
           onTap: () {},
         ),
         ListEntry(
-          icon: Icons.dark_mode_outlined,
+          icon: Symbols.dark_mode_rounded,
           title: translations.dark,
           onTap: () {},
         ),

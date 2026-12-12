@@ -4,6 +4,7 @@ import 'package:app/app/ui_kit/components/dialogs/confirmation_dialog.dart';
 import 'package:app/app/ui_kit/components/dialogs/text_input_dialog.dart';
 import 'package:app/app/ui_kit/components/sheets/bottom_sheet_frame.dart';
 import 'package:app/app/ui_kit/components/sheets/overlay_route_settings.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -110,7 +111,7 @@ void main() {
       unawaited(
         showConfirmationDialog(
           sheetContext,
-          icon: Icons.delete,
+          icon: Symbols.delete_rounded,
           title: 'Title',
           message: 'Message',
           cancelLabel: 'Cancel',
@@ -176,7 +177,7 @@ void main() {
       await _pumpHome(tester, observed);
       final result = showConfirmationDialog(
         _homeContext(tester),
-        icon: Icons.delete,
+        icon: Symbols.delete_rounded,
         title: 'Title',
         message: 'Message',
         cancelLabel: 'Cancel',
@@ -213,7 +214,7 @@ void main() {
       await _pumpHome(tester);
       final result = showConfirmationDialog(
         _homeContext(tester),
-        icon: Icons.delete,
+        icon: Symbols.delete_rounded,
         title: 'Title',
         message: 'Message',
         cancelLabel: 'Cancel',

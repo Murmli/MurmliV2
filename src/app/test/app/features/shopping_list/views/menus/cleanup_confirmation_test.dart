@@ -5,6 +5,7 @@ import 'package:app/app/features/shopping_list/models/screen/cleanup_scope.dart'
 import 'package:app/app/features/shopping_list/views/menus/cleanup_confirmation.dart';
 import 'package:app/app/ui_kit/components/dialogs/confirmation_dialog.dart';
 import 'package:app/app/ui_kit/components/dialogs/dialog_frame.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:app/app/ui_kit/foundations/app_theme.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -200,11 +201,11 @@ void main() {
     test('uses the checklist for checked items and the sweep for the list', () {
       expect(
         cleanupConfirmationIcon(CleanupScope.checkedOnly),
-        Icons.checklist_rtl,
+        Symbols.checklist_rtl_rounded,
       );
       expect(
         cleanupConfirmationIcon(CleanupScope.all),
-        Icons.delete_sweep_outlined,
+        Symbols.delete_sweep_rounded,
       );
     });
   });

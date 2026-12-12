@@ -1,5 +1,6 @@
 import 'package:app/app/ui_kit/components/lists/switch_entry.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:murmli_widgetbook/support/foundation_page.dart';
@@ -96,7 +97,7 @@ class _SwitchEntryCellState extends State<_SwitchEntryCell> {
   Widget build(BuildContext context) => Material(
     type: MaterialType.transparency,
     child: SwitchEntry(
-      icon: Icons.bug_report_outlined,
+      icon: Symbols.bug_report_rounded,
       title: widget.title,
       subtitle: widget.subtitle,
       value: _value,

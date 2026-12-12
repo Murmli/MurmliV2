@@ -7,6 +7,7 @@ import 'package:app/app/ui_kit/components/round_icon_button.dart';
 import 'package:app/app/ui_kit/components/tiles/category_tile.dart';
 import 'package:app/app/ui_kit/foundations/app_motion.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:murmli_widgetbook/support/foundation_page.dart';
@@ -39,7 +40,7 @@ Widget defaultListEntry(BuildContext context) => Center(
         icon: context.knobs.object.dropdown<IconData>(
           label: 'Icon',
           options: iconChoices.values.toList(),
-          initialOption: Icons.settings,
+          initialOption: Symbols.settings_rounded,
           labelBuilder: iconChoiceLabel,
         ),
         title: context.knobs.string(
@@ -93,7 +94,7 @@ List<Widget> _stateCells(BuildContext context, ListEntryVariant variant) {
       label: 'Tappable',
       child: ListEntry(
         variant: variant,
-        icon: Icons.translate,
+        icon: Symbols.translate_rounded,
         title: translations.language.german,
         onTap: () {},
       ),
@@ -102,7 +103,7 @@ List<Widget> _stateCells(BuildContext context, ListEntryVariant variant) {
       label: 'Selected',
       child: ListEntry(
         variant: variant,
-        icon: Icons.translate,
+        icon: Symbols.translate_rounded,
         title: translations.language.english,
         isSelected: true,
         onTap: () {},
@@ -112,11 +113,11 @@ List<Widget> _stateCells(BuildContext context, ListEntryVariant variant) {
       label: 'Selected with trailing button',
       child: ListEntry(
         variant: variant,
-        icon: Icons.list_alt,
+        icon: Symbols.list_alt_rounded,
         title: sampleListName,
         isSelected: true,
         trailing: RoundIconButton(
-          icon: Icons.edit_outlined,
+          icon: Symbols.edit_rounded,
           tooltip: context.t.shoppingList.lists.renameList(
             name: sampleListName,
           ),
@@ -144,7 +145,7 @@ List<Widget> _stateCells(BuildContext context, ListEntryVariant variant) {
       label: 'Static with trailing',
       child: ListEntry(
         variant: variant,
-        icon: Icons.info_outline,
+        icon: Symbols.info_rounded,
         title: translations.about.version,
         trailing: Text(translations.about.versionUnavailable),
       ),
@@ -153,7 +154,7 @@ List<Widget> _stateCells(BuildContext context, ListEntryVariant variant) {
       label: 'With subtitle',
       child: ListEntry(
         variant: variant,
-        icon: Icons.privacy_tip_outlined,
+        icon: Symbols.privacy_tip_rounded,
         title: translations.crashReporting.send,
         subtitle: translations.crashReporting.description,
         onTap: () {},
@@ -163,7 +164,7 @@ List<Widget> _stateCells(BuildContext context, ListEntryVariant variant) {
       label: 'With count badge',
       child: ListEntry(
         variant: variant,
-        icon: Icons.description_outlined,
+        icon: Symbols.description_rounded,
         title: translations.about.licenses,
         trailing: const CountBadge(count: 3),
         semanticsValue: '3',
@@ -174,7 +175,7 @@ List<Widget> _stateCells(BuildContext context, ListEntryVariant variant) {
       label: 'With hint',
       child: ListEntry(
         variant: variant,
-        icon: Icons.description_outlined,
+        icon: Symbols.description_rounded,
         title: translations.about.licenses,
         trailing: Text(context.t.home.comingSoon),
       ),
@@ -183,7 +184,7 @@ List<Widget> _stateCells(BuildContext context, ListEntryVariant variant) {
       label: 'Disabled',
       child: ListEntry(
         variant: variant,
-        icon: Icons.logout,
+        icon: Symbols.logout_rounded,
         title: translations.account.signOut,
         isEnabled: false,
         onTap: () {},
@@ -193,7 +194,7 @@ List<Widget> _stateCells(BuildContext context, ListEntryVariant variant) {
       label: 'Destructive',
       child: ListEntry(
         variant: variant,
-        icon: Icons.delete_outline,
+        icon: Symbols.delete_rounded,
         title: translations.account.deleteAccount,
         isDestructive: true,
         onTap: () {},
@@ -235,13 +236,13 @@ class _ExpandableEntryState extends State<_ExpandableEntry> {
   @override
   Widget build(BuildContext context) => ListEntry(
     variant: widget.variant,
-    icon: Icons.check_circle_outline,
+    icon: Symbols.check_circle_rounded,
     title: context.t.settings.about.licenses,
     isExpanded: _isExpanded,
     trailing: AnimatedRotation(
       turns: _isExpanded ? 0.5 : 0,
       duration: AppMotion.short(context),
-      child: const Icon(Icons.expand_more),
+      child: const Icon(Symbols.expand_more_rounded),
     ),
     onTap: () => setState(() => _isExpanded = !_isExpanded),
   );

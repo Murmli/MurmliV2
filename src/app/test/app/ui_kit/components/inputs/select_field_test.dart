@@ -1,4 +1,5 @@
 import 'package:app/app/ui_kit/components/inputs/select_field.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -28,7 +29,7 @@ void main() {
       var taps = 0;
       await _pumpField(tester, () => taps++);
 
-      await tester.tap(find.byIcon(Icons.expand_more));
+      await tester.tap(find.byIcon(Symbols.expand_more_rounded));
 
       expect(taps, 1);
     });

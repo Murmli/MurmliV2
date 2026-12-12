@@ -10,6 +10,7 @@ import '../../../ui_kit/components/dialogs/message_dialog.dart';
 import '../../../ui_kit/components/dialogs/slide_to_confirm_dialog.dart';
 import '../../../ui_kit/components/lists/list_entry.dart';
 import '../../../ui_kit/components/lists/section_card.dart';
+import '../../../ui_kit/foundations/app_symbols.dart';
 import '../providers/account_actions_provider.dart';
 import 'settings_progress_indicator.dart';
 
@@ -24,7 +25,7 @@ class AccountSection extends ConsumerWidget {
       title: translations.section,
       children: [
         ListEntry(
-          icon: Icons.logout,
+          icon: Symbols.logout_rounded,
           title: translations.signOut,
           trailing: runningAction == AccountAction.signOut
               ? const SettingsProgressIndicator()
@@ -34,7 +35,7 @@ class AccountSection extends ConsumerWidget {
               : () => unawaited(_signOut(context, ref)),
         ),
         ListEntry(
-          icon: Icons.delete_outline,
+          icon: Symbols.delete_rounded,
           title: translations.deleteAccount,
           trailing: runningAction == AccountAction.deletion
               ? const SettingsProgressIndicator()
@@ -56,7 +57,7 @@ class AccountSection extends ConsumerWidget {
     final offlineTranslations = context.t.settings.account.signOutOfflineDialog;
     final isConfirmed = await showConfirmationDialog(
       context,
-      icon: Icons.logout,
+      icon: Symbols.logout_rounded,
       title: offlineTranslations.title,
       message: offlineTranslations.message,
       cancelLabel: offlineTranslations.cancel,
@@ -72,7 +73,7 @@ class AccountSection extends ConsumerWidget {
     final failedTranslations = context.t.settings.account.signOutFailedDialog;
     await showMessageDialog(
       context,
-      icon: Icons.error_outline,
+      icon: Symbols.error_rounded,
       title: failedTranslations.title,
       message: failedTranslations.message,
       confirmLabel: failedTranslations.confirm,
@@ -84,7 +85,7 @@ class AccountSection extends ConsumerWidget {
     final translations = context.t.settings.account.deleteDialog;
     final isConfirmed = await showSlideToConfirmDialog(
       context,
-      icon: Icons.delete_outline,
+      icon: Symbols.delete_rounded,
       title: translations.title,
       message: translations.message,
       cancelLabel: translations.cancel,

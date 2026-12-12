@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../foundations/app_haptics.dart';
 import '../../foundations/app_spacing.dart';
+import '../../foundations/app_symbols.dart';
 
 class SwipeToDelete extends StatelessWidget {
   const SwipeToDelete({required this.child, required this.onDelete, super.key});
@@ -32,7 +33,7 @@ class SwipeToDelete extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsetsDirectional.only(end: AppSpacing.space16),
             child: Icon(
-              Icons.delete_outline,
+              Symbols.delete_rounded,
               color: colorScheme.onErrorContainer,
             ),
           ),

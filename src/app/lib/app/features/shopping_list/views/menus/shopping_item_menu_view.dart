@@ -6,6 +6,7 @@ import '../../../../ui_kit/components/sheets/bottom_sheet_frame.dart';
 import '../../../../ui_kit/components/tiles/category_tile.dart';
 import '../../../../ui_kit/foundations/app_colors.dart';
 import '../../../../ui_kit/foundations/app_spacing.dart';
+import '../../../../ui_kit/foundations/app_symbols.dart';
 import '../../../../ui_kit/foundations/app_typography.dart';
 import '../../models/items/shopping_item.dart';
 import '../categories/market_category_appearance.dart';
@@ -36,13 +37,13 @@ class ShoppingItemMenuView extends StatelessWidget {
           const Divider(),
           ListEntry(
             variant: ListEntryVariant.menu,
-            icon: Icons.edit_outlined,
+            icon: Symbols.edit_rounded,
             title: itemTranslations.edit,
             onTap: onEdit,
           ),
           ListEntry(
             variant: ListEntryVariant.menu,
-            icon: Icons.swap_horiz,
+            icon: Symbols.swap_horiz_rounded,
             title: itemTranslations.alternative,
             isEnabled: false,
             trailing: const _ComingSoonBadge(),
@@ -51,7 +52,7 @@ class ShoppingItemMenuView extends StatelessWidget {
           if (recipeLink != null)
             ListEntry(
               variant: ListEntryVariant.menu,
-              icon: Icons.menu_book_outlined,
+              icon: Symbols.menu_book_rounded,
               title: itemTranslations.showRecipe,
               subtitle: recipeLink.recipeName,
               isEnabled: false,
@@ -60,7 +61,7 @@ class ShoppingItemMenuView extends StatelessWidget {
             ),
           ListEntry(
             variant: ListEntryVariant.menu,
-            icon: Icons.delete_outline,
+            icon: Symbols.delete_rounded,
             title: itemTranslations.delete,
             isDestructive: true,
             onTap: onDelete,

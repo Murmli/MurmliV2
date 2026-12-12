@@ -6,6 +6,7 @@ import '../../../../ui_kit/components/lists/list_entry.dart';
 import '../../../../ui_kit/components/lists/section_label.dart';
 import '../../../../ui_kit/components/sheets/bottom_sheet_frame.dart';
 import '../../../../ui_kit/foundations/app_spacing.dart';
+import '../../../../ui_kit/foundations/app_symbols.dart';
 import '../lists/shopping_list_name.dart';
 
 class ShoppingListMenuView extends StatelessWidget {
@@ -46,13 +47,13 @@ class ShoppingListMenuView extends StatelessWidget {
         children: [
           SectionLabel(text: menuTranslations.sectionCleanup),
           _CleanupEntry(
-            icon: Icons.checklist_rtl,
+            icon: Symbols.checklist_rtl_rounded,
             title: menuTranslations.deleteChecked,
             count: checkedItemCount,
             onTap: onRemoveChecked,
           ),
           _CleanupEntry(
-            icon: Icons.delete_sweep_outlined,
+            icon: Symbols.delete_sweep_rounded,
             title: menuTranslations.deleteAll,
             count: totalItemCount,
             onTap: onClearList,
@@ -60,20 +61,20 @@ class ShoppingListMenuView extends StatelessWidget {
           SectionLabel(text: menuTranslations.sectionList, hasDivider: true),
           ListEntry(
             variant: ListEntryVariant.menu,
-            icon: Icons.swap_vert,
+            icon: Symbols.swap_vert_rounded,
             title: menuTranslations.sortCategories,
             onTap: onSortCategories,
           ),
           ListEntry(
             variant: ListEntryVariant.menu,
-            icon: Icons.edit_outlined,
+            icon: Symbols.edit_rounded,
             title: menuTranslations.rename,
             onTap: onRename,
           ),
           if (onDeleteList != null)
             ListEntry(
               variant: ListEntryVariant.menu,
-              icon: Icons.delete_outline,
+              icon: Symbols.delete_rounded,
               title: menuTranslations.deleteList,
               isDestructive: true,
               onTap: onDeleteList,
@@ -84,7 +85,7 @@ class ShoppingListMenuView extends StatelessWidget {
           ),
           ListEntry(
             variant: ListEntryVariant.menu,
-            icon: Icons.settings_outlined,
+            icon: Symbols.settings_rounded,
             title: translations.settings.title,
             onTap: onOpenSettings,
           ),

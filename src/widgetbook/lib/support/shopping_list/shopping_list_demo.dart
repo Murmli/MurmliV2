@@ -11,6 +11,7 @@ import 'package:app/app/features/shopping_list/views/lists/shopping_list_name.da
 import 'package:app/app/features/shopping_list/views/screen/shopping_list_screen_view.dart';
 import 'package:app/app/ui_kit/components/navigation/screen_header.dart';
 import 'package:app/app/ui_kit/components/round_icon_button.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -40,7 +41,7 @@ Widget sampleShoppingListHeader(
         ? translations.shoppingList.lists.switchHint
         : null,
     trailing: RoundIconButton(
-      icon: Icons.more_horiz,
+      icon: Symbols.more_horiz_rounded,
       tooltip: translations.shoppingList.menu.tooltip,
       onPressed: () {},
     ),

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../foundations/app_colors.dart';
 import '../../foundations/app_spacing.dart';
+import '../../foundations/app_symbols.dart';
 import '../../foundations/themes/lists/menu_list_tile_theme.dart';
 import '../icon_tile.dart';
 
@@ -77,7 +78,7 @@ class ListEntry extends StatelessWidget {
     final icon = this.icon;
     final trailing = this.trailing;
     final check = Icon(
-      Icons.check,
+      Symbols.check_rounded,
       size: variant.checkIconSize,
       color: colors.primaryText,
     );

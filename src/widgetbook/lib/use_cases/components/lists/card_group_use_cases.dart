@@ -1,6 +1,7 @@
 import 'package:app/app/ui_kit/components/lists/card_group.dart';
 import 'package:app/app/ui_kit/components/lists/list_entry.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
@@ -17,18 +18,18 @@ Widget standardCardGroup(BuildContext context) {
     child: CardGroup(
       children: [
         ListEntry(
-          icon: Icons.smartphone_outlined,
+          icon: Symbols.smartphone_rounded,
           title: translations.system,
           isSelected: true,
           onTap: () {},
         ),
         ListEntry(
-          icon: Icons.translate,
+          icon: Symbols.translate_rounded,
           title: translations.german,
           onTap: () {},
         ),
         ListEntry(
-          icon: Icons.translate,
+          icon: Symbols.translate_rounded,
           title: translations.english,
           onTap: () {},
         ),
@@ -50,22 +51,22 @@ Widget featureCardGroup(BuildContext context) {
       variant: CardGroupVariant.feature,
       children: [
         ListEntry(
-          icon: Icons.auto_awesome,
+          icon: Symbols.auto_awesome_rounded,
           title: features.assistant.title,
           subtitle: features.assistant.subtitle,
         ),
         ListEntry(
-          icon: Icons.local_fire_department_outlined,
+          icon: Symbols.local_fire_department_rounded,
           title: features.calories.title,
           subtitle: features.calories.subtitle,
         ),
         ListEntry(
-          icon: Icons.shopping_cart_outlined,
+          icon: Symbols.shopping_cart_rounded,
           title: features.shopping.title,
           subtitle: features.shopping.subtitle,
         ),
         ListEntry(
-          icon: Icons.calendar_today_outlined,
+          icon: Symbols.calendar_today_rounded,
           title: features.planning.title,
           subtitle: features.planning.subtitle,
         ),

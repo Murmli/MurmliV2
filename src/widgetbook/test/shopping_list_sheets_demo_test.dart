@@ -1,6 +1,7 @@
 import 'package:app/app/features/shopping_list/models/lists/vanished_shopping_list.dart';
 import 'package:app/app/features/shopping_list/views/lists/shopping_list_switcher_view.dart';
 import 'package:app/app/ui_kit/components/notices/inline_notice.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:app/app/ui_kit/foundations/app_theme.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -112,7 +113,7 @@ void main() {
             of: find.text('Wocheneinkauf'),
             matching: find.byType(ListTile),
           ),
-          matching: find.byIcon(Icons.check),
+          matching: find.byIcon(Symbols.check_rounded),
         ),
         findsOneWidget,
       );

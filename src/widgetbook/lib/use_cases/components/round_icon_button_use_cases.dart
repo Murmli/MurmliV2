@@ -2,6 +2,7 @@ import 'package:app/app/features/shopping_list/models/categories/market_category
 import 'package:app/app/features/shopping_list/views/categories/market_category_label.dart';
 import 'package:app/app/ui_kit/components/round_icon_button.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:murmli_widgetbook/support/icon_choices.dart';
@@ -12,7 +13,7 @@ import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 IconData _iconKnob(BuildContext context) => context.knobs.object.dropdown(
   label: 'Icon',
   options: iconChoices.values.toList(),
-  initialOption: Icons.settings,
+  initialOption: Symbols.settings_rounded,
   labelBuilder: iconChoiceLabel,
 );
 
@@ -54,7 +55,7 @@ Widget variantsRoundIconButton(BuildContext context) => Center(
           StateCell(
             label: variant.name,
             child: RoundIconButton(
-              icon: Icons.settings,
+              icon: Symbols.settings_rounded,
               tooltip: context.t.home.settingsTooltip,
               onPressed: () {},
               variant: variant,
@@ -81,7 +82,7 @@ Widget disabledRoundIconButton(BuildContext context) => Center(
           StateCell(
             label: variant.name,
             child: RoundIconButton(
-              icon: Icons.arrow_upward,
+              icon: Symbols.arrow_upward_rounded,
               tooltip: context.t.shoppingList.categoryOrder.moveUp(
                 name: marketCategoryLabel(context.t, MarketCategory.vegetables),
               ),

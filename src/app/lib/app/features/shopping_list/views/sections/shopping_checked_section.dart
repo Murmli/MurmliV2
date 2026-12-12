@@ -8,6 +8,7 @@ import '../../../../ui_kit/components/sections/sticky_section.dart';
 import '../../../../ui_kit/foundations/app_colors.dart';
 import '../../../../ui_kit/foundations/app_motion.dart';
 import '../../../../ui_kit/foundations/app_spacing.dart';
+import '../../../../ui_kit/foundations/app_symbols.dart';
 import '../../../../ui_kit/foundations/themes/buttons/inline_text_button_theme.dart';
 import '../../models/items/shopping_item.dart';
 import 'shopping_section_rows.dart';
@@ -119,7 +120,7 @@ class _Header extends StatelessWidget {
                           turns: isExpanded ? 0 : collapsedTurns,
                           duration: AppMotion.medium(context),
                           child: Icon(
-                            Icons.expand_more,
+                            Symbols.expand_more_rounded,
                             size: _chevronSize,
                             color: colors.inkSecondary,
                           ),

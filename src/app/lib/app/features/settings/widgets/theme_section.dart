@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../i18n/strings.g.dart';
 import '../../../ui_kit/components/lists/list_entry.dart';
 import '../../../ui_kit/components/lists/section_card.dart';
+import '../../../ui_kit/foundations/app_symbols.dart';
 import '../providers/theme_mode_provider.dart';
 
 class ThemeSection extends ConsumerWidget {
@@ -21,9 +22,9 @@ class ThemeSection extends ConsumerWidget {
         for (final themeMode in ThemeMode.values)
           ListEntry(
             icon: switch (themeMode) {
-              ThemeMode.system => Icons.brightness_auto_outlined,
-              ThemeMode.light => Icons.light_mode_outlined,
-              ThemeMode.dark => Icons.dark_mode_outlined,
+              ThemeMode.system => Symbols.brightness_auto_rounded,
+              ThemeMode.light => Symbols.light_mode_rounded,
+              ThemeMode.dark => Symbols.dark_mode_rounded,
             },
             title: switch (themeMode) {
               ThemeMode.system => translations.system,

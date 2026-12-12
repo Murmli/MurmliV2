@@ -1,4 +1,5 @@
 import 'package:app/app/ui_kit/components/dialogs/message_dialog.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:widgetbook/widgetbook.dart';
@@ -14,7 +15,7 @@ const _exampleTraceId = '4bf92f3577b34da6a3ce929d0e0e4736';
 Widget defaultMessageDialog(BuildContext context) {
   final dialog = context.t.settings.account.signOutFailedDialog;
   return MessageDialog(
-    icon: Icons.error_outline,
+    icon: Symbols.error_rounded,
     title: dialog.title,
     message: dialog.message,
     confirmLabel: dialog.confirm,
@@ -30,7 +31,7 @@ Widget defaultMessageDialog(BuildContext context) {
 Widget longTextMessageDialog(BuildContext context) {
   final dialog = context.t.settings.account.appleDisconnectDialog;
   return MessageDialog(
-    icon: Icons.link_off,
+    icon: Symbols.link_off_rounded,
     title: dialog.title,
     message: context.knobs.string(
       label: 'Message',
@@ -49,7 +50,7 @@ Widget longTextMessageDialog(BuildContext context) {
 Widget withContentMessageDialog(BuildContext context) {
   final dialog = context.t.apiError;
   return MessageDialog(
-    icon: Icons.error_outline,
+    icon: Symbols.error_rounded,
     title: dialog.title,
     message: dialog.message,
     confirmLabel: dialog.close,

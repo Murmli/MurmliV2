@@ -1,5 +1,6 @@
 import 'package:app/app/ui_kit/components/icon_tile.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:murmli_widgetbook/support/icon_choices.dart';
 import 'package:murmli_widgetbook/support/state_cell.dart';
@@ -14,7 +15,7 @@ Widget defaultIconTile(BuildContext context) => Center(
       icon: context.knobs.object.dropdown<IconData>(
         label: 'Icon',
         options: iconChoices.values.toList(),
-        initialOption: Icons.settings,
+        initialOption: Symbols.settings_rounded,
         labelBuilder: iconChoiceLabel,
       ),
       tone: context.knobs.object.dropdown<IconTileTone>(
@@ -48,7 +49,11 @@ Widget tonesAndSizesIconTile(BuildContext context) => SingleChildScrollView(
         for (final tone in IconTileTone.values)
           StateCell(
             label: '${size.name}, ${tone.name}',
-            child: IconTile(icon: Icons.settings, tone: tone, size: size),
+            child: IconTile(
+              icon: Symbols.settings_rounded,
+              tone: tone,
+              size: size,
+            ),
           ),
     ],
   ),

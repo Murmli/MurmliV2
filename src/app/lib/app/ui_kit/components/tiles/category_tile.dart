@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../foundations/app_colors.dart';
 import '../../foundations/app_motion.dart';
 import '../../foundations/app_spacing.dart';
+import '../../foundations/app_symbols.dart';
 
 enum CategoryTileFamily {
   green,
@@ -118,7 +119,7 @@ class CategoryTile extends StatelessWidget {
               opacity: isChecked ? 1 : 0,
               duration: duration,
               child: Icon(
-                Icons.check_rounded,
+                Symbols.check_rounded,
                 size: size.iconSize,
                 color: colors.surface,
               ),

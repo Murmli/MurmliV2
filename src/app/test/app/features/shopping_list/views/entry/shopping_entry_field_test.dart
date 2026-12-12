@@ -2,6 +2,7 @@ import 'package:app/app/features/shopping_list/models/items/pending_shopping_ent
 import 'package:app/app/features/shopping_list/views/entry/shopping_entry_field.dart';
 import 'package:app/app/ui_kit/components/inputs/progress_pill.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -121,7 +122,7 @@ void main() {
 
       await tester.enterText(find.byType(TextField), 'a' * 300);
       await tester.pump();
-      await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+      await tester.tap(find.byIcon(Symbols.arrow_upward_rounded));
 
       expect(submitted, ['a' * 256]);
     });

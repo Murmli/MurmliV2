@@ -2,6 +2,7 @@ import 'package:app/app/ui_kit/components/count_badge.dart';
 import 'package:app/app/ui_kit/components/icon_tile.dart';
 import 'package:app/app/ui_kit/components/motion/reveal_transition.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:murmli_widgetbook/support/state_cell.dart';
 import 'package:widgetbook/widgetbook.dart';
@@ -10,7 +11,7 @@ import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 const _revealedRow = Row(
   mainAxisSize: MainAxisSize.min,
   children: [
-    IconTile(icon: Icons.shopping_cart),
+    IconTile(icon: Symbols.shopping_cart_rounded),
     SizedBox(width: AppSpacing.space12),
     CountBadge(count: 12),
   ],

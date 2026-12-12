@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../i18n/strings.g.dart';
 import '../../ui_kit/components/dialogs/message_dialog.dart';
+import '../../ui_kit/foundations/app_symbols.dart';
 import '../api/failed_api_request_trace_id_provider.dart';
 import '../router/app_router_provider.dart';
 
@@ -31,7 +32,7 @@ class ApiErrorDialogListener extends HookConsumerWidget {
       unawaited(
         showMessageDialog(
           navigatorContext,
-          icon: Icons.error_outline,
+          icon: Symbols.error_rounded,
           title: translations.title,
           message: translations.message,
           confirmLabel: translations.close,

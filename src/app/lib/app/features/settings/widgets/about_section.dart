@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../i18n/strings.g.dart';
 import '../../../ui_kit/components/lists/list_entry.dart';
 import '../../../ui_kit/components/lists/section_card.dart';
+import '../../../ui_kit/foundations/app_symbols.dart';
 import '../providers/app_version_provider.dart';
 import 'settings_progress_indicator.dart';
 
@@ -17,14 +18,14 @@ class AboutSection extends StatelessWidget {
       title: translations.section,
       children: [
         ListEntry(
-          icon: Icons.info_outline,
+          icon: Symbols.info_rounded,
           title: translations.version,
           trailing: const _AppVersionText(),
         ),
         ListEntry(
-          icon: Icons.description_outlined,
+          icon: Symbols.description_rounded,
           title: translations.licenses,
-          trailing: const Icon(Icons.chevron_right),
+          trailing: const Icon(Symbols.chevron_right_rounded),
           onTap: () => showLicensePage(context: context),
         ),
       ],

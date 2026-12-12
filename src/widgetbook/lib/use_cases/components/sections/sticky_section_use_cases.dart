@@ -4,6 +4,7 @@ import 'package:app/app/ui_kit/components/sections/card_sliver.dart';
 import 'package:app/app/ui_kit/components/sections/sticky_section.dart';
 import 'package:app/app/ui_kit/foundations/app_colors.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:murmli_widgetbook/support/numbered_row.dart';
 import 'package:widgetbook/widgetbook.dart';
@@ -28,13 +29,19 @@ Widget defaultStickySection(BuildContext context) {
           color: context.colors.background,
           child: const Padding(
             padding: EdgeInsetsDirectional.all(AppSpacing.screenMargin),
-            child: IconTile(icon: Icons.search, size: IconTileSize.medium),
+            child: IconTile(
+              icon: Symbols.search_rounded,
+              size: IconTileSize.medium,
+            ),
           ),
         ),
       ),
-      const _Section(icon: Icons.shopping_cart),
-      _Section(icon: Icons.local_cafe, isVisible: isSecondSectionVisible),
-      const _Section(icon: Icons.home),
+      const _Section(icon: Symbols.shopping_cart_rounded),
+      _Section(
+        icon: Symbols.local_cafe_rounded,
+        isVisible: isSecondSectionVisible,
+      ),
+      const _Section(icon: Symbols.home_rounded),
     ],
   );
 }

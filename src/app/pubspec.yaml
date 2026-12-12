@@ -58,6 +58,7 @@ dependencies:
 
   # Assets
   flutter_svg: ^2.6.0
+  material_symbols_icons: ^4.2960.0
 
   # Authentication
   sign_in_with_apple: ^8.2.0

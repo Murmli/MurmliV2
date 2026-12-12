@@ -7,6 +7,7 @@ import 'package:app/app/ui_kit/components/sheets/bottom_sheet_frame.dart';
 import 'package:app/app/ui_kit/components/tiles/category_tile.dart';
 import 'package:app/app/ui_kit/foundations/app_colors.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:app/app/ui_kit/foundations/app_typography.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
@@ -21,19 +22,19 @@ Widget _rows(BuildContext context) {
     children: [
       ListEntry(
         variant: ListEntryVariant.menu,
-        icon: Icons.edit_outlined,
+        icon: Symbols.edit_rounded,
         title: item.edit,
         onTap: () {},
       ),
       ListEntry(
         variant: ListEntryVariant.menu,
-        icon: Icons.swap_horiz,
+        icon: Symbols.swap_horiz_rounded,
         title: item.alternative,
         onTap: () {},
       ),
       ListEntry(
         variant: ListEntryVariant.menu,
-        icon: Icons.delete_outline,
+        icon: Symbols.delete_rounded,
         title: item.delete,
         isDestructive: true,
         onTap: () {},
@@ -153,7 +154,7 @@ Widget longContentBottomSheetFrame(BuildContext context) => SheetPreview(
         for (var index = 0; index < 30; index++)
           ListEntry(
             variant: ListEntryVariant.menu,
-            icon: Icons.label_outline,
+            icon: Symbols.label_rounded,
             title: marketCategoryLabel(
               context.t,
               MarketCategory.values[index % MarketCategory.values.length],

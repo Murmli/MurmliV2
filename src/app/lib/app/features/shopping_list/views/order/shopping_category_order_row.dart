@@ -5,6 +5,7 @@ import '../../../../ui_kit/components/round_icon_button.dart';
 import '../../../../ui_kit/components/tiles/category_tile.dart';
 import '../../../../ui_kit/foundations/app_colors.dart';
 import '../../../../ui_kit/foundations/app_spacing.dart';
+import '../../../../ui_kit/foundations/app_symbols.dart';
 import '../../models/categories/market_category.dart';
 import '../categories/market_category_appearance.dart';
 import '../categories/market_category_label.dart';
@@ -48,7 +49,7 @@ class ShoppingCategoryOrderRow extends StatelessWidget {
               height: _minimumRowHeight,
               child: ExcludeSemantics(
                 child: Icon(
-                  Icons.drag_indicator,
+                  Symbols.drag_indicator_rounded,
                   size: AppIconSize.medium,
                   color: context.colors.inkTertiary,
                 ),
@@ -85,13 +86,13 @@ class ShoppingCategoryOrderRow extends StatelessWidget {
           ),
           RoundIconButton(
             variant: RoundIconButtonVariant.plainSmallIcon,
-            icon: Icons.keyboard_arrow_up,
+            icon: Symbols.keyboard_arrow_up_rounded,
             tooltip: orderTranslations.moveUp(name: name),
             onPressed: onMoveUp,
           ),
           RoundIconButton(
             variant: RoundIconButtonVariant.plainSmallIcon,
-            icon: Icons.keyboard_arrow_down,
+            icon: Symbols.keyboard_arrow_down_rounded,
             tooltip: orderTranslations.moveDown(name: name),
             onPressed: onMoveDown,
           ),

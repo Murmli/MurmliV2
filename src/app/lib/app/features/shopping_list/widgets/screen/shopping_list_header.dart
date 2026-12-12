@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../i18n/strings.g.dart';
 import '../../../../ui_kit/components/round_icon_button.dart';
+import '../../../../ui_kit/foundations/app_symbols.dart';
 import '../../../home/widgets/home_header.dart';
 import '../../models/screen/shopping_list_screen_state.dart';
 import '../../providers/screen/shopping_list_screen_state_provider.dart';
@@ -38,7 +39,7 @@ class ShoppingListHeader extends ConsumerWidget {
           ? translations.shoppingList.lists.switchHint
           : null,
       trailing: RoundIconButton(
-        icon: Icons.more_horiz,
+        icon: Symbols.more_horiz_rounded,
         tooltip: translations.shoppingList.menu.tooltip,
         onPressed: () => unawaited(openShoppingListMenu(context, ref)),
       ),

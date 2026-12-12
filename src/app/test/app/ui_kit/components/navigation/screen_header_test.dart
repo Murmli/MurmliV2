@@ -1,6 +1,6 @@
 import 'package:app/app/ui_kit/components/navigation/screen_header.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/pump/pump_component.dart';
 
@@ -31,7 +31,7 @@ void main() {
       final semanticsHandle = tester.ensureSemantics();
       await pumpComponent(tester, const ScreenHeader(title: 'Rezepte'));
 
-      expect(find.byIcon(Icons.keyboard_arrow_down), findsNothing);
+      expect(find.byIcon(Symbols.keyboard_arrow_down_rounded), findsNothing);
       expect(
         tester.getSemantics(find.text('Rezepte')),
         isSemantics(label: 'Rezepte', isButton: false),
@@ -65,7 +65,7 @@ void main() {
         ),
       );
 
-      expect(find.byIcon(Icons.keyboard_arrow_down), findsOneWidget);
+      expect(find.byIcon(Symbols.keyboard_arrow_down_rounded), findsOneWidget);
       expect(
         tester.getSemantics(find.bySemanticsLabel('Einkaufsliste')),
         isSemantics(

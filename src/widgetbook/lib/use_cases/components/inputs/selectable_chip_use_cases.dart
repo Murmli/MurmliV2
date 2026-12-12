@@ -1,5 +1,6 @@
 import 'package:app/app/ui_kit/components/inputs/selectable_chip.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:murmli_widgetbook/support/state_cell.dart';
@@ -39,7 +40,7 @@ Widget statesSelectableChip(BuildContext context) {
           child: SelectableChip(
             label: shoppingList.editor.moreUnits,
             isSelected: false,
-            trailingIcon: Icons.expand_more,
+            trailingIcon: Symbols.expand_more_rounded,
             onTap: () {},
           ),
         ),
@@ -90,7 +91,7 @@ class _ChipGroupDemoState extends State<_ChipGroupDemo> {
           SelectableChip(
             label: shoppingList.editor.moreUnits,
             isSelected: _selectedIndex == labels.length,
-            trailingIcon: Icons.expand_more,
+            trailingIcon: Symbols.expand_more_rounded,
             onTap: () => setState(
               () => _selectedIndex = _selectedIndex == labels.length
                   ? null

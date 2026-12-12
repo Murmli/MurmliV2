@@ -7,6 +7,7 @@ import 'package:app/app/features/shopping_list/views/lists/shopping_list_switche
 import 'package:app/app/ui_kit/components/lists/list_entry.dart';
 import 'package:app/app/ui_kit/components/notices/inline_notice.dart';
 import 'package:app/app/ui_kit/components/sheets/bottom_sheet_frame.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:app/app/ui_kit/foundations/app_theme.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -134,14 +135,14 @@ void main() {
       final handle = tester.ensureSemantics();
       await _pump(tester);
 
-      expect(find.byIcon(Icons.check), findsOneWidget);
+      expect(find.byIcon(Symbols.check_rounded), findsOneWidget);
       expect(
         find.descendant(
           of: find.ancestor(
             of: find.text('Grillabend'),
             matching: find.byType(ListEntry),
           ),
-          matching: find.byIcon(Icons.check),
+          matching: find.byIcon(Symbols.check_rounded),
         ),
         findsOneWidget,
       );
@@ -155,7 +156,7 @@ void main() {
       final handle = tester.ensureSemantics();
       await _pump(tester, openedListId: null);
 
-      expect(find.byIcon(Icons.check), findsNothing);
+      expect(find.byIcon(Symbols.check_rounded), findsNothing);
       expect(find.semantics.byValue('geöffnet'), findsNothing);
       handle.dispose();
     });
@@ -321,7 +322,7 @@ void main() {
           isLiveRegion: true,
         ),
       );
-      expect(find.byIcon(Icons.close), findsNothing);
+      expect(find.byIcon(Symbols.close_rounded), findsNothing);
       handle.dispose();
     });
 

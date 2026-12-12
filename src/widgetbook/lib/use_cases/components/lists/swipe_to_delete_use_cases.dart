@@ -5,6 +5,7 @@ import 'package:app/app/ui_kit/components/lists/swipe_to_delete.dart';
 import 'package:app/app/ui_kit/components/tiles/category_tile.dart';
 import 'package:app/app/ui_kit/foundations/app_colors.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:murmli_widgetbook/support/shopping_list/sample_items.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
@@ -71,7 +72,7 @@ class _SwipeDemoState extends State<_SwipeDemo> {
             )
           : GestureDetector(
               onTap: () => setState(() => _hasRow = true),
-              child: const IconTile(icon: Icons.restore),
+              child: const IconTile(icon: Symbols.restore_rounded),
             ),
     ),
   );

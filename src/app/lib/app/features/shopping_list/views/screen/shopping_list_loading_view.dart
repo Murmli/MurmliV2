@@ -4,6 +4,7 @@ import '../../../../../i18n/strings.g.dart';
 import '../../../../ui_kit/components/lists/placeholder_rows.dart';
 import '../../../../ui_kit/components/notices/inline_notice.dart';
 import '../../../../ui_kit/foundations/app_spacing.dart';
+import '../../../../ui_kit/foundations/app_symbols.dart';
 
 const _placeholderRowCount = 6;
 
@@ -21,7 +22,7 @@ class ShoppingListLoadingView extends StatelessWidget {
           ? Column(
               children: [
                 InlineNotice(
-                  icon: Icons.cloud_off_outlined,
+                  icon: Symbols.cloud_off_rounded,
                   title: translations.title,
                   message: translations.offline,
                   tone: InlineNoticeTone.info,

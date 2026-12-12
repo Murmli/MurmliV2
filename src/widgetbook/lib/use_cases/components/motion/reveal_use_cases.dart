@@ -3,6 +3,7 @@ import 'package:app/app/ui_kit/components/icon_tile.dart';
 import 'package:app/app/ui_kit/components/motion/reveal.dart';
 import 'package:app/app/ui_kit/components/motion/reveal_transition.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:widgetbook/widgetbook.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
@@ -20,7 +21,7 @@ Widget defaultReveal(BuildContext context) => Padding(
           padding: EdgeInsetsDirectional.symmetric(
             vertical: AppSpacing.space12,
           ),
-          child: IconTile(icon: Icons.shopping_cart),
+          child: IconTile(icon: Symbols.shopping_cart_rounded),
         ),
       ),
       const Divider(),

@@ -1,4 +1,5 @@
 import 'package:app/app/ui_kit/components/dialogs/dialog_frame.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
@@ -11,7 +12,7 @@ import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 Widget brandDialogFrame(BuildContext context) {
   final dialog = context.t.settings.account.signOutOfflineDialog;
   return DialogFrame(
-    icon: Icons.logout,
+    icon: Symbols.logout_rounded,
     title: dialog.title,
     message: dialog.message,
     primaryAction: FilledButton(onPressed: () {}, child: Text(dialog.confirm)),
@@ -28,7 +29,7 @@ Widget brandDialogFrame(BuildContext context) {
 Widget destructiveDialogFrame(BuildContext context) {
   final dialog = context.t.settings.account.deleteDialog;
   return DialogFrame(
-    icon: Icons.delete_outline,
+    icon: Symbols.delete_rounded,
     tone: DialogTone.destructive,
     title: dialog.title,
     message: dialog.message,

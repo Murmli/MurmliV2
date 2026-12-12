@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../foundations/app_colors.dart';
 import '../../foundations/app_motion.dart';
 import '../../foundations/app_spacing.dart';
+import '../../foundations/app_symbols.dart';
 import '../motion/reveal.dart';
 import '../motion/reveal_transition.dart';
 import 'utf16_length_limit.dart';
@@ -128,7 +129,7 @@ class PillInputField extends HookWidget {
                   children: [
                     if (attachLabel case final attachText?) ...[
                       _FieldActionButton(
-                        icon: Icons.attach_file,
+                        icon: Symbols.attach_file_rounded,
                         label: attachText,
                         isActive: false,
                         onPressed: onAttach,
@@ -136,7 +137,7 @@ class PillInputField extends HookWidget {
                       const SizedBox(width: AppSpacing.space4),
                     ],
                     _FieldActionButton(
-                      icon: Icons.arrow_upward_rounded,
+                      icon: Symbols.arrow_upward_rounded,
                       label: sendLabel,
                       hint: label,
                       isActive: text.trim().isNotEmpty,
