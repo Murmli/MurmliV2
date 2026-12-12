@@ -1,5 +1,6 @@
 import 'package:app/app/ui_kit/components/navigation/floating_navigation_bar.dart';
 import 'package:app/app/ui_kit/foundations/app_colors.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -16,22 +17,25 @@ Future<void> _pumpBar(
     alignment: AlignmentDirectional.bottomCenter,
     child: FloatingNavigationBar(
       items: const [
-        FloatingNavigationItem(icon: Icons.restaurant_menu, label: 'Rezepte'),
         FloatingNavigationItem(
-          icon: Icons.calendar_today_outlined,
+          icon: Symbols.restaurant_menu_rounded,
+          label: 'Rezepte',
+        ),
+        FloatingNavigationItem(
+          icon: Symbols.calendar_today_rounded,
           label: 'Planer',
         ),
         FloatingNavigationItem(
-          icon: Icons.auto_awesome,
+          icon: Symbols.auto_awesome_rounded,
           label: 'Chat',
           variant: FloatingNavigationItemVariant.prominent,
         ),
         FloatingNavigationItem(
-          icon: Icons.shopping_cart_outlined,
+          icon: Symbols.shopping_cart_rounded,
           label: 'Liste',
         ),
         FloatingNavigationItem(
-          icon: Icons.local_fire_department_outlined,
+          icon: Symbols.local_fire_department_rounded,
           label: 'Kalorien',
         ),
       ],
@@ -45,7 +49,7 @@ List<BoxShadow> _prominentShadowsOf(WidgetTester tester) =>
     (tester
                 .widget<AnimatedContainer>(
                   find.ancestor(
-                    of: find.byIcon(Icons.auto_awesome),
+                    of: find.byIcon(Symbols.auto_awesome_rounded),
                     matching: find.byType(AnimatedContainer),
                   ),
                 )
@@ -82,7 +86,7 @@ void main() {
         onSelected: (index) => reportedIndex = index,
       );
 
-      await tester.tap(find.byIcon(Icons.auto_awesome));
+      await tester.tap(find.byIcon(Symbols.auto_awesome_rounded));
       await tester.pump();
 
       expect(reportedIndex, 2);
@@ -93,7 +97,7 @@ void main() {
       await _pumpBar(tester, selectedIndex: 0, onSelected: (_) {});
 
       await tester.tap(find.text('Liste'));
-      await tester.tap(find.byIcon(Icons.auto_awesome));
+      await tester.tap(find.byIcon(Symbols.auto_awesome_rounded));
       await tester.pump();
 
       expect(haptics, [
@@ -163,6 +167,20 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(_hasPrimaryTextRing(_prominentShadowsOf(tester)), isFalse);
+    });
+
+    testWidgets('stops growing the labels beyond 130 percent text scale', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await _pumpBar(tester, selectedIndex: 0, onSelected: (_) {});
+
+      final labelTextScaler = MediaQuery.textScalerOf(
+        tester.element(find.text('Rezepte')),
+      );
+
+      expect(labelTextScaler.scale(10), closeTo(13, 0.001));
     });
 
     testWidgets(

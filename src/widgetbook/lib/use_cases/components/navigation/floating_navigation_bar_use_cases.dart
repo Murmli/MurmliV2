@@ -1,4 +1,5 @@
 import 'package:app/app/ui_kit/components/navigation/floating_navigation_bar.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:widgetbook/widgetbook.dart';
@@ -8,24 +9,24 @@ List<FloatingNavigationItem> _items(BuildContext context) {
   final tabs = context.t.home.tabs;
   return [
     FloatingNavigationItem(
-      icon: Icons.restaurant_menu,
+      icon: Symbols.restaurant_menu_rounded,
       label: tabs.recipes.label,
     ),
     FloatingNavigationItem(
-      icon: Icons.calendar_today_outlined,
+      icon: Symbols.calendar_today_rounded,
       label: tabs.planner.label,
     ),
     FloatingNavigationItem(
-      icon: Icons.auto_awesome,
+      icon: Symbols.auto_awesome_rounded,
       label: tabs.chat.label,
       variant: FloatingNavigationItemVariant.prominent,
     ),
     FloatingNavigationItem(
-      icon: Icons.shopping_cart_outlined,
+      icon: Symbols.shopping_cart_rounded,
       label: tabs.shoppingList.label,
     ),
     FloatingNavigationItem(
-      icon: Icons.local_fire_department_outlined,
+      icon: Symbols.local_fire_department_rounded,
       label: tabs.calories.label,
     ),
   ];

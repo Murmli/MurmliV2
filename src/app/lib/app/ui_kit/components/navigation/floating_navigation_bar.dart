@@ -24,6 +24,7 @@ const _prominentGlowBlurRadius = 20.0;
 const _prominentGlowSpreadRadius = -6.0;
 const _prominentSelectionRingSpreadRadius = 4.0;
 const _prominentSelectionGapSpreadRadius = 2.0;
+const _labelMaximumTextScale = 1.3;
 
 /// The label of a prominent item is announced but not shown.
 class FloatingNavigationBar extends StatelessWidget {
@@ -53,50 +54,51 @@ class FloatingNavigationBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return SafeArea(
-      top: false,
-      minimum: const EdgeInsets.only(bottom: AppSpacing.space20),
-      child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(
-          AppSpacing.space16,
-          AppSpacing.space16,
-          AppSpacing.space16,
-          0,
-        ),
-        child: Container(
-          constraints: const BoxConstraints(minHeight: _barMinimumHeight),
-          padding: const EdgeInsetsDirectional.symmetric(
-            horizontal: AppSpacing.space8,
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: _labelMaximumTextScale,
+      child: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.only(bottom: AppSpacing.space20),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(
+            AppSpacing.space16,
+            AppSpacing.space16,
+            AppSpacing.space16,
+            0,
           ),
-          decoration: ShapeDecoration(
-            color: colors.surface,
-            shape: StadiumBorder(side: BorderSide(color: colors.line)),
-            shadows: colors.navigationShadow,
-          ),
-          child: Material(
-            type: MaterialType.transparency,
-            child: Row(
-              spacing: AppSpacing.space4,
-              children: [
-                for (final (index, item) in items.indexed)
-                  switch (item.variant) {
-                    FloatingNavigationItemVariant.standard => Expanded(
-                      child: _StandardItemButton(
-                        icon: item.icon,
-                        label: item.label,
-                        isSelected: index == selectedIndex,
-                        onPressed: () => _select(index),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: _barMinimumHeight),
+            padding: const EdgeInsetsDirectional.symmetric(
+              horizontal: AppSpacing.space8,
+            ),
+            decoration: ShapeDecoration(
+              color: colors.surface,
+              shape: StadiumBorder(side: BorderSide(color: colors.line)),
+              shadows: colors.navigationShadow,
+            ),
+            child: Material(
+              type: MaterialType.transparency,
+              child: Row(
+                spacing: AppSpacing.space4,
+                children: [
+                  for (final (index, item) in items.indexed)
+                    switch (item.variant) {
+                      FloatingNavigationItemVariant.standard => Expanded(
+                        child: _StandardItemButton(
+                          item: item,
+                          isSelected: index == selectedIndex,
+                          onPressed: () => _select(index),
+                        ),
                       ),
-                    ),
-                    FloatingNavigationItemVariant.prominent =>
-                      _ProminentItemButton(
-                        icon: item.icon,
-                        label: item.label,
-                        isSelected: index == selectedIndex,
-                        onPressed: () => _select(index),
-                      ),
-                  },
-              ],
+                      FloatingNavigationItemVariant.prominent =>
+                        _ProminentItemButton(
+                          item: item,
+                          isSelected: index == selectedIndex,
+                          onPressed: () => _select(index),
+                        ),
+                    },
+                ],
+              ),
             ),
           ),
         ),
@@ -107,14 +109,12 @@ class FloatingNavigationBar extends StatelessWidget {
 
 class _StandardItemButton extends StatelessWidget {
   const _StandardItemButton({
-    required this.icon,
-    required this.label,
+    required this.item,
     required this.isSelected,
     required this.onPressed,
   });
 
-  final IconData icon;
-  final String label;
+  final FloatingNavigationItem item;
   final bool isSelected;
   final VoidCallback onPressed;
 
@@ -127,7 +127,7 @@ class _StandardItemButton extends StatelessWidget {
     return Semantics(
       button: true,
       selected: isSelected,
-      label: label,
+      label: item.label,
       excludeSemantics: true,
       onTap: onPressed,
       child: InkWell(
@@ -149,13 +149,14 @@ class _StandardItemButton extends StatelessWidget {
                   shape: const StadiumBorder(),
                 ),
                 child: Icon(
-                  icon,
+                  item.icon,
                   size: AppIconSize.medium,
+                  fill: isSelected ? 1 : 0,
                   color: foregroundColor,
                 ),
               ),
               Text(
-                label,
+                item.label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: AppTypography.smallLabel.copyWith(
@@ -173,14 +174,12 @@ class _StandardItemButton extends StatelessWidget {
 
 class _ProminentItemButton extends StatelessWidget {
   const _ProminentItemButton({
-    required this.icon,
-    required this.label,
+    required this.item,
     required this.isSelected,
     required this.onPressed,
   });
 
-  final IconData icon;
-  final String label;
+  final FloatingNavigationItem item;
   final bool isSelected;
   final VoidCallback onPressed;
 
@@ -191,7 +190,7 @@ class _ProminentItemButton extends StatelessWidget {
     return Semantics(
       button: true,
       selected: isSelected,
-      label: label,
+      label: item.label,
       excludeSemantics: true,
       onTap: onPressed,
       child: InkWell(
@@ -233,8 +232,9 @@ class _ProminentItemButton extends StatelessWidget {
                   ],
                 ),
                 child: Icon(
-                  icon,
+                  item.icon,
                   size: AppIconSize.large,
+                  fill: 1,
                   color: colors.onPrimary,
                 ),
               ),
