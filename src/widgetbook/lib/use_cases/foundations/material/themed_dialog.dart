@@ -19,6 +19,7 @@ Widget themedDialog(BuildContext context) {
         title: 'Dialog',
         child: BackgroundPanel(
           child: AlertDialog(
+            insetPadding: EdgeInsets.zero,
             title: Text(texts.title),
             content: Text(texts.message),
             actions: [
