@@ -34,6 +34,7 @@ class ShoppingEntryField extends StatelessWidget {
       label: translations.entry.label,
       sendLabel: translations.entry.send,
       attachLabel: translations.entry.attach,
+      attachUnavailableHint: context.t.home.comingSoon,
       maxLength: maxItemNameLength,
       initialText: initialText,
       onSubmitted: onSubmitted,

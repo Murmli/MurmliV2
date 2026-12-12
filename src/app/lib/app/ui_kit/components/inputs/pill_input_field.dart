@@ -23,6 +23,7 @@ class PillInputField extends HookWidget {
     this.announcement,
     this.attachLabel,
     this.onAttach,
+    this.attachUnavailableHint,
     this.maxLength,
     this.initialText = '',
     super.key,
@@ -36,6 +37,9 @@ class PillInputField extends HookWidget {
   final String? announcement;
   final String? attachLabel;
   final VoidCallback? onAttach;
+
+  /// Shown on a tap on the attach button while [onAttach] is null.
+  final String? attachUnavailableHint;
   final int? maxLength;
   final String initialText;
 
@@ -135,6 +139,7 @@ class PillInputField extends HookWidget {
                         label: attachText,
                         isActive: false,
                         onPressed: onAttach,
+                        unavailableHint: attachUnavailableHint,
                       ),
                       const SizedBox(width: AppSpacing.space4),
                     ],
@@ -163,6 +168,7 @@ class _FieldActionButton extends StatelessWidget {
     required this.isActive,
     this.hint,
     this.onPressed,
+    this.unavailableHint,
   });
 
   final IconData icon;
@@ -170,19 +176,22 @@ class _FieldActionButton extends StatelessWidget {
   final String? hint;
   final bool isActive;
   final VoidCallback? onPressed;
+  final String? unavailableHint;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final shownUnavailableHint = onPressed == null ? unavailableHint : null;
     return Tooltip(
-      message: label,
+      message: shownUnavailableHint ?? label,
+      triggerMode: shownUnavailableHint == null ? null : TooltipTriggerMode.tap,
       excludeFromSemantics: true,
       child: Semantics(
         container: true,
         button: true,
         enabled: onPressed != null,
         label: label,
-        hint: hint,
+        hint: shownUnavailableHint ?? hint,
         onTap: onPressed,
         excludeSemantics: true,
         child: TweenAnimationBuilder<double>(

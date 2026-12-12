@@ -31,6 +31,7 @@ Widget _field(
         label: entry.label,
         sendLabel: entry.send,
         attachLabel: entry.attach,
+        attachUnavailableHint: context.t.home.comingSoon,
         accessory: accessory,
         announcement: announcement,
         initialText: initialText,

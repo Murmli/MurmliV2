@@ -9,6 +9,7 @@ const _hint = 'Artikel hinzufügen';
 const _label = 'Neuer Artikel';
 const _sendLabel = 'Senden';
 const _attachLabel = 'Anhängen';
+const _attachUnavailableHint = 'Kommt bald';
 const _accessoryLabel = '2 von 16 erledigt';
 const _announcement = '„Milch“ wird verarbeitet';
 
@@ -23,6 +24,7 @@ Future<List<String>> _pumpField(
   String? announcement,
   String? attachLabel,
   VoidCallback? onAttach,
+  String? attachUnavailableHint,
   int? maxLength,
   String initialText = '',
 }) async {
@@ -40,6 +42,7 @@ Future<List<String>> _pumpField(
         announcement: announcement,
         attachLabel: attachLabel,
         onAttach: onAttach,
+        attachUnavailableHint: attachUnavailableHint,
         maxLength: maxLength,
         initialText: initialText,
       ),
@@ -199,6 +202,45 @@ void main() {
         expect(submitted, isEmpty);
         expect(tester.takeException(), isNull);
         handle.dispose();
+      });
+
+      testWidgets('without onAttach a tap shows the unavailable hint, which '
+          'the screen reader reads as the hint of the button', (tester) async {
+        final handle = tester.ensureSemantics();
+        await _pumpField(
+          tester,
+          attachLabel: _attachLabel,
+          attachUnavailableHint: _attachUnavailableHint,
+        );
+
+        expect(
+          tester.getSemantics(find.bySemanticsLabel(_attachLabel)),
+          isSemantics(hint: _attachUnavailableHint, isEnabled: false),
+        );
+        expect(find.text(_attachUnavailableHint), findsNothing);
+
+        await tester.tap(find.byIcon(Symbols.attach_file_rounded));
+        await tester.pump(const Duration(milliseconds: 500));
+
+        expect(find.text(_attachUnavailableHint), findsOneWidget);
+        handle.dispose();
+      });
+
+      testWidgets('with onAttach a tap calls it and shows no unavailable '
+          'hint', (tester) async {
+        var attached = 0;
+        await _pumpField(
+          tester,
+          attachLabel: _attachLabel,
+          onAttach: () => attached++,
+          attachUnavailableHint: _attachUnavailableHint,
+        );
+
+        await tester.tap(find.byIcon(Symbols.attach_file_rounded));
+        await tester.pump(const Duration(milliseconds: 500));
+
+        expect(attached, 1);
+        expect(find.text(_attachUnavailableHint), findsNothing);
       });
 
       testWidgets('with onAttach a tap calls it', (tester) async {
