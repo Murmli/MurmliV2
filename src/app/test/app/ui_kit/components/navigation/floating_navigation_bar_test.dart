@@ -1,4 +1,5 @@
 import 'package:app/app/ui_kit/components/navigation/floating_navigation_bar.dart';
+import 'package:app/app/ui_kit/foundations/app_colors.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -37,6 +38,23 @@ Future<void> _pumpBar(
       onSelected: onSelected,
     ),
   ),
+);
+
+List<BoxShadow> _prominentShadowsOf(WidgetTester tester) =>
+    (tester
+                .widget<AnimatedContainer>(
+                  find.ancestor(
+                    of: find.byIcon(Icons.auto_awesome),
+                    matching: find.byType(AnimatedContainer),
+                  ),
+                )
+                .decoration!
+            as BoxDecoration)
+        .boxShadow!;
+
+bool _hasPrimaryRing(List<BoxShadow> shadows) => shadows.any(
+  (shadow) =>
+      shadow.color == AppColors.light.primary && shadow.spreadRadius > 0,
 );
 
 void main() {
@@ -106,6 +124,20 @@ void main() {
         ),
       );
       semanticsHandle.dispose();
+    });
+
+    testWidgets('rings the prominent item only while it is selected', (
+      tester,
+    ) async {
+      await _pumpBar(tester, selectedIndex: 2, onSelected: (_) {});
+      await tester.pumpAndSettle();
+
+      expect(_hasPrimaryRing(_prominentShadowsOf(tester)), isTrue);
+
+      await _pumpBar(tester, selectedIndex: 0, onSelected: (_) {});
+      await tester.pumpAndSettle();
+
+      expect(_hasPrimaryRing(_prominentShadowsOf(tester)), isFalse);
     });
 
     testWidgets(

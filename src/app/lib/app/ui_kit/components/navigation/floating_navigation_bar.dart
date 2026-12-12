@@ -4,6 +4,9 @@ import '../../foundations/app_colors.dart';
 import '../../foundations/app_motion.dart';
 import '../../foundations/app_spacing.dart';
 import '../../foundations/app_typography.dart';
+import 'floating_navigation_item.dart';
+
+export 'floating_navigation_item.dart';
 
 const _barMinimumHeight = 68.0;
 const _itemMinimumHeight = 60.0;
@@ -19,20 +22,7 @@ const _prominentGlowOffset = Offset(0, 10);
 const _prominentGlowBlurRadius = 20.0;
 const _prominentGlowSpreadRadius = -6.0;
 const _prominentSelectionRingSpreadRadius = 4.0;
-
-enum FloatingNavigationItemVariant { standard, prominent }
-
-class FloatingNavigationItem {
-  const FloatingNavigationItem({
-    required this.icon,
-    required this.label,
-    this.variant = FloatingNavigationItemVariant.standard,
-  });
-
-  final IconData icon;
-  final String label;
-  final FloatingNavigationItemVariant variant;
-}
+const _prominentSelectionGapSpreadRadius = 2.0;
 
 /// The label of a prominent item is announced but not shown.
 class FloatingNavigationBar extends StatelessWidget {
@@ -192,6 +182,7 @@ class _ProminentItemButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final glowColor = colors.primary.withValues(alpha: _prominentGlowAlpha);
     return Semantics(
       button: true,
       selected: isSelected,
@@ -219,18 +210,18 @@ class _ProminentItemButton extends StatelessWidget {
                   shape: BoxShape.circle,
                   boxShadow: [
                     BoxShadow(
-                      color: colors.primary.withValues(
-                        alpha: _prominentGlowAlpha,
-                      ),
+                      color: glowColor,
                       offset: _prominentGlowOffset,
                       blurRadius: _prominentGlowBlurRadius,
                       spreadRadius: _prominentGlowSpreadRadius,
                     ),
                     BoxShadow(
-                      color: isSelected
-                          ? colors.primarySoft
-                          : Colors.transparent,
+                      color: isSelected ? colors.primary : Colors.transparent,
                       spreadRadius: _prominentSelectionRingSpreadRadius,
+                    ),
+                    BoxShadow(
+                      color: isSelected ? colors.surface : Colors.transparent,
+                      spreadRadius: _prominentSelectionGapSpreadRadius,
                     ),
                   ],
                 ),
