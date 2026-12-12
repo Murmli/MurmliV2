@@ -1,6 +1,7 @@
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
 import 'package:app/app/features/shopping_list/views/order/shopping_category_order_row.dart';
 import 'package:app/app/features/shopping_list/views/order/shopping_category_order_view.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:app/app/ui_kit/foundations/app_theme.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:flutter/semantics.dart';
@@ -58,7 +59,8 @@ Finder _button(String tooltip) => find.byTooltip(tooltip);
 Finder _iconButton(String tooltip) =>
     find.ancestor(of: _button(tooltip), matching: find.byType(IconButton));
 
-Finder _handle(int index) => find.byIcon(Icons.drag_indicator).at(index);
+Finder _handle(int index) =>
+    find.byIcon(Symbols.drag_indicator_rounded).at(index);
 
 Future<void> _drag(WidgetTester tester, int index, double distance) async {
   final gesture = await tester.startGesture(tester.getCenter(_handle(index)));
@@ -165,7 +167,7 @@ void main() {
       await tester.pump();
 
       expect(tester.takeException(), isNull);
-      expect(find.byIcon(Icons.keyboard_arrow_down), findsWidgets);
+      expect(find.byIcon(Symbols.keyboard_arrow_down_rounded), findsWidgets);
     });
   });
 

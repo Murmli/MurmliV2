@@ -5,12 +5,13 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../i18n/strings.g.dart';
+import '../../../../ui_kit/components/navigation/subpage_header.dart';
 import '../../../../ui_kit/components/sections/card_sliver.dart';
 import '../../../../ui_kit/foundations/app_colors.dart';
 import '../../../../ui_kit/foundations/app_spacing.dart';
+import '../../../../ui_kit/foundations/app_symbols.dart';
 import '../../models/categories/market_category.dart';
 import 'reset_order_confirmation.dart';
-import 'shopping_category_order_header.dart';
 import 'shopping_category_order_row.dart';
 
 typedef _LocalOrder = ({List<MarketCategory> base, List<MarketCategory> shown});
@@ -75,7 +76,11 @@ class ShoppingCategoryOrderView extends HookWidget {
       backgroundColor: colors.background,
       body: Column(
         children: [
-          ShoppingCategoryOrderHeader(onBack: onBack),
+          SubpageHeader(
+            title: translations.shoppingList.menu.sortCategories,
+            backTooltip: MaterialLocalizations.of(context).backButtonTooltip,
+            onBack: onBack,
+          ),
           Expanded(
             child: CustomScrollView(
               slivers: [
@@ -152,7 +157,7 @@ class ShoppingCategoryOrderView extends HookWidget {
                 ),
                 child: Center(
                   child: TextButton.icon(
-                    icon: const Icon(Icons.restart_alt),
+                    icon: const Icon(Symbols.restart_alt_rounded),
                     label: Text(
                       translations.shoppingList.categoryOrder.restoreDefault,
                     ),
