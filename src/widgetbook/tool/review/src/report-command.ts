@@ -28,6 +28,12 @@ export async function runReportCommand(
 		return fail(usageFailure, [errorMessage(error)]);
 	}
 	const { data, group, knownDecisions, standard } = inputs;
+	if (!data.manifest.valid) {
+		return fail(validationFailure, [
+			`The run ${data.runFolderName} is invalid and cannot feed the findings file:`,
+			...data.manifest.invalidReasons,
+		]);
+	}
 	const knownDecisionIds = new Set(knownDecisions.map(({ id }) => id));
 	let existing: unknown;
 	try {

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, mock, test } from "node:test";
 import { phoneDevices } from "../src/devices.ts";
 import type { FindingsFile } from "../src/findings.ts";
+import type { Manifest } from "../src/manifest.ts";
 import { runReportCommand } from "../src/report-command.ts";
 import { captureFileName } from "../src/route.ts";
 import {
@@ -40,7 +41,10 @@ function options(overrides: Partial<Record<string, string>> = {}) {
 	};
 }
 
-async function writeRunFolder(group: string | null): Promise<void> {
+async function writeRunFolder(
+	group: string | null,
+	manifest: Manifest = manifestFixture(),
+): Promise<void> {
 	await mkdir(join(runFolder, "captures"), { recursive: true });
 	const file = captureFileName({
 		path: useCasePath,
@@ -49,10 +53,7 @@ async function writeRunFolder(group: string | null): Promise<void> {
 		language: "de",
 	});
 	await writeFile(join(runFolder, "captures", file), "png");
-	await writeFile(
-		join(runFolder, "manifest.json"),
-		JSON.stringify(manifestFixture()),
-	);
+	await writeFile(join(runFolder, "manifest.json"), JSON.stringify(manifest));
 	await writeFile(
 		join(runFolder, "flags.json"),
 		JSON.stringify({ thresholds: {}, flags: [] }),
@@ -256,6 +257,25 @@ describe("runReportCommand", () => {
 		);
 
 		assert.equal(code, 2);
+		await assert.rejects(readFile(findingsPath, "utf8"));
+		await assert.rejects(readFile(join(runFolder, "report.html"), "utf8"));
+	});
+
+	test("an invalid run gives code 1, names its reasons and writes neither findings nor report", async () => {
+		await writeRunFolder(
+			"foundations",
+			manifestFixture({
+				valid: false,
+				invalidReasons: ["canary not detected: overflow"],
+			}),
+		);
+		const messages: string[] = [];
+		mock.method(console, "error", (message: string) => messages.push(message));
+
+		const code = await runReportCommand(options());
+
+		assert.equal(code, 1);
+		assert.ok(messages.join("\n").includes("canary not detected: overflow"));
 		await assert.rejects(readFile(findingsPath, "utf8"));
 		await assert.rejects(readFile(join(runFolder, "report.html"), "utf8"));
 	});
