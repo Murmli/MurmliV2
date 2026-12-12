@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../i18n/strings.g.dart';
 import '../../../../core/network/network_available_provider.dart';
+import '../../../../core/sync/sync_scheduler.dart';
 import '../../../../ui_kit/foundations/app_haptics.dart';
 import '../../../../ui_kit/hooks/use_restartable_delay.dart';
 import '../../models/items/shopping_item.dart';
@@ -98,6 +99,7 @@ class ShoppingListScreen extends HookConsumerWidget {
           );
         }
       },
+      onRefresh: () => ref.read(syncSchedulerProvider).syncNow(),
     );
   }
 

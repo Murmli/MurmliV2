@@ -44,5 +44,6 @@ Widget defaultShoppingListOpenedView(BuildContext context) {
     onDelete: (_) => Future.value(false),
     onToggleCheckedSection: () {},
     onClearChecked: () {},
+    onRefresh: () async {},
   );
 }

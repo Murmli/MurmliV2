@@ -30,6 +30,7 @@ class ShoppingListOpenedView extends HookWidget {
     required this.onDelete,
     required this.onToggleCheckedSection,
     required this.onClearChecked,
+    required this.onRefresh,
     super.key,
   });
 
@@ -43,6 +44,7 @@ class ShoppingListOpenedView extends HookWidget {
   final Future<bool> Function(ShoppingItem item) onDelete;
   final VoidCallback onToggleCheckedSection;
   final VoidCallback onClearChecked;
+  final RefreshCallback onRefresh;
 
   @override
   Widget build(BuildContext context) {
@@ -65,81 +67,88 @@ class ShoppingListOpenedView extends HookWidget {
     };
     final isEmpty = state.totalItemCount == 0;
     final bottomGap = MediaQuery.paddingOf(context).bottom + AppSpacing.space16;
-    return CustomScrollView(
-      slivers: [
-        ScrollAwayHeader(child: header),
-        PinnedHeaderSliver(
-          child: ColoredBox(
-            color: context.colors.background,
-            child: Padding(
-              padding: const EdgeInsetsDirectional.only(
-                start: AppSpacing.screenMargin,
-                end: AppSpacing.screenMargin,
-                bottom: AppSpacing.space12,
-              ),
-              child: ShoppingEntryField(
-                checkedCount: state.checkedItemCount,
-                totalCount: state.totalItemCount,
-                pendingEntries: pendingEntries,
-                onSubmitted: onSubmitEntry,
-              ),
-            ),
-          ),
-        ),
-        if (isEmpty)
-          SliverFillRemaining(
-            hasScrollBody: false,
-            child: Padding(
-              padding: EdgeInsetsDirectional.only(bottom: bottomGap),
-              child: StatusMessage(
-                icon: Symbols.shopping_cart_rounded,
-                title: translations.empty.title,
-                hint: translations.empty.hint,
-              ),
-            ),
-          )
-        else if (state.openItemCount == 0)
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsetsDirectional.only(
-                start: AppSpacing.screenMargin,
-                end: AppSpacing.screenMargin,
-                bottom: AppSpacing.space12,
-              ),
-              child: InlineNotice(
-                icon: Symbols.check_circle_rounded,
-                title: translations.allChecked.title,
-                message: translations.allChecked.hint,
+    final colors = context.colors;
+    return RefreshIndicator(
+      onRefresh: onRefresh,
+      color: colors.primary,
+      backgroundColor: colors.surface,
+      child: CustomScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          ScrollAwayHeader(child: header),
+          PinnedHeaderSliver(
+            child: ColoredBox(
+              color: colors.background,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(
+                  start: AppSpacing.screenMargin,
+                  end: AppSpacing.screenMargin,
+                  bottom: AppSpacing.space12,
+                ),
+                child: ShoppingEntryField(
+                  checkedCount: state.checkedItemCount,
+                  totalCount: state.totalItemCount,
+                  pendingEntries: pendingEntries,
+                  onSubmitted: onSubmitEntry,
+                ),
               ),
             ),
           ),
-        for (final category in order)
-          ShoppingCategoryGroupSection(
-            key: ValueKey(category),
-            group: ShoppingCategoryGroup(
-              category: category,
-              items: itemsByCategory[category] ?? const [],
+          if (isEmpty)
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Padding(
+                padding: EdgeInsetsDirectional.only(bottom: bottomGap),
+                child: StatusMessage(
+                  icon: Symbols.shopping_cart_rounded,
+                  title: translations.empty.title,
+                  hint: translations.empty.hint,
+                ),
+              ),
+            )
+          else if (state.openItemCount == 0)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(
+                  start: AppSpacing.screenMargin,
+                  end: AppSpacing.screenMargin,
+                  bottom: AppSpacing.space12,
+                ),
+                child: InlineNotice(
+                  icon: Symbols.check_circle_rounded,
+                  title: translations.allChecked.title,
+                  message: translations.allChecked.hint,
+                ),
+              ),
             ),
+          for (final category in order)
+            ShoppingCategoryGroupSection(
+              key: ValueKey(category),
+              group: ShoppingCategoryGroup(
+                category: category,
+                items: itemsByCategory[category] ?? const [],
+              ),
+              latestItemOf: (item) => itemsById[item.id] ?? item,
+              onToggleChecked: onToggleChecked,
+              onOpenMenu: onOpenMenu,
+              onEdit: onEdit,
+              onDelete: onDelete,
+            ),
+          ShoppingCheckedSection(
+            key: const ValueKey('checked'),
+            items: state.checkedItems,
+            isExpanded: state.checkedExpanded,
             latestItemOf: (item) => itemsById[item.id] ?? item,
+            onToggleCheckedSection: onToggleCheckedSection,
+            onClearChecked: onClearChecked,
             onToggleChecked: onToggleChecked,
             onOpenMenu: onOpenMenu,
             onEdit: onEdit,
             onDelete: onDelete,
           ),
-        ShoppingCheckedSection(
-          key: const ValueKey('checked'),
-          items: state.checkedItems,
-          isExpanded: state.checkedExpanded,
-          latestItemOf: (item) => itemsById[item.id] ?? item,
-          onToggleCheckedSection: onToggleCheckedSection,
-          onClearChecked: onClearChecked,
-          onToggleChecked: onToggleChecked,
-          onOpenMenu: onOpenMenu,
-          onEdit: onEdit,
-          onDelete: onDelete,
-        ),
-        if (!isEmpty) SliverToBoxAdapter(child: SizedBox(height: bottomGap)),
-      ],
+          if (!isEmpty) SliverToBoxAdapter(child: SizedBox(height: bottomGap)),
+        ],
+      ),
     );
   }
 }

@@ -127,9 +127,9 @@ Ein Kommando wird aussortiert, wenn es fünfmal `failed` bekommen hat und das er
 | Schreiben | 300 ms nach dem letzten Ereignis von `commandsQueued`; jedes weitere Schreiben in dieser Zeit verschiebt die Runde, damit schnelle Aktionen in eine Anfrage gehen |
 | Netz | wenn `networkAvailableProvider` von „kein Netz“ zu „Netz“ wechselt ([app.md](app.md#lebenszyklus-und-netz)) |
 | Abruf | `pollIntervalSeconds` aus den gespeicherten Vorgaben nach einer abgeschlossenen Runde, ohne Vorgabe nach 60 s, nur im Vordergrund |
-| Anforderung | `syncNow` für andere Teile der App, etwa nach einem Beitritt ([#143](https://github.com/Murmli/MurmliV2/issues/143)); der Future endet nach der angestoßenen Runde. Derzeit ruft es noch niemand auf |
+| Anforderung | `syncNow` für andere Teile der App: Herunterziehen der geöffneten Einkaufsliste (`ShoppingListScreen`, [app.md](app.md#einkaufsliste)), später etwa nach einem Beitritt ([#143](https://github.com/Murmli/MurmliV2/issues/143)); der Future endet nach der angestoßenen Runde |
 
-Ein Aktualisieren von Hand (etwa durch Herunterziehen) gibt es nicht, entschieden in 127b. Es läuft immer nur eine Folge von Runden, und höchstens ein Zeitgeber für die nächste Runde wartet. Auslöser während einer Runde ergeben genau eine Folgerunde direkt danach, ein Schreiben nur nach einer abgeschlossenen Runde und keiner während einer Wartezeit vom Server.
+Aktualisieren von Hand gibt es nur als Herunterziehen der geöffneten Einkaufsliste über `syncNow` (die frühere Entscheidung aus 127b ohne Aktualisieren von Hand ist aufgehoben). Es läuft immer nur eine Folge von Runden, und höchstens ein Zeitgeber für die nächste Runde wartet. Auslöser während einer Runde ergeben genau eine Folgerunde direkt danach, ein Schreiben nur nach einer abgeschlossenen Runde und keiner während einer Wartezeit vom Server.
 
 | Ergebnis | Nächste Runde |
 | --- | --- |

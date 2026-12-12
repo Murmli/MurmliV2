@@ -1,6 +1,6 @@
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
 import 'package:app/app/features/shopping_list/views/items/shopping_item_row.dart';
-import 'package:app/app/ui_kit/components/tiles/category_tile.dart';
+import 'package:app/app/ui_kit/components/tiles/check_circle.dart';
 import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:app/app/ui_kit/foundations/app_theme.dart';
 import 'package:app/i18n/strings.g.dart';
@@ -39,12 +39,12 @@ Widget _demo() => TranslationProvider(
   ),
 );
 
-Finder _tileOf(String name) => find.descendant(
+Finder _checkCircleOf(String name) => find.descendant(
   of: find.ancestor(
     of: find.text(name),
     matching: find.byType(ShoppingItemRow),
   ),
-  matching: find.byType(CategoryTile),
+  matching: find.byType(CheckCircle),
 );
 
 Future<void> _send(WidgetTester tester, String text) async {
@@ -68,7 +68,7 @@ void main() {
       final handle = tester.ensureSemantics();
       await tester.pumpWidget(_demo());
 
-      await tester.tap(_tileOf('Karotte'));
+      await tester.tap(_checkCircleOf('Karotte'));
       await tester.pumpAndSettle();
 
       expect(find.bySemanticsLabel('Karotte wieder öffnen'), findsOneWidget);
@@ -82,7 +82,7 @@ void main() {
       final handle = tester.ensureSemantics();
       await tester.pumpWidget(_demo());
 
-      await tester.tap(_tileOf('Brot'));
+      await tester.tap(_checkCircleOf('Brot'));
       await tester.pumpAndSettle();
 
       expect(find.bySemanticsLabel('Brot abhaken'), findsOneWidget);

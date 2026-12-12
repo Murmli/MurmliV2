@@ -172,6 +172,7 @@ class _ShoppingListDemoState extends State<ShoppingListDemo> {
       onToggleCheckedSection: () =>
           setState(() => _checkedExpanded = !_checkedExpanded),
       onClearChecked: () {},
+      onRefresh: () => Future<void>.delayed(const Duration(seconds: 1)),
     );
   }
 }

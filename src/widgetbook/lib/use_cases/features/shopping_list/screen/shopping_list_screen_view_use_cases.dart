@@ -46,6 +46,7 @@ Widget _screenView(
     onDelete: (_) => Future.value(false),
     onToggleCheckedSection: () {},
     onClearChecked: () {},
+    onRefresh: () async {},
   );
 }
 

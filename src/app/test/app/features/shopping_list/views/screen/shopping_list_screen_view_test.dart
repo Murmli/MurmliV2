@@ -67,6 +67,7 @@ Widget _view(
   onDelete: (_) async => false,
   onToggleCheckedSection: () {},
   onClearChecked: () {},
+  onRefresh: () async {},
 );
 
 void main() {

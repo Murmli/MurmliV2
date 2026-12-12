@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
 import 'package:app/app/features/shopping_list/models/items/pending_shopping_entry.dart';
 import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
@@ -8,7 +10,7 @@ import 'package:app/app/features/shopping_list/views/entry/shopping_entry_field.
 import 'package:app/app/features/shopping_list/views/items/shopping_item_row.dart';
 import 'package:app/app/features/shopping_list/views/screen/shopping_list_opened_view.dart';
 import 'package:app/app/ui_kit/components/inputs/progress_pill.dart';
-import 'package:app/app/ui_kit/components/tiles/category_tile.dart';
+import 'package:app/app/ui_kit/components/tiles/check_circle.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -52,9 +54,11 @@ class _Host extends StatefulWidget {
     this.categoryOrder,
     this.pendingEntries = const [],
     this.header = const SizedBox.shrink(),
+    this.onRefresh,
     super.key,
   });
 
+  final RefreshCallback? onRefresh;
   final Widget header;
   final List<ShoppingItem> items;
   final List<MarketCategory>? categoryOrder;
@@ -116,15 +120,16 @@ class _HostState extends State<_Host> {
     onDelete: (_) async => false,
     onToggleCheckedSection: () {},
     onClearChecked: () {},
+    onRefresh: widget.onRefresh ?? () async {},
   );
 }
 
-Finder _tileOf(String name) => find.descendant(
+Finder _checkCircleOf(String name) => find.descendant(
   of: find.ancestor(
     of: find.text(name),
     matching: find.byType(ShoppingItemRow),
   ),
-  matching: find.byType(CategoryTile),
+  matching: find.byType(CheckCircle),
 );
 
 double _top(WidgetTester tester, String text) =>
@@ -255,7 +260,7 @@ void main() {
         ),
       );
 
-      await tester.tap(_tileOf('Karotte'));
+      await tester.tap(_checkCircleOf('Karotte'));
       await tester.pump();
 
       expect(find.textContaining('Gemüse').hitTestable(), findsNothing);
@@ -279,7 +284,7 @@ void main() {
         ),
       );
 
-      await tester.tap(_tileOf('Karotte'));
+      await tester.tap(_checkCircleOf('Karotte'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
@@ -312,7 +317,7 @@ void main() {
       );
 
       for (final name in ['Karotte', 'Zucchini', 'Spinat']) {
-        await tester.tap(_tileOf(name));
+        await tester.tap(_checkCircleOf(name));
         await tester.pump(const Duration(milliseconds: 50));
       }
       await tester.pumpAndSettle();
@@ -420,6 +425,38 @@ void main() {
 
       expect(fieldTop(), 0);
       expect(find.text('A0'), findsNothing);
+    });
+
+    testWidgets('pulling down calls onRefresh and the indicator spins until '
+        'it completes', (tester) async {
+      final refresh = Completer<void>();
+      var refreshCount = 0;
+      await pumpView(
+        tester,
+        _Host(
+          items: [_item('Karotte')],
+          onRefresh: () {
+            refreshCount++;
+            return refresh.future;
+          },
+        ),
+      );
+
+      await tester.fling(
+        find.byType(CustomScrollView),
+        const Offset(0, 300),
+        1000,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(refreshCount, 1);
+      expect(find.byType(RefreshProgressIndicator), findsOneWidget);
+
+      refresh.complete();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(RefreshProgressIndicator), findsNothing);
     });
 
     group('with 1,000 items', () {

@@ -21,6 +21,7 @@ class ShoppingListScreenView extends StatelessWidget {
     required this.onDelete,
     required this.onToggleCheckedSection,
     required this.onClearChecked,
+    required this.onRefresh,
     super.key,
   });
 
@@ -39,6 +40,7 @@ class ShoppingListScreenView extends StatelessWidget {
   final Future<bool> Function(ShoppingItem item) onDelete;
   final VoidCallback onToggleCheckedSection;
   final VoidCallback onClearChecked;
+  final RefreshCallback onRefresh;
 
   @override
   Widget build(BuildContext context) => switch (state) {
@@ -61,6 +63,7 @@ class ShoppingListScreenView extends StatelessWidget {
       onDelete: onDelete,
       onToggleCheckedSection: onToggleCheckedSection,
       onClearChecked: onClearChecked,
+      onRefresh: onRefresh,
     ),
   };
 }
