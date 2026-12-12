@@ -61,6 +61,17 @@ void main() {
       expect(find.byType(SettingsPage), findsOneWidget);
     });
 
+    testWidgets('shows the appearance before the language', (tester) async {
+      await openSettings(tester);
+
+      expect(
+        tester.getTopLeft(find.text(translations.theme.section)).dy,
+        lessThan(
+          tester.getTopLeft(find.text(translations.language.section)).dy,
+        ),
+      );
+    });
+
     testWidgets('selecting dark switches the app to the dark theme', (
       tester,
     ) async {
