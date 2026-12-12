@@ -60,7 +60,7 @@ class _RadiusEntry extends StatelessWidget {
     final textTheme = TextTheme.of(context);
     return MergeSemantics(
       child: SizedBox(
-        width: 120,
+        width: 140,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -70,7 +70,7 @@ class _RadiusEntry extends StatelessWidget {
                 border: Border.all(color: colors.line),
                 borderRadius: BorderRadius.circular(value),
               ),
-              child: const SizedBox(width: 80, height: 80),
+              child: const SizedBox(width: 120, height: 120),
             ),
             const SizedBox(height: AppSpacing.space8),
             Text(name, style: textTheme.labelMedium),

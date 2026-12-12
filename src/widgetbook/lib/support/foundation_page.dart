@@ -16,7 +16,7 @@ class FoundationPage extends StatelessWidget {
       alignment: AlignmentDirectional.topStart,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 720),
-        child: groups[index],
+        child: SizedBox(width: double.infinity, child: groups[index]),
       ),
     ),
   );

@@ -60,7 +60,7 @@ final _typographyEntry = RegExp(
   r"name: '(\w+)',\s*style: AppTypography\.(\w+),",
 );
 final _spacingEntry = RegExp(
-  r"(?:\(name: '(\w+)', value: AppSpacing\.(\w+)\)|_SpacingRow\(\s*name: '(\w+)',\s*caption: [^,]+,\s*barWidth: AppSpacing\.(\w+),?\s*\))",
+  r"(?:\(name: '(\w+)', value: AppSpacing\.(\w+)\)|_SpacingRow\(\s*name: '(\w+)',\s*caption: [^,]+,\s*gap: AppSpacing\.(\w+),?\s*\))",
 );
 final _radiusEntry = RegExp(r"\(name: '(\w+)', value: AppRadius\.(\w+)\)");
 

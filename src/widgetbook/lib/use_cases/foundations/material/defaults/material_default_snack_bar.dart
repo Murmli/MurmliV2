@@ -25,9 +25,13 @@ Widget materialDefaultSnackBar(BuildContext context) => FoundationPage(
           StateCell(
             label: 'Material default, not themed yet',
             width: _cellWidth,
-            child: SnackBar(
-              animation: kAlwaysCompleteAnimation,
-              content: Text(context.t.home.comingSoon),
+            child: MediaQuery.removePadding(
+              context: context,
+              removeBottom: true,
+              child: SnackBar(
+                animation: kAlwaysCompleteAnimation,
+                content: Text(context.t.home.comingSoon),
+              ),
             ),
           ),
         ],

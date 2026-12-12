@@ -38,12 +38,13 @@ Widget themedListTile(BuildContext context) {
               ),
             ),
             StateCell(
-              label: 'Selected',
+              label: 'Selected (check from ListEntry)',
               width: _cellWidth,
               child: _Tile(
                 ListTile(
                   title: title,
                   subtitle: subtitle,
+                  trailing: const Icon(Icons.check, size: 24),
                   selected: true,
                   onTap: () {},
                 ),

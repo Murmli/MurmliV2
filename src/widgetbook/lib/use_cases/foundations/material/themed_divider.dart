@@ -25,13 +25,16 @@ Widget themedDivider(BuildContext context) => FoundationPage(
           StateCell(
             label: 'Divider',
             width: _cellWidth,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(context.t.settings.language.german),
-                const Divider(),
-                Text(context.t.settings.language.english),
-              ],
+            child: Material(
+              type: MaterialType.transparency,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ListTile(title: Text(context.t.settings.language.german)),
+                  const Divider(),
+                  ListTile(title: Text(context.t.settings.language.english)),
+                ],
+              ),
             ),
           ),
         ],
