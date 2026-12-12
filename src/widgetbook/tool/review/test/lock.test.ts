@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, test } from "node:test";
 import { acquireLock } from "../src/lock.ts";
 
@@ -58,9 +58,23 @@ describe("acquireLock", () => {
 	test("a lock of an exited process is replaced", async () => {
 		await withLockFile(async (lockFile) => {
 			const exited = spawnSync(process.execPath, ["--eval", ""]);
-			const first = await acquireLock(lockFile, now);
-			await first.release();
-			await writeFile(lockFile, JSON.stringify({ pid: exited.pid }));
+			await mkdir(dirname(lockFile), { recursive: true });
+			await writeFile(lockFile, holderText(exited.pid, now));
+
+			const lock = await acquireLock(lockFile, now);
+
+			assert.equal(existsSync(`${lockFile}.takeover`), false);
+			await lock.release();
+		});
+	});
+
+	test("a lock of a live pid that started more than an hour ago is replaced because the pid may be reused", async () => {
+		await withLockFile(async (lockFile) => {
+			await mkdir(dirname(lockFile), { recursive: true });
+			await writeFile(
+				lockFile,
+				holderText(process.pid, new Date(now.getTime() - 2 * 60 * 60 * 1000)),
+			);
 
 			const lock = await acquireLock(lockFile, now);
 
@@ -68,13 +82,72 @@ describe("acquireLock", () => {
 		});
 	});
 
-	test("a lock file without a readable pid is not replaced", async () => {
+	test("a held lock names its path so that it can be deleted by hand", async () => {
 		await withLockFile(async (lockFile) => {
-			const first = await acquireLock(lockFile, now);
-			await first.release();
-			await writeFile(lockFile, "not json");
+			const lock = await acquireLock(lockFile, now);
 
-			await assert.rejects(acquireLock(lockFile, now), /Another review run/);
+			await assert.rejects(
+				acquireLock(lockFile, now),
+				new RegExp(`delete ${lockFile.replaceAll("\\", "\\\\")}`),
+			);
+
+			await lock.release();
+		});
+	});
+
+	test("an empty lock file that was just written is not replaced", async () => {
+		await withLockFile(async (lockFile) => {
+			await mkdir(dirname(lockFile), { recursive: true });
+			await writeFile(lockFile, "");
+			await utimes(lockFile, now, now);
+
+			await assert.rejects(acquireLock(lockFile, now), /no readable holder/);
+		});
+	});
+
+	test("an unreadable lock file older than the grace period is replaced", async () => {
+		await withLockFile(async (lockFile) => {
+			await mkdir(dirname(lockFile), { recursive: true });
+			await writeFile(lockFile, "not json");
+			const old = new Date(now.getTime() - 60 * 1000);
+			await utimes(lockFile, old, old);
+
+			const lock = await acquireLock(lockFile, now);
+
+			await lock.release();
+		});
+	});
+
+	test("concurrent takeovers of a stale lock leave exactly one holder", async () => {
+		await withLockFile(async (lockFile) => {
+			const exited = spawnSync(process.execPath, ["--eval", ""]);
+			await mkdir(dirname(lockFile), { recursive: true });
+			await writeFile(lockFile, holderText(exited.pid, now));
+
+			const results = await Promise.allSettled(
+				Array.from({ length: 6 }, () => acquireLock(lockFile, now)),
+			);
+
+			assert.equal(
+				results.filter((result) => result.status === "fulfilled").length,
+				1,
+			);
+			assert.equal(existsSync(`${lockFile}.takeover`), false);
+		});
+	});
+
+	test("release leaves a lock that another run took over", async () => {
+		await withLockFile(async (lockFile) => {
+			const lock = await acquireLock(lockFile, now);
+			await writeFile(lockFile, holderText(process.pid + 1, now));
+
+			await lock.release();
+
+			assert.equal(existsSync(lockFile), true);
 		});
 	});
 });
+
+function holderText(pid: number | undefined, startedAt: Date): string {
+	return JSON.stringify({ pid, startedAt: startedAt.toISOString() });
+}
