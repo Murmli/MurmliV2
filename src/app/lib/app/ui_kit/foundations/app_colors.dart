@@ -167,6 +167,9 @@ class AppColors extends ThemeExtension<AppColors> {
         blurRadius: 24,
         spreadRadius: -12,
       ),
+      // Hairline edge: dark shadows barely show on the dark background.
+      BoxShadow(color: Color(0x14FFF3E3), spreadRadius: 1),
+      BoxShadow(color: Color(0x1FFFF3E3), offset: Offset(0, -1)),
     ],
     navigationShadow: [
       BoxShadow(
@@ -175,6 +178,8 @@ class AppColors extends ThemeExtension<AppColors> {
         blurRadius: 32,
         spreadRadius: -8,
       ),
+      BoxShadow(color: Color(0x14FFF3E3), spreadRadius: 1),
+      BoxShadow(color: Color(0x24FFF3E3), offset: Offset(0, -1)),
     ],
   );
 
