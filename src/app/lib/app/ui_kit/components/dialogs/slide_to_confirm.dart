@@ -109,6 +109,8 @@ class _SlideToConfirmState extends State<SlideToConfirm>
                       child: Text(
                         widget.label,
                         textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                         style: TextTheme.of(context).labelLarge
                             ?.copyWith(color: colorScheme.onErrorContainer),
                       ),
