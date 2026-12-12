@@ -1,6 +1,9 @@
-import { spawn } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
+import { setTimeout as delay } from "node:timers/promises";
 
 const failureOutputLines = 40;
+const terminationTimeoutMilliseconds = 5000;
+const children = new Set<ChildProcess>();
 
 export function runCommand(
 	command: string,
@@ -13,7 +16,9 @@ export function runCommand(
 			env: { ...process.env, ...options.env },
 			shell: false,
 			windowsHide: true,
+			detached: process.platform !== "win32",
 		});
+		children.add(child);
 		let standardOutput = "";
 		let combinedOutput = "";
 		child.stdout.setEncoding("utf8");
@@ -25,8 +30,12 @@ export function runCommand(
 		child.stderr.on("data", (chunk: string) => {
 			combinedOutput += chunk;
 		});
-		child.on("error", reject);
+		child.on("error", (error) => {
+			children.delete(child);
+			reject(error);
+		});
 		child.on("close", (code, signal) => {
+			children.delete(child);
 			if (code === 0) {
 				resolve(standardOutput);
 				return;
@@ -43,4 +52,36 @@ export function runCommand(
 			);
 		});
 	});
+}
+
+export async function terminateChildren(): Promise<void> {
+	await Promise.all([...children].map(terminate));
+}
+
+async function terminate(child: ChildProcess): Promise<void> {
+	const { pid } = child;
+	if (
+		pid === undefined ||
+		child.exitCode !== null ||
+		child.signalCode !== null
+	) {
+		return;
+	}
+	const closed = new Promise<void>((resolve) => child.once("close", resolve));
+	await killTree(pid);
+	await Promise.race([closed, delay(terminationTimeoutMilliseconds)]);
+}
+
+async function killTree(pid: number): Promise<void> {
+	if (process.platform === "win32") {
+		await runCommand("taskkill", ["/pid", String(pid), "/T", "/F"], {
+			cwd: process.cwd(),
+		}).catch(() => undefined);
+		return;
+	}
+	try {
+		process.kill(-pid, "SIGTERM");
+	} catch {
+		// The process group is already gone.
+	}
 }

@@ -55,6 +55,7 @@ import {
 	writeManifest,
 } from "./manifest.ts";
 import { checkPrerequisites } from "./preflight.ts";
+import { terminateChildren } from "./process.ts";
 import {
 	type ReadbackEntry,
 	readbackReasons,
@@ -93,11 +94,19 @@ const lock = await acquireLock(locations.lockFile, new Date()).catch(
 	},
 );
 
-const cleanups: (() => Promise<void>)[] = [onceOnly(() => lock.release())];
+const restoreCanary = onceOnly(async () => {
+	const removed = await removeCanary(locations);
+	if (removed) {
+		await runBuildRunner(locations);
+	}
+	return removed;
+});
+const cleanups: (() => Promise<unknown>)[] = [onceOnly(() => lock.release())];
 let cleanupRun: Promise<void> | undefined;
 let signalReceived = false;
-process.on("SIGINT", handleSignal);
-process.on("SIGTERM", handleSignal);
+for (const signal of ["SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"] as const) {
+	process.on(signal, handleSignal);
+}
 
 const invalidReasons: string[] = [];
 let usageFailure = false;
@@ -139,16 +148,13 @@ async function review(): Promise<void> {
 	const browser = await chromium.launch();
 	cleanups.push(onceOnly(() => browser.close()));
 	try {
-		cleanups.push(onceOnly(removeAndRegenerateCanary));
-		if (await removeCanary(locations)) {
-			console.log("removed a canary left by an interrupted run");
-			await runBuildRunner(locations);
+		cleanups.push(restoreCanary);
+		let generatedCount: number;
+		try {
+			generatedCount = await buildWidgetbook(locations, useCasesFile, canary);
+		} finally {
+			canary.removed = await restoreCanary();
 		}
-		const generatedCount = await buildWidgetbook(
-			locations,
-			useCasesFile,
-			canary,
-		);
 		const useCases = parseUseCases(await readFile(useCasesFile, "utf8"));
 		const partition = partitionUseCases(useCases);
 		canary.pathsInBuild = partition.canary.map((useCase) => useCase.path);
@@ -408,23 +414,21 @@ async function capture(
 	}
 }
 
-async function removeAndRegenerateCanary(): Promise<void> {
-	if (await removeCanary(locations)) {
-		await runBuildRunner(locations);
-	}
-}
-
-function onceOnly(action: () => Promise<unknown>): () => Promise<void> {
-	let started: Promise<unknown> | undefined;
-	return async () => {
+function onceOnly<Value>(action: () => Promise<Value>): () => Promise<Value> {
+	let started: Promise<Value> | undefined;
+	return () => {
 		started ??= action();
-		await started;
+		return started;
 	};
 }
 
 function runCleanups(): Promise<void> {
 	cleanupRun ??= (async () => {
-		for (const cleanup of cleanups.toReversed()) {
+		for (
+			let cleanup = cleanups.pop();
+			cleanup !== undefined;
+			cleanup = cleanups.pop()
+		) {
 			try {
 				await cleanup();
 			} catch (error) {
@@ -437,10 +441,18 @@ function runCleanups(): Promise<void> {
 
 function handleSignal(): void {
 	if (signalReceived) {
-		process.exit(130);
+		void terminateChildren().finally(() => process.exit(130));
+		return;
 	}
 	signalReceived = true;
-	void runCleanups().finally(() => process.exit(130));
+	void interrupt();
+}
+
+async function interrupt(): Promise<void> {
+	await terminateChildren();
+	await runCleanups();
+	await terminateChildren();
+	process.exit(130);
 }
 
 async function collectFullReports(
