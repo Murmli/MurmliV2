@@ -8,7 +8,8 @@ import '../../ui_kit/components/navigation/subpage_header.dart';
 import '../../ui_kit/foundations/app_colors.dart';
 import '../../ui_kit/foundations/app_spacing.dart';
 import 'widgets/account/account_deletion_section.dart';
-import 'widgets/account/account_section.dart';
+import 'widgets/account/change_name_section.dart';
+import 'widgets/account/sign_out_section.dart';
 import 'widgets/language_section.dart';
 
 @RoutePage()
@@ -35,9 +36,11 @@ class AccountPage extends StatelessWidget {
                 AppSpacing.space32,
               ),
               children: const [
-                AccountSection(),
+                ChangeNameSection(),
                 SizedBox(height: AppSpacing.space12),
                 LanguageSection(),
+                SizedBox(height: AppSpacing.space12),
+                SignOutSection(),
                 SizedBox(height: AppSpacing.space32),
                 AccountDeletionSection(),
               ],

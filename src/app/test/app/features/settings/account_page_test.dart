@@ -9,7 +9,6 @@ import 'package:app/app/core/storage/preference_keys.dart';
 import 'package:app/app/features/onboarding/onboarding_page.dart';
 import 'package:app/app/features/settings/account_page.dart';
 import 'package:app/app/features/settings/settings_page.dart';
-import 'package:app/app/features/settings/widgets/account/account_section.dart';
 import 'package:app/app/features/settings/widgets/language_choice_sheet.dart';
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
 import 'package:app/app/features/shopping_list/providers/items/longer_deletion_undo_provider.dart';
@@ -67,7 +66,7 @@ void main() {
 
   group('AccountPage', () {
     testWidgets(
-      'shows changing the name as coming soon, then sign out, and delete account in its own block last',
+      'shows changing the name as coming soon first, then the language, sign out and delete account last',
       (tester) async {
         await openAccountPage(tester);
 
@@ -80,46 +79,18 @@ void main() {
           isFalse,
         );
         expect(find.text(translations.account.comingSoon), findsOneWidget);
-        double topOf(String text) => tester.getTopLeft(find.text(text)).dy;
-        expect(
-          [
-            topOf(translations.account.changeName),
-            topOf(translations.account.signOut),
-            topOf(translations.account.deleteAccount),
-          ],
-          orderedEquals(
-            [
-              topOf(translations.account.changeName),
-              topOf(translations.account.signOut),
-              topOf(translations.account.deleteAccount),
-            ]..sort(),
-          ),
-        );
-        expect(
-          find.descendant(
-            of: find.byType(AccountSection),
-            matching: find.text(translations.account.deleteAccount),
-          ),
-          findsNothing,
-        );
+        final tops = [
+          for (final text in [
+            translations.account.changeName,
+            translations.language.section,
+            translations.account.signOut,
+            translations.account.deleteAccount,
+          ])
+            tester.getTopLeft(find.text(text).first).dy,
+        ];
+        expect(tops, orderedEquals([...tops]..sort()));
       },
     );
-
-    testWidgets('shows the language between sign out and delete account', (
-      tester,
-    ) async {
-      await openAccountPage(tester);
-
-      final tops = [
-        for (final text in [
-          translations.account.signOut,
-          translations.language.section,
-          translations.account.deleteAccount,
-        ])
-          tester.getTopLeft(find.text(text).first).dy,
-      ];
-      expect(tops, orderedEquals([...tops]..sort()));
-    });
 
     testWidgets('the language row shows the current language', (tester) async {
       await openAccountPage(tester);

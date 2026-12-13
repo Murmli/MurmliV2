@@ -9,32 +9,21 @@ import '../../../../ui_kit/components/dialogs/confirmation_dialog.dart';
 import '../../../../ui_kit/components/dialogs/message_dialog.dart';
 import '../../../../ui_kit/components/lists/card_group.dart';
 import '../../../../ui_kit/components/lists/list_entry.dart';
-import '../../../../ui_kit/components/text_badge.dart';
 import '../../../../ui_kit/foundations/app_symbols.dart';
 import '../../providers/account_actions_provider.dart';
 import '../settings_progress_indicator.dart';
 
-class AccountSection extends ConsumerWidget {
-  const AccountSection({super.key});
+class SignOutSection extends ConsumerWidget {
+  const SignOutSection({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final translations = context.t.settings.account;
     final runningAction = ref.watch(accountActionsProvider);
     return CardGroup(
       children: [
         ListEntry(
-          icon: Symbols.badge_rounded,
-          title: translations.changeName,
-          isEnabled: false,
-          trailing: ExcludeSemantics(
-            child: TextBadge(label: translations.comingSoon),
-          ),
-          semanticsValue: translations.comingSoonHint,
-        ),
-        ListEntry(
           icon: Symbols.logout_rounded,
-          title: translations.signOut,
+          title: context.t.settings.account.signOut,
           trailing: runningAction == AccountAction.signOut
               ? const SettingsProgressIndicator()
               : null,
