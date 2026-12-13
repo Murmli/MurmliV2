@@ -12,6 +12,7 @@ import 'utf16_length_limit.dart';
 
 const _fieldHeight = 52.0;
 const _buttonDiameter = 42.0;
+const _disabledSendOpacity = 0.4;
 
 class PillInputField extends HookWidget {
   const PillInputField({
@@ -57,13 +58,13 @@ class PillInputField extends HookWidget {
     final text = useValueListenable(controller).text;
     final hintStyle = textTheme.bodyMedium?.copyWith(color: colors.inkTertiary);
     final placeholder = this.placeholder;
+    final canSend = text.trim().isNotEmpty;
 
     void submit() {
-      if (controller.text.trim().isEmpty) {
-        return;
+      if (controller.text.trim().isNotEmpty) {
+        onSubmitted(controller.text);
+        controller.clear();
       }
-      onSubmitted(controller.text);
-      controller.clear();
     }
 
     return Container(
@@ -149,8 +150,9 @@ class PillInputField extends HookWidget {
               TextFieldTapRegion(
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
+                  spacing: AppSpacing.space4,
                   children: [
-                    if (attachLabel case final attachText?) ...[
+                    if (attachLabel case final attachText?)
                       _FieldActionButton(
                         icon: Symbols.attach_file_rounded,
                         label: attachText,
@@ -158,14 +160,16 @@ class PillInputField extends HookWidget {
                         onPressed: onAttach,
                         unavailableHint: attachUnavailableHint,
                       ),
-                      const SizedBox(width: AppSpacing.space4),
-                    ],
-                    _FieldActionButton(
-                      icon: Symbols.arrow_upward_rounded,
-                      label: sendLabel,
-                      hint: label,
-                      isActive: text.trim().isNotEmpty,
-                      onPressed: text.trim().isNotEmpty ? submit : null,
+                    AnimatedOpacity(
+                      opacity: canSend ? 1 : _disabledSendOpacity,
+                      duration: AppMotion.short(context),
+                      child: _FieldActionButton(
+                        icon: Symbols.arrow_upward_rounded,
+                        label: sendLabel,
+                        hint: label,
+                        isActive: canSend,
+                        onPressed: canSend ? submit : null,
+                      ),
                     ),
                   ],
                 ),

@@ -20,7 +20,7 @@ Future<void> _pumpBar(
     child: FloatingNavigationBar(
       items: [
         const FloatingNavigationItem(
-          icon: Symbols.restaurant_menu_rounded,
+          icon: Symbols.menu_book_rounded,
           label: 'Rezepte',
         ),
         const FloatingNavigationItem(

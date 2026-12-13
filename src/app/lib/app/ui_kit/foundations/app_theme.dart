@@ -15,6 +15,7 @@ import 'themes/lists/list_tile_theme.dart';
 import 'themes/progress_indicator_theme.dart';
 import 'themes/snack_bar_theme.dart';
 import 'themes/switch_theme.dart';
+import 'themes/text_selection_theme.dart';
 
 abstract final class AppTheme {
   static final light = _build(AppColors.light, Brightness.light);
@@ -85,6 +86,7 @@ abstract final class AppTheme {
       switchTheme: buildSwitchTheme(colors),
       snackBarTheme: buildSnackBarTheme(colors),
       inputDecorationTheme: buildInputDecorationTheme(colors),
+      textSelectionTheme: buildTextSelectionTheme(colors),
       extensions: [colors],
     );
   }

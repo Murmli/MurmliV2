@@ -6,7 +6,7 @@ import '../../core/router/app_router.dart';
 import '../../ui_kit/foundations/app_symbols.dart';
 
 enum HomeTab {
-  recipes(icon: Symbols.restaurant_menu_rounded, route: RecipesRoute()),
+  recipes(icon: Symbols.menu_book_rounded, route: RecipesRoute()),
   planner(icon: Symbols.calendar_today_rounded, route: PlannerRoute()),
   chat(icon: Symbols.auto_awesome_rounded, route: ChatRoute()),
   shoppingList(icon: Symbols.shopping_cart_rounded, route: ShoppingListRoute()),

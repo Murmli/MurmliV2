@@ -12,7 +12,7 @@ List<FloatingNavigationItem> _items(
   final tabs = context.t.home.tabs;
   return [
     FloatingNavigationItem(
-      icon: Symbols.restaurant_menu_rounded,
+      icon: Symbols.menu_book_rounded,
       label: tabs.recipes.label,
     ),
     FloatingNavigationItem(

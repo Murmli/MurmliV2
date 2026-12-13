@@ -73,6 +73,7 @@ void main() {
     testWidgets('the shopping list tab shows the list below the header', (
       tester,
     ) async {
+      final listTitle = AppLocale.de.buildSync().shoppingList.lists.headerTitle;
       await pumpApp(tester, signedInAccount: const Account(id: 'account'));
 
       await tester.tap(find.text(translations.shoppingList.label));
@@ -96,7 +97,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(HomeHeader),
-          matching: find.text(translations.shoppingList.title),
+          matching: find.text(listTitle),
         ),
         findsOneWidget,
       );
