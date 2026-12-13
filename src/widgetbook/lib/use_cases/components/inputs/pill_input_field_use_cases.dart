@@ -27,7 +27,6 @@ Widget _field(
     child: Align(
       alignment: AlignmentDirectional.topCenter,
       child: PillInputField(
-        key: ValueKey(initialText),
         hint: entry.hint,
         label: entry.label,
         sendLabel: entry.send,

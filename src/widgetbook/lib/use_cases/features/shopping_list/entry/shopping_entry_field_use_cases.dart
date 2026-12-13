@@ -18,7 +18,6 @@ Widget _field(
   child: Align(
     alignment: AlignmentDirectional.topCenter,
     child: ShoppingEntryField(
-      key: ValueKey(initialText),
       checkedCount: checkedCount,
       totalCount: totalCount,
       pendingEntries: pendingEntries,
