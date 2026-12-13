@@ -155,7 +155,12 @@ class ShoppingItemEditorView extends HookWidget {
               ),
             ],
           ),
-          if (showsQuantityError) const _QuantityError(),
+          if (showsQuantityError)
+            _QuantityError(
+              message: isZeroQuantityInput(quantityController.text)
+                  ? editor.zeroQuantity
+                  : editor.invalidQuantity(max: maxQuantity),
+            ),
           SelectField(
             label: editor.category,
             value: marketCategoryLabel(translations, category.value),
@@ -172,13 +177,15 @@ class ShoppingItemEditorView extends HookWidget {
 }
 
 class _QuantityError extends StatelessWidget {
-  const _QuantityError();
+  const _QuantityError({required this.message});
+
+  final String message;
 
   @override
   Widget build(BuildContext context) => Semantics(
     liveRegion: true,
     child: Text(
-      context.t.shoppingList.editor.invalidQuantity(max: maxQuantity),
+      message,
       style: AppTypography.smallLabel.copyWith(
         color: context.colors.categoryRed,
       ),

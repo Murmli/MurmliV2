@@ -39,6 +39,20 @@ void main() {
     });
   });
 
+  group('isZeroQuantityInput', () {
+    test('is true for a plain number that equals zero', () {
+      for (final text in ['0', '0,', '0.', '0,000', ' 00 ']) {
+        expect(isZeroQuantityInput(text), isTrue, reason: text);
+      }
+    });
+
+    test('is false for empty, positive and unreadable input', () {
+      for (final text in ['', '  ', ',', '0,0001', '1', '-0', 'abc', '0e1']) {
+        expect(isZeroQuantityInput(text), isFalse, reason: text);
+      }
+    });
+  });
+
   group('isQuantityInputIncomplete', () {
     test('is true for a beginning that can still become valid', () {
       for (final text in ['0', '0,', '0.', '0,0', '0,00', ',', '.', ' 0 ']) {

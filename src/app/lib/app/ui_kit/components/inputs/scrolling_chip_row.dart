@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -34,7 +35,8 @@ class ScrollingChipRow extends HookWidget {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final childContexts = <BuildContext>[];
         rowKey.currentContext?.visitChildElements(childContexts.add);
-        if (index < childContexts.length) {
+        if (index < childContexts.length &&
+            !_isFullyVisible(childContexts[index])) {
           unawaited(
             Scrollable.ensureVisible(childContexts[index], alignment: 0.5),
           );
@@ -76,6 +78,17 @@ class ScrollingChipRow extends HookWidget {
       ),
     );
   }
+}
+
+bool _isFullyVisible(BuildContext childContext) {
+  final renderObject = childContext.findRenderObject();
+  if (renderObject == null) {
+    return false;
+  }
+  final viewport = RenderAbstractViewport.of(renderObject);
+  final offset = Scrollable.of(childContext).position.pixels;
+  return offset <= viewport.getOffsetToReveal(renderObject, 0).offset &&
+      offset >= viewport.getOffsetToReveal(renderObject, 1).offset;
 }
 
 class _EdgeFade extends StatelessWidget {

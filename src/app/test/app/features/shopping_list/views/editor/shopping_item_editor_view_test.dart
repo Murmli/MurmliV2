@@ -16,6 +16,7 @@ import '../../../../../helpers/reduced_motion.dart';
 
 const _invalidQuantityText =
     'Menge ungültig. Erlaubt ist eine Zahl über 0 bis 999.999,999 mit höchstens drei Nachkommastellen.';
+const _zeroQuantityText = 'Die Menge muss größer als 0 sein.';
 
 ShoppingItem _item({
   String name = 'Milch',
@@ -237,8 +238,21 @@ void main() {
       await tester.enterText(_nameField, 'Brot');
       await tester.pump();
 
-      expect(find.text(_invalidQuantityText), findsOneWidget);
+      expect(find.text(_zeroQuantityText), findsOneWidget);
+      expect(find.text(_invalidQuantityText), findsNothing);
       expect(_isSaveEnabled(tester), isFalse);
+    });
+
+    testWidgets('explains a complete zero with its own message at once', (
+      tester,
+    ) async {
+      await _pump(tester, _item());
+
+      await tester.enterText(_quantityField, '0,000');
+      await tester.pump();
+
+      expect(find.text(_zeroQuantityText), findsOneWidget);
+      expect(find.text(_invalidQuantityText), findsNothing);
     });
 
     testWidgets('hides the error of a prefix again when it regains focus', (
@@ -252,7 +266,7 @@ void main() {
       await tester.showKeyboard(_quantityField);
       await tester.pump();
 
-      expect(find.text(_invalidQuantityText), findsNothing);
+      expect(find.text(_zeroQuantityText), findsNothing);
     });
 
     testWidgets('hides the error again after the quantity is fixed', (

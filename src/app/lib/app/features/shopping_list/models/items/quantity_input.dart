@@ -24,6 +24,12 @@ bool isValidQuantityInput(String text) {
   return quantity != null && isValidQuantity(quantity);
 }
 
+bool isZeroQuantityInput(String text) {
+  final trimmed = text.trim();
+  return _plainNumberPattern.hasMatch(trimmed) &&
+      double.tryParse(trimmed.replaceAll(',', '.')) == 0;
+}
+
 bool isQuantityInputIncomplete(String text) {
   final trimmed = text.trim();
   if (trimmed.isEmpty || !_plainNumberPattern.hasMatch(trimmed)) {

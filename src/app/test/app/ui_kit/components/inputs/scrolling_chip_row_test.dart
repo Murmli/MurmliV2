@@ -82,6 +82,18 @@ void main() {
       expect(_fadesStart(tester), isTrue);
     });
 
+    testWidgets('stays at the start when the initially visible chip already '
+        'shows there', (tester) async {
+      await _pumpRow(tester, chipCount: 5, initiallyVisibleIndex: 2);
+      await tester.pumpAndSettle();
+
+      expect((_fadesStart(tester), _fadesEnd(tester)), (false, true));
+      expect(
+        tester.getRect(find.text('0')).left,
+        tester.getRect(find.byType(ScrollingChipRow)).left,
+      );
+    });
+
     testWidgets('shows the initially visible chip after the first frame', (
       tester,
     ) async {

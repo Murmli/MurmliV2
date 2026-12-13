@@ -191,7 +191,7 @@ void main() {
   });
 
   group('ShoppingUnitChips layout', () {
-    testWidgets('keeps every chip inside 320 px without overflow', (
+    testWidgets('fits 320 px without overflow and shows the selected chip', (
       tester,
     ) async {
       tester.view.physicalSize = const Size(320, 800);
@@ -200,12 +200,13 @@ void main() {
       await _pumpChips(tester, MeasurementUnit.package);
 
       expect(tester.takeException(), isNull);
-      for (final chip in find.byType(SelectableChip).evaluate()) {
-        expect(
-          tester.getRect(find.byWidget(chip.widget)).right,
-          lessThanOrEqualTo(320),
-        );
-      }
+      final selected = tester.getRect(
+        find.byWidgetPredicate(
+          (widget) => widget is SelectableChip && widget.isSelected,
+        ),
+      );
+      expect(selected.left, greaterThanOrEqualTo(0));
+      expect(selected.right, lessThanOrEqualTo(320));
     });
 
     testWidgets('keeps the menu names readable at 320 px', (tester) async {
