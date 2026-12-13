@@ -62,6 +62,7 @@ ShoppingListSwitcherView _view(
   onOpenList: calls.opened.add,
   onRenameList: calls.renamed.add,
   onCreateList: () => calls.created++,
+  ownListLimit: 42,
   onClosed: onClosed ?? () => calls.closed++,
 );
 
@@ -273,17 +274,27 @@ void main() {
       expect(calls.created, 1);
     });
 
-    testWidgets('a disabled action shows no hint and does nothing', (
-      tester,
-    ) async {
+    testWidgets('a disabled action does nothing and names the limit below '
+        'it', (tester) async {
       final calls = await _pump(tester, canCreateList: false);
 
       expect(_createButton(tester).onPressed, isNull);
       await tester.tap(find.text('Neue Liste'), warnIfMissed: false);
       expect(calls.created, 0);
-      expect(find.textContaining('Limit'), findsNothing);
-      expect(find.textContaining('42'), findsNothing);
-      expect(find.textContaining('maximal'), findsNothing);
+      final hint = find.text(
+        'Höchstens 42 eigene Listen. Lösche eine, um eine neue anzulegen.',
+      );
+      expect(hint, findsOneWidget);
+      expect(
+        tester.getRect(hint).top,
+        greaterThan(tester.getRect(find.text('Neue Liste')).bottom),
+      );
+    });
+
+    testWidgets('an enabled action shows no limit hint', (tester) async {
+      await _pump(tester);
+
+      expect(find.textContaining('Höchstens'), findsNothing);
     });
   });
 
@@ -308,27 +319,6 @@ void main() {
       expect(find.text('Liste 41').hitTestable(), findsOneWidget);
       expect(find.text('Neue Liste').hitTestable(), findsOneWidget);
       expect(find.text('Deine Listen').hitTestable(), findsOneWidget);
-    });
-
-    testWidgets('the corner button expands to the full height and back', (
-      tester,
-    ) async {
-      await _pump(tester, lists: manyLists, openedListId: null);
-      final cappedHeight = _frameHeight(tester);
-      expect(find.byTooltip('Vergrößern'), findsOneWidget);
-
-      await tester.tap(find.byTooltip('Vergrößern'));
-      await tester.pumpAndSettle();
-
-      expect(find.byTooltip('Verkleinern'), findsOneWidget);
-      expect(_frameHeight(tester), greaterThan(cappedHeight));
-      expect(find.text('Neue Liste').hitTestable(), findsOneWidget);
-
-      await tester.tap(find.byTooltip('Verkleinern'));
-      await tester.pumpAndSettle();
-
-      expect(find.byTooltip('Vergrößern'), findsOneWidget);
-      expect(_frameHeight(tester), cappedHeight);
     });
   });
 
@@ -495,6 +485,7 @@ void main() {
             onOpenList: close,
             onRenameList: calls.renamed.add,
             onCreateList: () => calls.created++,
+            ownListLimit: 42,
             onClosed: () => calls.closed++,
           ),
         ),

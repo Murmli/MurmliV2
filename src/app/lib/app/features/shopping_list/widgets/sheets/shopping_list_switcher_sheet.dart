@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/lists/list_recency_order.dart';
 import '../../models/lists/shopping_list_choices.dart';
+import '../../models/writing/shopping_limits.dart';
 import '../../providers/lists/opened_shopping_list_provider.dart';
 import '../../providers/lists/shopping_list_choices_provider.dart';
 import '../../providers/lists/shopping_list_opened_times_provider.dart';
@@ -47,6 +48,7 @@ class ShoppingListSwitcherSheet extends HookConsumerWidget {
     final openedList = ref.read(openedShoppingListProvider.notifier);
     return ShoppingListSwitcherView(
       choices: choices,
+      ownListLimit: maxOwnListsPerAccount,
       vanished: ref.watch(
         openedShoppingListProvider.select((state) => state.notice),
       ),

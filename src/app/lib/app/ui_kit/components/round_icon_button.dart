@@ -7,6 +7,7 @@ enum RoundIconButtonVariant {
   elevated(diameter: 48, iconSize: AppIconSize.medium),
   plain(diameter: 44, iconSize: AppIconSize.medium),
   plainSmallIcon(diameter: 44, iconSize: AppIconSize.small),
+  plainTertiary(diameter: 44, iconSize: AppIconSize.medium),
   tonal(diameter: 44, iconSize: AppIconSize.medium);
 
   const RoundIconButtonVariant({
@@ -50,6 +51,7 @@ class RoundIconButton extends StatelessWidget {
         null,
         colors.inkSecondary,
       ),
+      RoundIconButtonVariant.plainTertiary => (null, null, colors.inkTertiary),
       RoundIconButtonVariant.tonal => (
         colors.primarySoft,
         null,

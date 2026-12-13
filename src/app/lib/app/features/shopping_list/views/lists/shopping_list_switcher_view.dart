@@ -6,8 +6,10 @@ import '../../../../ui_kit/components/lists/selectable_list_row.dart';
 import '../../../../ui_kit/components/notices/inline_notice.dart';
 import '../../../../ui_kit/components/round_icon_button.dart';
 import '../../../../ui_kit/components/sheets/bottom_sheet_frame.dart';
+import '../../../../ui_kit/foundations/app_colors.dart';
 import '../../../../ui_kit/foundations/app_spacing.dart';
 import '../../../../ui_kit/foundations/app_symbols.dart';
+import '../../../../ui_kit/foundations/app_typography.dart';
 import '../../models/lists/shopping_list_choices.dart';
 import '../../models/lists/shopping_list_summary.dart';
 import '../../models/lists/vanished_shopping_list.dart';
@@ -20,6 +22,7 @@ class ShoppingListSwitcherView extends HookWidget {
     required this.onOpenList,
     required this.onRenameList,
     required this.onCreateList,
+    required this.ownListLimit,
     this.vanished,
     this.onClosed,
     super.key,
@@ -30,6 +33,7 @@ class ShoppingListSwitcherView extends HookWidget {
   final ValueChanged<String> onOpenList;
   final ValueChanged<String> onRenameList;
   final VoidCallback onCreateList;
+  final int ownListLimit;
 
   /// Runs once after the view has left the tree, and only when a vanished list
   /// was shown. The host acknowledges the notice here.
@@ -40,7 +44,6 @@ class ShoppingListSwitcherView extends HookWidget {
     final translations = context.t;
     final listTranslations = translations.shoppingList.lists;
     final vanished = this.vanished;
-    final isExpanded = useState(false);
     final latest = useRef((vanished: vanished, onClosed: onClosed));
     latest.value = (vanished: vanished, onClosed: onClosed);
     useEffect(
@@ -57,23 +60,26 @@ class ShoppingListSwitcherView extends HookWidget {
     );
     return BottomSheetFrame(
       title: listTranslations.title,
-      height: isExpanded.value
-          ? BottomSheetHeight.expanded
-          : BottomSheetHeight.capped,
-      trailing: RoundIconButton(
-        variant: RoundIconButtonVariant.plain,
-        icon: isExpanded.value
-            ? Symbols.close_fullscreen_rounded
-            : Symbols.open_in_full_rounded,
-        tooltip: isExpanded.value
-            ? listTranslations.collapse
-            : listTranslations.expand,
-        onPressed: () => isExpanded.value = !isExpanded.value,
-      ),
-      actions: FilledButton.tonalIcon(
-        icon: const Icon(Symbols.add_rounded),
-        label: Text(listTranslations.newList),
-        onPressed: choices.canCreateList ? onCreateList : null,
+      height: BottomSheetHeight.capped,
+      actions: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpacing.space8,
+        children: [
+          FilledButton.tonalIcon(
+            icon: const Icon(Symbols.add_rounded),
+            label: Text(listTranslations.newList),
+            onPressed: choices.canCreateList ? onCreateList : null,
+          ),
+          if (!choices.canCreateList)
+            Text(
+              listTranslations.limitReachedHint(max: ownListLimit),
+              textAlign: TextAlign.center,
+              style: AppTypography.smallLabel.copyWith(
+                color: context.colors.inkSecondary,
+              ),
+            ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -138,7 +144,7 @@ class _ListRow extends StatelessWidget {
       isSelected: isOpened,
       semanticsValue: isOpened ? translations.shoppingList.lists.opened : null,
       trailing: RoundIconButton(
-        variant: RoundIconButtonVariant.plain,
+        variant: RoundIconButtonVariant.plainTertiary,
         icon: Symbols.edit_rounded,
         tooltip: translations.shoppingList.lists.renameList(name: displayName),
         onPressed: () => onRenameList(list.id),

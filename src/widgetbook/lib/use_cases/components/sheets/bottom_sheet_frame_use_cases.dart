@@ -125,7 +125,7 @@ Widget withActionsBottomSheetFrame(BuildContext context) {
           ),
           OutlinedButton(
             onPressed: () => close(null),
-            child: Text(translations.checkedSectionClear),
+            child: Text(translations.menu.deleteChecked),
           ),
         ],
       ),

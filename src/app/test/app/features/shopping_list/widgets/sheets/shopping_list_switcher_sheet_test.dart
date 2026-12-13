@@ -20,7 +20,6 @@ import '../../../../../helpers/shopping_list/shopping_list_tab.dart';
 void main() {
   final translations = AppLocale.de.buildSync();
   final shoppingList = translations.shoppingList;
-  final tabTitle = translations.home.tabs.shoppingList.title;
 
   Finder inHeader(Finder finder) =>
       find.descendant(of: find.byType(HomeHeader), matching: finder);
@@ -239,7 +238,7 @@ void main() {
       (tester) async {
         await openShoppingListTab(tester);
 
-        await openSwitcher(tester, tabTitle);
+        await openSwitcher(tester, shoppingList.lists.headerTitle);
 
         expect(find.byType(ShoppingListSwitcherView), findsOneWidget);
         expect(find.text(shoppingList.lists.newList), findsOneWidget);

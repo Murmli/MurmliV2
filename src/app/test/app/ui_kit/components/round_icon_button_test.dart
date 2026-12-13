@@ -62,7 +62,8 @@ void main() {
           RoundIconButtonVariant.elevated ||
           RoundIconButtonVariant.tonal => AppColors.light.surfaceSecondary,
           RoundIconButtonVariant.plain ||
-          RoundIconButtonVariant.plainSmallIcon => null,
+          RoundIconButtonVariant.plainSmallIcon ||
+          RoundIconButtonVariant.plainTertiary => null,
         };
 
         expect(_fillOf(button, const {WidgetState.disabled}), expectedFill);
