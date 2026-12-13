@@ -9,12 +9,11 @@ import '../../../../ui_kit/components/tiles/check_circle.dart';
 import '../../../../ui_kit/foundations/app_colors.dart';
 import '../../../../ui_kit/foundations/app_haptics.dart';
 import '../../../../ui_kit/foundations/app_spacing.dart';
-import '../../../../ui_kit/foundations/app_symbols.dart';
 import '../../models/items/shopping_item.dart';
 import 'quantity_label.dart';
+import 'shopping_recipe_line.dart';
 
-const double _recipeLineSpacing = 6;
-const double _recipeSymbolSize = 12;
+const double _stackedQuantityTextScale = 1.5;
 
 class ShoppingItemRow extends StatelessWidget {
   const ShoppingItemRow({
@@ -138,6 +137,37 @@ class _RowContent extends StatelessWidget {
     final textTheme = TextTheme.of(context);
     final recipeLink = item.recipeLink;
     final quantity = quantityLabel(context.t, item);
+    final stacksQuantity =
+        MediaQuery.textScalerOf(context).scale(1) >= _stackedQuantityTextScale;
+    final quantityTarget = _QuantityTarget(
+      quantity: quantity,
+      isChecked: item.checked,
+      alignment: stacksQuantity
+          ? AlignmentDirectional.centerStart
+          : AlignmentDirectional.centerEnd,
+      onTap: onQuantityTap,
+    );
+    final details = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 1,
+      children: [
+        Text(
+          item.name,
+          style: textTheme.bodyMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+            height: 20 / 15,
+            color: item.checked ? colors.inkTertiary : colors.ink,
+            decoration: item.checked ? TextDecoration.lineThrough : null,
+          ),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+        if (!item.checked && recipeLink != null)
+          ShoppingRecipeLine(recipeName: recipeLink.recipeName),
+        if (stacksQuantity && quantity != null) quantityTarget,
+      ],
+    );
     return Row(
       spacing: AppSpacing.space8,
       children: [
@@ -146,93 +176,57 @@ class _RowContent extends StatelessWidget {
             padding: const EdgeInsetsDirectional.symmetric(
               vertical: AppSpacing.space8,
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 1,
-              children: [
-                Text(
-                  item.name,
-                  style: textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    height: 20 / 15,
-                    color: item.checked ? colors.inkTertiary : colors.ink,
-                    decoration: item.checked
-                        ? TextDecoration.lineThrough
-                        : null,
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                if (!item.checked && recipeLink != null)
-                  _RecipeLine(recipeName: recipeLink.recipeName),
-              ],
-            ),
+            child: details,
           ),
         ),
-        // Not a button of its own for screen readers: the quantity stays in
-        // the row's label and the check target names the same action.
-        GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          excludeFromSemantics: true,
-          onTap: onQuantityTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              minWidth: kMinInteractiveDimension,
-              minHeight: kMinInteractiveDimension,
-            ),
-            child: Align(
-              alignment: AlignmentDirectional.centerEnd,
-              widthFactor: 1,
-              heightFactor: 1,
-              child: quantity == null
-                  ? null
-                  : Text(
-                      quantity,
-                      style: textTheme.labelLarge?.copyWith(
-                        color: item.checked
-                            ? colors.inkTertiary
-                            : colors.inkSecondary,
-                      ),
-                    ),
-            ),
-          ),
-        ),
+        if (!stacksQuantity) quantityTarget,
       ],
     );
   }
 }
 
-class _RecipeLine extends StatelessWidget {
-  const _RecipeLine({required this.recipeName});
+class _QuantityTarget extends StatelessWidget {
+  const _QuantityTarget({
+    required this.quantity,
+    required this.isChecked,
+    required this.alignment,
+    required this.onTap,
+  });
 
-  final String recipeName;
+  final String? quantity;
+  final bool isChecked;
+  final AlignmentDirectional alignment;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final quantity = this.quantity;
     final colors = context.colors;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: _recipeLineSpacing,
-      children: [
-        Icon(
-          Symbols.menu_book_rounded,
-          size: _recipeSymbolSize,
-          color: colors.inkSecondary,
+    // Not a button of its own for screen readers: the quantity stays in the
+    // row's label and the check target names the same action.
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minWidth: kMinInteractiveDimension,
+          minHeight: kMinInteractiveDimension,
         ),
-        Flexible(
-          child: Text(
-            recipeName,
-            style: TextTheme.of(context).labelSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-              height: 14 / 11,
-              color: colors.inkSecondary,
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
+        child: Align(
+          alignment: alignment,
+          widthFactor: 1,
+          heightFactor: 1,
+          child: quantity == null
+              ? null
+              : Text(
+                  quantity,
+                  style: TextTheme.of(context).labelLarge?.copyWith(
+                    color: isChecked ? colors.inkTertiary : colors.inkSecondary,
+                  ),
+                ),
         ),
-      ],
+      ),
     );
   }
 }

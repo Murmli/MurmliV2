@@ -49,21 +49,28 @@ Future<_Calls> _pumpRow(
   WidgetTester tester,
   ShoppingItem item, {
   TextDirection textDirection = TextDirection.ltr,
+  double textScale = 1,
 }) async {
   final calls = _Calls();
   await pumpView(
     tester,
-    ListView(
-      children: [
-        ShoppingItemRow(
-          item: item,
-          showDivider: false,
-          onToggleChecked: () => calls.toggled++,
-          onOpenMenu: () => calls.menuOpened++,
-          onEdit: () => calls.edited++,
-          onDelete: calls.delete,
+    Builder(
+      builder: (context) => MediaQuery(
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: TextScaler.linear(textScale)),
+        child: ListView(
+          children: [
+            ShoppingItemRow(
+              item: item,
+              showDivider: false,
+              onToggleChecked: () => calls.toggled++,
+              onOpenMenu: () => calls.menuOpened++,
+              onEdit: () => calls.edited++,
+              onDelete: calls.delete,
+            ),
+          ],
         ),
-      ],
+      ),
     ),
     textDirection: textDirection,
   );
@@ -249,6 +256,35 @@ void main() {
       await tester.pumpAndSettle();
       expect(calls.deleted, 2);
       handle.dispose();
+    });
+  });
+
+  group('ShoppingItemRow large text', () {
+    final item = _item(quantity: 2, unitKey: 'liter');
+
+    testWidgets('at twice the text size the quantity stands below the name '
+        'and a tap on it only toggles', (tester) async {
+      final calls = await _pumpRow(tester, item, textScale: 2);
+
+      final name = tester.getRect(find.text('Milch'));
+      final quantity = tester.getRect(find.text('2 l'));
+      expect(quantity.top, greaterThanOrEqualTo(name.bottom));
+      expect(quantity.left, name.left);
+
+      await tester.tap(find.text('2 l'));
+
+      expect((calls.toggled, calls.menuOpened), (1, 0));
+    });
+
+    testWidgets('at the normal text size the quantity stands beside the name', (
+      tester,
+    ) async {
+      await _pumpRow(tester, item);
+
+      final name = tester.getRect(find.text('Milch'));
+      final quantity = tester.getRect(find.text('2 l'));
+      expect(quantity.left, greaterThan(name.right));
+      expect(quantity.center.dy, closeTo(name.center.dy, 1));
     });
   });
 
