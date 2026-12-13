@@ -35,10 +35,16 @@ class ScrollingChipRow extends HookWidget {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final childContexts = <BuildContext>[];
         rowKey.currentContext?.visitChildElements(childContexts.add);
-        if (index < childContexts.length &&
-            !_isFullyVisible(childContexts[index])) {
+        if (index >= childContexts.length) {
+          return;
+        }
+        final chip = childContexts[index];
+        final chipRenderObject = chip.findRenderObject();
+        final rowPosition = Scrollable.of(chip).position;
+        if (chipRenderObject != null &&
+            !_isFullyVisible(chipRenderObject, rowPosition)) {
           unawaited(
-            Scrollable.ensureVisible(childContexts[index], alignment: 0.5),
+            rowPosition.ensureVisible(chipRenderObject, alignment: 0.5),
           );
         }
       });
@@ -80,13 +86,9 @@ class ScrollingChipRow extends HookWidget {
   }
 }
 
-bool _isFullyVisible(BuildContext childContext) {
-  final renderObject = childContext.findRenderObject();
-  if (renderObject == null) {
-    return false;
-  }
+bool _isFullyVisible(RenderObject renderObject, ScrollPosition position) {
   final viewport = RenderAbstractViewport.of(renderObject);
-  final offset = Scrollable.of(childContext).position.pixels;
+  final offset = position.pixels;
   return offset <= viewport.getOffsetToReveal(renderObject, 0).offset &&
       offset >= viewport.getOffsetToReveal(renderObject, 1).offset;
 }

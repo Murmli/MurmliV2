@@ -104,5 +104,41 @@ void main() {
       expect(chip.left, greaterThanOrEqualTo(row.left));
       expect(chip.right, lessThanOrEqualTo(row.right));
     });
+
+    testWidgets('showing the initially visible chip leaves an enclosing '
+        'vertical scroll view where it is', (tester) async {
+      final verticalController = ScrollController();
+      addTearDown(verticalController.dispose);
+      await pumpComponent(
+        tester,
+        SingleChildScrollView(
+          controller: verticalController,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SizedBox(height: 900),
+              SizedBox(
+                width: 200,
+                child: ScrollingChipRow(
+                  initiallyVisibleIndex: 4,
+                  children: [
+                    for (var index = 0; index < 5; index++)
+                      SizedBox(width: 60, height: 44, child: Text('$index')),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 900),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final row = tester.getRect(find.byType(ScrollingChipRow));
+      final chip = tester.getRect(find.text('4'));
+      expect(chip.left, greaterThanOrEqualTo(row.left));
+      expect(chip.right, lessThanOrEqualTo(row.right));
+      expect(verticalController.offset, 0);
+    });
   });
 }
