@@ -398,7 +398,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(SnackBar), findsNothing);
-        expect(container.read(deletionUndoQueueProvider).items, isEmpty);
+        expect(container.read(deletionUndoQueueProvider).itemsBefore, isEmpty);
 
         await swipeAway(tester, 'Brot');
 

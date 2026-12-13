@@ -1,6 +1,7 @@
 import 'package:app/app/core/database/app_database_provider.dart';
 import 'package:app/app/features/shopping_list/providers/items/deletion_undo_queue_provider.dart';
 import 'package:app/app/features/shopping_list/providers/items/longer_deletion_undo_provider.dart';
+import 'package:app/app/features/shopping_list/providers/items/shopping_item_repository_provider.dart';
 import 'package:app/app/features/shopping_list/models/writing/shopping_list_limit.dart';
 import 'package:app/app/features/shopping_list/models/writing/shopping_write_result.dart';
 import 'package:app/app/features/shopping_list/providers/lists/opened_shopping_list_provider.dart';
@@ -64,6 +65,39 @@ void main() {
 
       expect(find.text(deletion.removedSingle(name: 'Eier')), findsOneWidget);
     });
+
+    testWidgets(
+      'removing checked items names and queues only the items still checked when the write runs',
+      (tester) async {
+        final container = await openShoppingListTabWithItems(
+          tester,
+          openNames: [],
+          checkedNames: ['Eier', 'Milch'],
+        );
+        final database = container.read(appDatabaseProvider);
+        await tester.runAsync(() async {
+          final milk = await (database.select(
+            database.shoppingListItems,
+          )..where((item) => item.name.equals('Milch'))).getSingle();
+          await container
+              .read(shoppingItemRepositoryProvider)
+              .setChecked(milk.id, checked: false);
+        });
+
+        await tester.tap(find.text(shoppingList.allChecked.removeChecked));
+        await settleShoppingWrite(tester);
+
+        expect(find.text(deletion.removedSingle(name: 'Eier')), findsOneWidget);
+        expect(
+          [
+            for (final item
+                in container.read(deletionUndoQueueProvider).itemsBefore)
+              item.name,
+          ],
+          ['Eier'],
+        );
+      },
+    );
 
     testWidgets('a long item name stays on one line in the message', (
       tester,
@@ -133,7 +167,7 @@ void main() {
         await pumpBounded(tester);
 
         expect(find.text(deletion.undo), findsNothing);
-        expect(container.read(deletionUndoQueueProvider).items, isEmpty);
+        expect(container.read(deletionUndoQueueProvider).itemsBefore, isEmpty);
       },
     );
 

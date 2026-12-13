@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../i18n/strings.g.dart';
 import '../../../../ui_kit/components/notices/countdown_bar.dart';
 import '../../../../ui_kit/foundations/app_spacing.dart';
-import '../../models/items/deletion_undo.dart';
 import '../../models/items/shopping_item.dart';
 import '../../models/screen/cleanup_preview.dart';
 import '../../models/screen/cleanup_scope.dart';
@@ -33,11 +32,10 @@ Future<ShoppingWriteResult> deleteShoppingItemWithUndo(
     ref,
     messenger,
     translations,
-    [item],
     delete: (actions, hold) => actions.delete([item.id], hold: hold),
-    message: (count) => count == 1
-        ? deletion.single(name: item.name)
-        : deletion.multiple(count: count),
+    message: (queuedItems) => queuedItems.length == 1
+        ? deletion.single(name: queuedItems.single.name)
+        : deletion.multiple(count: queuedItems.length),
   );
 }
 
@@ -58,28 +56,26 @@ Future<void> removeCheckedItemsWithUndo(
     ref,
     messenger,
     translations,
-    items,
     delete: (actions, hold) =>
         actions.deleteChecked([for (final item in items) item.id], hold: hold),
-    message: (count) => count == 1
+    message: (queuedItems) => queuedItems.length == 1
         ? translations.shoppingList.deletion.removedSingle(
-            name: items.single.name,
+            name: queuedItems.single.name,
           )
-        : translations.shoppingList.deletion.removed(n: count),
+        : translations.shoppingList.deletion.removed(n: queuedItems.length),
   );
 }
 
 Future<ShoppingWriteResult> _deleteWithUndo(
   WidgetRef ref,
   ScaffoldMessengerState messenger,
-  Translations translations,
-  List<ShoppingItem> items, {
+  Translations translations, {
   required Future<ShoppingWriteResult> Function(
     ShoppingItemActions actions,
     Duration hold,
   )
   delete,
-  required String Function(int queuedCount) message,
+  required String Function(List<ShoppingItem> queuedItems) message,
 }) async {
   final actions = ref.read(shoppingItemActionsProvider);
   final queue = ref.read(deletionUndoQueueProvider.notifier);
@@ -99,7 +95,11 @@ Future<ShoppingWriteResult> _deleteWithUndo(
     showShoppingWriteResult(messenger, translations, result);
     return result;
   }
-  final queued = queue.add(items, result.held ?? const HeldShoppingWrite());
+  final deletion = result.held ?? const HeldShoppingWrite();
+  if (deletion.itemsBefore.isEmpty) {
+    return result;
+  }
+  final queued = queue.add(deletion);
   // Hiding only the current message would queue this one behind an earlier
   // one still waiting for the current message to leave.
   messenger.clearSnackBars();
@@ -113,7 +113,7 @@ Future<ShoppingWriteResult> _deleteWithUndo(
         spacing: AppSpacing.space8,
         children: [
           Text(
-            message(queued.items.length),
+            message(queued.itemsBefore),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -151,16 +151,16 @@ Future<ShoppingWriteResult> _deleteWithUndo(
 
 Future<void> _restore(
   ShoppingItemActions actions,
-  DeletionUndo undo,
+  HeldShoppingWrite undo,
   ScaffoldMessengerState messenger,
   Translations translations,
 ) async {
-  if (undo.items.isEmpty) {
+  if (undo.itemsBefore.isEmpty) {
     return;
   }
   showShoppingWriteResult(
     messenger,
     translations,
-    await actions.restore(undo.items, heldDeletion: undo.heldDeletion),
+    await actions.restore(undo.itemsBefore, heldDeletion: undo),
   );
 }
