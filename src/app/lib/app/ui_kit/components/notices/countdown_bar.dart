@@ -42,9 +42,13 @@ class _CountdownBarState extends State<CountdownBar>
   }
 
   @override
-  void initState() {
-    super.initState();
-    unawaited(_controller.forward());
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.stop();
+    } else if (!_controller.isAnimating && !_controller.isCompleted) {
+      unawaited(_controller.forward());
+    }
   }
 
   @override
