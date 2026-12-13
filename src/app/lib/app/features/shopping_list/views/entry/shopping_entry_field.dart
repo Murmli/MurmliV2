@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../i18n/strings.g.dart';
 import '../../../../ui_kit/components/inputs/pill_input_field.dart';
 import '../../../../ui_kit/components/inputs/progress_pill.dart';
+import '../../../../ui_kit/components/motion/success_glow.dart';
 import '../../models/items/pending_shopping_entry.dart';
 import '../../models/writing/shopping_limits.dart';
 
@@ -11,6 +12,7 @@ class ShoppingEntryField extends StatelessWidget {
     required this.checkedCount,
     required this.totalCount,
     required this.pendingEntries,
+    required this.placeholder,
     required this.onSubmitted,
     this.initialText = '',
     super.key,
@@ -19,6 +21,7 @@ class ShoppingEntryField extends StatelessWidget {
   final int checkedCount;
   final int totalCount;
   final List<PendingShoppingEntry> pendingEntries;
+  final String placeholder;
   final ValueChanged<String> onSubmitted;
   final String initialText;
 
@@ -31,6 +34,7 @@ class ShoppingEntryField extends StatelessWidget {
         : null;
     return PillInputField(
       hint: translations.entry.hint,
+      placeholder: placeholder,
       label: translations.entry.label,
       sendLabel: translations.entry.send,
       attachLabel: translations.entry.attach,
@@ -40,16 +44,19 @@ class ShoppingEntryField extends StatelessWidget {
       onSubmitted: onSubmitted,
       announcement: processingText,
       accessory: totalCount > 0 || isProcessing
-          ? ProgressPill(
-              checkedCount: checkedCount,
-              totalCount: totalCount,
-              isProcessing: isProcessing,
-              semanticsLabel:
-                  processingText ??
-                  translations.progress(
-                    checked: checkedCount,
-                    total: totalCount,
-                  ),
+          ? SuccessGlow(
+              isActive: !isProcessing && checkedCount == totalCount,
+              child: ProgressPill(
+                checkedCount: checkedCount,
+                totalCount: totalCount,
+                isProcessing: isProcessing,
+                semanticsLabel:
+                    processingText ??
+                    translations.progress(
+                      checked: checkedCount,
+                      total: totalCount,
+                    ),
+              ),
             )
           : null,
     );

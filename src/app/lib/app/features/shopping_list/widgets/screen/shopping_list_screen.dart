@@ -15,6 +15,7 @@ import '../../providers/items/held_checked_items_provider.dart';
 import '../../providers/items/shopping_item_actions_provider.dart';
 import '../../providers/items/shopping_item_entry_provider.dart';
 import '../../providers/screen/checked_section_expanded_provider.dart';
+import '../../providers/screen/shopping_entry_example_counter_provider.dart';
 import '../../providers/screen/shopping_list_screen_state_provider.dart';
 import '../../views/screen/shopping_list_screen_view.dart';
 import '../dialogs/shopping_list_dialogs.dart';
@@ -42,12 +43,18 @@ class ShoppingListScreen extends HookConsumerWidget {
     final translations = context.t;
     final actions = ref.watch(shoppingItemActionsProvider);
     final heldItems = ref.read(heldCheckedItemsProvider.notifier);
+    final examples = translations.shoppingList.entry.examples;
+    final exampleCounter = ref.watch(shoppingEntryExampleCounterProvider);
     final restartHold = useRestartableDelay(
       _checkedItemHoldDuration,
       heldItems.releaseAll,
     );
 
     Future<void> toggleChecked(ShoppingItem item) async {
+      final checksLastOpenItem =
+          !item.checked &&
+          state is ShoppingListScreenOpened &&
+          state.openItemCount == 1;
       if (!item.checked) {
         heldItems.hold(item.id);
         restartHold();
@@ -56,6 +63,9 @@ class ShoppingListScreen extends HookConsumerWidget {
       if (item.checked && context.mounted) {
         heldItems.release(item.id);
       }
+      if (checksLastOpenItem && result is ShoppingWritten) {
+        unawaited(AppHaptics.success());
+      }
       showShoppingWriteResult(messenger, translations, result);
     }
 
@@ -63,6 +73,7 @@ class ShoppingListScreen extends HookConsumerWidget {
       state: state,
       header: const ShoppingListHeader(),
       pendingEntries: ref.watch(shoppingItemEntryProvider),
+      entryPlaceholder: examples[exampleCounter % examples.length],
       isOffline: !ref.watch(networkAvailableProvider),
       onCreateList: () => unawaited(openCreateShoppingListDialog(context, ref)),
       onSubmitEntry: (text) {
@@ -104,11 +115,15 @@ class ShoppingListScreen extends HookConsumerWidget {
     String listId,
     String text,
   ) async {
+    final exampleCounter = ref.read(
+      shoppingEntryExampleCounterProvider.notifier,
+    );
     final result = await ref
         .read(shoppingItemEntryProvider.notifier)
         .submit(listId: listId, text: text);
     if (result is ShoppingWritten) {
       unawaited(AppHaptics.confirmation());
+      exampleCounter.advance();
     }
     if (result != null) {
       showShoppingWriteResult(messenger, translations, result);

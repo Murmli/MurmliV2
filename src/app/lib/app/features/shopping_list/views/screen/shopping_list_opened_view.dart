@@ -23,6 +23,7 @@ class ShoppingListOpenedView extends HookWidget {
     required this.header,
     required this.state,
     required this.pendingEntries,
+    required this.entryPlaceholder,
     required this.onSubmitEntry,
     required this.onToggleChecked,
     required this.onOpenMenu,
@@ -37,6 +38,7 @@ class ShoppingListOpenedView extends HookWidget {
   final Widget header;
   final ShoppingListScreenOpened state;
   final List<PendingShoppingEntry> pendingEntries;
+  final String entryPlaceholder;
   final ValueChanged<String> onSubmitEntry;
   final ValueChanged<ShoppingItem> onToggleChecked;
   final ValueChanged<ShoppingItem> onOpenMenu;
@@ -89,6 +91,7 @@ class ShoppingListOpenedView extends HookWidget {
                   checkedCount: state.checkedItemCount,
                   totalCount: state.totalItemCount,
                   pendingEntries: pendingEntries,
+                  placeholder: entryPlaceholder,
                   onSubmitted: onSubmitEntry,
                 ),
               ),
@@ -118,6 +121,8 @@ class ShoppingListOpenedView extends HookWidget {
                   icon: Symbols.check_circle_rounded,
                   title: translations.allChecked.title,
                   message: translations.allChecked.hint,
+                  actionLabel: translations.allChecked.removeChecked,
+                  onAction: onClearChecked,
                 ),
               ),
             ),

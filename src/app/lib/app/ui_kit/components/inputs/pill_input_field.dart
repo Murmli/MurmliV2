@@ -19,6 +19,7 @@ class PillInputField extends HookWidget {
     required this.label,
     required this.sendLabel,
     required this.onSubmitted,
+    this.placeholder,
     this.accessory,
     this.announcement,
     this.attachLabel,
@@ -30,6 +31,10 @@ class PillInputField extends HookWidget {
   });
 
   final String hint;
+
+  /// Shown in the empty field in place of [hint]; screen readers still hear
+  /// [hint].
+  final String? placeholder;
   final String label;
   final String sendLabel;
   final ValueChanged<String> onSubmitted;
@@ -50,6 +55,8 @@ class PillInputField extends HookWidget {
     final controller = useTextEditingController(text: initialText);
     final focusNode = useFocusNode();
     final text = useValueListenable(controller).text;
+    final hintStyle = textTheme.bodyMedium?.copyWith(color: colors.inkTertiary);
+    final placeholder = this.placeholder;
 
     void submit() {
       if (controller.text.trim().isEmpty) {
@@ -87,10 +94,20 @@ class PillInputField extends HookWidget {
                     controller: controller,
                     focusNode: focusNode,
                     decoration: InputDecoration.collapsed(
-                      hintText: hint,
-                      hintStyle: textTheme.bodyMedium?.copyWith(
-                        color: colors.inkTertiary,
-                      ),
+                      hintText: placeholder == null ? hint : null,
+                      hint: placeholder == null
+                          ? null
+                          : Semantics(
+                              label: hint,
+                              excludeSemantics: true,
+                              child: Text(
+                                placeholder,
+                                style: hintStyle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                      hintStyle: hintStyle,
                       // Overrides the theme's 56 px minimum, which would push the text to the top.
                       constraints: const BoxConstraints(),
                     ),

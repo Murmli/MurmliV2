@@ -67,6 +67,7 @@ class _ShoppingListDemoState extends State<ShoppingListDemo> {
   late var _checkedExpanded = widget.initialCheckedExpanded;
   var _pendingEntries = <PendingShoppingEntry>[];
   var _counter = 0;
+  var _addedCount = 0;
 
   DateTime _nextChangeTime() => _firstChange.add(Duration(minutes: ++_counter));
 
@@ -119,6 +120,7 @@ class _ShoppingListDemoState extends State<ShoppingListDemo> {
             for (final pending in _pendingEntries)
               if (pending.id != entry.id) pending,
           ];
+          _addedCount++;
           _items = [
             ..._items,
             ShoppingItem(
@@ -159,10 +161,12 @@ class _ShoppingListDemoState extends State<ShoppingListDemo> {
       checkedExpanded: _checkedExpanded,
       heldItemIds: const {},
     );
+    final examples = context.t.shoppingList.entry.examples;
     return ShoppingListScreenView(
       state: state,
       header: sampleShoppingListHeader(context, state),
       pendingEntries: _pendingEntries,
+      entryPlaceholder: examples[_addedCount % examples.length],
       isOffline: false,
       onCreateList: () {},
       onSubmitEntry: _submitEntry,

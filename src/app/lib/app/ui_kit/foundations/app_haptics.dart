@@ -7,5 +7,7 @@ abstract final class AppHaptics {
 
   static Future<void> threshold() => HapticFeedback.mediumImpact();
 
+  static Future<void> success() => HapticFeedback.mediumImpact();
+
   static Future<void> error() => HapticFeedback.heavyImpact();
 }

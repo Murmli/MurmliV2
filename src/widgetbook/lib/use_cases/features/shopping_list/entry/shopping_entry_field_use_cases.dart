@@ -1,11 +1,13 @@
 import 'package:app/app/features/shopping_list/models/items/pending_shopping_entry.dart';
 import 'package:app/app/features/shopping_list/views/entry/shopping_entry_field.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
+import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:widgetbook/widgetbook.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
-Widget _field({
+Widget _field(
+  BuildContext context, {
   int checkedCount = 0,
   int totalCount = 0,
   List<PendingShoppingEntry> pendingEntries = const [],
@@ -19,6 +21,7 @@ Widget _field({
       checkedCount: checkedCount,
       totalCount: totalCount,
       pendingEntries: pendingEntries,
+      placeholder: context.t.shoppingList.entry.examples.first,
       initialText: initialText,
       onSubmitted: (_) {},
     ),
@@ -30,7 +33,7 @@ Widget _field({
   type: ShoppingEntryField,
   path: '[Features]/Shopping list/Entry',
 )
-Widget emptyShoppingEntryField(BuildContext context) => _field();
+Widget emptyShoppingEntryField(BuildContext context) => _field(context);
 
 @widgetbook.UseCase(
   name: 'Typed',
@@ -38,6 +41,7 @@ Widget emptyShoppingEntryField(BuildContext context) => _field();
   path: '[Features]/Shopping list/Entry',
 )
 Widget typedShoppingEntryField(BuildContext context) => _field(
+  context,
   checkedCount: 2,
   totalCount: 16,
   initialText: context.knobs.string(
@@ -52,7 +56,7 @@ Widget typedShoppingEntryField(BuildContext context) => _field(
   path: '[Features]/Shopping list/Entry',
 )
 Widget progressShoppingEntryField(BuildContext context) =>
-    _field(checkedCount: 2, totalCount: 16);
+    _field(context, checkedCount: 2, totalCount: 16);
 
 @widgetbook.UseCase(
   name: 'Parsing',
@@ -60,6 +64,7 @@ Widget progressShoppingEntryField(BuildContext context) =>
   path: '[Features]/Shopping list/Entry',
 )
 Widget parsingShoppingEntryField(BuildContext context) => _field(
+  context,
   checkedCount: 2,
   totalCount: 16,
   pendingEntries: const [

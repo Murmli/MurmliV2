@@ -12,6 +12,7 @@ class ShoppingListScreenView extends StatelessWidget {
     required this.state,
     required this.header,
     required this.pendingEntries,
+    required this.entryPlaceholder,
     required this.isOffline,
     required this.onCreateList,
     required this.onSubmitEntry,
@@ -31,6 +32,7 @@ class ShoppingListScreenView extends StatelessWidget {
   /// first sliver of the list and scrolls away with it.
   final Widget header;
   final List<PendingShoppingEntry> pendingEntries;
+  final String entryPlaceholder;
   final bool isOffline;
   final VoidCallback onCreateList;
   final ValueChanged<String> onSubmitEntry;
@@ -56,6 +58,7 @@ class ShoppingListScreenView extends StatelessWidget {
       header: header,
       state: opened,
       pendingEntries: pendingEntries,
+      entryPlaceholder: entryPlaceholder,
       onSubmitEntry: onSubmitEntry,
       onToggleChecked: onToggleChecked,
       onOpenMenu: onOpenMenu,

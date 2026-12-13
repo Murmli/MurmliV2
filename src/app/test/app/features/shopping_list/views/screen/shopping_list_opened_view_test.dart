@@ -114,6 +114,7 @@ class _HostState extends State<_Host> {
       heldItemIds: const {},
     ) as ShoppingListScreenOpened,
     pendingEntries: widget.pendingEntries,
+    entryPlaceholder: 'z. B. 2 l Milch',
     onSubmitEntry: (_) {},
     onToggleChecked: _toggle,
     onOpenMenu: (_) {},
@@ -211,12 +212,12 @@ void main() {
     ) async {
       await pumpView(tester, const _Host(items: []));
 
-      expect(find.text('Keine offenen Artikel'), findsOneWidget);
+      expect(find.text('Noch nichts auf der Liste'), findsOneWidget);
       expect(find.byType(ProgressPill), findsNothing);
     });
 
     testWidgets(
-      'only checked items show the notice above the checked section',
+      'only checked items show the notice with the action to remove them above the checked section',
       (tester) async {
         await pumpView(
           tester,
@@ -229,7 +230,8 @@ void main() {
         );
 
         expect(find.text('Alles erledigt'), findsOneWidget);
-        expect(find.text('Keine offenen Artikel'), findsNothing);
+        expect(find.text('Abgehakte entfernen'), findsOneWidget);
+        expect(find.text('Noch nichts auf der Liste'), findsNothing);
         expect(
           _top(tester, 'Alles erledigt'),
           lessThan(_top(tester, 'Abgehakt · 2')),
@@ -238,12 +240,16 @@ void main() {
     );
 
     testWidgets(
-      'one open item shows neither the empty message nor the notice',
+      'one open item shows neither the empty message nor the notice with its action',
       (tester) async {
-        await pumpView(tester, _Host(items: [_item('Karotte')]));
+        await pumpView(
+          tester,
+          _Host(items: [_item('Karotte'), _item('Milch', checked: true)]),
+        );
 
-        expect(find.text('Keine offenen Artikel'), findsNothing);
+        expect(find.text('Noch nichts auf der Liste'), findsNothing);
         expect(find.text('Alles erledigt'), findsNothing);
+        expect(find.text('Abgehakte entfernen'), findsNothing);
       },
     );
 

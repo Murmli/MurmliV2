@@ -26,6 +26,21 @@ Widget successInlineNotice(BuildContext context) => _framed(
 );
 
 @widgetbook.UseCase(
+  name: 'With action',
+  type: InlineNotice,
+  path: '[Components]/Notices',
+)
+Widget withActionInlineNotice(BuildContext context) => _framed(
+  InlineNotice(
+    icon: Symbols.check_circle_rounded,
+    title: context.t.shoppingList.allChecked.title,
+    message: context.t.shoppingList.allChecked.hint,
+    actionLabel: context.t.shoppingList.allChecked.removeChecked,
+    onAction: () {},
+  ),
+);
+
+@widgetbook.UseCase(
   name: 'Info',
   type: InlineNotice,
   path: '[Components]/Notices',

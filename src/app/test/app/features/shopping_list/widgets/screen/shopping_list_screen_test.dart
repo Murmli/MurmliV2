@@ -23,6 +23,7 @@ void main() {
   final translations = AppLocale.de.buildSync();
   final shoppingList = translations.shoppingList;
   final deletion = shoppingList.deletion;
+  final examples = shoppingList.entry.examples;
   const maximumItemsPerList = 1000;
 
   Future<List<String>> storedNames(
@@ -82,6 +83,13 @@ void main() {
     await tester.drag(find.text(name), const Offset(-400, 0));
     await settleShoppingWrite(tester);
   }
+
+  String shownExample() => examples.singleWhere(
+    (example) => find.text(example).evaluate().isNotEmpty,
+  );
+
+  String nextExample(String example) =>
+      examples[(examples.indexOf(example) + 1) % examples.length];
 
   Future<void> undo(WidgetTester tester) async {
     await tester.tap(find.text(deletion.undo));
@@ -384,6 +392,7 @@ void main() {
           tester,
           openNames: ['Joghurt', 'Brot'],
           checkedNames: [],
+          isCheckedSectionExpanded: true,
         );
 
         await check(tester, 'Joghurt');
@@ -415,6 +424,7 @@ void main() {
           tester,
           openNames: ['Joghurt', 'Brot', 'Eier'],
           checkedNames: [],
+          isCheckedSectionExpanded: true,
         );
 
         await check(tester, 'Joghurt');
@@ -464,6 +474,7 @@ void main() {
           tester,
           openNames: ['Joghurt'],
           checkedNames: ['Eier', 'Saft'],
+          isCheckedSectionExpanded: true,
         );
         await tester.tap(find.text(shoppingList.checkedSectionClear));
         await settleShoppingWrite(tester);
@@ -476,6 +487,95 @@ void main() {
         );
         expect(inCheckedSection('Eier'), findsOneWidget);
         expect(inCheckedSection('Saft'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'every added item shows the next example in the entry field, cycling through all without repeating one in a row',
+      (tester) async {
+        final container = await openShoppingListTab(tester);
+        await createShoppingList(tester, container, 'Wocheneinkauf');
+        final shown = [shownExample()];
+
+        for (var added = 0; added < examples.length; added++) {
+          await tester.enterText(
+            find.byType(TextField).first,
+            'Artikel $added',
+          );
+          await tester.testTextInput.receiveAction(TextInputAction.done);
+          await settleShoppingWrite(tester);
+          shown.add(shownExample());
+        }
+
+        expect(shown.skip(1), [
+          for (final example in shown.take(examples.length))
+            nextExample(example),
+        ]);
+        expect(shown.last, shown.first);
+      },
+    );
+
+    testWidgets(
+      'opening another list shows the next example in the entry field',
+      (tester) async {
+        final container = await openShoppingListTab(tester);
+        await createShoppingList(tester, container, 'Wocheneinkauf');
+        final otherListId = await createShoppingList(
+          tester,
+          container,
+          'Party',
+        );
+        final shownBefore = shownExample();
+
+        container.read(openedShoppingListProvider.notifier).open(otherListId);
+        await tester.pumpAndSettle();
+
+        expect(shownExample(), nextExample(shownBefore));
+      },
+    );
+
+    testWidgets(
+      'checking the last open item plays a medium impact once, checking another item does not',
+      (tester) async {
+        final semantics = tester.ensureSemantics();
+        await openShoppingListTabWithItems(
+          tester,
+          openNames: ['Joghurt', 'Brot'],
+          checkedNames: [],
+        );
+        final haptics = recordHaptics(tester);
+
+        await check(tester, 'Joghurt');
+        await waitForCheckedItemsToMove(tester);
+
+        expect(haptics, ['HapticFeedbackType.selectionClick']);
+
+        await check(tester, 'Brot');
+        await waitForCheckedItemsToMove(tester);
+
+        expect(haptics, [
+          'HapticFeedbackType.selectionClick',
+          'HapticFeedbackType.selectionClick',
+          'HapticFeedbackType.mediumImpact',
+        ]);
+        semantics.dispose();
+      },
+    );
+
+    testWidgets(
+      'removing the checked items from the all done notice removes them and offers to undo',
+      (tester) async {
+        final container = await openShoppingListTabWithItems(
+          tester,
+          openNames: [],
+          checkedNames: ['Eier', 'Saft'],
+        );
+
+        await tester.tap(find.text(shoppingList.allChecked.removeChecked));
+        await settleShoppingWrite(tester);
+
+        expect(await storedNames(tester, container), isEmpty);
+        expect(find.text(deletion.removed(n: 2)), findsOneWidget);
       },
     );
   });

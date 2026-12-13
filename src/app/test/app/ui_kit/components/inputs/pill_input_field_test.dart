@@ -20,6 +20,7 @@ final _accessory = Semantics(
 
 Future<List<String>> _pumpField(
   WidgetTester tester, {
+  String? placeholder,
   Widget? accessory,
   String? announcement,
   String? attachLabel,
@@ -38,6 +39,7 @@ Future<List<String>> _pumpField(
         label: _label,
         sendLabel: _sendLabel,
         onSubmitted: submitted.add,
+        placeholder: placeholder,
         accessory: accessory,
         announcement: announcement,
         attachLabel: attachLabel,
@@ -412,6 +414,20 @@ void main() {
       final handle = tester.ensureSemantics();
       await _pumpField(tester);
 
+      expect(
+        tester.getSemantics(find.byType(TextField)),
+        isSemantics(isTextField: true, label: '$_label\n$_hint'),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('a placeholder replaces the visible hint while the text field '
+        'label is still read together with the hint', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _pumpField(tester, placeholder: 'z. B. 2 l Milch');
+
+      expect(find.text('z. B. 2 l Milch'), findsOneWidget);
+      expect(find.text(_hint), findsNothing);
       expect(
         tester.getSemantics(find.byType(TextField)),
         isSemantics(isTextField: true, label: '$_label\n$_hint'),

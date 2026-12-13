@@ -4,6 +4,7 @@ import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
 import 'package:app/app/features/shopping_list/models/lists/shopping_list_summary.dart';
 import 'package:app/app/features/shopping_list/models/screen/shopping_list_projection.dart';
 import 'package:app/app/features/shopping_list/views/screen/shopping_list_screen_view.dart';
+import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:murmli_widgetbook/support/shopping_list/sample_items.dart';
 import 'package:murmli_widgetbook/support/shopping_list/shopping_list_demo.dart';
@@ -38,6 +39,7 @@ Widget _screenView(
     state: state,
     header: sampleShoppingListHeader(context, state),
     pendingEntries: pendingEntries,
+    entryPlaceholder: context.t.shoppingList.entry.examples.first,
     isOffline: isOffline,
     onCreateList: () {},
     onSubmitEntry: (_) {},

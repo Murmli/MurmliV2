@@ -59,6 +59,7 @@ Widget _view(
   state: state,
   header: header,
   pendingEntries: pendingEntries,
+  entryPlaceholder: 'z. B. 2 l Milch',
   isOffline: isOffline,
   onCreateList: onCreateList ?? () {},
   onSubmitEntry: (_) {},
