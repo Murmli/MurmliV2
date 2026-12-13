@@ -9,6 +9,7 @@ import '../../../../ui_kit/components/tiles/check_circle.dart';
 import '../../../../ui_kit/foundations/app_colors.dart';
 import '../../../../ui_kit/foundations/app_haptics.dart';
 import '../../../../ui_kit/foundations/app_spacing.dart';
+import '../../../../ui_kit/foundations/app_typography.dart';
 import '../../models/items/shopping_item.dart';
 import 'quantity_label.dart';
 import 'shopping_recipe_line.dart';
@@ -140,7 +141,6 @@ class _RowContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final textTheme = TextTheme.of(context);
     final recipeLink = item.recipeLink;
     final quantity = quantityLabel(context.t, item);
     final stacksQuantity =
@@ -156,13 +156,10 @@ class _RowContent extends StatelessWidget {
     final details = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 1,
       children: [
         Text(
           item.name,
-          style: textTheme.bodyMedium?.copyWith(
-            fontWeight: FontWeight.w600,
-            height: 20 / 15,
+          style: AppTypography.rowTitle.copyWith(
             color: item.checked ? colors.inkTertiary : colors.ink,
             decoration: item.checked ? TextDecoration.lineThrough : null,
           ),

@@ -87,6 +87,9 @@ final _typographyStyles = <String, TextStyle>{
   'body': AppTypography.body,
   'label': AppTypography.label,
   'smallLabel': AppTypography.smallLabel,
+  'rowTitle': AppTypography.rowTitle,
+  'sectionTitle': AppTypography.sectionTitle,
+  'rowDetail': AppTypography.rowDetail,
 };
 
 final _textThemeRoles = <String, TextStyle? Function(TextTheme)>{

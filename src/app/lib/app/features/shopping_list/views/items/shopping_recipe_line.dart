@@ -1,10 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../ui_kit/foundations/app_colors.dart';
+import '../../../../ui_kit/foundations/app_spacing.dart';
 import '../../../../ui_kit/foundations/app_symbols.dart';
-
-const double _recipeLineSpacing = 6;
-const double _recipeSymbolSize = 12;
+import '../../../../ui_kit/foundations/app_typography.dart';
 
 class ShoppingRecipeLine extends StatelessWidget {
   const ShoppingRecipeLine({required this.recipeName, super.key});
@@ -16,21 +15,17 @@ class ShoppingRecipeLine extends StatelessWidget {
     final colors = context.colors;
     return Row(
       mainAxisSize: MainAxisSize.min,
-      spacing: _recipeLineSpacing,
+      spacing: AppSpacing.space4,
       children: [
         Icon(
           Symbols.menu_book_rounded,
-          size: _recipeSymbolSize,
+          size: AppTypography.rowDetail.fontSize,
           color: colors.inkSecondary,
         ),
         Flexible(
           child: Text(
             recipeName,
-            style: TextTheme.of(context).labelSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-              height: 14 / 11,
-              color: colors.inkSecondary,
-            ),
+            style: AppTypography.rowDetail.copyWith(color: colors.inkSecondary),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),

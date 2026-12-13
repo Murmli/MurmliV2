@@ -4,9 +4,8 @@ import '../../../../ui_kit/foundations/app_colors.dart';
 import '../../../../ui_kit/foundations/app_motion.dart';
 import '../../../../ui_kit/foundations/app_spacing.dart';
 import '../../../../ui_kit/foundations/app_symbols.dart';
+import '../../../../ui_kit/foundations/app_typography.dart';
 import 'shopping_section_rows.dart';
-
-const double _chevronSize = 20;
 
 class ShoppingSectionToggle extends StatelessWidget {
   const ShoppingSectionToggle({
@@ -55,9 +54,7 @@ class ShoppingSectionToggle extends StatelessWidget {
                   Expanded(
                     child: Text(
                       label,
-                      style: TextTheme.of(context).titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        height: 20 / 13,
+                      style: AppTypography.sectionTitle.copyWith(
                         color: colors.ink,
                       ),
                     ),
@@ -67,7 +64,7 @@ class ShoppingSectionToggle extends StatelessWidget {
                     duration: AppMotion.medium(context),
                     child: Icon(
                       Symbols.expand_more_rounded,
-                      size: _chevronSize,
+                      size: AppIconSize.medium,
                       color: colors.inkSecondary,
                     ),
                   ),
