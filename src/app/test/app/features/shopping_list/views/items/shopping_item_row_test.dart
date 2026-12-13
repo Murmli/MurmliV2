@@ -3,11 +3,13 @@ import 'package:app/app/features/shopping_list/models/items/recipe_link.dart';
 import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
 import 'package:app/app/features/shopping_list/views/items/shopping_item_row.dart';
 import 'package:app/app/ui_kit/components/tiles/check_circle.dart';
+import 'package:app/app/ui_kit/foundations/app_haptics.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../helpers/haptics.dart';
 import '../../../../../helpers/pump/pump_view.dart';
 
 ShoppingItem _item({
@@ -116,6 +118,29 @@ void main() {
         (calls.toggled, calls.menuOpened, calls.edited, calls.deleted),
         (0, 0, 1, 0),
       );
+    });
+
+    testWidgets('a long press plays the threshold haptic instead of the '
+        'system vibration', (tester) async {
+      final haptics = recordHaptics(tester);
+      await _pumpRow(tester, _item());
+
+      await tester.longPress(find.text('Milch'));
+
+      expect(haptics, ['HapticFeedbackType.mediumImpact']);
+    });
+
+    testWidgets('a long press with haptics switched off edits without any '
+        'vibration', (tester) async {
+      AppHaptics.enabled = false;
+      addTearDown(() => AppHaptics.enabled = true);
+      final haptics = recordHaptics(tester);
+      final calls = await _pumpRow(tester, _item());
+
+      await tester.longPress(find.text('Milch'));
+
+      expect(calls.edited, 1);
+      expect(haptics, isEmpty);
     });
 
     testWidgets('the check target reaches the top and bottom edge of a row '

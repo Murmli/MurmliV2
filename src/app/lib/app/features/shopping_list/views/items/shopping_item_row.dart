@@ -45,6 +45,11 @@ class ShoppingItemRow extends StatelessWidget {
       onToggleChecked();
     }
 
+    void edit() {
+      unawaited(AppHaptics.threshold());
+      onEdit();
+    }
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -76,8 +81,9 @@ class ShoppingItemRow extends StatelessWidget {
                     child: Material(
                       type: MaterialType.transparency,
                       child: InkWell(
-                        onTap: onOpenMenu,
-                        onLongPress: onEdit,
+                        enableFeedback: false,
+                        onTap: Feedback.wrapForTap(onOpenMenu, context),
+                        onLongPress: edit,
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(
                             minHeight: kMinInteractiveDimension,
