@@ -64,6 +64,16 @@ void main() {
     async.elapse(Duration.zero);
   }
 
+  void writeHeldNote(
+    FakeAsync async,
+    SyncTestHarness harness,
+    String recordId,
+    Duration hold,
+  ) {
+    _settle(async, harness.create(testNote, recordId, recordId, hold: hold));
+    async.elapse(Duration.zero);
+  }
+
   void writeNoteAndWait(
     FakeAsync async,
     SyncTestHarness harness,
@@ -431,6 +441,69 @@ void main() {
     expect(_settle(async, harness.readCommands()), isEmpty);
     async.elapse(const Duration(hours: 1));
     expect(harness.server.requests, hasLength(2));
+  });
+
+  schedulerTest('a held write runs the round at the end of its hold', (
+    async,
+    harness,
+  ) {
+    startScheduler(async, harness);
+    writeHeldNote(async, harness, 'note-a', const Duration(seconds: 2));
+    harness.answerApplyingAll(token: 'second-token');
+
+    expectRequestsAfter(async, harness, const Duration(seconds: 2));
+    expect(sentCommandIds(harness.server.requestBodies.last), hasLength(1));
+  });
+
+  schedulerTest('a later held write moves the round to the end of its hold', (
+    async,
+    harness,
+  ) {
+    startScheduler(async, harness);
+    writeHeldNote(async, harness, 'note-a', const Duration(seconds: 2));
+    async.elapse(const Duration(seconds: 1));
+    writeHeldNote(async, harness, 'note-b', const Duration(seconds: 2));
+    harness.answerApplyingAll(token: 'second-token');
+
+    expectRequestsAfter(async, harness, const Duration(seconds: 2));
+    expect(sentCommandIds(harness.server.requestBodies.last), hasLength(2));
+  });
+
+  schedulerTest('a write during a hold goes out after 300 ms and the held '
+      'command at the end of its hold', (async, harness) {
+    startScheduler(async, harness);
+    writeHeldNote(async, harness, 'note-a', const Duration(seconds: 2));
+    writeNote(async, harness, 'note-b');
+    harness
+      ..answerApplyingAll(token: 'second-token')
+      ..answerApplyingAll(token: 'third-token');
+
+    expectRequestsAfter(async, harness, _writeDelay);
+    expectRequestsAfter(
+      async,
+      harness,
+      const Duration(seconds: 2) - _writeDelay,
+    );
+    expect(
+      [
+        for (final requestBody in harness.server.requestBodies.skip(1))
+          sentCommandIds(requestBody).length,
+      ],
+      [1, 1],
+    );
+  });
+
+  schedulerTest('going to the background sends held commands in one last '
+      'round', (async, harness) {
+    startScheduler(async, harness);
+    writeHeldNote(async, harness, 'note-a', const Duration(seconds: 2));
+    harness.answerApplyingAll(token: 'second-token');
+
+    setForeground(harness, false);
+    async.elapse(Duration.zero);
+
+    expect(harness.server.requests, hasLength(2));
+    expect(_settle(async, harness.readCommands()), isEmpty);
   });
 
   schedulerTest('going to the background without waiting commands runs no '

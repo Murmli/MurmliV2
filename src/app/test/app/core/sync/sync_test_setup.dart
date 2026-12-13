@@ -160,11 +160,13 @@ class SyncTestHarness {
     expect(await core.runRound(), roundOutcome);
   }
 
-  Future<void> create(
+  /// Returns the id of the queued command.
+  Future<String> create(
     TestDataType dataType,
     String recordId,
     String value, {
     String scopeId = personalScopeId,
+    Duration? hold,
   }) => core.write(
     (transaction) => transaction.create(
       dataType: dataType,
@@ -172,13 +174,16 @@ class SyncTestHarness {
       recordId: recordId,
       fields: {dataType.field: value},
     ),
+    hold: hold,
   );
 
-  Future<void> setField(
+  /// Returns the id of the queued command.
+  Future<String> setField(
     TestDataType dataType,
     String recordId,
     String value, {
     String scopeId = personalScopeId,
+    Duration? hold,
   }) => core.write(
     (transaction) => transaction.setFields(
       dataType: dataType,
@@ -186,6 +191,7 @@ class SyncTestHarness {
       recordId: recordId,
       fields: {dataType.field: value},
     ),
+    hold: hold,
   );
 
   Future<void> delete(

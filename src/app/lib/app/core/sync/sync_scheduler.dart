@@ -60,13 +60,14 @@ SyncScheduler syncScheduler(Ref ref) {
   return scheduler;
 }
 
-enum _Wait { write, poll, backoff, server }
+enum _Wait { write, hold, poll, backoff, server }
 
 enum _FollowUp { none, write, forced }
 
 /// The only caller of [SyncCore.runRound]: runs rounds after sign-in, on
 /// returning to the foreground, after writes, when the network returns, on
-/// polls, after failures and on [syncNow]. No timer runs in the background.
+/// polls, after failures, when held commands are released and on [syncNow].
+/// No timer runs in the background.
 /// One round sequence runs at a time and at most one round timer is pending.
 class SyncScheduler {
   SyncScheduler({
@@ -75,14 +76,14 @@ class SyncScheduler {
     required this._random,
   }) {
     _commandsQueuedSubscription = _core.commandsQueued.listen(
-      (_) => _onCommandsQueued(),
+      _onCommandsQueued,
     );
   }
 
   final SyncCore _core;
   final Clock _clock;
   final Random _random;
-  late final StreamSubscription<void> _commandsQueuedSubscription;
+  late final StreamSubscription<Duration?> _commandsQueuedSubscription;
   final _activity = ValueNotifier(SyncActivity.stopped);
   Timer? _timer;
   _Wait? _wait;
@@ -148,8 +149,11 @@ class SyncScheduler {
     }
     _inForeground = false;
     _cancelTimer();
+    final releasedHeldCommands = _core.releaseHeldCommands();
     if (!_running) {
       unawaited(_runLastRoundIfCommandsWait());
+    } else if (releasedHeldCommands) {
+      _runOrFollowUp(_FollowUp.write);
     }
     _publishActivity();
   }
@@ -190,15 +194,21 @@ class SyncScheduler {
   }
 
   // A write during a backoff or a wait asked for by the server waits for it,
-  // so writes do not hammer a failing server.
-  void _onCommandsQueued() {
+  // so writes do not hammer a failing server. A held write leaves a pending
+  // write round alone, the round after it waits for the held commands.
+  void _onCommandsQueued(Duration? hold) {
     if (_halted || _wait == _Wait.backoff || _serverWaitRemaining() != null) {
       return;
     }
-    if (_running) {
-      _runOrFollowUp(_FollowUp.write);
-    } else {
-      _schedule(_writeDelay, _Wait.write);
+    final heldRemaining = hold == null ? null : _core.heldCommandsRemaining();
+    if (heldRemaining == null) {
+      if (_running) {
+        _runOrFollowUp(_FollowUp.write);
+      } else {
+        _schedule(_writeDelay, _Wait.write);
+      }
+    } else if (!_running && _wait != _Wait.write) {
+      _schedule(heldRemaining, _Wait.hold);
     }
   }
 
@@ -275,7 +285,7 @@ class SyncScheduler {
       case SyncRoundCompleted() when _followUp == _FollowUp.write:
         return true;
       case SyncRoundCompleted():
-        _schedule(pollInterval!, _Wait.poll);
+        _scheduleAfterCompletedRound(pollInterval!);
       case SyncRoundFailed():
         _schedule(_nextBackoffDelay(), _Wait.backoff);
       case SyncRoundRetryAfter() ||
@@ -285,6 +295,15 @@ class SyncScheduler {
         break;
     }
     return false;
+  }
+
+  void _scheduleAfterCompletedRound(Duration pollInterval) {
+    final heldRemaining = _core.heldCommandsRemaining();
+    if (heldRemaining != null && heldRemaining < pollInterval) {
+      _schedule(heldRemaining, _Wait.hold);
+    } else {
+      _schedule(pollInterval, _Wait.poll);
+    }
   }
 
   // A random part of the step, so devices do not retry in lockstep after an

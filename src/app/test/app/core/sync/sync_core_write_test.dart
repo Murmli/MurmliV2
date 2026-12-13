@@ -172,10 +172,19 @@ void main() {
       ]);
     });
 
-    test('notifies commandsQueued', () async {
-      final queued = expectLater(harness.core.commandsQueued, emits(null));
+    test('notifies commandsQueued with the hold of the write', () async {
+      final queued = expectLater(
+        harness.core.commandsQueued,
+        emitsInOrder([null, const Duration(seconds: 2)]),
+      );
 
       await harness.create(testNote, 'note-a', 'a');
+      await harness.create(
+        testNote,
+        'note-b',
+        'b',
+        hold: const Duration(seconds: 2),
+      );
 
       await queued;
     });
@@ -201,5 +210,201 @@ void main() {
         isFalse,
       );
     });
+  });
+
+  group('held write', () {
+    const hold = Duration(seconds: 2);
+
+    setUp(() async {
+      await harness.completeFirstRound(
+        records: [serverRecord(testNote, 'server-note', 'original')],
+      );
+    });
+
+    Future<List<String>> runRoundSendingCommands() async {
+      harness.answerApplyingAll(token: 'next-token');
+      await harness.core.runRound();
+      return sentCommandIds(harness.server.requestBodies.last);
+    }
+
+    Future<bool> withdrawRestoringOriginal(String commandId) =>
+        harness.core.withdraw(
+          [commandId],
+          (restore) => restore.restoreRecord(
+            dataType: testNote,
+            scopeId: personalScopeId,
+            recordId: 'server-note',
+            fields: {testNote.field: 'original'},
+          ),
+        );
+
+    test('is left out of rounds before the end of its hold and sent by the '
+        'first round after it', () async {
+      final commandId = await harness.setField(
+        testNote,
+        'server-note',
+        'checked',
+        hold: hold,
+      );
+
+      final sentDuringHold = await runRoundSendingCommands();
+      final pendingDuringHold =
+          harness.server.requestBodies.last['pendingCommandCount'];
+      harness.now = harness.now.add(hold);
+      final sentAfterHold = await runRoundSendingCommands();
+
+      expect(sentDuringHold, isEmpty);
+      expect(pendingDuringHold, 1);
+      expect(sentAfterHold, [commandId]);
+    });
+
+    test('moves the end of the hold for every held command', () async {
+      final first = await harness.setField(
+        testNote,
+        'server-note',
+        'first',
+        hold: hold,
+      );
+      harness.now = harness.now.add(const Duration(milliseconds: 1500));
+      final second = await harness.create(testNote, 'note-a', 'a', hold: hold);
+
+      harness.now = harness.now.add(const Duration(milliseconds: 1000));
+      final sentAfterFirstHold = await runRoundSendingCommands();
+      harness.now = harness.now.add(const Duration(milliseconds: 1000));
+      final sentAfterSecondHold = await runRoundSendingCommands();
+
+      expect(sentAfterFirstHold, isEmpty);
+      expect(sentAfterSecondHold, [first, second]);
+    });
+
+    test('is sent by the next round once released', () async {
+      final commandId = await harness.setField(
+        testNote,
+        'server-note',
+        'checked',
+        hold: hold,
+      );
+
+      final released = harness.core.releaseHeldCommands();
+
+      expect(released, isTrue);
+      expect(await runRoundSendingCommands(), [commandId]);
+    });
+
+    test('keeps later commands of its record waiting behind it but not other '
+        'records', () async {
+      await harness.setField(testNote, 'server-note', 'held', hold: hold);
+      await harness.setField(testNote, 'server-note', 'unheld');
+      final otherRecord = await harness.create(testNote, 'note-a', 'a');
+
+      expect(await runRoundSendingCommands(), [otherRecord]);
+    });
+
+    test('does not make a round run again immediately', () async {
+      await harness.setField(testNote, 'server-note', 'held', hold: hold);
+      await harness.create(testNote, 'note-a', 'a');
+      harness.answerApplyingAll(token: 'next-token');
+
+      expect(await harness.core.runRound(), roundOutcome);
+      expect(await harness.readCommands(), hasLength(1));
+    });
+
+    test('withdrawn before any request removes the command and restores the '
+        'local values, so the server never receives it', () async {
+      final commandId = await harness.setField(
+        testNote,
+        'server-note',
+        'checked',
+        hold: hold,
+      );
+
+      final withdrawn = await withdrawRestoringOriginal(commandId);
+      harness.now = harness.now.add(hold);
+      final sentAfterHold = await runRoundSendingCommands();
+
+      expect(withdrawn, isTrue);
+      expect(await harness.readCommands(), isEmpty);
+      expect(await testNote.readRecords(harness.database), {
+        'server-note': 'original',
+      });
+      expect(sentAfterHold, isEmpty);
+    });
+
+    test('cannot be withdrawn while a request carries it', () async {
+      final commandId = await harness.setField(
+        testNote,
+        'server-note',
+        'checked',
+        hold: hold,
+      );
+      harness.core.releaseHeldCommands();
+      final response = harness.server.answerAfterRelease(
+        (_) => harness.response(
+          token: 'next-token',
+          results: [commandResult(commandId, 'applied')],
+        ),
+      );
+      final round = harness.core.runRound();
+      await response.arrived;
+
+      final withdrawn = await withdrawRestoringOriginal(commandId);
+      response.release();
+      await round;
+
+      expect(withdrawn, isFalse);
+      expect(await testNote.readRecords(harness.database), {
+        'server-note': 'checked',
+      });
+    });
+
+    test('cannot be withdrawn after a request carried it, even while it stays '
+        'queued', () async {
+      final commandId = await harness.setField(
+        testNote,
+        'server-note',
+        'checked',
+        hold: hold,
+      );
+      harness.now = harness.now.add(hold);
+      harness.server.answer(
+        (_) => harness.response(
+          token: 'next-token',
+          results: [commandResult(commandId, 'accepted')],
+        ),
+      );
+      await harness.core.runRound();
+
+      final withdrawn = await withdrawRestoringOriginal(commandId);
+
+      expect(withdrawn, isFalse);
+      expect(
+        [for (final command in await harness.readCommands()) command.id],
+        [commandId],
+      );
+      expect(await testNote.readRecords(harness.database), {
+        'server-note': 'checked',
+      });
+    });
+
+    test(
+      'cannot be withdrawn once a later command targets its record',
+      () async {
+        final commandId = await harness.setField(
+          testNote,
+          'server-note',
+          'checked',
+          hold: hold,
+        );
+        await harness.setField(testNote, 'server-note', 'edited');
+
+        final withdrawn = await withdrawRestoringOriginal(commandId);
+
+        expect(withdrawn, isFalse);
+        expect(await harness.readCommands(), hasLength(2));
+        expect(await testNote.readRecords(harness.database), {
+          'server-note': 'edited',
+        });
+      },
+    );
   });
 }

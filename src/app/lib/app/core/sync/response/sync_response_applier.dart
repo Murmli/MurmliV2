@@ -20,10 +20,17 @@ typedef SyncResponseApplication = ({
 /// Applies a readable response. Runs inside one transaction, the problems
 /// are reported by the caller after the commit.
 class SyncResponseApplier {
-  SyncResponseApplier({required this.local, required this.talker});
+  SyncResponseApplier({
+    required this.local,
+    required this.talker,
+    required this.sendableCommandCount,
+  });
 
   final SyncLocalData local;
   final Talker talker;
+
+  /// The queued commands the next round may send, without held ones.
+  final Future<int> Function() sendableCommandCount;
 
   AppDatabase get _database => local.database;
 
@@ -73,7 +80,7 @@ class SyncResponseApplier {
     return (
       runAgainImmediately:
           response.hasMore ||
-          (removedCommand && await local.commandCount() > 0),
+          (removedCommand && await sendableCommandCount() > 0),
       problems: problems,
     );
   }
