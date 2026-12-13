@@ -106,7 +106,7 @@ class _PlaceholderRow extends StatelessWidget {
         child: Row(
           children: [
             SizedBox.square(
-              dimension: checkCircleDiameter,
+              dimension: scaledCheckCircleDiameter(context),
               child: DecoratedBox(
                 decoration: BoxDecoration(color: color, shape: BoxShape.circle),
               ),

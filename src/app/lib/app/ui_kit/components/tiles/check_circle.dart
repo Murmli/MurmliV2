@@ -4,10 +4,16 @@ import '../../foundations/app_colors.dart';
 import '../../foundations/app_motion.dart';
 import '../../foundations/app_symbols.dart';
 
-const checkCircleDiameter = 22.0;
+const _diameter = 22.0;
 const _maximumTextScale = 1.5;
 const _borderWidth = 2.0;
 const _checkSize = 16.0;
+
+TextScaler _textScalerOf(BuildContext context) =>
+    MediaQuery.textScalerOf(context).clamp(maxScaleFactor: _maximumTextScale);
+
+double scaledCheckCircleDiameter(BuildContext context) =>
+    _textScalerOf(context).scale(_diameter);
 
 class CheckCircle extends StatelessWidget {
   const CheckCircle({required this.isChecked, super.key});
@@ -18,14 +24,13 @@ class CheckCircle extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final duration = AppMotion.short(context);
-    final textScaler = MediaQuery.textScalerOf(context)
-        .clamp(maxScaleFactor: _maximumTextScale);
+    final diameter = scaledCheckCircleDiameter(context);
     return ExcludeSemantics(
       child: AnimatedContainer(
         duration: duration,
         curve: AppMotion.curve,
-        width: textScaler.scale(checkCircleDiameter),
-        height: textScaler.scale(checkCircleDiameter),
+        width: diameter,
+        height: diameter,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
@@ -40,7 +45,7 @@ class CheckCircle extends StatelessWidget {
           duration: duration,
           child: Icon(
             Symbols.check_rounded,
-            size: textScaler.scale(_checkSize),
+            size: _textScalerOf(context).scale(_checkSize),
             color: colors.surface,
           ),
         ),
