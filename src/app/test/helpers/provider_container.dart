@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app/app/core/accessibility/accessibility_action_timeout_provider.dart';
 import 'package:app/app/core/authentication/account.dart';
 import 'package:app/app/core/authentication/signed_in_account_provider.dart';
 import 'package:app/app/core/build_mode/debug_build_provider.dart';
@@ -41,6 +42,9 @@ ProviderContainer createContainer(
       ),
       crashReporterProvider.overrideWithValue(RecordingCrashReporter()),
       networkAvailableProvider.overrideWithBuild((ref, notifier) => true),
+      accessibilityActionTimeoutProvider.overrideWithBuild(
+        (ref, notifier) => null,
+      ),
       if (flavor != null) flavorProvider.overrideWithValue(flavor),
       if (debugBuild != null) debugBuildProvider.overrideWithValue(debugBuild),
       if (signedInAccount != null)
