@@ -163,6 +163,23 @@ void main() {
       expect(await testCard.readRecords(harness.database), isEmpty);
       expect(await harness.core.watchNotices().first, isEmpty);
     });
+
+    test('forgets a held command of it, so no hold remains', () async {
+      await harness.setField(
+        testCard,
+        'card-2',
+        'Soy milk',
+        scopeId: _boardId,
+        hold: const Duration(seconds: 2),
+      );
+      answerRemovedBoard(removedByOwnAccount: false);
+
+      await harness.core.runRound();
+
+      expect(harness.core.heldCommandsRemaining(), isNull);
+      expect(harness.core.releaseHeldCommands(), isFalse);
+      expect(harness.core.hasReleasedHeldCommands(), isFalse);
+    });
   });
 
   test('runRound after a board was created, filled and deleted offline leaves '

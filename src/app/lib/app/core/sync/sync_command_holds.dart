@@ -50,6 +50,9 @@ class SyncCommandHolds {
   bool hasReleasedCommands() =>
       _withdrawableIds.isNotEmpty && remaining() == null;
 
+  /// The commands that no request has carried since they were held.
+  Set<String> withdrawableCommandIds() => {..._withdrawableIds};
+
   /// Ends the hold at once and returns whether commands were held. They stay
   /// withdrawable until a request carries them.
   bool release() {

@@ -364,6 +364,7 @@ class SyncCore {
   Future<SyncRoundOutcome> _runRoundSteps(_RoundLog log) async {
     while (true) {
       final planned = await _database.transaction(() async {
+        await _forgetHeldCommandsNoLongerQueued();
         final inputs = await _readRequestInputs();
         if (!_isExpectedAccount(inputs.state) ||
             inputs.state.deviceId == null) {
@@ -438,15 +439,17 @@ class SyncCore {
     _commandLimitAfterTooLarge = null;
     final SyncResponseApplication application;
     try {
-      application = await _database.transaction(
-        () => _applier.apply(
+      application = await _database.transaction(() async {
+        final appliedResponse = await _applier.apply(
           readResponse.response,
           settings: readResponse.settings,
           sentCommands: sentCommands,
           sentState: request.state,
           arrival: arrival,
-        ),
-      );
+        );
+        await _forgetHeldCommandsNoLongerQueued();
+        return appliedResponse;
+      });
     } on Object catch (exception, stackTrace) {
       _talker.handle(exception, stackTrace, 'Applying a sync response failed');
       if (++_consecutiveApplyFailures >= _applyFailuresBeforeDiscardingToken) {
@@ -670,6 +673,23 @@ class SyncCore {
       _commandLimitAfterTooLarge = sentCommands.length ~/ 2;
     }
     return true;
+  }
+
+  // Removed scopes and parked commands take held commands out of the queue
+  // without a request, which would otherwise keep the hold alive.
+  Future<void> _forgetHeldCommandsNoLongerQueued() async {
+    final withdrawableIds = _holds.withdrawableCommandIds();
+    if (withdrawableIds.isEmpty) {
+      return;
+    }
+    final commandId = _database.syncCommands.id;
+    final queuedIds =
+        await (_database.selectOnly(_database.syncCommands)
+              ..addColumns([commandId])
+              ..where(commandId.isIn(withdrawableIds)))
+            .map((row) => row.read(commandId)!)
+            .get();
+    _holds.forget(withdrawableIds.difference(queuedIds.toSet()));
   }
 
   Future<void> _parkOversizedCommand(SyncCommand command) async {
