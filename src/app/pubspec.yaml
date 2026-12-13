@@ -23,7 +23,7 @@ dependencies:
   riverpod_annotation: ^4.0.8
 
   # Localization
-  slang: ^4.19.3
+  slang: ^4.19.4
   slang_flutter: ^4.19.0
 
   # Model
@@ -57,7 +57,7 @@ dependencies:
   connectivity_plus: ^7.3.2
 
   # Assets
-  flutter_svg: ^2.5.1
+  flutter_svg: ^2.6.0
 
   # Authentication
   sign_in_with_apple: ^8.2.0
