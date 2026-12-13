@@ -5,7 +5,6 @@ import '../../../../ui_kit/components/count_badge.dart';
 import '../../../../ui_kit/components/lists/list_entry.dart';
 import '../../../../ui_kit/components/lists/section_label.dart';
 import '../../../../ui_kit/components/sheets/bottom_sheet_frame.dart';
-import '../../../../ui_kit/foundations/app_spacing.dart';
 import '../../../../ui_kit/foundations/app_symbols.dart';
 import '../lists/shopping_list_name.dart';
 
@@ -45,20 +44,7 @@ class ShoppingListMenuView extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SectionLabel(text: menuTranslations.sectionCleanup),
-          _CleanupEntry(
-            icon: Symbols.checklist_rtl_rounded,
-            title: menuTranslations.deleteChecked,
-            count: checkedItemCount,
-            onTap: onRemoveChecked,
-          ),
-          _CleanupEntry(
-            icon: Symbols.delete_sweep_rounded,
-            title: menuTranslations.deleteAll,
-            count: totalItemCount,
-            onTap: onClearList,
-          ),
-          SectionLabel(text: menuTranslations.sectionList, hasDivider: true),
+          SectionLabel(text: menuTranslations.sectionList),
           ListEntry(
             variant: ListEntryVariant.menu,
             icon: Symbols.swap_vert_rounded,
@@ -71,6 +57,25 @@ class ShoppingListMenuView extends StatelessWidget {
             title: menuTranslations.rename,
             onTap: onRename,
           ),
+          ListEntry(
+            variant: ListEntryVariant.menu,
+            icon: Symbols.settings_rounded,
+            title: translations.settings.title,
+            onTap: onOpenSettings,
+          ),
+          SectionLabel(text: menuTranslations.sectionRemove, hasDivider: true),
+          _CleanupEntry(
+            icon: Symbols.checklist_rtl_rounded,
+            title: menuTranslations.deleteChecked,
+            count: checkedItemCount,
+            onTap: onRemoveChecked,
+          ),
+          _CleanupEntry(
+            icon: Symbols.delete_sweep_rounded,
+            title: menuTranslations.deleteAll,
+            count: totalItemCount,
+            onTap: onClearList,
+          ),
           if (onDeleteList != null)
             ListEntry(
               variant: ListEntryVariant.menu,
@@ -79,16 +84,6 @@ class ShoppingListMenuView extends StatelessWidget {
               isDestructive: true,
               onTap: onDeleteList,
             ),
-          const Padding(
-            padding: EdgeInsetsDirectional.only(top: AppSpacing.space4),
-            child: Divider(),
-          ),
-          ListEntry(
-            variant: ListEntryVariant.menu,
-            icon: Symbols.settings_rounded,
-            title: translations.settings.title,
-            onTap: onOpenSettings,
-          ),
           ?debugSection,
         ],
       ),

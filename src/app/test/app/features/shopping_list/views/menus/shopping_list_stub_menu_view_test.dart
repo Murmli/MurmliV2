@@ -25,10 +25,10 @@ void main() {
       expect(openedSettings, 1);
     });
 
-    testWidgets('leaves out the cleanup and list sections', (tester) async {
+    testWidgets('leaves out the list and remove sections', (tester) async {
       await pumpView(tester, ShoppingListStubMenuView(onOpenSettings: () {}));
 
-      expect(find.text('Aufräumen'), findsNothing);
+      expect(find.text('Entfernen'), findsNothing);
       expect(find.text('Liste'), findsNothing);
       expect(find.text('Entwicklung'), findsNothing);
     });

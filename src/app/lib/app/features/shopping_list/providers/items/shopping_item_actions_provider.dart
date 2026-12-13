@@ -31,6 +31,9 @@ class ShoppingItemActions {
   Future<ShoppingWriteResult> delete(Iterable<String> itemIds) =>
       guardShoppingWrite(() => _repository.deleteItems(itemIds));
 
+  Future<ShoppingWriteResult> deleteChecked(Iterable<String> itemIds) =>
+      guardShoppingWrite(() => _repository.deleteCheckedItems(itemIds));
+
   Future<ShoppingWriteResult> restore(List<ShoppingItem> items) =>
       guardShoppingWrite(() => _repository.restoreItems(items));
 

@@ -10,7 +10,7 @@ Widget _label(BuildContext context, {required bool hasDivider}) => Padding(
   child: SectionLabel(
     text: context.knobs.string(
       label: 'Text',
-      initialValue: context.t.shoppingList.menu.sectionCleanup,
+      initialValue: context.t.shoppingList.menu.sectionRemove,
     ),
     hasDivider: hasDivider,
   ),

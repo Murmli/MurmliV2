@@ -5,6 +5,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../i18n/strings.g.dart';
 import '../../models/items/shopping_item.dart';
+import '../../models/screen/cleanup_preview.dart';
+import '../../models/screen/cleanup_scope.dart';
+import '../../models/screen/shopping_list_screen_state.dart';
 import '../../models/writing/shopping_write_result.dart';
 import '../../providers/items/deletion_undo_queue_provider.dart';
 import '../../providers/items/shopping_item_actions_provider.dart';
@@ -19,28 +22,69 @@ Future<ShoppingWriteResult> deleteShoppingItemWithUndo(
   ScaffoldMessengerState messenger,
   Translations translations,
   ShoppingItem item,
+) {
+  final deletion = translations.shoppingList.deletion;
+  return _deleteWithUndo(
+    ref,
+    messenger,
+    translations,
+    [item],
+    delete: (actions) => actions.delete([item.id]),
+    message: (count) => count == 1
+        ? deletion.single(name: item.name)
+        : deletion.multiple(count: count),
+  );
+}
+
+/// Removes the checked items of [list] and offers to undo it like
+/// [deleteShoppingItemWithUndo]; restored items come back checked. Does
+/// nothing without checked items.
+Future<void> removeCheckedItemsWithUndo(
+  WidgetRef ref,
+  ScaffoldMessengerState messenger,
+  Translations translations,
+  ShoppingListScreenOpened list,
 ) async {
+  final items = cleanupItemsOf(list, CleanupScope.checkedOnly);
+  if (items.isEmpty) {
+    return;
+  }
+  await _deleteWithUndo(
+    ref,
+    messenger,
+    translations,
+    items,
+    delete: (actions) =>
+        actions.deleteChecked([for (final item in items) item.id]),
+    message: (count) => translations.shoppingList.deletion.removed(n: count),
+  );
+}
+
+Future<ShoppingWriteResult> _deleteWithUndo(
+  WidgetRef ref,
+  ScaffoldMessengerState messenger,
+  Translations translations,
+  List<ShoppingItem> items, {
+  required Future<ShoppingWriteResult> Function(ShoppingItemActions actions)
+  delete,
+  required String Function(int queuedCount) message,
+}) async {
   final actions = ref.read(shoppingItemActionsProvider);
   final queue = ref.read(deletionUndoQueueProvider.notifier);
-  final result = await actions.delete([item.id]);
+  final result = await delete(actions);
   if (result is! ShoppingWritten) {
     showShoppingWriteResult(messenger, translations, result);
     return result;
   }
-  final queuedItems = queue.add(item);
-  final deletion = translations.shoppingList.deletion;
+  final queuedItems = queue.add(items);
   messenger.hideCurrentSnackBar();
   final controller = messenger.showSnackBar(
     SnackBar(
       duration: _undoDuration,
       persist: false,
-      content: Text(
-        queuedItems.length == 1
-            ? deletion.single(name: item.name)
-            : deletion.multiple(count: queuedItems.length),
-      ),
+      content: Text(message(queuedItems.length)),
       action: SnackBarAction(
-        label: deletion.undo,
+        label: translations.shoppingList.deletion.undo,
         onPressed: () => unawaited(
           _restore(actions, queue.takeAll(), messenger, translations),
         ),

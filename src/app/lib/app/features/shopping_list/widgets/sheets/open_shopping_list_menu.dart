@@ -16,6 +16,7 @@ import '../../views/menus/shopping_debug_menu_section.dart';
 import '../../views/menus/shopping_list_menu_view.dart';
 import '../../views/menus/shopping_list_stub_menu_view.dart';
 import '../dialogs/shopping_list_dialogs.dart';
+import '../feedback/show_deletion_undo.dart';
 import '../feedback/show_shopping_write_result.dart';
 import 'shopping_list_overlays.dart';
 
@@ -54,11 +55,11 @@ Future<AsyncCallback?> _showListMenu(
       _onCurrentList(
         ref,
         state.listId,
-        (list) => confirmShoppingListCleanup(
-          context,
+        (list) => removeCheckedItemsWithUndo(
           ref,
+          ScaffoldMessenger.of(context),
+          context.t,
           list,
-          CleanupScope.checkedOnly,
         ),
       ),
     ),

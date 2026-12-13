@@ -136,10 +136,7 @@
       "collapse": "Verkleinern",
       "renameList": "„$name“ umbenennen",
       "opened": "geöffnet",
-      "unavailable": {
-        "title": "Die geöffnete Liste steht nicht mehr zur Verfügung.",
-        "message": "Betroffene Liste: „$name“"
-      },
+      "unavailable": "„$name“ gibt es nicht mehr.",
       "nameLabel": "Name der Liste",
       "createDialog": {
         "title": "Neue Liste",
@@ -198,6 +195,10 @@
     "deletion": {
       "single": "„$name“ gelöscht",
       "multiple": "$count Artikel gelöscht",
+      "removed(plural)": {
+        "one": "$n Artikel entfernt",
+        "other": "$n Artikel entfernt"
+      },
       "undo": "Rückgängig"
     },
     "categorySection": "$name · $count",
@@ -276,7 +277,7 @@
     },
     "menu": {
       "tooltip": "Optionen der Liste",
-      "sectionCleanup": "Aufräumen",
+      "sectionRemove": "Entfernen",
       "sectionList": "Liste",
       "sectionDevelopment": "Entwicklung",
       "deleteChecked": "Abgehakte entfernen",

@@ -60,19 +60,19 @@ bool _isEnabled(WidgetTester tester, String title) =>
 
 void main() {
   group('ShoppingListMenuView groups', () {
-    testWidgets('shows the groups in the decided order with the settings '
-        'entry last', (tester) async {
+    testWidgets('shows the groups in the decided order with every entry that '
+        'removes data last', (tester) async {
       await _pump(tester);
 
       final titles = [
-        'Aufräumen',
-        'Abgehakte entfernen',
-        'Liste leeren',
         'Liste',
         'Kategorien sortieren',
         'Umbenennen',
-        'Liste löschen',
         'Einstellungen',
+        'Entfernen',
+        'Abgehakte entfernen',
+        'Liste leeren',
+        'Liste löschen',
       ];
       final verticalPositions = [
         for (final title in titles) tester.getTopLeft(find.text(title)).dy,
@@ -82,14 +82,14 @@ void main() {
       expect(find.text('Entwicklung'), findsNothing);
     });
 
-    testWidgets('puts the development group after the settings entry', (
+    testWidgets('puts the development group after the removing entries', (
       tester,
     ) async {
       await _pump(tester, withSampleItems: true);
 
       expect(
         tester.getTopLeft(find.text('Entwicklung')).dy,
-        greaterThan(tester.getTopLeft(find.text('Einstellungen')).dy),
+        greaterThan(tester.getTopLeft(find.text('Liste löschen')).dy),
       );
       expect(find.text('Beispielartikel hinzufügen'), findsOneWidget);
     });

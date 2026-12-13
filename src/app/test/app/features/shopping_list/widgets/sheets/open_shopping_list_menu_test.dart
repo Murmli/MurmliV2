@@ -172,34 +172,46 @@ void main() {
       },
     );
 
-    testWidgets(
-      'deleting the checked items closes the menu, confirms and keeps the open items',
-      (tester) async {
-        final container = await openShoppingListTabWithItems(
-          tester,
-          openNames: ['Joghurt', 'Brot'],
-          checkedNames: ['Eier'],
-        );
-        await openMenu(tester);
+    testWidgets('removing the checked items closes the menu, asks nothing, '
+        'keeps the open items and offers to undo with the count', (
+      tester,
+    ) async {
+      final container = await openShoppingListTabWithItems(
+        tester,
+        openNames: ['Joghurt'],
+        checkedNames: ['Eier', 'Milch', 'Brot'],
+      );
+      await openMenu(tester);
 
-        await tester.tap(find.text(menu.deleteChecked));
-        await tester.pumpAndSettle();
+      await tester.tap(find.text(menu.deleteChecked));
+      await settleShoppingWrite(tester);
 
-        expect(find.text(menu.rename), findsNothing);
-        await tester.tap(
-          find.widgetWithText(
-            FilledButton,
-            menu.deleteCheckedDialog.confirm(n: 1),
-          ),
-        );
-        await settleShoppingWrite(tester);
+      expect(find.text(menu.rename), findsNothing);
+      expect(find.byType(DialogFrame), findsNothing);
+      expect(await storedNames(tester, container), ['Joghurt']);
+      expect(find.text(shoppingList.deletion.removed(n: 3)), findsOneWidget);
+    });
 
-        expect(
-          await storedNames(tester, container),
-          unorderedEquals(['Joghurt', 'Brot']),
-        );
-      },
-    );
+    testWidgets('undoing the removal of the checked items restores them '
+        'checked', (tester) async {
+      final container = await openShoppingListTabWithItems(
+        tester,
+        openNames: ['Joghurt'],
+        checkedNames: ['Eier', 'Milch'],
+      );
+      await openMenu(tester);
+      await tester.tap(find.text(menu.deleteChecked));
+      await settleShoppingWrite(tester);
+
+      await tester.tap(find.text(shoppingList.deletion.undo));
+      await settleShoppingWrite(tester);
+
+      final items = await storedItems(tester, container);
+      expect(
+        {for (final item in items) item.name: item.checked},
+        {'Joghurt': false, 'Eier': true, 'Milch': true},
+      );
+    });
 
     testWidgets('deleting all items confirms and empties the list', (
       tester,

@@ -1,5 +1,6 @@
 import 'package:dart_mappable/dart_mappable.dart';
 
+import '../items/shopping_item.dart';
 import 'cleanup_scope.dart';
 import 'shopping_list_screen_state.dart';
 
@@ -26,16 +27,22 @@ class CleanupPreview with CleanupPreviewMappable {
   int get count => itemIds.length;
 }
 
+/// In display order: items still held in their category come first.
+List<ShoppingItem> cleanupItemsOf(
+  ShoppingListScreenOpened state,
+  CleanupScope scope,
+) => [
+  for (final group in state.groups)
+    for (final item in group.items)
+      if (scope == CleanupScope.all || item.checked) item,
+  ...state.checkedItems,
+];
+
 CleanupPreview? buildCleanupPreview(
   ShoppingListScreenOpened state,
   CleanupScope scope,
 ) {
-  final items = [
-    for (final group in state.groups)
-      for (final item in group.items)
-        if (scope == CleanupScope.all || item.checked) item,
-    ...state.checkedItems,
-  ];
+  final items = cleanupItemsOf(state, scope);
   if (items.isEmpty) {
     return null;
   }

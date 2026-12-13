@@ -136,10 +136,7 @@
       "collapse": "Collapse",
       "renameList": "Rename “$name”",
       "opened": "currently open",
-      "unavailable": {
-        "title": "The open list is no longer available.",
-        "message": "Affected list: “$name”"
-      },
+      "unavailable": "“$name” no longer exists.",
       "nameLabel": "List name",
       "createDialog": {
         "title": "New list",
@@ -198,6 +195,10 @@
     "deletion": {
       "single": "“$name” deleted",
       "multiple": "$count items deleted",
+      "removed(plural)": {
+        "one": "$n item removed",
+        "other": "$n items removed"
+      },
       "undo": "Undo"
     },
     "categorySection": "$name · $count",
@@ -276,7 +277,7 @@
     },
     "menu": {
       "tooltip": "List options",
-      "sectionCleanup": "Clean up",
+      "sectionRemove": "Remove",
       "sectionList": "List",
       "sectionDevelopment": "Development",
       "deleteChecked": "Remove checked items",
