@@ -508,6 +508,27 @@ void main() {
     );
   });
 
+  schedulerTest('a held command whose hold ends during a round goes out '
+      '300 ms after it', (async, harness) {
+    final scheduler = startScheduler(async, harness);
+    writeHeldNote(async, harness, 'note-a', const Duration(seconds: 2));
+    async.elapse(const Duration(milliseconds: 1900));
+    final heldRound = harness.server.answerAfterRelease(
+      (_) => harness.response(token: 'second-token'),
+    );
+    unawaited(scheduler.syncNow());
+    async.elapse(Duration.zero);
+    expect(harness.server.requests, hasLength(2));
+    async.elapse(const Duration(milliseconds: 200));
+    harness.answerApplyingAll(token: 'third-token');
+
+    heldRound.release();
+    async.elapse(Duration.zero);
+
+    expectRequestsAfter(async, harness, _writeDelay);
+    expect(sentCommandIds(harness.server.requestBodies.last), hasLength(1));
+  });
+
   schedulerTest('going to the background sends held commands in one last '
       'round', (async, harness) {
     startScheduler(async, harness);

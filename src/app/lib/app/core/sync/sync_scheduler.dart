@@ -298,6 +298,10 @@ class SyncScheduler {
   }
 
   void _scheduleAfterCompletedRound(Duration pollInterval) {
+    if (_core.hasReleasedHeldCommands()) {
+      _schedule(_writeDelay, _Wait.write);
+      return;
+    }
     final heldRemaining = _core.heldCommandsRemaining();
     if (heldRemaining != null && heldRemaining < pollInterval) {
       _schedule(heldRemaining, _Wait.hold);

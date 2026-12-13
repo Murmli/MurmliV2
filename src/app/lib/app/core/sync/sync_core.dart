@@ -241,6 +241,10 @@ class SyncCore {
   /// The time until held commands may be sent, `null` when none waits.
   Duration? heldCommandsRemaining() => _holds.remaining();
 
+  /// Whether held commands whose hold has ended still wait for a request to
+  /// carry them.
+  bool hasReleasedHeldCommands() => _holds.hasReleasedCommands();
+
   /// Releases every held command at once, for the last round before the app
   /// goes to the background. Returns whether commands were held.
   bool releaseHeldCommands() => _holds.release();
