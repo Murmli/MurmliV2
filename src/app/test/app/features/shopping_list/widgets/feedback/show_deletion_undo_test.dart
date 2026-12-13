@@ -1,9 +1,9 @@
 import 'package:app/app/core/database/app_database_provider.dart';
+import 'package:app/app/features/shopping_list/models/writing/shopping_list_limit.dart';
+import 'package:app/app/features/shopping_list/models/writing/shopping_write_result.dart';
 import 'package:app/app/features/shopping_list/providers/items/deletion_undo_queue_provider.dart';
 import 'package:app/app/features/shopping_list/providers/items/longer_deletion_undo_provider.dart';
 import 'package:app/app/features/shopping_list/providers/items/shopping_item_repository_provider.dart';
-import 'package:app/app/features/shopping_list/models/writing/shopping_list_limit.dart';
-import 'package:app/app/features/shopping_list/models/writing/shopping_write_result.dart';
 import 'package:app/app/features/shopping_list/providers/lists/opened_shopping_list_provider.dart';
 import 'package:app/app/features/shopping_list/views/feedback/shopping_write_message.dart';
 import 'package:app/app/features/shopping_list/widgets/feedback/show_shopping_write_result.dart';
