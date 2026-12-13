@@ -4,6 +4,8 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../i18n/strings.g.dart';
+import '../../../../ui_kit/components/notices/countdown_bar.dart';
+import '../../../../ui_kit/foundations/app_spacing.dart';
 import '../../models/items/shopping_item.dart';
 import '../../models/screen/cleanup_preview.dart';
 import '../../models/screen/cleanup_scope.dart';
@@ -16,6 +18,8 @@ import 'show_shopping_write_result.dart';
 
 const _undoDuration = Duration(seconds: 4);
 const _longerUndoDuration = Duration(seconds: 10);
+// The snack bar's dismissal timer only starts once this entrance has ended.
+const _snackBarEntrance = Duration(milliseconds: 250);
 
 /// Deletes [item] and offers to undo it together with every deletion still in
 /// the queue. A failed deletion only reports its result.
@@ -94,10 +98,19 @@ Future<ShoppingWriteResult> _deleteWithUndo(
     SnackBar(
       duration: duration,
       persist: persistsForAssistiveTechnology,
-      content: Text(
-        message(queuedItems.length),
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: AppSpacing.space8,
+        children: [
+          Text(
+            message(queuedItems.length),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          if (!persistsForAssistiveTechnology)
+            CountdownBar(duration: duration, delay: _snackBarEntrance),
+        ],
       ),
       action: SnackBarAction(
         label: translations.shoppingList.deletion.undo,
@@ -106,6 +119,7 @@ Future<ShoppingWriteResult> _deleteWithUndo(
         ),
       ),
     ),
+    snackBarAnimationStyle: const AnimationStyle(duration: _snackBarEntrance),
   );
   unawaited(
     controller.closed.then((reason) {

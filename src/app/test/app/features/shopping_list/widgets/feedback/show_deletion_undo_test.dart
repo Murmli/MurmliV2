@@ -1,4 +1,5 @@
 import 'package:app/app/features/shopping_list/providers/items/longer_deletion_undo_provider.dart';
+import 'package:app/app/ui_kit/components/notices/countdown_bar.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -23,7 +24,23 @@ void main() {
 
   Future<void> waitFor(WidgetTester tester, Duration duration) async {
     await tester.pump(duration);
-    await tester.pumpAndSettle();
+    await pumpBounded(tester);
+  }
+
+  final countdownBar = find.byType(CountdownBar);
+
+  double countdownWidth(WidgetTester tester) => tester
+      .getSize(
+        find.descendant(of: countdownBar, matching: find.byType(DecoratedBox)),
+      )
+      .width;
+
+  void simulateAccessibilityFeatures(
+    WidgetTester tester,
+    FakeAccessibilityFeatures features,
+  ) {
+    tester.platformDispatcher.accessibilityFeaturesTestValue = features;
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
   }
 
   group('deletion undo', () {
@@ -89,6 +106,12 @@ void main() {
         );
 
         await swipeAway(tester, 'Joghurt');
+
+        expect(
+          tester.widget<CountdownBar>(countdownBar).duration,
+          const Duration(seconds: 10),
+        );
+
         await waitFor(tester, const Duration(seconds: 5));
 
         expect(find.text(deletion.undo), findsOneWidget);
@@ -102,10 +125,9 @@ void main() {
     testWidgets('with a screen reader the message stays until it is replaced', (
       tester,
     ) async {
-      tester.platformDispatcher.accessibilityFeaturesTestValue =
-          const FakeAccessibilityFeatures(accessibleNavigation: true);
-      addTearDown(
-        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      simulateAccessibilityFeatures(
+        tester,
+        const FakeAccessibilityFeatures(accessibleNavigation: true),
       );
       await openShoppingListTabWithItems(
         tester,
@@ -122,6 +144,72 @@ void main() {
 
       expect(find.text(deletion.multiple(count: 2)), findsOneWidget);
       expect(find.text(deletion.single(name: 'Joghurt')), findsNothing);
+    });
+    testWidgets(
+      'the countdown bar runs for the undo time, shrinks and closes with the message',
+      (tester) async {
+        await openShoppingListTabWithItems(
+          tester,
+          openNames: ['Joghurt', 'Brot'],
+          checkedNames: [],
+        );
+
+        await swipeAway(tester, 'Joghurt');
+
+        expect(
+          tester.widget<CountdownBar>(countdownBar).duration,
+          const Duration(seconds: 4),
+        );
+        final widthAfterDeletion = countdownWidth(tester);
+        await tester.pump(const Duration(seconds: 1));
+        expect(countdownWidth(tester), lessThan(widthAfterDeletion));
+
+        await waitFor(tester, const Duration(seconds: 4));
+
+        expect(countdownBar, findsNothing);
+        expect(find.text(deletion.undo), findsNothing);
+      },
+    );
+
+    testWidgets('with a screen reader the message shows no countdown bar', (
+      tester,
+    ) async {
+      simulateAccessibilityFeatures(
+        tester,
+        const FakeAccessibilityFeatures(accessibleNavigation: true),
+      );
+      await openShoppingListTabWithItems(
+        tester,
+        openNames: ['Joghurt', 'Brot'],
+        checkedNames: [],
+      );
+
+      await swipeAway(tester, 'Joghurt');
+
+      expect(find.text(deletion.single(name: 'Joghurt')), findsOneWidget);
+      expect(countdownBar, findsNothing);
+    });
+
+    testWidgets('with animations disabled the message shows no countdown bar', (
+      tester,
+    ) async {
+      simulateAccessibilityFeatures(
+        tester,
+        const FakeAccessibilityFeatures(disableAnimations: true),
+      );
+      await openShoppingListTabWithItems(
+        tester,
+        openNames: ['Joghurt', 'Brot'],
+        checkedNames: [],
+      );
+
+      await swipeAway(tester, 'Joghurt');
+
+      expect(find.text(deletion.single(name: 'Joghurt')), findsOneWidget);
+      expect(
+        find.descendant(of: countdownBar, matching: find.byType(DecoratedBox)),
+        findsNothing,
+      );
     });
   });
 }

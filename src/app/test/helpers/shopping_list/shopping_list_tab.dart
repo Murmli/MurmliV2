@@ -65,7 +65,25 @@ Future<void> settleShoppingWrite(WidgetTester tester) async {
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 50)),
     );
-    await tester.pumpAndSettle();
+    await pumpBounded(tester);
+  }
+}
+
+/// Pumps frames like `pumpAndSettle`, but for at most [maximum]: the countdown
+/// of the undo snack bar keeps scheduling frames, and settling through it
+/// would also run the snack bar out.
+Future<void> pumpBounded(
+  WidgetTester tester, {
+  Duration maximum = const Duration(milliseconds: 400),
+}) async {
+  const step = Duration(milliseconds: 100);
+  await tester.pump();
+  for (
+    var elapsed = Duration.zero;
+    tester.binding.hasScheduledFrame && elapsed < maximum;
+    elapsed += step
+  ) {
+    await tester.pump(step);
   }
 }
 
