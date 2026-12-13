@@ -51,6 +51,7 @@ class ShoppingCheckedSection extends HookWidget {
       ),
       body: CardSliver(
         variant: CardSliverVariant.tinted,
+        startInset: CardSliverStartInset.flush,
         sliver: DiffSliverList<ShoppingItem>(
           items: isExpanded ? items : const [],
           idOf: (item) => item.id,
@@ -113,7 +114,7 @@ class _Header extends StatelessWidget {
                   ),
                   child: Padding(
                     padding: const EdgeInsetsDirectional.only(
-                      start: AppSpacing.space4,
+                      start: sectionHeaderTileInset,
                     ),
                     child: Row(
                       spacing: AppSpacing.space8,

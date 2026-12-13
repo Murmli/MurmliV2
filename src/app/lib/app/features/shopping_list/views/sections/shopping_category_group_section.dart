@@ -41,6 +41,7 @@ class ShoppingCategoryGroupSection extends HookWidget {
       header: _Header(category: group.category, count: count),
       body: CardSliver(
         variant: CardSliverVariant.elevated,
+        startInset: CardSliverStartInset.flush,
         sliver: DiffSliverList<ShoppingItem>(
           items: group.items,
           idOf: (item) => item.id,
@@ -66,8 +67,9 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsetsDirectional.symmetric(
-        horizontal: AppSpacing.space4,
+      padding: const EdgeInsetsDirectional.only(
+        start: sectionHeaderTileInset,
+        end: AppSpacing.space4,
       ),
       child: Row(
         spacing: AppSpacing.space8,

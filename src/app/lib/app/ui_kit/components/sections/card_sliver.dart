@@ -5,12 +5,27 @@ import '../../foundations/app_spacing.dart';
 
 enum CardSliverVariant { elevated, tinted }
 
-const _startInset = 6.0;
+/// Where the rows start inside the card. [flush] suits rows that place a tap
+/// target of their own against the card's start edge.
+enum CardSliverStartInset {
+  standard(6),
+  flush(0);
+
+  const CardSliverStartInset(this.extent);
+
+  final double extent;
+}
 
 class CardSliver extends StatelessWidget {
-  const CardSliver({required this.variant, required this.sliver, super.key});
+  const CardSliver({
+    required this.variant,
+    required this.sliver,
+    this.startInset = CardSliverStartInset.standard,
+    super.key,
+  });
 
   final CardSliverVariant variant;
+  final CardSliverStartInset startInset;
   final Widget sliver;
 
   @override
@@ -27,8 +42,8 @@ class CardSliver extends StatelessWidget {
         boxShadow: shadow,
       ),
       sliver: SliverPadding(
-        padding: const EdgeInsetsDirectional.only(
-          start: _startInset,
+        padding: EdgeInsetsDirectional.only(
+          start: startInset.extent,
           end: AppSpacing.space16,
         ),
         sliver: sliver,

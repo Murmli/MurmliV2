@@ -5,6 +5,7 @@ import 'package:app/app/features/shopping_list/views/items/shopping_item_row.dar
 import 'package:app/app/features/shopping_list/views/sections/shopping_category_group_section.dart';
 import 'package:app/app/ui_kit/components/tiles/category_tile.dart';
 import 'package:app/app/ui_kit/components/tiles/check_circle.dart';
+import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -103,6 +104,42 @@ void main() {
 
       expect(find.byType(ShoppingItemRow), findsOneWidget);
       expect(find.byType(Divider), findsNothing);
+    });
+
+    testWidgets('centres the header tile over the check circle of a row', (
+      tester,
+    ) async {
+      await _pumpSection(tester, ValueNotifier(_group([_item('Eins')])));
+
+      expect(
+        tester.getCenter(find.byType(CheckCircle)).dx,
+        closeTo(tester.getCenter(find.byType(CategoryTile)).dx, 1),
+      );
+    });
+
+    testWidgets('the check target spans 48 px from the start edge of the card '
+        'and the name starts 12 px after the circle', (tester) async {
+      final calls = await _pumpSection(
+        tester,
+        ValueNotifier(_group([_item('Eins')])),
+      );
+      final row = tester.getRect(find.byType(ShoppingItemRow));
+
+      expect(
+        row.left,
+        tester.getRect(find.byType(CustomScrollView)).left +
+            AppSpacing.screenMargin,
+      );
+      await tester.tapAt(Offset(row.left + 2, row.center.dy));
+      await tester.tapAt(Offset(row.left + 46, row.center.dy));
+
+      expect((calls.toggled.length, calls.menuOpened.length), (2, 0));
+      expect(
+        tester.getRect(find.text('Eins')).left,
+        greaterThanOrEqualTo(
+          tester.getRect(find.byType(CheckCircle)).right + 12,
+        ),
+      );
     });
 
     testWidgets(

@@ -3,6 +3,7 @@ import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
 import 'package:app/app/features/shopping_list/views/items/shopping_item_row.dart';
 import 'package:app/app/features/shopping_list/views/sections/shopping_checked_section.dart';
 import 'package:app/app/ui_kit/components/tiles/category_tile.dart';
+import 'package:app/app/ui_kit/components/tiles/check_circle.dart';
 import 'package:app/app/ui_kit/foundations/app_colors.dart';
 import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:flutter/rendering.dart';
@@ -147,6 +148,24 @@ void main() {
       expect(tile.right, lessThan(label.left));
       expect(label.right, lessThanOrEqualTo(chevron.left));
       expect(chevron.right, lessThan(tester.getRect(find.text('Leeren')).left));
+    });
+
+    testWidgets('centres the header tile over the check circle of a row', (
+      tester,
+    ) async {
+      await _pumpSection(tester, ValueNotifier(_State([_item('A')])));
+
+      final tile = tester.getRect(
+        find.ancestor(
+          of: find.byIcon(Symbols.check_rounded).first,
+          matching: find.byType(DecoratedBox),
+        ),
+      );
+
+      expect(
+        tester.getCenter(find.byType(CheckCircle)).dx,
+        closeTo(tile.center.dx, 1),
+      );
     });
 
     testWidgets('a tap on the header only toggles the section', (tester) async {

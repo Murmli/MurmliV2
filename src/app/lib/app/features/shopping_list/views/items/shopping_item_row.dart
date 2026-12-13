@@ -27,7 +27,6 @@ class ShoppingItemRow extends StatelessWidget {
   });
 
   static const double _targetWidth = kMinInteractiveDimension;
-  static const double _nameStart = _targetWidth + AppSpacing.space8;
 
   final ShoppingItem item;
   final bool showDivider;
@@ -50,7 +49,7 @@ class ShoppingItemRow extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (showDivider) const Divider(indent: _nameStart),
+        if (showDivider) const Divider(indent: _targetWidth),
         SwipeActions(
           onDelete: onDelete,
           onCheck: toggleChecked,
@@ -83,14 +82,9 @@ class ShoppingItemRow extends StatelessWidget {
                           constraints: const BoxConstraints(
                             minHeight: kMinInteractiveDimension,
                           ),
-                          child: Padding(
-                            padding: const EdgeInsetsDirectional.only(
-                              start: AppSpacing.space8,
-                            ),
-                            child: _RowContent(
-                              item: item,
-                              onQuantityTap: toggleChecked,
-                            ),
+                          child: _RowContent(
+                            item: item,
+                            onQuantityTap: toggleChecked,
                           ),
                         ),
                       ),
