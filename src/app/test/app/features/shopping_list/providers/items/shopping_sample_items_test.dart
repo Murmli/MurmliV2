@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:app/app/core/build_mode/debug_build_provider.dart';
+import 'package:app/app/core/flavor/app_endpoints.dart';
+import 'package:app/app/core/flavor/app_endpoints_provider.dart';
 import 'package:app/app/core/flavor/flavor.dart';
 import 'package:app/app/core/flavor/flavor_provider.dart';
 import 'package:app/app/core/localization/effective_language_code_provider.dart';
@@ -11,6 +13,7 @@ import 'package:app/app/features/shopping_list/providers/items/shopping_sample_i
 import 'package:app/app/features/shopping_list/sync/shopping_list_data_type.dart';
 import 'package:app/app/features/shopping_list/sync/shopping_list_item_data_type.dart';
 import 'package:app/i18n/strings.g.dart';
+import 'package:flutter/foundation.dart' show TargetPlatform;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/misc.dart' show ProviderException;
 
@@ -143,7 +146,10 @@ void main() {
         dataTypes: const [ShoppingListDataType(), ShoppingListItemDataType()],
         overrides: [
           debugBuildProvider.overrideWithValue(false),
-          flavorProvider.overrideWithValue(Flavor.development),
+          flavorProvider.overrideWithValue(Flavor.production),
+          appEndpointsProvider.overrideWithValue(
+            AppEndpoints.of(Flavor.development, TargetPlatform.android),
+          ),
         ],
       );
 
