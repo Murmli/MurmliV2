@@ -6,7 +6,6 @@ import '../../../../ui_kit/components/motion/diff_sliver_list.dart';
 import '../../../../ui_kit/components/sections/card_sliver.dart';
 import '../../../../ui_kit/components/sections/sticky_section.dart';
 import '../../../../ui_kit/components/tiles/category_tile.dart';
-import '../../../../ui_kit/foundations/app_colors.dart';
 import '../../../../ui_kit/foundations/app_symbols.dart';
 import '../../models/items/shopping_item.dart';
 import 'shopping_section_rows.dart';
@@ -40,7 +39,11 @@ class ShoppingCheckedSection extends HookWidget {
     return StickySection(
       isVisible: items.isNotEmpty,
       header: ShoppingSectionToggle(
-        leading: const _CheckedTile(),
+        leading: const CategoryTile.symbol(
+          family: CategoryTileFamily.green,
+          symbol: Symbols.check_rounded,
+          size: CategoryTileSize.sectionHeader,
+        ),
         label: context.t.shoppingList.checkedSection(count: count),
         isExpanded: isExpanded,
         onToggle: onToggleCheckedSection,
@@ -58,32 +61,6 @@ class ShoppingCheckedSection extends HookWidget {
             onEdit: onEdit,
             onDelete: onDelete,
           ),
-        ),
-      ),
-    );
-  }
-}
-
-const _checkedTileSize = CategoryTileSize.sectionHeader;
-const _checkedTileFamily = CategoryTileFamily.green;
-
-class _CheckedTile extends StatelessWidget {
-  const _CheckedTile();
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: _checkedTileFamily.background(colors),
-        borderRadius: BorderRadius.circular(_checkedTileSize.radius),
-      ),
-      child: SizedBox.square(
-        dimension: _checkedTileSize.edge,
-        child: Icon(
-          Symbols.check_rounded,
-          size: _checkedTileSize.iconSize,
-          color: _checkedTileFamily.foreground(colors),
         ),
       ),
     );

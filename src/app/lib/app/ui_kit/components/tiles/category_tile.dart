@@ -74,18 +74,27 @@ enum CategoryTileSize {
 class CategoryTile extends StatelessWidget {
   const CategoryTile({
     required this.family,
-    required this.iconAsset,
+    required String this.iconAsset,
     this.size = CategoryTileSize.row,
     super.key,
-  });
+  }) : symbol = null;
+
+  const CategoryTile.symbol({
+    required this.family,
+    required IconData this.symbol,
+    this.size = CategoryTileSize.row,
+    super.key,
+  }) : iconAsset = null;
 
   final CategoryTileFamily family;
-  final String iconAsset;
+  final String? iconAsset;
+  final IconData? symbol;
   final CategoryTileSize size;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final foreground = family.foreground(colors);
     return ExcludeSemantics(
       child: Container(
         width: size.edge,
@@ -95,15 +104,15 @@ class CategoryTile extends StatelessWidget {
           color: family.background(colors),
           borderRadius: BorderRadius.circular(size.radius),
         ),
-        child: SvgPicture.asset(
-          iconAsset,
-          width: size.iconSize,
-          height: size.iconSize,
-          colorFilter: ColorFilter.mode(
-            family.foreground(colors),
-            BlendMode.srcIn,
+        child: switch (iconAsset) {
+          final asset? => SvgPicture.asset(
+            asset,
+            width: size.iconSize,
+            height: size.iconSize,
+            colorFilter: ColorFilter.mode(foreground, BlendMode.srcIn),
           ),
-        ),
+          null => Icon(symbol, size: size.iconSize, color: foreground),
+        },
       ),
     );
   }

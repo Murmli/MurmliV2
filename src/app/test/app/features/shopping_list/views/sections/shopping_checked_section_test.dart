@@ -136,7 +136,7 @@ void main() {
       final tile = tester.getRect(
         find.ancestor(
           of: find.byIcon(Symbols.check_rounded).first,
-          matching: find.byType(DecoratedBox),
+          matching: find.byType(CategoryTile),
         ),
       );
       final label = tester.getRect(find.text('Abgehakt · 1'));
@@ -155,7 +155,7 @@ void main() {
       final tile = tester.getRect(
         find.ancestor(
           of: find.byIcon(Symbols.check_rounded).first,
-          matching: find.byType(DecoratedBox),
+          matching: find.byType(CategoryTile),
         ),
       );
 
