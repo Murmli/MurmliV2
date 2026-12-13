@@ -1,6 +1,7 @@
 import 'package:app/app/core/database/app_database_provider.dart';
 import 'package:app/app/core/storage/preference_keys.dart';
 import 'package:app/app/core/storage/shared_preferences_provider.dart';
+import 'package:app/app/core/time/clock_provider.dart';
 import 'package:app/app/features/home/widgets/home_header.dart';
 import 'package:app/app/features/shopping_list/models/writing/shopping_limits.dart';
 import 'package:app/app/features/shopping_list/providers/lists/opened_shopping_list_provider.dart';
@@ -8,6 +9,7 @@ import 'package:app/app/features/shopping_list/providers/lists/shopping_list_rep
 import 'package:app/app/features/shopping_list/views/lists/shopping_list_switcher_view.dart';
 import 'package:app/app/ui_kit/components/dialogs/text_input_dialog.dart';
 import 'package:app/i18n/strings.g.dart';
+import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -94,6 +96,56 @@ void main() {
 
       expect(find.byType(ShoppingListSwitcherView), findsNothing);
       expect(inHeader(find.text('Beta')), findsOneWidget);
+    });
+
+    testWidgets(
+      'the switcher lists the lists opened last first and the never opened ones by name',
+      (tester) async {
+        var now = DateTime.utc(2026, 12, 13, 9);
+        final container = await openShoppingListTab(
+          tester,
+          overrides: [appClockProvider.overrideWithValue(Clock(() => now))],
+        );
+        await createShoppingList(tester, container, 'Alpha');
+        await createShoppingList(tester, container, 'Delta');
+        await createShoppingList(tester, container, 'Beta');
+        await createShoppingList(tester, container, 'Charlie');
+        now = now.add(const Duration(minutes: 1));
+        await openSwitcher(tester, 'Alpha');
+        await tester.tap(inSwitcher(find.text('Charlie')));
+        await tester.pumpAndSettle();
+
+        await openSwitcher(tester, 'Charlie');
+
+        final rowTops = {
+          for (final name in ['Alpha', 'Beta', 'Charlie', 'Delta'])
+            name: tester.getTopLeft(inSwitcher(find.text(name))).dy,
+        };
+        expect(
+          rowTops.keys.toList()..sort(
+            (first, second) => rowTops[first]!.compareTo(rowTops[second]!),
+          ),
+          ['Charlie', 'Alpha', 'Beta', 'Delta'],
+        );
+      },
+    );
+
+    testWidgets('opening a list keeps the order of the closing switcher', (
+      tester,
+    ) async {
+      final container = await openShoppingListTab(tester);
+      await createShoppingList(tester, container, 'Alpha');
+      await createShoppingList(tester, container, 'Beta');
+      await openSwitcher(tester, 'Alpha');
+
+      await tester.tap(inSwitcher(find.text('Beta')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(
+        tester.getTopLeft(inSwitcher(find.text('Beta'))).dy,
+        greaterThan(tester.getTopLeft(inSwitcher(find.text('Alpha'))).dy),
+      );
     });
 
     testWidgets(

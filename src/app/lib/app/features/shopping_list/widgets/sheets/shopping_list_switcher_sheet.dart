@@ -1,12 +1,15 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show AsyncCallback;
+import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../models/lists/list_recency_order.dart';
 import '../../models/lists/shopping_list_choices.dart';
 import '../../providers/lists/opened_shopping_list_provider.dart';
 import '../../providers/lists/shopping_list_choices_provider.dart';
+import '../../providers/lists/shopping_list_opened_times_provider.dart';
 import '../../views/lists/shopping_list_switcher_view.dart';
 import '../dialogs/shopping_list_dialogs.dart';
 import 'shopping_list_overlays.dart';
@@ -17,7 +20,7 @@ const _unavailableChoices = ShoppingListChoices(
   canCreateList: false,
 );
 
-class ShoppingListSwitcherSheet extends ConsumerWidget {
+class ShoppingListSwitcherSheet extends HookConsumerWidget {
   const ShoppingListSwitcherSheet({
     required this.close,
     required this.createList,
@@ -31,8 +34,16 @@ class ShoppingListSwitcherSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final choices =
+    // Opening a list records its time; the order stays as it was when the
+    // sheet opened, so the rows do not jump while it closes.
+    final openedTimes = useMemoized(
+      () => ref.read(shoppingListOpenedTimesProvider),
+    );
+    final unorderedChoices =
         ref.watch(shoppingListChoicesProvider) ?? _unavailableChoices;
+    final choices = unorderedChoices.copyWith(
+      lists: sortByRecentlyOpened(unorderedChoices.lists, openedTimes),
+    );
     final openedList = ref.read(openedShoppingListProvider.notifier);
     return ShoppingListSwitcherView(
       choices: choices,
