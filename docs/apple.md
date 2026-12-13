@@ -71,7 +71,7 @@ Nach einer Änderung am `Gemfile` ohne `--update fastlane`.
 
 | Entscheidung | Grund |
 | --- | --- |
-| Signieren per fastlane (`prepare_signing`), Bauen per `flutter build ipa` | Verworfen: `flutter build ios --config-only` plus `build_app`/gym (BoundfoxStudios/Flugwacht). Flavor, Build-Nummer und `--split-debug-info` müssten über `Generated.xcconfig` hinein, das Archiv läge außerhalb der Suchpfade von `sentry_dart_plugin` (Stand 3.5.0). |
+| Signieren per fastlane (`prepare_signing`), Bauen per `flutter build ipa` | Verworfen: `flutter build ios --config-only` plus `build_app`/gym (BoundfoxStudios/Flugwacht). Flavor, Build-Nummer und `--split-debug-info` müssten über `Generated.xcconfig` hinein, das Archiv läge außerhalb der Suchpfade von `sentry_dart_plugin` (Stand 3.7.0). |
 | Manuelles Signieren | Automatisches legt auf jedem neuen Runner ein Entwicklungszertifikat an, bis das Kontingent des Teams erschöpft ist (in Flugwacht passiert). |
 | Kein `DEVELOPMENT_TEAM` im Xcode-Projekt | Die CI setzt das Team pro Lauf, der Simulator braucht keins. |
 | Kein fastlane match | Bräuchte Repo oder Bucket für Zertifikate und Profile plus `MATCH_PASSWORD`. |
