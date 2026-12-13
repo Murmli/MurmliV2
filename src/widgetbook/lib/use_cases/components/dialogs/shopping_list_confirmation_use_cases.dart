@@ -12,28 +12,6 @@ import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
 const _sampleItemCount = 7;
 
-Widget _confirmation({
-  required IconData icon,
-  required String title,
-  required String message,
-  required String cancelLabel,
-  required String confirmLabel,
-  required Future<void> Function(BuildContext context) open,
-  DialogTone tone = DialogTone.destructive,
-}) => DialogPreview(
-  dialog: ConfirmationDialog(
-    icon: icon,
-    tone: tone,
-    title: title,
-    message: message,
-    cancelLabel: cancelLabel,
-    confirmLabel: confirmLabel,
-    onConfirm: () {},
-    onCancel: () {},
-  ),
-  open: open,
-);
-
 @widgetbook.UseCase(
   name: 'Clear list',
   type: ConfirmationDialog,
@@ -43,8 +21,9 @@ Widget clearListConfirmation(BuildContext context) {
   final translations = context.t;
   final dialogTranslations = translations.shoppingList.menu.deleteAllDialog;
   final preview = sampleCleanupPreview(count: 12);
-  return _confirmation(
+  return confirmationPreview(
     icon: Symbols.delete_sweep_rounded,
+    tone: DialogTone.destructive,
     title: dialogTranslations.title,
     message: cleanupConfirmationMessage(translations, preview),
     cancelLabel: dialogTranslations.cancel,
@@ -61,8 +40,9 @@ Widget clearListConfirmation(BuildContext context) {
 Widget deleteListConfirmation(BuildContext context) {
   final translations = context.t;
   final dialogTranslations = translations.shoppingList.menu.deleteListDialog;
-  return _confirmation(
+  return confirmationPreview(
     icon: Symbols.delete_rounded,
+    tone: DialogTone.destructive,
     title: deleteListConfirmationTitle(translations, sampleListName),
     message: deleteListConfirmationMessage(translations, _sampleItemCount),
     cancelLabel: dialogTranslations.cancel,
@@ -82,9 +62,8 @@ Widget deleteListConfirmation(BuildContext context) {
 )
 Widget resetOrderConfirmation(BuildContext context) {
   final dialogTranslations = context.t.shoppingList.categoryOrder.resetDialog;
-  return _confirmation(
+  return confirmationPreview(
     icon: Symbols.restart_alt_rounded,
-    tone: DialogTone.brand,
     title: dialogTranslations.title,
     message: dialogTranslations.message,
     cancelLabel: dialogTranslations.cancel,

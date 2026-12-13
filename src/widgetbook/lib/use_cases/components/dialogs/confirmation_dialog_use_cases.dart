@@ -6,35 +6,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:murmli_widgetbook/support/previews/dialog_preview.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
-Widget _confirmation({
-  required IconData icon,
-  required String title,
-  required String message,
-  required String cancelLabel,
-  required String confirmLabel,
-  DialogTone tone = DialogTone.brand,
-}) => DialogPreview(
-  dialog: ConfirmationDialog(
-    icon: icon,
-    tone: tone,
-    title: title,
-    message: message,
-    cancelLabel: cancelLabel,
-    confirmLabel: confirmLabel,
-    onConfirm: () {},
-    onCancel: () {},
-  ),
-  open: (context) => showConfirmationDialog(
-    context,
-    icon: icon,
-    tone: tone,
-    title: title,
-    message: message,
-    cancelLabel: cancelLabel,
-    confirmLabel: confirmLabel,
-  ),
-);
-
 @widgetbook.UseCase(
   name: 'Brand',
   type: ConfirmationDialog,
@@ -42,7 +13,7 @@ Widget _confirmation({
 )
 Widget brandConfirmationDialog(BuildContext context) {
   final dialog = context.t.settings.account.signOutOfflineDialog;
-  return _confirmation(
+  return confirmationPreview(
     icon: Symbols.logout_rounded,
     title: dialog.title,
     message: dialog.message,
@@ -59,7 +30,7 @@ Widget brandConfirmationDialog(BuildContext context) {
 Widget destructiveConfirmationDialog(BuildContext context) {
   final account = context.t.settings.account;
   final dialog = account.deleteDialog;
-  return _confirmation(
+  return confirmationPreview(
     icon: Symbols.delete_rounded,
     tone: DialogTone.destructive,
     title: dialog.title,

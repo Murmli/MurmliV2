@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:app/app/ui_kit/components/dialogs/confirmation_dialog.dart';
+import 'package:app/app/ui_kit/components/dialogs/dialog_frame.dart';
 import 'package:material_ui/material_ui.dart';
 
 class DialogPreview extends StatelessWidget {
@@ -22,3 +24,35 @@ class DialogPreview extends StatelessWidget {
     ),
   );
 }
+
+Widget confirmationPreview({
+  required IconData icon,
+  required String title,
+  required String message,
+  required String cancelLabel,
+  required String confirmLabel,
+  DialogTone tone = DialogTone.brand,
+  Future<void> Function(BuildContext context)? open,
+}) => DialogPreview(
+  dialog: ConfirmationDialog(
+    icon: icon,
+    tone: tone,
+    title: title,
+    message: message,
+    cancelLabel: cancelLabel,
+    confirmLabel: confirmLabel,
+    onConfirm: () {},
+    onCancel: () {},
+  ),
+  open:
+      open ??
+      (context) => showConfirmationDialog(
+        context,
+        icon: icon,
+        tone: tone,
+        title: title,
+        message: message,
+        cancelLabel: cancelLabel,
+        confirmLabel: confirmLabel,
+      ),
+);
