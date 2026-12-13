@@ -60,6 +60,7 @@ class _ListSwitcherState extends ChangeNotifier {
         id: 'created-list-${_createdCount++}',
         name: name,
         openItemCount: 0,
+        itemCount: 0,
         isOwned: true,
       ),
     ];

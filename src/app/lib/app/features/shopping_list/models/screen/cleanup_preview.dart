@@ -12,13 +12,11 @@ const _maxNamedItems = 3;
 class CleanupPreview with CleanupPreviewMappable {
   const CleanupPreview({
     required this.listId,
-    required this.scope,
     required this.itemIds,
     required this.names,
   });
 
   final String listId;
-  final CleanupScope scope;
   final List<String> itemIds;
 
   /// In display order, empty when more than three items would be removed.
@@ -38,17 +36,13 @@ List<ShoppingItem> cleanupItemsOf(
   ...state.checkedItems,
 ];
 
-CleanupPreview? buildCleanupPreview(
-  ShoppingListScreenOpened state,
-  CleanupScope scope,
-) {
-  final items = cleanupItemsOf(state, scope);
+CleanupPreview? buildCleanupPreview(ShoppingListScreenOpened state) {
+  final items = cleanupItemsOf(state, CleanupScope.all);
   if (items.isEmpty) {
     return null;
   }
   return CleanupPreview(
     listId: state.listId,
-    scope: scope,
     itemIds: [for (final item in items) item.id],
     names: items.length <= _maxNamedItems
         ? [for (final item in items) item.name]

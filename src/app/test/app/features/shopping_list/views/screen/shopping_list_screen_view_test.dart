@@ -37,6 +37,7 @@ ShoppingListScreenState _openedState() {
         id: 'list',
         name: 'Liste',
         openItemCount: 1,
+        itemCount: 1,
         isOwned: true,
       ),
     ],

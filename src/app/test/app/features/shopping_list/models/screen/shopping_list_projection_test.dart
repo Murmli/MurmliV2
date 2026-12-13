@@ -30,6 +30,7 @@ const listA = ShoppingListSummary(
   id: 'a',
   name: 'Weekly',
   openItemCount: 0,
+  itemCount: 0,
   isOwned: true,
 );
 
@@ -244,6 +245,7 @@ void main() {
               id: 'a',
               name: '',
               openItemCount: 0,
+              itemCount: 0,
               isOwned: false,
             ),
           ],

@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../i18n/strings.g.dart';
 import '../../models/screen/cleanup_preview.dart';
-import '../../models/screen/cleanup_scope.dart';
 import '../../models/screen/shopping_list_screen_state.dart';
 import '../../providers/items/shopping_item_actions_provider.dart';
 import '../../providers/lists/opened_shopping_list_provider.dart';
@@ -38,9 +37,8 @@ Future<void> confirmShoppingListCleanup(
   BuildContext context,
   WidgetRef ref,
   ShoppingListScreenOpened state,
-  CleanupScope scope,
 ) async {
-  final preview = buildCleanupPreview(state, scope);
+  final preview = buildCleanupPreview(state);
   if (preview == null) {
     return;
   }
@@ -57,7 +55,7 @@ Future<void> confirmShoppingListCleanup(
   showShoppingWriteResult(
     messenger,
     translations,
-    await actions.confirmCleanup(preview),
+    await actions.delete(preview.itemIds),
   );
 }
 

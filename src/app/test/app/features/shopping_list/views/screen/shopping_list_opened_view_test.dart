@@ -103,6 +103,7 @@ class _HostState extends State<_Host> {
           id: 'list',
           name: 'Liste',
           openItemCount: 0,
+          itemCount: 0,
           isOwned: true,
         ),
       ],

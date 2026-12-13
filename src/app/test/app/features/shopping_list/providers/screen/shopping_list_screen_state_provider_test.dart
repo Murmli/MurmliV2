@@ -185,6 +185,7 @@ void main() {
             id: 'list-a',
             name: 'Alpha',
             openItemCount: 1,
+            itemCount: 1,
             isOwned: true,
           ),
         ],

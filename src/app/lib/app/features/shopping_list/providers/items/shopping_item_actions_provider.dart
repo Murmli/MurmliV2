@@ -3,8 +3,6 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../data/items/shopping_item_repository.dart';
 import '../../models/items/shopping_item.dart';
 import '../../models/items/shopping_item_edit.dart';
-import '../../models/screen/cleanup_preview.dart';
-import '../../models/screen/cleanup_scope.dart';
 import '../../models/writing/shopping_write_result.dart';
 import '../shopping_write_guard.dart';
 import 'shopping_item_repository_provider.dart';
@@ -36,16 +34,6 @@ class ShoppingItemActions {
 
   Future<ShoppingWriteResult> restore(List<ShoppingItem> items) =>
       guardShoppingWrite(() => _repository.restoreItems(items));
-
-  Future<ShoppingWriteResult> confirmCleanup(CleanupPreview preview) =>
-      guardShoppingWrite(
-        () => switch (preview.scope) {
-          CleanupScope.checkedOnly => _repository.deleteCheckedItems(
-            preview.itemIds,
-          ),
-          CleanupScope.all => _repository.deleteItems(preview.itemIds),
-        },
-      );
 }
 
 @Riverpod(keepAlive: true)

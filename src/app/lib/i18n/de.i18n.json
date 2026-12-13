@@ -119,10 +119,11 @@
   "shoppingList": {
     "defaultName": "Einkaufsliste",
     "openItemCount(plural)": {
-      "zero": "Nichts offen",
       "one": "$n offen",
       "other": "$n offen"
     },
+    "listEmpty": "Leer",
+    "listAllDone": "Alles erledigt",
     "lists": {
       "noList": {
         "title": "Du hast gerade keine Einkaufsliste",
@@ -292,22 +293,6 @@
         "other": "$n Artikel"
       },
       "and": "und",
-      "deleteCheckedDialog": {
-        "title(plural)": {
-          "one": "$n abgehakten Artikel entfernen?",
-          "other": "$n abgehakte Artikel entfernen?"
-        },
-        "namedMessage(plural)": {
-          "one": "$names wird entfernt. Das lässt sich nicht rückgängig machen.",
-          "other": "$names werden entfernt. Das lässt sich nicht rückgängig machen."
-        },
-        "countMessage": "$n abgehakte Artikel werden entfernt. Das lässt sich nicht rückgängig machen.",
-        "confirm(plural)": {
-          "one": "$n Artikel entfernen",
-          "other": "$n Artikel entfernen"
-        },
-        "cancel": "Abbrechen"
-      },
       "deleteAllDialog": {
         "title": "Liste leeren?",
         "namedMessage(plural)": {
@@ -339,7 +324,7 @@
       "unit": "Einheit",
       "category": "Kategorie",
       "moreUnits": "Mehr",
-      "hint": "Menge und Einheit dürfen leer bleiben.",
+      "quantityPlaceholder": "optional",
       "invalidQuantity": "Menge ungültig. Erlaubt ist eine Zahl über 0 bis ${max: decimalPattern} mit höchstens drei Nachkommastellen.",
       "save": "Speichern",
       "categorySheetTitle": "Kategorie wählen"
@@ -381,6 +366,8 @@
   "apiError": {
     "title": "Da ist etwas schiefgelaufen",
     "message": "Murmli konnte die Anfrage nicht ausführen. Wenn du dich an den Support wendest, nenne bitte diesen Support-Code:",
-    "close": "Schließen"
+    "close": "Schließen",
+    "copy": "Kopieren",
+    "copied": "Kopiert"
   }
 }

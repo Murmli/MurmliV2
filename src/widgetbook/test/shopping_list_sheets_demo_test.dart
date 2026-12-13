@@ -81,7 +81,7 @@ void main() {
       expect(_pencilOf('Hofladen'), findsOneWidget);
     });
 
-    testWidgets('creating a list appends it with nothing open', (tester) async {
+    testWidgets('creating a list appends it as empty', (tester) async {
       await _pumpSwitcher(tester);
 
       await tester.tap(find.text('Neue Liste'));
@@ -92,7 +92,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Teezeit'), findsOneWidget);
-      expect(find.text('Nichts offen'), findsNWidgets(2));
+      expect(find.text('Leer'), findsNWidgets(2));
     });
 
     testWidgets('opening a list in the sheet moves the highlight in the '

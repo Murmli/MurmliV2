@@ -149,6 +149,7 @@ class _ShoppingListDemoState extends State<ShoppingListDemo> {
           id: _listId,
           name: 'Wocheneinkauf',
           openItemCount: _items.where((item) => !item.checked).length,
+          itemCount: _items.length,
           isOwned: true,
         ),
       ],

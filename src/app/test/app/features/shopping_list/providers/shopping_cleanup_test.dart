@@ -47,18 +47,21 @@ void main() {
     await pumpEventQueue();
   }
 
-  CleanupPreview previewOf(CleanupScope scope) =>
-      buildCleanupPreview(openedStateOf(harness), scope)!;
+  ShoppingItemActions actions() =>
+      harness.container.read(shoppingItemActionsProvider);
 
-  Future<ShoppingWriteResult> confirm(CleanupPreview preview) => harness
-      .container
-      .read(shoppingItemActionsProvider)
-      .confirmCleanup(preview);
+  List<String> checkedItemIds() => [
+    for (final item in cleanupItemsOf(
+      openedStateOf(harness),
+      CleanupScope.checkedOnly,
+    ))
+      item.id,
+  ];
 
-  test('confirming clearing the list deletes exactly the previewed items, '
-      'keeps an item added afterwards and writes no category order', () async {
+  test('deleting the previewed items of the whole list keeps an item added '
+      'afterwards and writes no category order', () async {
     await completeFirstRoundWithItems();
-    final preview = previewOf(CleanupScope.all);
+    final preview = buildCleanupPreview(openedStateOf(harness))!;
     final addedIds = await harness.container
         .read(shoppingItemRepositoryProvider)
         .addItems('list-a', const [
@@ -66,7 +69,7 @@ void main() {
         ], language: 'en');
     await pumpEventQueue();
 
-    final result = await confirm(preview);
+    final result = await actions().delete(preview.itemIds);
 
     expect(result, const ShoppingWriteResult.written());
     final commands = await harness.readCommands();
@@ -87,11 +90,11 @@ void main() {
     expect([for (final item in remaining) item.id], addedIds);
   });
 
-  test('confirming a checked-only cleanup skips an item the server removed '
+  test('deleting the checked items skips an item the server removed '
       'in between', () async {
     await completeFirstRoundWithItems();
-    final preview = previewOf(CleanupScope.checkedOnly);
-    expect(preview.itemIds, unorderedEquals(['item-3', 'item-4']));
+    final itemIds = checkedItemIds();
+    expect(itemIds, unorderedEquals(['item-3', 'item-4']));
     harness.server.answer(
       (_) => harness.response(
         token: 'second-token',
@@ -109,7 +112,7 @@ void main() {
     await harness.core.runRound();
     await pumpEventQueue();
 
-    final result = await confirm(preview);
+    final result = await actions().deleteChecked(itemIds);
 
     expect(result, const ShoppingWriteResult.written());
     final commands = await harness.readCommands();
@@ -117,16 +120,14 @@ void main() {
     expect(commands.single.recordId, 'item-4');
   });
 
-  test('confirming a checked-only cleanup keeps an item unchecked after the '
-      'preview', () async {
+  test('deleting the checked items keeps an item unchecked after they were '
+      'read', () async {
     await completeFirstRoundWithItems();
-    final preview = previewOf(CleanupScope.checkedOnly);
-    await harness.container
-        .read(shoppingItemActionsProvider)
-        .setChecked('item-3', checked: false);
+    final itemIds = checkedItemIds();
+    await actions().setChecked('item-3', checked: false);
     await pumpEventQueue();
 
-    final result = await confirm(preview);
+    final result = await actions().deleteChecked(itemIds);
 
     expect(result, const ShoppingWriteResult.written());
     final commands = await harness.readCommands();

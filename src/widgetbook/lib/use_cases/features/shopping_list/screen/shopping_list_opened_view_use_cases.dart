@@ -20,6 +20,7 @@ Widget defaultShoppingListOpenedView(BuildContext context) {
         id: 'sample-list',
         name: 'Wocheneinkauf',
         openItemCount: 0,
+        itemCount: 0,
         isOwned: true,
       ),
     ],

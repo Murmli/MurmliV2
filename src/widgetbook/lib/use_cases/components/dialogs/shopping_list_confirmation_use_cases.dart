@@ -1,4 +1,3 @@
-import 'package:app/app/features/shopping_list/models/screen/cleanup_scope.dart';
 import 'package:app/app/features/shopping_list/views/menus/cleanup_confirmation.dart';
 import 'package:app/app/features/shopping_list/views/order/reset_order_confirmation.dart';
 import 'package:app/app/ui_kit/components/dialogs/confirmation_dialog.dart';
@@ -36,66 +35,20 @@ Widget _confirmation({
 );
 
 @widgetbook.UseCase(
-  name: 'Remove checked',
-  type: ConfirmationDialog,
-  path: '[Components]/Dialogs',
-)
-Widget removeCheckedConfirmation(BuildContext context) {
-  final translations = context.t;
-  final preview = sampleCleanupPreview(
-    CleanupScope.checkedOnly,
-    names: sampleCheckedNames,
-  );
-  return _confirmation(
-    icon: cleanupConfirmationIcon(preview.scope),
-    title: cleanupConfirmationTitle(translations, preview),
-    message: cleanupConfirmationMessage(translations, preview),
-    cancelLabel: translations.shoppingList.menu.deleteCheckedDialog.cancel,
-    confirmLabel: cleanupConfirmationAction(translations, preview),
-    open: (context) => showCleanupConfirmation(context, preview),
-  );
-}
-
-@widgetbook.UseCase(
-  name: 'Remove checked (many)',
-  type: ConfirmationDialog,
-  path: '[Components]/Dialogs',
-)
-Widget removeCheckedManyConfirmation(BuildContext context) {
-  final translations = context.t;
-  final preview = sampleCleanupPreview(
-    CleanupScope.checkedOnly,
-    names: const [],
-    count: 9,
-  );
-  return _confirmation(
-    icon: cleanupConfirmationIcon(preview.scope),
-    title: cleanupConfirmationTitle(translations, preview),
-    message: cleanupConfirmationMessage(translations, preview),
-    cancelLabel: translations.shoppingList.menu.deleteCheckedDialog.cancel,
-    confirmLabel: cleanupConfirmationAction(translations, preview),
-    open: (context) => showCleanupConfirmation(context, preview),
-  );
-}
-
-@widgetbook.UseCase(
   name: 'Clear list',
   type: ConfirmationDialog,
   path: '[Components]/Dialogs',
 )
 Widget clearListConfirmation(BuildContext context) {
   final translations = context.t;
-  final preview = sampleCleanupPreview(
-    CleanupScope.all,
-    names: const [],
-    count: 12,
-  );
+  final dialogTranslations = translations.shoppingList.menu.deleteAllDialog;
+  final preview = sampleCleanupPreview(count: 12);
   return _confirmation(
-    icon: cleanupConfirmationIcon(preview.scope),
-    title: cleanupConfirmationTitle(translations, preview),
+    icon: Symbols.delete_sweep_rounded,
+    title: dialogTranslations.title,
     message: cleanupConfirmationMessage(translations, preview),
-    cancelLabel: translations.shoppingList.menu.deleteAllDialog.cancel,
-    confirmLabel: cleanupConfirmationAction(translations, preview),
+    cancelLabel: dialogTranslations.cancel,
+    confirmLabel: dialogTranslations.confirm(n: preview.count),
     open: (context) => showCleanupConfirmation(context, preview),
   );
 }

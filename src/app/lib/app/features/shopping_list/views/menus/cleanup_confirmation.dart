@@ -5,66 +5,21 @@ import '../../../../ui_kit/components/dialogs/confirmation_dialog.dart';
 import '../../../../ui_kit/components/dialogs/dialog_frame.dart';
 import '../../../../ui_kit/foundations/app_symbols.dart';
 import '../../models/screen/cleanup_preview.dart';
-import '../../models/screen/cleanup_scope.dart';
 import '../lists/shopping_list_name.dart';
-
-String cleanupConfirmationTitle(
-  Translations translations,
-  CleanupPreview preview,
-) {
-  final menuTranslations = translations.shoppingList.menu;
-  return switch (preview.scope) {
-    CleanupScope.checkedOnly => menuTranslations.deleteCheckedDialog.title(
-      n: preview.count,
-    ),
-    CleanupScope.all => menuTranslations.deleteAllDialog.title,
-  };
-}
 
 String cleanupConfirmationMessage(
   Translations translations,
   CleanupPreview preview,
 ) {
-  final menuTranslations = translations.shoppingList.menu;
+  final dialogTranslations = translations.shoppingList.menu.deleteAllDialog;
   final names = preview.names;
-  final joinedNames = _joinNames(translations, names);
-  return switch (preview.scope) {
-    CleanupScope.checkedOnly =>
-      names.isEmpty
-          ? menuTranslations.deleteCheckedDialog.countMessage(n: preview.count)
-          : menuTranslations.deleteCheckedDialog.namedMessage(
-              n: names.length,
-              names: joinedNames,
-            ),
-    CleanupScope.all =>
-      names.isEmpty
-          ? menuTranslations.deleteAllDialog.countMessage(n: preview.count)
-          : menuTranslations.deleteAllDialog.namedMessage(
-              n: names.length,
-              names: joinedNames,
-            ),
-  };
+  return names.isEmpty
+      ? dialogTranslations.countMessage(n: preview.count)
+      : dialogTranslations.namedMessage(
+          n: names.length,
+          names: _joinNames(translations, names),
+        );
 }
-
-String cleanupConfirmationAction(
-  Translations translations,
-  CleanupPreview preview,
-) {
-  final menuTranslations = translations.shoppingList.menu;
-  return switch (preview.scope) {
-    CleanupScope.checkedOnly => menuTranslations.deleteCheckedDialog.confirm(
-      n: preview.count,
-    ),
-    CleanupScope.all => menuTranslations.deleteAllDialog.confirm(
-      n: preview.count,
-    ),
-  };
-}
-
-IconData cleanupConfirmationIcon(CleanupScope scope) => switch (scope) {
-  CleanupScope.checkedOnly => Symbols.checklist_rtl_rounded,
-  CleanupScope.all => Symbols.delete_sweep_rounded,
-};
 
 String deleteListConfirmationTitle(
   Translations translations,
@@ -92,18 +47,15 @@ Future<bool> showCleanupConfirmation(
   RouteSettings? routeSettings,
 }) {
   final translations = context.t;
-  final menuTranslations = translations.shoppingList.menu;
+  final dialogTranslations = translations.shoppingList.menu.deleteAllDialog;
   return showConfirmationDialog(
     context,
-    icon: cleanupConfirmationIcon(preview.scope),
+    icon: Symbols.delete_sweep_rounded,
     tone: DialogTone.destructive,
-    title: cleanupConfirmationTitle(translations, preview),
+    title: dialogTranslations.title,
     message: cleanupConfirmationMessage(translations, preview),
-    cancelLabel: switch (preview.scope) {
-      CleanupScope.checkedOnly => menuTranslations.deleteCheckedDialog.cancel,
-      CleanupScope.all => menuTranslations.deleteAllDialog.cancel,
-    },
-    confirmLabel: cleanupConfirmationAction(translations, preview),
+    cancelLabel: dialogTranslations.cancel,
+    confirmLabel: dialogTranslations.confirm(n: preview.count),
     routeSettings: routeSettings,
   );
 }

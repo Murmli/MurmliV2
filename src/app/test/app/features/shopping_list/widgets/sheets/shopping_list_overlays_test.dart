@@ -80,19 +80,18 @@ void main() {
         openNames: ['Joghurt'],
         checkedNames: ['Eier'],
       );
-      await tester.tap(find.text(shoppingList.checkedSectionClear));
+      await tester.tap(find.byTooltip(shoppingList.menu.tooltip));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(shoppingList.menu.deleteAll));
       await tester.pumpAndSettle();
       expect(
-        find.text(shoppingList.menu.deleteCheckedDialog.cancel),
+        find.text(shoppingList.menu.deleteAllDialog.cancel),
         findsOneWidget,
       );
 
       await closeOverlays(tester);
 
-      expect(
-        find.text(shoppingList.menu.deleteCheckedDialog.cancel),
-        findsNothing,
-      );
+      expect(find.text(shoppingList.menu.deleteAllDialog.cancel), findsNothing);
       expect(await storedItemCount(tester, container), 2);
     });
 

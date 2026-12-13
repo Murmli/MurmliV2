@@ -9,7 +9,6 @@ import '../../../../core/sync/sync_scheduler.dart';
 import '../../../../ui_kit/foundations/app_haptics.dart';
 import '../../../../ui_kit/hooks/use_restartable_delay.dart';
 import '../../models/items/shopping_item.dart';
-import '../../models/screen/cleanup_scope.dart';
 import '../../models/screen/shopping_list_screen_state.dart';
 import '../../models/writing/shopping_write_result.dart';
 import '../../providers/items/held_checked_items_provider.dart';
@@ -90,12 +89,7 @@ class ShoppingListScreen extends HookConsumerWidget {
       onClearChecked: () {
         if (state case final ShoppingListScreenOpened opened) {
           unawaited(
-            confirmShoppingListCleanup(
-              context,
-              ref,
-              opened,
-              CleanupScope.checkedOnly,
-            ),
+            removeCheckedItemsWithUndo(ref, messenger, translations, opened),
           );
         }
       },

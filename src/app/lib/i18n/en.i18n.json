@@ -119,10 +119,11 @@
   "shoppingList": {
     "defaultName": "Shopping list",
     "openItemCount(plural)": {
-      "zero": "Nothing open",
       "one": "$n open",
       "other": "$n open"
     },
+    "listEmpty": "Empty",
+    "listAllDone": "All done",
     "lists": {
       "noList": {
         "title": "You have no shopping list right now",
@@ -292,22 +293,6 @@
         "other": "$n items"
       },
       "and": "and",
-      "deleteCheckedDialog": {
-        "title(plural)": {
-          "one": "Remove $n checked item?",
-          "other": "Remove $n checked items?"
-        },
-        "namedMessage(plural)": {
-          "one": "$names will be removed. This can't be undone.",
-          "other": "$names will be removed. This can't be undone."
-        },
-        "countMessage": "$n checked items will be removed. This can't be undone.",
-        "confirm(plural)": {
-          "one": "Remove $n item",
-          "other": "Remove $n items"
-        },
-        "cancel": "Cancel"
-      },
       "deleteAllDialog": {
         "title": "Clear list?",
         "namedMessage(plural)": {
@@ -339,7 +324,7 @@
       "unit": "Unit",
       "category": "Category",
       "moreUnits": "More",
-      "hint": "Quantity and unit may stay empty.",
+      "quantityPlaceholder": "optional",
       "invalidQuantity": "Invalid quantity. Use a number above 0, up to ${max: decimalPattern}, with at most three decimals.",
       "save": "Save",
       "categorySheetTitle": "Choose a category"
@@ -381,6 +366,8 @@
   "apiError": {
     "title": "Something went wrong",
     "message": "Murmli couldn't complete the request. If you contact support, please include this support code:",
-    "close": "Close"
+    "close": "Close",
+    "copy": "Copy",
+    "copied": "Copied"
   }
 }
