@@ -4,6 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../i18n/strings.g.dart';
+import '../../../../core/accessibility/accessibility_action_timeout_provider.dart';
 import '../../../../ui_kit/components/notices/countdown_bar.dart';
 import '../../../../ui_kit/foundations/app_spacing.dart';
 import '../../models/items/shopping_item.dart';
@@ -79,18 +80,14 @@ Future<ShoppingWriteResult> _deleteWithUndo(
 }) async {
   final actions = ref.read(shoppingItemActionsProvider);
   final queue = ref.read(deletionUndoQueueProvider.notifier);
-  final duration = ref.read(longerDeletionUndoProvider)
-      ? longerDeletionUndoDuration
-      : deletionUndoDuration;
-  final persistsForAssistiveTechnology = MediaQuery.accessibleNavigationOf(
-    messenger.context,
+  final duration = _undoDuration(
+    base: ref.read(longerDeletionUndoProvider)
+        ? longerDeletionUndoDuration
+        : deletionUndoDuration,
+    actionTimeout: ref.read(accessibilityActionTimeoutProvider),
+    assistiveTechnology: MediaQuery.accessibleNavigationOf(messenger.context),
   );
-  final result = await delete(
-    actions,
-    deletionCommandHold(
-      persistsForAssistiveTechnology ? longerDeletionUndoDuration : duration,
-    ),
-  );
+  final result = await delete(actions, deletionCommandHold(duration));
   if (result is! ShoppingWritten) {
     showShoppingWriteResult(messenger, translations, result);
     return result;
@@ -106,7 +103,7 @@ Future<ShoppingWriteResult> _deleteWithUndo(
   final controller = messenger.showSnackBar(
     SnackBar(
       duration: duration,
-      persist: persistsForAssistiveTechnology,
+      persist: false,
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -117,8 +114,7 @@ Future<ShoppingWriteResult> _deleteWithUndo(
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
-          if (!persistsForAssistiveTechnology)
-            CountdownBar(duration: duration, delay: deletionUndoEntrance),
+          CountdownBar(duration: duration, delay: deletionUndoEntrance),
         ],
       ),
       action: SnackBarAction(
@@ -147,6 +143,17 @@ Future<ShoppingWriteResult> _deleteWithUndo(
     }),
   );
   return result;
+}
+
+Duration _undoDuration({
+  required Duration base,
+  required Duration? actionTimeout,
+  required bool assistiveTechnology,
+}) {
+  final minimum =
+      actionTimeout ??
+      (assistiveTechnology ? longerDeletionUndoDuration : Duration.zero);
+  return minimum > base ? minimum : base;
 }
 
 Future<void> _restore(
