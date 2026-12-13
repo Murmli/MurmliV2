@@ -1,4 +1,5 @@
 import 'package:app/app/ui_kit/components/motion/diff_sliver_list.dart';
+import 'package:app/app/ui_kit/components/motion/reveal_transition.dart';
 import 'package:app/app/ui_kit/components/sections/card_sliver.dart';
 import 'package:app/app/ui_kit/components/sections/sticky_section.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -113,11 +114,11 @@ Future<void> _jumpTo(WidgetTester tester, double offset) async {
 double _headerTop(WidgetTester tester, Key key) =>
     tester.getTopLeft(find.byKey(key)).dy;
 
-double _extentOfSizeTransitions(WidgetTester tester, Key headerKey) => tester
+double _extentOfRevealTransitions(WidgetTester tester, Key headerKey) => tester
     .getSize(
       find.ancestor(
         of: find.byKey(headerKey, skipOffstage: false),
-        matching: find.byType(SizeTransition, skipOffstage: false),
+        matching: find.byType(RevealTransition, skipOffstage: false),
       ),
     )
     .height;
@@ -176,7 +177,7 @@ void main() {
       (tester) async {
         await _pumpSections(tester);
         expect(
-          _extentOfSizeTransitions(tester, _firstHeaderKey),
+          _extentOfRevealTransitions(tester, _firstHeaderKey),
           _headerHeight + _headerGap,
         );
 
@@ -185,13 +186,13 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
 
         expect(
-          _extentOfSizeTransitions(tester, _firstHeaderKey),
+          _extentOfRevealTransitions(tester, _firstHeaderKey),
           inExclusiveRange(0, _headerHeight + _headerGap),
         );
 
         await tester.pump(_mediumDuration);
 
-        expect(_extentOfSizeTransitions(tester, _firstHeaderKey), 0);
+        expect(_extentOfRevealTransitions(tester, _firstHeaderKey), 0);
       },
     );
 
@@ -204,13 +205,13 @@ void main() {
         await _pumpSections(tester, isFirstVisible: false);
         await tester.pump();
 
-        expect(_extentOfSizeTransitions(tester, _firstHeaderKey), 0);
+        expect(_extentOfRevealTransitions(tester, _firstHeaderKey), 0);
 
         await _pumpSections(tester);
         await tester.pump();
 
         expect(
-          _extentOfSizeTransitions(tester, _firstHeaderKey),
+          _extentOfRevealTransitions(tester, _firstHeaderKey),
           _headerHeight + _headerGap,
         );
       },
@@ -222,7 +223,7 @@ void main() {
         final semantics = tester.ensureSemantics();
         await _pumpSections(tester, isFirstVisible: false);
 
-        expect(_extentOfSizeTransitions(tester, _firstHeaderKey), 0);
+        expect(_extentOfRevealTransitions(tester, _firstHeaderKey), 0);
         expect(find.semantics.byLabel('First section'), findsNothing);
         semantics.dispose();
       },

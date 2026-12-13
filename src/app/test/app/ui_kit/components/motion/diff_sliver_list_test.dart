@@ -1,4 +1,5 @@
 import 'package:app/app/ui_kit/components/motion/diff_sliver_list.dart';
+import 'package:app/app/ui_kit/components/motion/reveal_transition.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -59,7 +60,7 @@ double _extentOf(WidgetTester tester, String label) => tester
     .getSize(
       find.ancestor(
         of: find.text(label),
-        matching: find.byType(SizeTransition),
+        matching: find.byType(RevealTransition),
       ),
     )
     .height;

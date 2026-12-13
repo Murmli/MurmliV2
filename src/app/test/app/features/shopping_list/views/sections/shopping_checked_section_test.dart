@@ -2,6 +2,7 @@ import 'package:app/app/features/shopping_list/models/categories/market_category
 import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
 import 'package:app/app/features/shopping_list/views/items/shopping_item_row.dart';
 import 'package:app/app/features/shopping_list/views/sections/shopping_checked_section.dart';
+import 'package:app/app/ui_kit/components/motion/reveal_transition.dart';
 import 'package:app/app/ui_kit/components/tiles/category_tile.dart';
 import 'package:app/app/ui_kit/components/tiles/check_circle.dart';
 import 'package:app/app/ui_kit/foundations/app_symbols.dart';
@@ -82,7 +83,7 @@ double _revealedRowHeight(WidgetTester tester) => tester
     .getSize(
       find.ancestor(
         of: _rows(),
-        matching: find.byType(SizeTransition, skipOffstage: false),
+        matching: find.byType(RevealTransition, skipOffstage: false),
       ),
     )
     .height;

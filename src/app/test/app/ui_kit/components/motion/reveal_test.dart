@@ -203,5 +203,25 @@ void main() {
 
       expect(_revealHeight(tester), _childHeight);
     });
+
+    testWidgets('clips the child only while it is sizing', (tester) async {
+      await _pumpHost(tester, isVisible: false);
+
+      await _pumpHost(tester, isVisible: true);
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(_clipBehaviors(tester), [Clip.hardEdge]);
+
+      await tester.pump(_mediumDuration);
+
+      expect(_clipBehaviors(tester), [Clip.none]);
+    });
   });
 }
+
+List<Clip> _clipBehaviors(WidgetTester tester) => [
+  for (final clip in tester.widgetList<ClipRect>(
+    find.descendant(of: find.byType(Reveal), matching: find.byType(ClipRect)),
+  ))
+    clip.clipBehavior,
+];
