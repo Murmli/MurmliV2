@@ -135,3 +135,4 @@ sentry:
   name: de.murmli.app
   symbols_path: build/debug-info
   commits: false
+  upload_proguard: false
