@@ -56,6 +56,8 @@ List<MarketCategory> _shownOrder(WidgetTester tester) => tester
 
 Finder _button(String tooltip) => find.byTooltip(tooltip);
 
+Finder _restoreDefault() => find.text('Standard wiederherstellen');
+
 Finder _iconButton(String tooltip) =>
     find.ancestor(of: _button(tooltip), matching: find.byType(IconButton));
 
@@ -106,15 +108,16 @@ void main() {
       expect(_shownOrder(tester), MarketCategory.values);
     });
 
-    testWidgets('keeps restoring the default disabled at the default', (
-      tester,
-    ) async {
+    testWidgets('hides restoring the default at the default order and shows '
+        'it after a change', (tester) async {
       await _pumpOrder(tester);
 
-      final button = tester.widget<TextButton>(
-        find.widgetWithText(TextButton, 'Standard wiederherstellen'),
-      );
-      expect(button.onPressed, isNull);
+      expect(_restoreDefault().hitTestable(), findsNothing);
+
+      await tester.tap(_button('Gemüse nach unten'));
+      await tester.pumpAndSettle();
+
+      expect(_restoreDefault().hitTestable(), findsOneWidget);
     });
 
     testWidgets('disables up on the first and down on the last row', (
@@ -145,7 +148,15 @@ void main() {
     testWidgets('scrolls through all rows while the bar stays at the bottom', (
       tester,
     ) async {
-      await _pumpOrder(tester, size: const Size(400, 600));
+      await _pumpOrder(
+        tester,
+        order: [
+          MarketCategory.values[1],
+          MarketCategory.values.first,
+          ...MarketCategory.values.skip(2),
+        ],
+        size: const Size(400, 600),
+      );
       final barTop = tester
           .getTopLeft(find.text('Standard wiederherstellen'))
           .dy;
@@ -273,14 +284,7 @@ void main() {
       expect(reports.resets, 1);
       expect(reports.orders, hasLength(1));
       expect(_shownOrder(tester), MarketCategory.values);
-      expect(
-        tester
-            .widget<TextButton>(
-              find.widgetWithText(TextButton, 'Standard wiederherstellen'),
-            )
-            .onPressed,
-        isNull,
-      );
+      expect(_restoreDefault().hitTestable(), findsNothing);
     });
   });
 

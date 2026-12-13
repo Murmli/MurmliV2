@@ -5,6 +5,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../i18n/strings.g.dart';
+import '../../../../ui_kit/components/motion/reveal.dart';
 import '../../../../ui_kit/components/navigation/subpage_header.dart';
 import '../../../../ui_kit/components/sections/card_sliver.dart';
 import '../../../../ui_kit/foundations/app_colors.dart';
@@ -143,27 +144,28 @@ class ShoppingCategoryOrderView extends HookWidget {
               ],
             ),
           ),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: colors.background,
-              border: Border(top: BorderSide(color: colors.line)),
-            ),
-            child: SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsetsDirectional.symmetric(
-                  horizontal: AppSpacing.screenMargin,
-                  vertical: AppSpacing.space12,
+          SafeArea(
+            top: false,
+            child: Reveal(
+              isVisible: !isDefault,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: colors.background,
+                  border: Border(top: BorderSide(color: colors.line)),
                 ),
-                child: Center(
-                  child: TextButton.icon(
-                    icon: const Icon(Symbols.restart_alt_rounded),
-                    label: Text(
-                      translations.shoppingList.categoryOrder.restoreDefault,
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.symmetric(
+                    horizontal: AppSpacing.screenMargin,
+                    vertical: AppSpacing.space12,
+                  ),
+                  child: Center(
+                    child: TextButton.icon(
+                      icon: const Icon(Symbols.restart_alt_rounded),
+                      label: Text(
+                        translations.shoppingList.categoryOrder.restoreDefault,
+                      ),
+                      onPressed: () => unawaited(restoreDefault()),
                     ),
-                    onPressed: isDefault
-                        ? null
-                        : () => unawaited(restoreDefault()),
                   ),
                 ),
               ),
