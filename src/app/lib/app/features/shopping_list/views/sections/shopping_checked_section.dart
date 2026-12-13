@@ -7,12 +7,11 @@ import '../../../../ui_kit/components/sections/card_sliver.dart';
 import '../../../../ui_kit/components/sections/sticky_section.dart';
 import '../../../../ui_kit/components/tiles/category_tile.dart';
 import '../../../../ui_kit/foundations/app_colors.dart';
-import '../../../../ui_kit/foundations/app_motion.dart';
-import '../../../../ui_kit/foundations/app_spacing.dart';
 import '../../../../ui_kit/foundations/app_symbols.dart';
 import '../../../../ui_kit/foundations/themes/buttons/inline_text_button_theme.dart';
 import '../../models/items/shopping_item.dart';
 import 'shopping_section_rows.dart';
+import 'shopping_section_toggle.dart';
 
 class ShoppingCheckedSection extends HookWidget {
   const ShoppingCheckedSection({
@@ -68,7 +67,6 @@ class ShoppingCheckedSection extends HookWidget {
   }
 }
 
-const double _chevronSize = 16;
 const _checkedTileSize = CategoryTileSize.sectionHeader;
 const _checkedTileFamily = CategoryTileFamily.green;
 
@@ -87,68 +85,19 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final translations = context.t.shoppingList;
-    final label = translations.checkedSection(count: count);
-    final collapsedTurns = Directionality.of(context) == TextDirection.rtl
-        ? 0.25
-        : -0.25;
     return Row(
       children: [
         Expanded(
-          child: Semantics(
-            container: true,
-            button: true,
-            header: true,
-            expanded: isExpanded,
-            label: label,
-            excludeSemantics: true,
-            onTap: onToggle,
-            child: Material(
-              type: MaterialType.transparency,
-              child: InkWell(
-                onTap: onToggle,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    minHeight: kMinInteractiveDimension,
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsetsDirectional.only(
-                      start: sectionHeaderTileInset,
-                    ),
-                    child: Row(
-                      spacing: AppSpacing.space8,
-                      children: [
-                        const _CheckedTile(),
-                        Expanded(
-                          child: Text(
-                            label,
-                            style: TextTheme.of(context).titleSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                              height: 20 / 13,
-                              color: colors.inkSecondary,
-                            ),
-                          ),
-                        ),
-                        AnimatedRotation(
-                          turns: isExpanded ? 0 : collapsedTurns,
-                          duration: AppMotion.medium(context),
-                          child: Icon(
-                            Symbols.expand_more_rounded,
-                            size: _chevronSize,
-                            color: colors.inkSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
+          child: ShoppingSectionToggle(
+            leading: const _CheckedTile(),
+            label: translations.checkedSection(count: count),
+            isExpanded: isExpanded,
+            onToggle: onToggle,
           ),
         ),
         TextButtonTheme(
-          data: buildInlineTextButtonTheme(colors),
+          data: buildInlineTextButtonTheme(context.colors),
           child: TextButton(
             onPressed: onClear,
             child: Text(translations.checkedSectionClear),

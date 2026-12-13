@@ -5,6 +5,8 @@ abstract final class PreferenceKeys {
   static const installed = 'installed';
   static const lastOpenedShoppingListId = 'last_opened_shopping_list_id';
   static const shoppingListCheckedExpanded = 'shopping_list_checked_expanded';
+  static const shoppingListCollapsedCategories =
+      'shopping_list_collapsed_categories';
 
   static const all = {
     appLanguage,
@@ -13,5 +15,6 @@ abstract final class PreferenceKeys {
     installed,
     lastOpenedShoppingListId,
     shoppingListCheckedExpanded,
+    shoppingListCollapsedCategories,
   };
 }

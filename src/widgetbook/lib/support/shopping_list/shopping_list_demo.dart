@@ -65,6 +65,7 @@ class _ShoppingListDemoState extends State<ShoppingListDemo> {
 
   late var _items = widget.initialItems;
   late var _checkedExpanded = widget.initialCheckedExpanded;
+  var _collapsedCategories = <MarketCategory>{};
   var _pendingEntries = <PendingShoppingEntry>[];
   var _counter = 0;
   var _addedCount = 0;
@@ -159,6 +160,7 @@ class _ShoppingListDemoState extends State<ShoppingListDemo> {
       items: _items,
       categoryOrder: MarketCategory.values,
       checkedExpanded: _checkedExpanded,
+      collapsedCategories: _collapsedCategories,
       heldItemIds: const {},
     );
     final examples = context.t.shoppingList.entry.examples;
@@ -174,6 +176,11 @@ class _ShoppingListDemoState extends State<ShoppingListDemo> {
       onOpenMenu: (_) {},
       onEdit: (_) {},
       onDelete: _delete,
+      onToggleCategory: (category) => setState(
+        () => _collapsedCategories = _collapsedCategories.contains(category)
+            ? _collapsedCategories.difference({category})
+            : {..._collapsedCategories, category},
+      ),
       onToggleCheckedSection: () =>
           setState(() => _checkedExpanded = !_checkedExpanded),
       onClearChecked: () {},

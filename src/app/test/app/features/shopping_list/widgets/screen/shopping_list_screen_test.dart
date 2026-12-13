@@ -161,7 +161,7 @@ void main() {
       final haptics = recordHaptics(tester);
 
       await tester.enterText(find.byType(TextField).first, 'Milch');
-      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.testTextInput.receiveAction(TextInputAction.send);
       await settleShoppingWrite(tester);
 
       expect(haptics, ['HapticFeedbackType.lightImpact']);
@@ -180,7 +180,7 @@ void main() {
         final haptics = recordHaptics(tester);
 
         await tester.enterText(find.byType(TextField).first, 'Milch');
-        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.testTextInput.receiveAction(TextInputAction.send);
         await settleShoppingWrite(tester);
 
         expect(
@@ -502,7 +502,7 @@ void main() {
             find.byType(TextField).first,
             'Artikel $added',
           );
-          await tester.testTextInput.receiveAction(TextInputAction.done);
+          await tester.testTextInput.receiveAction(TextInputAction.send);
           await settleShoppingWrite(tester);
           shown.add(shownExample());
         }

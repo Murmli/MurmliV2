@@ -33,6 +33,7 @@ Widget defaultShoppingListOpenedView(BuildContext context) {
     ],
     categoryOrder: MarketCategory.values,
     checkedExpanded: true,
+    collapsedCategories: const {},
     heldItemIds: const {},
   ) as ShoppingListScreenOpened;
   return ShoppingListOpenedView(
@@ -45,6 +46,7 @@ Widget defaultShoppingListOpenedView(BuildContext context) {
     onOpenMenu: (_) {},
     onEdit: (_) {},
     onDelete: (_) => Future.value(false),
+    onToggleCategory: (_) {},
     onToggleCheckedSection: () {},
     onClearChecked: () {},
     onRefresh: () async {},

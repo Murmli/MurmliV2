@@ -36,12 +36,14 @@ ShoppingCategoryGroup _group(List<ShoppingItem> items) =>
 class _Calls {
   final toggled = <ShoppingItem>[];
   final menuOpened = <ShoppingItem>[];
+  int sectionToggles = 0;
 }
 
 Future<_Calls> _pumpSection(
   WidgetTester tester,
   ValueNotifier<ShoppingCategoryGroup> group, {
   ShoppingItem Function(ShoppingItem removedItem)? latestItemOf,
+  bool isExpanded = true,
 }) async {
   final calls = _Calls();
   await pumpView(
@@ -52,6 +54,8 @@ Future<_Calls> _pumpSection(
         slivers: [
           ShoppingCategoryGroupSection(
             group: value,
+            isExpanded: isExpanded,
+            onToggleSection: () => calls.sectionToggles++,
             onToggleChecked: calls.toggled.add,
             onOpenMenu: calls.menuOpened.add,
             onEdit: (_) {},
@@ -87,7 +91,7 @@ void main() {
       expect(find.text('Gemüse · 3'), findsOneWidget);
       expect(
         tester.getSemantics(find.bySemanticsLabel('Gemüse · 3')),
-        isSemantics(isHeader: true),
+        isSemantics(isButton: true, isHeader: true, isExpanded: true),
       );
       expect(find.byType(ShoppingItemRow), findsNWidgets(3));
       expect(find.byType(Divider), findsNWidgets(2));
@@ -96,6 +100,39 @@ void main() {
         (tile.family, tile.size),
         (CategoryTileFamily.green, CategoryTileSize.sectionHeader),
       );
+      handle.dispose();
+    });
+
+    testWidgets('a tap anywhere on the header reports the toggle', (
+      tester,
+    ) async {
+      final calls = await _pumpSection(
+        tester,
+        ValueNotifier(_group([_item('Eins')])),
+      );
+
+      await tester.tap(find.text('Gemüse · 1'));
+      await tester.tap(find.byType(CategoryTile));
+
+      expect(calls.sectionToggles, 2);
+    });
+
+    testWidgets('collapsed shows only the header with the count of open items '
+        'as a collapsed button and no rows', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _pumpSection(
+        tester,
+        ValueNotifier(_group([_item('Eins'), _item('Zwei')])),
+        isExpanded: false,
+      );
+
+      expect(find.text('Gemüse · 2'), findsOneWidget);
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Gemüse · 2')),
+        isSemantics(isButton: true, isHeader: true, isExpanded: false),
+      );
+      expect(find.byType(ShoppingItemRow), findsNothing);
+      expect(find.text('Eins'), findsNothing);
       handle.dispose();
     });
 

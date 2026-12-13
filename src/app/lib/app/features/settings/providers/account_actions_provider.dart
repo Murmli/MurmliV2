@@ -8,6 +8,7 @@ import '../../../core/storage/preference_keys.dart';
 import '../../../core/storage/shared_preferences_provider.dart';
 import '../../shopping_list/providers/lists/opened_shopping_list_provider.dart';
 import '../../shopping_list/providers/screen/checked_section_expanded_provider.dart';
+import '../../shopping_list/providers/screen/collapsed_shopping_categories_provider.dart';
 import 'apple_disconnect_notice_provider.dart';
 import 'theme_mode_provider.dart';
 
@@ -59,6 +60,7 @@ class AccountActions extends _$AccountActions {
     }
     ref.invalidate(appThemeModeProvider);
     ref.invalidate(checkedSectionExpandedProvider);
+    ref.invalidate(collapsedShoppingCategoriesProvider);
     ref.invalidate(openedShoppingListProvider);
   }
 

@@ -44,7 +44,7 @@ void main() {
 
   Future<void> enterEntry(WidgetTester tester, String text) async {
     await tester.enterText(find.byType(TextField).first, text);
-    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.testTextInput.receiveAction(TextInputAction.send);
     await settleShoppingWrite(tester);
   }
 

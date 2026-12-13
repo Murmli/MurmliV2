@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../models/categories/market_category.dart';
 import '../../models/items/pending_shopping_entry.dart';
 import '../../models/items/shopping_item.dart';
 import '../../models/screen/shopping_list_screen_state.dart';
@@ -20,6 +21,7 @@ class ShoppingListScreenView extends StatelessWidget {
     required this.onOpenMenu,
     required this.onEdit,
     required this.onDelete,
+    required this.onToggleCategory,
     required this.onToggleCheckedSection,
     required this.onClearChecked,
     required this.onRefresh,
@@ -40,6 +42,7 @@ class ShoppingListScreenView extends StatelessWidget {
   final ValueChanged<ShoppingItem> onOpenMenu;
   final ValueChanged<ShoppingItem> onEdit;
   final Future<bool> Function(ShoppingItem item) onDelete;
+  final ValueChanged<MarketCategory> onToggleCategory;
   final VoidCallback onToggleCheckedSection;
   final VoidCallback onClearChecked;
   final RefreshCallback onRefresh;
@@ -64,6 +67,7 @@ class ShoppingListScreenView extends StatelessWidget {
       onOpenMenu: onOpenMenu,
       onEdit: onEdit,
       onDelete: onDelete,
+      onToggleCategory: onToggleCategory,
       onToggleCheckedSection: onToggleCheckedSection,
       onClearChecked: onClearChecked,
       onRefresh: onRefresh,

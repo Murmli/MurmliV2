@@ -10,6 +10,7 @@ ShoppingListScreenState buildShoppingListScreenState({
   required List<ShoppingItem>? items,
   required List<MarketCategory>? categoryOrder,
   required bool checkedExpanded,
+  required Set<MarketCategory> collapsedCategories,
   required Set<String> heldItemIds,
 }) {
   if (lists == null) {
@@ -45,6 +46,7 @@ ShoppingListScreenState buildShoppingListScreenState({
     ],
     checkedItems: checkedItems,
     checkedExpanded: checkedExpanded,
+    collapsedCategories: collapsedCategories,
     openItemCount: groupedItems.length - heldItemCount,
     checkedItemCount: checkedItems.length + heldItemCount,
   );

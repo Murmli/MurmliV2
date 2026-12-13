@@ -31,6 +31,7 @@ ShoppingListScreenOpened stateOf({
   groups: groups,
   checkedItems: checkedItems,
   checkedExpanded: false,
+  collapsedCategories: const {},
   openItemCount: groups.fold(0, (sum, group) => sum + group.items.length),
   checkedItemCount: checkedItems.length,
 );

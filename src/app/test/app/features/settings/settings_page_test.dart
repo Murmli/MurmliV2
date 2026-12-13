@@ -9,7 +9,9 @@ import 'package:app/app/features/onboarding/onboarding_page.dart';
 import 'package:app/app/features/settings/settings_page.dart';
 import 'package:app/app/features/settings/widgets/account_section.dart';
 import 'package:app/app/features/settings/widgets/language_choice_sheet.dart';
+import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
 import 'package:app/app/features/shopping_list/providers/screen/checked_section_expanded_provider.dart';
+import 'package:app/app/features/shopping_list/providers/screen/collapsed_shopping_categories_provider.dart';
 import 'package:app/app/ui_kit/components/dialogs/slide_to_confirm.dart';
 import 'package:app/app/ui_kit/components/lists/selectable_list_row.dart';
 import 'package:app/app/ui_kit/foundations/app_symbols.dart';
@@ -324,6 +326,7 @@ void main() {
         PreferenceKeys.appLanguage: 'english',
         PreferenceKeys.themeMode: 'dark',
         PreferenceKeys.shoppingListCheckedExpanded: true,
+        PreferenceKeys.shoppingListCollapsedCategories: ['dairy'],
         PreferenceKeys.lastOpenedShoppingListId: 'list-id',
       };
 
@@ -438,10 +441,14 @@ void main() {
             respondFromApi: (_) async => ResponseBody.fromString('', 204),
           );
           expect(container.read(checkedSectionExpandedProvider), isTrue);
+          expect(container.read(collapsedShoppingCategoriesProvider), {
+            MarketCategory.dairy,
+          });
 
           await confirmDeletion(tester);
 
           expect(container.read(checkedSectionExpandedProvider), isFalse);
+          expect(container.read(collapsedShoppingCategoriesProvider), isEmpty);
           final deletion = requests.api.requests.single;
           expect(deletion.method, 'DELETE');
           expect(deletion.uri.path, '/v1/users/me');

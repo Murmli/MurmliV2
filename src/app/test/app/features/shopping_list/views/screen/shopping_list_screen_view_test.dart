@@ -45,6 +45,7 @@ ShoppingListScreenState _openedState() {
     items: [item],
     categoryOrder: MarketCategory.values,
     checkedExpanded: false,
+    collapsedCategories: const {},
     heldItemIds: const {},
   );
 }
@@ -67,6 +68,7 @@ Widget _view(
   onOpenMenu: (_) {},
   onEdit: (_) {},
   onDelete: (_) async => false,
+  onToggleCategory: (_) {},
   onToggleCheckedSection: () {},
   onClearChecked: () {},
   onRefresh: () async {},

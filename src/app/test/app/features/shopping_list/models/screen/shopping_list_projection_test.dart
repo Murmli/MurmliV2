@@ -49,6 +49,7 @@ ShoppingListScreenState project({
   items: items,
   categoryOrder: categoryOrder ?? defaultOrder,
   checkedExpanded: checkedExpanded,
+  collapsedCategories: const {},
   heldItemIds: heldItemIds,
 );
 
@@ -88,6 +89,7 @@ void main() {
           items: const [],
           categoryOrder: null,
           checkedExpanded: false,
+          collapsedCategories: const {},
           heldItemIds: const {},
         ),
         isA<ShoppingListScreenLoading>(),

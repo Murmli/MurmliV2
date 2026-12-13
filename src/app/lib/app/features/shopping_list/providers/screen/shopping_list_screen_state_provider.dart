@@ -10,6 +10,7 @@ import '../items/shopping_items_provider.dart';
 import '../lists/opened_shopping_list_provider.dart';
 import '../lists/ready_shopping_lists_provider.dart';
 import 'checked_section_expanded_provider.dart';
+import 'collapsed_shopping_categories_provider.dart';
 
 part 'shopping_list_screen_state_provider.g.dart';
 
@@ -26,6 +27,7 @@ ShoppingListScreenState shoppingListScreenState(Ref ref) {
         : ref.watch(shoppingItemsProvider(listId)).value,
     categoryOrder: ref.watch(shoppingCategoryOrderProvider).value,
     checkedExpanded: ref.watch(checkedSectionExpandedProvider),
+    collapsedCategories: ref.watch(collapsedShoppingCategoriesProvider),
     heldItemIds: ref.watch(heldCheckedItemsProvider),
   );
 }

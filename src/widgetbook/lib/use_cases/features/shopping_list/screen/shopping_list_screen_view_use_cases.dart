@@ -33,6 +33,7 @@ Widget _screenView(
     items: items,
     categoryOrder: MarketCategory.values,
     checkedExpanded: true,
+    collapsedCategories: const {},
     heldItemIds: const {},
   );
   return ShoppingListScreenView(
@@ -47,6 +48,7 @@ Widget _screenView(
     onOpenMenu: (_) {},
     onEdit: (_) {},
     onDelete: (_) => Future.value(false),
+    onToggleCategory: (_) {},
     onToggleCheckedSection: () {},
     onClearChecked: () {},
     onRefresh: () async {},

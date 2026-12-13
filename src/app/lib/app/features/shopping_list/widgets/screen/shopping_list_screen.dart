@@ -15,6 +15,7 @@ import '../../providers/items/held_checked_items_provider.dart';
 import '../../providers/items/shopping_item_actions_provider.dart';
 import '../../providers/items/shopping_item_entry_provider.dart';
 import '../../providers/screen/checked_section_expanded_provider.dart';
+import '../../providers/screen/collapsed_shopping_categories_provider.dart';
 import '../../providers/screen/shopping_entry_example_counter_provider.dart';
 import '../../providers/screen/shopping_list_screen_state_provider.dart';
 import '../../views/screen/shopping_list_screen_view.dart';
@@ -95,6 +96,9 @@ class ShoppingListScreen extends HookConsumerWidget {
       onDelete: (item) async =>
           await deleteShoppingItemWithUndo(ref, messenger, translations, item)
               is ShoppingWritten,
+      onToggleCategory: (category) => unawaited(
+        ref.read(collapsedShoppingCategoriesProvider.notifier).toggle(category),
+      ),
       onToggleCheckedSection: () =>
           unawaited(ref.read(checkedSectionExpandedProvider.notifier).toggle()),
       onClearChecked: () {

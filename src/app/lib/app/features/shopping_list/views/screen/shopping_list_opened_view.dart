@@ -29,6 +29,7 @@ class ShoppingListOpenedView extends HookWidget {
     required this.onOpenMenu,
     required this.onEdit,
     required this.onDelete,
+    required this.onToggleCategory,
     required this.onToggleCheckedSection,
     required this.onClearChecked,
     required this.onRefresh,
@@ -44,6 +45,7 @@ class ShoppingListOpenedView extends HookWidget {
   final ValueChanged<ShoppingItem> onOpenMenu;
   final ValueChanged<ShoppingItem> onEdit;
   final Future<bool> Function(ShoppingItem item) onDelete;
+  final ValueChanged<MarketCategory> onToggleCategory;
   final VoidCallback onToggleCheckedSection;
   final VoidCallback onClearChecked;
   final RefreshCallback onRefresh;
@@ -133,6 +135,8 @@ class ShoppingListOpenedView extends HookWidget {
                 category: category,
                 items: itemsByCategory[category] ?? const [],
               ),
+              isExpanded: !state.collapsedCategories.contains(category),
+              onToggleSection: () => onToggleCategory(category),
               latestItemOf: (item) => itemsById[item.id] ?? item,
               onToggleChecked: onToggleChecked,
               onOpenMenu: onOpenMenu,

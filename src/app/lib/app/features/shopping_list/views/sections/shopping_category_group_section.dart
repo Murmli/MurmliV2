@@ -6,7 +6,6 @@ import '../../../../ui_kit/components/motion/diff_sliver_list.dart';
 import '../../../../ui_kit/components/sections/card_sliver.dart';
 import '../../../../ui_kit/components/sections/sticky_section.dart';
 import '../../../../ui_kit/components/tiles/category_tile.dart';
-import '../../../../ui_kit/foundations/app_colors.dart';
 import '../../../../ui_kit/foundations/app_spacing.dart';
 import '../../models/categories/market_category.dart';
 import '../../models/categories/shopping_category_group.dart';
@@ -14,10 +13,13 @@ import '../../models/items/shopping_item.dart';
 import '../categories/market_category_appearance.dart';
 import '../categories/market_category_label.dart';
 import 'shopping_section_rows.dart';
+import 'shopping_section_toggle.dart';
 
 class ShoppingCategoryGroupSection extends HookWidget {
   const ShoppingCategoryGroupSection({
     required this.group,
+    required this.isExpanded,
+    required this.onToggleSection,
     required this.onToggleChecked,
     required this.onOpenMenu,
     required this.onEdit,
@@ -27,6 +29,8 @@ class ShoppingCategoryGroupSection extends HookWidget {
   });
 
   final ShoppingCategoryGroup group;
+  final bool isExpanded;
+  final VoidCallback onToggleSection;
   final ValueChanged<ShoppingItem> onToggleChecked;
   final ValueChanged<ShoppingItem> onOpenMenu;
   final ValueChanged<ShoppingItem> onEdit;
@@ -38,12 +42,17 @@ class ShoppingCategoryGroupSection extends HookWidget {
     final count = useLastNonEmptyCount(group.items.length);
     return StickySection(
       isVisible: group.items.isNotEmpty,
-      header: _Header(category: group.category, count: count),
+      header: _Header(
+        category: group.category,
+        count: count,
+        isExpanded: isExpanded,
+        onToggle: onToggleSection,
+      ),
       body: CardSliver(
         variant: CardSliverVariant.elevated,
         startInset: CardSliverStartInset.flush,
         sliver: DiffSliverList<ShoppingItem>(
-          items: group.items,
+          items: isExpanded ? group.items : const [],
           idOf: (item) => item.id,
           latestItemOf: latestItemOf,
           itemBuilder: shoppingItemRowBuilder(
@@ -59,44 +68,33 @@ class ShoppingCategoryGroupSection extends HookWidget {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.category, required this.count});
+  const _Header({
+    required this.category,
+    required this.count,
+    required this.isExpanded,
+    required this.onToggle,
+  });
 
   final MarketCategory category;
   final int count;
+  final bool isExpanded;
+  final VoidCallback onToggle;
 
   @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsetsDirectional.only(
-        start: sectionHeaderTileInset,
-        end: AppSpacing.space4,
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsetsDirectional.only(end: AppSpacing.space12),
+    child: ShoppingSectionToggle(
+      leading: CategoryTile(
+        family: category.tileFamily,
+        iconAsset: category.iconAsset,
+        size: CategoryTileSize.sectionHeader,
       ),
-      child: Row(
-        spacing: AppSpacing.space8,
-        children: [
-          CategoryTile(
-            family: category.tileFamily,
-            iconAsset: category.iconAsset,
-            size: CategoryTileSize.sectionHeader,
-          ),
-          Flexible(
-            child: Semantics(
-              header: true,
-              child: Text(
-                context.t.shoppingList.categorySection(
-                  name: marketCategoryLabel(context.t, category),
-                  count: count,
-                ),
-                style: TextTheme.of(context).titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  height: 20 / 13,
-                  color: context.colors.inkSecondary,
-                ),
-              ),
-            ),
-          ),
-        ],
+      label: context.t.shoppingList.categorySection(
+        name: marketCategoryLabel(context.t, category),
+        count: count,
       ),
-    );
-  }
+      isExpanded: isExpanded,
+      onToggle: onToggle,
+    ),
+  );
 }
