@@ -75,6 +75,15 @@ Map<String, Object?> restoredFieldsOf(ShoppingItem item) => {
   'language': item.language,
 };
 
+/// The complete record of [item] as the server sends it, to put the item back
+/// after its held write was withdrawn.
+Map<String, Object?> recordFieldsOf(ShoppingItem item) => {
+  ...restoredFieldsOf(item),
+  'createdAt': item.createdAt.millisecondsSinceEpoch,
+  'changedAt': item.changedAt.millisecondsSinceEpoch,
+  'changedBy': item.changedBy,
+};
+
 /// The groups the user changed against [original] that also differ from the
 /// stored row. A touched amount group sends quantity and unit as edited, never
 /// one of them from the stored row.

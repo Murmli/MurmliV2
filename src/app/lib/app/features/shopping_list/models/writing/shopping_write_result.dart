@@ -1,5 +1,6 @@
 import 'package:dart_mappable/dart_mappable.dart';
 
+import 'held_shopping_write.dart';
 import 'shopping_list_limit.dart';
 
 part 'shopping_write_result.mapper.dart';
@@ -8,7 +9,8 @@ part 'shopping_write_result.mapper.dart';
 sealed class ShoppingWriteResult with ShoppingWriteResultMappable {
   const ShoppingWriteResult();
 
-  const factory ShoppingWriteResult.written() = ShoppingWritten;
+  const factory ShoppingWriteResult.written([HeldShoppingWrite? held]) =
+      ShoppingWritten;
 
   const factory ShoppingWriteResult.limitExceeded(ShoppingListLimit limit) =
       ShoppingLimitExceeded;
@@ -21,7 +23,10 @@ sealed class ShoppingWriteResult with ShoppingWriteResultMappable {
 @MappableClass()
 final class ShoppingWritten extends ShoppingWriteResult
     with ShoppingWrittenMappable {
-  const ShoppingWritten();
+  const ShoppingWritten([this.held]);
+
+  /// What a held write queued, `null` for a write without hold.
+  final HeldShoppingWrite? held;
 }
 
 @MappableClass()

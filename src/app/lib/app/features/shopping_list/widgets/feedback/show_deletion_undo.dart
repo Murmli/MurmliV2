@@ -6,20 +6,18 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../i18n/strings.g.dart';
 import '../../../../ui_kit/components/notices/countdown_bar.dart';
 import '../../../../ui_kit/foundations/app_spacing.dart';
+import '../../models/items/deletion_undo.dart';
 import '../../models/items/shopping_item.dart';
 import '../../models/screen/cleanup_preview.dart';
 import '../../models/screen/cleanup_scope.dart';
 import '../../models/screen/shopping_list_screen_state.dart';
+import '../../models/writing/held_shopping_write.dart';
+import '../../models/writing/shopping_write_holds.dart';
 import '../../models/writing/shopping_write_result.dart';
 import '../../providers/items/deletion_undo_queue_provider.dart';
 import '../../providers/items/longer_deletion_undo_provider.dart';
 import '../../providers/items/shopping_item_actions_provider.dart';
 import 'show_shopping_write_result.dart';
-
-const _undoDuration = Duration(seconds: 4);
-const _longerUndoDuration = Duration(seconds: 10);
-// The snack bar's dismissal timer only starts once this entrance has ended.
-const _snackBarEntrance = Duration(milliseconds: 250);
 
 /// Deletes [item] and offers to undo it together with every deletion still in
 /// the queue. A failed deletion only reports its result.
@@ -35,7 +33,7 @@ Future<ShoppingWriteResult> deleteShoppingItemWithUndo(
     messenger,
     translations,
     [item],
-    delete: (actions) => actions.delete([item.id]),
+    delete: (actions, hold) => actions.delete([item.id], hold: hold),
     message: (count) => count == 1
         ? deletion.single(name: item.name)
         : deletion.multiple(count: count),
@@ -60,8 +58,8 @@ Future<void> removeCheckedItemsWithUndo(
     messenger,
     translations,
     items,
-    delete: (actions) =>
-        actions.deleteChecked([for (final item in items) item.id]),
+    delete: (actions, hold) =>
+        actions.deleteChecked([for (final item in items) item.id], hold: hold),
     message: (count) => count == 1
         ? translations.shoppingList.deletion.removedSingle(
             name: items.single.name,
@@ -75,24 +73,32 @@ Future<ShoppingWriteResult> _deleteWithUndo(
   ScaffoldMessengerState messenger,
   Translations translations,
   List<ShoppingItem> items, {
-  required Future<ShoppingWriteResult> Function(ShoppingItemActions actions)
+  required Future<ShoppingWriteResult> Function(
+    ShoppingItemActions actions,
+    Duration hold,
+  )
   delete,
   required String Function(int queuedCount) message,
 }) async {
   final actions = ref.read(shoppingItemActionsProvider);
   final queue = ref.read(deletionUndoQueueProvider.notifier);
   final duration = ref.read(longerDeletionUndoProvider)
-      ? _longerUndoDuration
-      : _undoDuration;
+      ? longerDeletionUndoDuration
+      : deletionUndoDuration;
   final persistsForAssistiveTechnology = MediaQuery.accessibleNavigationOf(
     messenger.context,
   );
-  final result = await delete(actions);
+  final result = await delete(
+    actions,
+    deletionCommandHold(
+      persistsForAssistiveTechnology ? longerDeletionUndoDuration : duration,
+    ),
+  );
   if (result is! ShoppingWritten) {
     showShoppingWriteResult(messenger, translations, result);
     return result;
   }
-  final queuedItems = queue.add(items);
+  final queued = queue.add(items, result.held ?? const HeldShoppingWrite());
   messenger.hideCurrentSnackBar();
   final controller = messenger.showSnackBar(
     SnackBar(
@@ -104,12 +110,12 @@ Future<ShoppingWriteResult> _deleteWithUndo(
         spacing: AppSpacing.space8,
         children: [
           Text(
-            message(queuedItems.length),
+            message(queued.items.length),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
           if (!persistsForAssistiveTechnology)
-            CountdownBar(duration: duration, delay: _snackBarEntrance),
+            CountdownBar(duration: duration, delay: deletionUndoEntrance),
         ],
       ),
       action: SnackBarAction(
@@ -119,12 +125,14 @@ Future<ShoppingWriteResult> _deleteWithUndo(
         ),
       ),
     ),
-    snackBarAnimationStyle: const AnimationStyle(duration: _snackBarEntrance),
+    snackBarAnimationStyle: const AnimationStyle(
+      duration: deletionUndoEntrance,
+    ),
   );
   unawaited(
     controller.closed.then((reason) {
       if (reason != SnackBarClosedReason.action) {
-        queue.clearIfLatest(queuedItems);
+        queue.clearIfLatest(queued);
       }
     }),
   );
@@ -133,16 +141,16 @@ Future<ShoppingWriteResult> _deleteWithUndo(
 
 Future<void> _restore(
   ShoppingItemActions actions,
-  List<ShoppingItem> items,
+  DeletionUndo undo,
   ScaffoldMessengerState messenger,
   Translations translations,
 ) async {
-  if (items.isEmpty) {
+  if (undo.items.isEmpty) {
     return;
   }
   showShoppingWriteResult(
     messenger,
     translations,
-    await actions.restore(items),
+    await actions.restore(undo.items, heldDeletion: undo.heldDeletion),
   );
 }

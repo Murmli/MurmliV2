@@ -3,6 +3,8 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../data/items/shopping_item_repository.dart';
 import '../../models/items/shopping_item.dart';
 import '../../models/items/shopping_item_edit.dart';
+import '../../models/writing/held_shopping_write.dart';
+import '../../models/writing/shopping_write_holds.dart';
 import '../../models/writing/shopping_write_result.dart';
 import '../shopping_write_guard.dart';
 import 'shopping_item_repository_provider.dart';
@@ -21,19 +23,71 @@ class ShoppingItemActions {
     () => _repository.setChecked(itemId, checked: checked),
   );
 
+  /// Checks the item with the command held while the item stays in its open
+  /// group; the result carries what [uncheck] takes back.
+  Future<ShoppingWriteResult> checkHeld(String itemId) =>
+      guardHeldShoppingWrite(
+        () => _repository.setChecked(
+          itemId,
+          checked: true,
+          hold: checkCommandHold,
+        ),
+      );
+
+  /// Withdraws [heldCheck] while the server has not seen it, otherwise
+  /// unchecks the item with a new command.
+  Future<ShoppingWriteResult> uncheck(
+    String itemId, {
+    HeldShoppingWrite? heldCheck,
+  }) => guardShoppingWrite(() async {
+    if (heldCheck != null && await _repository.withdraw(heldCheck)) {
+      return;
+    }
+    await _repository.setChecked(itemId, checked: false);
+  });
+
   Future<ShoppingWriteResult> update(
     ShoppingItem original,
     ShoppingItemEdit edit,
   ) => guardShoppingWrite(() => _repository.updateItem(original, edit));
 
-  Future<ShoppingWriteResult> delete(Iterable<String> itemIds) =>
-      guardShoppingWrite(() => _repository.deleteItems(itemIds));
+  /// With [hold], the result carries what [restore] takes back.
+  Future<ShoppingWriteResult> delete(
+    Iterable<String> itemIds, {
+    Duration? hold,
+  }) => _guardDeletion(
+    () => _repository.deleteItems(itemIds, hold: hold),
+    hold: hold,
+  );
 
-  Future<ShoppingWriteResult> deleteChecked(Iterable<String> itemIds) =>
-      guardShoppingWrite(() => _repository.deleteCheckedItems(itemIds));
+  /// Like [delete], only for items still checked when the write runs.
+  Future<ShoppingWriteResult> deleteChecked(
+    Iterable<String> itemIds, {
+    Duration? hold,
+  }) => _guardDeletion(
+    () => _repository.deleteCheckedItems(itemIds, hold: hold),
+    hold: hold,
+  );
 
-  Future<ShoppingWriteResult> restore(List<ShoppingItem> items) =>
-      guardShoppingWrite(() => _repository.restoreItems(items));
+  /// Withdraws [heldDeletion] while the server has not seen it, which brings
+  /// the items back with their ids, otherwise creates [items] again as new
+  /// items.
+  Future<ShoppingWriteResult> restore(
+    List<ShoppingItem> items, {
+    HeldShoppingWrite? heldDeletion,
+  }) => guardShoppingWrite(() async {
+    if (heldDeletion != null && await _repository.withdraw(heldDeletion)) {
+      return;
+    }
+    await _repository.restoreItems(items);
+  });
+
+  Future<ShoppingWriteResult> _guardDeletion(
+    Future<HeldShoppingWrite> Function() delete, {
+    required Duration? hold,
+  }) => hold == null
+      ? guardShoppingWrite(delete)
+      : guardHeldShoppingWrite(delete);
 }
 
 @Riverpod(keepAlive: true)

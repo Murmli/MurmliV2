@@ -1,3 +1,4 @@
+import 'package:app/app/core/database/app_database_provider.dart';
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
 import 'package:app/app/features/shopping_list/models/items/new_shopping_item.dart';
 import 'package:app/app/features/shopping_list/models/writing/shopping_limits.dart';
@@ -397,7 +398,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(SnackBar), findsNothing);
-        expect(container.read(deletionUndoQueueProvider), isEmpty);
+        expect(container.read(deletionUndoQueueProvider).items, isEmpty);
 
         await swipeAway(tester, 'Brot');
 
@@ -445,10 +446,10 @@ void main() {
     );
 
     testWidgets(
-      'tapping a held item again opens it and it stays in its group',
+      'tapping a held item again opens it, it stays in its group and no command is left for the server',
       (tester) async {
         final semantics = tester.ensureSemantics();
-        await openShoppingListTabWithItems(
+        final container = await openShoppingListTabWithItems(
           tester,
           openNames: ['Joghurt', 'Brot'],
           checkedNames: [],
@@ -470,6 +471,13 @@ void main() {
           find.bySemanticsLabel(shoppingList.checkItem(name: 'Joghurt')),
           findsOneWidget,
         );
+        final database = container.read(appDatabaseProvider);
+        final commands = await tester.runAsync(
+          () => database.select(database.syncCommands).get(),
+        );
+        expect([
+          for (final command in commands!) command.kind,
+        ], everyElement('create'));
         semantics.dispose();
       },
     );

@@ -1,3 +1,4 @@
+import 'package:app/app/core/database/app_database_provider.dart';
 import 'package:app/app/features/shopping_list/providers/items/longer_deletion_undo_provider.dart';
 import 'package:app/app/ui_kit/components/notices/countdown_bar.dart';
 import 'package:app/i18n/strings.g.dart';
@@ -75,6 +76,37 @@ void main() {
       );
       expect((message.maxLines, message.overflow), (1, TextOverflow.ellipsis));
     });
+
+    testWidgets(
+      'undoing a deletion within the message brings the item back under its id and leaves no command for the server',
+      (tester) async {
+        final container = await openShoppingListTabWithItems(
+          tester,
+          openNames: ['Joghurt'],
+          checkedNames: [],
+        );
+        final database = container.read(appDatabaseProvider);
+        Future<List<String>> readItemIds() async => [
+          for (final item in (await tester.runAsync(
+            () => database.select(database.shoppingListItems).get(),
+          ))!)
+            item.id,
+        ];
+        final itemIdsBefore = await readItemIds();
+
+        await swipeAway(tester, 'Joghurt');
+        await tester.tap(find.text(deletion.undo));
+        await settleShoppingWrite(tester);
+
+        expect(await readItemIds(), itemIdsBefore);
+        final commands = await tester.runAsync(
+          () => database.select(database.syncCommands).get(),
+        );
+        expect([
+          for (final command in commands!) command.kind,
+        ], everyElement('create'));
+      },
+    );
 
     testWidgets('the message closes after four seconds by default', (
       tester,

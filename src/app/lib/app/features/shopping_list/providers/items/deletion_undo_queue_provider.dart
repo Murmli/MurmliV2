@@ -2,7 +2,9 @@ import 'package:hooks_riverpod/hooks_riverpod.dart'
     show ProviderListenableSelect;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../models/items/deletion_undo.dart';
 import '../../models/items/shopping_item.dart';
+import '../../models/writing/held_shopping_write.dart';
 import '../lists/opened_shopping_list_provider.dart';
 
 part 'deletion_undo_queue_provider.g.dart';
@@ -11,27 +13,30 @@ part 'deletion_undo_queue_provider.g.dart';
 @Riverpod(keepAlive: true)
 class DeletionUndoQueue extends _$DeletionUndoQueue {
   @override
-  List<ShoppingItem> build() {
+  DeletionUndo build() {
     ref.watch(openedShoppingListProvider.select((state) => state.listId));
-    return const [];
+    return const DeletionUndo();
   }
 
   /// Returns the whole queue as of this call, which [clearIfLatest] later
   /// recognises.
-  List<ShoppingItem> add(Iterable<ShoppingItem> items) =>
-      state = [...state, ...items];
+  DeletionUndo add(Iterable<ShoppingItem> items, HeldShoppingWrite deletion) =>
+      state = DeletionUndo(
+        items: [...state.items, ...items],
+        heldDeletion: state.heldDeletion.join(deletion),
+      );
 
-  /// Clears the queue only while it is still exactly [items], so the offer of
+  /// Clears the queue only while it is still exactly [undo], so the offer of
   /// an older deletion that a newer one replaced leaves the queue alone.
-  void clearIfLatest(List<ShoppingItem> items) {
-    if (identical(state, items)) {
-      state = const [];
+  void clearIfLatest(DeletionUndo undo) {
+    if (identical(state, undo)) {
+      state = const DeletionUndo();
     }
   }
 
-  List<ShoppingItem> takeAll() {
-    final items = state;
-    state = const [];
-    return items;
+  DeletionUndo takeAll() {
+    final undo = state;
+    state = const DeletionUndo();
+    return undo;
   }
 }

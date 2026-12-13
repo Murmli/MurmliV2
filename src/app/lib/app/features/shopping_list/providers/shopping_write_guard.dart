@@ -1,5 +1,6 @@
 import '../../../core/sync/sync_core.dart';
 import '../data/shopping_list_exceptions.dart';
+import '../models/writing/held_shopping_write.dart';
 import '../models/writing/shopping_write_result.dart';
 
 // ShoppingListNotOwnedException propagates: only owned lists offer deletion.
@@ -16,4 +17,13 @@ Future<ShoppingWriteResult> guardShoppingWrite(
   } on ShoppingListUnavailableException {
     return const ShoppingWriteResult.listUnavailable();
   }
+}
+
+/// Like [guardShoppingWrite], with what the held write queued in its result.
+Future<ShoppingWriteResult> guardHeldShoppingWrite(
+  Future<HeldShoppingWrite> Function() write,
+) async {
+  HeldShoppingWrite? held;
+  final result = await guardShoppingWrite(() async => held = await write());
+  return result is ShoppingWritten ? ShoppingWriteResult.written(held) : result;
 }

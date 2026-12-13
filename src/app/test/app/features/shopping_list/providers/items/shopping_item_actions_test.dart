@@ -4,6 +4,7 @@ import 'package:app/app/features/shopping_list/models/categories/market_category
 import 'package:app/app/features/shopping_list/models/items/recipe_link.dart';
 import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
 import 'package:app/app/features/shopping_list/models/items/shopping_item_edit.dart';
+import 'package:app/app/features/shopping_list/models/writing/held_shopping_write.dart';
 import 'package:app/app/features/shopping_list/models/writing/shopping_list_limit.dart';
 import 'package:app/app/features/shopping_list/models/writing/shopping_write_result.dart';
 import 'package:app/app/features/shopping_list/providers/items/shopping_item_actions_provider.dart';
@@ -12,7 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../core/sync/sync_test_setup.dart';
 import '../../data/items/drift_shopping_item_repository_test.dart'
-    show serverItem;
+    show draft, serverItem;
 import '../../data/lists/drift_shopping_list_repository_test.dart'
     show listBlock;
 import '../screen/shopping_list_screen_state_provider_test.dart'
@@ -242,6 +243,105 @@ void main() {
 
       expect(result, const ShoppingWriteResult.notReady());
       expect(await harness.readCommands(), isEmpty);
+    });
+  });
+
+  group('held writes', () {
+    const deletionHold = Duration(seconds: 5);
+
+    Future<List<ShoppingItem>> readItems() => harness.container
+        .read(shoppingItemRepositoryProvider)
+        .watchItems('list-a')
+        .first;
+
+    HeldShoppingWrite heldOf(ShoppingWriteResult result) =>
+        (result as ShoppingWritten).held!;
+
+    Future<List<String>> runRoundAfter(Duration hold) async {
+      harness
+        ..now = harness.now.add(hold)
+        ..answerApplyingAll(token: 'next-token');
+      await harness.core.runRound();
+      return sentCommandIds(harness.server.requestBodies.last);
+    }
+
+    setUp(completeFirstRoundWithItems);
+
+    test('unchecking within the hold of a check takes it back, so the server '
+        'never receives a command', () async {
+      final before = (await readItems()).first;
+      final check = heldOf(await actions.checkHeld('item-1'));
+
+      final result = await actions.uncheck('item-1', heldCheck: check);
+      final sentAfterHold = await runRoundAfter(const Duration(seconds: 3));
+
+      expect(result, const ShoppingWriteResult.written());
+      expect((await readItems()).first, before);
+      expect(sentAfterHold, isEmpty);
+    });
+
+    test(
+      'unchecking after the check was sent unchecks with a new command',
+      () async {
+        final check = heldOf(await actions.checkHeld('item-1'));
+        final sentCheck = await runRoundAfter(const Duration(seconds: 3));
+
+        final result = await actions.uncheck('item-1', heldCheck: check);
+
+        expect(sentCheck, check.commandIds);
+        expect(result, const ShoppingWriteResult.written());
+        final command = (await harness.readCommands()).single;
+        expect(jsonDecode(command.fields!), {'checked': false});
+        expect((await readItems()).first.checked, isFalse);
+      },
+    );
+
+    test('restoring within the hold of a deletion takes it back and brings the '
+        'item back with its id and recipe link', () async {
+      const link = RecipeLink(recipeId: 'recipe', recipeName: 'Soup');
+      final [itemId] = await harness.container
+          .read(shoppingItemRepositoryProvider)
+          .addItems('list-a', [
+            draft('Flour', recipeLink: link),
+          ], language: 'en');
+      await runRoundAfter(Duration.zero);
+      final linked = (await readItems()).singleWhere(
+        (item) => item.id == itemId,
+      );
+      final deletion = heldOf(
+        await actions.delete([itemId], hold: deletionHold),
+      );
+
+      final result = await actions.restore([linked], heldDeletion: deletion);
+      final sentAfterHold = await runRoundAfter(deletionHold);
+
+      expect(result, const ShoppingWriteResult.written());
+      expect(
+        (await readItems()).singleWhere((item) => item.id == itemId),
+        linked,
+      );
+      expect(sentAfterHold, isEmpty);
+    });
+
+    test('restoring after the deletion was sent creates the item again under '
+        'a new id', () async {
+      final deleted = (await readItems()).first;
+      final deletion = heldOf(
+        await actions.delete([deleted.id], hold: deletionHold),
+      );
+      final sentDeletion = await runRoundAfter(deletionHold);
+
+      final result = await actions.restore([deleted], heldDeletion: deletion);
+
+      expect(sentDeletion, deletion.commandIds);
+      expect(result, const ShoppingWriteResult.written());
+      final command = (await harness.readCommands()).single;
+      expect(command.kind, 'create');
+      expect(command.recordId, isNot(deleted.id));
+      expect(
+        {for (final item in await readItems()) item.id},
+        {'item-2', command.recordId},
+      );
     });
   });
 }

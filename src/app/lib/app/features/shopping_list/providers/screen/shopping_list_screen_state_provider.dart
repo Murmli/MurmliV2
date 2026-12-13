@@ -28,6 +28,6 @@ ShoppingListScreenState shoppingListScreenState(Ref ref) {
     categoryOrder: ref.watch(shoppingCategoryOrderProvider).value,
     checkedExpanded: ref.watch(checkedSectionExpandedProvider),
     collapsedCategories: ref.watch(collapsedShoppingCategoriesProvider),
-    heldItemIds: ref.watch(heldCheckedItemsProvider),
+    heldItemIds: ref.watch(heldCheckedItemsProvider).keys.toSet(),
   );
 }

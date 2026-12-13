@@ -2,6 +2,8 @@ import '../../../../core/sync/sync_core.dart';
 import '../../models/items/new_shopping_item.dart';
 import '../../models/items/shopping_item.dart';
 import '../../models/items/shopping_item_edit.dart';
+import '../../models/writing/held_shopping_write.dart';
+import '../shopping_list_exceptions.dart';
 
 /// Every write goes through the sync core and throws [SyncNotReadyException]
 /// before the first completed sync of the signed-in account, ahead of any
@@ -33,12 +35,32 @@ abstract interface class ShoppingItemRepository {
   /// exist locally.
   Future<void> updateItem(ShoppingItem original, ShoppingItemEdit edit);
 
-  Future<void> setChecked(String itemId, {required bool checked});
+  /// With [hold], the sync core holds the command back for that long
+  /// ([SyncCore.write]); the result can then be passed to [withdraw].
+  Future<HeldShoppingWrite> setChecked(
+    String itemId, {
+    required bool checked,
+    Duration? hold,
+  });
 
   /// Queues one delete for every id the device knows and skips the others.
-  Future<void> deleteItems(Iterable<String> itemIds);
+  /// [hold] works as in [setChecked].
+  Future<HeldShoppingWrite> deleteItems(
+    Iterable<String> itemIds, {
+    Duration? hold,
+  });
 
   /// Like [deleteItems], but only for items that are still checked when the
   /// write runs; the other ids are skipped.
-  Future<void> deleteCheckedItems(Iterable<String> itemIds);
+  Future<HeldShoppingWrite> deleteCheckedItems(
+    Iterable<String> itemIds, {
+    Duration? hold,
+  });
+
+  /// Takes back a held check or deletion before the server has seen it
+  /// ([SyncCore.withdraw]) and puts the items back as they were, deleted ones
+  /// with their id and recipe link. Returns `false` without any change once
+  /// that is no longer possible. Throws [ShoppingListUnavailableException]
+  /// for an item whose list is gone.
+  Future<bool> withdraw(HeldShoppingWrite held);
 }

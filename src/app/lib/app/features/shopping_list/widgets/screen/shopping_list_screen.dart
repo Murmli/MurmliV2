@@ -10,6 +10,7 @@ import '../../../../ui_kit/foundations/app_haptics.dart';
 import '../../../../ui_kit/hooks/use_restartable_delay.dart';
 import '../../models/items/shopping_item.dart';
 import '../../models/screen/shopping_list_screen_state.dart';
+import '../../models/writing/shopping_write_holds.dart';
 import '../../models/writing/shopping_write_result.dart';
 import '../../providers/items/held_checked_items_provider.dart';
 import '../../providers/items/shopping_item_actions_provider.dart';
@@ -27,8 +28,6 @@ import '../sheets/shopping_item_sheets.dart';
 import 'shopping_list_header.dart';
 import 'shopping_list_scroll_controller.dart';
 import 'vanished_list_switcher.dart';
-
-const _checkedItemHoldDuration = Duration(milliseconds: 1500);
 
 class ShoppingListScreen extends HookConsumerWidget {
   const ShoppingListScreen({super.key});
@@ -48,23 +47,37 @@ class ShoppingListScreen extends HookConsumerWidget {
     final examples = translations.shoppingList.entry.examples;
     final exampleCounter = ref.watch(shoppingEntryExampleCounterProvider);
     final restartHold = useRestartableDelay(
-      _checkedItemHoldDuration,
+      checkedItemHoldDuration,
       heldItems.releaseAll,
     );
+
+    Future<ShoppingWriteResult> uncheck(ShoppingItem item) async {
+      final result = await actions.uncheck(
+        item.id,
+        heldCheck: ref.read(heldCheckedItemsProvider)[item.id],
+      );
+      if (context.mounted) {
+        heldItems.release(item.id);
+      }
+      return result;
+    }
+
+    Future<ShoppingWriteResult> check(ShoppingItem item) async {
+      heldItems.hold(item.id);
+      restartHold();
+      final result = await actions.checkHeld(item.id);
+      if (result case ShoppingWritten(:final held?) when context.mounted) {
+        heldItems.attachCheck(item.id, held);
+      }
+      return result;
+    }
 
     Future<void> toggleChecked(ShoppingItem item) async {
       final checksLastOpenItem =
           !item.checked &&
           state is ShoppingListScreenOpened &&
           state.openItemCount == 1;
-      if (!item.checked) {
-        heldItems.hold(item.id);
-        restartHold();
-      }
-      final result = await actions.setChecked(item.id, checked: !item.checked);
-      if (item.checked && context.mounted) {
-        heldItems.release(item.id);
-      }
+      final result = item.checked ? await uncheck(item) : await check(item);
       if (checksLastOpenItem && result is ShoppingWritten) {
         unawaited(AppHaptics.success());
       }
