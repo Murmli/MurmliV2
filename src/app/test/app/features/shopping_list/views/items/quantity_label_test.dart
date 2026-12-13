@@ -87,5 +87,64 @@ void main() {
     test('gives no label for an unknown unit key without a quantity', () {
       expect(quantityLabel(german, _item(unitKey: 'bunch')), isNull);
     });
+
+    test('shows less than a kilogram in grams', () {
+      expect(
+        quantityLabel(german, _item(quantity: 0.125, unitKey: 'kilogram')),
+        '125 g',
+      );
+    });
+
+    test('shows a thousand grams or more in kilograms', () {
+      expect(
+        quantityLabel(german, _item(quantity: 1500, unitKey: 'gram')),
+        '1,5 kg',
+      );
+      expect(
+        quantityLabel(english, _item(quantity: 1500, unitKey: 'gram')),
+        '1.5 kg',
+      );
+      expect(
+        quantityLabel(german, _item(quantity: 1000, unitKey: 'gram')),
+        '1 kg',
+      );
+    });
+
+    test('shows less than a liter in milliliters without float residue', () {
+      expect(
+        quantityLabel(german, _item(quantity: 0.2, unitKey: 'liter')),
+        '200 ml',
+      );
+      expect(
+        quantityLabel(german, _item(quantity: 0.1234, unitKey: 'liter')),
+        '123,4 ml',
+      );
+    });
+
+    test('shows a thousand milliliters or more in liters', () {
+      expect(
+        quantityLabel(german, _item(quantity: 1000, unitKey: 'milliliter')),
+        '1 l',
+      );
+    });
+
+    test('keeps quantities that already fit their unit', () {
+      expect(
+        quantityLabel(german, _item(quantity: 2, unitKey: 'kilogram')),
+        '2 kg',
+      );
+      expect(
+        quantityLabel(german, _item(quantity: 500, unitKey: 'gram')),
+        '500 g',
+      );
+      expect(
+        quantityLabel(german, _item(quantity: 1.5, unitKey: 'liter')),
+        '1,5 l',
+      );
+      expect(
+        quantityLabel(german, _item(quantity: 500, unitKey: 'milliliter')),
+        '500 ml',
+      );
+    });
   });
 }
