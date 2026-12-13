@@ -8,6 +8,7 @@ import '../../../core/crash_reporting/crash_reporting_provider.dart';
 import '../../../ui_kit/components/lists/switch_entry.dart';
 import '../../../ui_kit/foundations/app_symbols.dart';
 import '../providers/account_settings_sync_provider.dart';
+import '../views/compact_crash_reporting_switch_view.dart';
 
 enum CrashReportingSwitchVariant { described, compact }
 
@@ -36,9 +37,7 @@ class CrashReportingSwitch extends ConsumerWidget {
         value: isEnabled,
         onChanged: setEnabled,
       ),
-      CrashReportingSwitchVariant.compact => SwitchListTile(
-        contentPadding: EdgeInsetsDirectional.zero,
-        title: Text(translations.send, style: TextTheme.of(context).bodyLarge),
+      CrashReportingSwitchVariant.compact => CompactCrashReportingSwitchView(
         value: isEnabled,
         onChanged: setEnabled,
       ),

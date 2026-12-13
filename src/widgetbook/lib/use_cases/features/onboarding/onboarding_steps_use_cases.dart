@@ -2,6 +2,7 @@ import 'package:app/app/features/onboarding/views/feature_card.dart';
 import 'package:app/app/features/onboarding/views/onboarding_step_layout.dart';
 import 'package:app/app/features/onboarding/views/sign_in_step_view.dart';
 import 'package:app/app/features/onboarding/views/welcome_step_view.dart';
+import 'package:app/app/features/settings/views/compact_crash_reporting_switch_view.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
@@ -55,12 +56,7 @@ class _CompactCrashReportingSwitchState
   bool _isEnabled = true;
 
   @override
-  Widget build(BuildContext context) => SwitchListTile(
-    contentPadding: EdgeInsetsDirectional.zero,
-    title: Text(
-      context.t.settings.crashReporting.send,
-      style: TextTheme.of(context).bodyLarge,
-    ),
+  Widget build(BuildContext context) => CompactCrashReportingSwitchView(
     value: _isEnabled,
     onChanged: (isEnabled) => setState(() => _isEnabled = isEnabled),
   );
