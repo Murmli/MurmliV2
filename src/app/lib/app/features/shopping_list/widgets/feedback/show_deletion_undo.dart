@@ -10,10 +10,12 @@ import '../../models/screen/cleanup_scope.dart';
 import '../../models/screen/shopping_list_screen_state.dart';
 import '../../models/writing/shopping_write_result.dart';
 import '../../providers/items/deletion_undo_queue_provider.dart';
+import '../../providers/items/longer_deletion_undo_provider.dart';
 import '../../providers/items/shopping_item_actions_provider.dart';
 import 'show_shopping_write_result.dart';
 
 const _undoDuration = Duration(seconds: 4);
+const _longerUndoDuration = Duration(seconds: 10);
 
 /// Deletes [item] and offers to undo it together with every deletion still in
 /// the queue. A failed deletion only reports its result.
@@ -56,7 +58,11 @@ Future<void> removeCheckedItemsWithUndo(
     items,
     delete: (actions) =>
         actions.deleteChecked([for (final item in items) item.id]),
-    message: (count) => translations.shoppingList.deletion.removed(n: count),
+    message: (count) => count == 1
+        ? translations.shoppingList.deletion.removedSingle(
+            name: items.single.name,
+          )
+        : translations.shoppingList.deletion.removed(n: count),
   );
 }
 
@@ -71,6 +77,12 @@ Future<ShoppingWriteResult> _deleteWithUndo(
 }) async {
   final actions = ref.read(shoppingItemActionsProvider);
   final queue = ref.read(deletionUndoQueueProvider.notifier);
+  final duration = ref.read(longerDeletionUndoProvider)
+      ? _longerUndoDuration
+      : _undoDuration;
+  final persistsForAssistiveTechnology = MediaQuery.accessibleNavigationOf(
+    messenger.context,
+  );
   final result = await delete(actions);
   if (result is! ShoppingWritten) {
     showShoppingWriteResult(messenger, translations, result);
@@ -80,9 +92,13 @@ Future<ShoppingWriteResult> _deleteWithUndo(
   messenger.hideCurrentSnackBar();
   final controller = messenger.showSnackBar(
     SnackBar(
-      duration: _undoDuration,
-      persist: false,
-      content: Text(message(queuedItems.length)),
+      duration: duration,
+      persist: persistsForAssistiveTechnology,
+      content: Text(
+        message(queuedItems.length),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
       action: SnackBarAction(
         label: translations.shoppingList.deletion.undo,
         onPressed: () => unawaited(

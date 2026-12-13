@@ -3,13 +3,13 @@ import 'dart:async';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../i18n/strings.g.dart';
-import '../../../ui_kit/components/dialogs/slide_to_confirm_dialog.dart';
-import '../../../ui_kit/components/lists/card_group.dart';
-import '../../../ui_kit/components/lists/list_entry.dart';
-import '../../../ui_kit/foundations/app_symbols.dart';
-import '../providers/account_actions_provider.dart';
-import 'settings_progress_indicator.dart';
+import '../../../../../i18n/strings.g.dart';
+import '../../../../ui_kit/components/dialogs/slide_to_confirm_dialog.dart';
+import '../../../../ui_kit/components/lists/card_group.dart';
+import '../../../../ui_kit/components/lists/list_entry.dart';
+import '../../../../ui_kit/foundations/app_symbols.dart';
+import '../../providers/account_actions_provider.dart';
+import '../settings_progress_indicator.dart';
 
 class AccountDeletionSection extends ConsumerWidget {
   const AccountDeletionSection({super.key});

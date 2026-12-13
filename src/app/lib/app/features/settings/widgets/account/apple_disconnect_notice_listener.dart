@@ -3,11 +3,11 @@ import 'dart:async';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../i18n/strings.g.dart';
-import '../../../core/router/app_router_provider.dart';
-import '../../../ui_kit/components/dialogs/message_dialog.dart';
-import '../../../ui_kit/foundations/app_symbols.dart';
-import '../providers/apple_disconnect_notice_provider.dart';
+import '../../../../../i18n/strings.g.dart';
+import '../../../../core/router/app_router_provider.dart';
+import '../../../../ui_kit/components/dialogs/message_dialog.dart';
+import '../../../../ui_kit/foundations/app_symbols.dart';
+import '../../providers/apple_disconnect_notice_provider.dart';
 
 class AppleDisconnectNoticeListener extends ConsumerWidget {
   const AppleDisconnectNoticeListener({required this.child, super.key});

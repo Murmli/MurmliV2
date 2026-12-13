@@ -4,16 +4,20 @@ import 'package:app/app/core/authentication/account.dart';
 import 'package:app/app/core/authentication/signed_in_account_provider.dart';
 import 'package:app/app/core/crash_reporting/crash_reporter_provider.dart';
 import 'package:app/app/core/flavor/flavor.dart';
+import 'package:app/app/core/haptics/haptics_enabled_provider.dart';
 import 'package:app/app/core/storage/preference_keys.dart';
 import 'package:app/app/features/onboarding/onboarding_page.dart';
 import 'package:app/app/features/settings/settings_page.dart';
-import 'package:app/app/features/settings/widgets/account_section.dart';
+import 'package:app/app/features/settings/widgets/account/account_section.dart';
 import 'package:app/app/features/settings/widgets/language_choice_sheet.dart';
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
+import 'package:app/app/features/shopping_list/providers/items/longer_deletion_undo_provider.dart';
+import 'package:app/app/features/shopping_list/providers/lists/shopping_list_opened_times_provider.dart';
 import 'package:app/app/features/shopping_list/providers/screen/checked_section_expanded_provider.dart';
 import 'package:app/app/features/shopping_list/providers/screen/collapsed_shopping_categories_provider.dart';
 import 'package:app/app/ui_kit/components/dialogs/slide_to_confirm.dart';
 import 'package:app/app/ui_kit/components/lists/selectable_list_row.dart';
+import 'package:app/app/ui_kit/foundations/app_haptics.dart';
 import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:dio/dio.dart';
@@ -27,6 +31,10 @@ import '../../../helpers/fakes/crash_reporter.dart';
 import '../../../helpers/fakes/secure_storage.dart';
 import '../../../helpers/preferences.dart';
 import '../../../helpers/pump/pump_app.dart';
+
+bool _switchValue(WidgetTester tester, String title) => tester
+    .widget<SwitchListTile>(find.widgetWithText(SwitchListTile, title))
+    .value;
 
 void main() {
   final germanTranslations = AppLocale.de.buildSync();
@@ -77,6 +85,55 @@ void main() {
         ),
       );
     });
+
+    testWidgets('shows the controls directly after the appearance', (
+      tester,
+    ) async {
+      await openSettings(tester);
+
+      final sectionTops = [
+        for (final section in [
+          translations.theme.section,
+          translations.controls.section,
+          translations.language.section,
+        ])
+          tester.getTopLeft(find.text(section).first).dy,
+      ];
+      expect(sectionTops, orderedEquals([...sectionTops]..sort()));
+    });
+
+    testWidgets(
+      'the controls start with vibration on and the longer undo time off',
+      (tester) async {
+        await openSettings(tester);
+
+        expect(_switchValue(tester, translations.controls.vibration), isTrue);
+        expect(_switchValue(tester, translations.controls.longerUndo), isFalse);
+      },
+    );
+
+    testWidgets(
+      'toggling vibration and the longer undo time stores both on the device',
+      (tester) async {
+        addTearDown(() => AppHaptics.enabled = true);
+        await openSettings(tester);
+
+        await tapRow(tester, translations.controls.vibration);
+        await tapRow(tester, translations.controls.longerUndo);
+
+        final storedPreferences = await reopenPreferences();
+        expect(
+          (
+            storedPreferences.getBool(PreferenceKeys.hapticsEnabled),
+            storedPreferences.getBool(PreferenceKeys.longerDeletionUndo),
+          ),
+          (false, true),
+        );
+        expect(AppHaptics.enabled, isFalse);
+        expect(_switchValue(tester, translations.controls.vibration), isFalse);
+        expect(_switchValue(tester, translations.controls.longerUndo), isTrue);
+      },
+    );
 
     testWidgets('selecting dark switches the app to the dark theme', (
       tester,
@@ -328,6 +385,9 @@ void main() {
         PreferenceKeys.shoppingListCheckedExpanded: true,
         PreferenceKeys.shoppingListCollapsedCategories: ['dairy'],
         PreferenceKeys.lastOpenedShoppingListId: 'list-id',
+        PreferenceKeys.shoppingListOpenedTimes: '{"list-id":1}',
+        PreferenceKeys.hapticsEnabled: false,
+        PreferenceKeys.longerDeletionUndo: true,
       };
 
       setUpAll(() async => englishTranslations = await AppLocale.en.build());
@@ -444,11 +504,17 @@ void main() {
           expect(container.read(collapsedShoppingCategoriesProvider), {
             MarketCategory.dairy,
           });
+          expect(container.read(shoppingListOpenedTimesProvider), isNotEmpty);
+          expect(container.read(longerDeletionUndoProvider), isTrue);
+          expect(container.read(hapticsEnabledProvider), isFalse);
 
           await confirmDeletion(tester);
 
           expect(container.read(checkedSectionExpandedProvider), isFalse);
           expect(container.read(collapsedShoppingCategoriesProvider), isEmpty);
+          expect(container.read(shoppingListOpenedTimesProvider), isEmpty);
+          expect(container.read(longerDeletionUndoProvider), isFalse);
+          expect(AppHaptics.enabled, isTrue);
           final deletion = requests.api.requests.single;
           expect(deletion.method, 'DELETE');
           expect(deletion.uri.path, '/v1/users/me');
