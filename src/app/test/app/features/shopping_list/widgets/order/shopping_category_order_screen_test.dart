@@ -99,7 +99,7 @@ void main() {
     ) async {
       final container = await openSortPage(tester, storedOrder: reversed);
 
-      await tester.tap(find.byTooltip('Verschiedenes nach unten'));
+      await tester.tap(find.byTooltip('„Verschiedenes“ nach unten'));
       await tester.pumpAndSettle();
 
       final expected = [reversed[1], reversed[0], ...reversed.skip(2)];

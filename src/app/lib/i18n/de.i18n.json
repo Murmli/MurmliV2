@@ -14,7 +14,7 @@
       },
       "calories": {
         "title": "Kalorien im Blick",
-        "subtitle": "Mit Barcode-Scan ohne Tokens"
+        "subtitle": "Mit kostenlosem Barcode-Scan"
       },
       "shopping": {
         "title": "Einkauf, der mitdenkt",
@@ -25,7 +25,9 @@
         "subtitle": "Zutaten landen auf der Liste"
       }
     },
-    "startTokens": "50 Start-Tokens geschenkt",
+    "startTokens": "50 Tokens für Murmli geschenkt",
+    "getStarted": "Los geht's",
+    "signInTitle": "Anmelden",
     "continueWithApple": "Mit Apple fortfahren",
     "continueWithGoogle": "Weiter mit Google",
     "emailSignIn": {
@@ -43,23 +45,28 @@
     "tabs": {
       "recipes": {
         "label": "Rezepte",
-        "title": "Rezepte"
+        "title": "Rezepte",
+        "teaser": "Deine Rezepte an einem Ort, die Zutaten landen auf der Liste."
       },
       "planner": {
         "label": "Planer",
-        "title": "Wochenplan"
+        "title": "Wochenplan",
+        "teaser": "Plane deine Woche, die Zutaten landen auf der Liste."
       },
       "chat": {
-        "label": "Murmli Chat",
-        "title": "Murmli"
+        "label": "Chat",
+        "title": "Murmli",
+        "teaser": "Sag Murmli per Text, Sprache oder Foto, was du brauchst."
       },
       "shoppingList": {
         "label": "Liste",
-        "title": "Einkaufsliste"
+        "title": "Einkaufsliste",
+        "backToTop": "Nach oben"
       },
       "calories": {
         "label": "Kalorien",
-        "title": "Kalorien"
+        "title": "Kalorien",
+        "teaser": "Behalte deine Kalorien im Blick, mit kostenlosem Barcode-Scan."
       }
     }
   },
@@ -77,6 +84,13 @@
       "light": "Hell",
       "dark": "Dunkel"
     },
+    "controls": {
+      "section": "Bedienung",
+      "vibration": "Vibration",
+      "vibrationDescription": "Kurzes Feedback beim Abhaken und Verschieben",
+      "longerUndo": "Mehr Zeit für „Rückgängig“",
+      "longerUndoDescription": "Meldung bleibt 10 Sekunden statt 4"
+    },
     "crashReporting": {
       "section": "Datenschutz",
       "send": "Fehlerberichte senden",
@@ -84,6 +98,11 @@
     },
     "account": {
       "section": "Konto",
+      "cardTitle": "Dein Konto",
+      "cardSubtitle": "Anzeigename folgt bald",
+      "changeName": "Name ändern",
+      "comingSoon": "Kommt bald",
+      "comingSoonHint": "kommt bald",
       "signOut": "Abmelden",
       "signOutOfflineDialog": {
         "title": "Server nicht erreichbar",
@@ -111,6 +130,15 @@
     },
     "about": {
       "section": "Über Murmli",
+      "feedback": "Feedback senden",
+      "feedbackDescription": "Ideen, Fehler, Lob",
+      "feedbackSubject": "Feedback zu Murmli (Version $version)",
+      "feedbackSubjectWithoutVersion": "Feedback zu Murmli",
+      "feedbackFailedDialog": {
+        "title": "Mail-App lässt sich nicht öffnen",
+        "message": "Schreib uns gern direkt an $address.",
+        "confirm": "Verstanden"
+      },
       "version": "Version",
       "versionUnavailable": "Nicht verfügbar",
       "licenses": "Lizenzen"
@@ -119,10 +147,11 @@
   "shoppingList": {
     "defaultName": "Einkaufsliste",
     "openItemCount(plural)": {
-      "zero": "Nichts offen",
       "one": "$n offen",
       "other": "$n offen"
     },
+    "listEmpty": "Leer",
+    "listAllDone": "Alles erledigt",
     "lists": {
       "noList": {
         "title": "Du hast gerade keine Einkaufsliste",
@@ -131,15 +160,12 @@
       },
       "title": "Deine Listen",
       "newList": "Neue Liste",
+      "limitReachedHint": "Höchstens ${max: decimalPattern} eigene Listen. Lösche eine, um eine neue anzulegen.",
+      "headerTitle": "Listen",
       "switchHint": "Liste wechseln",
-      "expand": "Vergrößern",
-      "collapse": "Verkleinern",
       "renameList": "„$name“ umbenennen",
       "opened": "geöffnet",
-      "unavailable": {
-        "title": "Die geöffnete Liste steht nicht mehr zur Verfügung.",
-        "message": "Betroffene Liste: „$name“"
-      },
+      "unavailable": "„$name“ gibt es nicht mehr.",
       "nameLabel": "Name der Liste",
       "createDialog": {
         "title": "Neue Liste",
@@ -155,21 +181,31 @@
     },
     "entry": {
       "hint": "Artikel hinzufügen",
+      "examples": [
+        "z. B. 2 Liter Milch",
+        "z. B. 500 g Hackfleisch",
+        "z. B. 6 Eier",
+        "z. B. 1 Bund Petersilie",
+        "z. B. 2 Pck. Butter",
+        "z. B. 1 kg Kartoffeln"
+      ],
       "label": "Neuer Artikel",
       "send": "Senden",
       "attach": "Foto oder Sprachnotiz anhängen",
       "processing": "„$text“ wird verarbeitet"
     },
     "empty": {
-      "title": "Keine offenen Artikel",
-      "hint": "Trag oben ein, was du brauchst, zum Beispiel „2 Liter Milch“."
+      "title": "Noch nichts auf der Liste",
+      "hint": "Trag oben ein, was du brauchst."
     },
     "allChecked": {
       "title": "Alles erledigt",
-      "hint": "Du hast alle Artikel abgehakt."
+      "hint": "Du hast alle Artikel abgehakt.",
+      "removeChecked": "Abgehakte entfernen"
     },
     "loading": {
       "title": "Deine Liste wird geladen …",
+      "offlineTitle": "Noch keine Verbindung",
       "offline": "Sobald du online bist, erscheint deine Liste."
     },
     "limits": {
@@ -184,17 +220,31 @@
     "checkItem": "$name abhaken",
     "uncheckItem": "$name wieder öffnen",
     "item": {
+      "check": "Abhaken",
+      "uncheck": "Wieder öffnen",
       "openMenu": "Aktionen anzeigen",
       "openDetails": "Alle Angaben bearbeiten",
       "delete": "Löschen",
       "edit": "Bearbeiten",
+      "changeCategory": "Kategorie ändern",
       "alternative": "Alternative finden",
       "showRecipe": "Rezept anzeigen",
       "comingSoon": "Bald",
       "comingSoonHint": "bald verfügbar"
     },
+    "deletion": {
+      "single": "„$name“ gelöscht",
+      "multiple": "$count Artikel gelöscht",
+      "removedSingle": "„$name“ entfernt",
+      "removed(plural)": {
+        "one": "$n Artikel entfernt",
+        "other": "$n Artikel entfernt"
+      },
+      "undo": "Rückgängig"
+    },
+    "categorySection": "$name · $count",
     "checkedSection": "Abgehakt · $count",
-    "checkedSectionClear": "Leeren",
+    "offline": "Offline · wird später gesendet",
     "decimalSeparator": ",",
     "categories": {
       "vegetables": "Gemüse",
@@ -268,8 +318,9 @@
     },
     "menu": {
       "tooltip": "Optionen der Liste",
-      "sectionCleanup": "Aufräumen",
+      "sectionRemove": "Entfernen",
       "sectionList": "Liste",
+      "sectionApp": "App",
       "sectionDevelopment": "Entwicklung",
       "deleteChecked": "Abgehakte entfernen",
       "deleteAll": "Liste leeren",
@@ -283,22 +334,6 @@
         "other": "$n Artikel"
       },
       "and": "und",
-      "deleteCheckedDialog": {
-        "title(plural)": {
-          "one": "$n abgehakten Artikel entfernen?",
-          "other": "$n abgehakte Artikel entfernen?"
-        },
-        "namedMessage(plural)": {
-          "one": "$names wird entfernt. Das lässt sich nicht rückgängig machen.",
-          "other": "$names werden entfernt. Das lässt sich nicht rückgängig machen."
-        },
-        "countMessage": "$n abgehakte Artikel werden entfernt. Das lässt sich nicht rückgängig machen.",
-        "confirm(plural)": {
-          "one": "$n Artikel entfernen",
-          "other": "$n Artikel entfernen"
-        },
-        "cancel": "Abbrechen"
-      },
       "deleteAllDialog": {
         "title": "Liste leeren?",
         "namedMessage(plural)": {
@@ -330,16 +365,19 @@
       "unit": "Einheit",
       "category": "Kategorie",
       "moreUnits": "Mehr",
-      "hint": "Menge und Einheit dürfen leer bleiben.",
+      "quantityPlaceholder": "optional",
+      "decreaseQuantity": "Menge verringern",
+      "increaseQuantity": "Menge erhöhen",
       "invalidQuantity": "Menge ungültig. Erlaubt ist eine Zahl über 0 bis ${max: decimalPattern} mit höchstens drei Nachkommastellen.",
+      "zeroQuantity": "Die Menge muss größer als 0 sein.",
       "save": "Speichern",
-      "cancel": "Abbrechen",
+      "delete": "Artikel löschen",
       "categorySheetTitle": "Kategorie wählen"
     },
     "categoryOrder": {
       "intro": "Reihenfolge wie dein Laufweg im Markt.",
-      "moveUp": "$name nach oben",
-      "moveDown": "$name nach unten",
+      "moveUp": "„$name“ nach oben",
+      "moveDown": "„$name“ nach unten",
       "restoreDefault": "Standard wiederherstellen",
       "position": "$name, $index von $count",
       "resetDialog": {
@@ -373,6 +411,8 @@
   "apiError": {
     "title": "Da ist etwas schiefgelaufen",
     "message": "Murmli konnte die Anfrage nicht ausführen. Wenn du dich an den Support wendest, nenne bitte diesen Support-Code:",
-    "close": "Schließen"
+    "close": "Schließen",
+    "copy": "Kopieren",
+    "copied": "Kopiert"
   }
 }

@@ -31,6 +31,12 @@ const _kitPackages = {'flutter', 'material_ui', 'flutter_svg', 'flutter_hooks'};
 
 const importRules = [
   _ImportRule(
+    name: 'symbols',
+    filePattern: r'^lib/app/ui_kit/foundations/app_symbols\.dart$',
+    allowedPackages: {..._kitPackages, 'material_symbols_icons'},
+    allowedTargets: [r'^lib/app/ui_kit/'],
+  ),
+  _ImportRule(
     name: 'ui kit',
     filePattern: r'^lib/app/ui_kit/',
     allowedPackages: _kitPackages,
@@ -225,6 +231,10 @@ import 'app_colors.dart'
     'package:auto_route/auto_route.dart',
     path: _componentsFile,
   ),
+  _Example.importing(
+    'package:material_symbols_icons/symbols.dart',
+    path: _componentsFile,
+  ),
 ];
 
 final _allowedExamples = [
@@ -239,6 +249,10 @@ final _allowedExamples = [
   _Example.importing('../foundations/app_colors.dart', path: _componentsFile),
   _Example.importing(
     'package:app/app/ui_kit/components/../foundations/app_spacing.dart',
+  ),
+  _Example.importing(
+    'package:material_symbols_icons/symbols.dart',
+    path: 'lib/app/ui_kit/foundations/app_symbols.dart',
   ),
 ];
 
@@ -273,6 +287,10 @@ final _viewForbiddenExamples = [
     path: _viewFile,
   ),
   _Example.importing('package:dio/dio.dart', path: _viewFile),
+  _Example.importing(
+    'package:material_symbols_icons/symbols.dart',
+    path: _viewFile,
+  ),
 ];
 
 final _viewAllowedExamples = [

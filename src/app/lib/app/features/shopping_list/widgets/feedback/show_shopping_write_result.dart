@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../i18n/strings.g.dart';
+import '../../../../ui_kit/foundations/app_haptics.dart';
 import '../../models/writing/shopping_write_result.dart';
 import '../../views/feedback/shopping_write_message.dart';
 
@@ -13,6 +16,7 @@ void showShoppingWriteResult(
   if (message == null) {
     return;
   }
+  unawaited(AppHaptics.error());
   messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(message)));

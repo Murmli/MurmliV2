@@ -3,9 +3,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../i18n/strings.g.dart';
 import '../../../../ui_kit/components/lists/list_entry.dart';
 import '../../../../ui_kit/components/sheets/bottom_sheet_frame.dart';
+import '../../../../ui_kit/components/text_badge.dart';
 import '../../../../ui_kit/components/tiles/category_tile.dart';
 import '../../../../ui_kit/foundations/app_colors.dart';
 import '../../../../ui_kit/foundations/app_spacing.dart';
+import '../../../../ui_kit/foundations/app_symbols.dart';
 import '../../../../ui_kit/foundations/app_typography.dart';
 import '../../models/items/shopping_item.dart';
 import '../categories/market_category_appearance.dart';
@@ -16,18 +18,23 @@ class ShoppingItemMenuView extends StatelessWidget {
   const ShoppingItemMenuView({
     required this.item,
     required this.onEdit,
+    required this.onChangeCategory,
     required this.onDelete,
     super.key,
   });
 
   final ShoppingItem item;
   final VoidCallback onEdit;
+  final VoidCallback onChangeCategory;
   final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
     final itemTranslations = context.t.shoppingList.item;
     final recipeLink = item.recipeLink;
+    final comingSoonBadge = ExcludeSemantics(
+      child: TextBadge(label: itemTranslations.comingSoon),
+    );
     return BottomSheetFrame(
       header: _Header(item: item),
       child: Column(
@@ -36,33 +43,38 @@ class ShoppingItemMenuView extends StatelessWidget {
           const Divider(),
           ListEntry(
             variant: ListEntryVariant.menu,
-            icon: Icons.edit_outlined,
+            icon: Symbols.edit_rounded,
             title: itemTranslations.edit,
             onTap: onEdit,
           ),
           ListEntry(
             variant: ListEntryVariant.menu,
-            icon: Icons.swap_horiz,
+            icon: Symbols.category_rounded,
+            title: itemTranslations.changeCategory,
+            onTap: onChangeCategory,
+          ),
+          ListEntry(
+            variant: ListEntryVariant.menu,
+            icon: Symbols.swap_horiz_rounded,
             title: itemTranslations.alternative,
             isEnabled: false,
-            trailing: const _ComingSoonBadge(),
+            trailing: comingSoonBadge,
             semanticsValue: itemTranslations.comingSoonHint,
           ),
           if (recipeLink != null)
             ListEntry(
               variant: ListEntryVariant.menu,
-              icon: Icons.menu_book_outlined,
+              icon: Symbols.menu_book_rounded,
               title: itemTranslations.showRecipe,
               subtitle: recipeLink.recipeName,
               isEnabled: false,
-              trailing: const _ComingSoonBadge(),
+              trailing: comingSoonBadge,
               semanticsValue: itemTranslations.comingSoonHint,
             ),
           ListEntry(
             variant: ListEntryVariant.menu,
-            icon: Icons.delete_outline,
+            icon: Symbols.delete_rounded,
             title: itemTranslations.delete,
-            isDestructive: true,
             onTap: onDelete,
           ),
         ],
@@ -117,36 +129,6 @@ class _Header extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-class _ComingSoonBadge extends StatelessWidget {
-  const _ComingSoonBadge();
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    return ExcludeSemantics(
-      child: DecoratedBox(
-        decoration: ShapeDecoration(
-          color: colors.surfaceSecondary,
-          shape: const StadiumBorder(),
-        ),
-        child: Padding(
-          padding: const EdgeInsetsDirectional.symmetric(
-            horizontal: AppSpacing.space8,
-            vertical: AppSpacing.space4,
-          ),
-          child: Text(
-            context.t.shoppingList.item.comingSoon,
-            style: AppTypography.smallLabel.copyWith(
-              fontWeight: FontWeight.w700,
-              color: colors.inkSecondary,
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

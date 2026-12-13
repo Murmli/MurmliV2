@@ -2,12 +2,14 @@ import 'package:app/app/features/shopping_list/models/categories/market_category
 import 'package:app/app/features/shopping_list/models/items/recipe_link.dart';
 import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
 import 'package:app/app/features/shopping_list/views/items/shopping_item_row.dart';
-import 'package:app/app/ui_kit/components/tiles/category_tile.dart';
+import 'package:app/app/ui_kit/components/tiles/check_circle.dart';
+import 'package:app/app/ui_kit/foundations/app_haptics.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../helpers/haptics.dart';
 import '../../../../../helpers/pump/pump_view.dart';
 
 ShoppingItem _item({
@@ -49,21 +51,28 @@ Future<_Calls> _pumpRow(
   WidgetTester tester,
   ShoppingItem item, {
   TextDirection textDirection = TextDirection.ltr,
+  double textScale = 1,
 }) async {
   final calls = _Calls();
   await pumpView(
     tester,
-    ListView(
-      children: [
-        ShoppingItemRow(
-          item: item,
-          showDivider: false,
-          onToggleChecked: () => calls.toggled++,
-          onOpenMenu: () => calls.menuOpened++,
-          onEdit: () => calls.edited++,
-          onDelete: calls.delete,
+    Builder(
+      builder: (context) => MediaQuery(
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: TextScaler.linear(textScale)),
+        child: ListView(
+          children: [
+            ShoppingItemRow(
+              item: item,
+              showDivider: false,
+              onToggleChecked: () => calls.toggled++,
+              onOpenMenu: () => calls.menuOpened++,
+              onEdit: () => calls.edited++,
+              onDelete: calls.delete,
+            ),
+          ],
         ),
-      ],
+      ),
     ),
     textDirection: textDirection,
   );
@@ -78,10 +87,10 @@ void main() {
   tearDown(() => LocaleSettings.setLocaleSync(AppLocale.de));
 
   group('ShoppingItemRow gestures', () {
-    testWidgets('a tap on the tile only toggles', (tester) async {
+    testWidgets('a tap on the check circle only toggles', (tester) async {
       final calls = await _pumpRow(tester, _item());
 
-      await tester.tap(find.byType(CategoryTile));
+      await tester.tap(find.byType(CheckCircle));
 
       expect(
         (calls.toggled, calls.menuOpened, calls.edited, calls.deleted),
@@ -111,6 +120,29 @@ void main() {
       );
     });
 
+    testWidgets('a long press plays the threshold haptic instead of the '
+        'system vibration', (tester) async {
+      final haptics = recordHaptics(tester);
+      await _pumpRow(tester, _item());
+
+      await tester.longPress(find.text('Milch'));
+
+      expect(haptics, ['HapticFeedbackType.mediumImpact']);
+    });
+
+    testWidgets('a long press with haptics switched off edits without any '
+        'vibration', (tester) async {
+      AppHaptics.enabled = false;
+      addTearDown(() => AppHaptics.enabled = true);
+      final haptics = recordHaptics(tester);
+      final calls = await _pumpRow(tester, _item());
+
+      await tester.longPress(find.text('Milch'));
+
+      expect(calls.edited, 1);
+      expect(haptics, isEmpty);
+    });
+
     testWidgets('the check target reaches the top and bottom edge of a row '
         'with a recipe line', (tester) async {
       final calls = await _pumpRow(tester, _item(recipeLink: _recipeLink));
@@ -136,6 +168,57 @@ void main() {
       expect((calls.toggled, calls.menuOpened), (1, 0));
     });
 
+    testWidgets('a tap on the quantity only toggles', (tester) async {
+      final calls = await _pumpRow(
+        tester,
+        _item(quantity: 1.5, unitKey: 'liter'),
+      );
+
+      await tester.tap(find.text('1,5 l'));
+
+      expect(
+        (calls.toggled, calls.menuOpened, calls.edited, calls.deleted),
+        (1, 0, 0, 0),
+      );
+    });
+
+    testWidgets('a long press on the quantity only edits', (tester) async {
+      final calls = await _pumpRow(
+        tester,
+        _item(quantity: 1.5, unitKey: 'liter'),
+      );
+
+      await tester.longPress(find.text('1,5 l'));
+
+      expect(
+        (calls.toggled, calls.menuOpened, calls.edited, calls.deleted),
+        (0, 0, 1, 0),
+      );
+    });
+
+    testWidgets('without a quantity a tap near the line end still toggles', (
+      tester,
+    ) async {
+      final calls = await _pumpRow(tester, _item());
+      final rect = tester.getRect(find.byType(ShoppingItemRow));
+
+      await tester.tapAt(Offset(rect.right - 24, rect.center.dy));
+
+      expect((calls.toggled, calls.menuOpened), (1, 0));
+    });
+
+    testWidgets('a swipe toward the line end toggles and keeps the row', (
+      tester,
+    ) async {
+      final calls = await _pumpRow(tester, _item());
+
+      await tester.drag(find.text('Milch'), const Offset(400, 0));
+      await tester.pumpAndSettle();
+
+      expect((calls.toggled, calls.deleted), (1, 0));
+      expect(find.text('Milch'), findsOneWidget);
+    });
+
     testWidgets('a swipe toward the line start deletes', (tester) async {
       final calls = await _pumpRow(tester, _item());
 
@@ -147,7 +230,9 @@ void main() {
   });
 
   group('ShoppingItemRow semantics', () {
-    testWidgets('the tile is a button that names the action', (tester) async {
+    testWidgets('the check circle is a button that names the action', (
+      tester,
+    ) async {
       final handle = tester.ensureSemantics();
       final calls = await _pumpRow(tester, _item());
 
@@ -159,7 +244,7 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('the tile of a checked item offers to reopen it', (
+    testWidgets('the check circle of a checked item offers to reopen it', (
       tester,
     ) async {
       final handle = tester.ensureSemantics();
@@ -185,6 +270,10 @@ void main() {
         tester.getSemantics(find.text('Milch')),
         isSemantics(isButton: true, label: 'Milch\n1,5 l'),
       );
+      expect(
+        tester.getSemantics(find.text('1,5 l')),
+        isSemantics(label: 'Milch\n1,5 l'),
+      );
       tester.semantics.customAction(menuNode, deleteAction);
       expect(calls.deleted, 1);
 
@@ -192,6 +281,35 @@ void main() {
       await tester.pumpAndSettle();
       expect(calls.deleted, 2);
       handle.dispose();
+    });
+  });
+
+  group('ShoppingItemRow large text', () {
+    final item = _item(quantity: 2, unitKey: 'liter');
+
+    testWidgets('at twice the text size the quantity stands below the name '
+        'and a tap on it only toggles', (tester) async {
+      final calls = await _pumpRow(tester, item, textScale: 2);
+
+      final name = tester.getRect(find.text('Milch'));
+      final quantity = tester.getRect(find.text('2 l'));
+      expect(quantity.top, greaterThanOrEqualTo(name.bottom));
+      expect(quantity.left, name.left);
+
+      await tester.tap(find.text('2 l'));
+
+      expect((calls.toggled, calls.menuOpened), (1, 0));
+    });
+
+    testWidgets('at the normal text size the quantity stands beside the name', (
+      tester,
+    ) async {
+      await _pumpRow(tester, item);
+
+      final name = tester.getRect(find.text('Milch'));
+      final quantity = tester.getRect(find.text('2 l'));
+      expect(quantity.left, greaterThan(name.right));
+      expect(quantity.center.dy, closeTo(name.center.dy, 1));
     });
   });
 
@@ -250,20 +368,30 @@ void main() {
       expect(find.byType(Text), findsOneWidget);
     });
 
-    testWidgets('a long name stays on one line and the quantity stays at the '
-        'line end', (tester) async {
+    testWidgets('a long name wraps to at most two lines, grows the row and '
+        'keeps check circle and quantity centered at the line ends', (
+      tester,
+    ) async {
       await _pumpRow(
         tester,
         _item(
-          name: 'Haferflocken kernig aus ökologischem Anbau ' * 4,
+          name: 'Haferflocken kernig aus ökologischem Anbau ' * 12,
           quantity: 2,
         ),
       );
 
-      final name = tester.widget<Text>(find.textContaining('Haferflocken'));
+      final nameFinder = find.textContaining('Haferflocken');
       final rect = tester.getRect(find.byType(ShoppingItemRow));
-      expect(name.maxLines, 1);
-      expect(name.overflow, TextOverflow.ellipsis);
+      final nameHeight = tester.getSize(nameFinder).height;
+      final lineHeight = tester.getSize(find.text('2')).height;
+      expect(nameHeight, greaterThan(lineHeight * 1.5));
+      expect(nameHeight, lessThan(lineHeight * 2.5));
+      expect(rect.height, greaterThan(kMinInteractiveDimension));
+      expect(
+        tester.getCenter(find.byType(CheckCircle)).dy,
+        closeTo(rect.center.dy, 0.5),
+      );
+      expect(tester.getCenter(find.text('2')).dy, closeTo(rect.center.dy, 0.5));
       expect(
         tester.getRect(find.text('2')).right,
         lessThanOrEqualTo(rect.right),

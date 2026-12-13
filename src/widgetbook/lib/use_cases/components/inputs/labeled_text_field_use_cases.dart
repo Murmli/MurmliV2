@@ -10,15 +10,12 @@ import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 class _FieldDemo extends StatefulWidget {
   const _FieldDemo({
     required this.label,
-    required this.shape,
     required this.initialText,
     this.maxLength,
     this.hasError = false,
-    super.key,
   });
 
   final String label;
-  final LabeledTextFieldShape shape;
   final String initialText;
   final int? maxLength;
   final bool hasError;
@@ -51,7 +48,6 @@ class _FieldDemoState extends State<_FieldDemo> {
             LabeledTextField(
               label: widget.label,
               controller: _controller,
-              shape: widget.shape,
               maxLength: widget.maxLength,
               hasError: widget.hasError,
             ),
@@ -70,44 +66,24 @@ class _FieldDemoState extends State<_FieldDemo> {
 
 Widget _demo(
   BuildContext context, {
-  required LabeledTextFieldShape shape,
   required String initialLabel,
   String initialText = '',
   int? maxLength,
   bool hasError = false,
-}) {
-  final text = context.knobs.string(label: 'Text', initialValue: initialText);
-  return _FieldDemo(
-    key: ValueKey((text, shape)),
-    label: context.knobs.string(label: 'Label', initialValue: initialLabel),
-    shape: shape,
-    initialText: text,
-    maxLength: maxLength,
-    hasError: context.knobs.boolean(label: 'Has error', initialValue: hasError),
-  );
-}
-
-@widgetbook.UseCase(
-  name: 'Pill',
-  type: LabeledTextField,
-  path: '[Components]/Inputs',
-)
-Widget pillLabeledTextField(BuildContext context) => _demo(
-  context,
-  shape: LabeledTextFieldShape.pill,
-  initialLabel: context.t.shoppingList.lists.nameLabel,
+}) => _FieldDemo(
+  initialText: context.knobs.string(label: 'Text', initialValue: initialText),
+  label: context.knobs.string(label: 'Label', initialValue: initialLabel),
+  maxLength: maxLength,
+  hasError: context.knobs.boolean(label: 'Has error', initialValue: hasError),
 );
 
 @widgetbook.UseCase(
-  name: 'Rounded',
+  name: 'Default',
   type: LabeledTextField,
   path: '[Components]/Inputs',
 )
-Widget roundedLabeledTextField(BuildContext context) => _demo(
-  context,
-  shape: LabeledTextFieldShape.rounded,
-  initialLabel: context.t.shoppingList.editor.name,
-);
+Widget defaultLabeledTextField(BuildContext context) =>
+    _demo(context, initialLabel: context.t.shoppingList.editor.name);
 
 @widgetbook.UseCase(
   name: 'Error',
@@ -116,7 +92,6 @@ Widget roundedLabeledTextField(BuildContext context) => _demo(
 )
 Widget errorLabeledTextField(BuildContext context) => _demo(
   context,
-  shape: LabeledTextFieldShape.rounded,
   initialLabel: context.t.shoppingList.editor.quantity,
   initialText: '0',
   hasError: true,
@@ -129,7 +104,6 @@ Widget errorLabeledTextField(BuildContext context) => _demo(
 )
 Widget maxLengthLabeledTextField(BuildContext context) => _demo(
   context,
-  shape: LabeledTextFieldShape.rounded,
   initialLabel: context.t.shoppingList.lists.nameLabel,
   maxLength: context.knobs.int.input(label: 'Max length', initialValue: 100),
 );

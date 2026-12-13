@@ -7,12 +7,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../i18n/strings.g.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/router/app_router_provider.dart';
+import '../../../../ui_kit/components/navigation/subpage_header.dart';
 import '../../../../ui_kit/foundations/app_colors.dart';
 import '../../models/writing/shopping_write_result.dart';
 import '../../providers/categories/shopping_category_order_actions_provider.dart';
 import '../../providers/categories/shopping_category_order_provider.dart';
 import '../../providers/lists/opened_shopping_list_provider.dart';
-import '../../views/order/shopping_category_order_header.dart';
 import '../../views/order/shopping_category_order_view.dart';
 import '../feedback/show_shopping_write_result.dart';
 
@@ -37,7 +37,11 @@ class ShoppingCategoryOrderScreen extends ConsumerWidget {
         backgroundColor: context.colors.background,
         body: Column(
           children: [
-            ShoppingCategoryOrderHeader(onBack: leave),
+            SubpageHeader(
+              title: context.t.shoppingList.menu.sortCategories,
+              backTooltip: MaterialLocalizations.of(context).backButtonTooltip,
+              onBack: leave,
+            ),
             Expanded(
               child: orderState.isLoading
                   ? const Center(child: CircularProgressIndicator())

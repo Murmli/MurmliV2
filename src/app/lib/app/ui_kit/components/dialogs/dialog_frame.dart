@@ -4,7 +4,7 @@ import '../../foundations/app_colors.dart';
 import '../../foundations/app_spacing.dart';
 import '../../foundations/app_typography.dart';
 import '../../foundations/themes/buttons/compact_filled_button_theme.dart';
-import '../../foundations/themes/buttons/compact_outlined_button_theme.dart';
+import '../../foundations/themes/buttons/compact_text_button_theme.dart';
 import '../icon_tile.dart';
 
 enum DialogTone { brand, destructive }
@@ -94,8 +94,8 @@ class DialogFrame extends StatelessWidget {
                     children: [
                       primaryAction,
                       if (cancelLabel != null)
-                        OutlinedButton(
-                          style: buildCompactOutlinedButtonTheme(context).style,
+                        TextButton(
+                          style: buildCompactTextButtonTheme(context).style,
                           onPressed: onCancel,
                           child: Text(cancelLabel),
                         ),

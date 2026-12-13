@@ -31,30 +31,68 @@ ShoppingListScreenOpened stateOf({
   groups: groups,
   checkedItems: checkedItems,
   checkedExpanded: false,
+  collapsedCategories: const {},
   openItemCount: groups.fold(0, (sum, group) => sum + group.items.length),
   checkedItemCount: checkedItems.length,
 );
 
 void main() {
-  group('buildCleanupPreview', () {
-    test('checkedOnly takes the checked section in its order', () {
-      final preview = buildCleanupPreview(
-        stateOf(
-          checkedItems: [
-            itemOf('c2', MarketCategory.dairy),
-            itemOf('c1', MarketCategory.bakery),
-          ],
-        ),
-        CleanupScope.checkedOnly,
-      );
+  List<String> checkedIdsOf(ShoppingListScreenOpened state) => [
+    for (final item in cleanupItemsOf(state, CleanupScope.checkedOnly)) item.id,
+  ];
 
-      expect(preview?.listId, 'a');
-      expect(preview?.itemIds, ['c2', 'c1']);
-      expect(preview?.names, ['name c2', 'name c1']);
-      expect(preview?.count, 2);
+  group('cleanupItemsOf checkedOnly', () {
+    test('takes the checked section in its order', () {
+      expect(
+        checkedIdsOf(
+          stateOf(
+            checkedItems: [
+              itemOf('c2', MarketCategory.dairy),
+              itemOf('c1', MarketCategory.bakery),
+            ],
+          ),
+        ),
+        ['c2', 'c1'],
+      );
     });
 
-    test('all takes the open items by category, then the checked section', () {
+    test('takes checked items still held in their group first', () {
+      final itemIds = checkedIdsOf(
+        stateOf(
+          groups: [
+            ShoppingCategoryGroup(
+              category: MarketCategory.dairy,
+              items: [
+                itemOf('d1', MarketCategory.dairy),
+                itemOf('d2', MarketCategory.dairy).copyWith(checked: true),
+              ],
+            ),
+          ],
+          checkedItems: [itemOf('c1', MarketCategory.bakery)],
+        ),
+      );
+
+      expect(itemIds, ['d2', 'c1']);
+    });
+
+    test('is empty without checked items', () {
+      final itemIds = checkedIdsOf(
+        stateOf(
+          groups: [
+            ShoppingCategoryGroup(
+              category: MarketCategory.dairy,
+              items: [itemOf('d1', MarketCategory.dairy)],
+            ),
+          ],
+        ),
+      );
+
+      expect(itemIds, isEmpty);
+    });
+  });
+
+  group('buildCleanupPreview', () {
+    test('takes the open items by category, then the checked section', () {
       final preview = buildCleanupPreview(
         stateOf(
           groups: [
@@ -69,14 +107,14 @@ void main() {
           ],
           checkedItems: [itemOf('c1', MarketCategory.vegetables)],
         ),
-        CleanupScope.all,
       );
 
+      expect(preview?.listId, 'a');
       expect(preview?.itemIds, ['b1', 'd1', 'c1']);
       expect(preview?.names, ['name b1', 'name d1', 'name c1']);
     });
 
-    test('all with more than three items names none of them', () {
+    test('with more than three items names none of them', () {
       final preview = buildCleanupPreview(
         stateOf(
           groups: [
@@ -89,14 +127,13 @@ void main() {
             ),
           ],
         ),
-        CleanupScope.all,
       );
 
       expect(preview?.count, 4);
       expect(preview?.names, isEmpty);
     });
 
-    test('all with exactly three items names all of them', () {
+    test('with exactly three items names all of them', () {
       final preview = buildCleanupPreview(
         stateOf(
           checkedItems: [
@@ -104,30 +141,13 @@ void main() {
               itemOf(id, MarketCategory.nuts),
           ],
         ),
-        CleanupScope.all,
       );
 
       expect(preview?.names, ['name c1', 'name c2', 'name c3']);
     });
 
-    test('checkedOnly without checked items returns null', () {
-      final preview = buildCleanupPreview(
-        stateOf(
-          groups: [
-            ShoppingCategoryGroup(
-              category: MarketCategory.dairy,
-              items: [itemOf('d1', MarketCategory.dairy)],
-            ),
-          ],
-        ),
-        CleanupScope.checkedOnly,
-      );
-
-      expect(preview, isNull);
-    });
-
-    test('all on a list without items returns null', () {
-      expect(buildCleanupPreview(stateOf(), CleanupScope.all), isNull);
+    test('on a list without items returns null', () {
+      expect(buildCleanupPreview(stateOf()), isNull);
     });
   });
 }

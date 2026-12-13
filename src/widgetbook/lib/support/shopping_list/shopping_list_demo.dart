@@ -6,11 +6,11 @@ import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
 import 'package:app/app/features/shopping_list/models/lists/shopping_list_summary.dart';
 import 'package:app/app/features/shopping_list/models/screen/shopping_list_projection.dart';
 import 'package:app/app/features/shopping_list/models/screen/shopping_list_screen_state.dart';
-import 'package:app/app/features/shopping_list/views/lists/open_item_count_label.dart';
 import 'package:app/app/features/shopping_list/views/lists/shopping_list_name.dart';
 import 'package:app/app/features/shopping_list/views/screen/shopping_list_screen_view.dart';
 import 'package:app/app/ui_kit/components/navigation/screen_header.dart';
 import 'package:app/app/ui_kit/components/round_icon_button.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -24,23 +24,23 @@ Widget sampleShoppingListHeader(
   ShoppingListScreenState state,
 ) {
   final translations = context.t;
-  final (title, subtitle) = switch (state) {
-    ShoppingListScreenOpened(:final name, :final openItemCount) => (
-      shoppingListDisplayName(translations, name),
-      openItemCountLabel(translations, openItemCount),
+  final title = switch (state) {
+    ShoppingListScreenOpened(:final name) => shoppingListDisplayName(
+      translations,
+      name,
     ),
-    _ => (translations.home.tabs.shoppingList.title, null),
+    ShoppingListScreenNoList() => translations.shoppingList.lists.headerTitle,
+    _ => translations.home.tabs.shoppingList.title,
   };
   final canOpenSwitcher = state is! ShoppingListScreenLoading;
   return ScreenHeader(
     title: title,
-    subtitle: subtitle,
     onTitleTap: canOpenSwitcher ? () {} : null,
     titleTapHint: canOpenSwitcher
         ? translations.shoppingList.lists.switchHint
         : null,
     trailing: RoundIconButton(
-      icon: Icons.more_horiz,
+      icon: Symbols.more_horiz_rounded,
       tooltip: translations.shoppingList.menu.tooltip,
       onPressed: () {},
     ),
@@ -66,8 +66,10 @@ class _ShoppingListDemoState extends State<ShoppingListDemo> {
 
   late var _items = widget.initialItems;
   late var _checkedExpanded = widget.initialCheckedExpanded;
+  var _collapsedCategories = <MarketCategory>{};
   var _pendingEntries = <PendingShoppingEntry>[];
   var _counter = 0;
+  var _addedCount = 0;
 
   DateTime _nextChangeTime() => _firstChange.add(Duration(minutes: ++_counter));
 
@@ -120,6 +122,7 @@ class _ShoppingListDemoState extends State<ShoppingListDemo> {
             for (final pending in _pendingEntries)
               if (pending.id != entry.id) pending,
           ];
+          _addedCount++;
           _items = [
             ..._items,
             ShoppingItem(
@@ -150,6 +153,7 @@ class _ShoppingListDemoState extends State<ShoppingListDemo> {
           id: _listId,
           name: 'Wocheneinkauf',
           openItemCount: _items.where((item) => !item.checked).length,
+          itemCount: _items.length,
           isOwned: true,
         ),
       ],
@@ -157,11 +161,15 @@ class _ShoppingListDemoState extends State<ShoppingListDemo> {
       items: _items,
       categoryOrder: MarketCategory.values,
       checkedExpanded: _checkedExpanded,
+      collapsedCategories: _collapsedCategories,
+      heldItemIds: const {},
     );
+    final examples = context.t.shoppingList.entry.examples;
     return ShoppingListScreenView(
       state: state,
       header: sampleShoppingListHeader(context, state),
       pendingEntries: _pendingEntries,
+      entryPlaceholder: examples[_addedCount % examples.length],
       isOffline: false,
       onCreateList: () {},
       onSubmitEntry: _submitEntry,
@@ -169,9 +177,15 @@ class _ShoppingListDemoState extends State<ShoppingListDemo> {
       onOpenMenu: (_) {},
       onEdit: (_) {},
       onDelete: _delete,
+      onToggleCategory: (category) => setState(
+        () => _collapsedCategories = _collapsedCategories.contains(category)
+            ? _collapsedCategories.difference({category})
+            : {..._collapsedCategories, category},
+      ),
       onToggleCheckedSection: () =>
           setState(() => _checkedExpanded = !_checkedExpanded),
       onClearChecked: () {},
+      onRefresh: () => Future<void>.delayed(const Duration(seconds: 1)),
     );
   }
 }

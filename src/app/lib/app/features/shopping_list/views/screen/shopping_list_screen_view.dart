@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../models/categories/market_category.dart';
 import '../../models/items/pending_shopping_entry.dart';
 import '../../models/items/shopping_item.dart';
 import '../../models/screen/shopping_list_screen_state.dart';
@@ -12,6 +13,7 @@ class ShoppingListScreenView extends StatelessWidget {
     required this.state,
     required this.header,
     required this.pendingEntries,
+    required this.entryPlaceholder,
     required this.isOffline,
     required this.onCreateList,
     required this.onSubmitEntry,
@@ -19,8 +21,11 @@ class ShoppingListScreenView extends StatelessWidget {
     required this.onOpenMenu,
     required this.onEdit,
     required this.onDelete,
+    required this.onToggleCategory,
     required this.onToggleCheckedSection,
     required this.onClearChecked,
+    required this.onRefresh,
+    this.scrollController,
     super.key,
   });
 
@@ -30,6 +35,7 @@ class ShoppingListScreenView extends StatelessWidget {
   /// first sliver of the list and scrolls away with it.
   final Widget header;
   final List<PendingShoppingEntry> pendingEntries;
+  final String entryPlaceholder;
   final bool isOffline;
   final VoidCallback onCreateList;
   final ValueChanged<String> onSubmitEntry;
@@ -37,8 +43,11 @@ class ShoppingListScreenView extends StatelessWidget {
   final ValueChanged<ShoppingItem> onOpenMenu;
   final ValueChanged<ShoppingItem> onEdit;
   final Future<bool> Function(ShoppingItem item) onDelete;
+  final ValueChanged<MarketCategory> onToggleCategory;
   final VoidCallback onToggleCheckedSection;
   final VoidCallback onClearChecked;
+  final RefreshCallback onRefresh;
+  final ScrollController? scrollController;
 
   @override
   Widget build(BuildContext context) => switch (state) {
@@ -54,13 +63,17 @@ class ShoppingListScreenView extends StatelessWidget {
       header: header,
       state: opened,
       pendingEntries: pendingEntries,
+      entryPlaceholder: entryPlaceholder,
       onSubmitEntry: onSubmitEntry,
       onToggleChecked: onToggleChecked,
       onOpenMenu: onOpenMenu,
       onEdit: onEdit,
       onDelete: onDelete,
+      onToggleCategory: onToggleCategory,
       onToggleCheckedSection: onToggleCheckedSection,
       onClearChecked: onClearChecked,
+      onRefresh: onRefresh,
+      scrollController: scrollController,
     ),
   };
 }

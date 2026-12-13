@@ -1,6 +1,6 @@
 import 'package:app/app/ui_kit/components/dialogs/confirmation_dialog.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/pump/pump_dialog_host.dart';
 
@@ -9,7 +9,7 @@ void main() {
     testWidgets('confirming returns true', (tester) async {
       final result = showConfirmationDialog(
         await pumpDialogHost(tester),
-        icon: Icons.logout,
+        icon: Symbols.logout_rounded,
         title: 'Titel',
         message: 'Text',
         cancelLabel: 'Abbrechen',
@@ -27,7 +27,7 @@ void main() {
     testWidgets('cancelling returns false', (tester) async {
       final result = showConfirmationDialog(
         await pumpDialogHost(tester),
-        icon: Icons.logout,
+        icon: Symbols.logout_rounded,
         title: 'Titel',
         message: 'Text',
         cancelLabel: 'Abbrechen',
@@ -44,7 +44,7 @@ void main() {
     testWidgets('tapping outside the dialog returns false', (tester) async {
       final result = showConfirmationDialog(
         await pumpDialogHost(tester),
-        icon: Icons.logout,
+        icon: Symbols.logout_rounded,
         title: 'Titel',
         message: 'Text',
         cancelLabel: 'Abbrechen',

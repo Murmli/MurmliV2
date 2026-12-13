@@ -2,6 +2,7 @@ import 'package:app/app/ui_kit/components/icon_tile.dart';
 import 'package:app/app/ui_kit/components/lists/list_entry.dart';
 import 'package:app/app/ui_kit/components/round_icon_button.dart';
 import 'package:app/app/ui_kit/foundations/app_colors.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -37,7 +38,7 @@ void main() {
         await pumpComponent(
           tester,
           ListEntry(
-            icon: Icons.description_outlined,
+            icon: Symbols.description_rounded,
             title: 'Lizenzen',
             onTap: () => tapCount++,
           ),
@@ -60,7 +61,7 @@ void main() {
       await withSemantics(tester, () async {
         await pumpComponent(
           tester,
-          const ListEntry(icon: Icons.info_outline, title: 'Version'),
+          const ListEntry(icon: Symbols.info_rounded, title: 'Version'),
         );
 
         expect(
@@ -78,7 +79,7 @@ void main() {
         await pumpComponent(
           tester,
           ListEntry(
-            icon: Icons.logout,
+            icon: Symbols.logout_rounded,
             title: 'Abmelden',
             isEnabled: false,
             onTap: () => tapCount++,
@@ -101,7 +102,7 @@ void main() {
         await pumpComponent(
           tester,
           ListEntry(
-            icon: Icons.translate,
+            icon: Symbols.translate_rounded,
             title: 'Deutsch',
             isSelected: true,
             onTap: () {},
@@ -119,7 +120,7 @@ void main() {
       expect(() => ListEntry(title: 'Liste'), throwsAssertionError);
       expect(
         () => ListEntry(
-          icon: Icons.list,
+          icon: Symbols.list_rounded,
           leading: const SizedBox(),
           title: 'Liste',
         ),
@@ -142,7 +143,7 @@ void main() {
 
       expect(find.byKey(const Key('leading')), findsOneWidget);
       expect(find.byType(IconTile), findsNothing);
-      expect(find.byIcon(Icons.check), findsOneWidget);
+      expect(find.byIcon(Symbols.check_rounded), findsOneWidget);
     });
 
     testWidgets('a selected entry shows the check before its trailing widget', (
@@ -151,18 +152,18 @@ void main() {
       await pumpComponent(
         tester,
         ListEntry(
-          icon: Icons.list,
+          icon: Symbols.list_rounded,
           title: 'Wocheneinkauf',
           isSelected: true,
-          trailing: const Icon(Icons.edit, key: Key('pencil')),
+          trailing: const Icon(Symbols.edit_rounded, key: Key('pencil')),
           onTap: () {},
         ),
       );
 
-      expect(find.byIcon(Icons.check), findsOneWidget);
+      expect(find.byIcon(Symbols.check_rounded), findsOneWidget);
       expect(find.byKey(const Key('pencil')), findsOneWidget);
       expect(
-        tester.getTopLeft(find.byIcon(Icons.check)).dx,
+        tester.getTopLeft(find.byIcon(Symbols.check_rounded)).dx,
         lessThan(tester.getTopLeft(find.byKey(const Key('pencil'))).dx),
       );
     });
@@ -173,14 +174,14 @@ void main() {
       await pumpComponent(
         tester,
         ListEntry(
-          icon: Icons.list,
+          icon: Symbols.list_rounded,
           title: 'Wocheneinkauf',
           isSelected: true,
           onTap: () {},
         ),
       );
 
-      expect(find.byIcon(Icons.check), findsOneWidget);
+      expect(find.byIcon(Symbols.check_rounded), findsOneWidget);
       expect(find.byType(Row), findsNothing);
     });
 
@@ -192,11 +193,11 @@ void main() {
       await pumpComponent(
         tester,
         ListEntry(
-          icon: Icons.list,
+          icon: Symbols.list_rounded,
           title: 'Wocheneinkauf',
           isSelected: true,
           trailing: RoundIconButton(
-            icon: Icons.edit,
+            icon: Symbols.edit_rounded,
             tooltip: 'Umbenennen',
             variant: RoundIconButtonVariant.plain,
             onPressed: () => buttonTapCount++,
@@ -215,7 +216,7 @@ void main() {
     testWidgets('an entry announces whether it is expanded', (tester) async {
       await withSemantics(tester, () async {
         Widget entry({required bool isExpanded}) => ListEntry(
-          icon: Icons.expand_more,
+          icon: Symbols.expand_more_rounded,
           title: 'Erledigt',
           isExpanded: isExpanded,
           onTap: () {},
@@ -240,7 +241,7 @@ void main() {
         await pumpComponent(
           tester,
           ListEntry(
-            icon: Icons.description_outlined,
+            icon: Symbols.description_rounded,
             title: 'Lizenzen',
             semanticsValue: '3',
             onTap: () {},
@@ -263,7 +264,7 @@ void main() {
           ListTileTheme(
             data: const ListTileThemeData(tileColor: surroundingTileColor),
             child: ListEntry(
-              icon: Icons.settings,
+              icon: Symbols.settings_rounded,
               title: 'Einstellungen',
               variant: ListEntryVariant.menu,
               onTap: () {},
@@ -285,7 +286,7 @@ void main() {
       await pumpComponent(
         tester,
         ListEntry(
-          icon: Icons.delete_outline,
+          icon: Symbols.delete_rounded,
           title: 'Konto löschen',
           isDestructive: true,
           onTap: () {},
@@ -304,7 +305,7 @@ void main() {
       await pumpComponent(
         tester,
         ListEntry(
-          icon: Icons.logout,
+          icon: Symbols.logout_rounded,
           title: 'Abmelden',
           subtitle: 'Nicht verfügbar',
           isEnabled: false,

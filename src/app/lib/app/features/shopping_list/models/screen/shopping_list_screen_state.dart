@@ -1,5 +1,6 @@
 import 'package:dart_mappable/dart_mappable.dart';
 
+import '../categories/market_category.dart';
 import '../categories/shopping_category_group.dart';
 import '../items/shopping_item.dart';
 
@@ -20,6 +21,7 @@ sealed class ShoppingListScreenState with ShoppingListScreenStateMappable {
     required List<ShoppingCategoryGroup> groups,
     required List<ShoppingItem> checkedItems,
     required bool checkedExpanded,
+    required Set<MarketCategory> collapsedCategories,
     required int openItemCount,
     required int checkedItemCount,
   }) = ShoppingListScreenOpened;
@@ -47,6 +49,7 @@ final class ShoppingListScreenOpened extends ShoppingListScreenState
     required this.groups,
     required this.checkedItems,
     required this.checkedExpanded,
+    required this.collapsedCategories,
     required this.openItemCount,
     required this.checkedItemCount,
   });
@@ -59,6 +62,7 @@ final class ShoppingListScreenOpened extends ShoppingListScreenState
   final List<ShoppingCategoryGroup> groups;
   final List<ShoppingItem> checkedItems;
   final bool checkedExpanded;
+  final Set<MarketCategory> collapsedCategories;
   final int openItemCount;
   final int checkedItemCount;
 

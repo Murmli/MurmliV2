@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../foundations/app_colors.dart';
 import '../../foundations/app_spacing.dart';
+import '../../foundations/app_symbols.dart';
 import 'field_label.dart';
 
 const _fieldHeight = 56.0;
@@ -75,7 +76,7 @@ class SelectField extends StatelessWidget {
                       ),
                     ),
                     Icon(
-                      Icons.expand_more,
+                      Symbols.expand_more_rounded,
                       size: _chevronSize,
                       color: colors.inkSecondary,
                     ),

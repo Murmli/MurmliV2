@@ -5,12 +5,15 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../i18n/strings.g.dart';
+import '../../../../ui_kit/components/motion/reveal.dart';
+import '../../../../ui_kit/components/navigation/subpage_header.dart';
 import '../../../../ui_kit/components/sections/card_sliver.dart';
 import '../../../../ui_kit/foundations/app_colors.dart';
+import '../../../../ui_kit/foundations/app_haptics.dart';
 import '../../../../ui_kit/foundations/app_spacing.dart';
+import '../../../../ui_kit/foundations/app_symbols.dart';
 import '../../models/categories/market_category.dart';
 import 'reset_order_confirmation.dart';
-import 'shopping_category_order_header.dart';
 import 'shopping_category_order_row.dart';
 
 typedef _LocalOrder = ({List<MarketCategory> base, List<MarketCategory> shown});
@@ -37,6 +40,21 @@ class ShoppingCategoryOrderView extends HookWidget {
     final colors = context.colors;
     final textTheme = TextTheme.of(context);
     final localOrder = useState<_LocalOrder?>(null);
+    final moveFocusNodes = useMemoized(
+      () => {
+        for (final category in MarketCategory.values)
+          category: (up: FocusNode(), down: FocusNode()),
+      },
+    );
+    useEffect(
+      () => () {
+        for (final nodes in moveFocusNodes.values) {
+          nodes.up.dispose();
+          nodes.down.dispose();
+        }
+      },
+      const [],
+    );
 
     useEffect(() {
       final local = localOrder.value;
@@ -60,6 +78,22 @@ class ShoppingCategoryOrderView extends HookWidget {
       onOrderChanged(List.unmodifiable(reordered));
     }
 
+    // The moved row is a new element, so its button would lose the focus that
+    // repeated taps rely on; at an end the other button takes it.
+    void moveByButton(int index, {required bool up}) {
+      final newIndex = up ? index - 1 : index + 1;
+      final nodes = moveFocusNodes[currentOrder()[index]]!;
+      move(index, newIndex);
+      unawaited(AppHaptics.selection());
+      final isAtEnd = up ? newIndex == 0 : newIndex == order.length - 1;
+      final target = up == isAtEnd ? nodes.down : nodes.up;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) {
+          target.requestFocus();
+        }
+      });
+    }
+
     Future<void> restoreDefault() async {
       final confirmed = await showResetOrderConfirmation(context);
       if (!confirmed || !context.mounted) {
@@ -75,7 +109,11 @@ class ShoppingCategoryOrderView extends HookWidget {
       backgroundColor: colors.background,
       body: Column(
         children: [
-          ShoppingCategoryOrderHeader(onBack: onBack),
+          SubpageHeader(
+            title: translations.shoppingList.menu.sortCategories,
+            backTooltip: MaterialLocalizations.of(context).backButtonTooltip,
+            onBack: onBack,
+          ),
           Expanded(
             child: CustomScrollView(
               slivers: [
@@ -125,10 +163,13 @@ class ShoppingCategoryOrderView extends HookWidget {
                             count: shown.length,
                             onMoveUp: index == 0
                                 ? null
-                                : () => move(index, index - 1),
+                                : () => moveByButton(index, up: true),
                             onMoveDown: index == shown.length - 1
                                 ? null
-                                : () => move(index, index + 1),
+                                : () => moveByButton(index, up: false),
+                            moveUpFocusNode: moveFocusNodes[shown[index]]!.up,
+                            moveDownFocusNode:
+                                moveFocusNodes[shown[index]]!.down,
                           ),
                         ],
                       ),
@@ -138,27 +179,28 @@ class ShoppingCategoryOrderView extends HookWidget {
               ],
             ),
           ),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: colors.background,
-              border: Border(top: BorderSide(color: colors.line)),
-            ),
-            child: SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsetsDirectional.symmetric(
-                  horizontal: AppSpacing.screenMargin,
-                  vertical: AppSpacing.space12,
+          SafeArea(
+            top: false,
+            child: Reveal(
+              isVisible: !isDefault,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: colors.background,
+                  border: Border(top: BorderSide(color: colors.line)),
                 ),
-                child: Center(
-                  child: TextButton.icon(
-                    icon: const Icon(Icons.restart_alt),
-                    label: Text(
-                      translations.shoppingList.categoryOrder.restoreDefault,
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.symmetric(
+                    horizontal: AppSpacing.screenMargin,
+                    vertical: AppSpacing.space12,
+                  ),
+                  child: Center(
+                    child: TextButton.icon(
+                      icon: const Icon(Symbols.restart_alt_rounded),
+                      label: Text(
+                        translations.shoppingList.categoryOrder.restoreDefault,
+                      ),
+                      onPressed: () => unawaited(restoreDefault()),
                     ),
-                    onPressed: isDefault
-                        ? null
-                        : () => unawaited(restoreDefault()),
                   ),
                 ),
               ),

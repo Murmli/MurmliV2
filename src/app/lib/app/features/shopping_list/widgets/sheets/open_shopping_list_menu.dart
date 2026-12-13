@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../i18n/strings.g.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../ui_kit/components/sheets/bottom_sheet_frame.dart';
-import '../../models/screen/cleanup_scope.dart';
 import '../../models/screen/shopping_list_screen_state.dart';
 import '../../models/writing/shopping_write_result.dart';
 import '../../providers/items/shopping_sample_items_provider.dart';
@@ -16,6 +15,7 @@ import '../../views/menus/shopping_debug_menu_section.dart';
 import '../../views/menus/shopping_list_menu_view.dart';
 import '../../views/menus/shopping_list_stub_menu_view.dart';
 import '../dialogs/shopping_list_dialogs.dart';
+import '../feedback/show_deletion_undo.dart';
 import '../feedback/show_shopping_write_result.dart';
 import 'shopping_list_overlays.dart';
 
@@ -54,11 +54,11 @@ Future<AsyncCallback?> _showListMenu(
       _onCurrentList(
         ref,
         state.listId,
-        (list) => confirmShoppingListCleanup(
-          context,
+        (list) => removeCheckedItemsWithUndo(
           ref,
+          ScaffoldMessenger.of(context),
+          context.t,
           list,
-          CleanupScope.checkedOnly,
         ),
       ),
     ),
@@ -66,8 +66,7 @@ Future<AsyncCallback?> _showListMenu(
       _onCurrentList(
         ref,
         state.listId,
-        (list) =>
-            confirmShoppingListCleanup(context, ref, list, CleanupScope.all),
+        (list) => confirmShoppingListCleanup(context, ref, list),
       ),
     ),
     onSortCategories: () =>

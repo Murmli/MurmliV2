@@ -4,10 +4,14 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../../core/authentication/signed_in_account_provider.dart';
 import '../../../core/flavor/flavor.dart';
 import '../../../core/flavor/flavor_provider.dart';
+import '../../../core/haptics/haptics_enabled_provider.dart';
 import '../../../core/storage/preference_keys.dart';
 import '../../../core/storage/shared_preferences_provider.dart';
+import '../../shopping_list/providers/items/longer_deletion_undo_provider.dart';
 import '../../shopping_list/providers/lists/opened_shopping_list_provider.dart';
+import '../../shopping_list/providers/lists/shopping_list_opened_times_provider.dart';
 import '../../shopping_list/providers/screen/checked_section_expanded_provider.dart';
+import '../../shopping_list/providers/screen/collapsed_shopping_categories_provider.dart';
 import 'apple_disconnect_notice_provider.dart';
 import 'theme_mode_provider.dart';
 
@@ -58,7 +62,13 @@ class AccountActions extends _$AccountActions {
       await preferences.remove(key);
     }
     ref.invalidate(appThemeModeProvider);
+    ref.invalidate(hapticsEnabledProvider);
+    // The rebuild mirrors the default back into AppHaptics right away.
+    ref.read(hapticsEnabledProvider);
+    ref.invalidate(longerDeletionUndoProvider);
+    ref.invalidate(shoppingListOpenedTimesProvider);
     ref.invalidate(checkedSectionExpandedProvider);
+    ref.invalidate(collapsedShoppingCategoriesProvider);
     ref.invalidate(openedShoppingListProvider);
   }
 

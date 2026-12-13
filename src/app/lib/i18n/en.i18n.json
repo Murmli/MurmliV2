@@ -14,7 +14,7 @@
       },
       "calories": {
         "title": "Calories at a glance",
-        "subtitle": "Barcode scanning without tokens"
+        "subtitle": "With free barcode scanning"
       },
       "shopping": {
         "title": "Shopping that thinks ahead",
@@ -25,7 +25,9 @@
         "subtitle": "Ingredients go straight to your list"
       }
     },
-    "startTokens": "50 starter tokens on us",
+    "startTokens": "50 Murmli tokens as a gift",
+    "getStarted": "Get started",
+    "signInTitle": "Sign in",
     "continueWithApple": "Continue with Apple",
     "continueWithGoogle": "Continue with Google",
     "emailSignIn": {
@@ -43,23 +45,28 @@
     "tabs": {
       "recipes": {
         "label": "Recipes",
-        "title": "Recipes"
+        "title": "Recipes",
+        "teaser": "Your recipes in one place, with the ingredients going straight to your list."
       },
       "planner": {
         "label": "Planner",
-        "title": "Meal plan"
+        "title": "Meal plan",
+        "teaser": "Plan your week and the ingredients go straight to your list."
       },
       "chat": {
-        "label": "Murmli chat",
-        "title": "Murmli"
+        "label": "Chat",
+        "title": "Murmli",
+        "teaser": "Tell Murmli what you need by text, voice or photo."
       },
       "shoppingList": {
         "label": "List",
-        "title": "Shopping list"
+        "title": "Shopping list",
+        "backToTop": "Back to top"
       },
       "calories": {
         "label": "Calories",
-        "title": "Calories"
+        "title": "Calories",
+        "teaser": "Keep an eye on your calories, with free barcode scanning."
       }
     }
   },
@@ -77,6 +84,13 @@
       "light": "Light",
       "dark": "Dark"
     },
+    "controls": {
+      "section": "Controls",
+      "vibration": "Vibration",
+      "vibrationDescription": "Short feedback when checking off and moving",
+      "longerUndo": "More time for “Undo”",
+      "longerUndoDescription": "Message stays for 10 seconds instead of 4"
+    },
     "crashReporting": {
       "section": "Privacy",
       "send": "Send error reports",
@@ -84,6 +98,11 @@
     },
     "account": {
       "section": "Account",
+      "cardTitle": "Your account",
+      "cardSubtitle": "Display name coming soon",
+      "changeName": "Change name",
+      "comingSoon": "Coming soon",
+      "comingSoonHint": "coming soon",
       "signOut": "Sign out",
       "signOutOfflineDialog": {
         "title": "Server unreachable",
@@ -111,6 +130,15 @@
     },
     "about": {
       "section": "About Murmli",
+      "feedback": "Send feedback",
+      "feedbackDescription": "Ideas, bugs, praise",
+      "feedbackSubject": "Feedback on Murmli (version $version)",
+      "feedbackSubjectWithoutVersion": "Feedback on Murmli",
+      "feedbackFailedDialog": {
+        "title": "Couldn't open a mail app",
+        "message": "Feel free to write to us directly at $address.",
+        "confirm": "Got it"
+      },
       "version": "Version",
       "versionUnavailable": "Not available",
       "licenses": "Licenses"
@@ -119,10 +147,11 @@
   "shoppingList": {
     "defaultName": "Shopping list",
     "openItemCount(plural)": {
-      "zero": "Nothing open",
       "one": "$n open",
       "other": "$n open"
     },
+    "listEmpty": "Empty",
+    "listAllDone": "All done",
     "lists": {
       "noList": {
         "title": "You have no shopping list right now",
@@ -131,15 +160,12 @@
       },
       "title": "Your lists",
       "newList": "New list",
+      "limitReachedHint": "At most ${max: decimalPattern} lists of your own. Delete one to create a new one.",
+      "headerTitle": "Lists",
       "switchHint": "Switch list",
-      "expand": "Expand",
-      "collapse": "Collapse",
       "renameList": "Rename “$name”",
       "opened": "currently open",
-      "unavailable": {
-        "title": "The open list is no longer available.",
-        "message": "Affected list: “$name”"
-      },
+      "unavailable": "“$name” no longer exists.",
       "nameLabel": "List name",
       "createDialog": {
         "title": "New list",
@@ -155,21 +181,31 @@
     },
     "entry": {
       "hint": "Add item",
+      "examples": [
+        "e.g. 2 liters of milk",
+        "e.g. 500 g minced meat",
+        "e.g. 6 eggs",
+        "e.g. 1 bunch of parsley",
+        "e.g. 2 packs of butter",
+        "e.g. 1 kg potatoes"
+      ],
       "label": "New item",
       "send": "Send",
       "attach": "Attach photo or voice note",
       "processing": "Processing “$text”"
     },
     "empty": {
-      "title": "No open items",
-      "hint": "Type what you need above, for example “2 liters of milk”."
+      "title": "Nothing on the list yet",
+      "hint": "Type what you need above."
     },
     "allChecked": {
       "title": "All done",
-      "hint": "You have checked off every item."
+      "hint": "You have checked off every item.",
+      "removeChecked": "Remove checked items"
     },
     "loading": {
       "title": "Your list is loading …",
+      "offlineTitle": "No connection yet",
       "offline": "Your list appears as soon as you are online."
     },
     "limits": {
@@ -184,17 +220,31 @@
     "checkItem": "Check off $name",
     "uncheckItem": "Reopen $name",
     "item": {
+      "check": "Check off",
+      "uncheck": "Reopen",
       "openMenu": "Show actions",
       "openDetails": "Edit all details",
       "delete": "Delete",
       "edit": "Edit",
+      "changeCategory": "Change category",
       "alternative": "Find alternative",
       "showRecipe": "Show recipe",
       "comingSoon": "Soon",
       "comingSoonHint": "coming soon"
     },
+    "deletion": {
+      "single": "“$name” deleted",
+      "multiple": "$count items deleted",
+      "removedSingle": "“$name” removed",
+      "removed(plural)": {
+        "one": "$n item removed",
+        "other": "$n items removed"
+      },
+      "undo": "Undo"
+    },
+    "categorySection": "$name · $count",
     "checkedSection": "Checked · $count",
-    "checkedSectionClear": "Clear",
+    "offline": "Offline · will be sent later",
     "decimalSeparator": ".",
     "categories": {
       "vegetables": "Vegetables",
@@ -268,8 +318,9 @@
     },
     "menu": {
       "tooltip": "List options",
-      "sectionCleanup": "Clean up",
+      "sectionRemove": "Remove",
       "sectionList": "List",
+      "sectionApp": "App",
       "sectionDevelopment": "Development",
       "deleteChecked": "Remove checked items",
       "deleteAll": "Clear list",
@@ -283,22 +334,6 @@
         "other": "$n items"
       },
       "and": "and",
-      "deleteCheckedDialog": {
-        "title(plural)": {
-          "one": "Remove $n checked item?",
-          "other": "Remove $n checked items?"
-        },
-        "namedMessage(plural)": {
-          "one": "$names will be removed. This can't be undone.",
-          "other": "$names will be removed. This can't be undone."
-        },
-        "countMessage": "$n checked items will be removed. This can't be undone.",
-        "confirm(plural)": {
-          "one": "Remove $n item",
-          "other": "Remove $n items"
-        },
-        "cancel": "Cancel"
-      },
       "deleteAllDialog": {
         "title": "Clear list?",
         "namedMessage(plural)": {
@@ -330,16 +365,19 @@
       "unit": "Unit",
       "category": "Category",
       "moreUnits": "More",
-      "hint": "Quantity and unit may stay empty.",
+      "quantityPlaceholder": "optional",
+      "decreaseQuantity": "Decrease quantity",
+      "increaseQuantity": "Increase quantity",
       "invalidQuantity": "Invalid quantity. Use a number above 0, up to ${max: decimalPattern}, with at most three decimals.",
+      "zeroQuantity": "The quantity must be greater than 0.",
       "save": "Save",
-      "cancel": "Cancel",
+      "delete": "Delete item",
       "categorySheetTitle": "Choose a category"
     },
     "categoryOrder": {
       "intro": "Order it like your route through the store.",
-      "moveUp": "Move $name up",
-      "moveDown": "Move $name down",
+      "moveUp": "Move “$name” up",
+      "moveDown": "Move “$name” down",
       "restoreDefault": "Restore default",
       "position": "$name, $index of $count",
       "resetDialog": {
@@ -373,6 +411,8 @@
   "apiError": {
     "title": "Something went wrong",
     "message": "Murmli couldn't complete the request. If you contact support, please include this support code:",
-    "close": "Close"
+    "close": "Close",
+    "copy": "Copy",
+    "copied": "Copied"
   }
 }

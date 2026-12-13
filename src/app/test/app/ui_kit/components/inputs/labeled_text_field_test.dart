@@ -11,7 +11,6 @@ Future<TextEditingController> _pumpField(
   WidgetTester tester, {
   int? maxLength,
   bool hasError = false,
-  LabeledTextFieldShape shape = LabeledTextFieldShape.rounded,
 }) async {
   final controller = TextEditingController();
   addTearDown(controller.dispose);
@@ -22,7 +21,6 @@ Future<TextEditingController> _pumpField(
       child: LabeledTextField(
         label: _label,
         controller: controller,
-        shape: shape,
         maxLength: maxLength,
         hasError: hasError,
       ),
@@ -31,12 +29,12 @@ Future<TextEditingController> _pumpField(
   return controller;
 }
 
+final _decoratedContainer = find.byWidgetPredicate(
+  (widget) => widget is Container && widget.foregroundDecoration != null,
+);
+
 Color _borderColor(WidgetTester tester) {
-  final container = tester.widget<Container>(
-    find.byWidgetPredicate(
-      (widget) => widget is Container && widget.foregroundDecoration != null,
-    ),
-  );
+  final container = tester.widget<Container>(_decoratedContainer);
   final decoration = container.foregroundDecoration! as ShapeDecoration;
   return (decoration.shape as RoundedRectangleBorder).side.color;
 }
@@ -121,16 +119,24 @@ void main() {
         expect(_borderColor(tester), isNot(colors.categoryRed));
       });
 
-      for (final shape in LabeledTextFieldShape.values) {
-        testWidgets('the ${shape.name} shape shows label and field', (
-          tester,
-        ) async {
-          await _pumpField(tester, shape: shape);
+      testWidgets('shows label and field', (tester) async {
+        await _pumpField(tester);
 
-          expect(find.text(_label), findsOneWidget);
-          expect(find.byType(TextField), findsOneWidget);
-        });
-      }
+        expect(find.text(_label), findsOneWidget);
+        expect(find.byType(TextField), findsOneWidget);
+      });
+
+      testWidgets('centers the text vertically', (tester) async {
+        await _pumpField(tester);
+
+        expect(
+          tester.getCenter(find.byType(EditableText)).dy,
+          moreOrLessEquals(
+            tester.getCenter(_decoratedContainer).dy,
+            epsilon: 1,
+          ),
+        );
+      });
     });
   });
 }

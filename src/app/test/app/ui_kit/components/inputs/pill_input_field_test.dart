@@ -1,4 +1,5 @@
 import 'package:app/app/ui_kit/components/inputs/pill_input_field.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,6 +9,7 @@ const _hint = 'Artikel hinzufügen';
 const _label = 'Neuer Artikel';
 const _sendLabel = 'Senden';
 const _attachLabel = 'Anhängen';
+const _attachUnavailableHint = 'Kommt bald';
 const _accessoryLabel = '2 von 16 erledigt';
 const _announcement = '„Milch“ wird verarbeitet';
 
@@ -18,10 +20,12 @@ final _accessory = Semantics(
 
 Future<List<String>> _pumpField(
   WidgetTester tester, {
+  String? placeholder,
   Widget? accessory,
   String? announcement,
   String? attachLabel,
   VoidCallback? onAttach,
+  String? attachUnavailableHint,
   int? maxLength,
   String initialText = '',
 }) async {
@@ -35,10 +39,12 @@ Future<List<String>> _pumpField(
         label: _label,
         sendLabel: _sendLabel,
         onSubmitted: submitted.add,
+        placeholder: placeholder,
         accessory: accessory,
         announcement: announcement,
         attachLabel: attachLabel,
         onAttach: onAttach,
+        attachUnavailableHint: attachUnavailableHint,
         maxLength: maxLength,
         initialText: initialText,
       ),
@@ -59,7 +65,7 @@ bool _hasFocus(WidgetTester tester) =>
     tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus;
 
 Future<void> _tapSend(WidgetTester tester) async {
-  await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+  await tester.tap(find.byIcon(Symbols.arrow_upward_rounded));
   await tester.pump();
 }
 
@@ -87,26 +93,27 @@ void main() {
         handle.dispose();
       });
 
-      testWidgets('spaces only disable send and neither send nor done send', (
-        tester,
-      ) async {
-        final handle = tester.ensureSemantics();
-        final submitted = await _pumpField(tester);
+      testWidgets(
+        'spaces only disable send and neither the send button nor the send key send',
+        (tester) async {
+          final handle = tester.ensureSemantics();
+          final submitted = await _pumpField(tester);
 
-        await _enterText(tester, '   ');
+          await _enterText(tester, '   ');
 
-        expect(
-          tester.getSemantics(find.bySemanticsLabel(_sendLabel)),
-          isSemantics(hasEnabledState: true, isEnabled: false),
-        );
-        await _tapSend(tester);
-        await tester.testTextInput.receiveAction(TextInputAction.done);
-        await tester.pump();
+          expect(
+            tester.getSemantics(find.bySemanticsLabel(_sendLabel)),
+            isSemantics(hasEnabledState: true, isEnabled: false),
+          );
+          await _tapSend(tester);
+          await tester.testTextInput.receiveAction(TextInputAction.send);
+          await tester.pump();
 
-        expect(submitted, isEmpty);
-        expect(_fieldText(tester), '   ');
-        handle.dispose();
-      });
+          expect(submitted, isEmpty);
+          expect(_fieldText(tester), '   ');
+          handle.dispose();
+        },
+      );
 
       testWidgets(
         'send hands over the untrimmed text, clears and keeps focus',
@@ -122,13 +129,13 @@ void main() {
         },
       );
 
-      testWidgets('done key hands over the text, clears and keeps focus', (
+      testWidgets('send key hands over the text, clears and keeps focus', (
         tester,
       ) async {
         final submitted = await _pumpField(tester);
 
         await _enterText(tester, 'Brot');
-        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.testTextInput.receiveAction(TextInputAction.send);
         await tester.pump();
 
         expect(submitted, ['Brot']);
@@ -174,7 +181,7 @@ void main() {
       ) async {
         await _pumpField(tester);
 
-        expect(find.byIcon(Icons.attach_file), findsNothing);
+        expect(find.byIcon(Symbols.attach_file_rounded), findsNothing);
       });
 
       testWidgets('without onAttach it is disabled and a tap does nothing', (
@@ -192,12 +199,51 @@ void main() {
             hasTapAction: false,
           ),
         );
-        await tester.tap(find.byIcon(Icons.attach_file));
+        await tester.tap(find.byIcon(Symbols.attach_file_rounded));
         await tester.pump();
 
         expect(submitted, isEmpty);
         expect(tester.takeException(), isNull);
         handle.dispose();
+      });
+
+      testWidgets('without onAttach a tap shows the unavailable hint, which '
+          'the screen reader reads as the hint of the button', (tester) async {
+        final handle = tester.ensureSemantics();
+        await _pumpField(
+          tester,
+          attachLabel: _attachLabel,
+          attachUnavailableHint: _attachUnavailableHint,
+        );
+
+        expect(
+          tester.getSemantics(find.bySemanticsLabel(_attachLabel)),
+          isSemantics(hint: _attachUnavailableHint, isEnabled: false),
+        );
+        expect(find.text(_attachUnavailableHint), findsNothing);
+
+        await tester.tap(find.byIcon(Symbols.attach_file_rounded));
+        await tester.pump(const Duration(milliseconds: 500));
+
+        expect(find.text(_attachUnavailableHint), findsOneWidget);
+        handle.dispose();
+      });
+
+      testWidgets('with onAttach a tap calls it and shows no unavailable '
+          'hint', (tester) async {
+        var attached = 0;
+        await _pumpField(
+          tester,
+          attachLabel: _attachLabel,
+          onAttach: () => attached++,
+          attachUnavailableHint: _attachUnavailableHint,
+        );
+
+        await tester.tap(find.byIcon(Symbols.attach_file_rounded));
+        await tester.pump(const Duration(milliseconds: 500));
+
+        expect(attached, 1);
+        expect(find.text(_attachUnavailableHint), findsNothing);
       });
 
       testWidgets('with onAttach a tap calls it', (tester) async {
@@ -208,7 +254,7 @@ void main() {
           onAttach: () => attached++,
         );
 
-        await tester.tap(find.byIcon(Icons.attach_file));
+        await tester.tap(find.byIcon(Symbols.attach_file_rounded));
 
         expect(attached, 1);
       });
@@ -374,6 +420,34 @@ void main() {
         isSemantics(isTextField: true, label: '$_label\n$_hint'),
       );
       handle.dispose();
+    });
+
+    testWidgets('a placeholder replaces the visible hint while the text field '
+        'label is still read together with the hint', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _pumpField(tester, placeholder: 'z. B. 2 l Milch');
+
+      expect(find.text('z. B. 2 l Milch'), findsOneWidget);
+      expect(find.text(_hint), findsNothing);
+      expect(
+        tester.getSemantics(find.byType(TextField)),
+        isSemantics(isTextField: true, label: '$_label\n$_hint'),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('the placeholder is centered vertically in the field', (
+      tester,
+    ) async {
+      await _pumpField(tester, placeholder: 'z. B. 2 l Milch');
+
+      expect(
+        tester.getCenter(find.text('z. B. 2 l Milch')).dy,
+        moreOrLessEquals(
+          tester.getCenter(find.byType(PillInputField)).dy,
+          epsilon: 1,
+        ),
+      );
     });
   });
 }

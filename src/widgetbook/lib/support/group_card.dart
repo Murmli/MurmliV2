@@ -15,7 +15,7 @@ class GroupCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: colors.surface,
         border: Border.all(color: colors.line),
-        borderRadius: BorderRadius.circular(AppRadius.listGroup),
+        borderRadius: BorderRadius.circular(AppRadius.large),
       ),
       child: Padding(
         padding: const EdgeInsetsDirectional.all(AppSpacing.space20),

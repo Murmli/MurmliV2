@@ -30,12 +30,14 @@ const _rows = <({String name, TextStyle style, List<String> roles})>[
     style: AppTypography.label,
     roles: ['titleSmall', 'labelLarge', 'labelMedium'],
   ),
-  (name: 'smallLabel', style: AppTypography.smallLabel, roles: []),
   (
-    name: 'caption',
-    style: AppTypography.caption,
+    name: 'smallLabel',
+    style: AppTypography.smallLabel,
     roles: ['labelSmall', 'bodySmall (weight 500)'],
   ),
+  (name: 'rowTitle', style: AppTypography.rowTitle, roles: []),
+  (name: 'sectionTitle', style: AppTypography.sectionTitle, roles: []),
+  (name: 'rowDetail', style: AppTypography.rowDetail, roles: []),
 ];
 
 @widgetbook.UseCase(

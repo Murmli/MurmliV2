@@ -81,7 +81,7 @@ void main() {
       expect(_pencilOf('Hofladen'), findsOneWidget);
     });
 
-    testWidgets('creating a list appends it with nothing open', (tester) async {
+    testWidgets('creating a list appends it as empty', (tester) async {
       await _pumpSwitcher(tester);
 
       await tester.tap(find.text('Neue Liste'));
@@ -92,11 +92,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Teezeit'), findsOneWidget);
-      expect(find.text('Nichts offen'), findsNWidgets(2));
+      expect(find.text('Leer'), findsNWidgets(2));
     });
 
-    testWidgets('opening a list in the sheet moves the check in the inline '
-        'instance too', (tester) async {
+    testWidgets('opening a list in the sheet moves the highlight in the '
+        'inline instance too', (tester) async {
       await _pumpSwitcher(tester);
 
       await tester.tap(find.text('Open as sheet'));
@@ -107,14 +107,15 @@ void main() {
 
       expect(find.byType(ShoppingListSwitcherView), findsOneWidget);
       expect(
-        find.descendant(
-          of: find.ancestor(
-            of: find.text('Wocheneinkauf'),
-            matching: find.byType(ListTile),
-          ),
-          matching: find.byIcon(Icons.check),
-        ),
-        findsOneWidget,
+        tester
+            .widget<ListTile>(
+              find.ancestor(
+                of: find.text('Wocheneinkauf'),
+                matching: find.byType(ListTile),
+              ),
+            )
+            .selected,
+        isTrue,
       );
     });
 

@@ -166,27 +166,8 @@ void main() {
       expect(_frameHeight(tester), 0.6 * _windowHeight);
     });
 
-    testWidgets('expanded fills the available height and scrolls tall '
-        'content', (tester) async {
-      _useWindow(tester);
-      final recorded = _FrameConstraints();
-      unawaited(
-        showAppBottomSheet<void>(
-          await pumpDialogHost(tester),
-          builder: (context, close) => _recordingFrame(
-            recorded,
-            BottomSheetHeight.expanded,
-            const Text('Kurz'),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(_frameHeight(tester), recorded.availableHeight);
-    });
-
-    testWidgets('switching from capped to expanded is final after one pump '
-        'under reduced motion', (tester) async {
+    testWidgets('switching from capped to fit content is final after one '
+        'pump under reduced motion', (tester) async {
       _useWindow(tester);
       disableAnimations(tester);
       final height = ValueNotifier(BottomSheetHeight.capped);
@@ -205,7 +186,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(_frameHeight(tester), 0.6 * _windowHeight);
 
-      height.value = BottomSheetHeight.expanded;
+      height.value = BottomSheetHeight.fitContent;
       await tester.pump();
 
       expect(_frameHeight(tester), recorded.availableHeight);

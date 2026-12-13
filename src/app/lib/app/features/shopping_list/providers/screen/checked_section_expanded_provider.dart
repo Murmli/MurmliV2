@@ -12,7 +12,7 @@ class CheckedSectionExpanded extends _$CheckedSectionExpanded {
       ref
           .watch(sharedPreferencesProvider)
           .getBool(PreferenceKeys.shoppingListCheckedExpanded) ??
-      true;
+      false;
 
   Future<void> toggle() async {
     state = !state;

@@ -4,10 +4,13 @@ import 'package:app/app/features/shopping_list/models/lists/opened_shopping_list
 import 'package:app/app/features/shopping_list/models/writing/shopping_list_limit.dart';
 import 'package:app/app/features/shopping_list/models/writing/shopping_write_result.dart';
 import 'package:app/app/features/shopping_list/providers/lists/opened_shopping_list_provider.dart';
+import 'package:app/app/features/shopping_list/providers/lists/shopping_list_opened_times_provider.dart';
 import 'package:app/app/features/shopping_list/sync/shopping_list_data_type.dart';
 import 'package:app/app/features/shopping_list/sync/shopping_list_item_data_type.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../../helpers/preferences.dart';
+import '../../../../../helpers/provider_container.dart';
 import '../../../../core/sync/sync_test_setup.dart';
 import '../../data/lists/drift_shopping_list_repository_test.dart'
     show listBlock;
@@ -176,6 +179,62 @@ void main() {
       'list-b',
     );
   });
+
+  test('opening lists records when this device opened each of them', () async {
+    final harness = await startHarness();
+    final startedAt = harness.now;
+    await harness.completeFirstRound(
+      scopes: [
+        listBlock('list-a', 'Alpha'),
+        listBlock('list-b', 'Beta'),
+        listBlock('list-c', 'Gamma'),
+      ],
+    );
+    await pumpEventQueue();
+    final openedList = harness.container.read(
+      openedShoppingListProvider.notifier,
+    );
+
+    harness.now = startedAt.add(const Duration(minutes: 1));
+    openedList.open('list-c');
+    harness.now = startedAt.add(const Duration(minutes: 2));
+    openedList.open('list-b');
+    await pumpEventQueue();
+
+    expect(harness.container.read(shoppingListOpenedTimesProvider), {
+      'list-a': startedAt,
+      'list-c': startedAt.add(const Duration(minutes: 1)),
+      'list-b': startedAt.add(const Duration(minutes: 2)),
+    });
+    final restartedTimes = createContainer(await reopenPreferences())
+        .read(shoppingListOpenedTimesProvider);
+    expect(restartedTimes.keys, ['list-a', 'list-c', 'list-b']);
+  });
+
+  test(
+    'opening a list drops the times of lists that no longer exist',
+    () async {
+      final harness = await startHarness(
+        storedPreferences: {
+          PreferenceKeys.shoppingListOpenedTimes: '{"list-gone":1}',
+        },
+      );
+      await harness.completeFirstRound(
+        scopes: [listBlock('list-a', 'Alpha'), listBlock('list-b', 'Beta')],
+      );
+      await pumpEventQueue();
+
+      harness.container
+          .read(openedShoppingListProvider.notifier)
+          .open('list-b');
+      await pumpEventQueue();
+
+      expect(
+        harness.container.read(shoppingListOpenedTimesProvider).keys,
+        unorderedEquals(['list-a', 'list-b']),
+      );
+    },
+  );
 
   test('open with an id that is not among the lists keeps the opened list and '
       'the remembered id', () async {

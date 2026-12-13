@@ -5,7 +5,7 @@ import '../../../../ui_kit/components/count_badge.dart';
 import '../../../../ui_kit/components/lists/list_entry.dart';
 import '../../../../ui_kit/components/lists/section_label.dart';
 import '../../../../ui_kit/components/sheets/bottom_sheet_frame.dart';
-import '../../../../ui_kit/foundations/app_spacing.dart';
+import '../../../../ui_kit/foundations/app_symbols.dart';
 import '../lists/shopping_list_name.dart';
 
 class ShoppingListMenuView extends StatelessWidget {
@@ -44,47 +44,45 @@ class ShoppingListMenuView extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SectionLabel(text: menuTranslations.sectionCleanup),
-          _CleanupEntry(
-            icon: Icons.checklist_rtl,
-            title: menuTranslations.deleteChecked,
-            count: checkedItemCount,
-            onTap: onRemoveChecked,
-          ),
-          _CleanupEntry(
-            icon: Icons.delete_sweep_outlined,
-            title: menuTranslations.deleteAll,
-            count: totalItemCount,
-            onTap: onClearList,
-          ),
-          SectionLabel(text: menuTranslations.sectionList, hasDivider: true),
+          SectionLabel(text: menuTranslations.sectionList),
           ListEntry(
             variant: ListEntryVariant.menu,
-            icon: Icons.swap_vert,
+            icon: Symbols.swap_vert_rounded,
             title: menuTranslations.sortCategories,
             onTap: onSortCategories,
           ),
           ListEntry(
             variant: ListEntryVariant.menu,
-            icon: Icons.edit_outlined,
+            icon: Symbols.edit_rounded,
             title: menuTranslations.rename,
             onTap: onRename,
+          ),
+          SectionLabel(text: menuTranslations.sectionRemove, hasDivider: true),
+          _CleanupEntry(
+            icon: Symbols.checklist_rtl_rounded,
+            title: menuTranslations.deleteChecked,
+            count: checkedItemCount,
+            onTap: onRemoveChecked,
+          ),
+          _CleanupEntry(
+            icon: Symbols.delete_sweep_rounded,
+            title: menuTranslations.deleteAll,
+            count: totalItemCount,
+            isDestructive: true,
+            onTap: onClearList,
           ),
           if (onDeleteList != null)
             ListEntry(
               variant: ListEntryVariant.menu,
-              icon: Icons.delete_outline,
+              icon: Symbols.delete_rounded,
               title: menuTranslations.deleteList,
               isDestructive: true,
               onTap: onDeleteList,
             ),
-          const Padding(
-            padding: EdgeInsetsDirectional.only(top: AppSpacing.space4),
-            child: Divider(),
-          ),
+          SectionLabel(text: menuTranslations.sectionApp, hasDivider: true),
           ListEntry(
             variant: ListEntryVariant.menu,
-            icon: Icons.settings_outlined,
+            icon: Symbols.settings_rounded,
             title: translations.settings.title,
             onTap: onOpenSettings,
           ),
@@ -101,12 +99,14 @@ class _CleanupEntry extends StatelessWidget {
     required this.title,
     required this.count,
     required this.onTap,
+    this.isDestructive = false,
   });
 
   final IconData icon;
   final String title;
   final int count;
   final VoidCallback onTap;
+  final bool isDestructive;
 
   @override
   Widget build(BuildContext context) {
@@ -115,6 +115,7 @@ class _CleanupEntry extends StatelessWidget {
       variant: ListEntryVariant.menu,
       icon: icon,
       title: title,
+      isDestructive: isDestructive,
       isEnabled: hasItems,
       onTap: hasItems ? onTap : null,
       trailing: hasItems

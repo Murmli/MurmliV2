@@ -1,73 +1,33 @@
-import 'package:drift/drift.dart';
-
 import '../../../../core/database/app_database.dart';
 import '../../../../core/identifiers/new_uuid.dart';
 import '../../../../core/sync/sync_core.dart';
+import '../../../../core/sync/sync_write_transaction.dart';
 import '../../models/items/measurement_unit.dart';
 import '../../models/items/new_shopping_item.dart';
+import '../../models/items/recipe_link.dart';
 import '../../models/items/shopping_item.dart';
 import '../../models/items/shopping_item_edit.dart';
-import '../../models/writing/shopping_limits.dart';
+import '../../models/writing/held_shopping_write.dart';
 import '../../models/writing/shopping_list_limit.dart';
 import '../../sync/shopping_list_item_data_type.dart';
 import '../shopping_list_exceptions.dart';
 import 'shopping_item_mapping.dart';
 import 'shopping_item_repository.dart';
+import 'shopping_item_rows.dart';
 
 /// The recipe link is a local row that never reaches the sync core.
 class DriftShoppingItemRepository implements ShoppingItemRepository {
-  DriftShoppingItemRepository(this._database, this._syncCore);
+  DriftShoppingItemRepository(AppDatabase database, this._syncCore)
+    : _rows = ShoppingItemRows(database);
 
-  final AppDatabase _database;
+  final ShoppingItemRows _rows;
   final SyncCore _syncCore;
 
   static const _itemType = ShoppingListItemDataType();
 
-  $ShoppingListItemsTable get _items => _database.shoppingListItems;
-  $ShoppingListItemRecipesTable get _recipes =>
-      _database.shoppingListItemRecipes;
-
   @override
   Stream<List<ShoppingItem>> watchItems(String listId) =>
-      (_database.select(_items).join([
-              leftOuterJoin(_recipes, _recipes.itemId.equalsExp(_items.id)),
-            ])
-            ..where(_items.scopeId.equals(listId))
-            ..orderBy([
-              OrderingTerm.asc(_items.createdAt),
-              OrderingTerm.asc(_items.id),
-            ]))
-          .watch()
-          .map(
-            (rows) => [
-              for (final row in rows)
-                shoppingItemOf(
-                  row.readTable(_items),
-                  row.readTableOrNull(_recipes),
-                ),
-            ],
-          );
-
-  Future<void> _requireListWithRoomFor(String listId, int newItemCount) async {
-    final list = await (_database.select(
-      _database.shoppingLists,
-    )..where((list) => list.id.equals(listId))).getSingleOrNull();
-    if (list == null) {
-      throw const ShoppingListUnavailableException();
-    }
-    final count = _items.id.count();
-    final existingCount =
-        await (_database.selectOnly(_items)
-              ..addColumns([count])
-              ..where(_items.scopeId.equals(listId)))
-            .map((row) => row.read(count)!)
-            .getSingle();
-    if (existingCount + newItemCount > maxItemsPerList) {
-      throw const ShoppingListLimitExceededException(
-        ShoppingListLimit.itemsPerList,
-      );
-    }
-  }
+      _rows.watchItems(listId);
 
   @override
   Future<List<String>> addItems(
@@ -83,32 +43,52 @@ class DriftShoppingItemRepository implements ShoppingItemRepository {
         for (final draft in items)
           (link: draft.recipeLink, fields: createFieldsOf(draft, language)),
       ];
-      await _requireListWithRoomFor(listId, entries.length);
-      final itemIds = <String>[];
-      for (final entry in entries) {
-        final itemId = newUuid();
-        await transaction.create(
-          dataType: _itemType,
-          scopeId: listId,
-          recordId: itemId,
-          fields: entry.fields,
-        );
-        if (entry.link case final link?) {
-          await _database
-              .into(_recipes)
-              .insert(
-                ShoppingListItemRecipesCompanion.insert(
-                  itemId: itemId,
-                  recipeId: link.recipeId,
-                  recipeName: link.recipeName,
-                ),
-              );
-        }
-        itemIds.add(itemId);
-      }
-      return itemIds;
+      await _rows.requireListWithRoomFor(listId, entries.length);
+      return [
+        for (final entry in entries)
+          await _createItem(transaction, listId, entry.fields, entry.link),
+      ];
     }),
   );
+
+  @override
+  Future<void> restoreItems(List<ShoppingItem> items) => withShoppingListLimits(
+    () => _syncCore.write((transaction) async {
+      for (final listId in {for (final item in items) item.listId}) {
+        await _rows.requireListWithRoomFor(
+          listId,
+          items.where((item) => item.listId == listId).length,
+        );
+      }
+      for (final item in items) {
+        await _createItem(
+          transaction,
+          item.listId,
+          restoredFieldsOf(item),
+          item.recipeLink,
+        );
+      }
+    }),
+  );
+
+  Future<String> _createItem(
+    SyncWriteTransaction transaction,
+    String listId,
+    Map<String, Object?> fields,
+    RecipeLink? link,
+  ) async {
+    final itemId = newUuid();
+    await transaction.create(
+      dataType: _itemType,
+      scopeId: listId,
+      recordId: itemId,
+      fields: fields,
+    );
+    if (link != null) {
+      await _rows.insertRecipeLink(itemId, link);
+    }
+    return itemId;
+  }
 
   /// An unknown unit key is admitted only when it is the one the editor started
   /// with, which a quantity-only edit hands back unchanged so a unit of a newer
@@ -126,10 +106,6 @@ class DriftShoppingItemRepository implements ShoppingItemRepository {
     }
   }
 
-  Future<ShoppingListItemRow?> _readItem(String itemId) => (_database.select(
-    _items,
-  )..where((item) => item.id.equals(itemId))).getSingleOrNull();
-
   @override
   Future<void> updateItem(ShoppingItem original, ShoppingItemEdit edit) =>
       withShoppingListLimits(
@@ -137,7 +113,7 @@ class DriftShoppingItemRepository implements ShoppingItemRepository {
           final trimmedName = requireValidItemName(edit.name);
           final roundedQuantity = requireValidQuantity(edit.quantity);
           _requireKnownOrOriginalUnit(edit.unitKey, original.unitKey);
-          final stored = await _readItem(original.id);
+          final stored = await _rows.readItem(original.id);
           if (stored == null) {
             return;
           }
@@ -162,53 +138,107 @@ class DriftShoppingItemRepository implements ShoppingItemRepository {
       );
 
   @override
-  Future<void> setChecked(String itemId, {required bool checked}) =>
-      withShoppingListLimits(
-        () => _syncCore.write((transaction) async {
-          final stored = await _readItem(itemId);
-          if (stored == null) {
-            return;
-          }
+  Future<HeldShoppingWrite> setChecked(
+    String itemId, {
+    required bool checked,
+    Duration? hold,
+  }) => withShoppingListLimits(
+    () => _syncCore.write((transaction) async {
+      final item = (await _rows.readItemsWithRecipes({itemId})).singleOrNull;
+      if (item == null) {
+        return const HeldShoppingWrite();
+      }
+      return HeldShoppingWrite(
+        commandIds: [
           await transaction.setFields(
             dataType: _itemType,
-            scopeId: stored.scopeId,
+            scopeId: item.listId,
             recordId: itemId,
             fields: {'checked': checked},
-          );
-        }),
+          ),
+        ],
+        itemsBefore: [item],
       );
+    }, hold: hold),
+  );
 
   @override
-  Future<void> deleteItems(Iterable<String> itemIds) =>
-      _deleteKnownItems(itemIds, onlyChecked: false);
+  Future<HeldShoppingWrite> deleteItems(
+    Iterable<String> itemIds, {
+    Duration? hold,
+  }) => _deleteKnownItems(itemIds, onlyChecked: false, hold: hold);
 
   @override
-  Future<void> deleteCheckedItems(Iterable<String> itemIds) =>
-      _deleteKnownItems(itemIds, onlyChecked: true);
+  Future<HeldShoppingWrite> deleteCheckedItems(
+    Iterable<String> itemIds, {
+    Duration? hold,
+  }) => _deleteKnownItems(itemIds, onlyChecked: true, hold: hold);
 
-  Future<void> _deleteKnownItems(
+  Future<HeldShoppingWrite> _deleteKnownItems(
     Iterable<String> itemIds, {
     required bool onlyChecked,
+    required Duration? hold,
   }) => withShoppingListLimits(
     () => _syncCore.write((transaction) async {
       final ids = itemIds.toSet();
       if (ids.isEmpty) {
-        return;
+        return const HeldShoppingWrite();
       }
-      final stored = await (_database.select(
-        _items,
-      )..where((item) => item.id.isIn(ids))).get();
-      final storedById = {for (final item in stored) item.id: item};
+      final storedById = {
+        for (final item in await _rows.readItemsWithRecipes(ids)) item.id: item,
+      };
+      final commandIds = <String>[];
+      final deletedItems = <ShoppingItem>[];
       for (final itemId in ids) {
         if (storedById[itemId] case final item?
             when !onlyChecked || item.checked) {
-          await transaction.delete(
-            dataType: _itemType,
-            scopeId: item.scopeId,
-            recordId: itemId,
+          commandIds.add(
+            await transaction.delete(
+              dataType: _itemType,
+              scopeId: item.listId,
+              recordId: itemId,
+            ),
           );
+          deletedItems.add(item);
         }
       }
-    }),
+      return HeldShoppingWrite(
+        commandIds: commandIds,
+        itemsBefore: deletedItems,
+      );
+    }, hold: hold),
   );
+
+  // An item still stored keeps the groups a response changed meanwhile and
+  // gets back only what a check changed.
+  @override
+  Future<bool> withdraw(HeldShoppingWrite held) =>
+      _syncCore.withdraw(held.commandIds, (restore) async {
+        for (final before in held.itemsBefore) {
+          final stored = (await _rows.readItemsWithRecipes({before.id}))
+              .singleOrNull;
+          if (stored == null) {
+            await _rows.requireList(before.listId);
+          }
+          final restored =
+              stored?.copyWith(
+                checked: before.checked,
+                changedAt: before.changedAt,
+                changedBy: before.changedBy,
+              ) ??
+              before;
+          await restore.restoreRecord(
+            dataType: _itemType,
+            scopeId: restored.listId,
+            recordId: restored.id,
+            fields: recordFieldsOf(restored),
+          );
+          if (before.recipeLink case final link? when stored == null) {
+            await _rows.insertRecipeLink(before.id, link);
+          }
+        }
+      });
+
+  @override
+  void extendHold(Duration hold) => _syncCore.extendHold(hold);
 }

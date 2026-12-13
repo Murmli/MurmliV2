@@ -1,4 +1,5 @@
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:app/app/ui_kit/foundations/app_theme.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
@@ -28,7 +29,7 @@ Widget themedChip(BuildContext context) => FoundationPage(
             label: 'With icon',
             child: _SelectableChip(
               label: context.t.settings.language.english,
-              icon: Icons.language,
+              icon: Symbols.language_rounded,
             ),
           ),
           StateCell(

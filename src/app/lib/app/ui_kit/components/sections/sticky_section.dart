@@ -41,7 +41,7 @@ class _StickySectionState extends State<StickySection>
     if (oldWidget.isVisible == widget.isVisible) {
       return;
     }
-    final duration = AppMotion.short(context);
+    final duration = AppMotion.medium(context);
     _controller
       ..duration = duration
       ..reverseDuration = duration;

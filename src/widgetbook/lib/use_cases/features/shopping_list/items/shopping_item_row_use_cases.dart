@@ -14,7 +14,7 @@ Widget _card(BuildContext context, List<ShoppingItem> items) {
     child: DecoratedBox(
       decoration: BoxDecoration(
         color: colors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.listGroup),
+        borderRadius: BorderRadius.circular(AppRadius.large),
         boxShadow: colors.cardShadow,
       ),
       child: Padding(
@@ -120,3 +120,22 @@ Widget longNameShoppingItemRow(BuildContext context) {
 )
 Widget checkedShoppingItemRow(BuildContext context) =>
     _card(context, [checkedSampleItem]);
+
+@widgetbook.UseCase(
+  name: 'Large text',
+  type: ShoppingItemRow,
+  path: '[Features]/Shopping list/Items',
+)
+Widget largeTextShoppingItemRow(BuildContext context) => MediaQuery(
+  data: MediaQuery.of(context).copyWith(
+    textScaler: TextScaler.linear(
+      context.knobs.double.slider(
+        label: 'Text scale',
+        initialValue: 2,
+        min: 1,
+        max: 3,
+      ),
+    ),
+  ),
+  child: Builder(builder: (context) => _card(context, quantityFormatSamples)),
+);

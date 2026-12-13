@@ -60,18 +60,19 @@ bool _isEnabled(WidgetTester tester, String title) =>
 
 void main() {
   group('ShoppingListMenuView groups', () {
-    testWidgets('shows the groups in the decided order with the settings '
-        'entry last', (tester) async {
+    testWidgets('shows the groups in the decided order with every entry that '
+        'removes data last', (tester) async {
       await _pump(tester);
 
       final titles = [
-        'AUFRÄUMEN',
-        'Abgehakte entfernen',
-        'Liste leeren',
-        'LISTE',
+        'Liste',
         'Kategorien sortieren',
         'Umbenennen',
+        'Entfernen',
+        'Abgehakte entfernen',
+        'Liste leeren',
         'Liste löschen',
+        'App',
         'Einstellungen',
       ];
       final verticalPositions = [
@@ -79,16 +80,16 @@ void main() {
       ];
 
       expect(verticalPositions, orderedEquals([...verticalPositions]..sort()));
-      expect(find.text('ENTWICKLUNG'), findsNothing);
+      expect(find.text('Entwicklung'), findsNothing);
     });
 
-    testWidgets('puts the development group after the settings entry', (
+    testWidgets('puts the development group after the app group', (
       tester,
     ) async {
       await _pump(tester, withSampleItems: true);
 
       expect(
-        tester.getTopLeft(find.text('ENTWICKLUNG')).dy,
+        tester.getTopLeft(find.text('Entwicklung')).dy,
         greaterThan(tester.getTopLeft(find.text('Einstellungen')).dy),
       );
       expect(find.text('Beispielartikel hinzufügen'), findsOneWidget);
@@ -178,12 +179,22 @@ void main() {
       expect(find.text('Umbenennen'), findsOneWidget);
     });
 
-    testWidgets('marks deleting the list as destructive', (tester) async {
+    testWidgets('marks only removals without undo as destructive', (
+      tester,
+    ) async {
       await _pump(tester);
 
       expect(
-        tester.widget<ListEntry>(_entry('Liste löschen')).isDestructive,
-        isTrue,
+        [
+          for (final title in [
+            'Abgehakte entfernen',
+            'Liste leeren',
+            'Liste löschen',
+            'Kategorien sortieren',
+          ])
+            tester.widget<ListEntry>(_entry(title)).isDestructive,
+        ],
+        [false, true, true, false],
       );
     });
   });

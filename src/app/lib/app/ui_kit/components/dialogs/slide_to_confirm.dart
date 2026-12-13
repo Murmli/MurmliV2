@@ -1,10 +1,11 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../foundations/app_haptics.dart';
 import '../../foundations/app_motion.dart';
 import '../../foundations/app_spacing.dart';
+import '../../foundations/app_symbols.dart';
 
 const _thumbSize = 48.0;
 const _thumbInset = AppSpacing.space4;
@@ -40,7 +41,7 @@ class _SlideToConfirmState extends State<SlideToConfirm>
     }
     _isConfirmed = true;
     _progress.value = 1;
-    unawaited(HapticFeedback.mediumImpact());
+    unawaited(AppHaptics.threshold());
     widget.onConfirmed();
   }
 
@@ -109,6 +110,8 @@ class _SlideToConfirmState extends State<SlideToConfirm>
                       child: Text(
                         widget.label,
                         textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                         style: TextTheme.of(context).labelLarge
                             ?.copyWith(color: colorScheme.onErrorContainer),
                       ),
@@ -131,7 +134,7 @@ class _SlideToConfirmState extends State<SlideToConfirm>
                         child: SizedBox.square(
                           dimension: _thumbSize,
                           child: Icon(
-                            Icons.arrow_forward,
+                            Symbols.arrow_forward_rounded,
                             color: colorScheme.onError,
                           ),
                         ),

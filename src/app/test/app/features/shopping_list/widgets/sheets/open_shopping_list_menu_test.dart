@@ -4,9 +4,12 @@ import 'package:app/app/core/flavor/app_endpoints.dart';
 import 'package:app/app/core/flavor/app_endpoints_provider.dart';
 import 'package:app/app/core/flavor/flavor.dart';
 import 'package:app/app/features/settings/settings_page.dart';
+import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
+import 'package:app/app/features/shopping_list/models/items/new_shopping_item.dart';
 import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
 import 'package:app/app/features/shopping_list/models/screen/shopping_list_screen_state.dart';
 import 'package:app/app/features/shopping_list/models/writing/shopping_limits.dart';
+import 'package:app/app/features/shopping_list/providers/items/shopping_item_repository_provider.dart';
 import 'package:app/app/features/shopping_list/providers/items/shopping_items_provider.dart';
 import 'package:app/app/features/shopping_list/providers/lists/opened_shopping_list_provider.dart';
 import 'package:app/app/features/shopping_list/providers/screen/shopping_list_screen_state_provider.dart';
@@ -28,7 +31,7 @@ void main() {
   final developmentEndpoints = appEndpointsProvider.overrideWithValue(
     AppEndpoints.of(Flavor.development, TargetPlatform.android),
   );
-  final developmentLabel = menu.sectionDevelopment.toUpperCase();
+  final developmentLabel = menu.sectionDevelopment;
 
   Future<void> openMenu(WidgetTester tester) async {
     await tester.tap(find.byTooltip(shoppingList.menu.tooltip));
@@ -172,34 +175,45 @@ void main() {
       },
     );
 
-    testWidgets(
-      'deleting the checked items closes the menu, confirms and keeps the open items',
-      (tester) async {
-        final container = await openShoppingListTabWithItems(
-          tester,
-          openNames: ['Joghurt', 'Brot'],
-          checkedNames: ['Eier'],
-        );
-        await openMenu(tester);
+    testWidgets('removing the checked items closes the menu, asks nothing, '
+        'keeps the open items and offers to undo with the count', (
+      tester,
+    ) async {
+      final container = await openShoppingListTabWithItems(
+        tester,
+        openNames: ['Joghurt'],
+        checkedNames: ['Eier', 'Milch', 'Brot'],
+      );
+      await openMenu(tester);
 
-        await tester.tap(find.text(menu.deleteChecked));
-        await tester.pumpAndSettle();
+      await tester.tap(find.text(menu.deleteChecked));
+      await settleShoppingWrite(tester);
 
-        expect(find.text(menu.rename), findsNothing);
-        await tester.tap(
-          find.widgetWithText(
-            FilledButton,
-            menu.deleteCheckedDialog.confirm(n: 1),
-          ),
-        );
-        await settleShoppingWrite(tester);
+      expect(find.text(menu.rename), findsNothing);
+      expect(find.byType(DialogFrame), findsNothing);
+      expect(await storedNames(tester, container), ['Joghurt']);
+      expect(find.text(shoppingList.deletion.removed(n: 3)), findsOneWidget);
+    });
 
-        expect(
-          await storedNames(tester, container),
-          unorderedEquals(['Joghurt', 'Brot']),
-        );
-      },
-    );
+    testWidgets('undoing the removal of the checked items restores them '
+        'checked', (tester) async {
+      final container = await openShoppingListTabWithItems(
+        tester,
+        openNames: ['Joghurt'],
+        checkedNames: ['Eier', 'Milch'],
+      );
+      await openMenu(tester);
+      await tester.tap(find.text(menu.deleteChecked));
+      await settleShoppingWrite(tester);
+
+      await undoShoppingDeletion(tester);
+
+      final items = await storedItems(tester, container);
+      expect(
+        {for (final item in items) item.name: item.checked},
+        {'Joghurt': false, 'Eier': true, 'Milch': true},
+      );
+    });
 
     testWidgets('deleting all items confirms and empties the list', (
       tester,
@@ -220,6 +234,42 @@ void main() {
 
       expect(await storedNames(tester, container), isEmpty);
     });
+
+    testWidgets(
+      'an item added while deleting all items asks for confirmation stays in the list',
+      (tester) async {
+        final container = await openShoppingListTabWithItems(
+          tester,
+          openNames: ['Joghurt'],
+          checkedNames: ['Eier'],
+        );
+        await openMenu(tester);
+        await tester.tap(find.text(menu.deleteAll));
+        await tester.pumpAndSettle();
+
+        final listId = container.read(openedShoppingListProvider).listId!;
+        await tester.runAsync(
+          () => container.read(shoppingItemRepositoryProvider).addItems(
+            listId,
+            const [
+              NewShoppingItem(
+                name: 'Butter',
+                category: MarketCategory.miscellaneous,
+              ),
+            ],
+            language: 'de',
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Butter'), findsOneWidget);
+        await tester.tap(
+          find.widgetWithText(FilledButton, menu.deleteAllDialog.confirm(n: 2)),
+        );
+        await settleShoppingWrite(tester);
+
+        expect(await storedNames(tester, container), ['Butter']);
+      },
+    );
 
     testWidgets('sorting the categories shows the sort page', (tester) async {
       await openShoppingListTabWithItems(

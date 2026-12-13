@@ -1,4 +1,5 @@
 import 'package:app/app/ui_kit/components/motion/diff_sliver_list.dart';
+import 'package:app/app/ui_kit/components/motion/reveal_transition.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -6,7 +7,7 @@ import '../../../../helpers/pump/pump_component.dart';
 import '../../../../helpers/reduced_motion.dart';
 
 const _rowHeight = 48.0;
-const _shortDuration = Duration(milliseconds: 200);
+const _mediumDuration = Duration(milliseconds: 300);
 
 typedef _Item = ({String id, String label});
 
@@ -59,7 +60,7 @@ double _extentOf(WidgetTester tester, String label) => tester
     .getSize(
       find.ancestor(
         of: find.text(label),
-        matching: find.byType(SizeTransition),
+        matching: find.byType(RevealTransition),
       ),
     )
     .height;
@@ -90,7 +91,7 @@ void main() {
       expect(_extentOf(tester, 'b'), inExclusiveRange(0, _rowHeight));
       expect(_topOf(tester, 'c'), inExclusiveRange(_rowHeight, 2 * _rowHeight));
 
-      await tester.pump(_shortDuration);
+      await tester.pump(_mediumDuration);
       await tester.pump();
 
       expect(find.text('b'), findsNothing);
@@ -107,7 +108,7 @@ void main() {
       expect(_extentOf(tester, 'b'), inExclusiveRange(0, _rowHeight));
       expect(_topOf(tester, 'c'), inExclusiveRange(_rowHeight, 2 * _rowHeight));
 
-      await tester.pump(_shortDuration);
+      await tester.pump(_mediumDuration);
 
       expect(_extentOf(tester, 'b'), _rowHeight);
       expect(_topOf(tester, 'c'), 2 * _rowHeight);

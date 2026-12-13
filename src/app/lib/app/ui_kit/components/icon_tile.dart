@@ -4,9 +4,9 @@ import '../foundations/app_colors.dart';
 import '../foundations/app_spacing.dart';
 
 enum IconTileSize {
-  small(edge: 40, radius: AppRadius.iconTile, iconSize: 22),
-  medium(edge: 48, radius: AppRadius.medium, iconSize: 24),
-  large(edge: 64, radius: AppRadius.card, iconSize: 30);
+  small(edge: 40, radius: AppRadius.small, iconSize: AppIconSize.medium),
+  medium(edge: 48, radius: AppRadius.medium, iconSize: AppIconSize.medium),
+  large(edge: 64, radius: AppRadius.large, iconSize: AppIconSize.large);
 
   const IconTileSize({
     required this.edge,
@@ -21,17 +21,21 @@ enum IconTileSize {
 
 enum IconTileTone { brand, neutral, destructive }
 
+enum IconTileShape { roundedSquare, circle }
+
 class IconTile extends StatelessWidget {
   const IconTile({
     required this.icon,
     this.tone = IconTileTone.brand,
     this.size = IconTileSize.small,
+    this.shape = IconTileShape.roundedSquare,
     super.key,
   });
 
   final IconData icon;
   final IconTileTone tone;
   final IconTileSize size;
+  final IconTileShape shape;
 
   @override
   Widget build(BuildContext context) {
@@ -46,7 +50,10 @@ class IconTile extends StatelessWidget {
       height: size.edge,
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(size.radius),
+        borderRadius: switch (shape) {
+          IconTileShape.roundedSquare => BorderRadius.circular(size.radius),
+          IconTileShape.circle => BorderRadius.circular(size.edge / 2),
+        },
       ),
       child: Icon(icon, size: size.iconSize, color: foreground),
     );

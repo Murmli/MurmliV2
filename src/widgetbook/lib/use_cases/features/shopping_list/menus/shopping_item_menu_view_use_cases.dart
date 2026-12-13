@@ -7,8 +7,12 @@ import 'package:widgetbook/widgetbook.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
 Widget _menu(ShoppingItem item) => SheetPreview(
-  builder: (context, close) =>
-      ShoppingItemMenuView(item: item, onEdit: () {}, onDelete: () {}),
+  builder: (context, close) => ShoppingItemMenuView(
+    item: item,
+    onEdit: () {},
+    onChangeCategory: () {},
+    onDelete: () {},
+  ),
 );
 
 @widgetbook.UseCase(

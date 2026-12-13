@@ -1,6 +1,7 @@
 import 'package:app/app/core/database/app_database_provider.dart';
 import 'package:app/app/core/storage/preference_keys.dart';
 import 'package:app/app/core/storage/shared_preferences_provider.dart';
+import 'package:app/app/core/time/clock_provider.dart';
 import 'package:app/app/features/home/widgets/home_header.dart';
 import 'package:app/app/features/shopping_list/models/writing/shopping_limits.dart';
 import 'package:app/app/features/shopping_list/providers/lists/opened_shopping_list_provider.dart';
@@ -8,16 +9,17 @@ import 'package:app/app/features/shopping_list/providers/lists/shopping_list_rep
 import 'package:app/app/features/shopping_list/views/lists/shopping_list_switcher_view.dart';
 import 'package:app/app/ui_kit/components/dialogs/text_input_dialog.dart';
 import 'package:app/i18n/strings.g.dart';
+import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../helpers/reduced_motion.dart';
 import '../../../../../helpers/shopping_list/shopping_list_tab.dart';
 
 void main() {
   final translations = AppLocale.de.buildSync();
   final shoppingList = translations.shoppingList;
-  final tabTitle = translations.home.tabs.shoppingList.title;
 
   Finder inHeader(Finder finder) =>
       find.descendant(of: find.byType(HomeHeader), matching: finder);
@@ -93,6 +95,61 @@ void main() {
 
       expect(find.byType(ShoppingListSwitcherView), findsNothing);
       expect(inHeader(find.text('Beta')), findsOneWidget);
+    });
+
+    testWidgets(
+      'the switcher lists the lists opened last first and the never opened ones by name',
+      (tester) async {
+        var now = DateTime.utc(2026, 12, 13, 9);
+        final container = await openShoppingListTab(
+          tester,
+          overrides: [appClockProvider.overrideWithValue(Clock(() => now))],
+        );
+        await createShoppingList(tester, container, 'Alpha');
+        await createShoppingList(tester, container, 'Delta');
+        await createShoppingList(tester, container, 'Beta');
+        await createShoppingList(tester, container, 'Charlie');
+        now = now.add(const Duration(minutes: 1));
+        await openSwitcher(tester, 'Alpha');
+        await tester.tap(inSwitcher(find.text('Charlie')));
+        await tester.pumpAndSettle();
+
+        await openSwitcher(tester, 'Charlie');
+
+        final rowTops = {
+          for (final name in ['Alpha', 'Beta', 'Charlie', 'Delta'])
+            name: tester.getTopLeft(inSwitcher(find.text(name))).dy,
+        };
+        expect(
+          rowTops.keys.toList()..sort(
+            (first, second) => rowTops[first]!.compareTo(rowTops[second]!),
+          ),
+          ['Charlie', 'Alpha', 'Beta', 'Delta'],
+        );
+      },
+    );
+
+    testWidgets('opening a list keeps the order of the closing switcher', (
+      tester,
+    ) async {
+      var now = DateTime.utc(2026, 12, 13, 9);
+      final container = await openShoppingListTab(
+        tester,
+        overrides: [appClockProvider.overrideWithValue(Clock(() => now))],
+      );
+      await createShoppingList(tester, container, 'Zeta');
+      await createShoppingList(tester, container, 'Alpha');
+      await openSwitcher(tester, 'Zeta');
+      now = now.add(const Duration(minutes: 1));
+
+      await tester.tap(inSwitcher(find.text('Alpha')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(
+        tester.getTopLeft(inSwitcher(find.text('Alpha'))).dy,
+        greaterThan(tester.getTopLeft(inSwitcher(find.text('Zeta'))).dy),
+      );
     });
 
     testWidgets(
@@ -186,18 +243,16 @@ void main() {
       (tester) async {
         await openShoppingListTab(tester);
 
-        await openSwitcher(tester, tabTitle);
+        await openSwitcher(tester, shoppingList.lists.headerTitle);
 
         expect(find.byType(ShoppingListSwitcherView), findsOneWidget);
         expect(find.text(shoppingList.lists.newList), findsOneWidget);
-        expect(
-          inSwitcher(find.byIcon(Icons.shopping_cart_outlined)),
-          findsNothing,
-        );
+        expect(inSwitcher(find.byType(ListTile)), findsNothing);
       },
     );
 
     testWidgets('while loading the title has no tap action', (tester) async {
+      disableAnimations(tester);
       await openShoppingListTab(tester, firstSyncCompleted: false);
 
       final header = tester.widget<HomeHeader>(find.byType(HomeHeader));
@@ -245,14 +300,20 @@ void main() {
         )..where((table) => table.id.equals(alphaId))).go(),
       );
       await tester.pumpAndSettle();
-      expect(find.text(shoppingList.lists.unavailable.title), findsOneWidget);
+      expect(
+        find.text(shoppingList.lists.unavailable(name: 'Alpha')),
+        findsOneWidget,
+      );
 
       await tester.tapAt(const Offset(5, 5));
       await tester.pumpAndSettle();
 
       expect(container.read(openedShoppingListProvider).notice, isNull);
       await openSwitcher(tester, 'Beta');
-      expect(find.text(shoppingList.lists.unavailable.title), findsNothing);
+      expect(
+        find.text(shoppingList.lists.unavailable(name: 'Alpha')),
+        findsNothing,
+      );
     });
   });
 }

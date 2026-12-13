@@ -13,7 +13,7 @@ BottomSheetThemeData buildBottomSheetTheme(AppColors colors) {
     modalBarrierColor: AppColors.scrim,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(
-        top: Radius.circular(AppRadius.featureCard),
+        top: Radius.circular(AppRadius.extraLarge),
       ),
     ),
   );

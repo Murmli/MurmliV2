@@ -14,6 +14,7 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.onPrimary,
     required this.primarySoft,
     required this.primaryText,
+    required this.primaryOnInk,
     required this.protein,
     required this.proteinSoft,
     required this.carbohydrate,
@@ -64,11 +65,12 @@ class AppColors extends ThemeExtension<AppColors> {
     onPrimary: Color(0xFF2B1500),
     primarySoft: Color(0xFFFFE8CF),
     primaryText: Color(0xFF9A4500),
-    protein: Color(0xFF1E88E5),
+    primaryOnInk: Color(0xFFF57F17),
+    protein: Color(0xFF1976D2),
     proteinSoft: Color(0xFFDCEBFB),
-    carbohydrate: Color(0xFF43A047),
+    carbohydrate: Color(0xFF388E3C),
     carbohydrateSoft: Color(0xFFE1F2E2),
-    fat: Color(0xFFFFB300),
+    fat: Color(0xFFB57A00),
     fatSoft: Color(0xFFFFF0C7),
     onTarget: Color(0xFF2E7D32),
     overTarget: Color(0xFFB45309),
@@ -127,6 +129,7 @@ class AppColors extends ThemeExtension<AppColors> {
     onPrimary: Color(0xFF2B1500),
     primarySoft: Color(0xFF3B2410),
     primaryText: Color(0xFFFFB366),
+    primaryOnInk: Color(0xFF9A4500),
     protein: Color(0xFF5AA9F0),
     proteinSoft: Color(0xFF14283E),
     carbohydrate: Color(0xFF66BB6A),
@@ -167,6 +170,9 @@ class AppColors extends ThemeExtension<AppColors> {
         blurRadius: 24,
         spreadRadius: -12,
       ),
+      // Hairline edge: dark shadows barely show on the dark background.
+      BoxShadow(color: Color(0x14FFF3E3), spreadRadius: 1),
+      BoxShadow(color: Color(0x1FFFF3E3), offset: Offset(0, -1)),
     ],
     navigationShadow: [
       BoxShadow(
@@ -175,6 +181,8 @@ class AppColors extends ThemeExtension<AppColors> {
         blurRadius: 32,
         spreadRadius: -8,
       ),
+      BoxShadow(color: Color(0x14FFF3E3), spreadRadius: 1),
+      BoxShadow(color: Color(0x24FFF3E3), offset: Offset(0, -1)),
     ],
   );
 
@@ -189,6 +197,10 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color onPrimary;
   final Color primarySoft;
   final Color primaryText;
+
+  /// Dark mode reuses the light `primaryText`: the dark `primary` is too light
+  /// for text on the dark-mode `ink`.
+  final Color primaryOnInk;
   final Color protein;
   final Color proteinSoft;
   final Color carbohydrate;
@@ -237,6 +249,7 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? onPrimary,
     Color? primarySoft,
     Color? primaryText,
+    Color? primaryOnInk,
     Color? protein,
     Color? proteinSoft,
     Color? carbohydrate,
@@ -284,6 +297,7 @@ class AppColors extends ThemeExtension<AppColors> {
       onPrimary: onPrimary ?? this.onPrimary,
       primarySoft: primarySoft ?? this.primarySoft,
       primaryText: primaryText ?? this.primaryText,
+      primaryOnInk: primaryOnInk ?? this.primaryOnInk,
       protein: protein ?? this.protein,
       proteinSoft: proteinSoft ?? this.proteinSoft,
       carbohydrate: carbohydrate ?? this.carbohydrate,
@@ -342,6 +356,7 @@ class AppColors extends ThemeExtension<AppColors> {
       onPrimary: Color.lerp(onPrimary, other.onPrimary, t)!,
       primarySoft: Color.lerp(primarySoft, other.primarySoft, t)!,
       primaryText: Color.lerp(primaryText, other.primaryText, t)!,
+      primaryOnInk: Color.lerp(primaryOnInk, other.primaryOnInk, t)!,
       protein: Color.lerp(protein, other.protein, t)!,
       proteinSoft: Color.lerp(proteinSoft, other.proteinSoft, t)!,
       carbohydrate: Color.lerp(carbohydrate, other.carbohydrate, t)!,

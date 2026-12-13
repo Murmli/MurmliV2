@@ -1,7 +1,10 @@
 import 'dart:convert';
 
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
+import 'package:app/app/features/shopping_list/models/items/recipe_link.dart';
+import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
 import 'package:app/app/features/shopping_list/models/items/shopping_item_edit.dart';
+import 'package:app/app/features/shopping_list/models/writing/held_shopping_write.dart';
 import 'package:app/app/features/shopping_list/models/writing/shopping_list_limit.dart';
 import 'package:app/app/features/shopping_list/models/writing/shopping_write_result.dart';
 import 'package:app/app/features/shopping_list/providers/items/shopping_item_actions_provider.dart';
@@ -10,7 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../core/sync/sync_test_setup.dart';
 import '../../data/items/drift_shopping_item_repository_test.dart'
-    show serverItem;
+    show draft, serverItem;
 import '../../data/lists/drift_shopping_list_repository_test.dart'
     show listBlock;
 import '../screen/shopping_list_screen_state_provider_test.dart'
@@ -37,6 +40,11 @@ void main() {
     );
     await pumpEventQueue();
   }
+
+  Future<List<ShoppingItem>> readItems() => harness.container
+      .read(shoppingItemRepositoryProvider)
+      .watchItems('list-a')
+      .first;
 
   group('setChecked', () {
     test('queues the checked command and returns written', () async {
@@ -104,7 +112,132 @@ void main() {
     });
   });
 
+  group('restore', () {
+    test('creates every item under a new id with its values and keeps the '
+        'recipe link', () async {
+      await harness.completeFirstRound(
+        scopes: [
+          listBlock(
+            'list-a',
+            'Alpha',
+            items: [
+              serverItem('item-1', quantity: 2, unit: 'liter', checked: true),
+              serverItem('item-2', name: 'Bread', category: 'bakery'),
+            ],
+          ),
+        ],
+      );
+      await pumpEventQueue();
+      final deleted = await readItems();
+      await actions.delete(['item-1', 'item-2']);
+      final linked = [
+        deleted.first.copyWith(
+          recipeLink: const RecipeLink(recipeId: 'r', recipeName: 'Soup'),
+        ),
+        deleted.last,
+      ];
+
+      final result = await actions.restore(linked);
+
+      expect(result, const ShoppingWriteResult.written());
+      final creates = [
+        for (final command in await harness.readCommands())
+          if (command.kind == 'create') command,
+      ];
+      expect(
+        [for (final command in creates) jsonDecode(command.fields!)],
+        [
+          {
+            'name': 'Milk',
+            'quantity': 2,
+            'unit': 'liter',
+            'category': 'dairy',
+            'checked': true,
+            'language': 'en',
+          },
+          {
+            'name': 'Bread',
+            'quantity': null,
+            'unit': null,
+            'category': 'bakery',
+            'checked': false,
+            'language': 'en',
+          },
+        ],
+      );
+      final restored = await readItems();
+      expect(
+        {for (final item in restored) item.id},
+        {for (final command in creates) command.recordId},
+      );
+      expect({
+        for (final item in restored) item.id,
+      }, isNot(anyOf(contains('item-1'), contains('item-2'))));
+      expect(
+        {for (final item in restored) item.name: item.recipeLink},
+        {
+          'Milk': const RecipeLink(recipeId: 'r', recipeName: 'Soup'),
+          'Bread': null,
+        },
+      );
+    });
+
+    test('that would exceed the items per list returns itemsPerList and '
+        'creates none of them', () async {
+      await harness.completeFirstRound(
+        scopes: [
+          listBlock(
+            'list-a',
+            'Alpha',
+            items: [
+              for (var index = 0; index < 999; index++)
+                serverItem('item-$index'),
+            ],
+          ),
+        ],
+      );
+      await pumpEventQueue();
+      final item = (await readItems()).first;
+
+      final result = await actions.restore([item, item]);
+
+      expect(
+        result,
+        const ShoppingWriteResult.limitExceeded(ShoppingListLimit.itemsPerList),
+      );
+      expect(await harness.readCommands(), isEmpty);
+    });
+
+    test('into a list that no longer exists returns listUnavailable and '
+        'writes nothing', () async {
+      await completeFirstRoundWithItems();
+      final item = (await readItems()).first.copyWith(listId: 'missing');
+
+      final result = await actions.restore([item]);
+
+      expect(result, const ShoppingWriteResult.listUnavailable());
+      expect(await harness.readCommands(), isEmpty);
+    });
+  });
+
   group('delete', () {
+    Future<void> completeFirstRoundWithCheckedItems() async {
+      await harness.completeFirstRound(
+        scopes: [
+          listBlock(
+            'list-a',
+            'Alpha',
+            items: [
+              serverItem('item-1'),
+              serverItem('item-3', checked: true),
+              serverItem('item-4', checked: true),
+            ],
+          ),
+        ],
+      );
+      await pumpEventQueue();
+    }
+
     test('queues one delete command per known id', () async {
       await completeFirstRoundWithItems();
 
@@ -127,6 +260,151 @@ void main() {
 
       expect(result, const ShoppingWriteResult.notReady());
       expect(await harness.readCommands(), isEmpty);
+    });
+
+    test('deleting the checked items skips an item the server removed in '
+        'between', () async {
+      await completeFirstRoundWithCheckedItems();
+      harness.server.answer(
+        (_) => harness.response(
+          token: 'second-token',
+          scopes: [
+            scopeBlock(
+              'list-a',
+              kind: 'shoppingList',
+              deletedRecords: [
+                {'dataType': 'shoppingListItem', 'id': 'item-3'},
+              ],
+            ),
+          ],
+        ),
+      );
+      await harness.core.runRound();
+      await pumpEventQueue();
+
+      final result = await actions.deleteChecked(['item-3', 'item-4']);
+
+      expect(result, const ShoppingWriteResult.written());
+      final commands = await harness.readCommands();
+      expect([for (final command in commands) command.kind], ['delete']);
+      expect(commands.single.recordId, 'item-4');
+    });
+
+    test('deleting the checked items keeps an item unchecked after its id was '
+        'read', () async {
+      await completeFirstRoundWithCheckedItems();
+      await actions.setChecked('item-3', checked: false);
+      await pumpEventQueue();
+
+      final result = await actions.deleteChecked(['item-3', 'item-4']);
+
+      expect(result, const ShoppingWriteResult.written());
+      final commands = await harness.readCommands();
+      expect(
+        [
+          for (final command in commands)
+            if (command.kind == 'delete') command.recordId,
+        ],
+        ['item-4'],
+      );
+      expect(
+        {for (final item in await readItems()) item.id},
+        {'item-1', 'item-3'},
+      );
+    });
+  });
+
+  group('held writes', () {
+    const deletionHold = Duration(seconds: 5);
+
+    HeldShoppingWrite heldOf(ShoppingWriteResult result) =>
+        (result as ShoppingWritten).held!;
+
+    Future<List<String>> runRoundAfter(Duration hold) async {
+      harness
+        ..now = harness.now.add(hold)
+        ..answerApplyingAll(token: 'next-token');
+      await harness.core.runRound();
+      return sentCommandIds(harness.server.requestBodies.last);
+    }
+
+    setUp(completeFirstRoundWithItems);
+
+    test('unchecking within the hold of a check takes it back, so the server '
+        'never receives a command', () async {
+      final before = (await readItems()).first;
+      final check = heldOf(await actions.checkHeld('item-1'));
+
+      final result = await actions.uncheck('item-1', heldCheck: check);
+      final sentAfterHold = await runRoundAfter(const Duration(seconds: 3));
+
+      expect(result, const ShoppingWriteResult.written());
+      expect((await readItems()).first, before);
+      expect(sentAfterHold, isEmpty);
+    });
+
+    test(
+      'unchecking after the check was sent unchecks with a new command',
+      () async {
+        final check = heldOf(await actions.checkHeld('item-1'));
+        final sentCheck = await runRoundAfter(const Duration(seconds: 3));
+
+        final result = await actions.uncheck('item-1', heldCheck: check);
+
+        expect(sentCheck, check.commandIds);
+        expect(result, const ShoppingWriteResult.written());
+        final command = (await harness.readCommands()).single;
+        expect(jsonDecode(command.fields!), {'checked': false});
+        expect((await readItems()).first.checked, isFalse);
+      },
+    );
+
+    test('restoring within the hold of a deletion takes it back and brings the '
+        'item back with its id and recipe link', () async {
+      const link = RecipeLink(recipeId: 'recipe', recipeName: 'Soup');
+      final [itemId] = await harness.container
+          .read(shoppingItemRepositoryProvider)
+          .addItems('list-a', [
+            draft('Flour', recipeLink: link),
+          ], language: 'en');
+      await runRoundAfter(Duration.zero);
+      final linked = (await readItems()).singleWhere(
+        (item) => item.id == itemId,
+      );
+      final deletion = heldOf(
+        await actions.delete([itemId], hold: deletionHold),
+      );
+
+      final result = await actions.restore([linked], heldDeletion: deletion);
+      final sentAfterHold = await runRoundAfter(deletionHold);
+
+      expect(result, const ShoppingWriteResult.written());
+      expect(
+        (await readItems()).singleWhere((item) => item.id == itemId),
+        linked,
+      );
+      expect(sentAfterHold, isEmpty);
+    });
+
+    test('restoring after the deletion was sent creates the item again under '
+        'a new id', () async {
+      final deleted = (await readItems()).first;
+      final deletion = heldOf(
+        await actions.delete([deleted.id], hold: deletionHold),
+      );
+      final sentDeletion = await runRoundAfter(deletionHold);
+
+      final result = await actions.restore([deleted], heldDeletion: deletion);
+
+      expect(sentDeletion, deletion.commandIds);
+      expect(result, const ShoppingWriteResult.written());
+      final command = (await harness.readCommands()).single;
+      expect(command.kind, 'create');
+      expect(command.recordId, isNot(deleted.id));
+      expect(
+        {for (final item in await readItems()) item.id},
+        {'item-2', command.recordId},
+      );
     });
   });
 }

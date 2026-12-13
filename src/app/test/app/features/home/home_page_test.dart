@@ -38,9 +38,42 @@ void main() {
       expect(find.byTooltip(home.settingsTooltip), findsOneWidget);
     });
 
+    testWidgets(
+      'every tab that is not built yet describes itself in one sentence and is marked as coming soon',
+      (tester) async {
+        await pumpApp(tester, signedInAccount: const Account(id: 'account'));
+
+        for (final (label, teaser) in [
+          (translations.recipes.label, translations.recipes.teaser),
+          (translations.planner.label, translations.planner.teaser),
+          (translations.chat.label, translations.chat.teaser),
+          (translations.calories.label, translations.calories.teaser),
+        ]) {
+          await tester.tap(find.text(label));
+          await tester.pumpAndSettle();
+
+          final placeholder = find.byType(TabPlaceholder);
+          expect(
+            find.descendant(of: placeholder, matching: find.text(teaser)),
+            findsOneWidget,
+            reason: label,
+          );
+          expect(
+            find.descendant(
+              of: placeholder,
+              matching: find.text(home.comingSoon),
+            ),
+            findsOneWidget,
+            reason: label,
+          );
+        }
+      },
+    );
+
     testWidgets('the shopping list tab shows the list below the header', (
       tester,
     ) async {
+      final listTitle = AppLocale.de.buildSync().shoppingList.lists.headerTitle;
       await pumpApp(tester, signedInAccount: const Account(id: 'account'));
 
       await tester.tap(find.text(translations.shoppingList.label));
@@ -64,7 +97,7 @@ void main() {
       expect(
         find.descendant(
           of: find.byType(HomeHeader),
-          matching: find.text(translations.shoppingList.title),
+          matching: find.text(listTitle),
         ),
         findsOneWidget,
       );
@@ -89,9 +122,7 @@ void main() {
             of: find.byTooltip(
               isShoppingList ? optionsTooltip : home.settingsTooltip,
             ),
-            matching: find.byType(
-              isShoppingList ? RoundIconButton : IconButton,
-            ),
+            matching: find.byType(RoundIconButton),
           );
           expect(
             tester.getTopRight(button).dx,

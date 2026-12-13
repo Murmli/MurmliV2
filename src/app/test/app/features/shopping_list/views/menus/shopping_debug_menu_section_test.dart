@@ -17,7 +17,7 @@ void main() {
         ShoppingDebugMenuSection(onAddSampleItems: () {}, onFillList: () {}),
       );
 
-      expect(find.text('ENTWICKLUNG'), findsOneWidget);
+      expect(find.text('Entwicklung'), findsOneWidget);
       expect(
         tester.widget<ListTile>(_tile('Beispielartikel hinzufügen')).enabled,
         isTrue,

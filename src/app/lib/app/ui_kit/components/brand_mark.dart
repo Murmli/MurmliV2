@@ -23,7 +23,7 @@ class BrandMark extends StatelessWidget {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: colors.primary,
-              borderRadius: BorderRadius.circular(AppRadius.brandMark),
+              borderRadius: BorderRadius.circular(AppRadius.medium),
             ),
             child: Text(
               initial,

@@ -1,5 +1,6 @@
 import 'package:dart_mappable/dart_mappable.dart';
 
+import '../items/shopping_item.dart';
 import 'cleanup_scope.dart';
 import 'shopping_list_screen_state.dart';
 
@@ -11,13 +12,11 @@ const _maxNamedItems = 3;
 class CleanupPreview with CleanupPreviewMappable {
   const CleanupPreview({
     required this.listId,
-    required this.scope,
     required this.itemIds,
     required this.names,
   });
 
   final String listId;
-  final CleanupScope scope;
   final List<String> itemIds;
 
   /// In display order, empty when more than three items would be removed.
@@ -26,21 +25,24 @@ class CleanupPreview with CleanupPreviewMappable {
   int get count => itemIds.length;
 }
 
-CleanupPreview? buildCleanupPreview(
+/// In display order: items still held in their category come first.
+List<ShoppingItem> cleanupItemsOf(
   ShoppingListScreenOpened state,
   CleanupScope scope,
-) {
-  final items = [
-    if (scope == CleanupScope.all)
-      for (final group in state.groups) ...group.items,
-    ...state.checkedItems,
-  ];
+) => [
+  for (final group in state.groups)
+    for (final item in group.items)
+      if (scope == CleanupScope.all || item.checked) item,
+  ...state.checkedItems,
+];
+
+CleanupPreview? buildCleanupPreview(ShoppingListScreenOpened state) {
+  final items = cleanupItemsOf(state, CleanupScope.all);
   if (items.isEmpty) {
     return null;
   }
   return CleanupPreview(
     listId: state.listId,
-    scope: scope,
     itemIds: [for (final item in items) item.id],
     names: items.length <= _maxNamedItems
         ? [for (final item in items) item.name]

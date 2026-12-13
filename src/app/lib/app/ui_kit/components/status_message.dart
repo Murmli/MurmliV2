@@ -4,12 +4,14 @@ import '../foundations/app_colors.dart';
 import '../foundations/app_spacing.dart';
 import '../foundations/themes/buttons/compact_filled_button_theme.dart';
 import 'icon_tile.dart';
+import 'text_badge.dart';
 
 class StatusMessage extends StatelessWidget {
   const StatusMessage({
     required this.icon,
     required this.title,
     this.hint,
+    this.badgeLabel,
     this.actionLabel,
     this.onAction,
     super.key,
@@ -21,6 +23,7 @@ class StatusMessage extends StatelessWidget {
   final IconData icon;
   final String title;
   final String? hint;
+  final String? badgeLabel;
   final String? actionLabel;
   final VoidCallback? onAction;
 
@@ -28,6 +31,7 @@ class StatusMessage extends StatelessWidget {
   Widget build(BuildContext context) {
     final textTheme = TextTheme.of(context);
     final hint = this.hint;
+    final badgeLabel = this.badgeLabel;
     final actionLabel = this.actionLabel;
     return Center(
       child: SingleChildScrollView(
@@ -51,6 +55,10 @@ class StatusMessage extends StatelessWidget {
                 ),
                 textAlign: TextAlign.center,
               ),
+            ],
+            if (badgeLabel != null) ...[
+              const SizedBox(height: AppSpacing.space12),
+              TextBadge(label: badgeLabel),
             ],
             if (actionLabel != null) ...[
               const SizedBox(height: AppSpacing.space24),

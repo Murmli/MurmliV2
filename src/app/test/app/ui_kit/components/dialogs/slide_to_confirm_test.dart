@@ -74,6 +74,29 @@ void main() {
       expect(tester.getSize(find.byType(SlideToConfirm)).height, 56);
     });
 
+    testWidgets('a long label keeps the track as high as a two-line label', (
+      tester,
+    ) async {
+      await pumpComponent(
+        tester,
+        SlideToConfirm(
+          label: List.filled(4, 'Zum Löschen schieben').join(' '),
+          onConfirmed: () {},
+        ),
+      );
+      final twoLineHeight = tester.getSize(find.byType(SlideToConfirm)).height;
+
+      await pumpComponent(
+        tester,
+        SlideToConfirm(
+          label: List.filled(40, 'Zum Löschen schieben').join(' '),
+          onConfirmed: () {},
+        ),
+      );
+
+      expect(tester.getSize(find.byType(SlideToConfirm)).height, twoLineHeight);
+    });
+
     testWidgets('under right to left the drag towards the start confirms', (
       tester,
     ) async {

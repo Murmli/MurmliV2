@@ -1,4 +1,5 @@
 import 'package:app/app/ui_kit/components/status_message.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,7 +12,7 @@ void main() {
       await pumpComponent(
         tester,
         StatusMessage(
-          icon: Icons.shopping_cart,
+          icon: Symbols.shopping_cart_rounded,
           title: 'Einkaufsliste',
           actionLabel: 'Anlegen',
           onAction: () => actionCalls++,
@@ -27,7 +28,7 @@ void main() {
       await pumpComponent(
         tester,
         StatusMessage(
-          icon: Icons.shopping_cart,
+          icon: Symbols.shopping_cart_rounded,
           title: 'Einkaufsliste',
           actionLabel: 'Anlegen',
           onAction: () {},
@@ -46,7 +47,7 @@ void main() {
           child: SizedBox(
             height: 150,
             child: StatusMessage(
-              icon: Icons.shopping_cart,
+              icon: Symbols.shopping_cart_rounded,
               title: 'Einkaufsliste',
               hint: 'Kommt bald',
               actionLabel: 'Anlegen',
@@ -68,7 +69,7 @@ void main() {
       await pumpComponent(
         tester,
         const StatusMessage(
-          icon: Icons.shopping_cart,
+          icon: Symbols.shopping_cart_rounded,
           title: 'Einkaufsliste',
           hint: 'Kommt bald',
         ),

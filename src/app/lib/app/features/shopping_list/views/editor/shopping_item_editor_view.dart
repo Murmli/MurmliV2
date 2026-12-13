@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -12,6 +11,7 @@ import '../../../../ui_kit/components/tiles/category_tile.dart';
 import '../../../../ui_kit/foundations/app_colors.dart';
 import '../../../../ui_kit/foundations/app_spacing.dart';
 import '../../../../ui_kit/foundations/app_typography.dart';
+import '../../../../ui_kit/foundations/themes/buttons/compact_text_button_theme.dart';
 import '../../models/categories/market_category.dart';
 import '../../models/items/measurement_unit.dart';
 import '../../models/items/quantity_format.dart';
@@ -22,27 +22,22 @@ import '../../models/writing/shopping_limits.dart';
 import '../categories/market_category_appearance.dart';
 import '../categories/market_category_label.dart';
 import 'shopping_category_choice_view.dart';
+import 'shopping_quantity_field.dart';
 import 'shopping_unit_chips.dart';
-
-const _quantityFieldWidth = 96.0;
-
-final _quantityCharacters = FilteringTextInputFormatter.allow(
-  RegExp(r'[0-9.,]'),
-);
 
 class ShoppingItemEditorView extends HookWidget {
   const ShoppingItemEditorView({
     required this.item,
     required this.categoryOrder,
     required this.onSave,
-    required this.onCancel,
+    required this.onDelete,
     super.key,
   });
 
   final ShoppingItem item;
   final List<MarketCategory> categoryOrder;
   final ValueChanged<ShoppingItemEdit> onSave;
-  final VoidCallback onCancel;
+  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -71,7 +66,17 @@ class ShoppingItemEditorView extends HookWidget {
         !isQuantityValid &&
         (hasLeftQuantity.value ||
             !isQuantityInputIncomplete(quantityController.text));
-    final canSave = trimmedName.isNotEmpty && isQuantityValid && !isSaved.value;
+    final isChanged =
+        trimmedName != item.name ||
+        (isQuantityValid &&
+            parseQuantityInput(quantityController.text) != item.quantity) ||
+        unitKey.value != item.unitKey ||
+        category.value != item.category;
+    final canSave =
+        trimmedName.isNotEmpty &&
+        isQuantityValid &&
+        isChanged &&
+        !isSaved.value;
 
     void save() {
       if (!canSave || isSaved.value) {
@@ -113,7 +118,11 @@ class ShoppingItemEditorView extends HookWidget {
             onPressed: canSave ? save : null,
             child: Text(editor.save),
           ),
-          OutlinedButton(onPressed: onCancel, child: Text(editor.cancel)),
+          TextButton(
+            style: buildCompactTextButtonTheme(context).style,
+            onPressed: onDelete,
+            child: Text(editor.delete),
+          ),
         ],
       ),
       child: Column(
@@ -127,27 +136,14 @@ class ShoppingItemEditorView extends HookWidget {
             textInputAction: TextInputAction.next,
           ),
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.end,
             spacing: AppSpacing.space12,
             children: [
-              SizedBox(
-                width: _quantityFieldWidth,
-                child: Focus(
-                  canRequestFocus: false,
-                  skipTraversal: true,
-                  onFocusChange: (hasFocus) =>
-                      hasLeftQuantity.value = !hasFocus,
-                  child: LabeledTextField(
-                    label: editor.quantity,
-                    controller: quantityController,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    inputFormatters: [_quantityCharacters],
-                    textCapitalization: TextCapitalization.none,
-                    hasError: showsQuantityError,
-                  ),
-                ),
+              ShoppingQuantityField(
+                controller: quantityController,
+                hasError: showsQuantityError,
+                showsStepper: isQuantityStepped(currentUnitKey),
+                onFocusChange: (hasFocus) => hasLeftQuantity.value = !hasFocus,
               ),
               Expanded(
                 child: ShoppingUnitChips(
@@ -159,7 +155,12 @@ class ShoppingItemEditorView extends HookWidget {
               ),
             ],
           ),
-          _QuantityMessage(showsError: showsQuantityError),
+          if (showsQuantityError)
+            _QuantityError(
+              message: isZeroQuantityInput(quantityController.text)
+                  ? editor.zeroQuantity
+                  : editor.invalidQuantity(max: maxQuantity),
+            ),
           SelectField(
             label: editor.category,
             value: marketCategoryLabel(translations, category.value),
@@ -175,27 +176,19 @@ class ShoppingItemEditorView extends HookWidget {
   }
 }
 
-class _QuantityMessage extends StatelessWidget {
-  const _QuantityMessage({required this.showsError});
+class _QuantityError extends StatelessWidget {
+  const _QuantityError({required this.message});
 
-  final bool showsError;
+  final String message;
 
   @override
-  Widget build(BuildContext context) {
-    final editor = context.t.shoppingList.editor;
-    final colors = context.colors;
-    if (!showsError) {
-      return Text(
-        editor.hint,
-        style: AppTypography.smallLabel.copyWith(color: colors.inkSecondary),
-      );
-    }
-    return Semantics(
-      liveRegion: true,
-      child: Text(
-        editor.invalidQuantity(max: maxQuantity),
-        style: AppTypography.smallLabel.copyWith(color: colors.categoryRed),
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Text(
+      message,
+      style: AppTypography.smallLabel.copyWith(
+        color: context.colors.categoryRed,
       ),
-    );
-  }
+    ),
+  );
 }

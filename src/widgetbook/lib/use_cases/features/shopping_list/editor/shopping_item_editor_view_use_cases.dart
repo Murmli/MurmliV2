@@ -11,7 +11,7 @@ Widget _editor(ShoppingItem item) => SheetPreview(
     item: item,
     categoryOrder: MarketCategory.values,
     onSave: close,
-    onCancel: () => close(null),
+    onDelete: () => close(null),
   ),
 );
 

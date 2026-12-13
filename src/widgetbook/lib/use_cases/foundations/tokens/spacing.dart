@@ -34,14 +34,14 @@ Widget spacingScale(BuildContext context) => FoundationPage(
             _SpacingRow(
               name: step.name,
               caption: '${step.value.toInt()} px',
-              barWidth: step.value,
+              gap: step.value,
             ),
             const SizedBox(height: AppSpacing.space12),
           ],
           _SpacingRow(
             name: 'screenMargin',
             caption: _screenMarginCaption,
-            barWidth: AppSpacing.screenMargin,
+            gap: AppSpacing.screenMargin,
           ),
         ],
       ),
@@ -53,12 +53,12 @@ class _SpacingRow extends StatelessWidget {
   const _SpacingRow({
     required this.name,
     required this.caption,
-    required this.barWidth,
+    required this.gap,
   });
 
   final String name;
   final String caption;
-  final double barWidth;
+  final double gap;
 
   @override
   Widget build(BuildContext context) {
@@ -74,12 +74,31 @@ class _SpacingRow extends StatelessWidget {
             style: textTheme.bodySmall?.copyWith(color: colors.inkSecondary),
           ),
           const SizedBox(height: AppSpacing.space4),
-          ColoredBox(
-            color: colors.inkSecondary,
-            child: SizedBox(width: barWidth, height: AppSpacing.space16),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _GapBox(color: colors.surfaceSecondary),
+              SizedBox(width: gap),
+              _GapBox(color: colors.surfaceSecondary),
+            ],
           ),
         ],
       ),
     );
   }
+}
+
+class _GapBox extends StatelessWidget {
+  const _GapBox({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: color,
+      borderRadius: BorderRadius.circular(AppRadius.small / 2),
+    ),
+    child: const SizedBox(width: 32, height: 32),
+  );
 }

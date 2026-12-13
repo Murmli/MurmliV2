@@ -4,9 +4,9 @@ import 'package:app/app/features/shopping_list/models/lists/shopping_list_choice
 import 'package:app/app/features/shopping_list/models/lists/shopping_list_summary.dart';
 import 'package:app/app/features/shopping_list/models/lists/vanished_shopping_list.dart';
 import 'package:app/app/features/shopping_list/views/lists/shopping_list_switcher_view.dart';
-import 'package:app/app/ui_kit/components/lists/list_entry.dart';
 import 'package:app/app/ui_kit/components/notices/inline_notice.dart';
 import 'package:app/app/ui_kit/components/sheets/bottom_sheet_frame.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:app/app/ui_kit/foundations/app_theme.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,18 +20,20 @@ ShoppingListSummary _list(
   String id,
   String name, {
   int openItemCount = 2,
+  int itemCount = 2,
   bool isOwned = true,
 }) => ShoppingListSummary(
   id: id,
   name: name,
   openItemCount: openItemCount,
+  itemCount: itemCount,
   isOwned: isOwned,
 );
 
 final _threeLists = [
-  _list('wochenmarkt', 'Wochenmarkt', openItemCount: 0),
-  _list('grillabend', 'Grillabend', openItemCount: 1),
-  _list('picknick', 'Picknick', openItemCount: 7),
+  _list('wochenmarkt', 'Wochenmarkt', openItemCount: 0, itemCount: 0),
+  _list('grillabend', 'Grillabend', openItemCount: 1, itemCount: 3),
+  _list('picknick', 'Picknick', openItemCount: 7, itemCount: 7),
 ];
 
 class _Calls {
@@ -46,6 +48,7 @@ ShoppingListSwitcherView _view(
   List<ShoppingListSummary>? lists,
   String? openedListId = 'grillabend',
   bool canCreateList = true,
+  bool isAtOwnListLimit = false,
   VanishedShoppingList? vanished,
   VoidCallback? onClosed,
 }) => ShoppingListSwitcherView(
@@ -53,11 +56,13 @@ ShoppingListSwitcherView _view(
     lists: lists ?? _threeLists,
     openedListId: openedListId,
     canCreateList: canCreateList,
+    isAtOwnListLimit: isAtOwnListLimit,
   ),
   vanished: vanished,
   onOpenList: calls.opened.add,
   onRenameList: calls.renamed.add,
   onCreateList: () => calls.created++,
+  ownListLimit: 42,
   onClosed: onClosed ?? () => calls.closed++,
 );
 
@@ -66,6 +71,7 @@ Future<_Calls> _pump(
   List<ShoppingListSummary>? lists,
   String? openedListId = 'grillabend',
   bool canCreateList = true,
+  bool isAtOwnListLimit = false,
   VanishedShoppingList? vanished,
   double width = 800,
 }) async {
@@ -81,6 +87,7 @@ Future<_Calls> _pump(
       lists: lists,
       openedListId: openedListId,
       canCreateList: canCreateList,
+      isAtOwnListLimit: isAtOwnListLimit,
       vanished: vanished,
     ),
   );
@@ -106,6 +113,9 @@ Future<BuildContext> _pumpSheetHost(WidgetTester tester) async {
 double _frameHeight(WidgetTester tester) =>
     tester.getSize(find.byType(BottomSheetFrame)).height;
 
+Finder _tileFinderOf(String name) =>
+    find.ancestor(of: find.text(name), matching: find.byType(ListTile));
+
 Finder _pencilOf(String name) => find.byTooltip('„$name“ umbenennen');
 
 FilledButton _createButton(WidgetTester tester) => tester.widget<FilledButton>(
@@ -121,43 +131,67 @@ void main() {
       await _pump(tester);
 
       expect(find.text('Wochenmarkt'), findsOneWidget);
-      expect(find.text('Nichts offen'), findsOneWidget);
+      expect(find.text('Leer'), findsOneWidget);
       expect(find.text('Grillabend'), findsOneWidget);
       expect(find.text('1 offen'), findsOneWidget);
       expect(find.text('Picknick'), findsOneWidget);
       expect(find.text('7 offen'), findsOneWidget);
     });
 
-    testWidgets('marks only the opened list with the check and the value', (
-      tester,
-    ) async {
+    testWidgets('highlights only the opened list without a check mark and '
+        'marks it as selected with the value', (tester) async {
       final handle = tester.ensureSemantics();
       await _pump(tester);
 
-      expect(find.byIcon(Icons.check), findsOneWidget);
       expect(
-        find.descendant(
-          of: find.ancestor(
-            of: find.text('Grillabend'),
-            matching: find.byType(ListEntry),
-          ),
-          matching: find.byIcon(Icons.check),
-        ),
-        findsOneWidget,
+        tester
+            .widgetList<ListTile>(find.byType(ListTile))
+            .map((tile) => tile.selected),
+        [false, true, false],
+      );
+      expect(find.byIcon(Symbols.check_rounded), findsNothing);
+      expect(
+        tester.getSemantics(_tileFinderOf('Grillabend')),
+        isSemantics(isSelected: true, value: 'geöffnet'),
       );
       expect(find.semantics.byValue('geöffnet'), findsOneWidget);
       handle.dispose();
     });
 
-    testWidgets('without an opened list no row carries the check', (
-      tester,
-    ) async {
+    testWidgets('without an opened list no row is selected', (tester) async {
       final handle = tester.ensureSemantics();
       await _pump(tester, openedListId: null);
 
-      expect(find.byIcon(Icons.check), findsNothing);
+      expect(
+        tester
+            .widgetList<ListTile>(find.byType(ListTile))
+            .where((tile) => tile.selected),
+        isEmpty,
+      );
       expect(find.semantics.byValue('geöffnet'), findsNothing);
       handle.dispose();
+    });
+
+    testWidgets('shows no icon in front of a list', (tester) async {
+      await _pump(tester);
+
+      for (final list in _threeLists) {
+        final icons = find.descendant(
+          of: _tileFinderOf(list.name),
+          matching: find.byType(Icon),
+        );
+        expect(icons, findsWidgets);
+        for (var index = 0; index < icons.evaluate().length; index++) {
+          expect(
+            tester.getRect(icons.at(index)).left,
+            greaterThan(tester.getRect(find.text(list.name)).right),
+          );
+        }
+      }
+      expect(
+        tester.getRect(find.text('Grillabend')).left,
+        greaterThan(tester.getRect(_tileFinderOf('Grillabend')).left),
+      );
     });
 
     testWidgets('shows the default name for an unnamed list', (tester) async {
@@ -198,7 +232,7 @@ void main() {
     ) async {
       await _pump(tester, lists: const [], openedListId: null);
 
-      expect(find.byType(ListEntry), findsNothing);
+      expect(find.byType(ListTile), findsNothing);
       expect(find.text('Deine Listen'), findsOneWidget);
       expect(find.text('Neue Liste'), findsOneWidget);
       expect(find.byType(InlineNotice), findsNothing);
@@ -234,17 +268,43 @@ void main() {
       expect(calls.created, 1);
     });
 
-    testWidgets('a disabled action shows no hint and does nothing', (
-      tester,
-    ) async {
-      final calls = await _pump(tester, canCreateList: false);
+    testWidgets('a disabled action does nothing and names the limit below '
+        'it', (tester) async {
+      final calls = await _pump(
+        tester,
+        canCreateList: false,
+        isAtOwnListLimit: true,
+      );
 
       expect(_createButton(tester).onPressed, isNull);
       await tester.tap(find.text('Neue Liste'), warnIfMissed: false);
       expect(calls.created, 0);
-      expect(find.textContaining('Limit'), findsNothing);
-      expect(find.textContaining('42'), findsNothing);
-      expect(find.textContaining('maximal'), findsNothing);
+      final hint = find.text(
+        'Höchstens 42 eigene Listen. Lösche eine, um eine neue anzulegen.',
+      );
+      expect(hint, findsOneWidget);
+      expect(
+        tester.getRect(hint).top,
+        greaterThan(tester.getRect(find.text('Neue Liste')).bottom),
+      );
+    });
+
+    testWidgets(
+      'while the lists are unavailable the action is disabled without a limit hint',
+      (tester) async {
+        final calls = await _pump(tester, canCreateList: false);
+
+        expect(_createButton(tester).onPressed, isNull);
+        await tester.tap(find.text('Neue Liste'), warnIfMissed: false);
+        expect(calls.created, 0);
+        expect(find.textContaining('Höchstens'), findsNothing);
+      },
+    );
+
+    testWidgets('an enabled action shows no limit hint', (tester) async {
+      await _pump(tester);
+
+      expect(find.textContaining('Höchstens'), findsNothing);
     });
   });
 
@@ -270,27 +330,6 @@ void main() {
       expect(find.text('Neue Liste').hitTestable(), findsOneWidget);
       expect(find.text('Deine Listen').hitTestable(), findsOneWidget);
     });
-
-    testWidgets('the corner button expands to the full height and back', (
-      tester,
-    ) async {
-      await _pump(tester, lists: manyLists, openedListId: null);
-      final cappedHeight = _frameHeight(tester);
-      expect(find.byTooltip('Vergrößern'), findsOneWidget);
-
-      await tester.tap(find.byTooltip('Vergrößern'));
-      await tester.pumpAndSettle();
-
-      expect(find.byTooltip('Verkleinern'), findsOneWidget);
-      expect(_frameHeight(tester), greaterThan(cappedHeight));
-      expect(find.text('Neue Liste').hitTestable(), findsOneWidget);
-
-      await tester.tap(find.byTooltip('Verkleinern'));
-      await tester.pumpAndSettle();
-
-      expect(find.byTooltip('Vergrößern'), findsOneWidget);
-      expect(_frameHeight(tester), cappedHeight);
-    });
   });
 
   group('ShoppingListSwitcherView vanished notice', () {
@@ -315,13 +354,11 @@ void main() {
           ),
         ),
         isSemantics(
-          label:
-              'Die geöffnete Liste steht nicht mehr zur Verfügung.\n'
-              'Betroffene Liste: „Grillabend bei Anna“',
+          label: '„Grillabend bei Anna“ gibt es nicht mehr.',
           isLiveRegion: true,
         ),
       );
-      expect(find.byIcon(Icons.close), findsNothing);
+      expect(find.byIcon(Symbols.close_rounded), findsNothing);
       handle.dispose();
     });
 
@@ -333,7 +370,7 @@ void main() {
         vanished: const VanishedShoppingList(listId: 'gone', listName: ''),
       );
 
-      expect(find.text('Betroffene Liste: „Einkaufsliste“'), findsOneWidget);
+      expect(find.text('„Einkaufsliste“ gibt es nicht mehr.'), findsOneWidget);
     });
 
     testWidgets('shows no notice without a vanished list', (tester) async {
@@ -453,11 +490,13 @@ void main() {
               lists: _threeLists,
               openedListId: null,
               canCreateList: true,
+              isAtOwnListLimit: false,
             ),
             vanished: vanished,
             onOpenList: close,
             onRenameList: calls.renamed.add,
             onCreateList: () => calls.created++,
+            ownListLimit: 42,
             onClosed: () => calls.closed++,
           ),
         ),

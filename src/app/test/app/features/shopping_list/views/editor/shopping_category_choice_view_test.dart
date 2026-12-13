@@ -1,6 +1,8 @@
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
 import 'package:app/app/features/shopping_list/views/editor/shopping_category_choice_view.dart';
-import 'package:app/app/ui_kit/components/lists/list_entry.dart';
+import 'package:app/app/ui_kit/components/lists/selectable_list_row.dart';
+import 'package:app/app/ui_kit/components/tiles/category_tile.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -30,8 +32,10 @@ Future<List<MarketCategory>> _pumpChoice(
   return chosen;
 }
 
-List<ListEntry> _entries(WidgetTester tester) => tester
-    .widgetList<ListEntry>(find.byType(ListEntry, skipOffstage: false))
+List<SelectableListRow> _rows(WidgetTester tester) => tester
+    .widgetList<SelectableListRow>(
+      find.byType(SelectableListRow, skipOffstage: false),
+    )
     .toList();
 
 void main() {
@@ -44,7 +48,7 @@ void main() {
         order: reversed,
       );
 
-      expect(_entries(tester).map((entry) => entry.title).toList(), [
+      expect(_rows(tester).map((row) => row.title).toList(), [
         'Verschiedenes',
         'Tiefkühlkost',
         'Tiernahrung',
@@ -70,14 +74,33 @@ void main() {
       ]);
     });
 
-    testWidgets('marks only the selected category', (tester) async {
+    testWidgets('highlights only the selected category, without a check and '
+        'selected for screen readers', (tester) async {
+      final handle = tester.ensureSemantics();
       await _pumpChoice(tester, selected: MarketCategory.dairy);
 
-      final selectedEntries = _entries(tester)
-          .where((entry) => entry.isSelected)
+      final selectedRows = _rows(tester)
+          .where((row) => row.isSelected)
           .toList();
-      expect(selectedEntries.single.title, 'Milchprodukte');
-      expect(find.byIcon(Icons.check), findsOneWidget);
+      expect(selectedRows.single.title, 'Milchprodukte');
+      final selectionMarks = find
+          .byIcon(Symbols.check_rounded)
+          .evaluate()
+          .where(
+            (icon) =>
+                icon.findAncestorWidgetOfExactType<CategoryTile>() == null,
+          );
+      expect(selectionMarks, isEmpty);
+      expect(
+        tester.getSemantics(
+          find.ancestor(
+            of: find.text('Milchprodukte'),
+            matching: find.byType(ListTile),
+          ),
+        ),
+        isSemantics(isSelected: true),
+      );
+      handle.dispose();
     });
 
     testWidgets('reports the tapped category once', (tester) async {

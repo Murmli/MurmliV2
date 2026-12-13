@@ -60,7 +60,7 @@ final _typographyEntry = RegExp(
   r"name: '(\w+)',\s*style: AppTypography\.(\w+),",
 );
 final _spacingEntry = RegExp(
-  r"(?:\(name: '(\w+)', value: AppSpacing\.(\w+)\)|_SpacingRow\(\s*name: '(\w+)',\s*caption: [^,]+,\s*barWidth: AppSpacing\.(\w+),?\s*\))",
+  r"(?:\(name: '(\w+)', value: AppSpacing\.(\w+)\)|_SpacingRow\(\s*name: '(\w+)',\s*caption: [^,]+,\s*gap: AppSpacing\.(\w+),?\s*\))",
 );
 final _radiusEntry = RegExp(r"\(name: '(\w+)', value: AppRadius\.(\w+)\)");
 
@@ -87,7 +87,9 @@ final _typographyStyles = <String, TextStyle>{
   'body': AppTypography.body,
   'label': AppTypography.label,
   'smallLabel': AppTypography.smallLabel,
-  'caption': AppTypography.caption,
+  'rowTitle': AppTypography.rowTitle,
+  'sectionTitle': AppTypography.sectionTitle,
+  'rowDetail': AppTypography.rowDetail,
 };
 
 final _textThemeRoles = <String, TextStyle? Function(TextTheme)>{

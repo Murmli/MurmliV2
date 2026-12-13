@@ -1,5 +1,6 @@
 import 'package:app/app/ui_kit/components/inputs/progress_pill.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -9,6 +10,12 @@ import '../../../../helpers/reduced_motion.dart';
 const _label = '2 von 16 erledigt';
 const _maximumLabelWidth = 80.0;
 const _maximumPillWidth = _maximumLabelWidth + 2 * AppSpacing.space8;
+
+Finder _counter(int checkedCount, int totalCount) => find.byWidgetPredicate(
+  (widget) =>
+      widget is Text &&
+      widget.data?.replaceAll(' ', '') == '$checkedCount/$totalCount',
+);
 
 ProgressPill _pill({
   int checkedCount = 2,
@@ -88,20 +95,69 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('processing shows no counter', (tester) async {
-      await pumpComponent(tester, _pill(isProcessing: true));
+    testWidgets('processing without items shows no counter', (tester) async {
+      await pumpComponent(
+        tester,
+        _pill(checkedCount: 0, totalCount: 0, isProcessing: true),
+      );
 
-      expect(find.text('2 / 16'), findsNothing);
-      expect(find.text('2/16'), findsNothing);
+      expect(_counter(0, 0), findsNothing);
       await tester.pumpWidget(const SizedBox());
     });
 
-    testWidgets('processing pill has the fixed width of 36 and height 22', (
-      tester,
-    ) async {
-      await pumpComponent(tester, Center(child: _pill(isProcessing: true)));
+    testWidgets('processing without items has the fixed width of 36 and '
+        'height 22', (tester) async {
+      await pumpComponent(
+        tester,
+        Center(
+          child: _pill(checkedCount: 0, totalCount: 0, isProcessing: true),
+        ),
+      );
 
       expect(tester.getSize(find.byType(ProgressPill)), const Size(36, 22));
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('processing with items shows a spinner before the counter', (
+      tester,
+    ) async {
+      await pumpComponent(tester, _pill(isProcessing: true));
+
+      final spinner = find.descendant(
+        of: find.byType(ProgressPill),
+        matching: find.byType(RotationTransition),
+      );
+      expect(spinner, findsOneWidget);
+      expect(_counter(2, 16), findsOneWidget);
+      expect(
+        tester.getCenter(spinner).dx,
+        lessThan(tester.getCenter(_counter(2, 16)).dx),
+      );
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('a complete count shows a check before the counter', (
+      tester,
+    ) async {
+      await pumpComponent(tester, _pill(checkedCount: 16));
+
+      expect(find.byIcon(Symbols.check_rounded), findsOneWidget);
+      expect(_counter(16, 16), findsOneWidget);
+    });
+
+    testWidgets('an incomplete count shows no check', (tester) async {
+      await pumpComponent(tester, _pill());
+
+      expect(find.byIcon(Symbols.check_rounded), findsNothing);
+    });
+
+    testWidgets('processing a complete count shows the spinner, no check', (
+      tester,
+    ) async {
+      await pumpComponent(tester, _pill(checkedCount: 16, isProcessing: true));
+
+      expect(find.byIcon(Symbols.check_rounded), findsNothing);
+      expect(_counter(16, 16), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     });
 
@@ -134,7 +190,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 600));
 
       await pumpComponent(tester, _pill());
-      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
 
       expect(tester.hasRunningAnimations, isFalse);
     });

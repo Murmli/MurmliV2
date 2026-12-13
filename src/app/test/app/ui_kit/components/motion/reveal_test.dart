@@ -6,7 +6,7 @@ import '../../../../helpers/pump/pump_component.dart';
 import '../../../../helpers/reduced_motion.dart';
 
 const _childHeight = 60.0;
-const _shortDuration = Duration(milliseconds: 200);
+const _mediumDuration = Duration(milliseconds: 300);
 
 class _Host extends StatelessWidget {
   const _Host({
@@ -161,7 +161,7 @@ void main() {
 
       expect(_revealHeight(tester), inExclusiveRange(0, _childHeight));
 
-      await tester.pump(_shortDuration);
+      await tester.pump(_mediumDuration);
 
       expect(_revealHeight(tester), 0);
     });
@@ -176,7 +176,7 @@ void main() {
 
       expect(_revealHeight(tester), inExclusiveRange(0, _childHeight));
 
-      await tester.pump(_shortDuration);
+      await tester.pump(_mediumDuration);
 
       expect(_revealHeight(tester), _childHeight);
     });
@@ -203,5 +203,25 @@ void main() {
 
       expect(_revealHeight(tester), _childHeight);
     });
+
+    testWidgets('clips the child only while it is sizing', (tester) async {
+      await _pumpHost(tester, isVisible: false);
+
+      await _pumpHost(tester, isVisible: true);
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(_clipBehaviors(tester), [Clip.hardEdge]);
+
+      await tester.pump(_mediumDuration);
+
+      expect(_clipBehaviors(tester), [Clip.none]);
+    });
   });
 }
+
+List<Clip> _clipBehaviors(WidgetTester tester) => [
+  for (final clip in tester.widgetList<ClipRect>(
+    find.descendant(of: find.byType(Reveal), matching: find.byType(ClipRect)),
+  ))
+    clip.clipBehavior,
+];

@@ -1,5 +1,4 @@
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
-import 'package:app/app/features/shopping_list/views/order/shopping_category_order_header.dart';
 import 'package:app/app/features/shopping_list/views/order/shopping_category_order_row.dart';
 import 'package:app/app/features/shopping_list/views/order/shopping_category_order_view.dart';
 import 'package:material_ui/material_ui.dart';
@@ -27,14 +26,6 @@ Widget defaultOrderShoppingCategoryOrderView(BuildContext context) =>
 )
 Widget changedOrderShoppingCategoryOrderView(BuildContext context) =>
     _OrderDemo(initialOrder: _changedOrder);
-
-@widgetbook.UseCase(
-  name: 'Header',
-  type: ShoppingCategoryOrderHeader,
-  path: '[Features]/Shopping list/Order',
-)
-Widget headerShoppingCategoryOrderHeader(BuildContext context) =>
-    Material(child: ShoppingCategoryOrderHeader(onBack: () {}));
 
 @widgetbook.UseCase(
   name: 'Default',

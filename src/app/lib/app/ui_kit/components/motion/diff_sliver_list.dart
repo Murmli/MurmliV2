@@ -63,7 +63,7 @@ class _DiffSliverListState<T> extends State<DiffSliverList<T>> {
         removedIndices.length + insertedIndices.length >
             _maximumAnimatedOperations
         ? Duration.zero
-        : AppMotion.short(context);
+        : AppMotion.medium(context);
     final list = _listKey.currentState!;
     for (final index in removedIndices) {
       final removedItem = previousItems[index];

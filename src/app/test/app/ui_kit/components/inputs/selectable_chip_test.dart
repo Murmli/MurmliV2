@@ -10,10 +10,11 @@ Widget _chip({
   required bool isSelected,
   VoidCallback? onTap,
   String? semanticsLabel,
+  String label = 'kg',
 }) => Align(
   alignment: Alignment.topLeft,
   child: SelectableChip(
-    label: 'kg',
+    label: label,
     isSelected: isSelected,
     onTap: onTap ?? () {},
     semanticsLabel: semanticsLabel,
@@ -46,6 +47,15 @@ void main() {
         expect(taps, 1);
       });
     }
+
+    testWidgets('a single letter chip is at least 48 wide with the letter '
+        'centered', (tester) async {
+      await pumpComponent(tester, _chip(isSelected: false, label: 'l'));
+
+      final chip = tester.getRect(find.byType(SelectableChip));
+      expect(chip.width, greaterThanOrEqualTo(48));
+      expect(tester.getCenter(find.text('l')).dx, closeTo(chip.center.dx, 1));
+    });
 
     testWidgets('the screen reader reads the written out unit as a selected '
         'button', (tester) async {
@@ -85,12 +95,12 @@ void main() {
       await pumpComponent(tester, _chip(isSelected: true));
       await tester.pump(const Duration(milliseconds: 20));
 
-      expect(_fill(tester), isNot(AppColors.light.ink));
+      expect(_fill(tester), isNot(AppColors.light.primarySoft));
       expect(_fill(tester), isNot(AppColors.light.surface));
 
       await tester.pumpAndSettle();
 
-      expect(_fill(tester), AppColors.light.ink);
+      expect(_fill(tester), AppColors.light.primarySoft);
     });
 
     testWidgets('selecting switches the fill at once under reduced motion', (
@@ -101,7 +111,7 @@ void main() {
       await pumpComponent(tester, _chip(isSelected: true));
       await tester.pump();
 
-      expect(_fill(tester), AppColors.light.ink);
+      expect(_fill(tester), AppColors.light.primarySoft);
     });
   });
 }

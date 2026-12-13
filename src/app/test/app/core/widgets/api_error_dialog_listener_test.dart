@@ -1,4 +1,5 @@
 import 'package:app/app/core/api/api_client_provider.dart';
+import 'package:app/app/ui_kit/components/dialogs/copyable_code.dart';
 import 'package:app/app/ui_kit/components/dialogs/message_dialog.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:dio/dio.dart';
@@ -10,6 +11,10 @@ import '../../../helpers/authentication.dart';
 import '../../../helpers/fakes/http_client_adapter.dart';
 import '../../../helpers/lifecycle.dart';
 import '../../../helpers/pump/pump_app.dart';
+
+Finder supportCode(String traceId) => find.byWidgetPredicate(
+  (widget) => widget is CopyableCode && widget.code == traceId,
+);
 
 void main() {
   final translations = AppLocale.de.buildSync().apiError;
@@ -44,7 +49,10 @@ void main() {
         await failRequest(tester);
 
         expect(find.byType(MessageDialog), findsOneWidget);
-        expect(find.text(sentTraceId(adapter.requests.single)), findsOneWidget);
+        expect(
+          supportCode(sentTraceId(adapter.requests.single)),
+          findsOneWidget,
+        );
       },
     );
 
@@ -57,7 +65,10 @@ void main() {
         await failRequest(tester);
 
         expect(find.byType(MessageDialog), findsOneWidget);
-        expect(find.text(sentTraceId(adapter.requests.first)), findsOneWidget);
+        expect(
+          supportCode(sentTraceId(adapter.requests.first)),
+          findsOneWidget,
+        );
       },
     );
 
@@ -72,7 +83,7 @@ void main() {
         await failRequest(tester);
 
         expect(find.byType(MessageDialog), findsOneWidget);
-        expect(find.text(sentTraceId(adapter.requests.last)), findsOneWidget);
+        expect(supportCode(sentTraceId(adapter.requests.last)), findsOneWidget);
       },
     );
 

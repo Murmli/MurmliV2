@@ -13,7 +13,9 @@ import 'themes/divider_theme.dart';
 import 'themes/input_decoration_theme.dart';
 import 'themes/lists/list_tile_theme.dart';
 import 'themes/progress_indicator_theme.dart';
+import 'themes/snack_bar_theme.dart';
 import 'themes/switch_theme.dart';
+import 'themes/text_selection_theme.dart';
 
 abstract final class AppTheme {
   static final light = _build(AppColors.light, Brightness.light);
@@ -58,10 +60,10 @@ abstract final class AppTheme {
       titleSmall: AppTypography.label,
       bodyLarge: AppTypography.bodyLarge,
       bodyMedium: AppTypography.body,
-      bodySmall: AppTypography.caption.copyWith(fontWeight: FontWeight.w500),
+      bodySmall: AppTypography.smallLabel.copyWith(fontWeight: FontWeight.w500),
       labelLarge: AppTypography.label,
       labelMedium: AppTypography.label,
-      labelSmall: AppTypography.caption,
+      labelSmall: AppTypography.smallLabel,
     ).apply(bodyColor: colors.ink, displayColor: colors.ink);
 
     return ThemeData(
@@ -82,7 +84,9 @@ abstract final class AppTheme {
       bottomSheetTheme: buildBottomSheetTheme(colors),
       progressIndicatorTheme: buildProgressIndicatorTheme(colors),
       switchTheme: buildSwitchTheme(colors),
+      snackBarTheme: buildSnackBarTheme(colors),
       inputDecorationTheme: buildInputDecorationTheme(colors),
+      textSelectionTheme: buildTextSelectionTheme(colors),
       extensions: [colors],
     );
   }

@@ -1,6 +1,7 @@
 import 'package:app/app/ui_kit/foundations/app_colors.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:murmli_widgetbook/support/background_panel.dart';
 import 'package:murmli_widgetbook/support/foundation_page.dart';
 import 'package:murmli_widgetbook/support/group_card.dart';
 import 'package:murmli_widgetbook/support/hex_code.dart';
@@ -17,25 +18,18 @@ Widget shadowLevels(BuildContext context) {
     groups: [
       GroupCard(
         title: 'Shadows',
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: colors.background,
-            borderRadius: BorderRadius.circular(AppRadius.small),
-          ),
-          child: Padding(
-            padding: const EdgeInsetsDirectional.all(AppSpacing.space32),
-            child: Wrap(
-              spacing: AppSpacing.space32,
-              runSpacing: AppSpacing.space32,
-              children: [
-                const _ShadowLevel(name: 'Flat', shadows: []),
-                _ShadowLevel(name: 'cardShadow', shadows: colors.cardShadow),
-                _ShadowLevel(
-                  name: 'navigationShadow',
-                  shadows: colors.navigationShadow,
-                ),
-              ],
-            ),
+        child: BackgroundPanel(
+          child: Wrap(
+            spacing: AppSpacing.space32,
+            runSpacing: AppSpacing.space32,
+            children: [
+              const _ShadowLevel(name: 'Flat', shadows: []),
+              _ShadowLevel(name: 'cardShadow', shadows: colors.cardShadow),
+              _ShadowLevel(
+                name: 'navigationShadow',
+                shadows: colors.navigationShadow,
+              ),
+            ],
           ),
         ),
       ),
@@ -64,7 +58,7 @@ class _ShadowLevel extends StatelessWidget {
           DecoratedBox(
             decoration: BoxDecoration(
               color: colors.surface,
-              borderRadius: BorderRadius.circular(AppRadius.card),
+              borderRadius: BorderRadius.circular(AppRadius.large),
               boxShadow: shadows,
             ),
             child: const SizedBox(width: 160, height: 96),

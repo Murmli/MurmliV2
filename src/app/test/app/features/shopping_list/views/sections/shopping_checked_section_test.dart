@@ -2,6 +2,10 @@ import 'package:app/app/features/shopping_list/models/categories/market_category
 import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
 import 'package:app/app/features/shopping_list/views/items/shopping_item_row.dart';
 import 'package:app/app/features/shopping_list/views/sections/shopping_checked_section.dart';
+import 'package:app/app/ui_kit/components/motion/reveal_transition.dart';
+import 'package:app/app/ui_kit/components/tiles/category_tile.dart';
+import 'package:app/app/ui_kit/components/tiles/check_circle.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -28,7 +32,6 @@ ShoppingItem _item(String name) => ShoppingItem(
 
 class _Calls {
   int toggledSection = 0;
-  int cleared = 0;
   int toggledItem = 0;
   int menuOpened = 0;
 }
@@ -55,7 +58,6 @@ Future<_Calls> _pumpSection(
             items: value.items,
             isExpanded: value.isExpanded,
             onToggleCheckedSection: () => calls.toggledSection++,
-            onClearChecked: () => calls.cleared++,
             onToggleChecked: (_) => calls.toggledItem++,
             onOpenMenu: (_) => calls.menuOpened++,
             onEdit: (_) {},
@@ -81,7 +83,7 @@ double _revealedRowHeight(WidgetTester tester) => tester
     .getSize(
       find.ancestor(
         of: _rows(),
-        matching: find.byType(SizeTransition, skipOffstage: false),
+        matching: find.byType(RevealTransition, skipOffstage: false),
       ),
     )
     .height;
@@ -127,6 +129,42 @@ void main() {
       handle.dispose();
     });
 
+    testWidgets('leads the header with a check tile in the size of a category '
+        'header tile and ends it with the chevron', (tester) async {
+      await _pumpSection(tester, ValueNotifier(_State([_item('A')])));
+
+      final tile = tester.getRect(
+        find.ancestor(
+          of: find.byIcon(Symbols.check_rounded).first,
+          matching: find.byType(CategoryTile),
+        ),
+      );
+      final label = tester.getRect(find.text('Abgehakt · 1'));
+      final chevron = tester.getRect(find.byIcon(Symbols.expand_more_rounded));
+
+      expect(tile.size, Size.square(CategoryTileSize.sectionHeader.edge));
+      expect(tile.right, lessThan(label.left));
+      expect(label.right, lessThanOrEqualTo(chevron.left));
+    });
+
+    testWidgets('centres the header tile over the check circle of a row', (
+      tester,
+    ) async {
+      await _pumpSection(tester, ValueNotifier(_State([_item('A')])));
+
+      final tile = tester.getRect(
+        find.ancestor(
+          of: find.byIcon(Symbols.check_rounded).first,
+          matching: find.byType(CategoryTile),
+        ),
+      );
+
+      expect(
+        tester.getCenter(find.byType(CheckCircle)).dx,
+        closeTo(tile.center.dx, 1),
+      );
+    });
+
     testWidgets('a tap on the header only toggles the section', (tester) async {
       final calls = await _pumpSection(
         tester,
@@ -135,43 +173,7 @@ void main() {
 
       await tester.tap(find.text('Abgehakt · 1'));
 
-      expect(
-        (calls.toggledSection, calls.cleared, calls.toggledItem),
-        (1, 0, 0),
-      );
-    });
-
-    for (final isExpanded in [true, false]) {
-      testWidgets('Leeren is visible and reports the intent when '
-          '${isExpanded ? 'expanded' : 'collapsed'}', (tester) async {
-        final calls = await _pumpSection(
-          tester,
-          ValueNotifier(_State([_item('A')], isExpanded: isExpanded)),
-        );
-
-        await tester.tap(find.text('Leeren'));
-
-        expect(
-          (calls.cleared, calls.toggledSection, calls.menuOpened),
-          (1, 0, 0),
-        );
-      });
-    }
-
-    testWidgets('the clear button is at least 48 high', (tester) async {
-      await _pumpSection(tester, ValueNotifier(_State([_item('A')])));
-
-      expect(
-        tester
-            .getSize(
-              find.descendant(
-                of: find.byType(TextButton),
-                matching: find.byType(InkWell),
-              ),
-            )
-            .height,
-        greaterThanOrEqualTo(48),
-      );
+      expect((calls.toggledSection, calls.toggledItem), (1, 0));
     });
 
     testWidgets('collapsed shows no row and expanding builds them', (
@@ -231,7 +233,6 @@ void main() {
 
       expect(_sectionExtent(tester), 0);
       expect(find.text('Abgehakt · 1'), findsNothing);
-      expect(find.text('Leeren'), findsNothing);
       expect(_rows(), findsNothing);
     });
 

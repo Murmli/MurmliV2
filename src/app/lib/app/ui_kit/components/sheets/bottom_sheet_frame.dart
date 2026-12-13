@@ -11,16 +11,11 @@ import 'overlay_route_settings.dart';
 
 enum BottomSheetHeight {
   fitContent(maxHeightFactor: 1),
-  capped(maxHeightFactor: 0.6),
-  expanded(maxHeightFactor: 1, fillsAvailableHeight: true);
+  capped(maxHeightFactor: 0.6);
 
-  const BottomSheetHeight({
-    required this.maxHeightFactor,
-    this.fillsAvailableHeight = false,
-  });
+  const BottomSheetHeight({required this.maxHeightFactor});
 
   final double maxHeightFactor;
-  final bool fillsAvailableHeight;
 }
 
 class BottomSheetFrame extends StatelessWidget {
@@ -28,7 +23,6 @@ class BottomSheetFrame extends StatelessWidget {
     required this.child,
     this.title,
     this.header,
-    this.trailing,
     this.actions,
     this.height = BottomSheetHeight.fitContent,
     super.key,
@@ -42,7 +36,6 @@ class BottomSheetFrame extends StatelessWidget {
 
   final String? title;
   final Widget? header;
-  final Widget? trailing;
   final Widget child;
   final Widget? actions;
   final BottomSheetHeight height;
@@ -51,7 +44,6 @@ class BottomSheetFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     final title = this.title;
     final header = this.header;
-    final trailing = this.trailing;
     final actions = this.actions;
     final windowHeight = MediaQuery.sizeOf(context).height;
     final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
@@ -66,10 +58,7 @@ class BottomSheetFrame extends StatelessWidget {
           height.maxHeightFactor * windowHeight,
         );
         final sheet = ConstrainedBox(
-          constraints: BoxConstraints(
-            minHeight: height.fillsAvailableHeight ? maxHeight : 0,
-            maxHeight: maxHeight,
-          ),
+          constraints: BoxConstraints(maxHeight: maxHeight),
           child: Semantics(
             scopesRoute: true,
             namesRoute: true,
@@ -84,26 +73,15 @@ class BottomSheetFrame extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (headContent != null || trailing != null)
+                  if (headContent != null)
                     Padding(
                       padding: const EdgeInsetsDirectional.only(
                         top: AppSpacing.space8,
                         bottom: AppSpacing.space4,
                       ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          Expanded(child: headContent ?? const SizedBox()),
-                          ?trailing,
-                        ],
-                      ),
+                      child: headContent,
                     ),
-                  Flexible(
-                    fit: height.fillsAvailableHeight
-                        ? FlexFit.tight
-                        : FlexFit.loose,
-                    child: SingleChildScrollView(child: child),
-                  ),
+                  Flexible(child: SingleChildScrollView(child: child)),
                   if (actions != null)
                     Padding(
                       padding: const EdgeInsetsDirectional.only(
@@ -122,7 +100,7 @@ class BottomSheetFrame extends StatelessWidget {
             ),
           ),
         );
-        final duration = AppMotion.short(context);
+        final duration = AppMotion.medium(context);
         // AnimatedSize mutates its own layout when a zero duration meets a size change.
         return duration == Duration.zero
             ? sheet

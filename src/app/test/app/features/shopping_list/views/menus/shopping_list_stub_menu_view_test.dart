@@ -25,12 +25,12 @@ void main() {
       expect(openedSettings, 1);
     });
 
-    testWidgets('leaves out the cleanup and list sections', (tester) async {
+    testWidgets('leaves out the list and remove sections', (tester) async {
       await pumpView(tester, ShoppingListStubMenuView(onOpenSettings: () {}));
 
-      expect(find.text('AUFRÄUMEN'), findsNothing);
-      expect(find.text('LISTE'), findsNothing);
-      expect(find.text('ENTWICKLUNG'), findsNothing);
+      expect(find.text('Entfernen'), findsNothing);
+      expect(find.text('Liste'), findsNothing);
+      expect(find.text('Entwicklung'), findsNothing);
     });
 
     testWidgets('shows the given debug section', (tester) async {
@@ -42,7 +42,7 @@ void main() {
         ),
       );
 
-      expect(find.text('ENTWICKLUNG'), findsOneWidget);
+      expect(find.text('Entwicklung'), findsOneWidget);
     });
 
     testWidgets('shows the English texts', (tester) async {

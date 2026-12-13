@@ -11,7 +11,7 @@ import 'core/router/app_router_provider.dart';
 import 'core/widgets/api_error_dialog_listener.dart';
 import 'core/widgets/flavor_banner.dart';
 import 'features/settings/providers/theme_mode_provider.dart';
-import 'features/settings/widgets/apple_disconnect_notice_listener.dart';
+import 'features/settings/widgets/account/apple_disconnect_notice_listener.dart';
 import 'ui_kit/foundations/app_theme.dart';
 
 class MurmliApp extends HookConsumerWidget {

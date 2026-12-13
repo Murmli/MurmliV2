@@ -3,6 +3,7 @@ import 'package:app/app/ui_kit/components/inputs/progress_pill.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:murmli_widgetbook/support/shopping_list/sample_items.dart';
 import 'package:widgetbook/widgetbook.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
@@ -26,11 +27,11 @@ Widget _field(
     child: Align(
       alignment: AlignmentDirectional.topCenter,
       child: PillInputField(
-        key: ValueKey(initialText),
         hint: entry.hint,
         label: entry.label,
         sendLabel: entry.send,
         attachLabel: entry.attach,
+        attachUnavailableHint: context.t.home.comingSoon,
         accessory: accessory,
         announcement: announcement,
         initialText: initialText,
@@ -48,7 +49,7 @@ Widget _pill(BuildContext context, {bool isProcessing = false}) {
     totalCount: 16,
     isProcessing: isProcessing,
     semanticsLabel: isProcessing
-        ? translations.entry.processing(text: 'Milch')
+        ? translations.entry.processing(text: sampleEntryItemName)
         : translations.progress(checked: 2, total: 16),
   );
 }
@@ -69,7 +70,7 @@ Widget typedPillInputField(BuildContext context) => _field(
   context,
   initialText: context.knobs.string(
     label: 'Text',
-    initialValue: '2 Liter Milch',
+    initialValue: sampleEntryText,
   ),
 );
 
@@ -89,7 +90,9 @@ Widget withProgressPillPillInputField(BuildContext context) =>
 Widget processingPillInputField(BuildContext context) => _field(
   context,
   accessory: _pill(context, isProcessing: true),
-  announcement: context.t.shoppingList.entry.processing(text: 'Milch'),
+  announcement: context.t.shoppingList.entry.processing(
+    text: sampleEntryItemName,
+  ),
 );
 
 @widgetbook.UseCase(

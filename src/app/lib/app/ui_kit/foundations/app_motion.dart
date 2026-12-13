@@ -1,11 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
 abstract final class AppMotion {
-  static const Curve curve = Curves.easeOut;
-  static const Curve reverseCurve = Curves.easeIn;
+  static const Curve curve = Easing.standard;
+  static const Curve reverseCurve = Easing.standardAccelerate;
 
   static Duration short(BuildContext context) =>
-      MediaQuery.disableAnimationsOf(context)
-      ? Duration.zero
-      : const Duration(milliseconds: 200);
+      _unlessReduced(context, const Duration(milliseconds: 200));
+
+  static Duration medium(BuildContext context) =>
+      _unlessReduced(context, const Duration(milliseconds: 300));
+
+  static Duration _unlessReduced(BuildContext context, Duration duration) =>
+      MediaQuery.disableAnimationsOf(context) ? Duration.zero : duration;
 }

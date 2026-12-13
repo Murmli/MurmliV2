@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:app/app/ui_kit/foundations/app_theme.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:murmli_widgetbook/support/background_panel.dart';
 import 'package:murmli_widgetbook/support/foundation_page.dart';
 import 'package:murmli_widgetbook/support/group_card.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
@@ -16,26 +17,27 @@ Widget themedBottomSheet(BuildContext context) => FoundationPage(
   groups: [
     GroupCard(
       title: 'Bottom sheet',
-      child: SizedBox(
-        width: 280,
-        height: 360,
-        child: _StaticBottomSheet(
-          builder: (context) => Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                title: Text(context.t.settings.language.system),
-                onTap: () {},
-              ),
-              ListTile(
-                title: Text(context.t.settings.language.german),
-                onTap: () {},
-              ),
-              ListTile(
-                title: Text(context.t.settings.language.english),
-                onTap: () {},
-              ),
-            ],
+      child: BackgroundPanel(
+        child: SizedBox(
+          width: 280,
+          child: _StaticBottomSheet(
+            builder: (context) => Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ListTile(
+                  title: Text(context.t.settings.language.system),
+                  onTap: () {},
+                ),
+                ListTile(
+                  title: Text(context.t.settings.language.german),
+                  onTap: () {},
+                ),
+                ListTile(
+                  title: Text(context.t.settings.language.english),
+                  onTap: () {},
+                ),
+              ],
+            ),
           ),
         ),
       ),

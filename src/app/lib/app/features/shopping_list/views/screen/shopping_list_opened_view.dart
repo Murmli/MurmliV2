@@ -7,6 +7,7 @@ import '../../../../ui_kit/components/notices/inline_notice.dart';
 import '../../../../ui_kit/components/status_message.dart';
 import '../../../../ui_kit/foundations/app_colors.dart';
 import '../../../../ui_kit/foundations/app_spacing.dart';
+import '../../../../ui_kit/foundations/app_symbols.dart';
 import '../../models/categories/displayed_category_order.dart';
 import '../../models/categories/market_category.dart';
 import '../../models/categories/shopping_category_group.dart';
@@ -22,26 +23,34 @@ class ShoppingListOpenedView extends HookWidget {
     required this.header,
     required this.state,
     required this.pendingEntries,
+    required this.entryPlaceholder,
     required this.onSubmitEntry,
     required this.onToggleChecked,
     required this.onOpenMenu,
     required this.onEdit,
     required this.onDelete,
+    required this.onToggleCategory,
     required this.onToggleCheckedSection,
     required this.onClearChecked,
+    required this.onRefresh,
+    this.scrollController,
     super.key,
   });
 
   final Widget header;
   final ShoppingListScreenOpened state;
   final List<PendingShoppingEntry> pendingEntries;
+  final String entryPlaceholder;
   final ValueChanged<String> onSubmitEntry;
   final ValueChanged<ShoppingItem> onToggleChecked;
   final ValueChanged<ShoppingItem> onOpenMenu;
   final ValueChanged<ShoppingItem> onEdit;
   final Future<bool> Function(ShoppingItem item) onDelete;
+  final ValueChanged<MarketCategory> onToggleCategory;
   final VoidCallback onToggleCheckedSection;
   final VoidCallback onClearChecked;
+  final RefreshCallback onRefresh;
+  final ScrollController? scrollController;
 
   @override
   Widget build(BuildContext context) {
@@ -64,81 +73,93 @@ class ShoppingListOpenedView extends HookWidget {
     };
     final isEmpty = state.totalItemCount == 0;
     final bottomGap = MediaQuery.paddingOf(context).bottom + AppSpacing.space16;
-    return CustomScrollView(
-      slivers: [
-        ScrollAwayHeader(child: header),
-        PinnedHeaderSliver(
-          child: ColoredBox(
-            color: context.colors.background,
-            child: Padding(
-              padding: const EdgeInsetsDirectional.only(
-                start: AppSpacing.screenMargin,
-                end: AppSpacing.screenMargin,
-                bottom: AppSpacing.space12,
-              ),
-              child: ShoppingEntryField(
-                checkedCount: state.checkedItemCount,
-                totalCount: state.totalItemCount,
-                pendingEntries: pendingEntries,
-                onSubmitted: onSubmitEntry,
-              ),
-            ),
-          ),
-        ),
-        if (isEmpty)
-          SliverFillRemaining(
-            hasScrollBody: false,
-            child: Padding(
-              padding: EdgeInsetsDirectional.only(bottom: bottomGap),
-              child: StatusMessage(
-                icon: Icons.shopping_cart_outlined,
-                title: translations.empty.title,
-                hint: translations.empty.hint,
-              ),
-            ),
-          )
-        else if (state.openItemCount == 0)
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsetsDirectional.only(
-                start: AppSpacing.screenMargin,
-                end: AppSpacing.screenMargin,
-                bottom: AppSpacing.space12,
-              ),
-              child: InlineNotice(
-                icon: Icons.check_circle_rounded,
-                title: translations.allChecked.title,
-                message: translations.allChecked.hint,
+    final colors = context.colors;
+    return RefreshIndicator(
+      onRefresh: onRefresh,
+      color: colors.primary,
+      backgroundColor: colors.surface,
+      child: CustomScrollView(
+        controller: scrollController,
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          ScrollAwayHeader(child: header),
+          PinnedHeaderSliver(
+            child: ColoredBox(
+              color: colors.background,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(
+                  start: AppSpacing.screenMargin,
+                  end: AppSpacing.screenMargin,
+                  bottom: AppSpacing.space12,
+                ),
+                child: ShoppingEntryField(
+                  checkedCount: state.checkedItemCount,
+                  totalCount: state.totalItemCount,
+                  pendingEntries: pendingEntries,
+                  placeholder: entryPlaceholder,
+                  onSubmitted: onSubmitEntry,
+                ),
               ),
             ),
           ),
-        for (final category in order)
-          ShoppingCategoryGroupSection(
-            key: ValueKey(category),
-            group: ShoppingCategoryGroup(
-              category: category,
-              items: itemsByCategory[category] ?? const [],
+          if (isEmpty)
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Padding(
+                padding: EdgeInsetsDirectional.only(bottom: bottomGap),
+                child: StatusMessage(
+                  icon: Symbols.shopping_cart_rounded,
+                  title: translations.empty.title,
+                  hint: translations.empty.hint,
+                ),
+              ),
+            )
+          else if (state.openItemCount == 0)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(
+                  start: AppSpacing.screenMargin,
+                  end: AppSpacing.screenMargin,
+                  bottom: AppSpacing.space12,
+                ),
+                child: InlineNotice(
+                  icon: Symbols.check_circle_rounded,
+                  title: translations.allChecked.title,
+                  message: translations.allChecked.hint,
+                  actionLabel: translations.allChecked.removeChecked,
+                  onAction: onClearChecked,
+                ),
+              ),
             ),
+          for (final category in order)
+            ShoppingCategoryGroupSection(
+              key: ValueKey(category),
+              group: ShoppingCategoryGroup(
+                category: category,
+                items: itemsByCategory[category] ?? const [],
+              ),
+              isExpanded: !state.collapsedCategories.contains(category),
+              onToggleSection: () => onToggleCategory(category),
+              latestItemOf: (item) => itemsById[item.id] ?? item,
+              onToggleChecked: onToggleChecked,
+              onOpenMenu: onOpenMenu,
+              onEdit: onEdit,
+              onDelete: onDelete,
+            ),
+          ShoppingCheckedSection(
+            key: const ValueKey('checked'),
+            items: state.checkedItems,
+            isExpanded: state.checkedExpanded,
             latestItemOf: (item) => itemsById[item.id] ?? item,
+            onToggleCheckedSection: onToggleCheckedSection,
             onToggleChecked: onToggleChecked,
             onOpenMenu: onOpenMenu,
             onEdit: onEdit,
             onDelete: onDelete,
           ),
-        ShoppingCheckedSection(
-          key: const ValueKey('checked'),
-          items: state.checkedItems,
-          isExpanded: state.checkedExpanded,
-          latestItemOf: (item) => itemsById[item.id] ?? item,
-          onToggleCheckedSection: onToggleCheckedSection,
-          onClearChecked: onClearChecked,
-          onToggleChecked: onToggleChecked,
-          onOpenMenu: onOpenMenu,
-          onEdit: onEdit,
-          onDelete: onDelete,
-        ),
-        if (!isEmpty) SliverToBoxAdapter(child: SizedBox(height: bottomGap)),
-      ],
+          if (!isEmpty) SliverToBoxAdapter(child: SizedBox(height: bottomGap)),
+        ],
+      ),
     );
   }
 }

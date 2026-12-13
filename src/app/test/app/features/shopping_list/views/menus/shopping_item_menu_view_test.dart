@@ -2,6 +2,7 @@ import 'package:app/app/features/shopping_list/models/categories/market_category
 import 'package:app/app/features/shopping_list/models/items/recipe_link.dart';
 import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
 import 'package:app/app/features/shopping_list/views/menus/shopping_item_menu_view.dart';
+import 'package:app/app/ui_kit/components/lists/list_entry.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../../helpers/pump/pump_view.dart';
@@ -29,6 +30,7 @@ ShoppingItem _item({
 
 class _Calls {
   int edited = 0;
+  int categoryChanges = 0;
   int deleted = 0;
 }
 
@@ -39,6 +41,7 @@ Future<_Calls> _pumpMenu(WidgetTester tester, ShoppingItem item) async {
     ShoppingItemMenuView(
       item: item,
       onEdit: () => calls.edited++,
+      onChangeCategory: () => calls.categoryChanges++,
       onDelete: () => calls.deleted++,
     ),
   );
@@ -112,7 +115,7 @@ void main() {
       await tester.tap(find.text('Alternative finden'));
       await tester.pump();
 
-      expect((calls.edited, calls.deleted), (0, 0));
+      expect((calls.edited, calls.categoryChanges, calls.deleted), (0, 0, 0));
       handle.dispose();
     });
 
@@ -121,7 +124,33 @@ void main() {
 
       await tester.tap(find.text('Bearbeiten'));
 
-      expect((calls.edited, calls.deleted), (1, 0));
+      expect((calls.edited, calls.categoryChanges, calls.deleted), (1, 0, 0));
+    });
+
+    testWidgets('change category follows edit and calls only its own callback '
+        'once', (tester) async {
+      final calls = await _pumpMenu(tester, _item());
+
+      expect(
+        tester.getTopLeft(find.text('Kategorie ändern')).dy,
+        greaterThan(tester.getTopLeft(find.text('Bearbeiten')).dy),
+      );
+      await tester.tap(find.text('Kategorie ändern'));
+
+      expect((calls.edited, calls.categoryChanges, calls.deleted), (0, 1, 0));
+    });
+
+    testWidgets('delete is neutral because deleting offers undo', (
+      tester,
+    ) async {
+      await _pumpMenu(tester, _item());
+
+      expect(
+        tester
+            .widget<ListEntry>(find.widgetWithText(ListEntry, 'Löschen'))
+            .isDestructive,
+        isFalse,
+      );
     });
 
     for (final checked in [false, true]) {
@@ -131,7 +160,7 @@ void main() {
 
         await tester.tap(find.text('Löschen'));
 
-        expect((calls.edited, calls.deleted), (0, 1));
+        expect((calls.edited, calls.categoryChanges, calls.deleted), (0, 0, 1));
       });
     }
   });

@@ -1,12 +1,19 @@
 import 'package:app/app/core/database/app_database.dart';
 import 'package:app/app/core/database/app_database_provider.dart';
+import 'package:app/app/core/network/network_available_provider.dart';
 import 'package:app/app/features/home/widgets/home_header.dart';
+import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
+import 'package:app/app/features/shopping_list/models/items/new_shopping_item.dart';
+import 'package:app/app/features/shopping_list/providers/items/shopping_item_repository_provider.dart';
+import 'package:app/app/features/shopping_list/providers/lists/opened_shopping_list_provider.dart';
+import 'package:app/app/features/shopping_list/providers/screen/shopping_list_scroll_provider.dart';
 import 'package:app/app/features/shopping_list/views/entry/shopping_entry_field.dart';
 import 'package:app/app/features/shopping_list/views/lists/shopping_list_switcher_view.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../helpers/reduced_motion.dart';
 import '../../../../../helpers/shopping_list/shopping_list_tab.dart';
 
 const _fingerStep = 10.0;
@@ -59,6 +66,7 @@ void main() {
   final translations = AppLocale.de.buildSync();
   final shoppingList = translations.shoppingList;
   final tabTitle = translations.home.tabs.shoppingList.title;
+  final noListTitle = shoppingList.lists.headerTitle;
 
   Finder inHeader(Finder finder) =>
       find.descendant(of: find.byType(HomeHeader), matching: finder);
@@ -67,6 +75,7 @@ void main() {
     testWidgets('while loading it shows the tab title without a subtitle', (
       tester,
     ) async {
+      disableAnimations(tester);
       await openShoppingListTab(tester, firstSyncCompleted: false);
 
       expect(inHeader(find.text(tabTitle)), findsOneWidget);
@@ -74,17 +83,17 @@ void main() {
       expect(find.byTooltip(shoppingList.menu.tooltip), findsOneWidget);
     });
 
-    testWidgets('without a list it shows the tab title without a subtitle', (
+    testWidgets('without a list it shows Listen without a subtitle', (
       tester,
     ) async {
       await openShoppingListTab(tester);
 
-      expect(inHeader(find.text(tabTitle)), findsOneWidget);
+      expect(inHeader(find.text(noListTitle)), findsOneWidget);
       expect(inHeader(find.textContaining('offen')), findsNothing);
       expect(find.byTooltip(shoppingList.menu.tooltip), findsOneWidget);
     });
 
-    testWidgets('an opened list shows its name and its open item count', (
+    testWidgets('an opened list shows only its name without a count', (
       tester,
     ) async {
       await openShoppingListTabWithItems(
@@ -94,7 +103,7 @@ void main() {
       );
 
       expect(inHeader(find.text('Wocheneinkauf')), findsOneWidget);
-      expect(inHeader(find.text(shoppingList.openItemCount(n: 2))), findsOne);
+      expect(inHeader(find.textContaining('offen')), findsNothing);
       expect(inHeader(find.text(tabTitle)), findsNothing);
     });
 
@@ -111,18 +120,6 @@ void main() {
       expect(inHeader(find.text(shoppingList.defaultName)), findsOneWidget);
     });
 
-    testWidgets('a list with only checked items shows nothing open', (
-      tester,
-    ) async {
-      await openShoppingListTabWithItems(
-        tester,
-        openNames: [],
-        checkedNames: ['Eier'],
-      );
-
-      expect(inHeader(find.text(shoppingList.openItemCount(n: 0))), findsOne);
-    });
-
     testWidgets('tapping the options button opens the options menu', (
       tester,
     ) async {
@@ -132,6 +129,73 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(translations.settings.title), findsOneWidget);
+    });
+
+    testWidgets('an opened list shows the offline hint under its name only '
+        'while offline', (tester) async {
+      final container = await openShoppingListTab(
+        tester,
+        networkAvailable: false,
+      );
+      await createShoppingList(tester, container, 'Wocheneinkauf');
+
+      expect(find.text(shoppingList.offline), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text(shoppingList.offline)).dy,
+        greaterThan(tester.getBottomLeft(_listName()).dy),
+      );
+
+      container.read(networkAvailableProvider.notifier).state = true;
+      await tester.pumpAndSettle();
+
+      expect(find.text(shoppingList.offline), findsNothing);
+    });
+
+    testWidgets(
+      'long pressing the name of an opened list opens the rename dialog with the name',
+      (tester) async {
+        await openShoppingListTabWithItems(
+          tester,
+          openNames: ['Joghurt'],
+          checkedNames: [],
+        );
+
+        await tester.longPress(_listName());
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(shoppingList.lists.renameDialog.title),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(Dialog),
+            matching: find.widgetWithText(TextField, 'Wocheneinkauf'),
+          ),
+          findsOneWidget,
+        );
+        expect(find.byType(ShoppingListSwitcherView), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'long pressing the title without a list opens no rename dialog',
+      (tester) async {
+        await openShoppingListTab(tester);
+
+        await tester.longPress(inHeader(find.text(noListTitle)));
+        await tester.pumpAndSettle();
+
+        expect(find.text(shoppingList.lists.renameDialog.title), findsNothing);
+      },
+    );
+
+    testWidgets('without a list it shows no offline hint while offline', (
+      tester,
+    ) async {
+      await openShoppingListTab(tester, networkAvailable: false);
+
+      expect(find.text(shoppingList.offline), findsNothing);
     });
   });
 
@@ -197,6 +261,51 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(shoppingList.menu.rename), findsOneWidget);
+    });
+
+    testWidgets('opening another list after scrolling far down starts it at '
+        'the top with its header visible', (tester) async {
+      final itemNames = [
+        for (var index = 0; index < 40; index++) 'Artikel $index',
+      ];
+      final container = await openShoppingListTabWithItems(
+        tester,
+        openNames: itemNames,
+        checkedNames: [],
+      );
+      await scrollTowardEnd(tester, 1200);
+      expect(_listPosition(tester).pixels, greaterThan(600));
+      final otherListId = await createShoppingList(
+        tester,
+        container,
+        'Getränkemarkt',
+      );
+      await tester.runAsync(
+        () => container.read(shoppingItemRepositoryProvider).addItems(
+          otherListId,
+          [
+            for (final name in itemNames)
+              NewShoppingItem(
+                name: name,
+                category: MarketCategory.miscellaneous,
+              ),
+          ],
+          language: 'de',
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      container.read(openedShoppingListProvider.notifier).open(otherListId);
+      await tester.pumpAndSettle();
+
+      expect(_listPosition(tester).pixels, 0);
+      expect(container.read(shoppingListScrolledAwayProvider), isFalse);
+      expect(_listPosition(tester).maxScrollExtent, greaterThan(600));
+      expect(
+        inHeader(find.text('Getränkemarkt')).hitTestable(),
+        findsOneWidget,
+      );
+      expect(_entryFieldTop(tester), greaterThan(0));
     });
   });
 }

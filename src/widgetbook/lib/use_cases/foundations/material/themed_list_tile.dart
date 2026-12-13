@@ -1,4 +1,7 @@
+import 'package:app/app/ui_kit/components/lists/list_entry.dart';
+import 'package:app/app/ui_kit/foundations/app_colors.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:app/app/ui_kit/foundations/app_theme.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
@@ -38,12 +41,17 @@ Widget themedListTile(BuildContext context) {
               ),
             ),
             StateCell(
-              label: 'Selected',
+              label: 'Selected (check from ListEntry)',
               width: _cellWidth,
               child: _Tile(
                 ListTile(
                   title: title,
                   subtitle: subtitle,
+                  trailing: Icon(
+                    Symbols.check_rounded,
+                    size: ListEntryVariant.standard.checkIconSize,
+                    color: context.colors.primaryText,
+                  ),
                   selected: true,
                   onTap: () {},
                 ),

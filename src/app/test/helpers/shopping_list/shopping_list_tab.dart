@@ -2,15 +2,18 @@ import 'package:app/app/core/authentication/account.dart';
 import 'package:app/app/core/database/app_database.dart';
 import 'package:app/app/core/flavor/flavor.dart';
 import 'package:app/app/core/network/network_available_provider.dart';
+import 'package:app/app/core/storage/preference_keys.dart';
 import 'package:app/app/features/shopping_list/data/parser/mock_shopping_item_parser.dart';
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
 import 'package:app/app/features/shopping_list/models/items/new_shopping_item.dart';
+import 'package:app/app/features/shopping_list/models/writing/shopping_write_holds.dart';
 import 'package:app/app/features/shopping_list/providers/items/shopping_item_parser_provider.dart';
 import 'package:app/app/features/shopping_list/providers/items/shopping_item_repository_provider.dart';
 import 'package:app/app/features/shopping_list/providers/lists/shopping_list_repository_provider.dart';
 import 'package:app/app/features/shopping_list/widgets/screen/shopping_list_screen.dart';
 import 'package:app/app/ui_kit/components/inputs/select_field.dart';
 import 'package:app/i18n/strings.g.dart';
+import 'package:clock/clock.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -32,6 +35,7 @@ Future<ProviderContainer> openShoppingListTab(
   AppDatabase? database,
   Flavor? flavor,
   bool? debugBuild,
+  Clock? clock,
   List<Override> overrides = const [],
 }) async {
   final container = await pumpApp(
@@ -40,6 +44,7 @@ Future<ProviderContainer> openShoppingListTab(
     database: database,
     flavor: flavor,
     debugBuild: debugBuild,
+    clock: clock,
     signedInAccount: shoppingListTestAccount,
     firstSyncCompleted: firstSyncCompleted,
     overrides: [_instantParser, ...overrides],
@@ -59,13 +64,83 @@ Future<ProviderContainer> openShoppingListTab(
   return (element, element as WidgetRef);
 }
 
-Future<void> settleShoppingWrite(WidgetTester tester) async {
+/// With [advanceTime] false the fake clock stays where the write started.
+Future<void> settleShoppingWrite(
+  WidgetTester tester, {
+  bool advanceTime = true,
+}) async {
   for (var round = 0; round < 5; round++) {
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 50)),
     );
-    await tester.pumpAndSettle();
+    if (advanceTime) {
+      await pumpBounded(tester);
+    } else {
+      await tester.pump();
+    }
   }
+}
+
+/// With [advanceTime] false it stops on the first frame that offers the undo,
+/// so the undo time starts at the fake time the test continues from.
+Future<void> swipeAwayShoppingItem(
+  WidgetTester tester,
+  String name, {
+  bool advanceTime = true,
+}) async {
+  await tester.drag(find.text(name), const Offset(-400, 0));
+  if (advanceTime) {
+    await settleShoppingWrite(tester);
+    return;
+  }
+  final undo = find.text(AppLocale.de.buildSync().shoppingList.deletion.undo);
+  for (var frame = 0; frame < 60 && undo.evaluate().isEmpty; frame++) {
+    await tester.pump(const Duration(milliseconds: 16));
+  }
+}
+
+Future<void> undoShoppingDeletion(WidgetTester tester) async {
+  await tester.tap(
+    find.text(AppLocale.de.buildSync().shoppingList.deletion.undo),
+  );
+  await settleShoppingWrite(tester);
+}
+
+Future<List<String>> readSyncCommandKinds(
+  WidgetTester tester,
+  AppDatabase database, {
+  String? recordId,
+}) async {
+  final commands = await tester.runAsync(
+    () => database.select(database.syncCommands).get(),
+  );
+  return [
+    for (final command in commands!)
+      if (recordId == null || command.recordId == recordId) command.kind,
+  ];
+}
+
+/// Pumps frames like `pumpAndSettle`, but for at most [maximum]: the countdown
+/// of the undo snack bar keeps scheduling frames, and settling through it
+/// would also run the snack bar out.
+Future<void> pumpBounded(
+  WidgetTester tester, {
+  Duration maximum = const Duration(milliseconds: 400),
+}) async {
+  const step = Duration(milliseconds: 100);
+  await tester.pump();
+  for (
+    var elapsed = Duration.zero;
+    tester.binding.hasScheduledFrame && elapsed < maximum;
+    elapsed += step
+  ) {
+    await tester.pump(step);
+  }
+}
+
+Future<void> waitForCheckedItemsToMove(WidgetTester tester) async {
+  await tester.pump(checkedItemHoldDuration);
+  await tester.pumpAndSettle();
 }
 
 Future<String> createShoppingList(
@@ -84,8 +159,16 @@ Future<ProviderContainer> openShoppingListTabWithItems(
   WidgetTester tester, {
   required List<String> openNames,
   required List<String> checkedNames,
+  bool isCheckedSectionExpanded = false,
+  Clock? clock,
 }) async {
-  final container = await openShoppingListTab(tester);
+  final container = await openShoppingListTab(
+    tester,
+    storedPreferences: {
+      PreferenceKeys.shoppingListCheckedExpanded: isCheckedSectionExpanded,
+    },
+    clock: clock,
+  );
   final listId = await createShoppingList(tester, container, 'Wocheneinkauf');
   final itemIds = await tester.runAsync(
     () => container.read(shoppingItemRepositoryProvider).addItems(listId, [

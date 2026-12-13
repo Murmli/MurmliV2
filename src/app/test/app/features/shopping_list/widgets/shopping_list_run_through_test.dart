@@ -10,6 +10,7 @@ import 'package:app/app/features/shopping_list/shopping_category_order_page.dart
 import 'package:app/app/features/shopping_list/views/lists/shopping_list_switcher_view.dart';
 import 'package:app/app/features/shopping_list/views/order/shopping_category_order_row.dart';
 import 'package:app/app/ui_kit/components/dialogs/text_input_dialog.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -43,7 +44,7 @@ void main() {
 
   Future<void> enterEntry(WidgetTester tester, String text) async {
     await tester.enterText(find.byType(TextField).first, text);
-    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.testTextInput.receiveAction(TextInputAction.send);
     await settleShoppingWrite(tester);
   }
 
@@ -76,7 +77,7 @@ void main() {
   }
 
   double headerTop(WidgetTester tester, String categoryName) =>
-      tester.getTopLeft(find.text(categoryName)).dy;
+      tester.getTopLeft(find.textContaining('$categoryName · ')).dy;
 
   Future<String> seedListWithCheckedItem(
     WidgetTester tester,
@@ -120,7 +121,7 @@ void main() {
         )!,
         PreferenceKeys.shoppingListCheckedExpanded:
             preferences.getBool(PreferenceKeys.shoppingListCheckedExpanded) ??
-            true,
+            false,
       },
       database: container.read(appDatabaseProvider),
     );
@@ -153,6 +154,7 @@ void main() {
           find.bySemanticsLabel(shoppingList.checkItem(name: 'Milch')),
         );
         await settleShoppingWrite(tester);
+        await waitForCheckedItemsToMove(tester);
         expect(
           find.text(shoppingList.checkedSection(count: 1)),
           findsOneWidget,
@@ -182,14 +184,7 @@ void main() {
         await settleShoppingWrite(tester);
         expect(find.text('Äpfel'), findsNothing);
 
-        await tester.tap(find.text(shoppingList.checkedSectionClear));
-        await tester.pumpAndSettle();
-        await tester.tap(
-          find.widgetWithText(
-            FilledButton,
-            menu.deleteCheckedDialog.confirm(n: 1),
-          ),
-        );
+        await tapMenuEntry(tester, menu.deleteChecked);
         await settleShoppingWrite(tester);
         expect(find.text('Milch'), findsNothing);
         expect(find.text('Vollkornbrot'), findsOneWidget);
@@ -212,7 +207,7 @@ void main() {
           tester.getCenter(
             find.descendant(
               of: dairyRow,
-              matching: find.byIcon(Icons.drag_indicator),
+              matching: find.byIcon(Symbols.drag_indicator_rounded),
             ),
           ),
         );
@@ -291,9 +286,10 @@ void main() {
         'section are the same', (tester) async {
       final container = await openShoppingListTab(tester);
       await seedListWithCheckedItem(tester, container);
-      expect(find.text('Eier'), findsOneWidget);
-      await tester.tap(find.text(shoppingList.checkedSection(count: 1)));
-      await tester.pumpAndSettle();
+      for (var toggle = 0; toggle < 2; toggle++) {
+        await tester.tap(find.text(shoppingList.checkedSection(count: 1)));
+        await tester.pumpAndSettle();
+      }
       expect(find.text('Eier'), findsNothing);
 
       await restartWithSameData(tester, container);
@@ -308,10 +304,9 @@ void main() {
         'section are the same', (tester) async {
       final container = await openShoppingListTab(tester);
       await seedListWithCheckedItem(tester, container);
-      for (var toggle = 0; toggle < 2; toggle++) {
-        await tester.tap(find.text(shoppingList.checkedSection(count: 1)));
-        await tester.pumpAndSettle();
-      }
+      expect(find.text('Eier'), findsNothing);
+      await tester.tap(find.text(shoppingList.checkedSection(count: 1)));
+      await tester.pumpAndSettle();
       expect(find.text('Eier'), findsOneWidget);
 
       await restartWithSameData(tester, container);

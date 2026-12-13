@@ -8,7 +8,7 @@ import 'package:app/app/features/shopping_list/views/entry/shopping_entry_field.
 import 'package:app/app/features/shopping_list/views/items/shopping_item_row.dart';
 import 'package:app/app/features/shopping_list/views/screen/shopping_list_opened_view.dart';
 import 'package:app/app/ui_kit/components/inputs/progress_pill.dart';
-import 'package:app/app/ui_kit/components/tiles/category_tile.dart';
+import 'package:app/app/ui_kit/components/tiles/check_circle.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -52,9 +52,11 @@ class _Host extends StatefulWidget {
     this.categoryOrder,
     this.pendingEntries = const [],
     this.header = const SizedBox.shrink(),
+    this.onRefresh,
     super.key,
   });
 
+  final RefreshCallback? onRefresh;
   final Widget header;
   final List<ShoppingItem> items;
   final List<MarketCategory>? categoryOrder;
@@ -99,6 +101,7 @@ class _HostState extends State<_Host> {
           id: 'list',
           name: 'Liste',
           openItemCount: 0,
+          itemCount: 0,
           isOwned: true,
         ),
       ],
@@ -106,24 +109,29 @@ class _HostState extends State<_Host> {
       items: _items,
       categoryOrder: widget.categoryOrder ?? MarketCategory.values,
       checkedExpanded: true,
+      collapsedCategories: const {},
+      heldItemIds: const {},
     ) as ShoppingListScreenOpened,
     pendingEntries: widget.pendingEntries,
+    entryPlaceholder: 'z. B. 2 l Milch',
     onSubmitEntry: (_) {},
     onToggleChecked: _toggle,
     onOpenMenu: (_) {},
     onEdit: (_) {},
     onDelete: (_) async => false,
+    onToggleCategory: (_) {},
     onToggleCheckedSection: () {},
     onClearChecked: () {},
+    onRefresh: widget.onRefresh ?? () async {},
   );
 }
 
-Finder _tileOf(String name) => find.descendant(
+Finder _checkCircleOf(String name) => find.descendant(
   of: find.ancestor(
     of: find.text(name),
     matching: find.byType(ShoppingItemRow),
   ),
-  matching: find.byType(CategoryTile),
+  matching: find.byType(CheckCircle),
 );
 
 double _top(WidgetTester tester, String text) =>
@@ -144,9 +152,9 @@ void main() {
         ),
       );
 
-      expect(find.text('Gemüse').hitTestable(), findsOneWidget);
-      expect(find.text('Milchprodukte').hitTestable(), findsOneWidget);
-      expect(find.text('Früchte').hitTestable(), findsNothing);
+      expect(find.text('Gemüse · 1').hitTestable(), findsOneWidget);
+      expect(find.text('Milchprodukte · 1').hitTestable(), findsOneWidget);
+      expect(find.textContaining('Früchte').hitTestable(), findsNothing);
     });
 
     testWidgets('the headers follow the category order of the state', (
@@ -157,7 +165,10 @@ void main() {
         _item('Joghurt', category: MarketCategory.dairy),
       ];
       await pumpView(tester, _Host(items: items));
-      expect(_top(tester, 'Gemüse'), lessThan(_top(tester, 'Milchprodukte')));
+      expect(
+        _top(tester, 'Gemüse · 1'),
+        lessThan(_top(tester, 'Milchprodukte · 1')),
+      );
 
       await pumpView(
         tester,
@@ -170,7 +181,10 @@ void main() {
           ]),
         ),
       );
-      expect(_top(tester, 'Milchprodukte'), lessThan(_top(tester, 'Gemüse')));
+      expect(
+        _top(tester, 'Milchprodukte · 1'),
+        lessThan(_top(tester, 'Gemüse · 1')),
+      );
     });
 
     testWidgets('the checked section lies below the last category header', (
@@ -189,7 +203,7 @@ void main() {
 
       expect(
         _top(tester, 'Abgehakt · 1'),
-        greaterThan(_top(tester, 'Milchprodukte')),
+        greaterThan(_top(tester, 'Milchprodukte · 1')),
       );
     });
 
@@ -198,12 +212,12 @@ void main() {
     ) async {
       await pumpView(tester, const _Host(items: []));
 
-      expect(find.text('Keine offenen Artikel'), findsOneWidget);
+      expect(find.text('Noch nichts auf der Liste'), findsOneWidget);
       expect(find.byType(ProgressPill), findsNothing);
     });
 
     testWidgets(
-      'only checked items show the notice above the checked section',
+      'only checked items show the notice with the action to remove them above the checked section',
       (tester) async {
         await pumpView(
           tester,
@@ -216,7 +230,8 @@ void main() {
         );
 
         expect(find.text('Alles erledigt'), findsOneWidget);
-        expect(find.text('Keine offenen Artikel'), findsNothing);
+        expect(find.text('Abgehakte entfernen'), findsOneWidget);
+        expect(find.text('Noch nichts auf der Liste'), findsNothing);
         expect(
           _top(tester, 'Alles erledigt'),
           lessThan(_top(tester, 'Abgehakt · 2')),
@@ -225,12 +240,16 @@ void main() {
     );
 
     testWidgets(
-      'one open item shows neither the empty message nor the notice',
+      'one open item shows neither the empty message nor the notice with its action',
       (tester) async {
-        await pumpView(tester, _Host(items: [_item('Karotte')]));
+        await pumpView(
+          tester,
+          _Host(items: [_item('Karotte'), _item('Milch', checked: true)]),
+        );
 
-        expect(find.text('Keine offenen Artikel'), findsNothing);
+        expect(find.text('Noch nichts auf der Liste'), findsNothing);
         expect(find.text('Alles erledigt'), findsNothing);
+        expect(find.text('Abgehakte entfernen'), findsNothing);
       },
     );
 
@@ -248,10 +267,10 @@ void main() {
         ),
       );
 
-      await tester.tap(_tileOf('Karotte'));
+      await tester.tap(_checkCircleOf('Karotte'));
       await tester.pump();
 
-      expect(find.text('Gemüse').hitTestable(), findsNothing);
+      expect(find.textContaining('Gemüse').hitTestable(), findsNothing);
       expect(find.text('Abgehakt · 1'), findsOneWidget);
       expect(
         _top(tester, 'Karotte'),
@@ -272,7 +291,7 @@ void main() {
         ),
       );
 
-      await tester.tap(_tileOf('Karotte'));
+      await tester.tap(_checkCircleOf('Karotte'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
@@ -305,7 +324,7 @@ void main() {
       );
 
       for (final name in ['Karotte', 'Zucchini', 'Spinat']) {
-        await tester.tap(_tileOf(name));
+        await tester.tap(_checkCircleOf(name));
         await tester.pump(const Duration(milliseconds: 50));
       }
       await tester.pumpAndSettle();
@@ -314,7 +333,7 @@ void main() {
         expect(find.text(name), findsOneWidget);
         expect(_top(tester, name), greaterThan(_top(tester, 'Abgehakt · 3')));
       }
-      expect(find.text('Gemüse').hitTestable(), findsNothing);
+      expect(find.textContaining('Gemüse').hitTestable(), findsNothing);
     });
 
     testWidgets(
@@ -413,6 +432,23 @@ void main() {
 
       expect(fieldTop(), 0);
       expect(find.text('A0'), findsNothing);
+    });
+
+    testWidgets('pulling down calls onRefresh once', (tester) async {
+      var refreshCount = 0;
+      await pumpView(
+        tester,
+        _Host(items: [_item('Karotte')], onRefresh: () async => refreshCount++),
+      );
+
+      await tester.fling(
+        find.byType(CustomScrollView),
+        const Offset(0, 300),
+        1000,
+      );
+      await tester.pumpAndSettle();
+
+      expect(refreshCount, 1);
     });
 
     group('with 1,000 items', () {

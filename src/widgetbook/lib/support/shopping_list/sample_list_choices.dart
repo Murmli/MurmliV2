@@ -53,10 +53,12 @@ String _longName(String seed) =>
     List.filled(_longNameLength, seed).join(' ').substring(0, _longNameLength);
 
 int _openItemCount(int index) => switch (index % 5) {
-  0 => 0,
+  0 || 4 => 0,
   1 => 1,
   _ => index % 9 + 2,
 };
+
+int _itemCount(int index) => index % 5 == 4 ? 0 : _openItemCount(index) + 2;
 
 List<ShoppingListSummary> _summaries(List<String> names) => [
   for (final (index, name) in names.indexed)
@@ -64,6 +66,7 @@ List<ShoppingListSummary> _summaries(List<String> names) => [
       id: 'sample-list-$index',
       name: name,
       openItemCount: _openItemCount(index),
+      itemCount: _itemCount(index),
       isOwned: true,
     ),
 ];
@@ -73,30 +76,35 @@ List<ShoppingListSummary> fiveSampleLists() => [
     id: 'sample-list-grill',
     name: 'Grillabend bei Anna',
     openItemCount: 7,
+    itemCount: 9,
     isOwned: true,
   ),
   const ShoppingListSummary(
     id: 'sample-list-market',
     name: 'Wochenmarkt',
     openItemCount: 0,
+    itemCount: 5,
     isOwned: true,
   ),
   const ShoppingListSummary(
     id: 'sample-list-picnic',
     name: 'Picknick am See',
     openItemCount: 1,
+    itemCount: 4,
     isOwned: false,
   ),
   const ShoppingListSummary(
     id: 'sample-list-weekly',
     name: 'Wocheneinkauf',
     openItemCount: 12,
+    itemCount: 12,
     isOwned: true,
   ),
   const ShoppingListSummary(
     id: 'sample-list-unnamed',
     name: '',
-    openItemCount: 3,
+    openItemCount: 0,
+    itemCount: 0,
     isOwned: true,
   ),
 ];

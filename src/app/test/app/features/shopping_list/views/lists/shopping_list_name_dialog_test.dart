@@ -94,22 +94,25 @@ void main() {
   });
 
   group('showShoppingListNameDialog renaming', () {
-    testWidgets('prefills the stored name and shows no hint', (tester) async {
-      await _open(
-        tester,
-        kind: ShoppingListNameDialogKind.rename,
-        initialName: 'Grillabend',
-      );
+    testWidgets(
+      'prefills the stored name, shows no hint and waits for a change',
+      (tester) async {
+        await _open(
+          tester,
+          kind: ShoppingListNameDialogKind.rename,
+          initialName: 'Grillabend',
+        );
 
-      expect(find.text('Liste umbenennen'), findsOneWidget);
-      expect(_fieldText(tester), 'Grillabend');
-      expect(find.text('Speichern'), findsOneWidget);
-      expect(
-        find.text('Den Namen kannst du später im Listenmenü ändern.'),
-        findsNothing,
-      );
-      expect(_confirmButton(tester).onPressed, isNotNull);
-    });
+        expect(find.text('Liste umbenennen'), findsOneWidget);
+        expect(_fieldText(tester), 'Grillabend');
+        expect(find.text('Speichern'), findsOneWidget);
+        expect(
+          find.text('Den Namen kannst du später im Listenmenü ändern.'),
+          findsNothing,
+        );
+        expect(_confirmButton(tester).onPressed, isNull);
+      },
+    );
 
     testWidgets('returns the changed name', (tester) async {
       final result = await _open(

@@ -12,6 +12,7 @@ import '../../models/items/pending_shopping_entry.dart';
 import '../../models/writing/shopping_limits.dart';
 import '../../models/writing/shopping_list_limit.dart';
 import '../../models/writing/shopping_write_result.dart';
+import '../screen/collapsed_shopping_categories_provider.dart';
 import '../shopping_write_guard.dart';
 import 'shopping_item_parser_provider.dart';
 import 'shopping_item_repository_provider.dart';
@@ -68,11 +69,17 @@ class ShoppingItemEntry extends _$ShoppingItemEntry {
       if (accountEpoch != _accountEpoch) {
         return const ShoppingWriteResult.notReady();
       }
-      return await guardShoppingWrite(
+      final result = await guardShoppingWrite(
         () => ref
             .read(shoppingItemRepositoryProvider)
             .addItems(entry.listId, items, language: language),
       );
+      if (result is ShoppingWritten && ref.mounted) {
+        await ref.read(collapsedShoppingCategoriesProvider.notifier).expand([
+          for (final item in items) item.category,
+        ]);
+      }
+      return result;
     } finally {
       if (ref.mounted) {
         state = [

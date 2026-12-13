@@ -14,6 +14,7 @@ import '../../models/lists/vanished_shopping_list.dart';
 import '../../models/writing/shopping_write_result.dart';
 import '../shopping_write_guard.dart';
 import 'ready_shopping_lists_provider.dart';
+import 'shopping_list_opened_times_provider.dart';
 import 'shopping_list_repository_provider.dart';
 
 part 'opened_shopping_list_provider.g.dart';
@@ -109,6 +110,7 @@ class OpenedShoppingList extends _$OpenedShoppingList {
       final listId = _startListId(lists);
       if (listId != null) {
         state = OpenedShoppingListState(listId: listId, notice: state.notice);
+        _recordOpened(listId);
       }
     } else if (previousLists != null &&
         !lists.any((list) => list.id == openedListId)) {
@@ -164,6 +166,13 @@ class OpenedShoppingList extends _$OpenedShoppingList {
             .read(sharedPreferencesProvider)
             .setString(PreferenceKeys.lastOpenedShoppingListId, listId),
       );
+      _recordOpened(listId);
     }
   }
+
+  void _recordOpened(String listId) => unawaited(
+    ref
+        .read(shoppingListOpenedTimesProvider.notifier)
+        .record(listId, _lastLists?.map((list) => list.id) ?? const <String>[]),
+  );
 }

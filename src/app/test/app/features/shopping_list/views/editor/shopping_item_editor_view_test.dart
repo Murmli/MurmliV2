@@ -1,8 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
 import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
 import 'package:app/app/features/shopping_list/models/items/shopping_item_edit.dart';
 import 'package:app/app/features/shopping_list/views/editor/shopping_item_editor_view.dart';
 import 'package:app/app/ui_kit/components/inputs/labeled_text_field.dart';
+import 'package:app/app/ui_kit/components/inputs/scrolling_chip_row.dart';
 import 'package:app/app/ui_kit/components/inputs/select_field.dart';
 import 'package:app/app/ui_kit/components/inputs/selectable_chip.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,7 +16,7 @@ import '../../../../../helpers/reduced_motion.dart';
 
 const _invalidQuantityText =
     'Menge ungültig. Erlaubt ist eine Zahl über 0 bis 999.999,999 mit höchstens drei Nachkommastellen.';
-const _hintText = 'Menge und Einheit dürfen leer bleiben.';
+const _zeroQuantityText = 'Die Menge muss größer als 0 sein.';
 
 ShoppingItem _item({
   String name = 'Milch',
@@ -37,7 +40,7 @@ ShoppingItem _item({
 
 class _Calls {
   final saved = <ShoppingItemEdit>[];
-  int cancelled = 0;
+  var deleteCount = 0;
 }
 
 ShoppingItemEditorView _editor(_Calls calls, ShoppingItem item) =>
@@ -45,7 +48,7 @@ ShoppingItemEditorView _editor(_Calls calls, ShoppingItem item) =>
       item: item,
       categoryOrder: MarketCategory.values,
       onSave: calls.saved.add,
-      onCancel: () => calls.cancelled++,
+      onDelete: () => calls.deleteCount++,
     );
 
 Future<_Calls> _pump(
@@ -68,6 +71,18 @@ Finder get _nameField => find.byType(TextField).at(0);
 Finder get _quantityField => find.byType(TextField).at(1);
 
 Finder get _saveButton => find.widgetWithText(FilledButton, 'Speichern');
+
+Finder get _decreaseButton => find.byTooltip('Menge verringern');
+
+Finder get _increaseButton => find.byTooltip('Menge erhöhen');
+
+bool _isStepEnabled(WidgetTester tester, Finder button) =>
+    tester
+        .widget<IconButton>(
+          find.ancestor(of: button, matching: find.byType(IconButton)),
+        )
+        .onPressed !=
+    null;
 
 bool _isSaveEnabled(WidgetTester tester) =>
     tester.widget<FilledButton>(_saveButton).onPressed != null;
@@ -102,7 +117,6 @@ void main() {
       expect(_textOf(tester, _quantityField), '1,5');
       expect(_chip(tester, 'l').isSelected, isTrue);
       expect(find.text('Milchprodukte'), findsOneWidget);
-      expect(find.text(_hintText), findsOneWidget);
     });
 
     testWidgets('leaves quantity empty and every chip off without both', (
@@ -163,7 +177,6 @@ void main() {
           await tester.pump();
 
           expect(find.text(_invalidQuantityText), findsOneWidget);
-          expect(find.text(_hintText), findsNothing);
           expect(
             find.semantics
                 .byLabel(_invalidQuantityText)
@@ -197,7 +210,6 @@ void main() {
         await tester.pump();
 
         expect(find.text(_invalidQuantityText), findsNothing);
-        expect(find.text(_hintText), findsOneWidget);
         expect(_isSaveEnabled(tester), isFalse);
       });
     }
@@ -226,8 +238,21 @@ void main() {
       await tester.enterText(_nameField, 'Brot');
       await tester.pump();
 
-      expect(find.text(_invalidQuantityText), findsOneWidget);
+      expect(find.text(_zeroQuantityText), findsOneWidget);
+      expect(find.text(_invalidQuantityText), findsNothing);
       expect(_isSaveEnabled(tester), isFalse);
+    });
+
+    testWidgets('explains a complete zero with its own message at once', (
+      tester,
+    ) async {
+      await _pump(tester, _item());
+
+      await tester.enterText(_quantityField, '0,000');
+      await tester.pump();
+
+      expect(find.text(_zeroQuantityText), findsOneWidget);
+      expect(find.text(_invalidQuantityText), findsNothing);
     });
 
     testWidgets('hides the error of a prefix again when it regains focus', (
@@ -241,10 +266,10 @@ void main() {
       await tester.showKeyboard(_quantityField);
       await tester.pump();
 
-      expect(find.text(_invalidQuantityText), findsNothing);
+      expect(find.text(_zeroQuantityText), findsNothing);
     });
 
-    testWidgets('shows the hint again after the quantity is fixed', (
+    testWidgets('hides the error again after the quantity is fixed', (
       tester,
     ) async {
       await _pump(tester, _item());
@@ -254,8 +279,70 @@ void main() {
       await tester.enterText(_quantityField, '2');
       await tester.pump();
 
-      expect(find.text(_hintText), findsOneWidget);
+      expect(find.text(_invalidQuantityText), findsNothing);
       expect(_isSaveEnabled(tester), isTrue);
+    });
+
+    testWidgets('blocks saving an unchanged item', (tester) async {
+      await _pump(tester, _item(quantity: 1.5, unitKey: 'liter'));
+
+      expect(_isSaveEnabled(tester), isFalse);
+    });
+
+    testWidgets('blocks saving a quantity written differently but equal', (
+      tester,
+    ) async {
+      await _pump(tester, _item(quantity: 1.5, unitKey: 'liter'));
+
+      await tester.enterText(_quantityField, '1.50');
+      await tester.pump();
+
+      expect(_isSaveEnabled(tester), isFalse);
+    });
+
+    testWidgets('blocks saving a name that differs only in spaces', (
+      tester,
+    ) async {
+      await _pump(tester, _item());
+
+      await tester.enterText(_nameField, ' Milch  ');
+      await tester.pump();
+
+      expect(_isSaveEnabled(tester), isFalse);
+    });
+
+    testWidgets('enables saving after a change of name, quantity, unit or '
+        'category and blocks it again once each is reverted', (tester) async {
+      await _pump(tester, _item(quantity: 1.5, unitKey: 'gram'));
+      final changes =
+          <(String, Future<void> Function(), Future<void> Function())>[
+            (
+              'name',
+              () => tester.enterText(_nameField, 'Hafermilch'),
+              () => tester.enterText(_nameField, 'Milch'),
+            ),
+            (
+              'quantity',
+              () => tester.enterText(_quantityField, '2'),
+              () => tester.enterText(_quantityField, '1,5'),
+            ),
+            ('unit', () => _tapChip(tester, 'kg'), () => _tapChip(tester, 'g')),
+            (
+              'category',
+              () => _chooseCategory(tester, 'Früchte'),
+              () => _chooseCategory(tester, 'Milchprodukte'),
+            ),
+          ];
+
+      for (final (field, change, revert) in changes) {
+        await change();
+        await tester.pump();
+        expect(_isSaveEnabled(tester), isTrue, reason: 'changed $field');
+
+        await revert();
+        await tester.pump();
+        expect(_isSaveEnabled(tester), isFalse, reason: 'reverted $field');
+      }
     });
 
     testWidgets('saves a unit without quantity', (tester) async {
@@ -296,6 +383,8 @@ void main() {
     testWidgets('hands an unknown stored unit back unchanged', (tester) async {
       final calls = await _pump(tester, _item(quantity: 3, unitKey: 'bunch'));
 
+      await tester.enterText(_nameField, 'Petersilie');
+      await tester.pump();
       await tester.tap(_saveButton);
 
       expect(calls.saved.single.unitKey, 'bunch');
@@ -314,16 +403,6 @@ void main() {
       await tester.tap(_saveButton);
 
       expect(calls.saved.single.unitKey, 'milliliter');
-    });
-
-    testWidgets('cancel reports nothing but the cancellation', (tester) async {
-      final calls = await _pump(tester, _item());
-
-      await tester.enterText(_nameField, 'Brot');
-      await tester.tap(find.widgetWithText(OutlinedButton, 'Abbrechen'));
-
-      expect(calls.cancelled, 1);
-      expect(calls.saved, isEmpty);
     });
 
     testWidgets('keeps name and quantity through unit and category changes', (
@@ -464,6 +543,44 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('lines up every unit chip in one row beside the quantity', (
+      tester,
+    ) async {
+      await _pump(tester, _item(), size: const Size(320, 800));
+
+      final quantityFieldCenter = tester.getCenter(_quantityField).dy;
+      final chipCenters = tester
+          .widgetList<SelectableChip>(find.byType(SelectableChip))
+          .map((chip) => tester.getCenter(find.byWidget(chip)).dy)
+          .toSet();
+      expect(chipCenters, {quantityFieldCenter});
+      final chipStarts = tester
+          .widgetList<SelectableChip>(find.byType(SelectableChip))
+          .map((chip) => tester.getTopLeft(find.byWidget(chip)).dx)
+          .toList();
+      expect(chipStarts.last, chipStarts.reduce(math.max));
+      expect(
+        tester.getTopRight(find.widgetWithText(SelectableChip, 'Mehr')).dx,
+        greaterThan(tester.getTopRight(find.byType(ScrollingChipRow)).dx),
+      );
+    });
+
+    testWidgets('scrolls a selected unit at the end of the row into view', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        _item(quantity: 250, unitKey: 'milliliter'),
+        size: const Size(320, 800),
+      );
+      await tester.pump();
+
+      final row = tester.getRect(find.byType(ScrollingChipRow));
+      final chip = tester.getRect(find.widgetWithText(SelectableChip, 'ml'));
+      expect(chip.left, greaterThanOrEqualTo(row.left));
+      expect(chip.right, lessThanOrEqualTo(row.right));
+    });
+
     testWidgets('fits 320 px with a long name, a menu unit and an error', (
       tester,
     ) async {
@@ -481,6 +598,112 @@ void main() {
       await tester.pump();
 
       expect(tester.takeException(), isNull);
+    });
+  });
+  group('ShoppingItemEditorView delete', () {
+    testWidgets('reports deleting the item without saving it', (tester) async {
+      final calls = await _pump(tester, _item());
+
+      await tester.tap(find.widgetWithText(TextButton, 'Artikel löschen'));
+
+      expect(calls.deleteCount, 1);
+      expect(calls.saved, isEmpty);
+    });
+  });
+
+  group('ShoppingItemEditorView quantity stepper', () {
+    for (final unitKey in [null, 'piece', 'package']) {
+      testWidgets('shows minus and plus for the unit $unitKey', (tester) async {
+        await _pump(tester, _item(unitKey: unitKey));
+
+        expect(_decreaseButton, findsOneWidget);
+        expect(_increaseButton, findsOneWidget);
+      });
+    }
+
+    testWidgets('hides minus and plus for a measured unit', (tester) async {
+      await _pump(tester, _item(quantity: 500, unitKey: 'gram'));
+
+      expect(_decreaseButton, findsNothing);
+      expect(_increaseButton, findsNothing);
+    });
+
+    testWidgets('shows minus and plus once a counted unit is chosen', (
+      tester,
+    ) async {
+      await _pump(tester, _item(quantity: 500, unitKey: 'gram'));
+
+      await _tapChip(tester, 'g');
+
+      expect(_increaseButton, findsOneWidget);
+    });
+
+    testWidgets('plus on an empty quantity sets one and enables saving', (
+      tester,
+    ) async {
+      final calls = await _pump(tester, _item());
+
+      await tester.tap(_increaseButton);
+      await tester.pump();
+      await tester.tap(_saveButton);
+
+      expect(_textOf(tester, _quantityField), '1');
+      expect(calls.saved.single.quantity, 1);
+    });
+
+    testWidgets('minus is off for an empty quantity and at one', (
+      tester,
+    ) async {
+      await _pump(tester, _item());
+
+      expect(_isStepEnabled(tester, _decreaseButton), isFalse);
+
+      await tester.tap(_increaseButton);
+      await tester.pump();
+
+      expect(_isStepEnabled(tester, _decreaseButton), isFalse);
+      expect(_textOf(tester, _quantityField), '1');
+    });
+
+    testWidgets('steps a typed quantity by one in the app language', (
+      tester,
+    ) async {
+      await _pump(tester, _item(quantity: 2, unitKey: 'piece'));
+
+      await tester.enterText(_quantityField, '2,5');
+      await tester.pump();
+      await tester.tap(_increaseButton);
+      await tester.pump();
+      expect(_textOf(tester, _quantityField), '3,5');
+
+      await tester.tap(_decreaseButton);
+      await tester.tap(_decreaseButton);
+      await tester.pump();
+      expect(_textOf(tester, _quantityField), '1,5');
+    });
+
+    testWidgets('stepping back to the stored quantity disables saving', (
+      tester,
+    ) async {
+      await _pump(tester, _item(quantity: 2, unitKey: 'piece'));
+
+      await tester.tap(_increaseButton);
+      await tester.pump();
+      expect(_isSaveEnabled(tester), isTrue);
+
+      await tester.tap(_decreaseButton);
+      await tester.pump();
+      expect(_isSaveEnabled(tester), isFalse);
+    });
+
+    testWidgets('both buttons are off for an invalid quantity', (tester) async {
+      await _pump(tester, _item(quantity: 2, unitKey: 'piece'));
+
+      await tester.enterText(_quantityField, '1,2345');
+      await tester.pump();
+
+      expect(_isStepEnabled(tester, _decreaseButton), isFalse);
+      expect(_isStepEnabled(tester, _increaseButton), isFalse);
     });
   });
 }

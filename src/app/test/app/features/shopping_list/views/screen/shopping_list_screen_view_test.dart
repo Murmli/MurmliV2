@@ -6,6 +6,7 @@ import 'package:app/app/features/shopping_list/models/screen/shopping_list_proje
 import 'package:app/app/features/shopping_list/models/screen/shopping_list_screen_state.dart';
 import 'package:app/app/features/shopping_list/views/entry/shopping_entry_field.dart';
 import 'package:app/app/features/shopping_list/views/screen/shopping_list_screen_view.dart';
+import 'package:app/app/ui_kit/components/lists/placeholder_rows.dart';
 import 'package:app/app/ui_kit/components/navigation/scroll_away_header.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../helpers/pump/pump_view.dart';
 
 const _loadingTitle = 'Deine Liste wird geladen …';
+const _offlineTitle = 'Noch keine Verbindung';
 const _offlineSentence = 'Sobald du online bist, erscheint deine Liste.';
 
 ShoppingListScreenState _openedState() {
@@ -36,6 +38,7 @@ ShoppingListScreenState _openedState() {
         id: 'list',
         name: 'Liste',
         openItemCount: 1,
+        itemCount: 1,
         isOwned: true,
       ),
     ],
@@ -43,6 +46,8 @@ ShoppingListScreenState _openedState() {
     items: [item],
     categoryOrder: MarketCategory.values,
     checkedExpanded: false,
+    collapsedCategories: const {},
+    heldItemIds: const {},
   );
 }
 
@@ -56,6 +61,7 @@ Widget _view(
   state: state,
   header: header,
   pendingEntries: pendingEntries,
+  entryPlaceholder: 'z. B. 2 l Milch',
   isOffline: isOffline,
   onCreateList: onCreateList ?? () {},
   onSubmitEntry: (_) {},
@@ -63,17 +69,19 @@ Widget _view(
   onOpenMenu: (_) {},
   onEdit: (_) {},
   onDelete: (_) async => false,
+  onToggleCategory: (_) {},
   onToggleCheckedSection: () {},
   onClearChecked: () {},
+  onRefresh: () async {},
 );
 
 void main() {
   group('ShoppingListScreenView', () {
-    testWidgets('loading online shows the title without entry field, spinner '
-        'and offline sentence', (tester) async {
+    testWidgets('loading online announces the title without entry field, '
+        'spinner and offline sentence', (tester) async {
       await pumpView(tester, _view(const ShoppingListScreenState.loading()));
 
-      expect(find.text(_loadingTitle), findsOneWidget);
+      expect(find.bySemanticsLabel(_loadingTitle), findsOneWidget);
       expect(find.text(_offlineSentence), findsNothing);
       expect(find.byType(ShoppingEntryField), findsNothing);
       expect(find.byType(TextField), findsNothing);
@@ -81,13 +89,15 @@ void main() {
       expect(find.byType(LinearProgressIndicator), findsNothing);
     });
 
-    testWidgets('loading offline adds the offline sentence', (tester) async {
+    testWidgets('loading offline shows the title and the offline sentence', (
+      tester,
+    ) async {
       await pumpView(
         tester,
         _view(const ShoppingListScreenState.loading(), isOffline: true),
       );
 
-      expect(find.text(_loadingTitle), findsOneWidget);
+      expect(find.text(_offlineTitle), findsOneWidget);
       expect(find.text(_offlineSentence), findsOneWidget);
       expect(find.byType(ShoppingEntryField), findsNothing);
     });
@@ -138,7 +148,7 @@ void main() {
       expect(scrollable(), findsNothing);
       expect(
         tester.getBottomLeft(find.text('Kopf')).dy,
-        lessThan(tester.getTopLeft(find.text(_loadingTitle)).dy),
+        lessThan(tester.getTopLeft(find.byType(PlaceholderRows)).dy),
       );
 
       await pumpView(

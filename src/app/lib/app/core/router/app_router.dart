@@ -27,6 +27,7 @@ class AppRouter extends RootStackRouter {
       ],
     ),
     AutoRoute(page: SettingsRoute.page, guards: [signInGuard]),
+    AutoRoute(page: AccountRoute.page, guards: [signInGuard]),
     AutoRoute(page: ShoppingCategoryOrderRoute.page, guards: [signInGuard]),
   ];
 }

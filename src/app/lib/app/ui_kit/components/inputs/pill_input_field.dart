@@ -5,12 +5,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../foundations/app_colors.dart';
 import '../../foundations/app_motion.dart';
 import '../../foundations/app_spacing.dart';
+import '../../foundations/app_symbols.dart';
 import '../motion/reveal.dart';
 import '../motion/reveal_transition.dart';
 import 'utf16_length_limit.dart';
 
 const _fieldHeight = 52.0;
 const _buttonDiameter = 42.0;
+const _disabledSendOpacity = 0.4;
 
 class PillInputField extends HookWidget {
   const PillInputField({
@@ -18,16 +20,22 @@ class PillInputField extends HookWidget {
     required this.label,
     required this.sendLabel,
     required this.onSubmitted,
+    this.placeholder,
     this.accessory,
     this.announcement,
     this.attachLabel,
     this.onAttach,
+    this.attachUnavailableHint,
     this.maxLength,
     this.initialText = '',
     super.key,
   });
 
   final String hint;
+
+  /// Shown in the empty field in place of [hint]; screen readers still hear
+  /// [hint].
+  final String? placeholder;
   final String label;
   final String sendLabel;
   final ValueChanged<String> onSubmitted;
@@ -35,6 +43,9 @@ class PillInputField extends HookWidget {
   final String? announcement;
   final String? attachLabel;
   final VoidCallback? onAttach;
+
+  /// Shown on a tap on the attach button while [onAttach] is null.
+  final String? attachUnavailableHint;
   final int? maxLength;
   final String initialText;
 
@@ -45,13 +56,15 @@ class PillInputField extends HookWidget {
     final controller = useTextEditingController(text: initialText);
     final focusNode = useFocusNode();
     final text = useValueListenable(controller).text;
+    final hintStyle = textTheme.bodyMedium?.copyWith(color: colors.inkTertiary);
+    final placeholder = this.placeholder;
+    final canSend = text.trim().isNotEmpty;
 
     void submit() {
-      if (controller.text.trim().isEmpty) {
-        return;
+      if (controller.text.trim().isNotEmpty) {
+        onSubmitted(controller.text);
+        controller.clear();
       }
-      onSubmitted(controller.text);
-      controller.clear();
     }
 
     return Container(
@@ -82,13 +95,25 @@ class PillInputField extends HookWidget {
                     controller: controller,
                     focusNode: focusNode,
                     decoration: InputDecoration.collapsed(
-                      hintText: hint,
-                      hintStyle: textTheme.bodyMedium?.copyWith(
-                        color: colors.inkTertiary,
-                      ),
+                      hintText: placeholder == null ? hint : null,
+                      hint: placeholder == null
+                          ? null
+                          : Semantics(
+                              label: hint,
+                              excludeSemantics: true,
+                              child: Text(
+                                placeholder,
+                                style: hintStyle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                      hintStyle: hintStyle,
+                      // Overrides the theme's 56 px minimum, which would push the text to the top.
+                      constraints: const BoxConstraints(),
                     ),
                     style: textTheme.bodyMedium?.copyWith(color: colors.ink),
-                    textInputAction: TextInputAction.done,
+                    textInputAction: TextInputAction.send,
                     textCapitalization: TextCapitalization.sentences,
                     maxLines: 1,
                     inputFormatters: [
@@ -125,22 +150,26 @@ class PillInputField extends HookWidget {
               TextFieldTapRegion(
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
+                  spacing: AppSpacing.space4,
                   children: [
-                    if (attachLabel case final attachText?) ...[
+                    if (attachLabel case final attachText?)
                       _FieldActionButton(
-                        icon: Icons.attach_file,
+                        icon: Symbols.attach_file_rounded,
                         label: attachText,
                         isActive: false,
                         onPressed: onAttach,
+                        unavailableHint: attachUnavailableHint,
                       ),
-                      const SizedBox(width: AppSpacing.space4),
-                    ],
-                    _FieldActionButton(
-                      icon: Icons.arrow_upward_rounded,
-                      label: sendLabel,
-                      hint: label,
-                      isActive: text.trim().isNotEmpty,
-                      onPressed: text.trim().isNotEmpty ? submit : null,
+                    AnimatedOpacity(
+                      opacity: canSend ? 1 : _disabledSendOpacity,
+                      duration: AppMotion.short(context),
+                      child: _FieldActionButton(
+                        icon: Symbols.arrow_upward_rounded,
+                        label: sendLabel,
+                        hint: label,
+                        isActive: canSend,
+                        onPressed: canSend ? submit : null,
+                      ),
                     ),
                   ],
                 ),
@@ -160,6 +189,7 @@ class _FieldActionButton extends StatelessWidget {
     required this.isActive,
     this.hint,
     this.onPressed,
+    this.unavailableHint,
   });
 
   final IconData icon;
@@ -167,19 +197,22 @@ class _FieldActionButton extends StatelessWidget {
   final String? hint;
   final bool isActive;
   final VoidCallback? onPressed;
+  final String? unavailableHint;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final shownUnavailableHint = onPressed == null ? unavailableHint : null;
     return Tooltip(
-      message: label,
+      message: shownUnavailableHint ?? label,
+      triggerMode: shownUnavailableHint == null ? null : TooltipTriggerMode.tap,
       excludeFromSemantics: true,
       child: Semantics(
         container: true,
         button: true,
         enabled: onPressed != null,
         label: label,
-        hint: hint,
+        hint: shownUnavailableHint ?? hint,
         onTap: onPressed,
         excludeSemantics: true,
         child: TweenAnimationBuilder<double>(
@@ -200,7 +233,7 @@ class _FieldActionButton extends StatelessWidget {
                 dimension: _buttonDiameter,
                 child: Icon(
                   icon,
-                  size: 20,
+                  size: AppIconSize.medium,
                   color: Color.lerp(
                     colors.inkTertiary,
                     colors.onPrimary,

@@ -100,10 +100,29 @@ abstract final class AppTypography {
     height: 16 / 12,
   );
 
-  static const caption = TextStyle(
+  // Views use these directly instead of through TextTheme, so they pin the
+  // letter spacing Material adds to the theme roles.
+  static const rowTitle = TextStyle(
     fontFamily: bodyFontFamily,
     fontWeight: FontWeight.w600,
-    fontSize: 11,
-    height: 16 / 11,
+    fontSize: 15,
+    height: 20 / 15,
+    letterSpacing: 0.25,
+  );
+
+  static const sectionTitle = TextStyle(
+    fontFamily: bodyFontFamily,
+    fontWeight: FontWeight.w700,
+    fontSize: 13,
+    height: 20 / 13,
+    letterSpacing: 0.1,
+  );
+
+  static const rowDetail = TextStyle(
+    fontFamily: bodyFontFamily,
+    fontWeight: FontWeight.w700,
+    fontSize: 12,
+    height: 16 / 12,
+    letterSpacing: 0.5,
   );
 }

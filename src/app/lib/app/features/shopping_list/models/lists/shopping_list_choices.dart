@@ -11,19 +11,25 @@ class ShoppingListChoices with ShoppingListChoicesMappable {
     required this.lists,
     required this.openedListId,
     required this.canCreateList,
+    required this.isAtOwnListLimit,
   });
 
   final List<ShoppingListSummary> lists;
   final String? openedListId;
   final bool canCreateList;
+  final bool isAtOwnListLimit;
 }
 
 ShoppingListChoices buildShoppingListChoices(
   List<ShoppingListSummary> lists,
   String? openedListId,
-) => ShoppingListChoices(
-  lists: lists,
-  openedListId: openedListId,
-  canCreateList:
-      lists.where((list) => list.isOwned).length < maxOwnListsPerAccount,
-);
+) {
+  final isAtOwnListLimit =
+      lists.where((list) => list.isOwned).length >= maxOwnListsPerAccount;
+  return ShoppingListChoices(
+    lists: lists,
+    openedListId: openedListId,
+    canCreateList: !isAtOwnListLimit,
+    isAtOwnListLimit: isAtOwnListLimit,
+  );
+}

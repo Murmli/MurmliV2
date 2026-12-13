@@ -26,7 +26,9 @@ import 'protocol/sync_response.dart';
 import 'protocol/sync_server_settings.dart';
 import 'response/sync_response_applier.dart';
 import 'response/sync_response_reader.dart';
+import 'sync_command_holds.dart';
 import 'sync_local_data.dart';
+import 'sync_local_restore.dart';
 import 'sync_notice.dart';
 import 'sync_round_outcome.dart';
 import 'sync_write_transaction.dart';
@@ -79,6 +81,7 @@ typedef _RequestInputs = ({
   SyncState state,
   List<SyncCommand> commands,
   int queueLength,
+  int? oldestCommandTime,
 });
 
 typedef _PlannedRequest = ({
@@ -97,7 +100,8 @@ class SyncCore {
     required this._talker,
     required this._signOutLocally,
   }) : _database = database,
-       _local = SyncLocalData(database: database, dataTypes: dataTypes);
+       _local = SyncLocalData(database: database, dataTypes: dataTypes),
+       _holds = SyncCommandHolds(_clock);
 
   final AppDatabase _database;
   final Dio _apiClient;
@@ -106,8 +110,13 @@ class SyncCore {
   final Talker _talker;
   final Future<bool> Function() _signOutLocally;
   final SyncLocalData _local;
-  late final _applier = SyncResponseApplier(local: _local, talker: _talker);
-  final _commandsQueued = StreamController<void>.broadcast();
+  final SyncCommandHolds _holds;
+  late final _applier = SyncResponseApplier(
+    local: _local,
+    talker: _talker,
+    sendableCommandCount: _sendableCommandCount,
+  );
+  final _commandsQueued = StreamController<Duration?>.broadcast();
 
   Future<void> _accountOperations = Future.value();
   String? _expectedAccountId;
@@ -117,16 +126,24 @@ class SyncCore {
   var _consecutiveApplyFailures = 0;
   CancelToken? _requestCancelToken;
 
-  Stream<void> get commandsQueued => _commandsQueued.stream;
+  /// Emits the hold of every write that queued commands, `null` for a write
+  /// without hold, and the hold of every [extendHold] that moved the end.
+  Stream<Duration?> get commandsQueued => _commandsQueued.stream;
 
   /// Runs [action] in one transaction: either all its changes and commands
   /// are stored or none. [action] must not await work outside the database,
   /// which would block all database access meanwhile. Throws
   /// [SyncNotReadyException] before the first completed sync of the
   /// signed-in account.
+  ///
+  /// With [hold], rounds leave the queued commands out until [hold] has
+  /// passed, so [withdraw] can take them back before the server sees them.
+  /// Every held write moves the end of all held commands, which are released
+  /// together.
   Future<T> write<T>(
-    Future<T> Function(SyncWriteTransaction transaction) action,
-  ) async {
+    Future<T> Function(SyncWriteTransaction transaction) action, {
+    Duration? hold,
+  }) async {
     final (result, queuedCommand) = await _database.transaction(() async {
       final state = await _local.readState();
       if (!_isReady(state)) {
@@ -151,13 +168,86 @@ class SyncCore {
           ),
         );
       }
-      return (result, transaction.queuedCommand);
+      final queuedCommandIds = transaction.queuedCommandIds;
+      // Held before the commit, so no round reads the commands unheld.
+      if (hold != null && queuedCommandIds.isNotEmpty) {
+        _holds.hold(queuedCommandIds, hold);
+      }
+      return (result, queuedCommandIds.isNotEmpty);
     });
     if (queuedCommand && !_commandsQueued.isClosed) {
-      _commandsQueued.add(null);
+      _commandsQueued.add(hold);
     }
     return result;
   }
+
+  /// Takes back [commandIds], queued by writes with a hold, and runs
+  /// [restoreLocal] to put back the local values they changed, all in one
+  /// transaction. Succeeds only while every command is still queued, no
+  /// request has carried any of them and no later command targets one of
+  /// their records; otherwise returns `false` and changes nothing.
+  Future<bool> withdraw(
+    List<String> commandIds,
+    Future<void> Function(SyncLocalRestore restore) restoreLocal,
+  ) async {
+    if (commandIds.isEmpty) {
+      return true;
+    }
+    final withdrawn = await _database.transaction(() async {
+      if (!_holds.canWithdraw(commandIds)) {
+        return false;
+      }
+      final commands = await (_database.select(
+        _database.syncCommands,
+      )..where((command) => command.id.isIn(commandIds))).get();
+      if (commands.length != commandIds.toSet().length) {
+        return false;
+      }
+      for (final command in commands) {
+        final laterCommand =
+            await (_database.select(_database.syncCommands)
+                  ..where(
+                    (later) =>
+                        later.recordId.equals(command.recordId) &
+                        later.sequence.isBiggerThanValue(command.sequence) &
+                        later.id.isNotIn(commandIds),
+                  )
+                  ..limit(1))
+                .getSingleOrNull();
+        if (laterCommand != null) {
+          return false;
+        }
+      }
+      await (_database.delete(
+        _database.syncCommands,
+      )..where((command) => command.id.isIn(commandIds))).go();
+      await restoreLocal(_SyncLocalRestore(_local));
+      return true;
+    });
+    if (withdrawn) {
+      _holds.forget(commandIds);
+    }
+    return withdrawn;
+  }
+
+  /// Keeps every held command back for at least [hold] from now, as a held
+  /// write would, without writing. Does nothing when no command is held.
+  void extendHold(Duration hold) {
+    if (_holds.extend(hold) && !_commandsQueued.isClosed) {
+      _commandsQueued.add(hold);
+    }
+  }
+
+  /// The time until held commands may be sent, `null` when none waits.
+  Duration? heldCommandsRemaining() => _holds.remaining();
+
+  /// Whether held commands whose hold has ended still wait for a request to
+  /// carry them.
+  bool hasReleasedHeldCommands() => _holds.hasReleasedCommands();
+
+  /// Releases every held command at once, for the last round before the app
+  /// goes to the background. Returns whether commands were held.
+  bool releaseHeldCommands() => _holds.release();
 
   /// Binds the local data to the signed-in account. Data of another account
   /// is wiped first, `null` wipes everything including the device id. Does
@@ -273,11 +363,23 @@ class SyncCore {
 
   Future<SyncRoundOutcome> _runRoundSteps(_RoundLog log) async {
     while (true) {
-      final inputs = await _database.transaction(_readRequestInputs);
-      if (!_isExpectedAccount(inputs.state) || inputs.state.deviceId == null) {
+      final planned = await _database.transaction(() async {
+        await _forgetHeldCommandsNoLongerQueued();
+        final inputs = await _readRequestInputs();
+        if (!_isExpectedAccount(inputs.state) ||
+            inputs.state.deviceId == null) {
+          return null;
+        }
+        final request = _planRequest(inputs);
+        // In the transaction that reads them, so a withdraw either runs
+        // before and removes them or after and finds them carried.
+        _holds.forget([for (final command in request.sentCommands) command.id]);
+        return (inputs: inputs, request: request);
+      });
+      if (planned == null) {
         return const SyncRoundOutcome.notSignedIn();
       }
-      final request = _planRequest(inputs);
+      final (:inputs, :request) = planned;
       if (request.sentCommands.isNotEmpty || inputs.commands.isEmpty) {
         return _send(request, log);
       }
@@ -337,15 +439,17 @@ class SyncCore {
     _commandLimitAfterTooLarge = null;
     final SyncResponseApplication application;
     try {
-      application = await _database.transaction(
-        () => _applier.apply(
+      application = await _database.transaction(() async {
+        final appliedResponse = await _applier.apply(
           readResponse.response,
           settings: readResponse.settings,
           sentCommands: sentCommands,
           sentState: request.state,
           arrival: arrival,
-        ),
-      );
+        );
+        await _forgetHeldCommandsNoLongerQueued();
+        return appliedResponse;
+      });
     } on Object catch (exception, stackTrace) {
       _talker.handle(exception, stackTrace, 'Applying a sync response failed');
       if (++_consecutiveApplyFailures >= _applyFailuresBeforeDiscardingToken) {
@@ -374,16 +478,66 @@ class SyncCore {
       maxCommandsPerRequest,
       _commandLimitAfterTooLarge ?? maxCommandsPerRequest,
     );
+    final heldBack = await _heldBackCommands();
     final commands =
         await (_database.select(_database.syncCommands)
+              ..where((command) => heldBack?.not() ?? const Constant(true))
               ..orderBy([(command) => OrderingTerm.asc(command.sequence)])
               ..limit(commandLimit))
             .get();
+    final oldestCommand =
+        await (_database.select(_database.syncCommands)
+              ..orderBy([(command) => OrderingTerm.asc(command.sequence)])
+              ..limit(1))
+            .getSingleOrNull();
     return (
       state: state,
       commands: commands,
       queueLength: await _local.commandCount(),
+      oldestCommandTime: oldestCommand?.time,
     );
+  }
+
+  /// The held commands and every later command of their records, which waits
+  /// behind them so the commands of a record reach the server in order.
+  /// `null` while nothing is held.
+  Future<Expression<bool>?> _heldBackCommands() async {
+    final heldCommandIds = _holds.heldCommandIds();
+    if (heldCommandIds.isEmpty) {
+      return null;
+    }
+    final heldCommands = await (_database.select(
+      _database.syncCommands,
+    )..where((command) => command.id.isIn(heldCommandIds))).get();
+    final firstHeldSequenceByRecord = <String, int>{};
+    for (final command in heldCommands) {
+      firstHeldSequenceByRecord.update(
+        command.recordId,
+        (sequence) => min(sequence, command.sequence),
+        ifAbsent: () => command.sequence,
+      );
+    }
+    if (firstHeldSequenceByRecord.isEmpty) {
+      return null;
+    }
+    final table = _database.syncCommands;
+    return Expression.or([
+      for (final MapEntry(key: recordId, value: sequence)
+          in firstHeldSequenceByRecord.entries)
+        table.recordId.equals(recordId) &
+            table.sequence.isBiggerOrEqualValue(sequence),
+    ]);
+  }
+
+  Future<int> _sendableCommandCount() async {
+    final heldBack = await _heldBackCommands();
+    final count = _database.syncCommands.id.count();
+    final query = _database.selectOnly(_database.syncCommands)
+      ..addColumns([count]);
+    if (heldBack != null) {
+      query.where(heldBack.not());
+    }
+    return (await query.getSingle()).read(count) ?? 0;
   }
 
   /// Takes commands in order while the body stays within the size limit, so
@@ -399,9 +553,10 @@ class SyncCore {
           dataTypes: [for (final dataType in _local.dataTypes) dataType.name],
           commands: wireCommands,
           pendingCommandCount: inputs.queueLength,
-          oldestPendingCommandAgeSeconds: commands.isEmpty
-              ? null
-              : max(0, (correctedNow - commands.first.time) ~/ 1000),
+          oldestPendingCommandAgeSeconds: switch (inputs.oldestCommandTime) {
+            final time? => max(0, (correctedNow - time) ~/ 1000),
+            null => null,
+          },
         );
     final maxRequestBytes = state.maxRequestBytes ?? _builtInMaxRequestBytes;
     var requestBytes = _encodedLength(requestWith(const []).toMap());
@@ -520,6 +675,23 @@ class SyncCore {
     return true;
   }
 
+  // Removed scopes and parked commands take held commands out of the queue
+  // without a request, which would otherwise keep the hold alive.
+  Future<void> _forgetHeldCommandsNoLongerQueued() async {
+    final withdrawableIds = _holds.withdrawableCommandIds();
+    if (withdrawableIds.isEmpty) {
+      return;
+    }
+    final commandId = _database.syncCommands.id;
+    final queuedIds =
+        await (_database.selectOnly(_database.syncCommands)
+              ..addColumns([commandId])
+              ..where(commandId.isIn(withdrawableIds)))
+            .map((row) => row.read(commandId)!)
+            .get();
+    _holds.forget(withdrawableIds.difference(queuedIds.toSet()));
+  }
+
   Future<void> _parkOversizedCommand(SyncCommand command) async {
     if (await _database.transaction(
       () => _local.park(command, at: _clock.now()),
@@ -539,6 +711,7 @@ class SyncCore {
   void _resetInMemoryLimits() {
     _commandLimitAfterTooLarge = null;
     _consecutiveApplyFailures = 0;
+    _holds.clear();
   }
 
   SyncNotice _toNotice(SyncNoticeRow notice) => SyncNotice(
@@ -568,14 +741,14 @@ class _SyncWriteTransaction implements SyncWriteTransaction {
   final int _clockOffsetMilliseconds;
   final String? _personalScopeId;
   int? lastCommandTime;
-  var queuedCommand = false;
+  final queuedCommandIds = <String>[];
 
   @override
   String get personalScopeId =>
       _personalScopeId ?? (throw const SyncNotReadyException());
 
   @override
-  Future<void> create({
+  Future<String> create({
     required SyncDataType dataType,
     required String scopeId,
     required String recordId,
@@ -592,7 +765,7 @@ class _SyncWriteTransaction implements SyncWriteTransaction {
   }
 
   @override
-  Future<void> setFields({
+  Future<String> setFields({
     required SyncDataType dataType,
     required String scopeId,
     required String recordId,
@@ -609,7 +782,7 @@ class _SyncWriteTransaction implements SyncWriteTransaction {
   }
 
   @override
-  Future<void> delete({
+  Future<String> delete({
     required SyncDataType dataType,
     required String scopeId,
     required String recordId,
@@ -621,7 +794,7 @@ class _SyncWriteTransaction implements SyncWriteTransaction {
     fields: null,
   );
 
-  Future<void> _queue(
+  Future<String> _queue(
     SyncCommandKind kind,
     SyncDataType dataType, {
     required String scopeId,
@@ -641,11 +814,12 @@ class _SyncWriteTransaction implements SyncWriteTransaction {
       time: time,
     );
     final database = _local.database;
+    final commandId = newUuid();
     await database
         .into(database.syncCommands)
         .insert(
           SyncCommandsCompanion.insert(
-            id: newUuid(),
+            id: commandId,
             kind: kind.name,
             scopeId: scopeId,
             dataType: dataType.name,
@@ -654,7 +828,8 @@ class _SyncWriteTransaction implements SyncWriteTransaction {
             time: time,
           ),
         );
-    queuedCommand = true;
+    queuedCommandIds.add(commandId);
+    return commandId;
   }
 
   // A small backward jump of the clock keeps the time of the previous
@@ -670,6 +845,30 @@ class _SyncWriteTransaction implements SyncWriteTransaction {
         : now;
     lastCommandTime = time;
     return time;
+  }
+}
+
+class _SyncLocalRestore implements SyncLocalRestore {
+  _SyncLocalRestore(this._local);
+
+  final SyncLocalData _local;
+
+  @override
+  Future<void> restoreRecord({
+    required SyncDataType dataType,
+    required String scopeId,
+    required String recordId,
+    required Map<String, Object?> fields,
+  }) {
+    if (_local.dataTypeNamed(dataType.name) != dataType) {
+      throw ArgumentError.value(dataType.name, 'dataType', 'not registered');
+    }
+    return dataType.writeServerRecord(
+      _local.database,
+      scopeId: scopeId,
+      recordId: recordId,
+      fields: fields,
+    );
   }
 }
 

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:app/app/ui_kit/components/dialogs/message_dialog.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,7 +12,7 @@ void main() {
     testWidgets('tapping the confirm label closes the dialog', (tester) async {
       final result = showMessageDialog(
         await pumpDialogHost(tester),
-        icon: Icons.error_outline,
+        icon: Symbols.error_rounded,
         title: 'Titel',
         message: 'Text',
         confirmLabel: 'Verstanden',
@@ -31,7 +32,7 @@ void main() {
       unawaited(
         showMessageDialog(
           await pumpDialogHost(tester),
-          icon: Icons.error_outline,
+          icon: Symbols.error_rounded,
           title: 'Titel',
           message: 'Text',
           confirmLabel: 'Verstanden',

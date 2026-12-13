@@ -1,8 +1,12 @@
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../ui_kit/foundations/app_spacing.dart';
 import '../../models/items/shopping_item.dart';
 import '../items/shopping_item_row.dart';
+
+/// Centres the header tile of a section over the check circles of its rows.
+const double sectionHeaderTileInset = AppSpacing.space4 + AppSpacing.space8;
 
 int useLastNonEmptyCount(int count) {
   final lastNonEmptyCount = useRef(0);

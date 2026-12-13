@@ -2,6 +2,7 @@ import 'package:app/app/ui_kit/components/icon_tile.dart';
 import 'package:app/app/ui_kit/components/motion/diff_sliver_list.dart';
 import 'package:app/app/ui_kit/components/sections/card_sliver.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:murmli_widgetbook/support/numbered_row.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
@@ -46,7 +47,7 @@ class _DiffSliverListDemoState extends State<_DiffSliverListDemo> {
             alignment: AlignmentDirectional.centerStart,
             child: InkWell(
               onTap: _insertAtTop,
-              child: const IconTile(icon: Icons.add),
+              child: const IconTile(icon: Symbols.add_rounded),
             ),
           ),
         ),

@@ -1,4 +1,5 @@
 import 'package:app/app/features/home/widgets/home_header.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -22,11 +23,14 @@ void main() {
       (tester) async {
         await pumpView(
           tester,
-          const HomeHeader(title: 'Rezepte', trailing: Icon(Icons.star)),
+          const HomeHeader(
+            title: 'Rezepte',
+            trailing: Icon(Symbols.star_rounded),
+          ),
         );
 
         expect(find.byTooltip(settingsTooltip), findsNothing);
-        expect(find.byIcon(Icons.star), findsOneWidget);
+        expect(find.byIcon(Symbols.star_rounded), findsOneWidget);
       },
     );
 

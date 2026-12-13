@@ -6,24 +6,16 @@ import '../../../../helpers/pump/pump_component.dart';
 
 void main() {
   group('SectionLabel', () {
-    testWidgets('the text is shown in capitals', (tester) async {
-      await pumpComponent(tester, const SectionLabel(text: 'Aufräumen'));
-
-      expect(find.text('AUFRÄUMEN'), findsOneWidget);
-      expect(find.text('Aufräumen'), findsNothing);
-    });
-
-    testWidgets('the screen reader gets the original text as a heading', (
+    testWidgets('the text keeps its case and is announced as a heading', (
       tester,
     ) async {
       final handle = tester.ensureSemantics();
       await pumpComponent(tester, const SectionLabel(text: 'Aufräumen'));
 
       expect(
-        tester.getSemantics(find.text('AUFRÄUMEN')),
+        tester.getSemantics(find.text('Aufräumen')),
         isSemantics(label: 'Aufräumen', isHeader: true),
       );
-      expect(find.semantics.byLabel('AUFRÄUMEN'), findsNothing);
       handle.dispose();
     });
 

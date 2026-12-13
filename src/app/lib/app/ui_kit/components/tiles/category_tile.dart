@@ -2,7 +2,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../foundations/app_colors.dart';
-import '../../foundations/app_motion.dart';
+import '../../foundations/app_spacing.dart';
 
 enum CategoryTileFamily {
   green,
@@ -50,10 +50,15 @@ enum CategoryTileFamily {
 }
 
 enum CategoryTileSize {
-  row(edge: 36, radius: 12, iconSize: 20),
-  alternative(edge: 40, radius: 13, iconSize: 22),
-  menuHeader(edge: 44, radius: 14, iconSize: 24),
-  grid(edge: 48, radius: 15, iconSize: 26);
+  sectionHeader(
+    edge: 24,
+    radius: AppRadius.extraSmall,
+    iconSize: AppIconSize.extraSmall,
+  ),
+  row(edge: 36, radius: AppRadius.small, iconSize: AppIconSize.small),
+  alternative(edge: 40, radius: AppRadius.small, iconSize: AppIconSize.medium),
+  menuHeader(edge: 44, radius: AppRadius.small, iconSize: AppIconSize.medium),
+  grid(edge: 48, radius: AppRadius.medium, iconSize: AppIconSize.large);
 
   const CategoryTileSize({
     required this.edge,
@@ -69,61 +74,45 @@ enum CategoryTileSize {
 class CategoryTile extends StatelessWidget {
   const CategoryTile({
     required this.family,
-    required this.iconAsset,
-    this.isChecked = false,
+    required String this.iconAsset,
     this.size = CategoryTileSize.row,
     super.key,
-  });
+  }) : symbol = null;
+
+  const CategoryTile.symbol({
+    required this.family,
+    required IconData this.symbol,
+    this.size = CategoryTileSize.row,
+    super.key,
+  }) : iconAsset = null;
 
   final CategoryTileFamily family;
-  final String iconAsset;
-  final bool isChecked;
+  final String? iconAsset;
+  final IconData? symbol;
   final CategoryTileSize size;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final duration = AppMotion.short(context);
+    final foreground = family.foreground(colors);
     return ExcludeSemantics(
-      child: AnimatedContainer(
-        duration: duration,
-        curve: AppMotion.curve,
+      child: Container(
         width: size.edge,
         height: size.edge,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: isChecked ? colors.onTarget : family.background(colors),
+          color: family.background(colors),
           borderRadius: BorderRadius.circular(size.radius),
         ),
-        // Both layers stay mounted because a keyed child switcher with
-        // constant keys collides when the tile flips again within the fade.
-        child: Stack(
-          alignment: AlignmentDirectional.center,
-          children: [
-            AnimatedOpacity(
-              opacity: isChecked ? 0 : 1,
-              duration: duration,
-              child: SvgPicture.asset(
-                iconAsset,
-                width: size.iconSize,
-                height: size.iconSize,
-                colorFilter: ColorFilter.mode(
-                  family.foreground(colors),
-                  BlendMode.srcIn,
-                ),
-              ),
-            ),
-            AnimatedOpacity(
-              opacity: isChecked ? 1 : 0,
-              duration: duration,
-              child: Icon(
-                Icons.check_rounded,
-                size: size.iconSize,
-                color: colors.surface,
-              ),
-            ),
-          ],
-        ),
+        child: switch (iconAsset) {
+          final asset? => SvgPicture.asset(
+            asset,
+            width: size.iconSize,
+            height: size.iconSize,
+            colorFilter: ColorFilter.mode(foreground, BlendMode.srcIn),
+          ),
+          null => Icon(symbol, size: size.iconSize, color: foreground),
+        },
       ),
     );
   }

@@ -6,7 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../i18n/strings.g.dart';
 import '../../../core/router/app_router.dart';
 import '../../../ui_kit/components/navigation/screen_header.dart';
-import '../../../ui_kit/foundations/app_colors.dart';
+import '../../../ui_kit/components/round_icon_button.dart';
+import '../../../ui_kit/foundations/app_symbols.dart';
 
 class HomeHeader extends StatelessWidget {
   const HomeHeader({
@@ -14,6 +15,8 @@ class HomeHeader extends StatelessWidget {
     this.subtitle,
     this.onTitleTap,
     this.titleTapHint,
+    this.onTitleLongPress,
+    this.titleLongPressLabel,
     this.trailing,
     super.key,
   });
@@ -22,6 +25,8 @@ class HomeHeader extends StatelessWidget {
   final String? subtitle;
   final VoidCallback? onTitleTap;
   final String? titleTapHint;
+  final VoidCallback? onTitleLongPress;
+  final String? titleLongPressLabel;
 
   /// Replaces the settings button, which every tab without its own trailing
   /// widget shows at the far right.
@@ -33,14 +38,13 @@ class HomeHeader extends StatelessWidget {
     subtitle: subtitle,
     onTitleTap: onTitleTap,
     titleTapHint: titleTapHint,
+    onTitleLongPress: onTitleLongPress,
+    titleLongPressLabel: titleLongPressLabel,
     trailing:
         trailing ??
-        IconButton(
+        RoundIconButton(
+          icon: Symbols.settings_rounded,
           tooltip: context.t.home.settingsTooltip,
-          icon: Icon(
-            Icons.settings_outlined,
-            color: context.colors.inkSecondary,
-          ),
           onPressed: () =>
               unawaited(context.router.push(const SettingsRoute())),
         ),
