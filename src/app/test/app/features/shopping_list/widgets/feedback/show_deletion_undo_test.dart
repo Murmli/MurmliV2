@@ -14,6 +14,13 @@ void main() {
     await settleShoppingWrite(tester);
   }
 
+  Future<void> removeCheckedFromMenu(WidgetTester tester) async {
+    await tester.tap(find.byTooltip(shoppingList.menu.tooltip));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(shoppingList.menu.deleteChecked));
+    await settleShoppingWrite(tester);
+  }
+
   Future<void> waitFor(WidgetTester tester, Duration duration) async {
     await tester.pump(duration);
     await tester.pumpAndSettle();
@@ -29,8 +36,7 @@ void main() {
         checkedNames: ['Eier'],
       );
 
-      await tester.tap(find.text(shoppingList.checkedSectionClear));
-      await settleShoppingWrite(tester);
+      await removeCheckedFromMenu(tester);
 
       expect(find.text(deletion.removedSingle(name: 'Eier')), findsOneWidget);
     });
@@ -45,8 +51,7 @@ void main() {
         checkedNames: [longName],
       );
 
-      await tester.tap(find.text(shoppingList.checkedSectionClear));
-      await settleShoppingWrite(tester);
+      await removeCheckedFromMenu(tester);
 
       final message = tester.widget<Text>(
         find.text(deletion.removedSingle(name: longName)),

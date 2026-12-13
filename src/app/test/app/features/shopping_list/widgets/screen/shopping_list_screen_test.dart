@@ -8,7 +8,6 @@ import 'package:app/app/features/shopping_list/providers/lists/opened_shopping_l
 import 'package:app/app/features/shopping_list/views/items/shopping_item_row.dart';
 import 'package:app/app/features/shopping_list/views/sections/shopping_category_group_section.dart';
 import 'package:app/app/features/shopping_list/views/sections/shopping_checked_section.dart';
-import 'package:app/app/ui_kit/components/dialogs/dialog_frame.dart';
 import 'package:app/app/ui_kit/components/inputs/progress_pill.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -121,7 +120,7 @@ void main() {
           networkAvailable: false,
         );
 
-        expect(find.text(shoppingList.loading.title), findsOneWidget);
+        expect(find.text(shoppingList.loading.offlineTitle), findsOneWidget);
         expect(find.text(shoppingList.loading.offline), findsOneWidget);
         expect(find.byType(TextField), findsNothing);
       },
@@ -501,51 +500,6 @@ void main() {
         expect(inCheckedSection('Brot'), findsOneWidget);
         expect(inOpenGroup('Eier'), findsOneWidget);
         semantics.dispose();
-      },
-    );
-
-    testWidgets(
-      'clearing the checked section asks nothing, removes only the checked items and offers to undo',
-      (tester) async {
-        final container = await openShoppingListTabWithItems(
-          tester,
-          openNames: ['Joghurt', 'Brot'],
-          checkedNames: ['Eier', 'Saft'],
-        );
-
-        await tester.tap(find.text(shoppingList.checkedSectionClear));
-        await settleShoppingWrite(tester);
-
-        expect(find.byType(DialogFrame), findsNothing);
-        expect(
-          await storedNames(tester, container),
-          unorderedEquals(['Joghurt', 'Brot']),
-        );
-        expect(find.byType(ShoppingItemRow), findsNWidgets(2));
-        expect(find.text(deletion.removed(n: 2)), findsOneWidget);
-      },
-    );
-
-    testWidgets(
-      'undoing the clearing of the checked section brings the items back into it',
-      (tester) async {
-        final container = await openShoppingListTabWithItems(
-          tester,
-          openNames: ['Joghurt'],
-          checkedNames: ['Eier', 'Saft'],
-          isCheckedSectionExpanded: true,
-        );
-        await tester.tap(find.text(shoppingList.checkedSectionClear));
-        await settleShoppingWrite(tester);
-
-        await undo(tester);
-
-        expect(
-          await storedNames(tester, container),
-          unorderedEquals(['Joghurt', 'Eier', 'Saft']),
-        );
-        expect(inCheckedSection('Eier'), findsOneWidget);
-        expect(inCheckedSection('Saft'), findsOneWidget);
       },
     );
 

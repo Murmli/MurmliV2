@@ -152,7 +152,6 @@ class ShoppingListOpenedView extends HookWidget {
             isExpanded: state.checkedExpanded,
             latestItemOf: (item) => itemsById[item.id] ?? item,
             onToggleCheckedSection: onToggleCheckedSection,
-            onClearChecked: onClearChecked,
             onToggleChecked: onToggleChecked,
             onOpenMenu: onOpenMenu,
             onEdit: onEdit,

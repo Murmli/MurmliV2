@@ -64,7 +64,7 @@
       "calories": {
         "label": "Calories",
         "title": "Calories",
-        "teaser": "Keep your calories at a glance, with barcode scanning without tokens."
+        "teaser": "Keep an eye on your calories, with free barcode scanning."
       }
     }
   },
@@ -158,9 +158,9 @@
       },
       "title": "Your lists",
       "newList": "New list",
+      "limitReachedHint": "At most ${max: decimalPattern} lists of your own. Delete one to create a new one.",
+      "headerTitle": "Lists",
       "switchHint": "Switch list",
-      "expand": "Expand",
-      "collapse": "Collapse",
       "renameList": "Rename “$name”",
       "opened": "currently open",
       "unavailable": "“$name” no longer exists.",
@@ -180,7 +180,7 @@
     "entry": {
       "hint": "Add item",
       "examples": [
-        "e.g. 2 l milk",
+        "e.g. 2 liters of milk",
         "e.g. 500 g minced meat",
         "e.g. 6 eggs",
         "e.g. 1 bunch of parsley",
@@ -194,7 +194,7 @@
     },
     "empty": {
       "title": "Nothing on the list yet",
-      "hint": "Type what you need above, for example “2 liters of milk”."
+      "hint": "Type what you need above."
     },
     "allChecked": {
       "title": "All done",
@@ -203,6 +203,7 @@
     },
     "loading": {
       "title": "Your list is loading …",
+      "offlineTitle": "No connection yet",
       "offline": "Your list appears as soon as you are online."
     },
     "limits": {
@@ -241,7 +242,6 @@
     },
     "categorySection": "$name · $count",
     "checkedSection": "Checked · $count",
-    "checkedSectionClear": "Clear",
     "offline": "Offline · will be sent later",
     "decimalSeparator": ".",
     "categories": {
@@ -318,6 +318,7 @@
       "tooltip": "List options",
       "sectionRemove": "Remove",
       "sectionList": "List",
+      "sectionApp": "App",
       "sectionDevelopment": "Development",
       "deleteChecked": "Remove checked items",
       "deleteAll": "Clear list",
@@ -366,6 +367,7 @@
       "decreaseQuantity": "Decrease quantity",
       "increaseQuantity": "Increase quantity",
       "invalidQuantity": "Invalid quantity. Use a number above 0, up to ${max: decimalPattern}, with at most three decimals.",
+      "zeroQuantity": "The quantity must be greater than 0.",
       "save": "Save",
       "delete": "Delete item",
       "categorySheetTitle": "Choose a category"

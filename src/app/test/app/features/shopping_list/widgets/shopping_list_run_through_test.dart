@@ -184,7 +184,7 @@ void main() {
         await settleShoppingWrite(tester);
         expect(find.text('Äpfel'), findsNothing);
 
-        await tester.tap(find.text(shoppingList.checkedSectionClear));
+        await tapMenuEntry(tester, menu.deleteChecked);
         await settleShoppingWrite(tester);
         expect(find.text('Milch'), findsNothing);
         expect(find.text('Vollkornbrot'), findsOneWidget);

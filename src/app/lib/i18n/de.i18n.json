@@ -64,7 +64,7 @@
       "calories": {
         "label": "Kalorien",
         "title": "Kalorien",
-        "teaser": "Behalte deine Kalorien im Blick, mit Barcode-Scan ohne Tokens."
+        "teaser": "Behalte deine Kalorien im Blick, mit kostenlosem Barcode-Scan."
       }
     }
   },
@@ -158,9 +158,9 @@
       },
       "title": "Deine Listen",
       "newList": "Neue Liste",
+      "limitReachedHint": "Höchstens ${max: decimalPattern} eigene Listen. Lösche eine, um eine neue anzulegen.",
+      "headerTitle": "Listen",
       "switchHint": "Liste wechseln",
-      "expand": "Vergrößern",
-      "collapse": "Verkleinern",
       "renameList": "„$name“ umbenennen",
       "opened": "geöffnet",
       "unavailable": "„$name“ gibt es nicht mehr.",
@@ -180,7 +180,7 @@
     "entry": {
       "hint": "Artikel hinzufügen",
       "examples": [
-        "z. B. 2 l Milch",
+        "z. B. 2 Liter Milch",
         "z. B. 500 g Hackfleisch",
         "z. B. 6 Eier",
         "z. B. 1 Bund Petersilie",
@@ -194,7 +194,7 @@
     },
     "empty": {
       "title": "Noch nichts auf der Liste",
-      "hint": "Trag oben ein, was du brauchst, zum Beispiel „2 Liter Milch“."
+      "hint": "Trag oben ein, was du brauchst."
     },
     "allChecked": {
       "title": "Alles erledigt",
@@ -203,6 +203,7 @@
     },
     "loading": {
       "title": "Deine Liste wird geladen …",
+      "offlineTitle": "Noch keine Verbindung",
       "offline": "Sobald du online bist, erscheint deine Liste."
     },
     "limits": {
@@ -241,7 +242,6 @@
     },
     "categorySection": "$name · $count",
     "checkedSection": "Abgehakt · $count",
-    "checkedSectionClear": "Leeren",
     "offline": "Offline · wird später gesendet",
     "decimalSeparator": ",",
     "categories": {
@@ -318,6 +318,7 @@
       "tooltip": "Optionen der Liste",
       "sectionRemove": "Entfernen",
       "sectionList": "Liste",
+      "sectionApp": "App",
       "sectionDevelopment": "Entwicklung",
       "deleteChecked": "Abgehakte entfernen",
       "deleteAll": "Liste leeren",
@@ -366,6 +367,7 @@
       "decreaseQuantity": "Menge verringern",
       "increaseQuantity": "Menge erhöhen",
       "invalidQuantity": "Menge ungültig. Erlaubt ist eine Zahl über 0 bis ${max: decimalPattern} mit höchstens drei Nachkommastellen.",
+      "zeroQuantity": "Die Menge muss größer als 0 sein.",
       "save": "Speichern",
       "delete": "Artikel löschen",
       "categorySheetTitle": "Kategorie wählen"

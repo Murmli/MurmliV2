@@ -23,7 +23,6 @@ class _CheckedSectionDemoState extends State<_CheckedSectionDemo> {
         isExpanded: _isExpanded,
         onToggleCheckedSection: () =>
             setState(() => _isExpanded = !_isExpanded),
-        onClearChecked: () {},
         onToggleChecked: (_) {},
         onOpenMenu: (_) {},
         onEdit: (_) {},
