@@ -8,6 +8,7 @@ import '../../ui_kit/components/navigation/subpage_header.dart';
 import '../../ui_kit/foundations/app_colors.dart';
 import '../../ui_kit/foundations/app_spacing.dart';
 import 'widgets/about_section.dart';
+import 'widgets/account_deletion_section.dart';
 import 'widgets/account_section.dart';
 import 'widgets/crash_reporting_section.dart';
 import 'widgets/language_section.dart';
@@ -46,6 +47,8 @@ class SettingsPage extends StatelessWidget {
                 AccountSection(),
                 SizedBox(height: AppSpacing.space12),
                 AboutSection(),
+                SizedBox(height: AppSpacing.space12),
+                AccountDeletionSection(),
               ],
             ),
           ),

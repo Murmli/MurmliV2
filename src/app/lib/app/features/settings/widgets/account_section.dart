@@ -7,7 +7,6 @@ import '../../../../i18n/strings.g.dart';
 import '../../../core/authentication/signed_in_account_provider.dart';
 import '../../../ui_kit/components/dialogs/confirmation_dialog.dart';
 import '../../../ui_kit/components/dialogs/message_dialog.dart';
-import '../../../ui_kit/components/dialogs/slide_to_confirm_dialog.dart';
 import '../../../ui_kit/components/lists/list_entry.dart';
 import '../../../ui_kit/components/lists/section_card.dart';
 import '../../../ui_kit/foundations/app_symbols.dart';
@@ -33,17 +32,6 @@ class AccountSection extends ConsumerWidget {
           onTap: runningAction != null
               ? null
               : () => unawaited(_signOut(context, ref)),
-        ),
-        ListEntry(
-          icon: Symbols.delete_rounded,
-          title: translations.deleteAccount,
-          isDestructive: true,
-          trailing: runningAction == AccountAction.deletion
-              ? const SettingsProgressIndicator()
-              : null,
-          onTap: runningAction != null
-              ? null
-              : () => unawaited(_deleteAccount(context, ref)),
         ),
       ],
     );
@@ -79,21 +67,5 @@ class AccountSection extends ConsumerWidget {
       message: failedTranslations.message,
       confirmLabel: failedTranslations.confirm,
     );
-  }
-
-  Future<void> _deleteAccount(BuildContext context, WidgetRef ref) async {
-    final accountActions = ref.read(accountActionsProvider.notifier);
-    final translations = context.t.settings.account.deleteDialog;
-    final isConfirmed = await showSlideToConfirmDialog(
-      context,
-      icon: Symbols.delete_rounded,
-      title: translations.title,
-      message: translations.message,
-      cancelLabel: translations.cancel,
-      slideLabel: translations.slideToDelete,
-    );
-    if (isConfirmed) {
-      await accountActions.delete();
-    }
   }
 }

@@ -7,8 +7,12 @@ import 'package:app/app/core/flavor/flavor.dart';
 import 'package:app/app/core/storage/preference_keys.dart';
 import 'package:app/app/features/onboarding/onboarding_page.dart';
 import 'package:app/app/features/settings/settings_page.dart';
+import 'package:app/app/features/settings/widgets/account_section.dart';
+import 'package:app/app/features/settings/widgets/language_choice_sheet.dart';
 import 'package:app/app/features/shopping_list/providers/screen/checked_section_expanded_provider.dart';
 import 'package:app/app/ui_kit/components/dialogs/slide_to_confirm.dart';
+import 'package:app/app/ui_kit/components/lists/selectable_list_row.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -67,7 +71,7 @@ void main() {
       expect(
         tester.getTopLeft(find.text(translations.theme.section)).dy,
         lessThan(
-          tester.getTopLeft(find.text(translations.language.section)).dy,
+          tester.getTopLeft(find.text(translations.language.section).first).dy,
         ),
       );
     });
@@ -85,14 +89,66 @@ void main() {
       );
     });
 
-    testWidgets('selecting english shows the texts in english', (tester) async {
+    testWidgets('the language row shows the current language', (tester) async {
       await openSettings(tester);
 
-      await tapRow(tester, translations.language.english);
-
-      expect(find.text('Settings'), findsOneWidget);
-      expect(find.text('Einstellungen'), findsNothing);
+      expect(
+        find.descendant(
+          of: find.widgetWithIcon(ListTile, Symbols.translate_rounded),
+          matching: find.text(translations.language.system),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(translations.language.english), findsNothing);
     });
+
+    testWidgets(
+      'tapping the language row opens the choice with the current language selected',
+      (tester) async {
+        await openSettings(tester);
+
+        await tester.tap(find.byIcon(Symbols.translate_rounded));
+        await tester.pumpAndSettle();
+
+        final rows = tester.widgetList<SelectableListRow>(
+          find.descendant(
+            of: find.byType(LanguageChoiceSheet),
+            matching: find.byType(SelectableListRow),
+          ),
+        );
+        expect(
+          {for (final row in rows) row.title: row.isSelected},
+          {
+            translations.language.system: true,
+            translations.language.german: false,
+            translations.language.english: false,
+          },
+        );
+      },
+    );
+
+    testWidgets(
+      'choosing english in the language choice closes it and shows the texts in english',
+      (tester) async {
+        await openSettings(tester);
+        await tester.tap(find.byIcon(Symbols.translate_rounded));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text(translations.language.english));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(LanguageChoiceSheet), findsNothing);
+        expect(find.text('Settings'), findsOneWidget);
+        expect(find.text('Einstellungen'), findsNothing);
+        expect(
+          find.descendant(
+            of: find.widgetWithIcon(ListTile, Symbols.translate_rounded),
+            matching: find.text('English'),
+          ),
+          findsOneWidget,
+        );
+      },
+    );
 
     testWidgets(
       'switching crash reports off persists it and stops crash reporting',
@@ -587,6 +643,32 @@ void main() {
         },
       );
     });
+
+    testWidgets(
+      'shows sign out in the account section and delete account as the last entry below the about section',
+      (tester) async {
+        await openSettings(tester);
+        final deleteAccount = find.text(translations.account.deleteAccount);
+        await tester.scrollUntilVisible(deleteAccount, 100);
+
+        double topOf(String text) => tester.getTopLeft(find.text(text)).dy;
+        expect(
+          topOf(translations.account.signOut),
+          lessThan(topOf(translations.about.section)),
+        );
+        expect(
+          topOf(translations.about.licenses),
+          lessThan(topOf(translations.account.deleteAccount)),
+        );
+        expect(
+          find.descendant(
+            of: find.byType(AccountSection),
+            matching: deleteAccount,
+          ),
+          findsNothing,
+        );
+      },
+    );
 
     testWidgets('about section shows the app version', (tester) async {
       await openSettings(tester);
