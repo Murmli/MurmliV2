@@ -29,10 +29,10 @@ void main() {
     expect(await debugToolsOf(debugBuild: false, flavor: Flavor.local), isTrue);
   });
 
-  test('are off in a release build of the development flavor', () async {
+  test('are on in a release build of the development flavor', () async {
     expect(
       await debugToolsOf(debugBuild: false, flavor: Flavor.development),
-      isFalse,
+      isTrue,
     );
   });
 

@@ -8,4 +8,8 @@ part 'shopping_debug_tools_provider.g.dart';
 
 @Riverpod(keepAlive: true)
 bool shoppingDebugTools(Ref ref) =>
-    ref.watch(debugBuildProvider) || ref.watch(flavorProvider) == Flavor.local;
+    ref.watch(debugBuildProvider) ||
+    const {
+      Flavor.local,
+      Flavor.development,
+    }.contains(ref.watch(flavorProvider));
