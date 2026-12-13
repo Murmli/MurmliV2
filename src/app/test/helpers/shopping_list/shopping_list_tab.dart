@@ -60,13 +60,60 @@ Future<ProviderContainer> openShoppingListTab(
   return (element, element as WidgetRef);
 }
 
-Future<void> settleShoppingWrite(WidgetTester tester) async {
+/// With [advanceTime] false the fake clock stays where the write started.
+Future<void> settleShoppingWrite(
+  WidgetTester tester, {
+  bool advanceTime = true,
+}) async {
   for (var round = 0; round < 5; round++) {
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 50)),
     );
-    await pumpBounded(tester);
+    if (advanceTime) {
+      await pumpBounded(tester);
+    } else {
+      await tester.pump();
+    }
   }
+}
+
+/// With [advanceTime] false it stops on the first frame that offers the undo,
+/// so the undo time starts at the fake time the test continues from.
+Future<void> swipeAwayShoppingItem(
+  WidgetTester tester,
+  String name, {
+  bool advanceTime = true,
+}) async {
+  await tester.drag(find.text(name), const Offset(-400, 0));
+  if (advanceTime) {
+    await settleShoppingWrite(tester);
+    return;
+  }
+  final undo = find.text(AppLocale.de.buildSync().shoppingList.deletion.undo);
+  for (var frame = 0; frame < 60 && undo.evaluate().isEmpty; frame++) {
+    await tester.pump(const Duration(milliseconds: 16));
+  }
+}
+
+Future<void> undoShoppingDeletion(WidgetTester tester) async {
+  await tester.tap(
+    find.text(AppLocale.de.buildSync().shoppingList.deletion.undo),
+  );
+  await settleShoppingWrite(tester);
+}
+
+Future<List<String>> readSyncCommandKinds(
+  WidgetTester tester,
+  AppDatabase database, {
+  String? recordId,
+}) async {
+  final commands = await tester.runAsync(
+    () => database.select(database.syncCommands).get(),
+  );
+  return [
+    for (final command in commands!)
+      if (recordId == null || command.recordId == recordId) command.kind,
+  ];
 }
 
 /// Pumps frames like `pumpAndSettle`, but for at most [maximum]: the countdown

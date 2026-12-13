@@ -55,18 +55,9 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> completeWriteWithoutTime(WidgetTester tester) async {
-    for (var round = 0; round < 5; round++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 50)),
-      );
-      await tester.pump();
-    }
-  }
-
   Future<void> check(WidgetTester tester, String name) async {
     await tester.tap(find.bySemanticsLabel(shoppingList.checkItem(name: name)));
-    await completeWriteWithoutTime(tester);
+    await settleShoppingWrite(tester, advanceTime: false);
   }
 
   Finder inOpenGroup(String name) => find.descendant(
@@ -79,22 +70,12 @@ void main() {
     matching: find.text(name),
   );
 
-  Future<void> swipeAway(WidgetTester tester, String name) async {
-    await tester.drag(find.text(name), const Offset(-400, 0));
-    await settleShoppingWrite(tester);
-  }
-
   String shownExample() => examples.singleWhere(
     (example) => find.text(example).evaluate().isNotEmpty,
   );
 
   String nextExample(String example) =>
       examples[(examples.indexOf(example) + 1) % examples.length];
-
-  Future<void> undo(WidgetTester tester) async {
-    await tester.tap(find.text(deletion.undo));
-    await settleShoppingWrite(tester);
-  }
 
   group('ShoppingListScreen', () {
     testWidgets(
@@ -285,7 +266,7 @@ void main() {
         expect(find.text(deletion.single(name: 'Joghurt')), findsOneWidget);
         expect(await storedNames(tester, container), ['Brot']);
 
-        await undo(tester);
+        await undoShoppingDeletion(tester);
 
         expect(
           await storedNames(tester, container),
@@ -314,7 +295,7 @@ void main() {
         expect(find.text(deletion.single(name: 'Joghurt')), findsOneWidget);
         expect(await storedNames(tester, container), ['Brot']);
 
-        await undo(tester);
+        await undoShoppingDeletion(tester);
 
         expect(
           await storedNames(tester, container),
@@ -346,11 +327,11 @@ void main() {
           checkedNames: [],
         );
 
-        await swipeAway(tester, 'Joghurt');
+        await swipeAwayShoppingItem(tester, 'Joghurt');
 
         expect(find.text(deletion.single(name: 'Joghurt')), findsOneWidget);
 
-        await undo(tester);
+        await undoShoppingDeletion(tester);
 
         expect(
           await storedNames(tester, container),
@@ -369,13 +350,13 @@ void main() {
           checkedNames: [],
         );
 
-        await swipeAway(tester, 'Joghurt');
-        await swipeAway(tester, 'Brot');
+        await swipeAwayShoppingItem(tester, 'Joghurt');
+        await swipeAwayShoppingItem(tester, 'Brot');
 
         expect(find.text(deletion.multiple(count: 2)), findsOneWidget);
         expect(find.text(deletion.single(name: 'Joghurt')), findsNothing);
 
-        await undo(tester);
+        await undoShoppingDeletion(tester);
 
         expect(
           await storedNames(tester, container),
@@ -393,18 +374,18 @@ void main() {
           checkedNames: [],
         );
 
-        await swipeAway(tester, 'Joghurt');
+        await swipeAwayShoppingItem(tester, 'Joghurt');
         await tester.pump(const Duration(seconds: 4));
         await tester.pumpAndSettle();
 
         expect(find.byType(SnackBar), findsNothing);
         expect(container.read(deletionUndoQueueProvider).itemsBefore, isEmpty);
 
-        await swipeAway(tester, 'Brot');
+        await swipeAwayShoppingItem(tester, 'Brot');
 
         expect(find.text(deletion.single(name: 'Brot')), findsOneWidget);
 
-        await undo(tester);
+        await undoShoppingDeletion(tester);
 
         expect(
           await storedNames(tester, container),
@@ -461,7 +442,7 @@ void main() {
         await tester.tap(
           find.bySemanticsLabel(shoppingList.uncheckItem(name: 'Joghurt')),
         );
-        await completeWriteWithoutTime(tester);
+        await settleShoppingWrite(tester, advanceTime: false);
         await tester.pump(const Duration(seconds: 2));
         await tester.pumpAndSettle();
 
@@ -471,13 +452,13 @@ void main() {
           find.bySemanticsLabel(shoppingList.checkItem(name: 'Joghurt')),
           findsOneWidget,
         );
-        final database = container.read(appDatabaseProvider);
-        final commands = await tester.runAsync(
-          () => database.select(database.syncCommands).get(),
+        expect(
+          await readSyncCommandKinds(
+            tester,
+            container.read(appDatabaseProvider),
+          ),
+          everyElement('create'),
         );
-        expect([
-          for (final command in commands!) command.kind,
-        ], everyElement('create'));
         semantics.dispose();
       },
     );
@@ -498,23 +479,23 @@ void main() {
 
         await tester.tap(checkYoghurt);
         await tester.tap(checkYoghurt);
-        await completeWriteWithoutTime(tester);
+        await settleShoppingWrite(tester, advanceTime: false);
         await tester.tap(
           find.bySemanticsLabel(shoppingList.uncheckItem(name: 'Joghurt')),
         );
-        await completeWriteWithoutTime(tester);
+        await settleShoppingWrite(tester, advanceTime: false);
         await tester.pump(const Duration(seconds: 2));
         await tester.pumpAndSettle();
 
         expect(inOpenGroup('Joghurt'), findsOneWidget);
         expect(inCheckedSection('Joghurt'), findsNothing);
-        final database = container.read(appDatabaseProvider);
-        final commands = await tester.runAsync(
-          () => database.select(database.syncCommands).get(),
+        expect(
+          await readSyncCommandKinds(
+            tester,
+            container.read(appDatabaseProvider),
+          ),
+          everyElement('create'),
         );
-        expect([
-          for (final command in commands!) command.kind,
-        ], everyElement('create'));
         semantics.dispose();
       },
     );
@@ -539,19 +520,19 @@ void main() {
         );
         await tester.idle();
         await tester.tap(checkYoghurt);
-        await completeWriteWithoutTime(tester);
+        await settleShoppingWrite(tester, advanceTime: false);
         await tester.pump(const Duration(seconds: 2));
         await tester.pumpAndSettle();
 
         expect(inOpenGroup('Joghurt'), findsOneWidget);
         expect(inCheckedSection('Joghurt'), findsNothing);
-        final database = container.read(appDatabaseProvider);
-        final commands = await tester.runAsync(
-          () => database.select(database.syncCommands).get(),
+        expect(
+          await readSyncCommandKinds(
+            tester,
+            container.read(appDatabaseProvider),
+          ),
+          everyElement('create'),
         );
-        expect([
-          for (final command in commands!) command.kind,
-        ], everyElement('create'));
         semantics.dispose();
       },
     );
@@ -573,19 +554,19 @@ void main() {
         );
         await tester.tap(uncheckYoghurt);
         await tester.tap(uncheckYoghurt);
-        await completeWriteWithoutTime(tester);
+        await settleShoppingWrite(tester, advanceTime: false);
         await tester.pump(const Duration(seconds: 2));
         await tester.pumpAndSettle();
 
         expect(inOpenGroup('Joghurt'), findsOneWidget);
         expect(inCheckedSection('Joghurt'), findsNothing);
-        final database = container.read(appDatabaseProvider);
-        final commands = await tester.runAsync(
-          () => database.select(database.syncCommands).get(),
+        expect(
+          await readSyncCommandKinds(
+            tester,
+            container.read(appDatabaseProvider),
+          ),
+          everyElement('create'),
         );
-        expect([
-          for (final command in commands!) command.kind,
-        ], everyElement('create'));
         semantics.dispose();
       },
     );
@@ -615,7 +596,7 @@ void main() {
         await tester.tap(
           find.bySemanticsLabel(shoppingList.uncheckItem(name: 'Joghurt')),
         );
-        await completeWriteWithoutTime(tester);
+        await settleShoppingWrite(tester, advanceTime: false);
         await tester.pump(const Duration(milliseconds: 800));
         await pumpBounded(tester);
 
@@ -629,15 +610,12 @@ void main() {
         expect(inCheckedSection('Brot'), findsOneWidget);
         expect(inCheckedSection('Eier'), findsOneWidget);
         expect(inOpenGroup('Joghurt'), findsOneWidget);
-        final database = container.read(appDatabaseProvider);
-        final commands = await tester.runAsync(
-          () => database.select(database.syncCommands).get(),
-        );
         expect(
-          [
-            for (final command in commands!)
-              if (command.recordId == yoghurtId) command.kind,
-          ],
+          await readSyncCommandKinds(
+            tester,
+            container.read(appDatabaseProvider),
+            recordId: yoghurtId,
+          ),
           ['create'],
         );
         semantics.dispose();

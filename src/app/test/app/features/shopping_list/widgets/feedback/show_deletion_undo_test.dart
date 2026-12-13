@@ -12,16 +12,12 @@ import 'package:app/i18n/strings.g.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../helpers/reduced_motion.dart';
 import '../../../../../helpers/shopping_list/shopping_list_tab.dart';
 
 void main() {
   final shoppingList = AppLocale.de.buildSync().shoppingList;
   final deletion = shoppingList.deletion;
-
-  Future<void> swipeAway(WidgetTester tester, String name) async {
-    await tester.drag(find.text(name), const Offset(-400, 0));
-    await settleShoppingWrite(tester);
-  }
 
   Future<void> removeCheckedFromMenu(WidgetTester tester) async {
     await tester.tap(find.byTooltip(shoppingList.menu.tooltip));
@@ -134,17 +130,14 @@ void main() {
         ];
         final itemIdsBefore = await readItemIds();
 
-        await swipeAway(tester, 'Joghurt');
-        await tester.tap(find.text(deletion.undo));
-        await settleShoppingWrite(tester);
+        await swipeAwayShoppingItem(tester, 'Joghurt');
+        await undoShoppingDeletion(tester);
 
         expect(await readItemIds(), itemIdsBefore);
-        final commands = await tester.runAsync(
-          () => database.select(database.syncCommands).get(),
+        expect(
+          await readSyncCommandKinds(tester, database),
+          everyElement('create'),
         );
-        expect([
-          for (final command in commands!) command.kind,
-        ], everyElement('create'));
       },
     );
 
@@ -162,7 +155,7 @@ void main() {
           'Drogerie',
         );
 
-        await swipeAway(tester, 'Joghurt');
+        await swipeAwayShoppingItem(tester, 'Joghurt');
         container.read(openedShoppingListProvider.notifier).open(otherListId);
         await pumpBounded(tester);
 
@@ -189,7 +182,7 @@ void main() {
           ShoppingListLimit.itemsPerList,
         );
 
-        await swipeAway(tester, 'Joghurt');
+        await swipeAwayShoppingItem(tester, 'Joghurt');
         final (context, _) = shoppingListScreenContext(tester);
         showShoppingWriteResult(
           ScaffoldMessenger.of(context),
@@ -216,7 +209,7 @@ void main() {
         checkedNames: [],
       );
 
-      await swipeAway(tester, 'Joghurt');
+      await swipeAwayShoppingItem(tester, 'Joghurt');
       await waitFor(tester, const Duration(seconds: 4));
 
       expect(find.text(deletion.undo), findsNothing);
@@ -236,7 +229,7 @@ void main() {
               .select(enabled: true),
         );
 
-        await swipeAway(tester, 'Joghurt');
+        await swipeAwayShoppingItem(tester, 'Joghurt');
 
         expect(
           tester.widget<CountdownBar>(countdownBar).duration,
@@ -266,12 +259,12 @@ void main() {
         checkedNames: [],
       );
 
-      await swipeAway(tester, 'Joghurt');
+      await swipeAwayShoppingItem(tester, 'Joghurt');
       await waitFor(tester, const Duration(minutes: 1));
 
       expect(find.text(deletion.single(name: 'Joghurt')), findsOneWidget);
 
-      await swipeAway(tester, 'Brot');
+      await swipeAwayShoppingItem(tester, 'Brot');
 
       expect(find.text(deletion.multiple(count: 2)), findsOneWidget);
       expect(find.text(deletion.single(name: 'Joghurt')), findsNothing);
@@ -285,7 +278,7 @@ void main() {
           checkedNames: [],
         );
 
-        await swipeAway(tester, 'Joghurt');
+        await swipeAwayShoppingItem(tester, 'Joghurt');
 
         expect(
           tester.widget<CountdownBar>(countdownBar).duration,
@@ -311,10 +304,10 @@ void main() {
           checkedNames: [],
         );
 
-        await swipeAway(tester, 'Joghurt');
+        await swipeAwayShoppingItem(tester, 'Joghurt');
         await tester.drag(find.text('Brot'), const Offset(-400, 0));
         await tester.pump(const Duration(milliseconds: 300));
-        await swipeAway(tester, 'Eier');
+        await swipeAwayShoppingItem(tester, 'Eier');
 
         expect(find.text(deletion.multiple(count: 3)), findsOneWidget);
 
@@ -341,7 +334,7 @@ void main() {
         checkedNames: [],
       );
 
-      await swipeAway(tester, 'Joghurt');
+      await swipeAwayShoppingItem(tester, 'Joghurt');
 
       expect(find.text(deletion.single(name: 'Joghurt')), findsOneWidget);
       expect(countdownBar, findsNothing);
@@ -350,17 +343,14 @@ void main() {
     testWidgets('with animations disabled the message shows no countdown bar', (
       tester,
     ) async {
-      simulateAccessibilityFeatures(
-        tester,
-        const FakeAccessibilityFeatures(disableAnimations: true),
-      );
+      disableAnimations(tester);
       await openShoppingListTabWithItems(
         tester,
         openNames: ['Joghurt', 'Brot'],
         checkedNames: [],
       );
 
-      await swipeAway(tester, 'Joghurt');
+      await swipeAwayShoppingItem(tester, 'Joghurt');
 
       expect(find.text(deletion.single(name: 'Joghurt')), findsOneWidget);
       expect(

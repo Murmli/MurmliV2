@@ -203,8 +203,7 @@ void main() {
       await tester.tap(find.text(menu.deleteChecked));
       await settleShoppingWrite(tester);
 
-      await tester.tap(find.text(shoppingList.deletion.undo));
-      await settleShoppingWrite(tester);
+      await undoShoppingDeletion(tester);
 
       final items = await storedItems(tester, container);
       expect(
