@@ -184,15 +184,38 @@ void main() {
     });
 
     testWidgets(
-      'announces the label of the prominent item without showing it',
+      'shows the label of the prominent item below its button in line with the standard labels',
       (tester) async {
-        final semanticsHandle = tester.ensureSemantics();
         await _pumpBar(tester, selectedIndex: 0, onSelected: (_) {});
 
-        expect(find.bySemanticsLabel('Chat'), findsOneWidget);
-        expect(find.text('Chat'), findsNothing);
-        semanticsHandle.dispose();
+        final chatLabel = find.text('Chat');
+        expect(
+          tester.getTopLeft(chatLabel).dy,
+          greaterThanOrEqualTo(
+            tester.getBottomLeft(find.byIcon(Symbols.auto_awesome_rounded)).dy,
+          ),
+        );
+        expect(
+          tester.getCenter(chatLabel).dy,
+          tester.getCenter(find.text('Rezepte')).dy,
+        );
       },
     );
+
+    testWidgets('tapping the label of the prominent item reports its index', (
+      tester,
+    ) async {
+      int? reportedIndex;
+      await _pumpBar(
+        tester,
+        selectedIndex: 0,
+        onSelected: (index) => reportedIndex = index,
+      );
+
+      await tester.tap(find.text('Chat'));
+      await tester.pump();
+
+      expect(reportedIndex, 2);
+    });
   });
 }

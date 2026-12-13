@@ -16,7 +16,6 @@ const _itemMinimumHeight = 60.0;
 const _indicatorWidth = 52.0;
 const _indicatorHeight = 30.0;
 const _prominentMinimumWidth = 72.0;
-const _prominentLift = Offset(0, -9);
 const _prominentDiameter = 56.0;
 const _prominentGlowAlpha = 0.55;
 const _prominentGlowOffset = Offset(0, 10);
@@ -26,7 +25,8 @@ const _prominentSelectionRingSpreadRadius = 4.0;
 const _prominentSelectionGapSpreadRadius = 2.0;
 const _labelMaximumTextScale = 1.3;
 
-/// The label of a prominent item is announced but not shown.
+/// A prominent item shows its round button above its label, rising out of
+/// the bar, with the label in line with the labels of the standard items.
 class FloatingNavigationBar extends StatelessWidget {
   // ignore: prefer_const_constructors_in_immutables
   FloatingNavigationBar({
@@ -84,18 +84,17 @@ class FloatingNavigationBar extends StatelessWidget {
                   for (final (index, item) in items.indexed)
                     switch (item.variant) {
                       FloatingNavigationItemVariant.standard => Expanded(
-                        child: _StandardItemButton(
+                        child: _ItemButton(
                           item: item,
                           isSelected: index == selectedIndex,
                           onPressed: () => _select(index),
                         ),
                       ),
-                      FloatingNavigationItemVariant.prominent =>
-                        _ProminentItemButton(
-                          item: item,
-                          isSelected: index == selectedIndex,
-                          onPressed: () => _select(index),
-                        ),
+                      FloatingNavigationItemVariant.prominent => _ItemButton(
+                        item: item,
+                        isSelected: index == selectedIndex,
+                        onPressed: () => _select(index),
+                      ),
                     },
                 ],
               ),
@@ -107,8 +106,8 @@ class FloatingNavigationBar extends StatelessWidget {
   }
 }
 
-class _StandardItemButton extends StatelessWidget {
-  const _StandardItemButton({
+class _ItemButton extends StatelessWidget {
+  const _ItemButton({
     required this.item,
     required this.isSelected,
     required this.onPressed,
@@ -124,6 +123,7 @@ class _StandardItemButton extends StatelessWidget {
     final foregroundColor = isSelected
         ? colors.primaryText
         : colors.inkTertiary;
+    final isProminent = item.variant == FloatingNavigationItemVariant.prominent;
     return Semantics(
       button: true,
       selected: isSelected,
@@ -134,26 +134,42 @@ class _StandardItemButton extends StatelessWidget {
         onTap: onPressed,
         customBorder: const StadiumBorder(),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: _itemMinimumHeight),
+          constraints: BoxConstraints(
+            minWidth: isProminent ? _prominentMinimumWidth : 0,
+            minHeight: _itemMinimumHeight,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             spacing: AppSpacing.space4,
             children: [
-              AnimatedContainer(
-                duration: AppMotion.short(context),
-                width: _indicatorWidth,
+              SizedBox(
+                width: isProminent ? _prominentDiameter : _indicatorWidth,
                 height: _indicatorHeight,
-                decoration: ShapeDecoration(
-                  color: isSelected ? colors.primarySoft : Colors.transparent,
-                  shape: const StadiumBorder(),
-                ),
-                child: Icon(
-                  item.icon,
-                  size: AppIconSize.medium,
-                  fill: isSelected ? 1 : 0,
-                  color: foregroundColor,
-                ),
+                child: isProminent
+                    ? OverflowBox(
+                        maxHeight: _prominentDiameter,
+                        alignment: AlignmentDirectional.bottomCenter,
+                        child: _ProminentCircle(
+                          icon: item.icon,
+                          isSelected: isSelected,
+                        ),
+                      )
+                    : AnimatedContainer(
+                        duration: AppMotion.short(context),
+                        decoration: ShapeDecoration(
+                          color: isSelected
+                              ? colors.primarySoft
+                              : Colors.transparent,
+                          shape: const StadiumBorder(),
+                        ),
+                        child: Icon(
+                          item.icon,
+                          size: AppIconSize.medium,
+                          fill: isSelected ? 1 : 0,
+                          color: foregroundColor,
+                        ),
+                      ),
               ),
               Text(
                 item.label,
@@ -172,75 +188,44 @@ class _StandardItemButton extends StatelessWidget {
   }
 }
 
-class _ProminentItemButton extends StatelessWidget {
-  const _ProminentItemButton({
-    required this.item,
-    required this.isSelected,
-    required this.onPressed,
-  });
+class _ProminentCircle extends StatelessWidget {
+  const _ProminentCircle({required this.icon, required this.isSelected});
 
-  final FloatingNavigationItem item;
+  final IconData icon;
   final bool isSelected;
-  final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final glowColor = colors.primary.withValues(alpha: _prominentGlowAlpha);
-    return Semantics(
-      button: true,
-      selected: isSelected,
-      label: item.label,
-      excludeSemantics: true,
-      onTap: onPressed,
-      child: InkWell(
-        onTap: onPressed,
-        customBorder: const StadiumBorder(),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            minWidth: _prominentMinimumWidth,
-            minHeight: _itemMinimumHeight,
+    return AnimatedContainer(
+      duration: AppMotion.short(context),
+      width: _prominentDiameter,
+      height: _prominentDiameter,
+      decoration: BoxDecoration(
+        color: colors.primary,
+        shape: BoxShape.circle,
+        boxShadow: [
+          BoxShadow(
+            color: colors.primary.withValues(alpha: _prominentGlowAlpha),
+            offset: _prominentGlowOffset,
+            blurRadius: _prominentGlowBlurRadius,
+            spreadRadius: _prominentGlowSpreadRadius,
           ),
-          child: Center(
-            heightFactor: 1,
-            child: Transform.translate(
-              offset: _prominentLift,
-              child: AnimatedContainer(
-                duration: AppMotion.short(context),
-                width: _prominentDiameter,
-                height: _prominentDiameter,
-                decoration: BoxDecoration(
-                  color: colors.primary,
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: glowColor,
-                      offset: _prominentGlowOffset,
-                      blurRadius: _prominentGlowBlurRadius,
-                      spreadRadius: _prominentGlowSpreadRadius,
-                    ),
-                    BoxShadow(
-                      color: isSelected
-                          ? colors.primaryText
-                          : Colors.transparent,
-                      spreadRadius: _prominentSelectionRingSpreadRadius,
-                    ),
-                    BoxShadow(
-                      color: isSelected ? colors.surface : Colors.transparent,
-                      spreadRadius: _prominentSelectionGapSpreadRadius,
-                    ),
-                  ],
-                ),
-                child: Icon(
-                  item.icon,
-                  size: AppIconSize.large,
-                  fill: 1,
-                  color: colors.onPrimary,
-                ),
-              ),
-            ),
+          BoxShadow(
+            color: isSelected ? colors.primaryText : Colors.transparent,
+            spreadRadius: _prominentSelectionRingSpreadRadius,
           ),
-        ),
+          BoxShadow(
+            color: isSelected ? colors.surface : Colors.transparent,
+            spreadRadius: _prominentSelectionGapSpreadRadius,
+          ),
+        ],
+      ),
+      child: Icon(
+        icon,
+        size: AppIconSize.large,
+        fill: 1,
+        color: colors.onPrimary,
       ),
     );
   }
