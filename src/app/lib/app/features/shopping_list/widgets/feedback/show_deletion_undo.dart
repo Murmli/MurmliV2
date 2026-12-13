@@ -99,7 +99,9 @@ Future<ShoppingWriteResult> _deleteWithUndo(
     return result;
   }
   final queued = queue.add(items, result.held ?? const HeldShoppingWrite());
-  messenger.hideCurrentSnackBar();
+  // Hiding only the current message would queue this one behind an earlier
+  // one still waiting for the current message to leave.
+  messenger.clearSnackBars();
   final controller = messenger.showSnackBar(
     SnackBar(
       duration: duration,

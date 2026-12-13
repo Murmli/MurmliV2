@@ -203,6 +203,32 @@ void main() {
       },
     );
 
+    testWidgets(
+      'deletions in quick succession replace the message with one counting all of them from the start',
+      (tester) async {
+        await openShoppingListTabWithItems(
+          tester,
+          openNames: ['Joghurt', 'Brot', 'Eier'],
+          checkedNames: [],
+        );
+
+        await swipeAway(tester, 'Joghurt');
+        await tester.drag(find.text('Brot'), const Offset(-400, 0));
+        await tester.pump(const Duration(milliseconds: 300));
+        await swipeAway(tester, 'Eier');
+
+        expect(find.text(deletion.multiple(count: 3)), findsOneWidget);
+
+        await waitFor(tester, const Duration(seconds: 2));
+
+        expect(find.text(deletion.multiple(count: 3)), findsOneWidget);
+
+        await waitFor(tester, const Duration(seconds: 3));
+
+        expect(find.text(deletion.undo), findsNothing);
+      },
+    );
+
     testWidgets('with a screen reader the message shows no countdown bar', (
       tester,
     ) async {
