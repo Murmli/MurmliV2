@@ -333,6 +333,7 @@ void main() {
         WidgetTester tester, {
         required bool isCrashReportingEnabled,
       }) async {
+        addTearDown(() => AppHaptics.enabled = true);
         final container = await pumpApp(
           tester,
           storedPreferences: {
