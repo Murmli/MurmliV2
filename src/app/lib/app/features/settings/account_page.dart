@@ -29,7 +29,7 @@ class AccountPage extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsetsDirectional.fromSTEB(
                 AppSpacing.screenMargin,
-                0,
+                AppSpacing.space16,
                 AppSpacing.screenMargin,
                 AppSpacing.space32,
               ),
