@@ -11,7 +11,6 @@ import 'widgets/about_section.dart';
 import 'widgets/account/account_card.dart';
 import 'widgets/controls_section.dart';
 import 'widgets/crash_reporting_section.dart';
-import 'widgets/language_section.dart';
 import 'widgets/theme_section.dart';
 
 @RoutePage()
@@ -43,8 +42,6 @@ class SettingsPage extends StatelessWidget {
                 ThemeSection(),
                 SizedBox(height: AppSpacing.space12),
                 ControlsSection(),
-                SizedBox(height: AppSpacing.space12),
-                LanguageSection(),
                 SizedBox(height: AppSpacing.space12),
                 CrashReportingSection(),
                 SizedBox(height: AppSpacing.space12),

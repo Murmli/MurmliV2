@@ -10,13 +10,16 @@ import 'package:app/app/features/onboarding/onboarding_page.dart';
 import 'package:app/app/features/settings/account_page.dart';
 import 'package:app/app/features/settings/settings_page.dart';
 import 'package:app/app/features/settings/widgets/account/account_section.dart';
+import 'package:app/app/features/settings/widgets/language_choice_sheet.dart';
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
 import 'package:app/app/features/shopping_list/providers/items/longer_deletion_undo_provider.dart';
 import 'package:app/app/features/shopping_list/providers/lists/shopping_list_opened_times_provider.dart';
 import 'package:app/app/features/shopping_list/providers/screen/checked_section_expanded_provider.dart';
 import 'package:app/app/features/shopping_list/providers/screen/collapsed_shopping_categories_provider.dart';
 import 'package:app/app/ui_kit/components/dialogs/slide_to_confirm.dart';
+import 'package:app/app/ui_kit/components/lists/selectable_list_row.dart';
 import 'package:app/app/ui_kit/foundations/app_haptics.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -98,6 +101,87 @@ void main() {
             matching: find.text(translations.account.deleteAccount),
           ),
           findsNothing,
+        );
+      },
+    );
+
+    testWidgets('shows the language between sign out and delete account', (
+      tester,
+    ) async {
+      await openAccountPage(tester);
+
+      final tops = [
+        for (final text in [
+          translations.account.signOut,
+          translations.language.section,
+          translations.account.deleteAccount,
+        ])
+          tester.getTopLeft(find.text(text).first).dy,
+      ];
+      expect(tops, orderedEquals([...tops]..sort()));
+    });
+
+    testWidgets('the language row shows the current language', (tester) async {
+      await openAccountPage(tester);
+
+      expect(
+        find.descendant(
+          of: find.widgetWithIcon(ListTile, Symbols.translate_rounded),
+          matching: find.text(translations.language.system),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(translations.language.english), findsNothing);
+    });
+
+    testWidgets(
+      'tapping the language row opens the choice with the current language selected',
+      (tester) async {
+        await openAccountPage(tester);
+
+        await tester.ensureVisible(find.byIcon(Symbols.translate_rounded));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Symbols.translate_rounded));
+        await tester.pumpAndSettle();
+
+        final rows = tester.widgetList<SelectableListRow>(
+          find.descendant(
+            of: find.byType(LanguageChoiceSheet),
+            matching: find.byType(SelectableListRow),
+          ),
+        );
+        expect(
+          {for (final row in rows) row.title: row.isSelected},
+          {
+            translations.language.system: true,
+            translations.language.german: false,
+            translations.language.english: false,
+          },
+        );
+      },
+    );
+
+    testWidgets(
+      'choosing english in the language choice closes it and shows the texts in english',
+      (tester) async {
+        await openAccountPage(tester);
+        await tester.ensureVisible(find.byIcon(Symbols.translate_rounded));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Symbols.translate_rounded));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text(translations.language.english));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(LanguageChoiceSheet), findsNothing);
+        expect(find.text('Account'), findsOneWidget);
+        expect(find.text(translations.account.section), findsNothing);
+        expect(
+          find.descendant(
+            of: find.widgetWithIcon(ListTile, Symbols.translate_rounded),
+            matching: find.text('English'),
+          ),
+          findsOneWidget,
         );
       },
     );

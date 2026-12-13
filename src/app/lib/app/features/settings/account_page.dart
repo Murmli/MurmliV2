@@ -9,6 +9,7 @@ import '../../ui_kit/foundations/app_colors.dart';
 import '../../ui_kit/foundations/app_spacing.dart';
 import 'widgets/account/account_deletion_section.dart';
 import 'widgets/account/account_section.dart';
+import 'widgets/language_section.dart';
 
 @RoutePage()
 class AccountPage extends StatelessWidget {
@@ -35,6 +36,8 @@ class AccountPage extends StatelessWidget {
               ),
               children: const [
                 AccountSection(),
+                SizedBox(height: AppSpacing.space12),
+                LanguageSection(),
                 SizedBox(height: AppSpacing.space32),
                 AccountDeletionSection(),
               ],

@@ -4,10 +4,7 @@ import 'package:app/app/core/storage/preference_keys.dart';
 import 'package:app/app/features/settings/account_page.dart';
 import 'package:app/app/features/settings/providers/external_url_launcher_provider.dart';
 import 'package:app/app/features/settings/settings_page.dart';
-import 'package:app/app/features/settings/widgets/language_choice_sheet.dart';
-import 'package:app/app/ui_kit/components/lists/selectable_list_row.dart';
 import 'package:app/app/ui_kit/foundations/app_haptics.dart';
-import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -56,17 +53,6 @@ void main() {
       expect(find.byType(SettingsPage), findsOneWidget);
     });
 
-    testWidgets('shows the appearance before the language', (tester) async {
-      await openSettings(tester);
-
-      expect(
-        tester.getTopLeft(find.text(translations.theme.section)).dy,
-        lessThan(
-          tester.getTopLeft(find.text(translations.language.section).first).dy,
-        ),
-      );
-    });
-
     testWidgets('shows the controls directly after the appearance', (
       tester,
     ) async {
@@ -76,7 +62,7 @@ void main() {
         for (final section in [
           translations.theme.section,
           translations.controls.section,
-          translations.language.section,
+          translations.crashReporting.section,
         ])
           tester.getTopLeft(find.text(section).first).dy,
       ];
@@ -128,71 +114,6 @@ void main() {
         ThemeMode.dark,
       );
     });
-
-    testWidgets('the language row shows the current language', (tester) async {
-      await openSettings(tester);
-
-      expect(
-        find.descendant(
-          of: find.widgetWithIcon(ListTile, Symbols.translate_rounded),
-          matching: find.text(translations.language.system),
-        ),
-        findsOneWidget,
-      );
-      expect(find.text(translations.language.english), findsNothing);
-    });
-
-    testWidgets(
-      'tapping the language row opens the choice with the current language selected',
-      (tester) async {
-        await openSettings(tester);
-
-        await tester.ensureVisible(find.byIcon(Symbols.translate_rounded));
-        await tester.pumpAndSettle();
-        await tester.tap(find.byIcon(Symbols.translate_rounded));
-        await tester.pumpAndSettle();
-
-        final rows = tester.widgetList<SelectableListRow>(
-          find.descendant(
-            of: find.byType(LanguageChoiceSheet),
-            matching: find.byType(SelectableListRow),
-          ),
-        );
-        expect(
-          {for (final row in rows) row.title: row.isSelected},
-          {
-            translations.language.system: true,
-            translations.language.german: false,
-            translations.language.english: false,
-          },
-        );
-      },
-    );
-
-    testWidgets(
-      'choosing english in the language choice closes it and shows the texts in english',
-      (tester) async {
-        await openSettings(tester);
-        await tester.ensureVisible(find.byIcon(Symbols.translate_rounded));
-        await tester.pumpAndSettle();
-        await tester.tap(find.byIcon(Symbols.translate_rounded));
-        await tester.pumpAndSettle();
-
-        await tester.tap(find.text(translations.language.english));
-        await tester.pumpAndSettle();
-
-        expect(find.byType(LanguageChoiceSheet), findsNothing);
-        expect(find.text('Settings'), findsOneWidget);
-        expect(find.text('Einstellungen'), findsNothing);
-        expect(
-          find.descendant(
-            of: find.widgetWithIcon(ListTile, Symbols.translate_rounded),
-            matching: find.text('English'),
-          ),
-          findsOneWidget,
-        );
-      },
-    );
 
     testWidgets(
       'switching crash reports off persists it and stops crash reporting',
