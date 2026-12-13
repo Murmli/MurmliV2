@@ -2,6 +2,11 @@ import 'package:app/app/core/database/app_database.dart';
 import 'package:app/app/core/database/app_database_provider.dart';
 import 'package:app/app/core/network/network_available_provider.dart';
 import 'package:app/app/features/home/widgets/home_header.dart';
+import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
+import 'package:app/app/features/shopping_list/models/items/new_shopping_item.dart';
+import 'package:app/app/features/shopping_list/providers/items/shopping_item_repository_provider.dart';
+import 'package:app/app/features/shopping_list/providers/lists/opened_shopping_list_provider.dart';
+import 'package:app/app/features/shopping_list/providers/screen/shopping_list_scroll_provider.dart';
 import 'package:app/app/features/shopping_list/views/entry/shopping_entry_field.dart';
 import 'package:app/app/features/shopping_list/views/lists/shopping_list_switcher_view.dart';
 import 'package:app/i18n/strings.g.dart';
@@ -256,6 +261,51 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(shoppingList.menu.rename), findsOneWidget);
+    });
+
+    testWidgets('opening another list after scrolling far down starts it at '
+        'the top with its header visible', (tester) async {
+      final itemNames = [
+        for (var index = 0; index < 40; index++) 'Artikel $index',
+      ];
+      final container = await openShoppingListTabWithItems(
+        tester,
+        openNames: itemNames,
+        checkedNames: [],
+      );
+      await scrollTowardEnd(tester, 1200);
+      expect(_listPosition(tester).pixels, greaterThan(600));
+      final otherListId = await createShoppingList(
+        tester,
+        container,
+        'Getränkemarkt',
+      );
+      await tester.runAsync(
+        () => container.read(shoppingItemRepositoryProvider).addItems(
+          otherListId,
+          [
+            for (final name in itemNames)
+              NewShoppingItem(
+                name: name,
+                category: MarketCategory.miscellaneous,
+              ),
+          ],
+          language: 'de',
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      container.read(openedShoppingListProvider.notifier).open(otherListId);
+      await tester.pumpAndSettle();
+
+      expect(_listPosition(tester).pixels, 0);
+      expect(container.read(shoppingListScrolledAwayProvider), isFalse);
+      expect(_listPosition(tester).maxScrollExtent, greaterThan(600));
+      expect(
+        inHeader(find.text('Getränkemarkt')).hitTestable(),
+        findsOneWidget,
+      );
+      expect(_entryFieldTop(tester), greaterThan(0));
     });
   });
 }
