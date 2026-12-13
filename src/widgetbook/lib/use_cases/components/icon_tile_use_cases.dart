@@ -30,6 +30,12 @@ Widget defaultIconTile(BuildContext context) => Center(
         initialOption: IconTileSize.small,
         labelBuilder: (size) => size.name,
       ),
+      shape: context.knobs.object.dropdown<IconTileShape>(
+        label: 'Shape',
+        options: IconTileShape.values,
+        initialOption: IconTileShape.roundedSquare,
+        labelBuilder: (shape) => shape.name,
+      ),
     ),
   ),
 );
@@ -67,6 +73,19 @@ Widget iconVariantsIconTile(BuildContext context) => Center(
       spacing: AppSpacing.space12,
       runSpacing: AppSpacing.space12,
       children: [for (final icon in iconChoices.values) IconTile(icon: icon)],
+    ),
+  ),
+);
+
+@widgetbook.UseCase(name: 'Circle', type: IconTile, path: '[Components]')
+Widget circleIconTile(BuildContext context) => const Center(
+  child: Padding(
+    padding: EdgeInsetsDirectional.all(AppSpacing.space24),
+    child: IconTile(
+      icon: Symbols.person_rounded,
+      tone: IconTileTone.neutral,
+      size: IconTileSize.medium,
+      shape: IconTileShape.circle,
     ),
   ),
 );

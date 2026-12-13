@@ -21,17 +21,21 @@ enum IconTileSize {
 
 enum IconTileTone { brand, neutral, destructive }
 
+enum IconTileShape { roundedSquare, circle }
+
 class IconTile extends StatelessWidget {
   const IconTile({
     required this.icon,
     this.tone = IconTileTone.brand,
     this.size = IconTileSize.small,
+    this.shape = IconTileShape.roundedSquare,
     super.key,
   });
 
   final IconData icon;
   final IconTileTone tone;
   final IconTileSize size;
+  final IconTileShape shape;
 
   @override
   Widget build(BuildContext context) {
@@ -46,7 +50,10 @@ class IconTile extends StatelessWidget {
       height: size.edge,
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(size.radius),
+        borderRadius: switch (shape) {
+          IconTileShape.roundedSquare => BorderRadius.circular(size.radius),
+          IconTileShape.circle => BorderRadius.circular(size.edge / 2),
+        },
       ),
       child: Icon(icon, size: size.iconSize, color: foreground),
     );

@@ -55,6 +55,7 @@ dependencies:
   uuid: ^4.7.0
   intl: ^0.20.3
   connectivity_plus: ^7.3.2
+  url_launcher: ^6.3.3
 
   # Assets
   flutter_svg: ^2.6.0

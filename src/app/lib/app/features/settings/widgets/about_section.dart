@@ -1,22 +1,35 @@
+import 'dart:async';
+
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../i18n/strings.g.dart';
+import '../../../ui_kit/components/dialogs/message_dialog.dart';
 import '../../../ui_kit/components/lists/list_entry.dart';
 import '../../../ui_kit/components/lists/section_card.dart';
 import '../../../ui_kit/foundations/app_symbols.dart';
 import '../providers/app_version_provider.dart';
+import '../providers/external_url_launcher_provider.dart';
 import 'settings_progress_indicator.dart';
 
-class AboutSection extends StatelessWidget {
+const _supportAddress = 'support@murmli.de';
+
+class AboutSection extends ConsumerWidget {
   const AboutSection({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final translations = context.t.settings.about;
     return SectionCard(
       title: translations.section,
       children: [
+        ListEntry(
+          icon: Symbols.mail_rounded,
+          title: translations.feedback,
+          subtitle: translations.feedbackDescription,
+          trailing: const Icon(Symbols.chevron_right_rounded),
+          onTap: () => unawaited(_sendFeedback(context, ref)),
+        ),
         ListEntry(
           icon: Symbols.info_rounded,
           title: translations.version,
@@ -30,6 +43,41 @@ class AboutSection extends StatelessWidget {
         ),
       ],
     );
+  }
+
+  Future<void> _sendFeedback(BuildContext context, WidgetRef ref) async {
+    final translations = context.t.settings.about;
+    final launch = ref.read(externalUrlLauncherProvider);
+    final subject = await ref
+        .read(appVersionProvider.future)
+        .then(
+          (version) => translations.feedbackSubject(version: version),
+          onError: (Object _) => translations.feedbackSubjectWithoutVersion,
+        );
+    final mail = Uri(
+      scheme: 'mailto',
+      path: _supportAddress,
+      query: 'subject=${Uri.encodeComponent(subject)}',
+    );
+    if (await _launchesWithoutError(launch, mail) || !context.mounted) {
+      return;
+    }
+    final dialog = translations.feedbackFailedDialog;
+    await showMessageDialog(
+      context,
+      icon: Symbols.mail_rounded,
+      title: dialog.title,
+      message: dialog.message(address: _supportAddress),
+      confirmLabel: dialog.confirm,
+    );
+  }
+}
+
+Future<bool> _launchesWithoutError(ExternalUrlLauncher launch, Uri uri) async {
+  try {
+    return await launch(uri);
+  } on Exception {
+    return false;
   }
 }
 
