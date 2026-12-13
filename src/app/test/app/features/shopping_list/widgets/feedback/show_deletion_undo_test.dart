@@ -1,5 +1,11 @@
 import 'package:app/app/core/database/app_database_provider.dart';
+import 'package:app/app/features/shopping_list/providers/items/deletion_undo_queue_provider.dart';
 import 'package:app/app/features/shopping_list/providers/items/longer_deletion_undo_provider.dart';
+import 'package:app/app/features/shopping_list/models/writing/shopping_list_limit.dart';
+import 'package:app/app/features/shopping_list/models/writing/shopping_write_result.dart';
+import 'package:app/app/features/shopping_list/providers/lists/opened_shopping_list_provider.dart';
+import 'package:app/app/features/shopping_list/views/feedback/shopping_write_message.dart';
+import 'package:app/app/features/shopping_list/widgets/feedback/show_shopping_write_result.dart';
 import 'package:app/app/ui_kit/components/notices/countdown_bar.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -105,6 +111,65 @@ void main() {
         expect([
           for (final command in commands!) command.kind,
         ], everyElement('create'));
+      },
+    );
+
+    testWidgets(
+      'opening another list closes the message and forgets the deletion',
+      (tester) async {
+        final container = await openShoppingListTabWithItems(
+          tester,
+          openNames: ['Joghurt', 'Brot'],
+          checkedNames: [],
+        );
+        final otherListId = await createShoppingList(
+          tester,
+          container,
+          'Drogerie',
+        );
+
+        await swipeAway(tester, 'Joghurt');
+        container.read(openedShoppingListProvider.notifier).open(otherListId);
+        await pumpBounded(tester);
+
+        expect(find.text(deletion.undo), findsNothing);
+        expect(container.read(deletionUndoQueueProvider).items, isEmpty);
+      },
+    );
+
+    testWidgets(
+      'a write message that replaced the undo message stays when another list opens',
+      (tester) async {
+        final container = await openShoppingListTabWithItems(
+          tester,
+          openNames: ['Joghurt', 'Brot'],
+          checkedNames: [],
+        );
+        final otherListId = await createShoppingList(
+          tester,
+          container,
+          'Drogerie',
+        );
+        final translations = AppLocale.de.buildSync();
+        const limitExceeded = ShoppingWriteResult.limitExceeded(
+          ShoppingListLimit.itemsPerList,
+        );
+
+        await swipeAway(tester, 'Joghurt');
+        final (context, _) = shoppingListScreenContext(tester);
+        showShoppingWriteResult(
+          ScaffoldMessenger.of(context),
+          translations,
+          limitExceeded,
+        );
+        await pumpBounded(tester);
+        container.read(openedShoppingListProvider.notifier).open(otherListId);
+        await pumpBounded(tester);
+
+        expect(
+          find.text(shoppingWriteMessage(translations, limitExceeded)!),
+          findsOneWidget,
+        );
       },
     );
 

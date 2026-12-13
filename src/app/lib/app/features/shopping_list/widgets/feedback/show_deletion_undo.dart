@@ -17,6 +17,7 @@ import '../../models/writing/shopping_write_result.dart';
 import '../../providers/items/deletion_undo_queue_provider.dart';
 import '../../providers/items/longer_deletion_undo_provider.dart';
 import '../../providers/items/shopping_item_actions_provider.dart';
+import '../../providers/lists/opened_shopping_list_provider.dart';
 import 'show_shopping_write_result.dart';
 
 /// Deletes [item] and offers to undo it together with every deletion still in
@@ -131,8 +132,15 @@ Future<ShoppingWriteResult> _deleteWithUndo(
       duration: deletionUndoEntrance,
     ),
   );
+  final listChange = ref.context.mounted
+      ? ref.listenManual(
+          openedShoppingListProvider.select((state) => state.listId),
+          (_, _) => messenger.hideCurrentSnackBar(),
+        )
+      : null;
   unawaited(
     controller.closed.then((reason) {
+      listChange?.close();
       if (reason != SnackBarClosedReason.action) {
         queue.clearIfLatest(queued);
       }
