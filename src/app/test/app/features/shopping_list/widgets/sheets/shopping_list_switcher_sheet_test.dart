@@ -132,18 +132,23 @@ void main() {
     testWidgets('opening a list keeps the order of the closing switcher', (
       tester,
     ) async {
-      final container = await openShoppingListTab(tester);
+      var now = DateTime.utc(2026, 12, 13, 9);
+      final container = await openShoppingListTab(
+        tester,
+        overrides: [appClockProvider.overrideWithValue(Clock(() => now))],
+      );
+      await createShoppingList(tester, container, 'Zeta');
       await createShoppingList(tester, container, 'Alpha');
-      await createShoppingList(tester, container, 'Beta');
-      await openSwitcher(tester, 'Alpha');
+      await openSwitcher(tester, 'Zeta');
+      now = now.add(const Duration(minutes: 1));
 
-      await tester.tap(inSwitcher(find.text('Beta')));
+      await tester.tap(inSwitcher(find.text('Alpha')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
       expect(
-        tester.getTopLeft(inSwitcher(find.text('Beta'))).dy,
-        greaterThan(tester.getTopLeft(inSwitcher(find.text('Alpha'))).dy),
+        tester.getTopLeft(inSwitcher(find.text('Alpha'))).dy,
+        greaterThan(tester.getTopLeft(inSwitcher(find.text('Zeta'))).dy),
       );
     });
 

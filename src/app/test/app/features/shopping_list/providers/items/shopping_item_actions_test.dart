@@ -41,6 +41,11 @@ void main() {
     await pumpEventQueue();
   }
 
+  Future<List<ShoppingItem>> readItems() => harness.container
+      .read(shoppingItemRepositoryProvider)
+      .watchItems('list-a')
+      .first;
+
   group('setChecked', () {
     test('queues the checked command and returns written', () async {
       await completeFirstRoundWithItems();
@@ -108,13 +113,8 @@ void main() {
   });
 
   group('restore', () {
-    Future<List<ShoppingItem>> readItems() => harness.container
-        .read(shoppingItemRepositoryProvider)
-        .watchItems('list-a')
-        .first;
-
-    test('creates every item under a new id with its values in one write '
-        'and keeps the recipe link', () async {
+    test('creates every item under a new id with its values and keeps the '
+        'recipe link', () async {
       await harness.completeFirstRound(
         scopes: [
           listBlock(
@@ -248,11 +248,6 @@ void main() {
 
   group('held writes', () {
     const deletionHold = Duration(seconds: 5);
-
-    Future<List<ShoppingItem>> readItems() => harness.container
-        .read(shoppingItemRepositoryProvider)
-        .watchItems('list-a')
-        .first;
 
     HeldShoppingWrite heldOf(ShoppingWriteResult result) =>
         (result as ShoppingWritten).held!;
