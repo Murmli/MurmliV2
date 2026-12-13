@@ -39,6 +39,7 @@ ShoppingItem _item({
 
 class _Calls {
   final saved = <ShoppingItemEdit>[];
+  var deleteCount = 0;
 }
 
 ShoppingItemEditorView _editor(_Calls calls, ShoppingItem item) =>
@@ -46,6 +47,7 @@ ShoppingItemEditorView _editor(_Calls calls, ShoppingItem item) =>
       item: item,
       categoryOrder: MarketCategory.values,
       onSave: calls.saved.add,
+      onDelete: () => calls.deleteCount++,
     );
 
 Future<_Calls> _pump(
@@ -68,6 +70,18 @@ Finder get _nameField => find.byType(TextField).at(0);
 Finder get _quantityField => find.byType(TextField).at(1);
 
 Finder get _saveButton => find.widgetWithText(FilledButton, 'Speichern');
+
+Finder get _decreaseButton => find.byTooltip('Menge verringern');
+
+Finder get _increaseButton => find.byTooltip('Menge erhöhen');
+
+bool _isStepEnabled(WidgetTester tester, Finder button) =>
+    tester
+        .widget<IconButton>(
+          find.ancestor(of: button, matching: find.byType(IconButton)),
+        )
+        .onPressed !=
+    null;
 
 bool _isSaveEnabled(WidgetTester tester) =>
     tester.widget<FilledButton>(_saveButton).onPressed != null;
@@ -576,6 +590,112 @@ void main() {
       await tester.pump();
 
       expect(tester.takeException(), isNull);
+    });
+  });
+  group('ShoppingItemEditorView delete', () {
+    testWidgets('reports deleting the item without saving it', (tester) async {
+      final calls = await _pump(tester, _item());
+
+      await tester.tap(find.widgetWithText(TextButton, 'Artikel löschen'));
+
+      expect(calls.deleteCount, 1);
+      expect(calls.saved, isEmpty);
+    });
+  });
+
+  group('ShoppingItemEditorView quantity stepper', () {
+    for (final unitKey in [null, 'piece', 'package']) {
+      testWidgets('shows minus and plus for the unit $unitKey', (tester) async {
+        await _pump(tester, _item(unitKey: unitKey));
+
+        expect(_decreaseButton, findsOneWidget);
+        expect(_increaseButton, findsOneWidget);
+      });
+    }
+
+    testWidgets('hides minus and plus for a measured unit', (tester) async {
+      await _pump(tester, _item(quantity: 500, unitKey: 'gram'));
+
+      expect(_decreaseButton, findsNothing);
+      expect(_increaseButton, findsNothing);
+    });
+
+    testWidgets('shows minus and plus once a counted unit is chosen', (
+      tester,
+    ) async {
+      await _pump(tester, _item(quantity: 500, unitKey: 'gram'));
+
+      await _tapChip(tester, 'g');
+
+      expect(_increaseButton, findsOneWidget);
+    });
+
+    testWidgets('plus on an empty quantity sets one and enables saving', (
+      tester,
+    ) async {
+      final calls = await _pump(tester, _item());
+
+      await tester.tap(_increaseButton);
+      await tester.pump();
+      await tester.tap(_saveButton);
+
+      expect(_textOf(tester, _quantityField), '1');
+      expect(calls.saved.single.quantity, 1);
+    });
+
+    testWidgets('minus is off for an empty quantity and at one', (
+      tester,
+    ) async {
+      await _pump(tester, _item());
+
+      expect(_isStepEnabled(tester, _decreaseButton), isFalse);
+
+      await tester.tap(_increaseButton);
+      await tester.pump();
+
+      expect(_isStepEnabled(tester, _decreaseButton), isFalse);
+      expect(_textOf(tester, _quantityField), '1');
+    });
+
+    testWidgets('steps a typed quantity by one in the app language', (
+      tester,
+    ) async {
+      await _pump(tester, _item(quantity: 2, unitKey: 'piece'));
+
+      await tester.enterText(_quantityField, '2,5');
+      await tester.pump();
+      await tester.tap(_increaseButton);
+      await tester.pump();
+      expect(_textOf(tester, _quantityField), '3,5');
+
+      await tester.tap(_decreaseButton);
+      await tester.tap(_decreaseButton);
+      await tester.pump();
+      expect(_textOf(tester, _quantityField), '1,5');
+    });
+
+    testWidgets('stepping back to the stored quantity disables saving', (
+      tester,
+    ) async {
+      await _pump(tester, _item(quantity: 2, unitKey: 'piece'));
+
+      await tester.tap(_increaseButton);
+      await tester.pump();
+      expect(_isSaveEnabled(tester), isTrue);
+
+      await tester.tap(_decreaseButton);
+      await tester.pump();
+      expect(_isSaveEnabled(tester), isFalse);
+    });
+
+    testWidgets('both buttons are off for an invalid quantity', (tester) async {
+      await _pump(tester, _item(quantity: 2, unitKey: 'piece'));
+
+      await tester.enterText(_quantityField, '1,2345');
+      await tester.pump();
+
+      expect(_isStepEnabled(tester, _decreaseButton), isFalse);
+      expect(_isStepEnabled(tester, _increaseButton), isFalse);
     });
   });
 }

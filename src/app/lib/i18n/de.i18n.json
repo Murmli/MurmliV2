@@ -96,6 +96,11 @@
     },
     "account": {
       "section": "Konto",
+      "cardTitle": "Dein Konto",
+      "cardSubtitle": "Anzeigename folgt bald",
+      "changeName": "Name ändern",
+      "comingSoon": "Kommt bald",
+      "comingSoonHint": "kommt bald",
       "signOut": "Abmelden",
       "signOutOfflineDialog": {
         "title": "Server nicht erreichbar",
@@ -123,6 +128,15 @@
     },
     "about": {
       "section": "Über Murmli",
+      "feedback": "Feedback senden",
+      "feedbackDescription": "Ideen, Fehler, Lob",
+      "feedbackSubject": "Feedback zu Murmli (Version $version)",
+      "feedbackSubjectWithoutVersion": "Feedback zu Murmli",
+      "feedbackFailedDialog": {
+        "title": "Mail-App lässt sich nicht öffnen",
+        "message": "Schreib uns gern direkt an $address.",
+        "confirm": "Verstanden"
+      },
       "version": "Version",
       "versionUnavailable": "Nicht verfügbar",
       "licenses": "Lizenzen"
@@ -349,14 +363,17 @@
       "category": "Kategorie",
       "moreUnits": "Mehr",
       "quantityPlaceholder": "optional",
+      "decreaseQuantity": "Menge verringern",
+      "increaseQuantity": "Menge erhöhen",
       "invalidQuantity": "Menge ungültig. Erlaubt ist eine Zahl über 0 bis ${max: decimalPattern} mit höchstens drei Nachkommastellen.",
       "save": "Speichern",
+      "delete": "Artikel löschen",
       "categorySheetTitle": "Kategorie wählen"
     },
     "categoryOrder": {
       "intro": "Reihenfolge wie dein Laufweg im Markt.",
-      "moveUp": "$name nach oben",
-      "moveDown": "$name nach unten",
+      "moveUp": "„$name“ nach oben",
+      "moveDown": "„$name“ nach unten",
       "restoreDefault": "Standard wiederherstellen",
       "position": "$name, $index von $count",
       "resetDialog": {

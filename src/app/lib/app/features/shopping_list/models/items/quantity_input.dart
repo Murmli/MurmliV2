@@ -1,6 +1,16 @@
+import 'dart:math';
+
 import '../writing/shopping_limits.dart';
+import 'measurement_unit.dart';
 
 final _plainNumberPattern = RegExp(r'^[0-9]*[.,]?[0-9]*$');
+
+const _quantityStep = 1.0;
+
+final _steppedUnitKeys = {
+  MeasurementUnit.piece.key,
+  MeasurementUnit.package.key,
+};
 
 bool isValidQuantityInput(String text) {
   final trimmed = text.trim();
@@ -28,4 +38,26 @@ bool isQuantityInputIncomplete(String text) {
 double? parseQuantityInput(String text) {
   final trimmed = text.trim();
   return trimmed.isEmpty ? null : double.parse(trimmed.replaceAll(',', '.'));
+}
+
+bool isQuantityStepped(String? unitKey) =>
+    unitKey == null || _steppedUnitKeys.contains(unitKey);
+
+double? increasedQuantityInput(String text) {
+  if (!isValidQuantityInput(text)) {
+    return null;
+  }
+  final increased = roundQuantity(
+    (parseQuantityInput(text) ?? 0) + _quantityStep,
+  );
+  return isValidQuantity(increased) ? increased : null;
+}
+
+/// Never goes below one step, so the field keeps a quantity.
+double? decreasedQuantityInput(String text) {
+  final quantity = isValidQuantityInput(text) ? parseQuantityInput(text) : null;
+  if (quantity == null || quantity <= _quantityStep) {
+    return null;
+  }
+  return max(_quantityStep, roundQuantity(quantity - _quantityStep));
 }

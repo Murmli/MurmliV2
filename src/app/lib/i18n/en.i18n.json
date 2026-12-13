@@ -96,6 +96,11 @@
     },
     "account": {
       "section": "Account",
+      "cardTitle": "Your account",
+      "cardSubtitle": "Display name coming soon",
+      "changeName": "Change name",
+      "comingSoon": "Coming soon",
+      "comingSoonHint": "coming soon",
       "signOut": "Sign out",
       "signOutOfflineDialog": {
         "title": "Server unreachable",
@@ -123,6 +128,15 @@
     },
     "about": {
       "section": "About Murmli",
+      "feedback": "Send feedback",
+      "feedbackDescription": "Ideas, bugs, praise",
+      "feedbackSubject": "Feedback on Murmli (version $version)",
+      "feedbackSubjectWithoutVersion": "Feedback on Murmli",
+      "feedbackFailedDialog": {
+        "title": "Couldn't open a mail app",
+        "message": "Feel free to write to us directly at $address.",
+        "confirm": "Got it"
+      },
       "version": "Version",
       "versionUnavailable": "Not available",
       "licenses": "Licenses"
@@ -349,14 +363,17 @@
       "category": "Category",
       "moreUnits": "More",
       "quantityPlaceholder": "optional",
+      "decreaseQuantity": "Decrease quantity",
+      "increaseQuantity": "Increase quantity",
       "invalidQuantity": "Invalid quantity. Use a number above 0, up to ${max: decimalPattern}, with at most three decimals.",
       "save": "Save",
+      "delete": "Delete item",
       "categorySheetTitle": "Choose a category"
     },
     "categoryOrder": {
       "intro": "Order it like your route through the store.",
-      "moveUp": "Move $name up",
-      "moveDown": "Move $name down",
+      "moveUp": "Move “$name” up",
+      "moveDown": "Move “$name” down",
       "restoreDefault": "Restore default",
       "position": "$name, $index of $count",
       "resetDialog": {

@@ -80,7 +80,7 @@ Future<void> openShoppingItemEditor(
   final translations = context.t;
   final update = _itemUpdaterOf(ref);
   final categoryOrder = _categoryOrderOf(ref);
-  final edit = await showAppBottomSheet<ShoppingItemEdit>(
+  final followUp = await showAppBottomSheet<AsyncCallback>(
     context,
     routeSettings: shoppingListOverlaySettings,
     builder: (_, close) => ShoppingItemSheetGuard(
@@ -90,14 +90,25 @@ Future<void> openShoppingItemEditor(
       child: ShoppingItemEditorView(
         item: current,
         categoryOrder: categoryOrder,
-        onSave: close,
+        onSave: (edit) => close(
+          () async => showShoppingWriteResult(
+            messenger,
+            translations,
+            await update(current, edit),
+          ),
+        ),
+        onDelete: () => close(
+          () => deleteShoppingItemWithUndo(
+            ref,
+            messenger,
+            translations,
+            _storedItemOf(ref, listId, current),
+          ),
+        ),
       ),
     ),
   );
-  if (edit == null) {
-    return;
-  }
-  showShoppingWriteResult(messenger, translations, await update(current, edit));
+  await followUp?.call();
 }
 
 Future<void> _openCategoryChoice(

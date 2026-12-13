@@ -294,6 +294,35 @@ void main() {
       },
     );
 
+    testWidgets(
+      'deleting an item in the editor closes it, removes the row and offers to undo it',
+      (tester) async {
+        final container = await openShoppingListTabWithItems(
+          tester,
+          openNames: ['Joghurt', 'Brot'],
+          checkedNames: [],
+        );
+
+        await tester.longPress(find.text('Joghurt'));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.widgetWithText(TextButton, shoppingList.editor.delete),
+        );
+        await settleShoppingWrite(tester);
+
+        expect(find.text(shoppingList.editor.title), findsNothing);
+        expect(find.text(deletion.single(name: 'Joghurt')), findsOneWidget);
+        expect(await storedNames(tester, container), ['Brot']);
+
+        await undo(tester);
+
+        expect(
+          await storedNames(tester, container),
+          unorderedEquals(['Brot', 'Joghurt']),
+        );
+      },
+    );
+
     testWidgets('swiping a row removes the item', (tester) async {
       final container = await openShoppingListTabWithItems(
         tester,
@@ -410,6 +439,36 @@ void main() {
         expect(inCheckedSection('Joghurt'), findsOneWidget);
         expect(
           find.text(shoppingList.checkedSection(count: 1)),
+          findsOneWidget,
+        );
+        semantics.dispose();
+      },
+    );
+
+    testWidgets(
+      'tapping a held item again opens it and it stays in its group',
+      (tester) async {
+        final semantics = tester.ensureSemantics();
+        await openShoppingListTabWithItems(
+          tester,
+          openNames: ['Joghurt', 'Brot'],
+          checkedNames: [],
+          isCheckedSectionExpanded: true,
+        );
+
+        await check(tester, 'Joghurt');
+        await tester.pump(const Duration(milliseconds: 500));
+        await tester.tap(
+          find.bySemanticsLabel(shoppingList.uncheckItem(name: 'Joghurt')),
+        );
+        await completeWriteWithoutTime(tester);
+        await tester.pump(const Duration(seconds: 2));
+        await tester.pumpAndSettle();
+
+        expect(inOpenGroup('Joghurt'), findsOneWidget);
+        expect(inCheckedSection('Joghurt'), findsNothing);
+        expect(
+          find.bySemanticsLabel(shoppingList.checkItem(name: 'Joghurt')),
           findsOneWidget,
         );
         semantics.dispose();

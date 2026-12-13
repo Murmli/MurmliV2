@@ -78,4 +78,49 @@ void main() {
       expect(parseQuantityInput(' 2 '), 2.0);
     });
   });
+  group('isQuantityStepped', () {
+    test('steps no unit, pieces and packs', () {
+      for (final unitKey in [null, 'piece', 'package']) {
+        expect(isQuantityStepped(unitKey), isTrue, reason: unitKey);
+      }
+    });
+
+    test('does not step measured or unknown units', () {
+      for (final unitKey in ['gram', 'liter', 'can', 'bunch']) {
+        expect(isQuantityStepped(unitKey), isFalse, reason: unitKey);
+      }
+    });
+  });
+
+  group('increasedQuantityInput', () {
+    test('starts an empty quantity at one', () {
+      expect(increasedQuantityInput(''), 1);
+    });
+
+    test('adds one to a quantity with decimals', () {
+      expect(increasedQuantityInput('2,3'), 3.3);
+    });
+
+    test('gives null above the maximum and for invalid input', () {
+      expect(increasedQuantityInput('999999'), isNull);
+      expect(increasedQuantityInput('abc'), isNull);
+    });
+  });
+
+  group('decreasedQuantityInput', () {
+    test('subtracts one without floating point residue', () {
+      expect(decreasedQuantityInput('2,3'), 1.3);
+    });
+
+    test('stops at one instead of going below it', () {
+      expect(decreasedQuantityInput('1,5'), 1);
+    });
+
+    test('gives null at one, for empty and for invalid input', () {
+      expect(decreasedQuantityInput('1'), isNull);
+      expect(decreasedQuantityInput('0,5'), isNull);
+      expect(decreasedQuantityInput(''), isNull);
+      expect(decreasedQuantityInput('1,2345'), isNull);
+    });
+  });
 }
