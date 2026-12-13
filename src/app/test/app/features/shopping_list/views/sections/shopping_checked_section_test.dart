@@ -2,7 +2,9 @@ import 'package:app/app/features/shopping_list/models/categories/market_category
 import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
 import 'package:app/app/features/shopping_list/views/items/shopping_item_row.dart';
 import 'package:app/app/features/shopping_list/views/sections/shopping_checked_section.dart';
+import 'package:app/app/ui_kit/components/tiles/category_tile.dart';
 import 'package:app/app/ui_kit/foundations/app_colors.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -126,6 +128,25 @@ void main() {
         isSemantics(isButton: true, isHeader: true, isExpanded: false),
       );
       handle.dispose();
+    });
+
+    testWidgets('leads the header with a check tile in the size of a category '
+        'header tile and ends it with the chevron', (tester) async {
+      await _pumpSection(tester, ValueNotifier(_State([_item('A')])));
+
+      final tile = tester.getRect(
+        find.ancestor(
+          of: find.byIcon(Symbols.check_rounded).first,
+          matching: find.byType(DecoratedBox),
+        ),
+      );
+      final label = tester.getRect(find.text('Abgehakt · 1'));
+      final chevron = tester.getRect(find.byIcon(Symbols.expand_more_rounded));
+
+      expect(tile.size, Size.square(CategoryTileSize.sectionHeader.edge));
+      expect(tile.right, lessThan(label.left));
+      expect(label.right, lessThanOrEqualTo(chevron.left));
+      expect(chevron.right, lessThan(tester.getRect(find.text('Leeren')).left));
     });
 
     testWidgets('a tap on the header only toggles the section', (tester) async {

@@ -5,6 +5,7 @@ import '../../../../../i18n/strings.g.dart';
 import '../../../../ui_kit/components/motion/diff_sliver_list.dart';
 import '../../../../ui_kit/components/sections/card_sliver.dart';
 import '../../../../ui_kit/components/sections/sticky_section.dart';
+import '../../../../ui_kit/components/tiles/category_tile.dart';
 import '../../../../ui_kit/foundations/app_colors.dart';
 import '../../../../ui_kit/foundations/app_motion.dart';
 import '../../../../ui_kit/foundations/app_spacing.dart';
@@ -66,8 +67,9 @@ class ShoppingCheckedSection extends HookWidget {
   }
 }
 
-const double _labelSpacing = 6;
 const double _chevronSize = 16;
+const _checkedTileSize = CategoryTileSize.sectionHeader;
+const _checkedTileFamily = CategoryTileFamily.green;
 
 class _Header extends StatelessWidget {
   const _Header({
@@ -114,22 +116,25 @@ class _Header extends StatelessWidget {
                       start: AppSpacing.space4,
                     ),
                     child: Row(
-                      spacing: _labelSpacing,
+                      spacing: AppSpacing.space8,
                       children: [
+                        const _CheckedTile(),
+                        Expanded(
+                          child: Text(
+                            label,
+                            style: TextTheme.of(context).titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              height: 20 / 13,
+                              color: colors.inkSecondary,
+                            ),
+                          ),
+                        ),
                         AnimatedRotation(
                           turns: isExpanded ? 0 : collapsedTurns,
                           duration: AppMotion.medium(context),
                           child: Icon(
                             Symbols.expand_more_rounded,
                             size: _chevronSize,
-                            color: colors.inkSecondary,
-                          ),
-                        ),
-                        Text(
-                          label,
-                          style: TextTheme.of(context).titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            height: 20 / 13,
                             color: colors.inkSecondary,
                           ),
                         ),
@@ -150,6 +155,29 @@ class _Header extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _CheckedTile extends StatelessWidget {
+  const _CheckedTile();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: _checkedTileFamily.background(colors),
+        borderRadius: BorderRadius.circular(_checkedTileSize.radius),
+      ),
+      child: SizedBox.square(
+        dimension: _checkedTileSize.edge,
+        child: Icon(
+          Symbols.check_rounded,
+          size: _checkedTileSize.iconSize,
+          color: _checkedTileFamily.foreground(colors),
+        ),
+      ),
     );
   }
 }
