@@ -469,6 +469,21 @@ void main() {
     expect(sentCommandIds(harness.server.requestBodies.last), hasLength(2));
   });
 
+  schedulerTest('extending the hold moves the round to its new end', (
+    async,
+    harness,
+  ) {
+    startScheduler(async, harness);
+    writeHeldNote(async, harness, 'note-a', const Duration(seconds: 2));
+    async.elapse(const Duration(seconds: 1));
+    harness.core.extendHold(const Duration(seconds: 2));
+    async.elapse(Duration.zero);
+    harness.answerApplyingAll(token: 'second-token');
+
+    expectRequestsAfter(async, harness, const Duration(seconds: 2));
+    expect(sentCommandIds(harness.server.requestBodies.last), hasLength(1));
+  });
+
   schedulerTest('a write during a hold goes out after 300 ms and the held '
       'command at the end of its hold', (async, harness) {
     startScheduler(async, harness);

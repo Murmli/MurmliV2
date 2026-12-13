@@ -127,7 +127,7 @@ class SyncCore {
   CancelToken? _requestCancelToken;
 
   /// Emits the hold of every write that queued commands, `null` for a write
-  /// without hold.
+  /// without hold, and the hold of every [extendHold] that moved the end.
   Stream<Duration?> get commandsQueued => _commandsQueued.stream;
 
   /// Runs [action] in one transaction: either all its changes and commands
@@ -228,6 +228,14 @@ class SyncCore {
       _holds.forget(commandIds);
     }
     return withdrawn;
+  }
+
+  /// Keeps every held command back for at least [hold] from now, as a held
+  /// write would, without writing. Does nothing when no command is held.
+  void extendHold(Duration hold) {
+    if (_holds.extend(hold) && !_commandsQueued.isClosed) {
+      _commandsQueued.add(hold);
+    }
   }
 
   /// The time until held commands may be sent, `null` when none waits.

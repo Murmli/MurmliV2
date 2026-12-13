@@ -483,6 +483,60 @@ void main() {
     );
 
     testWidgets(
+      'opening one of several held items restarts the time of the others, and no command is left for the opened item',
+      (tester) async {
+        final semantics = tester.ensureSemantics();
+        final container = await openShoppingListTabWithItems(
+          tester,
+          openNames: ['Joghurt', 'Brot', 'Eier'],
+          checkedNames: [],
+          isCheckedSectionExpanded: true,
+        );
+        final listId = container.read(openedShoppingListProvider).listId!;
+        final items = await tester.runAsync(
+          () => container.read(shoppingItemsProvider(listId).future),
+        );
+        final yoghurtId = items!
+            .singleWhere((item) => item.name == 'Joghurt')
+            .id;
+
+        await check(tester, 'Joghurt');
+        await check(tester, 'Brot');
+        await check(tester, 'Eier');
+        await tester.pump(const Duration(seconds: 1));
+        await tester.tap(
+          find.bySemanticsLabel(shoppingList.uncheckItem(name: 'Joghurt')),
+        );
+        await completeWriteWithoutTime(tester);
+        await tester.pump(const Duration(milliseconds: 800));
+        await pumpBounded(tester);
+
+        expect(inOpenGroup('Brot'), findsOneWidget);
+        expect(inOpenGroup('Eier'), findsOneWidget);
+        expect(inCheckedSection('Brot'), findsNothing);
+
+        await tester.pump(const Duration(seconds: 1));
+        await pumpBounded(tester);
+
+        expect(inCheckedSection('Brot'), findsOneWidget);
+        expect(inCheckedSection('Eier'), findsOneWidget);
+        expect(inOpenGroup('Joghurt'), findsOneWidget);
+        final database = container.read(appDatabaseProvider);
+        final commands = await tester.runAsync(
+          () => database.select(database.syncCommands).get(),
+        );
+        expect(
+          [
+            for (final command in commands!)
+              if (command.recordId == yoghurtId) command.kind,
+          ],
+          ['create'],
+        );
+        semantics.dispose();
+      },
+    );
+
+    testWidgets(
       'items checked one second apart move into the checked section together',
       (tester) async {
         final semantics = tester.ensureSemantics();

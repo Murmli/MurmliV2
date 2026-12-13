@@ -277,6 +277,40 @@ void main() {
       expect(sentAfterSecondHold, [first, second]);
     });
 
+    test('extendHold moves the end of every held command', () async {
+      final commandId = await harness.setField(
+        testNote,
+        'server-note',
+        'checked',
+        hold: hold,
+      );
+      harness.now = harness.now.add(const Duration(milliseconds: 1500));
+      harness.core.extendHold(hold);
+
+      harness.now = harness.now.add(const Duration(milliseconds: 1000));
+      final sentAfterFirstHold = await runRoundSendingCommands();
+      harness.now = harness.now.add(const Duration(milliseconds: 1000));
+      final sentAfterExtendedHold = await runRoundSendingCommands();
+
+      expect(sentAfterFirstHold, isEmpty);
+      expect(sentAfterExtendedHold, [commandId]);
+    });
+
+    test('extendHold without held commands does not delay a later held '
+        'write', () async {
+      harness.core.extendHold(const Duration(seconds: 10));
+      final commandId = await harness.setField(
+        testNote,
+        'server-note',
+        'checked',
+        hold: hold,
+      );
+
+      harness.now = harness.now.add(hold);
+
+      expect(await runRoundSendingCommands(), [commandId]);
+    });
+
     test('is sent by the next round once released', () async {
       final commandId = await harness.setField(
         testNote,

@@ -34,13 +34,15 @@ class ShoppingItemActions {
         ),
       );
 
-  /// Withdraws [heldCheck] while the server has not seen it, otherwise
-  /// unchecks the item with a new command.
+  /// Withdraws [heldCheck] while the server has not seen it and restarts the
+  /// hold of the other held checks, otherwise unchecks the item with a new
+  /// command.
   Future<ShoppingWriteResult> uncheck(
     String itemId, {
     HeldShoppingWrite? heldCheck,
   }) => guardShoppingWrite(() async {
     if (heldCheck != null && await _repository.withdraw(heldCheck)) {
+      _repository.extendHold(checkCommandHold);
       return;
     }
     await _repository.setChecked(itemId, checked: false);

@@ -63,4 +63,8 @@ abstract interface class ShoppingItemRepository {
   /// that is no longer possible. Throws [ShoppingListUnavailableException]
   /// for an item whose list is gone.
   Future<bool> withdraw(HeldShoppingWrite held);
+
+  /// Keeps every held write back for at least [hold] from now
+  /// ([SyncCore.extendHold]).
+  void extendHold(Duration hold);
 }

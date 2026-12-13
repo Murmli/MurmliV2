@@ -238,4 +238,7 @@ class DriftShoppingItemRepository implements ShoppingItemRepository {
           }
         }
       });
+
+  @override
+  void extendHold(Duration hold) => _syncCore.extendHold(hold);
 }

@@ -52,10 +52,11 @@ class ShoppingListScreen extends HookConsumerWidget {
     );
 
     Future<ShoppingWriteResult> uncheck(ShoppingItem item) async {
-      final result = await actions.uncheck(
-        item.id,
-        heldCheck: ref.read(heldCheckedItemsProvider)[item.id],
-      );
+      final held = ref.read(heldCheckedItemsProvider);
+      if (held.containsKey(item.id) && held.length > 1) {
+        restartHold();
+      }
+      final result = await actions.uncheck(item.id, heldCheck: held[item.id]);
       if (context.mounted) {
         heldItems.release(item.id);
       }

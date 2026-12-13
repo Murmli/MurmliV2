@@ -21,6 +21,16 @@ class SyncCommandHolds {
     _end = end;
   }
 
+  /// Moves the shared end like [hold] without holding new commands. Returns
+  /// `false` without any change when no command is held.
+  bool extend(Duration duration) {
+    if (remaining() == null) {
+      return false;
+    }
+    hold(const [], duration);
+    return true;
+  }
+
   /// The time until the held commands may be sent, `null` when none waits.
   Duration? remaining() {
     final end = _end;
