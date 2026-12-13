@@ -26,9 +26,13 @@ Widget _counterPill(BuildContext context, int checkedCount, int totalCount) =>
 Widget _counter(BuildContext context, int checkedCount, int totalCount) =>
     _centered(_counterPill(context, checkedCount, totalCount));
 
-Widget _processingPill(BuildContext context) => ProgressPill(
-  checkedCount: 0,
-  totalCount: 0,
+Widget _processingPill(
+  BuildContext context,
+  int checkedCount,
+  int totalCount,
+) => ProgressPill(
+  checkedCount: checkedCount,
+  totalCount: totalCount,
   isProcessing: true,
   semanticsLabel: context.t.shoppingList.entry.processing(text: 'Milch'),
 );
@@ -93,7 +97,7 @@ Widget largeTextProgressPill(BuildContext context) {
   path: '[Components]/Inputs',
 )
 Widget processingProgressPill(BuildContext context) =>
-    _centered(_processingPill(context));
+    _centered(_processingPill(context, 5, 8));
 
 @widgetbook.UseCase(
   name: 'States',
@@ -109,7 +113,11 @@ Widget statesProgressPill(BuildContext context) => SingleChildScrollView(
       StateCell(label: 'Empty', child: _counterPill(context, 0, 8)),
       StateCell(label: 'In progress', child: _counterPill(context, 5, 8)),
       StateCell(label: 'Complete', child: _counterPill(context, 8, 8)),
-      StateCell(label: 'Processing', child: _processingPill(context)),
+      StateCell(label: 'Processing', child: _processingPill(context, 5, 8)),
+      StateCell(
+        label: 'Processing, no items',
+        child: _processingPill(context, 0, 0),
+      ),
     ],
   ),
 );

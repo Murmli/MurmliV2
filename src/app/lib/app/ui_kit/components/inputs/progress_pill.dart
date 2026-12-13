@@ -6,11 +6,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../foundations/app_colors.dart';
 import '../../foundations/app_motion.dart';
 import '../../foundations/app_spacing.dart';
+import '../../foundations/app_symbols.dart';
 
 const _maxLabelWidth = 80.0;
 const _rimWidth = 2.5;
 const _processingContentWidth = 20.0;
-const _processingArcFraction = 0.25;
+const _symbolSize = 12.0;
+const _leadingWidth = _symbolSize + AppSpacing.space4;
+const _spinnerStrokeWidth = 2.0;
 const _turnPeriod = Duration(milliseconds: 1200);
 
 class ProgressPill extends StatefulWidget {
@@ -54,9 +57,7 @@ class _ProgressPillState extends State<ProgressPill>
   }
 
   void _syncTurn() {
-    final shouldTurn =
-        widget.isProcessing && !MediaQuery.disableAnimationsOf(context);
-    if (!shouldTurn) {
+    if (!widget.isProcessing || MediaQuery.disableAnimationsOf(context)) {
       _turn
         ..stop()
         ..value = 0;
@@ -72,50 +73,86 @@ class _ProgressPillState extends State<ProgressPill>
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final duration = AppMotion.short(context);
+    final isComplete =
+        !widget.isProcessing &&
+        widget.totalCount > 0 &&
+        widget.checkedCount == widget.totalCount;
     final style = TextTheme.of(context).labelLarge
-        ?.copyWith(color: colors.inkSecondary);
+        ?.copyWith(color: isComplete ? colors.surface : colors.inkSecondary);
+    final leading = widget.isProcessing
+        ? RotationTransition(
+            turns: _turn,
+            child: SizedBox.square(
+              dimension: _symbolSize,
+              child: CustomPaint(painter: _ArcPainter(colors.primary)),
+            ),
+          )
+        : isComplete
+        ? Icon(Symbols.check_rounded, size: _symbolSize, color: colors.surface)
+        : null;
+    final content = widget.isProcessing && widget.totalCount <= 0
+        ? Stack(
+            alignment: Alignment.center,
+            children: [
+              const SizedBox(width: _processingContentWidth, child: Text('')),
+              ?leading,
+            ],
+          )
+        : ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: _maxLabelWidth),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: AppSpacing.space4,
+                children: [
+                  ?leading,
+                  Text(
+                    _label(context, style, leading == null ? 0 : _leadingWidth),
+                  ),
+                ],
+              ),
+            ),
+          );
     return Semantics(
       label: widget.semanticsLabel,
       excludeSemantics: true,
       child: IgnorePointer(
         child: TweenAnimationBuilder<double>(
           tween: Tween(end: _fillFraction),
-          duration: AppMotion.short(context),
+          duration: duration,
           curve: AppMotion.curve,
           builder: (context, fill, child) => CustomPaint(
             foregroundPainter: _RimPainter(
               fill: fill,
-              isProcessing: widget.isProcessing,
-              turn: _turn,
               trackColor: colors.line,
               fillColor: colors.onTarget,
-              arcColor: colors.inkTertiary,
             ),
             child: child,
           ),
-          child: DecoratedBox(
+          child: AnimatedContainer(
+            duration: duration,
+            curve: AppMotion.curve,
             decoration: ShapeDecoration(
-              color: colors.surfaceSecondary,
+              color: isComplete ? colors.onTarget : colors.surfaceSecondary,
               shape: const StadiumBorder(),
             ),
-            child: Padding(
-              padding: const EdgeInsetsDirectional.symmetric(
-                horizontal: AppSpacing.space8,
-                vertical: 2,
-              ),
-              child: widget.isProcessing
-                  ? SizedBox(
-                      width: _processingContentWidth,
-                      child: Text('', style: style),
-                    )
-                  : ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        maxWidth: _maxLabelWidth,
-                      ),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(_label(context, style), style: style),
-                      ),
+            padding: const EdgeInsetsDirectional.symmetric(
+              horizontal: AppSpacing.space8,
+              vertical: 2,
+            ),
+            child: AnimatedDefaultTextStyle(
+              duration: duration,
+              curve: AppMotion.curve,
+              style: style ?? DefaultTextStyle.of(context).style,
+              // AnimatedSize asserts in layout when its duration is zero.
+              child: duration == Duration.zero
+                  ? content
+                  : AnimatedSize(
+                      duration: duration,
+                      curve: AppMotion.curve,
+                      child: content,
                     ),
             ),
           ),
@@ -124,7 +161,7 @@ class _ProgressPillState extends State<ProgressPill>
     );
   }
 
-  String _label(BuildContext context, TextStyle? style) {
+  String _label(BuildContext context, TextStyle? style, double inset) {
     final spacedLabel = '${widget.checkedCount} / ${widget.totalCount}';
     final painter = TextPainter(
       text: TextSpan(text: spacedLabel, style: style),
@@ -132,7 +169,7 @@ class _ProgressPillState extends State<ProgressPill>
       textScaler: MediaQuery.textScalerOf(context),
       maxLines: 1,
     )..layout();
-    final fits = painter.width <= _maxLabelWidth;
+    final fits = painter.width + inset <= _maxLabelWidth;
     painter.dispose();
     return fits ? spacedLabel : '${widget.checkedCount}/${widget.totalCount}';
   }
@@ -141,19 +178,13 @@ class _ProgressPillState extends State<ProgressPill>
 class _RimPainter extends CustomPainter {
   _RimPainter({
     required this.fill,
-    required this.isProcessing,
-    required this.turn,
     required this.trackColor,
     required this.fillColor,
-    required this.arcColor,
-  }) : super(repaint: turn);
+  });
 
   final double fill;
-  final bool isProcessing;
-  final Animation<double> turn;
   final Color trackColor;
   final Color fillColor;
-  final Color arcColor;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -165,21 +196,11 @@ class _RimPainter extends CustomPainter {
       ..strokeWidth = _rimWidth
       ..color = trackColor;
     canvas.drawPath(outline, paint);
-    final metric = outline.computeMetrics().single;
-    paint
-      ..strokeCap = StrokeCap.round
-      ..color = isProcessing ? arcColor : fillColor;
-    if (isProcessing) {
-      final start = metric.length * turn.value;
-      final end = start + metric.length * _processingArcFraction;
-      canvas.drawPath(
-        metric.extractPath(start, math.min(end, metric.length)),
-        paint,
-      );
-      if (end > metric.length) {
-        canvas.drawPath(metric.extractPath(0, end - metric.length), paint);
-      }
-    } else if (fill > 0) {
+    if (fill > 0) {
+      final metric = outline.computeMetrics().single;
+      paint
+        ..strokeCap = StrokeCap.round
+        ..color = fillColor;
       canvas.drawPath(metric.extractPath(0, fill * metric.length), paint);
     }
   }
@@ -201,8 +222,28 @@ class _RimPainter extends CustomPainter {
   @override
   bool shouldRepaint(_RimPainter oldDelegate) =>
       fill != oldDelegate.fill ||
-      isProcessing != oldDelegate.isProcessing ||
       trackColor != oldDelegate.trackColor ||
-      fillColor != oldDelegate.fillColor ||
-      arcColor != oldDelegate.arcColor;
+      fillColor != oldDelegate.fillColor;
+}
+
+class _ArcPainter extends CustomPainter {
+  const _ArcPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) => canvas.drawArc(
+    (Offset.zero & size).deflate(_spinnerStrokeWidth / 2),
+    -math.pi / 2,
+    1.5 * math.pi,
+    false,
+    Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = _spinnerStrokeWidth
+      ..strokeCap = StrokeCap.round
+      ..color = color,
+  );
+
+  @override
+  bool shouldRepaint(_ArcPainter oldDelegate) => color != oldDelegate.color;
 }
