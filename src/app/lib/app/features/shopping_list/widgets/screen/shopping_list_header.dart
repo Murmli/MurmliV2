@@ -30,6 +30,7 @@ class ShoppingListHeader extends ConsumerWidget {
         translations,
         name,
       ),
+      ShoppingListScreenNoList() => translations.shoppingList.lists.headerTitle,
       _ => translations.home.tabs.shoppingList.title,
     };
     final canOpenSwitcher = state is! ShoppingListScreenLoading;

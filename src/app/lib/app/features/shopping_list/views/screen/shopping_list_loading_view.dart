@@ -23,7 +23,7 @@ class ShoppingListLoadingView extends StatelessWidget {
               children: [
                 InlineNotice(
                   icon: Symbols.cloud_off_rounded,
-                  title: translations.title,
+                  title: translations.offlineTitle,
                   message: translations.offline,
                   tone: InlineNoticeTone.info,
                 ),

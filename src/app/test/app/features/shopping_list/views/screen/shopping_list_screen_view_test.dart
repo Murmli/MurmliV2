@@ -14,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../helpers/pump/pump_view.dart';
 
 const _loadingTitle = 'Deine Liste wird geladen …';
+const _offlineTitle = 'Noch keine Verbindung';
 const _offlineSentence = 'Sobald du online bist, erscheint deine Liste.';
 
 ShoppingListScreenState _openedState() {
@@ -96,7 +97,7 @@ void main() {
         _view(const ShoppingListScreenState.loading(), isOffline: true),
       );
 
-      expect(find.text(_loadingTitle), findsOneWidget);
+      expect(find.text(_offlineTitle), findsOneWidget);
       expect(find.text(_offlineSentence), findsOneWidget);
       expect(find.byType(ShoppingEntryField), findsNothing);
     });

@@ -60,11 +60,11 @@ void main() {
       );
     });
 
-    test('shows pieces with a quantity', () {
+    test('shows only the number for pieces', () {
       final item = _item(quantity: 2, unitKey: 'piece');
 
-      expect(quantityLabel(german, item), '2 Stk.');
-      expect(quantityLabel(english, item), '2 pc.');
+      expect(quantityLabel(german, item), '2');
+      expect(quantityLabel(english, item), '2');
     });
 
     test('gives no label for a quantity of one without a unit', () {

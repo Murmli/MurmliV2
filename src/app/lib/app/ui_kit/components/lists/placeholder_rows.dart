@@ -4,11 +4,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../foundations/app_colors.dart';
 import '../../foundations/app_spacing.dart';
+import '../tiles/check_circle.dart';
 import 'card_group.dart';
 
 const _pulseHalfCycle = Duration(milliseconds: 700);
 const _dimmedOpacity = 0.55;
-const _leadingSize = 36.0;
+const _quantityBarWidth = 32.0;
 const _barHeight = 14.0;
 const _barWidthFactors = [0.55, 0.4, 0.62, 0.35];
 
@@ -105,14 +106,9 @@ class _PlaceholderRow extends StatelessWidget {
         child: Row(
           children: [
             SizedBox.square(
-              dimension: _leadingSize,
+              dimension: checkCircleDiameter,
               child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: color,
-                  borderRadius: const BorderRadius.all(
-                    Radius.circular(AppRadius.small),
-                  ),
-                ),
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
               ),
             ),
             const SizedBox(width: AppSpacing.space12),
@@ -131,6 +127,19 @@ class _PlaceholderRow extends StatelessWidget {
                         ),
                       ),
                     ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.space12),
+            SizedBox(
+              width: _quantityBarWidth,
+              height: _barHeight,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: const BorderRadius.all(
+                    Radius.circular(_barHeight / 2),
                   ),
                 ),
               ),

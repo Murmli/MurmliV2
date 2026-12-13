@@ -4,7 +4,8 @@ import '../../foundations/app_colors.dart';
 import '../../foundations/app_motion.dart';
 import '../../foundations/app_symbols.dart';
 
-const _diameter = 22.0;
+const checkCircleDiameter = 22.0;
+const _maximumTextScale = 1.5;
 const _borderWidth = 2.0;
 const _checkSize = 16.0;
 
@@ -17,12 +18,14 @@ class CheckCircle extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final duration = AppMotion.short(context);
+    final textScaler = MediaQuery.textScalerOf(context)
+        .clamp(maxScaleFactor: _maximumTextScale);
     return ExcludeSemantics(
       child: AnimatedContainer(
         duration: duration,
         curve: AppMotion.curve,
-        width: _diameter,
-        height: _diameter,
+        width: textScaler.scale(checkCircleDiameter),
+        height: textScaler.scale(checkCircleDiameter),
         alignment: Alignment.center,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
@@ -37,7 +40,7 @@ class CheckCircle extends StatelessWidget {
           duration: duration,
           child: Icon(
             Symbols.check_rounded,
-            size: _checkSize,
+            size: textScaler.scale(_checkSize),
             color: colors.surface,
           ),
         ),

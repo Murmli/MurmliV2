@@ -6,7 +6,7 @@ import '../../../../ui_kit/foundations/app_spacing.dart';
 import '../../../../ui_kit/foundations/app_symbols.dart';
 import 'shopping_section_rows.dart';
 
-const double _chevronSize = 16;
+const double _chevronSize = 20;
 
 class ShoppingSectionToggle extends StatelessWidget {
   const ShoppingSectionToggle({
@@ -58,7 +58,7 @@ class ShoppingSectionToggle extends StatelessWidget {
                       style: TextTheme.of(context).titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                         height: 20 / 13,
-                        color: colors.inkSecondary,
+                        color: colors.ink,
                       ),
                     ),
                   ),

@@ -25,7 +25,8 @@ String? quantityLabel(Translations translations, ShoppingItem item) {
         quantity,
         decimalSeparator: translations.shoppingList.decimalSeparator,
       ),
-    if (unit != null) measurementUnitAbbreviation(translations, unit),
+    if (unit != null && unit != MeasurementUnit.piece)
+      measurementUnitAbbreviation(translations, unit),
   ];
   return parts.isEmpty ? null : parts.join(' ');
 }

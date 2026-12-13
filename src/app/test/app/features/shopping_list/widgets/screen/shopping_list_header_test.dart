@@ -61,6 +61,7 @@ void main() {
   final translations = AppLocale.de.buildSync();
   final shoppingList = translations.shoppingList;
   final tabTitle = translations.home.tabs.shoppingList.title;
+  final noListTitle = shoppingList.lists.headerTitle;
 
   Finder inHeader(Finder finder) =>
       find.descendant(of: find.byType(HomeHeader), matching: finder);
@@ -77,12 +78,12 @@ void main() {
       expect(find.byTooltip(shoppingList.menu.tooltip), findsOneWidget);
     });
 
-    testWidgets('without a list it shows the tab title without a subtitle', (
+    testWidgets('without a list it shows Listen without a subtitle', (
       tester,
     ) async {
       await openShoppingListTab(tester);
 
-      expect(inHeader(find.text(tabTitle)), findsOneWidget);
+      expect(inHeader(find.text(noListTitle)), findsOneWidget);
       expect(inHeader(find.textContaining('offen')), findsNothing);
       expect(find.byTooltip(shoppingList.menu.tooltip), findsOneWidget);
     });
@@ -177,7 +178,7 @@ void main() {
     ) async {
       await openShoppingListTab(tester);
 
-      await tester.longPress(inHeader(find.text(tabTitle)));
+      await tester.longPress(inHeader(find.text(noListTitle)));
       await tester.pumpAndSettle();
 
       expect(find.text(shoppingList.lists.renameDialog.title), findsNothing);
