@@ -439,10 +439,10 @@ void main() {
     testWidgets('the placeholder is centered vertically in the field', (
       tester,
     ) async {
-      await _pumpField(tester);
+      await _pumpField(tester, placeholder: 'z. B. 2 l Milch');
 
       expect(
-        tester.getCenter(find.byType(EditableText)).dy,
+        tester.getCenter(find.text('z. B. 2 l Milch')).dy,
         moreOrLessEquals(
           tester.getCenter(find.byType(PillInputField)).dy,
           epsilon: 1,

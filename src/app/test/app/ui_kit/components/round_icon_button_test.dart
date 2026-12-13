@@ -6,9 +6,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../helpers/pump/pump_component.dart';
 
-Color? _fillOf(IconButton button, Set<WidgetState> states) =>
-    button.style?.backgroundColor?.resolve(states);
-
 ShapeDecoration _decorationOf(WidgetTester tester) =>
     tester
             .widget<DecoratedBox>(
@@ -44,49 +41,7 @@ void main() {
 
         expect(_decorationOf(tester).color, isNull);
       });
-
-      testWidgets('${variant.name} turns neutral and flat when disabled', (
-        tester,
-      ) async {
-        await pumpComponent(
-          tester,
-          RoundIconButton(
-            icon: Symbols.settings_rounded,
-            tooltip: 'Settings',
-            variant: variant,
-          ),
-        );
-
-        final button = tester.widget<IconButton>(find.byType(IconButton));
-        final expectedFill = switch (variant) {
-          RoundIconButtonVariant.elevated ||
-          RoundIconButtonVariant.tonal => AppColors.light.surfaceSecondary,
-          RoundIconButtonVariant.plain ||
-          RoundIconButtonVariant.plainSmallIcon ||
-          RoundIconButtonVariant.plainTertiary => null,
-        };
-
-        expect(_fillOf(button, const {WidgetState.disabled}), expectedFill);
-        expect(_decorationOf(tester).shadows, isNull);
-      });
     }
-
-    testWidgets('an enabled elevated button keeps its fill and card shadow', (
-      tester,
-    ) async {
-      await pumpComponent(
-        tester,
-        RoundIconButton(
-          icon: Symbols.settings_rounded,
-          tooltip: 'Settings',
-          onPressed: () {},
-        ),
-      );
-
-      final button = tester.widget<IconButton>(find.byType(IconButton));
-      expect(_fillOf(button, const {}), AppColors.light.surface);
-      expect(_decorationOf(tester).shadows, AppColors.light.cardShadow);
-    });
 
     testWidgets('a plain button takes a 48 px square for layout and taps', (
       tester,

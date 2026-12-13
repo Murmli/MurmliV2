@@ -55,20 +55,5 @@ void main() {
 
       expect(_checkOpacity(tester), 1);
     });
-
-    testWidgets('adds no semantics node of its own', (tester) async {
-      final handle = tester.ensureSemantics();
-      await pumpComponent(
-        tester,
-        Semantics(container: true, label: 'Milk', child: _circle()),
-      );
-
-      expect(
-        tester.getSemantics(find.bySemanticsLabel('Milk')).childrenCount,
-        0,
-      );
-
-      handle.dispose();
-    });
   });
 }

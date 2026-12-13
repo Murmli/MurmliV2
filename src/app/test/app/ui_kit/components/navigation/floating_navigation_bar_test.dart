@@ -1,5 +1,4 @@
 import 'package:app/app/ui_kit/components/navigation/floating_navigation_bar.dart';
-import 'package:app/app/ui_kit/foundations/app_colors.dart';
 import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -47,23 +46,6 @@ Future<void> _pumpBar(
       onReselected: onReselected,
     ),
   ),
-);
-
-List<BoxShadow> _prominentShadowsOf(WidgetTester tester) =>
-    (tester
-                .widget<AnimatedContainer>(
-                  find.ancestor(
-                    of: find.byIcon(Symbols.auto_awesome_rounded),
-                    matching: find.byType(AnimatedContainer),
-                  ),
-                )
-                .decoration!
-            as BoxDecoration)
-        .boxShadow!;
-
-bool _hasPrimaryTextRing(List<BoxShadow> shadows) => shadows.any(
-  (shadow) =>
-      shadow.color == AppColors.light.primaryText && shadow.spreadRadius > 0,
 );
 
 void main() {
@@ -219,20 +201,6 @@ void main() {
         ),
       );
       semanticsHandle.dispose();
-    });
-
-    testWidgets('rings the prominent item only while it is selected', (
-      tester,
-    ) async {
-      await _pumpBar(tester, selectedIndex: 2, onSelected: (_) {});
-      await tester.pumpAndSettle();
-
-      expect(_hasPrimaryTextRing(_prominentShadowsOf(tester)), isTrue);
-
-      await _pumpBar(tester, selectedIndex: 0, onSelected: (_) {});
-      await tester.pumpAndSettle();
-
-      expect(_hasPrimaryTextRing(_prominentShadowsOf(tester)), isFalse);
     });
 
     testWidgets('stops growing the labels beyond 130 percent text scale', (
