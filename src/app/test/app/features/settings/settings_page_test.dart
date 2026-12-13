@@ -323,7 +323,7 @@ void main() {
       final storedPreferencesBeforeDeletion = {
         PreferenceKeys.appLanguage: 'english',
         PreferenceKeys.themeMode: 'dark',
-        PreferenceKeys.shoppingListCheckedExpanded: false,
+        PreferenceKeys.shoppingListCheckedExpanded: true,
         PreferenceKeys.lastOpenedShoppingListId: 'list-id',
       };
 
@@ -437,11 +437,11 @@ void main() {
             container,
             respondFromApi: (_) async => ResponseBody.fromString('', 204),
           );
-          expect(container.read(checkedSectionExpandedProvider), isFalse);
+          expect(container.read(checkedSectionExpandedProvider), isTrue);
 
           await confirmDeletion(tester);
 
-          expect(container.read(checkedSectionExpandedProvider), isTrue);
+          expect(container.read(checkedSectionExpandedProvider), isFalse);
           final deletion = requests.api.requests.single;
           expect(deletion.method, 'DELETE');
           expect(deletion.uri.path, '/v1/users/me');

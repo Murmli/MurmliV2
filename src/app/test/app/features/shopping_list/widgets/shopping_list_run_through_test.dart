@@ -121,7 +121,7 @@ void main() {
         )!,
         PreferenceKeys.shoppingListCheckedExpanded:
             preferences.getBool(PreferenceKeys.shoppingListCheckedExpanded) ??
-            true,
+            false,
       },
       database: container.read(appDatabaseProvider),
     );
@@ -286,9 +286,10 @@ void main() {
         'section are the same', (tester) async {
       final container = await openShoppingListTab(tester);
       await seedListWithCheckedItem(tester, container);
-      expect(find.text('Eier'), findsOneWidget);
-      await tester.tap(find.text(shoppingList.checkedSection(count: 1)));
-      await tester.pumpAndSettle();
+      for (var toggle = 0; toggle < 2; toggle++) {
+        await tester.tap(find.text(shoppingList.checkedSection(count: 1)));
+        await tester.pumpAndSettle();
+      }
       expect(find.text('Eier'), findsNothing);
 
       await restartWithSameData(tester, container);
@@ -303,10 +304,9 @@ void main() {
         'section are the same', (tester) async {
       final container = await openShoppingListTab(tester);
       await seedListWithCheckedItem(tester, container);
-      for (var toggle = 0; toggle < 2; toggle++) {
-        await tester.tap(find.text(shoppingList.checkedSection(count: 1)));
-        await tester.pumpAndSettle();
-      }
+      expect(find.text('Eier'), findsNothing);
+      await tester.tap(find.text(shoppingList.checkedSection(count: 1)));
+      await tester.pumpAndSettle();
       expect(find.text('Eier'), findsOneWidget);
 
       await restartWithSameData(tester, container);

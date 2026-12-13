@@ -2,6 +2,7 @@ import 'package:app/app/core/authentication/account.dart';
 import 'package:app/app/core/database/app_database.dart';
 import 'package:app/app/core/flavor/flavor.dart';
 import 'package:app/app/core/network/network_available_provider.dart';
+import 'package:app/app/core/storage/preference_keys.dart';
 import 'package:app/app/features/shopping_list/data/parser/mock_shopping_item_parser.dart';
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
 import 'package:app/app/features/shopping_list/models/items/new_shopping_item.dart';
@@ -89,8 +90,14 @@ Future<ProviderContainer> openShoppingListTabWithItems(
   WidgetTester tester, {
   required List<String> openNames,
   required List<String> checkedNames,
+  bool isCheckedSectionExpanded = false,
 }) async {
-  final container = await openShoppingListTab(tester);
+  final container = await openShoppingListTab(
+    tester,
+    storedPreferences: {
+      PreferenceKeys.shoppingListCheckedExpanded: isCheckedSectionExpanded,
+    },
+  );
   final listId = await createShoppingList(tester, container, 'Wocheneinkauf');
   final itemIds = await tester.runAsync(
     () => container.read(shoppingItemRepositoryProvider).addItems(listId, [

@@ -118,7 +118,7 @@ void main() {
       ],
     );
     expect([for (final item in state.checkedItems) item.name], ['Rice']);
-    expect(state.checkedExpanded, isTrue);
+    expect(state.checkedExpanded, isFalse);
     expect(state.openItemCount, 2);
     expect(state.checkedItemCount, 1);
   });
@@ -133,7 +133,7 @@ void main() {
         .read(checkedSectionExpandedProvider.notifier)
         .toggle();
 
-    expect(openedStateOf(harness).checkedExpanded, isFalse);
+    expect(openedStateOf(harness).checkedExpanded, isTrue);
   });
 
   test('deleting the only list turns the screen state into noList', () async {
