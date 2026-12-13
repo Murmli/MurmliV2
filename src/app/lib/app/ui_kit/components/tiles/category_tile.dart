@@ -50,7 +50,11 @@ enum CategoryTileFamily {
 }
 
 enum CategoryTileSize {
-  sectionHeader(edge: 24, radius: 8, iconSize: 16),
+  sectionHeader(
+    edge: 24,
+    radius: AppRadius.extraSmall,
+    iconSize: AppIconSize.extraSmall,
+  ),
   row(edge: 36, radius: AppRadius.small, iconSize: AppIconSize.small),
   alternative(edge: 40, radius: AppRadius.small, iconSize: AppIconSize.medium),
   menuHeader(edge: 44, radius: AppRadius.small, iconSize: AppIconSize.medium),

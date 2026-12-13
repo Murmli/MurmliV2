@@ -11,6 +11,7 @@ abstract final class AppSpacing {
 }
 
 abstract final class AppRadius {
+  static const double extraSmall = 8;
   static const double small = 12;
   static const double medium = 16;
   static const double large = 24;
@@ -18,6 +19,7 @@ abstract final class AppRadius {
 }
 
 abstract final class AppIconSize {
+  static const double extraSmall = 16;
   static const double small = 18;
   static const double medium = 22;
   static const double large = 26;

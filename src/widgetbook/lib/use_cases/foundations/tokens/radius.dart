@@ -6,6 +6,7 @@ import 'package:murmli_widgetbook/support/group_card.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
 const _radii = <({String name, double value})>[
+  (name: 'extraSmall', value: AppRadius.extraSmall),
   (name: 'small', value: AppRadius.small),
   (name: 'medium', value: AppRadius.medium),
   (name: 'large', value: AppRadius.large),
