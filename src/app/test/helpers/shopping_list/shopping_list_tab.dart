@@ -6,12 +6,14 @@ import 'package:app/app/core/storage/preference_keys.dart';
 import 'package:app/app/features/shopping_list/data/parser/mock_shopping_item_parser.dart';
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
 import 'package:app/app/features/shopping_list/models/items/new_shopping_item.dart';
+import 'package:app/app/features/shopping_list/models/writing/shopping_write_holds.dart';
 import 'package:app/app/features/shopping_list/providers/items/shopping_item_parser_provider.dart';
 import 'package:app/app/features/shopping_list/providers/items/shopping_item_repository_provider.dart';
 import 'package:app/app/features/shopping_list/providers/lists/shopping_list_repository_provider.dart';
 import 'package:app/app/features/shopping_list/widgets/screen/shopping_list_screen.dart';
 import 'package:app/app/ui_kit/components/inputs/select_field.dart';
 import 'package:app/i18n/strings.g.dart';
+import 'package:clock/clock.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -33,6 +35,7 @@ Future<ProviderContainer> openShoppingListTab(
   AppDatabase? database,
   Flavor? flavor,
   bool? debugBuild,
+  Clock? clock,
   List<Override> overrides = const [],
 }) async {
   final container = await pumpApp(
@@ -41,6 +44,7 @@ Future<ProviderContainer> openShoppingListTab(
     database: database,
     flavor: flavor,
     debugBuild: debugBuild,
+    clock: clock,
     signedInAccount: shoppingListTestAccount,
     firstSyncCompleted: firstSyncCompleted,
     overrides: [_instantParser, ...overrides],
@@ -135,7 +139,7 @@ Future<void> pumpBounded(
 }
 
 Future<void> waitForCheckedItemsToMove(WidgetTester tester) async {
-  await tester.pump(const Duration(milliseconds: 1500));
+  await tester.pump(checkedItemHoldDuration);
   await tester.pumpAndSettle();
 }
 
@@ -156,12 +160,14 @@ Future<ProviderContainer> openShoppingListTabWithItems(
   required List<String> openNames,
   required List<String> checkedNames,
   bool isCheckedSectionExpanded = false,
+  Clock? clock,
 }) async {
   final container = await openShoppingListTab(
     tester,
     storedPreferences: {
       PreferenceKeys.shoppingListCheckedExpanded: isCheckedSectionExpanded,
     },
+    clock: clock,
   );
   final listId = await createShoppingList(tester, container, 'Wocheneinkauf');
   final itemIds = await tester.runAsync(

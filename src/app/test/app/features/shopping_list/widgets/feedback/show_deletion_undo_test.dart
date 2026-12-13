@@ -1,5 +1,6 @@
 import 'package:app/app/core/database/app_database_provider.dart';
 import 'package:app/app/features/shopping_list/models/writing/shopping_list_limit.dart';
+import 'package:app/app/features/shopping_list/models/writing/shopping_write_holds.dart';
 import 'package:app/app/features/shopping_list/models/writing/shopping_write_result.dart';
 import 'package:app/app/features/shopping_list/providers/items/deletion_undo_queue_provider.dart';
 import 'package:app/app/features/shopping_list/providers/items/longer_deletion_undo_provider.dart';
@@ -29,6 +30,16 @@ void main() {
   Future<void> waitFor(WidgetTester tester, Duration duration) async {
     await tester.pump(duration);
     await pumpBounded(tester);
+  }
+
+  bool isMessageFullyShown(WidgetTester tester) =>
+      tester.widget<SnackBar>(find.byType(SnackBar)).animation!.isCompleted;
+
+  /// The timer of the message starts with the frame that ends its entrance.
+  Future<void> pumpUntilTheMessageHasEntered(WidgetTester tester) async {
+    for (var frame = 0; frame < 60 && !isMessageFullyShown(tester); frame++) {
+      await tester.pump(const Duration(milliseconds: 16));
+    }
   }
 
   final countdownBar = find.byType(CountdownBar);
@@ -209,8 +220,15 @@ void main() {
         checkedNames: [],
       );
 
-      await swipeAwayShoppingItem(tester, 'Joghurt');
-      await waitFor(tester, const Duration(seconds: 4));
+      await swipeAwayShoppingItem(tester, 'Joghurt', advanceTime: false);
+      await pumpUntilTheMessageHasEntered(tester);
+      await tester.pump(
+        deletionUndoDuration - const Duration(milliseconds: 100),
+      );
+
+      expect(isMessageFullyShown(tester), isTrue);
+
+      await waitFor(tester, const Duration(milliseconds: 200));
 
       expect(find.text(deletion.undo), findsNothing);
     });
@@ -229,18 +247,21 @@ void main() {
               .select(enabled: true),
         );
 
-        await swipeAwayShoppingItem(tester, 'Joghurt');
+        await swipeAwayShoppingItem(tester, 'Joghurt', advanceTime: false);
 
         expect(
           tester.widget<CountdownBar>(countdownBar).duration,
-          const Duration(seconds: 10),
+          longerDeletionUndoDuration,
         );
 
-        await waitFor(tester, const Duration(seconds: 5));
+        await pumpUntilTheMessageHasEntered(tester);
+        await tester.pump(
+          longerDeletionUndoDuration - const Duration(milliseconds: 100),
+        );
 
-        expect(find.text(deletion.undo), findsOneWidget);
+        expect(isMessageFullyShown(tester), isTrue);
 
-        await waitFor(tester, const Duration(seconds: 5));
+        await waitFor(tester, const Duration(milliseconds: 200));
 
         expect(find.text(deletion.undo), findsNothing);
       },

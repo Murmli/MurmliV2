@@ -2,6 +2,7 @@ import 'package:app/app/core/database/app_database_provider.dart';
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
 import 'package:app/app/features/shopping_list/models/items/new_shopping_item.dart';
 import 'package:app/app/features/shopping_list/models/writing/shopping_limits.dart';
+import 'package:app/app/features/shopping_list/models/writing/shopping_write_holds.dart';
 import 'package:app/app/features/shopping_list/providers/items/deletion_undo_queue_provider.dart';
 import 'package:app/app/features/shopping_list/providers/items/shopping_item_repository_provider.dart';
 import 'package:app/app/features/shopping_list/providers/items/shopping_items_provider.dart';
@@ -11,6 +12,7 @@ import 'package:app/app/features/shopping_list/views/sections/shopping_category_
 import 'package:app/app/features/shopping_list/views/sections/shopping_checked_section.dart';
 import 'package:app/app/ui_kit/components/inputs/progress_pill.dart';
 import 'package:app/i18n/strings.g.dart';
+import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -406,7 +408,9 @@ void main() {
         );
 
         await check(tester, 'Joghurt');
-        await tester.pump(const Duration(seconds: 1));
+        await tester.pump(
+          checkedItemHoldDuration - const Duration(milliseconds: 500),
+        );
 
         expect(inOpenGroup('Joghurt'), findsOneWidget);
         expect(
@@ -435,15 +439,16 @@ void main() {
           openNames: ['Joghurt', 'Brot'],
           checkedNames: [],
           isCheckedSectionExpanded: true,
+          clock: clock,
         );
 
         await check(tester, 'Joghurt');
-        await tester.pump(const Duration(milliseconds: 500));
+        await tester.pump(checkedItemHoldDuration - const Duration(seconds: 1));
         await tester.tap(
           find.bySemanticsLabel(shoppingList.uncheckItem(name: 'Joghurt')),
         );
         await settleShoppingWrite(tester, advanceTime: false);
-        await tester.pump(const Duration(seconds: 2));
+        await tester.pump(checkCommandHold);
         await tester.pumpAndSettle();
 
         expect(inOpenGroup('Joghurt'), findsOneWidget);
@@ -472,6 +477,7 @@ void main() {
           openNames: ['Joghurt', 'Brot'],
           checkedNames: [],
           isCheckedSectionExpanded: true,
+          clock: clock,
         );
         final checkYoghurt = find.bySemanticsLabel(
           shoppingList.checkItem(name: 'Joghurt'),
@@ -484,7 +490,7 @@ void main() {
           find.bySemanticsLabel(shoppingList.uncheckItem(name: 'Joghurt')),
         );
         await settleShoppingWrite(tester, advanceTime: false);
-        await tester.pump(const Duration(seconds: 2));
+        await tester.pump(checkCommandHold);
         await tester.pumpAndSettle();
 
         expect(inOpenGroup('Joghurt'), findsOneWidget);
@@ -509,6 +515,7 @@ void main() {
           openNames: ['Joghurt', 'Brot'],
           checkedNames: [],
           isCheckedSectionExpanded: true,
+          clock: clock,
         );
         final checkYoghurt = find.bySemanticsLabel(
           shoppingList.checkItem(name: 'Joghurt'),
@@ -521,7 +528,7 @@ void main() {
         await tester.idle();
         await tester.tap(checkYoghurt);
         await settleShoppingWrite(tester, advanceTime: false);
-        await tester.pump(const Duration(seconds: 2));
+        await tester.pump(checkCommandHold);
         await tester.pumpAndSettle();
 
         expect(inOpenGroup('Joghurt'), findsOneWidget);
@@ -546,6 +553,7 @@ void main() {
           openNames: ['Joghurt', 'Brot'],
           checkedNames: [],
           isCheckedSectionExpanded: true,
+          clock: clock,
         );
 
         await check(tester, 'Joghurt');
@@ -555,7 +563,7 @@ void main() {
         await tester.tap(uncheckYoghurt);
         await tester.tap(uncheckYoghurt);
         await settleShoppingWrite(tester, advanceTime: false);
-        await tester.pump(const Duration(seconds: 2));
+        await tester.pump(checkCommandHold);
         await tester.pumpAndSettle();
 
         expect(inOpenGroup('Joghurt'), findsOneWidget);
@@ -580,6 +588,7 @@ void main() {
           openNames: ['Joghurt', 'Brot', 'Eier'],
           checkedNames: [],
           isCheckedSectionExpanded: true,
+          clock: clock,
         );
         final listId = container.read(openedShoppingListProvider).listId!;
         final items = await tester.runAsync(
@@ -592,7 +601,9 @@ void main() {
         await check(tester, 'Joghurt');
         await check(tester, 'Brot');
         await check(tester, 'Eier');
-        await tester.pump(const Duration(seconds: 1));
+        await tester.pump(
+          checkedItemHoldDuration - const Duration(milliseconds: 500),
+        );
         await tester.tap(
           find.bySemanticsLabel(shoppingList.uncheckItem(name: 'Joghurt')),
         );
@@ -604,7 +615,9 @@ void main() {
         expect(inOpenGroup('Eier'), findsOneWidget);
         expect(inCheckedSection('Brot'), findsNothing);
 
-        await tester.pump(const Duration(seconds: 1));
+        await tester.pump(
+          checkedItemHoldDuration - const Duration(milliseconds: 500),
+        );
         await pumpBounded(tester);
 
         expect(inCheckedSection('Brot'), findsOneWidget);
@@ -634,9 +647,13 @@ void main() {
         );
 
         await check(tester, 'Joghurt');
-        await tester.pump(const Duration(seconds: 1));
+        await tester.pump(
+          checkedItemHoldDuration - const Duration(milliseconds: 500),
+        );
         await check(tester, 'Brot');
-        await tester.pump(const Duration(seconds: 1));
+        await tester.pump(
+          checkedItemHoldDuration - const Duration(milliseconds: 500),
+        );
 
         expect(inOpenGroup('Joghurt'), findsOneWidget);
         expect(inOpenGroup('Brot'), findsOneWidget);
