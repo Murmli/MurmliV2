@@ -66,8 +66,7 @@ void main() {
 
   void expectSwitcherWithNotice() {
     expect(find.byType(ShoppingListSwitcherView), findsOneWidget);
-    expect(find.text(unavailable.title), findsOneWidget);
-    expect(find.text(unavailable.message(name: 'Alpha')), findsOneWidget);
+    expect(find.text(unavailable(name: 'Alpha')), findsOneWidget);
   }
 
   group('vanished list notice', () {
@@ -150,10 +149,7 @@ void main() {
 
       expect(find.text(shoppingList.editor.title), findsNothing);
       expect(find.byType(ShoppingListSwitcherView), findsOneWidget);
-      expect(
-        find.text(unavailable.message(name: 'Wocheneinkauf')),
-        findsOneWidget,
-      );
+      expect(find.text(unavailable(name: 'Wocheneinkauf')), findsOneWidget);
     });
 
     testWidgets('an open rename dialog of the vanished list closes without '

@@ -3,7 +3,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../i18n/strings.g.dart';
-import '../../../../ui_kit/components/lists/list_entry.dart';
+import '../../../../ui_kit/components/lists/selectable_list_row.dart';
 import '../../../../ui_kit/components/sheets/bottom_sheet_frame.dart';
 import '../../../../ui_kit/components/tiles/category_tile.dart';
 import '../../models/categories/market_category.dart';
@@ -46,9 +46,8 @@ class ShoppingCategoryChoiceView extends HookWidget {
         children: [
           for (final (index, category) in order.indexed) ...[
             if (index > 0) const Divider(),
-            ListEntry(
+            SelectableListRow(
               key: category == selected ? selectedKey : null,
-              variant: ListEntryVariant.menu,
               leading: CategoryTile(
                 family: category.tileFamily,
                 iconAsset: category.iconAsset,

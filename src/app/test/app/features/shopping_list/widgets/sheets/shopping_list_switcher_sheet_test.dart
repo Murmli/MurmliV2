@@ -244,14 +244,20 @@ void main() {
         )..where((table) => table.id.equals(alphaId))).go(),
       );
       await tester.pumpAndSettle();
-      expect(find.text(shoppingList.lists.unavailable.title), findsOneWidget);
+      expect(
+        find.text(shoppingList.lists.unavailable(name: 'Alpha')),
+        findsOneWidget,
+      );
 
       await tester.tapAt(const Offset(5, 5));
       await tester.pumpAndSettle();
 
       expect(container.read(openedShoppingListProvider).notice, isNull);
       await openSwitcher(tester, 'Beta');
-      expect(find.text(shoppingList.lists.unavailable.title), findsNothing);
+      expect(
+        find.text(shoppingList.lists.unavailable(name: 'Alpha')),
+        findsNothing,
+      );
     });
   });
 }

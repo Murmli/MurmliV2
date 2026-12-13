@@ -2,13 +2,12 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../i18n/strings.g.dart';
+import '../../../../ui_kit/components/lists/selectable_list_row.dart';
 import '../../../../ui_kit/components/notices/inline_notice.dart';
 import '../../../../ui_kit/components/round_icon_button.dart';
 import '../../../../ui_kit/components/sheets/bottom_sheet_frame.dart';
-import '../../../../ui_kit/foundations/app_colors.dart';
 import '../../../../ui_kit/foundations/app_spacing.dart';
 import '../../../../ui_kit/foundations/app_symbols.dart';
-import '../../../../ui_kit/foundations/themes/lists/menu_list_tile_theme.dart';
 import '../../models/lists/shopping_list_choices.dart';
 import '../../models/lists/shopping_list_summary.dart';
 import '../../models/lists/vanished_shopping_list.dart';
@@ -88,8 +87,7 @@ class ShoppingListSwitcherView extends HookWidget {
               child: InlineNotice(
                 tone: InlineNoticeTone.info,
                 icon: Symbols.info_rounded,
-                title: listTranslations.unavailable.title,
-                message: listTranslations.unavailable.message(
+                title: listTranslations.unavailable(
                   name: shoppingListDisplayName(
                     translations,
                     vanished.listName,
@@ -129,43 +127,19 @@ class _ListRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final translations = context.t;
-    final colors = context.colors;
     final displayName = shoppingListDisplayName(translations, list.name);
-    return Semantics(
-      container: true,
-      value: isOpened ? translations.shoppingList.lists.opened : null,
-      child: ListTileTheme(
-        data: buildMenuListTileTheme(colors, ListTileTheme.of(context)),
-        child: ListTile(
-          contentPadding: const EdgeInsetsDirectional.only(
-            start: AppSpacing.space12,
-          ),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.small),
-          ),
-          selected: isOpened,
-          selectedTileColor: colors.primarySoft,
-          title: Text(
-            displayName,
-            style: isOpened ? TextStyle(color: colors.primaryText) : null,
-          ),
-          subtitle: Text(
-            openItemCountLabel(translations, list.openItemCount),
-            style: TextStyle(color: colors.inkSecondary),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          trailing: RoundIconButton(
-            variant: RoundIconButtonVariant.plain,
-            icon: Symbols.edit_rounded,
-            tooltip: translations.shoppingList.lists.renameList(
-              name: displayName,
-            ),
-            onPressed: () => onRenameList(list.id),
-          ),
-          onTap: () => onOpenList(list.id),
-        ),
+    return SelectableListRow(
+      title: displayName,
+      subtitle: openItemCountLabel(translations, list.openItemCount),
+      isSelected: isOpened,
+      semanticsValue: isOpened ? translations.shoppingList.lists.opened : null,
+      trailing: RoundIconButton(
+        variant: RoundIconButtonVariant.plain,
+        icon: Symbols.edit_rounded,
+        tooltip: translations.shoppingList.lists.renameList(name: displayName),
+        onPressed: () => onRenameList(list.id),
       ),
+      onTap: () => onOpenList(list.id),
     );
   }
 }

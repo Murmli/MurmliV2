@@ -35,11 +35,7 @@ Widget infoInlineNotice(BuildContext context) => _framed(
     icon: Symbols.info_rounded,
     title: context.knobs.string(
       label: 'Title',
-      initialValue: context.t.shoppingList.lists.unavailable.title,
-    ),
-    message: context.knobs.string(
-      label: 'Message',
-      initialValue: context.t.shoppingList.lists.unavailable.message(
+      initialValue: context.t.shoppingList.lists.unavailable(
         name: sampleListName,
       ),
     ),

@@ -352,9 +352,7 @@ void main() {
           ),
         ),
         isSemantics(
-          label:
-              'Die geöffnete Liste steht nicht mehr zur Verfügung.\n'
-              'Betroffene Liste: „Grillabend bei Anna“',
+          label: '„Grillabend bei Anna“ gibt es nicht mehr.',
           isLiveRegion: true,
         ),
       );
@@ -370,7 +368,7 @@ void main() {
         vanished: const VanishedShoppingList(listId: 'gone', listName: ''),
       );
 
-      expect(find.text('Betroffene Liste: „Einkaufsliste“'), findsOneWidget);
+      expect(find.text('„Einkaufsliste“ gibt es nicht mehr.'), findsOneWidget);
     });
 
     testWidgets('shows no notice without a vanished list', (tester) async {
