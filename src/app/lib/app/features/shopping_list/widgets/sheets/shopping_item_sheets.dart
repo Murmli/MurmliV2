@@ -47,14 +47,16 @@ Future<void> openShoppingItemMenu(
             await _openCategoryChoice(context, ref, listId, item);
           }
         }),
-        onDelete: () => close(
-          () => deleteShoppingItemWithUndo(
-            ref,
-            messenger,
-            translations,
-            _storedItemOf(ref, listId, item),
-          ),
-        ),
+        onDelete: () => close(() async {
+          if (context.mounted) {
+            await deleteShoppingItemWithUndo(
+              ref,
+              messenger,
+              translations,
+              _storedItemOf(ref, listId, item),
+            );
+          }
+        }),
       ),
     ),
   );
@@ -97,14 +99,16 @@ Future<void> openShoppingItemEditor(
             await update(current, edit),
           ),
         ),
-        onDelete: () => close(
-          () => deleteShoppingItemWithUndo(
-            ref,
-            messenger,
-            translations,
-            _storedItemOf(ref, listId, current),
-          ),
-        ),
+        onDelete: () => close(() async {
+          if (context.mounted) {
+            await deleteShoppingItemWithUndo(
+              ref,
+              messenger,
+              translations,
+              _storedItemOf(ref, listId, current),
+            );
+          }
+        }),
       ),
     ),
   );
