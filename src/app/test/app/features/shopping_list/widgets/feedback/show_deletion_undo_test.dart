@@ -1,3 +1,4 @@
+import 'package:app/app/core/accessibility/accessibility_action_timeout_provider.dart';
 import 'package:app/app/core/database/app_database_provider.dart';
 import 'package:app/app/features/shopping_list/models/writing/shopping_list_limit.dart';
 import 'package:app/app/features/shopping_list/models/writing/shopping_write_holds.dart';
@@ -273,29 +274,90 @@ void main() {
       },
     );
 
-    testWidgets('with a screen reader the message stays until it is replaced', (
+    testWidgets(
+      'with assistive technology and no system action timeout the message closes after ten seconds with a countdown bar',
+      (tester) async {
+        simulateAccessibilityFeatures(
+          tester,
+          const FakeAccessibilityFeatures(accessibleNavigation: true),
+        );
+        await openShoppingListTabWithItems(
+          tester,
+          openNames: ['Joghurt', 'Brot'],
+          checkedNames: [],
+        );
+
+        await swipeAwayShoppingItem(tester, 'Joghurt', advanceTime: false);
+
+        expect(
+          tester.widget<CountdownBar>(countdownBar).duration,
+          longerDeletionUndoDuration,
+        );
+
+        await pumpUntilTheMessageHasEntered(tester);
+        await tester.pump(
+          longerDeletionUndoDuration - const Duration(milliseconds: 100),
+        );
+
+        expect(isMessageFullyShown(tester), isTrue);
+
+        await waitFor(tester, const Duration(milliseconds: 200));
+
+        expect(find.text(deletion.undo), findsNothing);
+      },
+    );
+
+    testWidgets('a longer system action timeout keeps the message that long', (
       tester,
     ) async {
-      simulateAccessibilityFeatures(
+      const actionTimeout = Duration(seconds: 20);
+      final container = await openShoppingListTabWithItems(
         tester,
-        const FakeAccessibilityFeatures(accessibleNavigation: true),
-      );
-      await openShoppingListTabWithItems(
-        tester,
-        openNames: ['Joghurt', 'Brot', 'Eier'],
+        openNames: ['Joghurt', 'Brot'],
         checkedNames: [],
       );
+      container.read(accessibilityActionTimeoutProvider.notifier).state =
+          actionTimeout;
 
-      await swipeAwayShoppingItem(tester, 'Joghurt');
-      await waitFor(tester, const Duration(minutes: 1));
+      await swipeAwayShoppingItem(tester, 'Joghurt', advanceTime: false);
 
-      expect(find.text(deletion.single(name: 'Joghurt')), findsOneWidget);
+      expect(tester.widget<CountdownBar>(countdownBar).duration, actionTimeout);
 
-      await swipeAwayShoppingItem(tester, 'Brot');
+      await pumpUntilTheMessageHasEntered(tester);
+      await tester.pump(actionTimeout - const Duration(milliseconds: 100));
 
-      expect(find.text(deletion.multiple(count: 2)), findsOneWidget);
-      expect(find.text(deletion.single(name: 'Joghurt')), findsNothing);
+      expect(isMessageFullyShown(tester), isTrue);
+
+      await waitFor(tester, const Duration(milliseconds: 200));
+
+      expect(find.text(deletion.undo), findsNothing);
     });
+
+    testWidgets(
+      'a system action timeout shorter than the undo time keeps the undo time',
+      (tester) async {
+        final container = await openShoppingListTabWithItems(
+          tester,
+          openNames: ['Joghurt', 'Brot'],
+          checkedNames: [],
+        );
+        container.read(accessibilityActionTimeoutProvider.notifier).state =
+            const Duration(seconds: 2);
+
+        await swipeAwayShoppingItem(tester, 'Joghurt', advanceTime: false);
+        await pumpUntilTheMessageHasEntered(tester);
+        await tester.pump(
+          deletionUndoDuration - const Duration(milliseconds: 100),
+        );
+
+        expect(isMessageFullyShown(tester), isTrue);
+
+        await waitFor(tester, const Duration(milliseconds: 200));
+
+        expect(find.text(deletion.undo), findsNothing);
+      },
+    );
+
     testWidgets(
       'the countdown bar runs for the undo time, shrinks and closes with the message',
       (tester) async {
@@ -347,25 +409,6 @@ void main() {
         expect(find.text(deletion.undo), findsNothing);
       },
     );
-
-    testWidgets('with a screen reader the message shows no countdown bar', (
-      tester,
-    ) async {
-      simulateAccessibilityFeatures(
-        tester,
-        const FakeAccessibilityFeatures(accessibleNavigation: true),
-      );
-      await openShoppingListTabWithItems(
-        tester,
-        openNames: ['Joghurt', 'Brot'],
-        checkedNames: [],
-      );
-
-      await swipeAwayShoppingItem(tester, 'Joghurt');
-
-      expect(find.text(deletion.single(name: 'Joghurt')), findsOneWidget);
-      expect(countdownBar, findsNothing);
-    });
 
     testWidgets('with animations disabled the message shows no countdown bar', (
       tester,
