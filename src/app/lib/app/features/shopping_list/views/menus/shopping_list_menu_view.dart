@@ -57,12 +57,6 @@ class ShoppingListMenuView extends StatelessWidget {
             title: menuTranslations.rename,
             onTap: onRename,
           ),
-          ListEntry(
-            variant: ListEntryVariant.menu,
-            icon: Symbols.settings_rounded,
-            title: translations.settings.title,
-            onTap: onOpenSettings,
-          ),
           SectionLabel(text: menuTranslations.sectionRemove, hasDivider: true),
           _CleanupEntry(
             icon: Symbols.checklist_rtl_rounded,
@@ -85,6 +79,13 @@ class ShoppingListMenuView extends StatelessWidget {
               isDestructive: true,
               onTap: onDeleteList,
             ),
+          SectionLabel(text: menuTranslations.sectionApp, hasDivider: true),
+          ListEntry(
+            variant: ListEntryVariant.menu,
+            icon: Symbols.settings_rounded,
+            title: translations.settings.title,
+            onTap: onOpenSettings,
+          ),
           ?debugSection,
         ],
       ),

@@ -68,11 +68,12 @@ void main() {
         'Liste',
         'Kategorien sortieren',
         'Umbenennen',
-        'Einstellungen',
         'Entfernen',
         'Abgehakte entfernen',
         'Liste leeren',
         'Liste löschen',
+        'App',
+        'Einstellungen',
       ];
       final verticalPositions = [
         for (final title in titles) tester.getTopLeft(find.text(title)).dy,
@@ -82,14 +83,14 @@ void main() {
       expect(find.text('Entwicklung'), findsNothing);
     });
 
-    testWidgets('puts the development group after the removing entries', (
+    testWidgets('puts the development group after the app group', (
       tester,
     ) async {
       await _pump(tester, withSampleItems: true);
 
       expect(
         tester.getTopLeft(find.text('Entwicklung')).dy,
-        greaterThan(tester.getTopLeft(find.text('Liste löschen')).dy),
+        greaterThan(tester.getTopLeft(find.text('Einstellungen')).dy),
       );
       expect(find.text('Beispielartikel hinzufügen'), findsOneWidget);
     });
