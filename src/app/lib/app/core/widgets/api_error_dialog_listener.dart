@@ -5,6 +5,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../i18n/strings.g.dart';
+import '../../ui_kit/components/dialogs/copyable_code.dart';
 import '../../ui_kit/components/dialogs/message_dialog.dart';
 import '../../ui_kit/foundations/app_symbols.dart';
 import '../api/failed_api_request_trace_id_provider.dart';
@@ -36,9 +37,10 @@ class ApiErrorDialogListener extends HookConsumerWidget {
           title: translations.title,
           message: translations.message,
           confirmLabel: translations.close,
-          content: SelectableText(
-            traceId,
-            style: TextTheme.of(navigatorContext).titleSmall,
+          content: CopyableCode(
+            code: traceId,
+            copyLabel: translations.copy,
+            copiedLabel: translations.copied,
           ),
         ).whenComplete(() => isDialogOpen.value = false),
       );
