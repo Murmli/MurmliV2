@@ -201,6 +201,7 @@
       "openDetails": "Edit all details",
       "delete": "Delete",
       "edit": "Edit",
+      "changeCategory": "Change category",
       "alternative": "Find alternative",
       "showRecipe": "Show recipe",
       "comingSoon": "Soon",
@@ -218,6 +219,7 @@
     "categorySection": "$name · $count",
     "checkedSection": "Checked · $count",
     "checkedSectionClear": "Clear",
+    "offline": "Offline · will be sent later",
     "decimalSeparator": ".",
     "categories": {
       "vegetables": "Vegetables",

@@ -1,5 +1,6 @@
 import 'package:app/app/core/database/app_database.dart';
 import 'package:app/app/core/database/app_database_provider.dart';
+import 'package:app/app/core/network/network_available_provider.dart';
 import 'package:app/app/features/home/widgets/home_header.dart';
 import 'package:app/app/features/shopping_list/views/entry/shopping_entry_field.dart';
 import 'package:app/app/features/shopping_list/views/lists/shopping_list_switcher_view.dart';
@@ -122,6 +123,34 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(translations.settings.title), findsOneWidget);
+    });
+
+    testWidgets('an opened list shows the offline hint under its name only '
+        'while offline', (tester) async {
+      final container = await openShoppingListTab(
+        tester,
+        networkAvailable: false,
+      );
+      await createShoppingList(tester, container, 'Wocheneinkauf');
+
+      expect(find.text(shoppingList.offline), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.text(shoppingList.offline)).dy,
+        greaterThan(tester.getBottomLeft(_listName()).dy),
+      );
+
+      container.read(networkAvailableProvider.notifier).state = true;
+      await tester.pumpAndSettle();
+
+      expect(find.text(shoppingList.offline), findsNothing);
+    });
+
+    testWidgets('without a list it shows no offline hint while offline', (
+      tester,
+    ) async {
+      await openShoppingListTab(tester, networkAvailable: false);
+
+      expect(find.text(shoppingList.offline), findsNothing);
     });
   });
 

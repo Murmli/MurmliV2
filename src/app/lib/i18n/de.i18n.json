@@ -201,6 +201,7 @@
       "openDetails": "Alle Angaben bearbeiten",
       "delete": "Löschen",
       "edit": "Bearbeiten",
+      "changeCategory": "Kategorie ändern",
       "alternative": "Alternative finden",
       "showRecipe": "Rezept anzeigen",
       "comingSoon": "Bald",
@@ -218,6 +219,7 @@
     "categorySection": "$name · $count",
     "checkedSection": "Abgehakt · $count",
     "checkedSectionClear": "Leeren",
+    "offline": "Offline · wird später gesendet",
     "decimalSeparator": ",",
     "categories": {
       "vegetables": "Gemüse",
