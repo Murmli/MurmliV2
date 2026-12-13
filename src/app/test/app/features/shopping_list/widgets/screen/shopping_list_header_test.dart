@@ -173,16 +173,17 @@ void main() {
       },
     );
 
-    testWidgets('long pressing the title without a list opens nothing', (
-      tester,
-    ) async {
-      await openShoppingListTab(tester);
+    testWidgets(
+      'long pressing the title without a list opens no rename dialog',
+      (tester) async {
+        await openShoppingListTab(tester);
 
-      await tester.longPress(inHeader(find.text(noListTitle)));
-      await tester.pumpAndSettle();
+        await tester.longPress(inHeader(find.text(noListTitle)));
+        await tester.pumpAndSettle();
 
-      expect(find.text(shoppingList.lists.renameDialog.title), findsNothing);
-    });
+        expect(find.text(shoppingList.lists.renameDialog.title), findsNothing);
+      },
+    );
 
     testWidgets('without a list it shows no offline hint while offline', (
       tester,
