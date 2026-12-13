@@ -605,7 +605,7 @@ void main() {
 
       for (final (debugBuild, flavor, shown) in [
         (false, Flavor.local, true),
-        (false, Flavor.development, false),
+        (false, Flavor.development, true),
         (false, Flavor.production, false),
       ]) {
         final scenario =
