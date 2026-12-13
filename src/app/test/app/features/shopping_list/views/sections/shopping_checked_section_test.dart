@@ -199,7 +199,7 @@ void main() {
       });
     }
 
-    testWidgets('the clear button is red because clearing is irreversible', (
+    testWidgets('the clear button is neutral because clearing offers undo', (
       tester,
     ) async {
       await _pumpSection(tester, ValueNotifier(_State([_item('A')])));
@@ -215,7 +215,7 @@ void main() {
             .text
             .style
             ?.color,
-        AppColors.light.categoryRed,
+        AppColors.light.primaryText,
       );
     });
 

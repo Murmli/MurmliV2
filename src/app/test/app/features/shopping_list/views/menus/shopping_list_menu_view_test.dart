@@ -178,7 +178,7 @@ void main() {
       expect(find.text('Umbenennen'), findsOneWidget);
     });
 
-    testWidgets('marks every irreversible removal as destructive', (
+    testWidgets('marks only removals without undo as destructive', (
       tester,
     ) async {
       await _pump(tester);
@@ -193,7 +193,7 @@ void main() {
           ])
             tester.widget<ListEntry>(_entry(title)).isDestructive,
         ],
-        [true, true, true, false],
+        [false, true, true, false],
       );
     });
   });

@@ -74,6 +74,7 @@ class ShoppingListMenuView extends StatelessWidget {
             icon: Symbols.delete_sweep_rounded,
             title: menuTranslations.deleteAll,
             count: totalItemCount,
+            isDestructive: true,
             onTap: onClearList,
           ),
           if (onDeleteList != null)
@@ -97,12 +98,14 @@ class _CleanupEntry extends StatelessWidget {
     required this.title,
     required this.count,
     required this.onTap,
+    this.isDestructive = false,
   });
 
   final IconData icon;
   final String title;
   final int count;
   final VoidCallback onTap;
+  final bool isDestructive;
 
   @override
   Widget build(BuildContext context) {
@@ -111,7 +114,7 @@ class _CleanupEntry extends StatelessWidget {
       variant: ListEntryVariant.menu,
       icon: icon,
       title: title,
-      isDestructive: true,
+      isDestructive: isDestructive,
       isEnabled: hasItems,
       onTap: hasItems ? onTap : null,
       trailing: hasItems

@@ -150,7 +150,6 @@ class _Header extends StatelessWidget {
         TextButtonTheme(
           data: buildInlineTextButtonTheme(colors),
           child: TextButton(
-            style: TextButton.styleFrom(foregroundColor: colors.categoryRed),
             onPressed: onClear,
             child: Text(translations.checkedSectionClear),
           ),
