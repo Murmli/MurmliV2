@@ -9,6 +9,7 @@ import '../../../../ui_kit/components/motion/reveal.dart';
 import '../../../../ui_kit/components/navigation/subpage_header.dart';
 import '../../../../ui_kit/components/sections/card_sliver.dart';
 import '../../../../ui_kit/foundations/app_colors.dart';
+import '../../../../ui_kit/foundations/app_haptics.dart';
 import '../../../../ui_kit/foundations/app_spacing.dart';
 import '../../../../ui_kit/foundations/app_symbols.dart';
 import '../../models/categories/market_category.dart';
@@ -39,6 +40,21 @@ class ShoppingCategoryOrderView extends HookWidget {
     final colors = context.colors;
     final textTheme = TextTheme.of(context);
     final localOrder = useState<_LocalOrder?>(null);
+    final moveFocusNodes = useMemoized(
+      () => {
+        for (final category in MarketCategory.values)
+          category: (up: FocusNode(), down: FocusNode()),
+      },
+    );
+    useEffect(
+      () => () {
+        for (final nodes in moveFocusNodes.values) {
+          nodes.up.dispose();
+          nodes.down.dispose();
+        }
+      },
+      const [],
+    );
 
     useEffect(() {
       final local = localOrder.value;
@@ -60,6 +76,22 @@ class ShoppingCategoryOrderView extends HookWidget {
       reordered.insert(newIndex, reordered.removeAt(oldIndex));
       localOrder.value = (base: order, shown: reordered);
       onOrderChanged(List.unmodifiable(reordered));
+    }
+
+    // The moved row is a new element, so its button would lose the focus that
+    // repeated taps rely on; at an end the other button takes it.
+    void moveByButton(int index, {required bool up}) {
+      final newIndex = up ? index - 1 : index + 1;
+      final nodes = moveFocusNodes[currentOrder()[index]]!;
+      move(index, newIndex);
+      unawaited(AppHaptics.selection());
+      final isAtEnd = up ? newIndex == 0 : newIndex == order.length - 1;
+      final target = up == isAtEnd ? nodes.down : nodes.up;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) {
+          target.requestFocus();
+        }
+      });
     }
 
     Future<void> restoreDefault() async {
@@ -131,10 +163,13 @@ class ShoppingCategoryOrderView extends HookWidget {
                             count: shown.length,
                             onMoveUp: index == 0
                                 ? null
-                                : () => move(index, index - 1),
+                                : () => moveByButton(index, up: true),
                             onMoveDown: index == shown.length - 1
                                 ? null
-                                : () => move(index, index + 1),
+                                : () => moveByButton(index, up: false),
+                            moveUpFocusNode: moveFocusNodes[shown[index]]!.up,
+                            moveDownFocusNode:
+                                moveFocusNodes[shown[index]]!.down,
                           ),
                         ],
                       ),

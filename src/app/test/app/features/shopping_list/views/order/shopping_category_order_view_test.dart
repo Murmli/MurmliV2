@@ -4,10 +4,13 @@ import 'package:app/app/features/shopping_list/views/order/shopping_category_ord
 import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:app/app/ui_kit/foundations/app_theme.dart';
 import 'package:app/i18n/strings.g.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../helpers/haptics.dart';
 import '../../../../../helpers/reduced_motion.dart';
 
 const _rowStride = 57.0;
@@ -60,6 +63,18 @@ Finder _restoreDefault() => find.text('Standard wiederherstellen');
 
 Finder _iconButton(String tooltip) =>
     find.ancestor(of: _button(tooltip), matching: find.byType(IconButton));
+
+bool _hasFocus(String tooltip) {
+  final focused = FocusManager.instance.primaryFocus?.context;
+  return focused != null &&
+      find
+          .descendant(
+            of: _iconButton(tooltip),
+            matching: find.byElementPredicate((element) => element == focused),
+          )
+          .evaluate()
+          .isNotEmpty;
+}
 
 Finder _handle(int index) =>
     find.byIcon(Symbols.drag_indicator_rounded).at(index);
@@ -114,7 +129,7 @@ void main() {
 
       expect(_restoreDefault().hitTestable(), findsNothing);
 
-      await tester.tap(_button('Gemüse nach unten'));
+      await tester.tap(_button('„Gemüse“ nach unten'));
       await tester.pumpAndSettle();
 
       expect(_restoreDefault().hitTestable(), findsOneWidget);
@@ -126,12 +141,12 @@ void main() {
       await _pumpOrder(tester);
 
       expect(
-        tester.widget<IconButton>(_iconButton('Gemüse nach oben')).onPressed,
+        tester.widget<IconButton>(_iconButton('„Gemüse“ nach oben')).onPressed,
         isNull,
       );
       expect(
         tester
-            .widget<IconButton>(_iconButton('Verschiedenes nach unten'))
+            .widget<IconButton>(_iconButton('„Verschiedenes“ nach unten'))
             .onPressed,
         isNull,
       );
@@ -186,7 +201,7 @@ void main() {
     testWidgets('moves a row down and reports the new order', (tester) async {
       final reports = await _pumpOrder(tester);
 
-      await tester.tap(_button('Gemüse nach unten'));
+      await tester.tap(_button('„Gemüse“ nach unten'));
       await tester.pumpAndSettle();
 
       final expected = [...MarketCategory.values];
@@ -198,12 +213,60 @@ void main() {
     testWidgets('moving up again reports the default order', (tester) async {
       final reports = await _pumpOrder(tester);
 
-      await tester.tap(_button('Gemüse nach unten'));
+      await tester.tap(_button('„Gemüse“ nach unten'));
       await tester.pumpAndSettle();
-      await tester.tap(_button('Gemüse nach oben'));
+      await tester.tap(_button('„Gemüse“ nach oben'));
       await tester.pumpAndSettle();
 
       expect(reports.orders.last, MarketCategory.values);
+    });
+
+    testWidgets(
+      'a button move plays a selection click and keeps the focus on the same button of the moved row',
+      (tester) async {
+        final haptics = recordHaptics(tester);
+        final reports = await _pumpOrder(tester);
+
+        await tester.tap(_button('„Gemüse“ nach unten'));
+        await tester.pumpAndSettle();
+
+        expect(haptics, ['HapticFeedbackType.selectionClick']);
+        expect(_hasFocus('„Gemüse“ nach unten'), isTrue);
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+
+        expect(reports.orders.last.indexOf(MarketCategory.vegetables), 2);
+      },
+    );
+
+    testWidgets('moving into the first place hands the focus to down', (
+      tester,
+    ) async {
+      await _pumpOrder(tester);
+
+      await tester.tap(_button('„Früchte“ nach oben'));
+      await tester.pumpAndSettle();
+
+      expect(_hasFocus('„Früchte“ nach unten'), isTrue);
+    });
+
+    testWidgets('a long press on the name drags the row', (tester) async {
+      final reports = await _pumpOrder(tester);
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('Bäckerei')),
+      );
+      await tester.pump(kLongPressTimeout + const Duration(milliseconds: 100));
+      for (var step = 0; step < 20; step++) {
+        await gesture.moveBy(const Offset(0, -8));
+        await tester.pump();
+      }
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      expect(reports.orders.single.first, MarketCategory.bakery);
+      _expectCompleteOrder(reports.orders.single);
     });
 
     testWidgets('dropping a row above the first reports at once', (
@@ -258,7 +321,7 @@ void main() {
   group('ShoppingCategoryOrderView restoring', () {
     testWidgets('cancelling the question reports nothing', (tester) async {
       final reports = await _pumpOrder(tester);
-      await tester.tap(_button('Gemüse nach unten'));
+      await tester.tap(_button('„Gemüse“ nach unten'));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Standard wiederherstellen'));
@@ -273,7 +336,7 @@ void main() {
 
     testWidgets('confirming reports the default and shows it', (tester) async {
       final reports = await _pumpOrder(tester);
-      await tester.tap(_button('Gemüse nach unten'));
+      await tester.tap(_button('„Gemüse“ nach unten'));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Standard wiederherstellen'));
@@ -293,7 +356,7 @@ void main() {
       tester,
     ) async {
       final reports = await _pumpOrder(tester);
-      await tester.tap(_button('Gemüse nach unten'));
+      await tester.tap(_button('„Gemüse“ nach unten'));
       await tester.pumpAndSettle();
 
       await tester.pumpWidget(_view([...MarketCategory.values], reports));
@@ -303,7 +366,7 @@ void main() {
 
     testWidgets('takes a different order from outside', (tester) async {
       final reports = await _pumpOrder(tester);
-      await tester.tap(_button('Gemüse nach unten'));
+      await tester.tap(_button('„Gemüse“ nach unten'));
       await tester.pumpAndSettle();
 
       final reversed = MarketCategory.values.reversed.toList();
@@ -316,7 +379,7 @@ void main() {
       tester,
     ) async {
       final reports = await _pumpOrder(tester);
-      await tester.tap(_button('Gemüse nach unten'));
+      await tester.tap(_button('„Gemüse“ nach unten'));
       await tester.pumpAndSettle();
 
       await tester.pumpWidget(
@@ -334,11 +397,11 @@ void main() {
     ) async {
       final reports = await _pumpOrder(tester);
 
-      await tester.tap(_button('Gemüse nach unten'));
+      await tester.tap(_button('„Gemüse“ nach unten'));
       await tester.pump();
-      await tester.tap(_button('Gemüse nach oben'));
+      await tester.tap(_button('„Gemüse“ nach oben'));
       await tester.pump();
-      await tester.tap(_button('Gemüse nach unten'));
+      await tester.tap(_button('„Gemüse“ nach unten'));
       await tester.pump();
       await _drag(tester, 3, -_rowStride - 20);
 

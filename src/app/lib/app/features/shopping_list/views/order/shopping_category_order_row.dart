@@ -20,6 +20,8 @@ class ShoppingCategoryOrderRow extends StatelessWidget {
     required this.count,
     required this.onMoveUp,
     required this.onMoveDown,
+    this.moveUpFocusNode,
+    this.moveDownFocusNode,
     super.key,
   });
 
@@ -32,6 +34,8 @@ class ShoppingCategoryOrderRow extends StatelessWidget {
 
   /// Without it the down button is disabled.
   final VoidCallback? onMoveDown;
+  final FocusNode? moveUpFocusNode;
+  final FocusNode? moveDownFocusNode;
 
   @override
   Widget build(BuildContext context) {
@@ -57,30 +61,33 @@ class ShoppingCategoryOrderRow extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: Semantics(
-              label: orderTranslations.position(
-                name: name,
-                index: index + 1,
-                count: count,
-              ),
-              excludeSemantics: true,
-              child: Row(
-                spacing: AppSpacing.space12,
-                children: [
-                  CategoryTile(
-                    family: category.tileFamily,
-                    iconAsset: category.iconAsset,
-                  ),
-                  Expanded(
-                    child: Text(
-                      name,
-                      style: TextTheme.of(context).bodyMedium
-                          ?.copyWith(fontWeight: FontWeight.w600),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+            child: ReorderableDelayedDragStartListener(
+              index: index,
+              child: Semantics(
+                label: orderTranslations.position(
+                  name: name,
+                  index: index + 1,
+                  count: count,
+                ),
+                excludeSemantics: true,
+                child: Row(
+                  spacing: AppSpacing.space12,
+                  children: [
+                    CategoryTile(
+                      family: category.tileFamily,
+                      iconAsset: category.iconAsset,
                     ),
-                  ),
-                ],
+                    Expanded(
+                      child: Text(
+                        name,
+                        style: TextTheme.of(context).bodyMedium
+                            ?.copyWith(fontWeight: FontWeight.w600),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -89,12 +96,14 @@ class ShoppingCategoryOrderRow extends StatelessWidget {
             icon: Symbols.keyboard_arrow_up_rounded,
             tooltip: orderTranslations.moveUp(name: name),
             onPressed: onMoveUp,
+            focusNode: moveUpFocusNode,
           ),
           RoundIconButton(
             variant: RoundIconButtonVariant.plainSmallIcon,
             icon: Symbols.keyboard_arrow_down_rounded,
             tooltip: orderTranslations.moveDown(name: name),
             onPressed: onMoveDown,
+            focusNode: moveDownFocusNode,
           ),
         ],
       ),

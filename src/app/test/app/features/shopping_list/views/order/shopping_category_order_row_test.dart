@@ -39,9 +39,9 @@ void main() {
     ) async {
       await _pumpRow(tester, onMoveDown: () {});
 
-      expect(_button(tester, 'Gemüse nach oben').onPressed, isNull);
-      expect(_button(tester, 'Gemüse nach unten').onPressed, isNotNull);
-      expect(find.byTooltip('Gemüse nach unten'), findsOneWidget);
+      expect(_button(tester, '„Gemüse“ nach oben').onPressed, isNull);
+      expect(_button(tester, '„Gemüse“ nach unten').onPressed, isNotNull);
+      expect(find.byTooltip('„Gemüse“ nach unten'), findsOneWidget);
     });
 
     testWidgets('disables down at the last row and reports up once', (
@@ -55,7 +55,7 @@ void main() {
         onMoveUp: () => movedUp++,
       );
 
-      expect(_button(tester, 'Verschiedenes nach unten').onPressed, isNull);
+      expect(_button(tester, '„Verschiedenes“ nach unten').onPressed, isNull);
       await tester.tap(find.byIcon(Symbols.keyboard_arrow_up_rounded));
 
       expect(movedUp, 1);

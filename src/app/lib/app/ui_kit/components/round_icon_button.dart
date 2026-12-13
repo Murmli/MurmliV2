@@ -24,6 +24,7 @@ class RoundIconButton extends StatelessWidget {
     required this.tooltip,
     this.onPressed,
     this.variant = RoundIconButtonVariant.elevated,
+    this.focusNode,
     super.key,
   });
 
@@ -33,6 +34,7 @@ class RoundIconButton extends StatelessWidget {
   /// Without it the button is disabled.
   final VoidCallback? onPressed;
   final RoundIconButtonVariant variant;
+  final FocusNode? focusNode;
 
   @override
   Widget build(BuildContext context) {
@@ -79,6 +81,7 @@ class RoundIconButton extends StatelessWidget {
         disabledColor: colors.inkTertiary,
         icon: Icon(icon),
         onPressed: onPressed,
+        focusNode: focusNode,
       ),
     );
   }
