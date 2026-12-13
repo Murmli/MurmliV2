@@ -2,9 +2,9 @@ import 'package:auto_route/auto_route.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../i18n/strings.g.dart';
-import '../../ui_kit/components/navigation/floating_navigation_bar.dart';
 import 'home_tab.dart';
 import 'widgets/home_header.dart';
+import 'widgets/home_navigation_bar.dart';
 
 @RoutePage()
 class HomePage extends StatelessWidget {
@@ -29,20 +29,7 @@ class HomePage extends StatelessWidget {
               ],
             ),
           ),
-          bottomNavigationBar: FloatingNavigationBar(
-            items: [
-              for (final tab in HomeTab.values)
-                FloatingNavigationItem(
-                  icon: tab.icon,
-                  label: tab.label(context.t),
-                  variant: tab == HomeTab.chat
-                      ? FloatingNavigationItemVariant.prominent
-                      : FloatingNavigationItemVariant.standard,
-                ),
-            ],
-            selectedIndex: tabsRouter.activeIndex,
-            onSelected: tabsRouter.setActiveIndex,
-          ),
+          bottomNavigationBar: HomeNavigationBar(tabsRouter: tabsRouter),
         );
       },
     );

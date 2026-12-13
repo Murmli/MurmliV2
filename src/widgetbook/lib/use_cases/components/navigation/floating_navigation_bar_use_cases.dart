@@ -5,7 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:widgetbook/widgetbook.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
-List<FloatingNavigationItem> _items(BuildContext context) {
+List<FloatingNavigationItem> _items(
+  BuildContext context, {
+  bool offersBackToTop = false,
+}) {
   final tabs = context.t.home.tabs;
   return [
     FloatingNavigationItem(
@@ -24,6 +27,7 @@ List<FloatingNavigationItem> _items(BuildContext context) {
     FloatingNavigationItem(
       icon: Symbols.shopping_cart_rounded,
       label: tabs.shoppingList.label,
+      backToTopHint: offersBackToTop ? tabs.shoppingList.backToTop : null,
     ),
     FloatingNavigationItem(
       icon: Symbols.local_fire_department_rounded,
@@ -65,5 +69,20 @@ Widget prominentSelectedFloatingNavigationBar(BuildContext context) => Align(
     items: _items(context),
     selectedIndex: 2,
     onSelected: (_) {},
+  ),
+);
+
+@widgetbook.UseCase(
+  name: 'Back to top',
+  type: FloatingNavigationBar,
+  path: '[Components]/Navigation',
+)
+Widget backToTopFloatingNavigationBar(BuildContext context) => Align(
+  alignment: AlignmentDirectional.bottomCenter,
+  child: FloatingNavigationBar(
+    items: _items(context, offersBackToTop: true),
+    selectedIndex: 3,
+    onSelected: (_) {},
+    onReselected: (_) {},
   ),
 );

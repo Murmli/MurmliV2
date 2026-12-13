@@ -25,6 +25,7 @@ import '../feedback/show_shopping_write_result.dart';
 import '../sheets/open_shopping_list_switcher.dart';
 import '../sheets/shopping_item_sheets.dart';
 import 'shopping_list_header.dart';
+import 'shopping_list_scroll_controller.dart';
 import 'vanished_list_switcher.dart';
 
 const _checkedItemHoldDuration = Duration(milliseconds: 1500);
@@ -109,6 +110,7 @@ class ShoppingListScreen extends HookConsumerWidget {
         }
       },
       onRefresh: () => ref.read(syncSchedulerProvider).syncNow(),
+      scrollController: useShoppingListScrollController(context, ref),
     );
   }
 

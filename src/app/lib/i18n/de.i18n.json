@@ -58,7 +58,8 @@
       },
       "shoppingList": {
         "label": "Liste",
-        "title": "Einkaufsliste"
+        "title": "Einkaufsliste",
+        "backToTop": "Nach oben"
       },
       "calories": {
         "label": "Kalorien",
@@ -80,6 +81,13 @@
       "system": "System",
       "light": "Hell",
       "dark": "Dunkel"
+    },
+    "controls": {
+      "section": "Bedienung",
+      "vibration": "Vibration",
+      "vibrationDescription": "Kurzes Feedback beim Abhaken und Verschieben",
+      "longerUndo": "Mehr Zeit für „Rückgängig“",
+      "longerUndoDescription": "Meldung bleibt 10 Sekunden statt 4"
     },
     "crashReporting": {
       "section": "Datenschutz",
@@ -210,6 +218,7 @@
     "deletion": {
       "single": "„$name“ gelöscht",
       "multiple": "$count Artikel gelöscht",
+      "removedSingle": "„$name“ entfernt",
       "removed(plural)": {
         "one": "$n Artikel entfernt",
         "other": "$n Artikel entfernt"

@@ -33,6 +33,7 @@ class ShoppingListOpenedView extends HookWidget {
     required this.onToggleCheckedSection,
     required this.onClearChecked,
     required this.onRefresh,
+    this.scrollController,
     super.key,
   });
 
@@ -49,6 +50,7 @@ class ShoppingListOpenedView extends HookWidget {
   final VoidCallback onToggleCheckedSection;
   final VoidCallback onClearChecked;
   final RefreshCallback onRefresh;
+  final ScrollController? scrollController;
 
   @override
   Widget build(BuildContext context) {
@@ -77,6 +79,7 @@ class ShoppingListOpenedView extends HookWidget {
       color: colors.primary,
       backgroundColor: colors.surface,
       child: CustomScrollView(
+        controller: scrollController,
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           ScrollAwayHeader(child: header),

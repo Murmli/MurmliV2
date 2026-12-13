@@ -11,21 +11,23 @@ Future<void> _pumpBar(
   WidgetTester tester, {
   required int selectedIndex,
   required ValueChanged<int> onSelected,
+  ValueChanged<int>? onReselected,
+  String? listBackToTopHint,
 }) => pumpComponent(
   tester,
   Align(
     alignment: AlignmentDirectional.bottomCenter,
     child: FloatingNavigationBar(
-      items: const [
-        FloatingNavigationItem(
+      items: [
+        const FloatingNavigationItem(
           icon: Symbols.restaurant_menu_rounded,
           label: 'Rezepte',
         ),
-        FloatingNavigationItem(
+        const FloatingNavigationItem(
           icon: Symbols.calendar_today_rounded,
           label: 'Planer',
         ),
-        FloatingNavigationItem(
+        const FloatingNavigationItem(
           icon: Symbols.auto_awesome_rounded,
           label: 'Chat',
           variant: FloatingNavigationItemVariant.prominent,
@@ -33,14 +35,16 @@ Future<void> _pumpBar(
         FloatingNavigationItem(
           icon: Symbols.shopping_cart_rounded,
           label: 'Liste',
+          backToTopHint: listBackToTopHint,
         ),
-        FloatingNavigationItem(
+        const FloatingNavigationItem(
           icon: Symbols.local_fire_department_rounded,
           label: 'Kalorien',
         ),
       ],
       selectedIndex: selectedIndex,
       onSelected: onSelected,
+      onReselected: onReselected,
     ),
   ),
 );
@@ -114,6 +118,68 @@ void main() {
       await tester.pump();
 
       expect(haptics, isEmpty);
+    });
+
+    testWidgets(
+      'tapping the selected item reports a reselection instead of a selection',
+      (tester) async {
+        int? selectedIndex;
+        int? reselectedIndex;
+        await _pumpBar(
+          tester,
+          selectedIndex: 3,
+          onSelected: (index) => selectedIndex = index,
+          onReselected: (index) => reselectedIndex = index,
+        );
+
+        await tester.tap(find.text('Liste'));
+        await tester.pump();
+
+        expect((selectedIndex, reselectedIndex), (null, 3));
+      },
+    );
+
+    testWidgets('shows the back to top badge only with a hint', (tester) async {
+      await _pumpBar(tester, selectedIndex: 3, onSelected: (_) {});
+
+      expect(find.byIcon(Symbols.arrow_upward_rounded), findsNothing);
+
+      await _pumpBar(
+        tester,
+        selectedIndex: 3,
+        onSelected: (_) {},
+        listBackToTopHint: 'Nach oben',
+      );
+
+      expect(find.byIcon(Symbols.arrow_upward_rounded), findsOneWidget);
+      expect(
+        tester.getRect(find.byIcon(Symbols.arrow_upward_rounded)).center.dx,
+        greaterThan(
+          tester.getCenter(find.byIcon(Symbols.shopping_cart_rounded)).dx,
+        ),
+      );
+    });
+
+    testWidgets('announces the back to top hint with the item', (tester) async {
+      final semanticsHandle = tester.ensureSemantics();
+      await _pumpBar(
+        tester,
+        selectedIndex: 3,
+        onSelected: (_) {},
+        listBackToTopHint: 'Nach oben',
+      );
+
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Liste')),
+        isSemantics(
+          label: 'Liste',
+          hint: 'Nach oben',
+          isButton: true,
+          hasSelectedState: true,
+          isSelected: true,
+        ),
+      );
+      semanticsHandle.dispose();
     });
 
     testWidgets('announces the selected item as a selected button', (

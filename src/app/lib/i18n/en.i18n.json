@@ -58,7 +58,8 @@
       },
       "shoppingList": {
         "label": "List",
-        "title": "Shopping list"
+        "title": "Shopping list",
+        "backToTop": "Back to top"
       },
       "calories": {
         "label": "Calories",
@@ -80,6 +81,13 @@
       "system": "System",
       "light": "Light",
       "dark": "Dark"
+    },
+    "controls": {
+      "section": "Controls",
+      "vibration": "Vibration",
+      "vibrationDescription": "Short feedback when checking off and moving",
+      "longerUndo": "More time for “Undo”",
+      "longerUndoDescription": "Message stays for 10 seconds instead of 4"
     },
     "crashReporting": {
       "section": "Privacy",
@@ -210,6 +218,7 @@
     "deletion": {
       "single": "“$name” deleted",
       "multiple": "$count items deleted",
+      "removedSingle": "“$name” removed",
       "removed(plural)": {
         "one": "$n item removed",
         "other": "$n items removed"
