@@ -25,6 +25,7 @@ Widget primaryColors(BuildContext context) {
             ColorEntry(name: 'onPrimary', color: colors.onPrimary),
             ColorEntry(name: 'primarySoft', color: colors.primarySoft),
             ColorEntry(name: 'primaryText', color: colors.primaryText),
+            ColorEntry(name: 'primaryOnInk', color: colors.primaryOnInk),
           ],
         ),
       ),

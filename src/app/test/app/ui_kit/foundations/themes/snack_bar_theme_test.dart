@@ -1,6 +1,7 @@
 import 'package:app/app/ui_kit/foundations/app_colors.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:app/app/ui_kit/foundations/app_theme.dart';
+import 'package:app/app/ui_kit/foundations/themes/snack_bar_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -34,5 +35,25 @@ void main() {
         );
       },
     );
+
+    for (final (name, colors) in [
+      ('light', AppColors.light),
+      ('dark', AppColors.dark),
+    ]) {
+      test('the action of a snack bar is readable on it in $name mode', () {
+        final theme = buildSnackBarTheme(colors);
+
+        expect(
+          _contrastRatio(theme.actionTextColor!, theme.backgroundColor!),
+          greaterThanOrEqualTo(4.5),
+        );
+      });
+    }
   });
+}
+
+double _contrastRatio(Color first, Color second) {
+  final luminances = [first.computeLuminance(), second.computeLuminance()]
+    ..sort();
+  return (luminances.last + 0.05) / (luminances.first + 0.05);
 }

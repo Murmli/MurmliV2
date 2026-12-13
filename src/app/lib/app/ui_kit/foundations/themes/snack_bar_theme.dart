@@ -9,7 +9,7 @@ SnackBarThemeData buildSnackBarTheme(AppColors colors) {
     behavior: SnackBarBehavior.floating,
     backgroundColor: colors.ink,
     contentTextStyle: AppTypography.body.copyWith(color: colors.background),
-    actionTextColor: colors.primary,
+    actionTextColor: colors.primaryOnInk,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.all(Radius.circular(AppRadius.medium)),
     ),
