@@ -126,7 +126,7 @@ void main() {
       );
     });
 
-    testWidgets('a prefilled name keeps the cursor at the end', (tester) async {
+    testWidgets('a prefilled name is selected as a whole', (tester) async {
       await _pumpDialog(tester, initialText: 'Grillabend');
 
       final controller = tester
@@ -134,16 +134,19 @@ void main() {
           .controller!;
 
       expect(controller.text, 'Grillabend');
-      expect(controller.selection, const TextSelection.collapsed(offset: 10));
+      expect(
+        controller.selection,
+        const TextSelection(baseOffset: 0, extentOffset: 10),
+      );
     });
 
-    testWidgets('a prefilled name enables the confirm action and has focus', (
+    testWidgets('a prefilled name has focus and keeps confirm disabled', (
       tester,
     ) async {
       await _pumpDialog(tester, initialText: 'Grillabend');
       await tester.pump();
 
-      expect(_confirmButton(tester).onPressed, isNotNull);
+      expect(_confirmButton(tester).onPressed, isNull);
       expect(
         tester
             .widget<EditableText>(find.byType(EditableText))
@@ -151,6 +154,36 @@ void main() {
             .hasFocus,
         isTrue,
       );
+    });
+
+    testWidgets('a changed name enables the confirm action', (tester) async {
+      await _pumpDialog(tester, initialText: 'Grillabend');
+
+      await _enterText(tester, 'Wocheneinkauf');
+
+      expect(_confirmButton(tester).onPressed, isNotNull);
+    });
+
+    testWidgets(
+      'a name that differs from the prefill only in spaces keeps confirm disabled',
+      (tester) async {
+        await _pumpDialog(tester, initialText: 'Grillabend');
+
+        await _enterText(tester, '  Grillabend ');
+
+        expect(_confirmButton(tester).onPressed, isNull);
+      },
+    );
+
+    testWidgets('the done key submits nothing for an unchanged name', (
+      tester,
+    ) async {
+      final submitted = await _pumpDialog(tester, initialText: 'Grillabend');
+
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+
+      expect(submitted, isEmpty);
     });
 
     testWidgets('the hint is shown below the field when given', (tester) async {

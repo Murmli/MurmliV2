@@ -69,7 +69,17 @@ class ShoppingItemEditorView extends HookWidget {
         !isQuantityValid &&
         (hasLeftQuantity.value ||
             !isQuantityInputIncomplete(quantityController.text));
-    final canSave = trimmedName.isNotEmpty && isQuantityValid && !isSaved.value;
+    final isChanged =
+        trimmedName != item.name ||
+        (isQuantityValid &&
+            parseQuantityInput(quantityController.text) != item.quantity) ||
+        unitKey.value != item.unitKey ||
+        category.value != item.category;
+    final canSave =
+        trimmedName.isNotEmpty &&
+        isQuantityValid &&
+        isChanged &&
+        !isSaved.value;
 
     void save() {
       if (!canSave || isSaved.value) {
@@ -131,6 +141,7 @@ class ShoppingItemEditorView extends HookWidget {
                   child: LabeledTextField(
                     label: editor.quantity,
                     controller: quantityController,
+                    placeholder: editor.quantityPlaceholder,
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
@@ -150,7 +161,7 @@ class ShoppingItemEditorView extends HookWidget {
               ),
             ],
           ),
-          _QuantityMessage(showsError: showsQuantityError),
+          if (showsQuantityError) const _QuantityError(),
           SelectField(
             label: editor.category,
             value: marketCategoryLabel(translations, category.value),
@@ -166,27 +177,17 @@ class ShoppingItemEditorView extends HookWidget {
   }
 }
 
-class _QuantityMessage extends StatelessWidget {
-  const _QuantityMessage({required this.showsError});
-
-  final bool showsError;
+class _QuantityError extends StatelessWidget {
+  const _QuantityError();
 
   @override
-  Widget build(BuildContext context) {
-    final editor = context.t.shoppingList.editor;
-    final colors = context.colors;
-    if (!showsError) {
-      return Text(
-        editor.hint,
-        style: AppTypography.smallLabel.copyWith(color: colors.inkSecondary),
-      );
-    }
-    return Semantics(
-      liveRegion: true,
-      child: Text(
-        editor.invalidQuantity(max: maxQuantity),
-        style: AppTypography.smallLabel.copyWith(color: colors.categoryRed),
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Text(
+      context.t.shoppingList.editor.invalidQuantity(max: maxQuantity),
+      style: AppTypography.smallLabel.copyWith(
+        color: context.colors.categoryRed,
       ),
-    );
-  }
+    ),
+  );
 }

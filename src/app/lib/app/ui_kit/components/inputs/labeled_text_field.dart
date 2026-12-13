@@ -10,32 +10,15 @@ import 'utf16_length_limit.dart';
 const _restingBorderWidth = 1.0;
 const _activeBorderWidth = 2.0;
 
-enum LabeledTextFieldShape {
-  pill(horizontalPadding: AppSpacing.space20, isElevated: true),
-  rounded(horizontalPadding: AppSpacing.space16, isElevated: false);
-
-  const LabeledTextFieldShape({
-    required this.horizontalPadding,
-    required this.isElevated,
-  });
-
-  final double horizontalPadding;
-  final bool isElevated;
-
-  OutlinedBorder outline([BorderSide side = BorderSide.none]) => switch (this) {
-    LabeledTextFieldShape.pill => StadiumBorder(side: side),
-    LabeledTextFieldShape.rounded => RoundedRectangleBorder(
-      borderRadius: const BorderRadius.all(Radius.circular(AppRadius.medium)),
-      side: side,
-    ),
-  };
-}
+const _outline = RoundedRectangleBorder(
+  borderRadius: BorderRadius.all(Radius.circular(AppRadius.medium)),
+);
 
 class LabeledTextField extends HookWidget {
   const LabeledTextField({
     required this.label,
     required this.controller,
-    this.shape = LabeledTextFieldShape.rounded,
+    this.placeholder,
     this.maxLength,
     this.hasError = false,
     this.keyboardType,
@@ -52,7 +35,7 @@ class LabeledTextField extends HookWidget {
 
   final String label;
   final TextEditingController controller;
-  final LabeledTextFieldShape shape;
+  final String? placeholder;
   final int? maxLength;
   final bool hasError;
   final TextInputType? keyboardType;
@@ -69,8 +52,9 @@ class LabeledTextField extends HookWidget {
     final textTheme = TextTheme.of(context);
     final focusNode = useFocusNode();
     useListenable(focusNode);
-    final borderShape = shape.outline(
-      _borderSide(colors, hasFocus: focusNode.hasFocus),
+    final textStyle = textTheme.bodyMedium?.copyWith(
+      color: colors.ink,
+      fontWeight: FontWeight.w600,
     );
 
     return MergeSemantics(
@@ -78,31 +62,32 @@ class LabeledTextField extends HookWidget {
         label: label,
         child: Container(
           height: fieldHeight,
-          padding: EdgeInsetsDirectional.symmetric(
-            horizontal: shape.horizontalPadding,
+          padding: const EdgeInsetsDirectional.symmetric(
+            horizontal: AppSpacing.space16,
           ),
           alignment: Alignment.center,
           decoration: ShapeDecoration(
-            shape: shape.outline(),
-            color: shape.isElevated ? colors.surface : colors.background,
-            shadows: shape.isElevated ? colors.cardShadow : null,
+            shape: _outline,
+            color: colors.background,
           ),
-          foregroundDecoration: ShapeDecoration(shape: borderShape),
+          foregroundDecoration: ShapeDecoration(
+            shape: _outline.copyWith(
+              side: _borderSide(colors, hasFocus: focusNode.hasFocus),
+            ),
+          ),
           child: Semantics(
             hint: semanticsHint,
             child: TextField(
               controller: controller,
               focusNode: focusNode,
               autofocus: autofocus,
-              decoration: const InputDecoration.collapsed(
-                hintText: null,
+              decoration: InputDecoration.collapsed(
+                hintText: placeholder,
+                hintStyle: textStyle?.copyWith(color: colors.inkTertiary),
                 // Overrides the theme's 56 px minimum, which would push the text to the top.
-                constraints: BoxConstraints(),
+                constraints: const BoxConstraints(),
               ),
-              style: textTheme.bodyMedium?.copyWith(
-                color: colors.ink,
-                fontWeight: FontWeight.w600,
-              ),
+              style: textStyle,
               cursorColor: colors.primary,
               keyboardType: keyboardType,
               textInputAction: textInputAction,
@@ -129,12 +114,6 @@ class LabeledTextField extends HookWidget {
     if (hasFocus) {
       return BorderSide(color: colors.primaryText, width: _activeBorderWidth);
     }
-    return switch (shape) {
-      LabeledTextFieldShape.pill => BorderSide.none,
-      LabeledTextFieldShape.rounded => BorderSide(
-        color: colors.line,
-        width: _restingBorderWidth,
-      ),
-    };
+    return BorderSide(color: colors.line, width: _restingBorderWidth);
   }
 }

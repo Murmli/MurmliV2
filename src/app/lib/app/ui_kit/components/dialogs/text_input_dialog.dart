@@ -36,16 +36,22 @@ class TextInputDialog extends HookWidget {
     final controller = useTextEditingController.fromValue(
       TextEditingValue(
         text: initialText,
-        selection: TextSelection.collapsed(offset: initialText.length),
+        selection: TextSelection(
+          baseOffset: 0,
+          extentOffset: initialText.length,
+        ),
       ),
     );
     useListenable(controller);
     final isSubmitted = useState(false);
     final hint = this.hint;
 
+    final text = controller.text.trim();
+    final canSubmit =
+        text.isNotEmpty && text != initialText.trim() && !isSubmitted.value;
+
     void submit() {
-      final text = controller.text.trim();
-      if (text.isEmpty || isSubmitted.value) {
+      if (!canSubmit || isSubmitted.value) {
         return;
       }
       isSubmitted.value = true;
@@ -61,7 +67,6 @@ class TextInputDialog extends HookWidget {
           LabeledTextField(
             label: label,
             controller: controller,
-            shape: LabeledTextFieldShape.pill,
             autofocus: true,
             maxLength: maxLength,
             textInputAction: TextInputAction.done,
@@ -78,9 +83,7 @@ class TextInputDialog extends HookWidget {
         ],
       ),
       primaryAction: FilledButton(
-        onPressed: controller.text.trim().isEmpty || isSubmitted.value
-            ? null
-            : submit,
+        onPressed: canSubmit ? submit : null,
         child: Text(confirmLabel),
       ),
       cancelLabel: cancelLabel,

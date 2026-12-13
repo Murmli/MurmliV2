@@ -16,7 +16,6 @@ import '../../../../../helpers/reduced_motion.dart';
 
 const _invalidQuantityText =
     'Menge ungültig. Erlaubt ist eine Zahl über 0 bis 999.999,999 mit höchstens drei Nachkommastellen.';
-const _hintText = 'Menge und Einheit dürfen leer bleiben.';
 
 ShoppingItem _item({
   String name = 'Milch',
@@ -103,7 +102,6 @@ void main() {
       expect(_textOf(tester, _quantityField), '1,5');
       expect(_chip(tester, 'l').isSelected, isTrue);
       expect(find.text('Milchprodukte'), findsOneWidget);
-      expect(find.text(_hintText), findsOneWidget);
     });
 
     testWidgets('leaves quantity empty and every chip off without both', (
@@ -164,7 +162,6 @@ void main() {
           await tester.pump();
 
           expect(find.text(_invalidQuantityText), findsOneWidget);
-          expect(find.text(_hintText), findsNothing);
           expect(
             find.semantics
                 .byLabel(_invalidQuantityText)
@@ -198,7 +195,6 @@ void main() {
         await tester.pump();
 
         expect(find.text(_invalidQuantityText), findsNothing);
-        expect(find.text(_hintText), findsOneWidget);
         expect(_isSaveEnabled(tester), isFalse);
       });
     }
@@ -245,7 +241,7 @@ void main() {
       expect(find.text(_invalidQuantityText), findsNothing);
     });
 
-    testWidgets('shows the hint again after the quantity is fixed', (
+    testWidgets('hides the error again after the quantity is fixed', (
       tester,
     ) async {
       await _pump(tester, _item());
@@ -255,8 +251,76 @@ void main() {
       await tester.enterText(_quantityField, '2');
       await tester.pump();
 
-      expect(find.text(_hintText), findsOneWidget);
+      expect(find.text(_invalidQuantityText), findsNothing);
       expect(_isSaveEnabled(tester), isTrue);
+    });
+
+    testWidgets('blocks saving an unchanged item', (tester) async {
+      await _pump(tester, _item(quantity: 1.5, unitKey: 'liter'));
+
+      expect(_isSaveEnabled(tester), isFalse);
+    });
+
+    testWidgets('blocks saving a quantity written differently but equal', (
+      tester,
+    ) async {
+      await _pump(tester, _item(quantity: 1.5, unitKey: 'liter'));
+
+      await tester.enterText(_quantityField, '1.50');
+      await tester.pump();
+
+      expect(_isSaveEnabled(tester), isFalse);
+    });
+
+    testWidgets('blocks saving a name that differs only in spaces', (
+      tester,
+    ) async {
+      await _pump(tester, _item());
+
+      await tester.enterText(_nameField, ' Milch  ');
+      await tester.pump();
+
+      expect(_isSaveEnabled(tester), isFalse);
+    });
+
+    testWidgets('enables saving after a change of name, quantity, unit or '
+        'category and blocks it again once each is reverted', (tester) async {
+      await _pump(tester, _item(quantity: 1.5, unitKey: 'gram'));
+      final changes =
+          <(String, Future<void> Function(), Future<void> Function())>[
+            (
+              'name',
+              () => tester.enterText(_nameField, 'Hafermilch'),
+              () => tester.enterText(_nameField, 'Milch'),
+            ),
+            (
+              'quantity',
+              () => tester.enterText(_quantityField, '2'),
+              () => tester.enterText(_quantityField, '1,5'),
+            ),
+            ('unit', () => _tapChip(tester, 'kg'), () => _tapChip(tester, 'g')),
+            (
+              'category',
+              () => _chooseCategory(tester, 'Früchte'),
+              () => _chooseCategory(tester, 'Milchprodukte'),
+            ),
+          ];
+
+      for (final (field, change, revert) in changes) {
+        await change();
+        await tester.pump();
+        expect(_isSaveEnabled(tester), isTrue, reason: 'changed $field');
+
+        await revert();
+        await tester.pump();
+        expect(_isSaveEnabled(tester), isFalse, reason: 'reverted $field');
+      }
+    });
+
+    testWidgets('shows "optional" in the empty quantity field', (tester) async {
+      await _pump(tester, _item());
+
+      expect(find.text('optional'), findsOneWidget);
     });
 
     testWidgets('saves a unit without quantity', (tester) async {
@@ -297,6 +361,8 @@ void main() {
     testWidgets('hands an unknown stored unit back unchanged', (tester) async {
       final calls = await _pump(tester, _item(quantity: 3, unitKey: 'bunch'));
 
+      await tester.enterText(_nameField, 'Petersilie');
+      await tester.pump();
       await tester.tap(_saveButton);
 
       expect(calls.saved.single.unitKey, 'bunch');
