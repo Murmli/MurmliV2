@@ -1,4 +1,5 @@
 import 'package:app/app/features/onboarding/views/feature_card.dart';
+import 'package:app/app/features/onboarding/views/google_sign_in_button_view.dart';
 import 'package:app/app/features/onboarding/views/onboarding_step_layout.dart';
 import 'package:app/app/features/onboarding/views/sign_in_step_view.dart';
 import 'package:app/app/features/onboarding/views/welcome_step_view.dart';
@@ -36,10 +37,7 @@ Widget defaultWelcomeStepView(BuildContext context) =>
 )
 Widget defaultSignInStepView(BuildContext context) => SignInStepView(
   onBack: () {},
-  signInOptions: OutlinedButton(
-    onPressed: () {},
-    child: Text(context.t.onboarding.continueWithGoogle),
-  ),
+  signInOptions: GoogleSignInButtonView(isSigningIn: false, onPressed: () {}),
   crashReportingSwitch: const _CompactCrashReportingSwitch(),
 );
 
