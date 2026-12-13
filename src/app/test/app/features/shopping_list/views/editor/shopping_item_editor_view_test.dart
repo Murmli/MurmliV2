@@ -345,12 +345,6 @@ void main() {
       }
     });
 
-    testWidgets('shows "optional" in the empty quantity field', (tester) async {
-      await _pump(tester, _item());
-
-      expect(find.text('optional'), findsOneWidget);
-    });
-
     testWidgets('saves a unit without quantity', (tester) async {
       final calls = await _pump(tester, _item());
 

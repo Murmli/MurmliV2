@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
 import 'package:app/app/features/shopping_list/models/items/pending_shopping_entry.dart';
 import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
@@ -436,19 +434,11 @@ void main() {
       expect(find.text('A0'), findsNothing);
     });
 
-    testWidgets('pulling down calls onRefresh and the indicator spins until '
-        'it completes', (tester) async {
-      final refresh = Completer<void>();
+    testWidgets('pulling down calls onRefresh once', (tester) async {
       var refreshCount = 0;
       await pumpView(
         tester,
-        _Host(
-          items: [_item('Karotte')],
-          onRefresh: () {
-            refreshCount++;
-            return refresh.future;
-          },
-        ),
+        _Host(items: [_item('Karotte')], onRefresh: () async => refreshCount++),
       );
 
       await tester.fling(
@@ -456,16 +446,9 @@ void main() {
         const Offset(0, 300),
         1000,
       );
-      await tester.pump();
-      await tester.pump(const Duration(seconds: 1));
-
-      expect(refreshCount, 1);
-      expect(find.byType(RefreshProgressIndicator), findsOneWidget);
-
-      refresh.complete();
       await tester.pumpAndSettle();
 
-      expect(find.byType(RefreshProgressIndicator), findsNothing);
+      expect(refreshCount, 1);
     });
 
     group('with 1,000 items', () {

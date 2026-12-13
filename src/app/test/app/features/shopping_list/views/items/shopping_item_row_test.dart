@@ -368,26 +368,24 @@ void main() {
       expect(find.byType(Text), findsOneWidget);
     });
 
-    testWidgets('a long name wraps to two lines, grows the row and keeps '
-        'check circle and quantity centered at the line ends', (tester) async {
+    testWidgets('a long name wraps to at most two lines, grows the row and '
+        'keeps check circle and quantity centered at the line ends', (
+      tester,
+    ) async {
       await _pumpRow(
         tester,
         _item(
-          name: 'Haferflocken kernig aus ökologischem Anbau ' * 4,
+          name: 'Haferflocken kernig aus ökologischem Anbau ' * 12,
           quantity: 2,
         ),
       );
 
       final nameFinder = find.textContaining('Haferflocken');
-      final name = tester.widget<Text>(nameFinder);
       final rect = tester.getRect(find.byType(ShoppingItemRow));
       final nameHeight = tester.getSize(nameFinder).height;
-      expect(name.maxLines, 2);
-      expect(name.overflow, TextOverflow.ellipsis);
-      expect(
-        nameHeight,
-        greaterThan(tester.getSize(find.text('2')).height * 1.5),
-      );
+      final lineHeight = tester.getSize(find.text('2')).height;
+      expect(nameHeight, greaterThan(lineHeight * 1.5));
+      expect(nameHeight, lessThan(lineHeight * 2.5));
       expect(rect.height, greaterThan(kMinInteractiveDimension));
       expect(
         tester.getCenter(find.byType(CheckCircle)).dy,

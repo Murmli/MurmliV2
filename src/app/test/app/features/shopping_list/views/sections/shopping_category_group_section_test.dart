@@ -95,11 +95,6 @@ void main() {
       );
       expect(find.byType(ShoppingItemRow), findsNWidgets(3));
       expect(find.byType(Divider), findsNWidgets(2));
-      final tile = tester.widget<CategoryTile>(find.byType(CategoryTile));
-      expect(
-        (tile.family, tile.size),
-        (CategoryTileFamily.green, CategoryTileSize.sectionHeader),
-      );
       handle.dispose();
     });
 

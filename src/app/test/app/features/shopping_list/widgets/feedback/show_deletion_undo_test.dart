@@ -10,6 +10,7 @@ import 'package:app/app/features/shopping_list/views/feedback/shopping_write_mes
 import 'package:app/app/features/shopping_list/widgets/feedback/show_shopping_write_result.dart';
 import 'package:app/app/ui_kit/components/notices/countdown_bar.dart';
 import 'package:app/i18n/strings.g.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -109,7 +110,7 @@ void main() {
     testWidgets('a long item name stays on one line in the message', (
       tester,
     ) async {
-      final longName = List.filled(4, 'Sehr langer Artikelname').join(' ');
+      final longName = List.filled(8, 'Sehr langer Artikelname').join(' ');
       await openShoppingListTabWithItems(
         tester,
         openNames: ['Joghurt'],
@@ -118,10 +119,15 @@ void main() {
 
       await removeCheckedFromMenu(tester);
 
-      final message = tester.widget<Text>(
-        find.text(deletion.removedSingle(name: longName)),
-      );
-      expect((message.maxLines, message.overflow), (1, TextOverflow.ellipsis));
+      final message = find.text(deletion.removedSingle(name: longName));
+      final paragraph = tester.renderObject<RenderParagraph>(message);
+      final oneLine = TextPainter(
+        text: TextSpan(text: longName, style: paragraph.text.style),
+        textDirection: TextDirection.ltr,
+        textScaler: paragraph.textScaler,
+      )..layout();
+      addTearDown(oneLine.dispose);
+      expect(tester.getSize(message).height, oneLine.height);
     });
 
     testWidgets(
