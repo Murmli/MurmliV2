@@ -5,19 +5,22 @@ import 'package:app/app/features/shopping_list/views/sections/shopping_section_t
 import 'package:app/app/ui_kit/components/tiles/category_tile.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:widgetbook/widgetbook.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
-@widgetbook.UseCase(
-  name: 'Default',
-  type: ShoppingSectionToggle,
-  path: '[Features]/Shopping list/Sections',
-)
-Widget defaultShoppingSectionToggle(BuildContext context) {
-  const category = MarketCategory.beverages;
-  return Align(
-    alignment: AlignmentDirectional.topStart,
-    child: ShoppingSectionToggle(
+class _SectionToggleDemo extends StatefulWidget {
+  const _SectionToggleDemo();
+
+  @override
+  State<_SectionToggleDemo> createState() => _SectionToggleDemoState();
+}
+
+class _SectionToggleDemoState extends State<_SectionToggleDemo> {
+  bool _isExpanded = true;
+
+  @override
+  Widget build(BuildContext context) {
+    const category = MarketCategory.beverages;
+    return ShoppingSectionToggle(
       leading: CategoryTile(
         family: category.tileFamily,
         iconAsset: category.iconAsset,
@@ -27,8 +30,18 @@ Widget defaultShoppingSectionToggle(BuildContext context) {
         name: marketCategoryLabel(context.t, category),
         count: 3,
       ),
-      isExpanded: context.knobs.boolean(label: 'Expanded', initialValue: true),
-      onToggle: () {},
-    ),
-  );
+      isExpanded: _isExpanded,
+      onToggle: () => setState(() => _isExpanded = !_isExpanded),
+    );
+  }
 }
+
+@widgetbook.UseCase(
+  name: 'Default',
+  type: ShoppingSectionToggle,
+  path: '[Features]/Shopping list/Sections',
+)
+Widget defaultShoppingSectionToggle(BuildContext context) => const Align(
+  alignment: AlignmentDirectional.topStart,
+  child: _SectionToggleDemo(),
+);

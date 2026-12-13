@@ -38,15 +38,17 @@ Widget manualProgressRevealTransition(BuildContext context) {
       children: [
         RevealTransition(animation: animation, child: _revealedRow),
         const Divider(),
-        Row(
-          children: [
-            RevealTransition(
-              animation: animation,
-              axis: RevealAxis.horizontal,
-              child: _revealedRow,
-            ),
-            const VerticalDivider(),
-          ],
+        IntrinsicHeight(
+          child: Row(
+            children: [
+              RevealTransition(
+                animation: animation,
+                axis: RevealAxis.horizontal,
+                child: _revealedRow,
+              ),
+              const VerticalDivider(),
+            ],
+          ),
         ),
       ],
     ),

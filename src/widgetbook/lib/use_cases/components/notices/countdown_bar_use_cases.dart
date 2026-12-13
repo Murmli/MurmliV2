@@ -31,10 +31,7 @@ Widget snackBarCountdownBar(BuildContext context) {
           spacing: AppSpacing.space8,
           children: [
             Text(deletion.multiple(count: 2)),
-            CountdownBar(
-              key: ValueKey(seconds),
-              duration: Duration(seconds: seconds),
-            ),
+            CountdownBar(duration: Duration(seconds: seconds)),
           ],
         ),
         action: SnackBarAction(label: deletion.undo, onPressed: () {}),

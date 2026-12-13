@@ -13,7 +13,6 @@ class _FieldDemo extends StatefulWidget {
     required this.initialText,
     this.maxLength,
     this.hasError = false,
-    super.key,
   });
 
   final String label;
@@ -71,16 +70,12 @@ Widget _demo(
   String initialText = '',
   int? maxLength,
   bool hasError = false,
-}) {
-  final text = context.knobs.string(label: 'Text', initialValue: initialText);
-  return _FieldDemo(
-    key: ValueKey(text),
-    label: context.knobs.string(label: 'Label', initialValue: initialLabel),
-    initialText: text,
-    maxLength: maxLength,
-    hasError: context.knobs.boolean(label: 'Has error', initialValue: hasError),
-  );
-}
+}) => _FieldDemo(
+  initialText: context.knobs.string(label: 'Text', initialValue: initialText),
+  label: context.knobs.string(label: 'Label', initialValue: initialLabel),
+  maxLength: maxLength,
+  hasError: context.knobs.boolean(label: 'Has error', initialValue: hasError),
+);
 
 @widgetbook.UseCase(
   name: 'Default',
