@@ -27,12 +27,7 @@ class _ForbiddenReach {
   final String toDirectory;
 }
 
-const _kitPackages = {
-  'flutter',
-  'material_ui',
-  'flutter_svg',
-  'flutter_hooks',
-};
+const _kitPackages = {'flutter', 'material_ui', 'flutter_svg', 'flutter_hooks'};
 
 const importRules = [
   _ImportRule(
