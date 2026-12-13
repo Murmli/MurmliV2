@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -50,6 +51,7 @@ class ShoppingListScreen extends HookConsumerWidget {
       checkedItemHoldDuration,
       heldItems.releaseAll,
     );
+    final togglingItemIds = useMemoized(() => <String>{});
 
     Future<ShoppingWriteResult> uncheck(ShoppingItem item) async {
       final held = ref.read(heldCheckedItemsProvider);
@@ -67,22 +69,38 @@ class ShoppingListScreen extends HookConsumerWidget {
       heldItems.hold(item.id);
       restartHold();
       final result = await actions.checkHeld(item.id);
-      if (result case ShoppingWritten(:final held?) when context.mounted) {
+      if (!context.mounted) {
+        return result;
+      }
+      if (result is! ShoppingWritten) {
+        heldItems.release(item.id);
+      } else if (result.held case final held?) {
         heldItems.attachCheck(item.id, held);
       }
       return result;
     }
 
     Future<void> toggleChecked(ShoppingItem item) async {
-      final checksLastOpenItem =
-          !item.checked &&
-          state is ShoppingListScreenOpened &&
-          state.openItemCount == 1;
-      final result = item.checked ? await uncheck(item) : await check(item);
-      if (checksLastOpenItem && result is ShoppingWritten) {
-        unawaited(AppHaptics.success());
+      if (!togglingItemIds.add(item.id)) {
+        return;
       }
-      showShoppingWriteResult(messenger, translations, result);
+      try {
+        // The list may not have rebuilt yet after a check this screen holds.
+        final isChecked =
+            item.checked ||
+            ref.read(heldCheckedItemsProvider).containsKey(item.id);
+        final checksLastOpenItem =
+            !isChecked &&
+            state is ShoppingListScreenOpened &&
+            state.openItemCount == 1;
+        final result = isChecked ? await uncheck(item) : await check(item);
+        if (checksLastOpenItem && result is ShoppingWritten) {
+          unawaited(AppHaptics.success());
+        }
+        showShoppingWriteResult(messenger, translations, result);
+      } finally {
+        togglingItemIds.remove(item.id);
+      }
     }
 
     return ShoppingListScreenView(

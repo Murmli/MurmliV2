@@ -483,6 +483,114 @@ void main() {
     );
 
     testWidgets(
+      'a second tap while an item is still being checked is ignored, so the next tap opens it and no command is left for the server',
+      (tester) async {
+        final semantics = tester.ensureSemantics();
+        final container = await openShoppingListTabWithItems(
+          tester,
+          openNames: ['Joghurt', 'Brot'],
+          checkedNames: [],
+          isCheckedSectionExpanded: true,
+        );
+        final checkYoghurt = find.bySemanticsLabel(
+          shoppingList.checkItem(name: 'Joghurt'),
+        );
+
+        await tester.tap(checkYoghurt);
+        await tester.tap(checkYoghurt);
+        await completeWriteWithoutTime(tester);
+        await tester.tap(
+          find.bySemanticsLabel(shoppingList.uncheckItem(name: 'Joghurt')),
+        );
+        await completeWriteWithoutTime(tester);
+        await tester.pump(const Duration(seconds: 2));
+        await tester.pumpAndSettle();
+
+        expect(inOpenGroup('Joghurt'), findsOneWidget);
+        expect(inCheckedSection('Joghurt'), findsNothing);
+        final database = container.read(appDatabaseProvider);
+        final commands = await tester.runAsync(
+          () => database.select(database.syncCommands).get(),
+        );
+        expect([
+          for (final command in commands!) command.kind,
+        ], everyElement('create'));
+        semantics.dispose();
+      },
+    );
+
+    testWidgets(
+      'a tap on a checked item before the list shows it as checked opens it again and leaves no command for the server',
+      (tester) async {
+        final semantics = tester.ensureSemantics();
+        final container = await openShoppingListTabWithItems(
+          tester,
+          openNames: ['Joghurt', 'Brot'],
+          checkedNames: [],
+          isCheckedSectionExpanded: true,
+        );
+        final checkYoghurt = find.bySemanticsLabel(
+          shoppingList.checkItem(name: 'Joghurt'),
+        );
+
+        await tester.tap(checkYoghurt);
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 200)),
+        );
+        await tester.idle();
+        await tester.tap(checkYoghurt);
+        await completeWriteWithoutTime(tester);
+        await tester.pump(const Duration(seconds: 2));
+        await tester.pumpAndSettle();
+
+        expect(inOpenGroup('Joghurt'), findsOneWidget);
+        expect(inCheckedSection('Joghurt'), findsNothing);
+        final database = container.read(appDatabaseProvider);
+        final commands = await tester.runAsync(
+          () => database.select(database.syncCommands).get(),
+        );
+        expect([
+          for (final command in commands!) command.kind,
+        ], everyElement('create'));
+        semantics.dispose();
+      },
+    );
+
+    testWidgets(
+      'a tap while a held item is still being opened is ignored, so it stays open without a command for the server',
+      (tester) async {
+        final semantics = tester.ensureSemantics();
+        final container = await openShoppingListTabWithItems(
+          tester,
+          openNames: ['Joghurt', 'Brot'],
+          checkedNames: [],
+          isCheckedSectionExpanded: true,
+        );
+
+        await check(tester, 'Joghurt');
+        final uncheckYoghurt = find.bySemanticsLabel(
+          shoppingList.uncheckItem(name: 'Joghurt'),
+        );
+        await tester.tap(uncheckYoghurt);
+        await tester.tap(uncheckYoghurt);
+        await completeWriteWithoutTime(tester);
+        await tester.pump(const Duration(seconds: 2));
+        await tester.pumpAndSettle();
+
+        expect(inOpenGroup('Joghurt'), findsOneWidget);
+        expect(inCheckedSection('Joghurt'), findsNothing);
+        final database = container.read(appDatabaseProvider);
+        final commands = await tester.runAsync(
+          () => database.select(database.syncCommands).get(),
+        );
+        expect([
+          for (final command in commands!) command.kind,
+        ], everyElement('create'));
+        semantics.dispose();
+      },
+    );
+
+    testWidgets(
       'opening one of several held items restarts the time of the others, and no command is left for the opened item',
       (tester) async {
         final semantics = tester.ensureSemantics();
