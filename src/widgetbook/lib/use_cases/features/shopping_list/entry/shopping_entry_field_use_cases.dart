@@ -3,6 +3,7 @@ import 'package:app/app/features/shopping_list/views/entry/shopping_entry_field.
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:murmli_widgetbook/support/shopping_list/sample_items.dart';
 import 'package:widgetbook/widgetbook.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
@@ -46,7 +47,7 @@ Widget typedShoppingEntryField(BuildContext context) => _field(
   totalCount: 16,
   initialText: context.knobs.string(
     label: 'Text',
-    initialValue: '2 Liter Milch',
+    initialValue: sampleEntryText,
   ),
 );
 
@@ -68,6 +69,10 @@ Widget parsingShoppingEntryField(BuildContext context) => _field(
   checkedCount: 2,
   totalCount: 16,
   pendingEntries: const [
-    PendingShoppingEntry(id: 'entry', listId: 'list', text: 'Milch'),
+    PendingShoppingEntry(
+      id: 'entry',
+      listId: 'list',
+      text: sampleEntryItemName,
+    ),
   ],
 );

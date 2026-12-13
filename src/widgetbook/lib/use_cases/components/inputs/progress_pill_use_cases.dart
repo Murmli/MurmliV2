@@ -4,6 +4,7 @@ import 'package:app/app/ui_kit/components/inputs/progress_pill.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:murmli_widgetbook/support/shopping_list/sample_items.dart';
 import 'package:murmli_widgetbook/support/state_cell.dart';
 import 'package:widgetbook/widgetbook.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
@@ -36,7 +37,9 @@ Widget _processingPill(
   checkedCount: checkedCount,
   totalCount: totalCount,
   isProcessing: true,
-  semanticsLabel: context.t.shoppingList.entry.processing(text: 'Milch'),
+  semanticsLabel: context.t.shoppingList.entry.processing(
+    text: sampleEntryItemName,
+  ),
 );
 
 @widgetbook.UseCase(
