@@ -42,14 +42,14 @@ void main() {
           onCancel: () {},
         ),
       );
-      expect(find.byType(OutlinedButton), findsOneWidget);
+      expect(find.byType(TextButton), findsOneWidget);
 
       await pumpComponent(
         tester,
         DialogFrame(title: 'Titel', primaryAction: primaryAction),
       );
 
-      expect(find.byType(OutlinedButton), findsNothing);
+      expect(find.byType(TextButton), findsNothing);
     });
 
     testWidgets('both actions of a dialog are 48 high', (tester) async {
@@ -67,7 +67,7 @@ void main() {
       );
 
       expect(tester.getSize(find.byType(FilledButton)).height, 48);
-      expect(tester.getSize(find.byType(OutlinedButton)).height, 48);
+      expect(tester.getSize(find.byType(TextButton)).height, 48);
     });
   });
 }
