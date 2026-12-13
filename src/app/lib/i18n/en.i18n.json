@@ -26,6 +26,8 @@
       }
     },
     "startTokens": "50 Murmli tokens as a gift",
+    "getStarted": "Get started",
+    "signInTitle": "Sign in",
     "continueWithApple": "Continue with Apple",
     "continueWithGoogle": "Continue with Google",
     "emailSignIn": {

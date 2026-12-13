@@ -26,6 +26,8 @@
       }
     },
     "startTokens": "50 Tokens für Murmli geschenkt",
+    "getStarted": "Los geht's",
+    "signInTitle": "Anmelden",
     "continueWithApple": "Mit Apple fortfahren",
     "continueWithGoogle": "Weiter mit Google",
     "emailSignIn": {
