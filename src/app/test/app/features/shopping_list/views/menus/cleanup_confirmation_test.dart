@@ -21,6 +21,20 @@ CleanupPreview _preview({required int count, List<String> names = const []}) =>
 
 const _irreversible = 'Das lässt sich nicht rückgängig machen.';
 
+String _deleteListTitle(Translations translations, String listName) =>
+    deleteListConfirmationContent(
+      translations,
+      listName: listName,
+      itemCount: 0,
+    ).title;
+
+String _deleteListMessage(Translations translations, int itemCount) =>
+    deleteListConfirmationContent(
+      translations,
+      listName: '',
+      itemCount: itemCount,
+    ).message;
+
 Future<BuildContext> _pumpHost(WidgetTester tester) async {
   tester.view
     ..physicalSize = const Size(800, 1400)
@@ -45,7 +59,7 @@ void main() {
       final preview = _preview(count: 2, names: ['Milch', 'Brot']);
 
       expect(
-        cleanupConfirmationMessage(_german, preview),
+        cleanupConfirmationContent(_german, preview).message,
         'Milch und Brot werden entfernt, auch die offenen. $_irreversible',
       );
     });
@@ -54,7 +68,7 @@ void main() {
       final preview = _preview(count: 3, names: ['Milch', 'Brot', 'Eier']);
 
       expect(
-        cleanupConfirmationMessage(_german, preview),
+        cleanupConfirmationContent(_german, preview).message,
         'Milch, Brot und Eier werden entfernt, auch die offenen. '
         '$_irreversible',
       );
@@ -64,7 +78,7 @@ void main() {
       final preview = _preview(count: 1, names: ['Milch']);
 
       expect(
-        cleanupConfirmationMessage(_german, preview),
+        cleanupConfirmationContent(_german, preview).message,
         'Milch wird entfernt. $_irreversible',
       );
     });
@@ -73,7 +87,7 @@ void main() {
       final preview = _preview(count: 6);
 
       expect(
-        cleanupConfirmationMessage(_german, preview),
+        cleanupConfirmationContent(_german, preview).message,
         'Alle 6 Artikel werden entfernt, auch die offenen. $_irreversible',
       );
     });
@@ -82,7 +96,7 @@ void main() {
       final preview = _preview(count: 6);
 
       expect(
-        cleanupConfirmationMessage(_english, preview),
+        cleanupConfirmationContent(_english, preview).message,
         "All 6 items will be removed, including open ones. This can't be "
         'undone.',
       );
@@ -92,37 +106,34 @@ void main() {
   group('delete list confirmation texts', () {
     test('names the list in the title', () {
       expect(
-        deleteListConfirmationTitle(_german, 'Wocheneinkauf'),
+        _deleteListTitle(_german, 'Wocheneinkauf'),
         'Wocheneinkauf löschen?',
       );
     });
 
     test('names an unnamed list Einkaufsliste', () {
-      expect(
-        deleteListConfirmationTitle(_german, ''),
-        'Einkaufsliste löschen?',
-      );
+      expect(_deleteListTitle(_german, ''), 'Einkaufsliste löschen?');
     });
 
     test('distinguishes none, one and many items', () {
       expect(
-        deleteListConfirmationMessage(_german, 0),
+        _deleteListMessage(_german, 0),
         'Die leere Liste wird endgültig gelöscht.',
       );
       expect(
-        deleteListConfirmationMessage(_german, 1),
+        _deleteListMessage(_german, 1),
         'Die Liste und ihr einziger Artikel werden endgültig gelöscht.',
       );
       expect(
-        deleteListConfirmationMessage(_german, 7),
+        _deleteListMessage(_german, 7),
         'Die Liste und alle 7 Artikel werden endgültig gelöscht.',
       );
     });
 
     test('reads in English', () {
-      expect(deleteListConfirmationTitle(_english, 'Weekly'), 'Delete Weekly?');
+      expect(_deleteListTitle(_english, 'Weekly'), 'Delete Weekly?');
       expect(
-        deleteListConfirmationMessage(_english, 7),
+        _deleteListMessage(_english, 7),
         'The list and all 7 items will be deleted for good.',
       );
     });

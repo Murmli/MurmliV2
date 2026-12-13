@@ -7,7 +7,49 @@ import '../../../../ui_kit/foundations/app_symbols.dart';
 import '../../models/screen/cleanup_preview.dart';
 import '../lists/shopping_list_name.dart';
 
-String cleanupConfirmationMessage(
+typedef ShoppingConfirmationContent = ({
+  IconData icon,
+  DialogTone tone,
+  String title,
+  String message,
+  String cancelLabel,
+  String confirmLabel,
+});
+
+ShoppingConfirmationContent cleanupConfirmationContent(
+  Translations translations,
+  CleanupPreview preview,
+) {
+  final dialogTranslations = translations.shoppingList.menu.deleteAllDialog;
+  return (
+    icon: Symbols.delete_sweep_rounded,
+    tone: DialogTone.destructive,
+    title: dialogTranslations.title,
+    message: _cleanupConfirmationMessage(translations, preview),
+    cancelLabel: dialogTranslations.cancel,
+    confirmLabel: dialogTranslations.confirm(n: preview.count),
+  );
+}
+
+ShoppingConfirmationContent deleteListConfirmationContent(
+  Translations translations, {
+  required String listName,
+  required int itemCount,
+}) {
+  final dialogTranslations = translations.shoppingList.menu.deleteListDialog;
+  return (
+    icon: Symbols.delete_rounded,
+    tone: DialogTone.destructive,
+    title: dialogTranslations.title(
+      name: shoppingListDisplayName(translations, listName),
+    ),
+    message: dialogTranslations.message(n: itemCount),
+    cancelLabel: dialogTranslations.cancel,
+    confirmLabel: dialogTranslations.confirm,
+  );
+}
+
+String _cleanupConfirmationMessage(
   Translations translations,
   CleanupPreview preview,
 ) {
@@ -21,18 +63,6 @@ String cleanupConfirmationMessage(
         );
 }
 
-String deleteListConfirmationTitle(
-  Translations translations,
-  String listName,
-) => translations.shoppingList.menu.deleteListDialog.title(
-  name: shoppingListDisplayName(translations, listName),
-);
-
-String deleteListConfirmationMessage(
-  Translations translations,
-  int itemCount,
-) => translations.shoppingList.menu.deleteListDialog.message(n: itemCount);
-
 String _joinNames(Translations translations, List<String> names) {
   if (names.length < 2) {
     return names.join();
@@ -45,37 +75,38 @@ Future<bool> showCleanupConfirmation(
   BuildContext context,
   CleanupPreview preview, {
   RouteSettings? routeSettings,
-}) {
-  final translations = context.t;
-  final dialogTranslations = translations.shoppingList.menu.deleteAllDialog;
-  return showConfirmationDialog(
-    context,
-    icon: Symbols.delete_sweep_rounded,
-    tone: DialogTone.destructive,
-    title: dialogTranslations.title,
-    message: cleanupConfirmationMessage(translations, preview),
-    cancelLabel: dialogTranslations.cancel,
-    confirmLabel: dialogTranslations.confirm(n: preview.count),
-    routeSettings: routeSettings,
-  );
-}
+}) => _showShoppingConfirmation(
+  context,
+  cleanupConfirmationContent(context.t, preview),
+  routeSettings: routeSettings,
+);
 
 Future<bool> showDeleteListConfirmation(
   BuildContext context, {
   required String listName,
   required int itemCount,
   RouteSettings? routeSettings,
-}) {
-  final translations = context.t;
-  final dialogTranslations = translations.shoppingList.menu.deleteListDialog;
-  return showConfirmationDialog(
-    context,
-    icon: Symbols.delete_rounded,
-    tone: DialogTone.destructive,
-    title: deleteListConfirmationTitle(translations, listName),
-    message: deleteListConfirmationMessage(translations, itemCount),
-    cancelLabel: dialogTranslations.cancel,
-    confirmLabel: dialogTranslations.confirm,
-    routeSettings: routeSettings,
-  );
-}
+}) => _showShoppingConfirmation(
+  context,
+  deleteListConfirmationContent(
+    context.t,
+    listName: listName,
+    itemCount: itemCount,
+  ),
+  routeSettings: routeSettings,
+);
+
+Future<bool> _showShoppingConfirmation(
+  BuildContext context,
+  ShoppingConfirmationContent content, {
+  RouteSettings? routeSettings,
+}) => showConfirmationDialog(
+  context,
+  icon: content.icon,
+  tone: content.tone,
+  title: content.title,
+  message: content.message,
+  cancelLabel: content.cancelLabel,
+  confirmLabel: content.confirmLabel,
+  routeSettings: routeSettings,
+);
