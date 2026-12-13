@@ -9,11 +9,12 @@ import '../../../../ui_kit/components/tiles/check_circle.dart';
 import '../../../../ui_kit/foundations/app_colors.dart';
 import '../../../../ui_kit/foundations/app_haptics.dart';
 import '../../../../ui_kit/foundations/app_spacing.dart';
+import '../../../../ui_kit/foundations/app_symbols.dart';
 import '../../models/items/shopping_item.dart';
 import 'quantity_label.dart';
 
 const double _recipeLineSpacing = 6;
-const double _recipeDotSize = 6;
+const double _recipeSymbolSize = 12;
 
 class ShoppingItemRow extends StatelessWidget {
   const ShoppingItemRow({
@@ -214,14 +215,10 @@ class _RecipeLine extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       spacing: _recipeLineSpacing,
       children: [
-        ExcludeSemantics(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: colors.primary,
-              shape: BoxShape.circle,
-            ),
-            child: const SizedBox.square(dimension: _recipeDotSize),
-          ),
+        Icon(
+          Symbols.menu_book_rounded,
+          size: _recipeSymbolSize,
+          color: colors.inkSecondary,
         ),
         Flexible(
           child: Text(
@@ -229,7 +226,7 @@ class _RecipeLine extends StatelessWidget {
             style: TextTheme.of(context).labelSmall?.copyWith(
               fontWeight: FontWeight.w700,
               height: 14 / 11,
-              color: colors.primaryText,
+              color: colors.inkSecondary,
             ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
