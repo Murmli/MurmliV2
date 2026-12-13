@@ -3,7 +3,13 @@ import 'package:app/app/features/shopping_list/models/lists/shopping_list_summar
 import 'package:flutter_test/flutter_test.dart';
 
 ShoppingListSummary summary(String name, {String id = 'id'}) =>
-    ShoppingListSummary(id: id, name: name, openItemCount: 0, isOwned: true);
+    ShoppingListSummary(
+      id: id,
+      name: name,
+      openItemCount: 0,
+      itemCount: 0,
+      isOwned: true,
+    );
 
 List<String> sortedNames(List<String> names) => ([
   for (final name in names) summary(name),

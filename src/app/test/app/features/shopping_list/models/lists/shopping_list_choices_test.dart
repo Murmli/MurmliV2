@@ -9,6 +9,7 @@ List<ShoppingListSummary> listsOf({required int owned, int member = 0}) => [
       id: 'list-$index',
       name: 'List $index',
       openItemCount: 0,
+      itemCount: 0,
       isOwned: index < owned,
     ),
 ];

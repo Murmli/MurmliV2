@@ -4,7 +4,13 @@ import 'package:flutter_test/flutter_test.dart';
 
 List<ShoppingListSummary> listsOf(List<String> ids) => [
   for (final id in ids)
-    ShoppingListSummary(id: id, name: id, openItemCount: 0, isOwned: true),
+    ShoppingListSummary(
+      id: id,
+      name: id,
+      openItemCount: 0,
+      itemCount: 0,
+      isOwned: true,
+    ),
 ];
 
 void main() {

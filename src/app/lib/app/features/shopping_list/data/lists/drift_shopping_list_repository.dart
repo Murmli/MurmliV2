@@ -37,6 +37,7 @@ class DriftShoppingListRepository implements ShoppingListRepository {
   @override
   Stream<List<ShoppingListSummary>> watchLists() {
     final openItemCount = _items.id.count(filter: _items.checked.not());
+    final itemCount = _items.id.count();
     final isOwned = _isOwnedList(_lists.id);
     final query =
         _database.select(_lists).join([
@@ -46,7 +47,7 @@ class DriftShoppingListRepository implements ShoppingListRepository {
               useColumns: false,
             ),
           ])
-          ..addColumns([openItemCount, isOwned])
+          ..addColumns([openItemCount, itemCount, isOwned])
           ..groupBy([_lists.id]);
     return query.watch().map(
       (rows) => [
@@ -55,6 +56,7 @@ class DriftShoppingListRepository implements ShoppingListRepository {
             id: row.readTable(_lists).id,
             name: row.readTable(_lists).name,
             openItemCount: row.read(openItemCount)!,
+            itemCount: row.read(itemCount)!,
             isOwned: row.read(isOwned)!,
           ),
       ]..sort(compareListNames),

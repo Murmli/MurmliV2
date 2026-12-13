@@ -130,7 +130,11 @@ class _ListRow extends StatelessWidget {
     final displayName = shoppingListDisplayName(translations, list.name);
     return SelectableListRow(
       title: displayName,
-      subtitle: openItemCountLabel(translations, list.openItemCount),
+      subtitle: openItemCountLabel(
+        translations,
+        openCount: list.openItemCount,
+        totalCount: list.itemCount,
+      ),
       isSelected: isOpened,
       semanticsValue: isOpened ? translations.shoppingList.lists.opened : null,
       trailing: RoundIconButton(

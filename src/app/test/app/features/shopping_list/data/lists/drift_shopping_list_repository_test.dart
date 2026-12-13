@@ -178,8 +178,8 @@ void main() {
     );
   });
 
-  test('watchLists orders by name and counts only unchecked items per list, '
-      'a list without items counts zero', () async {
+  test('watchLists orders by name and counts the unchecked and all items per '
+      'list, a list without items counts zero', () async {
     await harness.completeFirstRound(
       scopes: [
         listBlock(
@@ -200,12 +200,14 @@ void main() {
         id: 'list-a',
         name: 'Alpha',
         openItemCount: 0,
+        itemCount: 0,
         isOwned: true,
       ),
       ShoppingListSummary(
         id: 'list-b',
         name: 'Beta',
         openItemCount: 2,
+        itemCount: 3,
         isOwned: true,
       ),
     ]);
@@ -268,6 +270,7 @@ void main() {
         id: listId,
         name: 'Groceries',
         openItemCount: 0,
+        itemCount: 0,
         isOwned: true,
       ),
     ]);

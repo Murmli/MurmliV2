@@ -22,18 +22,20 @@ ShoppingListSummary _list(
   String id,
   String name, {
   int openItemCount = 2,
+  int itemCount = 2,
   bool isOwned = true,
 }) => ShoppingListSummary(
   id: id,
   name: name,
   openItemCount: openItemCount,
+  itemCount: itemCount,
   isOwned: isOwned,
 );
 
 final _threeLists = [
-  _list('wochenmarkt', 'Wochenmarkt', openItemCount: 0),
-  _list('grillabend', 'Grillabend', openItemCount: 1),
-  _list('picknick', 'Picknick', openItemCount: 7),
+  _list('wochenmarkt', 'Wochenmarkt', openItemCount: 0, itemCount: 0),
+  _list('grillabend', 'Grillabend', openItemCount: 1, itemCount: 3),
+  _list('picknick', 'Picknick', openItemCount: 7, itemCount: 7),
 ];
 
 class _Calls {
@@ -132,7 +134,7 @@ void main() {
       await _pump(tester);
 
       expect(find.text('Wochenmarkt'), findsOneWidget);
-      expect(find.text('Nichts offen'), findsOneWidget);
+      expect(find.text('Leer'), findsOneWidget);
       expect(find.text('Grillabend'), findsOneWidget);
       expect(find.text('1 offen'), findsOneWidget);
       expect(find.text('Picknick'), findsOneWidget);

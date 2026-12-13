@@ -11,19 +11,42 @@ void main() {
   });
 
   group('openItemCountLabel', () {
-    test('says nothing is open for zero items', () {
-      expect(openItemCountLabel(german, 0), 'Nichts offen');
-      expect(openItemCountLabel(english, 0), 'Nothing open');
+    test('calls a list without items empty', () {
+      expect(openItemCountLabel(german, openCount: 0, totalCount: 0), 'Leer');
+      expect(openItemCountLabel(english, openCount: 0, totalCount: 0), 'Empty');
+    });
+
+    test('calls a list with only checked items all done', () {
+      expect(
+        openItemCountLabel(german, openCount: 0, totalCount: 3),
+        'Alles erledigt',
+      );
+      expect(
+        openItemCountLabel(english, openCount: 0, totalCount: 3),
+        'All done',
+      );
     });
 
     test('names a single open item', () {
-      expect(openItemCountLabel(german, 1), '1 offen');
-      expect(openItemCountLabel(english, 1), '1 open');
+      expect(
+        openItemCountLabel(german, openCount: 1, totalCount: 2),
+        '1 offen',
+      );
+      expect(
+        openItemCountLabel(english, openCount: 1, totalCount: 2),
+        '1 open',
+      );
     });
 
     test('names the number of several open items', () {
-      expect(openItemCountLabel(german, 5), '5 offen');
-      expect(openItemCountLabel(english, 5), '5 open');
+      expect(
+        openItemCountLabel(german, openCount: 5, totalCount: 5),
+        '5 offen',
+      );
+      expect(
+        openItemCountLabel(english, openCount: 5, totalCount: 5),
+        '5 open',
+      );
     });
   });
 }
