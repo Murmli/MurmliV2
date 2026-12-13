@@ -221,6 +221,23 @@ void main() {
   });
 
   group('delete', () {
+    Future<void> completeFirstRoundWithCheckedItems() async {
+      await harness.completeFirstRound(
+        scopes: [
+          listBlock(
+            'list-a',
+            'Alpha',
+            items: [
+              serverItem('item-1'),
+              serverItem('item-3', checked: true),
+              serverItem('item-4', checked: true),
+            ],
+          ),
+        ],
+      );
+      await pumpEventQueue();
+    }
+
     test('queues one delete command per known id', () async {
       await completeFirstRoundWithItems();
 
@@ -243,6 +260,57 @@ void main() {
 
       expect(result, const ShoppingWriteResult.notReady());
       expect(await harness.readCommands(), isEmpty);
+    });
+
+    test('deleting the checked items skips an item the server removed in '
+        'between', () async {
+      await completeFirstRoundWithCheckedItems();
+      harness.server.answer(
+        (_) => harness.response(
+          token: 'second-token',
+          scopes: [
+            scopeBlock(
+              'list-a',
+              kind: 'shoppingList',
+              deletedRecords: [
+                {'dataType': 'shoppingListItem', 'id': 'item-3'},
+              ],
+            ),
+          ],
+        ),
+      );
+      await harness.core.runRound();
+      await pumpEventQueue();
+
+      final result = await actions.deleteChecked(['item-3', 'item-4']);
+
+      expect(result, const ShoppingWriteResult.written());
+      final commands = await harness.readCommands();
+      expect([for (final command in commands) command.kind], ['delete']);
+      expect(commands.single.recordId, 'item-4');
+    });
+
+    test('deleting the checked items keeps an item unchecked after its id was '
+        'read', () async {
+      await completeFirstRoundWithCheckedItems();
+      await actions.setChecked('item-3', checked: false);
+      await pumpEventQueue();
+
+      final result = await actions.deleteChecked(['item-3', 'item-4']);
+
+      expect(result, const ShoppingWriteResult.written());
+      final commands = await harness.readCommands();
+      expect(
+        [
+          for (final command in commands)
+            if (command.kind == 'delete') command.recordId,
+        ],
+        ['item-4'],
+      );
+      expect(
+        {for (final item in await readItems()) item.id},
+        {'item-1', 'item-3'},
+      );
     });
   });
 

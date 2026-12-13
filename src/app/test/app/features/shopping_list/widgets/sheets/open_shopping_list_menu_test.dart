@@ -4,9 +4,12 @@ import 'package:app/app/core/flavor/app_endpoints.dart';
 import 'package:app/app/core/flavor/app_endpoints_provider.dart';
 import 'package:app/app/core/flavor/flavor.dart';
 import 'package:app/app/features/settings/settings_page.dart';
+import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
+import 'package:app/app/features/shopping_list/models/items/new_shopping_item.dart';
 import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
 import 'package:app/app/features/shopping_list/models/screen/shopping_list_screen_state.dart';
 import 'package:app/app/features/shopping_list/models/writing/shopping_limits.dart';
+import 'package:app/app/features/shopping_list/providers/items/shopping_item_repository_provider.dart';
 import 'package:app/app/features/shopping_list/providers/items/shopping_items_provider.dart';
 import 'package:app/app/features/shopping_list/providers/lists/opened_shopping_list_provider.dart';
 import 'package:app/app/features/shopping_list/providers/screen/shopping_list_screen_state_provider.dart';
@@ -231,6 +234,42 @@ void main() {
 
       expect(await storedNames(tester, container), isEmpty);
     });
+
+    testWidgets(
+      'an item added while deleting all items asks for confirmation stays in the list',
+      (tester) async {
+        final container = await openShoppingListTabWithItems(
+          tester,
+          openNames: ['Joghurt'],
+          checkedNames: ['Eier'],
+        );
+        await openMenu(tester);
+        await tester.tap(find.text(menu.deleteAll));
+        await tester.pumpAndSettle();
+
+        final listId = container.read(openedShoppingListProvider).listId!;
+        await tester.runAsync(
+          () => container.read(shoppingItemRepositoryProvider).addItems(
+            listId,
+            const [
+              NewShoppingItem(
+                name: 'Butter',
+                category: MarketCategory.miscellaneous,
+              ),
+            ],
+            language: 'de',
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Butter'), findsOneWidget);
+        await tester.tap(
+          find.widgetWithText(FilledButton, menu.deleteAllDialog.confirm(n: 2)),
+        );
+        await settleShoppingWrite(tester);
+
+        expect(await storedNames(tester, container), ['Butter']);
+      },
+    );
 
     testWidgets('sorting the categories shows the sort page', (tester) async {
       await openShoppingListTabWithItems(
