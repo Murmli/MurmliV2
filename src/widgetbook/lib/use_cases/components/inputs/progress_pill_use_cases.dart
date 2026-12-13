@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:app/app/ui_kit/components/inputs/progress_pill.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:app/i18n/strings.g.dart';
@@ -55,7 +57,7 @@ Widget progressProgressPill(BuildContext context) {
     min: 1,
     max: 100,
   );
-  return _counter(context, checkedCount, totalCount);
+  return _counter(context, math.min(checkedCount, totalCount), totalCount);
 }
 
 @widgetbook.UseCase(

@@ -1,3 +1,5 @@
+import 'package:app/app/ui_kit/components/lists/list_entry.dart';
+import 'package:app/app/ui_kit/foundations/app_colors.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:app/app/ui_kit/foundations/app_theme.dart';
@@ -45,7 +47,11 @@ Widget themedListTile(BuildContext context) {
                 ListTile(
                   title: title,
                   subtitle: subtitle,
-                  trailing: const Icon(Symbols.check_rounded, size: 24),
+                  trailing: Icon(
+                    Symbols.check_rounded,
+                    size: ListEntryVariant.standard.checkIconSize,
+                    color: context.colors.primaryText,
+                  ),
                   selected: true,
                   onTap: () {},
                 ),

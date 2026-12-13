@@ -32,7 +32,7 @@ Widget defaultSelectableListRow(BuildContext context) => Center(
           label: 'Title',
           initialValue: sampleListName,
         ),
-        subtitle: context.knobs.string(
+        subtitle: context.knobs.stringOrNull(
           label: 'Subtitle',
           initialValue: context.t.shoppingList.openItemCount(n: 3),
         ),
