@@ -4,12 +4,13 @@ import 'package:app/app/features/shopping_list/models/lists/shopping_list_choice
 import 'package:app/app/features/shopping_list/models/lists/shopping_list_summary.dart';
 import 'package:app/app/features/shopping_list/models/lists/vanished_shopping_list.dart';
 import 'package:app/app/features/shopping_list/views/lists/shopping_list_switcher_view.dart';
-import 'package:app/app/ui_kit/components/lists/list_entry.dart';
 import 'package:app/app/ui_kit/components/notices/inline_notice.dart';
 import 'package:app/app/ui_kit/components/sheets/bottom_sheet_frame.dart';
+import 'package:app/app/ui_kit/foundations/app_colors.dart';
 import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:app/app/ui_kit/foundations/app_theme.dart';
 import 'package:app/i18n/strings.g.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -107,6 +108,15 @@ Future<BuildContext> _pumpSheetHost(WidgetTester tester) async {
 double _frameHeight(WidgetTester tester) =>
     tester.getSize(find.byType(BottomSheetFrame)).height;
 
+Finder _tileFinderOf(String name) =>
+    find.ancestor(of: find.text(name), matching: find.byType(ListTile));
+
+ListTile _tileOf(WidgetTester tester, String name) =>
+    tester.widget<ListTile>(_tileFinderOf(name));
+
+Color? _nameColor(WidgetTester tester, String name) =>
+    tester.renderObject<RenderParagraph>(find.text(name)).text.style?.color;
+
 Finder _pencilOf(String name) => find.byTooltip('„$name“ umbenennen');
 
 FilledButton _createButton(WidgetTester tester) => tester.widget<FilledButton>(
@@ -129,36 +139,62 @@ void main() {
       expect(find.text('7 offen'), findsOneWidget);
     });
 
-    testWidgets('marks only the opened list with the check and the value', (
-      tester,
-    ) async {
+    testWidgets('highlights only the opened list without a check mark and '
+        'marks it as selected with the value', (tester) async {
       final handle = tester.ensureSemantics();
       await _pump(tester);
+      const colors = AppColors.light;
 
-      expect(find.byIcon(Symbols.check_rounded), findsOneWidget);
       expect(
-        find.descendant(
-          of: find.ancestor(
-            of: find.text('Grillabend'),
-            matching: find.byType(ListEntry),
-          ),
-          matching: find.byIcon(Symbols.check_rounded),
-        ),
-        findsOneWidget,
+        tester
+            .widgetList<ListTile>(find.byType(ListTile))
+            .map((tile) => tile.selected),
+        [false, true, false],
+      );
+      expect(
+        _tileOf(tester, 'Grillabend').selectedTileColor,
+        colors.primarySoft,
+      );
+      expect(_nameColor(tester, 'Grillabend'), colors.primaryText);
+      expect(_nameColor(tester, 'Picknick'), isNot(colors.primaryText));
+      expect(find.byIcon(Symbols.check_rounded), findsNothing);
+      expect(
+        tester.getSemantics(_tileFinderOf('Grillabend')),
+        isSemantics(isSelected: true, value: 'geöffnet'),
       );
       expect(find.semantics.byValue('geöffnet'), findsOneWidget);
       handle.dispose();
     });
 
-    testWidgets('without an opened list no row carries the check', (
-      tester,
-    ) async {
+    testWidgets('without an opened list no row is selected', (tester) async {
       final handle = tester.ensureSemantics();
       await _pump(tester, openedListId: null);
 
-      expect(find.byIcon(Symbols.check_rounded), findsNothing);
+      expect(
+        tester
+            .widgetList<ListTile>(find.byType(ListTile))
+            .where((tile) => tile.selected),
+        isEmpty,
+      );
       expect(find.semantics.byValue('geöffnet'), findsNothing);
       handle.dispose();
+    });
+
+    testWidgets('shows no icon in front of a list and keeps every row at '
+        'least 48 high', (tester) async {
+      await _pump(tester);
+
+      expect(find.byIcon(Symbols.shopping_cart_rounded), findsNothing);
+      for (var index = 0; index < _threeLists.length; index++) {
+        expect(
+          tester.getSize(find.byType(ListTile).at(index)).height,
+          greaterThanOrEqualTo(48),
+        );
+      }
+      expect(
+        tester.getRect(find.text('Grillabend')).left,
+        greaterThan(tester.getRect(_tileFinderOf('Grillabend')).left),
+      );
     });
 
     testWidgets('shows the default name for an unnamed list', (tester) async {
@@ -199,7 +235,7 @@ void main() {
     ) async {
       await _pump(tester, lists: const [], openedListId: null);
 
-      expect(find.byType(ListEntry), findsNothing);
+      expect(find.byType(ListTile), findsNothing);
       expect(find.text('Deine Listen'), findsOneWidget);
       expect(find.text('Neue Liste'), findsOneWidget);
       expect(find.byType(InlineNotice), findsNothing);
