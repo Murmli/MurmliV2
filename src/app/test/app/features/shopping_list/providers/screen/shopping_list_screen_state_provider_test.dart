@@ -191,6 +191,7 @@ void main() {
         ],
         openedListId: 'list-a',
         canCreateList: true,
+        isAtOwnListLimit: false,
       ),
     );
   });

@@ -71,7 +71,7 @@ class ShoppingListSwitcherView extends HookWidget {
             label: Text(listTranslations.newList),
             onPressed: choices.canCreateList ? onCreateList : null,
           ),
-          if (!choices.canCreateList)
+          if (choices.isAtOwnListLimit)
             Text(
               listTranslations.limitReachedHint(max: ownListLimit),
               textAlign: TextAlign.center,

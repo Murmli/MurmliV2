@@ -19,6 +19,7 @@ const _unavailableChoices = ShoppingListChoices(
   lists: [],
   openedListId: null,
   canCreateList: false,
+  isAtOwnListLimit: false,
 );
 
 class ShoppingListSwitcherSheet extends HookConsumerWidget {

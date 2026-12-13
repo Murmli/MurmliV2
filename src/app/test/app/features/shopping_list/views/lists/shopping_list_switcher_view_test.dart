@@ -50,6 +50,7 @@ ShoppingListSwitcherView _view(
   List<ShoppingListSummary>? lists,
   String? openedListId = 'grillabend',
   bool canCreateList = true,
+  bool isAtOwnListLimit = false,
   VanishedShoppingList? vanished,
   VoidCallback? onClosed,
 }) => ShoppingListSwitcherView(
@@ -57,6 +58,7 @@ ShoppingListSwitcherView _view(
     lists: lists ?? _threeLists,
     openedListId: openedListId,
     canCreateList: canCreateList,
+    isAtOwnListLimit: isAtOwnListLimit,
   ),
   vanished: vanished,
   onOpenList: calls.opened.add,
@@ -71,6 +73,7 @@ Future<_Calls> _pump(
   List<ShoppingListSummary>? lists,
   String? openedListId = 'grillabend',
   bool canCreateList = true,
+  bool isAtOwnListLimit = false,
   VanishedShoppingList? vanished,
   double width = 800,
 }) async {
@@ -86,6 +89,7 @@ Future<_Calls> _pump(
       lists: lists,
       openedListId: openedListId,
       canCreateList: canCreateList,
+      isAtOwnListLimit: isAtOwnListLimit,
       vanished: vanished,
     ),
   );
@@ -276,7 +280,11 @@ void main() {
 
     testWidgets('a disabled action does nothing and names the limit below '
         'it', (tester) async {
-      final calls = await _pump(tester, canCreateList: false);
+      final calls = await _pump(
+        tester,
+        canCreateList: false,
+        isAtOwnListLimit: true,
+      );
 
       expect(_createButton(tester).onPressed, isNull);
       await tester.tap(find.text('Neue Liste'), warnIfMissed: false);
@@ -290,6 +298,18 @@ void main() {
         greaterThan(tester.getRect(find.text('Neue Liste')).bottom),
       );
     });
+
+    testWidgets(
+      'while the lists are unavailable the action is disabled without a limit hint',
+      (tester) async {
+        final calls = await _pump(tester, canCreateList: false);
+
+        expect(_createButton(tester).onPressed, isNull);
+        await tester.tap(find.text('Neue Liste'), warnIfMissed: false);
+        expect(calls.created, 0);
+        expect(find.textContaining('Höchstens'), findsNothing);
+      },
+    );
 
     testWidgets('an enabled action shows no limit hint', (tester) async {
       await _pump(tester);
@@ -480,6 +500,7 @@ void main() {
               lists: _threeLists,
               openedListId: null,
               canCreateList: true,
+              isAtOwnListLimit: false,
             ),
             vanished: vanished,
             onOpenList: close,

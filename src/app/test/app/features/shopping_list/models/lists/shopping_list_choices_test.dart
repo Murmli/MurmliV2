@@ -22,7 +22,7 @@ void main() {
         null,
       );
 
-      expect(choices.canCreateList, isTrue);
+      expect((choices.canCreateList, choices.isAtOwnListLimit), (true, false));
     });
 
     test('lists the account only is a member of do not count', () {
@@ -31,7 +31,7 @@ void main() {
         null,
       );
 
-      expect(choices.canCreateList, isTrue);
+      expect((choices.canCreateList, choices.isAtOwnListLimit), (true, false));
     });
 
     test('the limit of own lists forbids creating another list', () {
@@ -40,7 +40,7 @@ void main() {
         null,
       );
 
-      expect(choices.canCreateList, isFalse);
+      expect((choices.canCreateList, choices.isAtOwnListLimit), (false, true));
     });
 
     test('passes the lists and the opened list id through', () {
