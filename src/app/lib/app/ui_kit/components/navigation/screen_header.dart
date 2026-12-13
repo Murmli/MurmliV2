@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../foundations/app_colors.dart';
+import '../../foundations/app_haptics.dart';
 import '../../foundations/app_spacing.dart';
 import '../../foundations/app_symbols.dart';
 
@@ -156,8 +159,14 @@ class _TitleButton extends StatelessWidget {
           : {CustomSemanticsAction(label: longPressLabel): onLongPress},
       excludeSemantics: true,
       child: InkWell(
-        onTap: onTap,
-        onLongPress: onLongPress,
+        enableFeedback: false,
+        onTap: Feedback.wrapForTap(onTap, context),
+        onLongPress: onLongPress == null
+            ? null
+            : () {
+                unawaited(AppHaptics.threshold());
+                onLongPress();
+              },
         borderRadius: BorderRadius.circular(AppRadius.small),
         child: ConstrainedBox(
           constraints: const BoxConstraints(

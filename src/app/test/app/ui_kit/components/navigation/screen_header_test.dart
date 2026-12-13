@@ -1,9 +1,26 @@
 import 'package:app/app/ui_kit/components/navigation/screen_header.dart';
+import 'package:app/app/ui_kit/foundations/app_haptics.dart';
 import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../helpers/haptics.dart';
 import '../../../../helpers/pump/pump_component.dart';
+
+Future<void> _pumpRenamableHeader(
+  WidgetTester tester, {
+  VoidCallback? onTitleTap,
+  VoidCallback? onTitleLongPress,
+}) => pumpComponent(
+  tester,
+  ScreenHeader(
+    title: 'Einkaufsliste',
+    onTitleTap: onTitleTap ?? () {},
+    titleTapHint: 'Liste wechseln',
+    onTitleLongPress: onTitleLongPress ?? () {},
+    titleLongPressLabel: 'Umbenennen',
+  ),
+);
 
 void main() {
   group('ScreenHeader', () {
@@ -83,15 +100,10 @@ void main() {
       (tester) async {
         var tapCount = 0;
         var longPressCount = 0;
-        await pumpComponent(
+        await _pumpRenamableHeader(
           tester,
-          ScreenHeader(
-            title: 'Einkaufsliste',
-            onTitleTap: () => tapCount++,
-            titleTapHint: 'Liste wechseln',
-            onTitleLongPress: () => longPressCount++,
-            titleLongPressLabel: 'Umbenennen',
-          ),
+          onTitleTap: () => tapCount++,
+          onTitleLongPress: () => longPressCount++,
         );
 
         await tester.longPress(find.text('Einkaufsliste'));
@@ -106,15 +118,9 @@ void main() {
     ) async {
       final semanticsHandle = tester.ensureSemantics();
       var longPressCount = 0;
-      await pumpComponent(
+      await _pumpRenamableHeader(
         tester,
-        ScreenHeader(
-          title: 'Einkaufsliste',
-          onTitleTap: () {},
-          titleTapHint: 'Liste wechseln',
-          onTitleLongPress: () => longPressCount++,
-          titleLongPressLabel: 'Umbenennen',
-        ),
+        onTitleLongPress: () => longPressCount++,
       );
 
       expect(
@@ -131,6 +137,53 @@ void main() {
       );
       expect(longPressCount, 1);
       semanticsHandle.dispose();
+    });
+
+    testWidgets('long pressing the title plays the threshold haptic instead '
+        'of the system vibration', (tester) async {
+      final haptics = recordHaptics(tester);
+      var longPressCount = 0;
+      await _pumpRenamableHeader(
+        tester,
+        onTitleLongPress: () => longPressCount++,
+      );
+
+      await tester.longPress(find.text('Einkaufsliste'));
+      await tester.pump();
+
+      expect(longPressCount, 1);
+      expect(haptics, ['HapticFeedbackType.mediumImpact']);
+    });
+
+    testWidgets('long pressing the title with haptics switched off calls '
+        'onTitleLongPress without any vibration', (tester) async {
+      AppHaptics.enabled = false;
+      addTearDown(() => AppHaptics.enabled = true);
+      final haptics = recordHaptics(tester);
+      var longPressCount = 0;
+      await _pumpRenamableHeader(
+        tester,
+        onTitleLongPress: () => longPressCount++,
+      );
+
+      await tester.longPress(find.text('Einkaufsliste'));
+      await tester.pump();
+
+      expect(longPressCount, 1);
+      expect(haptics, isEmpty);
+    });
+
+    testWidgets('tapping a renamable title calls onTitleTap without any '
+        'vibration', (tester) async {
+      final haptics = recordHaptics(tester);
+      var tapCount = 0;
+      await _pumpRenamableHeader(tester, onTitleTap: () => tapCount++);
+
+      await tester.tap(find.text('Einkaufsliste'));
+      await tester.pump();
+
+      expect(tapCount, 1);
+      expect(haptics, isEmpty);
     });
   });
 }
