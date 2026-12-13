@@ -93,26 +93,27 @@ void main() {
         handle.dispose();
       });
 
-      testWidgets('spaces only disable send and neither send nor done send', (
-        tester,
-      ) async {
-        final handle = tester.ensureSemantics();
-        final submitted = await _pumpField(tester);
+      testWidgets(
+        'spaces only disable send and neither the send button nor the send key send',
+        (tester) async {
+          final handle = tester.ensureSemantics();
+          final submitted = await _pumpField(tester);
 
-        await _enterText(tester, '   ');
+          await _enterText(tester, '   ');
 
-        expect(
-          tester.getSemantics(find.bySemanticsLabel(_sendLabel)),
-          isSemantics(hasEnabledState: true, isEnabled: false),
-        );
-        await _tapSend(tester);
-        await tester.testTextInput.receiveAction(TextInputAction.done);
-        await tester.pump();
+          expect(
+            tester.getSemantics(find.bySemanticsLabel(_sendLabel)),
+            isSemantics(hasEnabledState: true, isEnabled: false),
+          );
+          await _tapSend(tester);
+          await tester.testTextInput.receiveAction(TextInputAction.send);
+          await tester.pump();
 
-        expect(submitted, isEmpty);
-        expect(_fieldText(tester), '   ');
-        handle.dispose();
-      });
+          expect(submitted, isEmpty);
+          expect(_fieldText(tester), '   ');
+          handle.dispose();
+        },
+      );
 
       testWidgets(
         'send hands over the untrimmed text, clears and keeps focus',
@@ -128,13 +129,13 @@ void main() {
         },
       );
 
-      testWidgets('done key hands over the text, clears and keeps focus', (
+      testWidgets('send key hands over the text, clears and keeps focus', (
         tester,
       ) async {
         final submitted = await _pumpField(tester);
 
         await _enterText(tester, 'Brot');
-        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.testTextInput.receiveAction(TextInputAction.send);
         await tester.pump();
 
         expect(submitted, ['Brot']);

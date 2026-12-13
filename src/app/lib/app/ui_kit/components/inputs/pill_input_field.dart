@@ -112,7 +112,7 @@ class PillInputField extends HookWidget {
                       constraints: const BoxConstraints(),
                     ),
                     style: textTheme.bodyMedium?.copyWith(color: colors.ink),
-                    textInputAction: TextInputAction.done,
+                    textInputAction: TextInputAction.send,
                     textCapitalization: TextCapitalization.sentences,
                     maxLines: 1,
                     inputFormatters: [
