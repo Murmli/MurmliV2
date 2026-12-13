@@ -1,5 +1,6 @@
 import 'package:app/app/ui_kit/components/navigation/screen_header.dart';
 import 'package:app/app/ui_kit/foundations/app_symbols.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../helpers/pump/pump_component.dart';
@@ -74,6 +75,61 @@ void main() {
           isButton: true,
         ),
       );
+      semanticsHandle.dispose();
+    });
+
+    testWidgets(
+      'long pressing the title calls onTitleLongPress, not onTitleTap',
+      (tester) async {
+        var tapCount = 0;
+        var longPressCount = 0;
+        await pumpComponent(
+          tester,
+          ScreenHeader(
+            title: 'Einkaufsliste',
+            onTitleTap: () => tapCount++,
+            titleTapHint: 'Liste wechseln',
+            onTitleLongPress: () => longPressCount++,
+            titleLongPressLabel: 'Umbenennen',
+          ),
+        );
+
+        await tester.longPress(find.text('Einkaufsliste'));
+        await tester.pump();
+
+        expect((tapCount, longPressCount), (0, 1));
+      },
+    );
+
+    testWidgets('screen readers reach the long press as a named action', (
+      tester,
+    ) async {
+      final semanticsHandle = tester.ensureSemantics();
+      var longPressCount = 0;
+      await pumpComponent(
+        tester,
+        ScreenHeader(
+          title: 'Einkaufsliste',
+          onTitleTap: () {},
+          titleTapHint: 'Liste wechseln',
+          onTitleLongPress: () => longPressCount++,
+          titleLongPressLabel: 'Umbenennen',
+        ),
+      );
+
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Einkaufsliste')),
+        isSemantics(
+          label: 'Einkaufsliste',
+          isButton: true,
+          customActions: [const CustomSemanticsAction(label: 'Umbenennen')],
+        ),
+      );
+      tester.semantics.customAction(
+        find.semantics.byLabel('Einkaufsliste'),
+        const CustomSemanticsAction(label: 'Umbenennen'),
+      );
+      expect(longPressCount, 1);
       semanticsHandle.dispose();
     });
   });

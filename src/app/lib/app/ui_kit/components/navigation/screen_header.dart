@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../foundations/app_colors.dart';
@@ -17,11 +18,21 @@ class ScreenHeader extends StatelessWidget {
     this.subtitleIcon,
     this.onTitleTap,
     this.titleTapHint,
+    this.onTitleLongPress,
+    this.titleLongPressLabel,
     this.trailing,
     super.key,
   }) : assert(
          (onTitleTap == null) == (titleTapHint == null),
          'onTitleTap and titleTapHint are given together',
+       ),
+       assert(
+         (onTitleLongPress == null) == (titleLongPressLabel == null),
+         'onTitleLongPress and titleLongPressLabel are given together',
+       ),
+       assert(
+         onTitleLongPress == null || onTitleTap != null,
+         'onTitleLongPress needs a tappable title',
        ),
        assert(
          subtitleIcon == null || subtitle != null,
@@ -33,6 +44,10 @@ class ScreenHeader extends StatelessWidget {
   final IconData? subtitleIcon;
   final VoidCallback? onTitleTap;
   final String? titleTapHint;
+  final VoidCallback? onTitleLongPress;
+
+  /// Names the long press as a custom action for screen readers.
+  final String? titleLongPressLabel;
   final Widget? trailing;
 
   @override
@@ -69,6 +84,8 @@ class ScreenHeader extends StatelessWidget {
                     title: title,
                     hint: titleTapHint,
                     onTap: onTitleTap,
+                    onLongPress: onTitleLongPress,
+                    longPressLabel: titleLongPressLabel,
                     child: titleText,
                   )
                 else
@@ -112,40 +129,54 @@ class _TitleButton extends StatelessWidget {
     required this.title,
     required this.hint,
     required this.onTap,
+    required this.onLongPress,
+    required this.longPressLabel,
     required this.child,
   });
 
   final String title;
   final String? hint;
   final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+  final String? longPressLabel;
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    container: true,
-    button: true,
-    label: title,
-    hint: hint,
-    onTap: onTap,
-    excludeSemantics: true,
-    child: InkWell(
+  Widget build(BuildContext context) {
+    final onLongPress = this.onLongPress;
+    final longPressLabel = this.longPressLabel;
+    return Semantics(
+      container: true,
+      button: true,
+      label: title,
+      hint: hint,
       onTap: onTap,
-      borderRadius: BorderRadius.circular(AppRadius.small),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: _textGap,
-          children: [
-            Flexible(child: child),
-            Icon(
-              Symbols.keyboard_arrow_down_rounded,
-              size: _chevronSize,
-              color: context.colors.inkSecondary,
-            ),
-          ],
+      customSemanticsActions: onLongPress == null || longPressLabel == null
+          ? null
+          : {CustomSemanticsAction(label: longPressLabel): onLongPress},
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        onLongPress: onLongPress,
+        borderRadius: BorderRadius.circular(AppRadius.small),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: kMinInteractiveDimension,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: _textGap,
+            children: [
+              Flexible(child: child),
+              Icon(
+                Symbols.keyboard_arrow_down_rounded,
+                size: _chevronSize,
+                color: context.colors.inkSecondary,
+              ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

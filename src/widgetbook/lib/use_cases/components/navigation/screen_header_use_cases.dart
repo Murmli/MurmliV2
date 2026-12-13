@@ -56,6 +56,8 @@ Widget tappableTitleScreenHeader(BuildContext context) => Align(
     subtitleIcon: Symbols.people_rounded,
     onTitleTap: () {},
     titleTapHint: context.t.shoppingList.lists.switchHint,
+    onTitleLongPress: () {},
+    titleLongPressLabel: context.t.shoppingList.menu.rename,
     trailing: RoundIconButton(
       icon: Symbols.settings_rounded,
       tooltip: context.t.home.settingsTooltip,

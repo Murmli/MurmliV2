@@ -13,8 +13,10 @@ import '../../../home/widgets/home_header.dart';
 import '../../models/screen/shopping_list_screen_state.dart';
 import '../../providers/screen/shopping_list_screen_state_provider.dart';
 import '../../views/lists/shopping_list_name.dart';
+import '../dialogs/shopping_list_dialogs.dart';
 import '../sheets/open_shopping_list_menu.dart';
 import '../sheets/open_shopping_list_switcher.dart';
+import '../sheets/shopping_list_overlays.dart';
 
 class ShoppingListHeader extends ConsumerWidget {
   const ShoppingListHeader({super.key});
@@ -45,6 +47,20 @@ class ShoppingListHeader extends ConsumerWidget {
               : null,
           titleTapHint: canOpenSwitcher
               ? translations.shoppingList.lists.switchHint
+              : null,
+          onTitleLongPress: state is ShoppingListScreenOpened
+              ? () => unawaited(
+                  openRenameShoppingListDialog(
+                    context,
+                    ref,
+                    listId: state.listId,
+                    currentName: state.name,
+                    routeSettings: shoppingListOverlaySettings,
+                  ),
+                )
+              : null,
+          titleLongPressLabel: state is ShoppingListScreenOpened
+              ? translations.shoppingList.menu.rename
               : null,
           trailing: RoundIconButton(
             icon: Symbols.more_horiz_rounded,

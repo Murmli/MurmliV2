@@ -145,6 +145,44 @@ void main() {
       expect(find.text(shoppingList.offline), findsNothing);
     });
 
+    testWidgets(
+      'long pressing the name of an opened list opens the rename dialog with the name',
+      (tester) async {
+        await openShoppingListTabWithItems(
+          tester,
+          openNames: ['Joghurt'],
+          checkedNames: [],
+        );
+
+        await tester.longPress(_listName());
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(shoppingList.lists.renameDialog.title),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(Dialog),
+            matching: find.widgetWithText(TextField, 'Wocheneinkauf'),
+          ),
+          findsOneWidget,
+        );
+        expect(find.byType(ShoppingListSwitcherView), findsNothing);
+      },
+    );
+
+    testWidgets('long pressing the title without a list opens nothing', (
+      tester,
+    ) async {
+      await openShoppingListTab(tester);
+
+      await tester.longPress(inHeader(find.text(tabTitle)));
+      await tester.pumpAndSettle();
+
+      expect(find.text(shoppingList.lists.renameDialog.title), findsNothing);
+    });
+
     testWidgets('without a list it shows no offline hint while offline', (
       tester,
     ) async {
