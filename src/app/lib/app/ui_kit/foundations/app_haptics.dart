@@ -1,8 +1,8 @@
 import 'package:flutter/services.dart';
 
 abstract final class AppHaptics {
-  /// Mirrors the vibration setting of the device; only `HapticsEnabled` of
-  /// the app sets it, because the kit cannot read the setting itself.
+  /// Mirrors the app's switch "Vibration"; only `HapticsEnabled` sets it,
+  /// because the kit cannot read preferences.
   static bool enabled = true;
 
   static Future<void> selection() => _play(HapticFeedback.selectionClick);

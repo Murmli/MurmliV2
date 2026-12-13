@@ -7,8 +7,8 @@ const _darkTintShare = 0.6;
 
 enum CardSliverVariant { elevated, tinted }
 
-/// Where the rows start inside the card. [flush] suits rows that place a tap
-/// target of their own against the card's start edge.
+/// [flush] suits rows that place a tap target of their own against the card's
+/// start edge.
 enum CardSliverStartInset {
   standard(6),
   flush(0);
