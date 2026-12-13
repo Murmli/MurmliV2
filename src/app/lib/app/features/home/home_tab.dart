@@ -32,4 +32,12 @@ enum HomeTab {
     HomeTab.shoppingList => translations.home.tabs.shoppingList.title,
     HomeTab.calories => translations.home.tabs.calories.title,
   };
+
+  String? teaser(Translations translations) => switch (this) {
+    HomeTab.recipes => translations.home.tabs.recipes.teaser,
+    HomeTab.planner => translations.home.tabs.planner.teaser,
+    HomeTab.chat => translations.home.tabs.chat.teaser,
+    HomeTab.shoppingList => null,
+    HomeTab.calories => translations.home.tabs.calories.teaser,
+  };
 }

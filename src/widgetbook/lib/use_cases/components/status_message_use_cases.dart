@@ -11,14 +11,15 @@ Widget defaultStatusMessage(BuildContext context) => StatusMessage(
   icon: context.knobs.object.dropdown<IconData>(
     label: 'Icon',
     options: iconChoices.values.toList(),
-    initialOption: Symbols.shopping_cart_rounded,
+    initialOption: Symbols.local_fire_department_rounded,
     labelBuilder: iconChoiceLabel,
   ),
   title: context.knobs.string(
     label: 'Title',
-    initialValue: context.t.home.tabs.shoppingList.title,
+    initialValue: context.t.home.tabs.calories.title,
   ),
-  hint: context.t.home.comingSoon,
+  hint: context.t.home.tabs.calories.teaser,
+  badgeLabel: context.t.home.comingSoon,
 );
 
 @widgetbook.UseCase(

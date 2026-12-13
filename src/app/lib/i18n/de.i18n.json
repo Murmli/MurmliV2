@@ -25,7 +25,7 @@
         "subtitle": "Zutaten landen auf der Liste"
       }
     },
-    "startTokens": "50 Start-Tokens geschenkt",
+    "startTokens": "50 Tokens für Murmli geschenkt",
     "continueWithApple": "Mit Apple fortfahren",
     "continueWithGoogle": "Weiter mit Google",
     "emailSignIn": {
@@ -43,15 +43,18 @@
     "tabs": {
       "recipes": {
         "label": "Rezepte",
-        "title": "Rezepte"
+        "title": "Rezepte",
+        "teaser": "Deine Rezepte an einem Ort, die Zutaten landen auf der Liste."
       },
       "planner": {
         "label": "Planer",
-        "title": "Wochenplan"
+        "title": "Wochenplan",
+        "teaser": "Plane deine Woche, die Zutaten landen auf der Liste."
       },
       "chat": {
         "label": "Chat",
-        "title": "Murmli"
+        "title": "Murmli",
+        "teaser": "Sag Murmli per Text, Sprache oder Foto, was du brauchst."
       },
       "shoppingList": {
         "label": "Liste",
@@ -59,7 +62,8 @@
       },
       "calories": {
         "label": "Kalorien",
-        "title": "Kalorien"
+        "title": "Kalorien",
+        "teaser": "Behalte deine Kalorien im Blick, mit Barcode-Scan ohne Tokens."
       }
     }
   },
@@ -153,18 +157,27 @@
     },
     "entry": {
       "hint": "Artikel hinzufügen",
+      "examples": [
+        "z. B. 2 l Milch",
+        "z. B. 500 g Hackfleisch",
+        "z. B. 6 Eier",
+        "z. B. 1 Bund Petersilie",
+        "z. B. 2 Pck. Butter",
+        "z. B. 1 kg Kartoffeln"
+      ],
       "label": "Neuer Artikel",
       "send": "Senden",
       "attach": "Foto oder Sprachnotiz anhängen",
       "processing": "„$text“ wird verarbeitet"
     },
     "empty": {
-      "title": "Keine offenen Artikel",
+      "title": "Noch nichts auf der Liste",
       "hint": "Trag oben ein, was du brauchst, zum Beispiel „2 Liter Milch“."
     },
     "allChecked": {
       "title": "Alles erledigt",
-      "hint": "Du hast alle Artikel abgehakt."
+      "hint": "Du hast alle Artikel abgehakt.",
+      "removeChecked": "Abgehakte entfernen"
     },
     "loading": {
       "title": "Deine Liste wird geladen …",

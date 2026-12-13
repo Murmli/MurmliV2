@@ -25,7 +25,7 @@
         "subtitle": "Ingredients go straight to your list"
       }
     },
-    "startTokens": "50 starter tokens on us",
+    "startTokens": "50 Murmli tokens as a gift",
     "continueWithApple": "Continue with Apple",
     "continueWithGoogle": "Continue with Google",
     "emailSignIn": {
@@ -43,15 +43,18 @@
     "tabs": {
       "recipes": {
         "label": "Recipes",
-        "title": "Recipes"
+        "title": "Recipes",
+        "teaser": "Your recipes in one place, with the ingredients going straight to your list."
       },
       "planner": {
         "label": "Planner",
-        "title": "Meal plan"
+        "title": "Meal plan",
+        "teaser": "Plan your week and the ingredients go straight to your list."
       },
       "chat": {
         "label": "Chat",
-        "title": "Murmli"
+        "title": "Murmli",
+        "teaser": "Tell Murmli what you need by text, voice or photo."
       },
       "shoppingList": {
         "label": "List",
@@ -59,7 +62,8 @@
       },
       "calories": {
         "label": "Calories",
-        "title": "Calories"
+        "title": "Calories",
+        "teaser": "Keep your calories at a glance, with barcode scanning without tokens."
       }
     }
   },
@@ -153,18 +157,27 @@
     },
     "entry": {
       "hint": "Add item",
+      "examples": [
+        "e.g. 2 l milk",
+        "e.g. 500 g minced meat",
+        "e.g. 6 eggs",
+        "e.g. 1 bunch of parsley",
+        "e.g. 2 packs of butter",
+        "e.g. 1 kg potatoes"
+      ],
       "label": "New item",
       "send": "Send",
       "attach": "Attach photo or voice note",
       "processing": "Processing “$text”"
     },
     "empty": {
-      "title": "No open items",
+      "title": "Nothing on the list yet",
       "hint": "Type what you need above, for example “2 liters of milk”."
     },
     "allChecked": {
       "title": "All done",
-      "hint": "You have checked off every item."
+      "hint": "You have checked off every item.",
+      "removeChecked": "Remove checked items"
     },
     "loading": {
       "title": "Your list is loading …",

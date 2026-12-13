@@ -38,6 +38,38 @@ void main() {
       expect(find.byTooltip(home.settingsTooltip), findsOneWidget);
     });
 
+    testWidgets(
+      'every tab that is not built yet describes itself in one sentence and is marked as coming soon',
+      (tester) async {
+        await pumpApp(tester, signedInAccount: const Account(id: 'account'));
+
+        for (final (label, teaser) in [
+          (translations.recipes.label, translations.recipes.teaser),
+          (translations.planner.label, translations.planner.teaser),
+          (translations.chat.label, translations.chat.teaser),
+          (translations.calories.label, translations.calories.teaser),
+        ]) {
+          await tester.tap(find.text(label));
+          await tester.pumpAndSettle();
+
+          final placeholder = find.byType(TabPlaceholder);
+          expect(
+            find.descendant(of: placeholder, matching: find.text(teaser)),
+            findsOneWidget,
+            reason: label,
+          );
+          expect(
+            find.descendant(
+              of: placeholder,
+              matching: find.text(home.comingSoon),
+            ),
+            findsOneWidget,
+            reason: label,
+          );
+        }
+      },
+    );
+
     testWidgets('the shopping list tab shows the list below the header', (
       tester,
     ) async {
