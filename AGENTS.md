@@ -282,7 +282,7 @@ Vor der ersten Änderung in einem Bereich dessen Datei vollständig lesen, auch 
 | `src/website` | [src/website/AGENTS.md](src/website/AGENTS.md) |
 | `.github`, Issues, Pull Requests | Skill `github-conventions` ([SKILL.md](.claude/skills/github-conventions/SKILL.md)) |
 
-- Neue Regeln eines Bereichs in dessen Datei, nie hierher. Diese Datei bleibt unter 20.000 Bytes: Codex begrenzt sie und die Bereichsdatei zusammen auf `project_doc_max_bytes` (`.codex/config.toml`) und schneidet den Rest still ab.
+- Neue Regeln eines Bereichs in dessen Datei, nie hierher. Diese Datei bleibt unter 20.000 Bytes: Jede Session lädt sie vollständig, Bereichsregeln dagegen erst bei Arbeit im Bereich.
 
 ## Immer verboten
 
