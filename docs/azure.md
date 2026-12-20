@@ -15,7 +15,7 @@ Betriebsdoku (Einrichtung, Deploy-Ablauf): [BackOffice, docs/03_Betrieb/Deployme
 `better-auth-secret` und `auth-service-key` (Bedeutung: [authentication.md](authentication.md#konfiguration)) sind AppHost-Parameter mit `secret: true`, in Azure je ein Container-App-Secret.
 
 - Dev: GitHub-Secrets `BETTER_AUTH_SECRET` und `AUTH_SERVICE_KEY` im Environment `development`, `ci.yml` reicht sie ausdrücklich an `deploy-backend.yml`. Ein fehlendes Secret käme als leerer String an, den Aspire akzeptiert, deshalb bricht `deploy-backend.yml` vorher ab.
-- Lokal und in Tests: [AGENTS.md](../AGENTS.md#aspire-und-azure).
+- Lokal und in Tests: [AGENTS.md](../src/backend/AGENTS.md#aspire-und-azure).
 
 ## Custom Domain
 

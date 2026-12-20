@@ -1,0 +1,2 @@
+# Root and area AGENTS.md together exceed the default of 32 KiB, Codex silently cuts the rest
+project_doc_max_bytes = 98304

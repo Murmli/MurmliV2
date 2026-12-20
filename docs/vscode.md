@@ -4,13 +4,13 @@
 
 ## Launch-Konfigurationen
 
-- `Backend (Aspire)` startet den AppHost über die Aspire-Extension, die dafür die Aspire CLI auf dem PATH braucht. Voraussetzungen wie bei `aspire run`: Docker, Node aus `src/auth/.nvmrc` und die User Secrets des AppHost ([AGENTS.md](../AGENTS.md#aspire-und-azure)).
+- `Backend (Aspire)` startet den AppHost über die Aspire-Extension, die dafür die Aspire CLI auf dem PATH braucht. Voraussetzungen wie bei `aspire run`: Docker, Node aus `src/auth/.nvmrc` und die User Secrets des AppHost ([AGENTS.md](../src/backend/AGENTS.md#aspire-und-azure)).
 - `App (local)` und `App (development)` starten die App mit dem jeweiligen Flavor (`--flavor`), `local` braucht das laufende Backend ([app.md](app.md)).
 - `Backend + App (local)` startet beides, `stopAll` beendet beim Stoppen einer Konfiguration auch die andere.
 
 ## Tasks
 
-`tasks.json` enthält die lokalen Checks aus [AGENTS.md](../AGENTS.md#ci) als Tasks (`App: …`, `Backend: …`, `Auth: …`, `Website: …`), ohne `pub get`, `npm ci` und `dotnet restore`. `App: test` und `Backend: test` liegen in der Gruppe `test` („Tasks: Run Test Task“).
+`tasks.json` enthält die lokalen Checks aus den [Bereichsregeln](../AGENTS.md#bereichsregeln) als Tasks (`App: …`, `Backend: …`, `Auth: …`, `Website: …`), ohne `pub get`, `npm ci` und `dotnet restore`. `App: test` und `Backend: test` liegen in der Gruppe `test` („Tasks: Run Test Task“).
 
 Das Widgetbook hat die Tasks `Widgetbook: build_runner`, `Widgetbook: lockfile check`, `Widgetbook: format check`, `Widgetbook: analyze`, `Widgetbook: test` und `Widgetbook: build web`, alle in `src/widgetbook` und ebenfalls ohne `pub get`. `Widgetbook: test` liegt in der Gruppe `test`, `Widgetbook: build_runner` führt vorher `App: build_runner` aus, weil das Widgetbook die generierten Dateien der App braucht.
 
@@ -29,4 +29,4 @@ Das Widgetbook hat die Tasks `Widgetbook: build_runner`, `Widgetbook: lockfile c
 
 | Entscheidung | Grund |
 | --- | --- |
-| `App: build_runner` als `preLaunchTask` der App | Generierte Dateien werden nicht committet ([AGENTS.md](../AGENTS.md#ci)), ohne sie startet die App nach einem frischen Checkout nicht. Kostet bei jedem Start einige Sekunden. |
+| `App: build_runner` als `preLaunchTask` der App | Generierte Dateien werden nicht committet ([AGENTS.md](../src/app/AGENTS.md#lokale-checks)), ohne sie startet die App nach einem frischen Checkout nicht. Kostet bei jedem Start einige Sekunden. |

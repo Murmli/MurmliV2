@@ -25,7 +25,7 @@
 - [`src/website`](src/website): statische Astro-Website mit Einladungsseite ([docs/website.md](docs/website.md))
 - [`src/sync-cases`](src/sync-cases): JSON-Fälle und Kataloge des Sync-Vertrags für die Tests von Backend und App ([docs/sync.md](docs/sync.md))
 
-Hintergrund und Entscheidungen stehen unter [docs/](docs), die Konventionen des Projekts in [AGENTS.md](AGENTS.md).
+Hintergrund und Entscheidungen stehen unter [docs/](docs), die Konventionen des Projekts in [AGENTS.md](AGENTS.md) und den dort verlinkten Bereichsregeln.
 
 ## Mitwirkende
 

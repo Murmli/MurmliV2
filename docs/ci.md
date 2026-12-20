@@ -2,7 +2,7 @@
 
 Auslieferung von `main`: `deploy-backend.yml` ([azure.md](azure.md)), parallel `deliver-app.yml` nach TestFlight ([apple.md](apple.md#upload-nach-testflight)) und Google Play ([google-play.md](google-play.md#upload-nach-google-play)) sowie `deploy-widgetbook.yml` auf GitHub Pages ([Widgetbook](#widgetbook)).
 
-Lokale Checks (Befehle in [AGENTS.md](../AGENTS.md#ci)):
+Lokale Checks (Befehle unter „Lokale Checks“ der [Bereichsregeln](../AGENTS.md#bereichsregeln)):
 
 - `dotnet test` braucht Docker, Node aus `src/auth/.nvmrc` (die AppHost-Tests starten `auth`, Aspire führt davor `npm install` in `src/auth` aus) und beim ersten Build Netzwerk für `dnx aspire.cli` (sonst ASPIRE009). Die AppHost-Tests bauen außerdem das Image der Website aus `src/website/Dockerfile` (Docker-Build mit `npm ci`, braucht beim ersten Lauf Netzwerk).
 - `dotnet restore` meldet neue Advisories nur mit `--force`.
