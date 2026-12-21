@@ -161,7 +161,7 @@ Hintergrund und Entscheidungen: [docs/sync.md](../../docs/sync.md)
 - `ownershipOffered` in `members` ist nur für Besitzer und Empfänger `true` (`SyncChangeReader`), alle übrigen Mitglieder sehen an jedem Eintrag `false`. Ein offenes Angebot des Besitzes belegt beim Besitzer einen Platz der Grenze fremder Bereiche, gezählt wie beim Beitritt unter der Sperre seines persönlichen Bereichs ([docs/sync.md](../../docs/sync.md#besitzwechsel)).
 - Gespeicherte Gründe, Ursachen, Arten und Rollen als Text lesen, nie mit `Get`.
 - Die drei Fehler der Gegenprobe ([docs/sync.md](../../docs/sync.md#gegenprobe)) nur lokal einbauen, nie committen.
-- Regeln zur Schreibberechtigung ([Murmli/BackOffice#17](https://github.com/Murmli/BackOffice/issues/17)) und Messwerte (Lasttests, Simulation, Kapazität, [Murmli/BackOffice#18](https://github.com/Murmli/BackOffice/issues/18)) gehören ins BackOffice, nie in dieses Repo, auch nicht in Kommentare, Tests oder committete Testausgaben; die Lasttests geben Messwerte nur auf der Konsole aus und prüfen keine Schwellen ([docs/sync.md](../../docs/sync.md#lasttests)).
+- Die Lasttests geben Messwerte nur auf der Konsole aus und prüfen keine Schwellen; Messwerte gehören ins BackOffice (Regel in der Root-`AGENTS.md`, „Immer verboten“, [docs/sync.md](../../docs/sync.md#lasttests)).
 
 ## Abo und Credits
 

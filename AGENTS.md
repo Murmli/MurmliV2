@@ -262,6 +262,10 @@ Regeln für CLAUDE.md und weitere Agent-Instruktionsdateien im Repo.
 <!-- TODO: Eigene Konventionen ergänzen (projektspezifischer Stil, Review-Regeln, ...) -->
 <!-- claudete:general-conventions:end -->
 
+## Murmli
+
+Murmli ist eine App für iOS und Android, die Rezepte, Wochenplan, Einkaufsliste und Kalorienzähler mit einem Assistenten verbindet; dieses Repo ist öffentlich. Hintergrund und Entscheidungen je Thema stehen in `docs/*.md`, Planung, Konzeption und vertrauliche Entscheidungen im privaten Repo `Murmli/BackOffice`.
+
 ## Branch-Schutz
 
 Geht persönlichen Agent-Regeln vor, die neue Branches oder Pushes untersagen:
@@ -289,6 +293,7 @@ Vor der ersten Änderung in einem Bereich dessen Datei vollständig lesen, auch 
 
 Gilt in jedem Bereich, Einzelheiten in den Bereichsregeln:
 
+- Abo und Credits in diesem Repo (Code, Kommentare, Tests, committete Testausgaben, Doku, Issues, Pull Requests) nur als Technik und Begriffe: Abo über App Store und Google Play mit RevenueCat, Credits als Kontostand, Startguthaben, Kontingent je Abo-Periode, Abbuchung, Rückbuchung, Korrektur, Verfall, Ablehnen ohne Deckung samt Nachholen, Abo-Teilung, Webhooks, Abfragen, Kontostatus, Auskunft und Endpunkte; Kennungen der Gründe im Kontostatus ja, ihre Bedeutung als Regel nie. Regeln (wer wann schreiben, teilen, einen Besitz übernehmen oder den Chat nutzen darf, was bei Ende oder Erstattung eines Abos passiert), alle Mengen und Werte, Kosten und Kalkulation, Messwerte und Kapazität, Tarife von RevenueCat und Gründe einer Anbieterwahl bleiben im privaten `Murmli/BackOffice`, hier steht nur ein Verweis (etwa [Murmli/BackOffice#17](https://github.com/Murmli/BackOffice/issues/17) für die Schreibberechtigung, [Murmli/BackOffice#18](https://github.com/Murmli/BackOffice/issues/18) für Messwerte, [Murmli/BackOffice#23](https://github.com/Murmli/BackOffice/issues/23) für Mengen, Preise und Regeln zu Abo und Credits).
 - Nie deployen, in Azure provisionieren oder Läufe auf `main` neu starten (`aspire deploy`, `aspire destroy`, `gh workflow run deploy-backend.yml`), das macht nur ein Mensch.
 - `bundle exec fastlane`, `dart run sentry_dart_plugin` und sentry-cli nie lokal ausführen.
 - Secrets, Schlüssel, Subscription-ID und andere Azure-IDs nie ins Repo.
