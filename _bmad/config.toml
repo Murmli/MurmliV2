@@ -1,0 +1,9 @@
+[core]
+project_name = "MurmliV2"
+output_folder = "{project-root}/_bmad-output"
+
+[modules.core-tools]
+design_system = "src/app/lib/app/ui_kit/foundations"
+
+[modules.method]
+repo_topology = "monorepo"
