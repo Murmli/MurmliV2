@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Murmli.Backend.Api.Tests.Infrastructure;
@@ -201,6 +202,79 @@ public class SyncSimulationEnvironmentTests(PostgresFixture postgres) : IClassFi
         Assert.Equal(expectedStatus, response.StatusCode);
         Assert.Empty(await response.Content.ReadAsStringAsync(cancellationToken));
     }
+
+    [Fact]
+    public async Task AiProvider_TwoArticles_ReachDeviceOfOtherInstanceOnceRefinementRuns()
+    {
+        var (phone, listId, _) = await ItemRefinementSteps.CreateRawItemAsync(environment.Apis[0]);
+        var tablet = phone.OtherDevice(environment.Apis[1]);
+        var itemsBefore = GetItems(await tablet.SyncShoppingAsync(), listId);
+
+        await PostControlAsync(
+            "/ai-provider",
+            """
+            {"outcome":"articles","articles":[
+                {"name":"Bananen","quantity":3,"unit":"piece","category":"fruits"},
+                {"name":"Brot","quantity":null,"unit":null,"category":"bakery"}
+            ]}
+            """
+        );
+        await PostControlAsync("/item-refinement");
+        var itemsAfter = GetItems(await tablet.SyncShoppingAsync(), listId);
+
+        Assert.Equal([(ItemRefinementSteps.RawText, true)], itemsBefore);
+        Assert.Equal([("Bananen", false), ("Brot", false)], itemsAfter);
+    }
+
+    [Theory]
+    [InlineData("""{"outcome":"articles","articles":[{"name":"Bananen","quantity":null,"unit":null,"category":"fruits"}]}""", "Bananen")]
+    [InlineData("""{"outcome":"unusable"}""", ItemRefinementSteps.RawText)]
+    public async Task AiProvider_OutageEnds_NextRetryUsesNewOutcome(string outcomeAfterOutage, string expectedName)
+    {
+        var (phone, listId, _) = await ItemRefinementSteps.CreateRawItemAsync(environment.Apis[0]);
+        await PostControlAsync("/ai-provider", """{"outcome":"outage"}""");
+        await PostControlAsync("/item-refinement");
+        var itemsDuringOutage = GetItems(await phone.OtherDevice().SyncShoppingAsync(), listId);
+
+        await PostControlAsync("/ai-provider", outcomeAfterOutage);
+        await PostControlAsync("/clock", """{"advanceMilliseconds":30000}""", HttpStatusCode.OK);
+        await PostControlAsync("/item-refinement");
+        var itemsAfterOutage = GetItems(await phone.OtherDevice().SyncShoppingAsync(), listId);
+
+        Assert.Equal([(ItemRefinementSteps.RawText, true)], itemsDuringOutage);
+        Assert.Equal([(expectedName, false)], itemsAfterOutage);
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{"outcome":"other"}""")]
+    [InlineData("""{"outcome":"articles"}""")]
+    [InlineData("""{"outcome":"articles","articles":[]}""")]
+    [InlineData("""{"outcome":"articles","articles":"Brot"}""")]
+    [InlineData("""{"outcome":"unusable","articles":[{}]}""")]
+    [InlineData("""{"outcome":"outage","articles":[{}]}""")]
+    public Task AiProvider_InvalidBody_ReturnsBadRequest(string body) => PostControlAsync("/ai-provider", body, HttpStatusCode.BadRequest);
+
+    private async Task PostControlAsync(string path, string? body = null, HttpStatusCode expectedStatus = HttpStatusCode.NoContent)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var content = body is null ? null : new StringContent(body, Encoding.UTF8, "application/json");
+        using var response = await environment.Control.HttpClient.PostAsync(path, content, cancellationToken);
+        Assert.Equal(expectedStatus, response.StatusCode);
+        if (expectedStatus != HttpStatusCode.OK)
+        {
+            Assert.Empty(await response.Content.ReadAsStringAsync(cancellationToken));
+        }
+    }
+
+    private static List<(string? Name, bool AiPending)> GetItems(SyncResponse response, Guid listId) =>
+        [
+            .. Assert
+                .Single(response.Scopes, block => block.ScopeId == listId)
+                .Records.Where(record => record.DataType == SyncTestDevice.ShoppingListItemDataType)
+                .Select(record => (Name: record.Fields.GetProperty("name").GetString(), record.Fields.GetProperty("aiPending").GetBoolean()))
+                .OrderBy(item => item.Name, StringComparer.Ordinal),
+        ];
 
     private static JsonObject CreateNoteWriteRequest(SyncTestDevice device, Guid noteId) =>
         CreateServerWriteRequest(device, device.PersonalScopeId, TestNoteType.DataTypeName, noteId, SyncTestCommands.TitleFields("server"));
