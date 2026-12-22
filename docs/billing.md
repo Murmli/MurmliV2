@@ -74,13 +74,14 @@ Den Kontostand eines Kontos in Credits führt nur `CreditLedger` (`Credits/Credi
 | --- | --- |
 | `billing.balances` | eine Zeile je Konto, nur mit seiner Id: der Sperrpunkt des Kontostands |
 | `billing.lots` | Chargen: je Gutschrift Art (`kind`), Menge (`amount`), Rest (`remaining`), Verfallsdatum oder keines (`expires_at`) und, sobald ihr Verfall festgehalten ist, dessen Zeitpunkt (`expired_at`) |
-| `billing.bookings` | Buchungen: Vorgang (`operation_id`), Art (`kind`), beim Verfall der Anlass (`cause`), Änderung des Kontostands mit Vorzeichen (`amount`) und Zeitpunkt (`booked_at`) |
+| `billing.bookings` | Buchungen: Vorgang (`operation_id`), Art (`kind`), beim Verfall der Anlass (`cause`), bei Abbuchung und Rückbuchung die Art der Aktion (`action_kind`), Änderung des Kontostands mit Vorzeichen (`amount`) und Zeitpunkt (`booked_at`) |
 | `billing.booking_lots` | je Buchung und Charge die Änderung ihres Rests mit Vorzeichen (`amount`) |
 
 - Der Kontostand ist die Summe der Reste aller Chargen, die zum Zeitpunkt des `TimeProvider` nicht verfallen sind. Ein Rest unter 0 zählt mit. Gespeichert ist der Kontostand nirgends.
 - Er ändert sich nur durch Buchungen. Buchungen und ihre Zeilen ändert der Code nie, sie verschwinden nur mit dem Konto. Jede Änderung eines Rests hat genau eine Zeile in `billing.booking_lots`: Die Summe je Charge ergibt ihren Rest, die Summe je Buchung ihren Betrag. Die Tests prüfen das bei jedem Lesen über `CreditQueries`.
-- Arten einer Buchung (`CreditBookingKind`): `startingCredits` (Startguthaben), `quota` (Kontingent), `debit` (Abbuchung) und `expiry` (Verfall). Anlässe eines Verfalls (`CreditExpiryCause`): `date` (Verfallsdatum), `subscription` (Wechsel des Abo-Stands) und `storeRefund` (Erstattung durch den Store). `Refund` meint im Code immer die Erstattung durch den Store, die Rückbuchung eines Auftrags heißt `Reversal` (noch nicht gebaut, der Zusatz entfällt mit [#277](https://github.com/Murmli/MurmliV2/issues/277)).
-- Produktive Aufrufer von `GrantAsync`, `DebitAsync` und `ExpireAsync` fehlen noch, sie kommen mit [#277](https://github.com/Murmli/MurmliV2/issues/277), [#281](https://github.com/Murmli/MurmliV2/issues/281) und [#282](https://github.com/Murmli/MurmliV2/issues/282). Der Punkt entfällt, sobald alle drei gebaut sind.
+- Arten einer Buchung (`CreditBookingKind`): `startingCredits` (Startguthaben), `quota` (Kontingent), `debit` (Abbuchung), `reversal` (Rückbuchung) und `expiry` (Verfall). Anlässe eines Verfalls (`CreditExpiryCause`): `date` (Verfallsdatum), `subscription` (Wechsel des Abo-Stands) und `storeRefund` (Erstattung durch den Store). `Refund` meint im Code immer die Erstattung durch den Store, die Rückbuchung eines Auftrags heißt `Reversal`.
+- Arten einer Aktion, die Credits kostet (`CreditActionKind`): `refineShoppingListItem` (Bereinigen eines rohen Eintrags der Einkaufsliste, [ai.md](ai.md#bereinigen)).
+- Produktive Aufrufer von `GrantAsync`, `DebitAsync`, `ReverseAsync` und `ExpireAsync` fehlen noch, sie kommen mit [#277](https://github.com/Murmli/MurmliV2/issues/277), [#281](https://github.com/Murmli/MurmliV2/issues/281) und [#282](https://github.com/Murmli/MurmliV2/issues/282). Der Punkt entfällt, sobald alle drei gebaut sind.
 
 ### Buchen
 
@@ -89,14 +90,26 @@ Den Kontostand eines Kontos in Credits führt nur `CreditLedger` (`Credits/Credi
 | `AddStartingCredits` | hängt das [Startguthaben](#startguthaben) eines neuen Kontos an den Context, ohne zu speichern | – |
 | `GetBalanceAsync` | liefert den Kontostand und hält dabei [fällige Chargen](#verfall) fest | Zahl, 0 für ein Konto ohne Chargen und für ein unbekanntes Konto |
 | `GrantAsync` | Gutschrift: legt eine neue Charge mit der vollen Menge an | `Booked`, `AlreadyBooked`, `AccountGone` |
-| `DebitAsync` | Abbuchung der vollen Menge, nur bei einem Kontostand über 0 | `Booked`, `AlreadyBooked`, `NotCovered` |
+| `DebitAsync` | Abbuchung der vollen Menge für einen [Auftrag](#aufträge), nur bei einem Kontostand über 0 und nur zusammen mit seinem Start | `Booked`, `AlreadyBooked`, `NotCovered`, `NotStarted` |
+| `ReverseAsync` | Rückbuchung der Abbuchung eines Auftrags in ihre Chargen | `Booked`, `AlreadyBooked`, `AccountGone` |
 | `ExpireAsync` | Verfall mit Anlass: alle Chargen oder nur die des Startguthabens | `Booked`, `AlreadyBooked`, `AccountGone` |
 
 - Reihenfolge der Chargen: Eine Abbuchung nimmt nur aus Chargen mit einem Rest über 0, zuerst aus der mit dem frühesten Verfallsdatum, zuletzt aus denen ohne, bei Gleichstand aus der älteren, dann nach Id.
 - Rest unter 0: Nimmt eine Abbuchung mehr, als alle Chargen haben, liegt der überzogene Teil an der Charge, aus der sie zuletzt nimmt. Deren Rest bleibt unter 0, bis sie verfällt: Eine Gutschrift verrechnet nie mit ihr, weitere Abbuchungen überspringen sie. Der Kontostand kann deshalb trotz einer Charge mit einem Rest über 0 bei 0 oder darunter liegen, dann ist eine Abbuchung nicht gedeckt.
-- Jeder Vorgang wirkt je Konto genau einmal. Seine ID (`operation_id`, höchstens 200 Zeichen) wählt der Aufrufer und nimmt bei einer Wiederholung dieselbe. Ist sie schon gebucht, liefert die Einheit `AlreadyBooked` ohne jede Wirkung, auch bei anderer Menge. Aufrufer behandeln `AlreadyBooked` wie `Booked`: Es kann auch der eigene Aufruf sein, den die Execution Strategy nach einem unklaren Commit wiederholt hat. `NotCovered` merkt sich den Vorgang nicht, derselbe Vorgang kann später gebucht werden.
-- Ein Konto von vor dem Kontostand hat keine Zeile in `billing.balances`. Sein Kontostand ist 0, `DebitAsync` liefert `NotCovered`, ohne nach Chargen zu suchen, `GrantAsync` und `ExpireAsync` legen die Zeile an. Gibt es das Konto nicht mehr, melden beide `AccountGone`, `DebitAsync` `NotCovered`.
+- Jeder Vorgang wirkt je Konto genau einmal. Seine ID (`operation_id`, höchstens 200 Zeichen) wählt der Aufrufer und nimmt bei einer Wiederholung dieselbe. Ist sie schon gebucht, liefert die Einheit `AlreadyBooked` ohne jede Wirkung, auch bei anderer Menge. Aufrufer behandeln `AlreadyBooked` wie `Booked`: Es kann auch der eigene Aufruf sein, den die Execution Strategy nach einem unklaren Commit wiederholt hat. `NotCovered` und `NotStarted` merken sich den Vorgang nicht, derselbe Vorgang kann später gebucht werden. Vergeben sind `starting-credits`, `expiry:<Id der Charge>`, `reversal:<Id des Auftrags>`, `expiry:<Id der Charge>:<Id des Auftrags>` und die Id jedes Auftrags.
+- Ein Konto von vor dem Kontostand hat keine Zeile in `billing.balances`. Sein Kontostand ist 0, `DebitAsync` liefert `NotCovered`, ohne nach Chargen zu suchen, `GrantAsync` und `ExpireAsync` legen die Zeile an. Gibt es das Konto nicht mehr, melden beide `AccountGone`, `DebitAsync` `NotCovered`. `ReverseAsync` meldet `AccountGone`, wenn es die Abbuchung nicht (mehr) gibt.
 - Mengen müssen über 0 liegen, sonst wirft der Aufruf eine `ArgumentOutOfRangeException` ohne den Wert.
+
+### Aufträge
+
+Ein Auftrag ist eine einzelne Ausführung einer Aktion, die Credits kostet. Bezahlt wird er vorab, scheitert er, bekommt das Konto seine Credits zurück.
+
+- Seine Id wählt der Aufrufer, für jeden Start eine neue. Sie ist zugleich die Id der Abbuchung (`billing.bookings.id`) und deren Vorgang.
+- Den Start übergibt der Aufrufer an `DebitAsync`. Er läuft in der Transaktion der Abbuchung, nach der Prüfung der Deckung und vor der Buchung: Auftrag und Abbuchung entstehen zusammen oder gar nicht. Antwortet der Start mit `false`, bucht `DebitAsync` nichts und liefert `NotStarted`.
+- Der Start führt nur Anweisungen auf demselben `MurmliDbContext` aus: kein `SaveChanges`, keine Sperre eines Bereichs, nichts außerhalb der Datenbank. Wiederholt die Execution Strategy die Einheit, läuft er erneut.
+- `ReverseAsync` braucht nur die Id des Auftrags. Konto, Menge und Art der Aktion kommen aus der Abbuchung.
+- Die Rückbuchung ist eine Buchung mit dem Vorgang `reversal:<Id des Auftrags>`, dem umgekehrten Betrag und je Zeile der Abbuchung einer Zeile für dieselbe Charge mit umgekehrtem Vorzeichen, auch für den überzogenen Teil. So steht für jede Charge fest, was Aufträge aus ihr verbraucht haben.
+- Ist eine dieser Chargen inzwischen verfallen, verfällt der zurückgebuchte Teil in derselben Einheit erneut: mit einer eigenen Buchung `expiry:<Id der Charge>:<Id des Auftrags>`, dem Anlass ihres ersten Verfalls und dem Zeitpunkt der Rückbuchung. Der Kontostand ändert sich dadurch nicht, und `expired_at` der Charge behält seinen ersten Wert.
 
 ### Startguthaben
 
@@ -126,7 +139,7 @@ Den Kontostand eines Kontos in Credits führt nur `CreditLedger` (`Credits/Credi
 
 ### Logs und Metriken
 
-Kontostand, Mengen, Art und Anlass einer Buchung stehen in keinem Log, keinem Span-Attribut und keiner Meldung einer Exception. Buchungen zählt nur eine Metrik nach ihrer Art ([telemetry.md](telemetry.md#abo-und-credits)).
+Kontostand, Mengen, Art, Anlass und Art der Aktion einer Buchung stehen in keinem Log, keinem Span-Attribut und keiner Meldung einer Exception. Abfragen vergleichen sie nie mit einem festen Wert (`Cause != null` statt `Kind == CreditBookingKind.Expiry`), sonst stünde er im Text der Anweisung. Buchungen zählt nur eine Metrik nach ihrer Art ([telemetry.md](telemetry.md#abo-und-credits)).
 
 ## Entscheidungen
 
@@ -140,4 +153,8 @@ Kontostand, Mengen, Art und Anlass einer Buchung stehen in keinem Log, keinem Sp
 | Kontostand nicht gespeichert, sondern aus den Chargen berechnet | Eine Charge verfällt ohne Schreibvorgang, ein gespeicherter Kontostand wäre ab ihrem Verfallsdatum falsch. Die Zeile in `billing.balances` dient nur als Sperrpunkt. |
 | Eine Buchung je Vorgang mit Zeilen je Charge | Die ID des Vorgangs bleibt je Konto eindeutig, und trotzdem gehört jede abgebuchte Menge zu genau einer Charge. Verworfen: eine Buchung je Charge (ein Vorgang hätte mehrere Buchungen unter einer ID). |
 | Chargen und Buchungen hängen an `billing.balances`, nicht direkt an `identity.users` | Eine Einheit hält die Sperre ihrer Zeile in `billing.balances`. Hinge ein Insert an `identity.users`, bräuchte er dort `FOR KEY SHARE`, während eine gleichzeitige Kontolöschung diese Zeile hält und per `ON DELETE CASCADE` auf `billing.balances` wartet: ein Deadlock. |
+| Der Start eines Auftrags läuft in der Transaktion seiner Abbuchung | Mit zwei Transaktionen hinterließe ein Absturz dazwischen einen Auftrag, von dem niemand weiß, ob er bezahlt ist, und eine angehaltene Instanz könnte abbuchen, nachdem eine andere den Auftrag schon aufgegeben hat. |
+| Die Id des Auftrags ist die Id seiner Abbuchung | Die Rückbuchung findet die Abbuchung über den Primärschlüssel und erfährt von ihr Konto, Menge und Art der Aktion. Nichts, was der Aufrufer übergibt, kann nach einem geänderten Preis oder einem anderen Zahler falsch sein. |
+| Die Rückbuchung erkennt man am Vorgang, nicht an einer eigenen Spalte | `reversal:…` und `expiry:…:…` nennen den Auftrag, und der eindeutige Index auf dem Vorgang lässt beide nur einmal zu. |
+| Anlass des erneuten Verfalls aus der ersten Buchung zum Zeitpunkt `expired_at` | Verworfen: eine Spalte an der Charge. Falsch wäre der Anlass nur, wenn zwei Verfälle eines Kontos mit verschiedenen Anlässen in dieselbe Millisekunde fallen. |
 | Eigene Einheit statt der Helfer des Sync-Kerns | Sie sind `internal`, und die Bibliothek kennt den Kern nicht. Die wenigen Zeilen stehen deshalb in `CreditLedger.ExecuteUnitAsync`. |

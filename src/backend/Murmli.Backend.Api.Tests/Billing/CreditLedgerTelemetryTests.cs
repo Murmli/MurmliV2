@@ -31,6 +31,8 @@ public class CreditLedgerTelemetryTests(PostgresFixture postgres)
         await CreditSteps.GrantAsync(api, accountId, "grant-2", 20);
         await CreditSteps.DebitAsync(api, accountId, "debit-2", 5);
         await CreditSteps.DebitAsync(api, accountId, "debit-2", 5);
+        await CreditSteps.ReverseAsync(api, accountId, "debit-2");
+        await CreditSteps.ReverseAsync(api, accountId, "debit-2");
         api.TimeProvider.SetUtcNow(expiryDate);
         await CreditSteps.GetBalanceAsync(api, accountId);
         await CreditSteps.GetBalanceAsync(api, accountId);
@@ -44,6 +46,7 @@ public class CreditLedgerTelemetryTests(PostgresFixture postgres)
             {
                 ["quota"] = 2,
                 ["debit"] = 1,
+                ["reversal"] = 1,
                 ["expiry"] = 2,
             },
             TestMetrics.SumByTags(metricSnapshots, BookingsMetric, BookingKindTag)
@@ -72,6 +75,7 @@ public class CreditLedgerTelemetryTests(PostgresFixture postgres)
             api.TimeProvider.SetUtcNow(expiryDate);
             Assert.Equal(startingCredits + secondGrant, await CreditSteps.GetBalanceAsync(api, accountId));
             await CreditSteps.ExpireAsync(api, accountId, "refund", CreditExpiryCause.StoreRefund);
+            await CreditSteps.ReverseAsync(api, accountId, "debit");
             await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => CreditSteps.DebitAsync(api, accountId, "invalid", -debit));
             api.FlushMetrics();
         }
@@ -88,6 +92,8 @@ public class CreditLedgerTelemetryTests(PostgresFixture postgres)
             CreditBookingKind.StartingCredits.Key,
             CreditBookingKind.Quota.Key,
             CreditExpiryCause.StoreRefund.Key,
+            CreditBookingKind.Reversal.Key,
+            CreditActionKind.RefineShoppingListItem.Key,
         ];
         Assert.Contains(activities, activity => activity.GetTagItem("db.query.text") is string statement && statement.Contains("billing.bookings"));
         Assert.All(activities.Select(TestTelemetry.Describe), AssertCarriesNoSensitiveValue);

@@ -26,6 +26,10 @@ internal sealed class CreditBookingConfiguration : IEntityTypeConfiguration<Cred
             .HasColumnName("cause")
             // EF never calls a converter for NULL
             .HasConversion(cause => cause!.Key, key => CreditExpiryCause.Get(key));
+        builder
+            .Property(booking => booking.ActionKind)
+            .HasColumnName("action_kind")
+            .HasConversion(actionKind => actionKind!.Key, key => CreditActionKind.Get(key));
         builder.Property(booking => booking.Amount).HasColumnName("amount");
         builder.Property(booking => booking.BookedAt).HasColumnName("booked_at");
 

@@ -11,5 +11,7 @@ public partial class CreditBookingKind
 
     public static readonly CreditBookingKind Debit = new("debit");
 
+    public static readonly CreditBookingKind Reversal = new("reversal");
+
     public static readonly CreditBookingKind Expiry = new("expiry");
 }

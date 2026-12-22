@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.Extensions.DependencyInjection;
 using Murmli.Backend.Billing.Credits;
 using Murmli.Backend.Data.Billing;
@@ -23,8 +25,25 @@ internal static class CreditSteps
                 ledger.GrantAsync(accountId, operationId, kind ?? CreditBookingKind.Quota, amount, expiresAt, TestContext.Current.CancellationToken)
         );
 
-    public static Task<CreditDebitResult> DebitAsync(ApiHost api, Guid accountId, string operationId, int amount) =>
-        UseLedgerAsync(api, ledger => ledger.DebitAsync(accountId, operationId, amount, TestContext.Current.CancellationToken));
+    // Tests name their orders, the ledger knows them by id
+    public static Guid GetOrderId(Guid accountId, string orderName) => new(MD5.HashData(Encoding.UTF8.GetBytes($"{accountId}:{orderName}")));
+
+    public static Task<CreditDebitResult> DebitAsync(ApiHost api, Guid accountId, string orderName, int amount, bool isStartable = true) =>
+        UseLedgerAsync(
+            api,
+            ledger =>
+                ledger.DebitAsync(
+                    accountId,
+                    GetOrderId(accountId, orderName),
+                    CreditActionKind.RefineShoppingListItem,
+                    amount,
+                    _ => Task.FromResult(isStartable),
+                    TestContext.Current.CancellationToken
+                )
+        );
+
+    public static Task<CreditBookingResult> ReverseAsync(ApiHost api, Guid accountId, string orderName) =>
+        UseLedgerAsync(api, ledger => ledger.ReverseAsync(GetOrderId(accountId, orderName), TestContext.Current.CancellationToken));
 
     public static Task<CreditBookingResult> ExpireAsync(
         ApiHost api,

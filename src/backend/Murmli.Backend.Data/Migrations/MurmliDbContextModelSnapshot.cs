@@ -174,6 +174,10 @@ namespace Murmli.Backend.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("account_id");
 
+                    b.Property<string>("ActionKind")
+                        .HasColumnType("text")
+                        .HasColumnName("action_kind");
+
                     b.Property<int>("Amount")
                         .HasColumnType("integer")
                         .HasColumnName("amount");

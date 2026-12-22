@@ -14,13 +14,20 @@ internal sealed record StoredCredits(
 
     public CreditLot GetLot(int amount) => Assert.Single(Lots, lot => lot.Amount == amount);
 
-    public CreditBooking GetBooking(string operationId) => Assert.Single(Bookings, booking => booking.OperationId == operationId);
+    public CreditBooking GetBooking(string operationIdOrOrderName) =>
+        Assert.Single(
+            Bookings,
+            booking => booking.OperationId == operationIdOrOrderName || booking.Id == CreditSteps.GetOrderId(booking.AccountId, operationIdOrOrderName)
+        );
 
-    public IEnumerable<(int LotAmount, int Change)> GetChanges(string operationId)
+    public CreditBooking GetReversal(string orderName) => GetBooking($"reversal:{GetBooking(orderName).Id}");
+
+    public IEnumerable<(int LotAmount, int Change)> GetChanges(string operationIdOrOrderName) => GetChanges(GetBooking(operationIdOrOrderName));
+
+    public IEnumerable<(int LotAmount, int Change)> GetChanges(CreditBooking booking)
     {
-        var bookingId = GetBooking(operationId).Id;
         return Lots.Join(
-            BookingLots.Where(bookingLot => bookingLot.BookingId == bookingId),
+            BookingLots.Where(bookingLot => bookingLot.BookingId == booking.Id),
             lot => lot.Id,
             bookingLot => bookingLot.LotId,
             (lot, bookingLot) => (lot.Amount, bookingLot.Amount)
