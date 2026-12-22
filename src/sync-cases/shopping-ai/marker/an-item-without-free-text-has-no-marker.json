@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "id": "shopping-ai/marker/an-item-without-free-text-has-no-marker",
+  "rule": "https://github.com/Murmli/MurmliV2/issues/276 Nur ein Eintrag aus dem Eingabefeld ist roh",
+  "dataTypes": ["shoppingList", "shoppingListItem"],
+  "devices": { "phone": { "account": "alice" }, "tablet": { "account": "alice" } },
+  "given": [
+    { "device": "phone", "kind": "create", "dataType": "shoppingList", "scope": "list", "record": "list", "at": -60000, "fields": { "name": "Einkauf" } }
+  ],
+  "race": [
+    { "label": "missing", "device": "phone", "kind": "create", "dataType": "shoppingListItem", "scope": "list", "record": "milk", "at": -2000, "fields": { "name": "Milch", "category": "miscellaneous", "language": "de" } },
+    { "label": "false", "device": "tablet", "kind": "create", "dataType": "shoppingListItem", "scope": "list", "record": "bread", "at": -1000, "fields": { "name": "Brot", "category": "miscellaneous", "language": "de", "freeText": false } }
+  ],
+  "expect": {
+    "results": { "missing": { "status": "applied" }, "false": { "status": "applied" } },
+    "records": [ { "dataType": "shoppingListItem", "record": "milk", "fields": { "aiPending": false } }, { "dataType": "shoppingListItem", "record": "bread", "fields": { "aiPending": false } } ],
+    "absent": []
+  },
+  "expectByOrder": {}
+}

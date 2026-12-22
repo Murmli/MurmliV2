@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "id": "shopping-ai/marker/a-change-that-loses-keeps-the-marker",
+  "rule": "https://github.com/Murmli/MurmliV2/issues/276 Eine Änderung, die gegen eine neuere verliert, ändert nichts und nimmt die Markierung nicht zurück",
+  "dataTypes": ["shoppingList", "shoppingListItem"],
+  "devices": { "phone": { "account": "alice" }, "tablet": { "account": "alice" } },
+  "given": [
+    { "device": "phone", "kind": "create", "dataType": "shoppingList", "scope": "list", "record": "list", "at": -60000, "fields": { "name": "Einkauf" } },
+    { "device": "phone", "kind": "create", "dataType": "shoppingListItem", "scope": "list", "record": "milk", "at": -50000, "fields": { "name": "2 Liter Milch", "category": "miscellaneous", "language": "de", "freeText": true } }
+  ],
+  "race": [
+    { "label": "rename", "device": "phone", "kind": "setFields", "dataType": "shoppingListItem", "scope": "list", "record": "milk", "at": -55000, "fields": { "name": "Milch" } },
+    { "label": "check", "device": "tablet", "kind": "setFields", "dataType": "shoppingListItem", "scope": "list", "record": "milk", "at": -1000, "fields": { "checked": true } }
+  ],
+  "expect": {
+    "results": { "rename": { "status": "ignored", "cause": "lostToNewer" }, "check": { "status": "applied" } },
+    "records": [ { "dataType": "shoppingListItem", "record": "milk", "fields": { "name": "2 Liter Milch", "checked": true, "aiPending": true } } ],
+    "absent": []
+  },
+  "expectByOrder": {}
+}

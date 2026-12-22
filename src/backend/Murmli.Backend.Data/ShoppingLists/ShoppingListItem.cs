@@ -24,6 +24,8 @@ public class ShoppingListItem : SyncRecord
 
     public string Language { get; set; } = "";
 
+    public bool FreeText { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 
     public DateTimeOffset ChangedAt { get; set; }
@@ -32,5 +34,9 @@ public class ShoppingListItem : SyncRecord
 
     public Guid? CreatedByMemberId { get; set; }
 
+    public bool AiPending { get; set; }
+
     public DateTimeOffset? CheckedArrivedAt { get; set; }
+
+    public DateTimeOffset? FreeTextArrivedAt { get; set; }
 }

@@ -34,6 +34,7 @@ public class ShoppingListItemTypeTests(SyncApiFixture fixture) : IClassFixture<S
                     ["category"] = "dairy",
                     ["checked"] = false,
                     ["language"] = "de",
+                    ["freeText"] = true,
                 }
             )
         );
@@ -67,7 +68,7 @@ public class ShoppingListItemTypeTests(SyncApiFixture fixture) : IClassFixture<S
         );
 
         string ExpectedFields(bool isChecked, DateTimeOffset changedAt) =>
-            $$"""{"name":"Hafermilch","quantity":1.5,"unit":"liter","category":"dairy","checked":{{JsonSerializer.Serialize(isChecked)}},"language":"de","createdAt":{{created.ToUnixTimeMilliseconds()}},"changedAt":{{changedAt.ToUnixTimeMilliseconds()}},"changedBy":"{{ownerEntryId}}"}""";
+            $$"""{"name":"Hafermilch","quantity":1.5,"unit":"liter","category":"dairy","checked":{{JsonSerializer.Serialize(isChecked)}},"language":"de","freeText":true,"createdAt":{{created.ToUnixTimeMilliseconds()}},"changedAt":{{changedAt.ToUnixTimeMilliseconds()}},"changedBy":"{{ownerEntryId}}","aiPending":true}""";
     }
 
     [Fact]
@@ -124,6 +125,11 @@ public class ShoppingListItemTypeTests(SyncApiFixture fixture) : IClassFixture<S
     [InlineData("changedBySent")]
     [InlineData("createdBySent")]
     [InlineData("languageOnSetFields")]
+    [InlineData("freeTextAsString")]
+    [InlineData("freeTextNull")]
+    [InlineData("freeTextOnSetFields")]
+    [InlineData("aiPendingSent")]
+    [InlineData("aiPendingOnSetFields")]
     public async Task Sync_InvalidItemCommand_RejectedInvalid(string scenario)
     {
         var (device, listId, ownerEntryId, now) = await SignInWithListAsync();
@@ -153,6 +159,11 @@ public class ShoppingListItemTypeTests(SyncApiFixture fixture) : IClassFixture<S
             "changedAtSent" => CreateNewItem(("changedAt", 1)),
             "changedBySent" => CreateNewItem(("changedBy", ownerEntryId)),
             "createdBySent" => CreateNewItem(("createdBy", ownerEntryId)),
+            "freeTextAsString" => CreateNewItem(("freeText", "true")),
+            "freeTextNull" => CreateNewItem(("freeText", null)),
+            "freeTextOnSetFields" => device.SetItemFields(listId, existingItemId, now, new JsonObject { ["freeText"] = true, ["name"] = "Vollmilch" }),
+            "aiPendingSent" => CreateNewItem(("aiPending", true)),
+            "aiPendingOnSetFields" => device.SetItemFields(listId, existingItemId, now, new JsonObject { ["aiPending"] = true, ["name"] = "Vollmilch" }),
             "languageOnSetFields" => device.SetItemFields(listId, existingItemId, now, new JsonObject { ["language"] = "en", ["name"] = "Vollmilch" }),
             _ => throw new ArgumentOutOfRangeException(nameof(scenario), scenario, null),
         };
@@ -160,10 +171,13 @@ public class ShoppingListItemTypeTests(SyncApiFixture fixture) : IClassFixture<S
         var response = await device.SyncShoppingAsync(command);
 
         Assert.Equal(new SyncCommandResult(SyncTestCommands.GetId(command), "rejected", "invalid"), Assert.Single(response.Results));
-        if (scenario == "languageOnSetFields")
+        if (scenario.EndsWith("OnSetFields", StringComparison.Ordinal))
         {
             var item = await ReadItemAsync(existingItemId);
-            Assert.Equal(("de", "Milch", existingItem.ChangedAt), (item.Language, item.Name, item.ChangedAt));
+            Assert.Equal(
+                ("de", "Milch", existingItem.ChangedAt, false, false),
+                (item.Language, item.Name, item.ChangedAt, item.FreeText, item.AiPending)
+            );
         }
         else
         {
@@ -290,6 +304,88 @@ public class ShoppingListItemTypeTests(SyncApiFixture fixture) : IClassFixture<S
         );
     }
 
+    [Theory]
+    [InlineData("name")]
+    [InlineData("quantity")]
+    [InlineData("unit")]
+    [InlineData("category")]
+    public async Task Sync_ContentOfFreeTextItemChanged_ClearsAiPending(string changedField)
+    {
+        var (device, listId, _, now) = await SignInWithListAsync();
+        var itemId = await CreateFreeTextItemAsync(device, listId, now.AddSeconds(-30));
+        var fields = changedField switch
+        {
+            "name" => new JsonObject { ["name"] = "Milch" },
+            "quantity" => new JsonObject { ["quantity"] = 2, ["unit"] = null },
+            "unit" => new JsonObject { ["quantity"] = null, ["unit"] = "liter" },
+            "category" => new JsonObject { ["category"] = "dairy" },
+            _ => throw new ArgumentOutOfRangeException(nameof(changedField), changedField, null),
+        };
+
+        var beforeChange = await ReadItemAsync(itemId);
+        await ApplyAsync(device, device.SetItemFields(listId, itemId, now, fields));
+
+        Assert.True(beforeChange.AiPending);
+        Assert.False((await ReadItemAsync(itemId)).AiPending);
+    }
+
+    [Fact]
+    public async Task WriteAsync_AiPendingOfFreeTextItem_ClearsItOnceForAll()
+    {
+        var (device, listId, ownerEntryId, now) = await SignInWithListAsync();
+        var created = now.AddSeconds(-30);
+        var itemId = await CreateFreeTextItemAsync(device, listId, created);
+
+        var clearResult = await WriteAiPendingAsync(listId, itemId, aiPending: false);
+        var afterClear = await ReadItemAsync(itemId);
+        await WriteAiPendingAsync(listId, itemId, aiPending: true);
+        var afterSetAgain = await ReadItemAsync(itemId);
+
+        Assert.Equal(AppliedResult, clearResult);
+        Assert.Equal(
+            (false, "2 Liter Milch", created, (Guid?)ownerEntryId),
+            (afterClear.AiPending, afterClear.Name, afterClear.ChangedAt, afterClear.ChangedByMemberId)
+        );
+        Assert.False(afterSetAgain.AiPending);
+    }
+
+    [Fact]
+    public async Task WriteAsync_CreateOfItemWithoutFreeText_IsNeverAiPending()
+    {
+        var (device, listId, _, _) = await SignInWithListAsync();
+        var itemId = Guid.NewGuid();
+
+        var result = await fixture.Api.WriteAsServerAsync(
+            new SyncServerCommand(
+                Guid.NewGuid(),
+                SyncActor.OnBehalfOf(device.AccountId),
+                SyncCommandKind.Create,
+                listId,
+                SyncTestDevice.ShoppingListItemDataType,
+                itemId,
+                SyncServerFields.Of(("name", "Brot"), ("category", "miscellaneous"), ("language", "de"), ("aiPending", true))
+            )
+        );
+
+        var item = await ReadItemAsync(itemId);
+        Assert.Equal(AppliedResult, result);
+        Assert.Equal((false, false, (DateTimeOffset?)null), (item.FreeText, item.AiPending, item.FreeTextArrivedAt));
+    }
+
+    [Fact]
+    public async Task Sync_FreeTextItem_KeepsItsArrivalByServerTime()
+    {
+        var (device, listId, _, now) = await SignInWithListAsync();
+        var itemId = await CreateFreeTextItemAsync(device, listId, now.AddDays(-2));
+
+        fixture.Api.TimeProvider.Advance(TimeSpan.FromMinutes(1));
+        await ApplyAsync(device, device.SetItemFields(listId, itemId, now, new JsonObject { ["checked"] = true }));
+        await ApplyAsync(device, device.SetItemFields(listId, itemId, now, new JsonObject { ["checked"] = false }));
+
+        var item = await ReadItemAsync(itemId);
+        Assert.Equal((true, (DateTimeOffset?)now), (item.AiPending, item.FreeTextArrivedAt));
+    }
+
     [Fact]
     public async Task WriteAsync_SystemUpdateOfItem_KeepsChangedAtAndChangedBy()
     {
@@ -402,6 +498,28 @@ public class ShoppingListItemTypeTests(SyncApiFixture fixture) : IClassFixture<S
         var ownerEntryId = Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(fixture.Api, listId)).Id;
         return (device, listId, ownerEntryId, now);
     }
+
+    private static async Task<Guid> CreateFreeTextItemAsync(SyncTestDevice device, Guid listId, DateTimeOffset created)
+    {
+        var itemId = Guid.NewGuid();
+        var fields = SyncTestDevice.ItemFields("2 Liter Milch", "miscellaneous");
+        fields["freeText"] = true;
+        await ApplyAsync(device, device.CreateItem(listId, itemId, created, fields));
+        return itemId;
+    }
+
+    private Task<SyncServerWriteResult> WriteAiPendingAsync(Guid listId, Guid itemId, bool aiPending) =>
+        fixture.Api.WriteAsServerAsync(
+            new SyncServerCommand(
+                Guid.NewGuid(),
+                SyncActor.System,
+                SyncCommandKind.SetFields,
+                listId,
+                SyncTestDevice.ShoppingListItemDataType,
+                itemId,
+                SyncServerFields.Of(("aiPending", aiPending))
+            )
+        );
 
     private async Task<ShoppingListItem> ReadItemAsync(Guid itemId) =>
         Assert.IsType<ShoppingListItem>(await ShoppingListQueries.ReadItemAsync(fixture.Api, itemId));

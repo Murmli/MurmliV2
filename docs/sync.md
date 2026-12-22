@@ -194,7 +194,7 @@ Vorlage ist die [Einkaufsliste](#einkaufsliste).
 3. Feste Schlüssel als `Key`, `NullableKey` oder `KeyList` aus einer statischen Klasse (Vorlage `ShoppingCatalog`), die eine Datei unter `src/sync-cases/<bereich>/` spiegelt (etwa `shopping/catalog.json`, `account/settings.json`), damit App und Server dieselben lesen; ein Test nimmt jeden Schlüssel der Datei an.
 4. Bei Bedarf ein Beitrag zum ersten Abgleich ([Erster Abgleich eines Kontos](#erster-abgleich-eines-kontos), Vorlage `FirstShoppingListContributor`), ein Beitrag zum Aufräumen mit eigenem `Name` ([Beiträge der Datentypen](#beiträge-der-datentypen), Vorlage `CheckedItemsCleanupContributor`) und eigene Optionen (Vorlage `ShoppingListOptions`).
 5. Felder, Gruppen, Regeln und Grenzen in diesem Dokument beschreiben, wie bei der [Einkaufsliste](#einkaufsliste).
-6. Fälle zu den Regeln des Datentyps in Unterordnern je Thema unter `src/sync-cases/<bereich>/` ([Fallsammlung](#fallsammlung)); einen neuen Ordner zusätzlich in `CaseAreas` von `SyncEndpointsCaseCollectionTests` aufnehmen (derzeit `account`, `core` und `shopping`).
+6. Fälle zu den Regeln des Datentyps in Unterordnern je Thema unter `src/sync-cases/<bereich>/` ([Fallsammlung](#fallsammlung)); einen neuen Ordner zusätzlich in `CaseAreas` von `SyncEndpointsCaseCollectionTests` aufnehmen (derzeit `account`, `core`, `shopping` und `shopping-ai`).
 7. Ein Test, der jedes Feld über `/v1/sync` anlegt und zurückliest (Vorlage `ShoppingListItemTypeTests.Sync_ItemWithEveryField_RoundTripsEveryFieldExceptCreator`). Bei einem Datentyp, den nur der Server schreibt (`WrittenOnlyByServer()`, [Datentypen](#datentypen)), stattdessen ein Test, der ihn über den Server schreibt und über `/v1/sync` zurückliest, und ein Fall, in dem Kommandos eines Geräts auf ihn `rejected` mit `invalid` sind (Vorlage `AccountProfileTypeTests` und `account/profile/`).
 8. Die Seite der App nach [Datentyp in der App anbinden](#datentyp-in-der-app-anbinden).
 
@@ -644,9 +644,11 @@ Im Code: die Entitäten `ShoppingList`, `ShoppingListItem` und `ShoppingCategory
 | `category` | eigene Gruppe, Pflicht bei `create` | Kategorie aus dem Katalog |
 | `checked` | eigene Gruppe | `true` oder `false`, ohne Wert bei `create` `false` |
 | `language` | nur bei `create`, Pflicht | 2 bis 3 Kleinbuchstaben von `a` bis `z`, sonst nichts (am Server `\A[a-z]{2,3}\z`; `^[a-z]{2,3}$` ließe in .NET einen Zeilenumbruch am Ende zu) |
+| `freeText` | nur bei `create`, optional | `true` für einen Eintrag aus dem Eingabefeld ([Rohe Einträge](#rohe-einträge)), ohne Angabe `false` |
 | `createdAt` | Feld des Servers | `time` des `create`, beim Server als Schreiber also seine Uhr |
 | `changedAt` | Feld des Servers | `time` der letzten übernommenen Änderung, auch beim Anlegen, Abhaken und Herausnehmen des Hakens |
 | `changedBy` | Feld des Servers | Mitglieds-ID der Person, die zuletzt geändert hat („zuletzt geändert von“), auch beim Anlegen, Abhaken und Herausnehmen des Hakens; `null`, wenn der Server den Artikel ohne Person angelegt hat |
+| `aiPending` | Feld des Servers | `true`, solange die KI den Eintrag noch nicht bearbeitet hat und ihn noch bereinigen soll ([Rohe Einträge](#rohe-einträge)), sonst `false` |
 
 - Als Angabe zur Person zeigen Geräte an einem Artikel nur „zuletzt geändert von“ (`changedBy`). Wer ihn angelegt hat, hält der Server zusätzlich intern fest, für eine Datenauskunft und das Entfernen der Daten einer Person ([#131](https://github.com/Murmli/MurmliV2/issues/131)), und schickt es nie an Geräte.
 - `changedAt` und `changedBy` beschreiben immer dieselbe Änderung: Ändert der Server einen Artikel ohne Person, bleiben beide stehen.
@@ -656,12 +658,13 @@ Im Code: die Entitäten `ShoppingList`, `ShoppingListItem` und `ShoppingCategory
 - Abgehakte Artikel entfernt der Server beim Aufräumen, sobald das Abhaken mehr als 30 Tage zurückliegt (`ShoppingLists:CheckedItemRetention`); maßgeblich ist die Ankunft des Abhakens am Server, nicht die Uhr des Geräts. Nimmt jemand den Haken vorher heraus, bleibt der Artikel. Geräte erfahren das wie jede Löschung. Die Ankunft hält die interne Spalte `checked_arrived_at`, nie an Geräte: Die Regel des Datentyps setzt sie auf die Uhr des Servers, wenn eine übernommene Gruppe `checked` den Artikel abhakt, und leert sie beim Herausnehmen des Hakens. `CheckedItemsCleanupContributor` löscht jeden Artikel, dessen Abhaken länger als `ShoppingLists:CheckedItemRetention` (`00:01:00` bis `3650.00:00:00`, sonst startet die API nicht) zurückliegt, als Server ohne Person (`SyncActor.System`) mit der Bedingung, dass er noch abgehakt ist und `checked_arrived_at` unverändert, geprüft unter der Sperre der Liste. So gewinnt ein Herausnehmen des Hakens, das während des Laufs ankommt.
 - Eine Liste hat keine Notiz (33).
 - Die Reihenfolge der Kategorien gilt je Person (123a) und ist kein Feld der Liste, sondern eine für alle Listen des Kontos, abgeglichen zwischen dessen Geräten (`shoppingCategoryOrder`, unten); mit dem Teilen bleibt sie persönlich.
-- Artikel tragen kein Feld für eine Markierung durch die KI. Der Bezug zu Rezepten kommt erst mit dem Übertragen von Rezeptzutaten auf die Liste (120).
+- Der Bezug zu Rezepten kommt erst mit dem Übertragen von Rezeptzutaten auf die Liste (120).
 
 | Aktion | Kommando | Regel |
 | --- | --- | --- |
 | Artikel hinzufügen | `create` | Fügen zwei Geräte dasselbe hinzu, entstehen zwei Artikel; ein abgehakter Artikel mit gleichem Namen bleibt; über 1.000 Artikel je Liste `limitExceeded`. |
-| Name, Menge und Einheit, Kategorie ändern | `setFields` | je Gruppe gewinnt die spätere Zeit |
+| Eintrag aus dem Eingabefeld hinzufügen | `create` mit `freeText: true` | wie „Artikel hinzufügen“, der Eintrag trägt danach `aiPending` |
+| Name, Menge und Einheit, Kategorie ändern | `setFields` | je Gruppe gewinnt die spätere Zeit; ein anderer Wert nimmt `aiPending` zurück |
 | Abhaken, Haken herausnehmen, rückgängig machen | `setFields` mit `checked` | die spätere Zeit gewinnt; eine Mengenänderung berührt `checked` nie |
 | Artikel löschen | `delete` | Löschen gewinnt, spätere Änderungen sind `ignored` mit `targetDeleted` |
 | Abgehakte entfernen, Liste leeren | je Artikel, den das Gerät kennt, ein `delete` | Artikel, die das Gerät nicht kannte, bleiben; ein Sammelkommando gibt es nicht |
@@ -684,6 +687,22 @@ Im Code: die Entitäten `ShoppingList`, `ShoppingListItem` und `ShoppingCategory
 | --- | --- | --- |
 | Kategorien sortieren | `create` mit `categories`, wenn es noch keine Reihenfolge gibt, sonst `setFields` | die spätere Zeit gewinnt; legen zwei Geräte die erste Reihenfolge ohne Netz an, wirkt das zweite `create` wie `setFields` |
 | Standard wiederherstellen | `create` oder `setFields` mit leerem `categories` | nie `delete` (`invalid`) |
+
+### Rohe Einträge
+
+Ein Eintrag aus dem Eingabefeld steht zuerst roh auf der Liste, mit dem eingegebenen Text als Namen ([#276](https://github.com/Murmli/MurmliV2/issues/276)). Noch nicht gebaut: das Bereinigen durch die KI, bis dahin bleibt `aiPending` an einem solchen Eintrag stehen, bis ihn jemand ändert. Der Satz entfällt mit dem Bereinigen.
+
+- Roh ist ein Artikel, solange er `aiPending` trägt, erkannt nur an `freeText` beim Anlegen, nie an seiner Form. Die Regel des Datentyps (`ShoppingListItemType.Evaluate`) setzt `aiPending` einmal, wenn ein `create` mit `freeText: true` ankommt, und nimmt es zurück, sobald sich Name, Menge, Einheit oder Kategorie ändern; der Server als Schreiber darf es nur zurücknehmen. Danach kommt es an diesem Artikel nie wieder, gleich was jemand mit ihm macht.
+- Abhaken und Zurückholen ändern `aiPending` nicht, ebenso wenig ein erneut gesendeter gleicher Wert (ein wiederholtes `create` sendet alle Werte noch einmal) oder eine Änderung, die gegen eine neuere verliert.
+- Ein Gerät kann `aiPending` nicht senden, auch nicht `freeText` in einem `setFields`: Das Kommando ist `rejected` mit `invalid`.
+- Die Ankunft des Eintrags am Server hält die interne Spalte `free_text_arrived_at`, nie an Geräte: `createdAt` ist die Zeit des Geräts und sagt nichts über die Reihenfolge am Server.
+
+Regeln für die App, noch nicht gebaut (die App sendet `freeText` noch nicht und zeigt `aiPending` nicht an; entfällt mit [#279](https://github.com/Murmli/MurmliV2/issues/279)):
+
+1. `freeText: true` sendet sie nur für Text aus dem Eingabefeld, nie für andere Artikel.
+2. Ein wiederhergestellter Artikel ist ein neues `create`. `freeText: true` trägt es nur, wenn der gelöschte Eintrag noch `aiPending` hatte und auf dem Gerät keine Änderung an seinem Namen, seiner Menge, seiner Einheit oder seiner Kategorie mehr wartete. Sonst ginge ein ohne Netz geänderter, gelöschter und wiederhergestellter Eintrag als roh an den Server.
+3. `aiPending` ändert sie nie selbst, auch nicht nach einer eigenen Änderung: Die Markierung verschwindet, wenn der Server sie zurücknimmt.
+4. Eine App, die `freeText` sendet, braucht eine API, die das Feld kennt, auch nach einem Rollback: Eine ältere lehnt das `create` als `invalid` ab, und die App entfernt den Eintrag samt dem eingegebenen Text ([Verträglichkeit](#verträglichkeit)).
 
 ### Einkaufsliste in der App
 
@@ -1052,7 +1071,7 @@ Bleibt die Löschung nach der Markierung stehen, schließen sie die nächste Anm
 
 ## Fallsammlung
 
-Die Konfliktregeln liegen zusätzlich als gemeinsame Fallsammlung vor: Ausgangsstand, zwei Kommandos in beiden Reihenfolgen, erwartete Ergebnisse und erwarteter Stand. Die Tests des Backends und die Simulation der App ([#136](https://github.com/Murmli/MurmliV2/issues/136)) lesen dieselben Dateien. Je Fall eine JSON-Datei unter `src/sync-cases/` (JSON, damit keine Seite ein Paket braucht): `core/` mit den künstlichen Datentypen der Tests (`testNote` und der Einzel-Datentyp `testPreference` im persönlichen Bereich, `testBoard` als Wurzel mit `testCard` darin), `shopping/` mit der Einkaufsliste samt Reihenfolge der Kategorien, `account/` mit den Einstellungen und dem Profil des Kontos; die Fälle liegen in Unterordnern je Thema (`core/conflicts/`, `shopping/items/`, `shopping/category-order/`, `account/settings/`, `account/profile/`), Dateien direkt im Ordner eines Bereichs sind keine Fälle (etwa `shopping/catalog.json`, `account/settings.json`). Die Simulation liest sie aus `../sync-cases`, von `src/app` aus.
+Die Konfliktregeln liegen zusätzlich als gemeinsame Fallsammlung vor: Ausgangsstand, zwei Kommandos in beiden Reihenfolgen, erwartete Ergebnisse und erwarteter Stand. Die Tests des Backends und die Simulation der App ([#136](https://github.com/Murmli/MurmliV2/issues/136)) lesen dieselben Dateien. Je Fall eine JSON-Datei unter `src/sync-cases/` (JSON, damit keine Seite ein Paket braucht): `core/` mit den künstlichen Datentypen der Tests (`testNote` und der Einzel-Datentyp `testPreference` im persönlichen Bereich, `testBoard` als Wurzel mit `testCard` darin), `shopping/` mit der Einkaufsliste samt Reihenfolge der Kategorien, `shopping-ai/` mit den Regeln zu `aiPending` (eigener Bereich, weil der Test der App `shopping/` liest und verlangt, dass sie jedes erwartete Feld speichert), `account/` mit den Einstellungen und dem Profil des Kontos; die Fälle liegen in Unterordnern je Thema (`core/conflicts/`, `shopping/items/`, `shopping/category-order/`, `shopping-ai/marker/`, `account/settings/`, `account/profile/`), Dateien direkt im Ordner eines Bereichs sind keine Fälle (etwa `shopping/catalog.json`, `account/settings.json`). Die Simulation liest sie aus `../sync-cases`, von `src/app` aus.
 
 ```json
 {

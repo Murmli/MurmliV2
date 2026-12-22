@@ -534,6 +534,10 @@ namespace Murmli.Backend.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<bool>("AiPending")
+                        .HasColumnType("boolean")
+                        .HasColumnName("ai_pending");
+
                     b.Property<DateTimeOffset>("AmountChangedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("amount_changed_at");
@@ -574,6 +578,14 @@ namespace Murmli.Backend.Data.Migrations
                     b.Property<Guid?>("CreatedByMemberId")
                         .HasColumnType("uuid")
                         .HasColumnName("created_by_member_id");
+
+                    b.Property<bool>("FreeText")
+                        .HasColumnType("boolean")
+                        .HasColumnName("free_text");
+
+                    b.Property<DateTimeOffset?>("FreeTextArrivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("free_text_arrived_at");
 
                     b.Property<string>("Language")
                         .IsRequired()
@@ -620,6 +632,10 @@ namespace Murmli.Backend.Data.Migrations
                     b.HasIndex("CreatedByMemberId")
                         .HasDatabaseName("ix_items_created_by_member_id")
                         .HasFilter("created_by_member_id IS NOT NULL");
+
+                    b.HasIndex("FreeTextArrivedAt")
+                        .HasDatabaseName("ix_items_free_text_arrived_at")
+                        .HasFilter("ai_pending AND NOT checked");
 
                     b.HasIndex("ScopeId", "Version")
                         .HasDatabaseName("ix_items_scope_id_version");

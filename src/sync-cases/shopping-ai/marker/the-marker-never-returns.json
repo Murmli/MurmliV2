@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "id": "shopping-ai/marker/the-marker-never-returns",
+  "rule": "https://github.com/Murmli/MurmliV2/issues/276 Ein Eintrag bekommt die Markierung höchstens einmal, auch wenn er wieder heißt wie eingegeben",
+  "dataTypes": ["shoppingList", "shoppingListItem"],
+  "devices": { "phone": { "account": "alice" }, "tablet": { "account": "alice" } },
+  "given": [
+    { "device": "phone", "kind": "create", "dataType": "shoppingList", "scope": "list", "record": "list", "at": -60000, "fields": { "name": "Einkauf" } },
+    { "device": "phone", "kind": "create", "dataType": "shoppingListItem", "scope": "list", "record": "milk", "at": -50000, "fields": { "name": "2 Liter Milch", "category": "miscellaneous", "language": "de", "freeText": true } },
+    { "device": "phone", "kind": "setFields", "dataType": "shoppingListItem", "scope": "list", "record": "milk", "at": -40000, "fields": { "name": "Milch" } }
+  ],
+  "race": [
+    { "label": "back", "device": "phone", "kind": "setFields", "dataType": "shoppingListItem", "scope": "list", "record": "milk", "at": -2000, "fields": { "name": "2 Liter Milch" } },
+    { "label": "repeated", "device": "tablet", "kind": "create", "dataType": "shoppingListItem", "scope": "list", "record": "milk", "at": -1000, "fields": { "name": "2 Liter Milch", "category": "miscellaneous", "language": "de", "freeText": true } }
+  ],
+  "expect": {
+    "results": { "back": { "status": "applied" }, "repeated": { "status": "applied" } },
+    "records": [ { "dataType": "shoppingListItem", "record": "milk", "fields": { "name": "2 Liter Milch", "aiPending": false } } ],
+    "absent": []
+  },
+  "expectByOrder": {
+    "repeated>back": { "results": { "back": { "status": "ignored", "cause": "lostToNewer" }, "repeated": { "status": "applied" } } }
+  }
+}

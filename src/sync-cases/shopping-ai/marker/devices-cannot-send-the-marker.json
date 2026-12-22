@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "id": "shopping-ai/marker/devices-cannot-send-the-marker",
+  "rule": "https://github.com/Murmli/MurmliV2/issues/276 Die Markierung ändert nur der Server, ein Kommando eines Geräts mit ihr ist rejected mit invalid",
+  "dataTypes": ["shoppingList", "shoppingListItem"],
+  "devices": { "phone": { "account": "alice" }, "tablet": { "account": "alice" } },
+  "given": [
+    { "device": "phone", "kind": "create", "dataType": "shoppingList", "scope": "list", "record": "list", "at": -60000, "fields": { "name": "Einkauf" } },
+    { "device": "phone", "kind": "create", "dataType": "shoppingListItem", "scope": "list", "record": "milk", "at": -50000, "fields": { "name": "2 Liter Milch", "category": "miscellaneous", "language": "de", "freeText": true } }
+  ],
+  "race": [
+    { "label": "clear", "device": "phone", "kind": "setFields", "dataType": "shoppingListItem", "scope": "list", "record": "milk", "at": -2000, "fields": { "aiPending": false } },
+    { "label": "set", "device": "tablet", "kind": "create", "dataType": "shoppingListItem", "scope": "list", "record": "bread", "at": -1000, "fields": { "name": "Brot", "category": "bakery", "language": "de", "aiPending": true } }
+  ],
+  "expect": {
+    "results": { "clear": { "status": "rejected", "reason": "invalid" }, "set": { "status": "rejected", "reason": "invalid" } },
+    "records": [ { "dataType": "shoppingListItem", "record": "milk", "fields": { "aiPending": true } } ],
+    "absent": [ { "dataType": "shoppingListItem", "record": "bread" } ]
+  },
+  "expectByOrder": {}
+}

@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "id": "shopping-ai/marker/the-same-value-keeps-the-marker",
+  "rule": "https://github.com/Murmli/MurmliV2/issues/276 Ein erneut gesendeter gleicher Wert ist keine Änderung von Hand",
+  "dataTypes": ["shoppingList", "shoppingListItem"],
+  "devices": { "phone": { "account": "alice" }, "tablet": { "account": "alice" } },
+  "given": [
+    { "device": "phone", "kind": "create", "dataType": "shoppingList", "scope": "list", "record": "list", "at": -60000, "fields": { "name": "Einkauf" } },
+    { "device": "phone", "kind": "create", "dataType": "shoppingListItem", "scope": "list", "record": "milk", "at": -50000, "fields": { "name": "2 Liter Milch", "category": "miscellaneous", "language": "de", "freeText": true } }
+  ],
+  "race": [
+    { "label": "same", "device": "phone", "kind": "setFields", "dataType": "shoppingListItem", "scope": "list", "record": "milk", "at": -2000, "fields": { "name": "2 Liter Milch" } },
+    { "label": "repeated", "device": "tablet", "kind": "create", "dataType": "shoppingListItem", "scope": "list", "record": "milk", "at": -1000, "fields": { "name": "2 Liter Milch", "category": "miscellaneous", "language": "de", "freeText": true, "quantity": null, "unit": null } }
+  ],
+  "expect": {
+    "results": { "same": { "status": "applied" }, "repeated": { "status": "applied" } },
+    "records": [ { "dataType": "shoppingListItem", "record": "milk", "fields": { "name": "2 Liter Milch", "aiPending": true } } ],
+    "absent": []
+  },
+  "expectByOrder": {
+    "repeated>same": { "results": { "same": { "status": "ignored", "cause": "lostToNewer" }, "repeated": { "status": "applied" } } }
+  }
+}
