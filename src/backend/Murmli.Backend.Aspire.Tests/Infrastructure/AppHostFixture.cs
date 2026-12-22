@@ -18,13 +18,18 @@ public sealed class AppHostFixture : IAsyncLifetime
                 "--Parameters:auth-service-key=murmli-test-auth-service-key",
                 "--Parameters:anthropic-api-keys=murmli-test-api-key",
                 "--Parameters:anthropic-model=murmli-test-model",
+                "--Parameters:revenuecat-api-key=murmli-test-revenuecat-key",
+                "--Parameters:revenuecat-project-id=murmli-test-project",
+                "--Parameters:revenuecat-webhook-authorization=murmli-test-webhook-authorization",
+                "--Parameters:revenuecat-webhook-signing-secret=murmli-test-webhook-secret",
             ],
             cancellationToken
         );
-        // The started API has the real AI provider, without its background work no call can leave
+        // The started API has the real AI provider and the real RevenueCat, no call may reach them
         appHost
             .CreateResourceBuilder(appHost.Resources.OfType<ProjectResource>().Single(resource => resource.Name == "api"))
-            .WithEnvironment("ItemRefinement__Enabled", "false");
+            .WithEnvironment("ItemRefinement__Enabled", "false")
+            .WithEnvironment("RevenueCat__BaseAddress", "http://revenuecat.test/v2/");
         App = await appHost.BuildAsync(cancellationToken);
         await App.StartAsync(cancellationToken);
         await App.ResourceNotifications.WaitForResourceHealthyAsync("api", cancellationToken);

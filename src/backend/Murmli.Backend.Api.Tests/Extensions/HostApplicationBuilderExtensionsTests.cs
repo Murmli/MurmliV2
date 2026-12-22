@@ -375,6 +375,10 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
                 ["Billing:Defaults"] = ApiHost.BillingDefaults,
                 ["Anthropic:ApiKeys"] = ApiHost.AiProviderApiKeys,
                 ["Anthropic:Model"] = ApiHost.AiProviderModel,
+                ["RevenueCat:ApiKey"] = ApiHost.RevenueCatApiKey,
+                ["RevenueCat:ProjectId"] = RevenueCatHttpMessageHandler.ProjectId,
+                ["RevenueCat:WebhookAuthorization"] = ApiHost.WebhookAuthorization,
+                ["RevenueCat:WebhookSigningSecret"] = ApiHost.WebhookSigningSecret,
                 ["Sharing:InvitationLinkBaseAddress"] = "https://invite.test",
                 [overriddenKey] = overriddenValue,
             }

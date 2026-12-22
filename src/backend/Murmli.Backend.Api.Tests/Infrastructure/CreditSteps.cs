@@ -8,6 +8,12 @@ namespace Murmli.Backend.Api.Tests.Infrastructure;
 
 internal static class CreditSteps
 {
+    public const string RefundOperationId = $"store-refund:{RefundedSubscriptionId}:0";
+
+    public const string StartingCreditsExpiryOperationId = "starting-credits-expiry";
+
+    private const string RefundedSubscriptionId = "refunded-subscription";
+
     public static async Task<int> GetBalanceAsync(ApiHost api, Guid accountId) =>
         (await UseLedgerAsync(api, ledger => ledger.GetOpenLotsAsync(accountId, TestContext.Current.CancellationToken))).Sum(lot => lot.Remaining);
 
@@ -45,14 +51,30 @@ internal static class CreditSteps
     public static Task<CreditBookingResult> ReverseAsync(ApiHost api, Guid accountId, string orderName) =>
         UseLedgerAsync(api, ledger => ledger.ReverseAsync(GetOrderId(accountId, orderName), TestContext.Current.CancellationToken));
 
-    public static Task<CreditBookingResult> ExpireAsync(
-        ApiHost api,
-        Guid accountId,
-        string operationId,
-        CreditExpiryCause cause,
-        CreditLotSelection selection = CreditLotSelection.All
-    ) =>
-        UseLedgerAsync(api, ledger => ledger.ExpireAsync(accountId, operationId, cause, selection, TestContext.Current.CancellationToken));
+    // Every lot of the account counts as one of the refunded subscription
+    public static async Task RefundAsync(ApiHost api, Guid accountId)
+    {
+        await new DatabaseAdministration(api.ConnectionString).SetLotSubscriptionAsync(accountId, RefundedSubscriptionId);
+        await ExecuteAsync(
+            api,
+            accountId,
+            (balance, cancellationToken) => balance.ExpireRefundedAsync(RefundedSubscriptionId, DateTimeOffset.UnixEpoch, cancellationToken)
+        );
+    }
+
+    public static Task<bool> ExpireStartingCreditsAsync(ApiHost api, Guid accountId) =>
+        ExecuteAsync(
+            api,
+            accountId,
+            (balance, _) =>
+            {
+                balance.ExpireStartingCredits();
+                return Task.CompletedTask;
+            }
+        );
+
+    public static Task<bool> ExecuteAsync(ApiHost api, Guid accountId, Func<LockedCreditBalance, CancellationToken, Task> executeAsync) =>
+        UseLedgerAsync(api, ledger => ledger.ExecuteAsync(accountId, executeAsync, TestContext.Current.CancellationToken));
 
     private static async Task<T> UseLedgerAsync<T>(ApiHost api, Func<CreditLedger, Task<T>> use)
     {

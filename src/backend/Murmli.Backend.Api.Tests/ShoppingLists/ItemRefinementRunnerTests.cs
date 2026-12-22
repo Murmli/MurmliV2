@@ -6,7 +6,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Murmli.Backend.Api.Tests.Infrastructure;
 using Murmli.Backend.Data;
-using Murmli.Backend.Data.Billing;
 using Murmli.Backend.Data.Extensions;
 using Murmli.Backend.Data.ShoppingLists;
 using Murmli.Backend.Sync.Protocol;
@@ -627,7 +626,7 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
         var checkedItem = await ReadItemAsync(api, itemId);
         if (!hasCover)
         {
-            await CreditSteps.ExpireAsync(api, device.AccountId, "refund", CreditExpiryCause.StoreRefund);
+            await CreditSteps.RefundAsync(api, device.AccountId);
         }
 
         await ItemRefinementSteps.SetFieldAsync(api, device, listId, itemId, "checked", false);

@@ -12,7 +12,7 @@ Betriebsdoku (Einrichtung, Deploy-Ablauf): [BackOffice, docs/03_Betrieb/Deployme
 
 ## Secret-Parameter
 
-`better-auth-secret` und `auth-service-key` (Bedeutung: [authentication.md](authentication.md#konfiguration)), `billing-defaults` (Standards der Einstellungen zu Abo und Credits, [billing.md](billing.md#standards)) sowie `anthropic-api-keys` und `anthropic-model` (Schlüssel, durch Komma getrennt, und Modell des KI-Anbieters, [ai.md](ai.md#einstellungen)) sind AppHost-Parameter mit `secret: true`, in Azure je ein Container-App-Secret.
+`better-auth-secret` und `auth-service-key` (Bedeutung: [authentication.md](authentication.md#konfiguration)), `billing-defaults` (Standards der Einstellungen zu Abo und Credits, [billing.md](billing.md#standards)), `anthropic-api-keys` und `anthropic-model` (Schlüssel, durch Komma getrennt, und Modell des KI-Anbieters, [ai.md](ai.md#einstellungen)), `revenuecat-api-key`, `revenuecat-project-id`, `revenuecat-webhook-authorization` und `revenuecat-webhook-signing-secret` (Zugang zu RevenueCat und Prüfung seiner Ereignisse, [billing.md](billing.md#anbindung-an-revenuecat)) sind AppHost-Parameter mit `secret: true`, in Azure je ein Container-App-Secret.
 
 - Dev: GitHub-Secrets `BETTER_AUTH_SECRET`, `AUTH_SERVICE_KEY`, `BILLING_DEFAULTS`, `ANTHROPIC_API_KEYS` und `ANTHROPIC_MODEL` im Environment `development`, `ci.yml` reicht sie ausdrücklich an `deploy-backend.yml`. Ein fehlendes Secret käme als leerer String an, den Aspire akzeptiert, deshalb bricht `deploy-backend.yml` vorher ab.
 - `BILLING_DEFAULTS` ist JSON und gehört in eine Zeile: GitHub maskiert ein mehrzeiliges Secret Zeile für Zeile, eine Zeile nur mit `{` machte die Logs unlesbar.

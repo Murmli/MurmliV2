@@ -36,8 +36,8 @@ public class CreditLedgerTelemetryTests(PostgresFixture postgres)
         api.TimeProvider.SetUtcNow(expiryDate);
         await CreditSteps.GetBalanceAsync(api, accountId);
         await CreditSteps.GetBalanceAsync(api, accountId);
-        await CreditSteps.ExpireAsync(api, accountId, "refund", CreditExpiryCause.StoreRefund);
-        await CreditSteps.ExpireAsync(api, accountId, "refund", CreditExpiryCause.StoreRefund);
+        await CreditSteps.RefundAsync(api, accountId);
+        await CreditSteps.RefundAsync(api, accountId);
 
         api.FlushMetrics();
 
@@ -78,7 +78,7 @@ public class CreditLedgerTelemetryTests(PostgresFixture postgres)
             var credits = await ReadBodyAsync(device, "/v1/credits");
             Assert.All([$"{startingCredits + secondGrant}", $"{price}"], value => Assert.Contains(value, credits, StringComparison.Ordinal));
             Assert.Contains($"{-debit}", await ReadBodyAsync(device, "/v1/credits/bookings"), StringComparison.Ordinal);
-            await CreditSteps.ExpireAsync(api, accountId, "refund", CreditExpiryCause.StoreRefund);
+            await CreditSteps.RefundAsync(api, accountId);
             await CreditSteps.ReverseAsync(api, accountId, "debit");
             await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => CreditSteps.DebitAsync(api, accountId, "invalid", -debit));
             api.FlushMetrics();

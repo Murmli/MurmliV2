@@ -85,6 +85,35 @@ public class ExtensionsTests
     }
 
     [Fact]
+    public async Task AddApi_RevenueCatParametersSet_PassesParameterReferencesInsteadOfValues()
+    {
+        var environment = await AppHostEnvironment.GetAsync(
+            "api",
+            [
+                "--Parameters:revenuecat-api-key=plain-text-key",
+                "--Parameters:revenuecat-project-id=plain-text-project",
+                "--Parameters:revenuecat-webhook-authorization=plain-text-authorization",
+                "--Parameters:revenuecat-webhook-signing-secret=plain-text-secret",
+            ]
+        );
+
+        Assert.Equal(
+            [
+                "{revenuecat-api-key.value}",
+                "{revenuecat-project-id.value}",
+                "{revenuecat-webhook-authorization.value}",
+                "{revenuecat-webhook-signing-secret.value}",
+            ],
+            [
+                environment["RevenueCat__ApiKey"],
+                environment["RevenueCat__ProjectId"],
+                environment["RevenueCat__WebhookAuthorization"],
+                environment["RevenueCat__WebhookSigningSecret"],
+            ]
+        );
+    }
+
+    [Fact]
     public async Task AddApi_AnthropicParametersSet_PassesParameterReferencesInsteadOfValues()
     {
         var environment = await AppHostEnvironment.GetAsync(

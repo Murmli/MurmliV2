@@ -1,4 +1,5 @@
 using System.Net;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Murmli.Backend.Api.Tests.Infrastructure;
 using Murmli.Backend.Billing.Credits;
@@ -82,7 +83,6 @@ public class CreditLedgerTests(PostgresFixture postgres) : IClassFixture<Postgre
     [Theory]
     [InlineData("grant")]
     [InlineData("debit")]
-    [InlineData("expire")]
     public async Task Book_SameOperationConcurrently_BooksOnce(string operation)
     {
         await using var api = await StartApiAsync();
@@ -93,12 +93,9 @@ public class CreditLedgerTests(PostgresFixture postgres) : IClassFixture<Postgre
             Enumerable
                 .Range(0, 10)
                 .Select(async _ =>
-                    operation switch
-                    {
-                        "grant" => await CreditSteps.GrantAsync(api, accountId, operation, 7) == CreditBookingResult.Booked,
-                        "debit" => await CreditSteps.DebitAsync(api, accountId, operation, 7) == CreditDebitResult.Booked,
-                        _ => await CreditSteps.ExpireAsync(api, accountId, operation, CreditExpiryCause.StoreRefund) == CreditBookingResult.Booked,
-                    }
+                    operation == "grant"
+                        ? await CreditSteps.GrantAsync(api, accountId, operation, 7) == CreditBookingResult.Booked
+                        : await CreditSteps.DebitAsync(api, accountId, operation, 7) == CreditDebitResult.Booked
                 )
         );
 
@@ -369,7 +366,7 @@ public class CreditLedgerTests(PostgresFixture postgres) : IClassFixture<Postgre
     }
 
     [Fact]
-    public async Task ExpireAsync_StartingCredits_ExpiresOnlyThem()
+    public async Task ExpireStartingCredits_BesideOtherLots_ExpiresOnlyThem()
     {
         await using var api = await StartApiAsync();
         var accountId = await api.GetMeAsync(AuthUserId);
@@ -377,21 +374,25 @@ public class CreditLedgerTests(PostgresFixture postgres) : IClassFixture<Postgre
         await CreditSteps.GrantAsync(api, accountId, "grant-2", 50, ExpiryDate);
         api.TimeProvider.SetUtcNow(Start.AddDays(1));
 
-        Assert.Equal(
-            CreditBookingResult.Booked,
-            await CreditSteps.ExpireAsync(api, accountId, "subscription", CreditExpiryCause.Subscription, CreditLotSelection.StartingCredits)
-        );
+        Assert.True(await CreditSteps.ExpireStartingCreditsAsync(api, accountId));
 
         Assert.Equal(50, await CreditSteps.GetBalanceAsync(api, accountId));
         var credits = await CreditQueries.ReadAsync(api, accountId);
         Assert.Equal([(30, 0), (50, 50)], credits.Rests);
         Assert.Equal(Start.AddDays(1), credits.GetLot(30).ExpiredAt);
         Assert.Null(credits.GetLot(50).ExpiredAt);
-        AssertBooking(credits, "subscription", CreditBookingKind.Expiry, CreditExpiryCause.Subscription, -30, Start.AddDays(1));
+        AssertBooking(
+            credits,
+            CreditSteps.StartingCreditsExpiryOperationId,
+            CreditBookingKind.Expiry,
+            CreditExpiryCause.Subscription,
+            -30,
+            Start.AddDays(1)
+        );
     }
 
     [Fact]
-    public async Task ExpireAsync_StartingCreditsBelowZero_RaisesBalanceAndKeepsOtherLots()
+    public async Task ExpireStartingCredits_BelowZero_RaisesBalanceAndKeepsOtherLots()
     {
         await using var api = await StartApiAsync();
         var accountId = await api.GetMeAsync(AuthUserId);
@@ -399,20 +400,17 @@ public class CreditLedgerTests(PostgresFixture postgres) : IClassFixture<Postgre
         await CreditSteps.DebitAsync(api, accountId, "debit", 14);
         await CreditSteps.GrantAsync(api, accountId, "grant-2", 30);
 
-        Assert.Equal(
-            CreditBookingResult.Booked,
-            await CreditSteps.ExpireAsync(api, accountId, "subscription", CreditExpiryCause.Subscription, CreditLotSelection.StartingCredits)
-        );
+        Assert.True(await CreditSteps.ExpireStartingCreditsAsync(api, accountId));
 
         Assert.Equal(30, await CreditSteps.GetBalanceAsync(api, accountId));
         var credits = await CreditQueries.ReadAsync(api, accountId);
         Assert.Equal([(10, 0), (30, 30)], credits.Rests);
-        Assert.Equal([(10, 4)], credits.GetChanges("subscription"));
-        AssertBooking(credits, "subscription", CreditBookingKind.Expiry, CreditExpiryCause.Subscription, 4, Start);
+        Assert.Equal([(10, 4)], credits.GetChanges(CreditSteps.StartingCreditsExpiryOperationId));
+        AssertBooking(credits, CreditSteps.StartingCreditsExpiryOperationId, CreditBookingKind.Expiry, CreditExpiryCause.Subscription, 4, Start);
     }
 
     [Fact]
-    public async Task ExpireAsync_AllLotsAfterStoreRefund_BooksOneExpiryWithOneChangePerLotWithRest()
+    public async Task ExpireRefundedAsync_SeveralLots_BooksOneExpiryWithOneChangePerLotWithRest()
     {
         await using var api = await StartApiAsync();
         var accountId = await api.GetMeAsync(AuthUserId);
@@ -422,38 +420,52 @@ public class CreditLedgerTests(PostgresFixture postgres) : IClassFixture<Postgre
         await CreditSteps.DebitAsync(api, accountId, "debit-2", 26);
         await CreditSteps.GrantAsync(api, accountId, "grant-3", 30, ExpiryDate);
 
-        Assert.Equal(CreditBookingResult.Booked, await CreditSteps.ExpireAsync(api, accountId, "refund", CreditExpiryCause.StoreRefund));
+        await CreditSteps.RefundAsync(api, accountId);
 
         Assert.Equal(0, await CreditSteps.GetBalanceAsync(api, accountId));
         var credits = await CreditQueries.ReadAsync(api, accountId);
-        AssertBooking(credits, "refund", CreditBookingKind.Expiry, CreditExpiryCause.StoreRefund, -24, Start);
-        Assert.Equal([(20, 6), (30, -30)], credits.GetChanges("refund"));
+        AssertBooking(credits, CreditSteps.RefundOperationId, CreditBookingKind.Expiry, CreditExpiryCause.StoreRefund, -24, Start);
+        Assert.Equal([(20, 6), (30, -30)], credits.GetChanges(CreditSteps.RefundOperationId));
         Assert.All(credits.Lots, lot => Assert.Equal(Start, lot.ExpiredAt));
+    }
+
+    [Fact]
+    public async Task ExpireRefundedAsync_Concurrently_BooksOnce()
+    {
+        await using var api = await StartApiAsync();
+        var accountId = await api.GetMeAsync(AuthUserId);
+        await CreditSteps.GrantAsync(api, accountId, "grant", 10);
+
+        await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => CreditSteps.RefundAsync(api, accountId)));
+
+        var credits = await CreditQueries.ReadAsync(api, accountId);
+        Assert.Equal(2, credits.Bookings.Count);
+        Assert.Equal([(10, -10)], credits.GetChanges(CreditSteps.RefundOperationId));
     }
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task ExpireAsync_RepeatedAfterLaterGrant_KeepsLaterLot(bool hadLot)
+    public async Task ExpireStartingCredits_RepeatedAfterLaterGrant_KeepsLaterLot(bool hadLot)
     {
         await using var api = await StartApiAsync();
         var accountId = await api.GetMeAsync(AuthUserId);
         if (hadLot)
         {
-            await CreditSteps.GrantAsync(api, accountId, "grant-1", 10);
+            await CreditSteps.GrantAsync(api, accountId, "grant-1", 10, kind: CreditBookingKind.StartingCredits);
         }
 
-        Assert.Equal(CreditBookingResult.Booked, await CreditSteps.ExpireAsync(api, accountId, "refund", CreditExpiryCause.StoreRefund));
+        await CreditSteps.ExpireStartingCreditsAsync(api, accountId);
         await CreditSteps.GrantAsync(api, accountId, "grant-2", 40);
 
-        Assert.Equal(CreditBookingResult.AlreadyBooked, await CreditSteps.ExpireAsync(api, accountId, "refund", CreditExpiryCause.StoreRefund));
+        await CreditSteps.ExpireStartingCreditsAsync(api, accountId);
 
         Assert.Equal(40, await CreditSteps.GetBalanceAsync(api, accountId));
-        Assert.Equal(hadLot ? -10 : 0, (await CreditQueries.ReadAsync(api, accountId)).GetBooking("refund").Amount);
+        Assert.Equal(hadLot ? 3 : 1, (await CreditQueries.ReadAsync(api, accountId)).Bookings.Count);
     }
 
     [Fact]
-    public async Task ExpireAsync_LotPastExpiryDate_BooksItWithItsDateAndNotWithTheCause()
+    public async Task ExpireRefundedAsync_LotPastExpiryDate_BooksItWithItsDateAndNotWithTheCause()
     {
         await using var api = await StartApiAsync();
         var accountId = await api.GetMeAsync(AuthUserId);
@@ -461,10 +473,10 @@ public class CreditLedgerTests(PostgresFixture postgres) : IClassFixture<Postgre
         await CreditSteps.GrantAsync(api, accountId, "grant-2", 20);
         api.TimeProvider.SetUtcNow(ExpiryDate.AddDays(1));
 
-        await CreditSteps.ExpireAsync(api, accountId, "refund", CreditExpiryCause.StoreRefund);
+        await CreditSteps.RefundAsync(api, accountId);
 
         var credits = await CreditQueries.ReadAsync(api, accountId);
-        Assert.Equal([(20, -20)], credits.GetChanges("refund"));
+        Assert.Equal([(20, -20)], credits.GetChanges(CreditSteps.RefundOperationId));
         AssertBooking(credits, $"expiry:{credits.GetLot(10).Id}", CreditBookingKind.Expiry, CreditExpiryCause.Date, -10, ExpiryDate);
     }
 
@@ -526,7 +538,7 @@ public class CreditLedgerTests(PostgresFixture postgres) : IClassFixture<Postgre
         api.TimeProvider.SetUtcNow(expiredAt);
         if (isStoreRefund)
         {
-            await CreditSteps.ExpireAsync(api, accountId, "refund", CreditExpiryCause.StoreRefund);
+            await CreditSteps.RefundAsync(api, accountId);
         }
         else if (expiry == "dateBooked")
         {
@@ -614,16 +626,17 @@ public class CreditLedgerTests(PostgresFixture postgres) : IClassFixture<Postgre
     }
 
     [Fact]
-    public async Task ExpireAsync_AccountWithoutBalanceRow_BooksOperationForLaterRepeats()
+    public async Task ExecuteAsync_AccountWithoutBalanceRow_CreatesItAndKeepsLaterLots()
     {
         await using var api = await StartApiAsync();
         var accountId = await GetMeWithoutBalanceRowAsync(api);
 
-        Assert.Equal(CreditBookingResult.Booked, await CreditSteps.ExpireAsync(api, accountId, "refund", CreditExpiryCause.StoreRefund));
+        await CreditSteps.RefundAsync(api, accountId);
         await CreditSteps.GrantAsync(api, accountId, "grant", 10);
-        Assert.Equal(CreditBookingResult.AlreadyBooked, await CreditSteps.ExpireAsync(api, accountId, "refund", CreditExpiryCause.StoreRefund));
 
-        Assert.Equal([(10, 10)], (await CreditQueries.ReadAsync(api, accountId)).Rests);
+        var credits = await CreditQueries.ReadAsync(api, accountId);
+        Assert.Equal(1, credits.BalanceRowCount);
+        Assert.Equal([(10, 10)], credits.Rests);
     }
 
     [Fact]
@@ -633,7 +646,7 @@ public class CreditLedgerTests(PostgresFixture postgres) : IClassFixture<Postgre
         var accountId = Guid.NewGuid();
 
         Assert.Equal(CreditBookingResult.AccountGone, await CreditSteps.GrantAsync(api, accountId, "grant", 10));
-        Assert.Equal(CreditBookingResult.AccountGone, await CreditSteps.ExpireAsync(api, accountId, "refund", CreditExpiryCause.StoreRefund));
+        Assert.False(await CreditSteps.ExpireStartingCreditsAsync(api, accountId));
         Assert.Equal(CreditDebitResult.NotCovered, await CreditSteps.DebitAsync(api, accountId, "debit", 10));
         Assert.Equal(CreditBookingResult.AccountGone, await CreditSteps.ReverseAsync(api, accountId, "debit"));
         Assert.Equal(0, await CreditSteps.GetBalanceAsync(api, accountId));
@@ -686,6 +699,33 @@ public class CreditLedgerTests(PostgresFixture postgres) : IClassFixture<Postgre
         Assert.Equal(CreditDebitResult.Booked, await debit);
         Assert.Equal(HttpStatusCode.NoContent, await deletion);
         AssertEmpty(await CreditQueries.ReadAsync(api, accountId));
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_DeletionStartsBeforeItsEnd_HoldsTheMarkBack()
+    {
+        await using var api = await StartApiAsync();
+        var accountId = await api.GetMeAsync(AuthUserId);
+        var administration = new DatabaseAdministration(connectionString);
+        Task<HttpStatusCode>? deletion = null;
+
+        await CreditSteps.ExecuteAsync(
+            api,
+            accountId,
+            async (_, cancellationToken) =>
+            {
+                deletion = api.DeleteMeAsync(AuthUserId);
+                await administration.WaitForLockWaitersAsync(1);
+                await using var scope = api.Services.CreateAsyncScope();
+                Assert.False(
+                    await scope
+                        .ServiceProvider.GetRequiredService<MurmliDbContext>()
+                        .Users.AnyAsync(user => user.Id == accountId && user.DeletionStartedAt != null, cancellationToken)
+                );
+            }
+        );
+
+        Assert.Equal(HttpStatusCode.NoContent, await deletion!);
     }
 
     [Fact]
