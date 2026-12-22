@@ -211,6 +211,9 @@ namespace Murmli.Backend.Data.Migrations
                         .IsUnique()
                         .HasDatabaseName("ux_bookings_account_id_operation_id");
 
+                    b.HasIndex("AccountId", "BookedAt", "Id")
+                        .HasDatabaseName("ix_bookings_account_id_booked_at_id");
+
                     b.ToTable("bookings", "billing");
                 });
 

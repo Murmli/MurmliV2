@@ -1,7 +1,10 @@
+using System.Buffers.Binary;
+using System.Buffers.Text;
 using System.Net;
 using System.Text.Json;
 using Murmli.Backend.Api.Credits;
 using Murmli.Backend.Api.Tests.Infrastructure;
+using Murmli.Backend.Data.Billing;
 
 namespace Murmli.Backend.Api.Tests.Credits;
 
@@ -9,14 +12,31 @@ public class CreditEndpointsTests(PostgresFixture postgres) : IClassFixture<Post
 {
     private const string CreditsPath = "/v1/credits";
 
+    private const string BookingsPath = "/v1/credits/bookings";
+
     private const string PriceName = "RefineShoppingListItemPrice";
 
-    private static readonly DateTimeOffset ExpiryDate = new(2026, 1, 11, 0, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset Start = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
+    private static readonly DateTimeOffset ExpiryDate = Start.AddDays(10);
 
     private readonly string connectionString = postgres.CreateDatabaseConnectionString();
 
+    public static TheoryData<string> InvalidCursors =>
+        [
+            "",
+            "abc",
+            "%2B%2F",
+            CreateCursor(-1),
+            CreateCursor(DateTimeOffset.MaxValue.ToUnixTimeMilliseconds() + 1),
+            CreateCursor(long.MaxValue),
+            CreateCursor(0) + "AAAA",
+            CreateCursor(0)[..^2],
+            $"{CreateCursor(0)}&cursor={CreateCursor(0)}",
+        ];
+
     [Fact]
-    public async Task GetCredits_StartingCredits_ReturnsBalanceWithLotAndPrice()
+    public async Task CreditEndpoints_StartingCredits_ReturnBalanceWithLotAndPriceAndTheirBooking()
     {
         await using var api = await StartApiAsync(startingCredits: 30);
         var device = await SyncTestDevice.SignInAsync(api, firstSync: false);
@@ -25,12 +45,16 @@ public class CreditEndpointsTests(PostgresFixture postgres) : IClassFixture<Post
             """{"balance":30,"origin":"own","lots":[{"remaining":30,"expiresAt":null}],"prices":[{"actionKind":"refineShoppingListItem","price":3}]}""",
             await ReadBodyAsync(device, CreditsPath)
         );
+        Assert.Equal(
+            $$"""{"bookings":[{"kind":"startingCredits","cause":null,"actionKind":null,"amount":30,"bookedAt":{{Start.ToUnixTimeMilliseconds()}}}],"nextCursor":null}""",
+            await ReadBodyAsync(device, BookingsPath)
+        );
     }
 
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task CreditEndpoints_AccountWithoutCredits_ReturnZero(bool hasBalanceRow)
+    public async Task CreditEndpoints_AccountWithoutCredits_ReturnZeroAndEmptyHistory(bool hasBalanceRow)
     {
         await using var api = await StartApiAsync();
         var device = await SyncTestDevice.SignInAsync(api, firstSync: false);
@@ -40,9 +64,12 @@ public class CreditEndpointsTests(PostgresFixture postgres) : IClassFixture<Post
         }
 
         var credits = await GetCreditsAsync(device);
+        var page = await GetBookingsAsync(device);
 
         Assert.Equal(0, credits.Balance);
         Assert.Empty(credits.Lots);
+        Assert.Empty(page.Bookings);
+        Assert.Null(page.NextCursor);
     }
 
     [Fact]
@@ -83,20 +110,235 @@ public class CreditEndpointsTests(PostgresFixture postgres) : IClassFixture<Post
         );
     }
 
-    [Fact]
-    public async Task GetCredits_LotReachesItsExpiryDate_NoLongerCounts()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CreditEndpoints_LotReachesItsExpiryDate_AgreeInAnyOrder(bool historyFirst)
     {
         await using var api = await StartApiAsync(startingCredits: 5);
         var device = await SyncTestDevice.SignInAsync(api, firstSync: false);
         await CreditSteps.GrantAsync(api, device.AccountId, "quota", 10, ExpiryDate);
         api.TimeProvider.SetUtcNow(ExpiryDate.AddMilliseconds(-1));
-        var creditsBefore = await GetCreditsAsync(device);
+        Assert.Equal(15, (await GetCreditsAsync(device)).Balance);
+        Assert.DoesNotContain((await GetBookingsAsync(device)).Bookings, booking => booking.Kind == "expiry");
         api.TimeProvider.SetUtcNow(ExpiryDate);
 
+        var pageBeforeBalance = historyFirst ? await GetBookingsAsync(device) : null;
+        var credits = await GetCreditsAsync(device);
+        var page = pageBeforeBalance ?? await GetBookingsAsync(device);
+
+        Assert.Equal(5, credits.Balance);
+        Assert.Equal([new CreditLotResponse(5, null)], credits.Lots);
+        Assert.Equal(new CreditBookingResponse("expiry", "date", null, -10, ExpiryDate.ToUnixTimeMilliseconds()), page.Bookings[0]);
+        Assert.Equal([-10, 5, 10], page.Bookings.Select(booking => booking.Amount).Order());
+    }
+
+    [Fact]
+    public async Task CreditEndpoints_LotBelowZeroExpires_ShowBookingThatRaisesBalance()
+    {
+        await using var api = await StartApiAsync();
+        var device = await SyncTestDevice.SignInAsync(api, firstSync: false);
+        await CreditSteps.GrantAsync(api, device.AccountId, "quota", 10, ExpiryDate);
+        await CreditSteps.DebitAsync(api, device.AccountId, "order", 14);
+        api.TimeProvider.SetUtcNow(ExpiryDate.AddHours(1));
+
+        var page = await GetBookingsAsync(device);
         var credits = await GetCreditsAsync(device);
 
-        Assert.Equal((15, 5), (creditsBefore.Balance, credits.Balance));
-        Assert.Equal([new CreditLotResponse(5, null)], credits.Lots);
+        Assert.Equal(new CreditBookingResponse("expiry", "date", null, 4, ExpiryDate.ToUnixTimeMilliseconds()), page.Bookings[0]);
+        Assert.Equal(0, credits.Balance);
+        Assert.Empty(credits.Lots);
+    }
+
+    [Fact]
+    public async Task CreditEndpoints_SimultaneousRequestsAfterExpiryDate_BookExpiryOnce()
+    {
+        await using var api = await StartApiAsync();
+        var device = await SyncTestDevice.SignInAsync(api, firstSync: false);
+        await CreditSteps.GrantAsync(api, device.AccountId, "quota", 10, ExpiryDate);
+        api.TimeProvider.SetUtcNow(ExpiryDate);
+
+        var credits = Task.WhenAll(Enumerable.Range(0, 5).Select(_ => GetCreditsAsync(device)));
+        var pages = Task.WhenAll(Enumerable.Range(0, 5).Select(_ => GetBookingsAsync(device)));
+
+        Assert.All(await credits, response => Assert.Equal(0, response.Balance));
+        Assert.All(await pages, page => Assert.Equal([-10, 10], page.Bookings.Select(booking => booking.Amount)));
+    }
+
+    [Fact]
+    public async Task GetBookings_DebitReversalAndRefund_NameActionKindAndCause()
+    {
+        await using var api = await StartApiAsync();
+        var device = await SyncTestDevice.SignInAsync(api, firstSync: false);
+        await CreditSteps.GrantAsync(api, device.AccountId, "quota", 10, ExpiryDate);
+        api.TimeProvider.Advance(TimeSpan.FromMinutes(1));
+        await CreditSteps.DebitAsync(api, device.AccountId, "order", 3);
+        api.TimeProvider.Advance(TimeSpan.FromMinutes(1));
+        await CreditSteps.ReverseAsync(api, device.AccountId, "order");
+        api.TimeProvider.Advance(TimeSpan.FromMinutes(1));
+        await CreditSteps.ExpireAsync(api, device.AccountId, "refund", CreditExpiryCause.StoreRefund);
+        await CreditSteps.ExpireAsync(api, device.AccountId, "refund-of-nothing", CreditExpiryCause.StoreRefund);
+
+        var page = await GetBookingsAsync(device);
+
+        Assert.Equal(
+            [
+                new CreditBookingResponse("expiry", "storeRefund", null, -10, Start.AddMinutes(3).ToUnixTimeMilliseconds()),
+                new CreditBookingResponse("reversal", null, "refineShoppingListItem", 3, Start.AddMinutes(2).ToUnixTimeMilliseconds()),
+                new CreditBookingResponse("debit", null, "refineShoppingListItem", -3, Start.AddMinutes(1).ToUnixTimeMilliseconds()),
+                new CreditBookingResponse("quota", null, null, 10, Start.ToUnixTimeMilliseconds()),
+            ],
+            page.Bookings
+        );
+    }
+
+    [Fact]
+    public async Task GetBookings_ReversalIntoExpiredLot_ShowsReversalAndNewExpiry()
+    {
+        await using var api = await StartApiAsync();
+        var device = await SyncTestDevice.SignInAsync(api, firstSync: false);
+        await CreditSteps.GrantAsync(api, device.AccountId, "quota", 10, ExpiryDate);
+        api.TimeProvider.Advance(TimeSpan.FromMinutes(1));
+        await CreditSteps.DebitAsync(api, device.AccountId, "order", 3);
+        api.TimeProvider.SetUtcNow(ExpiryDate.AddDays(1));
+        await CreditSteps.ReverseAsync(api, device.AccountId, "order");
+
+        var page = await GetBookingsAsync(device);
+
+        // The reversal and the expiry it causes carry the same time, so either can stand first
+        Assert.Equal([("expiry", -3), ("reversal", 3)], page.Bookings.Take(2).Select(booking => (booking.Kind, booking.Amount)).Order());
+        Assert.Equal([-7, -3, 10], page.Bookings.Skip(2).Select(booking => booking.Amount));
+        Assert.Equal(0, (await GetCreditsAsync(device)).Balance);
+    }
+
+    [Fact]
+    public async Task GetBookings_ExpiryWithoutChangeOfBalance_IsNotReturned()
+    {
+        await using var api = await StartApiAsync();
+        var device = await SyncTestDevice.SignInAsync(api, firstSync: false);
+        await CreditSteps.GrantAsync(api, device.AccountId, "quota-1", 10, ExpiryDate);
+        api.TimeProvider.Advance(TimeSpan.FromMinutes(1));
+        await CreditSteps.DebitAsync(api, device.AccountId, "order", 15);
+        api.TimeProvider.Advance(TimeSpan.FromMinutes(1));
+        await CreditSteps.GrantAsync(api, device.AccountId, "quota-2", 5);
+        var creditsBefore = await GetCreditsAsync(device);
+        await CreditSteps.ExpireAsync(api, device.AccountId, "refund", CreditExpiryCause.StoreRefund);
+
+        var page = await GetBookingsAsync(device);
+        var credits = await GetCreditsAsync(device);
+
+        Assert.Equal([-5, 5], creditsBefore.Lots.Select(lot => lot.Remaining));
+        Assert.Empty(credits.Lots);
+        Assert.Equal((0, 0), (creditsBefore.Balance, credits.Balance));
+        Assert.Equal([5, -15, 10], page.Bookings.Select(booking => booking.Amount));
+    }
+
+    [Fact]
+    public async Task GetBookings_SeveralPagesWithEqualTimes_ReturnsEachBookingOnceWhileNewOnesArrive()
+    {
+        await using var api = await StartApiAsync();
+        var device = await SyncTestDevice.SignInAsync(api, firstSync: false);
+        await CreditSteps.GrantAsync(api, device.AccountId, "expiring", 1000, ExpiryDate);
+        for (var amount = 1; amount < 100; amount++)
+        {
+            await CreditSteps.GrantAsync(api, device.AccountId, $"grant-{amount}", amount);
+            // Finer than the cursor: all grants stay within the same millisecond
+            api.TimeProvider.Advance(TimeSpan.FromTicks(50));
+        }
+
+        api.TimeProvider.SetUtcNow(ExpiryDate.AddMilliseconds(-1));
+        var first = await GetBookingsAsync(device);
+        api.TimeProvider.SetUtcNow(ExpiryDate.AddHours(1));
+        await CreditSteps.GrantAsync(api, device.AccountId, "new", 5000);
+        var second = await GetBookingsAsync(device, first.NextCursor);
+        var refreshed = await GetBookingsAsync(device);
+
+        Assert.Equal((50, 50), (first.Bookings.Count, second.Bookings.Count));
+        Assert.Null(second.NextCursor);
+        Assert.Equal([.. Enumerable.Range(1, 99), 1000], first.Bookings.Concat(second.Bookings).Select(booking => booking.Amount).Order());
+        Assert.Equal([5000, -1000], refreshed.Bookings.Take(2).Select(booking => booking.Amount));
+    }
+
+    [Fact]
+    public async Task GetBookings_EarlierBookingCommittedBetweenPages_NeitherRepeatsNorHidesOthers()
+    {
+        await using var api = await StartApiAsync();
+        var device = await SyncTestDevice.SignInAsync(api, firstSync: false);
+        for (var amount = 1; amount <= 60; amount++)
+        {
+            api.TimeProvider.SetUtcNow(Start.AddMinutes(amount));
+            await CreditSteps.GrantAsync(api, device.AccountId, $"grant-{amount}", amount);
+        }
+
+        var first = await GetBookingsAsync(device);
+        api.TimeProvider.AdjustTime(Start.AddMinutes(30.5));
+        await CreditSteps.GrantAsync(api, device.AccountId, "late-1", 1000);
+        api.TimeProvider.AdjustTime(Start.AddMinutes(6.5));
+        await CreditSteps.GrantAsync(api, device.AccountId, "late-2", 2000);
+        var second = await GetBookingsAsync(device, first.NextCursor);
+
+        Assert.Equal(Enumerable.Range(11, 50).Reverse(), first.Bookings.Select(booking => booking.Amount));
+        Assert.Equal([10, 9, 8, 7, 2000, 6, 5, 4, 3, 2, 1], second.Bookings.Select(booking => booking.Amount));
+    }
+
+    [Fact]
+    public async Task GetBookings_OtherAccount_NeverReturnsForeignBookings()
+    {
+        await using var api = await StartApiAsync();
+        var device = await SyncTestDevice.SignInAsync(api, firstSync: false);
+        var otherDevice = await SyncTestDevice.SignInAsync(api, firstSync: false);
+        await CreditSteps.GrantAsync(api, otherDevice.AccountId, "grant", 7);
+        api.TimeProvider.Advance(TimeSpan.FromMinutes(1));
+        for (var index = 0; index < 51; index++)
+        {
+            await CreditSteps.GrantAsync(api, device.AccountId, $"grant-{index}", 1);
+        }
+
+        var foreignCursor = (await GetBookingsAsync(device)).NextCursor;
+        var page = await GetBookingsAsync(otherDevice);
+        var pageAfterForeignCursor = await GetBookingsAsync(otherDevice, foreignCursor);
+
+        Assert.NotNull(foreignCursor);
+        Assert.Equal([7], page.Bookings.Select(booking => booking.Amount));
+        Assert.Equal([7], pageAfterForeignCursor.Bookings.Select(booking => booking.Amount));
+        Assert.Equal(7, (await GetCreditsAsync(otherDevice)).Balance);
+    }
+
+    [Theory]
+    [MemberData(nameof(InvalidCursors))]
+    public async Task GetBookings_InvalidCursor_ReturnsInvalidRequest(string cursor)
+    {
+        await using var api = await StartApiAsync();
+        var device = await SyncTestDevice.SignInAsync(api, firstSync: false);
+
+        using var response = await device.SendAuthorizedAsync(HttpMethod.Get, $"{BookingsPath}?cursor={cursor}");
+
+        await SyncTestDevice.AssertProblemAsync(response, HttpStatusCode.BadRequest, TestProblemTypes.InvalidRequest);
+    }
+
+    [Fact]
+    public async Task GetBookings_CursorAtTheEdgesOfTime_IsAccepted()
+    {
+        await using var api = await StartApiAsync(startingCredits: 5);
+        var device = await SyncTestDevice.SignInAsync(api, firstSync: false);
+
+        var beforeFirstTime = await GetBookingsAsync(device, CreateCursor(0));
+        var beforeLastTime = await GetBookingsAsync(device, CreateCursor(DateTimeOffset.MaxValue.ToUnixTimeMilliseconds()));
+
+        Assert.Empty(beforeFirstTime.Bookings);
+        Assert.Single(beforeLastTime.Bookings);
+    }
+
+    [Fact]
+    public async Task GetBookings_KindsOfNewerVersion_AreReturnedAsStored()
+    {
+        await using var api = await StartApiAsync(startingCredits: 5);
+        var device = await SyncTestDevice.SignInAsync(api, firstSync: false);
+        await new DatabaseAdministration(connectionString).SetCreditBookingKindsAsync(device.AccountId, "futureKind", "futureCause", "futureAction");
+
+        var booking = Assert.Single((await GetBookingsAsync(device)).Bookings);
+
+        Assert.Equal(("futureKind", "futureCause", "futureAction"), (booking.Kind, booking.Cause, booking.ActionKind));
     }
 
     [Fact]
@@ -127,6 +369,7 @@ public class CreditEndpointsTests(PostgresFixture postgres) : IClassFixture<Post
 
     [Theory]
     [InlineData(CreditsPath)]
+    [InlineData(BookingsPath)]
     public async Task CreditEndpoints_DueExpiryNotBookableInTime_ReturnServiceUnavailable(string path)
     {
         await using var api = await StartApiAsync(
@@ -148,6 +391,7 @@ public class CreditEndpointsTests(PostgresFixture postgres) : IClassFixture<Post
 
     [Theory]
     [InlineData(CreditsPath)]
+    [InlineData(BookingsPath)]
     public async Task CreditEndpoints_WithoutAccount_ReturnAccountGone(string path)
     {
         await using var api = await StartApiAsync();
@@ -159,6 +403,7 @@ public class CreditEndpointsTests(PostgresFixture postgres) : IClassFixture<Post
 
     [Theory]
     [InlineData(CreditsPath)]
+    [InlineData(BookingsPath)]
     public async Task CreditEndpoints_WithoutToken_ReturnUnauthorized(string path)
     {
         await using var api = await StartApiAsync();
@@ -170,6 +415,7 @@ public class CreditEndpointsTests(PostgresFixture postgres) : IClassFixture<Post
 
     [Theory]
     [InlineData(CreditsPath)]
+    [InlineData(BookingsPath)]
     public async Task CreditEndpoints_AccountDeletionStarted_ReturnAccountGone(string path)
     {
         await using var api = await StartApiAsync();
@@ -191,6 +437,19 @@ public class CreditEndpointsTests(PostgresFixture postgres) : IClassFixture<Post
 
     private static async Task<CreditsResponse> GetCreditsAsync(SyncTestDevice device) =>
         JsonSerializer.Deserialize<CreditsResponse>(await ReadBodyAsync(device, CreditsPath), JsonSerializerOptions.Web)!;
+
+    private static async Task<CreditBookingListResponse> GetBookingsAsync(SyncTestDevice device, string? cursor = null) =>
+        JsonSerializer.Deserialize<CreditBookingListResponse>(
+            await ReadBodyAsync(device, cursor is null ? BookingsPath : $"{BookingsPath}?cursor={cursor}"),
+            JsonSerializerOptions.Web
+        )!;
+
+    private static string CreateCursor(long time)
+    {
+        var bytes = new byte[24];
+        BinaryPrimitives.WriteInt64BigEndian(bytes, time);
+        return Base64Url.EncodeToString(bytes);
+    }
 
     private Task<ApiHost> StartApiAsync(int startingCredits = 0, params (string Key, string? Value)[] configuration)
     {

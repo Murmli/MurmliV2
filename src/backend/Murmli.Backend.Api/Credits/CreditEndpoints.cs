@@ -12,6 +12,8 @@ internal static class CreditEndpoints
 {
     private const string OwnBalance = "own";
 
+    private const int BookingsPerPage = 50;
+
     public static async Task<IResult> GetCreditsAsync(
         HttpContext httpContext,
         [FromServices] CreditLedger ledger,
@@ -40,6 +42,44 @@ internal static class CreditEndpoints
                         .Select(lot => new CreditLotResponse(lot.Remaining, lot.ExpiresAt?.ToUnixTimeMilliseconds())),
                 ],
                 prices
+            )
+        );
+    }
+
+    public static async Task<IResult> ListBookingsAsync(
+        HttpContext httpContext,
+        string? cursor,
+        [FromServices] CreditLedger ledger,
+        CancellationToken cancellationToken
+    )
+    {
+        if (httpContext.Features.Get<AccountFeature>() is not { IsBeingDeleted: false } account)
+        {
+            return AccountGone();
+        }
+
+        CreditBookingPosition? before = null;
+        if (cursor is not null && !CreditBookingCursor.TryDecode(cursor, out before))
+        {
+            return TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest, type: ProblemTypes.InvalidRequest);
+        }
+
+        // One more than the page shows whether another page follows
+        var bookings = await ledger.GetBookingsAsync(account.AccountId, before, BookingsPerPage + 1, cancellationToken);
+        return TypedResults.Ok(
+            new CreditBookingListResponse(
+                [
+                    .. bookings
+                        .Take(BookingsPerPage)
+                        .Select(booking => new CreditBookingResponse(
+                            booking.Kind,
+                            booking.Cause,
+                            booking.ActionKind,
+                            booking.Amount,
+                            booking.BookedAt.ToUnixTimeMilliseconds()
+                        )),
+                ],
+                bookings.Count > BookingsPerPage ? CreditBookingCursor.Encode(bookings[BookingsPerPage - 1]) : null
             )
         );
     }

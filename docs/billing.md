@@ -91,6 +91,7 @@ Den Kontostand eines Kontos in Credits führt nur `CreditLedger` (`Credits/Credi
 | --- | --- | --- |
 | `AddStartingCredits` | hängt das [Startguthaben](#startguthaben) eines neuen Kontos an den Context, ohne zu speichern | – |
 | `GetOpenLotsAsync` | liefert die nicht verfallenen Chargen in der Reihenfolge, in der Abbuchungen sie nutzen, und hält dabei [fällige](#verfall) fest | Chargen, auch mit Rest 0, der Kontostand ist die Summe ihrer Reste; leer für ein Konto ohne Chargen und für ein unbekanntes Konto |
+| `GetBookingsAsync` | hält ebenso fällige Chargen fest und liefert danach die Buchungen mit einem Betrag ungleich 0, die neuesten zuerst, ab einer Stelle im Verlauf | Buchungen mit ihren Kennungen, wie sie gespeichert sind |
 | `GetCoveredAccountIds` | Abfrage der Konten mit einem Kontostand über 0, zum Einbau in eine Suche nach Arbeit; sperrt nichts und hält nichts fest, die Deckung prüft `DebitAsync` erneut | `IQueryable<Guid>` |
 | `GrantAsync` | Gutschrift: legt eine neue Charge mit der vollen Menge an | `Booked`, `AlreadyBooked`, `AccountGone` |
 | `DebitAsync` | Abbuchung der vollen Menge für einen [Auftrag](#aufträge), nur bei einem Kontostand über 0 und nur zusammen mit seinem Start | `Booked`, `AlreadyBooked`, `NotCovered`, `NotStarted` |
@@ -124,7 +125,7 @@ Ein Auftrag ist eine einzelne Ausführung einer Aktion, die Credits kostet. Beza
 ### Verfall
 
 - Ab genau `expires_at` zählt eine Charge nicht mehr, gemessen am `TimeProvider` und ohne Zeitplan, also auch, wenn zu dem Zeitpunkt keine Instanz der API läuft.
-- Als Buchung festgehalten wird der Verfall beim nächsten Zugriff: von jeder schreibenden Einheit unter ihrer Sperre, bevor sie rechnet, und von `GetOpenLotsAsync` in einer eigenen Einheit, wenn eine fällige Charge einen Rest ungleich 0 hat. Je Charge entsteht eine Buchung mit dem Vorgang `expiry:<Id der Charge>`, dem Anlass `date` und `expires_at` als Zeitpunkt. Eine Abbuchung ohne Deckung hält ihn ebenso fest.
+- Als Buchung festgehalten wird der Verfall beim nächsten Zugriff: von jeder schreibenden Einheit unter ihrer Sperre, bevor sie rechnet, und von `GetOpenLotsAsync`, das auch `GetBookingsAsync` zuerst aufruft, in einer eigenen Einheit, wenn eine fällige Charge einen Rest ungleich 0 hat. Je Charge entsteht eine Buchung mit dem Vorgang `expiry:<Id der Charge>`, dem Anlass `date` und `expires_at` als Zeitpunkt. Eine Abbuchung ohne Deckung hält ihn ebenso fest.
 - Eine fällige Charge mit Rest 0 bekommt nur `expired_at`, keine Buchung.
 - Verfällt eine Charge mit einem Rest unter 0, hebt die Buchung den Kontostand.
 - Ein Verfall mit Anlass (`ExpireAsync`) ist eine Buchung mit einer Zeile je Charge mit Rest ungleich 0. Die Buchung entsteht auch mit dem Betrag 0, sonst träfe eine Wiederholung des Vorgangs spätere Chargen.
@@ -134,14 +135,17 @@ Ein Auftrag ist eine einzelne Ausführung einer Aktion, die Credits kostet. Beza
 - Jede schreibende Einheit ist eine eigene Transaktion, sperrt zuerst die Zeile des Kontos in `billing.balances` und liest erst danach. Buchungen desselben Kontos laufen so nacheinander, keine geht verloren ([database.md](database.md#abo-und-credits)).
 - `Billing:LockTimeout` (Standard 5 s, erlaubt 1 ms bis 30 s) begrenzt das Warten. Danach endet der Aufruf nach den Retries mit einer Störung der Datenbank (`IsDatabaseDisturbance()`), ohne dass etwas gebucht ist.
 - Reihenfolge der Sperren: Eine Einheit sperrt genau einen Kontostand und nie zugleich einen Bereich des Abgleichs. Braucht ein Vorgang beides, dann in getrennten Transaktionen.
-- Außer `AddStartingCredits` keine Methode innerhalb einer Transaktion des Aufrufers aufrufen, auch nicht `GetOpenLotsAsync`. Eine Einheit leert den Change Tracker des Contexts vorher und nachher, ungespeicherte Änderungen des Aufrufers gingen verloren.
+- Außer `AddStartingCredits` keine Methode innerhalb einer Transaktion des Aufrufers aufrufen, auch nicht `GetOpenLotsAsync` und `GetBookingsAsync`. Eine Einheit leert den Change Tracker des Contexts vorher und nachher, ungespeicherte Änderungen des Aufrufers gingen verloren.
 
 ### Lesen für die App
 
-`GET /v1/credits` ([api.md](api.md#credits)) zeigt den Kontostand mit seinen Chargen und die Preise.
+`GET /v1/credits` zeigt den Kontostand mit seinen Chargen und die Preise, `GET /v1/credits/bookings` den Verlauf der Buchungen ([api.md](api.md#credits)).
 
 - Kontostand und Chargen kommen aus derselben Liste von `GetOpenLotsAsync`, die gezeigten Reste ergeben deshalb immer den gezeigten Kontostand. Chargen mit Rest 0 fehlen in der Antwort: Von ihnen kann nichts mehr verfallen, und aufgebrauchte Chargen ohne Verfallsdatum sammelten sich dort für immer.
 - Die Preise liest der Endpunkt über `BillingSettings.ActionPrices`, wie jede Abbuchung den ihren. So kann keine Aktion Credits kosten, ohne dass die App ihren Preis kennt.
+- Der Verlauf lässt Buchungen mit dem Betrag 0 aus: Sie ändern den Kontostand nicht. Es sind Verfälle ohne Rest, gebucht nur für eine Wiederholung ihres Vorgangs, und Verfälle über Chargen, deren Reste sich aufheben.
+- Art, Anlass und Art der Aktion liest der Verlauf als Text, wie sie gespeichert sind, nie mit `Get`: Nach einem Rollback scheiterte sonst eine ganze Seite an einer Buchung, deren Kennung nur die neuere Version kennt. Das schützt nur Buchungen ohne eigene Charge: Eine neue Art einer Gutschrift steht auch an ihrer Charge, und die lesen beide Endpunkte und jede Abbuchung mit `Get`. Eine Version, die diese Art nicht kennt, scheitert deshalb an jedem Konto mit einer solchen offenen Charge.
+- Jeder Zeitpunkt einer Buchung ist auf Millisekunden gekürzt (`TruncateToMilliseconds`). Der Cursor des Verlaufs kennt nur Millisekunden: Mit feineren Zeiten fehlten auf der nächsten Seite Buchungen aus derselben Millisekunde.
 
 ### Löschung und Sicherung
 
@@ -150,7 +154,7 @@ Ein Auftrag ist eine einzelne Ausführung einer Aktion, die Credits kostet. Beza
 
 ### Logs und Metriken
 
-Kontostand, Mengen, Art, Anlass und Art der Aktion einer Buchung stehen in keinem Log, keinem Span-Attribut und keiner Meldung einer Exception. Abfragen vergleichen sie nie mit einem festen Wert (`Cause != null` statt `Kind == CreditBookingKind.Expiry`), sonst stünde er im Text der Anweisung. Buchungen zählt nur eine Metrik nach ihrer Art ([telemetry.md](telemetry.md#abo-und-credits)).
+Kontostand, Mengen, Art, Anlass und Art der Aktion einer Buchung stehen in keinem Log, keinem Span-Attribut und keiner Meldung einer Exception. Abfragen vergleichen sie nie mit einem festen Wert außer 0 (`Cause != null` statt `Kind == CreditBookingKind.Expiry`), sonst stünde er im Text der Anweisung. Buchungen zählt nur eine Metrik nach ihrer Art ([telemetry.md](telemetry.md#abo-und-credits)).
 
 ## Entscheidungen
 
@@ -170,3 +174,4 @@ Kontostand, Mengen, Art, Anlass und Art der Aktion einer Buchung stehen in keine
 | Die Rückbuchung erkennt man am Vorgang, nicht an einer eigenen Spalte | `reversal:…` und `expiry:…:…` nennen den Auftrag, und der eindeutige Index auf dem Vorgang lässt beide nur einmal zu. |
 | Anlass des erneuten Verfalls aus der ersten Buchung zum Zeitpunkt `expired_at` | Verworfen: eine Spalte an der Charge. Falsch wäre der Anlass nur, wenn zwei Verfälle eines Kontos mit verschiedenen Anlässen in dieselbe Millisekunde fallen. |
 | Eigene Einheit statt der Helfer des Sync-Kerns | Sie sind `internal`, und die Bibliothek kennt den Kern nicht. Die wenigen Zeilen stehen deshalb in `CreditLedger.ExecuteUnitAsync`. |
+| Der Verlauf bucht einen fälligen Verfall, bevor er liest | Verworfen: ihn nur in der Abfrage zu berechnen. Die Regeln des Verfalls stünden dann an einer zweiten Stelle, und die Zeile bekäme die Id, nach der die Seiten geordnet sind, erst mit der späteren Buchung. |

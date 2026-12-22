@@ -209,6 +209,16 @@ public static class WebApplicationExtensions
                 "Returns the credit balance the account pays from with its origin, its lots and the price per kind of action. The values and the problem types are described in docs/api.md."
             )
             .AddEndpointFilter<DatabaseDisturbanceFilter>();
+        version1
+            .MapGet("/credits/bookings", CreditEndpoints.ListBookingsAsync)
+            .Produces<CreditBookingListResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .WithDescription(
+                "Lists the bookings of the credit balance page by page, the newest first. The values, the cursor and the problem types are described in docs/api.md."
+            )
+            .AddEndpointFilter<DatabaseDisturbanceFilter>();
         version1.MapGet("/products", ProductEndpoints.SearchAsync);
         var syncOptions = application.Services.GetRequiredService<IOptions<SyncOptions>>().Value;
         version1

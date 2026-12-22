@@ -76,6 +76,40 @@ public sealed class CreditLedger
         return [.. InOrderOfUse(lots.Where(lot => !IsDue(lot, now)))];
     }
 
+    public async Task<IReadOnlyList<CreditBookingEntry>> GetBookingsAsync(
+        Guid accountId,
+        CreditBookingPosition? before,
+        int count,
+        CancellationToken cancellationToken = default
+    )
+    {
+        // Books the due expiries, which belong to the history from their date on
+        await GetOpenLotsAsync(accountId, cancellationToken);
+        // The history shows changes of the balance, and an expiry can leave it as it is
+        var bookings = context.Set<CreditBooking>().Where(booking => booking.AccountId == accountId && booking.Amount != 0);
+        if (before is not null)
+        {
+            bookings = bookings.Where(booking =>
+                EF.Functions.LessThan(ValueTuple.Create(booking.BookedAt, booking.Id), ValueTuple.Create(before.BookedAt, before.Id))
+            );
+        }
+
+        return await bookings
+            .OrderByDescending(booking => booking.BookedAt)
+            .ThenByDescending(booking => booking.Id)
+            .Take(count)
+            // As stored: a kind that only a newer version knows must not fail the whole page
+            .Select(booking => new CreditBookingEntry(
+                booking.Id,
+                (string)(object)booking.Kind,
+                (string?)(object?)booking.Cause,
+                (string?)(object?)booking.ActionKind,
+                booking.Amount,
+                booking.BookedAt
+            ))
+            .ToListAsync(cancellationToken);
+    }
+
     public Task<CreditBookingResult> GrantAsync(
         Guid accountId,
         string operationId,

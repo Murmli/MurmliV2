@@ -137,7 +137,7 @@ Der Reader der Einstellungen ([billing.md](billing.md#ungültige-einträge)) log
 | 4000 | `BillingSettingInvalid` | Error | `SettingName` | der Eintrag einer bekannten Einstellung fehlt, lässt sich nicht lesen oder liegt außerhalb des erlaubten Bereichs, es gilt der Standard |
 | 4001 | `BillingSettingWithoutDefault` | Error | `SettingName` | ein Eintrag gilt nicht, weil die Konfiguration keinen Standard für ihn nennt |
 
-Buchungen zum Kontostand ([billing.md](billing.md#kontostand)) zählt `BillingTelemetry` (Meter `Murmli.Backend.Billing`), eigene Logs haben sie nicht. Kontostand, Mengen, Art, Anlass und Art der Aktion stehen in keinem Log, keinem Span-Attribut und keiner Meldung einer Exception; ihre SQL-Parameter erscheinen nur unter `Telemetry:RecordSensitiveData` ([Sensible Daten](#sensible-daten)). `CreditLedgerTelemetryTests` prüft beides, auch für `GET /v1/credits` und den Preis darin.
+Buchungen zum Kontostand ([billing.md](billing.md#kontostand)) zählt `BillingTelemetry` (Meter `Murmli.Backend.Billing`), eigene Logs haben sie nicht. Kontostand, Mengen, Art, Anlass und Art der Aktion stehen in keinem Log, keinem Span-Attribut und keiner Meldung einer Exception; ihre SQL-Parameter erscheinen nur unter `Telemetry:RecordSensitiveData` ([Sensible Daten](#sensible-daten)). `CreditLedgerTelemetryTests` prüft beides, auch für `GET /v1/credits` samt Preis und `GET /v1/credits/bookings`. Der Cursor des Verlaufs steht als Teil der URL im Span seiner Anfrage (`url.query`): Er trägt nur Zeitpunkt und Id einer Buchung.
 
 | Instrument | Art, Einheit | Tags | Aufgezeichnet |
 | --- | --- | --- | --- |

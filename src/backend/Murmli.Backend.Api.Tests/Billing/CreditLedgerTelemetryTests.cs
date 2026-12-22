@@ -77,6 +77,7 @@ public class CreditLedgerTelemetryTests(PostgresFixture postgres)
             api.TimeProvider.SetUtcNow(expiryDate);
             var credits = await ReadBodyAsync(device, "/v1/credits");
             Assert.All([$"{startingCredits + secondGrant}", $"{price}"], value => Assert.Contains(value, credits, StringComparison.Ordinal));
+            Assert.Contains($"{-debit}", await ReadBodyAsync(device, "/v1/credits/bookings"), StringComparison.Ordinal);
             await CreditSteps.ExpireAsync(api, accountId, "refund", CreditExpiryCause.StoreRefund);
             await CreditSteps.ReverseAsync(api, accountId, "debit");
             await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => CreditSteps.DebitAsync(api, accountId, "invalid", -debit));
