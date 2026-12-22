@@ -87,6 +87,10 @@ jobs:
       BILLING_DEFAULTS: ${{ secrets.BILLING_DEFAULTS }}
       ANTHROPIC_API_KEYS: ${{ secrets.ANTHROPIC_API_KEYS }}
       ANTHROPIC_MODEL: ${{ secrets.ANTHROPIC_MODEL }}
+      REVENUECAT_API_KEY: ${{ secrets.REVENUECAT_API_KEY }}
+      REVENUECAT_PROJECT_ID: ${{ secrets.REVENUECAT_PROJECT_ID }}
+      REVENUECAT_WEBHOOK_AUTHORIZATION: ${{ secrets.REVENUECAT_WEBHOOK_AUTHORIZATION }}
+      REVENUECAT_WEBHOOK_SIGNING_SECRET: ${{ secrets.REVENUECAT_WEBHOOK_SIGNING_SECRET }}
 
   deliver-app:
     needs: [lint, test, build-app, build-widgetbook, vulnerability-scan]
