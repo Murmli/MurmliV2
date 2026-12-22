@@ -1,0 +1,367 @@
+using System.Data;
+using System.Globalization;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.Options;
+using Murmli.Backend.Billing.Configuration;
+using Murmli.Backend.Billing.Diagnostics;
+using Murmli.Backend.Billing.Extensions;
+using Murmli.Backend.Data;
+using Murmli.Backend.Data.Billing;
+
+namespace Murmli.Backend.Billing.Credits;
+
+public sealed class CreditLedger
+{
+    private const int MaximumOperationIdLength = 200;
+
+    private readonly MurmliDbContext context;
+
+    private readonly BillingTelemetry telemetry;
+
+    private readonly TimeProvider timeProvider;
+
+    private readonly string lockTimeout;
+
+    internal CreditLedger(MurmliDbContext context, BillingTelemetry telemetry, TimeProvider timeProvider, IOptions<BillingOptions> options)
+    {
+        this.context = context;
+        this.telemetry = telemetry;
+        this.timeProvider = timeProvider;
+        lockTimeout = string.Create(CultureInfo.InvariantCulture, $"{(long)options.Value.LockTimeout.TotalMilliseconds}ms");
+    }
+
+    // The caller saves together with the new account and calls RecordCommittedBookings afterwards
+    public void AddStartingCredits(Guid accountId, int amount, DateTimeOffset now)
+    {
+        context.Set<CreditBalance>().Add(new CreditBalance { AccountId = accountId });
+        if (amount > 0)
+        {
+            AddGrant(
+                new CreditOperation(accountId, "starting-credits", Guid.NewGuid(), now.TruncateToMilliseconds()),
+                Guid.NewGuid(),
+                CreditBookingKind.StartingCredits,
+                amount,
+                expiresAt: null
+            );
+        }
+    }
+
+    public void RecordCommittedBookings()
+    {
+        foreach (var entry in context.ChangeTracker.Entries<CreditBooking>())
+        {
+            telemetry.RecordBooking(entry.Entity.Kind);
+        }
+    }
+
+    public async Task<int> GetBalanceAsync(Guid accountId, CancellationToken cancellationToken = default)
+    {
+        var now = timeProvider.GetUtcNow().TruncateToMilliseconds();
+        var openLots = await OpenLotsOf(accountId).AsNoTracking().ToListAsync(cancellationToken);
+        if (!openLots.Any(lot => IsDue(lot, now) && lot.Remaining != 0))
+        {
+            return openLots.Where(lot => !IsDue(lot, now)).Sum(lot => lot.Remaining);
+        }
+
+        return await ExecuteUnitAsync(
+            async attemptCancellationToken =>
+            {
+                await LockBalanceAsync(accountId, attemptCancellationToken);
+                var lots = await ExpireDueLotsAsync(accountId, now, attemptCancellationToken);
+                await context.SaveChangesAsync(attemptCancellationToken);
+                return lots.Sum(lot => lot.Remaining);
+            },
+            cancellationToken
+        );
+    }
+
+    public Task<CreditBookingResult> GrantAsync(
+        Guid accountId,
+        string operationId,
+        CreditBookingKind kind,
+        int amount,
+        DateTimeOffset? expiresAt,
+        CancellationToken cancellationToken = default
+    )
+    {
+        ThrowIfNotPositive(amount);
+        var operation = CreateOperation(accountId, operationId);
+        var lotId = Guid.NewGuid();
+        return BookAsync(operation, _ => AddGrant(operation, lotId, kind, amount, expiresAt?.TruncateToMilliseconds()), cancellationToken);
+    }
+
+    public Task<CreditDebitResult> DebitAsync(Guid accountId, string operationId, int amount, CancellationToken cancellationToken = default)
+    {
+        ThrowIfNotPositive(amount);
+        var operation = CreateOperation(accountId, operationId);
+        return ExecuteUnitAsync(
+            async attemptCancellationToken =>
+            {
+                // Without a row nothing is locked, so a later read could see the lot of a concurrent first grant
+                if (!await LockBalanceAsync(accountId, attemptCancellationToken))
+                {
+                    return CreditDebitResult.NotCovered;
+                }
+
+                if (await IsBookedAsync(operation, attemptCancellationToken))
+                {
+                    return CreditDebitResult.AlreadyBooked;
+                }
+
+                var lots = await ExpireDueLotsAsync(accountId, operation.BookedAt, attemptCancellationToken);
+                var isCovered = lots.Sum(lot => lot.Remaining) > 0;
+                if (isCovered)
+                {
+                    AddDebit(operation, lots, amount);
+                }
+
+                await context.SaveChangesAsync(attemptCancellationToken);
+                return isCovered ? CreditDebitResult.Booked : CreditDebitResult.NotCovered;
+            },
+            cancellationToken
+        );
+    }
+
+    public Task<CreditBookingResult> ExpireAsync(
+        Guid accountId,
+        string operationId,
+        CreditExpiryCause cause,
+        CreditLotSelection selection,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var operation = CreateOperation(accountId, operationId);
+        return BookAsync(
+            operation,
+            lots =>
+                AddExpiry(
+                    operation,
+                    cause,
+                    [.. lots.Where(lot => selection == CreditLotSelection.All || lot.Kind == CreditBookingKind.StartingCredits)]
+                ),
+            cancellationToken
+        );
+    }
+
+    private Task<CreditBookingResult> BookAsync(CreditOperation operation, Action<List<CreditLot>> addBooking, CancellationToken cancellationToken) =>
+        ExecuteUnitAsync(
+            async attemptCancellationToken =>
+            {
+                if (!await LockOrCreateBalanceAsync(operation.AccountId, attemptCancellationToken))
+                {
+                    return CreditBookingResult.AccountGone;
+                }
+
+                if (await IsBookedAsync(operation, attemptCancellationToken))
+                {
+                    return CreditBookingResult.AlreadyBooked;
+                }
+
+                addBooking(await ExpireDueLotsAsync(operation.AccountId, operation.BookedAt, attemptCancellationToken));
+                await context.SaveChangesAsync(attemptCancellationToken);
+                return CreditBookingResult.Booked;
+            },
+            cancellationToken
+        );
+
+    private async Task<TResult> ExecuteUnitAsync<TResult>(
+        Func<CancellationToken, Task<TResult>> executeAttemptAsync,
+        CancellationToken cancellationToken
+    )
+    {
+        try
+        {
+            var result = await context
+                .Database.CreateExecutionStrategy()
+                .ExecuteInTransactionAsync(
+                    async attemptCancellationToken =>
+                    {
+                        context.ChangeTracker.Clear();
+                        context.Database.AutoSavepointsEnabled = false;
+                        await context.Database.ExecuteSqlAsync(
+                            $"SELECT set_config('lock_timeout', {lockTimeout}, true)",
+                            attemptCancellationToken
+                        );
+                        return await executeAttemptAsync(attemptCancellationToken);
+                    },
+                    // A replay after an ambiguous commit finds the operation booked and the lots expired and changes nothing
+                    _ => Task.FromResult(false),
+                    IsolationLevel.ReadCommitted,
+                    cancellationToken
+                );
+            RecordCommittedBookings();
+            return result;
+        }
+        finally
+        {
+            // The caller goes on with this context: its next save must not write what a failed unit left behind
+            context.ChangeTracker.Clear();
+        }
+    }
+
+    // A LINQ operator after FromSql would wrap the lock in a subquery
+    private async Task<bool> LockBalanceAsync(Guid accountId, CancellationToken cancellationToken) =>
+        (
+            await context
+                .Set<CreditBalance>()
+                .FromSql($"SELECT * FROM billing.balances WHERE account_id = {accountId} FOR NO KEY UPDATE")
+                .AsNoTracking()
+                .ToListAsync(cancellationToken)
+        ).Count > 0;
+
+    private async Task<bool> LockOrCreateBalanceAsync(Guid accountId, CancellationToken cancellationToken)
+    {
+        if (await LockBalanceAsync(accountId, cancellationToken))
+        {
+            return true;
+        }
+
+        // The lock on the account waits for an open deletion and then finds no account instead of failing on the foreign key
+        await context.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO billing.balances (account_id)
+            SELECT id FROM identity.users WHERE id = {accountId} FOR KEY SHARE
+            ON CONFLICT (account_id) DO NOTHING
+            """,
+            cancellationToken
+        );
+        // A concurrent unit may have inserted the row, then only this lock protects it
+        return await LockBalanceAsync(accountId, cancellationToken);
+    }
+
+    private Task<bool> IsBookedAsync(CreditOperation operation, CancellationToken cancellationToken) =>
+        context
+            .Set<CreditBooking>()
+            .AnyAsync(booking => booking.AccountId == operation.AccountId && booking.OperationId == operation.Id, cancellationToken);
+
+    private IQueryable<CreditLot> OpenLotsOf(Guid accountId) =>
+        context.Set<CreditLot>().Where(lot => lot.AccountId == accountId && lot.ExpiredAt == null);
+
+    private async Task<List<CreditLot>> ExpireDueLotsAsync(Guid accountId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var lots = await OpenLotsOf(accountId).AsTracking().ToListAsync(cancellationToken);
+        foreach (var lot in lots.Where(lot => IsDue(lot, now)))
+        {
+            if (lot.Remaining == 0)
+            {
+                lot.ExpiredAt = lot.ExpiresAt;
+            }
+            else
+            {
+                AddExpiry(
+                    new CreditOperation(accountId, $"expiry:{lot.Id}", Guid.NewGuid(), lot.ExpiresAt!.Value),
+                    CreditExpiryCause.Date,
+                    [lot]
+                );
+            }
+        }
+
+        return [.. lots.Where(lot => lot.ExpiredAt is null)];
+    }
+
+    private void AddGrant(CreditOperation operation, Guid lotId, CreditBookingKind kind, int amount, DateTimeOffset? expiresAt)
+    {
+        var lot = new CreditLot
+        {
+            Id = lotId,
+            AccountId = operation.AccountId,
+            Kind = kind,
+            Amount = amount,
+            ExpiresAt = expiresAt,
+            CreatedAt = operation.BookedAt,
+        };
+        context.Set<CreditLot>().Add(lot);
+        AddBooking(operation, kind, amount);
+        ChangeRemaining(operation, lot, amount);
+    }
+
+    private void AddDebit(CreditOperation operation, List<CreditLot> lots, int amount)
+    {
+        AddBooking(operation, CreditBookingKind.Debit, -amount);
+        var sources = lots.Where(lot => lot.Remaining > 0)
+            .OrderBy(lot => lot.ExpiresAt is null)
+            .ThenBy(lot => lot.ExpiresAt)
+            .ThenBy(lot => lot.CreatedAt)
+            .ThenBy(lot => lot.Id)
+            .ToList();
+        var outstanding = amount;
+        foreach (var lot in sources)
+        {
+            // The last lot also carries what no lot covers
+            var taken = lot == sources[^1] ? outstanding : Math.Min(outstanding, lot.Remaining);
+            ChangeRemaining(operation, lot, -taken);
+            outstanding -= taken;
+            if (outstanding == 0)
+            {
+                break;
+            }
+        }
+    }
+
+    private void AddExpiry(CreditOperation operation, CreditExpiryCause cause, List<CreditLot> lots)
+    {
+        AddBooking(operation, CreditBookingKind.Expiry, -lots.Sum(lot => lot.Remaining), cause);
+        foreach (var lot in lots)
+        {
+            lot.ExpiredAt = operation.BookedAt;
+            if (lot.Remaining != 0)
+            {
+                ChangeRemaining(operation, lot, -lot.Remaining);
+            }
+        }
+    }
+
+    private void AddBooking(CreditOperation operation, CreditBookingKind kind, int amount, CreditExpiryCause? cause = null) =>
+        context
+            .Set<CreditBooking>()
+            .Add(
+                new CreditBooking
+                {
+                    Id = operation.BookingId,
+                    AccountId = operation.AccountId,
+                    OperationId = operation.Id,
+                    Kind = kind,
+                    Cause = cause,
+                    Amount = amount,
+                    BookedAt = operation.BookedAt,
+                }
+            );
+
+    private void ChangeRemaining(CreditOperation operation, CreditLot lot, int change)
+    {
+        lot.Remaining += change;
+        context
+            .Set<CreditBookingLot>()
+            .Add(
+                new CreditBookingLot
+                {
+                    BookingId = operation.BookingId,
+                    LotId = lot.Id,
+                    Amount = change,
+                }
+            );
+    }
+
+    private CreditOperation CreateOperation(Guid accountId, string operationId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(operationId);
+        if (operationId.Length > MaximumOperationIdLength)
+        {
+            throw new ArgumentException($"An operation id has at most {MaximumOperationIdLength} characters.", nameof(operationId));
+        }
+
+        return new CreditOperation(accountId, operationId, Guid.NewGuid(), timeProvider.GetUtcNow().TruncateToMilliseconds());
+    }
+
+    private static bool IsDue(CreditLot lot, DateTimeOffset now) => lot.ExpiresAt <= now;
+
+    private static void ThrowIfNotPositive(int amount)
+    {
+        if (amount <= 0)
+        {
+            // Without the actual value, which no message may contain
+            throw new ArgumentOutOfRangeException(nameof(amount), "The amount must be greater than zero.");
+        }
+    }
+}

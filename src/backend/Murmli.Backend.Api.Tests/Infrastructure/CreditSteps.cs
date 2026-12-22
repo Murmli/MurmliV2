@@ -1,0 +1,43 @@
+using Microsoft.Extensions.DependencyInjection;
+using Murmli.Backend.Billing.Credits;
+using Murmli.Backend.Data.Billing;
+
+namespace Murmli.Backend.Api.Tests.Infrastructure;
+
+internal static class CreditSteps
+{
+    public static Task<int> GetBalanceAsync(ApiHost api, Guid accountId) =>
+        UseLedgerAsync(api, ledger => ledger.GetBalanceAsync(accountId, TestContext.Current.CancellationToken));
+
+    public static Task<CreditBookingResult> GrantAsync(
+        ApiHost api,
+        Guid accountId,
+        string operationId,
+        int amount,
+        DateTimeOffset? expiresAt = null,
+        CreditBookingKind? kind = null
+    ) =>
+        UseLedgerAsync(
+            api,
+            ledger =>
+                ledger.GrantAsync(accountId, operationId, kind ?? CreditBookingKind.Quota, amount, expiresAt, TestContext.Current.CancellationToken)
+        );
+
+    public static Task<CreditDebitResult> DebitAsync(ApiHost api, Guid accountId, string operationId, int amount) =>
+        UseLedgerAsync(api, ledger => ledger.DebitAsync(accountId, operationId, amount, TestContext.Current.CancellationToken));
+
+    public static Task<CreditBookingResult> ExpireAsync(
+        ApiHost api,
+        Guid accountId,
+        string operationId,
+        CreditExpiryCause cause,
+        CreditLotSelection selection = CreditLotSelection.All
+    ) =>
+        UseLedgerAsync(api, ledger => ledger.ExpireAsync(accountId, operationId, cause, selection, TestContext.Current.CancellationToken));
+
+    private static async Task<T> UseLedgerAsync<T>(ApiHost api, Func<CreditLedger, Task<T>> use)
+    {
+        await using var scope = api.Services.CreateAsyncScope();
+        return await use(scope.ServiceProvider.GetRequiredService<CreditLedger>());
+    }
+}
