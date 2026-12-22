@@ -255,6 +255,36 @@ public class SyncSimulationEnvironmentTests(PostgresFixture postgres) : IClassFi
     [InlineData("""{"outcome":"outage","articles":[{}]}""")]
     public Task AiProvider_InvalidBody_ReturnsBadRequest(string body) => PostControlAsync("/ai-provider", body, HttpStatusCode.BadRequest);
 
+    [Fact]
+    public async Task Credits_GrantToAccountWithoutCover_LetsNextRunRefineWaitingItem()
+    {
+        var (phone, listId, _) = await ItemRefinementSteps.CreateRawItemAsync(environment.Apis[0]);
+        var tablet = phone.OtherDevice(environment.Apis[1]);
+        await PostControlAsync(
+            "/ai-provider",
+            """{"outcome":"articles","articles":[{"name":"Brot","quantity":null,"unit":null,"category":"bakery"}]}"""
+        );
+        await PostControlAsync("/item-refinement");
+        await ItemRefinementSteps.AddRawItemAsync(environment.Apis[0], phone, listId);
+        await PostControlAsync("/item-refinement");
+        var itemsWithoutCover = GetItems(await tablet.SyncShoppingAsync(), listId);
+
+        await PostControlAsync("/credits", $$"""{"subject":"{{phone.AuthUserId}}","amount":1}""");
+        await PostControlAsync("/item-refinement");
+        var itemsChangedByGrant = GetItems(await tablet.SyncShoppingAsync(), listId);
+
+        Assert.Equal([(ItemRefinementSteps.RawText, true), ("Brot", false)], itemsWithoutCover);
+        Assert.Equal([("Brot", false)], itemsChangedByGrant);
+    }
+
+    [Theory]
+    [InlineData("""{"amount":1}""", HttpStatusCode.BadRequest)]
+    [InlineData("""{"subject":"unknown"}""", HttpStatusCode.BadRequest)]
+    [InlineData("""{"subject":"unknown","amount":0}""", HttpStatusCode.BadRequest)]
+    [InlineData("""{"subject":"unknown","amount":1}""", HttpStatusCode.NotFound)]
+    public Task Credits_InvalidBodyOrUnknownSubject_ReturnsClientError(string body, HttpStatusCode expectedStatus) =>
+        PostControlAsync("/credits", body, expectedStatus);
+
     private async Task PostControlAsync(string path, string? body = null, HttpStatusCode expectedStatus = HttpStatusCode.NoContent)
     {
         var cancellationToken = TestContext.Current.CancellationToken;

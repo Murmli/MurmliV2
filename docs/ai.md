@@ -140,7 +140,7 @@ Eigener Code schreibt Eingaben und Ergebnisse der KI nie in Logs, Span-Attribute
 
 - `AiProviderHttpMessageHandler` ersetzt den Anbieter in `ApiHost` an der HTTP-Schnittstelle, SDK, Fehlerzuordnung und Reihenfolge der Schlüssel laufen echt. Ohne vorgegebene Antwort liefert er eine Störung, eine vergessene Antwort sieht so nie wie ein Erfolg aus.
 - `ApiHost` schaltet den Hintergrunddienst ab, Tests starten das Bereinigen mit `ItemRefinementSteps.RunAsync`. Nur die Tests des Dienstes schalten ihn ein.
-- In der Simulationsumgebung stellt `POST /ai-provider` der Steuer-App die Antwort des Anbieters ein, und `POST /item-refinement` startet das Bereinigen ([sync.md](sync.md#simulationsumgebung)).
+- In der Simulationsumgebung stellt `POST /ai-provider` der Steuer-App die Antwort des Anbieters ein, `POST /item-refinement` startet das Bereinigen, und `POST /credits` schreibt Credits gut ([sync.md](sync.md#simulationsumgebung)).
 
 ## Entscheidungen
 

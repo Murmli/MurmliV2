@@ -25,7 +25,8 @@ Die Definitionen stehen in `BillingSettings` (`Settings/BillingSettings.cs`): Na
 | --- | --- |
 | Dev | GitHub-Secret `BILLING_DEFAULTS` im Environment `development`, weitergereicht über den AppHost-Parameter `billing-defaults` ([azure.md](azure.md#secret-parameter)) |
 | lokal | `Parameters:billing-defaults` in `appsettings.Development.json` des AppHost, erfundene Werte, nichts einzurichten; auch die Tests, die den AppHost starten, nutzen sie |
-| Tests der API, Lasttests und Simulationsumgebung | erfundene Werte in `ApiHost.BillingDefaults`, einzelne Tests überschreiben sie je Einstellung (`BillingDefaultsJson.With`) |
+| Tests der API und Lasttests | erfundene Werte in `ApiHost.BillingDefaults`, einzelne Tests überschreiben sie je Einstellung (`BillingDefaultsJson.With`) |
+| Simulationsumgebung | eigene erfundene Werte in `SyncSimulationEnvironment` ([sync.md](sync.md#simulationsumgebung)) |
 
 Die API startet nicht (`BillingOptionsValidator`, `ValidateOnStart`), wenn `Billing:Defaults` fehlt oder kein JSON-Objekt ist, einen Namen doppelt nennt, einen verschachtelten Wert oder `null` enthält oder wenn der Standard einer bekannten Einstellung fehlt, sich nicht lesen lässt oder außerhalb des erlaubten Bereichs liegt. Die Meldung nennt den Schlüssel und den Namen der Einstellung, nie einen Wert. Namen, die der Code nicht kennt, übergeht die API: Der Standard einer neuen Einstellung steht schon in der Konfiguration, bevor die Version deployt wird, die sie bringt.
 
