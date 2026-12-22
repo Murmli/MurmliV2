@@ -19,7 +19,7 @@ Der Pfad trägt die Major-Version (`/v1/...`), weil alte App-Versionen aus den S
 
 ## OpenAPI-Dokument
 
-- `/openapi/v1.json` (OpenAPI 3.2) beschreibt automatisch alle Endpunkte unter `/v1`, `/health` nicht. Es dient derzeit dazu, einen Client-Generator für Flutter auszuprobieren.
+- `/openapi/v1.json` (OpenAPI 3.2) beschreibt automatisch alle Endpunkte unter `/v1` außer `POST /v1/revenuecat/events` (`ExcludeFromDescription`, ihn ruft nur RevenueCat auf), `/health` nicht. Es dient derzeit dazu, einen Client-Generator für Flutter auszuprobieren.
 - Eingeschaltet nur lokal und in Azure Dev (`OpenApi:Enabled`, vom AppHost als `OpenApi__Enabled` weitergereicht), dort ohne Anmeldung erreichbar. Sonst ist die Route nicht gemappt (401 bzw. 404 wie bei Pfaden ohne Version).
 - `/v1/sync` deklariert Anfrage, Antwort und Problem-Typen ausdrücklich (`Accepts`, `Produces`, `ProducesProblem`), weil der Endpunkt den Body selbst liest und ein eigenes `IResult` zurückgibt; Kommandos und `fields` sind darin freie Objekte, die Felder je Datentyp stehen in [sync.md](sync.md).
 - `PUT /v1/users/me/display-name` deklariert Antwort und Problem-Typen ausdrücklich (`Produces`, `ProducesProblem`), weil der Handler `IResult` zurückgibt und `ServiceUnavailableProblem` keine Metadaten trägt; den Body (`DisplayNameRequest`) beschreibt das Binding von Minimal API selbst.
@@ -54,7 +54,7 @@ Thekenartikel brauchen keine eigene Regel: Ihr Code wechselt mit jeder Packung u
 
 Nach dem Commit übernimmt der Kern den Namen in die aktiven Mitgliedseinträge des Kontos ([sync.md](sync.md#bereiche-und-mitglieder)), auch bei unverändertem Namen. Scheitert diese Übernahme an einer Störung der Datenbank, etwa an einer Sperre, bleibt der Name gesetzt und der Endpunkt antwortet mit 503; dieselbe Anfrage noch einmal holt die Übernahme nach, ohne als Änderung zu zählen. Der Handler gibt dem Kern `CancellationToken.None` mit, damit eine abgebrochene Verbindung die Übernahme nicht mittendrin beendet.
 
-Störungen der Datenbank (`IsDatabaseDisturbance()`, auch eine Sperre nach erschöpften Retries) fängt der Endpunktfilter `DatabaseDisturbanceFilter` (`Murmli.Backend.Api/Database`, per `AddEndpointFilter`): Er loggt `DatabaseUnavailable` (2003, Warning mit Exception und `UserId`) und antwortet mit `ServiceUnavailableProblem` wie die `UserTelemetryMiddleware` ([Pipeline](#pipeline)). Derzeit haben ihn dieser Endpunkt, `GET` und `DELETE /v1/users/me` ([authentication.md](authentication.md#konto-löschen)), die Endpunkte des Teilens ([Teilen](#teilen)), die Endpunkte zu Credits ([Credits](#credits)) und das Melden eines Kaufs ([Abo](#abo)), `/v1/sync` behandelt Störungen selbst. Als Endpunktfilter, nicht als `IExceptionHandler`, lässt er `ExceptionHandlerOptions.SuppressDiagnosticsCallback` unberührt.
+Störungen der Datenbank (`IsDatabaseDisturbance()`, auch eine Sperre nach erschöpften Retries) fängt der Endpunktfilter `DatabaseDisturbanceFilter` (`Murmli.Backend.Api/Database`, per `AddEndpointFilter`): Er loggt `DatabaseUnavailable` (2003, Warning mit Exception und `UserId`) und antwortet mit `ServiceUnavailableProblem` wie die `UserTelemetryMiddleware` ([Pipeline](#pipeline)). Derzeit haben ihn dieser Endpunkt, `GET` und `DELETE /v1/users/me` ([authentication.md](authentication.md#konto-löschen)), die Endpunkte des Teilens ([Teilen](#teilen)), die Endpunkte zu Credits ([Credits](#credits)) und die beiden zum Abo ([Abo](#abo)), `/v1/sync` behandelt Störungen selbst. Als Endpunktfilter, nicht als `IExceptionHandler`, lässt er `ExceptionHandlerOptions.SuppressDiagnosticsCallback` unberührt.
 
 ## Teilen
 
@@ -169,11 +169,11 @@ Jeder Handler prüft in dieser Reihenfolge:
 
 ## Abo
 
-Die Handler zum [Abo-Stand](billing.md#abo-stand) liegen in `Murmli.Backend.Api/Subscriptions` (`SubscriptionEndpoints`).
+Zwei Endpunkte ([#281](https://github.com/Murmli/MurmliV2/issues/281)) halten den [Abo-Stand](billing.md#abo-stand) aktuell, einer für die App und einer für RevenueCat. Die Handler liegen in `Murmli.Backend.Api/Subscriptions` (`SubscriptionEndpoints`).
 
 ### Kauf melden
 
-`POST /v1/users/me/purchases` ([#281](https://github.com/Murmli/MurmliV2/issues/281)) ruft die App nach einem Kauf und nach einer Wiederherstellung auf, ohne Body: Das Backend fragt selbst bei RevenueCat nach und übernimmt nichts, was die App behauptet. Der neue Stand und seine Buchungen sind gespeichert, wenn die 200 ankommt:
+`POST /v1/users/me/purchases` ruft die App nach einem Kauf und nach einer Wiederherstellung auf, ohne Body: Das Backend fragt selbst bei RevenueCat nach und übernimmt nichts, was die App behauptet. Der neue Stand und seine Buchungen sind gespeichert, wenn die 200 ankommt:
 
 ```json
 { "subscriptionChanged": true }
@@ -186,6 +186,24 @@ Die Handler zum [Abo-Stand](billing.md#abo-stand) liegen in `Murmli.Backend.Api/
 3. `SubscriptionRefresher.RefreshAsync`: Erreicht das Backend RevenueCat nicht oder lehnt RevenueCat ab, 502 `store-unavailable`, der gespeicherte Stand bleibt. Dasselbe gilt, wenn wegen verschiedener Uhren zweier Instanzen offen ist, ob die Antwort neuer ist als der gespeicherte Stand ([billing.md](billing.md#stand)). Die Abfrage läuft auch weiter, wenn die Verbindung abbricht, denn die App kann direkt nach dem Kauf geschlossen werden.
 
 Jede Meldung lässt sich wiederholen, ohne etwas doppelt zu buchen.
+
+### Ereignisse von RevenueCat
+
+`POST /v1/revenuecat/events` ist der Webhook, an den RevenueCat Ereignisse zustellt, der einzige anonyme Endpunkt unter `/v1`. Ihn schützen zwei Prüfungen, die beide bestehen müssen:
+
+- Der Header `Authorization` gleicht genau `RevenueCat:WebhookAuthorization`.
+- Der Header `X-RevenueCat-Webhook-Signature` (`t=<Zeit>,v1=<Signatur>`) trägt die Signatur des Bodys: HMAC-SHA256 über `<Zeit>.<roher Body>` in Hex mit `RevenueCat:WebhookSigningSecret` als Schlüssel, als Text und nicht aus Hex gelesen.
+
+`RevenueCatWebhook` rechnet immer beide und vergleicht in konstanter Zeit, eine 401 sagt nicht, welche scheiterte. Das Alter der Signatur prüft er nicht, ein wiederholtes Ereignis wirkt ohnehin nur einmal.
+
+| Status | Wann |
+| --- | --- |
+| 200 | beide Prüfungen bestanden und das Ereignis gespeichert, auch ein unlesbares oder schon bekanntes; verarbeitet wird es danach im Hintergrund ([billing.md](billing.md#ereignisse)) |
+| 401 | Prüfung nicht bestanden, nichts gespeichert |
+| 413 | Body über 256 KB (`SubscriptionEndpoints.MaximumEventBytes`) |
+| 503 | Störung der Datenbank, RevenueCat stellt erneut zu |
+
+Ein Rate-Limit hat er nicht: Alle Ereignisse kommen von RevenueCat, eine abgewiesene Zustellung käme nur später noch einmal, und ohne beide Geheimnisse schreibt niemand in die Datenbank.
 
 ## Abgleich
 
@@ -210,7 +228,7 @@ Fehler, auf die Clients eigens reagieren, sind Problem Details mit `type` `tag:m
 
 | Code | Status | Header | Quelle |
 | --- | --- | --- | --- |
-| `service-unavailable` | 503 | `Retry-After` | `UserTelemetryMiddleware`, wenn der Abruf der Konto-Id, das Schreiben des Tags der letzten Anfrage oder die Vergabe des Anzeigenamens an einer Störung der Datenbank scheitert ([Pipeline](#pipeline)); `/v1/sync`, wenn der Kern an einer Störung der Datenbank scheitert oder die Frist der Anfrage abläuft; `PUT /v1/users/me/display-name`, `GET` und `DELETE /v1/users/me` (auch beim Abschluss einer begonnenen Kontolöschung, das Konto bleibt dann markiert, [authentication.md](authentication.md#konto-löschen)), die Endpunkte des Teilens, die zu Credits und das Melden eines Kaufs über `DatabaseDisturbanceFilter` ([Anzeigename](#anzeigename)) |
+| `service-unavailable` | 503 | `Retry-After` | `UserTelemetryMiddleware`, wenn der Abruf der Konto-Id, das Schreiben des Tags der letzten Anfrage oder die Vergabe des Anzeigenamens an einer Störung der Datenbank scheitert ([Pipeline](#pipeline)); `/v1/sync`, wenn der Kern an einer Störung der Datenbank scheitert oder die Frist der Anfrage abläuft; `PUT /v1/users/me/display-name`, `GET` und `DELETE /v1/users/me` (auch beim Abschluss einer begonnenen Kontolöschung, das Konto bleibt dann markiert, [authentication.md](authentication.md#konto-löschen)), die Endpunkte des Teilens, die zu Credits und die beiden zum Abo über `DatabaseDisturbanceFilter` ([Anzeigename](#anzeigename)) |
 | `account-gone` | 410 | – | `/v1/sync`, `GET /v1/sync/live`, `PUT /v1/users/me/display-name`, die Endpunkte des Teilens, die zu Credits und `POST /v1/users/me/purchases`: kein Konto zu `sub`, die Löschung des Kontos hat begonnen, oder (nicht bei den Endpunkten zu Credits) das Konto wurde während der Anfrage gelöscht |
 | `scope-not-found` | 404 | – | Endpunkte des Teilens: Bereich unbekannt, persönlich oder ohne aktiven Mitgliedseintrag des Kontos, beim Annehmen eines Angebots des Besitzes auch, wenn die Löschung des Kontos des Besitzers begonnen hat ([Teilen](#teilen)) |
 | `not-scope-owner` | 403 | – | Endpunkte des Teilens: Das Konto ist Mitglied, aber nicht Besitzer des Bereichs |
@@ -267,4 +285,6 @@ Fehler, auf die Clients eigens reagieren, sind Problem Details mit `type` `tag:m
 | Cursor weder signiert noch an das Konto gebunden | Die Abfrage filtert immer auf das eigene Konto, ein fremder oder erfundener Cursor ist deshalb nur eine andere Stelle im eigenen Verlauf. |
 | 400 bei einem nicht lesbaren Cursor statt der ersten Seite | Die erste Seite noch einmal zu liefern, zeigte Buchungen in der App doppelt. |
 | Kauf melden ohne Body, Antwort erst nach dem Speichern | Was die App über ihren Kauf weiß, ist keine Grundlage für Credits, und nach der 200 passt der Kontostand schon zum Kauf. Verworfen: nur auf das Ereignis von RevenueCat warten (es kommt später oder gar nicht, und lokal nie). |
+| Ereignisse von RevenueCat nur speichern, später verarbeiten | RevenueCat bricht eine langsame Zustellung ab und gibt nach wenigen Versuchen auf. Verworfen: in der Anfrage verarbeiten (ein Ausfall der API von RevenueCat ließe dann auch die Zustellung scheitern). |
+| Ereignisse von RevenueCat mit gemeinsamer 401 und ohne Zeitfenster für die Signatur | Die Antwort verrät nicht, welche der beiden Prüfungen scheiterte. Ein Zeitfenster schützte vor nichts, was die Id des Ereignisses nicht schon abfängt, und RevenueCat dokumentiert nicht, ob eine erneute Zustellung eine neue Zeit bekommt. |
 | Weder Id noch Vorgang einer Buchung in der Antwort | Der Vorgang enthält Ids von Chargen und Aufträgen, und die App braucht beides nicht. Als neue Felder können sie später dazukommen. |

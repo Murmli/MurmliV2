@@ -32,7 +32,9 @@ internal sealed class ApiHost : IAsyncDisposable
 {
     public const string AuthServiceKey = "test-service-key";
 
-    public const string BillingDefaults = """{"StartingCredits":4711,"RefineShoppingListItemPrice":7,"RenewalTolerance":"01:30:00"}""";
+    public const string BillingDefaults = """
+        {"StartingCredits":4711,"RefineShoppingListItemPrice":7,"RenewalTolerance":"01:30:00","RevenueCatEventRetention":"2.00:00:00"}
+        """;
 
     public const string RevenueCatApiKey = "test-revenuecat-key";
 
@@ -134,6 +136,7 @@ internal sealed class ApiHost : IAsyncDisposable
                 ["RevenueCat:ProjectId"] = RevenueCatHttpMessageHandler.ProjectId,
                 ["RevenueCat:WebhookAuthorization"] = WebhookAuthorization,
                 ["RevenueCat:WebhookSigningSecret"] = WebhookSigningSecret,
+                ["RevenueCat:BackgroundEnabled"] = "false",
                 ["PurchaseReports:PerAccountPerMinute"] = "1000000",
                 ["Sync:Cleanup:Enabled"] = "false",
                 ["Sync:RateLimits:DeviceRequestsPerMinute"] = "1000000",

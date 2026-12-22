@@ -14,5 +14,14 @@ public static class BillingSettings
 
     public static BillingSetting<TimeSpan> RenewalTolerance { get; } = new("RenewalTolerance", TimeSpan.Zero, TimeSpan.FromDays(7));
 
-    internal static IReadOnlyList<BillingSetting> All { get; } = [StartingCredits, .. ActionPrices.Values, RenewalTolerance];
+    public static BillingSetting<TimeSpan> RevenueCatEventRetention { get; } =
+        new("RevenueCatEventRetention", TimeSpan.FromDays(1), TimeSpan.FromDays(365));
+
+    internal static IReadOnlyList<BillingSetting> All { get; } =
+    [
+        StartingCredits,
+        .. ActionPrices.Values,
+        RenewalTolerance,
+        RevenueCatEventRetention,
+    ];
 }

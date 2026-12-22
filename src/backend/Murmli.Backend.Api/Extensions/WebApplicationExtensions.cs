@@ -60,6 +60,12 @@ public static class WebApplicationExtensions
             )
             .AddEndpointFilter<DatabaseDisturbanceFilter>();
         version1
+            .MapPost("/revenuecat/events", SubscriptionEndpoints.ReceiveEventAsync)
+            .AllowAnonymous()
+            .ExcludeFromDescription()
+            .WithMetadata(new RequestSizeLimitAttribute(SubscriptionEndpoints.MaximumEventBytes))
+            .AddEndpointFilter<DatabaseDisturbanceFilter>();
+        version1
             .MapPost("/scopes/{scopeId}/invitations", SharingEndpoints.CreateInvitationAsync)
             .Produces<CreatedInvitationResponse>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status403Forbidden)

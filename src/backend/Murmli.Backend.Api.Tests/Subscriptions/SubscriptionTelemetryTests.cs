@@ -39,22 +39,34 @@ public class SubscriptionTelemetryTests(PostgresFixture postgres) : IClassFixtur
         {
             accountId = await api.GetMeAsync(AuthUserId);
             Assert.True(await RefreshAsync(api, AuthUserId));
+            await SendEventAsync(api, CreateEvent("SecretEvent1", "INITIAL_PURCHASE", ("app_user_id", $"{accountId}")));
+            await SendEventAsync(api, CreateEvent("SecretEvent2", "SECRET_TYPE", ("app_user_id", $"{accountId}")));
+            await RunAsync(api);
             using var contrastClient = new HttpClient();
             using var response = await contrastClient.GetAsync($"{address}/contrast/{accountId}", TestContext.Current.CancellationToken);
             api.FlushMetrics();
         }
 
-        Assert.Equal([null], receivedTraceParents.Take(1));
+        Assert.Equal([null, null, null], receivedTraceParents.Take(3));
         var outgoing = Assert.Single(activities, activity =>
             activity.Source.Name == "System.Net.Http" && TestTelemetry.Describe(activity).Contains(address, StringComparison.Ordinal)
         );
         Assert.Contains("/contrast/", TestTelemetry.Describe(outgoing));
-        string[] forbiddenTexts = ["SecretSubscription", "prodtest", "98765.4321", "customers/", "sandbox"];
+        string[] forbiddenTexts = ["SecretSubscription", "prodtest", "98765.4321", "SecretEvent", "SECRET_TYPE", "customers/", "sandbox", "123.45"];
         Assert.All(activities.Select(TestTelemetry.Describe).Concat(logRecords.Select(TestTelemetry.Describe)), description =>
             AssertCarriesNone(description, forbiddenTexts)
         );
         Assert.All(metricSnapshots.Select(TestTelemetry.Describe), description =>
             AssertCarriesNone(description, [.. forbiddenTexts, $"{accountId}"])
+        );
+        Assert.Equal(
+            new Dictionary<string, long> { ["INITIAL_PURCHASE|processed"] = 1, ["unknown|processed"] = 1 },
+            TestMetrics.SumByTags(
+                metricSnapshots,
+                "murmli.billing.revenuecat.events.processed",
+                "murmli.billing.revenuecat.event.type",
+                "murmli.billing.revenuecat.event.outcome"
+            )
         );
     }
 

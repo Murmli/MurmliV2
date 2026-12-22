@@ -13,6 +13,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\Murmli.Backend.Data\Murmli.Backend.Data.csproj" />
+        <ProjectReference Include="..\Murmli.Backend.Telemetry\Murmli.Backend.Telemetry.csproj" />
     </ItemGroup>
 
 </Project>

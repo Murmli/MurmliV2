@@ -1,9 +1,12 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Murmli.Backend.Billing.RevenueCat;
 using Murmli.Backend.Billing.Subscriptions;
 using Murmli.Backend.Data.Billing;
 
@@ -51,6 +54,50 @@ internal static class RevenueCatSteps
     public static JsonObject CreateExpiredSubscription(string id, double startDay, double endDay) =>
         CreateSubscription(id, startDay, endDay, "expired", givesAccess: false);
 
+    public static byte[] CreateEvent(string id, string type, params (string Field, JsonNode? Value)[] fields)
+    {
+        var content = new JsonObject
+        {
+            ["id"] = id,
+            ["type"] = type,
+            ["price"] = 123.45,
+            ["field_added_later"] = new JsonObject { ["nested"] = new JsonArray(1) },
+        };
+        foreach (var (field, value) in fields)
+        {
+            content[field] = value;
+        }
+
+        return Encoding.UTF8.GetBytes(new JsonObject { ["api_version"] = "1.0", ["event"] = content }.ToJsonString());
+    }
+
+    public static string Sign(byte[] body, string secret = ApiHost.WebhookSigningSecret)
+    {
+        byte[] signedContent = [.. "1767225600."u8, .. body];
+        return $"t=1767225600,v1={Convert.ToHexStringLower(HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), signedContent))}";
+    }
+
+    public static Task<HttpStatusCode> SendEventAsync(ApiHost api, byte[] body) =>
+        SendEventAsync(api, body, ApiHost.WebhookAuthorization, Sign(body));
+
+    public static async Task<HttpStatusCode> SendEventAsync(ApiHost api, byte[] body, string? authorization, string? signature)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/v1/revenuecat/events") { Content = new ByteArrayContent(body) };
+        request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        if (authorization is not null)
+        {
+            request.Headers.TryAddWithoutValidation("Authorization", authorization);
+        }
+
+        if (signature is not null)
+        {
+            request.Headers.Add("X-RevenueCat-Webhook-Signature", signature);
+        }
+
+        using var response = await api.HttpClient.SendAsync(request, CancellationToken);
+        return response.StatusCode;
+    }
+
     public static async Task<PurchaseReport> ReportPurchaseAsync(ApiHost api, string authUserId)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "/v1/users/me/purchases");
@@ -72,6 +119,8 @@ internal static class RevenueCatSteps
         return Assert.NotNull(report.SubscriptionChanged);
     }
 
+    public static Task RunAsync(ApiHost api) => api.Services.GetRequiredService<RevenueCatRunner>().RunAsync(CancellationToken);
+
     public static async Task<bool> IsActiveAsync(ApiHost api, Guid accountId)
     {
         await using var scope = api.Services.CreateAsyncScope();
@@ -86,6 +135,11 @@ internal static class RevenueCatSteps
     public static Task<List<Subscription>> ReadSubscriptionsAsync(ApiHost api) =>
         api.QueryDatabaseAsync(context =>
             context.Set<Subscription>().AsNoTracking().OrderBy(subscription => subscription.Id).ToListAsync(CancellationToken)
+        );
+
+    public static Task<List<RevenueCatEvent>> ReadEventsAsync(ApiHost api) =>
+        api.QueryDatabaseAsync(context =>
+            context.Set<RevenueCatEvent>().AsNoTracking().OrderBy(storedEvent => storedEvent.ReceivedAt).ToListAsync(CancellationToken)
         );
 
     internal sealed record PurchaseReport(HttpStatusCode StatusCode, bool? SubscriptionChanged, string? ProblemType, bool HasRetryAfter);

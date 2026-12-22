@@ -120,6 +120,7 @@ public static class HostApplicationBuilderExtensions
         builder.Services.AddHostedService<SyncCleanupService>();
         builder.Services.AddHostedService<LiveListener>();
         builder.Services.AddHostedService<ItemRefinementService>();
+        builder.Services.AddHostedService<RevenueCatService>();
         builder.Services.AddSyncCleanupContributor<StaleAccountDeletionContributor>();
         builder.Services.AddSyncCleanupContributor<CheckedItemsCleanupContributor>();
         builder.Services.AddScoped<UserRegistry>();

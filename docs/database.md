@@ -8,7 +8,7 @@
 - `sync`: Tabellen des Sync-Kerns (`scopes`, `member_entries`, `processed_commands`, `tombstones`, `invitations`, `departures`, `database_identity`, `cleanup_lease`), geschrieben nur von `Murmli.Backend.Sync`, außer `database_identity` nach dem Einspielen einer Sicherung ([Abgleich](#abgleich)).
 - `accounts`: Einstellungen des Kontos (`settings`) und sein Profil mit dem Anzeigenamen (`profiles`), geschrieben nur von `Murmli.Backend.Sync` ([sync.md](sync.md#einstellungen-des-kontos), [sync.md](sync.md#anzeigename-des-kontos)).
 - `shopping`: Tabellen der Einkaufsliste (`lists`, `items`, `category_orders`), geschrieben nur von `Murmli.Backend.Sync` ([sync.md](sync.md#einkaufsliste)).
-- `billing`: Einstellungen zu Abo und Credits (`settings`, keine Nutzerdaten; fehlende Einträge legt die API beim Start an, Werte ändert nur ein Mensch, [billing.md](billing.md#einstellungen)) und der Kontostand mit seinen Chargen und Buchungen (`balances`, `lots`, `bookings`, `booking_lots`), geschrieben nur von `CreditLedger` ([billing.md](billing.md#kontostand)). Dazu der Abo-Stand ([billing.md](billing.md#abo-stand)): `subscriptions`, geschrieben nur von `SubscriptionRefresher`. `revenuecat_events` und `revenuecat_reconciliation` nutzt noch kein Code, er kommt mit [#281](https://github.com/Murmli/MurmliV2/issues/281) (dann entfällt dieser Satz).
+- `billing`: Einstellungen zu Abo und Credits (`settings`, keine Nutzerdaten; fehlende Einträge legt die API beim Start an, Werte ändert nur ein Mensch, [billing.md](billing.md#einstellungen)) und der Kontostand mit seinen Chargen und Buchungen (`balances`, `lots`, `bookings`, `booking_lots`), geschrieben nur von `CreditLedger` ([billing.md](billing.md#kontostand)). Dazu der Abo-Stand ([billing.md](billing.md#abo-stand)): `subscriptions`, geschrieben nur von `SubscriptionRefresher`, `revenuecat_events`, geschrieben nur von `RevenueCatWebhook` und `RevenueCatRunner`, und `revenuecat_reconciliation` (eine Zeile, Zeitplan und Lease von `RevenueCatRunner`).
 - `ai`: Arbeitsstand der KI-Funktionen (`item_refinements`, die offenen Aufträge des Bereinigens, höchstens einer je Eintrag der Einkaufsliste, [ai.md](ai.md#aufträge)), geschrieben nur von `Murmli.Backend.Ai` ([KI](#ki)).
 - `synctest`: nur in Tests, Tabellen der künstlichen Datentypen, angelegt per handgeschriebenem DDL in `ApiHost`, nie migriert.
 
@@ -84,11 +84,19 @@ Eigenes SQL, nur feste Anweisungen, Werte immer als Parameter:
 
 ### Abo-Stand
 
-Regeln von `SubscriptionRefresher` ([billing.md](billing.md#abo-stand)):
+Regeln von `SubscriptionRefresher` und `RevenueCatRunner` ([billing.md](billing.md#abo-stand)):
 
 - Transaktion: eine je Antwort von RevenueCat, die Einheit von `CreditLedger.ExecuteAsync`. Abo-Stand, Sperre nach einer Erstattung und Buchungen gehen in demselben `SaveChangesAsync` hinaus. Während RevenueCat antwortet, ist keine Transaktion und keine Verbindung offen.
 - Reihenfolge der Sperren: Konto (`FOR SHARE`), Kontostand, danach Abos, Chargen und Buchungen. Das Konto zuerst, weil eine Kontolöschung es hält, während ihr `ON DELETE CASCADE` auf den Kontostand wartet. `FOR SHARE` statt `FOR KEY SHARE`, damit auch die Markierung „wird gelöscht“ wartet und danach nichts mehr dazukommt.
-- Fremdschlüssel: `billing.subscriptions.account_id` mit `ON DELETE CASCADE` auf `billing.balances`, der Primärschlüssel ist (`account_id`, `id`). `billing.lots.subscription_id` ist Text ohne Fremdschlüssel. 
+- Fremdschlüssel: `billing.subscriptions.account_id` mit `ON DELETE CASCADE` auf `billing.balances`, der Primärschlüssel ist (`account_id`, `id`). `billing.lots.subscription_id` ist Text ohne Fremdschlüssel. `billing.revenuecat_events` hängt an keinem Konto.
+- Einzelne Anweisungen ohne Transaktion: das Speichern, Belegen und Abschließen eines Ereignisses und die Zeile in `billing.revenuecat_reconciliation`, die die Migration anlegt. Wer den Durchgang hat, entscheidet dort eine Bedingung auf `next_run_at`: Eine Instanz übernimmt nur einen abgelaufenen Zeitpunkt.
+- Belegung eines Ereignisses: `next_attempt_at` ist wie bei der KI ([KI](#ki)) zugleich Ende und Kennung, jede weitere Änderung der Zeile filtert auf den eigenen Wert. Doppelte Ereignisse fängt der eindeutige Index `ux_revenuecat_events_event_id` ab, auch bei gleichzeitiger Verarbeitung auf zwei Instanzen (Unique Violation, die Zeile wird gelöscht).
+
+Eigenes SQL, eine feste Anweisung, Werte immer als Parameter:
+
+| Anweisung | Aufruf | Warum nicht LINQ |
+| --- | --- | --- |
+| Übernahme: `UPDATE billing.revenuecat_events SET next_attempt_at = … WHERE id = (SELECT … WHERE next_attempt_at <= … ORDER BY next_attempt_at LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING *` | `FromSql(…).ToListAsync()` ohne LINQ-Operator danach, liefert eine Zeile oder keine | EF Core kann weder `SKIP LOCKED` noch `RETURNING` |
 
 ## KI
 

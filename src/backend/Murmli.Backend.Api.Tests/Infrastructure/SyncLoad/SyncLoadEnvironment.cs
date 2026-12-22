@@ -406,6 +406,7 @@ public sealed class SyncLoadEnvironment : IAsyncLifetime
             ["RevenueCat__ProjectId"] = RevenueCatHttpMessageHandler.ProjectId,
             ["RevenueCat__WebhookAuthorization"] = ApiHost.WebhookAuthorization,
             ["RevenueCat__WebhookSigningSecret"] = ApiHost.WebhookSigningSecret,
+            ["RevenueCat__BackgroundEnabled"] = "false",
             ["Sync__Cleanup__Enabled"] = "false",
             ["Sync__RateLimits__DeviceRequestsPerMinute"] = "1000000",
             ["Sync__RateLimits__AccountRequestsPerMinute"] = "1000000",
