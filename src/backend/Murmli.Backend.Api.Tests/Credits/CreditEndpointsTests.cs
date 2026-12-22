@@ -41,7 +41,7 @@ public class CreditEndpointsTests(PostgresFixture postgres) : IClassFixture<Post
         var device = await SyncTestDevice.SignInAsync(api, firstSync: false);
 
         Assert.Equal(
-            """{"balance":30,"origin":"own","lots":[{"remaining":30,"expiresAt":null}],"prices":[{"actionKind":"refineShoppingListItem","price":3}]}""",
+            """{"balance":30,"origin":"own","lots":[{"remaining":30,"expiresAt":null}],"period":null,"prices":[{"actionKind":"refineShoppingListItem","price":3}]}""",
             await ReadBodyAsync(device, CreditsPath)
         );
         Assert.Equal(
@@ -106,6 +106,50 @@ public class CreditEndpointsTests(PostgresFixture postgres) : IClassFixture<Post
             ],
             credits.Lots
         );
+        Assert.Equal(new CreditPeriodResponse(10, ExpiryDate.ToUnixTimeMilliseconds()), credits.Period);
+    }
+
+    [Fact]
+    public async Task GetCredits_SubscriptionRenewedLate_ReturnsPeriodUntilItsEndAndAgainAfterTheRenewal()
+    {
+        await using var api = await StartApiAsync();
+        var device = await SyncTestDevice.SignInAsync(api, firstSync: false);
+        api.RevenueCat.SetSubscriptions(device.AccountId, RevenueCatSteps.CreateSubscription("sub1", 0, 30));
+        await RevenueCatSteps.RefreshAsync(api, device.AuthUserId);
+        var firstPeriod = new CreditPeriodResponse(50, Start.AddDays(30).ToUnixTimeMilliseconds());
+
+        var credits = await GetCreditsAsync(device);
+        await CreditSteps.DebitAsync(api, device.AccountId, "order", 50);
+        var usedUpCredits = await GetCreditsAsync(device);
+        api.TimeProvider.SetUtcNow(Start.AddDays(30));
+        var creditsBeforeRenewal = await GetCreditsAsync(device);
+        api.RevenueCat.SetSubscriptions(device.AccountId, RevenueCatSteps.CreateSubscription("sub1", 30, 60));
+        await RevenueCatSteps.RefreshAsync(api, device.AuthUserId);
+        var renewedCredits = await GetCreditsAsync(device);
+
+        Assert.Equal(firstPeriod, credits.Period);
+        Assert.Equal([new CreditLotResponse(50, firstPeriod.EndsAt)], credits.Lots);
+        Assert.Equal(firstPeriod, usedUpCredits.Period);
+        Assert.Empty(usedUpCredits.Lots);
+        Assert.Null(creditsBeforeRenewal.Period);
+        Assert.Equal(new CreditPeriodResponse(50, Start.AddDays(60).ToUnixTimeMilliseconds()), renewedCredits.Period);
+    }
+
+    [Fact]
+    public async Task GetCredits_ProductWithoutQuota_ReturnsNoPeriod()
+    {
+        await using var api = await StartApiAsync();
+        var device = await SyncTestDevice.SignInAsync(api, firstSync: false);
+        var subscription = RevenueCatSteps.CreateSubscription("sub1", 0, 30);
+        subscription["product_id"] = "prodother";
+        api.RevenueCat.SetSubscriptions(device.AccountId, subscription);
+        await RevenueCatSteps.RefreshAsync(api, device.AuthUserId);
+
+        var credits = await GetCreditsAsync(device);
+
+        Assert.True(await RevenueCatSteps.IsActiveAsync(api, device.AccountId));
+        Assert.Null(credits.Period);
+        Assert.Empty(credits.Lots);
     }
 
     [Theory]

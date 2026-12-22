@@ -5,6 +5,7 @@ using Murmli.Backend.Api.Problems;
 using Murmli.Backend.Api.Users;
 using Murmli.Backend.Billing.Credits;
 using Murmli.Backend.Billing.Settings;
+using Murmli.Backend.Data.Billing;
 
 namespace Murmli.Backend.Api.Credits;
 
@@ -33,6 +34,7 @@ internal static class CreditEndpoints
         }
 
         var lots = await ledger.GetOpenLotsAsync(account.AccountId, cancellationToken);
+        var quotaLot = lots.FirstOrDefault(lot => lot.Kind == CreditBookingKind.Quota);
         return TypedResults.Ok(
             new CreditsResponse(
                 lots.Sum(lot => lot.Remaining),
@@ -41,6 +43,7 @@ internal static class CreditEndpoints
                     .. lots.Where(lot => lot.Remaining != 0)
                         .Select(lot => new CreditLotResponse(lot.Remaining, lot.ExpiresAt?.ToUnixTimeMilliseconds())),
                 ],
+                quotaLot is null ? null : new CreditPeriodResponse(quotaLot.Amount, quotaLot.ExpiresAt!.Value.ToUnixTimeMilliseconds()),
                 prices
             )
         );

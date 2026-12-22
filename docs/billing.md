@@ -164,9 +164,10 @@ Jeder bezahlte Zeitraum eines Abos bringt dem Konto einmal das Kontingent seines
 
 ### Lesen für die App
 
-`GET /v1/credits` zeigt den Kontostand mit seinen Chargen und die Preise, `GET /v1/credits/bookings` den Verlauf der Buchungen ([api.md](api.md#credits)).
+`GET /v1/credits` zeigt den Kontostand mit seinen Chargen, das Kontingent des laufenden Zeitraums und die Preise, `GET /v1/credits/bookings` den Verlauf der Buchungen ([api.md](api.md#credits)).
 
 - Kontostand und Chargen kommen aus derselben Liste von `GetOpenLotsAsync`, die gezeigten Reste ergeben deshalb immer den gezeigten Kontostand. Chargen mit Rest 0 fehlen in der Antwort: Von ihnen kann nichts mehr verfallen, und aufgebrauchte Chargen ohne Verfallsdatum sammelten sich dort für immer.
+- Kontingent und Ende des Zeitraums kommen aus der ersten offenen Charge der Art `quota` in dieser Liste. Gezeigt ist ihre volle Menge, nicht der Rest, auch wenn sie aufgebraucht ist. Bei zwei laufenden Abos ist es der Zeitraum, der zuerst endet, denn aus ihm nehmen Abbuchungen zuerst.
 - Die Preise liest der Endpunkt über `BillingSettings.ActionPrices`, wie jede Abbuchung den ihren. So kann keine Aktion Credits kosten, ohne dass die App ihren Preis kennt.
 - Der Verlauf lässt Buchungen mit dem Betrag 0 aus: Sie ändern den Kontostand nicht. Es sind Verfälle von Chargen ohne Rest und Verfälle über Chargen, deren Reste sich aufheben.
 - Art, Anlass und Art der Aktion liest der Verlauf als Text, wie sie gespeichert sind, nie mit `Get`: Nach einem Rollback scheiterte sonst eine ganze Seite an einer Buchung, deren Kennung nur die neuere Version kennt. Das schützt nur Buchungen ohne eigene Charge: Eine neue Art einer Gutschrift steht auch an ihrer Charge, und die lesen beide Endpunkte und jede Abbuchung mit `Get`. Eine Version, die diese Art nicht kennt, scheitert deshalb an jedem Konto mit einer solchen offenen Charge.
@@ -282,6 +283,7 @@ Ein Ereignis kann ausbleiben. `RevenueCatRunner` fragt deshalb nach den Ereignis
 | Kontingent nur, solange der bezahlte Zeitraum läuft | Für einen vergangenen verfiele es sofort wieder. |
 | Welche Produkte es gibt, steht nur in der Konfiguration, ein fehlendes ist kein Fehler beim Start | Die Ids unterscheiden sich je Projekt und Store und gehören nicht ins Repo, und eine API ohne Produkt soll starten. Verworfen: eine feste Liste im Code. |
 | Keine eigene Tabelle der gutgeschriebenen Zeiträume | Die Charge selbst hält fest, dass der Zeitraum sein Kontingent bekommen hat. |
+| Die App bekommt Kontingent und Zeitraum aus der Charge, nicht aus dem Abo-Stand | Verworfen: das Ende aus `billing.subscriptions`. Vor der gemeldeten Verlängerung, im Zahlungsaufschub und bei einem Produkt ohne Kontingent zeigte es einen Zeitraum, zu dem es keine Credits gibt. |
 | Eine Zeile je Abo und Konto | Nach einer Übertragung schreibt so keine Einheit in Zeilen eines anderen Kontos, und beide Konten melden ihre Änderung. Verworfen: die Id des Abos allein als Schlüssel (die Zeile zöge um, und beide Kontostände müssten gesperrt sein). |
 | Bezahlter Zeitraum in eigenen Spalten | Google Play zeigt ein Abo nach einem unbezahlten Ende noch eine Weile als `active`, und RevenueCat kann das Ende während des Zahlungsaufschubs verschieben. Nur der getrennte Zeitraum unterscheidet eine Erstattung vom Ende des Aufschubs und eine Verlängerung von einem unbezahlten Zeitraum. |
 | Erstattung erst, wenn der bezahlte Zeitraum noch mehr als eine Minute läuft | Eine nachgehende Uhr machte sonst aus einem regulären Ende eine Erstattung, und ein Verfall lässt sich nicht zurücknehmen. |
