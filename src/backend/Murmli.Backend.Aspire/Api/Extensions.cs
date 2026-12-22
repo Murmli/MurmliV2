@@ -30,6 +30,7 @@ public static class Extensions
             .WithOpenApiDocument()
             .WithInvitationLinks()
             .WithBillingDefaults()
+            .WithAnthropic()
             .WithDatabasePool()
             .WithLiveSettings()
             .WithExternalHttpEndpoints()
@@ -89,4 +90,9 @@ public static class Extensions
 
     private static IResourceBuilder<ProjectResource> WithBillingDefaults(this IResourceBuilder<ProjectResource> resource) =>
         resource.WithEnvironment("Billing__Defaults", resource.ApplicationBuilder.AddParameter("billing-defaults", secret: true));
+
+    private static IResourceBuilder<ProjectResource> WithAnthropic(this IResourceBuilder<ProjectResource> resource) =>
+        resource
+            .WithEnvironment("Anthropic__ApiKeys", resource.ApplicationBuilder.AddParameter("anthropic-api-keys", secret: true))
+            .WithEnvironment("Anthropic__Model", resource.ApplicationBuilder.AddParameter("anthropic-model", secret: true));
 }

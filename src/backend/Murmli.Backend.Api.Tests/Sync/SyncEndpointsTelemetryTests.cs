@@ -22,6 +22,8 @@ public class SyncEndpointsTelemetryTests(PostgresFixture postgres)
 {
     private const string DatabaseCommandCategory = "Microsoft.EntityFrameworkCore.Database.Command";
 
+    private const string AiProviderSource = "com.anthropic.sdk.csharp";
+
     private static readonly string[] CommandTags =
     [
         "murmli.sync.command.status",
@@ -543,6 +545,7 @@ public class SyncEndpointsTelemetryTests(PostgresFixture postgres)
         Assert.All(recorded.LogRecords, logRecord => AssertCarriesNone(TestTelemetry.Describe(logRecord), contentsAndSecrets));
         Assert.All(recorded.MetricSnapshots, snapshot => AssertCarriesNone(TestTelemetry.Describe(snapshot), contentsAndSecrets));
         Assert.Contains(recorded.LogRecords, logRecord => logRecord.CategoryName == DatabaseCommandCategory);
+        Assert.Contains(recorded.Activities, activity => activity.Source.Name == AiProviderSource);
         Assert.Contains(
             recorded.LogRecords,
             logRecord =>
@@ -555,12 +558,21 @@ public class SyncEndpointsTelemetryTests(PostgresFixture postgres)
     }
 
     [Fact]
-    public async Task Sync_AllOperationsWithSensitiveDataRecorded_RecordContentOnlyInDatabaseCommandLogs()
+    public async Task Sync_AllOperationsWithSensitiveDataRecorded_RecordContentOnlyInDatabaseCommandLogsAndAiSpans()
     {
         var recorded = await RunAllOperationsAsync(recordSensitiveData: true);
         string[] contentsAndSecrets = [.. recorded.Contents, .. recorded.Secrets];
 
-        Assert.All(recorded.Activities, activity => AssertCarriesNone(TestTelemetry.Describe(activity), contentsAndSecrets));
+        Assert.All(
+            recorded.Activities.Where(activity => activity.Source.Name != AiProviderSource),
+            activity => AssertCarriesNone(TestTelemetry.Describe(activity), contentsAndSecrets)
+        );
+        Assert.All(recorded.Activities, activity => AssertCarriesNone(TestTelemetry.Describe(activity), recorded.Secrets));
+        Assert.Contains(
+            recorded.Activities,
+            activity =>
+                activity.Source.Name == AiProviderSource && TestTelemetry.Describe(activity).Contains(recorded.Marker, StringComparison.Ordinal)
+        );
         Assert.All(recorded.MetricSnapshots, snapshot => AssertCarriesNone(TestTelemetry.Describe(snapshot), contentsAndSecrets));
         Assert.All(
             recorded.LogRecords.Where(logRecord => logRecord.CategoryName != DatabaseCommandCategory),
@@ -839,6 +851,8 @@ public class SyncEndpointsTelemetryTests(PostgresFixture postgres)
         );
         Assert.Equal(["applied", "applied", "applied"], shopping.Results.Select(result => result.Status));
 
+        await RefineItemAfterFailuresAsync(api, owner, listId, marker);
+
         api.TimeProvider.Advance(TimeSpan.FromDays(31));
         await api.Services.GetRequiredService<SyncCleanupRunner>().RunAsync(TestContext.Current.CancellationToken);
         Assert.Contains(
@@ -863,11 +877,33 @@ public class SyncEndpointsTelemetryTests(PostgresFixture postgres)
         return new RecordedTelemetry(
             marker,
             [marker, owner.AuthUserId, member.AuthUserId, leaver.AuthUserId],
-            ["eyJhbGci", invitation.Link, invitation.GetSecret(), .. syncTokens.Distinct()],
+            ["eyJhbGci", invitation.Link, invitation.GetSecret(), .. ApiHost.AiProviderApiKeys.Split(','), .. syncTokens.Distinct()],
             activities,
             logRecords,
             metricSnapshots
         );
+    }
+
+    private static async Task RefineItemAfterFailuresAsync(ApiHost api, SyncTestDevice owner, Guid listId, string marker)
+    {
+        var itemId = await ItemRefinementSteps.AddRawItemAsync(api, owner, listId, marker);
+        var firstApiKey = ApiHost.AiProviderApiKeys.Split(',')[0];
+        api.AiProvider.Answer = (request, _) =>
+            Task.FromResult(
+                request.ApiKey == firstApiKey
+                    ? AiProviderHttpMessageHandler.CreateError(401, "authentication_error", marker)
+                    : AiProviderHttpMessageHandler.CreateError(400, "invalid_request_error", marker)
+            );
+        await ItemRefinementSteps.RunAsync(api);
+        api.TimeProvider.Advance(TimeSpan.FromSeconds(30));
+        api.AiProvider.Answer = (_, _) => throw new InvalidOperationException(marker);
+        await ItemRefinementSteps.RunAsync(api);
+        api.TimeProvider.Advance(TimeSpan.FromSeconds(60));
+        api.AiProvider.AnswerWithText(
+            ItemRefinementSteps.CreateArticles(($"{marker}d", 1, "piece", "bakery"), ($"{marker}e", null, null, "miscellaneous"))
+        );
+        await ItemRefinementSteps.RunAsync(api);
+        Assert.Equal($"{marker}d", (await ShoppingListQueries.ReadItemAsync(api, itemId))?.Name);
     }
 
     private static void AssertCarriesNone(string text, IEnumerable<string> values)

@@ -297,6 +297,45 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
         Assert.Contains("LockTimeout", exception.Message);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(",")]
+    [InlineData("918273645,")]
+    [InlineData("918273645,,other")]
+    [InlineData("918273645 other")]
+    public async Task AddApi_AnthropicApiKeysInvalid_FailsStartupValidationWithoutNamingTheValue(string? apiKeys)
+    {
+        await using var application = CreateStartableApiBuilder("Anthropic:ApiKeys", apiKeys).Build();
+
+        var exception = await Assert.ThrowsAsync<OptionsValidationException>(() => ValidateOnStartAsync(application));
+
+        Assert.Contains("ApiKeys", exception.Message);
+        Assert.DoesNotContain("918273645", exception.ToString());
+    }
+
+    [Theory]
+    [InlineData("first-key")]
+    [InlineData(" first-key , second-key ")]
+    public async Task AddApi_AnthropicApiKeysValid_PassesStartupValidation(string apiKeys)
+    {
+        await using var application = CreateStartableApiBuilder("Anthropic:ApiKeys", apiKeys).Build();
+
+        Assert.Null(await Record.ExceptionAsync(() => ValidateOnStartAsync(application)));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public async Task AddApi_AnthropicModelMissing_FailsStartupValidation(string? model)
+    {
+        await using var application = CreateStartableApiBuilder("Anthropic:Model", model).Build();
+
+        var exception = await Assert.ThrowsAsync<OptionsValidationException>(() => ValidateOnStartAsync(application));
+
+        Assert.Contains("Model", exception.Message);
+    }
+
     private static async Task<int> ReadMaxPoolSizeAsync(WebApplication application)
     {
         await using var scope = application.Services.CreateAsyncScope();
@@ -333,6 +372,8 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
                 ["AuthService:BaseAddress"] = "http://auth.test",
                 ["AuthService:Key"] = ApiHost.AuthServiceKey,
                 ["Billing:Defaults"] = ApiHost.BillingDefaults,
+                ["Anthropic:ApiKeys"] = ApiHost.AiProviderApiKeys,
+                ["Anthropic:Model"] = ApiHost.AiProviderModel,
                 ["Sharing:InvitationLinkBaseAddress"] = "https://invite.test",
                 [overriddenKey] = overriddenValue,
             }

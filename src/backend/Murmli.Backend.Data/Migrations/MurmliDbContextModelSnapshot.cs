@@ -100,6 +100,41 @@ namespace Murmli.Backend.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Murmli.Backend.Data.Ai.ItemRefinement", b =>
+                {
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("item_id");
+
+                    b.Property<Guid?>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<string>("Articles")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("articles");
+
+                    b.Property<DateTimeOffset>("CheckedChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("checked_changed_at");
+
+                    b.Property<int>("FailedAttempts")
+                        .HasColumnType("integer")
+                        .HasColumnName("failed_attempts");
+
+                    b.Property<DateTimeOffset>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_at");
+
+                    b.HasKey("ItemId")
+                        .HasName("pk_item_refinements");
+
+                    b.HasIndex("AccountId")
+                        .HasDatabaseName("ix_item_refinements_account_id");
+
+                    b.ToTable("item_refinements", "ai");
+                });
+
             modelBuilder.Entity("Murmli.Backend.Data.Billing.BillingSettingEntry", b =>
                 {
                     b.Property<string>("Name")
@@ -976,6 +1011,22 @@ namespace Murmli.Backend.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_settings_scopes_scope_id");
+                });
+
+            modelBuilder.Entity("Murmli.Backend.Data.Ai.ItemRefinement", b =>
+                {
+                    b.HasOne("Murmli.Backend.Data.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_item_refinements_users_account_id");
+
+                    b.HasOne("Murmli.Backend.Data.ShoppingLists.ShoppingListItem", null)
+                        .WithOne()
+                        .HasForeignKey("Murmli.Backend.Data.Ai.ItemRefinement", "ItemId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_item_refinements_items_item_id");
                 });
 
             modelBuilder.Entity("Murmli.Backend.Data.Billing.CreditBalance", b =>

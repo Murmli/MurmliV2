@@ -11,6 +11,16 @@ internal static class ShoppingListQueries
             context.Set<ShoppingListItem>().AsNoTracking().SingleOrDefaultAsync(item => item.Id == itemId, TestContext.Current.CancellationToken)
         );
 
+    public static Task<List<ShoppingListItem>> ReadItemsAsync(ApiHost api, Guid listId) =>
+        api.QueryDatabaseAsync(context =>
+            context
+                .Set<ShoppingListItem>()
+                .AsNoTracking()
+                .Where(item => item.ScopeId == listId)
+                .OrderBy(item => item.Name)
+                .ToListAsync(TestContext.Current.CancellationToken)
+        );
+
     public static Task<ShoppingList?> ReadListAsync(ApiHost api, Guid listId) =>
         api.QueryDatabaseAsync(context =>
             context.Set<ShoppingList>().AsNoTracking().SingleOrDefaultAsync(list => list.Id == listId, TestContext.Current.CancellationToken)

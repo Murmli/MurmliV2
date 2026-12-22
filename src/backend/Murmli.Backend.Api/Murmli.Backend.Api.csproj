@@ -18,6 +18,7 @@
     </ItemGroup>
 
     <ItemGroup>
+        <ProjectReference Include="..\Murmli.Backend.Ai\Murmli.Backend.Ai.csproj" />
         <ProjectReference Include="..\Murmli.Backend.Billing\Murmli.Backend.Billing.csproj" />
         <ProjectReference Include="..\Murmli.Backend.Data\Murmli.Backend.Data.csproj" />
         <ProjectReference Include="..\Murmli.Backend.Sync\Murmli.Backend.Sync.csproj" />

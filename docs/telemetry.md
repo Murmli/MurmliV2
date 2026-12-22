@@ -6,7 +6,7 @@
 
 Quellen und Meter stehen in `AddTelemetry()`, die von `Npgsql` registrieren die Aspire-Integrationen selbst. Npgsql-Spans enthalten nie Parameterwerte.
 
-Die Ids eigener Logs stehen je Projekt in `Diagnostics/LogEvents.cs`, jedes hat seinen Block: ab 1000 `Murmli.Backend.ProductImport`, ab 2000 `Murmli.Backend.Api`, ab 3000 `Murmli.Backend.Sync`, ab 4000 `Murmli.Backend.Billing`.
+Die Ids eigener Logs stehen je Projekt in `Diagnostics/LogEvents.cs`, jedes hat seinen Block: ab 1000 `Murmli.Backend.ProductImport`, ab 2000 `Murmli.Backend.Api`, ab 3000 `Murmli.Backend.Sync`, ab 4000 `Murmli.Backend.Billing`, ab 5000 `Murmli.Backend.Ai`.
 
 ### Konto-Id
 
@@ -25,6 +25,7 @@ Ohne `UserId` bleiben:
 - Logs vor der Middleware (Authentifizierung) und die der Abfrage der Konto-Id samt `DatabaseUnavailable` oder `AccountResolutionFailed`, wenn sie scheitert.
 - Der Aufräum-Lauf des Abgleichs samt seinem Span `sync cleanup run`, er läuft ohne Anfrage. Ausgenommen ist das Abschließen hängengebliebener Kontolöschungen: Es loggt je Konto mit `UserId` als Log-Scope ([authentication.md](authentication.md#konto-löschen)).
 - Das Mithören des Abgleichs (`LiveListener`) mit seinen Logs 2007 bis 2010, es läuft ohne Anfrage ([Live-Kanal](#live-kanal)).
+- Das Bereinigen der Einkaufsliste mit seinem Span und seinen Logs 2011 und ab 5000, es läuft ohne Anfrage ([KI](#ki)).
 - Metriken, ihre Tags tragen nie Ids.
 
 ### Abgleich
@@ -142,13 +143,32 @@ Buchungen zum Kontostand ([billing.md](billing.md#kontostand)) zählt `BillingTe
 | --- | --- | --- | --- |
 | `murmli.billing.bookings` | Counter `{booking}` | `murmli.billing.booking.kind` (`startingCredits`, `quota`, `debit` oder `expiry`) | je Buchung nach ihrem Commit, auch je beim Zugriff festgehaltenem Verfall; nicht für schon gebuchte Vorgänge und Abbuchungen ohne Deckung |
 
+### KI
+
+Je belegtem Eintrag öffnet `ItemRefinementRunner` ([ai.md](ai.md#bereinigen)) den Span `refineShoppingListItem` (Quelle `Murmli.Backend.Ai`) mit `ScopeId` und `RecordId`, ohne `UserId`. Unter ihm hängen die Npgsql-Spans, der HTTP-Aufruf und der Span des SDK (Quelle `com.anthropic.sdk.csharp`, in `AddTelemetry()` eingetragen) mit Modell, Tokens, Grund des Endes und Id der Anfrage beim Anbieter. Suche und Belegung laufen ohne Spans und OpenTelemetry-Logs (`SuppressInstrumentationScope`), sonst schriebe jede unbeschäftigte Instanz alle 5 Sekunden SQL-Logs. Eine eigene Metrik gibt es nicht.
+
+| Id | Event | Level | Properties | Wann |
+| --- | --- | --- | --- | --- |
+| 5000 | `ItemRefinementAttemptFailed` | Warning | `ScopeId`, `RecordId`, `FailedAttemptCount` | je Fehlversuch, beim vierten gibt das Backend auf |
+| 5001 | `ItemRefinementAttemptThrew` | Error | `ScopeId`, `RecordId`, `ExceptionType` | eine unerwartete Exception beim Aufruf, nur mit ihrem Typ, zählt als Fehlversuch |
+| 5002 | `ItemRefinementCompleted` | Information | `ScopeId`, `RecordId`, `ArticleCount`, `Status` | ein Eintrag ist erledigt: `Status` ist das Ergebnis des ersten Schreibens, `ignored` heißt verworfen, 0 Artikel heißt unbrauchbar, aufgegeben oder ohne Konto |
+| 5003 | `RefinedArticleNotWritten` | Warning | `ScopeId`, `RecordId`, `Status`, `Reason` | der Kern übernimmt einen Artikel nicht |
+| 5010 | `AiKeySkipped` | Warning | `KeyNumber` (Position, ab 1), `StatusCode`, `RequestId` | ein Schlüssel ist abgelehnt oder erschöpft und pausiert |
+| 5011 | `AiKeysUnavailable` | Error | `KeyCount` | kein Schlüssel ist nutzbar |
+| 5012 | `AiCallRejected` | Warning | `StatusCode`, `ErrorType`, `ErrorCode`, `RequestId` | der Anbieter beantwortet den Aufruf mit einem anderen Fehler |
+| 5013 | `AiCallFailed` | Warning | `ExceptionType` | keine lesbare Antwort: Zeitüberschreitung, Netz, Inhalt |
+| 5014 | `AiAnswerUnusable` | Information | `StopReason` | die Antwort ist abgelehnt, abgeschnitten oder ohne Text |
+| 2011 | `ItemRefinementInterrupted` | Error mit Exception | – | eine Störung, meist der Datenbank, beendet einen Durchgang des Diensts in der API, er pausiert 1 Minute |
+
+Eingaben, Ergebnisse und Meldungen des Anbieters stehen in keinem dieser Logs und nicht im eigenen Span ([Sensible Daten](#sensible-daten)).
+
 ## Export
 
 OTLP nur mit `OTEL_EXPORTER_OTLP_ENDPOINT` (setzt Aspire im Run-Mode), Azure Monitor nur mit `APPLICATIONINSIGHTS_CONNECTION_STRING` (nur in Azure, über `WithTelemetry(applicationInsights)`). Ohne beides wird aufgezeichnet, aber nicht exportiert.
 
 ## Sensible Daten
 
-`Telemetry:RecordSensitiveData` (Standard aus) schaltet LLM-Inhalte (`OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT`) und SQL-Parameterwerte in den EF-Core-Command-Logs (`EnableSensitiveDataLogging`) ein. An ist er nur lokal und in Azure Dev, wo es nur Testdaten gibt (`appsettings.Development.json` und `appsettings.azure-dev.json` des AppHost). Ausnahme für Dev ([#138](https://github.com/Murmli/MurmliV2/issues/138)): Der Sync-Kern schreibt Datensätze über EF Core, mit dem Schalter tragen die EF-Core-Command-Logs deshalb auch Inhalte abgeglichener Datensätze und Anzeigenamen als SQL-Parameterwerte, in Azure Dev bis in Application Insights. Eigener Code loggt nie Inhalte. Ebenso stehen mit dem Schalter die Meldungen an die betroffenen Konten ([sync.md](sync.md#betroffene-konten)) samt Konto-IDs als Parameter von `pg_notify` in diesen Logs; eigener Code loggt sie nie. Auch die Standards der Einstellungen zu Abo und Credits stehen mit dem Schalter als Parameter des Anlegens beim Start in diesen Logs ([billing.md](billing.md#anlegen-beim-start)), ebenso Mengen, Art und Anlass der Buchungen zum Kontostand. Ohne den Schalter (Standard und jede andere Umgebung) loggt EF Core keine Parameterwerte, und Npgsql-Spans tragen nur das SQL mit Platzhaltern. `SyncEndpointsTelemetryTests` prüft beides über alle Vorgänge des Abgleichs samt dem Setzen des Anzeigenamens, dem Erzeugen einer Einladung, ihrer Vorschau, dem Beitritt, dem Verlassen, einem abgelehnten Entfernen und dem Beenden des Teilens: Ohne den Schalter stehen Feldwerte, Anzeigenamen, `sub`, Tokens und Geheimnis und Link der Einladung in keinem Log, keinem Span und keiner Metrik, mit ihm Feldwerte, Anzeigenamen und `sub` nur in Logs der Kategorie `Microsoft.EntityFrameworkCore.Database.Command`, Tokens, Geheimnis und Link weiter nirgends.
+`Telemetry:RecordSensitiveData` (Standard aus) schaltet LLM-Inhalte (`OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT`) und SQL-Parameterwerte in den EF-Core-Command-Logs (`EnableSensitiveDataLogging`) ein. An ist er nur lokal und in Azure Dev, wo es nur Testdaten gibt (`appsettings.Development.json` und `appsettings.azure-dev.json` des AppHost). Ausnahme für Dev ([#138](https://github.com/Murmli/MurmliV2/issues/138)): Der Sync-Kern schreibt Datensätze über EF Core, mit dem Schalter tragen die EF-Core-Command-Logs deshalb auch Inhalte abgeglichener Datensätze und Anzeigenamen als SQL-Parameterwerte, in Azure Dev bis in Application Insights. Eigener Code loggt nie Inhalte. Ebenso stehen mit dem Schalter die Meldungen an die betroffenen Konten ([sync.md](sync.md#betroffene-konten)) samt Konto-IDs als Parameter von `pg_notify` in diesen Logs; eigener Code loggt sie nie. Auch die Standards der Einstellungen zu Abo und Credits stehen mit dem Schalter als Parameter des Anlegens beim Start in diesen Logs ([billing.md](billing.md#anlegen-beim-start)), ebenso Mengen, Art und Anlass der Buchungen zum Kontostand. Beim Bereinigen der Einkaufsliste ([KI](#ki)) tragen mit dem Schalter die Spans des SDK Eingabe und Antwort und die EF-Core-Command-Logs das gespeicherte Ergebnis; `AddAi()` setzt die Aufzeichnung des SDK ausdrücklich, Umgebungsvariablen ändern sie nicht. Ohne den Schalter (Standard und jede andere Umgebung) loggt EF Core keine Parameterwerte, und Npgsql-Spans tragen nur das SQL mit Platzhaltern. `SyncEndpointsTelemetryTests` prüft beides über alle Vorgänge des Abgleichs samt dem Setzen des Anzeigenamens, dem Erzeugen einer Einladung, ihrer Vorschau, dem Beitritt, dem Verlassen, einem abgelehnten Entfernen, dem Beenden des Teilens und dem Bereinigen eines rohen Eintrags nach Fehlern des KI-Anbieters: Ohne den Schalter stehen Feldwerte, Anzeigenamen, `sub`, Tokens, Geheimnis und Link der Einladung und die Schlüssel des KI-Anbieters in keinem Log, keinem Span und keiner Metrik, mit ihm Feldwerte, Anzeigenamen und `sub` nur in Logs der Kategorie `Microsoft.EntityFrameworkCore.Database.Command` und Feldwerte außerdem in Spans des SDK, Tokens, Geheimnis, Link und Schlüssel weiter nirgends.
 
 ## `auth`
 

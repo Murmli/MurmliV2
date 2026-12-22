@@ -34,6 +34,10 @@ internal sealed class ApiHost : IAsyncDisposable
 
     public const string BillingDefaults = """{"StartingCredits":4711}""";
 
+    public const string AiProviderApiKeys = "test-api-key-1,test-api-key-2";
+
+    public const string AiProviderModel = "test-model";
+
     public const string FailingEndpointPath = "/failure";
 
     public const string FailingEndpointMessage = "The endpoint failed on purpose.";
@@ -46,12 +50,19 @@ internal sealed class ApiHost : IAsyncDisposable
 
     private readonly WebApplication application;
 
-    private ApiHost(WebApplication application, HttpClient httpClient, FakeTimeProvider timeProvider, AuthServiceHttpMessageHandler authService)
+    private ApiHost(
+        WebApplication application,
+        HttpClient httpClient,
+        FakeTimeProvider timeProvider,
+        AuthServiceHttpMessageHandler authService,
+        AiProviderHttpMessageHandler aiProvider
+    )
     {
         this.application = application;
         HttpClient = httpClient;
         TimeProvider = timeProvider;
         AuthService = authService;
+        AiProvider = aiProvider;
     }
 
     public HttpClient HttpClient { get; }
@@ -59,6 +70,8 @@ internal sealed class ApiHost : IAsyncDisposable
     public FakeTimeProvider TimeProvider { get; }
 
     public AuthServiceHttpMessageHandler AuthService { get; }
+
+    public AiProviderHttpMessageHandler AiProvider { get; }
 
     public IServiceProvider Services => application.Services;
 
@@ -77,7 +90,8 @@ internal sealed class ApiHost : IAsyncDisposable
         bool invalidBootstrapContributor = false,
         ICollection<MetricSnapshot>? metricSnapshots = null,
         bool disturbedCleanupContributor = false,
-        CancellationTokenSource? cleanupCancellation = null
+        CancellationTokenSource? cleanupCancellation = null,
+        AiProviderHttpMessageHandler? aiProvider = null
     )
     {
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -96,6 +110,9 @@ internal sealed class ApiHost : IAsyncDisposable
                 ["AuthService:BaseAddress"] = "http://auth.test",
                 ["AuthService:Key"] = AuthServiceKey,
                 ["Billing:Defaults"] = BillingDefaults,
+                ["Anthropic:ApiKeys"] = AiProviderApiKeys,
+                ["Anthropic:Model"] = AiProviderModel,
+                ["ItemRefinement:Enabled"] = "false",
                 ["Sync:Cleanup:Enabled"] = "false",
                 ["Sync:RateLimits:DeviceRequestsPerMinute"] = "1000000",
                 ["Sync:RateLimits:AccountRequestsPerMinute"] = "1000000",
@@ -179,6 +196,9 @@ internal sealed class ApiHost : IAsyncDisposable
         builder.Services.ConfigureAll<HttpClientFactoryOptions>(options =>
             options.HttpMessageHandlerBuilderActions.Add(handlerBuilder => handlerBuilder.PrimaryHandler = authService)
         );
+        aiProvider ??= new AiProviderHttpMessageHandler();
+        // Must follow ConfigureAll above, the last assignment of the primary handler wins
+        builder.Services.AddHttpClient("Anthropic").ConfigurePrimaryHttpMessageHandler(() => aiProvider);
 
         var application = builder.Build();
         await application.MigrateDatabaseAsync(cancellationToken);
@@ -221,7 +241,8 @@ internal sealed class ApiHost : IAsyncDisposable
             // A live stream disposed between two reads closes its connection at once instead of draining it for up to two seconds
             new HttpClient(new SocketsHttpHandler { ResponseDrainTimeout = TimeSpan.Zero }) { BaseAddress = new Uri(application.Urls.Single()) },
             timeProvider,
-            authService
+            authService,
+            aiProvider
         );
     }
 
