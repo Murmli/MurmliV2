@@ -162,6 +162,12 @@ namespace Murmli.Backend.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("account_id");
 
+                    b.Property<bool>("IsRefundLocked")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_refund_locked");
+
                     b.HasKey("AccountId")
                         .HasName("pk_balances");
 
@@ -275,6 +281,10 @@ namespace Murmli.Backend.Data.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("remaining");
 
+                    b.Property<string>("SubscriptionId")
+                        .HasColumnType("text")
+                        .HasColumnName("subscription_id");
+
                     b.HasKey("Id")
                         .HasName("pk_lots");
 
@@ -285,6 +295,133 @@ namespace Murmli.Backend.Data.Migrations
                         {
                             t.HasCheckConstraint("ck_lots_amount", "amount > 0");
                         });
+                });
+
+            modelBuilder.Entity("Murmli.Backend.Data.Billing.RevenueCatEvent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<byte[]>("Body")
+                        .HasColumnType("bytea")
+                        .HasColumnName("body");
+
+                    b.Property<string>("EventId")
+                        .HasColumnType("text")
+                        .HasColumnName("event_id");
+
+                    b.Property<DateTimeOffset?>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_at");
+
+                    b.Property<DateTimeOffset>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("received_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_revenuecat_events");
+
+                    b.HasIndex("EventId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_revenuecat_events_event_id");
+
+                    b.ToTable("revenuecat_events", "billing");
+                });
+
+            modelBuilder.Entity("Murmli.Backend.Data.Billing.RevenueCatReconciliation", b =>
+                {
+                    b.Property<bool>("Singleton")
+                        .HasColumnType("boolean")
+                        .HasColumnName("singleton");
+
+                    b.Property<DateTimeOffset>("NextRunAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_run_at");
+
+                    b.HasKey("Singleton")
+                        .HasName("pk_revenuecat_reconciliation");
+
+                    b.ToTable("revenuecat_reconciliation", "billing", t =>
+                        {
+                            t.HasCheckConstraint("ck_revenuecat_reconciliation_singleton", "singleton");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Singleton = true,
+                            NextRunAt = new DateTimeOffset(new DateTime(1970, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0))
+                        });
+                });
+
+            modelBuilder.Entity("Murmli.Backend.Data.Billing.Subscription", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<string>("Id")
+                        .HasColumnType("text")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ActiveUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("active_until");
+
+                    b.Property<string>("AutoRenewalStatus")
+                        .HasColumnType("text")
+                        .HasColumnName("auto_renewal_status");
+
+                    b.Property<string>("Environment")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("environment");
+
+                    b.Property<DateTimeOffset>("FetchedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fetched_at");
+
+                    b.Property<bool>("GivesAccess")
+                        .HasColumnType("boolean")
+                        .HasColumnName("gives_access");
+
+                    b.Property<string>("ManagementUrl")
+                        .HasColumnType("text")
+                        .HasColumnName("management_url");
+
+                    b.Property<DateTimeOffset?>("PaidPeriodEndsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("paid_period_ends_at");
+
+                    b.Property<DateTimeOffset?>("PaidPeriodStartsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("paid_period_starts_at");
+
+                    b.Property<DateTimeOffset?>("PeriodEndsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("period_ends_at");
+
+                    b.Property<DateTimeOffset>("PeriodStartsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("period_starts_at");
+
+                    b.Property<string>("ProductId")
+                        .HasColumnType("text")
+                        .HasColumnName("product_id");
+
+                    b.Property<DateTimeOffset?>("RefundedPeriodStartsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("refunded_period_starts_at");
+
+                    b.Property<string>("Status")
+                        .HasColumnType("text")
+                        .HasColumnName("status");
+
+                    b.HasKey("AccountId", "Id")
+                        .HasName("pk_subscriptions");
+
+                    b.ToTable("subscriptions", "billing");
                 });
 
             modelBuilder.Entity("Murmli.Backend.Data.Identity.DeletedUser", b =>
@@ -1078,6 +1215,16 @@ namespace Murmli.Backend.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_lots_balances_account_id");
+                });
+
+            modelBuilder.Entity("Murmli.Backend.Data.Billing.Subscription", b =>
+                {
+                    b.HasOne("Murmli.Backend.Data.Billing.CreditBalance", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_subscriptions_balances_account_id");
                 });
 
             modelBuilder.Entity("Murmli.Backend.Data.ShoppingLists.ShoppingCategoryOrder", b =>

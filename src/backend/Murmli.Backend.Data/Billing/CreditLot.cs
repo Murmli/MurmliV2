@@ -10,6 +10,8 @@ public class CreditLot
 
     public required int Amount { get; set; }
 
+    public string? SubscriptionId { get; set; }
+
     public int Remaining { get; set; }
 
     public DateTimeOffset? ExpiresAt { get; set; }

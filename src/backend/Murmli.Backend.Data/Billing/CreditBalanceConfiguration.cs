@@ -12,6 +12,7 @@ internal sealed class CreditBalanceConfiguration : IEntityTypeConfiguration<Cred
         builder.HasKey(balance => balance.AccountId).HasName("pk_balances");
 
         builder.Property(balance => balance.AccountId).HasColumnName("account_id").ValueGeneratedNever();
+        builder.Property(balance => balance.IsRefundLocked).HasColumnName("is_refund_locked").HasDefaultValue(false);
 
         builder
             .HasOne<User>()
