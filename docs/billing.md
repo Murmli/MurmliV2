@@ -15,7 +15,7 @@ Die Werte liegen in der Tabelle `billing.settings`, ein Eintrag je Einstellung: 
 | `StartingCredits` | ganze Zahl von 0 bis 1.000.000 | [Startguthaben](#startguthaben) eines neuen Kontos in Credits |
 | `RefineShoppingListItemPrice` | ganze Zahl von 1 bis 1.000.000 | Preis für das [Bereinigen](ai.md#aufträge) eines rohen Eintrags in Credits; ein geänderter gilt für Aufträge, die danach starten |
 
-Die Definitionen stehen in `BillingSettings` (`Settings/BillingSettings.cs`): Name, Typ und erlaubter Bereich. Der Name ist in der Tabelle und im Standard derselbe, Groß- und Kleinschreibung zählt. Zahlen stehen ohne Tausendertrennzeichen, unabhängig von der Sprache des Servers.
+Die Definitionen stehen in `BillingSettings` (`Settings/BillingSettings.cs`): Name, Typ und erlaubter Bereich, die Preise in `ActionPrices` unter ihrer Art der Aktion (`CreditActionKind`). Der Name ist in der Tabelle und im Standard derselbe, Groß- und Kleinschreibung zählt. Zahlen stehen ohne Tausendertrennzeichen, unabhängig von der Sprache des Servers.
 
 ### Standards
 
@@ -63,7 +63,7 @@ Nur ein Mensch ändert Werte, Agents nie.
 
 ### Neue Einstellung
 
-1. Definition in `BillingSettings` samt Aufnahme in `All`.
+1. Definition in `BillingSettings` samt Aufnahme in `All`. Ein Preis steht stattdessen in `ActionPrices`: `All` übernimmt ihn von dort, und `GET /v1/credits` zeigt ihn der App.
 2. Erfundener Standard in `appsettings.Development.json` des AppHost und in `ApiHost.BillingDefaults`.
 3. Zeile in der Tabelle unter [Einstellungen](#einstellungen).
 4. Vor dem Merge trägt ein Mensch den Startwert in [Murmli/BackOffice#23](https://github.com/Murmli/BackOffice/issues/23) und in den Standard jeder Umgebung ein, in Dev in das GitHub-Secret `BILLING_DEFAULTS`. Ohne ihn startet die neue Revision nicht, und fehlt das Secret ganz, bricht `deploy-backend.yml` vorher ab. Das gilt auch für `StartingCredits` und `RefineShoppingListItemPrice` vor dem ersten Deploy.
@@ -90,7 +90,7 @@ Den Kontostand eines Kontos in Credits führt nur `CreditLedger` (`Credits/Credi
 | Aufruf | Wirkung | Ergebnis |
 | --- | --- | --- |
 | `AddStartingCredits` | hängt das [Startguthaben](#startguthaben) eines neuen Kontos an den Context, ohne zu speichern | – |
-| `GetBalanceAsync` | liefert den Kontostand und hält dabei [fällige Chargen](#verfall) fest | Zahl, 0 für ein Konto ohne Chargen und für ein unbekanntes Konto |
+| `GetOpenLotsAsync` | liefert die nicht verfallenen Chargen in der Reihenfolge, in der Abbuchungen sie nutzen, und hält dabei [fällige](#verfall) fest | Chargen, auch mit Rest 0, der Kontostand ist die Summe ihrer Reste; leer für ein Konto ohne Chargen und für ein unbekanntes Konto |
 | `GetCoveredAccountIds` | Abfrage der Konten mit einem Kontostand über 0, zum Einbau in eine Suche nach Arbeit; sperrt nichts und hält nichts fest, die Deckung prüft `DebitAsync` erneut | `IQueryable<Guid>` |
 | `GrantAsync` | Gutschrift: legt eine neue Charge mit der vollen Menge an | `Booked`, `AlreadyBooked`, `AccountGone` |
 | `DebitAsync` | Abbuchung der vollen Menge für einen [Auftrag](#aufträge), nur bei einem Kontostand über 0 und nur zusammen mit seinem Start | `Booked`, `AlreadyBooked`, `NotCovered`, `NotStarted` |
@@ -124,7 +124,7 @@ Ein Auftrag ist eine einzelne Ausführung einer Aktion, die Credits kostet. Beza
 ### Verfall
 
 - Ab genau `expires_at` zählt eine Charge nicht mehr, gemessen am `TimeProvider` und ohne Zeitplan, also auch, wenn zu dem Zeitpunkt keine Instanz der API läuft.
-- Als Buchung festgehalten wird der Verfall beim nächsten Zugriff: von jeder schreibenden Einheit unter ihrer Sperre, bevor sie rechnet, und von `GetBalanceAsync` in einer eigenen Einheit, wenn eine fällige Charge einen Rest ungleich 0 hat. Je Charge entsteht eine Buchung mit dem Vorgang `expiry:<Id der Charge>`, dem Anlass `date` und `expires_at` als Zeitpunkt. Eine Abbuchung ohne Deckung hält ihn ebenso fest.
+- Als Buchung festgehalten wird der Verfall beim nächsten Zugriff: von jeder schreibenden Einheit unter ihrer Sperre, bevor sie rechnet, und von `GetOpenLotsAsync` in einer eigenen Einheit, wenn eine fällige Charge einen Rest ungleich 0 hat. Je Charge entsteht eine Buchung mit dem Vorgang `expiry:<Id der Charge>`, dem Anlass `date` und `expires_at` als Zeitpunkt. Eine Abbuchung ohne Deckung hält ihn ebenso fest.
 - Eine fällige Charge mit Rest 0 bekommt nur `expired_at`, keine Buchung.
 - Verfällt eine Charge mit einem Rest unter 0, hebt die Buchung den Kontostand.
 - Ein Verfall mit Anlass (`ExpireAsync`) ist eine Buchung mit einer Zeile je Charge mit Rest ungleich 0. Die Buchung entsteht auch mit dem Betrag 0, sonst träfe eine Wiederholung des Vorgangs spätere Chargen.
@@ -134,7 +134,14 @@ Ein Auftrag ist eine einzelne Ausführung einer Aktion, die Credits kostet. Beza
 - Jede schreibende Einheit ist eine eigene Transaktion, sperrt zuerst die Zeile des Kontos in `billing.balances` und liest erst danach. Buchungen desselben Kontos laufen so nacheinander, keine geht verloren ([database.md](database.md#abo-und-credits)).
 - `Billing:LockTimeout` (Standard 5 s, erlaubt 1 ms bis 30 s) begrenzt das Warten. Danach endet der Aufruf nach den Retries mit einer Störung der Datenbank (`IsDatabaseDisturbance()`), ohne dass etwas gebucht ist.
 - Reihenfolge der Sperren: Eine Einheit sperrt genau einen Kontostand und nie zugleich einen Bereich des Abgleichs. Braucht ein Vorgang beides, dann in getrennten Transaktionen.
-- Außer `AddStartingCredits` keine Methode innerhalb einer Transaktion des Aufrufers aufrufen, auch nicht `GetBalanceAsync`. Eine Einheit leert den Change Tracker des Contexts vorher und nachher, ungespeicherte Änderungen des Aufrufers gingen verloren.
+- Außer `AddStartingCredits` keine Methode innerhalb einer Transaktion des Aufrufers aufrufen, auch nicht `GetOpenLotsAsync`. Eine Einheit leert den Change Tracker des Contexts vorher und nachher, ungespeicherte Änderungen des Aufrufers gingen verloren.
+
+### Lesen für die App
+
+`GET /v1/credits` ([api.md](api.md#credits)) zeigt den Kontostand mit seinen Chargen und die Preise.
+
+- Kontostand und Chargen kommen aus derselben Liste von `GetOpenLotsAsync`, die gezeigten Reste ergeben deshalb immer den gezeigten Kontostand. Chargen mit Rest 0 fehlen in der Antwort: Von ihnen kann nichts mehr verfallen, und aufgebrauchte Chargen ohne Verfallsdatum sammelten sich dort für immer.
+- Die Preise liest der Endpunkt über `BillingSettings.ActionPrices`, wie jede Abbuchung den ihren. So kann keine Aktion Credits kosten, ohne dass die App ihren Preis kennt.
 
 ### Löschung und Sicherung
 

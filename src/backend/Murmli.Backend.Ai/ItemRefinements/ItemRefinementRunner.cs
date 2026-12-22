@@ -236,7 +236,9 @@ public sealed partial class ItemRefinementRunner
             return await TryAddRowAsync(context, refinement, cancellationToken);
         }
 
-        var price = await services.GetRequiredService<BillingSettingsReader>().GetAsync(BillingSettings.RefineShoppingListItemPrice, cancellationToken);
+        var price = await services
+            .GetRequiredService<BillingSettingsReader>()
+            .GetAsync(BillingSettings.ActionPrices[CreditActionKind.RefineShoppingListItem], cancellationToken);
         var result = await services
             .GetRequiredService<CreditLedger>()
             .DebitAsync(

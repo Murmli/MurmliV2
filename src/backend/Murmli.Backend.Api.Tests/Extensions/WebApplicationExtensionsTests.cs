@@ -130,6 +130,19 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
     }
 
     [Fact]
+    public async Task UseApi_OpenApiEnabled_DescribesCreditEndpoints()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString, OpenApiEnabled);
+
+        using var document = await ReadDocumentAsync(api);
+
+        var paths = document.RootElement.GetProperty("paths");
+        AssertDescribedOperation(paths.GetProperty("/v1/credits").GetProperty("get"), ["200", "410", "503"]);
+        var schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
+        Assert.True(schemas.TryGetProperty("CreditsResponse", out _));
+    }
+
+    [Fact]
     public async Task UseApi_OpenApiEnabled_DescribesOnlyVersionedPaths()
     {
         await using var api = await ApiHost.StartAsync(connectionString, OpenApiEnabled);

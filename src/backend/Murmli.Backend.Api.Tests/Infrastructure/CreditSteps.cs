@@ -8,8 +8,8 @@ namespace Murmli.Backend.Api.Tests.Infrastructure;
 
 internal static class CreditSteps
 {
-    public static Task<int> GetBalanceAsync(ApiHost api, Guid accountId) =>
-        UseLedgerAsync(api, ledger => ledger.GetBalanceAsync(accountId, TestContext.Current.CancellationToken));
+    public static async Task<int> GetBalanceAsync(ApiHost api, Guid accountId) =>
+        (await UseLedgerAsync(api, ledger => ledger.GetOpenLotsAsync(accountId, TestContext.Current.CancellationToken))).Sum(lot => lot.Remaining);
 
     public static Task<CreditBookingResult> GrantAsync(
         ApiHost api,

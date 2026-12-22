@@ -264,7 +264,7 @@ public class CreditLedgerTests(PostgresFixture postgres) : IClassFixture<Postgre
     [Theory]
     [InlineData(0)]
     [InlineData(180)]
-    public async Task GetBalanceAsync_ExpiryDateReached_IgnoresLotAndBooksItsExpiryOnce(int minutesAfterExpiry)
+    public async Task GetOpenLotsAsync_ExpiryDateReached_IgnoresLotAndBooksItsExpiryOnce(int minutesAfterExpiry)
     {
         await using var api = await StartApiAsync();
         var accountId = await api.GetMeAsync(AuthUserId);
@@ -287,7 +287,7 @@ public class CreditLedgerTests(PostgresFixture postgres) : IClassFixture<Postgre
     }
 
     [Fact]
-    public async Task GetBalanceAsync_LotBelowZeroExpires_RaisesBalance()
+    public async Task GetOpenLotsAsync_LotBelowZeroExpires_RaisesBalance()
     {
         await using var api = await StartApiAsync();
         var accountId = await api.GetMeAsync(AuthUserId);
@@ -305,7 +305,7 @@ public class CreditLedgerTests(PostgresFixture postgres) : IClassFixture<Postgre
     }
 
     [Fact]
-    public async Task GetBalanceAsync_ConcurrentAccessAfterExpiryDate_BooksExpiryOnce()
+    public async Task GetOpenLotsAsync_ConcurrentAccessAfterExpiryDate_BooksExpiryOnce()
     {
         await using var api = await StartApiAsync();
         var accountId = await api.GetMeAsync(AuthUserId);
