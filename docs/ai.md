@@ -85,6 +85,7 @@ Beide Werte sind Pflicht, ohne sie startet die API nicht (`ValidateOnStart`). Di
 
 | Umgebung | Woher |
 | --- | --- |
+| Dev | GitHub-Secrets `ANTHROPIC_API_KEYS` und `ANTHROPIC_MODEL` im Environment `development`, weitergereicht über die AppHost-Parameter ([azure.md](azure.md#secret-parameter)); ein Mensch legt sie an, fehlt eines, bricht der Deploy ab |
 | lokal | User-Secrets `Parameters:anthropic-api-keys` und `Parameters:anthropic-model` des AppHost, je Entwickler gesetzt. Für den Start reichen erfundene Werte, jeder Aufruf ist dann ein technischer Fehler. |
 | Tests über den AppHost | erfundene Argumente `--Parameters:anthropic-api-keys=…` und `--Parameters:anthropic-model=…`, das Bereinigen ist abgeschaltet |
 | Tests der API und Simulationsumgebung | erfundene Werte in `ApiHost`, `AiProviderHttpMessageHandler` ersetzt den Anbieter |

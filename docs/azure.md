@@ -14,8 +14,9 @@ Betriebsdoku (Einrichtung, Deploy-Ablauf): [BackOffice, docs/03_Betrieb/Deployme
 
 `better-auth-secret` und `auth-service-key` (Bedeutung: [authentication.md](authentication.md#konfiguration)), `billing-defaults` (Standards der Einstellungen zu Abo und Credits, [billing.md](billing.md#standards)) sowie `anthropic-api-keys` und `anthropic-model` (Schlüssel, durch Komma getrennt, und Modell des KI-Anbieters, [ai.md](ai.md#einstellungen)) sind AppHost-Parameter mit `secret: true`, in Azure je ein Container-App-Secret.
 
-- Dev: GitHub-Secrets `BETTER_AUTH_SECRET`, `AUTH_SERVICE_KEY` und `BILLING_DEFAULTS` im Environment `development`, `ci.yml` reicht sie ausdrücklich an `deploy-backend.yml`. Ein fehlendes Secret käme als leerer String an, den Aspire akzeptiert, deshalb bricht `deploy-backend.yml` vorher ab.
+- Dev: GitHub-Secrets `BETTER_AUTH_SECRET`, `AUTH_SERVICE_KEY`, `BILLING_DEFAULTS`, `ANTHROPIC_API_KEYS` und `ANTHROPIC_MODEL` im Environment `development`, `ci.yml` reicht sie ausdrücklich an `deploy-backend.yml`. Ein fehlendes Secret käme als leerer String an, den Aspire akzeptiert, deshalb bricht `deploy-backend.yml` vorher ab.
 - `BILLING_DEFAULTS` ist JSON und gehört in eine Zeile: GitHub maskiert ein mehrzeiliges Secret Zeile für Zeile, eine Zeile nur mit `{` machte die Logs unlesbar.
+- `ANTHROPIC_API_KEYS` nennt einen oder mehrere Schlüssel in der Reihenfolge der Nutzung, durch Komma getrennt und in einer Zeile. Beide Anthropic-Secrets legt nur ein Mensch an, ein neuer Wert wirkt mit dem nächsten Deploy.
 - Lokal und in Tests: [AGENTS.md](../src/backend/AGENTS.md#aspire-und-azure).
 
 ## Custom Domain

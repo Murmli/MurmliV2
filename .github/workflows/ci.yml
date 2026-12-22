@@ -85,6 +85,8 @@ jobs:
       BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
       AUTH_SERVICE_KEY: ${{ secrets.AUTH_SERVICE_KEY }}
       BILLING_DEFAULTS: ${{ secrets.BILLING_DEFAULTS }}
+      ANTHROPIC_API_KEYS: ${{ secrets.ANTHROPIC_API_KEYS }}
+      ANTHROPIC_MODEL: ${{ secrets.ANTHROPIC_MODEL }}
 
   deliver-app:
     needs: [lint, test, build-app, build-widgetbook, vulnerability-scan]
