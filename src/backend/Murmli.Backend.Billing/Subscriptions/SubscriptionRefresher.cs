@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Murmli.Backend.Billing.Credits;
 using Murmli.Backend.Billing.Extensions;
 using Murmli.Backend.Billing.RevenueCat;
@@ -8,7 +9,7 @@ using Murmli.Backend.Data.Billing;
 
 namespace Murmli.Backend.Billing.Subscriptions;
 
-public sealed class SubscriptionRefresher
+public sealed partial class SubscriptionRefresher
 {
     private readonly MurmliDbContext context;
 
@@ -20,12 +21,15 @@ public sealed class SubscriptionRefresher
 
     private readonly TimeProvider timeProvider;
 
+    private readonly ILogger<SubscriptionRefresher> logger;
+
     internal SubscriptionRefresher(
         MurmliDbContext context,
         RevenueCatClient client,
         CreditLedger ledger,
         BillingSettingsReader settingsReader,
-        TimeProvider timeProvider
+        TimeProvider timeProvider,
+        ILogger<SubscriptionRefresher> logger
     )
     {
         this.context = context;
@@ -33,6 +37,7 @@ public sealed class SubscriptionRefresher
         this.ledger = ledger;
         this.settingsReader = settingsReader;
         this.timeProvider = timeProvider;
+        this.logger = logger;
     }
 
     // Throws RevenueCatUnavailableException and then keeps the stored state
@@ -120,12 +125,45 @@ public sealed class SubscriptionRefresher
             await balance.ExpireRefundedAsync(subscription.Id, subscription.RefundedPeriodStartsAt!.Value, cancellationToken);
         }
 
-        if (subscriptions.Any(subscription => subscription.HasRunningPaidPeriod(balance.Now)))
+        foreach (var subscription in subscriptions.Where(subscription => subscription.HasRunningPaidPeriod(balance.Now)))
         {
             balance.ExpireStartingCredits();
             balance.LiftRefundLock();
+            await GrantQuotaAsync(balance, subscription, cancellationToken);
         }
 
         return hasChanged;
+    }
+
+    private async Task GrantQuotaAsync(LockedCreditBalance balance, Subscription subscription, CancellationToken cancellationToken)
+    {
+        var setting = BillingSettings.SubscriptionQuota(subscription.ProductId);
+        if (await settingsReader.FindAsync(setting, cancellationToken) is not { } quota)
+        {
+            await LogSubscriptionQuotaMissingOutsideRequestAsync(setting.Name);
+            return;
+        }
+
+        if (
+            !await balance.TryGrantQuotaAsync(
+                subscription.Id,
+                subscription.PaidPeriodStartsAt!.Value,
+                subscription.PaidPeriodEndsAt!.Value,
+                quota,
+                cancellationToken
+            )
+        )
+        {
+            LogQuotaGrantedToOtherAccount(balance.AccountId);
+        }
+    }
+
+    // The log scope and the trace of a request would put the account next to the product
+    private Task LogSubscriptionQuotaMissingOutsideRequestAsync(string settingName)
+    {
+        using (ExecutionContext.SuppressFlow())
+        {
+            return Task.Run(() => LogSubscriptionQuotaMissing(settingName));
+        }
     }
 }

@@ -45,6 +45,48 @@ public sealed class LockedCreditBalance
 
     public void LiftRefundLock() => balance.IsRefundLocked = false;
 
+    // False if another account got the quota of this period
+    public async Task<bool> TryGrantQuotaAsync(
+        string subscriptionId,
+        DateTimeOffset periodStartsAt,
+        DateTimeOffset periodEndsAt,
+        int amount,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var grantedLot = await context
+            .Set<CreditLot>()
+            .AsTracking()
+            .SingleOrDefaultAsync(lot => lot.SubscriptionId == subscriptionId && lot.PeriodStartsAt == periodStartsAt, cancellationToken);
+        if (grantedLot is null)
+        {
+            ledger.AddGrant(
+                CreateOperation($"quota:{subscriptionId}:{periodStartsAt.ToUnixTimeMilliseconds()}"),
+                new CreditLot
+                {
+                    Id = Guid.NewGuid(),
+                    AccountId = AccountId,
+                    Kind = CreditBookingKind.Quota,
+                    Amount = amount,
+                    SubscriptionId = subscriptionId,
+                    PeriodStartsAt = periodStartsAt,
+                    ExpiresAt = periodEndsAt,
+                    CreatedAt = Now,
+                }
+            );
+            return true;
+        }
+
+        if (grantedLot.AccountId != AccountId)
+        {
+            return false;
+        }
+
+        // A store can move the end of a paid period, which never brings back a lot that is already expired
+        grantedLot.ExpiresAt = periodEndsAt;
+        return true;
+    }
+
     private async Task<bool> IsConsumedAsync(string subscriptionId, CancellationToken cancellationToken) =>
         await context
             .Set<CreditBookingLot>()
@@ -60,7 +102,9 @@ public sealed class LockedCreditBalance
         var affectedLots = lots.Where(lot => lot.ExpiredAt is null && isAffected(lot)).ToList();
         if (affectedLots.Count > 0)
         {
-            ledger.AddExpiry(new CreditOperation(AccountId, operationId, Guid.NewGuid(), Now), cause, affectedLots);
+            ledger.AddExpiry(CreateOperation(operationId), cause, affectedLots);
         }
     }
+
+    private CreditOperation CreateOperation(string operationId) => new(AccountId, operationId, Guid.NewGuid(), Now);
 }

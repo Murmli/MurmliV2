@@ -105,12 +105,9 @@ Zwei Endpunkte für die App ([#278](https://github.com/Murmli/MurmliV2/issues/27
 
 ```json
 {
-  "balance": 17,
+  "balance": 5,
   "origin": "own",
-  "lots": [
-    { "remaining": 5, "expiresAt": 1767225600000 },
-    { "remaining": 12, "expiresAt": null }
-  ],
+  "lots": [{ "remaining": 5, "expiresAt": 1767225600000 }],
   "prices": [{ "actionKind": "refineShoppingListItem", "price": 3 }]
 }
 ```
@@ -134,8 +131,7 @@ Zwei Endpunkte für die App ([#278](https://github.com/Murmli/MurmliV2/issues/27
     { "kind": "expiry", "cause": "date", "actionKind": null, "amount": -8, "bookedAt": 1764633600000 },
     { "kind": "reversal", "cause": null, "actionKind": "refineShoppingListItem", "amount": 3, "bookedAt": 1764417660000 },
     { "kind": "debit", "cause": null, "actionKind": "refineShoppingListItem", "amount": -3, "bookedAt": 1764417600000 },
-    { "kind": "quota", "cause": null, "actionKind": null, "amount": 8, "bookedAt": 1764331260000 },
-    { "kind": "startingCredits", "cause": null, "actionKind": null, "amount": 19, "bookedAt": 1764331200000 }
+    { "kind": "quota", "cause": null, "actionKind": null, "amount": 8, "bookedAt": 1764331260000 }
   ],
   "nextCursor": null
 }
@@ -159,7 +155,6 @@ Jeder Handler prüft in dieser Reihenfolge:
 - Der Stand gilt zum Beginn der Anfrage nach dem `TimeProvider`. Ist ein Verfall fällig, buchen ihn beide Endpunkte, bevor sie lesen ([billing.md](billing.md#verfall)), so passen Kontostand und Verlauf in jeder Reihenfolge der Aufrufe zusammen: Ein `GET` schreibt hier also absichtlich. Wird die Sperre des Kontostands dafür nicht rechtzeitig frei (`Billing:LockTimeout`), kommt die 503 von `DatabaseDisturbanceFilter` statt einer Antwort ohne den Verfall, und die nächste Anfrage holt ihn nach.
 - Die Preise stammen aus denselben Einstellungen wie die Abbuchung ([billing.md](billing.md#lesen-für-die-app)). Ein geänderter Preis gilt auf jeder Instanz spätestens nach `Billing:SettingsCacheDuration`, ohne Neustart und ohne Update der App.
 - Die Seiten folgen dem Zeitpunkt der Buchung, bei Gleichstand ihrer Id. Der Cursor ist die Stelle der letzten gezeigten Buchung (Zeitpunkt und Id als Base64url, `CreditBookingCursor`), die nächste Seite beginnt direkt danach. Neue Buchungen stehen am Anfang und verschieben keine spätere Seite, die App sieht sie nach einem neuen Laden. Dasselbe gilt für eine Buchung mit früherem Zeitpunkt, die erst nach dem Laden ihrer Stelle gespeichert wurde (eine Abbuchung nimmt ihren Zeitpunkt, bevor sie auf die Sperre wartet). Die Reihenfolge innerhalb einer Millisekunde ist beliebig, aber auf jeder Seite dieselbe.
-- Derzeit entstehen Startguthaben, Abbuchungen, Rückbuchungen und der Verfall mit dem Anlass `subscription` ([billing.md](billing.md#abo-stand)), und keine Charge hat ein Verfallsdatum oder gehört zu einem Abo. Das Kontingent und mit ihm der Verfall nach Datum und nach einer Erstattung (`storeRefund`) kommen mit [#282](https://github.com/Murmli/MurmliV2/issues/282), dieser Punkt entfällt, sobald es gebaut ist.
 - Beide Antworten kommen allein aus den eigenen Daten, ohne Aufruf eines anderen Dienstes. Ein Rate-Limit gibt es deshalb nicht, wie bei `GET /v1/users/me`.
 - Für die App gilt:
   - Unbekannte Felder ignoriert sie, und einen unbekannten Wert von `origin`, `kind`, `cause` oder `actionKind` zeigt sie mit einem allgemeinen Text.

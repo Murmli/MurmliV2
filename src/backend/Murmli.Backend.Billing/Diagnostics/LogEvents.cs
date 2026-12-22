@@ -11,4 +11,8 @@ internal static class LogEvents
     public const int RevenueCatEventUnreadable = 4003;
 
     public const int RevenueCatProcessingInterrupted = 4004;
+
+    public const int SubscriptionQuotaMissing = 4005;
+
+    public const int QuotaGrantedToOtherAccount = 4006;
 }

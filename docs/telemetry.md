@@ -27,6 +27,7 @@ Ohne `UserId` bleiben:
 - Das Mithören des Abgleichs (`LiveListener`) mit seinen Logs 2007 bis 2010, es läuft ohne Anfrage ([Live-Kanal](#live-kanal)).
 - Das Bereinigen der Einkaufsliste mit seinem Span und seinen Logs 2011 und ab 5000, es läuft ohne Anfrage ([KI](#ki)).
 - Die Verarbeitung der Ereignisse von RevenueCat und der Abgleich mit RevenueCat, sie laufen ohne Anfrage. Ihr Log 4002 trägt die Konto-Id als eigene Property ([Abo und Credits](#abo-und-credits)).
+- Der Log 4005, auch innerhalb einer Anfrage und dann auch ohne deren Trace-ID ([Abo und Credits](#abo-und-credits)).
 - Metriken, ihre Tags tragen nie Ids.
 
 ### Abgleich
@@ -139,6 +140,13 @@ Der Reader der Einstellungen ([billing.md](billing.md#ungültige-einträge)) log
 | 4001 | `BillingSettingWithoutDefault` | Error | `SettingName` | ein Eintrag gilt nicht, weil die Konfiguration keinen Standard für ihn nennt |
 
 Buchungen zum Kontostand ([billing.md](billing.md#kontostand)) zählt `BillingTelemetry` (Meter `Murmli.Backend.Billing`), eigene Logs haben sie nicht. Kontostand, Mengen, Art, Anlass und Art der Aktion stehen in keinem Log, keinem Span-Attribut und keiner Meldung einer Exception; ihre SQL-Parameter erscheinen nur unter `Telemetry:RecordSensitiveData` ([Sensible Daten](#sensible-daten)). `CreditLedgerTelemetryTests` prüft beides, auch für `GET /v1/credits` samt Preis und `GET /v1/credits/bookings`. Der Cursor des Verlaufs steht als Teil der URL im Span seiner Anfrage (`url.query`): Er trägt nur Zeitpunkt und Id einer Buchung.
+
+Was einer Gutschrift des Kontingents ([billing.md](billing.md#kontingent)) entgegensteht, loggt `SubscriptionRefresher` bei jedem Auslöser, bis ein Mensch es behebt oder der Zeitraum endet, nie mit einer Menge oder der Id des Abos:
+
+| Id | Event | Level | Properties | Wann |
+| --- | --- | --- | --- | --- |
+| 4005 | `SubscriptionQuotaMissing` | Error | `SettingName` | ein bezahlter Zeitraum läuft, aber `Billing:Defaults` nennt für sein Produkt kein Kontingent; der Name enthält die Produkt-Id, das Konto steht deshalb nicht daneben, auch nicht über den Log-Scope oder die Trace-ID der Anfrage |
+| 4006 | `QuotaGrantedToOtherAccount` | Error | `UserId` | das Kontingent des laufenden Zeitraums hat schon ein anderes Konto bekommen: entgegen der Annahme gehört ein laufendes Abo jetzt zu diesem Konto |
 
 | Instrument | Art, Einheit | Tags | Aufgezeichnet |
 | --- | --- | --- | --- |

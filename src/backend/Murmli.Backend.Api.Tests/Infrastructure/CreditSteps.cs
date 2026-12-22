@@ -8,27 +8,22 @@ namespace Murmli.Backend.Api.Tests.Infrastructure;
 
 internal static class CreditSteps
 {
-    public const string RefundOperationId = $"store-refund:{RefundedSubscriptionId}:0";
-
     public const string StartingCreditsExpiryOperationId = "starting-credits-expiry";
 
-    private const string RefundedSubscriptionId = "refunded-subscription";
+    private static readonly DateTimeOffset PeriodStart = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
+    private static readonly DateTimeOffset FarEnd = new(9000, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
     public static async Task<int> GetBalanceAsync(ApiHost api, Guid accountId) =>
         (await UseLedgerAsync(api, ledger => ledger.GetOpenLotsAsync(accountId, TestContext.Current.CancellationToken))).Sum(lot => lot.Remaining);
 
-    public static Task<CreditBookingResult> GrantAsync(
-        ApiHost api,
-        Guid accountId,
-        string operationId,
-        int amount,
-        DateTimeOffset? expiresAt = null,
-        CreditBookingKind? kind = null
-    ) =>
-        UseLedgerAsync(
+    // Each name stands for a subscription of its own. Without a date its lot sorts behind all others that have one
+    public static Task<bool> GrantAsync(ApiHost api, Guid accountId, string name, int amount, DateTimeOffset? expiresAt = null) =>
+        ExecuteAsync(
             api,
-            ledger =>
-                ledger.GrantAsync(accountId, operationId, kind ?? CreditBookingKind.Quota, amount, expiresAt, TestContext.Current.CancellationToken)
+            accountId,
+            (balance, cancellationToken) =>
+                balance.TryGrantQuotaAsync(GetSubscriptionId(accountId, name), PeriodStart, expiresAt ?? FarEnd, amount, cancellationToken)
         );
 
     // Tests name their orders, the ledger knows them by id
@@ -51,16 +46,16 @@ internal static class CreditSteps
     public static Task<CreditBookingResult> ReverseAsync(ApiHost api, Guid accountId, string orderName) =>
         UseLedgerAsync(api, ledger => ledger.ReverseAsync(GetOrderId(accountId, orderName), TestContext.Current.CancellationToken));
 
-    // Every lot of the account counts as one of the refunded subscription
-    public static async Task RefundAsync(ApiHost api, Guid accountId)
-    {
-        await new DatabaseAdministration(api.ConnectionString).SetLotSubscriptionAsync(accountId, RefundedSubscriptionId);
-        await ExecuteAsync(
+    public static Task<bool> RefundAsync(ApiHost api, Guid accountId, string name) =>
+        ExecuteAsync(
             api,
             accountId,
-            (balance, cancellationToken) => balance.ExpireRefundedAsync(RefundedSubscriptionId, DateTimeOffset.UnixEpoch, cancellationToken)
+            (balance, cancellationToken) => balance.ExpireRefundedAsync(GetSubscriptionId(accountId, name), PeriodStart, cancellationToken)
         );
-    }
+
+    public static string GetGrantOperationId(Guid accountId, string name) => GetOperationId("quota", accountId, name);
+
+    public static string GetRefundOperationId(Guid accountId, string name) => GetOperationId("store-refund", accountId, name);
 
     public static Task<bool> ExpireStartingCreditsAsync(ApiHost api, Guid accountId) =>
         ExecuteAsync(
@@ -75,6 +70,11 @@ internal static class CreditSteps
 
     public static Task<bool> ExecuteAsync(ApiHost api, Guid accountId, Func<LockedCreditBalance, CancellationToken, Task> executeAsync) =>
         UseLedgerAsync(api, ledger => ledger.ExecuteAsync(accountId, executeAsync, TestContext.Current.CancellationToken));
+
+    private static string GetSubscriptionId(Guid accountId, string name) => $"{accountId}:{name}";
+
+    private static string GetOperationId(string operation, Guid accountId, string name) =>
+        $"{operation}:{GetSubscriptionId(accountId, name)}:{PeriodStart.ToUnixTimeMilliseconds()}";
 
     private static async Task<T> UseLedgerAsync<T>(ApiHost api, Func<CreditLedger, Task<T>> use)
     {

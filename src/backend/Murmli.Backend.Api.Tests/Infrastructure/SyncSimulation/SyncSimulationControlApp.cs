@@ -12,7 +12,6 @@ using Microsoft.Extensions.Time.Testing;
 using Murmli.Backend.Ai.ItemRefinements;
 using Murmli.Backend.Billing.Credits;
 using Murmli.Backend.Data;
-using Murmli.Backend.Data.Billing;
 using Murmli.Backend.Sync.Cleanup;
 using Murmli.Backend.Sync.DataTypes;
 using Murmli.Backend.Sync.Writing;
@@ -153,9 +152,15 @@ internal sealed partial class SyncSimulationControlApp : IAsyncDisposable
                     return TypedResults.NotFound();
                 }
 
+                var subscriptionId = Guid.NewGuid().ToString();
                 await scope
                     .ServiceProvider.GetRequiredService<CreditLedger>()
-                    .GrantAsync(accountId, Guid.NewGuid().ToString(), CreditBookingKind.Quota, amount, expiresAt: null, cancellationToken);
+                    .ExecuteAsync(
+                        accountId,
+                        (balance, attemptCancellationToken) =>
+                            balance.TryGrantQuotaAsync(subscriptionId, balance.Now, balance.Now.AddYears(1), amount, attemptCancellationToken),
+                        cancellationToken
+                    );
                 return TypedResults.NoContent();
             }
         );

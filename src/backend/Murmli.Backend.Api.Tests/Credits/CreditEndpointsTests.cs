@@ -88,9 +88,8 @@ public class CreditEndpointsTests(PostgresFixture postgres) : IClassFixture<Post
     [Fact]
     public async Task GetCredits_SeveralLots_ReturnsThoseWithRestInOrderOfUse()
     {
-        await using var api = await StartApiAsync();
+        await using var api = await StartApiAsync(startingCredits: 40);
         var device = await SyncTestDevice.SignInAsync(api, firstSync: false);
-        await CreditSteps.GrantAsync(api, device.AccountId, "unlimited", 40);
         await CreditSteps.GrantAsync(api, device.AccountId, "latest", 30, ExpiryDate.AddDays(2));
         await CreditSteps.GrantAsync(api, device.AccountId, "later", 20, ExpiryDate.AddDays(1));
         await CreditSteps.GrantAsync(api, device.AccountId, "earliest", 10, ExpiryDate);
@@ -175,7 +174,7 @@ public class CreditEndpointsTests(PostgresFixture postgres) : IClassFixture<Post
         api.TimeProvider.Advance(TimeSpan.FromMinutes(1));
         await CreditSteps.ReverseAsync(api, device.AccountId, "order");
         api.TimeProvider.Advance(TimeSpan.FromMinutes(1));
-        await CreditSteps.RefundAsync(api, device.AccountId);
+        await CreditSteps.RefundAsync(api, device.AccountId, "quota");
 
         var page = await GetBookingsAsync(device);
 
@@ -220,7 +219,7 @@ public class CreditEndpointsTests(PostgresFixture postgres) : IClassFixture<Post
         api.TimeProvider.Advance(TimeSpan.FromMinutes(1));
         await CreditSteps.GrantAsync(api, device.AccountId, "quota-2", 5);
         var creditsBefore = await GetCreditsAsync(device);
-        await CreditSteps.RefundAsync(api, device.AccountId);
+        await CreditSteps.RefundAsync(api, device.AccountId, "quota-1");
 
         var page = await GetBookingsAsync(device);
         var credits = await GetCreditsAsync(device);
