@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Murmli.Backend.Api.Tests.Infrastructure;
 using OpenTelemetry.Logs;
+using OpenTelemetry.Metrics;
 
 namespace Murmli.Backend.Api.Tests.ShoppingLists;
 
@@ -43,5 +44,34 @@ public class ItemRefinementTelemetryTests(PostgresFixture postgres)
         var attributes = completed.Attributes!.ToDictionary();
         Assert.Equal((listId, itemId, 1, "applied"), (attributes["ScopeId"], attributes["RecordId"], attributes["ArticleCount"], attributes["Status"]));
         Assert.DoesNotContain(device.AccountId.ToString(), TestTelemetry.Describe(span) + TestTelemetry.Describe(completed), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task RunAsync_Answered_RecordsTokensByActionKind()
+    {
+        var metricSnapshots = new List<MetricSnapshot>();
+        await using var api = await ApiHost.StartAsync(postgres.CreateDatabaseConnectionString(), metricSnapshots: metricSnapshots);
+        var (device, listId, _) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        api.AiProvider.AnswerWithOutage();
+        await ItemRefinementSteps.RunAsync(api);
+        api.TimeProvider.Advance(TimeSpan.FromSeconds(30));
+        api.AiProvider.AnswerWithText(ItemRefinementSteps.CreateArticles(("Hafermilch", 2, "liter", "dairy")));
+        await ItemRefinementSteps.RunAsync(api);
+        await ItemRefinementSteps.AddRawItemAsync(api, device, listId);
+        api.AiProvider.Answer = (_, _) => Task.FromResult(AiProviderHttpMessageHandler.CreateText("", "refusal"));
+        await ItemRefinementSteps.RunAsync(api);
+
+        api.FlushMetrics();
+
+        Assert.Equal(
+            new Dictionary<string, double>
+            {
+                ["refineShoppingListItem|answered|input"] = 3,
+                ["refineShoppingListItem|answered|output"] = 2,
+                ["refineShoppingListItem|unusable|input"] = 3,
+                ["refineShoppingListItem|unusable|output"] = 2,
+            },
+            TestMetrics.HistogramSumByTags(metricSnapshots, "murmli.ai.tokens", "murmli.ai.action.kind", "murmli.ai.answer.outcome", "murmli.ai.token.type")
+        );
     }
 }

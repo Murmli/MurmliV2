@@ -145,7 +145,7 @@ Buchungen zum Kontostand ([billing.md](billing.md#kontostand)) zählt `BillingTe
 
 ### KI
 
-Je Versuch an einem Auftrag öffnet `ItemRefinementRunner` ([ai.md](ai.md#bereinigen)) den Span `refineShoppingListItem` (Quelle `Murmli.Backend.Ai`) mit `ScopeId` und `RecordId`, ohne `UserId`. Unter ihm hängen die Npgsql-Spans, der HTTP-Aufruf und der Span des SDK (Quelle `com.anthropic.sdk.csharp`, in `AddTelemetry()` eingetragen) mit Modell, Tokens, Grund des Endes und Id der Anfrage beim Anbieter. Start samt Abbuchung und die Rückbuchung eines geänderten Eintrags laufen davor bzw. ohne ihn, ihre Npgsql-Spans hängen an keinem anderen. Suche und Übernahme laufen ohne Spans und OpenTelemetry-Logs (`SuppressInstrumentationScope`), sonst schriebe jede unbeschäftigte Instanz alle 5 Sekunden SQL-Logs. Eine eigene Metrik gibt es nicht.
+Je Versuch an einem Auftrag öffnet `ItemRefinementRunner` ([ai.md](ai.md#bereinigen)) den Span `refineShoppingListItem` (Quelle `Murmli.Backend.Ai`) mit `ScopeId` und `RecordId`, ohne `UserId`. Unter ihm hängen die Npgsql-Spans, der HTTP-Aufruf und der Span des SDK (Quelle `com.anthropic.sdk.csharp`, in `AddTelemetry()` eingetragen) mit Modell, Tokens, Grund des Endes und Id der Anfrage beim Anbieter. Start samt Abbuchung und die Rückbuchung eines geänderten Eintrags laufen davor bzw. ohne ihn, ihre Npgsql-Spans hängen an keinem anderen. Suche und Übernahme laufen ohne Spans und OpenTelemetry-Logs (`SuppressInstrumentationScope`), sonst schriebe jede unbeschäftigte Instanz alle 5 Sekunden SQL-Logs.
 
 | Id | Event | Level | Properties | Wann |
 | --- | --- | --- | --- | --- |
@@ -161,6 +161,12 @@ Je Versuch an einem Auftrag öffnet `ItemRefinementRunner` ([ai.md](ai.md#berein
 | 2011 | `ItemRefinementInterrupted` | Error mit Exception | – | eine Störung, meist der Datenbank, hat einen Durchgang des Diensts in der API beendet oder in ihm die Aufträge eines Zahlers aufgehalten, er pausiert 1 Minute |
 
 Eingaben, Ergebnisse und Meldungen des Anbieters stehen in keinem dieser Logs und nicht im eigenen Span ([Sensible Daten](#sensible-daten)).
+
+Den Verbrauch zeichnet `AiTelemetry` auf (Meter `Murmli.Backend.Ai`), nur als Zahl der Tokens, ohne Preis:
+
+| Instrument | Art, Einheit | Tags | Aufgezeichnet |
+| --- | --- | --- | --- |
+| `murmli.ai.tokens` | Histogram `{token}` | `murmli.ai.action.kind` (`refineShoppingListItem`), `murmli.ai.answer.outcome` (`answered` oder `unusable`), `murmli.ai.token.type` (`input` oder `output`) | je Antwort des Anbieters mit Verbrauch zwei Werte, auch bei einem zweiten Aufruf für denselben Auftrag; nicht für technische Fehler. `answered` heißt nur, dass eine vollständige Antwort kam: Ist ihr Inhalt unbrauchbar, zeigt das die Rückbuchung (`murmli.billing.bookings`) |
 
 ## Export
 
