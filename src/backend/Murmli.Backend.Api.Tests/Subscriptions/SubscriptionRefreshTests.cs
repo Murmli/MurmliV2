@@ -451,6 +451,8 @@ public class SubscriptionRefreshTests(PostgresFixture postgres) : IClassFixture<
         }
 
         api.TimeProvider.SetUtcNow(Start.AddDays(10));
+        // The first access after its date books the expiry of a lot
+        await CreditSteps.GetBalanceAsync(api, accountId);
         api.RevenueCat.SetSubscriptions(accountId, CreateExpiredSubscription("sub1", 0, reportedEndDay));
 
         Assert.True(await RefreshAsync(api, AuthUserId));
