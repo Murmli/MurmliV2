@@ -46,6 +46,16 @@ internal static class CreditQueries
                     credits.BookingLots.Where(bookingLot => bookingLot.BookingId == booking.Id).Sum(bookingLot => bookingLot.Amount)
                 )
         );
+        Assert.All(
+            credits.Bookings.Where(booking => booking.Kind == CreditBookingKind.Reversal),
+            reversal =>
+                Assert.Contains(
+                    credits.Bookings,
+                    debit =>
+                        reversal.OperationId == $"reversal:{debit.Id}"
+                        && (reversal.Amount, reversal.ActionKind) == (-debit.Amount, debit.ActionKind)
+                )
+        );
         Assert.All(credits.BookingLots, bookingLot => Assert.NotEqual(0, bookingLot.Amount));
         Assert.All(credits.Lots.Where(lot => lot.ExpiredAt is not null), lot => Assert.Equal(0, lot.Remaining));
     }

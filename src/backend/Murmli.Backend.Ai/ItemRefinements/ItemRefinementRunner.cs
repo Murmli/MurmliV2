@@ -1,12 +1,16 @@
 using System.Diagnostics;
 using System.Linq.Expressions;
+using System.Runtime.ExceptionServices;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Murmli.Backend.Ai.Diagnostics;
+using Murmli.Backend.Billing.Credits;
+using Murmli.Backend.Billing.Settings;
 using Murmli.Backend.Data;
 using Murmli.Backend.Data.Ai;
+using Murmli.Backend.Data.Billing;
 using Murmli.Backend.Data.ShoppingLists;
 using Murmli.Backend.Data.Sync;
 using Murmli.Backend.Sync.DataTypes;
@@ -17,8 +21,6 @@ namespace Murmli.Backend.Ai.ItemRefinements;
 
 public sealed partial class ItemRefinementRunner
 {
-    private const string ActionKind = "refineShoppingListItem";
-
     // Longer than the slowest answer of the provider, so only a stopped instance loses its claim
     private static readonly TimeSpan ClaimDuration = TimeSpan.FromMinutes(2);
 
@@ -53,81 +55,135 @@ public sealed partial class ItemRefinementRunner
 
     public async Task RunAsync(CancellationToken cancellationToken = default)
     {
-        while (await ProcessNextAsync(cancellationToken)) { }
+        var failedPayers = new Dictionary<Guid, Exception>();
+        while (await ResumeNextAsync(failedPayers, cancellationToken) || await StartNextAsync(failedPayers, cancellationToken)) { }
+
+        if (failedPayers.Count > 0)
+        {
+            ExceptionDispatchInfo.Throw(failedPayers.Values.First());
+        }
     }
 
-    private async Task<bool> ProcessNextAsync(CancellationToken cancellationToken)
+    private async Task<bool> ResumeNextAsync(Dictionary<Guid, Exception> failedPayers, CancellationToken cancellationToken)
     {
         await using var scope = scopeFactory.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<MurmliDbContext>();
-        ShoppingListItem? item;
-        ItemRefinement? claim;
+        ItemRefinement? refinement;
         // An idle instance polls every few seconds, without this every poll would leave traces and command logs
         using (SuppressInstrumentationScope.Begin())
         {
-            var now = timeProvider.GetUtcNow();
-            item = await FindInterruptedAsync(context, now, cancellationToken) ?? await FindRawAsync(context, now, cancellationToken);
-            if (item is null)
-            {
-                return false;
-            }
-
-            claim = await ClaimAsync(context, item.Id, now, cancellationToken);
+            refinement = await ClaimDueAsync(context, [.. failedPayers.Keys], timeProvider.GetUtcNow(), cancellationToken);
         }
 
-        if (claim is not null)
+        if (refinement is null)
         {
-            using var activity = ActivitySource.StartActivity(ActionKind);
-            activity?.SetTag(LogProperties.ScopeId, item.ScopeId.ToString()).SetTag(LogProperties.RecordId, item.Id.ToString());
-            await RefineAsync(context, scope.ServiceProvider.GetRequiredService<SyncServerWriter>(), item, claim, cancellationToken);
+            return false;
+        }
+
+        try
+        {
+            await ResumeAsync(scope.ServiceProvider, refinement, cancellationToken);
+        }
+        catch (Exception exception) when (refinement.AccountId is not null && !cancellationToken.IsCancellationRequested)
+        {
+            // Several due orders of one payer would otherwise end every round before an entry of any other payer starts
+            failedPayers.Add(refinement.AccountId.Value, exception);
         }
 
         return true;
     }
 
-    private static Task<ShoppingListItem?> FindInterruptedAsync(MurmliDbContext context, DateTimeOffset now, CancellationToken cancellationToken) =>
-        context
-            .Set<ItemRefinement>()
-            .Where(refinement => refinement.Articles != null && refinement.NextAttemptAt <= now)
-            .Join(context.Set<ShoppingListItem>(), refinement => refinement.ItemId, item => item.Id, (_, item) => item)
+    private async Task ResumeAsync(IServiceProvider services, ItemRefinement refinement, CancellationToken cancellationToken)
+    {
+        var context = services.GetRequiredService<MurmliDbContext>();
+        // One statement with the claim: once it is lost, the entry may already hold the result of another worker and would look changed by hand
+        var claimed = await OwnedRow(context, refinement)
+            .Select(row => new
+            {
+                Item = context.Set<ShoppingListItem>().SingleOrDefault(item => item.Id == row.ItemId),
+                IsCreatorActive = context.Users.Any(user => user.Id == row.AccountId && user.DeletionStartedAt == null),
+            })
             .AsNoTracking()
-            .OrderBy(item => item.FreeTextArrivedAt)
-            .FirstOrDefaultAsync(cancellationToken);
+            .SingleOrDefaultAsync(cancellationToken);
+        if (claimed is null)
+        {
+            return;
+        }
 
-    private static Task<ShoppingListItem?> FindRawAsync(MurmliDbContext context, DateTimeOffset now, CancellationToken cancellationToken) =>
-        context
-            .Set<ShoppingListItem>()
-            .AsNoTracking()
-            .Where(IsRefinable(now))
-            .Where(item => !context.Set<ItemRefinement>().Any(refinement => refinement.ItemId == item.Id && refinement.NextAttemptAt > now))
-            .OrderBy(item => item.FreeTextArrivedAt)
-            .FirstOrDefaultAsync(cancellationToken);
+        if (refinement.Articles is null && !IsUnchanged(claimed.Item, refinement))
+        {
+            await services.GetRequiredService<CreditLedger>().ReverseAsync(refinement.OrderId, cancellationToken);
+            await OwnedRow(context, refinement).ExecuteDeleteAsync(cancellationToken);
+            return;
+        }
 
-    // A content time after the server clock (the clock of the device is ahead) would win against the result
-    private static Expression<Func<ShoppingListItem, bool>> IsRefinable(DateTimeOffset now) =>
-        item => item.AiPending && !item.Checked && item.NameChangedAt <= now && item.AmountChangedAt <= now && item.CategoryChangedAt <= now;
+        await RefineAsync(services, claimed.Item, refinement, claimed.IsCreatorActive, cancellationToken);
+    }
 
-    // One statement, so of two instances only one gets the row; a row whose result waits for its writing is due without the marker
-    private static async Task<ItemRefinement?> ClaimAsync(MurmliDbContext context, Guid itemId, DateTimeOffset now, CancellationToken cancellationToken) =>
+    private async Task<bool> StartNextAsync(Dictionary<Guid, Exception> failedPayers, CancellationToken cancellationToken)
+    {
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<MurmliDbContext>();
+        var now = timeProvider.GetUtcNow();
+        RawEntry? raw;
+        using (SuppressInstrumentationScope.Begin())
+        {
+            raw = await FindRawAsync(context, scope.ServiceProvider.GetRequiredService<CreditLedger>(), failedPayers.Keys, now, cancellationToken);
+        }
+
+        if (raw is null)
+        {
+            return false;
+        }
+
+        var refinement = new ItemRefinement
+        {
+            ItemId = raw.Item.Id,
+            OrderId = Guid.NewGuid(),
+            AccountId = raw.PayerId,
+            CheckedChangedAt = raw.Item.CheckedChangedAt,
+            NextAttemptAt = now + ClaimDuration,
+            FailedAttempts = 0,
+        };
+        bool isStarted;
+        try
+        {
+            isStarted = await TryStartAsync(scope.ServiceProvider, refinement, cancellationToken);
+        }
+        catch (Exception exception) when (raw.PayerId is not null && !cancellationToken.IsCancellationRequested)
+        {
+            // A failed start leaves no trace, so its entry would stay the oldest one and hold up those of all other payers
+            failedPayers.Add(raw.PayerId.Value, exception);
+            return true;
+        }
+
+        if (isStarted)
+        {
+            await RefineAsync(scope.ServiceProvider, raw.Item, refinement, isCreatorActive: raw.PayerId is not null, cancellationToken);
+        }
+
+        return true;
+    }
+
+    private static async Task<ItemRefinement?> ClaimDueAsync(
+        MurmliDbContext context,
+        Guid[] skippedPayerIds,
+        DateTimeOffset now,
+        CancellationToken cancellationToken
+    ) =>
         (
             await context
                 .Set<ItemRefinement>()
                 .FromSql(
                     $"""
-                    INSERT INTO ai.item_refinements AS claimed (item_id, account_id, checked_changed_at, next_attempt_at, failed_attempts, articles)
-                    SELECT item.id, creator.id, item.checked_changed_at, {now + ClaimDuration}, 0, CASE WHEN creator.id IS NULL THEN '[]'::jsonb END
-                    FROM shopping.items AS item
-                    LEFT JOIN sync.member_entries AS member ON member.id = item.created_by_member_id
-                    LEFT JOIN identity.users AS creator ON creator.id = member.account_id AND creator.deletion_started_at IS NULL
-                    WHERE item.id = {itemId}
-                    AND (item.ai_pending AND NOT item.checked OR EXISTS (SELECT FROM ai.item_refinements WHERE item_id = item.id AND articles IS NOT NULL))
-                    FOR KEY SHARE OF item
-                    ON CONFLICT (item_id) DO UPDATE SET
-                        next_attempt_at = excluded.next_attempt_at,
-                        checked_changed_at = excluded.checked_changed_at,
-                        failed_attempts = CASE WHEN claimed.checked_changed_at = excluded.checked_changed_at THEN claimed.failed_attempts ELSE 0 END,
-                        articles = COALESCE(claimed.articles, excluded.articles)
-                    WHERE claimed.next_attempt_at <= {now}
+                    UPDATE ai.item_refinements SET next_attempt_at = {now + ClaimDuration}
+                    WHERE item_id = (
+                        SELECT item_id FROM ai.item_refinements
+                        WHERE next_attempt_at <= {now} AND (account_id = ANY({skippedPayerIds})) IS NOT TRUE
+                        ORDER BY next_attempt_at
+                        LIMIT 1
+                        FOR UPDATE SKIP LOCKED
+                    )
                     RETURNING *
                     """
                 )
@@ -135,72 +191,154 @@ public sealed partial class ItemRefinementRunner
                 .ToListAsync(cancellationToken)
         ).SingleOrDefault();
 
-    private async Task RefineAsync(
+    private static Task<RawEntry?> FindRawAsync(
         MurmliDbContext context,
-        SyncServerWriter writer,
-        ShoppingListItem item,
-        ItemRefinement claim,
+        CreditLedger ledger,
+        IReadOnlyCollection<Guid> skippedPayerIds,
+        DateTimeOffset now,
         CancellationToken cancellationToken
     )
     {
-        IReadOnlyList<RefinedArticle>? articles = claim.Articles is null ? null : JsonSerializer.Deserialize<List<RefinedArticle>>(claim.Articles);
+        var coveredAccountIds = ledger.GetCoveredAccountIds();
+        // The only place that decides who pays for an entry: its creator
+        var payers = context
+            .Set<SyncMemberEntry>()
+            .Join(
+                context.Users.Where(user => user.DeletionStartedAt == null),
+                member => member.AccountId,
+                user => user.Id,
+                (member, user) => new { MemberId = member.Id, AccountId = user.Id }
+            );
+        return context
+            .Set<ShoppingListItem>()
+            .AsNoTracking()
+            .Where(IsRefinable(now))
+            .Where(item => !context.Set<ItemRefinement>().Any(refinement => refinement.ItemId == item.Id))
+            .LeftJoin(
+                payers,
+                item => item.CreatedByMemberId,
+                payer => payer.MemberId,
+                (item, payer) => new { Item = item, PayerId = (Guid?)payer!.AccountId }
+            )
+            .Where(entry =>
+                entry.PayerId == null || (coveredAccountIds.Contains(entry.PayerId.Value) && !skippedPayerIds.Contains(entry.PayerId.Value))
+            )
+            .OrderBy(entry => entry.Item.FreeTextArrivedAt)
+            .Select(entry => new RawEntry(entry.Item, entry.PayerId))
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    private static async Task<bool> TryStartAsync(IServiceProvider services, ItemRefinement refinement, CancellationToken cancellationToken)
+    {
+        var context = services.GetRequiredService<MurmliDbContext>();
+        if (refinement.AccountId is not { } payerId)
+        {
+            return await TryAddRowAsync(context, refinement, cancellationToken);
+        }
+
+        var price = await services.GetRequiredService<BillingSettingsReader>().GetAsync(BillingSettings.RefineShoppingListItemPrice, cancellationToken);
+        var result = await services
+            .GetRequiredService<CreditLedger>()
+            .DebitAsync(
+                payerId,
+                refinement.OrderId,
+                CreditActionKind.RefineShoppingListItem,
+                price,
+                startCancellationToken => TryAddRowAsync(context, refinement, startCancellationToken),
+                cancellationToken
+            );
+        return result is CreditDebitResult.Booked or CreditDebitResult.AlreadyBooked;
+    }
+
+    // Adds nothing when another worker was faster or the entry was changed, checked or deleted since the lookup
+    private static async Task<bool> TryAddRowAsync(MurmliDbContext context, ItemRefinement refinement, CancellationToken cancellationToken) =>
+        await context.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO ai.item_refinements (item_id, order_id, account_id, checked_changed_at, next_attempt_at, failed_attempts)
+            SELECT id, {refinement.OrderId}, {refinement.AccountId}, checked_changed_at, {refinement.NextAttemptAt}, 0
+            FROM shopping.items
+            WHERE id = {refinement.ItemId} AND ai_pending AND NOT checked
+            ON CONFLICT (item_id) DO NOTHING
+            """,
+            cancellationToken
+        ) == 1;
+
+    private static bool IsUnchanged(ShoppingListItem? item, ItemRefinement refinement) =>
+        item is { AiPending: true, Checked: false } && item.CheckedChangedAt == refinement.CheckedChangedAt;
+
+    // A content time after the server clock (the clock of the device is ahead) would win against the result
+    private static Expression<Func<ShoppingListItem, bool>> IsRefinable(DateTimeOffset now) =>
+        item => item.AiPending && !item.Checked && item.NameChangedAt <= now && item.AmountChangedAt <= now && item.CategoryChangedAt <= now;
+
+    private async Task RefineAsync(
+        IServiceProvider services,
+        ShoppingListItem? item,
+        ItemRefinement refinement,
+        bool isCreatorActive,
+        CancellationToken cancellationToken
+    )
+    {
+        var context = services.GetRequiredService<MurmliDbContext>();
+        var writer = services.GetRequiredService<SyncServerWriter>();
+        using var activity = ActivitySource.StartActivity(CreditActionKind.RefineShoppingListItem.Key);
+        activity?.SetTag(LogProperties.ScopeId, item?.ScopeId.ToString()).SetTag(LogProperties.RecordId, refinement.ItemId.ToString());
+        IReadOnlyList<RefinedArticle>? articles = refinement.Articles is null ? null : JsonSerializer.Deserialize<List<RefinedArticle>>(refinement.Articles);
+        if (refinement.FailedAttempts > RetryDelays.Length || (articles is null && !isCreatorActive))
+        {
+            articles = [];
+        }
+
         if (articles is null)
         {
-            articles = await AskAsync(context, writer, item, claim, cancellationToken);
+            articles = await AskAsync(context, writer, item!, refinement, cancellationToken);
             if (articles is null)
             {
-                await RecordFailureAsync(context, item, claim, cancellationToken);
+                await RecordFailureAsync(context, item!, refinement, cancellationToken);
                 return;
             }
 
             var stored = JsonSerializer.Serialize(articles);
-            if (await OwnedRow(context, claim).ExecuteUpdateAsync(setters => setters.SetProperty(refinement => refinement.Articles, stored), cancellationToken) == 0)
+            if (await OwnedRow(context, refinement).ExecuteUpdateAsync(setters => setters.SetProperty(row => row.Articles, stored), cancellationToken) == 0)
             {
                 return;
             }
         }
 
-        if (await TryWriteAsync(writer, item, claim, articles, cancellationToken))
+        if (articles is [])
         {
-            await OwnedRow(context, claim).ExecuteDeleteAsync(cancellationToken);
+            await services.GetRequiredService<CreditLedger>().ReverseAsync(refinement.OrderId, cancellationToken);
+        }
+
+        if (item is null || await TryWriteAsync(writer, item, refinement, articles, cancellationToken))
+        {
+            await OwnedRow(context, refinement).ExecuteDeleteAsync(cancellationToken);
         }
         else if (articles.Count > 0)
         {
-            await RecordFailureAsync(context, item, claim, cancellationToken);
+            await RecordFailureAsync(context, item, refinement, cancellationToken);
         }
     }
 
-    private Task RecordFailureAsync(MurmliDbContext context, ShoppingListItem item, ItemRefinement claim, CancellationToken cancellationToken)
+    // After the last failure the row is due at once, and the next round gives the order up
+    private Task RecordFailureAsync(MurmliDbContext context, ShoppingListItem item, ItemRefinement refinement, CancellationToken cancellationToken)
     {
-        LogAttemptFailed(item.ScopeId, item.Id, claim.FailedAttempts + 1);
-        var now = timeProvider.GetUtcNow();
-        return claim.FailedAttempts < RetryDelays.Length
-            ? OwnedRow(context, claim)
-                .ExecuteUpdateAsync(
-                    setters =>
-                        setters
-                            .SetProperty(refinement => refinement.FailedAttempts, claim.FailedAttempts + 1)
-                            .SetProperty(refinement => refinement.NextAttemptAt, now + RetryDelays[claim.FailedAttempts]),
-                    cancellationToken
-                )
-            // Given up, the next round takes the marker back. An entry checked meanwhile keeps it and starts from zero once it is put back.
-            : OwnedRow(context, claim)
-                .Where(refinement =>
-                    context
-                        .Set<ShoppingListItem>()
-                        .Any(entry => entry.Id == refinement.ItemId && (!entry.AiPending || !entry.Checked && entry.CheckedChangedAt == refinement.CheckedChangedAt))
-                )
-                .ExecuteUpdateAsync(
-                    setters => setters.SetProperty(refinement => refinement.Articles, "[]").SetProperty(refinement => refinement.NextAttemptAt, now),
-                    cancellationToken
-                );
+        LogAttemptFailed(item.ScopeId, item.Id, refinement.FailedAttempts + 1);
+        var nextAttemptAt = timeProvider.GetUtcNow() + RetryDelays.ElementAtOrDefault(refinement.FailedAttempts);
+        return OwnedRow(context, refinement)
+            .ExecuteUpdateAsync(
+                setters =>
+                    setters
+                        .SetProperty(row => row.FailedAttempts, refinement.FailedAttempts + 1)
+                        .SetProperty(row => row.NextAttemptAt, nextAttemptAt),
+                cancellationToken
+            );
     }
 
     private async Task<IReadOnlyList<RefinedArticle>?> AskAsync(
         MurmliDbContext context,
         SyncServerWriter writer,
         ShoppingListItem item,
-        ItemRefinement claim,
+        ItemRefinement refinement,
         CancellationToken cancellationToken
     )
     {
@@ -222,7 +360,7 @@ public sealed partial class ItemRefinementRunner
         }
 
         var isWritable =
-            articles.Select((article, index) => CreateCommand(item, claim, article, isReplacement: index == 0)).All(writer.IsValid)
+            articles.Select((article, index) => CreateCommand(item, refinement, article, isReplacement: index == 0)).All(writer.IsValid)
             && await context.Set<ShoppingListItem>().CountAsync(other => other.ScopeId == item.ScopeId, cancellationToken) + articles.Count - 1
                 <= writer.GetMaximumRecordsPerScope(catalog.ItemDataType);
         return isWritable ? articles : [];
@@ -231,14 +369,19 @@ public sealed partial class ItemRefinementRunner
     private async Task<bool> TryWriteAsync(
         SyncServerWriter writer,
         ShoppingListItem item,
-        ItemRefinement claim,
+        ItemRefinement refinement,
         IReadOnlyList<RefinedArticle> articles,
         CancellationToken cancellationToken
     )
     {
         // The raw entry goes first: only its precondition shows whether the entry still waits, a create has none
-        var replaced = await writer.WriteAsync(articles is [var first, ..] ? CreateCommand(item, claim, first, isReplacement: true) : CreateReset(item), cancellationToken);
-        if (replaced.Status != SyncResultStatus.Applied.Key && replaced.Status != SyncResultStatus.Ignored.Key)
+        var replaced = await writer.WriteAsync(articles is [var first, ..] ? CreateCommand(item, refinement, first, isReplacement: true) : CreateReset(item), cancellationToken);
+        // Without its list the entry is as gone as a deleted one, which is ignored
+        if (
+            replaced.Status != SyncResultStatus.Applied.Key
+            && replaced.Status != SyncResultStatus.Ignored.Key
+            && replaced.Reason != SyncRejectionReason.NoAccess.Key
+        )
         {
             LogArticleNotWritten(item.ScopeId, item.Id, replaced.Status, replaced.Reason);
             return false;
@@ -249,7 +392,7 @@ public sealed partial class ItemRefinementRunner
         {
             foreach (var article in articles.Skip(1))
             {
-                var added = await writer.WriteAsync(CreateCommand(item, claim, article, isReplacement: false), cancellationToken);
+                var added = await writer.WriteAsync(CreateCommand(item, refinement, article, isReplacement: false), cancellationToken);
                 if (added.Status != SyncResultStatus.Applied.Key)
                 {
                     LogArticleNotWritten(item.ScopeId, item.Id, added.Status, added.Reason ?? added.Cause);
@@ -266,7 +409,7 @@ public sealed partial class ItemRefinementRunner
         return isComplete;
     }
 
-    private SyncServerCommand CreateCommand(ShoppingListItem item, ItemRefinement claim, RefinedArticle article, bool isReplacement)
+    private SyncServerCommand CreateCommand(ShoppingListItem item, ItemRefinement refinement, RefinedArticle article, bool isReplacement)
     {
         var fields = new Dictionary<string, JsonElement>
         {
@@ -286,7 +429,7 @@ public sealed partial class ItemRefinementRunner
 
         return new SyncServerCommand(
             article.CommandId,
-            SyncActor.OnBehalfOf(claim.AccountId!.Value),
+            SyncActor.OnBehalfOf(refinement.AccountId!.Value),
             isReplacement ? SyncCommandKind.SetFields : SyncCommandKind.Create,
             item.ScopeId,
             catalog.ItemDataType,
@@ -315,6 +458,8 @@ public sealed partial class ItemRefinementRunner
     }
 
     // The end of the claim identifies it: every later claim ends later, so a worker that lost its claim changes nothing
-    private static IQueryable<ItemRefinement> OwnedRow(MurmliDbContext context, ItemRefinement claim) =>
-        context.Set<ItemRefinement>().Where(refinement => refinement.ItemId == claim.ItemId && refinement.NextAttemptAt == claim.NextAttemptAt);
+    private static IQueryable<ItemRefinement> OwnedRow(MurmliDbContext context, ItemRefinement refinement) =>
+        context.Set<ItemRefinement>().Where(row => row.ItemId == refinement.ItemId && row.NextAttemptAt == refinement.NextAttemptAt);
+
+    private sealed record RawEntry(ShoppingListItem Item, Guid? PayerId);
 }

@@ -4,6 +4,8 @@ public class ItemRefinement
 {
     public required Guid ItemId { get; set; }
 
+    public required Guid OrderId { get; set; }
+
     public Guid? AccountId { get; set; }
 
     public required DateTimeOffset CheckedChangedAt { get; set; }

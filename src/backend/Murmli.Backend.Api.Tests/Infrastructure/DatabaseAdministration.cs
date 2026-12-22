@@ -193,32 +193,30 @@ internal sealed class DatabaseAdministration(string connectionString)
         await ExecuteAsync(connection, "DROP FUNCTION sync.fail_scope_update_commit()");
     }
 
-    public async Task FailWritesOfItemAsync(string name, string sqlState)
+    public Task FailWritesOfItemAsync(string name, string sqlState) => FailWritesAsync("shopping.items", "INSERT OR UPDATE", $"NEW.name = '{name}'", sqlState);
+
+    public async Task FailWritesAsync(string table, string operation, string condition, string sqlState)
     {
         await using var connection = new NpgsqlConnection(connectionStringBuilder.ConnectionString);
         await connection.OpenAsync(TestContext.Current.CancellationToken);
         await ExecuteAsync(
             connection,
             $"""
-            CREATE FUNCTION shopping.fail_item_write() RETURNS trigger LANGUAGE plpgsql
-            AS $$ BEGIN RAISE EXCEPTION 'The write of the item failed on purpose' USING ERRCODE = '{sqlState}'; END $$
+            CREATE FUNCTION public.fail_write() RETURNS trigger LANGUAGE plpgsql
+            AS $$ BEGIN RAISE EXCEPTION 'The write failed on purpose' USING ERRCODE = '{sqlState}'; END $$
             """
         );
         await ExecuteAsync(
             connection,
-            $"""
-            CREATE TRIGGER fail_item_write BEFORE INSERT OR UPDATE ON shopping.items
-            FOR EACH ROW WHEN (NEW.name = '{name}') EXECUTE FUNCTION shopping.fail_item_write()
-            """
+            $"CREATE TRIGGER fail_write BEFORE {operation} ON {table} FOR EACH ROW WHEN ({condition}) EXECUTE FUNCTION public.fail_write()"
         );
     }
 
-    public async Task StopFailingWritesOfItemAsync()
+    public async Task StopFailingWritesAsync()
     {
         await using var connection = new NpgsqlConnection(connectionStringBuilder.ConnectionString);
         await connection.OpenAsync(TestContext.Current.CancellationToken);
-        await ExecuteAsync(connection, "DROP TRIGGER fail_item_write ON shopping.items");
-        await ExecuteAsync(connection, "DROP FUNCTION shopping.fail_item_write()");
+        await ExecuteAsync(connection, "DROP FUNCTION public.fail_write() CASCADE");
     }
 
     public async Task DropLastRequestColumnAsync()

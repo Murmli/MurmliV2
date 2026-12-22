@@ -13,12 +13,13 @@ Die Werte liegen in der Tabelle `billing.settings`, ein Eintrag je Einstellung: 
 | Name | Erlaubt | Bedeutung |
 | --- | --- | --- |
 | `StartingCredits` | ganze Zahl von 0 bis 1.000.000 | [Startguthaben](#startguthaben) eines neuen Kontos in Credits |
+| `RefineShoppingListItemPrice` | ganze Zahl von 1 bis 1.000.000 | Preis für das [Bereinigen](ai.md#aufträge) eines rohen Eintrags in Credits; ein geänderter gilt für Aufträge, die danach starten |
 
 Die Definitionen stehen in `BillingSettings` (`Settings/BillingSettings.cs`): Name, Typ und erlaubter Bereich. Der Name ist in der Tabelle und im Standard derselbe, Groß- und Kleinschreibung zählt. Zahlen stehen ohne Tausendertrennzeichen, unabhängig von der Sprache des Servers.
 
 ### Standards
 
-`Billing:Defaults` enthält die Standards aller Einstellungen als ein JSON-Objekt, etwa `{"StartingCredits": 123}` (erfundener Wert). Ein Wert ist Text, Zahl oder Boolean.
+`Billing:Defaults` enthält die Standards aller Einstellungen als ein JSON-Objekt, etwa `{"StartingCredits": 123, "RefineShoppingListItemPrice": 41}` (erfundene Werte). Ein Wert ist Text, Zahl oder Boolean.
 
 | Umgebung | Woher |
 | --- | --- |
@@ -64,7 +65,7 @@ Nur ein Mensch ändert Werte, Agents nie.
 1. Definition in `BillingSettings` samt Aufnahme in `All`.
 2. Erfundener Standard in `appsettings.Development.json` des AppHost und in `ApiHost.BillingDefaults`.
 3. Zeile in der Tabelle unter [Einstellungen](#einstellungen).
-4. Vor dem Merge trägt ein Mensch den Startwert in [Murmli/BackOffice#23](https://github.com/Murmli/BackOffice/issues/23) und in den Standard jeder Umgebung ein, in Dev in das GitHub-Secret `BILLING_DEFAULTS`. Ohne ihn startet die neue Revision nicht, und fehlt das Secret ganz, bricht `deploy-backend.yml` vorher ab. Das gilt auch für `StartingCredits` vor dem ersten Deploy.
+4. Vor dem Merge trägt ein Mensch den Startwert in [Murmli/BackOffice#23](https://github.com/Murmli/BackOffice/issues/23) und in den Standard jeder Umgebung ein, in Dev in das GitHub-Secret `BILLING_DEFAULTS`. Ohne ihn startet die neue Revision nicht, und fehlt das Secret ganz, bricht `deploy-backend.yml` vorher ab. Das gilt auch für `StartingCredits` und `RefineShoppingListItemPrice` vor dem ersten Deploy.
 
 ## Kontostand
 
@@ -81,7 +82,7 @@ Den Kontostand eines Kontos in Credits führt nur `CreditLedger` (`Credits/Credi
 - Er ändert sich nur durch Buchungen. Buchungen und ihre Zeilen ändert der Code nie, sie verschwinden nur mit dem Konto. Jede Änderung eines Rests hat genau eine Zeile in `billing.booking_lots`: Die Summe je Charge ergibt ihren Rest, die Summe je Buchung ihren Betrag. Die Tests prüfen das bei jedem Lesen über `CreditQueries`.
 - Arten einer Buchung (`CreditBookingKind`): `startingCredits` (Startguthaben), `quota` (Kontingent), `debit` (Abbuchung), `reversal` (Rückbuchung) und `expiry` (Verfall). Anlässe eines Verfalls (`CreditExpiryCause`): `date` (Verfallsdatum), `subscription` (Wechsel des Abo-Stands) und `storeRefund` (Erstattung durch den Store). `Refund` meint im Code immer die Erstattung durch den Store, die Rückbuchung eines Auftrags heißt `Reversal`.
 - Arten einer Aktion, die Credits kostet (`CreditActionKind`): `refineShoppingListItem` (Bereinigen eines rohen Eintrags der Einkaufsliste, [ai.md](ai.md#bereinigen)).
-- Produktive Aufrufer von `GrantAsync`, `DebitAsync`, `ReverseAsync` und `ExpireAsync` fehlen noch, sie kommen mit [#277](https://github.com/Murmli/MurmliV2/issues/277), [#281](https://github.com/Murmli/MurmliV2/issues/281) und [#282](https://github.com/Murmli/MurmliV2/issues/282). Der Punkt entfällt, sobald alle drei gebaut sind.
+- Produktive Aufrufer von `GrantAsync` und `ExpireAsync` fehlen noch, sie kommen mit [#281](https://github.com/Murmli/MurmliV2/issues/281) und [#282](https://github.com/Murmli/MurmliV2/issues/282). Der Punkt entfällt, sobald beide gebaut sind.
 
 ### Buchen
 
@@ -89,6 +90,7 @@ Den Kontostand eines Kontos in Credits führt nur `CreditLedger` (`Credits/Credi
 | --- | --- | --- |
 | `AddStartingCredits` | hängt das [Startguthaben](#startguthaben) eines neuen Kontos an den Context, ohne zu speichern | – |
 | `GetBalanceAsync` | liefert den Kontostand und hält dabei [fällige Chargen](#verfall) fest | Zahl, 0 für ein Konto ohne Chargen und für ein unbekanntes Konto |
+| `GetCoveredAccountIds` | Abfrage der Konten mit einem Kontostand über 0, zum Einbau in eine Suche nach Arbeit; sperrt nichts und hält nichts fest, die Deckung prüft `DebitAsync` erneut | `IQueryable<Guid>` |
 | `GrantAsync` | Gutschrift: legt eine neue Charge mit der vollen Menge an | `Booked`, `AlreadyBooked`, `AccountGone` |
 | `DebitAsync` | Abbuchung der vollen Menge für einen [Auftrag](#aufträge), nur bei einem Kontostand über 0 und nur zusammen mit seinem Start | `Booked`, `AlreadyBooked`, `NotCovered`, `NotStarted` |
 | `ReverseAsync` | Rückbuchung der Abbuchung eines Auftrags in ihre Chargen | `Booked`, `AlreadyBooked`, `AccountGone` |
@@ -107,6 +109,7 @@ Ein Auftrag ist eine einzelne Ausführung einer Aktion, die Credits kostet. Beza
 - Seine Id wählt der Aufrufer, für jeden Start eine neue. Sie ist zugleich die Id der Abbuchung (`billing.bookings.id`) und deren Vorgang.
 - Den Start übergibt der Aufrufer an `DebitAsync`. Er läuft in der Transaktion der Abbuchung, nach der Prüfung der Deckung und vor der Buchung: Auftrag und Abbuchung entstehen zusammen oder gar nicht. Antwortet der Start mit `false`, bucht `DebitAsync` nichts und liefert `NotStarted`.
 - Der Start führt nur Anweisungen auf demselben `MurmliDbContext` aus: kein `SaveChanges`, keine Sperre eines Bereichs, nichts außerhalb der Datenbank. Wiederholt die Execution Strategy die Einheit, läuft er erneut.
+- Der Aufrufer bucht zurück, bevor er seine Spur des Auftrags löscht: Bricht es dazwischen ab, holt die Wiederholung die Rückbuchung nach oder findet sie schon gebucht.
 - `ReverseAsync` braucht nur die Id des Auftrags. Konto, Menge und Art der Aktion kommen aus der Abbuchung.
 - Die Rückbuchung ist eine Buchung mit dem Vorgang `reversal:<Id des Auftrags>`, dem umgekehrten Betrag und je Zeile der Abbuchung einer Zeile für dieselbe Charge mit umgekehrtem Vorzeichen, auch für den überzogenen Teil. So steht für jede Charge fest, was Aufträge aus ihr verbraucht haben.
 - Ist eine dieser Chargen inzwischen verfallen, verfällt der zurückgebuchte Teil in derselben Einheit erneut: mit einer eigenen Buchung `expiry:<Id der Charge>:<Id des Auftrags>`, dem Anlass ihres ersten Verfalls und dem Zeitpunkt der Rückbuchung. Der Kontostand ändert sich dadurch nicht, und `expired_at` der Charge behält seinen ersten Wert.
@@ -155,6 +158,7 @@ Kontostand, Mengen, Art, Anlass und Art der Aktion einer Buchung stehen in keine
 | Chargen und Buchungen hängen an `billing.balances`, nicht direkt an `identity.users` | Eine Einheit hält die Sperre ihrer Zeile in `billing.balances`. Hinge ein Insert an `identity.users`, bräuchte er dort `FOR KEY SHARE`, während eine gleichzeitige Kontolöschung diese Zeile hält und per `ON DELETE CASCADE` auf `billing.balances` wartet: ein Deadlock. |
 | Der Start eines Auftrags läuft in der Transaktion seiner Abbuchung | Mit zwei Transaktionen hinterließe ein Absturz dazwischen einen Auftrag, von dem niemand weiß, ob er bezahlt ist, und eine angehaltene Instanz könnte abbuchen, nachdem eine andere den Auftrag schon aufgegeben hat. |
 | Die Id des Auftrags ist die Id seiner Abbuchung | Die Rückbuchung findet die Abbuchung über den Primärschlüssel und erfährt von ihr Konto, Menge und Art der Aktion. Nichts, was der Aufrufer übergibt, kann nach einem geänderten Preis oder einem anderen Zahler falsch sein. |
+| Die Rückbuchung ist eine eigene Einheit ohne Callback | Anders als der Start muss sie mit nichts zusammen geschehen: Ihr Vorgang ist eindeutig, eine Wiederholung ändert nichts. Verworfen: ein zweiter Callback, der den Auftrag in derselben Transaktion beendet. |
 | Die Rückbuchung erkennt man am Vorgang, nicht an einer eigenen Spalte | `reversal:…` und `expiry:…:…` nennen den Auftrag, und der eindeutige Index auf dem Vorgang lässt beide nur einmal zu. |
 | Anlass des erneuten Verfalls aus der ersten Buchung zum Zeitpunkt `expired_at` | Verworfen: eine Spalte an der Charge. Falsch wäre der Anlass nur, wenn zwei Verfälle eines Kontos mit verschiedenen Anlässen in dieselbe Millisekunde fallen. |
 | Eigene Einheit statt der Helfer des Sync-Kerns | Sie sind `internal`, und die Bibliothek kennt den Kern nicht. Die wenigen Zeilen stehen deshalb in `CreditLedger.ExecuteUnitAsync`. |

@@ -91,6 +91,18 @@ public sealed class CreditLedger
         return BookAsync(operation, _ => AddGrant(operation, lotId, kind, amount, expiresAt?.TruncateToMilliseconds()), cancellationToken);
     }
 
+    // For a lookup only: the unit that debits checks the cover again under its lock
+    public IQueryable<Guid> GetCoveredAccountIds()
+    {
+        var now = timeProvider.GetUtcNow();
+        return context
+            .Set<CreditLot>()
+            .Where(lot => lot.ExpiredAt == null && (lot.ExpiresAt == null || lot.ExpiresAt > now))
+            .GroupBy(lot => lot.AccountId)
+            .Where(lots => lots.Sum(lot => (long)lot.Remaining) > 0)
+            .Select(lots => lots.Key);
+    }
+
     // The start runs in the transaction of the debit, so neither exists without the other
     public Task<CreditDebitResult> DebitAsync(
         Guid accountId,

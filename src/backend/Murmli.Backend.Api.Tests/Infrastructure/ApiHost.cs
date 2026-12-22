@@ -32,7 +32,7 @@ internal sealed class ApiHost : IAsyncDisposable
 {
     public const string AuthServiceKey = "test-service-key";
 
-    public const string BillingDefaults = """{"StartingCredits":4711}""";
+    public const string BillingDefaults = """{"StartingCredits":4711,"RefineShoppingListItemPrice":7}""";
 
     public const string AiProviderApiKeys = "test-api-key-1,test-api-key-2";
 
@@ -91,7 +91,8 @@ internal sealed class ApiHost : IAsyncDisposable
         ICollection<MetricSnapshot>? metricSnapshots = null,
         bool disturbedCleanupContributor = false,
         CancellationTokenSource? cleanupCancellation = null,
-        AiProviderHttpMessageHandler? aiProvider = null
+        AiProviderHttpMessageHandler? aiProvider = null,
+        Action<IServiceCollection>? configureServices = null
     )
     {
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -129,6 +130,7 @@ internal sealed class ApiHost : IAsyncDisposable
         builder.Configuration.AddInMemoryCollection(additionalConfiguration);
         builder.AddTelemetry();
         builder.AddApi();
+        configureServices?.Invoke(builder.Services);
         if (testDataTypes)
         {
             builder.Services.ConfigureDbContext<MurmliDbContext>(options =>

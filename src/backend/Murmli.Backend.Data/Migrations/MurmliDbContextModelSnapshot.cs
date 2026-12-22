@@ -126,6 +126,10 @@ namespace Murmli.Backend.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("next_attempt_at");
 
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("order_id");
+
                     b.HasKey("ItemId")
                         .HasName("pk_item_refinements");
 
@@ -1019,18 +1023,11 @@ namespace Murmli.Backend.Data.Migrations
 
             modelBuilder.Entity("Murmli.Backend.Data.Ai.ItemRefinement", b =>
                 {
-                    b.HasOne("Murmli.Backend.Data.Identity.User", null)
+                    b.HasOne("Murmli.Backend.Data.Billing.CreditBalance", null)
                         .WithMany()
                         .HasForeignKey("AccountId")
                         .OnDelete(DeleteBehavior.Cascade)
-                        .HasConstraintName("fk_item_refinements_users_account_id");
-
-                    b.HasOne("Murmli.Backend.Data.ShoppingLists.ShoppingListItem", null)
-                        .WithOne()
-                        .HasForeignKey("Murmli.Backend.Data.Ai.ItemRefinement", "ItemId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_item_refinements_items_item_id");
+                        .HasConstraintName("fk_item_refinements_balances_account_id");
                 });
 
             modelBuilder.Entity("Murmli.Backend.Data.Billing.CreditBalance", b =>

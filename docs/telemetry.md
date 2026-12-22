@@ -145,20 +145,20 @@ Buchungen zum Kontostand ([billing.md](billing.md#kontostand)) zählt `BillingTe
 
 ### KI
 
-Je belegtem Eintrag öffnet `ItemRefinementRunner` ([ai.md](ai.md#bereinigen)) den Span `refineShoppingListItem` (Quelle `Murmli.Backend.Ai`) mit `ScopeId` und `RecordId`, ohne `UserId`. Unter ihm hängen die Npgsql-Spans, der HTTP-Aufruf und der Span des SDK (Quelle `com.anthropic.sdk.csharp`, in `AddTelemetry()` eingetragen) mit Modell, Tokens, Grund des Endes und Id der Anfrage beim Anbieter. Suche und Belegung laufen ohne Spans und OpenTelemetry-Logs (`SuppressInstrumentationScope`), sonst schriebe jede unbeschäftigte Instanz alle 5 Sekunden SQL-Logs. Eine eigene Metrik gibt es nicht.
+Je Versuch an einem Auftrag öffnet `ItemRefinementRunner` ([ai.md](ai.md#bereinigen)) den Span `refineShoppingListItem` (Quelle `Murmli.Backend.Ai`) mit `ScopeId` und `RecordId`, ohne `UserId`. Unter ihm hängen die Npgsql-Spans, der HTTP-Aufruf und der Span des SDK (Quelle `com.anthropic.sdk.csharp`, in `AddTelemetry()` eingetragen) mit Modell, Tokens, Grund des Endes und Id der Anfrage beim Anbieter. Start samt Abbuchung und die Rückbuchung eines geänderten Eintrags laufen davor bzw. ohne ihn, ihre Npgsql-Spans hängen an keinem anderen. Suche und Übernahme laufen ohne Spans und OpenTelemetry-Logs (`SuppressInstrumentationScope`), sonst schriebe jede unbeschäftigte Instanz alle 5 Sekunden SQL-Logs. Eine eigene Metrik gibt es nicht.
 
 | Id | Event | Level | Properties | Wann |
 | --- | --- | --- | --- | --- |
 | 5000 | `ItemRefinementAttemptFailed` | Warning | `ScopeId`, `RecordId`, `FailedAttemptCount` | je Fehlversuch, beim vierten gibt das Backend auf |
 | 5001 | `ItemRefinementAttemptThrew` | Error | `ScopeId`, `RecordId`, `ExceptionType` | eine unerwartete Exception beim Aufruf, nur mit ihrem Typ, zählt als Fehlversuch |
-| 5002 | `ItemRefinementCompleted` | Information | `ScopeId`, `RecordId`, `ArticleCount`, `Status` | ein Eintrag ist erledigt: `Status` ist das Ergebnis des ersten Schreibens, `ignored` heißt verworfen, 0 Artikel heißt unbrauchbar, aufgegeben oder ohne Konto |
+| 5002 | `ItemRefinementCompleted` | Information | `ScopeId`, `RecordId`, `ArticleCount`, `Status` | ein Eintrag ist erledigt: `Status` ist das Ergebnis des ersten Schreibens, `ignored` heißt verworfen, ebenso `rejected` (die Liste ist gelöscht), 0 Artikel heißt unbrauchbar, aufgegeben oder ohne Konto |
 | 5003 | `RefinedArticleNotWritten` | Warning | `ScopeId`, `RecordId`, `Status`, `Reason` | der Kern übernimmt einen Artikel nicht |
 | 5010 | `AiKeySkipped` | Warning | `KeyNumber` (Position, ab 1), `StatusCode`, `RequestId` | ein Schlüssel ist abgelehnt oder erschöpft und pausiert |
 | 5011 | `AiKeysUnavailable` | Error | `KeyCount` | kein Schlüssel ist nutzbar |
 | 5012 | `AiCallRejected` | Warning | `StatusCode`, `ErrorType`, `ErrorCode`, `RequestId` | der Anbieter beantwortet den Aufruf mit einem anderen Fehler |
 | 5013 | `AiCallFailed` | Warning | `ExceptionType` | keine lesbare Antwort: Zeitüberschreitung, Netz, Inhalt |
 | 5014 | `AiAnswerUnusable` | Information | `StopReason` | die Antwort ist abgelehnt, abgeschnitten oder ohne Text |
-| 2011 | `ItemRefinementInterrupted` | Error mit Exception | – | eine Störung, meist der Datenbank, beendet einen Durchgang des Diensts in der API, er pausiert 1 Minute |
+| 2011 | `ItemRefinementInterrupted` | Error mit Exception | – | eine Störung, meist der Datenbank, hat einen Durchgang des Diensts in der API beendet oder in ihm die Aufträge eines Zahlers aufgehalten, er pausiert 1 Minute |
 
 Eingaben, Ergebnisse und Meldungen des Anbieters stehen in keinem dieser Logs und nicht im eigenen Span ([Sensible Daten](#sensible-daten)).
 
