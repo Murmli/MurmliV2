@@ -175,7 +175,7 @@ Jeder bezahlte Zeitraum eines Abos bringt dem Konto einmal das Kontingent seines
 
 ### Löschung und Sicherung
 
-- Kontostand, Chargen, Buchungen und die Abos des Kontos (`billing.subscriptions`) verschwinden mit dem Konto, auch ein Kontostand unter 0 ([authentication.md](authentication.md#konto-löschen)).
+- Kontostand, Chargen, Buchungen und die Abos des Kontos (`billing.subscriptions`) verschwinden mit dem Konto, auch ein Kontostand unter 0 ([authentication.md](authentication.md#konto-löschen)). Den Kunden bei RevenueCat löscht die Kontolöschung vorher ausdrücklich, nur der [Löschvermerk für RevenueCat](#löschvermerk-für-revenuecat) überdauert das Konto.
 - Spielt ein Mensch eine Sicherung der Datenbank ein, sind die Buchungen seit der Sicherung verloren. Das ist hingenommen ([#275](https://github.com/Murmli/MurmliV2/issues/275)), das Backend stellt sie nicht wieder her. Nur das [Kontingent](#kontingent) eines noch laufenden Zeitraums schreibt der nächste Auslöser erneut gut. Einen veralteten Abo-Stand korrigiert der [Abgleich mit RevenueCat](#abgleich-mit-revenuecat), ein Abo, das die Sicherung nicht kennt, erst dessen nächstes Ereignis oder ein gemeldeter Kauf.
 
 ### Logs und Metriken
@@ -211,16 +211,18 @@ Ob ein Konto ein Abo hat, weiß RevenueCat, das Backend hält davon eine Kopie. 
 
 ### Anbindung an RevenueCat
 
-`RevenueCatClient` liest über die REST-API v2 und legt bei RevenueCat nie etwas an:
+`RevenueCatClient` nutzt die REST-API v2 und legt bei RevenueCat nie etwas an. Den Abo-Stand liest er so:
 
 1. `GET projects/{Projekt}/customers/{Konto-ID}/subscriptions`, alle Seiten.
 2. Bei 404 `GET projects/{Projekt}/customers?search={Konto-ID}`, weil die Konto-ID nur ein Alias des Kunden sein kann, danach Schritt 1 für jeden Treffer. Treffer mit der ID eines anderen Kontos gehören diesem und zählen nicht. Antwortet die Suche mit 200 und ohne Treffer, hat das Konto keine Abos.
 
-Alles andere (429, 423, 5xx, Ablehnung, Zeitüberschreitung, Netz, unlesbarer Inhalt, auch 404 bei der Suche) wird zur `RevenueCatUnavailableException`. Nur bei 429, dem Limit des ganzen Projekts, nennt sie eine Wartezeit (`RetryAfter`). Die Art des Fehlers steht in Log und Metrik ([telemetry.md](telemetry.md#abo-und-credits)).
+Den Kunden löscht er auf demselben Weg: `DELETE projects/{Projekt}/customers/{Konto-ID}`, bei 404 die Suche aus Schritt 2 und danach ein `DELETE` für jeden Treffer, auch für eine anonyme Kennung von RevenueCat. Antwortet die Suche mit 200 und ohne Treffer, gibt es keinen Kunden, auch das ist ein Erfolg. RevenueCat löscht asynchron, das Backend wartet nur die Annahme ab (200). Das Löschen ist noch nicht am echten RevenueCat geprüft, auch nicht, ob es einen Kunden über einen Alias findet; dieser Satz entfällt mit der Prüfung.
+
+Alles andere (429, 423, 5xx, Ablehnung, Zeitüberschreitung, Netz, unlesbarer Inhalt, auch 404 bei der Suche und beim Löschen eines Treffers) wird zur `RevenueCatUnavailableException`. Nur bei 429, dem Limit des ganzen Projekts, nennt sie eine Wartezeit (`RetryAfter`). Die Art des Fehlers steht in Log und Metrik ([telemetry.md](telemetry.md#abo-und-credits)).
 
 | Konfiguration | Standard | Bedeutung |
 | --- | --- | --- |
-| `RevenueCat:ApiKey`, `RevenueCat:ProjectId` | – | API-Schlüssel und Projekt |
+| `RevenueCat:ApiKey`, `RevenueCat:ProjectId` | – | API-Schlüssel und Projekt; der Schlüssel braucht die Rechte `customer_information:subscriptions:read` und `customer_information:customers:read_write` (Suchen und Löschen) |
 | `RevenueCat:WebhookAuthorization`, `RevenueCat:WebhookSigningSecret` | – | Wert des Headers `Authorization` und Geheimnis der Signatur, mit denen RevenueCat [Ereignisse](#ereignisse) zustellt; der erste beginnt nie mit `Bearer `, sonst hielte die API ihn für eine Anmeldung |
 | `RevenueCat:BaseAddress` | `https://api.revenuecat.com/v2/` | Adresse der API |
 | `RevenueCat:RequestTimeout` | 10 s | Zeitgrenze je Aufruf, 1 ms bis 1 Minute |
@@ -233,7 +235,7 @@ Ohne einen der vier Werte ohne Standard startet die API nicht. Sie kommen aus de
 
 | User-Secret des AppHost | Wert |
 | --- | --- |
-| `Parameters:revenuecat-api-key`, `Parameters:revenuecat-project-id` | aus dem RevenueCat-Projekt `local`; erfundene Werte reichen zum Starten, ein gemeldeter Kauf scheitert dann mit 502 |
+| `Parameters:revenuecat-api-key`, `Parameters:revenuecat-project-id` | aus dem RevenueCat-Projekt `local`; erfundene Werte reichen zum Starten, ein gemeldeter Kauf und jede Kontolöschung scheitern dann aber mit 502 (RevenueCat lehnt den Schlüssel ab), das Konto bleibt markiert |
 | `Parameters:revenuecat-webhook-authorization`, `Parameters:revenuecat-webhook-signing-secret` | erfunden, das Projekt `local` hat keinen Webhook |
 | `Parameters:billing-defaults` | nur für ein [Kontingent](#kontingent) nach einem lokalen Kauf: das ganze JSON-Objekt aus `appsettings.Development.json` des AppHost, dazu `SubscriptionQuota.<Produkt-Id>` mit der Id des Produkts im Projekt `local`. Die echte Id gehört nie ins Repo, deshalb steht dort kein Produkt |
 
@@ -258,6 +260,14 @@ Ein Ereignis kann ausbleiben. `RevenueCatRunner` fragt deshalb nach den Ereignis
 - Einmal je Minute läuft ein Durchgang auf genau einer Instanz, mit höchstens 100 Konten, die mit der ältesten Anfrage zuerst. Vor jedem Konto kommen neue Ereignisse an die Reihe. Eine 429 beendet den Durchgang, jeder andere Fehler überspringt nur das Konto.
 - Er läuft nur, während die API läuft. In Dev skaliert sie auf null, dort wartet er, bis eine Anfrage oder ein Ereignis sie startet.
 - Jedes Konto, dessen gespeicherten Stand er ändert, zählt als Abweichung ([telemetry.md](telemetry.md#abo-und-credits)). Nicht jedes Mal fehlte ein Ereignis oder kam zu spät: Auch eine früh abgebuchte Verlängerung im App Store und das Ende der Toleranz stellt regelmäßig erst er fest.
+
+### Löschvermerk für RevenueCat
+
+Eine Kontolöschung löscht auch den Kunden bei RevenueCat ([authentication.md](authentication.md#konto-löschen)), beendet aber kein Store-Abo. Eine Verlängerung, eine Wiederherstellung oder das SDK auf einem Gerät kann den Kunden deshalb unter der gelöschten Konto-ID neu anlegen.
+
+- Für ein Konto mit Abo-Stand schreibt `RevenueCatCustomerRemover` vor dem Aufruf bei RevenueCat eine Zeile in `billing.revenuecat_deletions`: nur die Konto-ID und den Zeitpunkt. Eine Wiederholung setzt den Zeitpunkt neu. Für ein Konto ohne Abo-Stand schreibt er nichts.
+- Die Zeile hängt an keinem Konto und überdauert es, eine bewusste Ausnahme von der Löschung mit dem Konto. Der Löschvermerk der Kontolöschung (`identity.deleted_users`) taugt dafür nicht: Er nennt nur die Kennung aus `auth` und verschwindet nach 24 Stunden.
+- Noch nicht gebaut: Mit dem Löschvermerk löscht das Backend einen neu angelegten Kunden erneut, und nach einer Frist entfernt es ihn ([#283](https://github.com/Murmli/MurmliV2/issues/283)). Dieser Punkt entfällt, sobald beides gebaut ist.
 
 ## Entscheidungen
 
@@ -297,4 +307,5 @@ Ein Ereignis kann ausbleiben. `RevenueCatRunner` fragt deshalb nach den Ereignis
 | Abgleich auf einer Instanz, über eine Tabelle mit einer Zeile | Die Fälligkeit ist zugleich die Lease und begrenzt die Aufrufe: höchstens 100 Konten je Minute, ein eigenes Limit braucht es nicht. Verworfen: ein geplanter Zeitpunkt je Konto. |
 | Wachsende Abstände nach dem Ende eines Zeitraums, ohne eigene Spalte | Der Zeitpunkt der letzten Anfrage und das Ende reichen zum Rechnen. Verworfen: nur im festen Abstand fragen (eine früh abgebuchte Verlängerung käme bis zu `RevenueCat:ReconciliationInterval` zu spät), abgelaufene Abos nie mehr fragen (eine nach einer Erstattung bezahlte Verlängerung ohne Ereignis bliebe für immer ohne Zugang) oder immer. |
 | Aufrufe an RevenueCat ohne Spans und ohne Logs des `HttpClient` | Der Pfad enthält die Konto-ID, sie steht nur in Logs ([telemetry.md](telemetry.md#entscheidungen)). |
+| Löschvermerk für RevenueCat vor dem Aufruf und mit einer Anweisung aus dem Abo-Stand | Nach dem Aufruf ginge er bei einem Absturz dazwischen verloren, und der Store kann das Abo sofort verlängern. `INSERT … SELECT` aus `billing.subscriptions` ist zugleich die Regel „nur mit Abo-Stand“: Ab der Markierung „wird gelöscht“ kommt kein Abo mehr dazu ([Sperre](#sperre)). |
 | Der Verlauf bucht einen fälligen Verfall, bevor er liest | Verworfen: ihn nur in der Abfrage zu berechnen. Die Regeln des Verfalls stünden dann an einer zweiten Stelle, und die Zeile bekäme die Id, nach der die Seiten geordnet sind, erst mit der späteren Buchung. |

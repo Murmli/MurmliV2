@@ -17,7 +17,7 @@ public class SubscriptionTelemetryTests(PostgresFixture postgres) : IClassFixtur
 
     // Only the real handler creates spans and logs of a request, a stub in its place proves nothing
     [Fact]
-    public async Task Refresh_OverHttp_ShowsNeitherPathNorPurchaseData()
+    public async Task RefreshAndDeletion_OverHttp_ShowNeitherPathNorPurchaseData()
     {
         var receivedTraceParents = new List<string?>();
         // ASP.NET Core as the other side would record the path in its own spans
@@ -42,12 +42,13 @@ public class SubscriptionTelemetryTests(PostgresFixture postgres) : IClassFixtur
             await SendEventAsync(api, CreateEvent("SecretEvent1", "INITIAL_PURCHASE", ("app_user_id", $"{accountId}")));
             await SendEventAsync(api, CreateEvent("SecretEvent2", "SECRET_TYPE", ("app_user_id", $"{accountId}")));
             await RunAsync(api);
+            Assert.Equal(HttpStatusCode.NoContent, await api.DeleteMeAsync(AuthUserId));
             using var contrastClient = new HttpClient();
             using var response = await contrastClient.GetAsync($"{address}/contrast/{accountId}", TestContext.Current.CancellationToken);
             api.FlushMetrics();
         }
 
-        Assert.Equal([null, null, null], receivedTraceParents.Take(3));
+        Assert.Equal([null, null, null, null], receivedTraceParents.Take(4));
         var outgoing = Assert.Single(activities, activity =>
             activity.Source.Name == "System.Net.Http" && TestTelemetry.Describe(activity).Contains(address, StringComparison.Ordinal)
         );
