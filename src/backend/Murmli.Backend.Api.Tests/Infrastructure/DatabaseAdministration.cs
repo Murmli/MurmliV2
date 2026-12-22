@@ -144,6 +144,26 @@ internal sealed class DatabaseAdministration(string connectionString)
         );
     }
 
+    public async Task FailCreditBookingsWithUniqueViolationAsync()
+    {
+        await using var connection = new NpgsqlConnection(connectionStringBuilder.ConnectionString);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await ExecuteAsync(
+            connection,
+            """
+            CREATE FUNCTION billing.fail_booking_insert() RETURNS trigger LANGUAGE plpgsql
+            AS $$ BEGIN RAISE EXCEPTION 'The booking failed on purpose' USING ERRCODE = 'unique_violation', SCHEMA = 'billing', TABLE = 'bookings'; END $$
+            """
+        );
+        await ExecuteAsync(
+            connection,
+            """
+            CREATE TRIGGER fail_booking_insert BEFORE INSERT ON billing.bookings
+            FOR EACH ROW EXECUTE FUNCTION billing.fail_booking_insert()
+            """
+        );
+    }
+
     public async Task FailCommitsOfScopeUpdatesAsync()
     {
         await using var connection = new NpgsqlConnection(connectionStringBuilder.ConnectionString);

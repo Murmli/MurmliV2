@@ -62,11 +62,10 @@ public class CreditLedgerTelemetryTests(PostgresFixture postgres)
         var activities = new List<Activity>();
         var logRecords = new List<LogRecord>();
         var metricSnapshots = new List<MetricSnapshot>();
-        await using (var api = await StartApiAsync(startingCredits: 0, recordSensitiveData, activities, logRecords, metricSnapshots))
+        await using (var api = await StartApiAsync(startingCredits, recordSensitiveData, activities, logRecords, metricSnapshots))
         {
             var accountId = await api.GetMeAsync(AuthUserId);
             var expiryDate = api.TimeProvider.GetUtcNow().AddDays(1);
-            await CreditSteps.GrantAsync(api, accountId, "starting-credits", startingCredits, kind: CreditBookingKind.StartingCredits);
             await CreditSteps.GrantAsync(api, accountId, "grant-1", firstGrant, expiryDate);
             await CreditSteps.GrantAsync(api, accountId, "grant-2", secondGrant);
             await CreditSteps.DebitAsync(api, accountId, "debit", debit);
@@ -109,6 +108,22 @@ public class CreditLedgerTelemetryTests(PostgresFixture postgres)
 
         void AssertCarriesNoSensitiveValue(string text) =>
             Assert.All(sensitiveValues, value => Assert.DoesNotContain(value, text, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task GetMe_NewAccounts_CountsStartingCreditsOncePerAccount()
+    {
+        var metricSnapshots = new List<MetricSnapshot>();
+        await using var api = await StartApiAsync(startingCredits: 30, metricSnapshots: metricSnapshots);
+        await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => api.GetMeAsync(AuthUserId)));
+        await api.GetMeAsync("AuthUser0000000000000000000002");
+
+        api.FlushMetrics();
+
+        Assert.Equal(
+            new Dictionary<string, long> { ["startingCredits"] = 2 },
+            TestMetrics.SumByTags(metricSnapshots, BookingsMetric, BookingKindTag)
+        );
     }
 
     private Task<ApiHost> StartApiAsync(

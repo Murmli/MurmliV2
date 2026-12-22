@@ -2,6 +2,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Murmli.Backend.Api.AuthService;
 using Murmli.Backend.Api.Extensions;
+using Murmli.Backend.Billing.Credits;
+using Murmli.Backend.Billing.Settings;
 using Murmli.Backend.Data;
 using Murmli.Backend.Data.Identity;
 using Murmli.Backend.Sync.Accounts;
@@ -13,6 +15,8 @@ internal sealed partial class UserRegistry(
     MurmliDbContext context,
     AuthServiceClient authServiceClient,
     SyncAccountLifecycle syncAccountLifecycle,
+    BillingSettingsReader billingSettingsReader,
+    CreditLedger creditLedger,
     TimeProvider timeProvider,
     ILogger<UserRegistry> logger
 )
@@ -35,6 +39,7 @@ internal sealed partial class UserRegistry(
             return null;
         }
 
+        var startingCredits = await billingSettingsReader.GetAsync(BillingSettings.StartingCredits, cancellationToken);
         var now = timeProvider.GetUtcNow();
         var user = new User
         {
@@ -45,18 +50,23 @@ internal sealed partial class UserRegistry(
             DisplayName = DisplayNames.CreateRandom(),
         };
         context.Users.Add(user);
+        creditLedger.AddStartingCredits(user.Id, startingCredits, now);
         try
         {
             await context.SaveChangesAsync(cancellationToken);
         }
+        // The table instead of the index on auth_user_id: a replay after an ambiguous commit violates the primary key first
         catch (DbUpdateException exception)
-            when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+            when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } postgresException
+                && postgresException.TableName == context.Users.EntityType.GetTableName()
+            )
         {
             // A concurrent first request of the same user inserted the row in the meantime, a concurrent deletion may have removed it again
             context.ChangeTracker.Clear();
             return await FindAsync(authUserId, cancellationToken);
         }
 
+        creditLedger.RecordCommittedBookings();
         LogUserCreated(user.Id);
         return user;
     }

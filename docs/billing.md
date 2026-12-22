@@ -12,7 +12,7 @@ Die Werte liegen in der Tabelle `billing.settings`, ein Eintrag je Einstellung: 
 
 | Name | Erlaubt | Bedeutung |
 | --- | --- | --- |
-| `StartingCredits` | ganze Zahl von 0 bis 1.000.000 | Startguthaben eines Kontos in Credits |
+| `StartingCredits` | ganze Zahl von 0 bis 1.000.000 | [Startguthaben](#startguthaben) eines neuen Kontos in Credits |
 
 Die Definitionen stehen in `BillingSettings` (`Settings/BillingSettings.cs`): Name, Typ und erlaubter Bereich. Der Name ist in der Tabelle und im Standard derselbe, Groß- und Kleinschreibung zählt. Zahlen stehen ohne Tausendertrennzeichen, unabhängig von der Sprache des Servers.
 
@@ -86,6 +86,7 @@ Den Kontostand eines Kontos in Credits führt nur `CreditLedger` (`Credits/Credi
 
 | Aufruf | Wirkung | Ergebnis |
 | --- | --- | --- |
+| `AddStartingCredits` | hängt das [Startguthaben](#startguthaben) eines neuen Kontos an den Context, ohne zu speichern | – |
 | `GetBalanceAsync` | liefert den Kontostand und hält dabei [fällige Chargen](#verfall) fest | Zahl, 0 für ein Konto ohne Chargen und für ein unbekanntes Konto |
 | `GrantAsync` | Gutschrift: legt eine neue Charge mit der vollen Menge an | `Booked`, `AlreadyBooked`, `AccountGone` |
 | `DebitAsync` | Abbuchung der vollen Menge, nur bei einem Kontostand über 0 | `Booked`, `AlreadyBooked`, `NotCovered` |
@@ -96,6 +97,12 @@ Den Kontostand eines Kontos in Credits führt nur `CreditLedger` (`Credits/Credi
 - Jeder Vorgang wirkt je Konto genau einmal. Seine ID (`operation_id`, höchstens 200 Zeichen) wählt der Aufrufer und nimmt bei einer Wiederholung dieselbe. Ist sie schon gebucht, liefert die Einheit `AlreadyBooked` ohne jede Wirkung, auch bei anderer Menge. Aufrufer behandeln `AlreadyBooked` wie `Booked`: Es kann auch der eigene Aufruf sein, den die Execution Strategy nach einem unklaren Commit wiederholt hat. `NotCovered` merkt sich den Vorgang nicht, derselbe Vorgang kann später gebucht werden.
 - Ein Konto von vor dem Kontostand hat keine Zeile in `billing.balances`. Sein Kontostand ist 0, `DebitAsync` liefert `NotCovered`, ohne nach Chargen zu suchen, `GrantAsync` und `ExpireAsync` legen die Zeile an. Gibt es das Konto nicht mehr, melden beide `AccountGone`, `DebitAsync` `NotCovered`.
 - Mengen müssen über 0 liegen, sonst wirft der Aufruf eine `ArgumentOutOfRangeException` ohne den Wert.
+
+### Startguthaben
+
+- Legt `UserRegistry.GetOrCreateAsync` ein Konto an, entstehen mit ihm in demselben `SaveChangesAsync`, also in derselben Transaktion, seine Zeile in `billing.balances` und das Startguthaben: eine Charge ohne Verfallsdatum und die Buchung mit dem Vorgang `starting-credits`. Scheitert die Buchung, entsteht auch kein Konto. Von gleichzeitigen ersten Anfragen bucht nur die, deren Konto entsteht ([authentication.md](authentication.md#entscheidungen)).
+- Die Menge ist der Wert von `StartingCredits` in `billing.settings`, gelesen über `BillingSettingsReader` und nur beim Anlegen. Eine spätere Änderung des Werts gilt für neue Konten und ändert gebuchtes Startguthaben nicht. Bei 0 entsteht nur die Zeile in `billing.balances`.
+- Konten von vor [#275](https://github.com/Murmli/MurmliV2/issues/275) haben kein Startguthaben und bekommen es nicht nachträglich. Damit in Dev jedes Konto eines hat, setzt ein Mensch Dev nach dem Deploy zurück, auf dem Weg aus [`src/backend/AGENTS.md`](../src/backend/AGENTS.md#abgleich): die Datenbank `murmli` über Azure löschen und neu anlegen und danach `api` und `auth` neu starten, oder die betroffenen Konten löschen. Dieser Hinweis zu Dev entfällt, sobald das erledigt ist.
 
 ### Verfall
 
@@ -110,7 +117,7 @@ Den Kontostand eines Kontos in Credits führt nur `CreditLedger` (`Credits/Credi
 - Jede schreibende Einheit ist eine eigene Transaktion, sperrt zuerst die Zeile des Kontos in `billing.balances` und liest erst danach. Buchungen desselben Kontos laufen so nacheinander, keine geht verloren ([database.md](database.md#abo-und-credits)).
 - `Billing:LockTimeout` (Standard 5 s, erlaubt 1 ms bis 30 s) begrenzt das Warten. Danach endet der Aufruf nach den Retries mit einer Störung der Datenbank (`IsDatabaseDisturbance()`), ohne dass etwas gebucht ist.
 - Reihenfolge der Sperren: Eine Einheit sperrt genau einen Kontostand und nie zugleich einen Bereich des Abgleichs. Braucht ein Vorgang beides, dann in getrennten Transaktionen.
-- Nie innerhalb einer Transaktion des Aufrufers aufrufen, auch nicht `GetBalanceAsync`. Eine Einheit leert den Change Tracker des Contexts vorher und nachher, ungespeicherte Änderungen des Aufrufers gingen verloren.
+- Außer `AddStartingCredits` keine Methode innerhalb einer Transaktion des Aufrufers aufrufen, auch nicht `GetBalanceAsync`. Eine Einheit leert den Change Tracker des Contexts vorher und nachher, ungespeicherte Änderungen des Aufrufers gingen verloren.
 
 ### Löschung und Sicherung
 
