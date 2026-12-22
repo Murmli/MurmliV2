@@ -207,6 +207,10 @@ public class InvitationEndpointsTests(SyncApiFixture fixture) : IClassFixture<Sy
     [InlineData("revoked", HttpStatusCode.NotFound, TestProblemTypes.InvitationNotFound)]
     [InlineData("unknown", HttpStatusCode.NotFound, TestProblemTypes.InvitationNotFound)]
     [InlineData("malformed", HttpStatusCode.NotFound, TestProblemTypes.InvitationNotFound)]
+    [InlineData("invalidCharacter", HttpStatusCode.NotFound, TestProblemTypes.InvitationNotFound)]
+    [InlineData("whiteSpace", HttpStatusCode.NotFound, TestProblemTypes.InvitationNotFound)]
+    [InlineData("padding", HttpStatusCode.NotFound, TestProblemTypes.InvitationNotFound)]
+    [InlineData("excessBits", HttpStatusCode.NotFound, TestProblemTypes.InvitationNotFound)]
     [InlineData("missing", HttpStatusCode.BadRequest, TestProblemTypes.InvalidRequest)]
     public async Task PreviewAndJoin_InvalidInvitation_ReturnMatchingProblemAndAdmitNobody(
         string secretKind,
@@ -612,6 +616,15 @@ public class InvitationEndpointsTests(SyncApiFixture fixture) : IClassFixture<Sy
                 return Base64Url.EncodeToString(RandomNumberGenerator.GetBytes(32));
             case "malformed":
                 return invitation.GetSecret()[1..];
+            case "invalidCharacter":
+                return "!" + invitation.GetSecret()[1..];
+            case "whiteSpace":
+                return invitation.GetSecret()[..^2] + "  ";
+            case "padding":
+                return invitation.GetSecret()[..^2] + "==";
+            case "excessBits":
+                // 43 characters carry 258 bits, B sets one of the two beyond the 32 bytes
+                return invitation.GetSecret()[..^1] + "B";
             case "missing":
                 return null;
             default:
