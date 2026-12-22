@@ -51,7 +51,7 @@ public sealed partial class BillingSettingsReader
             LogSettingWithoutDefault(settingName);
         }
 
-        foreach (var setting in BillingSettings.All)
+        foreach (var setting in defaults.Settings)
         {
             if (!values.TryGetValue(setting.Name, out var value) || !setting.Accepts(value))
             {

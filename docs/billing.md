@@ -16,12 +16,14 @@ Die Werte liegen in der Tabelle `billing.settings`, ein Eintrag je Einstellung: 
 | `RefineShoppingListItemPrice` | ganze Zahl von 1 bis 1.000.000 | Preis für das [Bereinigen](ai.md#aufträge) eines rohen Eintrags in Credits; ein geänderter gilt für Aufträge, die danach starten |
 | `RenewalTolerance` | Dauer von 0 bis 7 Tagen | wie lange ein Abo nach seinem Ende aktiv bleibt, solange RevenueCat kein Ende meldet ([Abo-Stand](#stand)) |
 | `RevenueCatEventRetention` | Dauer von 1 bis 365 Tagen | wie lange ein [Ereignis](#ereignisse) von RevenueCat nach seinem Empfang gespeichert bleibt |
+| `SubscriptionQuota.<Produkt-Id>` | ganze Zahl von 1 bis 1.000.000 | Kontingent eines bezahlten Zeitraums in Credits, [je Produkt](#einstellungen-je-produkt) |
+| `SubscriptionShareable.<Produkt-Id>` | `true` oder `false` | ob sich ein Abo dieses Produkts teilen lässt, [je Produkt](#einstellungen-je-produkt); bis [#286](https://github.com/Murmli/MurmliV2/issues/286) liest es niemand |
 
 Die Definitionen stehen in `BillingSettings` (`Settings/BillingSettings.cs`): Name, Typ und erlaubter Bereich, die Preise in `ActionPrices` unter ihrer Art der Aktion (`CreditActionKind`). Der Name ist in der Tabelle und im Standard derselbe, Groß- und Kleinschreibung zählt. Zahlen stehen ohne Tausendertrennzeichen, unabhängig von der Sprache des Servers, Dauern als `hh:mm:ss` oder `d.hh:mm:ss`: Eine Zahl allein zählt als Tage.
 
 ### Standards
 
-`Billing:Defaults` enthält die Standards aller Einstellungen als ein JSON-Objekt, etwa `{"StartingCredits": 123, "RefineShoppingListItemPrice": 41, "RenewalTolerance": "00:41:00", "RevenueCatEventRetention": "11.00:00:00"}` (erfundene Werte). Ein Wert ist Text, Zahl oder Boolean.
+`Billing:Defaults` enthält die Standards aller Einstellungen als ein JSON-Objekt, etwa `{"StartingCredits": 123, "RefineShoppingListItemPrice": 41, "RenewalTolerance": "00:41:00", "RevenueCatEventRetention": "11.00:00:00", "SubscriptionQuota.prodExample": 456, "SubscriptionShareable.prodExample": true}` (erfundene Werte). Ein Wert ist Text, Zahl oder Boolean.
 
 | Umgebung | Woher |
 | --- | --- |
@@ -30,7 +32,15 @@ Die Definitionen stehen in `BillingSettings` (`Settings/BillingSettings.cs`): Na
 | Tests der API und Lasttests | erfundene Werte in `ApiHost.BillingDefaults`, einzelne Tests überschreiben sie je Einstellung (`BillingDefaultsJson.With`) |
 | Simulationsumgebung | eigene erfundene Werte in `SyncSimulationEnvironment` ([sync.md](sync.md#simulationsumgebung)) |
 
-Die API startet nicht (`BillingOptionsValidator`, `ValidateOnStart`), wenn `Billing:Defaults` fehlt oder kein JSON-Objekt ist, einen Namen doppelt nennt, einen verschachtelten Wert oder `null` enthält oder wenn der Standard einer bekannten Einstellung fehlt, sich nicht lesen lässt oder außerhalb des erlaubten Bereichs liegt. Die Meldung nennt den Schlüssel und den Namen der Einstellung, nie einen Wert. Namen, die der Code nicht kennt, übergeht die API: Der Standard einer neuen Einstellung steht schon in der Konfiguration, bevor die Version deployt wird, die sie bringt.
+Die API startet nicht (`BillingOptionsValidator`, `ValidateOnStart`), wenn `Billing:Defaults` fehlt oder kein JSON-Objekt ist, einen Namen doppelt nennt, einen verschachtelten Wert oder `null` enthält oder wenn der Standard einer bekannten Einstellung fehlt (nie eine [je Produkt](#einstellungen-je-produkt)), sich nicht lesen lässt oder außerhalb des erlaubten Bereichs liegt. Die Meldung nennt den Schlüssel und den Namen der Einstellung, nie einen Wert. Namen, die der Code nicht kennt, übergeht die API: Der Standard einer neuen Einstellung steht schon in der Konfiguration, bevor die Version deployt wird, die sie bringt.
+
+### Einstellungen je Produkt
+
+Die Produkt-Id ist die Id, die RevenueCat dem Produkt gibt (`prod…`), nicht die des Stores. Sie ist je Projekt und Store eine andere, dasselbe Produkt braucht also je Store eigene Einträge. Welche Produkte es gibt, sagt nur `Billing:Defaults`: `BillingSettings.GetAll` nimmt zu den immer nötigen Einstellungen (`Required`) jeden Namen auf, der mit `SubscriptionQuota.` oder `SubscriptionShareable.` beginnt. Prüfung beim Start, Anlegen und Rückfall gelten für ihn wie für jede andere Einstellung.
+
+- Keine von ihnen ist Pflicht, die API startet auch ohne ein einziges Produkt.
+- Ein neues Produkt bekommt seinen Standard, bevor es verkauft wird. Seine Einträge entstehen beim nächsten Start mit dem neuen Standard, in Dev also mit dem nächsten Deploy.
+- Ein falsch geschriebener Anfang des Namens fällt beim Start nicht auf, die API übergeht ihn wie jeden unbekannten Namen.
 
 ### Anlegen beim Start
 
@@ -65,7 +75,7 @@ Nur ein Mensch ändert Werte, Agents nie.
 
 ### Neue Einstellung
 
-1. Definition in `BillingSettings` samt Aufnahme in `All`. Ein Preis steht stattdessen in `ActionPrices`: `All` übernimmt ihn von dort, und `GET /v1/credits` zeigt ihn der App.
+1. Definition in `BillingSettings` samt Aufnahme in `Required`. Ein Preis steht stattdessen in `ActionPrices`: `Required` übernimmt ihn von dort, und `GET /v1/credits` zeigt ihn der App. Ein neues Produkt ist keine neue Einstellung ([Einstellungen je Produkt](#einstellungen-je-produkt)).
 2. Erfundener Standard in `appsettings.Development.json` des AppHost und in `ApiHost.BillingDefaults`.
 3. Zeile in der Tabelle unter [Einstellungen](#einstellungen).
 4. Vor dem Merge trägt ein Mensch den Startwert in [Murmli/BackOffice#23](https://github.com/Murmli/BackOffice/issues/23) und in den Standard jeder Umgebung ein, in Dev in das GitHub-Secret `BILLING_DEFAULTS`. Ohne ihn startet die neue Revision nicht, und fehlt das Secret ganz, bricht `deploy-backend.yml` vorher ab. Vor dem ersten Deploy einer Umgebung gilt das für alle Einstellungen der Tabelle.

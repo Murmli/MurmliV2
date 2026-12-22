@@ -20,7 +20,8 @@ internal sealed class BillingOptionsValidator : IValidateOptions<BillingOptions>
             .Select(entry => entry.Key)
             .Union(
                 BillingSettings
-                    .All.Where(setting => defaults.GetValueOrDefault(setting.Name) is not { } value || !setting.Accepts(value))
+                    .GetAll(defaults.Keys)
+                    .Where(setting => defaults.GetValueOrDefault(setting.Name) is not { } value || !setting.Accepts(value))
                     .Select(setting => setting.Name)
             )
             .Select(settingName => $"{DefaultsKey} must contain a valid value for {settingName}.")
