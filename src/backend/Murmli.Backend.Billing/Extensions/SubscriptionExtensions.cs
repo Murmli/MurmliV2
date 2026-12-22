@@ -5,7 +5,7 @@ namespace Murmli.Backend.Billing.Extensions;
 
 internal static class SubscriptionExtensions
 {
-    private const string ExpiredStatus = "expired";
+    public const string ExpiredStatus = "expired";
 
     private const string ActiveStatus = "active";
 

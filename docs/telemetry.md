@@ -26,7 +26,7 @@ Ohne `UserId` bleiben:
 - Der Aufräum-Lauf des Abgleichs samt seinem Span `sync cleanup run`, er läuft ohne Anfrage. Ausgenommen ist das Abschließen hängengebliebener Kontolöschungen: Es loggt je Konto mit `UserId` als Log-Scope ([authentication.md](authentication.md#konto-löschen)).
 - Das Mithören des Abgleichs (`LiveListener`) mit seinen Logs 2007 bis 2010, es läuft ohne Anfrage ([Live-Kanal](#live-kanal)).
 - Das Bereinigen der Einkaufsliste mit seinem Span und seinen Logs 2011 und ab 5000, es läuft ohne Anfrage ([KI](#ki)).
-- Die Verarbeitung der Ereignisse von RevenueCat, sie laufen ohne Anfrage. Ihr Log 4002 trägt die Konto-Id als eigene Property ([Abo und Credits](#abo-und-credits)).
+- Die Verarbeitung der Ereignisse von RevenueCat und der Abgleich mit RevenueCat, sie laufen ohne Anfrage. Ihr Log 4002 trägt die Konto-Id als eigene Property ([Abo und Credits](#abo-und-credits)).
 - Metriken, ihre Tags tragen nie Ids.
 
 ### Abgleich
@@ -150,7 +150,7 @@ Aufrufe an RevenueCat ([billing.md](billing.md#anbindung-an-revenuecat)) erzeuge
 | --- | --- | --- | --- | --- |
 | 4002 | `RevenueCatRequestFailed` | Warning, bei einer Ablehnung Error | `UserId`, `Reason` (Statuscode oder Art des Fehlers) | ein Aufruf scheitert; eine Ablehnung (etwa 401 oder ein falsches Projekt) behebt kein weiterer Versuch, sondern ein Mensch |
 | 4003 | `RevenueCatEventUnreadable` | Error | `EventRowId` (Id der Zeile in `billing.revenuecat_events`) | der Inhalt eines Ereignisses ist nicht lesbar |
-| 4004 | `RevenueCatProcessingInterrupted` | Error mit Exception | – | die Verarbeitung im Hintergrund trifft bei einem Ereignis auf eine unerwartete Exception, das Ereignis kommt später noch einmal an die Reihe |
+| 4004 | `RevenueCatProcessingInterrupted` | Error mit Exception | – | die Verarbeitung im Hintergrund trifft bei einem Ereignis oder Konto auf eine unerwartete Exception, das Ereignis kommt später noch einmal an die Reihe, das Konto beim nächsten Durchgang |
 | 2012 | `RevenueCatRunInterrupted` | Error mit Exception | – | eine Störung, meist der Datenbank, hat einen Durchgang des Diensts in der API beendet, er pausiert 1 Minute |
 
 | Instrument | Art, Einheit | Tags | Aufgezeichnet |
@@ -159,8 +159,9 @@ Aufrufe an RevenueCat ([billing.md](billing.md#anbindung-an-revenuecat)) erzeuge
 | `murmli.billing.revenuecat.events.processed` | Counter `{event}` | `murmli.billing.revenuecat.event.type` (Typ aus einer festen Liste, sonst `unknown`), `murmli.billing.revenuecat.event.outcome` (`processed`, `duplicate`, `deferred` oder `unreadable`) | je Versuch an einem Ereignis |
 | `murmli.billing.revenuecat.event.delay` | Histogram `s` | – | je verarbeitetem Ereignis die Zeit vom Empfang bis zum Ende der Verarbeitung |
 | `murmli.billing.revenuecat.failures` | Counter `{failure}` | `murmli.billing.revenuecat.failure.reason` (`rateLimited`, `locked`, `serverError`, `timeout`, `unreachable`, `unreadable` oder `rejected`) | je gescheitertem Aufruf |
+| `murmli.billing.revenuecat.deviations` | Counter `{deviation}` | – | je Konto, dessen Abo-Stand der Abgleich ändert ([billing.md](billing.md#abgleich-mit-revenuecat)) |
 
-Die Suche nach fälligen Ereignissen läuft ohne Spans und OpenTelemetry-Logs (`SuppressInstrumentationScope`), sonst schriebe jede unbeschäftigte Instanz alle 5 Sekunden welche.
+Die Suche nach fälligen Ereignissen und die Übernahme des Durchgangs läuft ohne Spans und OpenTelemetry-Logs (`SuppressInstrumentationScope`), sonst schriebe jede unbeschäftigte Instanz alle 5 Sekunden welche.
 
 ### KI
 

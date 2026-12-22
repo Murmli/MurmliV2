@@ -156,7 +156,7 @@ Ein Auftrag ist eine einzelne Ausführung einer Aktion, die Credits kostet. Beza
 ### Löschung und Sicherung
 
 - Kontostand, Chargen, Buchungen und die Abos des Kontos (`billing.subscriptions`) verschwinden mit dem Konto, auch ein Kontostand unter 0 ([authentication.md](authentication.md#konto-löschen)).
-- Spielt ein Mensch eine Sicherung der Datenbank ein, sind die Buchungen seit der Sicherung verloren. Das ist hingenommen ([#275](https://github.com/Murmli/MurmliV2/issues/275)), das Backend stellt sie nicht wieder her.
+- Spielt ein Mensch eine Sicherung der Datenbank ein, sind die Buchungen seit der Sicherung verloren. Das ist hingenommen ([#275](https://github.com/Murmli/MurmliV2/issues/275)), das Backend stellt sie nicht wieder her. Einen veralteten Abo-Stand korrigiert der [Abgleich mit RevenueCat](#abgleich-mit-revenuecat), ein Abo, das die Sicherung nicht kennt, erst dessen nächstes Ereignis oder ein gemeldeter Kauf.
 
 ### Logs und Metriken
 
@@ -164,7 +164,7 @@ Kontostand, Mengen, Art, Anlass und Art der Aktion einer Buchung stehen in keine
 
 ## Abo-Stand
 
-Ob ein Konto ein Abo hat, weiß RevenueCat, das Backend hält davon eine Kopie. Zwei Auslöser führen zu demselben Ablauf: ein Kauf oder eine Wiederherstellung, die die App meldet ([api.md](api.md#abo)), und ein [Ereignis](#ereignisse) von RevenueCat.
+Ob ein Konto ein Abo hat, weiß RevenueCat, das Backend hält davon eine Kopie. Drei Auslöser führen zu demselben Ablauf: ein Kauf oder eine Wiederherstellung, die die App meldet ([api.md](api.md#abo)), ein [Ereignis](#ereignisse) von RevenueCat und der [Abgleich mit RevenueCat](#abgleich-mit-revenuecat).
 
 1. `SubscriptionRefresher.RefreshAsync` fragt RevenueCat nach allen Abos des Kontos, ohne offene Transaktion und ohne Verbindung zur Datenbank. Scheitert das (`RevenueCatUnavailableException`), bleibt der gespeicherte Stand, und der Auslöser versucht es später erneut.
 2. In einer Einheit von [`CreditLedger.ExecuteAsync`](#buchen) speichert er die Antwort und bucht, was aus dem ganzen gespeicherten Stand folgt, nie aus dem Auslöser: zuerst erkannte Erstattungen, danach, was ein laufender bezahlter Zeitraum bewirkt, beides nach den Regeln aus [Murmli/BackOffice#23](https://github.com/Murmli/BackOffice/issues/23). Ein verlorener, später oder doppelter Auslöser endet so im selben Stand.
@@ -204,6 +204,7 @@ Alles andere (429, 423, 5xx, Ablehnung, Zeitüberschreitung, Netz, unlesbarer In
 | `RevenueCat:WebhookAuthorization`, `RevenueCat:WebhookSigningSecret` | – | Wert des Headers `Authorization` und Geheimnis der Signatur, mit denen RevenueCat [Ereignisse](#ereignisse) zustellt; der erste beginnt nie mit `Bearer `, sonst hielte die API ihn für eine Anmeldung |
 | `RevenueCat:BaseAddress` | `https://api.revenuecat.com/v2/` | Adresse der API |
 | `RevenueCat:RequestTimeout` | 10 s | Zeitgrenze je Aufruf, 1 ms bis 1 Minute |
+| `RevenueCat:ReconciliationInterval` | 6 h | Abstand des [Abgleichs](#abgleich-mit-revenuecat) je Konto, 1 Minute bis 7 Tage |
 | `RevenueCat:BackgroundEnabled` | an | Verarbeitung im Hintergrund, aus in `ApiHost` und den Lasttests |
 
 Ohne einen der vier Werte ohne Standard startet die API nicht. Sie kommen aus den Secret-Parametern des AppHost ([azure.md](azure.md#secret-parameter)), lokal aus dessen User-Secrets.
@@ -215,7 +216,7 @@ Ohne einen der vier Werte ohne Standard startet die API nicht. Sie kommen aus de
 | `Parameters:revenuecat-api-key`, `Parameters:revenuecat-project-id` | aus dem RevenueCat-Projekt `local`; erfundene Werte reichen zum Starten, ein gemeldeter Kauf scheitert dann mit 502 |
 | `Parameters:revenuecat-webhook-authorization`, `Parameters:revenuecat-webhook-signing-secret` | erfunden, das Projekt `local` hat keinen Webhook |
 
-Ohne Webhook kommt lokal kein Ereignis an. Ein Abo erscheint dort nur, wenn die App den Kauf meldet.
+Ohne Webhook kommt lokal kein Ereignis an. Ein Abo erscheint dort nur, wenn die App den Kauf meldet, spätere Änderungen findet allein der [Abgleich](#abgleich-mit-revenuecat). Zum Testen lässt sich `RevenueCat:ReconciliationInterval` in `src/backend/Murmli.Backend.Api.Host/appsettings.Development.json` bis auf 1 Minute senken.
 
 ### Ereignisse
 
@@ -226,6 +227,16 @@ RevenueCat meldet Änderungen per Webhook an `POST /v1/revenuecat/events` ([api.
 - Jedes Ereignis wirkt einmal, erkannt an seiner Id (`event_id`). Eine Instanz belegt es für 2 Minuten, endet sie vorher, übernimmt es danach eine andere.
 - Scheitert es für ein Konto, bekommen die übrigen trotzdem ihren Stand, danach kommt das ganze Ereignis erneut an die Reihe: nach so langer Zeit, wie es alt ist (mindestens 30 Sekunden, höchstens 1 Stunde), bei 429 nicht vor der genannten Wartezeit. Eine 429 beendet außerdem den Durchgang für alle Ereignisse.
 - Vom verarbeiteten Ereignis bleibt nur die Zeile ohne Inhalt. `RevenueCatEventRetention` nach dem Empfang verschwindet jede Zeile, auch eine nicht verarbeitete. An einem Konto hängen die Zeilen nicht, sie gehen deshalb nicht mit seiner Löschung ([authentication.md](authentication.md#konto-löschen)).
+
+### Abgleich mit RevenueCat
+
+Ein Ereignis kann ausbleiben. `RevenueCatRunner` fragt deshalb nach den Ereignissen auch regelmäßig nach den gespeicherten Abos.
+
+- Fällig ist ein Konto, wenn die letzte Anfrage `RevenueCat:ReconciliationInterval` her ist, und früher, wenn ein gezeigter Zeitraum zu Ende ist: 1 Minute danach und dann jeweils nach so langer Zeit, wie das Ende bei der letzten Anfrage her war. Der App Store bucht eine Verlängerung bis zu einem Tag vorher ab, RevenueCat zeigt den neuen Zeitraum aber erst, wenn er beginnt, und meldet das nicht.
+- Ein abgelaufenes Abo (`expired`) fragt der Abgleich noch ab, bis eine Anfrage einen Tag nach dem Ende des bezahlten Zeitraums liegt, denn auch nach einer Erstattung kann es sich verlängern. Ein nicht mehr geführtes fragt er ab, solange sein Zeitraum oder die Toleranz läuft.
+- Einmal je Minute läuft ein Durchgang auf genau einer Instanz, mit höchstens 100 Konten, die mit der ältesten Anfrage zuerst. Vor jedem Konto kommen neue Ereignisse an die Reihe. Eine 429 beendet den Durchgang, jeder andere Fehler überspringt nur das Konto.
+- Er läuft nur, während die API läuft. In Dev skaliert sie auf null, dort wartet er, bis eine Anfrage oder ein Ereignis sie startet.
+- Jedes Konto, dessen gespeicherten Stand er ändert, zählt als Abweichung ([telemetry.md](telemetry.md#abo-und-credits)). Nicht jedes Mal fehlte ein Ereignis oder kam zu spät: Auch eine früh abgebuchte Verlängerung im App Store und das Ende der Toleranz stellt regelmäßig erst er fest.
 
 ## Entscheidungen
 
@@ -253,9 +264,11 @@ RevenueCat meldet Änderungen per Webhook an `POST /v1/revenuecat/events` ([api.
 | Nach einer Erstattung zählt nur ein später bezahlter Zeitraum | Kann der Store die Verlängerung nicht abbuchen, zeigt er den nächsten Zeitraum im Aufschub mit Zugang. Verworfen: nach dem Beginn des gezeigten Zeitraums urteilen (das Abo wäre ohne Zahlung wieder aktiv). |
 | Ein nicht mehr geführtes Abo ist keine Erstattung, und seine Zeile bleibt | Es kann auf ein anderes Konto übergegangen sein oder wiederkommen. „Rund um sein Ende“ beginnt eine Minute vorher: Mit einer nachgehenden Uhr käme die Antwort sonst vor dem Ende an, und die Toleranz ginge verloren. |
 | Zahlungsaufschub mit vergangenem Ende gilt ohne Ende als aktiv | RevenueCat dokumentiert nicht, ob es das Ende im Aufschub verschiebt. Sonst endete das Abo nach der Toleranz, obwohl der Store weiter Zugang gibt. |
-| Reihenfolge der Antworten nach der Zeit vor der Anfrage | Verworfen: Nummern aus der Datenbank. Sie helfen nur bei Instanzen mit verschiedenen Uhren. Dort fragt der Auslöser stattdessen erneut, wenn die gespeicherte Zeit in der Zukunft liegt. Auf irgendeine spätere Anfrage ist kein Verlass: Eine Erstattung etwa ist nur während des bezahlten Zeitraums erkennbar. Hingenommen ist der seltene Rest, eine Antwort, die länger braucht, als die Uhren auseinanderliegen. |
+| Reihenfolge der Antworten nach der Zeit vor der Anfrage | Verworfen: Nummern aus der Datenbank. Sie helfen nur bei Instanzen mit verschiedenen Uhren. Dort fragt der Auslöser stattdessen erneut, wenn die gespeicherte Zeit in der Zukunft liegt. Auf irgendeine spätere Anfrage ist kein Verlass: Nicht jedes Konto fragt der Abgleich noch einmal ab, und eine Erstattung ist nur während des bezahlten Zeitraums erkennbar. Hingenommen ist der seltene Rest, eine Antwort, die länger braucht, als die Uhren auseinanderliegen. |
 | „Kein Kunde“ nur nach einer Suche, die mit 200 antwortet | Mit einer falschen Projekt-ID antwortet RevenueCat überall mit 404, und jeder Abo-Stand würde leer. Am echten RevenueCat geprüft (2026-12-22): Die Suche nach einer unbekannten ID antwortet mit 200 und einer leeren Liste. |
 | Treffer der Suche mit der ID eines anderen Kontos zählen nicht | Teilen sich zwei Konten einen Kunden, übernähme sonst das eine den Stand des anderen. |
 | Unerwartete Exceptions je Ereignis und je Konto abgefangen | Eine Antwort, die bei jedem Versuch scheitert (etwa ein Datum außerhalb des Bereichs), hielte sonst alle übrigen auf. Nach einer Übertragung kann RevenueCat für das alte Konto stundenlang mit 423 antworten, das neue wartet nicht darauf. |
+| Abgleich auf einer Instanz, über eine Tabelle mit einer Zeile | Die Fälligkeit ist zugleich die Lease und begrenzt die Aufrufe: höchstens 100 Konten je Minute, ein eigenes Limit braucht es nicht. Verworfen: ein geplanter Zeitpunkt je Konto. |
+| Wachsende Abstände nach dem Ende eines Zeitraums, ohne eigene Spalte | Der Zeitpunkt der letzten Anfrage und das Ende reichen zum Rechnen. Verworfen: nur im festen Abstand fragen (eine früh abgebuchte Verlängerung käme bis zu `RevenueCat:ReconciliationInterval` zu spät), abgelaufene Abos nie mehr fragen (eine nach einer Erstattung bezahlte Verlängerung ohne Ereignis bliebe für immer ohne Zugang) oder immer. |
 | Aufrufe an RevenueCat ohne Spans und ohne Logs des `HttpClient` | Der Pfad enthält die Konto-ID, sie steht nur in Logs ([telemetry.md](telemetry.md#entscheidungen)). |
 | Der Verlauf bucht einen fälligen Verfall, bevor er liest | Verworfen: ihn nur in der Abfrage zu berechnen. Die Regeln des Verfalls stünden dann an einer zweiten Stelle, und die Zeile bekäme die Id, nach der die Seiten geordnet sind, erst mit der späteren Buchung. |

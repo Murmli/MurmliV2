@@ -84,6 +84,7 @@ public static class HostApplicationBuilderExtensions
             provider.GetRequiredService<IServiceScopeFactory>(),
             provider.GetRequiredService<BillingTelemetry>(),
             provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<IOptions<RevenueCatOptions>>(),
             provider.GetRequiredService<ILogger<RevenueCatRunner>>()
         ));
     }

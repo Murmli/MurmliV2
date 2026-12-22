@@ -31,6 +31,8 @@ internal sealed class BillingTelemetry
 
     private readonly Counter<long> revenueCatFailures;
 
+    private readonly Counter<long> deviations;
+
     public BillingTelemetry(IMeterFactory meterFactory)
     {
         var meter = meterFactory.Create("Murmli.Backend.Billing");
@@ -39,6 +41,7 @@ internal sealed class BillingTelemetry
         processedEvents = meter.CreateCounter<long>("murmli.billing.revenuecat.events.processed", "{event}");
         eventDelay = meter.CreateHistogram<double>("murmli.billing.revenuecat.event.delay", "s");
         revenueCatFailures = meter.CreateCounter<long>("murmli.billing.revenuecat.failures", "{failure}");
+        deviations = meter.CreateCounter<long>("murmli.billing.revenuecat.deviations", "{deviation}");
     }
 
     public void RecordBooking(CreditBookingKind kind) =>
@@ -61,4 +64,6 @@ internal sealed class BillingTelemetry
 
     public void RecordRevenueCatFailure(RevenueCatFailure failure) =>
         revenueCatFailures.Add(1, new KeyValuePair<string, object?>("murmli.billing.revenuecat.failure.reason", failure.Key));
+
+    public void RecordDeviation() => deviations.Add(1);
 }

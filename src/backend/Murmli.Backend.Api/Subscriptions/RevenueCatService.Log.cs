@@ -9,7 +9,7 @@ internal sealed partial class RevenueCatService
         EventId = LogEvents.RevenueCatRunInterrupted,
         EventName = nameof(LogEvents.RevenueCatRunInterrupted),
         Level = LogLevel.Error,
-        Message = "Processing the events of RevenueCat was interrupted"
+        Message = "Processing the events and subscriptions of RevenueCat was interrupted"
     )]
     private partial void LogRevenueCatRunInterrupted(Exception exception);
 }

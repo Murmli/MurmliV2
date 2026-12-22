@@ -17,7 +17,7 @@ public sealed partial class RevenueCatRunner
         EventId = LogEvents.RevenueCatProcessingInterrupted,
         EventName = nameof(LogEvents.RevenueCatProcessingInterrupted),
         Level = LogLevel.Error,
-        Message = "Processing an event of RevenueCat was interrupted"
+        Message = "Processing an event or a subscription of RevenueCat was interrupted"
     )]
     private partial void LogProcessingInterrupted(Exception exception);
 }

@@ -136,6 +136,7 @@ internal sealed class ApiHost : IAsyncDisposable
                 ["RevenueCat:ProjectId"] = RevenueCatHttpMessageHandler.ProjectId,
                 ["RevenueCat:WebhookAuthorization"] = WebhookAuthorization,
                 ["RevenueCat:WebhookSigningSecret"] = WebhookSigningSecret,
+                ["RevenueCat:ReconciliationInterval"] = "01:00:00",
                 ["RevenueCat:BackgroundEnabled"] = "false",
                 ["PurchaseReports:PerAccountPerMinute"] = "1000000",
                 ["Sync:Cleanup:Enabled"] = "false",

@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Murmli.Backend.Billing.Diagnostics;
+using Murmli.Backend.Billing.Extensions;
 using Murmli.Backend.Billing.Settings;
 using Murmli.Backend.Billing.Subscriptions;
 using Murmli.Backend.Data;
@@ -13,7 +15,9 @@ namespace Murmli.Backend.Billing.RevenueCat;
 
 public sealed partial class RevenueCatRunner
 {
-    // Longer than the slowest answer, so only a stopped instance loses its claim
+    private const int MaximumReconciliationsPerTurn = 100;
+
+    // Longer than the slowest answer, so only a stopped instance loses its claim or its turn
     private static readonly TimeSpan ClaimDuration = TimeSpan.FromMinutes(2);
 
     private static readonly TimeSpan TurnInterval = TimeSpan.FromMinutes(1);
@@ -22,11 +26,19 @@ public sealed partial class RevenueCatRunner
 
     private static readonly TimeSpan MaximumRetryDelay = TimeSpan.FromHours(1);
 
+    // RevenueCat shows a renewed period of the App Store only once it has started, and reports nothing then
+    private static readonly TimeSpan RenewalCheckDelay = TimeSpan.FromMinutes(1);
+
+    // An expired subscription can still renew, for example after a refund, and its event can be lost or come before RevenueCat shows the new period
+    private static readonly TimeSpan LateRenewalWindow = TimeSpan.FromDays(1);
+
     private readonly IServiceScopeFactory scopeFactory;
 
     private readonly BillingTelemetry telemetry;
 
     private readonly TimeProvider timeProvider;
+
+    private readonly RevenueCatOptions options;
 
     private readonly ILogger<RevenueCatRunner> logger;
 
@@ -34,34 +46,53 @@ public sealed partial class RevenueCatRunner
         IServiceScopeFactory scopeFactory,
         BillingTelemetry telemetry,
         TimeProvider timeProvider,
+        IOptions<RevenueCatOptions> options,
         ILogger<RevenueCatRunner> logger
     )
     {
         this.scopeFactory = scopeFactory;
         this.telemetry = telemetry;
         this.timeProvider = timeProvider;
+        this.options = options.Value;
         this.logger = logger;
     }
 
     public async Task RunAsync(CancellationToken cancellationToken = default)
     {
-        await ProcessEventsAsync(cancellationToken);
-        if (await TryTakeTurnAsync(cancellationToken))
+        if (!await TryProcessEventsAsync(cancellationToken) || await TryTakeTurnAsync(heldUntil: null, cancellationToken) is not { } turnEndsAt)
         {
-            await RemoveExpiredAsync(cancellationToken);
+            return;
+        }
+
+        await RemoveExpiredAsync(cancellationToken);
+        foreach (var accountId in await FindAccountsToReconcileAsync(cancellationToken))
+        {
+            // Somebody waits for the events, nobody for the reconciliation
+            if (!await TryProcessEventsAsync(cancellationToken) || await TryTakeTurnAsync(turnEndsAt, cancellationToken) is not { } renewedTurnEndsAt)
+            {
+                return;
+            }
+
+            turnEndsAt = renewedTurnEndsAt;
+            if (!await TryReconcileAsync(accountId, cancellationToken))
+            {
+                return;
+            }
         }
     }
 
-    // Ends once the rate limit of the project is reached
-    private async Task ProcessEventsAsync(CancellationToken cancellationToken)
+    // False once the rate limit of the project is reached
+    private async Task<bool> TryProcessEventsAsync(CancellationToken cancellationToken)
     {
         while (await ClaimDueEventAsync(cancellationToken) is { } claimedEvent)
         {
             if (!await TryProcessEventAsync(claimedEvent, cancellationToken))
             {
-                return;
+                return false;
             }
         }
+
+        return true;
     }
 
     private async Task<RevenueCatEvent?> ClaimDueEventAsync(CancellationToken cancellationToken)
@@ -189,21 +220,23 @@ public sealed partial class RevenueCatRunner
         }
     }
 
-    // One instance at a time: the due time is the claim
-    private async Task<bool> TryTakeTurnAsync(CancellationToken cancellationToken)
+    // One instance at a time: the due time is the claim, and every renewal moves it
+    private async Task<DateTimeOffset?> TryTakeTurnAsync(DateTimeOffset? heldUntil, CancellationToken cancellationToken)
     {
         await using var scope = scopeFactory.CreateAsyncScope();
         var now = timeProvider.GetUtcNow();
+        var turnEndsAt = now + TurnInterval;
         using (SuppressInstrumentationScope.Begin())
         {
-            return await scope
+            return
+                await scope
                     .ServiceProvider.GetRequiredService<MurmliDbContext>()
                     .Set<RevenueCatReconciliation>()
-                    .Where(reconciliation => reconciliation.NextRunAt <= now)
-                    .ExecuteUpdateAsync(
-                        setters => setters.SetProperty(reconciliation => reconciliation.NextRunAt, now + TurnInterval),
-                        cancellationToken
-                    ) == 1;
+                    .Where(reconciliation => heldUntil == null ? reconciliation.NextRunAt <= now : reconciliation.NextRunAt == heldUntil)
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(reconciliation => reconciliation.NextRunAt, turnEndsAt), cancellationToken)
+                == 1
+                ? turnEndsAt
+                : null;
         }
     }
 
@@ -214,5 +247,61 @@ public sealed partial class RevenueCatRunner
         var settingsReader = scope.ServiceProvider.GetRequiredService<BillingSettingsReader>();
         var keptSince = timeProvider.GetUtcNow() - await settingsReader.GetAsync(BillingSettings.RevenueCatEventRetention, cancellationToken);
         await context.Set<RevenueCatEvent>().Where(storedEvent => storedEvent.ReceivedAt < keptSince).ExecuteDeleteAsync(cancellationToken);
+    }
+
+    private async Task<List<Guid>> FindAccountsToReconcileAsync(CancellationToken cancellationToken)
+    {
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<MurmliDbContext>();
+        var now = timeProvider.GetUtcNow();
+        var staleSince = now - options.ReconciliationInterval;
+        var endedBefore = now - RenewalCheckDelay;
+        return await context
+            .Set<Subscription>()
+            // One that is no longer listed may come back as long as its period runs
+            .Where(subscription =>
+                subscription.Status == null
+                    ? subscription.ActiveUntil != null || subscription.PeriodEndsAt > now
+                    : subscription.Status != SubscriptionExtensions.ExpiredStatus
+                        || subscription.FetchedAt < subscription.PaidPeriodEndsAt + LateRenewalWindow
+            )
+            .Where(subscription =>
+                subscription.FetchedAt <= staleSince
+                // Asking again after as long as the end was over at the last query doubles the distance with every query
+                || (subscription.PeriodEndsAt <= endedBefore && now - subscription.FetchedAt >= subscription.FetchedAt - subscription.PeriodEndsAt)
+            )
+            .Where(subscription => context.Users.Any(user => user.Id == subscription.AccountId && user.DeletionStartedAt == null))
+            .GroupBy(subscription => subscription.AccountId)
+            .OrderBy(subscriptions => subscriptions.Min(subscription => subscription.FetchedAt))
+            .Select(subscriptions => subscriptions.Key)
+            .Take(MaximumReconciliationsPerTurn)
+            .ToListAsync(cancellationToken);
+    }
+
+    // False once the rate limit of the project is reached, any other failure may concern this account only
+    private async Task<bool> TryReconcileAsync(Guid accountId, CancellationToken cancellationToken)
+    {
+        await using var scope = scopeFactory.CreateAsyncScope();
+        try
+        {
+            if (
+                await scope.ServiceProvider.GetRequiredService<SubscriptionRefresher>().RefreshAsync(accountId, cancellationToken)
+                == SubscriptionRefreshResult.Changed
+            )
+            {
+                telemetry.RecordDeviation();
+            }
+
+            return true;
+        }
+        catch (RevenueCatUnavailableException exception)
+        {
+            return exception.RetryAfter is null;
+        }
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            LogProcessingInterrupted(exception);
+            return true;
+        }
     }
 }

@@ -25,5 +25,8 @@ public sealed class RevenueCatOptions
     [Range(typeof(TimeSpan), "00:00:00.001", "00:01:00")]
     public TimeSpan RequestTimeout { get; set; } = TimeSpan.FromSeconds(10);
 
+    [Range(typeof(TimeSpan), "00:01:00", "7.00:00:00")]
+    public TimeSpan ReconciliationInterval { get; set; } = TimeSpan.FromHours(6);
+
     public bool BackgroundEnabled { get; set; } = true;
 }
