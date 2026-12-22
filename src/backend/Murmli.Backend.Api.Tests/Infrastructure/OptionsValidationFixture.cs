@@ -22,6 +22,7 @@ public sealed class OptionsValidationFixture : IAsyncLifetime
                 ["ConnectionStrings:murmli"] = "Host=localhost;Database=murmli;Username=postgres;Password=postgres",
                 ["AuthService:BaseAddress"] = "http://auth.test",
                 ["AuthService:Key"] = ApiHost.AuthServiceKey,
+                ["Billing:Defaults"] = ApiHost.BillingDefaults,
                 ["Sharing:InvitationLinkBaseAddress"] = "https://invite.test",
             }
         );

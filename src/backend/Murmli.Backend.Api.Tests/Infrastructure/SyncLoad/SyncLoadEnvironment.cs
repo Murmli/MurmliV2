@@ -397,6 +397,7 @@ public sealed class SyncLoadEnvironment : IAsyncLifetime
             ["Authentication__Schemes__Bearer__SigningKeys__0__Value"] = TestTokens.SigningKeyBase64,
             ["AuthService__BaseAddress"] = "http://auth.test",
             ["AuthService__Key"] = ApiHost.AuthServiceKey,
+            ["Billing__Defaults"] = ApiHost.BillingDefaults,
             ["Sync__Cleanup__Enabled"] = "false",
             ["Sync__RateLimits__DeviceRequestsPerMinute"] = "1000000",
             ["Sync__RateLimits__AccountRequestsPerMinute"] = "1000000",

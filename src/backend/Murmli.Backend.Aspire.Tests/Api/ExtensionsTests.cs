@@ -75,4 +75,12 @@ public class ExtensionsTests
 
         Assert.Contains("Sharing:InvitationLinkBaseAddress", exception.Message);
     }
+
+    [Fact]
+    public async Task AddApi_BillingDefaultsSet_PassesParameterReferenceInsteadOfValue()
+    {
+        var environment = await AppHostEnvironment.GetAsync("api", ["""--Parameters:billing-defaults={"StartingCredits":4711}"""]);
+
+        Assert.Equal("{billing-defaults.value}", environment["Billing__Defaults"]);
+    }
 }

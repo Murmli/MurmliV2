@@ -29,6 +29,7 @@ public static class Extensions
             .WithAuth(auth, authServiceKey)
             .WithOpenApiDocument()
             .WithInvitationLinks()
+            .WithBillingDefaults()
             .WithDatabasePool()
             .WithLiveSettings()
             .WithExternalHttpEndpoints()
@@ -85,4 +86,7 @@ public static class Extensions
             "Sharing__InvitationLinkBaseAddress",
             resource.ApplicationBuilder.GetRequiredConfigurationValue("Sharing:InvitationLinkBaseAddress")
         );
+
+    private static IResourceBuilder<ProjectResource> WithBillingDefaults(this IResourceBuilder<ProjectResource> resource) =>
+        resource.WithEnvironment("Billing__Defaults", resource.ApplicationBuilder.AddParameter("billing-defaults", secret: true));
 }

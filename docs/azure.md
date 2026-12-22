@@ -12,9 +12,10 @@ Betriebsdoku (Einrichtung, Deploy-Ablauf): [BackOffice, docs/03_Betrieb/Deployme
 
 ## Secret-Parameter
 
-`better-auth-secret` und `auth-service-key` (Bedeutung: [authentication.md](authentication.md#konfiguration)) sind AppHost-Parameter mit `secret: true`, in Azure je ein Container-App-Secret.
+`better-auth-secret` und `auth-service-key` (Bedeutung: [authentication.md](authentication.md#konfiguration)) sowie `billing-defaults` (Standards der Einstellungen zu Abo und Credits, [billing.md](billing.md#standards)) sind AppHost-Parameter mit `secret: true`, in Azure je ein Container-App-Secret.
 
-- Dev: GitHub-Secrets `BETTER_AUTH_SECRET` und `AUTH_SERVICE_KEY` im Environment `development`, `ci.yml` reicht sie ausdrücklich an `deploy-backend.yml`. Ein fehlendes Secret käme als leerer String an, den Aspire akzeptiert, deshalb bricht `deploy-backend.yml` vorher ab.
+- Dev: GitHub-Secrets `BETTER_AUTH_SECRET`, `AUTH_SERVICE_KEY` und `BILLING_DEFAULTS` im Environment `development`, `ci.yml` reicht sie ausdrücklich an `deploy-backend.yml`. Ein fehlendes Secret käme als leerer String an, den Aspire akzeptiert, deshalb bricht `deploy-backend.yml` vorher ab.
+- `BILLING_DEFAULTS` ist JSON und gehört in eine Zeile: GitHub maskiert ein mehrzeiliges Secret Zeile für Zeile, eine Zeile nur mit `{` machte die Logs unlesbar.
 - Lokal und in Tests: [AGENTS.md](../src/backend/AGENTS.md#aspire-und-azure).
 
 ## Custom Domain
@@ -68,7 +69,7 @@ Während des Wechsels laufen alte und neue Revision nebeneinander, deshalb rechn
 
 ## Sicherung einspielen
 
-Nach dem Einspielen einer Sicherung erneuert ein Mensch die Kennung der Datenbank mit `UPDATE sync.database_identity SET value = gen_random_uuid();` ([database.md](database.md#abgleich)), sonst verpassen Geräte Änderungen, deren Versionen ihr Token schon zu kennen glaubt. Den Zugang zur Datenbank beschreibt die Betriebsdoku (oben, Abschnitt „Eigener Zugang zur Datenbank“).
+Nach dem Einspielen einer Sicherung erneuert ein Mensch die Kennung der Datenbank mit `UPDATE sync.database_identity SET value = gen_random_uuid();` ([database.md](database.md#abgleich)), sonst verpassen Geräte Änderungen, deren Versionen ihr Token schon zu kennen glaubt. Außerdem vergleicht er `billing.settings` mit [Murmli/BackOffice#23](https://github.com/Murmli/BackOffice/issues/23) und korrigiert abweichende Einträge ([billing.md](billing.md#einen-wert-ändern)): Die Sicherung bringt alte Werte zurück, ohne dass ein Fehler im Log darauf hinweist. Den Zugang zur Datenbank beschreibt die Betriebsdoku (oben, Abschnitt „Eigener Zugang zur Datenbank“).
 
 ## Entscheidungen
 

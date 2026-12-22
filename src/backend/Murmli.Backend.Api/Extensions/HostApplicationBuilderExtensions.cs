@@ -15,6 +15,7 @@ using Murmli.Backend.Api.Sharing;
 using Murmli.Backend.Api.ShoppingLists;
 using Murmli.Backend.Api.Sync;
 using Murmli.Backend.Api.Users;
+using Murmli.Backend.Billing.Extensions;
 using Murmli.Backend.Data.Extensions;
 using Murmli.Backend.Sync.Configuration;
 using Murmli.Backend.Sync.Extensions;
@@ -88,6 +89,7 @@ public static class HostApplicationBuilderExtensions
             .AddSyncDataType<AccountProfileType>();
         builder.Services.AddSyncAccountBootstrapContributor<FirstShoppingListContributor>();
         builder.Services.AddSyncAccountNameContributor<AccountProfileNameContributor>();
+        builder.AddBilling();
         builder
             .Services.AddOptions<ShoppingListOptions>()
             .BindConfiguration(ShoppingListOptions.SectionName)

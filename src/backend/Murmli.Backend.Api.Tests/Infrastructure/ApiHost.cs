@@ -32,6 +32,8 @@ internal sealed class ApiHost : IAsyncDisposable
 {
     public const string AuthServiceKey = "test-service-key";
 
+    public const string BillingDefaults = """{"StartingCredits":4711}""";
+
     public const string FailingEndpointPath = "/failure";
 
     public const string FailingEndpointMessage = "The endpoint failed on purpose.";
@@ -93,6 +95,7 @@ internal sealed class ApiHost : IAsyncDisposable
                 ["Authentication:Schemes:Bearer:SigningKeys:0:Value"] = TestTokens.SigningKeyBase64,
                 ["AuthService:BaseAddress"] = "http://auth.test",
                 ["AuthService:Key"] = AuthServiceKey,
+                ["Billing:Defaults"] = BillingDefaults,
                 ["Sync:Cleanup:Enabled"] = "false",
                 ["Sync:RateLimits:DeviceRequestsPerMinute"] = "1000000",
                 ["Sync:RateLimits:AccountRequestsPerMinute"] = "1000000",
