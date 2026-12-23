@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Murmli.Backend.Api.SharedSubscriptions;
 using Murmli.Backend.Billing.Access;
 using Murmli.Backend.Billing.Credits;
 using Murmli.Backend.Sync.Accounts;
@@ -49,6 +50,7 @@ internal sealed partial class AccountStatusService(
             await using var scope = scopeFactory.CreateAsyncScope();
             try
             {
+                await scope.ServiceProvider.GetRequiredService<SharedSubscriptionMembership>().FollowPayerAsync(change.AccountId, cancellationToken);
                 await scope.ServiceProvider.GetRequiredService<SyncAccountLifecycle>().RefreshAccountStatusAsync(change.AccountId, cancellationToken);
                 // A crash before this only repeats the refresh, which then finds nothing to write
                 await scope.ServiceProvider.GetRequiredService<CreditLedger>().CompleteAccessChangeAsync(change, cancellationToken);

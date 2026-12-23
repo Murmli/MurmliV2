@@ -108,8 +108,10 @@ public class SharedSubscriptionRaceTests(PostgresFixture postgres) : IClassFixtu
         Assert.Equal(1, await CountAsync<SharedSubscriptionMember>(api));
     }
 
-    [Fact]
-    public async Task Approval_WhileThePayerLeaves_LeavesNoMemberAndRewritesItsStatus()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Approval_WhileThePayerLeavesOrIsDeleted_LeavesNoMemberAndRewritesItsStatus(bool isDeleted)
     {
         await using var api = await StartAsync(connectionString);
         var payer = await SignInPayerAsync(api);
@@ -117,17 +119,17 @@ public class SharedSubscriptionRaceTests(PostgresFixture postgres) : IClassFixtu
         var join = await person.RequestJoinValidAsync((await payer.InviteToSubscriptionValidAsync()).GetSecret());
 
         Task approval;
-        Task leaving;
+        Task dissolution;
         await using (await Administration.LockSharedSubscriptionMembersTableAsync())
         {
             approval = payer.ApproveJoinAsync(join.JoinId).SucceedAsync();
             await Administration.WaitForLockWaitersAsync(1);
-            leaving = payer.LeaveSubscriptionAsync().SucceedAsync();
+            dissolution = isDeleted ? api.DeleteMeAsync(payer.AuthUserId) : payer.LeaveSubscriptionAsync().SucceedAsync();
             await Administration.WaitForLockWaitersAsync(2);
         }
 
         await approval;
-        await leaving;
+        await dissolution;
 
         Assert.Equal((0, 0), (await CountAsync<SharedSubscription>(api), await CountAsync<SharedSubscriptionMember>(api)));
         Assert.Equal("none", (await person.ReadSharedSubscriptionAsync()).Role);
@@ -155,6 +157,54 @@ public class SharedSubscriptionRaceTests(PostgresFixture postgres) : IClassFixtu
         await removal.SucceedAsync();
         await leaving.FailAsync(HttpStatusCode.Conflict, TestProblemTypes.NotInSharedSubscription);
         Assert.Equal("none", (await member.ReadSharedSubscriptionAsync()).Role);
+    }
+
+    // The dissolution writes the join of the member too, so the deletion must not hold it while it waits
+    [Fact]
+    public async Task DeleteAccount_WhileTheSharedSubscriptionIsDissolved_NeverDeadlocks()
+    {
+        // Without retries a deadlock between the two would fail one of them
+        await using var api = await StartAsync(connectionString, configuration: new() { ["Database:MaxRetryCount"] = "0" });
+        var payer = await SignInPayerAsync(api);
+        var member = await SyncTestDevice.SignInAsync(api);
+        await AddMemberAsync(payer, member);
+
+        Task dissolution;
+        Task<HttpStatusCode> deletion;
+        await using (await Administration.LockSharedSubscriptionRowAsync(payer.AccountId))
+        {
+            dissolution = payer.LeaveSubscriptionAsync().SucceedAsync();
+            await Administration.WaitForLockWaitersAsync(1);
+            deletion = api.DeleteMeAsync(member.AuthUserId);
+            await Administration.WaitForLockWaitersAsync(2);
+        }
+
+        await dissolution;
+        Assert.Equal(HttpStatusCode.NoContent, await deletion);
+        Assert.Equal((0, 0), (await CountAsync<SharedSubscriptionMember>(api), await CountAsync<SharedSubscriptionJoin>(api)));
+    }
+
+    [Fact]
+    public async Task DeleteAccount_WhileItsJoinIsApproved_LeavesNoMember()
+    {
+        await using var api = await StartAsync(connectionString);
+        var payer = await SignInPayerAsync(api);
+        var person = await SyncTestDevice.SignInAsync(api);
+        var join = await person.RequestJoinValidAsync((await payer.InviteToSubscriptionValidAsync()).GetSecret());
+
+        Task approval;
+        Task<HttpStatusCode> deletion;
+        await using (await Administration.LockSharedSubscriptionMembersTableAsync())
+        {
+            approval = payer.ApproveJoinAsync(join.JoinId).SucceedAsync();
+            await Administration.WaitForLockWaitersAsync(1);
+            deletion = api.DeleteMeAsync(person.AuthUserId);
+            await Administration.WaitForLockWaitersAsync(2);
+        }
+
+        await approval;
+        Assert.Equal(HttpStatusCode.NoContent, await deletion);
+        Assert.Equal(1, await CountAsync<SharedSubscriptionMember>(api));
     }
 
     [Theory]

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -557,17 +556,6 @@ public class AccountStatusTests(PostgresFixture postgres) : IClassFixture<Postgr
 
     private static JsonElement GetStatus(SyncResponse response) =>
         response.Scopes.SelectMany(scope => scope.Records).Single(record => record.DataType == SyncTestDevice.AccountStatusDataType).Fields;
-
-    private static async Task WaitUntilAsync(ApiHost api, Func<Task<bool>> condition, TimeSpan? step = null)
-    {
-        var start = Stopwatch.GetTimestamp();
-        while (!await condition())
-        {
-            Assert.True(Stopwatch.GetElapsedTime(start) < TimeSpan.FromSeconds(20), "The condition did not hold in time.");
-            api.TimeProvider.Advance(step ?? TimeSpan.FromSeconds(2));
-            await Task.Delay(TimeSpan.FromMilliseconds(20), TestContext.Current.CancellationToken);
-        }
-    }
 
     private static async Task PrepareAsync(ApiHost api, SyncTestDevice device, string change)
     {

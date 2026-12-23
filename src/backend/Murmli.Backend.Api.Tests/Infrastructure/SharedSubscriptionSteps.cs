@@ -58,6 +58,13 @@ internal static class SharedSubscriptionSteps
         await RevenueCatSteps.RefreshAsync(api, device.AuthUserId);
     }
 
+    // Before the end of the period this is a refund
+    public static async Task EndSubscriptionAsync(ApiHost api, SyncTestDevice device, double endDay = 30)
+    {
+        api.RevenueCat.SetSubscriptions(device.AccountId, RevenueCatSteps.CreateExpiredSubscription(GetSubscriptionId(device), 0, endDay));
+        await RevenueCatSteps.RefreshAsync(api, device.AuthUserId);
+    }
+
     public static async Task RenewSubscriptionAsync(ApiHost api, SyncTestDevice device)
     {
         api.RevenueCat.SetSubscriptions(device.AccountId, RevenueCatSteps.CreateSubscription($"renewed-{device.AccountId}", 2, 40));
@@ -68,8 +75,7 @@ internal static class SharedSubscriptionSteps
     {
         await SubscribeAsync(api, device);
         await CreditSteps.DebitAsync(api, device.AccountId, "debit", 1);
-        api.RevenueCat.SetSubscriptions(device.AccountId, RevenueCatSteps.CreateExpiredSubscription(GetSubscriptionId(device), 0, 30));
-        await RevenueCatSteps.RefreshAsync(api, device.AuthUserId);
+        await EndSubscriptionAsync(api, device);
         Assert.True(await RevenueCatSteps.IsLockedAsync(api, device.AccountId));
     }
 

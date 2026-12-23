@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Murmli.Backend.Api.AuthService;
 using Murmli.Backend.Api.Extensions;
+using Murmli.Backend.Api.SharedSubscriptions;
 using Murmli.Backend.Billing.Credits;
 using Murmli.Backend.Billing.RevenueCat;
 using Murmli.Backend.Billing.Settings;
@@ -18,6 +19,7 @@ internal sealed partial class UserRegistry(
     SyncAccountLifecycle syncAccountLifecycle,
     BillingSettingsReader billingSettingsReader,
     CreditLedger creditLedger,
+    SharedSubscriptionMembership sharedSubscriptionMembership,
     RevenueCatCustomerRemover revenueCatCustomerRemover,
     TimeProvider timeProvider,
     ILogger<UserRegistry> logger
@@ -93,6 +95,8 @@ internal sealed partial class UserRegistry(
         var userId = await context.Users.FindIdAsync(authUserId, cancellationToken);
         if (userId is { } accountId)
         {
+            // First: a step that fails after it must not leave a join open
+            await sharedSubscriptionMembership.EndForDeletionAsync(accountId, cancellationToken);
             await syncAccountLifecycle.DeleteOwnedScopesAsync(accountId, cancellationToken);
             await syncAccountLifecycle.EndMembershipsAsync(accountId, cancellationToken);
             if (!await revenueCatCustomerRemover.TryRemoveAsync(accountId, cancellationToken))

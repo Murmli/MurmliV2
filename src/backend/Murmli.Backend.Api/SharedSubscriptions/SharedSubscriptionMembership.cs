@@ -14,6 +14,7 @@ internal sealed partial class SharedSubscriptionMembership(
     SharedSubscriptionReader reader,
     SharedSubscriptionInvitations invitations,
     SyncOperationRunner operationRunner,
+    SharedSubscriptionUnits units,
     BillingSettingsReader settingsReader,
     CreditLedger creditLedger,
     TimeProvider timeProvider,
@@ -259,6 +260,73 @@ internal sealed partial class SharedSubscriptionMembership(
         return rejection;
     }
 
+    // Every stored answer of RevenueCat marks its account, and only such an answer can end a subscription for good
+    public async Task FollowPayerAsync(Guid accountId, CancellationToken cancellationToken = default)
+    {
+        if (!await context.Set<SharedSubscription>().AnyAsync(shared => shared.PayerAccountId == accountId, cancellationToken))
+        {
+            return;
+        }
+
+        var dissolvedId = await units.ExecuteAsync(
+            async attemptCancellationToken =>
+            {
+                if (await context.LockSharedSubscriptionOfPayerAsync(accountId, attemptCancellationToken) is not { } shared)
+                {
+                    return (Guid?)null;
+                }
+
+                if (await HasEndedSubscriptionAsync(accountId, attemptCancellationToken))
+                {
+                    await DissolveAsync(shared, attemptCancellationToken);
+                    return shared.Id;
+                }
+
+                await creditLedger.MarkAccessChangedAsync(
+                    await ReadMemberAccountIdsAsync(accountId, attemptCancellationToken),
+                    attemptCancellationToken
+                );
+                return null;
+            },
+            // A replay after an ambiguous commit finds nothing left to dissolve
+            _ => Task.FromResult(false),
+            cancellationToken
+        );
+        LogDissolution(dissolvedId, SharedSubscriptionDissolutionReason.SubscriptionEnded);
+    }
+
+    // For an account whose deletion has begun, so nothing new can start for it
+    public async Task EndForDeletionAsync(Guid accountId, CancellationToken cancellationToken = default)
+    {
+        // Not in the unit below: a concurrent dissolution holds its shared subscription and then waits for these rows
+        await units.ExecuteAsync(
+            attemptCancellationToken =>
+                context.Set<SharedSubscriptionJoin>().Where(join => join.AccountId == accountId).ExecuteDeleteAsync(attemptCancellationToken),
+            _ => Task.FromResult(false),
+            cancellationToken
+        );
+        var (_, dissolvedId) = await units.ExecuteAsync(
+            attemptCancellationToken => EndRoleAsync(accountId, attemptCancellationToken),
+            // A replay after an ambiguous commit finds nothing left to end
+            _ => Task.FromResult(false),
+            cancellationToken
+        );
+        LogDissolution(dissolvedId, SharedSubscriptionDissolutionReason.AccountDeleted);
+    }
+
+    // Compares with the time of the last answer: a dissolution is final, so the end of a period alone must not cause it while RevenueCat is unreachable
+    private async Task<bool> HasEndedSubscriptionAsync(Guid payerAccountId, CancellationToken cancellationToken)
+    {
+        var renewalTolerance = await settingsReader.GetAsync(BillingSettings.RenewalTolerance, cancellationToken);
+        return !await context
+            .Set<Subscription>()
+            .AnyAsync(
+                subscription =>
+                    subscription.AccountId == payerAccountId && subscription.ActiveUntil > subscription.FetchedAt - renewalTolerance,
+                cancellationToken
+            );
+    }
+
     // Without the payer
     private IQueryable<SharedSubscriptionMember> MembersOf(Guid payerAccountId) =>
         context
@@ -337,9 +405,12 @@ internal sealed partial class SharedSubscriptionMembership(
         );
     }
 
+    private Task<Guid[]> ReadMemberAccountIdsAsync(Guid payerAccountId, CancellationToken cancellationToken) =>
+        MembersOf(payerAccountId).Select(member => member.AccountId).ToArrayAsync(cancellationToken);
+
     private async Task DissolveAsync(SharedSubscription shared, CancellationToken cancellationToken)
     {
-        var memberAccountIds = await MembersOf(shared.PayerAccountId).Select(member => member.AccountId).ToArrayAsync(cancellationToken);
+        var memberAccountIds = await ReadMemberAccountIdsAsync(shared.PayerAccountId, cancellationToken);
         await TryEndJoinAsync(
             context.Set<SharedSubscriptionJoin>().Where(join => join.SharedSubscriptionId == shared.Id),
             SharedSubscriptionJoinState.Expired,
