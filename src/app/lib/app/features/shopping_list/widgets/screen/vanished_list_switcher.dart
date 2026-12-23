@@ -6,6 +6,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/router/app_router.dart';
+import '../../../../core/sync/sync_core.dart';
 import '../../models/lists/vanished_shopping_list.dart';
 import '../../providers/lists/opened_shopping_list_provider.dart';
 import '../sheets/shopping_list_overlays.dart';
@@ -40,6 +41,9 @@ void useVanishedListSwitcher(
     shownNotice.value = notice;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (context.mounted) {
+        unawaited(
+          ref.read(syncCoreProvider).dismissRemovedScopeNotice(notice.listId),
+        );
         unawaited(openSwitcher());
       }
     });
