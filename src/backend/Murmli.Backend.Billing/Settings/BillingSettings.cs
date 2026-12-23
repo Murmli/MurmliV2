@@ -18,6 +18,8 @@ public static class BillingSettings
 
     public static BillingSetting<TimeSpan> RenewalTolerance { get; } = new("RenewalTolerance", TimeSpan.Zero, TimeSpan.FromDays(7));
 
+    public static BillingSetting<TimeSpan> DepletionTolerance { get; } = new("DepletionTolerance", TimeSpan.Zero, TimeSpan.FromDays(7));
+
     public static BillingSetting<TimeSpan> RevenueCatEventRetention { get; } =
         new("RevenueCatEventRetention", TimeSpan.FromDays(1), TimeSpan.FromDays(365));
 
@@ -29,6 +31,7 @@ public static class BillingSettings
         StartingCredits,
         .. ActionPrices.Values,
         RenewalTolerance,
+        DepletionTolerance,
         RevenueCatEventRetention,
         RevenueCatDeletionRetention,
     ];

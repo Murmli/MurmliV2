@@ -4,7 +4,7 @@ Mengen, Preise, Dauern und Regeln zu Abo und Credits führt [Murmli/BackOffice#2
 
 ## Aufbau
 
-`Murmli.Backend.Billing` ist die Bibliothek des Fachbereichs (ohne ASP.NET Core). `AddApi()` registriert sie mit `AddBilling()`, sie nutzt `Murmli.Backend.Data` und kennt den Sync-Kern nicht. Sie hält die [Einstellungen](#einstellungen), führt den [Kontostand](#kontostand) und übernimmt den [Abo-Stand](#abo-stand) von RevenueCat.
+`Murmli.Backend.Billing` ist die Bibliothek des Fachbereichs (ohne ASP.NET Core). `AddApi()` registriert sie mit `AddBilling()`, sie nutzt `Murmli.Backend.Data` und kennt den Sync-Kern nicht. Sie hält die [Einstellungen](#einstellungen), führt den [Kontostand](#kontostand), übernimmt den [Abo-Stand](#abo-stand) von RevenueCat und gibt [Auskunft](#auskunft) darüber, was ein Konto darf.
 
 ## Einstellungen
 
@@ -15,6 +15,7 @@ Die Werte liegen in der Tabelle `billing.settings`, ein Eintrag je Einstellung: 
 | `StartingCredits` | ganze Zahl von 0 bis 1.000.000 | [Startguthaben](#startguthaben) eines neuen Kontos in Credits |
 | `RefineShoppingListItemPrice` | ganze Zahl von 1 bis 1.000.000 | Preis für das [Bereinigen](ai.md#aufträge) eines rohen Eintrags in Credits; ein geänderter gilt für Aufträge, die danach starten |
 | `RenewalTolerance` | Dauer von 0 bis 7 Tagen | wie lange ein Abo nach seinem Ende aktiv bleibt, solange RevenueCat kein Ende meldet ([Abo-Stand](#stand)) |
+| `DepletionTolerance` | Dauer von 0 bis 7 Tagen | wie lange die [Auskunft](#auskunft) beim bisherigen Grund bleibt, nachdem der Kontostand unter die Schwelle gefallen ist; bei 0 wechselt sie sofort |
 | `RevenueCatEventRetention` | Dauer von 1 bis 365 Tagen | wie lange ein [Ereignis](#ereignisse) von RevenueCat nach seinem Empfang gespeichert bleibt |
 | `RevenueCatDeletionRetention` | Dauer von 1 bis 3650 Tagen | wie lange ein [Löschvermerk für RevenueCat](#löschvermerk-für-revenuecat) nach dem letzten Löschen des Kunden bleibt; die Bedingung für den Wert steht in [Murmli/BackOffice#23](https://github.com/Murmli/BackOffice/issues/23), der Code prüft sie nicht |
 | `SubscriptionQuota.<Produkt-Id>` | ganze Zahl von 1 bis 1.000.000 | Kontingent eines bezahlten Zeitraums in Credits, [je Produkt](#einstellungen-je-produkt) |
@@ -24,7 +25,7 @@ Die Definitionen stehen in `BillingSettings` (`Settings/BillingSettings.cs`): Na
 
 ### Standards
 
-`Billing:Defaults` enthält die Standards aller Einstellungen als ein JSON-Objekt, etwa `{"StartingCredits": 123, "RefineShoppingListItemPrice": 41, "RenewalTolerance": "00:41:00", "RevenueCatEventRetention": "11.00:00:00", "RevenueCatDeletionRetention": "99.00:00:00", "SubscriptionQuota.prodExample": 456, "SubscriptionShareable.prodExample": true}` (erfundene Werte). Ein Wert ist Text, Zahl oder Boolean.
+`Billing:Defaults` enthält die Standards aller Einstellungen als ein JSON-Objekt, etwa `{"StartingCredits": 123, "RefineShoppingListItemPrice": 41, "RenewalTolerance": "00:41:00", "DepletionTolerance": "00:23:00", "RevenueCatEventRetention": "11.00:00:00", "RevenueCatDeletionRetention": "99.00:00:00", "SubscriptionQuota.prodExample": 456, "SubscriptionShareable.prodExample": true}` (erfundene Werte). Ein Wert ist Text, Zahl oder Boolean.
 
 | Umgebung | Woher |
 | --- | --- |
@@ -87,7 +88,7 @@ Den Kontostand eines Kontos in Credits führt nur `CreditLedger` (`Credits/Credi
 
 | Tabelle | Inhalt |
 | --- | --- |
-| `billing.balances` | eine Zeile je Konto: der Sperrpunkt des Kontostands, dazu die Sperre des Kontos nach einer Erstattung (`is_refund_locked`, Regeln in [Murmli/BackOffice#23](https://github.com/Murmli/BackOffice/issues/23)) |
+| `billing.balances` | eine Zeile je Konto: der Sperrpunkt des Kontostands, dazu die Sperre des Kontos nach einer Erstattung (`is_refund_locked`, Regeln in [Murmli/BackOffice#23](https://github.com/Murmli/BackOffice/issues/23)) und der Zeitpunkt, zu dem der Kontostand zuletzt unter die Schwelle der [Auskunft](#auskunft) fiel (`depleted_at`; bleibt stehen, wenn er wieder steigt) |
 | `billing.lots` | Chargen: je Gutschrift Art (`kind`), Menge (`amount`), Rest (`remaining`), Verfallsdatum oder keines (`expires_at`), beim [Kontingent](#kontingent) die Id des Abos bei RevenueCat (`subscription_id`) und der Beginn des bezahlten Zeitraums (`period_starts_at`), beide zusammen nur einmal über alle Konten, und, sobald ihr Verfall festgehalten ist, dessen Zeitpunkt (`expired_at`) |
 | `billing.bookings` | Buchungen: Vorgang (`operation_id`), Art (`kind`), beim Verfall der Anlass (`cause`), bei Abbuchung und Rückbuchung die Art der Aktion (`action_kind`), Änderung des Kontostands mit Vorzeichen (`amount`) und Zeitpunkt (`booked_at`) |
 | `billing.booking_lots` | je Buchung und Charge die Änderung ihres Rests mit Vorzeichen (`amount`) |
@@ -115,6 +116,7 @@ Den Kontostand eines Kontos in Credits führt nur `CreditLedger` (`Credits/Credi
 - Der Callback von `ExecuteAsync` bekommt einen `LockedCreditBalance`, der nur in ihm gilt: das Konto (`AccountId`), den Zeitpunkt aller Buchungen der Einheit (`Now`, genommen unter der Sperre) und vier Methoden. `ExpireStartingCredits` lässt das Startguthaben verfallen, `ExpireRefundedAsync` bucht den Verfall nach einer Erstattung durch den Store und kann dabei das Konto sperren, `LiftRefundLock` hebt diese Sperre auf, `TryGrantQuotaAsync` schreibt das [Kontingent](#kontingent) eines bezahlten Zeitraums gut oder zieht das Verfallsdatum seiner Charge nach. Welche Chargen eine Erstattung trifft und wann das Konto gesperrt ist, regelt [Murmli/BackOffice#23](https://github.com/Murmli/BackOffice/issues/23).
 - Der Callback führt nur Anweisungen auf demselben `MurmliDbContext` aus: kein `SaveChanges`, keine Sperre eines Bereichs, nichts außerhalb der Datenbank. Wiederholt die Execution Strategy die Einheit, läuft er erneut.
 - Ein Konto von vor dem Kontostand hat keine Zeile in `billing.balances`. Sein Kontostand ist 0, `DebitAsync` liefert `NotCovered`, ohne nach Chargen zu suchen, `ExecuteAsync` legt die Zeile an. Gibt es das Konto nicht mehr, meldet `ExecuteAsync` `false` und `DebitAsync` `NotCovered`. `ReverseAsync` meldet `AccountGone`, wenn es die Abbuchung nicht (mehr) gibt.
+- Jede schreibende Einheit bucht und speichert in `ChangeBalanceAsync`: Es hält [fällige Chargen](#verfall) fest, führt die Änderung der Einheit aus und setzt `depleted_at`, wenn der Kontostand dabei unter die Schwelle fällt, bei einem Verfall nach Datum auf dieses Datum.
 - Die Menge einer Abbuchung muss über 0 liegen, sonst wirft `DebitAsync` eine `ArgumentOutOfRangeException` ohne den Wert.
 
 ### Aufträge
@@ -203,7 +205,7 @@ Ob ein Konto ein Abo hat, weiß RevenueCat, das Backend hält davon eine Kopie. 
 | `active_until` | Ende des Abos ohne die Toleranz, `infinity` ohne bekanntes Ende, `NULL`: nicht aktiv |
 | `fetched_at` | Beginn der Anfrage, aus der die Zeile stammt |
 
-- Aktiv: `SubscriptionReader.HasActiveSubscriptionAsync` liefert `true`, wenn `active_until` einer Zeile des Kontos in der Zukunft oder weniger als `RenewalTolerance` zurück liegt. Abos aus der Sandbox der Stores zählen wie echte. Einen produktiven Aufrufer bringt erst [#133](https://github.com/Murmli/MurmliV2/issues/133), dann entfällt dieser Satz.
+- Aktiv ist ein Abo, solange `active_until` in der Zukunft oder weniger als `RenewalTolerance` zurück liegt. Das prüft nur die [Auskunft](#auskunft). Abos aus der Sandbox der Stores zählen wie echte.
 - Reihenfolge der Antworten: Begann die Anfrage vor der, aus der eine gespeicherte Zeile des Kontos stammt, verwirft das Backend die ganze Antwort. Eine langsame ältere überschreibt so nie eine neuere. Liegt die gespeicherte Zeit dabei nach der eigenen Uhr noch in der Zukunft, stammt sie von einer Instanz mit vorgehender Uhr und sagt nichts über die Reihenfolge: Dann endet der Aufruf mit `RevenueCatUnavailableException`, und der Auslöser versucht es später erneut.
 - Toleranz: Rund um eine Verlängerung zeigt RevenueCat mitunter keinen Zugang, ohne ein Ende zu melden. Dann behält das Abo sein bisheriges Ende, und ab ihm läuft `RenewalTolerance`. Ein gemeldetes Ende (`expired`) gilt sofort, ebenso ein fehlender Zugang mitten im Zeitraum.
 - Bestätigte Zahlung: Bezahlt ist ein Zeitraum erst, wenn RevenueCat ihn als `active` zeigt, mit Zugang, ohne ausstehende Zahlung, mit einem Ende in der Zukunft und einem Beginn nicht vor dem zuletzt bezahlten. Der Zahlungsaufschub eines Stores (`in_grace_period`) hält das Abo dagegen nur aktiv und ändert am bezahlten Zeitraum nichts, auch wenn RevenueCat dabei schon den nächsten zeigt. Liegt das gezeigte Ende im Aufschub in der Vergangenheit, gilt das Abo ohne Ende als aktiv, bis eine Antwort etwas anderes sagt.
@@ -273,6 +275,16 @@ Eine Kontolöschung löscht auch den Kunden bei RevenueCat ([authentication.md](
 - Kennungen, die nicht die Form einer Konto-ID haben, etwa die anonymen von RevenueCat (`$RCAnonymousID:…`), lösen nie ein Löschen aus. Gelöscht wird ein Kunde mit einer solchen Kennung nur, wenn die Suche ihn zu einer Konto-ID findet.
 - `RevenueCatDeletionRetention` nach dem Zeitpunkt gilt der Löschvermerk nicht mehr, der nächste Durchgang des [Abgleichs](#abgleich-mit-revenuecat) entfernt ihn.
 - Ein laufendes Abo gehört bei RevenueCat bis zum erneuten Löschen weiter zur gelöschten Konto-ID, so lange lässt es sich unter einem neuen Konto auch nicht wiederherstellen. Dass ein aktives Abo nie das Konto wechselt, ist eine Annahme, die noch in der Sandbox zu prüfen ist; dieser Satz entfällt mit der Prüfung.
+
+## Auskunft
+
+Was ein Konto darf, beantwortet `AccountAccessReader.ReadAsync` (`Access/AccountAccessReader.cs`, [#133](https://github.com/Murmli/MurmliV2/issues/133)): ob es schreiben, teilen und einen Besitz übernehmen darf, dazu die Kennung eines Grunds (`subscription`, `credits` oder `none`) und ob das Konto nach einer Erstattung gesperrt ist. Die Regeln stehen in [Murmli/BackOffice#17](https://github.com/Murmli/BackOffice/issues/17) und [Murmli/BackOffice#23](https://github.com/Murmli/BackOffice/issues/23). Einen Aufrufer hat sie noch nicht, er kommt mit dem Kontostatus im Abgleich; dann entfällt dieser Satz.
+
+- Sie antwortet nur aus eigenen Daten: den beiden Toleranzen aus den [Einstellungen](#einstellungen) und einer Anweisung auf `billing.balances`, `billing.subscriptions` und `billing.lots`. Sie sperrt und bucht nichts, deshalb darf sie auch in einer Transaktion laufen, die einen Bereich des Abgleichs sperrt. Die Methoden von `CreditLedger` dürfen das nicht.
+- Was von der Zeit abhängt, wertet sie bei jeder Frage am `TimeProvider` aus, ohne Zeitplan: Ein Abo gilt bis `RenewalTolerance` nach `active_until` ([Stand](#stand)), eine Charge genau bis `expires_at`, auch wenn ihr Verfall noch nicht gebucht ist.
+- Fällt der Kontostand unter die Schwelle, wechselt die Antwort erst nach `DepletionTolerance`, gleich aus welchem Anlass er gefallen ist. Die Frist beginnt mit `depleted_at`. Ist ein fälliger Verfall noch nicht gebucht, berechnet die Auskunft denselben Zeitpunkt aus den offenen Chargen: das Datum des letzten Verfalls, der den Kontostand unter die Schwelle gebracht hat.
+- Eine Sperre nach einer Erstattung gilt sofort, ohne eine der beiden Toleranzen.
+- Welches Produkt ein Abo hat und ob es für das Produkt [Einstellungen](#einstellungen-je-produkt) gibt, spielt keine Rolle.
 
 ## Entscheidungen
 

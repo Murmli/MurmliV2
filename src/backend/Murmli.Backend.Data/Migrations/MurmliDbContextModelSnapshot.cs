@@ -162,6 +162,14 @@ namespace Murmli.Backend.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("account_id");
 
+                    b.Property<Guid?>("AccessChangeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("access_change_id");
+
+                    b.Property<DateTimeOffset?>("DepletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("depleted_at");
+
                     b.Property<bool>("IsRefundLocked")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -170,6 +178,10 @@ namespace Murmli.Backend.Data.Migrations
 
                     b.HasKey("AccountId")
                         .HasName("pk_balances");
+
+                    b.HasIndex("AccessChangeId")
+                        .HasDatabaseName("ix_balances_access_change_id")
+                        .HasFilter("access_change_id IS NOT NULL");
 
                     b.ToTable("balances", "billing");
                 });

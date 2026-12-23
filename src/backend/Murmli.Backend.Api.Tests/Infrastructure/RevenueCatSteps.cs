@@ -6,8 +6,8 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Murmli.Backend.Billing.Access;
 using Murmli.Backend.Billing.RevenueCat;
-using Murmli.Backend.Billing.Subscriptions;
 using Murmli.Backend.Data.Billing;
 
 namespace Murmli.Backend.Api.Tests.Infrastructure;
@@ -124,7 +124,8 @@ internal static class RevenueCatSteps
     public static async Task<bool> IsActiveAsync(ApiHost api, Guid accountId)
     {
         await using var scope = api.Services.CreateAsyncScope();
-        return await scope.ServiceProvider.GetRequiredService<SubscriptionReader>().HasActiveSubscriptionAsync(accountId, CancellationToken);
+        var access = await scope.ServiceProvider.GetRequiredService<AccountAccessReader>().ReadAsync(accountId, CancellationToken);
+        return access.Reason == AccountAccessReason.Subscription;
     }
 
     public static Task<bool> IsLockedAsync(ApiHost api, Guid accountId) =>
