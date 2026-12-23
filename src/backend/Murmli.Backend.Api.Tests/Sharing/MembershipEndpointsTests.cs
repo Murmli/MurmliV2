@@ -1,6 +1,9 @@
 using System.Net;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Murmli.Backend.Api.Tests.Infrastructure;
+using Murmli.Backend.Data;
 using Murmli.Backend.Data.Sync;
 using Murmli.Backend.Sync.Protocol;
 using OpenTelemetry.Logs;
@@ -358,6 +361,51 @@ public class MembershipEndpointsTests(SyncApiFixture fixture) : IClassFixture<Sy
             Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(fixture.Api, secondBoardId), entry => entry.Id == secondMemberId).State
         );
         Assert.DoesNotContain(await SharedScopeQueries.ReadMemberEntriesAsync(fixture.Api, boardId), entry => entry.AccountId == member.AccountId);
+    }
+
+    [Fact]
+    public async Task Operation_SameIdForOtherMemberScopeOrKind_ReturnsInvalidRequest()
+    {
+        var (owner, boardId) = await SharingSteps.CreateBoardAsync(fixture.Api);
+        var memberId = await SharingSteps.AddMemberAsync(fixture.Api, owner, await SyncTestDevice.SignInAsync(fixture.Api), boardId);
+        var secondMemberId = await SharingSteps.AddMemberAsync(fixture.Api, owner, await SyncTestDevice.SignInAsync(fixture.Api), boardId);
+        var operationId = Guid.NewGuid();
+        await owner.RemoveMemberValidAsync(boardId, memberId, operationId);
+        var version = await ReadVersionAsync(boardId);
+
+        using var otherMember = await owner.RemoveMemberAsync(boardId, secondMemberId, operationId);
+        using var otherScope = await owner.RemoveMemberAsync(Guid.NewGuid(), memberId, operationId);
+        using var otherKind = await owner.OfferOwnershipAsync(boardId, memberId, operationId);
+
+        await SyncTestDevice.AssertProblemAsync(otherMember, HttpStatusCode.BadRequest, TestProblemTypes.InvalidRequest);
+        await SyncTestDevice.AssertProblemAsync(otherScope, HttpStatusCode.BadRequest, TestProblemTypes.InvalidRequest);
+        await SyncTestDevice.AssertProblemAsync(otherKind, HttpStatusCode.BadRequest, TestProblemTypes.InvalidRequest);
+        Assert.Equal(version, await ReadVersionAsync(boardId));
+        Assert.Contains(await SharedScopeQueries.ReadMemberEntriesAsync(fixture.Api, boardId), entry => entry.Id == secondMemberId);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Remove_CommitAnswerLost_AppliesOnce(bool commitReachesDatabase)
+    {
+        var commits = new LostCommitAnswer { ReachesDatabase = commitReachesDatabase };
+        await using var api = await ApiHost.StartAsync(
+            fixture.CreateDatabaseConnectionString(),
+            new Dictionary<string, string?> { ["Database:MaxRetryDelay"] = "00:00:00.010" },
+            testDataTypes: true,
+            configureServices: services => services.ConfigureDbContext<MurmliDbContext>(options => options.AddInterceptors(commits))
+        );
+        var (owner, boardId) = await SharingSteps.CreateBoardAsync(api);
+        var memberId = await SharingSteps.AddMemberAsync(api, owner, await SyncTestDevice.SignInAsync(api), boardId);
+        var version = (await SharedScopeQueries.ReadScopeAsync(api, boardId))?.Version;
+        commits.CommitsUntilLoss = 1;
+
+        await owner.RemoveMemberValidAsync(boardId, memberId);
+
+        Assert.Equal(0, commits.CommitsUntilLoss);
+        Assert.Equal(version + 1, (await SharedScopeQueries.ReadScopeAsync(api, boardId))?.Version);
+        Assert.DoesNotContain(await SharedScopeQueries.ReadMemberEntriesAsync(api, boardId), entry => entry.Id == memberId);
     }
 
     [Theory]
