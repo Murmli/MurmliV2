@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Murmli.Backend.Billing.Credits;
+using Murmli.Backend.Billing.Extensions;
 using Murmli.Backend.Billing.Settings;
 using Murmli.Backend.Data;
 using Murmli.Backend.Data.Billing;
@@ -26,32 +27,30 @@ public sealed class AccountAccessReader
     {
         var renewalTolerance = await settingsReader.GetAsync(BillingSettings.RenewalTolerance, cancellationToken);
         var depletionTolerance = await settingsReader.GetAsync(BillingSettings.DepletionTolerance, cancellationToken);
+        var payers = context.GetCreditPayers().Where(payer => payer.AccountId == accountId).Select(payer => (Guid?)payer.PayerAccountId);
         var account = await context
             .Set<CreditBalance>()
             .Where(balance => balance.AccountId == accountId)
             .Select(balance => new
             {
                 balance.IsRefundLocked,
-                balance.DepletedAt,
+                DepletedAt = context
+                    .Set<CreditBalance>()
+                    .Where(paying => paying.AccountId == (payers.SingleOrDefault() ?? accountId))
+                    .Select(paying => paying.DepletedAt)
+                    .SingleOrDefault(),
                 ActiveUntil = context
                     .Set<Subscription>()
                     .Where(subscription => subscription.AccountId == accountId)
                     .Max(subscription => subscription.ActiveUntil),
                 // An OR over both accounts would read the subscriptions of all accounts
                 SharedActiveUntil = context
-                    .Set<SharedSubscriptionMember>()
-                    .Where(member => member.AccountId == accountId)
-                    .Join(context.Set<SharedSubscription>(), member => member.SharedSubscriptionId, shared => shared.Id, (_, shared) => shared)
-                    .Join(
-                        context.Set<Subscription>(),
-                        shared => shared.PayerAccountId,
-                        subscription => subscription.AccountId,
-                        (_, subscription) => subscription.ActiveUntil
-                    )
-                    .Max(),
+                    .Set<Subscription>()
+                    .Where(subscription => subscription.AccountId == payers.SingleOrDefault())
+                    .Max(subscription => subscription.ActiveUntil),
                 OpenLots = context
                     .Set<CreditLot>()
-                    .Where(lot => lot.AccountId == accountId && lot.ExpiredAt == null && lot.Remaining != 0)
+                    .Where(lot => lot.AccountId == (payers.SingleOrDefault() ?? accountId) && lot.ExpiredAt == null && lot.Remaining != 0)
                     .ToList(),
             })
             .AsNoTracking()

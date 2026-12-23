@@ -1,8 +1,11 @@
 using System.Net;
+using Microsoft.Extensions.DependencyInjection;
 using Murmli.Backend.Api.Tests.Infrastructure;
+using Murmli.Backend.Billing.Access;
 using Murmli.Backend.Billing.Credits;
 using Murmli.Backend.Data.Billing;
 using Murmli.Backend.Data.Extensions;
+using static Murmli.Backend.Api.Tests.Infrastructure.AccountStatusSteps;
 using static Murmli.Backend.Api.Tests.Infrastructure.SharedSubscriptionSteps;
 
 namespace Murmli.Backend.Api.Tests.SharedSubscriptions;
@@ -14,6 +17,8 @@ public class SharedSubscriptionCreditTests(PostgresFixture postgres) : IClassFix
     private const int Quota = 100;
 
     private const int StartingCredits = 7;
+
+    private static readonly DateTimeOffset PeriodEnd = RevenueCatSteps.Start.AddDays(30);
 
     private static readonly TimeSpan ClaimDuration = TimeSpan.FromMinutes(2);
 
@@ -406,6 +411,56 @@ public class SharedSubscriptionCreditTests(PostgresFixture postgres) : IClassFix
         Assert.Equal(isLocked ? 0 : otherCredits, await CreditSteps.GetBalanceAsync(api, payer.AccountId));
     }
 
+    [Fact]
+    public async Task Booking_OnTheBalanceOfThePayer_RewritesOnlyTheStatusOfMembersWhoseAnswerChanges()
+    {
+        await using var api = await StartAsync(new() { ["AccountStatus:BackgroundEnabled"] = "true" });
+        var (payer, members) = await SignInSharedAsync(api, 2);
+        await SubscribeAsync(api, members[0], endDay: 60);
+        await CreditSteps.GrantAsync(api, members[1].AccountId, "own", Quota);
+        api.TimeProvider.SetUtcNow(PeriodEnd + RevenueCatSteps.RenewalTolerance);
+        await CreditSteps.GrantAsync(api, payer.AccountId, "rest", Price);
+        await HandleChangesAsync(api);
+        Assert.Equal("subscription", (await ReadStoredReasonAsync(api, members[0].AccountId)).Reason);
+        Assert.Equal("credits", (await ReadStoredReasonAsync(api, members[1].AccountId)).Reason);
+        await using var recorder = await LiveNotificationRecorder.StartAsync(connectionString);
+
+        await CreditSteps.DebitAsync(api, payer.AccountId, "rest", Price);
+        await HandleChangesAsync(api);
+
+        Assert.Equal("subscription", (await ReadStoredReasonAsync(api, members[0].AccountId)).Reason);
+        Assert.Equal("none", (await ReadStoredReasonAsync(api, members[1].AccountId)).Reason);
+        var nudgedAccountIds = (await recorder.ReadCommittedAsync(notification => notification.OriginDeviceId is null))
+            .SelectMany(notification => notification.AccountIds)
+            .ToList();
+        Assert.Contains(members[1].AccountId, nudgedAccountIds);
+        Assert.DoesNotContain(members[0].AccountId, nudgedAccountIds);
+    }
+
+    [Fact]
+    public async Task Access_SubscriptionOfThePayerEndedByTimeOnly_FollowsTheDepletionOfThePayer()
+    {
+        await using var api = await StartAsync(depletionTolerance: RevenueCatSteps.RenewalTolerance + TimeSpan.FromMinutes(1));
+        var (payer, members) = await SignInSharedAsync(api, 1);
+        api.TimeProvider.SetUtcNow(PeriodEnd + RevenueCatSteps.RenewalTolerance);
+        await CreditSteps.GetBalanceAsync(api, payer.AccountId);
+
+        var before = await ReadAccessReasonAsync(api, members[0]);
+        api.TimeProvider.Advance(TimeSpan.FromMinutes(1));
+
+        Assert.Equal((AccountAccessReason.Credits, AccountAccessReason.None), (before, await ReadAccessReasonAsync(api, members[0])));
+    }
+
+    private static async Task<string> ReadAccessReasonAsync(ApiHost api, SyncTestDevice device)
+    {
+        await using var scope = api.Services.CreateAsyncScope();
+        return (
+            await scope
+                .ServiceProvider.GetRequiredService<AccountAccessReader>()
+                .ReadAsync(device.AccountId, TestContext.Current.CancellationToken)
+        ).Reason;
+    }
+
     private static async Task<(SyncTestDevice Payer, SyncTestDevice[] Members)> SignInSharedAsync(ApiHost api, int memberCount)
     {
         var payer = await SignInPayerAsync(api);
@@ -437,7 +492,7 @@ public class SharedSubscriptionCreditTests(PostgresFixture postgres) : IClassFix
         await ItemRefinementSteps.DeleteItemAsync(api, device, listId, itemId);
     }
 
-    private Task<ApiHost> StartAsync(Dictionary<string, string?>? configuration = null) =>
+    private Task<ApiHost> StartAsync(Dictionary<string, string?>? configuration = null, TimeSpan depletionTolerance = default) =>
         SharedSubscriptionSteps.StartAsync(
             connectionString,
             $$"""
@@ -445,6 +500,7 @@ public class SharedSubscriptionCreditTests(PostgresFixture postgres) : IClassFix
               "StartingCredits": {{StartingCredits}},
               "RefineShoppingListItemPrice": {{Price}},
               "SubscriptionQuota.{{ProductId}}": {{Quota}},
+              "DepletionTolerance": "{{depletionTolerance}}",
               "SharedSubscriptionMaximumPersons": 5
             }
             """,
