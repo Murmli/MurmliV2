@@ -1,0 +1,77 @@
+import 'dart:math';
+
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
+
+import '../../helpers/authentication.dart';
+
+/// Answers the requests of the app to `auth`, with tokens the environment
+/// accepts.
+class FakeAuth implements HttpClientAdapter {
+  FakeAuth({required Uri origin, required this._issueToken})
+    : _origin = origin.origin;
+
+  final String _origin;
+  final Future<String> Function(String subject) _issueToken;
+  final _subjectsBySession = <String, String>{};
+  final _random = Random.secure();
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    if (options.uri.origin != _origin) {
+      throw StateError('Refused request to a foreign address: ${options.uri}');
+    }
+    return switch (options.uri.path) {
+      emailSignInPath => _signIn(options.data),
+      tokenPath => await _token(_sessionOf(options)),
+      signOutPath => _signOut(_sessionOf(options)),
+      _ => ResponseBody.fromString('', 404),
+    };
+  }
+
+  @override
+  void close({bool force = false}) {}
+
+  ResponseBody _signIn(Object? data) {
+    if (data case {'email': final String email}) {
+      final session = 'simulation-session-${_randomHex()}';
+      _subjectsBySession[session] = email.split('@').first;
+      return jsonResponse(
+        {'redirect': false},
+        headers: {
+          'set-auth-token': [session],
+        },
+      );
+    }
+    return ResponseBody.fromString('', 400);
+  }
+
+  Future<ResponseBody> _token(String? session) async {
+    final subject = _subjectsBySession[session];
+    if (subject == null) {
+      return ResponseBody.fromString('', 401);
+    }
+    return jsonResponse({'token': await _issueToken(subject)});
+  }
+
+  ResponseBody _signOut(String? session) {
+    _subjectsBySession.remove(session);
+    return jsonResponse({'success': true});
+  }
+
+  String? _sessionOf(RequestOptions options) =>
+      switch (options.headers['Authorization']) {
+        final String header when header.startsWith('Bearer ') =>
+          header.substring('Bearer '.length),
+        _ => null,
+      };
+
+  String _randomHex() => [
+    for (var index = 0; index < 16; index++)
+      _random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+  ].join();
+}
