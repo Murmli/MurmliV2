@@ -253,7 +253,7 @@ public sealed partial class SyncMembership
         );
     }
 
-    // Under the lock of the scope, for operations of its owner that change nothing synced
+    // Under the lock of the scope, for operations with which its owner shares it without changing anything synced
     public Task<string?> RunOwnerOperationAsync(
         Guid accountId,
         Guid operationId,
@@ -265,7 +265,7 @@ public sealed partial class SyncMembership
         RunLoggedOperationAsync(
             new SyncOperation(accountId, operationId, kind, scopeId, scopeId),
             async attemptCancellationToken =>
-                await ReadOwnerRejectionAsync(
+                await ReadSharingRejectionAsync(
                     accountId,
                     await context.LockScopeAsync(scopeId, attemptCancellationToken),
                     attemptCancellationToken
@@ -931,14 +931,9 @@ public sealed partial class SyncMembership
         context.PrepareSyncUnitAttempt();
         await context.SetLockTimeoutAsync(lockTimeout, cancellationToken);
         var scope = await context.LockScopeAsync(scopeId, cancellationToken);
-        if (await ReadOwnerRejectionAsync(accountId, scope, cancellationToken) is { } rejection)
+        if (await ReadSharingRejectionAsync(accountId, scope, cancellationToken) is { } rejection)
         {
             return new SyncInvitationCreation(rejection, Guid.Empty, default);
-        }
-
-        if (!(await accessSource.ReadAsync(accountId, cancellationToken)).MayShare)
-        {
-            return new SyncInvitationCreation(SyncMembershipRejection.AccountMayNotShare, Guid.Empty, default);
         }
 
         var validInvitationCount = await context
@@ -988,6 +983,10 @@ public sealed partial class SyncMembership
             .ExecuteUpdateAsync(setters => setters.SetProperty(invitation => invitation.EndedAt, now), cancellationToken);
         return null;
     }
+
+    private async Task<string?> ReadSharingRejectionAsync(Guid accountId, SyncScope? scope, CancellationToken cancellationToken) =>
+        await ReadOwnerRejectionAsync(accountId, scope, cancellationToken)
+        ?? ((await accessSource.ReadAsync(accountId, cancellationToken)).MayShare ? null : SyncMembershipRejection.AccountMayNotShare);
 
     private async Task<string?> ReadOwnerRejectionAsync(Guid accountId, SyncScope? scope, CancellationToken cancellationToken)
     {

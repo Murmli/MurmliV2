@@ -3,7 +3,6 @@ using Murmli.Backend.Billing.Settings;
 using Murmli.Backend.Data;
 using Murmli.Backend.Data.Billing;
 using Murmli.Backend.Data.Sync;
-using Murmli.Backend.Sync.Accounts;
 using Murmli.Backend.Sync.Membership;
 using Murmli.Backend.Sync.Operations;
 
@@ -14,7 +13,6 @@ internal sealed class SharedSubscriptionOffers(
     SharedSubscriptionReader reader,
     SyncMembership syncMembership,
     SyncOperationRunner operationRunner,
-    ISyncAccountAccessSource accessSource,
     BillingSettingsReader settingsReader,
     TimeProvider timeProvider
 )
@@ -87,11 +85,6 @@ internal sealed class SharedSubscriptionOffers(
 
     private async Task<string?> ReplaceOffersAsync(Guid accountId, Guid scopeId, DateTimeOffset expiresAt, CancellationToken cancellationToken)
     {
-        if (!(await accessSource.ReadAsync(accountId, cancellationToken)).MayShare)
-        {
-            return SyncMembershipRejection.AccountMayNotShare;
-        }
-
         if (
             await reader.FindOfAccountAsync(accountId, cancellationToken) is not { } found
             || await context.LockSharedSubscriptionAsync(found.Id, cancellationToken) is null
