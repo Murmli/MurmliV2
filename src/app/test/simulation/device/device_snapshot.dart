@@ -1,39 +1,60 @@
 import 'dart:convert';
 
 import 'package:app/app/core/database/app_database.dart';
+import 'package:drift/drift.dart';
 
 /// Table, primary key, row.
 typedef DeviceSnapshot = Map<String, Map<String, Map<String, Object?>>>;
 
-// sync_states, shopping_list_item_recipes and account_settings_reconciliations
-// are left out, they belong to the device and never reach another one.
-Future<DeviceSnapshot> readDeviceSnapshot(AppDatabase database) async => {
-  'shoppingLists': {
-    for (final row in await database.select(database.shoppingLists).get())
-      row.id: row.toJson(),
-  },
-  'shoppingListItems': {
-    for (final row in await database.select(database.shoppingListItems).get())
-      row.id: row.toJson(),
-  },
-  'shoppingCategoryOrders': {
-    for (final row
-        in await database.select(database.shoppingCategoryOrders).get())
-      row.scopeId: row.toJson(),
-  },
-  'accountSettings': {
-    for (final row in await database.select(database.accountSettings).get())
-      row.scopeId: row.toJson(),
-  },
-  'syncScopes': {
-    for (final row in await database.select(database.syncScopes).get())
-      row.scopeId: row.toJson(),
-  },
-  'syncMembers': {
-    for (final row in await database.select(database.syncMembers).get())
-      '${row.scopeId}/${row.memberId}': row.toJson(),
-  },
+// Left out: the flow expects sync_commands and sync_notices to be empty, the
+// other three belong to the device and never reach another one.
+Set<TableInfo<Table, Object?>> _leftOutTables(AppDatabase database) => {
+  database.syncCommands,
+  database.syncNotices,
+  database.syncStates,
+  database.shoppingListItemRecipes,
+  database.accountSettingsReconciliations,
 };
+
+Future<DeviceSnapshot> readDeviceSnapshot(AppDatabase database) async {
+  final snapshot = {
+    database.shoppingLists.actualTableName: {
+      for (final row in await database.select(database.shoppingLists).get())
+        row.id: row.toJson(),
+    },
+    database.shoppingListItems.actualTableName: {
+      for (final row in await database.select(database.shoppingListItems).get())
+        row.id: row.toJson(),
+    },
+    database.shoppingCategoryOrders.actualTableName: {
+      for (final row
+          in await database.select(database.shoppingCategoryOrders).get())
+        row.scopeId: row.toJson(),
+    },
+    database.accountSettings.actualTableName: {
+      for (final row in await database.select(database.accountSettings).get())
+        row.scopeId: row.toJson(),
+    },
+    database.syncScopes.actualTableName: {
+      for (final row in await database.select(database.syncScopes).get())
+        row.scopeId: row.toJson(),
+    },
+    database.syncMembers.actualTableName: {
+      for (final row in await database.select(database.syncMembers).get())
+        '${row.scopeId}/${row.memberId}': row.toJson(),
+    },
+  };
+  final unknown = {
+    for (final table in database.allTables)
+      if (!_leftOutTables(database).contains(table) &&
+          !snapshot.containsKey(table.actualTableName))
+        table.actualTableName,
+  };
+  if (unknown.isNotEmpty) {
+    throw StateError('The snapshot neither reads nor leaves out $unknown.');
+  }
+  return snapshot;
+}
 
 List<String> describeDifferences({
   required String firstName,

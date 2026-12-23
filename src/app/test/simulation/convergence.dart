@@ -128,6 +128,20 @@ Future<void> _synchronize(List<SimulatedDevice> devices) async {
   for (final device in devices) {
     await device.completeRound();
     await device.settle();
+    await _expectNoNotices(device);
+  }
+}
+
+/// A notice tells of a change that was lost, which leaves equal states behind.
+Future<void> _expectNoNotices(SimulatedDevice device) async {
+  final notices = await device.database
+      .select(device.database.syncNotices)
+      .get();
+  if (notices.isNotEmpty) {
+    fail(
+      '${device.name}: sync notices '
+      '${notices.map((notice) => notice.toJson()).join(', ')}',
+    );
   }
 }
 

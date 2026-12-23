@@ -140,10 +140,12 @@ class SimulatedDevice {
       final commandCount =
           (await database.select(database.syncCommands).get()).length;
       if (pass >= _minSettlePasses && commandCount == previousCommandCount) {
+        guard.throwIfViolated();
         return;
       }
       previousCommandCount = commandCount;
     }
+    guard.throwIfViolated();
     fail('$name: the queue of commands does not come to rest');
   });
 
