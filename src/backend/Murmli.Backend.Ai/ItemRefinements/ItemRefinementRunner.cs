@@ -254,7 +254,9 @@ public sealed partial class ItemRefinementRunner
                     }
             )
             .Where(entry =>
-                entry.PayerId == null || (coveredAccountIds.Contains(entry.PayerId.Value) && !skippedPayerIds.Contains(entry.PayerId.Value))
+                entry.PayerId == null
+                // Contains would sum the lots of all accounts in every search
+                || (coveredAccountIds.Any(accountId => accountId == entry.PayerId) && !skippedPayerIds.Contains(entry.PayerId.Value))
             )
             .OrderBy(entry => entry.Item.FreeTextArrivedAt)
             .Select(entry => new RawEntry(entry.Item, entry.CreatorId, entry.PayerId))
