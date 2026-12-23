@@ -148,7 +148,15 @@ class SimulatedDevice {
   });
 
   Future<void> close() async {
+    _printHistoryOnFailure();
     incarnation.dispose();
     await database.close();
   }
+
+  void _printHistoryOnFailure() => printOnFailure(
+    [
+      for (final entry in talker.history)
+        '$name: ${entry.generateTextMessage().replaceAll('\n', ' ')}',
+    ].join('\n'),
+  );
 }

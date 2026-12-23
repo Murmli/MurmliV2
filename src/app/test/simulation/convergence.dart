@@ -63,10 +63,6 @@ Future<void> converge(SimulationEnvironment environment) async {
   await first.addItem(listId: listId, text: '2 liter milch');
   await _synchronize([first, second, first]);
 
-  // Two states that both lack the list and the item would compare as equal.
-  for (final device in [first, second]) {
-    await _expectCreatedList(device, listId);
-  }
   final differences = describeDifferences(
     firstName: 'a',
     first: await readDeviceSnapshot(first.database),
@@ -75,6 +71,10 @@ Future<void> converge(SimulationEnvironment environment) async {
   );
   if (differences.isNotEmpty) {
     fail(['Devices a and b differ:', ...differences].join('\n'));
+  }
+  // Two states that both lack the list and the item would compare as equal.
+  for (final device in [first, second]) {
+    await _expectCreatedList(device, listId);
   }
 
   final accountId = second.account!.id;

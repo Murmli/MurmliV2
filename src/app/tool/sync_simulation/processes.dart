@@ -6,16 +6,16 @@ const _commandLimit = Duration(seconds: 15);
 const _outputLimit = Duration(seconds: 10);
 const _testHostName = 'Murmli.Backend.Api.Tests.exe';
 
-/// A started process whose output is collected in [log] from the start.
+/// A started process whose output is passed to `onLine` from the start.
 class ChildProcess {
-  ChildProcess._(this._process, StringSink log) {
+  ChildProcess._(this._process, void Function(String line) onLine) {
     _outputClosed = [
       for (final output in [_process.stdout, _process.stderr])
         output
             .transform(const Utf8Decoder(allowMalformed: true))
             .transform(const LineSplitter())
             .forEach((line) {
-              log.writeln(line);
+              onLine(line);
               _lines.add(line);
             }),
     ].wait.then((_) {});
@@ -24,7 +24,7 @@ class ChildProcess {
   static Future<ChildProcess> start(
     String executable,
     List<String> arguments, {
-    required StringSink log,
+    required void Function(String line) onLine,
     String? workingDirectory,
     Map<String, String>? environment,
   }) async {
@@ -36,7 +36,7 @@ class ChildProcess {
     );
     // A closed input keeps a batch prompt from waiting for an answer.
     unawaited(process.stdin.close());
-    return ChildProcess._(process, log);
+    return ChildProcess._(process, onLine);
   }
 
   final Process _process;

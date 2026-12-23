@@ -2,12 +2,14 @@ import 'dart:async';
 import 'dart:io';
 
 import 'sync_simulation/environment.dart';
+import 'sync_simulation/output.dart';
 import 'sync_simulation/processes.dart';
 
 const environmentStartDeadline = Duration(minutes: 5);
 const _stopDeadline = Duration(seconds: 90);
 const _backendDirectory = '../backend';
 const _testProject = 'Murmli.Backend.Api.Tests';
+const _logDirectory = 'build/sync_simulation';
 
 Future<void> main() async {
   final passed = await _run();
@@ -25,65 +27,111 @@ Future<bool> _run() async {
     );
     return false;
   }
-  final log = StringBuffer();
-  var passed = false;
+  final runId = '${_timestamp()}-$pid';
+  final environmentLog = _openLog('$runId-environment.log');
+  final simulationLog = _openLog('$runId-simulation.log');
+  final logs = [environmentLog, simulationLog];
   try {
-    passed = await _runInNewEnvironment(log);
+    return await _runInNewEnvironment(environmentLog, simulationLog);
   } on Object catch (error, stackTrace) {
-    log.writeln('$error\n$stackTrace');
+    environmentLog.add('$error\n$stackTrace');
+    _reportFailure('$error', logs);
+    return false;
+  } finally {
+    for (final log in logs) {
+      log.close();
+    }
   }
-  if (!passed) {
-    stderr.write(log);
-  }
-  return passed;
 }
 
-Future<bool> _runInNewEnvironment(StringSink log) async {
-  stdout.writeln('Environment: starting');
+String _timestamp() {
+  final now = DateTime.now();
+  String digits(int value) => '$value'.padLeft(2, '0');
+  return '${now.year}${digits(now.month)}${digits(now.day)}-'
+      '${digits(now.hour)}${digits(now.minute)}${digits(now.second)}';
+}
+
+RunLog _openLog(String fileName) => RunLog(
+  Directory.current.uri.resolve('$_logDirectory/$fileName').toFilePath(),
+);
+
+void _reportFailure(String text, List<RunLog> logs) {
+  stderr.writeln(maskTokens(text));
+  for (final log in logs) {
+    stderr.writeln('Log: ${log.path}');
+  }
+}
+
+Future<bool> _runInNewEnvironment(
+  RunLog environmentLog,
+  RunLog simulationLog,
+) async {
+  final starting = ProgressLine('Environment: starting');
   final startTime = Stopwatch()..start();
-  await _build(log);
-  final containersBefore = await _containerIds();
-  final dotnetTest = await ChildProcess.start(
-    'dotnet',
-    [
-      'test',
-      '--no-build',
-      '--project',
-      _testProject,
-      '--explicit',
-      'only',
-      '--filter-method',
-      '*ServeEnvironment_UntilCancelled_KeepsRunning',
-    ],
-    workingDirectory: _backendDirectory,
-    log: log,
-  );
+  ChildProcess? dotnetTest;
+  var containersBefore = <String>{};
   var passed = false;
-  var stopped = false;
+  var stopped = true;
   try {
-    final urls = await waitForUrls(
-      dotnetTest.lines,
-      exitCode: dotnetTest.exitCode,
-      deadline: environmentStartDeadline - startTime.elapsed,
-    );
-    if (await findTestHost(dotnetTest.processId) == null) {
-      throw const EnvironmentStartException('The test host was not found.');
+    final SimulationUrls urls;
+    try {
+      await _build(environmentLog);
+      containersBefore = await _containerIds();
+      dotnetTest = await ChildProcess.start(
+        'dotnet',
+        [
+          'test',
+          '--no-build',
+          '--project',
+          _testProject,
+          '--explicit',
+          'only',
+          '--filter-method',
+          '*ServeEnvironment_UntilCancelled_KeepsRunning',
+        ],
+        workingDirectory: _backendDirectory,
+        onLine: environmentLog.add,
+      );
+      urls = await waitForUrls(
+        dotnetTest.lines,
+        exitCode: dotnetTest.exitCode,
+        deadline: environmentStartDeadline - startTime.elapsed,
+      );
+      if (await findTestHost(dotnetTest.processId) == null) {
+        throw const EnvironmentStartException('The test host was not found.');
+      }
+    } on Object catch (error, stackTrace) {
+      starting.end();
+      stdout.writeln('Environment: failed to start');
+      _reportFailure(['$error', ...environmentLog.tail].join('\n'), [
+        environmentLog,
+      ]);
+      environmentLog.add('$error\n$stackTrace');
+      return false;
     }
+    starting.end();
     stdout.writeln('Environment: ready');
-    passed = await _runSimulation(urls, log);
+    passed = await _runSimulation(
+      urls,
+      environmentLog: environmentLog,
+      simulationLog: simulationLog,
+    );
   } finally {
-    stopped = await _stop(dotnetTest, containersBefore, log);
+    starting.end();
+    if (dotnetTest != null) {
+      stopped = await _stop(dotnetTest, containersBefore, environmentLog);
+    }
   }
   return passed && stopped;
 }
 
-Future<void> _build(StringSink log) async {
+Future<void> _build(RunLog log) async {
   final build = await ChildProcess.start(
     'dotnet',
     // Build servers would outlive the command.
     ['build', _testProject, '--disable-build-servers'],
     workingDirectory: _backendDirectory,
-    log: log,
+    onLine: log.add,
   );
   final code = await build.exitCode.timeout(
     environmentStartDeadline,
@@ -102,29 +150,54 @@ Future<void> _build(StringSink log) async {
   }
 }
 
-Future<bool> _runSimulation(SimulationUrls urls, StringSink log) async {
-  stdout.writeln('Simulation: running');
+Future<bool> _runSimulation(
+  SimulationUrls urls, {
+  required RunLog environmentLog,
+  required RunLog simulationLog,
+}) async {
+  final running = ProgressLine('Simulation: running');
+  final events = <TestEvent>[];
   final flutterDirectory = File(Platform.resolvedExecutable)
       .parent
       .parent
       .parent
       .parent
       .uri;
-  final simulation = await ChildProcess.start(
-    flutterDirectory
-        .resolve(Platform.isWindows ? 'flutter.bat' : 'flutter')
-        .toFilePath(),
-    ['test', '--no-pub', 'test/simulation/convergence_simulation.dart'],
-    environment: {
-      apiUrlsVariable: urls.apiUrls.join(','),
-      controlUrlVariable: '${urls.controlUrl}',
-    },
-    log: log,
-  );
-  final passed = await simulation.exitCode == 0;
-  await simulation.drain();
-  stdout.writeln(passed ? 'Simulation: passed' : 'Simulation: failed');
-  return passed;
+  final int code;
+  try {
+    final simulation = await ChildProcess.start(
+      flutterDirectory
+          .resolve(Platform.isWindows ? 'flutter.bat' : 'flutter')
+          .toFilePath(),
+      [
+        'test',
+        '--no-pub',
+        '--reporter',
+        'json',
+        'test/simulation/convergence_simulation.dart',
+      ],
+      environment: {
+        apiUrlsVariable: urls.apiUrls.join(','),
+        controlUrlVariable: '${urls.controlUrl}',
+      },
+      onLine: (line) {
+        final event = TestEvent.parse(line);
+        events.add(event);
+        simulationLog.add(event.text);
+      },
+    );
+    code = await simulation.exitCode;
+    await simulation.drain();
+  } finally {
+    running.end();
+  }
+  if (code == 0) {
+    stdout.writeln('Simulation: passed');
+    return true;
+  }
+  stdout.writeln('Simulation: failed');
+  _reportFailure(failureText(events: events), [environmentLog, simulationLog]);
+  return false;
 }
 
 /// Ends only [dotnetTest]: its test host then disposes the containers itself,
@@ -132,7 +205,7 @@ Future<bool> _runSimulation(SimulationUrls urls, StringSink log) async {
 Future<bool> _stop(
   ChildProcess dotnetTest,
   Set<String> containersBefore,
-  StringSink log,
+  RunLog log,
 ) async {
   int? testHost;
   var containers = <String>{};
@@ -143,7 +216,7 @@ Future<bool> _stop(
       testHost = found;
       return found == null;
     } on Object catch (error) {
-      log.writeln(error);
+      log.add('$error');
       return false;
     }
   }
@@ -156,7 +229,7 @@ Future<bool> _stop(
       ])).difference(containersBefore);
       return containers.isEmpty;
     } on Object catch (error) {
-      log.writeln(error);
+      log.add('$error');
       return false;
     }
   }
@@ -185,6 +258,7 @@ Future<bool> _stop(
   if (containers.isNotEmpty) {
     stderr.writeln('Containers left: ${containers.join(' ')}');
   }
+  stderr.writeln('Log: ${log.path}');
   return false;
 }
 
