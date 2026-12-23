@@ -4,6 +4,12 @@ import 'dart:io';
 const apiUrlsVariable = 'SYNC_SIMULATION_API_URLS';
 const controlUrlVariable = 'SYNC_SIMULATION_CONTROL_URL';
 
+/// Covers the build and the start of the environment.
+const environmentStartDeadline = Duration(minutes: 5);
+const environmentStartDeadlinePassed = EnvironmentStartException(
+  'No environment after 5 minutes',
+);
+
 typedef SimulationUrls = ({List<Uri> apiUrls, Uri controlUrl});
 
 bool isLoopback(String host) =>
@@ -79,14 +85,7 @@ Future<SimulationUrls> waitForUrls(
     }
   }
 
-  final timer = Timer(
-    deadline,
-    () => fail(
-      const EnvironmentStartException(
-        'The environment did not start before the deadline.',
-      ),
-    ),
-  );
+  final timer = Timer(deadline, () => fail(environmentStartDeadlinePassed));
   String? apiUrls;
   String? controlUrl;
   lines.listen((line) {

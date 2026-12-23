@@ -4,9 +4,9 @@ import 'dart:io';
 import 'sync_simulation/environment.dart';
 import 'sync_simulation/output.dart';
 import 'sync_simulation/processes.dart';
+import 'sync_simulation/run_state.dart';
+import 'sync_simulation/simulation_run.dart';
 
-const environmentStartDeadline = Duration(minutes: 5);
-const _stopDeadline = Duration(seconds: 90);
 const _backendDirectory = '../backend';
 const _testProject = 'Murmli.Backend.Api.Tests';
 const _logDirectory = 'build/sync_simulation';
@@ -39,18 +39,37 @@ Future<bool> _run(List<String> arguments) async {
     return false;
   }
   final runId = '${_timestamp()}-$pid';
-  RunLog openLog(String name) => _openLog('$runId-$name.log');
-  final simulationLog = openLog('simulation');
-  if (attached case final urls?) {
-    return _withLogs([
-      simulationLog,
-    ], () => _runInRunningEnvironment(urls, simulationLog));
-  }
-  final environmentLog = openLog('environment');
-  return _withLogs([
-    environmentLog,
-    simulationLog,
-  ], () => _runInNewEnvironment(environmentLog, simulationLog));
+  final simulationLog = _openLog('$runId-simulation.log');
+  final environmentLog = attached == null
+      ? _openLog('$runId-environment.log')
+      : null;
+  final logs = [?environmentLog, simulationLog];
+  return _withLogs(logs, () async {
+    final run = await SimulationRun.begin(
+      RunStateFile(_logPath('$runId.json')),
+      log: logs.first.add,
+    );
+    var passed = false;
+    var stopped = false;
+    try {
+      passed = environmentLog == null
+          ? await _runInRunningEnvironment(run, attached!, simulationLog)
+          : await _runInNewEnvironment(run, environmentLog, simulationLog);
+    } finally {
+      stopped = await run.stop();
+      if (!stopped) {
+        for (final log in logs) {
+          stderr.writeln('Log: ${log.path}');
+        }
+      }
+      if (environmentLog == null) {
+        stdout.writeln('Environment: left running');
+      } else if (stopped) {
+        stdout.writeln('Environment: stopped');
+      }
+    }
+    return passed && stopped;
+  });
 }
 
 Future<bool> _withLogs(List<RunLog> logs, Future<bool> Function() run) async {
@@ -74,9 +93,10 @@ String _timestamp() {
       '${digits(now.hour)}${digits(now.minute)}${digits(now.second)}';
 }
 
-RunLog _openLog(String fileName) => RunLog(
-  Directory.current.uri.resolve('$_logDirectory/$fileName').toFilePath(),
-);
+String _logPath(String fileName) =>
+    Directory.current.uri.resolve('$_logDirectory/$fileName').toFilePath();
+
+RunLog _openLog(String fileName) => RunLog(_logPath(fileName));
 
 void _reportFailure(String text, List<RunLog> logs) {
   stderr.writeln(maskTokens(text));
@@ -86,83 +106,72 @@ void _reportFailure(String text, List<RunLog> logs) {
 }
 
 Future<bool> _runInRunningEnvironment(
+  SimulationRun run,
   SimulationUrls urls,
   RunLog simulationLog,
-) async {
+) {
   stdout.writeln('Environment: using the running one at ${urls.controlUrl}');
-  try {
-    return await _runSimulation(urls, simulationLog: simulationLog);
-  } finally {
-    stdout.writeln('Environment: left running');
-  }
+  return _runSimulation(run, urls, simulationLog: simulationLog);
 }
 
 Future<bool> _runInNewEnvironment(
+  SimulationRun run,
   RunLog environmentLog,
   RunLog simulationLog,
 ) async {
   final starting = ProgressLine('Environment: starting');
   final startTime = Stopwatch()..start();
-  ChildProcess? dotnetTest;
-  var containersBefore = <String>{};
-  var passed = false;
-  var stopped = true;
+  final SimulationUrls urls;
   try {
-    final SimulationUrls urls;
-    try {
-      await _build(environmentLog);
-      containersBefore = await _containerIds();
-      dotnetTest = await ChildProcess.start(
-        'dotnet',
-        [
-          'test',
-          '--no-build',
-          '--project',
-          _testProject,
-          '--explicit',
-          'only',
-          '--filter-method',
-          '*ServeEnvironment_UntilCancelled_KeepsRunning',
-        ],
-        workingDirectory: _backendDirectory,
-        onLine: environmentLog.add,
-      );
-      urls = await waitForUrls(
-        dotnetTest.lines,
-        exitCode: dotnetTest.exitCode,
-        deadline: environmentStartDeadline - startTime.elapsed,
-      );
-      final environment = await readProcessIdentities([dotnetTest.processId]);
-      if (await findTestHost(environment.single) == null) {
-        throw const EnvironmentStartException('The test host was not found.');
-      }
-    } on Object catch (error, stackTrace) {
-      starting.end();
-      stdout.writeln('Environment: failed to start');
-      _reportFailure(['$error', ...environmentLog.tail].join('\n'), [
-        environmentLog,
-      ]);
-      environmentLog.add('$error\n$stackTrace');
-      return false;
-    }
-    starting.end();
-    stdout.writeln('Environment: ready');
-    passed = await _runSimulation(
-      urls,
-      environmentLog: environmentLog,
-      simulationLog: simulationLog,
+    await _build(run, environmentLog);
+    final lines = StreamController<String>();
+    final dotnetTest = await run.start(
+      ProcessRole.environment,
+      'dotnet',
+      [
+        'test',
+        '--no-build',
+        '--project',
+        _testProject,
+        '--explicit',
+        'only',
+        '--filter-method',
+        '*ServeEnvironment_UntilCancelled_KeepsRunning',
+      ],
+      workingDirectory: _backendDirectory,
+      onLine: (line) {
+        environmentLog.add(line);
+        lines.add(line);
+      },
     );
-  } finally {
+    urls = await waitForUrls(
+      lines.stream,
+      exitCode: dotnetTest.exitCode,
+      deadline: environmentStartDeadline - startTime.elapsed,
+    );
+    await run.requireEnvironmentIdentified();
+  } on Object catch (error, stackTrace) {
     starting.end();
-    if (dotnetTest != null) {
-      stopped = await _stop(dotnetTest, containersBefore, environmentLog);
-    }
+    stdout.writeln('Environment: failed to start');
+    _reportFailure(['$error', ...environmentLog.tail].join('\n'), [
+      environmentLog,
+    ]);
+    environmentLog.add('$error\n$stackTrace');
+    return false;
   }
-  return passed && stopped;
+  starting.end();
+  stdout.writeln('Environment: ready');
+  return _runSimulation(
+    run,
+    urls,
+    environmentLog: environmentLog,
+    simulationLog: simulationLog,
+  );
 }
 
-Future<void> _build(RunLog log) async {
-  final build = await ChildProcess.start(
+Future<void> _build(SimulationRun run, RunLog log) async {
+  final build = await run.start(
+    ProcessRole.build,
     'dotnet',
     // Build servers would outlive the command.
     ['build', _testProject, '--disable-build-servers'],
@@ -171,12 +180,7 @@ Future<void> _build(RunLog log) async {
   );
   final code = await build.exitCode.timeout(
     environmentStartDeadline,
-    onTimeout: () {
-      build.kill();
-      throw const EnvironmentStartException(
-        'The environment was not built before the deadline.',
-      );
-    },
+    onTimeout: () => throw environmentStartDeadlinePassed,
   );
   await build.drain();
   if (code != 0) {
@@ -187,6 +191,7 @@ Future<void> _build(RunLog log) async {
 }
 
 Future<bool> _runSimulation(
+  SimulationRun run,
   SimulationUrls urls, {
   required RunLog simulationLog,
   RunLog? environmentLog,
@@ -201,7 +206,8 @@ Future<bool> _runSimulation(
       .uri;
   final int code;
   try {
-    final simulation = await ChildProcess.start(
+    final simulation = await run.start(
+      ProcessRole.flutter,
       flutterDirectory
           .resolve(Platform.isWindows ? 'flutter.bat' : 'flutter')
           .toFilePath(),
@@ -212,6 +218,7 @@ Future<bool> _runSimulation(
         'json',
         'test/simulation/convergence_simulation.dart',
       ],
+      workingDirectory: Directory.current.path,
       environment: {
         apiUrlsVariable: urls.apiUrls.join(','),
         controlUrlVariable: '${urls.controlUrl}',
@@ -235,75 +242,3 @@ Future<bool> _runSimulation(
   _reportFailure(failureText(events: events), [?environmentLog, simulationLog]);
   return false;
 }
-
-/// Ends only [dotnetTest]: its test host then disposes the containers itself,
-/// which it cannot do when the whole process tree is killed.
-Future<bool> _stop(
-  ChildProcess dotnetTest,
-  Set<String> containersBefore,
-  RunLog log,
-) async {
-  int? testHost;
-  var containers = <String>{};
-  final environment = (await readProcessIdentities([dotnetTest.processId]))
-      .single;
-
-  Future<bool> isTestHostGone() async {
-    try {
-      final found = await findTestHost(environment);
-      testHost = found?.pid;
-      return found == null;
-    } on Object catch (error) {
-      log.add('$error');
-      return false;
-    }
-  }
-
-  Future<bool> areContainersGone() async {
-    try {
-      containers = (await _containerIds([
-        '--filter',
-        'label=org.testcontainers.session-id',
-      ])).difference(containersBefore);
-      return containers.isEmpty;
-    } on Object catch (error) {
-      log.add('$error');
-      return false;
-    }
-  }
-
-  await isTestHostGone();
-  dotnetTest.kill();
-  await isTestHostGone();
-  await dotnetTest.drain();
-
-  final stopTime = Stopwatch()..start();
-  var cleanChecks = 0;
-  while (cleanChecks < 2 && stopTime.elapsed < _stopDeadline) {
-    final testHostGone = await isTestHostGone();
-    final containersGone = await areContainersGone();
-    cleanChecks = testHostGone && containersGone ? cleanChecks + 1 : 0;
-    await Future<void>.delayed(const Duration(seconds: 1));
-  }
-  if (cleanChecks == 2) {
-    stdout.writeln('Environment: stopped');
-    return true;
-  }
-  stderr.writeln('The environment could not be confirmed as stopped.');
-  if (testHost case final processId?) {
-    stderr.writeln('Test host process left: $processId');
-  }
-  if (containers.isNotEmpty) {
-    stderr.writeln('Containers left: ${containers.join(' ')}');
-  }
-  stderr.writeln('Log: ${log.path}');
-  return false;
-}
-
-Future<Set<String>> _containerIds([List<String> filter = const []]) async => {
-  ...(await readOutput('docker', [
-    'ps',
-    '-aq',
-    ...filter,
-  ])).split('\n').map((line) => line.trim()).where((line) => line.isNotEmpty),
-};

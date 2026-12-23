@@ -20,7 +20,6 @@ class ChildProcess {
             .transform(const LineSplitter())
             .forEach((line) {
               onLine(line);
-              _lines.add(line);
             }),
     ].wait.then((_) {});
   }
@@ -44,20 +43,19 @@ class ChildProcess {
   }
 
   final Process _process;
-  final _lines = StreamController<String>.broadcast();
   late final Future<void> _outputClosed;
 
   int get processId => _process.pid;
 
   Future<int> get exitCode => _process.exitCode;
 
-  Stream<String> get lines => _lines.stream;
-
   void kill() => _process.kill();
 
-  /// Gives up after a while, because a surviving child of the process keeps
-  /// the pipes open.
-  Future<void> drain() => _outputClosed.timeout(_outputLimit, onTimeout: () {});
+  /// False when the output did not close in time, because a surviving child of
+  /// the process keeps the pipes open.
+  Future<bool> drain() => _outputClosed
+      .then((_) => true)
+      .timeout(_outputLimit, onTimeout: () => false);
 }
 
 /// The standard output of a short command. Throws a [ProcessException] when

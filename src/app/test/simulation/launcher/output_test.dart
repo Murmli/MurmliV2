@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
@@ -69,6 +70,37 @@ void main() {
     });
   });
 
+  group('ProgressLine', () {
+    String written({required bool hasTerminal, required bool transient}) {
+      final output = _RecordingStdout(hasTerminal: hasTerminal);
+      IOOverrides.runZoned(
+        () => ProgressLine('Environment: stopping', transient: transient).end(),
+        stdout: () => output,
+      );
+      return output.text.toString();
+    }
+
+    test('without a terminal a lasting line is printed once', () {
+      expect(
+        written(hasTerminal: false, transient: false),
+        'Environment: stopping\n',
+      );
+    });
+
+    test('without a terminal a transient line prints nothing', () {
+      expect(written(hasTerminal: false, transient: true), isEmpty);
+    });
+
+    test('in a terminal a transient line is blanked again', () {
+      const line = 'Environment: stopping';
+
+      expect(
+        written(hasTerminal: true, transient: true),
+        '$line\r${' ' * line.length}\r',
+      );
+    });
+  });
+
   group('failureText', () {
     test('all error texts follow each other in order, masked', () {
       final events = [
@@ -93,4 +125,22 @@ void main() {
       ]);
     });
   });
+}
+
+class _RecordingStdout implements Stdout {
+  _RecordingStdout({required this.hasTerminal});
+
+  @override
+  final bool hasTerminal;
+
+  final text = StringBuffer();
+
+  @override
+  void write(Object? object) => text.write(object);
+
+  @override
+  void writeln([Object? object = '']) => text.write('$object\n');
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

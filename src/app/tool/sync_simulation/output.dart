@@ -101,11 +101,14 @@ class RunLog {
 }
 
 /// The line of a section that takes a while. A terminal shows the elapsed
-/// seconds behind it until [end] is called.
+/// seconds behind it until [end] is called. A [transient] line exists only in a
+/// terminal and is gone after [end], so that the result can take its place.
 class ProgressLine {
-  ProgressLine(this._text) {
+  ProgressLine(this._text, {this.transient = false}) : _width = _text.length {
     if (!stdout.hasTerminal) {
-      stdout.writeln(_text);
+      if (!transient) {
+        stdout.writeln(_text);
+      }
       return;
     }
     stdout.write(_text);
@@ -118,14 +121,17 @@ class ProgressLine {
   }
 
   final String _text;
+  final bool transient;
   Timer? _timer;
-  var _width = 0;
+  int _width;
 
   void end() {
     if (_timer case final timer?) {
       timer.cancel();
       _timer = null;
-      stdout.write('\r${_text.padRight(_width)}\n');
+      stdout.write(
+        transient ? '\r${' ' * _width}\r' : '\r${_text.padRight(_width)}\n',
+      );
     }
   }
 }

@@ -137,7 +137,7 @@ void main() {
           exitCode: running,
           deadline: const Duration(milliseconds: 5),
         ),
-        throwsStartExceptionNaming('deadline'),
+        throwsStartExceptionNaming('No environment after 5 minutes'),
       );
     });
   });
