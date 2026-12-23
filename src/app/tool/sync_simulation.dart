@@ -132,7 +132,8 @@ Future<bool> _runInNewEnvironment(
         exitCode: dotnetTest.exitCode,
         deadline: environmentStartDeadline - startTime.elapsed,
       );
-      if (await findTestHost(dotnetTest.processId) == null) {
+      final environment = await readProcessIdentities([dotnetTest.processId]);
+      if (await findTestHost(environment.single) == null) {
         throw const EnvironmentStartException('The test host was not found.');
       }
     } on Object catch (error, stackTrace) {
@@ -244,11 +245,13 @@ Future<bool> _stop(
 ) async {
   int? testHost;
   var containers = <String>{};
+  final environment = (await readProcessIdentities([dotnetTest.processId]))
+      .single;
 
   Future<bool> isTestHostGone() async {
     try {
-      final found = await findTestHost(dotnetTest.processId);
-      testHost = found;
+      final found = await findTestHost(environment);
+      testHost = found?.pid;
       return found == null;
     } on Object catch (error) {
       log.add('$error');
