@@ -21,6 +21,11 @@ internal static class SharingProblems
             SyncMembershipRejection.InvitationNotFound => Problem(StatusCodes.Status404NotFound, ProblemTypes.InvitationNotFound),
             SyncMembershipRejection.InvitationExpired => Problem(StatusCodes.Status410Gone, ProblemTypes.InvitationExpired),
             SyncMembershipRejection.InvitationLimitReached => Problem(StatusCodes.Status409Conflict, ProblemTypes.InvitationLimitReached),
+            SyncMembershipRejection.AccountMayNotShare => Problem(StatusCodes.Status403Forbidden, ProblemTypes.AccountMayNotShare),
+            SyncMembershipRejection.AccountMayNotTakeOverOwnership => Problem(
+                StatusCodes.Status403Forbidden,
+                ProblemTypes.AccountMayNotTakeOverOwnership
+            ),
             SyncMembershipRejection.AccountGone => Problem(StatusCodes.Status410Gone, ProblemTypes.AccountGone),
             SyncMembershipRejection.OperationConflict => Problem(StatusCodes.Status400BadRequest, ProblemTypes.InvalidRequest),
             _ => throw new UnreachableException(),

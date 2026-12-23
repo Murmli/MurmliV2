@@ -319,6 +319,7 @@ public sealed class SyncLoadEnvironment : IAsyncLifetime
         // The handler sends each request to the current address of the API container, whose host port changes with every start
         httpClient = new HttpClient(new SyncLoadApiAddressHandler(() => ApiAddress)) { BaseAddress = PlaceholderAddress, Timeout = TimeSpan.FromMinutes(5) };
         await StartApiAsync(shutdownReconnectWindowSeconds: null);
+        await AddSubscriptionToNewAccountsAsync();
         SyncLoadReport.Write(
             "environment",
             "settings",
@@ -329,6 +330,25 @@ public sealed class SyncLoadEnvironment : IAsyncLifetime
             ("settleSeconds", settings.Settle.TotalSeconds),
             ("windowLimitSeconds", settings.Window.TotalSeconds)
         );
+    }
+
+    // The API of the run cannot reach RevenueCat, so nothing else gives its accounts one
+    private async Task AddSubscriptionToNewAccountsAsync()
+    {
+        await using var connection = await OpenDatabaseConnectionAsync();
+        await using var command = new NpgsqlCommand(
+            """
+            CREATE FUNCTION public.add_subscription() RETURNS trigger LANGUAGE plpgsql AS $$
+            BEGIN
+                INSERT INTO billing.subscriptions (account_id, id, environment, gives_access, period_starts_at, active_until, fetched_at)
+                VALUES (NEW.account_id, 'load', 'sandbox', true, now(), 'infinity', now());
+                RETURN NULL;
+            END $$;
+            CREATE TRIGGER add_subscription AFTER INSERT ON billing.balances FOR EACH ROW EXECUTE FUNCTION public.add_subscription()
+            """,
+            connection
+        );
+        await command.ExecuteNonQueryAsync(TestContext.Current.CancellationToken);
     }
 
     private async Task StartApiAsync(int? shutdownReconnectWindowSeconds)

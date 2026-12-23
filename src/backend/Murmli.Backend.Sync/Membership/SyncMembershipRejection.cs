@@ -24,6 +24,10 @@ public static class SyncMembershipRejection
 
     public const string InvitationLimitReached = "invitationLimitReached";
 
+    public const string AccountMayNotShare = "accountMayNotShare";
+
+    public const string AccountMayNotTakeOverOwnership = "accountMayNotTakeOverOwnership";
+
     public const string AccountGone = "accountGone";
 
     public const string OperationConflict = "operationConflict";

@@ -1,5 +1,7 @@
+using System.Text.Json;
 using Murmli.Backend.Api.Tests.Infrastructure;
 using Murmli.Backend.Billing.Credits;
+using Murmli.Backend.Sync.Protocol;
 using static Murmli.Backend.Api.Tests.Infrastructure.AccountStatusSteps;
 
 namespace Murmli.Backend.Api.Tests.Accounts;
@@ -44,21 +46,66 @@ public class AccountStatusTests(PostgresFixture postgres) : IClassFixture<Postgr
     }
 
     [Fact]
-    public async Task Sync_ChangeCommittedWhileTheRewriteWaits_WritesTheNewestAnswer()
+    public async Task Sync_ChangeCommittedWhileTheRewriteWaits_WritesTheNewestAnswerAndUsesItForTheCommands()
     {
         await using var api = await StartAsync(depletionTolerance: "00:00:00");
         var device = await SyncTestDevice.SignInAsync(api);
         await CreditSteps.DebitAsync(api, device.AccountId, "debit", StartingCredits);
         var administration = new DatabaseAdministration(connectionString);
         await using var held = await administration.LockScopeRowAsync(device.PersonalScopeId);
-        var sync = device.SyncAsync(DataTypes, []);
+        // The newest answer equals the stored status, so only a full state delivers it
+        device.Token = null;
+        var sync = device.SyncAsync(
+            [.. DataTypes, "testNote"],
+            [device.CreateNote(Guid.NewGuid(), api.TimeProvider.GetUtcNow(), "note")]
+        );
         await administration.WaitForLockWaitersAsync(1);
 
         await CreditSteps.GrantAsync(api, device.AccountId, "grant", 30);
         await held.CommitAsync();
-        await sync;
 
+        AssertResultFollowsTheStatus(await sync);
         Assert.Equal("credits", (await ReadStoredReasonAsync(api, device.AccountId)).Reason);
+    }
+
+    [Theory]
+    [InlineData("subscription")]
+    [InlineData("credits")]
+    public async Task Sync_AnswerChangedByTimeOnly_RewritesStatusBeforeTheCommands(string reasonBefore)
+    {
+        await using var api = await StartAsync(depletionTolerance: "00:00:00");
+        var device = await SyncTestDevice.SignInAsync(api);
+        await CreditSteps.ExpireStartingCreditsAsync(api, device.AccountId);
+        TimeSpan lastingFor;
+        if (reasonBefore == "subscription")
+        {
+            api.RevenueCat.SetSubscriptions(device.AccountId, RevenueCatSteps.CreateSubscription("sub1", 0, 30));
+            await RevenueCatSteps.RefreshAsync(api, device.AuthUserId);
+            lastingFor = TimeSpan.FromDays(30) + RevenueCatSteps.RenewalTolerance;
+        }
+        else
+        {
+            await CreditSteps.GrantAsync(api, device.AccountId, "grant", 30, RevenueCatSteps.Start.AddDays(10));
+            lastingFor = TimeSpan.FromDays(10);
+        }
+
+        api.TimeProvider.SetUtcNow(RevenueCatSteps.Start + lastingFor - TimeSpan.FromMilliseconds(1));
+        device.Token = null;
+        var last = await device.SyncAsync(
+            [.. DataTypes, "testNote"],
+            [device.CreateNote(Guid.NewGuid(), api.TimeProvider.GetUtcNow(), "last")]
+        );
+        api.TimeProvider.Advance(TimeSpan.FromMilliseconds(1));
+
+        var response = await device.SyncAsync(
+            [.. DataTypes, "testNote"],
+            [device.CreateNote(Guid.NewGuid(), api.TimeProvider.GetUtcNow(), "too late")]
+        );
+
+        Assert.Equal((reasonBefore, "none"), (GetReason(last), GetReason(response)));
+        Assert.NotEqual(GetMayWrite(last), GetMayWrite(response));
+        Assert.All([last, response], AssertResultFollowsTheStatus);
+        Assert.Empty((await device.SyncAsync(DataTypes, [])).Scopes);
     }
 
     [Theory]
@@ -175,6 +222,16 @@ public class AccountStatusTests(PostgresFixture postgres) : IClassFixture<Postgr
 
         Assert.Equal("none", await SyncReasonAsync(device));
     }
+
+    private static void AssertResultFollowsTheStatus(SyncResponse response) =>
+        Assert.Equal(GetMayWrite(response) ? null : "accountMayNotWrite", Assert.Single(response.Results).Reason);
+
+    private static bool GetMayWrite(SyncResponse response) => GetStatus(response).GetProperty("mayWrite").GetBoolean();
+
+    private static string? GetReason(SyncResponse response) => GetStatus(response).GetProperty("reason").GetString();
+
+    private static JsonElement GetStatus(SyncResponse response) =>
+        response.Scopes.SelectMany(scope => scope.Records).Single(record => record.DataType == SyncTestDevice.AccountStatusDataType).Fields;
 
     private Task<ApiHost> StartAsync(
         string? depletionTolerance = null,

@@ -118,7 +118,7 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
         var withdrawOwnershipOffer = ownershipOffer.GetProperty("delete");
         AssertDescribedOperation(withdrawOwnershipOffer, ["204", "400", "403", "404", "410", "429", "503"]);
         var acceptOwnershipOffer = paths.GetProperty("/v1/scopes/{scopeId}/ownership-offer/accept").GetProperty("post");
-        AssertDescribedOperation(acceptOwnershipOffer, ["204", "400", "404", "409", "410", "429", "503"]);
+        AssertDescribedOperation(acceptOwnershipOffer, ["204", "400", "403", "404", "409", "410", "429", "503"]);
         var declineOwnershipOffer = paths.GetProperty("/v1/scopes/{scopeId}/ownership-offer/decline").GetProperty("post");
         AssertDescribedOperation(declineOwnershipOffer, ["204", "400", "404", "410", "429", "503"]);
         foreach (

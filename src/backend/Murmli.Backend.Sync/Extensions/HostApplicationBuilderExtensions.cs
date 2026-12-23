@@ -76,6 +76,7 @@ public static class HostApplicationBuilderExtensions
             provider.GetRequiredService<MurmliDbContext>(),
             provider.GetRequiredService<SyncDataTypeRegistry>(),
             provider.GetRequiredService<SyncAccountLifecycle>(),
+            provider.GetRequiredService<ISyncAccountAccessSource>(),
             provider.GetRequiredService<TimeProvider>(),
             provider.GetRequiredService<IOptions<SyncOptions>>(),
             provider.GetRequiredService<ILogger<SyncMembership>>()

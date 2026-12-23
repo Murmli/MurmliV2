@@ -197,6 +197,7 @@ public static class WebApplicationExtensions
             .MapPost("/scopes/{scopeId}/ownership-offer/accept", SharingEndpoints.AcceptOwnershipOfferAsync)
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status410Gone)
