@@ -7,21 +7,8 @@ using Murmli.Backend.Data.Billing;
 
 namespace Murmli.Backend.Billing.Access;
 
-public sealed class AccountAccessReader
+public sealed class AccountAccessReader(MurmliDbContext context, BillingSettingsReader settingsReader, TimeProvider timeProvider)
 {
-    private readonly MurmliDbContext context;
-
-    private readonly BillingSettingsReader settingsReader;
-
-    private readonly TimeProvider timeProvider;
-
-    internal AccountAccessReader(MurmliDbContext context, BillingSettingsReader settingsReader, TimeProvider timeProvider)
-    {
-        this.context = context;
-        this.settingsReader = settingsReader;
-        this.timeProvider = timeProvider;
-    }
-
     // Counts what has expired by now without booking it, so it neither locks nor writes
     public async Task<AccountAccess> ReadAsync(Guid accountId, CancellationToken cancellationToken = default)
     {
