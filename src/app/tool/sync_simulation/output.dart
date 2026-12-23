@@ -14,7 +14,12 @@ String maskTokens(String text) => text.replaceAll(_token, '<token>');
 
 /// One line of the JSON reporter of `flutter test`, or a line of plain text.
 class TestEvent {
-  const TestEvent._(this.text, {this.error});
+  const TestEvent._(
+    this.text, {
+    this.error,
+    this.isPassedTest = false,
+    this.isSuccessfulEnd = false,
+  });
 
   factory TestEvent.parse(String line) {
     Object? json;
@@ -36,11 +41,20 @@ class TestEvent {
       {'type': 'testStart', 'test': {'name': final String name}} => TestEvent._(
         'Test: $name',
       ),
-      {'type': 'testDone', 'result': final String result} => TestEvent._(
-        'Result: $result',
-      ),
+      {
+        'type': 'testDone',
+        'result': final String result,
+        'hidden': final bool hidden,
+        'skipped': final bool skipped,
+      } =>
+        TestEvent._(
+          skipped ? 'Result: skipped' : 'Result: $result',
+          // Loading a test file counts as a hidden test.
+          isPassedTest: result == 'success' && !hidden && !skipped,
+        ),
       {'type': 'done', 'success': final bool success} => TestEvent._(
         'Done: success=$success',
+        isSuccessfulEnd: success,
       ),
       _ => TestEvent._(line),
     };
@@ -48,7 +62,15 @@ class TestEvent {
 
   final String text;
   final String? error;
+  final bool isPassedTest;
+  final bool isSuccessfulEnd;
 }
+
+/// Whether a test ran and passed. The exit code 0 of `flutter test` also covers
+/// a run that skipped every test.
+bool provesPass(List<TestEvent> events) =>
+    events.any((event) => event.isPassedTest) &&
+    events.any((event) => event.isSuccessfulEnd);
 
 /// The errors of a run, or the end of its output when it reported none.
 String failureText({required List<TestEvent> events}) {
@@ -67,6 +89,7 @@ String failureText({required List<TestEvent> events}) {
 }
 
 /// The only writer of child output to a file, so no token reaches the disk.
+/// It never throws: after a failed write only the [tail] is kept.
 class RunLog {
   RunLog(this.path)
     : _file = (File(
@@ -77,6 +100,7 @@ class RunLog {
   final RandomAccessFile _file;
   final _tail = ListQueue<String>();
   var _closed = false;
+  var _incomplete = false;
 
   List<String> get tail => [..._tail];
 
@@ -86,7 +110,9 @@ class RunLog {
       return;
     }
     for (final part in const LineSplitter().convert('${maskTokens(line)}\n')) {
-      _file.writeStringSync('$part\n');
+      if (!_incomplete) {
+        _writing(() => _file.writeStringSync('$part\n'));
+      }
       _tail.add(part);
       if (_tail.length > _tailLength) {
         _tail.removeFirst();
@@ -96,7 +122,18 @@ class RunLog {
 
   void close() {
     _closed = true;
-    _file.closeSync();
+    _writing(_file.closeSync);
+  }
+
+  void _writing(void Function() action) {
+    try {
+      action();
+    } on FileSystemException catch (error) {
+      if (!_incomplete) {
+        _incomplete = true;
+        stderr.writeln('The log $path is incomplete: ${error.message}');
+      }
+    }
   }
 }
 

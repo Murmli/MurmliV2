@@ -70,6 +70,62 @@ void main() {
     });
   });
 
+  group('provesPass', () {
+    // Lines of `flutter test --reporter json`.
+    const loading =
+        '{"testID":1,"result":"success","skipped":false,"hidden":true,'
+        '"type":"testDone","time":2312}';
+    const passed =
+        '{"testID":3,"result":"success","skipped":false,"hidden":false,'
+        '"type":"testDone","time":2323}';
+    const skipped =
+        '{"testID":3,"result":"success","skipped":true,"hidden":false,'
+        '"type":"testDone","time":1175}';
+    const succeeded = '{"success":true,"type":"done","time":2344}';
+    const failed = '{"success":false,"type":"done","time":2344}';
+
+    bool proves(List<String> lines) =>
+        provesPass([for (final line in lines) TestEvent.parse(line)]);
+
+    test('a passed test and a successful end prove it', () {
+      expect(proves([loading, passed, succeeded]), isTrue);
+    });
+
+    for (final (description, lines) in [
+      ('a run that only loaded its file', [loading, succeeded]),
+      ('a run that skipped its test', [loading, skipped, succeeded]),
+      ('a passed test without an end', [loading, passed]),
+      ('a passed test with a failed end', [loading, passed, failed]),
+    ]) {
+      test('$description proves nothing', () {
+        expect(proves(lines), isFalse);
+      });
+    }
+  });
+
+  group('RunLog', () {
+    test('after a failed write it keeps the tail and reports it once', () {
+      final errors = _RecordingStdout(hasTerminal: false);
+      final file = _FullDiskFile();
+      IOOverrides.runZoned(
+        () {
+          RunLog('full/run.log')
+            ..add('first')
+            ..add('second $sessionToken')
+            ..close();
+        },
+        createFile: (_) => file,
+        stderr: () => errors,
+      );
+
+      expect(file.writeAttempts, 1);
+      expect(
+        errors.text.toString(),
+        'The log full/run.log is incomplete: No space left\n',
+      );
+    });
+  });
+
   group('ProgressLine', () {
     String written({required bool hasTerminal, required bool transient}) {
       final output = _RecordingStdout(hasTerminal: hasTerminal);
@@ -125,6 +181,28 @@ void main() {
       ]);
     });
   });
+}
+
+class _FullDiskFile implements File, RandomAccessFile {
+  var writeAttempts = 0;
+
+  @override
+  Directory get parent => Directory.systemTemp;
+
+  @override
+  RandomAccessFile openSync({FileMode mode = FileMode.read}) => this;
+
+  @override
+  void writeStringSync(String string, {Encoding encoding = utf8}) {
+    writeAttempts++;
+    throw const FileSystemException('No space left');
+  }
+
+  @override
+  void closeSync() {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _RecordingStdout implements Stdout {

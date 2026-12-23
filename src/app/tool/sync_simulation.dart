@@ -12,27 +12,41 @@ const _backendDirectory = '../backend';
 const _testProject = 'Murmli.Backend.Api.Tests';
 const _logDirectory = 'build/sync_simulation';
 const _interruptedExitCode = 130;
+// The test itself gives up after 5 minutes, but it starts only once `flutter
+// test` got its lock and compiled, which have no limit.
+const _simulationLimit = Duration(minutes: 10);
+// The flush of a closed output never completes.
+const _flushLimit = Duration(seconds: 5);
 
-/// Completes with the first Ctrl+C.
-final _interrupt = Completer<void>();
+/// Completes with the first Ctrl+C or uncaught error, which both end the run.
+final _abort = Completer<void>();
+var _interrupted = false;
+var _hasUncaughtError = false;
+RunLog? _errorLog;
 
-Future<void> main(List<String> arguments) async {
-  final console = InterruptConsole.open();
+void main(List<String> arguments) {
+  // An uncaught error would end the program without stopping the run.
+  runZonedGuarded(() => unawaited(_runToExit(arguments)), _onUncaughtError);
+}
+
+Future<void> _runToExit(List<String> arguments) async {
+  InterruptConsole? console;
   var passed = false;
   try {
+    console = InterruptConsole.open();
     console.interrupts.listen(_onInterrupt);
     passed = await _run(arguments);
   } on Object catch (error, stackTrace) {
-    stderr.writeln(maskTokens('$error\n$stackTrace'));
+    _onUncaughtError(error, stackTrace);
   } finally {
-    await console.restore();
+    await console?.restore().catchError(_onUncaughtError);
   }
-  await stdout.flush();
-  await stderr.flush();
+  await _flush(stdout);
+  await _flush(stderr);
   exit(
-    _interrupt.isCompleted
+    _interrupted
         ? _interruptedExitCode
-        : passed
+        : passed && !_hasUncaughtError
         ? 0
         : 1,
   );
@@ -40,12 +54,43 @@ Future<void> main(List<String> arguments) async {
 
 void _onInterrupt(void _) {
   ProgressLine.endShown();
-  if (_interrupt.isCompleted) {
+  if (_abort.isCompleted) {
     stdout.writeln('Still stopping, please wait');
     return;
   }
   stdout.writeln('Interrupted: stopping the simulation and its environment');
-  _interrupt.complete();
+  _interrupted = true;
+  _abort.complete();
+}
+
+/// Only the first one is reported, because writing to a closed output raises
+/// further ones.
+void _onUncaughtError(Object error, StackTrace stackTrace) {
+  if (_hasUncaughtError) {
+    return;
+  }
+  _hasUncaughtError = true;
+  // Also for an end that does not reach `exit`.
+  exitCode = 1;
+  final text = maskTokens('$error\n$stackTrace');
+  _errorLog?.add(text);
+  ProgressLine.endShown();
+  try {
+    stderr.writeln(text);
+  } on StateError {
+    // A closed output takes nothing while its flush is pending.
+  }
+  if (!_abort.isCompleted) {
+    _abort.complete();
+  }
+}
+
+Future<void> _flush(IOSink output) async {
+  try {
+    await output.flush().timeout(_flushLimit);
+  } on Object catch (error, stackTrace) {
+    _onUncaughtError(error, stackTrace);
+  }
 }
 
 Future<bool> _run(List<String> arguments) async {
@@ -56,7 +101,7 @@ Future<bool> _run(List<String> arguments) async {
   try {
     await readOutput('docker', ['version', '--format', '{{.Server.Version}}']);
   } on Exception {
-    if (!_interrupt.isCompleted) {
+    if (!_abort.isCompleted) {
       stderr.writeln(
         'Docker is not reachable. '
         'Start Docker Desktop and run the command again.',
@@ -71,7 +116,7 @@ Future<bool> _run(List<String> arguments) async {
     stderr.writeln(maskTokens(error.message));
     return false;
   }
-  if (_interrupt.isCompleted) {
+  if (_abort.isCompleted) {
     _reportEnvironment(attached: attached != null, stopped: true);
     return false;
   }
@@ -81,13 +126,14 @@ Future<bool> _run(List<String> arguments) async {
       ? _openLog('$runId-environment.log')
       : null;
   final logs = [?environmentLog, simulationLog];
+  _errorLog = logs.first;
   return _withLogs(logs, () async {
     if (!await stopLeftovers(Directory(_logPath('')), log: logs.first.add)) {
       _reportFailure('The run was not started.', logs);
       return false;
     }
-    // Ending leftovers is never cut in half, so an interrupt takes effect here.
-    if (_interrupt.isCompleted) {
+    // Ending leftovers is never cut in half, so an abort takes effect here.
+    if (_abort.isCompleted) {
       _reportEnvironment(attached: attached != null, stopped: true);
       return false;
     }
@@ -98,9 +144,9 @@ Future<bool> _run(List<String> arguments) async {
     var passed = false;
     var stopped = false;
     try {
-      if (!_interrupt.isCompleted) {
+      if (!_abort.isCompleted) {
         passed = await Future.any([
-          _interrupt.future.then((_) => false),
+          _abort.future.then((_) => false),
           environmentLog == null
               ? _runInRunningEnvironment(run, attached!, simulationLog)
               : _runInNewEnvironment(run, environmentLog, simulationLog),
@@ -207,7 +253,7 @@ Future<bool> _runInNewEnvironment(
     await run.requireEnvironmentIdentified();
   } on Object catch (error, stackTrace) {
     // Stopping the run is what ended the start.
-    if (_interrupt.isCompleted) {
+    if (_abort.isCompleted) {
       return false;
     }
     starting.end();
@@ -218,7 +264,7 @@ Future<bool> _runInNewEnvironment(
     environmentLog.add('$error\n$stackTrace');
     return false;
   }
-  if (_interrupt.isCompleted) {
+  if (_abort.isCompleted) {
     return false;
   }
   starting.end();
@@ -266,7 +312,7 @@ Future<bool> _runSimulation(
       .parent
       .parent
       .uri;
-  final int code;
+  final int? code;
   try {
     final simulation = await run.start(
       ProcessRole.flutter,
@@ -291,19 +337,30 @@ Future<bool> _runSimulation(
         simulationLog.add(event.text);
       },
     );
-    code = await simulation.exitCode;
-    await simulation.drain();
+    code = await simulation.exitCode
+        .then<int?>((code) => code)
+        .timeout(_simulationLimit, onTimeout: () => null);
+    if (code != null) {
+      await simulation.drain();
+    }
   } finally {
     running.end();
   }
-  if (_interrupt.isCompleted) {
+  if (_abort.isCompleted) {
     return false;
   }
-  if (code == 0) {
+  final failure = switch (code) {
+    null =>
+      'flutter test did not end within ${_simulationLimit.inMinutes} minutes.',
+    0 when provesPass(events) => null,
+    0 => 'No test ran: flutter test ended without a passed test.',
+    _ => failureText(events: events),
+  };
+  if (failure == null) {
     stdout.writeln('Simulation: passed');
     return true;
   }
   stdout.writeln('Simulation: failed');
-  _reportFailure(failureText(events: events), [?environmentLog, simulationLog]);
+  _reportFailure(failure, [?environmentLog, simulationLog]);
   return false;
 }
