@@ -11,14 +11,18 @@ const _backendDirectory = '../backend';
 const _testProject = 'Murmli.Backend.Api.Tests';
 const _logDirectory = 'build/sync_simulation';
 
-Future<void> main() async {
-  final passed = await _run();
+Future<void> main(List<String> arguments) async {
+  final passed = await _run(arguments);
   await stdout.flush();
   await stderr.flush();
   exit(passed ? 0 : 1);
 }
 
-Future<bool> _run() async {
+Future<bool> _run(List<String> arguments) async {
+  if (arguments.isNotEmpty) {
+    stderr.writeln('The command takes no arguments.');
+    return false;
+  }
   try {
     await readOutput('docker', ['version', '--format', '{{.Server.Version}}']);
   } on Exception {
@@ -27,14 +31,33 @@ Future<bool> _run() async {
     );
     return false;
   }
-  final runId = '${_timestamp()}-$pid';
-  final environmentLog = _openLog('$runId-environment.log');
-  final simulationLog = _openLog('$runId-simulation.log');
-  final logs = [environmentLog, simulationLog];
+  final SimulationUrls? attached;
   try {
-    return await _runInNewEnvironment(environmentLog, simulationLog);
+    attached = readAttachedUrls(Platform.environment);
+  } on FormatException catch (error) {
+    stderr.writeln(maskTokens(error.message));
+    return false;
+  }
+  final runId = '${_timestamp()}-$pid';
+  RunLog openLog(String name) => _openLog('$runId-$name.log');
+  final simulationLog = openLog('simulation');
+  if (attached case final urls?) {
+    return _withLogs([
+      simulationLog,
+    ], () => _runInRunningEnvironment(urls, simulationLog));
+  }
+  final environmentLog = openLog('environment');
+  return _withLogs([
+    environmentLog,
+    simulationLog,
+  ], () => _runInNewEnvironment(environmentLog, simulationLog));
+}
+
+Future<bool> _withLogs(List<RunLog> logs, Future<bool> Function() run) async {
+  try {
+    return await run();
   } on Object catch (error, stackTrace) {
-    environmentLog.add('$error\n$stackTrace');
+    logs.first.add('$error\n$stackTrace');
     _reportFailure('$error', logs);
     return false;
   } finally {
@@ -59,6 +82,18 @@ void _reportFailure(String text, List<RunLog> logs) {
   stderr.writeln(maskTokens(text));
   for (final log in logs) {
     stderr.writeln('Log: ${log.path}');
+  }
+}
+
+Future<bool> _runInRunningEnvironment(
+  SimulationUrls urls,
+  RunLog simulationLog,
+) async {
+  stdout.writeln('Environment: using the running one at ${urls.controlUrl}');
+  try {
+    return await _runSimulation(urls, simulationLog: simulationLog);
+  } finally {
+    stdout.writeln('Environment: left running');
   }
 }
 
@@ -152,8 +187,8 @@ Future<void> _build(RunLog log) async {
 
 Future<bool> _runSimulation(
   SimulationUrls urls, {
-  required RunLog environmentLog,
   required RunLog simulationLog,
+  RunLog? environmentLog,
 }) async {
   final running = ProgressLine('Simulation: running');
   final events = <TestEvent>[];
@@ -196,7 +231,7 @@ Future<bool> _runSimulation(
     return true;
   }
   stdout.writeln('Simulation: failed');
-  _reportFailure(failureText(events: events), [environmentLog, simulationLog]);
+  _reportFailure(failureText(events: events), [?environmentLog, simulationLog]);
   return false;
 }
 

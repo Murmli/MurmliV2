@@ -14,18 +14,38 @@ SimulationUrls readSimulationUrls({
   required String apiUrls,
   required String controlUrl,
 }) => (
-  apiUrls: [for (final address in apiUrls.split(',')) _loopbackUrl(address)],
-  controlUrl: _loopbackUrl(controlUrl),
+  apiUrls: [
+    for (final address in apiUrls.split(','))
+      _loopbackUrl(address, apiUrlsVariable),
+  ],
+  controlUrl: _loopbackUrl(controlUrl, controlUrlVariable),
 );
 
-Uri _loopbackUrl(String address) {
+/// The running environment the variables name, or null when neither is set.
+SimulationUrls? readAttachedUrls(Map<String, String> environment) {
+  final apiUrls = environment[apiUrlsVariable] ?? '';
+  final controlUrl = environment[controlUrlVariable] ?? '';
+  if (apiUrls.isEmpty && controlUrl.isEmpty) {
+    return null;
+  }
+  if (apiUrls.isEmpty || controlUrl.isEmpty) {
+    final missing = apiUrls.isEmpty ? apiUrlsVariable : controlUrlVariable;
+    throw FormatException(
+      '$missing is not set. A running environment needs both variables.',
+    );
+  }
+  return readSimulationUrls(apiUrls: apiUrls, controlUrl: controlUrl);
+}
+
+Uri _loopbackUrl(String address, String variable) {
   final url = Uri.tryParse(address);
   if (url == null ||
       url.scheme != 'http' ||
       !isLoopback(url.host) ||
       !url.hasPort) {
     throw FormatException(
-      'Not an http address on this machine with a port: $address',
+      '$variable needs http addresses on this machine with a port, '
+      'not "$address".',
     );
   }
   return url;
