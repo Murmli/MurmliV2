@@ -163,7 +163,7 @@ Zwei Endpunkte für die App ([#278](https://github.com/Murmli/MurmliV2/issues/27
 | Feld | Typ | Bedeutung |
 | --- | --- | --- |
 | `balance` | Zahl | Kontostand, auch 0 oder darunter, immer die Summe von `lots[].remaining` |
-| `origin` | Text | wessen Kontostand es ist, derzeit immer `own` (der eigene) |
+| `origin` | Text | wessen Kontostand es ist, `own` (der eigene) oder `payer` (der des Zahlers der [Abo-Teilung](#abo-teilung), in der das Konto Mitglied ist); der Zahler selbst sieht `own` |
 | `lots` | Liste | Chargen, die jetzt zählen und einen Rest ungleich 0 haben, in der Reihenfolge, in der Abbuchungen sie nutzen: früheste Verfallsdaten zuerst, Chargen ohne zuletzt; leer ohne Credits |
 | `lots[].remaining` | Zahl | Rest der Charge, auch unter 0 |
 | `lots[].expiresAt` | Zahl oder `null` | Verfallsdatum, ab genau diesem Zeitpunkt zählt die Charge nicht mehr |
@@ -204,6 +204,16 @@ Jeder Handler prüft in dieser Reihenfolge:
 2. Nur beim Verlauf: Ist `cursor` angegeben, aber nicht lesbar (auch leer oder mehrfach), 400 `invalid-request`. Die App beginnt dann wieder mit der ersten Seite.
 
 - Der Stand gilt zum Beginn der Anfrage nach dem `TimeProvider`. Ist ein Verfall fällig, buchen ihn beide Endpunkte, bevor sie lesen ([billing.md](billing.md#verfall)), so passen Kontostand und Verlauf in jeder Reihenfolge der Aufrufe zusammen: Ein `GET` schreibt hier also absichtlich. Wird die Sperre des Kontostands dafür nicht rechtzeitig frei (`Billing:LockTimeout`), kommt die 503 von `DatabaseDisturbanceFilter` statt einer Antwort ohne den Verfall, und die nächste Anfrage holt ihn nach.
+- Ein Mitglied einer [Abo-Teilung](#abo-teilung) sieht in `GET /v1/credits` Kontostand, Chargen und Zeitraum des Zahlers, nach dem Ende der Mitgliedschaft mit der nächsten Anfrage wieder den eigenen Kontostand. Wer der Zahler ist, sagt keiner der beiden Endpunkte, sein Name steht im eigenen Stand der Abo-Teilung.
+- Der Verlauf zeigt die Buchungen desselben Kontostands, die Aufträge darin aber nur dem, der sie ausgelöst hat ([billing.md](billing.md#lesen-für-die-app)):
+
+  | Buchung auf dem Kontostand | Zahler | Mitglied, das den Auftrag ausgelöst hat | übrige Mitglieder |
+  | --- | --- | --- | --- |
+  | Startguthaben, Kontingent, Verfall | ja | ja | ja |
+  | Abbuchung und Rückbuchung des Zahlers | ja | – | nein |
+  | Abbuchung und Rückbuchung eines Mitglieds | nein | ja | nein |
+
+- Wechselt der Zahler zwischen zwei Seiten, geht der Verlauf ab derselben Stelle auf dem neuen Kontostand weiter, ohne Fehler.
 - `period` ist `null` ohne laufenden bezahlten Zeitraum, also ohne Abo, nach dem Ende eines Zeitraums, bis der Store die Verlängerung meldet (auch im Zahlungsaufschub), und nach einer Erstattung, außerdem, wenn der Zeitraum kein [Kontingent](billing.md#kontingent) gebracht hat, etwa bei einem Produkt ohne Wert. Ob das Konto ein Abo hat, sagt das Feld deshalb nicht. Ist das Kontingent aufgebraucht, bleibt `period` stehen, obwohl seine Charge in `lots` fehlt.
 - Die Preise stammen aus denselben Einstellungen wie die Abbuchung ([billing.md](billing.md#lesen-für-die-app)). Ein geänderter Preis gilt auf jeder Instanz spätestens nach `Billing:SettingsCacheDuration`, ohne Neustart und ohne Update der App.
 - Die Seiten folgen dem Zeitpunkt der Buchung, bei Gleichstand ihrer Id. Der Cursor ist die Stelle der letzten gezeigten Buchung (Zeitpunkt und Id als Base64url, `CreditBookingCursor`), die nächste Seite beginnt direkt danach. Neue Buchungen stehen am Anfang und verschieben keine spätere Seite, die App sieht sie nach einem neuen Laden. Dasselbe gilt für eine Buchung mit früherem Zeitpunkt, die erst nach dem Laden ihrer Stelle gespeichert wurde (eine Rückbuchung nimmt ihren Zeitpunkt, bevor sie auf die Sperre wartet). Die Reihenfolge innerhalb einer Millisekunde ist beliebig, aber auf jeder Seite dieselbe.
@@ -211,7 +221,7 @@ Jeder Handler prüft in dieser Reihenfolge:
 - Für die App gilt:
   - Unbekannte Felder ignoriert sie, und einen unbekannten Wert von `origin`, `kind`, `cause` oder `actionKind` zeigt sie mit einem allgemeinen Text.
   - Den Cursor reicht sie nur weiter, ohne ihn zu deuten. Er läuft nie ab.
-  - Sie berechnet den Kontostand nie aus dem Verlauf, beide müssen nicht aufgehen: Zwischen zwei Anfragen kann eine Buchung liegen.
+  - Sie berechnet den Kontostand nie aus dem Verlauf, beide müssen nicht aufgehen: Zwischen zwei Anfragen kann eine Buchung liegen, und in einer Abo-Teilung fehlen im Verlauf die Aufträge der anderen.
   - Nach dem ersten Live-Gang kommen nur neue Felder und neue Werte hinzu.
 
 ## Abo
@@ -339,10 +349,10 @@ Fehler, auf die Clients eigens reagieren, sind Problem Details mit `type` `tag:m
 | Rolle aus der gespeicherten Zeile, `mayInvite` daneben | Ein Zahler, dessen Abo gerade nicht aktiv oder nicht teilbar ist, bleibt der Zahler seiner Abo-Teilung und kann nur nicht einladen. Verworfen: nur eine Rolle (die App könnte das nicht unterscheiden). |
 | Einwilligung beim Beitritt zur Abo-Teilung geprüft, nicht gespeichert | Einen Beitritt gibt es nur mit ihr, er belegt sie schon. |
 | Exceptions der eigenen Anweisungen in `UserTelemetryMiddleware` selbst behandelt | `UseExceptionHandler()` steht nach ihr, damit unbehandelte Exceptions `UserId` tragen; ihre eigenen Anweisungen liegen davor und kämen sonst als 500 ohne Body bei Kestrel an. Verworfen: ein zweites `UseExceptionHandler()` vor der Middleware (sein Log käme nach dem Ende des Scopes ohne `UserId`, bei begonnener Antwort loggte ein zweiter Handler `UnhandledException` erneut), das Schreiben des Tags in einer eigenen Middleware nach `UseExceptionHandler()` (die Abfrage der Konto-Id bliebe unbehandelt). |
-| Pfad `/v1/credits`, nicht unter `/v1/users/me` | Mit der Abo-Teilung ([#287](https://github.com/Murmli/MurmliV2/issues/287)) kann ein Konto aus dem Kontostand des Zahlers bezahlen, er gehört dann nicht zum eigenen Konto. |
+| Pfad `/v1/credits`, nicht unter `/v1/users/me` | Ein Mitglied einer Abo-Teilung bezahlt aus dem Kontostand des Zahlers ([#287](https://github.com/Murmli/MurmliV2/issues/287)), er gehört nicht zum eigenen Konto. |
 | Preise als Liste von Objekten | Ein Eintrag kann später weitere Felder bekommen. Verworfen: ein Objekt mit der Kennung als Schlüssel und dem Preis als Wert. |
 | Verlauf seitenweise ab einer Stelle (Zeitpunkt und Id), fest 50 Buchungen je Seite | Neue Buchungen verschieben keine spätere Seite, und eine andere Größe braucht kein Update der App, weil sie nur `nextCursor` folgt. Verworfen: ein Offset (jede neue Buchung verschöbe alle Seiten), die Id der Buchung als Cursor mit Nachschlagen (eine unbekannte Id gäbe eine leere Seite statt eines Fehlers), eine Spalte mit fortlaufender Nummer (sie folgt dem Einfügen, ein Verfall gehört aber an sein Datum), ein Parameter für die Größe (er ließe sich nach dem ersten Live-Gang nicht mehr entfernen). |
-| Cursor weder signiert noch an das Konto gebunden | Die Abfrage filtert immer auf das eigene Konto, ein fremder oder erfundener Cursor ist deshalb nur eine andere Stelle im eigenen Verlauf. |
+| Cursor weder signiert noch an das Konto gebunden | Die Abfrage filtert immer auf den Kontostand, der für das Konto bezahlt, und bei Aufträgen auf die eigenen, ein fremder oder erfundener Cursor ist deshalb nur eine andere Stelle in dem Verlauf, den das Konto ohnehin sieht. |
 | 400 bei einem nicht lesbaren Cursor statt der ersten Seite | Die erste Seite noch einmal zu liefern, zeigte Buchungen in der App doppelt. |
 | Kauf melden ohne Body, Antwort erst nach dem Speichern | Was die App über ihren Kauf weiß, ist keine Grundlage für Credits, und nach der 200 passt der Kontostand schon zum Kauf. Verworfen: nur auf das Ereignis von RevenueCat warten (es kommt später oder gar nicht, und lokal nie). |
 | Ereignisse von RevenueCat nur speichern, später verarbeiten | RevenueCat bricht eine langsame Zustellung ab und gibt nach wenigen Versuchen auf. Verworfen: in der Anfrage verarbeiten (ein Ausfall der API von RevenueCat ließe dann auch die Zustellung scheitern). |

@@ -1,5 +1,6 @@
 using System.Net;
 using Microsoft.Extensions.DependencyInjection;
+using Murmli.Backend.Api.Credits;
 using Murmli.Backend.Api.Tests.Infrastructure;
 using Murmli.Backend.Billing.Access;
 using Murmli.Backend.Billing.Credits;
@@ -379,6 +380,47 @@ public class SharedSubscriptionCreditTests(PostgresFixture postgres) : IClassFix
         Assert.Equal(Quota - 2 * Price, await CreditSteps.GetBalanceAsync(api, payer.AccountId));
     }
 
+    [Fact]
+    public async Task Credits_OfAMember_AreThoseOfThePayerUntilTheMembershipEnds()
+    {
+        await using var api = await StartAsync();
+        var (payer, members) = await SignInSharedAsync(api, 1);
+        await CreditSteps.GrantAsync(api, members[0].AccountId, "own", 3);
+        await CreditSteps.DebitAsync(api, payer.AccountId, "order", Price);
+
+        var own = await ReadAsync<CreditsResponse>(payer, "/v1/credits");
+        var shared = await ReadAsync<CreditsResponse>(members[0], "/v1/credits");
+        await members[0].LeaveSubscriptionAsync().SucceedAsync();
+        var afterwards = await ReadAsync<CreditsResponse>(members[0], "/v1/credits");
+
+        Assert.Equal((Quota - Price, "own"), (own.Balance, own.Origin));
+        Assert.Equal(new CreditPeriodResponse(Quota, PeriodEnd.ToUnixTimeMilliseconds()), own.Period);
+        Assert.Equal((own.Balance, "payer", own.Period), (shared.Balance, shared.Origin, shared.Period));
+        Assert.Equal(own.Lots, shared.Lots);
+        Assert.Equal((3, "own"), (afterwards.Balance, afterwards.Origin));
+    }
+
+    [Fact]
+    public async Task Bookings_OfTheBalanceOfThePayer_ShowEverybodyOnlyTheirOwnOrders()
+    {
+        await using var api = await StartAsync();
+        var (payer, members) = await SignInSharedAsync(api, 2);
+        var amount = 1;
+        foreach (var device in (SyncTestDevice[])[payer, .. members])
+        {
+            await CreditSteps.DebitAsync(api, device.AccountId, "order", amount++);
+            await CreditSteps.ReverseAsync(api, device.AccountId, "order");
+        }
+
+        api.TimeProvider.SetUtcNow(PeriodEnd);
+
+        Assert.Equal([-Quota, -StartingCredits, -1, 1, StartingCredits, Quota], await ReadAmountsAsync(payer));
+        Assert.Equal([-Quota, -StartingCredits, -2, 2, StartingCredits, Quota], await ReadAmountsAsync(members[0]));
+        Assert.Equal([-Quota, -StartingCredits, -3, 3, StartingCredits, Quota], await ReadAmountsAsync(members[1]));
+        await members[1].LeaveSubscriptionAsync().SucceedAsync();
+        Assert.Equal([-StartingCredits, StartingCredits], await ReadAmountsAsync(members[1]));
+    }
+
     [Theory]
     [InlineData("consumed", true)]
     [InlineData("reversed", false)]
@@ -450,6 +492,12 @@ public class SharedSubscriptionCreditTests(PostgresFixture postgres) : IClassFix
 
         Assert.Equal((AccountAccessReason.Credits, AccountAccessReason.None), (before, await ReadAccessReasonAsync(api, members[0])));
     }
+
+    private static async Task<IEnumerable<int>> ReadAmountsAsync(SyncTestDevice device) =>
+        (await ReadAsync<CreditBookingListResponse>(device, "/v1/credits/bookings")).Bookings.Select(booking => booking.Amount).Order();
+
+    private static Task<TBody> ReadAsync<TBody>(SyncTestDevice device, string path) =>
+        device.SendAuthorizedAsync(HttpMethod.Get, path).ReadBodyAsync<TBody>();
 
     private static async Task<string> ReadAccessReasonAsync(ApiHost api, SyncTestDevice device)
     {

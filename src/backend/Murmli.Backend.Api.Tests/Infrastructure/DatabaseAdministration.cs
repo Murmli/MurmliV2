@@ -131,7 +131,11 @@ internal sealed class DatabaseAdministration(string connectionString)
     // After a rollback the table can hold kinds that only the newer version knows
     public Task SetCreditBookingKindsAsync(Guid accountId, string kind, string cause, string actionKind) =>
         UpdateSingleRowAsync(
-            "UPDATE billing.bookings SET kind = @kind, cause = @cause, action_kind = @actionKind WHERE account_id = @target",
+            """
+            UPDATE billing.bookings
+            SET kind = @kind, cause = @cause, action_kind = @actionKind, ordering_account_id = account_id
+            WHERE account_id = @target
+            """,
             ("kind", kind),
             ("cause", cause),
             ("actionKind", actionKind),

@@ -92,6 +92,15 @@ public sealed class CreditLedger
         return [.. InOrderOfUse(lots.Where(lot => !lot.IsDue(now)))];
     }
 
+    public async Task<Guid> GetPayerAsync(Guid accountId, CancellationToken cancellationToken = default) =>
+        await context
+            .GetCreditPayers()
+            .Where(payer => payer.AccountId == accountId)
+            .Select(payer => (Guid?)payer.PayerAccountId)
+            .SingleOrDefaultAsync(cancellationToken)
+        ?? accountId;
+
+    // Of the balance that pays for the account, with debits and reversals only for its own orders
     public async Task<IReadOnlyList<CreditBookingEntry>> GetBookingsAsync(
         Guid accountId,
         CreditBookingPosition? before,
@@ -99,10 +108,17 @@ public sealed class CreditLedger
         CancellationToken cancellationToken = default
     )
     {
+        var payerAccountId = await GetPayerAsync(accountId, cancellationToken);
         // Books the due expiries, which belong to the history from their date on
-        await GetOpenLotsAsync(accountId, cancellationToken);
+        await GetOpenLotsAsync(payerAccountId, cancellationToken);
         // The history shows changes of the balance, and an expiry can leave it as it is
-        var bookings = context.Set<CreditBooking>().Where(booking => booking.AccountId == accountId && booking.Amount != 0);
+        var bookings = context
+            .Set<CreditBooking>()
+            .Where(booking =>
+                booking.AccountId == payerAccountId
+                && booking.Amount != 0
+                && (booking.ActionKind == null || booking.OrderingAccountId == accountId)
+            );
         if (before is not null)
         {
             bookings = bookings.Where(booking =>

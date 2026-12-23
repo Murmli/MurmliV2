@@ -11,8 +11,6 @@ namespace Murmli.Backend.Api.Credits;
 
 internal static class CreditEndpoints
 {
-    private const string OwnBalance = "own";
-
     private const int BookingsPerPage = 50;
 
     public static async Task<IResult> GetCreditsAsync(
@@ -33,12 +31,13 @@ internal static class CreditEndpoints
             prices.Add(new ActionPriceResponse(actionKind.Key, await settings.GetAsync(setting, cancellationToken)));
         }
 
-        var lots = await ledger.GetOpenLotsAsync(account.AccountId, cancellationToken);
+        var payerAccountId = await ledger.GetPayerAsync(account.AccountId, cancellationToken);
+        var lots = await ledger.GetOpenLotsAsync(payerAccountId, cancellationToken);
         var quotaLot = lots.FirstOrDefault(lot => lot.Kind == CreditBookingKind.Quota);
         return TypedResults.Ok(
             new CreditsResponse(
                 lots.Sum(lot => lot.Remaining),
-                OwnBalance,
+                (payerAccountId == account.AccountId ? CreditOrigin.Own : CreditOrigin.Payer).Key,
                 [
                     .. lots.Where(lot => lot.Remaining != 0)
                         .Select(lot => new CreditLotResponse(lot.Remaining, lot.ExpiresAt?.ToUnixTimeMilliseconds())),

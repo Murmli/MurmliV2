@@ -107,7 +107,8 @@ Den Kontostand eines Kontos in Credits führt nur `CreditLedger` (`Credits/Credi
 | --- | --- | --- |
 | `AddStartingCredits` | hängt das [Startguthaben](#startguthaben) eines neuen Kontos an den Context, ohne zu speichern | – |
 | `GetOpenLotsAsync` | liefert die nicht verfallenen Chargen in der Reihenfolge, in der Abbuchungen sie nutzen, und hält dabei [fällige](#verfall) fest | Chargen, auch mit Rest 0, der Kontostand ist die Summe ihrer Reste; leer für ein Konto ohne Chargen und für ein unbekanntes Konto |
-| `GetBookingsAsync` | hält ebenso fällige Chargen fest und liefert danach die Buchungen mit einem Betrag ungleich 0, die neuesten zuerst, ab einer Stelle im Verlauf | Buchungen mit ihren Kennungen, wie sie gespeichert sind |
+| `GetPayerAsync` | liefert das Konto, dessen Kontostand für das genannte bezahlt, ohne Sperre, also nur zum Zeigen | das Konto selbst ohne [Abo-Teilung](#abo-teilung) |
+| `GetBookingsAsync` | hält auf dem Kontostand des Zahlers ebenso fällige Chargen fest und liefert danach dessen Buchungen mit einem Betrag ungleich 0, Aufträge nur, soweit sie das genannte Konto ausgelöst hat, die neuesten zuerst, ab einer Stelle im Verlauf | Buchungen mit ihren Kennungen, wie sie gespeichert sind |
 | `GetCoveredAccountIds` | Abfrage der Konten mit einem Kontostand über 0, zum Einbau in eine Suche nach Arbeit; sperrt nichts und hält nichts fest, die Deckung prüft `DebitAsync` erneut | `IQueryable<Guid>` |
 | `DebitAsync` | Abbuchung der vollen Menge für einen [Auftrag](#aufträge) des genannten Kontos, vom Kontostand seines Zahlers, nur bei einem Kontostand über 0 und nur zusammen mit seinem Start | `Booked`, `AlreadyBooked`, `NotCovered`, `NotStarted` |
 | `ReverseAsync` | Rückbuchung der Abbuchung eines Auftrags in ihre Chargen, also auf den Kontostand, der bezahlt hat | `Booked`, `AlreadyBooked`, `AccountGone` |
@@ -180,6 +181,9 @@ Jeder bezahlte Zeitraum eines Abos bringt dem Konto einmal das Kontingent seines
 
 `GET /v1/credits` zeigt den Kontostand mit seinen Chargen, das Kontingent des laufenden Zeitraums und die Preise, `GET /v1/credits/bookings` den Verlauf der Buchungen ([api.md](api.md#credits)).
 
+- Beide zeigen den Kontostand, der für das Konto bezahlt, bei einem Mitglied einer [Abo-Teilung](#abo-teilung) den des Zahlers. Den Zahler (`GetPayerAsync`) und seinen Kontostand lesen sie nacheinander: Endet die Mitgliedschaft dazwischen, zeigt diese eine Antwort noch einmal den Kontostand des Zahlers.
+- Aufträge stehen im Verlauf nur für den, der sie ausgelöst hat (`action_kind IS NULL OR ordering_account_id = …`): Der Zahler sieht nicht, was ein Mitglied wann getan hat, und kein Mitglied, was die anderen tun. Der Verlauf ergibt in einer Abo-Teilung deshalb für niemanden den Kontostand.
+- Während des Rollouts, der das auslösende Konto einführt, schreibt die alte Version noch Abbuchungen und Rückbuchungen ohne auslösendes Konto. Sie fehlen im Verlauf für immer, auch ohne Abo-Teilung und auch eine Rückbuchung, deren Abbuchung er zeigt. Betroffen sind nur Buchungen aus den Minuten, in denen beide Versionen laufen.
 - Kontostand und Chargen kommen aus derselben Liste von `GetOpenLotsAsync`, die gezeigten Reste ergeben deshalb immer den gezeigten Kontostand. Chargen mit Rest 0 fehlen in der Antwort: Von ihnen kann nichts mehr verfallen, und aufgebrauchte Chargen ohne Verfallsdatum sammelten sich dort für immer.
 - Kontingent und Ende des Zeitraums kommen aus der ersten offenen Charge der Art `quota` in dieser Liste. Gezeigt ist ihre volle Menge, nicht der Rest, auch wenn sie aufgebraucht ist. Bei zwei laufenden Abos ist es der Zeitraum, der zuerst endet, denn aus ihm nehmen Abbuchungen zuerst.
 - Die Preise liest der Endpunkt über `BillingSettings.ActionPrices`, wie jede Abbuchung den ihren. So kann keine Aktion Credits kosten, ohne dass die App ihren Preis kennt.
@@ -349,7 +353,7 @@ Ein Zahler lädt per Link in seine Abo-Teilung ein, andere Konten fragen damit e
 - Ein Angebot endet mit der Liste und mit der Mitgliedschaft beider Personen in der Abo-Teilung (Fremdschlüssel mit `ON DELETE CASCADE`). Außerdem löscht der Kern des Abgleichs alle Angebote einer Liste, wenn ihr Besitz wechselt oder ihr Besitzer das Teilen beendet, und die an eine Person, wenn er sie aus der Liste entfernt, jeweils in derselben Transaktion ([sync.md](sync.md#ende-einer-mitgliedschaft)): Sonst käme jemand mit einem alten Angebot in eine Liste, die ihm ihr Besitzer nicht mehr gibt.
 - Der Empfänger erfährt ein Angebot nur über seinen eigenen Stand ([api.md](api.md#abo-teilung)), nicht über den Abgleich. Ein Angebot ändert nichts an der Liste und setzt keine Marke für den Kontostatus.
 
-Entschieden, aber noch nicht gebaut ([#287](https://github.com/Murmli/MurmliV2/issues/287)): der übrige gemeinsame Kontostand. Bis dahin zeigt die App einem Mitglied seinen eigenen Kontostand, und der Zahler sieht keine Anteile. Der Hinweis entfällt mit diesen Teilen.
+Entschieden, aber noch nicht gebaut ([#287](https://github.com/Murmli/MurmliV2/issues/287)): Der Zahler sieht, welchen Anteil am Kontingent jede Person verbraucht hat. Der Hinweis entfällt damit.
 
 ## Entscheidungen
 
