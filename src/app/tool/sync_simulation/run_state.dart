@@ -3,8 +3,11 @@ import 'dart:io';
 
 import 'processes.dart';
 
+const _fileAttempts = 10;
+const _fileRetryPause = Duration(milliseconds: 100);
+
 final _startTime = RegExp(r'^\d+$');
-final _processName = RegExp(r'^[^\x00-\x1f]{1,255}$');
+final _mark = RegExp(r'^[^\x00-\x1f]{1,255}$');
 final _containerId = RegExp(r'^[0-9a-f]{12}$');
 final _sessionId = RegExp(
   r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-'
@@ -119,7 +122,7 @@ Map<ProcessRole, ProcessIdentity>? selectLeftovers(
 Map<String, Object> _identityToJson(ProcessIdentity identity) => {
   'pid': identity.pid,
   'startedAt': identity.startedAt,
-  'name': identity.name,
+  'mark': identity.mark,
 };
 
 ProcessIdentity? _parseIdentity(Object? json) => switch (json) {
@@ -127,12 +130,12 @@ ProcessIdentity? _parseIdentity(Object? json) => switch (json) {
           {
             'pid': final int processId,
             'startedAt': final String startedAt,
-            'name': final String name,
+            'mark': final String mark,
           }
       when processId > 0 &&
           _startTime.hasMatch(startedAt) &&
-          _processName.hasMatch(name) =>
-    (pid: processId, startedAt: startedAt, name: name),
+          _mark.hasMatch(mark) =>
+    (pid: processId, startedAt: startedAt, mark: mark),
   _ => null,
 };
 
@@ -144,6 +147,8 @@ List<String>? _parseContainerIds(List<Object?> json) {
   return ids.length == json.length ? ids : null;
 }
 
+/// Windows refuses to read, replace or delete a state file while another
+/// command has it open, so each is tried again for about a second.
 class RunStateFile {
   RunStateFile(this.path);
 
@@ -156,18 +161,51 @@ class RunStateFile {
           RunStateFile(entry.path),
   ];
 
-  /// Renaming keeps a reader from ever seeing half a state.
-  void write(RunState state) {
-    File('$path.tmp')
-      ..createSync(recursive: true)
-      ..writeAsStringSync(jsonEncode(state.toJson()), flush: true)
-      ..renameSync(path);
+  /// Null when the file is gone.
+  String? read() {
+    try {
+      return utf8.decode(
+        _retrying(File(path).readAsBytesSync),
+        allowMalformed: true,
+      );
+    } on PathNotFoundException {
+      return null;
+    }
   }
 
-  void delete() {
+  /// Renaming keeps a reader from ever seeing half a state.
+  void write(RunState state) {
+    final written = File('$path.tmp')
+      ..createSync(recursive: true)
+      ..writeAsStringSync(jsonEncode(state.toJson()), flush: true);
+    _retrying(() => written.renameSync(path));
+  }
+
+  void delete() => _retrying(() {
     final file = File(path);
     if (file.existsSync()) {
       file.deleteSync();
+    }
+  });
+
+  /// Renames a damaged file, so that no later start reads it, and returns its
+  /// new path.
+  String setAside() {
+    final damaged = '$path.damaged';
+    _retrying(() => File(path).renameSync(damaged));
+    return damaged;
+  }
+
+  T _retrying<T>(T Function() action) {
+    for (var attempt = 1; ; attempt++) {
+      try {
+        return action();
+      } on PathAccessException {
+        if (attempt == _fileAttempts) {
+          rethrow;
+        }
+        sleep(_fileRetryPause);
+      }
     }
   }
 }

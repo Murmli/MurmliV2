@@ -199,19 +199,17 @@ Future<bool> stopLeftovers(
   var processCount = 0;
   var containerCount = 0;
   for (final file in RunStateFile.all(directory)) {
-    final String source;
-    try {
-      source = utf8.decode(
-        File(file.path).readAsBytesSync(),
-        allowMalformed: true,
-      );
-    } on PathNotFoundException {
-      // Its command ended since the listing.
+    final source = file.read();
+    // Its command ended since the listing.
+    if (source == null) {
       continue;
     }
     final state = RunState.parse(source);
     if (state == null) {
-      file.delete();
+      stderr.writeln(
+        'Leftovers of an earlier run could not be determined. Its damaged '
+        'state file is now ${file.setAside()}',
+      );
       continue;
     }
     final alive = await readProcessIdentities([
@@ -221,10 +219,10 @@ Future<bool> stopLeftovers(
     if (selectLeftovers(state, alive: alive) == null) {
       continue;
     }
-    await _recordMissedProcesses(state, file);
+    final unknown = await _recordMissedProcesses(state, file);
     final processes = await _aliveProcesses(state);
     final containers = await _ownContainers(state);
-    stopped &= await stopRecorded(state, file, log: log);
+    stopped &= await stopRecorded(state, file, log: log, unknown: unknown);
     processCount += processes.difference(await _aliveProcesses(state)).length;
     containerCount += containers.difference(await _ownContainers(state)).length;
   }
@@ -238,19 +236,35 @@ Future<bool> stopLeftovers(
 }
 
 /// A killed launcher may not have recorded the process it was starting, or the
-/// test host yet.
-Future<void> _recordMissedProcesses(RunState state, RunStateFile file) async {
+/// test host yet. Returns what may run without being determined.
+Future<List<String>> _recordMissedProcesses(
+  RunState state,
+  RunStateFile file,
+) async {
+  final unknown = <String>[];
   if (state.starting case final role?) {
-    final child = selectStartedChild(
-      role,
-      launcher: state.launcher,
-      children: await readChildren(state.launcher),
-    );
-    if (child != null) {
-      state
-        ..processes[role] = child
-        ..starting = null;
-      file.write(state);
+    if (Platform.isWindows) {
+      final candidates = selectStartedChildren(
+        role,
+        launcher: state.launcher,
+        children: await readChildren(state.launcher),
+      );
+      if (candidates.length == 1) {
+        state
+          ..processes[role] = candidates.single
+          ..starting = null;
+        file.write(state);
+      } else if (candidates.isNotEmpty) {
+        unknown.add(
+          'Process left: ${role.name}, one of '
+          '${candidates.map((candidate) => candidate.pid).join(', ')}',
+        );
+      }
+    } else {
+      // The process got another parent, so nothing tells which one it is.
+      stderr.writeln(
+        'A ${role.name} process of an earlier run may remain (${file.path}).',
+      );
     }
   }
   if (state.processes[ProcessRole.environment] case final environment?
@@ -260,16 +274,13 @@ Future<void> _recordMissedProcesses(RunState state, RunStateFile file) async {
       file.write(state);
     }
   }
+  return unknown;
 }
 
-Future<Set<ProcessIdentity>> _aliveProcesses(RunState state) async {
-  final recorded = {...state.processes.values};
-  return recorded.intersection(
-    await readProcessIdentities([
-      for (final identity in recorded) identity.pid,
-    ]),
-  );
-}
+/// The recorded processes that run and everything started below them.
+Future<Set<ProcessIdentity>> _aliveProcesses(RunState state) async => {
+  ...selectProcessTree(state.processes.values, await readProcessTable()),
+};
 
 /// Ends what [state] records and deletes [file] once nothing of it is left.
 /// [children] are the process objects of a live run.
@@ -293,10 +304,10 @@ class _RecordedStop {
   Future<bool> run() async {
     await _endTree(ProcessRole.flutter);
     await _endTree(ProcessRole.build);
-    if (_state.processes[ProcessRole.environment] case final environment?) {
+    if (_mayHaveContainers) {
       final progress = ProgressLine('Environment: stopping', transient: true);
       try {
-        await _endEnvironment(environment);
+        await _endEnvironment(_state.processes[ProcessRole.environment]);
       } finally {
         progress.end();
       }
@@ -316,17 +327,18 @@ class _RecordedStop {
     return false;
   }
 
+  bool get _mayHaveContainers =>
+      _state.processes.containsKey(ProcessRole.environment) ||
+      _state.starting == ProcessRole.environment ||
+      _state.containerIds.isNotEmpty ||
+      _state.sessionId != null;
+
   Future<void> _endTree(ProcessRole role) async {
     if (_state.processes[role] case final identity?) {
-      await _attempt('The ${role.name} process could not be ended.', () async {
-        if (await _isAlive(identity)) {
-          await _quietly(() => endProcessTree(identity.pid));
-          // A child started while the tree was being ended is not part of it.
-          for (final child in await readChildren(identity)) {
-            await _quietly(() => endProcessTree(child.pid));
-          }
-        }
-      });
+      await _attempt(
+        'The ${role.name} process could not be ended.',
+        () => endProcessTree(identity),
+      );
     }
     await _awaitEnd(role);
   }
@@ -345,25 +357,9 @@ class _RecordedStop {
     }
   }
 
-  /// Ends only `dotnet test`: its test host then disposes the containers
-  /// itself, which it cannot do when the whole process tree is killed.
-  Future<void> _endEnvironment(ProcessIdentity environment) async {
-    if (Platform.isLinux) {
-      // Keeps it from starting a test host behind the lookup.
-      await _quietly(() async {
-        if (await _isAlive(environment)) {
-          Process.killPid(environment.pid, ProcessSignal.sigstop);
-        }
-      });
-    }
-    await _recordTestHost(environment);
-    await _attempt('The dotnet test process could not be ended.', () async {
-      if (await _isAlive(environment)) {
-        Process.killPid(environment.pid, ProcessSignal.sigkill);
-      }
-    });
-    if (Platform.isWindows) {
-      await _recordTestHost(environment);
+  Future<void> _endEnvironment(ProcessIdentity? environment) async {
+    if (environment != null) {
+      await _endDotnetTest(environment);
     }
     await _awaitEnd(ProcessRole.environment);
 
@@ -375,11 +371,7 @@ class _RecordedStop {
 
     if (!await _holdsTwice(isClean, _environmentLimit)) {
       if (testHost != null) {
-        await _quietly(() async {
-          if (await _isAlive(testHost)) {
-            await endProcessTree(testHost.pid);
-          }
-        });
+        await _quietly(() => endProcessTree(testHost));
       }
       await _quietly(() async {
         final containers = await _ownContainers(_state);
@@ -397,6 +389,28 @@ class _RecordedStop {
           await _awaitUnrecordedContainers();
         }
       });
+    }
+  }
+
+  /// Ends only `dotnet test`: its test host then disposes the containers
+  /// itself, which it cannot do when the whole process tree is killed.
+  Future<void> _endDotnetTest(ProcessIdentity environment) async {
+    if (Platform.isLinux) {
+      // Keeps it from starting a test host behind the lookup.
+      await _quietly(() async {
+        if (await _isAlive(environment)) {
+          Process.killPid(environment.pid, ProcessSignal.sigstop);
+        }
+      });
+    }
+    await _recordTestHost(environment);
+    await _attempt('The dotnet test process could not be ended.', () async {
+      if (await _isAlive(environment)) {
+        Process.killPid(environment.pid, ProcessSignal.sigkill);
+      }
+    });
+    if (Platform.isWindows) {
+      await _recordTestHost(environment);
     }
   }
 
@@ -465,7 +479,7 @@ class _RecordedStop {
         },
       );
     }
-    if (_state.processes.containsKey(ProcessRole.environment)) {
+    if (_mayHaveContainers) {
       await _attempt('The containers could not be checked.', () async {
         final containers = await _ownContainers(_state);
         if (containers.isNotEmpty) {

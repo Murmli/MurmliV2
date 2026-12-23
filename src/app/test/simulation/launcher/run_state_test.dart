@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../tool/sync_simulation/processes.dart';
 import '../../../tool/sync_simulation/run_state.dart';
 
 void main() {
@@ -11,7 +12,7 @@ void main() {
   setUp(() => directory = Directory.systemTemp.createTempSync('run_state'));
   tearDown(() => directory.deleteSync(recursive: true));
 
-  const launcher = (pid: 11, startedAt: '134000000000000001', name: 'dartvm');
+  const launcher = (pid: 11, startedAt: '134000000000000001', mark: 'dartvm');
 
   RunState fullState() => RunState(
     launcher: launcher,
@@ -20,12 +21,12 @@ void main() {
       ProcessRole.environment: (
         pid: 12,
         startedAt: '134000000000000002',
-        name: 'dotnet',
+        mark: 'dotnet',
       ),
       ProcessRole.testHost: (
         pid: 13,
         startedAt: '134000000000000003',
-        name: 'Murmli.Backend.Api.Tests',
+        mark: 'Murmli.Backend.Api.Tests',
       ),
     },
     containersBefore: ['0123456789ab'],
@@ -71,14 +72,14 @@ void main() {
       'an entry without start time',
       (Map<String, Object?> json) => json
         ..['processes'] = {
-          'environment': {'pid': 12, 'name': 'dotnet'},
+          'environment': {'pid': 12, 'mark': 'dotnet'},
         },
     ),
     (
       'an unknown role',
       (Map<String, Object?> json) => json
         ..['processes'] = {
-          'shell': {'pid': 12, 'startedAt': '1', 'name': 'sh'},
+          'shell': {'pid': 12, 'startedAt': '1', 'mark': 'sh'},
         },
     ),
     (
@@ -101,6 +102,57 @@ void main() {
       expect(RunState.parse(jsonEncode(change(json))), isNull);
     });
   }
+
+  test('a gone file is read as nothing', () {
+    expect(stateFile().read(), isNull);
+  });
+
+  test('a file that was set aside is kept and no longer listed', () {
+    File(stateFile().path).writeAsStringSync('damaged');
+
+    final damaged = stateFile().setAside();
+
+    expect(damaged, '${stateFile().path}.damaged');
+    expect(File(damaged).readAsStringSync(), 'damaged');
+    expect(RunStateFile.all(directory), isEmpty);
+  });
+
+  group('a file another process has open', () {
+    Future<Process> holdOpen(Duration duration) async {
+      final holder = await Process.start('powershell.exe', [
+        '-NoProfile',
+        '-NonInteractive',
+        '-Command',
+        "\$stream = [IO.File]::Open('${stateFile().path}', 'Open', 'Read', "
+            "'Read'); 'open'; "
+            'Start-Sleep -Milliseconds ${duration.inMilliseconds}; '
+            r'$stream.Dispose()',
+      ]);
+      await holder.stdout.first;
+      return holder;
+    }
+
+    test('for a moment is still replaced and deleted', () async {
+      stateFile().write(fullState());
+      var holder = await holdOpen(const Duration(milliseconds: 300));
+
+      stateFile().write(fullState()..starting = null);
+      await holder.exitCode;
+      holder = await holdOpen(const Duration(milliseconds: 300));
+      stateFile().delete();
+      await holder.exitCode;
+
+      expect(stateFile().read(), isNull);
+    }, testOn: 'windows');
+
+    test('for longer than the retries fails', () async {
+      stateFile().write(fullState());
+      final holder = await holdOpen(const Duration(seconds: 4));
+
+      expect(stateFile().delete, throwsA(isA<PathAccessException>()));
+      await holder.exitCode;
+    }, testOn: 'windows');
+  });
 
   group('selectLeftovers', () {
     final recorded = fullState().processes;
@@ -128,12 +180,12 @@ void main() {
         (
           pid: environment.pid,
           startedAt: '134000000000000009',
-          name: environment.name,
+          mark: environment.mark,
         ),
       ),
       (
-        'another name',
-        (pid: environment.pid, startedAt: environment.startedAt, name: 'code'),
+        'another mark',
+        (pid: environment.pid, startedAt: environment.startedAt, mark: 'code'),
       ),
     ]) {
       test('a reused id with $description is not selected', () {
@@ -143,11 +195,39 @@ void main() {
       });
     }
 
+    test('a Linux process is found after its name changed, not after a '
+        'reboot', () {
+      ProcStat stat(String name) => readProcStat(
+        '12 ($name) S 1 12 12 0 -1 4194304 1 0 0 0 0 0 0 0 20 0 1 0 987654 '
+        '1000 100',
+      );
+      final recordedAsShell = linuxIdentity(12, stat('bash'), bootId: 'first');
+      final state = RunState(
+        launcher: launcher,
+        processes: {ProcessRole.flutter: recordedAsShell},
+      );
+
+      expect(
+        selectLeftovers(
+          state,
+          alive: {linuxIdentity(12, stat('dart'), bootId: 'first')},
+        ),
+        {ProcessRole.flutter: recordedAsShell},
+      );
+      expect(
+        selectLeftovers(
+          state,
+          alive: {linuxIdentity(12, stat('bash'), bootId: 'second')},
+        ),
+        isEmpty,
+      );
+    });
+
     test('a launcher id that another process holds by now is dead', () {
       final leftovers = selectLeftovers(
         fullState(),
         alive: {
-          (pid: launcher.pid, startedAt: '134000000000000009', name: 'dartvm'),
+          (pid: launcher.pid, startedAt: '134000000000000009', mark: 'dartvm'),
           environment,
         },
       );

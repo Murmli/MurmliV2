@@ -7,8 +7,30 @@ import 'run_state.dart';
 const _commandLimit = Duration(seconds: 15);
 const _outputLimit = Duration(seconds: 10);
 const _testHostName = 'Murmli.Backend.Api.Tests';
+const _maxEndingRounds = 5;
+const _endingPause = Duration(milliseconds: 200);
 
-typedef ProcessIdentity = ({int pid, String startedAt, String name});
+// Windows lists a process with its parent only through CIM, but the recorded
+// start time comes from Get-Process, which is more precise.
+const _tableQuery =
+    r'$running = @{}; Get-Process | ForEach-Object { $running[$_.Id] = $_ }; '
+    r'Get-CimInstance Win32_Process | ForEach-Object { '
+    r'$process = $running[[int]$_.ProcessId]; '
+    r'if ($process -and $_.CreationDate) { '
+    r'$created = $_.CreationDate.ToFileTimeUtc(); '
+    r'$started = if ($process.StartTime) '
+    r'{ $process.StartTime.ToFileTimeUtc() } else { $created }; '
+    // A larger gap means another process got the id between the two queries.
+    r'if ([math]::Abs($started - $created) -lt 10000) { '
+    r"'{0} {1} {2} {3}' -f $_.ProcessId, $_.ParentProcessId, $started, "
+    r'$process.ProcessName } } }';
+
+/// The mark tells apart the holders of one id: the process name on Windows and
+/// the boot on Linux, where a process changes its name when it replaces its
+/// program and counts its start from the boot.
+typedef ProcessIdentity = ({int pid, String startedAt, String mark});
+
+typedef ProcessEntry = ({ProcessIdentity identity, int parentPid});
 
 typedef ProcStat = ({String name, int parentPid, String startedAt});
 
@@ -98,13 +120,13 @@ Future<Set<ProcessIdentity>> readProcessIdentities(
     found = {
       for (final line in const LineSplitter().convert(answer))
         if (identity.firstMatch(line) case final match?)
-          (pid: int.parse(match[1]!), startedAt: match[2]!, name: match[3]!),
+          (pid: int.parse(match[1]!), startedAt: match[2]!, mark: match[3]!),
     };
   } else if (Platform.isLinux) {
     found = {
       for (final processId in queried)
         if (_readStatOf(processId) case final stat?)
-          (pid: processId, startedAt: stat.startedAt, name: stat.name),
+          linuxIdentity(processId, stat, bootId: _bootId),
     };
   } else {
     throw _unsupportedSystem();
@@ -118,6 +140,12 @@ Future<Set<ProcessIdentity>> readProcessIdentities(
       if (requested.contains(identity.pid)) identity,
   };
 }
+
+ProcessIdentity linuxIdentity(
+  int processId,
+  ProcStat stat, {
+  required String bootId,
+}) => (pid: processId, startedAt: stat.startedAt, mark: bootId);
 
 ProcStat readProcStat(String line) {
   final nameEnd = line.lastIndexOf(')');
@@ -140,38 +168,115 @@ bool isTestHost(List<String> commandLine) {
   };
 }
 
-/// The running processes that [parent] started. It may have ended on Windows
-/// but not on Linux, where its children get another parent.
-Future<Set<ProcessIdentity>> readChildren(ProcessIdentity parent) async {
-  final Set<ProcessIdentity> children;
+/// All running processes with their parents.
+Future<List<ProcessEntry>> readProcessTable() async {
+  final List<ProcessEntry> table;
   if (Platform.isWindows) {
-    children = await readProcessIdentities(await _readChildIds(parent.pid));
+    final answer = await _queryPowerShell(_tableQuery);
+    final entry = RegExp(r'^(\d+) (\d+) (\d+) (.+)$');
+    table = [
+      for (final line in const LineSplitter().convert(answer))
+        if (entry.firstMatch(line) case final match?)
+          (
+            identity: (
+              pid: int.parse(match[1]!),
+              startedAt: match[3]!,
+              mark: match[4]!,
+            ),
+            parentPid: int.parse(match[2]!),
+          ),
+    ];
   } else if (Platform.isLinux) {
-    children = {
+    table = [
       for (final MapEntry(key: processId, value: stat)
           in _readProcTable().entries)
-        if (stat.parentPid == parent.pid)
-          (pid: processId, startedAt: stat.startedAt, name: stat.name),
-    };
+        (
+          identity: linuxIdentity(processId, stat, bootId: _bootId),
+          parentPid: stat.parentPid,
+        ),
+    ];
   } else {
     throw _unsupportedSystem();
   }
+  if (!table.any((entry) => entry.identity.pid == pid)) {
+    throw StateError('The process query did not list its own caller.');
+  }
+  return table;
+}
+
+/// The processes of [table] that [parent] started itself. It may have ended on
+/// Windows but not on Linux, where its children get another parent.
+List<ProcessIdentity> selectChildren(
+  ProcessIdentity parent,
+  List<ProcessEntry> table,
+) {
   // Whoever holds the id by now has children of its own, all started after it.
-  final holder = (await readProcessIdentities([parent.pid])).firstOrNull;
+  final holder = table
+      .where((entry) => entry.identity.pid == parent.pid)
+      .firstOrNull
+      ?.identity;
   final takenOverAt = holder == null || holder == parent
       ? null
       : int.parse(holder.startedAt);
-  return {
-    for (final child in children)
-      if (int.parse(child.startedAt) >= int.parse(parent.startedAt) &&
-          (takenOverAt == null || int.parse(child.startedAt) < takenOverAt))
-        child,
-  };
+  return [
+    for (final (:identity, :parentPid) in table)
+      if (parentPid == parent.pid &&
+          identity.pid != parent.pid &&
+          int.parse(identity.startedAt) >= int.parse(parent.startedAt) &&
+          (takenOverAt == null || int.parse(identity.startedAt) < takenOverAt))
+        identity,
+  ];
 }
 
-/// The process a launcher was about to record for [role], or null unless
-/// exactly one of its [children] fits.
-ProcessIdentity? selectStartedChild(
+/// Those of [known] that run and everything started below any of them, parents
+/// first. A [spared] id is neither selected nor searched.
+List<ProcessIdentity> selectProcessTree(
+  Iterable<ProcessIdentity> known,
+  List<ProcessEntry> table, {
+  Set<int> spared = const {},
+}) {
+  final found = [
+    for (final identity in known)
+      if (!spared.contains(identity.pid)) identity,
+  ];
+  final seen = {...found};
+  for (var index = 0; index < found.length; index++) {
+    for (final child in selectChildren(found[index], table)) {
+      if (!spared.contains(child.pid) && seen.add(child)) {
+        found.add(child);
+      }
+    }
+  }
+  final running = {for (final entry in table) entry.identity};
+  return [...found.where(running.contains)];
+}
+
+/// [processId] and the ids of its ancestors.
+Set<int> selectAncestry(int processId, List<ProcessEntry> table) {
+  final entries = {for (final entry in table) entry.identity.pid: entry};
+  final ancestry = {processId};
+  var child = entries[processId];
+  while (child != null) {
+    final parent = entries[child.parentPid];
+    // A later holder of the parent id is no ancestor.
+    if (parent == null ||
+        int.parse(parent.identity.startedAt) >
+            int.parse(child.identity.startedAt) ||
+        !ancestry.add(parent.identity.pid)) {
+      break;
+    }
+    child = parent;
+  }
+  return ancestry;
+}
+
+Future<Set<ProcessIdentity>> readChildren(ProcessIdentity parent) async => {
+  ...selectChildren(parent, await readProcessTable()),
+};
+
+/// The processes a launcher may have been about to record for [role]. Needs the
+/// process name as the mark, so it works on Windows only.
+Set<ProcessIdentity> selectStartedChildren(
   ProcessRole role, {
   required ProcessIdentity launcher,
   required Set<ProcessIdentity> children,
@@ -182,20 +287,19 @@ ProcessIdentity? selectStartedChild(
     ProcessRole.flutter => 'cmd',
     ProcessRole.testHost => null,
   };
-  return children
-      .where(
-        (child) =>
-            child.name == name &&
-            int.parse(child.startedAt) >= int.parse(launcher.startedAt),
-      )
-      .singleOrNull;
+  return {
+    for (final child in children)
+      if (child.mark == name &&
+          int.parse(child.startedAt) >= int.parse(launcher.startedAt))
+        child,
+  };
 }
 
 /// The test host of the `dotnet test` process [environment].
 Future<ProcessIdentity?> findTestHost(ProcessIdentity environment) async {
   for (final child in await readChildren(environment)) {
     if (Platform.isWindows
-        ? child.name == _testHostName
+        ? child.mark == _testHostName
         : isTestHost(_readCommandLine(child.pid))) {
       return child;
     }
@@ -203,26 +307,28 @@ Future<ProcessIdentity?> findTestHost(ProcessIdentity environment) async {
   return null;
 }
 
-/// Kills the process and everything it started.
-Future<void> endProcessTree(int processId) async {
-  if (Platform.isWindows) {
-    await readOutput('taskkill', ['/F', '/T', '/PID', '$processId']);
-    return;
-  }
-  if (!Platform.isLinux) {
-    throw _unsupportedSystem();
-  }
-  final table = _readProcTable();
-  void killWithDescendants(int parentId) {
-    for (final MapEntry(key: childId, value: stat) in table.entries) {
-      if (stat.parentPid == parentId) {
-        killWithDescendants(childId);
-      }
+/// Kills [root] and everything started below it, also when [root] has ended,
+/// and looks again for what was started meanwhile. Never kills the caller or
+/// its ancestors. Throws a [StateError] when something stays.
+Future<void> endProcessTree(ProcessIdentity root) async {
+  final known = {root};
+  for (var round = 0; round < _maxEndingRounds; round++) {
+    final table = await readProcessTable();
+    final found = selectProcessTree(
+      known,
+      table,
+      spared: selectAncestry(pid, table),
+    );
+    if (found.isEmpty) {
+      return;
     }
-    Process.killPid(parentId, ProcessSignal.sigkill);
+    for (final identity in found) {
+      Process.killPid(identity.pid, ProcessSignal.sigkill);
+      known.add(identity);
+    }
+    await Future<void>.delayed(_endingPause);
   }
-
-  killWithDescendants(processId);
+  throw StateError('The processes of ${root.pid} did not end.');
 }
 
 UnsupportedError _unsupportedSystem() =>
@@ -235,25 +341,9 @@ Future<String> _queryPowerShell(String command) => readOutput(
   ['-NoProfile', '-NonInteractive', '-Command', '$command; exit 0'],
 );
 
-Future<List<int>> _readChildIds(int parentProcessId) async {
-  final answer = await _queryPowerShell(
-    "Get-CimInstance Win32_Process -Filter 'ParentProcessId=$parentProcessId "
-    "OR ProcessId=$pid' | ForEach-Object "
-    r"{ '{0} {1}' -f $_.ProcessId, $_.ParentProcessId }",
-  );
-  final processes = [
-    for (final line in const LineSplitter().convert(answer))
-      if (line.split(' ') case [final processId, final parentId])
-        (processId: int.parse(processId), parentId: int.parse(parentId)),
-  ];
-  if (!processes.any((process) => process.processId == pid)) {
-    throw StateError('The process query did not list its own caller.');
-  }
-  return [
-    for (final process in processes)
-      if (process.parentId == parentProcessId) process.processId,
-  ];
-}
+final _bootId = File('/proc/sys/kernel/random/boot_id')
+    .readAsStringSync()
+    .trim();
 
 ProcStat? _readStatOf(int processId) {
   try {
