@@ -105,16 +105,23 @@ public class SharedSubscriptionInvitationTests(PostgresFixture postgres) : IClas
         await using var api = await StartAsync(connectionString);
         var payer = await SignInPayerAsync(api);
         var invitation = await payer.InviteToSubscriptionValidAsync();
-        var stranger = await SyncTestDevice.SignInAsync(api);
+        var memberWithOwnSubscription = await SignInPayerAsync(api);
+        await AddMemberAsync(payer, memberWithOwnSubscription, invitation.GetSecret());
         var otherPayer = await SignInPayerAsync(api);
 
-        await stranger.GetSharedSubscriptionOverviewAsync().FailAsync(HttpStatusCode.Forbidden, TestProblemTypes.NotSharedSubscriptionPayer);
-        await stranger.InviteToSubscriptionAsync().FailAsync(HttpStatusCode.Forbidden, TestProblemTypes.NotSharedSubscriptionPayer);
-        await stranger
-            .RevokeSubscriptionInvitationAsync(invitation.InvitationId)
-            .FailAsync(HttpStatusCode.Forbidden, TestProblemTypes.NotSharedSubscriptionPayer);
+        foreach (var device in new[] { await SyncTestDevice.SignInAsync(api), memberWithOwnSubscription })
+        {
+            await device.GetSharedSubscriptionOverviewAsync().FailAsync(HttpStatusCode.Forbidden, TestProblemTypes.NotSharedSubscriptionPayer);
+            await device.InviteToSubscriptionAsync().FailAsync(HttpStatusCode.Forbidden, TestProblemTypes.NotSharedSubscriptionPayer);
+            await device
+                .RevokeSubscriptionInvitationAsync(invitation.InvitationId)
+                .FailAsync(HttpStatusCode.Forbidden, TestProblemTypes.NotSharedSubscriptionPayer);
+        }
+
         await otherPayer.RevokeSubscriptionInvitationAsync(invitation.InvitationId).SucceedAsync();
 
+        var state = await memberWithOwnSubscription.ReadSharedSubscriptionAsync();
+        Assert.Equal(("member", payer.DisplayName, false), (state.Role, state.PayerName, state.MayInvite));
         Assert.Empty((await otherPayer.ReadSharedSubscriptionOverviewAsync()).Invitations);
         Assert.Equal(invitation.InvitationId, Assert.Single((await payer.ReadSharedSubscriptionOverviewAsync()).Invitations).InvitationId);
     }
@@ -204,44 +211,6 @@ public class SharedSubscriptionInvitationTests(PostgresFixture postgres) : IClas
         Assert.Equal(0, await CountAsync<SharedSubscriptionJoin>(api));
     }
 
-    [Theory]
-    [InlineData(true, false, "{}", TestProblemTypes.PayerCannotJoin)]
-    [InlineData(false, true, "{}", TestProblemTypes.AccountRefundLocked)]
-    [InlineData(false, false, """{"SharedSubscriptionMaximumPersons":1}""", TestProblemTypes.SharedSubscriptionFull)]
-    [InlineData(true, true, "{}", TestProblemTypes.PayerCannotJoin)]
-    [InlineData(false, true, """{"SharedSubscriptionMaximumPersons":1}""", TestProblemTypes.AccountRefundLocked)]
-    public async Task Invitation_AccountCannotBecomeAMember_IsRejectedInPreviewAndRequestWithTheReason(
-        bool isPayer,
-        bool isRefundLocked,
-        string changedDefaults,
-        string problemType
-    )
-    {
-        await using var api = await StartAsync(connectionString, changedDefaults);
-        var payer = await SignInPayerAsync(api);
-        var secret = (await payer.InviteToSubscriptionValidAsync()).GetSecret();
-        var person = await SyncTestDevice.SignInAsync(api);
-        if (isPayer)
-        {
-            await SubscribeAsync(api, person);
-            await person.InviteToSubscriptionValidAsync();
-        }
-
-        if (isRefundLocked)
-        {
-            await LockAfterRefundAsync(api, person);
-        }
-
-        var before = await person.ReadSharedSubscriptionAsync();
-
-        await person.PreviewSubscriptionAsync(secret).FailAsync(HttpStatusCode.Conflict, problemType);
-        await person.RequestJoinAsync(secret).FailAsync(HttpStatusCode.Conflict, problemType);
-
-        var after = await person.ReadSharedSubscriptionAsync();
-        Assert.Equal((before.Role, before.MayInvite), (after.Role, after.MayInvite));
-        Assert.Empty(after.Joins);
-    }
-
     [Fact]
     public async Task Cleanup_ExpiredInvitation_IsRemovedAfterTheRetentionOfInvitationsToLists()
     {
@@ -284,6 +253,8 @@ public class SharedSubscriptionInvitationTests(PostgresFixture postgres) : IClas
         await payer.PreviewSubscriptionAsync(invitation.GetSecret()).FailAsync(HttpStatusCode.TooManyRequests, TestProblemTypes.RateLimited);
         await payer.RequestJoinAsync(invitation.GetSecret()).FailAsync(HttpStatusCode.TooManyRequests, TestProblemTypes.RateLimited);
         await payer.WithdrawJoinAsync(Guid.NewGuid()).FailAsync(HttpStatusCode.TooManyRequests, TestProblemTypes.RateLimited);
+        await payer.ApproveJoinAsync(Guid.NewGuid()).FailAsync(HttpStatusCode.TooManyRequests, TestProblemTypes.RateLimited);
+        await payer.DeclineJoinAsync(Guid.NewGuid()).FailAsync(HttpStatusCode.TooManyRequests, TestProblemTypes.RateLimited);
     }
 
     [Fact]

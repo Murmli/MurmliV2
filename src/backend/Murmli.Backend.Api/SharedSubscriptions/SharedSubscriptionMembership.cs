@@ -10,6 +10,7 @@ namespace Murmli.Backend.Api.SharedSubscriptions;
 
 internal sealed partial class SharedSubscriptionMembership(
     MurmliDbContext context,
+    SharedSubscriptionReader reader,
     SharedSubscriptionInvitations invitations,
     SyncOperationRunner operationRunner,
     BillingSettingsReader settingsReader,
@@ -20,6 +21,10 @@ internal sealed partial class SharedSubscriptionMembership(
     private const string RequestJoinKind = "requestSharedSubscriptionJoin";
 
     private const string WithdrawJoinKind = "withdrawSharedSubscriptionJoin";
+
+    private const string ApproveJoinKind = "approveSharedSubscriptionJoin";
+
+    private const string DeclineJoinKind = "declineSharedSubscriptionJoin";
 
     public async Task<string?> RequestJoinAsync(
         Guid accountId,
@@ -103,28 +108,129 @@ internal sealed partial class SharedSubscriptionMembership(
             invitationId: null,
             joinId,
             async attemptCancellationToken =>
+                await TryEndJoinAsync(
+                    context.Set<SharedSubscriptionJoin>().Where(join => join.Id == joinId && join.AccountId == accountId),
+                    SharedSubscriptionJoinState.Withdrawn,
+                    attemptCancellationToken
+                )
+                    ? null
+                    : SharedSubscriptionRejection.JoinNotOpen,
+            cancellationToken
+        );
+
+    public Task<string?> ApproveJoinAsync(
+        Guid payerAccountId,
+        Guid operationId,
+        Guid joinId,
+        CancellationToken cancellationToken = default
+    ) =>
+        RunAsync(
+            new SyncOperation(payerAccountId, operationId, ApproveJoinKind, joinId, joinId, timeProvider.GetUtcNow()),
+            invitationId: null,
+            joinId,
+            async attemptCancellationToken =>
             {
-                var now = timeProvider.GetUtcNow();
+                // The account of a join never changes, so it can be read before the locks. Locking it also holds back an approval by another payer
+                var joiningAccountId = await JoinsOf(payerAccountId)
+                    .Where(join => join.Id == joinId)
+                    .Select(join => (Guid?)join.AccountId)
+                    .SingleOrDefaultAsync(attemptCancellationToken);
+                var isActive = joiningAccountId is { } accountId && await context.LockActiveAccountAsync(accountId, attemptCancellationToken);
+                var shared = await context.LockSharedSubscriptionOfPayerAsync(payerAccountId, attemptCancellationToken);
+                if (!await reader.IsPayerAsync(payerAccountId, attemptCancellationToken))
+                {
+                    return SharedSubscriptionRejection.NotPayer;
+                }
+
+                var openJoin = OpenOf(JoinsOf(payerAccountId).Where(join => join.Id == joinId));
+                if (!isActive || shared is null || !await openJoin.AnyAsync(attemptCancellationToken))
+                {
+                    return SharedSubscriptionRejection.JoinNotOpen;
+                }
+
+                // The join stays open, the payer can try again once the reason is gone
+                if (await reader.ReadJoinRejectionAsync(joiningAccountId!.Value, shared.Id, attemptCancellationToken) is { } rejection)
+                {
+                    return rejection;
+                }
+
+                // A withdrawal may have been committed since the check
+                if (!await TryEndJoinAsync(openJoin, SharedSubscriptionJoinState.Approved, attemptCancellationToken))
+                {
+                    return SharedSubscriptionRejection.JoinNotOpen;
+                }
+
+                context.Add(
+                    new SharedSubscriptionMember
+                    {
+                        Id = Guid.NewGuid(),
+                        SharedSubscriptionId = shared.Id,
+                        AccountId = joiningAccountId.Value,
+                    }
+                );
+                return null;
+            },
+            cancellationToken
+        );
+
+    public Task<string?> DeclineJoinAsync(
+        Guid payerAccountId,
+        Guid operationId,
+        Guid joinId,
+        CancellationToken cancellationToken = default
+    ) =>
+        RunAsync(
+            new SyncOperation(payerAccountId, operationId, DeclineJoinKind, joinId, joinId, timeProvider.GetUtcNow()),
+            invitationId: null,
+            joinId,
+            async attemptCancellationToken =>
+            {
+                if (!await reader.IsPayerAsync(payerAccountId, attemptCancellationToken))
+                {
+                    return SharedSubscriptionRejection.NotPayer;
+                }
+
                 return
-                    await context
-                        .Set<SharedSubscriptionJoin>()
-                        .Where(join =>
-                            join.Id == joinId
-                            && join.AccountId == accountId
-                            // Without its shared subscription the join has expired
-                            && join.SharedSubscriptionId != null
-                            && join.State == SharedSubscriptionJoinState.Waiting
-                            && join.EndsAt > now
-                        )
-                        .ExecuteUpdateAsync(
-                            setters => setters.SetProperty(join => join.State, SharedSubscriptionJoinState.Withdrawn).SetProperty(join => join.EndsAt, now),
-                            attemptCancellationToken
-                        ) > 0
+                    await TryEndJoinAsync(
+                        JoinsOf(payerAccountId).Where(join => join.Id == joinId),
+                        SharedSubscriptionJoinState.Declined,
+                        attemptCancellationToken
+                    )
                     ? null
                     : SharedSubscriptionRejection.JoinNotOpen;
             },
             cancellationToken
         );
+
+    private IQueryable<SharedSubscriptionJoin> JoinsOf(Guid payerAccountId) =>
+        context
+            .Set<SharedSubscriptionJoin>()
+            .Where(join =>
+                context.Set<SharedSubscription>().Any(shared => shared.Id == join.SharedSubscriptionId && shared.PayerAccountId == payerAccountId)
+            );
+
+    private IQueryable<SharedSubscriptionJoin> OpenOf(IQueryable<SharedSubscriptionJoin> joins)
+    {
+        var now = timeProvider.GetUtcNow();
+        return joins.Where(join =>
+            // Without its shared subscription the join has expired
+            join.SharedSubscriptionId != null
+            && join.State == SharedSubscriptionJoinState.Waiting
+            && join.EndsAt > now
+        );
+    }
+
+    private async Task<bool> TryEndJoinAsync(
+        IQueryable<SharedSubscriptionJoin> joins,
+        SharedSubscriptionJoinState state,
+        CancellationToken cancellationToken
+    )
+    {
+        var now = timeProvider.GetUtcNow();
+        return await OpenOf(joins)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(join => join.State, state).SetProperty(join => join.EndsAt, now), cancellationToken)
+            > 0;
+    }
 
     private async Task<string?> RunAsync(
         SyncOperation operation,

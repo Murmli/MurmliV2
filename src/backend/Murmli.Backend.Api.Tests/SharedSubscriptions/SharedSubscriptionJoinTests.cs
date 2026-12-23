@@ -40,6 +40,125 @@ public class SharedSubscriptionJoinTests(PostgresFixture postgres) : IClassFixtu
         Assert.Equal(1, await CountAsync<SharedSubscriptionMember>(api));
     }
 
+    [Fact]
+    public async Task ApproveJoin_OfAWaitingPerson_MakesTheAccountAMember()
+    {
+        await using var api = await StartAsync(connectionString);
+        var (payer, person, secret) = await InviteAsync(api);
+        var join = await person.RequestJoinValidAsync(secret);
+        Assert.Empty((await payer.ReadSharedSubscriptionOverviewAsync()).Members);
+
+        await payer.ApproveJoinAsync(join.JoinId).SucceedAsync();
+
+        await payer.SetDisplayNameAsync("Renamed payer").SucceedAsync();
+        var state = await person.ReadSharedSubscriptionAsync();
+        Assert.Equal(("member", "Renamed payer", false), (state.Role, state.PayerName, state.MayInvite));
+        Assert.Equal(join with { PayerName = "Renamed payer", State = "approved" }, Assert.Single(state.Joins));
+        var payerState = await payer.ReadSharedSubscriptionAsync();
+        Assert.Equal(("payer", "Renamed payer", true), (payerState.Role, payerState.PayerName, payerState.MayInvite));
+        var overview = await payer.ReadSharedSubscriptionOverviewAsync();
+        Assert.Empty(overview.Joins);
+        Assert.Equal(person.DisplayName, Assert.Single(overview.Members).Name);
+    }
+
+    [Theory]
+    [InlineData(true, false, false, false, TestProblemTypes.PayerCannotJoin)]
+    [InlineData(false, true, false, false, TestProblemTypes.AccountRefundLocked)]
+    [InlineData(false, false, true, false, TestProblemTypes.AlreadyInSharedSubscription)]
+    [InlineData(false, false, false, true, TestProblemTypes.SharedSubscriptionFull)]
+    [InlineData(true, true, false, false, TestProblemTypes.PayerCannotJoin)]
+    [InlineData(false, true, true, false, TestProblemTypes.AccountRefundLocked)]
+    [InlineData(false, true, false, true, TestProblemTypes.AccountRefundLocked)]
+    [InlineData(false, false, true, true, TestProblemTypes.AlreadyInSharedSubscription)]
+    public async Task Join_AccountCannotBecomeAMember_IsRejectedInApprovalPreviewAndRequestWithTheReason(
+        bool isPayer,
+        bool isRefundLocked,
+        bool isMember,
+        bool isFull,
+        string problemType
+    )
+    {
+        await using var api = await StartAsync(connectionString);
+        var (payer, person, secret) = await InviteAsync(api);
+        var join = await person.RequestJoinValidAsync(secret);
+        if (isPayer)
+        {
+            await SubscribeAsync(api, person);
+            await person.InviteToSubscriptionValidAsync();
+        }
+
+        if (isMember)
+        {
+            await AddMemberAsync(await SignInPayerAsync(api), person);
+        }
+
+        if (isRefundLocked)
+        {
+            await LockAfterRefundAsync(api, person);
+        }
+
+        if (isFull)
+        {
+            await AddMemberAsync(payer, await SyncTestDevice.SignInAsync(api), secret);
+            await AddMemberAsync(payer, await SyncTestDevice.SignInAsync(api), secret);
+        }
+
+        var before = await person.ReadSharedSubscriptionAsync();
+
+        await payer.ApproveJoinAsync(join.JoinId).FailAsync(HttpStatusCode.Conflict, problemType);
+        Assert.Equal(join.JoinId, Assert.Single((await payer.ReadSharedSubscriptionOverviewAsync()).Joins).JoinId);
+        await person.WithdrawJoinAsync(join.JoinId).SucceedAsync();
+        await person.PreviewSubscriptionAsync(secret).FailAsync(HttpStatusCode.Conflict, problemType);
+        await person.RequestJoinAsync(secret).FailAsync(HttpStatusCode.Conflict, problemType);
+
+        var after = await person.ReadSharedSubscriptionAsync();
+        Assert.Equal((before.Role, before.PayerName, before.MayInvite), (after.Role, after.PayerName, after.MayInvite));
+        Assert.DoesNotContain(after.Joins, own => own.State == "waiting");
+    }
+
+    [Fact]
+    public async Task ApproveJoin_ReasonOfTheRejectionIsGone_CanBeRepeated()
+    {
+        await using var api = await StartAsync(connectionString);
+        var (payer, person, secret) = await InviteAsync(api);
+        var join = await person.RequestJoinValidAsync(secret);
+        await LockAfterRefundAsync(api, person);
+        var operationId = Guid.NewGuid();
+        await payer.ApproveJoinAsync(join.JoinId, operationId).FailAsync(HttpStatusCode.Conflict, TestProblemTypes.AccountRefundLocked);
+        await RenewSubscriptionAsync(api, person);
+        await payer.ApproveJoinAsync(join.JoinId, operationId).FailAsync(HttpStatusCode.Conflict, TestProblemTypes.AccountRefundLocked);
+
+        await payer.ApproveJoinAsync(join.JoinId).SucceedAsync();
+
+        Assert.Equal("member", (await person.ReadSharedSubscriptionAsync()).Role);
+    }
+
+    [Fact]
+    public async Task AnswerJoin_OfAnotherAccount_ChangesNothing()
+    {
+        await using var api = await StartAsync(connectionString);
+        var (payer, person, secret) = await InviteAsync(api);
+        var join = await person.RequestJoinValidAsync(secret);
+        var memberWithOwnSubscription = await SignInPayerAsync(api);
+        await AddMemberAsync(payer, memberWithOwnSubscription, secret);
+        var otherPayer = await SignInPayerAsync(api);
+        await otherPayer.InviteToSubscriptionValidAsync();
+
+        foreach (var device in new[] { person, memberWithOwnSubscription })
+        {
+            await device.ApproveJoinAsync(join.JoinId).FailAsync(HttpStatusCode.Forbidden, TestProblemTypes.NotSharedSubscriptionPayer);
+            await device.DeclineJoinAsync(join.JoinId).FailAsync(HttpStatusCode.Forbidden, TestProblemTypes.NotSharedSubscriptionPayer);
+        }
+
+        foreach (var device in new[] { otherPayer, await SignInPayerAsync(api) })
+        {
+            await device.ApproveJoinAsync(join.JoinId).FailAsync(HttpStatusCode.NotFound, TestProblemTypes.SharedSubscriptionJoinNotOpen);
+            await device.DeclineJoinAsync(join.JoinId).FailAsync(HttpStatusCode.NotFound, TestProblemTypes.SharedSubscriptionJoinNotOpen);
+        }
+
+        Assert.Equal(join, Assert.Single((await person.ReadSharedSubscriptionAsync()).Joins));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(null)]
@@ -90,9 +209,14 @@ public class SharedSubscriptionJoinTests(PostgresFixture postgres) : IClassFixtu
         Assert.Equal("waiting", (await person.PreviewSubscriptionValidAsync(invitation.GetSecret())).State);
         Assert.Equal(join, await person.RequestJoinValidAsync(invitation.GetSecret()));
         Assert.Equal(join.JoinId, Assert.Single((await payer.ReadSharedSubscriptionOverviewAsync()).Joins).JoinId);
+
+        await payer.ApproveJoinAsync(join.JoinId).SucceedAsync();
+        Assert.Equal("member", (await person.PreviewSubscriptionValidAsync(invitation.GetSecret())).State);
+        Assert.Equal(join with { State = "approved" }, await person.RequestJoinValidAsync(invitation.GetSecret()));
     }
 
     [Theory]
+    [InlineData("declined")]
     [InlineData("expired")]
     [InlineData("withdrawn")]
     public async Task Join_NoLongerOpen_IsNamedUntilTheRetentionEnds(string state)
@@ -101,20 +225,28 @@ public class SharedSubscriptionJoinTests(PostgresFixture postgres) : IClassFixtu
         var (payer, person, secret) = await InviteAsync(api);
         var join = await person.RequestJoinValidAsync(secret);
 
-        if (state == "expired")
+        switch (state)
         {
-            api.TimeProvider.Advance(JoinLifetime - TimeSpan.FromMilliseconds(1));
-            Assert.Equal(join, Assert.Single((await person.ReadSharedSubscriptionAsync()).Joins));
-            api.TimeProvider.Advance(TimeSpan.FromMilliseconds(1));
-        }
-        else
-        {
-            await person.WithdrawJoinAsync(join.JoinId).SucceedAsync();
+            case "declined":
+                await payer.DeclineJoinAsync(join.JoinId).SucceedAsync();
+                break;
+            case "expired":
+                api.TimeProvider.Advance(JoinLifetime - TimeSpan.FromMilliseconds(1));
+                Assert.Equal(join, Assert.Single((await person.ReadSharedSubscriptionAsync()).Joins));
+                api.TimeProvider.Advance(TimeSpan.FromMilliseconds(1));
+                break;
+            default:
+                await person.WithdrawJoinAsync(join.JoinId).SucceedAsync();
+                break;
         }
 
         var ended = join with { State = state };
-        Assert.Equal(ended, Assert.Single((await person.ReadSharedSubscriptionAsync()).Joins));
-        Assert.Empty((await payer.ReadSharedSubscriptionOverviewAsync()).Joins);
+        var own = await person.ReadSharedSubscriptionAsync();
+        Assert.Equal(("none", ended), (own.Role, Assert.Single(own.Joins)));
+        var overview = await payer.ReadSharedSubscriptionOverviewAsync();
+        Assert.Equal((0, 0), (overview.Joins.Count, overview.Members.Count));
+        await payer.ApproveJoinAsync(join.JoinId).FailAsync(HttpStatusCode.NotFound, TestProblemTypes.SharedSubscriptionJoinNotOpen);
+        await payer.DeclineJoinAsync(join.JoinId).FailAsync(HttpStatusCode.NotFound, TestProblemTypes.SharedSubscriptionJoinNotOpen);
         Assert.Equal("none", (await person.PreviewSubscriptionValidAsync(secret)).State);
         await person.WithdrawJoinAsync(join.JoinId).FailAsync(HttpStatusCode.NotFound, TestProblemTypes.SharedSubscriptionJoinNotOpen);
 
@@ -126,6 +258,22 @@ public class SharedSubscriptionJoinTests(PostgresFixture postgres) : IClassFixtu
         api.TimeProvider.Advance(TimeSpan.FromMilliseconds(1));
         await RunCleanupAsync(api);
         Assert.Empty((await person.ReadSharedSubscriptionAsync()).Joins);
+    }
+
+    [Fact]
+    public async Task Cleanup_ApprovedJoin_KeepsTheMembership()
+    {
+        await using var api = await StartAsync(connectionString);
+        var payer = await SignInPayerAsync(api, endDay: 100);
+        var member = await SyncTestDevice.SignInAsync(api);
+        await AddMemberAsync(payer, member);
+
+        api.TimeProvider.Advance(EndedJoinRetention + TimeSpan.FromMilliseconds(1));
+        await RunCleanupAsync(api);
+
+        var state = await member.ReadSharedSubscriptionAsync();
+        Assert.Equal(("member", 0), (state.Role, state.Joins.Count));
+        Assert.Single((await payer.ReadSharedSubscriptionOverviewAsync()).Members);
     }
 
     [Fact]
@@ -237,10 +385,10 @@ public class SharedSubscriptionJoinTests(PostgresFixture postgres) : IClassFixtu
     }
 
     [Fact]
-    public async Task Operation_SameIdForTheOtherOperation_ReturnsInvalidRequest()
+    public async Task Operation_SameIdForAnotherOperation_ReturnsInvalidRequest()
     {
         await using var api = await StartAsync(connectionString);
-        var (_, person, secret) = await InviteAsync(api);
+        var (payer, person, secret) = await InviteAsync(api);
         var (requestId, withdrawalId) = (Guid.NewGuid(), Guid.NewGuid());
         await person.RequestJoinAsync(secret, requestId).SucceedAsync();
         var join = Assert.Single((await person.ReadSharedSubscriptionAsync()).Joins);
@@ -251,6 +399,13 @@ public class SharedSubscriptionJoinTests(PostgresFixture postgres) : IClassFixtu
         await person.WithdrawJoinAsync(join.JoinId, withdrawalId).SucceedAsync();
         await person.RequestJoinAsync(secret, withdrawalId).FailAsync(HttpStatusCode.BadRequest, TestProblemTypes.InvalidRequest);
         Assert.Equal("withdrawn", Assert.Single((await person.ReadSharedSubscriptionAsync()).Joins).State);
+
+        var answerId = Guid.NewGuid();
+        await payer.DeclineJoinAsync((await person.RequestJoinValidAsync(secret)).JoinId, answerId).SucceedAsync();
+        var newJoin = await person.RequestJoinValidAsync(secret);
+        await payer.ApproveJoinAsync(newJoin.JoinId, answerId).FailAsync(HttpStatusCode.BadRequest, TestProblemTypes.InvalidRequest);
+        await payer.DeclineJoinAsync(newJoin.JoinId, answerId).FailAsync(HttpStatusCode.BadRequest, TestProblemTypes.InvalidRequest);
+        Assert.Equal(newJoin, Assert.Single((await person.ReadSharedSubscriptionAsync()).Joins));
     }
 
     [Theory]
@@ -260,7 +415,7 @@ public class SharedSubscriptionJoinTests(PostgresFixture postgres) : IClassFixtu
     public async Task Operations_WithoutValidOperationId_AreInvalid(string? operationId)
     {
         await using var api = await StartAsync(connectionString);
-        var (_, person, secret) = await InviteAsync(api);
+        var (payer, person, secret) = await InviteAsync(api);
 
         await person
             .RequestJoinAsync(new SharedSubscriptionJoinRequest(secret, true), operationId)
@@ -268,9 +423,13 @@ public class SharedSubscriptionJoinTests(PostgresFixture postgres) : IClassFixtu
         Assert.Empty((await person.ReadSharedSubscriptionAsync()).Joins);
 
         var join = await person.RequestJoinValidAsync(secret);
-        await person
-            .SendOperationAsync(HttpMethod.Post, $"{SharedSubscriptionRequests.Path}/joins/{join.JoinId}/withdraw", operationId)
-            .FailAsync(HttpStatusCode.BadRequest, TestProblemTypes.InvalidRequest);
+        foreach (var (device, operation) in new[] { (person, "withdraw"), (payer, "approve"), (payer, "decline") })
+        {
+            await device
+                .SendOperationAsync(HttpMethod.Post, $"{SharedSubscriptionRequests.Path}/joins/{join.JoinId}/{operation}", operationId)
+                .FailAsync(HttpStatusCode.BadRequest, TestProblemTypes.InvalidRequest);
+        }
+
         Assert.Equal(join, Assert.Single((await person.ReadSharedSubscriptionAsync()).Joins));
     }
 
@@ -279,6 +438,10 @@ public class SharedSubscriptionJoinTests(PostgresFixture postgres) : IClassFixtu
     [InlineData("request", false)]
     [InlineData("withdraw", true)]
     [InlineData("withdraw", false)]
+    [InlineData("approve", true)]
+    [InlineData("approve", false)]
+    [InlineData("decline", true)]
+    [InlineData("decline", false)]
     public async Task Operation_AnswerOfTheCommitIsLost_RunsOnce(string operation, bool reachesDatabase)
     {
         var commits = new LostCommitAnswer { ReachesDatabase = reachesDatabase };
@@ -294,14 +457,22 @@ public class SharedSubscriptionJoinTests(PostgresFixture postgres) : IClassFixtu
         }
 
         var join = await person.RequestJoinValidAsync(secret);
-        if (operation == "withdraw")
+        if (operation != "request")
         {
             commits.CommitsUntilLoss = 1;
-            await person.WithdrawJoinAsync(join.JoinId).SucceedAsync();
+            await (
+                operation switch
+                {
+                    "withdraw" => person.WithdrawJoinAsync(join.JoinId),
+                    "approve" => payer.ApproveJoinAsync(join.JoinId),
+                    _ => payer.DeclineJoinAsync(join.JoinId),
+                }
+            ).SucceedAsync();
         }
 
         Assert.Equal(0, commits.CommitsUntilLoss);
-        Assert.Equal(operation == "request" ? 1 : 0, (await payer.ReadSharedSubscriptionOverviewAsync()).Joins.Count);
+        var overview = await payer.ReadSharedSubscriptionOverviewAsync();
+        Assert.Equal((operation == "request" ? 1 : 0, operation == "approve" ? 1 : 0), (overview.Joins.Count, overview.Members.Count));
         Assert.Equal(1, await CountAsync<SharedSubscriptionJoin>(api));
     }
 
@@ -426,6 +597,52 @@ public class SharedSubscriptionJoinTests(PostgresFixture postgres) : IClassFixtu
 
         Assert.Equal(join with { State = "futureState" }, Assert.Single((await person.ReadSharedSubscriptionAsync()).Joins));
     }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task State_JoinIsApprovedBetweenItsStatements_ShowsTheWaitingJoinOrTheMembership(int statementsBefore)
+    {
+        var read = new InterruptedSharedSubscriptionRead();
+        await using var api = await StartInterruptedAsync(read);
+        var (payer, person, secret) = await InviteAsync(api);
+        var join = await person.RequestJoinValidAsync(secret);
+        read.Interruption = () => payer.ApproveJoinAsync(join.JoinId).SucceedAsync();
+        read.StatementsUntilInterruption = statementsBefore;
+
+        var state = await person.ReadSharedSubscriptionAsync();
+
+        Assert.Equal(0, read.StatementsUntilInterruption);
+        Assert.True(state.Role == "member" || state.Joins.Contains(join));
+        Assert.Equal("member", (await person.ReadSharedSubscriptionAsync()).Role);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public async Task State_PayerIsDeletedBetweenItsStatements_ShowsTheApprovedJoinOnlyWithTheMembership(int statementsBefore)
+    {
+        var read = new InterruptedSharedSubscriptionRead();
+        await using var api = await StartInterruptedAsync(read);
+        var payer = await SignInPayerAsync(api);
+        var member = await SyncTestDevice.SignInAsync(api);
+        await AddMemberAsync(payer, member);
+        read.Interruption = async () => Assert.Equal(HttpStatusCode.NoContent, await api.DeleteMeAsync(payer.AuthUserId));
+        read.StatementsUntilInterruption = statementsBefore;
+
+        var state = await member.ReadSharedSubscriptionAsync();
+
+        Assert.Equal(0, read.StatementsUntilInterruption);
+        Assert.Equal(state.Role == "member" ? 1 : 0, state.Joins.Count);
+        Assert.Equal("none", (await member.ReadSharedSubscriptionAsync()).Role);
+    }
+
+    private Task<ApiHost> StartInterruptedAsync(InterruptedSharedSubscriptionRead read) =>
+        StartAsync(
+            connectionString,
+            configureServices: services => services.ConfigureDbContext<MurmliDbContext>(options => options.AddInterceptors(read))
+        );
 
     private static Task<List<Guid>> ReadStoredWaitingJoinIdsAsync(ApiHost api) =>
         api.QueryDatabaseAsync(context =>

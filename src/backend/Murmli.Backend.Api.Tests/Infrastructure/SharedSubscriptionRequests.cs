@@ -63,6 +63,12 @@ internal static class SharedSubscriptionRequests
     public static Task<HttpResponseMessage> WithdrawJoinAsync(this SyncTestDevice device, Guid joinId, Guid? operationId = null) =>
         device.SendOperationAsync(HttpMethod.Post, $"{Path}/joins/{joinId}/withdraw", (operationId ?? Guid.NewGuid()).ToString());
 
+    public static Task<HttpResponseMessage> ApproveJoinAsync(this SyncTestDevice device, Guid joinId, Guid? operationId = null) =>
+        device.SendOperationAsync(HttpMethod.Post, $"{Path}/joins/{joinId}/approve", (operationId ?? Guid.NewGuid()).ToString());
+
+    public static Task<HttpResponseMessage> DeclineJoinAsync(this SyncTestDevice device, Guid joinId, Guid? operationId = null) =>
+        device.SendOperationAsync(HttpMethod.Post, $"{Path}/joins/{joinId}/decline", (operationId ?? Guid.NewGuid()).ToString());
+
     public static async Task SucceedAsync(this Task<HttpResponseMessage> sending)
     {
         using var response = await sending;

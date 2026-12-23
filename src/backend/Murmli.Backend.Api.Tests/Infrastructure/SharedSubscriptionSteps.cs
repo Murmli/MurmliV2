@@ -51,6 +51,15 @@ internal static class SharedSubscriptionSteps
         Assert.True(await RevenueCatSteps.IsLockedAsync(api, device.AccountId));
     }
 
+    public static async Task<Guid> AddMemberAsync(SyncTestDevice payer, SyncTestDevice member, string? secret = null)
+    {
+        await member.RequestJoinAsync(secret ?? (await payer.InviteToSubscriptionValidAsync()).GetSecret()).SucceedAsync();
+        var waiting = (await payer.ReadSharedSubscriptionOverviewAsync()).Joins;
+        await payer.ApproveJoinAsync(Assert.Single(waiting, join => join.Name == member.DisplayName).JoinId).SucceedAsync();
+        var members = (await payer.ReadSharedSubscriptionOverviewAsync()).Members;
+        return Assert.Single(members, person => person.Name == member.DisplayName).MemberId;
+    }
+
     public static Task RunCleanupAsync(ApiHost api) =>
         api.Services.GetRequiredService<SyncCleanupRunner>().RunAsync(TestContext.Current.CancellationToken);
 

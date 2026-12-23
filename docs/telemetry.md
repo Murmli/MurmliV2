@@ -184,7 +184,7 @@ Die [Abo-Teilung](billing.md#abo-teilung) loggt nur Ids, nie Geheimnis, Hash, Li
 | Id | Event | Level | Properties | Wann |
 | --- | --- | --- | --- | --- |
 | 2014 | `SharedSubscriptionInvitationCreated` | Information | `InvitationId`, `SharedSubscriptionId` | ein Zahler erzeugt eine Einladung |
-| 2015 | `SharedSubscriptionOperationCompleted` | Information | `OperationKind` (`requestSharedSubscriptionJoin` oder `withdrawSharedSubscriptionJoin`), `InvitationId` (nur beim Anfragen; leer, wenn die Einladung unbekannt ist oder unter der Vorgangs-ID schon ein anderer Vorgang steht), `JoinId` (nur beim Zurückziehen), `Reason` (Schlüssel der Ablehnung, leer bei Erfolg) | ein Vorgang mit Vorgangs-ID endet, auch mit einer Ablehnung; nicht für eine Wiederholung und nicht für Ablehnungen vor dem Vorgang (Header, Body, Einwilligung, Geheimnis, Rate-Limit) |
+| 2015 | `SharedSubscriptionOperationCompleted` | Information | `OperationKind` (`requestSharedSubscriptionJoin`, `withdrawSharedSubscriptionJoin`, `approveSharedSubscriptionJoin` oder `declineSharedSubscriptionJoin`), `InvitationId` (nur beim Anfragen; leer, wenn die Einladung unbekannt ist oder unter der Vorgangs-ID schon ein anderer Vorgang steht), `JoinId` (nicht beim Anfragen), `Reason` (Schlüssel der Ablehnung, leer bei Erfolg) | ein Vorgang mit Vorgangs-ID endet, auch mit einer Ablehnung; nicht für eine Wiederholung und nicht für Ablehnungen vor dem Vorgang (Header, Body, Einwilligung, Geheimnis, Rate-Limit) |
 | 2016 | `SharedSubscriptionJoinExpired` | Information | `JoinId` | der Aufräum-Lauf findet einen wartenden Beitritt nach seinem Ablauf; ein vorher durch eine neue Anfrage ersetzter fehlt |
 
 ### KI

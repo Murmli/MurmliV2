@@ -22,7 +22,9 @@ public class SharedSubscriptionTelemetryTests(PostgresFixture postgres) : IClass
         string secret;
         Guid invitationId;
         Guid withdrawnJoinId;
+        Guid declinedJoinId;
         Guid expiredJoinId;
+        Guid approvedJoinId;
         await using (
             var api = await ApiHost.StartAsync(
                 postgres.CreateDatabaseConnectionString(),
@@ -40,8 +42,10 @@ public class SharedSubscriptionTelemetryTests(PostgresFixture postgres) : IClass
             var (requestId, withdrawalId) = (Guid.NewGuid(), Guid.NewGuid());
             withdrawnJoinId = (await person.RequestJoinValidAsync(secret)).JoinId;
             await person.WithdrawJoinAsync(withdrawnJoinId, withdrawalId).SucceedAsync();
-            Func<Task<HttpResponseMessage>>[] requests =
-            [
+            declinedJoinId = (await (await SyncTestDevice.SignInAsync(api)).RequestJoinValidAsync(secret)).JoinId;
+            expiredJoinId = (await (await SyncTestDevice.SignInAsync(api)).RequestJoinValidAsync(secret)).JoinId;
+            await AssertNoAnswerShowsAnAccountIdAsync(
+                [payer.AccountId, person.AccountId],
                 () => person.PreviewSubscriptionAsync(secret),
                 () => person.RequestJoinAsync(secret, requestId),
                 () => person.RequestJoinAsync(secret, requestId),
@@ -53,17 +57,17 @@ public class SharedSubscriptionTelemetryTests(PostgresFixture postgres) : IClass
                 () => payer.RevokeSubscriptionInvitationAsync(invitationId),
                 () => person.PreviewSubscriptionAsync(secret),
                 () => payer.PreviewSubscriptionAsync(new string('A', secret.Length)),
-                () => payer.RequestJoinAsync(new string('A', secret.Length)),
-            ];
-            foreach (var request in requests)
-            {
-                using var response = await request();
-                var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
-                Assert.DoesNotContain(payer.AccountId.ToString(), body, StringComparison.OrdinalIgnoreCase);
-                Assert.DoesNotContain(person.AccountId.ToString(), body, StringComparison.OrdinalIgnoreCase);
-            }
-
-            expiredJoinId = Assert.Single((await payer.ReadSharedSubscriptionOverviewAsync()).Joins).JoinId;
+                () => payer.RequestJoinAsync(new string('A', secret.Length))
+            );
+            approvedJoinId = Assert.Single((await person.ReadSharedSubscriptionAsync()).Joins).JoinId;
+            await AssertNoAnswerShowsAnAccountIdAsync(
+                [payer.AccountId, person.AccountId],
+                () => payer.DeclineJoinAsync(declinedJoinId),
+                () => payer.ApproveJoinAsync(approvedJoinId),
+                () => payer.ApproveJoinAsync(approvedJoinId),
+                () => payer.GetSharedSubscriptionOverviewAsync(),
+                () => person.SendAuthorizedAsync(HttpMethod.Get, SharedSubscriptionRequests.Path)
+            );
             api.TimeProvider.Advance(TimeSpan.FromDays(2));
             await RunCleanupAsync(api);
             await RunCleanupAsync(api);
@@ -77,9 +81,14 @@ public class SharedSubscriptionTelemetryTests(PostgresFixture postgres) : IClass
                 ("requestSharedSubscriptionJoin", invitationId, null, null),
                 ("withdrawSharedSubscriptionJoin", null, withdrawnJoinId, null),
                 ("requestSharedSubscriptionJoin", invitationId, null, null),
+                ("requestSharedSubscriptionJoin", invitationId, null, null),
+                ("requestSharedSubscriptionJoin", invitationId, null, null),
                 ("requestSharedSubscriptionJoin", null, null, "operationConflict"),
                 ("withdrawSharedSubscriptionJoin", null, withdrawnJoinId, "sharedSubscriptionJoinNotOpen"),
                 ("requestSharedSubscriptionJoin", null, null, "invitationNotFound"),
+                ("declineSharedSubscriptionJoin", null, declinedJoinId, null),
+                ("approveSharedSubscriptionJoin", null, approvedJoinId, null),
+                ("approveSharedSubscriptionJoin", null, approvedJoinId, "sharedSubscriptionJoinNotOpen"),
             ],
             logRecords
                 .Where(logRecord => logRecord.EventId.Name == "SharedSubscriptionOperationCompleted")
@@ -107,5 +116,15 @@ public class SharedSubscriptionTelemetryTests(PostgresFixture postgres) : IClass
                     hidden => Assert.DoesNotContain(hidden, description, StringComparison.OrdinalIgnoreCase)
                 )
         );
+    }
+
+    private static async Task AssertNoAnswerShowsAnAccountIdAsync(Guid[] accountIds, params Func<Task<HttpResponseMessage>>[] requests)
+    {
+        foreach (var request in requests)
+        {
+            using var response = await request();
+            var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+            Assert.All(accountIds, accountId => Assert.DoesNotContain(accountId.ToString(), body, StringComparison.OrdinalIgnoreCase));
+        }
     }
 }

@@ -54,9 +54,7 @@ internal sealed class SharedSubscriptionReader(
     public async Task<SharedSubscriptionStateResponse> ReadStateAsync(Guid accountId, CancellationToken cancellationToken = default)
     {
         var now = timeProvider.GetUtcNow();
-        var shared = await FindOfAccountAsync(accountId, cancellationToken);
-        // Also null when the shared subscription has gone since the lookup
-        var payerName = shared is null ? null : await ReadPayerNameAsync(shared.Id, cancellationToken);
+        // Read before the role: an approval in between would otherwise show neither the join nor the membership
         var joins = await context
             .Set<SharedSubscriptionJoin>()
             .Where(join => join.AccountId == accountId)
@@ -65,6 +63,7 @@ internal sealed class SharedSubscriptionReader(
             .Select(join => new
             {
                 join.Id,
+                join.SharedSubscriptionId,
                 // Past the converter, which fails on a state a newer version has stored
                 State = (string)(object)join.State,
                 IsOver = join.EndsAt <= now || join.SharedSubscriptionId == null,
@@ -75,6 +74,9 @@ internal sealed class SharedSubscriptionReader(
                     .SingleOrDefault(),
             })
             .ToListAsync(cancellationToken);
+        var shared = await FindOfAccountAsync(accountId, cancellationToken);
+        // Also null when the shared subscription has gone since the lookup
+        var payerName = shared is null ? null : await ReadPayerNameAsync(shared.Id, cancellationToken);
         return new SharedSubscriptionStateResponse(
             shared is null || payerName is null ? SharedSubscriptionStanding.None
                 : shared.PayerAccountId == accountId ? SharedSubscriptionStanding.Payer
@@ -82,11 +84,17 @@ internal sealed class SharedSubscriptionReader(
             payerName,
             await IsPayerAsync(accountId, shared, cancellationToken),
             [
-                .. joins.Select(join => new SharedSubscriptionOwnJoinResponse(
-                    join.Id,
-                    join.PayerName,
-                    join.IsOver && join.State == SharedSubscriptionJoinState.Waiting.Key ? SharedSubscriptionJoinState.Expired.Key : join.State
-                )),
+                .. joins
+                    // An approved join says something only while its membership lasts
+                    .Where(join =>
+                        join.State != SharedSubscriptionJoinState.Approved.Key
+                        || (payerName is not null && join.SharedSubscriptionId == shared?.Id)
+                    )
+                    .Select(join => new SharedSubscriptionOwnJoinResponse(
+                        join.Id,
+                        join.PayerName,
+                        join.IsOver && join.State == SharedSubscriptionJoinState.Waiting.Key ? SharedSubscriptionJoinState.Expired.Key : join.State
+                    )),
             ],
             now.ToUnixTimeMilliseconds()
         );
@@ -124,9 +132,18 @@ internal sealed class SharedSubscriptionReader(
             .ThenBy(join => join.Id)
             .Select(join => new SharedSubscriptionWaitingJoinResponse(join.Id, join.DisplayName ?? ""))
             .ToListAsync(cancellationToken);
+        var members = await context
+            .Set<SharedSubscriptionMember>()
+            .Where(member => member.SharedSubscriptionId == sharedSubscriptionId && member.AccountId != accountId)
+            .Join(context.Users, member => member.AccountId, user => user.Id, (member, user) => new { member.Id, Name = user.DisplayName ?? "" })
+            .OrderBy(member => member.Name)
+            .ThenBy(member => member.Id)
+            .Select(member => new SharedSubscriptionMemberResponse(member.Id, member.Name))
+            .ToListAsync(cancellationToken);
         return new SharedSubscriptionOverviewResponse(
             [.. invitations.Select(invitation => new InvitationResponse(invitation.Id, invitation.ExpiresAt.ToUnixTimeMilliseconds()))],
             joins,
+            members,
             now.ToUnixTimeMilliseconds()
         );
     }

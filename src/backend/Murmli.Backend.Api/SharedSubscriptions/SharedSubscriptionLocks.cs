@@ -6,7 +6,7 @@ namespace Murmli.Backend.Api.SharedSubscriptions;
 
 internal static class SharedSubscriptionLocks
 {
-    // Conflicts with the deletion marker, so no account opens a shared subscription or asks to join one after its deletion has begun
+    // Conflicts with the deletion marker, so no account opens or joins a shared subscription or asks to join one after its deletion has begun
     public static async Task<bool> LockActiveAccountAsync(this MurmliDbContext context, Guid accountId, CancellationToken cancellationToken = default) =>
         (
             await context
