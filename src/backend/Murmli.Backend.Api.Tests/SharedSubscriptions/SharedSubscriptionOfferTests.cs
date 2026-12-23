@@ -1,8 +1,6 @@
 using System.Net;
-using Microsoft.Extensions.DependencyInjection;
 using Murmli.Backend.Api.SharedSubscriptions;
 using Murmli.Backend.Api.Tests.Infrastructure;
-using Murmli.Backend.Data;
 using Murmli.Backend.Data.Billing;
 using static Murmli.Backend.Api.Tests.Infrastructure.SharedSubscriptionSteps;
 
@@ -402,7 +400,7 @@ public class SharedSubscriptionOfferTests(PostgresFixture postgres) : IClassFixt
         await using var api = await StartAsync(
             connectionString,
             configuration: new() { ["Database:MaxRetryDelay"] = "00:00:00.010" },
-            configureServices: services => services.ConfigureDbContext<MurmliDbContext>(options => options.AddInterceptors(commits))
+            interceptor: commits
         );
         var payer = await SignInPayerAsync(api);
         var member = await SyncTestDevice.SignInAsync(api);
@@ -440,10 +438,7 @@ public class SharedSubscriptionOfferTests(PostgresFixture postgres) : IClassFixt
     public async Task State_PersonChangesTheSharedSubscriptionBetweenItsStatements_ShowsOnlyOffersOfTheNamedOne(bool isMember, int statementsBefore)
     {
         var read = new InterruptedSharedSubscriptionRead();
-        await using var api = await StartAsync(
-            connectionString,
-            configureServices: services => services.ConfigureDbContext<MurmliDbContext>(options => options.AddInterceptors(read))
-        );
+        await using var api = await StartAsync(connectionString, interceptor: read);
         var person = await SyncTestDevice.SignInAsync(api);
         if (isMember)
         {

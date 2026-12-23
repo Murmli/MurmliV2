@@ -2,10 +2,8 @@ using System.Diagnostics;
 using System.Net;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Murmli.Backend.Api.Tests.Infrastructure;
-using Murmli.Backend.Data;
 using Murmli.Backend.Data.Extensions;
 using Murmli.Backend.Data.ShoppingLists;
 using Murmli.Backend.Sync.Protocol;
@@ -1053,7 +1051,7 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
         await using var api = await ApiHost.StartAsync(
             connectionString,
             new Dictionary<string, string?> { ["Database:MaxRetryDelay"] = "00:00:00.010" },
-            configureServices: services => services.ConfigureDbContext<MurmliDbContext>(options => options.AddInterceptors(commits))
+            interceptor: commits
         );
         var (device, _, itemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
         api.AiProvider.AnswerWithText(isUsable ? OneArticle : "no result");
@@ -1222,11 +1220,7 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
     {
         var claim = new HeldRefinementClaim();
         await using var api = await ApiHost.StartAsync(connectionString);
-        await using var stuckApi = await ApiHost.StartAsync(
-            connectionString,
-            timeProvider: api.TimeProvider,
-            configureServices: services => services.ConfigureDbContext<MurmliDbContext>(options => options.AddInterceptors(claim))
-        );
+        await using var stuckApi = await ApiHost.StartAsync(connectionString, timeProvider: api.TimeProvider, interceptor: claim);
         var (device, listId, _) = await ItemRefinementSteps.CreateRawItemAsync(api);
         await ItemRefinementSteps.RunAsync(api);
         api.TimeProvider.Advance(RetryDelays[0]);

@@ -1,9 +1,6 @@
 using System.Net;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Murmli.Backend.Api.Tests.Infrastructure;
-using Murmli.Backend.Data;
 using Murmli.Backend.Data.Sync;
 using Murmli.Backend.Sync.Protocol;
 using OpenTelemetry.Logs;
@@ -394,7 +391,7 @@ public class MembershipEndpointsTests(SyncApiFixture fixture) : IClassFixture<Sy
             fixture.CreateDatabaseConnectionString(),
             new Dictionary<string, string?> { ["Database:MaxRetryDelay"] = "00:00:00.010" },
             testDataTypes: true,
-            configureServices: services => services.ConfigureDbContext<MurmliDbContext>(options => options.AddInterceptors(commits))
+            interceptor: commits
         );
         var (owner, boardId) = await SharingSteps.CreateBoardAsync(api);
         var memberId = await SharingSteps.AddMemberAsync(api, owner, await SyncTestDevice.SignInAsync(api), boardId);

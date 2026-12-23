@@ -1,8 +1,5 @@
 using System.Net;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using Murmli.Backend.Api.Tests.Infrastructure;
-using Murmli.Backend.Data;
 using static Murmli.Backend.Api.Tests.Infrastructure.SharedSubscriptionSteps;
 
 namespace Murmli.Backend.Api.Tests.SharedSubscriptions;
@@ -311,7 +308,7 @@ public class SharedSubscriptionMemberTests(PostgresFixture postgres) : IClassFix
         await using var api = await StartAsync(
             connectionString,
             configuration: new() { ["Database:MaxRetryDelay"] = "00:00:00.010" },
-            configureServices: services => services.ConfigureDbContext<MurmliDbContext>(options => options.AddInterceptors(commits))
+            interceptor: commits
         );
         var payer = await SignInPayerAsync(api);
         var member = await SyncTestDevice.SignInAsync(api);
@@ -339,7 +336,7 @@ public class SharedSubscriptionMemberTests(PostgresFixture postgres) : IClassFix
         await using var api = await StartAsync(
             connectionString,
             configuration: new() { ["Database:MaxRetryDelay"] = "00:00:00.010" },
-            configureServices: services => services.ConfigureDbContext<MurmliDbContext>(options => options.AddInterceptors(commits))
+            interceptor: commits
         );
         var payer = await SignInPayerAsync(api);
         var member = await SyncTestDevice.SignInAsync(api);

@@ -1,9 +1,7 @@
 using System.Net;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using Murmli.Backend.Api.SharedSubscriptions;
 using Murmli.Backend.Api.Tests.Infrastructure;
-using Murmli.Backend.Data;
 using Murmli.Backend.Data.Billing;
 using static Murmli.Backend.Api.Tests.Infrastructure.SharedSubscriptionSteps;
 
@@ -453,7 +451,7 @@ public class SharedSubscriptionJoinTests(PostgresFixture postgres) : IClassFixtu
         await using var api = await StartAsync(
             connectionString,
             configuration: new() { ["Database:MaxRetryDelay"] = "00:00:00.010" },
-            configureServices: services => services.ConfigureDbContext<MurmliDbContext>(options => options.AddInterceptors(commits))
+            interceptor: commits
         );
         var (payer, person, secret) = await InviteAsync(api);
         if (operation == "request")
@@ -665,10 +663,7 @@ public class SharedSubscriptionJoinTests(PostgresFixture postgres) : IClassFixtu
     }
 
     private Task<ApiHost> StartInterruptedAsync(InterruptedSharedSubscriptionRead read) =>
-        StartAsync(
-            connectionString,
-            configureServices: services => services.ConfigureDbContext<MurmliDbContext>(options => options.AddInterceptors(read))
-        );
+        StartAsync(connectionString, interceptor: read);
 
     private static Task<List<Guid>> ReadStoredWaitingJoinIdsAsync(ApiHost api) =>
         api.QueryDatabaseAsync(context =>

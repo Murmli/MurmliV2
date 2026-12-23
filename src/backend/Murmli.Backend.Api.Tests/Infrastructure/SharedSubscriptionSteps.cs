@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Murmli.Backend.Data.Sync;
 using Murmli.Backend.Sync.Cleanup;
@@ -14,12 +15,12 @@ internal static class SharedSubscriptionSteps
         string connectionString,
         string changedDefaults = "{}",
         Dictionary<string, string?>? configuration = null,
-        Action<IServiceCollection>? configureServices = null
+        IInterceptor? interceptor = null
     ) =>
         ApiHost.StartAsync(
             connectionString,
             new Dictionary<string, string?>(configuration ?? []) { ["Billing:Defaults"] = BillingDefaultsJson.With(changedDefaults) },
-            configureServices: configureServices,
+            interceptor: interceptor,
             usesRealAccountAccess: true
         );
 

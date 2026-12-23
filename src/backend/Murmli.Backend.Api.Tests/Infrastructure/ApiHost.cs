@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -131,6 +132,7 @@ internal sealed class ApiHost : IAsyncDisposable
         CancellationTokenSource? cleanupCancellation = null,
         AiProviderHttpMessageHandler? aiProvider = null,
         Action<IServiceCollection>? configureServices = null,
+        IInterceptor? interceptor = null,
         RevenueCatHttpMessageHandler? revenueCat = null,
         bool usesRealRevenueCatHandler = false,
         AccountAccessControl? accountAccess = null,
@@ -179,6 +181,11 @@ internal sealed class ApiHost : IAsyncDisposable
         }
 
         configureServices?.Invoke(builder.Services);
+        if (interceptor is not null)
+        {
+            builder.Services.ConfigureDbContext<MurmliDbContext>(options => options.AddInterceptors(interceptor));
+        }
+
         if (testDataTypes)
         {
             builder.Services.ConfigureDbContext<MurmliDbContext>(options =>

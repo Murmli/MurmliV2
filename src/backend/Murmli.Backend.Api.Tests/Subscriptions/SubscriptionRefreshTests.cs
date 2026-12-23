@@ -5,7 +5,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Murmli.Backend.Api.Tests.Infrastructure;
-using Murmli.Backend.Data;
 using Murmli.Backend.Data.Billing;
 using OpenTelemetry.Logs;
 using static Murmli.Backend.Api.Tests.Infrastructure.RevenueCatSteps;
@@ -52,7 +51,7 @@ public class SubscriptionRefreshTests(PostgresFixture postgres) : IClassFixture<
         await using var api = await ApiHost.StartAsync(
             connectionString,
             new Dictionary<string, string?> { ["Database:MaxRetryDelay"] = "00:00:00.010" },
-            configureServices: services => services.ConfigureDbContext<MurmliDbContext>(options => options.AddInterceptors(commits))
+            interceptor: commits
         );
         var accountId = await api.GetMeAsync(AuthUserId);
         api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
