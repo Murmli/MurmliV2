@@ -321,6 +321,10 @@ class _RecordedStop {
       await _attempt('The ${role.name} process could not be ended.', () async {
         if (await _isAlive(identity)) {
           await _quietly(() => endProcessTree(identity.pid));
+          // A child started while the tree was being ended is not part of it.
+          for (final child in await readChildren(identity)) {
+            await _quietly(() => endProcessTree(child.pid));
+          }
         }
       });
     }

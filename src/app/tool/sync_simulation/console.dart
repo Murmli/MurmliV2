@@ -43,14 +43,15 @@ class InterruptConsole {
   }
 
   Future<void> restore() async {
-    await _signal.cancel();
-    await _keys?.cancel();
+    // Before the cancelling, which closes the standard input on Windows.
     try {
       _restoreMode?.call();
     } on Exception catch (error) {
       stderr.writeln('The console could not be restored: $error');
     }
     _restoreMode = null;
+    await _signal.cancel();
+    await _keys?.cancel();
   }
 }
 
