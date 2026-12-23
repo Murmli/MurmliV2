@@ -77,7 +77,7 @@ Nach einer Änderung am `Gemfile` ohne `--update fastlane`.
 | Kein fastlane match | Bräuchte Repo oder Bucket für Zertifikate und Profile plus `MATCH_PASSWORD`. |
 | Signieren auch in Pull Requests | Abgelaufenes Zertifikat, Profil ohne neue Capability oder fehlende Vereinbarung fallen vor dem Merge auf. |
 | Apple-Secrets im Repository, nicht im Environment `development` | Pull Requests signieren, das Environment lässt nur `main` zu. Pull Requests aus Forks scheitern ohne Secrets, hingenommen: Nur Maintainer öffnen welche. |
-| Upload in `deliver-app.yml` nach allen Checks, parallel zu `deploy-backend` (Android ebenso) | In `build-app` (parallel zu `lint`, `test`, `vulnerability-scan`) kämen auch Builds mit roten Checks in den Test. Upload und Deploy blockieren sich nicht gegenseitig. |
+| Upload in `deliver-app.yml` nach allen Checks, unabhängig von `deploy-backend` (Android ebenso) | In `build-app` (parallel zu `lint`, `test`, `vulnerability-scan`) kämen auch Builds mit roten Checks in den Test. Upload und Deploy blockieren sich nicht gegenseitig. |
 | Upload auf macOS | `upload_to_testflight` nutzt altool, das es nur auf macOS gibt. Unter Linux (Stand fastlane 2.242.0) bräuchte es Apples Transporter für Linux, den die Runner nicht haben, und eine `AppStoreInfo.plist`, die `flutter build ipa` nicht erzeugt. |
 | IPA als Artifact im öffentlichen Repo | Hingenommen: nur für den App Store signiert (Profil ohne Geräte), ohne Secrets und Dart-Symbole, der Rest (auch die Team-ID im eingebetteten Profil) ist ohnehin öffentlich, verfällt nach einem Tag. |
 | `ITSAppUsesNonExemptEncryption` auf `false` (`Info.plist`) | Nur HTTPS, das ist von der Exportkontrolle ausgenommen. Ohne den Eintrag wartet jeder Build auf „Missing Compliance“. |
