@@ -338,7 +338,7 @@ public static class WebApplicationExtensions
             .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
             .WithDescription(
-                "Removes a member from the shared subscription of the account. The operation ID, the rules for retries, the limits and the problem types are described in docs/api.md."
+                "Removes a member from the shared subscription of the account, with removeFromLists also from every shared scope the account owns. The operation ID, the rules for retries, the limits and the problem types are described in docs/api.md."
             )
             .AddEndpointFilter<DatabaseDisturbanceFilter>();
         version1

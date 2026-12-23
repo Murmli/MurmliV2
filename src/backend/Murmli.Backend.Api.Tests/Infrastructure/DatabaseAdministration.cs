@@ -278,6 +278,8 @@ internal sealed class DatabaseAdministration(string connectionString)
 
     public Task<HeldTransaction> LockScopesTableAsync() => HoldAsync("LOCK TABLE sync.scopes IN SHARE MODE", target: null);
 
+    public Task<HeldTransaction> LockMemberEntriesTableAsync() => HoldAsync("LOCK TABLE sync.member_entries IN SHARE MODE", target: null);
+
     public Task<HeldTransaction> LockProcessedCommandsTableAsync() =>
         HoldAsync("LOCK TABLE sync.processed_commands IN SHARE MODE", target: null);
 

@@ -226,6 +226,7 @@ internal static class SharedSubscriptionEndpoints
     public static Task<IResult> RemoveMemberAsync(
         HttpContext httpContext,
         Guid memberId,
+        bool? removeFromLists,
         [FromHeader(Name = SharingEndpoints.OperationIdHeader)] string? operationIdHeader,
         [FromServices] SharedSubscriptionMembership membership,
         [FromServices] SharingRateLimiter rateLimiter,
@@ -235,7 +236,8 @@ internal static class SharedSubscriptionEndpoints
             httpContext,
             operationIdHeader,
             rateLimiter,
-            (accountId, operationId) => membership.RemoveMemberAsync(accountId, operationId, memberId, cancellationToken)
+            (accountId, operationId) =>
+                membership.RemoveMemberAsync(accountId, operationId, memberId, removeFromLists == true, cancellationToken)
         );
 
     public static Task<IResult> LeaveAsync(

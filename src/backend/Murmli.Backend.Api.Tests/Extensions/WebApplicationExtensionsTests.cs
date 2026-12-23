@@ -170,6 +170,10 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
         AssertDescribedOperation(declineJoin, ["204", "400", "403", "404", "410", "429", "503"]);
         var removeMember = paths.GetProperty("/v1/shared-subscription/members/{memberId}").GetProperty("delete");
         AssertDescribedOperation(removeMember, ["204", "400", "403", "404", "410", "429", "503"]);
+        Assert.Contains(
+            removeMember.GetProperty("parameters").EnumerateArray(),
+            parameter => parameter.GetProperty("in").GetString() == "query" && parameter.GetProperty("name").GetString() == "removeFromLists"
+        );
         var leave = paths.GetProperty("/v1/shared-subscription/leave").GetProperty("post");
         AssertDescribedOperation(leave, ["204", "400", "409", "410", "429", "503"]);
         var offerScope = paths.GetProperty("/v1/scopes/{scopeId}/shared-subscription-offer").GetProperty("put");

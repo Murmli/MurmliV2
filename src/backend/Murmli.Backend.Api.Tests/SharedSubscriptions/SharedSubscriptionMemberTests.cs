@@ -59,6 +59,121 @@ public class SharedSubscriptionMemberTests(PostgresFixture postgres) : IClassFix
         Assert.Equal("member", (await member.ReadSharedSubscriptionAsync()).Role);
     }
 
+    [Fact]
+    public async Task RemoveMember_FromLists_EndsOnlyMembershipsInListsOfThePayer()
+    {
+        await using var api = await StartAsync(connectionString);
+        var payer = await SignInPayerAsync(api);
+        var secret = (await payer.InviteToSubscriptionValidAsync()).GetSecret();
+        var (member, other) = (await SyncTestDevice.SignInAsync(api), await SyncTestDevice.SignInAsync(api));
+        var memberId = await AddMemberAsync(payer, member, secret);
+        var otherId = await AddMemberAsync(payer, other, secret);
+        var listIds = new[] { await CreateListAsync(api, payer), await CreateListAsync(api, payer) };
+        foreach (var listId in listIds)
+        {
+            await SharingSteps.AddMemberAsync(api, payer, member, listId);
+            await SharingSteps.AddMemberAsync(api, payer, other, listId);
+        }
+
+        var foreignListId = await CreateListAsync(api, other);
+        await SharingSteps.AddMemberAsync(api, other, member, foreignListId);
+        var ownListId = await CreateListAsync(api, member);
+        await SharingSteps.AddMemberAsync(api, member, payer, ownListId);
+
+        await payer.RemoveSubscriptionMemberAsync(memberId, removesFromLists: true).SucceedAsync();
+
+        Assert.Equal("none", (await member.ReadSharedSubscriptionAsync()).Role);
+        Assert.Equal(otherId, Assert.Single((await payer.ReadSharedSubscriptionOverviewAsync()).Members).MemberId);
+        foreach (var listId in listIds)
+        {
+            Assert.False(await IsInListAsync(api, member, listId));
+            Assert.True(await IsInListAsync(api, other, listId));
+        }
+
+        Assert.True(await IsInListAsync(api, member, foreignListId));
+        Assert.True(await IsInListAsync(api, member, ownListId));
+        Assert.True(await IsInListAsync(api, payer, ownListId));
+    }
+
+    [Fact]
+    public async Task RemoveMember_WithoutTheChoiceForLists_LeavesTheListsAlone()
+    {
+        await using var api = await StartAsync(connectionString);
+        var payer = await SignInPayerAsync(api);
+        var member = await SyncTestDevice.SignInAsync(api);
+        var memberId = await AddMemberAsync(payer, member);
+        var listId = await CreateListAsync(api, payer);
+        await SharingSteps.AddMemberAsync(api, payer, member, listId);
+
+        await payer.RemoveSubscriptionMemberAsync(memberId).SucceedAsync();
+
+        Assert.Equal("none", (await member.ReadSharedSubscriptionAsync()).Role);
+        Assert.True(await IsInListAsync(api, member, listId));
+    }
+
+    [Fact]
+    public async Task RemoveMember_FromListsNotByThePayerOfTheMember_LeavesTheListsAlone()
+    {
+        await using var api = await StartAsync(connectionString);
+        var payer = await SignInPayerAsync(api);
+        var secret = (await payer.InviteToSubscriptionValidAsync()).GetSecret();
+        var member = await SyncTestDevice.SignInAsync(api);
+        var memberId = await AddMemberAsync(payer, member, secret);
+        var memberWithOwnSubscription = await SignInPayerAsync(api);
+        await AddMemberAsync(payer, memberWithOwnSubscription, secret);
+        var otherPayer = await SignInPayerAsync(api);
+        await otherPayer.InviteToSubscriptionValidAsync();
+
+        foreach (
+            var (device, statusCode, problemType) in new[]
+            {
+                (memberWithOwnSubscription, HttpStatusCode.Forbidden, TestProblemTypes.NotSharedSubscriptionPayer),
+                (otherPayer, HttpStatusCode.NotFound, TestProblemTypes.MemberNotFound),
+            }
+        )
+        {
+            var listId = await CreateListAsync(api, device);
+            await SharingSteps.AddMemberAsync(api, device, member, listId);
+
+            await device.RemoveSubscriptionMemberAsync(memberId, removesFromLists: true).FailAsync(statusCode, problemType);
+
+            Assert.True(await IsInListAsync(api, member, listId));
+        }
+
+        Assert.Equal("member", (await member.ReadSharedSubscriptionAsync()).Role);
+    }
+
+    [Fact]
+    public async Task RemoveMember_InterruptedBetweenTheLists_IsFinishedByTheRepetition()
+    {
+        await using var api = await StartAsync(connectionString);
+        var payer = await SignInPayerAsync(api);
+        var member = await SyncTestDevice.SignInAsync(api);
+        var memberId = await AddMemberAsync(payer, member);
+        var listIds = new[] { await CreateListAsync(api, payer), await CreateListAsync(api, payer) };
+        foreach (var listId in listIds)
+        {
+            await SharingSteps.AddMemberAsync(api, payer, member, listId);
+        }
+
+        var operationId = Guid.NewGuid();
+        await using (await new DatabaseAdministration(connectionString).LockScopeRowAsync(listIds[1]))
+        {
+            await payer
+                .RemoveSubscriptionMemberAsync(memberId, operationId, removesFromLists: true)
+                .FailAsync(HttpStatusCode.ServiceUnavailable, TestProblemTypes.ServiceUnavailable);
+        }
+
+        Assert.Equal("member", (await member.ReadSharedSubscriptionAsync()).Role);
+        Assert.True(await IsInListAsync(api, member, listIds[1]));
+
+        await payer.RemoveSubscriptionMemberAsync(memberId, operationId, removesFromLists: true).SucceedAsync();
+
+        Assert.Equal("none", (await member.ReadSharedSubscriptionAsync()).Role);
+        Assert.False(await IsInListAsync(api, member, listIds[0]));
+        Assert.False(await IsInListAsync(api, member, listIds[1]));
+    }
+
     [Theory]
     [InlineData("subscriptionEnded")]
     [InlineData("productNotShareable")]
@@ -71,6 +186,8 @@ public class SharedSubscriptionMemberTests(PostgresFixture postgres) : IClassFix
         var memberId = await AddMemberAsync(payer, member, secret);
         var waiting = await SyncTestDevice.SignInAsync(api);
         var join = await waiting.RequestJoinValidAsync(secret);
+        var listId = await CreateListAsync(api, payer);
+        await SharingSteps.AddMemberAsync(api, payer, member, listId);
 
         if (cause == "subscriptionEnded")
         {
@@ -85,7 +202,11 @@ public class SharedSubscriptionMemberTests(PostgresFixture postgres) : IClassFix
         await payer.ApproveJoinAsync(join.JoinId).FailAsync(HttpStatusCode.Forbidden, TestProblemTypes.NotSharedSubscriptionPayer);
         await payer.DeclineJoinAsync(join.JoinId).FailAsync(HttpStatusCode.Forbidden, TestProblemTypes.NotSharedSubscriptionPayer);
         await payer.RemoveSubscriptionMemberAsync(memberId).FailAsync(HttpStatusCode.Forbidden, TestProblemTypes.NotSharedSubscriptionPayer);
+        await payer
+            .RemoveSubscriptionMemberAsync(memberId, removesFromLists: true)
+            .FailAsync(HttpStatusCode.Forbidden, TestProblemTypes.NotSharedSubscriptionPayer);
         Assert.Equal("member", (await member.ReadSharedSubscriptionAsync()).Role);
+        Assert.True(await IsInListAsync(api, member, listId));
         Assert.Equal(join, Assert.Single((await waiting.ReadSharedSubscriptionAsync()).Joins));
 
         await payer.LeaveSubscriptionAsync().SucceedAsync();
@@ -114,6 +235,27 @@ public class SharedSubscriptionMemberTests(PostgresFixture postgres) : IClassFix
     }
 
     [Fact]
+    public async Task RemoveMember_FromListsRepeatedAfterThePersonJoinedAgain_ChangesNothing()
+    {
+        await using var api = await StartAsync(connectionString);
+        var payer = await SignInPayerAsync(api);
+        var secret = (await payer.InviteToSubscriptionValidAsync()).GetSecret();
+        var member = await SyncTestDevice.SignInAsync(api);
+        var memberId = await AddMemberAsync(payer, member, secret);
+        var listId = await CreateListAsync(api, payer);
+        await SharingSteps.AddMemberAsync(api, payer, member, listId);
+        var operationId = Guid.NewGuid();
+        await payer.RemoveSubscriptionMemberAsync(memberId, operationId, removesFromLists: true).SucceedAsync();
+        await AddMemberAsync(payer, member, secret);
+        await SharingSteps.AddMemberAsync(api, payer, member, listId);
+
+        await payer.RemoveSubscriptionMemberAsync(memberId, operationId, removesFromLists: true).SucceedAsync();
+
+        Assert.Equal("member", (await member.ReadSharedSubscriptionAsync()).Role);
+        Assert.True(await IsInListAsync(api, member, listId));
+    }
+
+    [Fact]
     public async Task Operation_SameIdForAnotherOperation_ReturnsInvalidRequest()
     {
         await using var api = await StartAsync(connectionString);
@@ -124,11 +266,17 @@ public class SharedSubscriptionMemberTests(PostgresFixture postgres) : IClassFix
         var operationId = Guid.NewGuid();
         await payer.RemoveSubscriptionMemberAsync(memberId, operationId).SucceedAsync();
         var newMemberId = await AddMemberAsync(payer, member, secret);
+        var listId = await CreateListAsync(api, payer);
+        await SharingSteps.AddMemberAsync(api, payer, member, listId);
 
         await payer.RemoveSubscriptionMemberAsync(newMemberId, operationId).FailAsync(HttpStatusCode.BadRequest, TestProblemTypes.InvalidRequest);
+        await payer
+            .RemoveSubscriptionMemberAsync(newMemberId, operationId, removesFromLists: true)
+            .FailAsync(HttpStatusCode.BadRequest, TestProblemTypes.InvalidRequest);
         await payer.LeaveSubscriptionAsync(operationId).FailAsync(HttpStatusCode.BadRequest, TestProblemTypes.InvalidRequest);
 
         Assert.Equal(newMemberId, Assert.Single((await payer.ReadSharedSubscriptionOverviewAsync()).Members).MemberId);
+        Assert.True(await IsInListAsync(api, member, listId));
     }
 
     [Theory]
@@ -175,6 +323,36 @@ public class SharedSubscriptionMemberTests(PostgresFixture postgres) : IClassFix
         Assert.Equal(0, commits.CommitsUntilLoss);
         Assert.Empty((await payer.ReadSharedSubscriptionOverviewAsync()).Members);
         Assert.Equal("none", (await member.ReadSharedSubscriptionAsync()).Role);
+    }
+
+    // The commits of the removal: the offers of the person, the list, the membership
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(1, false)]
+    [InlineData(2, true)]
+    [InlineData(2, false)]
+    [InlineData(3, true)]
+    [InlineData(3, false)]
+    public async Task RemoveMember_FromListsAnswerOfACommitIsLost_RunsOnce(int lostCommit, bool reachesDatabase)
+    {
+        var commits = new LostCommitAnswer { ReachesDatabase = reachesDatabase };
+        await using var api = await StartAsync(
+            connectionString,
+            configuration: new() { ["Database:MaxRetryDelay"] = "00:00:00.010" },
+            configureServices: services => services.ConfigureDbContext<MurmliDbContext>(options => options.AddInterceptors(commits))
+        );
+        var payer = await SignInPayerAsync(api);
+        var member = await SyncTestDevice.SignInAsync(api);
+        var memberId = await AddMemberAsync(payer, member);
+        var listId = await CreateListAsync(api, payer);
+        await SharingSteps.AddMemberAsync(api, payer, member, listId);
+        commits.CommitsUntilLoss = lostCommit;
+
+        await payer.RemoveSubscriptionMemberAsync(memberId, removesFromLists: true).SucceedAsync();
+
+        Assert.Equal(0, commits.CommitsUntilLoss);
+        Assert.Equal("none", (await member.ReadSharedSubscriptionAsync()).Role);
+        Assert.False(await IsInListAsync(api, member, listId));
     }
 
     private static Task<HttpResponseMessage> EndMembershipAsync(

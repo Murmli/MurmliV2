@@ -160,6 +160,32 @@ public class SharedSubscriptionRaceTests(PostgresFixture postgres) : IClassFixtu
     }
 
     [Fact]
+    public async Task RemoveMember_WhileThePersonAcceptsAnOffer_AlsoRemovesThePersonFromThatList()
+    {
+        await using var api = await StartAsync(connectionString);
+        var payer = await SignInPayerAsync(api);
+        var member = await SyncTestDevice.SignInAsync(api);
+        var memberId = await AddMemberAsync(payer, member);
+        var listId = await CreateListAsync(api, payer);
+        await payer.OfferListValidAsync(listId);
+
+        Task acceptance;
+        Task removal;
+        await using (await Administration.LockMemberEntriesTableAsync())
+        {
+            acceptance = member.AcceptOfferAsync(listId).SucceedAsync();
+            await Administration.WaitForLockWaitersAsync(1);
+            removal = payer.RemoveSubscriptionMemberAsync(memberId, removesFromLists: true).SucceedAsync();
+            await Administration.WaitForLockWaitersAsync(2);
+        }
+
+        await acceptance;
+        await removal;
+        Assert.Equal("none", (await member.ReadSharedSubscriptionAsync()).Role);
+        Assert.False(await IsInListAsync(api, member, listId));
+    }
+
+    [Fact]
     public async Task Offer_WhileARecipientIsRemoved_LeavesTheRecipientOut()
     {
         await using var api = await StartAsync(connectionString);
