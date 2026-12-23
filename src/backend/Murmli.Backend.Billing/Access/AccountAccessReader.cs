@@ -37,6 +37,18 @@ public sealed class AccountAccessReader
                     .Set<Subscription>()
                     .Where(subscription => subscription.AccountId == accountId)
                     .Max(subscription => subscription.ActiveUntil),
+                // An OR over both accounts would read the subscriptions of all accounts
+                SharedActiveUntil = context
+                    .Set<SharedSubscriptionMember>()
+                    .Where(member => member.AccountId == accountId)
+                    .Join(context.Set<SharedSubscription>(), member => member.SharedSubscriptionId, shared => shared.Id, (_, shared) => shared)
+                    .Join(
+                        context.Set<Subscription>(),
+                        shared => shared.PayerAccountId,
+                        subscription => subscription.AccountId,
+                        (_, subscription) => subscription.ActiveUntil
+                    )
+                    .Max(),
                 OpenLots = context
                     .Set<CreditLot>()
                     .Where(lot => lot.AccountId == accountId && lot.ExpiredAt == null && lot.Remaining != 0)
@@ -50,7 +62,8 @@ public sealed class AccountAccessReader
         }
 
         var now = timeProvider.GetUtcNow();
-        if (account.ActiveUntil > now - renewalTolerance)
+        var endedBefore = now - renewalTolerance;
+        if (account.ActiveUntil > endedBefore || account.SharedActiveUntil > endedBefore)
         {
             return new AccountAccess(AccountAccessReason.Subscription, IsRefundLocked: false);
         }

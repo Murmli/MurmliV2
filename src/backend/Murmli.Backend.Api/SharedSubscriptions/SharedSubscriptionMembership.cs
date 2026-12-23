@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Murmli.Backend.Billing.Credits;
 using Murmli.Backend.Billing.Settings;
 using Murmli.Backend.Data;
 using Murmli.Backend.Data.Billing;
@@ -14,6 +15,7 @@ internal sealed partial class SharedSubscriptionMembership(
     SharedSubscriptionInvitations invitations,
     SyncOperationRunner operationRunner,
     BillingSettingsReader settingsReader,
+    CreditLedger creditLedger,
     TimeProvider timeProvider,
     ILogger<SharedSubscriptionMembership> logger
 )
@@ -168,6 +170,7 @@ internal sealed partial class SharedSubscriptionMembership(
                         AccountId = joiningAccountId.Value,
                     }
                 );
+                await creditLedger.MarkAccessChangedAsync([joiningAccountId.Value], attemptCancellationToken);
                 return null;
             },
             cancellationToken

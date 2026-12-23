@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Murmli.Backend.Sync.Cleanup;
+using OpenTelemetry.Logs;
 
 namespace Murmli.Backend.Api.Tests.Infrastructure;
 
@@ -21,11 +22,32 @@ internal static class SharedSubscriptionSteps
             usesRealAccountAccess: true
         );
 
+    // The service that rewrites the status runs, and credits that are used up have no tolerance
+    public static Task<ApiHost> StartWithAccountStatusAsync(string connectionString, ICollection<LogRecord>? logRecords = null) =>
+        ApiHost.StartAsync(
+            connectionString,
+            new Dictionary<string, string?>
+            {
+                ["AccountStatus:BackgroundEnabled"] = "true",
+                ["Billing:Defaults"] = BillingDefaultsJson.With("""{"DepletionTolerance":"00:00:00"}"""),
+            },
+            logRecords: logRecords,
+            usesRealAccountAccess: true
+        );
+
     public static async Task<SyncTestDevice> SignInPayerAsync(ApiHost api, double endDay = 30)
     {
         var payer = await SyncTestDevice.SignInAsync(api);
         await SubscribeAsync(api, payer, endDay);
         return payer;
+    }
+
+    // Without credits its status shows nothing but what comes from the shared subscription
+    public static async Task<SyncTestDevice> SignInWithoutCreditsAsync(ApiHost api)
+    {
+        var device = await SyncTestDevice.SignInAsync(api);
+        await CreditSteps.ExpireStartingCreditsAsync(api, device.AccountId);
+        return device;
     }
 
     public static async Task SubscribeAsync(ApiHost api, SyncTestDevice device, double endDay = 30, string productId = ProductId)
