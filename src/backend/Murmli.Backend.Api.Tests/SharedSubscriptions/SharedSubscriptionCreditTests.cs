@@ -566,20 +566,6 @@ public class SharedSubscriptionCreditTests(PostgresFixture postgres) : IClassFix
         ).Reason;
     }
 
-    private static async Task<(SyncTestDevice Payer, SyncTestDevice[] Members)> SignInSharedAsync(ApiHost api, int memberCount)
-    {
-        var payer = await SignInPayerAsync(api);
-        var secret = (await payer.InviteToSubscriptionValidAsync()).GetSecret();
-        var members = new SyncTestDevice[memberCount];
-        for (var index = 0; index < memberCount; index++)
-        {
-            members[index] = await SyncTestDevice.SignInAsync(api);
-            await AddMemberAsync(payer, members[index], secret);
-        }
-
-        return (payer, members);
-    }
-
     private static async Task<(Guid ListId, Guid ItemId)> AddRawItemAsync(
         ApiHost api,
         SyncTestDevice device,

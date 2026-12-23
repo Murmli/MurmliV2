@@ -227,11 +227,10 @@ public class SharedSubscriptionDissolutionTests(PostgresFixture postgres) : ICla
     {
         await using var api = await StartWithAccountStatusAsync(connectionString);
         var payer = await SignInPayerAsync(api);
-        var secret = (await payer.InviteToSubscriptionValidAsync()).GetSecret();
         var failing = await SignInWithoutCreditsAsync(api);
         var other = await SignInWithoutCreditsAsync(api);
-        await AddMemberAsync(payer, failing, secret);
-        await AddMemberAsync(payer, other, secret);
+        await AddMemberAsync(payer, failing);
+        await AddMemberAsync(payer, other);
         await HandleChangesAsync(api);
         await Administration.FailWritesAsync("accounts.statuses", "UPDATE", $"NEW.id = '{failing.PersonalScopeId}'", "22000");
 

@@ -52,6 +52,20 @@ internal static class SharedSubscriptionSteps
         return device;
     }
 
+    public static async Task<(SyncTestDevice Payer, SyncTestDevice[] Members)> SignInSharedAsync(ApiHost api, int memberCount)
+    {
+        var payer = await SignInPayerAsync(api);
+        var secret = (await payer.InviteToSubscriptionValidAsync()).GetSecret();
+        var members = new SyncTestDevice[memberCount];
+        for (var index = 0; index < memberCount; index++)
+        {
+            members[index] = await SyncTestDevice.SignInAsync(api);
+            await AddMemberAsync(payer, members[index], secret);
+        }
+
+        return (payer, members);
+    }
+
     public static async Task SubscribeAsync(ApiHost api, SyncTestDevice device, double endDay = 30, string productId = ProductId)
     {
         var subscription = RevenueCatSteps.CreateSubscription(GetSubscriptionId(device), 0, endDay);
