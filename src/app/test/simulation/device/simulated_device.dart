@@ -1,7 +1,9 @@
+import 'package:app/app/core/authentication/account.dart';
 import 'package:app/app/core/authentication/signed_in_account_provider.dart';
 import 'package:app/app/core/database/app_database.dart';
 import 'package:app/app/core/sync/sync_core.dart';
 import 'package:app/app/core/sync/sync_round_outcome.dart';
+import 'package:app/app/features/settings/providers/account_actions_provider.dart';
 import 'package:app/app/features/shopping_list/models/writing/shopping_write_result.dart';
 import 'package:app/app/features/shopping_list/providers/items/shopping_item_entry_provider.dart';
 import 'package:app/app/features/shopping_list/providers/lists/opened_shopping_list_provider.dart';
@@ -44,8 +46,22 @@ class SimulatedDevice {
   final talker = Talker(settings: TalkerSettings(useConsoleLogs: false));
   late DeviceIncarnation incarnation;
 
+  Account? get account => incarnation.run(
+    () => incarnation.container.read(signedInAccountProvider),
+  );
+
   Future<void> boot() async {
     incarnation = await DeviceIncarnation.boot(this);
+  }
+
+  /// Ends the process while it is at rest and starts the next one over the same
+  /// stores.
+  Future<void> restart() async {
+    await settle();
+    incarnation.dispose();
+    await boot();
+    await settle();
+    guard.throwIfViolated();
   }
 
   Future<void> signIn(String email) => incarnation.run(() async {
@@ -57,6 +73,19 @@ class SimulatedDevice {
       fail('$name: the sign-in ended with ${result.name}');
     }
   });
+
+  Future<void> signOut() async {
+    await incarnation.run(() async {
+      final result = await incarnation.container
+          .read(accountActionsProvider.notifier)
+          .signOut();
+      guard.throwIfViolated();
+      if (result != SignOutResult.signedOut) {
+        fail('$name: the sign-out ended with ${result.name}');
+      }
+    });
+    await settle();
+  }
 
   Future<void> completeRound() => incarnation.run(() async {
     for (var round = 0; round < _maxRoundsPerCompletion; round++) {

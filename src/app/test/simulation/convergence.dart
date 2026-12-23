@@ -76,7 +76,52 @@ Future<void> converge(SimulationEnvironment environment) async {
   if (differences.isNotEmpty) {
     fail(['Devices a and b differ:', ...differences].join('\n'));
   }
+
+  final accountId = second.account!.id;
+  final remembered = await readDeviceSnapshot(second.database);
+  await first.signOut();
+  await second.restart();
+  await _expectSignedOut(first);
+  await _expectStillSignedIn(second, accountId, remembered);
+  await _synchronize([second]);
+  await _expectStillSignedIn(second, accountId, remembered);
+  await _expectCreatedList(second, listId);
   guard.throwIfViolated();
+}
+
+Future<void> _expectSignedOut(SimulatedDevice device) async {
+  expect(device.account, isNull, reason: device.name);
+  expect(device.secureEntries, isNot(contains('session')), reason: device.name);
+  expect(
+    await device.database.select(device.database.shoppingLists).get(),
+    isEmpty,
+    reason: device.name,
+  );
+  _expectNoReportedProblem(device);
+}
+
+Future<void> _expectStillSignedIn(
+  SimulatedDevice device,
+  String accountId,
+  DeviceSnapshot remembered,
+) async {
+  expect(device.account?.id, accountId, reason: device.name);
+  expect(device.secureEntries, contains('session'), reason: device.name);
+  final differences = describeDifferences(
+    firstName: 'before',
+    first: remembered,
+    secondName: 'after',
+    second: await readDeviceSnapshot(device.database),
+  );
+  expect(differences, isEmpty, reason: device.name);
+}
+
+void _expectNoReportedProblem(SimulatedDevice device) {
+  expect(
+    device.crashReporter.calls.where((call) => call.startsWith('problem ')),
+    isEmpty,
+    reason: device.name,
+  );
 }
 
 Future<void> _synchronize(List<SimulatedDevice> devices) async {
@@ -101,9 +146,5 @@ Future<void> _expectCreatedList(SimulatedDevice device, String listId) async {
     isEmpty,
     reason: device.name,
   );
-  expect(
-    device.crashReporter.calls.where((call) => call.startsWith('problem ')),
-    isEmpty,
-    reason: device.name,
-  );
+  _expectNoReportedProblem(device);
 }
