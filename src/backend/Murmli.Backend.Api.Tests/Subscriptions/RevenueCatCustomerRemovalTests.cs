@@ -1,7 +1,9 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using Murmli.Backend.Api.Tests.Infrastructure;
 using Murmli.Backend.Data.Billing;
 using Murmli.Backend.Sync.Cleanup;
@@ -224,6 +226,128 @@ public class RevenueCatCustomerRemovalTests(PostgresFixture postgres) : IClassFi
         Assert.Equal(HttpStatusCode.NoContent, await deletion);
         Assert.Equal(accountId, Assert.Single(await ReadDeletionsAsync(api)).AccountId);
         Assert.Empty(await ReadSubscriptionsAsync(api));
+    }
+
+    // A renewal in the store creates the customer again
+    [Theory]
+    [InlineData("RENEWAL", "app_user_id")]
+    [InlineData("RENEWAL", "original_app_user_id")]
+    [InlineData("RENEWAL", "aliases")]
+    [InlineData("TRANSFER", "transferred_from")]
+    [InlineData("TRANSFER", "transferred_to")]
+    public async Task RunAsync_EventNamesDeletedAccount_RemovesItsCustomerAgainAndRenewsTheNote(string type, string field)
+    {
+        await using var api = await ApiHost.StartAsync(connectionString);
+        var accountId = await DeleteSubscribedAccountAsync(api);
+        api.TimeProvider.Advance(TimeSpan.FromDays(2));
+        api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
+        JsonNode value = field.EndsWith("app_user_id", StringComparison.Ordinal) ? $"{accountId}" : new JsonArray(AnonymousId, $"{accountId}");
+        (string, JsonNode?)[] fields = field == "app_user_id" ? [(field, value)] : [("app_user_id", AnonymousId), (field, value)];
+        await SendEventAsync(api, CreateEvent("event1", type, fields));
+        api.RevenueCat.Failure = _ => new HttpResponseMessage(HttpStatusCode.Locked);
+        await RunAsync(api);
+        Assert.Single(api.RevenueCat.Customers);
+        Assert.Equal(Start, Assert.Single(await ReadDeletionsAsync(api)).DeletedAt);
+        api.RevenueCat.Failure = null;
+        api.TimeProvider.Advance(TimeSpan.FromSeconds(30));
+
+        await RunAsync(api);
+
+        Assert.Empty(api.RevenueCat.Customers);
+        Assert.Equal(api.TimeProvider.GetUtcNow(), Assert.Single(await ReadDeletionsAsync(api)).DeletedAt);
+        Assert.Empty(await ReadSubscriptionsAsync(api));
+    }
+
+    [Fact]
+    public async Task RunAsync_OtherInstanceRemovesTheExpiredNoteMeanwhile_LeavesANewNote()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString);
+        var accountId = await DeleteSubscribedAccountAsync(api);
+        api.TimeProvider.Advance(TimeSpan.FromDays(3));
+        await using var second = await ApiHost.StartAsync(
+            connectionString,
+            timeProvider: new FakeTimeProvider(api.TimeProvider.GetUtcNow().AddSeconds(1))
+        );
+        api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
+        await SendEventAsync(api, CreateEvent("event1", "RENEWAL", ("app_user_id", $"{accountId}")));
+        var (started, answer) = api.RevenueCat.HoldNextAnswer();
+        var run = RunAsync(api);
+        await started;
+        await RunAsync(second);
+        Assert.Empty(await ReadDeletionsAsync(api));
+
+        answer.SetResult();
+        await run;
+
+        Assert.Empty(api.RevenueCat.Customers);
+        Assert.Equal(api.TimeProvider.GetUtcNow(), Assert.Single(await ReadDeletionsAsync(api)).DeletedAt);
+    }
+
+    [Fact]
+    public async Task RunAsync_NoteExpired_RemovesItAndLeavesTheCustomerOfAnUnknownAccount()
+    {
+        var logRecords = new List<LogRecord>();
+        await using var api = await ApiHost.StartAsync(connectionString, logRecords: logRecords);
+        var accountId = await DeleteSubscribedAccountAsync(api);
+        api.TimeProvider.Advance(TimeSpan.FromDays(3));
+        await RunAsync(api);
+        Assert.Single(await ReadDeletionsAsync(api));
+        api.TimeProvider.Advance(TimeSpan.FromMinutes(1));
+        api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
+        await SendEventAsync(api, CreateEvent("event1", "RENEWAL", ("app_user_id", $"{accountId}")));
+
+        await RunAsync(api);
+
+        Assert.Empty(await ReadDeletionsAsync(api));
+        Assert.Single(api.RevenueCat.Customers);
+        var logRecord = Assert.Single(logRecords, record => record.EventId.Name == "RevenueCatCustomerUnknown");
+        Assert.Equal(accountId, logRecord.Attributes!.ToDictionary()["UserId"]);
+    }
+
+    [Fact]
+    public async Task RunAsync_EventNamesAccountBeingDeleted_ChangesNothingInTheBackendAndLetsTheDeletionComplete()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString);
+        var accountId = await SubscribeAsync(api);
+        api.RevenueCat.Failure = _ => new HttpResponseMessage(HttpStatusCode.Locked);
+        await api.DeleteMeAsync(AuthUserId);
+        api.RevenueCat.Failure = null;
+        var subscriptions = await ReadSubscriptionsAsync(api);
+        api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 30, 60));
+        api.RevenueCat.ClearRequests();
+        await SendEventAsync(api, CreateEvent("event1", "RENEWAL", ("app_user_id", $"{accountId}")));
+
+        await RunAsync(api);
+
+        Assert.Equivalent(subscriptions, await ReadSubscriptionsAsync(api), strict: true);
+        Assert.Equal([accountId], await ReadMarkedAccountIdsAsync(api));
+        Assert.StartsWith("DELETE ", Assert.Single(api.RevenueCat.Requests));
+        Assert.Equal(HttpStatusCode.NoContent, await api.DeleteMeAsync(AuthUserId));
+    }
+
+    [Fact]
+    public async Task RunAsync_EventNamesOnlyAnonymousIds_AsksRevenueCatForNothing()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString);
+        var accountId = await DeleteSubscribedAccountAsync(api);
+        api.RevenueCat.Customers[AnonymousId] = new(AnonymousId, [$"{accountId}"], []);
+        api.RevenueCat.ClearRequests();
+        await SendEventAsync(
+            api,
+            CreateEvent("event1", "RENEWAL", ("app_user_id", AnonymousId), ("original_app_user_id", AnonymousId), ("aliases", new JsonArray(AnonymousId)))
+        );
+
+        await RunAsync(api);
+
+        Assert.Empty(api.RevenueCat.Requests);
+        Assert.Null(Assert.Single(await ReadEventsAsync(api)).NextAttemptAt);
+    }
+
+    private static async Task<Guid> DeleteSubscribedAccountAsync(ApiHost api)
+    {
+        var accountId = await SubscribeAsync(api);
+        Assert.Equal(HttpStatusCode.NoContent, await api.DeleteMeAsync(AuthUserId));
+        return accountId;
     }
 
     private static async Task<Guid> SubscribeAsync(ApiHost api)

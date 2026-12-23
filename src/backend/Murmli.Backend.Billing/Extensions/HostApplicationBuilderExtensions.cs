@@ -78,7 +78,9 @@ public static class HostApplicationBuilderExtensions
         builder.Services.AddScoped(provider => new RevenueCatCustomerRemover(
             provider.GetRequiredService<MurmliDbContext>(),
             provider.GetRequiredService<RevenueCatClient>(),
-            provider.GetRequiredService<TimeProvider>()
+            provider.GetRequiredService<BillingSettingsReader>(),
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<ILogger<RevenueCatCustomerRemover>>()
         ));
         builder.Services.AddScoped(provider => new RevenueCatWebhook(
             provider.GetRequiredService<MurmliDbContext>(),

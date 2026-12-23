@@ -21,12 +21,16 @@ public static class BillingSettings
     public static BillingSetting<TimeSpan> RevenueCatEventRetention { get; } =
         new("RevenueCatEventRetention", TimeSpan.FromDays(1), TimeSpan.FromDays(365));
 
+    public static BillingSetting<TimeSpan> RevenueCatDeletionRetention { get; } =
+        new("RevenueCatDeletionRetention", TimeSpan.FromDays(1), TimeSpan.FromDays(3650));
+
     private static IReadOnlyList<BillingSetting> Required { get; } =
     [
         StartingCredits,
         .. ActionPrices.Values,
         RenewalTolerance,
         RevenueCatEventRetention,
+        RevenueCatDeletionRetention,
     ];
 
     // The product id is the one RevenueCat gives the product, different in each project and store

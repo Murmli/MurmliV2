@@ -15,4 +15,6 @@ internal static class LogEvents
     public const int SubscriptionQuotaMissing = 4005;
 
     public const int QuotaGrantedToOtherAccount = 4006;
+
+    public const int RevenueCatCustomerUnknown = 4007;
 }

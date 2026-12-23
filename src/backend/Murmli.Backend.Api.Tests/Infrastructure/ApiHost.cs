@@ -33,7 +33,7 @@ internal sealed class ApiHost : IAsyncDisposable
     public const string AuthServiceKey = "test-service-key";
 
     public const string BillingDefaults = """
-        {"StartingCredits":4711,"RefineShoppingListItemPrice":7,"RenewalTolerance":"01:30:00","RevenueCatEventRetention":"2.00:00:00","SubscriptionQuota.prodtest":50}
+        {"StartingCredits":4711,"RefineShoppingListItemPrice":7,"RenewalTolerance":"01:30:00","RevenueCatEventRetention":"2.00:00:00","RevenueCatDeletionRetention":"3.00:00:00","SubscriptionQuota.prodtest":50}
         """;
 
     public const string RevenueCatApiKey = "test-revenuecat-key";

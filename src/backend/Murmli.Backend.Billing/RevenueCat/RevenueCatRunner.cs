@@ -156,7 +156,13 @@ public sealed partial class RevenueCatRunner
         {
             try
             {
-                await scope.ServiceProvider.GetRequiredService<SubscriptionRefresher>().RefreshAsync(accountId, cancellationToken);
+                if (
+                    await scope.ServiceProvider.GetRequiredService<SubscriptionRefresher>().RefreshAsync(accountId, cancellationToken)
+                    == SubscriptionRefreshResult.AccountGone
+                )
+                {
+                    await scope.ServiceProvider.GetRequiredService<RevenueCatCustomerRemover>().RemoveAgainAsync(accountId, cancellationToken);
+                }
             }
             // After a transfer the other account must not wait for the one that fails
             catch (RevenueCatUnavailableException exception)
@@ -245,8 +251,11 @@ public sealed partial class RevenueCatRunner
         await using var scope = scopeFactory.CreateAsyncScope();
         var context = scope.ServiceProvider.GetRequiredService<MurmliDbContext>();
         var settingsReader = scope.ServiceProvider.GetRequiredService<BillingSettingsReader>();
-        var keptSince = timeProvider.GetUtcNow() - await settingsReader.GetAsync(BillingSettings.RevenueCatEventRetention, cancellationToken);
-        await context.Set<RevenueCatEvent>().Where(storedEvent => storedEvent.ReceivedAt < keptSince).ExecuteDeleteAsync(cancellationToken);
+        var now = timeProvider.GetUtcNow();
+        var eventsKeptSince = now - await settingsReader.GetAsync(BillingSettings.RevenueCatEventRetention, cancellationToken);
+        await context.Set<RevenueCatEvent>().Where(storedEvent => storedEvent.ReceivedAt < eventsKeptSince).ExecuteDeleteAsync(cancellationToken);
+        var deletionsKeptSince = now - await settingsReader.GetAsync(BillingSettings.RevenueCatDeletionRetention, cancellationToken);
+        await context.Set<RevenueCatDeletion>().Where(deletion => deletion.DeletedAt < deletionsKeptSince).ExecuteDeleteAsync(cancellationToken);
     }
 
     private async Task<List<Guid>> FindAccountsToReconcileAsync(CancellationToken cancellationToken)

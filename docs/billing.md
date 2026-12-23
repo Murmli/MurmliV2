@@ -16,6 +16,7 @@ Die Werte liegen in der Tabelle `billing.settings`, ein Eintrag je Einstellung: 
 | `RefineShoppingListItemPrice` | ganze Zahl von 1 bis 1.000.000 | Preis für das [Bereinigen](ai.md#aufträge) eines rohen Eintrags in Credits; ein geänderter gilt für Aufträge, die danach starten |
 | `RenewalTolerance` | Dauer von 0 bis 7 Tagen | wie lange ein Abo nach seinem Ende aktiv bleibt, solange RevenueCat kein Ende meldet ([Abo-Stand](#stand)) |
 | `RevenueCatEventRetention` | Dauer von 1 bis 365 Tagen | wie lange ein [Ereignis](#ereignisse) von RevenueCat nach seinem Empfang gespeichert bleibt |
+| `RevenueCatDeletionRetention` | Dauer von 1 bis 3650 Tagen | wie lange ein [Löschvermerk für RevenueCat](#löschvermerk-für-revenuecat) nach dem letzten Löschen des Kunden bleibt; die Bedingung für den Wert steht in [Murmli/BackOffice#23](https://github.com/Murmli/BackOffice/issues/23), der Code prüft sie nicht |
 | `SubscriptionQuota.<Produkt-Id>` | ganze Zahl von 1 bis 1.000.000 | Kontingent eines bezahlten Zeitraums in Credits, [je Produkt](#einstellungen-je-produkt) |
 | `SubscriptionShareable.<Produkt-Id>` | `true` oder `false` | ob sich ein Abo dieses Produkts teilen lässt, [je Produkt](#einstellungen-je-produkt); bis [#286](https://github.com/Murmli/MurmliV2/issues/286) liest es niemand |
 
@@ -23,7 +24,7 @@ Die Definitionen stehen in `BillingSettings` (`Settings/BillingSettings.cs`): Na
 
 ### Standards
 
-`Billing:Defaults` enthält die Standards aller Einstellungen als ein JSON-Objekt, etwa `{"StartingCredits": 123, "RefineShoppingListItemPrice": 41, "RenewalTolerance": "00:41:00", "RevenueCatEventRetention": "11.00:00:00", "SubscriptionQuota.prodExample": 456, "SubscriptionShareable.prodExample": true}` (erfundene Werte). Ein Wert ist Text, Zahl oder Boolean.
+`Billing:Defaults` enthält die Standards aller Einstellungen als ein JSON-Objekt, etwa `{"StartingCredits": 123, "RefineShoppingListItemPrice": 41, "RenewalTolerance": "00:41:00", "RevenueCatEventRetention": "11.00:00:00", "RevenueCatDeletionRetention": "99.00:00:00", "SubscriptionQuota.prodExample": 456, "SubscriptionShareable.prodExample": true}` (erfundene Werte). Ein Wert ist Text, Zahl oder Boolean.
 
 | Umgebung | Woher |
 | --- | --- |
@@ -239,14 +240,14 @@ Ohne einen der vier Werte ohne Standard startet die API nicht. Sie kommen aus de
 | `Parameters:revenuecat-webhook-authorization`, `Parameters:revenuecat-webhook-signing-secret` | erfunden, das Projekt `local` hat keinen Webhook |
 | `Parameters:billing-defaults` | nur für ein [Kontingent](#kontingent) nach einem lokalen Kauf: das ganze JSON-Objekt aus `appsettings.Development.json` des AppHost, dazu `SubscriptionQuota.<Produkt-Id>` mit der Id des Produkts im Projekt `local`. Die echte Id gehört nie ins Repo, deshalb steht dort kein Produkt |
 
-Ohne Webhook kommt lokal kein Ereignis an. Ein Abo erscheint dort nur, wenn die App den Kauf meldet, spätere Änderungen findet allein der [Abgleich](#abgleich-mit-revenuecat). Zum Testen lässt sich `RevenueCat:ReconciliationInterval` in `src/backend/Murmli.Backend.Api.Host/appsettings.Development.json` bis auf 1 Minute senken.
+Ohne Webhook kommt lokal kein Ereignis an. Ein Abo erscheint dort nur, wenn die App den Kauf meldet, spätere Änderungen findet allein der [Abgleich](#abgleich-mit-revenuecat), und einen gelöschten Kunden löscht ein lokales Backend nie erneut. Zum Testen lässt sich `RevenueCat:ReconciliationInterval` in `src/backend/Murmli.Backend.Api.Host/appsettings.Development.json` bis auf 1 Minute senken.
 
 ### Ereignisse
 
 RevenueCat meldet Änderungen per Webhook an `POST /v1/revenuecat/events` ([api.md](api.md#abo)). Der Endpunkt prüft und speichert nur, verarbeitet wird ein Ereignis von `RevenueCatRunner`, den der Hintergrunddienst `RevenueCatService` der API alle 5 Sekunden startet.
 
 - `billing.revenuecat_events` hält die rohen Bytes, auch unlesbare. Ein unlesbares Ereignis meldet der Log `RevenueCatEventUnreadable`, es bleibt bis zum Ende der Aufbewahrung liegen.
-- Ein Ereignis sagt nur, nach welchen Konten zu fragen ist. Gelesen werden sie aus `app_user_id`, `original_app_user_id`, `aliases`, `transferred_from` und `transferred_to`, und nur Werte in der Form einer Konto-ID. Typ und Gründe des Ereignisses ändern nichts, auch nicht die einer Erstattung. Für unbekannte Konten und solche, deren Löschung begonnen hat, fragt das Backend nicht.
+- Ein Ereignis sagt nur, nach welchen Konten zu fragen ist. Gelesen werden sie aus `app_user_id`, `original_app_user_id`, `aliases`, `transferred_from` und `transferred_to`, und nur Werte in der Form einer Konto-ID. Typ und Gründe des Ereignisses ändern nichts, auch nicht die einer Erstattung. Für unbekannte Konten und solche, deren Löschung begonnen hat, fragt das Backend nicht nach dem Abo-Stand und ändert bei sich nichts, einen Kunden mit [Löschvermerk](#löschvermerk-für-revenuecat) löscht es erneut.
 - Jedes Ereignis wirkt einmal, erkannt an seiner Id (`event_id`). Eine Instanz belegt es für 2 Minuten, endet sie vorher, übernimmt es danach eine andere.
 - Scheitert es für ein Konto, bekommen die übrigen trotzdem ihren Stand, danach kommt das ganze Ereignis erneut an die Reihe: nach so langer Zeit, wie es alt ist (mindestens 30 Sekunden, höchstens 1 Stunde), bei 429 nicht vor der genannten Wartezeit. Eine 429 beendet außerdem den Durchgang für alle Ereignisse.
 - Vom verarbeiteten Ereignis bleibt nur die Zeile ohne Inhalt. `RevenueCatEventRetention` nach dem Empfang verschwindet jede Zeile, auch eine nicht verarbeitete. An einem Konto hängen die Zeilen nicht, sie gehen deshalb nicht mit seiner Löschung ([authentication.md](authentication.md#konto-löschen)).
@@ -267,7 +268,11 @@ Eine Kontolöschung löscht auch den Kunden bei RevenueCat ([authentication.md](
 
 - Für ein Konto mit Abo-Stand schreibt `RevenueCatCustomerRemover` vor dem Aufruf bei RevenueCat eine Zeile in `billing.revenuecat_deletions`: nur die Konto-ID und den Zeitpunkt. Eine Wiederholung setzt den Zeitpunkt neu. Für ein Konto ohne Abo-Stand schreibt er nichts.
 - Die Zeile hängt an keinem Konto und überdauert es, eine bewusste Ausnahme von der Löschung mit dem Konto. Der Löschvermerk der Kontolöschung (`identity.deleted_users`) taugt dafür nicht: Er nennt nur die Kennung aus `auth` und verschwindet nach 24 Stunden.
-- Noch nicht gebaut: Mit dem Löschvermerk löscht das Backend einen neu angelegten Kunden erneut, und nach einer Frist entfernt es ihn ([#283](https://github.com/Murmli/MurmliV2/issues/283)). Dieser Punkt entfällt, sobald beides gebaut ist.
+- Nennt ein [Ereignis](#ereignisse) in einem seiner Felder eine Konto-ID, die unbekannt ist oder deren Konto gerade gelöscht wird, und gibt es zu ihr einen Löschvermerk, löscht `RevenueCatRunner` den Kunden erneut, mit demselben Aufruf samt Suche wie die Kontolöschung. Danach setzt er den Zeitpunkt des Löschvermerks neu, die Frist beginnt also von vorn. Scheitert der Aufruf, kommt das Ereignis später wieder an die Reihe.
+- Ohne Löschvermerk löscht das Backend nichts und schreibt die Konto-ID nur ins Log (`RevenueCatCustomerUnknown`, [telemetry.md](telemetry.md#abo-und-credits)). Das gilt auch für Konten, die nach dem Einspielen einer Sicherung fehlen ([azure.md](azure.md#sicherung-einspielen)).
+- Kennungen, die nicht die Form einer Konto-ID haben, etwa die anonymen von RevenueCat (`$RCAnonymousID:…`), lösen nie ein Löschen aus. Gelöscht wird ein Kunde mit einer solchen Kennung nur, wenn die Suche ihn zu einer Konto-ID findet.
+- `RevenueCatDeletionRetention` nach dem Zeitpunkt gilt der Löschvermerk nicht mehr, der nächste Durchgang des [Abgleichs](#abgleich-mit-revenuecat) entfernt ihn.
+- Ein laufendes Abo gehört bei RevenueCat bis zum erneuten Löschen weiter zur gelöschten Konto-ID, so lange lässt es sich unter einem neuen Konto auch nicht wiederherstellen. Dass ein aktives Abo nie das Konto wechselt, ist eine Annahme, die noch in der Sandbox zu prüfen ist; dieser Satz entfällt mit der Prüfung.
 
 ## Entscheidungen
 
@@ -308,4 +313,5 @@ Eine Kontolöschung löscht auch den Kunden bei RevenueCat ([authentication.md](
 | Wachsende Abstände nach dem Ende eines Zeitraums, ohne eigene Spalte | Der Zeitpunkt der letzten Anfrage und das Ende reichen zum Rechnen. Verworfen: nur im festen Abstand fragen (eine früh abgebuchte Verlängerung käme bis zu `RevenueCat:ReconciliationInterval` zu spät), abgelaufene Abos nie mehr fragen (eine nach einer Erstattung bezahlte Verlängerung ohne Ereignis bliebe für immer ohne Zugang) oder immer. |
 | Aufrufe an RevenueCat ohne Spans und ohne Logs des `HttpClient` | Der Pfad enthält die Konto-ID, sie steht nur in Logs ([telemetry.md](telemetry.md#entscheidungen)). |
 | Löschvermerk für RevenueCat vor dem Aufruf und mit einer Anweisung aus dem Abo-Stand | Nach dem Aufruf ginge er bei einem Absturz dazwischen verloren, und der Store kann das Abo sofort verlängern. `INSERT … SELECT` aus `billing.subscriptions` ist zugleich die Regel „nur mit Abo-Stand“: Ab der Markierung „wird gelöscht“ kommt kein Abo mehr dazu ([Sperre](#sperre)). |
+| Erneut gelöscht wird nur mit Löschvermerk | Verworfen: jede unbekannte Konto-ID als die eines gelöschten Kontos behandeln. Nach dem Einspielen einer älteren Sicherung löschte das Backend sonst Kunden von Konten, die es nur nicht mehr kennt. |
 | Der Verlauf bucht einen fälligen Verfall, bevor er liest | Verworfen: ihn nur in der Abfrage zu berechnen. Die Regeln des Verfalls stünden dann an einer zweiten Stelle, und die Zeile bekäme die Id, nach der die Seiten geordnet sind, erst mit der späteren Buchung. |
