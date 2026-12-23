@@ -265,6 +265,9 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
     [InlineData("""{"StartingCredits":918273645}""", StartingCreditsDefaultError)]
     [InlineData("""{"StartingCredits":1,"RefineShoppingListItemPrice":0}""", "Billing:Defaults must contain a valid value for RefineShoppingListItemPrice.")]
     [InlineData("""{"StartingCredits":1,"FutureSetting":[918273645]}""", "Billing:Defaults must contain a valid value for FutureSetting.")]
+    [InlineData("""{"SharedSubscriptionMaximumPersons":0}""", "Billing:Defaults must contain a valid value for SharedSubscriptionMaximumPersons.")]
+    [InlineData("""{"SharedSubscriptionInvitationLifetime":"00:00:59"}""", "Billing:Defaults must contain a valid value for SharedSubscriptionInvitationLifetime.")]
+    [InlineData("""{"SharedSubscriptionJoinLifetime":"365.00:00:01"}""", "Billing:Defaults must contain a valid value for SharedSubscriptionJoinLifetime.")]
     [InlineData("""{"SubscriptionQuota.prodA":0}""", "Billing:Defaults must contain a valid value for SubscriptionQuota.prodA.")]
     [InlineData("""{"SubscriptionShareable.prodA":1}""", "Billing:Defaults must contain a valid value for SubscriptionShareable.prodA.")]
     public async Task AddApi_BillingDefaultsInvalid_FailsStartupValidationWithoutNamingTheValue(string? defaults, string expectedError)

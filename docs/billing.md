@@ -18,6 +18,9 @@ Die Werte liegen in der Tabelle `billing.settings`, ein Eintrag je Einstellung: 
 | `DepletionTolerance` | Dauer von 0 bis 7 Tagen | wie lange die [Auskunft](#auskunft) beim bisherigen Grund bleibt, nachdem der Kontostand unter die Schwelle gefallen ist; bei 0 wechselt sie sofort |
 | `RevenueCatEventRetention` | Dauer von 1 bis 365 Tagen | wie lange ein [Ereignis](#ereignisse) von RevenueCat nach seinem Empfang gespeichert bleibt |
 | `RevenueCatDeletionRetention` | Dauer von 1 bis 3650 Tagen | wie lange ein [Löschvermerk für RevenueCat](#löschvermerk-für-revenuecat) nach dem letzten Löschen des Kunden bleibt; die Bedingung für den Wert steht in [Murmli/BackOffice#23](https://github.com/Murmli/BackOffice/issues/23), der Code prüft sie nicht |
+| `SharedSubscriptionMaximumPersons` | ganze Zahl von 1 bis 1.000 | Höchstzahl der Personen einer Abo-Teilung; bis [#286](https://github.com/Murmli/MurmliV2/issues/286) liest es niemand |
+| `SharedSubscriptionInvitationLifetime` | Dauer von 1 Minute bis 365 Tagen | wie lange eine Einladung in eine Abo-Teilung gilt; bis [#286](https://github.com/Murmli/MurmliV2/issues/286) liest es niemand |
+| `SharedSubscriptionJoinLifetime` | Dauer von 1 Minute bis 365 Tagen | wie lange ein offener Beitritt zu einer Abo-Teilung auf die Freigabe wartet; bis [#286](https://github.com/Murmli/MurmliV2/issues/286) liest es niemand |
 | `SubscriptionQuota.<Produkt-Id>` | ganze Zahl von 1 bis 1.000.000 | Kontingent eines bezahlten Zeitraums in Credits, [je Produkt](#einstellungen-je-produkt) |
 | `SubscriptionShareable.<Produkt-Id>` | `true` oder `false` | ob sich ein Abo dieses Produkts teilen lässt, [je Produkt](#einstellungen-je-produkt); bis [#286](https://github.com/Murmli/MurmliV2/issues/286) liest es niemand |
 
@@ -25,7 +28,7 @@ Die Definitionen stehen in `BillingSettings` (`Settings/BillingSettings.cs`): Na
 
 ### Standards
 
-`Billing:Defaults` enthält die Standards aller Einstellungen als ein JSON-Objekt, etwa `{"StartingCredits": 123, "RefineShoppingListItemPrice": 41, "RenewalTolerance": "00:41:00", "DepletionTolerance": "00:23:00", "RevenueCatEventRetention": "11.00:00:00", "RevenueCatDeletionRetention": "99.00:00:00", "SubscriptionQuota.prodExample": 456, "SubscriptionShareable.prodExample": true}` (erfundene Werte). Ein Wert ist Text, Zahl oder Boolean.
+`Billing:Defaults` enthält die Standards aller Einstellungen als ein JSON-Objekt, etwa `{"StartingCredits": 123, "RefineShoppingListItemPrice": 41, "RenewalTolerance": "00:41:00", "DepletionTolerance": "00:23:00", "RevenueCatEventRetention": "11.00:00:00", "RevenueCatDeletionRetention": "99.00:00:00", "SharedSubscriptionMaximumPersons": 7, "SharedSubscriptionInvitationLifetime": "6.00:00:00", "SharedSubscriptionJoinLifetime": "04:00:00", "SubscriptionQuota.prodExample": 456, "SubscriptionShareable.prodExample": true}` (erfundene Werte). Ein Wert ist Text, Zahl oder Boolean.
 
 | Umgebung | Woher |
 | --- | --- |
