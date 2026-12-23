@@ -286,6 +286,40 @@ public class SyncSimulationEnvironmentTests(PostgresFixture postgres) : IClassFi
         PostControlAsync("/credits", body, expectedStatus);
 
     [Fact]
+    public async Task Subscription_SharedWithAMember_PaysTheRefinementsOfBothUntilTheCoverIsMissing()
+    {
+        var (payer, payerListId, _) = await ItemRefinementSteps.CreateRawItemAsync(environment.Apis[0]);
+        var (member, memberListId, _) = await ItemRefinementSteps.CreateRawItemAsync(environment.Apis[1]);
+        await PostControlAsync("/subscription", $$"""{"subject":"{{payer.AuthUserId}}"}""");
+        await RevenueCatSteps.RefreshAsync(environment.Apis[0], payer.AuthUserId);
+        await SharedSubscriptionSteps.AddMemberAsync(payer, member);
+        await PostControlAsync(
+            "/ai-provider",
+            """{"outcome":"articles","articles":[{"name":"Brot","quantity":null,"unit":null,"category":"bakery"}]}"""
+        );
+
+        await PostControlAsync("/item-refinement");
+        await ItemRefinementSteps.AddRawItemAsync(environment.Apis[1], member, memberListId);
+        await PostControlAsync("/item-refinement");
+
+        var overview = await payer.ReadSharedSubscriptionOverviewAsync();
+        Assert.Equal((50, 50), (overview.OwnUsagePercent, Assert.Single(overview.Members).UsagePercent));
+        Assert.Equal([("Brot", false)], GetItems(await payer.OtherDevice().SyncShoppingAsync(), payerListId));
+        Assert.Equal([(ItemRefinementSteps.RawText, true), ("Brot", false)], GetItems(await member.OtherDevice().SyncShoppingAsync(), memberListId));
+
+        await PostControlAsync("/credits", $$"""{"subject":"{{payer.AuthUserId}}","amount":1}""");
+        await PostControlAsync("/item-refinement");
+
+        Assert.Equal([("Brot", false), ("Brot", false)], GetItems(await member.OtherDevice().SyncShoppingAsync(), memberListId));
+    }
+
+    [Theory]
+    [InlineData("{}", HttpStatusCode.BadRequest)]
+    [InlineData("""{"subject":"unknown"}""", HttpStatusCode.NotFound)]
+    public Task Subscription_InvalidBodyOrUnknownSubject_ReturnsClientError(string body, HttpStatusCode expectedStatus) =>
+        PostControlAsync("/subscription", body, expectedStatus);
+
+    [Fact]
     public async Task AccountAccess_WritePermissionTakenAway_AppliesToBothInstances()
     {
         var phone = await SyncTestDevice.SignInAsync(environment.Apis[0]);

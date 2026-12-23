@@ -41,6 +41,7 @@ internal sealed partial class SyncSimulationControlApp : IAsyncDisposable
         DatabaseAdministration administration,
         AiProviderHttpMessageHandler aiProvider,
         AccountAccessControl accountAccess,
+        RevenueCatHttpMessageHandler revenueCat,
         IServiceProvider apiServices
     )
     {
@@ -163,6 +164,26 @@ internal sealed partial class SyncSimulationControlApp : IAsyncDisposable
                             balance.TryGrantQuotaAsync(subscriptionId, balance.Now, balance.Now.AddYears(1), amount, attemptCancellationToken),
                         cancellationToken
                     );
+                return TypedResults.NoContent();
+            }
+        );
+        application.MapPost(
+            "/subscription",
+            async Task<Results<NoContent, BadRequest, NotFound>> (SyncSimulationSubscriptionRequest request, CancellationToken cancellationToken) =>
+            {
+                if (string.IsNullOrWhiteSpace(request.Subject))
+                {
+                    return TypedResults.BadRequest();
+                }
+
+                await using var scope = apiServices.CreateAsyncScope();
+                if (await FindAccountIdAsync(scope.ServiceProvider, request.Subject, cancellationToken) is not { } accountId)
+                {
+                    return TypedResults.NotFound();
+                }
+
+                var startDay = (timeProvider.GetUtcNow() - RevenueCatSteps.Start).TotalDays;
+                revenueCat.SetSubscriptions(accountId, RevenueCatSteps.CreateSubscription(Guid.NewGuid().ToString(), startDay, startDay + 30));
                 return TypedResults.NoContent();
             }
         );
