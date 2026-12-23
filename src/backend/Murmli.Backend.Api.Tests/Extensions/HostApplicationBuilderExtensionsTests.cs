@@ -223,25 +223,23 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
         Assert.Contains(expectedError, exception.Message);
     }
 
-    [Fact]
-    public async Task AddApi_ShoppingListOptionInvalid_FailsStartupValidation()
-    {
-        await using var application = CreateStartableApiBuilder("ShoppingLists:CheckedItemRetention", "00:00:59").Build();
-
-        var exception = await Assert.ThrowsAsync<OptionsValidationException>(() => ValidateOnStartAsync(application));
-
-        Assert.Contains("CheckedItemRetention", exception.Message);
-    }
-
     [Theory]
-    [InlineData(null, "InvitationLinkBaseAddress")]
-    [InlineData("http://invite.test", InvalidInvitationLinkBaseAddressError)]
-    [InlineData("https://invite.test/links", InvalidInvitationLinkBaseAddressError)]
-    [InlineData("https://invite.test/?source=app", InvalidInvitationLinkBaseAddressError)]
-    [InlineData("https://invite.test/#start", InvalidInvitationLinkBaseAddressError)]
-    public async Task AddApi_InvitationLinkBaseAddressInvalid_FailsStartupValidation(string? address, string expectedError)
+    [InlineData("ShoppingLists:CheckedItemRetention", "00:00:59", "CheckedItemRetention")]
+    [InlineData("Sharing:InvitationLinkBaseAddress", null, "InvitationLinkBaseAddress")]
+    [InlineData("Sharing:InvitationLinkBaseAddress", "http://invite.test", InvalidInvitationLinkBaseAddressError)]
+    [InlineData("Sharing:InvitationLinkBaseAddress", "https://invite.test/links", InvalidInvitationLinkBaseAddressError)]
+    [InlineData("Sharing:InvitationLinkBaseAddress", "https://invite.test/?source=app", InvalidInvitationLinkBaseAddressError)]
+    [InlineData("Sharing:InvitationLinkBaseAddress", "https://invite.test/#start", InvalidInvitationLinkBaseAddressError)]
+    [InlineData("Billing:SettingsCacheDuration", "00:00:00.999", "SettingsCacheDuration")]
+    [InlineData("Billing:SettingsCacheDuration", "00:10:00.001", "SettingsCacheDuration")]
+    [InlineData("Billing:LockTimeout", "00:00:00", "LockTimeout")]
+    [InlineData("Billing:LockTimeout", "00:00:30.001", "LockTimeout")]
+    [InlineData("Anthropic:Model", null, "Model")]
+    [InlineData("Anthropic:Model", "", "Model")]
+    [InlineData("RevenueCat:WebhookAuthorization", "Bearer value", "RevenueCat:WebhookAuthorization must not be a bearer token.")]
+    public async Task AddApi_OptionInvalid_FailsStartupValidation(string key, string? value, string expectedError)
     {
-        await using var application = CreateStartableApiBuilder("Sharing:InvitationLinkBaseAddress", address).Build();
+        await using var application = CreateStartableApiBuilder(key, value).Build();
 
         var exception = await Assert.ThrowsAsync<OptionsValidationException>(() => ValidateOnStartAsync(application));
 
@@ -281,30 +279,6 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
     }
 
     [Theory]
-    [InlineData("00:00:00.999")]
-    [InlineData("00:10:00.001")]
-    public async Task AddApi_BillingSettingsCacheDurationOutOfRange_FailsStartupValidation(string duration)
-    {
-        await using var application = CreateStartableApiBuilder("Billing:SettingsCacheDuration", duration).Build();
-
-        var exception = await Assert.ThrowsAsync<OptionsValidationException>(() => ValidateOnStartAsync(application));
-
-        Assert.Contains("SettingsCacheDuration", exception.Message);
-    }
-
-    [Theory]
-    [InlineData("00:00:00")]
-    [InlineData("00:00:30.001")]
-    public async Task AddApi_BillingLockTimeoutOutOfRange_FailsStartupValidation(string timeout)
-    {
-        await using var application = CreateStartableApiBuilder("Billing:LockTimeout", timeout).Build();
-
-        var exception = await Assert.ThrowsAsync<OptionsValidationException>(() => ValidateOnStartAsync(application));
-
-        Assert.Contains("LockTimeout", exception.Message);
-    }
-
-    [Theory]
     [InlineData(null)]
     [InlineData("")]
     [InlineData(",")]
@@ -329,18 +303,6 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
         await using var application = CreateStartableApiBuilder("Anthropic:ApiKeys", apiKeys).Build();
 
         Assert.Null(await Record.ExceptionAsync(() => ValidateOnStartAsync(application)));
-    }
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    public async Task AddApi_AnthropicModelMissing_FailsStartupValidation(string? model)
-    {
-        await using var application = CreateStartableApiBuilder("Anthropic:Model", model).Build();
-
-        var exception = await Assert.ThrowsAsync<OptionsValidationException>(() => ValidateOnStartAsync(application));
-
-        Assert.Contains("Model", exception.Message);
     }
 
     private static async Task<int> ReadMaxPoolSizeAsync(WebApplication application)

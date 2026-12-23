@@ -115,12 +115,6 @@ public class RevenueCatEventTests(PostgresFixture postgres) : IClassFixture<Post
     }
 
     [Fact]
-    public async Task StartAsync_WebhookAuthorizationInBearerForm_FailsStartupValidation() =>
-        await Assert.ThrowsAnyAsync<Exception>(() =>
-            ApiHost.StartAsync(connectionString, new Dictionary<string, string?> { ["RevenueCat:WebhookAuthorization"] = "Bearer value" })
-        );
-
-    [Fact]
     public async Task RunAsync_EventsDeliveredRepeatedlyOnTwoInstances_AsksOncePerEvent()
     {
         await using var api = await ApiHost.StartAsync(connectionString);
