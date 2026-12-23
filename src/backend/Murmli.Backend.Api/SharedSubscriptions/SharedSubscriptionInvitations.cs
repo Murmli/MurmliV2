@@ -112,17 +112,25 @@ internal sealed partial class SharedSubscriptionInvitations(
         }
 
         var standing = await ReadStandingAsync(accountId, invitation.SharedSubscriptionId, cancellationToken);
+        var payer = await context
+            .Set<SharedSubscription>()
+            .Where(shared => shared.Id == invitation.SharedSubscriptionId)
+            .Join(context.Users, shared => shared.PayerAccountId, user => user.Id, (_, user) => new { user.Id, Name = user.DisplayName ?? "" })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (payer is null)
+        {
+            return (SyncMembershipRejection.InvitationNotFound, null);
+        }
+
         if (
             standing == SharedSubscriptionStanding.None
-            && await ReadRejectionAsync(accountId, invitation, cancellationToken) is { } rejection
+            && await ReadRejectionAsync(accountId, payer.Id, invitation, cancellationToken) is { } rejection
         )
         {
             return (rejection, null);
         }
 
-        return await reader.ReadPayerNameAsync(invitation.SharedSubscriptionId, cancellationToken) is { } payerName
-            ? (null, new SharedSubscriptionPreviewResponse(payerName, standing))
-            : (SyncMembershipRejection.InvitationNotFound, null);
+        return (null, new SharedSubscriptionPreviewResponse(payer.Name, standing));
     }
 
     public Task<SharedSubscriptionInvitation?> FindAsync(byte[] secretHash, CancellationToken cancellationToken = default) =>
@@ -151,20 +159,12 @@ internal sealed partial class SharedSubscriptionInvitations(
 
     public async Task<string?> ReadRejectionAsync(
         Guid accountId,
+        Guid payerAccountId,
         SharedSubscriptionInvitation invitation,
         CancellationToken cancellationToken = default
     )
     {
-        var payerAccountId = await context
-            .Set<SharedSubscription>()
-            .Where(shared => shared.Id == invitation.SharedSubscriptionId)
-            .Select(shared => (Guid?)shared.PayerAccountId)
-            .SingleOrDefaultAsync(cancellationToken);
-        if (
-            invitation.IsRevoked
-            || payerAccountId is not { } payerId
-            || !await accessReader.HasShareableSubscriptionAsync(payerId, cancellationToken)
-        )
+        if (invitation.IsRevoked || !await accessReader.HasShareableSubscriptionAsync(payerAccountId, cancellationToken))
         {
             return SyncMembershipRejection.InvitationNotFound;
         }

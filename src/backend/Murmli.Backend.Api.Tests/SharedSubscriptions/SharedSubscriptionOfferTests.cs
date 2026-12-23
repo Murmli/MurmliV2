@@ -437,7 +437,6 @@ public class SharedSubscriptionOfferTests(PostgresFixture postgres) : IClassFixt
     [InlineData(false, 2)]
     [InlineData(true, 1)]
     [InlineData(true, 2)]
-    [InlineData(true, 3)]
     public async Task State_PersonChangesTheSharedSubscriptionBetweenItsStatements_ShowsOnlyOffersOfTheNamedOne(bool isMember, int statementsBefore)
     {
         var read = new InterruptedSharedSubscriptionRead();

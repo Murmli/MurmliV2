@@ -89,7 +89,9 @@ internal sealed partial class SharedSubscriptionMembership(
                     return SyncMembershipRejection.InvitationNotFound;
                 }
 
-                if (await invitations.ReadRejectionAsync(accountId, currentInvitation, attemptCancellationToken) is { } rejection)
+                if (
+                    await invitations.ReadRejectionAsync(accountId, shared.PayerAccountId, currentInvitation, attemptCancellationToken) is { } rejection
+                )
                 {
                     return rejection;
                 }

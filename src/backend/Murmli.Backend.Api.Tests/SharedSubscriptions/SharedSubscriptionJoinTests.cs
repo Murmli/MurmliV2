@@ -647,7 +647,6 @@ public class SharedSubscriptionJoinTests(PostgresFixture postgres) : IClassFixtu
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
-    [InlineData(3)]
     public async Task State_PayerIsDeletedBetweenItsStatements_ShowsTheApprovedJoinOnlyWithTheMembership(int statementsBefore)
     {
         var read = new InterruptedSharedSubscriptionRead();
