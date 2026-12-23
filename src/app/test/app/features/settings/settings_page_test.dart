@@ -23,9 +23,13 @@ void main() {
   final germanTranslations = AppLocale.de.buildSync();
   final translations = germanTranslations.settings;
 
-  Future<ProviderContainer> openSettings(WidgetTester tester) async {
+  Future<ProviderContainer> openSettings(
+    WidgetTester tester, {
+    Map<String, Object> storedPreferences = const {},
+  }) async {
     final container = await pumpApp(
       tester,
+      storedPreferences: storedPreferences,
       signedInAccount: const Account(id: 'account'),
     );
     await tester.tap(find.byTooltip(germanTranslations.home.settingsTooltip));
@@ -118,7 +122,10 @@ void main() {
     testWidgets(
       'switching crash reports off persists it and stops crash reporting',
       (tester) async {
-        final container = await openSettings(tester);
+        final container = await openSettings(
+          tester,
+          storedPreferences: {PreferenceKeys.crashReportingEnabled: true},
+        );
 
         await tapRow(tester, translations.crashReporting.send);
 

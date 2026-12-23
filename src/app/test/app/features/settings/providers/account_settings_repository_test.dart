@@ -51,7 +51,7 @@ void main() {
             String,
             Map<String, Object?>?,
             AppLanguage,
-            bool,
+            bool?,
             List<List<Object?>>,
             SyncedAccountSettings,
           )
@@ -120,6 +120,34 @@ void main() {
               ],
             ],
             (language: 'english', sendErrorReports: true),
+          ),
+          (
+            'with an account with error reports on and a device on german '
+                'without a choice sets only the language',
+            _settingsRecord(sendErrorReports: true),
+            AppLanguage.german,
+            null,
+            [
+              [
+                'setFields',
+                {'language': 'german'},
+              ],
+            ],
+            (language: 'german', sendErrorReports: true),
+          ),
+          (
+            'without account settings and a device on german without a choice '
+                'creates only the language',
+            null,
+            AppLanguage.german,
+            null,
+            [
+              [
+                'create',
+                {'language': 'german'},
+              ],
+            ],
+            (language: 'german', sendErrorReports: null),
           ),
         ]) {
       test(description, () async {

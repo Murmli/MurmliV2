@@ -88,7 +88,9 @@ class AccountSettingsSync extends _$AccountSettingsSync {
           .read(accountSettingsRepositoryProvider)
           .reconcileAndRead(
             deviceLanguage: ref.read(selectedAppLanguageProvider),
-            deviceSendsErrorReports: ref.read(crashReportingProvider),
+            deviceSendsErrorReports: ref
+                .read(crashReportingProvider.notifier)
+                .storedChoice,
           );
     } on SyncNotReadyException {
       return;
@@ -104,11 +106,10 @@ class AccountSettingsSync extends _$AccountSettingsSync {
       await ref.read(selectedAppLanguageProvider.notifier).select(language);
     }
     final sendErrorReports = settings.sendErrorReports;
+    final crashReporting = ref.read(crashReportingProvider.notifier);
     if (sendErrorReports != null &&
-        sendErrorReports != ref.read(crashReportingProvider)) {
-      await ref
-          .read(crashReportingProvider.notifier)
-          .setEnabled(sendErrorReports);
+        sendErrorReports != crashReporting.storedChoice) {
+      await crashReporting.setEnabled(sendErrorReports);
     }
   }
 

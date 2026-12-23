@@ -26,11 +26,14 @@ class CrashReporting extends _$CrashReporting {
         unawaited(ref.read(crashReporterProvider).setUserId(account?.id));
       }
     });
-    return ref
-            .watch(sharedPreferencesProvider)
-            .getBool(PreferenceKeys.crashReportingEnabled) ??
-        true;
+    return storedChoice ?? false;
   }
+
+  /// `null` while the user has never chosen on this device and no account has
+  /// set a value.
+  bool? get storedChoice => ref
+      .read(sharedPreferencesProvider)
+      .getBool(PreferenceKeys.crashReportingEnabled);
 
   Future<void> start() async {
     if (state) {
