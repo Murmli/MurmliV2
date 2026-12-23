@@ -430,7 +430,7 @@ public sealed class CreditLedger
 
     private void AddDebit(CreditOperation operation, CreditActionKind actionKind, List<CreditLot> lots, int amount)
     {
-        AddBooking(operation, CreditBookingKind.Debit, -amount, actionKind: actionKind);
+        AddBooking(operation, CreditBookingKind.Debit, -amount, actionKind: actionKind, orderingAccountId: operation.AccountId);
         var sources = InOrderOfUse(lots.Where(lot => lot.Remaining > 0)).ToList();
         var outstanding = amount;
         foreach (var lot in sources)
@@ -448,7 +448,7 @@ public sealed class CreditLedger
 
     private async Task AddReversalAsync(CreditOperation operation, CreditBooking debit, CancellationToken cancellationToken)
     {
-        AddBooking(operation, CreditBookingKind.Reversal, -debit.Amount, actionKind: debit.ActionKind);
+        AddBooking(operation, CreditBookingKind.Reversal, -debit.Amount, actionKind: debit.ActionKind, orderingAccountId: debit.OrderingAccountId);
         var changes = await context
             .Set<CreditBookingLot>()
             .Where(change => change.BookingId == debit.Id)
@@ -495,7 +495,8 @@ public sealed class CreditLedger
         CreditBookingKind kind,
         int amount,
         CreditExpiryCause? cause = null,
-        CreditActionKind? actionKind = null
+        CreditActionKind? actionKind = null,
+        Guid? orderingAccountId = null
     ) =>
         context
             .Set<CreditBooking>()
@@ -508,6 +509,7 @@ public sealed class CreditLedger
                     Kind = kind,
                     Cause = cause,
                     ActionKind = actionKind,
+                    OrderingAccountId = orderingAccountId,
                     Amount = amount,
                     BookedAt = operation.BookedAt,
                 }

@@ -285,7 +285,7 @@ public sealed partial class ItemRefinementRunner
         using var activity = ActivitySource.StartActivity(CreditActionKind.RefineShoppingListItem.Key);
         activity?.SetTag(LogProperties.ScopeId, item?.ScopeId.ToString()).SetTag(LogProperties.RecordId, refinement.ItemId.ToString());
         IReadOnlyList<RefinedArticle>? articles = refinement.Articles is null ? null : JsonSerializer.Deserialize<List<RefinedArticle>>(refinement.Articles);
-        if (refinement.FailedAttempts > RetryDelays.Length || (articles is null && !isCreatorActive))
+        if (refinement.FailedAttempts > RetryDelays.Length || refinement.AccountId is null || (articles is null && !isCreatorActive))
         {
             articles = [];
         }
