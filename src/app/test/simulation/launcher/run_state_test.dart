@@ -107,6 +107,16 @@ void main() {
     expect(stateFile().read(), isNull);
   });
 
+  test('a read state comes with the time of its last write', () {
+    File(stateFile().path).writeAsStringSync('state');
+    File(stateFile().path).setLastModifiedSync(DateTime(2026, 5, 4, 3, 2, 1));
+
+    final read = stateFile().read();
+
+    expect(read?.source, 'state');
+    expect(read?.written, DateTime(2026, 5, 4, 3, 2, 1));
+  });
+
   test('a file that was set aside is kept and no longer listed', () {
     File(stateFile().path).writeAsStringSync('damaged');
 

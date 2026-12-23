@@ -129,6 +129,7 @@ class SimulationRun {
       await _starting;
       final testHost = await findTestHost(
         _state.processes[ProcessRole.environment]!,
+        endedAt: _children[ProcessRole.environment]?.endedAt,
       );
       if (testHost != null) {
         _state.processes[ProcessRole.testHost] = testHost;
@@ -199,12 +200,12 @@ Future<bool> stopLeftovers(
   var processCount = 0;
   var containerCount = 0;
   for (final file in RunStateFile.all(directory)) {
-    final source = file.read();
+    final content = file.read();
     // Its command ended since the listing.
-    if (source == null) {
+    if (content == null) {
       continue;
     }
-    final state = RunState.parse(source);
+    final state = RunState.parse(content.source);
     if (state == null) {
       stderr.writeln(
         'Leftovers of an earlier run could not be determined. Its damaged '
@@ -219,10 +220,22 @@ Future<bool> stopLeftovers(
     if (selectLeftovers(state, alive: alive) == null) {
       continue;
     }
-    final unknown = await _recordMissedProcesses(state, file);
-    final processes = await _aliveProcesses(state);
+    final unknown = await _recordMissedProcesses(state, file, content.written);
+    final table = await readProcessTable();
+    final processes = {...selectProcessTree(state.processes.values, table)};
+    _reportPossibleProcesses(state, table, own: processes);
     final containers = await _ownContainers(state);
-    stopped &= await stopRecorded(state, file, log: log, unknown: unknown);
+    stopped &= await stopRecorded(
+      state,
+      file,
+      log: log,
+      unknown: unknown,
+      endTimes: {
+        if (state.processes[ProcessRole.environment] case final environment?
+            when Platform.isWindows)
+          environment: latestTestHostStart(environment),
+      },
+    );
     processCount += processes.difference(await _aliveProcesses(state)).length;
     containerCount += containers.difference(await _ownContainers(state)).length;
   }
@@ -240,6 +253,7 @@ Future<bool> stopLeftovers(
 Future<List<String>> _recordMissedProcesses(
   RunState state,
   RunStateFile file,
+  DateTime stateWritten,
 ) async {
   final unknown = <String>[];
   if (state.starting case final role?) {
@@ -247,7 +261,8 @@ Future<List<String>> _recordMissedProcesses(
       final candidates = selectStartedChildren(
         role,
         launcher: state.launcher,
-        children: await readChildren(state.launcher),
+        table: await readProcessTable(),
+        stateWritten: stateWritten,
       );
       if (candidates.length == 1) {
         state
@@ -269,12 +284,37 @@ Future<List<String>> _recordMissedProcesses(
   }
   if (state.processes[ProcessRole.environment] case final environment?
       when !state.processes.containsKey(ProcessRole.testHost)) {
-    if (await findTestHost(environment) case final testHost?) {
+    final testHost = await findTestHost(
+      environment,
+      endedAt: Platform.isWindows ? latestTestHostStart(environment) : null,
+    );
+    if (testHost != null) {
       state.processes[ProcessRole.testHost] = testHost;
       file.write(state);
     }
   }
   return unknown;
+}
+
+/// Nobody observed when a process of an earlier run ended, so what names it as
+/// parent may as well be foreign and is only named.
+void _reportPossibleProcesses(
+  RunState state,
+  List<ProcessEntry> table, {
+  required Set<ProcessIdentity> own,
+}) {
+  final running = {for (final entry in table) entry.identity};
+  final possible = {
+    for (final parent in state.processes.values)
+      if (!running.contains(parent))
+        for (final child in selectPossibleChildren(parent, table))
+          if (!own.contains(child)) child.pid,
+  };
+  if (possible.isNotEmpty) {
+    stderr.writeln(
+      'Processes of an earlier run may remain: ${possible.join(', ')}',
+    );
+  }
 }
 
 /// The recorded processes that run and everything started below them.
@@ -283,23 +323,40 @@ Future<Set<ProcessIdentity>> _aliveProcesses(RunState state) async => {
 };
 
 /// Ends what [state] records and deletes [file] once nothing of it is left.
-/// [children] are the process objects of a live run.
+/// [children] are the process objects of a live run. [endTimes] bounds what
+/// counts as started by a process that has ended without being observed.
 Future<bool> stopRecorded(
   RunState state,
   RunStateFile file, {
   required void Function(String line) log,
   Map<ProcessRole, ChildProcess> children = const {},
   List<String> unknown = const [],
-}) => _RecordedStop(state, file, log, children, {...unknown}).run();
+  Map<ProcessIdentity, int> endTimes = const {},
+}) => _RecordedStop(
+  state,
+  file,
+  log,
+  children,
+  {...unknown},
+  {...endTimes},
+).run();
 
 class _RecordedStop {
-  _RecordedStop(this._state, this._file, this._log, this._children, this._left);
+  _RecordedStop(
+    this._state,
+    this._file,
+    this._log,
+    this._children,
+    this._left,
+    this._endTimes,
+  );
 
   final RunState _state;
   final RunStateFile _file;
   final void Function(String line) _log;
   final Map<ProcessRole, ChildProcess> _children;
   final Set<String> _left;
+  final Map<ProcessIdentity, int> _endTimes;
 
   Future<bool> run() async {
     await _endTree(ProcessRole.flutter);
@@ -337,7 +394,10 @@ class _RecordedStop {
     if (_state.processes[role] case final identity?) {
       await _attempt(
         'The ${role.name} process could not be ended.',
-        () => endProcessTree(identity),
+        () => endProcessTree(
+          identity,
+          rootEndedAt: () => _children[role]?.endedAt,
+        ),
       );
     }
     await _awaitEnd(role);
@@ -405,8 +465,10 @@ class _RecordedStop {
     }
     await _recordTestHost(environment);
     await _attempt('The dotnet test process could not be ended.', () async {
-      if (await _isAlive(environment)) {
-        Process.killPid(environment.pid, ProcessSignal.sigkill);
+      if (await _isAlive(environment) &&
+          Process.killPid(environment.pid, ProcessSignal.sigkill) &&
+          Platform.isWindows) {
+        _endTimes[environment] = fileTime(DateTime.now());
       }
     });
     if (Platform.isWindows) {
@@ -419,7 +481,13 @@ class _RecordedStop {
       return;
     }
     await _attempt('The test host could not be looked up.', () async {
-      if (await findTestHost(environment) case final testHost?) {
+      final testHost = await findTestHost(
+        environment,
+        endedAt:
+            _children[ProcessRole.environment]?.endedAt ??
+            _endTimes[environment],
+      );
+      if (testHost != null) {
         _state.processes[ProcessRole.testHost] = testHost;
         _file.write(_state);
       }

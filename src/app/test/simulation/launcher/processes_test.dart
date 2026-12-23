@@ -43,56 +43,97 @@ void main() {
   });
 
   group('selectStartedChildren', () {
-    const launcher = (pid: 11, startedAt: '100', mark: 'dartvm');
-    const dotnet = (pid: 12, startedAt: '200', mark: 'dotnet');
-    const commandShell = (pid: 13, startedAt: '200', mark: 'cmd');
-    const otherDotnet = (pid: 14, startedAt: '300', mark: 'dotnet');
+    final stateWritten = DateTime.utc(2026, 12, 23, 12);
+    String startedAfter(Duration duration) =>
+        '${fileTime(stateWritten.add(duration))}';
+    final launcher = (
+      pid: 11,
+      startedAt: startedAfter(const Duration(minutes: -1)),
+      mark: 'dartvm',
+    );
+    ProcessEntry child(int processId, String mark, Duration after) => (
+      identity: (pid: processId, startedAt: startedAfter(after), mark: mark),
+      parentPid: launcher.pid,
+    );
+    final dotnet = child(12, 'dotnet', Duration.zero);
+    final commandShell = child(13, 'cmd', Duration.zero);
+
+    Set<int> selected(ProcessRole role, List<ProcessEntry> table) => {
+      for (final identity in selectStartedChildren(
+        role,
+        launcher: launcher,
+        table: table,
+        stateWritten: stateWritten,
+      ))
+        identity.pid,
+    };
 
     for (final (role, expected) in [
-      (ProcessRole.build, dotnet),
-      (ProcessRole.environment, dotnet),
-      (ProcessRole.flutter, commandShell),
+      (ProcessRole.build, 12),
+      (ProcessRole.environment, 12),
+      (ProcessRole.flutter, 13),
     ]) {
-      test('the ${role.name} process is the ${expected.mark} child', () {
-        final children = selectStartedChildren(
-          role,
-          launcher: launcher,
-          children: {dotnet, commandShell},
-        );
-
-        expect(children, {expected});
+      test('the ${role.name} process is the child $expected', () {
+        expect(selected(role, [dotnet, commandShell]), {expected});
       });
     }
 
-    for (final (description, children) in [
+    for (final (description, entry) in [
       (
         'a child older than the launcher',
-        {(pid: 12, startedAt: '99', mark: 'dotnet')},
+        child(12, 'dotnet', const Duration(minutes: -2)),
       ),
+      ('a child with another name', child(12, 'powershell', Duration.zero)),
       (
-        'a child with another name',
-        {(pid: 12, startedAt: '200', mark: 'powershell')},
+        'a child started long after the state was written',
+        child(12, 'dotnet', const Duration(seconds: 31)),
       ),
     ]) {
       test('$description is not selected', () {
-        final selected = selectStartedChildren(
-          ProcessRole.environment,
-          launcher: launcher,
-          children: children,
-        );
-
-        expect(selected, isEmpty);
+        expect(selected(ProcessRole.environment, [entry]), isEmpty);
       });
     }
 
-    test('two fitting children are both selected', () {
-      final selected = selectStartedChildren(
-        ProcessRole.environment,
-        launcher: launcher,
-        children: {dotnet, otherDotnet},
-      );
+    test('a child started shortly after the state was written is selected', () {
+      final entry = child(12, 'dotnet', const Duration(seconds: 30));
 
-      expect(selected, {dotnet, otherDotnet});
+      expect(selected(ProcessRole.environment, [entry]), {12});
+    });
+
+    test('the limit holds when the launcher id has a new holder', () {
+      final holder = (
+        identity: (
+          pid: launcher.pid,
+          startedAt: startedAfter(const Duration(hours: 1)),
+          mark: 'code',
+        ),
+        parentPid: 1,
+      );
+      final late = child(12, 'dotnet', const Duration(minutes: 5));
+
+      expect(selected(ProcessRole.environment, [holder, late]), isEmpty);
+    });
+
+    test('two fitting children are both selected', () {
+      final other = child(14, 'dotnet', const Duration(seconds: 1));
+
+      expect(selected(ProcessRole.environment, [dotnet, other]), {12, 14});
+    });
+  });
+
+  group('fileTime', () {
+    test('counts 100 ns from 1601', () {
+      expect(fileTime(DateTime.utc(1970)), 116444736000000000);
+      expect(
+        fileTime(DateTime.utc(2026, 1, 1, 0, 0, 0, 0, 1)),
+        134116992000000010,
+      );
+    });
+
+    test('is the same for local time', () {
+      final time = DateTime.utc(2026, 7, 1, 12);
+
+      expect(fileTime(time.toLocal()), fileTime(time));
     });
   });
 
@@ -131,27 +172,60 @@ void main() {
       final selected = selectProcessTree(
         [root],
         [entry(10, 1, 200), entry(11, 10, 150), entry(12, 10, 210)],
+        endTimes: {root: 300},
       );
 
       expect(selected.map((process) => process.pid), [11]);
     });
 
-    test('an ended root gives its running children', () {
+    test('an ended root gives the children started until its end', () {
       final selected = selectProcessTree(
         [root],
-        [entry(11, 10, 110), entry(12, 11, 120)],
+        [entry(11, 10, 110), entry(12, 11, 120), entry(13, 10, 151)],
+        endTimes: {root: 150},
       );
 
       expect(selected.map((process) => process.pid), [11, 12]);
     });
 
-    test('a child started below an ended member is found', () {
+    test('an ended root without a known end gives nothing', () {
+      final selected = selectProcessTree([root], [entry(11, 10, 110)]);
+
+      expect(selected, isEmpty);
+    });
+
+    test('a child started below a killed member is found', () {
       final selected = selectProcessTree(
         [root, identity(11, 110)],
-        [entry(12, 11, 120)],
+        [entry(12, 11, 120), entry(13, 11, 140)],
+        endTimes: {identity(11, 110): 130},
       );
 
       expect(selected.map((process) => process.pid), [12]);
+    });
+
+    test('a shell that a later, ended holder of a recorded id started is left '
+        'alone', () {
+      // After a reboot the id of the recorded process went to a program that
+      // started the shell of the user and ended.
+      final table = [entry(20, 10, 900000), entry(21, 20, 900100)];
+
+      expect(selectProcessTree([root], table), isEmpty);
+      expect(selectPossibleChildren(root, table), [identity(20, 900000)]);
+    });
+
+    test('a test host is looked for only shortly after its environment', () {
+      final environment = identity(10, 100);
+      final latest = 100 + const Duration(minutes: 6).inMicroseconds * 10;
+
+      expect(latestTestHostStart(environment), latest);
+      expect(
+        selectChildren(environment, [
+          entry(11, 10, latest),
+          entry(12, 10, latest + 1),
+        ], endedAt: latestTestHostStart(environment)),
+        [identity(11, latest)],
+      );
     });
 
     test('a spared process and what it started are left alone', () {
@@ -176,7 +250,8 @@ void main() {
   });
 
   group('endProcessTree', () {
-    test('a child of an ended command shell is ended', () async {
+    test('a child of an ended command shell is ended only with its observed '
+        'end', () async {
       final shell = await Process.start('cmd.exe', [
         '/c',
         'start /b ping -n 60 127.0.0.1 >nul & ping -n 4 127.0.0.1 >nul',
@@ -191,13 +266,15 @@ void main() {
         onTimeout: () {},
       );
       await shell.exitCode;
+      final endedAt = fileTime(DateTime.now());
+      final ids = [for (final child in children) child.pid];
 
       await endProcessTree(root);
+      final spared = await readProcessIdentities(ids);
+      await endProcessTree(root, rootEndedAt: () => endedAt);
 
-      expect(
-        await readProcessIdentities([for (final child in children) child.pid]),
-        isEmpty,
-      );
+      expect(spared, isNotEmpty);
+      expect(await readProcessIdentities(ids), isEmpty);
     }, testOn: 'windows');
   });
 

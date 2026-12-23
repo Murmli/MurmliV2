@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'environment.dart';
 import 'run_state.dart';
 
 const _commandLimit = Duration(seconds: 15);
@@ -9,6 +10,12 @@ const _outputLimit = Duration(seconds: 10);
 const _testHostName = 'Murmli.Backend.Api.Tests';
 const _maxEndingRounds = 5;
 const _endingPause = Duration(milliseconds: 200);
+// How long after its last write a state file can still precede the start of
+// the process it names as starting.
+const _startingReserve = Duration(seconds: 30);
+const _testHostReserve = Duration(minutes: 1);
+// From 1601, where Windows file times begin, to 1970.
+const _fileTimeEpoch = Duration(days: 134774);
 
 // Windows lists a process with its parent only through CIM, but the recorded
 // start time comes from Get-Process, which is more precise.
@@ -34,9 +41,18 @@ typedef ProcessEntry = ({ProcessIdentity identity, int parentPid});
 
 typedef ProcStat = ({String name, int parentPid, String startedAt});
 
+/// [time] as Windows counts the start of a process, in 100 ns since 1601.
+int fileTime(DateTime time) =>
+    (time.microsecondsSinceEpoch + _fileTimeEpoch.inMicroseconds) * 10;
+
 /// A started process whose output is passed to `onLine` from the start.
 class ChildProcess {
   ChildProcess._(this._process, void Function(String line) onLine) {
+    if (Platform.isWindows) {
+      unawaited(
+        _process.exitCode.then((_) => _endedAt = fileTime(DateTime.now())),
+      );
+    }
     _outputClosed = [
       for (final output in [_process.stdout, _process.stderr])
         output
@@ -68,6 +84,11 @@ class ChildProcess {
 
   final Process _process;
   late final Future<void> _outputClosed;
+  int? _endedAt;
+
+  /// The [fileTime] at which the end was observed. Null before that and on
+  /// Linux.
+  int? get endedAt => _endedAt;
 
   int get processId => _process.pid;
 
@@ -204,9 +225,10 @@ Future<List<ProcessEntry>> readProcessTable() async {
   return table;
 }
 
-/// The processes of [table] that [parent] started itself. It may have ended on
-/// Windows but not on Linux, where its children get another parent.
-List<ProcessIdentity> selectChildren(
+/// The processes of [table] that name [parent] as their parent and fit by start
+/// time. Below an ended parent they may belong to a foreign process that got
+/// its id and has ended too.
+List<ProcessIdentity> selectPossibleChildren(
   ProcessIdentity parent,
   List<ProcessEntry> table,
 ) {
@@ -228,12 +250,33 @@ List<ProcessIdentity> selectChildren(
   ];
 }
 
+/// The processes of [table] that [parent] started itself. Once it has ended,
+/// those are only the ones started until [endedAt], the latest time it is known
+/// to have run; without it none. Linux gives the children of an ended process
+/// another parent.
+List<ProcessIdentity> selectChildren(
+  ProcessIdentity parent,
+  List<ProcessEntry> table, {
+  int? endedAt,
+}) {
+  final possible = selectPossibleChildren(parent, table);
+  if (table.any((entry) => entry.identity == parent)) {
+    return possible;
+  }
+  return [
+    for (final child in possible)
+      if (endedAt != null && int.parse(child.startedAt) <= endedAt) child,
+  ];
+}
+
 /// Those of [known] that run and everything started below any of them, parents
-/// first. A [spared] id is neither selected nor searched.
+/// first. A [spared] id is neither selected nor searched. [endTimes] holds what
+/// [selectChildren] needs for those that have ended.
 List<ProcessIdentity> selectProcessTree(
   Iterable<ProcessIdentity> known,
   List<ProcessEntry> table, {
   Set<int> spared = const {},
+  Map<ProcessIdentity, int> endTimes = const {},
 }) {
   final found = [
     for (final identity in known)
@@ -241,7 +284,12 @@ List<ProcessIdentity> selectProcessTree(
   ];
   final seen = {...found};
   for (var index = 0; index < found.length; index++) {
-    for (final child in selectChildren(found[index], table)) {
+    final parent = found[index];
+    for (final child in selectChildren(
+      parent,
+      table,
+      endedAt: endTimes[parent],
+    )) {
       if (!spared.contains(child.pid) && seen.add(child)) {
         found.add(child);
       }
@@ -270,16 +318,21 @@ Set<int> selectAncestry(int processId, List<ProcessEntry> table) {
   return ancestry;
 }
 
-Future<Set<ProcessIdentity>> readChildren(ProcessIdentity parent) async => {
-  ...selectChildren(parent, await readProcessTable()),
+Future<Set<ProcessIdentity>> readChildren(
+  ProcessIdentity parent, {
+  int? endedAt,
+}) async => {
+  ...selectChildren(parent, await readProcessTable(), endedAt: endedAt),
 };
 
-/// The processes a launcher may have been about to record for [role]. Needs the
-/// process name as the mark, so it works on Windows only.
+/// The processes a launcher that is gone may have been about to record for
+/// [role], when it last wrote its state at [stateWritten]. Needs the process
+/// name as the mark, so it works on Windows only.
 Set<ProcessIdentity> selectStartedChildren(
   ProcessRole role, {
   required ProcessIdentity launcher,
-  required Set<ProcessIdentity> children,
+  required List<ProcessEntry> table,
+  required DateTime stateWritten,
 }) {
   final name = switch (role) {
     ProcessRole.build || ProcessRole.environment => 'dotnet',
@@ -288,16 +341,27 @@ Set<ProcessIdentity> selectStartedChildren(
     ProcessRole.testHost => null,
   };
   return {
-    for (final child in children)
-      if (child.mark == name &&
-          int.parse(child.startedAt) >= int.parse(launcher.startedAt))
-        child,
+    for (final child in selectChildren(
+      launcher,
+      table,
+      endedAt: fileTime(stateWritten.add(_startingReserve)),
+    ))
+      if (child.mark == name) child,
   };
 }
 
+/// The latest start of the test host of [environment], a `dotnet test` of an
+/// earlier run whose end nobody observed. Windows only.
+int latestTestHostStart(ProcessIdentity environment) =>
+    int.parse(environment.startedAt) +
+    (environmentStartDeadline + _testHostReserve).inMicroseconds * 10;
+
 /// The test host of the `dotnet test` process [environment].
-Future<ProcessIdentity?> findTestHost(ProcessIdentity environment) async {
-  for (final child in await readChildren(environment)) {
+Future<ProcessIdentity?> findTestHost(
+  ProcessIdentity environment, {
+  int? endedAt,
+}) async {
+  for (final child in await readChildren(environment, endedAt: endedAt)) {
     if (Platform.isWindows
         ? child.mark == _testHostName
         : isTestHost(_readCommandLine(child.pid))) {
@@ -307,23 +371,36 @@ Future<ProcessIdentity?> findTestHost(ProcessIdentity environment) async {
   return null;
 }
 
-/// Kills [root] and everything started below it, also when [root] has ended,
-/// and looks again for what was started meanwhile. Never kills the caller or
-/// its ancestors. Throws a [StateError] when something stays.
-Future<void> endProcessTree(ProcessIdentity root) async {
+/// Kills [root] and everything started below it, and looks again for what was
+/// started meanwhile. Below an ended [root] it needs [rootEndedAt], the
+/// observed end. Never kills the caller or its ancestors. Throws a
+/// [StateError] when something stays.
+Future<void> endProcessTree(
+  ProcessIdentity root, {
+  int? Function()? rootEndedAt,
+}) async {
   final known = {root};
+  final endTimes = <ProcessIdentity, int>{};
   for (var round = 0; round < _maxEndingRounds; round++) {
     final table = await readProcessTable();
+    // Asked after the query, during which an end that was due arrives.
+    if (rootEndedAt?.call() case final endedAt?) {
+      endTimes.putIfAbsent(root, () => endedAt);
+    }
     final found = selectProcessTree(
       known,
       table,
       spared: selectAncestry(pid, table),
+      endTimes: endTimes,
     );
     if (found.isEmpty) {
       return;
     }
     for (final identity in found) {
-      Process.killPid(identity.pid, ProcessSignal.sigkill);
+      if (Process.killPid(identity.pid, ProcessSignal.sigkill) &&
+          Platform.isWindows) {
+        endTimes.putIfAbsent(identity, () => fileTime(DateTime.now()));
+      }
       known.add(identity);
     }
     await Future<void>.delayed(_endingPause);

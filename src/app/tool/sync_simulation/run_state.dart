@@ -162,11 +162,14 @@ class RunStateFile {
   ];
 
   /// Null when the file is gone.
-  String? read() {
+  ({String source, DateTime written})? read() {
+    final file = File(path);
     try {
-      return utf8.decode(
-        _retrying(File(path).readAsBytesSync),
-        allowMalformed: true,
+      return _retrying(
+        () => (
+          source: utf8.decode(file.readAsBytesSync(), allowMalformed: true),
+          written: file.lastModifiedSync(),
+        ),
       );
     } on PathNotFoundException {
       return null;
