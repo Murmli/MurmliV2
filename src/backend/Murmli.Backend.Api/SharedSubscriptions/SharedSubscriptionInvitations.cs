@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Murmli.Backend.Api.Extensions;
 using Murmli.Backend.Billing.Access;
 using Murmli.Backend.Billing.Settings;
 using Murmli.Backend.Data;
@@ -138,18 +139,12 @@ internal sealed partial class SharedSubscriptionInvitations(
             return shared.PayerAccountId == accountId ? SharedSubscriptionStanding.Payer : SharedSubscriptionStanding.Member;
         }
 
-        var now = timeProvider.GetUtcNow();
         return
             await context
                 .Set<SharedSubscriptionJoin>()
-                .AnyAsync(
-                    join =>
-                        join.SharedSubscriptionId == sharedSubscriptionId
-                        && join.AccountId == accountId
-                        && join.State == SharedSubscriptionJoinState.Waiting
-                        && join.EndsAt > now,
-                    cancellationToken
-                )
+                .Where(join => join.SharedSubscriptionId == sharedSubscriptionId && join.AccountId == accountId)
+                .WhereOpen(timeProvider.GetUtcNow())
+                .AnyAsync(cancellationToken)
             ? SharedSubscriptionStanding.Waiting
             : SharedSubscriptionStanding.None;
     }

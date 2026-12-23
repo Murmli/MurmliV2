@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Murmli.Backend.Api.Extensions;
 using Murmli.Backend.Billing.Credits;
 using Murmli.Backend.Billing.Settings;
 using Murmli.Backend.Data;
@@ -144,11 +145,9 @@ internal sealed partial class SharedSubscriptionMembership(
             memberId: null,
             async attemptCancellationToken =>
             {
+                var joins = JoinsOf(payerAccountId).Where(join => join.Id == joinId);
                 // The account of a join never changes, so it can be read before the locks. Locking it also holds back an approval by another payer
-                var joiningAccountId = await JoinsOf(payerAccountId)
-                    .Where(join => join.Id == joinId)
-                    .Select(join => (Guid?)join.AccountId)
-                    .SingleOrDefaultAsync(attemptCancellationToken);
+                var joiningAccountId = await joins.Select(join => (Guid?)join.AccountId).SingleOrDefaultAsync(attemptCancellationToken);
                 var isActive = joiningAccountId is { } accountId && await context.LockActiveAccountAsync(accountId, attemptCancellationToken);
                 var shared = await context.LockSharedSubscriptionOfPayerAsync(payerAccountId, attemptCancellationToken);
                 if (!await reader.IsPayerAsync(payerAccountId, attemptCancellationToken))
@@ -156,8 +155,7 @@ internal sealed partial class SharedSubscriptionMembership(
                     return SharedSubscriptionRejection.NotPayer;
                 }
 
-                var openJoin = OpenOf(JoinsOf(payerAccountId).Where(join => join.Id == joinId));
-                if (!isActive || shared is null || !await openJoin.AnyAsync(attemptCancellationToken))
+                if (!isActive || shared is null || !await joins.WhereOpen(timeProvider.GetUtcNow()).AnyAsync(attemptCancellationToken))
                 {
                     return SharedSubscriptionRejection.JoinNotOpen;
                 }
@@ -169,7 +167,7 @@ internal sealed partial class SharedSubscriptionMembership(
                 }
 
                 // A withdrawal may have been committed since the check
-                if (!await TryEndJoinAsync(openJoin, SharedSubscriptionJoinState.Approved, attemptCancellationToken))
+                if (!await TryEndJoinAsync(joins, SharedSubscriptionJoinState.Approved, attemptCancellationToken))
                 {
                     return SharedSubscriptionRejection.JoinNotOpen;
                 }
@@ -399,17 +397,6 @@ internal sealed partial class SharedSubscriptionMembership(
                 context.Set<SharedSubscription>().Any(shared => shared.Id == join.SharedSubscriptionId && shared.PayerAccountId == payerAccountId)
             );
 
-    private IQueryable<SharedSubscriptionJoin> OpenOf(IQueryable<SharedSubscriptionJoin> joins)
-    {
-        var now = timeProvider.GetUtcNow();
-        return joins.Where(join =>
-            // Without its shared subscription the join has expired
-            join.SharedSubscriptionId != null
-            && join.State == SharedSubscriptionJoinState.Waiting
-            && join.EndsAt > now
-        );
-    }
-
     private async Task<bool> TryEndJoinAsync(
         IQueryable<SharedSubscriptionJoin> joins,
         SharedSubscriptionJoinState state,
@@ -417,7 +404,8 @@ internal sealed partial class SharedSubscriptionMembership(
     )
     {
         var now = timeProvider.GetUtcNow();
-        return await OpenOf(joins)
+        return await joins
+                .WhereOpen(now)
                 .ExecuteUpdateAsync(setters => setters.SetProperty(join => join.State, state).SetProperty(join => join.EndsAt, now), cancellationToken)
             > 0;
     }

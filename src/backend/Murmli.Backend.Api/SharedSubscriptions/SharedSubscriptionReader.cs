@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Murmli.Backend.Api.Extensions;
 using Murmli.Backend.Api.Sharing;
 using Murmli.Backend.Billing.Access;
 using Murmli.Backend.Billing.Credits;
@@ -126,13 +127,8 @@ internal sealed class SharedSubscriptionReader(
             .ToListAsync(cancellationToken);
         var joins = await context
             .Set<SharedSubscriptionJoin>()
-            .Where(join =>
-                join.SharedSubscriptionId == sharedSubscriptionId
-                // Before the first invitation the comparison would find the joins whose shared subscription is gone
-                && join.SharedSubscriptionId != null
-                && join.State == SharedSubscriptionJoinState.Waiting
-                && join.EndsAt > now
-            )
+            .Where(join => join.SharedSubscriptionId == sharedSubscriptionId)
+            .WhereOpen(now)
             .Join(context.Users, join => join.AccountId, user => user.Id, (join, user) => new { join.Id, join.EndsAt, user.DisplayName })
             .OrderBy(join => join.EndsAt)
             .ThenBy(join => join.Id)
