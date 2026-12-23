@@ -31,10 +31,10 @@ internal sealed class InvitationLinks(IOptions<SharingOptions> options)
     }
 
     // The secret travels in the fragment, which clients never send to a server
-    public (byte[] SecretHash, string Link) Create()
+    public (byte[] SecretHash, string Link) Create(string path)
     {
         var secret = RandomNumberGenerator.GetBytes(SecretByteCount);
-        var link = new Uri(options.Value.InvitationLinkBaseAddress!, "invite").AbsoluteUri + "#" + Base64Url.EncodeToString(secret);
+        var link = new Uri(options.Value.InvitationLinkBaseAddress!, path).AbsoluteUri + "#" + Base64Url.EncodeToString(secret);
         return (SHA256.HashData(secret), link);
     }
 }

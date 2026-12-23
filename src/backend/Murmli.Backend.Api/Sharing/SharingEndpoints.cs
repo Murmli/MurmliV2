@@ -12,6 +12,8 @@ internal static class SharingEndpoints
 {
     public const string OperationIdHeader = "Murmli-Operation-Id";
 
+    private const string InvitationLinkPath = "invite";
+
     public static async Task<IResult> CreateInvitationAsync(
         HttpContext httpContext,
         Guid scopeId,
@@ -31,7 +33,7 @@ internal static class SharingEndpoints
             return new RateLimitedProblem(retryAfter);
         }
 
-        var (secretHash, link) = invitationLinks.Create();
+        var (secretHash, link) = invitationLinks.Create(InvitationLinkPath);
         var creation = await membership.CreateInvitationAsync(account.AccountId, scopeId, secretHash, cancellationToken);
         return creation.Rejection is { } rejection
             ? SharingProblems.FromRejection(rejection)
