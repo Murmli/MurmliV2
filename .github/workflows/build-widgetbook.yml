@@ -3,6 +3,10 @@ name: Build widgetbook
 on:
   workflow_call:
     inputs:
+      app:
+        description: Build the widgetbook, otherwise the job is skipped.
+        type: boolean
+        required: true
       publish:
         description: Keep the web build as the Pages artifact github-pages for deploy-widgetbook.yml.
         type: boolean
@@ -14,6 +18,7 @@ permissions:
 jobs:
   web:
     name: Web
+    if: inputs.app
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:

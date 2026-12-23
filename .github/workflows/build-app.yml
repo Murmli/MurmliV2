@@ -3,6 +3,10 @@ name: Build app
 on:
   workflow_call:
     inputs:
+      app:
+        description: Build the app, otherwise both jobs are skipped.
+        type: boolean
+        required: true
       flavor:
         description: App flavor to build (local, development or production).
         type: string
@@ -41,6 +45,7 @@ permissions:
 jobs:
   android:
     name: Android
+    if: inputs.app
     runs-on: ubuntu-latest
     # Environment secrets only reach jobs that name the environment.
     environment:
@@ -138,6 +143,7 @@ jobs:
 
   ios:
     name: iOS
+    if: inputs.app
     runs-on: macos-latest
     # Environment secrets only reach jobs that name the environment.
     environment:
