@@ -53,16 +53,42 @@ internal sealed class SharedSubscriptionReader(
 
     public async Task<SharedSubscriptionStateResponse> ReadStateAsync(Guid accountId, CancellationToken cancellationToken = default)
     {
+        var now = timeProvider.GetUtcNow();
         var shared = await FindOfAccountAsync(accountId, cancellationToken);
         // Also null when the shared subscription has gone since the lookup
         var payerName = shared is null ? null : await ReadPayerNameAsync(shared.Id, cancellationToken);
+        var joins = await context
+            .Set<SharedSubscriptionJoin>()
+            .Where(join => join.AccountId == accountId)
+            .OrderByDescending(join => join.EndsAt)
+            .ThenBy(join => join.Id)
+            .Select(join => new
+            {
+                join.Id,
+                // Past the converter, which fails on a state a newer version has stored
+                State = (string)(object)join.State,
+                IsOver = join.EndsAt <= now || join.SharedSubscriptionId == null,
+                PayerName = context
+                    .Set<SharedSubscription>()
+                    .Where(joined => joined.Id == join.SharedSubscriptionId)
+                    .Join(context.Users, joined => joined.PayerAccountId, user => user.Id, (_, user) => user.DisplayName ?? "")
+                    .SingleOrDefault(),
+            })
+            .ToListAsync(cancellationToken);
         return new SharedSubscriptionStateResponse(
             shared is null || payerName is null ? SharedSubscriptionStanding.None
                 : shared.PayerAccountId == accountId ? SharedSubscriptionStanding.Payer
                 : SharedSubscriptionStanding.Member,
             payerName,
             await IsPayerAsync(accountId, shared, cancellationToken),
-            timeProvider.GetUtcNow().ToUnixTimeMilliseconds()
+            [
+                .. joins.Select(join => new SharedSubscriptionOwnJoinResponse(
+                    join.Id,
+                    join.PayerName,
+                    join.IsOver && join.State == SharedSubscriptionJoinState.Waiting.Key ? SharedSubscriptionJoinState.Expired.Key : join.State
+                )),
+            ],
+            now.ToUnixTimeMilliseconds()
         );
     }
 
@@ -84,8 +110,23 @@ internal sealed class SharedSubscriptionReader(
             .ThenBy(invitation => invitation.Id)
             .Select(invitation => new { invitation.Id, invitation.ExpiresAt })
             .ToListAsync(cancellationToken);
+        var joins = await context
+            .Set<SharedSubscriptionJoin>()
+            .Where(join =>
+                join.SharedSubscriptionId == sharedSubscriptionId
+                // Before the first invitation the comparison would find the joins whose shared subscription is gone
+                && join.SharedSubscriptionId != null
+                && join.State == SharedSubscriptionJoinState.Waiting
+                && join.EndsAt > now
+            )
+            .Join(context.Users, join => join.AccountId, user => user.Id, (join, user) => new { join.Id, join.EndsAt, user.DisplayName })
+            .OrderBy(join => join.EndsAt)
+            .ThenBy(join => join.Id)
+            .Select(join => new SharedSubscriptionWaitingJoinResponse(join.Id, join.DisplayName ?? ""))
+            .ToListAsync(cancellationToken);
         return new SharedSubscriptionOverviewResponse(
             [.. invitations.Select(invitation => new InvitationResponse(invitation.Id, invitation.ExpiresAt.ToUnixTimeMilliseconds()))],
+            joins,
             now.ToUnixTimeMilliseconds()
         );
     }

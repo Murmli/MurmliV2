@@ -132,4 +132,78 @@ internal static class SharedSubscriptionEndpoints
         var (rejection, preview) = await invitations.PreviewAsync(account.AccountId, secretHash, cancellationToken);
         return rejection is null ? TypedResults.Ok(preview) : SharedSubscriptionProblems.FromRejection(rejection);
     }
+
+    public static async Task<IResult> RequestJoinAsync(
+        HttpContext httpContext,
+        [FromHeader(Name = SharingEndpoints.OperationIdHeader)] string? operationIdHeader,
+        [FromBody] SharedSubscriptionJoinRequest? request,
+        [FromServices] SharedSubscriptionMembership membership,
+        [FromServices] SharedSubscriptionReader reader,
+        [FromServices] SharingRateLimiter rateLimiter,
+        CancellationToken cancellationToken
+    )
+    {
+        if (httpContext.Features.Get<AccountFeature>() is not { IsBeingDeleted: false } account)
+        {
+            return SharingEndpoints.AccountGone();
+        }
+
+        if (!SharingEndpoints.TryReadOperationId(operationIdHeader, out var operationId))
+        {
+            return SharingEndpoints.InvalidRequest();
+        }
+
+        if (!rateLimiter.TryAcquireInvitationUse(account.AccountId, out var retryAfter))
+        {
+            return new RateLimitedProblem(retryAfter);
+        }
+
+        if (request?.Secret is not { } secret)
+        {
+            return SharingEndpoints.InvalidRequest();
+        }
+
+        if (request.Consent != true)
+        {
+            return SharedSubscriptionProblems.ConsentMissing();
+        }
+
+        if (!InvitationLinks.TryHash(secret, out var secretHash))
+        {
+            return SharedSubscriptionProblems.FromRejection(SyncMembershipRejection.InvitationNotFound);
+        }
+
+        return await membership.RequestJoinAsync(account.AccountId, operationId, secretHash, cancellationToken) is { } rejection
+            ? SharedSubscriptionProblems.FromRejection(rejection)
+            : TypedResults.Ok(await reader.ReadStateAsync(account.AccountId, cancellationToken));
+    }
+
+    public static async Task<IResult> WithdrawJoinAsync(
+        HttpContext httpContext,
+        Guid joinId,
+        [FromHeader(Name = SharingEndpoints.OperationIdHeader)] string? operationIdHeader,
+        [FromServices] SharedSubscriptionMembership membership,
+        [FromServices] SharingRateLimiter rateLimiter,
+        CancellationToken cancellationToken
+    )
+    {
+        if (httpContext.Features.Get<AccountFeature>() is not { IsBeingDeleted: false } account)
+        {
+            return SharingEndpoints.AccountGone();
+        }
+
+        if (!SharingEndpoints.TryReadOperationId(operationIdHeader, out var operationId))
+        {
+            return SharingEndpoints.InvalidRequest();
+        }
+
+        if (!rateLimiter.TryAcquireOperation(account.AccountId, out var retryAfter))
+        {
+            return new RateLimitedProblem(retryAfter);
+        }
+
+        return await membership.WithdrawJoinAsync(account.AccountId, operationId, joinId, cancellationToken) is { } rejection
+            ? SharedSubscriptionProblems.FromRejection(rejection)
+            : TypedResults.NoContent();
+    }
 }

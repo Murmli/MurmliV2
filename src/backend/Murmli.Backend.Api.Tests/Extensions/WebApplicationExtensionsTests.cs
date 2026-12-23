@@ -159,6 +159,19 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
         var preview = paths.GetProperty("/v1/shared-subscription/invitations/preview").GetProperty("post");
         AssertDescribedOperation(preview, ["200", "400", "404", "409", "410", "429", "503"]);
         Assert.True(preview.GetProperty("requestBody").GetProperty("content").TryGetProperty("application/json", out _));
+        var requestJoin = paths.GetProperty("/v1/shared-subscription/joins").GetProperty("post");
+        AssertDescribedOperation(requestJoin, ["200", "400", "404", "409", "410", "429", "503"]);
+        Assert.True(requestJoin.GetProperty("requestBody").GetProperty("content").TryGetProperty("application/json", out _));
+        var withdrawJoin = paths.GetProperty("/v1/shared-subscription/joins/{joinId}/withdraw").GetProperty("post");
+        AssertDescribedOperation(withdrawJoin, ["204", "400", "404", "410", "429", "503"]);
+        foreach (var operation in new[] { requestJoin, withdrawJoin })
+        {
+            Assert.Contains(
+                operation.GetProperty("parameters").EnumerateArray(),
+                parameter =>
+                    parameter.GetProperty("in").GetString() == "header" && parameter.GetProperty("name").GetString() == "Murmli-Operation-Id"
+            );
+        }
     }
 
     [Fact]

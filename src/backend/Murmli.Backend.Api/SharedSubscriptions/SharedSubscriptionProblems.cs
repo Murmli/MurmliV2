@@ -14,8 +14,11 @@ internal static class SharedSubscriptionProblems
             SharedSubscriptionRejection.RefundLocked => Problem(StatusCodes.Status409Conflict, ProblemTypes.AccountRefundLocked),
             SharedSubscriptionRejection.AlreadyShared => Problem(StatusCodes.Status409Conflict, ProblemTypes.AlreadyInSharedSubscription),
             SharedSubscriptionRejection.Full => Problem(StatusCodes.Status409Conflict, ProblemTypes.SharedSubscriptionFull),
+            SharedSubscriptionRejection.JoinNotOpen => Problem(StatusCodes.Status404NotFound, ProblemTypes.SharedSubscriptionJoinNotOpen),
             _ => SharingProblems.FromRejection(rejection),
         };
+
+    public static IResult ConsentMissing() => Problem(StatusCodes.Status400BadRequest, ProblemTypes.ConsentMissing);
 
     private static IResult Problem(int statusCode, string type) => TypedResults.Problem(statusCode: statusCode, type: type);
 }

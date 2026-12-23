@@ -227,7 +227,7 @@ public static class WebApplicationExtensions
             .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
             .WithDescription(
-                "Shows the role of the account in a shared subscription. The limits and the problem types are described in docs/api.md."
+                "Shows the role of the account in a shared subscription and what became of its own requests to join one. The limits and the problem types are described in docs/api.md."
             )
             .AddEndpointFilter<DatabaseDisturbanceFilter>();
         version1
@@ -238,7 +238,7 @@ public static class WebApplicationExtensions
             .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
             .WithDescription(
-                "Lists the valid invitations to the shared subscription the account pays. The limits and the problem types are described in docs/api.md."
+                "Lists the valid invitations to the shared subscription the account pays and the joins waiting for its approval. The limits and the problem types are described in docs/api.md."
             )
             .AddEndpointFilter<DatabaseDisturbanceFilter>();
         version1
@@ -274,6 +274,31 @@ public static class WebApplicationExtensions
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
             .WithDescription(
                 "Shows the shared subscription an invitation leads to, or why the account cannot join it. The secret, the limits and the problem types are described in docs/api.md."
+            )
+            .AddEndpointFilter<DatabaseDisturbanceFilter>();
+        version1
+            .MapPost("/shared-subscription/joins", SharedSubscriptionEndpoints.RequestJoinAsync)
+            .Produces<SharedSubscriptionStateResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .WithDescription(
+                "Asks to join the shared subscription of an invitation, which its payer has to approve. The consent, the operation ID, the rules for retries, the limits and the problem types are described in docs/api.md."
+            )
+            .AddEndpointFilter<DatabaseDisturbanceFilter>();
+        version1
+            .MapPost("/shared-subscription/joins/{joinId}/withdraw", SharedSubscriptionEndpoints.WithdrawJoinAsync)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .WithDescription(
+                "Withdraws a waiting join of the account. The operation ID, the rules for retries, the limits and the problem types are described in docs/api.md."
             )
             .AddEndpointFilter<DatabaseDisturbanceFilter>();
         version1

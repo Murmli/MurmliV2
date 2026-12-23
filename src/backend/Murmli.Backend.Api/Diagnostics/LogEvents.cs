@@ -31,4 +31,8 @@ internal static class LogEvents
     public const int AccountStatusInterrupted = 2013;
 
     public const int SharedSubscriptionInvitationCreated = 2014;
+
+    public const int SharedSubscriptionOperationCompleted = 2015;
+
+    public const int SharedSubscriptionJoinExpired = 2016;
 }

@@ -20,7 +20,7 @@ Die Werte liegen in der Tabelle `billing.settings`, ein Eintrag je Einstellung: 
 | `RevenueCatDeletionRetention` | Dauer von 1 bis 3650 Tagen | wie lange ein [Löschvermerk für RevenueCat](#löschvermerk-für-revenuecat) nach dem letzten Löschen des Kunden bleibt; die Bedingung für den Wert steht in [Murmli/BackOffice#23](https://github.com/Murmli/BackOffice/issues/23), der Code prüft sie nicht |
 | `SharedSubscriptionMaximumPersons` | ganze Zahl von 1 bis 1.000 | Höchstzahl der Personen einer [Abo-Teilung](#abo-teilung); wie gezählt wird, steht in [Murmli/BackOffice#23](https://github.com/Murmli/BackOffice/issues/23) |
 | `SharedSubscriptionInvitationLifetime` | Dauer von 1 Minute bis 365 Tagen | wie lange eine Einladung in eine [Abo-Teilung](#abo-teilung) gilt; ein geänderter Wert gilt für Einladungen, die danach entstehen |
-| `SharedSubscriptionJoinLifetime` | Dauer von 1 Minute bis 365 Tagen | wie lange ein offener Beitritt zu einer Abo-Teilung auf die Freigabe wartet; bis [#286](https://github.com/Murmli/MurmliV2/issues/286) liest es niemand |
+| `SharedSubscriptionJoinLifetime` | Dauer von 1 Minute bis 365 Tagen | wie lange ein Beitritt zu einer [Abo-Teilung](#abo-teilung) auf den Zahler wartet; ein geänderter Wert gilt für Beitritte, die danach entstehen |
 | `SubscriptionQuota.<Produkt-Id>` | ganze Zahl von 1 bis 1.000.000 | Kontingent eines bezahlten Zeitraums in Credits, [je Produkt](#einstellungen-je-produkt) |
 | `SubscriptionShareable.<Produkt-Id>` | `true` oder `false` | ob sich ein Abo dieses Produkts teilen lässt ([Abo-Teilung](#abo-teilung)), [je Produkt](#einstellungen-je-produkt) |
 
@@ -304,24 +304,26 @@ Geräte erfahren die Auskunft über den [Kontostatus](sync.md#kontostatus) des A
 
 ## Abo-Teilung
 
-Ein Zahler lädt per Link in seine Abo-Teilung ein ([#286](https://github.com/Murmli/MurmliV2/issues/286)). Wer einladen und beitreten darf und wie gezählt wird, regeln [Murmli/BackOffice#17](https://github.com/Murmli/BackOffice/issues/17) und [Murmli/BackOffice#23](https://github.com/Murmli/BackOffice/issues/23). Der Code liegt in `Murmli.Backend.Api/SharedSubscriptions`, die Endpunkte beschreibt [api.md](api.md#abo-teilung), Transaktionen und Sperren [database.md](database.md#abo-teilung).
+Ein Zahler lädt per Link in seine Abo-Teilung ein, andere Konten fragen damit einen Beitritt an ([#286](https://github.com/Murmli/MurmliV2/issues/286)). Wer einladen und beitreten darf und wie gezählt wird, regeln [Murmli/BackOffice#17](https://github.com/Murmli/BackOffice/issues/17) und [Murmli/BackOffice#23](https://github.com/Murmli/BackOffice/issues/23). Der Code liegt in `Murmli.Backend.Api/SharedSubscriptions`, die Endpunkte beschreibt [api.md](api.md#abo-teilung), Transaktionen und Sperren [database.md](database.md#abo-teilung).
 
 | Tabelle | Eine Zeile je | Inhalt |
 | --- | --- | --- |
 | `billing.shared_subscriptions` | Abo-Teilung | Konto des Zahlers, höchstens eine je Konto |
 | `billing.shared_subscription_members` | Person einer Abo-Teilung, auch für den Zahler | Konto, höchstens eine Zeile je Konto über alle Abo-Teilungen |
 | `billing.shared_subscription_invitations` | Einladung | SHA-256 des Geheimnisses, Ablauf, `is_revoked` |
-| `billing.shared_subscription_joins` | Beitritt je Person und Abo-Teilung | Konto, `state`, `ends_at`; schreibt noch kein Endpunkt |
+| `billing.shared_subscription_joins` | Person und Abo-Teilung, in die sie beitreten will | Konto, `state` (`waiting`, `expired` oder `withdrawn`), `ends_at` |
 
 - Zahler ist, wer selbst ein aktives Abo eines teilbaren Produkts hat ([Auskunft](#auskunft)) und zu keiner anderen Abo-Teilung gehört. Das fragt jeder Vorgang neu, gespeichert ist es nirgends.
 - Die erste Einladung eröffnet die Abo-Teilung: Sie legt ihre Zeile und die des Zahlers unter den Mitgliedern an. Vorher ist nichts gespeichert.
 - Endet das Abo des Zahlers oder lässt sich sein Produkt nicht mehr teilen, bleibt die Abo-Teilung. Einladen, Übersicht und Zurückziehen antworten dann „nicht der Zahler“, und seine Einladungen sind unbekannt, bis er wieder ein aktives teilbares Abo hat.
-- Eine Einladung gilt für alle, die sie öffnen, bis `SharedSubscriptionInvitationLifetime` nach dem Erzeugen, eine neue ändert an älteren nichts. Zurückziehen setzt `is_revoked` und löscht die Zeile nicht: So bekommt, wer schon dazugehört, auch mit dem alten Link noch seinen Stand.
-- `SharedSubscriptionCleanupContributor` entfernt Einladungen im [Aufräum-Lauf](sync.md#beiträge-der-datentypen), wie die zu Listen `Sync:Membership:EndedInvitationRetention` nach ihrem Ablauf, zurückgezogene auch erst dann.
-- Mit dem Konto verschwinden seine Abo-Teilung samt Mitgliedern und Einladungen und seine Beitritte über die Fremdschlüssel ([authentication.md](authentication.md#konto-löschen)).
+- Eine Einladung gilt für alle, die sie öffnen, bis `SharedSubscriptionInvitationLifetime` nach dem Erzeugen, eine neue ändert an älteren nichts. Zurückziehen setzt `is_revoked` und löscht die Zeile nicht: So bekommt, wer schon dazugehört oder wartet, auch mit dem alten Link noch seinen Stand.
+- Ein Beitritt wartet bis `SharedSubscriptionJoinLifetime` nach der Anfrage auf den Zahler, unabhängig von der Einladung. `ends_at` ist erst sein Ablauf, danach der Zeitpunkt, zu dem er geendet hat. Ob er abgelaufen ist, liest jede Abfrage aus der Zeit, kein Lauf muss dafür pünktlich sein. Eine neue Anfrage ersetzt den beendeten Beitritt derselben Person zur selben Abo-Teilung, ein Konto kann in mehreren zugleich warten.
+- Beitritte ändert nur `SharedSubscriptionMembership`. Anfragen und Zurückziehen laufen mit Vorgangs-ID über `SyncOperationRunner` ([sync.md](sync.md#mitgliedschaft)); vor der Suche nach der Einladung fragt die Anfrage dort nach einem gespeicherten Ergebnis, damit eine Wiederholung auch ohne die Einladung ihren ersten Ausgang bekommt.
+- `SharedSubscriptionCleanupContributor` entfernt Einladungen im [Aufräum-Lauf](sync.md#beiträge-der-datentypen), wie die zu Listen `Sync:Membership:EndedInvitationRetention` nach ihrem Ablauf, zurückgezogene auch erst dann. Wartende Beitritte nach ihrem Ablauf setzt er auf `expired` und loggt sie, beendete entfernt er `Sync:Retention` plus `Sync:Cleanup:SafetyMargin` nach ihrem Ende, also so lange, wie der Server Ergebnisse von Vorgängen aufbewahrt.
+- Mit dem Konto verschwinden seine Abo-Teilung samt Mitgliedern und Einladungen und seine Beitritte über die Fremdschlüssel ([authentication.md](authentication.md#konto-löschen)). Beitritte anderer Personen zu dieser Abo-Teilung bleiben ohne Verweis auf sie stehen und gelten als abgelaufen.
 - Name der Abo-Teilung ist immer der aktuelle Anzeigename des Zahlers, gespeichert ist er hier nicht.
 
-Entschieden, aber noch nicht gebaut ([#286](https://github.com/Murmli/MurmliV2/issues/286)): Beitritt, Freigabe, Entfernen von Mitgliedern, Austritt, Auflösung, die Mitgliedschaft in der [Auskunft](#auskunft) und „Mit der Familie teilen“. Bis dahin wird niemand Mitglied, und eine Abo-Teilung endet nur mit dem Konto des Zahlers. Der Hinweis entfällt, sobald das gebaut ist.
+Entschieden, aber noch nicht gebaut ([#286](https://github.com/Murmli/MurmliV2/issues/286)): Freigabe und Ablehnung eines Beitritts, Entfernen von Mitgliedern, Austritt, Auflösung, die Mitgliedschaft in der [Auskunft](#auskunft) und „Mit der Familie teilen“. Bis dahin wird niemand Mitglied, und eine Abo-Teilung endet nur mit dem Konto des Zahlers. Der Hinweis entfällt, sobald das gebaut ist.
 
 ## Entscheidungen
 
@@ -367,3 +369,5 @@ Entschieden, aber noch nicht gebaut ([#286](https://github.com/Murmli/MurmliV2/i
 | Der Verlauf bucht einen fälligen Verfall, bevor er liest | Verworfen: ihn nur in der Abfrage zu berechnen. Die Regeln des Verfalls stünden dann an einer zweiten Stelle, und die Zeile bekäme die Id, nach der die Seiten geordnet sind, erst mit der späteren Buchung. |
 | Abo-Teilung als eigene Zeile, der Zahler zugleich mit einer Zeile unter den Mitgliedern | Eine Zeile zum Sperren und zum Löschen, und ein eindeutiger Index auf dem Konto hält fest, dass jedes zu höchstens einer gehört. Verworfen: Zahler oder Rolle am Konto speichern (eine zweite Wahrheit neben dem Abo-Stand). |
 | Die erste Einladung eröffnet die Abo-Teilung | Ohne den Wunsch zu teilen gibt es nichts zu speichern. Verworfen: sie mit dem Abo anlegen (ein Anlass im Abo-Stand für etwas, das die meisten nie nutzen). |
+| Ein Beitritt je Person und Abo-Teilung mit einer Zeit `ends_at` | Der Ablauf braucht keinen Zeitplan, und dieselbe Spalte trägt danach die Aufbewahrung. Verworfen: ein Verlauf aller Anfragen (niemand fragt danach). |
+| Der Beitritt kennt seine Einladung nicht | Er überlebt sie. Verworfen: ein Fremdschlüssel auf die Einladung (ihr Entfernen nähme den Beitritt mit). |

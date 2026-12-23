@@ -21,6 +21,8 @@ public class SharedSubscriptionTelemetryTests(PostgresFixture postgres) : IClass
         SyncTestDevice person;
         string secret;
         Guid invitationId;
+        Guid withdrawnJoinId;
+        Guid expiredJoinId;
         await using (
             var api = await ApiHost.StartAsync(
                 postgres.CreateDatabaseConnectionString(),
@@ -35,14 +37,23 @@ public class SharedSubscriptionTelemetryTests(PostgresFixture postgres) : IClass
             person = await SyncTestDevice.SignInAsync(api);
             var invitation = await payer.InviteToSubscriptionValidAsync();
             (secret, invitationId) = (invitation.GetSecret(), invitation.InvitationId);
+            var (requestId, withdrawalId) = (Guid.NewGuid(), Guid.NewGuid());
+            withdrawnJoinId = (await person.RequestJoinValidAsync(secret)).JoinId;
+            await person.WithdrawJoinAsync(withdrawnJoinId, withdrawalId).SucceedAsync();
             Func<Task<HttpResponseMessage>>[] requests =
             [
                 () => person.PreviewSubscriptionAsync(secret),
+                () => person.RequestJoinAsync(secret, requestId),
+                () => person.RequestJoinAsync(secret, requestId),
+                () => person.RequestJoinAsync(secret, withdrawalId),
+                () => person.WithdrawJoinAsync(withdrawnJoinId),
                 () => person.SendAuthorizedAsync(HttpMethod.Get, SharedSubscriptionRequests.Path),
                 () => payer.SendAuthorizedAsync(HttpMethod.Get, SharedSubscriptionRequests.Path),
                 () => payer.GetSharedSubscriptionOverviewAsync(),
                 () => payer.RevokeSubscriptionInvitationAsync(invitationId),
                 () => person.PreviewSubscriptionAsync(secret),
+                () => payer.PreviewSubscriptionAsync(new string('A', secret.Length)),
+                () => payer.RequestJoinAsync(new string('A', secret.Length)),
             ];
             foreach (var request in requests)
             {
@@ -51,11 +62,39 @@ public class SharedSubscriptionTelemetryTests(PostgresFixture postgres) : IClass
                 Assert.DoesNotContain(payer.AccountId.ToString(), body, StringComparison.OrdinalIgnoreCase);
                 Assert.DoesNotContain(person.AccountId.ToString(), body, StringComparison.OrdinalIgnoreCase);
             }
+
+            expiredJoinId = Assert.Single((await payer.ReadSharedSubscriptionOverviewAsync()).Joins).JoinId;
+            api.TimeProvider.Advance(TimeSpan.FromDays(2));
+            await RunCleanupAsync(api);
+            await RunCleanupAsync(api);
         }
 
         var created = Assert.Single(logRecords, logRecord => logRecord.EventId.Name == "SharedSubscriptionInvitationCreated");
         Assert.Contains($"InvitationId={invitationId}", TestTelemetry.Describe(created));
         Assert.Equal(payer.AccountId, TestTelemetry.FindUserId(created));
+        Assert.Equal(
+            [
+                ("requestSharedSubscriptionJoin", invitationId, null, null),
+                ("withdrawSharedSubscriptionJoin", null, withdrawnJoinId, null),
+                ("requestSharedSubscriptionJoin", invitationId, null, null),
+                ("requestSharedSubscriptionJoin", null, null, "operationConflict"),
+                ("withdrawSharedSubscriptionJoin", null, withdrawnJoinId, "sharedSubscriptionJoinNotOpen"),
+                ("requestSharedSubscriptionJoin", null, null, "invitationNotFound"),
+            ],
+            logRecords
+                .Where(logRecord => logRecord.EventId.Name == "SharedSubscriptionOperationCompleted")
+                .Select(logRecord => logRecord.Attributes!.ToDictionary())
+                .Select(attributes =>
+                    (
+                        (string?)attributes["OperationKind"],
+                        (Guid?)attributes["InvitationId"],
+                        (Guid?)attributes["JoinId"],
+                        (string?)attributes["Reason"]
+                    )
+                )
+        );
+        var expired = Assert.Single(logRecords, logRecord => logRecord.EventId.Name == "SharedSubscriptionJoinExpired");
+        Assert.Equal(expiredJoinId, expired.Attributes!.ToDictionary()["JoinId"]);
         var hash = SHA256.HashData(Base64Url.DecodeFromChars(secret));
         Assert.All(
             activities

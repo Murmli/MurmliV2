@@ -36,6 +36,12 @@ internal static class SharedSubscriptionSteps
         await RevenueCatSteps.RefreshAsync(api, device.AuthUserId);
     }
 
+    public static async Task RenewSubscriptionAsync(ApiHost api, SyncTestDevice device)
+    {
+        api.RevenueCat.SetSubscriptions(device.AccountId, RevenueCatSteps.CreateSubscription($"renewed-{device.AccountId}", 2, 40));
+        await RevenueCatSteps.RefreshAsync(api, device.AuthUserId);
+    }
+
     public static async Task LockAfterRefundAsync(ApiHost api, SyncTestDevice device)
     {
         await SubscribeAsync(api, device);

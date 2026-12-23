@@ -137,8 +137,7 @@ public class SharedSubscriptionInvitationTests(PostgresFixture postgres) : IClas
         var state = await payer.ReadSharedSubscriptionAsync();
         Assert.Equal(("payer", payer.DisplayName, false), (state.Role, state.PayerName, state.MayInvite));
 
-        api.RevenueCat.SetSubscriptions(payer.AccountId, RevenueCatSteps.CreateSubscription($"renewed-{payer.AccountId}", 2, 40));
-        await RevenueCatSteps.RefreshAsync(api, payer.AuthUserId);
+        await RenewSubscriptionAsync(api, payer);
         await person.PreviewSubscriptionAsync(secret).SucceedAsync();
     }
 
@@ -166,7 +165,7 @@ public class SharedSubscriptionInvitationTests(PostgresFixture postgres) : IClas
     [InlineData("malformed", HttpStatusCode.NotFound, TestProblemTypes.InvitationNotFound)]
     [InlineData("invalidCharacter", HttpStatusCode.NotFound, TestProblemTypes.InvitationNotFound)]
     [InlineData("missing", HttpStatusCode.BadRequest, TestProblemTypes.InvalidRequest)]
-    public async Task Invitation_NotValid_IsRejected(string cause, HttpStatusCode statusCode, string problemType)
+    public async Task Invitation_NotValid_IsRejectedInPreviewAndRequest(string cause, HttpStatusCode statusCode, string problemType)
     {
         await using var api = await StartAsync(connectionString);
         var payer = await SignInPayerAsync(api);
@@ -201,6 +200,8 @@ public class SharedSubscriptionInvitationTests(PostgresFixture postgres) : IClas
         }
 
         await person.PreviewSubscriptionAsync(secret).FailAsync(statusCode, problemType);
+        await person.RequestJoinAsync(secret).FailAsync(statusCode, problemType);
+        Assert.Equal(0, await CountAsync<SharedSubscriptionJoin>(api));
     }
 
     [Theory]
@@ -209,7 +210,7 @@ public class SharedSubscriptionInvitationTests(PostgresFixture postgres) : IClas
     [InlineData(false, false, """{"SharedSubscriptionMaximumPersons":1}""", TestProblemTypes.SharedSubscriptionFull)]
     [InlineData(true, true, "{}", TestProblemTypes.PayerCannotJoin)]
     [InlineData(false, true, """{"SharedSubscriptionMaximumPersons":1}""", TestProblemTypes.AccountRefundLocked)]
-    public async Task Preview_AccountCannotBecomeAMember_IsRejectedWithTheReason(
+    public async Task Invitation_AccountCannotBecomeAMember_IsRejectedInPreviewAndRequestWithTheReason(
         bool isPayer,
         bool isRefundLocked,
         string changedDefaults,
@@ -231,7 +232,14 @@ public class SharedSubscriptionInvitationTests(PostgresFixture postgres) : IClas
             await LockAfterRefundAsync(api, person);
         }
 
+        var before = await person.ReadSharedSubscriptionAsync();
+
         await person.PreviewSubscriptionAsync(secret).FailAsync(HttpStatusCode.Conflict, problemType);
+        await person.RequestJoinAsync(secret).FailAsync(HttpStatusCode.Conflict, problemType);
+
+        var after = await person.ReadSharedSubscriptionAsync();
+        Assert.Equal((before.Role, before.MayInvite), (after.Role, after.MayInvite));
+        Assert.Empty(after.Joins);
     }
 
     [Fact]
@@ -274,6 +282,8 @@ public class SharedSubscriptionInvitationTests(PostgresFixture postgres) : IClas
             .RevokeSubscriptionInvitationAsync(invitation.InvitationId)
             .FailAsync(HttpStatusCode.TooManyRequests, TestProblemTypes.RateLimited);
         await payer.PreviewSubscriptionAsync(invitation.GetSecret()).FailAsync(HttpStatusCode.TooManyRequests, TestProblemTypes.RateLimited);
+        await payer.RequestJoinAsync(invitation.GetSecret()).FailAsync(HttpStatusCode.TooManyRequests, TestProblemTypes.RateLimited);
+        await payer.WithdrawJoinAsync(Guid.NewGuid()).FailAsync(HttpStatusCode.TooManyRequests, TestProblemTypes.RateLimited);
     }
 
     [Fact]

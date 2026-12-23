@@ -373,7 +373,7 @@ internal static class SharingEndpoints
         return FromOperationResult(await membership.DeclineOwnershipOfferAsync(account.AccountId, operationId, scopeId, cancellationToken));
     }
 
-    private static bool TryReadOperationId(string? operationIdHeader, out Guid operationId) =>
+    public static bool TryReadOperationId(string? operationIdHeader, out Guid operationId) =>
         Guid.TryParseExact(operationIdHeader, "D", out operationId) && operationId.Version == 4;
 
     private static IResult FromOperationResult(SyncMembershipResult result) =>

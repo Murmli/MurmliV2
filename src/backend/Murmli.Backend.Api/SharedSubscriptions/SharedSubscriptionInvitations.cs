@@ -124,24 +124,41 @@ internal sealed partial class SharedSubscriptionInvitations(
             : (SyncMembershipRejection.InvitationNotFound, null);
     }
 
-    private Task<SharedSubscriptionInvitation?> FindAsync(byte[] secretHash, CancellationToken cancellationToken) =>
+    public Task<SharedSubscriptionInvitation?> FindAsync(byte[] secretHash, CancellationToken cancellationToken = default) =>
         context
             .Set<SharedSubscriptionInvitation>()
             .AsNoTracking()
             .SingleOrDefaultAsync(invitation => invitation.SecretHash == secretHash, cancellationToken);
 
     // Only within this shared subscription
-    private async Task<string> ReadStandingAsync(Guid accountId, Guid sharedSubscriptionId, CancellationToken cancellationToken)
+    public async Task<string> ReadStandingAsync(Guid accountId, Guid sharedSubscriptionId, CancellationToken cancellationToken = default)
     {
         if (await reader.FindOfAccountAsync(accountId, cancellationToken) is { } shared && shared.Id == sharedSubscriptionId)
         {
             return shared.PayerAccountId == accountId ? SharedSubscriptionStanding.Payer : SharedSubscriptionStanding.Member;
         }
 
-        return SharedSubscriptionStanding.None;
+        var now = timeProvider.GetUtcNow();
+        return
+            await context
+                .Set<SharedSubscriptionJoin>()
+                .AnyAsync(
+                    join =>
+                        join.SharedSubscriptionId == sharedSubscriptionId
+                        && join.AccountId == accountId
+                        && join.State == SharedSubscriptionJoinState.Waiting
+                        && join.EndsAt > now,
+                    cancellationToken
+                )
+            ? SharedSubscriptionStanding.Waiting
+            : SharedSubscriptionStanding.None;
     }
 
-    private async Task<string?> ReadRejectionAsync(Guid accountId, SharedSubscriptionInvitation invitation, CancellationToken cancellationToken)
+    public async Task<string?> ReadRejectionAsync(
+        Guid accountId,
+        SharedSubscriptionInvitation invitation,
+        CancellationToken cancellationToken = default
+    )
     {
         var payerAccountId = await context
             .Set<SharedSubscription>()

@@ -138,6 +138,13 @@ internal sealed class DatabaseAdministration(string connectionString)
             ("target", accountId)
         );
 
+    public Task SetSharedSubscriptionJoinStateAsync(Guid joinId, string state) =>
+        UpdateSingleRowAsync(
+            "UPDATE billing.shared_subscription_joins SET state = @state WHERE id = @target",
+            ("state", state),
+            ("target", joinId)
+        );
+
     public async Task FailLastRequestUpdatesAsync()
     {
         await using var connection = new NpgsqlConnection(connectionStringBuilder.ConnectionString);
@@ -276,6 +283,12 @@ internal sealed class DatabaseAdministration(string connectionString)
 
     public Task<HeldTransaction> LockSharedSubscriptionMembersTableAsync() =>
         HoldAsync("LOCK TABLE billing.shared_subscription_members IN SHARE MODE", target: null);
+
+    public Task<HeldTransaction> LockSharedSubscriptionJoinsTableAsync() =>
+        HoldAsync("LOCK TABLE billing.shared_subscription_joins IN SHARE MODE", target: null);
+
+    public Task<HeldTransaction> LockSharedSubscriptionJoinRowAsync(Guid joinId) =>
+        HoldAsync("SELECT id FROM billing.shared_subscription_joins WHERE id = @target FOR UPDATE", joinId);
 
     public Task<HeldTransaction> LockNotesTableAsync() => HoldAsync("LOCK TABLE synctest.notes IN SHARE MODE", target: null);
 

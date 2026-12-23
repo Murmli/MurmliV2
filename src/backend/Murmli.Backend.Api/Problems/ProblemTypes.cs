@@ -12,6 +12,8 @@ internal static class ProblemTypes
 
     public const string AlreadyInSharedSubscription = "tag:murmli.de,2026:already-in-shared-subscription";
 
+    public const string ConsentMissing = "tag:murmli.de,2026:consent-missing";
+
     public const string DisplayNameChangeLimitReached = "tag:murmli.de,2026:display-name-change-limit-reached";
 
     public const string DisplayNameInvalid = "tag:murmli.de,2026:display-name-invalid";
@@ -51,6 +53,8 @@ internal static class ProblemTypes
     public const string ServiceUnavailable = "tag:murmli.de,2026:service-unavailable";
 
     public const string SharedSubscriptionFull = "tag:murmli.de,2026:shared-subscription-full";
+
+    public const string SharedSubscriptionJoinNotOpen = "tag:murmli.de,2026:shared-subscription-join-not-open";
 
     public const string StoreUnavailable = "tag:murmli.de,2026:store-unavailable";
 }

@@ -39,6 +39,30 @@ internal static class SharedSubscriptionRequests
     public static Task<SharedSubscriptionPreviewResponse> PreviewSubscriptionValidAsync(this SyncTestDevice device, string secret) =>
         device.PreviewSubscriptionAsync(secret).ReadBodyAsync<SharedSubscriptionPreviewResponse>();
 
+    public static Task<HttpResponseMessage> RequestJoinAsync(this SyncTestDevice device, string? secret, Guid? operationId = null) =>
+        device.RequestJoinAsync(new SharedSubscriptionJoinRequest(secret, true), (operationId ?? Guid.NewGuid()).ToString());
+
+    public static async Task<HttpResponseMessage> RequestJoinAsync(
+        this SyncTestDevice device,
+        SharedSubscriptionJoinRequest body,
+        string? operationIdHeader
+    )
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"{Path}/joins") { Content = JsonContent.Create(body) };
+        if (operationIdHeader is not null)
+        {
+            request.Headers.TryAddWithoutValidation(SharingRequests.OperationIdHeader, operationIdHeader);
+        }
+
+        return await device.SendAuthorizedAsync(request);
+    }
+
+    public static async Task<SharedSubscriptionOwnJoinResponse> RequestJoinValidAsync(this SyncTestDevice device, string secret) =>
+        Assert.Single((await device.RequestJoinAsync(secret).ReadBodyAsync<SharedSubscriptionStateResponse>()).Joins);
+
+    public static Task<HttpResponseMessage> WithdrawJoinAsync(this SyncTestDevice device, Guid joinId, Guid? operationId = null) =>
+        device.SendOperationAsync(HttpMethod.Post, $"{Path}/joins/{joinId}/withdraw", (operationId ?? Guid.NewGuid()).ToString());
+
     public static async Task SucceedAsync(this Task<HttpResponseMessage> sending)
     {
         using var response = await sending;
