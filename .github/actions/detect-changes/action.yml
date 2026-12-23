@@ -1,0 +1,68 @@
+name: Detect changes
+description: Reports the areas a pull request affects, on every other event all of them. Needs a checkout with fetch-depth 2.
+
+outputs:
+  app:
+    description: App and widgetbook are affected (true or false).
+    value: ${{ steps.changes.outputs.app }}
+  auth:
+    description: The auth service is affected (true or false).
+    value: ${{ steps.changes.outputs.auth }}
+  website:
+    description: The website is affected (true or false).
+    value: ${{ steps.changes.outputs.website }}
+  backend:
+    description: The backend is affected (true or false).
+    value: ${{ steps.changes.outputs.backend }}
+
+runs:
+  using: composite
+  steps:
+    - id: changes
+      shell: bash
+      run: |
+        app=false
+        auth=false
+        website=false
+        backend=false
+        changed_paths=''
+        if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+          # HEAD is the merge commit of the pull request, its first parent already contains the lower layers of a stack.
+          # A rename must also report its old path, hence --no-renames.
+          changed_paths=$(git -c core.quotePath=false diff --name-only --no-renames HEAD^1 HEAD)
+        fi
+        while IFS= read -r changed_path; do
+          case "$changed_path" in
+            src/app/* | src/widgetbook/*)
+              app=true
+              ;;
+            src/backend/*)
+              backend=true
+              ;;
+            src/auth/*)
+              auth=true
+              backend=true
+              ;;
+            src/website/*)
+              website=true
+              backend=true
+              ;;
+            src/sync-cases/*)
+              app=true
+              backend=true
+              ;;
+            docs/* | .agents/* | .claude/* | .vscode/* | AGENTS.md | CLAUDE.md | README.md) ;;
+            *)
+              app=true
+              auth=true
+              website=true
+              backend=true
+              ;;
+          esac
+        done <<< "${changed_paths:-unknown}"
+        {
+          echo "app=$app"
+          echo "auth=$auth"
+          echo "website=$website"
+          echo "backend=$backend"
+        } >> "$GITHUB_OUTPUT"

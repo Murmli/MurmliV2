@@ -13,15 +13,41 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      app: ${{ steps.changes.outputs.app }}
+      auth: ${{ steps.changes.outputs.auth }}
+      website: ${{ steps.changes.outputs.website }}
+      backend: ${{ steps.changes.outputs.backend }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - id: changes
+        uses: ./.github/actions/detect-changes
+
   lint:
+    needs: changes
     uses: ./.github/workflows/lint.yml
+    with:
+      app: ${{ needs.changes.outputs.app != 'false' }}
+      auth: ${{ needs.changes.outputs.auth != 'false' }}
+      website: ${{ needs.changes.outputs.website != 'false' }}
+      backend: ${{ needs.changes.outputs.backend != 'false' }}
 
   test:
+    needs: changes
     uses: ./.github/workflows/test.yml
+    with:
+      app: ${{ needs.changes.outputs.app != 'false' }}
+      backend: ${{ needs.changes.outputs.backend != 'false' }}
 
   build-app:
+    needs: changes
     uses: ./.github/workflows/build-app.yml
     with:
+      app: ${{ needs.changes.outputs.app != 'false' }}
       flavor: development
       deliver: ${{ github.event_name == 'push' }}
     secrets:
@@ -36,15 +62,17 @@ jobs:
       ANDROID_UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
 
   build-widgetbook:
+    needs: changes
     uses: ./.github/workflows/build-widgetbook.yml
     with:
+      app: ${{ needs.changes.outputs.app != 'false' }}
       publish: ${{ github.event_name == 'push' }}
 
   vulnerability-scan:
     uses: ./.github/workflows/vulnerability-scan.yml
 
   deploy-backend:
-    needs: [lint, test, build-app, build-widgetbook, vulnerability-scan]
+    needs: [lint, test, vulnerability-scan]
     if: github.event_name == 'push'
     uses: ./.github/workflows/deploy-backend.yml
     permissions:

@@ -2,6 +2,23 @@ name: Lint
 
 on:
   workflow_call:
+    inputs:
+      app:
+        description: Lint the app and the widgetbook.
+        type: boolean
+        required: true
+      auth:
+        description: Lint the auth service.
+        type: boolean
+        required: true
+      website:
+        description: Lint the website.
+        type: boolean
+        required: true
+      backend:
+        description: Lint the backend.
+        type: boolean
+        required: true
 
 permissions:
   contents: read
@@ -9,6 +26,7 @@ permissions:
 jobs:
   app:
     name: App
+    if: inputs.app
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -26,6 +44,7 @@ jobs:
 
   auth:
     name: Auth
+    if: inputs.auth
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -37,6 +56,7 @@ jobs:
 
   website:
     name: Website
+    if: inputs.website
     runs-on: ubuntu-latest
     env:
       ASTRO_TELEMETRY_DISABLED: "1"
@@ -55,6 +75,7 @@ jobs:
 
   backend:
     name: Backend
+    if: inputs.backend
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -68,6 +89,7 @@ jobs:
 
   widgetbook:
     name: Widgetbook
+    if: inputs.app
     runs-on: ubuntu-latest
     defaults:
       run:

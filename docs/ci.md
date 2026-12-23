@@ -1,6 +1,6 @@
 # CI
 
-Auslieferung von `main`: `deploy-backend.yml` ([azure.md](azure.md)), parallel `deliver-app.yml` nach TestFlight ([apple.md](apple.md#upload-nach-testflight)) und Google Play ([google-play.md](google-play.md#upload-nach-google-play)) sowie `deploy-widgetbook.yml` auf GitHub Pages ([Widgetbook](#widgetbook)).
+Auslieferung von `main`: `deploy-backend.yml` ([azure.md](azure.md)) wartet nur auf `lint`, `test` und `vulnerability-scan`. `deliver-app.yml` nach TestFlight ([apple.md](apple.md#upload-nach-testflight)) und Google Play ([google-play.md](google-play.md#upload-nach-google-play)) sowie parallel `deploy-widgetbook.yml` auf GitHub Pages ([Widgetbook](#widgetbook)) warten zusätzlich auf `build-app` und `build-widgetbook`.
 
 Lokale Checks (Befehle unter „Lokale Checks“ der [Bereichsregeln](../AGENTS.md#bereichsregeln)):
 
@@ -9,6 +9,25 @@ Lokale Checks (Befehle unter „Lokale Checks“ der [Bereichsregeln](../AGENTS.
 - Das Widgetbook braucht zuerst die generierten Dateien der App (`build_runner` in `src/app`), seine eigenen kommen danach. In Git Bash wandelt MSYS `--base-href /MurmliV2/` in einen Windows-Pfad um, solange nicht `MSYS_NO_PATHCONV=1` davorsteht (PowerShell und die Linux-CI sind nicht betroffen).
 
 Lasttests laufen nie in der CI ([#137](https://github.com/Murmli/MurmliV2/issues/137), [sync.md](sync.md#lasttests)); die Simulation läuft derzeit nicht in der CI, ob ein kleiner fester Satz mitläuft, entscheidet [#136](https://github.com/Murmli/MurmliV2/issues/136) nach der Laufzeit.
+
+## Übersprungene Jobs
+
+In Pull Requests laufen Lint, Tests und Builds nur für die betroffenen Bereiche. Die Action `.github/actions/detect-changes` leitet sie im Job `changes` von `ci.yml` aus den geänderten Dateien ab:
+
+| Geänderter Pfad | Betroffene Bereiche |
+| --- | --- |
+| `src/app`, `src/widgetbook` | `app` (App und Widgetbook) |
+| `src/backend` | `backend` |
+| `src/auth` | `auth`, `backend` |
+| `src/website` | `website`, `backend` |
+| `src/sync-cases` | `app`, `backend` |
+| `docs`, `.agents`, `.claude`, `.vscode` sowie `AGENTS.md`, `CLAUDE.md` und `README.md` im Wurzelverzeichnis | keiner |
+| alles andere, etwa `.github`, `.gitignore` oder ein unbekannter Bereich | alle |
+
+- Der Diff vergleicht den Merge-Commit des Pull Requests mit seinem ersten Elternteil. In einem Stack enthält dieser schon die Ebenen darunter, es zählt also nur die eigene Ebene.
+- Auf `main` und bei leerem Diff gelten alle Bereiche als betroffen. `vulnerability-scan` läuft immer.
+- Überspringen ist sicher, weil ein Pull Request vor dem Merge auf dem Stand von `main` sein muss: Den übersprungenen Bereich hat `main` in diesem Stand schon geprüft. Was in einem Stack die Ebenen darunter ändern, prüfen deren eigene Pull Requests.
+- Ein von Hand geänderter Basis-Branch startet keinen Lauf: Die für die alte Basis übersprungenen Jobs gelten weiter als bestanden, auch wenn der Pull Request gegen die neue Basis mehr Bereiche ändert. Erst ein neuer Head prüft sie, ein „Re-run all jobs“ nimmt wieder den alten Merge-Commit.
 
 ## App
 
@@ -22,7 +41,7 @@ Lasttests laufen nie in der CI ([#137](https://github.com/Murmli/MurmliV2/issues
 
 - `.github/actions/setup-widgetbook` ruft `setup-app` auf (Flutter aus `src/app/.fvmrc`, `pub get --enforce-lockfile` und build_runner der App), danach `pub get --enforce-lockfile` und build_runner in `src/widgetbook` ([app.md](app.md#widgetbook)).
 - Jobs `Widgetbook` in `lint.yml` (Lockfile-Prüfung `tool/check_lockfiles.dart`, Format, Analyze), `test.yml` (`flutter test`) und `vulnerability-scan.yml` (OSV-Scanner über `src/widgetbook`).
-- `build-widgetbook.yml` baut das Widgetbook als Release-Web-App mit dem Base-Href der Pages-Adresse (aus dem Repository-Namen), ohne Flavor. Nur mit dem Input `publish`, den `ci.yml` nur bei Push auf `main` setzt, lädt der Job `Web` danach `src/widgetbook/build/web` per `actions/upload-pages-artifact` als Artifact `github-pages` hoch; Pull Requests veröffentlichen nichts. Das Artifact bleibt nach dem Standard der Action einen Tag erhalten: Ein späteres „Re-run failed jobs“ des Deploys scheitert dann, und erst der nächste Push auf `main` veröffentlicht wieder. `deploy-backend`, `deliver-app` und `deploy-widgetbook` warten in `ci.yml` auf den Job.
+- `build-widgetbook.yml` baut das Widgetbook als Release-Web-App mit dem Base-Href der Pages-Adresse (aus dem Repository-Namen), ohne Flavor. Nur mit dem Input `publish`, den `ci.yml` nur bei Push auf `main` setzt, lädt der Job `Web` danach `src/widgetbook/build/web` per `actions/upload-pages-artifact` als Artifact `github-pages` hoch; Pull Requests veröffentlichen nichts. Das Artifact bleibt nach dem Standard der Action einen Tag erhalten: Ein späteres „Re-run failed jobs“ des Deploys scheitert dann, und erst der nächste Push auf `main` veröffentlicht wieder. `deliver-app` und `deploy-widgetbook` warten in `ci.yml` auf den Job, `deploy-backend` nicht.
 - `deploy-widgetbook.yml` veröffentlicht dieses Artifact im Job `Pages` per `actions/deploy-pages` in die Umgebung `github-pages`, deren `url` die `page_url` des Deploys ist (https://murmli.github.io/MurmliV2/); der Job hat keinen Checkout und der Workflow keinen eigenen Auslöser. Die feste Gruppe `pages` des Jobs mit `cancel-in-progress: false` lässt einen laufenden Deploy zu Ende laufen, ein wartender wird vom nächsten wartenden ersetzt: Bei drei oder mehr schnellen Pushes fällt ein mittlerer Deploy als abgebrochen aus, online kommt der neueste. Sonst serialisiert nichts die Läufe auf `main`, denn die Gruppe von `ci.yml` enthält bei Push die `run_id` und ist je Lauf eigen. Ein älterer Lauf, der seinen Deploy erst nach einem neueren erreicht, oder ein von Hand wiederholter älterer Lauf veröffentlicht deshalb seinen älteren Stand, bis der nächste Push auf `main` ihn ersetzt. Pages mit der Quelle „GitHub Actions“ und die Beschränkung der Umgebung `github-pages` auf `main` richtet nur ein Mensch ein; fehlen sie, scheitert der Deploy.
 - Die Seite trägt `<meta name="robots" content="noindex">` in `src/widgetbook/web/index.html` ([Entscheidungen](#entscheidungen)).
 
@@ -40,9 +59,13 @@ Lasttests laufen nie in der CI ([#137](https://github.com/Murmli/MurmliV2/issues
 | Pages-Artifact nur mit dem Input `publish`, kein zweiter Build zum Veröffentlichen | Online steht genau der Build, den der Lauf geprüft hat. Verworfen: ein Deploy-Workflow, der selbst neu baut. |
 | Kein `workflow_dispatch` am Deploy-Workflow | Ein zweiter Weg zum Deploy bräuchte einen eigenen Build. Neu veröffentlicht der nächste Push, nach einem gescheiterten Deploy ein „Re-run failed jobs“ durch einen Menschen. |
 | Pages-Deploy ohne Schalter und ohne `continue-on-error` | Ein gescheiterter Deploy, etwa ohne aktivierte Pages, soll den Lauf rot machen wie Upload-Fehler. Backend-Deploy und Auslieferung hängen nicht von ihm ab. |
-| `deploy-widgetbook` wartet auf alle fünf Checks und läuft bei jedem Push auf `main` | Online steht nur ein Stand, der komplett grün war, wie bei `deploy-backend` und `deliver-app`. Verworfen: nur `build-widgetbook` abwarten (ein roter Stand könnte online gehen) und eine Pfad-Erkennung (eine zusätzliche Action für wenig Ersparnis). |
+| `deploy-widgetbook` wartet auf alle fünf Checks und läuft bei jedem Push auf `main` | Online steht nur ein Stand, der komplett grün war, wie bei `deliver-app`. Die [Erkennung der Bereiche](#übersprungene-jobs) wirkt nur in Pull Requests, auf `main` läuft alles. Verworfen: nur `build-widgetbook` abwarten (ein roter Stand könnte online gehen). |
 | Kein `actions/configure-pages` | Der Base-Href kommt schon aus dem Repository-Namen; Upload und Deploy brauchen die Action nicht. |
 | `noindex` als Meta-Tag statt `robots.txt` | Das Widgetbook ist ein Werkzeug fürs Team, kein Produktauftritt. Eine `robots.txt` liest eine Suchmaschine nur an der Wurzel der Domain, bei einer Projektseite also nie. |
+| Bedingung `inputs.<Bereich>` an den Jobs der Called Workflows, nicht am aufrufenden Job in `ci.yml` | Ein übersprungener Job meldet seinem Pflicht-Check (etwa `build-app / iOS`) Erfolg. Ein übersprungener Aufruf meldet nur `build-app`, der Pflicht-Check bliebe für immer offen. Genau das ist gewollt, wenn `changes` scheitert: Der Pull Request bleibt blockiert, statt ungeprüft durchzugehen. |
+| Kein `paths`-Filter am Auslöser von `ci.yml` | Ohne Lauf melden sich die Pflicht-Checks nie, und der Pull Request wartet für immer. |
+| Eigene Action mit `git diff` statt einer fremden | Ein `git diff` gegen den ersten Elternteil reicht, eine weitere Abhängigkeit in der CI entfällt. |
+| `deploy-backend` wartet nicht auf `build-app` und `build-widgetbook` | Ein fehlender macOS-Runner blockierte sonst auch Dev. In Kauf genommen: Auf Dev kann ein Backend laufen, dessen App-Build aus demselben Commit rot ist. |
 | Backend-Formatierung nur mit `dotnet format` (ohne `.editorconfig`) | Verworfen (2026-11-14): CSharpier bricht Argumente nur nach Zeilenbreite um und widerspricht dem vollen `dotnet format`. ReSharper `jb cleanupcode` erzwingt ein Argument pro Zeile, verlängert den Code aber stark, ist 190 MB groß, proprietär und ohne Prüfmodus. `dotnet format` kann Argumentlisten weder umbrechen noch prüfen. |
 | `setup-widgetbook` ruft `setup-app` auf, statt es zu erweitern | Jeder App-Job löste sonst ein zweites Paket auf. |
 | Der Repository-Name erreicht den Build-Schritt des Widgetbooks nur über `env` | So steht kein Ausdruck im `run`-Text. |
@@ -51,7 +74,7 @@ Lasttests laufen nie in der CI ([#137](https://github.com/Murmli/MurmliV2/issues
 | Symbole nur aus der CI bei Push auf `main` | Symbole passen nur zu dem Build, aus dem sie stammen. Das Token bleibt aus Pull Requests und lokalen Umgebungen heraus. |
 | Kein `--obfuscate` | `--split-debug-info` reicht für lesbare Stacktraces. Laut Flutter lieferten mit Obfuscation `runtimeType` und `Enum.toString()` verschleierte Namen, und Issue-Titel bräuchten die Obfuscation-Map. |
 | R8-Mapping über das Sentry Android Gradle Plugin | Das Android-SDK ordnet das Mapping über eine UUID in den Assets der App zu, die das Plugin vor R8 erzeugt. `sentry_dart_plugin` lädt das Mapping seit 3.7.0 standardmäßig selbst hoch, unter einer UUID aus der Map-ID von R8, die die App nicht meldet; `upload_proguard: false` verhindert diesen zweiten, nutzlosen Upload. |
-| Upload-Fehler lassen den Job scheitern | Fehlende Symbole sollen auffallen, auch um den Preis eines blockierten Deploys. |
+| Upload-Fehler lassen den Job scheitern | Fehlende Symbole sollen auffallen, auch um den Preis einer blockierten Auslieferung von App und Widgetbook. Den Backend-Deploy halten sie nicht auf. |
 | Environment mit `deployment: false` | Build- und Upload-Jobs deployen nichts, Deployments nach `development` stammen nur aus `deploy-backend.yml`. |
 | Backend-Job mit `timeout-minutes: 20` | Die Tests des Abgleichs mit gleichzeitigen Anfragen können bei einem Fehler hängen; ohne Timeout liefe der Job bis zum Standard von 6 Stunden. |
 | Widgetbook-Jobs mit `timeout-minutes` 20 (`Web`) und 10 (`Pages`) | Ein hängender Build oder Deploy liefe sonst bis zum Standard von 6 Stunden und hielte die feste Gruppe `pages` besetzt. |
