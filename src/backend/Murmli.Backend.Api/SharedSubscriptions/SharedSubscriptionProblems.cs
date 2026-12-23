@@ -16,6 +16,7 @@ internal static class SharedSubscriptionProblems
             SharedSubscriptionRejection.NotShared => Problem(StatusCodes.Status409Conflict, ProblemTypes.NotInSharedSubscription),
             SharedSubscriptionRejection.Full => Problem(StatusCodes.Status409Conflict, ProblemTypes.SharedSubscriptionFull),
             SharedSubscriptionRejection.JoinNotOpen => Problem(StatusCodes.Status404NotFound, ProblemTypes.SharedSubscriptionJoinNotOpen),
+            SharedSubscriptionRejection.OfferNotOpen => Problem(StatusCodes.Status404NotFound, ProblemTypes.SharedSubscriptionOfferNotOpen),
             _ => SharingProblems.FromRejection(rejection),
         };
 

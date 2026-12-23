@@ -75,6 +75,21 @@ internal static class SharedSubscriptionRequests
     public static Task<HttpResponseMessage> LeaveSubscriptionAsync(this SyncTestDevice device, Guid? operationId = null) =>
         device.SendOperationAsync(HttpMethod.Post, $"{Path}/leave", (operationId ?? Guid.NewGuid()).ToString());
 
+    public static Task<HttpResponseMessage> OfferListAsync(this SyncTestDevice device, Guid listId, Guid? operationId = null) =>
+        device.SendOperationAsync(HttpMethod.Put, GetOfferPath(listId), (operationId ?? Guid.NewGuid()).ToString());
+
+    // The names of the recipients in alphabetical order, null when the answer does not name them
+    public static async Task<IReadOnlyList<string>?> OfferListValidAsync(this SyncTestDevice device, Guid listId, Guid? operationId = null) =>
+        (await device.OfferListAsync(listId, operationId).ReadBodyAsync<ScopeOfferingResponse>()).Recipients?.Select(recipient => recipient.Name).ToList();
+
+    public static Task<HttpResponseMessage> AcceptOfferAsync(this SyncTestDevice device, Guid listId, Guid? operationId = null) =>
+        device.SendOperationAsync(HttpMethod.Post, $"{GetOfferPath(listId)}/accept", (operationId ?? Guid.NewGuid()).ToString());
+
+    public static Task<HttpResponseMessage> DeclineOfferAsync(this SyncTestDevice device, Guid listId, Guid? operationId = null) =>
+        device.SendOperationAsync(HttpMethod.Post, $"{GetOfferPath(listId)}/decline", (operationId ?? Guid.NewGuid()).ToString());
+
+    public static string GetOfferPath(Guid listId) => $"/v1/scopes/{listId}/shared-subscription-offer";
+
     public static async Task SucceedAsync(this Task<HttpResponseMessage> sending)
     {
         using var response = await sending;

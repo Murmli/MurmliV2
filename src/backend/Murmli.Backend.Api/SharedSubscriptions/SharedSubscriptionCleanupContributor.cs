@@ -57,11 +57,18 @@ internal sealed partial class SharedSubscriptionCleanupContributor(
             )
         );
         // As long as the stored results of operations
-        var joinCutoff = cleanupContext.Now - options.Value.Retention - options.Value.Cleanup.SafetyMargin;
+        var cutoff = cleanupContext.Now - options.Value.Retention - options.Value.Cleanup.SafetyMargin;
         cleanupContext.AddRemovedRecords(
             await ExecuteUnlessLockedAsync(
                 attemptCancellationToken =>
-                    context.Set<SharedSubscriptionJoin>().Where(join => join.EndsAt < joinCutoff).ExecuteDeleteAsync(attemptCancellationToken),
+                    context.Set<SharedSubscriptionJoin>().Where(join => join.EndsAt < cutoff).ExecuteDeleteAsync(attemptCancellationToken),
+                cancellationToken
+            )
+        );
+        cleanupContext.AddRemovedRecords(
+            await ExecuteUnlessLockedAsync(
+                attemptCancellationToken =>
+                    context.Set<ScopeOffer>().Where(offer => offer.ExpiresAt < cutoff).ExecuteDeleteAsync(attemptCancellationToken),
                 cancellationToken
             )
         );

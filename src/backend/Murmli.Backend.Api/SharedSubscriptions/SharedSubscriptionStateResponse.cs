@@ -5,5 +5,6 @@ public sealed record SharedSubscriptionStateResponse(
     string? PayerName,
     bool MayInvite,
     IReadOnlyList<SharedSubscriptionOwnJoinResponse> Joins,
+    IReadOnlyList<ScopeOfferResponse> Offers,
     long ServerTime
 );

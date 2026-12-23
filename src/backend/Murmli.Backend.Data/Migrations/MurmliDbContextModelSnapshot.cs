@@ -440,6 +440,40 @@ namespace Murmli.Backend.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Murmli.Backend.Data.Billing.ScopeOffer", b =>
+                {
+                    b.Property<Guid>("ScopeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scope_id");
+
+                    b.Property<Guid>("RecipientMemberId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("recipient_member_id");
+
+                    b.Property<string>("Answer")
+                        .HasColumnType("text")
+                        .HasColumnName("answer");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<Guid>("SenderMemberId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sender_member_id");
+
+                    b.HasKey("ScopeId", "RecipientMemberId")
+                        .HasName("pk_scope_offers");
+
+                    b.HasIndex("RecipientMemberId")
+                        .HasDatabaseName("ix_scope_offers_recipient_member_id");
+
+                    b.HasIndex("SenderMemberId")
+                        .HasDatabaseName("ix_scope_offers_sender_member_id");
+
+                    b.ToTable("scope_offers", "billing");
+                });
+
             modelBuilder.Entity("Murmli.Backend.Data.Billing.SharedSubscription", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1429,6 +1463,30 @@ namespace Murmli.Backend.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_lots_balances_account_id");
+                });
+
+            modelBuilder.Entity("Murmli.Backend.Data.Billing.ScopeOffer", b =>
+                {
+                    b.HasOne("Murmli.Backend.Data.Billing.SharedSubscriptionMember", null)
+                        .WithMany()
+                        .HasForeignKey("RecipientMemberId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_scope_offers_shared_subscription_members_recipient");
+
+                    b.HasOne("Murmli.Backend.Data.Sync.SyncScope", null)
+                        .WithMany()
+                        .HasForeignKey("ScopeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_scope_offers_scopes_scope_id");
+
+                    b.HasOne("Murmli.Backend.Data.Billing.SharedSubscriptionMember", null)
+                        .WithMany()
+                        .HasForeignKey("SenderMemberId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_scope_offers_shared_subscription_members_sender");
                 });
 
             modelBuilder.Entity("Murmli.Backend.Data.Billing.SharedSubscription", b =>

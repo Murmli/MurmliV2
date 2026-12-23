@@ -293,6 +293,9 @@ internal sealed class DatabaseAdministration(string connectionString)
     public Task<HeldTransaction> LockSharedSubscriptionJoinRowAsync(Guid joinId) =>
         HoldAsync("SELECT id FROM billing.shared_subscription_joins WHERE id = @target FOR UPDATE", joinId);
 
+    public Task<HeldTransaction> LockScopeOfferRowsAsync(Guid scopeId) =>
+        HoldAsync("SELECT scope_id FROM billing.scope_offers WHERE scope_id = @target FOR UPDATE", scopeId);
+
     public Task<HeldTransaction> LockNotesTableAsync() => HoldAsync("LOCK TABLE synctest.notes IN SHARE MODE", target: null);
 
     public Task<HeldTransaction> LockDatabaseIdentityTableAsync() =>

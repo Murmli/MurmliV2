@@ -4,6 +4,7 @@ using Murmli.Backend.Billing.Access;
 using Murmli.Backend.Billing.Settings;
 using Murmli.Backend.Data;
 using Murmli.Backend.Data.Billing;
+using Murmli.Backend.Data.Sync;
 using Murmli.Backend.Sync.Membership;
 
 namespace Murmli.Backend.Api.SharedSubscriptions;
@@ -12,6 +13,7 @@ internal sealed class SharedSubscriptionReader(
     MurmliDbContext context,
     AccountAccessReader accessReader,
     BillingSettingsReader settingsReader,
+    SyncMembership syncMembership,
     TimeProvider timeProvider
 )
 {
@@ -96,6 +98,8 @@ internal sealed class SharedSubscriptionReader(
                         join.IsOver && join.State == SharedSubscriptionJoinState.Waiting.Key ? SharedSubscriptionJoinState.Expired.Key : join.State
                     )),
             ],
+            // Read after the role and only for its shared subscription, so no offer appears next to another one or none
+            shared is null || payerName is null ? [] : await ReadOffersAsync(accountId, shared.Id, now, cancellationToken),
             now.ToUnixTimeMilliseconds()
         );
     }
@@ -132,14 +136,12 @@ internal sealed class SharedSubscriptionReader(
             .ThenBy(join => join.Id)
             .Select(join => new SharedSubscriptionWaitingJoinResponse(join.Id, join.DisplayName ?? ""))
             .ToListAsync(cancellationToken);
-        var members = await context
-            .Set<SharedSubscriptionMember>()
-            .Where(member => member.SharedSubscriptionId == sharedSubscriptionId && member.AccountId != accountId)
-            .Join(context.Users, member => member.AccountId, user => user.Id, (member, user) => new { member.Id, Name = user.DisplayName ?? "" })
-            .OrderBy(member => member.Name)
-            .ThenBy(member => member.Id)
-            .Select(member => new SharedSubscriptionMemberResponse(member.Id, member.Name))
-            .ToListAsync(cancellationToken);
+        var members = await ReadPersonsAsync(
+            context
+                .Set<SharedSubscriptionMember>()
+                .Where(member => member.SharedSubscriptionId == sharedSubscriptionId && member.AccountId != accountId),
+            cancellationToken
+        );
         return new SharedSubscriptionOverviewResponse(
             [.. invitations.Select(invitation => new InvitationResponse(invitation.Id, invitation.ExpiresAt.ToUnixTimeMilliseconds()))],
             joins,
@@ -147,6 +149,17 @@ internal sealed class SharedSubscriptionReader(
             now.ToUnixTimeMilliseconds()
         );
     }
+
+    public Task<List<SharedSubscriptionMemberResponse>> ReadPersonsAsync(
+        IQueryable<SharedSubscriptionMember> members,
+        CancellationToken cancellationToken = default
+    ) =>
+        members
+            .Join(context.Users, member => member.AccountId, user => user.Id, (member, user) => new { member.Id, Name = user.DisplayName ?? "" })
+            .OrderBy(member => member.Name)
+            .ThenBy(member => member.Id)
+            .Select(member => new SharedSubscriptionMemberResponse(member.Id, member.Name))
+            .ToListAsync(cancellationToken);
 
     public Task<string?> ReadPayerNameAsync(Guid sharedSubscriptionId, CancellationToken cancellationToken = default) =>
         context
@@ -157,4 +170,62 @@ internal sealed class SharedSubscriptionReader(
 
     private async Task<bool> IsPayerAsync(Guid accountId, SharedSubscription? shared, CancellationToken cancellationToken) =>
         (shared is null || shared.PayerAccountId == accountId) && await accessReader.HasShareableSubscriptionAsync(accountId, cancellationToken);
+
+    private async Task<IReadOnlyList<ScopeOfferResponse>> ReadOffersAsync(
+        Guid accountId,
+        Guid sharedSubscriptionId,
+        DateTimeOffset now,
+        CancellationToken cancellationToken
+    )
+    {
+        var members = context.Set<SharedSubscriptionMember>();
+        var offers = await context
+            .Set<ScopeOffer>()
+            .Where(offer =>
+                members.Any(recipient =>
+                    recipient.Id == offer.RecipientMemberId
+                    && recipient.AccountId == accountId
+                    && recipient.SharedSubscriptionId == sharedSubscriptionId
+                )
+                && offer.ExpiresAt > now
+                && (offer.Answer == null || offer.Answer == ScopeOfferAnswer.Declined)
+                // Joined by another way in the meantime
+                && !context
+                    .Set<SyncMemberEntry>()
+                    .Any(entry => entry.ScopeId == offer.ScopeId && entry.AccountId == accountId && entry.State == SyncMemberState.Active)
+            )
+            .OrderBy(offer => offer.ExpiresAt)
+            .ThenBy(offer => offer.ScopeId)
+            .Select(offer => new
+            {
+                offer.ScopeId,
+                offer.ExpiresAt,
+                IsDeclined = offer.Answer != null,
+                SenderName = members
+                    .Where(sender => sender.Id == offer.SenderMemberId)
+                    .Join(context.Users, sender => sender.AccountId, user => user.Id, (_, user) => user.DisplayName)
+                    .SingleOrDefault(),
+            })
+            .ToListAsync(cancellationToken);
+        var responses = new List<ScopeOfferResponse>();
+        foreach (var offer in offers)
+        {
+            // Null when the list has gone since the query
+            if (await syncMembership.ReadScopeLabelAsync(offer.ScopeId, cancellationToken) is { } scope)
+            {
+                responses.Add(
+                    new ScopeOfferResponse(
+                        offer.ScopeId,
+                        scope.Kind,
+                        scope.Label,
+                        offer.SenderName ?? "",
+                        offer.IsDeclined,
+                        offer.ExpiresAt.ToUnixTimeMilliseconds()
+                    )
+                );
+            }
+        }
+
+        return responses;
+    }
 }

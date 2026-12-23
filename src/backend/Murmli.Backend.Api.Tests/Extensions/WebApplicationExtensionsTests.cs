@@ -172,7 +172,26 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
         AssertDescribedOperation(removeMember, ["204", "400", "403", "404", "410", "429", "503"]);
         var leave = paths.GetProperty("/v1/shared-subscription/leave").GetProperty("post");
         AssertDescribedOperation(leave, ["204", "400", "409", "410", "429", "503"]);
-        foreach (var operation in new[] { requestJoin, withdrawJoin, approveJoin, declineJoin, removeMember, leave })
+        var offerScope = paths.GetProperty("/v1/scopes/{scopeId}/shared-subscription-offer").GetProperty("put");
+        AssertDescribedOperation(offerScope, ["200", "400", "403", "404", "409", "410", "429", "503"]);
+        var acceptScopeOffer = paths.GetProperty("/v1/scopes/{scopeId}/shared-subscription-offer/accept").GetProperty("post");
+        AssertDescribedOperation(acceptScopeOffer, ["204", "400", "404", "409", "410", "429", "503"]);
+        var declineScopeOffer = paths.GetProperty("/v1/scopes/{scopeId}/shared-subscription-offer/decline").GetProperty("post");
+        AssertDescribedOperation(declineScopeOffer, ["204", "400", "404", "410", "429", "503"]);
+        foreach (
+            var operation in new[]
+            {
+                requestJoin,
+                withdrawJoin,
+                approveJoin,
+                declineJoin,
+                removeMember,
+                leave,
+                offerScope,
+                acceptScopeOffer,
+                declineScopeOffer,
+            }
+        )
         {
             Assert.Contains(
                 operation.GetProperty("parameters").EnumerateArray(),

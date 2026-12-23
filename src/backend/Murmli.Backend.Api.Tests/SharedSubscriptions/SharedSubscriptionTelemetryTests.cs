@@ -11,6 +11,8 @@ namespace Murmli.Backend.Api.Tests.SharedSubscriptions;
 [Collection<TelemetryCollection>]
 public class SharedSubscriptionTelemetryTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>
 {
+    private const string ListName = "Hidden groceries";
+
     [Fact]
     public async Task Operations_NeverShowSecretsHashesOrNamesAndNoAnswerShowsAnAccountId()
     {
@@ -70,6 +72,18 @@ public class SharedSubscriptionTelemetryTests(PostgresFixture postgres) : IClass
                 () => person.SendAuthorizedAsync(HttpMethod.Get, SharedSubscriptionRequests.Path)
             );
             memberId = Assert.Single((await payer.ReadSharedSubscriptionOverviewAsync()).Members).MemberId;
+            var listId = await CreateListAsync(api, payer, ListName);
+            var (offeringId, acceptanceId) = (Guid.NewGuid(), Guid.NewGuid());
+            await AssertNoAnswerShowsAnAccountIdAsync(
+                [payer.AccountId, person.AccountId],
+                () => payer.OfferListAsync(listId, offeringId),
+                () => payer.OfferListAsync(listId, offeringId),
+                () => person.SendAuthorizedAsync(HttpMethod.Get, SharedSubscriptionRequests.Path),
+                () => person.OfferListAsync(listId),
+                () => person.DeclineOfferAsync(listId),
+                () => person.AcceptOfferAsync(listId, acceptanceId),
+                () => person.AcceptOfferAsync(listId, acceptanceId)
+            );
             var removalId = Guid.NewGuid();
             await AssertNoAnswerShowsAnAccountIdAsync(
                 [payer.AccountId, person.AccountId],
@@ -118,6 +132,13 @@ public class SharedSubscriptionTelemetryTests(PostgresFixture postgres) : IClass
                     )
                 )
         );
+        Assert.Equal(
+            [("offerScopeToSharedSubscription", "scopeNotFound"), ("joinByOffer", "sharedSubscriptionOfferNotOpen")],
+            logRecords
+                .Where(logRecord => logRecord.EventId.Name == "SyncMembershipOperationRejected")
+                .Select(logRecord => logRecord.Attributes!.ToDictionary())
+                .Select(attributes => ((string?)attributes["OperationKind"], (string?)attributes["Reason"]))
+        );
         var expired = Assert.Single(logRecords, logRecord => logRecord.EventId.Name == "SharedSubscriptionJoinExpired");
         Assert.Equal(expiredJoinId, expired.Attributes!.ToDictionary()["JoinId"]);
         var dissolved = Assert.Single(logRecords, logRecord => logRecord.EventId.Name == "SharedSubscriptionDissolved");
@@ -131,7 +152,7 @@ public class SharedSubscriptionTelemetryTests(PostgresFixture postgres) : IClass
                 .Concat(metricSnapshots.Select(TestTelemetry.Describe)),
             description =>
                 Assert.All(
-                    [secret, Convert.ToHexString(hash), Convert.ToBase64String(hash), payer.DisplayName, person.DisplayName],
+                    [secret, Convert.ToHexString(hash), Convert.ToBase64String(hash), payer.DisplayName, person.DisplayName, ListName],
                     hidden => Assert.DoesNotContain(hidden, description, StringComparison.OrdinalIgnoreCase)
                 )
         );

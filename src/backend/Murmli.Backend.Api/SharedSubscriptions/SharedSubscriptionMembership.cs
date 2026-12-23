@@ -416,7 +416,7 @@ internal sealed partial class SharedSubscriptionMembership(
             SharedSubscriptionJoinState.Expired,
             cancellationToken
         );
-        // Takes the members and invitations with it
+        // Takes the members, the invitations and the offers between the members with it
         await context.Set<SharedSubscription>().Where(dissolved => dissolved.Id == shared.Id).ExecuteDeleteAsync(cancellationToken);
         await creditLedger.MarkAccessChangedAsync(memberAccountIds, cancellationToken);
     }

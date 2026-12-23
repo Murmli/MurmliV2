@@ -38,6 +38,7 @@ public class SharedSubscriptionDissolutionTests(PostgresFixture postgres) : ICla
 
         var listId = await CreateListAsync(api, payer);
         await SharingSteps.AddMemberAsync(api, payer, members[0], listId);
+        await payer.OfferListValidAsync(listId);
         await HandleChangesAsync(api);
         await using var recorder = await LiveNotificationRecorder.StartAsync(connectionString);
 
@@ -60,18 +61,25 @@ public class SharedSubscriptionDissolutionTests(PostgresFixture postgres) : ICla
             Assert.Single((await waiting.ReadSharedSubscriptionAsync()).Joins)
         );
         await waiting.PreviewSubscriptionAsync(secret).FailAsync(HttpStatusCode.NotFound, TestProblemTypes.InvitationNotFound);
+        await members[1].AcceptOfferAsync(listId).FailAsync(HttpStatusCode.NotFound, TestProblemTypes.SharedSubscriptionOfferNotOpen);
         await payer.LeaveSubscriptionAsync().FailAsync(HttpStatusCode.Conflict, TestProblemTypes.NotInSharedSubscription);
         var payerState = await payer.ReadSharedSubscriptionAsync();
         Assert.Equal(("none", null, true), (payerState.Role, payerState.PayerName, payerState.MayInvite));
         Assert.Equal(
-            (0, 0, 0),
+            (0, 0, 0, 0),
             (
                 await CountAsync<SharedSubscription>(api),
                 await CountAsync<SharedSubscriptionMember>(api),
-                await CountAsync<SharedSubscriptionInvitation>(api)
+                await CountAsync<SharedSubscriptionInvitation>(api),
+                await CountAsync<ScopeOffer>(api)
             )
         );
-        Assert.All(await SharedScopeQueries.ReadMemberEntriesAsync(api, listId), entry => Assert.Equal(SyncMemberState.Active, entry.State));
+        Assert.Equal(
+            new Guid?[] { payer.AccountId, members[0].AccountId },
+            (await SharedScopeQueries.ReadMemberEntriesAsync(api, listId))
+                .Where(entry => entry.State == SyncMemberState.Active)
+                .Select(entry => entry.AccountId)
+        );
     }
 
     [Theory]
@@ -97,6 +105,8 @@ public class SharedSubscriptionDissolutionTests(PostgresFixture postgres) : ICla
 
             var listId = await CreateListAsync(api, members[0]);
             await SharingSteps.AddMemberAsync(api, members[0], members[1], listId);
+            var offeredListId = await CreateListAsync(api, members[0]);
+            await members[0].OfferListAsync(offeredListId).SucceedAsync();
             await HandleChangesAsync(api);
             await using var recorder = await LiveNotificationRecorder.StartAsync(connectionString);
 
@@ -115,7 +125,17 @@ public class SharedSubscriptionDissolutionTests(PostgresFixture postgres) : ICla
                 Assert.Single((await waiting.ReadSharedSubscriptionAsync()).Joins)
             );
             await waiting.RequestJoinAsync(secret).FailAsync(HttpStatusCode.NotFound, TestProblemTypes.InvitationNotFound);
-            Assert.Equal((0, 0), (await CountAsync<SharedSubscription>(api), await CountAsync<SharedSubscriptionInvitation>(api)));
+            Assert.Equal(
+                (0, 0, 0),
+                (
+                    await CountAsync<SharedSubscription>(api),
+                    await CountAsync<SharedSubscriptionInvitation>(api),
+                    await CountAsync<ScopeOffer>(api)
+                )
+            );
+            await members[1]
+                .AcceptOfferAsync(offeredListId)
+                .FailAsync(HttpStatusCode.NotFound, TestProblemTypes.SharedSubscriptionOfferNotOpen);
             Assert.Equal(
                 [SyncMemberState.Active, SyncMemberState.Active],
                 (await SharedScopeQueries.ReadMemberEntriesAsync(api, listId)).Select(entry => entry.State)
@@ -268,6 +288,9 @@ public class SharedSubscriptionDissolutionTests(PostgresFixture postgres) : ICla
         await AddMemberAsync(payer, member, secret);
         var waiting = await SyncTestDevice.SignInAsync(api);
         var join = await waiting.RequestJoinValidAsync(secret);
+        var listId = await CreateListAsync(api, payer);
+        await payer.OfferListAsync(listId).SucceedAsync();
+        await member.OfferListAsync(await CreateListAsync(api, member)).SucceedAsync();
         var deleted = role switch
         {
             "payer" => payer,
@@ -281,6 +304,10 @@ public class SharedSubscriptionDissolutionTests(PostgresFixture postgres) : ICla
         await AssertNoTraceAsync(api, deleted.AccountId);
         await deleted.LeaveSubscriptionAsync().FailAsync(HttpStatusCode.Gone, TestProblemTypes.AccountGone);
         await deleted.RequestJoinAsync(secret).FailAsync(HttpStatusCode.Gone, TestProblemTypes.AccountGone);
+        await deleted.OfferListAsync(listId).FailAsync(HttpStatusCode.Gone, TestProblemTypes.AccountGone);
+        await deleted.AcceptOfferAsync(listId).FailAsync(HttpStatusCode.Gone, TestProblemTypes.AccountGone);
+        await deleted.DeclineOfferAsync(listId).FailAsync(HttpStatusCode.Gone, TestProblemTypes.AccountGone);
+        Assert.Equal(role == "waiting" ? 2 : 0, await CountAsync<ScopeOffer>(api));
         if (role == "waiting")
         {
             await payer.ApproveJoinAsync(join.JoinId).FailAsync(HttpStatusCode.NotFound, TestProblemTypes.SharedSubscriptionJoinNotOpen);

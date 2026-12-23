@@ -16,4 +16,6 @@ internal static class SharedSubscriptionRejection
     public const string Full = "sharedSubscriptionFull";
 
     public const string JoinNotOpen = "sharedSubscriptionJoinNotOpen";
+
+    public const string OfferNotOpen = "sharedSubscriptionOfferNotOpen";
 }
