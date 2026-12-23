@@ -16,19 +16,6 @@ public class RevenueCatEventTests(PostgresFixture postgres) : IClassFixture<Post
 
     private readonly string connectionString = postgres.CreateDatabaseConnectionString();
 
-    public static TheoryData<string?, string?> RejectedHeaders { get; } =
-        new()
-        {
-            { null, "valid" },
-            { "wrong", "valid" },
-            { ApiHost.WebhookAuthorization + "x", "valid" },
-            { ApiHost.WebhookAuthorization, null },
-            { ApiHost.WebhookAuthorization, "t=1767225600" },
-            { ApiHost.WebhookAuthorization, "garbage,,=,v1" },
-            { ApiHost.WebhookAuthorization, "otherSecret" },
-            { ApiHost.WebhookAuthorization, "otherBody" },
-        };
-
     public static TheoryData<string> UnreadableContents { get; } =
         new(
             "",
@@ -42,21 +29,28 @@ public class RevenueCatEventTests(PostgresFixture postgres) : IClassFixture<Post
             "invalidUtf8"
         );
 
-    [Theory]
-    [MemberData(nameof(RejectedHeaders))]
-    public async Task ReceiveEvent_WrongAuthorizationOrSignature_IsRejectedAndNotStored(string? authorization, string? signature)
+    [Fact]
+    public async Task ReceiveEvent_WrongAuthorizationOrSignature_IsRejectedAndNotStored()
     {
         await using var api = await ApiHost.StartAsync(connectionString);
         var body = CreateEvent("event1", "RENEWAL");
-        var signatureHeader = signature switch
-        {
-            "valid" => Sign(body),
-            "otherSecret" => Sign(body, "other-secret"),
-            "otherBody" => Sign([.. body, 32]),
-            _ => signature,
-        };
+        (string? Authorization, string? Signature)[] rejectedHeaders =
+        [
+            (null, Sign(body)),
+            ("wrong", Sign(body)),
+            (ApiHost.WebhookAuthorization + "x", Sign(body)),
+            (ApiHost.WebhookAuthorization, null),
+            (ApiHost.WebhookAuthorization, "t=1767225600"),
+            (ApiHost.WebhookAuthorization, "garbage,,=,v1"),
+            (ApiHost.WebhookAuthorization, Sign(body, "other-secret")),
+            (ApiHost.WebhookAuthorization, Sign([.. body, 32])),
+        ];
 
-        Assert.Equal(HttpStatusCode.Unauthorized, await SendEventAsync(api, body, authorization, signatureHeader));
+        await Assert.AllAsync(
+            rejectedHeaders,
+            async headers =>
+                Assert.Equal(HttpStatusCode.Unauthorized, await SendEventAsync(api, body, headers.Authorization, headers.Signature))
+        );
 
         Assert.Empty(await ReadEventsAsync(api));
     }

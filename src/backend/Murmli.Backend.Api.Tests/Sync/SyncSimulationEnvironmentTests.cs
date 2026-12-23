@@ -245,16 +245,6 @@ public class SyncSimulationEnvironmentTests(PostgresFixture postgres) : IClassFi
         Assert.Equal([(expectedName, false)], itemsAfterOutage);
     }
 
-    [Theory]
-    [InlineData("{}")]
-    [InlineData("""{"outcome":"other"}""")]
-    [InlineData("""{"outcome":"articles"}""")]
-    [InlineData("""{"outcome":"articles","articles":[]}""")]
-    [InlineData("""{"outcome":"articles","articles":"Brot"}""")]
-    [InlineData("""{"outcome":"unusable","articles":[{}]}""")]
-    [InlineData("""{"outcome":"outage","articles":[{}]}""")]
-    public Task AiProvider_InvalidBody_ReturnsBadRequest(string body) => PostControlAsync("/ai-provider", body, HttpStatusCode.BadRequest);
-
     [Fact]
     public async Task Credits_GrantToAccountWithoutCover_LetsNextRunRefineWaitingItem()
     {
@@ -276,14 +266,6 @@ public class SyncSimulationEnvironmentTests(PostgresFixture postgres) : IClassFi
         Assert.Equal([(ItemRefinementSteps.RawText, true), ("Brot", false)], itemsWithoutCover);
         Assert.Equal([("Brot", false)], itemsChangedByGrant);
     }
-
-    [Theory]
-    [InlineData("""{"amount":1}""", HttpStatusCode.BadRequest)]
-    [InlineData("""{"subject":"unknown"}""", HttpStatusCode.BadRequest)]
-    [InlineData("""{"subject":"unknown","amount":0}""", HttpStatusCode.BadRequest)]
-    [InlineData("""{"subject":"unknown","amount":1}""", HttpStatusCode.NotFound)]
-    public Task Credits_InvalidBodyOrUnknownSubject_ReturnsClientError(string body, HttpStatusCode expectedStatus) =>
-        PostControlAsync("/credits", body, expectedStatus);
 
     [Fact]
     public async Task Subscription_SharedWithAMember_PaysTheRefinementsOfBothUntilTheCoverIsMissing()
@@ -313,12 +295,6 @@ public class SyncSimulationEnvironmentTests(PostgresFixture postgres) : IClassFi
         Assert.Equal([("Brot", false), ("Brot", false)], GetItems(await member.OtherDevice().SyncShoppingAsync(), memberListId));
     }
 
-    [Theory]
-    [InlineData("{}", HttpStatusCode.BadRequest)]
-    [InlineData("""{"subject":"unknown"}""", HttpStatusCode.NotFound)]
-    public Task Subscription_InvalidBodyOrUnknownSubject_ReturnsClientError(string body, HttpStatusCode expectedStatus) =>
-        PostControlAsync("/subscription", body, expectedStatus);
-
     [Fact]
     public async Task AccountAccess_WritePermissionTakenAway_AppliesToBothInstances()
     {
@@ -337,12 +313,31 @@ public class SyncSimulationEnvironmentTests(PostgresFixture postgres) : IClassFi
         }
     }
 
-    [Theory]
-    [InlineData("""{"mayWrite":true,"mayShare":true,"mayTakeOverOwnership":true}""", HttpStatusCode.BadRequest)]
-    [InlineData("""{"subject":"unknown","mayWrite":true,"mayShare":true}""", HttpStatusCode.BadRequest)]
-    [InlineData("""{"subject":"unknown","mayWrite":true,"mayShare":true,"mayTakeOverOwnership":true}""", HttpStatusCode.NotFound)]
-    public Task AccountAccess_InvalidBodyOrUnknownSubject_ReturnsClientError(string body, HttpStatusCode expectedStatus) =>
-        PostControlAsync("/account-access", body, expectedStatus);
+    [Fact]
+    public Task ControlEndpoints_InvalidBodyOrUnknownSubject_ReturnClientError()
+    {
+        (string Path, string Body, HttpStatusCode ExpectedStatus)[] requests =
+        [
+            ("/ai-provider", "{}", HttpStatusCode.BadRequest),
+            ("/ai-provider", """{"outcome":"other"}""", HttpStatusCode.BadRequest),
+            ("/ai-provider", """{"outcome":"articles"}""", HttpStatusCode.BadRequest),
+            ("/ai-provider", """{"outcome":"articles","articles":[]}""", HttpStatusCode.BadRequest),
+            ("/ai-provider", """{"outcome":"articles","articles":"Brot"}""", HttpStatusCode.BadRequest),
+            ("/ai-provider", """{"outcome":"unusable","articles":[{}]}""", HttpStatusCode.BadRequest),
+            ("/ai-provider", """{"outcome":"outage","articles":[{}]}""", HttpStatusCode.BadRequest),
+            ("/credits", """{"amount":1}""", HttpStatusCode.BadRequest),
+            ("/credits", """{"subject":"unknown"}""", HttpStatusCode.BadRequest),
+            ("/credits", """{"subject":"unknown","amount":0}""", HttpStatusCode.BadRequest),
+            ("/credits", """{"subject":"unknown","amount":1}""", HttpStatusCode.NotFound),
+            ("/subscription", "{}", HttpStatusCode.BadRequest),
+            ("/subscription", """{"subject":"unknown"}""", HttpStatusCode.NotFound),
+            ("/account-access", """{"mayWrite":true,"mayShare":true,"mayTakeOverOwnership":true}""", HttpStatusCode.BadRequest),
+            ("/account-access", """{"subject":"unknown","mayWrite":true,"mayShare":true}""", HttpStatusCode.BadRequest),
+            ("/account-access", """{"subject":"unknown","mayWrite":true,"mayShare":true,"mayTakeOverOwnership":true}""", HttpStatusCode.NotFound),
+        ];
+
+        return Assert.AllAsync(requests, async request => await PostControlAsync(request.Path, request.Body, request.ExpectedStatus));
+    }
 
     private async Task PostControlAsync(string path, string? body = null, HttpStatusCode expectedStatus = HttpStatusCode.NoContent)
     {

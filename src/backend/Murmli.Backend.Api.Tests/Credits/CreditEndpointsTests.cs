@@ -21,19 +21,6 @@ public class CreditEndpointsTests(PostgresFixture postgres) : IClassFixture<Post
 
     private readonly string connectionString = postgres.CreateDatabaseConnectionString();
 
-    public static TheoryData<string> InvalidCursors =>
-        [
-            "",
-            "abc",
-            "%2B%2F",
-            CreateCursor(-1),
-            CreateCursor(DateTimeOffset.MaxValue.ToUnixTimeMilliseconds() + 1),
-            CreateCursor(long.MaxValue),
-            CreateCursor(0) + "AAAA",
-            CreateCursor(0)[..^2],
-            $"{CreateCursor(0)}&cursor={CreateCursor(0)}",
-        ];
-
     [Fact]
     public async Task CreditEndpoints_StartingCredits_ReturnBalanceWithLotAndPriceAndTheirBooking()
     {
@@ -345,16 +332,32 @@ public class CreditEndpointsTests(PostgresFixture postgres) : IClassFixture<Post
         Assert.Equal(7, (await GetCreditsAsync(otherDevice)).Balance);
     }
 
-    [Theory]
-    [MemberData(nameof(InvalidCursors))]
-    public async Task GetBookings_InvalidCursor_ReturnsInvalidRequest(string cursor)
+    [Fact]
+    public async Task GetBookings_InvalidCursor_ReturnsInvalidRequest()
     {
         await using var api = await StartApiAsync();
         var device = await SyncTestDevice.SignInAsync(api, firstSync: false);
+        string[] cursors =
+        [
+            "",
+            "abc",
+            "%2B%2F",
+            CreateCursor(-1),
+            CreateCursor(DateTimeOffset.MaxValue.ToUnixTimeMilliseconds() + 1),
+            CreateCursor(long.MaxValue),
+            CreateCursor(0) + "AAAA",
+            CreateCursor(0)[..^2],
+            $"{CreateCursor(0)}&cursor={CreateCursor(0)}",
+        ];
 
-        using var response = await device.SendAuthorizedAsync(HttpMethod.Get, $"{BookingsPath}?cursor={cursor}");
-
-        await SyncTestDevice.AssertProblemAsync(response, HttpStatusCode.BadRequest, TestProblemTypes.InvalidRequest);
+        await Assert.AllAsync(
+            cursors,
+            async cursor =>
+            {
+                using var response = await device.SendAuthorizedAsync(HttpMethod.Get, $"{BookingsPath}?cursor={cursor}");
+                await SyncTestDevice.AssertProblemAsync(response, HttpStatusCode.BadRequest, TestProblemTypes.InvalidRequest);
+            }
+        );
     }
 
     [Fact]
