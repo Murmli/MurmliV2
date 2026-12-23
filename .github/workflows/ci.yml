@@ -72,7 +72,7 @@ jobs:
     uses: ./.github/workflows/vulnerability-scan.yml
 
   deploy-backend:
-    needs: [lint, test, build-app, build-widgetbook, vulnerability-scan]
+    needs: [lint, test, vulnerability-scan]
     if: github.event_name == 'push'
     uses: ./.github/workflows/deploy-backend.yml
     permissions:
