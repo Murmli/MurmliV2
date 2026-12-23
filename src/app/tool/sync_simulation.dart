@@ -45,6 +45,10 @@ Future<bool> _run(List<String> arguments) async {
       : null;
   final logs = [?environmentLog, simulationLog];
   return _withLogs(logs, () async {
+    if (!await stopLeftovers(Directory(_logPath('')), log: logs.first.add)) {
+      _reportFailure('The run was not started.', logs);
+      return false;
+    }
     final run = await SimulationRun.begin(
       RunStateFile(_logPath('$runId.json')),
       log: logs.first.add,

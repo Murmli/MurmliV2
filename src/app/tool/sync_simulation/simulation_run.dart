@@ -189,6 +189,88 @@ class SimulationRun {
   }
 }
 
+/// Ends what the runs in [directory] left whose launcher is gone. False when
+/// something of them remains.
+Future<bool> stopLeftovers(
+  Directory directory, {
+  required void Function(String line) log,
+}) async {
+  var stopped = true;
+  var processCount = 0;
+  var containerCount = 0;
+  for (final file in RunStateFile.all(directory)) {
+    final String source;
+    try {
+      source = utf8.decode(
+        File(file.path).readAsBytesSync(),
+        allowMalformed: true,
+      );
+    } on PathNotFoundException {
+      // Its command ended since the listing.
+      continue;
+    }
+    final state = RunState.parse(source);
+    if (state == null) {
+      file.delete();
+      continue;
+    }
+    final alive = await readProcessIdentities([
+      state.launcher.pid,
+      for (final identity in state.processes.values) identity.pid,
+    ]);
+    if (selectLeftovers(state, alive: alive) == null) {
+      continue;
+    }
+    await _recordMissedProcesses(state, file);
+    final processes = await _aliveProcesses(state);
+    final containers = await _ownContainers(state);
+    stopped &= await stopRecorded(state, file, log: log);
+    processCount += processes.difference(await _aliveProcesses(state)).length;
+    containerCount += containers.difference(await _ownContainers(state)).length;
+  }
+  if (processCount > 0 || containerCount > 0) {
+    stdout.writeln(
+      'Leftovers: ended $processCount processes and $containerCount '
+      'containers of an earlier run',
+    );
+  }
+  return stopped;
+}
+
+/// A killed launcher may not have recorded the process it was starting, or the
+/// test host yet.
+Future<void> _recordMissedProcesses(RunState state, RunStateFile file) async {
+  if (state.starting case final role?) {
+    final child = selectStartedChild(
+      role,
+      launcher: state.launcher,
+      children: await readChildren(state.launcher),
+    );
+    if (child != null) {
+      state
+        ..processes[role] = child
+        ..starting = null;
+      file.write(state);
+    }
+  }
+  if (state.processes[ProcessRole.environment] case final environment?
+      when !state.processes.containsKey(ProcessRole.testHost)) {
+    if (await findTestHost(environment) case final testHost?) {
+      state.processes[ProcessRole.testHost] = testHost;
+      file.write(state);
+    }
+  }
+}
+
+Future<Set<ProcessIdentity>> _aliveProcesses(RunState state) async {
+  final recorded = {...state.processes.values};
+  return recorded.intersection(
+    await readProcessIdentities([
+      for (final identity in recorded) identity.pid,
+    ]),
+  );
+}
+
 /// Ends what [state] records and deletes [file] once nothing of it is left.
 /// [children] are the process objects of a live run.
 Future<bool> stopRecorded(
@@ -228,7 +310,7 @@ class _RecordedStop {
     if (_left.isEmpty) {
       return true;
     }
-    stderr.writeln('Not everything of this run could be confirmed as stopped.');
+    stderr.writeln('Not everything of the run could be confirmed as stopped.');
     _left.forEach(stderr.writeln);
     stderr.writeln('State: ${_file.path}');
     return false;
@@ -285,7 +367,7 @@ class _RecordedStop {
     Future<bool> isTestHostGone() async =>
         testHost == null || !await _isAlive(testHost);
     Future<bool> isClean() async =>
-        await isTestHostGone() && (await _ownContainers()).isEmpty;
+        await isTestHostGone() && (await _ownContainers(_state)).isEmpty;
 
     if (!await _holdsTwice(isClean, _environmentLimit)) {
       if (testHost != null) {
@@ -296,7 +378,7 @@ class _RecordedStop {
         });
       }
       await _quietly(() async {
-        final containers = await _ownContainers();
+        final containers = await _ownContainers(_state);
         if (containers.isNotEmpty) {
           await readOutput('docker', ['rm', '-f', '-v', ...containers]);
         }
@@ -367,16 +449,6 @@ class _RecordedStop {
         (id, session),
   ];
 
-  /// The recorded containers and everything of the recorded session.
-  Future<Set<String>> _ownContainers() async => {
-    if (_state.containerIds.isNotEmpty)
-      ...await _containerIds([
-        for (final id in _state.containerIds) ...['--filter', 'id=$id'],
-      ]),
-    if (_state.sessionId case final session?)
-      ...await _containerIds(['--filter', 'label=$_sessionLabel=$session']),
-  };
-
   Future<void> _confirmEnded() async {
     for (final MapEntry(key: role, value: identity)
         in _state.processes.entries) {
@@ -391,7 +463,7 @@ class _RecordedStop {
     }
     if (_state.processes.containsKey(ProcessRole.environment)) {
       await _attempt('The containers could not be checked.', () async {
-        final containers = await _ownContainers();
+        final containers = await _ownContainers(_state);
         if (containers.isNotEmpty) {
           _left.add('Containers left: ${containers.join(' ')}');
         }
@@ -438,6 +510,16 @@ class _RecordedStop {
     }
   }
 }
+
+/// The recorded containers and everything of the recorded session that exist.
+Future<Set<String>> _ownContainers(RunState state) async => {
+  if (state.containerIds.isNotEmpty)
+    ...await _containerIds([
+      for (final id in state.containerIds) ...['--filter', 'id=$id'],
+    ]),
+  if (state.sessionId case final session?)
+    ...await _containerIds(['--filter', 'label=$_sessionLabel=$session']),
+};
 
 Future<Set<String>> _containerIds([List<String> filter = const []]) async => {
   ..._lines(await readOutput('docker', ['ps', '-aq', ...filter])),
