@@ -285,6 +285,31 @@ public class SyncSimulationEnvironmentTests(PostgresFixture postgres) : IClassFi
     public Task Credits_InvalidBodyOrUnknownSubject_ReturnsClientError(string body, HttpStatusCode expectedStatus) =>
         PostControlAsync("/credits", body, expectedStatus);
 
+    [Fact]
+    public async Task AccountAccess_WritePermissionTakenAway_AppliesToBothInstances()
+    {
+        var phone = await SyncTestDevice.SignInAsync(environment.Apis[0]);
+        var tablet = phone.OtherDevice(environment.Apis[1]);
+
+        await PostControlAsync(
+            "/account-access",
+            $$"""{"subject":"{{phone.AuthUserId}}","mayWrite":false,"mayShare":true,"mayTakeOverOwnership":true}"""
+        );
+
+        foreach (var device in new[] { phone, tablet })
+        {
+            var response = await device.SyncAsync(device.CreateNote(Guid.NewGuid(), environment.Apis[0].TimeProvider.GetUtcNow(), "note"));
+            Assert.Equal("accountMayNotWrite", Assert.Single(response.Results).Reason);
+        }
+    }
+
+    [Theory]
+    [InlineData("""{"mayWrite":true,"mayShare":true,"mayTakeOverOwnership":true}""", HttpStatusCode.BadRequest)]
+    [InlineData("""{"subject":"unknown","mayWrite":true,"mayShare":true}""", HttpStatusCode.BadRequest)]
+    [InlineData("""{"subject":"unknown","mayWrite":true,"mayShare":true,"mayTakeOverOwnership":true}""", HttpStatusCode.NotFound)]
+    public Task AccountAccess_InvalidBodyOrUnknownSubject_ReturnsClientError(string body, HttpStatusCode expectedStatus) =>
+        PostControlAsync("/account-access", body, expectedStatus);
+
     private async Task PostControlAsync(string path, string? body = null, HttpStatusCode expectedStatus = HttpStatusCode.NoContent)
     {
         var cancellationToken = TestContext.Current.CancellationToken;

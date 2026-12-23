@@ -117,6 +117,7 @@ internal sealed class ApiHost : IAsyncDisposable
         Action<IServiceCollection>? configureServices = null,
         RevenueCatHttpMessageHandler? revenueCat = null,
         bool usesRealRevenueCatHandler = false,
+        AccountAccessControl? accountAccess = null,
         bool usesRealAccountAccess = false
     )
     {
@@ -163,7 +164,7 @@ internal sealed class ApiHost : IAsyncDisposable
         builder.Configuration.AddInMemoryCollection(additionalConfiguration);
         builder.AddTelemetry();
         builder.AddApi();
-        var accountAccess = new AccountAccessControl();
+        accountAccess ??= new AccountAccessControl();
         if (!usesRealAccountAccess)
         {
             builder.Services.RemoveAll<ISyncAccountAccessSource>();
