@@ -11,8 +11,11 @@ void main() {
   setUp(() => directory = Directory.systemTemp.createTempSync('run_state'));
   tearDown(() => directory.deleteSync(recursive: true));
 
+  const launcher = (pid: 11, startedAt: '134000000000000001', name: 'dartvm');
+
   RunState fullState() => RunState(
-    launcher: (pid: 11, startedAt: '134000000000000001', name: 'dartvm'),
+    launcher: launcher,
+    starting: ProcessRole.flutter,
     processes: {
       ProcessRole.environment: (
         pid: 12,
@@ -79,6 +82,10 @@ void main() {
         },
     ),
     (
+      'an unknown role that is starting',
+      (Map<String, Object?> json) => json..['starting'] = 'shell',
+    ),
+    (
       'a container id that is an option',
       (Map<String, Object?> json) => json..['containerIds'] = ['--all'],
     ),
@@ -94,4 +101,58 @@ void main() {
       expect(RunState.parse(jsonEncode(change(json))), isNull);
     });
   }
+
+  group('selectLeftovers', () {
+    final recorded = fullState().processes;
+    final environment = recorded[ProcessRole.environment]!;
+    final testHost = recorded[ProcessRole.testHost]!;
+
+    test('a live launcher keeps its run from being selected', () {
+      final leftovers = selectLeftovers(
+        fullState(),
+        alive: {launcher, environment, testHost},
+      );
+
+      expect(leftovers, isNull);
+    });
+
+    test('a dead launcher leaves the processes that still match', () {
+      final leftovers = selectLeftovers(fullState(), alive: {testHost});
+
+      expect(leftovers, {ProcessRole.testHost: testHost});
+    });
+
+    for (final (description, other) in [
+      (
+        'another start time',
+        (
+          pid: environment.pid,
+          startedAt: '134000000000000009',
+          name: environment.name,
+        ),
+      ),
+      (
+        'another name',
+        (pid: environment.pid, startedAt: environment.startedAt, name: 'code'),
+      ),
+    ]) {
+      test('a reused id with $description is not selected', () {
+        final leftovers = selectLeftovers(fullState(), alive: {other});
+
+        expect(leftovers, isEmpty);
+      });
+    }
+
+    test('a launcher id that another process holds by now is dead', () {
+      final leftovers = selectLeftovers(
+        fullState(),
+        alive: {
+          (pid: launcher.pid, startedAt: '134000000000000009', name: 'dartvm'),
+          environment,
+        },
+      );
+
+      expect(leftovers, {ProcessRole.environment: environment});
+    });
+  });
 }

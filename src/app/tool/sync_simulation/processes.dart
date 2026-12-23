@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'run_state.dart';
+
 const _commandLimit = Duration(seconds: 15);
 const _outputLimit = Duration(seconds: 10);
 const _testHostName = 'Murmli.Backend.Api.Tests';
@@ -138,61 +140,64 @@ bool isTestHost(List<String> commandLine) {
   };
 }
 
-/// The test host of the `dotnet test` process [environment], which may have
-/// ended on Windows but not on Linux, where its children get another parent.
-Future<ProcessIdentity?> findTestHost(ProcessIdentity environment) async {
-  // Whoever holds the id by now has children of its own, all started after it.
-  final holder = (await readProcessIdentities([environment.pid])).firstOrNull;
-  final takenOverAt = holder == null || holder == environment
-      ? null
-      : int.parse(holder.startedAt);
-  bool isOfEnvironment(String startedAt) =>
-      int.parse(startedAt) >= int.parse(environment.startedAt) &&
-      (takenOverAt == null || int.parse(startedAt) < takenOverAt);
-
-  if (Platform.isLinux) {
-    for (final MapEntry(key: processId, value: stat)
-        in _readProcTable().entries) {
-      if (stat.parentPid == environment.pid &&
-          isOfEnvironment(stat.startedAt) &&
-          isTestHost(_readCommandLine(processId))) {
-        return (pid: processId, startedAt: stat.startedAt, name: stat.name);
-      }
-    }
-    return null;
-  }
-  if (!Platform.isWindows) {
+/// The running processes that [parent] started. It may have ended on Windows
+/// but not on Linux, where its children get another parent.
+Future<Set<ProcessIdentity>> readChildren(ProcessIdentity parent) async {
+  final Set<ProcessIdentity> children;
+  if (Platform.isWindows) {
+    children = await readProcessIdentities(await _readChildIds(parent.pid));
+  } else if (Platform.isLinux) {
+    children = {
+      for (final MapEntry(key: processId, value: stat)
+          in _readProcTable().entries)
+        if (stat.parentPid == parent.pid)
+          (pid: processId, startedAt: stat.startedAt, name: stat.name),
+    };
+  } else {
     throw _unsupportedSystem();
   }
-  final answer = await _queryPowerShell(
-    "Get-CimInstance Win32_Process -Filter 'ParentProcessId=${environment.pid} "
-    "OR ProcessId=$pid' | ForEach-Object "
-    r"{ '{0}|{1}|{2}|{3}' -f $_.ProcessId, $_.ParentProcessId, "
-    r'$_.CreationDate.ToFileTimeUtc(), $_.Name }',
-  );
-  final processes = [
-    for (final line in const LineSplitter().convert(answer))
-      if (line.split('|') case [
-        final processId,
-        final parentId,
-        final startedAt,
-        final name,
-      ])
-        (
-          processId: int.parse(processId),
-          parentId: int.parse(parentId),
-          startedAt: startedAt,
-          name: name,
-        ),
-  ];
-  if (!processes.any((process) => process.processId == pid)) {
-    throw StateError('The process query did not list its own caller.');
-  }
-  for (final process in processes) {
-    if (process.parentId == environment.pid &&
-        process.name == '$_testHostName.exe' &&
-        isOfEnvironment(process.startedAt)) {
-      return (await readProcessIdentities([process.processId])).firstOrNull;
+  // Whoever holds the id by now has children of its own, all started after it.
+  final holder = (await readProcessIdentities([parent.pid])).firstOrNull;
+  final takenOverAt = holder == null || holder == parent
+      ? null
+      : int.parse(holder.startedAt);
+  return {
+    for (final child in children)
+      if (int.parse(child.startedAt) >= int.parse(parent.startedAt) &&
+          (takenOverAt == null || int.parse(child.startedAt) < takenOverAt))
+        child,
+  };
+}
+
+/// The process a launcher was about to record for [role], or null unless
+/// exactly one of its [children] fits.
+ProcessIdentity? selectStartedChild(
+  ProcessRole role, {
+  required ProcessIdentity launcher,
+  required Set<ProcessIdentity> children,
+}) {
+  final name = switch (role) {
+    ProcessRole.build || ProcessRole.environment => 'dotnet',
+    // `flutter.bat` runs in a command shell.
+    ProcessRole.flutter => 'cmd',
+    ProcessRole.testHost => null,
+  };
+  return children
+      .where(
+        (child) =>
+            child.name == name &&
+            int.parse(child.startedAt) >= int.parse(launcher.startedAt),
+      )
+      .singleOrNull;
+}
+
+/// The test host of the `dotnet test` process [environment].
+Future<ProcessIdentity?> findTestHost(ProcessIdentity environment) async {
+  for (final child in await readChildren(environment)) {
+    if (Platform.isWindows
+        ? child.name == _testHostName
+        : isTestHost(_readCommandLine(child.pid))) {
+      return child;
     }
   }
   return null;
@@ -229,6 +234,26 @@ Future<String> _queryPowerShell(String command) => readOutput(
   'powershell.exe',
   ['-NoProfile', '-NonInteractive', '-Command', '$command; exit 0'],
 );
+
+Future<List<int>> _readChildIds(int parentProcessId) async {
+  final answer = await _queryPowerShell(
+    "Get-CimInstance Win32_Process -Filter 'ParentProcessId=$parentProcessId "
+    "OR ProcessId=$pid' | ForEach-Object "
+    r"{ '{0} {1}' -f $_.ProcessId, $_.ParentProcessId }",
+  );
+  final processes = [
+    for (final line in const LineSplitter().convert(answer))
+      if (line.split(' ') case [final processId, final parentId])
+        (processId: int.parse(processId), parentId: int.parse(parentId)),
+  ];
+  if (!processes.any((process) => process.processId == pid)) {
+    throw StateError('The process query did not list its own caller.');
+  }
+  return [
+    for (final process in processes)
+      if (process.parentId == parentProcessId) process.processId,
+  ];
+}
 
 ProcStat? _readStatOf(int processId) {
   try {

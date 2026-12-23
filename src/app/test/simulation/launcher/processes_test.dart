@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../tool/sync_simulation/processes.dart';
+import '../../../tool/sync_simulation/run_state.dart';
 
 void main() {
   group('readProcStat', () {
@@ -37,6 +38,50 @@ void main() {
     ]) {
       test('"${commandLine.join(' ')}" is no test host', () {
         expect(isTestHost(commandLine), isFalse);
+      });
+    }
+  });
+
+  group('selectStartedChild', () {
+    const launcher = (pid: 11, startedAt: '100', name: 'dartvm');
+    const dotnet = (pid: 12, startedAt: '200', name: 'dotnet');
+    const commandShell = (pid: 13, startedAt: '200', name: 'cmd');
+
+    for (final (role, expected) in [
+      (ProcessRole.build, dotnet),
+      (ProcessRole.environment, dotnet),
+      (ProcessRole.flutter, commandShell),
+    ]) {
+      test('the ${role.name} process is the ${expected.name} child', () {
+        final child = selectStartedChild(
+          role,
+          launcher: launcher,
+          children: {dotnet, commandShell},
+        );
+
+        expect(child, expected);
+      });
+    }
+
+    for (final (description, children) in [
+      (
+        'a child older than the launcher',
+        {(pid: 12, startedAt: '99', name: 'dotnet')},
+      ),
+      (
+        'a child with another name',
+        {(pid: 12, startedAt: '200', name: 'powershell')},
+      ),
+      ('two candidates', {dotnet, (pid: 14, startedAt: '300', name: 'dotnet')}),
+    ]) {
+      test('$description is not selected', () {
+        final child = selectStartedChild(
+          ProcessRole.environment,
+          launcher: launcher,
+          children: children,
+        );
+
+        expect(child, isNull);
       });
     }
   });

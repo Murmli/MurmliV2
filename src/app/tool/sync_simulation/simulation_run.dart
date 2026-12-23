@@ -71,8 +71,9 @@ class SimulationRun {
   }) async {
     if (role == ProcessRole.environment) {
       _state.containersBefore.addAll(await _containerIds());
-      _file.write(_state);
     }
+    _state.starting = role;
+    _file.write(_state);
     final child = await ChildProcess.start(
       executable,
       arguments,
@@ -93,6 +94,7 @@ class SimulationRun {
         throw StateError('The ${role.name} process could not be identified.');
       }
       _state.processes[role] = identity;
+      _state.starting = null;
       _file.write(_state);
     } on Object {
       child.kill();

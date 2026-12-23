@@ -19,6 +19,7 @@ bool isSessionId(String text) => _sessionId.hasMatch(text);
 class RunState {
   RunState({
     required this.launcher,
+    this.starting,
     Map<ProcessRole, ProcessIdentity>? processes,
     List<String>? containersBefore,
     List<String>? containerIds,
@@ -28,6 +29,9 @@ class RunState {
        containerIds = containerIds ?? [];
 
   final ProcessIdentity launcher;
+
+  /// The role whose process is being started and not yet recorded.
+  ProcessRole? starting;
   final Map<ProcessRole, ProcessIdentity> processes;
   final List<String> containersBefore;
   final List<String> containerIds;
@@ -35,6 +39,7 @@ class RunState {
 
   Map<String, Object?> toJson() => {
     'launcher': _identityToJson(launcher),
+    'starting': starting?.name,
     'processes': {
       for (final MapEntry(key: role, value: identity) in processes.entries)
         role.name: _identityToJson(identity),
@@ -54,9 +59,10 @@ class RunState {
       return null;
     }
     if (json
-        case Map<String, Object?>(length: 5) &&
+        case Map<String, Object?>(length: 6) &&
             {
               'launcher': final Object? launcher,
+              'starting': final Object? starting,
               'processes': final Map<String, Object?> processes,
               'containersBefore': final List<Object?> containersBefore,
               'containerIds': final List<Object?> containerIds,
@@ -72,11 +78,13 @@ class RunState {
         }
         identities[role] = identity;
       }
+      final startingRole = ProcessRole.values.asNameMap()[starting];
       final before = _parseContainerIds(containersBefore);
       final ids = _parseContainerIds(containerIds);
       final isSession =
           sessionId == null || sessionId is String && isSessionId(sessionId);
       if (launcherIdentity == null ||
+          starting != null && startingRole == null ||
           before == null ||
           ids == null ||
           !isSession) {
@@ -84,6 +92,7 @@ class RunState {
       }
       return RunState(
         launcher: launcherIdentity,
+        starting: startingRole,
         processes: identities,
         containersBefore: before,
         containerIds: ids,
@@ -93,6 +102,19 @@ class RunState {
     return null;
   }
 }
+
+/// The recorded processes of [state] that are still [alive], or null while its
+/// launcher is, because then the run is not over.
+Map<ProcessRole, ProcessIdentity>? selectLeftovers(
+  RunState state, {
+  required Set<ProcessIdentity> alive,
+}) => alive.contains(state.launcher)
+    ? null
+    : {
+        for (final MapEntry(key: role, value: identity)
+            in state.processes.entries)
+          if (alive.contains(identity)) role: identity,
+      };
 
 Map<String, Object> _identityToJson(ProcessIdentity identity) => {
   'pid': identity.pid,
