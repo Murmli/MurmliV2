@@ -82,6 +82,14 @@ internal static class SharedSubscriptionSteps
         return Assert.Single(members, person => person.Name == member.DisplayName).MemberId;
     }
 
+    public static async Task<Guid> CreateListAsync(ApiHost api, SyncTestDevice owner)
+    {
+        var listId = Guid.NewGuid();
+        var response = await owner.SyncShoppingAsync(owner.CreateList(listId, api.TimeProvider.GetUtcNow(), "list"));
+        Assert.Null(Assert.Single(response.Results).Reason);
+        return listId;
+    }
+
     public static Task RunCleanupAsync(ApiHost api) =>
         api.Services.GetRequiredService<SyncCleanupRunner>().RunAsync(TestContext.Current.CancellationToken);
 

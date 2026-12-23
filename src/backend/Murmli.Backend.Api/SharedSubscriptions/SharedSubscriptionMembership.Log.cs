@@ -13,11 +13,21 @@ internal sealed partial class SharedSubscriptionMembership
             + LogProperties.OperationKind
             + "} on the invitation {"
             + LogProperties.InvitationId
-            + "} or the join {"
+            + "}, the join {"
             + LogProperties.JoinId
+            + "} or the member {"
+            + LogProperties.MemberId
             + "} of a shared subscription ended with the reason {"
             + LogProperties.Reason
             + "}"
     )]
-    private partial void LogOperationCompleted(string operationKind, Guid? invitationId, Guid? joinId, string? reason);
+    private partial void LogOperationCompleted(string operationKind, Guid? invitationId, Guid? joinId, Guid? memberId, string? reason);
+
+    [LoggerMessage(
+        EventId = LogEvents.SharedSubscriptionDissolved,
+        EventName = nameof(LogEvents.SharedSubscriptionDissolved),
+        Level = LogLevel.Information,
+        Message = "Dissolved the shared subscription {" + LogProperties.SharedSubscriptionId + "} for the reason {" + LogProperties.Reason + "}"
+    )]
+    private partial void LogDissolved(Guid sharedSubscriptionId, SharedSubscriptionDissolutionReason reason);
 }

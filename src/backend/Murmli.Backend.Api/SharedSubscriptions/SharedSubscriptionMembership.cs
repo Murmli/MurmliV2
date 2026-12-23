@@ -28,6 +28,10 @@ internal sealed partial class SharedSubscriptionMembership(
 
     private const string DeclineJoinKind = "declineSharedSubscriptionJoin";
 
+    private const string RemoveMemberKind = "removeSharedSubscriptionMember";
+
+    private const string LeaveKind = "leaveSharedSubscription";
+
     public async Task<string?> RequestJoinAsync(
         Guid accountId,
         Guid operationId,
@@ -38,7 +42,7 @@ internal sealed partial class SharedSubscriptionMembership(
         // Before the invitation lookup, so a repetition gets its first outcome even after the invitation is gone
         if (await operationRunner.FindResultAsync(accountId, operationId, RequestJoinKind, cancellationToken) is { } stored)
         {
-            return Complete(RequestJoinKind, invitationId: null, joinId: null, stored);
+            return Complete(RequestJoinKind, invitationId: null, joinId: null, memberId: null, stored);
         }
 
         if (await invitations.FindAsync(secretHash, cancellationToken) is not { } invitation)
@@ -47,6 +51,7 @@ internal sealed partial class SharedSubscriptionMembership(
                 RequestJoinKind,
                 invitationId: null,
                 joinId: null,
+                memberId: null,
                 new SyncOperationResult(SyncMembershipRejection.InvitationNotFound, IsRepetition: false)
             );
         }
@@ -56,6 +61,7 @@ internal sealed partial class SharedSubscriptionMembership(
             new SyncOperation(accountId, operationId, RequestJoinKind, invitation.Id, invitation.Id, timeProvider.GetUtcNow()),
             invitation.Id,
             joinId: null,
+            memberId: null,
             async attemptCancellationToken =>
             {
                 if (!await context.LockActiveAccountAsync(accountId, attemptCancellationToken))
@@ -109,6 +115,7 @@ internal sealed partial class SharedSubscriptionMembership(
             new SyncOperation(accountId, operationId, WithdrawJoinKind, joinId, joinId, timeProvider.GetUtcNow()),
             invitationId: null,
             joinId,
+            memberId: null,
             async attemptCancellationToken =>
                 await TryEndJoinAsync(
                     context.Set<SharedSubscriptionJoin>().Where(join => join.Id == joinId && join.AccountId == accountId),
@@ -130,6 +137,7 @@ internal sealed partial class SharedSubscriptionMembership(
             new SyncOperation(payerAccountId, operationId, ApproveJoinKind, joinId, joinId, timeProvider.GetUtcNow()),
             invitationId: null,
             joinId,
+            memberId: null,
             async attemptCancellationToken =>
             {
                 // The account of a join never changes, so it can be read before the locks. Locking it also holds back an approval by another payer
@@ -186,6 +194,7 @@ internal sealed partial class SharedSubscriptionMembership(
             new SyncOperation(payerAccountId, operationId, DeclineJoinKind, joinId, joinId, timeProvider.GetUtcNow()),
             invitationId: null,
             joinId,
+            memberId: null,
             async attemptCancellationToken =>
             {
                 if (!await reader.IsPayerAsync(payerAccountId, attemptCancellationToken))
@@ -204,6 +213,60 @@ internal sealed partial class SharedSubscriptionMembership(
             },
             cancellationToken
         );
+
+    public Task<string?> RemoveMemberAsync(
+        Guid payerAccountId,
+        Guid operationId,
+        Guid memberId,
+        CancellationToken cancellationToken = default
+    ) =>
+        RunAsync(
+            new SyncOperation(payerAccountId, operationId, RemoveMemberKind, memberId, memberId, timeProvider.GetUtcNow()),
+            invitationId: null,
+            joinId: null,
+            memberId,
+            async attemptCancellationToken =>
+            {
+                await context.LockSharedSubscriptionOfPayerAsync(payerAccountId, attemptCancellationToken);
+                if (!await reader.IsPayerAsync(payerAccountId, attemptCancellationToken))
+                {
+                    return SharedSubscriptionRejection.NotPayer;
+                }
+
+                return await TryEndMembershipAsync(MembersOf(payerAccountId).Where(member => member.Id == memberId), attemptCancellationToken)
+                    ? null
+                    : SyncMembershipRejection.MemberNotFound;
+            },
+            cancellationToken
+        );
+
+    public async Task<string?> LeaveAsync(Guid accountId, Guid operationId, CancellationToken cancellationToken = default)
+    {
+        Guid? dissolvedId = null;
+        var rejection = await RunAsync(
+            new SyncOperation(accountId, operationId, LeaveKind, accountId, accountId, timeProvider.GetUtcNow()),
+            invitationId: null,
+            joinId: null,
+            memberId: null,
+            async attemptCancellationToken =>
+            {
+                (var hasEnded, dissolvedId) = await EndRoleAsync(accountId, attemptCancellationToken);
+                return hasEnded ? null : SharedSubscriptionRejection.NotShared;
+            },
+            cancellationToken
+        );
+        LogDissolution(dissolvedId, SharedSubscriptionDissolutionReason.PayerLeft);
+        return rejection;
+    }
+
+    // Without the payer
+    private IQueryable<SharedSubscriptionMember> MembersOf(Guid payerAccountId) =>
+        context
+            .Set<SharedSubscriptionMember>()
+            .Where(member =>
+                member.AccountId != payerAccountId
+                && context.Set<SharedSubscription>().Any(shared => shared.Id == member.SharedSubscriptionId && shared.PayerAccountId == payerAccountId)
+            );
 
     private IQueryable<SharedSubscriptionJoin> JoinsOf(Guid payerAccountId) =>
         context
@@ -235,21 +298,82 @@ internal sealed partial class SharedSubscriptionMembership(
             > 0;
     }
 
+    private async Task<bool> TryEndMembershipAsync(IQueryable<SharedSubscriptionMember> members, CancellationToken cancellationToken)
+    {
+        if (await members.AsNoTracking().SingleOrDefaultAsync(cancellationToken) is not { } member)
+        {
+            return false;
+        }
+
+        await context.Set<SharedSubscriptionMember>().Where(ended => ended.Id == member.Id).ExecuteDeleteAsync(cancellationToken);
+        await creditLedger.MarkAccessChangedAsync([member.AccountId], cancellationToken);
+        return true;
+    }
+
+    private async Task<(bool HasEnded, Guid? DissolvedId)> EndRoleAsync(Guid accountId, CancellationToken cancellationToken)
+    {
+        if (
+            await reader.FindOfAccountAsync(accountId, cancellationToken) is not { } found
+            || await context.LockSharedSubscriptionAsync(found.Id, cancellationToken) is not { } shared
+        )
+        {
+            return (false, null);
+        }
+
+        if (shared.PayerAccountId == accountId)
+        {
+            await DissolveAsync(shared, cancellationToken);
+            return (true, shared.Id);
+        }
+
+        return (
+            await TryEndMembershipAsync(
+                context
+                    .Set<SharedSubscriptionMember>()
+                    .Where(member => member.SharedSubscriptionId == shared.Id && member.AccountId == accountId),
+                cancellationToken
+            ),
+            null
+        );
+    }
+
+    private async Task DissolveAsync(SharedSubscription shared, CancellationToken cancellationToken)
+    {
+        var memberAccountIds = await MembersOf(shared.PayerAccountId).Select(member => member.AccountId).ToArrayAsync(cancellationToken);
+        await TryEndJoinAsync(
+            context.Set<SharedSubscriptionJoin>().Where(join => join.SharedSubscriptionId == shared.Id),
+            SharedSubscriptionJoinState.Expired,
+            cancellationToken
+        );
+        // Takes the members and invitations with it
+        await context.Set<SharedSubscription>().Where(dissolved => dissolved.Id == shared.Id).ExecuteDeleteAsync(cancellationToken);
+        await creditLedger.MarkAccessChangedAsync(memberAccountIds, cancellationToken);
+    }
+
     private async Task<string?> RunAsync(
         SyncOperation operation,
         Guid? invitationId,
         Guid? joinId,
+        Guid? memberId,
         Func<CancellationToken, Task<string?>> applyAsync,
         CancellationToken cancellationToken
-    ) => Complete(operation.Kind, invitationId, joinId, await operationRunner.RunAsync(operation, applyAsync, cancellationToken));
+    ) => Complete(operation.Kind, invitationId, joinId, memberId, await operationRunner.RunAsync(operation, applyAsync, cancellationToken));
 
-    private string? Complete(string kind, Guid? invitationId, Guid? joinId, SyncOperationResult result)
+    private string? Complete(string kind, Guid? invitationId, Guid? joinId, Guid? memberId, SyncOperationResult result)
     {
         if (!result.IsRepetition)
         {
-            LogOperationCompleted(kind, invitationId, joinId, result.Rejection);
+            LogOperationCompleted(kind, invitationId, joinId, memberId, result.Rejection);
         }
 
         return result.Rejection;
+    }
+
+    private void LogDissolution(Guid? dissolvedId, SharedSubscriptionDissolutionReason reason)
+    {
+        if (dissolvedId is { } sharedSubscriptionId)
+        {
+            LogDissolved(sharedSubscriptionId, reason);
+        }
     }
 }

@@ -569,6 +569,26 @@ public class SharedSubscriptionJoinTests(PostgresFixture postgres) : IClassFixtu
     }
 
     [Fact]
+    public async Task Join_ThePayerLeaves_IsNamedAsExpiredUntilTheRetentionEnds()
+    {
+        await using var api = await StartAsync(connectionString);
+        var (payer, person, secret) = await InviteAsync(api);
+        var join = await person.RequestJoinValidAsync(secret);
+
+        await payer.LeaveSubscriptionAsync().SucceedAsync();
+
+        api.TimeProvider.Advance(EndedJoinRetention);
+        await RunCleanupAsync(api);
+        Assert.Equal(
+            new SharedSubscriptionOwnJoinResponse(join.JoinId, null, "expired"),
+            Assert.Single((await person.ReadSharedSubscriptionAsync()).Joins)
+        );
+        api.TimeProvider.Advance(TimeSpan.FromMilliseconds(1));
+        await RunCleanupAsync(api);
+        Assert.Empty((await person.ReadSharedSubscriptionAsync()).Joins);
+    }
+
+    [Fact]
     public async Task DeleteAccount_OfTheWaitingPerson_LeavesNoTrace()
     {
         await using var api = await StartAsync(connectionString);

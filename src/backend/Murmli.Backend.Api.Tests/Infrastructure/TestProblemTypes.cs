@@ -30,6 +30,8 @@ internal static class TestProblemTypes
 
     public const string MembershipLimitReached = "tag:murmli.de,2026:membership-limit-reached";
 
+    public const string NotInSharedSubscription = "tag:murmli.de,2026:not-in-shared-subscription";
+
     public const string NotScopeOwner = "tag:murmli.de,2026:not-scope-owner";
 
     public const string NotSharedSubscriptionPayer = "tag:murmli.de,2026:not-shared-subscription-payer";

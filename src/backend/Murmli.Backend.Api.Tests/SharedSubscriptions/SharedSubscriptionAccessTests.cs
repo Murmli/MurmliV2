@@ -35,6 +35,26 @@ public class SharedSubscriptionAccessTests(PostgresFixture postgres) : IClassFix
         Assert.Null(nudge.OriginDeviceId);
     }
 
+    [Theory]
+    [InlineData("remove")]
+    [InlineData("leave")]
+    public async Task Membership_Ended_RewritesTheStatusOfTheFormerMemberOnceAndNudgesItsDevices(string operation)
+    {
+        await using var api = await StartWithAccountStatusAsync(connectionString);
+        var payer = await SignInPayerAsync(api);
+        var member = await SignInWithoutCreditsAsync(api);
+        var memberId = await AddMemberAsync(payer, member);
+        await HandleChangesAsync(api);
+        await using var recorder = await LiveNotificationRecorder.StartAsync(connectionString);
+
+        await (operation == "remove" ? payer.RemoveSubscriptionMemberAsync(memberId) : member.LeaveSubscriptionAsync()).SucceedAsync();
+        await HandleChangesAsync(api);
+
+        Assert.Equal(("none", false), await ReadStoredReasonAsync(api, member.AccountId));
+        var nudge = Assert.Single(await recorder.ReadCommittedAsync(_ => true));
+        Assert.Equal(member.AccountId, Assert.Single(nudge.AccountIds));
+    }
+
     [Fact]
     public async Task Member_RefundLockOfItsOwnAccount_IsShownInItsStatusAndKeepsTheMembership()
     {
@@ -48,6 +68,8 @@ public class SharedSubscriptionAccessTests(PostgresFixture postgres) : IClassFix
 
         Assert.Equal(("none", true), await ReadStoredReasonAsync(api, member.AccountId));
         Assert.Equal("member", (await member.ReadSharedSubscriptionAsync()).Role);
+        await member.LeaveSubscriptionAsync().SucceedAsync();
+        Assert.True(await RevenueCatSteps.IsLockedAsync(api, member.AccountId));
     }
 
     [Fact]

@@ -329,6 +329,31 @@ public static class WebApplicationExtensions
             )
             .AddEndpointFilter<DatabaseDisturbanceFilter>();
         version1
+            .MapDelete("/shared-subscription/members/{memberId}", SharedSubscriptionEndpoints.RemoveMemberAsync)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .WithDescription(
+                "Removes a member from the shared subscription of the account. The operation ID, the rules for retries, the limits and the problem types are described in docs/api.md."
+            )
+            .AddEndpointFilter<DatabaseDisturbanceFilter>();
+        version1
+            .MapPost("/shared-subscription/leave", SharedSubscriptionEndpoints.LeaveAsync)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .WithDescription(
+                "Leaves the shared subscription of the account, which dissolves it if the account is its payer. The operation ID, the rules for retries, the limits and the problem types are described in docs/api.md."
+            )
+            .AddEndpointFilter<DatabaseDisturbanceFilter>();
+        version1
             .MapGet("/credits", CreditEndpoints.GetCreditsAsync)
             .Produces<CreditsResponse>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status410Gone)

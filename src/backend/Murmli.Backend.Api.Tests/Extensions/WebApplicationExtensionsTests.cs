@@ -168,7 +168,11 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
         AssertDescribedOperation(approveJoin, ["204", "400", "403", "404", "409", "410", "429", "503"]);
         var declineJoin = paths.GetProperty("/v1/shared-subscription/joins/{joinId}/decline").GetProperty("post");
         AssertDescribedOperation(declineJoin, ["204", "400", "403", "404", "410", "429", "503"]);
-        foreach (var operation in new[] { requestJoin, withdrawJoin, approveJoin, declineJoin })
+        var removeMember = paths.GetProperty("/v1/shared-subscription/members/{memberId}").GetProperty("delete");
+        AssertDescribedOperation(removeMember, ["204", "400", "403", "404", "410", "429", "503"]);
+        var leave = paths.GetProperty("/v1/shared-subscription/leave").GetProperty("post");
+        AssertDescribedOperation(leave, ["204", "400", "409", "410", "429", "503"]);
+        foreach (var operation in new[] { requestJoin, withdrawJoin, approveJoin, declineJoin, removeMember, leave })
         {
             Assert.Contains(
                 operation.GetProperty("parameters").EnumerateArray(),

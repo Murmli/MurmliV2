@@ -25,6 +25,7 @@ public class SharedSubscriptionTelemetryTests(PostgresFixture postgres) : IClass
         Guid declinedJoinId;
         Guid expiredJoinId;
         Guid approvedJoinId;
+        Guid memberId;
         await using (
             var api = await ApiHost.StartAsync(
                 postgres.CreateDatabaseConnectionString(),
@@ -68,9 +69,19 @@ public class SharedSubscriptionTelemetryTests(PostgresFixture postgres) : IClass
                 () => payer.GetSharedSubscriptionOverviewAsync(),
                 () => person.SendAuthorizedAsync(HttpMethod.Get, SharedSubscriptionRequests.Path)
             );
+            memberId = Assert.Single((await payer.ReadSharedSubscriptionOverviewAsync()).Members).MemberId;
+            var removalId = Guid.NewGuid();
+            await AssertNoAnswerShowsAnAccountIdAsync(
+                [payer.AccountId, person.AccountId],
+                () => payer.RemoveSubscriptionMemberAsync(memberId, removalId),
+                () => payer.RemoveSubscriptionMemberAsync(memberId, removalId),
+                () => payer.RemoveSubscriptionMemberAsync(memberId),
+                () => person.LeaveSubscriptionAsync()
+            );
             api.TimeProvider.Advance(TimeSpan.FromDays(2));
             await RunCleanupAsync(api);
             await RunCleanupAsync(api);
+            await payer.LeaveSubscriptionAsync().SucceedAsync();
         }
 
         var created = Assert.Single(logRecords, logRecord => logRecord.EventId.Name == "SharedSubscriptionInvitationCreated");
@@ -78,17 +89,21 @@ public class SharedSubscriptionTelemetryTests(PostgresFixture postgres) : IClass
         Assert.Equal(payer.AccountId, TestTelemetry.FindUserId(created));
         Assert.Equal(
             [
-                ("requestSharedSubscriptionJoin", invitationId, null, null),
-                ("withdrawSharedSubscriptionJoin", null, withdrawnJoinId, null),
-                ("requestSharedSubscriptionJoin", invitationId, null, null),
-                ("requestSharedSubscriptionJoin", invitationId, null, null),
-                ("requestSharedSubscriptionJoin", invitationId, null, null),
-                ("requestSharedSubscriptionJoin", null, null, "operationConflict"),
-                ("withdrawSharedSubscriptionJoin", null, withdrawnJoinId, "sharedSubscriptionJoinNotOpen"),
-                ("requestSharedSubscriptionJoin", null, null, "invitationNotFound"),
-                ("declineSharedSubscriptionJoin", null, declinedJoinId, null),
-                ("approveSharedSubscriptionJoin", null, approvedJoinId, null),
-                ("approveSharedSubscriptionJoin", null, approvedJoinId, "sharedSubscriptionJoinNotOpen"),
+                ("requestSharedSubscriptionJoin", invitationId, null, null, null),
+                ("withdrawSharedSubscriptionJoin", null, withdrawnJoinId, null, null),
+                ("requestSharedSubscriptionJoin", invitationId, null, null, null),
+                ("requestSharedSubscriptionJoin", invitationId, null, null, null),
+                ("requestSharedSubscriptionJoin", invitationId, null, null, null),
+                ("requestSharedSubscriptionJoin", null, null, null, "operationConflict"),
+                ("withdrawSharedSubscriptionJoin", null, withdrawnJoinId, null, "sharedSubscriptionJoinNotOpen"),
+                ("requestSharedSubscriptionJoin", null, null, null, "invitationNotFound"),
+                ("declineSharedSubscriptionJoin", null, declinedJoinId, null, null),
+                ("approveSharedSubscriptionJoin", null, approvedJoinId, null, null),
+                ("approveSharedSubscriptionJoin", null, approvedJoinId, null, "sharedSubscriptionJoinNotOpen"),
+                ("removeSharedSubscriptionMember", null, null, memberId, null),
+                ("removeSharedSubscriptionMember", null, null, memberId, "memberNotFound"),
+                ("leaveSharedSubscription", null, null, null, "notInSharedSubscription"),
+                ("leaveSharedSubscription", null, null, null, null),
             ],
             logRecords
                 .Where(logRecord => logRecord.EventId.Name == "SharedSubscriptionOperationCompleted")
@@ -98,12 +113,16 @@ public class SharedSubscriptionTelemetryTests(PostgresFixture postgres) : IClass
                         (string?)attributes["OperationKind"],
                         (Guid?)attributes["InvitationId"],
                         (Guid?)attributes["JoinId"],
+                        (Guid?)attributes["MemberId"],
                         (string?)attributes["Reason"]
                     )
                 )
         );
         var expired = Assert.Single(logRecords, logRecord => logRecord.EventId.Name == "SharedSubscriptionJoinExpired");
         Assert.Equal(expiredJoinId, expired.Attributes!.ToDictionary()["JoinId"]);
+        var dissolved = Assert.Single(logRecords, logRecord => logRecord.EventId.Name == "SharedSubscriptionDissolved");
+        Assert.Equal(created.Attributes!.ToDictionary()["SharedSubscriptionId"], dissolved.Attributes!.ToDictionary()["SharedSubscriptionId"]);
+        Assert.Contains("Reason=PayerLeft", TestTelemetry.Describe(dissolved));
         var hash = SHA256.HashData(Base64Url.DecodeFromChars(secret));
         Assert.All(
             activities

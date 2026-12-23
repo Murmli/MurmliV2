@@ -1,4 +1,5 @@
 using System.Net;
+using Microsoft.EntityFrameworkCore;
 using Murmli.Backend.Api.Tests.Infrastructure;
 using Murmli.Backend.Data.Billing;
 using static Murmli.Backend.Api.Tests.Infrastructure.SharedSubscriptionSteps;
@@ -107,6 +108,55 @@ public class SharedSubscriptionRaceTests(PostgresFixture postgres) : IClassFixtu
         Assert.Equal(1, await CountAsync<SharedSubscriptionMember>(api));
     }
 
+    [Fact]
+    public async Task Approval_WhileThePayerLeaves_LeavesNoMemberAndRewritesItsStatus()
+    {
+        await using var api = await StartAsync(connectionString);
+        var payer = await SignInPayerAsync(api);
+        var person = await SyncTestDevice.SignInAsync(api);
+        var join = await person.RequestJoinValidAsync((await payer.InviteToSubscriptionValidAsync()).GetSecret());
+
+        Task approval;
+        Task leaving;
+        await using (await Administration.LockSharedSubscriptionMembersTableAsync())
+        {
+            approval = payer.ApproveJoinAsync(join.JoinId).SucceedAsync();
+            await Administration.WaitForLockWaitersAsync(1);
+            leaving = payer.LeaveSubscriptionAsync().SucceedAsync();
+            await Administration.WaitForLockWaitersAsync(2);
+        }
+
+        await approval;
+        await leaving;
+
+        Assert.Equal((0, 0), (await CountAsync<SharedSubscription>(api), await CountAsync<SharedSubscriptionMember>(api)));
+        Assert.Equal("none", (await person.ReadSharedSubscriptionAsync()).Role);
+        Assert.Contains(await ReadMarkedAccountIdsAsync(api), accountId => accountId == person.AccountId);
+    }
+
+    [Fact]
+    public async Task RemoveMember_WhileTheMemberLeaves_OnlyOneEndsTheMembership()
+    {
+        await using var api = await StartAsync(connectionString);
+        var payer = await SignInPayerAsync(api);
+        var member = await SyncTestDevice.SignInAsync(api);
+        var memberId = await AddMemberAsync(payer, member);
+
+        Task<HttpResponseMessage> removal;
+        Task<HttpResponseMessage> leaving;
+        await using (await Administration.LockCreditBalanceAsync(member.AccountId))
+        {
+            removal = payer.RemoveSubscriptionMemberAsync(memberId);
+            await Administration.WaitForLockWaitersAsync(1);
+            leaving = member.LeaveSubscriptionAsync();
+            await Administration.WaitForLockWaitersAsync(2);
+        }
+
+        await removal.SucceedAsync();
+        await leaving.FailAsync(HttpStatusCode.Conflict, TestProblemTypes.NotInSharedSubscription);
+        Assert.Equal("none", (await member.ReadSharedSubscriptionAsync()).Role);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -128,6 +178,15 @@ public class SharedSubscriptionRaceTests(PostgresFixture postgres) : IClassFixtu
         await approval.FailAsync(HttpStatusCode.NotFound, TestProblemTypes.SharedSubscriptionJoinNotOpen);
         Assert.Equal(1, await CountAsync<SharedSubscriptionMember>(api));
     }
+
+    private static Task<List<Guid>> ReadMarkedAccountIdsAsync(ApiHost api) =>
+        api.QueryDatabaseAsync(context =>
+            context
+                .Set<CreditBalance>()
+                .Where(balance => balance.AccessChangeId != null)
+                .Select(balance => balance.AccountId)
+                .ToListAsync(TestContext.Current.CancellationToken)
+        );
 
     private static async Task<HttpStatusCode[]> ReadStatusCodesAsync(IEnumerable<Task<HttpResponseMessage>> requests)
     {
