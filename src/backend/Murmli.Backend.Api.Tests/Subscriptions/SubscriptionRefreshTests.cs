@@ -79,12 +79,7 @@ public class SubscriptionRefreshTests(PostgresFixture postgres) : IClassFixture<
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ReportPurchaseAsync(api, AuthUserId));
 
-        for (var attempt = 0; attempt < 200 && !await IsActiveAsync(api, accountId); attempt++)
-        {
-            await Task.Delay(20, TestContext.Current.CancellationToken);
-        }
-
-        Assert.True(await IsActiveAsync(api, accountId));
+        await api.WaitUntilAsync(() => IsActiveAsync(api, accountId), TimeSpan.Zero);
     }
 
     [Fact]

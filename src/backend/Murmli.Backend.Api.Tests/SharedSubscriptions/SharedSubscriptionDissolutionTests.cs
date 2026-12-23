@@ -236,7 +236,7 @@ public class SharedSubscriptionDissolutionTests(PostgresFixture postgres) : ICla
         await Administration.FailWritesAsync("accounts.statuses", "UPDATE", $"NEW.id = '{failing.PersonalScopeId}'", "22000");
 
         await payer.LeaveSubscriptionAsync().SucceedAsync();
-        await WaitUntilAsync(api, async () => await CountOpenChangesAsync(api) == 1);
+        await api.WaitUntilAsync(async () => await CountOpenChangesAsync(api) == 1);
 
         Assert.Equal(("none", false), await ReadStoredReasonAsync(api, other.AccountId));
         Assert.Equal(("subscription", false), await ReadStoredReasonAsync(api, failing.AccountId));
@@ -259,10 +259,7 @@ public class SharedSubscriptionDissolutionTests(PostgresFixture postgres) : ICla
         await Administration.FailWritesAsync("billing.shared_subscriptions", "DELETE", "true", "22000");
 
         await EndSubscriptionAsync(api, payer);
-        await WaitUntilAsync(
-            api,
-            () => Task.FromResult(logRecords.ToArray().Any(logRecord => logRecord.EventId.Name == "AccountStatusInterrupted"))
-        );
+        await api.WaitUntilAsync(() => Task.FromResult(logRecords.ToArray().Any(logRecord => logRecord.EventId.Name == "AccountStatusInterrupted")));
 
         Assert.Equal("member", (await member.ReadSharedSubscriptionAsync()).Role);
         await Administration.StopFailingWritesAsync();

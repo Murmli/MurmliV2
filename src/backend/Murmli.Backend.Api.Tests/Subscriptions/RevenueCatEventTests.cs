@@ -355,13 +355,7 @@ public class RevenueCatEventTests(PostgresFixture postgres) : IClassFixture<Post
         api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
         await SendEventAsync(api, CreateEvent("event1", "INITIAL_PURCHASE", ("app_user_id", $"{accountId}")));
 
-        for (var attempt = 0; attempt < 200 && !await IsActiveAsync(api, accountId); attempt++)
-        {
-            api.TimeProvider.Advance(TimeSpan.FromSeconds(5));
-            await Task.Delay(20, TestContext.Current.CancellationToken);
-        }
-
-        Assert.True(await IsActiveAsync(api, accountId));
+        await api.WaitUntilAsync(() => IsActiveAsync(api, accountId), TimeSpan.FromSeconds(5));
     }
 
     // Its end is beyond the range of a date

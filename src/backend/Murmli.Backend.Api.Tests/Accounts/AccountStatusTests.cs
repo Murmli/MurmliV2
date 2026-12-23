@@ -186,7 +186,7 @@ public class AccountStatusTests(PostgresFixture postgres) : IClassFixture<Postgr
         await CreditSteps.DebitAsync(api, failing.AccountId, "debit", StartingCredits);
         await CreditSteps.DebitAsync(api, other.AccountId, "debit", StartingCredits);
 
-        await WaitUntilAsync(api, async () => (await ReadStoredReasonAsync(api, other.AccountId)).Reason == "none");
+        await api.WaitUntilAsync(async () => (await ReadStoredReasonAsync(api, other.AccountId)).Reason == "none");
 
         Assert.Equal(("credits", 1), ((await ReadStoredReasonAsync(api, failing.AccountId)).Reason, await CountOpenChangesAsync(api)));
         await administration.StopFailingWritesAsync();
@@ -209,7 +209,7 @@ public class AccountStatusTests(PostgresFixture postgres) : IClassFixture<Postgr
             background: true,
             timeProvider: new FakeTimeProvider(api.TimeProvider.GetUtcNow() - TimeSpan.FromMilliseconds(500))
         );
-        await WaitUntilAsync(behind, async () => await CountOpenChangesAsync(api) == 0, TimeSpan.Zero);
+        await behind.WaitUntilAsync(async () => await CountOpenChangesAsync(api) == 0, TimeSpan.Zero);
 
         Assert.Equal("none", (await ReadStoredReasonAsync(api, device.AccountId)).Reason);
     }

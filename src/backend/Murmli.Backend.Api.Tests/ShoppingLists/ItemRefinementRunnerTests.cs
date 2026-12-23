@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Net;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
@@ -1483,7 +1482,10 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
         await administration.FailWritesOfItemAsync("Bananen", DiskFull);
         var (_, listId, _) = await ItemRefinementSteps.CreateRawItemAsync(api);
         await AdvanceUntilClaimedAsync(api);
-        await WaitUntilAsync(() => Task.FromResult(logRecords.ToArray().Any(logRecord => logRecord.EventId.Name == "ItemRefinementInterrupted")));
+        await api.WaitUntilAsync(
+            () => Task.FromResult(logRecords.ToArray().Any(logRecord => logRecord.EventId.Name == "ItemRefinementInterrupted")),
+            TimeSpan.Zero
+        );
 
         await administration.StopFailingWritesAsync();
 
@@ -1577,26 +1579,7 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
 
     // The service registers its next timer only after the previous run, so the clock moves on until the condition holds
     private static Task AdvanceUntilAsync(ApiHost api, Func<Task<bool>> condition) =>
-        WaitUntilAsync(async () =>
-        {
-            if (await condition())
-            {
-                return true;
-            }
-
-            api.TimeProvider.Advance(TimeSpan.FromSeconds(5));
-            return false;
-        });
-
-    private static async Task WaitUntilAsync(Func<Task<bool>> condition)
-    {
-        var start = Stopwatch.GetTimestamp();
-        while (!await condition())
-        {
-            Assert.True(Stopwatch.GetElapsedTime(start) < TimeSpan.FromSeconds(20), "The refinement service did not get there within 20 seconds.");
-            await Task.Delay(TimeSpan.FromMilliseconds(20), TestContext.Current.CancellationToken);
-        }
-    }
+        api.WaitUntilAsync(condition, TimeSpan.FromSeconds(5));
 
     private sealed record SyncedItem(string Name, decimal? Quantity, string? Unit, string Category, string Language, bool AiPending);
 }

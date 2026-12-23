@@ -64,6 +64,10 @@ internal sealed class ApiHost : IAsyncDisposable
 
     private static readonly TimeSpan MetricPollInterval = TimeSpan.FromMilliseconds(50);
 
+    private static readonly TimeSpan ConditionTimeout = TimeSpan.FromSeconds(20);
+
+    private static readonly TimeSpan ConditionClockStep = TimeSpan.FromSeconds(2);
+
     private readonly WebApplication application;
 
     private ApiHost(
@@ -362,6 +366,18 @@ internal sealed class ApiHost : IAsyncDisposable
 
             Assert.True(Stopwatch.GetElapsedTime(start) < MetricTimeout, $"The expected metrics did not arrive within {MetricTimeout.TotalSeconds} seconds.");
             await Task.Delay(MetricPollInterval, TestContext.Current.CancellationToken);
+        }
+    }
+
+    // Moves the clock on in steps, by default in those of AccountStatusService
+    public async Task WaitUntilAsync(Func<Task<bool>> condition, TimeSpan? step = null)
+    {
+        var start = Stopwatch.GetTimestamp();
+        while (!await condition())
+        {
+            Assert.True(Stopwatch.GetElapsedTime(start) < ConditionTimeout, $"The condition did not hold within {ConditionTimeout.TotalSeconds} seconds.");
+            TimeProvider.Advance(step ?? ConditionClockStep);
+            await Task.Delay(TimeSpan.FromMilliseconds(20), TestContext.Current.CancellationToken);
         }
     }
 
