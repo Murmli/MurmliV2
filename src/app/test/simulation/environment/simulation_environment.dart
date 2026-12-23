@@ -22,6 +22,16 @@ class SimulationEnvironment {
   final Uri controlUrl;
   late final _control = Dio(BaseOptions(baseUrl: controlUrl.toString()));
 
+  /// The clock of the server stands still, unless the control app moves it.
+  Future<DateTime> readServerTime() async {
+    final response = await _control.get<Object?>('/environment');
+    return switch (response.data) {
+      {'serverTime': final int milliseconds} =>
+        DateTime.fromMillisecondsSinceEpoch(milliseconds, isUtc: true),
+      _ => throw const FormatException('The response carries no server time.'),
+    };
+  }
+
   Future<String> issueToken(String subject) async {
     final response = await _control.post<Object?>(
       '/tokens',

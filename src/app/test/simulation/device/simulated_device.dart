@@ -2,6 +2,9 @@ import 'package:app/app/core/authentication/signed_in_account_provider.dart';
 import 'package:app/app/core/database/app_database.dart';
 import 'package:app/app/core/sync/sync_core.dart';
 import 'package:app/app/core/sync/sync_round_outcome.dart';
+import 'package:app/app/features/shopping_list/models/writing/shopping_write_result.dart';
+import 'package:app/app/features/shopping_list/providers/items/shopping_item_entry_provider.dart';
+import 'package:app/app/features/shopping_list/providers/lists/opened_shopping_list_provider.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -22,11 +25,15 @@ class SimulatedDevice {
     required this.name,
     required this.apiTarget,
     required this.auth,
+    required this.serverTime,
+    required this.clockOffset,
   });
 
   final String name;
   final Uri apiTarget;
   final FakeAuth auth;
+  final DateTime serverTime;
+  final Duration clockOffset;
   final preferenceStore = InMemorySharedPreferencesAsync.empty();
   final database = AppDatabase(NativeDatabase.memory());
   final secureEntries = <String, String>{};
@@ -61,6 +68,32 @@ class SimulatedDevice {
     }
     fail('$name: another round is due after $_maxRoundsPerCompletion rounds');
   });
+
+  Future<String> createList(String listName) async {
+    final listId = await incarnation.run(() async {
+      final result = await incarnation.container
+          .read(openedShoppingListProvider.notifier)
+          .createList(listName);
+      if (result is! ShoppingWritten) {
+        fail('$name: creating the list ended with $result');
+      }
+      return incarnation.container.read(openedShoppingListProvider).listId!;
+    });
+    await settle();
+    return listId;
+  }
+
+  Future<void> addItem({required String listId, required String text}) async {
+    await incarnation.run(() async {
+      final result = await incarnation.container
+          .read(shoppingItemEntryProvider.notifier)
+          .submit(listId: listId, text: text);
+      if (result is! ShoppingWritten) {
+        fail('$name: adding the item ended with $result');
+      }
+    });
+    await settle();
+  }
 
   /// Waits for the work the providers start without returning a future.
   Future<void> settle() => incarnation.run(() async {

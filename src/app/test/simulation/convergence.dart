@@ -4,11 +4,12 @@ import 'package:app/app/core/flavor/app_endpoints_provider.dart';
 import 'package:app/app/core/flavor/flavor.dart';
 import 'package:app/app/core/flavor/flavor_provider.dart';
 import 'package:app/app/core/identifiers/new_uuid.dart';
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import 'device/device_snapshot.dart';
 import 'device/simulated_device.dart';
 import 'environment/fake_auth.dart';
 import 'environment/routed_secure_storage.dart';
@@ -24,29 +25,79 @@ Future<void> converge(SimulationEnvironment environment) async {
   final endpoints = ProviderContainer.test(
     overrides: [flavorProvider.overrideWithValue(Flavor.local)],
   ).read(appEndpointsProvider);
-  final device = SimulatedDevice(
+  final auth = FakeAuth(
+    origin: endpoints.auth,
+    issueToken: environment.issueToken,
+  );
+  final serverTime = await environment.readServerTime();
+  final first = SimulatedDevice(
     name: 'device a',
     apiTarget: environment.apiUrls.first,
-    auth: FakeAuth(origin: endpoints.auth, issueToken: environment.issueToken),
+    auth: auth,
+    serverTime: serverTime,
+    clockOffset: Duration.zero,
   );
-  await device.boot();
-  addTearDown(device.close);
-
+  final second = SimulatedDevice(
+    name: 'device b',
+    apiTarget: environment.apiUrls.first,
+    auth: auth,
+    serverTime: serverTime,
+    clockOffset: const Duration(seconds: 4),
+  );
   // A new user per run, because the database of the environment outlives runs.
-  await device.signIn('simulation-${newUuid()}@example.test');
-  await device.settle();
-  await device.completeRound();
-  await device.settle();
+  final email = 'simulation-${newUuid()}@example.test';
+  for (final device in [first, second]) {
+    await device.boot();
+    addTearDown(device.close);
+    await device.signIn(email);
+    await device.settle();
+  }
+  await _synchronize([first, second]);
 
-  final scopes = await device.database.select(device.database.syncScopes).get();
-  expect(scopes.where((scope) => scope.kind == 'personal'), hasLength(1));
-  final lists = await device.database
-      .select(device.database.shoppingLists)
-      .get();
-  // Only the server creates the default list, it has no name.
-  expect(lists.map((list) => list.name), ['']);
+  final listId = await first.createList('Einkauf');
+  await first.addItem(listId: listId, text: '2 liter milch');
+  await _synchronize([first, second, first]);
+
+  // Two states that both lack the list and the item would compare as equal.
+  for (final device in [first, second]) {
+    await _expectCreatedList(device, listId);
+  }
+  final differences = describeDifferences(
+    firstName: 'a',
+    first: await readDeviceSnapshot(first.database),
+    secondName: 'b',
+    second: await readDeviceSnapshot(second.database),
+  );
+  if (differences.isNotEmpty) {
+    fail(['Devices a and b differ:', ...differences].join('\n'));
+  }
+}
+
+Future<void> _synchronize(List<SimulatedDevice> devices) async {
+  for (final device in devices) {
+    await device.completeRound();
+    await device.settle();
+  }
+}
+
+Future<void> _expectCreatedList(SimulatedDevice device, String listId) async {
+  final database = device.database;
+  final lists = await database.select(database.shoppingLists).get();
+  expect(lists.map((list) => list.id), contains(listId), reason: device.name);
+  final items = await database.select(database.shoppingListItems).get();
+  expect(
+    items.where((item) => item.scopeId == listId).map((item) => item.name),
+    ['Milch'],
+    reason: device.name,
+  );
+  expect(
+    await database.select(database.syncCommands).get(),
+    isEmpty,
+    reason: device.name,
+  );
   expect(
     device.crashReporter.calls.where((call) => call.startsWith('problem ')),
     isEmpty,
+    reason: device.name,
   );
 }

@@ -14,9 +14,13 @@ import 'package:app/app/core/network/network_available_provider.dart';
 import 'package:app/app/core/storage/preference_keys.dart';
 import 'package:app/app/core/storage/shared_preferences_provider.dart';
 import 'package:app/app/core/sync/sync_core.dart';
+import 'package:app/app/core/time/clock_provider.dart';
 import 'package:app/app/features/settings/providers/account_settings_sync_provider.dart';
 import 'package:app/app/features/settings/providers/app_language_provider.dart';
+import 'package:app/app/features/shopping_list/data/parser/mock_shopping_item_parser.dart';
+import 'package:app/app/features/shopping_list/providers/items/shopping_item_parser_provider.dart';
 import 'package:app/app/features/shopping_list/providers/screen/shopping_list_screen_state_provider.dart';
+import 'package:clock/clock.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
@@ -60,6 +64,12 @@ class DeviceIncarnation {
         appDatabaseProvider.overrideWithValue(device.database),
         flavorProvider.overrideWithValue(Flavor.local),
         networkAvailableProvider.overrideWithBuild((_, _) => true),
+        appClockProvider.overrideWithValue(
+          Clock(() => device.serverTime.add(device.clockOffset)),
+        ),
+        shoppingItemParserProvider.overrideWithValue(
+          const MockShoppingItemParser(delay: Duration.zero),
+        ),
       ],
     );
     container.read(apiClientProvider).httpClientAdapter = RedirectingApiAdapter(

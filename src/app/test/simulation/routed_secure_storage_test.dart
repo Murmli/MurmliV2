@@ -19,6 +19,8 @@ Future<SimulatedDevice> _bootDevice(String name) async {
       origin: _unusedAddress,
       issueToken: (subject) async => subject,
     ),
+    serverTime: DateTime.utc(2026),
+    clockOffset: Duration.zero,
   );
   await device.boot();
   addTearDown(device.close);
