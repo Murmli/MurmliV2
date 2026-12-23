@@ -139,6 +139,7 @@ internal sealed class ApiHost : IAsyncDisposable
                 ["Anthropic:ApiKeys"] = AiProviderApiKeys,
                 ["Anthropic:Model"] = AiProviderModel,
                 ["ItemRefinement:Enabled"] = "false",
+                ["AccountStatus:BackgroundEnabled"] = "false",
                 ["RevenueCat:ApiKey"] = RevenueCatApiKey,
                 ["RevenueCat:ProjectId"] = RevenueCatHttpMessageHandler.ProjectId,
                 ["RevenueCat:WebhookAuthorization"] = WebhookAuthorization,

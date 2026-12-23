@@ -3,6 +3,7 @@ using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Options;
+using Murmli.Backend.Billing.Access;
 using Murmli.Backend.Billing.Configuration;
 using Murmli.Backend.Billing.Diagnostics;
 using Murmli.Backend.Billing.Extensions;
@@ -254,6 +255,20 @@ public sealed class CreditLedger
         );
     }
 
+    public Task<List<AccountAccessChange>> GetAccessChangesAsync(CancellationToken cancellationToken = default) =>
+        context
+            .Set<CreditBalance>()
+            .Where(balance => balance.AccessChangeId != null)
+            .Select(balance => new AccountAccessChange(balance.AccountId, balance.AccessChangeId!.Value))
+            .ToListAsync(cancellationToken);
+
+    // A unit that has committed since the change was read has replaced its id, so its own change stays open
+    public Task CompleteAccessChangeAsync(AccountAccessChange change, CancellationToken cancellationToken = default) =>
+        context
+            .Set<CreditBalance>()
+            .Where(balance => balance.AccountId == change.AccountId && balance.AccessChangeId == change.ChangeId)
+            .ExecuteUpdateAsync(setters => setters.SetProperty(balance => balance.AccessChangeId, (Guid?)null), cancellationToken);
+
     private async Task<TResult> ExecuteUnitAsync<TResult>(
         Func<CancellationToken, Task<TResult>> executeAttemptAsync,
         CancellationToken cancellationToken
@@ -332,7 +347,7 @@ public sealed class CreditLedger
     private IQueryable<CreditLot> OpenLotsOf(Guid accountId) =>
         context.Set<CreditLot>().Where(lot => lot.AccountId == accountId && lot.ExpiredAt == null);
 
-    // Every unit saves here, so none can miss that the balance falls below the threshold of the reason credits
+    // Every unit saves here, so no booking and no new state of a subscription can miss that the account may now do more or less
     private async Task ChangeBalanceAsync(
         CreditBalance balance,
         DateTimeOffset now,
@@ -341,6 +356,7 @@ public sealed class CreditLedger
     )
     {
         var openLots = await OpenLotsOf(balance.AccountId).AsTracking().ToListAsync(cancellationToken);
+        var wasCovered = openLots.GetTotal() > 0;
         balance.DepletedAt = openLots.FindDepletion(now) ?? balance.DepletedAt;
         var lots = ExpireDueLots(balance.AccountId, openLots, now);
         var isCoveredBeforeChange = lots.GetTotal() > 0;
@@ -355,6 +371,17 @@ public sealed class CreditLedger
         if (isCoveredBeforeChange && !isCovered)
         {
             balance.DepletedAt = now;
+        }
+
+        if (
+            wasCovered != isCoveredBeforeChange
+            || isCoveredBeforeChange != isCovered
+            || context.Entry(balance).Property(entry => entry.IsRefundLocked).IsModified
+            // Even without a change: the subscription may have ended by time since the last answer of RevenueCat
+            || context.ChangeTracker.Entries<Subscription>().Any()
+        )
+        {
+            balance.AccessChangeId = Guid.NewGuid();
         }
 
         await context.SaveChangesAsync(cancellationToken);

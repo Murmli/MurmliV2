@@ -27,6 +27,7 @@ Ohne `UserId` bleiben:
 - Das Mithören des Abgleichs (`LiveListener`) mit seinen Logs 2007 bis 2010, es läuft ohne Anfrage ([Live-Kanal](#live-kanal)).
 - Das Bereinigen der Einkaufsliste mit seinem Span und seinen Logs 2011 und ab 5000, es läuft ohne Anfrage ([KI](#ki)).
 - Die Verarbeitung der Ereignisse von RevenueCat und der Abgleich mit RevenueCat, sie laufen ohne Anfrage. Ihre Logs 4002 und 4007 tragen die Konto-Id als eigene Property ([Abo und Credits](#abo-und-credits)).
+- Das Neuschreiben des Kontostatus nach einer Buchung oder einer Antwort von RevenueCat mit seinem Log 2013, es läuft ohne Anfrage ([Abo und Credits](#abo-und-credits)).
 - Der Log 4005, auch innerhalb einer Anfrage und dann auch ohne deren Trace-ID ([Abo und Credits](#abo-und-credits)).
 - Metriken, ihre Tags tragen nie Ids.
 
@@ -171,6 +172,12 @@ Aufrufe an RevenueCat ([billing.md](billing.md#anbindung-an-revenuecat)) erzeuge
 | `murmli.billing.revenuecat.deviations` | Counter `{deviation}` | – | je Konto, dessen Abo-Stand der Abgleich ändert ([billing.md](billing.md#abgleich-mit-revenuecat)) |
 
 Die Suche nach fälligen Ereignissen und die Übernahme des Durchgangs läuft ohne Spans und OpenTelemetry-Logs (`SuppressInstrumentationScope`), sonst schriebe jede unbeschäftigte Instanz alle 5 Sekunden welche.
+
+Das Neuschreiben des [Kontostatus](billing.md#marke-für-den-kontostatus) nach einer Buchung oder einer Antwort von RevenueCat hat einen Log. Er nennt nie Kontostatus oder Grund, und die Suche nach Marken läuft ebenso ohne Spans und OpenTelemetry-Logs:
+
+| Id | Event | Level | Properties | Wann |
+| --- | --- | --- | --- | --- |
+| 2013 | `AccountStatusInterrupted` | Error mit Exception | – | eine Störung, meist der Datenbank, hat die Suche nach Marken oder das Neuschreiben für mindestens ein Konto verhindert (geloggt ist die erste), der Dienst in der API pausiert 1 Minute |
 
 ### KI
 
