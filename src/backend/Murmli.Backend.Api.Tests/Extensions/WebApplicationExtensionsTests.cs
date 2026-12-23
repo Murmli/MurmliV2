@@ -121,17 +121,7 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
         AssertDescribedOperation(acceptOwnershipOffer, ["204", "400", "403", "404", "409", "410", "429", "503"]);
         var declineOwnershipOffer = paths.GetProperty("/v1/scopes/{scopeId}/ownership-offer/decline").GetProperty("post");
         AssertDescribedOperation(declineOwnershipOffer, ["204", "400", "404", "410", "429", "503"]);
-        foreach (
-            var operation in new[] { removeMember, leave, endSharing, offerOwnership, withdrawOwnershipOffer, acceptOwnershipOffer, declineOwnershipOffer }
-        )
-        {
-            Assert.Contains(
-                operation.GetProperty("parameters").EnumerateArray(),
-                parameter =>
-                    parameter.GetProperty("in").GetString() == "header" && parameter.GetProperty("name").GetString() == "Murmli-Operation-Id"
-            );
-        }
-
+        AssertTakesOperationId(removeMember, leave, endSharing, offerOwnership, withdrawOwnershipOffer, acceptOwnershipOffer, declineOwnershipOffer);
         var schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
         Assert.True(schemas.TryGetProperty("CreatedInvitationResponse", out _));
         Assert.True(schemas.TryGetProperty("InvitationListResponse", out _));
@@ -182,27 +172,17 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
         AssertDescribedOperation(acceptScopeOffer, ["204", "400", "404", "409", "410", "429", "503"]);
         var declineScopeOffer = paths.GetProperty("/v1/scopes/{scopeId}/shared-subscription-offer/decline").GetProperty("post");
         AssertDescribedOperation(declineScopeOffer, ["204", "400", "404", "410", "429", "503"]);
-        foreach (
-            var operation in new[]
-            {
-                requestJoin,
-                withdrawJoin,
-                approveJoin,
-                declineJoin,
-                removeMember,
-                leave,
-                offerScope,
-                acceptScopeOffer,
-                declineScopeOffer,
-            }
-        )
-        {
-            Assert.Contains(
-                operation.GetProperty("parameters").EnumerateArray(),
-                parameter =>
-                    parameter.GetProperty("in").GetString() == "header" && parameter.GetProperty("name").GetString() == "Murmli-Operation-Id"
-            );
-        }
+        AssertTakesOperationId(
+            requestJoin,
+            withdrawJoin,
+            approveJoin,
+            declineJoin,
+            removeMember,
+            leave,
+            offerScope,
+            acceptScopeOffer,
+            declineScopeOffer
+        );
     }
 
     [Fact]
@@ -346,6 +326,17 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
         Assert.Contains("docs/api.md", operation.GetProperty("description").GetString());
         Assert.Equal(expectedResponses, ReadResponses(operation));
     }
+
+    private static void AssertTakesOperationId(params JsonElement[] operations) =>
+        Assert.All(
+            operations,
+            operation =>
+                Assert.Contains(
+                    operation.GetProperty("parameters").EnumerateArray(),
+                    parameter =>
+                        parameter.GetProperty("in").GetString() == "header" && parameter.GetProperty("name").GetString() == "Murmli-Operation-Id"
+                )
+        );
 
     private static IEnumerable<string> ReadResponses(JsonElement operation) =>
         operation.GetProperty("responses").EnumerateObject().Select(response => response.Name).Order(StringComparer.Ordinal);

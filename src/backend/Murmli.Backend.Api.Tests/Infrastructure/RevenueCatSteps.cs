@@ -146,12 +146,14 @@ internal static class RevenueCatSteps
 
     public static Task RunAsync(ApiHost api) => api.Services.GetRequiredService<RevenueCatRunner>().RunAsync(CancellationToken);
 
-    public static async Task<bool> IsActiveAsync(ApiHost api, Guid accountId)
+    public static async Task<string> ReadAccessReasonAsync(ApiHost api, Guid accountId)
     {
         await using var scope = api.Services.CreateAsyncScope();
-        var access = await scope.ServiceProvider.GetRequiredService<AccountAccessReader>().ReadAsync(accountId, CancellationToken);
-        return access.Reason == AccountAccessReason.Subscription;
+        return (await scope.ServiceProvider.GetRequiredService<AccountAccessReader>().ReadAsync(accountId, CancellationToken)).Reason;
     }
+
+    public static async Task<bool> IsActiveAsync(ApiHost api, Guid accountId) =>
+        await ReadAccessReasonAsync(api, accountId) == AccountAccessReason.Subscription;
 
     public static Task<bool> IsLockedAsync(ApiHost api, Guid accountId) =>
         api.QueryDatabaseAsync(context =>

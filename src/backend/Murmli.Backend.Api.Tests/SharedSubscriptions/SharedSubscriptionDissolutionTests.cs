@@ -151,7 +151,7 @@ public class SharedSubscriptionDissolutionTests(PostgresFixture postgres) : ICla
         var payer = await SignInPayerAsync(api);
         var member = await SignInWithoutCreditsAsync(api);
         await AddMemberAsync(payer, member);
-        var cancelled = RevenueCatSteps.CreateSubscription($"sub-{payer.AccountId}", 0, 30);
+        var cancelled = RevenueCatSteps.CreateSubscription(GetSubscriptionId(payer), 0, 30);
         cancelled["auto_renewal_status"] = "will_not_renew";
         api.RevenueCat.SetSubscriptions(payer.AccountId, cancelled);
         await RevenueCatSteps.RefreshAsync(api, payer.AuthUserId);
@@ -214,7 +214,7 @@ public class SharedSubscriptionDissolutionTests(PostgresFixture postgres) : ICla
         Assert.Equal("member", (await member.ReadSharedSubscriptionAsync()).Role);
         Assert.Equal(("credits", false), await ReadStoredReasonAsync(api, member.AccountId));
 
-        api.RevenueCat.SetSubscriptions(payer.AccountId, RevenueCatSteps.CreateSubscription($"sub-{payer.AccountId}", 30, 60));
+        api.RevenueCat.SetSubscriptions(payer.AccountId, RevenueCatSteps.CreateSubscription(GetSubscriptionId(payer), 30, 60));
         await RevenueCatSteps.RunAsync(api);
         await HandleChangesAsync(api);
 

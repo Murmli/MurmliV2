@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Murmli.Backend.Data;
 using Murmli.Backend.Data.Accounts;
@@ -36,13 +35,12 @@ internal sealed class ControlledAccountAccessSource(MurmliDbContext context, Acc
                     personalScope.Id,
                     SyncTestDevice.AccountStatusDataType,
                     personalScope.Id,
-                    new Dictionary<string, JsonElement>
-                    {
-                        ["mayWrite"] = JsonSerializer.SerializeToElement(access.MayWrite),
-                        ["mayShare"] = JsonSerializer.SerializeToElement(access.MayShare),
-                        ["mayTakeOverOwnership"] = JsonSerializer.SerializeToElement(access.MayTakeOverOwnership),
-                        ["reason"] = JsonSerializer.SerializeToElement(access.Reason),
-                    }
+                    SyncServerFields.Of(
+                        ("mayWrite", access.MayWrite),
+                        ("mayShare", access.MayShare),
+                        ("mayTakeOverOwnership", access.MayTakeOverOwnership),
+                        ("reason", access.Reason)
+                    )
                 )
         );
     }

@@ -66,9 +66,15 @@ internal static class SharedSubscriptionSteps
         return (payer, members);
     }
 
-    public static async Task SubscribeAsync(ApiHost api, SyncTestDevice device, double endDay = 30, string productId = ProductId)
+    public static async Task SubscribeAsync(
+        ApiHost api,
+        SyncTestDevice device,
+        double endDay = 30,
+        string productId = ProductId,
+        double startDay = 0
+    )
     {
-        var subscription = RevenueCatSteps.CreateSubscription(GetSubscriptionId(device), 0, endDay);
+        var subscription = RevenueCatSteps.CreateSubscription(GetSubscriptionId(device), startDay, endDay);
         subscription["product_id"] = productId;
         api.RevenueCat.SetSubscriptions(device.AccountId, subscription);
         await RevenueCatSteps.RefreshAsync(api, device.AuthUserId);
@@ -129,5 +135,5 @@ internal static class SharedSubscriptionSteps
     public static Task<int> CountAsync<TEntity>(ApiHost api)
         where TEntity : class => api.QueryDatabaseAsync(context => context.Set<TEntity>().CountAsync(TestContext.Current.CancellationToken));
 
-    private static string GetSubscriptionId(SyncTestDevice device) => $"sub-{device.AccountId}";
+    public static string GetSubscriptionId(SyncTestDevice device) => $"sub-{device.AccountId}";
 }

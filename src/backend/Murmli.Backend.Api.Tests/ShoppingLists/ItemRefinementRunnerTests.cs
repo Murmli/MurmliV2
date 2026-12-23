@@ -117,11 +117,7 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
     public async Task RunAsync_CreatorLeftList_WritesInTheirName()
     {
         await using var api = await ApiHost.StartAsync(connectionString);
-        var (owner, listId, ownerItemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
-        await ItemRefinementSteps.DeleteItemAsync(api, owner, listId, ownerItemId);
-        var creator = await SyncTestDevice.SignInAsync(api);
-        var creatorMemberId = await SharingSteps.AddMemberAsync(api, owner, creator, listId);
-        await ItemRefinementSteps.AddRawItemAsync(api, creator, listId);
+        var (creator, creatorMemberId, listId, _) = await CreateRawItemOfMemberAsync(api);
         await creator.LeaveValidAsync(listId);
         api.AiProvider.AnswerWithText(ThreeArticles);
 
@@ -1322,11 +1318,7 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
     public async Task RunAsync_CreatorDeletesAccountDuringCall_DiscardsResult()
     {
         await using var api = await ApiHost.StartAsync(connectionString);
-        var (owner, listId, ownerItemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
-        await ItemRefinementSteps.DeleteItemAsync(api, owner, listId, ownerItemId);
-        var creator = await SyncTestDevice.SignInAsync(api);
-        await SharingSteps.AddMemberAsync(api, owner, creator, listId);
-        await ItemRefinementSteps.AddRawItemAsync(api, creator, listId);
+        var (creator, _, listId, _) = await CreateRawItemOfMemberAsync(api);
         api.AiProvider.Answer = async (_, _) =>
         {
             Assert.Equal(HttpStatusCode.NoContent, await api.DeleteMeAsync(creator.AuthUserId));
@@ -1345,7 +1337,7 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
     {
         var administration = new DatabaseAdministration(connectionString);
         await using var api = await ApiHost.StartAsync(connectionString);
-        var (creator, _, itemId) = await CreateRawItemOfMemberAsync(api);
+        var (creator, _, _, itemId) = await CreateRawItemOfMemberAsync(api);
         Task run;
         await using (var deletion = await administration.BeginUserDeletionAsync(creator.AccountId))
         {
@@ -1370,7 +1362,7 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
         var administration = new DatabaseAdministration(connectionString);
         // Without retries a deadlock between the two would fail one of them
         await using var api = await ApiHost.StartAsync(connectionString, new Dictionary<string, string?> { ["Database:MaxRetryCount"] = "0" });
-        var (creator, _, itemId) = await CreateRawItemOfMemberAsync(api);
+        var (creator, _, _, itemId) = await CreateRawItemOfMemberAsync(api);
         if (isReversing)
         {
             await ItemRefinementSteps.RunAsync(api);
@@ -1543,13 +1535,13 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
 
     private static Task WaitForAsync(Task run) => run.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
-    private static async Task<(SyncTestDevice Creator, Guid ListId, Guid ItemId)> CreateRawItemOfMemberAsync(ApiHost api)
+    private static async Task<(SyncTestDevice Creator, Guid CreatorMemberId, Guid ListId, Guid ItemId)> CreateRawItemOfMemberAsync(ApiHost api)
     {
-        var (owner, listId, ownerItemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
-        await ItemRefinementSteps.DeleteItemAsync(api, owner, listId, ownerItemId);
+        var owner = await SyncTestDevice.SignInAsync(api);
+        var listId = await SharedSubscriptionSteps.CreateListAsync(api, owner);
         var creator = await SyncTestDevice.SignInAsync(api);
-        await SharingSteps.AddMemberAsync(api, owner, creator, listId);
-        return (creator, listId, await ItemRefinementSteps.AddRawItemAsync(api, creator, listId));
+        var creatorMemberId = await SharingSteps.AddMemberAsync(api, owner, creator, listId);
+        return (creator, creatorMemberId, listId, await ItemRefinementSteps.AddRawItemAsync(api, creator, listId));
     }
 
     private Task<ApiHost> StartWithCreditsAsync(int startingCredits, ApiHost? otherApi = null, params (string Key, string? Value)[] configuration)

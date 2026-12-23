@@ -1,5 +1,4 @@
 using System.Net;
-using Microsoft.Extensions.DependencyInjection;
 using Murmli.Backend.Api.Credits;
 using Murmli.Backend.Api.Tests.Infrastructure;
 using Murmli.Backend.Billing.Access;
@@ -82,8 +81,7 @@ public class SharedSubscriptionCreditTests(PostgresFixture postgres) : IClassFix
         await CreditSteps.DebitAsync(api, members[0].AccountId, "earlier-reversed", Price);
         api.TimeProvider.SetUtcNow(PeriodEnd);
         await AssertUsageAsync(payer, own: 0, former: 0, (members[0], 0), (members[1], 0), (members[2], 0));
-        api.RevenueCat.SetSubscriptions(payer.AccountId, RevenueCatSteps.CreateSubscription($"sub-{payer.AccountId}", 30, 60));
-        await RevenueCatSteps.RefreshAsync(api, payer.AuthUserId);
+        await SubscribeAsync(api, payer, endDay: 60, startDay: 30);
 
         await CreditSteps.ReverseAsync(api, members[0].AccountId, "earlier-reversed");
         foreach (var member in members)
@@ -413,8 +411,7 @@ public class SharedSubscriptionCreditTests(PostgresFixture postgres) : IClassFix
         Assert.Equal(Quota, await CreditSteps.GetBalanceAsync(api, member.AccountId));
 
         api.TimeProvider.SetUtcNow(RevenueCatSteps.Start.AddDays(20));
-        api.RevenueCat.SetSubscriptions(member.AccountId, RevenueCatSteps.CreateSubscription($"sub-{member.AccountId}", 20, 50));
-        await RevenueCatSteps.RefreshAsync(api, member.AuthUserId);
+        await SubscribeAsync(api, member, endDay: 50, startDay: 20);
         await CreditSteps.DebitAsync(api, member.AccountId, "second order", Price);
 
         var own = await CreditQueries.ReadAsync(api, member.AccountId);
@@ -534,10 +531,13 @@ public class SharedSubscriptionCreditTests(PostgresFixture postgres) : IClassFix
         api.TimeProvider.SetUtcNow(PeriodEnd + RevenueCatSteps.RenewalTolerance);
         await CreditSteps.GetBalanceAsync(api, payer.AccountId);
 
-        var before = await ReadAccessReasonAsync(api, members[0]);
+        var before = await RevenueCatSteps.ReadAccessReasonAsync(api, members[0].AccountId);
         api.TimeProvider.Advance(TimeSpan.FromMinutes(1));
 
-        Assert.Equal((AccountAccessReason.Credits, AccountAccessReason.None), (before, await ReadAccessReasonAsync(api, members[0])));
+        Assert.Equal(
+            (AccountAccessReason.Credits, AccountAccessReason.None),
+            (before, await RevenueCatSteps.ReadAccessReasonAsync(api, members[0].AccountId))
+        );
     }
 
     private static async Task AssertUsageAsync(SyncTestDevice payer, int own, int former, params (SyncTestDevice Device, int Percent)[] members)
@@ -555,16 +555,6 @@ public class SharedSubscriptionCreditTests(PostgresFixture postgres) : IClassFix
 
     private static Task<TBody> ReadAsync<TBody>(SyncTestDevice device, string path) =>
         device.SendAuthorizedAsync(HttpMethod.Get, path).ReadBodyAsync<TBody>();
-
-    private static async Task<string> ReadAccessReasonAsync(ApiHost api, SyncTestDevice device)
-    {
-        await using var scope = api.Services.CreateAsyncScope();
-        return (
-            await scope
-                .ServiceProvider.GetRequiredService<AccountAccessReader>()
-                .ReadAsync(device.AccountId, TestContext.Current.CancellationToken)
-        ).Reason;
-    }
 
     private static async Task<(Guid ListId, Guid ItemId)> AddRawItemAsync(
         ApiHost api,
