@@ -12,6 +12,7 @@ import 'package:talker/talker.dart';
 
 import '../../helpers/fakes/crash_reporter.dart';
 import '../environment/fake_auth.dart';
+import '../environment/loopback_guard.dart';
 import 'device_incarnation.dart';
 
 const _maxRoundsPerCompletion = 5;
@@ -27,6 +28,7 @@ class SimulatedDevice {
     required this.auth,
     required this.serverTime,
     required this.clockOffset,
+    required this.guard,
   });
 
   final String name;
@@ -34,6 +36,7 @@ class SimulatedDevice {
   final FakeAuth auth;
   final DateTime serverTime;
   final Duration clockOffset;
+  final LoopbackGuard guard;
   final preferenceStore = InMemorySharedPreferencesAsync.empty();
   final database = AppDatabase(NativeDatabase.memory());
   final secureEntries = <String, String>{};
@@ -49,6 +52,7 @@ class SimulatedDevice {
     final result = await incarnation.container
         .read(signedInAccountProvider.notifier)
         .signInWithEmail(email: email, password: 'simulation-password');
+    guard.throwIfViolated();
     if (result != SignInResult.signedIn) {
       fail('$name: the sign-in ended with ${result.name}');
     }
@@ -59,6 +63,7 @@ class SimulatedDevice {
       final outcome = await incarnation.container
           .read(syncCoreProvider)
           .runRound();
+      guard.throwIfViolated();
       if (outcome is! SyncRoundCompleted) {
         fail('$name: the round ended with $outcome');
       }
@@ -74,6 +79,7 @@ class SimulatedDevice {
       final result = await incarnation.container
           .read(openedShoppingListProvider.notifier)
           .createList(listName);
+      guard.throwIfViolated();
       if (result is! ShoppingWritten) {
         fail('$name: creating the list ended with $result');
       }
@@ -88,6 +94,7 @@ class SimulatedDevice {
       final result = await incarnation.container
           .read(shoppingItemEntryProvider.notifier)
           .submit(listId: listId, text: text);
+      guard.throwIfViolated();
       if (result is! ShoppingWritten) {
         fail('$name: adding the item ended with $result');
       }

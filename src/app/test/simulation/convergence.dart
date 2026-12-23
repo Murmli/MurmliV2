@@ -12,13 +12,15 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'device/device_snapshot.dart';
 import 'device/simulated_device.dart';
 import 'environment/fake_auth.dart';
+import 'environment/loopback_guard.dart';
 import 'environment/routed_secure_storage.dart';
 import 'environment/simulation_environment.dart';
 
 Future<void> converge(SimulationEnvironment environment) async {
   TestWidgetsFlutterBinding.ensureInitialized();
-  // The binding answers every request with 400 otherwise.
-  HttpOverrides.global = null;
+  final guard = LoopbackGuard();
+  // Also replaces the override of the binding, which answers 400 to everything.
+  HttpOverrides.global = LoopbackOnlyHttpOverrides(guard);
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
   FlutterSecureStorage.setMockInitialValues(RoutedSecureStorage());
 
@@ -28,6 +30,7 @@ Future<void> converge(SimulationEnvironment environment) async {
   final auth = FakeAuth(
     origin: endpoints.auth,
     issueToken: environment.issueToken,
+    guard: guard,
   );
   final serverTime = await environment.readServerTime();
   final first = SimulatedDevice(
@@ -36,6 +39,7 @@ Future<void> converge(SimulationEnvironment environment) async {
     auth: auth,
     serverTime: serverTime,
     clockOffset: Duration.zero,
+    guard: guard,
   );
   final second = SimulatedDevice(
     name: 'device b',
@@ -43,6 +47,7 @@ Future<void> converge(SimulationEnvironment environment) async {
     auth: auth,
     serverTime: serverTime,
     clockOffset: const Duration(seconds: 4),
+    guard: guard,
   );
   // A new user per run, because the database of the environment outlives runs.
   final email = 'simulation-${newUuid()}@example.test';
@@ -71,6 +76,7 @@ Future<void> converge(SimulationEnvironment environment) async {
   if (differences.isNotEmpty) {
     fail(['Devices a and b differ:', ...differences].join('\n'));
   }
+  guard.throwIfViolated();
 }
 
 Future<void> _synchronize(List<SimulatedDevice> devices) async {

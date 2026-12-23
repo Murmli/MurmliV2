@@ -75,6 +75,7 @@ class DeviceIncarnation {
     container.read(apiClientProvider).httpClientAdapter = RedirectingApiAdapter(
       origin: container.read(appEndpointsProvider).api,
       target: device.apiTarget,
+      guard: device.guard,
     );
     container.read(authClientProvider).httpClientAdapter = device.auth;
     await container.read(crashReportingProvider.notifier).start();

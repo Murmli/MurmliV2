@@ -4,15 +4,20 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../helpers/authentication.dart';
+import 'loopback_guard.dart';
 
 /// Answers the requests of the app to `auth`, with tokens the environment
 /// accepts.
 class FakeAuth implements HttpClientAdapter {
-  FakeAuth({required Uri origin, required this._issueToken})
-    : _origin = origin.origin;
+  FakeAuth({
+    required Uri origin,
+    required this._issueToken,
+    required this._guard,
+  }) : _origin = origin.origin;
 
   final String _origin;
   final Future<String> Function(String subject) _issueToken;
+  final LoopbackGuard _guard;
   final _subjectsBySession = <String, String>{};
   final _random = Random.secure();
 
@@ -23,7 +28,7 @@ class FakeAuth implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     if (options.uri.origin != _origin) {
-      throw StateError('Refused request to a foreign address: ${options.uri}');
+      _guard.refuse(options.uri);
     }
     return switch (options.uri.path) {
       emailSignInPath => _signIn(options.data),

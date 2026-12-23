@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'device/simulated_device.dart';
 import 'environment/fake_auth.dart';
+import 'environment/loopback_guard.dart';
 import 'environment/routed_secure_storage.dart';
 
 const _storage = FlutterSecureStorage();
@@ -12,15 +13,18 @@ const _key = 'session';
 final _unusedAddress = Uri.parse('http://127.0.0.1:1');
 
 Future<SimulatedDevice> _bootDevice(String name) async {
+  final guard = LoopbackGuard();
   final device = SimulatedDevice(
     name: name,
     apiTarget: _unusedAddress,
     auth: FakeAuth(
       origin: _unusedAddress,
       issueToken: (subject) async => subject,
+      guard: guard,
     ),
     serverTime: DateTime.utc(2026),
     clockOffset: Duration.zero,
+    guard: guard,
   );
   await device.boot();
   addTearDown(device.close);
