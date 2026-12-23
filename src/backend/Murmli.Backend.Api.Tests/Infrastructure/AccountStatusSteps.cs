@@ -1,0 +1,39 @@
+using Microsoft.EntityFrameworkCore;
+using Murmli.Backend.Data.Accounts;
+using Murmli.Backend.Data.Sync;
+
+namespace Murmli.Backend.Api.Tests.Infrastructure;
+
+internal static class AccountStatusSteps
+{
+    public static readonly string[] DataTypes = [SyncTestDevice.AccountStatusDataType];
+
+    private static CancellationToken CancellationToken => TestContext.Current.CancellationToken;
+
+    public static Task<AccountStatus?> ReadStatusAsync(ApiHost api, Guid accountId) =>
+        api.QueryDatabaseAsync(context =>
+            context
+                .Set<AccountStatus>()
+                .AsNoTracking()
+                .SingleOrDefaultAsync(
+                    status =>
+                        context
+                            .Set<SyncScope>()
+                            .Any(scope => scope.Id == status.ScopeId && scope.OwnerAccountId == accountId && scope.Kind == SyncScope.PersonalKind),
+                    CancellationToken
+                )
+        );
+
+    public static async Task<(string? Reason, bool? IsRefundLocked)> ReadStoredReasonAsync(ApiHost api, Guid accountId)
+    {
+        var status = await ReadStatusAsync(api, accountId);
+        return (status?.Reason, status?.IsRefundLocked);
+    }
+
+    public static async Task<string> SyncReasonAsync(SyncTestDevice device)
+    {
+        device.Token = null;
+        var response = await device.SyncAsync(DataTypes, []);
+        return Assert.Single(Assert.Single(response.Scopes).Records).Fields.GetProperty("reason").GetString()!;
+    }
+}

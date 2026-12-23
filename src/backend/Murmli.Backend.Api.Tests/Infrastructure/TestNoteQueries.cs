@@ -29,6 +29,7 @@ internal static class TestNoteQueries
                     command.AccountId == accountId
                     && command.DataType != SyncTestDevice.ShoppingListDataType
                     && command.DataType != SyncTestDevice.AccountProfileDataType
+                    && command.DataType != SyncTestDevice.AccountStatusDataType
                 )
                 .ToListAsync(TestContext.Current.CancellationToken)
         );

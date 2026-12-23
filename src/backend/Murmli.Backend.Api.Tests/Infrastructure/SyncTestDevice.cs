@@ -26,6 +26,8 @@ internal sealed class SyncTestDevice
 
     public const string AccountProfileDataType = "accountProfile";
 
+    public const string AccountStatusDataType = "accountStatus";
+
     public static readonly string[] AllDataTypes = [TestNoteType.DataTypeName, TestBoardType.DataTypeName, TestCardType.DataTypeName];
 
     public static readonly string[] ShoppingDataTypes = [ShoppingListDataType, ShoppingListItemDataType];

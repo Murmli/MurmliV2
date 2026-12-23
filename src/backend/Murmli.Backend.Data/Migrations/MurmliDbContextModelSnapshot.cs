@@ -100,6 +100,53 @@ namespace Murmli.Backend.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Murmli.Backend.Data.Accounts.AccountStatus", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("IsRefundLocked")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_refund_locked");
+
+                    b.Property<bool>("MayShare")
+                        .HasColumnType("boolean")
+                        .HasColumnName("may_share");
+
+                    b.Property<bool>("MayTakeOverOwnership")
+                        .HasColumnType("boolean")
+                        .HasColumnName("may_take_over_ownership");
+
+                    b.Property<bool>("MayWrite")
+                        .HasColumnType("boolean")
+                        .HasColumnName("may_write");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid>("ScopeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scope_id");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("Id")
+                        .HasName("pk_statuses");
+
+                    b.HasIndex("ScopeId", "Version")
+                        .HasDatabaseName("ix_statuses_scope_id_version");
+
+                    b.ToTable("statuses", "accounts", t =>
+                        {
+                            t.HasCheckConstraint("ck_statuses_scope_id", "scope_id = id");
+                        });
+                });
+
             modelBuilder.Entity("Murmli.Backend.Data.Ai.ItemRefinement", b =>
                 {
                     b.Property<Guid>("ItemId")
@@ -1197,6 +1244,16 @@ namespace Murmli.Backend.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_settings_scopes_scope_id");
+                });
+
+            modelBuilder.Entity("Murmli.Backend.Data.Accounts.AccountStatus", b =>
+                {
+                    b.HasOne("Murmli.Backend.Data.Sync.SyncScope", null)
+                        .WithMany()
+                        .HasForeignKey("ScopeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_statuses_scopes_scope_id");
                 });
 
             modelBuilder.Entity("Murmli.Backend.Data.Ai.ItemRefinement", b =>

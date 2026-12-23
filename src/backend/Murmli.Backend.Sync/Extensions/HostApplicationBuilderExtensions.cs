@@ -38,6 +38,7 @@ public static class HostApplicationBuilderExtensions
             provider.GetRequiredService<SyncServerWriter>(),
             provider.GetRequiredService<IEnumerable<ISyncAccountBootstrapContributor>>(),
             provider.GetRequiredService<ISyncAccountNameContributor>(),
+            provider.GetRequiredService<ISyncAccountAccessSource>(),
             provider.GetRequiredService<TimeProvider>(),
             provider.GetRequiredService<IOptions<SyncOptions>>(),
             provider.GetRequiredService<ILogger<SyncAccountLifecycle>>()
@@ -56,6 +57,7 @@ public static class HostApplicationBuilderExtensions
             provider.GetRequiredService<SyncCommandParser>(),
             provider.GetRequiredService<SyncCommandUnit>(),
             provider.GetRequiredService<SyncAccountLifecycle>(),
+            provider.GetRequiredService<ISyncAccountAccessSource>(),
             provider.GetRequiredService<SyncChangeReader>(),
             provider.GetRequiredService<TimeProvider>(),
             provider.GetRequiredService<IOptions<SyncOptions>>(),

@@ -116,6 +116,10 @@ internal sealed class DatabaseAdministration(string connectionString)
     public Task RemoveBillingSettingAsync(string name) =>
         UpdateSingleRowAsync("DELETE FROM billing.settings WHERE name = @name", ("name", name));
 
+    // Personal scopes created before the status existed have no such row
+    public Task RemoveAccountStatusAsync(Guid personalScopeId) =>
+        UpdateSingleRowAsync("DELETE FROM accounts.statuses WHERE id = @target", ("target", personalScopeId));
+
     // Accounts created before credits existed have no such row
     public async Task RemoveCreditBalanceAsync(Guid accountId)
     {
@@ -261,6 +265,9 @@ internal sealed class DatabaseAdministration(string connectionString)
 
     public Task<HeldTransaction> LockScopeRowAsync(Guid scopeId) =>
         HoldAsync("SELECT id FROM sync.scopes WHERE id = @target FOR UPDATE", scopeId);
+
+    public Task<HeldTransaction> LockAccountStatusRowAsync(Guid personalScopeId) =>
+        HoldAsync("SELECT id FROM accounts.statuses WHERE id = @target FOR UPDATE", personalScopeId);
 
     public Task<HeldTransaction> LockScopesTableAsync() => HoldAsync("LOCK TABLE sync.scopes IN SHARE MODE", target: null);
 

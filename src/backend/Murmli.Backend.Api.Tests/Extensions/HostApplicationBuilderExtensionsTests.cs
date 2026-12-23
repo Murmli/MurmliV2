@@ -158,6 +158,7 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
         "twoAccountNameContributors",
         "Exactly one ISyncAccountNameContributor must be registered with AddSyncAccountNameContributor, but 2 are."
     )]
+    [InlineData("withoutAccountAccessSource", "One ISyncAccountAccessSource must be registered with AddSyncAccountAccessSource.")]
     public async Task AddApi_SyncDataTypeRegistrationBroken_FailsOptionsValidation(string scenario, string expectedError)
     {
         var builder = CreateSyncTestApiBuilder(BrokenConfigurationOf(scenario));
@@ -464,6 +465,9 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
                 break;
             case "twoAccountNameContributors":
                 builder.Services.AddSyncAccountNameContributor<SecondAccountNameContributor>();
+                break;
+            case "withoutAccountAccessSource":
+                builder.Services.RemoveAll<ISyncAccountAccessSource>();
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(scenario), scenario, "The scenario names no broken registration.");

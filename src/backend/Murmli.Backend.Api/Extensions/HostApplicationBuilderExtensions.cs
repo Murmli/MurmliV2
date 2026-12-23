@@ -89,10 +89,12 @@ public static class HostApplicationBuilderExtensions
             .AddSyncDataType<ShoppingListItemType>()
             .AddSyncDataType<ShoppingCategoryOrderType>()
             .AddSyncDataType<AccountSettingsType>()
-            .AddSyncDataType<AccountProfileType>();
+            .AddSyncDataType<AccountProfileType>()
+            .AddSyncDataType<AccountStatusType>();
         builder.Services.AddSyncAccountBootstrapContributor<FirstShoppingListContributor>();
         builder.Services.AddSyncAccountNameContributor<AccountProfileNameContributor>();
         builder.AddBilling();
+        builder.Services.AddSyncAccountAccessSource<AccountAccessSource>();
         builder.AddAi(new RefinementCatalog(ShoppingListItemType.DataTypeName, ShoppingCatalog.Units, ShoppingCatalog.Categories));
         builder.Services.AddOptions<ItemRefinementOptions>().BindConfiguration(ItemRefinementOptions.SectionName);
         builder

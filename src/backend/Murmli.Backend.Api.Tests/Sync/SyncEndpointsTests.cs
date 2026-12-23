@@ -50,7 +50,7 @@ public class SyncEndpointsTests(SyncApiFixture fixture) : IClassFixture<SyncApiF
         var databaseIdentity = await new DatabaseAdministration(fixture.ConnectionString).ReadDatabaseIdentityAsync();
         var token = SyncTokenFormat.Decode(syncResponse.Token);
         Assert.Equal(databaseIdentity, token.DatabaseIdentity);
-        Assert.Equal((block.ScopeId, scope.Epoch, 1L), Assert.Single(token.Scopes));
+        Assert.Equal((block.ScopeId, scope.Epoch, 2L), Assert.Single(token.Scopes));
         Assert.Equal(scope.Id, block.ScopeId);
     }
 
@@ -276,12 +276,17 @@ public class SyncEndpointsTests(SyncApiFixture fixture) : IClassFixture<SyncApiF
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Sync_NoChanges_AnswersWithOneStatementAfterAccountLookup(bool withSharedScope)
+    public async Task Sync_NoChanges_AnswersWithThreeStatementsAfterAccountLookup(bool withSharedScope)
     {
         var activities = new List<Activity>();
         var traceId = ActivityTraceId.CreateRandom();
         await using (
-            var api = await ApiHost.StartAsync(fixture.CreateDatabaseConnectionString(), activities: activities, testDataTypes: true)
+            var api = await ApiHost.StartAsync(
+                fixture.CreateDatabaseConnectionString(),
+                activities: activities,
+                testDataTypes: true,
+                usesRealAccountAccess: true
+            )
         )
         {
             var device = await SyncTestDevice.SignInAsync(api);
@@ -301,7 +306,7 @@ public class SyncEndpointsTests(SyncApiFixture fixture) : IClassFixture<SyncApiF
         }
 
         Assert.Equal(
-            2,
+            4,
             activities.Count(activity =>
                 activity.Source.Name == "Npgsql"
                 && activity.TraceId == traceId

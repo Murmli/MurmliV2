@@ -21,6 +21,8 @@ public sealed partial class SyncProcessor
 
     private const string BootstrapPhase = "bootstrap";
 
+    private const string AccountStatusPhase = "accountStatus";
+
     // An unsigned token can name any number of unknown scopes, an honest one at most 85
     private const int MaximumLoggedRemovedScopes = 100;
 
@@ -31,6 +33,8 @@ public sealed partial class SyncProcessor
     private readonly SyncCommandUnit unit;
 
     private readonly SyncAccountLifecycle lifecycle;
+
+    private readonly ISyncAccountAccessSource accessSource;
 
     private readonly SyncChangeReader changeReader;
 
@@ -47,6 +51,7 @@ public sealed partial class SyncProcessor
         SyncCommandParser parser,
         SyncCommandUnit unit,
         SyncAccountLifecycle lifecycle,
+        ISyncAccountAccessSource accessSource,
         SyncChangeReader changeReader,
         TimeProvider timeProvider,
         IOptions<SyncOptions> options,
@@ -58,6 +63,7 @@ public sealed partial class SyncProcessor
         this.parser = parser;
         this.unit = unit;
         this.lifecycle = lifecycle;
+        this.accessSource = accessSource;
         this.changeReader = changeReader;
         this.timeProvider = timeProvider;
         this.options = options.Value;
@@ -100,8 +106,17 @@ public sealed partial class SyncProcessor
                 return new SyncOutcome.AccountGone();
             }
 
+            phase = AccountStatusPhase;
+            var access = await accessSource.ReadAsync(caller.AccountId, cancellationToken);
             var visibleHeads = SyncChangeReader.GetVisibleHeads(heads, listed);
-            if (request.Commands.Count == 0 && token is not null && changeReader.IsUnchanged(token, visibleHeads))
+            if (access.StatusCommand is not null)
+            {
+                if (await lifecycle.RefreshAccountStatusAsync(caller.AccountId, cancellationToken) is null)
+                {
+                    return new SyncOutcome.AccountGone();
+                }
+            }
+            else if (request.Commands.Count == 0 && token is not null && changeReader.IsUnchanged(token, visibleHeads))
             {
                 using var response = new SyncResponseWriter(new MemoryStream(), options, SyncResponseEncoding.Identity);
                 response.WriteStart([]);
