@@ -13,8 +13,10 @@ public class SharedSubscriptionTelemetryTests(PostgresFixture postgres) : IClass
 {
     private const string ListName = "Hidden groceries";
 
+    private const int UsedCredits = 1827364501;
+
     [Fact]
-    public async Task Operations_NeverShowSecretsHashesOrNamesAndNoAnswerShowsAnAccountId()
+    public async Task Operations_NeverShowSecretsHashesNamesOrUsageAndNoAnswerShowsAnAccountId()
     {
         var activities = new List<Activity>();
         var logRecords = new List<LogRecord>();
@@ -72,6 +74,15 @@ public class SharedSubscriptionTelemetryTests(PostgresFixture postgres) : IClass
                 () => person.SendAuthorizedAsync(HttpMethod.Get, SharedSubscriptionRequests.Path)
             );
             memberId = Assert.Single((await payer.ReadSharedSubscriptionOverviewAsync()).Members).MemberId;
+            await CreditSteps.DebitAsync(api, person.AccountId, "order", UsedCredits);
+            await AssertNoAnswerShowsAnAccountIdAsync(
+                [payer.AccountId, person.AccountId],
+                () => payer.GetSharedSubscriptionOverviewAsync(),
+                () => payer.SendAuthorizedAsync(HttpMethod.Get, "/v1/credits"),
+                () => person.SendAuthorizedAsync(HttpMethod.Get, "/v1/credits"),
+                () => payer.SendAuthorizedAsync(HttpMethod.Get, "/v1/credits/bookings"),
+                () => person.SendAuthorizedAsync(HttpMethod.Get, "/v1/credits/bookings")
+            );
             var listId = await CreateListAsync(api, payer, ListName);
             var (offeringId, acceptanceId) = (Guid.NewGuid(), Guid.NewGuid());
             await AssertNoAnswerShowsAnAccountIdAsync(
@@ -152,7 +163,15 @@ public class SharedSubscriptionTelemetryTests(PostgresFixture postgres) : IClass
                 .Concat(metricSnapshots.Select(TestTelemetry.Describe)),
             description =>
                 Assert.All(
-                    [secret, Convert.ToHexString(hash), Convert.ToBase64String(hash), payer.DisplayName, person.DisplayName, ListName],
+                    [
+                        secret,
+                        Convert.ToHexString(hash),
+                        Convert.ToBase64String(hash),
+                        payer.DisplayName,
+                        person.DisplayName,
+                        ListName,
+                        $"{UsedCredits}",
+                    ],
                     hidden => Assert.DoesNotContain(hidden, description, StringComparison.OrdinalIgnoreCase)
                 )
         );

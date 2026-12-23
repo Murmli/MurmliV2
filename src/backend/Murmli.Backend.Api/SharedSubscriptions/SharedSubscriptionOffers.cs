@@ -44,14 +44,13 @@ internal sealed class SharedSubscriptionOffers(
             return (rejection, null);
         }
 
-        return (
-            null,
-            new ScopeOfferingResponse(
-                await reader.IsPayerAsync(accountId, cancellationToken)
-                    ? await reader.ReadPersonsAsync(RecipientsInSharedSubscriptionOf(accountId, scopeId), cancellationToken)
-                    : null
-            )
-        );
+        if (!await reader.IsPayerAsync(accountId, cancellationToken))
+        {
+            return (null, new ScopeOfferingResponse(null));
+        }
+
+        var recipients = await reader.ReadPersonsAsync(RecipientsInSharedSubscriptionOf(accountId, scopeId), cancellationToken);
+        return (null, new ScopeOfferingResponse([.. recipients.Select(person => new SharedSubscriptionMemberResponse(person.MemberId, person.Name))]));
     }
 
     public async Task<string?> AcceptAsync(Guid accountId, Guid operationId, Guid scopeId, CancellationToken cancellationToken = default)

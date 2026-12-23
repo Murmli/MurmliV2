@@ -184,6 +184,25 @@ public sealed class CreditLedger
             .Select(lots => lots.Key);
     }
 
+    // By lots, not by the time of the bookings: a reversal can still give credits back to an earlier period
+    public Task<List<CreditUsage>> GetUsageOfRunningPeriodAsync(Guid accountId, CancellationToken cancellationToken = default)
+    {
+        var now = timeProvider.GetUtcNow();
+        return context
+            .Set<CreditLot>()
+            .Where(lot => lot.AccountId == accountId && lot.SubscriptionId != null && lot.ExpiredAt == null && lot.ExpiresAt > now)
+            .Join(context.Set<CreditBookingLot>(), lot => lot.Id, change => change.LotId, (_, change) => change)
+            .Join(
+                context.Set<CreditBooking>().Where(booking => booking.ActionKind != null),
+                change => change.BookingId,
+                booking => booking.Id,
+                (change, booking) => new { booking.OrderingAccountId, change.Amount }
+            )
+            .GroupBy(change => change.OrderingAccountId)
+            .Select(changes => new CreditUsage(changes.Key, -changes.Sum(change => (long)change.Amount)))
+            .ToListAsync(cancellationToken);
+    }
+
     // Decides who pays: the payer of the shared subscription the account belongs to, otherwise the account itself.
     // The start runs in the transaction of the debit, so neither exists without the other
     public Task<CreditDebitResult> DebitAsync(

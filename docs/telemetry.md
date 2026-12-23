@@ -179,7 +179,7 @@ Das Neuschreiben des [Kontostatus](billing.md#marke-für-den-kontostatus) nach e
 | --- | --- | --- | --- | --- |
 | 2013 | `AccountStatusInterrupted` | Error mit Exception | – | eine Störung, meist der Datenbank, hat die Suche nach Marken, das Prüfen der [Abo-Teilung](billing.md#abo-teilung) eines Zahlers oder das Neuschreiben für mindestens ein Konto verhindert (geloggt ist die erste), der Dienst in der API pausiert 1 Minute |
 
-Die [Abo-Teilung](billing.md#abo-teilung) loggt nur Ids, nie Geheimnis, Hash, Link oder Namen (`SharedSubscriptionTelemetryTests` prüft das, auch für Spans und Metriken):
+Die [Abo-Teilung](billing.md#abo-teilung) loggt nur Ids, nie Geheimnis, Hash, Link oder Namen und auch nicht, wer wie viel verbraucht hat (`SharedSubscriptionTelemetryTests` prüft das, auch für Spans und Metriken):
 
 | Id | Event | Level | Properties | Wann |
 | --- | --- | --- | --- | --- |

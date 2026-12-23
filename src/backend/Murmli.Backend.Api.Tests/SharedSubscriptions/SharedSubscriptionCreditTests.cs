@@ -55,6 +55,53 @@ public class SharedSubscriptionCreditTests(PostgresFixture postgres) : IClassFix
     }
 
     [Fact]
+    public async Task Usage_OfPayerAndMembers_IsShownToThePayerInWholePercentOfWhatIsUsed()
+    {
+        await using var api = await StartAsync();
+        var (payer, members) = await SignInSharedAsync(api, 2);
+        await AssertUsageAsync(payer, own: 0, former: 0, (members[0], 0), (members[1], 0));
+
+        await CreditSteps.DebitAsync(api, payer.AccountId, "order", 10);
+        await CreditSteps.DebitAsync(api, members[0].AccountId, "order", 20);
+        await AssertUsageAsync(payer, own: 33, former: 0, (members[0], 67), (members[1], 0));
+
+        await CreditSteps.DebitAsync(api, members[1].AccountId, "reversed", 5);
+        await CreditSteps.ReverseAsync(api, members[1].AccountId, "reversed");
+        await CreditSteps.DebitAsync(api, members[1].AccountId, "kept", 50);
+
+        await AssertUsageAsync(payer, own: 13, former: 0, (members[0], 25), (members[1], 63));
+        await members[0].GetSharedSubscriptionOverviewAsync().FailAsync(HttpStatusCode.Forbidden, TestProblemTypes.NotSharedSubscriptionPayer);
+    }
+
+    [Fact]
+    public async Task Usage_OfAnEarlierPeriodAndOfFormerMembers_CountsOnlyTheRunningPeriodAndNamesNobody()
+    {
+        await using var api = await StartAsync();
+        var (payer, members) = await SignInSharedAsync(api, 3);
+        await CreditSteps.DebitAsync(api, members[0].AccountId, "earlier", 4 * Price);
+        await CreditSteps.DebitAsync(api, members[0].AccountId, "earlier-reversed", Price);
+        api.TimeProvider.SetUtcNow(PeriodEnd);
+        await AssertUsageAsync(payer, own: 0, former: 0, (members[0], 0), (members[1], 0), (members[2], 0));
+        api.RevenueCat.SetSubscriptions(payer.AccountId, RevenueCatSteps.CreateSubscription($"sub-{payer.AccountId}", 30, 60));
+        await RevenueCatSteps.RefreshAsync(api, payer.AuthUserId);
+
+        await CreditSteps.ReverseAsync(api, members[0].AccountId, "earlier-reversed");
+        foreach (var member in members)
+        {
+            await CreditSteps.DebitAsync(api, member.AccountId, "order", Price);
+        }
+
+        await members[1].LeaveSubscriptionAsync().SucceedAsync();
+        Assert.Equal(HttpStatusCode.NoContent, await api.DeleteMeAsync(members[2].AuthUserId));
+
+        await AssertUsageAsync(payer, own: 0, former: 67, (members[0], 33));
+        Assert.DoesNotContain(
+            (await CreditQueries.ReadAsync(api, payer.AccountId)).Bookings,
+            booking => booking.OrderingAccountId == members[2].AccountId
+        );
+    }
+
+    [Fact]
     public async Task Orders_WithoutCoverOfThePayer_AreCaughtUpInTheOrderOfAllItsAccounts()
     {
         await using var api = await StartAsync();
@@ -491,6 +538,16 @@ public class SharedSubscriptionCreditTests(PostgresFixture postgres) : IClassFix
         api.TimeProvider.Advance(TimeSpan.FromMinutes(1));
 
         Assert.Equal((AccountAccessReason.Credits, AccountAccessReason.None), (before, await ReadAccessReasonAsync(api, members[0])));
+    }
+
+    private static async Task AssertUsageAsync(SyncTestDevice payer, int own, int former, params (SyncTestDevice Device, int Percent)[] members)
+    {
+        var overview = await payer.ReadSharedSubscriptionOverviewAsync();
+        Assert.Equal((own, former), (overview.OwnUsagePercent, overview.FormerMembersUsagePercent));
+        Assert.Equal(
+            members.Select(member => (member.Device.DisplayName, member.Percent)).Order(),
+            overview.Members.Select(member => (member.Name, member.UsagePercent)).Order()
+        );
     }
 
     private static async Task<IEnumerable<int>> ReadAmountsAsync(SyncTestDevice device) =>
