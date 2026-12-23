@@ -16,6 +16,8 @@ internal sealed class InvitationLinks(IOptions<SharingOptions> options)
         Span<byte> secretBytes = stackalloc byte[SecretByteCount];
         if (
             secret.Length != SecretLength
+            // TryDecodeFromChars throws on invalid characters
+            || !Base64Url.IsValid(secret)
             || !Base64Url.TryDecodeFromChars(secret, secretBytes, out var writtenByteCount)
             || writtenByteCount != SecretByteCount
         )
