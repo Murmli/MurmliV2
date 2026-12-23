@@ -180,56 +180,59 @@ public class SyncCleanupServiceTests(PostgresFixture postgres) : IClassFixture<P
     {
         var connectionString = postgres.CreateDatabaseConnectionString();
         var logRecords = new List<LogRecord>();
-        await using var api = await ApiHost.StartAsync(connectionString, logRecords: logRecords, testDataTypes: true);
-        var device = await SyncTestDevice.SignInAsync(api);
-        var start = api.TimeProvider.GetUtcNow();
-        var resendTime = start + Retention + SafetyMargin + TimeSpan.FromMinutes(1);
-        var create = device.CreateNote(
-            Guid.NewGuid(),
-            scenario switch
-            {
-                "originalApplied" => start,
-                "originalRejectedClockAhead" => resendTime + ClockAheadTolerance - TimeSpan.FromMinutes(1),
-                _ => throw new ArgumentOutOfRangeException(nameof(scenario), scenario, null),
-            },
-            "note"
-        );
-        await device.SyncAsync(create);
-        api.TimeProvider.SetUtcNow(resendTime);
-        var claimed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var released = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        Task<SyncResponse> resend;
-        using (
-            ListenToStatements(
-                connectionString,
-                activity =>
-                {
-                    // ON CONFLICT DO NOTHING locks no row, so no held lock can put the removal between claim and read
-                    if (
-                        activity.GetTagItem("db.query.text") is string queryText
-                        && queryText.StartsWith("INSERT INTO sync.processed_commands", StringComparison.Ordinal)
-                        && claimed.TrySetResult()
-                    )
-                    {
-                        released.Task.Wait(TestContext.Current.CancellationToken);
-                    }
-                }
-            )
-        )
+        await using (var api = await ApiHost.StartAsync(connectionString, logRecords: logRecords, testDataTypes: true))
         {
-            resend = device.SyncAsync(create);
-            try
+            var device = await SyncTestDevice.SignInAsync(api);
+            var start = api.TimeProvider.GetUtcNow();
+            var resendTime = start + Retention + SafetyMargin + TimeSpan.FromMinutes(1);
+            var create = device.CreateNote(
+                Guid.NewGuid(),
+                scenario switch
+                {
+                    "originalApplied" => start,
+                    "originalRejectedClockAhead" => resendTime + ClockAheadTolerance - TimeSpan.FromMinutes(1),
+                    _ => throw new ArgumentOutOfRangeException(nameof(scenario), scenario, null),
+                },
+                "note"
+            );
+            await device.SyncAsync(create);
+            api.TimeProvider.SetUtcNow(resendTime);
+            var claimed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var released = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            Task<SyncResponse> resend;
+            using (
+                ListenToStatements(
+                    connectionString,
+                    activity =>
+                    {
+                        // ON CONFLICT DO NOTHING locks no row, so no held lock can put the removal between claim and read
+                        if (
+                            activity.GetTagItem("db.query.text") is string queryText
+                            && queryText.StartsWith("INSERT INTO sync.processed_commands", StringComparison.Ordinal)
+                            && claimed.TrySetResult()
+                        )
+                        {
+                            released.Task.Wait(TestContext.Current.CancellationToken);
+                        }
+                    }
+                )
+            )
             {
-                Assert.Same(claimed.Task, await Task.WhenAny(claimed.Task, resend));
-                await RunCleanupAsync(api);
+                resend = device.SyncAsync(create);
+                try
+                {
+                    Assert.Same(claimed.Task, await Task.WhenAny(claimed.Task, resend));
+                    await RunCleanupAsync(api);
+                }
+                finally
+                {
+                    released.SetResult();
+                }
             }
-            finally
-            {
-                released.SetResult();
-            }
+
+            Assert.Equal(new SyncCommandResult(SyncTestCommands.GetId(create), expectedStatus, expectedReason), Assert.Single((await resend).Results));
         }
 
-        Assert.Equal(new SyncCommandResult(SyncTestCommands.GetId(create), expectedStatus, expectedReason), Assert.Single((await resend).Results));
         // Includes the creates of the first list and the account profile from the sign-in
         Assert.Equal(
             3,
