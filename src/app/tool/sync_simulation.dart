@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'sync_simulation/console.dart';
 import 'sync_simulation/environment.dart';
 import 'sync_simulation/output.dart';
 import 'sync_simulation/processes.dart';
@@ -10,12 +11,41 @@ import 'sync_simulation/simulation_run.dart';
 const _backendDirectory = '../backend';
 const _testProject = 'Murmli.Backend.Api.Tests';
 const _logDirectory = 'build/sync_simulation';
+const _interruptedExitCode = 130;
+
+/// Completes with the first Ctrl+C.
+final _interrupt = Completer<void>();
 
 Future<void> main(List<String> arguments) async {
-  final passed = await _run(arguments);
+  final console = InterruptConsole.open();
+  var passed = false;
+  try {
+    console.interrupts.listen(_onInterrupt);
+    passed = await _run(arguments);
+  } on Object catch (error, stackTrace) {
+    stderr.writeln(maskTokens('$error\n$stackTrace'));
+  } finally {
+    await console.restore();
+  }
   await stdout.flush();
   await stderr.flush();
-  exit(passed ? 0 : 1);
+  exit(
+    _interrupt.isCompleted
+        ? _interruptedExitCode
+        : passed
+        ? 0
+        : 1,
+  );
+}
+
+void _onInterrupt(void _) {
+  ProgressLine.endShown();
+  if (_interrupt.isCompleted) {
+    stdout.writeln('Still stopping, please wait');
+    return;
+  }
+  stdout.writeln('Interrupted: stopping the simulation and its environment');
+  _interrupt.complete();
 }
 
 Future<bool> _run(List<String> arguments) async {
@@ -26,16 +56,23 @@ Future<bool> _run(List<String> arguments) async {
   try {
     await readOutput('docker', ['version', '--format', '{{.Server.Version}}']);
   } on Exception {
-    stderr.writeln(
-      'Docker is not reachable. Start Docker Desktop and run the command again.',
-    );
-    return false;
+    if (!_interrupt.isCompleted) {
+      stderr.writeln(
+        'Docker is not reachable. '
+        'Start Docker Desktop and run the command again.',
+      );
+      return false;
+    }
   }
   final SimulationUrls? attached;
   try {
     attached = readAttachedUrls(Platform.environment);
   } on FormatException catch (error) {
     stderr.writeln(maskTokens(error.message));
+    return false;
+  }
+  if (_interrupt.isCompleted) {
+    _reportEnvironment(attached: attached != null, stopped: true);
     return false;
   }
   final runId = '${_timestamp()}-$pid';
@@ -49,6 +86,11 @@ Future<bool> _run(List<String> arguments) async {
       _reportFailure('The run was not started.', logs);
       return false;
     }
+    // Ending leftovers is never cut in half, so an interrupt takes effect here.
+    if (_interrupt.isCompleted) {
+      _reportEnvironment(attached: attached != null, stopped: true);
+      return false;
+    }
     final run = await SimulationRun.begin(
       RunStateFile(_logPath('$runId.json')),
       log: logs.first.add,
@@ -56,9 +98,14 @@ Future<bool> _run(List<String> arguments) async {
     var passed = false;
     var stopped = false;
     try {
-      passed = environmentLog == null
-          ? await _runInRunningEnvironment(run, attached!, simulationLog)
-          : await _runInNewEnvironment(run, environmentLog, simulationLog);
+      if (!_interrupt.isCompleted) {
+        passed = await Future.any([
+          _interrupt.future.then((_) => false),
+          environmentLog == null
+              ? _runInRunningEnvironment(run, attached!, simulationLog)
+              : _runInNewEnvironment(run, environmentLog, simulationLog),
+        ]);
+      }
     } finally {
       stopped = await run.stop();
       if (!stopped) {
@@ -66,11 +113,7 @@ Future<bool> _run(List<String> arguments) async {
           stderr.writeln('Log: ${log.path}');
         }
       }
-      if (environmentLog == null) {
-        stdout.writeln('Environment: left running');
-      } else if (stopped) {
-        stdout.writeln('Environment: stopped');
-      }
+      _reportEnvironment(attached: environmentLog == null, stopped: stopped);
     }
     return passed && stopped;
   });
@@ -106,6 +149,14 @@ void _reportFailure(String text, List<RunLog> logs) {
   stderr.writeln(maskTokens(text));
   for (final log in logs) {
     stderr.writeln('Log: ${log.path}');
+  }
+}
+
+void _reportEnvironment({required bool attached, required bool stopped}) {
+  if (attached) {
+    stdout.writeln('Environment: left running');
+  } else if (stopped) {
+    stdout.writeln('Environment: stopped');
   }
 }
 
@@ -155,12 +206,19 @@ Future<bool> _runInNewEnvironment(
     );
     await run.requireEnvironmentIdentified();
   } on Object catch (error, stackTrace) {
+    // Stopping the run is what ended the start.
+    if (_interrupt.isCompleted) {
+      return false;
+    }
     starting.end();
     stdout.writeln('Environment: failed to start');
     _reportFailure(['$error', ...environmentLog.tail].join('\n'), [
       environmentLog,
     ]);
     environmentLog.add('$error\n$stackTrace');
+    return false;
+  }
+  if (_interrupt.isCompleted) {
     return false;
   }
   starting.end();
@@ -237,6 +295,9 @@ Future<bool> _runSimulation(
     await simulation.drain();
   } finally {
     running.end();
+  }
+  if (_interrupt.isCompleted) {
+    return false;
   }
   if (code == 0) {
     stdout.writeln('Simulation: passed');

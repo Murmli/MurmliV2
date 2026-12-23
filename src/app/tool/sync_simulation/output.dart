@@ -111,6 +111,7 @@ class ProgressLine {
       }
       return;
     }
+    _shown = this;
     stdout.write(_text);
     final elapsed = Stopwatch()..start();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
@@ -119,6 +120,11 @@ class ProgressLine {
       stdout.write('\r$counted');
     });
   }
+
+  static ProgressLine? _shown;
+
+  /// Ends the line that counts in the terminal, so that a message can follow.
+  static void endShown() => _shown?.end();
 
   final String _text;
   final bool transient;
