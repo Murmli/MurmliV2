@@ -79,7 +79,7 @@ public class CreditLedgerTelemetryTests(PostgresFixture postgres)
             {
                 ["startingCredits|own"] = 2,
                 ["quota|own"] = 1,
-                ["expiry|own"] = 1,
+                ["expiry|own"] = 2,
                 ["debit|own"] = 1,
                 ["debit|payer"] = 3,
                 ["reversal|payer"] = 2,

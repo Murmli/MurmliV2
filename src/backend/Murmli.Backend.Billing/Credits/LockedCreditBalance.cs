@@ -4,7 +4,7 @@ using Murmli.Backend.Data.Billing;
 
 namespace Murmli.Backend.Billing.Credits;
 
-// Valid only inside the callback of CreditLedger.ExecuteAsync, whose transaction holds the lock
+// Valid only while the transaction that locked the balance is open
 public sealed class LockedCreditBalance
 {
     private readonly CreditLedger ledger;

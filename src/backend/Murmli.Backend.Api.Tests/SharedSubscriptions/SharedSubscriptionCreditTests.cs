@@ -1,6 +1,7 @@
 using System.Net;
 using Murmli.Backend.Api.Tests.Infrastructure;
 using Murmli.Backend.Billing.Credits;
+using Murmli.Backend.Data.Billing;
 using Murmli.Backend.Data.Extensions;
 using static Murmli.Backend.Api.Tests.Infrastructure.SharedSubscriptionSteps;
 
@@ -192,6 +193,58 @@ public class SharedSubscriptionCreditTests(PostgresFixture postgres) : IClassFix
         await ItemRefinementSteps.RunAsync(api);
         Assert.Empty(await ItemRefinementSteps.ReadRefinementsAsync(api));
         Assert.Equal((4, 3), await ItemRefinementSteps.CountOrderBookingsAsync(api, payer.AccountId));
+    }
+
+    [Theory]
+    [InlineData(1, -6)]
+    [InlineData(StartingCredits + 2, 2)]
+    public async Task Approval_Repeated_SettlesTheOwnBalanceOnce(int used, int expired)
+    {
+        await using var api = await StartAsync();
+        var payer = await SignInPayerAsync(api);
+        var person = await SyncTestDevice.SignInAsync(api);
+        await CreditSteps.DebitAsync(api, person.AccountId, "order", used);
+        await CreditSteps.GrantAsync(api, person.AccountId, "own", Quota);
+        var join = await person.RequestJoinValidAsync((await payer.InviteToSubscriptionValidAsync()).GetSecret());
+        var bookingsOfThePayer = (await CreditQueries.ReadAsync(api, payer.AccountId)).Bookings.Count;
+        var operationId = Guid.NewGuid();
+
+        await payer.ApproveJoinAsync(join.JoinId, operationId).SucceedAsync();
+        await payer.ApproveJoinAsync(join.JoinId, operationId).SucceedAsync();
+
+        var credits = await CreditQueries.ReadAsync(api, person.AccountId);
+        Assert.Equal((StartingCredits, expired), Assert.Single(credits.GetChanges(CreditSteps.StartingCreditsExpiryOperationId)));
+        Assert.Single(credits.Bookings, booking => booking.Kind == CreditBookingKind.Expiry);
+        Assert.Equal(Quota, await CreditSteps.GetBalanceAsync(api, person.AccountId));
+        Assert.Equal(bookingsOfThePayer, (await CreditQueries.ReadAsync(api, payer.AccountId)).Bookings.Count);
+    }
+
+    [Theory]
+    [InlineData("decline")]
+    [InlineData("withdraw")]
+    [InlineData("expiry")]
+    public async Task Join_EndsWithoutApproval_BooksNothing(string end)
+    {
+        await using var api = await StartAsync();
+        var payer = await SignInPayerAsync(api);
+        var person = await SyncTestDevice.SignInAsync(api);
+        var join = await person.RequestJoinValidAsync((await payer.InviteToSubscriptionValidAsync()).GetSecret());
+
+        switch (end)
+        {
+            case "decline":
+                await payer.DeclineJoinAsync(join.JoinId).SucceedAsync();
+                break;
+            case "withdraw":
+                await person.WithdrawJoinAsync(join.JoinId).SucceedAsync();
+                break;
+            default:
+                api.TimeProvider.Advance(TimeSpan.FromDays(2));
+                await payer.ApproveJoinAsync(join.JoinId).FailAsync(HttpStatusCode.NotFound, TestProblemTypes.SharedSubscriptionJoinNotOpen);
+                break;
+        }
+
+        Assert.Equal(CreditBookingKind.StartingCredits, Assert.Single((await CreditQueries.ReadAsync(api, person.AccountId)).Bookings).Kind);
     }
 
     [Theory]

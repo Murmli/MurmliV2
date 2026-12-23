@@ -192,7 +192,7 @@ Zwei Endpunkte für die App ([#278](https://github.com/Murmli/MurmliV2/issues/27
 | --- | --- | --- |
 | `bookings` | Liste | höchstens 50 Buchungen, die neuesten zuerst; leer ohne Buchungen |
 | `bookings[].kind` | Text | Art: `startingCredits` (Startguthaben), `quota` (Kontingent), `debit` (Abbuchung), `reversal` (Rückbuchung) oder `expiry` (Verfall) |
-| `bookings[].cause` | Text oder `null` | nur beim Verfall sein Anlass: `date` (Verfallsdatum), `subscription` (Wechsel des Abo-Stands) oder `storeRefund` (Erstattung durch den Store) |
+| `bookings[].cause` | Text oder `null` | nur beim Verfall sein Anlass: `date` (Verfallsdatum), `subscription` (im Zusammenhang mit einem Abo oder einer Abo-Teilung, nach den Regeln aus [Murmli/BackOffice#23](https://github.com/Murmli/BackOffice/issues/23)) oder `storeRefund` (Erstattung durch den Store) |
 | `bookings[].actionKind` | Text oder `null` | nur bei Abbuchung und Rückbuchung die Art der Aktion, dieselbe Kennung wie in `prices` |
 | `bookings[].amount` | Zahl, nie 0 | Änderung des Kontostands, das Vorzeichen ist die Richtung; auch ein Verfall kann ihn heben, wenn eine Charge mit einem Rest unter 0 verfällt |
 | `bookings[].bookedAt` | Zahl | Zeitpunkt der Buchung, beim Verfall nach Datum das Verfallsdatum und nicht der Zeitpunkt der Anfrage, die ihn festhält |

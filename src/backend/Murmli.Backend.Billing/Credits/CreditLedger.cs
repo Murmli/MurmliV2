@@ -284,6 +284,27 @@ public sealed class CreditLedger
             cancellationToken
         );
 
+    // In the transaction of the caller, as its last lock. The caller calls RecordCommittedBookings after the commit
+    public async Task ExpireStartingCreditsInCurrentTransactionAsync(Guid accountId, CancellationToken cancellationToken = default)
+    {
+        if (await LockBalanceAsync(accountId, cancellationToken) is not { } balance)
+        {
+            return;
+        }
+
+        var now = timeProvider.GetUtcNow().TruncateToMilliseconds();
+        await ChangeBalanceAsync(
+            balance,
+            now,
+            lots =>
+            {
+                new LockedCreditBalance(this, context, balance, now, lots).ExpireStartingCredits();
+                return Task.CompletedTask;
+            },
+            cancellationToken
+        );
+    }
+
     private async Task<TResult> ExecuteUnitAsync<TResult>(
         Func<CancellationToken, Task<TResult>> executeAttemptAsync,
         CancellationToken cancellationToken
