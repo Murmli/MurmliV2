@@ -100,9 +100,10 @@ public class SharedSubscriptionOfferTests(PostgresFixture postgres) : IClassFixt
         await using var api = await StartAsync(connectionString);
         var payer = await SignInPayerAsync(api);
         var member = await SyncTestDevice.SignInAsync(api);
+        await SubscribeAndUseCreditsAsync(api, member);
         await AddMemberAsync(payer, member);
         var listId = await CreateListAsync(api, member);
-        await LockAfterRefundAsync(api, member);
+        await EndSubscriptionAsync(api, member);
         await member.CreateInvitationAsync(listId).FailAsync(HttpStatusCode.Forbidden, TestProblemTypes.AccountMayNotShare);
 
         await member.OfferListAsync(listId).FailAsync(HttpStatusCode.Forbidden, TestProblemTypes.AccountMayNotShare);

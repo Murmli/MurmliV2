@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using System.Diagnostics.Metrics;
+using Murmli.Backend.Billing.Credits;
 using Murmli.Backend.Data.Billing;
 
 namespace Murmli.Backend.Billing.Diagnostics;
@@ -44,8 +45,15 @@ internal sealed class BillingTelemetry
         deviations = meter.CreateCounter<long>("murmli.billing.revenuecat.deviations", "{deviation}");
     }
 
-    public void RecordBooking(CreditBookingKind kind) =>
-        bookings.Add(1, new KeyValuePair<string, object?>("murmli.billing.booking.kind", kind.Key));
+    public void RecordBooking(CreditBooking booking)
+    {
+        var origin = booking.ActionKind is null || booking.OrderingAccountId == booking.AccountId ? CreditOrigin.Own : CreditOrigin.Payer;
+        bookings.Add(
+            1,
+            new KeyValuePair<string, object?>("murmli.billing.booking.kind", booking.Kind.Key),
+            new KeyValuePair<string, object?>("murmli.billing.booking.origin", origin.Key)
+        );
+    }
 
     public void RecordEventReceived() => receivedEvents.Add(1);
 

@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Murmli.Backend.Ai.Diagnostics;
 using Murmli.Backend.Billing.Credits;
+using Murmli.Backend.Billing.Extensions;
 using Murmli.Backend.Billing.Settings;
 using Murmli.Backend.Data;
 using Murmli.Backend.Data.Ai;
@@ -80,44 +81,55 @@ public sealed partial class ItemRefinementRunner
             return false;
         }
 
-        try
-        {
-            await ResumeAsync(scope.ServiceProvider, refinement, cancellationToken);
-        }
-        catch (Exception exception) when (refinement.AccountId is not null && !cancellationToken.IsCancellationRequested)
-        {
-            // Several due orders of one payer would otherwise end every round before an entry of any other payer starts
-            failedPayers.Add(refinement.AccountId.Value, exception);
-        }
-
-        return true;
-    }
-
-    private async Task ResumeAsync(IServiceProvider services, ItemRefinement refinement, CancellationToken cancellationToken)
-    {
-        var context = services.GetRequiredService<MurmliDbContext>();
         // One statement with the claim: once it is lost, the entry may already hold the result of another worker and would look changed by hand
         var claimed = await OwnedRow(context, refinement)
             .Select(row => new
             {
                 Item = context.Set<ShoppingListItem>().SingleOrDefault(item => item.Id == row.ItemId),
                 IsCreatorActive = context.Users.Any(user => user.Id == row.AccountId && user.DeletionStartedAt == null),
+                // Who has paid, not who pays for the creator now
+                PayerId = context
+                    .Set<CreditBooking>()
+                    .Where(debit => debit.Id == row.OrderId)
+                    .Select(debit => (Guid?)debit.AccountId)
+                    .SingleOrDefault(),
             })
             .AsNoTracking()
             .SingleOrDefaultAsync(cancellationToken);
         if (claimed is null)
         {
-            return;
+            return true;
         }
 
-        if (refinement.Articles is null && !IsUnchanged(claimed.Item, refinement))
+        try
+        {
+            await ResumeAsync(scope.ServiceProvider, claimed.Item, refinement, claimed.IsCreatorActive, cancellationToken);
+        }
+        catch (Exception exception) when (claimed.PayerId is not null && !cancellationToken.IsCancellationRequested)
+        {
+            // Several due orders of one payer would otherwise end every round before an entry of any other payer starts
+            failedPayers.Add(claimed.PayerId.Value, exception);
+        }
+
+        return true;
+    }
+
+    private async Task ResumeAsync(
+        IServiceProvider services,
+        ShoppingListItem? item,
+        ItemRefinement refinement,
+        bool isCreatorActive,
+        CancellationToken cancellationToken
+    )
+    {
+        if (refinement.Articles is null && !IsUnchanged(item, refinement))
         {
             await services.GetRequiredService<CreditLedger>().ReverseAsync(refinement.OrderId, cancellationToken);
-            await OwnedRow(context, refinement).ExecuteDeleteAsync(cancellationToken);
+            await OwnedRow(services.GetRequiredService<MurmliDbContext>(), refinement).ExecuteDeleteAsync(cancellationToken);
             return;
         }
 
-        await RefineAsync(services, claimed.Item, refinement, claimed.IsCreatorActive, cancellationToken);
+        await RefineAsync(services, item, refinement, isCreatorActive, cancellationToken);
     }
 
     private async Task<bool> StartNextAsync(Dictionary<Guid, Exception> failedPayers, CancellationToken cancellationToken)
@@ -140,7 +152,7 @@ public sealed partial class ItemRefinementRunner
         {
             ItemId = raw.Item.Id,
             OrderId = Guid.NewGuid(),
-            AccountId = raw.PayerId,
+            AccountId = raw.CreatorId,
             CheckedChangedAt = raw.Item.CheckedChangedAt,
             NextAttemptAt = now + ClaimDuration,
             FailedAttempts = 0,
@@ -159,7 +171,7 @@ public sealed partial class ItemRefinementRunner
 
         if (isStarted)
         {
-            await RefineAsync(scope.ServiceProvider, raw.Item, refinement, isCreatorActive: raw.PayerId is not null, cancellationToken);
+            await RefineAsync(scope.ServiceProvider, raw.Item, refinement, isCreatorActive: raw.CreatorId is not null, cancellationToken);
         }
 
         return true;
@@ -178,8 +190,11 @@ public sealed partial class ItemRefinementRunner
                     $"""
                     UPDATE ai.item_refinements SET next_attempt_at = {now + ClaimDuration}
                     WHERE item_id = (
-                        SELECT item_id FROM ai.item_refinements
-                        WHERE next_attempt_at <= {now} AND (account_id = ANY({skippedPayerIds})) IS NOT TRUE
+                        SELECT item_id FROM ai.item_refinements AS refinement
+                        WHERE next_attempt_at <= {now} AND NOT EXISTS (
+                            SELECT 1 FROM billing.bookings AS debit
+                            WHERE debit.id = refinement.order_id AND debit.account_id = ANY({skippedPayerIds})
+                        )
                         ORDER BY next_attempt_at
                         LIMIT 1
                         FOR UPDATE SKIP LOCKED
@@ -200,14 +215,26 @@ public sealed partial class ItemRefinementRunner
     )
     {
         var coveredAccountIds = ledger.GetCoveredAccountIds();
-        // The only place that decides who pays for an entry: its creator
-        var payers = context
+        // The creator orders an entry. The debit decides again who pays, under its locks
+        var creators = context
             .Set<SyncMemberEntry>()
             .Join(
                 context.Users.Where(user => user.DeletionStartedAt == null),
                 member => member.AccountId,
                 user => user.Id,
                 (member, user) => new { MemberId = member.Id, AccountId = user.Id }
+            )
+            .LeftJoin(
+                context.GetCreditPayers(),
+                creator => creator.AccountId,
+                payer => payer.AccountId,
+                (creator, payer) =>
+                    new
+                    {
+                        creator.MemberId,
+                        creator.AccountId,
+                        PayerId = (Guid?)payer!.PayerAccountId ?? creator.AccountId,
+                    }
             );
         return context
             .Set<ShoppingListItem>()
@@ -215,23 +242,29 @@ public sealed partial class ItemRefinementRunner
             .Where(IsRefinable(now))
             .Where(item => !context.Set<ItemRefinement>().Any(refinement => refinement.ItemId == item.Id))
             .LeftJoin(
-                payers,
+                creators,
                 item => item.CreatedByMemberId,
-                payer => payer.MemberId,
-                (item, payer) => new { Item = item, PayerId = (Guid?)payer!.AccountId }
+                creator => creator.MemberId,
+                (item, creator) =>
+                    new
+                    {
+                        Item = item,
+                        CreatorId = (Guid?)creator!.AccountId,
+                        PayerId = (Guid?)creator.PayerId,
+                    }
             )
             .Where(entry =>
                 entry.PayerId == null || (coveredAccountIds.Contains(entry.PayerId.Value) && !skippedPayerIds.Contains(entry.PayerId.Value))
             )
             .OrderBy(entry => entry.Item.FreeTextArrivedAt)
-            .Select(entry => new RawEntry(entry.Item, entry.PayerId))
+            .Select(entry => new RawEntry(entry.Item, entry.CreatorId, entry.PayerId))
             .FirstOrDefaultAsync(cancellationToken);
     }
 
     private static async Task<bool> TryStartAsync(IServiceProvider services, ItemRefinement refinement, CancellationToken cancellationToken)
     {
         var context = services.GetRequiredService<MurmliDbContext>();
-        if (refinement.AccountId is not { } payerId)
+        if (refinement.AccountId is not { } creatorId)
         {
             return await TryAddRowAsync(context, refinement, cancellationToken);
         }
@@ -242,7 +275,7 @@ public sealed partial class ItemRefinementRunner
         var result = await services
             .GetRequiredService<CreditLedger>()
             .DebitAsync(
-                payerId,
+                creatorId,
                 refinement.OrderId,
                 CreditActionKind.RefineShoppingListItem,
                 price,
@@ -463,5 +496,5 @@ public sealed partial class ItemRefinementRunner
     private static IQueryable<ItemRefinement> OwnedRow(MurmliDbContext context, ItemRefinement refinement) =>
         context.Set<ItemRefinement>().Where(row => row.ItemId == refinement.ItemId && row.NextAttemptAt == refinement.NextAttemptAt);
 
-    private sealed record RawEntry(ShoppingListItem Item, Guid? PayerId);
+    private sealed record RawEntry(ShoppingListItem Item, Guid? CreatorId, Guid? PayerId);
 }

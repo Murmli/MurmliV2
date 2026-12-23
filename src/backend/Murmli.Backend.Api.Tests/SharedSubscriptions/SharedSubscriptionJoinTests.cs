@@ -81,6 +81,11 @@ public class SharedSubscriptionJoinTests(PostgresFixture postgres) : IClassFixtu
         await using var api = await StartAsync(connectionString);
         var (payer, person, secret) = await InviteAsync(api);
         var join = await person.RequestJoinValidAsync(secret);
+        if (isRefundLocked)
+        {
+            await SubscribeAndUseCreditsAsync(api, person);
+        }
+
         if (isPayer)
         {
             await SubscribeAsync(api, person);
@@ -94,7 +99,7 @@ public class SharedSubscriptionJoinTests(PostgresFixture postgres) : IClassFixtu
 
         if (isRefundLocked)
         {
-            await LockAfterRefundAsync(api, person);
+            await EndSubscriptionAsync(api, person);
         }
 
         if (isFull)

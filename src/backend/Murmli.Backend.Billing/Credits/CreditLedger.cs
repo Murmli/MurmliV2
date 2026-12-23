@@ -55,7 +55,7 @@ public sealed class CreditLedger
     {
         foreach (var entry in context.ChangeTracker.Entries<CreditBooking>())
         {
-            telemetry.RecordBooking(entry.Entity.Kind);
+            telemetry.RecordBooking(entry.Entity);
         }
     }
 
@@ -168,9 +168,10 @@ public sealed class CreditLedger
             .Select(lots => lots.Key);
     }
 
+    // Decides who pays: the payer of the shared subscription the account belongs to, otherwise the account itself.
     // The start runs in the transaction of the debit, so neither exists without the other
     public Task<CreditDebitResult> DebitAsync(
-        Guid accountId,
+        Guid orderingAccountId,
         Guid orderId,
         CreditActionKind actionKind,
         int amount,
@@ -179,21 +180,22 @@ public sealed class CreditLedger
     )
     {
         ThrowIfNotPositive(amount);
-        var operation = CreateOperation(accountId, orderId.ToString()) with { BookingId = orderId };
         return ExecuteUnitAsync(
             async attemptCancellationToken =>
             {
                 // Without a row nothing is locked, so a later read could see the lot of a concurrent first grant
-                if (await LockBalanceAsync(accountId, attemptCancellationToken) is not { } balance)
+                if (await LockPayingBalanceAsync(orderingAccountId, attemptCancellationToken) is not { } balance)
                 {
                     return CreditDebitResult.NotCovered;
                 }
 
-                if (await IsBookedAsync(operation, attemptCancellationToken))
+                // On all balances: the payer may have changed before a repetition
+                if (await context.Set<CreditBooking>().AnyAsync(booking => booking.Id == orderId, attemptCancellationToken))
                 {
                     return CreditDebitResult.AlreadyBooked;
                 }
 
+                var operation = CreateOperation(balance.AccountId, orderId.ToString()) with { BookingId = orderId };
                 var result = CreditDebitResult.NotCovered;
                 await ChangeBalanceAsync(
                     balance,
@@ -208,7 +210,7 @@ public sealed class CreditLedger
                         result = CreditDebitResult.NotStarted;
                         if (await tryStartAsync(attemptCancellationToken))
                         {
-                            AddDebit(operation, actionKind, lots, amount);
+                            AddDebit(operation, actionKind, orderingAccountId, lots, amount);
                             result = CreditDebitResult.Booked;
                         }
                     },
@@ -222,7 +224,7 @@ public sealed class CreditLedger
 
     public async Task<CreditBookingResult> ReverseAsync(Guid orderId, CancellationToken cancellationToken = default)
     {
-        // Safe without the lock: a debit never changes and only goes with the account that paid
+        // Safe without the lock: a debit only ever loses the account that ordered and only goes with the one that paid
         var debit = await context.Set<CreditBooking>().AsNoTracking().SingleOrDefaultAsync(booking => booking.Id == orderId, cancellationToken);
         if (debit is null)
         {
@@ -337,6 +339,30 @@ public sealed class CreditLedger
                 .ToListAsync(cancellationToken)
         ).SingleOrDefault();
 
+    // First the membership: its end waits until the order has started, so nobody pays for an account that has left.
+    // Null also if the account got a payer while this waited for its own balance, the last lock of an approval
+    private async Task<CreditBalance?> LockPayingBalanceAsync(Guid orderingAccountId, CancellationToken cancellationToken)
+    {
+        var payerAccountIds = await context
+            .Database.SqlQuery<Guid>(
+                $"""
+                SELECT shared.payer_account_id AS "Value"
+                FROM billing.shared_subscription_members AS member
+                JOIN billing.shared_subscriptions AS shared ON shared.id = member.shared_subscription_id
+                WHERE member.account_id = {orderingAccountId}
+                FOR KEY SHARE OF member
+                """
+            )
+            .ToListAsync(cancellationToken);
+        if (payerAccountIds is [var payerAccountId])
+        {
+            return await LockBalanceAsync(payerAccountId, cancellationToken);
+        }
+
+        var balance = await LockBalanceAsync(orderingAccountId, cancellationToken);
+        return await context.GetCreditPayers().AnyAsync(payer => payer.AccountId == orderingAccountId, cancellationToken) ? null : balance;
+    }
+
     private async Task<CreditBalance?> LockOrCreateBalanceAsync(Guid accountId, CancellationToken cancellationToken)
     {
         if (await LockBalanceAsync(accountId, cancellationToken) is { } balance)
@@ -428,9 +454,9 @@ public sealed class CreditLedger
         ChangeRemaining(operation, lot, lot.Amount);
     }
 
-    private void AddDebit(CreditOperation operation, CreditActionKind actionKind, List<CreditLot> lots, int amount)
+    private void AddDebit(CreditOperation operation, CreditActionKind actionKind, Guid orderingAccountId, List<CreditLot> lots, int amount)
     {
-        AddBooking(operation, CreditBookingKind.Debit, -amount, actionKind: actionKind, orderingAccountId: operation.AccountId);
+        AddBooking(operation, CreditBookingKind.Debit, -amount, actionKind: actionKind, orderingAccountId: orderingAccountId);
         var sources = InOrderOfUse(lots.Where(lot => lot.Remaining > 0)).ToList();
         var outstanding = amount;
         foreach (var lot in sources)
@@ -448,7 +474,13 @@ public sealed class CreditLedger
 
     private async Task AddReversalAsync(CreditOperation operation, CreditBooking debit, CancellationToken cancellationToken)
     {
-        AddBooking(operation, CreditBookingKind.Reversal, -debit.Amount, actionKind: debit.ActionKind, orderingAccountId: debit.OrderingAccountId);
+        AddBooking(
+            operation,
+            CreditBookingKind.Reversal,
+            -debit.Amount,
+            actionKind: debit.ActionKind,
+            orderingAccountId: await LockOrderingAccountAsync(debit.OrderingAccountId, cancellationToken)
+        );
         var changes = await context
             .Set<CreditBookingLot>()
             .Where(change => change.BookingId == debit.Id)
@@ -476,6 +508,15 @@ public sealed class CreditLedger
             );
         }
     }
+
+    // Null if it was deleted since the debit was read: the reversal must not name it any more
+    private async Task<Guid?> LockOrderingAccountAsync(Guid? accountId, CancellationToken cancellationToken) =>
+        await context
+            .Database.SqlQuery<Guid>($"SELECT account_id AS \"Value\" FROM billing.balances WHERE account_id = {accountId} FOR KEY SHARE")
+            .ToListAsync(cancellationToken)
+            is [var lockedAccountId]
+            ? lockedAccountId
+            : null;
 
     internal void AddExpiry(CreditOperation operation, CreditExpiryCause cause, List<CreditLot> lots)
     {

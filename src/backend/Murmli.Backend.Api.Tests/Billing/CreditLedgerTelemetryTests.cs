@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net;
 using Murmli.Backend.Api.Tests.Infrastructure;
 using Murmli.Backend.Billing.Credits;
 using Murmli.Backend.Data.Billing;
@@ -17,6 +18,8 @@ public class CreditLedgerTelemetryTests(PostgresFixture postgres)
     private const string BookingsMetric = "murmli.billing.bookings";
 
     private const string BookingKindTag = "murmli.billing.booking.kind";
+
+    private const string BookingOriginTag = "murmli.billing.booking.origin";
 
     [Fact]
     public async Task Book_OperationsOfEachKind_CountsCommittedBookingsByKind()
@@ -44,12 +47,44 @@ public class CreditLedgerTelemetryTests(PostgresFixture postgres)
         Assert.Equal(
             new Dictionary<string, long>
             {
-                ["quota"] = 2,
-                ["debit"] = 1,
-                ["reversal"] = 1,
-                ["expiry"] = 2,
+                ["quota|own"] = 2,
+                ["debit|own"] = 1,
+                ["reversal|own"] = 1,
+                ["expiry|own"] = 2,
             },
-            TestMetrics.SumByTags(metricSnapshots, BookingsMetric, BookingKindTag)
+            TestMetrics.SumByTags(metricSnapshots, BookingsMetric, BookingKindTag, BookingOriginTag)
+        );
+    }
+
+    [Fact]
+    public async Task Book_OrdersOfAMember_CountsThemWithTheOriginPayer()
+    {
+        var metricSnapshots = new List<MetricSnapshot>();
+        await using var api = await StartApiAsync(startingCredits: 3, metricSnapshots: metricSnapshots);
+        var payer = await SharedSubscriptionSteps.SignInPayerAsync(api);
+        var member = await SyncTestDevice.SignInAsync(api);
+        await SharedSubscriptionSteps.AddMemberAsync(payer, member);
+        await CreditSteps.DebitAsync(api, payer.AccountId, "order", 1);
+        await CreditSteps.DebitAsync(api, member.AccountId, "kept", 1);
+        await CreditSteps.DebitAsync(api, member.AccountId, "reversed", 1);
+        await CreditSteps.DebitAsync(api, member.AccountId, "reversed after the deletion", 1);
+        await CreditSteps.ReverseAsync(api, member.AccountId, "reversed");
+        Assert.Equal(HttpStatusCode.NoContent, await api.DeleteMeAsync(member.AuthUserId));
+        await CreditSteps.ReverseAsync(api, member.AccountId, "reversed after the deletion");
+
+        api.FlushMetrics();
+
+        Assert.Equal(
+            new Dictionary<string, long>
+            {
+                ["startingCredits|own"] = 2,
+                ["quota|own"] = 1,
+                ["expiry|own"] = 1,
+                ["debit|own"] = 1,
+                ["debit|payer"] = 3,
+                ["reversal|payer"] = 2,
+            },
+            TestMetrics.SumByTags(metricSnapshots, BookingsMetric, BookingKindTag, BookingOriginTag)
         );
     }
 
@@ -132,8 +167,8 @@ public class CreditLedgerTelemetryTests(PostgresFixture postgres)
         api.FlushMetrics();
 
         Assert.Equal(
-            new Dictionary<string, long> { ["startingCredits"] = 2 },
-            TestMetrics.SumByTags(metricSnapshots, BookingsMetric, BookingKindTag)
+            new Dictionary<string, long> { ["startingCredits|own"] = 2 },
+            TestMetrics.SumByTags(metricSnapshots, BookingsMetric, BookingKindTag, BookingOriginTag)
         );
     }
 

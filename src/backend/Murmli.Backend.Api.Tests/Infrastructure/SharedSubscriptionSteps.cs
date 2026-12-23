@@ -72,10 +72,16 @@ internal static class SharedSubscriptionSteps
         await RevenueCatSteps.RefreshAsync(api, device.AuthUserId);
     }
 
-    public static async Task LockAfterRefundAsync(ApiHost api, SyncTestDevice device)
+    // Only before a membership: during it the payer would pay
+    public static async Task SubscribeAndUseCreditsAsync(ApiHost api, SyncTestDevice device)
     {
         await SubscribeAsync(api, device);
         await CreditSteps.DebitAsync(api, device.AccountId, "debit", 1);
+    }
+
+    public static async Task LockAfterRefundAsync(ApiHost api, SyncTestDevice device)
+    {
+        await SubscribeAndUseCreditsAsync(api, device);
         await EndSubscriptionAsync(api, device);
         Assert.True(await RevenueCatSteps.IsLockedAsync(api, device.AccountId));
     }

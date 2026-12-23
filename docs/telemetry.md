@@ -140,7 +140,7 @@ Der Reader der Einstellungen ([billing.md](billing.md#ungültige-einträge)) log
 | 4000 | `BillingSettingInvalid` | Error | `SettingName` | der Eintrag einer bekannten Einstellung fehlt, lässt sich nicht lesen oder liegt außerhalb des erlaubten Bereichs, es gilt der Standard |
 | 4001 | `BillingSettingWithoutDefault` | Error | `SettingName` | ein Eintrag gilt nicht, weil die Konfiguration keinen Standard für ihn nennt |
 
-Buchungen zum Kontostand ([billing.md](billing.md#kontostand)) zählt `BillingTelemetry` (Meter `Murmli.Backend.Billing`), eigene Logs haben sie nicht. Kontostand, Mengen, Art, Anlass und Art der Aktion stehen in keinem Log, keinem Span-Attribut und keiner Meldung einer Exception; ihre SQL-Parameter erscheinen nur unter `Telemetry:RecordSensitiveData` ([Sensible Daten](#sensible-daten)). `CreditLedgerTelemetryTests` prüft beides, auch für `GET /v1/credits` samt Preis und `GET /v1/credits/bookings`. Der Cursor des Verlaufs steht als Teil der URL im Span seiner Anfrage (`url.query`): Er trägt nur Zeitpunkt und Id einer Buchung.
+Buchungen zum Kontostand ([billing.md](billing.md#kontostand)) zählt `BillingTelemetry` (Meter `Murmli.Backend.Billing`), eigene Logs haben sie nicht. Kontostand, Mengen, Art, Anlass, Art der Aktion und auslösendes Konto stehen in keinem Log, keinem Span-Attribut und keiner Meldung einer Exception; ihre SQL-Parameter erscheinen nur unter `Telemetry:RecordSensitiveData` ([Sensible Daten](#sensible-daten)). `CreditLedgerTelemetryTests` prüft beides, auch für `GET /v1/credits` samt Preis und `GET /v1/credits/bookings`. Der Cursor des Verlaufs steht als Teil der URL im Span seiner Anfrage (`url.query`): Er trägt nur Zeitpunkt und Id einer Buchung.
 
 Was einer Gutschrift des Kontingents ([billing.md](billing.md#kontingent)) entgegensteht, loggt `SubscriptionRefresher` bei jedem Auslöser, bis ein Mensch es behebt oder der Zeitraum endet, nie mit einer Menge oder der Id des Abos:
 
@@ -151,7 +151,7 @@ Was einer Gutschrift des Kontingents ([billing.md](billing.md#kontingent)) entge
 
 | Instrument | Art, Einheit | Tags | Aufgezeichnet |
 | --- | --- | --- | --- |
-| `murmli.billing.bookings` | Counter `{booking}` | `murmli.billing.booking.kind` (`startingCredits`, `quota`, `debit`, `reversal` oder `expiry`) | je Buchung nach ihrem Commit, auch je beim Zugriff festgehaltenem Verfall; nicht für schon gebuchte Vorgänge und Abbuchungen ohne Deckung |
+| `murmli.billing.bookings` | Counter `{booking}` | `murmli.billing.booking.kind` (`startingCredits`, `quota`, `debit`, `reversal` oder `expiry`), `murmli.billing.booking.origin` (`payer` für Abbuchung und Rückbuchung eines Auftrags, den ein Mitglied der [Abo-Teilung](billing.md#abo-teilung) ausgelöst hat, auch wenn dessen Konto gelöscht ist, sonst `own`) | je Buchung nach ihrem Commit, auch je beim Zugriff festgehaltenem Verfall; nicht für schon gebuchte Vorgänge und Abbuchungen ohne Deckung |
 
 Aufrufe an RevenueCat ([billing.md](billing.md#anbindung-an-revenuecat)) erzeugen weder Spans noch Logs des `HttpClient` noch einen `traceparent`, denn ihr Pfad enthält die Konto-ID ([Entscheidungen](#entscheidungen)). Was dort schiefgeht, zeigen diese Logs, nie mit Inhalten einer Antwort oder eines Ereignisses:
 
