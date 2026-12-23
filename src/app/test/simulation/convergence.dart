@@ -11,6 +11,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import 'device/simulated_device.dart';
 import 'environment/fake_auth.dart';
+import 'environment/routed_secure_storage.dart';
 import 'environment/simulation_environment.dart';
 
 Future<void> converge(SimulationEnvironment environment) async {
@@ -18,7 +19,7 @@ Future<void> converge(SimulationEnvironment environment) async {
   // The binding answers every request with 400 otherwise.
   HttpOverrides.global = null;
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
-  FlutterSecureStorage.setMockInitialValues({});
+  FlutterSecureStorage.setMockInitialValues(RoutedSecureStorage());
 
   final endpoints = ProviderContainer.test(
     overrides: [flavorProvider.overrideWithValue(Flavor.local)],
