@@ -172,13 +172,15 @@ public class SubscriptionReconciliationTests(PostgresFixture postgres) : IClassF
     [Theory]
     [InlineData(30)]
     [InlineData(10)]
-    public async Task RunAsync_RenewedAfterARefundWithoutAnEvent_FindsThePaidPeriod(double reportedEndDay)
+    public async Task RunAsync_RenewedAfterARefundWithoutAnEvent_FindsThePaidPeriodAndUpdatesLockAndQuota(double reportedEndDay)
     {
         await using var api = await ApiHost.StartAsync(connectionString);
         var accountId = await SubscribeAsync(api, AuthUserId);
+        await CreditSteps.DebitAsync(api, accountId, "order", 8);
         api.TimeProvider.SetUtcNow(Start.AddDays(10));
         api.RevenueCat.SetSubscriptions(accountId, CreateExpiredSubscription("sub1", 0, reportedEndDay));
         await RefreshAsync(api, AuthUserId);
+        Assert.True(await IsLockedAsync(api, accountId));
         api.TimeProvider.SetUtcNow(Start.AddDays(29.5));
         await RunAsync(api);
         api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 30, 60));
@@ -187,6 +189,8 @@ public class SubscriptionReconciliationTests(PostgresFixture postgres) : IClassF
         await RunAsync(api);
 
         Assert.True(await IsActiveAsync(api, accountId));
+        Assert.False(await IsLockedAsync(api, accountId));
+        Assert.Equal(50, await CreditSteps.GetBalanceAsync(api, accountId));
         var stored = Assert.Single(await ReadSubscriptionsAsync(api));
         Assert.Equal((Start.AddDays(30), Start), (stored.PaidPeriodStartsAt, stored.RefundedPeriodStartsAt));
     }

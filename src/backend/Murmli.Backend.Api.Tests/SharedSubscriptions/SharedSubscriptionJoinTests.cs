@@ -594,25 +594,6 @@ public class SharedSubscriptionJoinTests(PostgresFixture postgres) : IClassFixtu
     }
 
     [Fact]
-    public async Task DeleteAccount_OfTheWaitingPerson_LeavesNoTrace()
-    {
-        await using var api = await StartAsync(connectionString);
-        var (payer, person, secret) = await InviteAsync(api);
-        await person.RequestJoinAsync(secret).SucceedAsync();
-        api.AuthService.ResponseStatusCode = HttpStatusCode.InternalServerError;
-        Assert.Equal(HttpStatusCode.BadGateway, await api.DeleteMeAsync(person.AuthUserId));
-        await person.RequestJoinAsync(secret).FailAsync(HttpStatusCode.Gone, TestProblemTypes.AccountGone);
-        await person.WithdrawJoinAsync(Guid.NewGuid()).FailAsync(HttpStatusCode.Gone, TestProblemTypes.AccountGone);
-
-        api.AuthService.ResponseStatusCode = HttpStatusCode.NoContent;
-        Assert.Equal(HttpStatusCode.NoContent, await api.DeleteMeAsync(person.AuthUserId));
-
-        Assert.Equal(0, await CountAsync<SharedSubscriptionJoin>(api));
-        Assert.Empty((await payer.ReadSharedSubscriptionOverviewAsync()).Joins);
-        Assert.Equal(1, await CountAsync<SharedSubscriptionInvitation>(api));
-    }
-
-    [Fact]
     public async Task State_JoinWithAStateOfANewerVersion_IsReturnedAsStored()
     {
         await using var api = await StartAsync(connectionString);

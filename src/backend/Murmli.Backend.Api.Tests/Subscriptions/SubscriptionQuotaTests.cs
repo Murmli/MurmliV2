@@ -230,22 +230,6 @@ public class SubscriptionQuotaTests(PostgresFixture postgres) : IClassFixture<Po
         Assert.Equal(balance, await CreditSteps.GetBalanceAsync(api, accountId));
     }
 
-    [Fact]
-    public async Task Refresh_RenewalAfterARefundSeenByTheReconciliation_UpdatesLockAndQuota()
-    {
-        await using var api = await StartApiAsync();
-        var accountId = await RefundWithUsedCreditsAsync(api, AuthUserId);
-        api.TimeProvider.SetUtcNow(Start.AddDays(29.5));
-        await RunAsync(api);
-        api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 30, 60));
-        api.TimeProvider.SetUtcNow(Start.AddDays(30).AddHours(1));
-
-        await RunAsync(api);
-
-        Assert.False(await IsLockedAsync(api, accountId));
-        Assert.Equal(Quota, await CreditSteps.GetBalanceAsync(api, accountId));
-    }
-
     [Theory]
     [InlineData(null, 77)]
     [InlineData("SubscriptionQuota.prodlater", 55)]

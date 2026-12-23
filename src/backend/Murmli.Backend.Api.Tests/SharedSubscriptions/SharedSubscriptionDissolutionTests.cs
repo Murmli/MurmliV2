@@ -299,6 +299,7 @@ public class SharedSubscriptionDissolutionTests(PostgresFixture postgres) : ICla
         await AssertNoTraceAsync(api, deleted.AccountId);
         await deleted.LeaveSubscriptionAsync().FailAsync(HttpStatusCode.Gone, TestProblemTypes.AccountGone);
         await deleted.RequestJoinAsync(secret).FailAsync(HttpStatusCode.Gone, TestProblemTypes.AccountGone);
+        await deleted.WithdrawJoinAsync(join.JoinId).FailAsync(HttpStatusCode.Gone, TestProblemTypes.AccountGone);
         await deleted.OfferListAsync(listId).FailAsync(HttpStatusCode.Gone, TestProblemTypes.AccountGone);
         await deleted.AcceptOfferAsync(listId).FailAsync(HttpStatusCode.Gone, TestProblemTypes.AccountGone);
         await deleted.DeclineOfferAsync(listId).FailAsync(HttpStatusCode.Gone, TestProblemTypes.AccountGone);
@@ -311,6 +312,7 @@ public class SharedSubscriptionDissolutionTests(PostgresFixture postgres) : ICla
         api.RevenueCat.Failure = null;
         Assert.Equal(HttpStatusCode.NoContent, await api.DeleteMeAsync(deleted.AuthUserId));
         await AssertNoTraceAsync(api, deleted.AccountId);
+        Assert.Equal(role == "payer" ? 0 : 1, await CountAsync<SharedSubscriptionInvitation>(api));
     }
 
     [Fact]
