@@ -69,6 +69,10 @@ SyncCore syncCore(Ref ref) {
 Stream<bool> firstSyncCompleted(Ref ref) =>
     ref.watch(syncCoreProvider).watchFirstSyncCompleted();
 
+@riverpod
+Stream<List<SyncNotice>> syncNotices(Ref ref) =>
+    ref.watch(syncCoreProvider).watchNotices();
+
 class SyncNotReadyException implements Exception {
   const SyncNotReadyException();
 
@@ -308,6 +312,14 @@ class SyncCore {
   Future<void> dismissNotice(int id) => (_database.delete(
     _database.syncNotices,
   )..where((notice) => notice.id.equals(id))).go();
+
+  Future<void> dismissRemovedScopeNotice(String scopeId) =>
+      (_database.delete(_database.syncNotices)..where(
+            (notice) =>
+                notice.kind.equals(SyncNoticeKind.removedScope.name) &
+                notice.scopeId.equals(scopeId),
+          ))
+          .go();
 
   Stream<List<SyncMember>> watchMembers(String scopeId) =>
       (_database.select(_database.syncMembers)

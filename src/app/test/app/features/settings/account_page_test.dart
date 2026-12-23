@@ -36,9 +36,13 @@ void main() {
   final germanTranslations = AppLocale.de.buildSync();
   final translations = germanTranslations.settings;
 
-  Future<ProviderContainer> openAccountPage(WidgetTester tester) async {
+  Future<ProviderContainer> openAccountPage(
+    WidgetTester tester, {
+    Map<String, Object> storedPreferences = const {},
+  }) async {
     final container = await pumpApp(
       tester,
+      storedPreferences: storedPreferences,
       signedInAccount: const Account(id: 'account'),
     );
     await tester.tap(find.byTooltip(germanTranslations.home.settingsTooltip));
@@ -170,7 +174,10 @@ void main() {
     testWidgets(
       'tapping sign out ends the session at auth, deletes the stored session, removes the crash reporting user and shows the onboarding page',
       (tester) async {
-        final container = await openAccountPage(tester);
+        final container = await openAccountPage(
+          tester,
+          storedPreferences: {PreferenceKeys.crashReportingEnabled: true},
+        );
         final requests = recordAuthenticationRequests(container);
 
         await tapRow(tester, translations.account.signOut);

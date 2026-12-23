@@ -18,12 +18,26 @@ void main() {
       container.read(crashReporterProvider) as RecordingCrashReporter;
 
   group('CrashReporting', () {
+    test('start without a stored choice starts no crash reporting', () async {
+      final container = createContainer(
+        await createPreferences(),
+        flavor: Flavor.development,
+        debugBuild: false,
+      );
+
+      await container.read(crashReportingProvider.notifier).start();
+
+      expect(crashReporterOf(container).calls, isEmpty);
+    });
+
     for (final flavor in [Flavor.development, Flavor.production]) {
       test(
-        'start without stored choice in ${flavor.name} starts crash reporting with the flavor as environment',
+        'start with error reports switched on in ${flavor.name} starts crash reporting with the flavor as environment',
         () async {
           final container = createContainer(
-            await createPreferences(),
+            await createPreferences({
+              PreferenceKeys.crashReportingEnabled: true,
+            }),
             flavor: flavor,
             debugBuild: false,
           );
@@ -40,7 +54,7 @@ void main() {
 
     test('start in local starts no crash reporting', () async {
       final container = createContainer(
-        await createPreferences(),
+        await createPreferences({PreferenceKeys.crashReportingEnabled: true}),
         flavor: Flavor.local,
         debugBuild: false,
       );
@@ -52,7 +66,7 @@ void main() {
 
     test('start in a debug build starts no crash reporting', () async {
       final container = createContainer(
-        await createPreferences(),
+        await createPreferences({PreferenceKeys.crashReportingEnabled: true}),
         flavor: Flavor.development,
         debugBuild: true,
       );
@@ -63,7 +77,9 @@ void main() {
     });
 
     test('setEnabled false persists the choice and stops crash reporting, so the next app start reports nothing', () async {
-      final container = createContainer(await createPreferences());
+      final container = createContainer(
+        await createPreferences({PreferenceKeys.crashReportingEnabled: true}),
+      );
 
       await container.read(crashReportingProvider.notifier).setEnabled(false);
 
@@ -101,7 +117,7 @@ void main() {
 
     test('setEnabled true while stopping starts crash reporting only after the stop finished', () async {
       final container = createContainer(
-        await createPreferences(),
+        await createPreferences({PreferenceKeys.crashReportingEnabled: true}),
         flavor: Flavor.development,
         debugBuild: false,
       );
@@ -123,7 +139,7 @@ void main() {
       'signing in while crash reporting runs reports the account id as user',
       () async {
         final container = createContainer(
-          await createPreferences(),
+          await createPreferences({PreferenceKeys.crashReportingEnabled: true}),
           flavor: Flavor.development,
           debugBuild: false,
         );
@@ -143,7 +159,7 @@ void main() {
 
     test('setEnabled true after switching off reports the signed-in account as user after the new start', () async {
       final container = createContainer(
-        await createPreferences(),
+        await createPreferences({PreferenceKeys.crashReportingEnabled: true}),
         flavor: Flavor.development,
         debugBuild: false,
         signedInAccount: const Account(id: 'account'),

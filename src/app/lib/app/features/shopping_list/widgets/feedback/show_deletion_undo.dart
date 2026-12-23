@@ -4,7 +4,6 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../i18n/strings.g.dart';
-import '../../../../core/accessibility/accessibility_action_timeout_provider.dart';
 import '../../../../ui_kit/components/notices/countdown_bar.dart';
 import '../../../../ui_kit/foundations/app_spacing.dart';
 import '../../models/items/shopping_item.dart';
@@ -19,6 +18,7 @@ import '../../providers/items/longer_deletion_undo_provider.dart';
 import '../../providers/items/shopping_item_actions_provider.dart';
 import '../../providers/lists/opened_shopping_list_provider.dart';
 import 'show_shopping_write_result.dart';
+import 'snack_bar_action_duration.dart';
 
 /// Deletes [item] and offers to undo it together with every deletion still in
 /// the queue. A failed deletion only reports its result.
@@ -80,12 +80,12 @@ Future<ShoppingWriteResult> _deleteWithUndo(
 }) async {
   final actions = ref.read(shoppingItemActionsProvider);
   final queue = ref.read(deletionUndoQueueProvider.notifier);
-  final duration = _undoDuration(
+  final duration = snackBarActionDuration(
+    ref,
+    messenger,
     base: ref.read(longerDeletionUndoProvider)
         ? longerDeletionUndoDuration
         : deletionUndoDuration,
-    actionTimeout: ref.read(accessibilityActionTimeoutProvider),
-    assistiveTechnology: MediaQuery.accessibleNavigationOf(messenger.context),
   );
   final result = await delete(actions, deletionCommandHold(duration));
   if (result is! ShoppingWritten) {
@@ -143,17 +143,6 @@ Future<ShoppingWriteResult> _deleteWithUndo(
     }),
   );
   return result;
-}
-
-Duration _undoDuration({
-  required Duration base,
-  required Duration? actionTimeout,
-  required bool assistiveTechnology,
-}) {
-  final minimum =
-      actionTimeout ??
-      (assistiveTechnology ? longerDeletionUndoDuration : Duration.zero);
-  return minimum > base ? minimum : base;
 }
 
 Future<void> _restore(

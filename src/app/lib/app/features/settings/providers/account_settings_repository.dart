@@ -48,11 +48,12 @@ class AccountSettingsRepository {
   ///
   /// The language of the device goes into an account without one, unless it
   /// is [AppLanguage.system]. Error reports switched off on the device switch
-  /// them off in the account, an account without a value takes the one of the
-  /// device.
+  /// them off in the account, an account without a value takes the choice of
+  /// the device. A device without a choice (`null`) writes nothing about them,
+  /// otherwise every new device would switch them off for the whole account.
   Future<SyncedAccountSettings?> reconcileAndRead({
     required AppLanguage deviceLanguage,
-    required bool deviceSendsErrorReports,
+    required bool? deviceSendsErrorReports,
   }) => _syncCore.write((transaction) async {
     final scopeId = transaction.personalScopeId;
     var row = await _readRow(scopeId);
@@ -61,9 +62,11 @@ class AccountSettingsRepository {
       await _write(transaction, row, {
         if (row?.language == null && deviceLanguage != AppLanguage.system)
           accountSettingsLanguageField: deviceLanguage.key,
-        if (!deviceSendsErrorReports && accountSendsErrorReports != false)
+        if (deviceSendsErrorReports == false &&
+            accountSendsErrorReports != false)
           accountSettingsSendErrorReportsField: false
-        else if (deviceSendsErrorReports && accountSendsErrorReports == null)
+        else if (deviceSendsErrorReports == true &&
+            accountSendsErrorReports == null)
           accountSettingsSendErrorReportsField: true,
       });
       await _database

@@ -46,11 +46,13 @@ void main() {
   Future<ProviderContainer> pumpSignInStep(
     WidgetTester tester, {
     required Flavor flavor,
+    bool? debugBuild,
     Map<String, Object> storedPreferences = const {},
   }) async {
     final container = await pumpApp(
       tester,
       flavor: flavor,
+      debugBuild: debugBuild,
       storedPreferences: storedPreferences,
     );
     await tester.tap(getStartedButton());
@@ -509,30 +511,61 @@ void main() {
       },
     );
 
-    testWidgets('without a stored choice the error reports switch is on', (
+    testWidgets('without a stored choice the error reports switch is off', (
       tester,
     ) async {
       await pumpSignInStep(tester, flavor: Flavor.local);
 
-      expect(crashReportingSwitchValue(tester), isTrue);
+      expect(crashReportingSwitchValue(tester), isFalse);
     });
 
-    testWidgets('with error reports switched off the switch is off', (
+    testWidgets('with error reports switched on the switch is on', (
       tester,
     ) async {
       await pumpSignInStep(
         tester,
         flavor: Flavor.local,
-        storedPreferences: {PreferenceKeys.crashReportingEnabled: false},
+        storedPreferences: {PreferenceKeys.crashReportingEnabled: true},
       );
 
-      expect(crashReportingSwitchValue(tester), isFalse);
+      expect(crashReportingSwitchValue(tester), isTrue);
     });
+
+    testWidgets(
+      'switching error reports on before the sign-in stores it and starts crash reporting',
+      (tester) async {
+        final container = await pumpSignInStep(
+          tester,
+          flavor: Flavor.development,
+          debugBuild: false,
+        );
+
+        await tapCrashReportingSwitch(tester);
+
+        expect(crashReportingSwitchValue(tester), isTrue);
+        expect(
+          (await reopenPreferences()).getBool(
+            PreferenceKeys.crashReportingEnabled,
+          ),
+          isTrue,
+        );
+        expect(
+          (container.read(
+            crashReporterProvider,
+          ) as RecordingCrashReporter).calls,
+          ['start development', 'user none'],
+        );
+      },
+    );
 
     testWidgets(
       'switching error reports off before the sign-in stores it and stops crash reporting',
       (tester) async {
-        final container = await pumpSignInStep(tester, flavor: Flavor.local);
+        final container = await pumpSignInStep(
+          tester,
+          flavor: Flavor.local,
+          storedPreferences: {PreferenceKeys.crashReportingEnabled: true},
+        );
 
         await tapCrashReportingSwitch(tester);
 
@@ -553,7 +586,7 @@ void main() {
     );
 
     testWidgets(
-      'error reports switched off before the sign-in are off in the settings after it',
+      'error reports switched on before the sign-in are on in the settings after it',
       (tester) async {
         final container = await pumpSignInStep(tester, flavor: Flavor.local);
         recordAuthenticationRequests(container);
@@ -571,7 +604,7 @@ void main() {
         await tester.scrollUntilVisible(crashReportingSwitch(), 100);
 
         expect(find.byType(SettingsPage), findsOneWidget);
-        expect(crashReportingSwitchValue(tester), isFalse);
+        expect(crashReportingSwitchValue(tester), isTrue);
       },
     );
   });

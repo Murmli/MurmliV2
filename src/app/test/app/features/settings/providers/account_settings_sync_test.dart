@@ -31,14 +31,14 @@ void main() {
 
   Future<void> startDevice({
     AppLanguage language = AppLanguage.system,
-    bool sendsErrorReports = true,
+    bool? sendsErrorReports,
   }) async {
     await LocaleSettings.setLocale(AppLocale.de);
     harness = await SyncTestHarness.start(
       dataTypes: const [AccountSettingsDataType()],
       storedPreferences: {
         PreferenceKeys.appLanguage: language.name,
-        PreferenceKeys.crashReportingEnabled: sendsErrorReports,
+        PreferenceKeys.crashReportingEnabled: ?sendsErrorReports,
       },
       overrides: [
         flavorProvider.overrideWithValue(Flavor.development),
@@ -57,6 +57,10 @@ void main() {
 
   bool deviceSendsErrorReports() =>
       harness.container.read(crashReportingProvider);
+
+  bool? storedErrorReportsChoice() => harness.container
+      .read(sharedPreferencesProvider)
+      .getBool(PreferenceKeys.crashReportingEnabled);
 
   Future<List<List<Object?>>> queuedCommands() async => [
     for (final command in await harness.readCommands())
@@ -138,19 +142,48 @@ void main() {
     expect(harness.crashReporter.calls, isNot(contains(startsWith('start'))));
   });
 
-  test('a device with error reports on takes off from the account', () async {
+  test('a device without a choice takes on from the account and leaves the '
+      'account untouched', () async {
+    await startDevice();
+
+    await completeFirstRoundWith(_settingsRecord(sendErrorReports: true));
+
+    expect(await queuedCommands(), isEmpty);
+    expect(deviceSendsErrorReports(), isTrue);
+    expect(storedErrorReportsChoice(), isTrue);
+    expect(harness.crashReporter.calls, contains('start development'));
+  });
+
+  test('a device without a choice stores off from the account', () async {
     await startDevice();
 
     await completeFirstRoundWith(_settingsRecord(sendErrorReports: false));
 
     expect(await queuedCommands(), isEmpty);
     expect(deviceSendsErrorReports(), isFalse);
-    expect(
-      harness.container
-          .read(sharedPreferencesProvider)
-          .getBool(PreferenceKeys.crashReportingEnabled),
-      isFalse,
-    );
+    expect(storedErrorReportsChoice(), isFalse);
+  });
+
+  test('a device without a choice and an account without a value stay without '
+      'one', () async {
+    await startDevice();
+
+    await completeFirstRoundWith(_settingsRecord(language: 'english'));
+
+    expect(deviceLanguage(), AppLanguage.english);
+    expect(await queuedCommands(), isEmpty);
+    expect(deviceSendsErrorReports(), isFalse);
+    expect(storedErrorReportsChoice(), isNull);
+  });
+
+  test('a device with error reports on takes off from the account', () async {
+    await startDevice(sendsErrorReports: true);
+
+    await completeFirstRoundWith(_settingsRecord(sendErrorReports: false));
+
+    expect(await queuedCommands(), isEmpty);
+    expect(deviceSendsErrorReports(), isFalse);
+    expect(storedErrorReportsChoice(), isFalse);
     expect(harness.crashReporter.calls.last, 'stop');
   });
 
@@ -193,7 +226,7 @@ void main() {
   });
 
   test('a change before the first sync changes only the device', () async {
-    await startDevice();
+    await startDevice(sendsErrorReports: true);
 
     await sync().setLanguage(AppLanguage.english);
     await sync().setSendErrorReports(false);
@@ -223,14 +256,14 @@ void main() {
   test('after sign-out the device keeps the values of the account', () async {
     await startDevice();
     await completeFirstRoundWith(
-      _settingsRecord(language: 'english', sendErrorReports: false),
+      _settingsRecord(language: 'english', sendErrorReports: true),
     );
 
     await harness.core.adoptAccount(null);
     await pumpEventQueue();
 
     expect(deviceLanguage(), AppLanguage.english);
-    expect(deviceSendsErrorReports(), isFalse);
+    expect(deviceSendsErrorReports(), isTrue);
   });
 
   test('a change right after a change of the account arrived is not '

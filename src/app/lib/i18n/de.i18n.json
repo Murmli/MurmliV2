@@ -166,6 +166,7 @@
       "renameList": "„$name“ umbenennen",
       "opened": "geöffnet",
       "unavailable": "„$name“ gibt es nicht mehr.",
+      "severalUnavailable": "Diese Listen gibt es nicht mehr: $names",
       "nameLabel": "Name der Liste",
       "createDialog": {
         "title": "Neue Liste",
@@ -241,6 +242,16 @@
         "other": "$n Artikel entfernt"
       },
       "undo": "Rückgängig"
+    },
+    "unappliedChanges": {
+      "general": "Einige Änderungen konnten nicht übernommen werden.",
+      "clockAhead": "Einige Änderungen konnten nicht übernommen werden, weil die Uhr deines Geräts vorgeht.",
+      "more": "Mehr",
+      "clockDialog": {
+        "title": "Uhrzeit prüfen",
+        "message": "Die Uhr deines Geräts geht deutlich vor, deshalb kann Murmli deine Änderungen nicht übernehmen. Stell Datum und Uhrzeit in den Einstellungen deines Geräts auf automatisch.",
+        "confirm": "Verstanden"
+      }
     },
     "categorySection": "$name · $count",
     "checkedSection": "Abgehakt · $count",

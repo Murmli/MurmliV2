@@ -1,3 +1,4 @@
+import 'package:app/app/core/database/app_database.dart';
 import 'package:app/app/core/sync/sync_notice.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -151,6 +152,37 @@ void main() {
       expect(
         (notice.kind, notice.scopeId, notice.label),
         (SyncNoticeKind.removedScope, _boardId, 'Groceries'),
+      );
+    });
+
+    test('dismissRemovedScopeNotice removes only the removal notice of its '
+        'scope', () async {
+      answerRemovedBoard(removedByOwnAccount: false);
+      await harness.core.runRound();
+      final database = harness.database;
+      Future<void> insertNotice(SyncNoticeKind kind, String scopeId) => database
+          .into(database.syncNotices)
+          .insert(
+            SyncNoticesCompanion.insert(
+              kind: kind.name,
+              scopeId: scopeId,
+              createdAt: 0,
+            ),
+          );
+      await insertNotice(SyncNoticeKind.rejectedCommand, _boardId);
+      await insertNotice(SyncNoticeKind.removedScope, 'other-board');
+
+      await harness.core.dismissRemovedScopeNotice(_boardId);
+
+      expect(
+        [
+          for (final notice in await harness.core.watchNotices().first)
+            (notice.kind, notice.scopeId),
+        ],
+        [
+          (SyncNoticeKind.rejectedCommand, _boardId),
+          (SyncNoticeKind.removedScope, 'other-board'),
+        ],
       );
     });
 

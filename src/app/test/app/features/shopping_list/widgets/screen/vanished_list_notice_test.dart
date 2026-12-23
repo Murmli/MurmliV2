@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:app/app/core/database/app_database_provider.dart';
 import 'package:app/app/core/router/app_router.dart';
 import 'package:app/app/core/router/app_router_provider.dart';
+import 'package:app/app/core/sync/sync_notice.dart';
 import 'package:app/app/features/home/widgets/home_header.dart';
 import 'package:app/app/features/settings/settings_page.dart';
 import 'package:app/app/features/shopping_list/providers/lists/opened_shopping_list_provider.dart';
@@ -42,9 +43,20 @@ void main() {
   ) async {
     final database = container.read(appDatabaseProvider);
     await tester.runAsync(
-      () => (database.delete(
-        database.shoppingLists,
-      )..where((table) => table.id.equals(listId))).go(),
+      () => database.transaction(() async {
+        final list = await (database.select(
+          database.shoppingLists,
+        )..where((table) => table.id.equals(listId))).getSingle();
+        await (database.delete(
+          database.shoppingLists,
+        )..where((table) => table.id.equals(listId))).go();
+        await insertSyncNotice(
+          database,
+          SyncNoticeKind.removedScope,
+          scopeId: listId,
+          label: list.name,
+        );
+      }),
     );
     await tester.pumpAndSettle();
   }
@@ -82,6 +94,24 @@ void main() {
       },
     );
 
+    testWidgets('the switcher alone shows the notice of the opened list and '
+        'settles it', (tester) async {
+      final (container, alphaId) = await openTabWithAlphaAndBeta(tester);
+      final database = container.read(appDatabaseProvider);
+
+      await removeFromOutside(tester, container, alphaId);
+      await settleShoppingWrite(tester);
+
+      expectSwitcherWithNotice();
+      expect(find.byType(SnackBar), findsNothing);
+      expect(await readSyncNoticeIds(tester, database), isEmpty);
+
+      await tester.tapAt(const Offset(5, 5));
+      await settleShoppingWrite(tester);
+
+      expect(find.text(unavailable(name: 'Alpha')), findsNothing);
+    });
+
     testWidgets('a list removed while another tab is active opens the '
         'switcher after returning to the list tab', (tester) async {
       final (container, alphaId) = await openTabWithAlphaAndBeta(tester);
@@ -90,6 +120,7 @@ void main() {
       await removeFromOutside(tester, container, alphaId);
 
       expect(find.byType(ShoppingListSwitcherView), findsNothing);
+      expect(find.byType(SnackBar), findsNothing);
       expect(container.read(openedShoppingListProvider).notice, isNotNull);
 
       await openTab(tester, translations.home.tabs.shoppingList.label);

@@ -166,6 +166,7 @@
       "renameList": "Rename “$name”",
       "opened": "currently open",
       "unavailable": "“$name” no longer exists.",
+      "severalUnavailable": "These lists no longer exist: $names",
       "nameLabel": "List name",
       "createDialog": {
         "title": "New list",
@@ -241,6 +242,16 @@
         "other": "$n items removed"
       },
       "undo": "Undo"
+    },
+    "unappliedChanges": {
+      "general": "Some changes could not be applied.",
+      "clockAhead": "Some changes could not be applied because your device's clock is ahead.",
+      "more": "More",
+      "clockDialog": {
+        "title": "Check the time",
+        "message": "Your device's clock is well ahead, so Murmli can't apply your changes. Set the date and time to automatic in your device settings.",
+        "confirm": "Got it"
+      }
     },
     "categorySection": "$name · $count",
     "checkedSection": "Checked · $count",
