@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Murmli.Backend.Api.Polling;
 using Murmli.Backend.Billing.RevenueCat;
 
 namespace Murmli.Backend.Api.Subscriptions;
@@ -14,25 +15,8 @@ internal sealed partial class RevenueCatService(
 {
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(5);
 
-    private static readonly TimeSpan PauseAfterInterruption = TimeSpan.FromMinutes(1);
-
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        while (options.Value.BackgroundEnabled)
-        {
-            var pause = PollInterval;
-            try
-            {
-                await runner.RunAsync(stoppingToken);
-            }
-            catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
-            {
-                // Not rethrown: an exception leaving the service would stop the API host
-                LogRevenueCatRunInterrupted(exception);
-                pause = PauseAfterInterruption;
-            }
-
-            await Task.Delay(pause, timeProvider, stoppingToken);
-        }
-    }
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
+        options.Value.BackgroundEnabled
+            ? PollingLoop.RunAsync(runner.RunAsync, PollInterval, LogRevenueCatRunInterrupted, timeProvider, stoppingToken)
+            : Task.CompletedTask;
 }
