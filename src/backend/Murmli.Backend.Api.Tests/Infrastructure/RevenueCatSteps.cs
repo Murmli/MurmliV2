@@ -16,8 +16,8 @@ internal static class RevenueCatSteps
 {
     public const string AnonymousId = "$RCAnonymousID:0123456789abcdef";
 
-    // The clock of ApiHost starts here, the tests count in days from it
-    public static readonly DateTimeOffset Start = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+    // The tests count in days from here
+    public static readonly DateTimeOffset Start = ApiHost.ClockStart;
 
     public static readonly TimeSpan RenewalTolerance = TimeSpan.FromMinutes(90);
 

@@ -373,22 +373,7 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
     }
 
     private static WebApplicationBuilder CreateStartableApiBuilder(string overriddenKey, string? overriddenValue) =>
-        CreateApiBuilder(
-            new Dictionary<string, string?>
-            {
-                ["AuthService:BaseAddress"] = "http://auth.test",
-                ["AuthService:Key"] = ApiHost.AuthServiceKey,
-                ["Billing:Defaults"] = ApiHost.BillingDefaults,
-                ["Anthropic:ApiKeys"] = ApiHost.AiProviderApiKeys,
-                ["Anthropic:Model"] = ApiHost.AiProviderModel,
-                ["RevenueCat:ApiKey"] = ApiHost.RevenueCatApiKey,
-                ["RevenueCat:ProjectId"] = RevenueCatHttpMessageHandler.ProjectId,
-                ["RevenueCat:WebhookAuthorization"] = ApiHost.WebhookAuthorization,
-                ["RevenueCat:WebhookSigningSecret"] = ApiHost.WebhookSigningSecret,
-                ["Sharing:InvitationLinkBaseAddress"] = "https://invite.test",
-                [overriddenKey] = overriddenValue,
-            }
-        );
+        CreateApiBuilder(new Dictionary<string, string?>(ApiHost.RequiredConfiguration) { [overriddenKey] = overriddenValue });
 
     private static WebApplicationBuilder CreateSyncTestApiBuilder(IReadOnlyDictionary<string, string?>? configuration = null)
     {

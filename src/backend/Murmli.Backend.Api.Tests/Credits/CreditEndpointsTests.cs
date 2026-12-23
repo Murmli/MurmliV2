@@ -15,7 +15,7 @@ public class CreditEndpointsTests(PostgresFixture postgres) : IClassFixture<Post
 
     private const string PriceName = "RefineShoppingListItemPrice";
 
-    private static readonly DateTimeOffset Start = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset Start = ApiHost.ClockStart;
 
     private static readonly DateTimeOffset ExpiryDate = Start.AddDays(10);
 

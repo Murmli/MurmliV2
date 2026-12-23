@@ -525,7 +525,7 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
     [Fact]
     public async Task RunAsync_Outage_RetriesAcrossRestartThenGivesUp()
     {
-        var timeProvider = new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
+        var timeProvider = new FakeTimeProvider(ApiHost.ClockStart);
         var aiProvider = new AiProviderHttpMessageHandler();
         ShoppingListItem rawItem;
         Guid accountId;
@@ -1249,7 +1249,7 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
     public async Task RunAsync_InstanceEndsDuringCall_OtherFinishesWithoutSecondDebit()
     {
         // The database keeps microseconds, the clock counts tenths of them: the claim has to be found again anyway
-        var timeProvider = new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero).AddTicks(7));
+        var timeProvider = new FakeTimeProvider(ApiHost.ClockStart.AddTicks(7));
         await using var api = await ApiHost.StartAsync(connectionString, timeProvider: timeProvider);
         await using var otherApi = await ApiHost.StartAsync(connectionString, timeProvider: timeProvider);
         var (device, listId, _) = await ItemRefinementSteps.CreateRawItemAsync(api);

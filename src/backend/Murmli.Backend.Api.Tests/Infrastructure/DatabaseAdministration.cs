@@ -121,12 +121,8 @@ internal sealed class DatabaseAdministration(string connectionString)
         UpdateSingleRowAsync("DELETE FROM accounts.statuses WHERE id = @target", ("target", personalScopeId));
 
     // Accounts created before credits existed have no such row
-    public async Task RemoveCreditBalanceAsync(Guid accountId)
-    {
-        await using var connection = new NpgsqlConnection(connectionStringBuilder.ConnectionString);
-        await connection.OpenAsync(TestContext.Current.CancellationToken);
-        await ExecuteAsync(connection, "DELETE FROM billing.balances WHERE account_id = @target", ("target", accountId));
-    }
+    public Task RemoveCreditBalanceAsync(Guid accountId) =>
+        UpdateSingleRowAsync("DELETE FROM billing.balances WHERE account_id = @target", ("target", accountId));
 
     // After a rollback the table can hold kinds that only the newer version knows
     public Task SetCreditBookingKindsAsync(Guid accountId, string kind, string cause, string actionKind) =>
@@ -165,26 +161,6 @@ internal sealed class DatabaseAdministration(string connectionString)
             """
             CREATE TRIGGER fail_last_request_update BEFORE UPDATE OF last_request_on ON identity.users
             FOR EACH ROW EXECUTE FUNCTION identity.fail_last_request_update()
-            """
-        );
-    }
-
-    public async Task FailCreditBookingsWithUniqueViolationAsync()
-    {
-        await using var connection = new NpgsqlConnection(connectionStringBuilder.ConnectionString);
-        await connection.OpenAsync(TestContext.Current.CancellationToken);
-        await ExecuteAsync(
-            connection,
-            """
-            CREATE FUNCTION billing.fail_booking_insert() RETURNS trigger LANGUAGE plpgsql
-            AS $$ BEGIN RAISE EXCEPTION 'The booking failed on purpose' USING ERRCODE = 'unique_violation', SCHEMA = 'billing', TABLE = 'bookings'; END $$
-            """
-        );
-        await ExecuteAsync(
-            connection,
-            """
-            CREATE TRIGGER fail_booking_insert BEFORE INSERT ON billing.bookings
-            FOR EACH ROW EXECUTE FUNCTION billing.fail_booking_insert()
             """
         );
     }
@@ -228,7 +204,7 @@ internal sealed class DatabaseAdministration(string connectionString)
             connection,
             $"""
             CREATE FUNCTION public.fail_write() RETURNS trigger LANGUAGE plpgsql
-            AS $$ BEGIN RAISE EXCEPTION 'The write failed on purpose' USING ERRCODE = '{sqlState}'; END $$
+            AS $$ BEGIN RAISE EXCEPTION 'The write failed on purpose' USING ERRCODE = '{sqlState}', SCHEMA = TG_TABLE_SCHEMA, TABLE = TG_TABLE_NAME; END $$
             """
         );
         await ExecuteAsync(
