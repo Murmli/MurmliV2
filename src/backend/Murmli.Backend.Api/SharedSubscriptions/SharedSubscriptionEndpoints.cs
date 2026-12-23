@@ -20,7 +20,7 @@ internal static class SharedSubscriptionEndpoints
     {
         if (httpContext.Features.Get<AccountFeature>() is not { IsBeingDeleted: false } account)
         {
-            return SharingEndpoints.AccountGone();
+            return CommonProblems.AccountGone();
         }
 
         if (!rateLimiter.TryAcquireOperation(account.AccountId, out var retryAfter))
@@ -40,7 +40,7 @@ internal static class SharedSubscriptionEndpoints
     {
         if (httpContext.Features.Get<AccountFeature>() is not { IsBeingDeleted: false } account)
         {
-            return SharingEndpoints.AccountGone();
+            return CommonProblems.AccountGone();
         }
 
         if (!rateLimiter.TryAcquireOperation(account.AccountId, out var retryAfter))
@@ -63,7 +63,7 @@ internal static class SharedSubscriptionEndpoints
     {
         if (httpContext.Features.Get<AccountFeature>() is not { IsBeingDeleted: false } account)
         {
-            return SharingEndpoints.AccountGone();
+            return CommonProblems.AccountGone();
         }
 
         if (!rateLimiter.TryAcquireInvitation(account.AccountId, out var retryAfter))
@@ -88,7 +88,7 @@ internal static class SharedSubscriptionEndpoints
     {
         if (httpContext.Features.Get<AccountFeature>() is not { IsBeingDeleted: false } account)
         {
-            return SharingEndpoints.AccountGone();
+            return CommonProblems.AccountGone();
         }
 
         if (!rateLimiter.TryAcquireOperation(account.AccountId, out var retryAfter))
@@ -111,7 +111,7 @@ internal static class SharedSubscriptionEndpoints
     {
         if (httpContext.Features.Get<AccountFeature>() is not { IsBeingDeleted: false } account)
         {
-            return SharingEndpoints.AccountGone();
+            return CommonProblems.AccountGone();
         }
 
         if (!rateLimiter.TryAcquireInvitationUse(account.AccountId, out var retryAfter))
@@ -121,7 +121,7 @@ internal static class SharedSubscriptionEndpoints
 
         if (request?.Secret is not { } secret)
         {
-            return SharingEndpoints.InvalidRequest();
+            return CommonProblems.InvalidRequest();
         }
 
         if (!InvitationLinks.TryHash(secret, out var secretHash))
@@ -145,12 +145,12 @@ internal static class SharedSubscriptionEndpoints
     {
         if (httpContext.Features.Get<AccountFeature>() is not { IsBeingDeleted: false } account)
         {
-            return SharingEndpoints.AccountGone();
+            return CommonProblems.AccountGone();
         }
 
         if (!SharingEndpoints.TryReadOperationId(operationIdHeader, out var operationId))
         {
-            return SharingEndpoints.InvalidRequest();
+            return CommonProblems.InvalidRequest();
         }
 
         if (!rateLimiter.TryAcquireInvitationUse(account.AccountId, out var retryAfter))
@@ -160,7 +160,7 @@ internal static class SharedSubscriptionEndpoints
 
         if (request?.Secret is not { } secret)
         {
-            return SharingEndpoints.InvalidRequest();
+            return CommonProblems.InvalidRequest();
         }
 
         if (request.Consent != true)
@@ -265,12 +265,12 @@ internal static class SharedSubscriptionEndpoints
     {
         if (httpContext.Features.Get<AccountFeature>() is not { IsBeingDeleted: false } account)
         {
-            return SharingEndpoints.AccountGone();
+            return CommonProblems.AccountGone();
         }
 
         if (!SharingEndpoints.TryReadOperationId(operationIdHeader, out var operationId))
         {
-            return SharingEndpoints.InvalidRequest();
+            return CommonProblems.InvalidRequest();
         }
 
         if (!rateLimiter.TryAcquireOperation(account.AccountId, out var retryAfter))
@@ -321,12 +321,12 @@ internal static class SharedSubscriptionEndpoints
     {
         if (httpContext.Features.Get<AccountFeature>() is not { IsBeingDeleted: false } account)
         {
-            return SharingEndpoints.AccountGone();
+            return CommonProblems.AccountGone();
         }
 
         if (!SharingEndpoints.TryReadOperationId(operationIdHeader, out var operationId))
         {
-            return SharingEndpoints.InvalidRequest();
+            return CommonProblems.InvalidRequest();
         }
 
         if (!rateLimiter.TryAcquireOperation(account.AccountId, out var retryAfter))
