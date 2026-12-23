@@ -274,6 +274,9 @@ internal sealed class DatabaseAdministration(string connectionString)
     public Task<HeldTransaction> LockProcessedCommandsTableAsync() =>
         HoldAsync("LOCK TABLE sync.processed_commands IN SHARE MODE", target: null);
 
+    public Task<HeldTransaction> LockSharedSubscriptionMembersTableAsync() =>
+        HoldAsync("LOCK TABLE billing.shared_subscription_members IN SHARE MODE", target: null);
+
     public Task<HeldTransaction> LockNotesTableAsync() => HoldAsync("LOCK TABLE synctest.notes IN SHARE MODE", target: null);
 
     public Task<HeldTransaction> LockDatabaseIdentityTableAsync() =>
@@ -292,6 +295,9 @@ internal sealed class DatabaseAdministration(string connectionString)
 
     public Task<HeldTransaction> BeginUserDeletionAsync(Guid userId) =>
         HoldAsync("DELETE FROM identity.users WHERE id = @target RETURNING id", userId);
+
+    public Task<HeldTransaction> BeginUserDeletionMarkerAsync(Guid userId) =>
+        HoldAsync("UPDATE identity.users SET deletion_started_at = now() WHERE id = @target RETURNING id", userId);
 
     public Task<HeldTransaction> BeginBillingSettingInsertAsync(string name, string value) =>
         HoldAsync("INSERT INTO billing.settings (name, value) VALUES (@name, @value)", target: null, ("name", name), ("value", value));

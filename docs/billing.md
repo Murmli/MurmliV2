@@ -4,7 +4,7 @@ Mengen, Preise, Dauern und Regeln zu Abo und Credits führt [Murmli/BackOffice#2
 
 ## Aufbau
 
-`Murmli.Backend.Billing` ist die Bibliothek des Fachbereichs (ohne ASP.NET Core). `AddApi()` registriert sie mit `AddBilling()`, sie nutzt `Murmli.Backend.Data` und kennt den Sync-Kern nicht. Sie hält die [Einstellungen](#einstellungen), führt den [Kontostand](#kontostand), übernimmt den [Abo-Stand](#abo-stand) von RevenueCat und gibt [Auskunft](#auskunft) darüber, was ein Konto darf.
+`Murmli.Backend.Billing` ist die Bibliothek des Fachbereichs (ohne ASP.NET Core). `AddApi()` registriert sie mit `AddBilling()`, sie nutzt `Murmli.Backend.Data` und kennt den Sync-Kern nicht. Sie hält die [Einstellungen](#einstellungen), führt den [Kontostand](#kontostand), übernimmt den [Abo-Stand](#abo-stand) von RevenueCat und gibt [Auskunft](#auskunft) darüber, was ein Konto darf. Die [Abo-Teilung](#abo-teilung) liegt in der API, weil sie neben der Bibliothek auch den Sync-Kern braucht.
 
 ## Einstellungen
 
@@ -18,11 +18,11 @@ Die Werte liegen in der Tabelle `billing.settings`, ein Eintrag je Einstellung: 
 | `DepletionTolerance` | Dauer von 0 bis 7 Tagen | wie lange die [Auskunft](#auskunft) beim bisherigen Grund bleibt, nachdem der Kontostand unter die Schwelle gefallen ist; bei 0 wechselt sie sofort |
 | `RevenueCatEventRetention` | Dauer von 1 bis 365 Tagen | wie lange ein [Ereignis](#ereignisse) von RevenueCat nach seinem Empfang gespeichert bleibt |
 | `RevenueCatDeletionRetention` | Dauer von 1 bis 3650 Tagen | wie lange ein [Löschvermerk für RevenueCat](#löschvermerk-für-revenuecat) nach dem letzten Löschen des Kunden bleibt; die Bedingung für den Wert steht in [Murmli/BackOffice#23](https://github.com/Murmli/BackOffice/issues/23), der Code prüft sie nicht |
-| `SharedSubscriptionMaximumPersons` | ganze Zahl von 1 bis 1.000 | Höchstzahl der Personen einer Abo-Teilung; bis [#286](https://github.com/Murmli/MurmliV2/issues/286) liest es niemand |
-| `SharedSubscriptionInvitationLifetime` | Dauer von 1 Minute bis 365 Tagen | wie lange eine Einladung in eine Abo-Teilung gilt; bis [#286](https://github.com/Murmli/MurmliV2/issues/286) liest es niemand |
+| `SharedSubscriptionMaximumPersons` | ganze Zahl von 1 bis 1.000 | Höchstzahl der Personen einer [Abo-Teilung](#abo-teilung); wie gezählt wird, steht in [Murmli/BackOffice#23](https://github.com/Murmli/BackOffice/issues/23) |
+| `SharedSubscriptionInvitationLifetime` | Dauer von 1 Minute bis 365 Tagen | wie lange eine Einladung in eine [Abo-Teilung](#abo-teilung) gilt; ein geänderter Wert gilt für Einladungen, die danach entstehen |
 | `SharedSubscriptionJoinLifetime` | Dauer von 1 Minute bis 365 Tagen | wie lange ein offener Beitritt zu einer Abo-Teilung auf die Freigabe wartet; bis [#286](https://github.com/Murmli/MurmliV2/issues/286) liest es niemand |
 | `SubscriptionQuota.<Produkt-Id>` | ganze Zahl von 1 bis 1.000.000 | Kontingent eines bezahlten Zeitraums in Credits, [je Produkt](#einstellungen-je-produkt) |
-| `SubscriptionShareable.<Produkt-Id>` | `true` oder `false` | ob sich ein Abo dieses Produkts teilen lässt, [je Produkt](#einstellungen-je-produkt); bis [#286](https://github.com/Murmli/MurmliV2/issues/286) liest es niemand |
+| `SubscriptionShareable.<Produkt-Id>` | `true` oder `false` | ob sich ein Abo dieses Produkts teilen lässt ([Abo-Teilung](#abo-teilung)), [je Produkt](#einstellungen-je-produkt) |
 
 Die Definitionen stehen in `BillingSettings` (`Settings/BillingSettings.cs`): Name, Typ und erlaubter Bereich, die Preise in `ActionPrices` unter ihrer Art der Aktion (`CreditActionKind`). Der Name ist in der Tabelle und im Standard derselbe, Groß- und Kleinschreibung zählt. Zahlen stehen ohne Tausendertrennzeichen, unabhängig von der Sprache des Servers, Dauern als `hh:mm:ss` oder `d.hh:mm:ss`: Eine Zahl allein zählt als Tage.
 
@@ -43,7 +43,7 @@ Die API startet nicht (`BillingOptionsValidator`, `ValidateOnStart`), wenn `Bill
 
 Die Produkt-Id ist die Id, die RevenueCat dem Produkt gibt (`prod…`), nicht die des Stores. Sie ist je Projekt und Store eine andere, dasselbe Produkt braucht also je Store eigene Einträge. Welche Produkte es gibt, sagt nur `Billing:Defaults`: `BillingSettings.GetAll` nimmt zu den immer nötigen Einstellungen (`Required`) jeden Namen auf, der mit `SubscriptionQuota.` oder `SubscriptionShareable.` beginnt. Prüfung beim Start, Anlegen und Rückfall gelten für ihn wie für jede andere Einstellung.
 
-- Keine von ihnen ist Pflicht, die API startet auch ohne ein einziges Produkt. Für ein Produkt ohne `SubscriptionQuota` entsteht aber kein [Kontingent](#kontingent): Jeder Auslöser loggt dann `SubscriptionQuotaMissing` mit dem Namen der fehlenden Einstellung, Abo-Stand und übrige Buchungen bleiben davon unberührt.
+- Keine von ihnen ist Pflicht, die API startet auch ohne ein einziges Produkt. Für ein Produkt ohne `SubscriptionQuota` entsteht aber kein [Kontingent](#kontingent): Jeder Auslöser loggt dann `SubscriptionQuotaMissing` mit dem Namen der fehlenden Einstellung, Abo-Stand und übrige Buchungen bleiben davon unberührt. Ein Produkt ohne `SubscriptionShareable` lässt sich nicht teilen.
 - Ein neues Produkt bekommt seinen Standard, bevor es verkauft wird. Seine Einträge entstehen beim nächsten Start mit dem neuen Standard, in Dev also mit dem nächsten Deploy. Kommt der Standard zu spät, holt der nächste Auslöser danach das Kontingent des laufenden Zeitraums nach.
 - Ein falsch geschriebener Anfang des Namens fällt beim Start nicht auf, die API übergeht ihn wie jeden unbekannten Namen. Beim Kontingent zeigt ihn erst `SubscriptionQuotaMissing`.
 
@@ -287,7 +287,8 @@ Was ein Konto darf, beantwortet `AccountAccessReader.ReadAsync` (`Access/Account
 - Was von der Zeit abhängt, wertet sie bei jeder Frage am `TimeProvider` aus, ohne Zeitplan: Ein Abo gilt bis `RenewalTolerance` nach `active_until` ([Stand](#stand)), eine Charge genau bis `expires_at`, auch wenn ihr Verfall noch nicht gebucht ist.
 - Fällt der Kontostand unter die Schwelle, wechselt die Antwort erst nach `DepletionTolerance`, gleich aus welchem Anlass er gefallen ist. Die Frist beginnt mit `depleted_at`. Ist ein fälliger Verfall noch nicht gebucht, berechnet die Auskunft denselben Zeitpunkt aus den offenen Chargen: das Datum des letzten Verfalls, der den Kontostand unter die Schwelle gebracht hat.
 - Eine Sperre nach einer Erstattung gilt sofort, ohne eine der beiden Toleranzen.
-- Welches Produkt ein Abo hat und ob es für das Produkt [Einstellungen](#einstellungen-je-produkt) gibt, spielt keine Rolle.
+- Welches Produkt ein Abo hat und ob es für das Produkt [Einstellungen](#einstellungen-je-produkt) gibt, spielt für diese Methode keine Rolle.
+- Ob ein Konto ein aktives Abo hat, das sich teilen lässt, beantwortet `HasShareableSubscriptionAsync` desselben Readers, mit derselben Toleranz und `SubscriptionShareable` des Produkts. Danach fragt nur die [Abo-Teilung](#abo-teilung), bei jedem Vorgang neu.
 
 ### Marke für den Kontostatus
 
@@ -300,6 +301,27 @@ Geräte erfahren die Auskunft über den [Kontostatus](sync.md#kontostatus) des A
 - Scheitert ein Konto, kommen die übrigen trotzdem an die Reihe. Danach loggt der Dienst den ersten Fehler (`AccountStatusInterrupted`, [telemetry.md](telemetry.md#abo-und-credits)) und pausiert 1 Minute, die Marke bleibt stehen.
 - Ändert sich die Auskunft nur durch die Zeit oder eine Einstellung, entsteht keine Marke. Das gleicht die nächste Anfrage des Kontos an `/v1/sync` aus, bei einem Abo zusätzlich der [Abgleich mit RevenueCat](#abgleich-mit-revenuecat).
 - `AccountStatus:BackgroundEnabled` schaltet den Dienst ab, wie in `ApiHost`.
+
+## Abo-Teilung
+
+Ein Zahler lädt per Link in seine Abo-Teilung ein ([#286](https://github.com/Murmli/MurmliV2/issues/286)). Wer einladen und beitreten darf und wie gezählt wird, regeln [Murmli/BackOffice#17](https://github.com/Murmli/BackOffice/issues/17) und [Murmli/BackOffice#23](https://github.com/Murmli/BackOffice/issues/23). Der Code liegt in `Murmli.Backend.Api/SharedSubscriptions`, die Endpunkte beschreibt [api.md](api.md#abo-teilung), Transaktionen und Sperren [database.md](database.md#abo-teilung).
+
+| Tabelle | Eine Zeile je | Inhalt |
+| --- | --- | --- |
+| `billing.shared_subscriptions` | Abo-Teilung | Konto des Zahlers, höchstens eine je Konto |
+| `billing.shared_subscription_members` | Person einer Abo-Teilung, auch für den Zahler | Konto, höchstens eine Zeile je Konto über alle Abo-Teilungen |
+| `billing.shared_subscription_invitations` | Einladung | SHA-256 des Geheimnisses, Ablauf, `is_revoked` |
+| `billing.shared_subscription_joins` | Beitritt je Person und Abo-Teilung | Konto, `state`, `ends_at`; schreibt noch kein Endpunkt |
+
+- Zahler ist, wer selbst ein aktives Abo eines teilbaren Produkts hat ([Auskunft](#auskunft)) und zu keiner anderen Abo-Teilung gehört. Das fragt jeder Vorgang neu, gespeichert ist es nirgends.
+- Die erste Einladung eröffnet die Abo-Teilung: Sie legt ihre Zeile und die des Zahlers unter den Mitgliedern an. Vorher ist nichts gespeichert.
+- Endet das Abo des Zahlers oder lässt sich sein Produkt nicht mehr teilen, bleibt die Abo-Teilung. Einladen, Übersicht und Zurückziehen antworten dann „nicht der Zahler“, und seine Einladungen sind unbekannt, bis er wieder ein aktives teilbares Abo hat.
+- Eine Einladung gilt für alle, die sie öffnen, bis `SharedSubscriptionInvitationLifetime` nach dem Erzeugen, eine neue ändert an älteren nichts. Zurückziehen setzt `is_revoked` und löscht die Zeile nicht: So bekommt, wer schon dazugehört, auch mit dem alten Link noch seinen Stand.
+- `SharedSubscriptionCleanupContributor` entfernt Einladungen im [Aufräum-Lauf](sync.md#beiträge-der-datentypen), wie die zu Listen `Sync:Membership:EndedInvitationRetention` nach ihrem Ablauf, zurückgezogene auch erst dann.
+- Mit dem Konto verschwinden seine Abo-Teilung samt Mitgliedern und Einladungen und seine Beitritte über die Fremdschlüssel ([authentication.md](authentication.md#konto-löschen)).
+- Name der Abo-Teilung ist immer der aktuelle Anzeigename des Zahlers, gespeichert ist er hier nicht.
+
+Entschieden, aber noch nicht gebaut ([#286](https://github.com/Murmli/MurmliV2/issues/286)): Beitritt, Freigabe, Entfernen von Mitgliedern, Austritt, Auflösung, die Mitgliedschaft in der [Auskunft](#auskunft) und „Mit der Familie teilen“. Bis dahin wird niemand Mitglied, und eine Abo-Teilung endet nur mit dem Konto des Zahlers. Der Hinweis entfällt, sobald das gebaut ist.
 
 ## Entscheidungen
 
@@ -343,3 +365,5 @@ Geräte erfahren die Auskunft über den [Kontostatus](sync.md#kontostatus) des A
 | Löschvermerk für RevenueCat vor dem Aufruf und mit einer Anweisung aus dem Abo-Stand | Nach dem Aufruf ginge er bei einem Absturz dazwischen verloren, und der Store kann das Abo sofort verlängern. `INSERT … SELECT` aus `billing.subscriptions` ist zugleich die Regel „nur mit Abo-Stand“: Ab der Markierung „wird gelöscht“ kommt kein Abo mehr dazu ([Sperre](#sperre)). |
 | Erneut gelöscht wird nur mit Löschvermerk | Verworfen: jede unbekannte Konto-ID als die eines gelöschten Kontos behandeln. Nach dem Einspielen einer älteren Sicherung löschte das Backend sonst Kunden von Konten, die es nur nicht mehr kennt. |
 | Der Verlauf bucht einen fälligen Verfall, bevor er liest | Verworfen: ihn nur in der Abfrage zu berechnen. Die Regeln des Verfalls stünden dann an einer zweiten Stelle, und die Zeile bekäme die Id, nach der die Seiten geordnet sind, erst mit der späteren Buchung. |
+| Abo-Teilung als eigene Zeile, der Zahler zugleich mit einer Zeile unter den Mitgliedern | Eine Zeile zum Sperren und zum Löschen, und ein eindeutiger Index auf dem Konto hält fest, dass jedes zu höchstens einer gehört. Verworfen: Zahler oder Rolle am Konto speichern (eine zweite Wahrheit neben dem Abo-Stand). |
+| Die erste Einladung eröffnet die Abo-Teilung | Ohne den Wunsch zu teilen gibt es nichts zu speichern. Verworfen: sie mit dem Abo anlegen (ein Anlass im Abo-Stand für etwas, das die meisten nie nutzen). |

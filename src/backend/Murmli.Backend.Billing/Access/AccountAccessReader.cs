@@ -61,4 +61,23 @@ public sealed class AccountAccessReader
             || (depletionTolerance > TimeSpan.Zero && (account.OpenLots.FindDepletion(now) ?? account.DepletedAt) > now - depletionTolerance);
         return new AccountAccess(isCovered ? AccountAccessReason.Credits : AccountAccessReason.None, IsRefundLocked: false);
     }
+
+    public async Task<bool> HasShareableSubscriptionAsync(Guid accountId, CancellationToken cancellationToken = default)
+    {
+        var endedBefore = timeProvider.GetUtcNow() - await settingsReader.GetAsync(BillingSettings.RenewalTolerance, cancellationToken);
+        var productIds = await context
+            .Set<Subscription>()
+            .Where(subscription => subscription.AccountId == accountId && subscription.ActiveUntil > endedBefore)
+            .Select(subscription => subscription.ProductId)
+            .ToListAsync(cancellationToken);
+        foreach (var productId in productIds)
+        {
+            if (await settingsReader.FindAsync(BillingSettings.SubscriptionShareable(productId), cancellationToken) == true)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 }

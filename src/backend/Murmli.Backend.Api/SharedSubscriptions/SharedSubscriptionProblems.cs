@@ -1,0 +1,21 @@
+using Microsoft.AspNetCore.Http;
+using Murmli.Backend.Api.Problems;
+using Murmli.Backend.Api.Sharing;
+
+namespace Murmli.Backend.Api.SharedSubscriptions;
+
+internal static class SharedSubscriptionProblems
+{
+    public static IResult FromRejection(string rejection) =>
+        rejection switch
+        {
+            SharedSubscriptionRejection.NotPayer => Problem(StatusCodes.Status403Forbidden, ProblemTypes.NotSharedSubscriptionPayer),
+            SharedSubscriptionRejection.PayerCannotJoin => Problem(StatusCodes.Status409Conflict, ProblemTypes.PayerCannotJoin),
+            SharedSubscriptionRejection.RefundLocked => Problem(StatusCodes.Status409Conflict, ProblemTypes.AccountRefundLocked),
+            SharedSubscriptionRejection.AlreadyShared => Problem(StatusCodes.Status409Conflict, ProblemTypes.AlreadyInSharedSubscription),
+            SharedSubscriptionRejection.Full => Problem(StatusCodes.Status409Conflict, ProblemTypes.SharedSubscriptionFull),
+            _ => SharingProblems.FromRejection(rejection),
+        };
+
+    private static IResult Problem(int statusCode, string type) => TypedResults.Problem(statusCode: statusCode, type: type);
+}

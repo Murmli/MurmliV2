@@ -1,0 +1,47 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Murmli.Backend.Data;
+using Murmli.Backend.Data.Billing;
+using Murmli.Backend.Data.Extensions;
+using Murmli.Backend.Sync.Cleanup;
+using Murmli.Backend.Sync.Configuration;
+
+namespace Murmli.Backend.Api.SharedSubscriptions;
+
+internal sealed class SharedSubscriptionCleanupContributor(
+    MurmliDbContext context,
+    SharedSubscriptionUnits units,
+    IOptions<SyncOptions> options
+) : ISyncCleanupContributor
+{
+    public string Name => "shared_subscriptions";
+
+    public async Task RunAsync(SyncCleanupContext cleanupContext, CancellationToken cancellationToken = default)
+    {
+        var invitationCutoff = cleanupContext.Now - options.Value.Membership.EndedInvitationRetention;
+        cleanupContext.AddRemovedRecords(
+            await ExecuteUnlessLockedAsync(
+                attemptCancellationToken =>
+                    context
+                        .Set<SharedSubscriptionInvitation>()
+                        .Where(invitation => invitation.ExpiresAt < invitationCutoff)
+                        .ExecuteDeleteAsync(attemptCancellationToken),
+                cancellationToken
+            )
+        );
+    }
+
+    private async Task<int> ExecuteUnlessLockedAsync(Func<CancellationToken, Task<int>> executeAsync, CancellationToken cancellationToken)
+    {
+        try
+        {
+            // A replay after an ambiguous commit only finds the rows the first attempt left
+            return await units.ExecuteAsync(executeAsync, _ => Task.FromResult(false), cancellationToken);
+        }
+        catch (Exception exception) when (exception.IsLockTimeout())
+        {
+            // The next run tries these rows again
+            return 0;
+        }
+    }
+}

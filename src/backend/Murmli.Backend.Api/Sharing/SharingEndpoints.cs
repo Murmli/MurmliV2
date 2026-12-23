@@ -379,8 +379,8 @@ internal static class SharingEndpoints
     private static IResult FromOperationResult(SyncMembershipResult result) =>
         result.Reason is { } reason ? SharingProblems.FromRejection(reason) : TypedResults.NoContent();
 
-    private static ProblemHttpResult InvalidRequest() =>
+    public static ProblemHttpResult InvalidRequest() =>
         TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest, type: ProblemTypes.InvalidRequest);
 
-    private static ProblemHttpResult AccountGone() => TypedResults.Problem(statusCode: StatusCodes.Status410Gone, type: ProblemTypes.AccountGone);
+    public static ProblemHttpResult AccountGone() => TypedResults.Problem(statusCode: StatusCodes.Status410Gone, type: ProblemTypes.AccountGone);
 }

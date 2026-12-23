@@ -8,6 +8,10 @@ internal static class ProblemTypes
 
     public const string AccountMayNotTakeOverOwnership = "tag:murmli.de,2026:account-may-not-take-over-ownership";
 
+    public const string AccountRefundLocked = "tag:murmli.de,2026:account-refund-locked";
+
+    public const string AlreadyInSharedSubscription = "tag:murmli.de,2026:already-in-shared-subscription";
+
     public const string DisplayNameChangeLimitReached = "tag:murmli.de,2026:display-name-change-limit-reached";
 
     public const string DisplayNameInvalid = "tag:murmli.de,2026:display-name-invalid";
@@ -26,11 +30,15 @@ internal static class ProblemTypes
 
     public const string NotScopeOwner = "tag:murmli.de,2026:not-scope-owner";
 
+    public const string NotSharedSubscriptionPayer = "tag:murmli.de,2026:not-shared-subscription-payer";
+
     public const string OwnedScopeLimitReached = "tag:murmli.de,2026:owned-scope-limit-reached";
 
     public const string OwnerCannotLeave = "tag:murmli.de,2026:owner-cannot-leave";
 
     public const string OwnershipOfferNotFound = "tag:murmli.de,2026:ownership-offer-not-found";
+
+    public const string PayerCannotJoin = "tag:murmli.de,2026:payer-cannot-join";
 
     public const string RateLimited = "tag:murmli.de,2026:rate-limited";
 
@@ -41,6 +49,8 @@ internal static class ProblemTypes
     public const string ScopeNotFound = "tag:murmli.de,2026:scope-not-found";
 
     public const string ServiceUnavailable = "tag:murmli.de,2026:service-unavailable";
+
+    public const string SharedSubscriptionFull = "tag:murmli.de,2026:shared-subscription-full";
 
     public const string StoreUnavailable = "tag:murmli.de,2026:store-unavailable";
 }

@@ -440,6 +440,125 @@ namespace Murmli.Backend.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Murmli.Backend.Data.Billing.SharedSubscription", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("PayerAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("payer_account_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_shared_subscriptions");
+
+                    b.HasIndex("PayerAccountId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_shared_subscriptions_payer_account_id");
+
+                    b.ToTable("shared_subscriptions", "billing");
+                });
+
+            modelBuilder.Entity("Murmli.Backend.Data.Billing.SharedSubscriptionInvitation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<bool>("IsRevoked")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_revoked");
+
+                    b.Property<byte[]>("SecretHash")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("secret_hash");
+
+                    b.Property<Guid>("SharedSubscriptionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shared_subscription_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_shared_subscription_invitations");
+
+                    b.HasIndex("SecretHash")
+                        .IsUnique()
+                        .HasDatabaseName("ux_shared_subscription_invitations_secret_hash");
+
+                    b.HasIndex("SharedSubscriptionId")
+                        .HasDatabaseName("ix_shared_subscription_invitations_shared_subscription_id");
+
+                    b.ToTable("shared_subscription_invitations", "billing");
+                });
+
+            modelBuilder.Entity("Murmli.Backend.Data.Billing.SharedSubscriptionJoin", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<DateTimeOffset>("EndsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ends_at");
+
+                    b.Property<Guid?>("SharedSubscriptionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shared_subscription_id");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("state");
+
+                    b.HasKey("Id")
+                        .HasName("pk_shared_subscription_joins");
+
+                    b.HasIndex("AccountId")
+                        .HasDatabaseName("ix_shared_subscription_joins_account_id");
+
+                    b.HasIndex("SharedSubscriptionId", "AccountId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_shared_subscription_joins_shared_subscription_id_account_id");
+
+                    b.ToTable("shared_subscription_joins", "billing");
+                });
+
+            modelBuilder.Entity("Murmli.Backend.Data.Billing.SharedSubscriptionMember", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<Guid>("SharedSubscriptionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shared_subscription_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_shared_subscription_members");
+
+                    b.HasIndex("AccountId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_shared_subscription_members_account_id");
+
+                    b.HasIndex("SharedSubscriptionId")
+                        .HasDatabaseName("ix_shared_subscription_members_shared_subscription_id");
+
+                    b.ToTable("shared_subscription_members", "billing");
+                });
+
             modelBuilder.Entity("Murmli.Backend.Data.Billing.Subscription", b =>
                 {
                     b.Property<Guid>("AccountId")
@@ -1310,6 +1429,59 @@ namespace Murmli.Backend.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_lots_balances_account_id");
+                });
+
+            modelBuilder.Entity("Murmli.Backend.Data.Billing.SharedSubscription", b =>
+                {
+                    b.HasOne("Murmli.Backend.Data.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("PayerAccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_shared_subscriptions_users_payer_account_id");
+                });
+
+            modelBuilder.Entity("Murmli.Backend.Data.Billing.SharedSubscriptionInvitation", b =>
+                {
+                    b.HasOne("Murmli.Backend.Data.Billing.SharedSubscription", null)
+                        .WithMany()
+                        .HasForeignKey("SharedSubscriptionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_shared_subscription_invitations_shared_subscriptions");
+                });
+
+            modelBuilder.Entity("Murmli.Backend.Data.Billing.SharedSubscriptionJoin", b =>
+                {
+                    b.HasOne("Murmli.Backend.Data.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_shared_subscription_joins_users_account_id");
+
+                    b.HasOne("Murmli.Backend.Data.Billing.SharedSubscription", null)
+                        .WithMany()
+                        .HasForeignKey("SharedSubscriptionId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_shared_subscription_joins_shared_subscriptions");
+                });
+
+            modelBuilder.Entity("Murmli.Backend.Data.Billing.SharedSubscriptionMember", b =>
+                {
+                    b.HasOne("Murmli.Backend.Data.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_shared_subscription_members_users_account_id");
+
+                    b.HasOne("Murmli.Backend.Data.Billing.SharedSubscription", null)
+                        .WithMany()
+                        .HasForeignKey("SharedSubscriptionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_shared_subscription_members_shared_subscriptions");
                 });
 
             modelBuilder.Entity("Murmli.Backend.Data.Billing.Subscription", b =>

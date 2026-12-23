@@ -1,0 +1,135 @@
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Murmli.Backend.Api.Problems;
+using Murmli.Backend.Api.Sharing;
+using Murmli.Backend.Api.Users;
+using Murmli.Backend.Sync.Membership;
+
+namespace Murmli.Backend.Api.SharedSubscriptions;
+
+internal static class SharedSubscriptionEndpoints
+{
+    private const string InvitationLinkPath = "family";
+
+    public static async Task<IResult> GetStateAsync(
+        HttpContext httpContext,
+        [FromServices] SharedSubscriptionReader reader,
+        [FromServices] SharingRateLimiter rateLimiter,
+        CancellationToken cancellationToken
+    )
+    {
+        if (httpContext.Features.Get<AccountFeature>() is not { IsBeingDeleted: false } account)
+        {
+            return SharingEndpoints.AccountGone();
+        }
+
+        if (!rateLimiter.TryAcquireOperation(account.AccountId, out var retryAfter))
+        {
+            return new RateLimitedProblem(retryAfter);
+        }
+
+        return TypedResults.Ok(await reader.ReadStateAsync(account.AccountId, cancellationToken));
+    }
+
+    public static async Task<IResult> GetOverviewAsync(
+        HttpContext httpContext,
+        [FromServices] SharedSubscriptionReader reader,
+        [FromServices] SharingRateLimiter rateLimiter,
+        CancellationToken cancellationToken
+    )
+    {
+        if (httpContext.Features.Get<AccountFeature>() is not { IsBeingDeleted: false } account)
+        {
+            return SharingEndpoints.AccountGone();
+        }
+
+        if (!rateLimiter.TryAcquireOperation(account.AccountId, out var retryAfter))
+        {
+            return new RateLimitedProblem(retryAfter);
+        }
+
+        return await reader.ReadOverviewAsync(account.AccountId, cancellationToken) is { } overview
+            ? TypedResults.Ok(overview)
+            : SharedSubscriptionProblems.FromRejection(SharedSubscriptionRejection.NotPayer);
+    }
+
+    public static async Task<IResult> CreateInvitationAsync(
+        HttpContext httpContext,
+        [FromServices] SharedSubscriptionInvitations invitations,
+        [FromServices] SharingRateLimiter rateLimiter,
+        [FromServices] InvitationLinks invitationLinks,
+        CancellationToken cancellationToken
+    )
+    {
+        if (httpContext.Features.Get<AccountFeature>() is not { IsBeingDeleted: false } account)
+        {
+            return SharingEndpoints.AccountGone();
+        }
+
+        if (!rateLimiter.TryAcquireInvitation(account.AccountId, out var retryAfter))
+        {
+            return new RateLimitedProblem(retryAfter);
+        }
+
+        var (secretHash, link) = invitationLinks.Create(InvitationLinkPath);
+        var (rejection, invitation) = await invitations.CreateAsync(account.AccountId, secretHash, cancellationToken);
+        return invitation is null
+            ? SharedSubscriptionProblems.FromRejection(rejection!)
+            : TypedResults.Ok(new CreatedInvitationResponse(invitation.Id, link, invitation.ExpiresAt.ToUnixTimeMilliseconds()));
+    }
+
+    public static async Task<IResult> RevokeInvitationAsync(
+        HttpContext httpContext,
+        Guid invitationId,
+        [FromServices] SharedSubscriptionInvitations invitations,
+        [FromServices] SharingRateLimiter rateLimiter,
+        CancellationToken cancellationToken
+    )
+    {
+        if (httpContext.Features.Get<AccountFeature>() is not { IsBeingDeleted: false } account)
+        {
+            return SharingEndpoints.AccountGone();
+        }
+
+        if (!rateLimiter.TryAcquireOperation(account.AccountId, out var retryAfter))
+        {
+            return new RateLimitedProblem(retryAfter);
+        }
+
+        return await invitations.RevokeAsync(account.AccountId, invitationId, cancellationToken)
+            ? TypedResults.NoContent()
+            : SharedSubscriptionProblems.FromRejection(SharedSubscriptionRejection.NotPayer);
+    }
+
+    public static async Task<IResult> PreviewInvitationAsync(
+        HttpContext httpContext,
+        [FromBody] InvitationSecretRequest? request,
+        [FromServices] SharedSubscriptionInvitations invitations,
+        [FromServices] SharingRateLimiter rateLimiter,
+        CancellationToken cancellationToken
+    )
+    {
+        if (httpContext.Features.Get<AccountFeature>() is not { IsBeingDeleted: false } account)
+        {
+            return SharingEndpoints.AccountGone();
+        }
+
+        if (!rateLimiter.TryAcquireInvitationUse(account.AccountId, out var retryAfter))
+        {
+            return new RateLimitedProblem(retryAfter);
+        }
+
+        if (request?.Secret is not { } secret)
+        {
+            return SharingEndpoints.InvalidRequest();
+        }
+
+        if (!InvitationLinks.TryHash(secret, out var secretHash))
+        {
+            return SharedSubscriptionProblems.FromRejection(SyncMembershipRejection.InvitationNotFound);
+        }
+
+        var (rejection, preview) = await invitations.PreviewAsync(account.AccountId, secretHash, cancellationToken);
+        return rejection is null ? TypedResults.Ok(preview) : SharedSubscriptionProblems.FromRejection(rejection);
+    }
+}

@@ -13,6 +13,7 @@ using Murmli.Backend.Api.Database;
 using Murmli.Backend.Api.Diagnostics;
 using Murmli.Backend.Api.Live;
 using Murmli.Backend.Api.Products;
+using Murmli.Backend.Api.SharedSubscriptions;
 using Murmli.Backend.Api.Sharing;
 using Murmli.Backend.Api.ShoppingLists;
 using Murmli.Backend.Api.Subscriptions;
@@ -127,7 +128,11 @@ public static class HostApplicationBuilderExtensions
         builder.Services.AddHostedService<AccountStatusService>();
         builder.Services.AddSyncCleanupContributor<StaleAccountDeletionContributor>();
         builder.Services.AddSyncCleanupContributor<CheckedItemsCleanupContributor>();
+        builder.Services.AddSyncCleanupContributor<SharedSubscriptionCleanupContributor>();
         builder.Services.AddScoped<UserRegistry>();
         builder.Services.AddScoped<ProductSearch>();
+        builder.Services.AddScoped<SharedSubscriptionUnits>();
+        builder.Services.AddScoped<SharedSubscriptionReader>();
+        builder.Services.AddScoped<SharedSubscriptionInvitations>();
     }
 }
