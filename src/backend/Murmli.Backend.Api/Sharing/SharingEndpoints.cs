@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
@@ -166,13 +165,8 @@ internal static class SharingEndpoints
             return SharingProblems.FromRejection(SyncMembershipRejection.InvitationNotFound);
         }
 
-        var result = await membership.JoinAsync(account.AccountId, operationId, secretHash, cancellationToken);
-        return result switch
-        {
-            { Reason: { } reason } => SharingProblems.FromRejection(reason),
-            { ScopeId: { } scopeId } => TypedResults.Ok(new JoinResponse(scopeId)),
-            _ => throw new UnreachableException(),
-        };
+        var (rejection, scopeId) = await membership.JoinAsync(account.AccountId, operationId, secretHash, cancellationToken);
+        return rejection is null ? TypedResults.Ok(new JoinResponse(scopeId)) : SharingProblems.FromRejection(rejection);
     }
 
     public static async Task<IResult> RemoveMemberAsync(
@@ -376,8 +370,8 @@ internal static class SharingEndpoints
     public static bool TryReadOperationId(string? operationIdHeader, out Guid operationId) =>
         Guid.TryParseExact(operationIdHeader, "D", out operationId) && operationId.Version == 4;
 
-    private static IResult FromOperationResult(SyncMembershipResult result) =>
-        result.Reason is { } reason ? SharingProblems.FromRejection(reason) : TypedResults.NoContent();
+    private static IResult FromOperationResult(string? rejection) =>
+        rejection is null ? TypedResults.NoContent() : SharingProblems.FromRejection(rejection);
 
     public static ProblemHttpResult InvalidRequest() =>
         TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest, type: ProblemTypes.InvalidRequest);

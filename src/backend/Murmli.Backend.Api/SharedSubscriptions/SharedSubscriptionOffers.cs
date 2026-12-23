@@ -31,7 +31,7 @@ internal sealed class SharedSubscriptionOffers(
     )
     {
         var lifetime = await settingsReader.GetAsync(BillingSettings.SharedSubscriptionInvitationLifetime, cancellationToken);
-        var result = await syncMembership.RunOwnerOperationAsync(
+        var rejection = await syncMembership.RunOwnerOperationAsync(
             accountId,
             operationId,
             OfferScopeKind,
@@ -39,7 +39,7 @@ internal sealed class SharedSubscriptionOffers(
             attemptCancellationToken => ReplaceOffersAsync(accountId, scopeId, timeProvider.GetUtcNow() + lifetime, attemptCancellationToken),
             cancellationToken
         );
-        if (result.Reason is { } rejection)
+        if (rejection is not null)
         {
             return (rejection, null);
         }
@@ -55,7 +55,7 @@ internal sealed class SharedSubscriptionOffers(
 
     public async Task<string?> AcceptAsync(Guid accountId, Guid operationId, Guid scopeId, CancellationToken cancellationToken = default)
     {
-        var result = await syncMembership.JoinByOfferAsync(
+        var rejection = await syncMembership.JoinByOfferAsync(
             accountId,
             operationId,
             scopeId,
@@ -70,7 +70,7 @@ internal sealed class SharedSubscriptionOffers(
             cancellationToken
         );
         // A deleted list takes its offers with it
-        return result.Reason == SyncMembershipRejection.InvitationNotFound ? SharedSubscriptionRejection.OfferNotOpen : result.Reason;
+        return rejection == SyncMembershipRejection.InvitationNotFound ? SharedSubscriptionRejection.OfferNotOpen : rejection;
     }
 
     public async Task<string?> DeclineAsync(Guid accountId, Guid operationId, Guid scopeId, CancellationToken cancellationToken = default) =>
