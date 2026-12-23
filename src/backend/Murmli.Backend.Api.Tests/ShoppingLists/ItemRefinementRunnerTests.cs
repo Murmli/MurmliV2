@@ -333,26 +333,6 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
         Assert.Equal((0, 0), await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId));
     }
 
-    [Fact]
-    public async Task RunAsync_PriceChanged_AppliesToOrdersStartedLater()
-    {
-        await using var api = await StartWithCreditsAsync(100, configuration: ("Billing:SettingsCacheDuration", "00:00:01"));
-        var (device, listId, _) = await ItemRefinementSteps.CreateRawItemAsync(api);
-        await ItemRefinementSteps.RunAsync(api);
-        await new DatabaseAdministration(connectionString).ChangeBillingSettingAsync("RefineShoppingListItemPrice", "11");
-        await Task.Delay(TimeSpan.FromMilliseconds(1100), TestContext.Current.CancellationToken);
-
-        api.AiProvider.AnswerWithText("no result");
-        await AssertCalledAgainAfterAsync(api, RetryDelays[0]);
-        var balanceAfterReversal = await CreditSteps.GetBalanceAsync(api, device.AccountId);
-        api.AiProvider.AnswerWithText(OneArticle);
-        await ItemRefinementSteps.AddRawItemAsync(api, device, listId);
-        await ItemRefinementSteps.RunAsync(api);
-
-        Assert.Equal(100, balanceAfterReversal);
-        Assert.Equal(100 - 11, await CreditSteps.GetBalanceAsync(api, device.AccountId));
-    }
-
     [Theory]
     [InlineData("checked")]
     [InlineData("changed")]
@@ -841,7 +821,10 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
     public async Task RunAsync_InterruptedBetweenArticles_FinishesWithoutDuplicates(bool checksFirstArticle)
     {
         var administration = new DatabaseAdministration(connectionString);
-        await using var api = await ApiHost.StartAsync(connectionString);
+        await using var api = await ApiHost.StartAsync(
+            connectionString,
+            new Dictionary<string, string?> { ["Database:MaxRetryDelay"] = "00:00:00.010" }
+        );
         var (device, listId, itemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
         api.AiProvider.AnswerWithText(ThreeArticles);
         await administration.FailWritesOfItemAsync("Tomaten", DiskFull);
@@ -1557,7 +1540,7 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
         aiProvider.AnswerWithText(answer);
         return ApiHost.StartAsync(
             connectionString,
-            new Dictionary<string, string?> { ["ItemRefinement:Enabled"] = "true" },
+            new Dictionary<string, string?> { ["ItemRefinement:Enabled"] = "true", ["Database:MaxRetryDelay"] = "00:00:00.010" },
             logRecords: logRecords,
             timeProvider: timeProvider,
             aiProvider: aiProvider

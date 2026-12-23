@@ -140,7 +140,10 @@ public class SharedSubscriptionMemberTests(PostgresFixture postgres) : IClassFix
     [Fact]
     public async Task RemoveMember_InterruptedBetweenTheLists_IsFinishedByTheRepetition()
     {
-        await using var api = await StartAsync(connectionString);
+        await using var api = await StartAsync(
+            connectionString,
+            configuration: new() { ["Sync:LockTimeout"] = "00:00:01", ["Database:MaxRetryDelay"] = "00:00:00.010" }
+        );
         var payer = await SignInPayerAsync(api);
         var member = await SyncTestDevice.SignInAsync(api);
         var memberId = await AddMemberAsync(payer, member);
