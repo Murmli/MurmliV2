@@ -237,10 +237,8 @@ public class RevenueCatEventTests(PostgresFixture postgres) : IClassFixture<Post
     public async Task RunAsync_Transfer_RefreshesBothAccounts()
     {
         await using var api = await ApiHost.StartAsync(connectionString);
-        var accountId = await api.GetMeAsync(AuthUserId);
+        var accountId = await SubscribeAsync(api, AuthUserId);
         var otherAccountId = await api.GetMeAsync(OtherAuthUserId);
-        api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
-        await RefreshAsync(api, AuthUserId);
         api.TimeProvider.Advance(TimeSpan.FromSeconds(5));
         api.RevenueCat.SetSubscriptions(accountId);
         api.RevenueCat.SetSubscriptions(otherAccountId, CreateSubscription("sub1", 0, 30));
@@ -313,9 +311,7 @@ public class RevenueCatEventTests(PostgresFixture postgres) : IClassFixture<Post
     public async Task RunAsync_EventNamesRefundButAccessGoesOn_ChangesNothing()
     {
         await using var api = await ApiHost.StartAsync(connectionString);
-        var accountId = await api.GetMeAsync(AuthUserId);
-        api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
-        await RefreshAsync(api, AuthUserId);
+        var accountId = await SubscribeAsync(api, AuthUserId);
         await SendEventAsync(api, CreateEvent("event1", "CANCELLATION", ("cancel_reason", "CUSTOMER_SUPPORT"), ("app_user_id", $"{accountId}")));
 
         await RunAsync(api);

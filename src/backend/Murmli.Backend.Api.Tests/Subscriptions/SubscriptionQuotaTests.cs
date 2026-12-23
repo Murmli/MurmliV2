@@ -45,9 +45,7 @@ public class SubscriptionQuotaTests(PostgresFixture postgres) : IClassFixture<Po
     public async Task Refresh_RenewalReportedLateAndOften_GrantsItsQuotaOnce()
     {
         await using var api = await StartApiAsync();
-        var accountId = await api.GetMeAsync(AuthUserId);
-        api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
-        await RefreshAsync(api, AuthUserId);
+        var accountId = await SubscribeAsync(api, AuthUserId);
         await CreditSteps.DebitAsync(api, accountId, "order", 40);
         api.TimeProvider.SetUtcNow(Start.AddDays(30));
         await RefreshAsync(api, AuthUserId);
@@ -69,9 +67,7 @@ public class SubscriptionQuotaTests(PostgresFixture postgres) : IClassFixture<Po
     public async Task Refresh_GracePeriodOfTheStore_GrantsOnceThePaymentShows(double shownStartDay, double shownEndDay)
     {
         await using var api = await StartApiAsync();
-        var accountId = await api.GetMeAsync(AuthUserId);
-        api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
-        await RefreshAsync(api, AuthUserId);
+        var accountId = await SubscribeAsync(api, AuthUserId);
         api.TimeProvider.SetUtcNow(Start.AddDays(31));
         api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", shownStartDay, shownEndDay, "in_grace_period"));
         await RefreshAsync(api, AuthUserId);
@@ -91,9 +87,7 @@ public class SubscriptionQuotaTests(PostgresFixture postgres) : IClassFixture<Po
     {
         await using var api = await StartApiAsync();
         await using var second = await ApiHost.StartAsync(connectionString, timeProvider: api.TimeProvider, revenueCat: api.RevenueCat);
-        var accountId = await api.GetMeAsync(AuthUserId);
-        api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
-        await RefreshAsync(api, AuthUserId);
+        var accountId = await SubscribeAsync(api, AuthUserId);
         api.TimeProvider.SetUtcNow(Start.AddDays(30).AddMinutes(1));
         api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 30, 60));
         var triggers = new List<Func<Task>> { () => RunAsync(second) };
@@ -113,9 +107,7 @@ public class SubscriptionQuotaTests(PostgresFixture postgres) : IClassFixture<Po
     public async Task Refresh_PeriodExtended_MovesTheExpiryDateOfAnOpenLot()
     {
         await using var api = await StartApiAsync();
-        var accountId = await api.GetMeAsync(AuthUserId);
-        api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
-        await RefreshAsync(api, AuthUserId);
+        var accountId = await SubscribeAsync(api, AuthUserId);
         api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 31));
         await RefreshAsync(api, AuthUserId);
         api.TimeProvider.SetUtcNow(Start.AddDays(30));
@@ -180,10 +172,8 @@ public class SubscriptionQuotaTests(PostgresFixture postgres) : IClassFixture<Po
     public async Task Refund_EarlierPeriodUsedByAnotherAccount_DoesNotLock()
     {
         await using var api = await StartApiAsync();
-        var earlierAccountId = await api.GetMeAsync(AuthUserId);
+        var earlierAccountId = await SubscribeAsync(api, AuthUserId);
         var accountId = await api.GetMeAsync(OtherAuthUserId);
-        api.RevenueCat.SetSubscriptions(earlierAccountId, CreateSubscription("sub1", 0, 30));
-        await RefreshAsync(api, AuthUserId);
         await CreditSteps.DebitAsync(api, earlierAccountId, "order", 7);
         api.TimeProvider.SetUtcNow(Start.AddDays(30));
         api.RevenueCat.SetSubscriptions(earlierAccountId);
@@ -203,7 +193,7 @@ public class SubscriptionQuotaTests(PostgresFixture postgres) : IClassFixture<Po
     public async Task Refund_OrderReversedLater_KeepsBalanceAndLock()
     {
         await using var api = await StartApiAsync();
-        var accountId = await RefundWithUsedCreditsAsync(api);
+        var accountId = await RefundWithUsedCreditsAsync(api, AuthUserId);
 
         await CreditSteps.ReverseAsync(api, accountId, "order");
         await RefreshAsync(api, AuthUserId);
@@ -220,7 +210,7 @@ public class SubscriptionQuotaTests(PostgresFixture postgres) : IClassFixture<Po
     public async Task Refresh_PaymentAfterARefund_UpdatesLockAndQuota(string payment, bool isLocked, int balance)
     {
         await using var api = await StartApiAsync();
-        var accountId = await RefundWithUsedCreditsAsync(api);
+        var accountId = await RefundWithUsedCreditsAsync(api, AuthUserId);
         api.TimeProvider.SetUtcNow(Start.AddDays(30));
         api.RevenueCat.SetSubscriptions(
             accountId,
@@ -244,7 +234,7 @@ public class SubscriptionQuotaTests(PostgresFixture postgres) : IClassFixture<Po
     public async Task Refresh_RenewalAfterARefundSeenByTheReconciliation_UpdatesLockAndQuota()
     {
         await using var api = await StartApiAsync();
-        var accountId = await RefundWithUsedCreditsAsync(api);
+        var accountId = await RefundWithUsedCreditsAsync(api, AuthUserId);
         api.TimeProvider.SetUtcNow(Start.AddDays(29.5));
         await RunAsync(api);
         api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 30, 60));
@@ -328,9 +318,7 @@ public class SubscriptionQuotaTests(PostgresFixture postgres) : IClassFixture<Po
     public async Task Refund_PeriodShownWithAPastEndBefore_IsStillBooked()
     {
         await using var api = await StartApiAsync();
-        var accountId = await api.GetMeAsync(AuthUserId);
-        api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
-        await RefreshAsync(api, AuthUserId);
+        var accountId = await SubscribeAsync(api, AuthUserId);
         api.TimeProvider.SetUtcNow(Start.AddDays(10));
         api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 9));
         await RefreshAsync(api, AuthUserId);
@@ -347,9 +335,7 @@ public class SubscriptionQuotaTests(PostgresFixture postgres) : IClassFixture<Po
     public async Task Refresh_QuotaSettingChanged_AppliesFromTheNextPeriod()
     {
         await using var api = await StartApiAsync();
-        var accountId = await api.GetMeAsync(AuthUserId);
-        api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
-        await RefreshAsync(api, AuthUserId);
+        var accountId = await SubscribeAsync(api, AuthUserId);
         await new DatabaseAdministration(connectionString).ChangeBillingSettingAsync("SubscriptionQuota.prodtest", "33");
         await using var second = await StartApiAsync(revenueCat: api.RevenueCat);
         await RefreshAsync(second, AuthUserId);
@@ -368,10 +354,8 @@ public class SubscriptionQuotaTests(PostgresFixture postgres) : IClassFixture<Po
         Guid otherAccountId;
         await using (var api = await StartApiAsync())
         {
-            var accountId = await api.GetMeAsync(AuthUserId);
+            var accountId = await SubscribeAsync(api, AuthUserId);
             otherAccountId = await api.GetMeAsync(OtherAuthUserId);
-            api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
-            await RefreshAsync(api, AuthUserId);
             api.RevenueCat.SetSubscriptions(accountId);
             api.RevenueCat.SetSubscriptions(otherAccountId, CreateSubscription("sub1", 0, 30));
 
@@ -449,19 +433,6 @@ public class SubscriptionQuotaTests(PostgresFixture postgres) : IClassFixture<Po
     }
 
     private static IEnumerable<CreditLot> QuotaLots(StoredCredits credits) => credits.Lots.Where(lot => lot.Kind == CreditBookingKind.Quota);
-
-    private static async Task<Guid> RefundWithUsedCreditsAsync(ApiHost api)
-    {
-        var accountId = await api.GetMeAsync(AuthUserId);
-        api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
-        await RefreshAsync(api, AuthUserId);
-        await CreditSteps.DebitAsync(api, accountId, "order", 7);
-        api.TimeProvider.SetUtcNow(Start.AddDays(1));
-        api.RevenueCat.SetSubscriptions(accountId, CreateExpiredSubscription("sub1", 0, 30));
-        await RefreshAsync(api, AuthUserId);
-        Assert.True(await IsLockedAsync(api, accountId));
-        return accountId;
-    }
 
     private Task<ApiHost> StartApiAsync(string moreDefaults = "", RevenueCatHttpMessageHandler? revenueCat = null) =>
         ApiHost.StartAsync(

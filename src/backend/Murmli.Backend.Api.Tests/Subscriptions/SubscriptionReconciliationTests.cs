@@ -54,9 +54,7 @@ public class SubscriptionReconciliationTests(PostgresFixture postgres) : IClassF
         await using var second = await ApiHost.StartAsync(connectionString, timeProvider: api.TimeProvider, revenueCat: api.RevenueCat);
         foreach (var authUserId in new[] { AuthUserId, OtherAuthUserId })
         {
-            var accountId = await api.GetMeAsync(authUserId);
-            api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
-            await RefreshAsync(api, authUserId);
+            await SubscribeAsync(api, authUserId);
         }
 
         api.TimeProvider.Advance(TimeSpan.FromHours(1));
@@ -134,9 +132,7 @@ public class SubscriptionReconciliationTests(PostgresFixture postgres) : IClassF
     public async Task RunAsync_SubscriptionNoLongerListed_AsksUntilItsPeriodIsOver()
     {
         await using var api = await ApiHost.StartAsync(connectionString);
-        var accountId = await api.GetMeAsync(AuthUserId);
-        api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
-        await RefreshAsync(api, AuthUserId);
+        var accountId = await SubscribeAsync(api, AuthUserId);
         api.RevenueCat.SetSubscriptions(accountId);
         await RefreshAsync(api, AuthUserId);
         api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
@@ -157,9 +153,7 @@ public class SubscriptionReconciliationTests(PostgresFixture postgres) : IClassF
     public async Task RunAsync_SubscriptionEnded_AsksNoMoreAfterOneDay()
     {
         await using var api = await ApiHost.StartAsync(connectionString);
-        var accountId = await api.GetMeAsync(AuthUserId);
-        api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
-        await RefreshAsync(api, AuthUserId);
+        var accountId = await SubscribeAsync(api, AuthUserId);
         api.TimeProvider.SetUtcNow(Start.AddDays(30));
         api.RevenueCat.SetSubscriptions(accountId, CreateExpiredSubscription("sub1", 0, 30));
         await RefreshAsync(api, AuthUserId);
@@ -181,9 +175,7 @@ public class SubscriptionReconciliationTests(PostgresFixture postgres) : IClassF
     public async Task RunAsync_RenewedAfterARefundWithoutAnEvent_FindsThePaidPeriod(double reportedEndDay)
     {
         await using var api = await ApiHost.StartAsync(connectionString);
-        var accountId = await api.GetMeAsync(AuthUserId);
-        api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
-        await RefreshAsync(api, AuthUserId);
+        var accountId = await SubscribeAsync(api, AuthUserId);
         api.TimeProvider.SetUtcNow(Start.AddDays(10));
         api.RevenueCat.SetSubscriptions(accountId, CreateExpiredSubscription("sub1", 0, reportedEndDay));
         await RefreshAsync(api, AuthUserId);

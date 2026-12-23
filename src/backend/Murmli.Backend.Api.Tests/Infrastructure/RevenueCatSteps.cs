@@ -119,6 +119,31 @@ internal static class RevenueCatSteps
         return Assert.NotNull(report.SubscriptionChanged);
     }
 
+    public static async Task<Guid> SubscribeAsync(ApiHost api, string authUserId)
+    {
+        var accountId = await api.GetMeAsync(authUserId);
+        api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
+        await RefreshAsync(api, authUserId);
+        return accountId;
+    }
+
+    public static async Task<Guid> UseCreditsOfSubscriptionAsync(ApiHost api, string authUserId)
+    {
+        var accountId = await SubscribeAsync(api, authUserId);
+        await CreditSteps.DebitAsync(api, accountId, "order", 8);
+        api.TimeProvider.SetUtcNow(Start.AddDays(10));
+        return accountId;
+    }
+
+    public static async Task<Guid> RefundWithUsedCreditsAsync(ApiHost api, string authUserId)
+    {
+        var accountId = await UseCreditsOfSubscriptionAsync(api, authUserId);
+        api.RevenueCat.SetSubscriptions(accountId, CreateExpiredSubscription("sub1", 0, 30));
+        await RefreshAsync(api, authUserId);
+        Assert.True(await IsLockedAsync(api, accountId));
+        return accountId;
+    }
+
     public static Task RunAsync(ApiHost api) => api.Services.GetRequiredService<RevenueCatRunner>().RunAsync(CancellationToken);
 
     public static async Task<bool> IsActiveAsync(ApiHost api, Guid accountId)
