@@ -12,7 +12,7 @@ using Npgsql;
 
 namespace Murmli.Backend.Sync.Operations;
 
-public sealed class SyncOperationRunner(MurmliDbContext context, IOptions<SyncOptions> options)
+public sealed class SyncOperationRunner(MurmliDbContext context, TimeProvider timeProvider, IOptions<SyncOptions> options)
 {
     private readonly string lockTimeout = options.Value.GetLockTimeoutSetting();
 
@@ -26,15 +26,16 @@ public sealed class SyncOperationRunner(MurmliDbContext context, IOptions<SyncOp
         CancellationToken cancellationToken = default
     )
     {
+        var startedAt = timeProvider.GetUtcNowInMilliseconds();
         try
         {
             try
             {
-                return await RunOnceAsync(operation, applyAsync, cancellationToken);
+                return await RunOnceAsync(operation, startedAt, applyAsync, cancellationToken);
             }
             catch (SyncClaimRaceException)
             {
-                return await RunOnceAsync(operation, applyAsync, cancellationToken);
+                return await RunOnceAsync(operation, startedAt, applyAsync, cancellationToken);
             }
         }
         catch (PostgresException exception)
@@ -61,13 +62,14 @@ public sealed class SyncOperationRunner(MurmliDbContext context, IOptions<SyncOp
 
     private Task<SyncOperationResult> RunOnceAsync(
         SyncOperation operation,
+        DateTimeOffset startedAt,
         Func<CancellationToken, Task<string?>> applyAsync,
         CancellationToken cancellationToken
     ) =>
         context
             .Database.CreateExecutionStrategy()
             .ExecuteInTransactionAsync(
-                attemptCancellationToken => ClaimAndApplyAsync(operation, applyAsync, attemptCancellationToken),
+                attemptCancellationToken => ClaimAndApplyAsync(operation, startedAt, applyAsync, attemptCancellationToken),
                 // A replay after an ambiguous commit finds the claim and returns the stored result
                 _ => Task.FromResult(false),
                 IsolationLevel.ReadCommitted,
@@ -76,6 +78,7 @@ public sealed class SyncOperationRunner(MurmliDbContext context, IOptions<SyncOp
 
     private async Task<SyncOperationResult> ClaimAndApplyAsync(
         SyncOperation operation,
+        DateTimeOffset startedAt,
         Func<CancellationToken, Task<string?>> applyAsync,
         CancellationToken cancellationToken
     )
@@ -90,8 +93,8 @@ public sealed class SyncOperationRunner(MurmliDbContext context, IOptions<SyncOp
             // No data type has an empty name, so the row never passes for a command on a record
             DataType = "",
             RecordId = operation.RecordId,
-            ProcessedAt = operation.StartedAt,
-            RetainFrom = operation.StartedAt,
+            ProcessedAt = startedAt,
+            RetainFrom = startedAt,
         };
         if (!await SyncClaims.ClaimAsync(context, claim, lockTimeout, cancellationToken))
         {

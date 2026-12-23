@@ -62,7 +62,7 @@ internal sealed partial class SharedSubscriptionMembership(
 
         var lifetime = await settingsReader.GetAsync(BillingSettings.SharedSubscriptionJoinLifetime, cancellationToken);
         return await RunAsync(
-            new SyncOperation(accountId, operationId, RequestJoinKind, invitation.Id, invitation.Id, timeProvider.GetUtcNow()),
+            new SyncOperation(accountId, operationId, RequestJoinKind, invitation.Id, invitation.Id),
             invitation.Id,
             joinId: null,
             memberId: null,
@@ -118,7 +118,7 @@ internal sealed partial class SharedSubscriptionMembership(
 
     public Task<string?> WithdrawJoinAsync(Guid accountId, Guid operationId, Guid joinId, CancellationToken cancellationToken = default) =>
         RunAsync(
-            new SyncOperation(accountId, operationId, WithdrawJoinKind, joinId, joinId, timeProvider.GetUtcNow()),
+            new SyncOperation(accountId, operationId, WithdrawJoinKind, joinId, joinId),
             invitationId: null,
             joinId,
             memberId: null,
@@ -141,7 +141,7 @@ internal sealed partial class SharedSubscriptionMembership(
     )
     {
         var rejection = await RunAsync(
-            new SyncOperation(payerAccountId, operationId, ApproveJoinKind, joinId, joinId, timeProvider.GetUtcNow()),
+            new SyncOperation(payerAccountId, operationId, ApproveJoinKind, joinId, joinId),
             invitationId: null,
             joinId,
             memberId: null,
@@ -199,7 +199,7 @@ internal sealed partial class SharedSubscriptionMembership(
         CancellationToken cancellationToken = default
     ) =>
         RunAsync(
-            new SyncOperation(payerAccountId, operationId, DeclineJoinKind, joinId, joinId, timeProvider.GetUtcNow()),
+            new SyncOperation(payerAccountId, operationId, DeclineJoinKind, joinId, joinId),
             invitationId: null,
             joinId,
             memberId: null,
@@ -241,7 +241,7 @@ internal sealed partial class SharedSubscriptionMembership(
         }
 
         return await RunAsync(
-            new SyncOperation(payerAccountId, operationId, RemoveMemberKind, memberId, memberId, timeProvider.GetUtcNow()),
+            new SyncOperation(payerAccountId, operationId, RemoveMemberKind, memberId, memberId),
             invitationId: null,
             joinId: null,
             memberId,
@@ -265,7 +265,7 @@ internal sealed partial class SharedSubscriptionMembership(
     {
         Guid? dissolvedId = null;
         var rejection = await RunAsync(
-            new SyncOperation(accountId, operationId, LeaveKind, accountId, accountId, timeProvider.GetUtcNow()),
+            new SyncOperation(accountId, operationId, LeaveKind, accountId, accountId),
             invitationId: null,
             joinId: null,
             memberId: null,

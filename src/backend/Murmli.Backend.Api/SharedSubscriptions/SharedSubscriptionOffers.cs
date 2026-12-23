@@ -76,7 +76,7 @@ internal sealed class SharedSubscriptionOffers(
     public async Task<string?> DeclineAsync(Guid accountId, Guid operationId, Guid scopeId, CancellationToken cancellationToken = default) =>
         (
             await operationRunner.RunAsync(
-                new SyncOperation(accountId, operationId, DeclineOfferKind, scopeId, scopeId, timeProvider.GetUtcNow()),
+                new SyncOperation(accountId, operationId, DeclineOfferKind, scopeId, scopeId),
                 async attemptCancellationToken =>
                     await TryAnswerAsync(accountId, scopeId, ScopeOfferAnswer.Declined, attemptCancellationToken)
                         ? null
