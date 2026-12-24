@@ -135,5 +135,6 @@ public static class HostApplicationBuilderExtensions
         builder.Services.AddScoped<SharedSubscriptionReader>();
         builder.Services.AddScoped<SharedSubscriptionInvitations>();
         builder.Services.AddScoped<SharedSubscriptionMembership>();
+        builder.Services.AddScoped<SharedSubscriptionOffers>();
     }
 }

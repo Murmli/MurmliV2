@@ -4,6 +4,7 @@ using Murmli.Backend.Billing.Credits;
 using Murmli.Backend.Billing.Settings;
 using Murmli.Backend.Data;
 using Murmli.Backend.Data.Billing;
+using Murmli.Backend.Data.Sync;
 using Murmli.Backend.Sync.Membership;
 using Murmli.Backend.Sync.Operations;
 
@@ -14,6 +15,7 @@ internal sealed partial class SharedSubscriptionMembership(
     SharedSubscriptionReader reader,
     SharedSubscriptionInvitations invitations,
     SyncOperationRunner operationRunner,
+    SyncMembership syncMembership,
     SharedSubscriptionUnits units,
     BillingSettingsReader settingsReader,
     CreditLedger creditLedger,
@@ -215,13 +217,25 @@ internal sealed partial class SharedSubscriptionMembership(
             cancellationToken
         );
 
-    public Task<string?> RemoveMemberAsync(
+    public async Task<string?> RemoveMemberAsync(
         Guid payerAccountId,
         Guid operationId,
         Guid memberId,
+        bool removesFromLists,
         CancellationToken cancellationToken = default
-    ) =>
-        RunAsync(
+    )
+    {
+        // The lists come first: an interrupted removal leaves the person a member, so its repetition does the rest
+        if (
+            removesFromLists
+            && await operationRunner.FindResultAsync(payerAccountId, operationId, RemoveMemberKind, cancellationToken) is null
+            && await reader.IsPayerAsync(payerAccountId, cancellationToken)
+        )
+        {
+            await RemoveFromListsAsync(payerAccountId, memberId, cancellationToken);
+        }
+
+        return await RunAsync(
             new SyncOperation(payerAccountId, operationId, RemoveMemberKind, memberId, memberId, timeProvider.GetUtcNow()),
             invitationId: null,
             joinId: null,
@@ -240,6 +254,7 @@ internal sealed partial class SharedSubscriptionMembership(
             },
             cancellationToken
         );
+    }
 
     public async Task<string?> LeaveAsync(Guid accountId, Guid operationId, CancellationToken cancellationToken = default)
     {
@@ -325,6 +340,42 @@ internal sealed partial class SharedSubscriptionMembership(
                     subscription.AccountId == payerAccountId && subscription.ActiveUntil > subscription.FetchedAt - renewalTolerance,
                 cancellationToken
             );
+    }
+
+    private async Task RemoveFromListsAsync(Guid payerAccountId, Guid memberId, CancellationToken cancellationToken)
+    {
+        if (
+            await MembersOf(payerAccountId)
+                .Where(member => member.Id == memberId)
+                .Select(member => (Guid?)member.AccountId)
+                .SingleOrDefaultAsync(cancellationToken)
+            is not { } accountId
+        )
+        {
+            return;
+        }
+
+        // Waits for an acceptance that is just adding the person to a list, so the query below finds that entry
+        await units.ExecuteAsync(
+            attemptCancellationToken =>
+                context.Set<ScopeOffer>().Where(offer => offer.RecipientMemberId == memberId).ExecuteDeleteAsync(attemptCancellationToken),
+            _ => Task.FromResult(false),
+            cancellationToken
+        );
+        var entries = await context
+            .Set<SyncMemberEntry>()
+            .Where(entry => entry.AccountId == accountId && entry.State == SyncMemberState.Active)
+            .Join(
+                context.Set<SyncScope>().Where(scope => scope.OwnerAccountId == payerAccountId),
+                entry => entry.ScopeId,
+                scope => scope.Id,
+                (entry, _) => new { entry.Id, entry.ScopeId }
+            )
+            .ToListAsync(cancellationToken);
+        foreach (var entry in entries)
+        {
+            await syncMembership.RemoveMemberAsync(payerAccountId, Guid.NewGuid(), entry.ScopeId, entry.Id, cancellationToken);
+        }
     }
 
     // Without the payer
@@ -416,7 +467,7 @@ internal sealed partial class SharedSubscriptionMembership(
             SharedSubscriptionJoinState.Expired,
             cancellationToken
         );
-        // Takes the members and invitations with it
+        // Takes the members, the invitations and the offers between the members with it
         await context.Set<SharedSubscription>().Where(dissolved => dissolved.Id == shared.Id).ExecuteDeleteAsync(cancellationToken);
         await creditLedger.MarkAccessChangedAsync(memberAccountIds, cancellationToken);
     }

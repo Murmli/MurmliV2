@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Murmli.Backend.Data.Sync;
 using Murmli.Backend.Sync.Cleanup;
 using OpenTelemetry.Logs;
 
@@ -88,13 +89,18 @@ internal static class SharedSubscriptionSteps
         return Assert.Single(members, person => person.Name == member.DisplayName).MemberId;
     }
 
-    public static async Task<Guid> CreateListAsync(ApiHost api, SyncTestDevice owner)
+    public static async Task<Guid> CreateListAsync(ApiHost api, SyncTestDevice owner, string name = "list")
     {
         var listId = Guid.NewGuid();
-        var response = await owner.SyncShoppingAsync(owner.CreateList(listId, api.TimeProvider.GetUtcNow(), "list"));
+        var response = await owner.SyncShoppingAsync(owner.CreateList(listId, api.TimeProvider.GetUtcNow(), name));
         Assert.Null(Assert.Single(response.Results).Reason);
         return listId;
     }
+
+    public static async Task<bool> IsInListAsync(ApiHost api, SyncTestDevice device, Guid listId) =>
+        (await SharedScopeQueries.ReadMemberEntriesAsync(api, listId)).Any(entry =>
+            entry.AccountId == device.AccountId && entry.State == SyncMemberState.Active
+        );
 
     public static Task RunCleanupAsync(ApiHost api) =>
         api.Services.GetRequiredService<SyncCleanupRunner>().RunAsync(TestContext.Current.CancellationToken);

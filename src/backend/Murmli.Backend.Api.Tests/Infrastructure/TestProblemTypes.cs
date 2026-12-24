@@ -57,4 +57,6 @@ internal static class TestProblemTypes
     public const string SharedSubscriptionFull = "tag:murmli.de,2026:shared-subscription-full";
 
     public const string SharedSubscriptionJoinNotOpen = "tag:murmli.de,2026:shared-subscription-join-not-open";
+
+    public const string SharedSubscriptionOfferNotOpen = "tag:murmli.de,2026:shared-subscription-offer-not-open";
 }

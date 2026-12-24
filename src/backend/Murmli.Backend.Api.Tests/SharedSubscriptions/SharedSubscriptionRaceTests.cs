@@ -159,6 +159,106 @@ public class SharedSubscriptionRaceTests(PostgresFixture postgres) : IClassFixtu
         Assert.Equal("none", (await member.ReadSharedSubscriptionAsync()).Role);
     }
 
+    [Fact]
+    public async Task RemoveMember_WhileThePersonAcceptsAnOffer_AlsoRemovesThePersonFromThatList()
+    {
+        await using var api = await StartAsync(connectionString);
+        var payer = await SignInPayerAsync(api);
+        var member = await SyncTestDevice.SignInAsync(api);
+        var memberId = await AddMemberAsync(payer, member);
+        var listId = await CreateListAsync(api, payer);
+        await payer.OfferListValidAsync(listId);
+
+        Task acceptance;
+        Task removal;
+        await using (await Administration.LockMemberEntriesTableAsync())
+        {
+            acceptance = member.AcceptOfferAsync(listId).SucceedAsync();
+            await Administration.WaitForLockWaitersAsync(1);
+            removal = payer.RemoveSubscriptionMemberAsync(memberId, removesFromLists: true).SucceedAsync();
+            await Administration.WaitForLockWaitersAsync(2);
+        }
+
+        await acceptance;
+        await removal;
+        Assert.Equal("none", (await member.ReadSharedSubscriptionAsync()).Role);
+        Assert.False(await IsInListAsync(api, member, listId));
+    }
+
+    [Fact]
+    public async Task Offer_WhileARecipientIsRemoved_LeavesTheRecipientOut()
+    {
+        await using var api = await StartAsync(connectionString);
+        var payer = await SignInPayerAsync(api);
+        var secret = (await payer.InviteToSubscriptionValidAsync()).GetSecret();
+        var (removed, other) = (await SyncTestDevice.SignInAsync(api), await SyncTestDevice.SignInAsync(api));
+        var memberId = await AddMemberAsync(payer, removed, secret);
+        await AddMemberAsync(payer, other, secret);
+        var listId = await CreateListAsync(api, payer);
+
+        Task removal;
+        Task<IReadOnlyList<string>?> offering;
+        await using (await Administration.LockCreditBalanceAsync(removed.AccountId))
+        {
+            removal = payer.RemoveSubscriptionMemberAsync(memberId).SucceedAsync();
+            await Administration.WaitForLockWaitersAsync(1);
+            offering = payer.OfferListValidAsync(listId);
+            await Administration.WaitForLockWaitersAsync(2);
+        }
+
+        await removal;
+        Assert.Equal([other.DisplayName], await offering);
+    }
+
+    [Fact]
+    public async Task Offer_WhileTheSenderLeaves_CreatesNoOffer()
+    {
+        await using var api = await StartAsync(connectionString);
+        var payer = await SignInPayerAsync(api);
+        var sender = await SyncTestDevice.SignInAsync(api);
+        await AddMemberAsync(payer, sender);
+        var listId = await CreateListAsync(api, sender);
+
+        Task leaving;
+        Task<HttpResponseMessage> offering;
+        await using (await Administration.LockCreditBalanceAsync(sender.AccountId))
+        {
+            leaving = sender.LeaveSubscriptionAsync().SucceedAsync();
+            await Administration.WaitForLockWaitersAsync(1);
+            offering = sender.OfferListAsync(listId);
+            await Administration.WaitForLockWaitersAsync(2);
+        }
+
+        await leaving;
+        await offering.FailAsync(HttpStatusCode.Conflict, TestProblemTypes.NotInSharedSubscription);
+        Assert.Equal(0, await CountAsync<ScopeOffer>(api));
+    }
+
+    [Fact]
+    public async Task Answers_ToTheSameOffer_OnlyOneCounts()
+    {
+        await using var api = await StartAsync(connectionString);
+        var payer = await SignInPayerAsync(api);
+        var member = await SyncTestDevice.SignInAsync(api);
+        await AddMemberAsync(payer, member);
+        var listId = await CreateListAsync(api, payer);
+        await payer.OfferListValidAsync(listId);
+
+        Task<HttpResponseMessage> refusal;
+        Task<HttpResponseMessage> acceptance;
+        await using (await Administration.LockScopeOfferRowsAsync(listId))
+        {
+            refusal = member.DeclineOfferAsync(listId);
+            await Administration.WaitForLockWaitersAsync(1);
+            acceptance = member.AcceptOfferAsync(listId);
+            await Administration.WaitForLockWaitersAsync(2);
+        }
+
+        await refusal.SucceedAsync();
+        await acceptance.FailAsync(HttpStatusCode.NotFound, TestProblemTypes.SharedSubscriptionOfferNotOpen);
+        Assert.False(await IsInListAsync(api, member, listId));
+    }
+
     // The dissolution writes the join of the member too, so the deletion must not hold it while it waits
     [Fact]
     public async Task DeleteAccount_WhileTheSharedSubscriptionIsDissolved_NeverDeadlocks()

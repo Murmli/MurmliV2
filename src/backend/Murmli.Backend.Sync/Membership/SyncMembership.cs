@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Murmli.Backend.Data;
+using Murmli.Backend.Data.Billing;
 using Murmli.Backend.Data.Sync;
 using Murmli.Backend.Sync.Accounts;
 using Murmli.Backend.Sync.Configuration;
@@ -18,6 +19,8 @@ namespace Murmli.Backend.Sync.Membership;
 public sealed partial class SyncMembership
 {
     private const string JoinKind = "join";
+
+    private const string JoinByOfferKind = "joinByOffer";
 
     private const string PreviewKind = "preview";
 
@@ -214,11 +217,74 @@ public sealed partial class SyncMembership
         var operation = new SyncOperation(accountId, operationId, JoinKind, invitation.ScopeId, invitation.ScopeId, now);
         var result = await operationRunner.RunAsync(
             operation,
-            attemptCancellationToken => JoinScopeAsync(operation, invitation.Id, now, attemptCancellationToken),
+            attemptCancellationToken =>
+                JoinScopeAsync(
+                    operation,
+                    async (limitRejection, admissionCancellationToken) =>
+                        await ReadInvitationRejectionAsync(invitation.Id, now, admissionCancellationToken) ?? limitRejection,
+                    now,
+                    attemptCancellationToken
+                ),
             cancellationToken
         );
         var membershipResult = ToMembershipResult(result, invitation.ScopeId);
         return result.IsRepetition ? membershipResult : LogJoin(membershipResult, invitation.Id, invitation.ScopeId);
+    }
+
+    // The callback gets the limit that would reject the join and returns the final rejection, under the locks of the join
+    public async Task<SyncMembershipResult> JoinByOfferAsync(
+        Guid accountId,
+        Guid operationId,
+        Guid scopeId,
+        Func<string?, CancellationToken, Task<string?>> admitAsync,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (await accountLifecycle.EnsurePersonalScopeAsync(accountId, cancellationToken) == SyncBootstrapResult.AccountGone)
+        {
+            return Rejected(SyncMembershipRejection.AccountGone);
+        }
+
+        var now = timeProvider.GetUtcNowInMilliseconds();
+        var operation = new SyncOperation(accountId, operationId, JoinByOfferKind, scopeId, scopeId, now);
+        return await RunLoggedOperationAsync(
+            operation,
+            attemptCancellationToken => JoinScopeAsync(operation, admitAsync, now, attemptCancellationToken),
+            cancellationToken
+        );
+    }
+
+    // Under the lock of the scope, for operations of its owner that change nothing synced
+    public Task<SyncMembershipResult> RunOwnerOperationAsync(
+        Guid accountId,
+        Guid operationId,
+        string kind,
+        Guid scopeId,
+        Func<CancellationToken, Task<string?>> applyAsync,
+        CancellationToken cancellationToken = default
+    ) =>
+        RunLoggedOperationAsync(
+            new SyncOperation(accountId, operationId, kind, scopeId, scopeId, timeProvider.GetUtcNowInMilliseconds()),
+            async attemptCancellationToken =>
+                await ReadOwnerRejectionAsync(
+                    accountId,
+                    await context.LockScopeAsync(scopeId, attemptCancellationToken),
+                    attemptCancellationToken
+                ) ?? await applyAsync(attemptCancellationToken),
+            cancellationToken
+        );
+
+    // Kind and name of the root record, null for a scope of an unregistered kind
+    public async Task<(string Kind, string Label)?> ReadScopeLabelAsync(Guid scopeId, CancellationToken cancellationToken = default)
+    {
+        var kind = await context
+            .Set<SyncScope>()
+            .Where(scope => scope.Id == scopeId)
+            .Select(scope => scope.Kind)
+            .SingleOrDefaultAsync(cancellationToken);
+        return kind is not null && registry.TryGetRoot(kind, out var root)
+            ? (kind, await root.ReadScopeLabelAsync(context, scopeId, cancellationToken))
+            : null;
     }
 
     public Task<SyncMembershipResult> RemoveMemberAsync(
@@ -359,7 +425,7 @@ public sealed partial class SyncMembership
 
     private async Task<string?> JoinScopeAsync(
         SyncOperation operation,
-        Guid invitationId,
+        Func<string?, CancellationToken, Task<string?>> admitAsync,
         DateTimeOffset now,
         CancellationToken cancellationToken
     )
@@ -403,7 +469,8 @@ public sealed partial class SyncMembership
             return null;
         }
 
-        if (await ReadJoinRejectionAsync(invitationId, scopeId, root, joiner.ForeignScopeCount, now, cancellationToken) is { } rejection)
+        var limitRejection = await ReadLimitRejectionAsync(scopeId, root, joiner.ForeignScopeCount, cancellationToken);
+        if (await admitAsync(limitRejection, cancellationToken) is { } rejection)
         {
             return rejection;
         }
@@ -485,6 +552,15 @@ public sealed partial class SyncMembership
 
         await SyncMemberEntries.EndAsync(context, registry, scope, [memberId], cancellationToken);
         await EndOpenInvitationsAsync(scope.Id, now, cancellationToken);
+        await context
+            .Set<ScopeOffer>()
+            .Where(offer =>
+                offer.ScopeId == scope.Id
+                && context
+                    .Set<SharedSubscriptionMember>()
+                    .Any(recipient => recipient.Id == offer.RecipientMemberId && recipient.AccountId == removedEntry.AccountId)
+            )
+            .ExecuteDeleteAsync(cancellationToken);
         scope.Version++;
         await NotifyMembersAsync(operation, scope, removedEntry.AccountId is { } removedAccountId ? [removedAccountId] : [], cancellationToken);
         return null;
@@ -550,6 +626,7 @@ public sealed partial class SyncMembership
             cancellationToken
         );
         await EndOpenInvitationsAsync(scope.Id, now, cancellationToken);
+        await DeleteOffersAsync(scope.Id, cancellationToken);
         if (endedCount > 0)
         {
             scope.Version++;
@@ -738,6 +815,7 @@ public sealed partial class SyncMembership
                 cancellationToken
             );
         await EndOpenInvitationsAsync(scope.Id, now, cancellationToken);
+        await DeleteOffersAsync(scope.Id, cancellationToken);
         scope.OwnerAccountId = accountId;
         scope.Version++;
         await NotifyMembersAsync(operation, scope, touchedAccountIds: [], cancellationToken);
@@ -804,14 +882,10 @@ public sealed partial class SyncMembership
             .Where(invitation => invitation.ScopeId == scopeId && invitation.EndedAt == null)
             .ExecuteUpdateAsync(setters => setters.SetProperty(invitation => invitation.EndedAt, now), cancellationToken);
 
-    private async Task<string?> ReadJoinRejectionAsync(
-        Guid invitationId,
-        Guid scopeId,
-        SyncDataType root,
-        int foreignScopeCount,
-        DateTimeOffset now,
-        CancellationToken cancellationToken
-    )
+    private Task DeleteOffersAsync(Guid scopeId, CancellationToken cancellationToken) =>
+        context.Set<ScopeOffer>().Where(offer => offer.ScopeId == scopeId).ExecuteDeleteAsync(cancellationToken);
+
+    private async Task<string?> ReadInvitationRejectionAsync(Guid invitationId, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var invitation = await context
             .Set<SyncInvitation>()
@@ -823,11 +897,16 @@ public sealed partial class SyncMembership
             return SyncMembershipRejection.InvitationNotFound;
         }
 
-        if (invitation.ExpiresAt <= now)
-        {
-            return SyncMembershipRejection.InvitationExpired;
-        }
+        return invitation.ExpiresAt <= now ? SyncMembershipRejection.InvitationExpired : null;
+    }
 
+    private async Task<string?> ReadLimitRejectionAsync(
+        Guid scopeId,
+        SyncDataType root,
+        int foreignScopeCount,
+        CancellationToken cancellationToken
+    )
+    {
         if (foreignScopeCount >= membershipOptions.MaxForeignScopesPerAccount)
         {
             return SyncMembershipRejection.MembershipLimitReached;

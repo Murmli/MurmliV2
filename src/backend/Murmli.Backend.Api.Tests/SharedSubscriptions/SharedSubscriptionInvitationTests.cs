@@ -257,6 +257,9 @@ public class SharedSubscriptionInvitationTests(PostgresFixture postgres) : IClas
         await payer.DeclineJoinAsync(Guid.NewGuid()).FailAsync(HttpStatusCode.TooManyRequests, TestProblemTypes.RateLimited);
         await payer.RemoveSubscriptionMemberAsync(Guid.NewGuid()).FailAsync(HttpStatusCode.TooManyRequests, TestProblemTypes.RateLimited);
         await payer.LeaveSubscriptionAsync().FailAsync(HttpStatusCode.TooManyRequests, TestProblemTypes.RateLimited);
+        await payer.OfferListAsync(Guid.NewGuid()).FailAsync(HttpStatusCode.TooManyRequests, TestProblemTypes.RateLimited);
+        await payer.AcceptOfferAsync(Guid.NewGuid()).FailAsync(HttpStatusCode.TooManyRequests, TestProblemTypes.RateLimited);
+        await payer.DeclineOfferAsync(Guid.NewGuid()).FailAsync(HttpStatusCode.TooManyRequests, TestProblemTypes.RateLimited);
     }
 
     [Fact]

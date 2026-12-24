@@ -226,6 +226,7 @@ internal static class SharedSubscriptionEndpoints
     public static Task<IResult> RemoveMemberAsync(
         HttpContext httpContext,
         Guid memberId,
+        bool? removeFromLists,
         [FromHeader(Name = SharingEndpoints.OperationIdHeader)] string? operationIdHeader,
         [FromServices] SharedSubscriptionMembership membership,
         [FromServices] SharingRateLimiter rateLimiter,
@@ -235,7 +236,8 @@ internal static class SharedSubscriptionEndpoints
             httpContext,
             operationIdHeader,
             rateLimiter,
-            (accountId, operationId) => membership.RemoveMemberAsync(accountId, operationId, memberId, cancellationToken)
+            (accountId, operationId) =>
+                membership.RemoveMemberAsync(accountId, operationId, memberId, removeFromLists == true, cancellationToken)
         );
 
     public static Task<IResult> LeaveAsync(
@@ -250,6 +252,64 @@ internal static class SharedSubscriptionEndpoints
             operationIdHeader,
             rateLimiter,
             (accountId, operationId) => membership.LeaveAsync(accountId, operationId, cancellationToken)
+        );
+
+    public static async Task<IResult> OfferScopeAsync(
+        HttpContext httpContext,
+        Guid scopeId,
+        [FromHeader(Name = SharingEndpoints.OperationIdHeader)] string? operationIdHeader,
+        [FromServices] SharedSubscriptionOffers offers,
+        [FromServices] SharingRateLimiter rateLimiter,
+        CancellationToken cancellationToken
+    )
+    {
+        if (httpContext.Features.Get<AccountFeature>() is not { IsBeingDeleted: false } account)
+        {
+            return SharingEndpoints.AccountGone();
+        }
+
+        if (!SharingEndpoints.TryReadOperationId(operationIdHeader, out var operationId))
+        {
+            return SharingEndpoints.InvalidRequest();
+        }
+
+        if (!rateLimiter.TryAcquireOperation(account.AccountId, out var retryAfter))
+        {
+            return new RateLimitedProblem(retryAfter);
+        }
+
+        var (rejection, offering) = await offers.OfferAsync(account.AccountId, operationId, scopeId, cancellationToken);
+        return rejection is null ? TypedResults.Ok(offering) : SharedSubscriptionProblems.FromRejection(rejection);
+    }
+
+    public static Task<IResult> AcceptScopeOfferAsync(
+        HttpContext httpContext,
+        Guid scopeId,
+        [FromHeader(Name = SharingEndpoints.OperationIdHeader)] string? operationIdHeader,
+        [FromServices] SharedSubscriptionOffers offers,
+        [FromServices] SharingRateLimiter rateLimiter,
+        CancellationToken cancellationToken
+    ) =>
+        RunOperationAsync(
+            httpContext,
+            operationIdHeader,
+            rateLimiter,
+            (accountId, operationId) => offers.AcceptAsync(accountId, operationId, scopeId, cancellationToken)
+        );
+
+    public static Task<IResult> DeclineScopeOfferAsync(
+        HttpContext httpContext,
+        Guid scopeId,
+        [FromHeader(Name = SharingEndpoints.OperationIdHeader)] string? operationIdHeader,
+        [FromServices] SharedSubscriptionOffers offers,
+        [FromServices] SharingRateLimiter rateLimiter,
+        CancellationToken cancellationToken
+    ) =>
+        RunOperationAsync(
+            httpContext,
+            operationIdHeader,
+            rateLimiter,
+            (accountId, operationId) => offers.DeclineAsync(accountId, operationId, scopeId, cancellationToken)
         );
 
     private static async Task<IResult> RunOperationAsync(
