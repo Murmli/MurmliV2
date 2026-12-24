@@ -1,0 +1,61 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Murmli.Backend.Sync.Cleanup;
+
+namespace Murmli.Backend.Api.Tests.Infrastructure;
+
+internal static class SharedSubscriptionSteps
+{
+    public const string ProductId = "prodtest";
+
+    public static Task<ApiHost> StartAsync(
+        string connectionString,
+        string changedDefaults = "{}",
+        Dictionary<string, string?>? configuration = null,
+        Action<IServiceCollection>? configureServices = null
+    ) =>
+        ApiHost.StartAsync(
+            connectionString,
+            new Dictionary<string, string?>(configuration ?? []) { ["Billing:Defaults"] = BillingDefaultsJson.With(changedDefaults) },
+            configureServices: configureServices,
+            usesRealAccountAccess: true
+        );
+
+    public static async Task<SyncTestDevice> SignInPayerAsync(ApiHost api, double endDay = 30)
+    {
+        var payer = await SyncTestDevice.SignInAsync(api);
+        await SubscribeAsync(api, payer, endDay);
+        return payer;
+    }
+
+    public static async Task SubscribeAsync(ApiHost api, SyncTestDevice device, double endDay = 30, string productId = ProductId)
+    {
+        var subscription = RevenueCatSteps.CreateSubscription(GetSubscriptionId(device), 0, endDay);
+        subscription["product_id"] = productId;
+        api.RevenueCat.SetSubscriptions(device.AccountId, subscription);
+        await RevenueCatSteps.RefreshAsync(api, device.AuthUserId);
+    }
+
+    public static async Task RenewSubscriptionAsync(ApiHost api, SyncTestDevice device)
+    {
+        api.RevenueCat.SetSubscriptions(device.AccountId, RevenueCatSteps.CreateSubscription($"renewed-{device.AccountId}", 2, 40));
+        await RevenueCatSteps.RefreshAsync(api, device.AuthUserId);
+    }
+
+    public static async Task LockAfterRefundAsync(ApiHost api, SyncTestDevice device)
+    {
+        await SubscribeAsync(api, device);
+        await CreditSteps.DebitAsync(api, device.AccountId, "debit", 1);
+        api.RevenueCat.SetSubscriptions(device.AccountId, RevenueCatSteps.CreateExpiredSubscription(GetSubscriptionId(device), 0, 30));
+        await RevenueCatSteps.RefreshAsync(api, device.AuthUserId);
+        Assert.True(await RevenueCatSteps.IsLockedAsync(api, device.AccountId));
+    }
+
+    public static Task RunCleanupAsync(ApiHost api) =>
+        api.Services.GetRequiredService<SyncCleanupRunner>().RunAsync(TestContext.Current.CancellationToken);
+
+    public static Task<int> CountAsync<TEntity>(ApiHost api)
+        where TEntity : class => api.QueryDatabaseAsync(context => context.Set<TEntity>().CountAsync(TestContext.Current.CancellationToken));
+
+    private static string GetSubscriptionId(SyncTestDevice device) => $"sub-{device.AccountId}";
+}

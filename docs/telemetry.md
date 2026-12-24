@@ -179,6 +179,14 @@ Das Neuschreiben des [Kontostatus](billing.md#marke-für-den-kontostatus) nach e
 | --- | --- | --- | --- | --- |
 | 2013 | `AccountStatusInterrupted` | Error mit Exception | – | eine Störung, meist der Datenbank, hat die Suche nach Marken oder das Neuschreiben für mindestens ein Konto verhindert (geloggt ist die erste), der Dienst in der API pausiert 1 Minute |
 
+Die [Abo-Teilung](billing.md#abo-teilung) loggt nur Ids, nie Geheimnis, Hash, Link oder Namen (`SharedSubscriptionTelemetryTests` prüft das, auch für Spans und Metriken):
+
+| Id | Event | Level | Properties | Wann |
+| --- | --- | --- | --- | --- |
+| 2014 | `SharedSubscriptionInvitationCreated` | Information | `InvitationId`, `SharedSubscriptionId` | ein Zahler erzeugt eine Einladung |
+| 2015 | `SharedSubscriptionOperationCompleted` | Information | `OperationKind` (`requestSharedSubscriptionJoin` oder `withdrawSharedSubscriptionJoin`), `InvitationId` (nur beim Anfragen; leer, wenn die Einladung unbekannt ist oder unter der Vorgangs-ID schon ein anderer Vorgang steht), `JoinId` (nur beim Zurückziehen), `Reason` (Schlüssel der Ablehnung, leer bei Erfolg) | ein Vorgang mit Vorgangs-ID endet, auch mit einer Ablehnung; nicht für eine Wiederholung und nicht für Ablehnungen vor dem Vorgang (Header, Body, Einwilligung, Geheimnis, Rate-Limit) |
+| 2016 | `SharedSubscriptionJoinExpired` | Information | `JoinId` | der Aufräum-Lauf findet einen wartenden Beitritt nach seinem Ablauf; ein vorher durch eine neue Anfrage ersetzter fehlt |
+
 ### KI
 
 Je Versuch an einem Auftrag öffnet `ItemRefinementRunner` ([ai.md](ai.md#bereinigen)) den Span `refineShoppingListItem` (Quelle `Murmli.Backend.Ai`) mit `ScopeId` und `RecordId`, ohne `UserId`. Unter ihm hängen die Npgsql-Spans, der HTTP-Aufruf und der Span des SDK (Quelle `com.anthropic.sdk.csharp`, in `AddTelemetry()` eingetragen) mit Modell, Tokens, Grund des Endes und Id der Anfrage beim Anbieter. Start samt Abbuchung und die Rückbuchung eines geänderten Eintrags laufen davor bzw. ohne ihn, ihre Npgsql-Spans hängen an keinem anderen. Suche und Übernahme laufen ohne Spans und OpenTelemetry-Logs (`SuppressInstrumentationScope`), sonst schriebe jede unbeschäftigte Instanz alle 5 Sekunden SQL-Logs.

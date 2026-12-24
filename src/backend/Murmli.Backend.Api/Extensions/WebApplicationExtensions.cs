@@ -8,6 +8,7 @@ using Murmli.Backend.Api.Credits;
 using Murmli.Backend.Api.Database;
 using Murmli.Backend.Api.Live;
 using Murmli.Backend.Api.Products;
+using Murmli.Backend.Api.SharedSubscriptions;
 using Murmli.Backend.Api.Sharing;
 using Murmli.Backend.Api.Subscriptions;
 using Murmli.Backend.Api.Sync;
@@ -217,6 +218,87 @@ public static class WebApplicationExtensions
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
             .WithDescription(
                 "Declines the ownership offer the account holds in a shared scope, also when there is none. The operation ID, the rules for retries, the limits and the problem types are described in docs/api.md."
+            )
+            .AddEndpointFilter<DatabaseDisturbanceFilter>();
+        version1
+            .MapGet("/shared-subscription", SharedSubscriptionEndpoints.GetStateAsync)
+            .Produces<SharedSubscriptionStateResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .WithDescription(
+                "Shows the role of the account in a shared subscription and what became of its own requests to join one. The limits and the problem types are described in docs/api.md."
+            )
+            .AddEndpointFilter<DatabaseDisturbanceFilter>();
+        version1
+            .MapGet("/shared-subscription/overview", SharedSubscriptionEndpoints.GetOverviewAsync)
+            .Produces<SharedSubscriptionOverviewResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .WithDescription(
+                "Lists the valid invitations to the shared subscription the account pays and the joins waiting for its approval. The limits and the problem types are described in docs/api.md."
+            )
+            .AddEndpointFilter<DatabaseDisturbanceFilter>();
+        version1
+            .MapPost("/shared-subscription/invitations", SharedSubscriptionEndpoints.CreateInvitationAsync)
+            .Produces<CreatedInvitationResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .WithDescription(
+                "Creates an invitation link to the subscription of the account, the first one opens the shared subscription. The link, the limits and the problem types are described in docs/api.md."
+            )
+            .AddEndpointFilter<DatabaseDisturbanceFilter>();
+        version1
+            .MapDelete("/shared-subscription/invitations/{invitationId}", SharedSubscriptionEndpoints.RevokeInvitationAsync)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .WithDescription(
+                "Revokes an invitation to the shared subscription, also one that has already ended or is unknown. The limits and the problem types are described in docs/api.md."
+            )
+            .AddEndpointFilter<DatabaseDisturbanceFilter>();
+        version1
+            .MapPost("/shared-subscription/invitations/preview", SharedSubscriptionEndpoints.PreviewInvitationAsync)
+            .Produces<SharedSubscriptionPreviewResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .WithDescription(
+                "Shows the shared subscription an invitation leads to, or why the account cannot join it. The secret, the limits and the problem types are described in docs/api.md."
+            )
+            .AddEndpointFilter<DatabaseDisturbanceFilter>();
+        version1
+            .MapPost("/shared-subscription/joins", SharedSubscriptionEndpoints.RequestJoinAsync)
+            .Produces<SharedSubscriptionStateResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .WithDescription(
+                "Asks to join the shared subscription of an invitation, which its payer has to approve. The consent, the operation ID, the rules for retries, the limits and the problem types are described in docs/api.md."
+            )
+            .AddEndpointFilter<DatabaseDisturbanceFilter>();
+        version1
+            .MapPost("/shared-subscription/joins/{joinId}/withdraw", SharedSubscriptionEndpoints.WithdrawJoinAsync)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .WithDescription(
+                "Withdraws a waiting join of the account. The operation ID, the rules for retries, the limits and the problem types are described in docs/api.md."
             )
             .AddEndpointFilter<DatabaseDisturbanceFilter>();
         version1

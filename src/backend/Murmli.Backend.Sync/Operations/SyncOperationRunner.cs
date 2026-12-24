@@ -48,6 +48,17 @@ public sealed class SyncOperationRunner(MurmliDbContext context, IOptions<SyncOp
         }
     }
 
+    // For work before the operation itself, which a repetition must not do again
+    public async Task<SyncOperationResult?> FindResultAsync(
+        Guid accountId,
+        Guid operationId,
+        string kind,
+        CancellationToken cancellationToken = default
+    ) =>
+        await SyncClaims.ReadStoredOrDefaultAsync(context, accountId, operationId, cancellationToken) is not { } stored ? null
+        : stored.Kind == kind ? new SyncOperationResult(stored.Reason, IsRepetition: true)
+        : new SyncOperationResult(SyncMembershipRejection.OperationConflict, IsRepetition: false);
+
     private Task<SyncOperationResult> RunOnceAsync(
         SyncOperation operation,
         Func<CancellationToken, Task<string?>> applyAsync,

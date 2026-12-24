@@ -142,6 +142,39 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
     }
 
     [Fact]
+    public async Task UseApi_OpenApiEnabled_DescribesSharedSubscriptionEndpoints()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString, OpenApiEnabled);
+
+        using var document = await ReadDocumentAsync(api);
+
+        var paths = document.RootElement.GetProperty("paths");
+        AssertDescribedOperation(paths.GetProperty("/v1/shared-subscription").GetProperty("get"), ["200", "410", "429", "503"]);
+        AssertDescribedOperation(paths.GetProperty("/v1/shared-subscription/overview").GetProperty("get"), ["200", "403", "410", "429", "503"]);
+        AssertDescribedOperation(paths.GetProperty("/v1/shared-subscription/invitations").GetProperty("post"), ["200", "403", "410", "429", "503"]);
+        AssertDescribedOperation(
+            paths.GetProperty("/v1/shared-subscription/invitations/{invitationId}").GetProperty("delete"),
+            ["204", "403", "410", "429", "503"]
+        );
+        var preview = paths.GetProperty("/v1/shared-subscription/invitations/preview").GetProperty("post");
+        AssertDescribedOperation(preview, ["200", "400", "404", "409", "410", "429", "503"]);
+        Assert.True(preview.GetProperty("requestBody").GetProperty("content").TryGetProperty("application/json", out _));
+        var requestJoin = paths.GetProperty("/v1/shared-subscription/joins").GetProperty("post");
+        AssertDescribedOperation(requestJoin, ["200", "400", "404", "409", "410", "429", "503"]);
+        Assert.True(requestJoin.GetProperty("requestBody").GetProperty("content").TryGetProperty("application/json", out _));
+        var withdrawJoin = paths.GetProperty("/v1/shared-subscription/joins/{joinId}/withdraw").GetProperty("post");
+        AssertDescribedOperation(withdrawJoin, ["204", "400", "404", "410", "429", "503"]);
+        foreach (var operation in new[] { requestJoin, withdrawJoin })
+        {
+            Assert.Contains(
+                operation.GetProperty("parameters").EnumerateArray(),
+                parameter =>
+                    parameter.GetProperty("in").GetString() == "header" && parameter.GetProperty("name").GetString() == "Murmli-Operation-Id"
+            );
+        }
+    }
+
+    [Fact]
     public async Task UseApi_OpenApiEnabled_DescribesCreditEndpoints()
     {
         await using var api = await ApiHost.StartAsync(connectionString, OpenApiEnabled);

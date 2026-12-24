@@ -1,0 +1,143 @@
+using Microsoft.EntityFrameworkCore;
+using Murmli.Backend.Api.Sharing;
+using Murmli.Backend.Billing.Access;
+using Murmli.Backend.Billing.Settings;
+using Murmli.Backend.Data;
+using Murmli.Backend.Data.Billing;
+using Murmli.Backend.Sync.Membership;
+
+namespace Murmli.Backend.Api.SharedSubscriptions;
+
+internal sealed class SharedSubscriptionReader(
+    MurmliDbContext context,
+    AccountAccessReader accessReader,
+    BillingSettingsReader settingsReader,
+    TimeProvider timeProvider
+)
+{
+    public Task<SharedSubscription?> FindOfAccountAsync(Guid accountId, CancellationToken cancellationToken = default) =>
+        context
+            .Set<SharedSubscriptionMember>()
+            .Where(member => member.AccountId == accountId)
+            .Join(context.Set<SharedSubscription>(), member => member.SharedSubscriptionId, shared => shared.Id, (_, shared) => shared)
+            .AsNoTracking()
+            .SingleOrDefaultAsync(cancellationToken);
+
+    // Also true before the first invitation, which opens the shared subscription
+    public async Task<bool> IsPayerAsync(Guid accountId, CancellationToken cancellationToken = default) =>
+        await IsPayerAsync(accountId, await FindOfAccountAsync(accountId, cancellationToken), cancellationToken);
+
+    public async Task<string?> ReadJoinRejectionAsync(Guid accountId, Guid sharedSubscriptionId, CancellationToken cancellationToken = default)
+    {
+        var maximumPersons = await settingsReader.GetAsync(BillingSettings.SharedSubscriptionMaximumPersons, cancellationToken);
+        var account = await context
+            .Users.Where(user => user.Id == accountId)
+            .Select(user => new
+            {
+                IsPayer = context.Set<SharedSubscription>().Any(shared => shared.PayerAccountId == accountId),
+                IsMember = context.Set<SharedSubscriptionMember>().Any(member => member.AccountId == accountId),
+                IsRefundLocked = context.Set<CreditBalance>().Any(balance => balance.AccountId == accountId && balance.IsRefundLocked),
+                PersonCount = context.Set<SharedSubscriptionMember>().Count(member => member.SharedSubscriptionId == sharedSubscriptionId),
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+        return account switch
+        {
+            null => SyncMembershipRejection.AccountGone,
+            { IsPayer: true } => SharedSubscriptionRejection.PayerCannotJoin,
+            { IsRefundLocked: true } => SharedSubscriptionRejection.RefundLocked,
+            { IsMember: true } => SharedSubscriptionRejection.AlreadyShared,
+            _ when account.PersonCount >= maximumPersons => SharedSubscriptionRejection.Full,
+            _ => null,
+        };
+    }
+
+    public async Task<SharedSubscriptionStateResponse> ReadStateAsync(Guid accountId, CancellationToken cancellationToken = default)
+    {
+        var now = timeProvider.GetUtcNow();
+        var shared = await FindOfAccountAsync(accountId, cancellationToken);
+        // Also null when the shared subscription has gone since the lookup
+        var payerName = shared is null ? null : await ReadPayerNameAsync(shared.Id, cancellationToken);
+        var joins = await context
+            .Set<SharedSubscriptionJoin>()
+            .Where(join => join.AccountId == accountId)
+            .OrderByDescending(join => join.EndsAt)
+            .ThenBy(join => join.Id)
+            .Select(join => new
+            {
+                join.Id,
+                // Past the converter, which fails on a state a newer version has stored
+                State = (string)(object)join.State,
+                IsOver = join.EndsAt <= now || join.SharedSubscriptionId == null,
+                PayerName = context
+                    .Set<SharedSubscription>()
+                    .Where(joined => joined.Id == join.SharedSubscriptionId)
+                    .Join(context.Users, joined => joined.PayerAccountId, user => user.Id, (_, user) => user.DisplayName ?? "")
+                    .SingleOrDefault(),
+            })
+            .ToListAsync(cancellationToken);
+        return new SharedSubscriptionStateResponse(
+            shared is null || payerName is null ? SharedSubscriptionStanding.None
+                : shared.PayerAccountId == accountId ? SharedSubscriptionStanding.Payer
+                : SharedSubscriptionStanding.Member,
+            payerName,
+            await IsPayerAsync(accountId, shared, cancellationToken),
+            [
+                .. joins.Select(join => new SharedSubscriptionOwnJoinResponse(
+                    join.Id,
+                    join.PayerName,
+                    join.IsOver && join.State == SharedSubscriptionJoinState.Waiting.Key ? SharedSubscriptionJoinState.Expired.Key : join.State
+                )),
+            ],
+            now.ToUnixTimeMilliseconds()
+        );
+    }
+
+    // Null for an account that is not the payer
+    public async Task<SharedSubscriptionOverviewResponse?> ReadOverviewAsync(Guid accountId, CancellationToken cancellationToken = default)
+    {
+        var shared = await FindOfAccountAsync(accountId, cancellationToken);
+        if (!await IsPayerAsync(accountId, shared, cancellationToken))
+        {
+            return null;
+        }
+
+        var now = timeProvider.GetUtcNow();
+        var sharedSubscriptionId = shared?.Id;
+        var invitations = await context
+            .Set<SharedSubscriptionInvitation>()
+            .Where(invitation => invitation.SharedSubscriptionId == sharedSubscriptionId && !invitation.IsRevoked && invitation.ExpiresAt > now)
+            .OrderBy(invitation => invitation.ExpiresAt)
+            .ThenBy(invitation => invitation.Id)
+            .Select(invitation => new { invitation.Id, invitation.ExpiresAt })
+            .ToListAsync(cancellationToken);
+        var joins = await context
+            .Set<SharedSubscriptionJoin>()
+            .Where(join =>
+                join.SharedSubscriptionId == sharedSubscriptionId
+                // Before the first invitation the comparison would find the joins whose shared subscription is gone
+                && join.SharedSubscriptionId != null
+                && join.State == SharedSubscriptionJoinState.Waiting
+                && join.EndsAt > now
+            )
+            .Join(context.Users, join => join.AccountId, user => user.Id, (join, user) => new { join.Id, join.EndsAt, user.DisplayName })
+            .OrderBy(join => join.EndsAt)
+            .ThenBy(join => join.Id)
+            .Select(join => new SharedSubscriptionWaitingJoinResponse(join.Id, join.DisplayName ?? ""))
+            .ToListAsync(cancellationToken);
+        return new SharedSubscriptionOverviewResponse(
+            [.. invitations.Select(invitation => new InvitationResponse(invitation.Id, invitation.ExpiresAt.ToUnixTimeMilliseconds()))],
+            joins,
+            now.ToUnixTimeMilliseconds()
+        );
+    }
+
+    public Task<string?> ReadPayerNameAsync(Guid sharedSubscriptionId, CancellationToken cancellationToken = default) =>
+        context
+            .Set<SharedSubscription>()
+            .Where(shared => shared.Id == sharedSubscriptionId)
+            .Join(context.Users, shared => shared.PayerAccountId, user => user.Id, (_, user) => user.DisplayName ?? "")
+            .SingleOrDefaultAsync(cancellationToken);
+
+    private async Task<bool> IsPayerAsync(Guid accountId, SharedSubscription? shared, CancellationToken cancellationToken) =>
+        (shared is null || shared.PayerAccountId == accountId) && await accessReader.HasShareableSubscriptionAsync(accountId, cancellationToken);
+}
