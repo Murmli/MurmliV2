@@ -77,11 +77,20 @@ Die KI rechnet keine Einheiten um, und das Backend führt keinen Artikel mit ein
 - Jede Instanz der API bearbeitet bis zu 4 Einträge gleichzeitig und sucht alle 5 Sekunden nach fälligen. Zuerst übernimmt sie offene Aufträge, die fällig sind, dann startet sie neue: So bringt eine Rückbuchung ihre Deckung vor dem nächsten Start. Die Warteschlange ist die Tabelle der Artikel selbst: Beim Ankommen eines Eintrags entsteht nichts weiter, so geht auch nichts verloren, wenn die API stillsteht oder das Bereinigen abgeschaltet ist.
 - `ai.item_refinements` hat eine Zeile je offenem Auftrag, mit dessen Id, dem Konto, das den Eintrag gemacht hat, dem Ende der Belegung bzw. dem Zeitpunkt des nächsten Versuchs, der Zahl der Fehlversuche und dem Ergebnis, bis es geschrieben ist. Danach verschwindet sie. Sie geht weder mit dem Eintrag noch mit dem Konto: Ohne sie wüsste niemand mehr, was zurückzubuchen ist ([database.md](database.md#ki)). Ihr Konto fehlt, wenn es seit dem Start gelöscht wurde oder schon beim Start gelöscht oder zum Löschen markiert war. War es das schon beim Start, ist nichts abgebucht, und die Zeile dient nur dem Zurücknehmen der Markierung.
 - Von mehreren Instanzen bekommt nur eine den Eintrag, sie belegt ihn für 2 Minuten. Endet sie mitten im Aufruf, bearbeitet ihn nach Ablauf der Belegung die nächste, dann mit einem zweiten Aufruf, nie mit einer zweiten Abbuchung oder einem zweiten Schreiben.
-- Wer seine Belegung verloren hat, ändert nichts mehr und bucht nichts: Jede Änderung der Zeile prüft das Ende der eigenen Belegung, ebenso das Lesen des Eintrags nach der Übernahme.
+- Wer seine Belegung verloren hat, ändert an Auftrag und Eintrag nichts mehr und bucht nichts, nur den [Verbrauch](#verbrauch) seiner Antwort hält er noch fest: Jede Änderung der Zeile prüft das Ende der eigenen Belegung, ebenso das Lesen des Eintrags nach der Übernahme.
 - Scheitert ein Start oder ein übernommener Auftrag an der Datenbank (etwa weil ein Kontostand gesperrt bleibt), lässt die Runde diesen Zahler mit allen Konten, für die er bezahlt, samt den übrigen fälligen Aufträgen aus, die er bezahlt hat, und bearbeitet die Einträge der anderen. Den ersten Fehler wirft sie am Ende.
 - Scheitert der Dienst an der Datenbank, loggt er `ItemRefinementInterrupted`, und die betroffene Schleife pausiert 1 Minute.
 - `ItemRefinement:Enabled=false` schaltet den Dienst ab (Standard `true`), `RunAsync` wirkt trotzdem. Rohe Einträge bleiben dann liegen und werden bereinigt, sobald er wieder läuft.
 - Bei `aspire run` zeigt die Konsole von `api` die Suche alle 5 Sekunden als SQL-Logs, auch ohne Arbeit. Spans und exportierte Logs entstehen dabei nicht.
+
+### Verbrauch
+
+Je Antwort des Anbieters mit Verbrauch entsteht eine Zeile in `ai.usages`, bevor das Backend die Antwort prüft: auch für eine unbrauchbare, eine verworfene und eine, die nach dem Verlust der Belegung kommt. Ein zweiter Aufruf für denselben Auftrag ergibt eine zweite Zeile.
+
+- Sie enthält die Id des Auftrags, die Aktionsart, das Modell, das geantwortet hat, Input- und Output-Tokens und den Zeitpunkt. Preise und Kosten stehen weder in der Tabelle noch in diesem Repo.
+- `order_id` ist die Id der Abbuchung in `billing.bookings`. Dort stehen Zahler, auslösendes Konto, Credits und die Rückbuchung (Vorgang `reversal:<Id des Auftrags>`).
+- Ein Aufruf ohne lesbare Antwort (etwa nach einer Zeitüberschreitung) fehlt, auch wenn der Anbieter ihn berechnet.
+- Noch liest niemand die Tabelle. Ihre Zeilen bleiben ohne Frist. Nach einer Kontolöschung führen sie in der Datenbank nicht mehr zu diesem Konto: Die Abbuchung ist weg oder hat ihr auslösendes Konto verloren.
 
 ## Anbindung an den KI-Anbieter
 
@@ -161,4 +170,5 @@ Eigener Code schreibt Eingaben und Ergebnisse der KI nie in Logs, Span-Attribute
 | Jeder unbekannte 400 ist ein technischer Fehler | Eine abgelehnte Eingabe kommt mit 200. Als unbrauchbar gewertet, gäbe das Backend bei einer geänderten Meldung zum Guthaben alle Einträge sofort und still auf. |
 | Schlüssel nur 1 Minute überspringen | Ein Eintrag lebt mit seinen Wiederholungen rund dreieinhalb Minuten. Nach einer längeren Pause wären Einträge schon aufgegeben, obwohl der Schlüssel längst wieder geht. |
 | Eigene Frist über den `TimeProvider` statt der Zeitgrenze des SDK | Die des SDK läuft in Echtzeit und beginnt mit jedem Schlüssel neu. |
-| Eine Metrik für den Verbrauch, aufgezeichnet in `AnthropicProvider` ([telemetry.md](telemetry.md#ki)) | Die Kosten je Art der Aktion samt der Aufrufe, deren Antwort nichts taugt, ergeben sich so ohne Auswertung einzelner Spans. Verworfen: der Verbrauch in der Datenbank oder an `AiOutcome`, dort liest ihn niemand. |
+| Eine Metrik für den Verbrauch, aufgezeichnet in `AnthropicProvider` ([telemetry.md](telemetry.md#ki)) | Die Kosten je Art der Aktion samt der Aufrufe, deren Antwort nichts taugt, ergeben sich so ohne Auswertung einzelner Spans. |
+| Der Verbrauch jeder Antwort außerdem in der Datenbank ([Verbrauch](#verbrauch)) | Die Metrik kennt weder Auftrag noch Konto und läuft mit ihrer Aufbewahrung aus. Verworfen: Spalten in `ai.item_refinements` (die Zeile verschwindet mit dem Auftrag, und ein Auftrag kann mehrere Antworten haben), eine Konto-Spalte (die Abbuchung kennt das Konto schon), ein Fremdschlüssel auf die Abbuchung (die Zeile überlebt sie), gespeicherte Kosten (der Preis steht nicht im Repo, und die Tokens bleiben richtig, wenn er sich ändert). Tokens aus dem Cache des Anbieters fehlen, weil das Backend ihn nicht nutzt: Wer ihn einschaltet, muss sie ergänzen, denn `input_tokens` enthält sie nicht. |

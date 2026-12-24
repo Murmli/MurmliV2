@@ -22,8 +22,11 @@ internal sealed class ItemRefiner(IAiProvider provider, RefinementCatalog catalo
 
     private readonly IReadOnlyDictionary<string, JsonElement> outputSchema = CreateOutputSchema(catalog);
 
-    // Null means a technical failure, an empty list an answer that is no use
-    public async Task<IReadOnlyList<RefinedArticle>?> RefineAsync(ShoppingListItem item, CancellationToken cancellationToken)
+    // Null articles mean a technical failure, an empty list an answer that is no use
+    public async Task<(IReadOnlyList<RefinedArticle>? Articles, TokenUsage? Usage)> RefineAsync(
+        ShoppingListItem item,
+        CancellationToken cancellationToken
+    )
     {
         var outcome = await provider.CompleteAsync(
             new AiRequest
@@ -36,12 +39,13 @@ internal sealed class ItemRefiner(IAiProvider provider, RefinementCatalog catalo
             },
             cancellationToken
         );
-        return outcome switch
+        IReadOnlyList<RefinedArticle>? articles = outcome switch
         {
             AiOutcome.Answered answered => ReadArticles(answered.Text),
             AiOutcome.Unusable => [],
             _ => null,
         };
+        return (articles, outcome.Usage);
     }
 
     private List<RefinedArticle> ReadArticles(string answer)

@@ -125,8 +125,12 @@ internal sealed partial class AnthropicProvider(
     {
         var text = message.Content.Select(block => block.TryPickText(out var textBlock) ? textBlock.Text : null).LastOrDefault(text => text is not null);
         var stopReason = message.StopReason?.Value();
-        AiOutcome outcome = stopReason == StopReason.EndTurn && text is not null ? new AiOutcome.Answered(text) : new AiOutcome.Unusable();
-        telemetry.RecordAnswer(request.ActionKind, outcome is AiOutcome.Answered, message.Usage.InputTokens, message.Usage.OutputTokens);
+        var usage = new TokenUsage(message.Model.Raw(), message.Usage.InputTokens, message.Usage.OutputTokens);
+        AiOutcome outcome =
+            stopReason == StopReason.EndTurn && text is not null
+                ? new AiOutcome.Answered(text) { Usage = usage }
+                : new AiOutcome.Unusable { Usage = usage };
+        telemetry.RecordAnswer(request.ActionKind, outcome is AiOutcome.Answered, usage.InputTokens, usage.OutputTokens);
         if (outcome is AiOutcome.Unusable)
         {
             LogAnswerUnusable(stopReason);

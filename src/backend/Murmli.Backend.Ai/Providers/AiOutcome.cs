@@ -5,6 +5,8 @@ internal abstract class AiOutcome
 {
     private AiOutcome() { }
 
+    public TokenUsage? Usage { get; init; }
+
     public sealed class Answered(string text) : AiOutcome
     {
         public string Text { get; } = text;
