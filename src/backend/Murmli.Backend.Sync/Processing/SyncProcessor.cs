@@ -21,6 +21,8 @@ public sealed partial class SyncProcessor
 
     private const string BootstrapPhase = "bootstrap";
 
+    private const string AccountStatusPhase = "accountStatus";
+
     // An unsigned token can name any number of unknown scopes, an honest one at most 85
     private const int MaximumLoggedRemovedScopes = 100;
 
@@ -31,6 +33,8 @@ public sealed partial class SyncProcessor
     private readonly SyncCommandUnit unit;
 
     private readonly SyncAccountLifecycle lifecycle;
+
+    private readonly ISyncAccountAccessSource accessSource;
 
     private readonly SyncChangeReader changeReader;
 
@@ -47,6 +51,7 @@ public sealed partial class SyncProcessor
         SyncCommandParser parser,
         SyncCommandUnit unit,
         SyncAccountLifecycle lifecycle,
+        ISyncAccountAccessSource accessSource,
         SyncChangeReader changeReader,
         TimeProvider timeProvider,
         IOptions<SyncOptions> options,
@@ -58,6 +63,7 @@ public sealed partial class SyncProcessor
         this.parser = parser;
         this.unit = unit;
         this.lifecycle = lifecycle;
+        this.accessSource = accessSource;
         this.changeReader = changeReader;
         this.timeProvider = timeProvider;
         this.options = options.Value;
@@ -100,8 +106,19 @@ public sealed partial class SyncProcessor
                 return new SyncOutcome.AccountGone();
             }
 
+            phase = AccountStatusPhase;
+            var access = await accessSource.ReadAsync(caller.AccountId, cancellationToken);
             var visibleHeads = SyncChangeReader.GetVisibleHeads(heads, listed);
-            if (request.Commands.Count == 0 && token is not null && changeReader.IsUnchanged(token, visibleHeads))
+            if (access.StatusCommand is not null)
+            {
+                if (await lifecycle.RefreshAccountStatusAsync(caller.AccountId, cancellationToken) is not { } refreshedAccess)
+                {
+                    return new SyncOutcome.AccountGone();
+                }
+
+                access = refreshedAccess;
+            }
+            else if (request.Commands.Count == 0 && token is not null && changeReader.IsUnchanged(token, visibleHeads))
             {
                 using var response = new SyncResponseWriter(new MemoryStream(), options, SyncResponseEncoding.Identity);
                 response.WriteStart([]);
@@ -111,7 +128,7 @@ public sealed partial class SyncProcessor
             }
 
             phase = CommandsPhase;
-            var outcomes = await ProcessCommandsAsync(caller, request.Commands, listed, cancellationToken);
+            var outcomes = await ProcessCommandsAsync(caller, request.Commands, listed, access.MayWrite, cancellationToken);
             phase = ChangesPhase;
             var written = await changeReader.ReadAsync(
                 caller.AccountId,
@@ -150,6 +167,7 @@ public sealed partial class SyncProcessor
         SyncCaller caller,
         IReadOnlyList<JsonElement> commands,
         IReadOnlyList<SyncDataType> listed,
+        bool mayWrite,
         CancellationToken cancellationToken
     )
     {
@@ -169,7 +187,7 @@ public sealed partial class SyncProcessor
             {
                 var now = timeProvider.GetUtcNowInMilliseconds();
                 parsed = parser.Parse(command, listed);
-                outcome = await ProcessCommandAsync(caller, parsed, now, cancellationToken);
+                outcome = await ProcessCommandAsync(caller, parsed, now, mayWrite, cancellationToken);
             }
             catch (Exception exception) when (IsCommandFailure(exception, cancellationToken))
             {
@@ -192,6 +210,7 @@ public sealed partial class SyncProcessor
         SyncCaller caller,
         SyncParsedCommand parsed,
         DateTimeOffset now,
+        bool mayWrite,
         CancellationToken cancellationToken
     )
     {
@@ -207,7 +226,9 @@ public sealed partial class SyncProcessor
             );
         }
 
-        var preCheckRejection = parsed.Command is null ? SyncRejectionReason.Invalid : GetClockRejection(claim.Time, now);
+        var preCheckRejection = parsed.Command is null
+            ? SyncRejectionReason.Invalid
+            : GetClockRejection(claim.Time, now) ?? GetAccessRejection(parsed.Command, mayWrite);
         var command = preCheckRejection is null ? parsed.Command : null;
         return await unit.RunAsync(
             new SyncCommandUnitInput(
@@ -227,6 +248,10 @@ public sealed partial class SyncProcessor
         time < now - options.Retention ? SyncRejectionReason.TooOld
         : time > now + options.ClockAheadTolerance ? SyncRejectionReason.ClockAhead
         : null;
+
+    // Deleting an own scope stays possible for every account
+    private static SyncRejectionReason? GetAccessRejection(SyncCommand command, bool mayWrite) =>
+        mayWrite || (command.DataType.IsScopeRoot && command.Kind == SyncCommandKind.Delete) ? null : SyncRejectionReason.AccountMayNotWrite;
 
     private void RecordCommand(Guid deviceId, SyncParsedCommand? parsed, SyncCommandOutcome outcome)
     {

@@ -12,6 +12,7 @@ using Microsoft.Extensions.Time.Testing;
 using Murmli.Backend.Ai.ItemRefinements;
 using Murmli.Backend.Billing.Credits;
 using Murmli.Backend.Data;
+using Murmli.Backend.Sync.Accounts;
 using Murmli.Backend.Sync.Cleanup;
 using Murmli.Backend.Sync.DataTypes;
 using Murmli.Backend.Sync.Writing;
@@ -39,6 +40,7 @@ internal sealed partial class SyncSimulationControlApp : IAsyncDisposable
         FakeTimeProvider timeProvider,
         DatabaseAdministration administration,
         AiProviderHttpMessageHandler aiProvider,
+        AccountAccessControl accountAccess,
         IServiceProvider apiServices
     )
     {
@@ -161,6 +163,35 @@ internal sealed partial class SyncSimulationControlApp : IAsyncDisposable
                             balance.TryGrantQuotaAsync(subscriptionId, balance.Now, balance.Now.AddYears(1), amount, attemptCancellationToken),
                         cancellationToken
                     );
+                return TypedResults.NoContent();
+            }
+        );
+        application.MapPost(
+            "/account-access",
+            async Task<Results<NoContent, BadRequest, NotFound>> (SyncSimulationAccountAccessRequest request, CancellationToken cancellationToken) =>
+            {
+                if (
+                    request is not
+                    {
+                        Subject: { } subject,
+                        MayWrite: { } mayWrite,
+                        MayShare: { } mayShare,
+                        MayTakeOverOwnership: { } mayTakeOverOwnership,
+                    }
+                    || string.IsNullOrWhiteSpace(subject)
+                )
+                {
+                    return TypedResults.BadRequest();
+                }
+
+                await using var scope = apiServices.CreateAsyncScope();
+                if (await FindAccountIdAsync(scope.ServiceProvider, subject, cancellationToken) is not { } accountId)
+                {
+                    return TypedResults.NotFound();
+                }
+
+                accountAccess.Set(accountId, new TestAccountAccess(mayWrite, mayShare, mayTakeOverOwnership));
+                await scope.ServiceProvider.GetRequiredService<SyncAccountLifecycle>().RefreshAccountStatusAsync(accountId, cancellationToken);
                 return TypedResults.NoContent();
             }
         );

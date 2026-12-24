@@ -30,6 +30,8 @@ public sealed partial class SyncAccountLifecycle
 
     private readonly ISyncAccountNameContributor nameContributor;
 
+    private readonly ISyncAccountAccessSource accessSource;
+
     private readonly TimeProvider timeProvider;
 
     private readonly IOptions<SyncOptions> options;
@@ -44,6 +46,7 @@ public sealed partial class SyncAccountLifecycle
         SyncServerWriter writer,
         IEnumerable<ISyncAccountBootstrapContributor> bootstrapContributors,
         ISyncAccountNameContributor nameContributor,
+        ISyncAccountAccessSource accessSource,
         TimeProvider timeProvider,
         IOptions<SyncOptions> options,
         ILogger<SyncAccountLifecycle> logger
@@ -54,6 +57,7 @@ public sealed partial class SyncAccountLifecycle
         this.writer = writer;
         this.bootstrapContributors = bootstrapContributors;
         this.nameContributor = nameContributor;
+        this.accessSource = accessSource;
         this.timeProvider = timeProvider;
         this.options = options;
         lockTimeout = options.Value.GetLockTimeoutSetting();
@@ -172,6 +176,18 @@ public sealed partial class SyncAccountLifecycle
         return change;
     }
 
+    // Null if the account is being deleted or has no personal scope, which only comes into being together with its account status
+    public Task<SyncAccountAccess?> RefreshAccountStatusAsync(Guid accountId, CancellationToken cancellationToken = default) =>
+        context
+            .Database.CreateExecutionStrategy()
+            .ExecuteInTransactionAsync(
+                attemptCancellationToken => WriteLockedAccountStatusAsync(accountId, attemptCancellationToken),
+                // A replay after an ambiguous commit finds the status up to date and changes nothing
+                _ => Task.FromResult(false),
+                IsolationLevel.ReadCommitted,
+                cancellationToken
+            );
+
     internal async Task<SyncBootstrapResult> EnsurePersonalScopeAsync(Guid accountId, CancellationToken cancellationToken = default)
     {
         var personalScopeId = Guid.NewGuid();
@@ -250,6 +266,7 @@ public sealed partial class SyncAccountLifecycle
             }
 
             await WriteAccountProfileAsync(accountId, personalScopeId, cancellationToken);
+            await WriteAccountStatusAsync(accountId, cancellationToken);
             return SyncBootstrapResult.Created;
         }
 
@@ -456,6 +473,33 @@ public sealed partial class SyncAccountLifecycle
                 ),
                 cancellationToken
             );
+    }
+
+    private async Task<SyncAccountAccess?> WriteLockedAccountStatusAsync(Guid accountId, CancellationToken cancellationToken)
+    {
+        context.PrepareSyncUnitAttempt();
+        await context.SetLockTimeoutAsync(lockTimeout, cancellationToken);
+        // Reading the deletion marker after the lock keeps this unit from ever waiting for the deletion of the account, which waits for the scope
+        return
+            await context.LockPersonalScopeAsync(accountId, cancellationToken) is not null
+            && await context.Users.AnyAsync(user => user.Id == accountId && user.DeletionStartedAt == null, cancellationToken)
+            ? await WriteAccountStatusAsync(accountId, cancellationToken)
+            : null;
+    }
+
+    // Read under the lock of the personal scope: of several concurrent writes the last one has seen the newest state
+    private async Task<SyncAccountAccess> WriteAccountStatusAsync(Guid accountId, CancellationToken cancellationToken)
+    {
+        var access = await accessSource.ReadAsync(accountId, cancellationToken);
+        if (
+            access.StatusCommand is { } command
+            && (await writer.WriteInCurrentTransactionAsync(command, cancellationToken)).Status != SyncResultStatus.Applied
+        )
+        {
+            throw new InvalidOperationException("The account status command was not applied.");
+        }
+
+        return access;
     }
 
     private async Task PropagateDisplayNameAsync(Guid accountId, CancellationToken cancellationToken)

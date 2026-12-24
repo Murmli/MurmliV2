@@ -233,7 +233,7 @@ public class SubscriptionRefreshTests(PostgresFixture postgres) : IClassFixture<
     [Theory]
     [InlineData(600)]
     [InlineData(-20)]
-    public async Task HasActiveSubscription_EndPassedWithoutReportedEnd_LastsForTheTolerance(int secondsAfterTheEnd)
+    public async Task Refresh_EndPassedWithoutReportedEnd_KeepsTheSubscriptionActiveForTheTolerance(int secondsAfterTheEnd)
     {
         await using var api = await ApiHost.StartAsync(connectionString);
         var accountId = await api.GetMeAsync(AuthUserId);
@@ -254,7 +254,7 @@ public class SubscriptionRefreshTests(PostgresFixture postgres) : IClassFixture<
     }
 
     [Fact]
-    public async Task HasActiveSubscription_EndReported_EndsAtOnceWithoutRefund()
+    public async Task Refresh_EndReported_EndsTheSubscriptionAtOnceWithoutRefund()
     {
         await using var api = await ApiHost.StartAsync(connectionString);
         var accountId = await api.GetMeAsync(AuthUserId);
@@ -270,7 +270,7 @@ public class SubscriptionRefreshTests(PostgresFixture postgres) : IClassFixture<
     }
 
     [Fact]
-    public async Task HasActiveSubscription_NoLongerListedDuringItsPeriod_EndsAtOnceWithoutRefund()
+    public async Task Refresh_NoLongerListedDuringItsPeriod_EndsTheSubscriptionAtOnceWithoutRefund()
     {
         await using var api = await ApiHost.StartAsync(connectionString);
         var accountId = await api.GetMeAsync(AuthUserId);
@@ -288,7 +288,7 @@ public class SubscriptionRefreshTests(PostgresFixture postgres) : IClassFixture<
     [InlineData("paused")]
     [InlineData("in_billing_retry")]
     [InlineData("unknown")]
-    public async Task HasActiveSubscription_NoAccessDuringItsPeriodWithoutReportedEnd_EndsAtOnceAndBooksNothing(string status)
+    public async Task Refresh_NoAccessDuringItsPeriodWithoutReportedEnd_EndsTheSubscriptionAtOnceAndBooksNothing(string status)
     {
         await using var api = await ApiHost.StartAsync(connectionString);
         var accountId = await UseCreditsOfSubscriptionAsync(api);
@@ -304,7 +304,7 @@ public class SubscriptionRefreshTests(PostgresFixture postgres) : IClassFixture<
     }
 
     [Fact]
-    public async Task HasActiveSubscription_WithoutKnownEnd_Lasts()
+    public async Task Refresh_WithoutKnownEnd_KeepsTheSubscriptionActive()
     {
         await using var api = await ApiHost.StartAsync(connectionString);
         var accountId = await api.GetMeAsync(AuthUserId);
@@ -456,8 +456,10 @@ public class SubscriptionRefreshTests(PostgresFixture postgres) : IClassFixture<
 
         Assert.True(await RefreshAsync(api, AuthUserId));
 
+        var stored = Assert.Single(await ReadSubscriptionsAsync(api));
+        Assert.Equal(Start, stored.RefundedPeriodStartsAt);
+        Assert.Null(stored.ActiveUntil);
         var isLocked = use is "used" or "usedAndExpired";
-        Assert.False(await IsActiveAsync(api, accountId));
         Assert.Equal(isLocked, await IsLockedAsync(api, accountId));
         Assert.Equal(
             isLocked ? 0
@@ -465,7 +467,6 @@ public class SubscriptionRefreshTests(PostgresFixture postgres) : IClassFixture<
                 : 70,
             await CreditSteps.GetBalanceAsync(api, accountId)
         );
-        Assert.Equal(Start, Assert.Single(await ReadSubscriptionsAsync(api)).RefundedPeriodStartsAt);
         var booking = (await CreditQueries.ReadAsync(api, accountId)).GetBooking($"store-refund:sub1:{Start.ToUnixTimeMilliseconds()}");
         Assert.Equal(CreditExpiryCause.StoreRefund, booking.Cause);
     }
@@ -480,13 +481,13 @@ public class SubscriptionRefreshTests(PostgresFixture postgres) : IClassFixture<
         Assert.False(await RefreshAsync(api, AuthUserId));
         api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
         await RefreshAsync(api, AuthUserId);
-        Assert.False(await IsActiveAsync(api, accountId));
+        Assert.Null(Assert.Single(await ReadSubscriptionsAsync(api)).ActiveUntil);
         Assert.True(await IsLockedAsync(api, accountId));
 
         api.TimeProvider.SetUtcNow(Start.AddDays(30));
         api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 30, 36, "in_grace_period"));
         await RefreshAsync(api, AuthUserId);
-        Assert.False(await IsActiveAsync(api, accountId));
+        Assert.Null(Assert.Single(await ReadSubscriptionsAsync(api)).ActiveUntil);
         Assert.True(await IsLockedAsync(api, accountId));
 
         api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 30, 60));
@@ -548,7 +549,7 @@ public class SubscriptionRefreshTests(PostgresFixture postgres) : IClassFixture<
         await RefreshAsync(api, AuthUserId);
 
         Assert.True(await IsLockedAsync(api, accountId));
-        Assert.False(await IsActiveAsync(api, accountId));
+        Assert.All(await ReadSubscriptionsAsync(api), subscription => Assert.Null(subscription.ActiveUntil));
     }
 
     [Theory]
@@ -586,7 +587,7 @@ public class SubscriptionRefreshTests(PostgresFixture postgres) : IClassFixture<
 
         Assert.True(await RefreshAsync(api, AuthUserId));
 
-        Assert.False(await IsActiveAsync(api, accountId));
+        Assert.Null(Assert.Single(await ReadSubscriptionsAsync(api)).ActiveUntil);
         Assert.True(await IsLockedAsync(api, accountId));
     }
 

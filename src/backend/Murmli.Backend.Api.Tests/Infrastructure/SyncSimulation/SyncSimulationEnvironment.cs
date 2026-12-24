@@ -31,18 +31,38 @@ internal sealed class SyncSimulationEnvironment : IAsyncDisposable
             ["Billing:Defaults"] = BillingDefaultsJson.With("""{"StartingCredits":10,"RefineShoppingListItemPrice":10}"""),
         };
         var aiProvider = new AiProviderHttpMessageHandler();
+        var accountAccess = new AccountAccessControl();
         var apis = new List<ApiHost>();
         try
         {
             // One after the other: two hosts running the test DDL at the same time fail with 23505
-            apis.Add(await ApiHost.StartAsync(connectionString, configuration, testDataTypes: true, timeProvider: timeProvider, aiProvider: aiProvider));
-            apis.Add(await ApiHost.StartAsync(connectionString, configuration, testDataTypes: true, timeProvider: timeProvider, aiProvider: aiProvider));
+            apis.Add(
+                await ApiHost.StartAsync(
+                    connectionString,
+                    configuration,
+                    testDataTypes: true,
+                    timeProvider: timeProvider,
+                    aiProvider: aiProvider,
+                    accountAccess: accountAccess
+                )
+            );
+            apis.Add(
+                await ApiHost.StartAsync(
+                    connectionString,
+                    configuration,
+                    testDataTypes: true,
+                    timeProvider: timeProvider,
+                    aiProvider: aiProvider,
+                    accountAccess: accountAccess
+                )
+            );
             var apiUrls = apis.Select(api => api.HttpClient.BaseAddress!.GetLeftPart(UriPartial.Authority)).ToList();
             var control = await SyncSimulationControlApp.StartAsync(
                 apiUrls,
                 timeProvider,
                 new DatabaseAdministration(connectionString),
                 aiProvider,
+                accountAccess,
                 apis[0].Services
             );
             return new SyncSimulationEnvironment(apis, apiUrls, control);

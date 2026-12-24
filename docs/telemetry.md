@@ -27,6 +27,7 @@ Ohne `UserId` bleiben:
 - Das Mithören des Abgleichs (`LiveListener`) mit seinen Logs 2007 bis 2010, es läuft ohne Anfrage ([Live-Kanal](#live-kanal)).
 - Das Bereinigen der Einkaufsliste mit seinem Span und seinen Logs 2011 und ab 5000, es läuft ohne Anfrage ([KI](#ki)).
 - Die Verarbeitung der Ereignisse von RevenueCat und der Abgleich mit RevenueCat, sie laufen ohne Anfrage. Ihre Logs 4002 und 4007 tragen die Konto-Id als eigene Property ([Abo und Credits](#abo-und-credits)).
+- Das Neuschreiben des Kontostatus nach einer Buchung oder einer Antwort von RevenueCat mit seinem Log 2013, es läuft ohne Anfrage ([Abo und Credits](#abo-und-credits)).
 - Der Log 4005, auch innerhalb einer Anfrage und dann auch ohne deren Trace-ID ([Abo und Credits](#abo-und-credits)).
 - Metriken, ihre Tags tragen nie Ids.
 
@@ -36,7 +37,7 @@ Der Kern zeichnet über `SyncTelemetry` auf (Meter und `ActivitySource` `Murmli.
 
 | Instrument | Art, Einheit | Tags | Aufgezeichnet |
 | --- | --- | --- | --- |
-| `murmli.sync.commands` | Counter `{command}` | `murmli.sync.command.status`, `murmli.sync.command.reason`, `murmli.sync.command.kind`, `murmli.sync.data_type`, `murmli.sync.writer` (`device` oder `server`) | je Ergebnis eines Kommandos eines Geräts oder des Servers als Schreiber, auch `alreadyProcessed` (Grund `none`) und `failed`; nicht Kommandos ohne Ergebnis, nicht die der Beiträge zum ersten Abgleich und nicht die des Profils des Kontos (`accountProfile`) |
+| `murmli.sync.commands` | Counter `{command}` | `murmli.sync.command.status`, `murmli.sync.command.reason`, `murmli.sync.command.kind`, `murmli.sync.data_type`, `murmli.sync.writer` (`device` oder `server`) | je Ergebnis eines Kommandos eines Geräts oder des Servers als Schreiber, auch `alreadyProcessed` (Grund `none`) und `failed`; nicht Kommandos ohne Ergebnis, nicht die der Beiträge zum ersten Abgleich und nicht die des Profils des Kontos (`accountProfile`) und des Kontostatus (`accountStatus`) |
 | `murmli.sync.request.commands` | Histogram `{command}` | – | je Anfrage, die der Kern verarbeitet: Zahl ihrer Kommandos, auch 0 |
 | `murmli.sync.device.pending_commands` | Histogram `{command}` | – | `pendingCommandCount` der Anfrage, wenn vorhanden und nicht negativ |
 | `murmli.sync.device.oldest_pending_age` | Histogram `s` | – | `oldestPendingCommandAgeSeconds` der Anfrage, ebenso |
@@ -90,7 +91,7 @@ requests
 | 3000 | `SyncCommandRejected` | Information | `DeviceId`, `CommandId`, `DataType`, `CommandKind`, `ScopeId`, `RecordId`, `Reason` | je Ergebnis `rejected` eines Kommandos eines Geräts; ein gespeichertes Kommando nicht erneut als `alreadyProcessed`, eines, das der Server nicht speichert (ohne lesbare Pflichtfelder oder mit unbekannter Art oder unbekanntem Datentyp, [sync.md](sync.md#ergebnisse)), bei jeder Wiederholung erneut; Ids nur, soweit lesbar, `DataType` und `CommandKind` nur, wenn der Server sie kennt |
 | 3001 | `SyncScopeRemoved` | Information | `DeviceId`, `ScopeId`, `RemovedByOwnAccount` | je Bereich in `removedScopes` einer Antwort, höchstens 100 je Antwort (`murmli.sync.scopes.removed` zählt alle) |
 | 3002 | `SyncCommandFailed` | Error mit Exception | `DeviceId`, `CommandId`, `DataType`, `CommandKind` | ein einzelnes Kommando scheitert; beim Server als Schreiber ([sync.md](sync.md#server-als-schreiber)) ohne `DeviceId`; `DataType` und `CommandKind` nur, wenn der Server sie kennt |
-| 3003 | `SyncDatabaseUnavailable` | Warning mit Exception | `Phase`: `bootstrap`, `commands` oder `changes` | eine Störung der Datenbank beendet die Anfrage mit 503 |
+| 3003 | `SyncDatabaseUnavailable` | Warning mit Exception | `Phase`: `bootstrap`, `accountStatus` (Vergleich und Neuschreiben des Kontostatus), `commands` oder `changes` | eine Störung der Datenbank beendet die Anfrage mit 503 |
 | 3004 | `SyncAccountBootstrapped` | Information | `ScopeId` | der erste Abgleich eines Kontos, ein vorheriges `PUT /v1/users/me/display-name` oder ein vorheriger Beitritt (`POST /v1/invitations/join`, [sync.md](sync.md#beitritt)) legt den persönlichen Bereich an ([sync.md](sync.md#erster-abgleich-eines-kontos)) |
 | 3005 | `SyncCleanupCompleted` | Information | `DurationMilliseconds`, `RemovedTombstoneCount`, `RemovedProcessedCommandCount`, `RemovedRecordCount`, `RemovedMemberEntryCount` (ehemalige Mitgliedseinträge ohne Verweis), `RemovedInvitationCount`, `ReconciledMemberNameCount` (Mitgliedseinträge mit übernommenem Anzeigenamen, keine entfernten Zeilen, deshalb nicht in `murmli.sync.cleanup.removed`) | Ende eines vollständigen Aufräum-Laufs ([sync.md](sync.md#aufbewahrung-und-aufräumen)) |
 | 3006 | `SyncCleanupSkipped` | Information | – | ein anderer Lauf hält die Lease |
@@ -171,6 +172,12 @@ Aufrufe an RevenueCat ([billing.md](billing.md#anbindung-an-revenuecat)) erzeuge
 | `murmli.billing.revenuecat.deviations` | Counter `{deviation}` | – | je Konto, dessen Abo-Stand der Abgleich ändert ([billing.md](billing.md#abgleich-mit-revenuecat)) |
 
 Die Suche nach fälligen Ereignissen und die Übernahme des Durchgangs läuft ohne Spans und OpenTelemetry-Logs (`SuppressInstrumentationScope`), sonst schriebe jede unbeschäftigte Instanz alle 5 Sekunden welche.
+
+Das Neuschreiben des [Kontostatus](billing.md#marke-für-den-kontostatus) nach einer Buchung oder einer Antwort von RevenueCat hat einen Log. Er nennt nie Kontostatus oder Grund, und die Suche nach Marken läuft ebenso ohne Spans und OpenTelemetry-Logs:
+
+| Id | Event | Level | Properties | Wann |
+| --- | --- | --- | --- | --- |
+| 2013 | `AccountStatusInterrupted` | Error mit Exception | – | eine Störung, meist der Datenbank, hat die Suche nach Marken oder das Neuschreiben für mindestens ein Konto verhindert (geloggt ist die erste), der Dienst in der API pausiert 1 Minute |
 
 ### KI
 
@@ -254,7 +261,7 @@ OTLP nur mit `OTEL_EXPORTER_OTLP_ENDPOINT` (setzt Aspire im Run-Mode), Azure Mon
 | Werte von Metrik-Tags nur aus festen Mengen des Servers | Strings aus der Anfrage könnten Inhalte tragen und machten aus jedem Wert eine eigene Zeitreihe. Unbekannte Kommandoarten und Datentypen zählen als `unknown`. |
 | Dauer des Live-Kanals nicht in `http.server.request.duration` | Eine Verbindung dauert bis rund 25 Minuten und verzerrte Mittel, Maximum und Alarme aller Anfragen der API. Die Tabelle `requests` hat sie trotzdem, weil der Request-Span bleibt und über seine Trace-ID auffindbar sein soll; Abfragen filtern ihn über den Namen. |
 | Abgewiesene Anfragen zählen nur `POST /v1/sync` und `GET /v1/sync/live` selbst | Die 503 der `UserTelemetryMiddleware` gilt für jeden Endpunkt und hat ihren Log `DatabaseUnavailable`; die 415 des Routings (nur `POST /v1/sync`) sowie 401 und 403 der Anmeldung erreichen den Endpunkt nie. Alle stehen mit ihrem Status in `requests`. |
-| Kommandos der Beiträge zum ersten Abgleich und des Profils des Kontos nicht in `murmli.sync.commands` | Sie laufen in der Transaktion, die den persönlichen Bereich anlegt oder den Anzeigenamen vergibt und die die Execution Strategy wiederholen kann, und liefern der API kein Ergebnis; den ersten Abgleich meldet `SyncAccountBootstrapped`. |
+| Kommandos der Beiträge zum ersten Abgleich, des Profils des Kontos und des Kontostatus nicht in `murmli.sync.commands` | Sie laufen in der Transaktion, die den persönlichen Bereich anlegt, den Anzeigenamen vergibt oder den Kontostatus neu schreibt und die die Execution Strategy wiederholen kann, und liefern der API kein Ergebnis; den ersten Abgleich meldet `SyncAccountBootstrapped`. |
 | `SyncCommandRejected` nur für Kommandos von Geräten | Ein Kommando des Servers liefert sein Ergebnis dem aufrufenden Code, `murmli.sync.commands` zählt es mit `server`. |
 | `SyncScopeRemoved` höchstens 100 je Antwort | Das Token ist nicht signiert, ein gefälschtes kann bis zur Grenze des Bodys rund 26.700 unbekannte Bereiche nennen, die alle als entfernt zurückkommen. Ein Log je Bereich brächte die tägliche Obergrenze von Dev mit rund 15 Anfragen eines Kontos an ihr Ende. Ein echtes Token nennt höchstens 85 Bereiche, `murmli.sync.scopes.removed` zählt alle. |
 | `murmli.sync.cleanup.last_success_time` nur im Speicher je Instanz | Der Alarm stützt sich auf `SyncCleanupCompleted`, das auch ohne laufende Instanz abfragbar ist. Der Wert ist die Uhr, mit der der Lauf begann (`TimeProvider`). |

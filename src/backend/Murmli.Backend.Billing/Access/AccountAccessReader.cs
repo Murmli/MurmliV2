@@ -1,0 +1,64 @@
+using Microsoft.EntityFrameworkCore;
+using Murmli.Backend.Billing.Credits;
+using Murmli.Backend.Billing.Settings;
+using Murmli.Backend.Data;
+using Murmli.Backend.Data.Billing;
+
+namespace Murmli.Backend.Billing.Access;
+
+public sealed class AccountAccessReader
+{
+    private readonly MurmliDbContext context;
+
+    private readonly BillingSettingsReader settingsReader;
+
+    private readonly TimeProvider timeProvider;
+
+    internal AccountAccessReader(MurmliDbContext context, BillingSettingsReader settingsReader, TimeProvider timeProvider)
+    {
+        this.context = context;
+        this.settingsReader = settingsReader;
+        this.timeProvider = timeProvider;
+    }
+
+    // Counts what has expired by now without booking it, so it neither locks nor writes
+    public async Task<AccountAccess> ReadAsync(Guid accountId, CancellationToken cancellationToken = default)
+    {
+        var renewalTolerance = await settingsReader.GetAsync(BillingSettings.RenewalTolerance, cancellationToken);
+        var depletionTolerance = await settingsReader.GetAsync(BillingSettings.DepletionTolerance, cancellationToken);
+        var account = await context
+            .Set<CreditBalance>()
+            .Where(balance => balance.AccountId == accountId)
+            .Select(balance => new
+            {
+                balance.IsRefundLocked,
+                balance.DepletedAt,
+                ActiveUntil = context
+                    .Set<Subscription>()
+                    .Where(subscription => subscription.AccountId == accountId)
+                    .Max(subscription => subscription.ActiveUntil),
+                OpenLots = context
+                    .Set<CreditLot>()
+                    .Where(lot => lot.AccountId == accountId && lot.ExpiredAt == null && lot.Remaining != 0)
+                    .ToList(),
+            })
+            .AsNoTracking()
+            .SingleOrDefaultAsync(cancellationToken);
+        if (account is null || account.IsRefundLocked)
+        {
+            return new AccountAccess(AccountAccessReason.None, account is not null);
+        }
+
+        var now = timeProvider.GetUtcNow();
+        if (account.ActiveUntil > now - renewalTolerance)
+        {
+            return new AccountAccess(AccountAccessReason.Subscription, IsRefundLocked: false);
+        }
+
+        var isCovered =
+            account.OpenLots.Where(lot => !lot.IsDue(now)).GetTotal() > 0
+            // An instance whose clock is ahead may have stored the depletion, which must not look like a delay where none is set
+            || (depletionTolerance > TimeSpan.Zero && (account.OpenLots.FindDepletion(now) ?? account.DepletedAt) > now - depletionTolerance);
+        return new AccountAccess(isCovered ? AccountAccessReason.Credits : AccountAccessReason.None, IsRefundLocked: false);
+    }
+}

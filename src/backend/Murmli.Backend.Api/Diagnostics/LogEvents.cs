@@ -27,4 +27,6 @@ internal static class LogEvents
     public const int ItemRefinementInterrupted = 2011;
 
     public const int RevenueCatRunInterrupted = 2012;
+
+    public const int AccountStatusInterrupted = 2013;
 }

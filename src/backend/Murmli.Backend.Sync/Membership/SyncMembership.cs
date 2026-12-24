@@ -41,6 +41,8 @@ public sealed partial class SyncMembership
 
     private readonly SyncAccountLifecycle accountLifecycle;
 
+    private readonly ISyncAccountAccessSource accessSource;
+
     private readonly TimeProvider timeProvider;
 
     private readonly SyncMembershipOptions membershipOptions;
@@ -53,6 +55,7 @@ public sealed partial class SyncMembership
         MurmliDbContext context,
         SyncDataTypeRegistry registry,
         SyncAccountLifecycle accountLifecycle,
+        ISyncAccountAccessSource accessSource,
         TimeProvider timeProvider,
         IOptions<SyncOptions> options,
         ILogger<SyncMembership> logger
@@ -61,6 +64,7 @@ public sealed partial class SyncMembership
         this.context = context;
         this.registry = registry;
         this.accountLifecycle = accountLifecycle;
+        this.accessSource = accessSource;
         this.timeProvider = timeProvider;
         membershipOptions = options.Value.Membership;
         lockTimeout = options.Value.GetLockTimeoutSetting();
@@ -785,6 +789,11 @@ public sealed partial class SyncMembership
             return await StoreResultAsync(claim, SyncMembershipRejection.ScopeNotFound, cancellationToken);
         }
 
+        if (!(await accessSource.ReadAsync(accountId, cancellationToken)).MayTakeOverOwnership)
+        {
+            return await StoreResultAsync(claim, SyncMembershipRejection.AccountMayNotTakeOverOwnership, cancellationToken);
+        }
+
         if (recipient.OwnedScopeCount >= registry.GetMaximumOwnedScopesPerAccount(root))
         {
             return await StoreResultAsync(claim, SyncMembershipRejection.OwnedScopeLimitReached, cancellationToken);
@@ -942,6 +951,11 @@ public sealed partial class SyncMembership
         if (await ReadOwnerRejectionAsync(accountId, scope, cancellationToken) is { } rejection)
         {
             return new SyncInvitationCreation(rejection, Guid.Empty, default);
+        }
+
+        if (!(await accessSource.ReadAsync(accountId, cancellationToken)).MayShare)
+        {
+            return new SyncInvitationCreation(SyncMembershipRejection.AccountMayNotShare, Guid.Empty, default);
         }
 
         var validInvitationCount = await context

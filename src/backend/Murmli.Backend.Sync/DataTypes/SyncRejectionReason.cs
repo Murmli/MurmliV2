@@ -11,4 +11,6 @@ public readonly record struct SyncRejectionReason(string Key)
     public static SyncRejectionReason ClockAhead { get; } = new("clockAhead");
 
     public static SyncRejectionReason TooOld { get; } = new("tooOld");
+
+    public static SyncRejectionReason AccountMayNotWrite { get; } = new("accountMayNotWrite");
 }

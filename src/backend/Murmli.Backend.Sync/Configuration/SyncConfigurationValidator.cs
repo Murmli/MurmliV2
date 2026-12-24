@@ -8,8 +8,11 @@ using Murmli.Backend.Sync.DataTypes;
 
 namespace Murmli.Backend.Sync.Configuration;
 
-internal sealed class SyncConfigurationValidator(IEnumerable<SyncDataType> dataTypes, IServiceScopeFactory scopeFactory)
-    : IValidateOptions<SyncOptions>
+internal sealed class SyncConfigurationValidator(
+    IEnumerable<SyncDataType> dataTypes,
+    IServiceScopeFactory scopeFactory,
+    IServiceProviderIsService registrations
+) : IValidateOptions<SyncOptions>
 {
     private static readonly TimeSpan MaximumLiveDuration = TimeSpan.FromMinutes(29);
 
@@ -40,6 +43,12 @@ internal sealed class SyncConfigurationValidator(IEnumerable<SyncDataType> dataT
             errors.Add(
                 $"Exactly one {nameof(ISyncAccountNameContributor)} must be registered with AddSyncAccountNameContributor, but {nameContributorCount} are."
             );
+        }
+
+        // Not resolved: building the source would run its own options validation inside this one
+        if (!registrations.IsService(typeof(ISyncAccountAccessSource)))
+        {
+            errors.Add($"One {nameof(ISyncAccountAccessSource)} must be registered with AddSyncAccountAccessSource.");
         }
 
         foreach (var (dataTypeName, dataTypeOptions) in options.DataTypes)

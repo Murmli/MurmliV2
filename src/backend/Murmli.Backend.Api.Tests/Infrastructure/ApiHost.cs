@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Http;
 using Microsoft.Extensions.Time.Testing;
@@ -17,6 +18,7 @@ using Murmli.Backend.Api.Tests.Infrastructure.TestDataTypes;
 using Murmli.Backend.Api.Users;
 using Murmli.Backend.Data;
 using Murmli.Backend.Data.Extensions;
+using Murmli.Backend.Sync.Accounts;
 using Murmli.Backend.Sync.Cleanup;
 using Murmli.Backend.Sync.Extensions;
 using Murmli.Backend.Sync.Writing;
@@ -33,7 +35,7 @@ internal sealed class ApiHost : IAsyncDisposable
     public const string AuthServiceKey = "test-service-key";
 
     public const string BillingDefaults = """
-        {"StartingCredits":4711,"RefineShoppingListItemPrice":7,"RenewalTolerance":"01:30:00","RevenueCatEventRetention":"2.00:00:00","RevenueCatDeletionRetention":"3.00:00:00","SubscriptionQuota.prodtest":50}
+        {"StartingCredits":4711,"RefineShoppingListItemPrice":7,"RenewalTolerance":"01:30:00","DepletionTolerance":"00:45:00","RevenueCatEventRetention":"2.00:00:00","RevenueCatDeletionRetention":"3.00:00:00","SubscriptionQuota.prodtest":50}
         """;
 
     public const string RevenueCatApiKey = "test-revenuecat-key";
@@ -66,7 +68,8 @@ internal sealed class ApiHost : IAsyncDisposable
         FakeTimeProvider timeProvider,
         AuthServiceHttpMessageHandler authService,
         AiProviderHttpMessageHandler aiProvider,
-        RevenueCatHttpMessageHandler revenueCat
+        RevenueCatHttpMessageHandler revenueCat,
+        AccountAccessControl accountAccess
     )
     {
         this.application = application;
@@ -75,6 +78,7 @@ internal sealed class ApiHost : IAsyncDisposable
         AuthService = authService;
         AiProvider = aiProvider;
         RevenueCat = revenueCat;
+        AccountAccess = accountAccess;
     }
 
     public HttpClient HttpClient { get; }
@@ -86,6 +90,8 @@ internal sealed class ApiHost : IAsyncDisposable
     public AiProviderHttpMessageHandler AiProvider { get; }
 
     public RevenueCatHttpMessageHandler RevenueCat { get; }
+
+    public AccountAccessControl AccountAccess { get; }
 
     public IServiceProvider Services => application.Services;
 
@@ -110,7 +116,9 @@ internal sealed class ApiHost : IAsyncDisposable
         AiProviderHttpMessageHandler? aiProvider = null,
         Action<IServiceCollection>? configureServices = null,
         RevenueCatHttpMessageHandler? revenueCat = null,
-        bool usesRealRevenueCatHandler = false
+        bool usesRealRevenueCatHandler = false,
+        AccountAccessControl? accountAccess = null,
+        bool usesRealAccountAccess = false
     )
     {
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -132,6 +140,7 @@ internal sealed class ApiHost : IAsyncDisposable
                 ["Anthropic:ApiKeys"] = AiProviderApiKeys,
                 ["Anthropic:Model"] = AiProviderModel,
                 ["ItemRefinement:Enabled"] = "false",
+                ["AccountStatus:BackgroundEnabled"] = "false",
                 ["RevenueCat:ApiKey"] = RevenueCatApiKey,
                 ["RevenueCat:ProjectId"] = RevenueCatHttpMessageHandler.ProjectId,
                 ["RevenueCat:WebhookAuthorization"] = WebhookAuthorization,
@@ -155,6 +164,13 @@ internal sealed class ApiHost : IAsyncDisposable
         builder.Configuration.AddInMemoryCollection(additionalConfiguration);
         builder.AddTelemetry();
         builder.AddApi();
+        accountAccess ??= new AccountAccessControl();
+        if (!usesRealAccountAccess)
+        {
+            builder.Services.RemoveAll<ISyncAccountAccessSource>();
+            builder.Services.AddSingleton(accountAccess).AddSyncAccountAccessSource<ControlledAccountAccessSource>();
+        }
+
         configureServices?.Invoke(builder.Services);
         if (testDataTypes)
         {
@@ -281,7 +297,8 @@ internal sealed class ApiHost : IAsyncDisposable
             timeProvider,
             authService,
             aiProvider,
-            revenueCat
+            revenueCat,
+            accountAccess
         );
     }
 

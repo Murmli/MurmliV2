@@ -4,6 +4,10 @@ internal static class TestProblemTypes
 {
     public const string AccountGone = "tag:murmli.de,2026:account-gone";
 
+    public const string AccountMayNotShare = "tag:murmli.de,2026:account-may-not-share";
+
+    public const string AccountMayNotTakeOverOwnership = "tag:murmli.de,2026:account-may-not-take-over-ownership";
+
     public const string DisplayNameChangeLimitReached = "tag:murmli.de,2026:display-name-change-limit-reached";
 
     public const string DisplayNameInvalid = "tag:murmli.de,2026:display-name-invalid";

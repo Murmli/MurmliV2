@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Murmli.Backend.Billing.Access;
 using Murmli.Backend.Billing.Configuration;
 using Murmli.Backend.Billing.Credits;
 using Murmli.Backend.Billing.Diagnostics;
@@ -39,6 +40,11 @@ public static class HostApplicationBuilderExtensions
             provider.GetRequiredService<TimeProvider>(),
             provider.GetRequiredService<IOptions<BillingOptions>>()
         ));
+        builder.Services.AddScoped(provider => new AccountAccessReader(
+            provider.GetRequiredService<MurmliDbContext>(),
+            provider.GetRequiredService<BillingSettingsReader>(),
+            provider.GetRequiredService<TimeProvider>()
+        ));
         builder.AddRevenueCat();
     }
 
@@ -69,11 +75,6 @@ public static class HostApplicationBuilderExtensions
             provider.GetRequiredService<BillingSettingsReader>(),
             provider.GetRequiredService<TimeProvider>(),
             provider.GetRequiredService<ILogger<SubscriptionRefresher>>()
-        ));
-        builder.Services.AddScoped(provider => new SubscriptionReader(
-            provider.GetRequiredService<MurmliDbContext>(),
-            provider.GetRequiredService<BillingSettingsReader>(),
-            provider.GetRequiredService<TimeProvider>()
         ));
         builder.Services.AddScoped(provider => new RevenueCatCustomerRemover(
             provider.GetRequiredService<MurmliDbContext>(),

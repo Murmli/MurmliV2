@@ -89,10 +89,13 @@ public static class HostApplicationBuilderExtensions
             .AddSyncDataType<ShoppingListItemType>()
             .AddSyncDataType<ShoppingCategoryOrderType>()
             .AddSyncDataType<AccountSettingsType>()
-            .AddSyncDataType<AccountProfileType>();
+            .AddSyncDataType<AccountProfileType>()
+            .AddSyncDataType<AccountStatusType>();
         builder.Services.AddSyncAccountBootstrapContributor<FirstShoppingListContributor>();
         builder.Services.AddSyncAccountNameContributor<AccountProfileNameContributor>();
         builder.AddBilling();
+        builder.Services.AddSyncAccountAccessSource<AccountAccessSource>();
+        builder.Services.AddOptions<AccountStatusOptions>().BindConfiguration(AccountStatusOptions.SectionName);
         builder.AddAi(new RefinementCatalog(ShoppingListItemType.DataTypeName, ShoppingCatalog.Units, ShoppingCatalog.Categories));
         builder.Services.AddOptions<ItemRefinementOptions>().BindConfiguration(ItemRefinementOptions.SectionName);
         builder
@@ -121,6 +124,7 @@ public static class HostApplicationBuilderExtensions
         builder.Services.AddHostedService<LiveListener>();
         builder.Services.AddHostedService<ItemRefinementService>();
         builder.Services.AddHostedService<RevenueCatService>();
+        builder.Services.AddHostedService<AccountStatusService>();
         builder.Services.AddSyncCleanupContributor<StaleAccountDeletionContributor>();
         builder.Services.AddSyncCleanupContributor<CheckedItemsCleanupContributor>();
         builder.Services.AddScoped<UserRegistry>();

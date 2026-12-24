@@ -286,7 +286,7 @@ public class SyncEndpointsChangeTests(SyncApiFixture fixture) : IClassFixture<Sy
         await writer.SyncAsync(writer.DeleteNote(deletedNoteId, now));
         api.TimeProvider.Advance(PastRetention);
         await api.Services.GetRequiredService<SyncCleanupRunner>().RunAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(4, (await SharedScopeQueries.ReadScopeAsync(api, writer.PersonalScopeId))!.TombstoneFloor);
+        Assert.Equal(5, (await SharedScopeQueries.ReadScopeAsync(api, writer.PersonalScopeId))!.TombstoneFloor);
 
         var response = await reader.SyncAsync();
 
@@ -316,7 +316,7 @@ public class SyncEndpointsChangeTests(SyncApiFixture fixture) : IClassFixture<Sy
         api.TimeProvider.Advance(PastRetention);
         await writer.SyncAsync(writer.DeleteNote(laterDeletedNoteId, api.TimeProvider.GetUtcNow()));
         await api.Services.GetRequiredService<SyncCleanupRunner>().RunAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(4, (await SharedScopeQueries.ReadScopeAsync(api, writer.PersonalScopeId))!.TombstoneFloor);
+        Assert.Equal(5, (await SharedScopeQueries.ReadScopeAsync(api, writer.PersonalScopeId))!.TombstoneFloor);
 
         var response = await reader.SyncAsync();
 
