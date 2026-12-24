@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -54,11 +55,18 @@ internal sealed class ApiHost : IAsyncDisposable
 
     public const string ExplicitlyAuthorizedEndpointPath = "/explicitly-authorized";
 
+    // Npgsql only writes UTC values to timestamp with time zone
+    public static readonly DateTimeOffset ClockStart = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+
     private const string RevenueCatClientName = "RevenueCatClient";
 
     private static readonly TimeSpan MetricTimeout = TimeSpan.FromSeconds(10);
 
     private static readonly TimeSpan MetricPollInterval = TimeSpan.FromMilliseconds(50);
+
+    private static readonly TimeSpan ConditionTimeout = TimeSpan.FromSeconds(20);
+
+    private static readonly TimeSpan ConditionClockStep = TimeSpan.FromSeconds(2);
 
     private readonly WebApplication application;
 
@@ -81,6 +89,21 @@ internal sealed class ApiHost : IAsyncDisposable
         AccountAccess = accountAccess;
     }
 
+    public static IReadOnlyDictionary<string, string?> RequiredConfiguration { get; } =
+        new Dictionary<string, string?>
+        {
+            ["AuthService:BaseAddress"] = "http://auth.test",
+            ["AuthService:Key"] = AuthServiceKey,
+            ["Billing:Defaults"] = BillingDefaults,
+            ["Anthropic:ApiKeys"] = AiProviderApiKeys,
+            ["Anthropic:Model"] = AiProviderModel,
+            ["RevenueCat:ApiKey"] = RevenueCatApiKey,
+            ["RevenueCat:ProjectId"] = RevenueCatHttpMessageHandler.ProjectId,
+            ["RevenueCat:WebhookAuthorization"] = WebhookAuthorization,
+            ["RevenueCat:WebhookSigningSecret"] = WebhookSigningSecret,
+            ["Sharing:InvitationLinkBaseAddress"] = "https://invite.test",
+        };
+
     public HttpClient HttpClient { get; }
 
     public FakeTimeProvider TimeProvider { get; }
@@ -94,8 +117,6 @@ internal sealed class ApiHost : IAsyncDisposable
     public AccountAccessControl AccountAccess { get; }
 
     public IServiceProvider Services => application.Services;
-
-    public string ConnectionString => application.Configuration.GetConnectionString("murmli")!;
 
     public static async Task<ApiHost> StartAsync(
         string connectionString,
@@ -115,6 +136,7 @@ internal sealed class ApiHost : IAsyncDisposable
         CancellationTokenSource? cleanupCancellation = null,
         AiProviderHttpMessageHandler? aiProvider = null,
         Action<IServiceCollection>? configureServices = null,
+        IInterceptor? interceptor = null,
         RevenueCatHttpMessageHandler? revenueCat = null,
         bool usesRealRevenueCatHandler = false,
         AccountAccessControl? accountAccess = null,
@@ -126,6 +148,7 @@ internal sealed class ApiHost : IAsyncDisposable
             new WebApplicationOptions { EnvironmentName = Environments.Production }
         );
         builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Configuration.AddInMemoryCollection(RequiredConfiguration);
         builder.Configuration.AddInMemoryCollection(
             new Dictionary<string, string?>
             {
@@ -134,17 +157,8 @@ internal sealed class ApiHost : IAsyncDisposable
                 ["Authentication:Schemes:Bearer:ValidAudiences:0"] = TestTokens.Audience,
                 ["Authentication:Schemes:Bearer:SigningKeys:0:Issuer"] = TestTokens.Issuer,
                 ["Authentication:Schemes:Bearer:SigningKeys:0:Value"] = TestTokens.SigningKeyBase64,
-                ["AuthService:BaseAddress"] = "http://auth.test",
-                ["AuthService:Key"] = AuthServiceKey,
-                ["Billing:Defaults"] = BillingDefaults,
-                ["Anthropic:ApiKeys"] = AiProviderApiKeys,
-                ["Anthropic:Model"] = AiProviderModel,
                 ["ItemRefinement:Enabled"] = "false",
                 ["AccountStatus:BackgroundEnabled"] = "false",
-                ["RevenueCat:ApiKey"] = RevenueCatApiKey,
-                ["RevenueCat:ProjectId"] = RevenueCatHttpMessageHandler.ProjectId,
-                ["RevenueCat:WebhookAuthorization"] = WebhookAuthorization,
-                ["RevenueCat:WebhookSigningSecret"] = WebhookSigningSecret,
                 ["RevenueCat:ReconciliationInterval"] = "01:00:00",
                 ["RevenueCat:BackgroundEnabled"] = "false",
                 ["PurchaseReports:PerAccountPerMinute"] = "1000000",
@@ -155,7 +169,6 @@ internal sealed class ApiHost : IAsyncDisposable
                 ["Sync:RateLimits:LiveConnectsPerDevicePerMinute"] = "1000000",
                 ["Sync:Live:MaxConnectionsPerAccount"] = "1000",
                 ["Sync:MaxDisplayNameChangesPerDay"] = "1000",
-                ["Sharing:InvitationLinkBaseAddress"] = "https://invite.test",
                 ["Sharing:RateLimits:InvitationsPerHour"] = "1000000",
                 ["Sharing:RateLimits:InvitationUsesPerMinute"] = "1000000",
                 ["Sharing:RateLimits:OperationsPerMinute"] = "1000000",
@@ -172,6 +185,11 @@ internal sealed class ApiHost : IAsyncDisposable
         }
 
         configureServices?.Invoke(builder.Services);
+        if (interceptor is not null)
+        {
+            builder.Services.ConfigureDbContext<MurmliDbContext>(options => options.AddInterceptors(interceptor));
+        }
+
         if (testDataTypes)
         {
             builder.Services.ConfigureDbContext<MurmliDbContext>(options =>
@@ -232,8 +250,7 @@ internal sealed class ApiHost : IAsyncDisposable
             );
         }
 
-        // Npgsql only writes UTC values to timestamp with time zone
-        timeProvider ??= new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
+        timeProvider ??= new FakeTimeProvider(ClockStart);
         builder.Services.AddSingleton<TimeProvider>(timeProvider);
         var authService = new AuthServiceHttpMessageHandler();
         builder.Services.ConfigureAll<HttpClientFactoryOptions>(options =>
@@ -349,6 +366,18 @@ internal sealed class ApiHost : IAsyncDisposable
 
             Assert.True(Stopwatch.GetElapsedTime(start) < MetricTimeout, $"The expected metrics did not arrive within {MetricTimeout.TotalSeconds} seconds.");
             await Task.Delay(MetricPollInterval, TestContext.Current.CancellationToken);
+        }
+    }
+
+    // Moves the clock on in steps, by default in those of AccountStatusService
+    public async Task WaitUntilAsync(Func<Task<bool>> condition, TimeSpan? step = null)
+    {
+        var start = Stopwatch.GetTimestamp();
+        while (!await condition())
+        {
+            Assert.True(Stopwatch.GetElapsedTime(start) < ConditionTimeout, $"The condition did not hold within {ConditionTimeout.TotalSeconds} seconds.");
+            TimeProvider.Advance(step ?? ConditionClockStep);
+            await Task.Delay(TimeSpan.FromMilliseconds(20), TestContext.Current.CancellationToken);
         }
     }
 

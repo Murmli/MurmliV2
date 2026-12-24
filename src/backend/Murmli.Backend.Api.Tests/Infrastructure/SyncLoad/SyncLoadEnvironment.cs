@@ -415,17 +415,8 @@ public sealed class SyncLoadEnvironment : IAsyncLifetime
             ["Authentication__Schemes__Bearer__ValidAudiences__0"] = TestTokens.Audience,
             ["Authentication__Schemes__Bearer__SigningKeys__0__Issuer"] = TestTokens.Issuer,
             ["Authentication__Schemes__Bearer__SigningKeys__0__Value"] = TestTokens.SigningKeyBase64,
-            ["AuthService__BaseAddress"] = "http://auth.test",
-            ["AuthService__Key"] = ApiHost.AuthServiceKey,
-            ["Billing__Defaults"] = ApiHost.BillingDefaults,
-            ["Anthropic__ApiKeys"] = ApiHost.AiProviderApiKeys,
-            ["Anthropic__Model"] = ApiHost.AiProviderModel,
             ["ItemRefinement__Enabled"] = "false",
             ["RevenueCat__BaseAddress"] = "http://revenuecat.test/v2/",
-            ["RevenueCat__ApiKey"] = ApiHost.RevenueCatApiKey,
-            ["RevenueCat__ProjectId"] = RevenueCatHttpMessageHandler.ProjectId,
-            ["RevenueCat__WebhookAuthorization"] = ApiHost.WebhookAuthorization,
-            ["RevenueCat__WebhookSigningSecret"] = ApiHost.WebhookSigningSecret,
             ["RevenueCat__BackgroundEnabled"] = "false",
             ["Sync__Cleanup__Enabled"] = "false",
             ["Sync__RateLimits__DeviceRequestsPerMinute"] = "1000000",
@@ -436,9 +427,13 @@ public sealed class SyncLoadEnvironment : IAsyncLifetime
             ["Sharing__RateLimits__InvitationsPerHour"] = "1000000",
             ["Sharing__RateLimits__InvitationUsesPerMinute"] = "1000000",
             ["Sharing__RateLimits__OperationsPerMinute"] = "1000000",
-            ["Sharing__InvitationLinkBaseAddress"] = "https://invite.test",
             ["Logging__Console__LogLevel__Default"] = "Warning",
         };
+        foreach (var (key, value) in ApiHost.RequiredConfiguration)
+        {
+            environment[key.Replace(":", "__", StringComparison.Ordinal)] = value!;
+        }
+
         if (shutdownReconnectWindowSeconds is { } seconds)
         {
             environment["Sync__Live__ShutdownReconnectWindowSeconds"] = seconds.ToString(CultureInfo.InvariantCulture);

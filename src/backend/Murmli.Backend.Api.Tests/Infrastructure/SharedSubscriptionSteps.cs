@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Murmli.Backend.Data.Sync;
 using Murmli.Backend.Sync.Cleanup;
@@ -14,12 +15,12 @@ internal static class SharedSubscriptionSteps
         string connectionString,
         string changedDefaults = "{}",
         Dictionary<string, string?>? configuration = null,
-        Action<IServiceCollection>? configureServices = null
+        IInterceptor? interceptor = null
     ) =>
         ApiHost.StartAsync(
             connectionString,
             new Dictionary<string, string?>(configuration ?? []) { ["Billing:Defaults"] = BillingDefaultsJson.With(changedDefaults) },
-            configureServices: configureServices,
+            interceptor: interceptor,
             usesRealAccountAccess: true
         );
 
@@ -51,9 +52,29 @@ internal static class SharedSubscriptionSteps
         return device;
     }
 
-    public static async Task SubscribeAsync(ApiHost api, SyncTestDevice device, double endDay = 30, string productId = ProductId)
+    public static async Task<(SyncTestDevice Payer, SyncTestDevice[] Members)> SignInSharedAsync(ApiHost api, int memberCount)
     {
-        var subscription = RevenueCatSteps.CreateSubscription(GetSubscriptionId(device), 0, endDay);
+        var payer = await SignInPayerAsync(api);
+        var secret = (await payer.InviteToSubscriptionValidAsync()).GetSecret();
+        var members = new SyncTestDevice[memberCount];
+        for (var index = 0; index < memberCount; index++)
+        {
+            members[index] = await SyncTestDevice.SignInAsync(api);
+            await AddMemberAsync(payer, members[index], secret);
+        }
+
+        return (payer, members);
+    }
+
+    public static async Task SubscribeAsync(
+        ApiHost api,
+        SyncTestDevice device,
+        double endDay = 30,
+        string productId = ProductId,
+        double startDay = 0
+    )
+    {
+        var subscription = RevenueCatSteps.CreateSubscription(GetSubscriptionId(device), startDay, endDay);
         subscription["product_id"] = productId;
         api.RevenueCat.SetSubscriptions(device.AccountId, subscription);
         await RevenueCatSteps.RefreshAsync(api, device.AuthUserId);
@@ -114,5 +135,5 @@ internal static class SharedSubscriptionSteps
     public static Task<int> CountAsync<TEntity>(ApiHost api)
         where TEntity : class => api.QueryDatabaseAsync(context => context.Set<TEntity>().CountAsync(TestContext.Current.CancellationToken));
 
-    private static string GetSubscriptionId(SyncTestDevice device) => $"sub-{device.AccountId}";
+    public static string GetSubscriptionId(SyncTestDevice device) => $"sub-{device.AccountId}";
 }

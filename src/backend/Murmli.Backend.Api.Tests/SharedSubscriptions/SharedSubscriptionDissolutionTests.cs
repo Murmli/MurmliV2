@@ -1,9 +1,7 @@
 using System.Net;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using Murmli.Backend.Api.SharedSubscriptions;
 using Murmli.Backend.Api.Tests.Infrastructure;
-using Murmli.Backend.Data;
 using Murmli.Backend.Data.Billing;
 using Murmli.Backend.Data.Sync;
 using OpenTelemetry.Logs;
@@ -153,7 +151,7 @@ public class SharedSubscriptionDissolutionTests(PostgresFixture postgres) : ICla
         var payer = await SignInPayerAsync(api);
         var member = await SignInWithoutCreditsAsync(api);
         await AddMemberAsync(payer, member);
-        var cancelled = RevenueCatSteps.CreateSubscription($"sub-{payer.AccountId}", 0, 30);
+        var cancelled = RevenueCatSteps.CreateSubscription(GetSubscriptionId(payer), 0, 30);
         cancelled["auto_renewal_status"] = "will_not_renew";
         api.RevenueCat.SetSubscriptions(payer.AccountId, cancelled);
         await RevenueCatSteps.RefreshAsync(api, payer.AuthUserId);
@@ -216,7 +214,7 @@ public class SharedSubscriptionDissolutionTests(PostgresFixture postgres) : ICla
         Assert.Equal("member", (await member.ReadSharedSubscriptionAsync()).Role);
         Assert.Equal(("credits", false), await ReadStoredReasonAsync(api, member.AccountId));
 
-        api.RevenueCat.SetSubscriptions(payer.AccountId, RevenueCatSteps.CreateSubscription($"sub-{payer.AccountId}", 30, 60));
+        api.RevenueCat.SetSubscriptions(payer.AccountId, RevenueCatSteps.CreateSubscription(GetSubscriptionId(payer), 30, 60));
         await RevenueCatSteps.RunAsync(api);
         await HandleChangesAsync(api);
 
@@ -229,16 +227,15 @@ public class SharedSubscriptionDissolutionTests(PostgresFixture postgres) : ICla
     {
         await using var api = await StartWithAccountStatusAsync(connectionString);
         var payer = await SignInPayerAsync(api);
-        var secret = (await payer.InviteToSubscriptionValidAsync()).GetSecret();
         var failing = await SignInWithoutCreditsAsync(api);
         var other = await SignInWithoutCreditsAsync(api);
-        await AddMemberAsync(payer, failing, secret);
-        await AddMemberAsync(payer, other, secret);
+        await AddMemberAsync(payer, failing);
+        await AddMemberAsync(payer, other);
         await HandleChangesAsync(api);
         await Administration.FailWritesAsync("accounts.statuses", "UPDATE", $"NEW.id = '{failing.PersonalScopeId}'", "22000");
 
         await payer.LeaveSubscriptionAsync().SucceedAsync();
-        await WaitUntilAsync(api, async () => await CountOpenChangesAsync(api) == 1);
+        await api.WaitUntilAsync(async () => await CountOpenChangesAsync(api) == 1);
 
         Assert.Equal(("none", false), await ReadStoredReasonAsync(api, other.AccountId));
         Assert.Equal(("subscription", false), await ReadStoredReasonAsync(api, failing.AccountId));
@@ -261,10 +258,7 @@ public class SharedSubscriptionDissolutionTests(PostgresFixture postgres) : ICla
         await Administration.FailWritesAsync("billing.shared_subscriptions", "DELETE", "true", "22000");
 
         await EndSubscriptionAsync(api, payer);
-        await WaitUntilAsync(
-            api,
-            () => Task.FromResult(logRecords.ToArray().Any(logRecord => logRecord.EventId.Name == "AccountStatusInterrupted"))
-        );
+        await api.WaitUntilAsync(() => Task.FromResult(logRecords.ToArray().Any(logRecord => logRecord.EventId.Name == "AccountStatusInterrupted")));
 
         Assert.Equal("member", (await member.ReadSharedSubscriptionAsync()).Role);
         await Administration.StopFailingWritesAsync();
@@ -304,6 +298,7 @@ public class SharedSubscriptionDissolutionTests(PostgresFixture postgres) : ICla
         await AssertNoTraceAsync(api, deleted.AccountId);
         await deleted.LeaveSubscriptionAsync().FailAsync(HttpStatusCode.Gone, TestProblemTypes.AccountGone);
         await deleted.RequestJoinAsync(secret).FailAsync(HttpStatusCode.Gone, TestProblemTypes.AccountGone);
+        await deleted.WithdrawJoinAsync(join.JoinId).FailAsync(HttpStatusCode.Gone, TestProblemTypes.AccountGone);
         await deleted.OfferListAsync(listId).FailAsync(HttpStatusCode.Gone, TestProblemTypes.AccountGone);
         await deleted.AcceptOfferAsync(listId).FailAsync(HttpStatusCode.Gone, TestProblemTypes.AccountGone);
         await deleted.DeclineOfferAsync(listId).FailAsync(HttpStatusCode.Gone, TestProblemTypes.AccountGone);
@@ -316,6 +311,7 @@ public class SharedSubscriptionDissolutionTests(PostgresFixture postgres) : ICla
         api.RevenueCat.Failure = null;
         Assert.Equal(HttpStatusCode.NoContent, await api.DeleteMeAsync(deleted.AuthUserId));
         await AssertNoTraceAsync(api, deleted.AccountId);
+        Assert.Equal(role == "payer" ? 0 : 1, await CountAsync<SharedSubscriptionInvitation>(api));
     }
 
     [Fact]
@@ -358,7 +354,7 @@ public class SharedSubscriptionDissolutionTests(PostgresFixture postgres) : ICla
         await using var api = await StartAsync(
             connectionString,
             configuration: new() { ["Database:MaxRetryDelay"] = "00:00:00.010" },
-            configureServices: services => services.ConfigureDbContext<MurmliDbContext>(options => options.AddInterceptors(commits))
+            interceptor: commits
         );
         var payer = await SignInPayerAsync(api);
         var member = await SyncTestDevice.SignInAsync(api);

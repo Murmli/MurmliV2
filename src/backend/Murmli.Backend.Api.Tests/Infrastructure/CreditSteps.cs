@@ -10,7 +10,7 @@ internal static class CreditSteps
 {
     public const string StartingCreditsExpiryOperationId = "starting-credits-expiry";
 
-    private static readonly DateTimeOffset PeriodStart = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset PeriodStart = ApiHost.ClockStart;
 
     private static readonly DateTimeOffset FarEnd = new(9000, 1, 1, 0, 0, 0, TimeSpan.Zero);
 

@@ -11,7 +11,7 @@ using static Murmli.Backend.Api.Tests.Infrastructure.RevenueCatSteps;
 namespace Murmli.Backend.Api.Tests.Subscriptions;
 
 [Collection<TelemetryCollection>]
-public class SubscriptionTelemetryTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>
+public class SubscriptionTelemetryTests(PostgresFixture postgres)
 {
     private const string AuthUserId = "AuthUser0000000000000000000001";
 

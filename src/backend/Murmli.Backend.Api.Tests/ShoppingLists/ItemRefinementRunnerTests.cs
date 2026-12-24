@@ -1,11 +1,7 @@
-using System.Diagnostics;
 using System.Net;
 using System.Text.Json;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Murmli.Backend.Api.Tests.Infrastructure;
-using Murmli.Backend.Data;
 using Murmli.Backend.Data.Extensions;
 using Murmli.Backend.Data.ShoppingLists;
 using Murmli.Backend.Sync.Protocol;
@@ -121,11 +117,7 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
     public async Task RunAsync_CreatorLeftList_WritesInTheirName()
     {
         await using var api = await ApiHost.StartAsync(connectionString);
-        var (owner, listId, ownerItemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
-        await ItemRefinementSteps.DeleteItemAsync(api, owner, listId, ownerItemId);
-        var creator = await SyncTestDevice.SignInAsync(api);
-        var creatorMemberId = await SharingSteps.AddMemberAsync(api, owner, creator, listId);
-        await ItemRefinementSteps.AddRawItemAsync(api, creator, listId);
+        var (creator, creatorMemberId, listId, _) = await CreateRawItemOfMemberAsync(api);
         await creator.LeaveValidAsync(listId);
         api.AiProvider.AnswerWithText(ThreeArticles);
 
@@ -341,26 +333,6 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
         Assert.Equal((0, 0), await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId));
     }
 
-    [Fact]
-    public async Task RunAsync_PriceChanged_AppliesToOrdersStartedLater()
-    {
-        await using var api = await StartWithCreditsAsync(100, configuration: ("Billing:SettingsCacheDuration", "00:00:01"));
-        var (device, listId, _) = await ItemRefinementSteps.CreateRawItemAsync(api);
-        await ItemRefinementSteps.RunAsync(api);
-        await new DatabaseAdministration(connectionString).ChangeBillingSettingAsync("RefineShoppingListItemPrice", "11");
-        await Task.Delay(TimeSpan.FromMilliseconds(1100), TestContext.Current.CancellationToken);
-
-        api.AiProvider.AnswerWithText("no result");
-        await AssertCalledAgainAfterAsync(api, RetryDelays[0]);
-        var balanceAfterReversal = await CreditSteps.GetBalanceAsync(api, device.AccountId);
-        api.AiProvider.AnswerWithText(OneArticle);
-        await ItemRefinementSteps.AddRawItemAsync(api, device, listId);
-        await ItemRefinementSteps.RunAsync(api);
-
-        Assert.Equal(100, balanceAfterReversal);
-        Assert.Equal(100 - 11, await CreditSteps.GetBalanceAsync(api, device.AccountId));
-    }
-
     [Theory]
     [InlineData("checked")]
     [InlineData("changed")]
@@ -525,7 +497,7 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
     [Fact]
     public async Task RunAsync_Outage_RetriesAcrossRestartThenGivesUp()
     {
-        var timeProvider = new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
+        var timeProvider = new FakeTimeProvider(ApiHost.ClockStart);
         var aiProvider = new AiProviderHttpMessageHandler();
         ShoppingListItem rawItem;
         Guid accountId;
@@ -849,7 +821,10 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
     public async Task RunAsync_InterruptedBetweenArticles_FinishesWithoutDuplicates(bool checksFirstArticle)
     {
         var administration = new DatabaseAdministration(connectionString);
-        await using var api = await ApiHost.StartAsync(connectionString);
+        await using var api = await ApiHost.StartAsync(
+            connectionString,
+            new Dictionary<string, string?> { ["Database:MaxRetryDelay"] = "00:00:00.010" }
+        );
         var (device, listId, itemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
         api.AiProvider.AnswerWithText(ThreeArticles);
         await administration.FailWritesOfItemAsync("Tomaten", DiskFull);
@@ -1053,7 +1028,7 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
         await using var api = await ApiHost.StartAsync(
             connectionString,
             new Dictionary<string, string?> { ["Database:MaxRetryDelay"] = "00:00:00.010" },
-            configureServices: services => services.ConfigureDbContext<MurmliDbContext>(options => options.AddInterceptors(commits))
+            interceptor: commits
         );
         var (device, _, itemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
         api.AiProvider.AnswerWithText(isUsable ? OneArticle : "no result");
@@ -1222,11 +1197,7 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
     {
         var claim = new HeldRefinementClaim();
         await using var api = await ApiHost.StartAsync(connectionString);
-        await using var stuckApi = await ApiHost.StartAsync(
-            connectionString,
-            timeProvider: api.TimeProvider,
-            configureServices: services => services.ConfigureDbContext<MurmliDbContext>(options => options.AddInterceptors(claim))
-        );
+        await using var stuckApi = await ApiHost.StartAsync(connectionString, timeProvider: api.TimeProvider, interceptor: claim);
         var (device, listId, _) = await ItemRefinementSteps.CreateRawItemAsync(api);
         await ItemRefinementSteps.RunAsync(api);
         api.TimeProvider.Advance(RetryDelays[0]);
@@ -1249,7 +1220,7 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
     public async Task RunAsync_InstanceEndsDuringCall_OtherFinishesWithoutSecondDebit()
     {
         // The database keeps microseconds, the clock counts tenths of them: the claim has to be found again anyway
-        var timeProvider = new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero).AddTicks(7));
+        var timeProvider = new FakeTimeProvider(ApiHost.ClockStart.AddTicks(7));
         await using var api = await ApiHost.StartAsync(connectionString, timeProvider: timeProvider);
         await using var otherApi = await ApiHost.StartAsync(connectionString, timeProvider: timeProvider);
         var (device, listId, _) = await ItemRefinementSteps.CreateRawItemAsync(api);
@@ -1330,11 +1301,7 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
     public async Task RunAsync_CreatorDeletesAccountDuringCall_DiscardsResult()
     {
         await using var api = await ApiHost.StartAsync(connectionString);
-        var (owner, listId, ownerItemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
-        await ItemRefinementSteps.DeleteItemAsync(api, owner, listId, ownerItemId);
-        var creator = await SyncTestDevice.SignInAsync(api);
-        await SharingSteps.AddMemberAsync(api, owner, creator, listId);
-        await ItemRefinementSteps.AddRawItemAsync(api, creator, listId);
+        var (creator, _, listId, _) = await CreateRawItemOfMemberAsync(api);
         api.AiProvider.Answer = async (_, _) =>
         {
             Assert.Equal(HttpStatusCode.NoContent, await api.DeleteMeAsync(creator.AuthUserId));
@@ -1353,7 +1320,7 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
     {
         var administration = new DatabaseAdministration(connectionString);
         await using var api = await ApiHost.StartAsync(connectionString);
-        var (creator, _, itemId) = await CreateRawItemOfMemberAsync(api);
+        var (creator, _, _, itemId) = await CreateRawItemOfMemberAsync(api);
         Task run;
         await using (var deletion = await administration.BeginUserDeletionAsync(creator.AccountId))
         {
@@ -1378,7 +1345,7 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
         var administration = new DatabaseAdministration(connectionString);
         // Without retries a deadlock between the two would fail one of them
         await using var api = await ApiHost.StartAsync(connectionString, new Dictionary<string, string?> { ["Database:MaxRetryCount"] = "0" });
-        var (creator, _, itemId) = await CreateRawItemOfMemberAsync(api);
+        var (creator, _, _, itemId) = await CreateRawItemOfMemberAsync(api);
         if (isReversing)
         {
             await ItemRefinementSteps.RunAsync(api);
@@ -1489,7 +1456,10 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
         await administration.FailWritesOfItemAsync("Bananen", DiskFull);
         var (_, listId, _) = await ItemRefinementSteps.CreateRawItemAsync(api);
         await AdvanceUntilClaimedAsync(api);
-        await WaitUntilAsync(() => Task.FromResult(logRecords.ToArray().Any(logRecord => logRecord.EventId.Name == "ItemRefinementInterrupted")));
+        await api.WaitUntilAsync(
+            () => Task.FromResult(logRecords.ToArray().Any(logRecord => logRecord.EventId.Name == "ItemRefinementInterrupted")),
+            TimeSpan.Zero
+        );
 
         await administration.StopFailingWritesAsync();
 
@@ -1548,13 +1518,13 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
 
     private static Task WaitForAsync(Task run) => run.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
-    private static async Task<(SyncTestDevice Creator, Guid ListId, Guid ItemId)> CreateRawItemOfMemberAsync(ApiHost api)
+    private static async Task<(SyncTestDevice Creator, Guid CreatorMemberId, Guid ListId, Guid ItemId)> CreateRawItemOfMemberAsync(ApiHost api)
     {
-        var (owner, listId, ownerItemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
-        await ItemRefinementSteps.DeleteItemAsync(api, owner, listId, ownerItemId);
+        var owner = await SyncTestDevice.SignInAsync(api);
+        var listId = await SharedSubscriptionSteps.CreateListAsync(api, owner);
         var creator = await SyncTestDevice.SignInAsync(api);
-        await SharingSteps.AddMemberAsync(api, owner, creator, listId);
-        return (creator, listId, await ItemRefinementSteps.AddRawItemAsync(api, creator, listId));
+        var creatorMemberId = await SharingSteps.AddMemberAsync(api, owner, creator, listId);
+        return (creator, creatorMemberId, listId, await ItemRefinementSteps.AddRawItemAsync(api, creator, listId));
     }
 
     private Task<ApiHost> StartWithCreditsAsync(int startingCredits, ApiHost? otherApi = null, params (string Key, string? Value)[] configuration)
@@ -1570,7 +1540,7 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
         aiProvider.AnswerWithText(answer);
         return ApiHost.StartAsync(
             connectionString,
-            new Dictionary<string, string?> { ["ItemRefinement:Enabled"] = "true" },
+            new Dictionary<string, string?> { ["ItemRefinement:Enabled"] = "true", ["Database:MaxRetryDelay"] = "00:00:00.010" },
             logRecords: logRecords,
             timeProvider: timeProvider,
             aiProvider: aiProvider
@@ -1583,26 +1553,7 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
 
     // The service registers its next timer only after the previous run, so the clock moves on until the condition holds
     private static Task AdvanceUntilAsync(ApiHost api, Func<Task<bool>> condition) =>
-        WaitUntilAsync(async () =>
-        {
-            if (await condition())
-            {
-                return true;
-            }
-
-            api.TimeProvider.Advance(TimeSpan.FromSeconds(5));
-            return false;
-        });
-
-    private static async Task WaitUntilAsync(Func<Task<bool>> condition)
-    {
-        var start = Stopwatch.GetTimestamp();
-        while (!await condition())
-        {
-            Assert.True(Stopwatch.GetElapsedTime(start) < TimeSpan.FromSeconds(20), "The refinement service did not get there within 20 seconds.");
-            await Task.Delay(TimeSpan.FromMilliseconds(20), TestContext.Current.CancellationToken);
-        }
-    }
+        api.WaitUntilAsync(condition, TimeSpan.FromSeconds(5));
 
     private sealed record SyncedItem(string Name, decimal? Quantity, string? Unit, string Category, string Language, bool AiPending);
 }

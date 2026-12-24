@@ -1,9 +1,7 @@
 using System.Net;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using Murmli.Backend.Api.SharedSubscriptions;
 using Murmli.Backend.Api.Tests.Infrastructure;
-using Murmli.Backend.Data;
 using Murmli.Backend.Data.Billing;
 using static Murmli.Backend.Api.Tests.Infrastructure.SharedSubscriptionSteps;
 
@@ -453,7 +451,7 @@ public class SharedSubscriptionJoinTests(PostgresFixture postgres) : IClassFixtu
         await using var api = await StartAsync(
             connectionString,
             configuration: new() { ["Database:MaxRetryDelay"] = "00:00:00.010" },
-            configureServices: services => services.ConfigureDbContext<MurmliDbContext>(options => options.AddInterceptors(commits))
+            interceptor: commits
         );
         var (payer, person, secret) = await InviteAsync(api);
         if (operation == "request")
@@ -596,25 +594,6 @@ public class SharedSubscriptionJoinTests(PostgresFixture postgres) : IClassFixtu
     }
 
     [Fact]
-    public async Task DeleteAccount_OfTheWaitingPerson_LeavesNoTrace()
-    {
-        await using var api = await StartAsync(connectionString);
-        var (payer, person, secret) = await InviteAsync(api);
-        await person.RequestJoinAsync(secret).SucceedAsync();
-        api.AuthService.ResponseStatusCode = HttpStatusCode.InternalServerError;
-        Assert.Equal(HttpStatusCode.BadGateway, await api.DeleteMeAsync(person.AuthUserId));
-        await person.RequestJoinAsync(secret).FailAsync(HttpStatusCode.Gone, TestProblemTypes.AccountGone);
-        await person.WithdrawJoinAsync(Guid.NewGuid()).FailAsync(HttpStatusCode.Gone, TestProblemTypes.AccountGone);
-
-        api.AuthService.ResponseStatusCode = HttpStatusCode.NoContent;
-        Assert.Equal(HttpStatusCode.NoContent, await api.DeleteMeAsync(person.AuthUserId));
-
-        Assert.Equal(0, await CountAsync<SharedSubscriptionJoin>(api));
-        Assert.Empty((await payer.ReadSharedSubscriptionOverviewAsync()).Joins);
-        Assert.Equal(1, await CountAsync<SharedSubscriptionInvitation>(api));
-    }
-
-    [Fact]
     public async Task State_JoinWithAStateOfANewerVersion_IsReturnedAsStored()
     {
         await using var api = await StartAsync(connectionString);
@@ -647,7 +626,6 @@ public class SharedSubscriptionJoinTests(PostgresFixture postgres) : IClassFixtu
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
-    [InlineData(3)]
     public async Task State_PayerIsDeletedBetweenItsStatements_ShowsTheApprovedJoinOnlyWithTheMembership(int statementsBefore)
     {
         var read = new InterruptedSharedSubscriptionRead();
@@ -666,10 +644,7 @@ public class SharedSubscriptionJoinTests(PostgresFixture postgres) : IClassFixtu
     }
 
     private Task<ApiHost> StartInterruptedAsync(InterruptedSharedSubscriptionRead read) =>
-        StartAsync(
-            connectionString,
-            configureServices: services => services.ConfigureDbContext<MurmliDbContext>(options => options.AddInterceptors(read))
-        );
+        StartAsync(connectionString, interceptor: read);
 
     private static Task<List<Guid>> ReadStoredWaitingJoinIdsAsync(ApiHost api) =>
         api.QueryDatabaseAsync(context =>

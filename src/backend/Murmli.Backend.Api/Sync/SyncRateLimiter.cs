@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Threading.RateLimiting;
 using Microsoft.Extensions.Options;
 using Murmli.Backend.Api.Diagnostics;
+using Murmli.Backend.Api.Extensions;
 using Murmli.Backend.Sync.Configuration;
 
 namespace Murmli.Backend.Api.Sync;
@@ -22,9 +23,9 @@ internal sealed class SyncRateLimiter : IDisposable
     public SyncRateLimiter(IOptions<SyncOptions> options)
     {
         var rateLimits = options.Value.RateLimits;
-        deviceRequests = CreateFixedWindowLimiter<string>(rateLimits.DeviceRequestsPerMinute);
-        accountRequests = CreateFixedWindowLimiter<Guid>(rateLimits.AccountRequestsPerMinute);
-        deviceLiveConnects = CreateFixedWindowLimiter<string>(rateLimits.LiveConnectsPerDevicePerMinute);
+        deviceRequests = PartitionedRateLimiterExtensions.CreateFixedWindowLimiter<string>(rateLimits.DeviceRequestsPerMinute, Minute);
+        accountRequests = PartitionedRateLimiterExtensions.CreateFixedWindowLimiter<Guid>(rateLimits.AccountRequestsPerMinute, Minute);
+        deviceLiveConnects = PartitionedRateLimiterExtensions.CreateFixedWindowLimiter<string>(rateLimits.LiveConnectsPerDevicePerMinute, Minute);
         var commandBucket = new TokenBucketRateLimiterOptions
         {
             TokenLimit = rateLimits.AccountCommandsPerHour,
@@ -39,18 +40,18 @@ internal sealed class SyncRateLimiter : IDisposable
     public bool TryAcquireRequest(Guid accountId, Guid deviceId, out TimeSpan retryAfter, [NotNullWhen(false)] out string? rejection)
     {
         rejection =
-            !TryAcquire(accountRequests, accountId, permitCount: 0, out retryAfter) ? SyncRequestRejection.RateLimitedAccount
-            : !TryAcquire(deviceRequests, $"{accountId:N}{deviceId:N}", permitCount: 1, out retryAfter) ? SyncRequestRejection.RateLimitedDevice
-            : !TryAcquire(accountRequests, accountId, permitCount: 1, out retryAfter) ? SyncRequestRejection.RateLimitedAccount
+            !accountRequests.TryAcquire(accountId, out retryAfter, permitCount: 0) ? SyncRequestRejection.RateLimitedAccount
+            : !deviceRequests.TryAcquire($"{accountId:N}{deviceId:N}", out retryAfter) ? SyncRequestRejection.RateLimitedDevice
+            : !accountRequests.TryAcquire(accountId, out retryAfter) ? SyncRequestRejection.RateLimitedAccount
             : null;
         return rejection is null;
     }
 
     public bool TryAcquireCommands(Guid accountId, int commandCount, out TimeSpan retryAfter) =>
-        TryAcquire(accountCommands, accountId, commandCount, out retryAfter);
+        accountCommands.TryAcquire(accountId, out retryAfter, commandCount);
 
     public bool TryAcquireLiveConnection(Guid accountId, Guid deviceId, out TimeSpan retryAfter) =>
-        TryAcquire(deviceLiveConnects, $"{accountId:N}{deviceId:N}", permitCount: 1, out retryAfter);
+        deviceLiveConnects.TryAcquire($"{accountId:N}{deviceId:N}", out retryAfter);
 
     public void Dispose()
     {
@@ -58,24 +59,5 @@ internal sealed class SyncRateLimiter : IDisposable
         accountRequests.Dispose();
         accountCommands.Dispose();
         deviceLiveConnects.Dispose();
-    }
-
-    private static PartitionedRateLimiter<TKey> CreateFixedWindowLimiter<TKey>(int permitsPerMinute)
-        where TKey : notnull
-    {
-        var window = new FixedWindowRateLimiterOptions { PermitLimit = permitsPerMinute, Window = Minute };
-        return PartitionedRateLimiter.Create<TKey, TKey>(key => RateLimitPartition.GetFixedWindowLimiter(key, _ => window));
-    }
-
-    private static bool TryAcquire<TResource>(
-        PartitionedRateLimiter<TResource> limiter,
-        TResource resource,
-        int permitCount,
-        out TimeSpan retryAfter
-    )
-    {
-        using var lease = limiter.AttemptAcquire(resource, permitCount);
-        retryAfter = lease.TryGetMetadata(MetadataName.RetryAfter, out var leaseRetryAfter) ? leaseRetryAfter : TimeSpan.Zero;
-        return lease.IsAcquired;
     }
 }

@@ -67,7 +67,7 @@ public class RevenueCatCustomerRemovalTests(PostgresFixture postgres) : IClassFi
     public async Task DeleteMe_Subscribed_HasLeftTheNoteWhenItAsksRevenueCat()
     {
         await using var api = await ApiHost.StartAsync(connectionString);
-        var accountId = await SubscribeAsync(api);
+        var accountId = await SubscribeAsync(api, AuthUserId);
         List<RevenueCatDeletion> deletionsDuringTheRequest = [];
         api.RevenueCat.BeforeAnswer = async _ => deletionsDuringTheRequest = await ReadDeletionsAsync(api);
 
@@ -94,7 +94,7 @@ public class RevenueCatCustomerRemovalTests(PostgresFixture postgres) : IClassFi
             new Dictionary<string, string?> { ["RevenueCat:RequestTimeout"] = failure == "tooSlow" ? "00:00:02" : "00:00:20" },
             logRecords: logRecords
         );
-        var accountId = await SubscribeAsync(api);
+        var accountId = await SubscribeAsync(api, AuthUserId);
         if (failure == "tooSlow")
         {
             api.RevenueCat.BeforeAnswer = _ => Task.Delay(Timeout.InfiniteTimeSpan, TestContext.Current.CancellationToken);
@@ -150,7 +150,7 @@ public class RevenueCatCustomerRemovalTests(PostgresFixture postgres) : IClassFi
     public async Task GetMe_RevenueCatFailedDuringTheDeletion_CompletesItOnceRevenueCatAnswers()
     {
         await using var api = await ApiHost.StartAsync(connectionString);
-        var accountId = await SubscribeAsync(api);
+        var accountId = await SubscribeAsync(api, AuthUserId);
         api.RevenueCat.Failure = _ => new HttpResponseMessage(HttpStatusCode.Locked);
         await api.DeleteMeAsync(AuthUserId);
 
@@ -308,7 +308,7 @@ public class RevenueCatCustomerRemovalTests(PostgresFixture postgres) : IClassFi
     public async Task RunAsync_EventNamesAccountBeingDeleted_ChangesNothingInTheBackendAndLetsTheDeletionComplete()
     {
         await using var api = await ApiHost.StartAsync(connectionString);
-        var accountId = await SubscribeAsync(api);
+        var accountId = await SubscribeAsync(api, AuthUserId);
         api.RevenueCat.Failure = _ => new HttpResponseMessage(HttpStatusCode.Locked);
         await api.DeleteMeAsync(AuthUserId);
         api.RevenueCat.Failure = null;
@@ -345,16 +345,8 @@ public class RevenueCatCustomerRemovalTests(PostgresFixture postgres) : IClassFi
 
     private static async Task<Guid> DeleteSubscribedAccountAsync(ApiHost api)
     {
-        var accountId = await SubscribeAsync(api);
+        var accountId = await SubscribeAsync(api, AuthUserId);
         Assert.Equal(HttpStatusCode.NoContent, await api.DeleteMeAsync(AuthUserId));
-        return accountId;
-    }
-
-    private static async Task<Guid> SubscribeAsync(ApiHost api)
-    {
-        var accountId = await api.GetMeAsync(AuthUserId);
-        api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
-        await RefreshAsync(api, AuthUserId);
         return accountId;
     }
 

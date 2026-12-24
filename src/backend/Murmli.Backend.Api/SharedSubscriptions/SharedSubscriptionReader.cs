@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Murmli.Backend.Api.Extensions;
 using Murmli.Backend.Api.Sharing;
 using Murmli.Backend.Billing.Access;
 using Murmli.Backend.Billing.Credits;
@@ -29,7 +30,7 @@ internal sealed class SharedSubscriptionReader(
 
     // Also true before the first invitation, which opens the shared subscription
     public async Task<bool> IsPayerAsync(Guid accountId, CancellationToken cancellationToken = default) =>
-        await IsPayerAsync(accountId, await FindOfAccountAsync(accountId, cancellationToken), cancellationToken);
+        await IsPayerAsync(accountId, (await FindOfAccountAsync(accountId, cancellationToken))?.PayerAccountId, cancellationToken);
 
     public async Task<string?> ReadJoinRejectionAsync(Guid accountId, Guid sharedSubscriptionId, CancellationToken cancellationToken = default)
     {
@@ -78,21 +79,35 @@ internal sealed class SharedSubscriptionReader(
                     .SingleOrDefault(),
             })
             .ToListAsync(cancellationToken);
-        var shared = await FindOfAccountAsync(accountId, cancellationToken);
-        // Also null when the shared subscription has gone since the lookup
-        var payerName = shared is null ? null : await ReadPayerNameAsync(shared.Id, cancellationToken);
+        var shared = await context
+            .Set<SharedSubscriptionMember>()
+            .Where(member => member.AccountId == accountId)
+            .Join(context.Set<SharedSubscription>(), member => member.SharedSubscriptionId, joined => joined.Id, (_, joined) => joined)
+            .Join(
+                context.Users,
+                joined => joined.PayerAccountId,
+                user => user.Id,
+                (joined, user) =>
+                    new
+                    {
+                        joined.Id,
+                        joined.PayerAccountId,
+                        PayerName = user.DisplayName ?? "",
+                    }
+            )
+            .SingleOrDefaultAsync(cancellationToken);
         return new SharedSubscriptionStateResponse(
-            shared is null || payerName is null ? SharedSubscriptionStanding.None
+            shared is null ? SharedSubscriptionStanding.None
                 : shared.PayerAccountId == accountId ? SharedSubscriptionStanding.Payer
                 : SharedSubscriptionStanding.Member,
-            payerName,
-            await IsPayerAsync(accountId, shared, cancellationToken),
+            shared?.PayerName,
+            await IsPayerAsync(accountId, shared?.PayerAccountId, cancellationToken),
             [
                 .. joins
                     // An approved join says something only while its membership lasts
                     .Where(join =>
                         join.State != SharedSubscriptionJoinState.Approved.Key
-                        || (payerName is not null && join.SharedSubscriptionId == shared?.Id)
+                        || (shared is not null && join.SharedSubscriptionId == shared.Id)
                     )
                     .Select(join => new SharedSubscriptionOwnJoinResponse(
                         join.Id,
@@ -101,7 +116,7 @@ internal sealed class SharedSubscriptionReader(
                     )),
             ],
             // Read after the role and only for its shared subscription, so no offer appears next to another one or none
-            shared is null || payerName is null ? [] : await ReadOffersAsync(accountId, shared.Id, now, cancellationToken),
+            shared is null ? [] : await ReadOffersAsync(accountId, shared.Id, now, cancellationToken),
             now.ToUnixTimeMilliseconds()
         );
     }
@@ -110,7 +125,7 @@ internal sealed class SharedSubscriptionReader(
     public async Task<SharedSubscriptionOverviewResponse?> ReadOverviewAsync(Guid accountId, CancellationToken cancellationToken = default)
     {
         var shared = await FindOfAccountAsync(accountId, cancellationToken);
-        if (!await IsPayerAsync(accountId, shared, cancellationToken))
+        if (!await IsPayerAsync(accountId, shared?.PayerAccountId, cancellationToken))
         {
             return null;
         }
@@ -126,13 +141,8 @@ internal sealed class SharedSubscriptionReader(
             .ToListAsync(cancellationToken);
         var joins = await context
             .Set<SharedSubscriptionJoin>()
-            .Where(join =>
-                join.SharedSubscriptionId == sharedSubscriptionId
-                // Before the first invitation the comparison would find the joins whose shared subscription is gone
-                && join.SharedSubscriptionId != null
-                && join.State == SharedSubscriptionJoinState.Waiting
-                && join.EndsAt > now
-            )
+            .Where(join => join.SharedSubscriptionId == sharedSubscriptionId)
+            .WhereOpen(now)
             .Join(context.Users, join => join.AccountId, user => user.Id, (join, user) => new { join.Id, join.EndsAt, user.DisplayName })
             .OrderBy(join => join.EndsAt)
             .ThenBy(join => join.Id)
@@ -175,13 +185,6 @@ internal sealed class SharedSubscriptionReader(
             .Select(member => new SharedSubscriptionPerson(member.Id, member.AccountId, member.Name))
             .ToListAsync(cancellationToken);
 
-    public Task<string?> ReadPayerNameAsync(Guid sharedSubscriptionId, CancellationToken cancellationToken = default) =>
-        context
-            .Set<SharedSubscription>()
-            .Where(shared => shared.Id == sharedSubscriptionId)
-            .Join(context.Users, shared => shared.PayerAccountId, user => user.Id, (_, user) => user.DisplayName ?? "")
-            .SingleOrDefaultAsync(cancellationToken);
-
     private static int GetPercent(List<CreditUsage> usages, Func<CreditUsage, bool> isCounted)
     {
         var total = usages.Sum(usage => usage.Amount);
@@ -190,8 +193,8 @@ internal sealed class SharedSubscriptionReader(
             : (int)Math.Round(100m * usages.Where(isCounted).Sum(usage => usage.Amount) / total, MidpointRounding.AwayFromZero);
     }
 
-    private async Task<bool> IsPayerAsync(Guid accountId, SharedSubscription? shared, CancellationToken cancellationToken) =>
-        (shared is null || shared.PayerAccountId == accountId) && await accessReader.HasShareableSubscriptionAsync(accountId, cancellationToken);
+    private async Task<bool> IsPayerAsync(Guid accountId, Guid? payerAccountId, CancellationToken cancellationToken) =>
+        (payerAccountId is null || payerAccountId == accountId) && await accessReader.HasShareableSubscriptionAsync(accountId, cancellationToken);
 
     private async Task<IReadOnlyList<ScopeOfferResponse>> ReadOffersAsync(
         Guid accountId,

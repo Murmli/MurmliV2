@@ -1,8 +1,5 @@
 using System.Net;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
 using Murmli.Backend.Api.Tests.Infrastructure;
-using Murmli.Backend.Data;
 using static Murmli.Backend.Api.Tests.Infrastructure.SharedSubscriptionSteps;
 
 namespace Murmli.Backend.Api.Tests.SharedSubscriptions;
@@ -39,11 +36,10 @@ public class SharedSubscriptionMemberTests(PostgresFixture postgres) : IClassFix
     {
         await using var api = await StartAsync(connectionString);
         var payer = await SignInPayerAsync(api);
-        var secret = (await payer.InviteToSubscriptionValidAsync()).GetSecret();
         var member = await SyncTestDevice.SignInAsync(api);
-        var memberId = await AddMemberAsync(payer, member, secret);
+        var memberId = await AddMemberAsync(payer, member);
         var memberWithOwnSubscription = await SignInPayerAsync(api);
-        await AddMemberAsync(payer, memberWithOwnSubscription, secret);
+        await AddMemberAsync(payer, memberWithOwnSubscription);
         var otherPayer = await SignInPayerAsync(api);
         await otherPayer.InviteToSubscriptionValidAsync();
 
@@ -64,10 +60,9 @@ public class SharedSubscriptionMemberTests(PostgresFixture postgres) : IClassFix
     {
         await using var api = await StartAsync(connectionString);
         var payer = await SignInPayerAsync(api);
-        var secret = (await payer.InviteToSubscriptionValidAsync()).GetSecret();
         var (member, other) = (await SyncTestDevice.SignInAsync(api), await SyncTestDevice.SignInAsync(api));
-        var memberId = await AddMemberAsync(payer, member, secret);
-        var otherId = await AddMemberAsync(payer, other, secret);
+        var memberId = await AddMemberAsync(payer, member);
+        var otherId = await AddMemberAsync(payer, other);
         var listIds = new[] { await CreateListAsync(api, payer), await CreateListAsync(api, payer) };
         foreach (var listId in listIds)
         {
@@ -116,11 +111,10 @@ public class SharedSubscriptionMemberTests(PostgresFixture postgres) : IClassFix
     {
         await using var api = await StartAsync(connectionString);
         var payer = await SignInPayerAsync(api);
-        var secret = (await payer.InviteToSubscriptionValidAsync()).GetSecret();
         var member = await SyncTestDevice.SignInAsync(api);
-        var memberId = await AddMemberAsync(payer, member, secret);
+        var memberId = await AddMemberAsync(payer, member);
         var memberWithOwnSubscription = await SignInPayerAsync(api);
-        await AddMemberAsync(payer, memberWithOwnSubscription, secret);
+        await AddMemberAsync(payer, memberWithOwnSubscription);
         var otherPayer = await SignInPayerAsync(api);
         await otherPayer.InviteToSubscriptionValidAsync();
 
@@ -146,7 +140,10 @@ public class SharedSubscriptionMemberTests(PostgresFixture postgres) : IClassFix
     [Fact]
     public async Task RemoveMember_InterruptedBetweenTheLists_IsFinishedByTheRepetition()
     {
-        await using var api = await StartAsync(connectionString);
+        await using var api = await StartAsync(
+            connectionString,
+            configuration: new() { ["Sync:LockTimeout"] = "00:00:01", ["Database:MaxRetryDelay"] = "00:00:00.010" }
+        );
         var payer = await SignInPayerAsync(api);
         var member = await SyncTestDevice.SignInAsync(api);
         var memberId = await AddMemberAsync(payer, member);
@@ -221,12 +218,11 @@ public class SharedSubscriptionMemberTests(PostgresFixture postgres) : IClassFix
     {
         await using var api = await StartAsync(connectionString);
         var payer = await SignInPayerAsync(api);
-        var secret = (await payer.InviteToSubscriptionValidAsync()).GetSecret();
         var member = await SyncTestDevice.SignInAsync(api);
-        var memberId = await AddMemberAsync(payer, member, secret);
+        var memberId = await AddMemberAsync(payer, member);
         var operationId = Guid.NewGuid();
         await EndMembershipAsync(operation, payer, member, memberId, operationId).SucceedAsync();
-        var newMemberId = await AddMemberAsync(payer, member, secret);
+        var newMemberId = await AddMemberAsync(payer, member);
 
         await EndMembershipAsync(operation, payer, member, memberId, operationId).SucceedAsync();
 
@@ -239,14 +235,13 @@ public class SharedSubscriptionMemberTests(PostgresFixture postgres) : IClassFix
     {
         await using var api = await StartAsync(connectionString);
         var payer = await SignInPayerAsync(api);
-        var secret = (await payer.InviteToSubscriptionValidAsync()).GetSecret();
         var member = await SyncTestDevice.SignInAsync(api);
-        var memberId = await AddMemberAsync(payer, member, secret);
+        var memberId = await AddMemberAsync(payer, member);
         var listId = await CreateListAsync(api, payer);
         await SharingSteps.AddMemberAsync(api, payer, member, listId);
         var operationId = Guid.NewGuid();
         await payer.RemoveSubscriptionMemberAsync(memberId, operationId, removesFromLists: true).SucceedAsync();
-        await AddMemberAsync(payer, member, secret);
+        await AddMemberAsync(payer, member);
         await SharingSteps.AddMemberAsync(api, payer, member, listId);
 
         await payer.RemoveSubscriptionMemberAsync(memberId, operationId, removesFromLists: true).SucceedAsync();
@@ -260,12 +255,11 @@ public class SharedSubscriptionMemberTests(PostgresFixture postgres) : IClassFix
     {
         await using var api = await StartAsync(connectionString);
         var payer = await SignInPayerAsync(api);
-        var secret = (await payer.InviteToSubscriptionValidAsync()).GetSecret();
         var member = await SyncTestDevice.SignInAsync(api);
-        var memberId = await AddMemberAsync(payer, member, secret);
+        var memberId = await AddMemberAsync(payer, member);
         var operationId = Guid.NewGuid();
         await payer.RemoveSubscriptionMemberAsync(memberId, operationId).SucceedAsync();
-        var newMemberId = await AddMemberAsync(payer, member, secret);
+        var newMemberId = await AddMemberAsync(payer, member);
         var listId = await CreateListAsync(api, payer);
         await SharingSteps.AddMemberAsync(api, payer, member, listId);
 
@@ -311,7 +305,7 @@ public class SharedSubscriptionMemberTests(PostgresFixture postgres) : IClassFix
         await using var api = await StartAsync(
             connectionString,
             configuration: new() { ["Database:MaxRetryDelay"] = "00:00:00.010" },
-            configureServices: services => services.ConfigureDbContext<MurmliDbContext>(options => options.AddInterceptors(commits))
+            interceptor: commits
         );
         var payer = await SignInPayerAsync(api);
         var member = await SyncTestDevice.SignInAsync(api);
@@ -339,7 +333,7 @@ public class SharedSubscriptionMemberTests(PostgresFixture postgres) : IClassFix
         await using var api = await StartAsync(
             connectionString,
             configuration: new() { ["Database:MaxRetryDelay"] = "00:00:00.010" },
-            configureServices: services => services.ConfigureDbContext<MurmliDbContext>(options => options.AddInterceptors(commits))
+            interceptor: commits
         );
         var payer = await SignInPayerAsync(api);
         var member = await SyncTestDevice.SignInAsync(api);

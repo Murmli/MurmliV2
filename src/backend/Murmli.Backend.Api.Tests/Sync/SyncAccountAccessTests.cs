@@ -127,7 +127,7 @@ public class SyncAccountAccessTests(SyncApiFixture fixture) : IClassFixture<Sync
                 device.PersonalScopeId,
                 "testNote",
                 Guid.NewGuid(),
-                new Dictionary<string, System.Text.Json.JsonElement> { ["title"] = System.Text.Json.JsonSerializer.SerializeToElement("server") }
+                SyncServerFields.Of(("title", "server"))
             )
         );
 

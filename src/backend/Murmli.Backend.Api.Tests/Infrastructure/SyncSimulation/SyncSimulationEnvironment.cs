@@ -39,28 +39,21 @@ internal sealed class SyncSimulationEnvironment : IAsyncDisposable
         try
         {
             // One after the other: two hosts running the test DDL at the same time fail with 23505
-            apis.Add(
-                await ApiHost.StartAsync(
-                    connectionString,
-                    configuration,
-                    testDataTypes: true,
-                    timeProvider: timeProvider,
-                    aiProvider: aiProvider,
-                    revenueCat: revenueCat,
-                    accountAccess: accountAccess
-                )
-            );
-            apis.Add(
-                await ApiHost.StartAsync(
-                    connectionString,
-                    configuration,
-                    testDataTypes: true,
-                    timeProvider: timeProvider,
-                    aiProvider: aiProvider,
-                    revenueCat: revenueCat,
-                    accountAccess: accountAccess
-                )
-            );
+            while (apis.Count < 2)
+            {
+                apis.Add(
+                    await ApiHost.StartAsync(
+                        connectionString,
+                        configuration,
+                        testDataTypes: true,
+                        timeProvider: timeProvider,
+                        aiProvider: aiProvider,
+                        revenueCat: revenueCat,
+                        accountAccess: accountAccess
+                    )
+                );
+            }
+
             var apiUrls = apis.Select(api => api.HttpClient.BaseAddress!.GetLeftPart(UriPartial.Authority)).ToList();
             var control = await SyncSimulationControlApp.StartAsync(
                 apiUrls,

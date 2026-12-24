@@ -9,7 +9,7 @@ using static Murmli.Backend.Api.Tests.Infrastructure.SharedSubscriptionSteps;
 namespace Murmli.Backend.Api.Tests.SharedSubscriptions;
 
 [Collection<TelemetryCollection>]
-public class SharedSubscriptionTelemetryTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>
+public class SharedSubscriptionTelemetryTests(PostgresFixture postgres)
 {
     private const string ListName = "Hidden groceries";
 

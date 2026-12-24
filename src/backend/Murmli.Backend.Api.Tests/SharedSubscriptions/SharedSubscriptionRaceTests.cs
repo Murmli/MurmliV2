@@ -191,10 +191,9 @@ public class SharedSubscriptionRaceTests(PostgresFixture postgres) : IClassFixtu
     {
         await using var api = await StartAsync(connectionString);
         var payer = await SignInPayerAsync(api);
-        var secret = (await payer.InviteToSubscriptionValidAsync()).GetSecret();
         var (removed, other) = (await SyncTestDevice.SignInAsync(api), await SyncTestDevice.SignInAsync(api));
-        var memberId = await AddMemberAsync(payer, removed, secret);
-        await AddMemberAsync(payer, other, secret);
+        var memberId = await AddMemberAsync(payer, removed);
+        await AddMemberAsync(payer, other);
         var listId = await CreateListAsync(api, payer);
 
         Task removal;

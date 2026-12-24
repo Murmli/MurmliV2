@@ -16,8 +16,8 @@ internal static class RevenueCatSteps
 {
     public const string AnonymousId = "$RCAnonymousID:0123456789abcdef";
 
-    // The clock of ApiHost starts here, the tests count in days from it
-    public static readonly DateTimeOffset Start = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+    // The tests count in days from here
+    public static readonly DateTimeOffset Start = ApiHost.ClockStart;
 
     public static readonly TimeSpan RenewalTolerance = TimeSpan.FromMinutes(90);
 
@@ -119,14 +119,41 @@ internal static class RevenueCatSteps
         return Assert.NotNull(report.SubscriptionChanged);
     }
 
+    public static async Task<Guid> SubscribeAsync(ApiHost api, string authUserId)
+    {
+        var accountId = await api.GetMeAsync(authUserId);
+        api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
+        await RefreshAsync(api, authUserId);
+        return accountId;
+    }
+
+    public static async Task<Guid> UseCreditsOfSubscriptionAsync(ApiHost api, string authUserId)
+    {
+        var accountId = await SubscribeAsync(api, authUserId);
+        await CreditSteps.DebitAsync(api, accountId, "order", 8);
+        api.TimeProvider.SetUtcNow(Start.AddDays(10));
+        return accountId;
+    }
+
+    public static async Task<Guid> RefundWithUsedCreditsAsync(ApiHost api, string authUserId)
+    {
+        var accountId = await UseCreditsOfSubscriptionAsync(api, authUserId);
+        api.RevenueCat.SetSubscriptions(accountId, CreateExpiredSubscription("sub1", 0, 30));
+        await RefreshAsync(api, authUserId);
+        Assert.True(await IsLockedAsync(api, accountId));
+        return accountId;
+    }
+
     public static Task RunAsync(ApiHost api) => api.Services.GetRequiredService<RevenueCatRunner>().RunAsync(CancellationToken);
 
-    public static async Task<bool> IsActiveAsync(ApiHost api, Guid accountId)
+    public static async Task<string> ReadAccessReasonAsync(ApiHost api, Guid accountId)
     {
         await using var scope = api.Services.CreateAsyncScope();
-        var access = await scope.ServiceProvider.GetRequiredService<AccountAccessReader>().ReadAsync(accountId, CancellationToken);
-        return access.Reason == AccountAccessReason.Subscription;
+        return (await scope.ServiceProvider.GetRequiredService<AccountAccessReader>().ReadAsync(accountId, CancellationToken)).Reason;
     }
+
+    public static async Task<bool> IsActiveAsync(ApiHost api, Guid accountId) =>
+        await ReadAccessReasonAsync(api, accountId) == AccountAccessReason.Subscription;
 
     public static Task<bool> IsLockedAsync(ApiHost api, Guid accountId) =>
         api.QueryDatabaseAsync(context =>

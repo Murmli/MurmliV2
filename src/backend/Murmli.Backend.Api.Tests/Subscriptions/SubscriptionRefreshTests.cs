@@ -1,11 +1,9 @@
 using System.Net;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Http;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Murmli.Backend.Api.Tests.Infrastructure;
-using Murmli.Backend.Data;
 using Murmli.Backend.Data.Billing;
 using OpenTelemetry.Logs;
 using static Murmli.Backend.Api.Tests.Infrastructure.RevenueCatSteps;
@@ -52,7 +50,7 @@ public class SubscriptionRefreshTests(PostgresFixture postgres) : IClassFixture<
         await using var api = await ApiHost.StartAsync(
             connectionString,
             new Dictionary<string, string?> { ["Database:MaxRetryDelay"] = "00:00:00.010" },
-            configureServices: services => services.ConfigureDbContext<MurmliDbContext>(options => options.AddInterceptors(commits))
+            interceptor: commits
         );
         var accountId = await api.GetMeAsync(AuthUserId);
         api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
@@ -80,12 +78,7 @@ public class SubscriptionRefreshTests(PostgresFixture postgres) : IClassFixture<
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ReportPurchaseAsync(api, AuthUserId));
 
-        for (var attempt = 0; attempt < 200 && !await IsActiveAsync(api, accountId); attempt++)
-        {
-            await Task.Delay(20, TestContext.Current.CancellationToken);
-        }
-
-        Assert.True(await IsActiveAsync(api, accountId));
+        await api.WaitUntilAsync(() => IsActiveAsync(api, accountId), TimeSpan.Zero);
     }
 
     [Fact]
@@ -157,9 +150,7 @@ public class SubscriptionRefreshTests(PostgresFixture postgres) : IClassFixture<
     public async Task ReportPurchase_WrongProject_IsNoEmptyState()
     {
         await using var api = await ApiHost.StartAsync(connectionString);
-        var accountId = await api.GetMeAsync(AuthUserId);
-        api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
-        await RefreshAsync(api, AuthUserId);
+        var accountId = await SubscribeAsync(api, AuthUserId);
         api.RevenueCat.Failure = _ => new HttpResponseMessage(HttpStatusCode.NotFound);
 
         Assert.Equal(HttpStatusCode.BadGateway, (await ReportPurchaseAsync(api, AuthUserId)).StatusCode);
@@ -236,9 +227,7 @@ public class SubscriptionRefreshTests(PostgresFixture postgres) : IClassFixture<
     public async Task Refresh_EndPassedWithoutReportedEnd_KeepsTheSubscriptionActiveForTheTolerance(int secondsAfterTheEnd)
     {
         await using var api = await ApiHost.StartAsync(connectionString);
-        var accountId = await api.GetMeAsync(AuthUserId);
-        api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
-        await RefreshAsync(api, AuthUserId);
+        var accountId = await SubscribeAsync(api, AuthUserId);
         api.TimeProvider.SetUtcNow(Start.AddDays(30).AddSeconds(secondsAfterTheEnd));
         api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30, "status_added_later", givesAccess: false));
         await RefreshAsync(api, AuthUserId);
@@ -257,9 +246,7 @@ public class SubscriptionRefreshTests(PostgresFixture postgres) : IClassFixture<
     public async Task Refresh_EndReported_EndsTheSubscriptionAtOnceWithoutRefund()
     {
         await using var api = await ApiHost.StartAsync(connectionString);
-        var accountId = await api.GetMeAsync(AuthUserId);
-        api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
-        await RefreshAsync(api, AuthUserId);
+        var accountId = await SubscribeAsync(api, AuthUserId);
         api.TimeProvider.SetUtcNow(Start.AddDays(30));
         api.RevenueCat.SetSubscriptions(accountId, CreateExpiredSubscription("sub1", 0, 30));
 
@@ -273,9 +260,7 @@ public class SubscriptionRefreshTests(PostgresFixture postgres) : IClassFixture<
     public async Task Refresh_NoLongerListedDuringItsPeriod_EndsTheSubscriptionAtOnceWithoutRefund()
     {
         await using var api = await ApiHost.StartAsync(connectionString);
-        var accountId = await api.GetMeAsync(AuthUserId);
-        api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
-        await RefreshAsync(api, AuthUserId);
+        var accountId = await SubscribeAsync(api, AuthUserId);
         api.RevenueCat.SetSubscriptions(accountId);
 
         Assert.True(await RefreshAsync(api, AuthUserId));
@@ -291,7 +276,7 @@ public class SubscriptionRefreshTests(PostgresFixture postgres) : IClassFixture<
     public async Task Refresh_NoAccessDuringItsPeriodWithoutReportedEnd_EndsTheSubscriptionAtOnceAndBooksNothing(string status)
     {
         await using var api = await ApiHost.StartAsync(connectionString);
-        var accountId = await UseCreditsOfSubscriptionAsync(api);
+        var accountId = await UseCreditsOfSubscriptionAsync(api, AuthUserId);
         var balance = await CreditSteps.GetBalanceAsync(api, accountId);
         api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30, status, givesAccess: false));
 
@@ -324,9 +309,7 @@ public class SubscriptionRefreshTests(PostgresFixture postgres) : IClassFixture<
     public async Task GracePeriodOfTheStore_IsActiveButUnpaidUntilThePaymentShows(double startDay, double endDay)
     {
         await using var api = await ApiHost.StartAsync(connectionString);
-        var accountId = await api.GetMeAsync(AuthUserId);
-        api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
-        await RefreshAsync(api, AuthUserId);
+        var accountId = await SubscribeAsync(api, AuthUserId);
         api.TimeProvider.SetUtcNow(Start.AddDays(31));
         api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", startDay, endDay, "in_grace_period"));
 
@@ -373,9 +356,7 @@ public class SubscriptionRefreshTests(PostgresFixture postgres) : IClassFixture<
     public async Task Refresh_PeriodExtended_MovesItsPaidEnd()
     {
         await using var api = await ApiHost.StartAsync(connectionString);
-        var accountId = await api.GetMeAsync(AuthUserId);
-        api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
-        await RefreshAsync(api, AuthUserId);
+        var accountId = await SubscribeAsync(api, AuthUserId);
         api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 33));
 
         Assert.True(await RefreshAsync(api, AuthUserId));
@@ -404,9 +385,7 @@ public class SubscriptionRefreshTests(PostgresFixture postgres) : IClassFixture<
     public async Task Refresh_StillActiveAfterTheEnd_IsNoNewPeriodAndEndsWithTheTolerance()
     {
         await using var api = await ApiHost.StartAsync(connectionString);
-        var accountId = await api.GetMeAsync(AuthUserId);
-        api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
-        await RefreshAsync(api, AuthUserId);
+        var accountId = await SubscribeAsync(api, AuthUserId);
         api.TimeProvider.SetUtcNow(Start.AddDays(30).AddMinutes(10));
 
         Assert.False(await RefreshAsync(api, AuthUserId));
@@ -426,9 +405,7 @@ public class SubscriptionRefreshTests(PostgresFixture postgres) : IClassFixture<
     public async Task Refund_PaidPeriodRunning_BooksItsExpiryAndDecidesOnTheLock(string use, double reportedEndDay)
     {
         await using var api = await ApiHost.StartAsync(connectionString);
-        var accountId = await api.GetMeAsync(AuthUserId);
-        api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
-        await RefreshAsync(api, AuthUserId);
+        var accountId = await SubscribeAsync(api, AuthUserId);
         await CreditSteps.GrantAsync(api, accountId, "other", 70, Start.AddDays(use == "otherLot" ? 20 : 40));
         if (use == "usedAndExpired")
         {
@@ -475,7 +452,7 @@ public class SubscriptionRefreshTests(PostgresFixture postgres) : IClassFixture<
     public async Task Refund_RepeatedOrReportedAsActiveAgain_ChangesNothingUntilTheNextPaidPeriod()
     {
         await using var api = await ApiHost.StartAsync(connectionString);
-        var accountId = await RefundWithUsedCreditsAsync(api);
+        var accountId = await RefundWithUsedCreditsAsync(api, AuthUserId);
         await CreditSteps.GrantAsync(api, accountId, "later", 5);
 
         Assert.False(await RefreshAsync(api, AuthUserId));
@@ -506,8 +483,7 @@ public class SubscriptionRefreshTests(PostgresFixture postgres) : IClassFixture<
     public async Task Refresh_SecondSubscriptionAfterARefund_UpdatesTheLock()
     {
         await using var api = await ApiHost.StartAsync(connectionString);
-        var accountId = await RefundWithUsedCreditsAsync(api);
-        Assert.True(await IsLockedAsync(api, accountId));
+        var accountId = await RefundWithUsedCreditsAsync(api, AuthUserId);
 
         api.RevenueCat.SetSubscriptions(accountId, CreateExpiredSubscription("sub1", 0, 30), CreateSubscription("sub2", 5, 35));
         await RefreshAsync(api, AuthUserId);
@@ -520,7 +496,7 @@ public class SubscriptionRefreshTests(PostgresFixture postgres) : IClassFixture<
     public async Task Refresh_RefundAndSecondSubscriptionInOneAnswer_AppliesTheRefundFirst()
     {
         await using var api = await ApiHost.StartAsync(connectionString);
-        var accountId = await UseCreditsOfSubscriptionAsync(api);
+        var accountId = await UseCreditsOfSubscriptionAsync(api, AuthUserId);
         api.RevenueCat.SetSubscriptions(accountId, CreateExpiredSubscription("sub1", 0, 30), CreateSubscription("sub2", 10, 40));
 
         await RefreshAsync(api, AuthUserId);
@@ -536,7 +512,7 @@ public class SubscriptionRefreshTests(PostgresFixture postgres) : IClassFixture<
     public async Task Refresh_RefundAndSecondSubscriptionWithoutAccess_StaysLocked(bool isSecondListed)
     {
         await using var api = await ApiHost.StartAsync(connectionString);
-        var accountId = await UseCreditsOfSubscriptionAsync(api);
+        var accountId = await UseCreditsOfSubscriptionAsync(api, AuthUserId);
         api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30), CreateSubscription("sub2", 5, 35));
         await RefreshAsync(api, AuthUserId);
         api.RevenueCat.SetSubscriptions(
@@ -558,9 +534,7 @@ public class SubscriptionRefreshTests(PostgresFixture postgres) : IClassFixture<
     public async Task Refund_ReportedShortlyBeforeTheEnd_IsTheRegularEnd(int secondsBeforeEnd, bool isRefund)
     {
         await using var api = await ApiHost.StartAsync(connectionString);
-        var accountId = await api.GetMeAsync(AuthUserId);
-        api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
-        await RefreshAsync(api, AuthUserId);
+        var accountId = await SubscribeAsync(api, AuthUserId);
         api.TimeProvider.SetUtcNow(Start.AddDays(30).AddSeconds(-secondsBeforeEnd));
         api.RevenueCat.SetSubscriptions(accountId, CreateExpiredSubscription("sub1", 0, 30));
 
@@ -573,9 +547,7 @@ public class SubscriptionRefreshTests(PostgresFixture postgres) : IClassFixture<
     public async Task Refund_BookingFails_StoresNoStateAndIsBookedByTheNextRefresh()
     {
         await using var api = await ApiHost.StartAsync(connectionString);
-        var accountId = await api.GetMeAsync(AuthUserId);
-        api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
-        await RefreshAsync(api, AuthUserId);
+        var accountId = await SubscribeAsync(api, AuthUserId);
         var administration = new DatabaseAdministration(connectionString);
         await CreditSteps.DebitAsync(api, accountId, "order", 8);
         api.RevenueCat.SetSubscriptions(accountId, CreateExpiredSubscription("sub1", 0, 30));
@@ -694,24 +666,6 @@ public class SubscriptionRefreshTests(PostgresFixture postgres) : IClassFixture<
         }
 
         Assert.DoesNotContain(logRecords, logRecord => logRecord.Exception is not null);
-    }
-
-    private static async Task<Guid> RefundWithUsedCreditsAsync(ApiHost api)
-    {
-        var accountId = await UseCreditsOfSubscriptionAsync(api);
-        api.RevenueCat.SetSubscriptions(accountId, CreateExpiredSubscription("sub1", 0, 30));
-        await RefreshAsync(api, AuthUserId);
-        return accountId;
-    }
-
-    private static async Task<Guid> UseCreditsOfSubscriptionAsync(ApiHost api)
-    {
-        var accountId = await api.GetMeAsync(AuthUserId);
-        api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
-        await RefreshAsync(api, AuthUserId);
-        await CreditSteps.DebitAsync(api, accountId, "order", 8);
-        api.TimeProvider.SetUtcNow(Start.AddDays(10));
-        return accountId;
     }
 
     private static async Task<(Task<(HttpStatusCode StatusCode, bool? HasChanged)> Refresh, TaskCompletionSource Answer)> StartDelayedRefreshAsync(

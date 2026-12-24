@@ -13,7 +13,7 @@ public class CreditLedgerTests(PostgresFixture postgres) : IClassFixture<Postgre
 {
     private const string AuthUserId = "AuthUser0000000000000000000001";
 
-    private static readonly DateTimeOffset Start = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
+    private static readonly DateTimeOffset Start = ApiHost.ClockStart;
 
     private static readonly DateTimeOffset ExpiryDate = Start.AddDays(10);
 

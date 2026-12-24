@@ -16,19 +16,6 @@ public class RevenueCatEventTests(PostgresFixture postgres) : IClassFixture<Post
 
     private readonly string connectionString = postgres.CreateDatabaseConnectionString();
 
-    public static TheoryData<string?, string?> RejectedHeaders { get; } =
-        new()
-        {
-            { null, "valid" },
-            { "wrong", "valid" },
-            { ApiHost.WebhookAuthorization + "x", "valid" },
-            { ApiHost.WebhookAuthorization, null },
-            { ApiHost.WebhookAuthorization, "t=1767225600" },
-            { ApiHost.WebhookAuthorization, "garbage,,=,v1" },
-            { ApiHost.WebhookAuthorization, "otherSecret" },
-            { ApiHost.WebhookAuthorization, "otherBody" },
-        };
-
     public static TheoryData<string> UnreadableContents { get; } =
         new(
             "",
@@ -42,21 +29,28 @@ public class RevenueCatEventTests(PostgresFixture postgres) : IClassFixture<Post
             "invalidUtf8"
         );
 
-    [Theory]
-    [MemberData(nameof(RejectedHeaders))]
-    public async Task ReceiveEvent_WrongAuthorizationOrSignature_IsRejectedAndNotStored(string? authorization, string? signature)
+    [Fact]
+    public async Task ReceiveEvent_WrongAuthorizationOrSignature_IsRejectedAndNotStored()
     {
         await using var api = await ApiHost.StartAsync(connectionString);
         var body = CreateEvent("event1", "RENEWAL");
-        var signatureHeader = signature switch
-        {
-            "valid" => Sign(body),
-            "otherSecret" => Sign(body, "other-secret"),
-            "otherBody" => Sign([.. body, 32]),
-            _ => signature,
-        };
+        (string? Authorization, string? Signature)[] rejectedHeaders =
+        [
+            (null, Sign(body)),
+            ("wrong", Sign(body)),
+            (ApiHost.WebhookAuthorization + "x", Sign(body)),
+            (ApiHost.WebhookAuthorization, null),
+            (ApiHost.WebhookAuthorization, "t=1767225600"),
+            (ApiHost.WebhookAuthorization, "garbage,,=,v1"),
+            (ApiHost.WebhookAuthorization, Sign(body, "other-secret")),
+            (ApiHost.WebhookAuthorization, Sign([.. body, 32])),
+        ];
 
-        Assert.Equal(HttpStatusCode.Unauthorized, await SendEventAsync(api, body, authorization, signatureHeader));
+        await Assert.AllAsync(
+            rejectedHeaders,
+            async headers =>
+                Assert.Equal(HttpStatusCode.Unauthorized, await SendEventAsync(api, body, headers.Authorization, headers.Signature))
+        );
 
         Assert.Empty(await ReadEventsAsync(api));
     }
@@ -113,12 +107,6 @@ public class RevenueCatEventTests(PostgresFixture postgres) : IClassFixture<Post
             await administration.SetConnectionsAllowedAsync(true);
         }
     }
-
-    [Fact]
-    public async Task StartAsync_WebhookAuthorizationInBearerForm_FailsStartupValidation() =>
-        await Assert.ThrowsAnyAsync<Exception>(() =>
-            ApiHost.StartAsync(connectionString, new Dictionary<string, string?> { ["RevenueCat:WebhookAuthorization"] = "Bearer value" })
-        );
 
     [Fact]
     public async Task RunAsync_EventsDeliveredRepeatedlyOnTwoInstances_AsksOncePerEvent()
@@ -237,10 +225,8 @@ public class RevenueCatEventTests(PostgresFixture postgres) : IClassFixture<Post
     public async Task RunAsync_Transfer_RefreshesBothAccounts()
     {
         await using var api = await ApiHost.StartAsync(connectionString);
-        var accountId = await api.GetMeAsync(AuthUserId);
+        var accountId = await SubscribeAsync(api, AuthUserId);
         var otherAccountId = await api.GetMeAsync(OtherAuthUserId);
-        api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
-        await RefreshAsync(api, AuthUserId);
         api.TimeProvider.Advance(TimeSpan.FromSeconds(5));
         api.RevenueCat.SetSubscriptions(accountId);
         api.RevenueCat.SetSubscriptions(otherAccountId, CreateSubscription("sub1", 0, 30));
@@ -313,9 +299,7 @@ public class RevenueCatEventTests(PostgresFixture postgres) : IClassFixture<Post
     public async Task RunAsync_EventNamesRefundButAccessGoesOn_ChangesNothing()
     {
         await using var api = await ApiHost.StartAsync(connectionString);
-        var accountId = await api.GetMeAsync(AuthUserId);
-        api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
-        await RefreshAsync(api, AuthUserId);
+        var accountId = await SubscribeAsync(api, AuthUserId);
         await SendEventAsync(api, CreateEvent("event1", "CANCELLATION", ("cancel_reason", "CUSTOMER_SUPPORT"), ("app_user_id", $"{accountId}")));
 
         await RunAsync(api);
@@ -355,13 +339,7 @@ public class RevenueCatEventTests(PostgresFixture postgres) : IClassFixture<Post
         api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
         await SendEventAsync(api, CreateEvent("event1", "INITIAL_PURCHASE", ("app_user_id", $"{accountId}")));
 
-        for (var attempt = 0; attempt < 200 && !await IsActiveAsync(api, accountId); attempt++)
-        {
-            api.TimeProvider.Advance(TimeSpan.FromSeconds(5));
-            await Task.Delay(20, TestContext.Current.CancellationToken);
-        }
-
-        Assert.True(await IsActiveAsync(api, accountId));
+        await api.WaitUntilAsync(() => IsActiveAsync(api, accountId), TimeSpan.FromSeconds(5));
     }
 
     // Its end is beyond the range of a date

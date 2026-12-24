@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Murmli.Backend.Api.Polling;
 using Murmli.Backend.Api.SharedSubscriptions;
 using Murmli.Backend.Billing.Access;
 using Murmli.Backend.Billing.Credits;
@@ -20,27 +21,10 @@ internal sealed partial class AccountStatusService(
 {
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(2);
 
-    private static readonly TimeSpan PauseAfterInterruption = TimeSpan.FromMinutes(1);
-
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        while (options.Value.BackgroundEnabled)
-        {
-            var pause = PollInterval;
-            try
-            {
-                await RefreshChangedAsync(stoppingToken);
-            }
-            catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
-            {
-                // Not rethrown: an exception leaving the service would stop the API host
-                LogAccountStatusInterrupted(exception);
-                pause = PauseAfterInterruption;
-            }
-
-            await Task.Delay(pause, timeProvider, stoppingToken);
-        }
-    }
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
+        options.Value.BackgroundEnabled
+            ? PollingLoop.RunAsync(RefreshChangedAsync, PollInterval, LogAccountStatusInterrupted, timeProvider, stoppingToken)
+            : Task.CompletedTask;
 
     private async Task RefreshChangedAsync(CancellationToken cancellationToken)
     {

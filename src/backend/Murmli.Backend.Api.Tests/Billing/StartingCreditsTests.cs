@@ -5,6 +5,7 @@ using Murmli.Backend.Api.Tests.Infrastructure;
 using Murmli.Backend.Billing.Credits;
 using Murmli.Backend.Billing.Settings;
 using Murmli.Backend.Data.Billing;
+using Npgsql;
 using OpenTelemetry.Logs;
 
 namespace Murmli.Backend.Api.Tests.Billing;
@@ -103,7 +104,7 @@ public class StartingCreditsTests(PostgresFixture postgres) : IClassFixture<Post
         var logRecords = new List<LogRecord>();
         await using (var api = await StartApiAsync(logRecords: logRecords))
         {
-            await new DatabaseAdministration(connectionString).FailCreditBookingsWithUniqueViolationAsync();
+            await new DatabaseAdministration(connectionString).FailWritesAsync("billing.bookings", "INSERT", "true", PostgresErrorCodes.UniqueViolation);
             using var request = new HttpRequestMessage(HttpMethod.Get, "/v1/users/me");
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", TestTokens.Create(AuthUserId));
 

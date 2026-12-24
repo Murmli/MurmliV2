@@ -40,11 +40,7 @@ public static class HostApplicationBuilderExtensions
             provider.GetRequiredService<TimeProvider>(),
             provider.GetRequiredService<IOptions<BillingOptions>>()
         ));
-        builder.Services.AddScoped(provider => new AccountAccessReader(
-            provider.GetRequiredService<MurmliDbContext>(),
-            provider.GetRequiredService<BillingSettingsReader>(),
-            provider.GetRequiredService<TimeProvider>()
-        ));
+        builder.Services.AddScoped<AccountAccessReader>();
         builder.AddRevenueCat();
     }
 

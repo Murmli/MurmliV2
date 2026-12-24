@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Murmli.Backend.Api.Problems;
 using Murmli.Backend.Api.Users;
@@ -22,7 +21,7 @@ internal static class CreditEndpoints
     {
         if (httpContext.Features.Get<AccountFeature>() is not { IsBeingDeleted: false } account)
         {
-            return AccountGone();
+            return CommonProblems.AccountGone();
         }
 
         var prices = new List<ActionPriceResponse>();
@@ -57,13 +56,13 @@ internal static class CreditEndpoints
     {
         if (httpContext.Features.Get<AccountFeature>() is not { IsBeingDeleted: false } account)
         {
-            return AccountGone();
+            return CommonProblems.AccountGone();
         }
 
         CreditBookingPosition? before = null;
         if (cursor is not null && !CreditBookingCursor.TryDecode(cursor, out before))
         {
-            return TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest, type: ProblemTypes.InvalidRequest);
+            return CommonProblems.InvalidRequest();
         }
 
         // One more than the page shows whether another page follows
@@ -85,7 +84,4 @@ internal static class CreditEndpoints
             )
         );
     }
-
-    private static ProblemHttpResult AccountGone() =>
-        TypedResults.Problem(statusCode: StatusCodes.Status410Gone, type: ProblemTypes.AccountGone);
 }

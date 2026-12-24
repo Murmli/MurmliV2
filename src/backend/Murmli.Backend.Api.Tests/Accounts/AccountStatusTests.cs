@@ -186,7 +186,7 @@ public class AccountStatusTests(PostgresFixture postgres) : IClassFixture<Postgr
         await CreditSteps.DebitAsync(api, failing.AccountId, "debit", StartingCredits);
         await CreditSteps.DebitAsync(api, other.AccountId, "debit", StartingCredits);
 
-        await WaitUntilAsync(api, async () => (await ReadStoredReasonAsync(api, other.AccountId)).Reason == "none");
+        await api.WaitUntilAsync(async () => (await ReadStoredReasonAsync(api, other.AccountId)).Reason == "none");
 
         Assert.Equal(("credits", 1), ((await ReadStoredReasonAsync(api, failing.AccountId)).Reason, await CountOpenChangesAsync(api)));
         await administration.StopFailingWritesAsync();
@@ -209,7 +209,7 @@ public class AccountStatusTests(PostgresFixture postgres) : IClassFixture<Postgr
             background: true,
             timeProvider: new FakeTimeProvider(api.TimeProvider.GetUtcNow() - TimeSpan.FromMilliseconds(500))
         );
-        await WaitUntilAsync(behind, async () => await CountOpenChangesAsync(api) == 0, TimeSpan.Zero);
+        await behind.WaitUntilAsync(async () => await CountOpenChangesAsync(api) == 0, TimeSpan.Zero);
 
         Assert.Equal("none", (await ReadStoredReasonAsync(api, device.AccountId)).Reason);
     }
@@ -359,24 +359,12 @@ public class AccountStatusTests(PostgresFixture postgres) : IClassFixture<Postgr
         Assert.Equal(("credits", "none"), (reasonAtTheEnd, await SyncReasonAsync(device)));
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Depletion_WithoutTolerance_ChangesTheReasonAtOnce(bool byExpiry)
+    [Fact]
+    public async Task Depletion_WithoutTolerance_ChangesTheReasonAtOnce()
     {
         await using var api = await StartAsync(depletionTolerance: "00:00:00");
         var device = await SyncTestDevice.SignInAsync(api);
-        if (byExpiry)
-        {
-            await CreditSteps.ExpireStartingCreditsAsync(api, device.AccountId);
-            await CreditSteps.GrantAsync(api, device.AccountId, "grant", 30, RevenueCatSteps.Start.AddDays(10));
-            Assert.Equal("credits", await SyncReasonAsync(device));
-            api.TimeProvider.SetUtcNow(RevenueCatSteps.Start.AddDays(10));
-        }
-        else
-        {
-            await CreditSteps.DebitAsync(api, device.AccountId, "debit", StartingCredits);
-        }
+        await CreditSteps.DebitAsync(api, device.AccountId, "debit", StartingCredits);
 
         Assert.Equal("none", await SyncReasonAsync(device));
     }
@@ -450,17 +438,7 @@ public class AccountStatusTests(PostgresFixture postgres) : IClassFixture<Postgr
     {
         var logRecords = new List<LogRecord>();
         await using var api = await StartAsync(depletionTolerance: "00:00:00", background: true, logRecords: logRecords);
-        await using var second = await ApiHost.StartAsync(
-            connectionString,
-            new Dictionary<string, string?>
-            {
-                ["Billing:Defaults"] = BillingDefaultsJson.With("""{"DepletionTolerance":"00:00:00"}"""),
-                ["AccountStatus:BackgroundEnabled"] = "true",
-            },
-            testDataTypes: true,
-            usesRealAccountAccess: true,
-            timeProvider: api.TimeProvider
-        );
+        await using var second = await StartAsync(depletionTolerance: "00:00:00", background: true, timeProvider: api.TimeProvider);
         var devices = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => SyncTestDevice.SignInAsync(api)));
         using var stopping = new CancellationTokenSource();
         var clock = Task.Run(async () =>

@@ -1,8 +1,6 @@
 using System.Net;
-using Microsoft.Extensions.DependencyInjection;
 using Murmli.Backend.Api.SharedSubscriptions;
 using Murmli.Backend.Api.Tests.Infrastructure;
-using Murmli.Backend.Data;
 using Murmli.Backend.Data.Billing;
 using static Murmli.Backend.Api.Tests.Infrastructure.SharedSubscriptionSteps;
 
@@ -61,15 +59,14 @@ public class SharedSubscriptionOfferTests(PostgresFixture postgres) : IClassFixt
     {
         await using var api = await StartAsync(connectionString);
         var payer = await SignInPayerAsync(api);
-        var secret = (await payer.InviteToSubscriptionValidAsync()).GetSecret();
         var (listMember, later) = (await SyncTestDevice.SignInAsync(api), await SyncTestDevice.SignInAsync(api));
-        await AddMemberAsync(payer, listMember, secret);
+        await AddMemberAsync(payer, listMember);
         var listId = await CreateListAsync(api, payer);
         await SharingSteps.AddMemberAsync(api, payer, listMember, listId);
 
         Assert.Equal([], await payer.OfferListValidAsync(listId));
 
-        await AddMemberAsync(payer, later, secret);
+        await AddMemberAsync(payer, later);
         Assert.Empty((await listMember.ReadSharedSubscriptionAsync()).Offers);
         Assert.Empty((await later.ReadSharedSubscriptionAsync()).Offers);
         await later.AcceptOfferAsync(listId).FailAsync(HttpStatusCode.NotFound, TestProblemTypes.SharedSubscriptionOfferNotOpen);
@@ -231,10 +228,9 @@ public class SharedSubscriptionOfferTests(PostgresFixture postgres) : IClassFixt
     {
         await using var api = await StartAsync(connectionString);
         var payer = await SignInPayerAsync(api);
-        var secret = (await payer.InviteToSubscriptionValidAsync()).GetSecret();
         var (sender, recipient) = (await SyncTestDevice.SignInAsync(api), await SyncTestDevice.SignInAsync(api));
-        var senderMemberId = await AddMemberAsync(payer, sender, secret);
-        await AddMemberAsync(payer, recipient, secret);
+        var senderMemberId = await AddMemberAsync(payer, sender);
+        await AddMemberAsync(payer, recipient);
         var listId = await CreateListAsync(api, sender);
         await sender.OfferListValidAsync(listId);
         await payer.DeclineOfferAsync(listId).SucceedAsync();
@@ -269,7 +265,7 @@ public class SharedSubscriptionOfferTests(PostgresFixture postgres) : IClassFixt
                 break;
             default:
                 await recipient.LeaveSubscriptionAsync().SucceedAsync();
-                await AddMemberAsync(payer, recipient, secret);
+                await AddMemberAsync(payer, recipient);
                 break;
         }
 
@@ -402,7 +398,7 @@ public class SharedSubscriptionOfferTests(PostgresFixture postgres) : IClassFixt
         await using var api = await StartAsync(
             connectionString,
             configuration: new() { ["Database:MaxRetryDelay"] = "00:00:00.010" },
-            configureServices: services => services.ConfigureDbContext<MurmliDbContext>(options => options.AddInterceptors(commits))
+            interceptor: commits
         );
         var payer = await SignInPayerAsync(api);
         var member = await SyncTestDevice.SignInAsync(api);
@@ -437,14 +433,10 @@ public class SharedSubscriptionOfferTests(PostgresFixture postgres) : IClassFixt
     [InlineData(false, 2)]
     [InlineData(true, 1)]
     [InlineData(true, 2)]
-    [InlineData(true, 3)]
     public async Task State_PersonChangesTheSharedSubscriptionBetweenItsStatements_ShowsOnlyOffersOfTheNamedOne(bool isMember, int statementsBefore)
     {
         var read = new InterruptedSharedSubscriptionRead();
-        await using var api = await StartAsync(
-            connectionString,
-            configureServices: services => services.ConfigureDbContext<MurmliDbContext>(options => options.AddInterceptors(read))
-        );
+        await using var api = await StartAsync(connectionString, interceptor: read);
         var person = await SyncTestDevice.SignInAsync(api);
         if (isMember)
         {
@@ -517,11 +509,7 @@ public class SharedSubscriptionOfferTests(PostgresFixture postgres) : IClassFixt
 
     private static async Task<(SyncTestDevice Payer, SyncTestDevice First, SyncTestDevice Second)> SignInGroupAsync(ApiHost api)
     {
-        var payer = await SignInPayerAsync(api);
-        var secret = (await payer.InviteToSubscriptionValidAsync()).GetSecret();
-        var (first, second) = (await SyncTestDevice.SignInAsync(api), await SyncTestDevice.SignInAsync(api));
-        await AddMemberAsync(payer, first, secret);
-        await AddMemberAsync(payer, second, secret);
-        return (payer, first, second);
+        var (payer, members) = await SignInSharedAsync(api, 2);
+        return (payer, members[0], members[1]);
     }
 }

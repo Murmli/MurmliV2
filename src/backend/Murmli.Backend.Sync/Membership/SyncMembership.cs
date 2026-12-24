@@ -183,7 +183,7 @@ public sealed partial class SyncMembership
         return new SyncInvitationPreview(Rejection: null, invitation.Kind, label, ownerName ?? "", isMember);
     }
 
-    public async Task<SyncMembershipResult> JoinAsync(
+    public async Task<(string? Rejection, Guid ScopeId)> JoinAsync(
         Guid accountId,
         Guid operationId,
         byte[] secretHash,
@@ -194,8 +194,8 @@ public sealed partial class SyncMembership
         if (await SyncClaims.ReadStoredOrDefaultAsync(context, accountId, operationId, cancellationToken) is { } stored)
         {
             return stored.Kind == JoinKind
-                ? FromStored(stored)
-                : LogJoin(Rejected(SyncMembershipRejection.OperationConflict), invitationId: null, scopeId: null);
+                ? (stored.Reason, stored.ScopeId)
+                : (LogJoin(SyncMembershipRejection.OperationConflict, invitationId: null, scopeId: null), Guid.Empty);
         }
 
         var invitation = await context
@@ -205,16 +205,16 @@ public sealed partial class SyncMembership
             .SingleOrDefaultAsync(cancellationToken);
         if (invitation is null)
         {
-            return LogJoin(Rejected(SyncMembershipRejection.InvitationNotFound), invitationId: null, scopeId: null);
+            return (LogJoin(SyncMembershipRejection.InvitationNotFound, invitationId: null, scopeId: null), Guid.Empty);
         }
 
         if (await accountLifecycle.EnsurePersonalScopeAsync(accountId, cancellationToken) == SyncBootstrapResult.AccountGone)
         {
-            return LogJoin(Rejected(SyncMembershipRejection.AccountGone), invitation.Id, invitation.ScopeId);
+            return (LogJoin(SyncMembershipRejection.AccountGone, invitation.Id, invitation.ScopeId), Guid.Empty);
         }
 
         var now = timeProvider.GetUtcNowInMilliseconds();
-        var operation = new SyncOperation(accountId, operationId, JoinKind, invitation.ScopeId, invitation.ScopeId, now);
+        var operation = new SyncOperation(accountId, operationId, JoinKind, invitation.ScopeId, invitation.ScopeId);
         var result = await operationRunner.RunAsync(
             operation,
             attemptCancellationToken =>
@@ -227,12 +227,11 @@ public sealed partial class SyncMembership
                 ),
             cancellationToken
         );
-        var membershipResult = ToMembershipResult(result, invitation.ScopeId);
-        return result.IsRepetition ? membershipResult : LogJoin(membershipResult, invitation.Id, invitation.ScopeId);
+        return (result.IsRepetition ? result.Rejection : LogJoin(result.Rejection, invitation.Id, invitation.ScopeId), invitation.ScopeId);
     }
 
     // The callback gets the limit that would reject the join and returns the final rejection, under the locks of the join
-    public async Task<SyncMembershipResult> JoinByOfferAsync(
+    public async Task<string?> JoinByOfferAsync(
         Guid accountId,
         Guid operationId,
         Guid scopeId,
@@ -242,11 +241,11 @@ public sealed partial class SyncMembership
     {
         if (await accountLifecycle.EnsurePersonalScopeAsync(accountId, cancellationToken) == SyncBootstrapResult.AccountGone)
         {
-            return Rejected(SyncMembershipRejection.AccountGone);
+            return SyncMembershipRejection.AccountGone;
         }
 
         var now = timeProvider.GetUtcNowInMilliseconds();
-        var operation = new SyncOperation(accountId, operationId, JoinByOfferKind, scopeId, scopeId, now);
+        var operation = new SyncOperation(accountId, operationId, JoinByOfferKind, scopeId, scopeId);
         return await RunLoggedOperationAsync(
             operation,
             attemptCancellationToken => JoinScopeAsync(operation, admitAsync, now, attemptCancellationToken),
@@ -254,8 +253,8 @@ public sealed partial class SyncMembership
         );
     }
 
-    // Under the lock of the scope, for operations of its owner that change nothing synced
-    public Task<SyncMembershipResult> RunOwnerOperationAsync(
+    // Under the lock of the scope, for operations with which its owner shares it without changing anything synced
+    public Task<string?> RunOwnerOperationAsync(
         Guid accountId,
         Guid operationId,
         string kind,
@@ -264,9 +263,9 @@ public sealed partial class SyncMembership
         CancellationToken cancellationToken = default
     ) =>
         RunLoggedOperationAsync(
-            new SyncOperation(accountId, operationId, kind, scopeId, scopeId, timeProvider.GetUtcNowInMilliseconds()),
+            new SyncOperation(accountId, operationId, kind, scopeId, scopeId),
             async attemptCancellationToken =>
-                await ReadOwnerRejectionAsync(
+                await ReadSharingRejectionAsync(
                     accountId,
                     await context.LockScopeAsync(scopeId, attemptCancellationToken),
                     attemptCancellationToken
@@ -287,7 +286,7 @@ public sealed partial class SyncMembership
             : null;
     }
 
-    public Task<SyncMembershipResult> RemoveMemberAsync(
+    public Task<string?> RemoveMemberAsync(
         Guid accountId,
         Guid operationId,
         Guid scopeId,
@@ -296,7 +295,7 @@ public sealed partial class SyncMembership
     )
     {
         var now = timeProvider.GetUtcNowInMilliseconds();
-        var operation = new SyncOperation(accountId, operationId, RemoveMemberKind, scopeId, memberId, now);
+        var operation = new SyncOperation(accountId, operationId, RemoveMemberKind, scopeId, memberId);
         return RunLoggedOperationAsync(
             operation,
             attemptCancellationToken => RemoveMemberEntryAsync(operation, memberId, now, attemptCancellationToken),
@@ -304,13 +303,13 @@ public sealed partial class SyncMembership
         );
     }
 
-    public Task<SyncMembershipResult> LeaveAsync(Guid accountId, Guid operationId, Guid scopeId, CancellationToken cancellationToken = default)
+    public Task<string?> LeaveAsync(Guid accountId, Guid operationId, Guid scopeId, CancellationToken cancellationToken = default)
     {
-        var operation = new SyncOperation(accountId, operationId, LeaveKind, scopeId, scopeId, timeProvider.GetUtcNowInMilliseconds());
+        var operation = new SyncOperation(accountId, operationId, LeaveKind, scopeId, scopeId);
         return RunLoggedOperationAsync(operation, attemptCancellationToken => LeaveScopeAsync(operation, attemptCancellationToken), cancellationToken);
     }
 
-    public Task<SyncMembershipResult> EndSharingAsync(
+    public Task<string?> EndSharingAsync(
         Guid accountId,
         Guid operationId,
         Guid scopeId,
@@ -318,7 +317,7 @@ public sealed partial class SyncMembership
     )
     {
         var now = timeProvider.GetUtcNowInMilliseconds();
-        var operation = new SyncOperation(accountId, operationId, EndSharingKind, scopeId, scopeId, now);
+        var operation = new SyncOperation(accountId, operationId, EndSharingKind, scopeId, scopeId);
         return RunLoggedOperationAsync(
             operation,
             attemptCancellationToken => EndScopeSharingAsync(operation, now, attemptCancellationToken),
@@ -326,7 +325,7 @@ public sealed partial class SyncMembership
         );
     }
 
-    public Task<SyncMembershipResult> OfferOwnershipAsync(
+    public Task<string?> OfferOwnershipAsync(
         Guid accountId,
         Guid operationId,
         Guid scopeId,
@@ -335,7 +334,7 @@ public sealed partial class SyncMembership
     )
     {
         var now = timeProvider.GetUtcNowInMilliseconds();
-        var operation = new SyncOperation(accountId, operationId, OfferOwnershipKind, scopeId, memberId, now);
+        var operation = new SyncOperation(accountId, operationId, OfferOwnershipKind, scopeId, memberId);
         return RunLoggedOperationAsync(
             operation,
             attemptCancellationToken => OfferScopeOwnershipAsync(operation, memberId, now, attemptCancellationToken),
@@ -343,14 +342,14 @@ public sealed partial class SyncMembership
         );
     }
 
-    public Task<SyncMembershipResult> WithdrawOwnershipOfferAsync(
+    public Task<string?> WithdrawOwnershipOfferAsync(
         Guid accountId,
         Guid operationId,
         Guid scopeId,
         CancellationToken cancellationToken = default
     )
     {
-        var operation = new SyncOperation(accountId, operationId, WithdrawOwnershipOfferKind, scopeId, scopeId, timeProvider.GetUtcNowInMilliseconds());
+        var operation = new SyncOperation(accountId, operationId, WithdrawOwnershipOfferKind, scopeId, scopeId);
         return RunLoggedOperationAsync(
             operation,
             attemptCancellationToken => WithdrawScopeOwnershipOfferAsync(operation, attemptCancellationToken),
@@ -358,7 +357,7 @@ public sealed partial class SyncMembership
         );
     }
 
-    public Task<SyncMembershipResult> AcceptOwnershipOfferAsync(
+    public Task<string?> AcceptOwnershipOfferAsync(
         Guid accountId,
         Guid operationId,
         Guid scopeId,
@@ -366,7 +365,7 @@ public sealed partial class SyncMembership
     )
     {
         var now = timeProvider.GetUtcNowInMilliseconds();
-        var operation = new SyncOperation(accountId, operationId, AcceptOwnershipOfferKind, scopeId, scopeId, now);
+        var operation = new SyncOperation(accountId, operationId, AcceptOwnershipOfferKind, scopeId, scopeId);
         return RunLoggedOperationAsync(
             operation,
             attemptCancellationToken => AcceptScopeOwnershipOfferAsync(operation, now, attemptCancellationToken),
@@ -374,14 +373,14 @@ public sealed partial class SyncMembership
         );
     }
 
-    public Task<SyncMembershipResult> DeclineOwnershipOfferAsync(
+    public Task<string?> DeclineOwnershipOfferAsync(
         Guid accountId,
         Guid operationId,
         Guid scopeId,
         CancellationToken cancellationToken = default
     )
     {
-        var operation = new SyncOperation(accountId, operationId, DeclineOwnershipOfferKind, scopeId, scopeId, timeProvider.GetUtcNowInMilliseconds());
+        var operation = new SyncOperation(accountId, operationId, DeclineOwnershipOfferKind, scopeId, scopeId);
         return RunLoggedOperationAsync(
             operation,
             attemptCancellationToken => DeclineScopeOwnershipOfferAsync(operation, attemptCancellationToken),
@@ -389,26 +388,20 @@ public sealed partial class SyncMembership
         );
     }
 
-    private static SyncMembershipResult Rejected(string reason) => new(SyncResultStatus.Rejected.Key, reason, ScopeId: null);
-
-    private static SyncMembershipResult FromStored(SyncStoredClaim stored) => new(stored.Status.Key, stored.Reason, stored.ScopeId);
-
-    private static SyncMembershipResult ToMembershipResult(SyncOperationResult result, Guid scopeId) =>
-        new((result.Rejection is null ? SyncResultStatus.Applied : SyncResultStatus.Rejected).Key, result.Rejection, scopeId);
-
     private SyncInvitationPreview RejectPreview(string rejection, Guid? invitationId, Guid? scopeId)
     {
         LogInvitationUsed(PreviewKind, invitationId, scopeId, SyncResultStatus.Rejected.Key, rejection);
         return new SyncInvitationPreview(rejection, Kind: "", Label: "", OwnerName: "", IsMember: false);
     }
 
-    private SyncMembershipResult LogJoin(SyncMembershipResult result, Guid? invitationId, Guid? scopeId)
+    private string? LogJoin(string? rejection, Guid? invitationId, Guid? scopeId)
     {
-        LogInvitationUsed(JoinKind, invitationId, scopeId, result.Status, result.Reason);
-        return result;
+        var status = rejection is null ? SyncResultStatus.Applied : SyncResultStatus.Rejected;
+        LogInvitationUsed(JoinKind, invitationId, scopeId, status.Key, rejection);
+        return rejection;
     }
 
-    private async Task<SyncMembershipResult> RunLoggedOperationAsync(
+    private async Task<string?> RunLoggedOperationAsync(
         SyncOperation operation,
         Func<CancellationToken, Task<string?>> applyAsync,
         CancellationToken cancellationToken
@@ -420,7 +413,7 @@ public sealed partial class SyncMembership
             LogMembershipOperationRejected(operation.OperationId, operation.Kind, operation.ScopeId, rejection);
         }
 
-        return ToMembershipResult(result, operation.ScopeId);
+        return result.Rejection;
     }
 
     private async Task<string?> JoinScopeAsync(
@@ -938,14 +931,9 @@ public sealed partial class SyncMembership
         context.PrepareSyncUnitAttempt();
         await context.SetLockTimeoutAsync(lockTimeout, cancellationToken);
         var scope = await context.LockScopeAsync(scopeId, cancellationToken);
-        if (await ReadOwnerRejectionAsync(accountId, scope, cancellationToken) is { } rejection)
+        if (await ReadSharingRejectionAsync(accountId, scope, cancellationToken) is { } rejection)
         {
             return new SyncInvitationCreation(rejection, Guid.Empty, default);
-        }
-
-        if (!(await accessSource.ReadAsync(accountId, cancellationToken)).MayShare)
-        {
-            return new SyncInvitationCreation(SyncMembershipRejection.AccountMayNotShare, Guid.Empty, default);
         }
 
         var validInvitationCount = await context
@@ -995,6 +983,10 @@ public sealed partial class SyncMembership
             .ExecuteUpdateAsync(setters => setters.SetProperty(invitation => invitation.EndedAt, now), cancellationToken);
         return null;
     }
+
+    private async Task<string?> ReadSharingRejectionAsync(Guid accountId, SyncScope? scope, CancellationToken cancellationToken) =>
+        await ReadOwnerRejectionAsync(accountId, scope, cancellationToken)
+        ?? ((await accessSource.ReadAsync(accountId, cancellationToken)).MayShare ? null : SyncMembershipRejection.AccountMayNotShare);
 
     private async Task<string?> ReadOwnerRejectionAsync(Guid accountId, SyncScope? scope, CancellationToken cancellationToken)
     {

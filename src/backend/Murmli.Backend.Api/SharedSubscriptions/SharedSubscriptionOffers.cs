@@ -3,7 +3,6 @@ using Murmli.Backend.Billing.Settings;
 using Murmli.Backend.Data;
 using Murmli.Backend.Data.Billing;
 using Murmli.Backend.Data.Sync;
-using Murmli.Backend.Sync.Accounts;
 using Murmli.Backend.Sync.Membership;
 using Murmli.Backend.Sync.Operations;
 
@@ -14,7 +13,6 @@ internal sealed class SharedSubscriptionOffers(
     SharedSubscriptionReader reader,
     SyncMembership syncMembership,
     SyncOperationRunner operationRunner,
-    ISyncAccountAccessSource accessSource,
     BillingSettingsReader settingsReader,
     TimeProvider timeProvider
 )
@@ -31,7 +29,7 @@ internal sealed class SharedSubscriptionOffers(
     )
     {
         var lifetime = await settingsReader.GetAsync(BillingSettings.SharedSubscriptionInvitationLifetime, cancellationToken);
-        var result = await syncMembership.RunOwnerOperationAsync(
+        var rejection = await syncMembership.RunOwnerOperationAsync(
             accountId,
             operationId,
             OfferScopeKind,
@@ -39,7 +37,7 @@ internal sealed class SharedSubscriptionOffers(
             attemptCancellationToken => ReplaceOffersAsync(accountId, scopeId, timeProvider.GetUtcNow() + lifetime, attemptCancellationToken),
             cancellationToken
         );
-        if (result.Reason is { } rejection)
+        if (rejection is not null)
         {
             return (rejection, null);
         }
@@ -55,7 +53,7 @@ internal sealed class SharedSubscriptionOffers(
 
     public async Task<string?> AcceptAsync(Guid accountId, Guid operationId, Guid scopeId, CancellationToken cancellationToken = default)
     {
-        var result = await syncMembership.JoinByOfferAsync(
+        var rejection = await syncMembership.JoinByOfferAsync(
             accountId,
             operationId,
             scopeId,
@@ -70,13 +68,13 @@ internal sealed class SharedSubscriptionOffers(
             cancellationToken
         );
         // A deleted list takes its offers with it
-        return result.Reason == SyncMembershipRejection.InvitationNotFound ? SharedSubscriptionRejection.OfferNotOpen : result.Reason;
+        return rejection == SyncMembershipRejection.InvitationNotFound ? SharedSubscriptionRejection.OfferNotOpen : rejection;
     }
 
     public async Task<string?> DeclineAsync(Guid accountId, Guid operationId, Guid scopeId, CancellationToken cancellationToken = default) =>
         (
             await operationRunner.RunAsync(
-                new SyncOperation(accountId, operationId, DeclineOfferKind, scopeId, scopeId, timeProvider.GetUtcNow()),
+                new SyncOperation(accountId, operationId, DeclineOfferKind, scopeId, scopeId),
                 async attemptCancellationToken =>
                     await TryAnswerAsync(accountId, scopeId, ScopeOfferAnswer.Declined, attemptCancellationToken)
                         ? null
@@ -87,11 +85,6 @@ internal sealed class SharedSubscriptionOffers(
 
     private async Task<string?> ReplaceOffersAsync(Guid accountId, Guid scopeId, DateTimeOffset expiresAt, CancellationToken cancellationToken)
     {
-        if (!(await accessSource.ReadAsync(accountId, cancellationToken)).MayShare)
-        {
-            return SyncMembershipRejection.AccountMayNotShare;
-        }
-
         if (
             await reader.FindOfAccountAsync(accountId, cancellationToken) is not { } found
             || await context.LockSharedSubscriptionAsync(found.Id, cancellationToken) is null

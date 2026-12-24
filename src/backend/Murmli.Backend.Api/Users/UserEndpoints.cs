@@ -43,12 +43,12 @@ internal static class UserEndpoints
     {
         if (httpContext.Features.Get<AccountFeature>() is not { IsBeingDeleted: false } account)
         {
-            return AccountGone();
+            return CommonProblems.AccountGone();
         }
 
         if (request?.DisplayName is null)
         {
-            return TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest, type: ProblemTypes.InvalidRequest);
+            return CommonProblems.InvalidRequest();
         }
 
         if (!DisplayNames.TryNormalize(request.DisplayName, out var displayName, out var reason))
@@ -72,7 +72,7 @@ internal static class UserEndpoints
                 type: ProblemTypes.DisplayNameChangeLimitReached,
                 extensions: new Dictionary<string, object?> { ["nextChangeAt"] = nextChangeAt.ToUnixTimeMilliseconds() }
             ),
-            { Status: SyncDisplayNameChangeStatus.AccountGone } => AccountGone(),
+            { Status: SyncDisplayNameChangeStatus.AccountGone } => CommonProblems.AccountGone(),
             _ => throw new UnreachableException(),
         };
     }
@@ -87,6 +87,4 @@ internal static class UserEndpoints
 
         return TypedResults.Problem(statusCode: StatusCodes.Status502BadGateway);
     }
-
-    private static ProblemHttpResult AccountGone() => TypedResults.Problem(statusCode: StatusCodes.Status410Gone, type: ProblemTypes.AccountGone);
 }

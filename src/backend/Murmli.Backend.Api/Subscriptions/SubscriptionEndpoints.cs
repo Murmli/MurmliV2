@@ -44,7 +44,7 @@ internal static class SubscriptionEndpoints
     {
         if (httpContext.Features.Get<AccountFeature>() is not { IsBeingDeleted: false } account)
         {
-            return AccountGone();
+            return CommonProblems.AccountGone();
         }
 
         if (!rateLimiter.TryAcquire(account.AccountId, out var retryAfter))
@@ -57,7 +57,7 @@ internal static class SubscriptionEndpoints
             // The app may close right after the purchase, its state must still arrive
             var result = await refresher.RefreshAsync(account.AccountId, CancellationToken.None);
             return result == SubscriptionRefreshResult.AccountGone
-                ? AccountGone()
+                ? CommonProblems.AccountGone()
                 : TypedResults.Ok(new PurchaseReportResponse(result == SubscriptionRefreshResult.Changed));
         }
         catch (RevenueCatUnavailableException)
@@ -65,6 +65,4 @@ internal static class SubscriptionEndpoints
             return TypedResults.Problem(statusCode: StatusCodes.Status502BadGateway, type: ProblemTypes.StoreUnavailable);
         }
     }
-
-    private static IResult AccountGone() => TypedResults.Problem(statusCode: StatusCodes.Status410Gone, type: ProblemTypes.AccountGone);
 }
