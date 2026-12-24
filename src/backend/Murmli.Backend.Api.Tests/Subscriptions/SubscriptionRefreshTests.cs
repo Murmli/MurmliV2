@@ -20,6 +20,9 @@ public class SubscriptionRefreshTests(PostgresFixture postgres) : IClassFixture<
 
     private const string StoreUnavailable = "tag:murmli.de,2026:store-unavailable";
 
+    // Of the product that RevenueCatSteps uses
+    private const int Quota = 50;
+
     private readonly string connectionString = postgres.CreateDatabaseConnectionString();
 
     [Fact]
@@ -39,7 +42,7 @@ public class SubscriptionRefreshTests(PostgresFixture postgres) : IClassFixture<
         Assert.Equal((Start, Start.AddDays(30)), (stored.PaidPeriodStartsAt, stored.PaidPeriodEndsAt));
         var booking = (await CreditQueries.ReadAsync(api, accountId)).GetBooking(CreditSteps.StartingCreditsExpiryOperationId);
         Assert.Equal(CreditExpiryCause.Subscription, booking.Cause);
-        Assert.Equal(0, await CreditSteps.GetBalanceAsync(api, accountId));
+        Assert.Equal(Quota, await CreditSteps.GetBalanceAsync(api, accountId));
     }
 
     [Fact]
@@ -331,6 +334,7 @@ public class SubscriptionRefreshTests(PostgresFixture postgres) : IClassFixture<
 
         api.TimeProvider.SetUtcNow(Start.AddDays(34));
         Assert.True(await IsActiveAsync(api, accountId));
+        Assert.Equal(0, await CreditSteps.GetBalanceAsync(api, accountId));
         var stored = Assert.Single(await ReadSubscriptionsAsync(api));
         Assert.Equal((Start, Start.AddDays(30)), (stored.PaidPeriodStartsAt, stored.PaidPeriodEndsAt));
 
@@ -344,6 +348,7 @@ public class SubscriptionRefreshTests(PostgresFixture postgres) : IClassFixture<
         stored = Assert.Single(await ReadSubscriptionsAsync(api));
         Assert.Equal((Start.AddDays(30), Start.AddDays(60)), (stored.PaidPeriodStartsAt, stored.PaidPeriodEndsAt));
         Assert.True(await IsActiveAsync(api, accountId));
+        Assert.Equal(Quota, await CreditSteps.GetBalanceAsync(api, accountId));
     }
 
     [Theory]
@@ -424,22 +429,16 @@ public class SubscriptionRefreshTests(PostgresFixture postgres) : IClassFixture<
         var accountId = await api.GetMeAsync(AuthUserId);
         api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
         await RefreshAsync(api, AuthUserId);
-        await CreditSteps.GrantAsync(
-            api,
-            accountId,
-            "own",
-            50,
-            Start.AddDays(
-                use switch
-                {
-                    "otherLot" => 40,
-                    "usedAndExpired" => 5,
-                    _ => 30,
-                }
-            )
-        );
-        await CreditSteps.GrantAsync(api, accountId, "other", 70, Start.AddDays(use == "otherLot" ? 30 : 40));
-        await new DatabaseAdministration(connectionString).SetLotSubscriptionAsync(accountId, "sub1", grantedAmount: 50);
+        await CreditSteps.GrantAsync(api, accountId, "other", 70, Start.AddDays(use == "otherLot" ? 20 : 40));
+        if (use == "usedAndExpired")
+        {
+            await CreditSteps.ExecuteAsync(
+                api,
+                accountId,
+                (balance, cancellationToken) => balance.TryGrantQuotaAsync("sub1", Start.AddDays(-25), Start.AddDays(5), 40, cancellationToken)
+            );
+        }
+
         if (use != "nothing")
         {
             await CreditSteps.DebitAsync(api, accountId, "order", 8);
@@ -494,7 +493,7 @@ public class SubscriptionRefreshTests(PostgresFixture postgres) : IClassFixture<
         await RefreshAsync(api, AuthUserId);
         Assert.True(await IsActiveAsync(api, accountId));
         Assert.False(await IsLockedAsync(api, accountId));
-        Assert.Equal(5, await CreditSteps.GetBalanceAsync(api, accountId));
+        Assert.Equal(Quota + 5, await CreditSteps.GetBalanceAsync(api, accountId));
 
         api.TimeProvider.SetUtcNow(Start.AddDays(40));
         api.RevenueCat.SetSubscriptions(accountId, CreateExpiredSubscription("sub1", 30, 60));
@@ -527,7 +526,7 @@ public class SubscriptionRefreshTests(PostgresFixture postgres) : IClassFixture<
 
         Assert.Single((await CreditQueries.ReadAsync(api, accountId)).Bookings, booking => booking.Cause == CreditExpiryCause.StoreRefund);
         Assert.False(await IsLockedAsync(api, accountId));
-        Assert.Equal(0, await CreditSteps.GetBalanceAsync(api, accountId));
+        Assert.Equal(Quota, await CreditSteps.GetBalanceAsync(api, accountId));
     }
 
     [Theory]
@@ -576,9 +575,7 @@ public class SubscriptionRefreshTests(PostgresFixture postgres) : IClassFixture<
         var accountId = await api.GetMeAsync(AuthUserId);
         api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
         await RefreshAsync(api, AuthUserId);
-        await CreditSteps.GrantAsync(api, accountId, "own", 50, Start.AddDays(30));
         var administration = new DatabaseAdministration(connectionString);
-        await administration.SetLotSubscriptionAsync(accountId, "sub1", grantedAmount: 50);
         await CreditSteps.DebitAsync(api, accountId, "order", 8);
         api.RevenueCat.SetSubscriptions(accountId, CreateExpiredSubscription("sub1", 0, 30));
         await administration.FailWritesAsync("billing.bookings", "INSERT", "NEW.kind = 'expiry'", "23514");
@@ -672,6 +669,8 @@ public class SubscriptionRefreshTests(PostgresFixture postgres) : IClassFixture<
                 JsonObject[] subscriptions = [CreateSubscription($"a{round}", 0, 30), CreateSubscription($"b{round}", 0, 30)];
                 api.RevenueCat.SetSubscriptions(accountId, subscriptions);
                 api.RevenueCat.SetSubscriptions(otherAccountId, subscriptions);
+                // Two accounts that grant the same quota at once can fail with 23505, which is not the subject here
+                await RefreshAsync(api, otherAuthUserId);
                 var reportsBefore = Enumerable
                     .Range(0, 6)
                     .Select(index => ReportPurchaseAsync(api, index % 2 == 0 ? authUserId : otherAuthUserId))
@@ -709,8 +708,6 @@ public class SubscriptionRefreshTests(PostgresFixture postgres) : IClassFixture<
         var accountId = await api.GetMeAsync(AuthUserId);
         api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
         await RefreshAsync(api, AuthUserId);
-        await CreditSteps.GrantAsync(api, accountId, "own", 50, Start.AddDays(30));
-        await new DatabaseAdministration(api.ConnectionString).SetLotSubscriptionAsync(accountId, "sub1", grantedAmount: 50);
         await CreditSteps.DebitAsync(api, accountId, "order", 8);
         api.TimeProvider.SetUtcNow(Start.AddDays(10));
         return accountId;

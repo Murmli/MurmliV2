@@ -99,18 +99,16 @@ Störungen der Datenbank beantwortet an allen Endpunkten des Teilens `DatabaseDi
 
 ## Credits
 
-Zwei Endpunkte für die App ([#278](https://github.com/Murmli/MurmliV2/issues/278)): `GET /v1/credits` liefert den Kontostand, aus dem das Konto bezahlt, und die Preise der Aktionen, die Credits kosten, `GET /v1/credits/bookings` den Verlauf der Buchungen dieses Kontostands. Die Handler liegen in `Murmli.Backend.Api/Credits` (`CreditEndpoints`), die Regeln dahinter stehen in [billing.md](billing.md#kontostand). Zeiten sind Unix-Millisekunden, Konto-IDs stehen in keiner Antwort. Alle Werte hier sind erfunden.
+Zwei Endpunkte für die App ([#278](https://github.com/Murmli/MurmliV2/issues/278)): `GET /v1/credits` liefert den Kontostand, aus dem das Konto bezahlt, das Kontingent des laufenden Abo-Zeitraums ([#282](https://github.com/Murmli/MurmliV2/issues/282)) und die Preise der Aktionen, die Credits kosten, `GET /v1/credits/bookings` den Verlauf der Buchungen dieses Kontostands. Die Handler liegen in `Murmli.Backend.Api/Credits` (`CreditEndpoints`), die Regeln dahinter stehen in [billing.md](billing.md#kontostand). Zeiten sind Unix-Millisekunden, Konto-IDs stehen in keiner Antwort. Alle Werte hier sind erfunden.
 
 `GET /v1/credits`:
 
 ```json
 {
-  "balance": 17,
+  "balance": 5,
   "origin": "own",
-  "lots": [
-    { "remaining": 5, "expiresAt": 1767225600000 },
-    { "remaining": 12, "expiresAt": null }
-  ],
+  "lots": [{ "remaining": 5, "expiresAt": 1767225600000 }],
+  "period": { "quota": 8, "endsAt": 1767225600000 },
   "prices": [{ "actionKind": "refineShoppingListItem", "price": 3 }]
 }
 ```
@@ -122,6 +120,9 @@ Zwei Endpunkte für die App ([#278](https://github.com/Murmli/MurmliV2/issues/27
 | `lots` | Liste | Chargen, die jetzt zählen und einen Rest ungleich 0 haben, in der Reihenfolge, in der Abbuchungen sie nutzen: früheste Verfallsdaten zuerst, Chargen ohne zuletzt; leer ohne Credits |
 | `lots[].remaining` | Zahl | Rest der Charge, auch unter 0 |
 | `lots[].expiresAt` | Zahl oder `null` | Verfallsdatum, ab genau diesem Zeitpunkt zählt die Charge nicht mehr |
+| `period` | Objekt oder `null` | der laufende bezahlte Zeitraum eines Abos, der zuerst endet, solange sein [Kontingent](billing.md#kontingent) zählt |
+| `period.quota` | Zahl | Kontingent, das der Zeitraum gebracht hat, die volle Menge; was davon übrig ist, steht in `lots` |
+| `period.endsAt` | Zahl | Ende des Zeitraums, ab dem das Kontingent verfallen ist |
 | `prices` | Liste | ein Eintrag je Art einer Aktion |
 | `prices[].actionKind` | Text | feste Kennung der Art: `refineShoppingListItem` (Bereinigen eines rohen Eintrags der Einkaufsliste) |
 | `prices[].price` | Zahl | Preis über 0, den eine Abbuchung jetzt nähme |
@@ -134,8 +135,7 @@ Zwei Endpunkte für die App ([#278](https://github.com/Murmli/MurmliV2/issues/27
     { "kind": "expiry", "cause": "date", "actionKind": null, "amount": -8, "bookedAt": 1764633600000 },
     { "kind": "reversal", "cause": null, "actionKind": "refineShoppingListItem", "amount": 3, "bookedAt": 1764417660000 },
     { "kind": "debit", "cause": null, "actionKind": "refineShoppingListItem", "amount": -3, "bookedAt": 1764417600000 },
-    { "kind": "quota", "cause": null, "actionKind": null, "amount": 8, "bookedAt": 1764331260000 },
-    { "kind": "startingCredits", "cause": null, "actionKind": null, "amount": 19, "bookedAt": 1764331200000 }
+    { "kind": "quota", "cause": null, "actionKind": null, "amount": 8, "bookedAt": 1764331260000 }
   ],
   "nextCursor": null
 }
@@ -157,9 +157,9 @@ Jeder Handler prüft in dieser Reihenfolge:
 2. Nur beim Verlauf: Ist `cursor` angegeben, aber nicht lesbar (auch leer oder mehrfach), 400 `invalid-request`. Die App beginnt dann wieder mit der ersten Seite.
 
 - Der Stand gilt zum Beginn der Anfrage nach dem `TimeProvider`. Ist ein Verfall fällig, buchen ihn beide Endpunkte, bevor sie lesen ([billing.md](billing.md#verfall)), so passen Kontostand und Verlauf in jeder Reihenfolge der Aufrufe zusammen: Ein `GET` schreibt hier also absichtlich. Wird die Sperre des Kontostands dafür nicht rechtzeitig frei (`Billing:LockTimeout`), kommt die 503 von `DatabaseDisturbanceFilter` statt einer Antwort ohne den Verfall, und die nächste Anfrage holt ihn nach.
+- `period` ist `null` ohne laufenden bezahlten Zeitraum, also ohne Abo, nach dem Ende eines Zeitraums, bis der Store die Verlängerung meldet (auch im Zahlungsaufschub), und nach einer Erstattung, außerdem, wenn der Zeitraum kein [Kontingent](billing.md#kontingent) gebracht hat, etwa bei einem Produkt ohne Wert. Ob das Konto ein Abo hat, sagt das Feld deshalb nicht. Ist das Kontingent aufgebraucht, bleibt `period` stehen, obwohl seine Charge in `lots` fehlt.
 - Die Preise stammen aus denselben Einstellungen wie die Abbuchung ([billing.md](billing.md#lesen-für-die-app)). Ein geänderter Preis gilt auf jeder Instanz spätestens nach `Billing:SettingsCacheDuration`, ohne Neustart und ohne Update der App.
 - Die Seiten folgen dem Zeitpunkt der Buchung, bei Gleichstand ihrer Id. Der Cursor ist die Stelle der letzten gezeigten Buchung (Zeitpunkt und Id als Base64url, `CreditBookingCursor`), die nächste Seite beginnt direkt danach. Neue Buchungen stehen am Anfang und verschieben keine spätere Seite, die App sieht sie nach einem neuen Laden. Dasselbe gilt für eine Buchung mit früherem Zeitpunkt, die erst nach dem Laden ihrer Stelle gespeichert wurde (eine Abbuchung nimmt ihren Zeitpunkt, bevor sie auf die Sperre wartet). Die Reihenfolge innerhalb einer Millisekunde ist beliebig, aber auf jeder Seite dieselbe.
-- Derzeit entstehen Startguthaben, Abbuchungen, Rückbuchungen und der Verfall mit dem Anlass `subscription` ([billing.md](billing.md#abo-stand)), und keine Charge hat ein Verfallsdatum oder gehört zu einem Abo. Das Kontingent und mit ihm der Verfall nach Datum und nach einer Erstattung (`storeRefund`) kommen mit [#282](https://github.com/Murmli/MurmliV2/issues/282), dieser Punkt entfällt, sobald es gebaut ist.
 - Beide Antworten kommen allein aus den eigenen Daten, ohne Aufruf eines anderen Dienstes. Ein Rate-Limit gibt es deshalb nicht, wie bei `GET /v1/users/me`.
 - Für die App gilt:
   - Unbekannte Felder ignoriert sie, und einen unbekannten Wert von `origin`, `kind`, `cause` oder `actionKind` zeigt sie mit einem allgemeinen Text.

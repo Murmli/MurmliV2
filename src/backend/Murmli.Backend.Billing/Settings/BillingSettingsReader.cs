@@ -37,6 +37,14 @@ public sealed partial class BillingSettingsReader
         return setting.Parse(values[setting.Name]);
     }
 
+    // Null for a setting per product without a default
+    public async Task<T?> FindAsync<T>(BillingSetting<T> setting, CancellationToken cancellationToken = default)
+        where T : struct, IParsable<T>, IComparable<T>
+    {
+        var values = cache.Find() ?? await LoadAsync(cancellationToken);
+        return values.TryGetValue(setting.Name, out var value) ? setting.Parse(value) : null;
+    }
+
     private async Task<IReadOnlyDictionary<string, string>> LoadAsync(CancellationToken cancellationToken)
     {
         // Taken before the query: no value outlives the cache duration, whichever of several concurrent loads is stored last
@@ -49,9 +57,10 @@ public sealed partial class BillingSettingsReader
         foreach (var settingName in values.Keys.Where(settingName => !defaults.Contains(settingName)))
         {
             LogSettingWithoutDefault(settingName);
+            values.Remove(settingName);
         }
 
-        foreach (var setting in BillingSettings.All)
+        foreach (var setting in defaults.Settings)
         {
             if (!values.TryGetValue(setting.Name, out var value) || !setting.Accepts(value))
             {

@@ -67,7 +67,8 @@ public static class HostApplicationBuilderExtensions
             provider.GetRequiredService<RevenueCatClient>(),
             provider.GetRequiredService<CreditLedger>(),
             provider.GetRequiredService<BillingSettingsReader>(),
-            provider.GetRequiredService<TimeProvider>()
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<ILogger<SubscriptionRefresher>>()
         ));
         builder.Services.AddScoped(provider => new SubscriptionReader(
             provider.GetRequiredService<MurmliDbContext>(),

@@ -14,8 +14,8 @@ internal sealed class BillingSettingsSeeder(IServiceScopeFactory scopeFactory) :
         await using var scope = scopeFactory.CreateAsyncScope();
         var defaults = scope.ServiceProvider.GetRequiredService<BillingDefaults>();
         var context = scope.ServiceProvider.GetRequiredService<MurmliDbContext>();
-        string[] names = [.. BillingSettings.All.Select(setting => setting.Name)];
-        string[] values = [.. BillingSettings.All.Select(defaults.Get)];
+        string[] names = [.. defaults.Settings.Select(setting => setting.Name)];
+        string[] values = [.. defaults.Settings.Select(defaults.Get)];
         // ExecuteSqlAsync does not retry by itself; a replay finds the entries and changes nothing.
         // NOT EXISTS never waits for an open manual change of an entry; ON CONFLICT covers instances starting at the same time
         await context

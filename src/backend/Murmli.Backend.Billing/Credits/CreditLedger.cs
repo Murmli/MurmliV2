@@ -13,8 +13,6 @@ namespace Murmli.Backend.Billing.Credits;
 
 public sealed class CreditLedger
 {
-    private const int MaximumOperationIdLength = 200;
-
     private readonly MurmliDbContext context;
 
     private readonly BillingTelemetry telemetry;
@@ -37,12 +35,17 @@ public sealed class CreditLedger
         context.Set<CreditBalance>().Add(new CreditBalance { AccountId = accountId });
         if (amount > 0)
         {
+            var bookedAt = now.TruncateToMilliseconds();
             AddGrant(
-                new CreditOperation(accountId, "starting-credits", Guid.NewGuid(), now.TruncateToMilliseconds()),
-                Guid.NewGuid(),
-                CreditBookingKind.StartingCredits,
-                amount,
-                expiresAt: null
+                new CreditOperation(accountId, "starting-credits", Guid.NewGuid(), bookedAt),
+                new CreditLot
+                {
+                    Id = Guid.NewGuid(),
+                    AccountId = accountId,
+                    Kind = CreditBookingKind.StartingCredits,
+                    Amount = amount,
+                    CreatedAt = bookedAt,
+                }
             );
         }
     }
@@ -108,21 +111,6 @@ public sealed class CreditLedger
                 booking.BookedAt
             ))
             .ToListAsync(cancellationToken);
-    }
-
-    public Task<CreditBookingResult> GrantAsync(
-        Guid accountId,
-        string operationId,
-        CreditBookingKind kind,
-        int amount,
-        DateTimeOffset? expiresAt,
-        CancellationToken cancellationToken = default
-    )
-    {
-        ThrowIfNotPositive(amount);
-        var operation = CreateOperation(accountId, operationId);
-        var lotId = Guid.NewGuid();
-        return BookAsync(operation, _ => AddGrant(operation, lotId, kind, amount, expiresAt?.TruncateToMilliseconds()), cancellationToken);
     }
 
     // The callback may run again. It writes through the same context without saving, so its changes and the bookings commit together.
@@ -239,27 +227,6 @@ public sealed class CreditLedger
         );
     }
 
-    private Task<CreditBookingResult> BookAsync(CreditOperation operation, Action<List<CreditLot>> addBooking, CancellationToken cancellationToken) =>
-        ExecuteUnitAsync(
-            async attemptCancellationToken =>
-            {
-                if (await LockOrCreateBalanceAsync(operation.AccountId, attemptCancellationToken) is null)
-                {
-                    return CreditBookingResult.AccountGone;
-                }
-
-                if (await IsBookedAsync(operation, attemptCancellationToken))
-                {
-                    return CreditBookingResult.AlreadyBooked;
-                }
-
-                addBooking(await ExpireDueLotsAsync(operation.AccountId, operation.BookedAt, attemptCancellationToken));
-                await context.SaveChangesAsync(attemptCancellationToken);
-                return CreditBookingResult.Booked;
-            },
-            cancellationToken
-        );
-
     private async Task<TResult> ExecuteUnitAsync<TResult>(
         Func<CancellationToken, Task<TResult>> executeAttemptAsync,
         CancellationToken cancellationToken
@@ -322,13 +289,8 @@ public sealed class CreditLedger
             return balance;
         }
 
-        // The lock on the account waits for an open deletion and then finds no account instead of failing on the foreign key
         await context.Database.ExecuteSqlAsync(
-            $"""
-            INSERT INTO billing.balances (account_id)
-            SELECT id FROM identity.users WHERE id = {accountId} FOR KEY SHARE
-            ON CONFLICT (account_id) DO NOTHING
-            """,
+            $"INSERT INTO billing.balances (account_id) VALUES ({accountId}) ON CONFLICT (account_id) DO NOTHING",
             cancellationToken
         );
         // A concurrent unit may have inserted the row, then only this lock protects it
@@ -365,20 +327,11 @@ public sealed class CreditLedger
         return [.. lots.Where(lot => lot.ExpiredAt is null)];
     }
 
-    private void AddGrant(CreditOperation operation, Guid lotId, CreditBookingKind kind, int amount, DateTimeOffset? expiresAt)
+    internal void AddGrant(CreditOperation operation, CreditLot lot)
     {
-        var lot = new CreditLot
-        {
-            Id = lotId,
-            AccountId = operation.AccountId,
-            Kind = kind,
-            Amount = amount,
-            ExpiresAt = expiresAt,
-            CreatedAt = operation.BookedAt,
-        };
         context.Set<CreditLot>().Add(lot);
-        AddBooking(operation, kind, amount);
-        ChangeRemaining(operation, lot, amount);
+        AddBooking(operation, lot.Kind, lot.Amount);
+        ChangeRemaining(operation, lot, lot.Amount);
     }
 
     private void AddDebit(CreditOperation operation, CreditActionKind actionKind, List<CreditLot> lots, int amount)
@@ -481,16 +434,8 @@ public sealed class CreditLedger
             );
     }
 
-    private CreditOperation CreateOperation(Guid accountId, string operationId)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(operationId);
-        if (operationId.Length > MaximumOperationIdLength)
-        {
-            throw new ArgumentException($"An operation id has at most {MaximumOperationIdLength} characters.", nameof(operationId));
-        }
-
-        return new CreditOperation(accountId, operationId, Guid.NewGuid(), timeProvider.GetUtcNow().TruncateToMilliseconds());
-    }
+    private CreditOperation CreateOperation(Guid accountId, string operationId) =>
+        new(accountId, operationId, Guid.NewGuid(), timeProvider.GetUtcNow().TruncateToMilliseconds());
 
     private static bool IsDue(CreditLot lot, DateTimeOffset now) => lot.ExpiresAt <= now;
 

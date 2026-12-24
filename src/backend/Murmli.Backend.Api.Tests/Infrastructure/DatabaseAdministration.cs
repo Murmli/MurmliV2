@@ -134,20 +134,6 @@ internal sealed class DatabaseAdministration(string connectionString)
             ("target", accountId)
         );
 
-    // Without an amount every lot of the account
-    public async Task SetLotSubscriptionAsync(Guid accountId, string subscriptionId, int? grantedAmount = null)
-    {
-        await using var connection = new NpgsqlConnection(connectionStringBuilder.ConnectionString);
-        await connection.OpenAsync(TestContext.Current.CancellationToken);
-        await ExecuteAsync(
-            connection,
-            "UPDATE billing.lots SET subscription_id = @subscription WHERE account_id = @target AND amount = coalesce(@amount, amount)",
-            ("subscription", subscriptionId),
-            ("target", accountId),
-            ("amount", (object?)grantedAmount ?? DBNull.Value)
-        );
-    }
-
     public async Task FailLastRequestUpdatesAsync()
     {
         await using var connection = new NpgsqlConnection(connectionStringBuilder.ConnectionString);

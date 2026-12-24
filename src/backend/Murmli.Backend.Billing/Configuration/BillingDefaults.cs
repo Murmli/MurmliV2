@@ -11,6 +11,8 @@ internal sealed class BillingDefaults(IOptions<BillingOptions> options)
     // BillingOptionsValidator has accepted the options by the time Value returns, so every name has a text
     private readonly Dictionary<string, string?> values = Parse(options.Value.Defaults)!;
 
+    public IReadOnlyList<BillingSetting> Settings => field ??= BillingSettings.GetAll(values.Keys);
+
     public bool Contains(string settingName) => values.ContainsKey(settingName);
 
     public string Get(BillingSetting setting) => values[setting.Name]!;

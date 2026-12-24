@@ -224,7 +224,7 @@ public static class WebApplicationExtensions
             .ProducesProblem(StatusCodes.Status410Gone)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
             .WithDescription(
-                "Returns the credit balance the account pays from with its origin, its lots and the price per kind of action. The values and the problem types are described in docs/api.md."
+                "Returns the credit balance the account pays from with its origin, its lots, the quota of the running subscription period and the price per kind of action. The values and the problem types are described in docs/api.md."
             )
             .AddEndpointFilter<DatabaseDisturbanceFilter>();
         version1

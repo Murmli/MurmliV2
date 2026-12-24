@@ -12,6 +12,8 @@ public class CreditLot
 
     public string? SubscriptionId { get; set; }
 
+    public DateTimeOffset? PeriodStartsAt { get; set; }
+
     public int Remaining { get; set; }
 
     public DateTimeOffset? ExpiresAt { get; set; }

@@ -277,6 +277,10 @@ namespace Murmli.Backend.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("kind");
 
+                    b.Property<DateTimeOffset?>("PeriodStartsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("period_starts_at");
+
                     b.Property<int>("Remaining")
                         .HasColumnType("integer")
                         .HasColumnName("remaining");
@@ -291,9 +295,15 @@ namespace Murmli.Backend.Data.Migrations
                     b.HasIndex("AccountId")
                         .HasDatabaseName("ix_lots_account_id");
 
+                    b.HasIndex("SubscriptionId", "PeriodStartsAt")
+                        .IsUnique()
+                        .HasDatabaseName("ux_lots_subscription_id_period_starts_at");
+
                     b.ToTable("lots", "billing", t =>
                         {
                             t.HasCheckConstraint("ck_lots_amount", "amount > 0");
+
+                            t.HasCheckConstraint("ck_lots_period", "(subscription_id IS NULL) = (period_starts_at IS NULL)");
                         });
                 });
 

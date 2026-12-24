@@ -25,6 +25,21 @@ public class BillingSettingsSeederTests(PostgresFixture postgres) : IClassFixtur
     }
 
     [Fact]
+    public async Task StartingAsync_DefaultsNameProducts_CreatesTheirEntriesAndKeepsExistingOnes()
+    {
+        await (await StartApiAsync("""{"SubscriptionQuota.prodA":5,"SubscriptionShareable.prodA":true}""")).DisposeAsync();
+
+        await using var api = await StartApiAsync(
+            """{"SubscriptionQuota.prodA":6,"SubscriptionQuota.prodB":"7","SubscriptionShareable.prodB":false,"Subscriptionquota.prodC":8}"""
+        );
+
+        var entries = await ReadEntriesAsync(api);
+        Assert.Equal(("5", "7"), (entries["SubscriptionQuota.prodA"], entries["SubscriptionQuota.prodB"]));
+        Assert.Equal(("true", "false"), (entries["SubscriptionShareable.prodA"], entries["SubscriptionShareable.prodB"]));
+        Assert.DoesNotContain("Subscriptionquota.prodC", entries.Keys);
+    }
+
+    [Fact]
     public async Task StartingAsync_InstancesStartingConcurrently_CreateOneEntry()
     {
         await using var api = await StartApiAsync("{}");

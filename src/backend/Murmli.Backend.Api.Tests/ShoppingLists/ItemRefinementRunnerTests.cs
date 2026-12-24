@@ -626,7 +626,7 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
         var checkedItem = await ReadItemAsync(api, itemId);
         if (!hasCover)
         {
-            await CreditSteps.RefundAsync(api, device.AccountId);
+            await CreditSteps.ExpireStartingCreditsAsync(api, device.AccountId);
         }
 
         await ItemRefinementSteps.SetFieldAsync(api, device, listId, itemId, "checked", false);
