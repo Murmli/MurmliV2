@@ -1534,15 +1534,12 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
     public async Task ExecuteAsync_DatabaseDisturbed_LogsAndRefinesLater()
     {
         var administration = new DatabaseAdministration(connectionString);
-        var logRecords = new List<LogRecord>();
-        await using var api = await StartWithServiceAsync(timeProvider: null, ThreeArticles, logRecords);
+        var interruption = new LogRecordSignal("ItemRefinementInterrupted");
+        await using var api = await StartWithServiceAsync(timeProvider: null, ThreeArticles, interruption);
         await administration.FailWritesOfItemAsync("Bananen", DiskFull);
         var (_, listId, _) = await ItemRefinementSteps.CreateRawItemAsync(api);
         await AdvanceUntilClaimedAsync(api);
-        await api.WaitUntilAsync(
-            () => Task.FromResult(logRecords.ToArray().Any(logRecord => logRecord.EventId.Name == "ItemRefinementInterrupted")),
-            TimeSpan.Zero
-        );
+        await api.WaitUntilAsync(() => Task.FromResult(interruption.IsRaised), TimeSpan.Zero);
 
         await administration.StopFailingWritesAsync();
 

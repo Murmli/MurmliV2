@@ -13,17 +13,21 @@ public class ItemRefinementTelemetryTests(PostgresFixture postgres)
     {
         var activities = new List<Activity>();
         var logRecords = new List<LogRecord>();
-        await using var api = await ApiHost.StartAsync(postgres.CreateDatabaseConnectionString(), activities: activities, logRecords: logRecords);
-        await ItemRefinementSteps.CreateRawItemAsync(api);
-        api.AiProvider.AnswerWithText(ItemRefinementSteps.CreateArticles(("Hafermilch", 2, "liter", "dairy")));
-        var recordedBeforeRefinement = (activities.Count, logRecords.Count);
-        await ItemRefinementSteps.RunAsync(api);
-        var recordedBeforePoll = (activities.Count, logRecords.Count);
+        ActivityTraceId refinementTraceId;
+        ActivityTraceId pollTraceId;
+        await using (var api = await ApiHost.StartAsync(postgres.CreateDatabaseConnectionString(), activities: activities, logRecords: logRecords))
+        {
+            await ItemRefinementSteps.CreateRawItemAsync(api);
+            api.AiProvider.AnswerWithText(ItemRefinementSteps.CreateArticles(("Hafermilch", 2, "liter", "dairy")));
+            refinementTraceId = await RunInOwnTraceAsync(api);
 
-        await ItemRefinementSteps.RunAsync(api);
+            pollTraceId = await RunInOwnTraceAsync(api);
+        }
 
-        Assert.Equal(recordedBeforePoll, (activities.Count, logRecords.Count));
-        Assert.True(recordedBeforePoll.Item1 > recordedBeforeRefinement.Item1 && recordedBeforePoll.Item2 > recordedBeforeRefinement.Item2);
+        Assert.DoesNotContain(activities, activity => activity.TraceId == pollTraceId);
+        Assert.DoesNotContain(logRecords, logRecord => logRecord.TraceId == pollTraceId);
+        Assert.Contains(activities, activity => activity.TraceId == refinementTraceId);
+        Assert.Contains(logRecords, logRecord => logRecord.TraceId == refinementTraceId);
     }
 
     [Fact]
@@ -31,11 +35,16 @@ public class ItemRefinementTelemetryTests(PostgresFixture postgres)
     {
         var activities = new List<Activity>();
         var logRecords = new List<LogRecord>();
-        await using var api = await ApiHost.StartAsync(postgres.CreateDatabaseConnectionString(), activities: activities, logRecords: logRecords);
-        var (device, listId, itemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
-        api.AiProvider.AnswerWithText(ItemRefinementSteps.CreateArticles(("Hafermilch", 2, "liter", "dairy")));
+        SyncTestDevice device;
+        Guid listId;
+        Guid itemId;
+        await using (var api = await ApiHost.StartAsync(postgres.CreateDatabaseConnectionString(), activities: activities, logRecords: logRecords))
+        {
+            (device, listId, itemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
+            api.AiProvider.AnswerWithText(ItemRefinementSteps.CreateArticles(("Hafermilch", 2, "liter", "dairy")));
 
-        await ItemRefinementSteps.RunAsync(api);
+            await ItemRefinementSteps.RunAsync(api);
+        }
 
         var span = Assert.Single(activities, activity => activity.Source.Name == "Murmli.Backend.Ai");
         Assert.Equal("refineShoppingListItem", span.DisplayName);
@@ -73,5 +82,13 @@ public class ItemRefinementTelemetryTests(PostgresFixture postgres)
             },
             TestMetrics.HistogramSumByTags(metricSnapshots, "murmli.ai.tokens", "murmli.ai.action.kind", "murmli.ai.answer.outcome", "murmli.ai.token.type")
         );
+    }
+
+    private static async Task<ActivityTraceId> RunInOwnTraceAsync(ApiHost api)
+    {
+        // An unsampled parent would drop every span and hide what an idle poll records
+        using var parent = new Activity("test run") { ActivityTraceFlags = ActivityTraceFlags.Recorded }.Start();
+        await ItemRefinementSteps.RunAsync(api);
+        return parent.TraceId;
     }
 }

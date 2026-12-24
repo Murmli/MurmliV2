@@ -89,37 +89,42 @@ public class RevenueCatCustomerRemovalTests(PostgresFixture postgres) : IClassFi
     {
         const string revenueCatContent = "ContentOfRevenueCat";
         var logRecords = new List<LogRecord>();
-        await using var api = await ApiHost.StartAsync(
-            connectionString,
-            new Dictionary<string, string?> { ["RevenueCat:RequestTimeout"] = failure == "tooSlow" ? "00:00:02" : "00:00:20" },
-            logRecords: logRecords
-        );
-        var accountId = await SubscribeAsync(api, AuthUserId);
-        if (failure == "tooSlow")
+        await using (
+            var api = await ApiHost.StartAsync(
+                connectionString,
+                new Dictionary<string, string?> { ["RevenueCat:RequestTimeout"] = failure == "tooSlow" ? "00:00:02" : "00:00:20" },
+                logRecords: logRecords
+            )
+        )
         {
-            api.RevenueCat.BeforeAnswer = _ => Task.Delay(Timeout.InfiniteTimeSpan, TestContext.Current.CancellationToken);
+            var accountId = await SubscribeAsync(api, AuthUserId);
+            if (failure == "tooSlow")
+            {
+                api.RevenueCat.BeforeAnswer = _ => Task.Delay(Timeout.InfiniteTimeSpan, TestContext.Current.CancellationToken);
+            }
+
+            api.RevenueCat.Failure = _ =>
+                failure switch
+                {
+                    "unreachable" => throw new HttpRequestException(revenueCatContent),
+                    "tooSlow" => null,
+                    _ => new HttpResponseMessage(Enum.Parse<HttpStatusCode>(failure)) { Content = new StringContent(revenueCatContent) },
+                };
+
+            Assert.Equal(HttpStatusCode.BadGateway, await api.DeleteMeAsync(AuthUserId));
+
+            Assert.Empty(api.AuthService.Requests);
+            Assert.Equal([accountId], await ReadMarkedAccountIdsAsync(api));
+            api.RevenueCat.BeforeAnswer = null;
+            api.RevenueCat.Failure = null;
+            Assert.Equal(HttpStatusCode.NoContent, await api.DeleteMeAsync(AuthUserId));
+            Assert.Empty(api.RevenueCat.Customers);
+            Assert.Single(api.AuthService.Requests);
+            Assert.Empty(await ReadMarkedAccountIdsAsync(api));
         }
 
-        api.RevenueCat.Failure = _ =>
-            failure switch
-            {
-                "unreachable" => throw new HttpRequestException(revenueCatContent),
-                "tooSlow" => null,
-                _ => new HttpResponseMessage(Enum.Parse<HttpStatusCode>(failure)) { Content = new StringContent(revenueCatContent) },
-            };
-
-        Assert.Equal(HttpStatusCode.BadGateway, await api.DeleteMeAsync(AuthUserId));
-
-        Assert.Empty(api.AuthService.Requests);
-        Assert.Equal([accountId], await ReadMarkedAccountIdsAsync(api));
         Assert.Single(logRecords, logRecord => logRecord.EventId.Name == "RevenueCatRequestFailed");
         Assert.DoesNotContain(logRecords, logRecord => TestTelemetry.Describe(logRecord).Contains(revenueCatContent, StringComparison.Ordinal));
-        api.RevenueCat.BeforeAnswer = null;
-        api.RevenueCat.Failure = null;
-        Assert.Equal(HttpStatusCode.NoContent, await api.DeleteMeAsync(AuthUserId));
-        Assert.Empty(api.RevenueCat.Customers);
-        Assert.Single(api.AuthService.Requests);
-        Assert.Empty(await ReadMarkedAccountIdsAsync(api));
     }
 
     [Theory]
@@ -287,19 +292,23 @@ public class RevenueCatCustomerRemovalTests(PostgresFixture postgres) : IClassFi
     public async Task RunAsync_NoteExpired_RemovesItAndLeavesTheCustomerOfAnUnknownAccount()
     {
         var logRecords = new List<LogRecord>();
-        await using var api = await ApiHost.StartAsync(connectionString, logRecords: logRecords);
-        var accountId = await DeleteSubscribedAccountAsync(api);
-        api.TimeProvider.Advance(TimeSpan.FromDays(3));
-        await RunAsync(api);
-        Assert.Single(await ReadDeletionsAsync(api));
-        api.TimeProvider.Advance(TimeSpan.FromMinutes(1));
-        api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
-        await SendEventAsync(api, CreateEvent("event1", "RENEWAL", ("app_user_id", $"{accountId}")));
+        Guid accountId;
+        await using (var api = await ApiHost.StartAsync(connectionString, logRecords: logRecords))
+        {
+            accountId = await DeleteSubscribedAccountAsync(api);
+            api.TimeProvider.Advance(TimeSpan.FromDays(3));
+            await RunAsync(api);
+            Assert.Single(await ReadDeletionsAsync(api));
+            api.TimeProvider.Advance(TimeSpan.FromMinutes(1));
+            api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
+            await SendEventAsync(api, CreateEvent("event1", "RENEWAL", ("app_user_id", $"{accountId}")));
 
-        await RunAsync(api);
+            await RunAsync(api);
 
-        Assert.Empty(await ReadDeletionsAsync(api));
-        Assert.Single(api.RevenueCat.Customers);
+            Assert.Empty(await ReadDeletionsAsync(api));
+            Assert.Single(api.RevenueCat.Customers);
+        }
+
         var logRecord = Assert.Single(logRecords, record => record.EventId.Name == "RevenueCatCustomerUnknown");
         Assert.Equal(accountId, logRecord.Attributes!.ToDictionary()["UserId"]);
     }

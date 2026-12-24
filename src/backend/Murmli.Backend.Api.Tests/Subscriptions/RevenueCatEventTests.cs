@@ -60,23 +60,26 @@ public class RevenueCatEventTests(PostgresFixture postgres) : IClassFixture<Post
     public async Task RunAsync_UnreadableContent_KeepsItAndGoesOnWithTheNextEvent(string content)
     {
         var logRecords = new List<LogRecord>();
-        await using var api = await ApiHost.StartAsync(connectionString, logRecords: logRecords);
-        byte[] body = content switch
+        await using (var api = await ApiHost.StartAsync(connectionString, logRecords: logRecords))
         {
-            "invalidUtf8" => [0xff, 0x00, 0x7b],
-            "tooLongId" => CreateEvent(new string('x', 3000), "RENEWAL"),
-            _ => Encoding.UTF8.GetBytes(content),
-        };
-        Assert.Equal(HttpStatusCode.OK, await SendEventAsync(api, body));
-        Assert.Equal(HttpStatusCode.OK, await SendEventAsync(api, CreateEvent("event1", "RENEWAL")));
+            byte[] body = content switch
+            {
+                "invalidUtf8" => [0xff, 0x00, 0x7b],
+                "tooLongId" => CreateEvent(new string('x', 3000), "RENEWAL"),
+                _ => Encoding.UTF8.GetBytes(content),
+            };
+            Assert.Equal(HttpStatusCode.OK, await SendEventAsync(api, body));
+            Assert.Equal(HttpStatusCode.OK, await SendEventAsync(api, CreateEvent("event1", "RENEWAL")));
 
-        await RunAsync(api);
-        await RunAsync(api);
+            await RunAsync(api);
+            await RunAsync(api);
 
-        var events = await ReadEventsAsync(api);
-        Assert.Equal(2, events.Count);
-        Assert.Single(events, storedEvent => storedEvent is { EventId: null, NextAttemptAt: null } && storedEvent.Body!.SequenceEqual(body));
-        Assert.Single(events, storedEvent => storedEvent is { EventId: "event1", NextAttemptAt: null, Body: null });
+            var events = await ReadEventsAsync(api);
+            Assert.Equal(2, events.Count);
+            Assert.Single(events, storedEvent => storedEvent is { EventId: null, NextAttemptAt: null } && storedEvent.Body!.SequenceEqual(body));
+            Assert.Single(events, storedEvent => storedEvent is { EventId: "event1", NextAttemptAt: null, Body: null });
+        }
+
         Assert.Single(logRecords, logRecord => logRecord.EventId.Name == "RevenueCatEventUnreadable");
         Assert.DoesNotContain(logRecords, logRecord => logRecord.Exception is not null);
     }
@@ -180,19 +183,22 @@ public class RevenueCatEventTests(PostgresFixture postgres) : IClassFixture<Post
     public async Task RunAsync_UnexpectedExceptionForOneEvent_GoesOnWithTheNextAndTriesItAgain()
     {
         var logRecords = new List<LogRecord>();
-        await using var api = await ApiHost.StartAsync(connectionString, logRecords: logRecords);
-        var accountId = await api.GetMeAsync(AuthUserId);
-        var otherAccountId = await api.GetMeAsync(OtherAuthUserId);
-        api.RevenueCat.SetSubscriptions(accountId, CreateUnusableSubscription("sub1"));
-        api.RevenueCat.SetSubscriptions(otherAccountId, CreateSubscription("sub2", 0, 30));
-        await SendEventAsync(api, CreateEvent("event1", "RENEWAL", ("app_user_id", $"{accountId}")));
-        await SendEventAsync(api, CreateEvent("event2", "RENEWAL", ("app_user_id", $"{otherAccountId}")));
+        await using (var api = await ApiHost.StartAsync(connectionString, logRecords: logRecords))
+        {
+            var accountId = await api.GetMeAsync(AuthUserId);
+            var otherAccountId = await api.GetMeAsync(OtherAuthUserId);
+            api.RevenueCat.SetSubscriptions(accountId, CreateUnusableSubscription("sub1"));
+            api.RevenueCat.SetSubscriptions(otherAccountId, CreateSubscription("sub2", 0, 30));
+            await SendEventAsync(api, CreateEvent("event1", "RENEWAL", ("app_user_id", $"{accountId}")));
+            await SendEventAsync(api, CreateEvent("event2", "RENEWAL", ("app_user_id", $"{otherAccountId}")));
 
-        await RunAsync(api);
+            await RunAsync(api);
 
-        Assert.True(await IsActiveAsync(api, otherAccountId));
+            Assert.True(await IsActiveAsync(api, otherAccountId));
+            Assert.Single(await ReadEventsAsync(api), storedEvent => storedEvent is { EventId: "event1", Body: not null, NextAttemptAt: not null });
+        }
+
         Assert.Single(logRecords, logRecord => logRecord.EventId.Name == "RevenueCatProcessingInterrupted");
-        Assert.Single(await ReadEventsAsync(api), storedEvent => storedEvent is { EventId: "event1", Body: not null, NextAttemptAt: not null });
     }
 
     [Fact]
@@ -281,18 +287,21 @@ public class RevenueCatEventTests(PostgresFixture postgres) : IClassFixture<Post
     public async Task RunAsync_UnexpectedExceptionForTheSecondAccountOfATransfer_LogsIt()
     {
         var logRecords = new List<LogRecord>();
-        await using var api = await ApiHost.StartAsync(connectionString, logRecords: logRecords);
-        var accountId = await api.GetMeAsync(AuthUserId);
-        var otherAccountId = await api.GetMeAsync(OtherAuthUserId);
-        api.RevenueCat.SetSubscriptions(otherAccountId, CreateUnusableSubscription("sub1"));
-        api.RevenueCat.Failure = request =>
-            request.RequestUri!.ToString().Contains($"{accountId}", StringComparison.Ordinal) ? new HttpResponseMessage(HttpStatusCode.Locked) : null;
-        await SendTransferAsync(api, accountId, otherAccountId);
+        await using (var api = await ApiHost.StartAsync(connectionString, logRecords: logRecords))
+        {
+            var accountId = await api.GetMeAsync(AuthUserId);
+            var otherAccountId = await api.GetMeAsync(OtherAuthUserId);
+            api.RevenueCat.SetSubscriptions(otherAccountId, CreateUnusableSubscription("sub1"));
+            api.RevenueCat.Failure = request =>
+                request.RequestUri!.ToString().Contains($"{accountId}", StringComparison.Ordinal) ? new HttpResponseMessage(HttpStatusCode.Locked) : null;
+            await SendTransferAsync(api, accountId, otherAccountId);
 
-        await RunAsync(api);
+            await RunAsync(api);
+
+            Assert.Single(await ReadEventsAsync(api), storedEvent => storedEvent is { Body: not null, NextAttemptAt: not null });
+        }
 
         Assert.Single(logRecords, logRecord => logRecord.EventId.Name == "RevenueCatProcessingInterrupted");
-        Assert.Single(await ReadEventsAsync(api), storedEvent => storedEvent is { Body: not null, NextAttemptAt: not null });
     }
 
     [Fact]

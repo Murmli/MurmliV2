@@ -237,7 +237,7 @@ OTLP nur mit `OTEL_EXPORTER_OTLP_ENDPOINT` (setzt Aspire im Run-Mode), Azure Mon
 ## Tests
 
 - Meter- und Span-Listener von `ApiHost` sind prozessweit ([Entscheidungen](#entscheidungen)): Metriken und Spans eines Hosts enthalten auch die parallel laufender Hosts. Tests in `Murmli.Backend.Api.Tests`, die Metriken auswerten oder Spans zählen bzw. ihr Vorhandensein erwarten, ohne auf die eigene Trace-ID im `traceparent` oder bei Npgsql-Spans auf die eigene Datenbank in `db.namespace` zu filtern, laufen deshalb in `[Collection<TelemetryCollection>]` ohne Parallelität. Prüfungen, dass etwas in keinem Span steht, dürfen überall alle Spans durchsuchen.
-- Metriken sind erst nach `ApiHost.FlushMetrics()` vollständig, Spans und Logs erst nach dem Entsorgen des Hosts. Mit `metricSnapshots` exportiert `ApiHost` per Delta-Temporalität, ein Test wertet nur die Snapshots nach einem Flush aus (`TestMetrics`).
+- Metriken sind erst nach `ApiHost.FlushMetrics()` vollständig, Spans und Logs erst nach dem Entsorgen des Hosts: Er beendet den Span einer Anfrage und loggt ihren Abschluss erst nach der Antwort, ein früheres Lesen kann Einträge übersehen oder mit „Collection was modified“ scheitern. Wartet ein Test bei laufendem Host auf ein Log, übergibt er `LogRecordSignal` als `logRecords`. Mit `metricSnapshots` exportiert `ApiHost` per Delta-Temporalität, ein Test wertet nur die Snapshots nach einem Flush aus (`TestMetrics`).
 - Ob ein `HttpClient` Spans, Logs oder `traceparent` erzeugt, prüft nur ein Test mit dem echten Handler gegen einen `HttpListener` (`SubscriptionTelemetryTests`): Ein Stub erzeugt nie einen Span, und ASP.NET Core als Gegenseite schriebe den Pfad in die eigenen.
 
 ## Entscheidungen

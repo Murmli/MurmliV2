@@ -37,29 +37,34 @@ public class SyncCleanupServiceTests(PostgresFixture postgres) : IClassFixture<P
     public async Task RunAsync_ExpiredAndYoungerEntries_RemovesOnlyExpired(int batchSize)
     {
         var logRecords = new List<LogRecord>();
-        await using var api = await ApiHost.StartAsync(
-            postgres.CreateDatabaseConnectionString(),
-            new Dictionary<string, string?> { ["Sync:Cleanup:BatchSize"] = $"{batchSize}" },
-            logRecords: logRecords,
-            testDataTypes: true
-        );
-        var device = await SyncTestDevice.SignInAsync(api);
-        var start = api.TimeProvider.GetUtcNow();
-        await CreateAndDeleteNoteAsync(api, device);
-        api.TimeProvider.Advance(TimeSpan.FromMinutes(2));
-        var withinMargin = await CreateAndDeleteNoteAsync(api, device);
-        api.TimeProvider.SetUtcNow(start + Retention + SafetyMargin + TimeSpan.FromMinutes(1));
-        var young = await CreateAndDeleteNoteAsync(api, device);
+        await using (
+            var api = await ApiHost.StartAsync(
+                postgres.CreateDatabaseConnectionString(),
+                new Dictionary<string, string?> { ["Sync:Cleanup:BatchSize"] = $"{batchSize}" },
+                logRecords: logRecords,
+                testDataTypes: true
+            )
+        )
+        {
+            var device = await SyncTestDevice.SignInAsync(api);
+            var start = api.TimeProvider.GetUtcNow();
+            await CreateAndDeleteNoteAsync(api, device);
+            api.TimeProvider.Advance(TimeSpan.FromMinutes(2));
+            var withinMargin = await CreateAndDeleteNoteAsync(api, device);
+            api.TimeProvider.SetUtcNow(start + Retention + SafetyMargin + TimeSpan.FromMinutes(1));
+            var young = await CreateAndDeleteNoteAsync(api, device);
 
-        await RunCleanupAsync(api);
+            await RunCleanupAsync(api);
 
-        Assert.Equal([young.NoteId], (await ReadTombstonesAsync(api)).Select(tombstone => tombstone.RecordId));
-        Assert.Equal(
-            new[] { withinMargin.CreateId, withinMargin.DeleteId, young.CreateId, young.DeleteId }.Order(),
-            (await TestNoteQueries.ReadProcessedCommandsAsync(api, device.AccountId)).Select(command => command.CommandId).Order()
-        );
-        Assert.Equal(6, (await SharedScopeQueries.ReadScopeAsync(api, device.PersonalScopeId))!.TombstoneFloor);
-        await AssertLeaseReleasedAsync(api);
+            Assert.Equal([young.NoteId], (await ReadTombstonesAsync(api)).Select(tombstone => tombstone.RecordId));
+            Assert.Equal(
+                new[] { withinMargin.CreateId, withinMargin.DeleteId, young.CreateId, young.DeleteId }.Order(),
+                (await TestNoteQueries.ReadProcessedCommandsAsync(api, device.AccountId)).Select(command => command.CommandId).Order()
+            );
+            Assert.Equal(6, (await SharedScopeQueries.ReadScopeAsync(api, device.PersonalScopeId))!.TombstoneFloor);
+            await AssertLeaseReleasedAsync(api);
+        }
+
         var completed = Assert.Single(logRecords, logRecord => logRecord.EventId.Name == CompletedEvent);
         Assert.Equal(LogLevel.Information, completed.LogLevel);
         var attributes = completed.Attributes!.ToDictionary();
@@ -269,55 +274,58 @@ public class SyncCleanupServiceTests(PostgresFixture postgres) : IClassFixture<P
     {
         var connectionString = postgres.CreateDatabaseConnectionString();
         var logRecords = new List<LogRecord>();
-        await using var api = await ApiHost.StartAsync(connectionString, logRecords: logRecords, testDataTypes: true);
-        var device = await SyncTestDevice.SignInAsync(api);
-        var now = api.TimeProvider.GetUtcNow();
-        Guid[] noteIds = [Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()];
-        var boardId = Guid.NewGuid();
-        Guid[] cardIds = [Guid.NewGuid(), Guid.NewGuid()];
-        await device.ApplyAllAsync(
-            [
-                .. noteIds.Select(noteId => device.CreateNote(noteId, now, "note")),
-                device.CreateBoard(boardId, now, "board"),
-                .. cardIds.Select(cardId => device.CreateCard(boardId, cardId, now, "card")),
-            ]
-        );
-        var reader = device.OtherDevice();
-        await reader.SyncAllAsync();
-        await device.ApplyAllAsync(device.DeleteNote(noteIds[0], now), device.DeleteNote(noteIds[1], now), device.DeleteCard(boardId, cardIds[0], now));
-        api.TimeProvider.Advance(Retention + SafetyMargin + TimeSpan.FromMinutes(1));
-        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        var statementCount = 0;
-        using (
-            ListenToStatements(
-                connectionString,
-                _ =>
-                {
-                    if (Interlocked.Increment(ref statementCount) == cancelledStatement)
-                    {
-                        cancellation.Cancel();
-                    }
-                }
-            )
-        )
+        await using (var api = await ApiHost.StartAsync(connectionString, logRecords: logRecords, testDataTypes: true))
         {
-            try
+            var device = await SyncTestDevice.SignInAsync(api);
+            var now = api.TimeProvider.GetUtcNow();
+            Guid[] noteIds = [Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()];
+            var boardId = Guid.NewGuid();
+            Guid[] cardIds = [Guid.NewGuid(), Guid.NewGuid()];
+            await device.ApplyAllAsync(
+                [
+                    .. noteIds.Select(noteId => device.CreateNote(noteId, now, "note")),
+                    device.CreateBoard(boardId, now, "board"),
+                    .. cardIds.Select(cardId => device.CreateCard(boardId, cardId, now, "card")),
+                ]
+            );
+            var reader = device.OtherDevice();
+            await reader.SyncAllAsync();
+            await device.ApplyAllAsync(device.DeleteNote(noteIds[0], now), device.DeleteNote(noteIds[1], now), device.DeleteCard(boardId, cardIds[0], now));
+            api.TimeProvider.Advance(Retention + SafetyMargin + TimeSpan.FromMinutes(1));
+            using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+            var statementCount = 0;
+            using (
+                ListenToStatements(
+                    connectionString,
+                    _ =>
+                    {
+                        if (Interlocked.Increment(ref statementCount) == cancelledStatement)
+                        {
+                            cancellation.Cancel();
+                        }
+                    }
+                )
+            )
             {
-                await api.Services.GetRequiredService<SyncCleanupRunner>().RunAsync(cancellation.Token);
+                try
+                {
+                    await api.Services.GetRequiredService<SyncCleanupRunner>().RunAsync(cancellation.Token);
+                }
+                catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
             }
-            catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+
+            Assert.True(cancellation.IsCancellationRequested, $"The run issued fewer than {cancelledStatement} statements.");
+
+            var response = await reader.SyncAllAsync();
+
+            var personalBlock = Assert.Single(response.Scopes, block => block.ScopeId == device.PersonalScopeId);
+            Assert.Equal([noteIds[2]], ApplyBlock(noteIds, personalBlock));
+            var boardBlock = Assert.Single(response.Scopes, block => block.ScopeId == boardId);
+            Assert.Equal(new[] { boardId, cardIds[1] }.Order(), ApplyBlock([boardId, .. cardIds], boardBlock).Order());
+            await RunCleanupAsync(api);
+            Assert.Empty(await ReadTombstonesAsync(api));
         }
 
-        Assert.True(cancellation.IsCancellationRequested, $"The run issued fewer than {cancelledStatement} statements.");
-
-        var response = await reader.SyncAllAsync();
-
-        var personalBlock = Assert.Single(response.Scopes, block => block.ScopeId == device.PersonalScopeId);
-        Assert.Equal([noteIds[2]], ApplyBlock(noteIds, personalBlock));
-        var boardBlock = Assert.Single(response.Scopes, block => block.ScopeId == boardId);
-        Assert.Equal(new[] { boardId, cardIds[1] }.Order(), ApplyBlock([boardId, .. cardIds], boardBlock).Order());
-        await RunCleanupAsync(api);
-        Assert.Empty(await ReadTombstonesAsync(api));
         Assert.Contains(logRecords, logRecord => logRecord.EventId.Name == CompletedEvent);
     }
 
@@ -327,40 +335,45 @@ public class SyncCleanupServiceTests(PostgresFixture postgres) : IClassFixture<P
         var connectionString = postgres.CreateDatabaseConnectionString();
         var firstLogRecords = new List<LogRecord>();
         var secondLogRecords = new List<LogRecord>();
-        await using var firstApi = await ApiHost.StartAsync(
-            connectionString,
-            new Dictionary<string, string?> { ["Sync:LockTimeout"] = "00:00:30" },
-            logRecords: firstLogRecords,
-            testDataTypes: true
-        );
-        await using var secondApi = await ApiHost.StartAsync(
-            connectionString,
-            logRecords: secondLogRecords,
-            testDataTypes: true,
-            timeProvider: firstApi.TimeProvider
-        );
-        var device = await SyncTestDevice.SignInAsync(firstApi);
-        var deleted = await CreateAndDeleteNoteAsync(firstApi, device);
-        firstApi.TimeProvider.Advance(Retention + SafetyMargin + TimeSpan.FromMinutes(1));
-        var administration = new DatabaseAdministration(connectionString);
-        Task firstRun;
-        await using (await administration.LockScopeRowAsync(device.PersonalScopeId))
+        await using (
+            var firstApi = await ApiHost.StartAsync(
+                connectionString,
+                new Dictionary<string, string?> { ["Sync:LockTimeout"] = "00:00:30" },
+                logRecords: firstLogRecords,
+                testDataTypes: true
+            )
+        )
         {
-            firstRun = firstApi.Services.GetRequiredService<SyncCleanupRunner>().RunAsync(TestContext.Current.CancellationToken);
-            await administration.WaitForLockWaitersAsync(1);
-            firstApi.TimeProvider.Advance(TimeSpan.FromMinutes(1));
+            await using var secondApi = await ApiHost.StartAsync(
+                connectionString,
+                logRecords: secondLogRecords,
+                testDataTypes: true,
+                timeProvider: firstApi.TimeProvider
+            );
+            var device = await SyncTestDevice.SignInAsync(firstApi);
+            var deleted = await CreateAndDeleteNoteAsync(firstApi, device);
+            firstApi.TimeProvider.Advance(Retention + SafetyMargin + TimeSpan.FromMinutes(1));
+            var administration = new DatabaseAdministration(connectionString);
+            Task firstRun;
+            await using (await administration.LockScopeRowAsync(device.PersonalScopeId))
+            {
+                firstRun = firstApi.Services.GetRequiredService<SyncCleanupRunner>().RunAsync(TestContext.Current.CancellationToken);
+                await administration.WaitForLockWaitersAsync(1);
+                firstApi.TimeProvider.Advance(TimeSpan.FromMinutes(1));
 
-            await RunCleanupAsync(secondApi);
+                await RunCleanupAsync(secondApi);
 
-            Assert.False(firstRun.IsCompleted);
-            Assert.Equal([deleted.NoteId], (await ReadTombstonesAsync(firstApi)).Select(tombstone => tombstone.RecordId));
+                Assert.False(firstRun.IsCompleted);
+                Assert.Equal([deleted.NoteId], (await ReadTombstonesAsync(firstApi)).Select(tombstone => tombstone.RecordId));
+            }
+
+            await firstRun;
+
+            Assert.Empty(await ReadTombstonesAsync(firstApi));
+            Assert.Equal(4, (await SharedScopeQueries.ReadScopeAsync(firstApi, device.PersonalScopeId))!.TombstoneFloor);
+            await AssertLeaseReleasedAsync(firstApi);
         }
 
-        await firstRun;
-
-        Assert.Empty(await ReadTombstonesAsync(firstApi));
-        Assert.Equal(4, (await SharedScopeQueries.ReadScopeAsync(firstApi, device.PersonalScopeId))!.TombstoneFloor);
-        await AssertLeaseReleasedAsync(firstApi);
         Assert.Equal([SkippedEvent], secondLogRecords.Select(logRecord => logRecord.EventId.Name).Where(IsCleanupEvent));
         Assert.Equal([CompletedEvent], firstLogRecords.Select(logRecord => logRecord.EventId.Name).Where(IsCleanupEvent));
         Assert.Equal(1, Assert.Single(firstLogRecords, logRecord => logRecord.EventId.Name == CompletedEvent).Attributes!.ToDictionary()["RemovedTombstoneCount"]);
@@ -371,42 +384,50 @@ public class SyncCleanupServiceTests(PostgresFixture postgres) : IClassFixture<P
     {
         var connectionString = postgres.CreateDatabaseConnectionString();
         var logRecords = new List<LogRecord>();
-        await using var api = await ApiHost.StartAsync(connectionString, logRecords: logRecords, testDataTypes: true);
-        var device = await SyncTestDevice.SignInAsync(api);
-        await CreateAndDeleteNoteAsync(api, device);
-        api.TimeProvider.Advance(Retention + SafetyMargin + TimeSpan.FromMinutes(1));
-        await new DatabaseAdministration(connectionString).HoldCleanupLeaseAsync(api.TimeProvider.GetUtcNow() + TimeSpan.FromMinutes(1));
+        await using (var api = await ApiHost.StartAsync(connectionString, logRecords: logRecords, testDataTypes: true))
+        {
+            var device = await SyncTestDevice.SignInAsync(api);
+            await CreateAndDeleteNoteAsync(api, device);
+            api.TimeProvider.Advance(Retention + SafetyMargin + TimeSpan.FromMinutes(1));
+            await new DatabaseAdministration(connectionString).HoldCleanupLeaseAsync(api.TimeProvider.GetUtcNow() + TimeSpan.FromMinutes(1));
 
-        await RunCleanupAsync(api);
-        api.TimeProvider.Advance(TimeSpan.FromSeconds(30));
-        await RunCleanupAsync(api);
-        var tombstonesWhileHeld = await ReadTombstonesAsync(api);
-        api.TimeProvider.Advance(TimeSpan.FromSeconds(30) + TimeSpan.FromMilliseconds(1));
-        await RunCleanupAsync(api);
+            await RunCleanupAsync(api);
+            api.TimeProvider.Advance(TimeSpan.FromSeconds(30));
+            await RunCleanupAsync(api);
+            var tombstonesWhileHeld = await ReadTombstonesAsync(api);
+            api.TimeProvider.Advance(TimeSpan.FromSeconds(30) + TimeSpan.FromMilliseconds(1));
+            await RunCleanupAsync(api);
 
-        Assert.Single(tombstonesWhileHeld);
-        Assert.Empty(await ReadTombstonesAsync(api));
+            Assert.Single(tombstonesWhileHeld);
+            Assert.Empty(await ReadTombstonesAsync(api));
+            await AssertLeaseReleasedAsync(api);
+        }
+
         Assert.Equal([SkippedEvent, SkippedEvent, CompletedEvent], logRecords.Select(logRecord => logRecord.EventId.Name).Where(IsCleanupEvent));
-        await AssertLeaseReleasedAsync(api);
     }
 
     [Fact]
     public async Task RunAsync_ContributorThrows_RunsLaterContributorsAndCompletes()
     {
         var logRecords = new List<LogRecord>();
-        await using var api = await ApiHost.StartAsync(
-            postgres.CreateDatabaseConnectionString(),
-            logRecords: logRecords,
-            testDataTypes: true,
-            testCleanupContributors: true
-        );
-        var device = await SyncTestDevice.SignInAsync(api);
-        await CreateAndDeleteNoteAsync(api, device);
-        api.TimeProvider.Advance(Retention + SafetyMargin + TimeSpan.FromMinutes(1));
+        await using (
+            var api = await ApiHost.StartAsync(
+                postgres.CreateDatabaseConnectionString(),
+                logRecords: logRecords,
+                testDataTypes: true,
+                testCleanupContributors: true
+            )
+        )
+        {
+            var device = await SyncTestDevice.SignInAsync(api);
+            await CreateAndDeleteNoteAsync(api, device);
+            api.TimeProvider.Advance(Retention + SafetyMargin + TimeSpan.FromMinutes(1));
 
-        await RunCleanupAsync(api);
+            await RunCleanupAsync(api);
 
-        Assert.Empty(await ReadTombstonesAsync(api));
+            Assert.Empty(await ReadTombstonesAsync(api));
+        }
+
         var failed = Assert.Single(logRecords, logRecord => logRecord.EventId.Name == FailedEvent);
         Assert.Equal(LogLevel.Error, failed.LogLevel);
         Assert.Equal(ThrowingCleanupContributor.FailureMessage, Assert.IsType<InvalidOperationException>(failed.Exception).Message);
@@ -485,32 +506,37 @@ public class SyncCleanupServiceTests(PostgresFixture postgres) : IClassFixture<P
     {
         var connectionString = postgres.CreateDatabaseConnectionString();
         var logRecords = new List<LogRecord>();
-        await using var api = await ApiHost.StartAsync(
-            connectionString,
-            new Dictionary<string, string?> { ["Sync:LockTimeout"] = "00:00:01", ["Database:MaxRetryDelay"] = "00:00:00.100" },
-            logRecords: logRecords,
-            testDataTypes: true
-        );
-        var device = await SyncTestDevice.SignInAsync(api);
-        var now = api.TimeProvider.GetUtcNow();
-        var boardId = Guid.NewGuid();
-        var cardId = Guid.NewGuid();
-        await CreateAndDeleteNoteAsync(api, device);
-        await device.ApplyAllAsync(device.CreateBoard(boardId, now, "board"), device.CreateCard(boardId, cardId, now, "card"), device.DeleteCard(boardId, cardId, now));
-        api.TimeProvider.Advance(Retention + SafetyMargin + TimeSpan.FromMinutes(1));
-
-        await using (await new DatabaseAdministration(connectionString).LockScopeRowAsync(boardId))
+        await using (
+            var api = await ApiHost.StartAsync(
+                connectionString,
+                new Dictionary<string, string?> { ["Sync:LockTimeout"] = "00:00:01", ["Database:MaxRetryDelay"] = "00:00:00.100" },
+                logRecords: logRecords,
+                testDataTypes: true
+            )
+        )
         {
+            var device = await SyncTestDevice.SignInAsync(api);
+            var now = api.TimeProvider.GetUtcNow();
+            var boardId = Guid.NewGuid();
+            var cardId = Guid.NewGuid();
+            await CreateAndDeleteNoteAsync(api, device);
+            await device.ApplyAllAsync(device.CreateBoard(boardId, now, "board"), device.CreateCard(boardId, cardId, now, "card"), device.DeleteCard(boardId, cardId, now));
+            api.TimeProvider.Advance(Retention + SafetyMargin + TimeSpan.FromMinutes(1));
+
+            await using (await new DatabaseAdministration(connectionString).LockScopeRowAsync(boardId))
+            {
+                await RunCleanupAsync(api);
+            }
+
+            var tombstonesAfterLockedRun = await ReadTombstonesAsync(api);
+            var boardFloorAfterLockedRun = (await SharedScopeQueries.ReadScopeAsync(api, boardId))!.TombstoneFloor;
             await RunCleanupAsync(api);
+
+            Assert.Equal([cardId], tombstonesAfterLockedRun.Select(tombstone => tombstone.RecordId));
+            Assert.Equal(0, boardFloorAfterLockedRun);
+            Assert.Empty(await ReadTombstonesAsync(api));
         }
 
-        var tombstonesAfterLockedRun = await ReadTombstonesAsync(api);
-        var boardFloorAfterLockedRun = (await SharedScopeQueries.ReadScopeAsync(api, boardId))!.TombstoneFloor;
-        await RunCleanupAsync(api);
-
-        Assert.Equal([cardId], tombstonesAfterLockedRun.Select(tombstone => tombstone.RecordId));
-        Assert.Equal(0, boardFloorAfterLockedRun);
-        Assert.Empty(await ReadTombstonesAsync(api));
         Assert.Equal([CompletedEvent, CompletedEvent], logRecords.Select(logRecord => logRecord.EventId.Name).Where(IsCleanupEvent));
         Assert.All(
             logRecords.Where(logRecord => logRecord.EventId.Name == CompletedEvent),
@@ -523,24 +549,29 @@ public class SyncCleanupServiceTests(PostgresFixture postgres) : IClassFixture<P
     {
         var connectionString = postgres.CreateDatabaseConnectionString();
         var logRecords = new List<LogRecord>();
-        await using var api = await ApiHost.StartAsync(
-            connectionString,
-            new Dictionary<string, string?> { ["Sync:LockTimeout"] = "00:00:01", ["Database:MaxRetryDelay"] = "00:00:00.100" },
-            logRecords: logRecords,
-            testDataTypes: true
-        );
-        var device = await SyncTestDevice.SignInAsync(api);
-        await CreateAndDeleteNoteAsync(api, device);
-        api.TimeProvider.Advance(Retention + SafetyMargin + TimeSpan.FromMinutes(1));
-
-        await using (await new DatabaseAdministration(connectionString).LockProcessedCommandsTableAsync())
+        await using (
+            var api = await ApiHost.StartAsync(
+                connectionString,
+                new Dictionary<string, string?> { ["Sync:LockTimeout"] = "00:00:01", ["Database:MaxRetryDelay"] = "00:00:00.100" },
+                logRecords: logRecords,
+                testDataTypes: true
+            )
+        )
         {
-            await RunCleanupAsync(api);
+            var device = await SyncTestDevice.SignInAsync(api);
+            await CreateAndDeleteNoteAsync(api, device);
+            api.TimeProvider.Advance(Retention + SafetyMargin + TimeSpan.FromMinutes(1));
+
+            await using (await new DatabaseAdministration(connectionString).LockProcessedCommandsTableAsync())
+            {
+                await RunCleanupAsync(api);
+            }
+
+            Assert.Empty(await ReadTombstonesAsync(api));
+            Assert.Equal(2, (await TestNoteQueries.ReadProcessedCommandsAsync(api, device.AccountId)).Count);
+            await AssertLeaseReleasedAsync(api);
         }
 
-        Assert.Empty(await ReadTombstonesAsync(api));
-        Assert.Equal(2, (await TestNoteQueries.ReadProcessedCommandsAsync(api, device.AccountId)).Count);
-        await AssertLeaseReleasedAsync(api);
         Assert.Equal([FailedEvent], logRecords.Select(logRecord => logRecord.EventId.Name).Where(IsCleanupEvent));
         Assert.IsType<RetryLimitExceededException>(Assert.Single(logRecords, logRecord => logRecord.EventId.Name == FailedEvent).Exception);
     }
@@ -549,22 +580,27 @@ public class SyncCleanupServiceTests(PostgresFixture postgres) : IClassFixture<P
     public async Task RunAsync_ContributorReachesTimeLimit_RemovesExpiredEntriesAndLogsStopped()
     {
         var logRecords = new List<LogRecord>();
-        await using var api = await ApiHost.StartAsync(
-            postgres.CreateDatabaseConnectionString(),
-            // The smallest lease; the run reaches its time limit after one minute of real time
-            new Dictionary<string, string?> { ["Sync:Cleanup:LeaseDuration"] = "00:02:00" },
-            logRecords: logRecords,
-            testDataTypes: true,
-            waitingCleanupContributor: true
-        );
-        var device = await SyncTestDevice.SignInAsync(api);
-        await CreateAndDeleteNoteAsync(api, device);
-        api.TimeProvider.Advance(Retention + SafetyMargin + TimeSpan.FromMinutes(1));
+        await using (
+            var api = await ApiHost.StartAsync(
+                postgres.CreateDatabaseConnectionString(),
+                // The smallest lease; the run reaches its time limit after one minute of real time
+                new Dictionary<string, string?> { ["Sync:Cleanup:LeaseDuration"] = "00:02:00" },
+                logRecords: logRecords,
+                testDataTypes: true,
+                waitingCleanupContributor: true
+            )
+        )
+        {
+            var device = await SyncTestDevice.SignInAsync(api);
+            await CreateAndDeleteNoteAsync(api, device);
+            api.TimeProvider.Advance(Retention + SafetyMargin + TimeSpan.FromMinutes(1));
 
-        await RunCleanupAsync(api);
+            await RunCleanupAsync(api);
 
-        Assert.Empty(await ReadTombstonesAsync(api));
-        await AssertLeaseReleasedAsync(api);
+            Assert.Empty(await ReadTombstonesAsync(api));
+            await AssertLeaseReleasedAsync(api);
+        }
+
         Assert.Equal([StoppedEvent], logRecords.Select(logRecord => logRecord.EventId.Name).Where(IsCleanupEvent));
         var stopped = Assert.Single(logRecords, logRecord => logRecord.EventId.Name == StoppedEvent);
         Assert.Equal(LogLevel.Warning, stopped.LogLevel);

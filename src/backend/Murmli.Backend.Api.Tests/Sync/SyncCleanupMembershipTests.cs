@@ -29,50 +29,56 @@ public class SyncCleanupMembershipTests(PostgresFixture postgres) : IClassFixtur
     [Fact]
     public async Task RunAsync_ActiveEntryNameDiffersFromAccount_ReconcilesAndBumpsVersion()
     {
-        await using var api = await StartApiAsync();
-        var device = await SyncTestDevice.SignInAsync(api);
-        var listId = Assert.Single(await ShoppingListQueries.ReadOwnedListIdsAsync(api, device.AccountId));
-        await using (await new DatabaseAdministration(connectionString).LockScopeRowAsync(listId))
+        await using (var api = await StartApiAsync())
         {
-            await RenameWithFailedPropagationAsync(device, "Anna");
+            var device = await SyncTestDevice.SignInAsync(api);
+            var listId = Assert.Single(await ShoppingListQueries.ReadOwnedListIdsAsync(api, device.AccountId));
+            await using (await new DatabaseAdministration(connectionString).LockScopeRowAsync(listId))
+            {
+                await RenameWithFailedPropagationAsync(device, "Anna");
+            }
+
+            var staleList = await SharedScopeQueries.ReadScopeAsync(api, listId);
+            Assert.NotNull(staleList);
+            Assert.Equal(device.DisplayName, Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, listId)).Name);
+
+            await RunCleanupAsync(api);
+
+            Assert.Equal("Anna", Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, listId)).Name);
+            Assert.Equal(staleList.Version + 1, (await SharedScopeQueries.ReadScopeAsync(api, listId))?.Version);
         }
 
-        var staleList = await SharedScopeQueries.ReadScopeAsync(api, listId);
-        Assert.NotNull(staleList);
-        Assert.Equal(device.DisplayName, Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, listId)).Name);
-
-        await RunCleanupAsync(api);
-
-        Assert.Equal("Anna", Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, listId)).Name);
-        Assert.Equal(staleList.Version + 1, (await SharedScopeQueries.ReadScopeAsync(api, listId))?.Version);
         Assert.Equal([1], ReadCompletedRunCounts(ReconciledMemberNameCount));
     }
 
     [Fact]
     public async Task RunAsync_EntryScopeLocked_SkipsEntryAndCompletesRun()
     {
-        await using var api = await StartApiAsync();
-        var device = await SyncTestDevice.SignInAsync(api);
-        var listId = Assert.Single(await ShoppingListQueries.ReadOwnedListIdsAsync(api, device.AccountId));
-        var boardId = Guid.NewGuid();
-        await device.ApplyAllAsync(device.CreateBoard(boardId, api.TimeProvider.GetUtcNow(), "board"));
-        var administration = new DatabaseAdministration(connectionString);
-        await using (await administration.LockScopeRowAsync(boardId))
+        await using (var api = await StartApiAsync())
         {
-            await using (await administration.LockScopeRowAsync(listId))
+            var device = await SyncTestDevice.SignInAsync(api);
+            var listId = Assert.Single(await ShoppingListQueries.ReadOwnedListIdsAsync(api, device.AccountId));
+            var boardId = Guid.NewGuid();
+            await device.ApplyAllAsync(device.CreateBoard(boardId, api.TimeProvider.GetUtcNow(), "board"));
+            var administration = new DatabaseAdministration(connectionString);
+            await using (await administration.LockScopeRowAsync(boardId))
             {
-                await RenameWithFailedPropagationAsync(device, "Anna");
+                await using (await administration.LockScopeRowAsync(listId))
+                {
+                    await RenameWithFailedPropagationAsync(device, "Anna");
+                }
+
+                await RunCleanupAsync(api);
             }
 
+            var boardEntryNameAfterLockedRun = Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, boardId)).Name;
+            var listEntryNameAfterLockedRun = Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, listId)).Name;
             await RunCleanupAsync(api);
+
+            Assert.Equal((device.DisplayName, "Anna"), (boardEntryNameAfterLockedRun, listEntryNameAfterLockedRun));
+            Assert.Equal("Anna", Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, boardId)).Name);
         }
 
-        var boardEntryNameAfterLockedRun = Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, boardId)).Name;
-        var listEntryNameAfterLockedRun = Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, listId)).Name;
-        await RunCleanupAsync(api);
-
-        Assert.Equal((device.DisplayName, "Anna"), (boardEntryNameAfterLockedRun, listEntryNameAfterLockedRun));
-        Assert.Equal("Anna", Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, boardId)).Name);
         Assert.Equal([1, 1], ReadCompletedRunCounts(ReconciledMemberNameCount));
         Assert.DoesNotContain(logRecords, logRecord => logRecord.EventId.Name == FailedEvent);
     }
@@ -82,35 +88,38 @@ public class SyncCleanupMembershipTests(PostgresFixture postgres) : IClassFixtur
     [InlineData(1000)]
     public async Task RunAsync_ExpiredInvitations_RemovedAfterRetention(int batchSize)
     {
-        await using var api = await StartApiAsync(batchSize);
-        var (owner, boardId) = await SharingSteps.CreateBoardAsync(api);
-        var stranger = await SyncTestDevice.SignInAsync(api);
-        var revoked = await owner.CreateValidInvitationAsync(boardId);
-        using (var revocation = await owner.RevokeInvitationAsync(boardId, revoked.InvitationId))
+        await using (var api = await StartApiAsync(batchSize))
         {
-            Assert.Equal(HttpStatusCode.NoContent, revocation.StatusCode);
+            var (owner, boardId) = await SharingSteps.CreateBoardAsync(api);
+            var stranger = await SyncTestDevice.SignInAsync(api);
+            var revoked = await owner.CreateValidInvitationAsync(boardId);
+            using (var revocation = await owner.RevokeInvitationAsync(boardId, revoked.InvitationId))
+            {
+                Assert.Equal(HttpStatusCode.NoContent, revocation.StatusCode);
+            }
+
+            var expired = await owner.CreateValidInvitationAsync(boardId);
+            api.TimeProvider.Advance(TimeSpan.FromMinutes(30));
+            var valid = await owner.CreateValidInvitationAsync(boardId);
+            api.TimeProvider.Advance(TimeSpan.FromMinutes(30) + EndedInvitationRetention);
+
+            await RunCleanupAsync(api);
+
+            Assert.Equal(3, (await SharedScopeQueries.ReadInvitationsAsync(api, boardId)).Count);
+            using (var previewAtRetentionEnd = await stranger.PreviewInvitationAsync(expired.GetSecret()))
+            {
+                await SyncTestDevice.AssertProblemAsync(previewAtRetentionEnd, HttpStatusCode.Gone, TestProblemTypes.InvitationExpired);
+            }
+
+            api.TimeProvider.Advance(TimeSpan.FromMilliseconds(1));
+
+            await RunCleanupAsync(api);
+
+            Assert.Equal(valid.InvitationId, Assert.Single(await SharedScopeQueries.ReadInvitationsAsync(api, boardId)).Id);
+            using var previewAfterRetention = await stranger.PreviewInvitationAsync(expired.GetSecret());
+            await SyncTestDevice.AssertProblemAsync(previewAfterRetention, HttpStatusCode.NotFound, TestProblemTypes.InvitationNotFound);
         }
 
-        var expired = await owner.CreateValidInvitationAsync(boardId);
-        api.TimeProvider.Advance(TimeSpan.FromMinutes(30));
-        var valid = await owner.CreateValidInvitationAsync(boardId);
-        api.TimeProvider.Advance(TimeSpan.FromMinutes(30) + EndedInvitationRetention);
-
-        await RunCleanupAsync(api);
-
-        Assert.Equal(3, (await SharedScopeQueries.ReadInvitationsAsync(api, boardId)).Count);
-        using (var previewAtRetentionEnd = await stranger.PreviewInvitationAsync(expired.GetSecret()))
-        {
-            await SyncTestDevice.AssertProblemAsync(previewAtRetentionEnd, HttpStatusCode.Gone, TestProblemTypes.InvitationExpired);
-        }
-
-        api.TimeProvider.Advance(TimeSpan.FromMilliseconds(1));
-
-        await RunCleanupAsync(api);
-
-        Assert.Equal(valid.InvitationId, Assert.Single(await SharedScopeQueries.ReadInvitationsAsync(api, boardId)).Id);
-        using var previewAfterRetention = await stranger.PreviewInvitationAsync(expired.GetSecret());
-        await SyncTestDevice.AssertProblemAsync(previewAfterRetention, HttpStatusCode.NotFound, TestProblemTypes.InvitationNotFound);
         Assert.Equal([0, 2], ReadCompletedRunCounts(RemovedInvitationCount));
     }
 
@@ -119,59 +128,65 @@ public class SyncCleanupMembershipTests(PostgresFixture postgres) : IClassFixtur
     [InlineData(1000)]
     public async Task RunAsync_FormerEntries_RemovesUnreferencedKeepsReferenced(int batchSize)
     {
-        await using var api = await StartApiAsync(batchSize);
-        var owner = await SyncTestDevice.SignInAsync(api);
-        var (firstBoardId, secondBoardId) = await CreateBoardsInRunOrderAsync(api, owner);
-        // The first board keeps its only former entry, so with a batch size of 1 the run has to page on to the second board
-        var (firstBoardMemberId, _) = await SharingSteps.AddFormerMemberAsync(api, owner, await SyncTestDevice.SignInAsync(api), firstBoardId);
-        var (keptMemberId, keptCardId) = await SharingSteps.AddFormerMemberAsync(api, owner, await SyncTestDevice.SignInAsync(api), secondBoardId);
-        var (removedMemberId, removedCardId) = await SharingSteps.AddFormerMemberAsync(api, owner, await SyncTestDevice.SignInAsync(api), secondBoardId);
-        var now = api.TimeProvider.GetUtcNow();
-        await owner.ApplyAllAsync(
-            owner.SetCardFields(secondBoardId, keptCardId, now, new JsonObject { ["text"] = "changed" }),
-            owner.DeleteCard(secondBoardId, removedCardId, now)
-        );
-        Assert.NotEqual(keptMemberId, (await SharedScopeQueries.ReadCardAsync(api, keptCardId))?.ChangedByMemberId);
-        var firstBoardVersion = (await SharedScopeQueries.ReadScopeAsync(api, firstBoardId))?.Version;
-        var secondBoardVersion = (await SharedScopeQueries.ReadScopeAsync(api, secondBoardId))?.Version;
+        await using (var api = await StartApiAsync(batchSize))
+        {
+            var owner = await SyncTestDevice.SignInAsync(api);
+            var (firstBoardId, secondBoardId) = await CreateBoardsInRunOrderAsync(api, owner);
+            // The first board keeps its only former entry, so with a batch size of 1 the run has to page on to the second board
+            var (firstBoardMemberId, _) = await SharingSteps.AddFormerMemberAsync(api, owner, await SyncTestDevice.SignInAsync(api), firstBoardId);
+            var (keptMemberId, keptCardId) = await SharingSteps.AddFormerMemberAsync(api, owner, await SyncTestDevice.SignInAsync(api), secondBoardId);
+            var (removedMemberId, removedCardId) = await SharingSteps.AddFormerMemberAsync(api, owner, await SyncTestDevice.SignInAsync(api), secondBoardId);
+            var now = api.TimeProvider.GetUtcNow();
+            await owner.ApplyAllAsync(
+                owner.SetCardFields(secondBoardId, keptCardId, now, new JsonObject { ["text"] = "changed" }),
+                owner.DeleteCard(secondBoardId, removedCardId, now)
+            );
+            Assert.NotEqual(keptMemberId, (await SharedScopeQueries.ReadCardAsync(api, keptCardId))?.ChangedByMemberId);
+            var firstBoardVersion = (await SharedScopeQueries.ReadScopeAsync(api, firstBoardId))?.Version;
+            var secondBoardVersion = (await SharedScopeQueries.ReadScopeAsync(api, secondBoardId))?.Version;
 
-        await RunCleanupAsync(api);
+            await RunCleanupAsync(api);
 
-        Assert.Equal(
-            SyncMemberState.Former,
-            Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, firstBoardId), entry => entry.Id == firstBoardMemberId).State
-        );
-        var secondBoardEntries = await SharedScopeQueries.ReadMemberEntriesAsync(api, secondBoardId);
-        Assert.Equal([keptMemberId], secondBoardEntries.Where(entry => entry.State == SyncMemberState.Former).Select(entry => entry.Id));
-        Assert.DoesNotContain(secondBoardEntries, entry => entry.Id == removedMemberId);
-        Assert.Equal(firstBoardVersion, (await SharedScopeQueries.ReadScopeAsync(api, firstBoardId))?.Version);
-        Assert.Equal(secondBoardVersion + 1, (await SharedScopeQueries.ReadScopeAsync(api, secondBoardId))?.Version);
+            Assert.Equal(
+                SyncMemberState.Former,
+                Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, firstBoardId), entry => entry.Id == firstBoardMemberId).State
+            );
+            var secondBoardEntries = await SharedScopeQueries.ReadMemberEntriesAsync(api, secondBoardId);
+            Assert.Equal([keptMemberId], secondBoardEntries.Where(entry => entry.State == SyncMemberState.Former).Select(entry => entry.Id));
+            Assert.DoesNotContain(secondBoardEntries, entry => entry.Id == removedMemberId);
+            Assert.Equal(firstBoardVersion, (await SharedScopeQueries.ReadScopeAsync(api, firstBoardId))?.Version);
+            Assert.Equal(secondBoardVersion + 1, (await SharedScopeQueries.ReadScopeAsync(api, secondBoardId))?.Version);
+        }
+
         Assert.Equal([1], ReadCompletedRunCounts(RemovedMemberEntryCount));
     }
 
     [Fact]
     public async Task RunAsync_FormerEntryScopeLocked_SkipsScope()
     {
-        await using var api = await StartApiAsync();
-        var owner = await SyncTestDevice.SignInAsync(api);
-        var (lockedBoardId, otherBoardId) = await CreateBoardsInRunOrderAsync(api, owner);
-        foreach (var boardId in new[] { lockedBoardId, otherBoardId })
+        await using (var api = await StartApiAsync())
         {
-            var (_, cardId) = await SharingSteps.AddFormerMemberAsync(api, owner, await SyncTestDevice.SignInAsync(api), boardId);
-            await owner.ApplyAllAsync(owner.DeleteCard(boardId, cardId, api.TimeProvider.GetUtcNow()));
-        }
+            var owner = await SyncTestDevice.SignInAsync(api);
+            var (lockedBoardId, otherBoardId) = await CreateBoardsInRunOrderAsync(api, owner);
+            foreach (var boardId in new[] { lockedBoardId, otherBoardId })
+            {
+                var (_, cardId) = await SharingSteps.AddFormerMemberAsync(api, owner, await SyncTestDevice.SignInAsync(api), boardId);
+                await owner.ApplyAllAsync(owner.DeleteCard(boardId, cardId, api.TimeProvider.GetUtcNow()));
+            }
 
-        await using (await new DatabaseAdministration(connectionString).LockScopeRowAsync(lockedBoardId))
-        {
+            await using (await new DatabaseAdministration(connectionString).LockScopeRowAsync(lockedBoardId))
+            {
+                await RunCleanupAsync(api);
+            }
+
+            var lockedBoardEntryCountAfterLockedRun = (await SharedScopeQueries.ReadMemberEntriesAsync(api, lockedBoardId)).Count;
+            var otherBoardEntryCountAfterLockedRun = (await SharedScopeQueries.ReadMemberEntriesAsync(api, otherBoardId)).Count;
             await RunCleanupAsync(api);
+
+            Assert.Equal((2, 1), (lockedBoardEntryCountAfterLockedRun, otherBoardEntryCountAfterLockedRun));
+            Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, lockedBoardId));
         }
 
-        var lockedBoardEntryCountAfterLockedRun = (await SharedScopeQueries.ReadMemberEntriesAsync(api, lockedBoardId)).Count;
-        var otherBoardEntryCountAfterLockedRun = (await SharedScopeQueries.ReadMemberEntriesAsync(api, otherBoardId)).Count;
-        await RunCleanupAsync(api);
-
-        Assert.Equal((2, 1), (lockedBoardEntryCountAfterLockedRun, otherBoardEntryCountAfterLockedRun));
-        Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, lockedBoardId));
         Assert.Equal([1, 1], ReadCompletedRunCounts(RemovedMemberEntryCount));
         Assert.DoesNotContain(logRecords, logRecord => logRecord.EventId.Name == FailedEvent);
     }
