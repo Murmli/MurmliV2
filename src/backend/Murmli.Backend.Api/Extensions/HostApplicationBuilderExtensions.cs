@@ -5,6 +5,8 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.JsonWebTokens;
+using Murmli.Backend.Ai.Extensions;
+using Murmli.Backend.Ai.ItemRefinements;
 using Murmli.Backend.Api.Accounts;
 using Murmli.Backend.Api.AuthService;
 using Murmli.Backend.Api.Database;
@@ -90,6 +92,8 @@ public static class HostApplicationBuilderExtensions
         builder.Services.AddSyncAccountBootstrapContributor<FirstShoppingListContributor>();
         builder.Services.AddSyncAccountNameContributor<AccountProfileNameContributor>();
         builder.AddBilling();
+        builder.AddAi(new RefinementCatalog(ShoppingListItemType.DataTypeName, ShoppingCatalog.Units, ShoppingCatalog.Categories));
+        builder.Services.AddOptions<ItemRefinementOptions>().BindConfiguration(ItemRefinementOptions.SectionName);
         builder
             .Services.AddOptions<ShoppingListOptions>()
             .BindConfiguration(ShoppingListOptions.SectionName)
@@ -108,6 +112,7 @@ public static class HostApplicationBuilderExtensions
         builder.Services.AddSingleton<ApiTelemetry>();
         builder.Services.AddHostedService<SyncCleanupService>();
         builder.Services.AddHostedService<LiveListener>();
+        builder.Services.AddHostedService<ItemRefinementService>();
         builder.Services.AddSyncCleanupContributor<StaleAccountDeletionContributor>();
         builder.Services.AddSyncCleanupContributor<CheckedItemsCleanupContributor>();
         builder.Services.AddScoped<UserRegistry>();

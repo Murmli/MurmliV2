@@ -5,6 +5,7 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <PackageVersion Include="Anthropic" Version="13.24.0" />
         <PackageVersion Include="Aspire.Azure.Npgsql.EntityFrameworkCore.PostgreSQL" Version="13.6.5" />
         <PackageVersion Include="Aspire.Hosting.Azure.AppContainers" Version="13.6.5" />
         <PackageVersion Include="Aspire.Hosting.Azure.ApplicationInsights" Version="13.6.5" />

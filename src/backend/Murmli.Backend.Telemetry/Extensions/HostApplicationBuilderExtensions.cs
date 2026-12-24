@@ -33,7 +33,7 @@ public static class HostApplicationBuilderExtensions
 
         var openTelemetry = builder
             .Services.AddOpenTelemetry()
-            .WithTracing(tracing => tracing.AddSource("Microsoft.AspNetCore", "System.Net.Http", "Murmli.*"))
+            .WithTracing(tracing => tracing.AddSource("Microsoft.AspNetCore", "System.Net.Http", "Murmli.*", "com.anthropic.sdk.csharp"))
             .WithMetrics(metrics =>
                 metrics.AddMeter("Microsoft.AspNetCore.*", "System.Net.Http", "System.Net.NameResolution", "System.Runtime", "Murmli.*")
             );

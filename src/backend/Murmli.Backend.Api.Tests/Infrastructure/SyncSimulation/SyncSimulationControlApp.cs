@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -8,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
+using Murmli.Backend.Ai.ItemRefinements;
 using Murmli.Backend.Data;
 using Murmli.Backend.Sync.Cleanup;
 using Murmli.Backend.Sync.DataTypes;
@@ -35,6 +37,7 @@ internal sealed partial class SyncSimulationControlApp : IAsyncDisposable
         IReadOnlyList<string> apiUrls,
         FakeTimeProvider timeProvider,
         DatabaseAdministration administration,
+        AiProviderHttpMessageHandler aiProvider,
         IServiceProvider apiServices
     )
     {
@@ -100,6 +103,36 @@ internal sealed partial class SyncSimulationControlApp : IAsyncDisposable
             async Task<NoContent> (CancellationToken cancellationToken) =>
             {
                 await apiServices.GetRequiredService<SyncCleanupRunner>().RunAsync(cancellationToken);
+                return TypedResults.NoContent();
+            }
+        );
+        application.MapPost(
+            "/ai-provider",
+            Results<NoContent, BadRequest> (SyncSimulationAiProviderRequest request) =>
+            {
+                switch (request)
+                {
+                    case { Outcome: "articles", Articles: { Count: > 0 } articles }:
+                        aiProvider.AnswerWithText(new JsonObject { ["articles"] = articles }.ToJsonString());
+                        break;
+                    case { Outcome: "unusable", Articles: null }:
+                        aiProvider.AnswerWithText("unusable");
+                        break;
+                    case { Outcome: "outage", Articles: null }:
+                        aiProvider.AnswerWithOutage();
+                        break;
+                    default:
+                        return TypedResults.BadRequest();
+                }
+
+                return TypedResults.NoContent();
+            }
+        );
+        application.MapPost(
+            "/item-refinement",
+            async Task<NoContent> (CancellationToken cancellationToken) =>
+            {
+                await apiServices.GetRequiredService<ItemRefinementRunner>().RunAsync(cancellationToken);
                 return TypedResults.NoContent();
             }
         );

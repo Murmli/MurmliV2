@@ -851,6 +851,13 @@ public class UserEndpointsTests(PostgresFixture postgres) : IClassFixture<Postgr
             device.DeleteBoard(deletedBoardId, now)
         );
         await otherUser.ApplyAllAsync(otherUser.CreateNote(otherNoteId, now, "note"));
+        var listId = Guid.NewGuid();
+        await otherUser.SyncShoppingAsync(otherUser.CreateList(listId, now, "list"));
+        await SharingSteps.AddMemberAsync(api, otherUser, device, listId);
+        var otherItemId = await ItemRefinementSteps.AddRawItemAsync(api, otherUser, listId);
+        await ItemRefinementSteps.AddRawItemAsync(api, device, listId);
+        await ItemRefinementSteps.RunAsync(api);
+        Assert.Equal(2, (await ItemRefinementSteps.ReadRefinementsAsync(api)).Count);
         Guid[] scopeIds = [device.PersonalScopeId, boardId];
 
         var statusCode = await DeleteMeAsync(api, TestTokens.Create(device.AuthUserId));
@@ -874,6 +881,7 @@ public class UserEndpointsTests(PostgresFixture postgres) : IClassFixture<Postgr
                 )
             )
         );
+        Assert.Equal(otherItemId, Assert.Single(await ItemRefinementSteps.ReadRefinementsAsync(api)).ItemId);
         Assert.Equal("note", await TestNoteQueries.ReadTitleAsync(api, otherNoteId));
         Assert.NotEmpty(await TestNoteQueries.ReadProcessedCommandsAsync(api, otherUser.AccountId));
     }

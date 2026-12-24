@@ -42,6 +42,13 @@ public sealed partial class SyncServerWriter
         this.logger = logger;
     }
 
+    public bool IsValid(SyncServerCommand command) => CreateInput(command) is not null;
+
+    public int GetMaximumRecordsPerScope(string dataType) =>
+        registry.TryGet(dataType, out var registered)
+            ? registry.GetMaximumRecordsPerScope(registered)
+            : throw new ArgumentException($"The data type {dataType} is not registered.", nameof(dataType));
+
     public async Task<SyncServerWriteResult> WriteAsync(SyncServerCommand command, CancellationToken cancellationToken = default)
     {
         if (CreateInput(command) is not { } input)

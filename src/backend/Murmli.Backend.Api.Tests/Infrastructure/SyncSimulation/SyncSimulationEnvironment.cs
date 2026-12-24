@@ -28,17 +28,19 @@ internal sealed class SyncSimulationEnvironment : IAsyncDisposable
             ["Database:MaxRetryDelay"] = "00:00:00.200",
             ["Logging:Console:LogLevel:Default"] = "Warning",
         };
+        var aiProvider = new AiProviderHttpMessageHandler();
         var apis = new List<ApiHost>();
         try
         {
             // One after the other: two hosts running the test DDL at the same time fail with 23505
-            apis.Add(await ApiHost.StartAsync(connectionString, configuration, testDataTypes: true, timeProvider: timeProvider));
-            apis.Add(await ApiHost.StartAsync(connectionString, configuration, testDataTypes: true, timeProvider: timeProvider));
+            apis.Add(await ApiHost.StartAsync(connectionString, configuration, testDataTypes: true, timeProvider: timeProvider, aiProvider: aiProvider));
+            apis.Add(await ApiHost.StartAsync(connectionString, configuration, testDataTypes: true, timeProvider: timeProvider, aiProvider: aiProvider));
             var apiUrls = apis.Select(api => api.HttpClient.BaseAddress!.GetLeftPart(UriPartial.Authority)).ToList();
             var control = await SyncSimulationControlApp.StartAsync(
                 apiUrls,
                 timeProvider,
                 new DatabaseAdministration(connectionString),
+                aiProvider,
                 apis[0].Services
             );
             return new SyncSimulationEnvironment(apis, apiUrls, control);

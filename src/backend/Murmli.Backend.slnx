@@ -3,6 +3,7 @@
     <File Path="Directory.Packages.props" />
   </Folder>
   <Folder Name="/src/">
+    <Project Path="Murmli.Backend.Ai/Murmli.Backend.Ai.csproj" />
     <Project Path="Murmli.Backend.Api/Murmli.Backend.Api.csproj" />
     <Project Path="Murmli.Backend.Billing/Murmli.Backend.Billing.csproj" />
     <Project Path="Murmli.Backend.Data/Murmli.Backend.Data.csproj" />

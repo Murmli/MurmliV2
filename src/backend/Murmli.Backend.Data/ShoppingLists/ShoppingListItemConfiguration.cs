@@ -16,6 +16,10 @@ internal sealed class ShoppingListItemConfiguration : IEntityTypeConfiguration<S
             .HasFilter("checked_arrived_at IS NOT NULL")
             .HasDatabaseName("ix_items_checked_arrived_at");
         builder
+            .HasIndex(item => item.FreeTextArrivedAt)
+            .HasFilter("ai_pending AND NOT checked")
+            .HasDatabaseName("ix_items_free_text_arrived_at");
+        builder
             .HasIndex(item => item.ChangedByMemberId)
             .HasFilter("changed_by_member_id IS NOT NULL")
             .HasDatabaseName("ix_items_changed_by_member_id");
@@ -34,11 +38,14 @@ internal sealed class ShoppingListItemConfiguration : IEntityTypeConfiguration<S
         builder.Property(item => item.Checked).HasColumnName("checked");
         builder.Property(item => item.CheckedChangedAt).HasColumnName("checked_changed_at");
         builder.Property(item => item.Language).HasColumnName("language");
+        builder.Property(item => item.FreeText).HasColumnName("free_text");
         builder.Property(item => item.CreatedAt).HasColumnName("created_at");
         builder.Property(item => item.ChangedAt).HasColumnName("changed_at");
         builder.Property(item => item.ChangedByMemberId).HasColumnName("changed_by_member_id");
         builder.Property(item => item.CreatedByMemberId).HasColumnName("created_by_member_id");
+        builder.Property(item => item.AiPending).HasColumnName("ai_pending");
         builder.Property(item => item.CheckedArrivedAt).HasColumnName("checked_arrived_at");
+        builder.Property(item => item.FreeTextArrivedAt).HasColumnName("free_text_arrived_at");
 
         builder
             .HasOne<SyncMemberEntry>()

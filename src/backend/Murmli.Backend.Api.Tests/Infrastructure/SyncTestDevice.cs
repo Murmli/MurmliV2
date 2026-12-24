@@ -270,6 +270,9 @@ internal sealed class SyncTestDevice
     public JsonObject SetItemFields(Guid listId, Guid itemId, DateTimeOffset time, JsonObject fields) =>
         CreateCommand("setFields", ShoppingListItemDataType, listId, itemId, time, fields.DeepClone().AsObject());
 
+    public JsonObject DeleteItem(Guid listId, Guid itemId, DateTimeOffset time) =>
+        CreateCommand("delete", ShoppingListItemDataType, listId, itemId, time, fields: null);
+
     public JsonObject CreateCommand(string kind, string dataType, Guid scopeId, Guid recordId, DateTimeOffset time, JsonObject? fields) =>
         SyncTestCommands.Create(kind, dataType, scopeId, recordId, time, fields);
 

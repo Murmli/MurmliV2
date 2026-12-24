@@ -1,4 +1,5 @@
 using Aspire.Hosting;
+using Aspire.Hosting.ApplicationModel;
 
 namespace Murmli.Backend.Aspire.Tests.Infrastructure;
 
@@ -12,9 +13,18 @@ public sealed class AppHostFixture : IAsyncLifetime
         cancellationTokenSource.CancelAfter(TimeSpan.FromMinutes(5));
         var cancellationToken = cancellationTokenSource.Token;
         var appHost = await DistributedApplicationTestingBuilder.CreateAsync<Projects.Murmli_Backend_Aspire>(
-            ["--Parameters:better-auth-secret=murmli-test-better-auth-secret-0123456789", "--Parameters:auth-service-key=murmli-test-auth-service-key"],
+            [
+                "--Parameters:better-auth-secret=murmli-test-better-auth-secret-0123456789",
+                "--Parameters:auth-service-key=murmli-test-auth-service-key",
+                "--Parameters:anthropic-api-keys=murmli-test-api-key",
+                "--Parameters:anthropic-model=murmli-test-model",
+            ],
             cancellationToken
         );
+        // The started API has the real AI provider, without its background work no call can leave
+        appHost
+            .CreateResourceBuilder(appHost.Resources.OfType<ProjectResource>().Single(resource => resource.Name == "api"))
+            .WithEnvironment("ItemRefinement__Enabled", "false");
         App = await appHost.BuildAsync(cancellationToken);
         await App.StartAsync(cancellationToken);
         await App.ResourceNotifications.WaitForResourceHealthyAsync("api", cancellationToken);

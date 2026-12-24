@@ -193,6 +193,34 @@ internal sealed class DatabaseAdministration(string connectionString)
         await ExecuteAsync(connection, "DROP FUNCTION sync.fail_scope_update_commit()");
     }
 
+    public async Task FailWritesOfItemAsync(string name, string sqlState)
+    {
+        await using var connection = new NpgsqlConnection(connectionStringBuilder.ConnectionString);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await ExecuteAsync(
+            connection,
+            $"""
+            CREATE FUNCTION shopping.fail_item_write() RETURNS trigger LANGUAGE plpgsql
+            AS $$ BEGIN RAISE EXCEPTION 'The write of the item failed on purpose' USING ERRCODE = '{sqlState}'; END $$
+            """
+        );
+        await ExecuteAsync(
+            connection,
+            $"""
+            CREATE TRIGGER fail_item_write BEFORE INSERT OR UPDATE ON shopping.items
+            FOR EACH ROW WHEN (NEW.name = '{name}') EXECUTE FUNCTION shopping.fail_item_write()
+            """
+        );
+    }
+
+    public async Task StopFailingWritesOfItemAsync()
+    {
+        await using var connection = new NpgsqlConnection(connectionStringBuilder.ConnectionString);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await ExecuteAsync(connection, "DROP TRIGGER fail_item_write ON shopping.items");
+        await ExecuteAsync(connection, "DROP FUNCTION shopping.fail_item_write()");
+    }
+
     public async Task DropLastRequestColumnAsync()
     {
         await using var connection = new NpgsqlConnection(connectionStringBuilder.ConnectionString);
@@ -258,6 +286,19 @@ internal sealed class DatabaseAdministration(string connectionString)
 
     public Task<HeldTransaction> BeginLastRequestUpdateAsync(Guid userId, DateOnly lastRequestOn) =>
         HoldAsync("UPDATE identity.users SET last_request_on = @lastRequestOn WHERE id = @target RETURNING id", userId, ("lastRequestOn", lastRequestOn));
+
+    public async Task<long> CountOpenTransactionsAsync()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var connection = new NpgsqlConnection(connectionStringBuilder.ConnectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(
+            "SELECT count(*) FROM pg_stat_activity WHERE datname = @database AND pid <> pg_backend_pid() AND xact_start IS NOT NULL",
+            connection
+        );
+        command.Parameters.AddWithValue("database", connectionStringBuilder.Database!);
+        return (long)(await command.ExecuteScalarAsync(cancellationToken))!;
+    }
 
     public async Task WaitForLockWaitersAsync(int count)
     {

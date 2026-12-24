@@ -83,4 +83,18 @@ public class ExtensionsTests
 
         Assert.Equal("{billing-defaults.value}", environment["Billing__Defaults"]);
     }
+
+    [Fact]
+    public async Task AddApi_AnthropicParametersSet_PassesParameterReferencesInsteadOfValues()
+    {
+        var environment = await AppHostEnvironment.GetAsync(
+            "api",
+            ["--Parameters:anthropic-api-keys=plain-text-key-1,plain-text-key-2", "--Parameters:anthropic-model=plain-text-model"]
+        );
+
+        Assert.Equal(
+            ("{anthropic-api-keys.value}", "{anthropic-model.value}"),
+            (environment["Anthropic__ApiKeys"], environment["Anthropic__Model"])
+        );
+    }
 }

@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "id": "shopping-ai/marker/free-text-only-counts-on-create",
+  "rule": "https://github.com/Murmli/MurmliV2/issues/276 freeText gilt nur beim Anlegen, ein setFields damit ist rejected mit invalid",
+  "dataTypes": ["shoppingList", "shoppingListItem"],
+  "devices": { "phone": { "account": "alice" }, "tablet": { "account": "alice" } },
+  "given": [
+    { "device": "phone", "kind": "create", "dataType": "shoppingList", "scope": "list", "record": "list", "at": -60000, "fields": { "name": "Einkauf" } },
+    { "device": "phone", "kind": "create", "dataType": "shoppingListItem", "scope": "list", "record": "milk", "at": -50000, "fields": { "name": "Milch", "category": "dairy", "language": "de" } }
+  ],
+  "race": [
+    { "label": "set", "device": "phone", "kind": "setFields", "dataType": "shoppingListItem", "scope": "list", "record": "milk", "at": -2000, "fields": { "freeText": true } },
+    { "label": "repeated", "device": "tablet", "kind": "create", "dataType": "shoppingListItem", "scope": "list", "record": "milk", "at": -1000, "fields": { "name": "Milch", "category": "dairy", "language": "de", "freeText": true } }
+  ],
+  "expect": {
+    "results": { "set": { "status": "rejected", "reason": "invalid" }, "repeated": { "status": "applied" } },
+    "records": [ { "dataType": "shoppingListItem", "record": "milk", "fields": { "aiPending": false } } ],
+    "absent": []
+  },
+  "expectByOrder": {}
+}

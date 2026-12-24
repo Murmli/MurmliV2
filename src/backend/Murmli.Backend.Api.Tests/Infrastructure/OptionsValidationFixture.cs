@@ -23,6 +23,8 @@ public sealed class OptionsValidationFixture : IAsyncLifetime
                 ["AuthService:BaseAddress"] = "http://auth.test",
                 ["AuthService:Key"] = ApiHost.AuthServiceKey,
                 ["Billing:Defaults"] = ApiHost.BillingDefaults,
+                ["Anthropic:ApiKeys"] = ApiHost.AiProviderApiKeys,
+                ["Anthropic:Model"] = ApiHost.AiProviderModel,
                 ["Sharing:InvitationLinkBaseAddress"] = "https://invite.test",
             }
         );
