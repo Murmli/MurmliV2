@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Murmli.Backend.Api.AuthService;
 using Murmli.Backend.Api.Extensions;
 using Murmli.Backend.Billing.Credits;
+using Murmli.Backend.Billing.RevenueCat;
 using Murmli.Backend.Billing.Settings;
 using Murmli.Backend.Data;
 using Murmli.Backend.Data.Identity;
@@ -17,6 +18,7 @@ internal sealed partial class UserRegistry(
     SyncAccountLifecycle syncAccountLifecycle,
     BillingSettingsReader billingSettingsReader,
     CreditLedger creditLedger,
+    RevenueCatCustomerRemover revenueCatCustomerRemover,
     TimeProvider timeProvider,
     ILogger<UserRegistry> logger
 )
@@ -93,6 +95,10 @@ internal sealed partial class UserRegistry(
         {
             await syncAccountLifecycle.DeleteOwnedScopesAsync(accountId, cancellationToken);
             await syncAccountLifecycle.EndMembershipsAsync(accountId, cancellationToken);
+            if (!await revenueCatCustomerRemover.TryRemoveAsync(accountId, cancellationToken))
+            {
+                return false;
+            }
         }
 
         if (!await authServiceClient.TryDeleteUserAsync(authUserId, cancellationToken))

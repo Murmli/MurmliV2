@@ -42,6 +42,22 @@ internal sealed partial class RevenueCatClient(
         return found;
     }
 
+    public async Task DeleteCustomerAsync(Guid accountId, CancellationToken cancellationToken)
+    {
+        if (await TryDeleteCustomerAsync(accountId, accountId.ToString(), cancellationToken))
+        {
+            return;
+        }
+
+        foreach (var customer in await SearchCustomersAsync(accountId, cancellationToken))
+        {
+            if (!await TryDeleteCustomerAsync(accountId, customer.Id, cancellationToken))
+            {
+                throw Fail(accountId, RevenueCatFailure.Rejected, "404", retryAfter: null);
+            }
+        }
+    }
+
     private Task<List<RevenueCatSubscription>?> FindSubscriptionsAsync(Guid accountId, string customerId, CancellationToken cancellationToken) =>
         ReadPagesAsync<RevenueCatSubscription>(
             accountId,
@@ -58,12 +74,24 @@ internal sealed partial class RevenueCatClient(
         return [.. customers.Where(customer => !Guid.TryParseExact(customer.Id, "D", out var otherAccountId) || otherAccountId == accountId)];
     }
 
+    // False for a 404, any other failure throws
+    private async Task<bool> TryDeleteCustomerAsync(Guid accountId, string customerId, CancellationToken cancellationToken)
+    {
+        using var response = await SendAsync(
+            accountId,
+            HttpMethod.Delete,
+            $"{customersPath}/{Uri.EscapeDataString(customerId)}",
+            cancellationToken
+        );
+        return response is not null;
+    }
+
     private async Task<List<TItem>?> ReadPagesAsync<TItem>(Guid accountId, string firstPage, CancellationToken cancellationToken)
     {
         var items = new List<TItem>();
         for (var nextPage = firstPage; nextPage is not null;)
         {
-            using var response = await SendAsync(accountId, nextPage, cancellationToken);
+            using var response = await SendAsync(accountId, HttpMethod.Get, nextPage, cancellationToken);
             if (response is null)
             {
                 return null;
@@ -92,12 +120,13 @@ internal sealed partial class RevenueCatClient(
     }
 
     // Null for a 404
-    private async Task<HttpResponseMessage?> SendAsync(Guid accountId, string path, CancellationToken cancellationToken)
+    private async Task<HttpResponseMessage?> SendAsync(Guid accountId, HttpMethod method, string path, CancellationToken cancellationToken)
     {
         HttpResponseMessage response;
         try
         {
-            response = await httpClient.GetAsync(path, cancellationToken);
+            using var request = new HttpRequestMessage(method, path);
+            response = await httpClient.SendAsync(request, cancellationToken);
         }
         catch (HttpRequestException exception)
         {

@@ -307,6 +307,22 @@ namespace Murmli.Backend.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Murmli.Backend.Data.Billing.RevenueCatDeletion", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<DateTimeOffset>("DeletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deleted_at");
+
+                    b.HasKey("AccountId")
+                        .HasName("pk_revenuecat_deletions");
+
+                    b.ToTable("revenuecat_deletions", "billing");
+                });
+
             modelBuilder.Entity("Murmli.Backend.Data.Billing.RevenueCatEvent", b =>
                 {
                     b.Property<Guid>("Id")

@@ -142,5 +142,8 @@ internal static class RevenueCatSteps
             context.Set<RevenueCatEvent>().AsNoTracking().OrderBy(storedEvent => storedEvent.ReceivedAt).ToListAsync(CancellationToken)
         );
 
+    public static Task<List<RevenueCatDeletion>> ReadDeletionsAsync(ApiHost api) =>
+        api.QueryDatabaseAsync(context => context.Set<RevenueCatDeletion>().AsNoTracking().ToListAsync(CancellationToken));
+
     internal sealed record PurchaseReport(HttpStatusCode StatusCode, bool? SubscriptionChanged, string? ProblemType, bool HasRetryAfter);
 }

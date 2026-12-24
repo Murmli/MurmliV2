@@ -48,7 +48,7 @@ internal sealed class RevenueCatHttpMessageHandler : HttpMessageHandler
         var path = Uri.UnescapeDataString(request.RequestUri!.PathAndQuery);
         requests.Enqueue($"{request.Method} {path}");
         Assert.Equal($"Bearer {ApiHost.RevenueCatApiKey}", request.Headers.Authorization?.ToString());
-        var answer = Failure?.Invoke(request) ?? Answer(path);
+        var answer = Failure?.Invoke(request) ?? Answer(request.Method, path);
         if (BeforeAnswer is { } beforeAnswer)
         {
             await beforeAnswer(request).WaitAsync(cancellationToken);
@@ -57,7 +57,7 @@ internal sealed class RevenueCatHttpMessageHandler : HttpMessageHandler
         return answer;
     }
 
-    private HttpResponseMessage Answer(string path)
+    private HttpResponseMessage Answer(HttpMethod method, string path)
     {
         const string prefix = "/v2/projects/" + ProjectId + "/customers";
         Assert.StartsWith(prefix, path);
@@ -83,6 +83,12 @@ internal sealed class RevenueCatHttpMessageHandler : HttpMessageHandler
             {
                 Content = JsonContent.Create(new { type = "resource_missing", message = "SECRET-CONTENT" }),
             };
+        }
+
+        if (method == HttpMethod.Delete)
+        {
+            Customers.TryRemove(found.Id, out _);
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = JsonContent.Create(new { @object = "customer", id = found.Id }) };
         }
 
         var start = rest.Contains("starting_after=", StringComparison.Ordinal) ? int.Parse(rest.Split("starting_after=")[1]) : 0;
