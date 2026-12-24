@@ -62,18 +62,22 @@ public class CreditLedgerTelemetryTests(PostgresFixture postgres)
         const int firstGrant = 1827364501;
         const int secondGrant = 201020103;
         const int debit = 1737281905;
+        const int price = 640517;
         var activities = new List<Activity>();
         var logRecords = new List<LogRecord>();
         var metricSnapshots = new List<MetricSnapshot>();
-        await using (var api = await StartApiAsync(startingCredits, recordSensitiveData, activities, logRecords, metricSnapshots))
+        await using (var api = await StartApiAsync(startingCredits, price, recordSensitiveData, activities, logRecords, metricSnapshots))
         {
-            var accountId = await api.GetMeAsync(AuthUserId);
+            var device = await SyncTestDevice.SignInAsync(api, AuthUserId, firstSync: false);
+            var accountId = device.AccountId;
             var expiryDate = api.TimeProvider.GetUtcNow().AddDays(1);
             await CreditSteps.GrantAsync(api, accountId, "grant-1", firstGrant, expiryDate);
             await CreditSteps.GrantAsync(api, accountId, "grant-2", secondGrant);
             await CreditSteps.DebitAsync(api, accountId, "debit", debit);
             api.TimeProvider.SetUtcNow(expiryDate);
-            Assert.Equal(startingCredits + secondGrant, await CreditSteps.GetBalanceAsync(api, accountId));
+            var credits = await ReadBodyAsync(device, "/v1/credits");
+            Assert.All([$"{startingCredits + secondGrant}", $"{price}"], value => Assert.Contains(value, credits, StringComparison.Ordinal));
+            Assert.Contains($"{-debit}", await ReadBodyAsync(device, "/v1/credits/bookings"), StringComparison.Ordinal);
             await CreditSteps.ExpireAsync(api, accountId, "refund", CreditExpiryCause.StoreRefund);
             await CreditSteps.ReverseAsync(api, accountId, "debit");
             await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => CreditSteps.DebitAsync(api, accountId, "invalid", -debit));
@@ -86,6 +90,7 @@ public class CreditLedgerTelemetryTests(PostgresFixture postgres)
             $"{firstGrant}",
             $"{secondGrant}",
             $"{debit}",
+            $"{price}",
             $"{firstGrant - debit}",
             $"{startingCredits + firstGrant + secondGrant - debit}",
             $"{startingCredits + secondGrant}",
@@ -132,8 +137,15 @@ public class CreditLedgerTelemetryTests(PostgresFixture postgres)
         );
     }
 
+    private static async Task<string> ReadBodyAsync(SyncTestDevice device, string path)
+    {
+        using var response = await device.SendAuthorizedAsync(HttpMethod.Get, path);
+        return await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+    }
+
     private Task<ApiHost> StartApiAsync(
         int startingCredits,
+        int price = 1,
         bool recordSensitiveData = false,
         List<Activity>? activities = null,
         List<LogRecord>? logRecords = null,
@@ -143,7 +155,9 @@ public class CreditLedgerTelemetryTests(PostgresFixture postgres)
             postgres.CreateDatabaseConnectionString(),
             new Dictionary<string, string?>
             {
-                ["Billing:Defaults"] = BillingDefaultsJson.With($$"""{"StartingCredits":{{startingCredits}}}"""),
+                ["Billing:Defaults"] = BillingDefaultsJson.With(
+                    $$"""{"StartingCredits":{{startingCredits}},"RefineShoppingListItemPrice":{{price}}}"""
+                ),
                 ["Telemetry:RecordSensitiveData"] = recordSensitiveData ? "true" : "false",
             },
             activities: activities,

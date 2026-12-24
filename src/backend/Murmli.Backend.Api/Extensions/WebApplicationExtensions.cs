@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Murmli.Backend.Api.Credits;
 using Murmli.Backend.Api.Database;
 using Murmli.Backend.Api.Live;
 using Murmli.Backend.Api.Products;
@@ -197,6 +198,25 @@ public static class WebApplicationExtensions
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
             .WithDescription(
                 "Declines the ownership offer the account holds in a shared scope, also when there is none. The operation ID, the rules for retries, the limits and the problem types are described in docs/api.md."
+            )
+            .AddEndpointFilter<DatabaseDisturbanceFilter>();
+        version1
+            .MapGet("/credits", CreditEndpoints.GetCreditsAsync)
+            .Produces<CreditsResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .WithDescription(
+                "Returns the credit balance the account pays from with its origin, its lots and the price per kind of action. The values and the problem types are described in docs/api.md."
+            )
+            .AddEndpointFilter<DatabaseDisturbanceFilter>();
+        version1
+            .MapGet("/credits/bookings", CreditEndpoints.ListBookingsAsync)
+            .Produces<CreditBookingListResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .WithDescription(
+                "Lists the bookings of the credit balance page by page, the newest first. The values, the cursor and the problem types are described in docs/api.md."
             )
             .AddEndpointFilter<DatabaseDisturbanceFilter>();
         version1.MapGet("/products", ProductEndpoints.SearchAsync);

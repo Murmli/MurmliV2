@@ -13,6 +13,14 @@ internal sealed class CreditBookingConfiguration : IEntityTypeConfiguration<Cred
             .HasIndex(booking => new { booking.AccountId, booking.OperationId })
             .IsUnique()
             .HasDatabaseName("ux_bookings_account_id_operation_id");
+        builder
+            .HasIndex(booking => new
+            {
+                booking.AccountId,
+                booking.BookedAt,
+                booking.Id,
+            })
+            .HasDatabaseName("ix_bookings_account_id_booked_at_id");
 
         builder.Property(booking => booking.Id).HasColumnName("id").ValueGeneratedNever();
         builder.Property(booking => booking.AccountId).HasColumnName("account_id");

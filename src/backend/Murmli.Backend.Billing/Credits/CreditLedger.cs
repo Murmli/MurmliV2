@@ -55,25 +55,59 @@ public sealed class CreditLedger
         }
     }
 
-    public async Task<int> GetBalanceAsync(Guid accountId, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<CreditLot>> GetOpenLotsAsync(Guid accountId, CancellationToken cancellationToken = default)
     {
         var now = timeProvider.GetUtcNow().TruncateToMilliseconds();
-        var openLots = await OpenLotsOf(accountId).AsNoTracking().ToListAsync(cancellationToken);
-        if (!openLots.Any(lot => IsDue(lot, now) && lot.Remaining != 0))
+        var lots = await OpenLotsOf(accountId).AsNoTracking().ToListAsync(cancellationToken);
+        if (lots.Any(lot => IsDue(lot, now) && lot.Remaining != 0))
         {
-            return openLots.Where(lot => !IsDue(lot, now)).Sum(lot => lot.Remaining);
+            lots = await ExecuteUnitAsync(
+                async attemptCancellationToken =>
+                {
+                    await LockBalanceAsync(accountId, attemptCancellationToken);
+                    var openLots = await ExpireDueLotsAsync(accountId, now, attemptCancellationToken);
+                    await context.SaveChangesAsync(attemptCancellationToken);
+                    return openLots;
+                },
+                cancellationToken
+            );
         }
 
-        return await ExecuteUnitAsync(
-            async attemptCancellationToken =>
-            {
-                await LockBalanceAsync(accountId, attemptCancellationToken);
-                var lots = await ExpireDueLotsAsync(accountId, now, attemptCancellationToken);
-                await context.SaveChangesAsync(attemptCancellationToken);
-                return lots.Sum(lot => lot.Remaining);
-            },
-            cancellationToken
-        );
+        return [.. InOrderOfUse(lots.Where(lot => !IsDue(lot, now)))];
+    }
+
+    public async Task<IReadOnlyList<CreditBookingEntry>> GetBookingsAsync(
+        Guid accountId,
+        CreditBookingPosition? before,
+        int count,
+        CancellationToken cancellationToken = default
+    )
+    {
+        // Books the due expiries, which belong to the history from their date on
+        await GetOpenLotsAsync(accountId, cancellationToken);
+        // The history shows changes of the balance, and an expiry can leave it as it is
+        var bookings = context.Set<CreditBooking>().Where(booking => booking.AccountId == accountId && booking.Amount != 0);
+        if (before is not null)
+        {
+            bookings = bookings.Where(booking =>
+                EF.Functions.LessThan(ValueTuple.Create(booking.BookedAt, booking.Id), ValueTuple.Create(before.BookedAt, before.Id))
+            );
+        }
+
+        return await bookings
+            .OrderByDescending(booking => booking.BookedAt)
+            .ThenByDescending(booking => booking.Id)
+            .Take(count)
+            // As stored: a kind that only a newer version knows must not fail the whole page
+            .Select(booking => new CreditBookingEntry(
+                booking.Id,
+                (string)(object)booking.Kind,
+                (string?)(object?)booking.Cause,
+                (string?)(object?)booking.ActionKind,
+                booking.Amount,
+                booking.BookedAt
+            ))
+            .ToListAsync(cancellationToken);
     }
 
     public Task<CreditBookingResult> GrantAsync(
@@ -334,12 +368,7 @@ public sealed class CreditLedger
     private void AddDebit(CreditOperation operation, CreditActionKind actionKind, List<CreditLot> lots, int amount)
     {
         AddBooking(operation, CreditBookingKind.Debit, -amount, actionKind: actionKind);
-        var sources = lots.Where(lot => lot.Remaining > 0)
-            .OrderBy(lot => lot.ExpiresAt is null)
-            .ThenBy(lot => lot.ExpiresAt)
-            .ThenBy(lot => lot.CreatedAt)
-            .ThenBy(lot => lot.Id)
-            .ToList();
+        var sources = InOrderOfUse(lots.Where(lot => lot.Remaining > 0)).ToList();
         var outstanding = amount;
         foreach (var lot in sources)
         {
@@ -448,6 +477,9 @@ public sealed class CreditLedger
     }
 
     private static bool IsDue(CreditLot lot, DateTimeOffset now) => lot.ExpiresAt <= now;
+
+    private static IEnumerable<CreditLot> InOrderOfUse(IEnumerable<CreditLot> lots) =>
+        lots.OrderBy(lot => lot.ExpiresAt is null).ThenBy(lot => lot.ExpiresAt).ThenBy(lot => lot.CreatedAt).ThenBy(lot => lot.Id);
 
     private static void ThrowIfNotPositive(int amount)
     {

@@ -130,6 +130,25 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
     }
 
     [Fact]
+    public async Task UseApi_OpenApiEnabled_DescribesCreditEndpoints()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString, OpenApiEnabled);
+
+        using var document = await ReadDocumentAsync(api);
+
+        var paths = document.RootElement.GetProperty("paths");
+        AssertDescribedOperation(paths.GetProperty("/v1/credits").GetProperty("get"), ["200", "410", "503"]);
+        var listBookings = paths.GetProperty("/v1/credits/bookings").GetProperty("get");
+        AssertDescribedOperation(listBookings, ["200", "400", "410", "503"]);
+        var cursor = Assert.Single(listBookings.GetProperty("parameters").EnumerateArray());
+        Assert.Equal(("cursor", "query"), (cursor.GetProperty("name").GetString(), cursor.GetProperty("in").GetString()));
+        Assert.False(cursor.TryGetProperty("required", out var isRequired) && isRequired.GetBoolean());
+        var schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
+        Assert.True(schemas.TryGetProperty("CreditsResponse", out _));
+        Assert.True(schemas.TryGetProperty("CreditBookingListResponse", out _));
+    }
+
+    [Fact]
     public async Task UseApi_OpenApiEnabled_DescribesOnlyVersionedPaths()
     {
         await using var api = await ApiHost.StartAsync(connectionString, OpenApiEnabled);

@@ -25,6 +25,7 @@ Der Pfad trägt die Major-Version (`/v1/...`), weil alte App-Versionen aus den S
 - `PUT /v1/users/me/display-name` deklariert Antwort und Problem-Typen ausdrücklich (`Produces`, `ProducesProblem`), weil der Handler `IResult` zurückgibt und `ServiceUnavailableProblem` keine Metadaten trägt; den Body (`DisplayNameRequest`) beschreibt das Binding von Minimal API selbst.
 - Die Endpunkte des Teilens ([Teilen](#teilen)) deklarieren Antworten und Problem-Typen aus demselben Grund ausdrücklich, auch 429 und 503, deren `RateLimitedProblem` und `ServiceUnavailableProblem` keine Metadaten tragen; den Body von Vorschau und Beitritt (`InvitationSecretRequest`) und den Header `Murmli-Operation-Id` beschreibt das Binding von Minimal API selbst.
 - `GET /v1/sync/live` deklariert den Strom als `Produces<string>` mit `text/event-stream` und die Problem-Typen 400, 410 und 429 ausdrücklich (`ProducesProblem`), weil der Handler ein eigenes `IResult` zurückgibt; die Ereignisse beschreibt nur die Beschreibung des Endpunkts mit dem Verweis auf [sync.md](sync.md#live-kanal). Ohne Typ schriebe `Produces` keinen Inhalt mit `text/event-stream` ins Dokument.
+- `GET /v1/credits` und `GET /v1/credits/bookings` ([Credits](#credits)) deklarieren Antworten und Problem-Typen aus demselben Grund ausdrücklich; den Query-Parameter `cursor` beschreibt das Binding von Minimal API selbst.
 - `GET` und `DELETE /v1/users/me` deklarieren nur die 503 von `DatabaseDisturbanceFilter` ausdrücklich (`ProducesProblem`), die übrigen Antworten beschreiben die Rückgabetypen ihrer Handler; die 502 von `DELETE` fehlt im Dokument, weil `TypedResults.Problem` keine Metadaten trägt.
 
 ## Produktsuche
@@ -53,7 +54,7 @@ Thekenartikel brauchen keine eigene Regel: Ihr Code wechselt mit jeder Packung u
 
 Nach dem Commit übernimmt der Kern den Namen in die aktiven Mitgliedseinträge des Kontos ([sync.md](sync.md#bereiche-und-mitglieder)), auch bei unverändertem Namen. Scheitert diese Übernahme an einer Störung der Datenbank, etwa an einer Sperre, bleibt der Name gesetzt und der Endpunkt antwortet mit 503; dieselbe Anfrage noch einmal holt die Übernahme nach, ohne als Änderung zu zählen. Der Handler gibt dem Kern `CancellationToken.None` mit, damit eine abgebrochene Verbindung die Übernahme nicht mittendrin beendet.
 
-Störungen der Datenbank (`IsDatabaseDisturbance()`, auch eine Sperre nach erschöpften Retries) fängt der Endpunktfilter `DatabaseDisturbanceFilter` (`Murmli.Backend.Api/Database`, per `AddEndpointFilter`): Er loggt `DatabaseUnavailable` (2003, Warning mit Exception und `UserId`) und antwortet mit `ServiceUnavailableProblem` wie die `UserTelemetryMiddleware` ([Pipeline](#pipeline)). Derzeit haben ihn dieser Endpunkt, `GET` und `DELETE /v1/users/me` ([authentication.md](authentication.md#konto-löschen)) und die Endpunkte des Teilens ([Teilen](#teilen)), `/v1/sync` behandelt Störungen selbst. Als Endpunktfilter, nicht als `IExceptionHandler`, lässt er `ExceptionHandlerOptions.SuppressDiagnosticsCallback` unberührt.
+Störungen der Datenbank (`IsDatabaseDisturbance()`, auch eine Sperre nach erschöpften Retries) fängt der Endpunktfilter `DatabaseDisturbanceFilter` (`Murmli.Backend.Api/Database`, per `AddEndpointFilter`): Er loggt `DatabaseUnavailable` (2003, Warning mit Exception und `UserId`) und antwortet mit `ServiceUnavailableProblem` wie die `UserTelemetryMiddleware` ([Pipeline](#pipeline)). Derzeit haben ihn dieser Endpunkt, `GET` und `DELETE /v1/users/me` ([authentication.md](authentication.md#konto-löschen)), die Endpunkte des Teilens ([Teilen](#teilen)) und die Endpunkte zu Credits ([Credits](#credits)), `/v1/sync` behandelt Störungen selbst. Als Endpunktfilter, nicht als `IExceptionHandler`, lässt er `ExceptionHandlerOptions.SuppressDiagnosticsCallback` unberührt.
 
 ## Teilen
 
@@ -96,6 +97,76 @@ Die Rate-Limits hält `SharingRateLimiter` (Singleton in `Murmli.Backend.Api/Sha
 
 Störungen der Datenbank beantwortet an allen Endpunkten des Teilens `DatabaseDisturbanceFilter` mit 503 ([Anzeigename](#anzeigename)).
 
+## Credits
+
+Zwei Endpunkte für die App ([#278](https://github.com/Murmli/MurmliV2/issues/278)): `GET /v1/credits` liefert den Kontostand, aus dem das Konto bezahlt, und die Preise der Aktionen, die Credits kosten, `GET /v1/credits/bookings` den Verlauf der Buchungen dieses Kontostands. Die Handler liegen in `Murmli.Backend.Api/Credits` (`CreditEndpoints`), die Regeln dahinter stehen in [billing.md](billing.md#kontostand). Zeiten sind Unix-Millisekunden, Konto-IDs stehen in keiner Antwort. Alle Werte hier sind erfunden.
+
+`GET /v1/credits`:
+
+```json
+{
+  "balance": 17,
+  "origin": "own",
+  "lots": [
+    { "remaining": 5, "expiresAt": 1767225600000 },
+    { "remaining": 12, "expiresAt": null }
+  ],
+  "prices": [{ "actionKind": "refineShoppingListItem", "price": 3 }]
+}
+```
+
+| Feld | Typ | Bedeutung |
+| --- | --- | --- |
+| `balance` | Zahl | Kontostand, auch 0 oder darunter, immer die Summe von `lots[].remaining` |
+| `origin` | Text | wessen Kontostand es ist, derzeit immer `own` (der eigene) |
+| `lots` | Liste | Chargen, die jetzt zählen und einen Rest ungleich 0 haben, in der Reihenfolge, in der Abbuchungen sie nutzen: früheste Verfallsdaten zuerst, Chargen ohne zuletzt; leer ohne Credits |
+| `lots[].remaining` | Zahl | Rest der Charge, auch unter 0 |
+| `lots[].expiresAt` | Zahl oder `null` | Verfallsdatum, ab genau diesem Zeitpunkt zählt die Charge nicht mehr |
+| `prices` | Liste | ein Eintrag je Art einer Aktion |
+| `prices[].actionKind` | Text | feste Kennung der Art: `refineShoppingListItem` (Bereinigen eines rohen Eintrags der Einkaufsliste) |
+| `prices[].price` | Zahl | Preis über 0, den eine Abbuchung jetzt nähme |
+
+`GET /v1/credits/bookings`, ab der zweiten Seite mit `?cursor=<nextCursor>`:
+
+```json
+{
+  "bookings": [
+    { "kind": "expiry", "cause": "date", "actionKind": null, "amount": -8, "bookedAt": 1764633600000 },
+    { "kind": "reversal", "cause": null, "actionKind": "refineShoppingListItem", "amount": 3, "bookedAt": 1764417660000 },
+    { "kind": "debit", "cause": null, "actionKind": "refineShoppingListItem", "amount": -3, "bookedAt": 1764417600000 },
+    { "kind": "quota", "cause": null, "actionKind": null, "amount": 8, "bookedAt": 1764331260000 },
+    { "kind": "startingCredits", "cause": null, "actionKind": null, "amount": 19, "bookedAt": 1764331200000 }
+  ],
+  "nextCursor": null
+}
+```
+
+| Feld | Typ | Bedeutung |
+| --- | --- | --- |
+| `bookings` | Liste | höchstens 50 Buchungen, die neuesten zuerst; leer ohne Buchungen |
+| `bookings[].kind` | Text | Art: `startingCredits` (Startguthaben), `quota` (Kontingent), `debit` (Abbuchung), `reversal` (Rückbuchung) oder `expiry` (Verfall) |
+| `bookings[].cause` | Text oder `null` | nur beim Verfall sein Anlass: `date` (Verfallsdatum), `subscription` (Wechsel des Abo-Stands) oder `storeRefund` (Erstattung durch den Store) |
+| `bookings[].actionKind` | Text oder `null` | nur bei Abbuchung und Rückbuchung die Art der Aktion, dieselbe Kennung wie in `prices` |
+| `bookings[].amount` | Zahl, nie 0 | Änderung des Kontostands, das Vorzeichen ist die Richtung; auch ein Verfall kann ihn heben, wenn eine Charge mit einem Rest unter 0 verfällt |
+| `bookings[].bookedAt` | Zahl | Zeitpunkt der Buchung, beim Verfall nach Datum das Verfallsdatum und nicht der Zeitpunkt der Anfrage, die ihn festhält |
+| `nextCursor` | Text oder `null` | Cursor der nächsten, älteren Seite, `null` auf der letzten |
+
+Jeder Handler prüft in dieser Reihenfolge:
+
+1. Konto aus dem `AccountFeature`: Fehlt es oder hat die Löschung des Kontos begonnen, 410 `account-gone`.
+2. Nur beim Verlauf: Ist `cursor` angegeben, aber nicht lesbar (auch leer oder mehrfach), 400 `invalid-request`. Die App beginnt dann wieder mit der ersten Seite.
+
+- Der Stand gilt zum Beginn der Anfrage nach dem `TimeProvider`. Ist ein Verfall fällig, buchen ihn beide Endpunkte, bevor sie lesen ([billing.md](billing.md#verfall)), so passen Kontostand und Verlauf in jeder Reihenfolge der Aufrufe zusammen: Ein `GET` schreibt hier also absichtlich. Wird die Sperre des Kontostands dafür nicht rechtzeitig frei (`Billing:LockTimeout`), kommt die 503 von `DatabaseDisturbanceFilter` statt einer Antwort ohne den Verfall, und die nächste Anfrage holt ihn nach.
+- Die Preise stammen aus denselben Einstellungen wie die Abbuchung ([billing.md](billing.md#lesen-für-die-app)). Ein geänderter Preis gilt auf jeder Instanz spätestens nach `Billing:SettingsCacheDuration`, ohne Neustart und ohne Update der App.
+- Die Seiten folgen dem Zeitpunkt der Buchung, bei Gleichstand ihrer Id. Der Cursor ist die Stelle der letzten gezeigten Buchung (Zeitpunkt und Id als Base64url, `CreditBookingCursor`), die nächste Seite beginnt direkt danach. Neue Buchungen stehen am Anfang und verschieben keine spätere Seite, die App sieht sie nach einem neuen Laden. Dasselbe gilt für eine Buchung mit früherem Zeitpunkt, die erst nach dem Laden ihrer Stelle gespeichert wurde (eine Abbuchung nimmt ihren Zeitpunkt, bevor sie auf die Sperre wartet). Die Reihenfolge innerhalb einer Millisekunde ist beliebig, aber auf jeder Seite dieselbe.
+- Derzeit entstehen nur Startguthaben, Abbuchungen und Rückbuchungen, und keine Charge hat ein Verfallsdatum. Kontingent und Verfall kommen mit [#281](https://github.com/Murmli/MurmliV2/issues/281) und [#282](https://github.com/Murmli/MurmliV2/issues/282), dieser Punkt entfällt, sobald beide gebaut sind.
+- Beide Antworten kommen allein aus den eigenen Daten, ohne Aufruf eines anderen Dienstes. Ein Rate-Limit gibt es deshalb nicht, wie bei `GET /v1/users/me`.
+- Für die App gilt:
+  - Unbekannte Felder ignoriert sie, und einen unbekannten Wert von `origin`, `kind`, `cause` oder `actionKind` zeigt sie mit einem allgemeinen Text.
+  - Den Cursor reicht sie nur weiter, ohne ihn zu deuten. Er läuft nie ab.
+  - Sie berechnet den Kontostand nie aus dem Verlauf, beide müssen nicht aufgehen: Zwischen zwei Anfragen kann eine Buchung liegen.
+  - Nach dem ersten Live-Gang kommen nur neue Felder und neue Werte hinzu.
+
 ## Abgleich
 
 `POST /v1/sync` ([sync.md](sync.md)). Den Body liest der Endpunkt selbst, ohne Parameter-Binding, damit die Prüfungen in der Reihenfolge aus [sync.md](sync.md#fehler-der-ganzen-anfrage) laufen: Konto aus dem `AccountFeature` (fehlt es oder hat die Löschung des Kontos begonnen, 410), fehlender `Content-Type` (415), `Murmli-Device-Id` (400), Anfragen je Gerät und je Konto (429), Body mit einer Kopie von `JsonSerializerOptions.Web` mit `NumberHandling = JsonNumberHandling.Strict`, damit eine Zahl in einem String als falscher Typ gilt, und `PropertyNameCaseInsensitive = false`, damit ein Feld nur mit exaktem Namen zählt und etwa `DataTypes` als unbekanntes Feld wegfällt (über `Sync:MaxRequestBytes` 413, kein JSON oder falscher Rahmen 400), Zahl der Kommandos (413), Kommandos je Konto (429, nur bei Anfragen mit Kommandos). Einen vorhandenen `Content-Type`, der kein JSON ist, beantwortet schon das Routing mit 415 ohne Body (Metadaten von `Accepts<SyncRequest>`). Die Grenze für den Body setzt `RequestSizeLimitAttribute` als Metadaten des Endpunkts aus `Sync:MaxRequestBytes`, Kestrel bricht das Lesen darüber mit 413 ab. Kommandos bleiben `JsonElement`, der Kern prüft jedes einzeln. Die Verarbeitung bekommt ein mit `RequestAborted` verknüpftes Token mit der Frist `Sync:RequestDeadline` (45 s, Echtzeit); läuft sie ab, antwortet der Endpunkt mit 503. `Accept-Encoding` liest der Endpunkt mit `StringWithQualityHeaderValue.TryParseStrictList` (`Microsoft.Net.Http.Headers`) und gibt dem Kern als `SyncResponseEncoding` mit, ob das Gerät gzip annimmt. Die Antwort schreibt der Kern in einen Puffer, komprimiert nach [sync.md](sync.md#kompression), und nennt ihre Kodierung im Ergebnis; `SyncResponseResult` sendet ihn mit `Content-Type: application/json; charset=utf-8`, `Vary: Accept-Encoding`, `Content-Length` und bei gzip `Content-Encoding: gzip`. Jede Anfrage, die der Endpunkt selbst abweist (410, 415 ohne `Content-Type`, 400, 413, 429, 503), zählt er über `ApiTelemetry` in `murmli.sync.requests.rejected` mit dem Grund ([telemetry.md](telemetry.md#abgleich)).
@@ -119,8 +190,8 @@ Fehler, auf die Clients eigens reagieren, sind Problem Details mit `type` `tag:m
 
 | Code | Status | Header | Quelle |
 | --- | --- | --- | --- |
-| `service-unavailable` | 503 | `Retry-After` | `UserTelemetryMiddleware`, wenn der Abruf der Konto-Id, das Schreiben des Tags der letzten Anfrage oder die Vergabe des Anzeigenamens an einer Störung der Datenbank scheitert ([Pipeline](#pipeline)); `/v1/sync`, wenn der Kern an einer Störung der Datenbank scheitert oder die Frist der Anfrage abläuft; `PUT /v1/users/me/display-name`, `GET` und `DELETE /v1/users/me` (auch beim Abschluss einer begonnenen Kontolöschung, das Konto bleibt dann markiert, [authentication.md](authentication.md#konto-löschen)) und die Endpunkte des Teilens über `DatabaseDisturbanceFilter` ([Anzeigename](#anzeigename)) |
-| `account-gone` | 410 | – | `/v1/sync`, `GET /v1/sync/live`, `PUT /v1/users/me/display-name` und die Endpunkte des Teilens: kein Konto zu `sub`, die Löschung des Kontos hat begonnen, oder das Konto wurde während der Anfrage gelöscht |
+| `service-unavailable` | 503 | `Retry-After` | `UserTelemetryMiddleware`, wenn der Abruf der Konto-Id, das Schreiben des Tags der letzten Anfrage oder die Vergabe des Anzeigenamens an einer Störung der Datenbank scheitert ([Pipeline](#pipeline)); `/v1/sync`, wenn der Kern an einer Störung der Datenbank scheitert oder die Frist der Anfrage abläuft; `PUT /v1/users/me/display-name`, `GET` und `DELETE /v1/users/me` (auch beim Abschluss einer begonnenen Kontolöschung, das Konto bleibt dann markiert, [authentication.md](authentication.md#konto-löschen)), die Endpunkte des Teilens und die zu Credits über `DatabaseDisturbanceFilter` ([Anzeigename](#anzeigename)) |
+| `account-gone` | 410 | – | `/v1/sync`, `GET /v1/sync/live`, `PUT /v1/users/me/display-name`, die Endpunkte des Teilens und die zu Credits: kein Konto zu `sub`, die Löschung des Kontos hat begonnen, oder (nicht bei den Endpunkten zu Credits) das Konto wurde während der Anfrage gelöscht |
 | `scope-not-found` | 404 | – | Endpunkte des Teilens: Bereich unbekannt, persönlich oder ohne aktiven Mitgliedseintrag des Kontos, beim Annehmen eines Angebots des Besitzes auch, wenn die Löschung des Kontos des Besitzers begonnen hat ([Teilen](#teilen)) |
 | `not-scope-owner` | 403 | – | Endpunkte des Teilens: Das Konto ist Mitglied, aber nicht Besitzer des Bereichs |
 | `member-not-found` | 404 | – | `DELETE /v1/scopes/{scopeId}/members/{memberId}` und `PUT /v1/scopes/{scopeId}/ownership-offer`: Die Mitglieds-ID ist im Bereich unbekannt, gehört zu einem ehemaligen Mitglied oder zum Besitzer |
@@ -136,7 +207,7 @@ Fehler, auf die Clients eigens reagieren, sind Problem Details mit `type` `tag:m
 | `display-name-change-limit-reached` | 409 | – | `PUT /v1/users/me/display-name`: Grenze der Änderungen je UTC-Tag erreicht; mit dem Feld `nextChangeAt` (Unix-Millisekunden, die nächste Mitternacht UTC) |
 | `request-too-large` | 413 | – | `/v1/sync`: Body über `Sync:MaxRequestBytes` oder mehr Kommandos als `Sync:MaxCommandsPerRequest`; mit den Feldern `maxRequestBytes` und `maxCommandsPerRequest` |
 | `rate-limited` | 429 | `Retry-After` | `/v1/sync`: zu viele Anfragen je Gerät oder Konto oder zu viele Kommandos je Konto ([sync.md](sync.md#grenzen)); Endpunkte des Teilens: zu viele Einladungen, Vorschauen und Beitritte oder übrige Vorgänge je Konto ([Teilen](#teilen)); `GET /v1/sync/live`: zu viele Verbindungsaufbauten je Gerät oder schon die Höchstzahl an Verbindungen des Kontos ([Live-Kanal](#live-kanal)) |
-| `invalid-request` | 400, 415 | – | `/v1/sync`: Geräte-ID fehlt oder ist keine UUID v4, Body kein JSON oder Rahmen falsch (400); `Content-Type` fehlt (415). `GET /v1/sync/live`: Geräte-ID fehlt oder ist keine UUID v4 (400). `PUT /v1/users/me/display-name`: Body oder `displayName` fehlt (400). Vorschau und Beitritt: Body oder `secret` fehlt; Anbieten des Besitzes: Body oder `memberId` fehlt; Beitritt, Mitglied entfernen, Verlassen, Teilen beenden und die Vorgänge am Besitz: `Murmli-Operation-Id` fehlt oder ist keine UUID v4, oder unter ihr ist schon etwas anderes gespeichert (400) |
+| `invalid-request` | 400, 415 | – | `/v1/sync`: Geräte-ID fehlt oder ist keine UUID v4, Body kein JSON oder Rahmen falsch (400); `Content-Type` fehlt (415). `GET /v1/sync/live`: Geräte-ID fehlt oder ist keine UUID v4 (400). `PUT /v1/users/me/display-name`: Body oder `displayName` fehlt (400). Vorschau und Beitritt: Body oder `secret` fehlt; Anbieten des Besitzes: Body oder `memberId` fehlt; Beitritt, Mitglied entfernen, Verlassen, Teilen beenden und die Vorgänge am Besitz: `Murmli-Operation-Id` fehlt oder ist keine UUID v4, oder unter ihr ist schon etwas anderes gespeichert (400). `GET /v1/credits/bookings`: `cursor` ist nicht lesbar (400) |
 
 ## Entscheidungen
 
@@ -145,7 +216,7 @@ Fehler, auf die Clients eigens reagieren, sind Problem Details mit `type` `tag:m
 | Präfix per `MapGroup` statt Asp.Versioning | Asp.Versioning hat noch kein Release für .NET 11, sein OpenAPI-Paket hängt an Microsoft.OpenApi 2.x, ASP.NET Core 11 braucht 3.x. Der Wechsel ist [#68](https://github.com/Murmli/MurmliV2/issues/68) und behält Pfade und Dokumentnamen. |
 | Kein `WithGroupName("v1")` | Mit nur dem Dokument `v1` landen alle Endpunkte ohnehin darin, ab einer zweiten Version setzt Asp.Versioning die Gruppennamen. |
 | Schalter `OpenApi:Enabled` statt `IsDevelopment()` | Die API läuft in Azure Dev als Production, `Development` setzt nur `aspire run` über die launchSettings. |
-| Problem Details über `AddProblemDetails()` | `UseExceptionHandler()` ohne Pfad braucht den `IProblemDetailsService`. Über ihn schreiben auch `TypedResults.ValidationProblem` (400) und `TypedResults.Problem` (502 beim Löschen des Kontos, 503 bei einer Störung der Datenbank, 400, 410, 413, 415 und 429 von `/v1/sync`, 400, 409 und 410 beim Setzen des Anzeigenamens, 400, 403, 404, 409, 410 und 429 der Endpunkte des Teilens, 400, 410 und 429 des Live-Kanals) samt `traceId`, ohne JSON im `Accept`-Header schreiben die beiden ihre Problem Details selbst. Ebenso die 500 der `UserTelemetryMiddleware`, ohne JSON im `Accept`-Header wie die des Handlers ohne Body. |
+| Problem Details über `AddProblemDetails()` | `UseExceptionHandler()` ohne Pfad braucht den `IProblemDetailsService`. Über ihn schreiben auch `TypedResults.ValidationProblem` (400) und `TypedResults.Problem` (502 beim Löschen des Kontos, 503 bei einer Störung der Datenbank, 400, 410, 413, 415 und 429 von `/v1/sync`, 400, 409 und 410 beim Setzen des Anzeigenamens, 400, 403, 404, 409, 410 und 429 der Endpunkte des Teilens, 400, 410 und 429 des Live-Kanals, 400 und 410 der Endpunkte zu Credits) samt `traceId`, ohne JSON im `Accept`-Header schreiben die beiden ihre Problem Details selbst. Ebenso die 500 der `UserTelemetryMiddleware`, ohne JSON im `Accept`-Header wie die des Handlers ohne Body. |
 | Zahlen im JSON der API streng (`ConfigureHttpJsonOptions` mit `NumberHandling = JsonNumberHandling.Strict`) | Eine Zahl in einem String gilt wie im Rahmen von `/v1/sync` als falscher Typ; Bodys, die Minimal API bindet, lesen Zahlen nur als Zahlen (derzeit binden `PUT /v1/users/me/display-name`, Vorschau, Beitritt und das Anbieten des Besitzes einen Body, alle ohne Zahlen). Das OpenAPI-Dokument beschreibt Zahlen als `integer` bzw. `number` statt als Zahl oder String mit `pattern`, was ein Client-Generator für Flutter sonst für jede Zahl übernähme. Gemeint ist nur `JsonNumberHandling.Strict`, nicht die Vorgabe `JsonSerializerOptions.Strict`. Verworfen: die Web-Standards (`AllowReadingFromString`). |
 | Suchbegriff im Query-String | Suchbegriffe sind keine Gesundheitsdaten, „Keine Gesundheitsdaten in URLs“ greift nicht. |
 | Problem-Typen als `tag:`-URI | `type` ist der Bezeichner aus RFC 9457, eine Tag-URI (RFC 4151) ist für Bezeichner ohne Seite dahinter gedacht. Verworfen: nur der Status, ein eigenes Feld `code`, `https:`-URIs ohne Seite. |
@@ -169,3 +240,9 @@ Fehler, auf die Clients eigens reagieren, sind Problem Details mit `type` `tag:m
 | `isMember` in der Vorschau | Ein Mitglied, das einen Link erneut öffnet, bekommt die Vorschau auch nach dem Ende der Einladung, bis das Aufräumen sie entfernt, und die App kann den Bereich öffnen statt einen Fehler zu zeigen. Verworfen: für Mitglieder dieselben Ablehnungen wie für alle anderen. |
 | Link vom Server gebaut, Geheimnis im Fragment | Die App muss das Format nicht kennen, und der Pfad `/invite` steht für die Links in der App ([#145](https://github.com/Murmli/MurmliV2/issues/145)) fest; ihn nach einem Release der App zu ändern, bräche alte Links. Das Fragment erreicht keinen Server und kein Zugriffslog. Verworfen: das Geheimnis in Pfad oder Query. |
 | Exceptions der eigenen Anweisungen in `UserTelemetryMiddleware` selbst behandelt | `UseExceptionHandler()` steht nach ihr, damit unbehandelte Exceptions `UserId` tragen; ihre eigenen Anweisungen liegen davor und kämen sonst als 500 ohne Body bei Kestrel an. Verworfen: ein zweites `UseExceptionHandler()` vor der Middleware (sein Log käme nach dem Ende des Scopes ohne `UserId`, bei begonnener Antwort loggte ein zweiter Handler `UnhandledException` erneut), das Schreiben des Tags in einer eigenen Middleware nach `UseExceptionHandler()` (die Abfrage der Konto-Id bliebe unbehandelt). |
+| Pfad `/v1/credits`, nicht unter `/v1/users/me` | Mit der Abo-Teilung ([#287](https://github.com/Murmli/MurmliV2/issues/287)) kann ein Konto aus dem Kontostand des Zahlers bezahlen, er gehört dann nicht zum eigenen Konto. |
+| Preise als Liste von Objekten | Ein Eintrag kann später weitere Felder bekommen. Verworfen: ein Objekt mit der Kennung als Schlüssel und dem Preis als Wert. |
+| Verlauf seitenweise ab einer Stelle (Zeitpunkt und Id), fest 50 Buchungen je Seite | Neue Buchungen verschieben keine spätere Seite, und eine andere Größe braucht kein Update der App, weil sie nur `nextCursor` folgt. Verworfen: ein Offset (jede neue Buchung verschöbe alle Seiten), die Id der Buchung als Cursor mit Nachschlagen (eine unbekannte Id gäbe eine leere Seite statt eines Fehlers), eine Spalte mit fortlaufender Nummer (sie folgt dem Einfügen, ein Verfall gehört aber an sein Datum), ein Parameter für die Größe (er ließe sich nach dem ersten Live-Gang nicht mehr entfernen). |
+| Cursor weder signiert noch an das Konto gebunden | Die Abfrage filtert immer auf das eigene Konto, ein fremder oder erfundener Cursor ist deshalb nur eine andere Stelle im eigenen Verlauf. |
+| 400 bei einem nicht lesbaren Cursor statt der ersten Seite | Die erste Seite noch einmal zu liefern, zeigte Buchungen in der App doppelt. |
+| Weder Id noch Vorgang einer Buchung in der Antwort | Der Vorgang enthält Ids von Chargen und Aufträgen, und die App braucht beides nicht. Als neue Felder können sie später dazukommen. |
