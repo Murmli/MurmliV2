@@ -26,7 +26,7 @@ internal sealed class AiProviderHttpMessageHandler : HttpMessageHandler
                     content = new[] { new { type = "text", text } },
                     stop_reason = stopReason,
                     stop_sequence = (string?)null,
-                    usage = new { input_tokens = 1, output_tokens = 1 },
+                    usage = new { input_tokens = 3, output_tokens = 2 },
                 }
             ),
         };

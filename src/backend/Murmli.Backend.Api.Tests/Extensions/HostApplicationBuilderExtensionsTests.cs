@@ -262,6 +262,7 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
     [InlineData("""{"StartingCredits":true}""", StartingCreditsDefaultError)]
     [InlineData("""{"StartingCredits":-918273645}""", StartingCreditsDefaultError)]
     [InlineData("""{"StartingCredits":918273645}""", StartingCreditsDefaultError)]
+    [InlineData("""{"StartingCredits":1,"RefineShoppingListItemPrice":0}""", "Billing:Defaults must contain a valid value for RefineShoppingListItemPrice.")]
     [InlineData("""{"StartingCredits":1,"FutureSetting":[918273645]}""", "Billing:Defaults must contain a valid value for FutureSetting.")]
     public async Task AddApi_BillingDefaultsInvalid_FailsStartupValidationWithoutNamingTheValue(string? defaults, string expectedError)
     {

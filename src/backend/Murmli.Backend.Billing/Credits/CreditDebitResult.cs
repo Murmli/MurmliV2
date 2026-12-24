@@ -5,4 +5,5 @@ public enum CreditDebitResult
     Booked,
     AlreadyBooked,
     NotCovered,
+    NotStarted,
 }

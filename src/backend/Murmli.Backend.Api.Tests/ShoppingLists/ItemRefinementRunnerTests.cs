@@ -1,8 +1,13 @@
 using System.Diagnostics;
 using System.Net;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Murmli.Backend.Api.Tests.Infrastructure;
+using Murmli.Backend.Data;
+using Murmli.Backend.Data.Billing;
+using Murmli.Backend.Data.Extensions;
 using Murmli.Backend.Data.ShoppingLists;
 using Murmli.Backend.Sync.Protocol;
 using Npgsql;
@@ -13,6 +18,8 @@ namespace Murmli.Backend.Api.Tests.ShoppingLists;
 public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>
 {
     private const string RawText = ItemRefinementSteps.RawText;
+
+    private const int Price = 7;
 
     private const string DiskFull = "53100";
 
@@ -201,11 +208,165 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
         Assert.Equal(RawText, (await ReadItemAsync(api, changedItemId)).Name);
     }
 
+    [Fact]
+    public async Task RunAsync_PriceAboveBalance_DebitsFullPriceAndLeavesNextItemRaw()
+    {
+        await using var api = await StartWithCreditsAsync(1);
+        var (device, listId, itemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        api.TimeProvider.Advance(TimeSpan.FromSeconds(1));
+        var nextItemId = await ItemRefinementSteps.AddRawItemAsync(api, device, listId, "next");
+        var balanceDuringCall = 0;
+        api.AiProvider.Answer = async (_, _) =>
+        {
+            balanceDuringCall = await CreditSteps.GetBalanceAsync(api, device.AccountId);
+            return AiProviderHttpMessageHandler.CreateText(OneArticle);
+        };
+
+        await ItemRefinementSteps.RunAsync(api);
+
+        var item = await ReadItemAsync(api, itemId);
+        var nextItem = await ReadItemAsync(api, nextItemId);
+        Assert.Equal(("Hafermilch", false), (item.Name, item.AiPending));
+        Assert.Equal(("next", true), (nextItem.Name, nextItem.AiPending));
+        Assert.Equal((1 - Price, 1 - Price), (balanceDuringCall, await CreditSteps.GetBalanceAsync(api, device.AccountId)));
+        Assert.Equal((1, 0), await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId));
+        Assert.Empty(await ItemRefinementSteps.ReadRefinementsAsync(api));
+        Assert.Single(api.AiProvider.Requests);
+    }
+
+    [Fact]
+    public async Task RunAsync_GrantAfterMissingCover_RefinesOldestItemsUntilBalanceIsUsedUp()
+    {
+        await using var api = await StartWithCreditsAsync(0);
+        var (device, listId, _) = await ItemRefinementSteps.CreateRawItemAsync(api, "item 0");
+        var otherListId = Guid.NewGuid();
+        await device.SyncShoppingAsync(device.CreateList(otherListId, api.TimeProvider.GetUtcNow(), "other list"));
+        for (var index = 1; index < 4; index++)
+        {
+            api.TimeProvider.Advance(TimeSpan.FromSeconds(1));
+            await ItemRefinementSteps.AddRawItemAsync(api, device, index % 2 == 0 ? listId : otherListId, $"item {index}");
+        }
+
+        api.AiProvider.AnswerWithText(OneArticle);
+        await ItemRefinementSteps.RunAsync(api);
+        var callsWithoutCover = api.AiProvider.Requests.Count;
+        var bookingsWithoutCover = await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId);
+        var refinementsWithoutCover = await ItemRefinementSteps.ReadRefinementsAsync(api);
+        await using (var grantingApi = await StartWithCreditsAsync(0, api))
+        {
+            await CreditSteps.GrantAsync(grantingApi, device.AccountId, "grant-1", Price + 1);
+        }
+
+        await ItemRefinementSteps.RunAsync(api);
+        var callsAfterFirstGrant = api.AiProvider.Requests.Count;
+        await CreditSteps.GrantAsync(api, device.AccountId, "grant-2", Price);
+        await ItemRefinementSteps.RunAsync(api);
+
+        Assert.Equal((0, 2), (callsWithoutCover, callsAfterFirstGrant));
+        Assert.Equal((0, 0), bookingsWithoutCover);
+        Assert.Empty(refinementsWithoutCover);
+        Assert.Collection(
+            api.AiProvider.Requests,
+            request => Assert.Contains("item 0", request.Body, StringComparison.Ordinal),
+            request => Assert.Contains("item 1", request.Body, StringComparison.Ordinal),
+            request => Assert.Contains("item 2", request.Body, StringComparison.Ordinal)
+        );
+        var waitingItem = Assert.Single(await ShoppingListQueries.ReadItemsAsync(api, otherListId), item => item.AiPending);
+        Assert.Equal("item 3", waitingItem.Name);
+    }
+
+    [Fact]
+    public async Task RunAsync_ReversalBringsCover_RefinesNextItemButNotTheFailedOne()
+    {
+        await using var api = await StartWithCreditsAsync(1);
+        var (device, listId, failedItemId) = await ItemRefinementSteps.CreateRawItemAsync(api, "failing");
+        api.TimeProvider.Advance(TimeSpan.FromSeconds(1));
+        var nextItemId = await ItemRefinementSteps.AddRawItemAsync(api, device, listId, "next");
+        api.AiProvider.Answer = (request, _) =>
+            Task.FromResult(
+                AiProviderHttpMessageHandler.CreateText(request.Body.Contains("failing", StringComparison.Ordinal) ? "no result" : OneArticle)
+            );
+
+        await ItemRefinementSteps.RunAsync(api);
+
+        var failedItem = await ReadItemAsync(api, failedItemId);
+        Assert.Equal(("failing", false), (failedItem.Name, failedItem.AiPending));
+        Assert.Equal("Hafermilch", (await ReadItemAsync(api, nextItemId)).Name);
+        Assert.Equal(2, api.AiProvider.Requests.Count);
+        Assert.Equal((2, 1), await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId));
+        Assert.Equal(1 - Price, await CreditSteps.GetBalanceAsync(api, device.AccountId));
+    }
+
+    // If the lookup found cover where the debit finds none, the run would never end
+    [Fact(Timeout = 30_000)]
+    public async Task RunAsync_OverdrawnLotOutweighsOthers_StartsNothing()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var api = await StartWithCreditsAsync(3);
+        var (device, _, _) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        await CreditSteps.DebitAsync(api, device.AccountId, "debit", 10);
+        await CreditSteps.GrantAsync(api, device.AccountId, "grant-1", 7);
+        api.AiProvider.AnswerWithText(OneArticle);
+
+        await ItemRefinementSteps.RunAsync(api, cancellationToken);
+        var callsWithoutCover = api.AiProvider.Requests.Count;
+        await CreditSteps.GrantAsync(api, device.AccountId, "grant-2", 1);
+        await ItemRefinementSteps.RunAsync(api, cancellationToken);
+
+        Assert.Equal(0, callsWithoutCover);
+        Assert.Single(api.AiProvider.Requests);
+    }
+
     [Theory]
     [InlineData("checked")]
     [InlineData("changed")]
     [InlineData("deleted")]
-    public async Task RunAsync_ItemChangedDuringCall_DiscardsResult(string change)
+    [InlineData("listDeleted")]
+    public async Task RunAsync_ItemChangedBeforeStart_BooksNothing(string change)
+    {
+        var administration = new DatabaseAdministration(connectionString);
+        await using var api = await ApiHost.StartAsync(connectionString);
+        var (device, listId, itemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        Task run;
+        await using (await administration.LockCreditBalanceAsync(device.AccountId))
+        {
+            run = ItemRefinementSteps.RunAsync(api);
+            await administration.WaitForLockWaitersAsync(1);
+            await ChangeItemAsync(api, device, listId, itemId, change);
+        }
+
+        await run;
+
+        Assert.Empty(api.AiProvider.Requests);
+        Assert.Empty(await ItemRefinementSteps.ReadRefinementsAsync(api));
+        Assert.Equal((0, 0), await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId));
+    }
+
+    [Fact]
+    public async Task RunAsync_PriceChanged_AppliesToOrdersStartedLater()
+    {
+        await using var api = await StartWithCreditsAsync(100, configuration: ("Billing:SettingsCacheDuration", "00:00:01"));
+        var (device, listId, _) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        await ItemRefinementSteps.RunAsync(api);
+        await new DatabaseAdministration(connectionString).ChangeBillingSettingAsync("RefineShoppingListItemPrice", "11");
+        await Task.Delay(TimeSpan.FromMilliseconds(1100), TestContext.Current.CancellationToken);
+
+        api.AiProvider.AnswerWithText("no result");
+        await AssertCalledAgainAfterAsync(api, RetryDelays[0]);
+        var balanceAfterReversal = await CreditSteps.GetBalanceAsync(api, device.AccountId);
+        api.AiProvider.AnswerWithText(OneArticle);
+        await ItemRefinementSteps.AddRawItemAsync(api, device, listId);
+        await ItemRefinementSteps.RunAsync(api);
+
+        Assert.Equal(100, balanceAfterReversal);
+        Assert.Equal(100 - 11, await CreditSteps.GetBalanceAsync(api, device.AccountId));
+    }
+
+    [Theory]
+    [InlineData("checked")]
+    [InlineData("changed")]
+    [InlineData("deleted")]
+    public async Task RunAsync_ItemChangedDuringCall_DiscardsResultAndKeepsDebit(string change)
     {
         await using var api = await ApiHost.StartAsync(connectionString);
         var (device, listId, itemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
@@ -226,6 +387,7 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
         Assert.Equal(expectedItems, (await ShoppingListQueries.ReadItemsAsync(api, listId)).Select(item => (item.Name, item.AiPending)));
         Assert.Empty(await ItemRefinementSteps.ReadRefinementsAsync(api));
         Assert.Single(api.AiProvider.Requests);
+        Assert.Equal((1, 0), await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId));
     }
 
     [Theory]
@@ -251,6 +413,7 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
         Assert.Null(await ShoppingListQueries.ReadListAsync(api, listId));
         Assert.Empty(await ShoppingListQueries.ReadItemsAsync(api, listId));
         Assert.Empty(await ItemRefinementSteps.ReadRefinementsAsync(api));
+        Assert.Equal((1, isLastAttempt ? 1 : 0), await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId));
     }
 
     [Theory]
@@ -266,10 +429,10 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
     [InlineData("refusal")]
     [InlineData("cutOff")]
     [InlineData("inputTooLarge")]
-    public async Task RunAsync_UnusableAnswer_KeepsTextAndClearsMarker(string scenario)
+    public async Task RunAsync_UnusableAnswer_KeepsTextAndReversesOnce(string scenario)
     {
         await using var api = await ApiHost.StartAsync(connectionString);
-        var (_, listId, itemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        var (device, listId, itemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
         var rawItem = await ReadItemAsync(api, itemId);
         api.AiProvider.Answer = (_, _) => Task.FromResult(CreateAnswer());
         api.TimeProvider.Advance(TimeSpan.FromMinutes(1));
@@ -282,6 +445,7 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
         AssertKeptWithoutMarker(rawItem, item);
         Assert.Single(api.AiProvider.Requests);
         Assert.Empty(await ItemRefinementSteps.ReadRefinementsAsync(api));
+        Assert.Equal((1, 1), await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId));
 
         HttpResponseMessage CreateAnswer() =>
             scenario switch
@@ -337,14 +501,39 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
     }
 
     [Fact]
+    public async Task RunAsync_ListFullBeforeRetryOfLaterArticle_SkipsItAndKeepsDebit()
+    {
+        var administration = new DatabaseAdministration(connectionString);
+        await using var api = await ApiHost.StartAsync(
+            connectionString,
+            new Dictionary<string, string?> { ["Sync:DataTypes:shoppingListItem:MaxRecordsPerScope"] = "3" }
+        );
+        var (device, listId, _) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        api.AiProvider.AnswerWithText(ThreeArticles);
+        await administration.FailWritesOfItemAsync("Brot", QueryCanceled);
+        await ItemRefinementSteps.RunAsync(api);
+        await administration.StopFailingWritesAsync();
+        await device.SyncShoppingAsync(device.CreateItem(listId, Guid.NewGuid(), api.TimeProvider.GetUtcNow(), SyncTestDevice.ItemFields("Milch")));
+
+        api.TimeProvider.Advance(RetryDelays[0]);
+        await ItemRefinementSteps.RunAsync(api);
+
+        Assert.Equal(["Bananen", "Milch", "Tomaten"], (await ShoppingListQueries.ReadItemsAsync(api, listId)).Select(item => item.Name));
+        Assert.Empty(await ItemRefinementSteps.ReadRefinementsAsync(api));
+        Assert.Equal((1, 0), await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId));
+    }
+
+    [Fact]
     public async Task RunAsync_Outage_RetriesAcrossRestartThenGivesUp()
     {
         var timeProvider = new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
         var aiProvider = new AiProviderHttpMessageHandler();
         ShoppingListItem rawItem;
+        Guid accountId;
         await using (var firstApi = await ApiHost.StartAsync(connectionString, timeProvider: timeProvider, aiProvider: aiProvider))
         {
-            var (_, _, itemId) = await ItemRefinementSteps.CreateRawItemAsync(firstApi);
+            var (device, _, itemId) = await ItemRefinementSteps.CreateRawItemAsync(firstApi);
+            accountId = device.AccountId;
             rawItem = await ReadItemAsync(firstApi, itemId);
             await ItemRefinementSteps.RunAsync(firstApi);
             await AssertCalledAgainAfterAsync(firstApi, RetryDelays[0]);
@@ -355,6 +544,7 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
             await AssertCalledAgainAfterAsync(secondApi, RetryDelays[1]);
             var waitingItem = await ReadItemAsync(secondApi, rawItem.Id);
             Assert.Equal((RawText, true), (waitingItem.Name, waitingItem.AiPending));
+            Assert.Equal((1, 0), await ItemRefinementSteps.CountOrderBookingsAsync(secondApi, accountId));
             await AssertCalledAgainAfterAsync(secondApi, RetryDelays[2]);
             AssertKeptWithoutMarker(rawItem, await ReadItemAsync(secondApi, rawItem.Id));
             Assert.Empty(await ItemRefinementSteps.ReadRefinementsAsync(secondApi));
@@ -364,6 +554,7 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
         timeProvider.Advance(TimeSpan.FromDays(1));
         await ItemRefinementSteps.RunAsync(thirdApi);
         Assert.Equal(1 + RetryDelays.Length, aiProvider.Requests.Count);
+        Assert.Equal((1, 1), await ItemRefinementSteps.CountOrderBookingsAsync(thirdApi, accountId));
     }
 
     [Theory]
@@ -405,9 +596,28 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
     }
 
     [Fact]
-    public async Task RunAsync_CheckedWhileRetrying_StartsAtZeroOncePutBack()
+    public async Task RunAsync_OutageEndsWithoutCover_RefinesWithoutSecondDebit()
     {
-        await using var api = await ApiHost.StartAsync(connectionString);
+        await using var api = await StartWithCreditsAsync(1);
+        var (device, _, itemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        await ItemRefinementSteps.RunAsync(api);
+        var balanceWhileRetrying = await CreditSteps.GetBalanceAsync(api, device.AccountId);
+
+        api.AiProvider.AnswerWithText(OneArticle);
+        await AssertCalledAgainAfterAsync(api, RetryDelays[0]);
+
+        Assert.Equal(1 - Price, balanceWhileRetrying);
+        Assert.Equal("Hafermilch", (await ReadItemAsync(api, itemId)).Name);
+        Assert.Equal(1 - Price, await CreditSteps.GetBalanceAsync(api, device.AccountId));
+        Assert.Equal((1, 0), await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RunAsync_CheckedWhileRetrying_StartsNewOrderOncePutBack(bool hasCover)
+    {
+        await using var api = await StartWithCreditsAsync(1);
         var (device, listId, itemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
         await FailUntilLastAttemptAsync(api);
 
@@ -415,49 +625,59 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
         await ItemRefinementSteps.RunAsync(api);
         var callsWhileChecked = api.AiProvider.Requests.Count;
         var checkedItem = await ReadItemAsync(api, itemId);
+        if (!hasCover)
+        {
+            await CreditSteps.ExpireAsync(api, device.AccountId, "refund", CreditExpiryCause.StoreRefund);
+        }
+
         await ItemRefinementSteps.SetFieldAsync(api, device, listId, itemId, "checked", false);
         await ItemRefinementSteps.RunAsync(api);
+        if (!hasCover)
+        {
+            Assert.Equal(callsWhileChecked, api.AiProvider.Requests.Count);
+            await CreditSteps.GrantAsync(api, device.AccountId, "grant", 1);
+            await ItemRefinementSteps.RunAsync(api);
+        }
 
         Assert.Equal(RetryDelays.Length, callsWhileChecked);
         Assert.Equal((RawText, true), (checkedItem.Name, checkedItem.AiPending));
         foreach (var delay in RetryDelays)
         {
             Assert.True((await ReadItemAsync(api, itemId)).AiPending);
+            Assert.Equal((2, 1), await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId));
             await AssertCalledAgainAfterAsync(api, delay);
         }
 
         Assert.False((await ReadItemAsync(api, itemId)).AiPending);
+        Assert.Equal((2, 2), await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId));
     }
 
     [Theory]
+    [InlineData("checked")]
     [InlineData("changed")]
     [InlineData("deleted")]
-    public async Task RunAsync_DeletedOrChangedWhileRetrying_IsNotCalled(string change)
+    [InlineData("listDeleted")]
+    public async Task RunAsync_ItemChangedWhileRetrying_ReversesOnce(string change)
     {
         await using var api = await ApiHost.StartAsync(connectionString);
         var (device, listId, itemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
         await ItemRefinementSteps.RunAsync(api);
         await ChangeItemAsync(api, device, listId, itemId, change);
-        await ItemRefinementSteps.AddRawItemAsync(api, device, listId, "open");
-        api.TimeProvider.Advance(RetryDelays[0]);
+        api.TimeProvider.Advance(RetryDelays[0] - TimeSpan.FromMilliseconds(1));
+        await ItemRefinementSteps.RunAsync(api);
+        var refinementsBeforeDue = await ItemRefinementSteps.ReadRefinementsAsync(api);
+        var bookingsBeforeDue = await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId);
 
+        api.TimeProvider.Advance(TimeSpan.FromMilliseconds(1));
+        await ItemRefinementSteps.RunAsync(api);
+        api.TimeProvider.Advance(TimeSpan.FromDays(1));
         await ItemRefinementSteps.RunAsync(api);
 
-        Assert.Equal(2, api.AiProvider.Requests.Count);
-        Assert.Contains("open", api.AiProvider.Requests.Last().Body, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task Sync_ItemDeletedWhileRetrying_RemovesRefinement()
-    {
-        await using var api = await ApiHost.StartAsync(connectionString);
-        var (device, listId, itemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
-        var otherItemId = await ItemRefinementSteps.AddRawItemAsync(api, device, listId, "open");
-        await ItemRefinementSteps.RunAsync(api);
-
-        await ItemRefinementSteps.DeleteItemAsync(api, device, listId, itemId);
-
-        Assert.Equal(otherItemId, Assert.Single(await ItemRefinementSteps.ReadRefinementsAsync(api)).ItemId);
+        Assert.Equal(itemId, Assert.Single(refinementsBeforeDue).ItemId);
+        Assert.Equal((1, 0), bookingsBeforeDue);
+        Assert.Empty(await ItemRefinementSteps.ReadRefinementsAsync(api));
+        Assert.Equal((1, 1), await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId));
+        Assert.Single(api.AiProvider.Requests);
     }
 
     [Theory]
@@ -470,6 +690,7 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
         await FailUntilLastAttemptAsync(api);
         api.AiProvider.Answer = async (_, _) =>
         {
+            api.AiProvider.AnswerWithText(ThreeArticles);
             await ItemRefinementSteps.SetFieldAsync(api, device, listId, itemId, "checked", true);
             if (isPutBackDuringCall)
             {
@@ -480,18 +701,16 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
         };
 
         await ItemRefinementSteps.RunAsync(api);
-        var itemAfterLastCall = await ReadItemAsync(api, itemId);
-        api.AiProvider.AnswerWithText(ThreeArticles);
         if (!isPutBackDuringCall)
         {
+            var checkedItem = await ReadItemAsync(api, itemId);
+            Assert.Equal((RawText, true, true), (checkedItem.Name, checkedItem.AiPending, checkedItem.Checked));
             await PutBackAsync();
+            await ItemRefinementSteps.RunAsync(api);
         }
 
-        api.TimeProvider.Advance(ClaimDuration);
-        await ItemRefinementSteps.RunAsync(api);
-
-        Assert.Equal((RawText, true, !isPutBackDuringCall), (itemAfterLastCall.Name, itemAfterLastCall.AiPending, itemAfterLastCall.Checked));
         Assert.Equal(ThreeNames, (await ShoppingListQueries.ReadItemsAsync(api, listId)).Select(item => item.Name));
+        Assert.Equal((2, 1), await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId));
 
         Task PutBackAsync()
         {
@@ -519,6 +738,7 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
 
         Assert.Equal((RawText, true, false), (checkedItem.Name, checkedItem.Checked, checkedItem.AiPending));
         Assert.Single(api.AiProvider.Requests);
+        Assert.Equal((1, 1), await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId));
     }
 
     [Fact]
@@ -636,7 +856,7 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
         await administration.FailWritesOfItemAsync("Tomaten", DiskFull);
         await Assert.ThrowsAnyAsync<Exception>(() => ItemRefinementSteps.RunAsync(api));
         var itemsAfterInterruption = await ShoppingListQueries.ReadItemsAsync(api, listId);
-        await administration.StopFailingWritesOfItemAsync();
+        await administration.StopFailingWritesAsync();
         if (checksFirstArticle)
         {
             await ItemRefinementSteps.SetFieldAsync(api, device, listId, itemId, "checked", true);
@@ -652,6 +872,7 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
         Assert.Equal([checksFirstArticle, false, false], items.Select(item => item.Checked));
         Assert.Single(api.AiProvider.Requests);
         Assert.Empty(await ItemRefinementSteps.ReadRefinementsAsync(api));
+        Assert.Equal((1, 0), await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId));
     }
 
     [Theory]
@@ -666,7 +887,7 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
         await administration.FailWritesOfItemAsync(failingArticle, QueryCanceled);
         await ItemRefinementSteps.RunAsync(api);
         var itemsAfterFailure = await ShoppingListQueries.ReadItemsAsync(api, listId);
-        await administration.StopFailingWritesOfItemAsync();
+        await administration.StopFailingWritesAsync();
 
         api.TimeProvider.Advance(RetryDelays[0]);
         await ItemRefinementSteps.RunAsync(api);
@@ -678,12 +899,36 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
     }
 
     [Theory]
+    [InlineData("Bananen", "deleted")]
+    [InlineData("Bananen", "listDeleted")]
+    [InlineData("Brot", "deleted")]
+    [InlineData("Brot", "listDeleted")]
+    public async Task RunAsync_ItemDeletedBeforeRetryOfStoredResult_KeepsDebit(string failingArticle, string change)
+    {
+        var administration = new DatabaseAdministration(connectionString);
+        await using var api = await ApiHost.StartAsync(connectionString);
+        var (device, listId, itemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        api.AiProvider.AnswerWithText(ThreeArticles);
+        await administration.FailWritesOfItemAsync(failingArticle, QueryCanceled);
+        await ItemRefinementSteps.RunAsync(api);
+        await administration.StopFailingWritesAsync();
+        await ChangeItemAsync(api, device, listId, itemId, change);
+
+        api.TimeProvider.Advance(RetryDelays[0]);
+        await ItemRefinementSteps.RunAsync(api);
+
+        Assert.Empty(await ItemRefinementSteps.ReadRefinementsAsync(api));
+        Assert.Single(api.AiProvider.Requests);
+        Assert.Equal((1, 0), await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId));
+    }
+
+    [Theory]
     [InlineData("Bananen", new string[] { RawText })]
     [InlineData("Brot", new string[] { "Bananen", "Tomaten" })]
     public async Task RunAsync_ArticleAlwaysFails_GivesUpAfterOneCall(string failingArticle, string[] expectedNames)
     {
         await using var api = await ApiHost.StartAsync(connectionString);
-        var (_, listId, itemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        var (device, listId, itemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
         api.AiProvider.AnswerWithText(ThreeArticles);
         await new DatabaseAdministration(connectionString).FailWritesOfItemAsync(failingArticle, QueryCanceled);
         await ItemRefinementSteps.RunAsync(api);
@@ -699,6 +944,7 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
         Assert.False((await ReadItemAsync(api, itemId)).AiPending);
         Assert.Single(api.AiProvider.Requests);
         Assert.Empty(await ItemRefinementSteps.ReadRefinementsAsync(api));
+        Assert.Equal((1, 1), await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId));
     }
 
     [Fact]
@@ -711,14 +957,116 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
         await ItemRefinementSteps.RunAsync(api);
         await ItemRefinementSteps.SetFieldAsync(api, device, listId, itemId, "checked", true);
 
-        api.TimeProvider.Advance(RetryDelays[0]);
-        // Checking restarts the count of failed attempts
-        await FailUntilLastAttemptAsync(api);
-        await ItemRefinementSteps.RunAsync(api);
+        foreach (var delay in RetryDelays)
+        {
+            api.TimeProvider.Advance(delay);
+            await ItemRefinementSteps.RunAsync(api);
+        }
 
         Assert.Equal(["Bananen", "Tomaten"], (await ShoppingListQueries.ReadItemsAsync(api, listId)).Select(item => item.Name));
         Assert.Single(api.AiProvider.Requests);
         Assert.Empty(await ItemRefinementSteps.ReadRefinementsAsync(api));
+        Assert.Equal((1, 1), await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId));
+    }
+
+    [Theory]
+    [InlineData("ai.item_refinements")]
+    [InlineData("billing.bookings")]
+    public async Task RunAsync_InterruptedStart_LeavesNeitherOrderNorDebit(string failingTable)
+    {
+        var administration = new DatabaseAdministration(connectionString);
+        await using var api = await ApiHost.StartAsync(connectionString);
+        var (device, _, itemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        api.AiProvider.AnswerWithText(OneArticle);
+        await administration.FailWritesAsync(failingTable, "INSERT", "true", QueryCanceled);
+
+        await Assert.ThrowsAnyAsync<Exception>(() => ItemRefinementSteps.RunAsync(api));
+        var refinementsAfterInterruption = await ItemRefinementSteps.ReadRefinementsAsync(api);
+        var bookingsAfterInterruption = await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId);
+        await administration.StopFailingWritesAsync();
+        await ItemRefinementSteps.RunAsync(api);
+
+        Assert.Empty(refinementsAfterInterruption);
+        Assert.Equal((0, 0), bookingsAfterInterruption);
+        Assert.Equal("Hafermilch", (await ReadItemAsync(api, itemId)).Name);
+        Assert.Single(api.AiProvider.Requests);
+        Assert.Equal((1, 0), await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId));
+    }
+
+    [Theory]
+    [InlineData("ai.item_refinements", "UPDATE", "NEW.articles IS NOT NULL")]
+    [InlineData("billing.bookings", "INSERT", "NEW.kind = 'reversal'")]
+    [InlineData("shopping.items", "UPDATE", "NOT NEW.ai_pending")]
+    [InlineData("ai.item_refinements", "DELETE", "true")]
+    public async Task RunAsync_InterruptedWhileGivingUp_ReversesOnce(string failingTable, string operation, string condition)
+    {
+        var administration = new DatabaseAdministration(connectionString);
+        await using var api = await StartWithCreditsAsync(1, configuration: ("Database:MaxRetryDelay", "00:00:00.010"));
+        var (device, _, itemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        api.AiProvider.AnswerWithText("no result");
+        await administration.FailWritesAsync(failingTable, operation, condition, DiskFull);
+        await Assert.ThrowsAnyAsync<Exception>(() => ItemRefinementSteps.RunAsync(api));
+        await administration.StopFailingWritesAsync();
+
+        await using var otherApi = await StartWithCreditsAsync(1, api);
+        api.TimeProvider.Advance(ClaimDuration);
+        await ItemRefinementSteps.RunAsync(otherApi);
+        api.TimeProvider.Advance(TimeSpan.FromDays(1));
+        await ItemRefinementSteps.RunAsync(otherApi);
+
+        var item = await ReadItemAsync(api, itemId);
+        Assert.Equal((RawText, false), (item.Name, item.AiPending));
+        Assert.Empty(await ItemRefinementSteps.ReadRefinementsAsync(api));
+        Assert.Equal((1, 1), await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId));
+    }
+
+    [Theory]
+    [InlineData("checked", "billing.bookings", "INSERT")]
+    [InlineData("checked", "ai.item_refinements", "DELETE")]
+    [InlineData("deleted", "billing.bookings", "INSERT")]
+    public async Task RunAsync_InterruptedWhileReversingChangedItem_ReversesOnce(string change, string failingTable, string operation)
+    {
+        var administration = new DatabaseAdministration(connectionString);
+        await using var api = await ApiHost.StartAsync(connectionString);
+        var (device, listId, itemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        await ItemRefinementSteps.RunAsync(api);
+        await ChangeItemAsync(api, device, listId, itemId, change);
+        api.TimeProvider.Advance(RetryDelays[0]);
+        await administration.FailWritesAsync(failingTable, operation, "true", QueryCanceled);
+        await Assert.ThrowsAnyAsync<Exception>(() => ItemRefinementSteps.RunAsync(api));
+        await administration.StopFailingWritesAsync();
+
+        await using var otherApi = await ApiHost.StartAsync(connectionString, timeProvider: api.TimeProvider, aiProvider: api.AiProvider);
+        api.TimeProvider.Advance(ClaimDuration);
+        await ItemRefinementSteps.RunAsync(otherApi);
+
+        Assert.Single(api.AiProvider.Requests);
+        Assert.Empty(await ItemRefinementSteps.ReadRefinementsAsync(api));
+        Assert.Equal((1, 1), await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId));
+    }
+
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(2, false)]
+    public async Task RunAsync_CommitAnswerLost_BooksOnce(int lostCommit, bool isUsable)
+    {
+        var commits = new LostCommitAnswer();
+        await using var api = await ApiHost.StartAsync(
+            connectionString,
+            new Dictionary<string, string?> { ["Database:MaxRetryDelay"] = "00:00:00.010" },
+            configureServices: services => services.ConfigureDbContext<MurmliDbContext>(options => options.AddInterceptors(commits))
+        );
+        var (device, _, itemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        api.AiProvider.AnswerWithText(isUsable ? OneArticle : "no result");
+        commits.CommitsUntilLoss = lostCommit;
+
+        await ItemRefinementSteps.RunAsync(api);
+
+        Assert.Equal(0, commits.CommitsUntilLoss);
+        var item = await ReadItemAsync(api, itemId);
+        Assert.Equal((isUsable ? "Hafermilch" : RawText, false), (item.Name, item.AiPending));
+        Assert.Single(api.AiProvider.Requests);
+        Assert.Equal((1, isUsable ? 0 : 1), await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId));
     }
 
     [Fact]
@@ -746,12 +1094,100 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
     }
 
     [Fact]
-    public async Task RunAsync_ClaimLostDuringCall_LateAnswerChangesNothing()
+    public async Task RunAsync_TwoInstancesWithoutCoverForAll_StartOnlyCoveredOrders()
+    {
+        const int itemCount = 20;
+        const int coveredCount = 5;
+        await using var api = await StartWithCreditsAsync((coveredCount - 1) * Price + 1);
+        await using var otherApi = await StartWithCreditsAsync(0, api);
+        var (device, listId, firstItemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        var itemIds = new List<Guid> { firstItemId };
+        while (itemIds.Count < itemCount)
+        {
+            api.TimeProvider.Advance(TimeSpan.FromMilliseconds(1));
+            itemIds.Add(await ItemRefinementSteps.AddRawItemAsync(api, device, listId));
+        }
+
+        api.AiProvider.AnswerWithText(OneArticle);
+
+        await Task.WhenAll(Enumerable.Range(0, 8).Select(index => ItemRefinementSteps.RunAsync(index % 2 == 0 ? api : otherApi)));
+
+        Assert.Equal(coveredCount, api.AiProvider.Requests.Count);
+        Assert.Equal((coveredCount, 0), await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId));
+        Assert.Equal(1 - Price, await CreditSteps.GetBalanceAsync(api, device.AccountId));
+        var waitingItems = (await ShoppingListQueries.ReadItemsAsync(api, listId)).Where(item => item.AiPending).Select(item => item.Id);
+        Assert.Equal(itemIds.Skip(coveredCount).Order(), waitingItems.Order());
+    }
+
+    [Fact]
+    public async Task RunAsync_BalanceOfOldestItemLocked_RefinesItemsOfOtherAccounts()
+    {
+        (string, string?)[] configuration = [("Billing:LockTimeout", "00:00:00.100"), ("Database:MaxRetryDelay", "00:00:00.010")];
+        await using var api = await StartWithCreditsAsync(100, configuration: configuration);
+        await using var otherApi = await StartWithCreditsAsync(100, api, configuration);
+        var (lockedDevice, _, lockedItemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        api.TimeProvider.Advance(TimeSpan.FromSeconds(1));
+        var (device, _, itemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        api.AiProvider.AnswerWithText(OneArticle);
+        await using (await new DatabaseAdministration(connectionString).LockCreditBalanceAsync(lockedDevice.AccountId))
+        {
+            foreach (var instance in (ApiHost[])[api, otherApi])
+            {
+                Assert.True((await Assert.ThrowsAnyAsync<Exception>(() => ItemRefinementSteps.RunAsync(instance))).IsLockTimeout());
+            }
+
+            Assert.Equal("Hafermilch", (await ReadItemAsync(api, itemId)).Name);
+            Assert.Equal(RawText, (await ReadItemAsync(api, lockedItemId)).Name);
+        }
+
+        await ItemRefinementSteps.RunAsync(api);
+
+        Assert.Equal("Hafermilch", (await ReadItemAsync(api, lockedItemId)).Name);
+        Assert.Equal(2, api.AiProvider.Requests.Count);
+        Assert.Equal((1, 0), await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId));
+        Assert.Equal((1, 0), await ItemRefinementSteps.CountOrderBookingsAsync(api, lockedDevice.AccountId));
+    }
+
+    [Fact]
+    public async Task RunAsync_BalanceOfDueOrdersLocked_RefinesItemsOfOtherAccounts()
+    {
+        await using var api = await StartWithCreditsAsync(
+            100,
+            configuration: [("Billing:LockTimeout", "00:00:00.100"), ("Database:MaxRetryDelay", "00:00:00.010")]
+        );
+        var (lockedDevice, lockedListId, lockedItemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        await ItemRefinementSteps.AddRawItemAsync(api, lockedDevice, lockedListId);
+        await ItemRefinementSteps.RunAsync(api);
+        await ChangeItemAsync(api, lockedDevice, lockedListId, lockedItemId, "listDeleted");
+        api.TimeProvider.Advance(RetryDelays[0]);
+        var (_, _, itemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        api.AiProvider.AnswerWithText(OneArticle);
+        await using (await new DatabaseAdministration(connectionString).LockCreditBalanceAsync(lockedDevice.AccountId))
+        {
+            Assert.True((await Assert.ThrowsAnyAsync<Exception>(() => ItemRefinementSteps.RunAsync(api))).IsLockTimeout());
+        }
+
+        var item = await ReadItemAsync(api, itemId);
+        var openOrders = await ItemRefinementSteps.ReadRefinementsAsync(api);
+        api.TimeProvider.Advance(ClaimDuration);
+        await ItemRefinementSteps.RunAsync(api);
+
+        Assert.Equal("Hafermilch", item.Name);
+        Assert.Equal(2, openOrders.Count);
+        Assert.Empty(await ItemRefinementSteps.ReadRefinementsAsync(api));
+        Assert.Equal((2, 2), await ItemRefinementSteps.CountOrderBookingsAsync(api, lockedDevice.AccountId));
+    }
+
+    [Theory]
+    [InlineData("usable")]
+    [InlineData("unusable")]
+    [InlineData("outage")]
+    public async Task RunAsync_ClaimLostDuringCall_LateAnswerChangesNothing(string lateOutcome)
     {
         await using var api = await ApiHost.StartAsync(connectionString);
         // Its clock stands still, so the call does not reach its time limit when the claim ends
         await using var stuckApi = await ApiHost.StartAsync(connectionString);
-        var (_, listId, _) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        var (device, listId, _) = await ItemRefinementSteps.CreateRawItemAsync(api);
         var lateAnswer = stuckApi.AiProvider.HoldAnswer();
         var lateRun = ItemRefinementSteps.RunAsync(stuckApi);
         await lateAnswer.WaitForCallAsync();
@@ -762,7 +1198,14 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
         var run = ItemRefinementSteps.RunAsync(api);
         await answer.WaitForCallAsync();
 
-        lateAnswer.Release(AiProviderHttpMessageHandler.CreateText(ThreeArticles));
+        lateAnswer.Release(
+            lateOutcome switch
+            {
+                "usable" => AiProviderHttpMessageHandler.CreateText(ThreeArticles),
+                "unusable" => AiProviderHttpMessageHandler.CreateText("no result"),
+                _ => AiProviderHttpMessageHandler.CreateOutage(),
+            }
+        );
         await WaitForAsync(lateRun);
         var itemAfterLateAnswer = Assert.Single(await ShoppingListQueries.ReadItemsAsync(api, listId));
         answer.Release(AiProviderHttpMessageHandler.CreateText(OneArticle));
@@ -772,6 +1215,63 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
         Assert.Equal((RawText, true), (itemAfterLateAnswer.Name, itemAfterLateAnswer.AiPending));
         Assert.Equal("Hafermilch", Assert.Single(await ShoppingListQueries.ReadItemsAsync(api, listId)).Name);
         Assert.Empty(await ItemRefinementSteps.ReadRefinementsAsync(api));
+        Assert.Equal((1, 0), await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId));
+    }
+
+    [Fact]
+    public async Task RunAsync_ClaimLostBeforeReadingItem_KeepsDebitOfDeliveredResult()
+    {
+        var claim = new HeldRefinementClaim();
+        await using var api = await ApiHost.StartAsync(connectionString);
+        await using var stuckApi = await ApiHost.StartAsync(
+            connectionString,
+            timeProvider: api.TimeProvider,
+            configureServices: services => services.ConfigureDbContext<MurmliDbContext>(options => options.AddInterceptors(claim))
+        );
+        var (device, listId, _) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        await ItemRefinementSteps.RunAsync(api);
+        api.TimeProvider.Advance(RetryDelays[0]);
+        var lateRun = ItemRefinementSteps.RunAsync(stuckApi);
+        await claim.WaitForClaimAsync();
+
+        api.TimeProvider.Advance(ClaimDuration);
+        api.AiProvider.AnswerWithText(ThreeArticles);
+        await ItemRefinementSteps.RunAsync(api);
+        claim.Release();
+        await WaitForAsync(lateRun);
+
+        Assert.Empty(stuckApi.AiProvider.Requests);
+        Assert.Equal(ThreeNames, (await ShoppingListQueries.ReadItemsAsync(api, listId)).Select(item => item.Name));
+        Assert.Empty(await ItemRefinementSteps.ReadRefinementsAsync(api));
+        Assert.Equal((1, 0), await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId));
+    }
+
+    [Fact]
+    public async Task RunAsync_InstanceEndsDuringCall_OtherFinishesWithoutSecondDebit()
+    {
+        // The database keeps microseconds, the clock counts tenths of them: the claim has to be found again anyway
+        var timeProvider = new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero).AddTicks(7));
+        await using var api = await ApiHost.StartAsync(connectionString, timeProvider: timeProvider);
+        await using var otherApi = await ApiHost.StartAsync(connectionString, timeProvider: timeProvider);
+        var (device, listId, _) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        var answer = api.AiProvider.HoldAnswer();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var run = ItemRefinementSteps.RunAsync(api, cancellation.Token);
+        await answer.WaitForCallAsync();
+        await cancellation.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
+        otherApi.AiProvider.AnswerWithText(ThreeArticles);
+
+        await ItemRefinementSteps.RunAsync(otherApi);
+        var callsWhileClaimed = otherApi.AiProvider.Requests.Count;
+        timeProvider.Advance(ClaimDuration);
+        await ItemRefinementSteps.RunAsync(otherApi);
+
+        Assert.Equal(0, callsWhileClaimed);
+        Assert.Single(otherApi.AiProvider.Requests);
+        Assert.Equal(ThreeNames, (await ShoppingListQueries.ReadItemsAsync(api, listId)).Select(item => item.Name));
+        Assert.Empty(await ItemRefinementSteps.ReadRefinementsAsync(api));
+        Assert.Equal((1, 0), await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId));
     }
 
     [Fact]
@@ -824,6 +1324,7 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
         }
 
         Assert.Empty(await ItemRefinementSteps.ReadRefinementsAsync(api));
+        Assert.Equal(isOnlyMarkedForDeletion ? (1, 1) : (0, 0), await ItemRefinementSteps.CountOrderBookingsAsync(api, creator.AccountId));
     }
 
     [Fact]
@@ -849,16 +1350,11 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
     }
 
     [Fact]
-    public async Task RunAsync_ClaimMeetsAccountDeletion_NextRunClearsMarker()
+    public async Task RunAsync_StartMeetsAccountDeletion_ClearsMarkerWithoutCall()
     {
         var administration = new DatabaseAdministration(connectionString);
         await using var api = await ApiHost.StartAsync(connectionString);
-        var (owner, listId, ownerItemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
-        await ItemRefinementSteps.DeleteItemAsync(api, owner, listId, ownerItemId);
-        var creator = await SyncTestDevice.SignInAsync(api);
-        await SharingSteps.AddMemberAsync(api, owner, creator, listId);
-        var itemId = await ItemRefinementSteps.AddRawItemAsync(api, creator, listId);
-        await creator.LeaveValidAsync(listId);
+        var (creator, _, itemId) = await CreateRawItemOfMemberAsync(api);
         Task run;
         await using (var deletion = await administration.BeginUserDeletionAsync(creator.AccountId))
         {
@@ -867,13 +1363,48 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
             await deletion.CommitAsync();
         }
 
-        var exception = await Assert.ThrowsAsync<PostgresException>(() => run);
-        await ItemRefinementSteps.RunAsync(api);
+        await run;
 
-        Assert.Equal(PostgresErrorCodes.ForeignKeyViolation, exception.SqlState);
         var item = await ReadItemAsync(api, itemId);
         Assert.Equal((RawText, false), (item.Name, item.AiPending));
         Assert.Empty(api.AiProvider.Requests);
+        Assert.Empty(await ItemRefinementSteps.ReadRefinementsAsync(api));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RunAsync_AccountDeletedMeanwhile_LeavesNothing(bool isReversing)
+    {
+        var administration = new DatabaseAdministration(connectionString);
+        // Without retries a deadlock between the two would fail one of them
+        await using var api = await ApiHost.StartAsync(connectionString, new Dictionary<string, string?> { ["Database:MaxRetryCount"] = "0" });
+        var (creator, _, itemId) = await CreateRawItemOfMemberAsync(api);
+        if (isReversing)
+        {
+            await ItemRefinementSteps.RunAsync(api);
+            api.TimeProvider.Advance(RetryDelays[0]);
+        }
+
+        api.AiProvider.AnswerWithText("no result");
+        Task run;
+        Task<HttpStatusCode> deletion;
+        await using (await administration.LockCreditBookingsTableAsync())
+        {
+            run = ItemRefinementSteps.RunAsync(api);
+            await administration.WaitForLockWaitersAsync(1);
+            deletion = api.DeleteMeAsync(creator.AuthUserId);
+            await administration.WaitForLockWaitersAsync(2);
+        }
+
+        Assert.Equal(HttpStatusCode.NoContent, await deletion);
+        await run;
+        await ItemRefinementSteps.RunAsync(api);
+
+        var item = await ReadItemAsync(api, itemId);
+        Assert.Equal((RawText, false), (item.Name, item.AiPending));
+        Assert.Empty(await ItemRefinementSteps.ReadRefinementsAsync(api));
+        Assert.Equal(0, (await CreditQueries.ReadAsync(api, creator.AccountId)).BalanceRowCount);
     }
 
     [Fact]
@@ -933,6 +1464,24 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
     }
 
     [Fact]
+    public async Task ExecuteAsync_GrantWhileRunning_RefinesWaitingItem()
+    {
+        await using var api = await StartWithCreditsAsync(0, configuration: ("ItemRefinement:Enabled", "true"));
+        api.AiProvider.AnswerWithText(OneArticle);
+        var (device, _, itemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        var (otherDevice, _, otherItemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        await CreditSteps.GrantAsync(api, otherDevice.AccountId, "grant", 1);
+        await AdvanceUntilAsync(api, async () => !(await ReadItemAsync(api, otherItemId)).AiPending);
+        var itemWithoutCover = await ReadItemAsync(api, itemId);
+
+        await CreditSteps.GrantAsync(api, device.AccountId, "grant", 1);
+
+        await AdvanceUntilAsync(api, async () => !(await ReadItemAsync(api, itemId)).AiPending);
+        Assert.True(itemWithoutCover.AiPending);
+        Assert.Equal("Hafermilch", (await ReadItemAsync(api, itemId)).Name);
+    }
+
+    [Fact]
     public async Task ExecuteAsync_DatabaseDisturbed_LogsAndRefinesLater()
     {
         var administration = new DatabaseAdministration(connectionString);
@@ -943,7 +1492,7 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
         await AdvanceUntilClaimedAsync(api);
         await WaitUntilAsync(() => Task.FromResult(logRecords.ToArray().Any(logRecord => logRecord.EventId.Name == "ItemRefinementInterrupted")));
 
-        await administration.StopFailingWritesOfItemAsync();
+        await administration.StopFailingWritesAsync();
 
         await AdvanceUntilAsync(api, async () => (await ShoppingListQueries.ReadItemsAsync(api, listId)).Count == ThreeNames.Length);
         Assert.Single(api.AiProvider.Requests);
@@ -973,6 +1522,7 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
             "checked" => ItemRefinementSteps.SetFieldAsync(api, device, listId, itemId, "checked", true),
             "changed" => ItemRefinementSteps.SetFieldAsync(api, device, listId, itemId, "name", "Milch"),
             "deleted" => ItemRefinementSteps.DeleteItemAsync(api, device, listId, itemId),
+            "listDeleted" => device.SyncShoppingAsync(device.DeleteList(listId, api.TimeProvider.GetUtcNow())),
             _ => throw new ArgumentOutOfRangeException(nameof(change), change, null),
         };
 
@@ -998,6 +1548,22 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
     }
 
     private static Task WaitForAsync(Task run) => run.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+    private static async Task<(SyncTestDevice Creator, Guid ListId, Guid ItemId)> CreateRawItemOfMemberAsync(ApiHost api)
+    {
+        var (owner, listId, ownerItemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        await ItemRefinementSteps.DeleteItemAsync(api, owner, listId, ownerItemId);
+        var creator = await SyncTestDevice.SignInAsync(api);
+        await SharingSteps.AddMemberAsync(api, owner, creator, listId);
+        return (creator, listId, await ItemRefinementSteps.AddRawItemAsync(api, creator, listId));
+    }
+
+    private Task<ApiHost> StartWithCreditsAsync(int startingCredits, ApiHost? otherApi = null, params (string Key, string? Value)[] configuration)
+    {
+        var values = configuration.ToDictionary();
+        values["Billing:Defaults"] = BillingDefaultsJson.With($$"""{"StartingCredits":{{startingCredits}},"RefineShoppingListItemPrice":{{Price}}}""");
+        return ApiHost.StartAsync(connectionString, values, timeProvider: otherApi?.TimeProvider, aiProvider: otherApi?.AiProvider);
+    }
 
     private Task<ApiHost> StartWithServiceAsync(FakeTimeProvider? timeProvider, string answer, ICollection<LogRecord>? logRecords = null)
     {

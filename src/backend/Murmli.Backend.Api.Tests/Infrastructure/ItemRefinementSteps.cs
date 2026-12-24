@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Murmli.Backend.Ai.ItemRefinements;
 using Murmli.Backend.Data.Ai;
+using Murmli.Backend.Data.Billing;
 using Murmli.Backend.Sync.Protocol;
 
 namespace Murmli.Backend.Api.Tests.Infrastructure;
@@ -48,6 +49,12 @@ internal static class ItemRefinementSteps
 
     public static Task<List<ItemRefinement>> ReadRefinementsAsync(ApiHost api) =>
         api.QueryDatabaseAsync(context => context.Set<ItemRefinement>().AsNoTracking().ToListAsync(TestContext.Current.CancellationToken));
+
+    public static async Task<(int Debits, int Reversals)> CountOrderBookingsAsync(ApiHost api, Guid accountId)
+    {
+        var bookings = (await CreditQueries.ReadAsync(api, accountId)).Bookings.Where(booking => booking.ActionKind == CreditActionKind.RefineShoppingListItem);
+        return (bookings.Count(booking => booking.Kind == CreditBookingKind.Debit), bookings.Count(booking => booking.Kind == CreditBookingKind.Reversal));
+    }
 
     public static string CreateArticles(params (string Name, decimal? Quantity, string? Unit, string Category)[] articles) =>
         JsonSerializer.Serialize(

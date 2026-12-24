@@ -27,6 +27,8 @@ internal sealed class SyncSimulationEnvironment : IAsyncDisposable
             ["Database:MaxRetryCount"] = "10",
             ["Database:MaxRetryDelay"] = "00:00:00.200",
             ["Logging:Console:LogLevel:Default"] = "Warning",
+            // Enough for one refinement, so the next entry stays raw until a grant
+            ["Billing:Defaults"] = BillingDefaultsJson.With("""{"StartingCredits":10,"RefineShoppingListItemPrice":10}"""),
         };
         var aiProvider = new AiProviderHttpMessageHandler();
         var apis = new List<ApiHost>();

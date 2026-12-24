@@ -12,6 +12,8 @@ public class CreditBooking
 
     public CreditExpiryCause? Cause { get; set; }
 
+    public CreditActionKind? ActionKind { get; set; }
+
     public required int Amount { get; set; }
 
     public required DateTimeOffset BookedAt { get; set; }

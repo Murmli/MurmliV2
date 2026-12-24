@@ -4,7 +4,7 @@ Das Backend nutzt einen KI-Anbieter, bisher nur für das Bereinigen der Einkaufs
 
 ## Aufbau
 
-`Murmli.Backend.Ai` ist die Bibliothek des Fachbereichs (ohne ASP.NET Core). `AddApi()` registriert sie mit `AddAi()` und gibt ihr den Katalog der Einkaufsliste mit (`RefinementCatalog`), sie nutzt `Murmli.Backend.Data` und schreibt nur über den Sync-Kern.
+`Murmli.Backend.Ai` ist die Bibliothek des Fachbereichs (ohne ASP.NET Core). `AddApi()` registriert sie mit `AddAi()` und gibt ihr den Katalog der Einkaufsliste mit (`RefinementCatalog`), sie nutzt `Murmli.Backend.Data` und `Murmli.Backend.Billing`, schreibt abgeglichene Daten nur über den Sync-Kern und bucht Credits nur über `CreditLedger` ([billing.md](billing.md#aufträge)).
 
 - `ItemRefinements`: das [Bereinigen](#bereinigen). Öffentlich sind nur `ItemRefinementRunner` mit `RunAsync`, das alle fälligen Einträge bearbeitet und dann endet, und `RefinementCatalog`, den die API an `AddAi()` übergibt.
 - `Providers`: die [Anbindung an den KI-Anbieter](#anbindung-an-den-ki-anbieter) hinter `IAiProvider`, einer Methode mit drei Ausgängen: beantwortet, unbrauchbar, technischer Fehler.
@@ -17,10 +17,21 @@ Die App spricht nie mit der KI. Einen Endpunkt, der die KI erreicht oder das Ber
 Aus einem rohen Eintrag der Einkaufsliste macht die KI einen oder mehrere Artikel, aus „Bananen, Brot und Tomaten“ etwa drei. Roh ist ein Eintrag, solange er `aiPending` trägt; woran der Server ihn erkennt und wann er die Markierung setzt und zurücknimmt, steht in [sync.md](sync.md#rohe-einträge).
 
 - Bereinigt wird jeder rohe Eintrag, der nicht abgehakt ist, der älteste nach Ankunft am Server zuerst, ohne Höchstalter. Ein abgehakter bleibt roh und wird bereinigt, sobald jemand ihn zurückholt.
-- Die Kennung der Aktionsart ist `refineShoppingListItem` (derzeit nur der Name des Spans). Ein Auftrag ist ein Eintrag, gleich wie viele Artikel daraus werden.
-- Noch nicht gebaut: Deckung, Abbuchung, Rückbuchung und Nachholen nach den Regeln aus [Murmli/BackOffice#23](https://github.com/Murmli/BackOffice/issues/23). Bis dahin bereinigt das Backend jeden rohen Eintrag ohne Abbuchung. Der Punkt entfällt mit [#277](https://github.com/Murmli/MurmliV2/issues/277).
+- Bereinigen kostet Credits. Jedes Bereinigen ist ein [Auftrag](#aufträge) der Aktionsart `refineShoppingListItem` (zugleich der Name des Spans), gleich wie viele Artikel daraus werden.
 - Liegt die Zeit von Name, Menge und Einheit oder Kategorie nach der Uhr des Servers (die Uhr des Geräts geht vor), wartet der Eintrag, bis der Server sie erreicht: Das Ergebnis verlöre sonst gegen die eigenen Werte des Eintrags.
-- Ist das Konto, das den Eintrag angelegt hat, gelöscht oder zum Löschen markiert, ruft das Backend die KI nicht auf: Der Text bleibt, die Markierung geht.
+- Ist das Konto, das den Eintrag angelegt hat, gelöscht oder zum Löschen markiert, ruft das Backend die KI nicht auf: Der Text bleibt, die Markierung geht, und kein Auftrag startet. Den offenen Auftrag eines markierten Kontos bucht es zurück.
+
+### Aufträge
+
+Ein Auftrag ist das Bereinigen eines Eintrags. Es bezahlt das Konto, das den Eintrag gemacht hat, auch in einer geteilten Liste, und zwar vorab ([billing.md](billing.md#aufträge)). Offene Aufträge sind die Zeilen in `ai.item_refinements`.
+
+- Start: Ist der Kontostand gedeckt, bucht `CreditLedger.DebitAsync` den Preis ab (`RefineShoppingListItemPrice`, [billing.md](billing.md#einstellungen)) und legt in derselben Transaktion die Zeile an. Wurde der Eintrag seit der Suche geändert, abgehakt oder gelöscht oder war eine andere Instanz schneller, startet nichts, und nichts wird abgebucht.
+- Ein gestarteter Auftrag läuft zu Ende. Wiederholungen, ein Neustart und die Übernahme durch eine andere Instanz buchen nicht erneut ab und prüfen die Deckung nicht erneut, und ein geänderter Preis gilt erst für Aufträge, die danach starten.
+- Ohne Deckung startet kein Auftrag. Der Eintrag bleibt roh und behält seine Markierung, eine Warteschlange dafür gibt es nicht.
+- Nachholen: Die [Suche](#verarbeitung-im-hintergrund) findet rohe Einträge, deren Zahler gedeckt ist. Einen eigenen Auslöser braucht es deshalb nicht: Jede Buchung, die einen Kontostand über 0 hebt (Gutschrift, Rückbuchung, Verfall einer überzogenen Charge), wirkt mit der nächsten Suche, gleich auf welcher Instanz sie geschah und ob gerade eine lief. Die ältesten Einträge kommen zuerst, über alle Listen des Zahlers. Jeder Start prüft die Deckung neu, der Rest bleibt bis zur nächsten solchen Buchung liegen.
+- Nicht nachgeholt wird ein Eintrag, dessen Auftrag zurückgebucht ist, weil das Ergebnis unbrauchbar war oder alle Wiederholungen gescheitert sind: Er hat seine Markierung verloren.
+- Rückbuchung: Gibt das Backend einen Auftrag auf, bucht es die Abbuchung genau einmal zurück (`CreditLedger.ReverseAsync`), als eigene Einheit und immer, bevor die Zeile verschwindet. Bricht es dazwischen ab, wiederholt die nächste Übernahme beides, und die schon gebuchte Rückbuchung ändert nichts mehr.
+- Mit dem Konto verschwinden seine offenen Aufträge samt Abbuchung, zurückgebucht wird dann nichts.
 
 ### Eingabe und Format
 
@@ -37,35 +48,37 @@ Die KI rechnet keine Einheiten um, und das Backend führt keinen Artikel mit ein
 
 ### Ausgänge
 
-| Ausgang | Wann | Folge |
-| --- | --- | --- |
-| geschrieben | alle Artikel sind gültig und haben Platz auf der Liste | [Ergebnis schreiben](#ergebnis-schreiben) |
-| unbrauchbar | kein Artikel, ein Wert, den der Datentyp nicht annimmt, ein unlesbares oder abgeschnittenes Ergebnis, eine vom Anbieter abgelehnte Eingabe oder nicht genug Platz auf der Liste für alle Artikel | der Eintrag bleibt, wie er eingegeben wurde, die Markierung geht, kein neuer Versuch; das gilt auch für einen inzwischen abgehakten |
-| verworfen | die KI hat geliefert, aber der Eintrag ist beim Schreiben abgehakt, gelöscht oder von Hand geändert | nichts wird geschrieben; ein abgehakter bleibt roh und wird bereinigt, sobald er zurückgeholt ist |
-| technischer Fehler | der Aufruf bringt keine Antwort auf die Eingabe: Anbieter oder Netz nicht erreichbar, Störung oder Überlastung, Zeitüberschreitung, Zugang abgelehnt, kein Schlüssel nutzbar, unerwartete Exception; ebenso ein Schreiben, das der Kern mit `failed` beantwortet, und ein erstes Schreiben mit `rejected` | [Wiederholen](#wiederholen) |
+| Ausgang | Wann | Folge | Credits |
+| --- | --- | --- | --- |
+| geschrieben | alle Artikel sind gültig und haben Platz auf der Liste | [Ergebnis schreiben](#ergebnis-schreiben) | Abbuchung bleibt |
+| unbrauchbar | kein Artikel, ein Wert, den der Datentyp nicht annimmt, ein unlesbares oder abgeschnittenes Ergebnis, eine vom Anbieter abgelehnte Eingabe oder nicht genug Platz auf der Liste für alle Artikel | der Eintrag bleibt, wie er eingegeben wurde, die Markierung geht, kein neuer Versuch; das gilt auch für einen inzwischen abgehakten | Rückbuchung |
+| verworfen | die KI hat geliefert, aber der Eintrag ist beim Schreiben abgehakt, gelöscht oder von Hand geändert oder seine Liste gelöscht | nichts wird geschrieben; ein abgehakter bleibt roh und wird mit einem neuen Auftrag bereinigt, sobald er zurückgeholt ist | Abbuchung bleibt |
+| technischer Fehler | der Aufruf bringt keine Antwort auf die Eingabe: Anbieter oder Netz nicht erreichbar, Störung oder Überlastung, Zeitüberschreitung, Zugang abgelehnt, kein Schlüssel nutzbar, unerwartete Exception; ebenso ein Schreiben, das der Kern mit `failed` beantwortet, und ein erstes Schreiben mit `rejected` (außer `noAccess`, dann ist die Liste gelöscht) | [Wiederholen](#wiederholen) | Abbuchung bleibt, erst das Aufgeben bucht zurück |
 
 ### Wiederholen
 
-- Nach einem technischen Fehler bleibt der Eintrag roh. Das Backend wiederholt höchstens dreimal, 30, 60 und 120 Sekunden nach dem jeweils letzten Fehlversuch. Danach gibt es auf: Der Eintrag bleibt, wie er eingegeben wurde, die Markierung geht, und es ruft die KI für ihn nicht mehr auf.
+- Nach einem technischen Fehler bleibt der Eintrag roh. Das Backend wiederholt höchstens dreimal, 30, 60 und 120 Sekunden nach dem jeweils letzten Fehlversuch. Danach gibt es auf: Es bucht zurück, der Eintrag bleibt, wie er eingegeben wurde, die Markierung geht, und es ruft die KI für ihn nicht mehr auf.
 - Fehlversuche und Zeitpunkt des nächsten stehen in der Datenbank. Ein Neustart setzt das Wiederholen fort, die Zahl beginnt dabei nicht neu.
-- Für einen inzwischen abgehakten, gelöschten oder von Hand geänderten Eintrag ruft das Backend die KI nicht mehr auf. Holt jemand einen abgehakten zurück, beginnt die Zahl der Fehlversuche neu.
+- Wird der Eintrag abgehakt, gelöscht oder von Hand geändert, während sein Auftrag nach einem gescheiterten Aufruf auf die Wiederholung wartet, oder wird seine Liste gelöscht, ruft das Backend die KI nicht mehr auf und bucht zurück, sobald die Wiederholung fällig ist. Bis dahin bleibt der Auftrag offen, auch ohne seinen Eintrag. Das gilt auch für einen, der bis dahin abgehakt und wieder zurückgeholt wurde (`checked_changed_at` weicht ab).
+- Holt jemand einen abgehakten Eintrag zurück, ist das ein neuer Auftrag, mit eigener Prüfung der Deckung, eigener Abbuchung und eigenen Fehlversuchen.
 - Störungen der Datenbank und das Herunterfahren der Instanz zählen nicht als Fehlversuch.
-- Ein gespeichertes Ergebnis, dessen Schreiben scheitert, wiederholt das Backend ohne neuen Aufruf. Gibt es auf, bleiben schon geschriebene Artikel stehen.
+- Ein gespeichertes Ergebnis, dessen Schreiben scheitert, wiederholt das Backend ohne neuen Aufruf. Ist der noch rohe Eintrag bis dahin abgehakt, gelöscht oder von Hand geändert oder seine Liste gelöscht, verwirft es das Ergebnis, und die Abbuchung bleibt; ein wieder zurückgeholter bekommt es noch. Gibt es nach dem letzten Fehlversuch auf, bleiben schon geschriebene Artikel stehen, zurückgebucht wird trotzdem der ganze Betrag.
 
 ### Ergebnis schreiben
 
 - Der erste Artikel ersetzt den rohen Eintrag (`setFields` samt `aiPending: false`), mit der Bedingung, dass er noch bereinigt werden darf, geprüft unter der Sperre der Liste. Erst nach `applied` legt das Backend die weiteren Artikel an, mit der Sprache des Eintrags und ohne `freeText`, sie sind also nie roh.
 - Geschrieben wird im Namen der Person, die den Eintrag gemacht hat ([Server als Schreiber](sync.md#server-als-schreiber)), auch wenn sie die Liste inzwischen verlassen hat. Nur das Zurücknehmen der Markierung allein läuft ohne Person, „zuletzt geändert von“ bleibt dabei stehen.
 - Jeder Artikel ist ein eigenes Kommando in eigener Transaktion. Vor dem ersten speichert das Backend das Ergebnis samt den Kommando-IDs, ein unterbrochenes Schreiben läuft mit denselben IDs weiter, und kein Artikel entsteht doppelt.
-- Einen weiteren Artikel, den der Kern ablehnt oder ignoriert (die Liste ist inzwischen voll, das Konto gelöscht), übergeht das Backend mit einer Warnung.
+- Einen weiteren Artikel, den der Kern ablehnt oder ignoriert (die Liste ist inzwischen voll, das Konto gelöscht), übergeht das Backend mit einer Warnung, die Abbuchung bleibt.
 - Hingenommen: Löscht jemand den ersten Artikel oder sein Konto, während weitere noch zu schreiben sind, kommen diese nicht mehr.
 
 ### Verarbeitung im Hintergrund
 
-- Jede Instanz der API bearbeitet bis zu 4 Einträge gleichzeitig und sucht alle 5 Sekunden nach fälligen. Die Warteschlange ist die Tabelle der Artikel selbst: Beim Ankommen eines Eintrags entsteht nichts weiter, so geht auch nichts verloren, wenn die API stillsteht oder das Bereinigen abgeschaltet ist.
-- `ai.item_refinements` hat eine Zeile je Eintrag, der gerade bearbeitet wird oder auf eine Wiederholung wartet, mit dem Konto, dem Ende der Belegung bzw. dem Zeitpunkt des nächsten Versuchs, der Zahl der Fehlversuche und dem Ergebnis, bis es geschrieben ist. Danach verschwindet sie. Sie geht auch mit dem Eintrag und mit dem Konto ([database.md](database.md#ki)). Wird ein Eintrag abgehakt oder von Hand geändert, während er auf eine Wiederholung wartet, bleibt seine Zeile ohne Wirkung stehen, bis er zurückgeholt und bereinigt oder gelöscht ist oder das Konto geht: Eine Zeile belegt also nicht, dass noch Arbeit aussteht.
-- Von mehreren Instanzen bekommt nur eine den Eintrag, sie belegt ihn für 2 Minuten. Endet sie mitten im Aufruf, bearbeitet ihn nach Ablauf der Belegung die nächste, dann mit einem zweiten Aufruf, nie mit einem zweiten Schreiben.
-- Wer seine Belegung verloren hat, ändert nichts mehr: Jede Änderung der Zeile prüft das Ende der eigenen Belegung.
+- Jede Instanz der API bearbeitet bis zu 4 Einträge gleichzeitig und sucht alle 5 Sekunden nach fälligen. Zuerst übernimmt sie offene Aufträge, die fällig sind, dann startet sie neue: So bringt eine Rückbuchung ihre Deckung vor dem nächsten Start. Die Warteschlange ist die Tabelle der Artikel selbst: Beim Ankommen eines Eintrags entsteht nichts weiter, so geht auch nichts verloren, wenn die API stillsteht oder das Bereinigen abgeschaltet ist.
+- `ai.item_refinements` hat eine Zeile je offenem Auftrag, mit dessen Id, dem Konto, dem Ende der Belegung bzw. dem Zeitpunkt des nächsten Versuchs, der Zahl der Fehlversuche und dem Ergebnis, bis es geschrieben ist. Danach verschwindet sie. Sie geht auch mit dem Konto, aber nicht mit dem Eintrag: Ohne sie wüsste niemand mehr, was zurückzubuchen ist ([database.md](database.md#ki)). Ihr Konto fehlt nur, wenn das Konto des Eintrags schon beim Start gelöscht oder zum Löschen markiert war: Dann ist nichts abgebucht, und die Zeile dient nur dem Zurücknehmen der Markierung.
+- Von mehreren Instanzen bekommt nur eine den Eintrag, sie belegt ihn für 2 Minuten. Endet sie mitten im Aufruf, bearbeitet ihn nach Ablauf der Belegung die nächste, dann mit einem zweiten Aufruf, nie mit einer zweiten Abbuchung oder einem zweiten Schreiben.
+- Wer seine Belegung verloren hat, ändert nichts mehr und bucht nichts: Jede Änderung der Zeile prüft das Ende der eigenen Belegung, ebenso das Lesen des Eintrags nach der Übernahme.
+- Scheitert ein Start oder ein übernommener Auftrag an der Datenbank (etwa weil ein Kontostand gesperrt bleibt), lässt die Runde diesen Zahler samt seinen übrigen fälligen Aufträgen aus und bearbeitet die Einträge der anderen. Den ersten Fehler wirft sie am Ende.
 - Scheitert der Dienst an der Datenbank, loggt er `ItemRefinementInterrupted`, und die betroffene Schleife pausiert 1 Minute.
 - `ItemRefinement:Enabled=false` schaltet den Dienst ab (Standard `true`), `RunAsync` wirkt trotzdem. Rohe Einträge bleiben dann liegen und werden bereinigt, sobald er wieder läuft.
 - Bei `aspire run` zeigt die Konsole von `api` die Suche alle 5 Sekunden als SQL-Logs, auch ohne Arbeit. Spans und exportierte Logs entstehen dabei nicht.
@@ -127,20 +140,24 @@ Eigener Code schreibt Eingaben und Ergebnisse der KI nie in Logs, Span-Attribute
 
 - `AiProviderHttpMessageHandler` ersetzt den Anbieter in `ApiHost` an der HTTP-Schnittstelle, SDK, Fehlerzuordnung und Reihenfolge der Schlüssel laufen echt. Ohne vorgegebene Antwort liefert er eine Störung, eine vergessene Antwort sieht so nie wie ein Erfolg aus.
 - `ApiHost` schaltet den Hintergrunddienst ab, Tests starten das Bereinigen mit `ItemRefinementSteps.RunAsync`. Nur die Tests des Dienstes schalten ihn ein.
-- In der Simulationsumgebung stellt `POST /ai-provider` der Steuer-App die Antwort des Anbieters ein, und `POST /item-refinement` startet das Bereinigen ([sync.md](sync.md#simulationsumgebung)).
+- In der Simulationsumgebung stellt `POST /ai-provider` der Steuer-App die Antwort des Anbieters ein, `POST /item-refinement` startet das Bereinigen, und `POST /credits` schreibt Credits gut ([sync.md](sync.md#simulationsumgebung)).
 
 ## Entscheidungen
 
 | Entscheidung | Grund |
 | --- | --- |
 | Eigene Bibliothek, die API startet nur den Dienst | Tests brauchen einen öffentlichen Runner, wie beim Aufräumen des Abgleichs. In der API wäre er nur für Tests öffentlich. |
-| Suche alle 5 Sekunden statt eines Signals aus `/v1/sync` | Keine Anfrage kann warten, und kein Signal geht verloren. Neustart, Stillstand und abgeschaltetes Bereinigen sind dieselbe Abfrage, eigener Code zum Wiederanlauf fehlt. |
+| Suche alle 5 Sekunden statt eines Signals aus `/v1/sync` | Keine Anfrage kann warten, und kein Signal geht verloren. Nach einem Stillstand oder bei wieder eingeschaltetem Bereinigen findet dieselbe Suche die rohen Einträge, unterbrochene Aufträge findet die Übernahme über ihre abgelaufene Belegung. |
 | Belegung mit Ablaufzeit in der Tabelle | Während des Aufrufs hält das Backend weder Transaktion noch Verbindung. Verworfen: Sperren über die Dauer des Aufrufs, Freigabe beim Herunterfahren (spart nur die Restzeit). |
 | Suche und Bedingung des ersten Schreibens sind derselbe Ausdruck (`IsRefinable`) | Zwei Fassungen könnten auseinanderlaufen: gefunden, aufgerufen und jedes Mal verworfen. |
 | Alle Artikel vor dem ersten Schreiben prüfen, auch den Platz auf der Liste | Sonst steht der erste Artikel auf der Liste, und der Rest der Eingabe ist verloren. |
 | Weitere Artikel erst nach `applied` des ersten | Der Kern prüft beim Anlegen keine Bedingung, ein gelöschter Eintrag ließe sonst Artikel zurück. |
-| Aufgeben speichert ein leeres Ergebnis | Unbrauchbar, aufgegeben und „Konto gelöscht“ nehmen so denselben Weg zum Zurücknehmen der Markierung. |
+| Ein unbrauchbares Ergebnis wird als leeres gespeichert, bevor zurückgebucht wird | Nach einem Absturz dazwischen entscheidet so nicht ein zweiter Aufruf neu. Es nimmt denselben Weg wie der Auftrag, dessen letzte Wiederholung gescheitert ist: zurückbuchen, Markierung zurücknehmen, Zeile löschen. |
+| Die Zeile in `ai.item_refinements` ist der offene Auftrag | Belegung, Fehlversuche und Auftrag haben dieselbe Lebensdauer. Verworfen: eine eigene Tabelle für Aufträge. |
+| Nachholen ist die Suche selbst | Kein Aufruf aus Gutschrift oder Rückbuchung, kein Ereignis, das verloren gehen kann. Verworfen: ein Anstoß nach jeder Buchung. |
+| Nach der Übernahme liest eine Anweisung Zeile, Eintrag und Konto zusammen | Getrennt gelesen, könnte eine angehaltene Instanz ihre Belegung verlieren, bevor sie den Eintrag liest. Sie sähe das schon geschriebene Ergebnis der nächsten, hielte es für eine Änderung von Hand und buchte einen gelieferten Auftrag zurück. |
+| Ein Zahler, dessen Start oder übernommener Auftrag scheitert, fällt für den Rest der Runde weg | Ein gescheiterter Start hinterlässt nichts, sein Eintrag bliebe der älteste, und jede Runde bräche an ihm ab. Mehrere fällige Aufträge eines Zahlers beendeten ebenso jede Runde vor dem nächsten Start: Ein einziger gesperrter Kontostand hielte das Bereinigen aller Konten auf. Verworfen: nur den gescheiterten Auftrag übergehen, bei vielen wären die ersten wieder fällig, bevor die Runde zu neuen Einträgen kommt. |
 | Jeder unbekannte 400 ist ein technischer Fehler | Eine abgelehnte Eingabe kommt mit 200. Als unbrauchbar gewertet, gäbe das Backend bei einer geänderten Meldung zum Guthaben alle Einträge sofort und still auf. |
 | Schlüssel nur 1 Minute überspringen | Ein Eintrag lebt mit seinen Wiederholungen rund dreieinhalb Minuten. Nach einer längeren Pause wären Einträge schon aufgegeben, obwohl der Schlüssel längst wieder geht. |
 | Eigene Frist über den `TimeProvider` statt der Zeitgrenze des SDK | Die des SDK läuft in Echtzeit und beginnt mit jedem Schlüssel neu. |
-| Keine eigene Metrik | Nichts liest sie. Verbrauch je Aufruf steht im Span des SDK. |
+| Eine Metrik für den Verbrauch, aufgezeichnet in `AnthropicProvider` ([telemetry.md](telemetry.md#ki)) | Die Kosten je Art der Aktion samt der Aufrufe, deren Antwort nichts taugt, ergeben sich so ohne Auswertung einzelner Spans. Verworfen: der Verbrauch in der Datenbank oder an `AiOutcome`, dort liest ihn niemand. |

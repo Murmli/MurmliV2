@@ -8,6 +8,7 @@ using Anthropic.Models;
 using Anthropic.Models.Messages;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Murmli.Backend.Ai.Diagnostics;
 
 namespace Murmli.Backend.Ai.Providers;
 
@@ -15,6 +16,7 @@ internal sealed partial class AnthropicProvider(
     IHttpClientFactory httpClientFactory,
     IOptions<AnthropicOptions> options,
     TimeProvider timeProvider,
+    AiTelemetry telemetry,
     ILogger<AnthropicProvider> logger
 ) : IAiProvider
 {
@@ -48,7 +50,7 @@ internal sealed partial class AnthropicProvider(
             try
             {
                 using var client = CreateClient(apiKeys[index]);
-                return ToOutcome(await client.Messages.Create(parameters, attempt.Token));
+                return ToOutcome(request, await client.Messages.Create(parameters, attempt.Token));
             }
             catch (Exception) when (cancellationToken.IsCancellationRequested)
             {
@@ -119,16 +121,17 @@ internal sealed partial class AnthropicProvider(
             },
         };
 
-    private AiOutcome ToOutcome(Message message)
+    private AiOutcome ToOutcome(AiRequest request, Message message)
     {
         var text = message.Content.Select(block => block.TryPickText(out var textBlock) ? textBlock.Text : null).LastOrDefault(text => text is not null);
         var stopReason = message.StopReason?.Value();
-        if (stopReason == StopReason.EndTurn && text is not null)
+        AiOutcome outcome = stopReason == StopReason.EndTurn && text is not null ? new AiOutcome.Answered(text) : new AiOutcome.Unusable();
+        telemetry.RecordAnswer(request.ActionKind, outcome is AiOutcome.Answered, message.Usage.InputTokens, message.Usage.OutputTokens);
+        if (outcome is AiOutcome.Unusable)
         {
-            return new AiOutcome.Answered(text);
+            LogAnswerUnusable(stopReason);
         }
 
-        LogAnswerUnusable(stopReason);
-        return new AiOutcome.Unusable();
+        return outcome;
     }
 }

@@ -1,6 +1,7 @@
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using Murmli.Backend.Ai.Providers;
+using Murmli.Backend.Data.Billing;
 using Murmli.Backend.Data.ShoppingLists;
 
 namespace Murmli.Backend.Ai.ItemRefinements;
@@ -27,6 +28,7 @@ internal sealed class ItemRefiner(IAiProvider provider, RefinementCatalog catalo
         var outcome = await provider.CompleteAsync(
             new AiRequest
             {
+                ActionKind = CreditActionKind.RefineShoppingListItem,
                 Instructions = Instructions,
                 Input = JsonSerializer.Serialize(new { language = item.Language, text = item.Name }, InputSerializerOptions),
                 OutputSchema = outputSchema,

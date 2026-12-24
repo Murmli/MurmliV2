@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Murmli.Backend.Data.Identity;
-using Murmli.Backend.Data.ShoppingLists;
+using Murmli.Backend.Data.Billing;
 
 namespace Murmli.Backend.Data.Ai;
 
@@ -14,23 +13,20 @@ internal sealed class ItemRefinementConfiguration : IEntityTypeConfiguration<Ite
         builder.HasIndex(refinement => refinement.AccountId).HasDatabaseName("ix_item_refinements_account_id");
 
         builder.Property(refinement => refinement.ItemId).HasColumnName("item_id").ValueGeneratedNever();
+        builder.Property(refinement => refinement.OrderId).HasColumnName("order_id");
         builder.Property(refinement => refinement.AccountId).HasColumnName("account_id");
         builder.Property(refinement => refinement.CheckedChangedAt).HasColumnName("checked_changed_at");
         builder.Property(refinement => refinement.NextAttemptAt).HasColumnName("next_attempt_at");
         builder.Property(refinement => refinement.FailedAttempts).HasColumnName("failed_attempts");
         builder.Property(refinement => refinement.Articles).HasColumnName("articles").HasColumnType("jsonb");
 
+        // Not on the item: the order outlives it until its credits are back.
+        // Not on the account: the insert would wait for a deletion that waits for the balance this order has locked.
         builder
-            .HasOne<ShoppingListItem>()
-            .WithOne()
-            .HasForeignKey<ItemRefinement>(refinement => refinement.ItemId)
-            .OnDelete(DeleteBehavior.Cascade)
-            .HasConstraintName("fk_item_refinements_items_item_id");
-        builder
-            .HasOne<User>()
+            .HasOne<CreditBalance>()
             .WithMany()
             .HasForeignKey(refinement => refinement.AccountId)
             .OnDelete(DeleteBehavior.Cascade)
-            .HasConstraintName("fk_item_refinements_users_account_id");
+            .HasConstraintName("fk_item_refinements_balances_account_id");
     }
 }

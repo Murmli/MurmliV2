@@ -10,7 +10,9 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Murmli.Backend.Ai.ItemRefinements;
+using Murmli.Backend.Billing.Credits;
 using Murmli.Backend.Data;
+using Murmli.Backend.Data.Billing;
 using Murmli.Backend.Sync.Cleanup;
 using Murmli.Backend.Sync.DataTypes;
 using Murmli.Backend.Sync.Writing;
@@ -137,6 +139,27 @@ internal sealed partial class SyncSimulationControlApp : IAsyncDisposable
             }
         );
         application.MapPost(
+            "/credits",
+            async Task<Results<NoContent, BadRequest, NotFound>> (SyncSimulationCreditsRequest request, CancellationToken cancellationToken) =>
+            {
+                if (request is not { Subject: { } subject, Amount: > 0 and var amount } || string.IsNullOrWhiteSpace(subject))
+                {
+                    return TypedResults.BadRequest();
+                }
+
+                await using var scope = apiServices.CreateAsyncScope();
+                if (await FindAccountIdAsync(scope.ServiceProvider, subject, cancellationToken) is not { } accountId)
+                {
+                    return TypedResults.NotFound();
+                }
+
+                await scope
+                    .ServiceProvider.GetRequiredService<CreditLedger>()
+                    .GrantAsync(accountId, Guid.NewGuid().ToString(), CreditBookingKind.Quota, amount, expiresAt: null, cancellationToken);
+                return TypedResults.NoContent();
+            }
+        );
+        application.MapPost(
             "/server-writes",
             async Task<Results<Ok<SyncSimulationServerWriteResponse>, BadRequest, NotFound>> (
                 SyncSimulationServerWriteRequest request,
@@ -156,12 +179,7 @@ internal sealed partial class SyncSimulationControlApp : IAsyncDisposable
                 }
 
                 await using var scope = apiServices.CreateAsyncScope();
-                var accountId = await scope
-                    .ServiceProvider.GetRequiredService<MurmliDbContext>()
-                    .Users.Where(user => user.AuthUserId == subject)
-                    .Select(user => (Guid?)user.Id)
-                    .SingleOrDefaultAsync(cancellationToken);
-                if (accountId is not { } onBehalfOfAccountId)
+                if (await FindAccountIdAsync(scope.ServiceProvider, subject, cancellationToken) is not { } onBehalfOfAccountId)
                 {
                     return TypedResults.NotFound();
                 }
@@ -218,6 +236,13 @@ internal sealed partial class SyncSimulationControlApp : IAsyncDisposable
         await application.StopAsync(TestContext.Current.CancellationToken);
         await application.DisposeAsync();
     }
+
+    private static Task<Guid?> FindAccountIdAsync(IServiceProvider services, string subject, CancellationToken cancellationToken) =>
+        services
+            .GetRequiredService<MurmliDbContext>()
+            .Users.Where(user => user.AuthUserId == subject)
+            .Select(user => (Guid?)user.Id)
+            .SingleOrDefaultAsync(cancellationToken);
 
     [GeneratedRegex(@"\A[a-z0-9_]{1,25}\z")]
     private static partial Regex SnapshotName();

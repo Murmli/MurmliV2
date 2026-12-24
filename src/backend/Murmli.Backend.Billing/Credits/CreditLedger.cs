@@ -91,10 +91,30 @@ public sealed class CreditLedger
         return BookAsync(operation, _ => AddGrant(operation, lotId, kind, amount, expiresAt?.TruncateToMilliseconds()), cancellationToken);
     }
 
-    public Task<CreditDebitResult> DebitAsync(Guid accountId, string operationId, int amount, CancellationToken cancellationToken = default)
+    // For a lookup only: the unit that debits checks the cover again under its lock
+    public IQueryable<Guid> GetCoveredAccountIds()
+    {
+        var now = timeProvider.GetUtcNow();
+        return context
+            .Set<CreditLot>()
+            .Where(lot => lot.ExpiredAt == null && (lot.ExpiresAt == null || lot.ExpiresAt > now))
+            .GroupBy(lot => lot.AccountId)
+            .Where(lots => lots.Sum(lot => (long)lot.Remaining) > 0)
+            .Select(lots => lots.Key);
+    }
+
+    // The start runs in the transaction of the debit, so neither exists without the other
+    public Task<CreditDebitResult> DebitAsync(
+        Guid accountId,
+        Guid orderId,
+        CreditActionKind actionKind,
+        int amount,
+        Func<CancellationToken, Task<bool>> tryStartAsync,
+        CancellationToken cancellationToken = default
+    )
     {
         ThrowIfNotPositive(amount);
-        var operation = CreateOperation(accountId, operationId);
+        var operation = CreateOperation(accountId, orderId.ToString()) with { BookingId = orderId };
         return ExecuteUnitAsync(
             async attemptCancellationToken =>
             {
@@ -110,14 +130,49 @@ public sealed class CreditLedger
                 }
 
                 var lots = await ExpireDueLotsAsync(accountId, operation.BookedAt, attemptCancellationToken);
-                var isCovered = lots.Sum(lot => lot.Remaining) > 0;
-                if (isCovered)
+                var result =
+                    lots.Sum(lot => lot.Remaining) <= 0 ? CreditDebitResult.NotCovered
+                    : await tryStartAsync(attemptCancellationToken) ? CreditDebitResult.Booked
+                    : CreditDebitResult.NotStarted;
+                if (result == CreditDebitResult.Booked)
                 {
-                    AddDebit(operation, lots, amount);
+                    AddDebit(operation, actionKind, lots, amount);
                 }
 
                 await context.SaveChangesAsync(attemptCancellationToken);
-                return isCovered ? CreditDebitResult.Booked : CreditDebitResult.NotCovered;
+                return result;
+            },
+            cancellationToken
+        );
+    }
+
+    public async Task<CreditBookingResult> ReverseAsync(Guid orderId, CancellationToken cancellationToken = default)
+    {
+        // Safe without the lock: a debit never changes and only goes with the account that paid
+        var debit = await context.Set<CreditBooking>().AsNoTracking().SingleOrDefaultAsync(booking => booking.Id == orderId, cancellationToken);
+        if (debit is null)
+        {
+            return CreditBookingResult.AccountGone;
+        }
+
+        var operation = CreateOperation(debit.AccountId, $"reversal:{orderId}");
+        return await ExecuteUnitAsync(
+            async attemptCancellationToken =>
+            {
+                if (!await LockBalanceAsync(operation.AccountId, attemptCancellationToken))
+                {
+                    return CreditBookingResult.AccountGone;
+                }
+
+                if (await IsBookedAsync(operation, attemptCancellationToken))
+                {
+                    return CreditBookingResult.AlreadyBooked;
+                }
+
+                await ExpireDueLotsAsync(operation.AccountId, operation.BookedAt, attemptCancellationToken);
+                await AddReversalAsync(operation, debit, attemptCancellationToken);
+                await context.SaveChangesAsync(attemptCancellationToken);
+                return CreditBookingResult.Booked;
             },
             cancellationToken
         );
@@ -276,9 +331,9 @@ public sealed class CreditLedger
         ChangeRemaining(operation, lot, amount);
     }
 
-    private void AddDebit(CreditOperation operation, List<CreditLot> lots, int amount)
+    private void AddDebit(CreditOperation operation, CreditActionKind actionKind, List<CreditLot> lots, int amount)
     {
-        AddBooking(operation, CreditBookingKind.Debit, -amount);
+        AddBooking(operation, CreditBookingKind.Debit, -amount, actionKind: actionKind);
         var sources = lots.Where(lot => lot.Remaining > 0)
             .OrderBy(lot => lot.ExpiresAt is null)
             .ThenBy(lot => lot.ExpiresAt)
@@ -299,12 +354,43 @@ public sealed class CreditLedger
         }
     }
 
+    private async Task AddReversalAsync(CreditOperation operation, CreditBooking debit, CancellationToken cancellationToken)
+    {
+        AddBooking(operation, CreditBookingKind.Reversal, -debit.Amount, actionKind: debit.ActionKind);
+        var changes = await context
+            .Set<CreditBookingLot>()
+            .Where(change => change.BookingId == debit.Id)
+            .Join(context.Set<CreditLot>(), change => change.LotId, lot => lot.Id, (change, lot) => new { change.Amount, Lot = lot })
+            .AsTracking()
+            .ToListAsync(cancellationToken);
+        foreach (var change in changes)
+        {
+            ChangeRemaining(operation, change.Lot, -change.Amount);
+            if (change.Lot.ExpiredAt is not { } expiredAt)
+            {
+                continue;
+            }
+
+            // An expiry by date has no booking if nothing was left, and none in the database yet if this unit books it
+            var cause = await context
+                .Set<CreditBooking>()
+                .Where(booking => booking.AccountId == operation.AccountId && booking.BookedAt == expiredAt && booking.Cause != null)
+                .Select(booking => booking.Cause)
+                .FirstOrDefaultAsync(cancellationToken);
+            AddExpiry(
+                new CreditOperation(operation.AccountId, $"expiry:{change.Lot.Id}:{debit.Id}", Guid.NewGuid(), operation.BookedAt),
+                cause ?? CreditExpiryCause.Date,
+                [change.Lot]
+            );
+        }
+    }
+
     private void AddExpiry(CreditOperation operation, CreditExpiryCause cause, List<CreditLot> lots)
     {
         AddBooking(operation, CreditBookingKind.Expiry, -lots.Sum(lot => lot.Remaining), cause);
         foreach (var lot in lots)
         {
-            lot.ExpiredAt = operation.BookedAt;
+            lot.ExpiredAt ??= operation.BookedAt;
             if (lot.Remaining != 0)
             {
                 ChangeRemaining(operation, lot, -lot.Remaining);
@@ -312,7 +398,13 @@ public sealed class CreditLedger
         }
     }
 
-    private void AddBooking(CreditOperation operation, CreditBookingKind kind, int amount, CreditExpiryCause? cause = null) =>
+    private void AddBooking(
+        CreditOperation operation,
+        CreditBookingKind kind,
+        int amount,
+        CreditExpiryCause? cause = null,
+        CreditActionKind? actionKind = null
+    ) =>
         context
             .Set<CreditBooking>()
             .Add(
@@ -323,6 +415,7 @@ public sealed class CreditLedger
                     OperationId = operation.Id,
                     Kind = kind,
                     Cause = cause,
+                    ActionKind = actionKind,
                     Amount = amount,
                     BookedAt = operation.BookedAt,
                 }

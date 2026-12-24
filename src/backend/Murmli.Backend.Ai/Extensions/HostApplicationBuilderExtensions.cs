@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Murmli.Backend.Ai.Diagnostics;
 using Murmli.Backend.Ai.ItemRefinements;
 using Murmli.Backend.Ai.Providers;
 using Murmli.Backend.Telemetry.Extensions;
@@ -19,6 +20,7 @@ public static class HostApplicationBuilderExtensions
             .ValidateDataAnnotations()
             .ValidateOnStart();
         builder.Services.AddHttpClient(AnthropicOptions.HttpClientName, client => client.Timeout = Timeout.InfiniteTimeSpan);
+        builder.Services.AddSingleton<AiTelemetry>();
         builder.Services.AddSingleton<IAiProvider, AnthropicProvider>();
         builder.Services.AddSingleton(provider => new ItemRefinementRunner(
             provider.GetRequiredService<IServiceScopeFactory>(),

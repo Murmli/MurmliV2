@@ -882,6 +882,7 @@ public class UserEndpointsTests(PostgresFixture postgres) : IClassFixture<Postgr
             )
         );
         Assert.Equal(otherItemId, Assert.Single(await ItemRefinementSteps.ReadRefinementsAsync(api)).ItemId);
+        Assert.Empty((await CreditQueries.ReadAsync(api, device.AccountId)).Bookings);
         Assert.Equal("note", await TestNoteQueries.ReadTitleAsync(api, otherNoteId));
         Assert.NotEmpty(await TestNoteQueries.ReadProcessedCommandsAsync(api, otherUser.AccountId));
     }
