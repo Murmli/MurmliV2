@@ -4,6 +4,7 @@
   </Folder>
   <Folder Name="/src/">
     <Project Path="Murmli.Backend.Api/Murmli.Backend.Api.csproj" />
+    <Project Path="Murmli.Backend.Billing/Murmli.Backend.Billing.csproj" />
     <Project Path="Murmli.Backend.Data/Murmli.Backend.Data.csproj" />
     <Project Path="Murmli.Backend.ProductImport/Murmli.Backend.ProductImport.csproj" />
     <Project Path="Murmli.Backend.Sync/Murmli.Backend.Sync.csproj" />

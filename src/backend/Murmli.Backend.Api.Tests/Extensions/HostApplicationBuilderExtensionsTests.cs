@@ -24,6 +24,10 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
     private const string InvalidInvitationLinkBaseAddressError =
         "Sharing:InvitationLinkBaseAddress must be an absolute https address with the path / and without query or fragment.";
 
+    private const string BillingDefaultsShapeError = "Billing:Defaults must be a JSON object that names each setting once.";
+
+    private const string StartingCreditsDefaultError = "Billing:Defaults must contain a valid value for StartingCredits.";
+
     private readonly string connectionString = postgres.CreateDatabaseConnectionString();
 
     [Fact]
@@ -221,16 +225,7 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
     [Fact]
     public async Task AddApi_ShoppingListOptionInvalid_FailsStartupValidation()
     {
-        await using var application = CreateApiBuilder(
-                new Dictionary<string, string?>
-                {
-                    ["ShoppingLists:CheckedItemRetention"] = "00:00:59",
-                    ["AuthService:BaseAddress"] = "http://auth.test",
-                    ["AuthService:Key"] = ApiHost.AuthServiceKey,
-                    ["Sharing:InvitationLinkBaseAddress"] = "https://invite.test",
-                }
-            )
-            .Build();
+        await using var application = CreateStartableApiBuilder("ShoppingLists:CheckedItemRetention", "00:00:59").Build();
 
         var exception = await Assert.ThrowsAsync<OptionsValidationException>(() => ValidateOnStartAsync(application));
 
@@ -245,19 +240,49 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
     [InlineData("https://invite.test/#start", InvalidInvitationLinkBaseAddressError)]
     public async Task AddApi_InvitationLinkBaseAddressInvalid_FailsStartupValidation(string? address, string expectedError)
     {
-        await using var application = CreateApiBuilder(
-                new Dictionary<string, string?>
-                {
-                    ["AuthService:BaseAddress"] = "http://auth.test",
-                    ["AuthService:Key"] = ApiHost.AuthServiceKey,
-                    ["Sharing:InvitationLinkBaseAddress"] = address,
-                }
-            )
-            .Build();
+        await using var application = CreateStartableApiBuilder("Sharing:InvitationLinkBaseAddress", address).Build();
 
         var exception = await Assert.ThrowsAsync<OptionsValidationException>(() => ValidateOnStartAsync(application));
 
         Assert.Contains(expectedError, exception.Message);
+    }
+
+    [Theory]
+    [InlineData(null, BillingDefaultsShapeError)]
+    [InlineData("", BillingDefaultsShapeError)]
+    [InlineData("StartingCredits=918273645", BillingDefaultsShapeError)]
+    [InlineData("918273645", BillingDefaultsShapeError)]
+    [InlineData("[918273645]", BillingDefaultsShapeError)]
+    [InlineData("""{"StartingCredits":1,"StartingCredits":918273645}""", BillingDefaultsShapeError)]
+    [InlineData("{}", StartingCreditsDefaultError)]
+    [InlineData("""{"startingCredits":1}""", StartingCreditsDefaultError)]
+    [InlineData("""{"StartingCredits":null}""", StartingCreditsDefaultError)]
+    [InlineData("""{"StartingCredits":{"Value":918273645}}""", StartingCreditsDefaultError)]
+    [InlineData("""{"StartingCredits":"many918273645"}""", StartingCreditsDefaultError)]
+    [InlineData("""{"StartingCredits":true}""", StartingCreditsDefaultError)]
+    [InlineData("""{"StartingCredits":-918273645}""", StartingCreditsDefaultError)]
+    [InlineData("""{"StartingCredits":918273645}""", StartingCreditsDefaultError)]
+    [InlineData("""{"StartingCredits":1,"FutureSetting":[918273645]}""", "Billing:Defaults must contain a valid value for FutureSetting.")]
+    public async Task AddApi_BillingDefaultsInvalid_FailsStartupValidationWithoutNamingTheValue(string? defaults, string expectedError)
+    {
+        await using var application = CreateStartableApiBuilder("Billing:Defaults", defaults).Build();
+
+        var exception = await Assert.ThrowsAsync<OptionsValidationException>(() => ValidateOnStartAsync(application));
+
+        Assert.Contains(expectedError, exception.Failures);
+        Assert.DoesNotContain("918273645", exception.ToString());
+    }
+
+    [Theory]
+    [InlineData("00:00:00.999")]
+    [InlineData("00:10:00.001")]
+    public async Task AddApi_BillingSettingsCacheDurationOutOfRange_FailsStartupValidation(string duration)
+    {
+        await using var application = CreateStartableApiBuilder("Billing:SettingsCacheDuration", duration).Build();
+
+        var exception = await Assert.ThrowsAsync<OptionsValidationException>(() => ValidateOnStartAsync(application));
+
+        Assert.Contains("SettingsCacheDuration", exception.Message);
     }
 
     private static async Task<int> ReadMaxPoolSizeAsync(WebApplication application)
@@ -288,6 +313,18 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
         builder.AddApi();
         return builder;
     }
+
+    private static WebApplicationBuilder CreateStartableApiBuilder(string overriddenKey, string? overriddenValue) =>
+        CreateApiBuilder(
+            new Dictionary<string, string?>
+            {
+                ["AuthService:BaseAddress"] = "http://auth.test",
+                ["AuthService:Key"] = ApiHost.AuthServiceKey,
+                ["Billing:Defaults"] = ApiHost.BillingDefaults,
+                ["Sharing:InvitationLinkBaseAddress"] = "https://invite.test",
+                [overriddenKey] = overriddenValue,
+            }
+        );
 
     private static WebApplicationBuilder CreateSyncTestApiBuilder(IReadOnlyDictionary<string, string?>? configuration = null)
     {

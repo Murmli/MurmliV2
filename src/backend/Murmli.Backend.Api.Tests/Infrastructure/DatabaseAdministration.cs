@@ -107,6 +107,15 @@ internal sealed class DatabaseAdministration(string connectionString)
     public Task ClearDisplayNameAsync(Guid userId) =>
         UpdateSingleRowAsync("UPDATE identity.users SET display_name = NULL WHERE id = @target", ("target", userId));
 
+    public Task AddBillingSettingAsync(string name, string value) =>
+        UpdateSingleRowAsync("INSERT INTO billing.settings (name, value) VALUES (@name, @value)", ("name", name), ("value", value));
+
+    public Task ChangeBillingSettingAsync(string name, string value) =>
+        UpdateSingleRowAsync("UPDATE billing.settings SET value = @value WHERE name = @name", ("name", name), ("value", value));
+
+    public Task RemoveBillingSettingAsync(string name) =>
+        UpdateSingleRowAsync("DELETE FROM billing.settings WHERE name = @name", ("name", name));
+
     public async Task FailLastRequestUpdatesAsync()
     {
         await using var connection = new NpgsqlConnection(connectionStringBuilder.ConnectionString);
@@ -199,8 +208,17 @@ internal sealed class DatabaseAdministration(string connectionString)
     public Task<HeldTransaction> LockDatabaseIdentityTableAsync() =>
         HoldAsync("LOCK TABLE sync.database_identity IN ACCESS EXCLUSIVE MODE", target: null);
 
+    public Task<HeldTransaction> LockBillingSettingsTableAsync() =>
+        HoldAsync("LOCK TABLE billing.settings IN ACCESS EXCLUSIVE MODE", target: null);
+
     public Task<HeldTransaction> BeginUserDeletionAsync(Guid userId) =>
         HoldAsync("DELETE FROM identity.users WHERE id = @target RETURNING id", userId);
+
+    public Task<HeldTransaction> BeginBillingSettingInsertAsync(string name, string value) =>
+        HoldAsync("INSERT INTO billing.settings (name, value) VALUES (@name, @value)", target: null, ("name", name), ("value", value));
+
+    public Task<HeldTransaction> BeginBillingSettingChangeAsync(string name, string value) =>
+        HoldAsync("UPDATE billing.settings SET value = @value WHERE name = @name", target: null, ("name", name), ("value", value));
 
     public Task<HeldTransaction> BeginLastRequestUpdateAsync(Guid userId, DateOnly lastRequestOn) =>
         HoldAsync("UPDATE identity.users SET last_request_on = @lastRequestOn WHERE id = @target RETURNING id", userId, ("lastRequestOn", lastRequestOn));

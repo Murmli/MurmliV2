@@ -6,6 +6,8 @@
 
 Quellen und Meter stehen in `AddTelemetry()`, die von `Npgsql` registrieren die Aspire-Integrationen selbst. Npgsql-Spans enthalten nie Parameterwerte.
 
+Die Ids eigener Logs stehen je Projekt in `Diagnostics/LogEvents.cs`, jedes hat seinen Block: ab 1000 `Murmli.Backend.ProductImport`, ab 2000 `Murmli.Backend.Api`, ab 3000 `Murmli.Backend.Sync`, ab 4000 `Murmli.Backend.Billing`.
+
 ### Konto-Id
 
 `UserTelemetryMiddleware` läuft nach Authentifizierung und Autorisierung ([api.md](api.md#pipeline)), sucht zu `sub` die eigene Id in `identity.users` (schreibt höchstens einmal am Tag den Tag der letzten Anfrage und vergibt einem Konto ohne Anzeigenamen einen, [authentication.md](authentication.md#datenmodell)) und setzt sie, wenn es ein Konto gibt, als `UserId` am Request-Span und als Log-Scope für den Rest der Anfrage, schon vor dem Schreiben des Tags der letzten Anfrage (auch an EF-Core-Command-Logs, an `DatabaseUnavailable` und `AccountResolutionFailed` dieses Schreibens und der Vergabe des Namens sowie an `UnhandledException`). Suche in Application Insights:
@@ -125,13 +127,22 @@ Das Mithören ([sync.md](sync.md#mithören)) erzeugt keine Spans (`SuppressInstr
 
 Den Alarm „Mithören länger als 2 Minuten ohne Verbindung“ richtet ein Mensch für Produktion über `murmli.sync.live.listener.connected` und `LiveListenerConnectionLost` ohne folgendes `LiveListenerReconnected` ein; seine Definition gehört in die Betriebsdoku im BackOffice.
 
+### Abo und Credits
+
+Der Reader der Einstellungen ([billing.md](billing.md#ungültige-einträge)) loggt bei jedem Laden der Tabelle, also je Instanz höchstens etwa einmal je Haltedauer und Einstellung, nie einen Wert:
+
+| Id | Event | Level | Properties | Wann |
+| --- | --- | --- | --- | --- |
+| 4000 | `BillingSettingInvalid` | Error | `SettingName` | der Eintrag einer bekannten Einstellung fehlt, lässt sich nicht lesen oder liegt außerhalb des erlaubten Bereichs, es gilt der Standard |
+| 4001 | `BillingSettingWithoutDefault` | Error | `SettingName` | ein Eintrag gilt nicht, weil die Konfiguration keinen Standard für ihn nennt |
+
 ## Export
 
 OTLP nur mit `OTEL_EXPORTER_OTLP_ENDPOINT` (setzt Aspire im Run-Mode), Azure Monitor nur mit `APPLICATIONINSIGHTS_CONNECTION_STRING` (nur in Azure, über `WithTelemetry(applicationInsights)`). Ohne beides wird aufgezeichnet, aber nicht exportiert.
 
 ## Sensible Daten
 
-`Telemetry:RecordSensitiveData` (Standard aus) schaltet LLM-Inhalte (`OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT`) und SQL-Parameterwerte in den EF-Core-Command-Logs (`EnableSensitiveDataLogging`) ein. An ist er nur lokal und in Azure Dev, wo es nur Testdaten gibt (`appsettings.Development.json` und `appsettings.azure-dev.json` des AppHost). Ausnahme für Dev ([#138](https://github.com/Murmli/MurmliV2/issues/138)): Der Sync-Kern schreibt Datensätze über EF Core, mit dem Schalter tragen die EF-Core-Command-Logs deshalb auch Inhalte abgeglichener Datensätze und Anzeigenamen als SQL-Parameterwerte, in Azure Dev bis in Application Insights. Eigener Code loggt nie Inhalte. Ebenso stehen mit dem Schalter die Meldungen an die betroffenen Konten ([sync.md](sync.md#betroffene-konten)) samt Konto-IDs als Parameter von `pg_notify` in diesen Logs; eigener Code loggt sie nie. Ohne den Schalter (Standard und jede andere Umgebung) loggt EF Core keine Parameterwerte, und Npgsql-Spans tragen nur das SQL mit Platzhaltern. `SyncEndpointsTelemetryTests` prüft beides über alle Vorgänge des Abgleichs samt dem Setzen des Anzeigenamens, dem Erzeugen einer Einladung, ihrer Vorschau, dem Beitritt, dem Verlassen, einem abgelehnten Entfernen und dem Beenden des Teilens: Ohne den Schalter stehen Feldwerte, Anzeigenamen, `sub`, Tokens und Geheimnis und Link der Einladung in keinem Log, keinem Span und keiner Metrik, mit ihm Feldwerte, Anzeigenamen und `sub` nur in Logs der Kategorie `Microsoft.EntityFrameworkCore.Database.Command`, Tokens, Geheimnis und Link weiter nirgends.
+`Telemetry:RecordSensitiveData` (Standard aus) schaltet LLM-Inhalte (`OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT`) und SQL-Parameterwerte in den EF-Core-Command-Logs (`EnableSensitiveDataLogging`) ein. An ist er nur lokal und in Azure Dev, wo es nur Testdaten gibt (`appsettings.Development.json` und `appsettings.azure-dev.json` des AppHost). Ausnahme für Dev ([#138](https://github.com/Murmli/MurmliV2/issues/138)): Der Sync-Kern schreibt Datensätze über EF Core, mit dem Schalter tragen die EF-Core-Command-Logs deshalb auch Inhalte abgeglichener Datensätze und Anzeigenamen als SQL-Parameterwerte, in Azure Dev bis in Application Insights. Eigener Code loggt nie Inhalte. Ebenso stehen mit dem Schalter die Meldungen an die betroffenen Konten ([sync.md](sync.md#betroffene-konten)) samt Konto-IDs als Parameter von `pg_notify` in diesen Logs; eigener Code loggt sie nie. Auch die Standards der Einstellungen zu Abo und Credits stehen mit dem Schalter als Parameter des Anlegens beim Start in diesen Logs ([billing.md](billing.md#anlegen-beim-start)). Ohne den Schalter (Standard und jede andere Umgebung) loggt EF Core keine Parameterwerte, und Npgsql-Spans tragen nur das SQL mit Platzhaltern. `SyncEndpointsTelemetryTests` prüft beides über alle Vorgänge des Abgleichs samt dem Setzen des Anzeigenamens, dem Erzeugen einer Einladung, ihrer Vorschau, dem Beitritt, dem Verlassen, einem abgelehnten Entfernen und dem Beenden des Teilens: Ohne den Schalter stehen Feldwerte, Anzeigenamen, `sub`, Tokens und Geheimnis und Link der Einladung in keinem Log, keinem Span und keiner Metrik, mit ihm Feldwerte, Anzeigenamen und `sub` nur in Logs der Kategorie `Microsoft.EntityFrameworkCore.Database.Command`, Tokens, Geheimnis und Link weiter nirgends.
 
 ## `auth`
 
