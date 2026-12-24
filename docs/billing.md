@@ -4,7 +4,7 @@ Mengen, Preise, Dauern und Regeln zu Abo und Credits führt [Murmli/BackOffice#2
 
 ## Aufbau
 
-`Murmli.Backend.Billing` ist die Bibliothek des Fachbereichs (ohne ASP.NET Core). `AddApi()` registriert sie mit `AddBilling()`, sie nutzt `Murmli.Backend.Data` und kennt den Sync-Kern nicht. Bisher hält sie nur die Einstellungen ([#274](https://github.com/Murmli/MurmliV2/issues/274)), kein Endpunkt liest sie. Dieser Satz entfällt, sobald das Startguthaben aus [#275](https://github.com/Murmli/MurmliV2/issues/275) gebaut ist.
+`Murmli.Backend.Billing` ist die Bibliothek des Fachbereichs (ohne ASP.NET Core). `AddApi()` registriert sie mit `AddBilling()`, sie nutzt `Murmli.Backend.Data` und kennt den Sync-Kern nicht. Sie hält die [Einstellungen](#einstellungen) und führt den [Kontostand](#kontostand).
 
 ## Einstellungen
 
@@ -12,7 +12,7 @@ Die Werte liegen in der Tabelle `billing.settings`, ein Eintrag je Einstellung: 
 
 | Name | Erlaubt | Bedeutung |
 | --- | --- | --- |
-| `StartingCredits` | ganze Zahl von 0 bis 1.000.000 | Startguthaben eines Kontos in Credits |
+| `StartingCredits` | ganze Zahl von 0 bis 1.000.000 | [Startguthaben](#startguthaben) eines neuen Kontos in Credits |
 
 Die Definitionen stehen in `BillingSettings` (`Settings/BillingSettings.cs`): Name, Typ und erlaubter Bereich. Der Name ist in der Tabelle und im Standard derselbe, Groß- und Kleinschreibung zählt. Zahlen stehen ohne Tausendertrennzeichen, unabhängig von der Sprache des Servers.
 
@@ -66,6 +66,68 @@ Nur ein Mensch ändert Werte, Agents nie.
 3. Zeile in der Tabelle unter [Einstellungen](#einstellungen).
 4. Vor dem Merge trägt ein Mensch den Startwert in [Murmli/BackOffice#23](https://github.com/Murmli/BackOffice/issues/23) und in den Standard jeder Umgebung ein, in Dev in das GitHub-Secret `BILLING_DEFAULTS`. Ohne ihn startet die neue Revision nicht, und fehlt das Secret ganz, bricht `deploy-backend.yml` vorher ab. Das gilt auch für `StartingCredits` vor dem ersten Deploy.
 
+## Kontostand
+
+Den Kontostand eines Kontos in Credits führt nur `CreditLedger` (`Credits/CreditLedger.cs`, scoped). Er ist kein abgeglichener Datentyp und kommt nie über den Abgleich auf die Geräte.
+
+| Tabelle | Inhalt |
+| --- | --- |
+| `billing.balances` | eine Zeile je Konto, nur mit seiner Id: der Sperrpunkt des Kontostands |
+| `billing.lots` | Chargen: je Gutschrift Art (`kind`), Menge (`amount`), Rest (`remaining`), Verfallsdatum oder keines (`expires_at`) und, sobald ihr Verfall festgehalten ist, dessen Zeitpunkt (`expired_at`) |
+| `billing.bookings` | Buchungen: Vorgang (`operation_id`), Art (`kind`), beim Verfall der Anlass (`cause`), Änderung des Kontostands mit Vorzeichen (`amount`) und Zeitpunkt (`booked_at`) |
+| `billing.booking_lots` | je Buchung und Charge die Änderung ihres Rests mit Vorzeichen (`amount`) |
+
+- Der Kontostand ist die Summe der Reste aller Chargen, die zum Zeitpunkt des `TimeProvider` nicht verfallen sind. Ein Rest unter 0 zählt mit. Gespeichert ist der Kontostand nirgends.
+- Er ändert sich nur durch Buchungen. Buchungen und ihre Zeilen ändert der Code nie, sie verschwinden nur mit dem Konto. Jede Änderung eines Rests hat genau eine Zeile in `billing.booking_lots`: Die Summe je Charge ergibt ihren Rest, die Summe je Buchung ihren Betrag. Die Tests prüfen das bei jedem Lesen über `CreditQueries`.
+- Arten einer Buchung (`CreditBookingKind`): `startingCredits` (Startguthaben), `quota` (Kontingent), `debit` (Abbuchung) und `expiry` (Verfall). Anlässe eines Verfalls (`CreditExpiryCause`): `date` (Verfallsdatum), `subscription` (Wechsel des Abo-Stands) und `storeRefund` (Erstattung durch den Store). `Refund` meint im Code immer die Erstattung durch den Store, die Rückbuchung eines Auftrags heißt `Reversal` (noch nicht gebaut, der Zusatz entfällt mit [#277](https://github.com/Murmli/MurmliV2/issues/277)).
+- Produktive Aufrufer von `GrantAsync`, `DebitAsync` und `ExpireAsync` fehlen noch, sie kommen mit [#277](https://github.com/Murmli/MurmliV2/issues/277), [#281](https://github.com/Murmli/MurmliV2/issues/281) und [#282](https://github.com/Murmli/MurmliV2/issues/282). Der Punkt entfällt, sobald alle drei gebaut sind.
+
+### Buchen
+
+| Aufruf | Wirkung | Ergebnis |
+| --- | --- | --- |
+| `AddStartingCredits` | hängt das [Startguthaben](#startguthaben) eines neuen Kontos an den Context, ohne zu speichern | – |
+| `GetBalanceAsync` | liefert den Kontostand und hält dabei [fällige Chargen](#verfall) fest | Zahl, 0 für ein Konto ohne Chargen und für ein unbekanntes Konto |
+| `GrantAsync` | Gutschrift: legt eine neue Charge mit der vollen Menge an | `Booked`, `AlreadyBooked`, `AccountGone` |
+| `DebitAsync` | Abbuchung der vollen Menge, nur bei einem Kontostand über 0 | `Booked`, `AlreadyBooked`, `NotCovered` |
+| `ExpireAsync` | Verfall mit Anlass: alle Chargen oder nur die des Startguthabens | `Booked`, `AlreadyBooked`, `AccountGone` |
+
+- Reihenfolge der Chargen: Eine Abbuchung nimmt nur aus Chargen mit einem Rest über 0, zuerst aus der mit dem frühesten Verfallsdatum, zuletzt aus denen ohne, bei Gleichstand aus der älteren, dann nach Id.
+- Rest unter 0: Nimmt eine Abbuchung mehr, als alle Chargen haben, liegt der überzogene Teil an der Charge, aus der sie zuletzt nimmt. Deren Rest bleibt unter 0, bis sie verfällt: Eine Gutschrift verrechnet nie mit ihr, weitere Abbuchungen überspringen sie. Der Kontostand kann deshalb trotz einer Charge mit einem Rest über 0 bei 0 oder darunter liegen, dann ist eine Abbuchung nicht gedeckt.
+- Jeder Vorgang wirkt je Konto genau einmal. Seine ID (`operation_id`, höchstens 200 Zeichen) wählt der Aufrufer und nimmt bei einer Wiederholung dieselbe. Ist sie schon gebucht, liefert die Einheit `AlreadyBooked` ohne jede Wirkung, auch bei anderer Menge. Aufrufer behandeln `AlreadyBooked` wie `Booked`: Es kann auch der eigene Aufruf sein, den die Execution Strategy nach einem unklaren Commit wiederholt hat. `NotCovered` merkt sich den Vorgang nicht, derselbe Vorgang kann später gebucht werden.
+- Ein Konto von vor dem Kontostand hat keine Zeile in `billing.balances`. Sein Kontostand ist 0, `DebitAsync` liefert `NotCovered`, ohne nach Chargen zu suchen, `GrantAsync` und `ExpireAsync` legen die Zeile an. Gibt es das Konto nicht mehr, melden beide `AccountGone`, `DebitAsync` `NotCovered`.
+- Mengen müssen über 0 liegen, sonst wirft der Aufruf eine `ArgumentOutOfRangeException` ohne den Wert.
+
+### Startguthaben
+
+- Legt `UserRegistry.GetOrCreateAsync` ein Konto an, entstehen mit ihm in demselben `SaveChangesAsync`, also in derselben Transaktion, seine Zeile in `billing.balances` und das Startguthaben: eine Charge ohne Verfallsdatum und die Buchung mit dem Vorgang `starting-credits`. Scheitert die Buchung, entsteht auch kein Konto. Von gleichzeitigen ersten Anfragen bucht nur die, deren Konto entsteht ([authentication.md](authentication.md#entscheidungen)).
+- Die Menge ist der Wert von `StartingCredits` in `billing.settings`, gelesen über `BillingSettingsReader` und nur beim Anlegen. Eine spätere Änderung des Werts gilt für neue Konten und ändert gebuchtes Startguthaben nicht. Bei 0 entsteht nur die Zeile in `billing.balances`.
+- Konten von vor [#275](https://github.com/Murmli/MurmliV2/issues/275) haben kein Startguthaben und bekommen es nicht nachträglich. Damit in Dev jedes Konto eines hat, setzt ein Mensch Dev nach dem Deploy zurück, auf dem Weg aus [`src/backend/AGENTS.md`](../src/backend/AGENTS.md#abgleich): die Datenbank `murmli` über Azure löschen und neu anlegen und danach `api` und `auth` neu starten, oder die betroffenen Konten löschen. Dieser Hinweis zu Dev entfällt, sobald das erledigt ist.
+
+### Verfall
+
+- Ab genau `expires_at` zählt eine Charge nicht mehr, gemessen am `TimeProvider` und ohne Zeitplan, also auch, wenn zu dem Zeitpunkt keine Instanz der API läuft.
+- Als Buchung festgehalten wird der Verfall beim nächsten Zugriff: von jeder schreibenden Einheit unter ihrer Sperre, bevor sie rechnet, und von `GetBalanceAsync` in einer eigenen Einheit, wenn eine fällige Charge einen Rest ungleich 0 hat. Je Charge entsteht eine Buchung mit dem Vorgang `expiry:<Id der Charge>`, dem Anlass `date` und `expires_at` als Zeitpunkt. Eine Abbuchung ohne Deckung hält ihn ebenso fest.
+- Eine fällige Charge mit Rest 0 bekommt nur `expired_at`, keine Buchung.
+- Verfällt eine Charge mit einem Rest unter 0, hebt die Buchung den Kontostand.
+- Ein Verfall mit Anlass (`ExpireAsync`) ist eine Buchung mit einer Zeile je Charge mit Rest ungleich 0. Die Buchung entsteht auch mit dem Betrag 0, sonst träfe eine Wiederholung des Vorgangs spätere Chargen.
+
+### Sperre
+
+- Jede schreibende Einheit ist eine eigene Transaktion, sperrt zuerst die Zeile des Kontos in `billing.balances` und liest erst danach. Buchungen desselben Kontos laufen so nacheinander, keine geht verloren ([database.md](database.md#abo-und-credits)).
+- `Billing:LockTimeout` (Standard 5 s, erlaubt 1 ms bis 30 s) begrenzt das Warten. Danach endet der Aufruf nach den Retries mit einer Störung der Datenbank (`IsDatabaseDisturbance()`), ohne dass etwas gebucht ist.
+- Reihenfolge der Sperren: Eine Einheit sperrt genau einen Kontostand und nie zugleich einen Bereich des Abgleichs. Braucht ein Vorgang beides, dann in getrennten Transaktionen.
+- Außer `AddStartingCredits` keine Methode innerhalb einer Transaktion des Aufrufers aufrufen, auch nicht `GetBalanceAsync`. Eine Einheit leert den Change Tracker des Contexts vorher und nachher, ungespeicherte Änderungen des Aufrufers gingen verloren.
+
+### Löschung und Sicherung
+
+- Kontostand, Chargen und Buchungen verschwinden mit dem Konto, auch ein Kontostand unter 0 ([authentication.md](authentication.md#konto-löschen)).
+- Spielt ein Mensch eine Sicherung der Datenbank ein, sind die Buchungen seit der Sicherung verloren. Das ist hingenommen ([#275](https://github.com/Murmli/MurmliV2/issues/275)), das Backend stellt sie nicht wieder her.
+
+### Logs und Metriken
+
+Kontostand, Mengen, Art und Anlass einer Buchung stehen in keinem Log, keinem Span-Attribut und keiner Meldung einer Exception. Buchungen zählt nur eine Metrik nach ihrer Art ([telemetry.md](telemetry.md#abo-und-credits)).
+
 ## Entscheidungen
 
 | Entscheidung | Grund |
@@ -75,3 +137,7 @@ Nur ein Mensch ändert Werte, Agents nie.
 | Lesen über den Context des Aufrufers | Eine zweite Verbindung innerhalb einer Transaktion kann den Pool blockieren, wenn alle Verbindungen auf eine weitere warten. |
 | Haltedauer in Echtzeit (`Stopwatch`), nicht über den `TimeProvider` | Sie ist eine Zeitgrenze des Betriebs, wie die des Abgleichs. |
 | Gleichzeitiges Laden ohne Sperre | Schlimmstenfalls lesen mehrere Anfragen dieselbe kleine Tabelle. Der Zeitstempel stammt von vor der Abfrage, so hält kein Stand länger als die Haltedauer, egal welcher zuletzt gespeichert wird. |
+| Kontostand nicht gespeichert, sondern aus den Chargen berechnet | Eine Charge verfällt ohne Schreibvorgang, ein gespeicherter Kontostand wäre ab ihrem Verfallsdatum falsch. Die Zeile in `billing.balances` dient nur als Sperrpunkt. |
+| Eine Buchung je Vorgang mit Zeilen je Charge | Die ID des Vorgangs bleibt je Konto eindeutig, und trotzdem gehört jede abgebuchte Menge zu genau einer Charge. Verworfen: eine Buchung je Charge (ein Vorgang hätte mehrere Buchungen unter einer ID). |
+| Chargen und Buchungen hängen an `billing.balances`, nicht direkt an `identity.users` | Eine Einheit hält die Sperre ihrer Zeile in `billing.balances`. Hinge ein Insert an `identity.users`, bräuchte er dort `FOR KEY SHARE`, während eine gleichzeitige Kontolöschung diese Zeile hält und per `ON DELETE CASCADE` auf `billing.balances` wartet: ein Deadlock. |
+| Eigene Einheit statt der Helfer des Sync-Kerns | Sie sind `internal`, und die Bibliothek kennt den Kern nicht. Die wenigen Zeilen stehen deshalb in `CreditLedger.ExecuteUnitAsync`. |

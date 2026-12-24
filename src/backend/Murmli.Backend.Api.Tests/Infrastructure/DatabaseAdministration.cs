@@ -116,6 +116,14 @@ internal sealed class DatabaseAdministration(string connectionString)
     public Task RemoveBillingSettingAsync(string name) =>
         UpdateSingleRowAsync("DELETE FROM billing.settings WHERE name = @name", ("name", name));
 
+    // Accounts created before credits existed have no such row
+    public async Task RemoveCreditBalanceAsync(Guid accountId)
+    {
+        await using var connection = new NpgsqlConnection(connectionStringBuilder.ConnectionString);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await ExecuteAsync(connection, "DELETE FROM billing.balances WHERE account_id = @target", ("target", accountId));
+    }
+
     public async Task FailLastRequestUpdatesAsync()
     {
         await using var connection = new NpgsqlConnection(connectionStringBuilder.ConnectionString);
@@ -132,6 +140,26 @@ internal sealed class DatabaseAdministration(string connectionString)
             """
             CREATE TRIGGER fail_last_request_update BEFORE UPDATE OF last_request_on ON identity.users
             FOR EACH ROW EXECUTE FUNCTION identity.fail_last_request_update()
+            """
+        );
+    }
+
+    public async Task FailCreditBookingsWithUniqueViolationAsync()
+    {
+        await using var connection = new NpgsqlConnection(connectionStringBuilder.ConnectionString);
+        await connection.OpenAsync(TestContext.Current.CancellationToken);
+        await ExecuteAsync(
+            connection,
+            """
+            CREATE FUNCTION billing.fail_booking_insert() RETURNS trigger LANGUAGE plpgsql
+            AS $$ BEGIN RAISE EXCEPTION 'The booking failed on purpose' USING ERRCODE = 'unique_violation', SCHEMA = 'billing', TABLE = 'bookings'; END $$
+            """
+        );
+        await ExecuteAsync(
+            connection,
+            """
+            CREATE TRIGGER fail_booking_insert BEFORE INSERT ON billing.bookings
+            FOR EACH ROW EXECUTE FUNCTION billing.fail_booking_insert()
             """
         );
     }
@@ -210,6 +238,14 @@ internal sealed class DatabaseAdministration(string connectionString)
 
     public Task<HeldTransaction> LockBillingSettingsTableAsync() =>
         HoldAsync("LOCK TABLE billing.settings IN ACCESS EXCLUSIVE MODE", target: null);
+
+    public Task<HeldTransaction> LockCreditBalanceAsync(Guid accountId) =>
+        HoldAsync("SELECT account_id FROM billing.balances WHERE account_id = @target FOR UPDATE", accountId);
+
+    public Task<HeldTransaction> LockCreditBookingsTableAsync() => HoldAsync("LOCK TABLE billing.bookings IN SHARE MODE", target: null);
+
+    public Task<HeldTransaction> LockCreditBookingsTableAgainstReadsAsync() =>
+        HoldAsync("LOCK TABLE billing.bookings IN ACCESS EXCLUSIVE MODE", target: null);
 
     public Task<HeldTransaction> BeginUserDeletionAsync(Guid userId) =>
         HoldAsync("DELETE FROM identity.users WHERE id = @target RETURNING id", userId);

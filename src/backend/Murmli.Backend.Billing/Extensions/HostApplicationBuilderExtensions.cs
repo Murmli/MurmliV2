@@ -3,6 +3,8 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Murmli.Backend.Billing.Configuration;
+using Murmli.Backend.Billing.Credits;
+using Murmli.Backend.Billing.Diagnostics;
 using Murmli.Backend.Billing.Settings;
 using Murmli.Backend.Data;
 
@@ -27,5 +29,12 @@ public static class HostApplicationBuilderExtensions
             provider.GetRequiredService<ILogger<BillingSettingsReader>>()
         ));
         builder.Services.AddHostedService<BillingSettingsSeeder>();
+        builder.Services.AddSingleton<BillingTelemetry>();
+        builder.Services.AddScoped(provider => new CreditLedger(
+            provider.GetRequiredService<MurmliDbContext>(),
+            provider.GetRequiredService<BillingTelemetry>(),
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<IOptions<BillingOptions>>()
+        ));
     }
 }

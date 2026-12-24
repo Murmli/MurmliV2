@@ -20,7 +20,7 @@
 
 - [`src/app`](src/app): Flutter-App für iOS und Android ([docs/app.md](docs/app.md), [docs/apple.md](docs/apple.md), [docs/google-play.md](docs/google-play.md))
 - [`src/widgetbook`](src/widgetbook): Widgetbook mit den Komponenten des UI-Baukastens und den Ansichten der Einkaufsliste, veröffentlicht auf [GitHub Pages](https://murmli.github.io/MurmliV2/) ([docs/app.md](docs/app.md#widgetbook))
-- [`src/backend`](src/backend): ASP.NET Core API, Sync-Kern, Einstellungen zu Abo und Credits, EF Core mit PostgreSQL, Produktimport und Aspire-AppHost für lokal und Azure ([docs/api.md](docs/api.md), [docs/sync.md](docs/sync.md), [docs/billing.md](docs/billing.md), [docs/database.md](docs/database.md), [docs/product-import.md](docs/product-import.md), [docs/telemetry.md](docs/telemetry.md), [docs/azure.md](docs/azure.md))
+- [`src/backend`](src/backend): ASP.NET Core API, Sync-Kern, Einstellungen und Kontostand zu Abo und Credits, EF Core mit PostgreSQL, Produktimport und Aspire-AppHost für lokal und Azure ([docs/api.md](docs/api.md), [docs/sync.md](docs/sync.md), [docs/billing.md](docs/billing.md), [docs/database.md](docs/database.md), [docs/product-import.md](docs/product-import.md), [docs/telemetry.md](docs/telemetry.md), [docs/azure.md](docs/azure.md))
 - [`src/auth`](src/auth): Anmeldedienst mit Better Auth auf Node.js, stellt die JWTs für die API aus ([docs/authentication.md](docs/authentication.md))
 - [`src/website`](src/website): statische Astro-Website mit Einladungsseite ([docs/website.md](docs/website.md))
 - [`src/sync-cases`](src/sync-cases): JSON-Fälle und Kataloge des Sync-Vertrags für die Tests von Backend und App ([docs/sync.md](docs/sync.md))

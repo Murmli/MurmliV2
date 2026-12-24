@@ -117,6 +117,130 @@ namespace Murmli.Backend.Data.Migrations
                     b.ToTable("settings", "billing");
                 });
 
+            modelBuilder.Entity("Murmli.Backend.Data.Billing.CreditBalance", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.HasKey("AccountId")
+                        .HasName("pk_balances");
+
+                    b.ToTable("balances", "billing");
+                });
+
+            modelBuilder.Entity("Murmli.Backend.Data.Billing.CreditBooking", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<int>("Amount")
+                        .HasColumnType("integer")
+                        .HasColumnName("amount");
+
+                    b.Property<DateTimeOffset>("BookedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("booked_at");
+
+                    b.Property<string>("Cause")
+                        .HasColumnType("text")
+                        .HasColumnName("cause");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("OperationId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("operation_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_bookings");
+
+                    b.HasIndex("AccountId", "OperationId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_bookings_account_id_operation_id");
+
+                    b.ToTable("bookings", "billing");
+                });
+
+            modelBuilder.Entity("Murmli.Backend.Data.Billing.CreditBookingLot", b =>
+                {
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("booking_id");
+
+                    b.Property<Guid>("LotId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("lot_id");
+
+                    b.Property<int>("Amount")
+                        .HasColumnType("integer")
+                        .HasColumnName("amount");
+
+                    b.HasKey("BookingId", "LotId")
+                        .HasName("pk_booking_lots");
+
+                    b.HasIndex("LotId")
+                        .HasDatabaseName("ix_booking_lots_lot_id");
+
+                    b.ToTable("booking_lots", "billing");
+                });
+
+            modelBuilder.Entity("Murmli.Backend.Data.Billing.CreditLot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<int>("Amount")
+                        .HasColumnType("integer")
+                        .HasColumnName("amount");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("ExpiredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expired_at");
+
+                    b.Property<DateTimeOffset?>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("kind");
+
+                    b.Property<int>("Remaining")
+                        .HasColumnType("integer")
+                        .HasColumnName("remaining");
+
+                    b.HasKey("Id")
+                        .HasName("pk_lots");
+
+                    b.HasIndex("AccountId")
+                        .HasDatabaseName("ix_lots_account_id");
+
+                    b.ToTable("lots", "billing", t =>
+                        {
+                            t.HasCheckConstraint("ck_lots_amount", "amount > 0");
+                        });
+                });
+
             modelBuilder.Entity("Murmli.Backend.Data.Identity.DeletedUser", b =>
                 {
                     b.Property<long>("Id")
@@ -836,6 +960,53 @@ namespace Murmli.Backend.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_settings_scopes_scope_id");
+                });
+
+            modelBuilder.Entity("Murmli.Backend.Data.Billing.CreditBalance", b =>
+                {
+                    b.HasOne("Murmli.Backend.Data.Identity.User", null)
+                        .WithOne()
+                        .HasForeignKey("Murmli.Backend.Data.Billing.CreditBalance", "AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_balances_users_account_id");
+                });
+
+            modelBuilder.Entity("Murmli.Backend.Data.Billing.CreditBooking", b =>
+                {
+                    b.HasOne("Murmli.Backend.Data.Billing.CreditBalance", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_bookings_balances_account_id");
+                });
+
+            modelBuilder.Entity("Murmli.Backend.Data.Billing.CreditBookingLot", b =>
+                {
+                    b.HasOne("Murmli.Backend.Data.Billing.CreditBooking", null)
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_booking_lots_bookings_booking_id");
+
+                    b.HasOne("Murmli.Backend.Data.Billing.CreditLot", null)
+                        .WithMany()
+                        .HasForeignKey("LotId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_booking_lots_lots_lot_id");
+                });
+
+            modelBuilder.Entity("Murmli.Backend.Data.Billing.CreditLot", b =>
+                {
+                    b.HasOne("Murmli.Backend.Data.Billing.CreditBalance", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_lots_balances_account_id");
                 });
 
             modelBuilder.Entity("Murmli.Backend.Data.ShoppingLists.ShoppingCategoryOrder", b =>

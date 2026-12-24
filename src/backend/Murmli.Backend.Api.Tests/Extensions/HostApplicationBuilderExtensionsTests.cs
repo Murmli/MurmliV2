@@ -285,6 +285,18 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
         Assert.Contains("SettingsCacheDuration", exception.Message);
     }
 
+    [Theory]
+    [InlineData("00:00:00")]
+    [InlineData("00:00:30.001")]
+    public async Task AddApi_BillingLockTimeoutOutOfRange_FailsStartupValidation(string timeout)
+    {
+        await using var application = CreateStartableApiBuilder("Billing:LockTimeout", timeout).Build();
+
+        var exception = await Assert.ThrowsAsync<OptionsValidationException>(() => ValidateOnStartAsync(application));
+
+        Assert.Contains("LockTimeout", exception.Message);
+    }
+
     private static async Task<int> ReadMaxPoolSizeAsync(WebApplication application)
     {
         await using var scope = application.Services.CreateAsyncScope();
