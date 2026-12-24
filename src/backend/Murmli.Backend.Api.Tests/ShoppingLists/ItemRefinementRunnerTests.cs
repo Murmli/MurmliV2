@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using Microsoft.Extensions.Time.Testing;
 using Murmli.Backend.Api.Tests.Infrastructure;
+using Murmli.Backend.Data.Billing;
 using Murmli.Backend.Data.Extensions;
 using Murmli.Backend.Data.ShoppingLists;
 using Murmli.Backend.Sync.Protocol;
@@ -97,6 +98,29 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
         Assert.Equal(
             """{"language":"de","text":"Käse & 2 Brötchen"}""",
             Assert.Single(body.RootElement.GetProperty("messages").EnumerateArray()).GetProperty("content").GetString()
+        );
+    }
+
+    [Fact]
+    public async Task RunAsync_Answered_KeepsUsageOfAnsweringModelForOrder()
+    {
+        const string answeringModel = "other-test-model";
+        await using var api = await ApiHost.StartAsync(connectionString);
+        var (device, _, _) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        api.AiProvider.Answer = (_, _) =>
+        {
+            api.TimeProvider.Advance(TimeSpan.FromSeconds(5));
+            return Task.FromResult(AiProviderHttpMessageHandler.CreateText(OneArticle, model: answeringModel));
+        };
+
+        await ItemRefinementSteps.RunAsync(api);
+
+        var bookings = (await CreditQueries.ReadAsync(api, device.AccountId)).Bookings;
+        var debit = Assert.Single(bookings, booking => booking.Kind == CreditBookingKind.Debit);
+        var usage = Assert.Single(await ItemRefinementSteps.ReadUsagesAsync(api));
+        Assert.Equal(
+            (debit.Id, CreditActionKind.RefineShoppingListItem, answeringModel, 3, 2, api.TimeProvider.GetUtcNow()),
+            (usage.OrderId, usage.ActionKind, usage.Model, usage.InputTokens, usage.OutputTokens, usage.AnsweredAt)
         );
     }
 
@@ -417,6 +441,7 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
         Assert.Single(api.AiProvider.Requests);
         Assert.Empty(await ItemRefinementSteps.ReadRefinementsAsync(api));
         Assert.Equal((1, 1), await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId));
+        Assert.Equal(scenario == "inputTooLarge" ? 0 : 1, (await ItemRefinementSteps.ReadUsagesAsync(api)).Count);
 
         HttpResponseMessage CreateAnswer() =>
             scenario switch
@@ -564,6 +589,7 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
         Assert.Equal((RawText, true), (waitingItem.Name, waitingItem.AiPending));
         Assert.Equal(ThreeNames, (await ShoppingListQueries.ReadItemsAsync(api, listId)).Select(item => item.Name));
         Assert.Equal([ApiKeys[0], ApiKeys[0]], api.AiProvider.Requests.Select(request => request.ApiKey));
+        Assert.Single(await ItemRefinementSteps.ReadUsagesAsync(api));
     }
 
     [Fact]
@@ -968,6 +994,7 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
     }
 
     [Theory]
+    [InlineData("ai.usages", "INSERT", "true")]
     [InlineData("ai.item_refinements", "UPDATE", "NEW.articles IS NOT NULL")]
     [InlineData("billing.bookings", "INSERT", "NEW.kind = 'reversal'")]
     [InlineData("shopping.items", "UPDATE", "NOT NEW.ai_pending")]
@@ -1041,6 +1068,26 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
         Assert.Equal((isUsable ? "Hafermilch" : RawText, false), (item.Name, item.AiPending));
         Assert.Single(api.AiProvider.Requests);
         Assert.Equal((1, isUsable ? 0 : 1), await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId));
+    }
+
+    [Fact]
+    public async Task RunAsync_AnswerToUsageInsertLost_WritesResultWithoutSecondCall()
+    {
+        var insert = new InterruptedUsageInsert { LosesNextAnswer = true };
+        await using var api = await ApiHost.StartAsync(
+            connectionString,
+            new Dictionary<string, string?> { ["Database:MaxRetryDelay"] = "00:00:00.010" },
+            interceptor: insert
+        );
+        var (_, _, itemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        api.AiProvider.AnswerWithText(OneArticle);
+
+        await ItemRefinementSteps.RunAsync(api);
+
+        Assert.False(insert.LosesNextAnswer);
+        Assert.Equal("Hafermilch", (await ReadItemAsync(api, itemId)).Name);
+        Assert.Single(api.AiProvider.Requests);
+        Assert.Single(await ItemRefinementSteps.ReadUsagesAsync(api));
     }
 
     [Fact]
@@ -1190,6 +1237,9 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
         Assert.Equal("Hafermilch", Assert.Single(await ShoppingListQueries.ReadItemsAsync(api, listId)).Name);
         Assert.Empty(await ItemRefinementSteps.ReadRefinementsAsync(api));
         Assert.Equal((1, 0), await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId));
+        var usages = await ItemRefinementSteps.ReadUsagesAsync(api);
+        Assert.Equal(lateOutcome == "outage" ? 1 : 2, usages.Count);
+        Assert.Single(usages.Select(usage => usage.OrderId).Distinct());
     }
 
     [Fact]
@@ -1265,6 +1315,22 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
         Assert.Equal(ThreeNames, (await ShoppingListQueries.ReadItemsAsync(api, listId)).Select(item => item.Name));
     }
 
+    [Fact]
+    public async Task RunAsync_CancelledAfterAnswer_KeepsUsage()
+    {
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        await using var api = await ApiHost.StartAsync(
+            connectionString,
+            interceptor: new InterruptedUsageInsert { BeforeInsert = cancellation.CancelAsync }
+        );
+        await ItemRefinementSteps.CreateRawItemAsync(api);
+        api.AiProvider.AnswerWithText(OneArticle);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ItemRefinementSteps.RunAsync(api, cancellation.Token));
+
+        Assert.Single(await ItemRefinementSteps.ReadUsagesAsync(api));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -1313,6 +1379,23 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
         var item = Assert.Single(await ShoppingListQueries.ReadItemsAsync(api, listId));
         Assert.Equal((RawText, false), (item.Name, item.AiPending));
         Assert.Single(api.AiProvider.Requests);
+        Assert.Single(await ItemRefinementSteps.ReadUsagesAsync(api));
+    }
+
+    [Fact]
+    public async Task DeleteMe_AfterRefinement_KeepsUsageWithoutDebit()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString);
+        var (device, _, _) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        api.AiProvider.AnswerWithText(OneArticle);
+        await ItemRefinementSteps.RunAsync(api);
+
+        Assert.Equal(HttpStatusCode.NoContent, await api.DeleteMeAsync(device.AuthUserId));
+
+        Assert.Single(await ItemRefinementSteps.ReadUsagesAsync(api));
+        var credits = await CreditQueries.ReadAsync(api, device.AccountId);
+        Assert.Equal(0, credits.BalanceRowCount);
+        Assert.Empty(credits.Bookings);
     }
 
     [Fact]

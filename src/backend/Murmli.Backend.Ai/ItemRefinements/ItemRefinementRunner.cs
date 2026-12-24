@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Murmli.Backend.Ai.Diagnostics;
+using Murmli.Backend.Ai.Providers;
 using Murmli.Backend.Billing.Credits;
 using Murmli.Backend.Billing.Extensions;
 using Murmli.Backend.Billing.Settings;
@@ -16,6 +17,7 @@ using Murmli.Backend.Data.ShoppingLists;
 using Murmli.Backend.Data.Sync;
 using Murmli.Backend.Sync.DataTypes;
 using Murmli.Backend.Sync.Writing;
+using Npgsql;
 using OpenTelemetry;
 
 namespace Murmli.Backend.Ai.ItemRefinements;
@@ -380,15 +382,42 @@ public sealed partial class ItemRefinementRunner
     )
     {
         IReadOnlyList<RefinedArticle>? articles;
+        TokenUsage? usage;
         try
         {
-            articles = await refiner.RefineAsync(item, cancellationToken);
+            (articles, usage) = await refiner.RefineAsync(item, cancellationToken);
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
             // Counted like a technical failure, otherwise an entry that always throws would call the provider forever
             LogAttemptThrew(item.ScopeId, item.Id, exception.GetType().Name);
             return null;
+        }
+
+        if (usage is not null)
+        {
+            context.Add(
+                new AiUsage
+                {
+                    Id = Guid.NewGuid(),
+                    OrderId = refinement.OrderId,
+                    ActionKind = CreditActionKind.RefineShoppingListItem,
+                    Model = usage.Model,
+                    InputTokens = usage.InputTokens,
+                    OutputTokens = usage.OutputTokens,
+                    AnsweredAt = timeProvider.GetUtcNow(),
+                }
+            );
+            try
+            {
+                // The provider has already charged for the answer, so a shutdown at this moment must not lose it
+                await context.SaveChangesAsync(CancellationToken.None);
+            }
+            catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+            {
+                // Only a replay after an ambiguous commit meets the new id again, so the row is stored
+                context.ChangeTracker.Clear();
+            }
         }
 
         if (articles is null or [])

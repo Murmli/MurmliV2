@@ -50,6 +50,9 @@ internal static class ItemRefinementSteps
     public static Task<List<ItemRefinement>> ReadRefinementsAsync(ApiHost api) =>
         api.QueryDatabaseAsync(context => context.Set<ItemRefinement>().AsNoTracking().ToListAsync(TestContext.Current.CancellationToken));
 
+    public static Task<List<AiUsage>> ReadUsagesAsync(ApiHost api) =>
+        api.QueryDatabaseAsync(context => context.Set<AiUsage>().AsNoTracking().ToListAsync(TestContext.Current.CancellationToken));
+
     public static async Task<(int Debits, int Reversals)> CountOrderBookingsAsync(ApiHost api, Guid accountId)
     {
         var bookings = (await CreditQueries.ReadAsync(api, accountId)).Bookings.Where(booking => booking.ActionKind == CreditActionKind.RefineShoppingListItem);
