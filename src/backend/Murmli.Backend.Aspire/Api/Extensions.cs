@@ -31,6 +31,7 @@ public static class Extensions
             .WithInvitationLinks()
             .WithBillingDefaults()
             .WithAnthropic()
+            .WithRevenueCat()
             .WithDatabasePool()
             .WithLiveSettings()
             .WithExternalHttpEndpoints()
@@ -95,4 +96,17 @@ public static class Extensions
         resource
             .WithEnvironment("Anthropic__ApiKeys", resource.ApplicationBuilder.AddParameter("anthropic-api-keys", secret: true))
             .WithEnvironment("Anthropic__Model", resource.ApplicationBuilder.AddParameter("anthropic-model", secret: true));
+
+    private static IResourceBuilder<ProjectResource> WithRevenueCat(this IResourceBuilder<ProjectResource> resource) =>
+        resource
+            .WithEnvironment("RevenueCat__ApiKey", resource.ApplicationBuilder.AddParameter("revenuecat-api-key", secret: true))
+            .WithEnvironment("RevenueCat__ProjectId", resource.ApplicationBuilder.AddParameter("revenuecat-project-id", secret: true))
+            .WithEnvironment(
+                "RevenueCat__WebhookAuthorization",
+                resource.ApplicationBuilder.AddParameter("revenuecat-webhook-authorization", secret: true)
+            )
+            .WithEnvironment(
+                "RevenueCat__WebhookSigningSecret",
+                resource.ApplicationBuilder.AddParameter("revenuecat-webhook-signing-secret", secret: true)
+            );
 }

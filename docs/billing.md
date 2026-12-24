@@ -4,7 +4,7 @@ Mengen, Preise, Dauern und Regeln zu Abo und Credits führt [Murmli/BackOffice#2
 
 ## Aufbau
 
-`Murmli.Backend.Billing` ist die Bibliothek des Fachbereichs (ohne ASP.NET Core). `AddApi()` registriert sie mit `AddBilling()`, sie nutzt `Murmli.Backend.Data` und kennt den Sync-Kern nicht. Sie hält die [Einstellungen](#einstellungen) und führt den [Kontostand](#kontostand).
+`Murmli.Backend.Billing` ist die Bibliothek des Fachbereichs (ohne ASP.NET Core). `AddApi()` registriert sie mit `AddBilling()`, sie nutzt `Murmli.Backend.Data` und kennt den Sync-Kern nicht. Sie hält die [Einstellungen](#einstellungen), führt den [Kontostand](#kontostand) und übernimmt den [Abo-Stand](#abo-stand) von RevenueCat.
 
 ## Einstellungen
 
@@ -14,12 +14,14 @@ Die Werte liegen in der Tabelle `billing.settings`, ein Eintrag je Einstellung: 
 | --- | --- | --- |
 | `StartingCredits` | ganze Zahl von 0 bis 1.000.000 | [Startguthaben](#startguthaben) eines neuen Kontos in Credits |
 | `RefineShoppingListItemPrice` | ganze Zahl von 1 bis 1.000.000 | Preis für das [Bereinigen](ai.md#aufträge) eines rohen Eintrags in Credits; ein geänderter gilt für Aufträge, die danach starten |
+| `RenewalTolerance` | Dauer von 0 bis 7 Tagen | wie lange ein Abo nach seinem Ende aktiv bleibt, solange RevenueCat kein Ende meldet ([Abo-Stand](#stand)) |
+| `RevenueCatEventRetention` | Dauer von 1 bis 365 Tagen | wie lange ein [Ereignis](#ereignisse) von RevenueCat nach seinem Empfang gespeichert bleibt |
 
-Die Definitionen stehen in `BillingSettings` (`Settings/BillingSettings.cs`): Name, Typ und erlaubter Bereich, die Preise in `ActionPrices` unter ihrer Art der Aktion (`CreditActionKind`). Der Name ist in der Tabelle und im Standard derselbe, Groß- und Kleinschreibung zählt. Zahlen stehen ohne Tausendertrennzeichen, unabhängig von der Sprache des Servers.
+Die Definitionen stehen in `BillingSettings` (`Settings/BillingSettings.cs`): Name, Typ und erlaubter Bereich, die Preise in `ActionPrices` unter ihrer Art der Aktion (`CreditActionKind`). Der Name ist in der Tabelle und im Standard derselbe, Groß- und Kleinschreibung zählt. Zahlen stehen ohne Tausendertrennzeichen, unabhängig von der Sprache des Servers, Dauern als `hh:mm:ss` oder `d.hh:mm:ss`: Eine Zahl allein zählt als Tage.
 
 ### Standards
 
-`Billing:Defaults` enthält die Standards aller Einstellungen als ein JSON-Objekt, etwa `{"StartingCredits": 123, "RefineShoppingListItemPrice": 41}` (erfundene Werte). Ein Wert ist Text, Zahl oder Boolean.
+`Billing:Defaults` enthält die Standards aller Einstellungen als ein JSON-Objekt, etwa `{"StartingCredits": 123, "RefineShoppingListItemPrice": 41, "RenewalTolerance": "00:41:00", "RevenueCatEventRetention": "11.00:00:00"}` (erfundene Werte). Ein Wert ist Text, Zahl oder Boolean.
 
 | Umgebung | Woher |
 | --- | --- |
@@ -66,7 +68,7 @@ Nur ein Mensch ändert Werte, Agents nie.
 1. Definition in `BillingSettings` samt Aufnahme in `All`. Ein Preis steht stattdessen in `ActionPrices`: `All` übernimmt ihn von dort, und `GET /v1/credits` zeigt ihn der App.
 2. Erfundener Standard in `appsettings.Development.json` des AppHost und in `ApiHost.BillingDefaults`.
 3. Zeile in der Tabelle unter [Einstellungen](#einstellungen).
-4. Vor dem Merge trägt ein Mensch den Startwert in [Murmli/BackOffice#23](https://github.com/Murmli/BackOffice/issues/23) und in den Standard jeder Umgebung ein, in Dev in das GitHub-Secret `BILLING_DEFAULTS`. Ohne ihn startet die neue Revision nicht, und fehlt das Secret ganz, bricht `deploy-backend.yml` vorher ab. Das gilt auch für `StartingCredits` und `RefineShoppingListItemPrice` vor dem ersten Deploy.
+4. Vor dem Merge trägt ein Mensch den Startwert in [Murmli/BackOffice#23](https://github.com/Murmli/BackOffice/issues/23) und in den Standard jeder Umgebung ein, in Dev in das GitHub-Secret `BILLING_DEFAULTS`. Ohne ihn startet die neue Revision nicht, und fehlt das Secret ganz, bricht `deploy-backend.yml` vorher ab. Vor dem ersten Deploy einer Umgebung gilt das für alle Einstellungen der Tabelle.
 
 ## Kontostand
 
@@ -74,8 +76,8 @@ Den Kontostand eines Kontos in Credits führt nur `CreditLedger` (`Credits/Credi
 
 | Tabelle | Inhalt |
 | --- | --- |
-| `billing.balances` | eine Zeile je Konto, nur mit seiner Id: der Sperrpunkt des Kontostands |
-| `billing.lots` | Chargen: je Gutschrift Art (`kind`), Menge (`amount`), Rest (`remaining`), Verfallsdatum oder keines (`expires_at`) und, sobald ihr Verfall festgehalten ist, dessen Zeitpunkt (`expired_at`) |
+| `billing.balances` | eine Zeile je Konto: der Sperrpunkt des Kontostands, dazu die Sperre des Kontos nach einer Erstattung (`is_refund_locked`, Regeln in [Murmli/BackOffice#23](https://github.com/Murmli/BackOffice/issues/23); derzeit immer `false`, bis [#282](https://github.com/Murmli/MurmliV2/issues/282) Chargen einem Abo zuordnet) |
+| `billing.lots` | Chargen: je Gutschrift Art (`kind`), Menge (`amount`), Rest (`remaining`), Verfallsdatum oder keines (`expires_at`), die Id des Abos bei RevenueCat, aus dem sie stammt (`subscription_id`, derzeit immer `NULL`, bis [#282](https://github.com/Murmli/MurmliV2/issues/282) sie setzt), und, sobald ihr Verfall festgehalten ist, dessen Zeitpunkt (`expired_at`) |
 | `billing.bookings` | Buchungen: Vorgang (`operation_id`), Art (`kind`), beim Verfall der Anlass (`cause`), bei Abbuchung und Rückbuchung die Art der Aktion (`action_kind`), Änderung des Kontostands mit Vorzeichen (`amount`) und Zeitpunkt (`booked_at`) |
 | `billing.booking_lots` | je Buchung und Charge die Änderung ihres Rests mit Vorzeichen (`amount`) |
 
@@ -83,7 +85,7 @@ Den Kontostand eines Kontos in Credits führt nur `CreditLedger` (`Credits/Credi
 - Er ändert sich nur durch Buchungen. Buchungen und ihre Zeilen ändert der Code nie, sie verschwinden nur mit dem Konto. Jede Änderung eines Rests hat genau eine Zeile in `billing.booking_lots`: Die Summe je Charge ergibt ihren Rest, die Summe je Buchung ihren Betrag. Die Tests prüfen das bei jedem Lesen über `CreditQueries`.
 - Arten einer Buchung (`CreditBookingKind`): `startingCredits` (Startguthaben), `quota` (Kontingent), `debit` (Abbuchung), `reversal` (Rückbuchung) und `expiry` (Verfall). Anlässe eines Verfalls (`CreditExpiryCause`): `date` (Verfallsdatum), `subscription` (Wechsel des Abo-Stands) und `storeRefund` (Erstattung durch den Store). `Refund` meint im Code immer die Erstattung durch den Store, die Rückbuchung eines Auftrags heißt `Reversal`.
 - Arten einer Aktion, die Credits kostet (`CreditActionKind`): `refineShoppingListItem` (Bereinigen eines rohen Eintrags der Einkaufsliste, [ai.md](ai.md#bereinigen)).
-- Produktive Aufrufer von `GrantAsync` und `ExpireAsync` fehlen noch, sie kommen mit [#281](https://github.com/Murmli/MurmliV2/issues/281) und [#282](https://github.com/Murmli/MurmliV2/issues/282). Der Punkt entfällt, sobald beide gebaut sind.
+- Ein produktiver Aufrufer von `GrantAsync` fehlt noch, er kommt mit [#282](https://github.com/Murmli/MurmliV2/issues/282). Der Punkt entfällt, sobald es gebaut ist.
 
 ### Buchen
 
@@ -96,12 +98,14 @@ Den Kontostand eines Kontos in Credits führt nur `CreditLedger` (`Credits/Credi
 | `GrantAsync` | Gutschrift: legt eine neue Charge mit der vollen Menge an | `Booked`, `AlreadyBooked`, `AccountGone` |
 | `DebitAsync` | Abbuchung der vollen Menge für einen [Auftrag](#aufträge), nur bei einem Kontostand über 0 und nur zusammen mit seinem Start | `Booked`, `AlreadyBooked`, `NotCovered`, `NotStarted` |
 | `ReverseAsync` | Rückbuchung der Abbuchung eines Auftrags in ihre Chargen | `Booked`, `AlreadyBooked`, `AccountGone` |
-| `ExpireAsync` | Verfall mit Anlass: alle Chargen oder nur die des Startguthabens | `Booked`, `AlreadyBooked`, `AccountGone` |
+| `ExecuteAsync` | sperrt Konto und Kontostand und übergibt ihn einem Callback: Was der über denselben Context ändert und was er bucht, entsteht zusammen oder gar nicht | `true`, oder `false`, wenn es das Konto nicht gibt oder seine Löschung begonnen hat |
 
 - Reihenfolge der Chargen: Eine Abbuchung nimmt nur aus Chargen mit einem Rest über 0, zuerst aus der mit dem frühesten Verfallsdatum, zuletzt aus denen ohne, bei Gleichstand aus der älteren, dann nach Id.
 - Rest unter 0: Nimmt eine Abbuchung mehr, als alle Chargen haben, liegt der überzogene Teil an der Charge, aus der sie zuletzt nimmt. Deren Rest bleibt unter 0, bis sie verfällt: Eine Gutschrift verrechnet nie mit ihr, weitere Abbuchungen überspringen sie. Der Kontostand kann deshalb trotz einer Charge mit einem Rest über 0 bei 0 oder darunter liegen, dann ist eine Abbuchung nicht gedeckt.
-- Jeder Vorgang wirkt je Konto genau einmal. Seine ID (`operation_id`, höchstens 200 Zeichen) wählt der Aufrufer und nimmt bei einer Wiederholung dieselbe. Ist sie schon gebucht, liefert die Einheit `AlreadyBooked` ohne jede Wirkung, auch bei anderer Menge. Aufrufer behandeln `AlreadyBooked` wie `Booked`: Es kann auch der eigene Aufruf sein, den die Execution Strategy nach einem unklaren Commit wiederholt hat. `NotCovered` und `NotStarted` merken sich den Vorgang nicht, derselbe Vorgang kann später gebucht werden. Vergeben sind `starting-credits`, `expiry:<Id der Charge>`, `reversal:<Id des Auftrags>`, `expiry:<Id der Charge>:<Id des Auftrags>` und die Id jedes Auftrags.
-- Ein Konto von vor dem Kontostand hat keine Zeile in `billing.balances`. Sein Kontostand ist 0, `DebitAsync` liefert `NotCovered`, ohne nach Chargen zu suchen, `GrantAsync` und `ExpireAsync` legen die Zeile an. Gibt es das Konto nicht mehr, melden beide `AccountGone`, `DebitAsync` `NotCovered`. `ReverseAsync` meldet `AccountGone`, wenn es die Abbuchung nicht (mehr) gibt.
+- Jeder Vorgang wirkt je Konto genau einmal. Seine ID (`operation_id`, höchstens 200 Zeichen) wählt der Aufrufer und nimmt bei einer Wiederholung dieselbe. Ist sie schon gebucht, liefert die Einheit `AlreadyBooked` ohne jede Wirkung, auch bei anderer Menge. Aufrufer behandeln `AlreadyBooked` wie `Booked`: Es kann auch der eigene Aufruf sein, den die Execution Strategy nach einem unklaren Commit wiederholt hat. `NotCovered` und `NotStarted` merken sich den Vorgang nicht, derselbe Vorgang kann später gebucht werden. Vergeben sind `starting-credits`, `expiry:<Id der Charge>`, `reversal:<Id des Auftrags>`, `expiry:<Id der Charge>:<Id des Auftrags>`, `starting-credits-expiry`, `store-refund:<Id des Abos>:<Beginn des erstatteten Zeitraums in Unix-Millisekunden>` und die Id jedes Auftrags.
+- Der Callback von `ExecuteAsync` bekommt einen `LockedCreditBalance`, der nur in ihm gilt: das Konto (`AccountId`), den Zeitpunkt aller Buchungen der Einheit (`Now`, genommen unter der Sperre) und drei Methoden. `ExpireStartingCredits` lässt das Startguthaben verfallen, `ExpireRefundedAsync` bucht den Verfall nach einer Erstattung durch den Store und kann dabei das Konto sperren, `LiftRefundLock` hebt diese Sperre auf. Welche Chargen eine Erstattung trifft und wann das Konto gesperrt ist, regelt [Murmli/BackOffice#23](https://github.com/Murmli/BackOffice/issues/23).
+- Der Callback führt nur Anweisungen auf demselben `MurmliDbContext` aus: kein `SaveChanges`, keine Sperre eines Bereichs, nichts außerhalb der Datenbank. Wiederholt die Execution Strategy die Einheit, läuft er erneut.
+- Ein Konto von vor dem Kontostand hat keine Zeile in `billing.balances`. Sein Kontostand ist 0, `DebitAsync` liefert `NotCovered`, ohne nach Chargen zu suchen, `GrantAsync` und `ExecuteAsync` legen die Zeile an. Gibt es das Konto nicht mehr, meldet `GrantAsync` `AccountGone`, `ExecuteAsync` `false` und `DebitAsync` `NotCovered`. `ReverseAsync` meldet `AccountGone`, wenn es die Abbuchung nicht (mehr) gibt.
 - Mengen müssen über 0 liegen, sonst wirft der Aufruf eine `ArgumentOutOfRangeException` ohne den Wert.
 
 ### Aufträge
@@ -128,12 +132,14 @@ Ein Auftrag ist eine einzelne Ausführung einer Aktion, die Credits kostet. Beza
 - Als Buchung festgehalten wird der Verfall beim nächsten Zugriff: von jeder schreibenden Einheit unter ihrer Sperre, bevor sie rechnet, und von `GetOpenLotsAsync`, das auch `GetBookingsAsync` zuerst aufruft, in einer eigenen Einheit, wenn eine fällige Charge einen Rest ungleich 0 hat. Je Charge entsteht eine Buchung mit dem Vorgang `expiry:<Id der Charge>`, dem Anlass `date` und `expires_at` als Zeitpunkt. Eine Abbuchung ohne Deckung hält ihn ebenso fest.
 - Eine fällige Charge mit Rest 0 bekommt nur `expired_at`, keine Buchung.
 - Verfällt eine Charge mit einem Rest unter 0, hebt die Buchung den Kontostand.
-- Ein Verfall mit Anlass (`ExpireAsync`) ist eine Buchung mit einer Zeile je Charge mit Rest ungleich 0. Die Buchung entsteht auch mit dem Betrag 0, sonst träfe eine Wiederholung des Vorgangs spätere Chargen.
+- Ein Verfall mit Anlass (`LockedCreditBalance`) ist eine Buchung mit einer Zeile je Charge mit Rest ungleich 0. Trifft er keine offene Charge, entsteht keine Buchung, haben alle getroffenen den Rest 0, eine mit dem Betrag 0.
+- `LockedCreditBalance` fragt nicht, ob sein Vorgang schon gebucht ist. Verfallenes Startguthaben trifft er nicht noch einmal, und eine Erstattung bucht `SubscriptionRefresher` je Zeitraum nur einmal, weil er sie in derselben Transaktion am Abo festhält ([Stand](#stand)). Ein zweiter Verfall unter demselben Vorgang scheitert am eindeutigen Index.
 
 ### Sperre
 
 - Jede schreibende Einheit ist eine eigene Transaktion, sperrt zuerst die Zeile des Kontos in `billing.balances` und liest erst danach. Buchungen desselben Kontos laufen so nacheinander, keine geht verloren ([database.md](database.md#abo-und-credits)).
 - `Billing:LockTimeout` (Standard 5 s, erlaubt 1 ms bis 30 s) begrenzt das Warten. Danach endet der Aufruf nach den Retries mit einer Störung der Datenbank (`IsDatabaseDisturbance()`), ohne dass etwas gebucht ist.
+- `ExecuteAsync` sperrt davor die Zeile des Kontos in `identity.users` (`FOR SHARE`). Diese Reihenfolge ist fest, die Sperre des Kontos gehört nie in den Callback: Eine Kontolöschung hält das Konto und wartet auf den Kontostand, umgekehrt entstünde ein Deadlock. Bis die Einheit endet, wartet auch die Markierung „wird gelöscht“.
 - Reihenfolge der Sperren: Eine Einheit sperrt genau einen Kontostand und nie zugleich einen Bereich des Abgleichs. Braucht ein Vorgang beides, dann in getrennten Transaktionen.
 - Außer `AddStartingCredits` keine Methode innerhalb einer Transaktion des Aufrufers aufrufen, auch nicht `GetOpenLotsAsync` und `GetBookingsAsync`. Eine Einheit leert den Change Tracker des Contexts vorher und nachher, ungespeicherte Änderungen des Aufrufers gingen verloren.
 
@@ -143,18 +149,94 @@ Ein Auftrag ist eine einzelne Ausführung einer Aktion, die Credits kostet. Beza
 
 - Kontostand und Chargen kommen aus derselben Liste von `GetOpenLotsAsync`, die gezeigten Reste ergeben deshalb immer den gezeigten Kontostand. Chargen mit Rest 0 fehlen in der Antwort: Von ihnen kann nichts mehr verfallen, und aufgebrauchte Chargen ohne Verfallsdatum sammelten sich dort für immer.
 - Die Preise liest der Endpunkt über `BillingSettings.ActionPrices`, wie jede Abbuchung den ihren. So kann keine Aktion Credits kosten, ohne dass die App ihren Preis kennt.
-- Der Verlauf lässt Buchungen mit dem Betrag 0 aus: Sie ändern den Kontostand nicht. Es sind Verfälle ohne Rest, gebucht nur für eine Wiederholung ihres Vorgangs, und Verfälle über Chargen, deren Reste sich aufheben.
+- Der Verlauf lässt Buchungen mit dem Betrag 0 aus: Sie ändern den Kontostand nicht. Es sind Verfälle von Chargen ohne Rest und Verfälle über Chargen, deren Reste sich aufheben.
 - Art, Anlass und Art der Aktion liest der Verlauf als Text, wie sie gespeichert sind, nie mit `Get`: Nach einem Rollback scheiterte sonst eine ganze Seite an einer Buchung, deren Kennung nur die neuere Version kennt. Das schützt nur Buchungen ohne eigene Charge: Eine neue Art einer Gutschrift steht auch an ihrer Charge, und die lesen beide Endpunkte und jede Abbuchung mit `Get`. Eine Version, die diese Art nicht kennt, scheitert deshalb an jedem Konto mit einer solchen offenen Charge.
 - Jeder Zeitpunkt einer Buchung ist auf Millisekunden gekürzt (`TruncateToMilliseconds`). Der Cursor des Verlaufs kennt nur Millisekunden: Mit feineren Zeiten fehlten auf der nächsten Seite Buchungen aus derselben Millisekunde.
 
 ### Löschung und Sicherung
 
-- Kontostand, Chargen und Buchungen verschwinden mit dem Konto, auch ein Kontostand unter 0 ([authentication.md](authentication.md#konto-löschen)).
-- Spielt ein Mensch eine Sicherung der Datenbank ein, sind die Buchungen seit der Sicherung verloren. Das ist hingenommen ([#275](https://github.com/Murmli/MurmliV2/issues/275)), das Backend stellt sie nicht wieder her.
+- Kontostand, Chargen, Buchungen und die Abos des Kontos (`billing.subscriptions`) verschwinden mit dem Konto, auch ein Kontostand unter 0 ([authentication.md](authentication.md#konto-löschen)).
+- Spielt ein Mensch eine Sicherung der Datenbank ein, sind die Buchungen seit der Sicherung verloren. Das ist hingenommen ([#275](https://github.com/Murmli/MurmliV2/issues/275)), das Backend stellt sie nicht wieder her. Einen veralteten Abo-Stand korrigiert der [Abgleich mit RevenueCat](#abgleich-mit-revenuecat), ein Abo, das die Sicherung nicht kennt, erst dessen nächstes Ereignis oder ein gemeldeter Kauf.
 
 ### Logs und Metriken
 
 Kontostand, Mengen, Art, Anlass und Art der Aktion einer Buchung stehen in keinem Log, keinem Span-Attribut und keiner Meldung einer Exception. Abfragen vergleichen sie nie mit einem festen Wert außer 0 (`Cause != null` statt `Kind == CreditBookingKind.Expiry`), sonst stünde er im Text der Anweisung. Buchungen zählt nur eine Metrik nach ihrer Art ([telemetry.md](telemetry.md#abo-und-credits)).
+
+## Abo-Stand
+
+Ob ein Konto ein Abo hat, weiß RevenueCat, das Backend hält davon eine Kopie. Drei Auslöser führen zu demselben Ablauf: ein Kauf oder eine Wiederherstellung, die die App meldet ([api.md](api.md#abo)), ein [Ereignis](#ereignisse) von RevenueCat und der [Abgleich mit RevenueCat](#abgleich-mit-revenuecat).
+
+1. `SubscriptionRefresher.RefreshAsync` fragt RevenueCat nach allen Abos des Kontos, ohne offene Transaktion und ohne Verbindung zur Datenbank. Scheitert das (`RevenueCatUnavailableException`), bleibt der gespeicherte Stand, und der Auslöser versucht es später erneut.
+2. In einer Einheit von [`CreditLedger.ExecuteAsync`](#buchen) speichert er die Antwort und bucht, was aus dem ganzen gespeicherten Stand folgt, nie aus dem Auslöser: zuerst erkannte Erstattungen, danach, was ein laufender bezahlter Zeitraum bewirkt, beides nach den Regeln aus [Murmli/BackOffice#23](https://github.com/Murmli/BackOffice/issues/23). Ein verlorener, später oder doppelter Auslöser endet so im selben Stand.
+
+### Stand
+
+`billing.subscriptions` hat eine Zeile je Abo und Konto, sie bleibt bis zur Löschung des Kontos. Nicht selbsterklärend sind diese Spalten:
+
+| Spalte | Bedeutung |
+| --- | --- |
+| `status` | Text von RevenueCat, auch ein unbekannter; `NULL`: RevenueCat führt das Abo nicht mehr für dieses Konto |
+| `period_starts_at`, `period_ends_at` | Zeitraum, den RevenueCat zuletzt gezeigt hat |
+| `paid_period_starts_at`, `paid_period_ends_at` | letzter Zeitraum mit bestätigter Zahlung |
+| `refunded_period_starts_at` | Beginn des zuletzt erstatteten Zeitraums |
+| `active_until` | Ende des Abos ohne die Toleranz, `infinity` ohne bekanntes Ende, `NULL`: nicht aktiv |
+| `fetched_at` | Beginn der Anfrage, aus der die Zeile stammt |
+
+- Aktiv: `SubscriptionReader.HasActiveSubscriptionAsync` liefert `true`, wenn `active_until` einer Zeile des Kontos in der Zukunft oder weniger als `RenewalTolerance` zurück liegt. Abos aus der Sandbox der Stores zählen wie echte. Einen produktiven Aufrufer bringt erst [#133](https://github.com/Murmli/MurmliV2/issues/133), dann entfällt dieser Satz.
+- Reihenfolge der Antworten: Begann die Anfrage vor der, aus der eine gespeicherte Zeile des Kontos stammt, verwirft das Backend die ganze Antwort. Eine langsame ältere überschreibt so nie eine neuere. Liegt die gespeicherte Zeit dabei nach der eigenen Uhr noch in der Zukunft, stammt sie von einer Instanz mit vorgehender Uhr und sagt nichts über die Reihenfolge: Dann endet der Aufruf mit `RevenueCatUnavailableException`, und der Auslöser versucht es später erneut.
+- Toleranz: Rund um eine Verlängerung zeigt RevenueCat mitunter keinen Zugang, ohne ein Ende zu melden. Dann behält das Abo sein bisheriges Ende, und ab ihm läuft `RenewalTolerance`. Ein gemeldetes Ende (`expired`) gilt sofort, ebenso ein fehlender Zugang mitten im Zeitraum.
+- Bestätigte Zahlung: Bezahlt ist ein Zeitraum erst, wenn RevenueCat ihn als `active` zeigt, mit Zugang, ohne ausstehende Zahlung, mit einem Ende in der Zukunft und einem Beginn nicht vor dem zuletzt bezahlten. Der Zahlungsaufschub eines Stores (`in_grace_period`) hält das Abo dagegen nur aktiv und ändert am bezahlten Zeitraum nichts, auch wenn RevenueCat dabei schon den nächsten zeigt. Liegt das gezeigte Ende im Aufschub in der Vergangenheit, gilt das Abo ohne Ende als aktiv, bis eine Antwort etwas anderes sagt.
+- Erstattung: RevenueCat nennt sie in seiner Antwort nicht. Erkannt ist sie, wenn das Abo `expired` ist und keinen Zugang gibt, obwohl der gespeicherte bezahlte Zeitraum noch mehr als eine Minute läuft; das Ende in der Antwort zählt nicht, RevenueCat kann es verkürzen. Danach ist das Abo inaktiv, bis ein späterer Zeitraum bezahlt ist, was immer die Antworten bis dahin zeigen.
+- Nicht mehr geführt: Fehlt ein gespeichertes Abo in der Antwort, etwa nach einer Übertragung auf ein anderes Konto, ist das keine Erstattung. `status` wird `NULL` und das Abo inaktiv, nur rund um sein Ende gilt noch die Toleranz.
+
+### Anbindung an RevenueCat
+
+`RevenueCatClient` liest über die REST-API v2 und legt bei RevenueCat nie etwas an:
+
+1. `GET projects/{Projekt}/customers/{Konto-ID}/subscriptions`, alle Seiten.
+2. Bei 404 `GET projects/{Projekt}/customers?search={Konto-ID}`, weil die Konto-ID nur ein Alias des Kunden sein kann, danach Schritt 1 für jeden Treffer. Treffer mit der ID eines anderen Kontos gehören diesem und zählen nicht. Antwortet die Suche mit 200 und ohne Treffer, hat das Konto keine Abos.
+
+Alles andere (429, 423, 5xx, Ablehnung, Zeitüberschreitung, Netz, unlesbarer Inhalt, auch 404 bei der Suche) wird zur `RevenueCatUnavailableException`. Nur bei 429, dem Limit des ganzen Projekts, nennt sie eine Wartezeit (`RetryAfter`). Die Art des Fehlers steht in Log und Metrik ([telemetry.md](telemetry.md#abo-und-credits)).
+
+| Konfiguration | Standard | Bedeutung |
+| --- | --- | --- |
+| `RevenueCat:ApiKey`, `RevenueCat:ProjectId` | – | API-Schlüssel und Projekt |
+| `RevenueCat:WebhookAuthorization`, `RevenueCat:WebhookSigningSecret` | – | Wert des Headers `Authorization` und Geheimnis der Signatur, mit denen RevenueCat [Ereignisse](#ereignisse) zustellt; der erste beginnt nie mit `Bearer `, sonst hielte die API ihn für eine Anmeldung |
+| `RevenueCat:BaseAddress` | `https://api.revenuecat.com/v2/` | Adresse der API |
+| `RevenueCat:RequestTimeout` | 10 s | Zeitgrenze je Aufruf, 1 ms bis 1 Minute |
+| `RevenueCat:ReconciliationInterval` | 6 h | Abstand des [Abgleichs](#abgleich-mit-revenuecat) je Konto, 1 Minute bis 7 Tage |
+| `RevenueCat:BackgroundEnabled` | an | Verarbeitung im Hintergrund, aus in `ApiHost` und den Lasttests |
+
+Ohne einen der vier Werte ohne Standard startet die API nicht. Sie kommen aus den Secret-Parametern des AppHost ([azure.md](azure.md#secret-parameter)), lokal aus dessen User-Secrets.
+
+### RevenueCat lokal
+
+| User-Secret des AppHost | Wert |
+| --- | --- |
+| `Parameters:revenuecat-api-key`, `Parameters:revenuecat-project-id` | aus dem RevenueCat-Projekt `local`; erfundene Werte reichen zum Starten, ein gemeldeter Kauf scheitert dann mit 502 |
+| `Parameters:revenuecat-webhook-authorization`, `Parameters:revenuecat-webhook-signing-secret` | erfunden, das Projekt `local` hat keinen Webhook |
+
+Ohne Webhook kommt lokal kein Ereignis an. Ein Abo erscheint dort nur, wenn die App den Kauf meldet, spätere Änderungen findet allein der [Abgleich](#abgleich-mit-revenuecat). Zum Testen lässt sich `RevenueCat:ReconciliationInterval` in `src/backend/Murmli.Backend.Api.Host/appsettings.Development.json` bis auf 1 Minute senken.
+
+### Ereignisse
+
+RevenueCat meldet Änderungen per Webhook an `POST /v1/revenuecat/events` ([api.md](api.md#abo)). Der Endpunkt prüft und speichert nur, verarbeitet wird ein Ereignis von `RevenueCatRunner`, den der Hintergrunddienst `RevenueCatService` der API alle 5 Sekunden startet.
+
+- `billing.revenuecat_events` hält die rohen Bytes, auch unlesbare. Ein unlesbares Ereignis meldet der Log `RevenueCatEventUnreadable`, es bleibt bis zum Ende der Aufbewahrung liegen.
+- Ein Ereignis sagt nur, nach welchen Konten zu fragen ist. Gelesen werden sie aus `app_user_id`, `original_app_user_id`, `aliases`, `transferred_from` und `transferred_to`, und nur Werte in der Form einer Konto-ID. Typ und Gründe des Ereignisses ändern nichts, auch nicht die einer Erstattung. Für unbekannte Konten und solche, deren Löschung begonnen hat, fragt das Backend nicht.
+- Jedes Ereignis wirkt einmal, erkannt an seiner Id (`event_id`). Eine Instanz belegt es für 2 Minuten, endet sie vorher, übernimmt es danach eine andere.
+- Scheitert es für ein Konto, bekommen die übrigen trotzdem ihren Stand, danach kommt das ganze Ereignis erneut an die Reihe: nach so langer Zeit, wie es alt ist (mindestens 30 Sekunden, höchstens 1 Stunde), bei 429 nicht vor der genannten Wartezeit. Eine 429 beendet außerdem den Durchgang für alle Ereignisse.
+- Vom verarbeiteten Ereignis bleibt nur die Zeile ohne Inhalt. `RevenueCatEventRetention` nach dem Empfang verschwindet jede Zeile, auch eine nicht verarbeitete. An einem Konto hängen die Zeilen nicht, sie gehen deshalb nicht mit seiner Löschung ([authentication.md](authentication.md#konto-löschen)).
+
+### Abgleich mit RevenueCat
+
+Ein Ereignis kann ausbleiben. `RevenueCatRunner` fragt deshalb nach den Ereignissen auch regelmäßig nach den gespeicherten Abos.
+
+- Fällig ist ein Konto, wenn die letzte Anfrage `RevenueCat:ReconciliationInterval` her ist, und früher, wenn ein gezeigter Zeitraum zu Ende ist: 1 Minute danach und dann jeweils nach so langer Zeit, wie das Ende bei der letzten Anfrage her war. Der App Store bucht eine Verlängerung bis zu einem Tag vorher ab, RevenueCat zeigt den neuen Zeitraum aber erst, wenn er beginnt, und meldet das nicht.
+- Ein abgelaufenes Abo (`expired`) fragt der Abgleich noch ab, bis eine Anfrage einen Tag nach dem Ende des bezahlten Zeitraums liegt, denn auch nach einer Erstattung kann es sich verlängern. Ein nicht mehr geführtes fragt er ab, solange sein Zeitraum oder die Toleranz läuft.
+- Einmal je Minute läuft ein Durchgang auf genau einer Instanz, mit höchstens 100 Konten, die mit der ältesten Anfrage zuerst. Vor jedem Konto kommen neue Ereignisse an die Reihe. Eine 429 beendet den Durchgang, jeder andere Fehler überspringt nur das Konto.
+- Er läuft nur, während die API läuft. In Dev skaliert sie auf null, dort wartet er, bis eine Anfrage oder ein Ereignis sie startet.
+- Jedes Konto, dessen gespeicherten Stand er ändert, zählt als Abweichung ([telemetry.md](telemetry.md#abo-und-credits)). Nicht jedes Mal fehlte ein Ereignis oder kam zu spät: Auch eine früh abgebuchte Verlängerung im App Store und das Ende der Toleranz stellt regelmäßig erst er fest.
 
 ## Entscheidungen
 
@@ -174,4 +256,19 @@ Kontostand, Mengen, Art, Anlass und Art der Aktion einer Buchung stehen in keine
 | Die Rückbuchung erkennt man am Vorgang, nicht an einer eigenen Spalte | `reversal:…` und `expiry:…:…` nennen den Auftrag, und der eindeutige Index auf dem Vorgang lässt beide nur einmal zu. |
 | Anlass des erneuten Verfalls aus der ersten Buchung zum Zeitpunkt `expired_at` | Verworfen: eine Spalte an der Charge. Falsch wäre der Anlass nur, wenn zwei Verfälle eines Kontos mit verschiedenen Anlässen in dieselbe Millisekunde fallen. |
 | Eigene Einheit statt der Helfer des Sync-Kerns | Sie sind `internal`, und die Bibliothek kennt den Kern nicht. Die wenigen Zeilen stehen deshalb in `CreditLedger.ExecuteUnitAsync`. |
+| Abo-Stand, Sperre nach einer Erstattung und Buchungen in einer Transaktion | Eine gespeicherte, aber nicht gebuchte Erstattung käme nie wieder ans Licht. Verworfen: zwei Schritte mit einem Merker für offene Buchungen (eine Tabelle mehr und ein Nachholen nach Abstürzen). |
+| Gebucht wird nach dem ganzen gespeicherten Stand, nicht nach dem Ereignis oder der Änderung | Auslöser fehlen, kommen verspätet oder doppelt, und nicht jeder Anlass zu buchen bringt einen neuen Zeitraum mit, etwa ein Abo, das auf ein anderes Konto übergeht. Verworfen: nur beim ersten Erscheinen eines bezahlten Zeitraums buchen. |
+| Eine Zeile je Abo und Konto | Nach einer Übertragung schreibt so keine Einheit in Zeilen eines anderen Kontos, und beide Konten melden ihre Änderung. Verworfen: die Id des Abos allein als Schlüssel (die Zeile zöge um, und beide Kontostände müssten gesperrt sein). |
+| Bezahlter Zeitraum in eigenen Spalten | Google Play zeigt ein Abo nach einem unbezahlten Ende noch eine Weile als `active`, und RevenueCat kann das Ende während des Zahlungsaufschubs verschieben. Nur der getrennte Zeitraum unterscheidet eine Erstattung vom Ende des Aufschubs und eine Verlängerung von einem unbezahlten Zeitraum. |
+| Erstattung erst, wenn der bezahlte Zeitraum noch mehr als eine Minute läuft | Eine nachgehende Uhr machte sonst aus einem regulären Ende eine Erstattung, und ein Verfall lässt sich nicht zurücknehmen. |
+| Nach einer Erstattung zählt nur ein später bezahlter Zeitraum | Kann der Store die Verlängerung nicht abbuchen, zeigt er den nächsten Zeitraum im Aufschub mit Zugang. Verworfen: nach dem Beginn des gezeigten Zeitraums urteilen (das Abo wäre ohne Zahlung wieder aktiv). |
+| Ein nicht mehr geführtes Abo ist keine Erstattung, und seine Zeile bleibt | Es kann auf ein anderes Konto übergegangen sein oder wiederkommen. „Rund um sein Ende“ beginnt eine Minute vorher: Mit einer nachgehenden Uhr käme die Antwort sonst vor dem Ende an, und die Toleranz ginge verloren. |
+| Zahlungsaufschub mit vergangenem Ende gilt ohne Ende als aktiv | RevenueCat dokumentiert nicht, ob es das Ende im Aufschub verschiebt. Sonst endete das Abo nach der Toleranz, obwohl der Store weiter Zugang gibt. |
+| Reihenfolge der Antworten nach der Zeit vor der Anfrage | Verworfen: Nummern aus der Datenbank. Sie helfen nur bei Instanzen mit verschiedenen Uhren. Dort fragt der Auslöser stattdessen erneut, wenn die gespeicherte Zeit in der Zukunft liegt. Auf irgendeine spätere Anfrage ist kein Verlass: Nicht jedes Konto fragt der Abgleich noch einmal ab, und eine Erstattung ist nur während des bezahlten Zeitraums erkennbar. Hingenommen ist der seltene Rest, eine Antwort, die länger braucht, als die Uhren auseinanderliegen. |
+| „Kein Kunde“ nur nach einer Suche, die mit 200 antwortet | Mit einer falschen Projekt-ID antwortet RevenueCat überall mit 404, und jeder Abo-Stand würde leer. Am echten RevenueCat geprüft (2026-12-22): Die Suche nach einer unbekannten ID antwortet mit 200 und einer leeren Liste. |
+| Treffer der Suche mit der ID eines anderen Kontos zählen nicht | Teilen sich zwei Konten einen Kunden, übernähme sonst das eine den Stand des anderen. |
+| Unerwartete Exceptions je Ereignis und je Konto abgefangen | Eine Antwort, die bei jedem Versuch scheitert (etwa ein Datum außerhalb des Bereichs), hielte sonst alle übrigen auf. Nach einer Übertragung kann RevenueCat für das alte Konto stundenlang mit 423 antworten, das neue wartet nicht darauf. |
+| Abgleich auf einer Instanz, über eine Tabelle mit einer Zeile | Die Fälligkeit ist zugleich die Lease und begrenzt die Aufrufe: höchstens 100 Konten je Minute, ein eigenes Limit braucht es nicht. Verworfen: ein geplanter Zeitpunkt je Konto. |
+| Wachsende Abstände nach dem Ende eines Zeitraums, ohne eigene Spalte | Der Zeitpunkt der letzten Anfrage und das Ende reichen zum Rechnen. Verworfen: nur im festen Abstand fragen (eine früh abgebuchte Verlängerung käme bis zu `RevenueCat:ReconciliationInterval` zu spät), abgelaufene Abos nie mehr fragen (eine nach einer Erstattung bezahlte Verlängerung ohne Ereignis bliebe für immer ohne Zugang) oder immer. |
+| Aufrufe an RevenueCat ohne Spans und ohne Logs des `HttpClient` | Der Pfad enthält die Konto-ID, sie steht nur in Logs ([telemetry.md](telemetry.md#entscheidungen)). |
 | Der Verlauf bucht einen fälligen Verfall, bevor er liest | Verworfen: ihn nur in der Abfrage zu berechnen. Die Regeln des Verfalls stünden dann an einer zweiten Stelle, und die Zeile bekäme die Id, nach der die Seiten geordnet sind, erst mit der späteren Buchung. |

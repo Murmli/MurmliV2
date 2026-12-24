@@ -9,6 +9,7 @@ using Murmli.Backend.Api.Database;
 using Murmli.Backend.Api.Live;
 using Murmli.Backend.Api.Products;
 using Murmli.Backend.Api.Sharing;
+using Murmli.Backend.Api.Subscriptions;
 using Murmli.Backend.Api.Sync;
 using Murmli.Backend.Api.Users;
 using Murmli.Backend.Sync.Configuration;
@@ -46,6 +47,23 @@ public static class WebApplicationExtensions
             .WithDescription(
                 "Sets or confirms the display name of the account. The rules for names, the daily limit of changes and the problem types are described in docs/api.md."
             )
+            .AddEndpointFilter<DatabaseDisturbanceFilter>();
+        version1
+            .MapPost("/users/me/purchases", SubscriptionEndpoints.ReportPurchaseAsync)
+            .Produces<PurchaseReportResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status502BadGateway)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .WithDescription(
+                "Makes the backend fetch the subscriptions of the account after a purchase or a restore. The limit and the problem types are described in docs/api.md."
+            )
+            .AddEndpointFilter<DatabaseDisturbanceFilter>();
+        version1
+            .MapPost("/revenuecat/events", SubscriptionEndpoints.ReceiveEventAsync)
+            .AllowAnonymous()
+            .ExcludeFromDescription()
+            .WithMetadata(new RequestSizeLimitAttribute(SubscriptionEndpoints.MaximumEventBytes))
             .AddEndpointFilter<DatabaseDisturbanceFilter>();
         version1
             .MapPost("/scopes/{scopeId}/invitations", SharingEndpoints.CreateInvitationAsync)

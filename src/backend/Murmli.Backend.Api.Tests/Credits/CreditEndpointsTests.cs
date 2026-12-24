@@ -4,7 +4,6 @@ using System.Net;
 using System.Text.Json;
 using Murmli.Backend.Api.Credits;
 using Murmli.Backend.Api.Tests.Infrastructure;
-using Murmli.Backend.Data.Billing;
 
 namespace Murmli.Backend.Api.Tests.Credits;
 
@@ -176,8 +175,7 @@ public class CreditEndpointsTests(PostgresFixture postgres) : IClassFixture<Post
         api.TimeProvider.Advance(TimeSpan.FromMinutes(1));
         await CreditSteps.ReverseAsync(api, device.AccountId, "order");
         api.TimeProvider.Advance(TimeSpan.FromMinutes(1));
-        await CreditSteps.ExpireAsync(api, device.AccountId, "refund", CreditExpiryCause.StoreRefund);
-        await CreditSteps.ExpireAsync(api, device.AccountId, "refund-of-nothing", CreditExpiryCause.StoreRefund);
+        await CreditSteps.RefundAsync(api, device.AccountId);
 
         var page = await GetBookingsAsync(device);
 
@@ -222,7 +220,7 @@ public class CreditEndpointsTests(PostgresFixture postgres) : IClassFixture<Post
         api.TimeProvider.Advance(TimeSpan.FromMinutes(1));
         await CreditSteps.GrantAsync(api, device.AccountId, "quota-2", 5);
         var creditsBefore = await GetCreditsAsync(device);
-        await CreditSteps.ExpireAsync(api, device.AccountId, "refund", CreditExpiryCause.StoreRefund);
+        await CreditSteps.RefundAsync(api, device.AccountId);
 
         var page = await GetBookingsAsync(device);
         var credits = await GetCreditsAsync(device);

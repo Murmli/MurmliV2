@@ -12,5 +12,16 @@ public static class BillingSettings
             [CreditActionKind.RefineShoppingListItem] = new("RefineShoppingListItemPrice", 1, 1_000_000),
         };
 
-    internal static IReadOnlyList<BillingSetting> All { get; } = [StartingCredits, .. ActionPrices.Values];
+    public static BillingSetting<TimeSpan> RenewalTolerance { get; } = new("RenewalTolerance", TimeSpan.Zero, TimeSpan.FromDays(7));
+
+    public static BillingSetting<TimeSpan> RevenueCatEventRetention { get; } =
+        new("RevenueCatEventRetention", TimeSpan.FromDays(1), TimeSpan.FromDays(365));
+
+    internal static IReadOnlyList<BillingSetting> All { get; } =
+    [
+        StartingCredits,
+        .. ActionPrices.Values,
+        RenewalTolerance,
+        RevenueCatEventRetention,
+    ];
 }

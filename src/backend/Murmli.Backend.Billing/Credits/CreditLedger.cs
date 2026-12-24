@@ -125,6 +125,33 @@ public sealed class CreditLedger
         return BookAsync(operation, _ => AddGrant(operation, lotId, kind, amount, expiresAt?.TruncateToMilliseconds()), cancellationToken);
     }
 
+    // The callback may run again. It writes through the same context without saving, so its changes and the bookings commit together.
+    // False if the account is gone or its deletion has begun
+    public Task<bool> ExecuteAsync(
+        Guid accountId,
+        Func<LockedCreditBalance, CancellationToken, Task> executeAsync,
+        CancellationToken cancellationToken = default
+    ) =>
+        ExecuteUnitAsync(
+            async attemptCancellationToken =>
+            {
+                if (
+                    !await LockActiveAccountAsync(accountId, attemptCancellationToken)
+                    || await LockOrCreateBalanceAsync(accountId, attemptCancellationToken) is not { } balance
+                )
+                {
+                    return false;
+                }
+
+                var now = timeProvider.GetUtcNow().TruncateToMilliseconds();
+                var lots = await ExpireDueLotsAsync(accountId, now, attemptCancellationToken);
+                await executeAsync(new LockedCreditBalance(this, context, balance, now, lots), attemptCancellationToken);
+                await context.SaveChangesAsync(attemptCancellationToken);
+                return true;
+            },
+            cancellationToken
+        );
+
     // For a lookup only: the unit that debits checks the cover again under its lock
     public IQueryable<Guid> GetCoveredAccountIds()
     {
@@ -153,7 +180,7 @@ public sealed class CreditLedger
             async attemptCancellationToken =>
             {
                 // Without a row nothing is locked, so a later read could see the lot of a concurrent first grant
-                if (!await LockBalanceAsync(accountId, attemptCancellationToken))
+                if (await LockBalanceAsync(accountId, attemptCancellationToken) is null)
                 {
                     return CreditDebitResult.NotCovered;
                 }
@@ -193,7 +220,7 @@ public sealed class CreditLedger
         return await ExecuteUnitAsync(
             async attemptCancellationToken =>
             {
-                if (!await LockBalanceAsync(operation.AccountId, attemptCancellationToken))
+                if (await LockBalanceAsync(operation.AccountId, attemptCancellationToken) is null)
                 {
                     return CreditBookingResult.AccountGone;
                 }
@@ -212,32 +239,11 @@ public sealed class CreditLedger
         );
     }
 
-    public Task<CreditBookingResult> ExpireAsync(
-        Guid accountId,
-        string operationId,
-        CreditExpiryCause cause,
-        CreditLotSelection selection,
-        CancellationToken cancellationToken = default
-    )
-    {
-        var operation = CreateOperation(accountId, operationId);
-        return BookAsync(
-            operation,
-            lots =>
-                AddExpiry(
-                    operation,
-                    cause,
-                    [.. lots.Where(lot => selection == CreditLotSelection.All || lot.Kind == CreditBookingKind.StartingCredits)]
-                ),
-            cancellationToken
-        );
-    }
-
     private Task<CreditBookingResult> BookAsync(CreditOperation operation, Action<List<CreditLot>> addBooking, CancellationToken cancellationToken) =>
         ExecuteUnitAsync(
             async attemptCancellationToken =>
             {
-                if (!await LockOrCreateBalanceAsync(operation.AccountId, attemptCancellationToken))
+                if (await LockOrCreateBalanceAsync(operation.AccountId, attemptCancellationToken) is null)
                 {
                     return CreditBookingResult.AccountGone;
                 }
@@ -289,21 +295,31 @@ public sealed class CreditLedger
         }
     }
 
+    // Before the balance, like an account deletion, whose mark it holds back until the unit has ended
+    private async Task<bool> LockActiveAccountAsync(Guid accountId, CancellationToken cancellationToken) =>
+        (
+            await context
+                .Database.SqlQuery<Guid>(
+                    $"SELECT id AS \"Value\" FROM identity.users WHERE id = {accountId} AND deletion_started_at IS NULL FOR SHARE"
+                )
+                .ToListAsync(cancellationToken)
+        ).Count > 0;
+
     // A LINQ operator after FromSql would wrap the lock in a subquery
-    private async Task<bool> LockBalanceAsync(Guid accountId, CancellationToken cancellationToken) =>
+    private async Task<CreditBalance?> LockBalanceAsync(Guid accountId, CancellationToken cancellationToken) =>
         (
             await context
                 .Set<CreditBalance>()
                 .FromSql($"SELECT * FROM billing.balances WHERE account_id = {accountId} FOR NO KEY UPDATE")
-                .AsNoTracking()
+                .AsTracking()
                 .ToListAsync(cancellationToken)
-        ).Count > 0;
+        ).SingleOrDefault();
 
-    private async Task<bool> LockOrCreateBalanceAsync(Guid accountId, CancellationToken cancellationToken)
+    private async Task<CreditBalance?> LockOrCreateBalanceAsync(Guid accountId, CancellationToken cancellationToken)
     {
-        if (await LockBalanceAsync(accountId, cancellationToken))
+        if (await LockBalanceAsync(accountId, cancellationToken) is { } balance)
         {
-            return true;
+            return balance;
         }
 
         // The lock on the account waits for an open deletion and then finds no account instead of failing on the foreign key
@@ -414,7 +430,7 @@ public sealed class CreditLedger
         }
     }
 
-    private void AddExpiry(CreditOperation operation, CreditExpiryCause cause, List<CreditLot> lots)
+    internal void AddExpiry(CreditOperation operation, CreditExpiryCause cause, List<CreditLot> lots)
     {
         AddBooking(operation, CreditBookingKind.Expiry, -lots.Sum(lot => lot.Remaining), cause);
         foreach (var lot in lots)

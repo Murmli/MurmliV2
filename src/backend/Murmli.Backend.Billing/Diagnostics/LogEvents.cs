@@ -5,4 +5,10 @@ internal static class LogEvents
     public const int BillingSettingInvalid = 4000;
 
     public const int BillingSettingWithoutDefault = 4001;
+
+    public const int RevenueCatRequestFailed = 4002;
+
+    public const int RevenueCatEventUnreadable = 4003;
+
+    public const int RevenueCatProcessingInterrupted = 4004;
 }

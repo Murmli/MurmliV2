@@ -15,6 +15,7 @@ internal sealed class CreditLotConfiguration : IEntityTypeConfiguration<CreditLo
         builder.Property(lot => lot.AccountId).HasColumnName("account_id");
         builder.Property(lot => lot.Kind).HasColumnName("kind").HasConversion(kind => kind.Key, key => CreditBookingKind.Get(key));
         builder.Property(lot => lot.Amount).HasColumnName("amount");
+        builder.Property(lot => lot.SubscriptionId).HasColumnName("subscription_id");
         builder.Property(lot => lot.Remaining).HasColumnName("remaining");
         builder.Property(lot => lot.ExpiresAt).HasColumnName("expires_at");
         builder.Property(lot => lot.ExpiredAt).HasColumnName("expired_at");

@@ -32,7 +32,15 @@ internal sealed class ApiHost : IAsyncDisposable
 {
     public const string AuthServiceKey = "test-service-key";
 
-    public const string BillingDefaults = """{"StartingCredits":4711,"RefineShoppingListItemPrice":7}""";
+    public const string BillingDefaults = """
+        {"StartingCredits":4711,"RefineShoppingListItemPrice":7,"RenewalTolerance":"01:30:00","RevenueCatEventRetention":"2.00:00:00"}
+        """;
+
+    public const string RevenueCatApiKey = "test-revenuecat-key";
+
+    public const string WebhookAuthorization = "test-webhook-authorization";
+
+    public const string WebhookSigningSecret = "test-webhook-secret";
 
     public const string AiProviderApiKeys = "test-api-key-1,test-api-key-2";
 
@@ -43,6 +51,8 @@ internal sealed class ApiHost : IAsyncDisposable
     public const string FailingEndpointMessage = "The endpoint failed on purpose.";
 
     public const string ExplicitlyAuthorizedEndpointPath = "/explicitly-authorized";
+
+    private const string RevenueCatClientName = "RevenueCatClient";
 
     private static readonly TimeSpan MetricTimeout = TimeSpan.FromSeconds(10);
 
@@ -55,7 +65,8 @@ internal sealed class ApiHost : IAsyncDisposable
         HttpClient httpClient,
         FakeTimeProvider timeProvider,
         AuthServiceHttpMessageHandler authService,
-        AiProviderHttpMessageHandler aiProvider
+        AiProviderHttpMessageHandler aiProvider,
+        RevenueCatHttpMessageHandler revenueCat
     )
     {
         this.application = application;
@@ -63,6 +74,7 @@ internal sealed class ApiHost : IAsyncDisposable
         TimeProvider = timeProvider;
         AuthService = authService;
         AiProvider = aiProvider;
+        RevenueCat = revenueCat;
     }
 
     public HttpClient HttpClient { get; }
@@ -73,7 +85,11 @@ internal sealed class ApiHost : IAsyncDisposable
 
     public AiProviderHttpMessageHandler AiProvider { get; }
 
+    public RevenueCatHttpMessageHandler RevenueCat { get; }
+
     public IServiceProvider Services => application.Services;
+
+    public string ConnectionString => application.Configuration.GetConnectionString("murmli")!;
 
     public static async Task<ApiHost> StartAsync(
         string connectionString,
@@ -92,7 +108,9 @@ internal sealed class ApiHost : IAsyncDisposable
         bool disturbedCleanupContributor = false,
         CancellationTokenSource? cleanupCancellation = null,
         AiProviderHttpMessageHandler? aiProvider = null,
-        Action<IServiceCollection>? configureServices = null
+        Action<IServiceCollection>? configureServices = null,
+        RevenueCatHttpMessageHandler? revenueCat = null,
+        bool usesRealRevenueCatHandler = false
     )
     {
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -114,6 +132,13 @@ internal sealed class ApiHost : IAsyncDisposable
                 ["Anthropic:ApiKeys"] = AiProviderApiKeys,
                 ["Anthropic:Model"] = AiProviderModel,
                 ["ItemRefinement:Enabled"] = "false",
+                ["RevenueCat:ApiKey"] = RevenueCatApiKey,
+                ["RevenueCat:ProjectId"] = RevenueCatHttpMessageHandler.ProjectId,
+                ["RevenueCat:WebhookAuthorization"] = WebhookAuthorization,
+                ["RevenueCat:WebhookSigningSecret"] = WebhookSigningSecret,
+                ["RevenueCat:ReconciliationInterval"] = "01:00:00",
+                ["RevenueCat:BackgroundEnabled"] = "false",
+                ["PurchaseReports:PerAccountPerMinute"] = "1000000",
                 ["Sync:Cleanup:Enabled"] = "false",
                 ["Sync:RateLimits:DeviceRequestsPerMinute"] = "1000000",
                 ["Sync:RateLimits:AccountRequestsPerMinute"] = "1000000",
@@ -196,11 +221,22 @@ internal sealed class ApiHost : IAsyncDisposable
         builder.Services.AddSingleton<TimeProvider>(timeProvider);
         var authService = new AuthServiceHttpMessageHandler();
         builder.Services.ConfigureAll<HttpClientFactoryOptions>(options =>
-            options.HttpMessageHandlerBuilderActions.Add(handlerBuilder => handlerBuilder.PrimaryHandler = authService)
+            options.HttpMessageHandlerBuilderActions.Add(handlerBuilder =>
+            {
+                if (handlerBuilder.Name != RevenueCatClientName)
+                {
+                    handlerBuilder.PrimaryHandler = authService;
+                }
+            })
         );
         aiProvider ??= new AiProviderHttpMessageHandler();
         // Must follow ConfigureAll above, the last assignment of the primary handler wins
         builder.Services.AddHttpClient("Anthropic").ConfigurePrimaryHttpMessageHandler(() => aiProvider);
+        revenueCat ??= new RevenueCatHttpMessageHandler();
+        if (!usesRealRevenueCatHandler)
+        {
+            builder.Services.AddHttpClient(RevenueCatClientName).ConfigurePrimaryHttpMessageHandler(() => revenueCat);
+        }
 
         var application = builder.Build();
         await application.MigrateDatabaseAsync(cancellationToken);
@@ -244,7 +280,8 @@ internal sealed class ApiHost : IAsyncDisposable
             new HttpClient(new SocketsHttpHandler { ResponseDrainTimeout = TimeSpan.Zero }) { BaseAddress = new Uri(application.Urls.Single()) },
             timeProvider,
             authService,
-            aiProvider
+            aiProvider,
+            revenueCat
         );
     }
 

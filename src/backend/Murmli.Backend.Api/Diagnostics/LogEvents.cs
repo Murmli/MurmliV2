@@ -25,4 +25,6 @@ internal static class LogEvents
     public const int LiveListenerSelfCheckMissed = 2010;
 
     public const int ItemRefinementInterrupted = 2011;
+
+    public const int RevenueCatRunInterrupted = 2012;
 }

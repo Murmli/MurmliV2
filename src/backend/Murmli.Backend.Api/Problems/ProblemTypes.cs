@@ -37,4 +37,6 @@ internal static class ProblemTypes
     public const string ScopeNotFound = "tag:murmli.de,2026:scope-not-found";
 
     public const string ServiceUnavailable = "tag:murmli.de,2026:service-unavailable";
+
+    public const string StoreUnavailable = "tag:murmli.de,2026:store-unavailable";
 }
