@@ -20,13 +20,13 @@ internal sealed class ItemRefinementConfiguration : IEntityTypeConfiguration<Ite
         builder.Property(refinement => refinement.FailedAttempts).HasColumnName("failed_attempts");
         builder.Property(refinement => refinement.Articles).HasColumnName("articles").HasColumnType("jsonb");
 
-        // Not on the item: the order outlives it until its credits are back.
+        // Not on the item: the order outlives it until its credits are back. It outlives the account too, which need not have paid for it.
         // Not on the account: the insert would wait for a deletion that waits for the balance this order has locked.
         builder
             .HasOne<CreditBalance>()
             .WithMany()
             .HasForeignKey(refinement => refinement.AccountId)
-            .OnDelete(DeleteBehavior.Cascade)
+            .OnDelete(DeleteBehavior.SetNull)
             .HasConstraintName("fk_item_refinements_balances_account_id");
     }
 }

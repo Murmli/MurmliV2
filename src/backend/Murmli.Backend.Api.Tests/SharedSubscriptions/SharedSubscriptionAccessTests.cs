@@ -61,9 +61,10 @@ public class SharedSubscriptionAccessTests(PostgresFixture postgres) : IClassFix
         await using var api = await StartWithAccountStatusAsync(connectionString);
         var payer = await SignInPayerAsync(api);
         var member = await SyncTestDevice.SignInAsync(api);
+        await SubscribeAndUseCreditsAsync(api, member);
         await AddMemberAsync(payer, member);
 
-        await LockAfterRefundAsync(api, member);
+        await EndSubscriptionAsync(api, member);
         await HandleChangesAsync(api);
 
         Assert.Equal(("none", true), await ReadStoredReasonAsync(api, member.AccountId));

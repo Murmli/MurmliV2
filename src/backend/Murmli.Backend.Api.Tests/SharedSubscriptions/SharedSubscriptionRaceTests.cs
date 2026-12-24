@@ -1,6 +1,7 @@
 using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Murmli.Backend.Api.Tests.Infrastructure;
+using Murmli.Backend.Billing.Credits;
 using Murmli.Backend.Data.Billing;
 using static Murmli.Backend.Api.Tests.Infrastructure.SharedSubscriptionSteps;
 
@@ -328,6 +329,131 @@ public class SharedSubscriptionRaceTests(PostgresFixture postgres) : IClassFixtu
         await approval.FailAsync(HttpStatusCode.NotFound, TestProblemTypes.SharedSubscriptionJoinNotOpen);
         Assert.Equal(1, await CountAsync<SharedSubscriptionMember>(api));
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Debit_WhileTheAccountBecomesAMember_IsPaidOnceByWhoeverPaysAtItsStart(bool isApprovalFirst)
+    {
+        await using var api = await StartAsync(connectionString);
+        var payer = await SignInPayerAsync(api);
+        var person = await SignInPayerAsync(api);
+        var join = await person.RequestJoinValidAsync((await payer.InviteToSubscriptionValidAsync()).GetSecret());
+
+        Task approval;
+        Task<CreditDebitResult> debit;
+        // The approval and the debit both need the balance of the person
+        await using (await Administration.LockCreditBalanceAsync(person.AccountId))
+        {
+            if (isApprovalFirst)
+            {
+                approval = payer.ApproveJoinAsync(join.JoinId).SucceedAsync();
+                await Administration.WaitForLockWaitersAsync(1);
+                debit = CreditSteps.DebitAsync(api, person.AccountId, "order", 1);
+            }
+            else
+            {
+                debit = CreditSteps.DebitAsync(api, person.AccountId, "order", 1);
+                await Administration.WaitForLockWaitersAsync(1);
+                approval = payer.ApproveJoinAsync(join.JoinId).SucceedAsync();
+            }
+
+            await Administration.WaitForLockWaitersAsync(2);
+        }
+
+        await approval;
+        Assert.Equal(isApprovalFirst ? CreditDebitResult.NotCovered : CreditDebitResult.Booked, await debit);
+
+        // The caller asks again, and then the payer pays
+        await CreditSteps.DebitAsync(api, person.AccountId, "order", 1);
+        Assert.Equal(isApprovalFirst ? (1, 0) : (0, 1), (await CountDebitsAsync(api, payer), await CountDebitsAsync(api, person)));
+    }
+
+    [Theory]
+    [InlineData("leave")]
+    [InlineData("payerLeaves")]
+    [InlineData("personIsDeleted")]
+    public async Task Debit_BeforeTheMembershipEnds_HoldsTheEndBackUntilThePayerHasPaid(string end)
+    {
+        // Without retries a deadlock between the two would fail one of them
+        await using var api = await StartAsync(connectionString, configuration: new() { ["Database:MaxRetryCount"] = "0" });
+        var payer = await SignInPayerAsync(api);
+        var person = await SyncTestDevice.SignInAsync(api);
+        await AddMemberAsync(payer, person);
+
+        Task<CreditDebitResult> debit;
+        Task ending;
+        await using (await Administration.LockCreditBalanceAsync(payer.AccountId))
+        {
+            debit = CreditSteps.DebitAsync(api, person.AccountId, "order", 1);
+            await Administration.WaitForLockWaitersAsync(1);
+            ending = end switch
+            {
+                "leave" => person.LeaveSubscriptionAsync().SucceedAsync(),
+                "payerLeaves" => payer.LeaveSubscriptionAsync().SucceedAsync(),
+                _ => DeleteAccountAsync(api, person),
+            };
+            await Administration.WaitForLockWaitersAsync(2);
+        }
+
+        await ending;
+        Assert.Equal(CreditDebitResult.Booked, await debit);
+        Assert.Equal((1, 0), (await CountDebitsAsync(api, payer), await CountDebitsAsync(api, person)));
+        Assert.Equal(end == "payerLeaves" ? 0 : 1, await CountAsync<SharedSubscriptionMember>(api));
+    }
+
+    [Fact]
+    public async Task Debit_WhileTheMembershipEnds_IsPaidByTheAccountItself()
+    {
+        await using var api = await StartAsync(connectionString);
+        var payer = await SignInPayerAsync(api);
+        var person = await SignInPayerAsync(api);
+        await AddMemberAsync(payer, person);
+
+        Task ending;
+        Task<CreditDebitResult> debit;
+        // The end marks the balance of the person last
+        await using (await Administration.LockCreditBalanceAsync(person.AccountId))
+        {
+            ending = person.LeaveSubscriptionAsync().SucceedAsync();
+            await Administration.WaitForLockWaitersAsync(1);
+            debit = CreditSteps.DebitAsync(api, person.AccountId, "order", 1);
+            await Administration.WaitForLockWaitersAsync(2);
+        }
+
+        await ending;
+        Assert.Equal(CreditDebitResult.Booked, await debit);
+        Assert.Equal((0, 1), (await CountDebitsAsync(api, payer), await CountDebitsAsync(api, person)));
+    }
+
+    [Fact]
+    public async Task Reversal_WhileTheOrderingAccountIsDeleted_NamesNobody()
+    {
+        await using var api = await StartAsync(connectionString);
+        var payer = await SignInPayerAsync(api);
+        var person = await SyncTestDevice.SignInAsync(api);
+        await AddMemberAsync(payer, person);
+        await CreditSteps.DebitAsync(api, person.AccountId, "order", 1);
+
+        Task<CreditBookingResult> reversal;
+        await using (var deletion = await Administration.BeginUserDeletionAsync(person.AccountId))
+        {
+            reversal = CreditSteps.ReverseAsync(api, person.AccountId, "order");
+            await Administration.WaitForLockWaitersAsync(1);
+            await deletion.CommitAsync();
+        }
+
+        Assert.Equal(CreditBookingResult.Booked, await reversal);
+        var orders = (await CreditQueries.ReadAsync(api, payer.AccountId)).Bookings.Where(booking => booking.ActionKind is not null).ToList();
+        Assert.Equal([-1, 1], orders.Select(booking => booking.Amount).Order());
+        Assert.All(orders, booking => Assert.Null(booking.OrderingAccountId));
+    }
+
+    private static async Task DeleteAccountAsync(ApiHost api, SyncTestDevice device) =>
+        Assert.Equal(HttpStatusCode.NoContent, await api.DeleteMeAsync(device.AuthUserId));
+
+    private static async Task<int> CountDebitsAsync(ApiHost api, SyncTestDevice device) =>
+        (await CreditQueries.ReadAsync(api, device.AccountId)).Bookings.Count(booking => booking.Kind == CreditBookingKind.Debit);
 
     private static Task<List<Guid>> ReadMarkedAccountIdsAsync(ApiHost api) =>
         api.QueryDatabaseAsync(context =>

@@ -854,7 +854,7 @@ public class UserEndpointsTests(PostgresFixture postgres) : IClassFixture<Postgr
         var listId = Guid.NewGuid();
         await otherUser.SyncShoppingAsync(otherUser.CreateList(listId, now, "list"));
         await SharingSteps.AddMemberAsync(api, otherUser, device, listId);
-        var otherItemId = await ItemRefinementSteps.AddRawItemAsync(api, otherUser, listId);
+        await ItemRefinementSteps.AddRawItemAsync(api, otherUser, listId);
         await ItemRefinementSteps.AddRawItemAsync(api, device, listId);
         await ItemRefinementSteps.RunAsync(api);
         Assert.Equal(2, (await ItemRefinementSteps.ReadRefinementsAsync(api)).Count);
@@ -881,7 +881,8 @@ public class UserEndpointsTests(PostgresFixture postgres) : IClassFixture<Postgr
                 )
             )
         );
-        Assert.Equal(otherItemId, Assert.Single(await ItemRefinementSteps.ReadRefinementsAsync(api)).ItemId);
+        // The order itself ends with the next round
+        Assert.Equal([null, otherUser.AccountId], (await ItemRefinementSteps.ReadRefinementsAsync(api)).Select(refinement => refinement.AccountId).Order());
         Assert.Empty((await CreditQueries.ReadAsync(api, device.AccountId)).Bookings);
         Assert.Equal("note", await TestNoteQueries.ReadTitleAsync(api, otherNoteId));
         Assert.NotEmpty(await TestNoteQueries.ReadProcessedCommandsAsync(api, otherUser.AccountId));

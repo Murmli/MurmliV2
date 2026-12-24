@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Murmli.Backend.Api.Sharing;
 using Murmli.Backend.Billing.Access;
+using Murmli.Backend.Billing.Credits;
 using Murmli.Backend.Billing.Settings;
 using Murmli.Backend.Data;
 using Murmli.Backend.Data.Billing;
@@ -12,6 +13,7 @@ namespace Murmli.Backend.Api.SharedSubscriptions;
 internal sealed class SharedSubscriptionReader(
     MurmliDbContext context,
     AccountAccessReader accessReader,
+    CreditLedger creditLedger,
     BillingSettingsReader settingsReader,
     SyncMembership syncMembership,
     TimeProvider timeProvider
@@ -142,23 +144,35 @@ internal sealed class SharedSubscriptionReader(
                 .Where(member => member.SharedSubscriptionId == sharedSubscriptionId && member.AccountId != accountId),
             cancellationToken
         );
+        var usages = await creditLedger.GetUsageOfRunningPeriodAsync(accountId, cancellationToken);
         return new SharedSubscriptionOverviewResponse(
             [.. invitations.Select(invitation => new InvitationResponse(invitation.Id, invitation.ExpiresAt.ToUnixTimeMilliseconds()))],
             joins,
-            members,
+            [
+                .. members.Select(member => new SharedSubscriptionMemberUsageResponse(
+                    member.MemberId,
+                    member.Name,
+                    GetPercent(usages, usage => usage.OrderingAccountId == member.AccountId)
+                )),
+            ],
+            GetPercent(usages, usage => usage.OrderingAccountId == accountId),
+            GetPercent(
+                usages,
+                usage => usage.OrderingAccountId != accountId && members.All(member => member.AccountId != usage.OrderingAccountId)
+            ),
             now.ToUnixTimeMilliseconds()
         );
     }
 
-    public Task<List<SharedSubscriptionMemberResponse>> ReadPersonsAsync(
+    public Task<List<SharedSubscriptionPerson>> ReadPersonsAsync(
         IQueryable<SharedSubscriptionMember> members,
         CancellationToken cancellationToken = default
     ) =>
         members
-            .Join(context.Users, member => member.AccountId, user => user.Id, (member, user) => new { member.Id, Name = user.DisplayName ?? "" })
+            .Join(context.Users, member => member.AccountId, user => user.Id, (member, user) => new { member.Id, member.AccountId, Name = user.DisplayName ?? "" })
             .OrderBy(member => member.Name)
             .ThenBy(member => member.Id)
-            .Select(member => new SharedSubscriptionMemberResponse(member.Id, member.Name))
+            .Select(member => new SharedSubscriptionPerson(member.Id, member.AccountId, member.Name))
             .ToListAsync(cancellationToken);
 
     public Task<string?> ReadPayerNameAsync(Guid sharedSubscriptionId, CancellationToken cancellationToken = default) =>
@@ -167,6 +181,14 @@ internal sealed class SharedSubscriptionReader(
             .Where(shared => shared.Id == sharedSubscriptionId)
             .Join(context.Users, shared => shared.PayerAccountId, user => user.Id, (_, user) => user.DisplayName ?? "")
             .SingleOrDefaultAsync(cancellationToken);
+
+    private static int GetPercent(List<CreditUsage> usages, Func<CreditUsage, bool> isCounted)
+    {
+        var total = usages.Sum(usage => usage.Amount);
+        return total == 0
+            ? 0
+            : (int)Math.Round(100m * usages.Where(isCounted).Sum(usage => usage.Amount) / total, MidpointRounding.AwayFromZero);
+    }
 
     private async Task<bool> IsPayerAsync(Guid accountId, SharedSubscription? shared, CancellationToken cancellationToken) =>
         (shared is null || shared.PayerAccountId == accountId) && await accessReader.HasShareableSubscriptionAsync(accountId, cancellationToken);

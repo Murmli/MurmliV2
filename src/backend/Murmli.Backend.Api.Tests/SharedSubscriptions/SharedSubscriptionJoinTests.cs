@@ -81,6 +81,11 @@ public class SharedSubscriptionJoinTests(PostgresFixture postgres) : IClassFixtu
         await using var api = await StartAsync(connectionString);
         var (payer, person, secret) = await InviteAsync(api);
         var join = await person.RequestJoinValidAsync(secret);
+        if (isRefundLocked)
+        {
+            await SubscribeAndUseCreditsAsync(api, person);
+        }
+
         if (isPayer)
         {
             await SubscribeAsync(api, person);
@@ -94,7 +99,7 @@ public class SharedSubscriptionJoinTests(PostgresFixture postgres) : IClassFixtu
 
         if (isRefundLocked)
         {
-            await LockAfterRefundAsync(api, person);
+            await EndSubscriptionAsync(api, person);
         }
 
         if (isFull)
@@ -474,6 +479,8 @@ public class SharedSubscriptionJoinTests(PostgresFixture postgres) : IClassFixtu
         var overview = await payer.ReadSharedSubscriptionOverviewAsync();
         Assert.Equal((operation == "request" ? 1 : 0, operation == "approve" ? 1 : 0), (overview.Joins.Count, overview.Members.Count));
         Assert.Equal(1, await CountAsync<SharedSubscriptionJoin>(api));
+        var ownBookings = (await CreditQueries.ReadAsync(api, person.AccountId)).Bookings;
+        Assert.Equal(operation == "approve" ? 1 : 0, ownBookings.Count(booking => booking.Kind == CreditBookingKind.Expiry));
     }
 
     [Fact]

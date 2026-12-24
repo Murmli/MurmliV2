@@ -14,6 +14,9 @@ public class CreditBooking
 
     public CreditActionKind? ActionKind { get; set; }
 
+    // Null on a debit or reversal once the account that ordered is deleted
+    public Guid? OrderingAccountId { get; set; }
+
     public required int Amount { get; set; }
 
     public required DateTimeOffset BookedAt { get; set; }

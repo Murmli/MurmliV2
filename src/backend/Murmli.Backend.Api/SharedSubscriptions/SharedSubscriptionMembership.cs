@@ -130,13 +130,14 @@ internal sealed partial class SharedSubscriptionMembership(
             cancellationToken
         );
 
-    public Task<string?> ApproveJoinAsync(
+    public async Task<string?> ApproveJoinAsync(
         Guid payerAccountId,
         Guid operationId,
         Guid joinId,
         CancellationToken cancellationToken = default
-    ) =>
-        RunAsync(
+    )
+    {
+        var rejection = await RunAsync(
             new SyncOperation(payerAccountId, operationId, ApproveJoinKind, joinId, joinId, timeProvider.GetUtcNow()),
             invitationId: null,
             joinId,
@@ -181,11 +182,15 @@ internal sealed partial class SharedSubscriptionMembership(
                         AccountId = joiningAccountId.Value,
                     }
                 );
+                await creditLedger.ExpireStartingCreditsInCurrentTransactionAsync(joiningAccountId.Value, attemptCancellationToken);
                 await creditLedger.MarkAccessChangedAsync([joiningAccountId.Value], attemptCancellationToken);
                 return null;
             },
             cancellationToken
         );
+        creditLedger.RecordCommittedBookings();
+        return rejection;
+    }
 
     public Task<string?> DeclineJoinAsync(
         Guid payerAccountId,

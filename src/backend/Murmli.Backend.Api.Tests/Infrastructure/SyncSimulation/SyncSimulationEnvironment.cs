@@ -27,10 +27,13 @@ internal sealed class SyncSimulationEnvironment : IAsyncDisposable
             ["Database:MaxRetryCount"] = "10",
             ["Database:MaxRetryDelay"] = "00:00:00.200",
             ["Logging:Console:LogLevel:Default"] = "Warning",
-            // Enough for one refinement, so the next entry stays raw until a grant
-            ["Billing:Defaults"] = BillingDefaultsJson.With("""{"StartingCredits":10,"RefineShoppingListItemPrice":10}"""),
+            // Enough for one refinement, with a subscription for two, so the next entry stays raw until a grant
+            ["Billing:Defaults"] = BillingDefaultsJson.With(
+                """{"StartingCredits":10,"RefineShoppingListItemPrice":10,"SubscriptionQuota.prodtest":20}"""
+            ),
         };
         var aiProvider = new AiProviderHttpMessageHandler();
+        var revenueCat = new RevenueCatHttpMessageHandler();
         var accountAccess = new AccountAccessControl();
         var apis = new List<ApiHost>();
         try
@@ -43,6 +46,7 @@ internal sealed class SyncSimulationEnvironment : IAsyncDisposable
                     testDataTypes: true,
                     timeProvider: timeProvider,
                     aiProvider: aiProvider,
+                    revenueCat: revenueCat,
                     accountAccess: accountAccess
                 )
             );
@@ -53,6 +57,7 @@ internal sealed class SyncSimulationEnvironment : IAsyncDisposable
                     testDataTypes: true,
                     timeProvider: timeProvider,
                     aiProvider: aiProvider,
+                    revenueCat: revenueCat,
                     accountAccess: accountAccess
                 )
             );
@@ -63,6 +68,7 @@ internal sealed class SyncSimulationEnvironment : IAsyncDisposable
                 new DatabaseAdministration(connectionString),
                 aiProvider,
                 accountAccess,
+                revenueCat,
                 apis[0].Services
             );
             return new SyncSimulationEnvironment(apis, apiUrls, control);

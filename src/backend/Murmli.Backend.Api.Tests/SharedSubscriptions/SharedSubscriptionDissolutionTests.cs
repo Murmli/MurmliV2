@@ -214,7 +214,7 @@ public class SharedSubscriptionDissolutionTests(PostgresFixture postgres) : ICla
         await CreditSteps.GrantAsync(api, payer.AccountId, "grant", 1);
         await HandleChangesAsync(api);
         Assert.Equal("member", (await member.ReadSharedSubscriptionAsync()).Role);
-        Assert.Equal(("none", false), await ReadStoredReasonAsync(api, member.AccountId));
+        Assert.Equal(("credits", false), await ReadStoredReasonAsync(api, member.AccountId));
 
         api.RevenueCat.SetSubscriptions(payer.AccountId, RevenueCatSteps.CreateSubscription($"sub-{payer.AccountId}", 30, 60));
         await RevenueCatSteps.RunAsync(api);

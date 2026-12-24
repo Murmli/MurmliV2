@@ -269,8 +269,15 @@ namespace Murmli.Backend.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("operation_id");
 
+                    b.Property<Guid?>("OrderingAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ordering_account_id");
+
                     b.HasKey("Id")
                         .HasName("pk_bookings");
+
+                    b.HasIndex("OrderingAccountId")
+                        .HasDatabaseName("ix_bookings_ordering_account_id");
 
                     b.HasIndex("AccountId", "OperationId")
                         .IsUnique()
@@ -1414,7 +1421,7 @@ namespace Murmli.Backend.Data.Migrations
                     b.HasOne("Murmli.Backend.Data.Billing.CreditBalance", null)
                         .WithMany()
                         .HasForeignKey("AccountId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_item_refinements_balances_account_id");
                 });
 
@@ -1436,6 +1443,12 @@ namespace Murmli.Backend.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_bookings_balances_account_id");
+
+                    b.HasOne("Murmli.Backend.Data.Billing.CreditBalance", null)
+                        .WithMany()
+                        .HasForeignKey("OrderingAccountId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_bookings_balances_ordering_account_id");
                 });
 
             modelBuilder.Entity("Murmli.Backend.Data.Billing.CreditBookingLot", b =>
