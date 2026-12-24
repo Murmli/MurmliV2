@@ -10,6 +10,7 @@ using Murmli.Backend.Sync.Configuration;
 using Murmli.Backend.Sync.DataTypes;
 using Murmli.Backend.Sync.Diagnostics;
 using Murmli.Backend.Sync.Membership;
+using Murmli.Backend.Sync.Operations;
 using Murmli.Backend.Sync.Processing;
 using Murmli.Backend.Sync.Protocol;
 using Murmli.Backend.Sync.Writing;
@@ -32,6 +33,7 @@ public static class HostApplicationBuilderExtensions
         builder.Services.AddSingleton<SyncCommandParser>();
         builder.Services.AddSingleton<SyncTelemetry>();
         builder.Services.AddScoped<SyncCommandUnit>();
+        builder.Services.AddScoped<SyncOperationRunner>();
         builder.Services.AddScoped(provider => new SyncAccountLifecycle(
             provider.GetRequiredService<MurmliDbContext>(),
             provider.GetRequiredService<SyncDataTypeRegistry>(),
@@ -77,6 +79,7 @@ public static class HostApplicationBuilderExtensions
             provider.GetRequiredService<SyncDataTypeRegistry>(),
             provider.GetRequiredService<SyncAccountLifecycle>(),
             provider.GetRequiredService<ISyncAccountAccessSource>(),
+            provider.GetRequiredService<SyncOperationRunner>(),
             provider.GetRequiredService<TimeProvider>(),
             provider.GetRequiredService<IOptions<SyncOptions>>(),
             provider.GetRequiredService<ILogger<SyncMembership>>()
