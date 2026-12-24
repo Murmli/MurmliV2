@@ -177,8 +177,8 @@ public class AccountStatusTests(PostgresFixture postgres) : IClassFixture<Postgr
     [Fact]
     public async Task Change_StatusOfOneAccountFails_RewritesTheOthersAndCatchesUp()
     {
-        var logRecords = new List<LogRecord>();
-        await using var api = await StartAsync(depletionTolerance: "00:00:00", background: true, logRecords: logRecords);
+        var interruption = new LogRecordSignal("AccountStatusInterrupted");
+        await using var api = await StartAsync(depletionTolerance: "00:00:00", background: true, logRecords: interruption);
         var failing = await SyncTestDevice.SignInAsync(api);
         var other = await SyncTestDevice.SignInAsync(api);
         var administration = new DatabaseAdministration(connectionString);
@@ -186,14 +186,14 @@ public class AccountStatusTests(PostgresFixture postgres) : IClassFixture<Postgr
         await CreditSteps.DebitAsync(api, failing.AccountId, "debit", StartingCredits);
         await CreditSteps.DebitAsync(api, other.AccountId, "debit", StartingCredits);
 
-        await api.WaitUntilAsync(async () => (await ReadStoredReasonAsync(api, other.AccountId)).Reason == "none");
+        await api.WaitUntilAsync(async () => interruption.IsRaised && await CountOpenChangesAsync(api) == 1);
 
-        Assert.Equal(("credits", 1), ((await ReadStoredReasonAsync(api, failing.AccountId)).Reason, await CountOpenChangesAsync(api)));
+        Assert.Equal("none", (await ReadStoredReasonAsync(api, other.AccountId)).Reason);
+        Assert.Equal("credits", (await ReadStoredReasonAsync(api, failing.AccountId)).Reason);
         await administration.StopFailingWritesAsync();
         api.TimeProvider.Advance(TimeSpan.FromMinutes(1));
         await HandleChangesAsync(api);
         Assert.Equal("none", (await ReadStoredReasonAsync(api, failing.AccountId)).Reason);
-        Assert.Contains(logRecords, logRecord => logRecord.EventId.Name == "AccountStatusInterrupted");
     }
 
     [Fact]
@@ -437,43 +437,49 @@ public class AccountStatusTests(PostgresFixture postgres) : IClassFixture<Postgr
     public async Task ConcurrentBookingsRewritesAndRequests_EndWithTheRightStatusWithoutDeadlock()
     {
         var logRecords = new List<LogRecord>();
-        await using var api = await StartAsync(depletionTolerance: "00:00:00", background: true, logRecords: logRecords);
-        await using var second = await StartAsync(depletionTolerance: "00:00:00", background: true, timeProvider: api.TimeProvider);
-        var devices = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => SyncTestDevice.SignInAsync(api)));
-        using var stopping = new CancellationTokenSource();
-        var clock = Task.Run(async () =>
+        await using (var api = await StartAsync(depletionTolerance: "00:00:00", background: true, logRecords: logRecords))
         {
-            while (!stopping.IsCancellationRequested)
+            await using var second = await StartAsync(depletionTolerance: "00:00:00", background: true, timeProvider: api.TimeProvider);
+            var devices = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => SyncTestDevice.SignInAsync(api)));
+            using var stopping = new CancellationTokenSource();
+            var clock = Task.Run(async () =>
             {
-                api.TimeProvider.Advance(TimeSpan.FromSeconds(2));
-                await Task.Delay(5, TestContext.Current.CancellationToken);
-            }
-        }, TestContext.Current.CancellationToken);
-        var random = new Random(133);
-        var seeds = devices.Select(_ => random.Next()).ToArray();
-        await Task.WhenAll(
-            devices.SelectMany(
-                (device, index) =>
-                    new[]
-                    {
-                        BookRandomlyAsync(api, device, new Random(seeds[index]), 60),
-                        BookRandomlyAsync(second, device, new Random(seeds[index] + 1), 60),
-                        SyncRandomlyAsync(device.OtherDevice(), 60),
-                        SyncRandomlyAsync(device.OtherDevice(second), 60),
-                    }
-            )
-        );
-        await stopping.CancelAsync();
-        await clock;
-        await HandleChangesAsync(api);
+                while (!stopping.IsCancellationRequested)
+                {
+                    api.TimeProvider.Advance(TimeSpan.FromSeconds(2));
+                    await Task.Delay(5, TestContext.Current.CancellationToken);
+                }
+            }, TestContext.Current.CancellationToken);
+            var random = new Random(133);
+            var seeds = devices.Select(_ => random.Next()).ToArray();
+            await Task.WhenAll(
+                devices.SelectMany(
+                    (device, index) =>
+                        new[]
+                        {
+                            BookRandomlyAsync(api, device, new Random(seeds[index]), 60),
+                            BookRandomlyAsync(second, device, new Random(seeds[index] + 1), 60),
+                            SyncRandomlyAsync(device.OtherDevice(), 60),
+                            SyncRandomlyAsync(device.OtherDevice(second), 60),
+                        }
+                )
+            );
+            await stopping.CancelAsync();
+            await clock;
+            await HandleChangesAsync(api);
 
-        foreach (var device in devices)
-        {
-            var balance = await CreditSteps.GetBalanceAsync(api, device.AccountId);
-            Assert.Equal((balance > 0 ? "credits" : "none", false), await ReadStoredReasonAsync(api, device.AccountId));
+            foreach (var device in devices)
+            {
+                var balance = await CreditSteps.GetBalanceAsync(api, device.AccountId);
+                Assert.Equal((balance > 0 ? "credits" : "none", false), await ReadStoredReasonAsync(api, device.AccountId));
+            }
         }
 
-        var problems = logRecords.Where(logRecord => logRecord.Exception is not null).Select(TestTelemetry.Describe).ToList();
+        // Stopping the host can cancel a commit, which EF Core logs as an error
+        var problems = logRecords
+            .Where(logRecord => logRecord.Exception is not (null or OperationCanceledException))
+            .Select(TestTelemetry.Describe)
+            .ToList();
         Assert.True(problems.Count == 0, string.Join('\n', problems.Take(3)));
     }
 

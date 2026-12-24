@@ -249,8 +249,8 @@ public class SharedSubscriptionDissolutionTests(PostgresFixture postgres) : ICla
     [Fact]
     public async Task Dissolution_InterruptedBeforeItCommits_IsFinishedByALaterTurn()
     {
-        var logRecords = new List<LogRecord>();
-        await using var api = await StartWithAccountStatusAsync(connectionString, logRecords);
+        var interruption = new LogRecordSignal("AccountStatusInterrupted");
+        await using var api = await StartWithAccountStatusAsync(connectionString, interruption);
         var payer = await SignInPayerAsync(api);
         var member = await SignInWithoutCreditsAsync(api);
         await AddMemberAsync(payer, member);
@@ -258,7 +258,7 @@ public class SharedSubscriptionDissolutionTests(PostgresFixture postgres) : ICla
         await Administration.FailWritesAsync("billing.shared_subscriptions", "DELETE", "true", "22000");
 
         await EndSubscriptionAsync(api, payer);
-        await api.WaitUntilAsync(() => Task.FromResult(logRecords.ToArray().Any(logRecord => logRecord.EventId.Name == "AccountStatusInterrupted")));
+        await api.WaitUntilAsync(() => Task.FromResult(interruption.IsRaised));
 
         Assert.Equal("member", (await member.ReadSharedSubscriptionAsync()).Role);
         await Administration.StopFailingWritesAsync();

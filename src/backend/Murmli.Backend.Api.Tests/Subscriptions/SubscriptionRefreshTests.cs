@@ -110,38 +110,43 @@ public class SubscriptionRefreshTests(PostgresFixture postgres) : IClassFixture<
     {
         const string revenueCatContent = "ContentOfRevenueCat";
         var logRecords = new List<LogRecord>();
-        await using var api = await ApiHost.StartAsync(
-            connectionString,
-            new Dictionary<string, string?> { ["RevenueCat:RequestTimeout"] = failure == "tooSlow" ? "00:00:00.200" : "00:00:20" },
-            logRecords: logRecords
-        );
-        var accountId = await api.GetMeAsync(AuthUserId);
-        api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
-        if (failure == "tooSlow")
+        await using (
+            var api = await ApiHost.StartAsync(
+                connectionString,
+                new Dictionary<string, string?> { ["RevenueCat:RequestTimeout"] = failure == "tooSlow" ? "00:00:00.200" : "00:00:20" },
+                logRecords: logRecords
+            )
+        )
         {
-            api.RevenueCat.BeforeAnswer = _ => Task.Delay(Timeout.InfiniteTimeSpan, TestContext.Current.CancellationToken);
-        }
-        else
-        {
-            await RefreshAsync(api, AuthUserId);
-            api.RevenueCat.Failure = _ =>
-                failure switch
-                {
-                    "unreachable" => throw new HttpRequestException(revenueCatContent),
-                    "notJson" => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(revenueCatContent) },
-                    "withoutItems" => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"items":null}""") },
-                    "withoutRequiredField" => new HttpResponseMessage(HttpStatusCode.OK)
+            var accountId = await api.GetMeAsync(AuthUserId);
+            api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
+            if (failure == "tooSlow")
+            {
+                api.RevenueCat.BeforeAnswer = _ => Task.Delay(Timeout.InfiniteTimeSpan, TestContext.Current.CancellationToken);
+            }
+            else
+            {
+                await RefreshAsync(api, AuthUserId);
+                api.RevenueCat.Failure = _ =>
+                    failure switch
                     {
-                        Content = new StringContent("""{"items":[{"id":"ContentOfRevenueCat","environment":"sandbox"}]}"""),
-                    },
-                    _ => new HttpResponseMessage(Enum.Parse<HttpStatusCode>(failure)) { Content = new StringContent(revenueCatContent) },
-                };
+                        "unreachable" => throw new HttpRequestException(revenueCatContent),
+                        "notJson" => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(revenueCatContent) },
+                        "withoutItems" => new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"items":null}""") },
+                        "withoutRequiredField" => new HttpResponseMessage(HttpStatusCode.OK)
+                        {
+                            Content = new StringContent("""{"items":[{"id":"ContentOfRevenueCat","environment":"sandbox"}]}"""),
+                        },
+                        _ => new HttpResponseMessage(Enum.Parse<HttpStatusCode>(failure)) { Content = new StringContent(revenueCatContent) },
+                    };
+            }
+
+            var report = await ReportPurchaseAsync(api, AuthUserId);
+
+            Assert.Equal((HttpStatusCode.BadGateway, StoreUnavailable), (report.StatusCode, report.ProblemType));
+            Assert.Equal(failure != "tooSlow", await IsActiveAsync(api, accountId));
         }
 
-        var report = await ReportPurchaseAsync(api, AuthUserId);
-
-        Assert.Equal((HttpStatusCode.BadGateway, StoreUnavailable), (report.StatusCode, report.ProblemType));
-        Assert.Equal(failure != "tooSlow", await IsActiveAsync(api, accountId));
         Assert.Single(logRecords, logRecord => logRecord.EventId.Name == "RevenueCatRequestFailed");
         Assert.DoesNotContain(logRecords, logRecord => TestTelemetry.Describe(logRecord).Contains(revenueCatContent, StringComparison.Ordinal));
     }

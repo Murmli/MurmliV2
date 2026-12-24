@@ -17,35 +17,47 @@ public class StaleAccountDeletionContributorTests(PostgresFixture postgres) : IC
 
     private const string DeferredEvent = "StaleAccountDeletionDeferred";
 
+    private const string AuthDeletionFailedEvent = "AuthUserDeletionFailed";
+
+    private const string RunCompletedEvent = "SyncCleanupCompleted";
+
     [Fact]
     public async Task RunAsync_AuthDeletionFailsOnce_CompletesDeletionOnNextRun()
     {
         var logRecords = new List<LogRecord>();
-        await using var api = await ApiHost.StartAsync(postgres.CreateDatabaseConnectionString(), logRecords: logRecords, testDataTypes: true);
-        var device = await SyncTestDevice.SignInAsync(api);
-        await device.ApplyAllAsync(device.CreateNote(Guid.NewGuid(), api.TimeProvider.GetUtcNow(), "note"));
-        api.AuthService.ResponseStatusCode = HttpStatusCode.ServiceUnavailable;
-        Assert.Equal(HttpStatusCode.BadGateway, await api.DeleteMeAsync(device.AuthUserId));
-        api.TimeProvider.Advance(TimeSpan.FromMinutes(11));
+        SyncTestDevice device;
+        await using (var api = await ApiHost.StartAsync(postgres.CreateDatabaseConnectionString(), logRecords: logRecords, testDataTypes: true))
+        {
+            device = await SyncTestDevice.SignInAsync(api);
+            await device.ApplyAllAsync(device.CreateNote(Guid.NewGuid(), api.TimeProvider.GetUtcNow(), "note"));
+            api.AuthService.ResponseStatusCode = HttpStatusCode.ServiceUnavailable;
+            Assert.Equal(HttpStatusCode.BadGateway, await api.DeleteMeAsync(device.AuthUserId));
+            api.TimeProvider.Advance(TimeSpan.FromMinutes(11));
 
-        await RunCleanupAsync(api);
+            await RunCleanupAsync(api);
 
-        Assert.NotNull(Assert.Single(await ReadUsersAsync(api)).DeletionStartedAt);
-        Assert.Equal(2, api.AuthService.Requests.Count);
-        Assert.DoesNotContain(logRecords, logRecord => logRecord.EventId.Name == CompletedEvent);
-        var runFailure = logRecords.Where(logRecord => logRecord.EventId.Name == "AuthUserDeletionFailed").Skip(1).Single();
+            Assert.NotNull(Assert.Single(await ReadUsersAsync(api)).DeletionStartedAt);
+            Assert.Equal(2, api.AuthService.Requests.Count);
+            api.AuthService.ResponseStatusCode = HttpStatusCode.NoContent;
+
+            await RunCleanupAsync(api);
+
+            Assert.Empty(await ReadUsersAsync(api));
+            Assert.Null(await SharedScopeQueries.ReadScopeAsync(api, device.PersonalScopeId));
+            Assert.Equal(3, api.AuthService.Requests.Count);
+        }
+
+        Assert.Equal(
+            [AuthDeletionFailedEvent, AuthDeletionFailedEvent, RunCompletedEvent, CompletedEvent, RunCompletedEvent],
+            logRecords
+                .Select(logRecord => logRecord.EventId.Name)
+                .Where(eventName => eventName is AuthDeletionFailedEvent or CompletedEvent or RunCompletedEvent)
+        );
+        var runFailure = logRecords.Where(logRecord => logRecord.EventId.Name == AuthDeletionFailedEvent).Skip(1).Single();
         Assert.Equal(device.AccountId, TestTelemetry.FindUserId(runFailure));
-        api.AuthService.ResponseStatusCode = HttpStatusCode.NoContent;
-
-        await RunCleanupAsync(api);
-
-        Assert.Empty(await ReadUsersAsync(api));
-        Assert.Null(await SharedScopeQueries.ReadScopeAsync(api, device.PersonalScopeId));
-        Assert.Equal(3, api.AuthService.Requests.Count);
         var completed = Assert.Single(logRecords, logRecord => logRecord.EventId.Name == CompletedEvent);
         Assert.Equal(LogLevel.Information, completed.LogLevel);
         Assert.Equal(device.AccountId, completed.Attributes!.ToDictionary()[TestTelemetry.UserIdProperty]);
-        Assert.Equal(2, logRecords.Count(logRecord => logRecord.EventId.Name == "SyncCleanupCompleted"));
     }
 
     [Theory]
@@ -81,46 +93,60 @@ public class StaleAccountDeletionContributorTests(PostgresFixture postgres) : IC
         const string completedAuthUserId = "AuthUser0000000000000000000001";
         var connectionString = postgres.CreateDatabaseConnectionString();
         var logRecords = new List<LogRecord>();
-        await using var api = await ApiHost.StartAsync(
-            connectionString,
-            new Dictionary<string, string?> { ["Sync:LockTimeout"] = "00:00:01", ["Database:MaxRetryDelay"] = "00:00:00.100" },
-            logRecords: logRecords,
-            testDataTypes: true
-        );
-        var (owner, boardId) = await SharingSteps.CreateBoardAsync(api);
-        var deferredUser = await SyncTestDevice.SignInAsync(api);
-        var deferredUserEntryId = await SharingSteps.AddMemberAsync(api, owner, deferredUser, boardId);
-        var completedAccountId = await api.GetMeAsync(completedAuthUserId);
-        await using (await new DatabaseAdministration(connectionString).LockScopeRowAsync(boardId))
+        SyncTestDevice deferredUser;
+        Guid completedAccountId;
+        await using (
+            var api = await ApiHost.StartAsync(
+                connectionString,
+                new Dictionary<string, string?> { ["Sync:LockTimeout"] = "00:00:01", ["Database:MaxRetryDelay"] = "00:00:00.100" },
+                logRecords: logRecords,
+                testDataTypes: true
+            )
+        )
         {
-            Assert.Equal(HttpStatusCode.ServiceUnavailable, await api.DeleteMeAsync(deferredUser.AuthUserId));
-            api.TimeProvider.Advance(TimeSpan.FromMinutes(1));
-            api.AuthService.ResponseStatusCode = HttpStatusCode.ServiceUnavailable;
-            Assert.Equal(HttpStatusCode.BadGateway, await api.DeleteMeAsync(completedAuthUserId));
-            api.AuthService.ResponseStatusCode = HttpStatusCode.NoContent;
-            api.TimeProvider.Advance(TimeSpan.FromMinutes(11));
+            var (owner, boardId) = await SharingSteps.CreateBoardAsync(api);
+            deferredUser = await SyncTestDevice.SignInAsync(api);
+            var deferredUserEntryId = await SharingSteps.AddMemberAsync(api, owner, deferredUser, boardId);
+            completedAccountId = await api.GetMeAsync(completedAuthUserId);
+            await using (await new DatabaseAdministration(connectionString).LockScopeRowAsync(boardId))
+            {
+                Assert.Equal(HttpStatusCode.ServiceUnavailable, await api.DeleteMeAsync(deferredUser.AuthUserId));
+                api.TimeProvider.Advance(TimeSpan.FromMinutes(1));
+                api.AuthService.ResponseStatusCode = HttpStatusCode.ServiceUnavailable;
+                Assert.Equal(HttpStatusCode.BadGateway, await api.DeleteMeAsync(completedAuthUserId));
+                api.AuthService.ResponseStatusCode = HttpStatusCode.NoContent;
+                api.TimeProvider.Advance(TimeSpan.FromMinutes(11));
+
+                await RunCleanupAsync(api);
+            }
+
+            var usersAfterLockedRun = await ReadUsersAsync(api);
+            Assert.DoesNotContain(usersAfterLockedRun, user => user.Id == completedAccountId);
+            Assert.NotNull(Assert.Single(usersAfterLockedRun, user => user.Id == deferredUser.AccountId).DeletionStartedAt);
+            var deferredUserEntry = Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, boardId), entry => entry.Id == deferredUserEntryId);
+            Assert.Equal((deferredUser.AccountId, SyncMemberState.Active), (deferredUserEntry.AccountId, deferredUserEntry.State));
+            Assert.All(api.AuthService.Requests, request => Assert.DoesNotContain(deferredUser.AuthUserId, request.Body));
 
             await RunCleanupAsync(api);
+
+            Assert.Equal([owner.AccountId], (await ReadUsersAsync(api)).Select(user => user.Id));
+            Assert.DoesNotContain(await SharedScopeQueries.ReadMemberEntriesAsync(api, boardId), entry => entry.Id == deferredUserEntryId);
+            Assert.Equal(0, await SharedScopeQueries.CountActiveEntriesWithoutAccountAsync(api));
         }
 
-        var usersAfterLockedRun = await ReadUsersAsync(api);
-        Assert.DoesNotContain(usersAfterLockedRun, user => user.Id == completedAccountId);
-        Assert.NotNull(Assert.Single(usersAfterLockedRun, user => user.Id == deferredUser.AccountId).DeletionStartedAt);
-        var deferredUserEntry = Assert.Single(await SharedScopeQueries.ReadMemberEntriesAsync(api, boardId), entry => entry.Id == deferredUserEntryId);
-        Assert.Equal((deferredUser.AccountId, SyncMemberState.Active), (deferredUserEntry.AccountId, deferredUserEntry.State));
-        Assert.All(api.AuthService.Requests, request => Assert.DoesNotContain(deferredUser.AuthUserId, request.Body));
+        Assert.Equal(
+            [DeferredEvent, CompletedEvent, RunCompletedEvent, CompletedEvent, RunCompletedEvent],
+            logRecords
+                .Select(logRecord => logRecord.EventId.Name)
+                .Where(eventName => eventName is DeferredEvent or CompletedEvent or RunCompletedEvent)
+        );
         var deferred = Assert.Single(logRecords, logRecord => logRecord.EventId.Name == DeferredEvent);
         Assert.Equal(LogLevel.Warning, deferred.LogLevel);
         Assert.Equal(deferredUser.AccountId, TestTelemetry.FindUserId(deferred));
-        Assert.Equal(completedAccountId, TestTelemetry.FindUserId(Assert.Single(logRecords, logRecord => logRecord.EventId.Name == CompletedEvent)));
-        Assert.Single(logRecords, logRecord => logRecord.EventId.Name == "SyncCleanupCompleted");
-
-        await RunCleanupAsync(api);
-
-        Assert.Equal([owner.AccountId], (await ReadUsersAsync(api)).Select(user => user.Id));
-        Assert.DoesNotContain(await SharedScopeQueries.ReadMemberEntriesAsync(api, boardId), entry => entry.Id == deferredUserEntryId);
-        Assert.Equal(0, await SharedScopeQueries.CountActiveEntriesWithoutAccountAsync(api));
-        Assert.Single(logRecords, logRecord => logRecord.EventId.Name == DeferredEvent);
+        Assert.Equal(
+            new object?[] { completedAccountId, deferredUser.AccountId },
+            logRecords.Where(logRecord => logRecord.EventId.Name == CompletedEvent).Select(TestTelemetry.FindUserId)
+        );
         Assert.DoesNotContain(logRecords, logRecord => logRecord.EventId.Name == "SyncCleanupFailed");
     }
 
