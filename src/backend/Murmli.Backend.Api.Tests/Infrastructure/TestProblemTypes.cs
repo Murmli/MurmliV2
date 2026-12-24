@@ -10,6 +10,8 @@ internal static class TestProblemTypes
 
     public const string AccountRefundLocked = "tag:murmli.de,2026:account-refund-locked";
 
+    public const string AlreadyInSharedSubscription = "tag:murmli.de,2026:already-in-shared-subscription";
+
     public const string ConsentMissing = "tag:murmli.de,2026:consent-missing";
 
     public const string DisplayNameChangeLimitReached = "tag:murmli.de,2026:display-name-change-limit-reached";
@@ -27,6 +29,8 @@ internal static class TestProblemTypes
     public const string MemberNotFound = "tag:murmli.de,2026:member-not-found";
 
     public const string MembershipLimitReached = "tag:murmli.de,2026:membership-limit-reached";
+
+    public const string NotInSharedSubscription = "tag:murmli.de,2026:not-in-shared-subscription";
 
     public const string NotScopeOwner = "tag:murmli.de,2026:not-scope-owner";
 

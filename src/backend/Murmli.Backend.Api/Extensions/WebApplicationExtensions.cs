@@ -238,7 +238,7 @@ public static class WebApplicationExtensions
             .ProducesProblem(StatusCodes.Status429TooManyRequests)
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
             .WithDescription(
-                "Lists the valid invitations to the shared subscription the account pays and the joins waiting for its approval. The limits and the problem types are described in docs/api.md."
+                "Lists the valid invitations to the shared subscription the account pays, the joins waiting for its approval and its members. The limits and the problem types are described in docs/api.md."
             )
             .AddEndpointFilter<DatabaseDisturbanceFilter>();
         version1
@@ -299,6 +299,58 @@ public static class WebApplicationExtensions
             .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
             .WithDescription(
                 "Withdraws a waiting join of the account. The operation ID, the rules for retries, the limits and the problem types are described in docs/api.md."
+            )
+            .AddEndpointFilter<DatabaseDisturbanceFilter>();
+        version1
+            .MapPost("/shared-subscription/joins/{joinId}/approve", SharedSubscriptionEndpoints.ApproveJoinAsync)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .WithDescription(
+                "Approves a waiting join and makes its account a member of the shared subscription. The operation ID, the rules for retries, the limits and the problem types are described in docs/api.md."
+            )
+            .AddEndpointFilter<DatabaseDisturbanceFilter>();
+        version1
+            .MapPost("/shared-subscription/joins/{joinId}/decline", SharedSubscriptionEndpoints.DeclineJoinAsync)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .WithDescription(
+                "Declines a waiting join. The operation ID, the rules for retries, the limits and the problem types are described in docs/api.md."
+            )
+            .AddEndpointFilter<DatabaseDisturbanceFilter>();
+        version1
+            .MapDelete("/shared-subscription/members/{memberId}", SharedSubscriptionEndpoints.RemoveMemberAsync)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .WithDescription(
+                "Removes a member from the shared subscription of the account. The operation ID, the rules for retries, the limits and the problem types are described in docs/api.md."
+            )
+            .AddEndpointFilter<DatabaseDisturbanceFilter>();
+        version1
+            .MapPost("/shared-subscription/leave", SharedSubscriptionEndpoints.LeaveAsync)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .ProducesProblem(StatusCodes.Status429TooManyRequests)
+            .ProducesProblem(StatusCodes.Status503ServiceUnavailable)
+            .WithDescription(
+                "Leaves the shared subscription of the account, which dissolves it if the account is its payer. The operation ID, the rules for retries, the limits and the problem types are described in docs/api.md."
             )
             .AddEndpointFilter<DatabaseDisturbanceFilter>();
         version1

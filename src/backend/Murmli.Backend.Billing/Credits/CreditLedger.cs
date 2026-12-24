@@ -269,6 +269,19 @@ public sealed class CreditLedger
             .Where(balance => balance.AccountId == change.AccountId && balance.AccessChangeId == change.ChangeId)
             .ExecuteUpdateAsync(setters => setters.SetProperty(balance => balance.AccessChangeId, (Guid?)null), cancellationToken);
 
+    // For changes outside the ledger, in the transaction of the caller. An account from before the credits has no balance yet
+    public Task MarkAccessChangedAsync(Guid[] accountIds, CancellationToken cancellationToken = default) =>
+        context.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO billing.balances (account_id, access_change_id)
+            SELECT id, gen_random_uuid() FROM identity.users
+            WHERE id = ANY ({accountIds}) AND deletion_started_at IS NULL
+            ORDER BY id
+            ON CONFLICT (account_id) DO UPDATE SET access_change_id = excluded.access_change_id
+            """,
+            cancellationToken
+        );
+
     private async Task<TResult> ExecuteUnitAsync<TResult>(
         Func<CancellationToken, Task<TResult>> executeAttemptAsync,
         CancellationToken cancellationToken

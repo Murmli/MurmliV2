@@ -8,6 +8,8 @@ internal static class LogProperties
 
     public const string JoinId = "JoinId";
 
+    public const string MemberId = "MemberId";
+
     public const string OperationKind = "OperationKind";
 
     public const string OutageDurationMilliseconds = "OutageDurationMilliseconds";

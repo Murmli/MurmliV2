@@ -178,13 +178,85 @@ internal static class SharedSubscriptionEndpoints
             : TypedResults.Ok(await reader.ReadStateAsync(account.AccountId, cancellationToken));
     }
 
-    public static async Task<IResult> WithdrawJoinAsync(
+    public static Task<IResult> WithdrawJoinAsync(
         HttpContext httpContext,
         Guid joinId,
         [FromHeader(Name = SharingEndpoints.OperationIdHeader)] string? operationIdHeader,
         [FromServices] SharedSubscriptionMembership membership,
         [FromServices] SharingRateLimiter rateLimiter,
         CancellationToken cancellationToken
+    ) =>
+        RunOperationAsync(
+            httpContext,
+            operationIdHeader,
+            rateLimiter,
+            (accountId, operationId) => membership.WithdrawJoinAsync(accountId, operationId, joinId, cancellationToken)
+        );
+
+    public static Task<IResult> ApproveJoinAsync(
+        HttpContext httpContext,
+        Guid joinId,
+        [FromHeader(Name = SharingEndpoints.OperationIdHeader)] string? operationIdHeader,
+        [FromServices] SharedSubscriptionMembership membership,
+        [FromServices] SharingRateLimiter rateLimiter,
+        CancellationToken cancellationToken
+    ) =>
+        RunOperationAsync(
+            httpContext,
+            operationIdHeader,
+            rateLimiter,
+            (accountId, operationId) => membership.ApproveJoinAsync(accountId, operationId, joinId, cancellationToken)
+        );
+
+    public static Task<IResult> DeclineJoinAsync(
+        HttpContext httpContext,
+        Guid joinId,
+        [FromHeader(Name = SharingEndpoints.OperationIdHeader)] string? operationIdHeader,
+        [FromServices] SharedSubscriptionMembership membership,
+        [FromServices] SharingRateLimiter rateLimiter,
+        CancellationToken cancellationToken
+    ) =>
+        RunOperationAsync(
+            httpContext,
+            operationIdHeader,
+            rateLimiter,
+            (accountId, operationId) => membership.DeclineJoinAsync(accountId, operationId, joinId, cancellationToken)
+        );
+
+    public static Task<IResult> RemoveMemberAsync(
+        HttpContext httpContext,
+        Guid memberId,
+        [FromHeader(Name = SharingEndpoints.OperationIdHeader)] string? operationIdHeader,
+        [FromServices] SharedSubscriptionMembership membership,
+        [FromServices] SharingRateLimiter rateLimiter,
+        CancellationToken cancellationToken
+    ) =>
+        RunOperationAsync(
+            httpContext,
+            operationIdHeader,
+            rateLimiter,
+            (accountId, operationId) => membership.RemoveMemberAsync(accountId, operationId, memberId, cancellationToken)
+        );
+
+    public static Task<IResult> LeaveAsync(
+        HttpContext httpContext,
+        [FromHeader(Name = SharingEndpoints.OperationIdHeader)] string? operationIdHeader,
+        [FromServices] SharedSubscriptionMembership membership,
+        [FromServices] SharingRateLimiter rateLimiter,
+        CancellationToken cancellationToken
+    ) =>
+        RunOperationAsync(
+            httpContext,
+            operationIdHeader,
+            rateLimiter,
+            (accountId, operationId) => membership.LeaveAsync(accountId, operationId, cancellationToken)
+        );
+
+    private static async Task<IResult> RunOperationAsync(
+        HttpContext httpContext,
+        string? operationIdHeader,
+        SharingRateLimiter rateLimiter,
+        Func<Guid, Guid, Task<string?>> runAsync
     )
     {
         if (httpContext.Features.Get<AccountFeature>() is not { IsBeingDeleted: false } account)
@@ -202,7 +274,7 @@ internal static class SharedSubscriptionEndpoints
             return new RateLimitedProblem(retryAfter);
         }
 
-        return await membership.WithdrawJoinAsync(account.AccountId, operationId, joinId, cancellationToken) is { } rejection
+        return await runAsync(account.AccountId, operationId) is { } rejection
             ? SharedSubscriptionProblems.FromRejection(rejection)
             : TypedResults.NoContent();
     }

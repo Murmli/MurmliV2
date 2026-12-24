@@ -13,6 +13,7 @@ internal static class SharedSubscriptionProblems
             SharedSubscriptionRejection.PayerCannotJoin => Problem(StatusCodes.Status409Conflict, ProblemTypes.PayerCannotJoin),
             SharedSubscriptionRejection.RefundLocked => Problem(StatusCodes.Status409Conflict, ProblemTypes.AccountRefundLocked),
             SharedSubscriptionRejection.AlreadyShared => Problem(StatusCodes.Status409Conflict, ProblemTypes.AlreadyInSharedSubscription),
+            SharedSubscriptionRejection.NotShared => Problem(StatusCodes.Status409Conflict, ProblemTypes.NotInSharedSubscription),
             SharedSubscriptionRejection.Full => Problem(StatusCodes.Status409Conflict, ProblemTypes.SharedSubscriptionFull),
             SharedSubscriptionRejection.JoinNotOpen => Problem(StatusCodes.Status404NotFound, ProblemTypes.SharedSubscriptionJoinNotOpen),
             _ => SharingProblems.FromRejection(rejection),

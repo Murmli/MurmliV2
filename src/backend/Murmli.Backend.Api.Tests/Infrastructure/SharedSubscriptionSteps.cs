@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Murmli.Backend.Sync.Cleanup;
+using OpenTelemetry.Logs;
 
 namespace Murmli.Backend.Api.Tests.Infrastructure;
 
@@ -21,6 +22,19 @@ internal static class SharedSubscriptionSteps
             usesRealAccountAccess: true
         );
 
+    // The service that rewrites the status runs, and credits that are used up have no tolerance
+    public static Task<ApiHost> StartWithAccountStatusAsync(string connectionString, ICollection<LogRecord>? logRecords = null) =>
+        ApiHost.StartAsync(
+            connectionString,
+            new Dictionary<string, string?>
+            {
+                ["AccountStatus:BackgroundEnabled"] = "true",
+                ["Billing:Defaults"] = BillingDefaultsJson.With("""{"DepletionTolerance":"00:00:00"}"""),
+            },
+            logRecords: logRecords,
+            usesRealAccountAccess: true
+        );
+
     public static async Task<SyncTestDevice> SignInPayerAsync(ApiHost api, double endDay = 30)
     {
         var payer = await SyncTestDevice.SignInAsync(api);
@@ -28,11 +42,26 @@ internal static class SharedSubscriptionSteps
         return payer;
     }
 
+    // Without credits its status shows nothing but what comes from the shared subscription
+    public static async Task<SyncTestDevice> SignInWithoutCreditsAsync(ApiHost api)
+    {
+        var device = await SyncTestDevice.SignInAsync(api);
+        await CreditSteps.ExpireStartingCreditsAsync(api, device.AccountId);
+        return device;
+    }
+
     public static async Task SubscribeAsync(ApiHost api, SyncTestDevice device, double endDay = 30, string productId = ProductId)
     {
         var subscription = RevenueCatSteps.CreateSubscription(GetSubscriptionId(device), 0, endDay);
         subscription["product_id"] = productId;
         api.RevenueCat.SetSubscriptions(device.AccountId, subscription);
+        await RevenueCatSteps.RefreshAsync(api, device.AuthUserId);
+    }
+
+    // Before the end of the period this is a refund
+    public static async Task EndSubscriptionAsync(ApiHost api, SyncTestDevice device, double endDay = 30)
+    {
+        api.RevenueCat.SetSubscriptions(device.AccountId, RevenueCatSteps.CreateExpiredSubscription(GetSubscriptionId(device), 0, endDay));
         await RevenueCatSteps.RefreshAsync(api, device.AuthUserId);
     }
 
@@ -46,9 +75,25 @@ internal static class SharedSubscriptionSteps
     {
         await SubscribeAsync(api, device);
         await CreditSteps.DebitAsync(api, device.AccountId, "debit", 1);
-        api.RevenueCat.SetSubscriptions(device.AccountId, RevenueCatSteps.CreateExpiredSubscription(GetSubscriptionId(device), 0, 30));
-        await RevenueCatSteps.RefreshAsync(api, device.AuthUserId);
+        await EndSubscriptionAsync(api, device);
         Assert.True(await RevenueCatSteps.IsLockedAsync(api, device.AccountId));
+    }
+
+    public static async Task<Guid> AddMemberAsync(SyncTestDevice payer, SyncTestDevice member, string? secret = null)
+    {
+        await member.RequestJoinAsync(secret ?? (await payer.InviteToSubscriptionValidAsync()).GetSecret()).SucceedAsync();
+        var waiting = (await payer.ReadSharedSubscriptionOverviewAsync()).Joins;
+        await payer.ApproveJoinAsync(Assert.Single(waiting, join => join.Name == member.DisplayName).JoinId).SucceedAsync();
+        var members = (await payer.ReadSharedSubscriptionOverviewAsync()).Members;
+        return Assert.Single(members, person => person.Name == member.DisplayName).MemberId;
+    }
+
+    public static async Task<Guid> CreateListAsync(ApiHost api, SyncTestDevice owner)
+    {
+        var listId = Guid.NewGuid();
+        var response = await owner.SyncShoppingAsync(owner.CreateList(listId, api.TimeProvider.GetUtcNow(), "list"));
+        Assert.Null(Assert.Single(response.Results).Reason);
+        return listId;
     }
 
     public static Task RunCleanupAsync(ApiHost api) =>

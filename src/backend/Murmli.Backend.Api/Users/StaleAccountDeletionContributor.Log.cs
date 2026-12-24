@@ -17,7 +17,7 @@ internal sealed partial class StaleAccountDeletionContributor
         EventId = LogEvents.StaleAccountDeletionDeferred,
         EventName = nameof(LogEvents.StaleAccountDeletionDeferred),
         Level = LogLevel.Warning,
-        Message = "Deferred the stale deletion of the user {" + LogProperties.UserId + "} to the next run because a scope stayed locked"
+        Message = "Deferred the stale deletion of the user {" + LogProperties.UserId + "} to the next run because a scope or a shared subscription stayed locked"
     )]
     private partial void LogStaleAccountDeletionDeferred(Guid userId);
 }

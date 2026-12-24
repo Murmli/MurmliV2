@@ -27,7 +27,7 @@ Ohne `UserId` bleiben:
 - Das Mithören des Abgleichs (`LiveListener`) mit seinen Logs 2007 bis 2010, es läuft ohne Anfrage ([Live-Kanal](#live-kanal)).
 - Das Bereinigen der Einkaufsliste mit seinem Span und seinen Logs 2011 und ab 5000, es läuft ohne Anfrage ([KI](#ki)).
 - Die Verarbeitung der Ereignisse von RevenueCat und der Abgleich mit RevenueCat, sie laufen ohne Anfrage. Ihre Logs 4002 und 4007 tragen die Konto-Id als eigene Property ([Abo und Credits](#abo-und-credits)).
-- Das Neuschreiben des Kontostatus nach einer Buchung oder einer Antwort von RevenueCat mit seinem Log 2013, es läuft ohne Anfrage ([Abo und Credits](#abo-und-credits)).
+- Das Neuschreiben des Kontostatus nach einer Marke mit seinem Log 2013 und die Auflösung einer Abo-Teilung nach dem Ende des Abos (2017), beides läuft ohne Anfrage ([Abo und Credits](#abo-und-credits)).
 - Der Log 4005, auch innerhalb einer Anfrage und dann auch ohne deren Trace-ID ([Abo und Credits](#abo-und-credits)).
 - Metriken, ihre Tags tragen nie Ids.
 
@@ -173,19 +173,20 @@ Aufrufe an RevenueCat ([billing.md](billing.md#anbindung-an-revenuecat)) erzeuge
 
 Die Suche nach fälligen Ereignissen und die Übernahme des Durchgangs läuft ohne Spans und OpenTelemetry-Logs (`SuppressInstrumentationScope`), sonst schriebe jede unbeschäftigte Instanz alle 5 Sekunden welche.
 
-Das Neuschreiben des [Kontostatus](billing.md#marke-für-den-kontostatus) nach einer Buchung oder einer Antwort von RevenueCat hat einen Log. Er nennt nie Kontostatus oder Grund, und die Suche nach Marken läuft ebenso ohne Spans und OpenTelemetry-Logs:
+Das Neuschreiben des [Kontostatus](billing.md#marke-für-den-kontostatus) nach einer Marke hat einen Log. Er nennt nie Kontostatus oder Grund, und die Suche nach Marken läuft ebenso ohne Spans und OpenTelemetry-Logs:
 
 | Id | Event | Level | Properties | Wann |
 | --- | --- | --- | --- | --- |
-| 2013 | `AccountStatusInterrupted` | Error mit Exception | – | eine Störung, meist der Datenbank, hat die Suche nach Marken oder das Neuschreiben für mindestens ein Konto verhindert (geloggt ist die erste), der Dienst in der API pausiert 1 Minute |
+| 2013 | `AccountStatusInterrupted` | Error mit Exception | – | eine Störung, meist der Datenbank, hat die Suche nach Marken, das Prüfen der [Abo-Teilung](billing.md#abo-teilung) eines Zahlers oder das Neuschreiben für mindestens ein Konto verhindert (geloggt ist die erste), der Dienst in der API pausiert 1 Minute |
 
 Die [Abo-Teilung](billing.md#abo-teilung) loggt nur Ids, nie Geheimnis, Hash, Link oder Namen (`SharedSubscriptionTelemetryTests` prüft das, auch für Spans und Metriken):
 
 | Id | Event | Level | Properties | Wann |
 | --- | --- | --- | --- | --- |
 | 2014 | `SharedSubscriptionInvitationCreated` | Information | `InvitationId`, `SharedSubscriptionId` | ein Zahler erzeugt eine Einladung |
-| 2015 | `SharedSubscriptionOperationCompleted` | Information | `OperationKind` (`requestSharedSubscriptionJoin` oder `withdrawSharedSubscriptionJoin`), `InvitationId` (nur beim Anfragen; leer, wenn die Einladung unbekannt ist oder unter der Vorgangs-ID schon ein anderer Vorgang steht), `JoinId` (nur beim Zurückziehen), `Reason` (Schlüssel der Ablehnung, leer bei Erfolg) | ein Vorgang mit Vorgangs-ID endet, auch mit einer Ablehnung; nicht für eine Wiederholung und nicht für Ablehnungen vor dem Vorgang (Header, Body, Einwilligung, Geheimnis, Rate-Limit) |
+| 2015 | `SharedSubscriptionOperationCompleted` | Information | `OperationKind` (`requestSharedSubscriptionJoin`, `withdrawSharedSubscriptionJoin`, `approveSharedSubscriptionJoin`, `declineSharedSubscriptionJoin`, `removeSharedSubscriptionMember` oder `leaveSharedSubscription`), `InvitationId` (nur beim Anfragen; leer, wenn die Einladung unbekannt ist oder unter der Vorgangs-ID schon ein anderer Vorgang steht), `JoinId` (nur beim Zurückziehen, Freigeben und Ablehnen), `MemberId` (nur beim Entfernen), `Reason` (Schlüssel der Ablehnung, leer bei Erfolg) | ein Vorgang mit Vorgangs-ID endet, auch mit einer Ablehnung; nicht für eine Wiederholung und nicht für Ablehnungen vor dem Vorgang (Header, Body, Einwilligung, Geheimnis, Rate-Limit) |
 | 2016 | `SharedSubscriptionJoinExpired` | Information | `JoinId` | der Aufräum-Lauf findet einen wartenden Beitritt nach seinem Ablauf; ein vorher durch eine neue Anfrage ersetzter fehlt |
+| 2017 | `SharedSubscriptionDissolved` | Information | `SharedSubscriptionId`, `Reason` (`PayerLeft`: Der Zahler ist ausgetreten, `AccountDeleted`: Die Löschung seines Kontos hat begonnen, `SubscriptionEnded`: Sein Abo hat geendet) | eine Abo-Teilung ist aufgelöst; ihre wartenden Beitritte enden damit ohne eigenen Log |
 
 ### KI
 

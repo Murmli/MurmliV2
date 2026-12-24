@@ -11,6 +11,8 @@ internal static class SharedSubscriptionRejection
 
     public const string AlreadyShared = "alreadyInSharedSubscription";
 
+    public const string NotShared = "notInSharedSubscription";
+
     public const string Full = "sharedSubscriptionFull";
 
     public const string JoinNotOpen = "sharedSubscriptionJoinNotOpen";

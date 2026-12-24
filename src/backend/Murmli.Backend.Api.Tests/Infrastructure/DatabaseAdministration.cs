@@ -281,6 +281,9 @@ internal sealed class DatabaseAdministration(string connectionString)
     public Task<HeldTransaction> LockProcessedCommandsTableAsync() =>
         HoldAsync("LOCK TABLE sync.processed_commands IN SHARE MODE", target: null);
 
+    public Task<HeldTransaction> LockSharedSubscriptionRowAsync(Guid payerAccountId) =>
+        HoldAsync("SELECT id FROM billing.shared_subscriptions WHERE payer_account_id = @target FOR UPDATE", payerAccountId);
+
     public Task<HeldTransaction> LockSharedSubscriptionMembersTableAsync() =>
         HoldAsync("LOCK TABLE billing.shared_subscription_members IN SHARE MODE", target: null);
 

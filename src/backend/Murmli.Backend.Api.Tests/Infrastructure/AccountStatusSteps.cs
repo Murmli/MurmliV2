@@ -17,13 +17,16 @@ internal static class AccountStatusSteps
     private static CancellationToken CancellationToken => TestContext.Current.CancellationToken;
 
     // Moves the clock on until the background service has handled every change
-    public static async Task HandleChangesAsync(ApiHost api)
+    public static Task HandleChangesAsync(ApiHost api) => WaitUntilAsync(api, async () => await CountOpenChangesAsync(api) == 0);
+
+    // Moves the clock on in steps, by default in those of the background service
+    public static async Task WaitUntilAsync(ApiHost api, Func<Task<bool>> condition, TimeSpan? step = null)
     {
         var start = Stopwatch.GetTimestamp();
-        while (await CountOpenChangesAsync(api) > 0)
+        while (!await condition())
         {
-            Assert.True(Stopwatch.GetElapsedTime(start) < Timeout, $"The changes were not handled within {Timeout.TotalSeconds} seconds.");
-            api.TimeProvider.Advance(PollInterval);
+            Assert.True(Stopwatch.GetElapsedTime(start) < Timeout, $"The condition did not hold within {Timeout.TotalSeconds} seconds.");
+            api.TimeProvider.Advance(step ?? PollInterval);
             await Task.Delay(TimeSpan.FromMilliseconds(20), CancellationToken);
         }
     }
