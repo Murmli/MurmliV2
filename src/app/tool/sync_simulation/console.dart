@@ -9,12 +9,13 @@ const _zeroedMemory = 0x0040;
 
 /// The Ctrl+C of the user as a stream, until [restore] is called.
 ///
-/// In a Windows console Ctrl+C is read as a key. The signal would also end
-/// `fvm`, which returns the prompt while the command is still cleaning up.
+/// In a terminal Ctrl+C is read as a key. On Windows the signal would also end
+/// `fvm`, which returns the prompt while the command is still cleaning up. On
+/// macOS and Linux it would reach the processes the command has started.
 class InterruptConsole {
   InterruptConsole.open() {
     _signal = ProcessSignal.sigint.watch().listen((_) => _controller.add(null));
-    if (Platform.isWindows && stdin.hasTerminal) {
+    if (stdin.hasTerminal) {
       _readKeys();
     }
   }
@@ -28,7 +29,9 @@ class InterruptConsole {
 
   void _readKeys() {
     try {
-      _restoreMode = _switchOffControlC();
+      _restoreMode = Platform.isWindows
+          ? _switchOffConsoleInterrupt()
+          : _switchOffTerminalInterrupt();
     } on Exception catch (error) {
       stderr.writeln('Ctrl+C may return early: $error');
       return;
@@ -55,8 +58,35 @@ class InterruptConsole {
   }
 }
 
+/// Returns what puts the terminal back as it was.
+void Function() _switchOffTerminalInterrupt() {
+  // Throws for `/dev/null`, which `hasTerminal` takes for a terminal. No key
+  // would arrive from there.
+  final _ = stdin.echoMode;
+  final mode = _runStty('-g').trim();
+  // Ctrl+Z keeps working, unlike with `-isig`.
+  _runStty('-echo -icanon intr undef');
+  return () => _runStty(mode);
+}
+
+String _runStty(String arguments) {
+  // A started process gets a pipe as its input, but stty changes the terminal
+  // it reads from.
+  final command = ['-c', 'stty $arguments </dev/tty'];
+  final result = Process.runSync('/bin/sh', command);
+  if (result.exitCode != 0) {
+    throw ProcessException(
+      '/bin/sh',
+      command,
+      '${result.stderr}'.trim(),
+      result.exitCode,
+    );
+  }
+  return '${result.stdout}';
+}
+
 /// Returns what puts the console back as it was.
-void Function() _switchOffControlC() {
+void Function() _switchOffConsoleInterrupt() {
   final console = _openConsoleInput();
   final echoMode = stdin.echoMode;
   final lineMode = stdin.lineMode;
