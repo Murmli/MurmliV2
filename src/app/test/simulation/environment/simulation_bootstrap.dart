@@ -80,8 +80,13 @@ class SimulationBootstrap {
     );
     await device.boot();
     addTearDown(device.close);
+    await signIn(device);
+    return device;
+  }
+
+  /// Signs a booted device in to the user of the run.
+  Future<void> signIn(SimulatedDevice device) async {
     await device.signIn(_email);
     await device.settle();
-    return device;
   }
 }

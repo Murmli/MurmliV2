@@ -3,6 +3,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'random_run.dart';
 import 'random_step.dart';
 
+const _itemActions = {
+  RandomAction.editItem,
+  RandomAction.setChecked,
+  RandomAction.checkHeld,
+  RandomAction.takeBackCheck,
+  RandomAction.deleteItem,
+  RandomAction.deleteItemHeld,
+  RandomAction.deleteCheckedItems,
+  RandomAction.clearList,
+};
+
 void main() {
   List<RandomStep> draw(int seed, int count) {
     final generator = RandomStepGenerator(seed);
@@ -68,6 +79,119 @@ void main() {
     };
 
     expect(picked, possible);
+  });
+
+  test('the seeds 1 to 200 pick every action at least once', () {
+    final picked = {
+      for (var seed = 1; seed <= 200; seed++)
+        for (final step in draw(seed, 400))
+          pickAction(step.action, possible: RandomAction.values.toSet()),
+    };
+
+    expect(picked, RandomAction.values.toSet());
+  });
+
+  group('possibleActions', () {
+    DeviceCondition condition({
+      bool isSignedIn = true,
+      bool isOffline = false,
+      int listCount = 0,
+      bool hasItems = false,
+      bool isUndoOffered = false,
+    }) => (
+      isSignedIn: isSignedIn,
+      isOffline: isOffline,
+      listCount: listCount,
+      hasItem: hasItems,
+      hasUncheckedItem: hasItems,
+      hasCheckedItem: hasItems,
+      isUndoOffered: isUndoOffered,
+      isTakeBackOffered: hasItems,
+    );
+
+    test('a signed-in device with network offers everything it can do', () {
+      expect(
+        possibleActions(
+          condition(listCount: 2, hasItems: true, isUndoOffered: true),
+        ),
+        RandomAction.values.toSet().difference({
+          RandomAction.signIn,
+          RandomAction.attemptRoundOffline,
+          RandomAction.comeOnline,
+        }),
+      );
+    });
+
+    test('a signed-out device only signs in, restarts or goes offline', () {
+      expect(possibleActions(condition(isSignedIn: false)), {
+        RandomAction.signIn,
+        RandomAction.restart,
+        RandomAction.goOffline,
+      });
+    });
+
+    test('a signed-out device without network cannot sign in', () {
+      expect(possibleActions(condition(isSignedIn: false, isOffline: true)), {
+        RandomAction.restart,
+        RandomAction.comeOnline,
+      });
+    });
+
+    test('a device without network writes but does not synchronize', () {
+      expect(
+        possibleActions(
+          condition(
+            isOffline: true,
+            listCount: 2,
+            hasItems: true,
+            isUndoOffered: true,
+          ),
+        ),
+        RandomAction.values.toSet().difference({
+          RandomAction.signIn,
+          RandomAction.synchronize,
+          RandomAction.requestFullState,
+          RandomAction.sendToBackground,
+          RandomAction.goOffline,
+        }),
+      );
+    });
+
+    test('a device without a list creates one but changes none', () {
+      final possible = possibleActions(condition());
+
+      expect(possible, contains(RandomAction.createList));
+      expect(
+        possible.intersection({
+          RandomAction.openList,
+          RandomAction.renameList,
+          RandomAction.deleteList,
+          RandomAction.addItem,
+          RandomAction.undoDeletion,
+          ..._itemActions,
+        }),
+        isEmpty,
+      );
+    });
+
+    test('a device without an item adds one but changes none', () {
+      final possible = possibleActions(
+        condition(listCount: 1, isUndoOffered: true),
+      );
+
+      expect(
+        possible,
+        containsAll([RandomAction.addItem, RandomAction.undoDeletion]),
+      );
+      expect(possible.intersection(_itemActions), isEmpty);
+    });
+
+    test('a device that shows eight lists creates no further one', () {
+      expect(
+        possibleActions(condition(listCount: 8)),
+        isNot(contains(RandomAction.createList)),
+      );
+    });
   });
 
   test('a failure names seed, position, error and the last 20 lines', () {

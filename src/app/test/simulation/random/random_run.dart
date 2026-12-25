@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:app/app/features/shopping_list/models/writing/shopping_write_holds.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -7,23 +8,30 @@ import '../device/device_snapshot.dart';
 import '../device/simulated_device.dart';
 import '../environment/simulation_bootstrap.dart';
 import '../environment/simulation_environment.dart';
+import 'action_counts.dart';
 import 'device_actions.dart';
 import 'random_step.dart';
 
 const _failureProtocolLength = 20;
 
 /// Lets three devices of a new user act at random and expects all of them to
-/// end up equal to a fresh device.
+/// end up equal to a fresh device. Adds the actions to [totals].
 Future<void> runRandomly(
   SimulationEnvironment environment, {
   required int seed,
   required int steps,
+  required ActionCounts totals,
 }) async {
   final protocol = <String>[];
+  final counts = ActionCounts();
   // A run that exceeds its time limit still reaches its tear-down.
   addTearDown(
     () => debugPrintSynchronously(
-      ['Protocol of seed $seed:', ...protocol].join('\n'),
+      [
+        'Protocol of seed $seed:',
+        ...protocol,
+        'Actions of seed $seed: $counts',
+      ].join('\n'),
     ),
   );
   var position = 'the start of the run';
@@ -40,7 +48,7 @@ Future<void> runRandomly(
     for (final device in devices) {
       await device.synchronize();
     }
-    final actions = DeviceActions();
+    final actions = DeviceActions(simulation);
     await actions.registerFirstList(devices.first);
 
     final generator = RandomStepGenerator(seed);
@@ -54,6 +62,8 @@ Future<void> runRandomly(
         'step $number, +${step.clockAdvance.inMilliseconds} ms, '
         '${device.name}: ${action.description}',
       );
+      counts.add(action.kind);
+      totals.add(action.kind);
       await action.run();
     }
 
@@ -80,7 +90,15 @@ Future<void> _expectConvergence(
 ) async {
   for (final device in devices) {
     device.isOffline = false;
+    if (device.account == null) {
+      await simulation.signIn(device);
+      await device.synchronize();
+    }
   }
+  await simulation.clock.advance(
+    deletionCommandHold(longerDeletionUndoDuration) +
+        const Duration(seconds: 1),
+  );
   // The first device only learns in the second pass what the others sent.
   for (var pass = 0; pass < 2; pass++) {
     for (final device in devices) {
