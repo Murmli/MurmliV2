@@ -1,4 +1,5 @@
 import type { Routes } from "@angular/router";
+import { AiUsage } from "./ai-usage/ai-usage";
 import { NotFound } from "./not-found/not-found";
 import { Settings } from "./settings/settings";
 import { Start } from "./start/start";
@@ -9,6 +10,11 @@ export const routes: Routes = [
 		path: "einstellungen",
 		component: Settings,
 		title: "Einstellungen – Murmli Admin",
+	},
+	{
+		path: "ki-verbrauch",
+		component: AiUsage,
+		title: "Verbrauch der KI – Murmli Admin",
 	},
 	{
 		path: "**",

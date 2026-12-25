@@ -14,18 +14,21 @@
 					<nav aria-label="Hauptnavigation" class="flex flex-wrap gap-x-6 gap-y-3">
 						<a routerLink="/" routerLinkActive [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page" class="navigation-link">Start</a>
 						<a routerLink="/einstellungen" routerLinkActive ariaCurrentWhenActive="page" class="navigation-link">Einstellungen</a>
+						<a routerLink="/ki-verbrauch" routerLinkActive ariaCurrentWhenActive="page" class="navigation-link">KI-Verbrauch</a>
 					</nav>
 				}
 			</div>
-			<p class="text-sm text-ink-secondary">
-				Konto-ID <span class="font-mono break-all text-ink">{{ state.accountId }}</span>
-			</p>
-			<button
-				type="button"
-				class="button"
-				[attr.aria-disabled]="signOutStatus() === 'running'"
-				(click)="signOut()"
-			>Abmelden</button>
+			<div class="flex flex-wrap items-center gap-x-6 gap-y-3">
+				<p class="text-sm text-ink-secondary">
+					Konto-ID <span class="font-mono break-all text-ink">{{ state.accountId }}</span>
+				</p>
+				<button
+					type="button"
+					class="button"
+					[attr.aria-disabled]="signOutStatus() === 'running'"
+					(click)="signOut()"
+				>Abmelden</button>
+			</div>
 			@if (signOutStatus() === "failed") {
 				<p role="alert" class="w-full text-primary-text">
 					Das Abmelden ist fehlgeschlagen, du bist noch angemeldet. Bitte versuche es erneut.

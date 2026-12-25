@@ -1,0 +1,131 @@
+@let labels = { answers: "Antworten", inputTokens: "Input-Tokens", outputTokens: "Output-Tokens" };
+<h1 class="text-3xl font-semibold">Verbrauch der KI</h1>
+<p class="mt-4">Gezählt wird jede Antwort des KI-Anbieters, auch eine verworfene. Tage zählen nach deutscher Zeit.</p>
+<p class="mt-4 border-l-4 border-primary pl-3">
+	Aufrufe ohne lesbare Antwort, etwa nach einer Zeitüberschreitung, fehlen hier. Die Rechnung des Anbieters kann deshalb höher sein.
+</p>
+@if (period()) {
+	<form [formRoot]="periodForm" class="mt-8 flex flex-wrap items-end gap-x-6 gap-y-4" aria-label="Zeitraum">
+		<label class="flex flex-col gap-1">
+			Von
+			<input type="date" appDateField class="field" [formField]="periodForm.from" [attr.aria-invalid]="isRefused()" [attr.aria-describedby]="isRefused() ? 'period-error' : null">
+		</label>
+		<label class="flex flex-col gap-1">
+			Bis
+			<input type="date" appDateField class="field" [formField]="periodForm.to" [attr.aria-invalid]="isRefused()" [attr.aria-describedby]="isRefused() ? 'period-error' : null">
+		</label>
+		<button type="submit" class="button">Anzeigen</button>
+	</form>
+	@if (isRefused()) {
+		<p role="alert" id="period-error" class="mt-3 text-primary-text">
+			Dieser Zeitraum ist nicht möglich. Gib beide Tage an, das Ende nicht vor dem Beginn und höchstens 366 Tage.
+		</p>
+	}
+	@if (defaultReport.error() && !hasFailed()) {
+		<p role="alert" class="mt-4 text-primary-text">Die Schnellauswahl konnte nicht geladen werden.</p>
+		<button type="button" class="button mt-3" (click)="retry()">Schnellauswahl erneut laden</button>
+	} @else {
+		<div class="mt-4 flex flex-wrap gap-3">
+			@for (dayCount of dayCounts; track dayCount) {
+				<button type="button" class="button" [attr.aria-disabled]="today() === null" (click)="showLastDays(dayCount)">Letzte {{ dayCount }} Tage</button>
+			}
+		</div>
+	}
+}
+@if (usage(); as usage) {
+	<section class="mt-10">
+		<h2 class="text-xl font-semibold">Summe vom {{ usage.from | date: "dd.MM.yyyy" }} bis {{ usage.to | date: "dd.MM.yyyy" }}</h2>
+		<dl class="mt-4 grid gap-x-6 gap-y-4 sm:grid-cols-3">
+			@for (measure of measures; track measure) {
+				<div>
+					<dt class="text-ink-secondary">{{ labels[measure] }}</dt>
+					<dd class="text-2xl font-semibold">{{ usage.total[measure] | number }}</dd>
+				</div>
+			}
+		</dl>
+	</section>
+	<section class="mt-10">
+		<h2 class="text-xl font-semibold">Verlauf je Tag</h2>
+		<fieldset class="mt-4">
+			<legend class="sr-only">Wert im Diagramm</legend>
+			<div class="flex flex-wrap gap-x-6 gap-y-2">
+				@for (measure of measures; track measure) {
+					<label class="flex items-center gap-2">
+						<input type="radio" class="size-5 accent-primary-text" [value]="measure" [formField]="measureForm">
+						{{ labels[measure] }}
+					</label>
+				}
+			</div>
+		</fieldset>
+		<app-day-chart class="mt-4" [label]="labels[measureForm().value()]" [values]="chartValues()" />
+		<details class="mt-4">
+			<summary class="w-fit cursor-pointer rounded-sm font-semibold text-primary-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-text">Alle Tage als Tabelle</summary>
+			<div appScrollRegion="Verbrauch je Tag" class="mt-3">
+				<table class="w-full text-right text-sm tabular-nums">
+					<thead class="border-b border-ink-secondary align-bottom text-ink-secondary">
+						<tr>
+							<th scope="col" class="py-2 text-left">Tag</th>
+							@for (measure of measures; track measure) {
+								<th scope="col" class="py-2 pl-2 sm:pl-4">{{ labels[measure] }}</th>
+							}
+						</tr>
+					</thead>
+					<tbody>
+						@for (day of usage.days; track day.day) {
+							<tr>
+								<th scope="row" class="py-1 text-left font-normal">{{ day.day | date: "dd.MM.yyyy" }}</th>
+								@for (measure of measures; track measure) {
+									<td class="py-1 pl-2 sm:pl-4">{{ day.sum[measure] | number }}</td>
+								}
+							</tr>
+							@for (group of day.groups; track $index) {
+								<tr class="align-top text-ink-secondary">
+									<th scope="row" class="py-1 pl-4 text-left font-normal"><span class="font-mono">{{ group.model }}</span>, {{ describeAction(group.actionKind) }}</th>
+									@for (measure of measures; track measure) {
+										<td class="py-1 pl-2 sm:pl-4">{{ group.sum[measure] | number }}</td>
+									}
+								</tr>
+							}
+						}
+					</tbody>
+				</table>
+			</div>
+		</details>
+	</section>
+	<section class="mt-10">
+		<h2 class="text-xl font-semibold">Je Modell und Aktion</h2>
+		<div appScrollRegion="Verbrauch je Modell und Aktion" class="mt-3">
+			<table class="w-full text-right text-sm tabular-nums">
+				<thead class="border-b border-ink-secondary align-bottom text-ink-secondary">
+					<tr>
+						<th scope="col" class="py-2 text-left">Modell</th>
+						<th scope="col" class="py-2 pl-2 text-left sm:pl-4">Aktion</th>
+						@for (measure of measures; track measure) {
+							<th scope="col" class="py-2 pl-2 sm:pl-4">{{ labels[measure] }}</th>
+						}
+					</tr>
+				</thead>
+				<tbody class="align-top">
+					@for (group of usage.groups; track $index) {
+						<tr>
+							<th scope="row" class="py-1 text-left font-mono font-normal">{{ group.model }}</th>
+							<td class="py-1 pl-2 text-left sm:pl-4">{{ describeAction(group.actionKind) }}</td>
+							@for (measure of measures; track measure) {
+								<td class="py-1 pl-2 sm:pl-4">{{ group.sum[measure] | number }}</td>
+							}
+						</tr>
+					} @empty {
+						<tr>
+							<td colspan="5" class="py-1 text-left text-ink-secondary">Kein Verbrauch in diesem Zeitraum.</td>
+						</tr>
+					}
+				</tbody>
+			</table>
+		</div>
+	</section>
+} @else if (report().isLoading()) {
+	<p role="status" class="mt-10 text-ink-secondary">Der Verbrauch wird geladen.</p>
+} @else if (hasFailed()) {
+	<p role="alert" class="mt-10 text-primary-text">Der Verbrauch konnte nicht geladen werden.</p>
+	<button type="button" class="button mt-6" (click)="retry()">Erneut versuchen</button>
+}
