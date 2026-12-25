@@ -3,6 +3,8 @@ import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 
+import 'arguments.dart';
+
 const _tailLength = 20;
 
 final _token = RegExp(
@@ -16,7 +18,10 @@ String maskTokens(String text) => text.replaceAll(_token, '<token>');
 class TestEvent {
   const TestEvent._(
     this.text, {
+    this.testId,
+    this.testName,
     this.error,
+    this.isTestEnd = false,
     this.isPassedTest = false,
     this.isSuccessfulEnd = false,
   });
@@ -28,18 +33,24 @@ class TestEvent {
     } on FormatException {
       json = null;
     }
+    final testId = switch (json) {
+      {'testID': final int id} || {'test': {'id': final int id}} => id,
+      _ => null,
+    };
     return switch (json) {
       {
         'type': 'error',
         'error': final String error,
         'stackTrace': final String stackTrace,
       } =>
-        TestEvent._('$error\n$stackTrace', error: error),
+        TestEvent._('$error\n$stackTrace', testId: testId, error: error),
       {'type': 'print', 'message': final String message} => TestEvent._(
         message,
       ),
       {'type': 'testStart', 'test': {'name': final String name}} => TestEvent._(
         'Test: $name',
+        testId: testId,
+        testName: name,
       ),
       {
         'type': 'testDone',
@@ -49,6 +60,8 @@ class TestEvent {
       } =>
         TestEvent._(
           skipped ? 'Result: skipped' : 'Result: $result',
+          testId: testId,
+          isTestEnd: true,
           // Loading a test file counts as a hidden test.
           isPassedTest: result == 'success' && !hidden && !skipped,
         ),
@@ -61,31 +74,117 @@ class TestEvent {
   }
 
   final String text;
+  final int? testId;
+  final String? testName;
   final String? error;
+  final bool isTestEnd;
   final bool isPassedTest;
   final bool isSuccessfulEnd;
 }
 
-/// Whether a test ran and passed. The exit code 0 of `flutter test` also covers
-/// a run that skipped every test.
-bool provesPass(List<TestEvent> events) =>
-    events.any((event) => event.isPassedTest) &&
-    events.any((event) => event.isSuccessfulEnd);
+/// What `flutter test` reported about the tests of [selection].
+class SimulationReport {
+  SimulationReport(this.selection);
 
-/// The errors of a run, or the end of its output when it reported none.
-String failureText({required List<TestEvent> events}) {
-  final errors = [for (final event in events) ?event.error];
-  if (errors.isNotEmpty) {
-    return maskTokens(errors.join('\n'));
+  final SimulationSelection selection;
+  final _outputTail = ListQueue<String>();
+
+  /// In the order they appeared. The key null collects errors of no test.
+  final _tests = <int?, _ReportedTest>{};
+  var _endedSuccessfully = false;
+
+  int get finishedSeeds =>
+      _seedTests.values.where((test) => test.hasEnded).length;
+
+  /// Whether every selected test ran and passed. The exit code 0 of `flutter
+  /// test` also covers a run that skipped every test.
+  bool get provesPass {
+    final seedTests = _seedTests;
+    return _endedSuccessfully &&
+        _fixedFlowSatisfied &&
+        selection.seeds.numbers.every(
+          (seed) => seedTests[seed]?.hasPassed ?? false,
+        );
   }
-  final lines = [
-    for (final event in events) ...const LineSplitter().convert(event.text),
-  ];
-  return maskTokens(
-    lines
-        .skip(lines.length > _tailLength ? lines.length - _tailLength : 0)
-        .join('\n'),
-  );
+
+  Map<int, _ReportedTest> get _seedTests {
+    final testsByName = {for (final test in _tests.values) ?test.name: test};
+    return {
+      for (final seed in selection.seeds.numbers)
+        seed: ?testsByName[seedTestName(seed)],
+    };
+  }
+
+  bool get _fixedFlowSatisfied {
+    final seedTests = _seedTests.values.toSet();
+    return !selection.includesFixedFlow ||
+        _tests.values.any(
+          (test) => test.hasPassed && !seedTests.contains(test),
+        );
+  }
+
+  void add(TestEvent event) {
+    for (final line in const LineSplitter().convert(event.text)) {
+      _outputTail.add(line);
+      if (_outputTail.length > _tailLength) {
+        _outputTail.removeFirst();
+      }
+    }
+    _endedSuccessfully |= event.isSuccessfulEnd;
+    if (event.testId == null && event.error == null) {
+      return;
+    }
+    final test = _tests.putIfAbsent(event.testId, _ReportedTest.new);
+    test.name ??= event.testName;
+    test.hasEnded |= event.isTestEnd;
+    test.endedAsPassed |= event.isPassedTest;
+    if (event.error case final error?) {
+      test.errors.add(error);
+    }
+  }
+
+  /// The errors of the run, each failed seed with the command that repeats it,
+  /// and the selected tests that are missing. It starts with [reason], or
+  /// without one and without any error with the end of the output.
+  String failureText({String? reason}) {
+    final seedTests = _seedTests;
+    final seeds = {
+      for (final MapEntry(key: seed, value: test) in seedTests.entries)
+        test: seed,
+    };
+    final missing = [
+      for (final seed in selection.seeds.numbers)
+        if (!seedTests.containsKey(seed)) seedTestName(seed),
+    ];
+    return maskTokens(
+      [
+        if (reason != null)
+          reason
+        else if (_tests.values.every((test) => test.errors.isEmpty))
+          ..._outputTail,
+        for (final test in _tests.values) ...[
+          ...test.errors,
+          if (seeds[test] case final seed? when !test.hasPassed) ...[
+            if (test.errors.isEmpty) '${test.name} did not pass.',
+            'Repeat with: '
+                '${repeatCommand(seed: seed, steps: selection.steps)}',
+          ],
+        ],
+        if (!_fixedFlowSatisfied) 'The fixed flow did not pass.',
+        if (missing.isNotEmpty) 'Did not run: ${missing.join(', ')}',
+      ].join('\n'),
+    );
+  }
+}
+
+class _ReportedTest {
+  String? name;
+  final errors = <String>[];
+  var hasEnded = false;
+  var endedAsPassed = false;
+
+  /// An error can still follow the end of a passed test.
+  bool get hasPassed => endedAsPassed && errors.isEmpty;
 }
 
 /// The only writer of child output to a file, so no token reaches the disk.
@@ -141,20 +240,20 @@ class RunLog {
 /// seconds behind it until [end] is called. A [transient] line exists only in a
 /// terminal and is gone after [end], so that the result can take its place.
 class ProgressLine {
-  ProgressLine(this._text, {this.transient = false}) : _width = _text.length {
+  ProgressLine(this.text, {this.transient = false}) : _width = text.length {
     if (!stdout.hasTerminal) {
       if (!transient) {
-        stdout.writeln(_text);
+        stdout.writeln(text);
       }
       return;
     }
     _shown = this;
-    stdout.write(_text);
+    stdout.write(text);
     final elapsed = Stopwatch()..start();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      final counted = '$_text (${elapsed.elapsed.inSeconds} s)';
+      final counted = '$text (${elapsed.elapsed.inSeconds} s)';
+      stdout.write('\r${counted.padRight(_width)}');
       _width = counted.length;
-      stdout.write('\r$counted');
     });
   }
 
@@ -163,7 +262,8 @@ class ProgressLine {
   /// Ends the line that counts in the terminal, so that a message can follow.
   static void endShown() => _shown?.end();
 
-  final String _text;
+  /// A new text shows up in the terminal with the next second or [end].
+  String text;
   final bool transient;
   Timer? _timer;
   int _width;
@@ -173,7 +273,7 @@ class ProgressLine {
       timer.cancel();
       _timer = null;
       stdout.write(
-        transient ? '\r${' ' * _width}\r' : '\r${_text.padRight(_width)}\n',
+        transient ? '\r${' ' * _width}\r' : '\r${text.padRight(_width)}\n',
       );
     }
   }

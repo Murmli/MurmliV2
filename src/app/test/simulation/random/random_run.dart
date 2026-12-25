@@ -1,0 +1,124 @@
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../device/device_snapshot.dart';
+import '../device/simulated_device.dart';
+import '../environment/simulation_bootstrap.dart';
+import '../environment/simulation_environment.dart';
+import 'device_actions.dart';
+import 'random_step.dart';
+
+const _failureProtocolLength = 20;
+
+/// Lets three devices of a new user act at random and expects all of them to
+/// end up equal to a fresh device.
+Future<void> runRandomly(
+  SimulationEnvironment environment, {
+  required int seed,
+  required int steps,
+}) async {
+  final protocol = <String>[];
+  // A run that exceeds its time limit still reaches its tear-down.
+  addTearDown(
+    () => debugPrintSynchronously(
+      ['Protocol of seed $seed:', ...protocol].join('\n'),
+    ),
+  );
+  var position = 'the start of the run';
+  try {
+    final simulation = await SimulationBootstrap.start(environment);
+    final devices = [
+      await simulation.createDevice('device a'),
+      await simulation.createDevice(
+        'device b',
+        clockOffset: const Duration(seconds: 4),
+      ),
+      await simulation.createDevice('device c'),
+    ];
+    for (final device in devices) {
+      await device.synchronize();
+    }
+    final actions = DeviceActions();
+    await actions.registerFirstList(devices.first);
+
+    final generator = RandomStepGenerator(seed);
+    for (var number = 1; number <= steps; number++) {
+      position = 'step $number';
+      final step = generator.next();
+      await simulation.clock.advance(step.clockAdvance);
+      final device = pickTarget(step.device, devices);
+      final action = await actions.plan(device, step);
+      protocol.add(
+        'step $number, +${step.clockAdvance.inMilliseconds} ms, '
+        '${device.name}: ${action.description}',
+      );
+      await action.run();
+    }
+
+    position = 'the end of the run';
+    await _expectConvergence(simulation, devices);
+  } on Object catch (error, stackTrace) {
+    Error.throwWithStackTrace(
+      TestFailure(
+        describeFailure(
+          seed: seed,
+          position: position,
+          error: error,
+          protocol: protocol,
+        ),
+      ),
+      stackTrace,
+    );
+  }
+}
+
+Future<void> _expectConvergence(
+  SimulationBootstrap simulation,
+  List<SimulatedDevice> devices,
+) async {
+  for (final device in devices) {
+    device.isOffline = false;
+  }
+  // The first device only learns in the second pass what the others sent.
+  for (var pass = 0; pass < 2; pass++) {
+    for (final device in devices) {
+      await device.synchronize();
+    }
+  }
+  final fresh = await simulation.createDevice('fresh device');
+  await fresh.synchronize();
+
+  final expected = await readDeviceSnapshot(fresh.database);
+  final differences = [
+    for (final device in devices)
+      ...describeDifferences(
+        firstName: device.name,
+        first: await readDeviceSnapshot(device.database),
+        secondName: fresh.name,
+        second: expected,
+      ),
+  ];
+  if (differences.isNotEmpty) {
+    fail(['The devices differ:', ...differences].join('\n'));
+  }
+  for (final device in [...devices, fresh]) {
+    expect(device.ledger.openCommands, isEmpty, reason: device.name);
+    await device.expectNoNotices();
+    device.expectNoReportedProblem();
+  }
+  simulation.guard.throwIfViolated();
+}
+
+String describeFailure({
+  required int seed,
+  required String position,
+  required Object error,
+  required List<String> protocol,
+}) => [
+  'The run of seed $seed failed at $position:',
+  '$error',
+  'The last steps:',
+  ...protocol.skip(max(0, protocol.length - _failureProtocolLength)),
+].join('\n');

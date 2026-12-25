@@ -11,4 +11,8 @@ class SimulationClock {
   Future<void> advance(Duration duration) async {
     _now = await _environment.advanceClock(duration);
   }
+
+  Future<void> moveTo(DateTime time) async {
+    _now = await _environment.setClock(time);
+  }
 }

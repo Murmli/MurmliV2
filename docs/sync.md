@@ -1274,15 +1274,27 @@ Ein Konto legt `GET /v1/users/me` mit einem Token der Steuer-App an, vorher antw
 
 ### Simulation der App
 
-Die Simulation lässt Geräte ohne Oberfläche, gebaut aus den Providern und dem Datenbankcode der App, über die echte API gegen die [Simulationsumgebung](#simulationsumgebung) abgleichen. Heute läuft ein fester Ablauf: Zwei Geräte desselben, je Lauf neuen Nutzers melden sich an und gleichen ab. Gerät a legt eine Liste mit einem Artikel an, und nach dem Abgleich haben beide denselben lokalen Stand. Dann meldet sich a ab, und b startet neu: a hat keine Sitzung und keine Listen mehr, b bleibt angemeldet und behält seinen Stand.
+Die Simulation lässt Geräte ohne Oberfläche, gebaut aus den Providern und dem Datenbankcode der App, über die echte API gegen die [Simulationsumgebung](#simulationsumgebung) abgleichen. Es gibt einen festen Ablauf und [zufällige Läufe](#zufällige-läufe).
 
-Entschieden, noch nicht gebaut: zufällige Abläufe, Störungen, weitere Aktionen und die übrigen Prüfungen der Simulation. Entfällt, sobald [#136](https://github.com/Murmli/MurmliV2/issues/136) abgeschlossen ist.
+Im festen Ablauf melden sich zwei Geräte desselben, je Lauf neuen Nutzers an und gleichen ab. Gerät a legt eine Liste mit einem Artikel an, und nach dem Abgleich haben beide denselben lokalen Stand. Dann meldet sich a ab, und b startet neu: a hat keine Sitzung und keine Listen mehr, b bleibt angemeldet und behält seinen Stand.
 
-Start in `src/app` mit `fvm dart run tool/sync_simulation.dart` (in VS Code die Task `App: sync simulation`). Der Befehl läuft unter Windows, macOS und Linux und nimmt keine Argumente. Er braucht Docker, startet es aber nie selbst.
+Entschieden, noch nicht gebaut: Störungen, weitere Aktionen und die übrigen Prüfungen der Simulation. Entfällt, sobald [#136](https://github.com/Murmli/MurmliV2/issues/136) abgeschlossen ist.
 
-Ein Lauf prüft Docker, beendet Reste früherer Läufe, baut und startet die Umgebung (dafür gilt eine gemeinsame Frist von 5 Minuten), führt `flutter test test/simulation/convergence_simulation.dart` aus und beendet die Umgebung wieder. Im Terminal steht je Abschnitt eine Zeile. Bestanden ist der Ablauf nur, wenn `flutter test` mit 0 endet und einen bestandenen Test meldet. Ein Lauf ohne Test, etwa mit `skip`, schlägt also fehl. Endet `flutter test` nicht innerhalb von 10 Minuten, bricht der Befehl den Lauf ab. Schlägt der Lauf fehl, nennt der Befehl die Ursache, bei abweichenden Geräten jede abweichende Stelle, und den Pfad der Protokolle. Der Exit-Code ist 0, wenn der Ablauf bestanden hat und nichts übrig ist, nach Strg+C 130, sonst 1. Ein unerwarteter Fehler des Befehls, etwa eine geschlossene Ausgabe (`… | head -1`), beendet den Lauf auf demselben Weg wie Strg+C, mit Exit-Code 1. Lässt sich ein Protokoll nicht mehr schreiben, meldet der Befehl das einmal und läuft weiter.
+Start in `src/app` mit `fvm dart run tool/sync_simulation.dart` (in VS Code die Task `App: sync simulation`). Der Befehl läuft unter Windows, macOS und Linux. Er braucht Docker, startet es aber nie selbst. Ohne Argumente laufen der feste Ablauf und die Startwerte 1 bis 5 mit je 100 Schritten. `--seeds 17` oder `--seeds 1-200` wählt andere Startwerte und lässt den festen Ablauf weg, `--steps` die Zahl der Schritte (1 bis 400).
+
+Ein Lauf prüft Docker, beendet Reste früherer Läufe, baut und startet die Umgebung (dafür gilt eine gemeinsame Frist von 5 Minuten), führt `flutter test` mit den Dateien `convergence_simulation.dart` und `random_simulation.dart` aus `test/simulation` aus (nacheinander, weil sie sich Server und Uhr teilen) und beendet die Umgebung wieder. Im Terminal steht je Abschnitt eine Zeile. Bestanden ist der Lauf nur, wenn `flutter test` mit 0 endet und jeden gewählten Startwert und, wenn gewählt, den festen Ablauf als bestanden meldet. Ein Lauf ohne Test, etwa mit `skip`, schlägt also fehl. Ein Startwert darf 1 Minute und 0,5 s je Schritt dauern, `flutter test` insgesamt 10 Minuten und diese Zeit je Startwert; danach bricht der Befehl den Lauf ab. Schlägt der Lauf fehl, nennt der Befehl die Ursache, bei abweichenden Geräten jede abweichende Stelle, und den Pfad der Protokolle. Der Exit-Code ist 0, wenn der Lauf bestanden hat und nichts übrig ist, nach Strg+C 130, sonst 1. Ein unerwarteter Fehler des Befehls, etwa eine geschlossene Ausgabe (`… | head -1`), beendet den Lauf auf demselben Weg wie Strg+C, mit Exit-Code 1. Lässt sich ein Protokoll nicht mehr schreiben, meldet der Befehl das einmal und läuft weiter.
 
 Die Protokolle von Umgebung und Testlauf liegen unter `src/app/build/sync_simulation` und bleiben dort, bis der Ordner `build` geleert wird (etwa mit `fvm flutter clean`). Tokens sind in Terminal und Dateien durch `<token>` ersetzt.
+
+#### Zufällige Läufe
+
+Drei Geräte eines neuen Nutzers führen nacheinander zufällige Schritte aus: Liste anlegen, Artikel hinzufügen, abhaken oder wieder öffnen, abgleichen, offline gehen, offline eine Runde versuchen und wieder online gehen. Vor jedem Schritt rückt die gemeinsame Uhr um 0 bis 8 s vor. Jeder Startwert beginnt wieder bei der Zeit, die der Server vor dem ersten hatte, denn ein Lauf muss unter der Aufbewahrung von einer Stunde bleiben. Daher auch die Grenze von 400 Schritten.
+
+Derselbe Startwert ergibt dieselben Schritte, und die ersten 100 von 400 Schritten sind dieselben wie bei 100. Dafür zieht jeder Schritt gleich viele Zufallszahlen, auch wenn er sie nicht braucht, und Ziele wählt der Lauf nach der Reihenfolge, in der er sie angelegt hat, denn die IDs sind jedes Mal andere.
+
+Am Ende gehen alle Geräte online und gleichen ab. Bestanden ist der Lauf, wenn jedes denselben Stand hat wie ein frisch angemeldetes Gerät, kein Kommando mehr wartet, keins ohne erlaubten Grund aus der Warteschlange verschwunden ist und es weder Hinweise noch gemeldete Probleme gibt.
+
+Schlägt ein Startwert fehl, nennt die Ausgabe den Schritt, die Ursache, die letzten 20 Schritte und den Befehl, der den Lauf wiederholt. Alle Schritte stehen im Protokoll. 25 Startwerte mit je 400 Schritten dauerten am 2026-12-25 auf einem Mac in einer laufenden Umgebung 170 s.
 
 #### Abbruch und Reste
 
@@ -1313,14 +1325,15 @@ Ersetzt ist nur, was ein echtes Gerät oder `auth` bräuchte, und der Logger:
 | Einstellungen | `InMemorySharedPreferencesAsync` je Gerät | Sie brauchen die Plattform eines Geräts. |
 | Datenbankdatei | Datenbank im Speicher (`NativeDatabase.memory()`) | Kein Gerät schreibt auf die Platte; Schema und Datenbankcode sind die der App. |
 | Netzstatus | immer verbunden | Er kommt von der Plattform eines Geräts. |
-| Uhr | die stehende Uhr des Servers, bei Gerät b 4 s voraus | Die Zeiten der Geräte müssen zur gestellten Uhr der Umgebung passen, und Geräte gehen nie ganz gleich. |
+| Netz eines Geräts, das offline ist | Die Adapter von API und `auth` lassen jede Anfrage vor dem Senden mit einem Verbindungsfehler scheitern | Der Netzstatus allein hält keine Runde auf, und der Server darf von einem Gerät ohne Netz nichts sehen. |
+| Uhr | die gestellte Uhr des Servers, die der Zufallslauf vor jedem Schritt vorstellt, bei Gerät b 4 s voraus | Die Zeiten der Geräte müssen zur gestellten Uhr der Umgebung passen, und Geräte gehen nie ganz gleich. |
 | Fehlerberichte | `RecordingCrashReporter` | Ein Lauf sendet nichts, und er prüft, was die App gemeldet hätte. |
 | Logger | `Talker` ohne Konsolenausgabe | Die Ausgabe bleibt kurz; bei einem Fehler kommt sein Verlauf ins Protokoll. |
 | Flavor | `local` | Er bietet die Anmeldung per E-Mail, für die kein Anbieter nötig ist. |
 
 Alles andere ist der Code der App. Ein weiteres Ersatzteil braucht vorher die Zustimmung des Owners. Die Simulation liest `syncSchedulerProvider` nie, sondern löst ihre Runden selbst mit `SyncCore.runRound` aus. Die automatische Wiederholung fehlgeschlagener Provider durch Riverpod ist abgeschaltet.
 
-`flutter test` ohne Pfad führt den Ablauf nicht aus, weil seine Datei nicht auf `_test.dart` endet; die übrigen Tests unter `test/simulation` brauchen keine Umgebung und laufen mit. Eine Anfrage an eine Adresse außerhalb des eigenen Rechners lässt den Lauf scheitern und nennt die Adresse.
+`flutter test` ohne Pfad führt keinen dieser Läufe aus, weil ihre Dateien nicht auf `_test.dart` enden; die übrigen Tests unter `test/simulation` brauchen keine Umgebung und laufen mit. Eine Anfrage an eine Adresse außerhalb des eigenen Rechners lässt den Lauf scheitern und nennt die Adresse.
 
 #### macOS und Linux
 

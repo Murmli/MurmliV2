@@ -5,6 +5,7 @@ import 'package:app/app/core/sync/sync_core.dart';
 import 'package:app/app/core/sync/sync_round_outcome.dart';
 import 'package:app/app/features/settings/providers/account_actions_provider.dart';
 import 'package:app/app/features/shopping_list/models/writing/shopping_write_result.dart';
+import 'package:app/app/features/shopping_list/providers/items/shopping_item_actions_provider.dart';
 import 'package:app/app/features/shopping_list/providers/items/shopping_item_entry_provider.dart';
 import 'package:app/app/features/shopping_list/providers/lists/opened_shopping_list_provider.dart';
 import 'package:drift/native.dart';
@@ -122,6 +123,11 @@ class SimulatedDevice {
     fail('$name: another round is due after $_maxRoundsPerCompletion rounds');
   });
 
+  Future<void> synchronize() async {
+    await completeRound();
+    await settle();
+  }
+
   Future<void> attemptRoundOffline() async {
     await incarnation.run(() async {
       final outcome = await _runRound();
@@ -171,6 +177,36 @@ class SimulatedDevice {
     });
     await settle();
   }
+
+  Future<void> setChecked(String itemId, {required bool checked}) async {
+    await incarnation.run(() async {
+      final result = await incarnation.container
+          .read(shoppingItemActionsProvider)
+          .setChecked(itemId, checked: checked);
+      guard.throwIfViolated();
+      if (result is! ShoppingWritten) {
+        fail('$name: setting the check mark ended with $result');
+      }
+    });
+    await settle();
+  }
+
+  /// A notice tells of a change that was lost, which leaves equal states behind.
+  Future<void> expectNoNotices() async {
+    final notices = await database.select(database.syncNotices).get();
+    if (notices.isNotEmpty) {
+      fail(
+        '$name: sync notices '
+        '${notices.map((notice) => notice.toJson()).join(', ')}',
+      );
+    }
+  }
+
+  void expectNoReportedProblem() => expect(
+    crashReporter.calls.where((call) => call.startsWith('problem ')),
+    isEmpty,
+    reason: name,
+  );
 
   /// Waits for the work the providers start without returning a future.
   Future<void> settle() => _settle(ledger.observe);

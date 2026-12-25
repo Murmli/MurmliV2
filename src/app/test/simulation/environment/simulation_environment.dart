@@ -9,8 +9,8 @@ class SimulationEnvironment {
 
   factory SimulationEnvironment.fromPlatform() {
     final urls = readSimulationUrls(
-      apiUrls: _variable(apiUrlsVariable),
-      controlUrl: _variable(controlUrlVariable),
+      apiUrls: requireVariable(apiUrlsVariable),
+      controlUrl: requireVariable(controlUrlVariable),
     );
     return SimulationEnvironment(
       apiUrls: urls.apiUrls,
@@ -28,11 +28,14 @@ class SimulationEnvironment {
     return _serverTimeOf(response.data);
   }
 
-  Future<DateTime> advanceClock(Duration duration) async {
-    final response = await _control.post<Object?>(
-      '/clock',
-      data: {'advanceMilliseconds': duration.inMilliseconds},
-    );
+  Future<DateTime> advanceClock(Duration duration) =>
+      _changeClock({'advanceMilliseconds': duration.inMilliseconds});
+
+  Future<DateTime> setClock(DateTime time) =>
+      _changeClock({'setUnixMilliseconds': time.millisecondsSinceEpoch});
+
+  Future<DateTime> _changeClock(Map<String, int> change) async {
+    final response = await _control.post<Object?>('/clock', data: change);
     return _serverTimeOf(response.data);
   }
 
@@ -56,7 +59,7 @@ DateTime _serverTimeOf(Object? body) => switch (body) {
   _ => throw const FormatException('The response carries no server time.'),
 };
 
-String _variable(String name) =>
+String requireVariable(String name) =>
     Platform.environment[name] ??
     (throw StateError(
       '$name is not set. Run the simulation with '

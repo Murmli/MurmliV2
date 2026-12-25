@@ -81,6 +81,31 @@ void main() {
     expect(request.body, {'advanceMilliseconds': 5000});
   });
 
+  test('moving the clock sets every booted device to the time the server '
+      'answers plus its own offset', () async {
+    final answeredTime = simulationStart.subtract(const Duration(minutes: 3));
+    final clock = await clockAnsweredWith({
+      'serverTime': answeredTime.millisecondsSinceEpoch,
+    });
+    const offset = Duration(seconds: 4);
+    final fast = await bootDevice(
+      guard: guard,
+      clock: clock,
+      clockOffset: offset,
+    );
+    final requestedTime = simulationStart.subtract(const Duration(minutes: 5));
+
+    await clock.moveTo(requestedTime);
+
+    expect(timeOn(fast), answeredTime.add(offset));
+    final request = requests.single;
+    expect(request.method, 'POST');
+    expect(request.path, '/clock');
+    expect(request.body, {
+      'setUnixMilliseconds': requestedTime.millisecondsSinceEpoch,
+    });
+  });
+
   test('advancing the clock fails and keeps the time when the answer carries '
       'no server time', () async {
     final clock = await clockAnsweredWith(const <String, Object>{});
