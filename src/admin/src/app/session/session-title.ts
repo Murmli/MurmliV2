@@ -1,7 +1,7 @@
 import { effect, inject, Service, signal } from "@angular/core";
 import { Title } from "@angular/platform-browser";
 import { type RouterStateSnapshot, TitleStrategy } from "@angular/router";
-import { Session } from "./session";
+import { AdminAccess } from "./admin-access";
 
 @Service()
 export class SessionTitle extends TitleStrategy {
@@ -9,12 +9,12 @@ export class SessionTitle extends TitleStrategy {
 
 	constructor() {
 		super();
-		const session = inject(Session);
+		const adminAccess = inject(AdminAccess);
 		const title = inject(Title);
 		effect(() => {
 			const pageTitle = this.pageTitle();
 			title.setTitle(
-				session.state().status === "signed-in" && pageTitle
+				adminAccess.state() === "granted" && pageTitle
 					? pageTitle
 					: "Murmli Admin",
 			);

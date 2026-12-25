@@ -9,16 +9,19 @@ import {
 	viewChild,
 } from "@angular/core";
 import { RouterLink, RouterOutlet } from "@angular/router";
+import { NoAccess } from "./no-access/no-access";
+import { AdminAccess } from "./session/admin-access";
 import { Session, type SessionState } from "./session/session";
 import { SignIn } from "./sign-in/sign-in";
 
 @Component({
-	imports: [NgOptimizedImage, RouterLink, RouterOutlet, SignIn],
+	imports: [NgOptimizedImage, NoAccess, RouterLink, RouterOutlet, SignIn],
 	selector: "app-root",
 	templateUrl: "./app.html",
 })
 export class App {
 	protected readonly session = inject(Session);
+	protected readonly adminAccess = inject(AdminAccess);
 	protected readonly signOutStatus = linkedSignal<
 		SessionState,
 		"idle" | "running" | "failed"
@@ -28,14 +31,22 @@ export class App {
 	constructor() {
 		void this.session.restore();
 		// A failed sign-in sets a new signed-out state, which must not pull the focus off the button
-		const status = computed(() => this.session.state().status);
-		let isRestored = false;
+		const status = computed(() => {
+			const state = this.session.state();
+			return state.status === "signed-in"
+				? this.adminAccess.state()
+				: state.status;
+		});
+		let isLoaded = false;
+		let previous = status();
 		afterRenderEffect(() => {
 			const current = status();
-			if (isRestored) {
+			isLoaded ||= previous === "checking" && current === "signed-out";
+			if (isLoaded && document.activeElement === document.body) {
 				this.main().nativeElement.focus();
 			}
-			isRestored ||= current !== "restoring";
+			isLoaded ||= current !== "restoring" && current !== "checking";
+			previous = current;
 		});
 	}
 

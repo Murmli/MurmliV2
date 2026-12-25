@@ -26,7 +26,23 @@
 		</div>
 	</header>
 	<main #main tabindex="-1" class="mx-auto max-w-5xl px-6 py-12 outline-none">
-		<router-outlet />
+		@switch (adminAccess.state()) {
+			@case ("checking") {
+				<p role="status" class="text-ink-secondary">
+					Dein Zugang wird geprüft. Das kann einige Sekunden dauern.
+				</p>
+			}
+			@case ("unavailable") {
+				<p role="alert" class="text-primary-text">Dein Zugang konnte nicht geprüft werden.</p>
+				<button type="button" class="button mt-6" (click)="session.restore()">Erneut versuchen</button>
+			}
+			@case ("missing") {
+				<app-no-access [accountId]="state.accountId" />
+			}
+			@case ("granted") {
+				<router-outlet />
+			}
+		}
 	</main>
 } @else {
 	<main #main tabindex="-1" class="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-6 px-2 py-12 text-center outline-none">
