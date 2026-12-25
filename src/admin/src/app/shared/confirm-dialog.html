@@ -1,0 +1,15 @@
+<dialog
+	#dialog
+	class="m-auto w-[calc(100%-2rem)] max-w-lg rounded-md border border-primary bg-background p-6 text-ink backdrop:bg-black/60"
+	[attr.aria-labelledby]="id + '-heading'"
+	[attr.aria-describedby]="id + '-content'"
+>
+	<h2 class="text-xl font-semibold" [id]="id + '-heading'">{{ heading() }}</h2>
+	<div class="mt-4" [id]="id + '-content'">
+		<ng-content />
+	</div>
+	<div class="mt-6 flex flex-wrap gap-3">
+		<button type="button" class="button" (click)="dialog.close()">Abbrechen</button>
+		<button type="button" class="button" (click)="dialog.close('confirmed')">{{ confirmLabel() }}</button>
+	</div>
+</dialog>

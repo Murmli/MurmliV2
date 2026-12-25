@@ -1,0 +1,40 @@
+<button
+	type="button"
+	class="button"
+	[attr.aria-expanded]="isOpen()"
+	[attr.aria-label]="'Verlauf: ' + subject()"
+	(click)="isOpen.set(!isOpen())"
+>Verlauf</button>
+@if (isOpen()) {
+	<div class="w-full">
+		@if (history.hasValue()) {
+			<ol class="flex flex-col gap-4">
+				@for (change of history.value().changes; track $index) {
+					<li class="border-l-2 border-primary pl-4">
+						<p class="text-sm wrap-anywhere text-ink-secondary">
+							<time [attr.datetime]="change.changedAt | date: 'yyyy-MM-ddTHH:mm:ssZZZZZ'">{{ change.changedAt | date: "dd.MM.yyyy, HH:mm" }} Uhr</time>,
+							{{ change.changedBy ?? "Gelöschtes Konto" }}
+						</p>
+						<dl class="flex flex-wrap gap-x-6 wrap-anywhere">
+							<div class="flex gap-2">
+								<dt class="shrink-0 text-ink-secondary">Bisher</dt>
+								<dd>{{ describeValue()(change.oldValue) }}</dd>
+							</div>
+							<div class="flex gap-2">
+								<dt class="shrink-0 text-ink-secondary">Neu</dt>
+								<dd class="font-semibold">{{ describeValue()(change.newValue) }}</dd>
+							</div>
+						</dl>
+					</li>
+				} @empty {
+					<li class="text-ink-secondary">Bisher keine Änderung.</li>
+				}
+			</ol>
+		} @else if (history.isLoading()) {
+			<p role="status" class="text-ink-secondary">Der Verlauf wird geladen.</p>
+		} @else {
+			<p role="alert" class="text-primary-text">Der Verlauf konnte nicht geladen werden.</p>
+			<button type="button" class="button mt-3" (click)="reload()">Verlauf erneut laden</button>
+		}
+	</div>
+}

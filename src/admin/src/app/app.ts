@@ -8,14 +8,21 @@ import {
 	linkedSignal,
 	viewChild,
 } from "@angular/core";
-import { RouterLink, RouterOutlet } from "@angular/router";
+import { RouterLink, RouterLinkActive, RouterOutlet } from "@angular/router";
 import { NoAccess } from "./no-access/no-access";
 import { AdminAccess } from "./session/admin-access";
 import { Session, type SessionState } from "./session/session";
 import { SignIn } from "./sign-in/sign-in";
 
 @Component({
-	imports: [NgOptimizedImage, NoAccess, RouterLink, RouterOutlet, SignIn],
+	imports: [
+		NgOptimizedImage,
+		NoAccess,
+		RouterLink,
+		RouterLinkActive,
+		RouterOutlet,
+		SignIn,
+	],
 	selector: "app-root",
 	templateUrl: "./app.html",
 })

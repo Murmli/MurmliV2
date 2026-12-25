@@ -1,0 +1,111 @@
+export interface SettingText {
+	/** Settings per product with the same text belong together. */
+	readonly group: string;
+	readonly label: string;
+	readonly explanation?: string;
+	readonly productId?: string;
+	/** Only where a lower value destroys data. */
+	readonly lowerWarning?: string;
+}
+
+const texts = new Map<string, Omit<SettingText, "group" | "productId">>([
+	[
+		"StartingCredits",
+		{
+			label: "Startguthaben",
+			explanation: "Credits, mit denen ein neues Konto beginnt.",
+		},
+	],
+	[
+		"RefineShoppingListItemPrice",
+		{
+			label: "Preis für das Bereinigen",
+			explanation:
+				"Credits für das Bereinigen eines rohen Eintrags. Ein neuer Wert gilt für Aufträge, die danach starten.",
+		},
+	],
+	[
+		"RenewalTolerance",
+		{
+			label: "Toleranz nach dem Abo-Ende",
+			explanation:
+				"Wie lange ein Abo nach seinem Ende aktiv bleibt, solange RevenueCat kein Ende meldet.",
+			lowerWarning:
+				"Der neue Wert ist kleiner: Gilt dadurch das Abo eines Zahlers als beendet, wird seine Abo-Teilung endgültig aufgelöst.",
+		},
+	],
+	[
+		"DepletionTolerance",
+		{
+			label: "Toleranz nach dem Fall unter die Schwelle",
+			explanation:
+				"Wie lange die Auskunft, was ein Konto darf, beim bisherigen Grund bleibt, nachdem der Kontostand unter die Schwelle gefallen ist. Bei 0 wechselt sie sofort.",
+		},
+	],
+	[
+		"RevenueCatEventRetention",
+		{
+			label: "Aufbewahrung der RevenueCat-Ereignisse",
+			explanation:
+				"Wie lange ein Ereignis von RevenueCat nach seinem Empfang gespeichert bleibt. Ein kleinerer Wert löscht ältere Ereignisse endgültig.",
+			lowerWarning:
+				"Der neue Wert ist kleiner: Ältere Ereignisse von RevenueCat werden dadurch endgültig gelöscht.",
+		},
+	],
+	[
+		"RevenueCatDeletionRetention",
+		{
+			label: "Aufbewahrung der Löschvermerke für RevenueCat",
+			explanation:
+				"Wie lange ein Löschvermerk für RevenueCat nach dem letzten Löschen des Kunden bleibt. Für den Wert gilt eine Bedingung, die der Server nicht prüft, sie steht in Murmli/BackOffice#23. Ein kleinerer Wert löscht ältere Löschvermerke endgültig.",
+			lowerWarning:
+				"Der neue Wert ist kleiner: Ältere Löschvermerke für RevenueCat werden dadurch endgültig gelöscht.",
+		},
+	],
+	[
+		"SharedSubscriptionMaximumPersons",
+		{
+			label: "Höchstzahl der Personen",
+			explanation: "Wie viele Personen eine Abo-Teilung höchstens hat.",
+		},
+	],
+	[
+		"SharedSubscriptionInvitationLifetime",
+		{
+			label: "Gültigkeit einer Einladung",
+			explanation:
+				"Wie lange eine Einladung in eine Abo-Teilung und das Angebot einer Liste darin gelten. Ein neuer Wert gilt für Einladungen und Angebote, die danach entstehen.",
+		},
+	],
+	[
+		"SharedSubscriptionJoinLifetime",
+		{
+			label: "Wartezeit eines Beitritts",
+			explanation:
+				"Wie lange ein Beitritt zu einer Abo-Teilung auf den Zahler wartet. Ein neuer Wert gilt für Beitritte, die danach entstehen.",
+		},
+	],
+	[
+		"SubscriptionQuota",
+		{
+			label: "Kontingent",
+			explanation:
+				"Credits für einen bezahlten Zeitraum, je Produkt. Ein neuer Wert gilt ab dem nächsten Zeitraum, schon gebuchte Kontingente bleiben.",
+		},
+	],
+	[
+		"SubscriptionShareable",
+		{
+			label: "Abo teilbar",
+			explanation: "Ob sich ein Abo teilen lässt, je Produkt.",
+		},
+	],
+]);
+
+export function findSettingText(name: string): SettingText {
+	const [group, ...productId] = name.split(".");
+	const text = texts.get(group);
+	return text
+		? { ...text, group, productId: productId.join(".") }
+		: { group: name, label: name };
+}

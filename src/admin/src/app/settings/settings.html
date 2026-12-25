@@ -1,0 +1,22 @@
+<h1 class="text-3xl font-semibold">Einstellungen</h1>
+@if (page(); as page) {
+	<p class="mt-4">Eine Änderung gilt spätestens nach {{ page.appliesWithin }} überall.</p>
+	@for (group of page.groups; track group.text.group) {
+		<section class="mt-10">
+			<h2 class="text-xl font-semibold wrap-anywhere">{{ group.text.label }}</h2>
+			@if (group.text.explanation) {
+				<p class="mt-1 text-ink-secondary">{{ group.text.explanation }}</p>
+			}
+			<div class="mt-4 flex flex-col gap-8">
+				@for (setting of group.settings; track setting.name) {
+					<app-setting-item [setting]="setting" [appliesWithin]="page.appliesWithin" />
+				}
+			</div>
+		</section>
+	}
+} @else if (list.isLoading()) {
+	<p role="status" class="mt-4 text-ink-secondary">Die Einstellungen werden geladen.</p>
+} @else {
+	<p role="alert" class="mt-4 text-primary-text">Die Einstellungen konnten nicht geladen werden.</p>
+	<button type="button" class="button mt-6" (click)="list.reload()">Erneut versuchen</button>
+}
