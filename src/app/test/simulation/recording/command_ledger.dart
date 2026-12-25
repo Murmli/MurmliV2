@@ -1,6 +1,5 @@
 import 'package:app/app/core/database/app_database.dart';
 import 'package:app/app/core/sync/protocol/sync_request.dart';
-import 'package:app/app/core/sync/protocol/sync_response.dart';
 
 import 'sync_book.dart';
 
@@ -88,7 +87,7 @@ class CommandLedger {
         continue;
       }
       for (final result in response.results) {
-        if (_isFinal(result.status)) {
+        if (result.isFinal) {
           _answered.add(result.command.id);
         }
       }
@@ -136,12 +135,3 @@ class CommandLedger {
     '$_deviceName: command $id ($kind $dataType $recordId) $problem',
   );
 }
-
-bool _isFinal(SyncResultStatus status) => switch (status) {
-  SyncResultStatus.applied ||
-  SyncResultStatus.ignored ||
-  SyncResultStatus.rejected => true,
-  SyncResultStatus.failed ||
-  SyncResultStatus.accepted ||
-  SyncResultStatus.alreadyProcessed => false,
-};

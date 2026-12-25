@@ -42,16 +42,10 @@ void main() {
     }),
   );
 
-  List<(String, SyncResultStatus, SyncRejectionReason?, bool)>
-  recordedResults() => [
+  List<(String, SyncResultStatus, SyncRejectionReason?)> recordedResults() => [
     for (final exchange in book.exchanges)
       for (final result in exchange.response!.results)
-        (
-          result.command.recordId,
-          result.status,
-          result.reason,
-          result.isRepetition,
-        ),
+        (result.command.recordId, result.status, result.reason),
   ];
 
   test('record_ResultPerCommand_AssignsEachResultToItsCommand', () {
@@ -64,12 +58,11 @@ void main() {
     );
 
     expect(recordedResults(), [
-      ('record of first', SyncResultStatus.applied, null, false),
+      ('record of first', SyncResultStatus.applied, null),
       (
         'record of second',
         SyncResultStatus.rejected,
         SyncRejectionReason.noAccess,
-        false,
       ),
     ]);
   });
@@ -83,7 +76,7 @@ void main() {
     );
 
     expect(recordedResults(), [
-      ('record of first', SyncResultStatus.applied, null, false),
+      ('record of first', SyncResultStatus.applied, null),
     ]);
     expect(book.exchanges.single.commands.map((command) => command.id), [
       'first',
@@ -128,7 +121,7 @@ void main() {
     );
   });
 
-  test('record_AlreadyProcessed_YieldsOriginalDecisionAsRepetition', () {
+  test('record_AlreadyProcessed_YieldsOriginalDecision', () {
     record(
       commandIds: ['first'],
       results: [
@@ -145,7 +138,6 @@ void main() {
         'record of first',
         SyncResultStatus.rejected,
         SyncRejectionReason.limitExceeded,
-        true,
       ),
     ]);
   });

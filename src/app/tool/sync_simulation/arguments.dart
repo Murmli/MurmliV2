@@ -51,10 +51,8 @@ int parseSteps(String text) => switch (_positiveInteger(text)) {
   _ => throw const FormatException('needs a number from 1 to $_maximumSteps'),
 };
 
-/// The name of the test that runs [seed].
 String seedTestName(int seed) => 'seed $seed';
 
-/// The time the test of one seed may take.
 Duration seedLimit(int steps) =>
     const Duration(minutes: 1) + const Duration(milliseconds: 500) * steps;
 

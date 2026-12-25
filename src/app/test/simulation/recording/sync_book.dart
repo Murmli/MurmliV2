@@ -11,13 +11,20 @@ class RecordedResult {
     required this.command,
     required this.status,
     required this.reason,
-    required this.isRepetition,
   });
 
   final SyncRequestCommand command;
   final SyncResultStatus status;
   final SyncRejectionReason? reason;
-  final bool isRepetition;
+
+  bool get isFinal => switch (status) {
+    SyncResultStatus.applied ||
+    SyncResultStatus.ignored ||
+    SyncResultStatus.rejected => true,
+    SyncResultStatus.failed ||
+    SyncResultStatus.accepted ||
+    SyncResultStatus.alreadyProcessed => false,
+  };
 }
 
 /// The content of a response without its token.
@@ -26,33 +33,23 @@ class RecordedResponse {
     required this.results,
     required this.scopes,
     required this.removedScopes,
-    required this.coversAllScopes,
-    required this.hasMore,
-    required this.serverTime,
   });
 
   final List<RecordedResult> results;
   final List<SyncScopeBlock> scopes;
   final List<SyncRemovedScope> removedScopes;
-  final bool coversAllScopes;
-  final bool hasMore;
-
-  /// Unix milliseconds of the server clock.
-  final int serverTime;
 }
 
-/// One request to `/v1/sync` and its answer. The book is printed, so neither
-/// the token of the request nor the one of the response is kept.
+/// One request to `/v1/sync` and its answer. Neither token is kept, so that no
+/// failure output can contain one.
 class SyncExchange {
   const SyncExchange({
     required this.deviceName,
-    required this.statusCode,
     required this.commands,
     required this.response,
   });
 
   final String deviceName;
-  final int statusCode;
   final List<SyncRequestCommand> commands;
 
   /// Null for every status code except 200.
@@ -75,7 +72,6 @@ class SyncBook {
     _exchanges.add(
       SyncExchange(
         deviceName: deviceName,
-        statusCode: statusCode,
         commands: commands,
         response: statusCode == 200
             ? _withoutToken(
@@ -99,9 +95,6 @@ class SyncBook {
     ],
     scopes: response.scopes,
     removedScopes: response.removedScopes,
-    coversAllScopes: response.coversAllScopes,
-    hasMore: response.hasMore,
-    serverTime: response.serverTime,
   );
 
   RecordedResult _resolve(
@@ -125,7 +118,6 @@ class SyncBook {
       command: command,
       status: isRepetition ? original!.status : result.status,
       reason: isRepetition ? original!.reason : result.reason,
-      isRepetition: isRepetition,
     );
   }
 }

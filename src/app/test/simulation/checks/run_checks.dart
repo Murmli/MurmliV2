@@ -134,7 +134,7 @@ class RunChecks {
     }
     for (final result in response.results) {
       final RecordedResult(:command, :status, :reason) = result;
-      if (!_isFinal(status)) {
+      if (!result.isFinal) {
         continue;
       }
       final decision = [status.name, ?reason?.name].join(' ');
@@ -178,15 +178,6 @@ class RunChecks {
     ];
   }
 }
-
-bool _isFinal(SyncResultStatus status) => switch (status) {
-  SyncResultStatus.applied ||
-  SyncResultStatus.ignored ||
-  SyncResultStatus.rejected => true,
-  SyncResultStatus.failed ||
-  SyncResultStatus.accepted ||
-  SyncResultStatus.alreadyProcessed => false,
-};
 
 String _describeNotice(SyncNoticeRow notice) =>
     notice.kind == SyncNoticeKind.removedScope.name

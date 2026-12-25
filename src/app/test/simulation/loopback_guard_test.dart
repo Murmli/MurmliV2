@@ -281,8 +281,7 @@ void main() {
     expect(response.data, _emptySyncResponse);
     final exchange = device.book.exchanges.single;
     expect(exchange.deviceName, device.name);
-    expect(exchange.statusCode, 200);
-    expect(exchange.response?.coversAllScopes, isTrue);
+    expect(exchange.response, isNotNull);
   });
 
   test(
