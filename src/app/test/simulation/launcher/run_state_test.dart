@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../../tool/sync_simulation/processes.dart';
 import '../../../tool/sync_simulation/run_state.dart';
 
 void main() {
@@ -162,87 +161,5 @@ void main() {
       expect(stateFile().delete, throwsA(isA<PathAccessException>()));
       await holder.exitCode;
     }, testOn: 'windows');
-  });
-
-  group('selectLeftovers', () {
-    final recorded = fullState().processes;
-    final environment = recorded[ProcessRole.environment]!;
-    final testHost = recorded[ProcessRole.testHost]!;
-
-    test('a live launcher keeps its run from being selected', () {
-      final leftovers = selectLeftovers(
-        fullState(),
-        alive: {launcher, environment, testHost},
-      );
-
-      expect(leftovers, isNull);
-    });
-
-    test('a dead launcher leaves the processes that still match', () {
-      final leftovers = selectLeftovers(fullState(), alive: {testHost});
-
-      expect(leftovers, {ProcessRole.testHost: testHost});
-    });
-
-    for (final (description, other) in [
-      (
-        'another start time',
-        (
-          pid: environment.pid,
-          startedAt: '134000000000000009',
-          mark: environment.mark,
-        ),
-      ),
-      (
-        'another mark',
-        (pid: environment.pid, startedAt: environment.startedAt, mark: 'code'),
-      ),
-    ]) {
-      test('a reused id with $description is not selected', () {
-        final leftovers = selectLeftovers(fullState(), alive: {other});
-
-        expect(leftovers, isEmpty);
-      });
-    }
-
-    test('a Linux process is found after its name changed, not after a '
-        'reboot', () {
-      ProcStat stat(String name) => readProcStat(
-        '12 ($name) S 1 12 12 0 -1 4194304 1 0 0 0 0 0 0 0 20 0 1 0 987654 '
-        '1000 100',
-      );
-      final recordedAsShell = linuxIdentity(12, stat('bash'), bootId: 'first');
-      final state = RunState(
-        launcher: launcher,
-        processes: {ProcessRole.flutter: recordedAsShell},
-      );
-
-      expect(
-        selectLeftovers(
-          state,
-          alive: {linuxIdentity(12, stat('dart'), bootId: 'first')},
-        ),
-        {ProcessRole.flutter: recordedAsShell},
-      );
-      expect(
-        selectLeftovers(
-          state,
-          alive: {linuxIdentity(12, stat('bash'), bootId: 'second')},
-        ),
-        isEmpty,
-      );
-    });
-
-    test('a launcher id that another process holds by now is dead', () {
-      final leftovers = selectLeftovers(
-        fullState(),
-        alive: {
-          (pid: launcher.pid, startedAt: '134000000000000009', mark: 'dartvm'),
-          environment,
-        },
-      );
-
-      expect(leftovers, {ProcessRole.environment: environment});
-    });
   });
 }

@@ -106,19 +106,6 @@ class RunState {
   }
 }
 
-/// The recorded processes of [state] that are still [alive], or null while its
-/// launcher is, because then the run is not over.
-Map<ProcessRole, ProcessIdentity>? selectLeftovers(
-  RunState state, {
-  required Set<ProcessIdentity> alive,
-}) => alive.contains(state.launcher)
-    ? null
-    : {
-        for (final MapEntry(key: role, value: identity)
-            in state.processes.entries)
-          if (alive.contains(identity)) role: identity,
-      };
-
 Map<String, Object> _identityToJson(ProcessIdentity identity) => {
   'pid': identity.pid,
   'startedAt': identity.startedAt,

@@ -228,6 +228,49 @@ void main() {
       );
     });
 
+    test('a new holder of a recorded id with another mark is left alone', () {
+      final selected = selectProcessTree(
+        [root],
+        [
+          (
+            identity: (pid: root.pid, startedAt: root.startedAt, mark: 'code'),
+            parentPid: 1,
+          ),
+        ],
+      );
+
+      expect(selected, isEmpty);
+    });
+
+    test('a Linux process is found after its name changed, not after a '
+        'reboot', () {
+      ProcessIdentity running(String name, {required String bootId}) =>
+          linuxIdentity(
+            12,
+            readProcStat(
+              '12 ($name) S 1 12 12 0 -1 4194304 1 0 0 0 0 0 0 0 20 0 1 0 '
+              '987654 1000 100',
+            ),
+            bootId: bootId,
+          );
+      final recordedAsShell = running('bash', bootId: 'first');
+
+      expect(
+        selectProcessTree(
+          [recordedAsShell],
+          [(identity: running('dart', bootId: 'first'), parentPid: 1)],
+        ),
+        [recordedAsShell],
+      );
+      expect(
+        selectProcessTree(
+          [recordedAsShell],
+          [(identity: running('bash', bootId: 'second'), parentPid: 1)],
+        ),
+        isEmpty,
+      );
+    });
+
     test('a spared process and what it started are left alone', () {
       final selected = selectProcessTree(
         [root],

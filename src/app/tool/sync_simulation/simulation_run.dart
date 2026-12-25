@@ -213,11 +213,8 @@ Future<bool> stopLeftovers(
       );
       continue;
     }
-    final alive = await readProcessIdentities([
-      state.launcher.pid,
-      for (final identity in state.processes.values) identity.pid,
-    ]);
-    if (selectLeftovers(state, alive: alive) == null) {
+    final holder = await readProcessIdentities([state.launcher.pid]);
+    if (holder.contains(state.launcher)) {
       continue;
     }
     final unknown = await _recordMissedProcesses(state, file, content.written);
