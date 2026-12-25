@@ -1,0 +1,33 @@
+using Aspire.Hosting.JavaScript;
+using Murmli.Backend.Aspire.ContainerImage;
+using Murmli.Backend.Aspire.CustomDomain;
+
+namespace Murmli.Backend.Aspire.Admin;
+
+public static class Extensions
+{
+    public static IResourceBuilder<ContainerResource> AddAdmin(
+        this IDistributedApplicationBuilder builder,
+        IResourceBuilder<ProjectResource> api,
+        IResourceBuilder<NodeAppResource> auth
+    ) =>
+        builder
+            .AddDockerfile("admin", "../../admin")
+            .WithBuildArg("API_ORIGIN", api.GetPublicUrl())
+            .WithBuildArg("AUTH_ORIGIN", auth.GetPublicUrl())
+            // Fixed locally so the admin area has a stable address in the browser
+            .WithHttpEndpoint(port: builder.ExecutionContext.IsRunMode ? 5022 : null, targetPort: 8080)
+            .WithExternalHttpEndpoints()
+            .WithHttpHealthCheck("/")
+            .WithContainerImageTag()
+            .PublishAsAzureContainerApp(
+                (_, containerApp) =>
+                {
+                    containerApp.Template.Scale.MinReplicas = 0;
+                    containerApp.Template.Scale.MaxReplicas = 1;
+                    var container = containerApp.Template.Containers.Single().Value!;
+                    container.Resources.Cpu = 0.25;
+                    container.Resources.Memory = "0.5Gi";
+                }
+            );
+}

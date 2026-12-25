@@ -1,3 +1,4 @@
+using Murmli.Backend.Aspire.Admin;
 using Murmli.Backend.Aspire.Api;
 using Murmli.Backend.Aspire.ApplicationInsights;
 using Murmli.Backend.Aspire.Auth;
@@ -16,8 +17,9 @@ var database = builder.AddDatabase();
 var betterAuthSecret = builder.AddBetterAuthSecret();
 var authServiceKey = builder.AddAuthServiceKey();
 var auth = builder.AddAuth(database, identity, applicationInsights, betterAuthSecret, authServiceKey);
-builder.AddApi(database, identity, applicationInsights, auth, authServiceKey);
+var api = builder.AddApi(database, identity, applicationInsights, auth, authServiceKey);
 builder.AddProductImport(database, identity, applicationInsights);
 builder.AddWebsite();
+builder.AddAdmin(api, auth);
 
 builder.Build().Run();
