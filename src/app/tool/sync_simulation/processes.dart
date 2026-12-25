@@ -39,7 +39,7 @@ typedef ProcessIdentity = ({int pid, String startedAt, String mark});
 
 typedef ProcessEntry = ({ProcessIdentity identity, int parentPid});
 
-typedef ProcStat = ({String name, int parentPid, String startedAt});
+typedef ProcStat = ({int parentPid, String startedAt});
 
 /// [time] as Windows counts the start of a process, in 100 ns since 1601.
 int fileTime(DateTime time) =>
@@ -169,13 +169,8 @@ ProcessIdentity linuxIdentity(
 }) => (pid: processId, startedAt: stat.startedAt, mark: bootId);
 
 ProcStat readProcStat(String line) {
-  final nameEnd = line.lastIndexOf(')');
-  final fields = line.substring(nameEnd + 2).split(' ');
-  return (
-    name: line.substring(line.indexOf('(') + 1, nameEnd),
-    parentPid: int.parse(fields[1]),
-    startedAt: fields[19],
-  );
+  final fields = line.substring(line.lastIndexOf(')') + 2).split(' ');
+  return (parentPid: int.parse(fields[1]), startedAt: fields[19]);
 }
 
 bool isTestHost(List<String> commandLine) {

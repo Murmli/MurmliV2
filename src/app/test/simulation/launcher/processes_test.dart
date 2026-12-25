@@ -7,13 +7,12 @@ import '../../../tool/sync_simulation/run_state.dart';
 
 void main() {
   group('readProcStat', () {
-    test('a name with a space and a closing bracket is read whole', () {
+    test('a name with a space and a closing bracket shifts no field', () {
       final stat = readProcStat(
         '4711 (tmux: a) b) S 42 4711 4711 0 -1 4194304 1 0 0 0 0 0 0 0 20 0 '
         '1 0 987654 1000 100',
       );
 
-      expect(stat.name, 'tmux: a) b');
       expect(stat.parentPid, 42);
       expect(stat.startedAt, '987654');
     });
