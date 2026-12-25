@@ -75,6 +75,28 @@ void main() {
     }
   });
 
+  group('isMarked', () {
+    const launcher = (pid: 11, startedAt: '100', mark: 'boot');
+
+    test('the whole entry among others is the marker', () {
+      expect(
+        isMarked(['HOME=/x', 'SYNC_SIMULATION_RUN=11-100-boot', ''], launcher),
+        isTrue,
+      );
+    });
+
+    for (final (description, entry) in [
+      ('a longer value', 'SYNC_SIMULATION_RUN=11-100-boot2'),
+      ('a longer name', 'MY_SYNC_SIMULATION_RUN=11-100-boot'),
+      ('the marker inside another value', 'X=SYNC_SIMULATION_RUN=11-100-boot'),
+      ('the marker of another launcher', 'SYNC_SIMULATION_RUN=11-101-boot'),
+    ]) {
+      test('$description does not match', () {
+        expect(isMarked([entry], launcher), isFalse);
+      });
+    }
+  });
+
   group('selectStartedChildren', () {
     final stateWritten = DateTime.utc(2026, 12, 23, 12);
     String startedAfter(Duration duration) =>

@@ -8,6 +8,7 @@ import 'run_state.dart';
 const _commandLimit = Duration(seconds: 15);
 const _outputLimit = Duration(seconds: 10);
 const _testHostName = 'Murmli.Backend.Api.Tests';
+const _runMarkerVariable = 'SYNC_SIMULATION_RUN';
 const _maxEndingRounds = 5;
 const _endingPause = Duration(milliseconds: 200);
 // How long after its last write a state file can still precede the start of
@@ -211,6 +212,43 @@ bool isTestHost(List<String> commandLine) {
       fileName(program) == 'dotnet' &&
           fileName(library) == '$_testHostName.dll',
     _ => false,
+  };
+}
+
+/// The variable that everything started by the run of [launcher] inherits.
+Map<String, String> runMarker(ProcessIdentity launcher) => {
+  _runMarkerVariable: _runMarkerValue(launcher),
+};
+
+bool isMarked(List<String> environment, ProcessIdentity launcher) =>
+    environment.contains('$_runMarkerVariable=${_runMarkerValue(launcher)}');
+
+String _runMarkerValue(ProcessIdentity launcher) =>
+    '${launcher.pid}-${launcher.startedAt}-${launcher.mark}';
+
+/// The running processes that carry the marker of the run of [launcher]. None
+/// on Windows. macOS hides the environment of some programs, for example
+/// `dotnet`.
+Future<Set<ProcessIdentity>> readMarkedProcesses(
+  ProcessIdentity launcher,
+) async {
+  if (Platform.isWindows) {
+    return const {};
+  }
+  // Read before the environments: a foreign process that gets the id of a
+  // marked one in between is then not taken for it.
+  final table = await readProcessTable();
+  final environments = Platform.isMacOS
+      ? await _readPsEnvironments()
+      : {
+          for (final (:identity, parentPid: _) in table)
+            identity.pid: _readProcList(identity.pid, 'environ'),
+        };
+  return {
+    for (final (:identity, parentPid: _) in table)
+      if (int.parse(identity.startedAt) >= int.parse(launcher.startedAt) &&
+          isMarked(environments[identity.pid] ?? const [], launcher))
+        identity,
   };
 }
 
@@ -499,8 +537,32 @@ Future<List<String>> _readCommandLine(int processId) async {
         if (row.pid == processId) row.program,
     ];
   }
+  return _readProcList(processId, 'cmdline');
+}
+
+/// The command line of each process followed by its environment, split at
+/// whitespace. It holds secrets of other programs, so it must never reach a log
+/// or an error.
+Future<Map<int, List<String>>> _readPsEnvironments() async {
+  final output = await readOutput(
+    'ps',
+    ['-axwwE', '-o', 'pid=,command='],
+    environment: {'LC_ALL': 'C'},
+  );
+  final environments = {
+    for (final line in const LineSplitter().convert(output))
+      if (line.trim().split(RegExp(r'\s+')) case [final id, ...final words])
+        ?int.tryParse(id): words,
+  };
+  if (!environments.containsKey(pid)) {
+    throw StateError('The environment query did not list its own caller.');
+  }
+  return environments;
+}
+
+List<String> _readProcList(int processId, String name) {
   try {
-    return File('/proc/$processId/cmdline')
+    return File('/proc/$processId/$name')
         .readAsStringSync(encoding: latin1)
         .split('\u0000');
   } on FileSystemException {

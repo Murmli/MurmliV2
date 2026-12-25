@@ -78,7 +78,7 @@ class SimulationRun {
       executable,
       arguments,
       workingDirectory: workingDirectory,
-      environment: environment,
+      environment: {...?environment, ...runMarker(_state.launcher)},
       onLine: role == ProcessRole.environment
           ? (line) {
               onLine(line);
@@ -218,9 +218,8 @@ Future<bool> stopLeftovers(
       continue;
     }
     final unknown = await _recordMissedProcesses(state, file, content.written);
-    final table = await readProcessTable();
-    final processes = {...selectProcessTree(state.processes.values, table)};
-    _reportPossibleProcesses(state, table, own: processes);
+    final processes = await _aliveProcesses(state);
+    _reportPossibleProcesses(state, await readProcessTable(), own: processes);
     final containers = await _ownContainers(state);
     stopped &= await stopRecorded(
       state,
@@ -272,7 +271,7 @@ Future<List<String>> _recordMissedProcesses(
           '${candidates.map((candidate) => candidate.pid).join(', ')}',
         );
       }
-    } else {
+    } else if ((await readMarkedProcesses(state.launcher)).isEmpty) {
       // The process got another parent, so nothing tells which one it is.
       stderr.writeln(
         'A ${role.name} process of an earlier run may remain (${file.path}).',
@@ -315,7 +314,10 @@ void _reportPossibleProcesses(
 }
 
 Future<Set<ProcessIdentity>> _aliveProcesses(RunState state) async => {
-  ...selectProcessTree(state.processes.values, await readProcessTable()),
+  ...selectProcessTree([
+    ...state.processes.values,
+    ...await readMarkedProcesses(state.launcher),
+  ], await readProcessTable()),
 };
 
 /// Ends what [state] records and deletes [file] once nothing of it is left.
@@ -365,6 +367,7 @@ class _RecordedStop {
         progress.end();
       }
     }
+    await _endMarkedProcesses();
     await _confirmEnded();
     if (_left.isEmpty) {
       await _attempt('The state file could not be deleted.', () async {
@@ -530,6 +533,17 @@ class _RecordedStop {
           when !_state.containersBefore.contains(id))
         (id, session),
   ];
+
+  /// Finds what an ended process left, which has another parent by now.
+  Future<void> _endMarkedProcesses() =>
+      _attempt('The marked processes could not be checked.', () async {
+        for (final identity in await readMarkedProcesses(_state.launcher)) {
+          await _quietly(() => endProcessTree(identity));
+        }
+        for (final identity in await readMarkedProcesses(_state.launcher)) {
+          _left.add('Process left: ${identity.pid}');
+        }
+      });
 
   Future<void> _confirmEnded() async {
     for (final MapEntry(key: role, value: identity)
