@@ -56,6 +56,12 @@ internal static class TestProblemTypes
 
     public const string ServiceUnavailable = "tag:murmli.de,2026:service-unavailable";
 
+    public const string SettingChanged = "tag:murmli.de,2026:setting-changed";
+
+    public const string SettingNotFound = "tag:murmli.de,2026:setting-not-found";
+
+    public const string SettingValueInvalid = "tag:murmli.de,2026:setting-value-invalid";
+
     public const string SharedSubscriptionFull = "tag:murmli.de,2026:shared-subscription-full";
 
     public const string SharedSubscriptionJoinNotOpen = "tag:murmli.de,2026:shared-subscription-join-not-open";

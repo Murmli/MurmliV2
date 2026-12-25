@@ -32,6 +32,12 @@ public static class HostApplicationBuilderExtensions
             provider.GetRequiredService<BillingDefaults>(),
             provider.GetRequiredService<ILogger<BillingSettingsReader>>()
         ));
+        builder.Services.AddScoped(provider => new BillingSettingsEditor(
+            provider.GetRequiredService<MurmliDbContext>(),
+            provider.GetRequiredService<BillingDefaults>(),
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<IOptions<BillingOptions>>()
+        ));
         builder.Services.AddHostedService<BillingSettingsSeeder>();
         builder.Services.AddSingleton<BillingTelemetry>();
         builder.Services.AddScoped(provider => new CreditLedger(

@@ -11,6 +11,6 @@ internal sealed class BillingSettingEntryConfiguration : IEntityTypeConfiguratio
         builder.HasKey(entry => entry.Name).HasName("pk_settings");
 
         builder.Property(entry => entry.Name).HasColumnName("name");
-        builder.Property(entry => entry.Value).HasColumnName("value");
+        builder.Property(entry => entry.Value).HasColumnName("value").IsConcurrencyToken();
     }
 }

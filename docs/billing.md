@@ -8,20 +8,20 @@ Mengen, Preise, Dauern und Regeln zu Abo und Credits führt [Murmli/BackOffice#2
 
 ## Einstellungen
 
-Die Werte liegen in der Tabelle `billing.settings`, ein Eintrag je Einstellung: `name` (Primärschlüssel) und `value`, beide `text`. Maßgeblich ist immer die Tabelle, so ändert ein Mensch einen Wert ohne Deployment und ohne Neustart. Der Standard aus der Konfiguration dient nur zum Anlegen fehlender Einträge und als Rückfall.
+Die Werte liegen in der Tabelle `billing.settings`, ein Eintrag je Einstellung: `name` (Primärschlüssel) und `value`, beide `text`. Maßgeblich ist immer die Tabelle, so ändert ein Mensch einen Wert im [Admin-Bereich](#einen-wert-ändern) ohne Deployment und ohne Neustart. Der Standard aus der Konfiguration dient nur zum Anlegen fehlender Einträge und als Rückfall.
 
 | Name | Erlaubt | Bedeutung |
 | --- | --- | --- |
 | `StartingCredits` | ganze Zahl von 0 bis 1.000.000 | [Startguthaben](#startguthaben) eines neuen Kontos in Credits |
 | `RefineShoppingListItemPrice` | ganze Zahl von 1 bis 1.000.000 | Preis für das [Bereinigen](ai.md#aufträge) eines rohen Eintrags in Credits; ein geänderter gilt für Aufträge, die danach starten |
-| `RenewalTolerance` | Dauer von 0 bis 7 Tagen | wie lange ein Abo nach seinem Ende aktiv bleibt, solange RevenueCat kein Ende meldet ([Abo-Stand](#stand)) |
+| `RenewalTolerance` | Dauer von 0 bis 7 Tagen | wie lange ein Abo nach seinem Ende aktiv bleibt, solange RevenueCat kein Ende meldet ([Abo-Stand](#stand)); ein kleinerer Wert kann [Abo-Teilungen](#abo-teilung) endgültig auflösen |
 | `DepletionTolerance` | Dauer von 0 bis 7 Tagen | wie lange die [Auskunft](#auskunft) beim bisherigen Grund bleibt, nachdem der Kontostand unter die Schwelle gefallen ist; bei 0 wechselt sie sofort |
-| `RevenueCatEventRetention` | Dauer von 1 bis 365 Tagen | wie lange ein [Ereignis](#ereignisse) von RevenueCat nach seinem Empfang gespeichert bleibt |
-| `RevenueCatDeletionRetention` | Dauer von 1 bis 3650 Tagen | wie lange ein [Löschvermerk für RevenueCat](#löschvermerk-für-revenuecat) nach dem letzten Löschen des Kunden bleibt; die Bedingung für den Wert steht in [Murmli/BackOffice#23](https://github.com/Murmli/BackOffice/issues/23), der Code prüft sie nicht |
+| `RevenueCatEventRetention` | Dauer von 1 bis 365 Tagen | wie lange ein [Ereignis](#ereignisse) von RevenueCat nach seinem Empfang gespeichert bleibt; ein kleinerer Wert löscht ältere endgültig |
+| `RevenueCatDeletionRetention` | Dauer von 1 bis 3650 Tagen | wie lange ein [Löschvermerk für RevenueCat](#löschvermerk-für-revenuecat) nach dem letzten Löschen des Kunden bleibt; die Bedingung für den Wert steht in [Murmli/BackOffice#23](https://github.com/Murmli/BackOffice/issues/23), der Code prüft sie nicht; ein kleinerer Wert löscht ältere endgültig |
 | `SharedSubscriptionMaximumPersons` | ganze Zahl von 1 bis 1.000 | Höchstzahl der Personen einer [Abo-Teilung](#abo-teilung); wie gezählt wird, steht in [Murmli/BackOffice#23](https://github.com/Murmli/BackOffice/issues/23) |
 | `SharedSubscriptionInvitationLifetime` | Dauer von 1 Minute bis 365 Tagen | wie lange eine Einladung in eine [Abo-Teilung](#abo-teilung) und das Angebot einer Liste darin gelten; ein geänderter Wert gilt für Einladungen und Angebote, die danach entstehen |
 | `SharedSubscriptionJoinLifetime` | Dauer von 1 Minute bis 365 Tagen | wie lange ein Beitritt zu einer [Abo-Teilung](#abo-teilung) auf den Zahler wartet; ein geänderter Wert gilt für Beitritte, die danach entstehen |
-| `SubscriptionQuota.<Produkt-Id>` | ganze Zahl von 1 bis 1.000.000 | Kontingent eines bezahlten Zeitraums in Credits, [je Produkt](#einstellungen-je-produkt) |
+| `SubscriptionQuota.<Produkt-Id>` | ganze Zahl von 1 bis 1.000.000 | Kontingent eines bezahlten Zeitraums in Credits, [je Produkt](#einstellungen-je-produkt); ein geänderter Wert gilt ab dem nächsten Zeitraum, schon gebuchte Kontingente bleiben |
 | `SubscriptionShareable.<Produkt-Id>` | `true` oder `false` | ob sich ein Abo dieses Produkts teilen lässt ([Abo-Teilung](#abo-teilung)), [je Produkt](#einstellungen-je-produkt) |
 
 Die Definitionen stehen in `BillingSettings` (`Settings/BillingSettings.cs`): Name, Typ und erlaubter Bereich, die Preise in `ActionPrices` unter ihrer Art der Aktion (`CreditActionKind`). Der Name ist in der Tabelle und im Standard derselbe, Groß- und Kleinschreibung zählt. Zahlen stehen ohne Tausendertrennzeichen, unabhängig von der Sprache des Servers, Dauern als `hh:mm:ss` oder `d.hh:mm:ss`: Eine Zahl allein zählt als Tage.
@@ -53,7 +53,7 @@ Die Produkt-Id ist die Id, die RevenueCat dem Produkt gibt (`prod…`), nicht di
 
 ### Lesen
 
-- `BillingSettingsReader` ist der einzige Weg zu einem Wert, nie `Billing:Defaults` direkt: `GetAsync(BillingSettings.StartingCredits, cancellationToken)`, für eine Einstellung je Produkt `FindAsync(BillingSettings.SubscriptionQuota(productId), cancellationToken)`. `FindAsync` liefert `null`, wenn der Standard das Produkt nicht nennt.
+- `BillingSettingsReader` ist der einzige Weg zu einem Wert, nie `Billing:Defaults` direkt: `GetAsync(BillingSettings.StartingCredits, cancellationToken)`, für eine Einstellung je Produkt `FindAsync(BillingSettings.SubscriptionQuota(productId), cancellationToken)`. `FindAsync` liefert `null`, wenn der Standard das Produkt nicht nennt. Nur für den Admin-Bereich liest `BillingSettingsEditor` die Tabelle selbst, denn der gehaltene Stand des Readers kann älter sein als eine eben gemachte Änderung.
 - Der Reader liest die ganze Tabelle über den `MurmliDbContext` des Aufrufers und hält das Ergebnis je Instanz höchstens `Billing:SettingsCacheDuration` lang (Standard 1 Minute, erlaubt 1 Sekunde bis 10 Minuten), gemessen in Echtzeit ab dem Beginn der Abfrage. Eine Änderung wirkt so auf allen Instanzen spätestens nach dieser Dauer.
 - Nie in einer Transaktion mit REPEATABLE READ aufrufen: Ihr Schnappschuss kann älter sein als die Haltedauer, und der Stand gilt danach für die ganze Instanz.
 
@@ -61,29 +61,56 @@ Die Produkt-Id ist die Id, die RevenueCat dem Produkt gibt (`prod…`), nicht di
 
 Der Reader prüft alle Einträge bei jedem Laden. Beide Fehler nennen die Einstellung unter `SettingName`, nie ihren Wert ([telemetry.md](telemetry.md#abo-und-credits)):
 
-- Fehlt der Eintrag einer bekannten Einstellung, lässt er sich nicht lesen oder liegt er außerhalb des erlaubten Bereichs, gilt der Standard (`BillingSettingInvalid`).
-- Ein Eintrag, dessen Name nicht in `Billing:Defaults` steht, gilt nicht, denn für ihn gäbe es keinen Rückfall (`BillingSettingWithoutDefault`). Auch eine Einstellung je Produkt fehlt dann, statt mit dem Eintrag zu gelten. Ein Mensch ergänzt den Standard oder löscht den Eintrag. Bringt ein Deploy eine neue Einstellung samt Standard, kann die alte Revision den Fehler bis zu ihrem Ende loggen, weil sie den neuen Standard nicht kennt.
+- Fehlt der Eintrag einer bekannten Einstellung, lässt er sich nicht lesen oder liegt er außerhalb des erlaubten Bereichs, gilt der Standard (`BillingSettingInvalid`). Der Admin-Bereich zeigt das samt dem ungültigen Text an, und jedes Speichern dort behebt es, auch das des Standards.
+- Ein Eintrag, dessen Name nicht in `Billing:Defaults` steht, gilt nicht, denn für ihn gäbe es keinen Rückfall (`BillingSettingWithoutDefault`). Auch eine Einstellung je Produkt fehlt dann, statt mit dem Eintrag zu gelten. Im Admin-Bereich fehlt der Eintrag, ihn nennt nur das Log. Ein Mensch ergänzt den Standard oder löscht den Eintrag per SQL. Bringt ein Deploy eine neue Einstellung samt Standard, kann die alte Revision den Fehler bis zu ihrem Ende loggen, weil sie den neuen Standard nicht kennt.
 
 ### Einen Wert ändern
 
-Nur ein Mensch ändert Werte, Agents nie.
+Nur ein Mensch ändert Werte, auch im Admin-Bereich, Agents nie. Ausgenommen sind die lokale Umgebung und Tests, dort sind alle Werte erfunden.
 
-1. In der Datenbank `murmli` der Umgebung den Eintrag ändern (erfundener Wert) und prüfen, dass genau eine Zeile betroffen ist:
+1. Im [Admin-Bereich](admin.md#einstellungen) der Umgebung den Wert ändern und bestätigen ([#325](https://github.com/Murmli/MurmliV2/issues/325)). Das kann jedes Konto mit [Zugang](authentication.md#zugang-zum-admin-bereich).
+2. Den Wert in [Murmli/BackOffice#23](https://github.com/Murmli/BackOffice/issues/23) nachtragen.
+3. Den Standard der Umgebung anpassen, in Dev das GitHub-Secret `BILLING_DEFAULTS`, sonst gilt nach einem ungültigen oder fehlenden Eintrag wieder der alte Wert. GitHub zeigt ein Secret nicht an, deshalb immer das ganze JSON-Objekt mit allen Einstellungen neu setzen.
 
-   ```sql
-   UPDATE billing.settings SET value = '123' WHERE name = 'StartingCredits';
-   ```
+Was dabei gilt (`BillingSettingsEditor`):
 
-2. Nach Ablauf der Haltedauer im Log prüfen, dass `BillingSettingInvalid` für die Einstellung ausbleibt. Das Log entsteht erst, wenn eine Anfrage die Einstellungen lädt.
-3. Den Wert in [Murmli/BackOffice#23](https://github.com/Murmli/BackOffice/issues/23) nachtragen.
-4. Den Standard der Umgebung anpassen, in Dev das GitHub-Secret `BILLING_DEFAULTS`. GitHub zeigt ein Secret nicht an, deshalb immer das ganze JSON-Objekt mit allen Einstellungen neu setzen.
+- Geprüft wird mit denselben Grenzen wie beim Lesen. Gespeichert ist der Wert immer in derselben Schreibweise, eine Dauer von `7` also als `7.00:00:00`.
+- Die Änderung gilt ohne Neustart und auf allen Instanzen spätestens nach `Billing:SettingsCacheDuration` ([Lesen](#lesen)), der Admin-Bereich nennt diese Zeit. Eine geänderte Toleranz setzt keine Marke, der Kontostatus auf den Geräten folgt deshalb später ([Marke für den Kontostatus](#marke-für-den-kontostatus)).
+- Hat inzwischen jemand anderes den Wert geändert, auch per SQL, lehnt die API die Änderung ab, und nichts ist gespeichert: Die Anfrage nennt den gespeicherten Text, den die Person gesehen hat, und nur auf ihm setzt die Änderung auf.
+
+Per SQL nur im Notfall, wenn der Admin-Bereich nicht erreichbar ist. Den Wert prüft dann erst der Reader beim nächsten Laden, und die Änderung hinterlässt keinen Eintrag im [Protokoll](#protokoll). In der Datenbank `murmli` der Umgebung (erfundener Wert):
+
+```sql
+UPDATE billing.settings SET value = '123' WHERE name = 'StartingCredits';
+```
+
+Prüfen, dass genau eine Zeile betroffen ist (`UPDATE 1`) und nach Ablauf der Haltedauer `BillingSettingInvalid` für die Einstellung ausbleibt; dieses Log entsteht erst, wenn eine Anfrage die Einstellungen lädt. Danach weiter mit Schritt 2.
+
+### Protokoll
+
+Zu jeder Änderung im Admin-Bereich gehört eine Zeile in `billing.setting_changes`:
+
+| Spalte | Inhalt |
+| --- | --- |
+| `setting_name` | Name der Einstellung |
+| `account_id` | Konto, das geändert hat; leer, sobald es gelöscht ist |
+| `changed_at` | Zeitpunkt |
+| `old_value` | Text, der vorher gespeichert war, auch ein ungültiger; leer, wenn der Eintrag fehlte |
+| `new_value` | neuer Text |
+
+- Wert und Zeile entstehen zusammen oder gar nicht, in einem `SaveChangesAsync` ([database.md](database.md#einstellungen)).
+- Kein Code ändert oder löscht eine Zeile, und sie bleibt ohne Frist. Das ist eine Konvention wie bei den Buchungen, die Datenbank erzwingt es nicht.
+- Wird das Konto gelöscht, leert die Datenbank nur `account_id`, die Zeile bleibt ([Löschung und Sicherung](#löschung-und-sicherung)).
+- Keine Zeile bekommen eine abgelehnte Änderung, das Speichern des Werts, der schon gespeichert ist, das [Anlegen beim Start](#anlegen-beim-start) und eine Änderung per SQL. Eine solche ist nur daran zu erkennen, dass der alte Wert des nächsten Eintrags nicht zum neuen des vorigen passt.
+- Der Admin-Bereich zeigt die Einträge einer Einstellung, die neuesten zuerst, das Konto mit seinem aktuellen Anzeigenamen und nie mit seiner Konto-ID.
 
 ### Neue Einstellung
 
 1. Definition in `BillingSettings` samt Aufnahme in `Required`. Ein Preis steht stattdessen in `ActionPrices`: `Required` übernimmt ihn von dort, und `GET /v1/credits` zeigt ihn der App. Ein neues Produkt ist keine neue Einstellung ([Einstellungen je Produkt](#einstellungen-je-produkt)).
 2. Erfundener Standard in `appsettings.Development.json` des AppHost und in `ApiHost.BillingDefaults`.
 3. Zeile in der Tabelle unter [Einstellungen](#einstellungen).
-4. Vor dem Merge trägt ein Mensch den Startwert in [Murmli/BackOffice#23](https://github.com/Murmli/BackOffice/issues/23) und in den Standard jeder Umgebung ein, in Dev in das GitHub-Secret `BILLING_DEFAULTS`. Ohne ihn startet die neue Revision nicht, und fehlt das Secret ganz, bricht `deploy-backend.yml` vorher ab. Vor dem ersten Deploy einer Umgebung gilt das für alle Einstellungen der Tabelle.
+4. Bezeichnung und Erklärung für den Admin-Bereich in `src/admin/src/app/settings/setting-text.ts`, nur mit dem, was hier steht. Ohne sie zeigt er den technischen Namen. Ein anderer Typ als Zahl, Dauer oder Ja/Nein braucht zusätzlich eine Eingabe im Admin-Bereich und eine Art in `BillingSettingKind`, ohne die Art scheitert dort die ganze Liste.
+5. Vor dem Merge trägt ein Mensch den Startwert in [Murmli/BackOffice#23](https://github.com/Murmli/BackOffice/issues/23) und in den Standard jeder Umgebung ein, in Dev in das GitHub-Secret `BILLING_DEFAULTS`. Ohne ihn startet die neue Revision nicht, und fehlt das Secret ganz, bricht `deploy-backend.yml` vorher ab. Vor dem ersten Deploy einer Umgebung gilt das für alle Einstellungen der Tabelle.
 
 ## Kontostand
 
@@ -195,6 +222,7 @@ Jeder bezahlte Zeitraum eines Abos bringt dem Konto einmal das Kontingent seines
 
 - Kontostand, Chargen, Buchungen und die Abos des Kontos (`billing.subscriptions`) verschwinden mit dem Konto, auch ein Kontostand unter 0 ([authentication.md](authentication.md#konto-löschen)). Den Kunden bei RevenueCat löscht die Kontolöschung vorher ausdrücklich, nur der [Löschvermerk für RevenueCat](#löschvermerk-für-revenuecat) überdauert das Konto.
 - Was ein gelöschtes Mitglied einer [Abo-Teilung](#abo-teilung) ausgelöst hat, bleibt auf dem Kontostand des Zahlers stehen, aber ohne Weg zum Konto: `ordering_account_id` ist dann leer. Löschen sich Zahler und Mitglied im selben Augenblick, können ihre Anweisungen dieselben Buchungen in verschiedener Reihenfolge treffen. Postgres beendet dann eine mit 40P01, und sie wird wiederholt.
+- Das [Protokoll](#protokoll) der Einstellungen (`billing.setting_changes`) überdauert das Konto, das geändert hat, ebenfalls ohne Weg zu ihm: Zeitpunkt und Werte bleiben, `account_id` ist dann leer.
 - Spielt ein Mensch eine Sicherung der Datenbank ein, sind die Buchungen seit der Sicherung verloren. Das ist hingenommen ([#275](https://github.com/Murmli/MurmliV2/issues/275)), das Backend stellt sie nicht wieder her. Nur das [Kontingent](#kontingent) eines noch laufenden Zeitraums schreibt der nächste Auslöser erneut gut. Einen veralteten Abo-Stand korrigiert der [Abgleich mit RevenueCat](#abgleich-mit-revenuecat), ein Abo, das die Sicherung nicht kennt, erst dessen nächstes Ereignis oder ein gemeldeter Kauf.
 
 ### Logs und Metriken
@@ -363,6 +391,9 @@ Ein Zahler lädt per Link in seine Abo-Teilung ein, andere Konten fragen damit e
 | Lesen über den Context des Aufrufers | Eine zweite Verbindung innerhalb einer Transaktion kann den Pool blockieren, wenn alle Verbindungen auf eine weitere warten. |
 | Haltedauer in Echtzeit (`Stopwatch`), nicht über den `TimeProvider` | Sie ist eine Zeitgrenze des Betriebs, wie die des Abgleichs. |
 | Gleichzeitiges Laden ohne Sperre | Schlimmstenfalls lesen mehrere Anfragen dieselbe kleine Tabelle. Der Zeitstempel stammt von vor der Abfrage, so hält kein Stand länger als die Haltedauer, egal welcher zuletzt gespeichert wird. |
+| Gleichzeitige Änderungen einer Einstellung am Wert selbst erkannt (`IsConcurrencyToken` auf `value`) | Er ist genau das, was die Person gesehen und bestätigt hat, und ein `UPDATE` per SQL fällt ebenso auf. Kehrt der Wert zwischendurch zum gesehenen zurück, gilt die Änderung, denn die Person hat über genau diesen entschieden. Verworfen: `xmin` (der Admin-Bereich müsste einen Wert mitführen, der nichts bedeutet, und auch ein `UPDATE` auf denselben Wert führte zur Ablehnung). |
+| Eigene Tabelle für das Protokoll der Einstellungen | Jeder Fachbereich behält sein Protokoll im eigenen Schema und mit den Typen seiner Werte, gemeinsam sind nur die Regeln und die Anzeige im Admin-Bereich. Verworfen: eine Tabelle für alle Änderungen des Admin-Bereichs. Andere Werte als ein einzelner Text stünden darin als JSON, und eine ältere Revision könnte die Kennung eines neuen Bereichs nicht lesen. |
+| Protokoll nur per Konvention unveränderlich | Wie die Buchungen, und schreiben kann daran vorbei nur, wer Zugriff auf die Datenbank hat. Verworfen: ein Trigger (er müsste das `SET NULL` der Kontolöschung durchlassen, wäre das erste eigene SQL in den Migrationen und ginge bei deren Squash verloren) und entzogene Rechte (der einen Rolle der API gehören die Tabellen). |
 | Kontostand nicht gespeichert, sondern aus den Chargen berechnet | Eine Charge verfällt ohne Schreibvorgang, ein gespeicherter Kontostand wäre ab ihrem Verfallsdatum falsch. Die Zeile in `billing.balances` ist der Sperrpunkt und enthält ihn nicht. |
 | Marke am Kontostand statt eines Aufrufs nach dem Commit | Sie geht mit der Buchung hinaus und kann nicht verloren gehen, und kein Aufrufer von `CreditLedger` muss an den Kontostatus denken. Verworfen: Schreiben des Kontostatus in der Einheit am Kontostand (Sperren von Kontostand und Bereich in einer Transaktion), ein Aufruf nach jeder Buchung (ein Absturz dazwischen verlöre ihn), `pg_notify` (geht verloren, wenn niemand zuhört, die Marke bräuchte es trotzdem) und eine eigene Tabelle (eine offene Marke je Konto genügt, der Dienst liest ohnehin den Stand von jetzt). |
 | Eine Buchung je Vorgang mit Zeilen je Charge | Die ID des Vorgangs bleibt je Konto eindeutig, und trotzdem gehört jede abgebuchte Menge zu genau einer Charge. Verworfen: eine Buchung je Charge (ein Vorgang hätte mehrere Buchungen unter einer ID). |
