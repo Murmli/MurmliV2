@@ -1,0 +1,15 @@
+name: Set up admin area
+description: Installs the Node.js version pinned in src/admin/.nvmrc and the locked dependencies.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version-file: src/admin/.nvmrc
+        cache: npm
+        cache-dependency-path: src/admin/package-lock.json
+
+    - run: npm ci
+      shell: bash
+      working-directory: src/admin

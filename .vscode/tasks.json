@@ -109,6 +109,28 @@
       "command": "npm run check",
       "options": { "cwd": "${workspaceFolder}/src/website" },
       "problemMatcher": []
+    },
+    {
+      "label": "Admin: check",
+      "type": "shell",
+      "command": "npm run check",
+      "options": { "cwd": "${workspaceFolder}/src/admin" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Admin: test",
+      "type": "shell",
+      "command": "npm test",
+      "options": { "cwd": "${workspaceFolder}/src/admin" },
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "Admin: build",
+      "type": "shell",
+      "command": "npm run build",
+      "options": { "cwd": "${workspaceFolder}/src/admin" },
+      "problemMatcher": []
     }
   ]
 }

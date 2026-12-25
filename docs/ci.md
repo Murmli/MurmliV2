@@ -4,7 +4,7 @@ Auslieferung von `main`: `deploy-backend.yml` ([azure.md](azure.md)) wartet nur 
 
 Lokale Checks (Befehle unter „Lokale Checks“ der [Bereichsregeln](../AGENTS.md#bereichsregeln)):
 
-- `dotnet test` braucht Docker, Node aus `src/auth/.nvmrc` (die AppHost-Tests starten `auth`, Aspire führt davor `npm install` in `src/auth` aus) und beim ersten Build Netzwerk für `dnx aspire.cli` (sonst ASPIRE009). Die AppHost-Tests bauen außerdem das Image der Website aus `src/website/Dockerfile` (Docker-Build mit `npm ci`, braucht beim ersten Lauf Netzwerk).
+- `dotnet test` braucht Docker, Node aus `src/auth/.nvmrc` (die AppHost-Tests starten `auth`, Aspire führt davor `npm install` in `src/auth` aus) und beim ersten Build Netzwerk für `dnx aspire.cli` (sonst ASPIRE009). Die AppHost-Tests bauen außerdem die Images der Website aus `src/website/Dockerfile` und des Admin-Bereichs aus `src/admin/Dockerfile` (Docker-Builds mit `npm ci`, brauchen beim ersten Lauf Netzwerk).
 - `dotnet restore` meldet neue Advisories nur mit `--force`.
 - Das Widgetbook braucht zuerst die generierten Dateien der App (`build_runner` in `src/app`), seine eigenen kommen danach. In Git Bash wandelt MSYS `--base-href /MurmliV2/` in einen Windows-Pfad um, solange nicht `MSYS_NO_PATHCONV=1` davorsteht (PowerShell und die Linux-CI sind nicht betroffen).
 
@@ -20,6 +20,7 @@ In Pull Requests laufen Lint, Tests und Builds nur für die betroffenen Bereiche
 | `src/backend` | `backend` |
 | `src/auth` | `auth`, `backend` |
 | `src/website` | `website`, `backend` |
+| `src/admin` | `admin`, `backend` |
 | `src/sync-cases` | `app`, `backend` |
 | `docs`, `.agents`, `.claude`, `.vscode` sowie `AGENTS.md`, `CLAUDE.md` und `README.md` im Wurzelverzeichnis | keiner |
 | alles andere, etwa `.github`, `.gitignore` oder ein unbekannter Bereich | alle |
@@ -66,6 +67,7 @@ In Pull Requests laufen Lint, Tests und Builds nur für die betroffenen Bereiche
 | Kein `paths`-Filter am Auslöser von `ci.yml` | Ohne Lauf melden sich die Pflicht-Checks nie, und der Pull Request wartet für immer. |
 | Eigene Action mit `git diff` statt einer fremden | Ein `git diff` gegen den ersten Elternteil reicht, eine weitere Abhängigkeit in der CI entfällt. |
 | `deploy-backend` wartet nicht auf `build-app` und `build-widgetbook` | Ein fehlender macOS-Runner blockierte sonst auch Dev. In Kauf genommen: Auf Dev kann ein Backend laufen, dessen App-Build aus demselben Commit rot ist. |
+| Build des Admin-Bereichs als Schritt in `test / Admin` | `ng test` prüft Typen und Templates nur in Dateien, die ein Test importiert, das Budget von 0 B für Styles von Komponenten prüft nur `ng build`, und Biome prüft keine Typen. Der Build dauert Sekunden, `deploy-backend` wartet ohnehin auf `test`, und das echte Image baut `test / Backend`. Verworfen: ein eigener Workflow `build-admin.yml`, er bräuchte einen weiteren Job in `ci.yml` und in den `needs` jeder Auslieferung. |
 | Backend-Formatierung nur mit `dotnet format` (ohne `.editorconfig`) | Verworfen (2026-11-14): CSharpier bricht Argumente nur nach Zeilenbreite um und widerspricht dem vollen `dotnet format`. ReSharper `jb cleanupcode` erzwingt ein Argument pro Zeile, verlängert den Code aber stark, ist 190 MB groß, proprietär und ohne Prüfmodus. `dotnet format` kann Argumentlisten weder umbrechen noch prüfen. |
 | `setup-widgetbook` ruft `setup-app` auf, statt es zu erweitern | Jeder App-Job löste sonst ein zweites Paket auf. |
 | Der Repository-Name erreicht den Build-Schritt des Widgetbooks nur über `env` | So steht kein Ausdruck im `run`-Text. |

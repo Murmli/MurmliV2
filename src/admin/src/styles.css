@@ -1,0 +1,23 @@
+@import "tailwindcss";
+
+@theme {
+	--color-background: #fff9f1;
+	--color-ink: #2b2118;
+	--color-ink-secondary: #66584b;
+	--color-primary: #f57f17;
+	--color-primary-text: #9a4500;
+}
+
+:root {
+	color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		--color-background: #17110c;
+		--color-ink: #f7eee3;
+		--color-ink-secondary: #c9baa9;
+		--color-primary: #ff9a3d;
+		--color-primary-text: #ffb366;
+	}
+}

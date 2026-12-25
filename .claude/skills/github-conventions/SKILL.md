@@ -41,8 +41,9 @@ Die Regeln zu Signieren und Hochladen der App in den Workflows stehen in [src/ap
   sich für das erwartete Verhalten ändern muss, mehrere sind normal:
   `area: frontend` (App und Widgetbook), `area: backend` (API, Abgleich,
   Datenbank, Produktimport, Aspire und Azure), `area: auth` (Better Auth),
-  `area: website` (Website) und `area: documentation` nur, wenn Doku das
-  eigentliche Ergebnis ist, nicht für die Doku, die jede Änderung mitzieht.
+  `area: website` (Website), `area: admin` (Admin-Bereich, die Web-App in
+  `src/admin`) und `area: documentation` nur, wenn Doku das eigentliche
+  Ergebnis ist, nicht für die Doku, die jede Änderung mitzieht.
   Keine neuen Labels anlegen.
 
 ## Pull Requests
@@ -87,7 +88,7 @@ Hintergrund und Entscheidungen: [docs/ci.md](../../../docs/ci.md)
 
 - Lasttests laufen nie in der CI.
 - Funde mit Fix in transitiven Paketen beheben, solange die Pakete darüber noch eine verwundbare Version verlangen: Backend per direkter `PackageReference` (Version in `Directory.Packages.props`) im Projekt, das das oberste Paket der Kette referenziert, mit Kommentar zur Entfernung, Node-Projekte per `overrides` in `package.json` mit Eintrag unter „Entscheidungen“ ihrer Doku. Entfernen, sobald kein Paket der Kette mehr eine verwundbare Version verlangt ([docs/ci.md](../../../docs/ci.md#entscheidungen)).
-- Funde ohne Fix unterdrücken: Backend per `<NuGetAuditSuppress>` im csproj, App (auch `src/app/Gemfile.lock`) per `[[IgnoredVulns]]` in `src/app/osv-scanner.toml`, Auth per `[[IgnoredVulns]]` in `src/auth/osv-scanner.toml`, Website per `[[IgnoredVulns]]` in `src/website/osv-scanner.toml`, Widgetbook per `[[IgnoredVulns]]` in `src/widgetbook/osv-scanner.toml`.
+- Funde ohne Fix unterdrücken: Backend per `<NuGetAuditSuppress>` im csproj, App (auch `src/app/Gemfile.lock`) per `[[IgnoredVulns]]` in `src/app/osv-scanner.toml`, Auth per `[[IgnoredVulns]]` in `src/auth/osv-scanner.toml`, Website per `[[IgnoredVulns]]` in `src/website/osv-scanner.toml`, Admin-Bereich per `[[IgnoredVulns]]` in `src/admin/osv-scanner.toml`, Widgetbook per `[[IgnoredVulns]]` in `src/widgetbook/osv-scanner.toml`.
 - Concurrency nur in `ci.yml` setzen. Ausnahme: `deploy-backend.yml` und jeder weitere Workflow, der Dev ändert, bekommt die feste Gruppe `deploy-dev` mit `cancel-in-progress: false`, der aufrufende `deploy-backend`-Job in `ci.yml` keine. `deliver-app.yml` ändert Dev nicht und bekommt keine Gruppe `deploy-dev`, nur sein Android-Job hat die feste Gruppe `google-play-upload` mit `cancel-in-progress: false`. `deploy-widgetbook.yml` bekommt nur an seinem Job `Pages` die feste Gruppe `pages` mit `cancel-in-progress: false`, der aufrufende `deploy-widgetbook`-Job in `ci.yml` keine.
 - Jeder Job in `lint.yml`, `test.yml`, `build-app.yml` und `build-widgetbook.yml` trägt seine Bedingung `inputs.<Bereich>` im Called Workflow, nie am aufrufenden Job in `ci.yml`, sonst meldet sich der Pflicht-Check nie. Ein neuer Bereich unter `src/` oder eine neue Abhängigkeit zwischen Bereichen ändert im selben Commit die Action `detect-changes` und die Tabelle in [docs/ci.md](../../../docs/ci.md#übersprungene-jobs).
 - Wird der Basis-Branch eines Pull Requests von Hand geändert (etwa per `gh pr edit --base`), danach immer einen neuen Head pushen, auch ohne inhaltliche Änderung. Ein Re-run reicht nicht: Es bleiben Bereiche ungeprüft, die nur gegen die alte Basis übersprungen werden durften ([docs/ci.md](../../../docs/ci.md#übersprungene-jobs)).

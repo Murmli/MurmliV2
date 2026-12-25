@@ -10,7 +10,7 @@
 
 ## Tasks
 
-`tasks.json` enthält die lokalen Checks aus den [Bereichsregeln](../AGENTS.md#bereichsregeln) als Tasks (`App: …`, `Backend: …`, `Auth: …`, `Website: …`), ohne `pub get`, `npm ci` und `dotnet restore`. `App: test` und `Backend: test` liegen in der Gruppe `test` („Tasks: Run Test Task“).
+`tasks.json` enthält die lokalen Checks aus den [Bereichsregeln](../AGENTS.md#bereichsregeln) als Tasks (`App: …`, `Backend: …`, `Auth: …`, `Website: …`, `Admin: …`), ohne `pub get`, `npm ci` und `dotnet restore`. `App: test`, `Backend: test` und `Admin: test` liegen in der Gruppe `test` („Tasks: Run Test Task“).
 
 Das Widgetbook hat die Tasks `Widgetbook: build_runner`, `Widgetbook: lockfile check`, `Widgetbook: format check`, `Widgetbook: analyze`, `Widgetbook: test` und `Widgetbook: build web`, alle in `src/widgetbook` und ebenfalls ohne `pub get`. `Widgetbook: test` liegt in der Gruppe `test`, `Widgetbook: build_runner` führt vorher `App: build_runner` aus, weil das Widgetbook die generierten Dateien der App braucht.
 

@@ -7,6 +7,10 @@ on:
         description: Test the app and the widgetbook.
         type: boolean
         required: true
+      admin:
+        description: Test the admin area.
+        type: boolean
+        required: true
       backend:
         description: Test the backend.
         type: boolean
@@ -27,6 +31,19 @@ jobs:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-app
       - run: flutter test
+
+  admin:
+    name: Admin
+    if: inputs.admin
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/admin
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-admin
+      - run: npm test
+      - run: npm run build
 
   backend:
     name: Backend
