@@ -27,7 +27,7 @@ class FakeAuth implements HttpClientAdapter {
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
   ) async {
-    if (options.uri.origin != _origin) {
+    if (!_isAddressedBy(options)) {
       _guard.refuse(options.uri);
     }
     return switch (options.uri.path) {
@@ -40,6 +40,8 @@ class FakeAuth implements HttpClientAdapter {
 
   @override
   void close({bool force = false}) {}
+
+  bool _isAddressedBy(RequestOptions options) => options.uri.origin == _origin;
 
   ResponseBody _signIn(Object? data) {
     if (data case {'email': final String email}) {
@@ -79,4 +81,28 @@ class FakeAuth implements HttpClientAdapter {
     for (var index = 0; index < 16; index++)
       _random.nextInt(256).toRadixString(16).padLeft(2, '0'),
   ].join();
+}
+
+/// The way of one device to the [FakeAuth] all devices share.
+class DeviceAuthAdapter implements HttpClientAdapter {
+  DeviceAuthAdapter({required this._auth, required this._isOffline});
+
+  final FakeAuth _auth;
+  final bool Function() _isOffline;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    // A foreign address passes, because auth reports it.
+    if (_isOffline() && _auth._isAddressedBy(options)) {
+      throw offlineRefusal(options);
+    }
+    return _auth.fetch(options, requestStream, cancelFuture);
+  }
+
+  @override
+  void close({bool force = false}) {}
 }

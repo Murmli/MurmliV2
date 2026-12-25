@@ -25,6 +25,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
+import '../environment/fake_auth.dart';
 import '../environment/loopback_guard.dart';
 import 'simulated_device.dart';
 
@@ -76,8 +77,14 @@ class DeviceIncarnation {
       origin: container.read(appEndpointsProvider).api,
       target: device.apiTarget,
       guard: device.guard,
+      deviceName: device.name,
+      isOffline: () => device.isOffline,
+      book: device.book,
     );
-    container.read(authClientProvider).httpClientAdapter = device.auth;
+    container.read(authClientProvider).httpClientAdapter = DeviceAuthAdapter(
+      auth: device.auth,
+      isOffline: () => device.isOffline,
+    );
     await container.read(crashReportingProvider.notifier).start();
     await container.read(signedInAccountProvider.notifier).restore();
     container

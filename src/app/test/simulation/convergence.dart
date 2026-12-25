@@ -18,6 +18,7 @@ import 'environment/loopback_guard.dart';
 import 'environment/routed_secure_storage.dart';
 import 'environment/simulation_clock.dart';
 import 'environment/simulation_environment.dart';
+import 'recording/sync_book.dart';
 
 Future<void> converge(SimulationEnvironment environment) async {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -39,6 +40,7 @@ Future<void> converge(SimulationEnvironment environment) async {
     environment,
     now: await environment.readServerTime(),
   );
+  final book = SyncBook();
   final first = SimulatedDevice(
     name: 'device a',
     apiTarget: environment.apiUrls.first,
@@ -46,6 +48,7 @@ Future<void> converge(SimulationEnvironment environment) async {
     clock: clock,
     clockOffset: Duration.zero,
     guard: guard,
+    book: book,
   );
   final second = SimulatedDevice(
     name: 'device b',
@@ -54,6 +57,7 @@ Future<void> converge(SimulationEnvironment environment) async {
     clock: clock,
     clockOffset: const Duration(seconds: 4),
     guard: guard,
+    book: book,
   );
   // A new user per run, because the database of the environment outlives runs.
   final email = 'simulation-${newUuid()}@example.test';
@@ -92,6 +96,13 @@ Future<void> converge(SimulationEnvironment environment) async {
   await _synchronize([second]);
   await _expectStillSignedIn(second, accountId, remembered);
   await _expectCreatedList(second, listId);
+  for (final device in [first, second]) {
+    expect(device.ledger.openCommands, isEmpty, reason: device.name);
+    expect(
+      book.exchanges.map((exchange) => exchange.deviceName),
+      contains(device.name),
+    );
+  }
   guard.throwIfViolated();
 }
 

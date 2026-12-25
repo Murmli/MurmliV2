@@ -7,16 +7,12 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'device/simulated_device.dart';
-import 'environment/fake_auth.dart';
 import 'environment/loopback_guard.dart';
 import 'environment/routed_secure_storage.dart';
 import 'environment/simulation_clock.dart';
-import 'environment/simulation_environment.dart';
+import 'simulated_device_setup.dart';
 
 typedef _ReceivedRequest = ({String method, String path, Object? body});
-
-final _unusedAddress = Uri.parse('http://127.0.0.1:1');
-final _start = DateTime.utc(2026);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -49,36 +45,9 @@ void main() {
       request.response.write(jsonEncode(answer));
       await request.response.close();
     });
-    return SimulationClock(
-      SimulationEnvironment(
-        apiUrls: [_unusedAddress],
-        controlUrl: Uri.parse(
-          'http://${server.address.address}:${server.port}',
-        ),
-      ),
-      now: _start,
+    return clockControlledAt(
+      Uri.parse('http://${server.address.address}:${server.port}'),
     );
-  }
-
-  Future<SimulatedDevice> bootDevice(
-    SimulationClock clock,
-    Duration clockOffset,
-  ) async {
-    final device = SimulatedDevice(
-      name: 'device with offset $clockOffset',
-      apiTarget: _unusedAddress,
-      auth: FakeAuth(
-        origin: _unusedAddress,
-        issueToken: (subject) async => subject,
-        guard: guard,
-      ),
-      clock: clock,
-      clockOffset: clockOffset,
-      guard: guard,
-    );
-    await device.boot();
-    addTearDown(device.close);
-    return device;
   }
 
   DateTime timeOn(SimulatedDevice device) => device.incarnation.run(
@@ -87,15 +56,20 @@ void main() {
 
   test('advancing the clock moves every booted device to the time the server '
       'answers plus its own offset', () async {
-    final answeredTime = _start.add(const Duration(seconds: 7));
+    final answeredTime = simulationStart.add(const Duration(seconds: 7));
     final clock = await clockAnsweredWith({
       'serverTime': answeredTime.millisecondsSinceEpoch,
     });
     const offset = Duration(seconds: 4);
-    final punctual = await bootDevice(clock, Duration.zero);
-    final fast = await bootDevice(clock, offset);
-    expect(timeOn(punctual), _start);
-    expect(timeOn(fast), _start.add(offset));
+    final punctual = await bootDevice(guard: guard, clock: clock);
+    final fast = await bootDevice(
+      guard: guard,
+      name: 'device b',
+      clock: clock,
+      clockOffset: offset,
+    );
+    expect(timeOn(punctual), simulationStart);
+    expect(timeOn(fast), simulationStart.add(offset));
 
     await clock.advance(const Duration(seconds: 5));
 
@@ -122,6 +96,6 @@ void main() {
       ),
     );
 
-    expect(clock.now, _start);
+    expect(clock.now, simulationStart);
   });
 }
