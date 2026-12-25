@@ -1,0 +1,12 @@
+<p class="font-semibold wrap-anywhere">{{ account().displayName ?? "Ohne Anzeigenamen" }}</p>
+<p class="font-mono text-sm break-all text-ink-secondary">{{ account().accountId }}</p>
+<dl class="mt-1 flex flex-wrap gap-x-6">
+	<div class="flex gap-2">
+		<dt class="text-ink-secondary">Angelegt am</dt>
+		<dd>{{ describeDay(account().createdAt) }}</dd>
+	</div>
+	<div class="flex gap-2">
+		<dt class="text-ink-secondary">Kontostand</dt>
+		<dd class="font-semibold">{{ describeAmount(account().balance) }}</dd>
+	</div>
+</dl>

@@ -1,6 +1,7 @@
 import type { Routes } from "@angular/router";
 import { AiModelPrices } from "./ai-model-prices/ai-model-prices";
 import { AiUsage } from "./ai-usage/ai-usage";
+import { CreditCorrections } from "./credit-corrections/credit-corrections";
 import { NotFound } from "./not-found/not-found";
 import { Settings } from "./settings/settings";
 import { Start } from "./start/start";
@@ -21,6 +22,11 @@ export const routes: Routes = [
 		path: "ki-preise",
 		component: AiModelPrices,
 		title: "KI-Preise – Murmli Admin",
+	},
+	{
+		path: "credits",
+		component: CreditCorrections,
+		title: "Credits korrigieren – Murmli Admin",
 	},
 	{
 		path: "**",

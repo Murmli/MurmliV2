@@ -4,7 +4,8 @@
 	[attr.aria-labelledby]="id + '-heading'"
 	[attr.aria-describedby]="id + '-content'"
 >
-	<h2 class="text-xl font-semibold" [id]="id + '-heading'">{{ heading() }}</h2>
+	<!-- Without autofocus the first button has the focus, and a long content opens scrolled to its end -->
+	<h2 autofocus tabindex="-1" class="text-xl font-semibold outline-none" [id]="id + '-heading'">{{ heading() }}</h2>
 	<div class="mt-4" [id]="id + '-content'">
 		<ng-content />
 	</div>
