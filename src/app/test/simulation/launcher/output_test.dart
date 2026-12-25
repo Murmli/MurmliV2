@@ -196,6 +196,21 @@ void main() {
     expect(report.finishedSeeds, 2);
   });
 
+  test('failedSeeds counts ended seeds without a pass and no others', () {
+    final report = reportOf([
+      startLine(2, 'two devices converge'),
+      doneLine(2, result: 'failure'),
+      startLine(3, 'seed 1'),
+      doneLine(3, result: 'failure'),
+      startLine(4, 'seed 2'),
+      doneLine(4),
+      startLine(5, 'seed 3'),
+      errorLine('Devices differ', testId: 5),
+    ], arguments: []);
+
+    expect(report.failedSeeds, 1);
+  });
+
   group('RunLog', () {
     test('after a failed write it keeps the tail and reports it once', () {
       final errors = _RecordingStdout(hasTerminal: false);

@@ -328,10 +328,10 @@ Future<bool> _runSimulation(
   final running = ProgressLine('Simulation: running');
   final duration = Stopwatch()..start();
   final report = SimulationReport(selection);
-  void showFinishedSeeds() => running.text =
+  void showProgress() => running.text =
       'Simulation: running, ${report.finishedSeeds} '
-      'of ${selection.seeds.count} seeds done';
-  showFinishedSeeds();
+      'of ${selection.seeds.count} seeds done, ${report.failedSeeds} failed';
+  showProgress();
   final limit =
       _simulationBaseLimit + seedLimit(selection.steps) * selection.seeds.count;
   final flutterDirectory = File(Platform.resolvedExecutable)
@@ -370,7 +370,7 @@ Future<bool> _runSimulation(
         report.add(event);
         simulationLog.add(event.text);
         if (event.isTestEnd) {
-          showFinishedSeeds();
+          showProgress();
         }
       },
     );

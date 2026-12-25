@@ -96,6 +96,10 @@ class SimulationReport {
   int get finishedSeeds =>
       _seedTests.values.where((test) => test.hasEnded).length;
 
+  int get failedSeeds => _seedTests.values
+      .where((test) => test.hasEnded && !test.hasPassed)
+      .length;
+
   /// Whether every selected test ran and passed. The exit code 0 of `flutter
   /// test` also covers a run that skipped every test.
   bool get provesPass {
