@@ -182,6 +182,9 @@ namespace Murmli.Backend.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_usages");
 
+                    b.HasIndex("AnsweredAt")
+                        .HasDatabaseName("ix_usages_answered_at");
+
                     b.ToTable("usages", "ai");
                 });
 
