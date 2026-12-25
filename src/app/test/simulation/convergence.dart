@@ -4,6 +4,8 @@ import 'package:app/app/core/flavor/app_endpoints_provider.dart';
 import 'package:app/app/core/flavor/flavor.dart';
 import 'package:app/app/core/flavor/flavor_provider.dart';
 import 'package:app/app/core/identifiers/new_uuid.dart';
+import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
+import 'package:app/app/features/shopping_list/models/items/measurement_unit.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -147,12 +149,33 @@ Future<void> _expectNoNotices(SimulatedDevice device) async {
 
 Future<void> _expectCreatedList(SimulatedDevice device, String listId) async {
   final database = device.database;
-  final lists = await database.select(database.shoppingLists).get();
-  expect(lists.map((list) => list.id), contains(listId), reason: device.name);
-  final items = await database.select(database.shoppingListItems).get();
+  // The server gives every new account a first list, which is there as well.
+  final lists = await (database.select(
+    database.shoppingLists,
+  )..where((list) => list.id.equals(listId))).get();
+  expect(lists.map((list) => list.name), ['Einkauf'], reason: device.name);
+  final items = await (database.select(
+    database.shoppingListItems,
+  )..where((item) => item.scopeId.equals(listId))).get();
   expect(
-    items.where((item) => item.scopeId == listId).map((item) => item.name),
-    ['Milch'],
+    items.map(
+      (item) => (
+        name: item.name,
+        quantity: item.quantity,
+        unit: item.unit,
+        category: item.category,
+        checked: item.checked,
+      ),
+    ),
+    [
+      (
+        name: 'Milch',
+        quantity: 2.0,
+        unit: MeasurementUnit.liter.key,
+        category: MarketCategory.dairy.key,
+        checked: false,
+      ),
+    ],
     reason: device.name,
   );
   expect(
