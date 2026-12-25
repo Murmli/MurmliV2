@@ -1308,16 +1308,19 @@ Schlägt ein Startwert fehl, nennt die Ausgabe den Schritt, die Ursache, die let
 
 Der Sollstand (`expected_state.dart` in `src/app/test/simulation/checks`) entsteht aus den aufgezeichneten Anfragen und Antworten in der Reihenfolge der Verarbeitung nach den [Konfliktregeln](#konfliktregeln). Er ist eigener Testcode und nutzt die Regeln der App nicht, sonst fände er ihre Fehler nicht. Ein neuer Datentyp braucht seine Feldgruppen in `expected_rows.dart`.
 
+Direkt nach jeder Aktion an Listen, Artikeln, Kategorien und Einstellungen steht deren geplantes Ergebnis in der Datenbank des Geräts (`action_effects.dart` in `src/app/test/simulation/random`). Ohne diesen Vergleich fiele eine Aktion nicht auf, die weder den lokalen Stand ändert noch ein Kommando einreiht. Eine neue Nutzeraktion braucht dort ihre Erwartung.
+
 Nach jedem Schritt gilt für das Gerät, das ihn ausgeführt hat, und am Ende für alle:
 
 - Es zeigt den Sollstand nach seiner letzten Antwort und darüber seine eigenen wartenden Kommandos.
-- Kein Kommando verschwindet aus der Warteschlange ohne Ergebnis, Zurücknehmen, entfernten Bereich oder Abmelden.
+- Kein Kommando verschwindet aus der Warteschlange ohne Ergebnis, Zurücknehmen, entfernten Bereich oder Abmelden. Ein Zurücknehmen entschuldigt nur die Kommandos der zurückgenommenen Aktion.
 - Jedes gesendete Kommando hat genau ein Ergebnis, und ein endgültiges ändert sich nie.
-- Zu jedem abgelehnten Kommando gibt es genau einen Hinweis, außer dieselbe Antwort entfernt seinen Bereich. Einen entfernten Bereich meldet nur dann ein Hinweis, wenn ihn nicht das eigene Konto entfernt hat. Weitere Hinweise und gemeldete Probleme gibt es nicht.
+- Zu jedem abgelehnten Kommando gibt es genau einen Hinweis, außer dieselbe Antwort entfernt seinen Bereich. Einen entfernten Bereich meldet nur dann ein Hinweis, wenn ihn nicht das eigene Konto entfernt hat. Weitere Hinweise und gemeldete Probleme gibt es nicht. Solange nur ein Nutzer mitspielt, lässt jeder Hinweis den Lauf scheitern, denn er steht für eine verlorene Änderung.
+- Der Server ignoriert ein Kommando nur, wenn sein Ziel gelöscht ist oder fehlt oder jede gesendete Feldgruppe eine neuere Zeit hat.
 
 Am Ende gleichen zusätzlich alle Geräte einem frisch angemeldeten und dem Sollstand, und keine Warteschlange enthält noch etwas.
 
-Grenzen: Ob der Server ein Kommando zu Recht ignoriert oder ablehnt, prüft der Sollstand nicht, er rechnet mit dessen Ergebnissen; das decken die Tests des Backends ab. Mit nur einem Nutzer entsteht in den Läufen kein erwarteter Hinweis, diese Regel prüfen bisher nur Tests ohne Umgebung.
+Grenzen: Welche Ablehnungen zu Recht kommen, unterscheidet der Lauf nicht, das decken die Tests des Backends ab. Die Regel zu erwarteten Hinweisen prüfen bisher nur Tests ohne Umgebung.
 
 #### Abbruch und Reste
 
@@ -1337,7 +1340,7 @@ Für wiederholte Läufe startet man die Umgebung in einem zweiten Terminal mit d
 
 #### Ersetzte Teile
 
-Ersetzt ist nur, was ein echtes Gerät oder `auth` bräuchte, und der Logger:
+Ersetzt ist nur, was ein echtes Gerät, die Oberfläche oder `auth` bräuchte, und der Logger:
 
 | Ersetzt | Womit | Grund |
 | --- | --- | --- |
@@ -1350,6 +1353,7 @@ Ersetzt ist nur, was ein echtes Gerät oder `auth` bräuchte, und der Logger:
 | Netzstatus | immer verbunden | Er kommt von der Plattform eines Geräts. |
 | Netz eines Geräts, das offline ist | Die Adapter von API und `auth` lassen jede Anfrage vor dem Senden mit einem Verbindungsfehler scheitern | Der Netzstatus allein hält keine Runde auf, und der Server darf von einem Gerät ohne Netz nichts sehen. |
 | Uhr | die gestellte Uhr des Servers, die der Zufallslauf vor jedem Schritt vorstellt, bei Gerät b 4 s voraus | Die Zeiten der Geräte müssen zur gestellten Uhr der Umgebung passen, und Geräte gehen nie ganz gleich. |
+| Haltezeiten und Rückgängig der Einkaufsliste in der Oberfläche | `ShoppingUndo` hält, nimmt zurück und lässt nach der gestellten Uhr verfallen, über dieselben Provider wie die Oberfläche | Ein Gerät der Simulation hat keine Widgets. Fehler im Ablauf der Oberfläche selbst findet die Simulation deshalb nicht. |
 | Fehlerberichte | `RecordingCrashReporter` | Ein Lauf sendet nichts, und er prüft, was die App gemeldet hätte. |
 | Logger | `Talker` ohne Konsolenausgabe | Die Ausgabe bleibt kurz; bei einem Fehler kommt sein Verlauf ins Protokoll. |
 | Flavor | `local` | Er bietet die Anmeldung per E-Mail, für die kein Anbieter nötig ist. |
