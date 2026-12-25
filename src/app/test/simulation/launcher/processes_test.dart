@@ -292,32 +292,45 @@ void main() {
   });
 
   group('endProcessTree', () {
-    test('a child of an ended command shell is ended only with its observed '
-        'end', () async {
-      final shell = await Process.start('cmd.exe', [
-        '/c',
-        'start /b ping -n 60 127.0.0.1 >nul & ping -n 4 127.0.0.1 >nul',
-      ]);
-      final root = (await readProcessIdentities([shell.pid])).single;
-      var children = <ProcessIdentity>{};
-      while (children.where((child) => child.mark == 'PING').length < 2) {
-        children = await readChildren(root);
-      }
-      await shell.stdout.drain<void>().timeout(
-        const Duration(seconds: 1),
-        onTimeout: () {},
-      );
-      await shell.exitCode;
-      final endedAt = fileTime(DateTime.now());
-      final ids = [for (final child in children) child.pid];
+    test(
+      'a child of an ended command shell is ended only with its observed '
+      'end',
+      () async {
+        final shell = await Process.start('cmd.exe', [
+          '/c',
+          'start /b ping -n 60 127.0.0.1 >nul & ping -n 15 127.0.0.1 >nul',
+        ]);
+        final root = (await readProcessIdentities([shell.pid])).single;
+        var children = <ProcessIdentity>{};
+        addTearDown(() async {
+          final running = await readProcessIdentities([
+            for (final child in children) child.pid,
+          ]);
+          for (final child in running.intersection(children)) {
+            Process.killPid(child.pid, ProcessSignal.sigkill);
+          }
+        });
+        while (children.where((child) => child.mark == 'PING').length < 2) {
+          children = await readChildren(root);
+        }
+        await shell.stdout.drain<void>().timeout(
+          const Duration(seconds: 1),
+          onTimeout: () {},
+        );
+        await shell.exitCode;
+        final endedAt = fileTime(DateTime.now());
+        final ids = [for (final child in children) child.pid];
 
-      await endProcessTree(root);
-      final spared = await readProcessIdentities(ids);
-      await endProcessTree(root, rootEndedAt: () => endedAt);
+        await endProcessTree(root);
+        final spared = await readProcessIdentities(ids);
+        await endProcessTree(root, rootEndedAt: () => endedAt);
 
-      expect(spared, isNotEmpty);
-      expect(await readProcessIdentities(ids), isEmpty);
-    }, testOn: 'windows');
+        expect(spared, isNotEmpty);
+        expect(await readProcessIdentities(ids), isEmpty);
+      },
+      testOn: 'windows',
+      timeout: const Timeout(Duration(minutes: 1)),
+    );
   });
 
   group('readProcessIdentities', () {
