@@ -462,5 +462,14 @@ void main() {
         reports(['empty queue', 'rename']),
       );
     });
+
+    test('ReportedProblem_IsReported', () {
+      expect(
+        () => checks.checkEnd([
+          observed(problems: ['problem Skipped a sync record']),
+        ]),
+        reports(['reported problems', 'Skipped a sync record']),
+      );
+    });
   });
 }

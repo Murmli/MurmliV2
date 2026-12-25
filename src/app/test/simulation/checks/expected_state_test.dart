@@ -291,6 +291,132 @@ void main() {
     expect(itemRow(), containsPair('name', 'Hafermilch'));
   });
 
+  test('apply_RejectedRename_KeepsName', () {
+    recordItem();
+    final rename = itemCommand(
+      'rename',
+      kind: 'setFields',
+      time: 3000,
+      fields: {'name': 'Sojamilch'},
+    );
+    recorder.record(
+      commands: [rename],
+      results: [resultOf(rename, 'rejected', reason: 'invalid')],
+    );
+
+    expect(itemRow(), containsPair('name', 'Milch'));
+  });
+
+  group('ignored commands', () {
+    void recordIgnored(List<Json> commands) => recorder.record(
+      commands: commands,
+      results: [for (final command in commands) resultOf(command, 'ignored')],
+    );
+
+    for (final (description, time) in [('Newer', 2001), ('EquallyNew', 2000)]) {
+      test('apply_Ignored${description}Rename_Fails', () {
+        recordItem();
+        recordIgnored([
+          itemCommand(
+            'rename',
+            kind: 'setFields',
+            time: time,
+            fields: {'name': 'Sojamilch'},
+          ),
+        ]);
+
+        expect(
+          expectedSnapshot,
+          failsWith(
+            'device a: the server ignored command rename '
+            '(setFields shoppingListItem item)',
+          ),
+        );
+      });
+    }
+
+    test('apply_IgnoredOlderRename_KeepsName', () {
+      recordItem();
+      recordIgnored([
+        itemCommand(
+          'rename',
+          kind: 'setFields',
+          time: 1999,
+          fields: {'name': 'Sojamilch'},
+        ),
+      ]);
+
+      expect(itemRow(), containsPair('name', 'Milch'));
+    });
+
+    test('apply_IgnoredRenameWithOneWinningGroup_Fails', () {
+      recordItem();
+      recorder.record(
+        commands: [
+          itemCommand(
+            'amount',
+            kind: 'setFields',
+            time: 4000,
+            fields: {'quantity': 2, 'unit': null},
+          ),
+        ],
+      );
+      recordIgnored([
+        itemCommand(
+          'both',
+          kind: 'setFields',
+          time: 3000,
+          fields: {'name': 'Sojamilch', 'quantity': 3, 'unit': 'gram'},
+        ),
+      ]);
+
+      expect(expectedSnapshot, failsWith('ignored command both'));
+    });
+
+    test('apply_IgnoredDeleteOfExistingItem_Fails', () {
+      recordItem();
+      recordIgnored([itemCommand('delete', kind: 'delete')]);
+
+      expect(expectedSnapshot, failsWith('ignored command delete'));
+    });
+
+    test('apply_IgnoredCreateOfNewItem_Fails', () {
+      recorder.record(
+        commands: [
+          listCommand(
+            'create list',
+            kind: 'create',
+            fields: {'name': 'Einkauf'},
+          ),
+        ],
+      );
+      recordIgnored([
+        itemCommand('create item', kind: 'create', fields: _milk),
+      ]);
+
+      expect(expectedSnapshot, failsWith('ignored command create item'));
+    });
+
+    test('apply_IgnoredChangesToDeletedItem_ItemStaysGone', () {
+      recordItem();
+      recorder.record(
+        commands: [itemCommand('delete', kind: 'delete', time: 2500)],
+      );
+      recordIgnored([
+        itemCommand(
+          'rename',
+          kind: 'setFields',
+          time: 3000,
+          fields: {'name': 'Sojamilch'},
+        ),
+        itemCommand('recreate', kind: 'create', time: 4000, fields: _milk),
+        itemCommand('delete again', kind: 'delete', time: 5000),
+      ]);
+
+      expect(itemRow(), isNull);
+    });
+  });
+
   test('apply_DeletedList_RemovesScopeMembersAndItems', () {
     recordItem();
     recorder.record(commands: [listCommand('delete', kind: 'delete')]);

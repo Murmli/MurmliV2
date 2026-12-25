@@ -16,7 +16,7 @@ typedef _RecordKey = ({String dataType, String recordId});
 class ExpectedState {
   final _scopes = <String, _ExpectedScope>{};
   final _deletedRecords = <_RecordKey>{};
-  final _appliedCommandIds = <String>{};
+  final _processedCommandIds = <String>{};
   var _hasSeenFirstList = false;
 
   /// Has to see every exchange of all devices in their order.
@@ -26,9 +26,20 @@ class ExpectedState {
       return;
     }
     for (final result in response.results) {
-      if (result.status == SyncResultStatus.applied &&
-          _appliedCommandIds.add(result.command.id)) {
-        _applyCommand(result.command);
+      final RecordedResult(:command, :status) = result;
+      final isApplied = status == SyncResultStatus.applied;
+      if (!isApplied && status != SyncResultStatus.ignored ||
+          !_processedCommandIds.add(command.id)) {
+        continue;
+      }
+      if (isApplied) {
+        _applyCommand(command);
+      } else if (_shouldWin(command)) {
+        fail(
+          '${exchange.deviceName}: the server ignored command ${command.id} '
+          '(${command.kind} ${command.dataType} ${command.recordId}) although '
+          'it should have won',
+        );
       }
     }
     for (final block in response.scopes) {
@@ -65,6 +76,24 @@ class ExpectedState {
       }
     }
     return snapshot;
+  }
+
+  bool _shouldWin(SyncRequestCommand command) {
+    final key = (dataType: command.dataType, recordId: command.recordId);
+    if (_deletedRecords.contains(key)) {
+      return false;
+    }
+    final scope = _scopes[command.scopeId];
+    if (scope == null) {
+      return command.dataType == shoppingList && command.kind == 'create';
+    }
+    final record = scope.records[key];
+    return switch (command.kind) {
+      'create' => record == null || record.winningGroups(command).isNotEmpty,
+      'setFields' => record != null && record.winningGroups(command).isNotEmpty,
+      'delete' => record != null,
+      _ => throw StateError('Unknown command kind ${command.kind}'),
+    };
   }
 
   void _applyCommand(SyncRequestCommand command) {
@@ -209,13 +238,19 @@ class _ExpectedRecord {
   /// By the first field of the group. A missing group was never written.
   final _groupTimes = <String, int>{};
 
+  List<List<String>> winningGroups(SyncRequestCommand command) {
+    final sent = command.fields ?? const {};
+    return [
+      for (final group in fieldGroupsOf(command.dataType))
+        if (group.any(sent.containsKey) &&
+            command.time >= (_groupTimes[group.first] ?? 0))
+          group,
+    ];
+  }
+
   void takeOver(SyncRequestCommand command) {
     final sent = command.fields ?? const {};
-    for (final group in fieldGroupsOf(command.dataType)) {
-      if (!group.any(sent.containsKey) ||
-          command.time < (_groupTimes[group.first] ?? 0)) {
-        continue;
-      }
+    for (final group in winningGroups(command)) {
       for (final field in group) {
         fields[field] = sent[field];
       }
