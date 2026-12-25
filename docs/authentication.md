@@ -15,7 +15,7 @@ Was die App anbietet: [app.md](app.md#anmeldung).
 
 ## Anmeldung im Browser
 
-Aus dem Browser meldet sich nur der [Admin-Bereich](admin.md) an, mit denselben Konten wie die App. Bisher gibt es dafür nur die Serverseite, die Anmeldeseite selbst fehlt noch ([#323](https://github.com/Murmli/MurmliV2/issues/323)); dieser Satz entfällt mit ihr.
+Aus dem Browser meldet sich nur der [Admin-Bereich](admin.md) an, mit denselben Konten wie die App. Wie die Seite das JWT hält und erneuert: [admin.md](admin.md#anmeldung-und-session).
 
 - Die Session liegt nur in einem Cookie, das Skripte nicht lesen können: `better-auth.session_token` mit `HttpOnly`, `SameSite=Lax` und `Path=/`, ohne `Domain` und damit nur für `auth`, bei einer Adresse mit https zusätzlich mit `Secure` und dem Präfix `__Host-`. Es übersteht das Schließen des Browsers und gilt wie die Session der App 30 Tage ohne Nutzung; verlängert ein Abruf des JWT die Session, kommt mit der Antwort auch das Cookie neu. Skripte bekommen nur das JWT und rufen damit die API auf wie die App.
 - `auth` entscheidet vor allem anderen nach dem Header `Origin` (`src/auth/src/server.ts`):
@@ -31,6 +31,23 @@ Aus dem Browser meldet sich nur der [Admin-Bereich](admin.md) an, mit denselben 
 - Vor fremden Seiten schützt nur der genaue Vergleich des `Origin`, nicht `SameSite`: Alle Adressen unter `murmli.de` gelten als eine Site, auch die Website und andere Umgebungen. Better Auth prüft ihn selbst nur, wenn eine Anfrage außer `GET` ein Cookie trägt, etwa beim Abmelden, und bei `POST /api/auth/sign-in/email` auch ohne Cookie; dafür steht `ADMIN_ORIGIN` in `trustedOrigins`.
 - Die API gibt per CORS dieselbe eine Adresse frei (`Admin:Origin`, `AddApi()`), mit allen Methoden und Headern, aber ohne Credentials: Sie nutzt keine Cookies, das JWT steht im Header `Authorization`. Anfragen mit fremdem `Origin` lehnt sie nicht ab, der Browser gibt deren Antwort nur nicht an die Seite weiter. Das genügt, denn eine fremde Seite hat kein JWT. Zur Reihenfolge in der Pipeline: [api.md](api.md#pipeline).
 - Den Weg der App berührt das nicht: Sie sendet weder `Origin` noch Cookies, ihre Anfragen und die Antworten darauf gehen unverändert durch Better Auth.
+
+### Anmeldeseite
+
+- Apple und Google liefern das ID-Token direkt an die Seite, über ein Popup und ein Skript des Anbieters (Sign in with Apple JS, Google Identity Services). Die Seite schickt es per `POST /api/auth/sign-in/social` an `auth`, ohne Nonce, und holt danach ein JWT. Kommt dabei 401, hat der Browser das Cookie nicht behalten, das zeigt sie als gescheiterte Anmeldung.
+- Apple: Services ID aus `Apple:ServicesId`, Return URL ist die Adresse des Admin-Bereichs mit `/` am Ende (in Dev `https://admin.dev.murmli.de/`). Aufgerufen wird sie im Popup-Ablauf nie, den Authorization Code verwirft die Seite. Lokal steht an dieser Stelle das Formular für den [Test-Nutzer](#nutzer-anlegen).
+- Google: Client-ID aus `Google:WebClientId`, den Button zeichnet Google selbst.
+- Ein Abbruch zeigt nichts, alles andere von Apple und jede Ablehnung durch `auth` eine Fehlermeldung. Google meldet der Seite weder einen Abbruch noch ein blockiertes Popup, sie kann beides nicht anzeigen. Lädt das Skript eines Anbieters nicht, lässt es sich auf der Seite erneut laden.
+- Stimmt bei Apple die Services ID oder die Return URL nicht, wirkt die Anmeldung wie ein Abbruch: Den Fehler zeigt nur Apples Popup, die Seite erfährt nach dem Schließen nur `popup_closed_by_user` und bleibt still. Dann zuerst die [Einrichtung bei Apple](apple.md#einrichtung-bei-apple) prüfen.
+- Fehlt bei Google die Adresse am Web-Client ([Sign in with Google](#sign-in-with-google)), bleibt der Platz des Buttons leer, den Grund nennt nur die Konsole („The given origin is not allowed for the given client ID.“). Änderungen dort wirken erst nach 5 Minuten bis einigen Stunden.
+
+### Prüfung in Dev
+
+Offen, bis ein Mensch es in Dev geprüft hat, denn kein Test spricht mit Apple oder Google. Jeder Punkt entfällt mit seiner Prüfung, der Abschnitt mit dem letzten. Vorher nötig: das Zertifikat für `admin.dev.murmli.de` ([azure.md](azure.md#custom-domain)) und die Einrichtung bei [Apple](apple.md#einrichtung-bei-apple) und [Google](#sign-in-with-google).
+
+1. Gleiches Konto: je einmal mit Apple und mit Google zuerst in der App (Apple unter iOS, Google unter Android), dann im Admin-Bereich anmelden. Die Konto-ID, die der Admin-Bereich zeigt, gehört zu dem Konto aus der App: In Application Insights stehen unter ihr auch die Anfragen der App (etwa `POST /v1/sync`, [telemetry.md](telemetry.md#konto-id)), und in `identity.users` kommt keine Zeile dazu.
+2. Abbruch: das Popup von Apple und das von Google schließen, bei Apple auch „Abbrechen“ wählen. Die Seite bleibt ohne Fehlermeldung auf der Anmeldung, ein neuer Versuch geht. Erst nach Punkt 1, denn eine falsche Einrichtung bei Apple sieht genauso aus.
+3. Safari: anmelden, den Admin-Bereich länger als 7 Tage nicht öffnen (ein Besuch nach mehr als einem Tag setzt das Cookie neu), dann aufrufen. Man ist noch angemeldet. WebKit kann ein Cookie auf 7 Tage begrenzen, wenn dessen Host per CNAME auf eine andere Domain zeigt als die Seite, und `id.dev.murmli.de` und `admin.dev.murmli.de` zeigen auf verschiedene Container Apps. Tut es das, gehört die Grenze oben zum Cookie.
 
 ## Apple und Google
 

@@ -1,4 +1,5 @@
 using Aspire.Hosting.JavaScript;
+using Murmli.Backend.Aspire.Configuration;
 using Murmli.Backend.Aspire.ContainerImage;
 using Murmli.Backend.Aspire.CustomDomain;
 
@@ -16,6 +17,8 @@ public static class Extensions
             .AddDockerfile("admin", "../../admin")
             .WithBuildArg("API_ORIGIN", api.GetPublicUrl())
             .WithBuildArg("AUTH_ORIGIN", auth.GetPublicUrl())
+            .WithBuildArg("APPLE_SERVICES_ID", builder.GetRequiredConfigurationValue("Apple:ServicesId"))
+            .WithBuildArg("GOOGLE_WEB_CLIENT_ID", builder.GetRequiredConfigurationValue("Google:WebClientId"))
             // Fixed locally so the admin area has a stable address in the browser
             .WithHttpEndpoint(port: builder.ExecutionContext.IsRunMode ? 5022 : null, targetPort: 8080)
             .WithExternalHttpEndpoints()
@@ -32,6 +35,12 @@ public static class Extensions
                     container.Resources.Memory = "0.5Gi";
                 }
             );
+
+        if (builder.ExecutionContext.IsRunMode)
+        {
+            // Only in run mode auth has the test user
+            admin.WithBuildArg("TEST_USER_SIGN_IN", "true");
+        }
 
         var origin = admin.GetPublicUrl();
         auth.WithEnvironment("ADMIN_ORIGIN", origin);

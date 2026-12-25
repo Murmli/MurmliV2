@@ -53,13 +53,23 @@
 						"development": {
 							"optimization": false,
 							"extractLicenses": false,
-							"sourceMap": true
+							"sourceMap": true,
+							"define": {
+								"API_ORIGIN": "''",
+								"AUTH_ORIGIN": "''",
+								"APPLE_SERVICES_ID": "'de.example.admin'",
+								"GOOGLE_WEB_CLIENT_ID": "'example.apps.googleusercontent.com'",
+								"TEST_USER_SIGN_IN": "true"
+							}
 						}
 					},
 					"defaultConfiguration": "production"
 				},
 				"serve": {
 					"builder": "@angular/build:dev-server",
+					"options": {
+						"proxyConfig": "proxy.conf.json"
+					},
 					"configurations": {
 						"production": {
 							"buildTarget": "admin:build:production"

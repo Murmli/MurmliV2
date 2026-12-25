@@ -12,6 +12,10 @@
 	color-scheme: light dark;
 }
 
+@utility button {
+	@apply cursor-pointer rounded-md border border-primary-text px-4 py-2 font-semibold text-primary-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-text aria-disabled:cursor-wait aria-disabled:opacity-60;
+}
+
 @media (prefers-color-scheme: dark) {
 	:root {
 		--color-background: #17110c;

@@ -27,7 +27,7 @@ public sealed class AdminTests(AppHostFixture appHost) : IDisposable
     }
 
     [Fact(Timeout = 60_000)]
-    public async Task GetPage_AnyRequest_SetsContentSecurityPolicyWithOriginsOfApiAndAuth()
+    public async Task GetPage_AnyRequest_SetsContentSecurityPolicyWithOriginsOfApiAuthAppleAndGoogle()
     {
         var apiOrigin = appHost.App.GetEndpoint("api", "http").GetLeftPart(UriPartial.Authority);
         var authOrigin = appHost.App.GetEndpoint("auth", "http").GetLeftPart(UriPartial.Authority);
@@ -35,9 +35,18 @@ public sealed class AdminTests(AppHostFixture appHost) : IDisposable
         using var response = await adminClient.GetAsync("/", TestContext.Current.CancellationToken);
 
         Assert.Equal(
-            $"default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src {apiOrigin} {authOrigin}; base-uri 'self'; form-action 'none'; frame-ancestors 'none'",
+            $"default-src 'none'; script-src 'self' https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/de_DE/appleid.auth.js https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style; img-src 'self'; connect-src {apiOrigin} {authOrigin} https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; base-uri 'self'; form-action 'none'; frame-ancestors 'none'",
             Assert.Single(response.Headers.GetValues("Content-Security-Policy"))
         );
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task GetPage_AnyRequest_SetsHeadersForPopupsOfAppleAndGoogle()
+    {
+        using var response = await adminClient.GetAsync("/", TestContext.Current.CancellationToken);
+
+        Assert.Equal("same-origin-allow-popups", Assert.Single(response.Headers.GetValues("Cross-Origin-Opener-Policy")));
+        Assert.Equal("strict-origin-when-cross-origin", Assert.Single(response.Headers.GetValues("Referrer-Policy")));
     }
 
     [Fact(Timeout = 60_000)]

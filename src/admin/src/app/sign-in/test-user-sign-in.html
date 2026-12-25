@@ -1,0 +1,11 @@
+<form [formRoot]="signInForm" class="flex w-75 flex-col gap-3 text-left">
+	<label class="flex flex-col gap-1">
+		E-Mail
+		<input type="email" autocomplete="username" class="rounded-md border border-ink-secondary px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-text" [formField]="signInForm.email">
+	</label>
+	<label class="flex flex-col gap-1">
+		Passwort
+		<input type="password" autocomplete="current-password" class="rounded-md border border-ink-secondary px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-text" [formField]="signInForm.password">
+	</label>
+	<button type="submit" class="button" [attr.aria-disabled]="attempt.running()">Als Test-Nutzer anmelden</button>
+</form>

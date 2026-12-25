@@ -1,0 +1,54 @@
+<div #area tabindex="-1" class="flex w-full flex-col items-center gap-4 outline-none">
+	<p class="px-4 text-balance text-ink-secondary">
+		Melde dich mit demselben Konto an, das du auch in der App nutzt.
+	</p>
+	@switch (attempt.failure()) {
+		@case ("failed") {
+			<p role="alert" class="px-4 text-primary-text">
+				Die Anmeldung ist fehlgeschlagen. Bitte versuche es erneut.
+			</p>
+		}
+		@case ("popup-blocked") {
+			<p role="alert" class="px-4 text-primary-text">
+				Dein Browser hat das Fenster für die Anmeldung blockiert. Erlaube Pop-ups für diese Seite und versuche es erneut.
+			</p>
+		}
+	}
+	@if (attempt.running()) {
+		<p role="status" class="px-4 text-ink-secondary">
+			Du wirst angemeldet. Das kann einige Sekunden dauern.
+		</p>
+	}
+	@if (testUserSignIn) {
+		<ng-container [ngComponentOutlet]="testUserSignIn" />
+	} @else if (providers.apple.status() === "failed") {
+		<p role="alert" class="px-4 text-primary-text">
+			Die Anmeldung mit Apple konnte nicht geladen werden.
+		</p>
+		<button type="button" class="button" (click)="providers.apple.load(); area.focus()">Apple erneut laden</button>
+	} @else {
+		<button
+			type="button"
+			class="cursor-pointer rounded-[5px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-text aria-disabled:cursor-wait aria-disabled:opacity-60"
+			[attr.aria-disabled]="isAppleBlocked()"
+			(click)="signInWithApple()"
+		>
+			<picture>
+				<source srcset="apple-sign-in-dark.png" media="(prefers-color-scheme: dark)">
+				<img src="apple-sign-in-light.png" width="300" height="40" alt="Mit Apple anmelden">
+			</picture>
+		</button>
+	}
+	@if (providers.google.status() === "failed") {
+		<p role="alert" class="px-4 text-primary-text">
+			Die Anmeldung mit Google konnte nicht geladen werden.
+		</p>
+		<button type="button" class="button" (click)="providers.google.load(); area.focus()">Google erneut laden</button>
+	} @else {
+		<div
+			#googleButton
+			class="invisible -m-0.5 h-11 w-76 overflow-hidden p-0.5 [&_iframe]:visible [&_iframe]:scheme-light"
+			[inert]="attempt.running()"
+		></div>
+	}
+</div>
