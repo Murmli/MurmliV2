@@ -27,6 +27,7 @@ public static class Extensions
     )
     {
         var appleBundleIdentifier = builder.GetRequiredConfigurationValue("Apple:BundleIdentifier");
+        var appleServicesId = builder.GetRequiredConfigurationValue("Apple:ServicesId");
         var googleWebClientId = builder.GetRequiredConfigurationValue("Google:WebClientId");
 
         var auth = builder
@@ -45,6 +46,7 @@ public static class Extensions
             .WithEnvironment("AUTH_SERVICE_KEY", serviceKey)
             .WithEnvironment("JWT_AUDIENCE", JwtAudience)
             .WithEnvironment("APPLE_BUNDLE_IDENTIFIER", appleBundleIdentifier)
+            .WithEnvironment("APPLE_SERVICES_ID", appleServicesId)
             .WithEnvironment("GOOGLE_WEB_CLIENT_ID", googleWebClientId)
             .PublishAsAzureContainerApp(
                 (_, containerApp) =>

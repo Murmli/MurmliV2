@@ -18,6 +18,10 @@
     </ItemGroup>
 
     <ItemGroup>
+        <None Update="Infrastructure\apple-keys.mjs" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+
+    <ItemGroup>
         <Using Include="Aspire.Hosting.Testing" />
         <Using Include="Xunit" />
     </ItemGroup>

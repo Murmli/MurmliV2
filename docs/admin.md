@@ -28,6 +28,7 @@ Eigene Web-App für die Verwaltung von Murmli, in Dev die Container App `admin`.
 
 `AddAdmin` in `Admin/Extensions.cs` des AppHost baut das Image aus `src/admin/Dockerfile` mit den Build-Argumenten `API_ORIGIN` und `AUTH_ORIGIN` aus `GetPublicUrl()` von `api` und `auth`: lokal `http://localhost:5020` und `http://localhost:5021`, in Dev `https://api.dev.murmli.de` und `https://id.dev.murmli.de`. Sie stehen nur in `connect-src`, `envsubst` setzt sie beim Bau des Images in die `nginx.conf` ein. Fehlt eines, bricht der Bau ab. In Azure läuft der Admin-Bereich als Container App mit 0 bis 1 Replikaten, 0,25 CPU und 0,5 Gi Speicher, den Health-Check auf `/` gibt es nur lokal. `aspire run` und `dotnet test` bauen das Image lokal.
 
+- Umgekehrt gibt `AddAdmin` die Adresse des Admin-Bereichs an `auth` und `api`: Beide lassen Browser nur von dort zu ([authentication.md](authentication.md#anmeldung-im-browser)), lokal also nur von `http://localhost:5022`, nicht von `npm start`.
 - Ein Pfad ohne Dateiendung liefert immer die `index.html`, so lassen sich Unterseiten direkt aufrufen und neu laden. Eine fehlende Datei antwortet mit 404.
 - JavaScript und Stylesheets mit Hash im Namen darf der Browser ein Jahr behalten (`immutable`), alles andere prüft er bei jedem Aufruf neu (`no-cache`).
 - nginx komprimiert HTML, JavaScript, Stylesheets und SVG mit gzip.
