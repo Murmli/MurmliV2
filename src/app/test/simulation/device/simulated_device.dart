@@ -344,8 +344,10 @@ class SimulatedDevice {
   /// Waits for the work the providers start without returning a future.
   Future<void> settle() => _settle(ledger.observe);
 
-  /// Like [settle], after the user took back commands no request carried yet.
-  Future<void> settleAfterWithdrawal() => _settle(ledger.observeWithdrawal);
+  /// Like [settle], after the user took back the commands [withdrawnIds].
+  Future<void> settleAfterWithdrawal(Iterable<String> withdrawnIds) => _settle(
+    (queued) => ledger.observeWithdrawal(queued, withdrawnIds: withdrawnIds),
+  );
 
   Future<void> _settle(void Function(List<SyncCommand> queued) observeQueue) =>
       incarnation.run(() async {

@@ -63,17 +63,18 @@ class ShoppingUndo {
 
   Future<void> takeBackCheck(String itemId) async {
     _restartChecks();
+    final heldCheck = _device.incarnation.run(
+      () =>
+          _device.incarnation.container.read(heldCheckedItemsProvider)[itemId],
+    );
     await _device.write('taking back the check mark', (container) async {
       final result = await container
           .read(shoppingItemActionsProvider)
-          .uncheck(
-            itemId,
-            heldCheck: container.read(heldCheckedItemsProvider)[itemId],
-          );
+          .uncheck(itemId, heldCheck: heldCheck);
       container.read(heldCheckedItemsProvider.notifier).release(itemId);
       return result;
     });
-    await _device.settleAfterWithdrawal();
+    await _device.settleAfterWithdrawal(heldCheck?.commandIds ?? const []);
   }
 
   /// Without this, an item unchecked without its held check would still offer
@@ -138,7 +139,7 @@ class ShoppingUndo {
     if (result is! ShoppingWritten && !isListGone) {
       fail('${_device.name}: undoing the deletion ended with $result');
     }
-    await _device.settleAfterWithdrawal();
+    await _device.settleAfterWithdrawal(undo.commandIds);
   }
 
   Future<bool> _isListMissing(Set<String> listIds) async {

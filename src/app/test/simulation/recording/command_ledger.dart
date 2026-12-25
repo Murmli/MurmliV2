@@ -22,11 +22,14 @@ class CommandLedger {
 
   /// Expects the whole queue after every step of the device.
   void observe(List<SyncCommand> queued) =>
-      _observe(queued, allowsWithdrawal: false);
+      _observe(queued, withdrawnIds: const {});
 
-  /// Like [observe], after the user took back commands no request carried yet.
-  void observeWithdrawal(List<SyncCommand> queued) =>
-      _observe(queued, allowsWithdrawal: true);
+  /// Like [observe], after the user took back the commands [withdrawnIds],
+  /// which may only leave the queue if no request carried them yet.
+  void observeWithdrawal(
+    List<SyncCommand> queued, {
+    required Iterable<String> withdrawnIds,
+  }) => _observe(queued, withdrawnIds: withdrawnIds.toSet());
 
   /// Ends every open command, after the local data was wiped.
   void observeSignOut() {
@@ -36,7 +39,7 @@ class CommandLedger {
     _open.clear();
   }
 
-  void _observe(List<SyncCommand> queued, {required bool allowsWithdrawal}) {
+  void _observe(List<SyncCommand> queued, {required Set<String> withdrawnIds}) {
     // Before the new commands are known, so that a scope removed earlier does
     // not excuse them.
     _readNewExchanges();
@@ -57,14 +60,15 @@ class CommandLedger {
         if (!queuedIds.contains(command.id)) command,
     ];
     for (final command in missing) {
+      final isWithdrawn = withdrawnIds.contains(command.id);
       final isPermitted =
           _answered.contains(command.id) ||
           _removedWithScope.contains(command.id) ||
-          (allowsWithdrawal && !_sent.containsKey(command.id));
+          (isWithdrawn && !_sent.containsKey(command.id));
       if (!isPermitted) {
         _reportQueued(
           command,
-          allowsWithdrawal
+          isWithdrawn
               ? 'was withdrawn after it had been sent'
               : 'vanished without a permitted reason',
         );

@@ -159,7 +159,7 @@ void main() {
   test('observe_CommandReturnsAfterItsEnd_Reports', () {
     final command = _command('returned');
     ledger.observe([command]);
-    ledger.observeWithdrawal([]);
+    ledger.observeWithdrawal([], withdrawnIds: ['returned']);
 
     expect(() => ledger.observe([command]), reports('returned'));
   });
@@ -174,9 +174,18 @@ void main() {
     final kept = _command('kept');
     ledger.observe([_command('withdrawn'), kept]);
 
-    ledger.observeWithdrawal([kept]);
+    ledger.observeWithdrawal([kept], withdrawnIds: ['withdrawn']);
 
     expect(openIds(), ['kept']);
+  });
+
+  test('observeWithdrawal_OtherUnsentCommandVanishes_Reports', () {
+    ledger.observe([_command('withdrawn'), _command('unrelated')]);
+
+    expect(
+      () => ledger.observeWithdrawal([], withdrawnIds: ['withdrawn']),
+      reports('unrelated'),
+    );
   });
 
   test('observeWithdrawal_CommandSentWithoutAnswer_Reports', () {
@@ -184,7 +193,10 @@ void main() {
     ledger.observe([command]);
     exchange(sent: [command], statusCode: 503);
 
-    expect(() => ledger.observeWithdrawal([]), reports('sent'));
+    expect(
+      () => ledger.observeWithdrawal([], withdrawnIds: ['sent']),
+      reports('sent'),
+    );
   });
 
   test('observeSignOut_OpenCommands_EndsAll', () {
