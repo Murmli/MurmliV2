@@ -65,7 +65,7 @@ class DeviceIncarnation {
         flavorProvider.overrideWithValue(Flavor.local),
         networkAvailableProvider.overrideWithBuild((_, _) => true),
         appClockProvider.overrideWithValue(
-          Clock(() => device.serverTime.add(device.clockOffset)),
+          Clock(() => device.clock.now.add(device.clockOffset)),
         ),
         shoppingItemParserProvider.overrideWithValue(
           const MockShoppingItemParser(delay: Duration.zero),

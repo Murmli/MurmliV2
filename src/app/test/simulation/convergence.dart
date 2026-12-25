@@ -16,6 +16,7 @@ import 'device/simulated_device.dart';
 import 'environment/fake_auth.dart';
 import 'environment/loopback_guard.dart';
 import 'environment/routed_secure_storage.dart';
+import 'environment/simulation_clock.dart';
 import 'environment/simulation_environment.dart';
 
 Future<void> converge(SimulationEnvironment environment) async {
@@ -34,12 +35,15 @@ Future<void> converge(SimulationEnvironment environment) async {
     issueToken: environment.issueToken,
     guard: guard,
   );
-  final serverTime = await environment.readServerTime();
+  final clock = SimulationClock(
+    environment,
+    now: await environment.readServerTime(),
+  );
   final first = SimulatedDevice(
     name: 'device a',
     apiTarget: environment.apiUrls.first,
     auth: auth,
-    serverTime: serverTime,
+    clock: clock,
     clockOffset: Duration.zero,
     guard: guard,
   );
@@ -47,7 +51,7 @@ Future<void> converge(SimulationEnvironment environment) async {
     name: 'device b',
     apiTarget: environment.apiUrls.first,
     auth: auth,
-    serverTime: serverTime,
+    clock: clock,
     clockOffset: const Duration(seconds: 4),
     guard: guard,
   );

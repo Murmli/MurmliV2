@@ -15,6 +15,7 @@ import 'package:talker/talker.dart';
 import '../../helpers/fakes/crash_reporter.dart';
 import '../environment/fake_auth.dart';
 import '../environment/loopback_guard.dart';
+import '../environment/simulation_clock.dart';
 import 'device_incarnation.dart';
 
 const _maxRoundsPerCompletion = 5;
@@ -28,7 +29,7 @@ class SimulatedDevice {
     required this.name,
     required this.apiTarget,
     required this.auth,
-    required this.serverTime,
+    required this.clock,
     required this.clockOffset,
     required this.guard,
   });
@@ -36,7 +37,7 @@ class SimulatedDevice {
   final String name;
   final Uri apiTarget;
   final FakeAuth auth;
-  final DateTime serverTime;
+  final SimulationClock clock;
   final Duration clockOffset;
   final LoopbackGuard guard;
   final preferenceStore = InMemorySharedPreferencesAsync.empty();

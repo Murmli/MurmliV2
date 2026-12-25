@@ -16,6 +16,7 @@ import 'device/simulated_device.dart';
 import 'environment/fake_auth.dart';
 import 'environment/loopback_guard.dart';
 import 'environment/routed_secure_storage.dart';
+import 'environment/simulation_clock.dart';
 import 'environment/simulation_environment.dart';
 
 // Reserved for documentation and never routed.
@@ -78,7 +79,13 @@ void main() {
           issueToken: (subject) async => jsonWebTokenIssuedAt(_serverTime),
           guard: guard,
         ),
-        serverTime: _serverTime,
+        clock: SimulationClock(
+          SimulationEnvironment(
+            apiUrls: [_foreignApi],
+            controlUrl: _foreignApi,
+          ),
+          now: _serverTime,
+        ),
         clockOffset: Duration.zero,
         guard: guard,
       );

@@ -6,6 +6,8 @@ import 'device/simulated_device.dart';
 import 'environment/fake_auth.dart';
 import 'environment/loopback_guard.dart';
 import 'environment/routed_secure_storage.dart';
+import 'environment/simulation_clock.dart';
+import 'environment/simulation_environment.dart';
 
 const _storage = FlutterSecureStorage();
 const _key = 'session';
@@ -22,7 +24,13 @@ Future<SimulatedDevice> _bootDevice(String name) async {
       issueToken: (subject) async => subject,
       guard: guard,
     ),
-    serverTime: DateTime.utc(2026),
+    clock: SimulationClock(
+      SimulationEnvironment(
+        apiUrls: [_unusedAddress],
+        controlUrl: _unusedAddress,
+      ),
+      now: DateTime.utc(2026),
+    ),
     clockOffset: Duration.zero,
     guard: guard,
   );
