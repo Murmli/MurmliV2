@@ -17,6 +17,8 @@ const _testHostReserve = Duration(minutes: 1);
 // From 1601, where Windows file times begin, to 1970.
 const _fileTimeEpoch = Duration(days: 134774);
 
+final _psRow = RegExp(r'^ *(\d+) +(\d+) (.{24}) +(.*)$');
+
 // Windows lists a process with its parent only through CIM, but the recorded
 // start time comes from Get-Process, which is more precise.
 const _tableQuery =
@@ -33,13 +35,15 @@ const _tableQuery =
     r'$process.ProcessName } } }';
 
 /// The mark tells apart the holders of one id: the process name on Windows and
-/// the boot on Linux, where a process changes its name when it replaces its
-/// program and counts its start from the boot.
+/// the boot on Linux and macOS, where a process changes its name when it
+/// replaces its program. Linux also counts its start from the boot.
 typedef ProcessIdentity = ({int pid, String startedAt, String mark});
 
 typedef ProcessEntry = ({ProcessIdentity identity, int parentPid});
 
 typedef ProcStat = ({int parentPid, String startedAt});
+
+typedef PsRow = ({int pid, int parentPid, String startedAt, String program});
 
 /// [time] as Windows counts the start of a process, in 100 ns since 1601.
 int fileTime(DateTime time) =>
@@ -86,8 +90,8 @@ class ChildProcess {
   late final Future<void> _outputClosed;
   int? _endedAt;
 
-  /// The [fileTime] at which the end was observed. Null before that and on
-  /// Linux.
+  /// The [fileTime] at which the end was observed. Null before that and
+  /// on Linux and macOS.
   int? get endedAt => _endedAt;
 
   int get processId => _process.pid;
@@ -105,8 +109,16 @@ class ChildProcess {
 
 /// The standard output of a short command. Throws a [ProcessException] when
 /// the command fails and a [TimeoutException] when it takes too long.
-Future<String> readOutput(String executable, List<String> arguments) async {
-  final process = await Process.start(executable, arguments);
+Future<String> readOutput(
+  String executable,
+  List<String> arguments, {
+  Map<String, String>? environment,
+}) async {
+  final process = await Process.start(
+    executable,
+    arguments,
+    environment: environment,
+  );
   unawaited(process.stdin.close());
   try {
     final (output, errors, code) = await (
@@ -149,6 +161,12 @@ Future<Set<ProcessIdentity>> readProcessIdentities(
         if (_readStatOf(processId) case final stat?)
           linuxIdentity(processId, stat, bootId: _bootId),
     };
+  } else if (Platform.isMacOS) {
+    // `ps -p` fails as a whole when one of the ids does not exist.
+    found = {
+      for (final (:identity, parentPid: _) in await _readPsTable())
+        if (queried.contains(identity.pid)) identity,
+    };
   } else {
     throw _unsupportedSystem();
   }
@@ -171,6 +189,18 @@ ProcessIdentity linuxIdentity(
 ProcStat readProcStat(String line) {
   final fields = line.substring(line.lastIndexOf(')') + 2).split(' ');
   return (parentPid: int.parse(fields[1]), startedAt: fields[19]);
+}
+
+/// The start time is in seconds since 1970.
+PsRow readPsRow(String line) {
+  final match = _psRow.firstMatch(line)!;
+  final startedAt = HttpDate.parse(match[3]!).millisecondsSinceEpoch;
+  return (
+    pid: int.parse(match[1]!),
+    parentPid: int.parse(match[2]!),
+    startedAt: '${startedAt ~/ Duration.millisecondsPerSecond}',
+    program: match[4]!,
+  );
 }
 
 bool isTestHost(List<String> commandLine) {
@@ -210,6 +240,8 @@ Future<List<ProcessEntry>> readProcessTable() async {
           parentPid: stat.parentPid,
         ),
     ];
+  } else if (Platform.isMacOS) {
+    table = await _readPsTable();
   } else {
     throw _unsupportedSystem();
   }
@@ -246,8 +278,8 @@ List<ProcessIdentity> selectPossibleChildren(
 
 /// The processes of [table] that [parent] started itself. Once it has ended,
 /// those are only the ones started until [endedAt], the latest time it is known
-/// to have run; without it none. Linux gives the children of an ended process
-/// another parent.
+/// to have run; without it none. Linux and macOS give the children of an ended
+/// process another parent.
 List<ProcessIdentity> selectChildren(
   ProcessIdentity parent,
   List<ProcessEntry> table, {
@@ -356,7 +388,7 @@ Future<ProcessIdentity?> findTestHost(
   for (final child in await readChildren(environment, endedAt: endedAt)) {
     if (Platform.isWindows
         ? child.mark == _testHostName
-        : isTestHost(_readCommandLine(child.pid))) {
+        : isTestHost(await _readCommandLine(child.pid))) {
       return child;
     }
   }
@@ -400,8 +432,9 @@ Future<void> endProcessTree(
   throw StateError('The processes of ${root.pid} did not end.');
 }
 
-UnsupportedError _unsupportedSystem() =>
-    UnsupportedError('Processes can only be identified on Windows and Linux.');
+UnsupportedError _unsupportedSystem() => UnsupportedError(
+  'Processes can only be identified on Windows, Linux and macOS.',
+);
 
 /// The exit code says nothing when an id does not exist, so callers check that
 /// the answer lists their own process.
@@ -433,7 +466,39 @@ Map<int, ProcStat> _readProcTable() => {
     processId: ?_readStatOf(processId),
 };
 
-List<String> _readCommandLine(int processId) {
+final Future<String> _bootSessionId = readOutput('sysctl', [
+  '-n',
+  'kern.bootsessionuuid',
+]).then((output) => output.trim());
+
+Future<List<PsRow>> _readPsRows() async {
+  final output = await readOutput(
+    'ps',
+    ['-axo', 'pid=,ppid=,lstart=,comm='],
+    environment: {'LC_ALL': 'C', 'TZ': 'UTC'},
+  );
+  return [...const LineSplitter().convert(output).map(readPsRow)];
+}
+
+Future<List<ProcessEntry>> _readPsTable() async {
+  final bootSessionId = await _bootSessionId;
+  return [
+    for (final row in await _readPsRows())
+      (
+        identity: (pid: row.pid, startedAt: row.startedAt, mark: bootSessionId),
+        parentPid: row.parentPid,
+      ),
+  ];
+}
+
+/// On macOS only the program.
+Future<List<String>> _readCommandLine(int processId) async {
+  if (Platform.isMacOS) {
+    return [
+      for (final row in await _readPsRows())
+        if (row.pid == processId) row.program,
+    ];
+  }
   try {
     return File('/proc/$processId/cmdline')
         .readAsStringSync(encoding: latin1)

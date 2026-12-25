@@ -451,7 +451,7 @@ class _RecordedStop {
   /// Ends only `dotnet test`: its test host then disposes the containers
   /// itself, which it cannot do when the whole process tree is killed.
   Future<void> _endDotnetTest(ProcessIdentity environment) async {
-    if (Platform.isLinux) {
+    if (!Platform.isWindows) {
       // Keeps it from starting a test host behind the lookup.
       await _quietly(() async {
         if (await _isAlive(environment)) {

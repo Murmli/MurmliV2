@@ -18,6 +18,40 @@ void main() {
     });
   });
 
+  group('readPsRow', () {
+    for (final (description, line, expected) in [
+      (
+        'a path with spaces is read whole',
+        '15832 95586 Fri Dec 25 20:25:00 2026     /Applications/My App/a  b',
+        (
+          pid: 15832,
+          parentPid: 95586,
+          startedAt: '1798230300',
+          program: '/Applications/My App/a  b',
+        ),
+      ),
+      (
+        'a day with one digit is read',
+        '  335     1 Wed Apr  1 08:49:38 2026     /usr/libexec/logd',
+        (
+          pid: 335,
+          parentPid: 1,
+          startedAt: '1775033378',
+          program: '/usr/libexec/logd',
+        ),
+      ),
+      (
+        'a start in 1970 is read',
+        '    1     0 Thu Jan  1 00:00:07 1970     /sbin/launchd',
+        (pid: 1, parentPid: 0, startedAt: '7', program: '/sbin/launchd'),
+      ),
+    ]) {
+      test(description, () {
+        expect(readPsRow(line), expected);
+      });
+    }
+  });
+
   group('isTestHost', () {
     for (final commandLine in [
       ['/x/Murmli.Backend.Api.Tests', '--server', 'dotnettestcli'],
@@ -292,6 +326,15 @@ void main() {
   });
 
   group('endProcessTree', () {
+    Future<void> killRunning(Set<ProcessIdentity> processes) async {
+      final running = await readProcessIdentities([
+        for (final process in processes) process.pid,
+      ]);
+      for (final process in running.intersection(processes)) {
+        Process.killPid(process.pid, ProcessSignal.sigkill);
+      }
+    }
+
     test(
       'a child of an ended command shell is ended only with its observed '
       'end',
@@ -302,14 +345,7 @@ void main() {
         ]);
         final root = (await readProcessIdentities([shell.pid])).single;
         var children = <ProcessIdentity>{};
-        addTearDown(() async {
-          final running = await readProcessIdentities([
-            for (final child in children) child.pid,
-          ]);
-          for (final child in running.intersection(children)) {
-            Process.killPid(child.pid, ProcessSignal.sigkill);
-          }
-        });
+        addTearDown(() => killRunning(children));
         while (children.where((child) => child.mark == 'PING').length < 2) {
           children = await readChildren(root);
         }
@@ -331,6 +367,29 @@ void main() {
       testOn: 'windows',
       timeout: const Timeout(Duration(minutes: 1)),
     );
+
+    test('a shell is ended with its child and nothing else', () async {
+      // Waiting keeps the shell from replacing itself with its child.
+      final shell = await Process.start('sh', ['-c', 'sleep 60 & wait']);
+      addTearDown(() => shell.kill(ProcessSignal.sigkill));
+      final unrelated = await Process.start('sleep', ['60']);
+      addTearDown(() => unrelated.kill(ProcessSignal.sigkill));
+      final root = (await readProcessIdentities([shell.pid])).single;
+      var children = <ProcessIdentity>{};
+      addTearDown(() => killRunning(children));
+      while (children.isEmpty) {
+        children = await readChildren(root);
+      }
+
+      await endProcessTree(root);
+
+      final running = await readProcessIdentities([
+        shell.pid,
+        for (final child in children) child.pid,
+        unrelated.pid,
+      ]);
+      expect(running.map((identity) => identity.pid), [unrelated.pid]);
+    }, testOn: 'mac-os || linux');
   });
 
   group('readProcessIdentities', () {
@@ -340,10 +399,10 @@ void main() {
 
       expect(first.single.pid, pid);
       expect(second, first);
-    }, testOn: 'windows || linux');
+    });
 
     test('an id that does not exist gives nothing', () async {
       expect(await readProcessIdentities([999999999]), isEmpty);
-    }, testOn: 'windows || linux');
+    });
   });
 }
