@@ -14,9 +14,9 @@ Eigene Web-App für die Verwaltung von Murmli, in Dev die Container App `admin`.
 | Umgebung | Adresse |
 | --- | --- |
 | lokal (`aspire run`) | `http://localhost:5022`, fest |
-| Dev | Standard-Domain der Container App `admin` |
+| Dev | `https://admin.dev.murmli.de` |
 
-Entschieden, aber noch nicht gebaut: In Dev bekommt der Admin-Bereich die Custom Domain `admin.dev.murmli.de` ([#322](https://github.com/Murmli/MurmliV2/issues/322)). Dieser Hinweis entfällt, sobald der AppHost sie an `admin` hängt ([azure.md](azure.md#custom-domain)).
+Bis ihr Zertifikat gebunden ist, ist die Adresse in Dev nicht per HTTPS erreichbar ([azure.md](azure.md#custom-domain)); dieser Satz entfällt, sobald `admin-certificate-name` in `appsettings.azure-dev.json` gesetzt ist.
 
 ## Sicherheit
 
