@@ -237,6 +237,7 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
     [InlineData("Anthropic:Model", null, "Model")]
     [InlineData("Anthropic:Model", "", "Model")]
     [InlineData("RevenueCat:WebhookAuthorization", "Bearer value", "RevenueCat:WebhookAuthorization must not be a bearer token.")]
+    [InlineData("Admin:Origin", null, "Origin")]
     public async Task AddApi_OptionInvalid_FailsStartupValidation(string key, string? value, string expectedError)
     {
         await using var application = CreateStartableApiBuilder(key, value).Build();

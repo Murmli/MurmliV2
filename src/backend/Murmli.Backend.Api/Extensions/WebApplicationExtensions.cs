@@ -22,7 +22,10 @@ public static class WebApplicationExtensions
 {
     public static void UseApi(this WebApplication application)
     {
-        // WebApplication inserts authentication and authorization before the middleware registered here
+        // A preflight carries no token and must be answered before authorization
+        application.UseCors();
+        application.UseAuthentication();
+        application.UseAuthorization();
         application.UseMiddleware<UserTelemetryMiddleware>();
         // Inside the UserId scope, otherwise unhandled exceptions are logged without it
         application.UseExceptionHandler();

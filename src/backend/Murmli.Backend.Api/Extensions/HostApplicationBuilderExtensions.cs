@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
@@ -8,6 +9,7 @@ using Microsoft.IdentityModel.JsonWebTokens;
 using Murmli.Backend.Ai.Extensions;
 using Murmli.Backend.Ai.ItemRefinements;
 using Murmli.Backend.Api.Accounts;
+using Murmli.Backend.Api.Admin;
 using Murmli.Backend.Api.AuthService;
 using Murmli.Backend.Api.Database;
 using Murmli.Backend.Api.Diagnostics;
@@ -77,6 +79,19 @@ public static class HostApplicationBuilderExtensions
                 client.Timeout = TimeSpan.FromSeconds(10);
             }
         );
+
+        builder
+            .Services.AddOptions<AdminOptions>()
+            .BindConfiguration(AdminOptions.SectionName)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        builder.Services.AddCors();
+        builder
+            .Services.AddOptions<CorsOptions>()
+            .Configure<IOptions<AdminOptions>>(
+                (options, adminOptions) =>
+                    options.AddDefaultPolicy(policy => policy.WithOrigins(adminOptions.Value.Origin!).AllowAnyHeader().AllowAnyMethod())
+            );
 
         builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict);
         builder.Services.AddOpenApi();
