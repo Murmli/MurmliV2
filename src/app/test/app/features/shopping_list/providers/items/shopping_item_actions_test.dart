@@ -328,6 +328,22 @@ void main() {
       return sentCommandIds(harness.server.requestBodies.last);
     }
 
+    Future<List<String>> runRoundWithForeignChange(
+      Map<String, Object?> changedItem,
+    ) async {
+      harness.server.answer(
+        (_) => harness.response(
+          token: 'second-token',
+          scopes: [
+            scopeBlock('list-a', kind: 'shoppingList', records: [changedItem]),
+          ],
+        ),
+      );
+      expect(await harness.core.runRound(), roundOutcome);
+      await pumpEventQueue();
+      return sentCommandIds(harness.server.requestBodies.last);
+    }
+
     setUp(completeFirstRoundWithItems);
 
     test('unchecking within the hold of a check takes it back, so the server '
@@ -404,6 +420,144 @@ void main() {
       expect(
         {for (final item in await readItems()) item.id},
         {'item-2', command.recordId},
+      );
+    });
+
+    test('restoring within the hold of a deletion after another device renamed '
+        'the item brings the item back with the new name', () async {
+      final deleted = (await readItems()).singleWhere(
+        (item) => item.id == 'item-1',
+      );
+      final deletion = heldOf(
+        await actions.delete([deleted.id], hold: deletionHold),
+      );
+      final sentDuringHold = await runRoundWithForeignChange(
+        serverItem('item-1', name: 'Oat milk', createdAt: 2),
+      );
+      expect(sentDuringHold, isEmpty);
+
+      final result = await actions.restore([deleted], heldDeletion: deletion);
+
+      expect(result, const ShoppingWriteResult.written());
+      expect(await harness.readCommands(), isEmpty);
+      final restored = (await readItems()).singleWhere(
+        (item) => item.id == 'item-1',
+      );
+      expect(restored.name, 'Oat milk');
+    });
+
+    test('unchecking within the hold of a check after another device checked '
+        'the item unchecks with a new command', () async {
+      final check = heldOf(await actions.checkHeld('item-1'));
+      final sentDuringHold = await runRoundWithForeignChange(
+        serverItem('item-1', checked: true, createdAt: 2),
+      );
+      expect(sentDuringHold, isEmpty);
+
+      final result = await actions.uncheck('item-1', heldCheck: check);
+
+      expect(result, const ShoppingWriteResult.written());
+      final unchecked = (await readItems()).singleWhere(
+        (item) => item.id == 'item-1',
+      );
+      expect(unchecked.checked, isFalse);
+      final commands = await harness.readCommands();
+      expect(
+        [for (final command in commands) command.recordId],
+        ['item-1', 'item-1'],
+      );
+      expect(jsonDecode(commands.last.fields!), {'checked': false});
+    });
+
+    test('restoring within the hold of a deletion after another device deleted '
+        'the item as well creates it again under a new id', () async {
+      final deleted = (await readItems()).singleWhere(
+        (item) => item.id == 'item-1',
+      );
+      final deletion = heldOf(
+        await actions.delete([deleted.id], hold: deletionHold),
+      );
+      harness.server.answer(
+        (_) => harness.response(
+          token: 'second-token',
+          scopes: [
+            scopeBlock(
+              'list-a',
+              kind: 'shoppingList',
+              deletedRecords: [
+                {'dataType': 'shoppingListItem', 'id': 'item-1'},
+              ],
+            ),
+          ],
+        ),
+      );
+      expect(await harness.core.runRound(), roundOutcome);
+
+      final result = await actions.restore([deleted], heldDeletion: deletion);
+
+      expect(result, const ShoppingWriteResult.written());
+      final [heldDelete, creation] = await harness.readCommands();
+      expect([heldDelete.id], deletion.commandIds);
+      expect(creation.kind, 'create');
+      expect(creation.recordId, isNot('item-1'));
+      final items = await readItems();
+      expect(
+        {for (final item in items) item.id},
+        {'item-2', creation.recordId},
+      );
+      final restored = items.singleWhere(
+        (item) => item.id == creation.recordId,
+      );
+      expect(restored.name, deleted.name);
+      expect(restored.quantity, deleted.quantity);
+      expect(restored.unitKey, deleted.unitKey);
+      expect(restored.category, deleted.category);
+      expect(restored.checked, deleted.checked);
+    });
+
+    test('restoring joined deletions after another device deleted one item and '
+        'renamed the other creates only the deleted one again', () async {
+      final [first, second] = await readItems();
+      final firstDeletion = heldOf(
+        await actions.delete([first.id], hold: deletionHold),
+      );
+      final secondDeletion = heldOf(
+        await actions.delete([second.id], hold: deletionHold),
+      );
+      harness.server.answer(
+        (_) => harness.response(
+          token: 'second-token',
+          scopes: [
+            scopeBlock(
+              'list-a',
+              kind: 'shoppingList',
+              records: [serverItem(second.id, name: 'Oat milk')],
+              deletedRecords: [
+                {'dataType': 'shoppingListItem', 'id': first.id},
+              ],
+            ),
+          ],
+        ),
+      );
+      expect(await harness.core.runRound(), roundOutcome);
+
+      final result = await actions.restore([
+        first,
+        second,
+      ], heldDeletion: firstDeletion.join(secondDeletion));
+
+      expect(result, const ShoppingWriteResult.written());
+      final commands = await harness.readCommands();
+      expect(
+        [for (final command in commands) command.kind],
+        ['delete', 'create'],
+      );
+      final [heldDelete, creation] = commands;
+      expect([heldDelete.id], firstDeletion.commandIds);
+      expect(creation.recordId, isNot(first.id));
+      expect(
+        {for (final item in await readItems()) item.id: item.name},
+        {second.id: 'Oat milk', creation.recordId: first.name},
       );
     });
   });

@@ -59,9 +59,11 @@ abstract interface class ShoppingItemRepository {
 
   /// Takes back a held check or deletion before the server has seen it
   /// ([SyncCore.withdraw]) and puts the items back as they were, deleted ones
-  /// with their id and recipe link. Returns `false` without any change once
-  /// that is no longer possible. Throws [ShoppingListUnavailableException]
-  /// for an item whose list is gone.
+  /// with their id and recipe link, but with newer values the server sent
+  /// meanwhile. Returns `false` without any change once that is no longer
+  /// possible, also after the server changed a checked item or deleted any of
+  /// the items. Throws [ShoppingListUnavailableException] for an item whose
+  /// list is gone.
   Future<bool> withdraw(HeldShoppingWrite held);
 
   /// Keeps every held write back for at least [hold] from now
