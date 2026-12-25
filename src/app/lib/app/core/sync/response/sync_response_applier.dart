@@ -48,10 +48,11 @@ class SyncResponseApplier {
       return (runAgainImmediately: false, problems: const <String>[]);
     }
     final problems = <String>[];
+    // Before the missing scopes: a notice takes its label from their rows.
+    await _removeScopes(response, arrival);
     if (response.coversAllScopes) {
       await _removeScopesMissingFrom(response);
     }
-    await _removeScopes(response, arrival);
     await _applyBlocks(response, problems);
     final (:removedCommand, :parkedCommand) = await _applyResults(
       response.results,
