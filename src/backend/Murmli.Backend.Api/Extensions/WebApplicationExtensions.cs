@@ -343,7 +343,42 @@ public static class WebApplicationExtensions
             .Produces<AiUsageReportResponse>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
             .WithDescription(
-                "Sums the answers of the AI provider and their tokens over a period of German days, per day, model and kind of action. The default period, the limits, the values and the problem types are described in docs/api.md."
+                "Sums the answers of the AI provider, their tokens and their costs over a period of German days, per day, model and kind of action. The default period, the limits, the values and the problem types are described in docs/api.md."
+            );
+        adminEndpoints
+            .MapGet("/ai/prices", AiModelPriceEndpoints.GetPricesAsync)
+            .Produces<AiModelPriceListResponse>(StatusCodes.Status200OK)
+            .WithDescription(
+                "Lists the prices of the AI models, their changes and the models that have answered. The values and the problem types are described in docs/api.md."
+            );
+        adminEndpoints
+            .MapPost("/ai/prices", AiModelPriceEndpoints.AddPriceAsync)
+            .Produces<AiModelPriceResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .WithDescription(
+                "Adds the price of an AI model from a day on, and records the change. The values and the problem types are described in docs/api.md."
+            );
+        adminEndpoints
+            .MapPut("/ai/prices/{priceId}", AiModelPriceEndpoints.ChangePriceAsync)
+            .Produces<AiModelPriceResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .WithDescription(
+                "Corrects the day and the amounts of a price if its state is still the expected one, and records the change. The values and the problem types are described in docs/api.md."
+            );
+        adminEndpoints
+            .MapDelete("/ai/prices/{priceId}", AiModelPriceEndpoints.DeletePriceAsync)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .WithDescription(
+                "Deletes a price if its state is still the expected one, and records the change. The values and the problem types are described in docs/api.md."
             );
         version1.MapGet("/products", ProductEndpoints.SearchAsync);
         var syncOptions = application.Services.GetRequiredService<IOptions<SyncOptions>>().Value;

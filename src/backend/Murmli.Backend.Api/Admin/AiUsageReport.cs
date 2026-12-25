@@ -32,19 +32,22 @@ internal sealed class AiUsageReport(MurmliDbContext context)
                 OutputTokens = group.Sum(usage => usage.OutputTokens),
             })
             .ToListAsync(cancellationToken);
+        var pricesNewestFirst = await context
+            .Set<AiModelPrice>()
+            .AsNoTracking()
+            .Where(price => price.ValidFrom <= to)
+            .OrderByDescending(price => price.ValidFrom)
+            .ToListAsync(cancellationToken);
+        var pricesByModel = pricesNewestFirst.ToLookup(price => price.Model);
         var groups = usages
             .OrderBy(usage => usage.Model, StringComparer.Ordinal)
             .ThenBy(usage => usage.ActionKind, StringComparer.Ordinal)
             .Select(usage =>
-                (
-                    usage.Day,
-                    Group: new AiUsageGroupResponse(
-                        usage.Model,
-                        usage.ActionKind,
-                        new AiUsageSumResponse(usage.Answers, usage.InputTokens, usage.OutputTokens)
-                    )
-                )
-            )
+            {
+                var cost = FindCost(pricesByModel[usage.Model], usage.Day, usage.InputTokens, usage.OutputTokens);
+                var sum = new AiUsageSumResponse(usage.Answers, usage.InputTokens, usage.OutputTokens, cost, cost is not null);
+                return (usage.Day, Group: new AiUsageGroupResponse(usage.Model, usage.ActionKind, sum));
+            })
             .ToList();
         var groupsByDay = groups.ToLookup(entry => entry.Day, entry => entry.Group);
         return new AiUsageReportResponse(
@@ -65,14 +68,21 @@ internal sealed class AiUsageReport(MurmliDbContext context)
         );
     }
 
-    private static AiUsageSumResponse Sum(IEnumerable<AiUsageGroupResponse> groups) =>
-        groups.Aggregate(
-            new AiUsageSumResponse(0, 0, 0),
-            (total, group) =>
-                new AiUsageSumResponse(
-                    total.Answers + group.Sum.Answers,
-                    total.InputTokens + group.Sum.InputTokens,
-                    total.OutputTokens + group.Sum.OutputTokens
-                )
+    // Not rounded, that happens only where the costs are shown
+    private static decimal? FindCost(IEnumerable<AiModelPrice> pricesNewestFirst, DateOnly day, long inputTokens, long outputTokens) =>
+        pricesNewestFirst.FirstOrDefault(price => price.ValidFrom <= day) is { } price
+            ? (inputTokens * price.InputPerMillionTokens + outputTokens * price.OutputPerMillionTokens) / 1_000_000
+            : null;
+
+    private static AiUsageSumResponse Sum(IEnumerable<AiUsageGroupResponse> groups)
+    {
+        var sums = groups.Select(group => group.Sum).ToList();
+        return new AiUsageSumResponse(
+            sums.Sum(sum => sum.Answers),
+            sums.Sum(sum => sum.InputTokens),
+            sums.Sum(sum => sum.OutputTokens),
+            sums.Count > 0 && sums.All(sum => sum.Cost is null) ? null : sums.Sum(sum => sum.Cost),
+            sums.All(sum => sum.IsCostComplete)
         );
+    }
 }

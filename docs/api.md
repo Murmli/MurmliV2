@@ -293,12 +293,16 @@ Alles, was der [Admin-Bereich](admin.md) außer der Konto-ID von der API braucht
 | `GET /v1/admin/settings` | 200 mit allen [Einstellungen](#einstellungen) zu Abo und Credits |
 | `PUT /v1/admin/settings/{name}` | 200 mit der geänderten Einstellung |
 | `GET /v1/admin/settings/{name}/changes` | 200 mit dem Protokoll der Einstellung |
-| `GET /v1/admin/ai/usage` | 200 mit dem [Verbrauch der KI](#verbrauch-der-ki) in einem Zeitraum |
+| `GET /v1/admin/ai/usage` | 200 mit [Verbrauch und Kosten der KI](#verbrauch-der-ki) in einem Zeitraum |
+| `GET /v1/admin/ai/prices` | 200 mit allen [Preisen der KI](#preise-der-ki) und ihrem Protokoll |
+| `POST /v1/admin/ai/prices` | 200 mit dem angelegten Preis |
+| `PUT /v1/admin/ai/prices/{priceId}` | 200 mit dem korrigierten Preis |
+| `DELETE /v1/admin/ai/prices/{priceId}` | 204 ohne Body: Der Preis ist gelöscht |
 
 - Der Admin-Bereich fragt `GET /v1/admin/access` erst nach `GET /v1/users/me`: Das legt ein fehlendes Konto an und liefert die Konto-ID, die 403 nennt sie nicht.
 - `AdminAccessMiddleware` ([Pipeline](#pipeline)) prüft den Pfad ohne Rücksicht auf Groß- und Kleinschreibung und vor dem Endpunkt. Ohne Anmeldung antwortet alles unter `/v1/admin` mit 401, ohne Zugang mit 403 `admin-access-missing`, auch ein unbekannter Pfad, eine falsche Methode oder ein kaputter Body. Erst mit Zugang kommen 404, 405 und 400.
 - Ob das Konto freigeschaltet ist (`identity.users.has_admin_access`), liest `UserTelemetryMiddleware` bei jeder Anfrage neu. Ein Entzug wirkt deshalb mit der nächsten Anfrage, auch wenn das JWT noch gilt.
-- 403 bekommt auch, wer kein Konto hat oder dessen Löschung begonnen hat, nie 410 `account-gone`. Die Handler prüfen deshalb weder Konto noch Zugang selbst. 410 antwortet nur das Ändern einer [Einstellung](#einstellungen), wenn das Konto währenddessen gelöscht wird.
+- 403 bekommt auch, wer kein Konto hat oder dessen Löschung begonnen hat, nie 410 `account-gone`. Die Handler prüfen deshalb weder Konto noch Zugang selbst. 410 antworten nur die Änderungen an [Einstellungen](#einstellungen) und [Preisen der KI](#preise-der-ki), wenn das Konto währenddessen gelöscht wird.
 - Neue Endpunkte kommen in `UseApi` in die Gruppe `adminEndpoints`, eine Untergruppe von `databaseEndpoints` ([Anzeigename](#anzeigename)). Der Schutz hängt am Pfad und gilt für sie ohne weiteres Zutun.
 
 ### Einstellungen
@@ -373,7 +377,7 @@ Für einen unbekannten Namen antwortet auch dieser Endpunkt mit 404 `setting-not
 
 ### Verbrauch der KI
 
-Die Antworten des KI-Anbieters und ihre Tokens als Summen über einen Zeitraum ([#326](https://github.com/Murmli/MurmliV2/issues/326)). Der Handler liegt in `Murmli.Backend.Api/Admin` (`AiUsageEndpoints`), was zählt und was fehlt, steht in [ai.md](ai.md#auswertung). Konten und Aufträge stehen nie in der Antwort. Die Werte im Beispiel sind erfunden.
+Die Antworten des KI-Anbieters, ihre Tokens ([#326](https://github.com/Murmli/MurmliV2/issues/326)) und ihre Kosten ([#327](https://github.com/Murmli/MurmliV2/issues/327)) als Summen über einen Zeitraum. Der Handler liegt in `Murmli.Backend.Api/Admin` (`AiUsageEndpoints`), was zählt und was fehlt, steht in [ai.md](ai.md#auswertung). Konten und Aufträge stehen nie in der Antwort. Die Werte im Beispiel sind erfunden.
 
 `GET /v1/admin/ai/usage?from=2026-02-10&to=2026-02-11`:
 
@@ -381,26 +385,30 @@ Die Antworten des KI-Anbieters und ihre Tokens als Summen über einen Zeitraum (
 {
   "from": "2026-02-10",
   "to": "2026-02-11",
-  "total": { "answers": 3, "inputTokens": 1300, "outputTokens": 70 },
+  "total": { "answers": 3, "inputTokens": 1300, "outputTokens": 70, "cost": 0.208008, "isCostComplete": true },
   "days": [
     {
       "day": "2026-02-10",
-      "sum": { "answers": 3, "inputTokens": 1300, "outputTokens": 70 },
+      "sum": { "answers": 3, "inputTokens": 1300, "outputTokens": 70, "cost": 0.208008, "isCostComplete": true },
       "groups": [
         {
           "model": "example-model",
           "actionKind": "refineShoppingListItem",
-          "sum": { "answers": 3, "inputTokens": 1300, "outputTokens": 70 }
+          "sum": { "answers": 3, "inputTokens": 1300, "outputTokens": 70, "cost": 0.208008, "isCostComplete": true }
         }
       ]
     },
-    { "day": "2026-02-11", "sum": { "answers": 0, "inputTokens": 0, "outputTokens": 0 }, "groups": [] }
+    {
+      "day": "2026-02-11",
+      "sum": { "answers": 0, "inputTokens": 0, "outputTokens": 0, "cost": 0, "isCostComplete": true },
+      "groups": []
+    }
   ],
   "groups": [
     {
       "model": "example-model",
       "actionKind": "refineShoppingListItem",
-      "sum": { "answers": 3, "inputTokens": 1300, "outputTokens": 70 }
+      "sum": { "answers": 3, "inputTokens": 1300, "outputTokens": 70, "cost": 0.208008, "isCostComplete": true }
     }
   ]
 }
@@ -415,11 +423,85 @@ Die Antworten des KI-Anbieters und ihre Tokens als Summen über einen Zeitraum (
 | `model` | Text | Kennung des Modells, das geantwortet hat |
 | `actionKind` | Text | Kennung der Aktionsart ([Credits](#credits)), auch eine, die nur eine neuere Version kennt |
 | `answers`, `inputTokens`, `outputTokens` | Zahl | Zahl der Antworten, Input- und Output-Tokens |
+| `cost` | Zahl oder `null` | Kosten in US-Dollar, ungerundet und nur der Antworten, die einen [Preis](ai.md#preise-und-kosten) haben; `null`, wenn es Antworten gibt, aber keine einen hat |
+| `isCostComplete` | Boolean | `false`, wenn einer Antwort der Preis fehlt |
 
 - Tage sind Kalendertage nach deutscher Zeit, in Anfrage und Antwort als `yyyy-MM-dd` statt als Unix-Millisekunden.
 - Ohne `from` und `to` gelten die letzten 30 Tage samt heute. Welche das sind, sagt die Antwort.
 - 400 `invalid-request`, wenn nur einer der beiden Tage angegeben ist, `to` vor `from` liegt, der Zeitraum mehr als 366 Tage umfasst (beide Enden mitgezählt, so passt auch ein Schaltjahr) oder am 31.12.9999 endet, denn danach gibt es keinen Tag mehr, bis zu dessen Beginn die Abfrage liest. Ein unlesbares Datum bekommt vorher die 400 des Frameworks ohne Problem-Typ.
 - Ein Zeitraum in der Zukunft ist erlaubt und liefert Nullen.
+
+### Preise der KI
+
+Die Preise der Modelle, aus denen der [Verbrauch der KI](#verbrauch-der-ki) seine Kosten rechnet ([#327](https://github.com/Murmli/MurmliV2/issues/327)). Die Handler liegen in `Murmli.Backend.Api/Admin` (`AiModelPriceEndpoints`), was ein Preis bewirkt und was im Protokoll steht, beschreibt [ai.md](ai.md#preise-und-kosten). Beträge sind US-Dollar je Million Tokens, Tage `yyyy-MM-dd`, Zeitpunkte Unix-Millisekunden. Konto-IDs stehen in keiner Antwort. Modelle und Beträge in den Beispielen sind erfunden.
+
+`GET /v1/admin/ai/prices`:
+
+```json
+{
+  "prices": [
+    {
+      "id": "0b6f2c1e-6a53-4f0e-9d0a-3c1f5a7e2b94",
+      "model": "example-model",
+      "state": { "validFrom": "2026-02-01", "inputPerMillionTokens": 123.45, "outputPerMillionTokens": 678.9 }
+    }
+  ],
+  "changes": [
+    {
+      "model": "example-model",
+      "oldState": null,
+      "newState": { "validFrom": "2026-02-01", "inputPerMillionTokens": 123.45, "outputPerMillionTokens": 678.9 },
+      "changedAt": 1767225600000,
+      "changedBy": "Murmli 4711"
+    }
+  ],
+  "answeredModels": ["example-model", "other-model"]
+}
+```
+
+| Feld | Typ | Bedeutung |
+| --- | --- | --- |
+| `prices` | Liste | alle Preise, sortiert nach Modell, je Modell der neueste Tag zuerst |
+| `model` | Text | Kennung des Modells, mit der der Anbieter antwortet |
+| `validFrom` | Text | erster Tag nach deutscher Zeit, an dem der Preis gilt |
+| `inputPerMillionTokens`, `outputPerMillionTokens` | Zahl | Beträge für Input- und Output-Tokens |
+| `changes` | Liste | das ganze Protokoll, auch zu gelöschten Preisen, die neuesten Änderungen zuerst |
+| `changes[].oldState`, `changes[].newState` | Objekt oder `null` | Stand vor und nach der Änderung; `oldState` ist `null`, wenn sie den Preis angelegt, `newState`, wenn sie ihn gelöscht hat |
+| `changes[].changedAt` | Zahl | Zeitpunkt der Änderung |
+| `changes[].changedBy` | Text oder `null` | aktueller Anzeigename des Kontos; `null`, wenn es gelöscht ist |
+| `answeredModels` | Liste | jedes Modell, das schon geantwortet hat, auch ohne Preis, sortiert |
+
+`POST /v1/admin/ai/prices` legt einen Preis an:
+
+```json
+{
+  "model": "example-model",
+  "state": { "validFrom": "2026-02-01", "inputPerMillionTokens": 123.45, "outputPerMillionTokens": 678.9 }
+}
+```
+
+`PUT /v1/admin/ai/prices/{priceId}` korrigiert Tag und Beträge, nie das Modell. `expectedState` ist der Stand, den die Person gesehen hat:
+
+```json
+{
+  "state": { "validFrom": "2026-02-03", "inputPerMillionTokens": 135.79, "outputPerMillionTokens": 678.9 },
+  "expectedState": { "validFrom": "2026-02-01", "inputPerMillionTokens": 123.45, "outputPerMillionTokens": 678.9 }
+}
+```
+
+`DELETE /v1/admin/ai/prices/{priceId}` bekommt nur `expectedState`, ebenfalls im Body. `POST` und `PUT` antworten mit dem Preis in der Form von `prices[]`.
+
+Geprüft wird in dieser Reihenfolge:
+
+1. 400 `invalid-request`, wenn der Body oder eines seiner Felder fehlt, das Modell leer ist, mehr als 200 Zeichen hat (ohne Leerzeichen am Rand gezählt und gespeichert) oder das Zeichen U+0000 enthält, oder wenn ein Betrag negativ ist, über 999.999,999999 liegt oder mehr als sechs Nachkommastellen hat. Es zählen die geschriebenen Nachkommastellen, auch Nullen am Ende (`1.2500000`). Für `expectedState` gilt dasselbe. Kaputtes JSON, ein Betrag als Text, ein unlesbares Datum und eine `priceId`, die keine UUID ist, bekommen vorher die 400 des Frameworks ohne Problem-Typ.
+2. `PUT` und `DELETE`: Gibt es den Preis nicht, 404 `ai-model-price-not-found`.
+3. `PUT` und `DELETE`: Ist ein anderer Stand gespeichert als `expectedState`, 409 `ai-model-price-changed`. Das gilt auch, wenn der neue Stand schon gespeichert ist, und wenn jemand den Preis erst während des Speicherns ändert oder löscht.
+4. `POST` und `PUT`: Hat das Modell ab diesem Tag schon einen anderen Preis, 409 `ai-model-price-exists`.
+
+- Jede Ablehnung lässt Preise und Protokoll unverändert und nennt keinen Wert.
+- Sind `state` und `expectedState` gleich dem gespeicherten Stand, antwortet `PUT` mit 200, ohne zu schreiben.
+- Eine Vorgangs-ID gibt es nicht: Ging nur die Antwort verloren, bekommt die Wiederholung 409, beim Löschen 404, und das Protokoll zeigt die eigene Änderung.
+- Welcher Tag heute ist, sagt die Liste nicht. Der Admin-Bereich nimmt dafür `to` aus `GET /v1/admin/ai/usage` ohne Zeitraum.
 
 ## Problem-Typen
 
@@ -427,12 +509,15 @@ Fehler, auf die Clients eigens reagieren, sind Problem Details mit `type` `tag:m
 
 | Code | Status | Header | Quelle |
 | --- | --- | --- | --- |
-| `service-unavailable` | 503 | `Retry-After` | `UserTelemetryMiddleware`, wenn der Abruf der Konto-Id, das Schreiben des Tags der letzten Anfrage oder die Vergabe des Anzeigenamens an einer Störung der Datenbank scheitert ([Pipeline](#pipeline)); `/v1/sync`, wenn der Kern an einer Störung der Datenbank scheitert oder die Frist der Anfrage abläuft; `PUT /v1/users/me/display-name`, `GET` und `DELETE /v1/users/me` (auch beim Abschluss einer begonnenen Kontolöschung, das Konto bleibt dann markiert, [authentication.md](authentication.md#konto-löschen)), die Endpunkte des Teilens, die der Abo-Teilung, die zu Credits, die beiden zum Abo und die zu den Einstellungen und zum Verbrauch der KI im [Admin-Bereich](#admin-bereich) über `DatabaseDisturbanceFilter` ([Anzeigename](#anzeigename)) |
-| `account-gone` | 410 | – | `/v1/sync`, `GET /v1/sync/live`, `PUT /v1/users/me/display-name`, die Endpunkte des Teilens, die der Abo-Teilung, die zu Credits und `POST /v1/users/me/purchases`: kein Konto zu `sub`, die Löschung des Kontos hat begonnen, oder (nicht bei den Endpunkten zu Credits) das Konto wurde während der Anfrage gelöscht. `PUT /v1/admin/settings/{name}`: nur Letzteres |
+| `service-unavailable` | 503 | `Retry-After` | `UserTelemetryMiddleware`, wenn der Abruf der Konto-Id, das Schreiben des Tags der letzten Anfrage oder die Vergabe des Anzeigenamens an einer Störung der Datenbank scheitert ([Pipeline](#pipeline)); `/v1/sync`, wenn der Kern an einer Störung der Datenbank scheitert oder die Frist der Anfrage abläuft; `PUT /v1/users/me/display-name`, `GET` und `DELETE /v1/users/me` (auch beim Abschluss einer begonnenen Kontolöschung, das Konto bleibt dann markiert, [authentication.md](authentication.md#konto-löschen)), die Endpunkte des Teilens, die der Abo-Teilung, die zu Credits, die beiden zum Abo und die zu den Einstellungen, zum Verbrauch und zu den Preisen der KI im [Admin-Bereich](#admin-bereich) über `DatabaseDisturbanceFilter` ([Anzeigename](#anzeigename)) |
+| `account-gone` | 410 | – | `/v1/sync`, `GET /v1/sync/live`, `PUT /v1/users/me/display-name`, die Endpunkte des Teilens, die der Abo-Teilung, die zu Credits und `POST /v1/users/me/purchases`: kein Konto zu `sub`, die Löschung des Kontos hat begonnen, oder (nicht bei den Endpunkten zu Credits) das Konto wurde während der Anfrage gelöscht. `PUT /v1/admin/settings/{name}` und die Änderungen an den [Preisen der KI](#preise-der-ki): nur Letzteres |
 | `admin-access-missing` | 403 | – | alles unter `/v1/admin`, auch unbekannte Pfade: Das Konto hat keinen Zugang zum Admin-Bereich, es gibt kein Konto zu `sub`, oder die Löschung des Kontos hat begonnen ([Admin-Bereich](#admin-bereich)) |
 | `setting-not-found` | 404 | – | `PUT /v1/admin/settings/{name}` und `GET /v1/admin/settings/{name}/changes`: Es gibt keine Einstellung mit diesem Namen ([Einstellungen](#einstellungen)) |
 | `setting-value-invalid` | 400 | – | `PUT /v1/admin/settings/{name}`: Der Wert hat die falsche Art oder liegt außerhalb des erlaubten Bereichs |
 | `setting-changed` | 409 | – | `PUT /v1/admin/settings/{name}`: Gespeichert ist etwas anderes als `expectedValue`, nichts wurde geändert |
+| `ai-model-price-not-found` | 404 | – | `PUT` und `DELETE /v1/admin/ai/prices/{priceId}`: Es gibt keinen Preis mit dieser Id ([Preise der KI](#preise-der-ki)) |
+| `ai-model-price-changed` | 409 | – | `PUT` und `DELETE /v1/admin/ai/prices/{priceId}`: Gespeichert ist ein anderer Stand als `expectedState`, oder jemand hat den Preis währenddessen geändert oder gelöscht; nichts wurde geändert |
+| `ai-model-price-exists` | 409 | – | `POST /v1/admin/ai/prices` und `PUT /v1/admin/ai/prices/{priceId}`: Das Modell hat ab diesem Tag schon einen anderen Preis, nichts wurde geändert |
 | `scope-not-found` | 404 | – | Endpunkte des Teilens und Anbieten eines Bereichs in der Abo-Teilung: Bereich unbekannt, persönlich oder ohne aktiven Mitgliedseintrag des Kontos, beim Annehmen eines Angebots des Besitzes auch, wenn die Löschung des Kontos des Besitzers begonnen hat ([Teilen](#teilen)) |
 | `not-scope-owner` | 403 | – | Endpunkte des Teilens und Anbieten eines Bereichs in der Abo-Teilung: Das Konto ist Mitglied, aber nicht Besitzer des Bereichs |
 | `account-may-not-share` | 403 | – | `POST /v1/scopes/{scopeId}/invitations` und `PUT /v1/scopes/{scopeId}/shared-subscription-offer`: Das Konto des Besitzers darf nicht teilen (`mayShare` im [Kontostatus](sync.md#kontostatus)) |
@@ -460,7 +545,7 @@ Fehler, auf die Clients eigens reagieren, sind Problem Details mit `type` `tag:m
 | `request-too-large` | 413 | – | `/v1/sync`: Body über `Sync:MaxRequestBytes` oder mehr Kommandos als `Sync:MaxCommandsPerRequest`; mit den Feldern `maxRequestBytes` und `maxCommandsPerRequest` |
 | `rate-limited` | 429 | `Retry-After` | `/v1/sync`: zu viele Anfragen je Gerät oder Konto oder zu viele Kommandos je Konto ([sync.md](sync.md#grenzen)); Endpunkte des Teilens und der Abo-Teilung: zu viele Einladungen, Vorschauen und Beitritte oder übrige Vorgänge je Konto, zusammen gezählt ([Teilen](#teilen)); `GET /v1/sync/live`: zu viele Verbindungsaufbauten je Gerät oder schon die Höchstzahl an Verbindungen des Kontos ([Live-Kanal](#live-kanal)); `POST /v1/users/me/purchases`: zu viele Meldungen je Konto ([Abo](#abo)) |
 | `store-unavailable` | 502 | – | `POST /v1/users/me/purchases`: RevenueCat ist nicht erreichbar, antwortet unlesbar oder lehnt die Anfrage ab, oder die Reihenfolge der Antworten ist offen; der gespeicherte Stand bleibt ([Abo](#abo)) |
-| `invalid-request` | 400, 415 | – | `/v1/sync`: Geräte-ID fehlt oder ist keine UUID v4, Body kein JSON oder Rahmen falsch (400); `Content-Type` fehlt (415). `GET /v1/sync/live`: Geräte-ID fehlt oder ist keine UUID v4 (400). `PUT /v1/users/me/display-name`: Body oder `displayName` fehlt (400). Vorschau und Beitritt, auch die der Abo-Teilung: Body oder `secret` fehlt; Anbieten des Besitzes: Body oder `memberId` fehlt; Beitritt, Mitglied entfernen, Verlassen, Teilen beenden, die Vorgänge am Besitz und in der Abo-Teilung die an einem Beitritt und an einem Angebot, Entfernen und Austritt: `Murmli-Operation-Id` fehlt oder ist keine UUID v4, oder unter ihr ist schon etwas anderes gespeichert (400). `GET /v1/credits/bookings`: `cursor` ist nicht lesbar (400). `PUT /v1/admin/settings/{name}`: Body oder `value` fehlt (400). `GET /v1/admin/ai/usage`: Der Zeitraum ist nicht erlaubt ([Verbrauch der KI](#verbrauch-der-ki), 400) |
+| `invalid-request` | 400, 415 | – | `/v1/sync`: Geräte-ID fehlt oder ist keine UUID v4, Body kein JSON oder Rahmen falsch (400); `Content-Type` fehlt (415). `GET /v1/sync/live`: Geräte-ID fehlt oder ist keine UUID v4 (400). `PUT /v1/users/me/display-name`: Body oder `displayName` fehlt (400). Vorschau und Beitritt, auch die der Abo-Teilung: Body oder `secret` fehlt; Anbieten des Besitzes: Body oder `memberId` fehlt; Beitritt, Mitglied entfernen, Verlassen, Teilen beenden, die Vorgänge am Besitz und in der Abo-Teilung die an einem Beitritt und an einem Angebot, Entfernen und Austritt: `Murmli-Operation-Id` fehlt oder ist keine UUID v4, oder unter ihr ist schon etwas anderes gespeichert (400). `GET /v1/credits/bookings`: `cursor` ist nicht lesbar (400). `PUT /v1/admin/settings/{name}`: Body oder `value` fehlt (400). `GET /v1/admin/ai/usage`: Der Zeitraum ist nicht erlaubt ([Verbrauch der KI](#verbrauch-der-ki), 400). `POST /v1/admin/ai/prices`, `PUT` und `DELETE /v1/admin/ai/prices/{priceId}`: Im Body fehlt etwas, oder ein Wert ist nicht erlaubt ([Preise der KI](#preise-der-ki), 400) |
 
 ## Entscheidungen
 
@@ -469,10 +554,12 @@ Fehler, auf die Clients eigens reagieren, sind Problem Details mit `type` `tag:m
 | Präfix per `MapGroup` statt Asp.Versioning | Asp.Versioning hat noch kein Release für .NET 11, sein OpenAPI-Paket hängt an Microsoft.OpenApi 2.x, ASP.NET Core 11 braucht 3.x. Der Wechsel ist [#68](https://github.com/Murmli/MurmliV2/issues/68) und behält Pfade und Dokumentnamen. |
 | Kein `WithGroupName("v1")` | Mit nur dem Dokument `v1` landen alle Endpunkte ohnehin darin, ab einer zweiten Version setzt Asp.Versioning die Gruppennamen. |
 | Schalter `OpenApi:Enabled` statt `IsDevelopment()` | Die API läuft in Azure Dev als Production, `Development` setzt nur `aspire run` über die launchSettings. |
-| Problem Details über `AddProblemDetails()` | `UseExceptionHandler()` ohne Pfad braucht den `IProblemDetailsService`. Über ihn schreiben auch `TypedResults.ValidationProblem` (400) und `TypedResults.Problem` (502 beim Löschen des Kontos, 503 bei einer Störung der Datenbank, 400, 410, 413, 415 und 429 von `/v1/sync`, 400, 409 und 410 beim Setzen des Anzeigenamens, 400, 403, 404, 409, 410 und 429 der Endpunkte des Teilens und der Abo-Teilung, 400, 410 und 429 des Live-Kanals, 400 und 410 der Endpunkte zu Credits, 410, 429 und 502 beim Melden eines Kaufs, 403 unter `/v1/admin`, 400, 404, 409 und 410 der Endpunkte zu den Einstellungen dort, 400 beim Verbrauch der KI dort) samt `traceId`, ohne JSON im `Accept`-Header schreiben die beiden ihre Problem Details selbst. Ebenso die 500 der `UserTelemetryMiddleware`, ohne JSON im `Accept`-Header wie die des Handlers ohne Body. |
-| Zahlen im JSON der API streng (`ConfigureHttpJsonOptions` mit `NumberHandling = JsonNumberHandling.Strict`) | Eine Zahl in einem String gilt wie im Rahmen von `/v1/sync` als falscher Typ; Bodys, die Minimal API bindet, lesen Zahlen nur als Zahlen (derzeit binden `PUT /v1/users/me/display-name`, Vorschau, Beitritt und das Anbieten des Besitzes, Vorschau und Beitritt der Abo-Teilung sowie `PUT /v1/admin/settings/{name}` einen Body, alle ohne Zahlen). Das OpenAPI-Dokument beschreibt Zahlen als `integer` bzw. `number` statt als Zahl oder String mit `pattern`, was ein Client-Generator für Flutter sonst für jede Zahl übernähme. Gemeint ist nur `JsonNumberHandling.Strict`, nicht die Vorgabe `JsonSerializerOptions.Strict`. Verworfen: die Web-Standards (`AllowReadingFromString`). |
+| Problem Details über `AddProblemDetails()` | `UseExceptionHandler()` ohne Pfad braucht den `IProblemDetailsService`. Über ihn schreiben auch `TypedResults.ValidationProblem` (400) und `TypedResults.Problem` (502 beim Löschen des Kontos, 503 bei einer Störung der Datenbank, 400, 410, 413, 415 und 429 von `/v1/sync`, 400, 409 und 410 beim Setzen des Anzeigenamens, 400, 403, 404, 409, 410 und 429 der Endpunkte des Teilens und der Abo-Teilung, 400, 410 und 429 des Live-Kanals, 400 und 410 der Endpunkte zu Credits, 410, 429 und 502 beim Melden eines Kaufs, 403 unter `/v1/admin`, 400, 404, 409 und 410 der Endpunkte zu den Einstellungen und zu den Preisen der KI dort, 400 beim Verbrauch der KI dort) samt `traceId`, ohne JSON im `Accept`-Header schreiben die beiden ihre Problem Details selbst. Ebenso die 500 der `UserTelemetryMiddleware`, ohne JSON im `Accept`-Header wie die des Handlers ohne Body. |
+| Zahlen im JSON der API streng (`ConfigureHttpJsonOptions` mit `NumberHandling = JsonNumberHandling.Strict`) | Eine Zahl in einem String gilt wie im Rahmen von `/v1/sync` als falscher Typ; Bodys, die Minimal API bindet, lesen Zahlen nur als Zahlen (derzeit binden `PUT /v1/users/me/display-name`, Vorschau, Beitritt und das Anbieten des Besitzes, Vorschau und Beitritt der Abo-Teilung, `PUT /v1/admin/settings/{name}` und die Änderungen an den [Preisen der KI](#preise-der-ki) einen Body, nur die letzten mit Zahlen). Das OpenAPI-Dokument beschreibt Zahlen als `integer` bzw. `number` statt als Zahl oder String mit `pattern`, was ein Client-Generator für Flutter sonst für jede Zahl übernähme. Gemeint ist nur `JsonNumberHandling.Strict`, nicht die Vorgabe `JsonSerializerOptions.Strict`. Verworfen: die Web-Standards (`AllowReadingFromString`). |
 | Suchbegriff im Query-String | Suchbegriffe sind keine Gesundheitsdaten, „Keine Gesundheitsdaten in URLs“ greift nicht. |
-| Tage im [Verbrauch der KI](#verbrauch-der-ki) als `yyyy-MM-dd`, den Zeitraum ohne Angabe bestimmt der Server | Ein Kalendertag ist kein Zeitpunkt: Als Unix-Millisekunden müsste jeder Client die deutsche Zeitzone selbst umrechnen. Heute nach der Uhr des Browsers wäre in einer anderen Zeitzone oder mit falscher Uhr ein anderer Tag, und nur mit dem `TimeProvider` des Servers lässt es sich testen. |
+| Tage in [Verbrauch](#verbrauch-der-ki) und [Preisen der KI](#preise-der-ki) als `yyyy-MM-dd`, den Zeitraum ohne Angabe bestimmt der Server | Ein Kalendertag ist kein Zeitpunkt: Als Unix-Millisekunden müsste jeder Client die deutsche Zeitzone selbst umrechnen. Heute nach der Uhr des Browsers wäre in einer anderen Zeitzone oder mit falscher Uhr ein anderer Tag, und nur mit dem `TimeProvider` des Servers lässt es sich testen. |
+| Preise und Kosten der KI als Zahl | Ein Betrag hat höchstens 12 Ziffern, eine Zahl in JavaScript hält ihn genau, und Kosten zeigt der Admin-Bereich nur an, ohne sie zu addieren. Verworfen: Text wie bei den Einstellungen (nötig ist er dort nur, um auch einen ungültigen Eintrag zu zeigen, und ungültige Beträge lässt die Tabelle nicht zu). |
+| Ein Preis der KI im Pfad nur mit seiner Id, der erwartete Stand auch beim Löschen im Body | Pfad und Query stehen im Span der Anfrage, Modell und Beträge gehören dort nicht hin ([telemetry.md](telemetry.md#ki)). Verworfen: Modell und Tag im Pfad, der erwartete Stand in der Query. |
 | Problem-Typen als `tag:`-URI | `type` ist der Bezeichner aus RFC 9457, eine Tag-URI (RFC 4151) ist für Bezeichner ohne Seite dahinter gedacht. Verworfen: nur der Status, ein eigenes Feld `code`, `https:`-URIs ohne Seite. |
 | `Retry-After` der 503 mit Zufall | Verteilt die Rückkehr wartender Geräte, damit sie nach einer Störung nicht alle im selben Moment wiederkommen. Die 429 nennt dagegen die Wartezeit ihres Limits ohne Zufall: Jedes Gerät und jedes Konto hat eigene Zähler, eine gemeinsame Rückkehr aller Geräte gibt es dort nicht. |
 | Body von `/v1/sync` ohne Parameter-Binding | Das Binding liefe vor der Prüfung von Konto und Geräte-ID, und ein strenges Lesen (`JsonSerializerOptions.Strict`, doppelte Felder) machte aus einem fehlerhaften Kommando die 400 der ganzen Anfrage, die die App endlos wiederholt. |

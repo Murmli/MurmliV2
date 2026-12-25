@@ -1,5 +1,8 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Net;
+using System.Net.Http.Json;
+using Murmli.Backend.Api.Admin;
 using Murmli.Backend.Api.Tests.Infrastructure;
 using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;
@@ -24,7 +27,9 @@ public class AiUsageTelemetryTests(PostgresFixture postgres)
         const long secondInputTokens = 201020103;
         const long firstOutputTokens = 640517283;
         const long secondOutputTokens = 173728190;
-        string[] results =
+        const decimal inputPrice = 192837.465564m;
+        const decimal outputPrice = 564738.291019m;
+        List<string> results =
         [
             model,
             actionKind,
@@ -35,6 +40,7 @@ public class AiUsageTelemetryTests(PostgresFixture postgres)
             $"{firstInputTokens + secondInputTokens}",
             $"{firstOutputTokens + secondOutputTokens}",
         ];
+        string[] prices = [inputPrice.ToString(CultureInfo.InvariantCulture), outputPrice.ToString(CultureInfo.InvariantCulture)];
         var activities = new List<Activity>();
         var logRecords = new List<LogRecord>();
         var metricSnapshots = new List<MetricSnapshot>();
@@ -54,11 +60,22 @@ public class AiUsageTelemetryTests(PostgresFixture postgres)
             var now = api.TimeProvider.GetUtcNow();
             await administration.AddAiUsageAsync(now.AddDays(-1), model, actionKind, firstInputTokens, firstOutputTokens);
             await administration.AddAiUsageAsync(now, model, actionKind, secondInputTokens, secondOutputTokens);
+            await administration.AddAiModelPriceAsync(model, DateOnly.MinValue, inputPrice, outputPrice);
 
             using var response = await admin.SendAuthorizedAsync(HttpMethod.Get, "/v1/admin/ai/usage");
 
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+            var usage = Assert.IsType<AiUsageReportResponse>(
+                await response.Content.ReadFromJsonAsync<AiUsageReportResponse>(TestContext.Current.CancellationToken)
+            );
+            results.AddRange(
+                usage
+                    .Days.Select(day => day.Sum)
+                    .Append(usage.Total)
+                    .Where(sum => sum.Answers > 0)
+                    .Select(sum => Assert.NotNull(sum.Cost).ToString(CultureInfo.InvariantCulture))
+            );
             Assert.All(results, result => Assert.Contains(result, body, StringComparison.Ordinal));
             api.FlushMetrics();
         }
@@ -70,6 +87,7 @@ public class AiUsageTelemetryTests(PostgresFixture postgres)
         Assert.NotEmpty(metricSnapshots);
         Assert.All(metricSnapshots.Select(TestTelemetry.Describe), AssertCarriesNoResult);
 
-        void AssertCarriesNoResult(string text) => Assert.All(results, result => Assert.DoesNotContain(result, text, StringComparison.Ordinal));
+        void AssertCarriesNoResult(string text) =>
+            Assert.All(results.Concat(prices), value => Assert.DoesNotContain(value, text, StringComparison.Ordinal));
     }
 }

@@ -242,7 +242,24 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
                     )
                 )
         );
+        var prices = paths.GetProperty("/v1/admin/ai/prices");
+        AssertDescribedOperation(prices.GetProperty("get"), ["200", "403", "503"]);
+        var addPrice = prices.GetProperty("post");
+        AssertDescribedOperation(addPrice, ["200", "400", "403", "409", "410", "503"]);
+        var price = paths.GetProperty("/v1/admin/ai/prices/{priceId}");
+        var changePrice = price.GetProperty("put");
+        AssertDescribedOperation(changePrice, ["200", "400", "403", "404", "409", "410", "503"]);
+        var deletePrice = price.GetProperty("delete");
+        AssertDescribedOperation(deletePrice, ["204", "400", "403", "404", "409", "410", "503"]);
+        Assert.All(
+            [addPrice, changePrice, deletePrice],
+            operation => Assert.True(operation.GetProperty("requestBody").GetProperty("content").TryGetProperty("application/json", out _))
+        );
         var schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
+        Assert.True(schemas.TryGetProperty("AiModelPriceListResponse", out _));
+        Assert.True(schemas.TryGetProperty("AiModelPriceAdditionRequest", out _));
+        Assert.True(schemas.TryGetProperty("AiModelPriceChangeRequest", out _));
+        Assert.True(schemas.TryGetProperty("AiModelPriceDeletionRequest", out _));
         Assert.True(schemas.TryGetProperty("AdminSettingListResponse", out _));
         Assert.True(schemas.TryGetProperty("AdminSettingChangeRequest", out _));
         Assert.True(schemas.TryGetProperty("AdminSettingChangeListResponse", out _));
