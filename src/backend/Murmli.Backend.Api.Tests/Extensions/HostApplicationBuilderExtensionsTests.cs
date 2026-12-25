@@ -238,6 +238,7 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
     [InlineData("Anthropic:Model", "", "Model")]
     [InlineData("RevenueCat:WebhookAuthorization", "Bearer value", "RevenueCat:WebhookAuthorization must not be a bearer token.")]
     [InlineData("Admin:Origin", null, "Origin")]
+    [InlineData("Admin:LocalTestUserId", "local-test-user", "Admin:LocalTestUserId grants admin access and must only be set in the environment Development.")]
     public async Task AddApi_OptionInvalid_FailsStartupValidation(string key, string? value, string expectedError)
     {
         await using var application = CreateStartableApiBuilder(key, value).Build();

@@ -124,7 +124,12 @@ async function seedUser(): Promise<void> {
 	const email = process.env.SEED_USER_EMAIL;
 	const password = process.env.SEED_USER_PASSWORD;
 	if (email && password && !(await userExists(email))) {
-		await createCredentialUser(email, "Test", password);
+		await createCredentialUser(
+			email,
+			"Test",
+			password,
+			process.env.SEED_USER_ID,
+		);
 	}
 }
 

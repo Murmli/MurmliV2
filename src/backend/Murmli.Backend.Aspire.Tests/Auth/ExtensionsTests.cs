@@ -11,6 +11,7 @@ public class ExtensionsTests
         var environment = await AppHostEnvironment.GetAsync("auth", AppHostEnvironment.PublishModeArguments);
 
         Assert.Equal("{backend-identity.outputs.principalName}", environment["PGUSER"]);
+        Assert.DoesNotContain("SEED_USER_ID", environment.Keys);
         Assert.DoesNotContain("SEED_USER_EMAIL", environment.Keys);
         Assert.DoesNotContain("SEED_USER_PASSWORD", environment.Keys);
     }
@@ -20,6 +21,7 @@ public class ExtensionsTests
     {
         var environment = await AppHostEnvironment.GetAsync("auth", []);
 
+        Assert.Equal("local-test-user", environment["SEED_USER_ID"]);
         Assert.Equal("test@murmli.de", environment["SEED_USER_EMAIL"]);
         Assert.Equal("password", environment["SEED_USER_PASSWORD"]);
         Assert.DoesNotContain("PGUSER", environment.Keys);
@@ -117,6 +119,23 @@ public class ExtensionsTests
         Assert.Equal("false", apiEnvironment["Authentication__Schemes__Bearer__RequireHttpsMetadata"]);
         Assert.Equal(authEnvironment["BETTER_AUTH_URL"], apiEnvironment["Authentication__Schemes__Bearer__ValidIssuer"]);
         Assert.Equal(authEnvironment["JWT_AUDIENCE"], apiEnvironment["Authentication__Schemes__Bearer__ValidAudiences__0"]);
+    }
+
+    [Fact]
+    public async Task WithAuth_RunMode_PassesIdOfSeedUserToApi()
+    {
+        var authEnvironment = await AppHostEnvironment.GetAsync("auth", []);
+        var apiEnvironment = await AppHostEnvironment.GetAsync("api", []);
+
+        Assert.Equal(authEnvironment["SEED_USER_ID"], apiEnvironment["Admin__LocalTestUserId"]);
+    }
+
+    [Fact]
+    public async Task WithAuth_PublishMode_PassesNoLocalTestUserToApi()
+    {
+        var environment = await AppHostEnvironment.GetAsync("api", AppHostEnvironment.PublishModeArguments);
+
+        Assert.DoesNotContain("Admin__LocalTestUserId", environment.Keys);
     }
 
     [Fact]

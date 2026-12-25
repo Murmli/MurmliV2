@@ -11,6 +11,8 @@ public static class Extensions
 {
     private const string JwtAudience = "murmli-api";
 
+    private const string SeedUserId = "local-test-user";
+
     public static IResourceBuilder<ParameterResource> AddBetterAuthSecret(this IDistributedApplicationBuilder builder) =>
         builder.AddParameter("better-auth-secret", secret: true);
 
@@ -68,7 +70,9 @@ public static class Extensions
         else
         {
             // Users in Azure are created by hand, only local runs and tests get a known user
-            auth.WithEnvironment("SEED_USER_EMAIL", "test@murmli.de").WithEnvironment("SEED_USER_PASSWORD", "password");
+            auth.WithEnvironment("SEED_USER_ID", SeedUserId)
+                .WithEnvironment("SEED_USER_EMAIL", "test@murmli.de")
+                .WithEnvironment("SEED_USER_PASSWORD", "password");
         }
 
         return auth;
@@ -89,10 +93,11 @@ public static class Extensions
             .WithEnvironment("AuthService__Key", serviceKey)
             .WaitFor(auth);
 
-        // Locally the auth service serves plain http, which JwtBearer refuses for metadata by default
         if (api.ApplicationBuilder.ExecutionContext.IsRunMode)
         {
-            api.WithEnvironment("Authentication__Schemes__Bearer__RequireHttpsMetadata", "false");
+            // Locally the auth service serves plain http, which JwtBearer refuses for metadata by default
+            api.WithEnvironment("Authentication__Schemes__Bearer__RequireHttpsMetadata", "false")
+                .WithEnvironment("Admin__LocalTestUserId", SeedUserId);
         }
 
         return api;

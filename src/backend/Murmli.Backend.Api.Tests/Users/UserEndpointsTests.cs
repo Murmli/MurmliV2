@@ -6,6 +6,7 @@ using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Hosting;
 using Murmli.Backend.Api.Tests.Infrastructure;
 using Murmli.Backend.Api.Tests.Infrastructure.TestDataTypes;
 using Murmli.Backend.Api.Users;
@@ -92,6 +93,34 @@ public class UserEndpointsTests(PostgresFixture postgres) : IClassFixture<Postgr
         Assert.False(user.DisplayNameConfirmed);
         var storedUser = Assert.Single(await ReadUsersAsync(api));
         Assert.Equal((user.DisplayName, (DateTimeOffset?)null), (storedUser.DisplayName, storedUser.DisplayNameConfirmedAt));
+    }
+
+    [Fact]
+    public async Task GetMe_NewAccount_HasNoAdminAccess()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString);
+
+        await api.GetMeAsync("AuthUser0000000000000000000001");
+
+        Assert.False(Assert.Single(await ReadUsersAsync(api)).HasAdminAccess);
+    }
+
+    [Fact]
+    public async Task GetMe_LocalTestUserConfigured_GrantsAdminAccessOnlyToTestUser()
+    {
+        const string testUserId = "AuthUser0000000000000000000001";
+        await using var api = await ApiHost.StartAsync(
+            connectionString,
+            new Dictionary<string, string?> { ["Admin:LocalTestUserId"] = testUserId },
+            environmentName: Environments.Development
+        );
+
+        var testUser = await SyncTestDevice.SignInAsync(api, testUserId, firstSync: false);
+        var otherUser = await SyncTestDevice.SignInAsync(api, "AuthUser0000000000000000000002", firstSync: false);
+
+        using var testUserResponse = await testUser.SendAuthorizedAsync(HttpMethod.Get, "/v1/admin/access");
+        using var otherUserResponse = await otherUser.SendAuthorizedAsync(HttpMethod.Get, "/v1/admin/access");
+        Assert.Equal((HttpStatusCode.NoContent, HttpStatusCode.Forbidden), (testUserResponse.StatusCode, otherUserResponse.StatusCode));
     }
 
     [Fact]

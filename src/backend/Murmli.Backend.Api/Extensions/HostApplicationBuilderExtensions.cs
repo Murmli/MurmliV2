@@ -85,6 +85,7 @@ public static class HostApplicationBuilderExtensions
             .BindConfiguration(AdminOptions.SectionName)
             .ValidateDataAnnotations()
             .ValidateOnStart();
+        builder.Services.AddSingleton<IValidateOptions<AdminOptions>, AdminOptionsValidator>();
         builder.Services.AddCors();
         builder
             .Services.AddOptions<CorsOptions>()

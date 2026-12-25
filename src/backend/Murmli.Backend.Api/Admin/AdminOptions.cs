@@ -8,4 +8,6 @@ internal sealed class AdminOptions
 
     [Required]
     public string? Origin { get; set; }
+
+    public string? LocalTestUserId { get; set; }
 }
