@@ -1,0 +1,388 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+import '../device/device_snapshot.dart';
+import 'expected_state.dart';
+import 'recorded_exchanges.dart';
+
+const _tables = {
+  'shoppingList': 'shopping_lists',
+  'shoppingListItem': 'shopping_list_items',
+  'shoppingCategoryOrder': 'shopping_category_orders',
+  'accountSettings': 'account_settings',
+};
+
+const _caseDirectories = [
+  '../sync-cases/shopping',
+  '../sync-cases/account/settings',
+];
+
+const _milk = {
+  'name': 'Milch',
+  'quantity': 1,
+  'unit': 'liter',
+  'category': 'dairy',
+  'language': 'de',
+};
+
+List<Json> _readCases() {
+  final files = [
+    for (final directory in _caseDirectories.map(Directory.new))
+      for (final entity in directory.listSync(recursive: true))
+        if (entity is File &&
+            entity.path.endsWith('.json') &&
+            entity.uri.pathSegments.last != 'catalog.json')
+          entity,
+  ]..sort((first, second) => first.path.compareTo(second.path));
+  return [
+    for (final file in files) jsonDecode(file.readAsStringSync()) as Json,
+  ];
+}
+
+List<Json> _objectsOf(Object? entries) =>
+    (entries! as List<Object?>).cast<Json>();
+
+String _resolve(Object? name) =>
+    name == r'$personal' ? personalScopeId : name! as String;
+
+void main() {
+  late ExchangeRecorder recorder;
+
+  setUp(() => recorder = ExchangeRecorder());
+
+  DeviceSnapshot expectedSnapshot() {
+    final state = ExpectedState();
+    recorder.book.exchanges.forEach(state.apply);
+    return state.snapshot();
+  }
+
+  Json? itemRow() => expectedSnapshot()['shopping_list_items']!['item'];
+
+  void recordItem({int time = 2000}) => recorder.record(
+    commands: [
+      listCommand('create list', kind: 'create', fields: {'name': 'Einkauf'}),
+      itemCommand('create item', kind: 'create', time: time, fields: _milk),
+    ],
+    scopes: [personalBlock(), listBlock('list')],
+  );
+
+  Matcher failsWith(String text) => throwsA(
+    isA<TestFailure>().having(
+      (failure) => failure.message,
+      'message',
+      contains(text),
+    ),
+  );
+
+  group('shared sync cases', () {
+    test('the cases are found', () => expect(_readCases(), isNotEmpty));
+
+    for (final syncCase in _readCases()) {
+      final race = _objectsOf(syncCase['race']);
+      for (final ordered in [race, race.reversed.toList()]) {
+        final order = ordered.map((command) => command['label']).join('>');
+        test('${syncCase['id']}, $order', () {
+          final expectations = {
+            ...syncCase['expect']! as Json,
+            ...?(syncCase['expectByOrder'] as Json?)?[order] as Json?,
+          };
+          final results = expectations['results']! as Json;
+          recorder.record(scopes: [personalBlock()]);
+          for (final (index, step) in [
+            ..._objectsOf(syncCase['given']),
+            ...ordered,
+          ].indexed) {
+            final command = {
+              'id': 'command $index',
+              'kind': step['kind'],
+              'scopeId': _resolve(step['scope']),
+              'dataType': step['dataType'],
+              'recordId': _resolve(step['record']),
+              'time': 1000000 + (step['at']! as int),
+              'fields': ?step['fields'],
+            };
+            final result = results[step['label']] as Json?;
+            final createsList =
+                step['kind'] == 'create' && step['dataType'] == 'shoppingList';
+            recorder.record(
+              deviceName: step['device']! as String,
+              commands: [command],
+              results: [
+                {'status': 'applied', ...?result, 'commandId': command['id']},
+              ],
+              scopes: [if (createsList) listBlock(_resolve(step['scope']))],
+            );
+          }
+
+          final snapshot = expectedSnapshot();
+
+          for (final record in _objectsOf(expectations['records'])) {
+            final row =
+                snapshot[_tables[record['dataType']]]![_resolve(
+                  record['record'],
+                )];
+            for (final MapEntry(:key, :value)
+                in (record['fields']! as Json).entries) {
+              expect(row?[key], value, reason: '$key of ${record['record']}');
+            }
+          }
+          for (final record in _objectsOf(expectations['absent'])) {
+            expect(
+              snapshot[_tables[record['dataType']]],
+              isNot(contains(_resolve(record['record']))),
+            );
+          }
+        });
+      }
+    }
+  });
+
+  test('apply_CreatedItem_CarriesTimesDefaultsAndOwnMember', () {
+    recordItem();
+
+    expect(itemRow(), {
+      'id': 'item',
+      'scopeId': 'list',
+      'name': 'Milch',
+      'quantity': 1.0,
+      'unit': 'liter',
+      'category': 'dairy',
+      'checked': false,
+      'language': 'de',
+      'createdAt': 2000,
+      'changedAt': 2000,
+      'changedBy': 'member of list',
+    });
+  });
+
+  test('apply_OlderRenameAfterNewer_KeepsNewerName', () {
+    recordItem();
+    recorder.record(
+      commands: [
+        itemCommand(
+          'newer',
+          kind: 'setFields',
+          time: 4000,
+          fields: {'name': 'Sojamilch'},
+        ),
+        itemCommand(
+          'older',
+          kind: 'setFields',
+          time: 3000,
+          fields: {'name': 'Hafermilch', 'checked': true},
+        ),
+      ],
+    );
+
+    expect(itemRow(), containsPair('name', 'Sojamilch'));
+    expect(itemRow(), containsPair('checked', true));
+    expect(itemRow(), containsPair('changedAt', 3000));
+  });
+
+  test('apply_EqualTimeInOneGroup_LaterProcessedWins', () {
+    recordItem();
+    recorder.record(
+      commands: [
+        for (final name in ['Sojamilch', 'Hafermilch'])
+          itemCommand(
+            name,
+            kind: 'setFields',
+            time: 3000,
+            fields: {'name': name},
+          ),
+      ],
+    );
+
+    expect(itemRow(), containsPair('name', 'Hafermilch'));
+  });
+
+  test('apply_CommandWinsNameAndLosesAmount_TakesOnlyName', () {
+    recordItem();
+    recorder.record(
+      commands: [
+        itemCommand(
+          'amount',
+          kind: 'setFields',
+          time: 4000,
+          fields: {'quantity': 2, 'unit': null},
+        ),
+        itemCommand(
+          'both',
+          kind: 'setFields',
+          time: 3000,
+          fields: {'name': 'Sojamilch', 'quantity': 3, 'unit': 'gram'},
+        ),
+      ],
+    );
+
+    expect(itemRow(), containsPair('name', 'Sojamilch'));
+    expect(itemRow(), containsPair('quantity', 2.0));
+    expect(itemRow(), containsPair('unit', null));
+  });
+
+  test('apply_GroupMissingInCreate_LosesToOlderChange', () {
+    recordItem(time: 5000);
+    recorder.record(
+      commands: [
+        itemCommand(
+          'check',
+          kind: 'setFields',
+          time: 3000,
+          fields: {'checked': true, 'name': 'Sojamilch'},
+        ),
+      ],
+    );
+
+    expect(itemRow(), containsPair('checked', true));
+    expect(itemRow(), containsPair('name', 'Milch'));
+  });
+
+  test('apply_ChangeAndCreateAfterDeletion_ItemStaysGone', () {
+    recordItem();
+    recorder.record(
+      commands: [
+        itemCommand('delete', kind: 'delete', time: 2500),
+        itemCommand(
+          'rename',
+          kind: 'setFields',
+          time: 3000,
+          fields: {'name': 'Sojamilch'},
+        ),
+        itemCommand('recreate', kind: 'create', time: 4000, fields: _milk),
+      ],
+    );
+
+    expect(itemRow(), isNull);
+  });
+
+  test('apply_RepeatedCommand_CountsOnce', () {
+    recordItem();
+    final rename = itemCommand(
+      'rename',
+      kind: 'setFields',
+      time: 3000,
+      fields: {'name': 'Sojamilch'},
+    );
+    recorder
+      ..record(commands: [rename])
+      ..record(
+        commands: [
+          itemCommand(
+            'rename again',
+            kind: 'setFields',
+            time: 3000,
+            fields: {'name': 'Hafermilch'},
+          ),
+        ],
+      )
+      ..record(
+        commands: [rename],
+        results: [
+          {
+            'commandId': 'rename',
+            'status': 'alreadyProcessed',
+            'original': {'status': 'applied'},
+          },
+        ],
+      );
+
+    expect(itemRow(), containsPair('name', 'Hafermilch'));
+  });
+
+  test('apply_DeletedList_RemovesScopeMembersAndItems', () {
+    recordItem();
+    recorder.record(commands: [listCommand('delete', kind: 'delete')]);
+
+    final snapshot = expectedSnapshot();
+
+    expect(snapshot['shopping_lists'], isEmpty);
+    expect(snapshot['shopping_list_items'], isEmpty);
+    expect(snapshot['sync_members'], isEmpty);
+    expect(snapshot['sync_scopes']!.keys, [personalScopeId]);
+  });
+
+  test('apply_FirstListOfAccount_AppearsWithoutCommand', () {
+    recorder.record(
+      scopes: [
+        personalBlock(),
+        listBlock('first list', records: [listRecord('first list')]),
+      ],
+    );
+
+    expect(expectedSnapshot()['shopping_lists'], {
+      'first list': {'id': 'first list', 'name': ''},
+    });
+  });
+
+  test('apply_SecondScopeWithoutCommand_Fails', () {
+    recorder.record(
+      scopes: [
+        personalBlock(),
+        for (final listId in ['first list', 'unknown list'])
+          listBlock(listId, records: [listRecord(listId)]),
+      ],
+    );
+
+    expect(expectedSnapshot, failsWith('unknown list'));
+  });
+
+  test('apply_NamedListWithoutCommand_Fails', () {
+    recorder.record(
+      scopes: [
+        listBlock('named', records: [listRecord('named', name: 'Markt')]),
+      ],
+    );
+
+    expect(expectedSnapshot, failsWith('named'));
+  });
+
+  test('apply_UnknownRecordInKnownScope_Fails', () {
+    recordItem();
+    recorder.record(
+      scopes: [
+        listBlock(
+          'list',
+          records: [
+            {
+              'dataType': 'shoppingListItem',
+              'id': 'unknown item',
+              'fields': _milk,
+            },
+          ],
+        ),
+      ],
+    );
+
+    expect(expectedSnapshot, failsWith('unknown item'));
+  });
+
+  test('apply_BlocksWithDifferentMembers_Fails', () {
+    recordItem();
+    recorder.record(scopes: [listBlock('list', memberName: 'Anna')]);
+
+    expect(expectedSnapshot, failsWith('members'));
+  });
+
+  test('apply_RecordWithServerMarker_MakesNoDifference', () {
+    recordItem();
+    final before = expectedSnapshot();
+    recorder.record(
+      scopes: [
+        listBlock(
+          'list',
+          records: [
+            {
+              'dataType': 'shoppingListItem',
+              'id': 'item',
+              'fields': {..._milk, 'aiPending': true},
+            },
+          ],
+        ),
+      ],
+    );
+
+    expect(expectedSnapshot(), before);
+  });
+}

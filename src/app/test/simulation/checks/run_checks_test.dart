@@ -1,0 +1,466 @@
+import 'dart:convert';
+
+import 'package:app/app/core/database/app_database.dart';
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter_test/flutter_test.dart';
+
+import '../device/device_snapshot.dart';
+import 'expected_state.dart';
+import 'recorded_exchanges.dart';
+import 'run_checks.dart';
+
+SyncCommand _queued(Json command, {int sequence = 1}) => SyncCommand(
+  sequence: sequence,
+  id: command['id']! as String,
+  kind: command['kind']! as String,
+  scopeId: command['scopeId']! as String,
+  dataType: command['dataType']! as String,
+  recordId: command['recordId']! as String,
+  fields: switch (command['fields']) {
+    null => null,
+    final fields => jsonEncode(fields),
+  },
+  time: command['time']! as int,
+  failedAttempts: 0,
+);
+
+const _rejectionNotice = SyncNoticeRow(
+  id: 1,
+  kind: 'rejectedCommand',
+  scopeId: 'list',
+  dataType: 'shoppingListItem',
+  recordId: 'item',
+  commandKind: 'setFields',
+  reason: 'invalid',
+  createdAt: 1,
+);
+
+const _removalNotice = SyncNoticeRow(
+  id: 2,
+  kind: 'removedScope',
+  scopeId: 'list',
+  label: 'Einkauf',
+  createdAt: 1,
+);
+
+final _rename = itemCommand(
+  'rename',
+  kind: 'setFields',
+  time: 3000,
+  fields: {'name': 'Sojamilch'},
+);
+
+void main() {
+  late ExchangeRecorder recorder;
+  late RunChecks checks;
+
+  setUp(() {
+    recorder = ExchangeRecorder()
+      ..record(
+        commands: [
+          listCommand(
+            'create list',
+            kind: 'create',
+            fields: {'name': 'Einkauf'},
+          ),
+          itemCommand(
+            'create item',
+            kind: 'create',
+            fields: {
+              'name': 'Milch',
+              'quantity': null,
+              'unit': null,
+              'category': 'dairy',
+              'language': 'de',
+            },
+          ),
+        ],
+        scopes: [personalBlock(), listBlock('list')],
+      );
+    checks = RunChecks(recorder.book);
+  });
+
+  DeviceSnapshot serverState() {
+    final state = ExpectedState();
+    recorder.book.exchanges.forEach(state.apply);
+    return state.snapshot();
+  }
+
+  DeviceSnapshot withItem(Json changes) {
+    final snapshot = serverState();
+    final items = snapshot['shopping_list_items']!;
+    items['item'] = {...items['item']!, ...changes};
+    return snapshot;
+  }
+
+  DeviceObservation observed({
+    String name = 'device a',
+    bool isSignedIn = true,
+    DeviceSnapshot? snapshot,
+    List<SyncCommand> queue = const [],
+    List<SyncNoticeRow> notices = const [],
+    List<String> problems = const [],
+  }) => (
+    name: name,
+    isSignedIn: isSignedIn,
+    snapshot: snapshot ?? serverState(),
+    queue: queue,
+    notices: notices,
+    problems: problems,
+  );
+
+  Matcher reports(List<String> texts) => throwsA(
+    isA<TestFailure>().having(
+      (failure) => failure.message,
+      'message',
+      allOf([for (final text in texts) contains(text)]),
+    ),
+  );
+
+  group('shown state', () {
+    test('checkStep_StateOfServer_Passes', () {
+      expect(() => checks.checkStep(observed()), returnsNormally);
+    });
+
+    test('checkStep_DeviationFromServer_NamesRecordAndField', () {
+      expect(
+        () => checks.checkStep(observed(snapshot: withItem({'name': 'Brot'}))),
+        reports(['shown state', 'item.name', '"Brot"', '"Milch"']),
+      );
+    });
+
+    test('checkStep_ChangeOfOtherDevice_IsExpectedOnlyAfterNextResponse', () {
+      final before = serverState();
+      recorder.record(deviceName: 'device b', commands: [_rename]);
+
+      checks.checkStep(observed(snapshot: before));
+      recorder.record();
+      expect(
+        () => checks.checkStep(observed(snapshot: before)),
+        reports(['item.name']),
+      );
+    });
+
+    test('checkStep_FailedRequest_KeepsEarlierState', () {
+      final before = serverState();
+      recorder
+        ..record(deviceName: 'device b', commands: [_rename])
+        ..record(statusCode: 503);
+
+      expect(
+        () => checks.checkStep(observed(snapshot: before)),
+        returnsNormally,
+      );
+    });
+
+    test('checkStep_SignedOutDevice_HasToBeEmpty', () {
+      final state = serverState();
+
+      checks.checkStep(
+        observed(isSignedIn: false, snapshot: ExpectedState().snapshot()),
+      );
+      expect(
+        () => checks.checkStep(observed(isSignedIn: false, snapshot: state)),
+        reports(['shopping_lists list']),
+      );
+    });
+  });
+
+  group('queued commands', () {
+    test('checkStep_QueuedRename_IsPartOfShownState', () {
+      expect(
+        () => checks.checkStep(
+          observed(
+            snapshot: withItem({'name': 'Sojamilch', 'changedAt': 3000}),
+            queue: [_queued(_rename)],
+          ),
+        ),
+        returnsNormally,
+      );
+    });
+
+    test('checkStep_QueuedRenameNotShown_IsReported', () {
+      expect(
+        () => checks.checkStep(observed(queue: [_queued(_rename)])),
+        reports(['item.name', '"Sojamilch"', '"Milch"']),
+      );
+    });
+
+    test('checkStep_QueuedCreates_ShowListWithoutMembersAndItem', () {
+      final snapshot = serverState();
+      snapshot['shopping_lists']!['new'] = {'id': 'new', 'name': 'Markt'};
+      snapshot['sync_scopes']!['new'] = {
+        'scopeId': 'new',
+        'kind': 'shoppingList',
+      };
+      snapshot['shopping_list_items']!['new item'] = {
+        'id': 'new item',
+        'scopeId': 'new',
+        'name': 'Brot',
+        'quantity': 2.0,
+        'unit': null,
+        'category': 'bakery',
+        'checked': false,
+        'language': 'de',
+        'createdAt': 5000,
+        'changedAt': 5000,
+        'changedBy': null,
+      };
+
+      expect(
+        () => checks.checkStep(
+          observed(
+            snapshot: snapshot,
+            queue: [
+              _queued({
+                ...itemCommand(
+                  'create new item',
+                  kind: 'create',
+                  time: 5000,
+                  fields: {
+                    'name': 'Brot',
+                    'quantity': 2,
+                    'unit': null,
+                    'category': 'bakery',
+                    'language': 'de',
+                  },
+                ),
+                'scopeId': 'new',
+                'recordId': 'new item',
+              }, sequence: 2),
+              _queued(
+                listCommand(
+                  'create new list',
+                  kind: 'create',
+                  listId: 'new',
+                  fields: {'name': 'Markt'},
+                ),
+              ),
+            ],
+          ),
+        ),
+        returnsNormally,
+      );
+    });
+
+    test('checkStep_SecondQueuedCreateOfSettings_KeepsUnsentSetting', () {
+      Json settings(String id, Json fields) => {
+        'id': id,
+        'kind': 'create',
+        'scopeId': personalScopeId,
+        'dataType': 'accountSettings',
+        'recordId': personalScopeId,
+        'time': 3000,
+        'fields': fields,
+      };
+      final snapshot = serverState();
+      snapshot['account_settings']![personalScopeId] = {
+        'scopeId': personalScopeId,
+        'language': 'german',
+        'sendErrorReports': true,
+      };
+
+      expect(
+        () => checks.checkStep(
+          observed(
+            snapshot: snapshot,
+            queue: [
+              _queued(settings('language', {'language': 'german'})),
+              _queued(
+                settings('reports', {'sendErrorReports': true}),
+                sequence: 2,
+              ),
+            ],
+          ),
+        ),
+        returnsNormally,
+      );
+    });
+
+    test('checkStep_QueuedDeletionOfList_LeavesOnlyPersonalScope', () {
+      final snapshot = serverState();
+      for (final table in [
+        'shopping_lists',
+        'shopping_list_items',
+        'sync_members',
+      ]) {
+        snapshot[table]!.clear();
+      }
+      snapshot['sync_scopes']!.remove('list');
+
+      expect(
+        () => checks.checkStep(
+          observed(
+            snapshot: snapshot,
+            queue: [
+              _queued(listCommand('delete', kind: 'delete')),
+              _queued(_rename, sequence: 2),
+            ],
+          ),
+        ),
+        returnsNormally,
+      );
+    });
+  });
+
+  group('results', () {
+    test('checkStep_CommandWithoutResult_IsReported', () {
+      recorder.record(commands: [_rename], results: []);
+
+      expect(
+        () => checks.checkStep(observed()),
+        reports(['results', 'rename']),
+      );
+    });
+
+    test('checkStep_TwoDifferentFinalResults_AreReported', () {
+      recorder
+        ..record(commands: [_rename])
+        ..record(
+          commands: [_rename],
+          results: [resultOf(_rename, 'rejected', reason: 'invalid')],
+        );
+
+      expect(
+        () => checks.checkStep(observed()),
+        reports(['results', 'rename', 'applied', 'rejected invalid']),
+      );
+    });
+
+    test('checkStep_FailureBeforeFinalResult_Passes', () {
+      recorder
+        ..record(commands: [_rename], results: [resultOf(_rename, 'failed')])
+        ..record(commands: [_rename]);
+
+      expect(() => checks.checkStep(observed()), returnsNormally);
+    });
+  });
+
+  group('notices', () {
+    void rejectRename({List<Json> removedScopes = const []}) => recorder.record(
+      commands: [_rename],
+      results: [resultOf(_rename, 'rejected', reason: 'invalid')],
+      removedScopes: removedScopes,
+    );
+
+    test('checkStep_RejectedCommand_DemandsExactlyOneNotice', () {
+      rejectRename();
+
+      checks.checkStep(observed(notices: [_rejectionNotice]));
+      expect(
+        () => checks.checkStep(observed()),
+        reports(['notices', 'missing', 'rejectedCommand']),
+      );
+      expect(
+        () => checks.checkStep(
+          observed(notices: [_rejectionNotice, _rejectionNotice]),
+        ),
+        reports(['notices', 'superfluous', 'rejectedCommand']),
+      );
+    });
+
+    test('checkStep_NoticeWithOtherReason_IsReported', () {
+      rejectRename();
+
+      expect(
+        () => checks.checkStep(
+          observed(
+            notices: [_rejectionNotice.copyWith(reason: const Value('tooOld'))],
+          ),
+        ),
+        reports(['missing', 'invalid', 'superfluous', 'tooOld']),
+      );
+    });
+
+    test('checkStep_ListDeletedByOwnAccount_DemandsNoNotice', () {
+      recorder.record(
+        deviceName: 'device b',
+        commands: [listCommand('delete', kind: 'delete')],
+      );
+      rejectRename(
+        removedScopes: [
+          {'scopeId': 'list', 'removedByOwnAccount': true},
+        ],
+      );
+
+      checks.checkStep(observed());
+      expect(
+        () => checks.checkStep(observed(notices: [_rejectionNotice])),
+        reports(['superfluous']),
+      );
+    });
+
+    test('checkStep_ScopeRemovedByOthers_DemandsOnlyRemovalNotice', () {
+      recorder.record(
+        deviceName: 'device b',
+        commands: [listCommand('delete', kind: 'delete')],
+      );
+      rejectRename(
+        removedScopes: [
+          {'scopeId': 'list', 'removedByOwnAccount': false},
+        ],
+      );
+
+      checks.checkStep(observed(notices: [_removalNotice]));
+      expect(() => checks.checkStep(observed()), reports(['removedScope']));
+    });
+
+    test('checkStep_RejectionOfOtherDevice_DemandsNoNotice', () {
+      final snapshot = serverState();
+      recorder
+        ..record(deviceName: 'device b')
+        ..record(
+          commands: [_rename],
+          results: [resultOf(_rename, 'rejected', reason: 'invalid')],
+        );
+
+      expect(
+        () => checks.checkStep(observed(name: 'device b', snapshot: snapshot)),
+        returnsNormally,
+      );
+    });
+
+    test('checkStep_SignOut_ClearsDemandedNotices', () {
+      rejectRename();
+      checks.checkStep(
+        observed(isSignedIn: false, snapshot: ExpectedState().snapshot()),
+      );
+      recorder.record();
+
+      expect(() => checks.checkStep(observed()), returnsNormally);
+    });
+  });
+
+  test('checkStep_ReportedProblem_IsReported', () {
+    expect(
+      () => checks.checkStep(
+        observed(problems: ['problem Skipped a sync record']),
+      ),
+      reports(['reported problems', 'Skipped a sync record']),
+    );
+  });
+
+  group('checkEnd', () {
+    test('DeviceBehindServer_IsReported', () {
+      final before = serverState();
+      recorder.record(deviceName: 'device b', commands: [_rename]);
+
+      expect(
+        () => checks.checkEnd([observed(snapshot: before)]),
+        reports(['final state', 'device a', 'item.name']),
+      );
+    });
+
+    test('QueuedCommand_IsReported', () {
+      expect(
+        () => checks.checkEnd([
+          observed(
+            snapshot: withItem({'name': 'Sojamilch', 'changedAt': 3000}),
+            queue: [_queued(_rename)],
+          ),
+        ]),
+        reports(['empty queue', 'rename']),
+      );
+    });
+  });
+}

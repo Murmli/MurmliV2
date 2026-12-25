@@ -39,7 +39,7 @@ enum RandomAction {
   attemptRoundOffline(weight: 1),
   goOffline(weight: 1),
   comeOnline(weight: 2),
-  sendToBackground(weight: 2),
+  sendToBackground(weight: 6),
   restart(weight: 1),
   signOut(weight: 1),
   signIn(weight: 3);

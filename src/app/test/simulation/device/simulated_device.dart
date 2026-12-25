@@ -333,11 +333,13 @@ class SimulatedDevice {
     }
   }
 
-  void expectNoReportedProblem() => expect(
-    crashReporter.calls.where((call) => call.startsWith('problem ')),
-    isEmpty,
-    reason: name,
-  );
+  List<String> get reportedProblems => [
+    for (final call in crashReporter.calls)
+      if (call.startsWith('problem ')) call,
+  ];
+
+  void expectNoReportedProblem() =>
+      expect(reportedProblems, isEmpty, reason: name);
 
   /// Waits for the work the providers start without returning a future.
   Future<void> settle() => _settle(ledger.observe);

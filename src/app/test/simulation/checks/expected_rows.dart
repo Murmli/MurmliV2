@@ -1,0 +1,97 @@
+import 'package:app/app/core/database/app_database.dart';
+
+import '../device/device_snapshot.dart';
+
+const shoppingList = 'shoppingList';
+const shoppingListItem = 'shoppingListItem';
+const _shoppingCategoryOrder = 'shoppingCategoryOrder';
+const _accountSettings = 'accountSettings';
+
+/// The fields that win or lose together, by data type.
+const Map<String, List<List<String>>> _fieldGroups = {
+  shoppingList: [
+    ['name'],
+  ],
+  shoppingListItem: [
+    ['name'],
+    ['quantity', 'unit'],
+    ['category'],
+    ['checked'],
+  ],
+  _shoppingCategoryOrder: [
+    ['categories'],
+  ],
+  _accountSettings: [
+    ['language'],
+    ['sendErrorReports'],
+  ],
+};
+
+List<List<String>> fieldGroupsOf(String dataType) =>
+    _fieldGroups[dataType] ??
+    (throw StateError('The checks do not know the data type $dataType'));
+
+/// Whether a data type has one record in the personal scope, with its id.
+bool isSingleton(String dataType) => switch (dataType) {
+  _shoppingCategoryOrder || _accountSettings => true,
+  _ => false,
+};
+
+String tableOf(String dataType) => switch (dataType) {
+  shoppingList => $ShoppingListsTable.$name,
+  shoppingListItem => $ShoppingListItemsTable.$name,
+  _shoppingCategoryOrder => $ShoppingCategoryOrdersTable.$name,
+  _accountSettings => $AccountSettingsTable.$name,
+  _ => throw StateError('The checks do not know the data type $dataType'),
+};
+
+DeviceSnapshot emptySnapshot() => {
+  for (final table in [
+    $ShoppingListsTable.$name,
+    $ShoppingListItemsTable.$name,
+    $ShoppingCategoryOrdersTable.$name,
+    $AccountSettingsTable.$name,
+    $SyncScopesTable.$name,
+    $SyncMembersTable.$name,
+  ])
+    table: {},
+};
+
+/// The row of a record. A field without a value gets the default of a create.
+Map<String, Object?> rowOf(
+  String dataType, {
+  required String scopeId,
+  required String recordId,
+  required Map<String, Object?> fields,
+  required int createdAt,
+  required int changedAt,
+  required String? changedBy,
+}) => switch (dataType) {
+  shoppingList => ShoppingListRow(
+    id: recordId,
+    name: fields['name']! as String,
+  ).toJson(),
+  shoppingListItem => ShoppingListItemRow(
+    id: recordId,
+    scopeId: scopeId,
+    name: fields['name']! as String,
+    quantity: (fields['quantity'] as num?)?.toDouble(),
+    unit: fields['unit'] as String?,
+    category: fields['category']! as String,
+    checked: fields['checked'] as bool? ?? false,
+    language: fields['language']! as String,
+    createdAt: createdAt,
+    changedAt: changedAt,
+    changedBy: changedBy,
+  ).toJson(),
+  _shoppingCategoryOrder => ShoppingCategoryOrderRow(
+    scopeId: scopeId,
+    categories: (fields['categories']! as List<Object?>).cast<String>(),
+  ).toJson(),
+  _accountSettings => AccountSettingsRow(
+    scopeId: scopeId,
+    language: fields['language'] as String?,
+    sendErrorReports: fields['sendErrorReports'] as bool?,
+  ).toJson(),
+  _ => throw StateError('The checks do not know the data type $dataType'),
+};

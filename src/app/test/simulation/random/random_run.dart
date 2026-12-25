@@ -4,6 +4,7 @@ import 'package:app/app/features/shopping_list/models/writing/shopping_write_hol
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../checks/run_checks.dart';
 import '../device/device_snapshot.dart';
 import '../device/simulated_device.dart';
 import '../environment/simulation_bootstrap.dart';
@@ -45,8 +46,10 @@ Future<void> runRandomly(
       ),
       await simulation.createDevice('device c'),
     ];
+    final checks = RunChecks(simulation.book);
     for (final device in devices) {
       await device.synchronize();
+      checks.checkStep(await observeDevice(device));
     }
     final actions = DeviceActions(simulation);
     await actions.registerFirstList(devices.first);
@@ -65,10 +68,12 @@ Future<void> runRandomly(
       counts.add(action.kind);
       totals.add(action.kind);
       await action.run();
+      checks.checkStep(await observeDevice(device));
+      simulation.guard.throwIfViolated();
     }
 
     position = 'the end of the run';
-    await _expectConvergence(simulation, devices);
+    await _expectConvergence(simulation, devices, checks);
   } on Object catch (error, stackTrace) {
     Error.throwWithStackTrace(
       TestFailure(
@@ -87,6 +92,7 @@ Future<void> runRandomly(
 Future<void> _expectConvergence(
   SimulationBootstrap simulation,
   List<SimulatedDevice> devices,
+  RunChecks checks,
 ) async {
   for (final device in devices) {
     device.isOffline = false;
@@ -123,9 +129,10 @@ Future<void> _expectConvergence(
   }
   for (final device in [...devices, fresh]) {
     expect(device.ledger.openCommands, isEmpty, reason: device.name);
-    await device.expectNoNotices();
-    device.expectNoReportedProblem();
   }
+  checks.checkEnd([
+    for (final device in [...devices, fresh]) await observeDevice(device),
+  ]);
   simulation.guard.throwIfViolated();
 }
 
