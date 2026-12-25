@@ -1,15 +1,18 @@
-import { DatePipe, DecimalPipe } from "@angular/common";
+import { DatePipe } from "@angular/common";
 import { Component, computed, input, signal } from "@angular/core";
 
 export interface DayValue {
 	/** As yyyy-MM-dd. */
 	readonly day: string;
-	readonly value: number;
+	/** Null where it is unknown, which is more than 0. */
+	readonly value: number | null;
+	/** False where the value leaves something out. */
+	readonly isComplete: boolean;
 }
 
 @Component({
 	host: { class: "block" },
-	imports: [DatePipe, DecimalPipe],
+	imports: [DatePipe],
 	selector: "app-day-chart",
 	templateUrl: "./day-chart.html",
 })
@@ -18,14 +21,28 @@ export class DayChart {
 	readonly label = input.required<string>();
 	/** Every day of the period, at least one. */
 	readonly values = input.required<readonly DayValue[]>();
-	protected readonly maximum = computed(() =>
-		Math.max(...this.values().map(({ value }) => value)),
+	readonly describeValue =
+		input.required<(value: number | null, isComplete: boolean) => string>();
+	protected readonly isComplete = computed(() =>
+		this.values().every(({ isComplete }) => isComplete),
 	);
+	private readonly maximum = computed(() =>
+		Math.max(...this.values().map(({ value }) => value ?? 0)),
+	);
+	protected readonly maximumText = computed(() => {
+		const isUnknown =
+			this.maximum() === 0 && this.values().some(({ value }) => value === null);
+		return this.describeValue()(
+			isUnknown ? null : this.maximum(),
+			this.isComplete(),
+		);
+	});
 	protected readonly bars = computed(() =>
-		this.values().map(({ day, value }) => ({
+		this.values().map(({ day, value, isComplete }) => ({
 			day,
+			isComplete,
 			// Below one percent a bar would be invisible and look like no usage
-			height: value === 0 ? 0 : Math.max((value / this.maximum()) * 100, 1),
+			height: value ? Math.max((value / this.maximum()) * 100, 1) : 0,
 		})),
 	);
 	private readonly selectedDay = signal<string | null>(null);
@@ -35,9 +52,10 @@ export class DayChart {
 		);
 		return index === -1 ? this.values().length - 1 : index;
 	});
-	protected readonly selected = computed(
-		() => this.values()[this.selectedIndex()],
-	);
+	protected readonly selected = computed(() => {
+		const { day, value, isComplete } = this.values()[this.selectedIndex()];
+		return { day, text: this.describeValue()(value, isComplete) };
+	});
 
 	protected select(index: number): void {
 		this.selectedDay.set(this.values()[index].day);

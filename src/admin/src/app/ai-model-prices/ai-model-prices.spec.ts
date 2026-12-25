@@ -1,0 +1,678 @@
+import {
+	HttpTestingController,
+	type TestRequest,
+} from "@angular/common/http/testing";
+import { TestBed } from "@angular/core/testing";
+import {
+	apiOrigin,
+	createAccessToken,
+	provideBackend,
+	tokenUrl,
+} from "../../testing/backend";
+import { provideDialogMethods } from "../../testing/dialog";
+import type {
+	AiModelPrice,
+	AiModelPriceChange,
+	AiModelPriceList,
+} from "./ai-model-price";
+import { AiModelPrices } from "./ai-model-prices";
+
+describe("AiModelPrices", () => {
+	const pricesUrl = `${apiOrigin}/v1/admin/ai/prices`;
+	const older = createPrice("older", "model-a", "2026-03-01", 11, 22);
+	const newer = createPrice("newer", "model-a", "2026-03-31", 33.5, 44.25);
+	const kept = "Es wurde nichts gespeichert. Deine Eingabe ist noch da";
+	let backend: HttpTestingController;
+	let page: HTMLElement;
+
+	beforeEach(async () => {
+		// The clock of the device says 2020, only the API knows that it is 2026
+		vi.useFakeTimers({ now: new Date(2020, 0, 1) });
+		provideDialogMethods();
+		TestBed.configureTestingModule({ providers: provideBackend() });
+		backend = TestBed.inject(HttpTestingController);
+		page = TestBed.createComponent(AiModelPrices).nativeElement;
+		document.body.append(page);
+		await settle();
+		backend.expectOne(tokenUrl).flush({ token: createAccessToken() });
+		await settle();
+	});
+
+	afterEach(() => {
+		page.remove();
+		vi.useRealTimers();
+		backend.verify();
+	});
+
+	// Longer than a frame, in which Angular renders
+	const settle = () => vi.advanceTimersByTimeAsync(20);
+
+	function createPrice(
+		id: string,
+		model: string,
+		validFrom: string,
+		inputPerMillionTokens: number,
+		outputPerMillionTokens: number,
+	): AiModelPrice {
+		return {
+			id,
+			model,
+			state: { validFrom, inputPerMillionTokens, outputPerMillionTokens },
+		};
+	}
+
+	const createList = (
+		prices: AiModelPrice[],
+		changes: AiModelPriceChange[] = [],
+		answeredModels: string[] = [],
+	): AiModelPriceList => ({ prices, changes, answeredModels });
+
+	const createCreation = ({
+		model,
+		state,
+	}: AiModelPrice): AiModelPriceChange => ({
+		model,
+		oldState: null,
+		newState: state,
+		changedAt: new Date(2026, 1, 3, 4, 5).getTime(),
+		changedBy: "Erika Beispiel",
+	});
+
+	async function answer(call: TestRequest, body: object | null): Promise<void> {
+		call.flush(body);
+		await settle();
+	}
+
+	async function refuse(
+		call: TestRequest,
+		status: number,
+		type?: string,
+	): Promise<void> {
+		call.flush(type ? { type: `tag:murmli.de,2026:${type}`, status } : null, {
+			status,
+			statusText: "Refused",
+		});
+		await settle();
+	}
+
+	async function loseAnswer(call: TestRequest): Promise<void> {
+		call.error(new ProgressEvent("error"));
+		await settle();
+	}
+
+	const expectList = () => backend.expectOne({ method: "GET", url: pricesUrl });
+
+	const showList = (...list: Parameters<typeof createList>) =>
+		answer(expectList(), createList(...list));
+
+	const expectToday = () => backend.expectOne(`${apiOrigin}/v1/admin/ai/usage`);
+
+	async function show(...list: Parameters<typeof createList>): Promise<void> {
+		await answer(expectToday(), { from: "2026-03-01", to: "2026-03-30" });
+		await showList(...list);
+	}
+
+	const expectAddition = () =>
+		backend.expectOne({ method: "POST", url: pricesUrl });
+
+	const expectCorrection = ({ id }: AiModelPrice) =>
+		backend.expectOne({ method: "PUT", url: `${pricesUrl}/${id}` });
+
+	const expectDeletion = ({ id }: AiModelPrice) =>
+		backend.expectOne({ method: "DELETE", url: `${pricesUrl}/${id}` });
+
+	function findButton(label: string): HTMLButtonElement {
+		const container = page.querySelector("dialog[open]") ?? page;
+		const button = Array.from(container.querySelectorAll("button")).find(
+			(candidate) =>
+				!(container === page && candidate.closest("dialog")) &&
+				(candidate.getAttribute("aria-label") ?? candidate.textContent) ===
+					label,
+		);
+		if (!button) {
+			throw new Error(`There is no button ${label}`);
+		}
+		return button;
+	}
+
+	async function click(label: string): Promise<void> {
+		findButton(label).click();
+		await settle();
+	}
+
+	const findInputs = () =>
+		Array.from(page.querySelectorAll<HTMLInputElement>("form input"));
+
+	async function enter(...values: string[]): Promise<void> {
+		findInputs().forEach((input, index) => {
+			input.value = values[index];
+			input.dispatchEvent(new Event("input"));
+		});
+		await settle();
+	}
+
+	const readEntry = () => findInputs().map((input) => input.value);
+
+	const readText = (element: Element) =>
+		element.textContent?.replaceAll(/\s+/g, " ").trim();
+
+	const readTexts = (selector: string, container: Element = page) =>
+		Array.from(container.querySelectorAll(selector), readText);
+
+	const readAlerts = () => readTexts("[role=alert]");
+
+	function readDialog() {
+		const dialog = page.querySelector("dialog[open]");
+		return dialog && readTexts("h2, p, dd", dialog);
+	}
+
+	const readPrices = () =>
+		Array.from(page.querySelectorAll("app-ai-model-price-group"), (group) => [
+			readText(group.querySelectorAll("h2")[0]),
+			...Array.from(group.querySelectorAll("li:has(h3)"), (price) =>
+				readTexts("h3, :scope > div p, :scope > dl dd", price).join(" "),
+			),
+		]);
+
+	const readHistory = () =>
+		Array.from(page.querySelectorAll("app-change-history li"), (change) =>
+			readTexts("p, dd", change),
+		);
+
+	async function addPrice(...entry: string[]): Promise<void> {
+		await click("Preis anlegen");
+		await enter(...entry);
+		await click("Speichern");
+	}
+
+	async function correct(label: string, ...entry: string[]): Promise<void> {
+		await click(`Korrigieren: ${label}`);
+		await enter(...entry);
+		await click("Speichern");
+	}
+
+	it("groups the prices by model and marks the one valid on the day the server calls today", async () => {
+		const other = createPrice("other", "model-b", "2026-03-30", 55, 66);
+		const future = createPrice("future", "model-c", "2026-04-01", 77, 88);
+		await show([newer, older, other, future]);
+
+		expect(readPrices()).toEqual([
+			[
+				"model-a",
+				"Ab 31.03.2026 33,50 $ 44,25 $",
+				"Ab 01.03.2026 Gilt heute 11,00 $ 22,00 $",
+			],
+			["model-b", "Ab 30.03.2026 Gilt heute 55,00 $ 66,00 $"],
+			["model-c", "Ab 01.04.2026 77,00 $ 88,00 $"],
+		]);
+	});
+
+	it("marks no price and offers a retry when the day of the server cannot be loaded", async () => {
+		await refuse(expectToday(), 503);
+		await showList([older]);
+
+		expect(readAlerts()).toEqual([
+			"Welcher Preis heute gilt, konnte nicht geladen werden.",
+		]);
+		expect(page.textContent).not.toContain("Gilt heute");
+
+		await click("Heutigen Tag erneut laden");
+		await answer(expectToday(), { from: "2026-03-01", to: "2026-03-30" });
+
+		expect(readPrices()).toEqual([
+			["model-a", "Ab 01.03.2026 Gilt heute 11,00 $ 22,00 $"],
+		]);
+	});
+
+	it("offers a retry when the prices cannot be loaded", async () => {
+		await answer(expectToday(), { from: "2026-03-01", to: "2026-03-30" });
+		await refuse(expectList(), 503);
+
+		expect(readAlerts()).toEqual(["Die Preise konnten nicht geladen werden."]);
+
+		await click("Erneut versuchen");
+		await showList([]);
+
+		expect(page.textContent).toContain("Noch kein Preis eingetragen.");
+	});
+
+	it("shows the history of each model, also of one without a price", async () => {
+		await show(
+			[older],
+			[
+				{
+					model: "model-gone",
+					oldState: newer.state,
+					newState: null,
+					changedAt: new Date(2026, 2, 5, 18, 30).getTime(),
+					changedBy: null,
+				},
+				{
+					...createCreation(older),
+					oldState: newer.state,
+				},
+				{ ...createCreation(newer), model: "model-gone" },
+			],
+		);
+
+		expect(page.textContent).toContain("Kein Preis eingetragen.");
+
+		await click("Verlauf: model-gone");
+
+		expect(readHistory()).toEqual([
+			[
+				"05.03.2026, 18:30 Uhr, Gelöschtes Konto",
+				"Gelöscht",
+				"ab 31.03.2026: Input 33,50 $, Output 44,25 $ je Million Tokens",
+				"kein Preis",
+			],
+			[
+				"03.02.2026, 04:05 Uhr, Erika Beispiel",
+				"Angelegt",
+				"kein Preis",
+				"ab 31.03.2026: Input 33,50 $, Output 44,25 $ je Million Tokens",
+			],
+		]);
+
+		await click("Verlauf: model-gone");
+		await click("Verlauf: model-a");
+
+		expect(readHistory()).toEqual([
+			[
+				"03.02.2026, 04:05 Uhr, Erika Beispiel",
+				"Korrigiert",
+				"ab 31.03.2026: Input 33,50 $, Output 44,25 $ je Million Tokens",
+				"ab 01.03.2026: Input 11,00 $, Output 22,00 $ je Million Tokens",
+			],
+		]);
+	});
+
+	it("suggests the models that have answered and creates a price after the confirmation", async () => {
+		await show([], [], ["model-a", "model-b"]);
+		await click("Preis anlegen");
+
+		expect(
+			Array.from(page.querySelectorAll("datalist option"), (option) =>
+				option.getAttribute("value"),
+			),
+		).toEqual(["model-a", "model-b"]);
+
+		await enter(" model-new ", "2026-03-01", "0,7", "12,345678");
+		await click("Speichern");
+
+		expect(readDialog()).toEqual([
+			"Preis anlegen?",
+			"model-new",
+			"ab diesem Tag kein eigener Preis",
+			"ab 01.03.2026: Input 0,70 $, Output 12,345678 $ je Million Tokens",
+		]);
+
+		await click("Anlegen");
+		const addition = expectAddition();
+
+		expect(JSON.stringify(addition.request.body)).toBe(
+			'{"model":"model-new","state":{"validFrom":"2026-03-01","inputPerMillionTokens":0.7,"outputPerMillionTokens":12.345678}}',
+		);
+
+		const created = createPrice(
+			"new",
+			"model-new",
+			"2026-03-01",
+			0.7,
+			12.345678,
+		);
+		await answer(addition, created);
+		await showList([created], [createCreation(created)]);
+
+		expect(readTexts("[role=status]")).toEqual(["Der Preis ist angelegt."]);
+		expect(readPrices()).toEqual([
+			["model-new", "Ab 01.03.2026 Gilt heute 0,70 $ 12,345678 $"],
+		]);
+		expect(page.querySelector("form")).toBeNull();
+		expect(document.activeElement).toBe(findButton("Preis anlegen"));
+
+		await click("Verlauf: model-new");
+
+		expect(readHistory()).toHaveLength(1);
+	});
+
+	it("sends nothing when the person cancels the confirmation", async () => {
+		await show([]);
+		await addPrice("model-a", "2026-03-01", "77", "88");
+		await click("Abbrechen");
+
+		expect(readDialog()).toBeNull();
+		expect(readEntry()).toEqual(["model-a", "2026-03-01", "77", "88"]);
+	});
+
+	it("explains every field it cannot read and focuses the first", async () => {
+		await show([]);
+		await addPrice("model-a", "", "-1", "0,1234567");
+
+		expect(readAlerts()).toEqual([
+			"Gib den Tag an, ab dem der Preis gilt, das Jahr mit vier Stellen.",
+			"Der Betrag darf nicht negativ sein.",
+			"Der Betrag darf höchstens sechs Nachkommastellen haben.",
+		]);
+		expect(readDialog()).toBeNull();
+		expect(document.activeElement).toBe(findInputs()[1]);
+
+		await enter(" ", "2026-03-01", "", "1.234");
+
+		expect(readAlerts()).toEqual([
+			"Gib ein Modell ein.",
+			"Gib einen Betrag als Zahl ein, mit Komma vor den Nachkommastellen.",
+			"Der Punkt ist hier nicht eindeutig. Gib den Betrag mit Komma und ohne Punkt ein.",
+		]);
+	});
+
+	it("corrects a price with the state the person saw", async () => {
+		await show([newer, older]);
+		await click("Korrigieren: model-a ab 31.03.2026");
+
+		expect(readEntry()).toEqual(["2026-03-31", "33,5", "44,25"]);
+
+		await enter("2026-03-15", "33,5", "50");
+		await click("Speichern");
+
+		expect(readDialog()).toEqual([
+			"Preis korrigieren?",
+			"model-a",
+			"ab 31.03.2026: Input 33,50 $, Output 44,25 $ je Million Tokens",
+			"ab 15.03.2026: Input 33,50 $, Output 50,00 $ je Million Tokens",
+		]);
+
+		await click("Korrigieren");
+		const correction = expectCorrection(newer);
+
+		expect(correction.request.body).toEqual({
+			state: {
+				validFrom: "2026-03-15",
+				inputPerMillionTokens: 33.5,
+				outputPerMillionTokens: 50,
+			},
+			expectedState: newer.state,
+		});
+
+		const corrected = createPrice("newer", "model-a", "2026-03-15", 33.5, 50);
+		await answer(correction, corrected);
+		await showList([corrected, older]);
+
+		expect(readTexts("[role=status]")).toEqual(["Der Preis ist gespeichert."]);
+		expect(readPrices()).toEqual([
+			[
+				"model-a",
+				"Ab 15.03.2026 Gilt heute 33,50 $ 50,00 $",
+				"Ab 01.03.2026 11,00 $ 22,00 $",
+			],
+		]);
+		expect(document.activeElement).toBe(page.querySelector("h2"));
+	});
+
+	it("reloads after a conflict, keeps the entry and sends it with the current state once the person decides again", async () => {
+		await show([older]);
+		await correct("model-a ab 01.03.2026", "2026-03-01", "12", "22");
+		await click("Korrigieren");
+		await refuse(expectCorrection(older), 409, "ai-model-price-changed");
+		const changed = createPrice("older", "model-a", "2026-03-02", 77, 22);
+		await showList([changed]);
+
+		expect(readAlerts()).toEqual([
+			`Der Preis wurde inzwischen geändert, eingetragen ist jetzt „ab 02.03.2026: Input 77,00 $, Output 22,00 $ je Million Tokens“. ${kept}, entscheide neu.`,
+		]);
+		expect(readPrices()).toEqual([
+			["model-a", "Ab 02.03.2026 Gilt heute 77,00 $ 22,00 $"],
+		]);
+		expect(readEntry()).toEqual(["2026-03-01", "12", "22"]);
+
+		await click("Speichern");
+
+		expect(readDialog()?.[2]).toBe(
+			"ab 02.03.2026: Input 77,00 $, Output 22,00 $ je Million Tokens",
+		);
+
+		await click("Korrigieren");
+
+		expect(expectCorrection(older).request.body.expectedState).toEqual(
+			changed.state,
+		);
+	});
+
+	it.each([
+		[404, "ai-model-price-not-found"],
+		[409, "ai-model-price-changed"],
+	])(
+		"keeps the entry of a price deleted meanwhile (%i %s) and creates it anew",
+		async (status, type) => {
+			await show([older], [createCreation(older)]);
+			await correct("model-a ab 01.03.2026", "2026-03-01", "12", "22");
+			await click("Korrigieren");
+			await refuse(expectCorrection(older), status, type);
+			await showList([], [createCreation(older)]);
+
+			expect(readAlerts()).toEqual([
+				`Der Preis wurde inzwischen gelöscht. ${kept}, mit „Speichern“ legst du ihn neu an.`,
+			]);
+			expect(readEntry()).toEqual(["2026-03-01", "12", "22"]);
+
+			await click("Speichern");
+
+			expect(readDialog()?.[0]).toBe("Preis anlegen?");
+
+			await click("Anlegen");
+
+			expect(expectAddition().request.body).toEqual({
+				model: "model-a",
+				state: { ...older.state, inputPerMillionTokens: 12 },
+			});
+		},
+	);
+
+	it("says that the day already has a price somebody else created", async () => {
+		await show([]);
+		await addPrice("model-a", "2026-03-01", "77", "88");
+		await click("Anlegen");
+		await refuse(expectAddition(), 409, "ai-model-price-exists");
+		await showList([older]);
+
+		expect(readAlerts()).toEqual([
+			`Für dieses Modell gibt es ab diesem Tag schon einen Preis. ${kept}, wähle einen anderen Tag oder korrigiere den vorhandenen Preis.`,
+		]);
+		expect(readPrices()).toEqual([
+			["model-a", "Ab 01.03.2026 Gilt heute 11,00 $ 22,00 $"],
+		]);
+		expect(readEntry()).toEqual(["model-a", "2026-03-01", "77", "88"]);
+	});
+
+	it("refuses a day with a price on the page only after comparing it with the database", async () => {
+		await show([newer, older]);
+		await correct("model-a ab 31.03.2026", "2026-03-01", "77", "88");
+
+		expect(readDialog()).toBeNull();
+		expect(readAlerts()).toEqual([]);
+
+		await showList([newer, older]);
+
+		expect(readAlerts()[0]).toContain(
+			"Für dieses Modell gibt es ab diesem Tag schon einen Preis.",
+		);
+
+		await click("Speichern");
+		await showList([newer]);
+
+		expect(readAlerts()).toEqual([]);
+		expect(readDialog()?.[0]).toBe("Preis korrigieren?");
+	});
+
+	it("locks the entry while it compares it with the database", async () => {
+		const readLocks = () => findInputs().map((input) => input.readOnly);
+		await show([older]);
+		await addPrice("model-a", "2026-03-01", "77", "88");
+
+		expect(readLocks()).toEqual([true, true, true, true]);
+
+		await showList([]);
+
+		expect(readDialog()?.[0]).toBe("Preis anlegen?");
+		expect(readLocks()).toEqual([false, false, false, false]);
+	});
+
+	it("says that nothing changed only after comparing it with the database", async () => {
+		await show([older]);
+		await click("Korrigieren: model-a ab 01.03.2026");
+		await click("Speichern");
+		await showList([older]);
+
+		expect(readAlerts()).toEqual(["Dieser Preis ist schon so eingetragen."]);
+
+		await click("Speichern");
+		await showList([createPrice("older", "model-a", "2026-03-01", 77, 22)]);
+
+		expect(readAlerts()[0]).toContain("Der Preis wurde inzwischen geändert");
+		expect(readEntry()).toEqual(["2026-03-01", "11", "22"]);
+	});
+
+	it("keeps the entry when the server refuses it", async () => {
+		await show([]);
+		await addPrice("model-a", "2026-03-01", "123456789", "2");
+		await click("Anlegen");
+		await refuse(expectAddition(), 400, "invalid-request");
+
+		expect(readAlerts()).toEqual([
+			`Der Server hat die Eingabe abgelehnt, etwa weil ein Betrag zu groß oder das Modell zu lang ist. ${kept}, bitte prüfe sie.`,
+		]);
+		expect(readEntry()).toEqual(["model-a", "2026-03-01", "123456789", "2"]);
+	});
+
+	it("keeps the entry after a failure", async () => {
+		await show([]);
+		await addPrice("model-a", "2026-03-01", "77", "88");
+		await click("Anlegen");
+		await refuse(expectAddition(), 503);
+		await showList([]);
+
+		expect(readAlerts()).toEqual([
+			"Das Speichern ist fehlgeschlagen. Deine Eingabe ist noch da, bitte versuche es erneut.",
+		]);
+		expect(readEntry()).toEqual(["model-a", "2026-03-01", "77", "88"]);
+	});
+
+	it("reports the price as saved when only the answer got lost", async () => {
+		await show([]);
+		await addPrice("model-a", "2026-03-01", "11", "22");
+		await click("Anlegen");
+		await loseAnswer(expectAddition());
+		await showList([older]);
+
+		expect(readAlerts()).toEqual([]);
+		expect(readTexts("[role=status]")).toEqual(["Der Preis ist angelegt."]);
+	});
+
+	it("says that the outcome is unclear when the prices cannot be loaded after a failure", async () => {
+		await show([older]);
+		await correct("model-a ab 01.03.2026", "2026-03-01", "12", "22");
+		await click("Korrigieren");
+		await loseAnswer(expectCorrection(older));
+		await loseAnswer(expectList());
+
+		expect(readAlerts()).toEqual([
+			"Die Preise konnten nicht neu geladen werden. Diese Seite zeigt vielleicht einen alten Stand.",
+			"Es ist unklar, ob der Preis gespeichert wurde. Deine Eingabe ist noch da, bitte versuche es erneut.",
+		]);
+
+		await click("Preise neu laden");
+		await showList([older]);
+
+		expect(readAlerts()).toHaveLength(1);
+		expect(readEntry()).toEqual(["2026-03-01", "12", "22"]);
+	});
+
+	it("deletes a price just created after a warning and keeps the history of its model", async () => {
+		await show([]);
+		await addPrice("model-a", "2026-03-01", "11", "22");
+		await click("Anlegen");
+		await answer(expectAddition(), older);
+		await showList([older], [createCreation(older)]);
+		await click("Löschen: model-a ab 01.03.2026");
+
+		expect(readDialog()).toEqual([
+			"Preis löschen?",
+			"model-a",
+			"ab 01.03.2026: Input 11,00 $, Output 22,00 $ je Million Tokens",
+			"kein Preis",
+			"An den Tagen, an denen dieser Preis galt, rechnet die Auswertung danach mit dem älteren Preis dieses Modells. Gibt es keinen, sind die Kosten dieser Tage unvollständig.",
+		]);
+
+		findButton("Löschen").focus();
+		await click("Löschen");
+		const deletion = expectDeletion(older);
+
+		expect(deletion.request.body).toEqual({ expectedState: older.state });
+
+		await answer(deletion, null);
+		await showList(
+			[],
+			[
+				{ ...createCreation(older), oldState: older.state, newState: null },
+				createCreation(older),
+			],
+		);
+
+		expect(readTexts("[role=status]")).toEqual([
+			"Der Preis ab 01.03.2026 ist gelöscht.",
+		]);
+		expect(readPrices()).toEqual([["model-a"]]);
+		expect(document.activeElement).toBe(page.querySelector("h2"));
+
+		await click("Verlauf: model-a");
+
+		expect(readHistory().map(([, action]) => action)).toEqual([
+			"Gelöscht",
+			"Angelegt",
+		]);
+	});
+
+	it("never brings back an older list after two changes at the same time", async () => {
+		const other = createPrice("other", "model-b", "2026-03-01", 55, 66);
+		await show([older, other], [createCreation(older), createCreation(other)]);
+		for (const { model } of [older, other]) {
+			await click(`Löschen: ${model} ab 01.03.2026`);
+			await click("Löschen");
+		}
+		await answer(expectDeletion(older), null);
+		const firstList = expectList();
+		await answer(expectDeletion(other), null);
+		backend.expectNone({ method: "GET", url: pricesUrl });
+		await answer(firstList, createList([other], [createCreation(older)]));
+		await showList([], [createCreation(older), createCreation(other)]);
+
+		expect(readPrices()).toEqual([["model-a"], ["model-b"]]);
+	});
+
+	it.each([
+		[
+			[createPrice("older", "model-a", "2026-03-01", 77, 22)],
+			"Der Preis ab 01.03.2026 wurde inzwischen geändert und deshalb nicht gelöscht. Hier steht jetzt der aktuelle Stand, entscheide neu.",
+		],
+		[
+			[older],
+			"Das Löschen des Preises ab 01.03.2026 ist fehlgeschlagen, bitte versuche es erneut.",
+		],
+		[[], "Der Preis ab 01.03.2026 ist gelöscht."],
+	])(
+		"compares the database after a failed deletion: %j",
+		async (current, message) => {
+			await show([older], [createCreation(older)]);
+			await click("Löschen: model-a ab 01.03.2026");
+			await click("Löschen");
+			await refuse(expectDeletion(older), 409, "ai-model-price-changed");
+			await showList(current, [createCreation(older)]);
+
+			expect(
+				readTexts(
+					"app-ai-model-price-group > [role=alert], app-ai-model-price-group > [role=status]",
+				),
+			).toEqual([message]);
+		},
+	);
+});

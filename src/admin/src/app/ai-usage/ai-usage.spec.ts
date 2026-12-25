@@ -18,12 +18,28 @@ describe("AiUsage", () => {
 	const usageUrl = `${apiOrigin}/v1/admin/ai/usage`;
 	const refusal =
 		"Dieser Zeitraum ist nicht möglich. Gib beide Tage an, das Ende nicht vor dem Beginn und höchstens 366 Tage.";
-	const none: AiUsageSum = { answers: 0, inputTokens: 0, outputTokens: 0 };
+	const none: AiUsageSum = {
+		answers: 0,
+		inputTokens: 0,
+		outputTokens: 0,
+		cost: 0,
+		isCostComplete: true,
+	};
 	const some: AiUsageSum = {
 		answers: 1200,
 		inputTokens: 3_400_000,
 		outputTokens: 56_000,
+		cost: 12.34567,
+		isCostComplete: true,
 	};
+	const withoutPrice: AiUsageSum = {
+		...some,
+		cost: null,
+		isCostComplete: false,
+	};
+	const partlyPriced: AiUsageSum = { ...some, isCostComplete: false };
+	const shownSums = ["1.200", "3.400.000", "56.000", "12,3457 $"];
+	const shownZeros = ["0", "0", "0", "0,00 $"];
 	// The clock of the device says 2020, only the answer knows that it is 2026
 	const latest = createReport("2026-03-30", "2026-03-31", some);
 	let backend: HttpTestingController;
@@ -114,18 +130,24 @@ describe("AiUsage", () => {
 
 	const readEntry = () => findDates().map((input) => input.value);
 
+	const readText = (element: Element) =>
+		element.textContent?.replaceAll(/\s+/g, " ").trim();
+
 	const readTexts = (selector: string) =>
-		Array.from(page.querySelectorAll(selector), (element) =>
-			element.textContent?.replaceAll(/\s+/g, " ").trim(),
-		);
+		Array.from(page.querySelectorAll(selector), readText);
 
 	const readRows = (table: number) =>
 		Array.from(
 			page.querySelectorAll("table")[table].querySelectorAll("tbody tr"),
-			(row) => Array.from(row.children, (cell) => cell.textContent),
+			(row) => Array.from(row.children, readText),
 		);
 
 	const readSums = () => readTexts("dd");
+
+	async function chooseMeasure(measure: string): Promise<void> {
+		page.querySelector<HTMLInputElement>(`input[value=${measure}]`)?.click();
+		await settle();
+	}
 
 	const readAddress = () => TestBed.inject(Router).url;
 
@@ -138,10 +160,10 @@ describe("AiUsage", () => {
 
 		expect(readEntry()).toEqual(["2026-03-30", "2026-03-31"]);
 		expect(readTexts("h2")[0]).toBe("Summe vom 30.03.2026 bis 31.03.2026");
-		expect(readSums()).toEqual(["1.200", "3.400.000", "56.000"]);
+		expect(readSums()).toEqual(shownSums);
 		expect(readRows(0)).toEqual([
-			["30.03.2026", "0", "0", "0"],
-			["31.03.2026", "1.200", "3.400.000", "56.000"],
+			["30.03.2026", ...shownZeros],
+			["31.03.2026", ...shownSums],
 		]);
 		expect(page.textContent).toContain(
 			"Aufrufe ohne lesbare Antwort, etwa nach einer Zeitüberschreitung, fehlen hier. Die Rechnung des Anbieters kann deshalb höher sein.",
@@ -156,26 +178,39 @@ describe("AiUsage", () => {
 				{
 					model: "model-a",
 					actionKind: "refineShoppingListItem",
-					sum: { answers: 1000, inputTokens: 3_000_000, outputTokens: 50_000 },
+					sum: {
+						answers: 1000,
+						inputTokens: 3_000_000,
+						outputTokens: 50_000,
+						cost: 12.3,
+						isCostComplete: true,
+					},
 				},
 				{
 					model: "model-a",
 					actionKind: "somethingNew",
-					sum: { answers: 200, inputTokens: 400_000, outputTokens: 6000 },
+					sum: {
+						answers: 200,
+						inputTokens: 400_000,
+						outputTokens: 6000,
+						cost: 0.04567,
+						isCostComplete: true,
+					},
 				},
 			]),
 		);
 
 		expect(readRows(0)).toEqual([
-			["30.03.2026", "0", "0", "0"],
-			["31.03.2026", "1.200", "3.400.000", "56.000"],
+			["30.03.2026", ...shownZeros],
+			["31.03.2026", ...shownSums],
 			[
 				"model-a, Bereinigen eines rohen Eintrags",
 				"1.000",
 				"3.000.000",
 				"50.000",
+				"12,30 $",
 			],
-			["model-a, somethingNew", "200", "400.000", "6.000"],
+			["model-a, somethingNew", "200", "400.000", "6.000", "0,0457 $"],
 		]);
 		expect(readRows(1)).toEqual([
 			[
@@ -184,8 +219,9 @@ describe("AiUsage", () => {
 				"1.000",
 				"3.000.000",
 				"50.000",
+				"12,30 $",
 			],
-			["model-a", "somethingNew", "200", "400.000", "6.000"],
+			["model-a", "somethingNew", "200", "400.000", "6.000", "0,0457 $"],
 		]);
 	});
 
@@ -196,7 +232,7 @@ describe("AiUsage", () => {
 			createReport("2026-03-30", "2026-03-31", none),
 		);
 
-		expect(readSums()).toEqual(["0", "0", "0"]);
+		expect(readSums()).toEqual(shownZeros);
 		expect(readRows(1)).toEqual([["Kein Verbrauch in diesem Zeitraum."]]);
 		expect(readTexts("[role=alert]")).toEqual([]);
 	});
@@ -207,13 +243,118 @@ describe("AiUsage", () => {
 
 		expect(readTexts("app-day-chart p")[0]).toBe("Höchster Tageswert 1.200");
 
-		page.querySelector<HTMLInputElement>("input[value=outputTokens]")?.click();
-		await settle();
+		await chooseMeasure("outputTokens");
 
 		expect(readTexts("app-day-chart p")).toEqual([
 			"Höchster Tageswert 56.000",
 			"Output-Tokens am 31.03.2026: 56.000",
 		]);
+	});
+
+	it("marks costs as incomplete on every level and names the models without a price", async () => {
+		await open("/ki-verbrauch");
+		await answer(expectLatest(), {
+			from: "2026-03-29",
+			to: "2026-03-31",
+			total: partlyPriced,
+			days: [
+				{
+					day: "2026-03-29",
+					sum: withoutPrice,
+					groups: [
+						{ model: "model-a", actionKind: "first", sum: withoutPrice },
+						{ model: "model-a", actionKind: "second", sum: withoutPrice },
+						{ model: "model-b", actionKind: "first", sum: withoutPrice },
+					],
+				},
+				{
+					day: "2026-03-30",
+					sum: partlyPriced,
+					groups: [
+						{ model: "model-a", actionKind: "first", sum: some },
+						{ model: "model-b", actionKind: "first", sum: withoutPrice },
+					],
+				},
+				{
+					day: "2026-03-31",
+					sum: some,
+					groups: [{ model: "model-a", actionKind: "first", sum: some }],
+				},
+			],
+			groups: [
+				{ model: "model-a", actionKind: "first", sum: partlyPriced },
+				{ model: "model-a", actionKind: "second", sum: withoutPrice },
+				{ model: "model-b", actionKind: "first", sum: withoutPrice },
+			],
+		});
+
+		expect(readSums().at(-1)).toBe("12,3457 $ (unvollständig)");
+		expect(readTexts("li")).toEqual(["model-a an 1 Tag", "model-b an 2 Tagen"]);
+		expect(page.querySelector("li")?.closest("div")?.textContent).toContain(
+			"Die Kosten sind unvollständig",
+		);
+		expect(
+			page.querySelector("section a[href='/ki-preise']")?.textContent,
+		).toBe("Preise eintragen");
+		expect(readRows(0).map((cells) => [cells[0], cells.at(-1)])).toEqual([
+			["29.03.2026", "Preis fehlt"],
+			["model-a, first", "Preis fehlt"],
+			["model-a, second", "Preis fehlt"],
+			["model-b, first", "Preis fehlt"],
+			["30.03.2026", "12,3457 $ (unvollständig)"],
+			["model-a, first", "12,3457 $"],
+			["model-b, first", "Preis fehlt"],
+			["31.03.2026", "12,3457 $"],
+			["model-a, first", "12,3457 $"],
+		]);
+		expect(readRows(1).map((cells) => cells.at(-1))).toEqual([
+			"12,3457 $ (unvollständig)",
+			"Preis fehlt",
+			"Preis fehlt",
+		]);
+
+		await chooseMeasure("cost");
+
+		expect(readTexts("app-day-chart p")).toEqual([
+			"Höchster Tageswert 12,3457 $ (unvollständig)",
+			"Kosten am 31.03.2026: 12,3457 $",
+			"Tage mit unvollständigem Wert",
+		]);
+
+		await chooseMeasure("answers");
+
+		expect(readTexts("app-day-chart p")[0]).toBe("Höchster Tageswert 1.200");
+	});
+
+	it("shows no costs of 0 when nothing has a price", async () => {
+		await open("/ki-verbrauch");
+		await answer(
+			expectLatest(),
+			createReport("2026-03-30", "2026-03-31", withoutPrice, [
+				{ model: "model-a", actionKind: "first", sum: withoutPrice },
+			]),
+		);
+		await chooseMeasure("cost");
+
+		expect(readSums().at(-1)).toBe("Preis fehlt");
+		expect(readRows(0).map((cells) => cells.at(-1))).toEqual([
+			"0,00 $",
+			"Preis fehlt",
+			"Preis fehlt",
+		]);
+		expect(readRows(1)[0].at(-1)).toBe("Preis fehlt");
+		expect(readTexts("app-day-chart p").slice(0, 2)).toEqual([
+			"Höchster Tageswert Preis fehlt",
+			"Kosten am 31.03.2026: Preis fehlt",
+		]);
+	});
+
+	it("says nothing about missing prices when the costs are complete", async () => {
+		await open("/ki-verbrauch");
+		await answer(expectLatest(), latest);
+
+		expect(readTexts("li")).toEqual([]);
+		expect(page.textContent).not.toContain("unvollständig");
 	});
 
 	it("puts the entered period into the address and follows the way back", async () => {
@@ -227,7 +368,7 @@ describe("AiUsage", () => {
 		);
 
 		expect(readAddress()).toBe("/ki-verbrauch?von=2026-01-01&bis=2026-01-02");
-		expect(readSums()).toEqual(["0", "0", "0"]);
+		expect(readSums()).toEqual(shownZeros);
 
 		TestBed.inject(Router).setUpLocationChangeListener();
 		TestBed.inject(Location).back();
@@ -235,7 +376,7 @@ describe("AiUsage", () => {
 
 		expect(readAddress()).toBe("/ki-verbrauch");
 		expect(readEntry()).toEqual(["2026-03-30", "2026-03-31"]);
-		expect(readSums()).toEqual(["1.200", "3.400.000", "56.000"]);
+		expect(readSums()).toEqual(shownSums);
 	});
 
 	it("shows the period of the address and counts a quick choice back from the day the server calls today", async () => {
@@ -246,7 +387,7 @@ describe("AiUsage", () => {
 		);
 
 		expect(readEntry()).toEqual(["2026-01-01", "2026-01-02"]);
-		expect(readSums()).toEqual(["1.200", "3.400.000", "56.000"]);
+		expect(readSums()).toEqual(shownSums);
 
 		await click("Letzte 7 Tage");
 
@@ -302,7 +443,7 @@ describe("AiUsage", () => {
 
 			expect(readTexts("[role=alert]")).toEqual([refusal]);
 			expect(readAddress()).toBe("/ki-verbrauch");
-			expect(readSums()).toEqual(["1.200", "3.400.000", "56.000"]);
+			expect(readSums()).toEqual(shownSums);
 
 			await enter("2026-01-01", to);
 
@@ -353,7 +494,7 @@ describe("AiUsage", () => {
 		await click("Erneut versuchen");
 		await answer(expectLatest(), latest);
 
-		expect(readSums()).toEqual(["1.200", "3.400.000", "56.000"]);
+		expect(readSums()).toEqual(shownSums);
 	});
 
 	it("loads both answers again after an outage", async () => {
@@ -373,7 +514,7 @@ describe("AiUsage", () => {
 		);
 
 		expect(readTexts("[role=alert]")).toEqual([]);
-		expect(readSums()).toEqual(["1.200", "3.400.000", "56.000"]);
+		expect(readSums()).toEqual(shownSums);
 	});
 
 	it("keeps the usage of the address when only the quick choices cannot be loaded", async () => {
@@ -387,7 +528,7 @@ describe("AiUsage", () => {
 		expect(readTexts("[role=alert]")).toEqual([
 			"Die Schnellauswahl konnte nicht geladen werden.",
 		]);
-		expect(readSums()).toEqual(["1.200", "3.400.000", "56.000"]);
+		expect(readSums()).toEqual(shownSums);
 
 		await click("Schnellauswahl erneut laden");
 		await answer(expectLatest(), latest);
@@ -413,6 +554,6 @@ describe("AiUsage", () => {
 		}
 
 		expect(readTexts("h2")[0]).toBe("Summe vom 01.02.2026 bis 02.02.2026");
-		expect(readSums()).toEqual(["1.200", "3.400.000", "56.000"]);
+		expect(readSums()).toEqual(shownSums);
 	});
 });

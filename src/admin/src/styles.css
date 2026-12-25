@@ -20,6 +20,10 @@
 	@apply w-full rounded-md border border-ink-secondary px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-text aria-invalid:border-primary-text;
 }
 
+@utility link {
+	@apply rounded-sm font-semibold text-primary-text underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-text;
+}
+
 @utility navigation-link {
 	@apply rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-text aria-[current=page]:font-semibold aria-[current=page]:text-primary-text aria-[current=page]:underline;
 }

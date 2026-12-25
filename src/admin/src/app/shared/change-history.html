@@ -7,14 +7,17 @@
 >Verlauf</button>
 @if (isOpen()) {
 	<div class="w-full">
-		@if (history.hasValue()) {
+		@if (changes(); as changes) {
 			<ol class="flex flex-col gap-4">
-				@for (change of history.value().changes; track $index) {
+				@for (change of changes; track $index) {
 					<li class="border-l-2 border-primary pl-4">
 						<p class="text-sm wrap-anywhere text-ink-secondary">
 							<time [attr.datetime]="change.changedAt | date: 'yyyy-MM-ddTHH:mm:ssZZZZZ'">{{ change.changedAt | date: "dd.MM.yyyy, HH:mm" }} Uhr</time>,
 							{{ change.changedBy ?? "Gelöschtes Konto" }}
 						</p>
+						@if (change.action) {
+							<p class="font-semibold">{{ change.action }}</p>
+						}
 						<dl class="flex flex-wrap gap-x-6 wrap-anywhere">
 							<div class="flex gap-2">
 								<dt class="shrink-0 text-ink-secondary">Bisher</dt>

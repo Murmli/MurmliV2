@@ -12,26 +12,40 @@ describe("DayChart", () => {
 		element = chart.nativeElement;
 	});
 
-	/** The first value belongs to the first of March. */
-	function show(values: number[], label = "Antworten"): void {
+	/** The first value belongs to the first of March, a value in a list is incomplete. */
+	function show(
+		values: (number | null | [number])[],
+		label = "Antworten",
+	): void {
 		chart.componentRef.setInput("label", label);
+		chart.componentRef.setInput(
+			"describeValue",
+			(value: number | null, isComplete: boolean) =>
+				`${value?.toLocaleString("de-DE") ?? "unbekannt"}${isComplete ? "" : "*"}`,
+		);
 		chart.componentRef.setInput(
 			"values",
 			values.map((value, index) => ({
 				day: `2026-03-${`${index + 1}`.padStart(2, "0")}`,
-				value,
+				value: Array.isArray(value) ? value[0] : value,
+				isComplete: typeof value === "number",
 			})),
 		);
 		chart.detectChanges();
 	}
 
 	const readHeights = () =>
-		Array.from(element.querySelectorAll("svg g rect"), (bar) =>
+		Array.from(element.querySelectorAll("svg g:last-of-type rect"), (bar) =>
 			Number(bar.getAttribute("height")),
 		);
 
+	const readMarkedDays = () =>
+		Array.from(element.querySelectorAll("svg g:first-of-type rect"), (mark) =>
+			Number(mark.getAttribute("x")),
+		);
+
 	const readSelected = () =>
-		element.querySelector("p:last-of-type")?.textContent;
+		element.querySelector("p:has(strong)")?.textContent;
 
 	const readAxis = () =>
 		Array.from(element.querySelectorAll("span"), (label) => label.textContent);
@@ -72,6 +86,29 @@ describe("DayChart", () => {
 
 		expect(readHeights()).toEqual([0, 0]);
 		expect(element.textContent).toContain("Höchster Tageswert 0");
+	});
+
+	it("marks days whose value is unknown or incomplete and draws no bar for an unknown one", () => {
+		show([10, null, [5], 0]);
+
+		expect(readMarkedDays()).toEqual([1, 2]);
+		expect(readHeights()).toEqual([100, 0, 50, 0]);
+		expect(element.textContent).toContain("Höchster Tageswert 10*");
+		expect(element.textContent).toContain("Tage mit unvollständigem Wert");
+	});
+
+	it("does not call 0 the highest value next to an unknown one", () => {
+		show([0, null]);
+
+		expect(element.textContent).toContain("Höchster Tageswert unbekannt*");
+		expect(readSelected()).toBe("Antworten am 02.03.2026: unbekannt*");
+	});
+
+	it("marks nothing when every value is complete", () => {
+		show([10, 0]);
+
+		expect(readMarkedDays()).toEqual([]);
+		expect(element.textContent).not.toContain("unvollständig");
 	});
 
 	it("names a single day once and has nothing to select", () => {

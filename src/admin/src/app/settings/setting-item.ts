@@ -1,14 +1,15 @@
 import {
-	afterRenderEffect,
 	Component,
 	computed,
 	type ElementRef,
+	Injector,
 	inject,
 	input,
 	signal,
 	viewChild,
 } from "@angular/core";
 import { ChangeHistory } from "../shared/change-history";
+import { replaceLostFocus } from "../shared/lost-focus";
 import type { Setting } from "./setting";
 import { SettingEditor } from "./setting-editor";
 import { SettingStore } from "./setting-store";
@@ -37,24 +38,9 @@ export class SettingItem {
 	protected readonly range = computed(() => describeRange(this.setting()));
 	protected readonly isEditing = signal(false);
 	protected readonly isSaved = signal(false);
+	private readonly injector = inject(Injector);
 	private readonly editButton =
 		viewChild<ElementRef<HTMLButtonElement>>("editButton");
-
-	constructor() {
-		let wasEditing = false;
-		afterRenderEffect(() => {
-			const isEditing = this.isEditing();
-			// The focus was in the form that just disappeared
-			if (
-				wasEditing &&
-				!isEditing &&
-				document.activeElement === document.body
-			) {
-				this.editButton()?.nativeElement.focus();
-			}
-			wasEditing = isEditing;
-		});
-	}
 
 	protected readonly describeStoredText = (text: string | null) =>
 		text === null ? "kein Eintrag" : describeText(this.setting().kind, text);
@@ -64,8 +50,9 @@ export class SettingItem {
 		this.isEditing.set(true);
 	}
 
-	protected finish(): void {
-		this.isSaved.set(true);
+	protected finish(isSaved: boolean): void {
+		this.isSaved.set(isSaved);
 		this.isEditing.set(false);
+		replaceLostFocus(this.injector, this.editButton);
 	}
 }
