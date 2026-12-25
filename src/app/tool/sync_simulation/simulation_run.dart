@@ -314,7 +314,6 @@ void _reportPossibleProcesses(
   }
 }
 
-/// The recorded processes that run and everything started below them.
 Future<Set<ProcessIdentity>> _aliveProcesses(RunState state) async => {
   ...selectProcessTree(state.processes.values, await readProcessTable()),
 };
@@ -594,7 +593,6 @@ class _RecordedStop {
   }
 }
 
-/// The recorded containers and everything of the recorded session that exist.
 Future<Set<String>> _ownContainers(RunState state) async => {
   if (state.containerIds.isNotEmpty)
     ...await _containerIds([

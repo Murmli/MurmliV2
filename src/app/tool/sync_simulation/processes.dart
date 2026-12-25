@@ -184,7 +184,6 @@ bool isTestHost(List<String> commandLine) {
   };
 }
 
-/// All running processes with their parents.
 Future<List<ProcessEntry>> readProcessTable() async {
   final List<ProcessEntry> table;
   if (Platform.isWindows) {
@@ -294,7 +293,6 @@ List<ProcessIdentity> selectProcessTree(
   return [...found.where(running.contains)];
 }
 
-/// [processId] and the ids of its ancestors.
 Set<int> selectAncestry(int processId, List<ProcessEntry> table) {
   final entries = {for (final entry in table) entry.identity.pid: entry};
   final ancestry = {processId};
@@ -351,7 +349,6 @@ int latestTestHostStart(ProcessIdentity environment) =>
     int.parse(environment.startedAt) +
     (environmentStartDeadline + _testHostReserve).inMicroseconds * 10;
 
-/// The test host of the `dotnet test` process [environment].
 Future<ProcessIdentity?> findTestHost(
   ProcessIdentity environment, {
   int? endedAt,
