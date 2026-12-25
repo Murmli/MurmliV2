@@ -22,15 +22,16 @@ describe("SignIn", () => {
 	let page: HTMLElement;
 
 	beforeEach(() => {
+		// The spec files of a worker share one document, and others leave scripts there
+		for (const script of document.head.querySelectorAll("script")) {
+			script.remove();
+		}
 		vi.useFakeTimers();
 		vi.stubGlobal("AppleID", { auth: apple });
 		vi.stubGlobal("google", { accounts: { id: google } });
 	});
 
 	afterEach(() => {
-		for (const script of document.head.querySelectorAll("script")) {
-			script.remove();
-		}
 		vi.resetAllMocks();
 		vi.unstubAllGlobals();
 		vi.useRealTimers();
