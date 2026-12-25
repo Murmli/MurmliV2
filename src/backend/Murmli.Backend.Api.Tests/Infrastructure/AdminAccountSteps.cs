@@ -1,0 +1,68 @@
+using System.Net.Http.Json;
+using Murmli.Backend.Api.Admin;
+
+namespace Murmli.Backend.Api.Tests.Infrastructure;
+
+internal static class AdminAccountSteps
+{
+    public const string SearchPath = "/v1/admin/accounts/search";
+
+    public const string CreditsPath = "/v1/admin/accounts/credits";
+
+    public const string CorrectionsPath = "/v1/admin/accounts/credit-corrections";
+
+    public static async Task<SyncTestDevice> SignInAsync(ApiHost api, string displayName)
+    {
+        var device = await SyncTestDevice.SignInAsync(api, firstSync: false);
+        await device.SetDisplayNameAsync(displayName).SucceedAsync();
+        return device;
+    }
+
+    public static Task<HttpResponseMessage> SearchAccountsAsync(this SyncTestDevice device, string? term) =>
+        device.PostAsync(SearchPath, JsonContent.Create(new { term }));
+
+    public static Task<AdminAccountSearchResponse> FindAccountsAsync(this SyncTestDevice device, string term) =>
+        device.SearchAccountsAsync(term).ReadBodyAsync<AdminAccountSearchResponse>();
+
+    public static Task<HttpResponseMessage> GetAccountCreditsAsync(this SyncTestDevice device, Guid accountId) =>
+        device.PostAsync(CreditsPath, JsonContent.Create(new { accountId }));
+
+    public static Task<AdminAccountCreditsResponse> ReadAccountCreditsAsync(this SyncTestDevice device, Guid accountId) =>
+        device.GetAccountCreditsAsync(accountId).ReadBodyAsync<AdminAccountCreditsResponse>();
+
+    public static Task<HttpResponseMessage> CorrectCreditsAsync(
+        this SyncTestDevice device,
+        Guid accountId,
+        long amount,
+        string reason = "made-up reason",
+        Guid? operationId = null
+    ) =>
+        device.PostAsync(
+            CorrectionsPath,
+            JsonContent.Create(
+                new
+                {
+                    accountId,
+                    amount,
+                    reason,
+                }
+            ),
+            (operationId ?? Guid.NewGuid()).ToString()
+        );
+
+    public static async Task<HttpResponseMessage> PostAsync(
+        this SyncTestDevice device,
+        string path,
+        HttpContent? content,
+        string? operationIdHeader = null
+    )
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = content };
+        if (operationIdHeader is not null)
+        {
+            request.Headers.TryAddWithoutValidation(SharingRequests.OperationIdHeader, operationIdHeader);
+        }
+
+        return await device.SendAuthorizedAsync(request);
+    }
+}

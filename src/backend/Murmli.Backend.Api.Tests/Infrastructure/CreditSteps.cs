@@ -46,6 +46,38 @@ internal static class CreditSteps
     public static Task<CreditBookingResult> ReverseAsync(ApiHost api, Guid accountId, string orderName) =>
         UseLedgerAsync(api, ledger => ledger.ReverseAsync(GetOrderId(accountId, orderName), TestContext.Current.CancellationToken));
 
+    // Tests name their corrections as well. Without an author the account corrects itself
+    public static Task<CreditCorrectionResult> CorrectAsync(
+        ApiHost api,
+        Guid accountId,
+        string name,
+        int amount,
+        string reason = "made-up reason",
+        Guid? authorAccountId = null
+    ) =>
+        UseLedgerAsync(
+            api,
+            ledger =>
+                ledger.CorrectAsync(
+                    accountId,
+                    GetOrderId(accountId, name),
+                    amount,
+                    reason,
+                    authorAccountId ?? accountId,
+                    TestContext.Current.CancellationToken
+                )
+        );
+
+    public static Task<List<CreditCorrectionEntry>> GetCorrectionsAsync(ApiHost api, Guid accountId) =>
+        UseLedgerAsync(api, ledger => ledger.GetCorrectionsAsync(accountId, TestContext.Current.CancellationToken));
+
+    public static async Task<IEnumerable<CreditBalanceState>> GetBalancesAsync(ApiHost api, params Guid[] accountIds) =>
+        (await UseLedgerAsync(api, ledger => ledger.GetBalancesAsync(accountIds, TestContext.Current.CancellationToken))).OrderBy(balance =>
+            accountIds.IndexOf(balance.AccountId)
+        );
+
+    public static string GetCorrectionOperationId(Guid accountId, string name) => $"correction:{GetOrderId(accountId, name)}";
+
     public static Task<bool> RefundAsync(ApiHost api, Guid accountId, string name) =>
         ExecuteAsync(
             api,

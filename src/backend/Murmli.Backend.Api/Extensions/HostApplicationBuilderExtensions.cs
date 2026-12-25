@@ -147,6 +147,7 @@ public static class HostApplicationBuilderExtensions
         builder.Services.AddSyncCleanupContributor<SharedSubscriptionCleanupContributor>();
         builder.Services.AddScoped<UserRegistry>();
         builder.Services.AddScoped<ProductSearch>();
+        builder.Services.AddScoped<AdminAccountReader>();
         builder.Services.AddScoped<AiUsageReport>();
         builder.Services.AddScoped<AiModelPriceEditor>();
         builder.Services.AddScoped<SharedSubscriptionUnits>();

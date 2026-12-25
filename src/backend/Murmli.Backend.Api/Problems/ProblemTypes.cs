@@ -8,6 +8,8 @@ internal static class ProblemTypes
 
     public const string AccountMayNotTakeOverOwnership = "tag:murmli.de,2026:account-may-not-take-over-ownership";
 
+    public const string AccountNotFound = "tag:murmli.de,2026:account-not-found";
+
     public const string AccountRefundLocked = "tag:murmli.de,2026:account-refund-locked";
 
     public const string AdminAccessMissing = "tag:murmli.de,2026:admin-access-missing";
@@ -21,6 +23,10 @@ internal static class ProblemTypes
     public const string AlreadyInSharedSubscription = "tag:murmli.de,2026:already-in-shared-subscription";
 
     public const string ConsentMissing = "tag:murmli.de,2026:consent-missing";
+
+    public const string CreditBalanceInsufficient = "tag:murmli.de,2026:credit-balance-insufficient";
+
+    public const string CreditBalanceLocked = "tag:murmli.de,2026:credit-balance-locked";
 
     public const string DisplayNameChangeLimitReached = "tag:murmli.de,2026:display-name-change-limit-reached";
 

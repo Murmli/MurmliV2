@@ -26,6 +26,11 @@ internal static class CreditQueries
                 .Set<CreditBookingLot>()
                 .AsNoTracking()
                 .Where(bookingLot => context.Set<CreditBooking>().Any(booking => booking.Id == bookingLot.BookingId && booking.AccountId == accountId))
+                .ToListAsync(cancellationToken),
+            await context
+                .Set<CreditCorrection>()
+                .AsNoTracking()
+                .Where(correction => context.Set<CreditBooking>().Any(booking => booking.Id == correction.BookingId && booking.AccountId == accountId))
                 .ToListAsync(cancellationToken)
         ));
         AssertBookingsExplainLots(credits);
@@ -55,6 +60,10 @@ internal static class CreditQueries
                         reversal.OperationId == $"reversal:{debit.Id}"
                         && (reversal.Amount, reversal.ActionKind) == (-debit.Amount, debit.ActionKind)
                 )
+        );
+        Assert.Equal(
+            credits.Bookings.Where(booking => booking.Kind == CreditBookingKind.Correction).Select(booking => booking.Id).Order(),
+            credits.Corrections.Select(correction => correction.BookingId).Order()
         );
         Assert.All(credits.BookingLots, bookingLot => Assert.NotEqual(0, bookingLot.Amount));
         Assert.All(credits.Lots.Where(lot => lot.ExpiredAt is not null), lot => Assert.Equal(0, lot.Remaining));

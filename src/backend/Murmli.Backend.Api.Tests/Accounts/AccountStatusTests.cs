@@ -54,6 +54,8 @@ public class AccountStatusTests(PostgresFixture postgres) : IClassFixture<Postgr
     [InlineData("debit", "credits", "none")]
     [InlineData("reversal", "none", "credits")]
     [InlineData("grant", "none", "credits")]
+    [InlineData("credit", "none", "credits")]
+    [InlineData("deduction", "credits", "none")]
     [InlineData("expiry", "credits", "none")]
     [InlineData("subscriptionStart", "none", "subscription")]
     [InlineData("subscriptionEnd", "subscription", "none")]
@@ -545,7 +547,7 @@ public class AccountStatusTests(PostgresFixture postgres) : IClassFixture<Postgr
     {
         switch (change)
         {
-            case "reversal" or "grant" or "subscriptionStart":
+            case "reversal" or "grant" or "credit" or "subscriptionStart":
                 await CreditSteps.DebitAsync(api, device.AccountId, "debit", StartingCredits);
                 break;
             case "expiry":
@@ -577,6 +579,12 @@ public class AccountStatusTests(PostgresFixture postgres) : IClassFixture<Postgr
                 break;
             case "grant":
                 await CreditSteps.GrantAsync(api, device.AccountId, "grant", 30);
+                break;
+            case "credit":
+                await CreditSteps.CorrectAsync(api, device.AccountId, "credit", 30);
+                break;
+            case "deduction":
+                await CreditSteps.CorrectAsync(api, device.AccountId, "deduction", -StartingCredits);
                 break;
             case "expiry":
                 api.TimeProvider.SetUtcNow(RevenueCatSteps.Start.AddDays(10));

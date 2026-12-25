@@ -195,7 +195,7 @@ Zwei Endpunkte für die App ([#278](https://github.com/Murmli/MurmliV2/issues/27
 | Feld | Typ | Bedeutung |
 | --- | --- | --- |
 | `bookings` | Liste | höchstens 50 Buchungen, die neuesten zuerst; leer ohne Buchungen |
-| `bookings[].kind` | Text | Art: `startingCredits` (Startguthaben), `quota` (Kontingent), `debit` (Abbuchung), `reversal` (Rückbuchung) oder `expiry` (Verfall) |
+| `bookings[].kind` | Text | Art: `startingCredits` (Startguthaben), `quota` (Kontingent), `debit` (Abbuchung), `reversal` (Rückbuchung), `correction` ([Korrektur](billing.md#korrekturen) im Admin-Bereich, eine Gutschrift oder ein Abzug) oder `expiry` (Verfall) |
 | `bookings[].cause` | Text oder `null` | nur beim Verfall sein Anlass: `date` (Verfallsdatum), `subscription` (im Zusammenhang mit einem Abo oder einer Abo-Teilung, nach den Regeln aus [Murmli/BackOffice#23](https://github.com/Murmli/BackOffice/issues/23)) oder `storeRefund` (Erstattung durch den Store) |
 | `bookings[].actionKind` | Text oder `null` | nur bei Abbuchung und Rückbuchung die Art der Aktion, dieselbe Kennung wie in `prices` |
 | `bookings[].amount` | Zahl, nie 0 | Änderung des Kontostands, das Vorzeichen ist die Richtung; auch ein Verfall kann ihn heben, wenn eine Charge mit einem Rest unter 0 verfällt |
@@ -213,10 +213,11 @@ Jeder Handler prüft in dieser Reihenfolge:
 
   | Buchung auf dem Kontostand | Zahler | Mitglied, das den Auftrag ausgelöst hat | übrige Mitglieder |
   | --- | --- | --- | --- |
-  | Startguthaben, Kontingent, Verfall | ja | ja | ja |
+  | Startguthaben, Kontingent, Korrektur, Verfall | ja | ja | ja |
   | Abbuchung und Rückbuchung des Zahlers | ja | – | nein |
   | Abbuchung und Rückbuchung eines Mitglieds | nein | ja | nein |
 
+- Warum und von wem eine Korrektur stammt, sagt keiner der beiden Endpunkte ([billing.md](billing.md#korrekturen)).
 - Wechselt der Zahler zwischen zwei Seiten, geht der Verlauf ab derselben Stelle auf dem neuen Kontostand weiter, ohne Fehler.
 - `period` ist `null` ohne laufenden bezahlten Zeitraum, also ohne Abo, nach dem Ende eines Zeitraums, bis der Store die Verlängerung meldet (auch im Zahlungsaufschub), und nach einer Erstattung, außerdem, wenn der Zeitraum kein [Kontingent](billing.md#kontingent) gebracht hat, etwa bei einem Produkt ohne Wert. Ob das Konto ein Abo hat, sagt das Feld deshalb nicht. Ist das Kontingent aufgebraucht, bleibt `period` stehen, obwohl seine Charge in `lots` fehlt.
 - Die Preise stammen aus denselben Einstellungen wie die Abbuchung ([billing.md](billing.md#lesen-für-die-app)). Ein geänderter Preis gilt auf jeder Instanz spätestens nach `Billing:SettingsCacheDuration`, ohne Neustart und ohne Update der App.
@@ -298,12 +299,15 @@ Alles, was der [Admin-Bereich](admin.md) außer der Konto-ID von der API braucht
 | `POST /v1/admin/ai/prices` | 200 mit dem angelegten Preis |
 | `PUT /v1/admin/ai/prices/{priceId}` | 200 mit dem korrigierten Preis |
 | `DELETE /v1/admin/ai/prices/{priceId}` | 204 ohne Body: Der Preis ist gelöscht |
+| `POST /v1/admin/accounts/search` | 200 mit den [Konten](#korrekturen-von-credits), auf die ein Anzeigename oder eine Konto-ID passt |
+| `POST /v1/admin/accounts/credits` | 200 mit dem Kontostand eines Kontos und allen Korrekturen daran |
+| `POST /v1/admin/accounts/credit-corrections` | 200 mit dem Konto nach der Korrektur |
 
 - Der Admin-Bereich fragt `GET /v1/admin/access` erst nach `GET /v1/users/me`: Das legt ein fehlendes Konto an und liefert die Konto-ID, die 403 nennt sie nicht.
 - `AdminAccessMiddleware` ([Pipeline](#pipeline)) prüft den Pfad ohne Rücksicht auf Groß- und Kleinschreibung und vor dem Endpunkt. Ohne Anmeldung antwortet alles unter `/v1/admin` mit 401, ohne Zugang mit 403 `admin-access-missing`, auch ein unbekannter Pfad, eine falsche Methode oder ein kaputter Body. Erst mit Zugang kommen 404, 405 und 400.
 - Ob das Konto freigeschaltet ist (`identity.users.has_admin_access`), liest `UserTelemetryMiddleware` bei jeder Anfrage neu. Ein Entzug wirkt deshalb mit der nächsten Anfrage, auch wenn das JWT noch gilt.
-- 403 bekommt auch, wer kein Konto hat oder dessen Löschung begonnen hat, nie 410 `account-gone`. Die Handler prüfen deshalb weder Konto noch Zugang selbst. 410 antworten nur die Änderungen an [Einstellungen](#einstellungen) und [Preisen der KI](#preise-der-ki), wenn das Konto währenddessen gelöscht wird.
-- Neue Endpunkte kommen in `UseApi` in die Gruppe `adminEndpoints`, eine Untergruppe von `databaseEndpoints` ([Anzeigename](#anzeigename)). Der Schutz hängt am Pfad und gilt für sie ohne weiteres Zutun.
+- 403 bekommt auch, wer kein Konto hat oder dessen Löschung begonnen hat, nie 410 `account-gone`. Die Handler prüfen deshalb weder Konto noch Zugang selbst. 410 antworten nur die Änderungen an [Einstellungen](#einstellungen) und [Preisen der KI](#preise-der-ki), wenn das Konto währenddessen gelöscht wird, sowie Kontostand und Korrektur eines Kontos ([Korrekturen von Credits](#korrekturen-von-credits)), wenn es das eigene ist und währenddessen gelöscht wird.
+- Neue Endpunkte kommen in `UseApi` in die Gruppe `adminEndpoints`, eine Untergruppe von `databaseEndpoints` ([Anzeigename](#anzeigename)). Der Schutz hängt am Pfad und gilt für sie ohne weiteres Zutun. Eine fremde Konto-ID oder ein Suchbegriff steht dort nie in Pfad oder Query ([Entscheidungen](#entscheidungen)).
 
 ### Einstellungen
 
@@ -503,14 +507,99 @@ Geprüft wird in dieser Reihenfolge:
 - Eine Vorgangs-ID gibt es nicht: Ging nur die Antwort verloren, bekommt die Wiederholung 409, beim Löschen 404, und das Protokoll zeigt die eigene Änderung.
 - Welcher Tag heute ist, sagt die Liste nicht. Der Admin-Bereich nimmt dafür `to` aus `GET /v1/admin/ai/usage` ohne Zeitraum.
 
+### Korrekturen von Credits
+
+Kontosuche und Korrekturen am Kontostand eines Kontos ([#328](https://github.com/Murmli/MurmliV2/issues/328)). Die Handler liegen in `Murmli.Backend.Api/Admin` (`AdminAccountEndpoints`), was eine Korrektur bewirkt, beschreibt [billing.md](billing.md#korrekturen), die Regeln dazu stehen in [Murmli/BackOffice#23](https://github.com/Murmli/BackOffice/issues/23). Zeiten sind Unix-Millisekunden, Konten, Mengen und Begründungen in den Beispielen erfunden.
+
+Alle drei Endpunkte sind `POST`, auch die beiden, die nur lesen: Suchbegriff und Konto-ID stehen so nur im Body ([Entscheidungen](#entscheidungen)). Konto-IDs anderer nennt die API nur hier, denn ein Anzeigename ist nicht eindeutig.
+
+`POST /v1/admin/accounts/search` sucht Konten, etwa mit `{"term":"Erika"}`:
+
+```json
+{
+  "accounts": [
+    {
+      "accountId": "3f1c9a52-6d0e-4b7a-8c21-5e9d7f4a1b60",
+      "displayName": "Erika Beispiel",
+      "createdAt": 1767225600000,
+      "balance": 37,
+      "isPaidByOther": false,
+      "isRefundLocked": false
+    }
+  ],
+  "hasMore": false
+}
+```
+
+| Feld | Typ | Bedeutung |
+| --- | --- | --- |
+| `accounts` | Liste | höchstens 25 Konten: zuerst die, deren ganzer Anzeigename der Begriff ist, dann nach Anzeigename, Anlage und Konto-ID; ohne Treffer leer |
+| `accounts[].displayName` | Text oder `null` | Anzeigename; `null` bei einem Konto, das noch keinen hat |
+| `accounts[].createdAt` | Zahl | Zeitpunkt, zu dem das Konto entstanden ist |
+| `accounts[].balance` | Zahl | der eigene Kontostand, auch unter 0, nie der eines Zahlers |
+| `accounts[].isPaidByOther` | Boolean | `true`, solange in einer [Abo-Teilung](#abo-teilung) ein anderes Konto bezahlt; der eigene Kontostand [ruht](billing.md#aufträge) dann |
+| `accounts[].isRefundLocked` | Boolean | `true`, wenn das Konto nach einer Erstattung gesperrt ist |
+| `hasMore` | Boolean | `true`, wenn es weitere Treffer gibt; blättern lässt sich nicht |
+
+- Ist der Begriff eine UUID, sucht der Endpunkt nur das Konto mit dieser ID. Sonst sucht er ihn als Teil des Anzeigenamens, ohne Rücksicht auf Groß- und Kleinschreibung; `%` und `_` stehen für sich selbst.
+- Konten, deren Löschung begonnen hat, fehlen.
+- 400 `invalid-request`, wenn der Body oder `term` fehlt oder der Begriff ohne Leerzeichen am Rand leer ist, mehr als 40 Zeichen hat oder ein Zeichen enthält, das in keinem Anzeigenamen erlaubt ist.
+
+`POST /v1/admin/accounts/credits` bekommt `{"accountId":"…"}` und antwortet mit dem Konto in der Form von `accounts[]` und allen Korrekturen an seinem eigenen Kontostand:
+
+```json
+{
+  "account": {
+    "accountId": "3f1c9a52-6d0e-4b7a-8c21-5e9d7f4a1b60",
+    "displayName": "Erika Beispiel",
+    "createdAt": 1767225600000,
+    "balance": 37,
+    "isPaidByOther": false,
+    "isRefundLocked": false
+  },
+  "corrections": [
+    { "amount": -4, "reason": "Erfundene Begründung", "bookedAt": 1767312000000, "authorDisplayName": "Murmli 4711" }
+  ]
+}
+```
+
+| Feld | Typ | Bedeutung |
+| --- | --- | --- |
+| `corrections` | Liste | alle Korrekturen, die neuesten zuerst |
+| `corrections[].amount` | Zahl, nie 0 | Änderung des Kontostands, das Vorzeichen ist die Richtung |
+| `corrections[].bookedAt` | Zahl | Zeitpunkt der Buchung |
+| `corrections[].authorDisplayName` | Text oder `null` | aktueller Anzeigename des Kontos, das korrigiert hat; `null`, wenn es gelöscht ist |
+
+`POST /v1/admin/accounts/credit-corrections` bucht eine Korrektur, mit einer Vorgangs-ID im Header `Murmli-Operation-Id`:
+
+```json
+{
+  "accountId": "3f1c9a52-6d0e-4b7a-8c21-5e9d7f4a1b60",
+  "amount": -4,
+  "reason": "Erfundene Begründung"
+}
+```
+
+Die Antwort ist das Konto nach der Buchung in der Form von `accounts[]`, ohne die Liste der Korrekturen. Geprüft wird in dieser Reihenfolge:
+
+1. 400 `invalid-request`, wenn die Vorgangs-ID fehlt oder keine UUID der Version 4 im Format `D` ist, der Body oder eines seiner Felder fehlt, `amount` 0 ist oder außerhalb von -1.000.000 bis 1.000.000 liegt oder `reason` ohne Leerzeichen am Rand leer ist, mehr als 200 Zeichen hat oder das Zeichen U+0000 enthält. Eine `accountId`, die keine UUID ist, eine Menge als Text oder mit Nachkommastellen und kaputtes JSON bekommen vorher die 400 des Frameworks ohne Problem-Typ, ebenso bei `POST /v1/admin/accounts/credits`.
+2. Gibt es das Konto nicht oder hat seine Löschung begonnen, 404 `account-not-found`, beim eigenen Konto 410 `account-gone`. Beides gilt auch für `POST /v1/admin/accounts/credits`.
+3. Ist der Vorgang für dieses Konto schon gebucht, 200 mit dem Konto von jetzt, ohne noch einmal zu buchen, auch bei anderer Menge oder Begründung.
+4. Ist das Konto nach einer Erstattung gesperrt, 409 `credit-balance-locked`, auch bei einer Gutschrift.
+5. Ist ein Abzug größer als der Kontostand, 409 `credit-balance-insufficient` mit dem Kontostand im Feld `balance`.
+
+- Eine Ablehnung mit einem dieser Problem-Typen bucht nichts und merkt sich die Vorgangs-ID nicht. Nach ihr nimmt ein Client für den nächsten Versuch eine neue, ebenso für eine andere Korrektur: Eine schon gebuchte ID mit einer anderen Korrektur sähe wie ein Erfolg aus. Ohne Antwort und nach jeder anderen, neben einer 5xx auch 401, 408, 429 oder eine 400 ohne Problem-Typ, schickt er dieselbe Korrektur unter derselben ID noch einmal: Eine solche Antwort sagt nichts über einen früheren Versuch.
+- Wird das Konto, das korrigiert, währenddessen gelöscht, ist die Korrektur an einem anderen Konto trotzdem gebucht, `authorDisplayName` ist dann `null`.
+- Die App sieht eine Korrektur nur als Buchung der Art `correction`, ohne Begründung und ohne das Konto, das korrigiert hat ([Credits](#credits)).
+
 ## Problem-Typen
 
 Fehler, auf die Clients eigens reagieren, sind Problem Details mit `type` `tag:murmli.de,2026:<code>`, geschrieben per `TypedResults.Problem` (auch ohne JSON im `Accept`-Header mit Body). Clients reagieren auf `type`, nie auf den bloßen Status, weil Proxys und das Framework dieselben Statuscodes erzeugen.
 
 | Code | Status | Header | Quelle |
 | --- | --- | --- | --- |
-| `service-unavailable` | 503 | `Retry-After` | `UserTelemetryMiddleware`, wenn der Abruf der Konto-Id, das Schreiben des Tags der letzten Anfrage oder die Vergabe des Anzeigenamens an einer Störung der Datenbank scheitert ([Pipeline](#pipeline)); `/v1/sync`, wenn der Kern an einer Störung der Datenbank scheitert oder die Frist der Anfrage abläuft; `PUT /v1/users/me/display-name`, `GET` und `DELETE /v1/users/me` (auch beim Abschluss einer begonnenen Kontolöschung, das Konto bleibt dann markiert, [authentication.md](authentication.md#konto-löschen)), die Endpunkte des Teilens, die der Abo-Teilung, die zu Credits, die beiden zum Abo und die zu den Einstellungen, zum Verbrauch und zu den Preisen der KI im [Admin-Bereich](#admin-bereich) über `DatabaseDisturbanceFilter` ([Anzeigename](#anzeigename)) |
-| `account-gone` | 410 | – | `/v1/sync`, `GET /v1/sync/live`, `PUT /v1/users/me/display-name`, die Endpunkte des Teilens, die der Abo-Teilung, die zu Credits und `POST /v1/users/me/purchases`: kein Konto zu `sub`, die Löschung des Kontos hat begonnen, oder (nicht bei den Endpunkten zu Credits) das Konto wurde während der Anfrage gelöscht. `PUT /v1/admin/settings/{name}` und die Änderungen an den [Preisen der KI](#preise-der-ki): nur Letzteres |
+| `service-unavailable` | 503 | `Retry-After` | `UserTelemetryMiddleware`, wenn der Abruf der Konto-Id, das Schreiben des Tags der letzten Anfrage oder die Vergabe des Anzeigenamens an einer Störung der Datenbank scheitert ([Pipeline](#pipeline)); `/v1/sync`, wenn der Kern an einer Störung der Datenbank scheitert oder die Frist der Anfrage abläuft; `PUT /v1/users/me/display-name`, `GET` und `DELETE /v1/users/me` (auch beim Abschluss einer begonnenen Kontolöschung, das Konto bleibt dann markiert, [authentication.md](authentication.md#konto-löschen)), die Endpunkte des Teilens, die der Abo-Teilung, die zu Credits, die beiden zum Abo und die zu den Einstellungen, zum Verbrauch und zu den Preisen der KI sowie zu den Korrekturen von Credits im [Admin-Bereich](#admin-bereich) über `DatabaseDisturbanceFilter` ([Anzeigename](#anzeigename)) |
+| `account-gone` | 410 | – | `/v1/sync`, `GET /v1/sync/live`, `PUT /v1/users/me/display-name`, die Endpunkte des Teilens, die der Abo-Teilung, die zu Credits und `POST /v1/users/me/purchases`: kein Konto zu `sub`, die Löschung des Kontos hat begonnen, oder (nicht bei den Endpunkten zu Credits) das Konto wurde während der Anfrage gelöscht. `PUT /v1/admin/settings/{name}` und die Änderungen an den [Preisen der KI](#preise-der-ki): nur Letzteres. `POST /v1/admin/accounts/credits` und `POST /v1/admin/accounts/credit-corrections`: ebenso, und nur, wenn sie das eigene Konto nennen |
 | `admin-access-missing` | 403 | – | alles unter `/v1/admin`, auch unbekannte Pfade: Das Konto hat keinen Zugang zum Admin-Bereich, es gibt kein Konto zu `sub`, oder die Löschung des Kontos hat begonnen ([Admin-Bereich](#admin-bereich)) |
 | `setting-not-found` | 404 | – | `PUT /v1/admin/settings/{name}` und `GET /v1/admin/settings/{name}/changes`: Es gibt keine Einstellung mit diesem Namen ([Einstellungen](#einstellungen)) |
 | `setting-value-invalid` | 400 | – | `PUT /v1/admin/settings/{name}`: Der Wert hat die falsche Art oder liegt außerhalb des erlaubten Bereichs |
@@ -518,6 +607,9 @@ Fehler, auf die Clients eigens reagieren, sind Problem Details mit `type` `tag:m
 | `ai-model-price-not-found` | 404 | – | `PUT` und `DELETE /v1/admin/ai/prices/{priceId}`: Es gibt keinen Preis mit dieser Id ([Preise der KI](#preise-der-ki)) |
 | `ai-model-price-changed` | 409 | – | `PUT` und `DELETE /v1/admin/ai/prices/{priceId}`: Gespeichert ist ein anderer Stand als `expectedState`, oder jemand hat den Preis währenddessen geändert oder gelöscht; nichts wurde geändert |
 | `ai-model-price-exists` | 409 | – | `POST /v1/admin/ai/prices` und `PUT /v1/admin/ai/prices/{priceId}`: Das Modell hat ab diesem Tag schon einen anderen Preis, nichts wurde geändert |
+| `account-not-found` | 404 | – | `POST /v1/admin/accounts/credits` und `POST /v1/admin/accounts/credit-corrections`: Es gibt kein Konto mit dieser ID, oder seine Löschung hat begonnen ([Korrekturen von Credits](#korrekturen-von-credits)) |
+| `credit-balance-insufficient` | 409 | – | `POST /v1/admin/accounts/credit-corrections`: Der Abzug ist größer als der Kontostand, nichts wurde gebucht; mit dem Kontostand im Feld `balance` |
+| `credit-balance-locked` | 409 | – | `POST /v1/admin/accounts/credit-corrections`: Das Konto ist nach einer Erstattung gesperrt, nichts wurde gebucht |
 | `scope-not-found` | 404 | – | Endpunkte des Teilens und Anbieten eines Bereichs in der Abo-Teilung: Bereich unbekannt, persönlich oder ohne aktiven Mitgliedseintrag des Kontos, beim Annehmen eines Angebots des Besitzes auch, wenn die Löschung des Kontos des Besitzers begonnen hat ([Teilen](#teilen)) |
 | `not-scope-owner` | 403 | – | Endpunkte des Teilens und Anbieten eines Bereichs in der Abo-Teilung: Das Konto ist Mitglied, aber nicht Besitzer des Bereichs |
 | `account-may-not-share` | 403 | – | `POST /v1/scopes/{scopeId}/invitations` und `PUT /v1/scopes/{scopeId}/shared-subscription-offer`: Das Konto des Besitzers darf nicht teilen (`mayShare` im [Kontostatus](sync.md#kontostatus)) |
@@ -545,7 +637,7 @@ Fehler, auf die Clients eigens reagieren, sind Problem Details mit `type` `tag:m
 | `request-too-large` | 413 | – | `/v1/sync`: Body über `Sync:MaxRequestBytes` oder mehr Kommandos als `Sync:MaxCommandsPerRequest`; mit den Feldern `maxRequestBytes` und `maxCommandsPerRequest` |
 | `rate-limited` | 429 | `Retry-After` | `/v1/sync`: zu viele Anfragen je Gerät oder Konto oder zu viele Kommandos je Konto ([sync.md](sync.md#grenzen)); Endpunkte des Teilens und der Abo-Teilung: zu viele Einladungen, Vorschauen und Beitritte oder übrige Vorgänge je Konto, zusammen gezählt ([Teilen](#teilen)); `GET /v1/sync/live`: zu viele Verbindungsaufbauten je Gerät oder schon die Höchstzahl an Verbindungen des Kontos ([Live-Kanal](#live-kanal)); `POST /v1/users/me/purchases`: zu viele Meldungen je Konto ([Abo](#abo)) |
 | `store-unavailable` | 502 | – | `POST /v1/users/me/purchases`: RevenueCat ist nicht erreichbar, antwortet unlesbar oder lehnt die Anfrage ab, oder die Reihenfolge der Antworten ist offen; der gespeicherte Stand bleibt ([Abo](#abo)) |
-| `invalid-request` | 400, 415 | – | `/v1/sync`: Geräte-ID fehlt oder ist keine UUID v4, Body kein JSON oder Rahmen falsch (400); `Content-Type` fehlt (415). `GET /v1/sync/live`: Geräte-ID fehlt oder ist keine UUID v4 (400). `PUT /v1/users/me/display-name`: Body oder `displayName` fehlt (400). Vorschau und Beitritt, auch die der Abo-Teilung: Body oder `secret` fehlt; Anbieten des Besitzes: Body oder `memberId` fehlt; Beitritt, Mitglied entfernen, Verlassen, Teilen beenden, die Vorgänge am Besitz und in der Abo-Teilung die an einem Beitritt und an einem Angebot, Entfernen und Austritt: `Murmli-Operation-Id` fehlt oder ist keine UUID v4, oder unter ihr ist schon etwas anderes gespeichert (400). `GET /v1/credits/bookings`: `cursor` ist nicht lesbar (400). `PUT /v1/admin/settings/{name}`: Body oder `value` fehlt (400). `GET /v1/admin/ai/usage`: Der Zeitraum ist nicht erlaubt ([Verbrauch der KI](#verbrauch-der-ki), 400). `POST /v1/admin/ai/prices`, `PUT` und `DELETE /v1/admin/ai/prices/{priceId}`: Im Body fehlt etwas, oder ein Wert ist nicht erlaubt ([Preise der KI](#preise-der-ki), 400) |
+| `invalid-request` | 400, 415 | – | `/v1/sync`: Geräte-ID fehlt oder ist keine UUID v4, Body kein JSON oder Rahmen falsch (400); `Content-Type` fehlt (415). `GET /v1/sync/live`: Geräte-ID fehlt oder ist keine UUID v4 (400). `PUT /v1/users/me/display-name`: Body oder `displayName` fehlt (400). Vorschau und Beitritt, auch die der Abo-Teilung: Body oder `secret` fehlt; Anbieten des Besitzes: Body oder `memberId` fehlt; Beitritt, Mitglied entfernen, Verlassen, Teilen beenden, die Vorgänge am Besitz und in der Abo-Teilung die an einem Beitritt und an einem Angebot, Entfernen und Austritt: `Murmli-Operation-Id` fehlt oder ist keine UUID v4, oder unter ihr ist schon etwas anderes gespeichert (400). `GET /v1/credits/bookings`: `cursor` ist nicht lesbar (400). `PUT /v1/admin/settings/{name}`: Body oder `value` fehlt (400). `GET /v1/admin/ai/usage`: Der Zeitraum ist nicht erlaubt ([Verbrauch der KI](#verbrauch-der-ki), 400). `POST /v1/admin/ai/prices`, `PUT` und `DELETE /v1/admin/ai/prices/{priceId}`: Im Body fehlt etwas, oder ein Wert ist nicht erlaubt ([Preise der KI](#preise-der-ki), 400). `POST /v1/admin/accounts/search`, `POST /v1/admin/accounts/credits` und `POST /v1/admin/accounts/credit-corrections`: ebenso, bei der Korrektur auch, wenn `Murmli-Operation-Id` fehlt oder keine UUID v4 ist ([Korrekturen von Credits](#korrekturen-von-credits), 400) |
 
 ## Entscheidungen
 
@@ -554,12 +646,13 @@ Fehler, auf die Clients eigens reagieren, sind Problem Details mit `type` `tag:m
 | Präfix per `MapGroup` statt Asp.Versioning | Asp.Versioning hat noch kein Release für .NET 11, sein OpenAPI-Paket hängt an Microsoft.OpenApi 2.x, ASP.NET Core 11 braucht 3.x. Der Wechsel ist [#68](https://github.com/Murmli/MurmliV2/issues/68) und behält Pfade und Dokumentnamen. |
 | Kein `WithGroupName("v1")` | Mit nur dem Dokument `v1` landen alle Endpunkte ohnehin darin, ab einer zweiten Version setzt Asp.Versioning die Gruppennamen. |
 | Schalter `OpenApi:Enabled` statt `IsDevelopment()` | Die API läuft in Azure Dev als Production, `Development` setzt nur `aspire run` über die launchSettings. |
-| Problem Details über `AddProblemDetails()` | `UseExceptionHandler()` ohne Pfad braucht den `IProblemDetailsService`. Über ihn schreiben auch `TypedResults.ValidationProblem` (400) und `TypedResults.Problem` (502 beim Löschen des Kontos, 503 bei einer Störung der Datenbank, 400, 410, 413, 415 und 429 von `/v1/sync`, 400, 409 und 410 beim Setzen des Anzeigenamens, 400, 403, 404, 409, 410 und 429 der Endpunkte des Teilens und der Abo-Teilung, 400, 410 und 429 des Live-Kanals, 400 und 410 der Endpunkte zu Credits, 410, 429 und 502 beim Melden eines Kaufs, 403 unter `/v1/admin`, 400, 404, 409 und 410 der Endpunkte zu den Einstellungen und zu den Preisen der KI dort, 400 beim Verbrauch der KI dort) samt `traceId`, ohne JSON im `Accept`-Header schreiben die beiden ihre Problem Details selbst. Ebenso die 500 der `UserTelemetryMiddleware`, ohne JSON im `Accept`-Header wie die des Handlers ohne Body. |
-| Zahlen im JSON der API streng (`ConfigureHttpJsonOptions` mit `NumberHandling = JsonNumberHandling.Strict`) | Eine Zahl in einem String gilt wie im Rahmen von `/v1/sync` als falscher Typ; Bodys, die Minimal API bindet, lesen Zahlen nur als Zahlen (derzeit binden `PUT /v1/users/me/display-name`, Vorschau, Beitritt und das Anbieten des Besitzes, Vorschau und Beitritt der Abo-Teilung, `PUT /v1/admin/settings/{name}` und die Änderungen an den [Preisen der KI](#preise-der-ki) einen Body, nur die letzten mit Zahlen). Das OpenAPI-Dokument beschreibt Zahlen als `integer` bzw. `number` statt als Zahl oder String mit `pattern`, was ein Client-Generator für Flutter sonst für jede Zahl übernähme. Gemeint ist nur `JsonNumberHandling.Strict`, nicht die Vorgabe `JsonSerializerOptions.Strict`. Verworfen: die Web-Standards (`AllowReadingFromString`). |
+| Problem Details über `AddProblemDetails()` | `UseExceptionHandler()` ohne Pfad braucht den `IProblemDetailsService`. Über ihn schreiben auch `TypedResults.ValidationProblem` (400) und `TypedResults.Problem` (502 beim Löschen des Kontos, 503 bei einer Störung der Datenbank, 400, 410, 413, 415 und 429 von `/v1/sync`, 400, 409 und 410 beim Setzen des Anzeigenamens, 400, 403, 404, 409, 410 und 429 der Endpunkte des Teilens und der Abo-Teilung, 400, 410 und 429 des Live-Kanals, 400 und 410 der Endpunkte zu Credits, 410, 429 und 502 beim Melden eines Kaufs, 403 unter `/v1/admin`, 400, 404, 409 und 410 der Endpunkte zu den Einstellungen, zu den Preisen der KI und zu den Korrekturen von Credits dort, 400 beim Verbrauch der KI dort) samt `traceId`, ohne JSON im `Accept`-Header schreiben die beiden ihre Problem Details selbst. Ebenso die 500 der `UserTelemetryMiddleware`, ohne JSON im `Accept`-Header wie die des Handlers ohne Body. |
+| Zahlen im JSON der API streng (`ConfigureHttpJsonOptions` mit `NumberHandling = JsonNumberHandling.Strict`) | Eine Zahl in einem String gilt wie im Rahmen von `/v1/sync` als falscher Typ; Bodys, die Minimal API bindet, lesen Zahlen nur als Zahlen (derzeit binden `PUT /v1/users/me/display-name`, Vorschau, Beitritt und das Anbieten des Besitzes, Vorschau und Beitritt der Abo-Teilung, `PUT /v1/admin/settings/{name}`, die Änderungen an den [Preisen der KI](#preise-der-ki) und die Endpunkte zu den [Korrekturen von Credits](#korrekturen-von-credits) einen Body, mit Zahlen nur die Preise und eine Korrektur). Das OpenAPI-Dokument beschreibt Zahlen als `integer` bzw. `number` statt als Zahl oder String mit `pattern`, was ein Client-Generator für Flutter sonst für jede Zahl übernähme. Gemeint ist nur `JsonNumberHandling.Strict`, nicht die Vorgabe `JsonSerializerOptions.Strict`. Verworfen: die Web-Standards (`AllowReadingFromString`). |
 | Suchbegriff im Query-String | Suchbegriffe sind keine Gesundheitsdaten, „Keine Gesundheitsdaten in URLs“ greift nicht. |
 | Tage in [Verbrauch](#verbrauch-der-ki) und [Preisen der KI](#preise-der-ki) als `yyyy-MM-dd`, den Zeitraum ohne Angabe bestimmt der Server | Ein Kalendertag ist kein Zeitpunkt: Als Unix-Millisekunden müsste jeder Client die deutsche Zeitzone selbst umrechnen. Heute nach der Uhr des Browsers wäre in einer anderen Zeitzone oder mit falscher Uhr ein anderer Tag, und nur mit dem `TimeProvider` des Servers lässt es sich testen. |
 | Preise und Kosten der KI als Zahl | Ein Betrag hat höchstens 12 Ziffern, eine Zahl in JavaScript hält ihn genau, und Kosten zeigt der Admin-Bereich nur an, ohne sie zu addieren. Verworfen: Text wie bei den Einstellungen (nötig ist er dort nur, um auch einen ungültigen Eintrag zu zeigen, und ungültige Beträge lässt die Tabelle nicht zu). |
 | Ein Preis der KI im Pfad nur mit seiner Id, der erwartete Stand auch beim Löschen im Body | Pfad und Query stehen im Span der Anfrage, Modell und Beträge gehören dort nicht hin ([telemetry.md](telemetry.md#ki)). Verworfen: Modell und Tag im Pfad, der erwartete Stand in der Query. |
+| Kontosuche und Kontostand eines Kontos im Admin-Bereich als `POST` mit Begriff und Konto-ID im Body | Pfad und Query stehen im Span der Anfrage ([telemetry.md](telemetry.md#abo-und-credits)), neben der `UserId` dessen, der sucht. Welches fremde Konto er ansieht und nach welchem Namen er sucht, gehört dort nicht hin. Verworfen: `GET` mit der Konto-ID im Pfad und dem Begriff in der Query wie bei der [Produktsuche](#produktsuche). |
 | Problem-Typen als `tag:`-URI | `type` ist der Bezeichner aus RFC 9457, eine Tag-URI (RFC 4151) ist für Bezeichner ohne Seite dahinter gedacht. Verworfen: nur der Status, ein eigenes Feld `code`, `https:`-URIs ohne Seite. |
 | `Retry-After` der 503 mit Zufall | Verteilt die Rückkehr wartender Geräte, damit sie nach einer Störung nicht alle im selben Moment wiederkommen. Die 429 nennt dagegen die Wartezeit ihres Limits ohne Zufall: Jedes Gerät und jedes Konto hat eigene Zähler, eine gemeinsame Rückkehr aller Geräte gibt es dort nicht. |
 | Body von `/v1/sync` ohne Parameter-Binding | Das Binding liefe vor der Prüfung von Konto und Geräte-ID, und ein strenges Lesen (`JsonSerializerOptions.Strict`, doppelte Felder) machte aus einem fehlerhaften Kommando die 400 der ganzen Anfrage, die die App endlos wiederholt. |
@@ -577,6 +670,7 @@ Fehler, auf die Clients eigens reagieren, sind Problem Details mit `type` `tag:m
 | Ablehnungen des Teilens als Problem Details statt 200 mit einem Ergebnis | Wie beim Anzeigenamen reagieren Clients auf `type`, und eine Ablehnung ändert nichts. Verworfen: 200 mit einem Feld für das Ergebnis wie bei Kommandos des Abgleichs. |
 | Keine Vorgangs-ID beim Erzeugen einer Einladung | Der Server speichert das Geheimnis nicht, eine Wiederholung mit derselben ID könnte den Link nicht noch einmal liefern. Eine Wiederholung nach ausgebliebener Antwort erzeugt deshalb eine weitere Einladung, die in der Liste steht und sich widerrufen lässt. |
 | Vorgangs-ID der Vorgänge an der Mitgliedschaft im Header `Murmli-Operation-Id`, Ergebnis gespeichert | Eine Wiederholung nach verlorener Antwort muss die erste Antwort bekommen, auch wenn die Einladung inzwischen beendet oder ein entferntes Mitglied wieder beigetreten ist; der Kern speichert das Ergebnis wie das eines Kommandos in `sync.processed_commands`. Im Header bleibt der Body fachlich, und dieselbe Prüfung gilt für jeden Vorgang an der Mitgliedschaft, auch für die ohne Body. Verworfen: die ID im Body oder in der Query, Idempotenz nur über den Zustand (eine verspätete Wiederholung wirkte nach einer zwischenzeitlichen Änderung noch einmal). |
+| Vorgangs-ID einer Korrektur im selben Header, gemerkt an der Buchung | Der Kontostand hält zu jeder Buchung ihren Vorgang ohnehin fest, in derselben Transaktion ([billing.md](billing.md#buchen)). Eine Wiederholung bekommt deshalb das Konto von jetzt statt der ersten Antwort. Verworfen: `sync.processed_commands` wie bei den Vorgängen an der Mitgliedschaft (der Kontostand kennt den Abgleich nicht, und das Aufräumen entfernt die Zeilen dort nach ihrer Frist). |
 | Bodys von Vorschau und Beitritt per Minimal API gebunden | Wie beim Anzeigenamen betrifft ein kaputter Body nur diese eine Anfrage; die 400 des Frameworks kommt dann vor Konto, Header und Rate-Limit. Die App sendet nur `InvitationSecretRequest`. |
 | `isMember` in der Vorschau | Ein Mitglied, das einen Link erneut öffnet, bekommt die Vorschau auch nach dem Ende der Einladung, bis das Aufräumen sie entfernt, und die App kann den Bereich öffnen statt einen Fehler zu zeigen. Verworfen: für Mitglieder dieselben Ablehnungen wie für alle anderen. |
 | Link vom Server gebaut, Geheimnis im Fragment | Die App muss das Format nicht kennen, und der Pfad `/invite` steht für die Links in der App ([#145](https://github.com/Murmli/MurmliV2/issues/145)) fest; ihn nach einem Release der App zu ändern, bräche alte Links, ebenso `/family` für die Abo-Teilung. Das Fragment erreicht keinen Server und kein Zugriffslog. Verworfen: das Geheimnis in Pfad oder Query. |

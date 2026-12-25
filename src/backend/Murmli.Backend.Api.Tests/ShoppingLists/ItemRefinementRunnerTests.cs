@@ -291,6 +291,23 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
     }
 
     [Fact]
+    public async Task RunAsync_CorrectionBringsCover_RefinesWaitingItem()
+    {
+        await using var api = await StartWithCreditsAsync(0);
+        var (device, _, itemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        api.AiProvider.AnswerWithText(OneArticle);
+        await ItemRefinementSteps.RunAsync(api);
+        var callsWithoutCover = api.AiProvider.Requests.Count;
+
+        await CreditSteps.CorrectAsync(api, device.AccountId, "credit", Price + 1);
+        await ItemRefinementSteps.RunAsync(api);
+
+        Assert.Equal(0, callsWithoutCover);
+        Assert.Equal("Hafermilch", (await ReadItemAsync(api, itemId)).Name);
+        Assert.Equal(1, await CreditSteps.GetBalanceAsync(api, device.AccountId));
+    }
+
+    [Fact]
     public async Task RunAsync_ReversalBringsCover_RefinesNextItemButNotTheFailedOne()
     {
         await using var api = await StartWithCreditsAsync(1);

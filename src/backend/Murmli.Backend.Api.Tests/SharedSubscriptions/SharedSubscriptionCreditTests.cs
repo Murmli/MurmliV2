@@ -270,6 +270,28 @@ public class SharedSubscriptionCreditTests(PostgresFixture postgres) : IClassFix
         Assert.Equal(bookingsOfThePayer, (await CreditQueries.ReadAsync(api, payer.AccountId)).Bookings.Count);
     }
 
+    [Fact]
+    public async Task Correction_OfAMember_StaysOnItsOwnBalanceThroughTheMembership()
+    {
+        const int credit = 5;
+        const int deduction = 2;
+        await using var api = await StartAsync();
+        var payer = await SignInPayerAsync(api);
+        var person = await SyncTestDevice.SignInAsync(api);
+        await CreditSteps.CorrectAsync(api, person.AccountId, "before", credit);
+        await AddMemberAsync(payer, person);
+
+        Assert.Equal(CreditCorrectionResult.Booked, await CreditSteps.CorrectAsync(api, person.AccountId, "during", -deduction));
+        var balancesDuring = await CreditSteps.GetBalancesAsync(api, payer.AccountId, person.AccountId);
+        await person.LeaveSubscriptionAsync().SucceedAsync();
+        var balancesAfterwards = await CreditSteps.GetBalancesAsync(api, payer.AccountId, person.AccountId);
+
+        var ofThePayer = new CreditBalanceState(payer.AccountId, Quota, IsPaidByOther: false, IsRefundLocked: false);
+        var ofTheMember = new CreditBalanceState(person.AccountId, credit - deduction, IsPaidByOther: true, IsRefundLocked: false);
+        Assert.Equal([ofThePayer, ofTheMember], balancesDuring);
+        Assert.Equal([ofThePayer, ofTheMember with { IsPaidByOther = false }], balancesAfterwards);
+    }
+
     [Theory]
     [InlineData("decline")]
     [InlineData("withdraw")]
@@ -463,6 +485,23 @@ public class SharedSubscriptionCreditTests(PostgresFixture postgres) : IClassFix
         Assert.Equal([-Quota, -StartingCredits, -3, 3, StartingCredits, Quota], await ReadAmountsAsync(members[1]));
         await members[1].LeaveSubscriptionAsync().SucceedAsync();
         Assert.Equal([-StartingCredits, StartingCredits], await ReadAmountsAsync(members[1]));
+    }
+
+    [Fact]
+    public async Task Bookings_CorrectionsOfPayerAndMember_ShowEverybodyThoseOfTheBalanceThatPays()
+    {
+        const int payerCredit = 40;
+        const int memberCredit = 50;
+        await using var api = await StartAsync();
+        var (payer, members) = await SignInSharedAsync(api, 1);
+        await CreditSteps.CorrectAsync(api, payer.AccountId, "credit", payerCredit);
+        await CreditSteps.CorrectAsync(api, payer.AccountId, "deduction", -1);
+        await CreditSteps.CorrectAsync(api, members[0].AccountId, "credit", memberCredit);
+
+        Assert.Equal([-StartingCredits, -1, StartingCredits, payerCredit, Quota], await ReadAmountsAsync(payer));
+        Assert.Equal([-StartingCredits, -1, StartingCredits, payerCredit, Quota], await ReadAmountsAsync(members[0]));
+        await members[0].LeaveSubscriptionAsync().SucceedAsync();
+        Assert.Equal([-StartingCredits, StartingCredits, memberCredit], await ReadAmountsAsync(members[0]));
     }
 
     [Theory]
