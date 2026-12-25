@@ -1,6 +1,9 @@
 import 'package:app/app/core/sync/data_types/sync_command_kind.dart';
 import 'package:app/app/features/settings/app_language.dart';
 import 'package:app/app/features/shopping_list/data/items/shopping_item_mapping.dart';
+import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
+import 'package:app/app/features/shopping_list/models/items/measurement_unit.dart';
+import 'package:app/app/features/shopping_list/models/items/new_shopping_item.dart';
 import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
 import 'package:app/app/features/shopping_list/models/writing/shopping_write_holds.dart';
 import 'package:app/app/features/shopping_list/sync/shopping_list_item_data_type.dart';
@@ -8,18 +11,85 @@ import 'package:drift/drift.dart';
 
 import '../device/simulated_device.dart';
 import '../environment/simulation_bootstrap.dart';
+import 'action_effects.dart';
 import 'item_edit_choice.dart';
 import 'random_step.dart';
 
-const _itemTexts = [
-  '2 liter milch',
-  'ein beutel mich',
-  '500g hackfleisch',
-  'bananen, brot und tomaten',
-  'Kaffee',
-  'Backpapier',
-  'Äpfel vom Markt',
-  'Geschenk für Oma',
+const List<({String text, List<NewShoppingItem> items})> _itemTexts = [
+  (
+    text: '2 liter milch',
+    items: [
+      NewShoppingItem(
+        name: 'Milch',
+        quantity: 2,
+        unit: MeasurementUnit.liter,
+        category: MarketCategory.dairy,
+      ),
+    ],
+  ),
+  (
+    text: 'ein beutel mich',
+    items: [
+      NewShoppingItem(
+        name: 'Milch',
+        quantity: 1,
+        unit: MeasurementUnit.liter,
+        category: MarketCategory.dairy,
+      ),
+    ],
+  ),
+  (
+    text: '500g hackfleisch',
+    items: [
+      NewShoppingItem(
+        name: 'Hackfleisch',
+        quantity: 500,
+        unit: MeasurementUnit.gram,
+        category: MarketCategory.meatAndFish,
+      ),
+    ],
+  ),
+  (
+    text: 'bananen, brot und tomaten',
+    items: [
+      NewShoppingItem(name: 'Bananen', category: MarketCategory.fruits),
+      NewShoppingItem(name: 'Brot', category: MarketCategory.bakery),
+      NewShoppingItem(name: 'Tomaten', category: MarketCategory.vegetables),
+    ],
+  ),
+  (
+    text: 'Kaffee',
+    items: [
+      NewShoppingItem(name: 'Kaffee', category: MarketCategory.miscellaneous),
+    ],
+  ),
+  (
+    text: 'Backpapier',
+    items: [
+      NewShoppingItem(
+        name: 'Backpapier',
+        category: MarketCategory.miscellaneous,
+      ),
+    ],
+  ),
+  (
+    text: 'Äpfel vom Markt',
+    items: [
+      NewShoppingItem(
+        name: 'Äpfel vom Markt',
+        category: MarketCategory.miscellaneous,
+      ),
+    ],
+  ),
+  (
+    text: 'Geschenk für Oma',
+    items: [
+      NewShoppingItem(
+        name: 'Geschenk für Oma',
+        category: MarketCategory.miscellaneous,
+      ),
+    ],
+  ),
 ];
 
 /// The description names lists and items by label, because their ids differ
@@ -51,6 +121,7 @@ class DeviceActions {
   Future<PlannedAction> plan(SimulatedDevice device, RandomStep step) async {
     final undo = device.undo..forgetExpired();
     final database = device.database;
+    final effects = ActionEffects(database, deviceName: device.name);
     final localListIds = {
       for (final list in await database.select(database.shoppingLists).get())
         list.id,
@@ -94,10 +165,12 @@ class DeviceActions {
     switch (kind) {
       case RandomAction.createList:
         final number = _listLabels.length + 1;
-        return planned(
-          'create list $number',
-          () async => _registerList(await device.createList('List $number')),
-        );
+        return planned('create list $number', () async {
+          final name = 'List $number';
+          final listId = await device.createList(name);
+          _registerList(listId);
+          await effects.expectListName(listId, name);
+        });
       case RandomAction.openList:
         final listId = pickTarget(step.target, listIds);
         return planned(
@@ -108,30 +181,35 @@ class DeviceActions {
         final listId = pickTarget(step.target, listIds);
         final number = _listLabels.keys.toList().indexOf(listId) + 1;
         final name = 'List $number renamed ${++_renameCount}';
-        return planned(
-          'rename ${_listLabels[listId]} to "$name"',
-          () => device.renameList(listId, name),
-        );
+        return planned('rename ${_listLabels[listId]} to "$name"', () async {
+          await device.renameList(listId, name);
+          await effects.expectListName(listId, name);
+        });
       case RandomAction.deleteList:
         final listId = pickTarget(step.target, listIds);
-        return planned(
-          'delete ${_listLabels[listId]}',
-          () => device.deleteList(listId),
-        );
+        return planned('delete ${_listLabels[listId]}', () async {
+          await device.deleteList(listId);
+          await effects.expectListDeleted(listId);
+        });
       case RandomAction.addItem:
         final listId = pickTarget(step.target, listIds);
-        final text = pickTarget(step.content, _itemTexts);
+        final (:text, items: newItems) = pickTarget(step.content, _itemTexts);
         return planned('add "$text" to ${_listLabels[listId]}', () async {
           await device.addItem(listId: listId, text: text);
           await _registerNewItems(device);
+          await effects.expectItemsAdded(
+            newItems,
+            listId: listId,
+            previousItemIds: localItems.keys.toSet(),
+          );
         });
       case RandomAction.editItem:
         final item = pickTarget(step.target, items);
         final (:edit, :description) = chooseItemEdit(item, step.content);
-        return planned(
-          'edit ${_describe([item])}: $description',
-          () => device.editItem(item, edit),
-        );
+        return planned('edit ${_describe([item])}: $description', () async {
+          await device.editItem(item, edit);
+          await effects.expectItemEdited(item.id, edit);
+        });
       case RandomAction.setChecked:
         final item = pickTarget(step.target, items);
         return planned(
@@ -139,56 +217,65 @@ class DeviceActions {
           () async {
             undo.forgetCheck(item.id);
             await device.setChecked(item.id, checked: !item.checked);
+            await effects.expectChecked(item.id, checked: !item.checked);
           },
         );
       case RandomAction.checkHeld:
         final item = pickTarget(step.target, uncheckedItems);
-        return planned(
-          'check ${_describe([item])}, held',
-          () => undo.checkHeld(item.id),
-        );
+        return planned('check ${_describe([item])}, held', () async {
+          await undo.checkHeld(item.id);
+          await effects.expectChecked(item.id, checked: true);
+        });
       case RandomAction.takeBackCheck:
         final item = pickTarget(step.target, heldItems);
-        return planned(
-          'take back the check of ${_describe([item])}',
-          () => undo.takeBackCheck(item.id),
-        );
+        return planned('take back the check of ${_describe([item])}', () async {
+          await undo.takeBackCheck(item.id);
+          await effects.expectChecked(item.id, checked: false);
+        });
       case RandomAction.deleteItem:
         final item = pickTarget(step.target, items);
-        return planned(
-          'delete ${_describe([item])}',
-          () => device.deleteItems([item.id]),
-        );
+        return planned('delete ${_describe([item])}', () async {
+          await device.deleteItems([item.id]);
+          await effects.expectItemsDeleted([item.id]);
+        });
       case RandomAction.deleteItemHeld:
         final item = pickTarget(step.target, items);
         final offer = _undoOffer(step);
         return planned(
           'delete ${_describe([item])}, undo for ${offer.inSeconds} s',
-          () => undo.deleteItem(item.id, offer: offer),
+          () async {
+            await undo.deleteItem(item.id, offer: offer);
+            await effects.expectItemsDeleted([item.id]);
+          },
         );
       case RandomAction.deleteCheckedItems:
         final targets = _itemsOfOneList(step.target, checkedItems);
+        final targetIds = [for (final item in targets) item.id];
         final offer = _undoOffer(step);
-        return planned(
-          'delete the checked ${_describe(targets)}, '
-          'undo for ${offer.inSeconds} s',
-          () => undo.deleteCheckedItems([
-            for (final item in targets) item.id,
-          ], offer: offer),
-        );
+        return planned('delete the checked ${_describe(targets)}, '
+            'undo for ${offer.inSeconds} s', () async {
+          await undo.deleteCheckedItems(targetIds, offer: offer);
+          await effects.expectItemsDeleted(targetIds);
+        });
       case RandomAction.clearList:
         final targets = _itemsOfOneList(step.target, items);
-        return planned(
-          'clear ${_listLabels[targets.first.listId]} of '
-          '${_describe(targets)}',
-          () => device.deleteItems([for (final item in targets) item.id]),
-        );
+        final targetIds = [for (final item in targets) item.id];
+        return planned('clear ${_listLabels[targets.first.listId]} of '
+            '${_describe(targets)}', () async {
+          await device.deleteItems(targetIds);
+          await effects.expectItemsDeleted(targetIds);
+        });
       case RandomAction.undoDeletion:
         return planned(
           'undo the deletion of ${_describe(deletedItems)}',
           () async {
             await undo.undoDeletions();
             await _registerNewItems(device);
+            await effects.expectDeletionUndone(
+              deletedItems,
+              previousListIds: localListIds,
+              previousItemIds: localItems.keys.toSet(),
+            );
           },
         );
       case RandomAction.changeCategoryOrder:
@@ -201,21 +288,30 @@ class DeviceActions {
         order.insert(to, category);
         return planned(
           'move category ${category.key} from $from to $to',
-          () => device.changeCategoryOrder(order),
+          () async {
+            await device.changeCategoryOrder(order);
+            await effects.expectCategoryOrder(order);
+          },
         );
       case RandomAction.resetCategoryOrder:
-        return planned('reset the category order', device.resetCategoryOrder);
+        return planned('reset the category order', () async {
+          await device.resetCategoryOrder();
+          await effects.expectCategoryOrderReset();
+        });
       case RandomAction.setLanguage:
         final language = pickTarget(step.content, AppLanguage.values);
-        return planned(
-          'set the language to ${language.key}',
-          () => device.setLanguage(language),
-        );
+        return planned('set the language to ${language.key}', () async {
+          await device.setLanguage(language);
+          await effects.expectLanguage(language);
+        });
       case RandomAction.setSendErrorReports:
         final sendErrorReports = step.content.isEven;
         return planned(
           'switch error reports ${sendErrorReports ? 'on' : 'off'}',
-          () => device.setSendErrorReports(sendErrorReports),
+          () async {
+            await device.setSendErrorReports(sendErrorReports);
+            await effects.expectSendErrorReports(sendErrorReports);
+          },
         );
       case RandomAction.synchronize:
         return planned('synchronize', device.synchronize);

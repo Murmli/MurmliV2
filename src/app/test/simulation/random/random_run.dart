@@ -50,6 +50,7 @@ Future<void> runRandomly(
     for (final device in devices) {
       await device.synchronize();
       checks.checkStep(await observeDevice(device));
+      await device.expectNoNotices();
     }
     final actions = DeviceActions(simulation);
     await actions.registerFirstList(devices.first);
@@ -69,6 +70,7 @@ Future<void> runRandomly(
       totals.add(action.kind);
       await action.run();
       checks.checkStep(await observeDevice(device));
+      await device.expectNoNotices();
       simulation.guard.throwIfViolated();
     }
 
@@ -127,12 +129,12 @@ Future<void> _expectConvergence(
   if (differences.isNotEmpty) {
     fail(['The devices differ:', ...differences].join('\n'));
   }
-  for (final device in [...devices, fresh]) {
-    expect(device.ledger.openCommands, isEmpty, reason: device.name);
-  }
   checks.checkEnd([
     for (final device in [...devices, fresh]) await observeDevice(device),
   ]);
+  for (final device in [...devices, fresh]) {
+    await device.expectNoNotices();
+  }
   simulation.guard.throwIfViolated();
 }
 
