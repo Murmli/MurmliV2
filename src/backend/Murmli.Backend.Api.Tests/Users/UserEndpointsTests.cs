@@ -226,17 +226,18 @@ public class UserEndpointsTests(PostgresFixture postgres) : IClassFixture<Postgr
         Assert.Equal(displayName, (await ReadUserAsync(api, device.AccountId)).DisplayName);
     }
 
-    [Fact]
-    public async Task PutDisplayName_FortyCharactersWithOuterSpaces_StoresTrimmedName()
+    [Theory]
+    [InlineData("a", 'a')]
+    [InlineData("\u03B1\u0313\u0300\u0345", '\u1F82')]
+    public async Task PutDisplayName_FortyCharactersWithOuterSpaces_StoresTrimmedAndNormalizedName(string character, char storedCharacter)
     {
-        var displayName = new string('a', 40);
         await using var api = await ApiHost.StartAsync(connectionString);
         var device = await SyncTestDevice.SignInAsync(api);
 
-        using var response = await device.SetDisplayNameAsync($"  {displayName} ");
+        using var response = await device.SetDisplayNameAsync($"  {string.Concat(Enumerable.Repeat(character, 40))} ");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(displayName, (await ReadUserAsync(api, device.AccountId)).DisplayName);
+        Assert.Equal(new string(storedCharacter, 40), (await ReadUserAsync(api, device.AccountId)).DisplayName);
     }
 
     [Theory]

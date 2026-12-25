@@ -21,6 +21,13 @@ internal static class DisplayNames
     public static bool TryNormalize(string input, out string displayName, [NotNullWhen(false)] out string? reason)
     {
         displayName = "";
+        // Normalizing a long run of combining marks takes quadratic time. Composition shortens a text at most to a quarter
+        if (input.Trim().Length > 4 * MaximumLength)
+        {
+            reason = TooLong;
+            return false;
+        }
+
         // string.Normalize throws on unpaired surrogates and on the noncharacter U+FFFE
         if (CannotBeNormalized(input))
         {
