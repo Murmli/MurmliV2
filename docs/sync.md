@@ -1158,7 +1158,7 @@ Die Konfliktregeln liegen zusätzlich als gemeinsame Fallsammlung vor: Ausgangss
 
 Im Backend liest `SyncEndpointsCaseCollectionTests` jede Datei in den Unterordnern der Bereiche aus `CaseAreas` als eigenen Fall (in `src/backend`: `dotnet test --project Murmli.Backend.Api.Tests --filter-class "*SyncEndpointsCaseCollectionTests"`); das Testprojekt übernimmt `src/sync-cases/` in seine Ausgabe. Der Leser prüft zusätzlich, dass die Datei dem Format genau folgt (unbekannte oder doppelte Felder und fehlende Pflichtfelder lassen den Fall scheitern), dass `id` ihrem Pfad ohne `.json` entspricht und dass jedes Kommando aus `given` `applied` ist.
 
-Entschieden, noch nicht gebaut: der Leser in der Simulation der App. Entfällt, sobald die Simulation aus [#136](https://github.com/Murmli/MurmliV2/issues/136) gebaut ist.
+Die Simulation der App prüft an den Fällen aus `shopping/` und `account/settings/` ihren Sollstand ([Prüfungen](#prüfungen)), in `expected_state_test.dart` unter `src/app/test/simulation/checks`. Die übrigen Fälle liest sie nicht: Die App kennt weder die künstlichen Datentypen noch `aiPending`, Profil und Status.
 
 ## Testumgebung
 
@@ -1278,7 +1278,7 @@ Die Simulation lässt Geräte ohne Oberfläche, gebaut aus den Providern und dem
 
 Im festen Ablauf melden sich zwei Geräte desselben, je Lauf neuen Nutzers an und gleichen ab. Gerät a legt eine Liste mit einem Artikel an, und nach dem Abgleich haben beide denselben lokalen Stand. Dann meldet sich a ab, und b startet neu: a hat keine Sitzung und keine Listen mehr, b bleibt angemeldet und behält seinen Stand.
 
-Entschieden, noch nicht gebaut: Störungen, weitere Aktionen und die übrigen Prüfungen der Simulation. Entfällt, sobald [#136](https://github.com/Murmli/MurmliV2/issues/136) abgeschlossen ist.
+Entschieden, noch nicht gebaut: Störungen der Übertragung, verstellte Uhren, Gleichzeitigkeit, Eingriffe am Server und mehrere Nutzer mit geteilten Listen. Entfällt, sobald [#136](https://github.com/Murmli/MurmliV2/issues/136) abgeschlossen ist.
 
 Start in `src/app` mit `fvm dart run tool/sync_simulation.dart` (in VS Code die Task `App: sync simulation`). Der Befehl läuft unter Windows, macOS und Linux. Er braucht Docker, startet es aber nie selbst. Ohne Argumente laufen der feste Ablauf und die Startwerte 1 bis 5 mit je 100 Schritten. `--seeds 17` oder `--seeds 1-200` wählt andere Startwerte und lässt den festen Ablauf weg, `--steps` die Zahl der Schritte (1 bis 400).
 
@@ -1288,13 +1288,36 @@ Die Protokolle von Umgebung und Testlauf liegen unter `src/app/build/sync_simula
 
 #### Zufällige Läufe
 
-Drei Geräte eines neuen Nutzers führen nacheinander zufällige Schritte aus: Liste anlegen, Artikel hinzufügen, abhaken oder wieder öffnen, abgleichen, offline gehen, offline eine Runde versuchen und wieder online gehen. Vor jedem Schritt rückt die gemeinsame Uhr um 0 bis 8 s vor. Jeder Startwert beginnt wieder bei der Zeit, die der Server vor dem ersten hatte, denn ein Lauf muss unter der Aufbewahrung von einer Stunde bleiben. Daher auch die Grenze von 400 Schritten.
+Drei Geräte eines neuen Nutzers führen nacheinander zufällige Schritte aus, jeden über denselben Einstieg wie die Oberfläche:
+
+- Listen anlegen, öffnen, umbenennen und löschen
+- Artikel hinzufügen, ändern, abhaken, wieder öffnen und löschen, Abgehakte entfernen, Liste leeren, Löschen und Abhaken zurücknehmen
+- Kategorien ordnen und zurücksetzen, Sprache und Fehlerberichte einstellen
+- abgleichen, vollständigen Stand anfordern, offline und wieder online gehen, offline eine Runde versuchen
+- in den Hintergrund gehen, neu starten, ab- und anmelden
+
+Vor jedem Schritt rückt die gemeinsame Uhr um 0 bis 8 s vor. Jeder Startwert beginnt wieder bei der Zeit, die der Server vor dem ersten hatte, denn ein Lauf muss unter der Aufbewahrung von einer Stunde bleiben. Daher auch die Grenze von 400 Schritten.
 
 Derselbe Startwert ergibt dieselben Schritte, und die ersten 100 von 400 Schritten sind dieselben wie bei 100. Dafür zieht jeder Schritt gleich viele Zufallszahlen, auch wenn er sie nicht braucht, und Ziele wählt der Lauf nach der Reihenfolge, in der er sie angelegt hat, denn die IDs sind jedes Mal andere.
 
-Am Ende gehen alle Geräte online und gleichen ab. Bestanden ist der Lauf, wenn jedes denselben Stand hat wie ein frisch angemeldetes Gerät, kein Kommando mehr wartet, keins ohne erlaubten Grund aus der Warteschlange verschwunden ist und es weder Hinweise noch gemeldete Probleme gibt.
+Am Ende gehen alle Geräte online, melden sich bei Bedarf an, lassen ihre Haltezeiten ablaufen und gleichen ab. Wie oft jede Aktion vorkam und welche nie, steht im Protokoll.
 
-Schlägt ein Startwert fehl, nennt die Ausgabe den Schritt, die Ursache, die letzten 20 Schritte und den Befehl, der den Lauf wiederholt. Alle Schritte stehen im Protokoll. 25 Startwerte mit je 400 Schritten dauerten am 2026-12-25 auf einem Mac in einer laufenden Umgebung 170 s.
+Schlägt ein Startwert fehl, nennt die Ausgabe den Schritt, die Ursache, die letzten 20 Schritte und den Befehl, der den Lauf wiederholt. Alle Schritte stehen im Protokoll. Der volle Umfang mit `--seeds 1-200 --steps 400` dauerte am 2026-12-25 auf einem Mac 14 Minuten und war grün.
+
+#### Prüfungen
+
+Der Sollstand (`expected_state.dart` in `src/app/test/simulation/checks`) entsteht aus den aufgezeichneten Anfragen und Antworten in der Reihenfolge der Verarbeitung nach den [Konfliktregeln](#konfliktregeln). Er ist eigener Testcode und nutzt die Regeln der App nicht, sonst fände er ihre Fehler nicht. Ein neuer Datentyp braucht seine Feldgruppen in `expected_rows.dart`.
+
+Nach jedem Schritt gilt für das Gerät, das ihn ausgeführt hat, und am Ende für alle:
+
+- Es zeigt den Sollstand nach seiner letzten Antwort und darüber seine eigenen wartenden Kommandos.
+- Kein Kommando verschwindet aus der Warteschlange ohne Ergebnis, Zurücknehmen, entfernten Bereich oder Abmelden.
+- Jedes gesendete Kommando hat genau ein Ergebnis, und ein endgültiges ändert sich nie.
+- Zu jedem abgelehnten Kommando gibt es genau einen Hinweis, außer dieselbe Antwort entfernt seinen Bereich. Einen entfernten Bereich meldet nur dann ein Hinweis, wenn ihn nicht das eigene Konto entfernt hat. Weitere Hinweise und gemeldete Probleme gibt es nicht.
+
+Am Ende gleichen zusätzlich alle Geräte einem frisch angemeldeten und dem Sollstand, und keine Warteschlange enthält noch etwas.
+
+Grenzen: Ob der Server ein Kommando zu Recht ignoriert oder ablehnt, prüft der Sollstand nicht, er rechnet mit dessen Ergebnissen; das decken die Tests des Backends ab. Mit nur einem Nutzer entsteht in den Läufen kein erwarteter Hinweis, diese Regel prüfen bisher nur Tests ohne Umgebung.
 
 #### Abbruch und Reste
 
@@ -1345,11 +1368,22 @@ macOS verbirgt die Umgebung mancher Programme, zum Beispiel von `dotnet`. Ein so
 
 ### Gegenprobe
 
-Eine Simulation, die nie scheitert, beweist nichts. Vor dem ersten Vertrauen in die Simulation und nach größeren Umbauten am Kern werden deshalb nacheinander drei Fehler am Server eingebaut; die Simulation muss jeden beim ersten Startwert finden, das Ergebnis gehört in [#136](https://github.com/Murmli/MurmliV2/issues/136). Die Fehler werden nur lokal eingebaut und nie committet:
+Eine Simulation, die nie scheitert, beweist nichts. Vor dem ersten Vertrauen in die Simulation und nach größeren Umbauten am Kern werden deshalb nacheinander drei Fehler am Server und zwei in der App eingebaut; die Simulation muss jeden mit `--seeds 1-5 --steps 400` finden, das Ergebnis gehört in [#136](https://github.com/Murmli/MurmliV2/issues/136). Die Fehler werden nur lokal eingebaut und nie committet:
 
 1. Geänderte Datensätze fehlen im Abruf: in `SyncDataType<TRecord>.WriteRecordsAsync` (`Murmli.Backend.Sync/DataTypes/SyncDataType.cs`) `record.Version > afterVersion` durch `record.Version > afterVersion + 1` ersetzen.
 2. Eine ältere Änderung überschreibt eine neuere: in `SyncDataType<TRecord>.ApplyChanges` die Bedingung `isNew || commandTime >= change.Group.GetChangedAt(typedRecord)` durch `true` ersetzen.
-3. Ein wiederholt gesendetes Kommando wird ein zweites Mal ausgeführt: in `SyncCommandUnit.RunAttemptAsync` (`Murmli.Backend.Sync/Processing/SyncCommandUnit.cs`) das Ergebnis von `ClaimAsync` übergehen, statt bei einer vorhandenen Kommando-ID mit `ReadAlreadyProcessedAsync` zu antworten.
+3. Ein wiederholt gesendetes Kommando wird ein zweites Mal ausgeführt: in `SyncCommandUnit.RunAttemptAsync` (`Murmli.Backend.Sync/Processing/SyncCommandUnit.cs`) das Ergebnis von `ClaimAsync` übergehen, statt bei einer vorhandenen Kommando-ID mit `ReadAlreadyProcessedAsync` zu antworten. Findbar erst, wenn die Simulation Anfragen wiederholt, also mit den Störungen der Übertragung.
+4. Wartende Kommandos werden nach einer Runde nicht erneut angewendet: in `SyncResponseApplier.apply` (`src/app/lib/app/core/sync/response/sync_response_applier.dart`) den Aufruf `local.reapplyQueuedCommands()` entfernen.
+5. Nach einer Runde werden alle wartenden Kommandos gelöscht: ebendort vor diesem Aufruf `await _database.delete(_database.syncCommands).go();` einfügen.
+
+Nach einer vollständigen Runde warten nur Kommandos mit Haltezeit. Die Fehler 4 und 5 fallen deshalb seltener auf als die am Server.
+
+| Fehler | Gefunden am 2026-12-25 | Prüfung |
+| --- | --- | --- |
+| 1 | Startwerte 1 bis 5, beim ersten Abgleich | unbekannter Bereich in einer Antwort |
+| 2 | Startwert 1 in Schritt 336, dazu 2, 4 und 5 | gezeigter Stand |
+| 4 | Startwert 2 in Schritt 223 | gezeigter Stand |
+| 5 | Startwert 2 in Schritt 42 | Warteschlange |
 
 ### Lasttests
 
