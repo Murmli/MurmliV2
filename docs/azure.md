@@ -25,7 +25,7 @@ Der AppHost hängt eigene Domains per `WithCustomDomain` (`CustomDomain/Extensio
 
 Ein Managed Certificate lässt sich erst anlegen, wenn der Hostname an der App hängt. Eine neue Domain braucht deshalb zwei Deploys:
 
-1. Ein Mensch legt die DNS-Einträge an: CNAME auf die Standard-Domain der App und TXT `asuid.<Hostname ohne Zone>` mit der Verification-ID. Beide Werte stehen fest, bevor es die App gibt: Ihre Standard-Domain ist `<app>.<Standard-Domain der Umgebung>` (`az containerapp env list -g <Ressourcengruppe> --query "[0].properties.defaultDomain" -o tsv`). Die Verification-ID ist für alle Apps der Umgebung gleich (derzeit `api`, `auth` und `website`) und lässt sich an einer bestehenden ablesen (`az containerapp show -n <bestehende App> -g <Ressourcengruppe> --query properties.customDomainVerificationId -o tsv`).
+1. Ein Mensch legt die DNS-Einträge an: CNAME auf die Standard-Domain der App und TXT `asuid.<Hostname ohne Zone>` mit der Verification-ID. Beide Werte stehen fest, bevor es die App gibt: Ihre Standard-Domain ist `<app>.<Standard-Domain der Umgebung>` (`az containerapp env list -g <Ressourcengruppe> --query "[0].properties.defaultDomain" -o tsv`). Die Verification-ID ist für alle Apps der Umgebung gleich (derzeit `api`, `auth`, `website` und `admin`) und lässt sich an einer bestehenden ablesen (`az containerapp show -n <bestehende App> -g <Ressourcengruppe> --query properties.customDomainVerificationId -o tsv`).
 2. Deploy mit leerem Zertifikatsnamen, der Hostname hängt ohne Zertifikat an der App.
 3. Ein Mensch legt im Portal an der App unter „Custom domains“ per „Add binding“ das Managed Certificate an.
 4. Deploy mit dessen Namen als Zertifikatsname.

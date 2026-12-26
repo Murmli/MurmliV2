@@ -16,8 +16,6 @@ Eigene Web-App für die Verwaltung von Murmli, in Dev die Container App `admin`.
 | lokal (`aspire run`) | `http://localhost:5022`, fest |
 | Dev | `https://admin.dev.murmli.de` |
 
-Bis ihr Zertifikat gebunden ist, ist die Adresse in Dev nicht per HTTPS erreichbar ([azure.md](azure.md#custom-domain)); dieser Satz entfällt, sobald `admin-certificate-name` in `appsettings.azure-dev.json` gesetzt ist.
-
 ## Sicherheit
 
 - nginx setzt an jeder Antwort, auch an 404, die CSP `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src <API_ORIGIN> <AUTH_ORIGIN>; base-uri 'self'; form-action 'none'; frame-ancestors 'none'`. Sie erlaubt nur eigene Skripte und Styles, nur Verbindungen zu API und Anmeldedienst der Umgebung und kein Einbetten in andere Seiten. `base-uri` ist `'self'` statt `'none'`, weil Angular `<base href="/">` braucht.
