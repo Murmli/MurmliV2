@@ -5,7 +5,18 @@ RUN npm ci
 COPY angular.json tsconfig.json tsconfig.app.json .postcssrc.json ./
 COPY public ./public
 COPY src ./src
-RUN npm run build
+ARG API_ORIGIN
+ARG AUTH_ORIGIN
+ARG APPLE_SERVICES_ID
+ARG GOOGLE_WEB_CLIENT_ID
+ARG TEST_USER_SIGN_IN=false
+RUN : "${API_ORIGIN:?}" "${AUTH_ORIGIN:?}" "${APPLE_SERVICES_ID:?}" "${GOOGLE_WEB_CLIENT_ID:?}" \
+    && npm run build -- \
+        --define "API_ORIGIN='$API_ORIGIN'" \
+        --define "AUTH_ORIGIN='$AUTH_ORIGIN'" \
+        --define "APPLE_SERVICES_ID='$APPLE_SERVICES_ID'" \
+        --define "GOOGLE_WEB_CLIENT_ID='$GOOGLE_WEB_CLIENT_ID'" \
+        --define "TEST_USER_SIGN_IN=$TEST_USER_SIGN_IN"
 
 FROM nginx/nginx-unprivileged:1.30-alpine
 ARG API_ORIGIN

@@ -1,0 +1,10 @@
+{
+	"/v1": {
+		"target": "http://localhost:5020",
+		"headers": { "origin": "http://localhost:5022" }
+	},
+	"/api/auth": {
+		"target": "http://localhost:5021",
+		"headers": { "origin": "http://localhost:5022" }
+	}
+}

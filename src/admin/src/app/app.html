@@ -1,14 +1,50 @@
-<header class="border-b border-primary">
-	<div class="mx-auto max-w-5xl px-6 py-3">
-		<a
-			routerLink="/"
-			class="inline-flex items-center gap-3 rounded-sm text-lg font-semibold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary-text"
-		>
-			<img ngSrc="murmli-logo.svg" width="40" height="40" alt="" priority class="rounded-lg">
-			Murmli Admin
-		</a>
-	</div>
-</header>
-<main class="mx-auto max-w-5xl px-6 py-12">
-	<router-outlet />
-</main>
+@let state = session.state();
+@if (state.status === "signed-in") {
+	<header class="border-b border-primary">
+		<div class="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-3 px-6 py-3">
+			<a
+				routerLink="/"
+				class="mr-auto inline-flex items-center gap-3 rounded-sm text-lg font-semibold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary-text"
+			>
+				<img ngSrc="murmli-logo.svg" width="40" height="40" alt="" priority class="rounded-lg">
+				Murmli Admin
+			</a>
+			<p class="text-sm text-ink-secondary">
+				Konto-ID <span class="font-mono break-all text-ink">{{ state.accountId }}</span>
+			</p>
+			<button
+				type="button"
+				class="button"
+				[attr.aria-disabled]="signOutStatus() === 'running'"
+				(click)="signOut()"
+			>Abmelden</button>
+			@if (signOutStatus() === "failed") {
+				<p role="alert" class="w-full text-primary-text">
+					Das Abmelden ist fehlgeschlagen, du bist noch angemeldet. Bitte versuche es erneut.
+				</p>
+			}
+		</div>
+	</header>
+	<main #main tabindex="-1" class="mx-auto max-w-5xl px-6 py-12 outline-none">
+		<router-outlet />
+	</main>
+} @else {
+	<main #main tabindex="-1" class="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-6 px-2 py-12 text-center outline-none">
+		<img ngSrc="murmli-logo.svg" width="80" height="80" alt="" priority class="rounded-2xl">
+		<h1 class="text-3xl font-semibold">Murmli Admin</h1>
+		@switch (state.status) {
+			@case ("restoring") {
+				<p role="status" class="text-ink-secondary">
+					Deine Anmeldung wird geprüft. Das kann einige Sekunden dauern.
+				</p>
+			}
+			@case ("unavailable") {
+				<p role="alert" class="text-primary-text">Murmli ist gerade nicht erreichbar.</p>
+				<button type="button" class="button" (click)="session.restore()">Erneut versuchen</button>
+			}
+			@case ("signed-out") {
+				<app-sign-in />
+			}
+		}
+	</main>
+}

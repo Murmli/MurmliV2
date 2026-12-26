@@ -6,7 +6,7 @@ Signieren der iOS-App und Auslieferung über TestFlight. Flavors und Bundle-IDs 
 
 - Team Murmli im Apple Developer Program.
 - App ID `de.murmli.app.dev` mit der Capability „Sign In with Apple“ als eigene primäre App ID.
-- Services ID `de.murmli.admin.dev` für die [Anmeldung im Browser](authentication.md#anmeldung-im-browser) (nur ein Mensch): mit „Sign In with Apple“, verknüpft mit der App ID `de.murmli.app.dev`, Domain `admin.dev.murmli.de`, Return URL `https://admin.dev.murmli.de/`. Apple verlangt die Return URL auch bei der Anmeldung im Popup, sie muss genau der gleichen, die der Admin-Bereich sendet. Weder Schlüssel noch Client Secret: `auth` prüft nur das ID-Token.
+- Services ID `de.murmli.admin.dev` für die [Anmeldung im Browser](authentication.md#anmeldung-im-browser) (nur ein Mensch): mit „Sign In with Apple“, verknüpft mit der App ID `de.murmli.app.dev`, Domain `admin.dev.murmli.de`, Return URL `https://admin.dev.murmli.de/`. Apple verlangt die Return URL auch bei der Anmeldung im Popup, sie muss genau der gleichen, die der Admin-Bereich sendet. Eine falsche Services ID oder Return URL wirkt dort wie ein Abbruch, den Fehler zeigt nur das Popup von Apple ([authentication.md](authentication.md#anmeldeseite)). Weder Schlüssel noch Client Secret: `auth` prüft nur das ID-Token.
 - Ein Zertifikat „Apple Distribution“, gültig etwa ein Jahr ([erneuern](#zertifikat-erneuern)).
 - Team-Schlüssel der App Store Connect API mit der Rolle Admin.
 - App-Store-Profil „Murmli Dev App Store“ für `de.murmli.app.dev` (legt `sigh` an, wenn es fehlt).

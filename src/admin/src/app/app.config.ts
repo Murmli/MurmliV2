@@ -1,10 +1,18 @@
+import { provideHttpClient, withInterceptors } from "@angular/common/http";
 import {
 	type ApplicationConfig,
 	provideBrowserGlobalErrorListeners,
 } from "@angular/core";
-import { provideRouter } from "@angular/router";
+import { provideRouter, TitleStrategy } from "@angular/router";
 import { routes } from "./app.routes";
+import { accessTokenInterceptor } from "./session/access-token-interceptor";
+import { SessionTitle } from "./session/session-title";
 
 export const appConfig: ApplicationConfig = {
-	providers: [provideBrowserGlobalErrorListeners(), provideRouter(routes)],
+	providers: [
+		provideBrowserGlobalErrorListeners(),
+		provideHttpClient(withInterceptors([accessTokenInterceptor])),
+		provideRouter(routes),
+		{ provide: TitleStrategy, useExisting: SessionTitle },
+	],
 };

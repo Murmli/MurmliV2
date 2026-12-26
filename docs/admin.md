@@ -1,13 +1,30 @@
 # Admin-Bereich
 
-Eigene Web-App für die Verwaltung von Murmli, in Dev die Container App `admin`. Freigeschaltete Konten sollen hier Einstellungen ändern und Auswertungen ansehen, beides geht bisher nur per SQL in der Datenbank der Umgebung. Derzeit gibt es nur das Gerüst mit einer Startseite, ohne Anmeldung und ohne Inhalte, und die App ruft noch keinen Dienst auf. Entschieden, aber noch nicht gebaut: die Anmeldung mit Apple und Google ([#323](https://github.com/Murmli/MurmliV2/issues/323)), der Zugang nur für freigeschaltete Konten ([#324](https://github.com/Murmli/MurmliV2/issues/324)), die Einstellungen ([#325](https://github.com/Murmli/MurmliV2/issues/325)) und die Auswertung der KI ([#326](https://github.com/Murmli/MurmliV2/issues/326)). Jeder Punkt entfällt hier mit seiner Umsetzung.
+Eigene Web-App für die Verwaltung von Murmli, in Dev die Container App `admin`. Freigeschaltete Konten sollen hier Einstellungen ändern und Auswertungen ansehen, beides geht bisher nur per SQL in der Datenbank der Umgebung. Derzeit gibt es die [Anmeldung mit Apple oder Google](#anmeldung-und-session), die eigene Konto-ID, das Abmelden und eine Startseite ohne Inhalte. Anmelden kann sich jedes Konto, eine erste Anmeldung legt wie in der App eines an. Entschieden, aber noch nicht gebaut: der Zugang nur für freigeschaltete Konten ([#324](https://github.com/Murmli/MurmliV2/issues/324)), die Einstellungen ([#325](https://github.com/Murmli/MurmliV2/issues/325)) und die Auswertung der KI ([#326](https://github.com/Murmli/MurmliV2/issues/326)). Jeder Punkt entfällt hier mit seiner Umsetzung.
 
 ## Aufbau
 
 - Angular 22 mit Tailwind 4 in `src/admin`, statisch gebaut und ausgeliefert von nginx aus `src/admin/Dockerfile`. `nginx.conf` ersetzt dort `conf.d/default.conf`, die `nginx.conf` des Images bleibt. Alles Dynamische läuft im Browser.
-- Die Routen stehen in `src/app/app.routes.ts`: die Startseite (`start/`) und für jeden unbekannten Pfad „Seite nicht gefunden“ (`not-found/`).
+- Die Routen stehen in `src/app/app.routes.ts`: die Startseite (`start/`) und für jeden unbekannten Pfad „Seite nicht gefunden“ (`not-found/`). Beide erscheinen erst nach der Anmeldung.
 - Die Oberfläche gibt es nur auf Deutsch, die Texte stehen direkt in den Templates.
 - Die Farben stehen als Theme von Tailwind in `src/styles.css`, hell und dunkel nach der Einstellung des Systems.
+
+### Anmeldung und Session
+
+Wie sich die Seite bei Apple, Google und `auth` anmeldet, steht in [authentication.md](authentication.md#anmeldeseite). Ob jemand angemeldet ist, weiß nur der Service `Session` (`src/app/session/session.ts`). Es gibt dafür weder Route noch Guard, `App` zeigt je Zustand etwas anderes, und die Adresse bleibt dabei stehen ([Entscheidungen](#entscheidungen)):
+
+| Zustand | Anzeige |
+| --- | --- |
+| `restoring` | Hinweis, dass die Anmeldung geprüft wird |
+| `unavailable` | „Murmli ist gerade nicht erreichbar.“ mit „Erneut versuchen“ |
+| `signed-out` | Anmeldeseite (`sign-in/`), auch während einer laufenden Anmeldung, sie zeigt Fortschritt und Fehler |
+| `signed-in` | Kopfzeile mit Konto-ID und Abmelden, darunter die Seite zur Adresse |
+
+- Wiederherstellen: Beim Laden und nach jeder Anmeldung holt `restore()` ein JWT bei `auth` und die Konto-ID per `GET /v1/users/me`, das ein fehlendes Konto anlegt. Nur ein 401 von `GET /api/auth/token` heißt abgemeldet, alles andere ist ein Ausfall und führt zu `unavailable`. Einen Timeout gibt es wie in der App nicht ([app.md](app.md#entscheidungen)): Nimmt ein Dienst Verbindungen an, ohne zu antworten (lokal etwa nach `aspire resource auth stop`), bleibt die Seite beim Fortschritt stehen.
+- Erneuern: `accessTokenInterceptor` hängt das JWT an jeden Aufruf unter `/v1/` der API. Läuft es in weniger als 60 Sekunden ab, gezählt ab Empfang statt nach der Uhr des Geräts, holt `Session` vorher ein neues, für gleichzeitige Aufrufe nur eines.
+- Wiederholen: Lehnt die API einen Aufruf mit 401 ab, läuft er mit einem neuen JWT genau einmal erneut. Erst wenn auch `auth` mit 401 antwortet, ist die Session zu Ende, und die Anmeldeseite erscheint. Bei einem Ausfall scheitert nur der Aufruf, man bleibt angemeldet.
+- Alle Tabs teilen sich das Cookie. Hat sich in einem anderen ein anderes Konto angemeldet, bemerkt `Session` das beim nächsten Erneuern und beginnt mit `restore()` von vorn, damit eine Seite nie Daten zweier Konten mischt.
+- Abmelden wartet ein laufendes Erneuern ab, denn dessen Antwort kann das Cookie wieder setzen, und zählt erst mit der Bestätigung von `auth`: Löschen kann das Cookie nur der Server. Scheitert es, bleibt man angemeldet, und die Seite sagt das.
 
 ## Adressen
 
@@ -18,17 +35,55 @@ Eigene Web-App für die Verwaltung von Murmli, in Dev die Container App `admin`.
 
 ## Sicherheit
 
-- nginx setzt an jeder Antwort, auch an 404, die CSP `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src <API_ORIGIN> <AUTH_ORIGIN>; base-uri 'self'; form-action 'none'; frame-ancestors 'none'`. Sie erlaubt nur eigene Skripte und Styles, nur Verbindungen zu API und Anmeldedienst der Umgebung und kein Einbetten in andere Seiten. `base-uri` ist `'self'` statt `'none'`, weil Angular `<base href="/">` braucht.
+- nginx setzt an jeder Antwort, auch an 404, die CSP `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src <API_ORIGIN> <AUTH_ORIGIN>; base-uri 'self'; form-action 'none'; frame-ancestors 'none'`, ergänzt nur um die [Quellen von Apple und Google](#quellen-von-apple-und-google). Sie erlaubt sonst nur eigene Skripte und Styles, nur Verbindungen zu API und Anmeldedienst der Umgebung und kein Einbetten in andere Seiten. `base-uri` ist `'self'` statt `'none'`, weil Angular `<base href="/">` braucht.
 - Ein Verstoß gegen die CSP bricht keinen Build, der Browser blockiert ihn erst beim Anzeigen. Vorher fallen nur zwei Fälle auf: Styles an Komponenten am Budget von 0 B beim Build und ein `style`-Attribut an der Regel `noInlineStyles` von Biome.
-- Dazu kommen `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff` und `X-Robots-Tag: noindex`. Mit `add_header_inherit merge` (ab nginx 1.29.3) behalten Locations mit eigenen Headern diese.
-- Nichts von fremden Servern: keine Schriften, Bilder, Skripte oder Analytics, kein Tracking.
+- `Referrer-Policy: strict-origin-when-cross-origin`, denn Google prüft beim Button, auf welcher Adresse er steht. Mit `no-referrer` wie bei der Website antwortet es auf den Button mit 400.
+- `Cross-Origin-Opener-Policy: same-origin-allow-popups` trennt die Seite von fremden Fenstern, die sie öffnen, aber nicht von ihren eigenen Popups. Mit `same-origin` käme das Ergebnis der Anmeldung nie an: Apple meldete sofort einen Abbruch, Google gar nichts.
+- Dazu kommen `X-Content-Type-Options: nosniff` und `X-Robots-Tag: noindex`. Mit `add_header_inherit merge` (ab nginx 1.29.3) behalten Locations mit eigenen Headern alle diese Header.
+- Das JWT liegt nur im Speicher der Seite, nie in `localStorage`, `sessionStorage`, einem Cookie oder einem Log. Neuladen und Schließen des Browsers übersteht nur die Session im `HttpOnly`-Cookie von `auth`, das kein Skript lesen kann ([authentication.md](authentication.md#anmeldung-im-browser)).
 - Keine Access-Logs (`access_log off`), deshalb keine IP-Adressen in den Logs.
+
+### Quellen von Apple und Google
+
+Von fremden Servern kommt nur, was Apple und Google für die Anmeldung brauchen, sonst nichts: keine Schriften, Bilder, Skripte oder Analytics, kein Tracking.
+
+| Direktive | Quelle | Wofür |
+| --- | --- | --- |
+| `script-src` | `https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/de_DE/appleid.auth.js` | Skript von Apple, mehr lädt Apple nicht in die Seite |
+| `script-src` | `https://accounts.google.com/gsi/client` | Skript von Google (Google Identity Services) |
+| `style-src` | `https://accounts.google.com/gsi/style` | Stylesheet, das Googles Skript einbindet |
+| `frame-src` | `https://accounts.google.com/gsi/` | Googles Button, ein iframe |
+| `connect-src` | `https://accounts.google.com/gsi/` | Aufrufe von Googles Skript. Google verlangt diese übergeordnete Adresse statt einzelner darunter. |
+
+- Die Popups beider Anbieter sind eigene Fenster, für sie gilt die CSP nicht.
+- Die CSP steht an jeder Antwort, die Beschränkung auf die Anmeldeseite leistet der Code: `IdentityProviders` lädt die Skripte erst, wenn die Anmeldeseite erscheint. Wer beim Laden noch angemeldet ist, ruft weder Apple noch Google auf.
+- Googles Skript setzt unter der Adresse des Admin-Bereichs das Cookie `g_state` und meldet Ereignisse an `https://accounts.google.com/gsi/log`.
+
+### Meldungen in der Konsole
+
+Auf der Anmeldeseite erwartet und hingenommen (Chromium, Stand 2026-12-25), jede andere Meldung zur CSP ist ein Fehler:
+
+- Einmal 401 für `GET /api/auth/token`: So erfährt die Seite, dass niemand angemeldet ist.
+- Viermal „Applying inline style violates …“ (ein `<style>`, drei `style`-Attribute), einmal „Loading the image 'data:image/png;base64,…' violates …“ und die Warnung „[GSI_LOGGER]: Failed to load Google logo gradient“. Sie stammen vom Platzhalter, den Google in die Seite zeichnet, bevor sein iframe ihn ersetzt. Der fertige Button ist nicht betroffen, bis dahin versteckt `sign-in.html` den Platzhalter.
+- 403 mit „[GSI_LOGGER]: The given client ID is not found.“ nur mit einer erfundenen Client-ID (`npm start`), mit „[GSI_LOGGER]: The given origin is not allowed for the given client ID.“ nur, solange die Adresse bei Google fehlt ([authentication.md](authentication.md#anmeldeseite)). In Dev ist beides ein Fehler der Einrichtung.
 
 ## Auslieferung und Werte
 
-`AddAdmin` in `Admin/Extensions.cs` des AppHost baut das Image aus `src/admin/Dockerfile` mit den Build-Argumenten `API_ORIGIN` und `AUTH_ORIGIN` aus `GetPublicUrl()` von `api` und `auth`: lokal `http://localhost:5020` und `http://localhost:5021`, in Dev `https://api.dev.murmli.de` und `https://id.dev.murmli.de`. Sie stehen nur in `connect-src`, `envsubst` setzt sie beim Bau des Images in die `nginx.conf` ein. Fehlt eines, bricht der Bau ab. In Azure läuft der Admin-Bereich als Container App mit 0 bis 1 Replikaten, 0,25 CPU und 0,5 Gi Speicher, den Health-Check auf `/` gibt es nur lokal. `aspire run` und `dotnet test` bauen das Image lokal.
+`AddAdmin` in `Admin/Extensions.cs` des AppHost baut das Image aus `src/admin/Dockerfile` mit fünf Build-Argumenten:
 
-- Umgekehrt gibt `AddAdmin` die Adresse des Admin-Bereichs an `auth` und `api`: Beide lassen Browser nur von dort zu ([authentication.md](authentication.md#anmeldung-im-browser)), lokal also nur von `http://localhost:5022`, nicht von `npm start`.
+| Build-Argument | Herkunft |
+| --- | --- |
+| `API_ORIGIN` | `GetPublicUrl()` von `api`: lokal `http://localhost:5020`, in Dev `https://api.dev.murmli.de` |
+| `AUTH_ORIGIN` | `GetPublicUrl()` von `auth`: lokal `http://localhost:5021`, in Dev `https://id.dev.murmli.de` |
+| `APPLE_SERVICES_ID` | `Apple:ServicesId` aus den appsettings des AppHost, derselbe Wert wie für `auth` |
+| `GOOGLE_WEB_CLIENT_ID` | `Google:WebClientId` aus den appsettings des AppHost, derselbe Wert wie für `auth` |
+| `TEST_USER_SIGN_IN` | `true` nur im Run-Mode, sonst übergibt `AddAdmin` es nicht, und es gilt `false` aus dem `Dockerfile` |
+
+Alle fünf setzt `ng build --define` fest in das JavaScript ein, die beiden Adressen `envsubst` zusätzlich in `connect-src` der `nginx.conf`. Damit sind sie öffentlich, keiner ist ein Geheimnis. Fehlt eines der ersten vier, bricht der Bau ab. Der Code liest sie über `CONFIGURATION` (`src/app/configuration.ts`), nur `sign-in.ts` liest `TEST_USER_SIGN_IN` einmal direkt: So entfernt der Bundler das Formular des Test-Nutzers aus jedem Build ohne ihn.
+
+In Azure läuft der Admin-Bereich als Container App mit 0 bis 1 Replikaten, 0,25 CPU und 0,5 Gi Speicher, den Health-Check auf `/` gibt es nur lokal. `aspire run` und `dotnet test` bauen das Image lokal.
+
+- Umgekehrt gibt `AddAdmin` die Adresse des Admin-Bereichs an `auth` und `api`: Beide lassen Browser nur von dort zu ([authentication.md](authentication.md#anmeldung-im-browser)), lokal also nur von `http://localhost:5022` ([Entwicklung](#entwicklung)).
 - Ein Pfad ohne Dateiendung liefert immer die `index.html`, so lassen sich Unterseiten direkt aufrufen und neu laden. Eine fehlende Datei antwortet mit 404.
 - JavaScript und Stylesheets mit Hash im Namen darf der Browser ein Jahr behalten (`immutable`), alles andere prüft er bei jedem Aufruf neu (`no-cache`).
 - nginx komprimiert HTML, JavaScript, Stylesheets und SVG mit gzip.
@@ -45,18 +100,25 @@ npm test
 npm run build
 ```
 
-Container bauen und unter `http://localhost:8080` starten:
+Den Container baut und startet `aspire run` unter `http://localhost:5022`. Dort in headless Chromium mit dem [Test-Nutzer](authentication.md#nutzer-anlegen) anmelden, die geänderten Seiten öffnen, neu laden, abmelden und in der Konsole nach anderen als den [erwarteten Meldungen](#meldungen-in-der-konsole) suchen. Die Tests über den AppHost sehen nur die Header, nicht, was der Browser blockiert.
+
+Nur das Image prüfen, ohne Backend, unter `http://localhost:8080`:
 
 ```bash
-docker build -t murmli-admin --build-arg API_ORIGIN=http://localhost:5020 --build-arg AUTH_ORIGIN=http://localhost:5021 .
+docker build -t murmli-admin --build-arg API_ORIGIN=http://localhost:5020 --build-arg AUTH_ORIGIN=http://localhost:5021 --build-arg APPLE_SERVICES_ID=de.example.admin --build-arg GOOGLE_WEB_CLIENT_ID=example.apps.googleusercontent.com .
 docker run --rm -p 8080:8080 murmli-admin
 ```
 
-Die geänderten Seiten dort einmal in headless Chromium öffnen und die Konsole auf CSP-Meldungen prüfen. Die Tests über den AppHost sehen nur die Header, nicht, was der Browser blockiert.
+Dort erscheint nur „Murmli ist gerade nicht erreichbar.“, auch neben `aspire run`, denn `auth` und API lassen Browser nur von `http://localhost:5022` zu.
 
 ## Entwicklung
 
-`npm start` in `src/admin` startet `ng serve` unter `http://localhost:4200` und lädt die Seite bei jeder Änderung neu. Dort gibt es kein nginx und damit auch keine CSP: Was sie blockiert, zeigt erst der gebaute Container.
+`npm start` in `src/admin` startet `ng serve` unter `http://localhost:4200` und lädt die Seite bei jeder Änderung neu. Das Backend kommt aus einem laufenden `aspire run`.
+
+- Die Adressen von API und `auth` sind dort leer, die Seite ruft also sich selbst auf. `proxy.conf.json` leitet `/v1` an die API und `/api/auth` an `auth` weiter und setzt `Origin` auf `http://localhost:5022`, die einzige Adresse, die beide zulassen.
+- Angemeldet wird der [Test-Nutzer](authentication.md#nutzer-anlegen) mit E-Mail und Passwort, das Formular ersetzt lokal den Button von Apple. Google geht lokal nur im Container unter `http://localhost:5022`: Port 4200 ist bei Google nicht eingetragen, und `angular.json` nennt eine erfundene Client-ID, der Platz des Buttons bleibt leer.
+- Die Werte aus `angular.json` gelten nur für `npm start` und `npm test`. Ein bloßes `npm run build` setzt keinen davon, sein Ergebnis startet deshalb nicht. Das `Dockerfile` setzt alle fünf Werte selbst.
+- Es gibt kein nginx und damit auch keine CSP: Was sie blockiert, zeigt erst der gebaute Container.
 
 ## Entscheidungen
 
@@ -65,7 +127,12 @@ Die geänderten Seiten dort einmal in headless Chromium öffnen und die Konsole 
 | Eigene App statt Teil der Website | Die Website kommt ohne JavaScript aus, weil das Geheimnis einer Einladung im Fragment ihrer Adresse steht ([website.md](website.md#sicherheit)). Skripte und Anmeldung unter derselben Adresse weichten diesen Schutz auf. |
 | nginx-Container wie bei der Website | Verworfen: YARP bzw. `PublishAsStaticWebsite`, denn YARP in Aspire kann keine Header setzen und damit keine CSP ([website.md](website.md#entscheidungen)). |
 | Auch lokal das gebaute Image statt `ng serve` im AppHost | So prüfen die Tests über den AppHost genau das Image, das Dev deployt. Mit `ng serve` fiele ein Fehler in `Dockerfile` oder `nginx.conf` erst in Dev auf. Zum Entwickeln gibt es `npm start`. |
-| Build-Argumente statt Umgebungsvariablen zur Laufzeit | Aspire übergibt einem Container lokal Adressen mit dem Host `aspire.dev.internal`, die der Browser nicht erreicht. Als Build-Argument stimmt `GetPublicUrl()` lokal und in Azure. Aspire baut das Image ohnehin bei jedem Deploy und je Umgebung. |
+| Build-Argumente statt Umgebungsvariablen zur Laufzeit | Aspire übergibt einem Container lokal Adressen mit dem Host `aspire.dev.internal`, die der Browser nicht erreicht. Als Build-Argument stimmt `GetPublicUrl()` lokal und in Azure. Aspire baut das Image ohnehin bei jedem Deploy und je Umgebung. In den Code kommen sie per `--define`. Verworfen: eine `config.json`, die die App beim Start lädt (ein Aufruf und ein Fehlerfall mehr vor der ersten Anzeige, und das Formular des Test-Nutzers läge auch in Dev im Bundle), `environment.ts` je Umgebung (die Werte stünden doppelt, dort und im AppHost). |
+| Zustand der `Session` statt Route und Guard | Nach dem Laden ist offen, ob die Session noch gilt, denn das JWT lag nur im Speicher. Eine abgelaufene fällt zudem mitten auf einer Seite auf, ein Guard prüft aber nur beim Wechsel der Seite. So bleibt die Adresse stehen, und nach der Anmeldung erscheint die aufgerufene Seite ohne Rücksprungziel. Verworfen: Route `/anmelden` mit Guard, der das JWT im Speicher prüft (jedes Neuladen führte zur Anmeldung). |
+| Eigener Button für Apple | Ein `<button>` mit Bildern aus Apples Generator für Buttons, hell und dunkel in `public/`: Apples CDN liefert sie fremden Seiten nicht aus (403). Verworfen: der Button aus Apples Skript, er fügt ein `<style>`, eine Schrift als `data:` und `style`-Attribute ein, die CSP blockiert sie, und er erscheint kaputt. Bei Google gibt es die Wahl nicht, der Ablauf startet nur über den Button, den Google selbst zeichnet. |
+| Google nur über den Button, ohne One Tap und ohne das Flag `use_fedcm_for_button` | Ein Ablauf für alle Browser und nur auf Klick. Verworfen: One Tap (blendet sich ungefragt ein und verlangt FedCM), das Flag (wirkt nur in Chrome, es gäbe zwei Abläufe zu prüfen). Google kann FedCM am Button auch selbst einschalten, deshalb `identity-credentials-get` nie per `Permissions-Policy` sperren. |
+| Meldungen von Googles Platzhalter hingenommen, keine Nonce in nginx | Der fertige Button braucht nichts davon. Verworfen: `'unsafe-inline'` und `data:` (lockerten die CSP für die ganze App), eine Nonce je Antwort per `sub_filter` (hülfe nur dem `<style>` des Platzhalters, nicht seinen `style`-Attributen und dem Bild, und nginx verlöre für die Seite `ETag` und 304), Hashes (brächen mit jeder Änderung an Googles Skript). |
+| Google auf iPhone und iPad nicht zugesichert | Google dokumentiert dort wegen des Tracking-Schutzes von Safari (ITP) nur den Redirect-Modus, das Popup ist dort ungeprüft. Betroffen sind nur Google-Konten auf diesen Geräten. Verworfen: der Redirect-Modus, er bräuchte einen öffentlichen Endpunkt, der das ID-Token per `POST` annimmt. |
 | Kein Inlining von kritischem CSS (`inlineCritical: false`) | Angular schreibt sonst ein `<style>` und ein Inline-Skript in die `index.html`. Die CSP blockiert beide, und die Seite erscheint ohne Styles. |
 | Keine Styles an Komponenten, nur Tailwind | Angular fügt sie zur Laufzeit als `<style>` ein, die CSP blockiert sie still. Verworfen: `'unsafe-inline'` und eine Nonce je Antwort, beides lockert die CSP ohne Not. |
 | Nur Biome, kein ESLint | Ein Linter wie in `src/auth` und `src/website`, die Templates prüft der Compiler von Angular beim Build streng. `angular-eslint` brächte rund 100 weitere Pakete. Biome unterstützt Angular noch nicht offiziell ([biomejs/biome#9513](https://github.com/biomejs/biome/issues/9513)): Es prüft nur Templates in `.html`-Dateien, scheitert an `<` in Ausdrücken, und sein Formatter für HTML bleibt aus, weil er `@switch` und `@let` zerstört. Die Regel `useValidAnchor` ist aus, weil sie `routerLink` nicht kennt und jeden solchen Link ohne `href` meldet. |
