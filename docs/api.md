@@ -290,12 +290,85 @@ Alles, was der [Admin-Bereich](admin.md) außer der Konto-ID von der API braucht
 | Methode und Pfad | Antwort |
 | --- | --- |
 | `GET /v1/admin/access` | 204 ohne Body: Das Konto hat Zugang |
+| `GET /v1/admin/settings` | 200 mit allen [Einstellungen](#einstellungen) zu Abo und Credits |
+| `PUT /v1/admin/settings/{name}` | 200 mit der geänderten Einstellung |
+| `GET /v1/admin/settings/{name}/changes` | 200 mit dem Protokoll der Einstellung |
 
 - Der Admin-Bereich fragt `GET /v1/admin/access` erst nach `GET /v1/users/me`: Das legt ein fehlendes Konto an und liefert die Konto-ID, die 403 nennt sie nicht.
 - `AdminAccessMiddleware` ([Pipeline](#pipeline)) prüft den Pfad ohne Rücksicht auf Groß- und Kleinschreibung und vor dem Endpunkt. Ohne Anmeldung antwortet alles unter `/v1/admin` mit 401, ohne Zugang mit 403 `admin-access-missing`, auch ein unbekannter Pfad, eine falsche Methode oder ein kaputter Body. Erst mit Zugang kommen 404, 405 und 400.
 - Ob das Konto freigeschaltet ist (`identity.users.has_admin_access`), liest `UserTelemetryMiddleware` bei jeder Anfrage neu. Ein Entzug wirkt deshalb mit der nächsten Anfrage, auch wenn das JWT noch gilt.
-- 403 bekommt auch, wer kein Konto hat oder dessen Löschung begonnen hat, nie 410 `account-gone`. Die Handler prüfen deshalb weder Konto noch Zugang selbst.
+- 403 bekommt auch, wer kein Konto hat oder dessen Löschung begonnen hat, nie 410 `account-gone`. Die Handler prüfen deshalb weder Konto noch Zugang selbst. 410 antwortet nur das Ändern einer [Einstellung](#einstellungen), wenn das Konto währenddessen gelöscht wird.
 - Neue Endpunkte kommen in `UseApi` in die Gruppe `adminEndpoints`, eine Untergruppe von `databaseEndpoints` ([Anzeigename](#anzeigename)). Der Schutz hängt am Pfad und gilt für sie ohne weiteres Zutun.
+
+### Einstellungen
+
+Die Einstellungen zu Abo und Credits ([#325](https://github.com/Murmli/MurmliV2/issues/325)). Die Handler liegen in `Murmli.Backend.Api/Admin` (`AdminSettingEndpoints`), was für eine Änderung und ihr Protokoll gilt, steht in [billing.md](billing.md#einen-wert-ändern). Zeiten sind Unix-Millisekunden, Konto-IDs stehen in keiner Antwort. Die gespeicherten Werte in den Beispielen sind erfunden.
+
+`GET /v1/admin/settings`:
+
+```json
+{
+  "appliesWithinSeconds": 60,
+  "settings": [
+    {
+      "name": "RenewalTolerance",
+      "kind": "duration",
+      "minimum": "00:00:00",
+      "maximum": "7.00:00:00",
+      "value": "00:41:00",
+      "storedValue": "41 Minuten",
+      "isValid": false
+    }
+  ]
+}
+```
+
+| Feld | Typ | Bedeutung |
+| --- | --- | --- |
+| `appliesWithinSeconds` | Zahl | nach so vielen Sekunden gilt eine Änderung spätestens überall, aufgerundet aus `Billing:SettingsCacheDuration` |
+| `settings` | Liste | jede Einstellung mit einem Standard, auch die [je Produkt](billing.md#einstellungen-je-produkt); ein Eintrag der Tabelle ohne Standard fehlt |
+| `settings[].kind` | Text | Art des Werts: `integer`, `duration` oder `boolean` |
+| `settings[].minimum`, `settings[].maximum` | Text | erlaubter Bereich, beide Grenzen eingeschlossen |
+| `settings[].value` | Text | der Wert, der nach dem Stand der Tabelle gilt; ohne gültigen Eintrag der Standard |
+| `settings[].storedValue` | Text oder `null` | der gespeicherte Text, auch ein ungültiger; `null`, wenn der Eintrag fehlt |
+| `settings[].isValid` | Boolean | `false`, wenn statt des Eintrags der Standard gilt |
+
+Alle Werte sind Text in der Schreibweise der Tabelle ([billing.md](billing.md#einstellungen)), auch Zahlen und `true` oder `false`. Gelesen wird die Tabelle selbst, nicht der Stand, den die Instanz gerade nutzt: Eine eben gemachte Änderung steht sofort in der Antwort, auch wenn sie noch nicht überall gilt.
+
+`PUT /v1/admin/settings/{name}` bekommt den neuen Wert und als `expectedValue` den `storedValue`, den die Person gesehen hat:
+
+```json
+{ "value": "01:17:00", "expectedValue": "41 Minuten" }
+```
+
+Der Handler prüft in dieser Reihenfolge:
+
+1. Fehlt der Body oder `value`, 400 `invalid-request`. Kaputtes JSON und eine Zahl statt eines Texts bekommen vorher die 400 des Frameworks ohne Problem-Typ.
+2. Gibt es keine Einstellung mit genau diesem Namen, auch bei anderer Groß- und Kleinschreibung, 404 `setting-not-found`.
+3. Hat der Wert die falsche Art oder liegt er außerhalb des Bereichs, 400 `setting-value-invalid`.
+4. Ist etwas anderes gespeichert als `expectedValue`, 409 `setting-changed`. Das gilt auch, wenn der neue Wert schon gespeichert ist, und wenn die andere Änderung erst während des Speicherns kommt. Fehlt `expectedValue`, zählt das wie `null`: Die Person hat keinen Eintrag gesehen.
+
+- Jede Ablehnung lässt Wert und Protokoll unverändert und nennt weder einen Wert noch den erlaubten Bereich, der steht in der Liste.
+- Ist der neue Wert schon gespeichert, antwortet der Endpunkt mit 200, ohne zu schreiben.
+- Eine Vorgangs-ID gibt es nicht: Ging nur die Antwort verloren, bekommt die Wiederholung 409, und das Protokoll zeigt die eigene Änderung.
+
+`GET /v1/admin/settings/{name}/changes`:
+
+```json
+{
+  "changes": [{ "oldValue": "41 Minuten", "newValue": "01:17:00", "changedAt": 1767225600000, "changedBy": "Murmli 4711" }]
+}
+```
+
+| Feld | Typ | Bedeutung |
+| --- | --- | --- |
+| `changes` | Liste | alle Einträge des [Protokolls](billing.md#protokoll) zu dieser Einstellung, die neuesten zuerst; leer ohne Änderung |
+| `changes[].oldValue` | Text oder `null` | vorher gespeicherter Text; `null`, wenn der Eintrag fehlte |
+| `changes[].newValue` | Text | neuer Wert |
+| `changes[].changedAt` | Zahl | Zeitpunkt der Änderung |
+| `changes[].changedBy` | Text oder `null` | aktueller Anzeigename des Kontos; `null`, wenn es gelöscht ist |
+
+Für einen unbekannten Namen antwortet auch dieser Endpunkt mit 404 `setting-not-found`.
 
 ## Problem-Typen
 
@@ -303,9 +376,12 @@ Fehler, auf die Clients eigens reagieren, sind Problem Details mit `type` `tag:m
 
 | Code | Status | Header | Quelle |
 | --- | --- | --- | --- |
-| `service-unavailable` | 503 | `Retry-After` | `UserTelemetryMiddleware`, wenn der Abruf der Konto-Id, das Schreiben des Tags der letzten Anfrage oder die Vergabe des Anzeigenamens an einer Störung der Datenbank scheitert ([Pipeline](#pipeline)); `/v1/sync`, wenn der Kern an einer Störung der Datenbank scheitert oder die Frist der Anfrage abläuft; `PUT /v1/users/me/display-name`, `GET` und `DELETE /v1/users/me` (auch beim Abschluss einer begonnenen Kontolöschung, das Konto bleibt dann markiert, [authentication.md](authentication.md#konto-löschen)), die Endpunkte des Teilens, die der Abo-Teilung, die zu Credits und die beiden zum Abo über `DatabaseDisturbanceFilter` ([Anzeigename](#anzeigename)) |
-| `account-gone` | 410 | – | `/v1/sync`, `GET /v1/sync/live`, `PUT /v1/users/me/display-name`, die Endpunkte des Teilens, die der Abo-Teilung, die zu Credits und `POST /v1/users/me/purchases`: kein Konto zu `sub`, die Löschung des Kontos hat begonnen, oder (nicht bei den Endpunkten zu Credits) das Konto wurde während der Anfrage gelöscht |
+| `service-unavailable` | 503 | `Retry-After` | `UserTelemetryMiddleware`, wenn der Abruf der Konto-Id, das Schreiben des Tags der letzten Anfrage oder die Vergabe des Anzeigenamens an einer Störung der Datenbank scheitert ([Pipeline](#pipeline)); `/v1/sync`, wenn der Kern an einer Störung der Datenbank scheitert oder die Frist der Anfrage abläuft; `PUT /v1/users/me/display-name`, `GET` und `DELETE /v1/users/me` (auch beim Abschluss einer begonnenen Kontolöschung, das Konto bleibt dann markiert, [authentication.md](authentication.md#konto-löschen)), die Endpunkte des Teilens, die der Abo-Teilung, die zu Credits, die beiden zum Abo und die zu den Einstellungen im [Admin-Bereich](#admin-bereich) über `DatabaseDisturbanceFilter` ([Anzeigename](#anzeigename)) |
+| `account-gone` | 410 | – | `/v1/sync`, `GET /v1/sync/live`, `PUT /v1/users/me/display-name`, die Endpunkte des Teilens, die der Abo-Teilung, die zu Credits und `POST /v1/users/me/purchases`: kein Konto zu `sub`, die Löschung des Kontos hat begonnen, oder (nicht bei den Endpunkten zu Credits) das Konto wurde während der Anfrage gelöscht. `PUT /v1/admin/settings/{name}`: nur Letzteres |
 | `admin-access-missing` | 403 | – | alles unter `/v1/admin`, auch unbekannte Pfade: Das Konto hat keinen Zugang zum Admin-Bereich, es gibt kein Konto zu `sub`, oder die Löschung des Kontos hat begonnen ([Admin-Bereich](#admin-bereich)) |
+| `setting-not-found` | 404 | – | `PUT /v1/admin/settings/{name}` und `GET /v1/admin/settings/{name}/changes`: Es gibt keine Einstellung mit diesem Namen ([Einstellungen](#einstellungen)) |
+| `setting-value-invalid` | 400 | – | `PUT /v1/admin/settings/{name}`: Der Wert hat die falsche Art oder liegt außerhalb des erlaubten Bereichs |
+| `setting-changed` | 409 | – | `PUT /v1/admin/settings/{name}`: Gespeichert ist etwas anderes als `expectedValue`, nichts wurde geändert |
 | `scope-not-found` | 404 | – | Endpunkte des Teilens und Anbieten eines Bereichs in der Abo-Teilung: Bereich unbekannt, persönlich oder ohne aktiven Mitgliedseintrag des Kontos, beim Annehmen eines Angebots des Besitzes auch, wenn die Löschung des Kontos des Besitzers begonnen hat ([Teilen](#teilen)) |
 | `not-scope-owner` | 403 | – | Endpunkte des Teilens und Anbieten eines Bereichs in der Abo-Teilung: Das Konto ist Mitglied, aber nicht Besitzer des Bereichs |
 | `account-may-not-share` | 403 | – | `POST /v1/scopes/{scopeId}/invitations` und `PUT /v1/scopes/{scopeId}/shared-subscription-offer`: Das Konto des Besitzers darf nicht teilen (`mayShare` im [Kontostatus](sync.md#kontostatus)) |
@@ -333,7 +409,7 @@ Fehler, auf die Clients eigens reagieren, sind Problem Details mit `type` `tag:m
 | `request-too-large` | 413 | – | `/v1/sync`: Body über `Sync:MaxRequestBytes` oder mehr Kommandos als `Sync:MaxCommandsPerRequest`; mit den Feldern `maxRequestBytes` und `maxCommandsPerRequest` |
 | `rate-limited` | 429 | `Retry-After` | `/v1/sync`: zu viele Anfragen je Gerät oder Konto oder zu viele Kommandos je Konto ([sync.md](sync.md#grenzen)); Endpunkte des Teilens und der Abo-Teilung: zu viele Einladungen, Vorschauen und Beitritte oder übrige Vorgänge je Konto, zusammen gezählt ([Teilen](#teilen)); `GET /v1/sync/live`: zu viele Verbindungsaufbauten je Gerät oder schon die Höchstzahl an Verbindungen des Kontos ([Live-Kanal](#live-kanal)); `POST /v1/users/me/purchases`: zu viele Meldungen je Konto ([Abo](#abo)) |
 | `store-unavailable` | 502 | – | `POST /v1/users/me/purchases`: RevenueCat ist nicht erreichbar, antwortet unlesbar oder lehnt die Anfrage ab, oder die Reihenfolge der Antworten ist offen; der gespeicherte Stand bleibt ([Abo](#abo)) |
-| `invalid-request` | 400, 415 | – | `/v1/sync`: Geräte-ID fehlt oder ist keine UUID v4, Body kein JSON oder Rahmen falsch (400); `Content-Type` fehlt (415). `GET /v1/sync/live`: Geräte-ID fehlt oder ist keine UUID v4 (400). `PUT /v1/users/me/display-name`: Body oder `displayName` fehlt (400). Vorschau und Beitritt, auch die der Abo-Teilung: Body oder `secret` fehlt; Anbieten des Besitzes: Body oder `memberId` fehlt; Beitritt, Mitglied entfernen, Verlassen, Teilen beenden, die Vorgänge am Besitz und in der Abo-Teilung die an einem Beitritt und an einem Angebot, Entfernen und Austritt: `Murmli-Operation-Id` fehlt oder ist keine UUID v4, oder unter ihr ist schon etwas anderes gespeichert (400). `GET /v1/credits/bookings`: `cursor` ist nicht lesbar (400) |
+| `invalid-request` | 400, 415 | – | `/v1/sync`: Geräte-ID fehlt oder ist keine UUID v4, Body kein JSON oder Rahmen falsch (400); `Content-Type` fehlt (415). `GET /v1/sync/live`: Geräte-ID fehlt oder ist keine UUID v4 (400). `PUT /v1/users/me/display-name`: Body oder `displayName` fehlt (400). Vorschau und Beitritt, auch die der Abo-Teilung: Body oder `secret` fehlt; Anbieten des Besitzes: Body oder `memberId` fehlt; Beitritt, Mitglied entfernen, Verlassen, Teilen beenden, die Vorgänge am Besitz und in der Abo-Teilung die an einem Beitritt und an einem Angebot, Entfernen und Austritt: `Murmli-Operation-Id` fehlt oder ist keine UUID v4, oder unter ihr ist schon etwas anderes gespeichert (400). `GET /v1/credits/bookings`: `cursor` ist nicht lesbar (400). `PUT /v1/admin/settings/{name}`: Body oder `value` fehlt (400) |
 
 ## Entscheidungen
 
@@ -342,8 +418,8 @@ Fehler, auf die Clients eigens reagieren, sind Problem Details mit `type` `tag:m
 | Präfix per `MapGroup` statt Asp.Versioning | Asp.Versioning hat noch kein Release für .NET 11, sein OpenAPI-Paket hängt an Microsoft.OpenApi 2.x, ASP.NET Core 11 braucht 3.x. Der Wechsel ist [#68](https://github.com/Murmli/MurmliV2/issues/68) und behält Pfade und Dokumentnamen. |
 | Kein `WithGroupName("v1")` | Mit nur dem Dokument `v1` landen alle Endpunkte ohnehin darin, ab einer zweiten Version setzt Asp.Versioning die Gruppennamen. |
 | Schalter `OpenApi:Enabled` statt `IsDevelopment()` | Die API läuft in Azure Dev als Production, `Development` setzt nur `aspire run` über die launchSettings. |
-| Problem Details über `AddProblemDetails()` | `UseExceptionHandler()` ohne Pfad braucht den `IProblemDetailsService`. Über ihn schreiben auch `TypedResults.ValidationProblem` (400) und `TypedResults.Problem` (502 beim Löschen des Kontos, 503 bei einer Störung der Datenbank, 400, 410, 413, 415 und 429 von `/v1/sync`, 400, 409 und 410 beim Setzen des Anzeigenamens, 400, 403, 404, 409, 410 und 429 der Endpunkte des Teilens und der Abo-Teilung, 400, 410 und 429 des Live-Kanals, 400 und 410 der Endpunkte zu Credits, 410, 429 und 502 beim Melden eines Kaufs, 403 unter `/v1/admin`) samt `traceId`, ohne JSON im `Accept`-Header schreiben die beiden ihre Problem Details selbst. Ebenso die 500 der `UserTelemetryMiddleware`, ohne JSON im `Accept`-Header wie die des Handlers ohne Body. |
-| Zahlen im JSON der API streng (`ConfigureHttpJsonOptions` mit `NumberHandling = JsonNumberHandling.Strict`) | Eine Zahl in einem String gilt wie im Rahmen von `/v1/sync` als falscher Typ; Bodys, die Minimal API bindet, lesen Zahlen nur als Zahlen (derzeit binden `PUT /v1/users/me/display-name`, Vorschau, Beitritt und das Anbieten des Besitzes sowie Vorschau und Beitritt der Abo-Teilung einen Body, alle ohne Zahlen). Das OpenAPI-Dokument beschreibt Zahlen als `integer` bzw. `number` statt als Zahl oder String mit `pattern`, was ein Client-Generator für Flutter sonst für jede Zahl übernähme. Gemeint ist nur `JsonNumberHandling.Strict`, nicht die Vorgabe `JsonSerializerOptions.Strict`. Verworfen: die Web-Standards (`AllowReadingFromString`). |
+| Problem Details über `AddProblemDetails()` | `UseExceptionHandler()` ohne Pfad braucht den `IProblemDetailsService`. Über ihn schreiben auch `TypedResults.ValidationProblem` (400) und `TypedResults.Problem` (502 beim Löschen des Kontos, 503 bei einer Störung der Datenbank, 400, 410, 413, 415 und 429 von `/v1/sync`, 400, 409 und 410 beim Setzen des Anzeigenamens, 400, 403, 404, 409, 410 und 429 der Endpunkte des Teilens und der Abo-Teilung, 400, 410 und 429 des Live-Kanals, 400 und 410 der Endpunkte zu Credits, 410, 429 und 502 beim Melden eines Kaufs, 403 unter `/v1/admin`, 400, 404, 409 und 410 der Endpunkte zu den Einstellungen dort) samt `traceId`, ohne JSON im `Accept`-Header schreiben die beiden ihre Problem Details selbst. Ebenso die 500 der `UserTelemetryMiddleware`, ohne JSON im `Accept`-Header wie die des Handlers ohne Body. |
+| Zahlen im JSON der API streng (`ConfigureHttpJsonOptions` mit `NumberHandling = JsonNumberHandling.Strict`) | Eine Zahl in einem String gilt wie im Rahmen von `/v1/sync` als falscher Typ; Bodys, die Minimal API bindet, lesen Zahlen nur als Zahlen (derzeit binden `PUT /v1/users/me/display-name`, Vorschau, Beitritt und das Anbieten des Besitzes, Vorschau und Beitritt der Abo-Teilung sowie `PUT /v1/admin/settings/{name}` einen Body, alle ohne Zahlen). Das OpenAPI-Dokument beschreibt Zahlen als `integer` bzw. `number` statt als Zahl oder String mit `pattern`, was ein Client-Generator für Flutter sonst für jede Zahl übernähme. Gemeint ist nur `JsonNumberHandling.Strict`, nicht die Vorgabe `JsonSerializerOptions.Strict`. Verworfen: die Web-Standards (`AllowReadingFromString`). |
 | Suchbegriff im Query-String | Suchbegriffe sind keine Gesundheitsdaten, „Keine Gesundheitsdaten in URLs“ greift nicht. |
 | Problem-Typen als `tag:`-URI | `type` ist der Bezeichner aus RFC 9457, eine Tag-URI (RFC 4151) ist für Bezeichner ohne Seite dahinter gedacht. Verworfen: nur der Status, ein eigenes Feld `code`, `https:`-URIs ohne Seite. |
 | `Retry-After` der 503 mit Zufall | Verteilt die Rückkehr wartender Geräte, damit sie nach einer Störung nicht alle im selben Moment wiederkommen. Die 429 nennt dagegen die Wartezeit ihres Limits ohne Zufall: Jedes Gerät und jedes Konto hat eigene Zähler, eine gemeinsame Rückkehr aller Geräte gibt es dort nicht. |
@@ -379,3 +455,4 @@ Fehler, auf die Clients eigens reagieren, sind Problem Details mit `type` `tag:m
 | Weder Id noch Vorgang einer Buchung in der Antwort | Der Vorgang enthält Ids von Chargen und Aufträgen, und die App braucht beides nicht. Als neue Felder können sie später dazukommen. |
 | Zugang zum Admin-Bereich per Middleware auf dem Präfix `/v1/admin` | Sie schützt auch einen Endpunkt, der versehentlich außerhalb von `adminEndpoints` liegt, und unbekannte Pfade, antwortet vor dem Binding und nutzt das Konto, das `UserTelemetryMiddleware` schon gelesen hat. Verworfen: eine Policy an der Gruppe (sie liefe vor `UserTelemetryMiddleware` und bräuchte eine zweite Abfrage, deren Störungen als 500 ohne Body bei Kestrel endeten, oder eine andere Reihenfolge für alle Anfragen), ein Endpunktfilter an der Gruppe (er läuft erst nach dem Binding, ein kaputter Body bekäme 400 statt 403). Beide schützten nur, was in der Gruppe liegt. |
 | 403 statt 410 unter `/v1/admin` auch für ein Konto, dessen Löschung begonnen hat | Für den Admin-Bereich zählt nur, dass es keinen Zugang gibt, und eine Prüfung vor allen Endpunkten genügt. Verworfen: 410 `account-gone` wie an den übrigen Endpunkten (ein zweiter Ausgang, auf den der Admin-Bereich gleich reagierte). |
+| Werte der Einstellungen als Text, auch Zahlen und Ja oder Nein | Es ist die Schreibweise der Tabelle, und `expectedValue` lässt sich so genau mit dem gespeicherten Text vergleichen, auch mit einem ungültigen. Verworfen: je Art ein eigener JSON-Typ (ein ungültiger Eintrag ließe sich darin nicht zeigen). |

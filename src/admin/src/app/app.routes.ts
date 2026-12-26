@@ -1,9 +1,15 @@
 import type { Routes } from "@angular/router";
 import { NotFound } from "./not-found/not-found";
+import { Settings } from "./settings/settings";
 import { Start } from "./start/start";
 
 export const routes: Routes = [
 	{ path: "", component: Start, title: "Murmli Admin" },
+	{
+		path: "einstellungen",
+		component: Settings,
+		title: "Einstellungen – Murmli Admin",
+	},
 	{
 		path: "**",
 		component: NotFound,

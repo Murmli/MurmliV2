@@ -120,6 +120,22 @@ describe("App", () => {
 		expect(document.title).toBe("Seite nicht gefunden – Murmli Admin");
 	});
 
+	it("marks the current page in the navigation", async () => {
+		await signIn();
+		const navigation = page.querySelector("header nav");
+		const readCurrent = () =>
+			navigation?.querySelector("[aria-current=page]")?.textContent;
+
+		expect(readCurrent()).toBeUndefined();
+
+		await TestBed.inject(Router).navigateByUrl("/einstellungen");
+		await settle();
+
+		expect(readCurrent()).toBe("Einstellungen");
+		expect(page.querySelector("main h1")?.textContent).toBe("Einstellungen");
+		expect(document.title).toBe("Einstellungen – Murmli Admin");
+	});
+
 	it("says that the access is checked until the API answers", async () => {
 		await identify();
 
@@ -135,6 +151,7 @@ describe("App", () => {
 
 		expect(page.querySelector("main h1")?.textContent).toBe("Kein Zugang");
 		expect(page.querySelector("main")?.textContent).toContain("account-1");
+		expect(page.querySelector("header nav")).toBeNull();
 		expect(document.title).toBe("Murmli Admin");
 
 		await click("Erneut prüfen");

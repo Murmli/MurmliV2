@@ -315,6 +315,29 @@ public static class WebApplicationExtensions
             .WithDescription(
                 "Confirms that the account has access to the admin area. The access and the problem types are described in docs/api.md."
             );
+        adminEndpoints
+            .MapGet("/settings", AdminSettingEndpoints.GetSettingsAsync)
+            .Produces<AdminSettingListResponse>(StatusCodes.Status200OK)
+            .WithDescription(
+                "Lists the billing settings with their kind, their range, the value in force and the stored one, and the time after which a change applies everywhere. The values and the problem types are described in docs/api.md."
+            );
+        adminEndpoints
+            .MapPut("/settings/{name}", AdminSettingEndpoints.ChangeSettingAsync)
+            .Produces<AdminSettingResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .WithDescription(
+                "Changes a billing setting if the stored value is still the expected one, and records the change. The values and the problem types are described in docs/api.md."
+            );
+        adminEndpoints
+            .MapGet("/settings/{name}/changes", AdminSettingEndpoints.ListSettingChangesAsync)
+            .Produces<AdminSettingChangeListResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .WithDescription(
+                "Lists the changes of a billing setting made in the admin area, the newest first. The values and the problem types are described in docs/api.md."
+            );
         version1.MapGet("/products", ProductEndpoints.SearchAsync);
         var syncOptions = application.Services.GetRequiredService<IOptions<SyncOptions>>().Value;
         version1

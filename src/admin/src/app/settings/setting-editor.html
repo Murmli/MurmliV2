@@ -1,0 +1,135 @@
+<form [formRoot]="settingForm" class="flex flex-col gap-4" [attr.aria-label]="title()">
+	@let state = settingForm();
+	@let errorId = state.name() + "-error";
+	@let hasError = state.touched() && state.invalid();
+	@switch (setting().kind) {
+		@case ("integer") {
+			<label class="flex max-w-xs flex-col gap-1">
+				Neuer Wert
+				<input type="text" inputmode="numeric" autocomplete="off" class="field" [formField]="settingForm.number" [attr.aria-invalid]="hasError" [attr.aria-describedby]="hasError ? errorId : null">
+			</label>
+		}
+		@case ("duration") {
+			<fieldset>
+				<legend>Neuer Wert</legend>
+				<div class="mt-1 grid max-w-xl grid-cols-2 gap-3 sm:grid-cols-4">
+					@for (part of durationParts; track part) {
+						<label class="flex flex-col gap-1 text-sm">
+							@switch (part) {
+								@case ("days") {
+									Tage
+								}
+								@case ("hours") {
+									Stunden
+								}
+								@case ("minutes") {
+									Minuten
+								}
+								@case ("seconds") {
+									Sekunden
+								}
+							}
+							<input type="text" inputmode="numeric" autocomplete="off" class="field" [formField]="settingForm[part]" [attr.aria-invalid]="hasError" [attr.aria-describedby]="hasError ? errorId : null">
+						</label>
+					}
+				</div>
+			</fieldset>
+		}
+		@case ("boolean") {
+			<fieldset>
+				<legend>Neuer Wert</legend>
+				<div class="mt-1 flex gap-6">
+					<label class="flex items-center gap-2">
+						<input type="radio" value="true" class="size-5 accent-primary-text" [formField]="settingForm.answer">
+						Ja
+					</label>
+					<label class="flex items-center gap-2">
+						<input type="radio" value="false" class="size-5 accent-primary-text" [formField]="settingForm.answer">
+						Nein
+					</label>
+				</div>
+			</fieldset>
+		}
+	}
+	@if (hasError) {
+		<p role="alert" class="text-primary-text" [id]="errorId">
+			@for (error of state.errors(); track error) {
+				@switch (error.kind) {
+					@case ("unreadable") {
+						@if (setting().kind === "duration") {
+							Gib die Dauer in ganzen Zahlen ein.
+						} @else {
+							Gib eine ganze Zahl ein.
+						}
+						Erlaubt: {{ range() }}.
+					}
+					@case ("out-of-range") {
+						Dieser Wert ist nicht erlaubt. Erlaubt: {{ range() }}.
+					}
+					@case ("rejected") {
+						Der Server hat diesen Wert abgelehnt. Erlaubt: {{ range() }}.
+					}
+					@case ("unchanged") {
+						Dieser Wert gilt schon.
+					}
+				}
+			}
+		</p>
+	}
+	@switch (status()) {
+		@case ("checking") {
+			<p role="status" class="text-ink-secondary">Der aktuelle Wert wird geladen.</p>
+		}
+		@case ("not-loaded") {
+			<p role="alert" class="text-primary-text">
+				Der aktuelle Wert konnte nicht geladen werden. Es wurde nichts gespeichert. Deine Eingabe ist noch da, bitte versuche es erneut.
+			</p>
+		}
+		@case ("saving") {
+			<p role="status" class="text-ink-secondary">Der Wert wird gespeichert.</p>
+		}
+		@case ("failed") {
+			<p role="alert" class="text-primary-text">Das Speichern ist fehlgeschlagen. Deine Eingabe ist noch da, bitte versuche es erneut.</p>
+		}
+		@case ("outcome-unknown") {
+			<p role="alert" class="text-primary-text">
+				Es ist unklar, ob der Wert gespeichert wurde. Deine Eingabe ist noch da, bitte versuche es erneut.
+			</p>
+		}
+		@case ("conflict") {
+			<p role="alert" class="wrap-anywhere text-primary-text">
+				Der Wert wurde inzwischen geändert, jetzt gilt {{ oldValueText() }}. Es wurde nichts gespeichert. Deine Eingabe ist noch da, entscheide neu.
+			</p>
+		}
+		@case ("conflict-not-loaded") {
+			<p role="alert" class="text-primary-text">
+				Der Wert wurde inzwischen geändert, der aktuelle Wert konnte aber nicht geladen werden. Es wurde nichts gespeichert. Deine Eingabe ist noch da, bitte versuche es erneut.
+			</p>
+		}
+	}
+	<div class="flex flex-wrap gap-3">
+		<button type="submit" class="button" [attr.aria-disabled]="isBusy()">Speichern</button>
+		<button type="button" class="button" [attr.aria-disabled]="isBusy()" (click)="cancel()">Abbrechen</button>
+	</div>
+</form>
+<app-confirm-dialog heading="Wert ändern?" confirmLabel="Ändern">
+	<p class="font-semibold wrap-anywhere">{{ title() }}</p>
+	<dl class="mt-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 wrap-anywhere">
+		<dt class="text-ink-secondary">Bisher</dt>
+		<dd>
+			{{ oldValueText() }}
+			@if (!setting().isValid) {
+				@if (setting().storedValue === null) {
+					(Standard, kein Eintrag)
+				} @else {
+					(Standard, in der Datenbank steht „{{ setting().storedValue }}“)
+				}
+			}
+		</dd>
+		<dt class="text-ink-secondary">Neu</dt>
+		<dd class="font-semibold">{{ newValueText() }}</dd>
+	</dl>
+	@if (isLowered() && lowerWarning()) {
+		<p class="mt-4 border-l-4 border-primary pl-3 font-semibold text-primary-text">{{ lowerWarning() }}</p>
+	}
+</app-confirm-dialog>

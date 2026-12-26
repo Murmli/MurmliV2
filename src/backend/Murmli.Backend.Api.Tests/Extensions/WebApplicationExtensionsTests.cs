@@ -219,7 +219,17 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
 
         using var document = await ReadDocumentAsync(api);
 
-        AssertDescribedOperation(document.RootElement.GetProperty("paths").GetProperty(AdminAccessPath).GetProperty("get"), ["204", "403", "503"]);
+        var paths = document.RootElement.GetProperty("paths");
+        AssertDescribedOperation(paths.GetProperty(AdminAccessPath).GetProperty("get"), ["204", "403", "503"]);
+        AssertDescribedOperation(paths.GetProperty("/v1/admin/settings").GetProperty("get"), ["200", "403", "503"]);
+        var changeSetting = paths.GetProperty("/v1/admin/settings/{name}").GetProperty("put");
+        AssertDescribedOperation(changeSetting, ["200", "400", "403", "404", "409", "410", "503"]);
+        Assert.True(changeSetting.GetProperty("requestBody").GetProperty("content").TryGetProperty("application/json", out _));
+        AssertDescribedOperation(paths.GetProperty("/v1/admin/settings/{name}/changes").GetProperty("get"), ["200", "403", "404", "503"]);
+        var schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
+        Assert.True(schemas.TryGetProperty("AdminSettingListResponse", out _));
+        Assert.True(schemas.TryGetProperty("AdminSettingChangeRequest", out _));
+        Assert.True(schemas.TryGetProperty("AdminSettingChangeListResponse", out _));
     }
 
     [Fact]

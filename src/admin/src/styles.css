@@ -16,6 +16,14 @@
 	@apply cursor-pointer rounded-md border border-primary-text px-4 py-2 font-semibold text-primary-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-text aria-disabled:cursor-wait aria-disabled:opacity-60;
 }
 
+@utility field {
+	@apply w-full rounded-md border border-ink-secondary px-3 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-text aria-invalid:border-primary-text;
+}
+
+@utility navigation-link {
+	@apply rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-text aria-[current=page]:font-semibold aria-[current=page]:text-primary-text aria-[current=page]:underline;
+}
+
 @media (prefers-color-scheme: dark) {
 	:root {
 		--color-background: #17110c;

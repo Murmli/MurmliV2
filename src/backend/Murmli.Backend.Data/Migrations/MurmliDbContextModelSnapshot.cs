@@ -224,6 +224,46 @@ namespace Murmli.Backend.Data.Migrations
                     b.ToTable("item_refinements", "ai");
                 });
 
+            modelBuilder.Entity("Murmli.Backend.Data.Billing.BillingSettingChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<string>("NewValue")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("new_value");
+
+                    b.Property<string>("OldValue")
+                        .HasColumnType("text")
+                        .HasColumnName("old_value");
+
+                    b.Property<string>("SettingName")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("setting_name");
+
+                    b.HasKey("Id")
+                        .HasName("pk_setting_changes");
+
+                    b.HasIndex("AccountId")
+                        .HasDatabaseName("ix_setting_changes_account_id");
+
+                    b.HasIndex("SettingName", "ChangedAt")
+                        .HasDatabaseName("ix_setting_changes_setting_name_changed_at");
+
+                    b.ToTable("setting_changes", "billing");
+                });
+
             modelBuilder.Entity("Murmli.Backend.Data.Billing.BillingSettingEntry", b =>
                 {
                     b.Property<string>("Name")
@@ -231,6 +271,7 @@ namespace Murmli.Backend.Data.Migrations
                         .HasColumnName("name");
 
                     b.Property<string>("Value")
+                        .IsConcurrencyToken()
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("value");
@@ -1467,6 +1508,15 @@ namespace Murmli.Backend.Data.Migrations
                         .HasForeignKey("AccountId")
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_item_refinements_balances_account_id");
+                });
+
+            modelBuilder.Entity("Murmli.Backend.Data.Billing.BillingSettingChange", b =>
+                {
+                    b.HasOne("Murmli.Backend.Data.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_setting_changes_users_account_id");
                 });
 
             modelBuilder.Entity("Murmli.Backend.Data.Billing.CreditBalance", b =>

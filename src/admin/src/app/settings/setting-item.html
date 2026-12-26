@@ -1,0 +1,33 @@
+@if (text().productId; as productId) {
+	<h3 class="font-semibold">Produkt <span class="font-mono wrap-anywhere">{{ productId }}</span></h3>
+}
+@if (text().label !== setting().name) {
+	<p class="font-mono text-sm wrap-anywhere text-ink-secondary">{{ setting().name }}</p>
+}
+<dl class="mt-2 grid gap-x-6 sm:grid-cols-[auto_1fr]">
+	<dt class="text-ink-secondary">Aktueller Wert</dt>
+	<dd class="font-semibold wrap-anywhere">{{ value() }}</dd>
+	<dt class="mt-2 text-ink-secondary sm:mt-0">Erlaubt</dt>
+	<dd>{{ range() }}</dd>
+</dl>
+@if (!setting().isValid) {
+	<p class="mt-3 border-l-4 border-primary pl-3 font-semibold wrap-anywhere text-primary-text">
+		@if (setting().storedValue === null) {
+			In der Datenbank fehlt dieser Wert, deshalb gilt der Standard.
+		} @else {
+			In der Datenbank steht der ungültige Wert „{{ setting().storedValue }}“, deshalb gilt der Standard.
+		}
+	</p>
+}
+@if (isSaved()) {
+	<p role="status" class="mt-3">Gespeichert. Der neue Wert gilt spätestens nach {{ appliesWithin() }} überall.</p>
+}
+@if (isEditing()) {
+	<app-setting-editor class="mt-4 block" [setting]="setting()" [title]="title()" [lowerWarning]="text().lowerWarning" (saved)="finish(); history.reload()" (conflicted)="history.reload()" (cancelled)="isEditing.set(false)" />
+}
+<div class="mt-4 flex flex-wrap gap-3">
+	@if (!isEditing()) {
+		<button #editButton type="button" class="button" [attr.aria-label]="'Ändern: ' + title()" (click)="edit()">Ändern</button>
+	}
+	<app-change-history #history [url]="store.changesUrl(setting().name)" [subject]="title()" [describeValue]="describeStoredText" />
+</div>

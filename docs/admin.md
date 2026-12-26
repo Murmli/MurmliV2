@@ -1,12 +1,13 @@
 # Admin-Bereich
 
-Eigene Web-App für die Verwaltung von Murmli, in Dev die Container App `admin`. Freigeschaltete Konten sollen hier Einstellungen ändern und Auswertungen ansehen, beides geht bisher nur per SQL in der Datenbank der Umgebung. Derzeit gibt es die [Anmeldung mit Apple oder Google](#anmeldung-und-session), die eigene Konto-ID, das Abmelden und für Konten mit [Zugang](#zugang) eine Startseite ohne Inhalte. Anmelden kann sich jedes Konto, eine erste Anmeldung legt wie in der App eines an. Freischalten kann es nur ein Mensch in der Datenbank ([authentication.md](authentication.md#zugang-zum-admin-bereich)). Entschieden, aber noch nicht gebaut: die Einstellungen ([#325](https://github.com/Murmli/MurmliV2/issues/325)) und die Auswertung der KI ([#326](https://github.com/Murmli/MurmliV2/issues/326)). Jeder Punkt entfällt hier mit seiner Umsetzung.
+Eigene Web-App für die Verwaltung von Murmli, in Dev die Container App `admin`. Freigeschaltete Konten sehen und ändern hier die [Einstellungen](#einstellungen) zu Abo und Credits. Ohne [Zugang](#zugang) gibt es nur die [Anmeldung mit Apple oder Google](#anmeldung-und-session), die eigene Konto-ID und das Abmelden. Anmelden kann sich jedes Konto, eine erste Anmeldung legt wie in der App eines an. Freischalten kann es nur ein Mensch in der Datenbank ([authentication.md](authentication.md#zugang-zum-admin-bereich)). Entschieden, aber noch nicht gebaut: die Auswertung der KI ([#326](https://github.com/Murmli/MurmliV2/issues/326)), bis dahin gibt es sie nur per SQL. Der Satz entfällt mit ihrer Umsetzung.
 
 ## Aufbau
 
 - Angular 22 mit Tailwind 4 in `src/admin`, statisch gebaut und ausgeliefert von nginx aus `src/admin/Dockerfile`. `nginx.conf` ersetzt dort `conf.d/default.conf`, die `nginx.conf` des Images bleibt. Alles Dynamische läuft im Browser.
-- Die Routen stehen in `src/app/app.routes.ts`: die Startseite (`start/`) und für jeden unbekannten Pfad „Seite nicht gefunden“ (`not-found/`). Beide erscheinen erst nach der Anmeldung und nur mit [Zugang](#zugang).
-- Die Oberfläche gibt es nur auf Deutsch, die Texte stehen direkt in den Templates.
+- Die Routen stehen in `src/app/app.routes.ts`: die Startseite (`start/`, noch ohne Inhalte), `/einstellungen` ([Einstellungen](#einstellungen), `settings/`) und für jeden unbekannten Pfad „Seite nicht gefunden“ (`not-found/`). Alle erscheinen erst nach der Anmeldung und nur mit [Zugang](#zugang), ebenso die Navigation in der Kopfzeile (`app.html`).
+- `shared/` enthält, was jede Seite nutzt, die etwas ändert: `ConfirmDialog` lässt eine Änderung bestätigen, seinen Inhalt gibt die Seite vor. `ChangeHistory` zeigt die bisherigen Änderungen, es braucht dafür die Adresse eines Endpunkts, der wie [`GET /v1/admin/settings/{name}/changes`](api.md#einstellungen) antwortet, den Namen dessen, was geändert wurde, und eine Funktion, die einen Wert in Worte fasst.
+- Die Oberfläche gibt es nur auf Deutsch, die Texte stehen direkt in den Templates. Ausgenommen sind in `settings/` die Bezeichnungen und Erklärungen der Einstellungen (`setting-text.ts`) und die Wörter, die zur Darstellung eines Werts gehören (`setting-value.ts`, „kein Eintrag“ in `setting-item.ts`).
 - Die Farben stehen als Theme von Tailwind in `src/styles.css`, hell und dunkel nach der Einstellung des Systems.
 
 ### Anmeldung und Session
@@ -18,7 +19,7 @@ Wie sich die Seite bei Apple, Google und `auth` anmeldet, steht in [authenticati
 | `restoring` | Hinweis, dass die Anmeldung geprüft wird |
 | `unavailable` | „Murmli ist gerade nicht erreichbar.“ mit „Erneut versuchen“ |
 | `signed-out` | Anmeldeseite (`sign-in/`), auch während einer laufenden Anmeldung, sie zeigt Fortschritt und Fehler |
-| `signed-in` | Kopfzeile mit Konto-ID und Abmelden, darunter je nach [Zugang](#zugang) die Seite zur Adresse oder etwas anderes |
+| `signed-in` | Kopfzeile mit Konto-ID, Abmelden und, mit Zugang, der Navigation, darunter je nach [Zugang](#zugang) die Seite zur Adresse oder etwas anderes |
 
 - Wiederherstellen: Beim Laden und nach jeder Anmeldung holt `restore()` ein JWT bei `auth` und die Konto-ID per `GET /v1/users/me`, das ein fehlendes Konto anlegt. Nur ein 401 von `GET /api/auth/token` heißt abgemeldet, alles andere ist ein Ausfall und führt zu `unavailable`. Einen Timeout gibt es wie in der App nicht ([app.md](app.md#entscheidungen)): Nimmt ein Dienst Verbindungen an, ohne zu antworten (lokal etwa nach `aspire resource auth stop`), bleibt die Seite beim Fortschritt stehen.
 - Erneuern: `accessTokenInterceptor` hängt das JWT an jeden Aufruf unter `/v1/` der API. Läuft es in weniger als 60 Sekunden ab, gezählt ab Empfang statt nach der Uhr des Geräts, holt `Session` vorher ein neues, für gleichzeitige Aufrufe nur eines.
@@ -40,6 +41,19 @@ Ob das angemeldete Konto Zugang hat, weiß nur der Service `AdminAccess` (`src/a
 - Die Anzeige ist nur Bedienung, die Daten schützt allein die API: Sie prüft den Zugang bei jeder Anfrage.
 - Entzug: `adminAccessInterceptor` achtet bei jedem Aufruf unter `/v1/admin/` auf 403 mit dem Problem-Typ `admin-access-missing` und wechselt dann zu „Kein Zugang“, welche Seite den Aufruf auch gemacht hat. Bis zum nächsten solchen Aufruf bleibt eine offene Seite stehen. Jede andere 403, etwa von einem Proxy, ist ein gewöhnlicher Fehler des Aufrufs, bei der Prüfung selbst also `unavailable`.
 - „Erneut prüfen“ und „Erneut versuchen“ rufen `restore()` auf, statt nur den Zugang neu zu prüfen: Ein JWT überdauert die Löschung seines Kontos, und die Seite zeigte sonst weiter die Konto-ID eines gelöschten Kontos.
+
+### Einstellungen
+
+Die Seite `/einstellungen` zeigt jede Einstellung zu Abo und Credits und ändert sie ([#325](https://github.com/Murmli/MurmliV2/issues/325)). Was eine Änderung bewirkt, was danach noch zu tun ist und was im Protokoll steht, beschreibt [billing.md](billing.md#einen-wert-ändern), die Endpunkte [api.md](api.md#einstellungen).
+
+- Jede Einstellung steht mit Bezeichnung, Erklärung, technischem Namen, geltendem Wert und erlaubtem Bereich da, die [je Produkt](billing.md#einstellungen-je-produkt) unter einer gemeinsamen Bezeichnung mit der Produkt-Id. Gilt der Standard, weil der Eintrag fehlt oder ungültig ist, sagt die Seite das und zeigt den ungültigen Text.
+- Bezeichnung und Erklärung findet `setting-text.ts` über den Namen bis zum ersten Punkt. Ohne Text erscheint nur der technische Name. Repo und Bundle sind öffentlich, deshalb sagen die Texte nur, was in [billing.md](billing.md#einstellungen) steht.
+- Art, Bereich und die Zeit, nach der eine Änderung spätestens überall gilt, kommen aus der API, keine Grenze steht im Code der Seite. Sie prüft die Eingabe damit vorab, maßgeblich ist die Prüfung der API.
+- Die Eingabe folgt der Art: eine Zahl, eine Dauer in Tagen, Stunden, Minuten und Sekunden oder Ja und Nein.
+- Gespeichert wird erst, wenn die Person alten und neuen Wert bestätigt hat. Löscht ein kleinerer Wert Daten, warnt der Dialog davor. Einen Wert, der schon gilt, sendet die Seite nicht, außer der Eintrag fehlt oder ist ungültig. Dass er noch gilt, sagt sie erst, nachdem sie den aktuellen Wert geladen hat.
+- Hat sich der Wert inzwischen geändert (409 `setting-changed` oder der eben geladene Wert), zeigt die Seite den aktuellen und lässt die Eingabe stehen. Gesendet wird sie erst, wenn die Person erneut speichert und bestätigt. Wer ihn geändert hat, sagt nur der Verlauf: Es kann auch das eigene Konto gewesen sein, in einem anderen Tab oder mit einem Speichern, dessen Ausgang unklar blieb.
+- Scheitert das Speichern anders, kann der Wert trotzdem gespeichert sein, etwa wenn nur die Antwort verloren ging. Die Seite lädt deshalb den aktuellen Wert: Ist es der gesendete, meldet sie ihn als gespeichert, sonst das Speichern als fehlgeschlagen. Lässt er sich nicht laden, sagt sie, dass der Ausgang unklar ist.
+- Den Verlauf lädt die Seite erst beim Aufklappen. Er nennt Zeitpunkt, alten und neuen Wert und den aktuellen Anzeigenamen, nach der Löschung des Kontos „Gelöschtes Konto“.
 
 ## Adressen
 
@@ -121,6 +135,8 @@ Den Container baut und startet `aspire run` unter `http://localhost:5022`. Dort 
 
 Der Test-Nutzer hat [Zugang](#zugang) von selbst. Die Seite „Kein Zugang“ erscheint mit jedem anderen lokalen Konto, das wie in [sync.md](sync.md#abgleich-lokal-ausprobieren) angelegt ist und sich im selben Formular anmeldet.
 
+Die [Einstellungen](#einstellungen) lassen sich lokal frei ändern: Ihre Werte sind erfunden, und die Datenbank beginnt bei jedem Start leer. Welche je Produkt gibt es dort nur mit einem eigenen User-Secret ([billing.md](billing.md#revenuecat-lokal)).
+
 Nur das Image prüfen, ohne Backend, unter `http://localhost:8080`:
 
 ```bash
@@ -152,6 +168,8 @@ Dort erscheint nur „Murmli ist gerade nicht erreichbar.“, auch neben `aspire
 | Google nur über den Button, ohne One Tap und ohne das Flag `use_fedcm_for_button` | Ein Ablauf für alle Browser und nur auf Klick. Verworfen: One Tap (blendet sich ungefragt ein und verlangt FedCM), das Flag (wirkt nur in Chrome, es gäbe zwei Abläufe zu prüfen). Google kann FedCM am Button auch selbst einschalten, deshalb `identity-credentials-get` nie per `Permissions-Policy` sperren. |
 | Meldungen von Googles Platzhalter hingenommen, keine Nonce in nginx | Der fertige Button braucht nichts davon. Verworfen: `'unsafe-inline'` und `data:` (lockerten die CSP für die ganze App), eine Nonce je Antwort per `sub_filter` (hülfe nur dem `<style>` des Platzhalters, nicht seinen `style`-Attributen und dem Bild, und nginx verlöre für die Seite `ETag` und 304), Hashes (brächen mit jeder Änderung an Googles Skript). |
 | Google auf iPhone und iPad nicht zugesichert | Google dokumentiert dort wegen des Tracking-Schutzes von Safari (ITP) nur den Redirect-Modus, das Popup ist dort ungeprüft. Betroffen sind nur Google-Konten auf diesen Geräten. Verworfen: der Redirect-Modus, er bräuchte einen öffentlichen Endpunkt, der das ID-Token per `POST` annimmt. |
+| Bezeichnungen und Erklärungen der Einstellungen in der Oberfläche statt in der API | Die API liefert wie für die App nur Kennungen. Verworfen: Texte aus der API (deutsche Sätze im Backend, die nur diese eine Seite zeigt). |
+| Zahlen im Textfeld (`inputmode="numeric"`) statt `type="number"` | Die Seite zeigt Zahlen mit Punkt als Tausendertrennzeichen, und ein Zahlenfeld des Browsers läse „1.000“ als 1. |
 | Kein Inlining von kritischem CSS (`inlineCritical: false`) | Angular schreibt sonst ein `<style>` und ein Inline-Skript in die `index.html`. Die CSP blockiert beide, und die Seite erscheint ohne Styles. |
 | Keine Styles an Komponenten, nur Tailwind | Angular fügt sie zur Laufzeit als `<style>` ein, die CSP blockiert sie still. Verworfen: `'unsafe-inline'` und eine Nonce je Antwort, beides lockert die CSP ohne Not. |
 | Nur Biome, kein ESLint | Ein Linter wie in `src/auth` und `src/website`, die Templates prüft der Compiler von Angular beim Build streng. `angular-eslint` brächte rund 100 weitere Pakete. Biome unterstützt Angular noch nicht offiziell ([biomejs/biome#9513](https://github.com/biomejs/biome/issues/9513)): Es prüft nur Templates in `.html`-Dateien, scheitert an `<` in Ausdrücken, und sein Formatter für HTML bleibt aus, weil er `@switch` und `@let` zerstört. Die Regel `useValidAnchor` ist aus, weil sie `routerLink` nicht kennt und jeden solchen Link ohne `href` meldet. |
