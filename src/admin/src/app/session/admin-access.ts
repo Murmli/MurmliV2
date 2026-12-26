@@ -1,37 +1,49 @@
 import { httpResource } from "@angular/common/http";
-import { computed, inject, linkedSignal, Service } from "@angular/core";
+import { inject, linkedSignal } from "@angular/core";
+import {
+	patchState,
+	signalStore,
+	withComputed,
+	withLinkedState,
+	withMethods,
+	withProps,
+} from "@ngrx/signals";
 import { CONFIGURATION } from "../configuration";
 import { Session } from "./session";
 
-@Service()
-export class AdminAccess {
-	private readonly session = inject(Session);
-	private readonly configuration = inject(CONFIGURATION);
-	private readonly check = httpResource(() =>
-		this.session.state().status === "signed-in"
-			? `${this.configuration.apiOrigin}/v1/admin/access`
-			: undefined,
-	);
-	private readonly isMissing = linkedSignal({
-		source: this.session.state,
-		computation: () => false,
-	});
-
-	readonly state = computed(() => {
-		if (this.isMissing()) {
-			return "missing";
-		}
-		switch (this.check.status()) {
-			case "resolved":
-				return "granted";
-			case "error":
-				return "unavailable";
-			default:
-				return "checking";
-		}
-	});
-
-	markMissing(): void {
-		this.isMissing.set(true);
-	}
-}
+export const AdminAccess = signalStore(
+	{ providedIn: "root" },
+	withProps(() => ({
+		_session: inject(Session),
+		_url: `${inject(CONFIGURATION).apiOrigin}/v1/admin/access`,
+	})),
+	withProps(({ _session, _url }) => ({
+		_check: httpResource(() =>
+			_session.state().status === "signed-in" ? _url : undefined,
+		),
+	})),
+	withLinkedState(({ _session }) => ({
+		_isMissing: linkedSignal({
+			source: _session.state,
+			computation: () => false,
+		}),
+	})),
+	withComputed(({ _check, _isMissing }) => ({
+		state: () => {
+			if (_isMissing()) {
+				return "missing";
+			}
+			switch (_check.status()) {
+				case "resolved":
+					return "granted";
+				case "error":
+					return "unavailable";
+				default:
+					return "checking";
+			}
+		},
+	})),
+	withMethods((store) => ({
+		markMissing: () => patchState(store, { _isMissing: true }),
+	})),
+);

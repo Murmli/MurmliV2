@@ -7,9 +7,9 @@
 		<p role="alert" class="mt-6 text-primary-text">Die Preise konnten nicht neu geladen werden. Diese Seite zeigt vielleicht einen alten Stand.</p>
 		<button type="button" class="button mt-3" (click)="store.refresh()">Preise neu laden</button>
 	}
-	@if (store.usage.error()) {
+	@if (store.hasTodayFailed()) {
 		<p role="alert" class="mt-6 text-primary-text">Welcher Preis heute gilt, konnte nicht geladen werden.</p>
-		<button type="button" class="button mt-3" (click)="store.usage.reload()">Heutigen Tag erneut laden</button>
+		<button type="button" class="button mt-3" (click)="store.reloadToday()">Heutigen Tag erneut laden</button>
 	}
 	@if (isAdding()) {
 		<h2 class="mt-8 text-xl font-semibold">Neuer Preis</h2>
@@ -29,5 +29,5 @@
 	<p role="status" class="mt-6 text-ink-secondary">Die Preise werden geladen.</p>
 } @else {
 	<p role="alert" class="mt-6 text-primary-text">Die Preise konnten nicht geladen werden.</p>
-	<button type="button" class="button mt-6" (click)="store.list.reload()">Erneut versuchen</button>
+	<button type="button" class="button mt-6" (click)="store.reload()">Erneut versuchen</button>
 }

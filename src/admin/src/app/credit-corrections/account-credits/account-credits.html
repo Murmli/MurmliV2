@@ -15,7 +15,7 @@
 			Für dieses Konto bezahlt gerade ein anderes. Eine Korrektur am eigenen Kontostand wirkt erst, wenn die Mitgliedschaft in der Abo-Teilung endet.
 		</p>
 	}
-	@if (isLocked()) {
+	@if (store.isLocked()) {
 		@if (status() === "locked") {
 			<p role="alert" class="mt-4 text-primary-text">Das Konto wurde inzwischen gesperrt. Es wurde nichts gebucht.</p>
 		}

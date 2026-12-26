@@ -96,7 +96,7 @@ export class IdentityProviders {
 	);
 
 	async signInWithApple(): Promise<void> {
-		this.attempt.failure.set(null);
+		this.attempt.forgetFailure();
 		let identityToken: string;
 		try {
 			// Browsers only allow the popup during the click, so nothing may be awaited before
@@ -105,7 +105,7 @@ export class IdentityProviders {
 		} catch (error) {
 			const code = (error as { error?: string } | undefined)?.error ?? "";
 			if (!appleCancellations.has(code)) {
-				this.attempt.failure.set(
+				this.attempt.reportFailure(
 					code === "popup_blocked_by_browser" ? "popup-blocked" : "failed",
 				);
 			}

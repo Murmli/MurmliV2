@@ -414,6 +414,25 @@ describe("CreditCorrections", () => {
 			},
 		);
 
+		it("books what the confirmation shows when the amount changes between the submit and the next rendering", async () => {
+			await openOwnAccount();
+			await enter("Gutschrift", "10", "Kulanz");
+			findButton("Korrigieren").click();
+			type(findInputs()[2], "100");
+			await settle();
+			await showAccount({ balance: 500 });
+
+			expect(readDialog()?.slice(4)).toEqual(["100", "Kulanz", "500", "600"]);
+
+			await click("Gutschreiben");
+			const call = expectCorrection();
+
+			expect(call.request.body.amount).toBe(100);
+
+			await answer(call, { ...account, balance: 600 });
+			await showAccount({ balance: 600 });
+		});
+
 		it("shows the balance of the answer at once, then the new entry, and empties the form", async () => {
 			await openOwnAccount();
 			await answer(await sendCredit("1500"), { ...account, balance: 1590 });

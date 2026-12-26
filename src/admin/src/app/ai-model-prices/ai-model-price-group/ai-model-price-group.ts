@@ -12,11 +12,7 @@ import {
 import { ChangeHistory } from "../../shared/change-history/change-history";
 import { ConfirmDialog } from "../../shared/confirm-dialog/confirm-dialog";
 import { replaceLostFocus } from "../../shared/lost-focus";
-import {
-	type AiModelPrice,
-	type AiModelPriceChange,
-	isSameState,
-} from "../ai-model-price";
+import type { AiModelPrice, AiModelPriceChange } from "../ai-model-price";
 import { AiModelPriceEditor } from "../ai-model-price-editor/ai-model-price-editor";
 import { AiModelPriceStore } from "../ai-model-price-store";
 import {
@@ -99,24 +95,8 @@ export class AiModelPriceGroup {
 		if (await dialog.confirm()) {
 			const { validFrom } = price.state;
 			this.deletion.set({ status: "running", validFrom });
-			this.deletion.set({ status: await this.tryDeletion(price), validFrom });
+			this.deletion.set({ status: await this.store.delete(price), validFrom });
 			replaceLostFocus(this.injector, this.heading);
-		}
-	}
-
-	private async tryDeletion(price: AiModelPrice) {
-		try {
-			await this.store.delete(price);
-			return "succeeded";
-		} catch {
-			if (!(await this.store.refresh())) {
-				return "outcome-unknown";
-			}
-			const current = this.store.prices().find(({ id }) => id === price.id);
-			if (!current) {
-				return "succeeded";
-			}
-			return isSameState(current.state, price.state) ? "failed" : "changed";
 		}
 	}
 }

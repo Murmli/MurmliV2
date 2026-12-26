@@ -28,7 +28,25 @@ vor.
 - `inject()` statt Konstruktor-Parameter.
 - `@Service()` statt `@Injectable({ providedIn: 'root' })`. `@Injectable` nur,
   wo `@Service()` nicht reicht (etwa `useClass` oder ein anderer Scope als
-  `root`).
+  `root`). Beides gilt nicht für Stores.
+- Zustand, den mehrere Komponenten teilen oder der Aufrufe der API steuert, in
+  einem `signalStore` aus `@ngrx/signals`, Ausnahmen nennen die Bereichsregeln.
+  Zustand von Formular, Dialog, Fokus und Ansicht bleibt als `signal` in der
+  Komponente, auch das Modell von `form()`. Kein Store je Editor.
+- Stores ohne `providedIn` in den `providers` der Komponente,
+  `{ providedIn: 'root' }` nur für Zustand der ganzen App.
+- Zustand eines Stores nur in dessen Methoden ändern, mit `patchState`, den
+  Wert einer `httpResource` mit deren `set` oder `update`.
+  `protectedState: false` nie.
+- `httpResource` eines Stores privat (`_`) in `withProps`, nach außen nur per
+  `asReadonly()` oder als abgeleitete Werte, nie in `withState` kopieren.
+  Änderungen als `async`-Methode, ihr Ausgang ist der Rückgabewert, kein
+  `rxMethod` dafür.
+- `_` schützt nur beim Kompilieren: Geheimnisse und Tokens nie in `withState`
+  oder `withProps`.
+- `signalStoreFeature` erst ab zwei Stores, die es brauchen.
+  `@ngrx/signals/resource` nicht nutzen, solange es experimentell ist.
+- Stores über die Seite testen, die sie nutzt.
 - `httpResource` nur zum Lesen, Änderungen über `HttpClient`. `value()` einer
   Resource erst nach `hasValue()` lesen, im Fehlerzustand wirft es.
 - Dialoge, Menüs, Popover und andere Overlays mit `@angular/cdk` bauen, nie

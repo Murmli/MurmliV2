@@ -23,10 +23,8 @@ import {
 import { ChangeHistory } from "../../shared/change-history/change-history";
 import { ConfirmDialog } from "../../shared/confirm-dialog/confirm-dialog";
 import { replaceLostFocus } from "../../shared/lost-focus";
-import type { CreditCorrection } from "../account";
 import {
 	AccountCreditsStore,
-	type CreditCorrectionOperation,
 	type CreditCorrectionOutcome,
 } from "../account-credits-store";
 import { AccountSummary } from "../account-summary/account-summary";
@@ -39,12 +37,6 @@ import {
 	readAmount,
 	readDraft,
 } from "../credit-correction-value";
-
-interface PreparedCorrection extends CreditCorrection {
-	readonly balance: number;
-	/** Only where the same correction was already sent without an answer. */
-	readonly operationId?: string;
-}
 
 @Component({
 	imports: [ChangeHistory, ConfirmDialog, AccountSummary, FormField, FormRoot],
@@ -76,37 +68,14 @@ export class AccountCredits implements OnInit {
 				changedBy: correction.authorDisplayName,
 			})) ?? [],
 	);
-	protected readonly isLocked = computed(
-		() => this.store.credits()?.account.isRefundLocked ?? false,
-	);
 	private readonly draft = signal(emptyDraft);
 	protected readonly isDeduction = computed(
 		() => this.draft().direction === "deduction",
 	);
-	private readonly unanswered = signal<
-		readonly (CreditCorrectionOperation & PreparedCorrection)[]
-	>([]);
 	/** What the dialog shows and what is sent. */
-	protected readonly correction = computed<PreparedCorrection | null>(() => {
+	protected readonly correction = computed(() => {
 		const entry = readDraft(this.draft());
-		const credits = this.store.credits();
-		if (entry === null || credits === null) {
-			return null;
-		}
-		// With its balance too: the current one may already contain this correction
-		return (
-			this.unanswered().find(
-				({ amount, reason }) =>
-					amount === entry.amount && reason === entry.reason,
-			) ?? { ...entry, balance: credits.account.balance }
-		);
-	});
-	private readonly isCovered = computed(() => {
-		const correction = this.correction();
-		return (
-			correction !== null &&
-			(correction.amount > 0 || correction.balance + correction.amount >= 0)
-		);
+		return entry && this.store.prepare(entry);
 	});
 	protected readonly correctionForm = form(
 		this.draft,
@@ -155,7 +124,7 @@ export class AccountCredits implements OnInit {
 		effect(() => {
 			this.store.isMissing();
 			this.store.hasFailed();
-			this.isLocked();
+			this.store.isLocked();
 			this.isBusy();
 			untracked(() => replaceLostFocus(this.injector, this.heading));
 		});
@@ -176,58 +145,29 @@ export class AccountCredits implements OnInit {
 	}
 
 	private async confirmAndSend(): Promise<undefined> {
-		if (!(await this.checkBalance())) {
-			return;
-		}
+		this.status.set("checking");
+		const obstacle = await this.store.check(this.accountId(), this.correction);
+		this.status.set(obstacle ?? "idle");
 		const correction = this.correction();
-		if (correction === null) {
+		if (
+			obstacle !== null ||
+			correction === null ||
+			this.store.isMissing() ||
+			this.store.isLocked()
+		) {
 			return;
 		}
-		const operation = { operationId: crypto.randomUUID(), ...correction };
 		if (await this.dialog().confirm()) {
-			await this.send(operation);
-		} else if (this.unanswered().length > 0) {
+			this.status.set("sending");
+			const outcome = await this.store.send(this.accountId(), correction);
+			this.status.set(outcome);
+			if (outcome === "booked") {
+				this.correctionForm().reset(emptyDraft);
+				this.isRefused.set(false);
+				this.isHistoryOpen.set(true);
+			}
+		} else if (this.store.hasUnanswered()) {
 			this.status.set("unanswered");
-		}
-	}
-
-	// The page can be older than the database. A repetition keeps the balance from before its first attempt
-	private async checkBalance(): Promise<boolean> {
-		if (this.correction()?.operationId === undefined) {
-			this.status.set("checking");
-			await this.store.load(this.accountId());
-			if (this.store.hasFailed()) {
-				this.status.set("not-loaded");
-				return false;
-			}
-			if (!this.isCovered()) {
-				this.status.set("insufficient");
-				return false;
-			}
-		}
-		this.status.set("idle");
-		return !this.store.isMissing() && !this.isLocked();
-	}
-
-	private async send(
-		operation: CreditCorrectionOperation & PreparedCorrection,
-	): Promise<void> {
-		this.status.set("sending");
-		const outcome = await this.store.correct(this.accountId(), operation);
-		this.unanswered.update((operations) => [
-			...operations.filter(
-				({ operationId }) => operationId !== operation.operationId,
-			),
-			...(outcome === "unanswered" ? [operation] : []),
-		]);
-		this.status.set(outcome);
-		if (outcome === "booked") {
-			this.correctionForm().reset(emptyDraft);
-			this.isRefused.set(false);
-			this.isHistoryOpen.set(true);
-		}
-		if (["booked", "locked", "missing", "unanswered"].includes(outcome)) {
-			this.load();
 		}
 	}
 }

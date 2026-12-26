@@ -2,7 +2,7 @@
 <p class="mt-4">
 	Eine Gutschrift gibt einem Konto Credits, ein Abzug nimmt ihm welche. Eine gebuchte Korrektur bleibt stehen, eine falsche gleichst du mit einer weiteren aus.
 </p>
-@if (accountId(); as accountId) {
+@if (store.accountId(); as accountId) {
 	<app-account-credits class="mt-8 block" [accountId]="accountId" (closed)="close()" />
 } @else {
 	<form [formRoot]="searchForm" class="mt-8 flex max-w-xl flex-col gap-4" aria-label="Konto suchen">
@@ -17,11 +17,11 @@
 		</div>
 		<div class="flex flex-wrap gap-3">
 			<button type="submit" class="button">Suchen</button>
-			<button type="button" class="button" (click)="chooseOwnAccount()">Mein Konto</button>
+			<button type="button" class="button" (click)="store.chooseOwnAccount()">Mein Konto</button>
 		</div>
 	</form>
-	@if (result.hasValue()) {
-		@let found = result.value();
+	@if (store.result.hasValue()) {
+		@let found = store.result.value();
 		<h2 class="mt-10 text-xl font-semibold">Treffer</h2>
 		<p role="status" class="mt-1 text-ink-secondary">
 			@if (found.hasMore) {
@@ -44,14 +44,14 @@
 			@for (account of found.accounts; track account.accountId) {
 				<li class="border-l-2 border-primary pl-4">
 					<app-account-summary [account]="account" />
-					<button type="button" class="button mt-3" [attr.aria-label]="'Auswählen: ' + (account.displayName ?? 'Ohne Anzeigenamen') + ', ' + account.accountId" (click)="accountId.set(account.accountId)">Auswählen</button>
+					<button type="button" class="button mt-3" [attr.aria-label]="'Auswählen: ' + (account.displayName ?? 'Ohne Anzeigenamen') + ', ' + account.accountId" (click)="store.choose(account.accountId)">Auswählen</button>
 				</li>
 			}
 		</ul>
-	} @else if (result.isLoading()) {
+	} @else if (store.result.isLoading()) {
 		<p role="status" class="mt-10 text-ink-secondary">Das Konto wird gesucht.</p>
-	} @else if (result.error() && !isRefused()) {
+	} @else if (store.result.error() && !isRefused()) {
 		<p role="alert" class="mt-10 text-primary-text">Die Suche ist fehlgeschlagen.</p>
-		<button type="button" class="button mt-6" (click)="result.reload()">Erneut versuchen</button>
+		<button type="button" class="button mt-6" (click)="store.reload()">Erneut versuchen</button>
 	}
 }

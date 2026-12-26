@@ -18,9 +18,8 @@ import {
 	validate,
 } from "@angular/forms/signals";
 import { ConfirmDialog } from "../../shared/confirm-dialog/confirm-dialog";
-import { hasProblemType } from "../../shared/problem-type";
 import type { Setting } from "../setting";
-import { SettingStore } from "../setting-store";
+import { type SettingOutcome, SettingStore } from "../setting-store";
 import {
 	createDraft,
 	describeRange,
@@ -33,9 +32,6 @@ import {
 } from "../setting-value";
 
 type EntryError = ValidationError.WithoutFieldTree;
-
-const settingChanged = "tag:murmli.de,2026:setting-changed";
-const settingValueInvalid = "tag:murmli.de,2026:setting-value-invalid";
 
 @Component({
 	imports: [ConfirmDialog, FormField, FormRoot],
@@ -51,14 +47,7 @@ export class SettingEditor {
 	readonly conflicted = output();
 	readonly cancelled = output();
 	protected readonly status = signal<
-		| "idle"
-		| "checking"
-		| "not-loaded"
-		| "saving"
-		| "failed"
-		| "outcome-unknown"
-		| "conflict"
-		| "conflict-not-loaded"
+		"idle" | "checking" | "saving" | SettingOutcome
 	>("idle");
 	protected readonly isBusy = computed(
 		() => this.status() === "checking" || this.status() === "saving",
@@ -132,79 +121,33 @@ export class SettingEditor {
 		}
 		const text = formatValue(setting.kind, newValue);
 		if (setting.isValid && text === setting.value) {
-			return this.checkUnchanged(setting);
+			this.status.set("checking");
+			return this.finish(await this.store.checkUnchanged(setting));
 		}
-		return (await this.dialog().confirm())
-			? this.save(setting, text)
-			: undefined;
-	}
-
-	// The page can be older than the database
-	private async checkUnchanged({
-		name,
-		storedValue,
-	}: Setting): Promise<EntryError | undefined> {
-		this.status.set("checking");
-		try {
-			const current = await this.store.refresh(name);
-			if (current.storedValue === storedValue) {
-				this.status.set("idle");
-				return { kind: "unchanged" };
-			}
-			this.reportConflict();
-		} catch {
-			this.status.set("not-loaded");
-		}
-		return undefined;
-	}
-
-	private async save(
-		setting: Setting,
-		text: string,
-	): Promise<EntryError | undefined> {
-		this.status.set("saving");
-		try {
-			await this.store.change(setting, text);
-		} catch (error) {
-			if (hasProblemType(error, settingValueInvalid)) {
-				this.status.set("idle");
-				return { kind: "rejected" };
-			}
-			await (hasProblemType(error, settingChanged)
-				? this.loadCurrentValue(setting)
-				: this.findOutcome(setting, text));
+		if (!(await this.dialog().confirm())) {
 			return undefined;
 		}
-		this.saved.emit();
-		return undefined;
+		this.status.set("saving");
+		return this.finish(await this.store.change(setting, text));
 	}
 
-	private async loadCurrentValue({ name }: Setting): Promise<void> {
-		try {
-			await this.store.refresh(name);
-			this.reportConflict();
-		} catch {
-			this.status.set("conflict-not-loaded");
+	private finish(outcome: SettingOutcome): EntryError | undefined {
+		// Stays busy once saved, or a click before the next rendering would still cancel
+		if (outcome !== "saved") {
+			this.status.set(outcome);
 		}
-	}
-
-	private reportConflict(): void {
-		this.status.set("conflict");
-		this.conflicted.emit();
-	}
-
-	// The server may have stored the value although its answer got lost
-	private async findOutcome({ name }: Setting, text: string): Promise<void> {
-		try {
-			// Not from the input, which changes only with the next rendering
-			const { storedValue } = await this.store.refresh(name);
-			if (storedValue === text) {
+		switch (outcome) {
+			case "unchanged":
+			case "rejected":
+				return { kind: outcome };
+			case "conflict":
+				this.conflicted.emit();
+				return undefined;
+			case "saved":
 				this.saved.emit();
-			} else {
-				this.status.set("failed");
-			}
-		} catch {
-			this.status.set("outcome-unknown");
+				return undefined;
+			default:
+				return undefined;
 		}
 	}
 }
