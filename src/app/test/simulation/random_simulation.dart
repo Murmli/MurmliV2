@@ -14,7 +14,7 @@ void main() {
   final steps = parseSteps(requireVariable(stepsVariable));
   late final serverTime = environment.readServerTime();
   final modes = parseModes(requireVariable(modesVariable));
-  final totals = {for (final mode in modes) mode: RunCounts()};
+  final totals = {for (final mode in modes) mode: RunCounts(mode)};
 
   tearDownAll(
     () => debugPrintSynchronously(

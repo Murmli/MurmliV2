@@ -10,6 +10,7 @@ import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../tool/sync_simulation/arguments.dart';
 import '../helpers/authentication.dart';
 import 'checks/recorded_exchanges.dart';
 import 'convergence.dart';
@@ -19,31 +20,19 @@ import 'environment/loopback_guard.dart';
 import 'environment/network_fault.dart';
 import 'environment/routed_secure_storage.dart';
 import 'environment/simulation_environment.dart';
+import 'random/disturbances/random_fault.dart';
 import 'simulated_device_setup.dart';
 
 // Reserved for documentation and never routed.
 final _foreignApi = Uri.parse('http://192.0.2.1:5020');
-final _emptySyncResponse = _syncResponse([]);
-
-String _syncResponse(List<Json> results) => jsonEncode({
-  'results': results,
-  'scopes': <Object>[],
-  'removedScopes': <Object>[],
-  'coversAllScopes': true,
-  'token': tokenOf(const {}),
-  'hasMore': false,
-  'serverTime': simulationStart.millisecondsSinceEpoch,
-});
-
-Uri _addressOf(HttpServer server) =>
-    Uri.parse('http://${server.address.address}:${server.port}');
+final _emptySyncResponse = syncResponseWith([]);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late LoopbackGuard guard;
   late List<String> receivedPaths;
-  late List<List<Json>> receivedCommands;
+  late CommandServer server;
 
   setUpAll(() {
     driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -53,54 +42,25 @@ void main() {
   setUp(() {
     guard = LoopbackGuard();
     receivedPaths = [];
-    receivedCommands = [];
+    server = CommandServer();
     HttpOverrides.global = LoopbackOnlyHttpOverrides(guard);
     addTearDown(() => HttpOverrides.global = null);
   });
-
-  Future<HttpServer> serveOnLoopback(
-    FutureOr<String> Function(String path, String body) answer, {
-    int syncStatus = 200,
-  }) async {
-    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    addTearDown(() => server.close(force: true));
-    server.listen((request) async {
-      final body = await utf8.decodeStream(request);
-      receivedPaths.add(request.uri.path);
-      if (request.uri.path == '/v1/sync') {
-        request.response.statusCode = syncStatus;
-      }
-      request.response.headers
-        ..contentType = ContentType.json
-        ..set('answered-path', request.uri.path);
-      request.response.write(await answer(request.uri.path, body));
-      await request.response.close();
-    });
-    return server;
-  }
 
   /// Applies every command, unless [syncResponse] is given.
   Future<SimulatedDevice> signedInDevice({
     String? syncResponse,
     int syncStatus = 200,
   }) async {
-    final processedIds = <Object?>{};
     final api = await serveOnLoopback((path, body) {
+      receivedPaths.add(path);
       if (path != '/v1/sync') {
         return jsonEncode({'id': accountId});
       }
-      final request = jsonDecode(body) as Json;
-      final commands = (request['commands']! as List<Object?>).cast<Json>();
-      receivedCommands.add(commands);
-      return syncResponse ??
-          _syncResponse([
-            for (final command in commands)
-              processedIds.add(command['id'])
-                  ? resultOf(command, 'applied')
-                  : repeatedResultOf(command, 'applied'),
-          ]);
+      final answer = server.process(body);
+      return syncResponse ?? answer;
     }, syncStatus: syncStatus);
-    final device = await bootDevice(guard: guard, apiUrls: [_addressOf(api)]);
+    final device = await bootDevice(guard: guard, apiUrls: [addressOf(api)]);
     await device.signIn(signInEmail);
     await device.settle();
     return device;
@@ -168,7 +128,7 @@ void main() {
       converge(
         SimulationEnvironment(
           apiUrls: [_foreignApi],
-          controlUrl: _addressOf(control),
+          controlUrl: addressOf(control),
         ),
       ),
       namesForeignAddress(),
@@ -195,7 +155,7 @@ void main() {
     final client = HttpClient();
     addTearDown(() => client.close(force: true));
 
-    final request = await client.getUrl(_addressOf(server));
+    final request = await client.getUrl(addressOf(server));
     final response = await request.close();
     await response.drain<void>();
 
@@ -245,8 +205,7 @@ void main() {
   test('a round without network fails and leaves the database '
       'unchanged', () async {
     final device = await signedInDevice();
-    await device.completeRound();
-    await device.settle();
+    await device.synchronize();
     device.isOffline = true;
     await device.createList('Einkauf');
     final before = await readLocalData(device.database);
@@ -260,8 +219,7 @@ void main() {
   test('a device signed out without network ends its queued commands and signs '
       'in again', () async {
     final device = await signedInDevice();
-    await device.completeRound();
-    await device.settle();
+    await device.synchronize();
     device.isOffline = true;
     await device.createList('Einkauf');
     expect(device.ledger.openCommands, isNotEmpty);
@@ -273,8 +231,7 @@ void main() {
 
     device.isOffline = false;
     await device.signIn(signInEmail);
-    await device.completeRound();
-    await device.settle();
+    await device.synchronize();
 
     expect(device.account?.id, accountId);
     expect(device.book.exchanges, hasLength(2));
@@ -318,7 +275,7 @@ void main() {
     ];
     final device = await bootDevice(
       guard: guard,
-      apiUrls: instances.map(_addressOf).toList(),
+      apiUrls: instances.map(addressOf).toList(),
     );
     await device.signIn(signInEmail);
 
@@ -343,7 +300,7 @@ void main() {
       arrival.complete();
       return answer.future;
     });
-    final device = await bootDevice(guard: guard, apiUrls: [_addressOf(api)]);
+    final device = await bootDevice(guard: guard, apiUrls: [addressOf(api)]);
     await device.signIn(signInEmail);
     final cancelToken = CancelToken();
     final response = device.incarnation.run(
@@ -387,7 +344,7 @@ void main() {
       final device = await signedInDevice(syncResponse: unreadable);
 
       await expectLater(
-        device.completeRound(),
+        device.synchronize(),
         throwsA(
           isA<StateError>().having(
             (error) => error.message,
@@ -435,13 +392,16 @@ void main() {
     test('requestLost breaks the connection before the server sees '
         'it', () async {
       final device = await signedInDevice();
-      device.armedFault.arm((fault: NetworkFault.requestLost, target: 0));
+      final round = device.armedFault.arm((
+        fault: NetworkFault.requestLost,
+        target: 0,
+      ));
 
       await expectLater(postSync(device), failsWithoutConnection);
 
-      expect(receivedCommands, isEmpty);
+      expect(server.receivedCommands, isEmpty);
       expect(device.book.exchanges, isEmpty);
-      expect(device.armedFault.finishRound(), NetworkFault.requestLost);
+      expect(round.finish(), NetworkFault.requestLost);
     });
 
     for (final (fault, statusCode, contentType, retryAfter) in [
@@ -452,62 +412,65 @@ void main() {
       test('${fault.name} is answered with $statusCode before the server sees '
           'it', () async {
         final device = await signedInDevice();
-        device.armedFault.arm((fault: fault, target: 0));
+        final round = device.armedFault.arm((fault: fault, target: 0));
 
         final response = await postSync(device);
 
         expect(response.statusCode, statusCode);
         expect(response.headers.value('content-type'), contentType);
         expect(response.headers.value('retry-after'), retryAfter);
-        expect(receivedCommands, isEmpty);
+        expect(server.receivedCommands, isEmpty);
         expect(device.book.exchanges, isEmpty);
-        expect(device.armedFault.finishRound(), fault);
+        expect(round.finish(), fault);
       });
     }
 
-    void expectUnreceivedAnswer(SimulatedDevice device, NetworkFault fault) {
-      expect(idsOf(receivedCommands.single), idsOf(commands));
+    void expectUnreceivedAnswer(SimulatedDevice device, RoundFault round) {
+      expect(idsOf(server.receivedCommands.single), idsOf(commands));
       final exchange = device.book.exchanges.single;
       expect(exchange.isReceived, isFalse);
       expect(exchange.response!.results, hasLength(commands.length));
-      expect(device.armedFault.finishRound(), fault);
+      expect(round.finish(), round.drawn.fault);
     }
 
     test('answerLost breaks the connection after the server processed '
         'it', () async {
       final device = await signedInDevice();
-      device.armedFault.arm((fault: NetworkFault.answerLost, target: 0));
+      final round = device.armedFault.arm((
+        fault: NetworkFault.answerLost,
+        target: 0,
+      ));
 
       await expectLater(postSync(device), failsWithoutConnection);
 
-      expectUnreceivedAnswer(device, NetworkFault.answerLost);
+      expectUnreceivedAnswer(device, round);
     });
 
     test('errorAfterProcessing hides the answer behind a 500', () async {
       const fault = NetworkFault.errorAfterProcessing;
       final device = await signedInDevice();
-      device.armedFault.arm((fault: fault, target: 0));
+      final round = device.armedFault.arm((fault: fault, target: 0));
 
       final response = await postSync(device);
 
       expect(response.statusCode, 500);
       expect(response.data, isEmpty);
-      expectUnreceivedAnswer(device, fault);
+      expectUnreceivedAnswer(device, round);
     });
 
     test('answerTruncated delivers the first half of the answer', () async {
       const fault = NetworkFault.answerTruncated;
-      final whole = _syncResponse([
+      final whole = syncResponseWith([
         for (final command in commands) resultOf(command, 'applied'),
       ]);
       final device = await signedInDevice();
-      device.armedFault.arm((fault: fault, target: 0));
+      final round = device.armedFault.arm((fault: fault, target: 0));
 
       final response = await postSync(device);
 
       expect(response.statusCode, 200);
       expect(response.data, whole.substring(0, whole.length ~/ 2));
-      expectUnreceivedAnswer(device, fault);
+      expectUnreceivedAnswer(device, round);
       expect(device.armedFault.truncatedAnswerCount, 1);
     });
 
@@ -518,11 +481,11 @@ void main() {
       test('${fault.name} keeps the command from the server and adds its '
           'result', () async {
         final device = await signedInDevice();
-        device.armedFault.arm((fault: fault, target: 1));
+        final round = device.armedFault.arm((fault: fault, target: 1));
 
         final response = await postSync(device);
 
-        expect(idsOf(receivedCommands.single), seenIds);
+        expect(idsOf(server.receivedCommands.single), seenIds);
         final exchange = device.book.exchanges.single;
         expect(exchange.isReceived, isTrue);
         expect(exchange.commands.map((command) => command.id), seenIds);
@@ -531,19 +494,19 @@ void main() {
           for (final id in seenIds) {'commandId': id, 'status': 'applied'},
           {'commandId': unseenId, 'status': status},
         ]);
-        expect(device.armedFault.finishRound(), fault);
+        expect(round.finish(), fault);
       });
 
       test('${fault.name} leaves a request without commands '
           'undisturbed', () async {
         final device = await signedInDevice();
-        device.armedFault.arm((fault: fault, target: 1));
+        final round = device.armedFault.arm((fault: fault, target: 1));
 
         final response = await postSync(device, sent: []);
 
         expect(response.data, _emptySyncResponse);
         expect(device.book.exchanges.single.isReceived, isTrue);
-        expect(device.armedFault.finishRound(), isNull);
+        expect(round.finish(), isNull);
       });
     }
 
@@ -553,20 +516,20 @@ void main() {
       final effective = <NetworkFault?>[];
 
       for (var round = 0; round < 5; round++) {
-        device.armedFault.arm((fault: fault, target: 0));
+        final round = device.armedFault.arm((fault: fault, target: 0));
         await postSync(device);
-        effective.add(device.armedFault.finishRound());
+        effective.add(round.finish());
       }
 
       expect(effective, [fault, fault, fault, fault, null]);
-      expect(idsOf(receivedCommands.last), idsOf(commands));
+      expect(idsOf(server.receivedCommands.last), idsOf(commands));
     });
 
     test('answerLost does not hide an error of the server', () async {
       final device = await signedInDevice(syncStatus: 500);
       device.armedFault.arm((fault: NetworkFault.answerLost, target: 0));
 
-      await postSync(device);
+      await expectLater(postSync(device), failsWithoutConnection);
 
       expect(
         guard.throwIfViolated,
@@ -583,12 +546,15 @@ void main() {
     test('none meets another request, and a round without a sync request '
         'fails', () async {
       final device = await signedInDevice();
-      device.armedFault.arm((fault: NetworkFault.requestLost, target: 0));
+      final round = device.armedFault.arm((
+        fault: NetworkFault.requestLost,
+        target: 0,
+      ));
 
       await requestAccount(device);
 
       expect(
-        device.armedFault.finishRound,
+        round.finish,
         throwsA(
           isA<StateError>().having(
             (error) => error.message,
@@ -600,7 +566,7 @@ void main() {
       expect((await postSync(device)).statusCode, 200);
     });
 
-    for (final fault in NetworkFault.values) {
+    for (final fault in faultsOf(SimulationMode.sequential)) {
       test('${fault.name} ends the round as expected, and the next round sends '
           'what is still queued', () async {
         final device = await signedInDevice();

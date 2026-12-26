@@ -2,7 +2,11 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../tool/sync_simulation/arguments.dart';
 
-const _allModes = [SimulationMode.sequential, SimulationMode.concurrent];
+const _allModes = [
+  SimulationMode.sequential,
+  SimulationMode.concurrent,
+  SimulationMode.overlapping,
+];
 
 void main() {
   group('parseArguments', () {
@@ -21,6 +25,13 @@ void main() {
         100,
         [SimulationMode.concurrent],
         false,
+      ),
+      (
+        ['--mode', 'overlapping'],
+        '1-5',
+        100,
+        [SimulationMode.overlapping],
+        true,
       ),
     ]) {
       test('$arguments selects seeds $seeds with $steps steps in $modes', () {

@@ -8,7 +8,7 @@ const simulationUsage =
 // its data.
 const _maximumSteps = 400;
 
-const _modeNames = 'sequential|concurrent';
+const _modeNames = 'sequential|concurrent|overlapping';
 
 const _seedsOption = '--seeds';
 const _stepsOption = '--steps';
@@ -20,6 +20,9 @@ enum SimulationMode {
 
   /// The devices take their steps of a batch at the same time.
   concurrent,
+
+  /// Like [concurrent], and a device can act while one of its own rounds runs.
+  overlapping,
 }
 
 /// One run of [seed].

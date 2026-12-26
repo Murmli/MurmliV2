@@ -20,7 +20,7 @@ class SequentialCourse extends RunCourse {
   @override
   Future<void> takeSteps(Iterable<DrawnStep> steps) async {
     for (final drawn in steps) {
-      final (:number, :step, fault: _, clockChange: _) = drawn;
+      final (:number, :step, fault: _, clockChange: _, hold: _) = drawn;
       position = 'step $number';
       await parts.simulation.clock.advance(step.clockAdvance);
       final device = pickTarget(step.device, parts.devices);

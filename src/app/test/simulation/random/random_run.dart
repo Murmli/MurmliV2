@@ -32,7 +32,7 @@ Future<void> runRandomly(
 }) async {
   final (:seed, :mode) = run;
   final protocol = <String>[];
-  final counts = RunCounts(total: totals);
+  final counts = RunCounts(mode, total: totals);
   // A run that exceeds its time limit still reaches its tear-down.
   addTearDown(
     () => debugPrintSynchronously(
@@ -77,7 +77,8 @@ Future<void> runRandomly(
     );
     course = switch (mode) {
       SimulationMode.sequential => SequentialCourse(parts),
-      SimulationMode.concurrent => ConcurrentCourse(parts),
+      SimulationMode.concurrent ||
+      SimulationMode.overlapping => ConcurrentCourse(parts),
     };
     for (final device in devices) {
       await device.synchronize();
@@ -86,7 +87,7 @@ Future<void> runRandomly(
     await actions.registerFirstList(devices.first);
 
     await course.takeSteps(
-      drawSteps(seed, count: steps, clockGenerator: clockGenerator),
+      drawSteps(seed, mode: mode, count: steps, clockGenerator: clockGenerator),
     );
 
     course.position = 'the end of the run';

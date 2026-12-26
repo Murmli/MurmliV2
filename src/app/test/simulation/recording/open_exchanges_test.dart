@@ -63,4 +63,20 @@ void main() {
 
     expect(exchanges.takeOverlap(), isFalse);
   });
+
+  test('takeRequestOverlaps_OnlyRequestsOfTheSameDevice_Overlap', () async {
+    open('device a');
+    open('device b').complete();
+    await exchanges.untilNoneOf('device b');
+    open('device b');
+    open('device a');
+
+    expect(exchanges.takeRequestOverlaps(), [
+      RequestOverlap.separate,
+      RequestOverlap.separate,
+      RequestOverlap.separate,
+      RequestOverlap.overlapping,
+    ]);
+    expect(exchanges.takeRequestOverlaps(), isEmpty);
+  });
 }

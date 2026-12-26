@@ -170,7 +170,7 @@ class SimulationReport {
           if (runs[test] case final run? when !test.hasPassed) ...[
             if (test.errors.isEmpty) '${test.name} did not pass.',
             'Repeat with: ${repeatCommand(run, steps: selection.steps)}',
-            if (run.mode == SimulationMode.concurrent)
+            if (run.mode != SimulationMode.sequential)
               'The devices act at the same time, so the repetition may take '
                   'another course.',
           ],

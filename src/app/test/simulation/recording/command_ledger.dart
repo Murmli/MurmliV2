@@ -15,6 +15,7 @@ class CommandLedger {
   final _ended = <String>{};
   final _sent = <String, SyncRequestCommand>{};
   final _answered = <String>{};
+  final _withdrawn = <String>{};
   final _removedWithScope = <String>{};
   var _readExchangeCount = 0;
 
@@ -75,6 +76,9 @@ class CommandLedger {
       }
       _open.remove(command.id);
       _ended.add(command.id);
+      if (isWithdrawn && !_answered.contains(command.id)) {
+        _withdrawn.add(command.id);
+      }
     }
   }
 
@@ -84,6 +88,9 @@ class CommandLedger {
         continue;
       }
       for (final command in exchange.commands) {
+        if (_withdrawn.contains(command.id)) {
+          _reportSent(command, 'was sent although it had been withdrawn');
+        }
         _sent[command.id] = command;
       }
       final response = exchange.response;
@@ -110,16 +117,18 @@ class CommandLedger {
   void _throwIfSentUnobserved() {
     for (final command in _sent.values) {
       if (!_open.containsKey(command.id) && !_ended.contains(command.id)) {
-        _report(
-          'was sent but never seen in the queue',
-          id: command.id,
-          kind: command.kind,
-          dataType: command.dataType,
-          recordId: command.recordId,
-        );
+        _reportSent(command, 'was sent but never seen in the queue');
       }
     }
   }
+
+  Never _reportSent(SyncRequestCommand command, String problem) => _report(
+    problem,
+    id: command.id,
+    kind: command.kind,
+    dataType: command.dataType,
+    recordId: command.recordId,
+  );
 
   Never _reportQueued(SyncCommand command, String problem) => _report(
     problem,

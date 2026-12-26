@@ -1,11 +1,20 @@
+/// Whether a device sent a request while another one of its own was open.
+enum RequestOverlap { overlapping, separate }
+
 /// The sync requests that are on their way to the server or wait for its
 /// answer. A request counts until its answer is recorded, even if the app
 /// cancelled it.
 class OpenExchanges {
   final _open = <({String deviceName, Future<void> end})>[];
   var _hasOverlapped = false;
+  var _requestOverlaps = <RequestOverlap>[];
 
   Future<T> track<T>(String deviceName, Future<T> Function() exchange) {
+    _requestOverlaps.add(
+      countOf(deviceName) > 0
+          ? RequestOverlap.overlapping
+          : RequestOverlap.separate,
+    );
     final result = exchange();
     final entry = (
       deviceName: deviceName,
@@ -30,6 +39,13 @@ class OpenExchanges {
     final hasOverlapped = _hasOverlapped;
     _hasOverlapped = false;
     return hasOverlapped;
+  }
+
+  /// One entry for every request since the last call.
+  List<RequestOverlap> takeRequestOverlaps() {
+    final overlaps = _requestOverlaps;
+    _requestOverlaps = [];
+    return overlaps;
   }
 
   Iterable<({String deviceName, Future<void> end})> _openOf(

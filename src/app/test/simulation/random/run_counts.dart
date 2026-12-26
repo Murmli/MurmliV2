@@ -1,7 +1,12 @@
 import 'package:app/app/core/sync/protocol/sync_response.dart';
 
+import '../../../tool/sync_simulation/arguments.dart';
 import '../environment/network_fault.dart';
+import '../environment/request_hold.dart';
+import '../recording/open_exchanges.dart';
 import 'disturbances/random_clock.dart';
+import 'disturbances/random_fault.dart';
+import 'disturbances/random_hold.dart';
 import 'occurrence_counts.dart';
 import 'random_step.dart';
 
@@ -11,9 +16,9 @@ enum BatchOverlap { overlapping, separate }
 /// How often everything a run draws or provokes occurred.
 class RunCounts {
   /// Also adds everything to [total].
-  RunCounts({RunCounts? total})
+  RunCounts(this._mode, {RunCounts? total})
     : actions = OccurrenceCounts(RandomAction.values, total: total?.actions),
-      faults = OccurrenceCounts(NetworkFault.values, total: total?.faults),
+      faults = OccurrenceCounts(faultsOf(_mode), total: total?.faults),
       startOffsets = OccurrenceCounts(
         ClockOffset.values,
         total: total?.startOffsets,
@@ -26,8 +31,18 @@ class RunCounts {
         SyncRejectionReason.values,
         total: total?.rejections,
       ),
-      batches = OccurrenceCounts(BatchOverlap.values, total: total?.batches);
+      batches = OccurrenceCounts(BatchOverlap.values, total: total?.batches),
+      requests = OccurrenceCounts(
+        RequestOverlap.values,
+        total: total?.requests,
+      ),
+      heldRounds = OccurrenceCounts(HoldPoint.values, total: total?.heldRounds),
+      heldRoundActions = OccurrenceCounts(
+        HeldRoundAction.values,
+        total: total?.heldRoundActions,
+      );
 
+  final SimulationMode _mode;
   final OccurrenceCounts<RandomAction> actions;
   final OccurrenceCounts<NetworkFault> faults;
   final OccurrenceCounts<ClockOffset> startOffsets;
@@ -36,8 +51,12 @@ class RunCounts {
   final OccurrenceCounts<ClockOffset> clockChanges;
   final OccurrenceCounts<SyncRejectionReason> rejections;
 
-  /// Empty in the sequential mode.
   final OccurrenceCounts<BatchOverlap> batches;
+
+  /// Whether a request overlapped another one of the same device.
+  final OccurrenceCounts<RequestOverlap> requests;
+  final OccurrenceCounts<HoldPoint> heldRounds;
+  final OccurrenceCounts<HeldRoundAction> heldRoundActions;
 
   List<String> describe(String origin) => [
     for (final (name, counts) in [
@@ -46,7 +65,14 @@ class RunCounts {
       ('Clocks at the start', startOffsets),
       ('Clock changes', clockChanges),
       ('Rejections', rejections),
-      if (batches.isNotEmpty) ('Batches', batches),
+      if (_mode != SimulationMode.sequential) ...[
+        ('Batches', batches),
+        ('Requests beside others of their device', requests),
+      ],
+      if (_mode == SimulationMode.overlapping) ...[
+        ('Held rounds', heldRounds),
+        ('Actions during held rounds', heldRoundActions),
+      ],
     ])
       '$name of $origin: ${counts.describeWithMissing()}',
   ];

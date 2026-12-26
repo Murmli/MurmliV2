@@ -320,11 +320,14 @@ void main() {
       expect(recorded().checkIgnored(), isEmpty);
     });
 
-    test('checkIgnored_RenameNewerThanItsCreation_IsReported', () {
-      ignore(rename(5001));
+    for (final time in [5000, 5001]) {
+      test('checkIgnored_RenameAt_${time}_NotOlderThanItsCreation_'
+          'IsReported', () {
+        ignore(rename(time));
 
-      expect(recorded().checkIgnored(), [contains('command rename')]);
-    });
+        expect(recorded().checkIgnored(), [contains('command rename')]);
+      });
+    }
   });
 
   group('ignored', () {
@@ -355,7 +358,7 @@ void main() {
       expect(recorded().checkIgnored(), isEmpty);
     });
 
-    test('checkIgnored_ChangeOfEqualTime_IsJustified', () {
+    test('checkIgnored_ChangeOfEqualTime_IsReported', () {
       ignore(rename);
       recorder.record(
         commands: [
@@ -363,7 +366,7 @@ void main() {
         ],
       );
 
-      expect(recorded().checkIgnored(), isEmpty);
+      expectReported(rename);
     });
 
     test('checkIgnored_OneGroupWithoutNewerChange_IsReported', () {

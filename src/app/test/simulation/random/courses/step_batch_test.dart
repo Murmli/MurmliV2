@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../tool/sync_simulation/arguments.dart';
 import '../disturbances/random_clock.dart';
+import '../disturbances/random_hold.dart';
 import '../random_step.dart';
 import 'drawn_step.dart';
 import 'step_batch.dart';
@@ -29,11 +31,17 @@ DrawnStep _step(
   ),
   fault: null,
   clockChange: clockChange,
+  hold: null,
 );
 
 void main() {
-  List<DrawnStep> draw(int seed, {required int count}) => drawSteps(
+  List<DrawnStep> draw(
+    int seed, {
+    required int count,
+    SimulationMode mode = SimulationMode.sequential,
+  }) => drawSteps(
     seed,
+    mode: mode,
     count: count,
     clockGenerator: RandomClockGenerator(seed, deviceCount: _devices.length),
   ).toList();
@@ -116,5 +124,24 @@ void main() {
       draw(17, count: 100).map((drawn) => drawn.clockChange),
       everyElement(isNull),
     );
+  });
+
+  test('drawSteps_AnyMode_DrawsTheSameStepsAndHoldsOnlyWhenOverlapping', () {
+    final holds = RandomHoldGenerator(17);
+    final drawnHolds = [
+      for (var index = 0; index < 50; index++) pickHold(holds.next()),
+    ];
+
+    for (final mode in SimulationMode.values) {
+      final steps = draw(17, count: 50, mode: mode);
+      expect(
+        steps.map((drawn) => drawn.step),
+        draw(17, count: 50).map((drawn) => drawn.step),
+      );
+      expect(
+        steps.map((drawn) => drawn.hold),
+        mode == SimulationMode.overlapping ? drawnHolds : everyElement(isNull),
+      );
+    }
   });
 }

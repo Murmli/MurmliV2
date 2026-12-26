@@ -169,7 +169,7 @@ class _ChangedRecord {
   }
 
   bool outdates(SyncRequestCommand command) => _groupsIn(command).every(
-    (group) => _changesOf(group).any((change) => change.time >= command.time),
+    (group) => _changesOf(group).any((change) => change.time > command.time),
   );
 
   Map<String, Object?> expectRow(

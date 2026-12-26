@@ -7,8 +7,6 @@ class OccurrenceCounts<T extends Enum> {
   final OccurrenceCounts<T>? _total;
   final _counts = <T, int>{};
 
-  bool get isNotEmpty => _counts.isNotEmpty;
-
   void add(T value) {
     _counts.update(value, (count) => count + 1, ifAbsent: () => 1);
     _total?.add(value);

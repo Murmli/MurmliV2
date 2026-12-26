@@ -1,13 +1,18 @@
+import 'dart:collection';
+
 import '../../checks/concurrent/concurrent_checks.dart';
 import '../../checks/device_observation.dart';
 import '../../device/simulated_device.dart';
+import '../../environment/request_hold.dart';
+import '../device_actions.dart';
+import '../disturbances/random_hold.dart';
 import '../run_counts.dart';
 import 'drawn_step.dart';
 import 'run_course.dart';
 import 'step_batch.dart';
 
 /// The devices take their steps of a batch at the same time, each its own in
-/// their order.
+/// their order. A held round overlaps the following step of its device.
 class ConcurrentCourse extends RunCourse {
   ConcurrentCourse(super.parts);
 
@@ -66,6 +71,9 @@ class ConcurrentCourse extends RunCourse {
           ? BatchOverlap.overlapping
           : BatchOverlap.separate,
     );
+    simulation.book.openExchanges.takeRequestOverlaps().forEach(
+      counts.requests.add,
+    );
     _checks.checkBatch([
       for (final device in devices) await observeDevice(device),
     ]);
@@ -76,18 +84,87 @@ class ConcurrentCourse extends RunCourse {
     SimulatedDevice device,
     List<DrawnStep> steps,
   ) async {
-    for (final drawn in steps) {
-      final origin = 'step ${drawn.number}, ${device.name}';
-      try {
-        await takeStep(device, drawn, origin: '$origin: ');
-        _noteStep(device);
-      } on Object {
-        if (!_hasFailedStep) {
-          _hasFailedStep = true;
-          position = origin;
+    final remaining = Queue.of(steps);
+    while (remaining.isNotEmpty) {
+      final drawn = remaining.removeFirst();
+      final origin = _originOf(drawn, device);
+      await _noteFailure(origin, () async {
+        final action = await planStep(device, drawn);
+        final point = drawn.hold;
+        if (point == null ||
+            remaining.isEmpty ||
+            !canHoldRoundOf(action.kind)) {
+          await runAction(action, origin: '$origin: ');
+          return;
         }
-        rethrow;
+        final heldRoundAction = await _runHeld(
+          device,
+          action,
+          point,
+          held: drawn,
+          following: remaining.first,
+        );
+        if (heldRoundAction != HeldRoundAction.none) {
+          remaining.removeFirst();
+        }
+        parts.counts
+          ..heldRounds.add(point)
+          ..heldRoundActions.add(heldRoundAction);
+      });
+      _noteStep(device);
+    }
+  }
+
+  /// Takes the [following] step while the round of [action] is held, if it can
+  /// overlap one.
+  Future<HeldRoundAction> _runHeld(
+    SimulatedDevice device,
+    PlannedAction action,
+    HoldPoint point, {
+    required DrawnStep held,
+    required DrawnStep following,
+  }) async {
+    var heldRoundAction = HeldRoundAction.none;
+    await device.holdRound(
+      point,
+      step: () => runAction(
+        action,
+        origin: '${_originOf(held, device)}, held ${point.name}: ',
+      ),
+      meanwhile: () async {
+        final next = await planStep(device, following);
+        heldRoundAction = heldRoundActionOf(next.kind);
+        if (heldRoundAction == HeldRoundAction.none) {
+          return;
+        }
+        final nextOrigin =
+            '${_originOf(following, device)}, during step ${held.number}';
+        await _noteFailure(
+          nextOrigin,
+          () => runAction(next, origin: '$nextOrigin: '),
+        );
+        _noteStep(device);
+      },
+    );
+    return heldRoundAction;
+  }
+
+  String _originOf(DrawnStep drawn, SimulatedDevice device) =>
+      'step ${drawn.number}, ${device.name}';
+
+  /// Keeps the position of the first step that fails.
+  Future<void> _noteFailure(
+    String origin,
+    Future<void> Function() takeStep,
+  ) async {
+    try {
+      await takeStep();
+    } on Object {
+      if (!_hasFailedStep) {
+        _hasFailedStep = true;
+        position = origin;
       }
+      rethrow;
     }
   }
 

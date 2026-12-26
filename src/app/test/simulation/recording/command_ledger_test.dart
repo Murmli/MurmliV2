@@ -238,6 +238,15 @@ void main() {
     );
   });
 
+  test('observe_CommandSentAfterItsWithdrawal_Reports', () {
+    final command = _command('withdrawn');
+    ledger.observe([command]);
+    ledger.observeWithdrawal([], withdrawnIds: ['withdrawn']);
+    exchange(sent: [command], isReceived: false);
+
+    expect(() => ledger.observe([]), reports('withdrawn'));
+  });
+
   test('observeSignOut_OpenCommands_EndsAll', () {
     final command = _command('wiped');
     ledger.observe([command]);

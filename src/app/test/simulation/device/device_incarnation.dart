@@ -49,11 +49,16 @@ class DeviceIncarnation {
 
   final SimulatedDevice device;
   late final ProviderContainer container;
+  late final RedirectingApiAdapter _apiAdapter;
 
   /// Runs [body] in the zone that makes this the device which accesses the
   /// platform.
   T run<T>(T Function() body) =>
       runZoned(body, zoneValues: {#incarnation: this});
+
+  /// Kills the process as far as its sync requests can tell. The device has to
+  /// [dispose] it once its round has ended.
+  void cutOff() => _apiAdapter.cutOff();
 
   void dispose() => run(container.dispose);
 
@@ -81,7 +86,7 @@ class DeviceIncarnation {
         ),
       ],
     );
-    container.read(apiClientProvider).httpClientAdapter = RedirectingApiAdapter(
+    _apiAdapter = RedirectingApiAdapter(
       origin: container.read(appEndpointsProvider).api,
       apiInstances: device.apiInstances,
       guard: device.guard,
@@ -89,7 +94,9 @@ class DeviceIncarnation {
       isOffline: () => device.isOffline,
       book: device.book,
       armedFault: device.armedFault,
+      gate: device.requestGate,
     );
+    container.read(apiClientProvider).httpClientAdapter = _apiAdapter;
     container.read(authClientProvider).httpClientAdapter = DeviceAuthAdapter(
       auth: device.auth,
       isOffline: () => device.isOffline,

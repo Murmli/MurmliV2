@@ -46,9 +46,13 @@ abstract class RunCourse {
     SimulatedDevice device,
     DrawnStep drawn, {
     required String origin,
-  }) async {
-    final (:protocol, :counts, :actions, simulation: _, devices: _) = parts;
-    final action = await actions.plan(device, drawn.step, drawn.fault);
+  }) async => runAction(await planStep(device, drawn), origin: origin);
+
+  Future<PlannedAction> planStep(SimulatedDevice device, DrawnStep drawn) =>
+      parts.actions.plan(device, drawn.step, drawn.fault);
+
+  Future<void> runAction(PlannedAction action, {required String origin}) async {
+    final (:protocol, :counts, simulation: _, devices: _, actions: _) = parts;
     final fault = action.fault;
     final line = protocol.length;
     protocol.add(

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../../tool/sync_simulation/arguments.dart';
 import '../../environment/network_fault.dart';
 import 'random_fault.dart';
 
@@ -24,25 +25,45 @@ void main() {
     expect(draw(17, 100), isNot(draw(18, 100)));
   });
 
-  test('half of the rounds stay undisturbed and the others share the faults '
-      'evenly', () {
-    const count = 18000;
-    final occurrences = <NetworkFault?, int>{};
-    for (final drawn in draw(17, count)) {
-      occurrences.update(
-        pickFault(drawn)?.fault,
-        (occurrence) => occurrence + 1,
-        ifAbsent: () => 1,
-      );
-    }
+  test(
+    'the sequential mode keeps the faults it had before the others came',
+    () {
+      expect(faultsOf(SimulationMode.sequential), [
+        NetworkFault.requestLost,
+        NetworkFault.serverUnavailable,
+        NetworkFault.retryAfter,
+        NetworkFault.foreignBadRequest,
+        NetworkFault.answerLost,
+        NetworkFault.errorAfterProcessing,
+        NetworkFault.answerTruncated,
+        NetworkFault.commandFailed,
+        NetworkFault.commandAccepted,
+      ]);
+    },
+  );
 
-    expect(occurrences[null], closeTo(count / 2, count * 0.02));
-    for (final fault in NetworkFault.values) {
-      expect(
-        occurrences[fault],
-        closeTo(count / 2 / NetworkFault.values.length, count * 0.01),
-        reason: fault.name,
-      );
-    }
-  });
+  for (final mode in SimulationMode.values) {
+    test('half of the rounds stay undisturbed and the others share the faults '
+        'evenly (${mode.name})', () {
+      const count = 18000;
+      final possible = faultsOf(mode);
+      final occurrences = <NetworkFault?, int>{};
+      for (final drawn in draw(17, count)) {
+        occurrences.update(
+          pickFault(drawn, possible: possible)?.fault,
+          (occurrence) => occurrence + 1,
+          ifAbsent: () => 1,
+        );
+      }
+
+      expect(occurrences[null], closeTo(count / 2, count * 0.02));
+      for (final fault in possible) {
+        expect(
+          occurrences[fault],
+          closeTo(count / 2 / possible.length, count * 0.01),
+          reason: fault.name,
+        );
+      }
+    });
+  }
 }

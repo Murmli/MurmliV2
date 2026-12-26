@@ -128,8 +128,8 @@ void main() {
     test('the default selection also needs the fixed flow', () {
       final seeds = [
         for (var seed = 1; seed <= 5; seed++)
-          for (final (index, mode) in ['sequential', 'concurrent'].indexed) ...[
-            startLine(seed * 10 + index, 'seed $seed ($mode)'),
+          for (final (index, mode) in SimulationMode.values.indexed) ...[
+            startLine(seed * 10 + index, 'seed $seed (${mode.name})'),
             doneLine(seed * 10 + index),
           ],
       ];
@@ -206,7 +206,7 @@ void main() {
       ], arguments: []);
 
       expect(report.finishedSeedRuns, 2);
-      expect(report.seedRunCount, 10);
+      expect(report.seedRunCount, 15);
     },
   );
 
@@ -334,17 +334,21 @@ void main() {
       ]);
     });
 
-    test(
-      'a failed concurrent seed is told apart from the passed sequential one '
-      'and warns of another course',
-      () {
+    for (final (failed, passed) in [
+      ('concurrent', 'overlapping'),
+      ('overlapping', 'concurrent'),
+    ]) {
+      test('a failed $failed seed is told apart from its passed runs and warns '
+          'of another course', () {
         final report = reportOf(
           [
             startLine(3, 'seed 17 (sequential)'),
             doneLine(3),
-            startLine(4, 'seed 17 (concurrent)'),
-            errorLine('Devices differ', testId: 4),
-            doneLine(4, result: 'failure'),
+            startLine(4, 'seed 17 ($passed)'),
+            doneLine(4),
+            startLine(5, 'seed 17 ($failed)'),
+            errorLine('Devices differ', testId: 5),
+            doneLine(5, result: 'failure'),
           ],
           arguments: ['--seeds', '17'],
         );
@@ -352,11 +356,11 @@ void main() {
         expect(report.failureText().split('\n'), [
           'Devices differ',
           'Repeat with: fvm dart run tool/sync_simulation.dart '
-              '--seeds 17 --steps 100 --mode concurrent',
+              '--seeds 17 --steps 100 --mode $failed',
           contains('may take another course'),
         ]);
-      },
-    );
+      });
+    }
 
     test('seeds that never ran are named', () {
       expect(

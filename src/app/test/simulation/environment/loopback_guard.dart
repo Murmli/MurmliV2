@@ -12,6 +12,7 @@ import '../../../tool/sync_simulation/environment.dart';
 import '../recording/sync_book.dart';
 import 'api_instances.dart';
 import 'network_fault.dart';
+import 'request_hold.dart';
 
 /// The addresses outside this machine that a run tried to reach. The app turns
 /// a refusal into an ordinary failed request, so the run has to ask here. The
@@ -82,6 +83,7 @@ class RedirectingApiAdapter implements HttpClientAdapter {
     required this._isOffline,
     required this._book,
     required this._armedFault,
+    required this._gate,
   }) : _origin = origin.origin;
 
   final String _origin;
@@ -91,7 +93,13 @@ class RedirectingApiAdapter implements HttpClientAdapter {
   final bool Function() _isOffline;
   final SyncBook _book;
   final ArmedFault _armedFault;
+  final RequestGate _gate;
   final _inner = IOHttpClientAdapter();
+  final _cutOff = Completer<void>();
+
+  /// From now on the app gets no answer to a sync request. What it already sent
+  /// still reaches the server and the book.
+  void cutOff() => _cutOff.complete();
 
   @override
   Future<ResponseBody> fetch(
@@ -112,16 +120,20 @@ class RedirectingApiAdapter implements HttpClientAdapter {
         cancelFuture,
       );
     }
-    final drawn = _armedFault.take();
-    if (drawn == null) {
-      final (:response, bytes: _) = await _exchange(
-        options,
-        requestStream,
-        cancelFuture,
+    final answer = _gate.pass((hold) {
+      final request = _SyncRequest(
+        options: options,
+        body: _readAll(requestStream!),
+        fault: _armedFault.take(),
+        hold: hold,
       );
-      return response;
-    }
-    return _fetchWithFault(drawn, options, requestStream, cancelFuture);
+      unawaited(cancelFuture?.then((_) => request.isCancelled = true));
+      return _answer(request);
+    });
+    return Future.any([
+      answer,
+      _cutOff.future.then((_) => throw _connectionLost(options)),
+    ]);
   }
 
   RequestOptions _redirect(RequestOptions options, Uri target) {
@@ -132,25 +144,28 @@ class RedirectingApiAdapter implements HttpClientAdapter {
     return redirected;
   }
 
-  Future<ResponseBody> _fetchWithFault(
-    DrawnFault drawn,
-    RequestOptions options,
-    Stream<Uint8List>? requestStream,
-    Future<void>? cancelFuture,
-  ) async {
-    final fault = drawn.fault;
-    switch (fault) {
+  bool _isGivenUp(_SyncRequest request) =>
+      request.isCancelled || _cutOff.isCompleted;
+
+  Future<ResponseBody> _answer(_SyncRequest request) async {
+    final _SyncRequest(:options, :body, :fault, :hold) = request;
+    // Dio refuses to hand out the body after a cancel.
+    await body;
+    await hold?.waitAt(HoldPoint.beforeSending);
+    switch (fault?.drawn.fault) {
+      case null:
+        return (await _exchange(request)).response;
       case NetworkFault.requestLost:
-        _armedFault.confirm(fault);
+        await _confirmOnDelivery(request);
         throw _connectionLost(options);
       case NetworkFault.serverUnavailable:
-        _armedFault.confirm(fault);
+        await _confirmOnDelivery(request);
         return _htmlAnswer(HttpStatus.badGateway);
       case NetworkFault.foreignBadRequest:
-        _armedFault.confirm(fault);
+        await _confirmOnDelivery(request);
         return _htmlAnswer(HttpStatus.badRequest);
       case NetworkFault.retryAfter:
-        _armedFault.confirm(fault);
+        await _confirmOnDelivery(request);
         return ResponseBody.fromString(
           jsonEncode({
             'type': 'tag:murmli.de,2026:service-unavailable',
@@ -162,94 +177,78 @@ class RedirectingApiAdapter implements HttpClientAdapter {
             HttpHeaders.retryAfterHeader: ['${faultRetryAfter.inSeconds}'],
           },
         );
+      case NetworkFault.requestAbandoned:
+        _exchangeUnreceived(request).ignore();
+        await _confirmOnDelivery(request);
+        throw _connectionLost(options);
       case NetworkFault.answerLost:
+        await _exchangeUnreceived(request);
+        await _confirmOnDelivery(request);
+        throw _connectionLost(options);
       case NetworkFault.errorAfterProcessing:
+        await _exchangeUnreceived(request);
+        await _confirmOnDelivery(request);
+        return ResponseBody.fromString('', HttpStatus.internalServerError);
       case NetworkFault.answerTruncated:
-        final (:response, :bytes) = await _exchange(
-          options,
-          requestStream,
-          cancelFuture,
-          isReceived: false,
-        );
-        if (response.statusCode != HttpStatus.ok) {
-          // The fault would hide this answer from every check.
-          _guard.keepRecordingFailure(
-            StateError(
-              '$_deviceName: the server answered ${response.statusCode} to a '
-              'request with the fault ${fault.name}',
-            ),
-            StackTrace.current,
-          );
-          return response;
-        }
-        _armedFault.confirm(fault);
-        if (fault == NetworkFault.answerLost) {
-          throw _connectionLost(options);
-        }
-        if (fault == NetworkFault.errorAfterProcessing) {
-          return ResponseBody.fromString('', HttpStatus.internalServerError);
-        }
+        final (:response, :bytes) = await _exchangeUnreceived(request);
+        await _confirmOnDelivery(request);
         return response
           ..stream = Stream.value(bytes.sublist(0, bytes.length ~/ 2));
       case NetworkFault.commandFailed:
       case NetworkFault.commandAccepted:
-        return _fetchWithoutCommand(
-          drawn,
-          options,
-          requestStream,
-          cancelFuture,
-        );
+        return _answerWithoutCommand(request);
+    }
+  }
+
+  Future<void> _confirmOnDelivery(
+    _SyncRequest request, {
+    String? failedCommandId,
+  }) async {
+    await request.hold?.waitAt(HoldPoint.beforeDelivery);
+    if (!_isGivenUp(request)) {
+      request.fault!.confirm(failedCommandId: failedCommandId);
     }
   }
 
   /// The server would neither store the chosen command nor process a later one,
   /// so it does not get to see them.
-  Future<ResponseBody> _fetchWithoutCommand(
-    DrawnFault drawn,
-    RequestOptions options,
-    Stream<Uint8List>? requestStream,
-    Future<void>? cancelFuture,
-  ) async {
-    final request = options.data as Map<String, Object?>;
-    final commands = (request['commands']! as List<Object?>)
+  Future<ResponseBody> _answerWithoutCommand(_SyncRequest request) async {
+    final _SyncRequest(:options, fault: fault!) = request;
+    final data = options.data as Map<String, Object?>;
+    final commands = (data['commands']! as List<Object?>)
         .cast<Map<String, Object?>>();
     final commandIds = [
       for (final command in commands) command['id']! as String,
     ];
-    final index = _armedFault.chooseCommand(drawn, commandIds);
+    final index = fault.chooseCommand(commandIds);
     if (index == null) {
-      final (:response, bytes: _) = await _exchange(
-        options,
-        requestStream,
-        cancelFuture,
-      );
-      return response;
+      return (await _exchange(request)).response;
     }
-    final shortened = {...request, 'commands': commands.sublist(0, index)};
+    final shortened = {...data, 'commands': commands.sublist(0, index)};
     final body = utf8.encode(jsonEncode(shortened));
     final (:response, :bytes) = await _exchange(
-      options.copyWith(
+      request,
+      options: options.copyWith(
         data: shortened,
         headers: {
           ...options.headers,
           Headers.contentLengthHeader: '${body.length}',
         },
       ),
-      Stream.value(body),
-      cancelFuture,
+      body: body,
     );
     if (response.statusCode != HttpStatus.ok || _guard.hasRecordingFailure) {
       return response;
     }
     final commandId = commandIds[index];
-    final SyncResultStatus status;
-    if (drawn.fault == NetworkFault.commandFailed) {
-      status = SyncResultStatus.failed;
-      _armedFault.confirmFailureOf(commandId);
-    } else {
-      status = SyncResultStatus.accepted;
-      _armedFault.confirm(drawn.fault);
-    }
+    final isFailure = fault.drawn.fault == NetworkFault.commandFailed;
+    await _confirmOnDelivery(
+      request,
+      failedCommandId: isFailure ? commandId : null,
+    );
+    final status = isFailure
+        ? SyncResultStatus.failed
+        : SyncResultStatus.accepted;
     final answer = jsonDecode(utf8.decode(bytes)) as Map<String, Object?>;
     final extended = utf8.encode(
       jsonEncode({
@@ -268,38 +267,58 @@ class RedirectingApiAdapter implements HttpClientAdapter {
       ..stream = Stream.value(extended);
   }
 
+  /// An exchange whose answer the fault of the request keeps from the app.
+  Future<_Answer> _exchangeUnreceived(_SyncRequest request) async {
+    final answer = await _exchange(request, isReceived: false);
+    final statusCode = answer.response.statusCode;
+    if (statusCode != HttpStatus.ok) {
+      // The fault would hide this answer from every check.
+      _guard.keepRecordingFailure(
+        StateError(
+          '$_deviceName: the server answered $statusCode to a request with '
+          'the fault ${request.fault!.drawn.fault.name}',
+        ),
+        StackTrace.current,
+      );
+    }
+    return answer;
+  }
+
   /// Always ends with a record, because the server may process the request. A
   /// cancel therefore never reaches the connection, only the app.
-  Future<({ResponseBody response, Uint8List bytes})> _exchange(
-    RequestOptions options,
-    Stream<Uint8List>? requestStream,
-    Future<void>? cancelFuture, {
+  Future<_Answer> _exchange(
+    _SyncRequest request, {
+    RequestOptions? options,
+    Uint8List? body,
     bool isReceived = true,
   }) {
-    final redirected = _redirect(options, _apiInstances.nextForSync());
-    var isCancelled = false;
-    unawaited(cancelFuture?.then((_) => isCancelled = true));
+    final sent = options ?? request.options;
+    final redirected = _redirect(sent, _apiInstances.nextForSync());
+    final precedingCount = _book.exchanges.length;
     return _book.openExchanges.track(_deviceName, () async {
-      final (:response, :bytes) = await _fetchWhole(redirected, requestStream);
+      final answer = await _fetchWhole(redirected, body ?? await request.body);
+      await request.hold?.waitAt(HoldPoint.beforeDelivery);
       _record(
-        options.data,
-        response.statusCode,
-        bytes,
-        isReceived: isReceived && !isCancelled,
+        sent.data,
+        answer,
+        isReceived: isReceived && !_isGivenUp(request),
+        precedingCount: precedingCount,
       );
-      return (response: response, bytes: bytes);
+      return answer;
     });
   }
 
-  Future<({ResponseBody response, Uint8List bytes})> _fetchWhole(
+  Future<_Answer> _fetchWhole(
     RequestOptions options,
-    Stream<Uint8List>? requestStream,
+    Uint8List requestBody,
   ) async {
     try {
-      final response = await _inner.fetch(options, requestStream, null);
-      final body = BytesBuilder();
-      await response.stream.forEach(body.add);
-      final bytes = body.takeBytes();
+      final response = await _inner.fetch(
+        options,
+        Stream.value(requestBody),
+        null,
+      );
+      final bytes = await _readAll(response.stream);
       return (response: response..stream = Stream.value(bytes), bytes: bytes);
     } on Object catch (_, stackTrace) {
       // After a cancel nobody else would notice.
@@ -313,17 +332,21 @@ class RedirectingApiAdapter implements HttpClientAdapter {
 
   void _record(
     Object? request,
-    int statusCode,
-    Uint8List bytes, {
+    _Answer answer, {
     required bool isReceived,
+    required int precedingCount,
   }) {
+    final (:response, :bytes) = answer;
     try {
       _book.record(
         deviceName: _deviceName,
         request: request,
-        statusCode: statusCode,
+        statusCode: response.statusCode,
         responseBody: utf8.decode(bytes, allowMalformed: true),
         isReceived: isReceived,
+        precedingCount: precedingCount,
+        // This request still counts as open itself.
+        isAnotherOpen: _book.openExchanges.countOf(_deviceName) > 1,
       );
     } on StateError catch (error, stackTrace) {
       _guard.keepRecordingFailure(error, stackTrace);
@@ -331,8 +354,8 @@ class RedirectingApiAdapter implements HttpClientAdapter {
       // The original error may quote the body, which carries the token.
       _guard.keepRecordingFailure(
         StateError(
-          '$_deviceName: the sync exchange with status $statusCode cannot be '
-          'read',
+          '$_deviceName: the sync exchange with status ${response.statusCode} '
+          'cannot be read',
         ),
         stackTrace,
       );
@@ -341,6 +364,31 @@ class RedirectingApiAdapter implements HttpClientAdapter {
 
   @override
   void close({bool force = false}) => _inner.close(force: force);
+}
+
+typedef _Answer = ({ResponseBody response, Uint8List bytes});
+
+class _SyncRequest {
+  _SyncRequest({
+    required this.options,
+    required this.body,
+    required this.fault,
+    required this.hold,
+  });
+
+  final RequestOptions options;
+  final Future<Uint8List> body;
+  final RoundFault? fault;
+  final RequestHold? hold;
+
+  /// Whether the app stopped waiting for the answer.
+  var isCancelled = false;
+}
+
+Future<Uint8List> _readAll(Stream<Uint8List> stream) async {
+  final bytes = BytesBuilder();
+  await stream.forEach(bytes.add);
+  return bytes.takeBytes();
 }
 
 DioException offlineRefusal(RequestOptions options) =>

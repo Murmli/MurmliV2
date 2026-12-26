@@ -5,6 +5,7 @@ import 'package:app/app/core/sync/protocol/sync_request.dart';
 import 'package:app/app/core/sync/protocol/sync_response.dart';
 
 import 'open_exchanges.dart';
+import 'repetition_rule.dart';
 import 'token_state.dart';
 
 /// What the server decided about a command. A repetition carries the status
@@ -73,32 +74,47 @@ class SyncExchange {
 
 class SyncBook {
   final _exchanges = <SyncExchange>[];
-  final _finallyAnsweredIds = <String>{};
+  final _repetitionRule = RepetitionRule();
 
   final openExchanges = OpenExchanges();
   late final exchanges = UnmodifiableListView(_exchanges);
 
+  /// [precedingCount] is the number of exchanges the book had when the request
+  /// began, by default all of them. [isAnotherOpen] tells that another request
+  /// of the device still waits for its record.
   void record({
     required String deviceName,
     required Object? request,
     required int statusCode,
     required String responseBody,
     required bool isReceived,
+    int? precedingCount,
+    bool isAnotherOpen = false,
   }) {
     final commands = SyncRequestMapper.fromMap(request! as Map<String, Object?>)
         .commands;
+    final response = statusCode == 200
+        ? SyncResponseMapper.fromMap(
+            jsonDecode(responseBody) as Map<String, Object?>,
+          )
+        : null;
+    final recorded = response == null
+        ? null
+        : _withoutToken(response, commands);
+    _repetitionRule.check(
+      deviceName,
+      response?.results ?? const [],
+      position: (
+        index: _exchanges.length,
+        precedingCount: precedingCount ?? _exchanges.length,
+      ),
+      isAnotherOpen: isAnotherOpen,
+    );
     _exchanges.add(
       SyncExchange(
         deviceName: deviceName,
         commands: commands,
-        response: statusCode == 200
-            ? _withoutToken(
-                SyncResponseMapper.fromMap(
-                  jsonDecode(responseBody) as Map<String, Object?>,
-                ),
-                commands,
-              )
-            : null,
+        response: recorded,
         isReceived: isReceived,
       ),
     );
@@ -136,27 +152,10 @@ class SyncBook {
         'The server repeated command ${command.id} without its original result',
       );
     }
-    final wasFinallyAnswered = _finallyAnsweredIds.contains(command.id);
-    if (isRepetition && !wasFinallyAnswered) {
-      throw StateError(
-        'The server calls command ${command.id} already processed, but never '
-        'gave it a final result',
-      );
-    }
-    if (!isRepetition && wasFinallyAnswered) {
-      throw StateError(
-        'The server answered the repeated command ${command.id} with '
-        '${result.status.name} instead of already processed',
-      );
-    }
-    final recorded = RecordedResult(
+    return RecordedResult(
       command: command,
       status: isRepetition ? original!.status : result.status,
       reason: isRepetition ? original!.reason : result.reason,
     );
-    if (recorded.isFinal) {
-      _finallyAnsweredIds.add(command.id);
-    }
-    return recorded;
   }
 }

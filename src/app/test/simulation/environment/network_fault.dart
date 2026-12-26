@@ -13,6 +13,9 @@ enum NetworkFault {
   answerTruncated,
   commandFailed,
   commandAccepted,
+
+  /// The device gives up while the server may still work on the request.
+  requestAbandoned,
 }
 
 /// [target] selects the command of [NetworkFault.commandFailed].
@@ -26,24 +29,34 @@ class ArmedFault {
   ArmedFault({required this._deviceName});
 
   final String _deviceName;
-  DrawnFault? _armed;
-  NetworkFault? _effective;
+  RoundFault? _armed;
   final _injectedFailures = <String, int>{};
   var _truncatedAnswerCount = 0;
 
   int get truncatedAnswerCount => _truncatedAnswerCount;
 
-  void arm(DrawnFault fault) => _armed = fault;
+  RoundFault arm(DrawnFault drawn) => _armed = RoundFault._(this, drawn);
 
-  DrawnFault? take() {
+  RoundFault? take() {
     final armed = _armed;
     _armed = null;
     return armed;
   }
+}
+
+/// The fault of one round. An answer that comes after the round no longer
+/// changes anything, neither here nor for the fault of a later round.
+class RoundFault {
+  RoundFault._(this._device, this.drawn);
+
+  final ArmedFault _device;
+  final DrawnFault drawn;
+  NetworkFault? _effective;
+  var _isFinished = false;
 
   /// The index of the command the server does not get to see, along with every
   /// later one, or null if the request offers none.
-  int? chooseCommand(DrawnFault drawn, List<String> commandIds) {
+  int? chooseCommand(List<String> commandIds) {
     if (commandIds.isEmpty) {
       return null;
     }
@@ -51,36 +64,39 @@ class ArmedFault {
       return commandIds.length - 1;
     }
     final index = drawn.target % commandIds.length;
-    final failures = _injectedFailures[commandIds[index]] ?? 0;
+    final failures = _device._injectedFailures[commandIds[index]] ?? 0;
     return failures < _maxInjectedFailures ? index : null;
   }
 
-  void confirm(NetworkFault fault) {
-    _effective = fault;
-    if (fault == NetworkFault.answerTruncated) {
-      _truncatedAnswerCount++;
+  /// Has to run right before the app experiences the fault. [failedCommandId]
+  /// belongs to [NetworkFault.commandFailed].
+  void confirm({String? failedCommandId}) {
+    if (_isFinished) {
+      return;
     }
-  }
-
-  void confirmFailureOf(String commandId) {
-    confirm(NetworkFault.commandFailed);
-    _injectedFailures.update(
-      commandId,
-      (count) => count + 1,
-      ifAbsent: () => 1,
-    );
-  }
-
-  /// Returns the fault that took effect in the round that just ended.
-  NetworkFault? finishRound() {
-    if (take() case final armed?) {
-      throw StateError(
-        '$_deviceName: no sync request of the round met the fault '
-        '${armed.fault.name}',
+    _effective = drawn.fault;
+    if (drawn.fault == NetworkFault.answerTruncated) {
+      _device._truncatedAnswerCount++;
+    }
+    if (failedCommandId != null) {
+      _device._injectedFailures.update(
+        failedCommandId,
+        (count) => count + 1,
+        ifAbsent: () => 1,
       );
     }
-    final effective = _effective;
-    _effective = null;
-    return effective;
+  }
+
+  /// Ends the round and returns the fault if it took effect.
+  NetworkFault? finish() {
+    _isFinished = true;
+    if (_device._armed == this) {
+      _device._armed = null;
+      throw StateError(
+        '${_device._deviceName}: no sync request of the round met the fault '
+        '${drawn.fault.name}',
+      );
+    }
+    return _effective;
   }
 }
