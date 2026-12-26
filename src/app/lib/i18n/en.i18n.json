@@ -39,6 +39,19 @@
     "signInFailed": "Sign-in didn't work. Please try again.",
     "legalNote": "By signing in, you agree to the Terms and the Privacy Policy."
   },
+  "displayName": {
+    "label": "Your name",
+    "errors": {
+      "empty": "Enter a name.",
+      "tooLong": "The name is too long (${max: decimalPattern} characters at most).",
+      "invalidCharacters": "The name contains characters that are not allowed.",
+      "offensive": "This name is not allowed. Choose another one.",
+      "notPossible": "This name does not work. Choose another one.",
+      "changeLimit": "You have changed your name too often today. You can change it again from ${nextChangeAt: DateFormat(\"EEEE, h:mm a\")}.",
+      "unreachable": "No connection. Check your internet and try again.",
+      "failed": "That did not work. Please try again later."
+    }
+  },
   "home": {
     "settingsTooltip": "Settings",
     "comingSoon": "Coming soon",
@@ -103,6 +116,11 @@
       "changeName": "Change name",
       "comingSoon": "Coming soon",
       "comingSoonHint": "coming soon",
+      "changeNameDialog": {
+        "title": "Change name",
+        "confirm": "Save",
+        "cancel": "Cancel"
+      },
       "signOut": "Sign out",
       "signOutOfflineDialog": {
         "title": "Server unreachable",

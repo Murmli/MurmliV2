@@ -39,6 +39,19 @@
     "signInFailed": "Die Anmeldung hat nicht geklappt. Bitte versuche es noch einmal.",
     "legalNote": "Mit der Anmeldung stimmst du den AGB und der Datenschutzerklärung zu."
   },
+  "displayName": {
+    "label": "Dein Name",
+    "errors": {
+      "empty": "Gib einen Namen ein.",
+      "tooLong": "Der Name ist zu lang (höchstens ${max: decimalPattern} Zeichen).",
+      "invalidCharacters": "Der Name enthält Zeichen, die nicht erlaubt sind.",
+      "offensive": "Dieser Name ist nicht erlaubt. Wähle einen anderen.",
+      "notPossible": "Dieser Name geht leider nicht. Wähle einen anderen.",
+      "changeLimit": "Du hast deinen Namen heute schon zu oft geändert. Möglich ist es wieder ab ${nextChangeAt: DateFormat(\"EEEE, HH:mm\")} Uhr.",
+      "unreachable": "Keine Verbindung. Prüfe dein Internet und versuche es noch einmal.",
+      "failed": "Das hat nicht geklappt. Bitte versuche es später noch einmal."
+    }
+  },
   "home": {
     "settingsTooltip": "Einstellungen",
     "comingSoon": "Kommt bald",
@@ -103,6 +116,11 @@
       "changeName": "Name ändern",
       "comingSoon": "Kommt bald",
       "comingSoonHint": "kommt bald",
+      "changeNameDialog": {
+        "title": "Name ändern",
+        "confirm": "Speichern",
+        "cancel": "Abbrechen"
+      },
       "signOut": "Abmelden",
       "signOutOfflineDialog": {
         "title": "Server nicht erreichbar",

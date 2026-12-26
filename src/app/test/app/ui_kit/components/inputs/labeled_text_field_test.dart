@@ -11,6 +11,7 @@ Future<TextEditingController> _pumpField(
   WidgetTester tester, {
   int? maxLength,
   bool hasError = false,
+  String? errorText,
 }) async {
   final controller = TextEditingController();
   addTearDown(controller.dispose);
@@ -23,6 +24,7 @@ Future<TextEditingController> _pumpField(
         controller: controller,
         maxLength: maxLength,
         hasError: hasError,
+        errorText: errorText,
       ),
     ),
   );
@@ -46,6 +48,22 @@ Future<void> _enterText(WidgetTester tester, String text) async {
 
 void main() {
   group('LabeledTextField', () {
+    testWidgets('an error text shows below the field as a live region and '
+        'colors the border', (tester) async {
+      await _pumpField(tester, errorText: 'Name fehlt');
+
+      final error = find.text('Name fehlt');
+      expect(
+        tester.getTopLeft(error).dy,
+        greaterThan(tester.getBottomLeft(_decoratedContainer).dy),
+      );
+      expect(
+        tester.getSemantics(error),
+        isSemantics(label: 'Name fehlt', isLiveRegion: true),
+      );
+      expect(_borderColor(tester), AppColors.light.categoryRed);
+    });
+
     group('length limit', () {
       testWidgets('200 emoji pasted into a 256 field leave 128 emoji', (
         tester,
