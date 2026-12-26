@@ -54,13 +54,23 @@ class DriftShoppingItemRepository implements ShoppingItemRepository {
   @override
   Future<void> restoreItems(List<ShoppingItem> items) => withShoppingListLimits(
     () => _syncCore.write((transaction) async {
+      final storedIds = {
+        for (final stored in await _rows.readItemsWithRecipes({
+          for (final item in items) item.id,
+        }))
+          stored.id,
+      };
+      final missingItems = [
+        for (final item in items)
+          if (!storedIds.contains(item.id)) item,
+      ];
       for (final listId in {for (final item in items) item.listId}) {
         await _rows.requireListWithRoomFor(
           listId,
-          items.where((item) => item.listId == listId).length,
+          missingItems.where((item) => item.listId == listId).length,
         );
       }
-      for (final item in items) {
+      for (final item in missingItems) {
         await _createItem(
           transaction,
           item.listId,

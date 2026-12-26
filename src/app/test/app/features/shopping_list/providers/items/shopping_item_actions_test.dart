@@ -199,7 +199,10 @@ void main() {
       await pumpEventQueue();
       final item = (await readItems()).first;
 
-      final result = await actions.restore([item, item]);
+      final result = await actions.restore([
+        item.copyWith(id: 'deleted-1'),
+        item.copyWith(id: 'deleted-2'),
+      ]);
 
       expect(
         result,
@@ -217,6 +220,55 @@ void main() {
 
       expect(result, const ShoppingWriteResult.listUnavailable());
       expect(await harness.readCommands(), isEmpty);
+    });
+
+    test('after the server rejected one of two held deletions creates only the '
+        'item that is gone', () async {
+      const hold = Duration(seconds: 5);
+      await completeFirstRoundWithItems();
+      final deletedItems = await readItems();
+      final deletion = (await actions.delete([
+        'item-1',
+        'item-2',
+      ], hold: hold) as ShoppingWritten).held!;
+      final [rejectedDeletion, appliedDeletion] = deletion.commandIds;
+      harness.now = harness.now.add(hold);
+      harness.server.answer(
+        (_) => harness.response(
+          token: 'second-token',
+          results: [
+            commandResult(rejectedDeletion, 'rejected', reason: 'tooOld'),
+            commandResult(appliedDeletion, 'applied'),
+          ],
+          scopes: [
+            scopeBlock(
+              'list-a',
+              kind: 'shoppingList',
+              records: [serverItem('item-1', name: 'Oat milk')],
+            ),
+          ],
+        ),
+      );
+      expect(await harness.core.runRound(), roundOutcome);
+      expect(
+        sentCommandIds(harness.server.requestBodies.last),
+        deletion.commandIds,
+      );
+
+      final result = await actions.restore(
+        deletedItems,
+        heldDeletion: deletion,
+      );
+
+      expect(result, const ShoppingWriteResult.written());
+      final items = await readItems();
+      expect([
+        for (final item in items) item.name,
+      ], unorderedEquals(['Oat milk', 'Milk']));
+      expect(items.singleWhere((item) => item.id == 'item-1').name, 'Oat milk');
+      final creation = (await harness.readCommands()).single;
+      expect(creation.kind, 'create');
+      expect(creation.recordId, isNot('item-2'));
     });
   });
 
