@@ -43,11 +43,7 @@ Aus dem Browser meldet sich nur der [Admin-Bereich](admin.md) an, mit denselben 
 
 ### Prüfung in Dev
 
-Offen, bis ein Mensch es in Dev geprüft hat, denn kein Test spricht mit Apple oder Google. Jeder Punkt entfällt mit seiner Prüfung, der Abschnitt mit dem letzten. Vorher nötig: das Zertifikat für `admin.dev.murmli.de` ([azure.md](azure.md#custom-domain)) und die Einrichtung bei [Apple](apple.md#einrichtung-bei-apple) und [Google](#sign-in-with-google).
-
-1. Gleiches Konto: je einmal mit Apple und mit Google zuerst in der App (Apple unter iOS, Google unter Android), dann im Admin-Bereich anmelden. Die Konto-ID, die der Admin-Bereich zeigt, gehört zu dem Konto aus der App: In Application Insights stehen unter ihr auch die Anfragen der App (etwa `POST /v1/sync`, [telemetry.md](telemetry.md#konto-id)), und in `identity.users` kommt keine Zeile dazu.
-2. Abbruch: das Popup von Apple und das von Google schließen, bei Apple auch „Abbrechen“ wählen. Die Seite bleibt ohne Fehlermeldung auf der Anmeldung, ein neuer Versuch geht. Erst nach Punkt 1, denn eine falsche Einrichtung bei Apple sieht genauso aus.
-3. Safari: anmelden, den Admin-Bereich länger als 7 Tage nicht öffnen (ein Besuch nach mehr als einem Tag setzt das Cookie neu), dann aufrufen. Man ist noch angemeldet. WebKit kann ein Cookie auf 7 Tage begrenzen, wenn dessen Host per CNAME auf eine andere Domain zeigt als die Seite, und `id.dev.murmli.de` und `admin.dev.murmli.de` zeigen auf verschiedene Container Apps. Tut es das, gehört die Grenze oben zum Cookie.
+Offen, bis ein Mensch es in Dev geprüft hat, dann entfällt der Abschnitt: in Safari anmelden, den Admin-Bereich länger als 7 Tage nicht öffnen (ein Besuch nach mehr als einem Tag setzt das Cookie neu), dann aufrufen. Man ist noch angemeldet. WebKit kann ein Cookie auf 7 Tage begrenzen, wenn dessen Host per CNAME auf eine andere Domain zeigt als die Seite, und `id.dev.murmli.de` und `admin.dev.murmli.de` zeigen auf verschiedene Container Apps. Tut es das, gehört die Grenze oben zum Cookie.
 
 ## Apple und Google
 
