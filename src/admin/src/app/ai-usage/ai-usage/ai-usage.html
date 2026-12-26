@@ -23,12 +23,16 @@
 		</p>
 	}
 	@if (store.hasTodayFailed() && !store.hasFailed()) {
-		<p role="alert" class="mt-4 text-primary-text">Die Schnellauswahl konnte nicht geladen werden.</p>
-		<button type="button" class="button mt-3" (click)="store.retry()">Schnellauswahl erneut laden</button>
+		@if (store.isTodayLoading()) {
+			<app-progress-message class="mt-4">Die Schnellauswahl wird geladen.</app-progress-message>
+		} @else {
+			<p role="alert" class="mt-4 text-primary-text">Die Schnellauswahl konnte nicht geladen werden.</p>
+		}
+		<button type="button" class="button mt-3" [attr.aria-disabled]="store.isTodayLoading()" (click)="store.retry()">Schnellauswahl erneut laden</button>
 	} @else {
 		<div class="mt-4 flex flex-wrap gap-3">
 			@for (dayCount of dayCounts; track dayCount) {
-				<button type="button" class="button" [attr.aria-disabled]="store.today() === null" (click)="showLastDays(dayCount)">Letzte {{ dayCount }} Tage</button>
+				<button #quickChoice type="button" class="button" [attr.aria-disabled]="store.today() === null" (click)="showLastDays(dayCount)">Letzte {{ dayCount }} Tage</button>
 			}
 		</div>
 	}

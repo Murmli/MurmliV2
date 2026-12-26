@@ -169,6 +169,33 @@ describe("AiModelPrices", () => {
 		]);
 	});
 
+	it("says that it loads the day of the server again, sends nothing twice and reports another failure", async () => {
+		await refuse(expectToday(), 503);
+		await showList([older]);
+		const button = findButton("Heutigen Tag erneut laden");
+		button.focus();
+		await click("Heutigen Tag erneut laden");
+		await click("Heutigen Tag erneut laden");
+
+		expect(readTexts("[role=status]")).toEqual([
+			"Der heutige Tag wird geladen.",
+		]);
+		expect(readAlerts()).toEqual([]);
+
+		await refuse(expectToday(), 503);
+
+		expect(readTexts("[role=status]")).toEqual([]);
+		expect(readAlerts()).toEqual([
+			"Welcher Preis heute gilt, konnte nicht geladen werden.",
+		]);
+		expect(document.activeElement).toBe(button);
+
+		await click("Heutigen Tag erneut laden");
+		await answer(expectToday(), { from: "2026-03-01", to: "2026-03-30" });
+
+		expect(document.activeElement).toBe(page.querySelector("h1"));
+	});
+
 	it("offers a retry when the prices cannot be loaded", async () => {
 		await answer(expectToday(), { from: "2026-03-01", to: "2026-03-30" });
 		await refuse(expectList(), 503);
@@ -567,6 +594,42 @@ describe("AiModelPrices", () => {
 
 		expect(readAlerts()).toHaveLength(1);
 		expect(readEntry()).toEqual(["2026-03-01", "12", "22"]);
+	});
+
+	it("says that it loads the prices again, sends nothing twice and reports another failure", async () => {
+		const failure =
+			"Die Preise konnten nicht neu geladen werden. Diese Seite zeigt vielleicht einen alten Stand.";
+		await show([older]);
+		await addPrice("model-a", "2026-03-01", "77", "88");
+		await refuse(expectList(), 503);
+		await click("Speichern");
+
+		expect(readTexts("[role=status]")).toEqual([
+			"Die aktuellen Preise werden geladen.",
+		]);
+		expect(readAlerts()).toEqual([failure]);
+
+		await refuse(expectList(), 503);
+		const button = findButton("Preise neu laden");
+		button.focus();
+		await click("Preise neu laden");
+		await click("Preise neu laden");
+
+		expect(readTexts("[role=status]")).toEqual([
+			"Die Preise werden neu geladen.",
+		]);
+		expect(readAlerts()).not.toContain(failure);
+
+		await refuse(expectList(), 503);
+
+		expect(readTexts("[role=status]")).toEqual([]);
+		expect(readAlerts()).toContain(failure);
+		expect(document.activeElement).toBe(button);
+
+		await click("Preise neu laden");
+		await showList([older]);
+
+		expect(document.activeElement).toBe(page.querySelector("h1"));
 	});
 
 	it("deletes a price just created after a warning and keeps the history of its model", async () => {

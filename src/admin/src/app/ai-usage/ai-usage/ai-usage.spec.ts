@@ -13,6 +13,7 @@ import {
 	answer,
 	click,
 	fill,
+	findButton,
 	readAlerts,
 	readText,
 	readTexts,
@@ -505,6 +506,37 @@ describe("AiUsage", () => {
 		await click("Letzte 90 Tage");
 
 		expectPeriod("2026-01-01", "2026-03-31");
+	});
+
+	it("says that it loads the quick choices again, sends nothing twice and reports another failure", async () => {
+		await open("/ki-verbrauch?von=2026-01-01&bis=2026-01-02");
+		await refuse(expectLatest(), 503);
+		await answer(
+			expectPeriod("2026-01-01", "2026-01-02"),
+			createReport("2026-01-01", "2026-01-02", some),
+		);
+		const button = findButton("Schnellauswahl erneut laden");
+		button.focus();
+		await click("Schnellauswahl erneut laden");
+		await click("Schnellauswahl erneut laden");
+
+		expect(readTexts("[role=status]")).toEqual([
+			"Die Schnellauswahl wird geladen.",
+		]);
+		expect(readAlerts()).toEqual([]);
+
+		await refuse(expectLatest(), 503);
+
+		expect(readTexts("[role=status]")).toEqual([]);
+		expect(readAlerts()).toEqual([
+			"Die Schnellauswahl konnte nicht geladen werden.",
+		]);
+		expect(document.activeElement).toBe(button);
+
+		await click("Schnellauswahl erneut laden");
+		await answer(expectLatest(), latest);
+
+		expect(document.activeElement).toBe(findButton("Letzte 7 Tage"));
 	});
 
 	it("never replaces a newer period with the late answer for an older one", async () => {
