@@ -21,6 +21,7 @@ class AppliedChanges {
     })
     .._ignored.addAll(other._ignored)
     .._lostRecords.addAll(other._lostRecords)
+    .._ignoredAtLostRecords.addAll(other._ignoredAtLostRecords)
     .._personalScopeId = other._personalScopeId
     .._listTimes.addAll(other._listTimes)
     .._members.addAll(other._members);
@@ -31,6 +32,10 @@ class AppliedChanges {
   /// The records created between the snapshot and the restore, also those
   /// deleted again.
   final _lostRecords = <RecordKey>{};
+
+  /// By command id. A device that missed the answer gets the same result again,
+  /// even once the record exists again.
+  final _ignoredAtLostRecords = <String>{};
   String? _personalScopeId;
 
   /// The time of the first answer that names each list, in their order.
@@ -77,9 +82,12 @@ class AppliedChanges {
     final RecordedResult(:command, :status) = result;
     if (status == SyncResultStatus.applied) {
       _recordOf(command).add(command);
-    } else if (status == SyncResultStatus.ignored &&
-        (command.kind == 'create' || !_lostRecords.contains(_keyOf(command)))) {
-      _ignored.add((writer: writer, command: command));
+    } else if (status == SyncResultStatus.ignored) {
+      if (command.kind != 'create' && _lostRecords.contains(_keyOf(command))) {
+        _ignoredAtLostRecords.add(command.id);
+      } else if (!_ignoredAtLostRecords.contains(command.id)) {
+        _ignored.add((writer: writer, command: command));
+      }
     }
   }
 
