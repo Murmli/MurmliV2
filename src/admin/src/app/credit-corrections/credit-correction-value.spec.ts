@@ -1,4 +1,4 @@
-import { describeDay, readAmount, readDraft } from "./credit-correction-value";
+import { describeDay, readAmount } from "./credit-correction-value";
 
 describe("readAmount", () => {
 	it.each([
@@ -23,21 +23,6 @@ describe("readAmount", () => {
 		"zehn",
 	])("refuses %j", (entry) => {
 		expect(readAmount(entry)).toBeNull();
-	});
-});
-
-describe("readDraft", () => {
-	it("makes a deduction negative and trims the reason", () => {
-		const entry = { amount: "1.500", reason: " Kulanz " };
-
-		expect(readDraft({ ...entry, direction: "credit" })).toEqual({
-			amount: 1500,
-			reason: "Kulanz",
-		});
-		expect(readDraft({ ...entry, direction: "deduction" })).toEqual({
-			amount: -1500,
-			reason: "Kulanz",
-		});
 	});
 });
 

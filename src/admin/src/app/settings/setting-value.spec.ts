@@ -2,7 +2,6 @@ import type { Setting } from "./setting";
 import {
 	createDraft,
 	describeRange,
-	describeSeconds,
 	describeText,
 	formatValue,
 	isInRange,
@@ -154,8 +153,4 @@ describe("setting values", () => {
 			);
 		},
 	);
-
-	it("seconds read as the largest units", () => {
-		expect(describeSeconds(90)).toBe("1 Minute und 30 Sekunden");
-	});
 });

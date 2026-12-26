@@ -60,7 +60,7 @@ describe("AiUsage", () => {
 
 	afterEach(() => {
 		vi.useRealTimers();
-		backend.verify({ ignoreCancelled: true });
+		backend.verify();
 	});
 
 	/** All usage on the last of two days. */
@@ -519,10 +519,8 @@ describe("AiUsage", () => {
 			expectPeriod("2026-02-01", "2026-02-02"),
 			createReport("2026-02-01", "2026-02-02", some),
 		);
-		if (!older.cancelled) {
-			await answer(older, createReport("2026-01-01", "2026-01-02", none));
-		}
 
+		expect(older.cancelled).toBe(true);
 		expect(readTexts("h2")[0]).toBe("Summe vom 01.02.2026 bis 02.02.2026");
 		expect(readSums()).toEqual(shownSums);
 	});

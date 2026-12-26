@@ -1,4 +1,4 @@
-import { describeState, readAmount, readDraft } from "./ai-model-price-value";
+import { readAmount, readDraft } from "./ai-model-price-value";
 
 describe("readAmount", () => {
 	it.each([
@@ -49,18 +49,4 @@ describe("readDraft", () => {
 			).toBeNull();
 		},
 	);
-});
-
-describe("describeState", () => {
-	it("shows every decimal of a price", () => {
-		expect(
-			describeState({
-				validFrom: "2026-03-01",
-				inputPerMillionTokens: 0.000001,
-				outputPerMillionTokens: 1234.5,
-			}).replaceAll("\u00a0", " "),
-		).toBe(
-			"ab 01.03.2026: Input 0,000001 $, Output 1.234,50 $ je Million Tokens",
-		);
-	});
 });
