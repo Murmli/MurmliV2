@@ -14,8 +14,10 @@ import {
 	signOutUrl,
 	tokenUrl,
 } from "../testing/backend";
+import { findDialog } from "../testing/dialog";
 import { App } from "./app";
 import { Session } from "./session/session";
+import type { SettingList } from "./settings/setting";
 
 describe("App", () => {
 	const adminUrl = `${apiOrigin}/v1/admin/settings`;
@@ -252,6 +254,42 @@ describe("App", () => {
 
 		expect(page.querySelector("router-outlet")).not.toBeNull();
 		expect(document.activeElement).toBe(page.querySelector("header button"));
+	});
+
+	it("closes an open confirmation without sending anything when the session ends", async () => {
+		await signIn();
+		await TestBed.inject(Router).navigateByUrl("/einstellungen");
+		await settle();
+		backend.expectOne(adminUrl).flush({
+			appliesWithinSeconds: 90,
+			settings: [
+				{
+					name: "StartingCredits",
+					kind: "integer",
+					minimum: "3",
+					maximum: "4000",
+					value: "1234",
+					storedValue: "12a",
+					isValid: false,
+				},
+			],
+		} satisfies SettingList);
+		await settle();
+		await click("Ändern");
+		await click("Speichern");
+
+		expect(findDialog()).not.toBeNull();
+
+		const refusal = { status: 401, statusText: "Unauthorized" };
+		(await requestAdminData()).flush(null, refusal);
+		await settle();
+		backend.expectOne(tokenUrl).flush(null, refusal);
+		await settle();
+
+		expect(page.querySelector("app-sign-in")).not.toBeNull();
+		expect(findDialog()).toBeNull();
+		expect(page.hasAttribute("aria-hidden")).toBe(false);
+		backend.verify();
 	});
 
 	it("stays signed in and says so when the sign-out fails", async () => {

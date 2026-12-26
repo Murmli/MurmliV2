@@ -31,6 +31,9 @@ vor.
   `root`).
 - `httpResource` nur zum Lesen, Änderungen über `HttpClient`. `value()` einer
   Resource erst nach `hasValue()` lesen, im Fehlerzustand wirft es.
+- Dialoge, Menüs, Popover und andere Overlays mit `@angular/cdk` bauen, nie
+  selbst und nie mit dem nativen `<dialog>`. Was der Browser oder Angular schon
+  gut kann (native Eingaben, Tabellen, `<details>`), bleibt nativ.
 - Native Control Flow (`@if`, `@for`, `@switch`), nie `*ngIf`, `*ngFor` oder
   `*ngSwitch`.
 - Formulare nur mit Signal Forms (`@angular/forms/signals`), keine

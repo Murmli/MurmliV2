@@ -9,7 +9,7 @@ import {
 	provideBackend,
 	tokenUrl,
 } from "../../../testing/backend";
-import { provideDialogMethods } from "../../../testing/dialog";
+import { findDialog } from "../../../testing/dialog";
 import type {
 	AiModelPrice,
 	AiModelPriceChange,
@@ -28,7 +28,6 @@ describe("AiModelPrices", () => {
 	beforeEach(async () => {
 		// The clock of the device says 2020, only the API knows that it is 2026
 		vi.useFakeTimers({ now: new Date(2020, 0, 1) });
-		provideDialogMethods();
 		TestBed.configureTestingModule({ providers: provideBackend() });
 		backend = TestBed.inject(HttpTestingController);
 		page = TestBed.createComponent(AiModelPrices).nativeElement;
@@ -122,12 +121,11 @@ describe("AiModelPrices", () => {
 		backend.expectOne({ method: "DELETE", url: `${pricesUrl}/${id}` });
 
 	function findButton(label: string): HTMLButtonElement {
-		const container = page.querySelector("dialog[open]") ?? page;
+		const container = findDialog() ?? page;
 		const button = Array.from(container.querySelectorAll("button")).find(
 			(candidate) =>
-				!(container === page && candidate.closest("dialog")) &&
 				(candidate.getAttribute("aria-label") ?? candidate.textContent) ===
-					label,
+				label,
 		);
 		if (!button) {
 			throw new Error(`There is no button ${label}`);
@@ -162,7 +160,7 @@ describe("AiModelPrices", () => {
 	const readAlerts = () => readTexts("[role=alert]");
 
 	function readDialog() {
-		const dialog = page.querySelector("dialog[open]");
+		const dialog = findDialog();
 		return dialog && readTexts("h2, p, dd", dialog);
 	}
 
@@ -343,6 +341,27 @@ describe("AiModelPrices", () => {
 
 		expect(readDialog()).toBeNull();
 		expect(readEntry()).toEqual(["model-a", "2026-03-01", "77", "88"]);
+	});
+
+	it("opens one confirmation when its button is pressed twice and frees the page after Escape", async () => {
+		const root = document.createElement("app-root");
+		document.body.append(root);
+		onTestFinished(() => root.remove());
+		await show([older]);
+		const button = findButton("Löschen: model-a ab 01.03.2026");
+		button.click();
+		button.click();
+		await settle();
+
+		expect(document.querySelectorAll("[role=dialog]")).toHaveLength(1);
+
+		findDialog()?.dispatchEvent(
+			new KeyboardEvent("keydown", { bubbles: true, key: "Escape" }),
+		);
+		await settle();
+
+		expect(findDialog()).toBeNull();
+		expect(root.hasAttribute("inert")).toBe(false);
 	});
 
 	it("explains every field it cannot read and focuses the first", async () => {
@@ -593,6 +612,7 @@ describe("AiModelPrices", () => {
 		await click("Anlegen");
 		await answer(expectAddition(), older);
 		await showList([older], [createCreation(older)]);
+		findButton("Löschen: model-a ab 01.03.2026").focus();
 		await click("Löschen: model-a ab 01.03.2026");
 
 		expect(readDialog()).toEqual([
@@ -603,7 +623,6 @@ describe("AiModelPrices", () => {
 			"An den Tagen, an denen dieser Preis galt, rechnet die Auswertung danach mit dem älteren Preis dieses Modells. Gibt es keinen, sind die Kosten dieser Tage unvollständig.",
 		]);
 
-		findButton("Löschen").focus();
 		await click("Löschen");
 		const deletion = expectDeletion(older);
 

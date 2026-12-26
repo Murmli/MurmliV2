@@ -40,6 +40,6 @@ Hintergrund und Entscheidungen: [docs/admin.md](../../docs/admin.md)
 - Nichts nachladen: Routen direkt (`component`), nie per `loadComponent` oder `loadChildren`, kein `@defer` und kein dynamisches `import()`. Nach einem Deploy bekommt ein offener Tab für alte Chunks 404.
 - Templates in eigenen Dateien und direkt geladene Routen weichen bewusst von den Best Practices des MCP-Servers `angular-cli` ab.
 - Die Node-Version in `src/admin/.nvmrc` und im Basis-Image des `Dockerfile` gleich halten, beide nur als Major.
-- Die Angular-Pakete nur gemeinsam aktualisieren, TypeScript nur innerhalb dessen, was `@angular/build` akzeptiert.
+- Die Angular-Pakete nur gemeinsam aktualisieren, auch `@angular/cdk` (seine Patch-Version kann von der von `@angular/core` abweichen), TypeScript nur innerhalb dessen, was `@angular/build` akzeptiert.
 - Spec-Dateien teilen sich ein `document` (`ng test` läuft ohne Isolation), und welche davor lief, wechselt: Was ein Test dort leer braucht, räumt er vorher selbst auf, nicht erst danach.
 - Jede Änderung an `src/admin` einmal im gebauten Container aus `aspire run` mit headless Chromium prüfen, immer samt Anmelden mit dem Test-Nutzer, Neuladen und Abmelden, und die Konsole auf CSP-Meldungen durchsehen ([docs/admin.md](../../docs/admin.md#lokal-prüfen)): Die Tests über den AppHost sehen nur die Header. Erlaubt sind nur die [erwarteten Meldungen](../../docs/admin.md#meldungen-in-der-konsole).
