@@ -33,10 +33,18 @@ import 'simulated_device.dart';
 class DeviceIncarnation {
   DeviceIncarnation._(this.device);
 
-  static Future<DeviceIncarnation> boot(SimulatedDevice device) async {
-    final incarnation = DeviceIncarnation._(device);
-    await incarnation.run(incarnation._start);
-    return incarnation;
+  // Every process finds its preferences through one global variable, so only
+  // one device boots at a time.
+  static Future<void> _lastBoot = Future.value();
+
+  static Future<DeviceIncarnation> boot(SimulatedDevice device) {
+    final boot = _lastBoot.then((_) async {
+      final incarnation = DeviceIncarnation._(device);
+      await incarnation.run(incarnation._start);
+      return incarnation;
+    });
+    _lastBoot = boot.then<void>((_) {}, onError: (Object _) {});
+    return boot;
   }
 
   final SimulatedDevice device;
@@ -75,7 +83,7 @@ class DeviceIncarnation {
     );
     container.read(apiClientProvider).httpClientAdapter = RedirectingApiAdapter(
       origin: container.read(appEndpointsProvider).api,
-      target: device.apiTarget,
+      apiInstances: device.apiInstances,
       guard: device.guard,
       deviceName: device.name,
       isOffline: () => device.isOffline,

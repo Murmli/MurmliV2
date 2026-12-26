@@ -5,6 +5,9 @@ import 'disturbances/random_clock.dart';
 import 'occurrence_counts.dart';
 import 'random_step.dart';
 
+/// Whether two devices of a batch had a sync request open at the same time.
+enum BatchOverlap { overlapping, separate }
+
 /// How often everything a run draws or provokes occurred.
 class RunCounts {
   /// Also adds everything to [total].
@@ -22,7 +25,8 @@ class RunCounts {
       rejections = OccurrenceCounts(
         SyncRejectionReason.values,
         total: total?.rejections,
-      );
+      ),
+      batches = OccurrenceCounts(BatchOverlap.values, total: total?.batches);
 
   final OccurrenceCounts<RandomAction> actions;
   final OccurrenceCounts<NetworkFault> faults;
@@ -32,6 +36,9 @@ class RunCounts {
   final OccurrenceCounts<ClockOffset> clockChanges;
   final OccurrenceCounts<SyncRejectionReason> rejections;
 
+  /// Empty in the sequential mode.
+  final OccurrenceCounts<BatchOverlap> batches;
+
   List<String> describe(String origin) => [
     for (final (name, counts) in [
       ('Actions', actions),
@@ -39,6 +46,7 @@ class RunCounts {
       ('Clocks at the start', startOffsets),
       ('Clock changes', clockChanges),
       ('Rejections', rejections),
+      if (batches.isNotEmpty) ('Batches', batches),
     ])
       '$name of $origin: ${counts.describeWithMissing()}',
   ];

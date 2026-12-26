@@ -8,7 +8,10 @@ import 'environment/simulation_bootstrap.dart';
 import 'environment/simulation_environment.dart';
 
 Future<void> converge(SimulationEnvironment environment) async {
-  final simulation = await SimulationBootstrap.start(environment);
+  final simulation = await SimulationBootstrap.start(
+    environment,
+    apiUrls: [environment.apiUrls.first],
+  );
   final first = await simulation.createDevice('device a');
   final second = await simulation.createDevice(
     'device b',

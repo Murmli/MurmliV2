@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -9,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../tool/sync_simulation/environment.dart';
 import '../recording/sync_book.dart';
+import 'api_instances.dart';
 import 'network_fault.dart';
 
 /// The addresses outside this machine that a run tried to reach. The app turns
@@ -67,14 +69,14 @@ class LoopbackOnlyHttpOverrides extends HttpOverrides {
         };
 }
 
-/// Sends the requests of the app to its API to [_target] on this machine and
-/// refuses every other request. The origin the app sees stays unchanged,
+/// Sends the requests of the app to its API to [_apiInstances] on this machine
+/// and refuses every other request. The origin the app sees stays unchanged,
 /// because its interceptors compare it. The exchanges of the sync go into the
 /// book, with the answer of the server even if a fault keeps it from the app.
 class RedirectingApiAdapter implements HttpClientAdapter {
   RedirectingApiAdapter({
     required Uri origin,
-    required this._target,
+    required this._apiInstances,
     required this._guard,
     required this._deviceName,
     required this._isOffline,
@@ -83,7 +85,7 @@ class RedirectingApiAdapter implements HttpClientAdapter {
   }) : _origin = origin.origin;
 
   final String _origin;
-  final Uri _target;
+  final ApiInstances _apiInstances;
   final LoopbackGuard _guard;
   final String _deviceName;
   final bool Function() _isOffline;
@@ -100,26 +102,34 @@ class RedirectingApiAdapter implements HttpClientAdapter {
     if (options.uri.origin != _origin) {
       _guard.refuse(options.uri);
     }
-    final redirected = options.copyWith(baseUrl: _target.toString());
-    if (!isLoopback(redirected.uri.host)) {
-      _guard.refuse(redirected.uri);
-    }
     if (_isOffline()) {
       throw offlineRefusal(options);
     }
     if (options.uri.path != '/v1/sync') {
-      return _inner.fetch(redirected, requestStream, cancelFuture);
+      return _inner.fetch(
+        _redirect(options, _apiInstances.first),
+        requestStream,
+        cancelFuture,
+      );
     }
     final drawn = _armedFault.take();
     if (drawn == null) {
       final (:response, bytes: _) = await _exchange(
-        redirected,
+        options,
         requestStream,
         cancelFuture,
       );
       return response;
     }
-    return _fetchWithFault(drawn, redirected, requestStream, cancelFuture);
+    return _fetchWithFault(drawn, options, requestStream, cancelFuture);
+  }
+
+  RequestOptions _redirect(RequestOptions options, Uri target) {
+    final redirected = options.copyWith(baseUrl: '$target');
+    if (!isLoopback(redirected.uri.host)) {
+      _guard.refuse(redirected.uri);
+    }
+    return redirected;
   }
 
   Future<ResponseBody> _fetchWithFault(
@@ -258,22 +268,60 @@ class RedirectingApiAdapter implements HttpClientAdapter {
       ..stream = Stream.value(extended);
   }
 
+  /// Always ends with a record, because the server may process the request. A
+  /// cancel therefore never reaches the connection, only the app.
   Future<({ResponseBody response, Uint8List bytes})> _exchange(
     RequestOptions options,
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture, {
     bool isReceived = true,
-  }) async {
-    final response = await _inner.fetch(options, requestStream, cancelFuture);
-    final body = BytesBuilder();
-    await response.stream.forEach(body.add);
-    final bytes = body.takeBytes();
-    response.stream = Stream.value(bytes);
+  }) {
+    final redirected = _redirect(options, _apiInstances.nextForSync());
+    var isCancelled = false;
+    unawaited(cancelFuture?.then((_) => isCancelled = true));
+    return _book.openExchanges.track(_deviceName, () async {
+      final (:response, :bytes) = await _fetchWhole(redirected, requestStream);
+      _record(
+        options.data,
+        response.statusCode,
+        bytes,
+        isReceived: isReceived && !isCancelled,
+      );
+      return (response: response, bytes: bytes);
+    });
+  }
+
+  Future<({ResponseBody response, Uint8List bytes})> _fetchWhole(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+  ) async {
+    try {
+      final response = await _inner.fetch(options, requestStream, null);
+      final body = BytesBuilder();
+      await response.stream.forEach(body.add);
+      final bytes = body.takeBytes();
+      return (response: response..stream = Stream.value(bytes), bytes: bytes);
+    } on Object catch (_, stackTrace) {
+      // After a cancel nobody else would notice.
+      _guard.keepRecordingFailure(
+        StateError('$_deviceName: a sync request got no complete answer'),
+        stackTrace,
+      );
+      rethrow;
+    }
+  }
+
+  void _record(
+    Object? request,
+    int statusCode,
+    Uint8List bytes, {
+    required bool isReceived,
+  }) {
     try {
       _book.record(
         deviceName: _deviceName,
-        request: options.data,
-        statusCode: response.statusCode,
+        request: request,
+        statusCode: statusCode,
         responseBody: utf8.decode(bytes, allowMalformed: true),
         isReceived: isReceived,
       );
@@ -283,13 +331,12 @@ class RedirectingApiAdapter implements HttpClientAdapter {
       // The original error may quote the body, which carries the token.
       _guard.keepRecordingFailure(
         StateError(
-          '$_deviceName: the sync exchange with status ${response.statusCode} '
-          'cannot be read',
+          '$_deviceName: the sync exchange with status $statusCode cannot be '
+          'read',
         ),
         stackTrace,
       );
     }
-    return (response: response, bytes: bytes);
   }
 
   @override

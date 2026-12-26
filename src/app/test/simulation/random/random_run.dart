@@ -3,15 +3,19 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../checks/run_checks.dart';
+import '../../../tool/sync_simulation/arguments.dart';
+import '../checks/device_observation.dart';
 import '../device/device_snapshot.dart';
 import '../device/simulated_device.dart';
+import '../environment/api_instances.dart';
 import '../environment/simulation_bootstrap.dart';
 import '../environment/simulation_environment.dart';
+import 'courses/concurrent_course.dart';
+import 'courses/drawn_step.dart';
+import 'courses/run_course.dart';
+import 'courses/sequential_course.dart';
 import 'device_actions.dart';
 import 'disturbances/random_clock.dart';
-import 'disturbances/random_fault.dart';
-import 'random_step.dart';
 import 'run_counts.dart';
 
 const _deviceNames = ['device a', 'device b', 'device c'];
@@ -22,25 +26,34 @@ const _failureProtocolLength = 20;
 /// faults only those that took effect.
 Future<void> runRandomly(
   SimulationEnvironment environment, {
-  required int seed,
+  required SeedRun run,
   required int steps,
   required RunCounts totals,
 }) async {
+  final (:seed, :mode) = run;
   final protocol = <String>[];
   final counts = RunCounts(total: totals);
   // A run that exceeds its time limit still reaches its tear-down.
   addTearDown(
     () => debugPrintSynchronously(
       [
-        'Protocol of seed $seed:',
+        'Protocol of ${seedTestName(run)}:',
         ...protocol,
-        ...counts.describe('seed $seed'),
+        ...counts.describe(seedTestName(run)),
       ].join('\n'),
     ),
   );
-  var position = 'the start of the run';
+  RunCourse? course;
   try {
-    final simulation = await SimulationBootstrap.start(environment);
+    final apiUrls = apiUrlsOfSeed(seed, environment.apiUrls);
+    protocol.add(
+      'start: the sync requests of each device '
+      '${apiUrls.length == 1 ? 'use only the first API instance' : 'alternate between ${apiUrls.length} API instances'}',
+    );
+    final simulation = await SimulationBootstrap.start(
+      environment,
+      apiUrls: apiUrls,
+    );
     final clockGenerator = RandomClockGenerator(
       seed,
       deviceCount: _deviceNames.length,
@@ -54,61 +67,36 @@ Future<void> runRandomly(
         await simulation.createDevice(name, clockOffset: offset.duration),
       );
     }
-    final checks = RunChecks(
-      simulation.book,
-      onRejection: counts.rejections.add,
+    final actions = DeviceActions(simulation);
+    final parts = (
+      simulation: simulation,
+      devices: devices,
+      actions: actions,
+      protocol: protocol,
+      counts: counts,
     );
+    course = switch (mode) {
+      SimulationMode.sequential => SequentialCourse(parts),
+      SimulationMode.concurrent => ConcurrentCourse(parts),
+    };
     for (final device in devices) {
       await device.synchronize();
-      checks.checkStep(await observeDevice(device));
+      await course.checkStart(device);
     }
-    final actions = DeviceActions(simulation);
     await actions.registerFirstList(devices.first);
 
-    final generator = RandomStepGenerator(seed);
-    final faultGenerator = RandomFaultGenerator(seed);
-    for (var number = 1; number <= steps; number++) {
-      position = 'step $number';
-      final step = generator.next();
-      final fault = pickFault(faultGenerator.next());
-      final drawnClockChange = clockGenerator.next();
-      await simulation.clock.advance(step.clockAdvance);
-      final device = pickTarget(step.device, devices);
-      final clockChange = clockGenerator.changesClocks
-          ? pickClockChange(drawnClockChange, current: device.clockOffset)
-          : null;
-      if (clockChange != null) {
-        device.clockOffset = clockChange.duration;
-        checks.noteClockChange(device.name);
-        counts.clockChanges.add(clockChange);
-      }
-      final action = await actions.plan(device, step, fault);
-      protocol.add(
-        'step $number, +${step.clockAdvance.inMilliseconds} ms, '
-        '${device.name}: '
-        '${clockChange == null ? '' : 'clock set to ${clockChange.name}, '}'
-        '${action.description}'
-        '${action.fault == null ? '' : ', fault ${action.fault!.name}'}',
-      );
-      counts.actions.add(action.kind);
-      final effective = await action.run();
-      if (effective != null) {
-        counts.faults.add(effective);
-      } else if (action.fault != null) {
-        protocol.last += ' without effect';
-      }
-      checks.checkStep(await observeDevice(device));
-      simulation.guard.throwIfViolated();
-    }
+    await course.takeSteps(
+      drawSteps(seed, count: steps, clockGenerator: clockGenerator),
+    );
 
-    position = 'the end of the run';
-    await _expectConvergence(simulation, devices, checks);
+    course.position = 'the end of the run';
+    await _expectConvergence(simulation, devices, course);
   } on Object catch (error, stackTrace) {
     Error.throwWithStackTrace(
       TestFailure(
         describeFailure(
-          seed: seed,
-          position: position,
+          run: run,
+          position: course?.position ?? 'the start of the run',
           error: error,
           protocol: protocol,
         ),
@@ -121,7 +109,7 @@ Future<void> runRandomly(
 Future<void> _expectConvergence(
   SimulationBootstrap simulation,
   List<SimulatedDevice> devices,
-  RunChecks checks,
+  RunCourse course,
 ) async {
   for (final device in devices) {
     device.isOffline = false;
@@ -153,19 +141,19 @@ Future<void> _expectConvergence(
   if (differences.isNotEmpty) {
     fail(['The devices differ:', ...differences].join('\n'));
   }
-  checks.checkEnd([
+  course.checkEnd([
     for (final device in [...devices, fresh]) await observeDevice(device),
   ]);
   simulation.guard.throwIfViolated();
 }
 
 String describeFailure({
-  required int seed,
+  required SeedRun run,
   required String position,
   required Object error,
   required List<String> protocol,
 }) => [
-  'The run of seed $seed failed at $position:',
+  'The run of ${seedTestName(run)} failed at $position:',
   '$error',
   'The last steps:',
   ...protocol.skip(max(0, protocol.length - _failureProtocolLength)),

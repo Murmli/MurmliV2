@@ -1,0 +1,85 @@
+import 'package:app/app/core/database/app_database.dart';
+import 'package:app/app/core/sync/protocol/sync_response.dart';
+import 'package:app/app/core/sync/sync_notice.dart';
+
+import '../../recording/sync_book.dart';
+import '../device_observation.dart';
+
+/// A device has exactly the notices the answers it received demand.
+class NoticeRule {
+  final _expectedNotices = <String, List<String>>{};
+
+  /// The commands whose final result reached their device.
+  final _receivedResultIds = <String>{};
+
+  /// Has to see the received answers of each device in their order.
+  void demand(String deviceName, RecordedResponse response) {
+    final notices = _expectedNotices.putIfAbsent(deviceName, () => []);
+    final removedScopeIds = <String>{};
+    for (final scope in response.removedScopes) {
+      removedScopeIds.add(scope.scopeId);
+      if (!scope.removedByOwnAccount) {
+        notices.add(_describeRemoval(scope.scopeId));
+      }
+    }
+    for (final result in response.results) {
+      final RecordedResult(:command, :status, :reason) = result;
+      if (!result.isFinal || !_receivedResultIds.add(command.id)) {
+        continue;
+      }
+      if (status == SyncResultStatus.rejected &&
+          !removedScopeIds.contains(command.scopeId)) {
+        notices.add(
+          _describeRejection(
+            scopeId: command.scopeId,
+            dataType: command.dataType,
+            recordId: command.recordId,
+            commandKind: command.kind,
+            reason: reason?.name,
+          ),
+        );
+      }
+    }
+  }
+
+  /// A sign-out removes every notice.
+  void forget(String deviceName) => _expectedNotices.remove(deviceName);
+
+  List<String> check(DeviceObservation device) {
+    final missing = [...?_expectedNotices[device.name]];
+    final superfluous = [
+      for (final notice in device.notices.map(_describeNotice))
+        if (!missing.remove(notice)) notice,
+    ];
+    return [
+      for (final notice in missing) 'notices: ${device.name}: missing $notice',
+      for (final notice in superfluous)
+        'notices: ${device.name}: superfluous $notice',
+    ];
+  }
+}
+
+String _describeNotice(SyncNoticeRow notice) =>
+    notice.kind == SyncNoticeKind.removedScope.name
+    ? _describeRemoval(notice.scopeId)
+    : _describeRejection(
+        noticeKind: notice.kind,
+        scopeId: notice.scopeId,
+        dataType: notice.dataType,
+        recordId: notice.recordId,
+        commandKind: notice.commandKind,
+        reason: notice.reason,
+      );
+
+String _describeRemoval(String scopeId) => 'removedScope of the scope $scopeId';
+
+String _describeRejection({
+  String noticeKind = 'rejectedCommand',
+  required String scopeId,
+  required String? dataType,
+  required String? recordId,
+  required String? commandKind,
+  required String? reason,
+}) =>
+    '$noticeKind of $commandKind $dataType $recordId in the scope $scopeId, '
+    'reason $reason';

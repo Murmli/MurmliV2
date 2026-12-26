@@ -1,0 +1,332 @@
+import 'package:app/app/core/database/app_database.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../device/device_snapshot.dart';
+import '../device_observation.dart';
+import '../expected_rows.dart';
+import '../recorded_exchanges.dart';
+import 'concurrent_checks.dart';
+
+const _uuid = '0f5c6b4e-2d7a-4f0b-8a51-6a0d3f3e2c90';
+
+final _createList = listCommand(
+  'create list',
+  kind: 'create',
+  fields: {'name': 'Einkauf'},
+);
+final _deleteList = listCommand('delete list', kind: 'delete', time: 3000);
+final _rename = listCommand(
+  'rename',
+  kind: 'setFields',
+  time: 2000,
+  fields: {'name': 'Markt'},
+);
+final _renameAhead = {..._rename, 'time': 400000};
+const _removedList = {'scopeId': 'list', 'removedByOwnAccount': true};
+
+void main() {
+  late ExchangeRecorder recorder;
+  late ConcurrentChecks checks;
+
+  setUp(() {
+    recorder = ExchangeRecorder();
+    checks = ConcurrentChecks(recorder.book, onRejection: (_) {});
+  });
+
+  DeviceSnapshot listNamed(String name) {
+    final snapshot = emptySnapshot();
+    snapshot['sync_scopes']!['list'] = {
+      'scopeId': 'list',
+      'kind': 'shoppingList',
+    };
+    snapshot['shopping_lists']!['list'] = {'id': 'list', 'name': name};
+    snapshot['sync_members']!['list/member of list'] = {
+      'scopeId': 'list',
+      'memberId': 'member of list',
+      'name': 'Murmli',
+      'role': 'owner',
+      'state': 'active',
+      'isOwn': true,
+    };
+    return snapshot;
+  }
+
+  DeviceObservation observed({
+    String name = 'device a',
+    bool isSignedIn = true,
+    DeviceSnapshot? snapshot,
+    List<SyncCommand> queue = const [],
+    List<SyncNoticeRow> notices = const [],
+  }) => (
+    name: name,
+    isSignedIn: isSignedIn,
+    snapshot: snapshot ?? emptySnapshot(),
+    queue: queue,
+    notices: notices,
+    problems: const [],
+    truncatedAnswerCount: 0,
+  );
+
+  void noteStep(
+    String deviceName, {
+    bool isSignedIn = true,
+    List<String> queuedCommandIds = const [],
+  }) => checks.noteStep(
+    deviceName,
+    isSignedIn: isSignedIn,
+    queuedCommandIds: queuedCommandIds,
+  );
+
+  /// The answer to [deviceName] that names the list as [name].
+  void receiveList(String deviceName, String name, {bool isReceived = true}) =>
+      recorder.record(
+        deviceName: deviceName,
+        scopes: [
+          listBlock('list', records: [listRecord('list', name: name)]),
+        ],
+        isReceived: isReceived,
+      );
+
+  Matcher reports(List<String> texts) => throwsA(
+    isA<TestFailure>().having(
+      (failure) => failure.message,
+      'message',
+      allOf([for (final text in texts) contains(text)]),
+    ),
+  );
+
+  group('shown state', () {
+    test('checkBatch_AnswersToAnotherDevice_DoNotCount', () {
+      receiveList('device a', 'Einkauf');
+      receiveList('device b', 'Markt');
+
+      expect(
+        () => checks.checkBatch([
+          observed(snapshot: listNamed('Einkauf')),
+          observed(name: 'device b', snapshot: listNamed('Markt')),
+        ]),
+        returnsNormally,
+      );
+      expect(
+        () => checks.checkBatch([observed(snapshot: listNamed('Markt'))]),
+        reports(['shown state', 'list.name', '"Markt"', '"Einkauf"']),
+      );
+    });
+
+    test('checkBatch_LostAnswer_DoesNotCount', () {
+      receiveList('device a', 'Einkauf');
+      receiveList('device a', 'Markt', isReceived: false);
+
+      expect(
+        () => checks.checkBatch([observed(snapshot: listNamed('Einkauf'))]),
+        returnsNormally,
+      );
+    });
+
+    test('checkBatch_QueuedCommand_IsPartOfShownState', () {
+      receiveList('device a', 'Einkauf');
+      const queued = SyncCommand(
+        sequence: 1,
+        id: 'rename',
+        kind: 'setFields',
+        scopeId: 'list',
+        dataType: 'shoppingList',
+        recordId: 'list',
+        fields: '{"name":"Markt"}',
+        time: 2000,
+        failedAttempts: 0,
+      );
+
+      expect(
+        () => checks.checkBatch([
+          observed(snapshot: listNamed('Markt'), queue: [queued]),
+        ]),
+        returnsNormally,
+      );
+    });
+
+    test('checkBatch_SignOutWithinTheBatch_ForgetsEarlierAnswers', () {
+      receiveList('device a', 'Einkauf');
+      noteStep('device a', isSignedIn: false);
+
+      expect(() => checks.checkBatch([observed()]), returnsNormally);
+    });
+  });
+
+  group('versions', () {
+    void receiveVersion(int version) =>
+        recorder.record(token: tokenOf({_uuid: (epoch: 1, version: version)}));
+
+    test('noteStep_OlderStateReceived_IsReported', () {
+      receiveVersion(5);
+      noteStep('device a');
+      receiveVersion(4);
+
+      expect(
+        () => noteStep('device a'),
+        reports(['versions', 'device a', _uuid]),
+      );
+    });
+
+    test('noteStep_OlderStateLost_Passes', () {
+      receiveVersion(5);
+      recorder.record(
+        token: tokenOf({_uuid: (epoch: 1, version: 4)}),
+        isReceived: false,
+      );
+
+      expect(() => noteStep('device a'), returnsNormally);
+    });
+  });
+
+  group('decisions', () {
+    void rejectRename({List<Json> removedScopes = const [_removedList]}) =>
+        recorder.record(
+          commands: [_rename],
+          results: [resultOf(_rename, 'rejected', reason: 'noAccess')],
+          removedScopes: removedScopes,
+        );
+
+    test('checkBatch_NoAccessRecordedBeforeTheDeletion_IsJustified', () {
+      rejectRename();
+      recorder.record(deviceName: 'device b', commands: [_deleteList]);
+
+      expect(() => checks.checkBatch([observed()]), returnsNormally);
+    });
+
+    test('checkBatch_NoAccessWithoutDeletionInTheBatch_IsReported', () {
+      rejectRename();
+
+      expect(
+        () => checks.checkBatch([observed()]),
+        reports(['decisions', 'rename', 'noAccess without a cause']),
+      );
+    });
+
+    test('checkBatch_RejectionWithoutNotice_IsReported', () {
+      rejectRename(removedScopes: const []);
+      recorder.record(deviceName: 'device b', commands: [_deleteList]);
+
+      expect(
+        () => checks.checkBatch([observed()]),
+        reports(['notices', 'missing', 'rejectedCommand']),
+      );
+    });
+
+    test('checkBatch_CommandWithoutResult_IsReported', () {
+      recorder.record(commands: [_rename], results: []);
+
+      expect(
+        () => checks.checkBatch([observed()]),
+        reports(['results', 'rename', 'without a result']),
+      );
+    });
+
+    const notice = SyncNoticeRow(
+      id: 1,
+      kind: 'rejectedCommand',
+      scopeId: 'list',
+      dataType: 'shoppingList',
+      recordId: 'list',
+      commandKind: 'setFields',
+      reason: 'clockAhead',
+      createdAt: 1,
+    );
+
+    void rejectRenameAhead() => recorder.record(
+      commands: [_renameAhead],
+      results: [resultOf(_renameAhead, 'rejected', reason: 'clockAhead')],
+    );
+
+    test('checkBatch_WrittenAndRejectedInOneBatchWithWrongClock_Passes', () {
+      checks.noteClockChange('device a');
+      noteStep('device a', queuedCommandIds: ['rename']);
+      rejectRenameAhead();
+      noteStep('device a');
+
+      expect(
+        () => checks.checkBatch([
+          observed(notices: [notice]),
+        ]),
+        returnsNormally,
+      );
+    });
+
+    test('checkBatch_WrittenAfterAnAnswerOfTheSameBatch_IsReported', () {
+      checks.noteClockChange('device a');
+      recorder.record();
+      noteStep('device a');
+      noteStep('device a', queuedCommandIds: ['rename']);
+      rejectRenameAhead();
+      noteStep('device a');
+
+      expect(
+        () => checks.checkBatch([
+          observed(notices: [notice]),
+        ]),
+        reports(['decisions', 'rename', 'clock of its device was corrected']),
+      );
+    });
+  });
+
+  group('checkEnd', () {
+    void recordList() => recorder.record(
+      commands: [_createList],
+      scopes: [
+        listBlock('list', records: [listRecord('list', name: 'Einkauf')]),
+      ],
+    );
+
+    test('checkEnd_StateOfTheAppliedChanges_Passes', () {
+      recordList();
+
+      expect(
+        () => checks.checkEnd([observed(snapshot: listNamed('Einkauf'))]),
+        returnsNormally,
+      );
+    });
+
+    test('checkEnd_ChangeOfAnotherDeviceMissing_IsReported', () {
+      recordList();
+      recorder.record(deviceName: 'device b', commands: [_rename]);
+
+      expect(
+        () => checks.checkEnd([observed(snapshot: listNamed('Einkauf'))]),
+        reports(['final state', 'device a', 'list.name', '"Markt"']),
+      );
+    });
+
+    test('checkEnd_UnjustlyIgnoredCommand_IsReported', () {
+      recordList();
+      recorder.record(
+        commands: [_rename],
+        results: [resultOf(_rename, 'ignored')],
+      );
+
+      expect(
+        () => checks.checkEnd([observed(snapshot: listNamed('Einkauf'))]),
+        reports(['ignored', 'rename', 'should have won']),
+      );
+    });
+
+    test('checkEnd_QueuedCommand_IsReported', () {
+      const queued = SyncCommand(
+        sequence: 1,
+        id: 'still queued',
+        kind: 'delete',
+        scopeId: 'list',
+        dataType: 'shoppingListItem',
+        recordId: 'item',
+        time: 2000,
+        failedAttempts: 0,
+      );
+
+      expect(
+        () => checks.checkEnd([
+          observed(queue: [queued]),
+        ]),
+        reports(['empty queue', 'still queued']),
+      );
+    });
+  });
+}

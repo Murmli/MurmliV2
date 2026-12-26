@@ -23,6 +23,7 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:talker/talker.dart';
 
 import '../../helpers/fakes/crash_reporter.dart';
+import '../environment/api_instances.dart';
 import '../environment/fake_auth.dart';
 import '../environment/loopback_guard.dart';
 import '../environment/network_fault.dart';
@@ -42,7 +43,7 @@ const _maxSettlePasses = 50;
 class SimulatedDevice {
   SimulatedDevice({
     required this.name,
-    required this.apiTarget,
+    required this.apiInstances,
     required this.auth,
     required this.clock,
     required this.clockOffset,
@@ -51,7 +52,7 @@ class SimulatedDevice {
   });
 
   final String name;
-  final Uri apiTarget;
+  final ApiInstances apiInstances;
   final FakeAuth auth;
   final SimulationClock clock;
   Duration clockOffset;
@@ -413,6 +414,7 @@ class SimulatedDevice {
 
   Future<void> _settle(void Function(List<SyncCommand> queued) observeQueue) =>
       incarnation.run(() async {
+        await book.openExchanges.untilNoneOf(name);
         int? previousCommandCount;
         for (var pass = 1; pass <= _maxSettlePasses; pass++) {
           await pumpEventQueue();

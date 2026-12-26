@@ -1,0 +1,66 @@
+import '../../checks/device_observation.dart';
+import '../../device/simulated_device.dart';
+import '../../environment/simulation_bootstrap.dart';
+import '../device_actions.dart';
+import '../disturbances/random_clock.dart';
+import '../run_counts.dart';
+import 'drawn_step.dart';
+
+/// What the courses of all modes act on.
+typedef RunParts = ({
+  SimulationBootstrap simulation,
+  List<SimulatedDevice> devices,
+  DeviceActions actions,
+  List<String> protocol,
+  RunCounts counts,
+});
+
+/// How the devices of one mode take the drawn steps and which checks follow.
+abstract class RunCourse {
+  RunCourse(this.parts);
+
+  final RunParts parts;
+
+  /// Where the run is, for a failure.
+  String position = 'the first sync';
+
+  /// Has to run after the first sync of [device].
+  Future<void> checkStart(SimulatedDevice device);
+
+  Future<void> takeSteps(Iterable<DrawnStep> steps);
+
+  /// Expects devices whose last exchange came after every change.
+  void checkEnd(List<DeviceObservation> devices);
+
+  /// Has to run before the actions that follow the change.
+  void noteClockChange(String deviceName);
+
+  void changeClock(SimulatedDevice device, ClockOffset offset) {
+    device.clockOffset = offset.duration;
+    noteClockChange(device.name);
+    parts.counts.clockChanges.add(offset);
+  }
+
+  /// The [origin] starts the line of the protocol.
+  Future<void> takeStep(
+    SimulatedDevice device,
+    DrawnStep drawn, {
+    required String origin,
+  }) async {
+    final (:protocol, :counts, :actions, simulation: _, devices: _) = parts;
+    final action = await actions.plan(device, drawn.step, drawn.fault);
+    final fault = action.fault;
+    final line = protocol.length;
+    protocol.add(
+      '$origin${action.description}'
+      '${fault == null ? '' : ', fault ${fault.name}'}',
+    );
+    counts.actions.add(action.kind);
+    final effective = await action.run();
+    if (effective != null) {
+      counts.faults.add(effective);
+    } else if (fault != null) {
+      protocol[line] += ' without effect';
+    }
+  }
+}

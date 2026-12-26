@@ -5,6 +5,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../device/device_snapshot.dart';
+import 'device_observation.dart';
 import 'expected_state.dart';
 import 'recorded_exchanges.dart';
 import 'run_checks.dart';

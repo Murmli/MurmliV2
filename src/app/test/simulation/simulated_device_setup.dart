@@ -6,6 +6,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../helpers/authentication.dart';
 import 'device/simulated_device.dart';
+import 'environment/api_instances.dart';
 import 'environment/fake_auth.dart';
 import 'environment/loopback_guard.dart';
 import 'environment/simulation_clock.dart';
@@ -23,7 +24,7 @@ SimulationClock clockControlledAt(Uri controlUrl) => SimulationClock(
 Future<SimulatedDevice> bootDevice({
   required LoopbackGuard guard,
   String name = 'device a',
-  Uri? apiTarget,
+  List<Uri>? apiUrls,
   SimulationClock? clock,
   Duration clockOffset = Duration.zero,
 }) async {
@@ -32,7 +33,7 @@ Future<SimulatedDevice> bootDevice({
   ).read(appEndpointsProvider);
   final device = SimulatedDevice(
     name: name,
-    apiTarget: apiTarget ?? unusedAddress,
+    apiInstances: ApiInstances(apiUrls ?? [unusedAddress]),
     auth: FakeAuth(
       origin: endpoints.auth,
       issueToken: (subject) async => jsonWebTokenIssuedAt(simulationStart),

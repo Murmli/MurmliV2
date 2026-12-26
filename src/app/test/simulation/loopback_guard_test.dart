@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -29,7 +30,7 @@ String _syncResponse(List<Json> results) => jsonEncode({
   'scopes': <Object>[],
   'removedScopes': <Object>[],
   'coversAllScopes': true,
-  'token': 'sync-token',
+  'token': tokenOf(const {}),
   'hasMore': false,
   'serverTime': simulationStart.millisecondsSinceEpoch,
 });
@@ -58,7 +59,7 @@ void main() {
   });
 
   Future<HttpServer> serveOnLoopback(
-    String Function(String path, String body) answer, {
+    FutureOr<String> Function(String path, String body) answer, {
     int syncStatus = 200,
   }) async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -72,7 +73,7 @@ void main() {
       request.response.headers
         ..contentType = ContentType.json
         ..set('answered-path', request.uri.path);
-      request.response.write(answer(request.uri.path, body));
+      request.response.write(await answer(request.uri.path, body));
       await request.response.close();
     });
     return server;
@@ -99,7 +100,7 @@ void main() {
                   : repeatedResultOf(command, 'applied'),
           ]);
     }, syncStatus: syncStatus);
-    final device = await bootDevice(guard: guard, apiTarget: _addressOf(api));
+    final device = await bootDevice(guard: guard, apiUrls: [_addressOf(api)]);
     await device.signIn(signInEmail);
     await device.settle();
     return device;
@@ -141,7 +142,7 @@ void main() {
   test(
     'a refusal the app treats as a failed request is still recorded',
     () async {
-      final device = await bootDevice(guard: guard, apiTarget: _foreignApi);
+      final device = await bootDevice(guard: guard, apiUrls: [_foreignApi]);
 
       final result = await device.incarnation.run(
         () => device.incarnation.container
@@ -301,6 +302,82 @@ void main() {
     final exchange = device.book.exchanges.single;
     expect(exchange.deviceName, device.name);
     expect(exchange.response, isNotNull);
+  });
+
+  test('the sync requests of a device alternate between the instances, others '
+      'go to the first', () async {
+    final pathsByInstance = <List<String>>[[], []];
+    final instances = [
+      for (final paths in pathsByInstance)
+        await serveOnLoopback((path, _) {
+          paths.add(path);
+          return path == '/v1/sync'
+              ? _emptySyncResponse
+              : jsonEncode({'id': accountId});
+        }),
+    ];
+    final device = await bootDevice(
+      guard: guard,
+      apiUrls: instances.map(_addressOf).toList(),
+    );
+    await device.signIn(signInEmail);
+
+    for (var round = 0; round < 3; round++) {
+      await device.synchronize();
+    }
+
+    expect(pathsByInstance, [
+      ['/v1/users/me', '/v1/sync', '/v1/sync'],
+      ['/v1/sync'],
+    ]);
+  });
+
+  test('the app sees its cancel at once, while the exchange is still finished '
+      'and recorded', () async {
+    final arrival = Completer<void>();
+    final answer = Completer<String>();
+    final api = await serveOnLoopback((path, _) {
+      if (path != '/v1/sync') {
+        return jsonEncode({'id': accountId});
+      }
+      arrival.complete();
+      return answer.future;
+    });
+    final device = await bootDevice(guard: guard, apiUrls: [_addressOf(api)]);
+    await device.signIn(signInEmail);
+    final cancelToken = CancelToken();
+    final response = device.incarnation.run(
+      () => device.incarnation.container
+          .read(apiClientProvider)
+          .post<String>(
+            '/v1/sync',
+            data: {'dataTypes': <Object>[], 'commands': <Object>[]},
+            cancelToken: cancelToken,
+          ),
+    );
+    await arrival.future;
+
+    cancelToken.cancel();
+
+    await expectLater(
+      response,
+      throwsA(isA<DioException>().having(CancelToken.isCancel, 'cancel', true)),
+    );
+    expect(device.book.openExchanges.countOf(device.name), 1);
+    expect(device.book.exchanges, isEmpty);
+
+    var isSettled = false;
+    final settled = device.settle().then((_) => isSettled = true);
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    expect(isSettled, isFalse);
+
+    answer.complete(_emptySyncResponse);
+    await settled;
+
+    expect(device.book.openExchanges.countOf(device.name), 0);
+    final exchange = device.book.exchanges.single;
+    expect(exchange.response, isNotNull);
+    expect(exchange.isReceived, isFalse);
   });
 
   test(

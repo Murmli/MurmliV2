@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import '../recording/sync_book.dart';
+import '../recording/token_state.dart';
 
 typedef Json = Map<String, Object?>;
 
@@ -18,6 +20,8 @@ class ExchangeRecorder {
     List<Json>? results,
     List<Json> scopes = const [],
     List<Json> removedScopes = const [],
+    bool coversAllScopes = false,
+    String? token,
     int serverTime = 1,
     bool isReceived = true,
   }) => book.record(
@@ -38,13 +42,36 @@ class ExchangeRecorder {
           [for (final command in commands) resultOf(command, 'applied')],
       'scopes': scopes,
       'removedScopes': removedScopes,
-      'coversAllScopes': false,
-      'token': 'token',
+      'coversAllScopes': coversAllScopes,
+      'token': token ?? tokenOf(const {}),
       'hasMore': false,
       'serverTime': serverTime,
     }),
     isReceived: isReceived,
   );
+}
+
+/// Expects the versions by the id of their scope, a UUID.
+String tokenOf(Map<String, ScopeVersion> scopes, {int databaseIdentity = 1}) {
+  final bytes = BytesBuilder()
+    ..addByte(1)
+    ..add(List.filled(16, databaseIdentity));
+  for (final MapEntry(key: scopeId, value: (:epoch, :version))
+      in scopes.entries) {
+    final digits = scopeId.replaceAll('-', '');
+    bytes.add([
+      for (var index = 0; index < digits.length; index += 2)
+        int.parse(digits.substring(index, index + 2), radix: 16),
+    ]);
+    bytes.add(
+      (ByteData(12)
+            ..setInt32(0, epoch)
+            ..setInt64(4, version))
+          .buffer
+          .asUint8List(),
+    );
+  }
+  return base64Url.encode(bytes.takeBytes()).replaceAll('=', '');
 }
 
 Json resultOf(Json command, String status, {String? reason}) => {
@@ -90,10 +117,10 @@ Json itemCommand(
   'fields': ?fields,
 };
 
-Json personalBlock({List<Json> records = const []}) => {
+Json personalBlock({List<Json> records = const [], bool fullState = false}) => {
   'scopeId': personalScopeId,
   'kind': 'personal',
-  'fullState': false,
+  'fullState': fullState,
   'records': records,
   'deletedRecords': <Object>[],
   'members': <Object>[],
@@ -102,13 +129,15 @@ Json personalBlock({List<Json> records = const []}) => {
 Json listBlock(
   String listId, {
   List<Json> records = const [],
+  List<Json> deletedRecords = const [],
+  bool fullState = false,
   String memberName = 'Murmli',
 }) => {
   'scopeId': listId,
   'kind': 'shoppingList',
-  'fullState': false,
+  'fullState': fullState,
   'records': records,
-  'deletedRecords': <Object>[],
+  'deletedRecords': deletedRecords,
   'members': [
     {
       'memberId': 'member of $listId',

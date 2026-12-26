@@ -1,0 +1,55 @@
+import '../../checks/device_observation.dart';
+import '../../checks/run_checks.dart';
+import '../../device/simulated_device.dart';
+import '../random_step.dart';
+import 'drawn_step.dart';
+import 'run_course.dart';
+
+/// One device acts at a time.
+class SequentialCourse extends RunCourse {
+  SequentialCourse(super.parts);
+
+  late final _checks = RunChecks(
+    parts.simulation.book,
+    onRejection: parts.counts.rejections.add,
+  );
+
+  @override
+  Future<void> checkStart(SimulatedDevice device) => _check(device);
+
+  @override
+  Future<void> takeSteps(Iterable<DrawnStep> steps) async {
+    for (final drawn in steps) {
+      final (:number, :step, fault: _, clockChange: _) = drawn;
+      position = 'step $number';
+      await parts.simulation.clock.advance(step.clockAdvance);
+      final device = pickTarget(step.device, parts.devices);
+      final clockChange = pickLastClockChange([
+        drawn,
+      ], current: device.clockOffset);
+      if (clockChange != null) {
+        changeClock(device, clockChange);
+      }
+      await takeStep(
+        device,
+        drawn,
+        origin:
+            'step $number, +${step.clockAdvance.inMilliseconds} ms, '
+            '${device.name}: '
+            '${clockChange == null ? '' : 'clock set to ${clockChange.name}, '}',
+      );
+      await _check(device);
+      parts.simulation.guard.throwIfViolated();
+    }
+  }
+
+  @override
+  void checkEnd(List<DeviceObservation> devices) => _checks.checkEnd(devices);
+
+  @override
+  void noteClockChange(String deviceName) =>
+      _checks.noteClockChange(deviceName);
+
+  Future<void> _check(SimulatedDevice device) async =>
+      _checks.checkStep(await observeDevice(device));
+}

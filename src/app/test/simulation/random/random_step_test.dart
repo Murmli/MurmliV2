@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../tool/sync_simulation/arguments.dart';
 import 'random_run.dart';
 import 'random_step.dart';
 
@@ -194,9 +195,9 @@ void main() {
     });
   });
 
-  test('a failure names seed, position, error and the last 20 lines', () {
+  test('a failure names run, position, error and the last 20 lines', () {
     final message = describeFailure(
-      seed: 17,
+      run: (seed: 17, mode: SimulationMode.concurrent),
       position: 'step 25',
       error: StateError('the original error'),
       protocol: [for (var step = 1; step <= 25; step++) 'line $step.'],
@@ -205,7 +206,7 @@ void main() {
     expect(
       message,
       allOf(
-        contains('seed 17'),
+        contains('seed 17 (concurrent)'),
         contains('step 25'),
         contains('the original error'),
         contains('line 6.'),

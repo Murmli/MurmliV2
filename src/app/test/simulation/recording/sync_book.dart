@@ -4,6 +4,9 @@ import 'dart:convert';
 import 'package:app/app/core/sync/protocol/sync_request.dart';
 import 'package:app/app/core/sync/protocol/sync_response.dart';
 
+import 'open_exchanges.dart';
+import 'token_state.dart';
+
 /// What the server decided about a command. A repetition carries the status
 /// and the reason of the original decision.
 class RecordedResult {
@@ -33,12 +36,16 @@ class RecordedResponse {
     required this.results,
     required this.scopes,
     required this.removedScopes,
+    required this.coversAllScopes,
+    required this.tokenState,
     required this.serverTime,
   });
 
   final List<RecordedResult> results;
   final List<SyncScopeBlock> scopes;
   final List<SyncRemovedScope> removedScopes;
+  final bool coversAllScopes;
+  final TokenState tokenState;
 
   /// In Unix milliseconds.
   final int serverTime;
@@ -68,6 +75,7 @@ class SyncBook {
   final _exchanges = <SyncExchange>[];
   final _finallyAnsweredIds = <String>{};
 
+  final openExchanges = OpenExchanges();
   late final exchanges = UnmodifiableListView(_exchanges);
 
   void record({
@@ -106,6 +114,8 @@ class SyncBook {
     ],
     scopes: response.scopes,
     removedScopes: response.removedScopes,
+    coversAllScopes: response.coversAllScopes,
+    tokenState: TokenState.decode(response.token),
     serverTime: response.serverTime,
   );
 
