@@ -54,7 +54,7 @@ class SimulatedDevice {
   final Uri apiTarget;
   final FakeAuth auth;
   final SimulationClock clock;
-  final Duration clockOffset;
+  Duration clockOffset;
   final LoopbackGuard guard;
   final SyncBook book;
   late final ledger = CommandLedger(deviceName: name, book: book);

@@ -1,11 +1,16 @@
 class OccurrenceCounts<T extends Enum> {
-  OccurrenceCounts(this._values);
+  OccurrenceCounts(this._values, {this._total});
 
   final List<T> _values;
+
+  /// Counts everything these counts do.
+  final OccurrenceCounts<T>? _total;
   final _counts = <T, int>{};
 
-  void add(T value) =>
-      _counts.update(value, (count) => count + 1, ifAbsent: () => 1);
+  void add(T value) {
+    _counts.update(value, (count) => count + 1, ifAbsent: () => 1);
+    _total?.add(value);
+  }
 
   String describeWithMissing() {
     final missing = [

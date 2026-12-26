@@ -31,15 +31,15 @@ const _rejectionNotice = SyncNoticeRow(
   dataType: 'shoppingListItem',
   recordId: 'item',
   commandKind: 'setFields',
-  reason: 'invalid',
+  reason: 'clockAhead',
   createdAt: 1,
 );
 
 const _removalNotice = SyncNoticeRow(
   id: 2,
   kind: 'removedScope',
-  scopeId: 'list',
-  label: 'Einkauf',
+  scopeId: 'new',
+  label: 'Markt',
   createdAt: 1,
 );
 
@@ -48,6 +48,16 @@ final _rename = itemCommand(
   kind: 'setFields',
   time: 3000,
   fields: {'name': 'Sojamilch'},
+);
+
+final _renameAhead = {..._rename, 'time': 400000};
+
+final _createListAhead = listCommand(
+  'create new list',
+  kind: 'create',
+  listId: 'new',
+  time: 400000,
+  fields: {'name': 'Markt'},
 );
 
 void main() {
@@ -77,7 +87,7 @@ void main() {
         ],
         scopes: [personalBlock(), listBlock('list')],
       );
-    checks = RunChecks(recorder.book);
+    checks = RunChecks(recorder.book, onRejection: (_) {});
   });
 
   DeviceSnapshot serverState() {
@@ -375,13 +385,43 @@ void main() {
   });
 
   group('notices', () {
-    void rejectRename({List<Json> removedScopes = const []}) => recorder.record(
-      commands: [_rename],
-      results: [resultOf(_rename, 'rejected', reason: 'invalid')],
-      removedScopes: removedScopes,
+    void rejectRename() => recorder.record(
+      commands: [_renameAhead],
+      results: [resultOf(_renameAhead, 'rejected', reason: 'clockAhead')],
     );
 
+    void rejectList({required bool isReceived}) => recorder.record(
+      commands: [_createListAhead],
+      results: [resultOf(_createListAhead, 'rejected', reason: 'clockAhead')],
+      removedScopes: [
+        {'scopeId': 'new', 'removedByOwnAccount': false},
+      ],
+      isReceived: isReceived,
+    );
+
+    void queueWithWrongClock(Json command, DeviceSnapshot snapshot) {
+      checks
+        ..noteClockChange('device a')
+        ..checkStep(observed(snapshot: snapshot, queue: [_queued(command)]));
+    }
+
+    void queueRename() => queueWithWrongClock(
+      _renameAhead,
+      withItem({'name': 'Sojamilch', 'changedAt': 400000}),
+    );
+
+    void queueList() {
+      final snapshot = serverState();
+      snapshot['shopping_lists']!['new'] = {'id': 'new', 'name': 'Markt'};
+      snapshot['sync_scopes']!['new'] = {
+        'scopeId': 'new',
+        'kind': 'shoppingList',
+      };
+      queueWithWrongClock(_createListAhead, snapshot);
+    }
+
     test('checkStep_RejectedCommand_DemandsExactlyOneNotice', () {
+      queueRename();
       rejectRename();
 
       checks.checkStep(observed(notices: [_rejectionNotice]));
@@ -398,19 +438,21 @@ void main() {
     });
 
     test('checkStep_RejectionInLostAnswer_DemandsNoticeOnlyOnceReceived', () {
-      final before = serverState();
+      queueRename();
       recorder.record(
-        commands: [_rename],
-        results: [resultOf(_rename, 'rejected', reason: 'invalid')],
+        commands: [_renameAhead],
+        results: [resultOf(_renameAhead, 'rejected', reason: 'clockAhead')],
         isReceived: false,
       );
       // Reads the lost answer on its own, as a step of the run does.
-      checks.checkStep(observed(snapshot: before));
+      checks.checkStep(observed());
 
       for (var round = 0; round < 2; round++) {
         recorder.record(
-          commands: [_rename],
-          results: [repeatedResultOf(_rename, 'rejected', reason: 'invalid')],
+          commands: [_renameAhead],
+          results: [
+            repeatedResultOf(_renameAhead, 'rejected', reason: 'clockAhead'),
+          ],
         );
       }
 
@@ -422,17 +464,19 @@ void main() {
     });
 
     test('checkStep_ScopeRemovedInLostAnswer_DemandsNoticeOnlyOnce', () {
-      final before = serverState();
-      void removeScope({required bool isReceived}) => recorder.record(
-        removedScopes: [
-          {'scopeId': 'list', 'removedByOwnAccount': false},
-        ],
-        isReceived: isReceived,
-      );
-      removeScope(isReceived: false);
-      checks.checkStep(observed(snapshot: before));
+      queueList();
+      rejectList(isReceived: false);
+      checks.checkStep(observed());
 
-      removeScope(isReceived: true);
+      recorder.record(
+        commands: [_createListAhead],
+        results: [
+          repeatedResultOf(_createListAhead, 'rejected', reason: 'clockAhead'),
+        ],
+        removedScopes: [
+          {'scopeId': 'new', 'removedByOwnAccount': false},
+        ],
+      );
 
       expect(
         () => checks.checkStep(observed(notices: [_removalNotice])),
@@ -441,6 +485,7 @@ void main() {
     });
 
     test('checkStep_NoticeWithOtherReason_IsReported', () {
+      queueRename();
       rejectRename();
 
       expect(
@@ -449,59 +494,58 @@ void main() {
             notices: [_rejectionNotice.copyWith(reason: const Value('tooOld'))],
           ),
         ),
-        reports(['missing', 'invalid', 'superfluous', 'tooOld']),
+        reports(['missing', 'clockAhead', 'superfluous', 'tooOld']),
       );
     });
 
     test('checkStep_ListDeletedByOwnAccount_DemandsNoNotice', () {
-      recorder.record(
-        deviceName: 'device b',
-        commands: [listCommand('delete', kind: 'delete')],
-      );
-      rejectRename(
-        removedScopes: [
-          {'scopeId': 'list', 'removedByOwnAccount': true},
-        ],
-      );
+      recorder
+        ..record(
+          deviceName: 'device b',
+          commands: [listCommand('delete', kind: 'delete')],
+        )
+        ..record(
+          commands: [_rename],
+          results: [resultOf(_rename, 'rejected', reason: 'noAccess')],
+          removedScopes: [
+            {'scopeId': 'list', 'removedByOwnAccount': true},
+          ],
+        );
 
       checks.checkStep(observed());
       expect(
-        () => checks.checkStep(observed(notices: [_rejectionNotice])),
+        () => checks.checkStep(
+          observed(
+            notices: [
+              _rejectionNotice.copyWith(reason: const Value('noAccess')),
+            ],
+          ),
+        ),
         reports(['superfluous']),
       );
     });
 
-    test('checkStep_ScopeRemovedByOthers_DemandsOnlyRemovalNotice', () {
-      recorder.record(
-        deviceName: 'device b',
-        commands: [listCommand('delete', kind: 'delete')],
-      );
-      rejectRename(
-        removedScopes: [
-          {'scopeId': 'list', 'removedByOwnAccount': false},
-        ],
-      );
+    test('checkStep_RejectedCreateOfList_DemandsOnlyRemovalNotice', () {
+      queueList();
+      rejectList(isReceived: true);
 
       checks.checkStep(observed(notices: [_removalNotice]));
       expect(() => checks.checkStep(observed()), reports(['removedScope']));
     });
 
     test('checkStep_RejectionOfOtherDevice_DemandsNoNotice', () {
-      final snapshot = serverState();
-      recorder
-        ..record(deviceName: 'device b')
-        ..record(
-          commands: [_rename],
-          results: [resultOf(_rename, 'rejected', reason: 'invalid')],
-        );
+      queueRename();
+      recorder.record(deviceName: 'device b');
+      rejectRename();
 
       expect(
-        () => checks.checkStep(observed(name: 'device b', snapshot: snapshot)),
+        () => checks.checkStep(observed(name: 'device b')),
         returnsNormally,
       );
     });
 
     test('checkStep_SignOut_ClearsDemandedNotices', () {
+      queueRename();
       rejectRename();
       checks.checkStep(
         observed(isSignedIn: false, snapshot: ExpectedState().snapshot()),
@@ -509,6 +553,38 @@ void main() {
       recorder.record();
 
       expect(() => checks.checkStep(observed()), returnsNormally);
+    });
+
+    test('checkStep_RejectionWithoutClockChange_IsReported', () {
+      checks.checkStep(
+        observed(
+          snapshot: withItem({'name': 'Sojamilch', 'changedAt': 400000}),
+          queue: [_queued(_renameAhead)],
+        ),
+      );
+      rejectRename();
+
+      expect(
+        () => checks.checkStep(observed(notices: [_rejectionNotice])),
+        reports(['decisions', 'rename', 'clock of its device was corrected']),
+      );
+    });
+
+    test('checkStep_AnswerInStepOfNewCommand_LeavesItsClockUncorrected', () {
+      checks.noteClockChange('device a');
+      recorder.record();
+      checks.checkStep(
+        observed(
+          snapshot: withItem({'name': 'Sojamilch', 'changedAt': 400000}),
+          queue: [_queued(_renameAhead)],
+        ),
+      );
+      rejectRename();
+
+      expect(
+        () => checks.checkStep(observed(notices: [_rejectionNotice])),
+        returnsNormally,
+      );
     });
   });
 

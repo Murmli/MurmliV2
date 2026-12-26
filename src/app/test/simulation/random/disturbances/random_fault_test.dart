@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import '../environment/network_fault.dart';
+import '../../environment/network_fault.dart';
 import 'random_fault.dart';
 
 void main() {

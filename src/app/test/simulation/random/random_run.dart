@@ -1,62 +1,66 @@
 import 'dart:math';
 
-import 'package:app/app/features/shopping_list/models/writing/shopping_write_holds.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../checks/run_checks.dart';
 import '../device/device_snapshot.dart';
 import '../device/simulated_device.dart';
-import '../environment/network_fault.dart';
 import '../environment/simulation_bootstrap.dart';
 import '../environment/simulation_environment.dart';
 import 'device_actions.dart';
-import 'occurrence_counts.dart';
-import 'random_fault.dart';
+import 'disturbances/random_clock.dart';
+import 'disturbances/random_fault.dart';
 import 'random_step.dart';
+import 'run_counts.dart';
 
+const _deviceNames = ['device a', 'device b', 'device c'];
 const _failureProtocolLength = 20;
 
 /// Lets three devices of a new user act at random and expects all of them to
-/// end up equal to a fresh device. Adds the actions and the faults that took
-/// effect to the totals.
+/// end up equal to a fresh device. Adds what occurred to [totals], of the
+/// faults only those that took effect.
 Future<void> runRandomly(
   SimulationEnvironment environment, {
   required int seed,
   required int steps,
-  required OccurrenceCounts<RandomAction> actionTotals,
-  required OccurrenceCounts<NetworkFault> faultTotals,
+  required RunCounts totals,
 }) async {
   final protocol = <String>[];
-  final actionCounts = OccurrenceCounts(RandomAction.values);
-  final faultCounts = OccurrenceCounts(NetworkFault.values);
+  final counts = RunCounts(total: totals);
   // A run that exceeds its time limit still reaches its tear-down.
   addTearDown(
     () => debugPrintSynchronously(
       [
         'Protocol of seed $seed:',
         ...protocol,
-        'Actions of seed $seed: $actionCounts',
-        'Faults of seed $seed: $faultCounts',
+        ...counts.describe('seed $seed'),
       ].join('\n'),
     ),
   );
   var position = 'the start of the run';
   try {
     final simulation = await SimulationBootstrap.start(environment);
-    final devices = [
-      await simulation.createDevice('device a'),
-      await simulation.createDevice(
-        'device b',
-        clockOffset: const Duration(seconds: 4),
-      ),
-      await simulation.createDevice('device c'),
-    ];
-    final checks = RunChecks(simulation.book);
+    final clockGenerator = RandomClockGenerator(
+      seed,
+      deviceCount: _deviceNames.length,
+    );
+    final devices = <SimulatedDevice>[];
+    for (final (index, name) in _deviceNames.indexed) {
+      final offset = clockGenerator.startOffsets[index];
+      protocol.add('start, $name: clock ${offset.name}');
+      counts.startOffsets.add(offset);
+      devices.add(
+        await simulation.createDevice(name, clockOffset: offset.duration),
+      );
+    }
+    final checks = RunChecks(
+      simulation.book,
+      onRejection: counts.rejections.add,
+    );
     for (final device in devices) {
       await device.synchronize();
       checks.checkStep(await observeDevice(device));
-      await device.expectNoNotices();
     }
     final actions = DeviceActions(simulation);
     await actions.registerFirstList(devices.first);
@@ -67,25 +71,33 @@ Future<void> runRandomly(
       position = 'step $number';
       final step = generator.next();
       final fault = pickFault(faultGenerator.next());
+      final drawnClockChange = clockGenerator.next();
       await simulation.clock.advance(step.clockAdvance);
       final device = pickTarget(step.device, devices);
+      final clockChange = clockGenerator.changesClocks
+          ? pickClockChange(drawnClockChange, current: device.clockOffset)
+          : null;
+      if (clockChange != null) {
+        device.clockOffset = clockChange.duration;
+        checks.noteClockChange(device.name);
+        counts.clockChanges.add(clockChange);
+      }
       final action = await actions.plan(device, step, fault);
       protocol.add(
         'step $number, +${step.clockAdvance.inMilliseconds} ms, '
-        '${device.name}: ${action.description}'
+        '${device.name}: '
+        '${clockChange == null ? '' : 'clock set to ${clockChange.name}, '}'
+        '${action.description}'
         '${action.fault == null ? '' : ', fault ${action.fault!.name}'}',
       );
-      actionCounts.add(action.kind);
-      actionTotals.add(action.kind);
+      counts.actions.add(action.kind);
       final effective = await action.run();
       if (effective != null) {
-        faultCounts.add(effective);
-        faultTotals.add(effective);
+        counts.faults.add(effective);
       } else if (action.fault != null) {
         protocol.last += ' without effect';
       }
       checks.checkStep(await observeDevice(device));
-      await device.expectNoNotices();
       simulation.guard.throwIfViolated();
     }
 
@@ -118,14 +130,11 @@ Future<void> _expectConvergence(
       await device.synchronize();
     }
   }
-  await simulation.clock.advance(
-    deletionCommandHold(longerDeletionUndoDuration) +
-        const Duration(seconds: 1),
-  );
   // The first device only learns in the second pass what the others sent.
   for (var pass = 0; pass < 2; pass++) {
     for (final device in devices) {
-      await device.synchronize();
+      // A clock that was set back would keep its held commands for hours.
+      await device.sendToBackground();
     }
   }
   final fresh = await simulation.createDevice('fresh device');
@@ -147,9 +156,6 @@ Future<void> _expectConvergence(
   checks.checkEnd([
     for (final device in [...devices, fresh]) await observeDevice(device),
   ]);
-  for (final device in [...devices, fresh]) {
-    await device.expectNoNotices();
-  }
   simulation.guard.throwIfViolated();
 }
 

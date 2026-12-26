@@ -1,7 +1,7 @@
 import 'dart:math';
 
-import '../environment/network_fault.dart';
-import 'random_step.dart';
+import '../../environment/network_fault.dart';
+import '../random_step.dart';
 
 /// The raw values of the fault of one step.
 typedef RandomFault = ({int fault, int target});

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../device/device_snapshot.dart';
 import '../device/simulated_device.dart';
 import '../recording/sync_book.dart';
+import 'decision_rules.dart';
 import 'expected_rows.dart';
 import 'expected_state.dart';
 import 'queued_changes.dart';
@@ -39,9 +40,14 @@ Future<DeviceObservation> observeDevice(SimulatedDevice device) async {
 
 /// Compares the devices of a run with what the rules of the sync demand.
 class RunChecks {
-  RunChecks(this._book);
+  /// Calls [onRejection] once for every command the server rejects.
+  RunChecks(
+    this._book, {
+    required void Function(SyncRejectionReason reason) onRejection,
+  }) : _decisionRules = DecisionRules(onRejection: onRejection);
 
   final SyncBook _book;
+  final DecisionRules _decisionRules;
   final _expectedState = ExpectedState();
   var _readExchangeCount = 0;
 
@@ -55,9 +61,17 @@ class RunChecks {
   /// The commands whose final result reached their device.
   final _receivedResultIds = <String>{};
 
+  /// Has to run before the action that follows the change.
+  void noteClockChange(String deviceName) =>
+      _decisionRules.noteClockChange(deviceName);
+
   /// Has to run after every step of [device], so that no sign-out is missed.
   void checkStep(DeviceObservation device) {
+    final wasClockUncorrected = _decisionRules.isClockUncorrected(device.name);
     final failures = [..._readNewExchanges(), ..._checkDevice(device)];
+    _decisionRules.noteQueue([
+      for (final command in device.queue) command.id,
+    ], isClockUncorrected: wasClockUncorrected);
     if (failures.isNotEmpty) {
       fail(failures.join('\n'));
     }
@@ -116,7 +130,9 @@ class RunChecks {
       if (response == null) {
         continue;
       }
-      failures.addAll(_checkResults(exchange, response));
+      failures
+        ..addAll(_checkResults(exchange, response))
+        ..addAll(_decisionRules.judge(exchange, response));
       if (exchange.isReceived) {
         _bases[exchange.deviceName] = _expectedState.snapshot();
         _demandNotices(exchange.deviceName, response);

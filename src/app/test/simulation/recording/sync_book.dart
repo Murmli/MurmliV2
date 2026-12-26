@@ -33,11 +33,15 @@ class RecordedResponse {
     required this.results,
     required this.scopes,
     required this.removedScopes,
+    required this.serverTime,
   });
 
   final List<RecordedResult> results;
   final List<SyncScopeBlock> scopes;
   final List<SyncRemovedScope> removedScopes;
+
+  /// In Unix milliseconds.
+  final int serverTime;
 }
 
 /// One request to `/v1/sync` and its answer. Neither token is kept, so that no
@@ -102,6 +106,7 @@ class SyncBook {
     ],
     scopes: response.scopes,
     removedScopes: response.removedScopes,
+    serverTime: response.serverTime,
   );
 
   RecordedResult _resolve(

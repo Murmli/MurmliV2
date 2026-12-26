@@ -3,26 +3,20 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../tool/sync_simulation/arguments.dart';
 import '../../tool/sync_simulation/environment.dart';
-import 'environment/network_fault.dart';
 import 'environment/simulation_clock.dart';
 import 'environment/simulation_environment.dart';
-import 'random/occurrence_counts.dart';
 import 'random/random_run.dart';
-import 'random/random_step.dart';
+import 'random/run_counts.dart';
 
 void main() {
   final environment = SimulationEnvironment.fromPlatform();
   final seeds = SeedRange.parse(requireVariable(seedsVariable));
   final steps = parseSteps(requireVariable(stepsVariable));
   late final serverTime = environment.readServerTime();
-  final actionTotals = OccurrenceCounts(RandomAction.values);
-  final faultTotals = OccurrenceCounts(NetworkFault.values);
+  final totals = RunCounts();
 
   tearDownAll(
-    () => debugPrintSynchronously(
-      'Actions of seeds $seeds: ${actionTotals.describeWithMissing()}\n'
-      'Faults of seeds $seeds: ${faultTotals.describeWithMissing()}',
-    ),
+    () => debugPrintSynchronously(totals.describe('seeds $seeds').join('\n')),
   );
 
   for (final seed in seeds.numbers) {
@@ -31,13 +25,7 @@ void main() {
       // keeps its data.
       final start = await serverTime;
       await SimulationClock(environment, now: start).moveTo(start);
-      await runRandomly(
-        environment,
-        seed: seed,
-        steps: steps,
-        actionTotals: actionTotals,
-        faultTotals: faultTotals,
-      );
+      await runRandomly(environment, seed: seed, steps: steps, totals: totals);
     }, timeout: Timeout(seedLimit(steps)));
   }
 }
