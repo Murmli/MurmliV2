@@ -17,8 +17,11 @@ import {
 	readonly,
 	validate,
 } from "@angular/forms/signals";
+import { HlmButtonImports } from "@spartan-ng/helm/button";
+import { HlmLabelImports } from "@spartan-ng/helm/label";
 import { ConfirmDialog } from "../../shared/confirm-dialog/confirm-dialog";
 import { DateField } from "../../shared/date-field";
+import { Message } from "../../shared/message/message";
 import { ProgressMessage } from "../../shared/progress-message/progress-message";
 import type { AiModelPrice } from "../ai-model-price";
 import {
@@ -34,7 +37,17 @@ import {
 } from "../ai-model-price-value";
 
 @Component({
-	imports: [ConfirmDialog, DateField, FormField, FormRoot, ProgressMessage],
+	host: { class: "block" },
+	imports: [
+		ConfirmDialog,
+		DateField,
+		FormField,
+		FormRoot,
+		HlmButtonImports,
+		HlmLabelImports,
+		Message,
+		ProgressMessage,
+	],
 	selector: "app-ai-model-price-editor",
 	templateUrl: "./ai-model-price-editor.html",
 })

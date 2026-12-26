@@ -119,8 +119,10 @@ describe("AiModelPrices", () => {
 	const readPrices = () =>
 		Array.from(page.querySelectorAll("app-ai-model-price-group"), (group) => [
 			readText(group.querySelectorAll("h2")[0]),
-			...Array.from(group.querySelectorAll("li:has(h3)"), (price) =>
-				readTexts("h3, :scope > div p, :scope > dl dd", price).join(" "),
+			...Array.from(group.querySelectorAll("tr:has([scope=row])"), (price) =>
+				readTexts("[scope=row], [scope=row] ~ td:not(:last-child)", price).join(
+					" ",
+				),
 			),
 		]);
 
@@ -144,12 +146,17 @@ describe("AiModelPrices", () => {
 		expect(readPrices()).toEqual([
 			[
 				"model-a",
-				"Ab 31.03.2026 33,50 $ 44,25 $",
-				"Ab 01.03.2026 Gilt heute 11,00 $ 22,00 $",
+				"Ab 31.03.2026 Input 33,50 $ Output 44,25 $",
+				"Ab 01.03.2026 Gilt heute Input 11,00 $ Output 22,00 $",
 			],
-			["model-b", "Ab 30.03.2026 Gilt heute 55,00 $ 66,00 $"],
-			["model-c", "Ab 01.04.2026 77,00 $ 88,00 $"],
+			["model-b", "Ab 30.03.2026 Gilt heute Input 55,00 $ Output 66,00 $"],
+			["model-c", "Ab 01.04.2026 Input 77,00 $ Output 88,00 $"],
 		]);
+		expect(
+			Array.from(page.querySelectorAll("table"), (table) =>
+				readTexts(`#${table.getAttribute("aria-labelledby")}`),
+			),
+		).toEqual([["model-a"], ["model-b"], ["model-c"]]);
 	});
 
 	it("marks no price and offers a retry when the day of the server cannot be loaded", async () => {
@@ -165,7 +172,7 @@ describe("AiModelPrices", () => {
 		await answer(expectToday(), { from: "2026-03-01", to: "2026-03-30" });
 
 		expect(readPrices()).toEqual([
-			["model-a", "Ab 01.03.2026 Gilt heute 11,00 $ 22,00 $"],
+			["model-a", "Ab 01.03.2026 Gilt heute Input 11,00 $ Output 22,00 $"],
 		]);
 	});
 
@@ -298,7 +305,7 @@ describe("AiModelPrices", () => {
 
 		expect(readTexts("[role=status]")).toEqual(["Der Preis ist angelegt."]);
 		expect(readPrices()).toEqual([
-			["model-new", "Ab 01.03.2026 Gilt heute 0,70 $ 12,345678 $"],
+			["model-new", "Ab 01.03.2026 Gilt heute Input 0,70 $ Output 12,345678 $"],
 		]);
 		expect(page.querySelector("form")).toBeNull();
 		expect(document.activeElement).toBe(findButton("Preis anlegen"));
@@ -364,6 +371,7 @@ describe("AiModelPrices", () => {
 		await click("Korrigieren: model-a ab 31.03.2026");
 
 		expect(readEntry()).toEqual(["2026-03-31", "33,5", "44,25"]);
+		expect(readTexts("tbody button")).toEqual([]);
 
 		await enter("2026-03-15", "33,5", "50");
 		await click("Speichern");
@@ -395,8 +403,8 @@ describe("AiModelPrices", () => {
 		expect(readPrices()).toEqual([
 			[
 				"model-a",
-				"Ab 15.03.2026 Gilt heute 33,50 $ 50,00 $",
-				"Ab 01.03.2026 11,00 $ 22,00 $",
+				"Ab 15.03.2026 Gilt heute Input 33,50 $ Output 50,00 $",
+				"Ab 01.03.2026 Input 11,00 $ Output 22,00 $",
 			],
 		]);
 		expect(document.activeElement).toBe(page.querySelector("h2"));
@@ -414,7 +422,7 @@ describe("AiModelPrices", () => {
 			`Der Preis wurde inzwischen geändert, eingetragen ist jetzt „ab 02.03.2026: Input 77,00 $, Output 22,00 $ je Million Tokens“. ${kept}, entscheide neu.`,
 		]);
 		expect(readPrices()).toEqual([
-			["model-a", "Ab 02.03.2026 Gilt heute 77,00 $ 22,00 $"],
+			["model-a", "Ab 02.03.2026 Gilt heute Input 77,00 $ Output 22,00 $"],
 		]);
 		expect(readEntry()).toEqual(["2026-03-01", "12", "22"]);
 
@@ -472,7 +480,7 @@ describe("AiModelPrices", () => {
 			`Für dieses Modell gibt es ab diesem Tag schon einen Preis. ${kept}, wähle einen anderen Tag oder korrigiere den vorhandenen Preis.`,
 		]);
 		expect(readPrices()).toEqual([
-			["model-a", "Ab 01.03.2026 Gilt heute 11,00 $ 22,00 $"],
+			["model-a", "Ab 01.03.2026 Gilt heute Input 11,00 $ Output 22,00 $"],
 		]);
 		expect(readEntry()).toEqual(["model-a", "2026-03-01", "77", "88"]);
 	});
@@ -718,7 +726,7 @@ describe("AiModelPrices", () => {
 
 			expect(
 				readTexts(
-					"app-ai-model-price-group > [role=alert], app-ai-model-price-group > [role=status]",
+					"app-ai-model-price-group [role=alert], app-ai-model-price-group [role=status]",
 				),
 			).toEqual([message]);
 		},

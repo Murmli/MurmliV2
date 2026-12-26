@@ -9,18 +9,32 @@ import {
 	viewChild,
 } from "@angular/core";
 import { RouterLink } from "@angular/router";
+import { NgIcon, provideIcons } from "@ng-icons/core";
+import { lucidePlus } from "@ng-icons/lucide";
+import { HlmButtonImports } from "@spartan-ng/helm/button";
+import { HlmCardImports } from "@spartan-ng/helm/card";
 import {
 	replaceLostFocus,
 	replaceLostFocusAfter,
 } from "../../shared/lost-focus";
+import { Message } from "../../shared/message/message";
 import { ProgressMessage } from "../../shared/progress-message/progress-message";
 import { AiModelPriceEditor } from "../ai-model-price-editor/ai-model-price-editor";
 import { AiModelPriceGroup } from "../ai-model-price-group/ai-model-price-group";
 import { AiModelPriceStore } from "../ai-model-price-store";
 
 @Component({
-	imports: [AiModelPriceEditor, AiModelPriceGroup, ProgressMessage, RouterLink],
-	providers: [AiModelPriceStore],
+	imports: [
+		AiModelPriceEditor,
+		AiModelPriceGroup,
+		HlmButtonImports,
+		HlmCardImports,
+		Message,
+		NgIcon,
+		ProgressMessage,
+		RouterLink,
+	],
+	providers: [AiModelPriceStore, provideIcons({ lucidePlus })],
 	selector: "app-ai-model-prices",
 	templateUrl: "./ai-model-prices.html",
 })

@@ -1,44 +1,58 @@
-<h1 #heading tabindex="-1" class="text-3xl font-semibold outline-none">KI-Preise</h1>
-<p class="mt-4">
-	Mit diesen Preisen des KI-Anbieters rechnet der <a routerLink="/ki-verbrauch" class="link">KI-Verbrauch</a> Tokens in US-Dollar um. Alle Beträge gelten je Million Tokens. Ein Preis gilt ab seinem Tag nach deutscher Zeit, bis ein neuerer desselben Modells beginnt. Eine Änderung wirkt auf alle Tage, für die der Preis gilt oder galt, auch auf vergangene.
-</p>
-<p class="mt-4">
-	Die aktuellen Preise stehen in der <a href="https://platform.claude.com/docs/de/about-claude/pricing" target="_blank" rel="noreferrer" class="link">Preisliste von Anthropic</a> (neuer Tab), Input in der Spalte „Eingabe“ und Output in der Spalte „Ausgabe“, beide unter „Basis-Tokens“.
-</p>
+<div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+	<div class="max-w-3xl flex-1 basis-md">
+		<h1 #heading tabindex="-1" class="text-2xl font-semibold tracking-tight outline-none">KI-Preise</h1>
+		<p class="mt-2 text-muted-foreground">
+			Mit diesen Preisen des KI-Anbieters rechnet der <a routerLink="/ki-verbrauch" class="link">KI-Verbrauch</a> Tokens in US-Dollar um. Alle Beträge gelten je Million Tokens. Ein Preis gilt ab seinem Tag nach deutscher Zeit, bis ein neuerer desselben Modells beginnt. Eine Änderung wirkt auf alle Tage, für die der Preis gilt oder galt, auch auf vergangene.
+		</p>
+		<p class="mt-2 text-muted-foreground">
+			Die aktuellen Preise stehen in der <a href="https://platform.claude.com/docs/de/about-claude/pricing" target="_blank" rel="noreferrer" class="link">Preisliste von Anthropic</a> (neuer Tab), Input in der Spalte „Eingabe“ und Output in der Spalte „Ausgabe“, beide unter „Basis-Tokens“.
+		</p>
+	</div>
+	@if (groups() && !isAdding()) {
+		<button #addButton hlmBtn type="button" (click)="add()">
+			<ng-icon name="lucidePlus" />
+			Preis anlegen
+		</button>
+	}
+</div>
 @if (groups(); as groups) {
 	@if (store.isOutdated()) {
 		@if (isRefreshing()) {
 			<app-progress-message class="mt-6">Die Preise werden neu geladen.</app-progress-message>
 		} @else {
-			<p role="alert" class="mt-6 text-primary-text">Die Preise konnten nicht neu geladen werden. Diese Seite zeigt vielleicht einen alten Stand.</p>
+			<p role="alert" appMessage="warning" class="mt-6">Die Preise konnten nicht neu geladen werden. Diese Seite zeigt vielleicht einen alten Stand.</p>
 		}
-		<button type="button" class="button mt-3" [attr.aria-disabled]="isRefreshing()" (click)="refresh()">Preise neu laden</button>
+		<button hlmBtn type="button" variant="outline" class="mt-3" [attr.aria-disabled]="isRefreshing()" (click)="refresh()">Preise neu laden</button>
 	}
 	@if (store.hasTodayFailed()) {
 		@if (store.isTodayLoading()) {
 			<app-progress-message class="mt-6">Der heutige Tag wird geladen.</app-progress-message>
 		} @else {
-			<p role="alert" class="mt-6 text-primary-text">Welcher Preis heute gilt, konnte nicht geladen werden.</p>
+			<p role="alert" appMessage="error" class="mt-6">Welcher Preis heute gilt, konnte nicht geladen werden.</p>
 		}
-		<button type="button" class="button mt-3" [attr.aria-disabled]="store.isTodayLoading()" (click)="store.reloadToday()">Heutigen Tag erneut laden</button>
+		<button hlmBtn type="button" variant="outline" class="mt-3" [attr.aria-disabled]="store.isTodayLoading()" (click)="store.reloadToday()">Heutigen Tag erneut laden</button>
 	}
 	@if (isAdding()) {
-		<h2 class="mt-8 text-xl font-semibold">Neuer Preis</h2>
-		<app-ai-model-price-editor class="mt-4 block" (saved)="finishAdding(true)" (cancelled)="finishAdding(false)" />
-	} @else {
-		<button #addButton type="button" class="button mt-8" (click)="add()">Preis anlegen</button>
+		<section hlmCard class="mt-6">
+			<div hlmCardHeader>
+				<h2 hlmCardTitle class="font-semibold">Neuer Preis</h2>
+			</div>
+			<div hlmCardContent>
+				<app-ai-model-price-editor (saved)="finishAdding(true)" (cancelled)="finishAdding(false)" />
+			</div>
+		</section>
 	}
 	@if (isAdded()) {
-		<p role="status" class="mt-4">Der Preis ist angelegt.</p>
+		<p role="status" appMessage="success" class="mt-6">Der Preis ist angelegt.</p>
 	}
 	@for (group of groups; track group.model) {
-		<app-ai-model-price-group class="mt-10" [model]="group.model" [prices]="group.prices" [changes]="group.changes" />
+		<app-ai-model-price-group class="mt-6" [headingId]="'prices-' + $index" [model]="group.model" [prices]="group.prices" [changes]="group.changes" />
 	} @empty {
-		<p class="mt-10 text-ink-secondary">Noch kein Preis eingetragen.</p>
+		<p class="mt-6 text-muted-foreground">Noch kein Preis eingetragen.</p>
 	}
 } @else if (store.list.isLoading()) {
 	<app-progress-message class="mt-6">Die Preise werden geladen.</app-progress-message>
 } @else {
-	<p role="alert" class="mt-6 text-primary-text">Die Preise konnten nicht geladen werden.</p>
-	<button type="button" class="button mt-6" (click)="store.reload()">Erneut versuchen</button>
+	<p role="alert" appMessage="error" class="mt-6">Die Preise konnten nicht geladen werden.</p>
+	<button hlmBtn type="button" variant="outline" class="mt-4" (click)="store.reload()">Erneut versuchen</button>
 }

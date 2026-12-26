@@ -26,7 +26,7 @@ Eigene Web-App für die Verwaltung von Murmli, in Dev die Container App `admin`.
   | `warning-soft` | Hintergrund des Kastens um eine Warnung, die niemand übersehen darf, etwa vor dem Löschen von Daten, nur über die Klasse `warning-box`, sein Rand ist `warning-fill` |
   | `chart-bar` | Balken in `DayChart` |
 
-- Einige Seiten haben noch ihr früheres Markup, zu erkennen an den Klassen `button` und `text-ink-secondary`. Ein eigener Block in `src/styles.css` gibt ihnen das neue Aussehen, er entfällt mit der letzten umgestellten Seite. Bis dahin tragen dort auch Meldungen, Radiobuttons und „Gilt heute“ `primary-text` und die Striche neben Einträgen und Hinweisen `primary`.
+- Die Seiten unter `/credits` haben noch ihr früheres Markup, zu erkennen an den Klassen `button` und `text-ink-secondary`. Ein eigener Block in `src/styles.css` gibt ihnen das neue Aussehen, er entfällt, sobald sie umgestellt sind. Bis dahin tragen dort auch Meldungen und Radiobuttons `primary-text` und die Striche neben Einträgen und Hinweisen `primary`.
 
 ### Anmeldung und Session
 
@@ -104,13 +104,13 @@ Die Seite `/ki-verbrauch` zeigt für einen Zeitraum die Zahl der Antworten des K
 
 Auf der Seite `/ki-preise` legen freigeschaltete Konten die Preise der Modelle an, korrigieren und löschen sie ([#327](https://github.com/Murmli/MurmliV2/issues/327)). Was ein Preis bewirkt und was im Protokoll steht, beschreibt [ai.md](ai.md#preise-und-kosten), die Endpunkte [api.md](api.md#preise-der-ki).
 
-- Die Preise stehen je Modell, der neueste Tag zuerst. Der heute geltende trägt „Gilt heute“. Ein Modell, dessen letzter Preis gelöscht ist, bleibt mit seinem Verlauf stehen.
+- Jedes Modell hat eine eigene Tabelle mit seinen Preisen, der neueste Tag zuerst. Der heute geltende trägt „Gilt heute“. Ein Modell, dessen letzter Preis gelöscht ist, bleibt mit seinem Verlauf stehen.
 - Welcher Tag heute ist, sagt auch hier nur die API: Es ist `to` in der Antwort auf `GET /v1/admin/ai/usage` ohne Zeitraum. Scheitert der Aufruf, ist kein Preis markiert, und die Seite bietet „Heutigen Tag erneut laden“ an.
 - Die Seite verlinkt die [Preisliste von Anthropic](https://platform.claude.com/docs/de/about-claude/pricing), in einem neuen Tab und ohne Referrer, damit Anthropic die Adresse des Admin-Bereichs nicht erfährt. Eingetragen werden die Preise trotzdem von Hand, denn Anthropic bietet dafür keinen Endpunkt (Stand 2026-12-26).
 - Beim Anlegen schlägt die Seite die Modelle vor, die schon geantwortet haben, jedes andere lässt sich eintippen. Ein Hinweis am Feld verlangt genau die Kennung aus den Antworten des Anbieters. Beim Korrigieren steht das Modell fest.
 - Beträge liest `ai-model-price-value.ts` mit Komma oder Punkt vor den Nachkommastellen. Einen Punkt, der auch Tausender trennen könnte (`1.234`), lehnt es ab ([Entscheidungen](#entscheidungen)), ebenso negative Beträge und mehr als sechs Nachkommastellen. Den höchsten Betrag und die Länge des Modells prüft nur die API.
 - Gespeichert und gelöscht wird erst, wenn die Person alten und neuen Stand bestätigt hat. Beim Löschen warnt der Dialog, dass die Tage dieses Preises danach mit dem älteren zählen oder ohne ihn unvollständig sind.
-- Hat inzwischen jemand den Preis geändert oder gelöscht (409 `ai-model-price-changed`, 404 `ai-model-price-not-found`), lädt die Seite die Preise neu, nennt den aktuellen Stand und lässt die Eingabe stehen. Erst ein erneutes Speichern mit neuer Bestätigung setzt darauf auf, nach einem gelöschten Preis legt es einen neuen an. Ein geänderter Preis wird nicht gelöscht, die Person entscheidet neu.
+- Hat inzwischen jemand den Preis geändert oder gelöscht (409 `ai-model-price-changed`, 404 `ai-model-price-not-found`), lädt die Seite die Preise neu, nennt den aktuellen Stand und lässt die Eingabe stehen. Das Formular steht deshalb unter der Tabelle und nicht wie bei den Einstellungen direkt unter der Zeile: Sie verschwindet mit dem gelöschten Preis. Erst ein erneutes Speichern mit neuer Bestätigung setzt auf dem aktuellen Stand auf, nach einem gelöschten Preis legt es einen neuen an. Ein geänderter Preis wird nicht gelöscht, die Person entscheidet neu.
 - Ist der Tag schon belegt (409 `ai-model-price-exists`), sagt die Seite das und lässt die Eingabe stehen. Erkennt sie es selbst oder ist der Preis schon genau so eingetragen, vergleicht sie vor der Ablehnung mit neu geladenen Preisen: Ihr Stand kann älter sein.
 - Scheitert eine Änderung anders als mit 400, kann sie trotzdem gespeichert sein, etwa wenn nur die Antwort verloren ging. Die Seite lädt deshalb die Preise neu und meldet nur dann einen Fehler, wenn der gesendete Stand fehlt oder der zu löschende Preis unverändert da ist. Lassen sie sich nicht laden, sagt sie, dass der Ausgang unklar ist.
 - Den Verlauf bekommt `ChangeHistory` direkt aus der Liste der Preise, jeder Eintrag nennt „Angelegt“, „Korrigiert“ oder „Gelöscht“.
