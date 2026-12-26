@@ -9,6 +9,7 @@ public class ExtensionsTests
     [InlineData("api")]
     [InlineData("auth")]
     [InlineData("website")]
+    [InlineData("admin")]
     public async Task WithCustomDomain_RunMode_AddsNoParameters(string resourceName)
     {
         await using var appHost = await DistributedApplicationTestingBuilder.CreateAsync<Projects.Murmli_Backend_Aspire>(
@@ -28,6 +29,8 @@ public class ExtensionsTests
     [InlineData("auth", "mc-auth-certificate")]
     [InlineData("website", "")]
     [InlineData("website", "mc-website-certificate")]
+    [InlineData("admin", "")]
+    [InlineData("admin", "mc-admin-certificate")]
     public async Task WithCustomDomain_PublishMode_ResolvesConfiguredCertificateName(string resourceName, string certificateName)
     {
         await using var appHost = await AppHostEnvironment.CreatePublishModeAppHostAsync(
@@ -42,6 +45,7 @@ public class ExtensionsTests
     [InlineData("api")]
     [InlineData("auth")]
     [InlineData("website")]
+    [InlineData("admin")]
     public async Task WithCustomDomain_PublishModeWithoutCertificateName_ResolvesEmptyCertificateName(string resourceName)
     {
         await using var appHost = await AppHostEnvironment.CreatePublishModeAppHostAsync([$"--Parameters:{resourceName}-custom-domain=custom.example.com"]);

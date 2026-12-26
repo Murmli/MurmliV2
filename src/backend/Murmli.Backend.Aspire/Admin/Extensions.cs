@@ -20,6 +20,7 @@ public static class Extensions
             .WithExternalHttpEndpoints()
             .WithHttpHealthCheck("/")
             .WithContainerImageTag()
+            .WithCustomDomain()
             .PublishAsAzureContainerApp(
                 (_, containerApp) =>
                 {
