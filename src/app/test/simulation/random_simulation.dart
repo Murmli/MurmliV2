@@ -27,8 +27,7 @@ void main() {
 
   for (final run in seedRunsOf(seeds, modes)) {
     test(seedTestName(run), () async {
-      // Seeds that added up their time would pass the one hour the server
-      // keeps its data.
+      // A seed must not depend on the time the seeds before it took.
       final start = await serverTime;
       await SimulationClock(environment, now: start).moveTo(start);
       await runRandomly(

@@ -11,20 +11,29 @@ const _retention = Duration(hours: 1);
 /// Judges whether the server may reject what it rejects and accept what it
 /// accepts. Only a command written while the clock of its device was
 /// uncorrected may miss the time limits: from a change of that clock until the
-/// next answer the device receives.
+/// next answer the device receives. So may a command from before a clock jump.
 class DecisionRules {
   DecisionRules({required this._onRejection});
 
   final void Function(SyncRejectionReason reason) _onRejection;
   final _uncorrectedDevices = <String>{};
   final _seenCommandIds = <String>{};
-  final _uncorrectedCommandIds = <String>{};
+  final _excusedCommandIds = <String>{};
   final _decidedCommandIds = <String>{};
+  final _listDeletionIds = <String>{};
+  final _createdListIds = <String>{};
   final _rejectedListIds = <String>{};
   final _deletedListIds = <String>{};
 
   void noteClockChange(String deviceName) =>
       _uncorrectedDevices.add(deviceName);
+
+  /// Has to run once every queue and every earlier answer was seen. The server
+  /// then decides anew about all commands except applied deletions of lists.
+  void noteClockJump() {
+    _excusedCommandIds.addAll(_seenCommandIds);
+    _decidedCommandIds.retainAll(_listDeletionIds);
+  }
 
   bool isClockUncorrected(String deviceName) =>
       _uncorrectedDevices.contains(deviceName);
@@ -37,7 +46,7 @@ class DecisionRules {
   }) {
     for (final commandId in commandIds) {
       if (_seenCommandIds.add(commandId) && isClockUncorrected) {
-        _uncorrectedCommandIds.add(commandId);
+        _excusedCommandIds.add(commandId);
       }
     }
   }
@@ -98,7 +107,7 @@ class DecisionRules {
       if (!isRejected || reason != demandedReason) {
         return 'although its time demands ${demandedReason.name}';
       }
-      return _uncorrectedCommandIds.contains(command.id)
+      return _excusedCommandIds.contains(command.id)
           ? null
           : 'although the clock of its device was corrected';
     }
@@ -123,10 +132,17 @@ class DecisionRules {
     if (command.dataType != shoppingList) {
       return;
     }
-    if (command.kind == 'create' && status == SyncResultStatus.rejected) {
-      _rejectedListIds.add(command.scopeId);
+    if (command.kind == 'create') {
+      if (status == SyncResultStatus.applied) {
+        _createdListIds.add(command.scopeId);
+      } else if (status == SyncResultStatus.rejected &&
+          // Rejecting the repeated create after a clock jump leaves the list.
+          !_createdListIds.contains(command.scopeId)) {
+        _rejectedListIds.add(command.scopeId);
+      }
     }
-    if (command.kind == 'delete' && status == SyncResultStatus.applied) {
+    if (result.isAppliedListDeletion) {
+      _listDeletionIds.add(command.id);
       _deletedListIds.add(command.scopeId);
     }
   }

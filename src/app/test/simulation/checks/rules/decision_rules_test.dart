@@ -234,6 +234,124 @@ void main() {
     });
   });
 
+  group('clock jump', () {
+    const limits = [
+      ('clockAhead', _latestTime + 1),
+      ('tooOld', _earliestTime - 1),
+    ];
+
+    void jump() {
+      recorder.book.noteClockJump();
+      rules.noteClockJump();
+    }
+
+    test('judge_CommandQueuedBeforeTheJump_MayMissTheTimeLimits', () {
+      for (final (reason, time) in limits) {
+        final command = {..._rename(time: time), 'id': reason};
+        write(reason);
+        jump();
+
+        expect(
+          judge(
+            commands: [command],
+            results: [resultOf(command, 'rejected', reason: reason)],
+          ),
+          isEmpty,
+        );
+      }
+    });
+
+    test('judge_CommandQueuedAfterTheJump_MayNotMissTheTimeLimits', () {
+      jump();
+      for (final (reason, time) in limits) {
+        final command = {..._rename(time: time), 'id': reason};
+        write(reason);
+
+        expect(
+          judge(
+            commands: [command],
+            results: [resultOf(command, 'rejected', reason: reason)],
+          ),
+          [contains('the clock of its device was corrected')],
+        );
+      }
+    });
+
+    test('judge_CommandQueuedBeforeTheJump_NeedsTheReasonOfItsTime', () {
+      write('rename');
+      jump();
+
+      expect(judgeRename(time: _earliestTime - 1, status: 'applied'), [
+        contains('applied although its time demands tooOld'),
+      ]);
+    });
+
+    test('judge_CommandQueuedBeforeTheJumpWithinTheLimits_IsNoCause', () {
+      write('rename');
+      jump();
+
+      expect(
+        judgeRename(time: _earliestTime, status: 'rejected', reason: 'tooOld'),
+        [contains('rejected tooOld without a cause')],
+      );
+    });
+
+    test('judge_DecisionFromBeforeTheJump_IsJudgedAnew', () {
+      final rename = _rename(time: _serverTime);
+      judge(commands: [rename], isReceived: false);
+      jump();
+
+      expect(
+        judge(
+          commands: [rename],
+          results: [resultOf(rename, 'rejected', reason: 'invalid')],
+        ),
+        [contains('rejected invalid without a cause')],
+      );
+    });
+
+    test('judge_RepeatedDeletionOfAList_IsNotJudgedAnew', () {
+      final deletion = listCommand('delete', kind: 'delete', time: _serverTime);
+      judge(commands: [deletion], isReceived: false);
+      jump();
+
+      expect(
+        judge(
+          commands: [deletion],
+          results: [repeatedResultOf(deletion, 'applied')],
+          serverTime: _serverTime + 2 * _hour,
+        ),
+        isEmpty,
+      );
+    });
+
+    test('judge_AppliedCreateOfAListRejectedAnew_JustifiesNoNoAccess', () {
+      final create = {..._createList, 'time': _serverTime};
+      judge(commands: [create], isReceived: false);
+      write('create list');
+      jump();
+      const serverTime = _serverTime + 2 * _hour;
+      expect(
+        judge(
+          commands: [create],
+          results: [resultOf(create, 'rejected', reason: 'tooOld')],
+          serverTime: serverTime,
+        ),
+        isEmpty,
+      );
+
+      final rename = _rename(time: serverTime);
+      expect(
+        judge(
+          commands: [rename],
+          results: [resultOf(rename, 'rejected', reason: 'noAccess')],
+          serverTime: serverTime,
+        ),
+        [contains('rejected noAccess without a cause')],
+      );
+    });
+  });
+
   group('noAccess', () {
     test('judge_AfterRejectedCreateOfTheList_IsJustified', () {
       expect(rejectCreateOfList(), isEmpty);

@@ -97,4 +97,47 @@ void main() {
       throwsNaming('instead of already processed'),
     );
   });
+
+  group('after forgetting the decision', () {
+    void decideAndForget({Set<String> keptCommandIds = const {}}) {
+      answer(applied, index: 0, precedingCount: 0);
+      rule.forgetDecisions(keptCommandIds: keptCommandIds);
+    }
+
+    test('check_NewDecision_IsAllowedAndBindsAgain', () {
+      decideAndForget();
+      answer(SyncResultStatus.rejected, index: 1, precedingCount: 1);
+
+      expect(
+        () => answer(SyncResultStatus.rejected, index: 2, precedingCount: 2),
+        throwsNaming('instead of already processed'),
+      );
+      expect(
+        () => answer(repeated, index: 2, precedingCount: 2),
+        returnsNormally,
+      );
+    });
+
+    test('check_Repetition_Throws', () {
+      decideAndForget();
+
+      expect(
+        () => answer(repeated, index: 1, precedingCount: 1),
+        throwsNaming('had to forget it'),
+      );
+    });
+
+    test('check_KeptDecision_StillBinds', () {
+      decideAndForget(keptCommandIds: {'command'});
+
+      expect(
+        () => answer(repeated, index: 1, precedingCount: 1),
+        returnsNormally,
+      );
+      expect(
+        () => answer(applied, index: 2, precedingCount: 2),
+        throwsNaming('instead of already processed'),
+      );
+    });
+  });
 }

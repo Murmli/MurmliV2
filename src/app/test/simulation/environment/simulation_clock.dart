@@ -12,6 +12,12 @@ class SimulationClock {
     _now = await _environment.advanceClock(duration);
   }
 
+  /// Afterwards the server cleans up what became too old.
+  Future<void> jump(Duration duration) async {
+    await advance(duration);
+    await _environment.cleanUp();
+  }
+
   Future<void> moveTo(DateTime time) async {
     _now = await _environment.setClock(time);
   }

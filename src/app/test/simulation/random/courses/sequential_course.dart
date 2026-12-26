@@ -21,9 +21,19 @@ class SequentialCourse extends RunCourse {
   @override
   Future<void> takeSteps(Iterable<DrawnStep> steps) async {
     for (final drawn in steps) {
-      final (:number, :step, :serverEvent, fault: _, clockChange: _, hold: _) =
-          drawn;
+      final (
+        :number,
+        :step,
+        :serverEvent,
+        :hasClockJump,
+        fault: _,
+        clockChange: _,
+        hold: _,
+      ) = drawn;
       position = 'step $number';
+      if (hasClockJump) {
+        await jumpClock(origin: position);
+      }
       await parts.simulation.clock.advance(step.clockAdvance);
       if (serverEvent != null) {
         parts.serverEvents.readAnswers();
@@ -55,6 +65,9 @@ class SequentialCourse extends RunCourse {
   @override
   void noteClockChange(String deviceName) =>
       _checks.noteClockChange(deviceName);
+
+  @override
+  void noteClockJump() => _checks.noteClockJump();
 
   @override
   void noteServerWrite(RecordedResult result) =>

@@ -58,6 +58,12 @@ class SimulationEnvironment {
     };
   }
 
+  /// The server also answers 204 when its cleanup failed or was skipped.
+  Future<void> cleanUp() => _control.post<Object?>(
+    '/cleanup',
+    options: Options(validateStatus: (status) => status == 204),
+  );
+
   /// Lets the server write for the account of [subject]. It uses its own clock
   /// and command id instead of those of [command].
   Future<ServerWriteAnswer> writeOnServer({

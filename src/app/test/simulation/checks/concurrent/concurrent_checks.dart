@@ -16,7 +16,7 @@ import 'version_rule.dart';
 /// order, so nothing here depends on the order in which the server processed
 /// the requests of different devices.
 class ConcurrentChecks {
-  /// Calls [onRejection] once for every command the server rejects.
+  /// Calls [onRejection] once for every decision of the server to reject.
   ConcurrentChecks(
     this._book, {
     required void Function(SyncRejectionReason reason) onRejection,
@@ -35,6 +35,15 @@ class ConcurrentChecks {
   /// Has to run while no device acts.
   void noteClockChange(String deviceName) =>
       _decisionRules.noteClockChange(deviceName);
+
+  /// Has to run right after the cleanup that follows the jump, while no device
+  /// acts and no exchange is open.
+  void noteClockJump() {
+    final failures = _judgeNewExchanges();
+    _resultRule.noteClockJump();
+    _decisionRules.noteClockJump();
+    _failWith(failures);
+  }
 
   /// Has to see the writes of the server in their order. They may run beside the
   /// steps of the devices.

@@ -269,6 +269,77 @@ void main() {
     });
   });
 
+  group('clock jump', () {
+    final notice = SyncNoticeRow(
+      id: 1,
+      kind: 'rejectedCommand',
+      scopeId: 'list',
+      dataType: 'shoppingList',
+      recordId: 'list',
+      commandKind: 'setFields',
+      reason: 'tooOld',
+      createdAt: 1,
+    );
+
+    void jump() {
+      recorder.book.noteClockJump();
+      checks.noteClockJump();
+    }
+
+    void rejectRename() => recorder.record(
+      commands: [_rename],
+      results: [resultOf(_rename, 'rejected', reason: 'tooOld')],
+      serverTime: 5000000,
+    );
+
+    test('checkBatch_AppliedBeforeAndRejectedAfterTheJump_Passes', () {
+      recorder.record(commands: [_rename], isReceived: false);
+      noteStep('device a', queuedCommandIds: ['rename']);
+      jump();
+      rejectRename();
+
+      expect(
+        () => checks.checkBatch([
+          observed(notices: [notice]),
+        ]),
+        returnsNormally,
+      );
+    });
+
+    test('checkBatch_QueuedBeforeAndRejectedAfterTheJump_Passes', () {
+      noteStep('device a', queuedCommandIds: ['rename']);
+      jump();
+      rejectRename();
+
+      expect(
+        () => checks.checkBatch([
+          observed(notices: [notice]),
+        ]),
+        returnsNormally,
+      );
+    });
+
+    test('checkBatch_QueuedAndRejectedAfterTheJump_IsReported', () {
+      jump();
+      noteStep('device a', queuedCommandIds: ['rename']);
+      rejectRename();
+
+      expect(
+        () => checks.checkBatch([
+          observed(notices: [notice]),
+        ]),
+        reports(['decisions', 'rename', 'clock of its device was corrected']),
+      );
+    });
+
+    test('noteClockJump_UnreadAnswerFromBefore_IsJudgedBeforeTheJump', () {
+      noteStep('device a', queuedCommandIds: ['rename']);
+      rejectRename();
+
+      expect(jump, reports(['decisions', 'clock of its device was corrected']));
+    });
+  });
+
   group('checkEnd', () {
     void recordList() => recorder.record(
       commands: [_createList],

@@ -5,6 +5,8 @@ import '../../recording/sync_book.dart';
 import '../device_actions.dart';
 import '../disturbances/random_clock.dart';
 import '../run_counts.dart';
+import '../server_events/clock_jump_effects.dart';
+import '../server_events/random_clock_jump.dart';
 import '../server_events/random_server_event.dart';
 import '../server_events/server_events.dart';
 import 'drawn_step.dart';
@@ -28,6 +30,8 @@ abstract class RunCourse {
   /// Where the run is, for a failure.
   String position = 'the first sync';
 
+  int? _exchangeCountAtJump;
+
   /// Has to run after the first sync of [device].
   Future<void> checkStart(SimulatedDevice device);
 
@@ -41,6 +45,30 @@ abstract class RunCourse {
 
   /// Has to run right after the write.
   void noteServerWrite(RecordedResult result);
+
+  /// Has to run right after the cleanup that follows the jump.
+  void noteClockJump();
+
+  /// Has to run while no request is open. The [origin] starts the line of the
+  /// protocol.
+  Future<void> jumpClock({required String origin}) async {
+    final SimulationBootstrap(:clock, :book) = parts.simulation;
+    parts.protocol.add(
+      '$origin: all clocks jump ${clockJump.inMinutes} min ahead, then the '
+      'server cleans up',
+    );
+    await clock.jump(clockJump);
+    _exchangeCountAtJump = book.exchanges.length;
+    book.noteClockJump();
+    noteClockJump();
+    parts.counts.clockJumps.add(ClockJumpEffect.clockJump);
+  }
+
+  /// Has to run once, at the end of the run.
+  void countJumpEffects() => effectsIn(
+    parts.simulation.book.exchanges,
+    exchangeCountAtJump: _exchangeCountAtJump,
+  ).forEach(parts.counts.clockJumps.add);
 
   void changeClock(SimulatedDevice device, ClockOffset offset) {
     device.clockOffset = offset.duration;

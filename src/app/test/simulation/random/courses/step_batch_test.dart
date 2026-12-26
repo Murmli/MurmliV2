@@ -4,6 +4,7 @@ import '../../../../tool/sync_simulation/arguments.dart';
 import '../disturbances/random_clock.dart';
 import '../disturbances/random_hold.dart';
 import '../random_step.dart';
+import '../server_events/random_clock_jump.dart';
 import '../server_events/random_server_event.dart';
 import 'drawn_step.dart';
 import 'step_batch.dart';
@@ -21,6 +22,7 @@ DrawnStep _step(
   int device = 0,
   int advance = 0,
   RandomClockChange? clockChange,
+  bool hasClockJump = false,
 }) => (
   number: number,
   step: (
@@ -34,6 +36,7 @@ DrawnStep _step(
   clockChange: clockChange,
   hold: null,
   serverEvent: null,
+  hasClockJump: hasClockJump,
 );
 
 void main() {
@@ -73,6 +76,14 @@ void main() {
     ]);
 
     expect(batch.clockAdvance, const Duration(milliseconds: 324));
+  });
+
+  test('hasClockJump_JumpBeforeAnyStep_IsThatOfTheBatch', () {
+    expect(
+      StepBatch([_step(1), _step(2, hasClockJump: true)]).hasClockJump,
+      isTrue,
+    );
+    expect(StepBatch([_step(1), _step(2)]).hasClockJump, isFalse);
   });
 
   test('stepsOf_MixedSteps_KeepsTheDeviceAndTheOrderOfEach', () {
@@ -126,6 +137,21 @@ void main() {
       draw(17, count: 100).map((drawn) => drawn.clockChange),
       everyElement(isNull),
     );
+  });
+
+  test('drawSteps_AnyMode_JumpsBeforeTheDrawnStepOnly', () {
+    final jumpStep = pickClockJumpStep(drawClockJump(1), stepCount: 100);
+
+    expect(jumpStep, isNotNull);
+    for (final mode in SimulationMode.values) {
+      expect(
+        [
+          for (final drawn in draw(1, count: 100, mode: mode))
+            if (drawn.hasClockJump) drawn.number,
+        ],
+        [jumpStep],
+      );
+    }
   });
 
   test('drawSteps_AnyMode_DrawsTheSameServerEvents', () {

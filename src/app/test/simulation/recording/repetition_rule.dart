@@ -14,6 +14,11 @@ class RepetitionRule {
   final _unexplained =
       <String, List<({String commandId, ExchangePosition position})>>{};
 
+  /// Afterwards the server has to decide anew about every command except
+  /// [keptCommandIds]. No request may be open.
+  void forgetDecisions({required Set<String> keptCommandIds}) => _decisions
+      .removeWhere((commandId, _) => !keptCommandIds.contains(commandId));
+
   /// Throws a [StateError] if the server broke the rule. With
   /// [isAnotherOpen] a decision can still follow in the answer to another
   /// request of the device.
@@ -55,7 +60,7 @@ class RepetitionRule {
     if (unexplained.isNotEmpty && !isAnotherOpen) {
       throw StateError(
         'The server calls command ${unexplained.first.commandId} already '
-        'processed, but never gave it a final result',
+        'processed, but never gave it a final result or had to forget it',
       );
     }
   }

@@ -44,6 +44,9 @@ class ConcurrentCourse extends RunCourse {
       _checks.noteClockChange(deviceName);
 
   @override
+  void noteClockJump() => _checks.noteClockJump();
+
+  @override
   void noteServerWrite(RecordedResult result) =>
       _checks.noteServerWrite(result);
 
@@ -58,6 +61,9 @@ class ConcurrentCourse extends RunCourse {
     ) = parts;
     final StepBatch(:firstNumber, :lastNumber, :clockAdvance) = batch;
     position = 'steps $firstNumber to $lastNumber';
+    if (batch.hasClockJump) {
+      await jumpClock(origin: position);
+    }
     protocol.add('$position, +${clockAdvance.inMilliseconds} ms');
     await simulation.clock.advance(clockAdvance);
     for (final device in devices) {

@@ -232,4 +232,24 @@ void main() {
     expect(exchange.commands.single.id, 'first');
     expect(exchange.response, isNull);
   });
+
+  test('noteClockJump_AppliedDeletions_OnlyThoseOfListsStayDecided', () {
+    final deletions = [
+      listCommand('delete list', kind: 'delete'),
+      itemCommand('delete item', kind: 'delete'),
+    ];
+    final recorder = ExchangeRecorder()
+      ..record(commands: deletions)
+      ..book.noteClockJump();
+    void repeat(Json deletion) => recorder.record(
+      commands: [deletion],
+      results: [repeatedResultOf(deletion, 'applied')],
+    );
+
+    expect(() => repeat(deletions.first), returnsNormally);
+    expect(
+      () => repeat(deletions.last),
+      throwsNaming(['delete item', 'had to forget it']),
+    );
+  });
 }

@@ -1,3 +1,4 @@
+import 'package:app/app/core/database/app_database.dart';
 import 'package:app/app/core/sync/protocol/sync_response.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -6,6 +7,7 @@ import '../recording/sync_book.dart';
 import 'device_observation.dart';
 import 'expected_state.dart';
 import 'rules/decision_rules.dart';
+import 'rules/full_state_rule.dart';
 import 'rules/notice_rule.dart';
 import 'rules/problem_rule.dart';
 import 'rules/result_rule.dart';
@@ -13,7 +15,7 @@ import 'rules/result_rule.dart';
 /// Compares the devices of a run, which act one after the other, with what the
 /// rules of the sync demand.
 class RunChecks {
-  /// Calls [onRejection] once for every command the server rejects.
+  /// Calls [onRejection] once for every decision of the server to reject.
   RunChecks(
     this._book, {
     required void Function(SyncRejectionReason reason) onRejection,
@@ -22,6 +24,7 @@ class RunChecks {
   final SyncBook _book;
   final DecisionRules _decisionRules;
   final _resultRule = ResultRule();
+  final _fullStateRule = FullStateRule();
   final _noticeRule = NoticeRule();
   final _expectedState = ExpectedState();
   var _readExchangeCount = 0;
@@ -33,10 +36,23 @@ class RunChecks {
   void noteClockChange(String deviceName) =>
       _decisionRules.noteClockChange(deviceName);
 
+  /// Has to run right after the cleanup that follows the jump, while no device
+  /// acts.
+  void noteClockJump() {
+    final failures = _readNewExchanges();
+    _resultRule.noteClockJump();
+    _decisionRules.noteClockJump();
+    _fullStateRule.noteClockJump();
+    if (failures.isNotEmpty) {
+      fail(failures.join('\n'));
+    }
+  }
+
   /// Has to run right after the write, while no device acts.
   void noteServerWrite(RecordedResult result) {
     final failures = _readNewExchanges();
     _expectedState.applyServerWrite(result);
+    _fullStateRule.noteResult(result);
     if (failures.isNotEmpty) {
       fail(failures.join('\n'));
     }
@@ -99,8 +115,18 @@ class RunChecks {
       failures
         ..addAll(_resultRule.check(exchange, response))
         ..addAll(_decisionRules.judge(exchange, response));
+      response.results.forEach(_fullStateRule.noteResult);
       if (exchange.isReceived) {
-        _bases[exchange.deviceName] = _expectedState.snapshot();
+        final snapshot = _expectedState.snapshot();
+        failures.addAll(
+          _fullStateRule.check(
+            exchange,
+            response,
+            keptScopeIds: _scopeIdsOf(_bases[exchange.deviceName])
+                .where(_scopeIdsOf(snapshot).contains),
+          ),
+        );
+        _bases[exchange.deviceName] = snapshot;
         _noticeRule.demand(exchange.deviceName, response);
       }
     }
@@ -108,3 +134,7 @@ class RunChecks {
     return failures;
   }
 }
+
+Set<String> _scopeIdsOf(DeviceSnapshot? snapshot) => {
+  ...?snapshot?[$SyncScopesTable.$name]?.keys,
+};

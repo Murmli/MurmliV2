@@ -9,6 +9,7 @@ import 'disturbances/random_fault.dart';
 import 'disturbances/random_hold.dart';
 import 'occurrence_counts.dart';
 import 'random_step.dart';
+import 'server_events/clock_jump_effects.dart';
 import 'server_events/random_server_event.dart';
 
 /// Whether two devices of a batch had a sync request open at the same time.
@@ -36,6 +37,10 @@ class RunCounts {
         ClockOffset.values,
         total: total?.clockChanges,
       ),
+      clockJumps = OccurrenceCounts(
+        ClockJumpEffect.values,
+        total: total?.clockJumps,
+      ),
       rejections = OccurrenceCounts(
         SyncRejectionReason.values,
         total: total?.rejections,
@@ -60,6 +65,7 @@ class RunCounts {
 
   /// By the offset the clock was set to.
   final OccurrenceCounts<ClockOffset> clockChanges;
+  final OccurrenceCounts<ClockJumpEffect> clockJumps;
   final OccurrenceCounts<SyncRejectionReason> rejections;
 
   final OccurrenceCounts<BatchOverlap> batches;
@@ -77,6 +83,7 @@ class RunCounts {
       ('Results of the server writes', serverWriteResults),
       ('Clocks at the start', startOffsets),
       ('Clock changes', clockChanges),
+      ('Clock jumps and their effects', clockJumps),
       ('Rejections', rejections),
       if (_mode != SimulationMode.sequential) ...[
         ('Batches', batches),

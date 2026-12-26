@@ -17,6 +17,8 @@ class StepBatch {
   Duration get clockAdvance =>
       steps.fold(Duration.zero, (sum, drawn) => sum + drawn.step.clockAdvance);
 
+  bool get hasClockJump => steps.any((drawn) => drawn.hasClockJump);
+
   /// The steps of one of the [devices], in their order.
   List<DrawnStep> stepsOf<T>(T device, List<T> devices) => [
     for (final drawn in steps)

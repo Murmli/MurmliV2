@@ -15,7 +15,7 @@ const personalScopeId = 'personal';
 class ExchangeRecorder {
   final book = SyncBook();
 
-  /// Without [results] every command is applied.
+  /// The [token] is that of the answer. Without [results] every command is applied.
   void record({
     String deviceName = 'device a',
     int statusCode = 200,
@@ -25,11 +25,13 @@ class ExchangeRecorder {
     List<Json> removedScopes = const [],
     bool coversAllScopes = false,
     String? token,
+    bool hasToken = false,
     int serverTime = 1,
     bool isReceived = true,
   }) => book.record(
     deviceName: deviceName,
     request: {
+      if (hasToken) 'token': tokenOf(const {}),
       'dataTypes': [
         'shoppingList',
         'shoppingListItem',
