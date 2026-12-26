@@ -35,7 +35,7 @@ public sealed class AdminTests(AppHostFixture appHost) : IDisposable
         using var response = await adminClient.GetAsync("/", TestContext.Current.CancellationToken);
 
         Assert.Equal(
-            $"default-src 'none'; script-src 'self' https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/de_DE/appleid.auth.js https://accounts.google.com/gsi/client; style-src 'self' https://accounts.google.com/gsi/style; img-src 'self'; connect-src {apiOrigin} {authOrigin} https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; base-uri 'self'; form-action 'none'; frame-ancestors 'none'",
+            $"default-src 'none'; script-src 'self' https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/de_DE/appleid.auth.js https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data:; connect-src {apiOrigin} {authOrigin} https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; base-uri 'self'; form-action 'none'; frame-ancestors 'none'",
             Assert.Single(response.Headers.GetValues("Content-Security-Policy"))
         );
     }

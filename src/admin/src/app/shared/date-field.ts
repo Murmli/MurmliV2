@@ -1,7 +1,8 @@
 import { Directive, ElementRef, effect, inject, model } from "@angular/core";
 import type { FormValueControl } from "@angular/forms/signals";
 
-// Bound directly, Signal Forms adds a <style> to watch date inputs, which the CSP blocks
+// Bound directly, Signal Forms keeps the day of a half-cleared date. Getting the same day back is
+// then no change, so the input is not refilled and a message that ends with a change stays
 @Directive({
 	host: { "(input)": "value.set(input.value)" },
 	selector: "input[appDateField]",

@@ -39,7 +39,7 @@ Aus dem Browser meldet sich nur der [Admin-Bereich](admin.md) an, mit denselben 
 - Google: Client-ID aus `Google:WebClientId`, den Button zeichnet Google selbst.
 - Ein Abbruch zeigt nichts, alles andere von Apple und jede Ablehnung durch `auth` eine Fehlermeldung. Google meldet der Seite weder einen Abbruch noch ein blockiertes Popup, sie kann beides nicht anzeigen. Lädt das Skript eines Anbieters nicht, lässt es sich auf der Seite erneut laden.
 - Stimmt bei Apple die Services ID oder die Return URL nicht, wirkt die Anmeldung wie ein Abbruch: Den Fehler zeigt nur Apples Popup, die Seite erfährt nach dem Schließen nur `popup_closed_by_user` und bleibt still. Dann zuerst die [Einrichtung bei Apple](apple.md#einrichtung-bei-apple) prüfen.
-- Fehlt bei Google die Adresse am Web-Client ([Sign in with Google](#sign-in-with-google)), bleibt der Platz des Buttons leer, den Grund nennt nur die Konsole („The given origin is not allowed for the given client ID.“). Änderungen dort wirken erst nach 5 Minuten bis einigen Stunden.
+- Fehlt bei Google die Adresse am Web-Client ([Sign in with Google](#sign-in-with-google)), bleibt an der Stelle des Buttons der Platzhalter stehen, den Google zuerst zeichnet. Den Grund nennen nur die Konsole („The given origin is not allowed for the given client ID.“) und nach einem Klick eine Fehlerseite von Google. Änderungen dort wirken erst nach 5 Minuten bis einigen Stunden.
 
 ### Prüfung in Dev
 
