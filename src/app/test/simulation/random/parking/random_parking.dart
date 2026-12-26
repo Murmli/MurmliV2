@@ -17,8 +17,9 @@ typedef RandomParking = ({
   int processed,
 });
 
-/// [isProcessedBefore] tells that the server applies the command although the
-/// device never learns of it.
+/// [restarts] tells that the device restarts before the jump and again after
+/// parking the command, [isProcessedBefore] that the server applies the command
+/// although the device never learns of it.
 typedef ParkingPlan = ({
   ParkingTarget target,
   int failuresBeforeJump,

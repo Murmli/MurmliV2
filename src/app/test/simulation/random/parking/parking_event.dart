@@ -80,6 +80,7 @@ class ParkingEvent {
     }
     _device.armedFault.liftLimitOf(_command.id);
     await _failCommand(times: _plan.failuresBeforeJump);
+    await _restartIfPlanned('before the jump');
     await _checkDevice(_device);
   }
 
@@ -103,21 +104,22 @@ class ParkingEvent {
     }
     // Until the next answer the device still shows the effect of the parked
     // command, so no check fits here.
-    if (_plan.restarts) {
-      _note('restart after parking the command');
-      await _device.restart();
-    }
+    await _restartIfPlanned('after parking the command');
     await _fetchFullState();
     await _checkDevice(_device);
     _countEffects();
   }
 
   Future<void> _emptyQueue() async {
-    _note('empty the queue');
-    _device.isOffline = false;
+    if (_device.isOffline) {
+      _note('come back online');
+      _device.isOffline = false;
+    }
     if (_device.account == null) {
+      _note('sign in');
       await _simulation.signIn(_device);
     }
+    _note('empty the queue');
     await _device.sendToBackground();
     if (_device.ledger.openCommands.isNotEmpty) {
       fail('${_device.name}: the queue is not empty after a full sync');
@@ -141,6 +143,13 @@ class ParkingEvent {
     _note('the command fails, times $times');
     for (var failure = 0; failure < times; failure++) {
       await _synchronizeWith(NetworkFault.commandFailed);
+    }
+  }
+
+  Future<void> _restartIfPlanned(String moment) async {
+    if (_plan.restarts) {
+      _note('restart $moment');
+      await _device.restart();
     }
   }
 
