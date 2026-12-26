@@ -14,7 +14,6 @@
 
 /* Old names, for /ki-verbrauch, /ki-preise and /credits until they get the new markup */
 @theme inline {
-	--color-ink: var(--foreground);
 	--color-ink-secondary: var(--muted-foreground);
 }
 @utility button {
@@ -54,6 +53,7 @@
 	--success: oklch(0.596 0.145 163.225);
 	--warning: oklch(0.421 0.095 57.708);
 	--warning-fill: oklch(0.852 0.199 91.936);
+	--warning-soft: oklch(0.982 0.042 102.5);
 	--chart-bar: #e87300;
 	--border: oklch(0.922 0 0);
 	--input: oklch(0.922 0 0);
@@ -99,7 +99,8 @@
 	[data-slot]:not(:focus-visible) {
 		outline-style: none;
 	}
-	[data-slot="card"] {
+	[data-slot="card"],
+	[role="tooltip"] {
 		border: 1px solid;
 	}
 }
@@ -149,6 +150,13 @@
 	}
 }
 
+/* For a warning that must not be missed, such as before deleting data */
+@utility warning-box {
+	@apply rounded-lg border px-4 py-3;
+	border-color: var(--warning-fill);
+	background-color: var(--warning-soft);
+}
+
 @utility day-slider {
 	@apply h-4 cursor-pointer appearance-none bg-transparent;
 	&::-webkit-slider-runnable-track {
@@ -166,5 +174,6 @@
 }
 
 @utility spinner {
+	/* border-foreground/15 on all sides would hide border-t-primary-strong: Tailwind emits its color-mix() last, in @supports */
 	@apply size-4 shrink-0 animate-spin rounded-full border-2 border-x-foreground/15 border-t-primary-strong border-b-foreground/15 motion-reduce:animate-pulse;
 }

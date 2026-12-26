@@ -99,25 +99,48 @@ describe("Settings", () => {
 
 	const readAlert = () => readAlerts()[0];
 
-	const readValues = () =>
-		Array.from(
-			page.querySelectorAll("app-setting-item > dl dd:first-of-type"),
-			(value) => value.textContent,
+	const readValues = () => readTexts("[scope=row] + td > span:first-child");
+
+	/** The heading of each section, followed by the row headers below it. */
+	const readSections = () =>
+		Array.from(page.querySelectorAll("section"), (section) =>
+			readTexts("h2, [scope=row]", section),
 		);
 
 	it("lists each setting with its explanation, readable value and range and says when a change applies", async () => {
-		await show(credits);
+		await show(credits, retention);
 
-		expect(page.querySelector("h2")?.textContent).toBe("Startguthaben");
-		expect(page.textContent).toContain(
-			"Credits, mit denen ein neues Konto beginnt.",
-		);
+		expect(
+			readTexts("p").filter(
+				(text) => text === "Credits, mit denen ein neues Konto beginnt.",
+			),
+		).toHaveLength(1);
 		expect(page.textContent).toContain("StartingCredits");
-		expect(readValues()).toEqual(["1.234"]);
-		expect(page.textContent).toContain("3 bis 4.000");
+		expect(readValues()).toEqual(["1.234", "11 Tage"]);
+		expect(readTexts("[scope=row] + td > p")).toEqual([
+			"Erlaubt: 3 bis 4.000",
+			"Erlaubt: 1 Tag bis 77 Tage",
+		]);
 		expect(page.textContent).toContain(
 			"spätestens nach 1 Minute und 30 Sekunden überall",
 		);
+	});
+
+	it("puts the settings of a section together, also when others stand between them", async () => {
+		await show(
+			credits,
+			retention,
+			{ ...credits, name: "SharedSubscriptionMaximumPersons" },
+			{ ...credits, name: "RefineShoppingListItemPrice" },
+			{ ...retention, name: "RenewalTolerance" },
+		);
+
+		expect(readSections()).toEqual([
+			["Credits", "Startguthaben", "Preis für das Bereinigen"],
+			["RevenueCat", "Aufbewahrung der RevenueCat-Ereignisse"],
+			["Abo-Teilung", "Höchstzahl der Personen"],
+			["Abo", "Toleranz nach dem Abo-Ende"],
+		]);
 	});
 
 	it("keeps the settings per product together by kind and names their product", async () => {
@@ -127,24 +150,29 @@ describe("Settings", () => {
 			{ ...credits, name: "SubscriptionQuota.prodB" },
 		);
 
-		expect(
-			Array.from(page.querySelectorAll("section"), (section) =>
-				Array.from(
-					section.querySelectorAll("h2, h3"),
-					(heading) => heading.textContent,
-				),
-			),
-		).toEqual([
-			["Kontingent", "Produkt prodA", "Produkt prodB"],
-			["Abo teilbar", "Produkt prodA"],
+		expect(readSections()).toEqual([
+			["Kontingent", "prodA", "prodB"],
+			["Abo teilbar", "prodA"],
 		]);
+		expect(
+			readTexts("p").filter((text) =>
+				text?.startsWith("Credits für einen bezahlten Zeitraum"),
+			),
+		).toHaveLength(1);
 	});
 
-	it("shows a setting it does not know with its technical name", async () => {
-		await show({ ...credits, name: "SomethingNew.prodA" });
+	it("shows settings it does not know with their technical name in a section of their own", async () => {
+		await show(
+			credits,
+			{ ...credits, name: "SomethingNew.prodA" },
+			{ ...credits, name: "SomethingElse" },
+		);
 
-		expect(page.querySelector("h2")?.textContent).toBe("SomethingNew.prodA");
-		expect(readValues()).toEqual(["1.234"]);
+		expect(readSections()).toEqual([
+			["Credits", "Startguthaben"],
+			["Weitere", "SomethingNew.prodA", "SomethingElse"],
+		]);
+		expect(readValues()).toEqual(["1.234", "1.234", "1.234"]);
 	});
 
 	it.each([
@@ -155,7 +183,7 @@ describe("Settings", () => {
 		async (storedValue, note) => {
 			await show({ ...credits, storedValue, isValid: false }, retention);
 
-			const [invalid, valid] = page.querySelectorAll("app-setting-item");
+			const [invalid, valid] = page.querySelectorAll("tbody");
 			expect(invalid.textContent).toContain(note);
 			expect(invalid.textContent).toContain("deshalb gilt der Standard");
 			expect(valid.textContent).not.toContain("Standard");
@@ -190,7 +218,7 @@ describe("Settings", () => {
 		"names the reason instead of asking for a confirmation: $name with %j",
 		async (setting, entry, reason) => {
 			await show(setting);
-			page.querySelector<HTMLButtonElement>("app-setting-item button")?.click();
+			page.querySelector<HTMLButtonElement>("tbody button")?.click();
 			await settle();
 			await enter(...entry);
 			await click("Speichern");
@@ -294,9 +322,7 @@ describe("Settings", () => {
 		await answer(change, { ...credits, value: "2000", storedValue: "2000" });
 
 		expect(readValues()).toEqual(["2.000", "11 Tage"]);
-		expect(
-			page.querySelector("app-setting-item [role=status]")?.textContent,
-		).toBe(
+		expect(page.querySelector("tbody [role=status]")?.textContent).toBe(
 			"Gespeichert. Der neue Wert gilt spätestens nach 1 Minute und 30 Sekunden überall.",
 		);
 		expect(page.querySelector("form")).toBeNull();
@@ -412,19 +438,24 @@ describe("Settings", () => {
 	});
 
 	it.each([
-		["10", true],
-		["12", false],
+		["a shorter retention", retention, ["10", "0", "0", "0"], true],
+		["a longer retention", retention, ["12", "0", "0", "0"], false],
+		["fewer credits", credits, ["1000"], false],
 	])(
-		"warns before a retention of %s days instead of 11 deletes data: %s",
-		async (days, isWarning) => {
-			await show(retention);
-			await click("Ändern: Aufbewahrung der RevenueCat-Ereignisse");
-			await enter(days, "0", "0", "0");
+		"warns with a red button only before a change that deletes data: %s",
+		async (_, setting, entry, isWarning) => {
+			await show(setting);
+			page.querySelector<HTMLButtonElement>("tbody button")?.click();
+			await settle();
+			await enter(...entry);
 			await click("Speichern");
 
 			expect(
 				readDialog()?.some((text) => text?.includes("endgültig gelöscht")),
 			).toBe(isWarning);
+			expect(findButton("Ändern").classList.contains("bg-destructive")).toBe(
+				isWarning,
+			);
 		},
 	);
 
@@ -529,9 +560,9 @@ describe("Settings", () => {
 		await loseAnswer(expectChange(credits));
 		await show({ ...credits, value: "2000", storedValue: "2000" });
 
-		expect(
-			page.querySelector("app-setting-item [role=status]")?.textContent,
-		).toContain("Gespeichert.");
+		expect(page.querySelector("tbody [role=status]")?.textContent).toContain(
+			"Gespeichert.",
+		);
 		expect(readAlert()).toBeUndefined();
 		expect(readValues()).toEqual(["2.000"]);
 		expect(page.querySelector("form")).toBeNull();
@@ -552,7 +583,7 @@ describe("Settings", () => {
 		expect(readEntry()).toEqual(["2000"]);
 	});
 
-	it("loads the history only on demand and names a deleted account", async () => {
+	it("loads the history only on demand, names a deleted account and closes the history again", async () => {
 		await show(retention);
 		backend.expectNone(`${settingsUrl}/${retention.name}/changes`);
 		await click("Verlauf: Aufbewahrung der RevenueCat-Ereignisse");
@@ -581,6 +612,10 @@ describe("Settings", () => {
 				"1 Tag und 2 Stunden",
 			],
 		]);
+
+		await click("Verlauf: Aufbewahrung der RevenueCat-Ereignisse");
+
+		expect(page.querySelector("app-change-history")).toBeNull();
 	});
 
 	it("shows the own change in a history that was still loading when it was saved", async () => {
@@ -611,19 +646,30 @@ describe("Settings", () => {
 		expect(page.querySelector("li")?.textContent).toContain("Erika Beispiel");
 	});
 
-	it("offers a retry when the history cannot be loaded", async () => {
+	it("offers a retry when the history cannot be loaded, says that it loads again and moves the focus to the changes", async () => {
 		await show(credits);
 		await click("Verlauf: Startguthaben");
 		await refuse(expectHistory(credits), 503);
 
 		expect(readAlert()).toBe("Der Verlauf konnte nicht geladen werden.");
 
+		const button = findButton("Verlauf erneut laden");
+		button.focus();
 		await click("Verlauf erneut laden");
+		await click("Verlauf erneut laden");
+
+		expect(readTexts("app-change-history [role=status]")).toEqual([
+			"Der Verlauf wird geladen.",
+		]);
+		expect(readAlert()).toBeUndefined();
+		expect(document.activeElement).toBe(button);
+
 		await answer(expectHistory(credits), { changes: [] });
 
 		expect(page.querySelector("li")?.textContent).toBe(
 			"Bisher keine Änderung.",
 		);
+		expect(document.activeElement).toBe(page.querySelector("ol"));
 	});
 
 	describe("copying all values for the secret", () => {

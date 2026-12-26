@@ -71,6 +71,7 @@
 		}
 	}
 }
-<div class="mt-4 flex flex-wrap gap-3">
-	<app-change-history [source]="history()" [subject]="model()" [describeValue]="describeState" />
-</div>
+<button type="button" class="button mt-4" [attr.aria-expanded]="isHistoryOpen()" [attr.aria-label]="'Verlauf: ' + model()" (click)="isHistoryOpen.set(!isHistoryOpen())">Verlauf</button>
+@if (isHistoryOpen()) {
+	<app-change-history class="mt-2" [source]="history()" [describeValue]="describeState" />
+}
