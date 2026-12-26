@@ -152,7 +152,7 @@ void main() {
           tester.getTopLeft(find.text(translations.account.cardTitle)).dy,
           lessThan(tester.getTopLeft(find.text(translations.theme.section)).dy),
         );
-        expect(find.text(translations.account.cardSubtitle), findsOneWidget);
+        expect(find.text(confirmedProfile.displayName), findsOneWidget);
         await tester.scrollUntilVisible(
           find.text(translations.about.licenses),
           100,

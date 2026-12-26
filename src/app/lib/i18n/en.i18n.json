@@ -118,10 +118,11 @@
     "account": {
       "section": "Account",
       "cardTitle": "Your account",
-      "cardSubtitle": "Display name coming soon",
+      "cardSubtitleWithoutName": "Name, language and more",
       "changeName": "Change name",
-      "comingSoon": "Coming soon",
-      "comingSoonHint": "coming soon",
+      "changeNameOffline": "Offline",
+      "changeNameOfflineHint": "can only be changed with internet",
+      "nameUnknown": "Still loading",
       "changeNameDialog": {
         "title": "Change name",
         "confirm": "Save",

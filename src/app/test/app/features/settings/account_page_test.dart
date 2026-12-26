@@ -1,10 +1,13 @@
 import 'dart:async';
 
+import 'package:app/app/core/account_profile/account_profile.dart';
+import 'package:app/app/core/api/problems/api_failure_reader.dart';
 import 'package:app/app/core/authentication/account.dart';
 import 'package:app/app/core/authentication/signed_in_account_provider.dart';
 import 'package:app/app/core/crash_reporting/crash_reporter_provider.dart';
 import 'package:app/app/core/flavor/flavor.dart';
 import 'package:app/app/core/haptics/haptics_enabled_provider.dart';
+import 'package:app/app/core/lifecycle/app_foreground_provider.dart';
 import 'package:app/app/core/storage/preference_keys.dart';
 import 'package:app/app/features/onboarding/onboarding_page.dart';
 import 'package:app/app/features/settings/account_page.dart';
@@ -15,6 +18,7 @@ import 'package:app/app/features/shopping_list/providers/items/longer_deletion_u
 import 'package:app/app/features/shopping_list/providers/lists/shopping_list_opened_times_provider.dart';
 import 'package:app/app/features/shopping_list/providers/screen/checked_section_expanded_provider.dart';
 import 'package:app/app/features/shopping_list/providers/screen/collapsed_shopping_categories_provider.dart';
+import 'package:app/app/ui_kit/components/dialogs/async_text_input_dialog.dart';
 import 'package:app/app/ui_kit/components/dialogs/slide_to_confirm.dart';
 import 'package:app/app/ui_kit/components/lists/selectable_list_row.dart';
 import 'package:app/app/ui_kit/foundations/app_haptics.dart';
@@ -24,6 +28,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:hooks_riverpod/misc.dart' show Override;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../helpers/authentication.dart';
@@ -39,10 +44,16 @@ void main() {
   Future<ProviderContainer> openAccountPage(
     WidgetTester tester, {
     Map<String, Object> storedPreferences = const {},
+    AccountProfile? profile = confirmedProfile,
+    bool networkAvailable = true,
+    List<Override> overrides = const [],
   }) async {
     final container = await pumpApp(
       tester,
       storedPreferences: storedPreferences,
+      profile: profile,
+      networkAvailable: networkAvailable,
+      overrides: overrides,
       signedInAccount: const Account(id: 'account'),
     );
     await tester.tap(find.byTooltip(germanTranslations.home.settingsTooltip));
@@ -70,19 +81,10 @@ void main() {
 
   group('AccountPage', () {
     testWidgets(
-      'shows changing the name as coming soon first, then the language, sign out and delete account last',
+      'shows changing the name first, then the language, sign out and delete account last',
       (tester) async {
         await openAccountPage(tester);
 
-        expect(
-          tester
-              .widget<ListTile>(
-                find.widgetWithText(ListTile, translations.account.changeName),
-              )
-              .enabled,
-          isFalse,
-        );
-        expect(find.text(translations.account.comingSoon), findsOneWidget);
         final tops = [
           for (final text in [
             translations.account.changeName,
@@ -95,6 +97,98 @@ void main() {
         expect(tops, orderedEquals([...tops]..sort()));
       },
     );
+
+    group('changing the name', () {
+      final account = translations.account;
+
+      ListTile nameRow(WidgetTester tester) => tester.widget<ListTile>(
+        find.widgetWithText(ListTile, account.changeName),
+      );
+
+      Future<ProviderContainer> openDialog(WidgetTester tester) async {
+        final container = await openAccountPage(
+          tester,
+          // The sync scheduler starts no timers in the background.
+          overrides: [
+            appForegroundProvider.overrideWithBuild((ref, notifier) => false),
+          ],
+        );
+        await tapRow(tester, account.changeName);
+        return container;
+      }
+
+      Future<void> save(WidgetTester tester, String name) async {
+        await tester.enterText(find.byType(TextField), name);
+        await tester.pump();
+        await tester.tap(find.text(account.changeNameDialog.confirm));
+        await tester.pumpAndSettle();
+      }
+
+      testWidgets('saving another name closes the dialog and shows it', (
+        tester,
+      ) async {
+        final container = await openDialog(tester);
+        final api = recordAuthenticationRequests(
+          container,
+          respondFromApi: (request) async => request.method == 'PUT'
+              ? jsonResponse({
+                  'id': 'account',
+                  'displayName': 'Bea',
+                  'displayNameConfirmed': true,
+                })
+              : ResponseBody.fromString('', 503),
+        ).api;
+
+        await save(tester, 'Bea');
+
+        expect(api.requests.first.data, {'displayName': 'Bea'});
+        expect(find.byType(AsyncTextInputDialog), findsNothing);
+        expect(
+          find.descendant(
+            of: find.widgetWithText(ListTile, account.changeName),
+            matching: find.text('Bea'),
+          ),
+          findsOneWidget,
+        );
+      });
+
+      testWidgets('the reached limit of the day keeps the dialog open and '
+          'names the next possible time in local time', (tester) async {
+        final nextChangeAt = DateTime(2026, 12, 28, 1);
+        final container = await openDialog(tester);
+        recordAuthenticationRequests(
+          container,
+          respondFromApi: (_) async => jsonResponse({
+            'type': '${apiProblemTypePrefix}display-name-change-limit-reached',
+            'nextChangeAt': nextChangeAt.millisecondsSinceEpoch,
+          }, statusCode: 409),
+        );
+
+        await save(tester, 'Bea');
+
+        expect(find.textContaining('Montag, 01:00 Uhr'), findsOneWidget);
+        expect(find.widgetWithText(TextField, 'Bea'), findsOneWidget);
+      });
+
+      testWidgets('offline the name stays visible and the row is disabled', (
+        tester,
+      ) async {
+        await openAccountPage(tester, networkAvailable: false);
+
+        expect(nameRow(tester).enabled, isFalse);
+        expect(find.text(confirmedProfile.displayName), findsOneWidget);
+        expect(find.text(account.changeNameOffline), findsOneWidget);
+      });
+
+      testWidgets('an unknown name disables the row with a hint', (
+        tester,
+      ) async {
+        await openAccountPage(tester, profile: null);
+
+        expect(nameRow(tester).enabled, isFalse);
+        expect(find.text(account.nameUnknown), findsOneWidget);
+      });
+    });
 
     testWidgets('the language row shows the current language', (tester) async {
       await openAccountPage(tester);
