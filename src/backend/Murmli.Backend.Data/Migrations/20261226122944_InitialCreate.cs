@@ -81,6 +81,23 @@ namespace Murmli.Backend.Data.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "model_prices",
+                schema: "ai",
+                columns: table => new
+                {
+                    id = table.Column<Guid>(type: "uuid", nullable: false),
+                    model = table.Column<string>(type: "text", nullable: false),
+                    valid_from = table.Column<DateOnly>(type: "date", nullable: false),
+                    input_per_million_tokens = table.Column<decimal>(type: "numeric(12,6)", precision: 12, scale: 6, nullable: false),
+                    output_per_million_tokens = table.Column<decimal>(type: "numeric(12,6)", precision: 12, scale: 6, nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("pk_model_prices", x => x.id);
+                    table.CheckConstraint("ck_model_prices_amounts", "input_per_million_tokens >= 0 AND output_per_million_tokens >= 0");
+                });
+
+            migrationBuilder.CreateTable(
                 name: "product_import_runs",
                 schema: "products",
                 columns: table => new
@@ -217,11 +234,13 @@ namespace Murmli.Backend.Data.Migrations
                     display_name = table.Column<string>(type: "text", nullable: true),
                     display_name_confirmed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: true),
                     display_name_changed_on = table.Column<DateOnly>(type: "date", nullable: true),
-                    display_name_change_count = table.Column<int>(type: "integer", nullable: true)
+                    display_name_change_count = table.Column<int>(type: "integer", nullable: true),
+                    roles = table.Column<string[]>(type: "text[]", nullable: false, defaultValueSql: "'{}'")
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("pk_users", x => x.id);
+                    table.CheckConstraint("ck_users_roles", "roles <@ ARRAY['admin']::text[]");
                 });
 
             migrationBuilder.CreateTable(
@@ -264,6 +283,34 @@ namespace Murmli.Backend.Data.Migrations
                         principalTable: "users",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "model_price_changes",
+                schema: "ai",
+                columns: table => new
+                {
+                    id = table.Column<Guid>(type: "uuid", nullable: false),
+                    model = table.Column<string>(type: "text", nullable: false),
+                    account_id = table.Column<Guid>(type: "uuid", nullable: true),
+                    changed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    old_valid_from = table.Column<DateOnly>(type: "date", nullable: true),
+                    old_input_per_million_tokens = table.Column<decimal>(type: "numeric(12,6)", precision: 12, scale: 6, nullable: true),
+                    old_output_per_million_tokens = table.Column<decimal>(type: "numeric(12,6)", precision: 12, scale: 6, nullable: true),
+                    new_valid_from = table.Column<DateOnly>(type: "date", nullable: true),
+                    new_input_per_million_tokens = table.Column<decimal>(type: "numeric(12,6)", precision: 12, scale: 6, nullable: true),
+                    new_output_per_million_tokens = table.Column<decimal>(type: "numeric(12,6)", precision: 12, scale: 6, nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("pk_model_price_changes", x => x.id);
+                    table.ForeignKey(
+                        name: "fk_model_price_changes_users_account_id",
+                        column: x => x.account_id,
+                        principalSchema: "identity",
+                        principalTable: "users",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.SetNull);
                 });
 
             migrationBuilder.CreateTable(
@@ -318,6 +365,30 @@ namespace Murmli.Backend.Data.Migrations
                         principalTable: "users",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "setting_changes",
+                schema: "billing",
+                columns: table => new
+                {
+                    id = table.Column<Guid>(type: "uuid", nullable: false),
+                    setting_name = table.Column<string>(type: "text", nullable: false),
+                    account_id = table.Column<Guid>(type: "uuid", nullable: true),
+                    changed_at = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
+                    old_value = table.Column<string>(type: "text", nullable: true),
+                    new_value = table.Column<string>(type: "text", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("pk_setting_changes", x => x.id);
+                    table.ForeignKey(
+                        name: "fk_setting_changes_users_account_id",
+                        column: x => x.account_id,
+                        principalSchema: "identity",
+                        principalTable: "users",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.SetNull);
                 });
 
             migrationBuilder.CreateTable(
@@ -749,6 +820,34 @@ namespace Murmli.Backend.Data.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "corrections",
+                schema: "billing",
+                columns: table => new
+                {
+                    booking_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    reason = table.Column<string>(type: "text", nullable: false),
+                    author_account_id = table.Column<Guid>(type: "uuid", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("pk_corrections", x => x.booking_id);
+                    table.ForeignKey(
+                        name: "fk_corrections_balances_author_account_id",
+                        column: x => x.author_account_id,
+                        principalSchema: "billing",
+                        principalTable: "balances",
+                        principalColumn: "account_id",
+                        onDelete: ReferentialAction.SetNull);
+                    table.ForeignKey(
+                        name: "fk_corrections_bookings_booking_id",
+                        column: x => x.booking_id,
+                        principalSchema: "billing",
+                        principalTable: "bookings",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "booking_lots",
                 schema: "billing",
                 columns: table => new
@@ -921,6 +1020,12 @@ namespace Murmli.Backend.Data.Migrations
                 columns: new[] { "scope_id", "version" });
 
             migrationBuilder.CreateIndex(
+                name: "ix_corrections_author_account_id",
+                schema: "billing",
+                table: "corrections",
+                column: "author_account_id");
+
+            migrationBuilder.CreateIndex(
                 name: "ix_deleted_users_auth_user_id",
                 schema: "identity",
                 table: "deleted_users",
@@ -1041,6 +1146,19 @@ namespace Murmli.Backend.Data.Migrations
                 filter: "ownership_offered_at IS NOT NULL");
 
             migrationBuilder.CreateIndex(
+                name: "ix_model_price_changes_account_id",
+                schema: "ai",
+                table: "model_price_changes",
+                column: "account_id");
+
+            migrationBuilder.CreateIndex(
+                name: "ux_model_prices_model_valid_from",
+                schema: "ai",
+                table: "model_prices",
+                columns: new[] { "model", "valid_from" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
                 name: "ix_processed_commands_retain_from",
                 schema: "sync",
                 table: "processed_commands",
@@ -1107,6 +1225,18 @@ namespace Murmli.Backend.Data.Migrations
                 column: "owner_account_id",
                 unique: true,
                 filter: "kind = 'personal'");
+
+            migrationBuilder.CreateIndex(
+                name: "ix_setting_changes_account_id",
+                schema: "billing",
+                table: "setting_changes",
+                column: "account_id");
+
+            migrationBuilder.CreateIndex(
+                name: "ix_setting_changes_setting_name_changed_at",
+                schema: "billing",
+                table: "setting_changes",
+                columns: new[] { "setting_name", "changed_at" });
 
             migrationBuilder.CreateIndex(
                 name: "ix_settings_scope_id_version",
@@ -1179,6 +1309,12 @@ namespace Murmli.Backend.Data.Migrations
                 columns: new[] { "scope_id", "version" });
 
             migrationBuilder.CreateIndex(
+                name: "ix_usages_answered_at",
+                schema: "ai",
+                table: "usages",
+                column: "answered_at");
+
+            migrationBuilder.CreateIndex(
                 name: "ix_users_auth_user_id",
                 schema: "identity",
                 table: "users",
@@ -1200,6 +1336,10 @@ namespace Murmli.Backend.Data.Migrations
             migrationBuilder.DropTable(
                 name: "cleanup_lease",
                 schema: "sync");
+
+            migrationBuilder.DropTable(
+                name: "corrections",
+                schema: "billing");
 
             migrationBuilder.DropTable(
                 name: "database_identity",
@@ -1228,6 +1368,14 @@ namespace Murmli.Backend.Data.Migrations
             migrationBuilder.DropTable(
                 name: "lists",
                 schema: "shopping");
+
+            migrationBuilder.DropTable(
+                name: "model_price_changes",
+                schema: "ai");
+
+            migrationBuilder.DropTable(
+                name: "model_prices",
+                schema: "ai");
 
             migrationBuilder.DropTable(
                 name: "processed_commands",
@@ -1259,6 +1407,10 @@ namespace Murmli.Backend.Data.Migrations
 
             migrationBuilder.DropTable(
                 name: "scope_offers",
+                schema: "billing");
+
+            migrationBuilder.DropTable(
+                name: "setting_changes",
                 schema: "billing");
 
             migrationBuilder.DropTable(
@@ -1294,11 +1446,11 @@ namespace Murmli.Backend.Data.Migrations
                 schema: "ai");
 
             migrationBuilder.DropTable(
-                name: "bookings",
+                name: "lots",
                 schema: "billing");
 
             migrationBuilder.DropTable(
-                name: "lots",
+                name: "bookings",
                 schema: "billing");
 
             migrationBuilder.DropTable(
