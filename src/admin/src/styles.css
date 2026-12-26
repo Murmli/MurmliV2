@@ -32,6 +32,11 @@
 	@apply rounded-sm underline-offset-4 hover:underline focus-outline aria-[current=page]:font-semibold aria-[current=page]:text-primary-text aria-[current=page]:underline;
 }
 
+@utility spinner {
+	/* border-current/25 on all sides would hide border-t-primary: Tailwind emits its color-mix() last, in @supports */
+	@apply size-5 shrink-0 animate-spin rounded-full border-2 border-x-current/25 border-t-primary border-b-current/25 motion-reduce:animate-pulse;
+}
+
 @media (prefers-color-scheme: dark) {
 	:root {
 		--color-background: #17110c;

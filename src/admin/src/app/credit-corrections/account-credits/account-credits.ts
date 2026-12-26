@@ -23,6 +23,7 @@ import {
 import { ChangeHistory } from "../../shared/change-history/change-history";
 import { ConfirmDialog } from "../../shared/confirm-dialog/confirm-dialog";
 import { replaceLostFocus } from "../../shared/lost-focus";
+import { ProgressMessage } from "../../shared/progress-message/progress-message";
 import {
 	AccountCreditsStore,
 	type CreditCorrectionOutcome,
@@ -39,7 +40,14 @@ import {
 } from "../credit-correction-value";
 
 @Component({
-	imports: [ChangeHistory, ConfirmDialog, AccountSummary, FormField, FormRoot],
+	imports: [
+		ChangeHistory,
+		ConfirmDialog,
+		AccountSummary,
+		FormField,
+		FormRoot,
+		ProgressMessage,
+	],
 	providers: [AccountCreditsStore],
 	selector: "app-account-credits",
 	templateUrl: "./account-credits.html",

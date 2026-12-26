@@ -1,5 +1,6 @@
 import { Component, computed, inject } from "@angular/core";
 import { CopyText } from "../../shared/copy-text/copy-text";
+import { ProgressMessage } from "../../shared/progress-message/progress-message";
 import type { Setting } from "../setting";
 import { SettingItem } from "../setting-item/setting-item";
 import { SettingStore } from "../setting-store";
@@ -12,7 +13,7 @@ interface SettingGroup {
 }
 
 @Component({
-	imports: [CopyText, SettingItem],
+	imports: [CopyText, ProgressMessage, SettingItem],
 	providers: [SettingStore],
 	selector: "app-settings",
 	templateUrl: "./settings.html",

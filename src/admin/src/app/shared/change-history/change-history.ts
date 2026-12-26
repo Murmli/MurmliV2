@@ -1,6 +1,7 @@
 import { DatePipe } from "@angular/common";
 import { httpResource } from "@angular/common/http";
 import { Component, computed, input, model, signal } from "@angular/core";
+import { ProgressMessage } from "../progress-message/progress-message";
 
 export interface Change<Value> {
 	readonly action?: string;
@@ -13,7 +14,7 @@ export interface Change<Value> {
 
 @Component({
 	host: { class: "contents" },
-	imports: [DatePipe],
+	imports: [DatePipe, ProgressMessage],
 	selector: "app-change-history",
 	templateUrl: "./change-history.html",
 })

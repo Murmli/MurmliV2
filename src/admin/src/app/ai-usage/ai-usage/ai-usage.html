@@ -143,7 +143,7 @@
 		</div>
 	</section>
 } @else if (store.isLoading()) {
-	<p role="status" class="mt-10 text-ink-secondary">Der Verbrauch wird geladen.</p>
+	<app-progress-message class="mt-10">Der Verbrauch wird geladen.</app-progress-message>
 } @else if (store.hasFailed()) {
 	<p role="alert" class="mt-10 text-primary-text">Der Verbrauch konnte nicht geladen werden.</p>
 	<button type="button" class="button mt-6" (click)="store.retry()">Erneut versuchen</button>

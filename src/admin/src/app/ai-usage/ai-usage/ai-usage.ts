@@ -10,6 +10,7 @@ import { FormField, FormRoot, form, validate } from "@angular/forms/signals";
 import { RouterLink } from "@angular/router";
 import { DateField } from "../../shared/date-field";
 import { DayChart } from "../../shared/day-chart/day-chart";
+import { ProgressMessage } from "../../shared/progress-message/progress-message";
 import { ScrollRegion } from "../../shared/scroll-region";
 import { describeAction } from "../ai-action-text";
 import { describeCost } from "../ai-cost";
@@ -28,6 +29,7 @@ const countFormat = new Intl.NumberFormat("de-DE");
 		DayChart,
 		FormField,
 		FormRoot,
+		ProgressMessage,
 		RouterLink,
 		ScrollRegion,
 	],
