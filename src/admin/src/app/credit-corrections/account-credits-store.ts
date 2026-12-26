@@ -172,12 +172,7 @@ export const AccountCreditsStore = signalStore(
 );
 
 function changeAccount(changes: Partial<Account>) {
-	return ({
-		credits,
-	}: Pick<AccountCreditsState, "credits">): Pick<
-		AccountCreditsState,
-		"credits"
-	> => ({
+	return ({ credits }: AccountCreditsState) => ({
 		credits: credits && {
 			...credits,
 			account: { ...credits.account, ...changes },

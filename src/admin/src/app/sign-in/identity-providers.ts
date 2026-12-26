@@ -1,4 +1,4 @@
-import { DOCUMENT, inject, Service, signal } from "@angular/core";
+import { inject, Service, signal } from "@angular/core";
 import { CONFIGURATION } from "../configuration";
 import { SignInAttempt } from "./sign-in-attempt";
 
@@ -42,7 +42,6 @@ class ProviderScript {
 	readonly status = this.currentStatus.asReadonly();
 
 	constructor(
-		private readonly document: Document,
 		private readonly source: string,
 		private readonly initialize: () => void,
 	) {}
@@ -52,13 +51,13 @@ class ProviderScript {
 			return;
 		}
 		this.currentStatus.set("loading");
-		const script = this.document.createElement("script");
+		const script = document.createElement("script");
 		script.src = this.source;
 		try {
 			await new Promise((resolve, reject) => {
 				script.onload = resolve;
 				script.onerror = reject;
-				this.document.head.append(script);
+				document.head.append(script);
 			});
 			this.initialize();
 			this.currentStatus.set("ready");
@@ -71,22 +70,19 @@ class ProviderScript {
 
 @Service()
 export class IdentityProviders {
-	private readonly document = inject(DOCUMENT);
 	private readonly configuration = inject(CONFIGURATION);
 	private readonly attempt = inject(SignInAttempt);
 
 	readonly apple = new ProviderScript(
-		this.document,
 		"https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/de_DE/appleid.auth.js",
 		() =>
 			AppleID.auth.init({
 				clientId: this.configuration.appleServicesId,
-				redirectURI: `${this.document.location.origin}/`,
+				redirectURI: `${location.origin}/`,
 				usePopup: true,
 			}),
 	);
 	readonly google = new ProviderScript(
-		this.document,
 		"https://accounts.google.com/gsi/client?hl=de",
 		() =>
 			google.accounts.id.initialize({

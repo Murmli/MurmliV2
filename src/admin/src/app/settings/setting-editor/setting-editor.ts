@@ -132,22 +132,17 @@ export class SettingEditor {
 	}
 
 	private finish(outcome: SettingOutcome): EntryError | undefined {
-		// Stays busy once saved, or a click before the next rendering would still cancel
-		if (outcome !== "saved") {
-			this.status.set(outcome);
+		if (outcome === "saved") {
+			// Stays busy, or a click before the next rendering would still cancel
+			this.saved.emit();
+			return undefined;
 		}
-		switch (outcome) {
-			case "unchanged":
-			case "rejected":
-				return { kind: outcome };
-			case "conflict":
-				this.conflicted.emit();
-				return undefined;
-			case "saved":
-				this.saved.emit();
-				return undefined;
-			default:
-				return undefined;
+		this.status.set(outcome);
+		if (outcome === "conflict") {
+			this.conflicted.emit();
 		}
+		return outcome === "unchanged" || outcome === "rejected"
+			? { kind: outcome }
+			: undefined;
 	}
 }
