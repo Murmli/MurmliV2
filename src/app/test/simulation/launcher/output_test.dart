@@ -3,18 +3,50 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../tool/sync_simulation/arguments.dart';
 import '../../../tool/sync_simulation/output.dart';
 
 void main() {
   const jsonWebToken = 'eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJhIn0.c2lnbmF0dXJl';
   const sessionToken = 'simulation-session-0a1b2c3d';
 
-  String errorLine(String error) => jsonEncode({
+  String errorLine(String error, {int? testId}) => jsonEncode({
     'type': 'error',
+    'testID': ?testId,
     'error': error,
     'stackTrace': 'convergence.dart 1:1',
     'isFailure': true,
   });
+
+  String startLine(int testId, String name) => jsonEncode({
+    'type': 'testStart',
+    'test': {'id': testId, 'name': name},
+  });
+
+  String doneLine(
+    int testId, {
+    String result = 'success',
+    bool hidden = false,
+    bool skipped = false,
+  }) => jsonEncode({
+    'type': 'testDone',
+    'testID': testId,
+    'result': result,
+    'hidden': hidden,
+    'skipped': skipped,
+  });
+
+  String endLine({required bool success}) =>
+      jsonEncode({'type': 'done', 'success': success});
+
+  SimulationReport reportOf(
+    List<String> lines, {
+    List<String> arguments = const ['--seeds', '17-18'],
+  }) {
+    final report = SimulationReport(parseArguments(arguments));
+    lines.map(TestEvent.parse).forEach(report.add);
+    return report;
+  }
 
   group('maskTokens', () {
     test('a JSON web token inside a longer line is replaced', () {
@@ -71,36 +103,112 @@ void main() {
   });
 
   group('provesPass', () {
-    // Lines of `flutter test --reporter json`.
-    const loading =
-        '{"testID":1,"result":"success","skipped":false,"hidden":true,'
-        '"type":"testDone","time":2312}';
-    const passed =
-        '{"testID":3,"result":"success","skipped":false,"hidden":false,'
-        '"type":"testDone","time":2323}';
-    const skipped =
-        '{"testID":3,"result":"success","skipped":true,"hidden":false,'
-        '"type":"testDone","time":1175}';
-    const succeeded = '{"success":true,"type":"done","time":2344}';
-    const failed = '{"success":false,"type":"done","time":2344}';
+    final loading = [
+      startLine(1, 'loading random_simulation.dart'),
+      doneLine(1, hidden: true),
+    ];
+    final fixedFlow = [startLine(2, 'two devices converge'), doneLine(2)];
+    final firstSeed = [startLine(3, 'seed 1'), doneLine(3)];
+    final secondSeed = [startLine(4, 'seed 2'), doneLine(4)];
+    final succeeded = endLine(success: true);
+    const onlySeeds = ['--seeds', '1-2'];
 
-    bool proves(List<String> lines) =>
-        provesPass([for (final line in lines) TestEvent.parse(line)]);
+    test('every selected seed passed and a successful end prove it', () {
+      expect(
+        reportOf([
+          ...loading,
+          ...firstSeed,
+          ...secondSeed,
+          succeeded,
+        ], arguments: onlySeeds).provesPass,
+        isTrue,
+      );
+    });
 
-    test('a passed test and a successful end prove it', () {
-      expect(proves([loading, passed, succeeded]), isTrue);
+    test('the default selection also needs the fixed flow', () {
+      final seeds = [
+        for (var seed = 1; seed <= 5; seed++) ...[
+          startLine(seed + 10, 'seed $seed'),
+          doneLine(seed + 10),
+        ],
+      ];
+
+      expect(
+        reportOf([
+          ...loading,
+          ...fixedFlow,
+          ...seeds,
+          succeeded,
+        ], arguments: []).provesPass,
+        isTrue,
+      );
+      expect(
+        reportOf([...loading, ...seeds, succeeded], arguments: []).provesPass,
+        isFalse,
+      );
     });
 
     for (final (description, lines) in [
-      ('a run that only loaded its file', [loading, succeeded]),
-      ('a run that skipped its test', [loading, skipped, succeeded]),
-      ('a passed test without an end', [loading, passed]),
-      ('a passed test with a failed end', [loading, passed, failed]),
+      ('a run that only loaded its file', [...loading, succeeded]),
+      ('a seed that never ran', [...loading, ...firstSeed, succeeded]),
+      (
+        'a passed test that is no seed',
+        [...loading, ...firstSeed, ...fixedFlow, succeeded],
+      ),
+      (
+        'a skipped seed',
+        [
+          ...firstSeed,
+          startLine(4, 'seed 2'),
+          doneLine(4, skipped: true),
+          succeeded,
+        ],
+      ),
+      (
+        'a seed with an error after its end',
+        [...firstSeed, ...secondSeed, errorLine('late', testId: 4), succeeded],
+      ),
+      ('passed seeds without an end', [...firstSeed, ...secondSeed]),
+      (
+        'passed seeds with a failed end',
+        [...firstSeed, ...secondSeed, endLine(success: false)],
+      ),
     ]) {
       test('$description proves nothing', () {
-        expect(proves(lines), isFalse);
+        expect(reportOf(lines, arguments: onlySeeds).provesPass, isFalse);
       });
     }
+  });
+
+  test('finishedSeeds counts ended seeds, passed or not, and no others', () {
+    final report = reportOf([
+      startLine(1, 'loading random_simulation.dart'),
+      doneLine(1, hidden: true),
+      startLine(2, 'two devices converge'),
+      doneLine(2),
+      startLine(3, 'seed 1'),
+      doneLine(3, result: 'failure'),
+      startLine(4, 'seed 2'),
+      doneLine(4),
+      startLine(5, 'seed 3'),
+    ], arguments: []);
+
+    expect(report.finishedSeeds, 2);
+  });
+
+  test('failedSeeds counts ended seeds without a pass and no others', () {
+    final report = reportOf([
+      startLine(2, 'two devices converge'),
+      doneLine(2, result: 'failure'),
+      startLine(3, 'seed 1'),
+      doneLine(3, result: 'failure'),
+      startLine(4, 'seed 2'),
+      doneLine(4),
+      startLine(5, 'seed 3'),
+      errorLine('Devices differ', testId: 5),
+    ], arguments: []);
+
+    expect(report.failedSeeds, 1);
   });
 
   group('RunLog', () {
@@ -157,27 +265,100 @@ void main() {
     });
   });
 
-  group('failureText', () {
-    test('all error texts follow each other in order, masked', () {
-      final events = [
-        TestEvent.parse(errorLine('first $sessionToken')),
-        TestEvent.parse('a plain line'),
-        TestEvent.parse(errorLine('second')),
-      ];
+  test('in a terminal a shorter new text blanks the rest of the old one', () {
+    final output = _RecordingStdout(hasTerminal: true);
+    IOOverrides.runZoned(() {
+      final line = ProgressLine('Simulation: running')..text = 'Simulation: ok';
+      line.end();
+    }, stdout: () => output);
 
-      expect(failureText(events: events), 'first <token>\nsecond');
+    expect(
+      output.text.toString(),
+      'Simulation: running\rSimulation: ok     \n',
+    );
+  });
+
+  group('failureText', () {
+    String repeatLine(int seed) =>
+        'Repeat with: fvm dart run tool/sync_simulation.dart '
+        '--seeds $seed --steps 100';
+
+    test('each failed seed has its masked errors and its repeat line', () {
+      final report = reportOf([
+        startLine(3, 'seed 17'),
+        errorLine('Devices differ: $sessionToken', testId: 3),
+        errorLine('second error', testId: 3),
+        doneLine(3, result: 'failure'),
+        startLine(4, 'seed 18'),
+        errorLine('TimeoutException after 0:01:50', testId: 4),
+        doneLine(4, result: 'error'),
+      ]);
+
+      expect(report.failureText().split('\n'), [
+        'Devices differ: <token>',
+        'second error',
+        repeatLine(17),
+        'TimeoutException after 0:01:50',
+        repeatLine(18),
+      ]);
+    });
+
+    test('a seed cut off by the end of the run has its repeat line', () {
+      final report = reportOf([
+        startLine(3, 'seed 17'),
+        doneLine(3),
+        startLine(4, 'seed 18'),
+      ]);
+
+      expect(report.failureText(reason: 'Too slow').split('\n'), [
+        'Too slow',
+        'seed 18 did not pass.',
+        repeatLine(18),
+      ]);
+    });
+
+    test('seeds that never ran are named', () {
+      expect(
+        reportOf([endLine(success: true)]).failureText(reason: 'No proof'),
+        'No proof\nDid not run: seed 17, seed 18',
+      );
+    });
+
+    test('a missing pass of the fixed flow is named', () {
+      expect(
+        reportOf(
+          [errorLine('broken')],
+          arguments: ['--steps', '1'],
+        ).failureText(),
+        'broken\n'
+        'The fixed flow did not pass.\n'
+        'Did not run: seed 1, seed 2, seed 3, seed 4, seed 5',
+      );
+    });
+
+    test('errors of no seed follow each other in order, masked', () {
+      final report = reportOf([
+        errorLine('first $sessionToken'),
+        'a plain line',
+        errorLine('second', testId: 1),
+      ]);
+
+      expect(
+        report.failureText(),
+        'first <token>\nsecond\nDid not run: seed 17, seed 18',
+      );
     });
 
     test('without an error event the last 20 lines are returned, masked', () {
-      final events = [
-        for (var number = 1; number <= 24; number++)
-          TestEvent.parse('line $number'),
-        TestEvent.parse('token $jsonWebToken'),
-      ];
+      final report = reportOf([
+        for (var number = 1; number <= 24; number++) 'line $number',
+        'token $jsonWebToken',
+      ]);
 
-      expect(failureText(events: events).split('\n'), [
+      expect(report.failureText().split('\n'), [
         for (var number = 6; number <= 24; number++) 'line $number',
         'token <token>',
+        'Did not run: seed 17, seed 18',
       ]);
     });
   });

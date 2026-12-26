@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'sync_simulation/arguments.dart';
 import 'sync_simulation/console.dart';
 import 'sync_simulation/environment.dart';
 import 'sync_simulation/output.dart';
@@ -12,9 +13,10 @@ const _backendDirectory = '../backend';
 const _testProject = 'Murmli.Backend.Api.Tests';
 const _logDirectory = 'build/sync_simulation';
 const _interruptedExitCode = 130;
-// The test itself gives up after 5 minutes, but it starts only once `flutter
-// test` got its lock and compiled, which have no limit.
-const _simulationLimit = Duration(minutes: 10);
+// The fixed flow gives up after 5 minutes and each seed after its `seedLimit`,
+// which comes on top, but they start only once `flutter test` got its lock and
+// compiled, which have no limit.
+const _simulationBaseLimit = Duration(minutes: 10);
 // The flush of a closed output never completes.
 const _flushLimit = Duration(seconds: 5);
 
@@ -94,8 +96,13 @@ Future<void> _flush(IOSink output) async {
 }
 
 Future<bool> _run(List<String> arguments) async {
-  if (arguments.isNotEmpty) {
-    stderr.writeln('The command takes no arguments.');
+  final SimulationSelection selection;
+  try {
+    selection = parseArguments(arguments);
+  } on FormatException catch (error) {
+    stderr
+      ..writeln(maskTokens(error.message))
+      ..writeln(simulationUsage);
     return false;
   }
   try {
@@ -148,8 +155,18 @@ Future<bool> _run(List<String> arguments) async {
         passed = await Future.any([
           _abort.future.then((_) => false),
           environmentLog == null
-              ? _runInRunningEnvironment(run, attached!, simulationLog)
-              : _runInNewEnvironment(run, environmentLog, simulationLog),
+              ? _runInRunningEnvironment(
+                  run,
+                  selection,
+                  attached!,
+                  simulationLog,
+                )
+              : _runInNewEnvironment(
+                  run,
+                  selection,
+                  environmentLog,
+                  simulationLog,
+                ),
         ]);
       }
     } finally {
@@ -208,15 +225,17 @@ void _reportEnvironment({required bool attached, required bool stopped}) {
 
 Future<bool> _runInRunningEnvironment(
   SimulationRun run,
+  SimulationSelection selection,
   SimulationUrls urls,
   RunLog simulationLog,
 ) {
   stdout.writeln('Environment: using the running one at ${urls.controlUrl}');
-  return _runSimulation(run, urls, simulationLog: simulationLog);
+  return _runSimulation(run, selection, urls, simulationLog: simulationLog);
 }
 
 Future<bool> _runInNewEnvironment(
   SimulationRun run,
+  SimulationSelection selection,
   RunLog environmentLog,
   RunLog simulationLog,
 ) async {
@@ -271,6 +290,7 @@ Future<bool> _runInNewEnvironment(
   stdout.writeln('Environment: ready');
   return _runSimulation(
     run,
+    selection,
     urls,
     environmentLog: environmentLog,
     simulationLog: simulationLog,
@@ -300,12 +320,20 @@ Future<void> _build(SimulationRun run, RunLog log) async {
 
 Future<bool> _runSimulation(
   SimulationRun run,
+  SimulationSelection selection,
   SimulationUrls urls, {
   required RunLog simulationLog,
   RunLog? environmentLog,
 }) async {
   final running = ProgressLine('Simulation: running');
-  final events = <TestEvent>[];
+  final duration = Stopwatch()..start();
+  final report = SimulationReport(selection);
+  void showProgress() => running.text =
+      'Simulation: running, ${report.finishedSeeds} '
+      'of ${selection.seeds.count} seeds done, ${report.failedSeeds} failed';
+  showProgress();
+  final limit =
+      _simulationBaseLimit + seedLimit(selection.steps) * selection.seeds.count;
   final flutterDirectory = File(Platform.resolvedExecutable)
       .parent
       .parent
@@ -324,22 +352,31 @@ Future<bool> _runSimulation(
         '--no-pub',
         '--reporter',
         'json',
-        'test/simulation/convergence_simulation.dart',
+        // All files share one server and its clock.
+        '--concurrency=1',
+        if (selection.includesFixedFlow)
+          'test/simulation/convergence_simulation.dart',
+        'test/simulation/random_simulation.dart',
       ],
       workingDirectory: Directory.current.path,
       environment: {
         apiUrlsVariable: urls.apiUrls.join(','),
         controlUrlVariable: '${urls.controlUrl}',
+        seedsVariable: '${selection.seeds}',
+        stepsVariable: '${selection.steps}',
       },
       onLine: (line) {
         final event = TestEvent.parse(line);
-        events.add(event);
+        report.add(event);
         simulationLog.add(event.text);
+        if (event.isTestEnd) {
+          showProgress();
+        }
       },
     );
     code = await simulation.exitCode
         .then<int?>((code) => code)
-        .timeout(_simulationLimit, onTimeout: () => null);
+        .timeout(limit, onTimeout: () => null);
     if (code != null) {
       await simulation.drain();
     }
@@ -350,17 +387,21 @@ Future<bool> _runSimulation(
     return false;
   }
   final failure = switch (code) {
-    null =>
-      'flutter test did not end within ${_simulationLimit.inMinutes} minutes.',
-    0 when provesPass(events) => null,
-    0 => 'No test ran: flutter test ended without a passed test.',
-    _ => failureText(events: events),
+    null => report.failureText(
+      reason: 'flutter test did not end within ${limit.inSeconds} s.',
+    ),
+    0 when report.provesPass => null,
+    0 => report.failureText(
+      reason: 'flutter test ended without proving that every test passed.',
+    ),
+    _ => report.failureText(),
   };
+  final seconds = duration.elapsed.inSeconds;
   if (failure == null) {
-    stdout.writeln('Simulation: passed');
+    stdout.writeln('Simulation: passed ($seconds s)');
     return true;
   }
-  stdout.writeln('Simulation: failed');
+  stdout.writeln('Simulation: failed ($seconds s)');
   _reportFailure(failure, [?environmentLog, simulationLog]);
   return false;
 }

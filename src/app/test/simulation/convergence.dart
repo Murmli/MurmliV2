@@ -1,64 +1,19 @@
-import 'dart:io';
-
-import 'package:app/app/core/flavor/app_endpoints_provider.dart';
-import 'package:app/app/core/flavor/flavor.dart';
-import 'package:app/app/core/flavor/flavor_provider.dart';
-import 'package:app/app/core/identifiers/new_uuid.dart';
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
 import 'package:app/app/features/shopping_list/models/items/measurement_unit.dart';
-import 'package:drift/drift.dart' show driftRuntimeOptions;
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import 'device/device_snapshot.dart';
 import 'device/simulated_device.dart';
-import 'environment/fake_auth.dart';
-import 'environment/loopback_guard.dart';
-import 'environment/routed_secure_storage.dart';
+import 'environment/simulation_bootstrap.dart';
 import 'environment/simulation_environment.dart';
 
 Future<void> converge(SimulationEnvironment environment) async {
-  TestWidgetsFlutterBinding.ensureInitialized();
-  final guard = LoopbackGuard();
-  // Also replaces the override of the binding, which answers 400 to everything.
-  HttpOverrides.global = LoopbackOnlyHttpOverrides(guard);
-  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
-  FlutterSecureStorage.setMockInitialValues(RoutedSecureStorage());
-
-  final endpoints = ProviderContainer.test(
-    overrides: [flavorProvider.overrideWithValue(Flavor.local)],
-  ).read(appEndpointsProvider);
-  final auth = FakeAuth(
-    origin: endpoints.auth,
-    issueToken: environment.issueToken,
-    guard: guard,
-  );
-  final serverTime = await environment.readServerTime();
-  final first = SimulatedDevice(
-    name: 'device a',
-    apiTarget: environment.apiUrls.first,
-    auth: auth,
-    serverTime: serverTime,
-    clockOffset: Duration.zero,
-    guard: guard,
-  );
-  final second = SimulatedDevice(
-    name: 'device b',
-    apiTarget: environment.apiUrls.first,
-    auth: auth,
-    serverTime: serverTime,
+  final simulation = await SimulationBootstrap.start(environment);
+  final first = await simulation.createDevice('device a');
+  final second = await simulation.createDevice(
+    'device b',
     clockOffset: const Duration(seconds: 4),
-    guard: guard,
   );
-  // A new user per run, because the database of the environment outlives runs.
-  final email = 'simulation-${newUuid()}@example.test';
-  for (final device in [first, second]) {
-    await device.boot();
-    addTearDown(device.close);
-    await device.signIn(email);
-    await device.settle();
-  }
   await _synchronize([first, second]);
 
   final listId = await first.createList('Einkauf');
@@ -88,7 +43,14 @@ Future<void> converge(SimulationEnvironment environment) async {
   await _synchronize([second]);
   await _expectStillSignedIn(second, accountId, remembered);
   await _expectCreatedList(second, listId);
-  guard.throwIfViolated();
+  for (final device in [first, second]) {
+    expect(device.ledger.openCommands, isEmpty, reason: device.name);
+    expect(
+      simulation.book.exchanges.map((exchange) => exchange.deviceName),
+      contains(device.name),
+    );
+  }
+  simulation.guard.throwIfViolated();
 }
 
 Future<void> _expectSignedOut(SimulatedDevice device) async {
@@ -99,7 +61,7 @@ Future<void> _expectSignedOut(SimulatedDevice device) async {
     isEmpty,
     reason: device.name,
   );
-  _expectNoReportedProblem(device);
+  device.expectNoReportedProblem();
 }
 
 Future<void> _expectStillSignedIn(
@@ -118,32 +80,10 @@ Future<void> _expectStillSignedIn(
   expect(differences, isEmpty, reason: device.name);
 }
 
-void _expectNoReportedProblem(SimulatedDevice device) {
-  expect(
-    device.crashReporter.calls.where((call) => call.startsWith('problem ')),
-    isEmpty,
-    reason: device.name,
-  );
-}
-
 Future<void> _synchronize(List<SimulatedDevice> devices) async {
   for (final device in devices) {
-    await device.completeRound();
-    await device.settle();
-    await _expectNoNotices(device);
-  }
-}
-
-/// A notice tells of a change that was lost, which leaves equal states behind.
-Future<void> _expectNoNotices(SimulatedDevice device) async {
-  final notices = await device.database
-      .select(device.database.syncNotices)
-      .get();
-  if (notices.isNotEmpty) {
-    fail(
-      '${device.name}: sync notices '
-      '${notices.map((notice) => notice.toJson()).join(', ')}',
-    );
+    await device.synchronize();
+    await device.expectNoNotices();
   }
 }
 
@@ -183,5 +123,5 @@ Future<void> _expectCreatedList(SimulatedDevice device, String listId) async {
     isEmpty,
     reason: device.name,
   );
-  _expectNoReportedProblem(device);
+  device.expectNoReportedProblem();
 }

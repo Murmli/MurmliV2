@@ -4,6 +4,10 @@ import 'dart:io';
 const apiUrlsVariable = 'SYNC_SIMULATION_API_URLS';
 const controlUrlVariable = 'SYNC_SIMULATION_CONTROL_URL';
 
+/// A single seed such as `17` or a range such as `1-200`.
+const seedsVariable = 'SYNC_SIMULATION_SEEDS';
+const stepsVariable = 'SYNC_SIMULATION_STEPS';
+
 /// Covers the build and the start of the environment.
 const environmentStartDeadline = Duration(minutes: 5);
 const environmentStartDeadlinePassed = EnvironmentStartException(

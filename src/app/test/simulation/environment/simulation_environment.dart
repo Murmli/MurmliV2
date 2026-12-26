@@ -9,8 +9,8 @@ class SimulationEnvironment {
 
   factory SimulationEnvironment.fromPlatform() {
     final urls = readSimulationUrls(
-      apiUrls: _variable(apiUrlsVariable),
-      controlUrl: _variable(controlUrlVariable),
+      apiUrls: requireVariable(apiUrlsVariable),
+      controlUrl: requireVariable(controlUrlVariable),
     );
     return SimulationEnvironment(
       apiUrls: urls.apiUrls,
@@ -25,11 +25,18 @@ class SimulationEnvironment {
   /// The clock of the server stands still, unless the control app moves it.
   Future<DateTime> readServerTime() async {
     final response = await _control.get<Object?>('/environment');
-    return switch (response.data) {
-      {'serverTime': final int milliseconds} =>
-        DateTime.fromMillisecondsSinceEpoch(milliseconds, isUtc: true),
-      _ => throw const FormatException('The response carries no server time.'),
-    };
+    return _serverTimeOf(response.data);
+  }
+
+  Future<DateTime> advanceClock(Duration duration) =>
+      _changeClock({'advanceMilliseconds': duration.inMilliseconds});
+
+  Future<DateTime> setClock(DateTime time) =>
+      _changeClock({'setUnixMilliseconds': time.millisecondsSinceEpoch});
+
+  Future<DateTime> _changeClock(Map<String, int> change) async {
+    final response = await _control.post<Object?>('/clock', data: change);
+    return _serverTimeOf(response.data);
   }
 
   Future<String> issueToken(String subject) async {
@@ -44,7 +51,15 @@ class SimulationEnvironment {
   }
 }
 
-String _variable(String name) =>
+DateTime _serverTimeOf(Object? body) => switch (body) {
+  {'serverTime': final int milliseconds} => DateTime.fromMillisecondsSinceEpoch(
+    milliseconds,
+    isUtc: true,
+  ),
+  _ => throw const FormatException('The response carries no server time.'),
+};
+
+String requireVariable(String name) =>
     Platform.environment[name] ??
     (throw StateError(
       '$name is not set. Run the simulation with '

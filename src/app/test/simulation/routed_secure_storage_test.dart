@@ -3,33 +3,12 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'device/simulated_device.dart';
-import 'environment/fake_auth.dart';
 import 'environment/loopback_guard.dart';
 import 'environment/routed_secure_storage.dart';
+import 'simulated_device_setup.dart';
 
 const _storage = FlutterSecureStorage();
 const _key = 'session';
-
-final _unusedAddress = Uri.parse('http://127.0.0.1:1');
-
-Future<SimulatedDevice> _bootDevice(String name) async {
-  final guard = LoopbackGuard();
-  final device = SimulatedDevice(
-    name: name,
-    apiTarget: _unusedAddress,
-    auth: FakeAuth(
-      origin: _unusedAddress,
-      issueToken: (subject) async => subject,
-      guard: guard,
-    ),
-    serverTime: DateTime.utc(2026),
-    clockOffset: Duration.zero,
-    guard: guard,
-  );
-  await device.boot();
-  addTearDown(device.close);
-  return device;
-}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -44,8 +23,9 @@ void main() {
     late SimulatedDevice second;
 
     setUp(() async {
-      first = await _bootDevice('device a');
-      second = await _bootDevice('device b');
+      final guard = LoopbackGuard();
+      first = await bootDevice(guard: guard);
+      second = await bootDevice(guard: guard, name: 'device b');
     });
 
     Future<String?> read(SimulatedDevice device) =>
