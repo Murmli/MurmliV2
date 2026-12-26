@@ -373,6 +373,34 @@ void main() {
     await expectLater(answer, throwsA(isA<DioException>()));
   });
 
+  test('a request released right before its killed process closes the '
+      'connections reaches the server and the book', () async {
+    final device = await deviceWithQueuedList();
+    final previousExchangeCount = device.book.exchanges.length;
+    final hold = device.requestGate.holdNext(HoldPoint.beforeSending);
+    final response = device.incarnation.run(
+      () => device.incarnation.container
+          .read(apiClientProvider)
+          .post<String>(
+            '/v1/sync',
+            data: {'dataTypes': <Object>[], 'commands': <Object>[]},
+            options: Options(responseType: ResponseType.plain),
+          ),
+    );
+    await hold.reached;
+
+    device.incarnation.cutOff();
+    hold.release();
+    device.incarnation.dispose();
+
+    await expectLater(response, throwsA(isA<DioException>()));
+    await device.boot();
+    await device.settle();
+    expect(sentCommandCounts(), [0]);
+    final exchange = device.book.exchanges.skip(previousExchangeCount).single;
+    expect(exchange.isReceived, isFalse);
+  });
+
   test('a request during the held round fails the second round', () async {
     final device = await deviceWithQueuedList();
 

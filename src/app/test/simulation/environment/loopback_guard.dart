@@ -366,7 +366,14 @@ class RedirectingApiAdapter implements HttpClientAdapter {
   }
 
   @override
-  void close({bool force = false}) => _inner.close(force: force);
+  void close({bool force = false}) => unawaited(_closeOnceIdle(force: force));
+
+  /// Closing would cancel a connection that is still being set up.
+  Future<void> _closeOnceIdle({required bool force}) async {
+    await _gate.untilIdle();
+    await _book.openExchanges.untilNoneOf(_deviceName);
+    _inner.close(force: force);
+  }
 }
 
 typedef _Answer = ({ResponseBody response, Uint8List bytes});
