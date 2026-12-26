@@ -14,7 +14,7 @@ import {
 	signOutUrl,
 	tokenUrl,
 } from "../testing/backend";
-import { findDialog } from "../testing/dialog";
+import { click, findDialog, loseAnswer, refuse, settle } from "../testing/page";
 import { App } from "./app";
 import { Session } from "./session/session";
 import type { SettingList } from "./settings/setting";
@@ -36,9 +36,6 @@ describe("App", () => {
 		vi.useRealTimers();
 	});
 
-	// Longer than a frame, in which Angular renders
-	const settle = () => vi.advanceTimersByTimeAsync(20);
-
 	async function identify(number = 1): Promise<void> {
 		backend
 			.expectOne(tokenUrl)
@@ -55,13 +52,8 @@ describe("App", () => {
 		await settle();
 	}
 
-	async function refuseAccess(call = backend.expectOne(accessUrl)) {
-		call.flush(
-			{ type: "tag:murmli.de,2026:admin-access-missing", status: 403 },
-			{ status: 403, statusText: "Forbidden" },
-		);
-		await settle();
-	}
+	const refuseAccess = (call = backend.expectOne(accessUrl)) =>
+		refuse(call, 403, "admin-access-missing");
 
 	async function signIn(): Promise<void> {
 		await identify();
@@ -76,20 +68,12 @@ describe("App", () => {
 		return backend.expectOne(adminUrl);
 	}
 
-	async function click(label: string): Promise<void> {
-		Array.from(page.querySelectorAll("button"))
-			.find((button) => button.textContent === label)
-			?.click();
-		await settle();
-	}
-
 	function focusSignOut(): void {
 		page.querySelector<HTMLButtonElement>("header button")?.focus();
 	}
 
 	it("offers a retry instead of the sign-in during an outage", async () => {
-		backend.expectOne(tokenUrl).error(new ProgressEvent("error"));
-		await settle();
+		await loseAnswer(backend.expectOne(tokenUrl));
 
 		expect(page.querySelector("[role=alert]")?.textContent).toContain(
 			"nicht erreichbar",
@@ -103,10 +87,7 @@ describe("App", () => {
 	});
 
 	it("shows the requested page only after the sign-in", async () => {
-		backend
-			.expectOne(tokenUrl)
-			.flush(null, { status: 401, statusText: "Unauthorized" });
-		await settle();
+		await refuse(backend.expectOne(tokenUrl), 401);
 
 		expect(page.querySelector("app-sign-in")).not.toBeNull();
 		expect(page.querySelector("router-outlet")).toBeNull();
@@ -164,15 +145,11 @@ describe("App", () => {
 		);
 	});
 
-	it.each([
-		[403, "Forbidden"],
-		[503, "Service Unavailable"],
-	])(
+	it.each([403, 503])(
 		"offers a retry when the check of the access fails with a bare %i",
-		async (status, statusText) => {
+		async (status) => {
 			await identify();
-			backend.expectOne(accessUrl).flush(null, { status, statusText });
-			await settle();
+			await refuse(backend.expectOne(accessUrl), status);
 
 			expect(page.querySelector("main [role=alert]")?.textContent).toBe(
 				"Dein Zugang konnte nicht geprüft werden.",
@@ -243,10 +220,7 @@ describe("App", () => {
 	});
 
 	it("leaves the focus in the header when the check of the access ends", async () => {
-		backend
-			.expectOne(tokenUrl)
-			.flush(null, { status: 401, statusText: "Unauthorized" });
-		await settle();
+		await refuse(backend.expectOne(tokenUrl), 401);
 		void TestBed.inject(Session).restore();
 		await identify();
 		focusSignOut();
@@ -275,16 +249,13 @@ describe("App", () => {
 			],
 		} satisfies SettingList);
 		await settle();
-		await click("Ändern");
+		await click("Ändern: Startguthaben");
 		await click("Speichern");
 
 		expect(findDialog()).not.toBeNull();
 
-		const refusal = { status: 401, statusText: "Unauthorized" };
-		(await requestAdminData()).flush(null, refusal);
-		await settle();
-		backend.expectOne(tokenUrl).flush(null, refusal);
-		await settle();
+		await refuse(await requestAdminData(), 401);
+		await refuse(backend.expectOne(tokenUrl), 401);
 
 		expect(page.querySelector("app-sign-in")).not.toBeNull();
 		expect(findDialog()).toBeNull();
@@ -295,10 +266,7 @@ describe("App", () => {
 	it("stays signed in and says so when the sign-out fails", async () => {
 		await signIn();
 		await click("Abmelden");
-		backend
-			.expectOne(signOutUrl)
-			.flush(null, { status: 500, statusText: "Internal Server Error" });
-		await settle();
+		await refuse(backend.expectOne(signOutUrl), 500);
 
 		expect(page.querySelector("header")?.textContent).toContain("account-1");
 		expect(page.querySelector("[role=alert]")?.textContent).toContain(

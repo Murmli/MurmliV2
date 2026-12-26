@@ -1,0 +1,73 @@
+import type { TestRequest } from "@angular/common/http/testing";
+
+// Longer than a frame, in which Angular renders
+export const settle = () => vi.advanceTimersByTimeAsync(20);
+
+export async function answer(
+	call: TestRequest,
+	body: object | null,
+): Promise<void> {
+	call.flush(body);
+	await settle();
+}
+
+export async function refuse(
+	call: TestRequest,
+	status: number,
+	type?: string,
+	details?: object,
+): Promise<void> {
+	call.flush(
+		type ? { type: `tag:murmli.de,2026:${type}`, status, ...details } : null,
+		{ status, statusText: "Refused" },
+	);
+	await settle();
+}
+
+export async function loseAnswer(call: TestRequest): Promise<void> {
+	call.error(new ProgressEvent("error"));
+	await settle();
+}
+
+/** The open dialog. It is at the end of the body, not in the page that opened it. */
+export const findDialog = () => document.querySelector("[role=dialog]");
+
+export function findButton(label: string): HTMLButtonElement {
+	const container = findDialog() ?? document;
+	const button = Array.from(container.querySelectorAll("button")).find(
+		(candidate) =>
+			(candidate.getAttribute("aria-label") ?? candidate.textContent) === label,
+	);
+	if (!button) {
+		throw new Error(`There is no button ${label}`);
+	}
+	return button;
+}
+
+export async function click(label: string): Promise<void> {
+	findButton(label).click();
+	await settle();
+}
+
+export function fill(input: HTMLInputElement, value: string): void {
+	input.value = value;
+	input.dispatchEvent(new Event("input"));
+}
+
+export const readText = (element: Element) =>
+	element.textContent?.replaceAll(/\s+/g, " ").trim();
+
+export const readTexts = (selector: string, container: ParentNode = document) =>
+	Array.from(container.querySelectorAll(selector), readText);
+
+export const readAlerts = () => readTexts("[role=alert]");
+
+export function readDialog() {
+	const dialog = findDialog();
+	return dialog && readTexts("h2, p, dd", dialog);
+}
+
+export const readHistory = () =>
+	Array.from(document.querySelectorAll("app-change-history li"), (change) =>
+		readTexts("p, dd", change),
+	);
