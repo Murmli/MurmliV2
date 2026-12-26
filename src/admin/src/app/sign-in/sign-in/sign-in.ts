@@ -8,12 +8,13 @@ import {
 	viewChild,
 } from "@angular/core";
 import { CONFIGURATION } from "../../configuration";
+import { ProgressMessage } from "../../shared/progress-message/progress-message";
 import { IdentityProviders } from "../identity-providers";
 import { SignInAttempt } from "../sign-in-attempt";
 import { TestUserSignIn } from "../test-user-sign-in/test-user-sign-in";
 
 @Component({
-	imports: [NgComponentOutlet],
+	imports: [NgComponentOutlet, ProgressMessage],
 	selector: "app-sign-in",
 	templateUrl: "./sign-in.html",
 })

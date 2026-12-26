@@ -76,7 +76,7 @@
 			</div>
 			@switch (status()) {
 				@case ("checking") {
-					<p role="status" class="text-ink-secondary">Der aktuelle Kontostand wird geladen.</p>
+					<app-progress-message>Der aktuelle Kontostand wird geladen.</app-progress-message>
 				}
 				@case ("not-loaded") {
 					<p role="alert" class="text-primary-text">
@@ -89,7 +89,7 @@
 					</p>
 				}
 				@case ("sending") {
-					<p role="status" class="text-ink-secondary">Die Korrektur wird gebucht.</p>
+					<app-progress-message>Die Korrektur wird gebucht.</app-progress-message>
 				}
 				@case ("rejected") {
 					<p role="alert" class="text-primary-text">Der Server hat die Korrektur abgelehnt. Es wurde nichts gebucht. Deine Eingabe ist noch da, bitte prüfe sie.</p>
@@ -133,5 +133,5 @@
 	<p role="alert" class="mt-4 text-primary-text">Das Konto konnte nicht geladen werden.</p>
 	<button type="button" class="button mt-6" (click)="load()">Erneut versuchen</button>
 } @else {
-	<p role="status" class="mt-4 text-ink-secondary">Das Konto wird geladen.</p>
+	<app-progress-message class="mt-4">Das Konto wird geladen.</app-progress-message>
 }

@@ -214,6 +214,21 @@ describe("SignIn", () => {
 		expect(readAlert()).toBeUndefined();
 	});
 
+	it.each(["load", "error"] as const)(
+		"says that the sign-in with Google is loading until the %s of its script",
+		async (outcome) => {
+			await show();
+			const readProgress = () =>
+				page.querySelector("[role=status]")?.textContent?.trim();
+
+			expect(readProgress()).toBe("Die Anmeldung mit Google wird geladen.");
+
+			await finishScript("accounts.google.com", outcome);
+
+			expect(readProgress()).toBeUndefined();
+		},
+	);
+
 	it("offers the form of the test user instead of Apple where it is enabled", async () => {
 		await show({ testUserSignIn: true });
 

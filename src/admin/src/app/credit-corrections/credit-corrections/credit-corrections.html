@@ -49,7 +49,7 @@
 			}
 		</ul>
 	} @else if (store.result.isLoading()) {
-		<p role="status" class="mt-10 text-ink-secondary">Das Konto wird gesucht.</p>
+		<app-progress-message class="mt-10">Das Konto wird gesucht.</app-progress-message>
 	} @else if (store.result.error() && !isRefused()) {
 		<p role="alert" class="mt-10 text-primary-text">Die Suche ist fehlgeschlagen.</p>
 		<button type="button" class="button mt-6" (click)="store.reload()">Erneut versuchen</button>

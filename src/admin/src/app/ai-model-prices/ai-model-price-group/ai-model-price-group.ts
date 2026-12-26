@@ -12,6 +12,7 @@ import {
 import { ChangeHistory } from "../../shared/change-history/change-history";
 import { ConfirmDialog } from "../../shared/confirm-dialog/confirm-dialog";
 import { replaceLostFocus } from "../../shared/lost-focus";
+import { ProgressMessage } from "../../shared/progress-message/progress-message";
 import type { AiModelPrice, AiModelPriceChange } from "../ai-model-price";
 import { AiModelPriceEditor } from "../ai-model-price-editor/ai-model-price-editor";
 import { AiModelPriceStore } from "../ai-model-price-store";
@@ -23,7 +24,13 @@ import {
 
 @Component({
 	host: { class: "block" },
-	imports: [AiModelPriceEditor, ChangeHistory, ConfirmDialog, DatePipe],
+	imports: [
+		AiModelPriceEditor,
+		ChangeHistory,
+		ConfirmDialog,
+		DatePipe,
+		ProgressMessage,
+	],
 	selector: "app-ai-model-price-group",
 	templateUrl: "./ai-model-price-group.html",
 })
