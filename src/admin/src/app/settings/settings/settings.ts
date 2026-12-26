@@ -1,20 +1,36 @@
 import { Component, computed, inject } from "@angular/core";
+import { NgIcon, provideIcons } from "@ng-icons/core";
+import { lucideChevronRight } from "@ng-icons/lucide";
+import { HlmButtonImports } from "@spartan-ng/helm/button";
+import { HlmCardImports } from "@spartan-ng/helm/card";
+import { HlmTableImports } from "@spartan-ng/helm/table";
 import { CopyText } from "../../shared/copy-text/copy-text";
+import { Message } from "../../shared/message/message";
 import { ProgressMessage } from "../../shared/progress-message/progress-message";
 import type { Setting } from "../setting";
 import { SettingItem } from "../setting-item/setting-item";
 import { SettingStore } from "../setting-store";
-import { findSettingText, type SettingText } from "../setting-text";
+import { findSettingText } from "../setting-text";
 import { describeSeconds } from "../setting-value";
 
-interface SettingGroup {
-	readonly text: SettingText;
+interface SettingSection {
+	readonly heading: string;
+	readonly explanation?: string;
 	readonly settings: Setting[];
 }
 
 @Component({
-	imports: [CopyText, ProgressMessage, SettingItem],
-	providers: [SettingStore],
+	imports: [
+		CopyText,
+		HlmButtonImports,
+		HlmCardImports,
+		HlmTableImports,
+		Message,
+		NgIcon,
+		ProgressMessage,
+		SettingItem,
+	],
+	providers: [SettingStore, provideIcons({ lucideChevronRight })],
 	selector: "app-settings",
 	templateUrl: "./settings.html",
 })
@@ -25,16 +41,21 @@ export class Settings {
 			return null;
 		}
 		const { appliesWithinSeconds, settings } = this.store.list.value();
-		const groups = new Map<string, SettingGroup>();
+		const sections = new Map<string, SettingSection>();
 		for (const setting of settings) {
-			const text = findSettingText(setting.name);
-			const group = groups.get(text.group) ?? { text, settings: [] };
-			group.settings.push(setting);
-			groups.set(text.group, group);
+			const { section, label, explanation } = findSettingText(setting.name);
+			const heading = section ?? label;
+			const known = sections.get(heading) ?? {
+				heading,
+				explanation: section === null ? explanation : undefined,
+				settings: [],
+			};
+			known.settings.push(setting);
+			sections.set(heading, known);
 		}
 		return {
 			appliesWithin: describeSeconds(appliesWithinSeconds),
-			groups: [...groups.values()],
+			sections: [...sections.values()],
 			defaults: JSON.stringify(
 				Object.fromEntries(settings.map(({ name, value }) => [name, value])),
 			),

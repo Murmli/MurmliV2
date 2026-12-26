@@ -68,7 +68,6 @@ export class AccountCredits implements OnInit {
 	);
 	protected readonly isReloading = signal(false);
 	protected readonly isRefused = signal(false);
-	protected readonly isHistoryOpen = signal(true);
 	protected readonly history = computed(
 		() =>
 			this.store.credits()?.corrections.map((correction) => ({
@@ -187,7 +186,6 @@ export class AccountCredits implements OnInit {
 			if (outcome === "booked") {
 				this.correctionForm().reset(emptyDraft);
 				this.isRefused.set(false);
-				this.isHistoryOpen.set(true);
 			}
 		} else if (this.store.hasUnanswered()) {
 			this.status.set("unanswered");

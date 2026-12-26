@@ -4,31 +4,33 @@
 	@let hasError = state.touched() && state.invalid();
 	@switch (setting().kind) {
 		@case ("integer") {
-			<label class="flex max-w-xs flex-col gap-1">
+			<label hlmLabel class="max-w-xs flex-col items-stretch">
 				Neuer Wert
 				<input type="text" inputmode="numeric" autocomplete="off" class="field" [formField]="settingForm.number" [attr.aria-invalid]="hasError" [attr.aria-describedby]="hasError ? errorId : null">
 			</label>
 		}
 		@case ("duration") {
 			<fieldset>
-				<legend>Neuer Wert</legend>
-				<div class="mt-1 grid max-w-xl grid-cols-2 gap-3 sm:grid-cols-4">
+				<legend class="leading-none font-medium">Neuer Wert</legend>
+				<div class="mt-3 grid max-w-md grid-cols-2 gap-3 @lg/page:grid-cols-4">
 					@for (part of durationParts; track part) {
-						<label class="flex flex-col gap-1 text-sm">
-							@switch (part) {
-								@case ("days") {
-									Tage
+						<label hlmLabel class="flex-col items-stretch">
+							<span class="font-normal text-muted-foreground">
+								@switch (part) {
+									@case ("days") {
+										Tage
+									}
+									@case ("hours") {
+										Stunden
+									}
+									@case ("minutes") {
+										Minuten
+									}
+									@case ("seconds") {
+										Sekunden
+									}
 								}
-								@case ("hours") {
-									Stunden
-								}
-								@case ("minutes") {
-									Minuten
-								}
-								@case ("seconds") {
-									Sekunden
-								}
-							}
+							</span>
 							<input type="text" inputmode="numeric" autocomplete="off" class="field" [formField]="settingForm[part]" [attr.aria-invalid]="hasError" [attr.aria-describedby]="hasError ? errorId : null">
 						</label>
 					}
@@ -37,14 +39,14 @@
 		}
 		@case ("boolean") {
 			<fieldset>
-				<legend>Neuer Wert</legend>
-				<div class="mt-1 flex gap-6">
+				<legend class="leading-none font-medium">Neuer Wert</legend>
+				<div class="mt-3 flex gap-6">
 					<label class="flex items-center gap-2">
-						<input type="radio" value="true" class="size-5 accent-primary-text" [formField]="settingForm.answer">
+						<input type="radio" value="true" class="size-4 accent-primary-strong focus-outline" [formField]="settingForm.answer">
 						Ja
 					</label>
 					<label class="flex items-center gap-2">
-						<input type="radio" value="false" class="size-5 accent-primary-text" [formField]="settingForm.answer">
+						<input type="radio" value="false" class="size-4 accent-primary-strong focus-outline" [formField]="settingForm.answer">
 						Nein
 					</label>
 				</div>
@@ -52,7 +54,7 @@
 		}
 	}
 	@if (hasError) {
-		<p role="alert" class="text-primary-text" [id]="errorId">
+		<p role="alert" appMessage="error" [id]="errorId">
 			@for (error of state.errors(); track error) {
 				@switch (error.kind) {
 					@case ("unreadable") {
@@ -81,7 +83,7 @@
 			<app-progress-message>Der aktuelle Wert wird geladen.</app-progress-message>
 		}
 		@case ("not-loaded") {
-			<p role="alert" class="text-primary-text">
+			<p role="alert" appMessage="error">
 				Der aktuelle Wert konnte nicht geladen werden. Es wurde nichts gespeichert. Deine Eingabe ist noch da, bitte versuche es erneut.
 			</p>
 		}
@@ -89,33 +91,34 @@
 			<app-progress-message>Der Wert wird gespeichert.</app-progress-message>
 		}
 		@case ("failed") {
-			<p role="alert" class="text-primary-text">Das Speichern ist fehlgeschlagen. Deine Eingabe ist noch da, bitte versuche es erneut.</p>
+			<p role="alert" appMessage="error">Das Speichern ist fehlgeschlagen. Deine Eingabe ist noch da, bitte versuche es erneut.</p>
 		}
 		@case ("outcome-unknown") {
-			<p role="alert" class="text-primary-text">
+			<p role="alert" appMessage="warning">
 				Es ist unklar, ob der Wert gespeichert wurde. Deine Eingabe ist noch da, bitte versuche es erneut.
 			</p>
 		}
 		@case ("conflict") {
-			<p role="alert" class="wrap-anywhere text-primary-text">
+			<p role="alert" appMessage="warning">
 				Der Wert wurde inzwischen geändert, jetzt gilt {{ oldValueText() }}. Es wurde nichts gespeichert. Deine Eingabe ist noch da, entscheide neu.
 			</p>
 		}
 		@case ("conflict-not-loaded") {
-			<p role="alert" class="text-primary-text">
+			<p role="alert" appMessage="warning">
 				Der Wert wurde inzwischen geändert, der aktuelle Wert konnte aber nicht geladen werden. Es wurde nichts gespeichert. Deine Eingabe ist noch da, bitte versuche es erneut.
 			</p>
 		}
 	}
-	<div class="flex flex-wrap gap-3">
-		<button type="submit" class="button" [attr.aria-disabled]="isBusy()">Speichern</button>
-		<button type="button" class="button" [attr.aria-disabled]="isBusy()" (click)="cancel()">Abbrechen</button>
+	<div class="flex flex-wrap gap-2">
+		<button hlmBtn type="submit" [attr.aria-disabled]="isBusy()">Speichern</button>
+		<button hlmBtn type="button" variant="outline" [attr.aria-disabled]="isBusy()" (click)="cancel()">Abbrechen</button>
 	</div>
 </form>
-<app-confirm-dialog heading="Wert ändern?" confirmLabel="Ändern">
+@let deletionWarning = isLowered() && lowerWarning();
+<app-confirm-dialog heading="Wert ändern?" confirmLabel="Ändern" [isDestructive]="!!deletionWarning">
 	<p class="font-semibold wrap-anywhere">{{ title() }}</p>
 	<dl class="mt-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 wrap-anywhere">
-		<dt class="text-ink-secondary">Bisher</dt>
+		<dt class="text-muted-foreground">Bisher</dt>
 		<dd>
 			{{ oldValueText() }}
 			@if (!setting().isValid) {
@@ -126,10 +129,10 @@
 				}
 			}
 		</dd>
-		<dt class="text-ink-secondary">Neu</dt>
+		<dt class="text-muted-foreground">Neu</dt>
 		<dd class="font-semibold">{{ newValueText() }}</dd>
 	</dl>
-	@if (isLowered() && lowerWarning()) {
-		<p class="mt-4 border-l-4 border-primary pl-3 font-semibold text-primary-text">{{ lowerWarning() }}</p>
+	@if (deletionWarning) {
+		<p appMessage="warning" class="warning-box mt-4">{{ deletionWarning }}</p>
 	}
 </app-confirm-dialog>
