@@ -10,6 +10,7 @@ import 'package:talker/talker.dart';
 
 import '../api/api_client_provider.dart';
 import '../api/api_trace_interceptor.dart';
+import '../api/problems/api_failure_reader.dart';
 import '../authentication/signed_in_account_provider.dart';
 import '../crash_reporting/crash_reporter.dart';
 import '../crash_reporting/crash_reporter_provider.dart';
@@ -39,7 +40,6 @@ const _builtInMaxRequestBytes = 1000000;
 const _builtInMaxCommandsPerRequest = 500;
 const _clockJumpTolerance = Duration(minutes: 5);
 const _applyFailuresBeforeDiscardingToken = 3;
-const _problemTypePrefix = 'tag:murmli.de,2026:';
 const _requestTimeout = Duration(seconds: 60);
 const _personalScopeKind = 'personal';
 
@@ -615,7 +615,7 @@ class SyncCore {
       return const SyncRoundOutcome.failed();
     }
     switch ((response.statusCode, readProblem.problem.type)) {
-      case (410, '${_problemTypePrefix}account-gone'):
+      case (410, '${apiProblemTypePrefix}account-gone'):
         final wiped = await _database.transaction(() async {
           if (!await _local.isUnchangedSince(request.state)) {
             return false;
@@ -629,9 +629,9 @@ class SyncCore {
         _resetInMemoryLimits();
         await _signOutAfterAccountGone(request.state.accountId);
         return const SyncRoundOutcome.accountGone();
-      case (403, '${_problemTypePrefix}app-version-unsupported'):
+      case (403, '${apiProblemTypePrefix}app-version-unsupported'):
         return const SyncRoundOutcome.appVersionUnsupported();
-      case (413, '${_problemTypePrefix}request-too-large')
+      case (413, '${apiProblemTypePrefix}request-too-large')
           when request.sentCommands.isNotEmpty:
         return SyncRoundOutcome.completed(
           runAgainImmediately: await _handleTooLarge(
@@ -639,15 +639,10 @@ class SyncCore {
             request,
           ),
         );
-      case (429, '${_problemTypePrefix}rate-limited') ||
-          (503, '${_problemTypePrefix}service-unavailable'):
-        final retryAfterSeconds = int.tryParse(
-          response.headers.value('retry-after')?.trim() ?? '',
-        );
-        if (retryAfterSeconds != null && retryAfterSeconds >= 1) {
-          return SyncRoundOutcome.retryAfter(
-            Duration(seconds: retryAfterSeconds),
-          );
+      case (429, '${apiProblemTypePrefix}rate-limited') ||
+          (503, '${apiProblemTypePrefix}service-unavailable'):
+        if (readRetryAfter(response.headers) case final delay?) {
+          return SyncRoundOutcome.retryAfter(delay);
         }
     }
     return const SyncRoundOutcome.failed();
