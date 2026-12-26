@@ -15,6 +15,7 @@ import 'courses/drawn_step.dart';
 import 'courses/run_course.dart';
 import 'courses/sequential_course.dart';
 import 'disturbances/random_clock.dart';
+import 'parking/random_parking.dart';
 import 'run_counts.dart';
 
 const _deviceNames = ['device a', 'device b', 'device c'];
@@ -72,10 +73,11 @@ Future<void> runRandomly(
       protocol: protocol,
       counts: counts,
     );
+    final parking = drawParking(seed);
     course = switch (mode) {
-      SimulationMode.sequential => SequentialCourse(parts),
+      SimulationMode.sequential => SequentialCourse(parts, parking: parking),
       SimulationMode.concurrent ||
-      SimulationMode.overlapping => ConcurrentCourse(parts),
+      SimulationMode.overlapping => ConcurrentCourse(parts, parking: parking),
     };
     await course.startAccount();
     await course.takeSteps(

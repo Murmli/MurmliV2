@@ -9,6 +9,7 @@ import 'disturbances/random_clock.dart';
 import 'disturbances/random_fault.dart';
 import 'disturbances/random_hold.dart';
 import 'occurrence_counts.dart';
+import 'parking/parking_event.dart';
 import 'random_step.dart';
 import 'server_events/clock_jump_effects.dart';
 import 'server_events/random_server_event.dart';
@@ -43,6 +44,7 @@ class RunCounts {
         ClockJumpEffect.values,
         total: total?.clockJumps,
       ),
+      parkings = OccurrenceCounts(ParkingEffect.values, total: total?.parkings),
       restores = OccurrenceCounts(RestoreEffect.values, total: total?.restores),
       accountDeletions = OccurrenceCounts(
         AccountDeletionEffect.values,
@@ -73,6 +75,7 @@ class RunCounts {
   /// By the offset the clock was set to.
   final OccurrenceCounts<ClockOffset> clockChanges;
   final OccurrenceCounts<ClockJumpEffect> clockJumps;
+  final OccurrenceCounts<ParkingEffect> parkings;
   final OccurrenceCounts<RestoreEffect> restores;
   final OccurrenceCounts<AccountDeletionEffect> accountDeletions;
   final OccurrenceCounts<SyncRejectionReason> rejections;
@@ -93,6 +96,7 @@ class RunCounts {
       ('Clocks at the start', startOffsets),
       ('Clock changes', clockChanges),
       ('Clock jumps and their effects', clockJumps),
+      ('Parked commands', parkings),
       ('Restores of a snapshot and their effects', restores),
       ('Account deletions and their effects', accountDeletions),
       ('Rejections', rejections),
