@@ -38,7 +38,7 @@ interface AccountCreditsState {
 	readonly _unanswered: readonly PreparedCorrection[];
 }
 
-// Provided for each chosen account, so a late answer never reaches the next one
+// Provided for each account that is opened, so a late answer never reaches the next one
 export const AccountCreditsStore = signalStore(
 	withState<AccountCreditsState>({
 		credits: null,
