@@ -8,13 +8,13 @@ import {
 	signal,
 	viewChild,
 } from "@angular/core";
-import { ChangeHistory } from "../shared/change-history";
-import { replaceLostFocus } from "../shared/lost-focus";
-import type { Setting } from "./setting";
-import { SettingEditor } from "./setting-editor";
-import { SettingStore } from "./setting-store";
-import { findSettingText } from "./setting-text";
-import { describeRange, describeText } from "./setting-value";
+import { ChangeHistory } from "../../shared/change-history/change-history";
+import { replaceLostFocus } from "../../shared/lost-focus";
+import type { Setting } from "../setting";
+import { SettingEditor } from "../setting-editor/setting-editor";
+import { SettingStore } from "../setting-store";
+import { findSettingText } from "../setting-text";
+import { describeRange, describeText } from "../setting-value";
 
 @Component({
 	imports: [ChangeHistory, SettingEditor],

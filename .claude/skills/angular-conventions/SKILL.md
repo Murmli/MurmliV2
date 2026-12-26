@@ -12,6 +12,13 @@ vor.
   laden, falls er verfügbar ist (`list_projects`, dann `get_best_practices`
   mit dem Pfad des Workspace). Widersprechen sie diesen Konventionen oder den
   Bereichsregeln, gelten sie dort nicht.
+- Ein Ordner je Feature direkt unter `src/app`, jede Komponente darin in einem
+  eigenen Ordner mit ihrem Namen, etwa
+  `settings/setting-item/setting-item.ts`. Dort liegen nur Code, Template und
+  Tests der Komponente, alles andere eines Features (Stores, auch die einer
+  Komponente, Services, Interceptors, Typen, Funktionen, Direktiven) als
+  einzelne Datei direkt im Ordner des Features. Nie Ordner nach Art des Codes
+  (`components`, `services`, `models`), keine `index.ts` als Barrel.
 - Standalone Components, keine NgModules. `standalone: true` nie schreiben, es
   ist der Standard.
 - `changeDetection` nie setzen: `OnPush` ist seit Angular 22 der Standard.

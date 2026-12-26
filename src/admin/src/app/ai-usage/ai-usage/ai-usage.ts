@@ -10,14 +10,14 @@ import {
 import { toSignal } from "@angular/core/rxjs-interop";
 import { FormField, FormRoot, form, validate } from "@angular/forms/signals";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
-import { CONFIGURATION } from "../configuration";
-import { DateField } from "../shared/date-field";
-import { DayChart } from "../shared/day-chart";
-import { ScrollRegion } from "../shared/scroll-region";
-import { describeAction } from "./ai-action-text";
-import { describeCost } from "./ai-cost";
-import type { AiUsageReport, AiUsageSum } from "./ai-usage-report";
-import { createPeriod, isPeriodAllowed, type Period } from "./period";
+import { CONFIGURATION } from "../../configuration";
+import { DateField } from "../../shared/date-field";
+import { DayChart } from "../../shared/day-chart/day-chart";
+import { ScrollRegion } from "../../shared/scroll-region";
+import { describeAction } from "../ai-action-text";
+import { describeCost } from "../ai-cost";
+import type { AiUsageReport, AiUsageSum } from "../ai-usage-report";
+import { createPeriod, isPeriodAllowed, type Period } from "../period";
 
 type Measure = "answers" | "inputTokens" | "outputTokens" | "cost";
 

@@ -8,13 +8,13 @@ import {
 	createAccessToken,
 	provideBackend,
 	tokenUrl,
-} from "../../testing/backend";
-import { provideDialogMethods } from "../../testing/dialog";
+} from "../../../testing/backend";
+import { provideDialogMethods } from "../../../testing/dialog";
 import type {
 	AiModelPrice,
 	AiModelPriceChange,
 	AiModelPriceList,
-} from "./ai-model-price";
+} from "../ai-model-price";
 import { AiModelPrices } from "./ai-model-prices";
 
 describe("AiModelPrices", () => {

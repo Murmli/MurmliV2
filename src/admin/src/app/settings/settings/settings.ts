@@ -1,9 +1,9 @@
 import { Component, computed, inject } from "@angular/core";
-import type { Setting } from "./setting";
-import { SettingItem } from "./setting-item";
-import { SettingStore } from "./setting-store";
-import { findSettingText, type SettingText } from "./setting-text";
-import { describeSeconds } from "./setting-value";
+import type { Setting } from "../setting";
+import { SettingItem } from "../setting-item/setting-item";
+import { SettingStore } from "../setting-store";
+import { findSettingText, type SettingText } from "../setting-text";
+import { describeSeconds } from "../setting-value";
 
 interface SettingGroup {
 	readonly text: SettingText;

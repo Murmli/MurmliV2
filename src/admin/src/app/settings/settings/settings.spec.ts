@@ -8,9 +8,9 @@ import {
 	createAccessToken,
 	provideBackend,
 	tokenUrl,
-} from "../../testing/backend";
-import { provideDialogMethods } from "../../testing/dialog";
-import type { Setting } from "./setting";
+} from "../../../testing/backend";
+import { provideDialogMethods } from "../../../testing/dialog";
+import type { Setting } from "../setting";
 import { Settings } from "./settings";
 
 describe("Settings", () => {

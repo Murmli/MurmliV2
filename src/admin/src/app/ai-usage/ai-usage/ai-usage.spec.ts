@@ -11,8 +11,8 @@ import {
 	createAccessToken,
 	provideBackend,
 	tokenUrl,
-} from "../../testing/backend";
-import type { AiUsageReport, AiUsageSum } from "./ai-usage-report";
+} from "../../../testing/backend";
+import type { AiUsageReport, AiUsageSum } from "../ai-usage-report";
 
 describe("AiUsage", () => {
 	const usageUrl = `${apiOrigin}/v1/admin/ai/usage`;

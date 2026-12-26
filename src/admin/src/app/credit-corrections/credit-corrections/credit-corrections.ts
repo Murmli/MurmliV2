@@ -10,12 +10,12 @@ import {
 	viewChild,
 } from "@angular/core";
 import { FormField, FormRoot, form, validate } from "@angular/forms/signals";
-import { CONFIGURATION } from "../configuration";
-import { Session } from "../session/session";
-import { replaceLostFocus } from "../shared/lost-focus";
-import type { AccountSearchResult } from "./account";
-import { AccountCredits } from "./account-credits";
-import { AccountSummary } from "./account-summary";
+import { CONFIGURATION } from "../../configuration";
+import { Session } from "../../session/session";
+import { replaceLostFocus } from "../../shared/lost-focus";
+import type { AccountSearchResult } from "../account";
+import { AccountCredits } from "../account-credits/account-credits";
+import { AccountSummary } from "../account-summary/account-summary";
 
 // Term and chosen account stay out of the address, the browser would keep them in its history
 @Component({

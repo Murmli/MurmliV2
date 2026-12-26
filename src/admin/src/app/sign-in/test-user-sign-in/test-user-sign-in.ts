@@ -1,6 +1,6 @@
 import { Component, inject, signal } from "@angular/core";
 import { FormField, FormRoot, form } from "@angular/forms/signals";
-import { SignInAttempt } from "./sign-in-attempt";
+import { SignInAttempt } from "../sign-in-attempt";
 
 @Component({
 	imports: [FormField, FormRoot],

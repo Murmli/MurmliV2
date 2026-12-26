@@ -17,10 +17,10 @@ import {
 	type ValidationError,
 	validate,
 } from "@angular/forms/signals";
-import { ConfirmDialog } from "../shared/confirm-dialog";
-import { hasProblemType } from "../shared/problem-type";
-import type { Setting } from "./setting";
-import { SettingStore } from "./setting-store";
+import { ConfirmDialog } from "../../shared/confirm-dialog/confirm-dialog";
+import { hasProblemType } from "../../shared/problem-type";
+import type { Setting } from "../setting";
+import { SettingStore } from "../setting-store";
 import {
 	createDraft,
 	describeRange,
@@ -30,7 +30,7 @@ import {
 	isInRange,
 	parseValue,
 	readDraft,
-} from "./setting-value";
+} from "../setting-value";
 
 type EntryError = ValidationError.WithoutFieldTree;
 
