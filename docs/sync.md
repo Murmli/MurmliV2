@@ -1320,7 +1320,7 @@ Jedes Gerät beginnt mit einer zufälligen Abweichung seiner Uhr von der gemeins
 
 Am Ende gehen alle Geräte online, melden sich bei Bedarf an und gleichen ab. Gehaltene Kommandos geben sie dabei frei wie beim Gang in den Hintergrund, denn nach dem Zurückstellen einer Uhr dauerte ihre Haltezeit noch Stunden. Wie oft jede Aktion, jede Störung, jede Abweichung am Anfang, jede Änderung einer Uhr und jeder Grund einer Ablehnung vorkam und welche nie, steht im Protokoll, ebenso die Abweichungen am Anfang sowie Störung und Änderung der Uhr bei jedem Schritt.
 
-Schlägt ein Startwert fehl, nennt die Ausgabe den Schritt, die Ursache, die letzten 20 Schritte und den Befehl, der den Lauf wiederholt. Alle Schritte stehen im Protokoll. Der volle Umfang mit `--seeds 1-200 --steps 400` dauerte am 2026-12-25 auf einem Mac 14 Minuten und war grün.
+Schlägt ein Startwert fehl, nennt die Ausgabe den Schritt, die Ursache, die letzten 20 Schritte und den Befehl, der den Lauf wiederholt. Alle Schritte stehen im Protokoll. Der volle Umfang mit `--seeds 1-200 --steps 400` dauerte am 2026-12-26 auf einem Mac 14 Minuten und war grün.
 
 #### Prüfungen
 
@@ -1403,18 +1403,19 @@ Eine Simulation, die nie scheitert, beweist nichts. Vor dem ersten Vertrauen in 
 
 1. Geänderte Datensätze fehlen im Abruf: in `SyncDataType<TRecord>.WriteRecordsAsync` (`Murmli.Backend.Sync/DataTypes/SyncDataType.cs`) `record.Version > afterVersion` durch `record.Version > afterVersion + 1` ersetzen.
 2. Eine ältere Änderung überschreibt eine neuere: in `SyncDataType<TRecord>.ApplyChanges` die Bedingung `isNew || commandTime >= change.Group.GetChangedAt(typedRecord)` durch `true` ersetzen.
-3. Ein wiederholt gesendetes Kommando wird ein zweites Mal ausgeführt: in `SyncCommandUnit.RunAttemptAsync` (`Murmli.Backend.Sync/Processing/SyncCommandUnit.cs`) das Ergebnis von `ClaimAsync` übergehen, statt bei einer vorhandenen Kommando-ID mit `ReadAlreadyProcessedAsync` zu antworten. Findbar erst, wenn die Simulation Anfragen wiederholt, also mit den Störungen der Übertragung.
+3. Ein wiederholt gesendetes Kommando wird ein zweites Mal ausgeführt: in `SyncCommandUnit.RunAttemptAsync` (`Murmli.Backend.Sync/Processing/SyncCommandUnit.cs`) das Ergebnis von `ClaimAsync` übergehen, statt bei einer vorhandenen Kommando-ID mit `ReadAlreadyProcessedAsync` zu antworten. Findbar ist das nur, weil die Störungen der Übertragung Anfragen wiederholen lassen.
 4. Wartende Kommandos werden nach einer Runde nicht erneut angewendet: in `SyncResponseApplier.apply` (`src/app/lib/app/core/sync/response/sync_response_applier.dart`) den Aufruf `local.reapplyQueuedCommands()` entfernen.
 5. Nach einer Runde werden alle wartenden Kommandos gelöscht: ebendort vor diesem Aufruf `await _database.delete(_database.syncCommands).go();` einfügen.
 
 Nach einer vollständigen Runde warten nur Kommandos mit Haltezeit. Die Fehler 4 und 5 fallen deshalb seltener auf als die am Server.
 
-| Fehler | Gefunden am 2026-12-25 | Prüfung |
+| Fehler | Gefunden | Prüfung |
 | --- | --- | --- |
-| 1 | Startwerte 1 bis 5, beim ersten Abgleich | unbekannter Bereich in einer Antwort |
-| 2 | Startwert 1 in Schritt 336, dazu 2, 4 und 5 | gezeigter Stand |
-| 4 | Startwert 2 in Schritt 223 | gezeigter Stand |
-| 5 | Startwert 2 in Schritt 42 | Warteschlange |
+| 1 | 2026-12-25: Startwerte 1 bis 5, beim ersten Abgleich | unbekannter Bereich in einer Antwort |
+| 2 | 2026-12-25: Startwert 1 in Schritt 336, dazu 2, 4 und 5 | gezeigter Stand |
+| 3 | 2026-12-26: Startwert 2 in Schritt 22, dazu 1, 3, 4 und 5 | `alreadyProcessed` bei jeder Wiederholung |
+| 4 | 2026-12-25: Startwert 2 in Schritt 223 | gezeigter Stand |
+| 5 | 2026-12-25: Startwert 2 in Schritt 42 | Warteschlange |
 
 ### Lasttests
 
