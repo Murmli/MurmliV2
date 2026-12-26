@@ -1282,6 +1282,8 @@ Entschieden, noch nicht gebaut: Eingriffe am Server und mehrere Nutzer mit getei
 
 Start in `src/app` mit `fvm dart run tool/sync_simulation.dart` (in VS Code die Task `App: sync simulation`). Der Befehl läuft unter Windows, macOS und Linux. Er braucht Docker, startet es aber nie selbst. Ohne Argumente laufen der feste Ablauf und die Startwerte 1 bis 5 mit je 100 Schritten, jeder in allen drei [Modi](#zufällige-läufe). `--seeds 17` oder `--seeds 1-200` wählt andere Startwerte und lässt den festen Ablauf weg, `--steps` die Zahl der Schritte (1 bis 400), `--mode sequential`, `--mode concurrent` oder `--mode overlapping` nur einen Modus.
 
+In der CI läuft die Simulation in zwei Umfängen ([ci.md](ci.md#simulation-des-abgleichs)).
+
 Ein Lauf prüft Docker, beendet Reste früherer Läufe, baut und startet die Umgebung (dafür gilt eine gemeinsame Frist von 5 Minuten), führt `flutter test` mit den Dateien `convergence_simulation.dart` und `random_simulation.dart` aus `test/simulation` aus (nacheinander, weil sie sich Server und Uhr teilen) und beendet die Umgebung wieder. Im Terminal steht je Abschnitt eine Zeile, während der Simulation mit der Zahl der fertigen und der fehlgeschlagenen Läufe, jeder Startwert zählt dabei je Modus einmal. Bestanden ist der Lauf nur, wenn `flutter test` mit 0 endet und jeden gewählten Startwert in jedem gewählten Modus und, wenn gewählt, den festen Ablauf als bestanden meldet. Ein Lauf ohne Test, etwa mit `skip`, schlägt also fehl. Ein Startwert darf je Modus 1 Minute und 0,5 s je Schritt dauern, `flutter test` insgesamt 10 Minuten und diese Zeit je Startwert und Modus; danach bricht der Befehl den Lauf ab. Schlägt der Lauf fehl, nennt der Befehl die Ursache, bei abweichenden Geräten jede abweichende Stelle, und den Pfad der Protokolle. Der Exit-Code ist 0, wenn der Lauf bestanden hat und nichts übrig ist, nach Strg+C 130, sonst 1. Ein unerwarteter Fehler des Befehls, etwa eine geschlossene Ausgabe (`… | head -1`), beendet den Lauf auf demselben Weg wie Strg+C, mit Exit-Code 1. Lässt sich ein Protokoll nicht mehr schreiben, meldet der Befehl das einmal und läuft weiter.
 
 Die Protokolle von Umgebung und Testlauf liegen unter `src/app/build/sync_simulation` und bleiben dort, bis der Ordner `build` geleert wird (etwa mit `fvm flutter clean`). Tokens sind in Terminal und Dateien durch `<token>` ersetzt.
@@ -1436,7 +1438,7 @@ Alles andere ist der Code der App. Ein weiteres Ersatzteil braucht vorher die Zu
 
 #### macOS und Linux
 
-Der Linux-Zweig des Befehls ist gebaut, aber auf keiner Linux-Maschine getestet; der Hinweis entfällt mit dem ersten Lauf dort. Unter macOS liest der Befehl die Prozesse mit `ps`, das die Startzeit nur in ganzen Sekunden nennt.
+Unter Linux läuft der Befehl seit 2026-12-26 in der CI ([ci.md](ci.md#simulation-des-abgleichs)). Strg+C im Terminal und das Aufräumen von Resten eines früheren Laufs sind dort noch nicht getestet. Unter macOS liest der Befehl die Prozesse mit `ps`, das die Startzeit nur in ganzen Sekunden nennt.
 
 Die Kinder eines beendeten Prozesses bekommen auf beiden Systemen einen anderen Elternprozess. Damit der Befehl sie trotzdem findet, startet er alles mit der Umgebungsvariable `SYNC_SIMULATION_RUN`, die ID, Startzeit und Systemstart des Befehls enthält und sich auf jeden weiteren Prozess vererbt. Beim Aufräumen beendet er nach den gemerkten Prozessen und der Umgebung jeden, der noch genau diese Kennung trägt, etwa ein `flutter_tester`, dessen `flutter test` schon beendet ist.
 
