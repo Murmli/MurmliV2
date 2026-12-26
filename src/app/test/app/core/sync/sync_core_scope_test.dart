@@ -124,15 +124,21 @@ void main() {
       await harness.create(testNote, 'note-a', 'a');
     });
 
-    void answerRemovedBoard({required bool removedByOwnAccount}) =>
-        harness.server.answer(
-          (_) => harness.response(
-            token: 'second-token',
-            removedScopes: [
-              {'scopeId': _boardId, 'removedByOwnAccount': removedByOwnAccount},
-            ],
-          ),
-        );
+    void answerRemovedBoard({
+      required bool removedByOwnAccount,
+      bool coversAllScopes = false,
+    }) => harness.server.answer(
+      (_) => harness.response(
+        token: 'second-token',
+        coversAllScopes: coversAllScopes,
+        scopes: [
+          if (coversAllScopes) scopeBlock(personalScopeId, fullState: true),
+        ],
+        removedScopes: [
+          {'scopeId': _boardId, 'removedByOwnAccount': removedByOwnAccount},
+        ],
+      ),
+    );
 
     test('removes it with its queued commands and leaves a notice with its '
         'label', () async {
@@ -148,6 +154,19 @@ void main() {
         [for (final command in await harness.readCommands()) command.recordId],
         ['note-a'],
       );
+      final [notice] = await harness.core.watchNotices().first;
+      expect(
+        (notice.kind, notice.scopeId, notice.label),
+        (SyncNoticeKind.removedScope, _boardId, 'Groceries'),
+      );
+    });
+
+    test('leaves a notice with its label when the response covers all '
+        'scopes', () async {
+      answerRemovedBoard(removedByOwnAccount: false, coversAllScopes: true);
+
+      await harness.core.runRound();
+
       final [notice] = await harness.core.watchNotices().first;
       expect(
         (notice.kind, notice.scopeId, notice.label),

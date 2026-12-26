@@ -361,8 +361,8 @@ Status 200 mit `Content-Type: application/json; charset=utf-8`, auch wenn einzel
 Das Gerät prüft zuerst den Rahmen: Ergebnisse, Token, Kennzeichen und Aufbau. Passt er nicht, ist die Antwort unlesbar und das Gerät wendet nichts an; einen einzelnen Datensatz, den es nicht lesen kann, überspringt es und meldet ihn. Dann arbeitet es die Antwort in einer einzigen lokalen Transaktion ein ([Abgleichsrunde der App](#abgleichsrunde-der-app)):
 
 1. Prüfen, dass Token und Stand-Zähler (`localStateGeneration`, steigt mit jedem Löschen der lokalen Daten und jedem Verwerfen des Tokens) noch die der Anfrage sind, sonst die Antwort verwerfen.
-2. Bei `coversAllScopes: true` jeden lokalen Bereich entfernen, den die Antwort nicht enthält.
-3. Die Bereiche aus `removedScopes` mit ihren Datensätzen, Mitgliedern und wartenden Kommandos löschen.
+2. Die Bereiche aus `removedScopes` mit ihren Datensätzen, Mitgliedern und wartenden Kommandos löschen. Das kommt vor dem nächsten Schritt, weil der Hinweis den Namen der Liste aus den lokalen Zeilen nimmt.
+3. Bei `coversAllScopes: true` jeden lokalen Bereich entfernen, den die Antwort nicht enthält.
 4. Bei `fullState: true` den lokalen Stand des Bereichs durch `records` ersetzen, sonst `records` übernehmen und `deletedRecords` entfernen; `members` ersetzt die Mitgliedseinträge des Bereichs.
 5. Kommandos mit Ergebnis aus der Warteschlange entfernen, außer bei `failed` und `accepted`; Kommandos ohne Ergebnis bleiben.
 6. Alle noch wartenden Kommandos in ihrer Reihenfolge erneut auf die lokalen Daten anwenden, auch solche, die während der Runde entstanden sind. So überschreibt der Stand des Servers nie eine eigene Änderung, die er noch nicht kennt.
