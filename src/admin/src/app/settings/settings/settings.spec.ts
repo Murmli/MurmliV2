@@ -9,7 +9,7 @@ import {
 	provideBackend,
 	tokenUrl,
 } from "../../../testing/backend";
-import { provideDialogMethods } from "../../../testing/dialog";
+import { findDialog } from "../../../testing/dialog";
 import type { Setting } from "../setting";
 import { Settings } from "./settings";
 
@@ -47,7 +47,6 @@ describe("Settings", () => {
 
 	beforeEach(async () => {
 		vi.useFakeTimers();
-		provideDialogMethods();
 		TestBed.configureTestingModule({ providers: provideBackend() });
 		backend = TestBed.inject(HttpTestingController);
 		page = TestBed.createComponent(Settings).nativeElement;
@@ -101,7 +100,8 @@ describe("Settings", () => {
 		backend.expectOne(`${settingsUrl}/${name}/changes`);
 
 	function findButton(label: string): HTMLButtonElement {
-		const button = Array.from(page.querySelectorAll("button")).find(
+		const container = findDialog() ?? page;
+		const button = Array.from(container.querySelectorAll("button")).find(
 			(candidate) =>
 				(candidate.getAttribute("aria-label") ?? candidate.textContent) ===
 				label,
@@ -148,8 +148,8 @@ describe("Settings", () => {
 		Array.from(container.querySelectorAll("p, dd"), readText);
 
 	function readDialog() {
-		const dialog = page.querySelector("dialog");
-		return dialog?.open ? readParagraphsAndValues(dialog) : null;
+		const dialog = findDialog();
+		return dialog && readParagraphsAndValues(dialog);
 	}
 
 	it("lists each setting with its explanation, readable value and range and says when a change applies", async () => {
@@ -247,7 +247,7 @@ describe("Settings", () => {
 		},
 	);
 
-	it("sends nothing before the confirmation and nothing after a cancellation", async () => {
+	it("sends nothing before the confirmation and nothing after a cancellation with Escape", async () => {
 		await show(credits);
 		await click("Ändern: Startguthaben");
 		await enter("2000");
@@ -255,11 +255,58 @@ describe("Settings", () => {
 
 		expect(readDialog()).toEqual(["Startguthaben", "1.234", "2.000"]);
 
-		page.querySelector("dialog")?.close();
+		findDialog()?.dispatchEvent(
+			new KeyboardEvent("keydown", { bubbles: true, key: "Escape" }),
+		);
 		await settle();
 
+		expect(readDialog()).toBeNull();
 		expect(readEntry()).toEqual(["2000"]);
 		expect(readValues()).toEqual(["1.234"]);
+	});
+
+	it("keeps the confirmation open after a click beside it", async () => {
+		await show(credits);
+		await click("Ändern: Startguthaben");
+		await enter("2000");
+		await click("Speichern");
+		const backdrop = document.querySelector<HTMLElement>(
+			".cdk-overlay-backdrop",
+		);
+		backdrop?.click();
+		await settle();
+
+		expect(backdrop).not.toBeNull();
+		expect(readDialog()).toEqual(["Startguthaben", "1.234", "2.000"]);
+	});
+
+	it("keeps the confirmation open when the second click of a double click lands on its button", async () => {
+		await show(credits);
+		await click("Ändern: Startguthaben");
+		await enter("2000");
+		await click("Speichern");
+		findButton("Ändern").dispatchEvent(
+			new MouseEvent("click", { bubbles: true, detail: 2 }),
+		);
+		await settle();
+
+		expect(readDialog()).toEqual(["Startguthaben", "1.234", "2.000"]);
+	});
+
+	it("blocks the page behind only while the confirmation is open", async () => {
+		const root = document.createElement("app-root");
+		document.body.append(root);
+		onTestFinished(() => root.remove());
+		await show(credits);
+		await click("Ändern: Startguthaben");
+		await enter("2000");
+		await click("Speichern");
+
+		expect(root.hasAttribute("inert")).toBe(true);
+
+		await click("Abbrechen");
+
+		expect(root.hasAttribute("inert")).toBe(false);
 	});
 
 	it("sends the new value once with the stored text the person saw and shows the answer", async () => {

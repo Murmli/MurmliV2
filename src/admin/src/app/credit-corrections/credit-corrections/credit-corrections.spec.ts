@@ -4,6 +4,7 @@ import {
 	type TestRequest,
 } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
+import { Router } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
 import {
 	accessUrl,
@@ -13,7 +14,7 @@ import {
 	provideBackend,
 	tokenUrl,
 } from "../../../testing/backend";
-import { provideDialogMethods } from "../../../testing/dialog";
+import { findDialog } from "../../../testing/dialog";
 import { AdminAccess } from "../../session/admin-access";
 import { Session } from "../../session/session";
 import type {
@@ -46,7 +47,6 @@ describe("CreditCorrections", () => {
 
 	beforeEach(async () => {
 		vi.useFakeTimers();
-		provideDialogMethods();
 		TestBed.configureTestingModule({ providers: provideBackend() });
 		backend = TestBed.inject(HttpTestingController);
 		TestBed.inject(AdminAccess);
@@ -113,12 +113,11 @@ describe("CreditCorrections", () => {
 		answer(expectLoad(), { account: { ...account, ...changes }, corrections });
 
 	function findButton(label: string): HTMLButtonElement {
-		const container = page.querySelector("dialog[open]") ?? page;
+		const container = findDialog() ?? page;
 		const button = Array.from(container.querySelectorAll("button")).find(
 			(candidate) =>
-				!(container === page && candidate.closest("dialog")) &&
 				(candidate.getAttribute("aria-label") ?? candidate.textContent) ===
-					label,
+				label,
 		);
 		if (!button) {
 			throw new Error(`There is no button ${label}`);
@@ -209,7 +208,7 @@ describe("CreditCorrections", () => {
 		);
 
 	function readDialog() {
-		const dialog = page.querySelector("dialog[open]");
+		const dialog = findDialog();
 		return dialog && readTexts("h2, p, dd", dialog);
 	}
 
@@ -558,6 +557,15 @@ describe("CreditCorrections", () => {
 				expect(page.textContent).toContain(message);
 			},
 		);
+
+		it("asks nothing when the person has left the page before the check of the balance ends", async () => {
+			await openOwnAccount();
+			await submit("Abzug", "10", "Kulanz");
+			await TestBed.inject(Router).navigateByUrl("/");
+			await showAccount();
+
+			expect(document.querySelector(".cdk-overlay-backdrop")).toBeNull();
+		});
 
 		it("takes the current balance from the refusal and keeps the entry", async () => {
 			await openOwnAccount();
