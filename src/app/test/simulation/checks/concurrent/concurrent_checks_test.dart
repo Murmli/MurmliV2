@@ -22,6 +22,17 @@ final _rename = listCommand(
   fields: {'name': 'Markt'},
 );
 final _renameAhead = {..._rename, 'time': 400000};
+final _createNote = noteCommand(
+  'create note',
+  kind: 'create',
+  fields: {'title': 'Note'},
+);
+final _renameNote = noteCommand(
+  'rename note',
+  kind: 'setFields',
+  time: 3000,
+  fields: {'title': 'Other'},
+);
 const _removedList = {'scopeId': 'list', 'removedByOwnAccount': true};
 
 void main() {
@@ -426,6 +437,86 @@ void main() {
         returnsNormally,
       );
     });
+
+    final ignoringSources = <String, void Function()>{
+      'server': () =>
+          checks.noteServerWrite(serverWriteOf(_renameNote, 'ignored')),
+      'device': () => recorder.record(
+        deviceName: 'device b',
+        commands: [_renameNote],
+        results: [resultOf(_renameNote, 'ignored')],
+        token: newToken,
+      ),
+    };
+
+    void recreateNote() =>
+        recorder.record(commands: [_createNote], token: newToken);
+
+    for (final MapEntry(key: source, value: ignoreRename)
+        in ignoringSources.entries) {
+      test('checkAccountEnd_IgnoredOnALostNoteRecreatedInTheSameBatch_Passes, '
+          'from: $source', () {
+        takeSnapshot();
+        recorder.record(commands: [_createNote], isReceived: false);
+        restore();
+        recreateNote();
+        ignoreRename();
+
+        expect(checks.checkAccountEnd, returnsNormally);
+      });
+
+      test('checkAccountEnd_IgnoredOnALostNoteRecreatedInALaterBatch_Passes, '
+          'from: $source', () {
+        takeSnapshot();
+        recorder.record(commands: [_createNote], isReceived: false);
+        restore();
+        ignoreRename();
+        checks.checkBatch([]);
+        recreateNote();
+
+        expect(checks.checkAccountEnd, returnsNormally);
+      });
+
+      test('checkAccountEnd_IgnoredOnALostNoteRecreatedInAnEarlierBatch_'
+          'IsReported, from: $source', () {
+        takeSnapshot();
+        recorder.record(commands: [_createNote], isReceived: false);
+        restore();
+        recreateNote();
+        checks.checkBatch([]);
+        ignoreRename();
+
+        expect(
+          checks.checkAccountEnd,
+          reports(['ignored', 'rename note', 'should have won']),
+        );
+      });
+
+      test('checkAccountEnd_IgnoredOnANoteOfTheSnapshot_IsReported, '
+          'from: $source', () {
+        recorder.record(commands: [_createNote]);
+        takeSnapshot();
+        restore();
+        ignoreRename();
+
+        expect(
+          checks.checkAccountEnd,
+          reports(['ignored', 'rename note', 'should have won']),
+        );
+      });
+
+      test('checkAccountEnd_IgnoredOnANoteWithoutRestore_IsReported, '
+          'from: $source', () {
+        takeSnapshot();
+        recorder.record(commands: [_createNote], token: newToken);
+        ignoreRename();
+
+        expect(
+          checks.checkAccountEnd,
+          reports(['ignored', 'rename note', 'should have won']),
+        );
+      });
+    }
 
     test('checkBatch_CommandRejectedSinceTheSnapshot_MayBeApplied', () {
       recorder.record(commands: [_createList]);

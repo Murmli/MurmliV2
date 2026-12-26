@@ -75,7 +75,7 @@ class ConcurrentChecks {
       // The changes that justify these commands are lost afterwards.
       ..._appliedChanges.checkIgnored(),
     ];
-    _appliedChanges = AppliedChanges.copyOf(_changesInSnapshot);
+    _appliedChanges = _appliedChanges.restoredTo(_changesInSnapshot);
     _resultRule.noteServerRestore();
     _decisionRules.noteServerRestore();
     _identityRule.noteServerRestore();
@@ -142,6 +142,7 @@ class ConcurrentChecks {
       ],
     ];
     _decisionRules.forgetRecreatedLists();
+    _appliedChanges.forgetRecreatedRecords();
     return failures;
   }
 

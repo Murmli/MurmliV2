@@ -615,6 +615,93 @@ void main() {
     });
   });
 
+  group('restoredTo', () {
+    final rename = _change('rename', time: 3000, fields: {'name': 'Sojamilch'});
+
+    void addExchange(AppliedChanges changes) {
+      final exchange = recorder.book.exchanges.last;
+      changes.add(exchange, exchange.response!);
+    }
+
+    /// The server went back to before it knew the item.
+    AppliedChanges restoredWithoutItem() {
+      final formerChanges = recorded();
+      recorder = ExchangeRecorder()
+        ..record(scopes: [personalBlock(), listBlock('list')])
+        ..record(commands: [_createList]);
+      return formerChanges.restoredTo(recorded());
+    }
+
+    void recreateItem(AppliedChanges changes) {
+      recorder.record(commands: [_createItem]);
+      addExchange(changes);
+    }
+
+    for (final command in [rename, _deleteItem]) {
+      test('checkIgnored_${command['kind']}OnALostRecord_IsJustifiedUntil'
+          'ItsRecreationIsForgotten', () {
+        final changes = restoredWithoutItem();
+        ignore(command);
+        addExchange(changes);
+        recreateItem(changes);
+        changes
+          ..addServerWrite(serverWriteOf(command, 'ignored'))
+          ..forgetRecreatedRecords();
+
+        expect(changes.checkIgnored(), isEmpty);
+
+        changes.addServerWrite(serverWriteOf(command, 'ignored'));
+
+        expect(changes.checkIgnored(), [contains('${command['id']}')]);
+      });
+    }
+
+    test('checkIgnored_RecordDeletedBeforeTheRestore_IsLostToo', () {
+      recorder.record(commands: [_deleteItem]);
+      final changes = restoredWithoutItem();
+      ignore(rename);
+      addExchange(changes);
+      recreateItem(changes);
+
+      expect(changes.checkIgnored(), isEmpty);
+    });
+
+    test('checkIgnored_CreateOfALostRecord_IsReported', () {
+      final changes = restoredWithoutItem();
+      ignore(_createItem);
+      addExchange(changes);
+
+      expect(changes.checkIgnored(), [contains('create item')]);
+    });
+
+    test('checkIgnored_RecordOfTheSnapshot_IsReported', () {
+      final changes = recorded().restoredTo(recorded());
+      ignore(rename);
+      addExchange(changes);
+      changes.addServerWrite(serverWriteOf(rename, 'ignored'));
+
+      expect(changes.checkIgnored(), hasLength(2));
+    });
+
+    test('checkIgnored_FirstListOfTheSnapshot_IsReported', () {
+      recorder = ExchangeRecorder()..record(scopes: [listBlock('first')]);
+      final snapshot = recorded();
+      final formerChanges = recorded()..checkIgnored();
+      final changes = formerChanges.restoredTo(snapshot);
+      ignore(
+        listCommand(
+          'rename',
+          kind: 'setFields',
+          listId: 'first',
+          fields: {'name': 'Markt'},
+        ),
+      );
+      addExchange(changes);
+
+      expect(changes.checkIgnored(), [contains('command rename')]);
+    });
+  });
+
   group('copyOf', () {
     test('checkState_LaterChanges_LeaveTheOtherAsItIs', () {
       final changes = recorded();
