@@ -38,6 +38,13 @@
       "problemMatcher": []
     },
     {
+      "label": "App: sync simulation",
+      "type": "shell",
+      "command": "fvm dart run tool/sync_simulation.dart",
+      "options": { "cwd": "${workspaceFolder}/src/app" },
+      "problemMatcher": []
+    },
+    {
       "label": "Widgetbook: build_runner",
       "type": "shell",
       "command": "fvm dart run build_runner build",
