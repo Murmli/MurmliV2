@@ -1,3 +1,4 @@
+import { readWholeNumber } from "../shared/whole-number";
 import type { Setting } from "./setting";
 
 export type SettingKind = "integer" | "duration" | "boolean";
@@ -199,14 +200,6 @@ function readDurationDraft(draft: SettingDraft): bigint | null {
 function readAmount(text: string, unit: bigint): bigint | null {
 	const amount = text.trim() === "" ? 0n : readWholeNumber(text);
 	return amount === null ? null : amount * unit;
-}
-
-// Also as the page shows it, 1.000 must never become 1
-function readWholeNumber(text: string): bigint | null {
-	const digits = text.trim();
-	return /^(?:\d+|[1-9]\d{0,2}(?:\.\d{3})+)$/.test(digits)
-		? BigInt(digits.replaceAll(".", ""))
-		: null;
 }
 
 function splitDuration(ticks: bigint) {
