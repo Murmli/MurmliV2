@@ -13,7 +13,7 @@ public class AiUsageEndpointsTests(PostgresFixture postgres) : IClassFixture<Pos
 
     private const string RefineShoppingListItem = "refineShoppingListItem";
 
-    private static readonly AiUsageSumResponse NoUsage = new(0, 0, 0);
+    private static readonly AiUsageSumResponse NoUsage = new(0, 0, 0, Cost: 0, IsCostComplete: true);
 
     // The finest step of timestamp with time zone
     private static readonly TimeSpan Microsecond = TimeSpan.FromMicroseconds(1);
@@ -40,19 +40,19 @@ public class AiUsageEndpointsTests(PostgresFixture postgres) : IClassFixture<Pos
         var usageOfDay = await ReadUsageAsync(admin, GetPeriod(day, day));
         var usageAroundDay = await ReadUsageAsync(admin, GetPeriod(day.AddDays(-1), day.AddDays(1)));
 
-        var sumOfDay = new AiUsageSumResponse(2, 110, 220);
+        var sumOfDay = CreateUnpricedSum(2, 110, 220);
         Assert.Equal(sumOfDay, usageOfDay.Total);
         Assert.Equal(sumOfDay, Assert.Single(usageOfDay.Groups).Sum);
         Assert.Equal((day, sumOfDay), GetSums(Assert.Single(usageOfDay.Days)));
         Assert.Equal(
             [
-                (day.AddDays(-1), new AiUsageSumResponse(1, 1, 2)),
+                (day.AddDays(-1), CreateUnpricedSum(1, 1, 2)),
                 (day, sumOfDay),
-                (day.AddDays(1), new AiUsageSumResponse(1, 1000, 2000)),
+                (day.AddDays(1), CreateUnpricedSum(1, 1000, 2000)),
             ],
             usageAroundDay.Days.Select(GetSums)
         );
-        Assert.Equal(new AiUsageSumResponse(4, 1111, 2222), usageAroundDay.Total);
+        Assert.Equal(CreateUnpricedSum(4, 1111, 2222), usageAroundDay.Total);
     }
 
     [Fact]
@@ -77,30 +77,30 @@ public class AiUsageEndpointsTests(PostgresFixture postgres) : IClassFixture<Pos
                     {
                       "from": "2026-02-10",
                       "to": "2026-02-12",
-                      "total": { "answers": 5, "inputTokens": 13300, "outputTokens": 310 },
+                      "total": { "answers": 5, "inputTokens": 13300, "outputTokens": 310, "cost": null, "isCostComplete": false },
                       "days": [
                         {
                           "day": "2026-02-10",
-                          "sum": { "answers": 3, "inputTokens": 1300, "outputTokens": 70 },
+                          "sum": { "answers": 3, "inputTokens": 1300, "outputTokens": 70, "cost": null, "isCostComplete": false },
                           "groups": [
-                            { "model": "model-a", "actionKind": "{{RefineShoppingListItem}}", "sum": { "answers": 1, "inputTokens": 1000, "outputTokens": 40 } },
-                            { "model": "model-b", "actionKind": "{{RefineShoppingListItem}}", "sum": { "answers": 2, "inputTokens": 300, "outputTokens": 30 } }
+                            { "model": "model-a", "actionKind": "{{RefineShoppingListItem}}", "sum": { "answers": 1, "inputTokens": 1000, "outputTokens": 40, "cost": null, "isCostComplete": false } },
+                            { "model": "model-b", "actionKind": "{{RefineShoppingListItem}}", "sum": { "answers": 2, "inputTokens": 300, "outputTokens": 30, "cost": null, "isCostComplete": false } }
                           ]
                         },
-                        { "day": "2026-02-11", "sum": { "answers": 0, "inputTokens": 0, "outputTokens": 0 }, "groups": [] },
+                        { "day": "2026-02-11", "sum": { "answers": 0, "inputTokens": 0, "outputTokens": 0, "cost": 0, "isCostComplete": true }, "groups": [] },
                         {
                           "day": "2026-02-12",
-                          "sum": { "answers": 2, "inputTokens": 12000, "outputTokens": 240 },
+                          "sum": { "answers": 2, "inputTokens": 12000, "outputTokens": 240, "cost": null, "isCostComplete": false },
                           "groups": [
-                            { "model": "model-b", "actionKind": "{{unknownActionKind}}", "sum": { "answers": 1, "inputTokens": 4000, "outputTokens": 80 } },
-                            { "model": "model-b", "actionKind": "{{RefineShoppingListItem}}", "sum": { "answers": 1, "inputTokens": 8000, "outputTokens": 160 } }
+                            { "model": "model-b", "actionKind": "{{unknownActionKind}}", "sum": { "answers": 1, "inputTokens": 4000, "outputTokens": 80, "cost": null, "isCostComplete": false } },
+                            { "model": "model-b", "actionKind": "{{RefineShoppingListItem}}", "sum": { "answers": 1, "inputTokens": 8000, "outputTokens": 160, "cost": null, "isCostComplete": false } }
                           ]
                         }
                       ],
                       "groups": [
-                        { "model": "model-a", "actionKind": "{{RefineShoppingListItem}}", "sum": { "answers": 1, "inputTokens": 1000, "outputTokens": 40 } },
-                        { "model": "model-b", "actionKind": "{{unknownActionKind}}", "sum": { "answers": 1, "inputTokens": 4000, "outputTokens": 80 } },
-                        { "model": "model-b", "actionKind": "{{RefineShoppingListItem}}", "sum": { "answers": 3, "inputTokens": 8300, "outputTokens": 190 } }
+                        { "model": "model-a", "actionKind": "{{RefineShoppingListItem}}", "sum": { "answers": 1, "inputTokens": 1000, "outputTokens": 40, "cost": null, "isCostComplete": false } },
+                        { "model": "model-b", "actionKind": "{{unknownActionKind}}", "sum": { "answers": 1, "inputTokens": 4000, "outputTokens": 80, "cost": null, "isCostComplete": false } },
+                        { "model": "model-b", "actionKind": "{{RefineShoppingListItem}}", "sum": { "answers": 3, "inputTokens": 8300, "outputTokens": 190, "cost": null, "isCostComplete": false } }
                       ]
                     }
                     """
@@ -126,6 +126,118 @@ public class AiUsageEndpointsTests(PostgresFixture postgres) : IClassFixture<Pos
         Assert.All(usage.Days, day => Assert.Empty(day.Groups));
     }
 
+    [Fact]
+    public async Task GetUsage_PriceChanges_CountsEachAnswerWithThePriceOfItsGermanDay()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString);
+        var admin = await SignInAdminAsync(api);
+        var dayOfChange = new DateOnly(2026, 2, 11);
+        await AddPriceAsync(new DateOnly(2026, 2, 9), 1000, 2000);
+        await AddPriceAsync(dayOfChange, 4000, 5000);
+        await AddPriceAsync(new DateOnly(2026, 2, 13), 7000, 8000);
+        var startOfChange = ParseInstant("2026-02-10T23:00:00Z");
+        await AddUsageAsync(startOfChange - Microsecond, inputTokens: 100, outputTokens: 10);
+        await AddUsageAsync(startOfChange, inputTokens: 100, outputTokens: 10);
+        await AddUsageAsync(startOfChange.AddDays(1), inputTokens: 100, outputTokens: 10);
+
+        var usage = await ReadUsageAsync(admin, "?from=2026-02-10&to=2026-02-12");
+        var usageOfDayOfChange = await ReadUsageAsync(admin, GetPeriod(dayOfChange, dayOfChange));
+
+        Assert.Equal([0.12m, 0.45m, 0.45m], usage.Days.Select(day => day.Sum.Cost));
+        var total = new AiUsageSumResponse(3, 300, 30, 1.02m, IsCostComplete: true);
+        Assert.Equal(total, usage.Total);
+        Assert.Equal(total, Assert.Single(usage.Groups).Sum);
+        Assert.Equal(new AiUsageSumResponse(1, 100, 10, 0.45m, IsCostComplete: true), usageOfDayOfChange.Total);
+    }
+
+    [Fact]
+    public async Task GetUsage_PriceMissingOrOnlyFromALaterDay_MarksCostsAsIncompleteOnEveryLevel()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString);
+        var admin = await SignInAdminAsync(api);
+        await AddPriceAsync(new DateOnly(2026, 2, 1), 1000, 2000, model: "model-a");
+        await AddPriceAsync(new DateOnly(2026, 2, 11), 4000, 5000, model: "model-b");
+        await AddUsageAsync(ParseInstant("2026-02-10T12:00:00Z"), 100, 10, model: "model-a");
+        await AddUsageAsync(ParseInstant("2026-02-10T12:00:00Z"), 100, 10, model: "model-b");
+        await AddUsageAsync(ParseInstant("2026-02-11T12:00:00Z"), 100, 10, model: "model-a");
+        await AddUsageAsync(ParseInstant("2026-02-11T12:00:00Z"), 100, 10, model: "model-b");
+        await AddUsageAsync(ParseInstant("2026-02-12T12:00:00Z"), 100, 10, model: "model-c");
+
+        var usage = await ReadUsageAsync(admin, "?from=2026-02-10&to=2026-02-13");
+
+        Assert.Equal((0.69m, false), GetCost(usage.Total));
+        Assert.Equal([(0.12m, false), (0.57m, true), (null, false), (0, true)], usage.Days.Select(day => GetCost(day.Sum)));
+        Assert.Equal([(0.12m, true), (null, false)], usage.Days[0].Groups.Select(group => GetCost(group.Sum)));
+        Assert.Equal([(0.24m, true), (0.45m, false), (null, false)], usage.Groups.Select(group => GetCost(group.Sum)));
+    }
+
+    [Fact]
+    public async Task GetUsage_PriceOfZero_CountsAsPrice()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString);
+        var admin = await SignInAdminAsync(api);
+        await AddPriceAsync(new DateOnly(2026, 2, 1), 0, 0, model: "model-a");
+        await AddUsageAsync(ParseInstant("2026-02-10T12:00:00Z"), 100, 10, model: "model-a");
+        await AddUsageAsync(ParseInstant("2026-02-11T12:00:00Z"), 100, 10, model: "model-a");
+        await AddUsageAsync(ParseInstant("2026-02-11T12:00:00Z"), 100, 10, model: "model-b");
+
+        var usage = await ReadUsageAsync(admin, "?from=2026-02-10&to=2026-02-11");
+
+        Assert.Equal([(0, true), (0, false)], usage.Days.Select(day => GetCost(day.Sum)));
+    }
+
+    [Theory]
+    [InlineData("model")]
+    [InlineData("Model-a")]
+    [InlineData("model-a-20260101")]
+    public async Task GetUsage_PriceOfSimilarModel_DoesNotApply(string model)
+    {
+        await using var api = await ApiHost.StartAsync(connectionString);
+        var admin = await SignInAdminAsync(api);
+        await AddPriceAsync(new DateOnly(2026, 2, 1), 1000, 2000, model);
+        await AddUsageAsync(ParseInstant("2026-02-10T12:00:00Z"), 100, 10, model: "model-a");
+
+        Assert.Equal(CreateUnpricedSum(1, 100, 10), (await ReadUsageAsync(admin, "?from=2026-02-10&to=2026-02-10")).Total);
+    }
+
+    [Fact]
+    public async Task GetUsage_SmallAndLargeCosts_ReturnsThemUnrounded()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString);
+        var admin = await SignInAdminAsync(api);
+        await AddPriceAsync(new DateOnly(2026, 2, 1), 0.000001m, 999_999.999999m);
+        await AddUsageAsync(ParseInstant("2026-02-10T12:00:00Z"), inputTokens: 1, outputTokens: 0);
+        await AddUsageAsync(ParseInstant("2026-02-11T12:00:00Z"), inputTokens: 1, outputTokens: 7_000_001);
+
+        var usage = await ReadUsageAsync(admin, "?from=2026-02-10&to=2026-02-11");
+
+        Assert.Equal([0.000000000001m, 7_000_000.999993m], usage.Days.Select(day => day.Sum.Cost));
+        Assert.Equal(7_000_000.999993_000001m, usage.Total.Cost);
+    }
+
+    [Fact]
+    public async Task GetUsage_PriceCorrectedAndDeleted_ChangesCostsOfEarlierAnswers()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString);
+        var admin = await SignInAdminAsync(api);
+        await AddUsageAsync(ParseInstant("2026-02-10T12:00:00Z"), 100, 10, model: "model-a");
+        var wrongState = new AiModelPriceState(new DateOnly(2026, 2, 10), 1000, 2000);
+        var correctedState = wrongState with { InputPerMillionTokens = 4000 };
+        var price = await admin.AddPriceAsync("model-a", wrongState);
+        Assert.Equal((0.12m, true), await ReadCostAsync());
+
+        using var correction = await admin.PutPriceAsync(price.Id, correctedState, wrongState);
+        Assert.Equal(HttpStatusCode.OK, correction.StatusCode);
+        Assert.Equal((0.42m, true), await ReadCostAsync());
+
+        using var deletion = await admin.DeletePriceAsync(price.Id, correctedState);
+        Assert.Equal(HttpStatusCode.NoContent, deletion.StatusCode);
+        Assert.Equal((null, false), await ReadCostAsync());
+
+        async Task<(decimal? Cost, bool IsComplete)> ReadCostAsync() =>
+            GetCost((await ReadUsageAsync(admin, "?from=2026-02-10&to=2026-02-10")).Total);
+    }
+
     [Theory]
     [InlineData("2026-01-31T22:59:59Z", "2026-01-02", "2026-01-31")]
     [InlineData("2026-01-31T23:00:00Z", "2026-01-03", "2026-02-01")]
@@ -142,7 +254,7 @@ public class AiUsageEndpointsTests(PostgresFixture postgres) : IClassFixture<Pos
 
         Assert.Equal((expectedFrom, expectedTo), (usage.From.ToString("O"), usage.To.ToString("O")));
         Assert.Equal(30, usage.Days.Count);
-        Assert.Equal((usage.To, new AiUsageSumResponse(1, 100, 10)), GetSums(usage.Days[^1]));
+        Assert.Equal((usage.To, CreateUnpricedSum(1, 100, 10)), GetSums(usage.Days[^1]));
     }
 
     [Theory]
@@ -181,6 +293,11 @@ public class AiUsageEndpointsTests(PostgresFixture postgres) : IClassFixture<Pos
 
     private static string GetPeriod(DateOnly from, DateOnly to) => $"?from={from:O}&to={to:O}";
 
+    private static AiUsageSumResponse CreateUnpricedSum(long answers, long inputTokens, long outputTokens) =>
+        new(answers, inputTokens, outputTokens, Cost: null, IsCostComplete: false);
+
+    private static (decimal? Cost, bool IsComplete) GetCost(AiUsageSumResponse sum) => (sum.Cost, sum.IsCostComplete);
+
     private static (DateOnly Day, AiUsageSumResponse Sum) GetSums(AiUsageDayResponse day) => (day.Day, day.Sum);
 
     private static async Task<AiUsageReportResponse> ReadUsageAsync(SyncTestDevice admin, string period)
@@ -190,6 +307,9 @@ public class AiUsageEndpointsTests(PostgresFixture postgres) : IClassFixture<Pos
     }
 
     private Task<SyncTestDevice> SignInAdminAsync(ApiHost api) => AdminSettingSteps.SignInAdminAsync(api, connectionString);
+
+    private Task AddPriceAsync(DateOnly validFrom, decimal inputPerMillionTokens, decimal outputPerMillionTokens, string model = "model-a") =>
+        new DatabaseAdministration(connectionString).AddAiModelPriceAsync(model, validFrom, inputPerMillionTokens, outputPerMillionTokens);
 
     private Task AddUsageAsync(
         DateTimeOffset answeredAt,

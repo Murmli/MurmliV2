@@ -1,4 +1,4 @@
-import { DatePipe, DecimalPipe } from "@angular/common";
+import { DatePipe } from "@angular/common";
 import { HttpErrorResponse, httpResource } from "@angular/common/http";
 import {
 	Component,
@@ -9,23 +9,28 @@ import {
 } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
 import { FormField, FormRoot, form, validate } from "@angular/forms/signals";
-import { ActivatedRoute, Router } from "@angular/router";
+import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { CONFIGURATION } from "../configuration";
+import { DateField } from "../shared/date-field";
 import { DayChart } from "../shared/day-chart";
 import { ScrollRegion } from "../shared/scroll-region";
 import { describeAction } from "./ai-action-text";
+import { describeCost } from "./ai-cost";
 import type { AiUsageReport, AiUsageSum } from "./ai-usage-report";
-import { DateField } from "./date-field";
 import { createPeriod, isPeriodAllowed, type Period } from "./period";
+
+type Measure = "answers" | "inputTokens" | "outputTokens" | "cost";
+
+const countFormat = new Intl.NumberFormat("de-DE");
 
 @Component({
 	imports: [
 		DateField,
 		DatePipe,
 		DayChart,
-		DecimalPipe,
 		FormField,
 		FormRoot,
+		RouterLink,
 		ScrollRegion,
 	],
 	selector: "app-ai-usage",
@@ -34,11 +39,12 @@ import { createPeriod, isPeriodAllowed, type Period } from "./period";
 export class AiUsage {
 	protected readonly describeAction = describeAction;
 	protected readonly dayCounts = [7, 30, 90];
-	protected readonly measures = [
+	protected readonly measures: readonly Measure[] = [
 		"answers",
 		"inputTokens",
 		"outputTokens",
-	] as const;
+		"cost",
+	];
 	private readonly router = inject(Router);
 	private readonly route = inject(ActivatedRoute);
 	private readonly address = toSignal(this.route.queryParamMap, {
@@ -115,14 +121,37 @@ export class AiUsage {
 	protected readonly hasFailed = computed(
 		() => this.report().error() !== undefined && !this.isAddressRefused(),
 	);
-	protected readonly measureForm = form(signal<keyof AiUsageSum>("answers"));
-	protected readonly chartValues = computed(
-		() =>
+	/** The number of days on which each model had answers but no price. */
+	protected readonly missingPrices = computed(() => {
+		const dayCounts = new Map<string, number>();
+		for (const { groups } of this.usage()?.days ?? []) {
+			const unpriced = groups.filter(({ sum }) => !sum.isCostComplete);
+			for (const model of new Set(unpriced.map(({ model }) => model))) {
+				dayCounts.set(model, (dayCounts.get(model) ?? 0) + 1);
+			}
+		}
+		return Array.from(dayCounts, ([model, dayCount]) => ({ model, dayCount }));
+	});
+	protected readonly measureForm = form(signal<Measure>("answers"));
+	protected readonly chartValues = computed(() => {
+		const measure = this.measureForm().value();
+		return (
 			this.usage()?.days.map(({ day, sum }) => ({
 				day,
-				value: sum[this.measureForm().value()],
-			})) ?? [],
+				value: sum[measure],
+				isComplete: measure !== "cost" || sum.isCostComplete,
+			})) ?? []
+		);
+	});
+	protected readonly describeChartValue = computed(() =>
+		this.measureForm().value() === "cost" ? describeCost : describeCount,
 	);
+
+	protected describe(sum: AiUsageSum, measure: Measure): string {
+		return measure === "cost"
+			? describeCost(sum.cost, sum.isCostComplete)
+			: describeCount(sum[measure]);
+	}
 
 	protected showLastDays(dayCount: number): void {
 		const today = this.today();
@@ -148,4 +177,8 @@ export class AiUsage {
 			queryParams: { von: from, bis: to },
 		});
 	}
+}
+
+function describeCount(count: number | null): string {
+	return countFormat.format(count ?? 0);
 }

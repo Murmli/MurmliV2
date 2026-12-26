@@ -1,0 +1,57 @@
+import {
+	Component,
+	computed,
+	type ElementRef,
+	Injector,
+	inject,
+	linkedSignal,
+	signal,
+	viewChild,
+} from "@angular/core";
+import { RouterLink } from "@angular/router";
+import { replaceLostFocus } from "../shared/lost-focus";
+import { AiModelPriceEditor } from "./ai-model-price-editor";
+import { AiModelPriceGroup } from "./ai-model-price-group";
+import { AiModelPriceStore } from "./ai-model-price-store";
+
+@Component({
+	imports: [AiModelPriceEditor, AiModelPriceGroup, RouterLink],
+	providers: [AiModelPriceStore],
+	selector: "app-ai-model-prices",
+	templateUrl: "./ai-model-prices.html",
+})
+export class AiModelPrices {
+	protected readonly store = inject(AiModelPriceStore);
+	protected readonly groups = computed(() => {
+		if (!this.store.list.hasValue()) {
+			return null;
+		}
+		const { prices, changes } = this.store.list.value();
+		// A model whose last price was deleted only has changes
+		const models = new Set([...prices, ...changes].map(({ model }) => model));
+		return [...models].sort().map((model) => ({
+			model,
+			prices: prices.filter((price) => price.model === model),
+			changes: changes.filter((change) => change.model === model),
+		}));
+	});
+	protected readonly isAdding = signal(false);
+	// Until the list changes again, the message does not say which price it means
+	protected readonly isAdded = linkedSignal(() => {
+		this.groups();
+		return false;
+	});
+	private readonly injector = inject(Injector);
+	private readonly addButton = viewChild<ElementRef<HTMLElement>>("addButton");
+
+	protected add(): void {
+		this.isAdded.set(false);
+		this.isAdding.set(true);
+	}
+
+	protected finishAdding(isAdded: boolean): void {
+		this.isAdded.set(isAdded);
+		this.isAdding.set(false);
+		replaceLostFocus(this.injector, this.addButton);
+	}
+}

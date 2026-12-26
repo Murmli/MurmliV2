@@ -1,0 +1,33 @@
+<h1 class="text-3xl font-semibold">KI-Preise</h1>
+<p class="mt-4">
+	Mit diesen Preisen des KI-Anbieters rechnet der <a routerLink="/ki-verbrauch" class="link">KI-Verbrauch</a> Tokens in US-Dollar um. Alle Beträge gelten je Million Tokens. Ein Preis gilt ab seinem Tag nach deutscher Zeit, bis ein neuerer desselben Modells beginnt. Eine Änderung wirkt auf alle Tage, für die der Preis gilt oder galt, auch auf vergangene.
+</p>
+@if (groups(); as groups) {
+	@if (store.isOutdated()) {
+		<p role="alert" class="mt-6 text-primary-text">Die Preise konnten nicht neu geladen werden. Diese Seite zeigt vielleicht einen alten Stand.</p>
+		<button type="button" class="button mt-3" (click)="store.refresh()">Preise neu laden</button>
+	}
+	@if (store.usage.error()) {
+		<p role="alert" class="mt-6 text-primary-text">Welcher Preis heute gilt, konnte nicht geladen werden.</p>
+		<button type="button" class="button mt-3" (click)="store.usage.reload()">Heutigen Tag erneut laden</button>
+	}
+	@if (isAdding()) {
+		<h2 class="mt-8 text-xl font-semibold">Neuer Preis</h2>
+		<app-ai-model-price-editor class="mt-4 block" (saved)="finishAdding(true)" (cancelled)="finishAdding(false)" />
+	} @else {
+		<button #addButton type="button" class="button mt-8" (click)="add()">Preis anlegen</button>
+	}
+	@if (isAdded()) {
+		<p role="status" class="mt-4">Der Preis ist angelegt.</p>
+	}
+	@for (group of groups; track group.model) {
+		<app-ai-model-price-group class="mt-10" [model]="group.model" [prices]="group.prices" [changes]="group.changes" />
+	} @empty {
+		<p class="mt-10 text-ink-secondary">Noch kein Preis eingetragen.</p>
+	}
+} @else if (store.list.isLoading()) {
+	<p role="status" class="mt-6 text-ink-secondary">Die Preise werden geladen.</p>
+} @else {
+	<p role="alert" class="mt-6 text-primary-text">Die Preise konnten nicht geladen werden.</p>
+	<button type="button" class="button mt-6" (click)="store.list.reload()">Erneut versuchen</button>
+}

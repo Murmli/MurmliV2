@@ -4,6 +4,9 @@ export interface AiUsageSum {
 	readonly answers: number;
 	readonly inputTokens: number;
 	readonly outputTokens: number;
+	/** In US dollars and not rounded, without the answers that have no price. Null if there are answers but none has one. */
+	readonly cost: number | null;
+	readonly isCostComplete: boolean;
 }
 
 export interface AiUsageGroup {

@@ -24,7 +24,7 @@
 - [`src/backend`](src/backend): ASP.NET Core API, Sync-Kern, Bereinigen der Einkaufsliste mit KI, Einstellungen, Kontostand und Abo-Stand zu Abo und Credits, EF Core mit PostgreSQL, Produktimport und Aspire-AppHost für lokal und Azure ([docs/api.md](docs/api.md), [docs/sync.md](docs/sync.md), [docs/ai.md](docs/ai.md), [docs/billing.md](docs/billing.md), [docs/database.md](docs/database.md), [docs/product-import.md](docs/product-import.md), [docs/telemetry.md](docs/telemetry.md), [docs/azure.md](docs/azure.md))
 - [`src/auth`](src/auth): Anmeldedienst mit Better Auth auf Node.js, stellt die JWTs für die API aus ([docs/authentication.md](docs/authentication.md))
 - [`src/website`](src/website): statische Astro-Website mit Einladungsseite ([docs/website.md](docs/website.md))
-- [`src/admin`](src/admin): Admin-Bereich für die Verwaltung von Murmli, statische Angular-App mit Anmeldung über Apple und Google, zeigt und ändert die Einstellungen zu Abo und Credits ([docs/admin.md](docs/admin.md))
+- [`src/admin`](src/admin): Admin-Bereich für die Verwaltung von Murmli, statische Angular-App mit Anmeldung über Apple und Google, zeigt und ändert die Einstellungen zu Abo und Credits, zeigt Verbrauch und Kosten der KI und pflegt die Preise dafür ([docs/admin.md](docs/admin.md))
 - [`src/sync-cases`](src/sync-cases): JSON-Fälle und Kataloge des Sync-Vertrags für die Tests von Backend und App ([docs/sync.md](docs/sync.md))
 
 Hintergrund und Entscheidungen stehen unter [docs/](docs), die Konventionen des Projekts in [AGENTS.md](AGENTS.md) und den dort verlinkten Bereichsregeln.

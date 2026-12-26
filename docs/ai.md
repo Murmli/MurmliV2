@@ -1,6 +1,6 @@
 # KI
 
-Das Backend nutzt einen KI-Anbieter, bisher nur für das Bereinigen der Einkaufsliste ([#276](https://github.com/Murmli/MurmliV2/issues/276)). Welches Modell es nutzt, Kosten, Limits und die Zugänge stehen nie in diesem Repo.
+Das Backend nutzt einen KI-Anbieter, bisher nur für das Bereinigen der Einkaufsliste ([#276](https://github.com/Murmli/MurmliV2/issues/276)). Welches Modell es nutzt, Preise, Kosten, Limits und die Zugänge stehen nie in diesem Repo.
 
 ## Aufbau
 
@@ -87,19 +87,45 @@ Die KI rechnet keine Einheiten um, und das Backend führt keinen Artikel mit ein
 
 Je Antwort des Anbieters mit Verbrauch entsteht eine Zeile in `ai.usages`, bevor das Backend die Antwort prüft: auch für eine unbrauchbare, eine verworfene und eine, die nach dem Verlust der Belegung kommt. Ein zweiter Aufruf für denselben Auftrag ergibt eine zweite Zeile.
 
-- Sie enthält die Id des Auftrags, die Aktionsart, das Modell, das geantwortet hat, Input- und Output-Tokens und den Zeitpunkt. Das Modell ist die Kennung aus der Antwort, sie kann von `Anthropic:Model` abweichen. Preise und Kosten stehen weder in der Tabelle noch in diesem Repo.
+- Sie enthält die Id des Auftrags, die Aktionsart, das Modell, das geantwortet hat, Input- und Output-Tokens und den Zeitpunkt. Das Modell ist die Kennung aus der Antwort, sie kann von `Anthropic:Model` abweichen. Kosten stehen nicht in der Tabelle, sie entstehen erst in der Auswertung ([Preise und Kosten](#preise-und-kosten)).
 - `order_id` ist die Id der Abbuchung in `billing.bookings`. Dort stehen Zahler, auslösendes Konto, Credits und die Rückbuchung (Vorgang `reversal:<Id des Auftrags>`).
 - Zwei Arten von Aufrufen fehlen, auch wenn der Anbieter sie berechnet: solche ohne lesbare Antwort (etwa nach einer Zeitüberschreitung) und solche, deren Zeile sich nicht speichern ließ, weil die Datenbank auch nach allen Retries gestört war oder der Prozess zwischen Antwort und Speichern endete.
-- Gelesen wird die Tabelle nur von der [Auswertung](#auswertung) im Admin-Bereich. Ihre Zeilen bleiben ohne Frist. Nach einer Kontolöschung führen sie in der Datenbank nicht mehr zu diesem Konto: Die Abbuchung ist weg oder hat ihr auslösendes Konto verloren.
+- Gelesen wird die Tabelle nur für den Admin-Bereich: von der [Auswertung](#auswertung) und für die Vorschläge beim Anlegen eines [Preises](#preise-und-kosten). Ihre Zeilen bleiben ohne Frist. Nach einer Kontolöschung führen sie in der Datenbank nicht mehr zu diesem Konto: Die Abbuchung ist weg oder hat ihr auslösendes Konto verloren.
 
 ### Auswertung
 
-Der Admin-Bereich summiert die Tabelle über einen wählbaren Zeitraum ([#326](https://github.com/Murmli/MurmliV2/issues/326)): Zahl der Antworten, Input- und Output-Tokens, je Tag, Modell und Aktionsart und insgesamt. Die Abfrage steht in `AiUsageReport` (`Murmli.Backend.Api/Admin`), den Endpunkt beschreibt [api.md](api.md#verbrauch-der-ki), die Seite [admin.md](admin.md#verbrauch-der-ki).
+Der Admin-Bereich summiert die Tabelle über einen wählbaren Zeitraum ([#326](https://github.com/Murmli/MurmliV2/issues/326)): Zahl der Antworten, Input- und Output-Tokens und [Kosten](#preise-und-kosten), je Tag, Modell und Aktionsart und insgesamt. Die Abfrage steht in `AiUsageReport` (`Murmli.Backend.Api/Admin`), den Endpunkt beschreibt [api.md](api.md#verbrauch-der-ki), die Seite [admin.md](admin.md#verbrauch-der-ki).
 
 - Es gibt nur Summen, keine Auswertung je Konto: Die Antwort enthält weder Konten noch Aufträge.
 - Was in der Tabelle [fehlt](#verbrauch), fehlt auch in den Summen. Die Rechnung des Anbieters kann deshalb höher sein.
 - Tage sind Kalendertage nach deutscher Zeit (`Europe/Berlin`), bei der Zeitumstellung also 23 oder 25 Stunden lang. Welcher Tag heute ist und wann ein Tag beginnt, rechnet nur `GermanCalendar` aus, „heute“ nach dem `TimeProvider`.
 - Eine Aktionsart, die nur eine neuere Version kennt (etwa nach dem Zurückrollen eines Deploys), zählt mit ihrer Kennung mit.
+
+### Preise und Kosten
+
+Die Auswertung rechnet die Tokens mit den Preisen des Anbieters in US-Dollar um ([#327](https://github.com/Murmli/MurmliV2/issues/327)). Die Preise trägt ein Mensch im Admin-Bereich ein ([admin.md](admin.md#preise-der-ki), Endpunkte in [api.md](api.md#preise-der-ki)). Sie stehen nur in der Datenbank (`ai.model_prices`), echte nie in diesem Repo. Agents ändern Preise nur lokal und in Tests, dort sind alle erfunden.
+
+- Ein Preis besteht aus dem Modell, dem ersten Tag, an dem er gilt, und je einem Betrag für eine Million Input- und Output-Tokens. Er gilt, bis ein neuerer desselben Modells beginnt. Je Modell und Tag gibt es höchstens einen, und 0 ist ein gültiger Betrag.
+- Sein Modell muss Zeichen für Zeichen die Kennung sein, mit der der Anbieter antwortet (`model` in `ai.usages`), nicht die aus `Anthropic:Model`. Schon eine andere Groß- und Kleinschreibung oder ein angehängtes Datum macht daraus ein anderes Modell.
+- Jede Antwort zählt mit dem Preis, der an ihrem Tag nach deutscher Zeit galt, am ersten Tag eines Preises also schon mit ihm.
+- Die Kosten je Tag, Modell und Aktionsart sind (Input-Tokens × Input-Betrag + Output-Tokens × Output-Betrag) ÷ 1.000.000, alle übrigen Summen addieren sie. Gerundet wird im Backend nie, erst in der Anzeige des Admin-Bereichs. Ein erfundenes Beispiel: 1.300 Input- und 70 Output-Tokens zu 123,45 $ und 678,90 $ je Million kosten 0,208008 $.
+- Kosten sind nirgends gespeichert. Ein nachgetragener, korrigierter oder gelöschter Preis wirkt deshalb sofort auch auf vergangene Tage. Ein neuer Preis ab einem späteren Tag lässt die Tage davor, wie sie sind.
+- Rabatte und besondere Tarife des Anbieters zählen nicht mit. Eine Umrechnung in Euro und einen Abgleich mit seiner Rechnung gibt es nicht.
+
+Fehlt für ein Modell an einem Tag der Preis, auch weil sein erster erst später beginnt, rechnet die Auswertung weder mit 0 noch mit dem späteren. Für jede Summe, von einer Gruppe eines Tages bis zum ganzen Zeitraum, gilt dasselbe:
+
+| Antworten in der Summe | Kosten | Vollständig |
+| --- | --- | --- |
+| keine | 0 | ja |
+| alle haben einen Preis | Summe | ja |
+| nur ein Teil hat einen Preis | Summe dieses Teils | nein |
+| keine hat einen Preis | ohne Wert (`null`) | nein |
+
+Jedes Anlegen, Korrigieren und Löschen eines Preises steht im Protokoll `ai.model_price_changes`, mit Modell, Konto, Zeitpunkt und dem Stand davor und danach (erster Tag und beide Beträge). Ohne alten Stand wurde der Preis angelegt, ohne neuen gelöscht.
+
+- Preis und Protokoll schreibt nur `AiModelPriceEditor` (`Murmli.Backend.Api/Admin`), beides in einem `SaveChangesAsync`, also zusammen oder gar nicht ([database.md](database.md#ki)).
+- Es gelten die Regeln des [Protokolls der Einstellungen](billing.md#protokoll): Kein Code ändert oder löscht eine Zeile, sie bleibt ohne Frist, und eine Kontolöschung leert nur `account_id`. Eine abgelehnte Änderung und eine Korrektur, die nichts ändert, bekommen keine Zeile.
+- Eine Korrektur ändert den Tag und die Beträge, nie das Modell. Steht ein Preis beim falschen Modell, löscht man ihn und legt ihn neu an, so passt jede Zeile des Protokolls zu genau einem Modell.
 
 ## Anbindung an den KI-Anbieter
 
@@ -180,6 +206,11 @@ Eigener Code schreibt Eingaben und Ergebnisse der KI nie in Logs, Span-Attribute
 | Schlüssel nur 1 Minute überspringen | Ein Eintrag lebt mit seinen Wiederholungen rund dreieinhalb Minuten. Nach einer längeren Pause wären Einträge schon aufgegeben, obwohl der Schlüssel längst wieder geht. |
 | Eigene Frist über den `TimeProvider` statt der Zeitgrenze des SDK | Die des SDK läuft in Echtzeit und beginnt mit jedem Schlüssel neu. |
 | Eine Metrik für den Verbrauch, aufgezeichnet in `AnthropicProvider` ([telemetry.md](telemetry.md#ki)) | Die Kosten je Art der Aktion samt der Aufrufe, deren Antwort nichts taugt, ergeben sich so ohne Auswertung einzelner Spans. |
-| Der Verbrauch jeder Antwort außerdem in der Datenbank ([Verbrauch](#verbrauch)) | Die Metrik kennt weder Auftrag noch Konto und läuft mit ihrer Aufbewahrung aus. Verworfen: Spalten in `ai.item_refinements` (die Zeile verschwindet mit dem Auftrag, und ein Auftrag kann mehrere Antworten haben), eine Konto-Spalte (die Abbuchung kennt das Konto schon), ein Fremdschlüssel auf die Abbuchung (die Zeile überlebt sie), gespeicherte Kosten (der Preis steht nicht im Repo, und die Tokens bleiben richtig, wenn er sich ändert). Tokens aus dem Cache des Anbieters fehlen, weil das Backend ihn nicht nutzt: Wer ihn einschaltet, muss sie ergänzen, denn `input_tokens` enthält sie nicht. |
+| Der Verbrauch jeder Antwort außerdem in der Datenbank ([Verbrauch](#verbrauch)) | Die Metrik kennt weder Auftrag noch Konto und läuft mit ihrer Aufbewahrung aus. Verworfen: Spalten in `ai.item_refinements` (die Zeile verschwindet mit dem Auftrag, und ein Auftrag kann mehrere Antworten haben), eine Konto-Spalte (die Abbuchung kennt das Konto schon), ein Fremdschlüssel auf die Abbuchung (die Zeile überlebt sie), gespeicherte Kosten (die Tokens bleiben richtig, wenn jemand einen Preis nachträgt oder korrigiert). Tokens aus dem Cache des Anbieters fehlen, weil das Backend ihn nicht nutzt: Wer ihn einschaltet, muss sie ergänzen, denn `input_tokens` enthält sie nicht. |
 | Tage der [Auswertung](#auswertung) nach deutscher Zeit, gruppiert in SQL | Die Datenbank liest leicht Hunderttausende Zeilen, die API bekommt nur eine je Tag, Modell und Aktionsart und ergänzt die Tage ohne Verbrauch. Verworfen: Tage nach UTC, eine Antwort kurz nach Mitternacht zählte dann zum Vortag. |
 | Einfacher Index auf `answered_at` | Er reicht. Gemessen am 2026-12-25 in `postgres:18` mit 1 CPU und 2 GiB und 2 Millionen erfundenen Zeilen über drei Jahre: ein Jahr (rund 665.000 Zeilen) in 315 ms, 30 Tage (rund 55.000) in 34 ms, beides über den Index. Verworfen: ein Index, der auch die übrigen Spalten enthält. |
+| Ein [Preis](#preise-und-kosten) gilt nur für genau die Kennung, mit der der Anbieter antwortet | Sie nennt das Modell, das wirklich gearbeitet hat, und ein Preis unter einer anderen Kennung fällt als fehlend auf. Verworfen: `Anthropic:Model` (steht nicht am Verbrauch und kann von der Antwort abweichen), ein Vergleich nur nach dem Anfang oder ohne Groß- und Kleinschreibung (träfe auch ein anderes Modell, und die falschen Kosten sähen vollständig aus). |
+| Ein fehlender Preis macht die Summe unvollständig | Zu niedrige Kosten sähen sonst aus wie richtige. Verworfen: mit 0 oder mit dem ersten späteren Preis rechnen. |
+| Kosten in C# nach dem Summieren in SQL, mit `decimal` und ohne zu runden | Ein Preis gilt für ganze Tage, die Tokens eines Tages kosten zusammen also genau so viel wie ihre Antworten einzeln. Verworfen: in SQL rechnen (der Preis des Tages wäre dort eine Unterabfrage je Gruppe), im Backend runden (die Kosten weniger Antworten verschwänden, und ihre Summe wäre falsch). |
+| US-Dollar fest, ohne Spalte für die Währung | Nur so lassen sich alle Kosten addieren. Verworfen: eine Währung je Preis (Summen bräuchten Wechselkurse je Tag). |
+| Eigene Tabelle für das Protokoll der Preise | Wie bei den Einstellungen ([billing.md](billing.md#entscheidungen)) bleibt es im eigenen Schema, und Tag und Beträge behalten ihre Typen. Verworfen: `billing.setting_changes` mitnutzen (kennt nur einen Namen und einen Text als Wert). |

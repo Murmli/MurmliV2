@@ -148,6 +148,7 @@ public static class HostApplicationBuilderExtensions
         builder.Services.AddScoped<UserRegistry>();
         builder.Services.AddScoped<ProductSearch>();
         builder.Services.AddScoped<AiUsageReport>();
+        builder.Services.AddScoped<AiModelPriceEditor>();
         builder.Services.AddScoped<SharedSubscriptionUnits>();
         builder.Services.AddScoped<SharedSubscriptionReader>();
         builder.Services.AddScoped<SharedSubscriptionInvitations>();

@@ -10,6 +10,7 @@
 	</div>
 	<div class="mt-6 flex flex-wrap gap-3">
 		<button type="button" class="button" (click)="dialog.close()">Abbrechen</button>
-		<button type="button" class="button" (click)="dialog.close('confirmed')">{{ confirmLabel() }}</button>
+		<!-- The second click of a double click on the button that opened the dialog can land here -->
+		<button type="button" class="button" (click)="$event.detail > 1 || dialog.close('confirmed')">{{ confirmLabel() }}</button>
 	</div>
 </dialog>

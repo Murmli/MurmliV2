@@ -23,11 +23,11 @@
 	<p role="status" class="mt-3">Gespeichert. Der neue Wert gilt spätestens nach {{ appliesWithin() }} überall.</p>
 }
 @if (isEditing()) {
-	<app-setting-editor class="mt-4 block" [setting]="setting()" [title]="title()" [lowerWarning]="text().lowerWarning" (saved)="finish(); history.reload()" (conflicted)="history.reload()" (cancelled)="isEditing.set(false)" />
+	<app-setting-editor class="mt-4 block" [setting]="setting()" [title]="title()" [lowerWarning]="text().lowerWarning" (saved)="finish(true); history.reload()" (conflicted)="history.reload()" (cancelled)="finish(false)" />
 }
 <div class="mt-4 flex flex-wrap gap-3">
 	@if (!isEditing()) {
 		<button #editButton type="button" class="button" [attr.aria-label]="'Ändern: ' + title()" (click)="edit()">Ändern</button>
 	}
-	<app-change-history #history [url]="store.changesUrl(setting().name)" [subject]="title()" [describeValue]="describeStoredText" />
+	<app-change-history #history [source]="store.changesUrl(setting().name)" [subject]="title()" [describeValue]="describeStoredText" />
 </div>

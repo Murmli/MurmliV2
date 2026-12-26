@@ -1,0 +1,76 @@
+<h2 #heading tabindex="-1" class="font-mono text-xl font-semibold wrap-anywhere outline-none">{{ model() }}</h2>
+<ul class="mt-4 flex flex-col gap-6">
+	@for (price of prices(); track price.id) {
+		<li class="border-l-2 border-primary pl-4">
+			<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+				<h3 class="font-semibold">Ab {{ price.state.validFrom | date: "dd.MM.yyyy" }}</h3>
+				@if (price === currentPrice()) {
+					<p class="rounded-md bg-primary-text px-2 text-sm font-semibold text-background">Gilt heute</p>
+				}
+			</div>
+			<dl class="mt-1 flex flex-wrap gap-x-6">
+				<div class="flex gap-2">
+					<dt class="text-ink-secondary">Input</dt>
+					<dd>{{ describeAmount(price.state.inputPerMillionTokens) }}</dd>
+				</div>
+				<div class="flex gap-2">
+					<dt class="text-ink-secondary">Output</dt>
+					<dd>{{ describeAmount(price.state.outputPerMillionTokens) }}</dd>
+				</div>
+			</dl>
+			@if (!editedPrice()) {
+				@let subject = model() + " ab " + (price.state.validFrom | date: "dd.MM.yyyy");
+				<div class="mt-3 flex flex-wrap gap-3">
+					<button type="button" class="button" [attr.aria-label]="'Korrigieren: ' + subject" [attr.aria-disabled]="isDeleting()" (click)="edit(price)">Korrigieren</button>
+					<button type="button" class="button" [attr.aria-label]="'Löschen: ' + subject" [attr.aria-disabled]="isDeleting()" (click)="delete(price, deletionDialog)">Löschen</button>
+				</div>
+			}
+			<app-confirm-dialog #deletionDialog heading="Preis löschen?" confirmLabel="Löschen">
+				<p class="font-mono font-semibold wrap-anywhere">{{ model() }}</p>
+				<dl class="mt-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 wrap-anywhere">
+					<dt class="text-ink-secondary">Bisher</dt>
+					<dd>{{ describeState(price.state) }}</dd>
+					<dt class="text-ink-secondary">Neu</dt>
+					<dd class="font-semibold">{{ describeState(null) }}</dd>
+				</dl>
+				<p class="mt-4 border-l-4 border-primary pl-3 font-semibold text-primary-text">
+					An den Tagen, an denen dieser Preis galt, rechnet die Auswertung danach mit dem älteren Preis dieses Modells. Gibt es keinen, sind die Kosten dieser Tage unvollständig.
+				</p>
+			</app-confirm-dialog>
+		</li>
+	} @empty {
+		<li class="text-ink-secondary">Kein Preis eingetragen.</li>
+	}
+</ul>
+@if (editedPrice(); as price) {
+	<h3 class="mt-6 font-semibold">Preis ab {{ price.state.validFrom | date: "dd.MM.yyyy" }} korrigieren</h3>
+	<app-ai-model-price-editor class="mt-3 block" [price]="price" (saved)="finishEditing(true)" (cancelled)="finishEditing(false)" />
+}
+@if (isSaved()) {
+	<p role="status" class="mt-4">Der Preis ist gespeichert.</p>
+}
+@if (deletion(); as deletion) {
+	@let day = deletion.validFrom | date: "dd.MM.yyyy";
+	@switch (deletion.status) {
+		@case ("running") {
+			<p role="status" class="mt-4 text-ink-secondary">Der Preis ab {{ day }} wird gelöscht.</p>
+		}
+		@case ("succeeded") {
+			<p role="status" class="mt-4">Der Preis ab {{ day }} ist gelöscht.</p>
+		}
+		@case ("changed") {
+			<p role="alert" class="mt-4 text-primary-text">
+				Der Preis ab {{ day }} wurde inzwischen geändert und deshalb nicht gelöscht. Hier steht jetzt der aktuelle Stand, entscheide neu.
+			</p>
+		}
+		@case ("failed") {
+			<p role="alert" class="mt-4 text-primary-text">Das Löschen des Preises ab {{ day }} ist fehlgeschlagen, bitte versuche es erneut.</p>
+		}
+		@case ("outcome-unknown") {
+			<p role="alert" class="mt-4 text-primary-text">Es ist unklar, ob der Preis ab {{ day }} gelöscht wurde.</p>
+		}
+	}
+}
+<div class="mt-4 flex flex-wrap gap-3">
+	<app-change-history [source]="history()" [subject]="model()" [describeValue]="describeState" />
+</div>

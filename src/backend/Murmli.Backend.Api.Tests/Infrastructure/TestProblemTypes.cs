@@ -12,6 +12,12 @@ internal static class TestProblemTypes
 
     public const string AdminAccessMissing = "tag:murmli.de,2026:admin-access-missing";
 
+    public const string AiModelPriceChanged = "tag:murmli.de,2026:ai-model-price-changed";
+
+    public const string AiModelPriceExists = "tag:murmli.de,2026:ai-model-price-exists";
+
+    public const string AiModelPriceNotFound = "tag:murmli.de,2026:ai-model-price-not-found";
+
     public const string AlreadyInSharedSubscription = "tag:murmli.de,2026:already-in-shared-subscription";
 
     public const string ConsentMissing = "tag:murmli.de,2026:consent-missing";

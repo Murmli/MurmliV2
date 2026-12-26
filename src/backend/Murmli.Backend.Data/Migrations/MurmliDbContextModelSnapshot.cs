@@ -147,6 +147,103 @@ namespace Murmli.Backend.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Murmli.Backend.Data.Ai.AiModelPrice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("InputPerMillionTokens")
+                        .IsConcurrencyToken()
+                        .HasPrecision(12, 6)
+                        .HasColumnType("numeric(12,6)")
+                        .HasColumnName("input_per_million_tokens");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("model");
+
+                    b.Property<decimal>("OutputPerMillionTokens")
+                        .IsConcurrencyToken()
+                        .HasPrecision(12, 6)
+                        .HasColumnType("numeric(12,6)")
+                        .HasColumnName("output_per_million_tokens");
+
+                    b.Property<DateOnly>("ValidFrom")
+                        .IsConcurrencyToken()
+                        .HasColumnType("date")
+                        .HasColumnName("valid_from");
+
+                    b.HasKey("Id")
+                        .HasName("pk_model_prices");
+
+                    b.HasIndex("Model", "ValidFrom")
+                        .IsUnique()
+                        .HasDatabaseName("ux_model_prices_model_valid_from");
+
+                    b.ToTable("model_prices", "ai", t =>
+                        {
+                            t.HasCheckConstraint("ck_model_prices_amounts", "input_per_million_tokens >= 0 AND output_per_million_tokens >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Murmli.Backend.Data.Ai.AiModelPriceChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("model");
+
+                    b.Property<decimal?>("NewInputPerMillionTokens")
+                        .HasPrecision(12, 6)
+                        .HasColumnType("numeric(12,6)")
+                        .HasColumnName("new_input_per_million_tokens");
+
+                    b.Property<decimal?>("NewOutputPerMillionTokens")
+                        .HasPrecision(12, 6)
+                        .HasColumnType("numeric(12,6)")
+                        .HasColumnName("new_output_per_million_tokens");
+
+                    b.Property<DateOnly?>("NewValidFrom")
+                        .HasColumnType("date")
+                        .HasColumnName("new_valid_from");
+
+                    b.Property<decimal?>("OldInputPerMillionTokens")
+                        .HasPrecision(12, 6)
+                        .HasColumnType("numeric(12,6)")
+                        .HasColumnName("old_input_per_million_tokens");
+
+                    b.Property<decimal?>("OldOutputPerMillionTokens")
+                        .HasPrecision(12, 6)
+                        .HasColumnType("numeric(12,6)")
+                        .HasColumnName("old_output_per_million_tokens");
+
+                    b.Property<DateOnly?>("OldValidFrom")
+                        .HasColumnType("date")
+                        .HasColumnName("old_valid_from");
+
+                    b.HasKey("Id")
+                        .HasName("pk_model_price_changes");
+
+                    b.HasIndex("AccountId")
+                        .HasDatabaseName("ix_model_price_changes_account_id");
+
+                    b.ToTable("model_price_changes", "ai");
+                });
+
             modelBuilder.Entity("Murmli.Backend.Data.Ai.AiUsage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1502,6 +1599,15 @@ namespace Murmli.Backend.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_statuses_scopes_scope_id");
+                });
+
+            modelBuilder.Entity("Murmli.Backend.Data.Ai.AiModelPriceChange", b =>
+                {
+                    b.HasOne("Murmli.Backend.Data.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_model_price_changes_users_account_id");
                 });
 
             modelBuilder.Entity("Murmli.Backend.Data.Ai.ItemRefinement", b =>

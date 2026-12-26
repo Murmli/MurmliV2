@@ -1,0 +1,139 @@
+<form [formRoot]="priceForm" class="flex max-w-xl flex-col gap-4" [attr.aria-label]="price() ? 'Preis korrigieren' : 'Preis anlegen'">
+	@if (!price()) {
+		@let field = priceForm.model();
+		@let hasError = isRefused() && field.invalid();
+		<div class="flex flex-col gap-1">
+			<label class="flex flex-col gap-1">
+				Modell
+				<input type="text" list="answered-models" autocomplete="off" autocapitalize="none" spellcheck="false" class="field font-mono" [formField]="priceForm.model" [attr.aria-invalid]="hasError" [attr.aria-describedby]="field.name() + '-hint' + (hasError ? ' ' + field.name() + '-error' : '')">
+			</label>
+			<datalist id="answered-models">
+				@if (store.list.hasValue()) {
+					@for (model of store.list.value().answeredModels; track model) {
+						<option [value]="model"></option>
+					}
+				}
+			</datalist>
+			<p class="text-sm text-ink-secondary" [id]="field.name() + '-hint'">
+				Gib genau die Kennung ein, mit der der Anbieter antwortet. Sie kann vom eingestellten Modell abweichen. Vorgeschlagen wird, was schon geantwortet hat.
+			</p>
+			@if (hasError) {
+				<p role="alert" class="text-primary-text" [id]="field.name() + '-error'">Gib ein Modell ein.</p>
+			}
+		</div>
+	}
+	@let dayField = priceForm.validFrom();
+	@let hasDayError = isRefused() && dayField.invalid();
+	<div class="flex flex-col gap-1">
+		<label class="flex flex-col gap-1 self-start">
+			Gilt ab
+			<input type="date" appDateField class="field" [formField]="priceForm.validFrom" [attr.aria-invalid]="hasDayError" [attr.aria-describedby]="hasDayError ? dayField.name() + '-error' : null">
+		</label>
+		@if (hasDayError) {
+			<p role="alert" class="text-primary-text" [id]="dayField.name() + '-error'">Gib den Tag an, ab dem der Preis gilt, das Jahr mit vier Stellen.</p>
+		}
+	</div>
+	@for (amount of amounts; track amount) {
+		@let field = priceForm[amount]();
+		@let hasError = isRefused() && field.invalid();
+		<div class="flex flex-col gap-1">
+			<label class="flex flex-col gap-1">
+				@switch (amount) {
+					@case ("input") {
+						Input, US-Dollar je Million Tokens
+					}
+					@case ("output") {
+						Output, US-Dollar je Million Tokens
+					}
+				}
+				<input type="text" inputmode="decimal" autocomplete="off" class="field" [formField]="priceForm[amount]" [attr.aria-invalid]="hasError" [attr.aria-describedby]="hasError ? field.name() + '-error' : null">
+			</label>
+			@if (hasError) {
+				<p role="alert" class="text-primary-text" [id]="field.name() + '-error'">
+					@switch (field.errors()[0].kind) {
+						@case ("unreadable") {
+							Gib einen Betrag als Zahl ein, mit Komma vor den Nachkommastellen.
+						}
+						@case ("negative") {
+							Der Betrag darf nicht negativ sein.
+						}
+						@case ("ambiguous") {
+							Der Punkt ist hier nicht eindeutig. Gib den Betrag mit Komma und ohne Punkt ein.
+						}
+						@case ("too-precise") {
+							Der Betrag darf höchstens sechs Nachkommastellen haben.
+						}
+					}
+				</p>
+			}
+		</div>
+	}
+	@switch (status()) {
+		@case ("checking") {
+			<p role="status" class="text-ink-secondary">Die aktuellen Preise werden geladen.</p>
+		}
+		@case ("not-loaded") {
+			<p role="alert" class="text-primary-text">
+				Die aktuellen Preise konnten nicht geladen werden. Es wurde nichts gespeichert. Deine Eingabe ist noch da, bitte versuche es erneut.
+			</p>
+		}
+		@case ("unchanged") {
+			<p role="alert" class="text-primary-text">Dieser Preis ist schon so eingetragen.</p>
+		}
+		@case ("exists") {
+			<p role="alert" class="text-primary-text">
+				Für dieses Modell gibt es ab diesem Tag schon einen Preis. Es wurde nichts gespeichert. Deine Eingabe ist noch da, wähle einen anderen Tag oder korrigiere den vorhandenen Preis.
+			</p>
+		}
+		@case ("saving") {
+			<p role="status" class="text-ink-secondary">Der Preis wird gespeichert.</p>
+		}
+		@case ("rejected") {
+			<p role="alert" class="text-primary-text">
+				Der Server hat die Eingabe abgelehnt, etwa weil ein Betrag zu groß oder das Modell zu lang ist. Es wurde nichts gespeichert. Deine Eingabe ist noch da, bitte prüfe sie.
+			</p>
+		}
+		@case ("failed") {
+			<p role="alert" class="text-primary-text">Das Speichern ist fehlgeschlagen. Deine Eingabe ist noch da, bitte versuche es erneut.</p>
+		}
+		@case ("outcome-unknown") {
+			<p role="alert" class="text-primary-text">
+				Es ist unklar, ob der Preis gespeichert wurde. Deine Eingabe ist noch da, bitte versuche es erneut.
+			</p>
+		}
+		@case ("changed") {
+			<p role="alert" class="wrap-anywhere text-primary-text">
+				Der Preis wurde inzwischen geändert, eingetragen ist jetzt „{{ describeState(knownPrice()?.state ?? null) }}“. Es wurde nichts gespeichert. Deine Eingabe ist noch da, entscheide neu.
+			</p>
+		}
+		@case ("deleted") {
+			<p role="alert" class="text-primary-text">
+				Der Preis wurde inzwischen gelöscht. Es wurde nichts gespeichert. Deine Eingabe ist noch da, mit „Speichern“ legst du ihn neu an.
+			</p>
+		}
+		@case ("conflict-not-loaded") {
+			<p role="alert" class="text-primary-text">
+				Der Preis wurde inzwischen geändert oder gelöscht, der aktuelle Stand konnte aber nicht geladen werden. Es wurde nichts gespeichert. Deine Eingabe ist noch da, bitte versuche es erneut.
+			</p>
+		}
+	}
+	<div class="flex flex-wrap gap-3">
+		<button type="submit" class="button" [attr.aria-disabled]="isBusy()">Speichern</button>
+		<button type="button" class="button" [attr.aria-disabled]="isBusy()" (click)="cancel()">Abbrechen</button>
+	</div>
+</form>
+<app-confirm-dialog [heading]="knownPrice() ? 'Preis korrigieren?' : 'Preis anlegen?'" [confirmLabel]="knownPrice() ? 'Korrigieren' : 'Anlegen'">
+	<p class="font-mono font-semibold wrap-anywhere">{{ model() }}</p>
+	<dl class="mt-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 wrap-anywhere">
+		<dt class="text-ink-secondary">Bisher</dt>
+		<dd>
+			@if (knownPrice(); as price) {
+				{{ describeState(price.state) }}
+			} @else {
+				ab diesem Tag kein eigener Preis
+			}
+		</dd>
+		<dt class="text-ink-secondary">Neu</dt>
+		<dd class="font-semibold">{{ describeState(newState()) }}</dd>
+	</dl>
+</app-confirm-dialog>

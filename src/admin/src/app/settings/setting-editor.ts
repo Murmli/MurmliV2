@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from "@angular/common/http";
 import {
 	afterNextRender,
 	Component,
@@ -19,6 +18,7 @@ import {
 	validate,
 } from "@angular/forms/signals";
 import { ConfirmDialog } from "../shared/confirm-dialog";
+import { hasProblemType } from "../shared/problem-type";
 import type { Setting } from "./setting";
 import { SettingStore } from "./setting-store";
 import {
@@ -207,8 +207,4 @@ export class SettingEditor {
 			this.status.set("outcome-unknown");
 		}
 	}
-}
-
-function hasProblemType(error: unknown, type: string): boolean {
-	return error instanceof HttpErrorResponse && error.error?.type === type;
 }

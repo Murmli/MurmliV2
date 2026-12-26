@@ -1,16 +1,23 @@
 <div class="flex flex-wrap justify-between gap-x-6 gap-y-1">
-	<p class="text-ink-secondary">Höchster Tageswert {{ maximum() | number }}</p>
-	<p>{{ label() }} am {{ selected().day | date: "dd.MM.yyyy" }}: <strong>{{ selected().value | number }}</strong></p>
+	<p class="text-ink-secondary">Höchster Tageswert {{ maximumText() }}</p>
+	<p>{{ label() }} am {{ selected().day | date: "dd.MM.yyyy" }}: <strong>{{ selected().text }}</strong></p>
 </div>
 <svg
 	role="img"
 	preserveAspectRatio="none"
 	class="mt-1 block h-48 w-full touch-pan-y border-y border-ink-secondary"
 	[attr.viewBox]="'0 0 ' + bars().length + ' 100'"
-	aria-label="{{ label() }} je Tag, höchster Tageswert {{ maximum() | number }}"
+	aria-label="{{ label() }} je Tag, höchster Tageswert {{ maximumText() }}"
 	(pointerdown)="selectAt($event)"
 	(pointermove)="selectAt($event)"
 >
+	<g class="fill-primary/30">
+		@for (bar of bars(); track bar.day) {
+			@if (!bar.isComplete) {
+				<rect width="1" height="100" [attr.x]="$index" />
+			}
+		}
+	</g>
 	<rect
 		width="1"
 		height="100"
@@ -20,7 +27,7 @@
 	/>
 	<g class="fill-primary-text">
 		@for (bar of bars(); track bar.day) {
-			<rect width="0.8" [attr.x]="$index + 0.1" [attr.y]="100 - bar.height" [attr.height]="bar.height" />
+			<rect width="0.8" vector-effect="non-scaling-stroke" [class]="bar.isComplete ? '' : 'fill-none stroke-primary-text'" [attr.x]="$index + 0.1" [attr.y]="100 - bar.height" [attr.height]="bar.height" />
 		}
 	</g>
 </svg>
@@ -37,9 +44,15 @@
 		min="0"
 		class="mt-2 block w-full accent-primary-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-text"
 		[attr.aria-label]="label() + ' je Tag, Tag wählen'"
-		[attr.aria-valuetext]="(selected().day | date: 'dd.MM.yyyy') + ': ' + (selected().value | number)"
+		[attr.aria-valuetext]="(selected().day | date: 'dd.MM.yyyy') + ': ' + selected().text"
 		[max]="values().length - 1"
 		[value]="selectedIndex()"
 		(input)="select(slider.valueAsNumber)"
 	>
+}
+@if (!isComplete()) {
+	<p class="mt-2 text-sm text-ink-secondary">
+		<span class="inline-block size-3 bg-primary/30 forced-color-adjust-none" aria-hidden="true"></span>
+		Tage mit unvollständigem Wert
+	</p>
 }

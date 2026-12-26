@@ -20,6 +20,11 @@ internal sealed class DatabaseAdministration(string connectionString)
         AND (query = 'LISTEN murmli_sync_live' OR query LIKE 'SELECT pg_notify(%')
         """;
 
+    private const string InsertAiModelPrice = """
+        INSERT INTO ai.model_prices (id, model, valid_from, input_per_million_tokens, output_per_million_tokens)
+        VALUES (gen_random_uuid(), @model, @validFrom, @inputPerMillionTokens, @outputPerMillionTokens)
+        """;
+
     private readonly NpgsqlConnectionStringBuilder connectionStringBuilder = new(connectionString) { Pooling = false };
 
     private readonly NpgsqlConnectionStringBuilder maintenanceConnectionStringBuilder = new(connectionString)
@@ -157,6 +162,15 @@ internal sealed class DatabaseAdministration(string connectionString)
             ("inputTokens", inputTokens),
             ("outputTokens", outputTokens),
             ("answeredAt", answeredAt)
+        );
+
+    public Task AddAiModelPriceAsync(string model, DateOnly validFrom, decimal inputPerMillionTokens, decimal outputPerMillionTokens) =>
+        UpdateSingleRowAsync(
+            InsertAiModelPrice,
+            ("model", model),
+            ("validFrom", validFrom),
+            ("inputPerMillionTokens", inputPerMillionTokens),
+            ("outputPerMillionTokens", outputPerMillionTokens)
         );
 
     public Task SetSharedSubscriptionJoinStateAsync(Guid joinId, string state) =>
@@ -326,6 +340,19 @@ internal sealed class DatabaseAdministration(string connectionString)
 
     public Task<HeldTransaction> BeginBillingSettingChangeAsync(string name, string value) =>
         HoldAsync("UPDATE billing.settings SET value = @value WHERE name = @name", target: null, ("name", name), ("value", value));
+
+    public Task<HeldTransaction> BeginAiModelPriceInsertAsync(string model, DateOnly validFrom) =>
+        HoldAsync(
+            InsertAiModelPrice,
+            target: null,
+            ("model", model),
+            ("validFrom", validFrom),
+            ("inputPerMillionTokens", 1m),
+            ("outputPerMillionTokens", 1m)
+        );
+
+    public Task<HeldTransaction> LockAiModelPriceRowAsync(Guid priceId) =>
+        HoldAsync("SELECT id FROM ai.model_prices WHERE id = @target FOR UPDATE", priceId);
 
     public Task<HeldTransaction> BeginLastRequestUpdateAsync(Guid userId, DateOnly lastRequestOn) =>
         HoldAsync("UPDATE identity.users SET last_request_on = @lastRequestOn WHERE id = @target RETURNING id", userId, ("lastRequestOn", lastRequestOn));
