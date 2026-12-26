@@ -2,6 +2,9 @@
 <p class="mt-4">
 	Mit diesen Preisen des KI-Anbieters rechnet der <a routerLink="/ki-verbrauch" class="link">KI-Verbrauch</a> Tokens in US-Dollar um. Alle Beträge gelten je Million Tokens. Ein Preis gilt ab seinem Tag nach deutscher Zeit, bis ein neuerer desselben Modells beginnt. Eine Änderung wirkt auf alle Tage, für die der Preis gilt oder galt, auch auf vergangene.
 </p>
+<p class="mt-4">
+	Die aktuellen Preise stehen in der <a href="https://platform.claude.com/docs/de/about-claude/pricing" target="_blank" rel="noreferrer" class="link">Preisliste von Anthropic</a> (neuer Tab), Input in der Spalte „Eingabe“ und Output in der Spalte „Ausgabe“, beide unter „Basis-Tokens“.
+</p>
 @if (groups(); as groups) {
 	@if (store.isOutdated()) {
 		@if (isRefreshing()) {
