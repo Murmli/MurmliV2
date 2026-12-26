@@ -5,7 +5,7 @@
 <p class="mt-4 border-l-4 border-primary pl-3">
 	Aufrufe ohne lesbare Antwort, etwa nach einer Zeitüberschreitung, fehlen hier. Die Rechnung des Anbieters kann deshalb höher sein.
 </p>
-@if (period()) {
+@if (store.period()) {
 	<form [formRoot]="periodForm" class="mt-8 flex flex-wrap items-end gap-x-6 gap-y-4" aria-label="Zeitraum">
 		<label class="flex flex-col gap-1">
 			Von
@@ -22,18 +22,18 @@
 			Dieser Zeitraum ist nicht möglich. Gib beide Tage an, das Ende nicht vor dem Beginn und höchstens 366 Tage.
 		</p>
 	}
-	@if (defaultReport.error() && !hasFailed()) {
+	@if (store.hasTodayFailed() && !store.hasFailed()) {
 		<p role="alert" class="mt-4 text-primary-text">Die Schnellauswahl konnte nicht geladen werden.</p>
-		<button type="button" class="button mt-3" (click)="retry()">Schnellauswahl erneut laden</button>
+		<button type="button" class="button mt-3" (click)="store.retry()">Schnellauswahl erneut laden</button>
 	} @else {
 		<div class="mt-4 flex flex-wrap gap-3">
 			@for (dayCount of dayCounts; track dayCount) {
-				<button type="button" class="button" [attr.aria-disabled]="today() === null" (click)="showLastDays(dayCount)">Letzte {{ dayCount }} Tage</button>
+				<button type="button" class="button" [attr.aria-disabled]="store.today() === null" (click)="showLastDays(dayCount)">Letzte {{ dayCount }} Tage</button>
 			}
 		</div>
 	}
 }
-@if (usage(); as usage) {
+@if (store.usage(); as usage) {
 	<section class="mt-10">
 		<h2 class="text-xl font-semibold">Summe vom {{ usage.from | date: "dd.MM.yyyy" }} bis {{ usage.to | date: "dd.MM.yyyy" }}</h2>
 		<dl class="mt-4 grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -48,7 +48,7 @@
 			<div class="mt-6 border-l-4 border-primary pl-3">
 				<p class="font-semibold text-primary-text">Die Kosten sind unvollständig, denn für diese Modelle fehlt ein Preis:</p>
 				<ul class="mt-1">
-					@for (missing of missingPrices(); track missing.model) {
+					@for (missing of store.missingPrices(); track missing.model) {
 						<li>
 							<span class="font-mono wrap-anywhere">{{ missing.model }}</span>
 							@if (missing.dayCount === 1) {
@@ -142,9 +142,9 @@
 			</table>
 		</div>
 	</section>
-} @else if (report().isLoading()) {
+} @else if (store.isLoading()) {
 	<p role="status" class="mt-10 text-ink-secondary">Der Verbrauch wird geladen.</p>
-} @else if (hasFailed()) {
+} @else if (store.hasFailed()) {
 	<p role="alert" class="mt-10 text-primary-text">Der Verbrauch konnte nicht geladen werden.</p>
-	<button type="button" class="button mt-6" (click)="retry()">Erneut versuchen</button>
+	<button type="button" class="button mt-6" (click)="store.retry()">Erneut versuchen</button>
 }

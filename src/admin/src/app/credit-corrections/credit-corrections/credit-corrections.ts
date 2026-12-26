@@ -1,4 +1,4 @@
-import { HttpErrorResponse, httpResource } from "@angular/common/http";
+import { HttpErrorResponse } from "@angular/common/http";
 import {
 	Component,
 	computed,
@@ -10,38 +10,26 @@ import {
 	viewChild,
 } from "@angular/core";
 import { FormField, FormRoot, form, validate } from "@angular/forms/signals";
-import { CONFIGURATION } from "../../configuration";
-import { Session } from "../../session/session";
 import { replaceLostFocus } from "../../shared/lost-focus";
-import type { AccountSearchResult } from "../account";
 import { AccountCredits } from "../account-credits/account-credits";
 import { AccountSummary } from "../account-summary/account-summary";
+import { CreditCorrectionsStore } from "../credit-corrections-store";
 
-// Term and chosen account stay out of the address, the browser would keep them in its history
 @Component({
 	imports: [AccountCredits, AccountSummary, FormField, FormRoot],
+	providers: [CreditCorrectionsStore],
 	selector: "app-credit-corrections",
 	templateUrl: "./credit-corrections.html",
 })
 export class CreditCorrections {
-	private readonly session = inject(Session);
-	private readonly searchUrl =
-		`${inject(CONFIGURATION).apiOrigin}/v1/admin/accounts/search`;
-	// An object, so searching for the same term again asks the server again
-	private readonly search = signal<{ readonly term: string } | undefined>(
-		undefined,
-	);
-	protected readonly result = httpResource<AccountSearchResult>(() => {
-		const body = this.search();
-		return body && { url: this.searchUrl, method: "POST", body };
-	});
+	protected readonly store = inject(CreditCorrectionsStore);
 	private readonly entry = signal("");
 	private readonly isEntryRefused = linkedSignal({
 		source: this.entry,
 		computation: () => false,
 	});
 	protected readonly isRefused = computed(() => {
-		const error = this.result.error();
+		const error = this.store.result.error();
 		return (
 			this.isEntryRefused() ||
 			(error instanceof HttpErrorResponse && error.status === 400)
@@ -55,7 +43,7 @@ export class CreditCorrections {
 			),
 		{
 			submission: {
-				action: async () => this.search.set({ term: this.entry().trim() }),
+				action: async () => this.store.search(this.entry().trim()),
 				onInvalid: () => {
 					this.isEntryRefused.set(true);
 					this.searchForm().focusBoundControl();
@@ -63,21 +51,11 @@ export class CreditCorrections {
 			},
 		},
 	);
-	protected readonly accountId = signal<string | null>(null);
 	private readonly injector = inject(Injector);
 	private readonly termField = viewChild<ElementRef<HTMLElement>>("termField");
 
-	protected chooseOwnAccount(): void {
-		const state = this.session.state();
-		if (state.status === "signed-in") {
-			this.accountId.set(state.accountId);
-		}
-	}
-
 	protected close(): void {
-		this.accountId.set(null);
-		// The balances may have changed
-		this.result.reload();
+		this.store.close();
 		replaceLostFocus(this.injector, this.termField);
 	}
 }

@@ -1,4 +1,3 @@
-import { HttpErrorResponse } from "@angular/common/http";
 import {
 	afterNextRender,
 	Component,
@@ -20,13 +19,11 @@ import {
 } from "@angular/forms/signals";
 import { ConfirmDialog } from "../../shared/confirm-dialog/confirm-dialog";
 import { DateField } from "../../shared/date-field";
-import { hasProblemType } from "../../shared/problem-type";
+import type { AiModelPrice } from "../ai-model-price";
 import {
-	type AiModelPrice,
-	type AiModelPriceState,
-	isSameState,
-} from "../ai-model-price";
-import { AiModelPriceStore } from "../ai-model-price-store";
+	type AiModelPriceOutcome,
+	AiModelPriceStore,
+} from "../ai-model-price-store";
 import {
 	createDraft,
 	describeState,
@@ -34,10 +31,6 @@ import {
 	readAmount,
 	readDraft,
 } from "../ai-model-price-value";
-
-const priceExists = "tag:murmli.de,2026:ai-model-price-exists";
-const priceChanged = "tag:murmli.de,2026:ai-model-price-changed";
-const priceNotFound = "tag:murmli.de,2026:ai-model-price-not-found";
 
 @Component({
 	imports: [ConfirmDialog, DateField, FormField, FormRoot],
@@ -52,18 +45,7 @@ export class AiModelPriceEditor {
 	protected readonly describeState = describeState;
 	protected readonly amounts = ["input", "output"] as const;
 	protected readonly status = signal<
-		| "idle"
-		| "checking"
-		| "not-loaded"
-		| "unchanged"
-		| "exists"
-		| "saving"
-		| "rejected"
-		| "failed"
-		| "outcome-unknown"
-		| "changed"
-		| "deleted"
-		| "conflict-not-loaded"
+		"idle" | "checking" | "saving" | AiModelPriceOutcome
 	>("idle");
 	protected readonly isBusy = computed(
 		() => this.status() === "checking" || this.status() === "saving",
@@ -121,120 +103,27 @@ export class AiModelPriceEditor {
 	}
 
 	private async confirmAndSave(): Promise<undefined> {
-		const model = this.model();
+		const known = this.knownPrice();
 		const state = this.newState();
-		if (
-			state !== null &&
-			(await this.checkAgainstDatabase(model, state)) &&
-			(await this.dialog().confirm())
-		) {
-			await this.save(model, state);
-		}
-	}
-
-	// Asks the database only before a refusal, the page can be older
-	private async checkAgainstDatabase(
-		model: string,
-		state: AiModelPriceState,
-	): Promise<boolean> {
-		if (this.findObstacle(model, state) !== null) {
-			this.status.set("checking");
-			if (!(await this.store.refresh())) {
-				this.status.set("not-loaded");
-				return false;
-			}
-			const known = this.knownPrice();
-			const current = this.findCurrentPrice();
-			if (known && !(current && isSameState(current.state, known.state))) {
-				this.reportConflict();
-				return false;
-			}
-		}
-		const obstacle = this.findObstacle(model, state);
-		this.status.set(obstacle ?? "idle");
-		return obstacle === null;
-	}
-
-	private findObstacle(
-		model: string,
-		state: AiModelPriceState,
-	): "unchanged" | "exists" | null {
-		const known = this.knownPrice();
-		if (known && isSameState(known.state, state)) {
-			return "unchanged";
-		}
-		return this.store
-			.prices()
-			.some(
-				(price) =>
-					price.model === model &&
-					price.state.validFrom === state.validFrom &&
-					price.id !== known?.id,
-			)
-			? "exists"
-			: null;
-	}
-
-	private async save(model: string, state: AiModelPriceState): Promise<void> {
-		const known = this.knownPrice();
-		this.status.set("saving");
-		try {
-			await (known
-				? this.store.change(known, state)
-				: this.store.add(model, state));
-		} catch (error) {
-			await this.reportFailure(error, model, state);
+		if (state === null) {
 			return;
 		}
-		this.saved.emit();
-	}
-
-	private async reportFailure(
-		error: unknown,
-		model: string,
-		state: AiModelPriceState,
-	): Promise<void> {
-		if (error instanceof HttpErrorResponse && error.status === 400) {
-			this.status.set("rejected");
-			return;
-		}
-		const isLoaded = await this.store.refresh();
-		if (hasProblemType(error, priceExists)) {
-			this.status.set("exists");
-		} else if (
-			hasProblemType(error, priceChanged) ||
-			hasProblemType(error, priceNotFound)
-		) {
-			if (isLoaded) {
-				this.reportConflict();
-			} else {
-				this.status.set("conflict-not-loaded");
+		const entry = { known, model: this.model(), state };
+		this.status.set("checking");
+		let outcome = await this.store.check(entry);
+		this.status.set(outcome ?? "idle");
+		if (outcome === null && (await this.dialog().confirm())) {
+			this.status.set("saving");
+			outcome = await this.store.save(entry);
+			// Stays busy once saved, or a click before the next rendering would still cancel
+			if (outcome !== "saved") {
+				this.status.set(outcome);
 			}
-		} else if (!isLoaded) {
-			this.status.set("outcome-unknown");
-		} else if (
-			// The server may have stored the price although its answer got lost
-			this.store
-				.prices()
-				.some(
-					(price) => price.model === model && isSameState(price.state, state),
-				)
-		) {
+		}
+		if (outcome === "saved") {
 			this.saved.emit();
-		} else {
-			this.status.set("failed");
+		} else if (outcome === "changed" || outcome === "deleted") {
+			this.knownPrice.set(this.store.findCurrentPrice(known));
 		}
-	}
-
-	private reportConflict(): void {
-		const current = this.findCurrentPrice();
-		this.knownPrice.set(current);
-		this.status.set(current ? "changed" : "deleted");
-	}
-
-	private findCurrentPrice(): AiModelPrice | null {
-		return (
-			this.store.prices().find(({ id }) => id === this.knownPrice()?.id) ?? null
-		);
 	}
 }

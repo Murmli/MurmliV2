@@ -33,7 +33,7 @@ export class SignIn {
 
 	constructor() {
 		// Apple's popup can still fail after a sign-in with Google
-		this.attempt.failure.set(null);
+		this.attempt.forgetFailure();
 		void this.providers.google.load();
 		if (this.testUserSignIn === null) {
 			void this.providers.apple.load();

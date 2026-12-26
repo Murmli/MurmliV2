@@ -17,12 +17,12 @@ interface SettingGroup {
 	templateUrl: "./settings.html",
 })
 export class Settings {
-	protected readonly list = inject(SettingStore).list;
+	protected readonly store = inject(SettingStore);
 	protected readonly page = computed(() => {
-		if (!this.list.hasValue()) {
+		if (!this.store.list.hasValue()) {
 			return null;
 		}
-		const { appliesWithinSeconds, settings } = this.list.value();
+		const { appliesWithinSeconds, settings } = this.store.list.value();
 		const groups = new Map<string, SettingGroup>();
 		for (const setting of settings) {
 			const text = findSettingText(setting.name);

@@ -14,9 +14,9 @@
 			</div>
 		</section>
 	}
-} @else if (list.isLoading()) {
+} @else if (store.list.isLoading()) {
 	<p role="status" class="mt-4 text-ink-secondary">Die Einstellungen werden geladen.</p>
 } @else {
 	<p role="alert" class="mt-4 text-primary-text">Die Einstellungen konnten nicht geladen werden.</p>
-	<button type="button" class="button mt-6" (click)="list.reload()">Erneut versuchen</button>
+	<button type="button" class="button mt-6" (click)="store.reload()">Erneut versuchen</button>
 }
