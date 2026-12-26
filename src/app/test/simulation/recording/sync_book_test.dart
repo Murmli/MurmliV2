@@ -40,6 +40,7 @@ void main() {
       'hasMore': false,
       'serverTime': 2,
     }),
+    isReceived: true,
   );
 
   List<(String, SyncResultStatus, SyncRejectionReason?)> recordedResults() => [
@@ -121,7 +122,21 @@ void main() {
     );
   });
 
+  Matcher throwsNaming(List<String> texts) => throwsA(
+    isA<StateError>().having(
+      (error) => error.message,
+      'message',
+      allOf([for (final text in texts) contains(text)]),
+    ),
+  );
+
   test('record_AlreadyProcessed_YieldsOriginalDecision', () {
+    record(
+      commandIds: ['first'],
+      results: [
+        {'commandId': 'first', 'status': 'rejected', 'reason': 'limitExceeded'},
+      ],
+    );
     record(
       commandIds: ['first'],
       results: [
@@ -133,14 +148,72 @@ void main() {
       ],
     );
 
-    expect(recordedResults(), [
-      (
-        'record of first',
-        SyncResultStatus.rejected,
-        SyncRejectionReason.limitExceeded,
-      ),
-    ]);
+    const decision = (
+      'record of first',
+      SyncResultStatus.rejected,
+      SyncRejectionReason.limitExceeded,
+    );
+    expect(recordedResults(), [decision, decision]);
   });
+
+  for (final status in ['applied', 'ignored', 'rejected', 'failed']) {
+    test('record_FinallyAnsweredCommandIsNow_${status}_Throws', () {
+      record(
+        commandIds: ['first'],
+        results: [
+          {'commandId': 'first', 'status': 'applied'},
+        ],
+      );
+
+      expect(
+        () => record(
+          commandIds: ['first'],
+          results: [
+            {'commandId': 'first', 'status': status},
+          ],
+        ),
+        throwsNaming(['first', status]),
+      );
+    });
+  }
+
+  for (final status in ['failed', 'accepted']) {
+    test('record_AlreadyProcessedAfterOnly_${status}_Throws', () {
+      record(
+        commandIds: ['first'],
+        results: [
+          {'commandId': 'first', 'status': status},
+        ],
+      );
+
+      expect(
+        () => record(
+          commandIds: ['first'],
+          results: [
+            {
+              'commandId': 'first',
+              'status': 'alreadyProcessed',
+              'original': {'status': 'applied'},
+            },
+          ],
+        ),
+        throwsNaming(['first', 'never']),
+      );
+    });
+
+    test('record_FinalResultAfter_${status}_IsKept', () {
+      for (final result in [status, 'applied']) {
+        record(
+          commandIds: ['first'],
+          results: [
+            {'commandId': 'first', 'status': result},
+          ],
+        );
+      }
+
+      expect(recordedResults().last.$2, SyncResultStatus.applied);
+    });
+  }
 
   test('record_StatusOtherThan200_KeepsCommandsWithoutResponse', () {
     book.record(
@@ -151,6 +224,7 @@ void main() {
       },
       statusCode: 503,
       responseBody: 'Service Unavailable',
+      isReceived: true,
     );
 
     final exchange = book.exchanges.single;

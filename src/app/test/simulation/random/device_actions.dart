@@ -10,6 +10,7 @@ import 'package:app/app/features/shopping_list/sync/shopping_list_item_data_type
 import 'package:drift/drift.dart';
 
 import '../device/simulated_device.dart';
+import '../environment/network_fault.dart';
 import '../environment/simulation_bootstrap.dart';
 import 'action_effects.dart';
 import 'item_edit_choice.dart';
@@ -93,11 +94,13 @@ const List<({String text, List<NewShoppingItem> items})> _itemTexts = [
 ];
 
 /// The description names lists and items by label, because their ids differ
-/// between two runs of a seed.
+/// between two runs of a seed. The run returns the fault that took effect. The
+/// fault is null for an action without a round.
 typedef PlannedAction = ({
   RandomAction kind,
   String description,
-  Future<void> Function() run,
+  NetworkFault? fault,
+  Future<NetworkFault?> Function() run,
 });
 
 /// Turns random steps into actions of the devices and labels what they create.
@@ -118,7 +121,11 @@ class DeviceActions {
     _registerList(list.id);
   }
 
-  Future<PlannedAction> plan(SimulatedDevice device, RandomStep step) async {
+  Future<PlannedAction> plan(
+    SimulatedDevice device,
+    RandomStep step,
+    DrawnFault? fault,
+  ) async {
     final undo = device.undo..forgetExpired();
     final database = device.database;
     final effects = ActionEffects(database, deviceName: device.name);
@@ -159,8 +166,19 @@ class DeviceActions {
         isTakeBackOffered: heldItems.isNotEmpty,
       )),
     );
-    PlannedAction planned(String description, Future<void> Function() run) =>
-        (kind: kind, description: description, run: run);
+    PlannedAction planned(String description, Future<void> Function() run) => (
+      kind: kind,
+      description: description,
+      fault: null,
+      run: () async {
+        await run();
+        return null;
+      },
+    );
+    PlannedAction plannedRound(
+      String description,
+      Future<NetworkFault?> Function() run,
+    ) => (kind: kind, description: description, fault: fault?.fault, run: run);
 
     switch (kind) {
       case RandomAction.createList:
@@ -314,9 +332,15 @@ class DeviceActions {
           },
         );
       case RandomAction.synchronize:
-        return planned('synchronize', device.synchronize);
+        return plannedRound(
+          'synchronize',
+          () => device.synchronize(fault: fault),
+        );
       case RandomAction.requestFullState:
-        return planned('request the full state', device.requestFullState);
+        return plannedRound(
+          'request the full state',
+          () => device.requestFullState(fault: fault),
+        );
       case RandomAction.attemptRoundOffline:
         return planned('attempt a round offline', device.attemptRoundOffline);
       case RandomAction.goOffline:
@@ -327,18 +351,23 @@ class DeviceActions {
           () async => device.isOffline = false,
         );
       case RandomAction.sendToBackground:
-        return planned(
+        return plannedRound(
           'go to the background and come back',
-          device.sendToBackground,
+          () => device.sendToBackground(fault: fault),
         );
       case RandomAction.restart:
         return planned('restart', device.restart);
       case RandomAction.signOut:
         return planned('sign out', device.signOut);
       case RandomAction.signIn:
-        return planned('sign in', () async {
+        return plannedRound('sign in', () async {
           await _simulation.signIn(device);
-          await device.synchronize();
+          final effective = await device.synchronize(fault: fault);
+          if (effective != null) {
+            // Without a first sync the device cannot write.
+            await device.synchronize();
+          }
+          return effective;
         });
     }
   }

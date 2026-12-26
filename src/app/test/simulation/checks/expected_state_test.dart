@@ -279,13 +279,7 @@ void main() {
       )
       ..record(
         commands: [rename],
-        results: [
-          {
-            'commandId': 'rename',
-            'status': 'alreadyProcessed',
-            'original': {'status': 'applied'},
-          },
-        ],
+        results: [repeatedResultOf(rename, 'applied')],
       );
 
     expect(itemRow(), containsPair('name', 'Hafermilch'));
@@ -439,6 +433,45 @@ void main() {
 
     expect(expectedSnapshot()['shopping_lists'], {
       'first list': {'id': 'first list', 'name': ''},
+    });
+  });
+
+  group('ignored rename of the first list', () {
+    void recordIgnoredRename({required int time}) {
+      final rename = listCommand(
+        'rename',
+        kind: 'setFields',
+        listId: 'first list',
+        time: time,
+        fields: {'name': 'Einkauf'},
+      );
+      recorder
+        ..record(
+          serverTime: 2000,
+          scopes: [
+            personalBlock(),
+            listBlock('first list', records: [listRecord('first list')]),
+          ],
+        )
+        ..record(
+          serverTime: 3000,
+          commands: [rename],
+          results: [resultOf(rename, 'ignored')],
+        );
+    }
+
+    test('apply_OlderThanCreation_KeepsEmptyName', () {
+      recordIgnoredRename(time: 1999);
+
+      expect(expectedSnapshot()['shopping_lists'], {
+        'first list': {'id': 'first list', 'name': ''},
+      });
+    });
+
+    test('apply_AsOldAsCreation_Fails', () {
+      recordIgnoredRename(time: 2000);
+
+      expect(expectedSnapshot, failsWith('ignored command rename'));
     });
   });
 

@@ -18,6 +18,8 @@ class ExchangeRecorder {
     List<Json>? results,
     List<Json> scopes = const [],
     List<Json> removedScopes = const [],
+    int serverTime = 1,
+    bool isReceived = true,
   }) => book.record(
     deviceName: deviceName,
     request: {
@@ -39,8 +41,9 @@ class ExchangeRecorder {
       'coversAllScopes': false,
       'token': 'token',
       'hasMore': false,
-      'serverTime': 1,
+      'serverTime': serverTime,
     }),
+    isReceived: isReceived,
   );
 }
 
@@ -48,6 +51,12 @@ Json resultOf(Json command, String status, {String? reason}) => {
   'commandId': command['id'],
   'status': status,
   'reason': ?reason,
+};
+
+Json repeatedResultOf(Json command, String status, {String? reason}) => {
+  'commandId': command['id'],
+  'status': 'alreadyProcessed',
+  'original': {'status': status, 'reason': ?reason},
 };
 
 Json listCommand(

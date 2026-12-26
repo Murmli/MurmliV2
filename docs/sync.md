@@ -1278,7 +1278,7 @@ Die Simulation lässt Geräte ohne Oberfläche, gebaut aus den Providern und dem
 
 Im festen Ablauf melden sich zwei Geräte desselben, je Lauf neuen Nutzers an und gleichen ab. Gerät a legt eine Liste mit einem Artikel an, und nach dem Abgleich haben beide denselben lokalen Stand. Dann meldet sich a ab, und b startet neu: a hat keine Sitzung und keine Listen mehr, b bleibt angemeldet und behält seinen Stand.
 
-Entschieden, noch nicht gebaut: Störungen der Übertragung, verstellte Uhren, Gleichzeitigkeit, Eingriffe am Server und mehrere Nutzer mit geteilten Listen. Entfällt, sobald [#136](https://github.com/Murmli/MurmliV2/issues/136) abgeschlossen ist.
+Entschieden, noch nicht gebaut: Gleichzeitigkeit, Eingriffe am Server und mehrere Nutzer mit geteilten Listen. Entfällt, sobald [#136](https://github.com/Murmli/MurmliV2/issues/136) abgeschlossen ist.
 
 Start in `src/app` mit `fvm dart run tool/sync_simulation.dart` (in VS Code die Task `App: sync simulation`). Der Befehl läuft unter Windows, macOS und Linux. Er braucht Docker, startet es aber nie selbst. Ohne Argumente laufen der feste Ablauf und die Startwerte 1 bis 5 mit je 100 Schritten. `--seeds 17` oder `--seeds 1-200` wählt andere Startwerte und lässt den festen Ablauf weg, `--steps` die Zahl der Schritte (1 bis 400).
 
@@ -1300,9 +1300,27 @@ Vor jedem Schritt rückt die gemeinsame Uhr um 0 bis 8 s vor. Jeder Startwert be
 
 Derselbe Startwert ergibt dieselben Schritte, und die ersten 100 von 400 Schritten sind dieselben wie bei 100. Dafür zieht jeder Schritt gleich viele Zufallszahlen, auch wenn er sie nicht braucht, und Ziele wählt der Lauf nach der Reihenfolge, in der er sie angelegt hat, denn die IDs sind jedes Mal andere.
 
-Am Ende gehen alle Geräte online, melden sich bei Bedarf an, lassen ihre Haltezeiten ablaufen und gleichen ab. Wie oft jede Aktion vorkam und welche nie, steht im Protokoll.
+Etwa die Hälfte der Runden beim Abgleichen, beim Gang in den Hintergrund, beim Anfordern des vollständigen Stands und beim Anmelden läuft ungestört. Die übrigen trifft je eine dieser Störungen, alle gleich oft (`NetworkFault` in `src/app/test/simulation/environment/network_fault.dart`):
 
-Schlägt ein Startwert fehl, nennt die Ausgabe den Schritt, die Ursache, die letzten 20 Schritte und den Befehl, der den Lauf wiederholt. Alle Schritte stehen im Protokoll. Der volle Umfang mit `--seeds 1-200 --steps 400` dauerte am 2026-12-25 auf einem Mac 14 Minuten und war grün.
+| Störung | Was das Gerät erlebt | Verarbeitet der Server die Anfrage? |
+| --- | --- | --- |
+| `requestLost` | Verbindungsfehler | nein |
+| `serverUnavailable` | 502 mit HTML | nein |
+| `retryAfter` | 503 `service-unavailable` mit `Retry-After` | nein |
+| `foreignBadRequest` | 400 mit HTML, wie von einer Zwischenstation | nein |
+| `answerLost` | Verbindungsfehler | ja |
+| `errorAfterProcessing` | 500 ohne JSON | ja |
+| `answerTruncated` | 200 mit der ersten Hälfte der Antwort | ja |
+| `commandFailed` | ein Kommando mit dem Ergebnis `failed`, spätere ohne Ergebnis | nur die Kommandos davor |
+| `commandAccepted` | das letzte Kommando mit dem Ergebnis `accepted` | alle anderen Kommandos |
+
+Die letzten beiden brauchen ein Kommando in der Anfrage, sonst bleibt die Runde ungestört. Dasselbe Kommando bekommt höchstens viermal `failed`, damit die App keines aussortiert. Nach einer Störung folgt kein neuer Versuch, die wartenden Kommandos gehen mit einer späteren Runde noch einmal an den Server. Nur beim Anmelden folgen gleich ungestörte Runden, weil ein Gerät ohne ersten Abgleich nichts schreiben kann. Der erste Abgleich des Laufs und sein Ende bleiben ungestört. Die Störungen kommen aus einer eigenen Zufallsfolge desselben Startwerts, auch sie zieht je Schritt gleich viele Zahlen.
+
+Jedes Gerät beginnt mit einer zufälligen Abweichung seiner Uhr von der gemeinsamen: keine, 4 s, 3 Minuten oder 5 Stunden, jeweils vor oder nach (`ClockOffset` in `src/app/test/simulation/random/disturbances/random_clock.dart`). In etwa jedem vierten Lauf stellt außerdem ungefähr jeder zwanzigste Schritt die Uhr des handelnden Geräts vor dessen Aktion auf eine andere dieser Abweichungen. Auch die Uhren haben eine eigene Zufallsfolge des Startwerts mit gleich vielen Zahlen je Schritt. Das frische Gerät am Ende geht genau. Haltezeiten der App laufen nach der Uhr des Geräts, die Angebote zum Zurücknehmen nach der gemeinsamen.
+
+Am Ende gehen alle Geräte online, melden sich bei Bedarf an und gleichen ab. Gehaltene Kommandos geben sie dabei frei wie beim Gang in den Hintergrund, denn nach dem Zurückstellen einer Uhr dauerte ihre Haltezeit noch Stunden. Wie oft jede Aktion, jede Störung, jede Abweichung am Anfang, jede Änderung einer Uhr und jeder Grund einer Ablehnung vorkam und welche nie, steht im Protokoll, ebenso die Abweichungen am Anfang sowie Störung und Änderung der Uhr bei jedem Schritt.
+
+Schlägt ein Startwert fehl, nennt die Ausgabe den Schritt, die Ursache, die letzten 20 Schritte und den Befehl, der den Lauf wiederholt. Alle Schritte stehen im Protokoll. Der volle Umfang mit `--seeds 1-200 --steps 400` dauerte am 2026-12-26 auf einem Mac 14 Minuten und war grün.
 
 #### Prüfungen
 
@@ -1312,15 +1330,23 @@ Direkt nach jeder Aktion an Listen, Artikeln, Kategorien und Einstellungen steht
 
 Nach jedem Schritt gilt für das Gerät, das ihn ausgeführt hat, und am Ende für alle:
 
-- Es zeigt den Sollstand nach seiner letzten Antwort und darüber seine eigenen wartenden Kommandos.
-- Kein Kommando verschwindet aus der Warteschlange ohne Ergebnis, Zurücknehmen, entfernten Bereich oder Abmelden. Ein Zurücknehmen entschuldigt nur die Kommandos der zurückgenommenen Aktion.
-- Jedes gesendete Kommando hat genau ein Ergebnis, und ein endgültiges ändert sich nie.
-- Zu jedem abgelehnten Kommando gibt es genau einen Hinweis, außer dieselbe Antwort entfernt seinen Bereich. Einen entfernten Bereich meldet nur dann ein Hinweis, wenn ihn nicht das eigene Konto entfernt hat. Weitere Hinweise und gemeldete Probleme gibt es nicht. Solange nur ein Nutzer mitspielt, lässt jeder Hinweis den Lauf scheitern, denn er steht für eine verlorene Änderung.
+- Es zeigt den Sollstand nach der letzten Antwort, die es bekommen hat, und darüber seine eigenen wartenden Kommandos.
+- Kein Kommando verschwindet aus der Warteschlange ohne Ergebnis, Zurücknehmen, entfernten Bereich oder Abmelden. Ein Ergebnis oder ein entfernter Bereich zählt erst, wenn die Antwort das Gerät erreicht hat. Ein Zurücknehmen entschuldigt nur die Kommandos der zurückgenommenen Aktion.
+- Jedes Kommando, das den Server erreicht, hat genau ein Ergebnis, und ein endgültiges ändert sich nie. Das gilt auch für Antworten, die das Gerät nie bekommen hat.
+- Ein Kommando mit endgültigem Ergebnis beantwortet der Server bei jeder Wiederholung mit `alreadyProcessed`, ein anderes nie. So fällt eine zweite Ausführung auch auf, wenn sie dasselbe ergibt.
+- Eine gestörte Runde endet so, wie es ihre Störung verlangt. Außer bei `commandFailed` und `commandAccepted` ändert sie am Gerät nichts, weder Stand noch Warteschlange, Zustand des Abgleichs oder Hinweise.
+- Zu jedem abgelehnten Kommando gibt es genau einen Hinweis, sobald das Gerät die Ablehnung bekommen hat, außer dieselbe Antwort entfernt seinen Bereich. Einen entfernten Bereich meldet nur dann ein Hinweis, wenn ihn nicht das eigene Konto entfernt hat. Weitere Hinweise gibt es nicht. Als Problem meldet die App nur jede abgeschnittene Antwort (`answerTruncated`), und zwar genau einmal.
+- Jede Ablehnung hat eine nachgewiesene Ursache (`decision_rules.dart` in `src/app/test/simulation/checks`), und ein Kommando außerhalb der [Zeitgrenzen](#zeit) übernimmt oder ignoriert der Server nie. Geprüft wird die erste Entscheidung über ein Kommando gegen die `serverTime` ihrer Antwort. Ursachen sind nur:
+  - `clockAhead` und `tooOld`: Die Zeit des Kommandos liegt mehr als 5 Minuten nach oder mehr als eine Stunde (die Aufbewahrung der Umgebung) vor der des Servers, und es entstand, während die Uhr seines Geräts nicht korrigiert war, also zwischen einer Änderung und der nächsten Antwort mit 200, die das Gerät bekommt. Eine gleichbleibende Abweichung führt deshalb nie zu einer Ablehnung, auch nicht eine von Stunden.
+  - `noAccess`: Der Server hat das Anlegen dieser Liste abgelehnt, oder das eigene Konto hat sie gelöscht.
+- Ein entfernter Bereich mit `removedByOwnAccount: false` kommt nur vor, wenn der Server das Anlegen dieser Liste abgelehnt hat. Die App zeigt dafür den Hinweis `removedScope` und keinen zur Ablehnung.
 - Der Server ignoriert ein Kommando nur, wenn sein Ziel gelöscht ist oder fehlt oder jede gesendete Feldgruppe eine neuere Zeit hat.
 
 Am Ende gleichen zusätzlich alle Geräte einem frisch angemeldeten und dem Sollstand, und keine Warteschlange enthält noch etwas.
 
-Grenzen: Welche Ablehnungen zu Recht kommen, unterscheidet der Lauf nicht, das decken die Tests des Backends ab. Die Regel zu erwarteten Hinweisen prüfen bisher nur Tests ohne Umgebung.
+Der feste Ablauf verlangt statt der Regeln zu Ablehnungen, dass kein Gerät einen Hinweis hat.
+
+Grenzen: Die Ablehnungen `invalid`, `limitExceeded` und `accountMayNotWrite` kommen in den Läufen nicht vor und ließen sie scheitern, sie decken die Tests des Backends ab. Eine Anfrage, die nie eine Antwort bekommt, kommt nicht vor, weil die App dann 60 s echte Zeit wartet. Ein Kommando, das die App nach fünfmal `failed` aussortiert, kommt auch nicht vor. Wartezeiten nach einer Störung prüft der Lauf nicht, denn sie liegen im `SyncScheduler`, den er nicht nutzt.
 
 #### Abbruch und Reste
 
@@ -1340,7 +1366,7 @@ Für wiederholte Läufe startet man die Umgebung in einem zweiten Terminal mit d
 
 #### Ersetzte Teile
 
-Ersetzt ist nur, was ein echtes Gerät, die Oberfläche oder `auth` bräuchte, und der Logger:
+Ersetzt ist nur, was ein echtes Gerät, die Oberfläche oder `auth` bräuchte, dazu der Logger und, für die Störungen, das Netz:
 
 | Ersetzt | Womit | Grund |
 | --- | --- | --- |
@@ -1352,7 +1378,8 @@ Ersetzt ist nur, was ein echtes Gerät, die Oberfläche oder `auth` bräuchte, u
 | Datenbankdatei | Datenbank im Speicher (`NativeDatabase.memory()`) | Kein Gerät schreibt auf die Platte; Schema und Datenbankcode sind die der App. |
 | Netzstatus | immer verbunden | Er kommt von der Plattform eines Geräts. |
 | Netz eines Geräts, das offline ist | Die Adapter von API und `auth` lassen jede Anfrage vor dem Senden mit einem Verbindungsfehler scheitern | Der Netzstatus allein hält keine Runde auf, und der Server darf von einem Gerät ohne Netz nichts sehen. |
-| Uhr | die gestellte Uhr des Servers, die der Zufallslauf vor jedem Schritt vorstellt, bei Gerät b 4 s voraus | Die Zeiten der Geräte müssen zur gestellten Uhr der Umgebung passen, und Geräte gehen nie ganz gleich. |
+| Netz mit Störungen | Der `RedirectingApiAdapter` verliert, kürzt oder verfälscht einzelne Anfragen an `/v1/sync` und ihre Antworten | Eine echte Verbindung bricht nicht auf Abruf und nicht bei jedem Lauf an derselben Stelle ab. `failed` und `accepted` liefert der Server in einem Lauf von selbst nicht. |
+| Uhr | die gestellte Uhr des Servers, die der Zufallslauf vor jedem Schritt vorstellt, mit der Abweichung des Geräts: im festen Ablauf 4 s bei Gerät b, im Zufallslauf [je Lauf andere](#zufällige-läufe) | Die Zeiten der Geräte müssen zur gestellten Uhr der Umgebung passen, und Geräte gehen nie ganz gleich, manche um Stunden falsch. |
 | Haltezeiten und Rückgängig der Einkaufsliste in der Oberfläche | `ShoppingUndo` hält, nimmt zurück und lässt nach der gestellten Uhr verfallen, über dieselben Provider wie die Oberfläche | Ein Gerät der Simulation hat keine Widgets. Fehler im Ablauf der Oberfläche selbst findet die Simulation deshalb nicht. |
 | Fehlerberichte | `RecordingCrashReporter` | Ein Lauf sendet nichts, und er prüft, was die App gemeldet hätte. |
 | Logger | `Talker` ohne Konsolenausgabe | Die Ausgabe bleibt kurz; bei einem Fehler kommt sein Verlauf ins Protokoll. |
@@ -1376,18 +1403,19 @@ Eine Simulation, die nie scheitert, beweist nichts. Vor dem ersten Vertrauen in 
 
 1. Geänderte Datensätze fehlen im Abruf: in `SyncDataType<TRecord>.WriteRecordsAsync` (`Murmli.Backend.Sync/DataTypes/SyncDataType.cs`) `record.Version > afterVersion` durch `record.Version > afterVersion + 1` ersetzen.
 2. Eine ältere Änderung überschreibt eine neuere: in `SyncDataType<TRecord>.ApplyChanges` die Bedingung `isNew || commandTime >= change.Group.GetChangedAt(typedRecord)` durch `true` ersetzen.
-3. Ein wiederholt gesendetes Kommando wird ein zweites Mal ausgeführt: in `SyncCommandUnit.RunAttemptAsync` (`Murmli.Backend.Sync/Processing/SyncCommandUnit.cs`) das Ergebnis von `ClaimAsync` übergehen, statt bei einer vorhandenen Kommando-ID mit `ReadAlreadyProcessedAsync` zu antworten. Findbar erst, wenn die Simulation Anfragen wiederholt, also mit den Störungen der Übertragung.
+3. Ein wiederholt gesendetes Kommando wird ein zweites Mal ausgeführt: in `SyncCommandUnit.RunAttemptAsync` (`Murmli.Backend.Sync/Processing/SyncCommandUnit.cs`) das Ergebnis von `ClaimAsync` übergehen, statt bei einer vorhandenen Kommando-ID mit `ReadAlreadyProcessedAsync` zu antworten. Findbar ist das nur, weil die Störungen der Übertragung Anfragen wiederholen lassen.
 4. Wartende Kommandos werden nach einer Runde nicht erneut angewendet: in `SyncResponseApplier.apply` (`src/app/lib/app/core/sync/response/sync_response_applier.dart`) den Aufruf `local.reapplyQueuedCommands()` entfernen.
 5. Nach einer Runde werden alle wartenden Kommandos gelöscht: ebendort vor diesem Aufruf `await _database.delete(_database.syncCommands).go();` einfügen.
 
 Nach einer vollständigen Runde warten nur Kommandos mit Haltezeit. Die Fehler 4 und 5 fallen deshalb seltener auf als die am Server.
 
-| Fehler | Gefunden am 2026-12-25 | Prüfung |
+| Fehler | Gefunden | Prüfung |
 | --- | --- | --- |
-| 1 | Startwerte 1 bis 5, beim ersten Abgleich | unbekannter Bereich in einer Antwort |
-| 2 | Startwert 1 in Schritt 336, dazu 2, 4 und 5 | gezeigter Stand |
-| 4 | Startwert 2 in Schritt 223 | gezeigter Stand |
-| 5 | Startwert 2 in Schritt 42 | Warteschlange |
+| 1 | 2026-12-25: Startwerte 1 bis 5, beim ersten Abgleich | unbekannter Bereich in einer Antwort |
+| 2 | 2026-12-25: Startwert 1 in Schritt 336, dazu 2, 4 und 5 | gezeigter Stand |
+| 3 | 2026-12-26: Startwert 2 in Schritt 22, dazu 1, 3, 4 und 5 | `alreadyProcessed` bei jeder Wiederholung |
+| 4 | 2026-12-25: Startwert 2 in Schritt 223 | gezeigter Stand |
+| 5 | 2026-12-25: Startwert 2 in Schritt 42 | Warteschlange |
 
 ### Lasttests
 

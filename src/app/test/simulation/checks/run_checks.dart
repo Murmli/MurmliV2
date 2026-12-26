@@ -6,9 +6,13 @@ import 'package:flutter_test/flutter_test.dart';
 import '../device/device_snapshot.dart';
 import '../device/simulated_device.dart';
 import '../recording/sync_book.dart';
+import 'decision_rules.dart';
 import 'expected_rows.dart';
 import 'expected_state.dart';
 import 'queued_changes.dart';
+
+const _unreadableResponseProblem =
+    'problem Received an unreadable sync response';
 
 /// What a device holds after a step.
 typedef DeviceObservation = ({
@@ -18,6 +22,7 @@ typedef DeviceObservation = ({
   List<SyncCommand> queue,
   List<SyncNoticeRow> notices,
   List<String> problems,
+  int truncatedAnswerCount,
 });
 
 Future<DeviceObservation> observeDevice(SimulatedDevice device) async {
@@ -29,27 +34,44 @@ Future<DeviceObservation> observeDevice(SimulatedDevice device) async {
     queue: await database.select(database.syncCommands).get(),
     notices: await database.select(database.syncNotices).get(),
     problems: device.reportedProblems,
+    truncatedAnswerCount: device.armedFault.truncatedAnswerCount,
   );
 }
 
 /// Compares the devices of a run with what the rules of the sync demand.
 class RunChecks {
-  RunChecks(this._book);
+  /// Calls [onRejection] once for every command the server rejects.
+  RunChecks(
+    this._book, {
+    required void Function(SyncRejectionReason reason) onRejection,
+  }) : _decisionRules = DecisionRules(onRejection: onRejection);
 
   final SyncBook _book;
+  final DecisionRules _decisionRules;
   final _expectedState = ExpectedState();
   var _readExchangeCount = 0;
 
-  /// The expected state after the last response to each device.
+  /// The expected state after the last response each device received.
   final _bases = <String, DeviceSnapshot>{};
   final _expectedNotices = <String, List<String>>{};
 
   /// The final result of each command.
   final _decisions = <String, String>{};
 
+  /// The commands whose final result reached their device.
+  final _receivedResultIds = <String>{};
+
+  /// Has to run before the action that follows the change.
+  void noteClockChange(String deviceName) =>
+      _decisionRules.noteClockChange(deviceName);
+
   /// Has to run after every step of [device], so that no sign-out is missed.
   void checkStep(DeviceObservation device) {
+    final wasClockUncorrected = _decisionRules.isClockUncorrected(device.name);
     final failures = [..._readNewExchanges(), ..._checkDevice(device)];
+    _decisionRules.noteQueue([
+      for (final command in device.queue) command.id,
+    ], isClockUncorrected: wasClockUncorrected);
     if (failures.isNotEmpty) {
       fail(failures.join('\n'));
     }
@@ -96,8 +118,7 @@ class RunChecks {
       ))
         'shown state: $difference',
       ..._checkNotices(device),
-      for (final problem in device.problems)
-        'reported problems: ${device.name}: $problem',
+      ..._checkProblems(device),
     ];
   }
 
@@ -109,14 +130,18 @@ class RunChecks {
       if (response == null) {
         continue;
       }
-      _bases[exchange.deviceName] = _expectedState.snapshot();
-      failures.addAll(_checkResults(exchange, response));
+      failures
+        ..addAll(_checkResults(exchange, response))
+        ..addAll(_decisionRules.judge(exchange, response));
+      if (exchange.isReceived) {
+        _bases[exchange.deviceName] = _expectedState.snapshot();
+        _demandNotices(exchange.deviceName, response);
+      }
     }
     _readExchangeCount = _book.exchanges.length;
     return failures;
   }
 
-  /// Also collects the notices the response demands.
   List<String> _checkResults(SyncExchange exchange, RecordedResponse response) {
     final failures = [
       for (final command in exchange.commands.skip(response.results.length))
@@ -124,7 +149,25 @@ class RunChecks {
             '(${command.kind} ${command.dataType} ${command.recordId}) was '
             'sent without a result',
     ];
-    final notices = _expectedNotices.putIfAbsent(exchange.deviceName, () => []);
+    for (final result in response.results) {
+      if (!result.isFinal) {
+        continue;
+      }
+      final commandId = result.command.id;
+      final decision = [result.status.name, ?result.reason?.name].join(' ');
+      final earlier = _decisions.putIfAbsent(commandId, () => decision);
+      if (earlier != decision) {
+        failures.add(
+          'results: ${exchange.deviceName}: command $commandId was '
+          '$earlier and is now $decision',
+        );
+      }
+    }
+    return failures;
+  }
+
+  void _demandNotices(String deviceName, RecordedResponse response) {
+    final notices = _expectedNotices.putIfAbsent(deviceName, () => []);
     final removedScopeIds = <String>{};
     for (final scope in response.removedScopes) {
       removedScopeIds.add(scope.scopeId);
@@ -134,21 +177,9 @@ class RunChecks {
     }
     for (final result in response.results) {
       final RecordedResult(:command, :status, :reason) = result;
-      if (!result.isFinal) {
+      if (!result.isFinal || !_receivedResultIds.add(command.id)) {
         continue;
       }
-      final decision = [status.name, ?reason?.name].join(' ');
-      final earlier = _decisions[command.id];
-      if (earlier != null) {
-        if (earlier != decision) {
-          failures.add(
-            'results: ${exchange.deviceName}: command ${command.id} was '
-            '$earlier and is now $decision',
-          );
-        }
-        continue;
-      }
-      _decisions[command.id] = decision;
       if (status == SyncResultStatus.rejected &&
           !removedScopeIds.contains(command.scopeId)) {
         notices.add(
@@ -162,7 +193,21 @@ class RunChecks {
         );
       }
     }
-    return failures;
+  }
+
+  /// The app reports every truncated answer as unreadable.
+  List<String> _checkProblems(DeviceObservation device) {
+    final unreadableCount = device.problems
+        .where((problem) => problem == _unreadableResponseProblem)
+        .length;
+    return [
+      for (final problem in device.problems)
+        if (problem != _unreadableResponseProblem)
+          'reported problems: ${device.name}: $problem',
+      if (unreadableCount != device.truncatedAnswerCount)
+        'reported problems: ${device.name}: $unreadableCount unreadable '
+            'responses instead of ${device.truncatedAnswerCount}',
+    ];
   }
 
   List<String> _checkNotices(DeviceObservation device) {

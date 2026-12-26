@@ -87,7 +87,7 @@ class CommandLedger {
         _sent[command.id] = command;
       }
       final response = exchange.response;
-      if (response == null) {
+      if (response == null || !exchange.isReceived) {
         continue;
       }
       for (final result in response.results) {

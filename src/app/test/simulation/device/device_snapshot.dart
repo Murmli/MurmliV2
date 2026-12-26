@@ -56,6 +56,24 @@ Future<DeviceSnapshot> readDeviceSnapshot(AppDatabase database) async {
   return snapshot;
 }
 
+/// The snapshot and what never leaves the device. Only the hash of the token is
+/// kept, so that no failure output can contain it.
+Future<DeviceSnapshot> readLocalData(AppDatabase database) async => {
+  ...await readDeviceSnapshot(database),
+  database.syncCommands.actualTableName: {
+    for (final row in await database.select(database.syncCommands).get())
+      row.id: row.toJson(),
+  },
+  database.syncStates.actualTableName: {
+    for (final row in await database.select(database.syncStates).get())
+      '${row.id}': {...row.toJson(), 'token': row.token.hashCode},
+  },
+  database.syncNotices.actualTableName: {
+    for (final row in await database.select(database.syncNotices).get())
+      '${row.id}': row.toJson(),
+  },
+};
+
 List<String> describeDifferences({
   required String firstName,
   required DeviceSnapshot first,

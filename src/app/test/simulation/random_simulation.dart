@@ -5,23 +5,19 @@ import '../../tool/sync_simulation/arguments.dart';
 import '../../tool/sync_simulation/environment.dart';
 import 'environment/simulation_clock.dart';
 import 'environment/simulation_environment.dart';
-import 'random/action_counts.dart';
 import 'random/random_run.dart';
+import 'random/run_counts.dart';
 
 void main() {
   final environment = SimulationEnvironment.fromPlatform();
   final seeds = SeedRange.parse(requireVariable(seedsVariable));
   final steps = parseSteps(requireVariable(stepsVariable));
   late final serverTime = environment.readServerTime();
-  final totals = ActionCounts();
+  final totals = RunCounts();
 
-  tearDownAll(() {
-    final missing = totals.missing.map((action) => action.name);
-    debugPrintSynchronously(
-      'Actions of seeds $seeds: $totals; '
-      'never: ${missing.isEmpty ? 'none' : missing.join(', ')}',
-    );
-  });
+  tearDownAll(
+    () => debugPrintSynchronously(totals.describe('seeds $seeds').join('\n')),
+  );
 
   for (final seed in seeds.numbers) {
     test(seedTestName(seed), () async {

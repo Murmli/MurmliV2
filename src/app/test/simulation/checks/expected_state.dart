@@ -43,7 +43,7 @@ class ExpectedState {
       }
     }
     for (final block in response.scopes) {
-      _readBlock(block, exchange.deviceName);
+      _readBlock(block, exchange.deviceName, response.serverTime);
     }
   }
 
@@ -132,10 +132,11 @@ class ExpectedState {
     }
   }
 
-  void _readBlock(SyncScopeBlock block, String deviceName) {
+  void _readBlock(SyncScopeBlock block, String deviceName, int serverTime) {
     final scope = _scopes[block.scopeId] ??= _scopeWithoutCommand(
       block,
       deviceName,
+      serverTime,
     );
     if (block.kind != scope.kind) {
       fail(
@@ -177,7 +178,11 @@ class ExpectedState {
   }
 
   /// The server creates only the personal scope and the first list by itself.
-  _ExpectedScope _scopeWithoutCommand(SyncScopeBlock block, String deviceName) {
+  _ExpectedScope _scopeWithoutCommand(
+    SyncScopeBlock block,
+    String deviceName,
+    int serverTime,
+  ) {
     final isPersonal =
         block.kind == _personalKind &&
         _scopes.values.every((scope) => scope.kind != _personalKind);
@@ -202,7 +207,7 @@ class ExpectedState {
     _hasSeenFirstList = true;
     return _ExpectedScope(kind: shoppingList)
       ..records[(dataType: shoppingList, recordId: block.scopeId)] =
-          _ExpectedRecord.firstList();
+          _ExpectedRecord.firstList(createdAt: serverTime);
   }
 }
 
@@ -226,10 +231,12 @@ class _ExpectedRecord {
     takeOver(command);
   }
 
-  _ExpectedRecord.firstList()
+  /// The server writes the empty name with its own time, so older renames lose.
+  _ExpectedRecord.firstList({required this.createdAt})
     : fields = {'name': ''},
-      createdAt = 0,
-      changedAt = 0;
+      changedAt = createdAt {
+    _groupTimes['name'] = createdAt;
+  }
 
   final Map<String, Object?> fields;
   final int createdAt;

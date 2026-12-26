@@ -1,0 +1,125 @@
+import 'package:app/app/core/sync/protocol/sync_request.dart';
+import 'package:app/app/core/sync/protocol/sync_response.dart';
+
+import '../recording/sync_book.dart';
+import 'expected_rows.dart';
+
+const _clockAheadTolerance = Duration(minutes: 5);
+
+// The simulation environment keeps its data for one hour only.
+const _retention = Duration(hours: 1);
+
+/// Judges whether the server may reject what it rejects and accept what it
+/// accepts. Only a command written while the clock of its device was
+/// uncorrected may miss the time limits: from a change of that clock until the
+/// next answer the device receives.
+class DecisionRules {
+  DecisionRules({required this._onRejection});
+
+  final void Function(SyncRejectionReason reason) _onRejection;
+  final _uncorrectedDevices = <String>{};
+  final _seenCommandIds = <String>{};
+  final _uncorrectedCommandIds = <String>{};
+  final _decidedCommandIds = <String>{};
+  final _rejectedListIds = <String>{};
+  final _deletedListIds = <String>{};
+
+  void noteClockChange(String deviceName) =>
+      _uncorrectedDevices.add(deviceName);
+
+  bool isClockUncorrected(String deviceName) =>
+      _uncorrectedDevices.contains(deviceName);
+
+  /// Has to see the queue after every step, with the state the clock had
+  /// before the action of that step.
+  void noteQueue(
+    Iterable<String> commandIds, {
+    required bool isClockUncorrected,
+  }) {
+    for (final commandId in commandIds) {
+      if (_seenCommandIds.add(commandId) && isClockUncorrected) {
+        _uncorrectedCommandIds.add(commandId);
+      }
+    }
+  }
+
+  /// Has to see every answered exchange of all devices in their order.
+  List<String> judge(SyncExchange exchange, RecordedResponse response) {
+    final failures = <String>[];
+    for (final result in response.results) {
+      final RecordedResult(:command, :status, :reason) = result;
+      if (!result.isFinal || !_decidedCommandIds.add(command.id)) {
+        continue;
+      }
+      if (_findViolation(result, response.serverTime) case final violation?) {
+        failures.add(
+          'decisions: ${exchange.deviceName}: command ${command.id} '
+          '(${command.kind} ${command.dataType} ${command.recordId}) was '
+          '${[status.name, ?reason?.name].join(' ')} $violation, command time '
+          '${_describeTime(command.time)}, server time '
+          '${_describeTime(response.serverTime)}',
+        );
+      }
+      if (status == SyncResultStatus.rejected && reason != null) {
+        _onRejection(reason);
+      }
+      _rememberList(command, status);
+    }
+    for (final scope in response.removedScopes) {
+      if (!scope.removedByOwnAccount &&
+          !_rejectedListIds.contains(scope.scopeId)) {
+        failures.add(
+          'decisions: ${exchange.deviceName}: the scope ${scope.scopeId} was '
+          'removed by another account, although its create was never rejected',
+        );
+      }
+    }
+    if (exchange.isReceived) {
+      _uncorrectedDevices.remove(exchange.deviceName);
+    }
+    return failures;
+  }
+
+  String? _findViolation(RecordedResult result, int serverTime) {
+    final RecordedResult(:command, :reason) = result;
+    final isRejected = result.status == SyncResultStatus.rejected;
+    final demandedReason = _reasonOfTime(command.time, serverTime);
+    if (demandedReason != null) {
+      if (!isRejected || reason != demandedReason) {
+        return 'although its time demands ${demandedReason.name}';
+      }
+      return _uncorrectedCommandIds.contains(command.id)
+          ? null
+          : 'although the clock of its device was corrected';
+    }
+    final targetsMissingList =
+        _rejectedListIds.contains(command.scopeId) ||
+        _deletedListIds.contains(command.scopeId);
+    return !isRejected ||
+            reason == SyncRejectionReason.noAccess && targetsMissingList
+        ? null
+        : 'without a cause';
+  }
+
+  SyncRejectionReason? _reasonOfTime(int time, int serverTime) =>
+      time > serverTime + _clockAheadTolerance.inMilliseconds
+      ? SyncRejectionReason.clockAhead
+      : time < serverTime - _retention.inMilliseconds
+      ? SyncRejectionReason.tooOld
+      : null;
+
+  void _rememberList(SyncRequestCommand command, SyncResultStatus status) {
+    if (command.dataType != shoppingList) {
+      return;
+    }
+    if (command.kind == 'create' && status == SyncResultStatus.rejected) {
+      _rejectedListIds.add(command.scopeId);
+    }
+    if (command.kind == 'delete' && status == SyncResultStatus.applied) {
+      _deletedListIds.add(command.scopeId);
+    }
+  }
+}
+
+String _describeTime(int time) =>
+    DateTime.fromMillisecondsSinceEpoch(time, isUtc: true).toIso8601String();
