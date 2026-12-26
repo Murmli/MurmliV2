@@ -7,31 +7,37 @@ import 'package:flutter_test/flutter_test.dart';
 import '../checks/run_checks.dart';
 import '../device/device_snapshot.dart';
 import '../device/simulated_device.dart';
+import '../environment/network_fault.dart';
 import '../environment/simulation_bootstrap.dart';
 import '../environment/simulation_environment.dart';
-import 'action_counts.dart';
 import 'device_actions.dart';
+import 'occurrence_counts.dart';
+import 'random_fault.dart';
 import 'random_step.dart';
 
 const _failureProtocolLength = 20;
 
 /// Lets three devices of a new user act at random and expects all of them to
-/// end up equal to a fresh device. Adds the actions to [totals].
+/// end up equal to a fresh device. Adds the actions and the faults that took
+/// effect to the totals.
 Future<void> runRandomly(
   SimulationEnvironment environment, {
   required int seed,
   required int steps,
-  required ActionCounts totals,
+  required OccurrenceCounts<RandomAction> actionTotals,
+  required OccurrenceCounts<NetworkFault> faultTotals,
 }) async {
   final protocol = <String>[];
-  final counts = ActionCounts();
+  final actionCounts = OccurrenceCounts(RandomAction.values);
+  final faultCounts = OccurrenceCounts(NetworkFault.values);
   // A run that exceeds its time limit still reaches its tear-down.
   addTearDown(
     () => debugPrintSynchronously(
       [
         'Protocol of seed $seed:',
         ...protocol,
-        'Actions of seed $seed: $counts',
+        'Actions of seed $seed: $actionCounts',
+        'Faults of seed $seed: $faultCounts',
       ].join('\n'),
     ),
   );
@@ -56,19 +62,28 @@ Future<void> runRandomly(
     await actions.registerFirstList(devices.first);
 
     final generator = RandomStepGenerator(seed);
+    final faultGenerator = RandomFaultGenerator(seed);
     for (var number = 1; number <= steps; number++) {
       position = 'step $number';
       final step = generator.next();
+      final fault = pickFault(faultGenerator.next());
       await simulation.clock.advance(step.clockAdvance);
       final device = pickTarget(step.device, devices);
-      final action = await actions.plan(device, step);
+      final action = await actions.plan(device, step, fault);
       protocol.add(
         'step $number, +${step.clockAdvance.inMilliseconds} ms, '
-        '${device.name}: ${action.description}',
+        '${device.name}: ${action.description}'
+        '${action.fault == null ? '' : ', fault ${action.fault!.name}'}',
       );
-      counts.add(action.kind);
-      totals.add(action.kind);
-      await action.run();
+      actionCounts.add(action.kind);
+      actionTotals.add(action.kind);
+      final effective = await action.run();
+      if (effective != null) {
+        faultCounts.add(effective);
+        faultTotals.add(effective);
+      } else if (action.fault != null) {
+        protocol.last += ' without effect';
+      }
       checks.checkStep(await observeDevice(device));
       await device.expectNoNotices();
       simulation.guard.throwIfViolated();

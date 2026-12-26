@@ -80,6 +80,7 @@ class DeviceIncarnation {
       deviceName: device.name,
       isOffline: () => device.isOffline,
       book: device.book,
+      armedFault: device.armedFault,
     );
     container.read(authClientProvider).httpClientAdapter = DeviceAuthAdapter(
       auth: device.auth,

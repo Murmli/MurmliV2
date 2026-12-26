@@ -47,6 +47,7 @@ class SyncExchange {
     required this.deviceName,
     required this.commands,
     required this.response,
+    required this.isReceived,
   });
 
   final String deviceName;
@@ -54,10 +55,14 @@ class SyncExchange {
 
   /// Null for every status code except 200.
   final RecordedResponse? response;
+
+  /// False if the answer of the server never reached the device.
+  final bool isReceived;
 }
 
 class SyncBook {
   final _exchanges = <SyncExchange>[];
+  final _finallyAnsweredIds = <String>{};
 
   late final exchanges = UnmodifiableListView(_exchanges);
 
@@ -66,6 +71,7 @@ class SyncBook {
     required Object? request,
     required int statusCode,
     required String responseBody,
+    required bool isReceived,
   }) {
     final commands = SyncRequestMapper.fromMap(request! as Map<String, Object?>)
         .commands;
@@ -81,6 +87,7 @@ class SyncBook {
                 commands,
               )
             : null,
+        isReceived: isReceived,
       ),
     );
   }
@@ -114,10 +121,27 @@ class SyncBook {
         'The server repeated command ${command.id} without its original result',
       );
     }
-    return RecordedResult(
+    final wasFinallyAnswered = _finallyAnsweredIds.contains(command.id);
+    if (isRepetition && !wasFinallyAnswered) {
+      throw StateError(
+        'The server calls command ${command.id} already processed, but never '
+        'gave it a final result',
+      );
+    }
+    if (!isRepetition && wasFinallyAnswered) {
+      throw StateError(
+        'The server answered the repeated command ${command.id} with '
+        '${result.status.name} instead of already processed',
+      );
+    }
+    final recorded = RecordedResult(
       command: command,
       status: isRepetition ? original!.status : result.status,
       reason: isRepetition ? original!.reason : result.reason,
     );
+    if (recorded.isFinal) {
+      _finallyAnsweredIds.add(command.id);
+    }
+    return recorded;
   }
 }

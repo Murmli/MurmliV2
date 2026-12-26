@@ -32,6 +32,7 @@ void main() {
     int statusCode = 200,
     String? status,
     List<String> removedScopeIds = const [],
+    bool isReceived = true,
   }) => book.record(
     deviceName: deviceName,
     request: {
@@ -65,6 +66,7 @@ void main() {
       'hasMore': false,
       'serverTime': 2,
     }),
+    isReceived: isReceived,
   );
 
   Matcher reports(String commandId) => throwsA(
@@ -130,6 +132,31 @@ void main() {
     expect(() => ledger.observe([command]), reports('answered'));
   });
 
+  test('observe_CommandStaysAfterLostResult_StaysOpen', () {
+    final command = _command('unanswered');
+    ledger.observe([command]);
+    exchange(sent: [command], status: 'applied', isReceived: false);
+
+    ledger.observe([command]);
+
+    expect(openIds(), ['unanswered']);
+  });
+
+  test('observe_CommandVanishesAfterLostResult_Reports', () {
+    final command = _command('unanswered');
+    ledger.observe([command]);
+    exchange(sent: [command], status: 'applied', isReceived: false);
+
+    expect(() => ledger.observe([]), reports('unanswered'));
+  });
+
+  test('observe_ScopeRemovedInLostAnswer_Reports', () {
+    ledger.observe([_command('lost', scopeId: 'removed scope')]);
+    exchange(removedScopeIds: ['removed scope'], isReceived: false);
+
+    expect(() => ledger.observe([]), reports('lost'));
+  });
+
   test('observe_ScopeRemoved_EndsOnlyCommandsOfThisScope', () {
     final command = _command('removed', scopeId: 'removed scope');
     final other = _command('other');
@@ -192,6 +219,17 @@ void main() {
     final command = _command('sent');
     ledger.observe([command]);
     exchange(sent: [command], statusCode: 503);
+
+    expect(
+      () => ledger.observeWithdrawal([], withdrawnIds: ['sent']),
+      reports('sent'),
+    );
+  });
+
+  test('observeWithdrawal_CommandSentWithLostAnswer_Reports', () {
+    final command = _command('sent');
+    ledger.observe([command]);
+    exchange(sent: [command], status: 'applied', isReceived: false);
 
     expect(
       () => ledger.observeWithdrawal([], withdrawnIds: ['sent']),

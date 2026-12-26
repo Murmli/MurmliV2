@@ -25,10 +25,12 @@ import 'package:talker/talker.dart';
 import '../../helpers/fakes/crash_reporter.dart';
 import '../environment/fake_auth.dart';
 import '../environment/loopback_guard.dart';
+import '../environment/network_fault.dart';
 import '../environment/simulation_clock.dart';
 import '../recording/command_ledger.dart';
 import '../recording/sync_book.dart';
 import 'device_incarnation.dart';
+import 'device_snapshot.dart';
 import 'shopping_undo.dart';
 
 const _maxRoundsPerCompletion = 5;
@@ -57,6 +59,7 @@ class SimulatedDevice {
   final SyncBook book;
   late final ledger = CommandLedger(deviceName: name, book: book);
   late final undo = ShoppingUndo(this);
+  late final armedFault = ArmedFault(deviceName: name);
   final preferenceStore = InMemorySharedPreferencesAsync.empty();
   final database = AppDatabase(NativeDatabase.memory());
   final secureEntries = <String, String>{};
@@ -121,22 +124,81 @@ class SimulatedDevice {
     );
   }
 
-  Future<void> completeRound() => incarnation.run(() async {
-    for (var round = 0; round < _maxRoundsPerCompletion; round++) {
-      final outcome = await _runRound();
-      if (outcome is! SyncRoundCompleted) {
-        fail('$name: the round ended with $outcome');
+  /// Ends after the first round if [fault] took effect in it, and returns that
+  /// fault. What the fault held up waits for a later round.
+  Future<NetworkFault?> completeRound({DrawnFault? fault}) => incarnation.run(
+    () async {
+      if (fault != null) {
+        final before = await readLocalData(database);
+        armedFault.arm(fault);
+        final outcome = await _runRound();
+        final effective = armedFault.finishRound();
+        if (effective != null) {
+          await _expectFaultyRound(effective, outcome, before);
+          return effective;
+        }
+        if (!_isAnotherRoundDue(outcome)) {
+          return null;
+        }
       }
-      if (!outcome.runAgainImmediately) {
-        return;
+      for (var round = 0; round < _maxRoundsPerCompletion; round++) {
+        if (!_isAnotherRoundDue(await _runRound())) {
+          return null;
+        }
       }
-    }
-    fail('$name: another round is due after $_maxRoundsPerCompletion rounds');
-  });
+      fail('$name: another round is due after $_maxRoundsPerCompletion rounds');
+    },
+  );
 
-  Future<void> synchronize() async {
-    await completeRound();
+  bool _isAnotherRoundDue(SyncRoundOutcome outcome) => switch (outcome) {
+    SyncRoundCompleted(:final runAgainImmediately) => runAgainImmediately,
+    _ => fail('$name: the round ended with $outcome'),
+  };
+
+  Future<void> _expectFaultyRound(
+    NetworkFault fault,
+    SyncRoundOutcome outcome,
+    DeviceSnapshot before,
+  ) async {
+    final isExpected = switch (fault) {
+      NetworkFault.commandFailed ||
+      NetworkFault.commandAccepted => outcome is SyncRoundCompleted,
+      NetworkFault.retryAfter =>
+        outcome == const SyncRoundRetryAfter(faultRetryAfter),
+      NetworkFault.requestLost ||
+      NetworkFault.serverUnavailable ||
+      NetworkFault.foreignBadRequest ||
+      NetworkFault.answerLost ||
+      NetworkFault.errorAfterProcessing ||
+      NetworkFault.answerTruncated => outcome is SyncRoundFailed,
+    };
+    if (!isExpected) {
+      fail('$name: the round with the fault ${fault.name} ended with $outcome');
+    }
+    if (outcome is SyncRoundCompleted) {
+      return;
+    }
     await settle();
+    final differences = describeDifferences(
+      firstName: 'before',
+      first: before,
+      secondName: 'after',
+      second: await readLocalData(database),
+    );
+    if (differences.isNotEmpty) {
+      fail(
+        [
+          '$name: the round with the fault ${fault.name} changed local data:',
+          ...differences,
+        ].join('\n'),
+      );
+    }
+  }
+
+  Future<NetworkFault?> synchronize({DrawnFault? fault}) async {
+    final effective = await completeRound(fault: fault);
+    await settle();
+    return effective;
   }
 
   Future<void> attemptRoundOffline() async {
@@ -161,20 +223,20 @@ class SimulatedDevice {
   Future<List<SyncCommand>> _queuedCommands() =>
       database.select(database.syncCommands).get();
 
-  Future<void> requestFullState() async {
+  Future<NetworkFault?> requestFullState({DrawnFault? fault}) async {
     await perform(
       (container) => container.read(syncCoreProvider).discardToken(),
     );
-    await synchronize();
+    return synchronize(fault: fault);
   }
 
   /// The app releases what it holds for its last round in the background, but
   /// still offers to take it back afterwards.
-  Future<void> sendToBackground() async {
+  Future<NetworkFault?> sendToBackground({DrawnFault? fault}) async {
     incarnation.run(
       () => incarnation.container.read(syncCoreProvider).releaseHeldCommands(),
     );
-    await synchronize();
+    return synchronize(fault: fault);
   }
 
   Future<T> perform<T>(

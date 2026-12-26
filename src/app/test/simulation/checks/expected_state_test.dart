@@ -279,13 +279,7 @@ void main() {
       )
       ..record(
         commands: [rename],
-        results: [
-          {
-            'commandId': 'rename',
-            'status': 'alreadyProcessed',
-            'original': {'status': 'applied'},
-          },
-        ],
+        results: [repeatedResultOf(rename, 'applied')],
       );
 
     expect(itemRow(), containsPair('name', 'Hafermilch'));

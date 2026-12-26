@@ -1,6 +1,6 @@
 import 'dart:math';
 
-const _rawValues = 1 << 32;
+const rawValues = 1 << 32;
 const _maxClockAdvanceMilliseconds = 8000;
 const _maxLists = 8;
 
@@ -109,13 +109,13 @@ class RandomStepGenerator {
   final Random _random;
 
   RandomStep next() => (
-    device: _random.nextInt(_rawValues),
+    device: _random.nextInt(rawValues),
     clockAdvance: Duration(
       milliseconds: _random.nextInt(_maxClockAdvanceMilliseconds + 1),
     ),
-    action: _random.nextInt(_rawValues),
-    target: _random.nextInt(_rawValues),
-    content: _random.nextInt(_rawValues),
+    action: _random.nextInt(rawValues),
+    target: _random.nextInt(rawValues),
+    content: _random.nextInt(rawValues),
   );
 }
 

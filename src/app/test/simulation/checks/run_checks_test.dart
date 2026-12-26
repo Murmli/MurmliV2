@@ -100,6 +100,7 @@ void main() {
     List<SyncCommand> queue = const [],
     List<SyncNoticeRow> notices = const [],
     List<String> problems = const [],
+    int truncatedAnswerCount = 0,
   }) => (
     name: name,
     isSignedIn: isSignedIn,
@@ -107,6 +108,7 @@ void main() {
     queue: queue,
     notices: notices,
     problems: problems,
+    truncatedAnswerCount: truncatedAnswerCount,
   );
 
   Matcher reports(List<String> texts) => throwsA(
@@ -150,6 +152,19 @@ void main() {
       expect(
         () => checks.checkStep(observed(snapshot: before)),
         returnsNormally,
+      );
+    });
+
+    test('checkStep_LostAnswer_KeepsEarlierState', () {
+      final before = serverState();
+      recorder
+        ..record(deviceName: 'device b', commands: [_rename])
+        ..record(isReceived: false);
+
+      checks.checkStep(observed(snapshot: before));
+      expect(
+        () => checks.checkStep(observed()),
+        reports(['shown state', 'item.name']),
       );
     });
 
@@ -318,12 +333,35 @@ void main() {
         ..record(commands: [_rename])
         ..record(
           commands: [_rename],
-          results: [resultOf(_rename, 'rejected', reason: 'invalid')],
+          results: [repeatedResultOf(_rename, 'rejected', reason: 'invalid')],
         );
 
       expect(
         () => checks.checkStep(observed()),
         reports(['results', 'rename', 'applied', 'rejected invalid']),
+      );
+    });
+
+    test('checkStep_LostAnswerWithoutResult_IsReported', () {
+      recorder.record(commands: [_rename], results: [], isReceived: false);
+
+      expect(
+        () => checks.checkStep(observed(snapshot: serverState())),
+        reports(['results', 'rename']),
+      );
+    });
+
+    test('checkStep_LostResultDiffersFromRepetition_IsReported', () {
+      recorder
+        ..record(commands: [_rename], isReceived: false)
+        ..record(
+          commands: [_rename],
+          results: [repeatedResultOf(_rename, 'ignored')],
+        );
+
+      expect(
+        () => checks.checkStep(observed()),
+        reports(['results', 'rename', 'applied', 'ignored']),
       );
     });
 
@@ -356,6 +394,49 @@ void main() {
           observed(notices: [_rejectionNotice, _rejectionNotice]),
         ),
         reports(['notices', 'superfluous', 'rejectedCommand']),
+      );
+    });
+
+    test('checkStep_RejectionInLostAnswer_DemandsNoticeOnlyOnceReceived', () {
+      final before = serverState();
+      recorder.record(
+        commands: [_rename],
+        results: [resultOf(_rename, 'rejected', reason: 'invalid')],
+        isReceived: false,
+      );
+      // Reads the lost answer on its own, as a step of the run does.
+      checks.checkStep(observed(snapshot: before));
+
+      for (var round = 0; round < 2; round++) {
+        recorder.record(
+          commands: [_rename],
+          results: [repeatedResultOf(_rename, 'rejected', reason: 'invalid')],
+        );
+      }
+
+      checks.checkStep(observed(notices: [_rejectionNotice]));
+      expect(
+        () => checks.checkStep(observed()),
+        reports(['missing', 'rejectedCommand']),
+      );
+    });
+
+    test('checkStep_ScopeRemovedInLostAnswer_DemandsNoticeOnlyOnce', () {
+      final before = serverState();
+      void removeScope({required bool isReceived}) => recorder.record(
+        removedScopes: [
+          {'scopeId': 'list', 'removedByOwnAccount': false},
+        ],
+        isReceived: isReceived,
+      );
+      removeScope(isReceived: false);
+      checks.checkStep(observed(snapshot: before));
+
+      removeScope(isReceived: true);
+
+      expect(
+        () => checks.checkStep(observed(notices: [_removalNotice])),
+        returnsNormally,
       );
     });
 
@@ -438,6 +519,47 @@ void main() {
       ),
       reports(['reported problems', 'Skipped a sync record']),
     );
+  });
+
+  group('unreadable responses', () {
+    const unreadable = 'problem Received an unreadable sync response';
+
+    test('checkStep_OnePerTruncatedAnswer_Passes', () {
+      expect(
+        () => checks.checkStep(
+          observed(problems: [unreadable, unreadable], truncatedAnswerCount: 2),
+        ),
+        returnsNormally,
+      );
+    });
+
+    test('checkStep_MoreThanTruncatedAnswers_IsReported', () {
+      expect(
+        () => checks.checkStep(
+          observed(problems: [unreadable, unreadable], truncatedAnswerCount: 1),
+        ),
+        reports(['reported problems', '2', '1']),
+      );
+    });
+
+    test('checkStep_FewerThanTruncatedAnswers_IsReported', () {
+      expect(
+        () => checks.checkStep(observed(truncatedAnswerCount: 1)),
+        reports(['reported problems', '0', '1']),
+      );
+    });
+
+    test('checkStep_OtherProblemBesideTruncatedAnswer_IsReported', () {
+      expect(
+        () => checks.checkStep(
+          observed(
+            problems: [unreadable, 'problem Skipped a sync record'],
+            truncatedAnswerCount: 1,
+          ),
+        ),
+        reports(['reported problems', 'Skipped a sync record']),
+      );
+    });
   });
 
   group('checkEnd', () {
