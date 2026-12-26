@@ -9,13 +9,17 @@ import {
 	viewChild,
 } from "@angular/core";
 import { RouterLink } from "@angular/router";
-import { replaceLostFocus } from "../../shared/lost-focus";
+import {
+	replaceLostFocus,
+	replaceLostFocusAfter,
+} from "../../shared/lost-focus";
+import { ProgressMessage } from "../../shared/progress-message/progress-message";
 import { AiModelPriceEditor } from "../ai-model-price-editor/ai-model-price-editor";
 import { AiModelPriceGroup } from "../ai-model-price-group/ai-model-price-group";
 import { AiModelPriceStore } from "../ai-model-price-store";
 
 @Component({
-	imports: [AiModelPriceEditor, AiModelPriceGroup, RouterLink],
+	imports: [AiModelPriceEditor, AiModelPriceGroup, ProgressMessage, RouterLink],
 	providers: [AiModelPriceStore],
 	selector: "app-ai-model-prices",
 	templateUrl: "./ai-model-prices.html",
@@ -35,6 +39,7 @@ export class AiModelPrices {
 			changes: changes.filter((change) => change.model === model),
 		}));
 	});
+	protected readonly isRefreshing = signal(false);
 	protected readonly isAdding = signal(false);
 	// Until the list changes again, the message does not say which price it means
 	protected readonly isAdded = linkedSignal(() => {
@@ -42,7 +47,22 @@ export class AiModelPrices {
 		return false;
 	});
 	private readonly injector = inject(Injector);
+	private readonly heading =
+		viewChild.required<ElementRef<HTMLElement>>("heading");
 	private readonly addButton = viewChild<ElementRef<HTMLElement>>("addButton");
+
+	constructor() {
+		replaceLostFocusAfter(this.store.isOutdated, this.heading);
+		replaceLostFocusAfter(this.store.hasTodayFailed, this.heading);
+	}
+
+	protected async refresh(): Promise<void> {
+		if (!this.isRefreshing()) {
+			this.isRefreshing.set(true);
+			await this.store.refresh();
+			this.isRefreshing.set(false);
+		}
+	}
 
 	protected add(): void {
 		this.isAdded.set(false);

@@ -11,12 +11,19 @@ import {
 } from "@angular/core";
 import { FormField, FormRoot, form, validate } from "@angular/forms/signals";
 import { replaceLostFocus } from "../../shared/lost-focus";
+import { ProgressMessage } from "../../shared/progress-message/progress-message";
 import { AccountCredits } from "../account-credits/account-credits";
 import { AccountSummary } from "../account-summary/account-summary";
 import { CreditCorrectionsStore } from "../credit-corrections-store";
 
 @Component({
-	imports: [AccountCredits, AccountSummary, FormField, FormRoot],
+	imports: [
+		AccountCredits,
+		AccountSummary,
+		FormField,
+		FormRoot,
+		ProgressMessage,
+	],
 	providers: [CreditCorrectionsStore],
 	selector: "app-credit-corrections",
 	templateUrl: "./credit-corrections.html",

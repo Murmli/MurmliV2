@@ -41,9 +41,9 @@
 	<main #main tabindex="-1" class="mx-auto max-w-5xl px-6 py-12 outline-none">
 		@switch (adminAccess.state()) {
 			@case ("checking") {
-				<p role="status" class="text-ink-secondary">
+				<app-progress-message>
 					Dein Zugang wird geprüft. Das kann einige Sekunden dauern.
-				</p>
+				</app-progress-message>
 			}
 			@case ("unavailable") {
 				<p role="alert" class="text-primary-text">Dein Zugang konnte nicht geprüft werden.</p>
@@ -63,9 +63,10 @@
 		<h1 class="text-3xl font-semibold">Murmli Admin</h1>
 		@switch (state.status) {
 			@case ("restoring") {
-				<p role="status" class="text-ink-secondary">
+				<!-- index.html shows the same until the app starts, min-h-20 keeps its shorter text in the same place -->
+				<app-progress-message class="min-h-20 flex-col text-balance">
 					Deine Anmeldung wird geprüft. Das kann einige Sekunden dauern.
-				</p>
+				</app-progress-message>
 			}
 			@case ("unavailable") {
 				<p role="alert" class="text-primary-text">Murmli ist gerade nicht erreichbar.</p>

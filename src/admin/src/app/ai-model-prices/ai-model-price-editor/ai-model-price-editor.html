@@ -70,7 +70,7 @@
 	}
 	@switch (status()) {
 		@case ("checking") {
-			<p role="status" class="text-ink-secondary">Die aktuellen Preise werden geladen.</p>
+			<app-progress-message>Die aktuellen Preise werden geladen.</app-progress-message>
 		}
 		@case ("not-loaded") {
 			<p role="alert" class="text-primary-text">
@@ -86,7 +86,7 @@
 			</p>
 		}
 		@case ("saving") {
-			<p role="status" class="text-ink-secondary">Der Preis wird gespeichert.</p>
+			<app-progress-message>Der Preis wird gespeichert.</app-progress-message>
 		}
 		@case ("rejected") {
 			<p role="alert" class="text-primary-text">

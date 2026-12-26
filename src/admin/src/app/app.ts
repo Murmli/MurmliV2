@@ -12,12 +12,14 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from "@angular/router";
 import { NoAccess } from "./no-access/no-access";
 import { AdminAccess } from "./session/admin-access";
 import { Session, type SessionState } from "./session/session";
+import { ProgressMessage } from "./shared/progress-message/progress-message";
 import { SignIn } from "./sign-in/sign-in/sign-in";
 
 @Component({
 	imports: [
 		NgOptimizedImage,
 		NoAccess,
+		ProgressMessage,
 		RouterLink,
 		RouterLinkActive,
 		RouterOutlet,

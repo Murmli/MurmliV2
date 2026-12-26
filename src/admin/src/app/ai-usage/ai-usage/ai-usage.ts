@@ -2,14 +2,18 @@ import { DatePipe } from "@angular/common";
 import {
 	Component,
 	computed,
+	type ElementRef,
 	inject,
 	linkedSignal,
 	signal,
+	viewChild,
 } from "@angular/core";
 import { FormField, FormRoot, form, validate } from "@angular/forms/signals";
 import { RouterLink } from "@angular/router";
 import { DateField } from "../../shared/date-field";
 import { DayChart } from "../../shared/day-chart/day-chart";
+import { replaceLostFocusAfter } from "../../shared/lost-focus";
+import { ProgressMessage } from "../../shared/progress-message/progress-message";
 import { ScrollRegion } from "../../shared/scroll-region";
 import { describeAction } from "../ai-action-text";
 import { describeCost } from "../ai-cost";
@@ -28,6 +32,7 @@ const countFormat = new Intl.NumberFormat("de-DE");
 		DayChart,
 		FormField,
 		FormRoot,
+		ProgressMessage,
 		RouterLink,
 		ScrollRegion,
 	],
@@ -87,6 +92,12 @@ export class AiUsage {
 	protected readonly describeChartValue = computed(() =>
 		this.measureForm().value() === "cost" ? describeCost : describeCount,
 	);
+	private readonly firstQuickChoice =
+		viewChild<ElementRef<HTMLElement>>("quickChoice");
+
+	constructor() {
+		replaceLostFocusAfter(this.store.hasTodayFailed, this.firstQuickChoice);
+	}
 
 	protected describe(sum: AiUsageSum, measure: Measure): string {
 		return measure === "cost"

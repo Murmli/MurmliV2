@@ -19,6 +19,7 @@ import {
 } from "@angular/forms/signals";
 import { ConfirmDialog } from "../../shared/confirm-dialog/confirm-dialog";
 import { DateField } from "../../shared/date-field";
+import { ProgressMessage } from "../../shared/progress-message/progress-message";
 import type { AiModelPrice } from "../ai-model-price";
 import {
 	type AiModelPriceOutcome,
@@ -33,7 +34,7 @@ import {
 } from "../ai-model-price-value";
 
 @Component({
-	imports: [ConfirmDialog, DateField, FormField, FormRoot],
+	imports: [ConfirmDialog, DateField, FormField, FormRoot, ProgressMessage],
 	selector: "app-ai-model-price-editor",
 	templateUrl: "./ai-model-price-editor.html",
 })
