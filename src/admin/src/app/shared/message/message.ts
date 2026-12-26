@@ -1,13 +1,18 @@
 import { Component, computed, input } from "@angular/core";
 import { NgIcon } from "@ng-icons/core";
-import { lucideCircleAlert, lucideCircleCheck } from "@ng-icons/lucide";
+import {
+	lucideCircleAlert,
+	lucideCircleCheck,
+	lucideTriangleAlert,
+} from "@ng-icons/lucide";
 
 const looks = {
 	success: { svg: lucideCircleCheck, icon: "text-success", text: "" },
+	warning: { svg: lucideTriangleAlert, icon: "warning-icon", text: "" },
 	error: { svg: lucideCircleAlert, icon: "", text: "text-destructive" },
 };
 
-/** An outcome. Its element sets the role: alert or status. */
+/** An outcome or a warning. The element of an outcome sets the role: alert or status. */
 @Component({
 	host: {
 		class: "flex gap-2 text-left text-sm font-medium",

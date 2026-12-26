@@ -1,0 +1,32 @@
+<div hlmCardHeader>
+	<h2 hlmCardDescription><a #link routerLink="/einstellungen" class="summary-link">Einstellungen</a></h2>
+	<ng-icon hlmCardAction name="lucideArrowRight" class="summary-arrow" />
+	@if (summary(); as summary) {
+		<p class="text-3xl font-semibold tracking-tight tabular-nums">{{ summary.invalid.length ? summary.invalid.length + " zu prüfen" : "Alle gültig" }}</p>
+	}
+</div>
+<div hlmCardFooter class="flex-col items-start gap-1">
+	@if (summary(); as summary) {
+		<p>{{ summary.count }} Einstellungen</p>
+		@if (summary.invalid.length) {
+			<p>Dort gilt der Standard</p>
+			<ul class="mt-2 grid gap-1">
+				@for (setting of summary.invalid; track setting.name) {
+					<li appMessage="warning">{{ setting.title }}: {{ setting.isMissing ? "fehlt" : "ungültig" }}</li>
+				}
+			</ul>
+		} @else {
+			<p>Keine fällt auf den Standard zurück</p>
+		}
+	} @else {
+		@let isLoading = store.list.isLoading();
+		@if (isLoading) {
+			<app-progress-message>Die Einstellungen werden geladen.</app-progress-message>
+		} @else {
+			<p role="alert" appMessage="error">Die Einstellungen konnten nicht geladen werden.</p>
+		}
+		@if (store.list.error()) {
+			<button hlmBtn type="button" variant="outline" size="sm" class="relative mt-3" [attr.aria-disabled]="isLoading" (click)="store.reload()">Einstellungen erneut laden</button>
+		}
+	}
+</div>

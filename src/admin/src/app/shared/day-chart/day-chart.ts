@@ -45,6 +45,11 @@ export class DayChart {
 			height: value ? Math.max((value / this.maximum()) * 100, 1) : 0,
 		})),
 	);
+	protected readonly gridLines = computed(() =>
+		[0, 25, 50, 75, 100]
+			.map((height) => `M0 ${height}H${this.values().length}`)
+			.join(""),
+	);
 	private readonly selectedDay = signal<string | null>(null);
 	protected readonly selectedIndex = computed(() => {
 		const index = this.values().findIndex(
