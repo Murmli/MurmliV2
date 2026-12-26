@@ -42,7 +42,7 @@
 		#slider
 		type="range"
 		min="0"
-		class="mt-2 block w-full accent-primary-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-text"
+		class="mt-2 block w-full accent-primary-text focus-outline"
 		[attr.aria-label]="label() + ' je Tag, Tag wählen'"
 		[attr.aria-valuetext]="(selected().day | date: 'dd.MM.yyyy') + ': ' + selected().text"
 		[max]="values().length - 1"

@@ -10,8 +10,6 @@ import {
 } from "@angular/core";
 import { firstValueFrom } from "rxjs";
 
-let dialogCount = 0;
-
 @Component({
 	selector: "app-confirm-dialog",
 	templateUrl: "./confirm-dialog.html",
@@ -19,7 +17,6 @@ let dialogCount = 0;
 export class ConfirmDialog {
 	readonly heading = input.required<string>();
 	readonly confirmLabel = input.required<string>();
-	protected readonly id = `confirm-dialog-${dialogCount++}`;
 	private readonly template = viewChild.required(TemplateRef);
 	private readonly dialog = inject(Dialog);
 	private readonly viewContainerRef = inject(ViewContainerRef);
@@ -39,8 +36,8 @@ export class ConfirmDialog {
 			// Closes the dialog with this component, such as when the session ends
 			viewContainerRef: this.viewContainerRef,
 			ariaModal: true,
-			ariaLabelledBy: `${this.id}-heading`,
-			ariaDescribedBy: `${this.id}-content`,
+			ariaLabelledBy: "confirm-dialog-heading",
+			ariaDescribedBy: "confirm-dialog-content",
 			// Focus on the first button would open a long content scrolled to its end
 			autoFocus: "first-heading",
 			// The second click of a double click on the opening button hits the backdrop. Escape is handled below

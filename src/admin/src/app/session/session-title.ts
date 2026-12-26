@@ -15,7 +15,7 @@ export class SessionTitle extends TitleStrategy {
 			const pageTitle = this.pageTitle();
 			title.setTitle(
 				adminAccess.state() === "granted" && pageTitle
-					? pageTitle
+					? `${pageTitle} – Murmli Admin`
 					: "Murmli Admin",
 			);
 		});

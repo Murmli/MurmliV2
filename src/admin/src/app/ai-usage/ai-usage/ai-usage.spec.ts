@@ -1,8 +1,5 @@
 import { Location } from "@angular/common";
-import {
-	HttpTestingController,
-	type TestRequest,
-} from "@angular/common/http/testing";
+import { HttpTestingController } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
 import { Router } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
@@ -12,6 +9,16 @@ import {
 	provideBackend,
 	tokenUrl,
 } from "../../../testing/backend";
+import {
+	answer,
+	click,
+	fill,
+	readAlerts,
+	readText,
+	readTexts,
+	refuse,
+	settle,
+} from "../../../testing/page";
 import type { AiUsageReport, AiUsageSum } from "../ai-usage-report";
 
 describe("AiUsage", () => {
@@ -52,13 +59,9 @@ describe("AiUsage", () => {
 	});
 
 	afterEach(() => {
-		page.remove();
 		vi.useRealTimers();
-		backend.verify({ ignoreCancelled: true });
+		backend.verify();
 	});
-
-	// Longer than a frame, in which Angular renders
-	const settle = () => vi.advanceTimersByTimeAsync(20);
 
 	/** All usage on the last of two days. */
 	function createReport(
@@ -82,7 +85,6 @@ describe("AiUsage", () => {
 	async function open(address: string): Promise<void> {
 		const harness = await RouterTestingHarness.create(address);
 		page = harness.fixture.nativeElement;
-		document.body.append(page);
 		await settle();
 		backend.expectOne(tokenUrl).flush({ token: createAccessToken() });
 		await settle();
@@ -93,48 +95,17 @@ describe("AiUsage", () => {
 	const expectPeriod = (from: string, to: string) =>
 		backend.expectOne(`${usageUrl}?from=${from}&to=${to}`);
 
-	async function answer(
-		call: TestRequest,
-		report: AiUsageReport,
-	): Promise<void> {
-		call.flush(report);
-		await settle();
-	}
-
-	async function refuse(call: TestRequest, status: number): Promise<void> {
-		call.flush(null, { status, statusText: "Refused" });
-		await settle();
-	}
-
-	async function click(label: string): Promise<void> {
-		const button = Array.from(page.querySelectorAll("button")).find(
-			(candidate) => candidate.textContent === label,
-		);
-		if (!button) {
-			throw new Error(`There is no button ${label}`);
-		}
-		button.click();
-		await settle();
-	}
-
 	const findDates = () =>
 		Array.from(page.querySelectorAll<HTMLInputElement>("input[type=date]"));
 
 	async function enter(...days: string[]): Promise<void> {
 		findDates().forEach((input, index) => {
-			input.value = days[index];
-			input.dispatchEvent(new Event("input"));
+			fill(input, days[index]);
 		});
 		await settle();
 	}
 
 	const readEntry = () => findDates().map((input) => input.value);
-
-	const readText = (element: Element) =>
-		element.textContent?.replaceAll(/\s+/g, " ").trim();
-
-	const readTexts = (selector: string) =>
-		Array.from(page.querySelectorAll(selector), readText);
 
 	const readRows = (table: number) =>
 		Array.from(
@@ -234,7 +205,7 @@ describe("AiUsage", () => {
 
 		expect(readSums()).toEqual(shownZeros);
 		expect(readRows(1)).toEqual([["Kein Verbrauch in diesem Zeitraum."]]);
-		expect(readTexts("[role=alert]")).toEqual([]);
+		expect(readAlerts()).toEqual([]);
 	});
 
 	it("draws the value the person chooses", async () => {
@@ -286,7 +257,7 @@ describe("AiUsage", () => {
 				{ model: "model-a", actionKind: "second", sum: withoutPrice },
 				{ model: "model-b", actionKind: "first", sum: withoutPrice },
 			],
-		});
+		} satisfies AiUsageReport);
 
 		expect(readSums().at(-1)).toBe("12,3457 $ (unvollständig)");
 		expect(readTexts("li")).toEqual(["model-a an 1 Tag", "model-b an 2 Tagen"]);
@@ -414,8 +385,7 @@ describe("AiUsage", () => {
 		await answer(expectLatest(), latest);
 		const [, last] = findDates();
 		Object.defineProperty(last, "validity", { value: { badInput: true } });
-		last.value = "";
-		last.dispatchEvent(new Event("input"));
+		fill(last, "");
 		await settle();
 		await click("Letzte 7 Tage");
 		await answer(
@@ -437,17 +407,17 @@ describe("AiUsage", () => {
 			await answer(expectLatest(), latest);
 			await enter(from, to);
 
-			expect(readTexts("[role=alert]")).toEqual([]);
+			expect(readAlerts()).toEqual([]);
 
 			await click("Anzeigen");
 
-			expect(readTexts("[role=alert]")).toEqual([refusal]);
+			expect(readAlerts()).toEqual([refusal]);
 			expect(readAddress()).toBe("/ki-verbrauch");
 			expect(readSums()).toEqual(shownSums);
 
 			await enter("2026-01-01", to);
 
-			expect(readTexts("[role=alert]")).toEqual([]);
+			expect(readAlerts()).toEqual([]);
 		},
 	);
 
@@ -461,7 +431,7 @@ describe("AiUsage", () => {
 			await open(`/ki-verbrauch${query}`);
 			await answer(expectLatest(), latest);
 
-			expect(readTexts("[role=alert]")).toEqual([refusal]);
+			expect(readAlerts()).toEqual([refusal]);
 			expect(readSums()).toEqual([]);
 
 			await click("Letzte 7 Tage");
@@ -470,7 +440,7 @@ describe("AiUsage", () => {
 				createReport("2026-03-25", "2026-03-31", some),
 			);
 
-			expect(readTexts("[role=alert]")).toEqual([]);
+			expect(readAlerts()).toEqual([]);
 		},
 	);
 
@@ -479,7 +449,7 @@ describe("AiUsage", () => {
 		await answer(expectLatest(), latest);
 		await refuse(expectPeriod("9999-12-30", "9999-12-31"), 400);
 
-		expect(readTexts("[role=alert]")).toEqual([refusal]);
+		expect(readAlerts()).toEqual([refusal]);
 		expect(readEntry()).toEqual(["9999-12-30", "9999-12-31"]);
 	});
 
@@ -487,7 +457,7 @@ describe("AiUsage", () => {
 		await open("/ki-verbrauch");
 		await refuse(expectLatest(), 503);
 
-		expect(readTexts("[role=alert]")).toEqual([
+		expect(readAlerts()).toEqual([
 			"Der Verbrauch konnte nicht geladen werden.",
 		]);
 
@@ -502,7 +472,7 @@ describe("AiUsage", () => {
 		await refuse(expectLatest(), 503);
 		await refuse(expectPeriod("2026-01-01", "2026-01-02"), 503);
 
-		expect(readTexts("[role=alert]")).toEqual([
+		expect(readAlerts()).toEqual([
 			"Der Verbrauch konnte nicht geladen werden.",
 		]);
 
@@ -513,7 +483,7 @@ describe("AiUsage", () => {
 			createReport("2026-01-01", "2026-01-02", some),
 		);
 
-		expect(readTexts("[role=alert]")).toEqual([]);
+		expect(readAlerts()).toEqual([]);
 		expect(readSums()).toEqual(shownSums);
 	});
 
@@ -525,7 +495,7 @@ describe("AiUsage", () => {
 			createReport("2026-01-01", "2026-01-02", some),
 		);
 
-		expect(readTexts("[role=alert]")).toEqual([
+		expect(readAlerts()).toEqual([
 			"Die Schnellauswahl konnte nicht geladen werden.",
 		]);
 		expect(readSums()).toEqual(shownSums);
@@ -549,10 +519,8 @@ describe("AiUsage", () => {
 			expectPeriod("2026-02-01", "2026-02-02"),
 			createReport("2026-02-01", "2026-02-02", some),
 		);
-		if (!older.cancelled) {
-			await answer(older, createReport("2026-01-01", "2026-01-02", none));
-		}
 
+		expect(older.cancelled).toBe(true);
 		expect(readTexts("h2")[0]).toBe("Summe vom 01.02.2026 bis 02.02.2026");
 		expect(readSums()).toEqual(shownSums);
 	});

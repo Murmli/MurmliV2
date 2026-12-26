@@ -42,10 +42,6 @@ interface AiModelPriceEntry {
 	readonly state: AiModelPriceState;
 }
 
-const priceExists = "tag:murmli.de,2026:ai-model-price-exists";
-const priceChanged = "tag:murmli.de,2026:ai-model-price-changed";
-const priceNotFound = "tag:murmli.de,2026:ai-model-price-not-found";
-
 // Provided by the page, so every visit starts with the current prices
 export const AiModelPriceStore = signalStore(
 	withState({
@@ -144,12 +140,12 @@ export const AiModelPriceStore = signalStore(
 						return "rejected";
 					}
 					const isLoaded = await refresh();
-					if (hasProblemType(error, priceExists)) {
+					if (hasProblemType(error, "ai-model-price-exists")) {
 						return "exists";
 					}
 					if (
-						hasProblemType(error, priceChanged) ||
-						hasProblemType(error, priceNotFound)
+						hasProblemType(error, "ai-model-price-changed") ||
+						hasProblemType(error, "ai-model-price-not-found")
 					) {
 						if (!isLoaded) {
 							return "conflict-not-loaded";

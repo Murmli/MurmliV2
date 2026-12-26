@@ -7,30 +7,14 @@ import { Settings } from "./settings/settings/settings";
 import { Start } from "./start/start";
 
 export const routes: Routes = [
-	{ path: "", component: Start, title: "Murmli Admin" },
-	{
-		path: "einstellungen",
-		component: Settings,
-		title: "Einstellungen – Murmli Admin",
-	},
-	{
-		path: "ki-verbrauch",
-		component: AiUsage,
-		title: "Verbrauch der KI – Murmli Admin",
-	},
-	{
-		path: "ki-preise",
-		component: AiModelPrices,
-		title: "KI-Preise – Murmli Admin",
-	},
+	{ path: "", component: Start },
+	{ path: "einstellungen", component: Settings, title: "Einstellungen" },
+	{ path: "ki-verbrauch", component: AiUsage, title: "Verbrauch der KI" },
+	{ path: "ki-preise", component: AiModelPrices, title: "KI-Preise" },
 	{
 		path: "credits",
 		component: CreditCorrections,
-		title: "Credits korrigieren – Murmli Admin",
+		title: "Credits korrigieren",
 	},
-	{
-		path: "**",
-		component: NotFound,
-		title: "Seite nicht gefunden – Murmli Admin",
-	},
+	{ path: "**", component: NotFound, title: "Seite nicht gefunden" },
 ];

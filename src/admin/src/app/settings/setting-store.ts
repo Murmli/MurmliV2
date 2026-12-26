@@ -17,9 +17,6 @@ export type SettingOutcome =
 	| "conflict"
 	| "conflict-not-loaded";
 
-const settingChanged = "tag:murmli.de,2026:setting-changed";
-const settingValueInvalid = "tag:murmli.de,2026:setting-value-invalid";
-
 // Provided by the page, so every visit starts with the current values
 export const SettingStore = signalStore(
 	withProps(() => {
@@ -80,10 +77,10 @@ export const SettingStore = signalStore(
 					);
 					return "saved";
 				} catch (error) {
-					if (hasProblemType(error, settingValueInvalid)) {
+					if (hasProblemType(error, "setting-value-invalid")) {
 						return "rejected";
 					}
-					const isConflict = hasProblemType(error, settingChanged);
+					const isConflict = hasProblemType(error, "setting-changed");
 					try {
 						const { storedValue } = await refresh(setting.name);
 						if (isConflict) {

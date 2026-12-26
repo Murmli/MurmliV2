@@ -1,7 +1,7 @@
 <ng-template let-dialogRef="dialogRef">
 	<div class="max-h-[inherit] overflow-y-auto rounded-md border border-primary bg-background p-6">
-		<h2 tabindex="-1" class="text-xl font-semibold outline-none" [id]="id + '-heading'">{{ heading() }}</h2>
-		<div class="mt-4" [id]="id + '-content'">
+		<h2 id="confirm-dialog-heading" tabindex="-1" class="text-xl font-semibold outline-none">{{ heading() }}</h2>
+		<div id="confirm-dialog-content" class="mt-4">
 			<ng-content />
 		</div>
 		<div class="mt-6 flex flex-wrap gap-3">

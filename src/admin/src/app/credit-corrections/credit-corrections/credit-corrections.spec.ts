@@ -14,7 +14,19 @@ import {
 	provideBackend,
 	tokenUrl,
 } from "../../../testing/backend";
-import { findDialog } from "../../../testing/dialog";
+import {
+	answer,
+	click,
+	fill,
+	findButton,
+	loseAnswer,
+	readAlerts,
+	readDialog,
+	readHistory,
+	readTexts,
+	refuse,
+	settle,
+} from "../../../testing/page";
 import { AdminAccess } from "../../session/admin-access";
 import { Session } from "../../session/session";
 import type {
@@ -60,41 +72,13 @@ describe("CreditCorrections", () => {
 			.flush(null, { status: 204, statusText: "No Content" });
 		const harness = await RouterTestingHarness.create("/credits");
 		page = harness.fixture.nativeElement;
-		document.body.append(page);
 		await settle();
 	});
 
 	afterEach(() => {
-		page.remove();
 		vi.useRealTimers();
 		backend.verify();
 	});
-
-	// Longer than a frame, in which Angular renders
-	const settle = () => vi.advanceTimersByTimeAsync(20);
-
-	async function answer(call: TestRequest, body: object): Promise<void> {
-		call.flush(body);
-		await settle();
-	}
-
-	async function refuse(
-		call: TestRequest,
-		status: number,
-		type?: string,
-		details?: object,
-	): Promise<void> {
-		call.flush(
-			type ? { type: `tag:murmli.de,2026:${type}`, status, ...details } : null,
-			{ status, statusText: "Refused" },
-		);
-		await settle();
-	}
-
-	async function loseAnswer(call: TestRequest): Promise<void> {
-		call.error(new ProgressEvent("error"));
-		await settle();
-	}
 
 	const expectSearch = () => backend.expectOne(`${accountsUrl}/search`);
 
@@ -112,34 +96,11 @@ describe("CreditCorrections", () => {
 	) =>
 		answer(expectLoad(), { account: { ...account, ...changes }, corrections });
 
-	function findButton(label: string): HTMLButtonElement {
-		const container = findDialog() ?? page;
-		const button = Array.from(container.querySelectorAll("button")).find(
-			(candidate) =>
-				(candidate.getAttribute("aria-label") ?? candidate.textContent) ===
-				label,
-		);
-		if (!button) {
-			throw new Error(`There is no button ${label}`);
-		}
-		return button;
-	}
-
-	async function click(label: string): Promise<void> {
-		findButton(label).click();
-		await settle();
-	}
-
 	const findInputs = () =>
 		Array.from(page.querySelectorAll<HTMLInputElement>("form input"));
 
-	function type(input: HTMLInputElement, value: string): void {
-		input.value = value;
-		input.dispatchEvent(new Event("input"));
-	}
-
 	async function search(term: string): Promise<void> {
-		type(findInputs()[0], term);
+		fill(findInputs()[0], term);
 		await settle();
 		await click("Suchen");
 	}
@@ -156,8 +117,8 @@ describe("CreditCorrections", () => {
 			chosen.checked = true;
 			chosen.dispatchEvent(new Event("input"));
 		}
-		type(amountInput, amount);
-		type(reasonInput, reason);
+		fill(amountInput, amount);
+		fill(reasonInput, reason);
 		await settle();
 	}
 
@@ -189,28 +150,10 @@ describe("CreditCorrections", () => {
 
 	const sendCredit = (amount = "50") => send("Gutschrift", amount, "Kulanz");
 
-	const readText = (element: Element) =>
-		element.textContent?.replaceAll(/\s+/g, " ").trim();
-
-	const readTexts = (selector: string, container: Element = page) =>
-		Array.from(container.querySelectorAll(selector), readText);
-
-	const readAlerts = () => readTexts("[role=alert]");
-
 	const readSummaries = () =>
 		Array.from(page.querySelectorAll("app-account-summary"), (summary) =>
 			readTexts("p, dd", summary).join(" "),
 		);
-
-	const readHistory = () =>
-		Array.from(page.querySelectorAll("app-change-history li"), (change) =>
-			readTexts("p, dd", change),
-		);
-
-	function readDialog() {
-		const dialog = findDialog();
-		return dialog && readTexts("h2, p, dd", dialog);
-	}
 
 	describe("search", () => {
 		it("finds accounts and opens the chosen one without a trace in the address", async () => {
@@ -418,7 +361,7 @@ describe("CreditCorrections", () => {
 			await openOwnAccount();
 			await enter("Gutschrift", "10", "Kulanz");
 			findButton("Korrigieren").click();
-			type(findInputs()[2], "100");
+			fill(findInputs()[2], "100");
 			await settle();
 			await showAccount({ balance: 500 });
 

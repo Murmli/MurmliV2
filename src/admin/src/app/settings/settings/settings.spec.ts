@@ -1,7 +1,4 @@
-import {
-	HttpTestingController,
-	type TestRequest,
-} from "@angular/common/http/testing";
+import { HttpTestingController } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
 import {
 	apiOrigin,
@@ -9,7 +6,19 @@ import {
 	provideBackend,
 	tokenUrl,
 } from "../../../testing/backend";
-import { findDialog } from "../../../testing/dialog";
+import {
+	answer,
+	click,
+	fill,
+	findButton,
+	findDialog,
+	loseAnswer,
+	readAlerts,
+	readDialog,
+	readHistory,
+	refuse,
+	settle,
+} from "../../../testing/page";
 import type { Setting } from "../setting";
 import { Settings } from "./settings";
 
@@ -50,42 +59,15 @@ describe("Settings", () => {
 		TestBed.configureTestingModule({ providers: provideBackend() });
 		backend = TestBed.inject(HttpTestingController);
 		page = TestBed.createComponent(Settings).nativeElement;
-		document.body.append(page);
 		await settle();
 		backend.expectOne(tokenUrl).flush({ token: createAccessToken() });
 		await settle();
 	});
 
 	afterEach(() => {
-		page.remove();
 		vi.useRealTimers();
 		backend.verify();
 	});
-
-	// Longer than a frame, in which Angular renders
-	const settle = () => vi.advanceTimersByTimeAsync(20);
-
-	async function answer(call: TestRequest, body: object): Promise<void> {
-		call.flush(body);
-		await settle();
-	}
-
-	async function refuse(
-		call: TestRequest,
-		status: number,
-		type?: string,
-	): Promise<void> {
-		call.flush(type ? { type: `tag:murmli.de,2026:${type}`, status } : null, {
-			status,
-			statusText: "Refused",
-		});
-		await settle();
-	}
-
-	async function loseAnswer(call: TestRequest): Promise<void> {
-		call.error(new ProgressEvent("error"));
-		await settle();
-	}
 
 	const show = (...settings: Setting[]) =>
 		answer(backend.expectOne(settingsUrl), {
@@ -99,30 +81,11 @@ describe("Settings", () => {
 	const expectHistory = ({ name }: Setting) =>
 		backend.expectOne(`${settingsUrl}/${name}/changes`);
 
-	function findButton(label: string): HTMLButtonElement {
-		const container = findDialog() ?? page;
-		const button = Array.from(container.querySelectorAll("button")).find(
-			(candidate) =>
-				(candidate.getAttribute("aria-label") ?? candidate.textContent) ===
-				label,
-		);
-		if (!button) {
-			throw new Error(`There is no button ${label}`);
-		}
-		return button;
-	}
-
-	async function click(label: string): Promise<void> {
-		findButton(label).click();
-		await settle();
-	}
-
 	async function enter(...values: string[]): Promise<void> {
 		page
 			.querySelectorAll<HTMLInputElement>("form input")
 			.forEach((input, index) => {
-				input.value = values[index];
-				input.dispatchEvent(new Event("input"));
+				fill(input, values[index]);
 			});
 		await settle();
 	}
@@ -133,24 +96,13 @@ describe("Settings", () => {
 			(input) => input.value,
 		);
 
-	const readText = (element: Element | null) =>
-		element?.textContent?.replaceAll(/\s+/g, " ").trim();
-
-	const readAlert = () => readText(page.querySelector("[role=alert]"));
+	const readAlert = () => readAlerts()[0];
 
 	const readValues = () =>
 		Array.from(
 			page.querySelectorAll("app-setting-item > dl dd:first-of-type"),
 			(value) => value.textContent,
 		);
-
-	const readParagraphsAndValues = (container: Element) =>
-		Array.from(container.querySelectorAll("p, dd"), readText);
-
-	function readDialog() {
-		const dialog = findDialog();
-		return dialog && readParagraphsAndValues(dialog);
-	}
 
 	it("lists each setting with its explanation, readable value and range and says when a change applies", async () => {
 		await show(credits);
@@ -253,7 +205,12 @@ describe("Settings", () => {
 		await enter("2000");
 		await click("Speichern");
 
-		expect(readDialog()).toEqual(["Startguthaben", "1.234", "2.000"]);
+		expect(readDialog()).toEqual([
+			"Wert ändern?",
+			"Startguthaben",
+			"1.234",
+			"2.000",
+		]);
 
 		findDialog()?.dispatchEvent(
 			new KeyboardEvent("keydown", { bubbles: true, key: "Escape" }),
@@ -277,7 +234,12 @@ describe("Settings", () => {
 		await settle();
 
 		expect(backdrop).not.toBeNull();
-		expect(readDialog()).toEqual(["Startguthaben", "1.234", "2.000"]);
+		expect(readDialog()).toEqual([
+			"Wert ändern?",
+			"Startguthaben",
+			"1.234",
+			"2.000",
+		]);
 	});
 
 	it("keeps the confirmation open when the second click of a double click lands on its button", async () => {
@@ -290,7 +252,12 @@ describe("Settings", () => {
 		);
 		await settle();
 
-		expect(readDialog()).toEqual(["Startguthaben", "1.234", "2.000"]);
+		expect(readDialog()).toEqual([
+			"Wert ändern?",
+			"Startguthaben",
+			"1.234",
+			"2.000",
+		]);
 	});
 
 	it("blocks the page behind only while the confirmation is open", async () => {
@@ -343,7 +310,12 @@ describe("Settings", () => {
 			await click("Ändern: Startguthaben");
 			await click("Speichern");
 
-			expect(readDialog()).toEqual(["Startguthaben", oldValue, "1.234"]);
+			expect(readDialog()).toEqual([
+				"Wert ändern?",
+				"Startguthaben",
+				oldValue,
+				"1.234",
+			]);
 
 			await click("Ändern");
 
@@ -422,6 +394,7 @@ describe("Settings", () => {
 		await click("Speichern");
 
 		expect(readDialog()).toEqual([
+			"Wert ändern?",
 			"Abo teilbar, Produkt prodExample",
 			"Ja",
 			"Nein",
@@ -597,9 +570,7 @@ describe("Settings", () => {
 			],
 		});
 
-		expect(
-			Array.from(page.querySelectorAll("li"), readParagraphsAndValues),
-		).toEqual([
+		expect(readHistory()).toEqual([
 			["24.12.2026, 08:05 Uhr, Erika Beispiel", "„bald“", "11 Tage"],
 			[
 				"02.01.2026, 18:30 Uhr, Gelöschtes Konto",

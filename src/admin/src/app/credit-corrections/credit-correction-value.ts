@@ -1,3 +1,4 @@
+import { readWholeNumber } from "../shared/whole-number";
 import type { CreditCorrection } from "./account";
 
 /** What a person enters. */
@@ -30,13 +31,10 @@ const dayFormat = new Intl.DateTimeFormat("de-DE", {
 
 /** Null for anything but a whole number from 1 to the maximum. */
 export function readAmount(entry: string): number | null {
-	const text = entry.trim();
-	// Also as the page shows it, 1.000 must never become 1
-	if (!/^(?:\d+|[1-9]\d{0,2}(?:\.\d{3})+)$/.test(text)) {
-		return null;
-	}
-	const amount = Number(text.replaceAll(".", ""));
-	return amount >= 1 && amount <= maximumAmount ? amount : null;
+	const amount = readWholeNumber(entry);
+	return amount !== null && amount >= 1 && amount <= maximumAmount
+		? Number(amount)
+		: null;
 }
 
 /** Null as long as the entry is no correction. */

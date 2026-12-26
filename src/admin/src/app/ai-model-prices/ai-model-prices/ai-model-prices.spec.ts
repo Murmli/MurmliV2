@@ -1,7 +1,4 @@
-import {
-	HttpTestingController,
-	type TestRequest,
-} from "@angular/common/http/testing";
+import { HttpTestingController } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
 import {
 	apiOrigin,
@@ -9,7 +6,21 @@ import {
 	provideBackend,
 	tokenUrl,
 } from "../../../testing/backend";
-import { findDialog } from "../../../testing/dialog";
+import {
+	answer,
+	click,
+	fill,
+	findButton,
+	findDialog,
+	loseAnswer,
+	readAlerts,
+	readDialog,
+	readHistory,
+	readText,
+	readTexts,
+	refuse,
+	settle,
+} from "../../../testing/page";
 import type {
 	AiModelPrice,
 	AiModelPriceChange,
@@ -31,20 +42,15 @@ describe("AiModelPrices", () => {
 		TestBed.configureTestingModule({ providers: provideBackend() });
 		backend = TestBed.inject(HttpTestingController);
 		page = TestBed.createComponent(AiModelPrices).nativeElement;
-		document.body.append(page);
 		await settle();
 		backend.expectOne(tokenUrl).flush({ token: createAccessToken() });
 		await settle();
 	});
 
 	afterEach(() => {
-		page.remove();
 		vi.useRealTimers();
 		backend.verify();
 	});
-
-	// Longer than a frame, in which Angular renders
-	const settle = () => vi.advanceTimersByTimeAsync(20);
 
 	function createPrice(
 		id: string,
@@ -77,28 +83,6 @@ describe("AiModelPrices", () => {
 		changedBy: "Erika Beispiel",
 	});
 
-	async function answer(call: TestRequest, body: object | null): Promise<void> {
-		call.flush(body);
-		await settle();
-	}
-
-	async function refuse(
-		call: TestRequest,
-		status: number,
-		type?: string,
-	): Promise<void> {
-		call.flush(type ? { type: `tag:murmli.de,2026:${type}`, status } : null, {
-			status,
-			statusText: "Refused",
-		});
-		await settle();
-	}
-
-	async function loseAnswer(call: TestRequest): Promise<void> {
-		call.error(new ProgressEvent("error"));
-		await settle();
-	}
-
 	const expectList = () => backend.expectOne({ method: "GET", url: pricesUrl });
 
 	const showList = (...list: Parameters<typeof createList>) =>
@@ -120,49 +104,17 @@ describe("AiModelPrices", () => {
 	const expectDeletion = ({ id }: AiModelPrice) =>
 		backend.expectOne({ method: "DELETE", url: `${pricesUrl}/${id}` });
 
-	function findButton(label: string): HTMLButtonElement {
-		const container = findDialog() ?? page;
-		const button = Array.from(container.querySelectorAll("button")).find(
-			(candidate) =>
-				(candidate.getAttribute("aria-label") ?? candidate.textContent) ===
-				label,
-		);
-		if (!button) {
-			throw new Error(`There is no button ${label}`);
-		}
-		return button;
-	}
-
-	async function click(label: string): Promise<void> {
-		findButton(label).click();
-		await settle();
-	}
-
 	const findInputs = () =>
 		Array.from(page.querySelectorAll<HTMLInputElement>("form input"));
 
 	async function enter(...values: string[]): Promise<void> {
 		findInputs().forEach((input, index) => {
-			input.value = values[index];
-			input.dispatchEvent(new Event("input"));
+			fill(input, values[index]);
 		});
 		await settle();
 	}
 
 	const readEntry = () => findInputs().map((input) => input.value);
-
-	const readText = (element: Element) =>
-		element.textContent?.replaceAll(/\s+/g, " ").trim();
-
-	const readTexts = (selector: string, container: Element = page) =>
-		Array.from(container.querySelectorAll(selector), readText);
-
-	const readAlerts = () => readTexts("[role=alert]");
-
-	function readDialog() {
-		const dialog = findDialog();
-		return dialog && readTexts("h2, p, dd", dialog);
-	}
 
 	const readPrices = () =>
 		Array.from(page.querySelectorAll("app-ai-model-price-group"), (group) => [
@@ -171,11 +123,6 @@ describe("AiModelPrices", () => {
 				readTexts("h3, :scope > div p, :scope > dl dd", price).join(" "),
 			),
 		]);
-
-	const readHistory = () =>
-		Array.from(page.querySelectorAll("app-change-history li"), (change) =>
-			readTexts("p, dd", change),
-		);
 
 	async function addPrice(...entry: string[]): Promise<void> {
 		await click("Preis anlegen");

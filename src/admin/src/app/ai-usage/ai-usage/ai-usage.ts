@@ -62,9 +62,7 @@ export class AiUsage {
 			),
 		{
 			submission: {
-				action: async (field) => {
-					await this.store.show(field().value());
-				},
+				action: (field) => this.store.show(field().value()),
 				onInvalid: () => {
 					this.isEntryRefused.set(true);
 					this.periodForm().focusBoundControl();

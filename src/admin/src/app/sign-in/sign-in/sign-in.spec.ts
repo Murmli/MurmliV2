@@ -10,6 +10,7 @@ import {
 	provideBackend,
 	tokenUrl,
 } from "../../../testing/backend";
+import { fill, settle } from "../../../testing/page";
 import { Session } from "../../session/session";
 import { SignIn } from "./sign-in";
 
@@ -37,9 +38,6 @@ describe("SignIn", () => {
 		vi.useRealTimers();
 		backend.verify();
 	});
-
-	// Longer than a frame, in which Angular renders
-	const settle = () => vi.advanceTimersByTimeAsync(20);
 
 	const reject = (call: TestRequest) =>
 		call.flush(null, { status: 401, statusText: "Unauthorized" });
@@ -228,8 +226,7 @@ describe("SignIn", () => {
 		]) {
 			const input = page.querySelector<HTMLInputElement>(`input[type=${type}]`);
 			if (input) {
-				input.value = value;
-				input.dispatchEvent(new Event("input"));
+				fill(input, value);
 			}
 		}
 		await click(page.querySelector<HTMLButtonElement>("button[type=submit]"));

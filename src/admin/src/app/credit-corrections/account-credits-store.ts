@@ -1,4 +1,4 @@
-import { HttpClient, HttpErrorResponse } from "@angular/common/http";
+import { HttpClient } from "@angular/common/http";
 import { inject } from "@angular/core";
 import {
 	patchState,
@@ -37,12 +37,6 @@ interface AccountCreditsState {
 	readonly hasFailed: boolean;
 	readonly _unanswered: readonly PreparedCorrection[];
 }
-
-const accountGone = "tag:murmli.de,2026:account-gone";
-const accountNotFound = "tag:murmli.de,2026:account-not-found";
-const balanceInsufficient = "tag:murmli.de,2026:credit-balance-insufficient";
-const balanceLocked = "tag:murmli.de,2026:credit-balance-locked";
-const invalidRequest = "tag:murmli.de,2026:invalid-request";
 
 // Provided for each chosen account, so a late answer never reaches the next one
 export const AccountCreditsStore = signalStore(
@@ -98,14 +92,11 @@ export const AccountCreditsStore = signalStore(
 			}
 
 			function readFailure(error: unknown): CreditCorrectionOutcome {
-				if (!(error instanceof HttpErrorResponse)) {
-					return "unanswered";
-				}
-				if (hasProblemType(error, balanceInsufficient)) {
+				if (hasProblemType(error, "credit-balance-insufficient")) {
 					patchState(store, changeAccount({ balance: error.error.balance }));
 					return "insufficient";
 				}
-				if (hasProblemType(error, balanceLocked)) {
+				if (hasProblemType(error, "credit-balance-locked")) {
 					patchState(store, changeAccount({ isRefundLocked: true }));
 					return "locked";
 				}
@@ -114,7 +105,7 @@ export const AccountCreditsStore = signalStore(
 					return "missing";
 				}
 				// Any other answer, such as a 401 or 408, says nothing about an earlier attempt
-				return hasProblemType(error, invalidRequest)
+				return hasProblemType(error, "invalid-request")
 					? "rejected"
 					: "unanswered";
 			}
@@ -181,12 +172,7 @@ export const AccountCreditsStore = signalStore(
 );
 
 function changeAccount(changes: Partial<Account>) {
-	return ({
-		credits,
-	}: Pick<AccountCreditsState, "credits">): Pick<
-		AccountCreditsState,
-		"credits"
-	> => ({
+	return ({ credits }: AccountCreditsState) => ({
 		credits: credits && {
 			...credits,
 			account: { ...credits.account, ...changes },
@@ -196,6 +182,7 @@ function changeAccount(changes: Partial<Account>) {
 
 function isAccountMissing(error: unknown): boolean {
 	return (
-		hasProblemType(error, accountNotFound) || hasProblemType(error, accountGone)
+		hasProblemType(error, "account-not-found") ||
+		hasProblemType(error, "account-gone")
 	);
 }
