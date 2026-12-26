@@ -1,0 +1,10 @@
+engine biome(1.0)
+language js(typescript, jsx)
+
+`@Component($_)` as $decorator where {
+	$filename <: r".*/src/app/.*",
+	$filename <: not r".*\.spec\.ts",
+	$filename <: r".*/([^/]+)/([^/]+)\.ts"($folder, $name),
+	$folder <: not $name,
+	register_diagnostic(span=$decorator, message="A component needs its own folder with its name.")
+}
