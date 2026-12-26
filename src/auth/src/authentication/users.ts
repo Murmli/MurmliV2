@@ -10,6 +10,7 @@ export async function createCredentialUser(
 	email: string,
 	name: string,
 	password: string,
+	id?: string,
 ): Promise<void> {
 	const context = await auth.$context;
 	const { minPasswordLength, maxPasswordLength } = context.password.config;
@@ -24,7 +25,7 @@ export async function createCredentialUser(
 	const passwordHash = await context.password.hash(password);
 	await runWithTransaction(context.adapter, async () => {
 		const user = await context.internalAdapter.createUser(
-			{ email, name, emailVerified: true },
+			{ id, email, name, emailVerified: true },
 			{ method: "admin" },
 		);
 		await context.internalAdapter.linkAccount({

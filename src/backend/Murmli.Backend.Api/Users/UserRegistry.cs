@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Murmli.Backend.Api.Admin;
 using Murmli.Backend.Api.AuthService;
 using Murmli.Backend.Api.Extensions;
 using Murmli.Backend.Api.SharedSubscriptions;
@@ -21,6 +23,7 @@ internal sealed partial class UserRegistry(
     CreditLedger creditLedger,
     SharedSubscriptionMembership sharedSubscriptionMembership,
     RevenueCatCustomerRemover revenueCatCustomerRemover,
+    IOptions<AdminOptions> adminOptions,
     TimeProvider timeProvider,
     ILogger<UserRegistry> logger
 )
@@ -52,6 +55,7 @@ internal sealed partial class UserRegistry(
             CreatedAt = now,
             LastRequestOn = DateOnly.FromDateTime(now.UtcDateTime),
             DisplayName = DisplayNames.CreateRandom(),
+            HasAdminAccess = authUserId == adminOptions.Value.LocalTestUserId,
         };
         context.Users.Add(user);
         creditLedger.AddStartingCredits(user.Id, startingCredits, now);

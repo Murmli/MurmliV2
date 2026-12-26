@@ -8,6 +8,7 @@ export const authOrigin = "https://id.example.com";
 export const tokenUrl = `${authOrigin}/api/auth/token`;
 export const signOutUrl = `${authOrigin}/api/auth/sign-out`;
 export const accountUrl = `${apiOrigin}/v1/users/me`;
+export const accessUrl = `${apiOrigin}/v1/admin/access`;
 
 export function provideBackend({
 	testUserSignIn = false,

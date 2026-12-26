@@ -10,6 +10,8 @@ internal static class TestProblemTypes
 
     public const string AccountRefundLocked = "tag:murmli.de,2026:account-refund-locked";
 
+    public const string AdminAccessMissing = "tag:murmli.de,2026:admin-access-missing";
+
     public const string AlreadyInSharedSubscription = "tag:murmli.de,2026:already-in-shared-subscription";
 
     public const string ConsentMissing = "tag:murmli.de,2026:consent-missing";

@@ -143,12 +143,13 @@ internal sealed class ApiHost : IAsyncDisposable
         RevenueCatHttpMessageHandler? revenueCat = null,
         bool usesRealRevenueCatHandler = false,
         AccountAccessControl? accountAccess = null,
-        bool usesRealAccountAccess = false
+        bool usesRealAccountAccess = false,
+        string? environmentName = null
     )
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var builder = WebApplication.CreateBuilder(
-            new WebApplicationOptions { EnvironmentName = Environments.Production }
+            new WebApplicationOptions { EnvironmentName = environmentName ?? Environments.Production }
         );
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         builder.Configuration.AddInMemoryCollection(RequiredConfiguration);

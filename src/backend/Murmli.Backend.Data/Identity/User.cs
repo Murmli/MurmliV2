@@ -19,4 +19,6 @@ public class User
     public DateOnly? DisplayNameChangedOn { get; set; }
 
     public int? DisplayNameChangeCount { get; set; }
+
+    public bool HasAdminAccess { get; set; }
 }

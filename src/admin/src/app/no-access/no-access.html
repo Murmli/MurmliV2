@@ -1,0 +1,20 @@
+<h1 class="text-3xl font-semibold">Kein Zugang</h1>
+<p role="alert" class="mt-4">Dieses Konto hat keinen Zugang zum Admin-Bereich.</p>
+<p class="mt-4 text-ink-secondary">
+	Freischalten kann es nur ein Mensch von Hand. Schick ihm dafür deine Konto-ID:
+</p>
+<div class="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
+	<span class="font-mono break-all select-all">{{ accountId() }}</span>
+	<button type="button" class="button" (click)="copyAccountId()">Konto-ID kopieren</button>
+</div>
+<p role="status" class="mt-3 min-h-6">
+	@switch (copyStatus()) {
+		@case ("copied") {
+			Konto-ID kopiert.
+		}
+		@case ("failed") {
+			<span class="text-primary-text">Das Kopieren ist fehlgeschlagen. Markiere die Konto-ID und kopiere sie selbst.</span>
+		}
+	}
+</p>
+<button type="button" class="button mt-6" (click)="session.restore()">Erneut prüfen</button>

@@ -304,6 +304,9 @@ public sealed class AuthenticationTests(AppHostFixture appHost) : IDisposable
         using var getMeResponse = await apiClient.GetAsync("/v1/users/me", cancellationToken);
         Assert.Equal(HttpStatusCode.OK, getMeResponse.StatusCode);
 
+        using var adminAccessResponse = await apiClient.GetAsync("/v1/admin/access", cancellationToken);
+        Assert.Equal(HttpStatusCode.NoContent, adminAccessResponse.StatusCode);
+
         using var deleteMeResponse = await apiClient.DeleteAsync("/v1/users/me", cancellationToken);
         Assert.Equal(HttpStatusCode.NoContent, deleteMeResponse.StatusCode);
 

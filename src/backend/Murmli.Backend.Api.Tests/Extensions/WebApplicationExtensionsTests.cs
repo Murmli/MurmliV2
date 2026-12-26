@@ -14,6 +14,8 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
 
     private const string ProtectedPath = "/v1/users/me";
 
+    private const string AdminAccessPath = "/v1/admin/access";
+
     private const string ForeignOrigin = "https://foreign.test";
 
     private const string AllowedOriginHeader = "Access-Control-Allow-Origin";
@@ -211,6 +213,16 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
     }
 
     [Fact]
+    public async Task UseApi_OpenApiEnabled_DescribesAdminEndpoints()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString, OpenApiEnabled);
+
+        using var document = await ReadDocumentAsync(api);
+
+        AssertDescribedOperation(document.RootElement.GetProperty("paths").GetProperty(AdminAccessPath).GetProperty("get"), ["204", "403", "503"]);
+    }
+
+    [Fact]
     public async Task UseApi_OpenApiEnabled_DescribesOnlyVersionedPaths()
     {
         await using var api = await ApiHost.StartAsync(connectionString, OpenApiEnabled);
@@ -371,6 +383,17 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
         using var response = await api.HttpClient.SendAsync(request, TestContext.Current.CancellationToken);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal([ApiHost.AdminOrigin], response.Headers.GetValues(AllowedOriginHeader));
+    }
+
+    [Fact]
+    public async Task UseApi_WithoutAdminAccessFromAdminArea_ReleasesForbidden()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString);
+
+        using var response = await SendWithTokenAsync(api, HttpMethod.Get, AdminAccessPath, ApiHost.AdminOrigin);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         Assert.Equal([ApiHost.AdminOrigin], response.Headers.GetValues(AllowedOriginHeader));
     }
 

@@ -20,5 +20,6 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(user => user.DisplayNameConfirmedAt).HasColumnName("display_name_confirmed_at");
         builder.Property(user => user.DisplayNameChangedOn).HasColumnName("display_name_changed_on");
         builder.Property(user => user.DisplayNameChangeCount).HasColumnName("display_name_change_count");
+        builder.Property(user => user.HasAdminAccess).HasColumnName("has_admin_access").HasDefaultValue(false);
     }
 }

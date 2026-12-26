@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Murmli.Backend.Api.Admin;
 using Murmli.Backend.Api.Credits;
 using Murmli.Backend.Api.Database;
 using Murmli.Backend.Api.Live;
@@ -29,6 +30,11 @@ public static class WebApplicationExtensions
         application.UseMiddleware<UserTelemetryMiddleware>();
         // Inside the UserId scope, otherwise unhandled exceptions are logged without it
         application.UseExceptionHandler();
+        // On the path instead of the group, so it also covers an endpoint mapped outside the group and runs before the binding
+        application.UseWhen(
+            context => context.Request.Path.StartsWithSegments("/v1/admin", StringComparison.OrdinalIgnoreCase),
+            branch => branch.UseMiddleware<AdminAccessMiddleware>()
+        );
 
         application.MapHealthChecks("/health").AllowAnonymous();
 
@@ -41,6 +47,7 @@ public static class WebApplicationExtensions
             .MapGroup("")
             .ProducesProblem(StatusCodes.Status410Gone)
             .ProducesProblem(StatusCodes.Status429TooManyRequests);
+        var adminEndpoints = databaseEndpoints.MapGroup("/admin").ProducesProblem(StatusCodes.Status403Forbidden);
         databaseEndpoints.MapGet("/users/me", UserEndpoints.GetMeAsync);
         databaseEndpoints.MapDelete("/users/me", UserEndpoints.DeleteMeAsync);
         databaseEndpoints
@@ -302,6 +309,11 @@ public static class WebApplicationExtensions
             .ProducesProblem(StatusCodes.Status410Gone)
             .WithDescription(
                 "Lists the bookings of the credit balance page by page, the newest first. The values, the cursor and the problem types are described in docs/api.md."
+            );
+        adminEndpoints
+            .MapGet("/access", AdminEndpoints.GetAccess)
+            .WithDescription(
+                "Confirms that the account has access to the admin area. The access and the problem types are described in docs/api.md."
             );
         version1.MapGet("/products", ProductEndpoints.SearchAsync);
         var syncOptions = application.Services.GetRequiredService<IOptions<SyncOptions>>().Value;

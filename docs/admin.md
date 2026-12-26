@@ -1,11 +1,11 @@
 # Admin-Bereich
 
-Eigene Web-App für die Verwaltung von Murmli, in Dev die Container App `admin`. Freigeschaltete Konten sollen hier Einstellungen ändern und Auswertungen ansehen, beides geht bisher nur per SQL in der Datenbank der Umgebung. Derzeit gibt es die [Anmeldung mit Apple oder Google](#anmeldung-und-session), die eigene Konto-ID, das Abmelden und eine Startseite ohne Inhalte. Anmelden kann sich jedes Konto, eine erste Anmeldung legt wie in der App eines an. Entschieden, aber noch nicht gebaut: der Zugang nur für freigeschaltete Konten ([#324](https://github.com/Murmli/MurmliV2/issues/324)), die Einstellungen ([#325](https://github.com/Murmli/MurmliV2/issues/325)) und die Auswertung der KI ([#326](https://github.com/Murmli/MurmliV2/issues/326)). Jeder Punkt entfällt hier mit seiner Umsetzung.
+Eigene Web-App für die Verwaltung von Murmli, in Dev die Container App `admin`. Freigeschaltete Konten sollen hier Einstellungen ändern und Auswertungen ansehen, beides geht bisher nur per SQL in der Datenbank der Umgebung. Derzeit gibt es die [Anmeldung mit Apple oder Google](#anmeldung-und-session), die eigene Konto-ID, das Abmelden und für Konten mit [Zugang](#zugang) eine Startseite ohne Inhalte. Anmelden kann sich jedes Konto, eine erste Anmeldung legt wie in der App eines an. Freischalten kann es nur ein Mensch in der Datenbank ([authentication.md](authentication.md#zugang-zum-admin-bereich)). Entschieden, aber noch nicht gebaut: die Einstellungen ([#325](https://github.com/Murmli/MurmliV2/issues/325)) und die Auswertung der KI ([#326](https://github.com/Murmli/MurmliV2/issues/326)). Jeder Punkt entfällt hier mit seiner Umsetzung.
 
 ## Aufbau
 
 - Angular 22 mit Tailwind 4 in `src/admin`, statisch gebaut und ausgeliefert von nginx aus `src/admin/Dockerfile`. `nginx.conf` ersetzt dort `conf.d/default.conf`, die `nginx.conf` des Images bleibt. Alles Dynamische läuft im Browser.
-- Die Routen stehen in `src/app/app.routes.ts`: die Startseite (`start/`) und für jeden unbekannten Pfad „Seite nicht gefunden“ (`not-found/`). Beide erscheinen erst nach der Anmeldung.
+- Die Routen stehen in `src/app/app.routes.ts`: die Startseite (`start/`) und für jeden unbekannten Pfad „Seite nicht gefunden“ (`not-found/`). Beide erscheinen erst nach der Anmeldung und nur mit [Zugang](#zugang).
 - Die Oberfläche gibt es nur auf Deutsch, die Texte stehen direkt in den Templates.
 - Die Farben stehen als Theme von Tailwind in `src/styles.css`, hell und dunkel nach der Einstellung des Systems.
 
@@ -18,13 +18,28 @@ Wie sich die Seite bei Apple, Google und `auth` anmeldet, steht in [authenticati
 | `restoring` | Hinweis, dass die Anmeldung geprüft wird |
 | `unavailable` | „Murmli ist gerade nicht erreichbar.“ mit „Erneut versuchen“ |
 | `signed-out` | Anmeldeseite (`sign-in/`), auch während einer laufenden Anmeldung, sie zeigt Fortschritt und Fehler |
-| `signed-in` | Kopfzeile mit Konto-ID und Abmelden, darunter die Seite zur Adresse |
+| `signed-in` | Kopfzeile mit Konto-ID und Abmelden, darunter je nach [Zugang](#zugang) die Seite zur Adresse oder etwas anderes |
 
 - Wiederherstellen: Beim Laden und nach jeder Anmeldung holt `restore()` ein JWT bei `auth` und die Konto-ID per `GET /v1/users/me`, das ein fehlendes Konto anlegt. Nur ein 401 von `GET /api/auth/token` heißt abgemeldet, alles andere ist ein Ausfall und führt zu `unavailable`. Einen Timeout gibt es wie in der App nicht ([app.md](app.md#entscheidungen)): Nimmt ein Dienst Verbindungen an, ohne zu antworten (lokal etwa nach `aspire resource auth stop`), bleibt die Seite beim Fortschritt stehen.
 - Erneuern: `accessTokenInterceptor` hängt das JWT an jeden Aufruf unter `/v1/` der API. Läuft es in weniger als 60 Sekunden ab, gezählt ab Empfang statt nach der Uhr des Geräts, holt `Session` vorher ein neues, für gleichzeitige Aufrufe nur eines.
 - Wiederholen: Lehnt die API einen Aufruf mit 401 ab, läuft er mit einem neuen JWT genau einmal erneut. Erst wenn auch `auth` mit 401 antwortet, ist die Session zu Ende, und die Anmeldeseite erscheint. Bei einem Ausfall scheitert nur der Aufruf, man bleibt angemeldet.
 - Alle Tabs teilen sich das Cookie. Hat sich in einem anderen ein anderes Konto angemeldet, bemerkt `Session` das beim nächsten Erneuern und beginnt mit `restore()` von vorn, damit eine Seite nie Daten zweier Konten mischt.
 - Abmelden wartet ein laufendes Erneuern ab, denn dessen Antwort kann das Cookie wieder setzen, und zählt erst mit der Bestätigung von `auth`: Löschen kann das Cookie nur der Server. Scheitert es, bleibt man angemeldet, und die Seite sagt das.
+
+### Zugang
+
+Ob das angemeldete Konto Zugang hat, weiß nur der Service `AdminAccess` (`src/app/session/admin-access.ts`). Er fragt nach jedem Wiederherstellen, also auch nach jeder Anmeldung, `GET /v1/admin/access` ([api.md](api.md#admin-bereich)). Auch hier bleibt die Adresse stehen, `App` zeigt je Zustand unter der Kopfzeile etwas anderes:
+
+| Zustand | Anzeige |
+| --- | --- |
+| `checking` | Hinweis, dass der Zugang geprüft wird |
+| `granted` | die Seite zur Adresse |
+| `missing` | „Kein Zugang“ (`no-access/`): die Konto-ID zum Kopieren und „Erneut prüfen“ |
+| `unavailable` | „Dein Zugang konnte nicht geprüft werden.“ mit „Erneut versuchen“ |
+
+- Die Anzeige ist nur Bedienung, die Daten schützt allein die API: Sie prüft den Zugang bei jeder Anfrage.
+- Entzug: `adminAccessInterceptor` achtet bei jedem Aufruf unter `/v1/admin/` auf 403 mit dem Problem-Typ `admin-access-missing` und wechselt dann zu „Kein Zugang“, welche Seite den Aufruf auch gemacht hat. Bis zum nächsten solchen Aufruf bleibt eine offene Seite stehen. Jede andere 403, etwa von einem Proxy, ist ein gewöhnlicher Fehler des Aufrufs, bei der Prüfung selbst also `unavailable`.
+- „Erneut prüfen“ und „Erneut versuchen“ rufen `restore()` auf, statt nur den Zugang neu zu prüfen: Ein JWT überdauert die Löschung seines Kontos, und die Seite zeigte sonst weiter die Konto-ID eines gelöschten Kontos.
 
 ## Adressen
 
@@ -67,6 +82,8 @@ Auf der Anmeldeseite erwartet und hingenommen (Chromium, Stand 2026-12-25), jede
 - Viermal „Applying inline style violates …“ (ein `<style>`, drei `style`-Attribute), einmal „Loading the image 'data:image/png;base64,…' violates …“ und die Warnung „[GSI_LOGGER]: Failed to load Google logo gradient“. Sie stammen vom Platzhalter, den Google in die Seite zeichnet, bevor sein iframe ihn ersetzt. Der fertige Button ist nicht betroffen, bis dahin versteckt `sign-in.html` den Platzhalter.
 - 403 mit „[GSI_LOGGER]: The given client ID is not found.“ nur mit einer erfundenen Client-ID (`npm start`), mit „[GSI_LOGGER]: The given origin is not allowed for the given client ID.“ nur, solange die Adresse bei Google fehlt ([authentication.md](authentication.md#anmeldeseite)). In Dev ist beides ein Fehler der Einrichtung.
 
+Auf der Seite „Kein Zugang“ kommt je Prüfung einmal 403 für `GET /v1/admin/access` dazu.
+
 ## Auslieferung und Werte
 
 `AddAdmin` in `Admin/Extensions.cs` des AppHost baut das Image aus `src/admin/Dockerfile` mit fünf Build-Argumenten:
@@ -101,6 +118,8 @@ npm run build
 ```
 
 Den Container baut und startet `aspire run` unter `http://localhost:5022`. Dort in headless Chromium mit dem [Test-Nutzer](authentication.md#nutzer-anlegen) anmelden, die geänderten Seiten öffnen, neu laden, abmelden und in der Konsole nach anderen als den [erwarteten Meldungen](#meldungen-in-der-konsole) suchen. Die Tests über den AppHost sehen nur die Header, nicht, was der Browser blockiert.
+
+Der Test-Nutzer hat [Zugang](#zugang) von selbst. Die Seite „Kein Zugang“ erscheint mit jedem anderen lokalen Konto, das wie in [sync.md](sync.md#abgleich-lokal-ausprobieren) angelegt ist und sich im selben Formular anmeldet.
 
 Nur das Image prüfen, ohne Backend, unter `http://localhost:8080`:
 

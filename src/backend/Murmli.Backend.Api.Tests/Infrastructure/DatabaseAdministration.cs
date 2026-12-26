@@ -107,6 +107,13 @@ internal sealed class DatabaseAdministration(string connectionString)
     public Task ClearDisplayNameAsync(Guid userId) =>
         UpdateSingleRowAsync("UPDATE identity.users SET display_name = NULL WHERE id = @target", ("target", userId));
 
+    public Task SetAdminAccessAsync(Guid userId, bool hasAdminAccess) =>
+        UpdateSingleRowAsync(
+            "UPDATE identity.users SET has_admin_access = @hasAdminAccess WHERE id = @target",
+            ("hasAdminAccess", hasAdminAccess),
+            ("target", userId)
+        );
+
     public Task AddBillingSettingAsync(string name, string value) =>
         UpdateSingleRowAsync("INSERT INTO billing.settings (name, value) VALUES (@name, @value)", ("name", name), ("value", value));
 

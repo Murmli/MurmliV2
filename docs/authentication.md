@@ -88,16 +88,47 @@ Offen, bis ein Mensch es in Dev geprüft hat, denn kein Test spricht mit Apple o
 
 ## Nutzer anlegen
 
-- Lokal (Run-Mode): `auth` legt beim Start `test@murmli.de` mit Passwort `password` an, falls er fehlt (Postgres ohne Volume).
+- Lokal (Run-Mode): `auth` legt beim Start `test@murmli.de` mit Passwort `password` und der festen Better-Auth-ID `local-test-user` an, falls er fehlt (Postgres ohne Volume). Sein Konto bekommt den [Zugang zum Admin-Bereich](#zugang-zum-admin-bereich) von selbst, sobald `GET /v1/users/me` es anlegt, denn die lokale Datenbank beginnt bei jedem Start leer. Die API erkennt ihn an der ID, das JWT trägt keine E-Mail. Jedes andere lokale Konto bleibt ohne Zugang.
+- Außerhalb der lokalen Umgebung bekommt kein Konto den Zugang von selbst, das ist dreifach gesichert:
+  1. Der AppHost übergibt die ID nur im Run-Mode, an `auth` als `SEED_USER_ID` und an die API als `Admin:LocalTestUserId`.
+  2. Ist `Admin:LocalTestUserId` in einem anderen Environment als `Development` gesetzt, startet die API nicht (`AdminOptionsValidator`). Dev läuft als `Production` ([api.md](api.md#entscheidungen)).
+  3. Jede andere ID vergibt Better Auth zufällig, auch bei `npm run create-user`, keine lautet also `local-test-user`.
 - Azure (nur ein Mensch): `az containerapp exec --name auth --resource-group rg-murmli-dev --command sh`, darin `npm run create-user -- <email> <name>` (fragt das Passwort ab).
 
 ## Datenmodell
 
-- `identity.users` trägt nur zufällige eigene Id, `auth_user_id` (gleich `sub`, unique), Anlagezeitpunkt, den Beginn der Löschung (`deletion_started_at`, die Markierung „wird gelöscht“, [Konto löschen](#konto-löschen)), den UTC-Tag der letzten Anfrage (`last_request_on`) und den Anzeigenamen (`display_name` und drei Spalten dazu, siehe unten); E-Mail kennt nur Better Auth. Nutzerdaten hängen an der eigenen Id, ein Providerwechsel berührt so nur die Zuordnung.
+- `identity.users` trägt nur zufällige eigene Id, `auth_user_id` (gleich `sub`, unique), Anlagezeitpunkt, den Beginn der Löschung (`deletion_started_at`, die Markierung „wird gelöscht“, [Konto löschen](#konto-löschen)), den UTC-Tag der letzten Anfrage (`last_request_on`), den Anzeigenamen (`display_name` und drei Spalten dazu, siehe unten) und die Markierung für den [Zugang zum Admin-Bereich](#zugang-zum-admin-bereich) (`has_admin_access`, Standard `false`); E-Mail kennt nur Better Auth. Nutzerdaten hängen an der eigenen Id, ein Providerwechsel berührt so nur die Zuordnung.
 - `last_request_on` setzt die Kontoanlage, danach schreibt ihn `UserTelemetryMiddleware` höchstens einmal am Tag: nur wenn der gelesene Tag fehlt oder vor dem heutigen UTC-Tag der Serveruhr liegt, mit derselben Bedingung im `UPDATE`, so schreibt von gleichzeitigen ersten Anfragen eines Tages nur eine. Jede angemeldete Anfrage mit Konto zählt, auch während der Löschung.
 - Den Anzeigenamen, unter dem Mitglieder geteilter Bereiche ein Konto sehen ([sync.md](sync.md#bereiche-und-mitglieder)), hält die API in `display_name`; von `auth`, Apple und Google übernimmt sie keinen (`mapProfileToUser` bleibt unverändert). Die Kontoanlage vergibt einen zufälligen, unbestätigten Namen (`DisplayNames.CreateRandom`): `Murmli`, ein Leerzeichen und eine Zahl von 1000 bis 9999. Ein Konto ohne Namen (angelegt vor dem Anzeigenamen oder von einer überlappenden alten Revision) bekommt bei seiner nächsten Anfrage einen von `UserTelemetryMiddleware`, außer es ist als „wird gelöscht“ markiert: `UserRegistry.AssignDisplayNameAsync` ruft `SyncAccountLifecycle.EnsureDisplayNameAsync` mit einem Zufallsnamen auf, das ihn nur setzt, solange keiner gesetzt ist (von gleichzeitigen Anfragen schreibt so nur eine), in derselben Transaktion das Profil für die Geräte des Kontos schreibt, sofern sein persönlicher Bereich schon besteht ([sync.md](sync.md#anzeigename-des-kontos)), und den Namen danach in die aktiven Mitgliedseinträge des Kontos übernimmt ([sync.md](sync.md#bereiche-und-mitglieder)). Scheitert das an einer Störung der Datenbank, antwortet die Middleware mit 503, sonst mit 500 ([api.md](api.md#pipeline)); ohne gesetzten Namen versucht es die nächste Anfrage erneut. Bestätigt ist ein Name, sobald `display_name_confirmed_at` gesetzt ist, `display_name_changed_on` und `display_name_change_count` zählen Umbenennungen je UTC-Tag. Setzen und bestätigen kann ihn der Nutzer per `PUT /v1/users/me/display-name` ([api.md](api.md#anzeigename)) über `SyncAccountLifecycle.ChangeDisplayNameAsync`: unter der Sperre des persönlichen Bereichs, ein anderer Name höchstens `Sync:MaxDisplayNameChangesPerDay` Mal (Standard 5) je UTC-Tag des `TimeProvider`, ein unveränderter nur bestätigt, ohne zu zählen; danach übernimmt es den Namen wie die Vergabe in Profil und aktive Mitgliedseinträge. Scheitert die Übernahme in einen Mitgliedseintrag an einer Störung, holt sie ein erneutes Setzen oder Bestätigen oder spätestens der nächste Aufräum-Lauf nach ([sync.md](sync.md#aufbewahrung-und-aufräumen)).
 - `GET /v1/users/me` liefert `id`, `displayName` und `displayNameConfirmed` des Kontos und legt es beim ersten Aufruf an, in derselben Transaktion mit seinem Startguthaben ([billing.md](billing.md#startguthaben)), außer ein Löschvermerk (`identity.deleted_users`) verhindert es (dann 401). Für ein markiertes Konto schließt er die Löschung ab und antwortet mit 401, auch wenn RevenueCat oder `auth` dabei scheitert, bei einer Störung der Datenbank mit 503; ein Konto legt er dabei nie an ([Konto löschen](#konto-löschen)).
 - Den persönlichen Bereich des Abgleichs und mit ihm die erste Einkaufsliste legt der Server beim ersten Abgleich des Kontos an oder, wenn der Nutzer vorher seinen Anzeigenamen setzt oder bestätigt, bei `PUT /v1/users/me/display-name` ([sync.md](sync.md#anzeigename-des-kontos)) oder, wenn er vorher einem Bereich beitritt, bei `POST /v1/invitations/join` oder `POST /v1/scopes/{scopeId}/shared-subscription-offer/accept` ([sync.md](sync.md#beitritt)), nicht mit dem Konto; Geräte erfahren beides nur über den Abgleich ([sync.md](sync.md#erster-abgleich-eines-kontos)). `POST /v1/sync` legt nie ein Konto an, ohne Konto und ab der Markierung „wird gelöscht“ antwortet er mit 410 `account-gone`.
+
+### Zugang zum Admin-Bereich
+
+Anmelden kann sich im [Admin-Bereich](admin.md) jedes Konto, Zugang hat nur eines mit `has_admin_access` ([#324](https://github.com/Murmli/MurmliV2/issues/324)). Wer ihn hat, darf dort alles, an den Rechten in der App ändert er nichts. Er endet mit dem Beginn der Löschung des Kontos, und die Markierung verschwindet mit der Zeile. Wie die API ihn prüft: [api.md](api.md#admin-bereich).
+
+Die Markierung setzt und entfernt nur ein Mensch, Agents nie, und nur in der Datenbank: Kein Endpunkt der API und keine Seite kann sie ändern. Nur das Konto des lokalen [Test-Nutzers](#nutzer-anlegen) hat sie von Anfang an.
+
+1. Konto-ID ermitteln (`identity.users.id`, nicht die Better-Auth-ID in `auth_user_id`): Zum Freischalten meldet sich die Person einmal im Admin-Bereich an und schickt die ID, die ihr die Seite „Kein Zugang“ zeigt. Dabei festhalten, wem sie gehört, nie in diesem öffentlichen Repo: Zum Entziehen ist das die einzige Zuordnung, denn die Liste unten nennt nur Konto-ID und den meist zufälligen Anzeigenamen.
+2. In der Datenbank `murmli` der Umgebung freischalten:
+
+   ```sql
+   UPDATE identity.users SET has_admin_access = true WHERE id = '<Konto-ID>';
+   ```
+
+   oder entziehen:
+
+   ```sql
+   UPDATE identity.users SET has_admin_access = false WHERE id = '<Konto-ID>';
+   ```
+
+3. Prüfen, dass genau eine Zeile betroffen ist (`UPDATE 1`). Bei `UPDATE 0` gibt es kein Konto mit dieser ID, etwa weil es inzwischen gelöscht ist: Eine neue Anmeldung legt dann ein neues Konto mit neuer ID und ohne Zugang an.
+
+Beides wirkt mit der nächsten Anfrage, ohne neue Anmeldung. Wer Zugang hat, zeigt:
+
+```sql
+SELECT id, display_name FROM identity.users WHERE has_admin_access;
+```
 
 ## Konto löschen
 
@@ -170,6 +201,8 @@ Siehe [`auth`](telemetry.md#auth). Akzeptierte Ausnahme: Mit `Telemetry:RecordSe
 | In der App ID-Token aus nativem Dialog, Apple nur auf iOS, Google nur auf Android | Verworfen: Better Auths Redirect-Ablauf (braucht Client Secret, bei Apple aus Services ID und Schlüssel, und öffentliche Redirect-URL, öffnet Browser statt nativem Dialog). Apple auf Android ginge nur so (eigener Endpunkt in `auth`, Custom Tab), Google auf iOS bräuchte iOS-Client und GoogleSignIn-SDK. Folge: In der App sind Apple-Konten auf Android unerreichbar, Google-Konten auf iOS. Aus dem Browser nimmt `auth` beide an. |
 | Antworten an den Admin-Bereich neu gebaut, nur für eine Allowlist (`admin.ts`) | Was dort nicht steht, erreicht kein Skript, auch nach einem Update von Better Auth. Verworfen: bekannte Felder aus den Antworten entfernen (übersähe `set-auth-token` an `GET /api/auth/token` bei einer Verlängerung), `disabledPaths` von Better Auth (träfe auch die App und hülfe nicht gegen den Header an `GET /api/auth/token`), ein eigener Pfad für den Browser (mehr Code, gleiche Wirkung), ein Proxy unter der Adresse des Admin-Bereichs (`GET`-Anfragen trügen dann keinen `Origin`, den `auth` prüfen könnte). |
 | Cookie nur für `auth`, ohne `cookieCache` und `crossSubDomainCookies` | Mit `cookieCache` gälte eine beendete Session mit dem alten Cookie weiter, bis der Cache abläuft. `crossSubDomainCookies` schickte die Session auch an andere Hosts der Domain. Das Präfix ist `__Host-` statt `__Secure-`, dem Standard von Better Auth: Mit `__Secure-` könnte ein Skript auf einem anderen Host unter `murmli.de` dem Admin-Bereich eine eigene Session unterschieben. |
+| Zugang zum Admin-Bereich als Spalte `has_admin_access` auf `identity.users` | Aus dieser Zeile liest die API das Konto ohnehin bei jeder Anfrage: So wirkt ein Entzug sofort und ohne weitere Abfrage, und die Markierung verschwindet mit dem Konto. Verworfen: eine eigene Tabelle (mehr Arbeit je Anfrage und eine eigene Löschweitergabe, ohne Gewinn). |
+| Kein Endpunkt und keine Seite zum Freischalten | Nur wer Zugriff auf die Datenbank hat, schaltet frei ([#324](https://github.com/Murmli/MurmliV2/issues/324)). So kann kein Konto sich selbst oder ein anderes freischalten, auch keines, das schon Zugang hat. |
 | Keine Scopes bei Apple, Platzhalter-E-Mail | Murmli braucht von Anbietern weder Name noch Bild noch E-Mail. Verworfen: Scope `email` bei Apple, er lieferte eine echte oder Relay-Adresse, die Murmli nicht nutzt. Als Name dient der Anzeigename der API ([Datenmodell](#datenmodell)); entschieden, noch nicht gebaut (entfällt mit dem Bau): ihn in der App frei wählen. Falls doch E-Mail nötig: neue Apple-Nutzer per Scope `email`, vorhandene in der App (Apple liefert Name und E-Mail nur bei der ersten Autorisierung), Google-Nutzer aus dem ID-Token (vorhandene ab nächster Anmeldung, nur mit `overrideUserInfoOnSignIn`). |
 | Zufallsname `Murmli` mit vier Ziffern | Sprachneutral, weil die Sprache bei der Kontoanlage unbekannt ist, immer gültig und nie anstößig. Verworfen: Tiernamen mit Ziffern (deutsch auch für englische Nutzer, braucht eine geprüfte Wortliste). |
 | Google ohne Nonce, im Browser auch Apple | In der App: Nur `init` nimmt einen Nonce an, laut Vertrag von `google_sign_in` genau einmal aufgerufen (`google_sign_in_android` 7.2.19 prüft das nicht), alle Anmeldungen bis zum Neustart trügen denselben. Wiederverwendung verhinderte er ohnehin nicht ([oben](#apple-und-google)), im Browser wäre er deshalb nur Aufwand ohne Schutz. |

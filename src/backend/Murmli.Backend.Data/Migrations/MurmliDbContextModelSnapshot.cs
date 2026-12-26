@@ -769,6 +769,12 @@ namespace Murmli.Backend.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("display_name_confirmed_at");
 
+                    b.Property<bool>("HasAdminAccess")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("has_admin_access");
+
                     b.Property<DateOnly?>("LastRequestOn")
                         .HasColumnType("date")
                         .HasColumnName("last_request_on");
