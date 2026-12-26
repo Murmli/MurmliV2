@@ -648,6 +648,9 @@ describe("AiModelPrices", () => {
 			"kein Preis",
 			"An den Tagen, an denen dieser Preis galt, rechnet die Auswertung danach mit dem älteren Preis dieses Modells. Gibt es keinen, sind die Kosten dieser Tage unvollständig.",
 		]);
+		expect(findButton("Löschen").classList.contains("bg-destructive")).toBe(
+			true,
+		);
 
 		await click("Löschen");
 		const deletion = expectDeletion(older);

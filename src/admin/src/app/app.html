@@ -1,66 +1,66 @@
 @let state = session.state();
 @if (state.status === "signed-in") {
-	<header class="border-b border-primary">
-		<div class="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-3 px-6 py-3">
-			<div class="mr-auto flex flex-wrap items-center gap-x-6 gap-y-3">
-				<a
-					routerLink="/"
-					class="inline-flex items-center gap-3 rounded-sm text-lg font-semibold focus-outline focus-visible:outline-offset-4"
-				>
-					<img ngSrc="murmli-logo.svg" width="40" height="40" alt="" priority class="rounded-lg">
-					Murmli Admin
-				</a>
-				@if (adminAccess.state() === "granted") {
-					<nav aria-label="Hauptnavigation" class="flex flex-wrap gap-x-6 gap-y-3">
-						<a routerLink="/" routerLinkActive [routerLinkActiveOptions]="{ exact: true }" ariaCurrentWhenActive="page" class="navigation-link">Start</a>
-						<a routerLink="/einstellungen" routerLinkActive ariaCurrentWhenActive="page" class="navigation-link">Einstellungen</a>
-						<a routerLink="/ki-verbrauch" routerLinkActive ariaCurrentWhenActive="page" class="navigation-link">KI-Verbrauch</a>
-						<a routerLink="/ki-preise" routerLinkActive ariaCurrentWhenActive="page" class="navigation-link">KI-Preise</a>
-						<a routerLink="/credits" routerLinkActive ariaCurrentWhenActive="page" class="navigation-link">Credits</a>
-					</nav>
-				}
-			</div>
-			<div class="flex flex-wrap items-center gap-x-6 gap-y-3">
-				<p class="text-sm text-ink-secondary">
-					Konto-ID <span class="font-mono break-all text-ink">{{ state.accountId }}</span>
-				</p>
-				<button
-					type="button"
-					class="button"
-					[attr.aria-disabled]="signOutStatus() === 'running'"
-					(click)="signOut()"
-				>Abmelden</button>
-			</div>
-			@if (signOutStatus() === "failed") {
-				<p role="alert" class="w-full text-primary-text">
-					Das Abmelden ist fehlgeschlagen, du bist noch angemeldet. Bitte versuche es erneut.
-				</p>
-			}
-		</div>
-	</header>
-	<main #main tabindex="-1" class="mx-auto max-w-5xl px-6 py-12 outline-none">
-		@switch (adminAccess.state()) {
-			@case ("checking") {
-				<app-progress-message>
-					Dein Zugang wird geprüft. Das kann einige Sekunden dauern.
-				</app-progress-message>
-			}
-			@case ("unavailable") {
-				<p role="alert" class="text-primary-text">Dein Zugang konnte nicht geprüft werden.</p>
-				<button type="button" class="button mt-6" (click)="session.restore()">Erneut versuchen</button>
-			}
-			@case ("missing") {
-				<app-no-access [accountId]="state.accountId" />
-			}
-			@case ("granted") {
-				<router-outlet />
-			}
+	@let access = adminAccess.state();
+	@let isGranted = access === "granted";
+	@if (isGranted) {
+		<button
+			type="button"
+			class="sr-only rounded-md bg-popover text-sm font-medium shadow-md focus-outline focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2"
+			(click)="main.focus()"
+		>Zum Inhalt springen</button>
+	}
+	<div hlmSidebarWrapper>
+		@if (isGranted || access === "checking") {
+			<hlm-sidebar
+				variant="inset"
+				collapsible="icon"
+				srOnlySheetTitle="Navigation"
+				srOnlySheetDescription="Die Seiten des Admin-Bereichs"
+			>
+				<app-navigation [hasPages]="isGranted" />
+			</hlm-sidebar>
 		}
-	</main>
+		<!-- A direct sibling of the sidebar and styled like hlmSidebarInset, which only exists for main and would swallow the header -->
+		<div class="relative flex min-w-0 flex-1 flex-col bg-background md:peer-data-[variant=inset]:m-2 md:peer-data-[variant=inset]:ms-0 md:peer-data-[variant=inset]:rounded-xl md:peer-data-[variant=inset]:shadow-sm md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ms-2">
+			<header class="flex min-h-14 flex-wrap items-center gap-x-2 border-b px-4 py-2 md:px-6">
+				@if (isGranted) {
+					<button
+						hlmSidebarTrigger
+						type="button"
+						class="-ml-1.5 aria-expanded:not-hover:bg-transparent"
+						srOnlyText="Navigation ein- oder ausklappen"
+						[attr.aria-expanded]="sidebar.isMobile() ? sidebar.openMobile() : sidebar.open()"
+					></button>
+					<hlm-separator orientation="vertical" class="mr-2 data-vertical:h-4 data-vertical:self-center" />
+					<app-breadcrumbs />
+				}
+				<app-account-menu [accountId]="state.accountId" />
+			</header>
+			<main #main tabindex="-1" class="@container/page w-full max-w-screen-2xl flex-1 px-4 py-6 text-sm outline-none md:px-6">
+				@switch (access) {
+					@case ("checking") {
+						<app-progress-message>
+							Dein Zugang wird geprüft. Das kann einige Sekunden dauern.
+						</app-progress-message>
+					}
+					@case ("unavailable") {
+						<p role="alert" appMessage="error">Dein Zugang konnte nicht geprüft werden.</p>
+						<button hlmBtn type="button" variant="outline" class="mt-4" (click)="session.restore()">Erneut versuchen</button>
+					}
+					@case ("missing") {
+						<app-no-access [accountId]="state.accountId" />
+					}
+					@case ("granted") {
+						<router-outlet />
+					}
+				}
+			</main>
+		</div>
+	</div>
 } @else {
 	<main #main tabindex="-1" class="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-6 px-2 py-12 text-center outline-none">
-		<img ngSrc="murmli-logo.svg" width="80" height="80" alt="" priority class="rounded-2xl">
-		<h1 class="text-3xl font-semibold">Murmli Admin</h1>
+		<span class="overflow-hidden rounded-2xl bg-white"><img ngSrc="murmli-logo.svg" width="80" height="80" alt="" priority class="scale-110"></span>
+		<h1 class="text-3xl font-semibold tracking-tight">Murmli Admin</h1>
 		@switch (state.status) {
 			@case ("restoring") {
 				<!-- index.html shows the same until the app starts, min-h-20 keeps its shorter text in the same place -->
@@ -69,8 +69,8 @@
 				</app-progress-message>
 			}
 			@case ("unavailable") {
-				<p role="alert" class="text-primary-text">Murmli ist gerade nicht erreichbar.</p>
-				<button type="button" class="button" (click)="session.restore()">Erneut versuchen</button>
+				<p role="alert" appMessage="error">Murmli ist gerade nicht erreichbar.</p>
+				<button hlmBtn type="button" variant="outline" (click)="session.restore()">Erneut versuchen</button>
 			}
 			@case ("signed-out") {
 				<app-sign-in />

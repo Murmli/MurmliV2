@@ -1,9 +1,11 @@
 import { Component, inject, signal } from "@angular/core";
 import { FormField, FormRoot, form } from "@angular/forms/signals";
+import { HlmButtonImports } from "@spartan-ng/helm/button";
+import { HlmLabelImports } from "@spartan-ng/helm/label";
 import { SignInAttempt } from "../sign-in-attempt";
 
 @Component({
-	imports: [FormField, FormRoot],
+	imports: [FormField, FormRoot, HlmButtonImports, HlmLabelImports],
 	selector: "app-test-user-sign-in",
 	templateUrl: "./test-user-sign-in.html",
 })

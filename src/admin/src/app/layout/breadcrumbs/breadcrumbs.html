@@ -1,0 +1,12 @@
+@let current = trail();
+<nav hlmBreadcrumb aria-label="Brotkrumen">
+	<ol hlmBreadcrumbList class="flex-nowrap">
+		@if (current.area) {
+			<li hlmBreadcrumbItem class="max-sm:hidden">{{ current.area }}</li>
+			<li hlmBreadcrumbSeparator class="flex max-sm:hidden"></li>
+		}
+		<li hlmBreadcrumbItem>
+			<span aria-current="page" class="font-medium text-foreground">{{ current.page }}</span>
+		</li>
+	</ol>
+</nav>

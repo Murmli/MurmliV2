@@ -1,7 +1,7 @@
-<h1 class="text-3xl font-semibold">Kein Zugang</h1>
-<p role="alert" class="mt-4">Dieses Konto hat keinen Zugang zum Admin-Bereich.</p>
-<p class="mt-4 text-ink-secondary">
+<h1 class="text-2xl font-semibold tracking-tight">Kein Zugang</h1>
+<p role="alert" appMessage="error" class="mt-4">Dieses Konto hat keinen Zugang zum Admin-Bereich.</p>
+<p class="mt-4 text-muted-foreground">
 	Freischalten kann es nur ein Mensch von Hand. Schick ihm dafür deine Konto-ID:
 </p>
-<app-copy-text class="mt-4 block" name="Konto-ID" [text]="accountId()" />
-<button type="button" class="button mt-6" (click)="session.restore()">Erneut prüfen</button>
+<app-copy-text class="mt-4 block max-w-2xl" name="Konto-ID" [text]="accountId()" />
+<button hlmBtn type="button" variant="outline" class="mt-6" (click)="session.restore()">Erneut prüfen</button>
