@@ -536,6 +536,22 @@ describe("AiModelPrices", () => {
 		expect(readLocks()).toEqual([false, false, false, false]);
 	});
 
+	it("keeps the editor open when the person cancels while it compares the entry with the database or saves it", async () => {
+		const entry = ["model-a", "2026-03-01", "77", "88"];
+		await show([older]);
+		await addPrice(...entry);
+		await click("Abbrechen");
+
+		expect(readEntry()).toEqual(entry);
+
+		await showList([]);
+		await click("Anlegen");
+		await click("Abbrechen");
+
+		expect(readEntry()).toEqual(entry);
+		expectAddition();
+	});
+
 	it("says that nothing changed only after comparing it with the database", async () => {
 		await show([older]);
 		await click("Korrigieren: model-a ab 01.03.2026");

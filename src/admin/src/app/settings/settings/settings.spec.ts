@@ -367,6 +367,24 @@ describe("Settings", () => {
 		expect(readDialog()).toBeNull();
 	});
 
+	it("keeps the editor open when the person cancels while it compares the entry with the database or saves it", async () => {
+		await show(credits);
+		await click("Ändern: Startguthaben");
+		await click("Speichern");
+		await click("Abbrechen");
+
+		expect(readEntry()).toEqual(["1234"]);
+
+		await show(credits);
+		await enter("2000");
+		await click("Speichern");
+		await click("Ändern");
+		await click("Abbrechen");
+
+		expect(readEntry()).toEqual(["2000"]);
+		expectChange(credits);
+	});
+
 	it("shows the current value instead of confirming one that no longer applies", async () => {
 		await show(credits);
 		await click("Verlauf: Startguthaben");
