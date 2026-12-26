@@ -338,6 +338,13 @@ public static class WebApplicationExtensions
             .WithDescription(
                 "Lists the changes of a billing setting made in the admin area, the newest first. The values and the problem types are described in docs/api.md."
             );
+        adminEndpoints
+            .MapGet("/ai/usage", AiUsageEndpoints.GetUsageAsync)
+            .Produces<AiUsageReportResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .WithDescription(
+                "Sums the answers of the AI provider and their tokens over a period of German days, per day, model and kind of action. The default period, the limits, the values and the problem types are described in docs/api.md."
+            );
         version1.MapGet("/products", ProductEndpoints.SearchAsync);
         var syncOptions = application.Services.GetRequiredService<IOptions<SyncOptions>>().Value;
         version1

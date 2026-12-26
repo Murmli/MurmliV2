@@ -226,10 +226,27 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
         AssertDescribedOperation(changeSetting, ["200", "400", "403", "404", "409", "410", "503"]);
         Assert.True(changeSetting.GetProperty("requestBody").GetProperty("content").TryGetProperty("application/json", out _));
         AssertDescribedOperation(paths.GetProperty("/v1/admin/settings/{name}/changes").GetProperty("get"), ["200", "403", "404", "503"]);
+        var usage = paths.GetProperty("/v1/admin/ai/usage").GetProperty("get");
+        AssertDescribedOperation(usage, ["200", "400", "403", "503"]);
+        Assert.Equal(
+            [("from", "query", "date", false), ("to", "query", "date", false)],
+            usage
+                .GetProperty("parameters")
+                .EnumerateArray()
+                .Select(parameter =>
+                    (
+                        parameter.GetProperty("name").GetString(),
+                        parameter.GetProperty("in").GetString(),
+                        parameter.GetProperty("schema").GetProperty("format").GetString(),
+                        parameter.TryGetProperty("required", out var isRequired) && isRequired.GetBoolean()
+                    )
+                )
+        );
         var schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
         Assert.True(schemas.TryGetProperty("AdminSettingListResponse", out _));
         Assert.True(schemas.TryGetProperty("AdminSettingChangeRequest", out _));
         Assert.True(schemas.TryGetProperty("AdminSettingChangeListResponse", out _));
+        Assert.True(schemas.TryGetProperty("AiUsageReportResponse", out _));
     }
 
     [Fact]

@@ -87,10 +87,19 @@ Die KI rechnet keine Einheiten um, und das Backend führt keinen Artikel mit ein
 
 Je Antwort des Anbieters mit Verbrauch entsteht eine Zeile in `ai.usages`, bevor das Backend die Antwort prüft: auch für eine unbrauchbare, eine verworfene und eine, die nach dem Verlust der Belegung kommt. Ein zweiter Aufruf für denselben Auftrag ergibt eine zweite Zeile.
 
-- Sie enthält die Id des Auftrags, die Aktionsart, das Modell, das geantwortet hat, Input- und Output-Tokens und den Zeitpunkt. Preise und Kosten stehen weder in der Tabelle noch in diesem Repo.
+- Sie enthält die Id des Auftrags, die Aktionsart, das Modell, das geantwortet hat, Input- und Output-Tokens und den Zeitpunkt. Das Modell ist die Kennung aus der Antwort, sie kann von `Anthropic:Model` abweichen. Preise und Kosten stehen weder in der Tabelle noch in diesem Repo.
 - `order_id` ist die Id der Abbuchung in `billing.bookings`. Dort stehen Zahler, auslösendes Konto, Credits und die Rückbuchung (Vorgang `reversal:<Id des Auftrags>`).
-- Ein Aufruf ohne lesbare Antwort (etwa nach einer Zeitüberschreitung) fehlt, auch wenn der Anbieter ihn berechnet.
-- Noch liest niemand die Tabelle. Ihre Zeilen bleiben ohne Frist. Nach einer Kontolöschung führen sie in der Datenbank nicht mehr zu diesem Konto: Die Abbuchung ist weg oder hat ihr auslösendes Konto verloren.
+- Zwei Arten von Aufrufen fehlen, auch wenn der Anbieter sie berechnet: solche ohne lesbare Antwort (etwa nach einer Zeitüberschreitung) und solche, deren Zeile sich nicht speichern ließ, weil die Datenbank auch nach allen Retries gestört war oder der Prozess zwischen Antwort und Speichern endete.
+- Gelesen wird die Tabelle nur von der [Auswertung](#auswertung) im Admin-Bereich. Ihre Zeilen bleiben ohne Frist. Nach einer Kontolöschung führen sie in der Datenbank nicht mehr zu diesem Konto: Die Abbuchung ist weg oder hat ihr auslösendes Konto verloren.
+
+### Auswertung
+
+Der Admin-Bereich summiert die Tabelle über einen wählbaren Zeitraum ([#326](https://github.com/Murmli/MurmliV2/issues/326)): Zahl der Antworten, Input- und Output-Tokens, je Tag, Modell und Aktionsart und insgesamt. Die Abfrage steht in `AiUsageReport` (`Murmli.Backend.Api/Admin`), den Endpunkt beschreibt [api.md](api.md#verbrauch-der-ki), die Seite [admin.md](admin.md#verbrauch-der-ki).
+
+- Es gibt nur Summen, keine Auswertung je Konto: Die Antwort enthält weder Konten noch Aufträge.
+- Was in der Tabelle [fehlt](#verbrauch), fehlt auch in den Summen. Die Rechnung des Anbieters kann deshalb höher sein.
+- Tage sind Kalendertage nach deutscher Zeit (`Europe/Berlin`), bei der Zeitumstellung also 23 oder 25 Stunden lang. Welcher Tag heute ist und wann ein Tag beginnt, rechnet nur `GermanCalendar` aus, „heute“ nach dem `TimeProvider`.
+- Eine Aktionsart, die nur eine neuere Version kennt (etwa nach dem Zurückrollen eines Deploys), zählt mit ihrer Kennung mit.
 
 ## Anbindung an den KI-Anbieter
 
@@ -172,3 +181,5 @@ Eigener Code schreibt Eingaben und Ergebnisse der KI nie in Logs, Span-Attribute
 | Eigene Frist über den `TimeProvider` statt der Zeitgrenze des SDK | Die des SDK läuft in Echtzeit und beginnt mit jedem Schlüssel neu. |
 | Eine Metrik für den Verbrauch, aufgezeichnet in `AnthropicProvider` ([telemetry.md](telemetry.md#ki)) | Die Kosten je Art der Aktion samt der Aufrufe, deren Antwort nichts taugt, ergeben sich so ohne Auswertung einzelner Spans. |
 | Der Verbrauch jeder Antwort außerdem in der Datenbank ([Verbrauch](#verbrauch)) | Die Metrik kennt weder Auftrag noch Konto und läuft mit ihrer Aufbewahrung aus. Verworfen: Spalten in `ai.item_refinements` (die Zeile verschwindet mit dem Auftrag, und ein Auftrag kann mehrere Antworten haben), eine Konto-Spalte (die Abbuchung kennt das Konto schon), ein Fremdschlüssel auf die Abbuchung (die Zeile überlebt sie), gespeicherte Kosten (der Preis steht nicht im Repo, und die Tokens bleiben richtig, wenn er sich ändert). Tokens aus dem Cache des Anbieters fehlen, weil das Backend ihn nicht nutzt: Wer ihn einschaltet, muss sie ergänzen, denn `input_tokens` enthält sie nicht. |
+| Tage der [Auswertung](#auswertung) nach deutscher Zeit, gruppiert in SQL | Die Datenbank liest leicht Hunderttausende Zeilen, die API bekommt nur eine je Tag, Modell und Aktionsart und ergänzt die Tage ohne Verbrauch. Verworfen: Tage nach UTC, eine Antwort kurz nach Mitternacht zählte dann zum Vortag. |
+| Einfacher Index auf `answered_at` | Er reicht. Gemessen am 2026-12-25 in `postgres:18` mit 1 CPU und 2 GiB und 2 Millionen erfundenen Zeilen über drei Jahre: ein Jahr (rund 665.000 Zeilen) in 315 ms, 30 Tage (rund 55.000) in 34 ms, beides über den Index. Verworfen: ein Index, der auch die übrigen Spalten enthält. |

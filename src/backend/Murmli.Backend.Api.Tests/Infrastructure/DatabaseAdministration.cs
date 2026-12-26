@@ -145,6 +145,20 @@ internal sealed class DatabaseAdministration(string connectionString)
             ("target", accountId)
         );
 
+    // Takes the action kind as text, since the entity cannot carry one that only a newer version knows
+    public Task AddAiUsageAsync(DateTimeOffset answeredAt, string model, string actionKind, long inputTokens, long outputTokens) =>
+        UpdateSingleRowAsync(
+            """
+            INSERT INTO ai.usages (id, order_id, action_kind, model, input_tokens, output_tokens, answered_at)
+            VALUES (gen_random_uuid(), gen_random_uuid(), @actionKind, @model, @inputTokens, @outputTokens, @answeredAt)
+            """,
+            ("actionKind", actionKind),
+            ("model", model),
+            ("inputTokens", inputTokens),
+            ("outputTokens", outputTokens),
+            ("answeredAt", answeredAt)
+        );
+
     public Task SetSharedSubscriptionJoinStateAsync(Guid joinId, string state) =>
         UpdateSingleRowAsync(
             "UPDATE billing.shared_subscription_joins SET state = @state WHERE id = @target",

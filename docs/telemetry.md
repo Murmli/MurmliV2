@@ -217,6 +217,8 @@ Den Verbrauch zeichnet `AiTelemetry` auf (Meter `Murmli.Backend.Ai`), nur als Za
 | --- | --- | --- | --- |
 | `murmli.ai.tokens` | Histogram `{token}` | `murmli.ai.action.kind` (`refineShoppingListItem`), `murmli.ai.answer.outcome` (`answered` oder `unusable`), `murmli.ai.token.type` (`input` oder `output`) | je Antwort des Anbieters mit Verbrauch zwei Werte, auch bei einem zweiten Aufruf für denselben Auftrag; nicht für technische Fehler. `answered` heißt nur, dass eine vollständige Antwort kam: Ist ihr Inhalt unbrauchbar, zeigt das die Rückbuchung (`murmli.billing.bookings`) |
 
+Die Auswertung im Admin-Bereich ([ai.md](ai.md#auswertung)) hat weder einen eigenen Log noch einen eigenen Span oder eine Metrik. Ihre Ergebnisse (Modelle, Aktionsarten und Summen) stehen in keinem Log, keinem Span und keiner Metrik, auch nicht mit `Telemetry:RecordSensitiveData`: EF Core loggt damit nur die Parameter der Abfrage, also Beginn und Ende des Zeitraums. `AiUsageTelemetryTests` prüft das mit und ohne den Schalter. Der Zeitraum steht als Teil der URL im Span der Anfrage (`url.query`) und sagt nichts über den Verbrauch.
+
 ## Export
 
 OTLP nur mit `OTEL_EXPORTER_OTLP_ENDPOINT` (setzt Aspire im Run-Mode), Azure Monitor nur mit `APPLICATIONINSIGHTS_CONNECTION_STRING` (nur in Azure, über `WithTelemetry(applicationInsights)`). Ohne beides wird aufgezeichnet, aber nicht exportiert.

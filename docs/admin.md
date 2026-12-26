@@ -1,13 +1,13 @@
 # Admin-Bereich
 
-Eigene Web-App für die Verwaltung von Murmli, in Dev die Container App `admin`. Freigeschaltete Konten sehen und ändern hier die [Einstellungen](#einstellungen) zu Abo und Credits. Ohne [Zugang](#zugang) gibt es nur die [Anmeldung mit Apple oder Google](#anmeldung-und-session), die eigene Konto-ID und das Abmelden. Anmelden kann sich jedes Konto, eine erste Anmeldung legt wie in der App eines an. Freischalten kann es nur ein Mensch in der Datenbank ([authentication.md](authentication.md#zugang-zum-admin-bereich)). Entschieden, aber noch nicht gebaut: die Auswertung der KI ([#326](https://github.com/Murmli/MurmliV2/issues/326)), bis dahin gibt es sie nur per SQL. Der Satz entfällt mit ihrer Umsetzung.
+Eigene Web-App für die Verwaltung von Murmli, in Dev die Container App `admin`. Freigeschaltete Konten sehen und ändern hier die [Einstellungen](#einstellungen) zu Abo und Credits und sehen den [Verbrauch der KI](#verbrauch-der-ki). Ohne [Zugang](#zugang) gibt es nur die [Anmeldung mit Apple oder Google](#anmeldung-und-session), die eigene Konto-ID und das Abmelden. Anmelden kann sich jedes Konto, eine erste Anmeldung legt wie in der App eines an. Freischalten kann es nur ein Mensch in der Datenbank ([authentication.md](authentication.md#zugang-zum-admin-bereich)). Entschieden, aber noch nicht gebaut: die Kosten der KI aus Preisen je Modell ([#327](https://github.com/Murmli/MurmliV2/issues/327)) und Korrekturen am Kontostand eines Kontos ([#328](https://github.com/Murmli/MurmliV2/issues/328)). Jeder Punkt entfällt hier mit seiner Umsetzung.
 
 ## Aufbau
 
 - Angular 22 mit Tailwind 4 in `src/admin`, statisch gebaut und ausgeliefert von nginx aus `src/admin/Dockerfile`. `nginx.conf` ersetzt dort `conf.d/default.conf`, die `nginx.conf` des Images bleibt. Alles Dynamische läuft im Browser.
-- Die Routen stehen in `src/app/app.routes.ts`: die Startseite (`start/`, noch ohne Inhalte), `/einstellungen` ([Einstellungen](#einstellungen), `settings/`) und für jeden unbekannten Pfad „Seite nicht gefunden“ (`not-found/`). Alle erscheinen erst nach der Anmeldung und nur mit [Zugang](#zugang), ebenso die Navigation in der Kopfzeile (`app.html`).
-- `shared/` enthält, was jede Seite nutzt, die etwas ändert: `ConfirmDialog` lässt eine Änderung bestätigen, seinen Inhalt gibt die Seite vor. `ChangeHistory` zeigt die bisherigen Änderungen, es braucht dafür die Adresse eines Endpunkts, der wie [`GET /v1/admin/settings/{name}/changes`](api.md#einstellungen) antwortet, den Namen dessen, was geändert wurde, und eine Funktion, die einen Wert in Worte fasst.
-- Die Oberfläche gibt es nur auf Deutsch, die Texte stehen direkt in den Templates. Ausgenommen sind in `settings/` die Bezeichnungen und Erklärungen der Einstellungen (`setting-text.ts`) und die Wörter, die zur Darstellung eines Werts gehören (`setting-value.ts`, „kein Eintrag“ in `setting-item.ts`).
+- Die Routen stehen in `src/app/app.routes.ts`: die Startseite (`start/`, noch ohne Inhalte), `/einstellungen` ([Einstellungen](#einstellungen), `settings/`), `/ki-verbrauch` ([Verbrauch der KI](#verbrauch-der-ki), `ai-usage/`) und für jeden unbekannten Pfad „Seite nicht gefunden“ (`not-found/`). Alle erscheinen erst nach der Anmeldung und nur mit [Zugang](#zugang), ebenso die Navigation in der Kopfzeile (`app.html`).
+- `shared/` enthält, was jede Seite nutzt, die etwas ändert: `ConfirmDialog` lässt eine Änderung bestätigen, seinen Inhalt gibt die Seite vor. `ChangeHistory` zeigt die bisherigen Änderungen, es braucht dafür die Adresse eines Endpunkts, der wie [`GET /v1/admin/settings/{name}/changes`](api.md#einstellungen) antwortet, den Namen dessen, was geändert wurde, und eine Funktion, die einen Wert in Worte fasst. Außerdem liegen dort `DayChart`, das [Diagramm](#verbrauch-der-ki) mit einem Wert je Tag, und `ScrollRegion` für Tabellen, die breiter als ein Telefon sind: Sie scrollen in sich und sind mit der Tastatur erreichbar.
+- Die Oberfläche gibt es nur auf Deutsch, die Texte stehen direkt in den Templates. Ausgenommen sind in `settings/` die Bezeichnungen und Erklärungen der Einstellungen (`setting-text.ts`) und die Wörter, die zur Darstellung eines Werts gehören (`setting-value.ts`, „kein Eintrag“ in `setting-item.ts`), in `ai-usage/` die Namen der Aktionen (`ai-action-text.ts`).
 - Die Farben stehen als Theme von Tailwind in `src/styles.css`, hell und dunkel nach der Einstellung des Systems.
 
 ### Anmeldung und Session
@@ -54,6 +54,17 @@ Die Seite `/einstellungen` zeigt jede Einstellung zu Abo und Credits und ändert
 - Hat sich der Wert inzwischen geändert (409 `setting-changed` oder der eben geladene Wert), zeigt die Seite den aktuellen und lässt die Eingabe stehen. Gesendet wird sie erst, wenn die Person erneut speichert und bestätigt. Wer ihn geändert hat, sagt nur der Verlauf: Es kann auch das eigene Konto gewesen sein, in einem anderen Tab oder mit einem Speichern, dessen Ausgang unklar blieb.
 - Scheitert das Speichern anders, kann der Wert trotzdem gespeichert sein, etwa wenn nur die Antwort verloren ging. Die Seite lädt deshalb den aktuellen Wert: Ist es der gesendete, meldet sie ihn als gespeichert, sonst das Speichern als fehlgeschlagen. Lässt er sich nicht laden, sagt sie, dass der Ausgang unklar ist.
 - Den Verlauf lädt die Seite erst beim Aufklappen. Er nennt Zeitpunkt, alten und neuen Wert und den aktuellen Anzeigenamen, nach der Löschung des Kontos „Gelöschtes Konto“.
+
+### Verbrauch der KI
+
+Die Seite `/ki-verbrauch` zeigt für einen Zeitraum die Zahl der Antworten des KI-Anbieters, Input- und Output-Tokens: als Summe, als Verlauf je Tag und je Modell und Aktion ([#326](https://github.com/Murmli/MurmliV2/issues/326)). Was zählt und was fehlt, steht in [ai.md](ai.md#auswertung), der Endpunkt in [api.md](api.md#verbrauch-der-ki).
+
+- Der Zeitraum steht in der Adresse (`?von=2026-02-10&bis=2026-02-11`) und übersteht so Neuladen, Zurück und das Teilen des Links. Ohne ihn zeigt die Seite die letzten 30 Tage.
+- Welcher Tag heute ist, erfährt die Seite nur von der API, nie von der Uhr des Geräts. Sie ruft den Endpunkt deshalb immer auch ohne Zeitraum auf, steht einer in der Adresse, also zweimal. Scheitert nur der Aufruf ohne Zeitraum, bleibt der Verbrauch stehen, und an der Stelle der Schnellauswahl (letzte 7, 30 oder 90 Tage) steht „Schnellauswahl erneut laden“. Bleibt die Seite offen, zählt sie ab dem Tag der ersten Antwort, bis man die Seite neu lädt oder erneut öffnet.
+- Die Grenzen des Zeitraums prüft die Seite vorab (`period.ts`). Anders als die der Einstellungen liefert die API sie nicht, sie stehen auch im Code und in der Meldung der Seite. Die Meldung ist für jeden Grund dieselbe, auch für einen ungültigen Zeitraum in der Adresse und eine 400 der API (etwa für den 31.12.9999, den nur sie ablehnt).
+- `DayChart` zeichnet einen Balken je Tag und nennt darüber immer einen Tag mit seinem Wert, anfangs den letzten. Einen anderen wählt man mit Zeiger oder Finger im Diagramm oder mit dem Regler darunter. Alle Werte stehen außerdem in „Alle Tage als Tabelle“, anfangs zugeklappt.
+- Die Namen der Aktionen stehen in `ai-action-text.ts`. Ohne Namen erscheint die Kennung.
+- Unter jedem Tag mit Verbrauch stehen in der Tabelle die Werte je Modell und Aktion.
 
 ## Adressen
 
@@ -137,6 +148,8 @@ Der Test-Nutzer hat [Zugang](#zugang) von selbst. Die Seite „Kein Zugang“ er
 
 Die [Einstellungen](#einstellungen) lassen sich lokal frei ändern: Ihre Werte sind erfunden, und die Datenbank beginnt bei jedem Start leer. Welche je Produkt gibt es dort nur mit einem eigenen User-Secret ([billing.md](billing.md#revenuecat-lokal)).
 
+Der [Verbrauch der KI](#verbrauch-der-ki) besteht lokal aus Nullen, bis ein Aufruf der KI gelungen ist, und mit erfundenen Schlüsseln ([ai.md](ai.md#einstellungen)) gelingt keiner. Für andere Zahlen erfundene Zeilen per SQL in `ai.usages` der lokalen Datenbank anlegen.
+
 Nur das Image prüfen, ohne Backend, unter `http://localhost:8080`:
 
 ```bash
@@ -170,6 +183,8 @@ Dort erscheint nur „Murmli ist gerade nicht erreichbar.“, auch neben `aspire
 | Google auf iPhone und iPad nicht zugesichert | Google dokumentiert dort wegen des Tracking-Schutzes von Safari (ITP) nur den Redirect-Modus, das Popup ist dort ungeprüft. Betroffen sind nur Google-Konten auf diesen Geräten. Verworfen: der Redirect-Modus, er bräuchte einen öffentlichen Endpunkt, der das ID-Token per `POST` annimmt. |
 | Bezeichnungen und Erklärungen der Einstellungen in der Oberfläche statt in der API | Die API liefert wie für die App nur Kennungen. Verworfen: Texte aus der API (deutsche Sätze im Backend, die nur diese eine Seite zeigt). |
 | Zahlen im Textfeld (`inputmode="numeric"`) statt `type="number"` | Die Seite zeigt Zahlen mit Punkt als Tausendertrennzeichen, und ein Zahlenfeld des Browsers läse „1.000“ als 1. |
+| Diagramm als eigenes SVG (`DayChart`) statt einer Bibliothek | Balken je Tag brauchen wenig Code und keine Abhängigkeit, und Angular setzt ihre Maße als SVG-Attribute, die die CSP erlaubt. Verworfen (Stand 2026-12-25): Chart.js 4.6.4 (verträgt sich mit der CSP, wiegt aber unkomprimiert rund 226 kB, und sein `<canvas>` braucht die Tabelle trotzdem), ECharts 6.1.0 (sein Tooltip setzt `style`-Attribute, die CSP blockiert sie), uPlot (seit März 2025 ohne neue Version). |
+| Ein Regler unter dem Diagramm statt Balken mit eigenem Fokus | Für die Tastatur ist es ein Halt statt bis zu 366, und die Bedienung bringt der Browser mit. |
 | Kein Inlining von kritischem CSS (`inlineCritical: false`) | Angular schreibt sonst ein `<style>` und ein Inline-Skript in die `index.html`. Die CSP blockiert beide, und die Seite erscheint ohne Styles. |
 | Keine Styles an Komponenten, nur Tailwind | Angular fügt sie zur Laufzeit als `<style>` ein, die CSP blockiert sie still. Verworfen: `'unsafe-inline'` und eine Nonce je Antwort, beides lockert die CSP ohne Not. |
 | Nur Biome, kein ESLint | Ein Linter wie in `src/auth` und `src/website`, die Templates prüft der Compiler von Angular beim Build streng. `angular-eslint` brächte rund 100 weitere Pakete. Biome unterstützt Angular noch nicht offiziell ([biomejs/biome#9513](https://github.com/biomejs/biome/issues/9513)): Es prüft nur Templates in `.html`-Dateien, scheitert an `<` in Ausdrücken, und sein Formatter für HTML bleibt aus, weil er `@switch` und `@let` zerstört. Die Regel `useValidAnchor` ist aus, weil sie `routerLink` nicht kennt und jeden solchen Link ohne `href` meldet. |

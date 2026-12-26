@@ -57,6 +57,7 @@ internal static class TestTelemetry
         var lines = new List<string> { snapshot.Name };
         foreach (var point in snapshot.MetricPoints)
         {
+            lines.Add(DescribeValue(snapshot.MetricType, point));
             foreach (var tag in point.Tags)
             {
                 lines.Add(Describe(tag));
@@ -68,4 +69,14 @@ internal static class TestTelemetry
 
     public static string Describe(KeyValuePair<string, object?> item) =>
         $"{item.Key}={Convert.ToString(item.Value, CultureInfo.InvariantCulture)}";
+
+    private static string DescribeValue(MetricType type, MetricPoint point) =>
+        type switch
+        {
+            MetricType.Histogram or MetricType.ExponentialHistogram => point.GetHistogramSum().ToString(CultureInfo.InvariantCulture),
+            MetricType.LongGauge => point.GetGaugeLastValueLong().ToString(CultureInfo.InvariantCulture),
+            MetricType.DoubleGauge => point.GetGaugeLastValueDouble().ToString(CultureInfo.InvariantCulture),
+            MetricType.DoubleSum or MetricType.DoubleSumNonMonotonic => point.GetSumDouble().ToString(CultureInfo.InvariantCulture),
+            _ => point.GetSumLong().ToString(CultureInfo.InvariantCulture),
+        };
 }
