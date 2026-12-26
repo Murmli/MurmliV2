@@ -10,6 +10,18 @@ import 'expected_rows.dart';
 /// The state of the server that the rules of the sync demand after the applied
 /// exchanges. It uses no rule code of the app, whose errors it would share.
 class ExpectedState {
+  ExpectedState();
+
+  /// Later changes to one of the two leave the other as it is.
+  factory ExpectedState.copyOf(ExpectedState other) => ExpectedState()
+    .._scopes.addAll({
+      for (final MapEntry(key: scopeId, value: scope) in other._scopes.entries)
+        scopeId: scope.copy(),
+    })
+    .._deletedRecords.addAll(other._deletedRecords)
+    .._processedCommandIds.addAll(other._processedCommandIds)
+    .._hasSeenFirstList = other._hasSeenFirstList;
+
   final _scopes = <String, _ExpectedScope>{};
   final _deletedRecords = <RecordKey>{};
   final _processedCommandIds = <String>{};
@@ -22,26 +34,17 @@ class ExpectedState {
       return;
     }
     for (final result in response.results) {
-      final RecordedResult(:command, :status) = result;
-      final isApplied = status == SyncResultStatus.applied;
-      if (!isApplied && status != SyncResultStatus.ignored ||
-          !_processedCommandIds.add(command.id)) {
-        continue;
-      }
-      if (isApplied) {
-        _applyCommand(command);
-      } else if (_shouldWin(command)) {
-        fail(
-          '${exchange.deviceName}: the server ignored command ${command.id} '
-          '(${command.kind} ${command.dataType} ${command.recordId}) although '
-          'it should have won',
-        );
-      }
+      _applyResult(result, writer: exchange.deviceName);
     }
     for (final block in response.scopes) {
       _readBlock(block, exchange.deviceName, response.serverTime);
     }
   }
+
+  /// Has to see every write of the server right after the exchanges that ended
+  /// before it.
+  void applyServerWrite(RecordedResult result) =>
+      _applyResult(result, writer: serverWriter);
 
   DeviceSnapshot snapshot() {
     final snapshot = emptySnapshot();
@@ -74,6 +77,24 @@ class ExpectedState {
     return snapshot;
   }
 
+  void _applyResult(RecordedResult result, {required String writer}) {
+    final RecordedResult(:command, :status) = result;
+    final isApplied = status == SyncResultStatus.applied;
+    if (!isApplied && status != SyncResultStatus.ignored ||
+        !_processedCommandIds.add(command.id)) {
+      return;
+    }
+    if (isApplied) {
+      _applyCommand(command);
+    } else if (_shouldWin(command)) {
+      fail(
+        '$writer: the server ignored command ${command.id} '
+        '(${command.kind} ${command.dataType} ${command.recordId}) although '
+        'it should have won',
+      );
+    }
+  }
+
   bool _shouldWin(SyncRequestCommand command) {
     final key = (dataType: command.dataType, recordId: command.recordId);
     if (_deletedRecords.contains(key)) {
@@ -85,8 +106,8 @@ class ExpectedState {
     }
     final record = scope.records[key];
     return switch (command.kind) {
-      'create' => record == null || record.winningGroups(command).isNotEmpty,
-      'setFields' => record != null && record.winningGroups(command).isNotEmpty,
+      'create' => record == null || record.isChangedBy(command),
+      'setFields' => record != null && record.isChangedBy(command),
       'delete' => record != null,
       _ => throw StateError('Unknown command kind ${command.kind}'),
     };
@@ -209,6 +230,14 @@ class _ExpectedScope {
   Map<String, Map<String, Object?>>? members;
 
   final records = <RecordKey, _ExpectedRecord>{};
+
+  _ExpectedScope copy() => _ExpectedScope(kind: kind)
+    // Never changed once a response named them.
+    ..members = members
+    ..records.addAll({
+      for (final MapEntry(:key, value: record) in records.entries)
+        key: _ExpectedRecord.copyOf(record),
+    });
 }
 
 class _ExpectedRecord {
@@ -227,12 +256,22 @@ class _ExpectedRecord {
     _groupTimes['name'] = createdAt;
   }
 
+  _ExpectedRecord.copyOf(_ExpectedRecord other)
+    : fields = {...other.fields},
+      createdAt = other.createdAt,
+      changedAt = other.changedAt {
+    _groupTimes.addAll(other._groupTimes);
+  }
+
   final Map<String, Object?> fields;
   final int createdAt;
   int changedAt;
 
   /// By the first field of the group. A missing group was never written.
   final _groupTimes = <String, int>{};
+
+  bool isChangedBy(SyncRequestCommand command) =>
+      winningGroups(command).isNotEmpty || serverFieldsIn(command).isNotEmpty;
 
   List<List<String>> winningGroups(SyncRequestCommand command) {
     final sent = command.fields ?? const {};
@@ -253,5 +292,6 @@ class _ExpectedRecord {
       _groupTimes[group.first] = command.time;
       changedAt = command.time;
     }
+    fields.addAll(serverFieldsIn(command));
   }
 }

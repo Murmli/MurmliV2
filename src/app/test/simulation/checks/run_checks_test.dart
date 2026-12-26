@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../device/device_snapshot.dart';
 import 'device_observation.dart';
+import 'expected_rows.dart';
 import 'expected_state.dart';
 import 'recorded_exchanges.dart';
 import 'run_checks.dart';
@@ -66,29 +67,25 @@ void main() {
   late RunChecks checks;
 
   setUp(() {
-    recorder = ExchangeRecorder()
-      ..record(
-        commands: [
-          listCommand(
-            'create list',
-            kind: 'create',
-            fields: {'name': 'Einkauf'},
-          ),
-          itemCommand(
-            'create item',
-            kind: 'create',
-            fields: {
-              'name': 'Milch',
-              'quantity': null,
-              'unit': null,
-              'category': 'dairy',
-              'language': 'de',
-            },
-          ),
-        ],
-        scopes: [personalBlock(), listBlock('list')],
-      );
+    recorder = ExchangeRecorder();
     checks = RunChecks(recorder.book, onRejection: (_) {});
+    recorder.record(
+      commands: [
+        listCommand('create list', kind: 'create', fields: {'name': 'Einkauf'}),
+        itemCommand(
+          'create item',
+          kind: 'create',
+          fields: {
+            'name': 'Milch',
+            'quantity': null,
+            'unit': null,
+            'category': 'dairy',
+            'language': 'de',
+          },
+        ),
+      ],
+      scopes: [personalBlock(), listBlock('list')],
+    );
   });
 
   DeviceSnapshot serverState() {
@@ -303,6 +300,52 @@ void main() {
       );
     });
 
+    test('checkStep_QueuedNoteChanges_ArePartOfShownState', () {
+      final queue = [
+        _queued(noteCommand('note', kind: 'create', fields: {'title': 'Note'})),
+        _queued(
+          noteCommand(
+            'style',
+            kind: 'setFields',
+            fields: {'color': 'red', 'weight': 2},
+          ),
+          sequence: 2,
+        ),
+      ];
+      DeviceSnapshot withNote(Json changes) => serverState()
+        ..['simulation_notes']!['note'] = {
+          'id': 'note',
+          'scopeId': personalScopeId,
+          'title': 'Note',
+          'color': 'red',
+          'weight': 2.0,
+          'pinned': false,
+          ...changes,
+        };
+
+      expect(
+        () => checks.checkStep(observed(snapshot: withNote({}), queue: queue)),
+        returnsNormally,
+      );
+      for (final (field, value) in [
+        ('title', 'Other'),
+        ('color', null),
+        ('weight', 0.5),
+        ('pinned', true),
+      ]) {
+        expect(
+          () => checks.checkStep(
+            observed(snapshot: withNote({field: value}), queue: queue),
+          ),
+          reports(['shown state', 'note.$field']),
+        );
+      }
+      expect(
+        () => checks.checkStep(observed(queue: queue)),
+        reports(['simulation_notes note: missing on device a']),
+      );
+    });
+
     test('checkStep_QueuedDeletionOfList_LeavesOnlyPersonalScope', () {
       final snapshot = serverState();
       for (final table in [
@@ -382,6 +425,421 @@ void main() {
         ..record(commands: [_rename]);
 
       expect(() => checks.checkStep(observed()), returnsNormally);
+    });
+  });
+
+  group('clock jump', () {
+    const serverTime = 5000000;
+    final notice = _rejectionNotice.copyWith(reason: const Value('tooOld'));
+
+    void jump() {
+      recorder.book.noteClockJump();
+      checks.noteClockJump();
+    }
+
+    void rejectRenameAnew() => recorder.record(
+      commands: [_rename],
+      results: [resultOf(_rename, 'rejected', reason: 'tooOld')],
+      serverTime: serverTime,
+    );
+
+    void loseAnswerToRename() {
+      final before = serverState();
+      recorder.record(commands: [_rename], isReceived: false);
+      checks.checkStep(
+        observed(
+          snapshot: before
+            ..['shopping_list_items']!['item']!.addAll({
+              'name': 'Sojamilch',
+              'changedAt': 3000,
+            }),
+          queue: [_queued(_rename)],
+        ),
+      );
+    }
+
+    test('checkStep_AppliedCommandRejectedAnew_KeepsItsEffect', () {
+      loseAnswerToRename();
+      jump();
+      rejectRenameAnew();
+
+      expect(serverState(), withItem({'name': 'Sojamilch'}));
+      checks.checkStep(observed(notices: [notice]));
+      expect(
+        () => checks.checkStep(observed()),
+        reports(['notices', 'missing', 'tooOld']),
+      );
+    });
+
+    test('checkStep_NewDecision_BindsAgain', () {
+      loseAnswerToRename();
+      jump();
+      rejectRenameAnew();
+      recorder.record(
+        commands: [_rename],
+        results: [repeatedResultOf(_rename, 'ignored')],
+        serverTime: serverTime,
+      );
+
+      expect(
+        () => checks.checkStep(observed(notices: [notice])),
+        reports(['results', 'rename', 'rejected tooOld', 'ignored']),
+      );
+    });
+
+    test('checkStep_AppliedDeletionOfAListRejectedAnew_IsReported', () {
+      final deletion = listCommand('delete', kind: 'delete');
+      recorder.record(commands: [deletion], isReceived: false);
+      jump();
+      recorder.record(
+        commands: [deletion],
+        results: [repeatedResultOf(deletion, 'rejected', reason: 'tooOld')],
+        serverTime: serverTime,
+      );
+
+      expect(
+        () => checks.checkStep(observed()),
+        reports(['results', 'delete', 'applied', 'rejected tooOld']),
+      );
+    });
+
+    group('forgotten deletion', () {
+      final deletion = itemCommand('delete item', kind: 'delete');
+
+      /// The next answer to device a, whose request carries a token.
+      void answer({List<Json> scopes = const [], bool hasToken = true}) =>
+          recorder.record(
+            hasToken: hasToken,
+            scopes: scopes,
+            serverTime: serverTime,
+          );
+
+      void deleteItemElsewhere() =>
+          recorder.record(deviceName: 'device b', commands: [deletion]);
+
+      final missing = reports(['full state', 'device a', 'scope list']);
+
+      test('checkStep_WithoutFullState_IsReported', () {
+        deleteItemElsewhere();
+        jump();
+        answer(scopes: [listBlock('list')]);
+
+        expect(() => checks.checkStep(observed()), missing);
+      });
+
+      test('checkStep_ScopeNotNamed_IsReported', () {
+        deleteItemElsewhere();
+        jump();
+        answer();
+
+        expect(() => checks.checkStep(observed()), missing);
+      });
+
+      test('checkStep_LostAnswerInBetween_StillDemandsTheFullState', () {
+        deleteItemElsewhere();
+        jump();
+        recorder.record(hasToken: true, isReceived: false);
+        answer();
+
+        expect(() => checks.checkStep(observed()), missing);
+      });
+
+      test('checkStep_WithFullState_PassesAndDemandsNoOther', () {
+        deleteItemElsewhere();
+        jump();
+        answer(scopes: [listBlock('list', fullState: true)]);
+        answer();
+
+        expect(() => checks.checkStep(observed()), returnsNormally);
+      });
+
+      test('checkStep_DeletionByTheServer_DemandsTheFullState', () {
+        checks.noteServerWrite(
+          serverWriteOf(noteCommand('note', kind: 'delete'), 'applied'),
+        );
+        jump();
+        answer();
+
+        expect(
+          () => checks.checkStep(observed()),
+          reports(['full state', 'scope $personalScopeId']),
+        );
+      });
+
+      test('checkStep_RequestWithoutToken_DemandsNoFullState', () {
+        deleteItemElsewhere();
+        jump();
+        answer(hasToken: false);
+
+        expect(() => checks.checkStep(observed()), returnsNormally);
+      });
+
+      test('checkStep_AnswerBetweenDeletionAndJump_DemandsNoFullState', () {
+        deleteItemElsewhere();
+        answer();
+        jump();
+        answer();
+
+        expect(() => checks.checkStep(observed()), returnsNormally);
+      });
+
+      test('checkStep_DeletionAfterTheJump_DemandsNoFullState', () {
+        final newDeletion = {...deletion, 'time': serverTime};
+        jump();
+        recorder.record(
+          deviceName: 'device b',
+          commands: [newDeletion],
+          serverTime: serverTime,
+        );
+        answer();
+
+        expect(() => checks.checkStep(observed()), returnsNormally);
+      });
+
+      test('checkStep_DeletedList_DemandsNoFullState', () {
+        recorder.record(
+          deviceName: 'device b',
+          commands: [listCommand('delete', kind: 'delete')],
+        );
+        jump();
+        answer();
+
+        expect(() => checks.checkStep(observed()), returnsNormally);
+      });
+    });
+  });
+
+  group('restore', () {
+    final newToken = tokenOf(const {}, databaseIdentity: 2);
+    final deletion = listCommand('delete', kind: 'delete');
+
+    void takeSnapshot() {
+      recorder.book.noteServerSnapshot();
+      checks.noteServerSnapshot();
+    }
+
+    void restore() {
+      recorder.book.noteServerRestore();
+      checks.noteServerRestore();
+    }
+
+    /// The first answer after the restore.
+    void answerInFull({List<Json> commands = const []}) => recorder.record(
+      commands: commands,
+      hasToken: true,
+      coversAllScopes: true,
+      scopes: [
+        personalBlock(fullState: true),
+        listBlock('list', fullState: true),
+      ],
+      token: newToken,
+    );
+
+    test('checkStep_ChangeSinceTheSnapshot_IsShownOnlyUntilTheNextAnswer', () {
+      final inSnapshot = serverState();
+      takeSnapshot();
+      recorder.record(commands: [_rename]);
+      final before = serverState();
+      restore();
+
+      checks.checkStep(observed(snapshot: before));
+      answerInFull();
+      expect(
+        () => checks.checkStep(observed(snapshot: before)),
+        reports(['shown state', 'item.name', '"Sojamilch"', '"Milch"']),
+      );
+      checks.checkStep(observed(snapshot: inSnapshot));
+    });
+
+    test('checkStep_ListDeletedSinceTheSnapshot_IsBack', () {
+      final inSnapshot = serverState();
+      takeSnapshot();
+      recorder.record(commands: [deletion]);
+      restore();
+      answerInFull();
+
+      expect(
+        () => checks.checkStep(observed(snapshot: inSnapshot)),
+        returnsNormally,
+      );
+    });
+
+    test('checkStep_ForgottenCommand_IsDecidedAnew', () {
+      takeSnapshot();
+      recorder.record(commands: [_rename], isReceived: false);
+      restore();
+      answerInFull(commands: [_rename]);
+
+      expect(
+        () => checks.checkStep(
+          observed(
+            snapshot: withItem({'name': 'Sojamilch', 'changedAt': 3000}),
+          ),
+        ),
+        returnsNormally,
+      );
+    });
+
+    test('checkStep_CommandRejectedSinceTheSnapshot_MayBeApplied', () {
+      final renamed = withItem({'name': 'Sojamilch', 'changedAt': 3000});
+      takeSnapshot();
+      recorder
+        ..record(deviceName: 'device b', commands: [deletion])
+        ..record(
+          commands: [_rename],
+          results: [resultOf(_rename, 'rejected', reason: 'noAccess')],
+          isReceived: false,
+        );
+      restore();
+      answerInFull(commands: [_rename]);
+
+      expect(
+        () => checks.checkStep(observed(snapshot: renamed)),
+        returnsNormally,
+      );
+    });
+
+    test('checkStep_DecisionFromBeforeTheSnapshot_StillBinds', () {
+      recorder.record(commands: [_rename], isReceived: false);
+      takeSnapshot();
+      restore();
+      recorder.record(
+        commands: [_rename],
+        results: [repeatedResultOf(_rename, 'ignored')],
+        token: newToken,
+      );
+
+      expect(
+        () => checks.checkStep(observed()),
+        reports(['results', 'rename', 'applied', 'ignored']),
+      );
+    });
+
+    test('checkStep_RecreatedList_IsLostNoMore', () {
+      final create = listCommand(
+        'create new list',
+        kind: 'create',
+        listId: 'new',
+        fields: {'name': 'Markt'},
+      );
+      takeSnapshot();
+      recorder.record(commands: [create], isReceived: false);
+      restore();
+      recorder
+        ..record(commands: [create], token: newToken)
+        ..record(
+          removedScopes: [
+            {'scopeId': 'new', 'removedByOwnAccount': false},
+          ],
+          token: newToken,
+        );
+
+      expect(
+        () => checks.checkStep(observed(notices: [_removalNotice])),
+        reports(['decisions', 'scope new', 'no restore lost it']),
+      );
+    });
+
+    group('identity', () {
+      void recordAnswer({
+        String deviceName = 'device a',
+        bool hasToken = true,
+        bool coversAllScopes = true,
+        bool isFullState = true,
+        bool isReceived = true,
+        int databaseIdentity = 2,
+      }) => recorder.record(
+        deviceName: deviceName,
+        hasToken: hasToken,
+        coversAllScopes: coversAllScopes,
+        scopes: [
+          personalBlock(fullState: true),
+          listBlock('list', fullState: isFullState),
+        ],
+        isReceived: isReceived,
+        token: tokenOf(const {}, databaseIdentity: databaseIdentity),
+      );
+
+      void goBack() {
+        takeSnapshot();
+        restore();
+      }
+
+      Matcher reportsIdentity(String text) => reports(['identity', text]);
+
+      test('checkStep_ChangeWithoutRestore_IsReported', () {
+        recordAnswer();
+
+        expect(
+          () => checks.checkStep(observed()),
+          reportsIdentity('the identity of the database changed'),
+        );
+      });
+
+      test('checkStep_FormerIdentityAfterTheRestore_IsReported', () {
+        goBack();
+        recordAnswer(databaseIdentity: 1);
+
+        expect(
+          () => checks.checkStep(observed()),
+          reportsIdentity('kept its identity'),
+        );
+      });
+
+      test('checkStep_OtherIdentityForAnotherDevice_IsReported', () {
+        goBack();
+        recordAnswer();
+        recordAnswer(deviceName: 'device b', databaseIdentity: 3);
+
+        expect(
+          () => checks.checkStep(observed()),
+          reportsIdentity('device b: the identity of the database changed'),
+        );
+      });
+
+      test('checkStep_FirstAnswerNotInFull_IsReportedForEachDevice', () {
+        for (final (deviceName, coversAllScopes, isFullState) in [
+          ('device a', false, true),
+          ('device b', true, false),
+        ]) {
+          goBack();
+          recordAnswer(
+            deviceName: deviceName,
+            coversAllScopes: coversAllScopes,
+            isFullState: isFullState,
+            databaseIdentity: deviceName == 'device a' ? 2 : 3,
+          );
+
+          expect(
+            () => checks.checkStep(observed()),
+            reportsIdentity('$deviceName: the first answer since the restore'),
+          );
+        }
+      });
+
+      test('checkStep_LostAnswerInBetween_StillDemandsEverythingInFull', () {
+        goBack();
+        recordAnswer(isReceived: false);
+        recordAnswer(coversAllScopes: false);
+
+        expect(
+          () => checks.checkStep(observed()),
+          reportsIdentity('the first answer since the restore'),
+        );
+      });
+
+      test('checkStep_LaterAnswerOrRequestWithoutToken_NeedsNoFullState', () {
+        goBack();
+        recordAnswer();
+        recordAnswer(coversAllScopes: false, isFullState: false);
+        recordAnswer(
+          deviceName: 'device b',
+          hasToken: false,
+          coversAllScopes: false,
+        );
+
+        expect(() => checks.checkStep(observed()), returnsNormally);
+      });
     });
   });
 
@@ -589,6 +1047,25 @@ void main() {
     });
   });
 
+  test('noteServerWrite_Creation_IsExpectedOnlyAfterNextResponse', () {
+    final before = serverState();
+    // Not yet read, but answered before the write.
+    recorder.record();
+    checks.noteServerWrite(
+      serverWriteOf(
+        noteCommand('create', kind: 'create', fields: {'title': 'Server'}),
+        'applied',
+      ),
+    );
+
+    checks.checkStep(observed(snapshot: before));
+    recorder.record();
+    expect(
+      () => checks.checkStep(observed(snapshot: before)),
+      reports(['simulation_notes note: missing on device a']),
+    );
+  });
+
   test('checkStep_ReportedProblem_IsReported', () {
     expect(
       () => checks.checkStep(
@@ -668,6 +1145,28 @@ void main() {
           observed(problems: ['problem Skipped a sync record']),
         ]),
         reports(['reported problems', 'Skipped a sync record']),
+      );
+    });
+  });
+
+  group('account', () {
+    test('ExchangesOfTheAccountBefore_DoNotCount', () {
+      final checksOfNextAccount = RunChecks(recorder.book, onRejection: (_) {});
+
+      expect(
+        () =>
+            checksOfNextAccount.checkEnd([observed(snapshot: emptySnapshot())]),
+        returnsNormally,
+      );
+    });
+
+    test('ScopeOfTheAccountBefore_IsReported', () {
+      final checksOfNextAccount = RunChecks(recorder.book, onRejection: (_) {});
+      recorder.record(scopes: [personalBlock()]);
+
+      expect(
+        () => checksOfNextAccount.checkStep(observed()),
+        reports(['former account', 'names $personalScopeId of']),
       );
     });
   });

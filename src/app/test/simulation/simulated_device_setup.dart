@@ -32,6 +32,7 @@ Uri addressOf(HttpServer server) =>
 Future<HttpServer> serveOnLoopback(
   FutureOr<String> Function(String path, String body) answer, {
   int syncStatus = 200,
+  int cleanupStatus = 204,
 }) async {
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
   addTearDown(() => server.close(force: true));
@@ -40,6 +41,8 @@ Future<HttpServer> serveOnLoopback(
     final path = request.uri.path;
     if (path == '/v1/sync') {
       request.response.statusCode = syncStatus;
+    } else if (path == '/cleanup') {
+      request.response.statusCode = cleanupStatus;
     }
     request.response.headers
       ..contentType = ContentType.json

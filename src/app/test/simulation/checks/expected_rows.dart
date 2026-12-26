@@ -1,15 +1,22 @@
 import 'package:app/app/core/database/app_database.dart';
+import 'package:app/app/core/sync/protocol/sync_request.dart';
 import 'package:app/app/core/sync/protocol/sync_response.dart';
 
 import '../device/device_snapshot.dart';
+import '../notes/note_data_type.dart';
+import '../notes/note_row.dart';
 
 typedef RecordKey = ({String dataType, String recordId});
+
+/// Names the server in failures of its own writes.
+const serverWriter = 'the server write';
 
 const personalKind = 'personal';
 const shoppingList = 'shoppingList';
 const shoppingListItem = 'shoppingListItem';
 const _shoppingCategoryOrder = 'shoppingCategoryOrder';
 const _accountSettings = 'accountSettings';
+const testNote = 'testNote';
 
 /// The fields that win or lose together, by data type.
 const Map<String, List<List<String>>> _fieldGroups = {
@@ -29,11 +36,27 @@ const Map<String, List<List<String>>> _fieldGroups = {
     ['language'],
     ['sendErrorReports'],
   ],
+  testNote: [
+    ['title'],
+    ['color', 'weight'],
+  ],
 };
 
 List<List<String>> fieldGroupsOf(String dataType) =>
     _fieldGroups[dataType] ??
     (throw StateError('The checks do not know the data type $dataType'));
+
+/// The fields only a write of the server can name, by data type. No time decides
+/// about them: the last write wins.
+const Map<String, List<String>> _serverFields = {
+  testNote: ['pinned'],
+};
+
+Map<String, Object?> serverFieldsIn(SyncRequestCommand command) => {
+  for (final field in _serverFields[command.dataType] ?? const <String>[])
+    if (command.fields case final fields? when fields.containsKey(field))
+      field: fields[field],
+};
 
 /// Whether a data type has one record in the personal scope, with its id.
 bool isSingleton(String dataType) => switch (dataType) {
@@ -46,6 +69,7 @@ String tableOf(String dataType) => switch (dataType) {
   shoppingListItem => $ShoppingListItemsTable.$name,
   _shoppingCategoryOrder => $ShoppingCategoryOrdersTable.$name,
   _accountSettings => $AccountSettingsTable.$name,
+  testNote => notesTable,
   _ => throw StateError('The checks do not know the data type $dataType'),
 };
 
@@ -57,6 +81,7 @@ DeviceSnapshot emptySnapshot() => {
     $AccountSettingsTable.$name,
     $SyncScopesTable.$name,
     $SyncMembersTable.$name,
+    notesTable,
   ])
     table: {},
 };
@@ -108,6 +133,16 @@ Map<String, Object?> rowOf(
     scopeId: scopeId,
     language: fields['language'] as String?,
     sendErrorReports: fields['sendErrorReports'] as bool?,
+  ).toJson(),
+  testNote => (
+    id: recordId,
+    scopeId: scopeId,
+    title: fields['title']! as String,
+    style: (
+      color: fields['color'] as String?,
+      weight: (fields['weight'] as num?)?.toDouble(),
+    ),
+    pinned: fields['pinned'] as bool? ?? false,
   ).toJson(),
   _ => throw StateError('The checks do not know the data type $dataType'),
 };

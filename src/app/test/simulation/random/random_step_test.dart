@@ -15,6 +15,12 @@ const _itemActions = {
   RandomAction.clearList,
 };
 
+const _noteActions = {
+  RandomAction.changeNoteTitle,
+  RandomAction.changeNoteStyle,
+  RandomAction.deleteNote,
+};
+
 void main() {
   List<RandomStep> draw(int seed, int count) {
     final generator = RandomStepGenerator(seed);
@@ -97,23 +103,33 @@ void main() {
       bool isSignedIn = true,
       bool isOffline = false,
       int listCount = 0,
+      int? possibleListCount,
       bool hasItems = false,
       bool isUndoOffered = false,
+      int noteCount = 0,
     }) => (
       isSignedIn: isSignedIn,
       isOffline: isOffline,
       listCount: listCount,
+      possibleListCount: possibleListCount ?? listCount,
       hasItem: hasItems,
       hasUncheckedItem: hasItems,
       hasCheckedItem: hasItems,
       isUndoOffered: isUndoOffered,
       isTakeBackOffered: hasItems,
+      hasNote: noteCount > 0,
+      possibleNoteCount: noteCount,
     );
 
     test('a signed-in device with network offers everything it can do', () {
       expect(
         possibleActions(
-          condition(listCount: 2, hasItems: true, isUndoOffered: true),
+          condition(
+            listCount: 2,
+            hasItems: true,
+            isUndoOffered: true,
+            noteCount: 1,
+          ),
         ),
         RandomAction.values.toSet().difference({
           RandomAction.signIn,
@@ -146,6 +162,7 @@ void main() {
             listCount: 2,
             hasItems: true,
             isUndoOffered: true,
+            noteCount: 1,
           ),
         ),
         RandomAction.values.toSet().difference({
@@ -187,10 +204,38 @@ void main() {
       expect(possible.intersection(_itemActions), isEmpty);
     });
 
-    test('a device that shows eight lists creates no further one', () {
+    test('a device with eight possible lists creates no further one', () {
       expect(
         possibleActions(condition(listCount: 8)),
         isNot(contains(RandomAction.createList)),
+      );
+      expect(
+        possibleActions(condition(listCount: 1, possibleListCount: 8)),
+        allOf(
+          isNot(contains(RandomAction.createList)),
+          contains(RandomAction.renameList),
+        ),
+      );
+    });
+
+    test('a device without a note creates one but changes none', () {
+      final possible = possibleActions(condition());
+
+      expect(possible, contains(RandomAction.createNote));
+      expect(possible.intersection(_noteActions), isEmpty);
+    });
+
+    test('a device creates its 13th note but no further one', () {
+      expect(
+        possibleActions(condition(noteCount: 12)),
+        contains(RandomAction.createNote),
+      );
+      expect(
+        possibleActions(condition(noteCount: 13)),
+        allOf(
+          isNot(contains(RandomAction.createNote)),
+          containsAll(_noteActions),
+        ),
       );
     });
   });

@@ -222,6 +222,224 @@ void main() {
     expect(itemRow(), containsPair('unit', null));
   });
 
+  group('notes', () {
+    Json? noteRow() => expectedSnapshot()['simulation_notes']!['note'];
+
+    Json style(String id, {required int time, String? title}) => noteCommand(
+      id,
+      kind: 'setFields',
+      time: time,
+      fields: {'title': ?title, 'color': null, 'weight': 99.9},
+    );
+
+    void recordNote({Json style = const {}, int time = 2000}) =>
+        recorder.record(
+          commands: [
+            noteCommand(
+              'create note',
+              kind: 'create',
+              time: time,
+              fields: {'title': 'Note', ...style},
+            ),
+          ],
+          scopes: [personalBlock()],
+        );
+
+    setUp(() => recorder.record(scopes: [personalBlock()]));
+
+    test('apply_CreatedNote_CarriesDefaults', () {
+      recordNote();
+
+      expect(noteRow(), {
+        'id': 'note',
+        'scopeId': personalScopeId,
+        'title': 'Note',
+        'color': null,
+        'weight': null,
+        'pinned': false,
+      });
+    });
+
+    test('apply_OlderStyle_LosesColorAndWeightButNotTitle', () {
+      recordNote();
+      recorder.record(
+        commands: [
+          noteCommand(
+            'newer',
+            kind: 'setFields',
+            time: 4000,
+            fields: {'color': 'red', 'weight': 2},
+          ),
+          style('older', time: 3000, title: 'New'),
+        ],
+      );
+
+      expect(noteRow(), containsPair('title', 'New'));
+      expect(noteRow(), containsPair('color', 'red'));
+      expect(noteRow(), containsPair('weight', 2.0));
+    });
+
+    test('apply_NewerStyle_WinsColorAndWeight', () {
+      recordNote(style: {'color': 'red', 'weight': 2});
+      recorder.record(commands: [style('newer', time: 3000)]);
+
+      expect(noteRow(), containsPair('color', null));
+      expect(noteRow(), containsPair('weight', 99.9));
+    });
+
+    test('apply_StyleMissingInCreate_LosesToOlderStyle', () {
+      recordNote(time: 5000);
+      recorder.record(commands: [style('older', time: 3000)]);
+
+      expect(noteRow(), containsPair('weight', 99.9));
+    });
+
+    group('server writes', () {
+      late ExpectedState state;
+
+      setUp(() {
+        recordNote(style: {'color': 'red', 'weight': 2});
+        state = ExpectedState();
+        recorder.book.exchanges.forEach(state.apply);
+      });
+
+      void apply(Json command) {
+        recorder.record(commands: [command]);
+        state.apply(recorder.book.exchanges.last);
+      }
+
+      void write(Json command, {String status = 'applied'}) =>
+          state.applyServerWrite(serverWriteOf(command, status));
+
+      Json change(String id, {required int time, required Json fields}) =>
+          noteCommand(id, kind: 'setFields', time: time, fields: fields);
+
+      Json? noteRow() => state.snapshot()['simulation_notes']!['note'];
+
+      test('applyServerWrite_PinnedBesideLosingTitle_KeepsOnlyTheTitle', () {
+        apply(change('device', time: 5000, fields: {'title': 'Device'}));
+        write(
+          change(
+            'server',
+            time: 4000,
+            fields: {'title': 'Server', 'pinned': true},
+          ),
+        );
+
+        expect(noteRow(), containsPair('title', 'Device'));
+        expect(noteRow(), containsPair('pinned', true));
+      });
+
+      test('applyServerWrite_LaterPinned_WinsWhateverItsTime', () {
+        write(change('first', time: 5000, fields: {'pinned': true}));
+        write(change('second', time: 4000, fields: {'pinned': false}));
+
+        expect(noteRow(), containsPair('pinned', false));
+      });
+
+      test('apply_OlderDeviceTitle_LosesToTheServer', () {
+        write(change('server', time: 5000, fields: {'title': 'Server'}));
+        apply(change('device', time: 4000, fields: {'title': 'Device'}));
+
+        expect(noteRow(), containsPair('title', 'Server'));
+      });
+
+      test('applyServerWrite_Create_MakesTheNoteKnownToAnswers', () {
+        write({
+          ...noteCommand(
+            'create',
+            kind: 'create',
+            fields: {'title': 'Server', 'color': null, 'weight': 2},
+          ),
+          'recordId': 'server note',
+        });
+        recorder.record(
+          scopes: [
+            personalBlock(
+              records: [
+                {
+                  'dataType': 'testNote',
+                  'id': 'server note',
+                  'fields': <String, Object?>{},
+                },
+              ],
+            ),
+          ],
+        );
+        state.apply(recorder.book.exchanges.last);
+
+        expect(state.snapshot()['simulation_notes']!['server note'], {
+          'id': 'server note',
+          'scopeId': personalScopeId,
+          'title': 'Server',
+          'color': null,
+          'weight': 2.0,
+          'pinned': false,
+        });
+      });
+
+      test('apply_DeviceChangeAfterServerDelete_NoteStaysGone', () {
+        write(noteCommand('delete', kind: 'delete', time: 1000));
+        final change = style('device', time: 9000);
+        recorder.record(
+          commands: [change],
+          results: [resultOf(change, 'ignored')],
+        );
+        state.apply(recorder.book.exchanges.last);
+
+        expect(noteRow(), isNull);
+      });
+
+      test('applyServerWrite_IgnoredWithoutCause_Fails', () {
+        expect(
+          () => write(
+            change('title', time: 3000, fields: {'title': 'Server'}),
+            status: 'ignored',
+          ),
+          failsWith('the server write: the server ignored command title'),
+        );
+        expect(
+          () => write(
+            change('pinned', time: 1000, fields: {'pinned': true}),
+            status: 'ignored',
+          ),
+          failsWith('ignored command pinned'),
+        );
+      });
+
+      test('applyServerWrite_IgnoredWithCause_Passes', () {
+        write(
+          change('older', time: 1000, fields: {'title': 'Server'}),
+          status: 'ignored',
+        );
+        write(noteCommand('delete', kind: 'delete'));
+        write(
+          change('pinned', time: 3000, fields: {'pinned': true}),
+          status: 'ignored',
+        );
+
+        expect(noteRow(), isNull);
+      });
+    });
+
+    test('apply_IgnoredStyle_FailsUnlessItsGroupIsNewer', () {
+      recordNote(style: {'color': 'red', 'weight': 2});
+      void recordIgnoredStyle(String id, {required int time}) {
+        final command = style(id, time: time);
+        recorder.record(
+          commands: [command],
+          results: [resultOf(command, 'ignored')],
+        );
+      }
+
+      recordIgnoredStyle('justified', time: 1000);
+      expect(noteRow(), containsPair('color', 'red'));
+
+      recordIgnoredStyle('unjustified', time: 3000);
+      expect(expectedSnapshot, failsWith('ignored command unjustified'));
+    });
+  });
+
   test('apply_GroupMissingInCreate_LosesToOlderChange', () {
     recordItem(time: 5000);
     recorder.record(
@@ -543,5 +761,121 @@ void main() {
     );
 
     expect(expectedSnapshot(), before);
+  });
+
+  test('copyOf_LaterChanges_LeaveTheOtherStateAsItIs', () {
+    recordItem();
+    final state = ExpectedState();
+    recorder.book.exchanges.forEach(state.apply);
+    final before = state.snapshot();
+    final copy = ExpectedState.copyOf(state);
+
+    recorder.record(
+      commands: [
+        itemCommand(
+          'rename',
+          kind: 'setFields',
+          time: 5000,
+          fields: {'name': 'Brot'},
+        ),
+        listCommand(
+          'create other',
+          kind: 'create',
+          listId: 'other',
+          fields: {'name': 'Markt'},
+        ),
+        listCommand('delete list', kind: 'delete'),
+      ],
+    );
+    state.apply(recorder.book.exchanges.last);
+
+    expect(state.snapshot(), isNot(before));
+    expect(copy.snapshot(), before);
+  });
+
+  test('copyOf_DiscardedChanges_ApplyAnew', () {
+    recordItem();
+    final state = ExpectedState();
+    recorder.book.exchanges.forEach(state.apply);
+    final copy = ExpectedState.copyOf(state);
+    recorder.record(
+      commands: [
+        itemCommand(
+          'rename',
+          kind: 'setFields',
+          time: 5000,
+          fields: {'name': 'Brot'},
+        ),
+      ],
+    );
+    final rename = recorder.book.exchanges.last;
+    state.apply(rename);
+
+    copy.apply(rename);
+
+    expect(copy.snapshot(), state.snapshot());
+  });
+
+  test('copyOf_DeletionTimesAndProcessedCommands_AreKept', () {
+    recordItem();
+    recorder.record(
+      commands: [
+        itemCommand(
+          'newer rename',
+          kind: 'setFields',
+          time: 9000,
+          fields: {'name': 'Brot'},
+        ),
+        noteCommand('create note', kind: 'create', fields: {'title': 'Note'}),
+        noteCommand('delete note', kind: 'delete'),
+      ],
+    );
+    final state = ExpectedState();
+    recorder.book.exchanges.forEach(state.apply);
+    final before = state.snapshot();
+    final copy = ExpectedState.copyOf(state);
+
+    recorder.record(
+      commands: [
+        itemCommand(
+          'older rename',
+          kind: 'setFields',
+          time: 8000,
+          fields: {'name': 'Käse'},
+        ),
+        {
+          ...noteCommand('create anew', kind: 'create'),
+          'fields': {'title': 'Note'},
+        },
+      ],
+      results: [
+        {'commandId': 'older rename', 'status': 'ignored'},
+        {'commandId': 'create anew', 'status': 'ignored'},
+      ],
+    );
+    copy.apply(recorder.book.exchanges.last);
+
+    expect(copy.snapshot(), before);
+  });
+
+  test('copyOf_FirstListSeen_KnowsNoSecondOne', () {
+    recorder.record(
+      scopes: [
+        personalBlock(),
+        listBlock('first', records: [listRecord('first')]),
+      ],
+    );
+    final state = ExpectedState();
+    recorder.book.exchanges.forEach(state.apply);
+    recorder.record(
+      scopes: [
+        listBlock('second', records: [listRecord('second')]),
+      ],
+    );
+
+    expect(
+      () => ExpectedState.copyOf(state).apply(recorder.book.exchanges.last),
+      failsWith('unknown scope second'),
+    );
   });
 }

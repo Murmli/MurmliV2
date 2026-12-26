@@ -8,11 +8,22 @@ typedef ExchangePosition = ({int index, int precedingCount});
 /// processed. Requests that overlapped may have been processed in either order,
 /// whichever answer came first.
 class RepetitionRule {
-  final _decisions = <String, ExchangePosition>{};
+  var _decisions = <String, ExchangePosition>{};
+  var _decisionsInSnapshot = <String, ExchangePosition>{};
 
   /// The repetitions of each device that lack their decision so far.
   final _unexplained =
       <String, List<({String commandId, ExchangePosition position})>>{};
+
+  /// Afterwards the server has to decide anew about every command except
+  /// [keptCommandIds]. No request may be open.
+  void forgetDecisions({required Set<String> keptCommandIds}) => _decisions
+      .removeWhere((commandId, _) => !keptCommandIds.contains(commandId));
+
+  void noteServerSnapshot() => _decisionsInSnapshot = {..._decisions};
+
+  /// Has to run while no request is open.
+  void noteServerRestore() => _decisions = {..._decisionsInSnapshot};
 
   /// Throws a [StateError] if the server broke the rule. With
   /// [isAnotherOpen] a decision can still follow in the answer to another
@@ -55,7 +66,7 @@ class RepetitionRule {
     if (unexplained.isNotEmpty && !isAnotherOpen) {
       throw StateError(
         'The server calls command ${unexplained.first.commandId} already '
-        'processed, but never gave it a final result',
+        'processed, but never gave it a final result or had to forget it',
       );
     }
   }

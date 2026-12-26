@@ -56,6 +56,16 @@ void main() {
             'id': personalScopeId,
             'fields': {'language': 'german', 'sendErrorReports': null},
           },
+          {
+            'dataType': 'testNote',
+            'id': 'note',
+            'fields': {
+              'title': 'Note',
+              'color': null,
+              'weight': 2,
+              'pinned': true,
+            },
+          },
         ],
         fullState: true,
       ),
@@ -99,6 +109,16 @@ void main() {
         'scopeId': personalScopeId,
         'language': 'german',
         'sendErrorReports': null,
+      },
+    });
+    expect(mirror.snapshot['simulation_notes'], {
+      'note': {
+        'id': 'note',
+        'scopeId': personalScopeId,
+        'title': 'Note',
+        'color': null,
+        'weight': 2.0,
+        'pinned': true,
       },
     });
     expect(keysIn('sync_members'), [
@@ -182,6 +202,7 @@ void main() {
     expect(keysIn('sync_scopes'), unorderedEquals([personalScopeId, 'other']));
     expect(keysIn('shopping_lists'), ['other']);
     expect(keysIn('account_settings'), isEmpty);
+    expect(keysIn('simulation_notes'), isEmpty);
   });
 
   test('clear_AfterAnswers_LeavesNoRow', () {

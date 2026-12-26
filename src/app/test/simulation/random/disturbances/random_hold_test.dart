@@ -46,6 +46,17 @@ void main() {
     }
   });
 
+  test('changes to notes count as writes during a held round', () {
+    for (final action in [
+      RandomAction.createNote,
+      RandomAction.changeNoteTitle,
+      RandomAction.changeNoteStyle,
+      RandomAction.deleteNote,
+    ]) {
+      expect(heldRoundActionOf(action), HeldRoundAction.write);
+    }
+  });
+
   test('actions that neither write nor sync wait for the end of the '
       'round', () {
     for (final action in [RandomAction.openList, RandomAction.goOffline]) {

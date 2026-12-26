@@ -4,11 +4,15 @@ import '../../../tool/sync_simulation/arguments.dart';
 import '../environment/network_fault.dart';
 import '../environment/request_hold.dart';
 import '../recording/open_exchanges.dart';
+import 'account_deletion/account_deletion.dart';
 import 'disturbances/random_clock.dart';
 import 'disturbances/random_fault.dart';
 import 'disturbances/random_hold.dart';
 import 'occurrence_counts.dart';
 import 'random_step.dart';
+import 'server_events/clock_jump_effects.dart';
+import 'server_events/random_server_event.dart';
+import 'server_restore/restore_effects.dart';
 
 /// Whether two devices of a batch had a sync request open at the same time.
 enum BatchOverlap { overlapping, separate }
@@ -19,6 +23,14 @@ class RunCounts {
   RunCounts(this._mode, {RunCounts? total})
     : actions = OccurrenceCounts(RandomAction.values, total: total?.actions),
       faults = OccurrenceCounts(faultsOf(_mode), total: total?.faults),
+      serverEvents = OccurrenceCounts(
+        ServerEventKind.values,
+        total: total?.serverEvents,
+      ),
+      serverWriteResults = OccurrenceCounts(const [
+        SyncResultStatus.applied,
+        SyncResultStatus.ignored,
+      ], total: total?.serverWriteResults),
       startOffsets = OccurrenceCounts(
         ClockOffset.values,
         total: total?.startOffsets,
@@ -26,6 +38,15 @@ class RunCounts {
       clockChanges = OccurrenceCounts(
         ClockOffset.values,
         total: total?.clockChanges,
+      ),
+      clockJumps = OccurrenceCounts(
+        ClockJumpEffect.values,
+        total: total?.clockJumps,
+      ),
+      restores = OccurrenceCounts(RestoreEffect.values, total: total?.restores),
+      accountDeletions = OccurrenceCounts(
+        AccountDeletionEffect.values,
+        total: total?.accountDeletions,
       ),
       rejections = OccurrenceCounts(
         SyncRejectionReason.values,
@@ -45,10 +66,15 @@ class RunCounts {
   final SimulationMode _mode;
   final OccurrenceCounts<RandomAction> actions;
   final OccurrenceCounts<NetworkFault> faults;
+  final OccurrenceCounts<ServerEventKind> serverEvents;
+  final OccurrenceCounts<SyncResultStatus> serverWriteResults;
   final OccurrenceCounts<ClockOffset> startOffsets;
 
   /// By the offset the clock was set to.
   final OccurrenceCounts<ClockOffset> clockChanges;
+  final OccurrenceCounts<ClockJumpEffect> clockJumps;
+  final OccurrenceCounts<RestoreEffect> restores;
+  final OccurrenceCounts<AccountDeletionEffect> accountDeletions;
   final OccurrenceCounts<SyncRejectionReason> rejections;
 
   final OccurrenceCounts<BatchOverlap> batches;
@@ -62,8 +88,13 @@ class RunCounts {
     for (final (name, counts) in [
       ('Actions', actions),
       ('Faults', faults),
+      ('Server writes', serverEvents),
+      ('Results of the server writes', serverWriteResults),
       ('Clocks at the start', startOffsets),
       ('Clock changes', clockChanges),
+      ('Clock jumps and their effects', clockJumps),
+      ('Restores of a snapshot and their effects', restores),
+      ('Account deletions and their effects', accountDeletions),
       ('Rejections', rejections),
       if (_mode != SimulationMode.sequential) ...[
         ('Batches', batches),

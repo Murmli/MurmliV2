@@ -4,6 +4,7 @@ import '../../checks/concurrent/concurrent_checks.dart';
 import '../../checks/device_observation.dart';
 import '../../device/simulated_device.dart';
 import '../../environment/request_hold.dart';
+import '../../recording/sync_book.dart';
 import '../device_actions.dart';
 import '../disturbances/random_hold.dart';
 import '../run_counts.dart';
@@ -16,11 +17,17 @@ import 'step_batch.dart';
 class ConcurrentCourse extends RunCourse {
   ConcurrentCourse(super.parts);
 
-  late final _checks = ConcurrentChecks(
+  late ConcurrentChecks _checks;
+  var _hasFailedStep = false;
+
+  @override
+  void startChecks() => _checks = ConcurrentChecks(
     parts.simulation.book,
     onRejection: parts.counts.rejections.add,
   );
-  var _hasFailedStep = false;
+
+  @override
+  void checkAccountEnd() => _checks.checkAccountEnd();
 
   @override
   Future<void> checkStart(SimulatedDevice device) async {
@@ -42,10 +49,32 @@ class ConcurrentCourse extends RunCourse {
   void noteClockChange(String deviceName) =>
       _checks.noteClockChange(deviceName);
 
+  @override
+  void noteClockJump() => _checks.noteClockJump();
+
+  @override
+  void noteServerSnapshot() => _checks.noteServerSnapshot();
+
+  @override
+  void noteServerRestore() => _checks.noteServerRestore();
+
+  @override
+  void noteServerWrite(RecordedResult result) =>
+      _checks.noteServerWrite(result);
+
   Future<void> _takeBatch(StepBatch batch) async {
-    final (:simulation, :devices, :protocol, :counts, actions: _) = parts;
+    final (:simulation, :devices, :protocol, :counts) = parts;
     final StepBatch(:firstNumber, :lastNumber, :clockAdvance) = batch;
     position = 'steps $firstNumber to $lastNumber';
+    if (batch.hasClockJump) {
+      await jumpClock(origin: position);
+    }
+    if (batch.databaseEvent case final event?) {
+      await takeDatabaseEvent(event, origin: position);
+    }
+    if (batch.accountDeletion case final deletion?) {
+      await replaceAccount(deletion, origin: position);
+    }
     protocol.add('$position, +${clockAdvance.inMilliseconds} ms');
     await simulation.clock.advance(clockAdvance);
     for (final device in devices) {
@@ -58,8 +87,10 @@ class ConcurrentCourse extends RunCourse {
         protocol.add('${device.name}: clock set to ${clockChange.name}');
       }
     }
-    // Also waits for the other devices when one fails.
+    serverEvents.readAnswers();
+    // Also waits for the others when one fails.
     await Future.wait([
+      _takeServerEvents(batch),
       for (final device in devices)
         _takeDeviceSteps(device, batch.stepsOf(device, devices)),
     ]);
@@ -78,6 +109,18 @@ class ConcurrentCourse extends RunCourse {
       for (final device in devices) await observeDevice(device),
     ]);
     simulation.guard.throwIfViolated();
+  }
+
+  Future<void> _takeServerEvents(StepBatch batch) async {
+    for (final drawn in batch.steps) {
+      if (drawn.serverEvent case final serverEvent?) {
+        final origin = 'step ${drawn.number}, server';
+        await _noteFailure(
+          origin,
+          () => takeServerEvent(serverEvent, origin: '$origin: '),
+        );
+      }
+    }
   }
 
   Future<void> _takeDeviceSteps(

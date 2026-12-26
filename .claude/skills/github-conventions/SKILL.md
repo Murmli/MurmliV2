@@ -45,6 +45,9 @@ Die Regeln zu Signieren und Hochladen der App in den Workflows stehen in [src/ap
   `src/admin`) und `area: documentation` nur, wenn Doku das eigentliche
   Ergebnis ist, nicht für die Doku, die jede Änderung mitzieht.
   Keine neuen Labels anlegen.
+- Findet die Simulation oder eine andere Prüfung einen echten Fehler im
+  Produkt, zuerst ein Issue vom Type `Bug` anlegen, dann beheben; der Pull
+  Request schließt es mit `Fixes #123`.
 
 ## Pull Requests
 

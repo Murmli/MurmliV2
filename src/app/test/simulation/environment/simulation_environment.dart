@@ -1,8 +1,18 @@
 import 'dart:io';
 
+import 'package:app/app/core/sync/protocol/sync_request.dart';
+import 'package:app/app/core/sync/protocol/sync_response.dart';
 import 'package:dio/dio.dart';
 
 import '../../../tool/sync_simulation/environment.dart';
+
+const _snapshotPath = '/snapshots/simulation';
+
+typedef ServerWriteAnswer = ({
+  SyncResultStatus status,
+  String? reason,
+  String? cause,
+});
 
 class SimulationEnvironment {
   SimulationEnvironment({required this.apiUrls, required this.controlUrl});
@@ -47,6 +57,57 @@ class SimulationEnvironment {
     return switch (response.data) {
       {'token': final String token} => token,
       _ => throw const FormatException('The response carries no token.'),
+    };
+  }
+
+  /// The server also answers 204 when its cleanup failed or was skipped.
+  Future<void> cleanUp() => _command('/cleanup');
+
+  /// Replaces the snapshot before. Cuts every connection to the database, so no
+  /// request may be open.
+  Future<void> takeSnapshot() => _command(_snapshotPath);
+
+  /// Brings the whole database back and gives it a new identity, but leaves the
+  /// clock. No request may be open.
+  Future<void> restoreSnapshot() => _command('$_snapshotPath/restore');
+
+  Future<void> _command(String path) => _control.post<Object?>(
+    path,
+    options: Options(validateStatus: (status) => status == 204),
+  );
+
+  /// Lets the server write for the account of [subject]. It uses its own clock
+  /// and command id instead of those of [command].
+  Future<ServerWriteAnswer> writeOnServer({
+    required String subject,
+    required SyncRequestCommand command,
+  }) async {
+    final response = await _control.post<Object?>(
+      '/server-writes',
+      data: {
+        'subject': subject,
+        'command': {
+          'kind': command.kind,
+          'scopeId': command.scopeId,
+          'dataType': command.dataType,
+          'recordId': command.recordId,
+          'fields': ?command.fields,
+        },
+      },
+      options: Options(validateStatus: (status) => status == 200),
+    );
+    return switch (response.data) {
+      {
+        'status': final String status,
+        'reason': final String? reason,
+        'cause': final String? cause,
+      } =>
+        (
+          status: SyncResultStatus.values.byName(status),
+          reason: reason,
+          cause: cause,
+        ),
+      _ => throw const FormatException('The response carries no result.'),
     };
   }
 }

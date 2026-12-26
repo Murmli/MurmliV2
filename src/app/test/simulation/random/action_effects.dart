@@ -6,6 +6,9 @@ import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
 import 'package:app/app/features/shopping_list/models/items/shopping_item_edit.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../notes/note_data_type.dart';
+import '../notes/note_row.dart';
+
 /// Compares the local database with what an action of the user should have
 /// written. Without this, an action the app silently drops would go unnoticed,
 /// because neither the database nor the queue shows a trace of it.
@@ -175,6 +178,25 @@ class ActionEffects {
     ],
     [sendErrorReports],
     reason: '$deviceName: the error reports of the account after setting them',
+  );
+
+  Future<void> expectNote(
+    String noteId, {
+    required String title,
+    required NoteStyle style,
+  }) async => expect(
+    [
+      for (final note in await readNotes(_database))
+        if (note.id == noteId) (title: note.title, style: note.style),
+    ],
+    [(title: title, style: style)],
+    reason: '$deviceName: the values of note $noteId after writing it',
+  );
+
+  Future<void> expectNoteDeleted(String noteId) async => expect(
+    [for (final note in await readNotes(_database)) note.id],
+    isNot(contains(noteId)),
+    reason: '$deviceName: the notes after deleting $noteId',
   );
 
   Future<List<ShoppingListItemRow>> _readItems() =>

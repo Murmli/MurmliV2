@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:app/app/core/sync/protocol/sync_request.dart';
+import 'package:app/app/core/sync/protocol/sync_response.dart';
+
 import '../recording/sync_book.dart';
 import '../recording/token_state.dart';
 
@@ -12,7 +15,7 @@ const personalScopeId = 'personal';
 class ExchangeRecorder {
   final book = SyncBook();
 
-  /// Without [results] every command is applied.
+  /// The [token] is that of the answer. Without [results] every command is applied.
   void record({
     String deviceName = 'device a',
     int statusCode = 200,
@@ -22,16 +25,19 @@ class ExchangeRecorder {
     List<Json> removedScopes = const [],
     bool coversAllScopes = false,
     String? token,
+    bool hasToken = false,
     int serverTime = 1,
     bool isReceived = true,
   }) => book.record(
     deviceName: deviceName,
     request: {
+      if (hasToken) 'token': tokenOf(const {}),
       'dataTypes': [
         'shoppingList',
         'shoppingListItem',
         'shoppingCategoryOrder',
         'accountSettings',
+        'testNote',
       ],
       'commands': commands,
     },
@@ -80,6 +86,12 @@ Json resultOf(Json command, String status, {String? reason}) => {
   'reason': ?reason,
 };
 
+RecordedResult serverWriteOf(Json command, String status) => RecordedResult(
+  command: SyncRequestCommandMapper.fromMap(command),
+  status: SyncResultStatus.values.byName(status),
+  reason: null,
+);
+
 Json repeatedResultOf(Json command, String status, {String? reason}) => {
   'commandId': command['id'],
   'status': 'alreadyProcessed',
@@ -113,6 +125,21 @@ Json itemCommand(
   'scopeId': 'list',
   'dataType': 'shoppingListItem',
   'recordId': 'item',
+  'time': time,
+  'fields': ?fields,
+};
+
+Json noteCommand(
+  String id, {
+  required String kind,
+  int time = 2000,
+  Json? fields,
+}) => {
+  'id': id,
+  'kind': kind,
+  'scopeId': personalScopeId,
+  'dataType': 'testNote',
+  'recordId': 'note',
   'time': time,
   'fields': ?fields,
 };

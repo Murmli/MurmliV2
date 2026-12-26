@@ -3,6 +3,9 @@ import 'dart:convert';
 import 'package:app/app/core/database/app_database.dart';
 import 'package:drift/drift.dart';
 
+import '../notes/note_data_type.dart';
+import '../notes/note_row.dart';
+
 /// Table, primary key, row.
 typedef DeviceSnapshot = Map<String, Map<String, Map<String, Object?>>>;
 
@@ -43,12 +46,26 @@ Future<DeviceSnapshot> readDeviceSnapshot(AppDatabase database) async {
       for (final row in await database.select(database.syncMembers).get())
         '${row.scopeId}/${row.memberId}': row.toJson(),
     },
+    notesTable: {
+      for (final note in await readNotes(database)) note.id: note.toJson(),
+    },
   };
+  final readOrLeftOut = {
+    ...snapshot.keys,
+    for (final table in _leftOutTables(database)) table.actualTableName,
+  };
+  // Unlike allTables, the schema also names the tables the app does not know.
+  final schema = await database
+      .customSelect(
+        "SELECT name FROM sqlite_master WHERE type = 'table' "
+        "AND name NOT LIKE 'sqlite_%'",
+      )
+      .get();
   final unknown = {
-    for (final table in database.allTables)
-      if (!_leftOutTables(database).contains(table) &&
-          !snapshot.containsKey(table.actualTableName))
-        table.actualTableName,
+    for (final row in schema)
+      if (row.read<String>('name') case final table
+          when !readOrLeftOut.contains(table))
+        table,
   };
   if (unknown.isNotEmpty) {
     throw StateError('The snapshot neither reads nor leaves out $unknown.');

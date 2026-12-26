@@ -22,6 +22,17 @@ final _rename = listCommand(
   fields: {'name': 'Markt'},
 );
 final _renameAhead = {..._rename, 'time': 400000};
+final _createNote = noteCommand(
+  'create note',
+  kind: 'create',
+  fields: {'title': 'Note'},
+);
+final _renameNote = noteCommand(
+  'rename note',
+  kind: 'setFields',
+  time: 3000,
+  fields: {'title': 'Other'},
+);
 const _removedList = {'scopeId': 'list', 'removedByOwnAccount': true};
 
 void main() {
@@ -269,6 +280,293 @@ void main() {
     });
   });
 
+  group('clock jump', () {
+    final notice = SyncNoticeRow(
+      id: 1,
+      kind: 'rejectedCommand',
+      scopeId: 'list',
+      dataType: 'shoppingList',
+      recordId: 'list',
+      commandKind: 'setFields',
+      reason: 'tooOld',
+      createdAt: 1,
+    );
+
+    void jump() {
+      recorder.book.noteClockJump();
+      checks.noteClockJump();
+    }
+
+    void rejectRename() => recorder.record(
+      commands: [_rename],
+      results: [resultOf(_rename, 'rejected', reason: 'tooOld')],
+      serverTime: 5000000,
+    );
+
+    test('checkBatch_AppliedBeforeAndRejectedAfterTheJump_Passes', () {
+      recorder.record(commands: [_rename], isReceived: false);
+      noteStep('device a', queuedCommandIds: ['rename']);
+      jump();
+      rejectRename();
+
+      expect(
+        () => checks.checkBatch([
+          observed(notices: [notice]),
+        ]),
+        returnsNormally,
+      );
+    });
+
+    test('checkBatch_QueuedBeforeAndRejectedAfterTheJump_Passes', () {
+      noteStep('device a', queuedCommandIds: ['rename']);
+      jump();
+      rejectRename();
+
+      expect(
+        () => checks.checkBatch([
+          observed(notices: [notice]),
+        ]),
+        returnsNormally,
+      );
+    });
+
+    test('checkBatch_QueuedAndRejectedAfterTheJump_IsReported', () {
+      jump();
+      noteStep('device a', queuedCommandIds: ['rename']);
+      rejectRename();
+
+      expect(
+        () => checks.checkBatch([
+          observed(notices: [notice]),
+        ]),
+        reports(['decisions', 'rename', 'clock of its device was corrected']),
+      );
+    });
+
+    test('noteClockJump_UnreadAnswerFromBefore_IsJudgedBeforeTheJump', () {
+      noteStep('device a', queuedCommandIds: ['rename']);
+      rejectRename();
+
+      expect(jump, reports(['decisions', 'clock of its device was corrected']));
+    });
+  });
+
+  group('restore', () {
+    final newToken = tokenOf(const {}, databaseIdentity: 2);
+    final notice = SyncNoticeRow(
+      id: 1,
+      kind: 'removedScope',
+      scopeId: 'list',
+      createdAt: 1,
+    );
+
+    void takeSnapshot() {
+      recorder.book.noteServerSnapshot();
+      checks.noteServerSnapshot();
+    }
+
+    void restore() {
+      recorder.book.noteServerRestore();
+      checks.noteServerRestore();
+    }
+
+    void loseList() => recorder.record(
+      deviceName: 'device b',
+      removedScopes: [
+        {..._removedList, 'removedByOwnAccount': false},
+      ],
+      token: newToken,
+    );
+
+    void recreateList() =>
+        recorder.record(commands: [_createList], token: newToken);
+
+    void checkBatch() => checks.checkBatch([
+      observed(),
+      observed(name: 'device b', notices: [notice]),
+    ]);
+
+    test('checkBatch_LostListRecreatedInTheSameBatch_MayBeMissedBefore', () {
+      takeSnapshot();
+      recorder.record(commands: [_createList], isReceived: false);
+      restore();
+      recreateList();
+      loseList();
+
+      expect(checkBatch, returnsNormally);
+    });
+
+    test('checkBatch_LostListRecreatedInAnEarlierBatch_IsReported', () {
+      takeSnapshot();
+      recorder.record(commands: [_createList], isReceived: false);
+      restore();
+      recreateList();
+      checks.checkBatch([observed()]);
+      loseList();
+
+      expect(checkBatch, reports(['decisions', 'no restore lost it']));
+    });
+
+    test('noteServerRestore_UnjustlyIgnoredSinceTheSnapshot_IsReported', () {
+      recorder.record(commands: [_createList]);
+      takeSnapshot();
+      recorder.record(
+        commands: [_rename],
+        results: [resultOf(_rename, 'ignored')],
+      );
+
+      expect(restore, reports(['ignored', 'rename', 'should have won']));
+    });
+
+    test('noteServerRestore_JustlyIgnoredSinceTheSnapshot_IsDone', () {
+      recorder.record(commands: [_createList]);
+      takeSnapshot();
+      recorder
+        ..record(commands: [_deleteList])
+        ..record(commands: [_rename], results: [resultOf(_rename, 'ignored')]);
+      restore();
+      recorder.record(
+        scopes: [
+          listBlock('list', records: [listRecord('list', name: 'Einkauf')]),
+        ],
+        token: newToken,
+      );
+
+      expect(
+        () => checks.checkEnd([observed(snapshot: listNamed('Einkauf'))]),
+        returnsNormally,
+      );
+    });
+
+    final ignoringSources = <String, void Function()>{
+      'server': () =>
+          checks.noteServerWrite(serverWriteOf(_renameNote, 'ignored')),
+      'device': () => recorder.record(
+        deviceName: 'device b',
+        commands: [_renameNote],
+        results: [resultOf(_renameNote, 'ignored')],
+        token: newToken,
+      ),
+    };
+
+    void recreateNote() =>
+        recorder.record(commands: [_createNote], token: newToken);
+
+    for (final MapEntry(key: source, value: ignoreRename)
+        in ignoringSources.entries) {
+      test('checkAccountEnd_IgnoredOnALostNoteRecreatedInTheSameBatch_Passes, '
+          'from: $source', () {
+        takeSnapshot();
+        recorder.record(commands: [_createNote], isReceived: false);
+        restore();
+        recreateNote();
+        ignoreRename();
+
+        expect(checks.checkAccountEnd, returnsNormally);
+      });
+
+      test('checkAccountEnd_IgnoredOnALostNoteRecreatedInALaterBatch_Passes, '
+          'from: $source', () {
+        takeSnapshot();
+        recorder.record(commands: [_createNote], isReceived: false);
+        restore();
+        ignoreRename();
+        checks.checkBatch([]);
+        recreateNote();
+
+        expect(checks.checkAccountEnd, returnsNormally);
+      });
+
+      test('checkAccountEnd_IgnoredOnALostNoteRecreatedInAnEarlierBatch_'
+          'IsReported, from: $source', () {
+        takeSnapshot();
+        recorder.record(commands: [_createNote], isReceived: false);
+        restore();
+        recreateNote();
+        checks.checkBatch([]);
+        ignoreRename();
+
+        expect(
+          checks.checkAccountEnd,
+          reports(['ignored', 'rename note', 'should have won']),
+        );
+      });
+
+      test('checkAccountEnd_IgnoredOnANoteOfTheSnapshot_IsReported, '
+          'from: $source', () {
+        recorder.record(commands: [_createNote]);
+        takeSnapshot();
+        restore();
+        ignoreRename();
+
+        expect(
+          checks.checkAccountEnd,
+          reports(['ignored', 'rename note', 'should have won']),
+        );
+      });
+
+      test('checkAccountEnd_IgnoredOnANoteWithoutRestore_IsReported, '
+          'from: $source', () {
+        takeSnapshot();
+        recorder.record(commands: [_createNote], token: newToken);
+        ignoreRename();
+
+        expect(
+          checks.checkAccountEnd,
+          reports(['ignored', 'rename note', 'should have won']),
+        );
+      });
+    }
+
+    test('checkBatch_CommandRejectedSinceTheSnapshot_MayBeApplied', () {
+      recorder.record(commands: [_createList]);
+      takeSnapshot();
+      recorder
+        ..record(deviceName: 'device b', commands: [_deleteList])
+        ..record(
+          commands: [_rename],
+          results: [resultOf(_rename, 'rejected', reason: 'noAccess')],
+          isReceived: false,
+        );
+      restore();
+      recorder.record(commands: [_rename], token: newToken);
+
+      expect(() => checks.checkBatch([observed()]), returnsNormally);
+    });
+
+    test('checkBatch_IdentityChangedWithoutRestore_IsReported', () {
+      recorder
+        ..record()
+        ..record(token: newToken);
+
+      expect(
+        () => checks.checkBatch([observed()]),
+        reports(['the identity of the database changed']),
+      );
+    });
+
+    test('checkBatch_ForgottenAndBindingDecisions_AreToldApart', () {
+      recorder.record(commands: [_createList], isReceived: false);
+      takeSnapshot();
+      recorder.record(commands: [_rename], isReceived: false);
+      restore();
+      recorder.record(
+        commands: [_createList, _rename],
+        results: [
+          repeatedResultOf(_createList, 'ignored'),
+          resultOf(_rename, 'ignored'),
+        ],
+        token: newToken,
+      );
+
+      expect(
+        () => checks.checkBatch([observed()]),
+        reports(['results', 'create list was applied and is now ignored']),
+      );
+      expect(() => checks.checkBatch([observed()]), returnsNormally);
+    });
+  });
+
   group('checkEnd', () {
     void recordList() => recorder.record(
       commands: [_createList],
@@ -326,6 +624,45 @@ void main() {
           observed(queue: [queued]),
         ]),
         reports(['empty queue', 'still queued']),
+      );
+    });
+  });
+
+  group('account', () {
+    test('checkAccountEnd_UnjustlyIgnoredCommand_IsReported', () {
+      recorder
+        ..record(commands: [_createList])
+        ..record(commands: [_rename], results: [resultOf(_rename, 'ignored')]);
+
+      expect(
+        checks.checkAccountEnd,
+        reports(['ignored', 'rename', 'should have won']),
+      );
+    });
+
+    test('checkEnd_ExchangesOfTheAccountBefore_DoNotCount', () {
+      receiveList('device a', 'Einkauf');
+      final checksOfNextAccount = ConcurrentChecks(
+        recorder.book,
+        onRejection: (_) {},
+      );
+
+      expect(() => checksOfNextAccount.checkEnd([observed()]), returnsNormally);
+    });
+
+    test('checkBatch_ScopeOfTheAccountBefore_IsReported', () {
+      receiveList('device a', 'Einkauf');
+      final checksOfNextAccount = ConcurrentChecks(
+        recorder.book,
+        onRejection: (_) {},
+      );
+      receiveList('device a', 'Einkauf');
+
+      expect(
+        () => checksOfNextAccount.checkBatch([
+          observed(snapshot: listNamed('Einkauf')),
+        ]),
+        reports(['former account', 'names list of']),
       );
     });
   });

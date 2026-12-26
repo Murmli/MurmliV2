@@ -56,7 +56,7 @@ Die [Simulation der App](sync.md#simulation-der-app) läuft in zwei Umfängen, b
 | Auslöser | Pull Requests, die `src/app`, `src/backend`, `src/sync-cases`, die Workflows der Simulation oder die Actions `run-sync-simulation` und `setup-app` ändern | jeder Lauf von `ci.yml` auf `main`, den ein Push gestartet hat und der nicht abgebrochen wurde, auch ein roter |
 | Umfang | fester Ablauf und Startwerte 1 bis 5 mit je 100 Schritten, in allen drei Modi | 500 Startwerte mit je 400 Schritten in allen drei Modi, verteilt auf zehn Jobs mit je 50 |
 | Startwerte | nur feste, damit ein Pull Request nicht wegen eines Fehlers rot wird, den er nicht verursacht hat | 1 bis 250 immer, dazu je Lauf 250 neue aus der Laufnummer, die ein Re-run behält |
-| Dauer (gemessen 2026-12-26) | knapp 4 Minuten | knapp 12 Minuten je Job, die zehn Jobs laufen gleichzeitig |
+| Dauer (gemessen 2026-12-26) | knapp 4 Minuten | 11 bis 14 Minuten je Job, die zehn Jobs laufen gleichzeitig |
 
 - Keiner der beiden ist ein Pflicht-Check, und keiner hält Merge, Deploy oder Auslieferung auf.
 - Der große Lauf prüft den Commit, den die CI geprüft hat. Es läuft höchstens einer gleichzeitig, ein wartender wird vom nächsten ersetzt.

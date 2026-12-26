@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:app/app/core/sync/protocol/sync_request.dart';
 import 'package:app/app/core/sync/protocol/sync_response.dart';
 
+import '../checks/expected_rows.dart';
 import 'open_exchanges.dart';
 import 'repetition_rule.dart';
 import 'token_state.dart';
@@ -29,6 +30,17 @@ class RecordedResult {
     SyncResultStatus.accepted ||
     SyncResultStatus.alreadyProcessed => false,
   };
+
+  bool get isAppliedListCreation =>
+      command.dataType == shoppingList &&
+      command.kind == 'create' &&
+      status == SyncResultStatus.applied;
+
+  /// No cleanup forgets the decision about such a command.
+  bool get isAppliedListDeletion =>
+      command.dataType == shoppingList &&
+      command.kind == 'delete' &&
+      status == SyncResultStatus.applied;
 }
 
 /// The content of a response without its token.
@@ -126,6 +138,22 @@ class SyncBook {
       ),
     );
   }
+
+  /// Has to run right after the cleanup that follows a clock jump, while no
+  /// request is open.
+  void noteClockJump() => _repetitionRule.forgetDecisions(
+    keptCommandIds: {
+      for (final exchange in _exchanges)
+        for (final result in exchange.response?.results ?? <RecordedResult>[])
+          if (result.isAppliedListDeletion) result.command.id,
+    },
+  );
+
+  /// Has to run while no request is open.
+  void noteServerSnapshot() => _repetitionRule.noteServerSnapshot();
+
+  /// Has to run while no request is open.
+  void noteServerRestore() => _repetitionRule.noteServerRestore();
 
   RecordedResponse _withoutToken(
     SyncResponse response,

@@ -12,9 +12,15 @@ import 'package:drift/drift.dart';
 import '../device/simulated_device.dart';
 import '../environment/network_fault.dart';
 import '../environment/simulation_bootstrap.dart';
+import '../notes/device_notes.dart';
+import '../notes/note_data_type.dart';
+import '../notes/note_labels.dart';
+import '../notes/note_row.dart';
+import '../notes/note_style_choice.dart';
 import 'action_effects.dart';
 import 'item_edit_choice.dart';
 import 'random_step.dart';
+import 'server_restore/seen_records.dart';
 
 const List<({String text, List<NewShoppingItem> items})> _itemTexts = [
   (
@@ -93,9 +99,9 @@ const List<({String text, List<NewShoppingItem> items})> _itemTexts = [
   ),
 ];
 
-/// The description names lists and items by label, because their ids differ
-/// between two runs of a seed. The run returns the fault that took effect. The
-/// fault is null for an action without a round.
+/// The description names lists, items and notes by label, because their ids
+/// differ between two runs of a seed. The run returns the fault that took effect.
+/// The fault is null for an action without a round.
 typedef PlannedAction = ({
   RandomAction kind,
   String description,
@@ -118,6 +124,22 @@ class DeviceActions {
   /// Labels by id, in the order of creation.
   final _itemLabels = <String, String>{};
   var _renameCount = 0;
+
+  final noteLabels = NoteLabels();
+  var _noteTitleChangeCount = 0;
+
+  late final _seenLists = SeenRecords(_simulation.book);
+  late final _seenNotes = SeenRecords(_simulation.book);
+
+  void noteServerSnapshot() {
+    _seenLists.noteServerSnapshot();
+    _seenNotes.noteServerSnapshot();
+  }
+
+  void noteServerRestore() {
+    _seenLists.noteServerRestore();
+    _seenNotes.noteServerRestore();
+  }
 
   /// The server gives every new account a first list.
   Future<void> registerFirstList(SimulatedDevice device) async {
@@ -158,17 +180,27 @@ class DeviceActions {
         if (item.checked) item,
     ];
     final deletedItems = undo.deletions.itemsBefore;
+    final localNotes = {
+      for (final note in await readNotes(database)) note.id: note,
+    };
+    final notes = [for (final id in noteLabels.noteIds) ?localNotes[id]];
     final kind = pickAction(
       step.action,
       possible: possibleActions((
         isSignedIn: device.account != null,
         isOffline: device.isOffline,
         listCount: localListIds.length,
+        possibleListCount: _seenLists.countWith(device.name, localListIds),
         hasItem: items.isNotEmpty,
         hasUncheckedItem: uncheckedItems.isNotEmpty,
         hasCheckedItem: checkedItems.isNotEmpty,
         isUndoOffered: deletedItems.isNotEmpty,
         isTakeBackOffered: heldItems.isNotEmpty,
+        hasNote: notes.isNotEmpty,
+        possibleNoteCount: _seenNotes.countWith(
+          device.name,
+          await readPossibleNoteIds(database),
+        ),
       )),
     );
     PlannedAction planned(String description, Future<void> Function() run) => (
@@ -335,6 +367,57 @@ class DeviceActions {
             await effects.expectSendErrorReports(sendErrorReports);
           },
         );
+      case RandomAction.createNote:
+        final number = noteLabels.takeNumber();
+        final title = 'Note $number';
+        final choice = step.content.isEven
+            ? null
+            : chooseNoteStyle(plainNoteStyle, step.content ~/ 2);
+        return planned(
+          'create note $number${choice == null ? '' : ': ${choice.description}'}',
+          () async {
+            final noteId = await device.notes.create(
+              title,
+              style: choice?.style,
+            );
+            noteLabels.register(noteId, number);
+            await effects.expectNote(
+              noteId,
+              title: title,
+              style: choice?.style ?? plainNoteStyle,
+            );
+          },
+        );
+      case RandomAction.changeNoteTitle:
+        final note = pickTarget(step.target, notes);
+        final title =
+            'Note ${noteLabels.numberOf(note.id)} changed ${++_noteTitleChangeCount}';
+        return planned(
+          'title ${noteLabels.labelOf(note.id)} "$title"',
+          () async {
+            await device.notes.changeTitle(note, title);
+            await effects.expectNote(note.id, title: title, style: note.style);
+          },
+        );
+      case RandomAction.changeNoteStyle:
+        final note = pickTarget(step.target, notes);
+        final (:style, :description) = chooseNoteStyle(
+          note.style,
+          step.content,
+        );
+        return planned(
+          'style ${noteLabels.labelOf(note.id)}: $description',
+          () async {
+            await device.notes.changeStyle(note, style);
+            await effects.expectNote(note.id, title: note.title, style: style);
+          },
+        );
+      case RandomAction.deleteNote:
+        final note = pickTarget(step.target, notes);
+        return planned('delete ${noteLabels.labelOf(note.id)}', () async {
+          await device.notes.delete(note);
+          await effects.expectNoteDeleted(note.id);
+        });
       case RandomAction.synchronize:
         return plannedRound(
           'synchronize',

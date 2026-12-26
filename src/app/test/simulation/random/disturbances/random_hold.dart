@@ -66,7 +66,11 @@ HeldRoundAction heldRoundActionOf(RandomAction action) => switch (action) {
   RandomAction.changeCategoryOrder ||
   RandomAction.resetCategoryOrder ||
   RandomAction.setLanguage ||
-  RandomAction.setSendErrorReports => HeldRoundAction.write,
+  RandomAction.setSendErrorReports ||
+  RandomAction.createNote ||
+  RandomAction.changeNoteTitle ||
+  RandomAction.changeNoteStyle ||
+  RandomAction.deleteNote => HeldRoundAction.write,
   RandomAction.synchronize ||
   RandomAction.sendToBackground => HeldRoundAction.secondRound,
   RandomAction.requestFullState => HeldRoundAction.fullState,

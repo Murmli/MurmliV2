@@ -1,9 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../tool/sync_simulation/arguments.dart';
+import '../account_deletion/random_account_deletion.dart';
 import '../disturbances/random_clock.dart';
 import '../disturbances/random_hold.dart';
 import '../random_step.dart';
+import '../server_events/random_clock_jump.dart';
+import '../server_events/random_server_event.dart';
+import '../server_restore/random_server_restore.dart';
 import 'drawn_step.dart';
 import 'step_batch.dart';
 
@@ -20,6 +24,9 @@ DrawnStep _step(
   int device = 0,
   int advance = 0,
   RandomClockChange? clockChange,
+  bool hasClockJump = false,
+  DatabaseEvent? databaseEvent,
+  RandomAccountDeletion? accountDeletion,
 }) => (
   number: number,
   step: (
@@ -32,6 +39,10 @@ DrawnStep _step(
   fault: null,
   clockChange: clockChange,
   hold: null,
+  serverEvent: null,
+  hasClockJump: hasClockJump,
+  databaseEvent: databaseEvent,
+  accountDeletion: accountDeletion,
 );
 
 void main() {
@@ -71,6 +82,99 @@ void main() {
     ]);
 
     expect(batch.clockAdvance, const Duration(milliseconds: 324));
+  });
+
+  test('hasClockJump_JumpBeforeAnyStep_IsThatOfTheBatch', () {
+    expect(
+      StepBatch([_step(1), _step(2, hasClockJump: true)]).hasClockJump,
+      isTrue,
+    );
+    expect(StepBatch([_step(1), _step(2)]).hasClockJump, isFalse);
+  });
+
+  group('database events', () {
+    List<DatabaseEvent?> eventsOf(
+      Map<int, DatabaseEvent> events, {
+      int stepCount = 18,
+    }) => [
+      for (final batch in batchesOf([
+        for (var number = 1; number <= stepCount; number++)
+          _step(number, databaseEvent: events[number]),
+      ]))
+        batch.databaseEvent,
+    ];
+
+    test('batchesOf_EventsInTwoBatches_ComeBeforeTheirOwn', () {
+      expect(eventsOf({6: DatabaseEvent.snapshot, 13: DatabaseEvent.restore}), [
+        DatabaseEvent.snapshot,
+        null,
+        DatabaseEvent.restore,
+      ]);
+    });
+
+    test('batchesOf_BothEventsInOneBatch_RestoreWaitsForTheNext', () {
+      expect(eventsOf({7: DatabaseEvent.snapshot, 12: DatabaseEvent.restore}), [
+        null,
+        DatabaseEvent.snapshot,
+        DatabaseEvent.restore,
+      ]);
+    });
+  });
+
+  group('account deletion', () {
+    const deletion = (occurrence: 0, position: 1, device: 2, restarts: 3);
+
+    List<RandomAccountDeletion?> deletionsOf({
+      required int deletionStep,
+      int? jumpStep,
+    }) => [
+      for (final batch in batchesOf([
+        for (var number = 1; number <= 18; number++)
+          _step(
+            number,
+            hasClockJump: number == jumpStep,
+            accountDeletion: number == deletionStep ? deletion : null,
+          ),
+      ]))
+        batch.accountDeletion,
+    ];
+
+    test('batchesOf_DeletionAndJumpInTwoBatches_ComesBeforeItsOwn', () {
+      expect(deletionsOf(deletionStep: 12, jumpStep: 6), [
+        null,
+        deletion,
+        null,
+      ]);
+    });
+
+    test('batchesOf_DeletionAndJumpInOneBatch_WaitsForTheNext', () {
+      expect(deletionsOf(deletionStep: 7, jumpStep: 12), [
+        null,
+        null,
+        deletion,
+      ]);
+    });
+
+    test('drawSteps_AnyMode_DeletesBeforeTheDrawnStepOnly', () {
+      final drawn = drawAccountDeletion(1);
+      final step = pickAccountDeletionStep(
+        drawn,
+        stepCount: 100,
+        clockJumpStep: pickClockJumpStep(drawClockJump(1), stepCount: 100),
+        hasRestore: false,
+      );
+
+      for (final mode in SimulationMode.values) {
+        expect(
+          [
+            for (final drawnStep in draw(1, count: 100, mode: mode))
+              if (drawnStep.accountDeletion case final deletion?)
+                (drawnStep.number, deletion),
+          ],
+          [(step, drawn)],
+        );
+      }
+    });
   });
 
   test('stepsOf_MixedSteps_KeepsTheDeviceAndTheOrderOfEach', () {
@@ -124,6 +228,74 @@ void main() {
       draw(17, count: 100).map((drawn) => drawn.clockChange),
       everyElement(isNull),
     );
+  });
+
+  test('drawSteps_AnyMode_JumpsBeforeTheDrawnStepOnly', () {
+    final jumpStep = pickClockJumpStep(drawClockJump(1), stepCount: 100);
+
+    expect(jumpStep, isNotNull);
+    for (final mode in SimulationMode.values) {
+      expect(
+        [
+          for (final drawn in draw(1, count: 100, mode: mode))
+            if (drawn.hasClockJump) drawn.number,
+        ],
+        [jumpStep],
+      );
+    }
+  });
+
+  test('drawSteps_AnyMode_GoesBackBeforeTheDrawnStepsOnly', () {
+    final steps = pickRestoreSteps(
+      drawServerRestore(4),
+      stepCount: 100,
+      hasClockJump: false,
+    )!;
+
+    for (final mode in SimulationMode.values) {
+      expect(
+        [
+          for (final drawn in draw(4, count: 100, mode: mode))
+            if (drawn.databaseEvent case final event?) (drawn.number, event),
+        ],
+        [
+          (steps.snapshot, DatabaseEvent.snapshot),
+          (steps.restore, DatabaseEvent.restore),
+        ],
+      );
+    }
+  });
+
+  test('drawSteps_ManySeeds_NeverJumpAndGoBackInOneRun', () {
+    final runs = [
+      for (var seed = 0; seed < 200; seed++)
+        () {
+          final steps = draw(seed, count: 20);
+          return (
+            hasClockJump: steps.any((drawn) => drawn.hasClockJump),
+            hasRestore: steps.any((drawn) => drawn.databaseEvent != null),
+          );
+        }(),
+    ];
+
+    expect(runs, isNot(contains((hasClockJump: true, hasRestore: true))));
+    expect(runs, contains((hasClockJump: true, hasRestore: false)));
+    expect(runs, contains((hasClockJump: false, hasRestore: true)));
+  });
+
+  test('drawSteps_AnyMode_DrawsTheSameServerEvents', () {
+    final generator = RandomServerEventGenerator(17);
+    final events = [
+      for (var index = 0; index < 100; index++)
+        pickServerEvent(generator.next()),
+    ];
+
+    for (final mode in SimulationMode.values) {
+      expect(
+        draw(17, count: 100, mode: mode).map((drawn) => drawn.serverEvent),
+        events,
+      );
+    }
   });
 
   test('drawSteps_AnyMode_DrawsTheSameStepsAndHoldsOnlyWhenOverlapping', () {

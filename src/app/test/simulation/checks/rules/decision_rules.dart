@@ -11,20 +11,45 @@ const _retention = Duration(hours: 1);
 /// Judges whether the server may reject what it rejects and accept what it
 /// accepts. Only a command written while the clock of its device was
 /// uncorrected may miss the time limits: from a change of that clock until the
-/// next answer the device receives.
+/// next answer the device receives. So may a command from before a clock jump.
 class DecisionRules {
   DecisionRules({required this._onRejection});
 
   final void Function(SyncRejectionReason reason) _onRejection;
   final _uncorrectedDevices = <String>{};
   final _seenCommandIds = <String>{};
-  final _uncorrectedCommandIds = <String>{};
-  final _decidedCommandIds = <String>{};
-  final _rejectedListIds = <String>{};
-  final _deletedListIds = <String>{};
+  final _excusedCommandIds = <String>{};
+  var _memory = _ServerMemory();
+  var _memoryInSnapshot = _ServerMemory();
+
+  /// The lists created between the snapshot and the restore, also those deleted
+  /// again. The token of a device may still name them.
+  var _lostListIds = <String>{};
 
   void noteClockChange(String deviceName) =>
       _uncorrectedDevices.add(deviceName);
+
+  /// Has to run once every queue and every earlier answer was seen. The server
+  /// then decides anew about all commands except applied deletions of lists.
+  void noteClockJump() {
+    _excusedCommandIds.addAll(_seenCommandIds);
+    _memory.decidedCommandIds.retainAll(_memory.listDeletionIds);
+  }
+
+  /// Has to run once every earlier answer was seen.
+  void noteServerSnapshot() => _memoryInSnapshot = _memory.copy();
+
+  /// Has to run once every earlier answer was seen.
+  void noteServerRestore() {
+    final formerListIds = _memory.createdListIds;
+    _memory = _memoryInSnapshot.copy();
+    _lostListIds = formerListIds.difference(_memory.createdListIds);
+  }
+
+  /// Has to run after [judge] saw every answer that the server may have given
+  /// before it created one of the lost lists again.
+  void forgetRecreatedLists() =>
+      _lostListIds = _lostListIds.difference(_memory.createdListIds);
 
   bool isClockUncorrected(String deviceName) =>
       _uncorrectedDevices.contains(deviceName);
@@ -37,7 +62,7 @@ class DecisionRules {
   }) {
     for (final commandId in commandIds) {
       if (_seenCommandIds.add(commandId) && isClockUncorrected) {
-        _uncorrectedCommandIds.add(commandId);
+        _excusedCommandIds.add(commandId);
       }
     }
   }
@@ -56,12 +81,14 @@ class DecisionRules {
   /// first [noteLists] all whose order is unknown.
   List<String> judge(SyncExchange exchange, RecordedResponse response) {
     final failures = <String>[];
+    final lostListIds = {..._lostListIds};
     for (final result in response.results) {
       final RecordedResult(:command, :status, :reason) = result;
-      if (!result.isFinal || !_decidedCommandIds.add(command.id)) {
+      if (!result.isFinal || !_memory.decidedCommandIds.add(command.id)) {
         continue;
       }
-      if (_findViolation(result, response.serverTime) case final violation?) {
+      if (_findViolation(result, response.serverTime, lostListIds: lostListIds)
+          case final violation?) {
         failures.add(
           'decisions: ${exchange.deviceName}: command ${command.id} '
           '(${command.kind} ${command.dataType} ${command.recordId}) was '
@@ -73,14 +100,19 @@ class DecisionRules {
       if (status == SyncResultStatus.rejected && reason != null) {
         _onRejection(reason);
       }
+      if (result.isAppliedListCreation) {
+        lostListIds.remove(command.scopeId);
+      }
       _rememberList(result);
     }
     for (final scope in response.removedScopes) {
       if (!scope.removedByOwnAccount &&
-          !_rejectedListIds.contains(scope.scopeId)) {
+          !_memory.rejectedListIds.contains(scope.scopeId) &&
+          !lostListIds.contains(scope.scopeId)) {
         failures.add(
           'decisions: ${exchange.deviceName}: the scope ${scope.scopeId} was '
-          'removed by another account, although its create was never rejected',
+          'removed by another account, although its create was never rejected '
+          'and no restore lost it',
         );
       }
     }
@@ -90,7 +122,11 @@ class DecisionRules {
     return failures;
   }
 
-  String? _findViolation(RecordedResult result, int serverTime) {
+  String? _findViolation(
+    RecordedResult result,
+    int serverTime, {
+    required Set<String> lostListIds,
+  }) {
     final RecordedResult(:command, :reason) = result;
     final isRejected = result.status == SyncResultStatus.rejected;
     final demandedReason = _reasonOfTime(command.time, serverTime);
@@ -98,13 +134,14 @@ class DecisionRules {
       if (!isRejected || reason != demandedReason) {
         return 'although its time demands ${demandedReason.name}';
       }
-      return _uncorrectedCommandIds.contains(command.id)
+      return _excusedCommandIds.contains(command.id)
           ? null
           : 'although the clock of its device was corrected';
     }
     final targetsMissingList =
-        _rejectedListIds.contains(command.scopeId) ||
-        _deletedListIds.contains(command.scopeId);
+        _memory.rejectedListIds.contains(command.scopeId) ||
+        _memory.deletedListIds.contains(command.scopeId) ||
+        lostListIds.contains(command.scopeId);
     return !isRejected ||
             reason == SyncRejectionReason.noAccess && targetsMissingList
         ? null
@@ -123,13 +160,36 @@ class DecisionRules {
     if (command.dataType != shoppingList) {
       return;
     }
-    if (command.kind == 'create' && status == SyncResultStatus.rejected) {
-      _rejectedListIds.add(command.scopeId);
+    if (command.kind == 'create') {
+      if (status == SyncResultStatus.applied) {
+        _memory.createdListIds.add(command.scopeId);
+      } else if (status == SyncResultStatus.rejected &&
+          // Rejecting the repeated create after a clock jump leaves the list.
+          !_memory.createdListIds.contains(command.scopeId)) {
+        _memory.rejectedListIds.add(command.scopeId);
+      }
     }
-    if (command.kind == 'delete' && status == SyncResultStatus.applied) {
-      _deletedListIds.add(command.scopeId);
+    if (result.isAppliedListDeletion) {
+      _memory.listDeletionIds.add(command.id);
+      _memory.deletedListIds.add(command.scopeId);
     }
   }
+}
+
+/// What the decisions of the server depend on and a restore takes back.
+class _ServerMemory {
+  final decidedCommandIds = <String>{};
+  final listDeletionIds = <String>{};
+  final createdListIds = <String>{};
+  final rejectedListIds = <String>{};
+  final deletedListIds = <String>{};
+
+  _ServerMemory copy() => _ServerMemory()
+    ..decidedCommandIds.addAll(decidedCommandIds)
+    ..listDeletionIds.addAll(listDeletionIds)
+    ..createdListIds.addAll(createdListIds)
+    ..rejectedListIds.addAll(rejectedListIds)
+    ..deletedListIds.addAll(deletedListIds);
 }
 
 String _describeTime(int time) =>

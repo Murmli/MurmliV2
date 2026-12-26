@@ -14,7 +14,6 @@ import 'courses/concurrent_course.dart';
 import 'courses/drawn_step.dart';
 import 'courses/run_course.dart';
 import 'courses/sequential_course.dart';
-import 'device_actions.dart';
 import 'disturbances/random_clock.dart';
 import 'run_counts.dart';
 
@@ -67,11 +66,9 @@ Future<void> runRandomly(
         await simulation.createDevice(name, clockOffset: offset.duration),
       );
     }
-    final actions = DeviceActions(simulation);
     final parts = (
       simulation: simulation,
       devices: devices,
-      actions: actions,
       protocol: protocol,
       counts: counts,
     );
@@ -80,12 +77,7 @@ Future<void> runRandomly(
       SimulationMode.concurrent ||
       SimulationMode.overlapping => ConcurrentCourse(parts),
     };
-    for (final device in devices) {
-      await device.synchronize();
-      await course.checkStart(device);
-    }
-    await actions.registerFirstList(devices.first);
-
+    await course.startAccount();
     await course.takeSteps(
       drawSteps(seed, mode: mode, count: steps, clockGenerator: clockGenerator),
     );
@@ -104,6 +96,8 @@ Future<void> runRandomly(
       ),
       stackTrace,
     );
+  } finally {
+    course?.countEffects();
   }
 }
 

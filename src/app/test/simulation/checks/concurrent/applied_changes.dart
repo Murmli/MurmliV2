@@ -1,6 +1,3 @@
-import 'dart:convert';
-import 'dart:math';
-
 import 'package:app/app/core/database/app_database.dart';
 import 'package:app/app/core/sync/protocol/sync_request.dart';
 import 'package:app/app/core/sync/protocol/sync_response.dart';
@@ -8,13 +5,32 @@ import 'package:app/app/core/sync/protocol/sync_response.dart';
 import '../../device/device_snapshot.dart';
 import '../../recording/sync_book.dart';
 import '../expected_rows.dart';
+import 'changed_record.dart';
 
 /// What the final results of all commands demand of the server, in whatever
 /// order it processed them. It uses no rule code of the app, whose errors it
 /// would share.
 class AppliedChanges {
-  final _records = <RecordKey, _ChangedRecord>{};
-  final _ignored = <({String deviceName, SyncRequestCommand command})>[];
+  AppliedChanges();
+
+  /// Later changes to one of the two leave the other as it is.
+  factory AppliedChanges.copyOf(AppliedChanges other) => AppliedChanges()
+    .._records.addAll({
+      for (final MapEntry(:key, value: record) in other._records.entries)
+        key: record.copy(),
+    })
+    .._ignored.addAll(other._ignored)
+    .._lostRecords.addAll(other._lostRecords)
+    .._personalScopeId = other._personalScopeId
+    .._listTimes.addAll(other._listTimes)
+    .._members.addAll(other._members);
+
+  final _records = <RecordKey, ChangedRecord>{};
+  final _ignored = <({String writer, SyncRequestCommand command})>[];
+
+  /// The records created between the snapshot and the restore, also those
+  /// deleted again.
+  final _lostRecords = <RecordKey>{};
   String? _personalScopeId;
 
   /// The time of the first answer that names each list, in their order.
@@ -23,15 +39,19 @@ class AppliedChanges {
   /// Rows by scope id and key.
   final _members = <String, Map<String, Map<String, Object?>>>{};
 
+  /// The state after the server went back to [snapshot].
+  AppliedChanges restoredTo(AppliedChanges snapshot) => AppliedChanges.copyOf(
+    snapshot,
+  ).._lostRecords.addAll(_createdRecords.difference(snapshot._createdRecords));
+
+  /// Has to run after every answer was added that the server may have given
+  /// before it created one of the lost records again.
+  void forgetRecreatedRecords() => _lostRecords.removeAll(_createdRecords);
+
   /// Has to see the answers to all devices, also those they never received.
   void add(SyncExchange exchange, RecordedResponse response) {
     for (final result in response.results) {
-      final RecordedResult(:command, :status) = result;
-      if (status == SyncResultStatus.applied) {
-        _recordOf(command).add(command);
-      } else if (status == SyncResultStatus.ignored) {
-        _ignored.add((deviceName: exchange.deviceName, command: command));
-      }
+      _addResult(result, writer: exchange.deviceName);
     }
     for (final block in response.scopes) {
       if (block.kind == personalKind) {
@@ -46,6 +66,20 @@ class AppliedChanges {
             scopeId: block.scopeId,
           ),
       };
+    }
+  }
+
+  /// Has to see the writes of the server in their order.
+  void addServerWrite(RecordedResult result) =>
+      _addResult(result, writer: serverWriter);
+
+  void _addResult(RecordedResult result, {required String writer}) {
+    final RecordedResult(:command, :status) = result;
+    if (status == SyncResultStatus.applied) {
+      _recordOf(command).add(command);
+    } else if (status == SyncResultStatus.ignored &&
+        (command.kind == 'create' || !_lostRecords.contains(_keyOf(command)))) {
+      _ignored.add((writer: writer, command: command));
     }
   }
 
@@ -66,18 +100,29 @@ class AppliedChanges {
   List<String> checkIgnored() {
     _addFirstList();
     return [
-      for (final (:deviceName, :command) in _ignored)
+      for (final (:writer, :command) in _ignored)
         if (!_isJustlyIgnored(command))
-          'ignored: $deviceName: the server ignored command '
+          'ignored: $writer: the server ignored command '
               '${command.id} (${command.kind} ${command.dataType} '
               '${command.recordId}) although it should have won',
     ];
   }
 
-  _ChangedRecord _recordOf(SyncRequestCommand command) => _records.putIfAbsent((
-    dataType: command.dataType,
-    recordId: command.recordId,
-  ), () => _ChangedRecord(command.scopeId));
+  RecordKey _keyOf(SyncRequestCommand command) =>
+      (dataType: command.dataType, recordId: command.recordId);
+
+  ChangedRecord _recordOf(SyncRequestCommand command) => _records.putIfAbsent(
+    _keyOf(command),
+    () => ChangedRecord(command.scopeId),
+  );
+
+  Set<RecordKey> get _createdRecords => {
+    for (final MapEntry(:key, value: record) in _records.entries)
+      if (record.creation != null) key,
+    // No command creates the first list.
+    for (final listId in _listTimes.keys)
+      (dataType: shoppingList, recordId: listId),
+  };
 
   /// The server creates one list by itself, without a name. Which one it is
   /// shows only when no create of it was applied.
@@ -137,96 +182,11 @@ class AppliedChanges {
   ].singleOrNull;
 
   bool _isJustlyIgnored(SyncRequestCommand command) {
-    final record =
-        _records[(dataType: command.dataType, recordId: command.recordId)];
+    final record = _records[_keyOf(command)];
     if (record?.creation == null) {
       return command.kind != 'create';
     }
     return record!.isDeleted ||
         command.kind != 'delete' && record.outdates(command);
-  }
-}
-
-class _ChangedRecord {
-  _ChangedRecord(this.scopeId);
-
-  final String scopeId;
-  final _changes = <SyncRequestCommand>[];
-  SyncRequestCommand? creation;
-  var isDeleted = false;
-
-  bool get exists => creation != null && !isDeleted;
-
-  void add(SyncRequestCommand command) {
-    if (command.kind == 'delete') {
-      isDeleted = true;
-      return;
-    }
-    if (command.kind == 'create') {
-      creation ??= command;
-    }
-    _changes.add(command);
-  }
-
-  bool outdates(SyncRequestCommand command) => _groupsIn(command).every(
-    (group) => _changesOf(group).any((change) => change.time > command.time),
-  );
-
-  Map<String, Object?> expectRow(
-    RecordKey key, {
-    required Map<String, Object?> actual,
-    required String? changedBy,
-  }) {
-    final times = {for (final change in _changes) change.time};
-    final changedAt = actual['changedAt'];
-    Map<String, Object?> rowWith(Map<String, Object?> fields) => rowOf(
-      key.dataType,
-      scopeId: scopeId,
-      recordId: key.recordId,
-      fields: fields,
-      createdAt: creation!.time,
-      // That of the change the server processed last.
-      changedAt: times.contains(changedAt)
-          ? changedAt! as int
-          : times.reduce(max),
-      changedBy: changedBy,
-    );
-
-    final fields = {...?creation!.fields};
-    for (final group in fieldGroupsOf(key.dataType)) {
-      final newest = [
-        for (final change in _newestChangesOf(group))
-          {for (final field in group) field: change.fields![field]},
-      ];
-      if (newest.isEmpty) {
-        continue;
-      }
-      fields.addAll(
-        newest.firstWhere((values) {
-          final row = rowWith({...fields, ...values});
-          return group.every(
-            (field) => jsonEncode(row[field]) == jsonEncode(actual[field]),
-          );
-        }, orElse: () => newest.last),
-      );
-    }
-    return rowWith(fields);
-  }
-
-  Iterable<List<String>> _groupsIn(SyncRequestCommand command) => fieldGroupsOf(
-    command.dataType,
-  ).where((group) => group.any((command.fields ?? const {}).containsKey));
-
-  Iterable<SyncRequestCommand> _changesOf(List<String> group) => _changes.where(
-    (change) => group.any((change.fields ?? const {}).containsKey),
-  );
-
-  Iterable<SyncRequestCommand> _newestChangesOf(List<String> group) {
-    final changes = _changesOf(group);
-    if (changes.isEmpty) {
-      return const [];
-    }
-    final newestTime = changes.map((change) => change.time).reduce(max);
-    return changes.where((change) => change.time == newestTime);
   }
 }

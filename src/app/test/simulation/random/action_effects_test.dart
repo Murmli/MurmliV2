@@ -6,9 +6,9 @@ import 'package:app/app/features/shopping_list/models/items/measurement_unit.dar
 import 'package:app/app/features/shopping_list/models/items/new_shopping_item.dart';
 import 'package:app/app/features/shopping_list/models/items/shopping_item_edit.dart';
 import 'package:drift/drift.dart' show Value;
-import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../notes/note_data_type.dart';
 import 'action_effects.dart';
 
 const _milk = ShoppingListItemRow(
@@ -36,7 +36,7 @@ void main() {
   late ActionEffects effects;
 
   setUp(() {
-    database = AppDatabase(NativeDatabase.memory());
+    database = openDeviceDatabase();
     effects = ActionEffects(database, deviceName: 'device a');
   });
 
@@ -337,6 +337,57 @@ void main() {
       await expectLater(
         effects.expectCategoryOrderReset(),
         failsWith(['device a: the category order after resetting it']),
+      );
+    });
+  });
+
+  group('notes', () {
+    Future<void> insertNote(Map<String, Object?> changes) =>
+        const NoteDataType().createRecordIfMissing(
+          database,
+          scopeId: 'personal',
+          recordId: 'note',
+          fields: {'title': 'Note', 'color': 'red', 'weight': 2, ...changes},
+          time: 1000,
+        );
+    Future<void> expectNote() => effects.expectNote(
+      'note',
+      title: 'Note',
+      style: (color: 'red', weight: 2),
+    );
+
+    test('the planned values pass', () async {
+      await insertNote(const {});
+
+      await expectNote();
+    });
+
+    for (final changes in [
+      {'title': 'Other'},
+      {'color': null},
+      {'weight': 0.5},
+    ]) {
+      test('a note with $changes fails', () async {
+        await insertNote(changes);
+
+        await expectLater(
+          expectNote(),
+          failsWith(['device a: the values of note note']),
+        );
+      });
+    }
+
+    test('a missing note fails', () async {
+      await expectLater(expectNote(), failsWith(['device a']));
+    });
+
+    test('a deleted note has to be gone', () async {
+      await effects.expectNoteDeleted('note');
+      await insertNote(const {});
+
+      await expectLater(
+        effects.expectNoteDeleted('note'),
+        failsWith(['device a: the notes after deleting note']),
       );
     });
   });
