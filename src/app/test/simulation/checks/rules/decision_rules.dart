@@ -26,6 +26,9 @@ class DecisionRules {
   /// again. The token of a device may still name them.
   var _lostListIds = <String>{};
 
+  /// The lists whose create a device parked. No restore changes that.
+  final _parkedListIds = <String>{};
+
   void noteClockChange(String deviceName) =>
       _uncorrectedDevices.add(deviceName);
 
@@ -81,6 +84,10 @@ class DecisionRules {
   /// first [noteLists] all whose order is unknown.
   List<String> judge(SyncExchange exchange, RecordedResponse response) {
     final failures = <String>[];
+    if (exchange.parkedCommand case final parked?
+        when parked.dataType == shoppingList && parked.kind == 'create') {
+      _parkedListIds.add(parked.scopeId);
+    }
     final lostListIds = {..._lostListIds};
     for (final result in response.results) {
       final RecordedResult(:command, :status, :reason) = result;
@@ -108,11 +115,12 @@ class DecisionRules {
     for (final scope in response.removedScopes) {
       if (!scope.removedByOwnAccount &&
           !_memory.rejectedListIds.contains(scope.scopeId) &&
+          !_isKeptFromServer(scope.scopeId) &&
           !lostListIds.contains(scope.scopeId)) {
         failures.add(
           'decisions: ${exchange.deviceName}: the scope ${scope.scopeId} was '
           'removed by another account, although its create was never rejected '
-          'and no restore lost it',
+          'or parked and no restore lost it',
         );
       }
     }
@@ -141,12 +149,19 @@ class DecisionRules {
     final targetsMissingList =
         _memory.rejectedListIds.contains(command.scopeId) ||
         _memory.deletedListIds.contains(command.scopeId) ||
+        _isKeptFromServer(command.scopeId) ||
         lostListIds.contains(command.scopeId);
     return !isRejected ||
             reason == SyncRejectionReason.noAccess && targetsMissingList
         ? null
         : 'without a cause';
   }
+
+  /// The server may have applied the create before, without the device learning
+  /// of it.
+  bool _isKeptFromServer(String listId) =>
+      _parkedListIds.contains(listId) &&
+      !_memory.createdListIds.contains(listId);
 
   SyncRejectionReason? _reasonOfTime(int time, int serverTime) =>
       time > serverTime + _clockAheadTolerance.inMilliseconds

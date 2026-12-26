@@ -166,7 +166,7 @@ class ConcurrentChecks {
         continue;
       }
       _decisionRules.noteReceivedAnswer(deviceName);
-      _noticeRule.demand(deviceName, response);
+      _noticeRule.demand(exchange, response);
       mirror.apply(response);
       failures.addAll(_versionRule.check(deviceName, response.tokenState));
     }

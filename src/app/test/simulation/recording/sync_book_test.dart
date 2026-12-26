@@ -4,6 +4,7 @@ import 'package:app/app/core/sync/protocol/sync_response.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../checks/recorded_exchanges.dart';
+import 'parking/parking_rule.dart';
 import 'sync_book.dart';
 
 Map<String, Object?> _command(String id) => {
@@ -24,6 +25,9 @@ void main() {
   void record({
     required List<String> commandIds,
     required List<Map<String, Object?>> results,
+    List<String> removedScopeIds = const [],
+    bool isReceived = true,
+    DeliveredFailure? failure,
   }) => book.record(
     deviceName: 'device a',
     request: {
@@ -35,13 +39,17 @@ void main() {
     responseBody: jsonEncode({
       'results': results,
       'scopes': <Object>[],
-      'removedScopes': <Object>[],
+      'removedScopes': [
+        for (final scopeId in removedScopeIds)
+          {'scopeId': scopeId, 'removedByOwnAccount': false},
+      ],
       'coversAllScopes': true,
       'token': tokenOf(const {}),
       'hasMore': false,
       'serverTime': 2,
     }),
-    isReceived: true,
+    isReceived: isReceived,
+    failure: failure,
   );
 
   List<(String, SyncResultStatus, SyncRejectionReason?)> recordedResults() => [
@@ -67,6 +75,57 @@ void main() {
         SyncRejectionReason.noAccess,
       ),
     ]);
+  });
+
+  group('parkedCommand', () {
+    final failing = _command('failing');
+
+    void fail({
+      required int hour,
+      bool isReceived = true,
+      List<String> removedScopeIds = const [],
+    }) => record(
+      commandIds: [],
+      results: [],
+      removedScopeIds: removedScopeIds,
+      isReceived: isReceived,
+      failure: failureOf(failing, hour: hour),
+    );
+
+    List<String> parkedIds() => [
+      for (final command in book.parkedCommandsOf('device a')) command.id,
+    ];
+
+    test('record_FifthReceivedFailure_ParksTheCommandOfTheDevice', () {
+      for (var hour = 0; hour < 4; hour++) {
+        fail(hour: hour);
+      }
+      expect(parkedIds(), isEmpty);
+
+      fail(hour: 4);
+
+      expect(parkedIds(), ['failing']);
+      expect(book.exchanges.last.parkedCommand!.id, 'failing');
+      expect(book.parkedCommandsOf('device b'), isEmpty);
+    });
+
+    test('record_UnreceivedFailure_DoesNotCount', () {
+      fail(hour: 0, isReceived: false);
+      for (var hour = 1; hour < 5; hour++) {
+        fail(hour: hour);
+      }
+
+      expect(parkedIds(), isEmpty);
+    });
+
+    test('record_FifthFailureWithRemovedScope_ParksNothing', () {
+      for (var hour = 0; hour < 4; hour++) {
+        fail(hour: hour);
+      }
+      fail(hour: 4, removedScopeIds: ['scope']);
+
+      expect(parkedIds(), isEmpty);
+    });
   });
 
   test('record_FewerResultsThanCommands_KeepsEverySentCommand', () {

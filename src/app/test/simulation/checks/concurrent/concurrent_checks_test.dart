@@ -33,6 +33,17 @@ final _renameNote = noteCommand(
   time: 3000,
   fields: {'title': 'Other'},
 );
+const _parkingNotice = SyncNoticeRow(
+  id: 3,
+  kind: 'parkedCommand',
+  scopeId: 'list',
+  dataType: 'shoppingList',
+  recordId: 'list',
+  commandKind: 'setFields',
+  createdAt: 1,
+);
+const _parkingProblem =
+    'problem Parked a sync command: shoppingList setFields (failed repeatedly)';
 const _removedList = {'scopeId': 'list', 'removedByOwnAccount': true};
 
 void main() {
@@ -68,14 +79,16 @@ void main() {
     DeviceSnapshot? snapshot,
     List<SyncCommand> queue = const [],
     List<SyncNoticeRow> notices = const [],
+    List<String> problems = const [],
   }) => (
     name: name,
     isSignedIn: isSignedIn,
     snapshot: snapshot ?? emptySnapshot(),
     queue: queue,
     notices: notices,
-    problems: const [],
+    problems: problems,
     truncatedAnswerCount: 0,
+    parkedCommands: recorder.book.parkedCommandsOf(name),
   );
 
   void noteStep(
@@ -161,6 +174,51 @@ void main() {
       noteStep('device a', isSignedIn: false);
 
       expect(() => checks.checkBatch([observed()]), returnsNormally);
+    });
+  });
+
+  group('parked command', () {
+    setUp(() {
+      receiveList('device a', 'Einkauf');
+      recorder.park(_rename);
+    });
+
+    test('checkBatch_NoticeProblemAndRevertedEffect_Passes', () {
+      expect(
+        () => checks.checkBatch([
+          observed(
+            snapshot: listNamed('Einkauf'),
+            notices: [_parkingNotice],
+            problems: [_parkingProblem],
+          ),
+        ]),
+        returnsNormally,
+      );
+    });
+
+    test('checkBatch_NoticeProblemAndRevertMissing_ReportsEach', () {
+      expect(
+        () => checks.checkBatch([observed(snapshot: listNamed('Markt'))]),
+        reports([
+          'shown state',
+          'list.name',
+          'missing parkedCommand',
+          'missing problem Parked a sync command',
+        ]),
+      );
+    });
+
+    test('checkBatch_SecondNoticeAndProblem_ReportsEach', () {
+      expect(
+        () => checks.checkBatch([
+          observed(
+            snapshot: listNamed('Einkauf'),
+            notices: [_parkingNotice, _parkingNotice],
+            problems: [_parkingProblem, _parkingProblem],
+          ),
+        ]),
+        reports(['superfluous parkedCommand', 'reported problems']),
+      );
     });
   });
 

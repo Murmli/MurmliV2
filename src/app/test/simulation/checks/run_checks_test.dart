@@ -45,6 +45,18 @@ const _removalNotice = SyncNoticeRow(
   createdAt: 1,
 );
 
+const _parkingNotice = SyncNoticeRow(
+  id: 3,
+  kind: 'parkedCommand',
+  scopeId: 'list',
+  dataType: 'shoppingListItem',
+  recordId: 'item',
+  commandKind: 'setFields',
+  createdAt: 1,
+);
+const _parkingProblem =
+    'problem Parked a sync command: shoppingListItem setFields (failed repeatedly)';
+
 final _rename = itemCommand(
   'rename',
   kind: 'setFields',
@@ -117,6 +129,7 @@ void main() {
     notices: notices,
     problems: problems,
     truncatedAnswerCount: truncatedAnswerCount,
+    parkedCommands: recorder.book.parkedCommandsOf(name),
   );
 
   Matcher reports(List<String> texts) => throwsA(
@@ -1073,6 +1086,82 @@ void main() {
       ),
       reports(['reported problems', 'Skipped a sync record']),
     );
+  });
+
+  group('parked command', () {
+    setUp(() => recorder.park(_rename));
+
+    test('checkStep_NoticeProblemAndRevertedEffect_Passes', () {
+      expect(
+        () => checks.checkStep(
+          observed(notices: [_parkingNotice], problems: [_parkingProblem]),
+        ),
+        returnsNormally,
+      );
+    });
+
+    test('checkStep_MissingNotice_IsReported', () {
+      expect(
+        () => checks.checkStep(observed(problems: [_parkingProblem])),
+        reports(['notices', 'missing', 'parkedCommand', 'item']),
+      );
+    });
+
+    test('checkStep_SecondNotice_IsReported', () {
+      expect(
+        () => checks.checkStep(
+          observed(
+            notices: [_parkingNotice, _parkingNotice],
+            problems: [_parkingProblem],
+          ),
+        ),
+        reports(['notices', 'superfluous', 'parkedCommand']),
+      );
+    });
+
+    test('checkStep_NoticeOfAnotherKind_IsReported', () {
+      expect(
+        () => checks.checkStep(
+          observed(
+            notices: [_parkingNotice.copyWith(kind: 'rejectedCommand')],
+            problems: [_parkingProblem],
+          ),
+        ),
+        reports(['missing parkedCommand', 'superfluous rejectedCommand']),
+      );
+    });
+
+    test('checkStep_MissingProblem_IsReported', () {
+      expect(
+        () => checks.checkStep(observed(notices: [_parkingNotice])),
+        reports(['reported problems', 'missing', 'Parked a sync command']),
+      );
+    });
+
+    test('checkStep_SecondProblem_IsReported', () {
+      expect(
+        () => checks.checkStep(
+          observed(
+            notices: [_parkingNotice],
+            problems: [_parkingProblem, _parkingProblem],
+          ),
+        ),
+        reports(['reported problems', 'Parked a sync command']),
+      );
+    });
+
+    test('checkStep_EffectStillShown_IsReported', () {
+      expect(
+        () => checks.checkStep(
+          observed(
+            snapshot: withItem({'name': 'Sojamilch'}),
+            notices: [_parkingNotice],
+            problems: [_parkingProblem],
+          ),
+        ),
+        reports(['shown state', 'item.name']),
+      );
+    });
   });
 
   group('unreadable responses', () {

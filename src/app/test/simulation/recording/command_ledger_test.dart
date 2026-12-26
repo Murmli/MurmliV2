@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../checks/recorded_exchanges.dart';
 import 'command_ledger.dart';
+import 'parking/parking_rule.dart';
 import 'sync_book.dart';
 
 SyncCommand _command(String id, {String scopeId = 'scope'}) => SyncCommand(
@@ -34,6 +35,7 @@ void main() {
     String? status,
     List<String> removedScopeIds = const [],
     bool isReceived = true,
+    DeliveredFailure? failure,
   }) => book.record(
     deviceName: deviceName,
     request: {
@@ -68,6 +70,7 @@ void main() {
       'serverTime': 2,
     }),
     isReceived: isReceived,
+    failure: failure,
   );
 
   Matcher reports(String commandId) => throwsA(
@@ -100,6 +103,50 @@ void main() {
     exchange(sent: [command], status: 'failed');
 
     expect(() => ledger.observe([]), reports('failed'));
+  });
+
+  group('parked command', () {
+    final parked = _command('parked');
+    final other = _command('other');
+
+    setUp(() {
+      ledger.observe([parked, other]);
+      for (var hour = 0; hour < 5; hour++) {
+        exchange(
+          failure: failureOf({
+            'id': parked.id,
+            'kind': parked.kind,
+            'scopeId': parked.scopeId,
+            'dataType': parked.dataType,
+            'recordId': parked.recordId,
+            'time': parked.time,
+          }, hour: hour),
+        );
+      }
+    });
+
+    test('observe_ParkedCommandVanishes_KeepsTheOther', () {
+      ledger.observe([other]);
+
+      expect(openIds(), ['other']);
+    });
+
+    test('observe_ParkedCommandStillQueued_Reports', () {
+      expect(
+        () => ledger.observe([parked, other]),
+        throwsA(
+          isA<StateError>().having(
+            (error) => error.message,
+            'message',
+            allOf(contains('parked'), contains('had to be parked')),
+          ),
+        ),
+      );
+    });
+
+    test('observe_AnotherCommandVanishes_Reports', () {
+      expect(() => ledger.observe([]), reports('other'));
+    });
   });
 
   test('observe_CommandStaysAfterFailedResult_StaysOpen', () {

@@ -6,6 +6,7 @@ import 'package:app/app/core/sync/protocol/sync_response.dart';
 
 import '../checks/expected_rows.dart';
 import 'open_exchanges.dart';
+import 'parking/parking_rule.dart';
 import 'repetition_rule.dart';
 import 'token_state.dart';
 
@@ -73,6 +74,7 @@ class SyncExchange {
     required this.commands,
     required this.response,
     required this.isReceived,
+    required this.parkedCommand,
   });
 
   final String deviceName;
@@ -87,18 +89,24 @@ class SyncExchange {
   /// False if the answer of the server never reached the device or if the app
   /// had to drop it.
   final bool isReceived;
+
+  /// The command the app had to park with this answer. The simulated network
+  /// kept it from the server, so [commands] does not contain it.
+  final SyncRequestCommand? parkedCommand;
 }
 
 class SyncBook {
   final _exchanges = <SyncExchange>[];
   final _repetitionRule = RepetitionRule();
+  final _parkingRule = ParkingRule();
 
   final openExchanges = OpenExchanges();
   late final exchanges = UnmodifiableListView(_exchanges);
 
   /// [precedingCount] is the number of exchanges the book had when the request
   /// began, by default all of them. [isAnotherOpen] tells that another request
-  /// of the device still waits for its record.
+  /// of the device still waits for its record. The [failure] is the result the
+  /// simulated network added to the answer.
   void record({
     required String deviceName,
     required Object? request,
@@ -107,6 +115,7 @@ class SyncBook {
     required bool isReceived,
     int? precedingCount,
     bool isAnotherOpen = false,
+    DeliveredFailure? failure,
   }) {
     final SyncRequest(:token, :commands) = SyncRequestMapper.fromMap(
       request! as Map<String, Object?>,
@@ -135,9 +144,31 @@ class SyncBook {
         commands: commands,
         response: recorded,
         isReceived: isReceived,
+        parkedCommand: recorded != null && isReceived
+            ? _parkedCommand(failure, recorded)
+            : null,
       ),
     );
   }
+
+  /// Over all accounts of the run.
+  List<SyncRequestCommand> parkedCommandsOf(String deviceName) => [
+    for (final exchange in _exchanges)
+      if (exchange.deviceName == deviceName) ?exchange.parkedCommand,
+  ];
+
+  /// A removed scope takes its commands along before the app counts a failure.
+  SyncRequestCommand? _parkedCommand(
+    DeliveredFailure? failure,
+    RecordedResponse response,
+  ) =>
+      failure != null &&
+          !response.removedScopes.any(
+            (scope) => scope.scopeId == failure.command.scopeId,
+          ) &&
+          _parkingRule.parksAfter(failure)
+      ? failure.command
+      : null;
 
   /// Has to run right after the cleanup that follows a clock jump, while no
   /// request is open.
