@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Murmli.Backend.Data.Migrations
 {
     [DbContext(typeof(MurmliDbContext))]
-    [Migration("20261225205711_AddCreditCorrections")]
-    partial class AddCreditCorrections
+    [Migration("20261226122944_InitialCreate")]
+    partial class InitialCreate
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
