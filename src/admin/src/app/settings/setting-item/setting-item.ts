@@ -13,7 +13,7 @@ import { replaceLostFocus } from "../../shared/lost-focus";
 import type { Setting } from "../setting";
 import { SettingEditor } from "../setting-editor/setting-editor";
 import { SettingStore } from "../setting-store";
-import { findSettingText } from "../setting-text";
+import { describeTitle, findSettingText } from "../setting-text";
 import { describeRange, describeText } from "../setting-value";
 
 @Component({
@@ -28,10 +28,7 @@ export class SettingItem {
 	protected readonly text = computed(() =>
 		findSettingText(this.setting().name),
 	);
-	protected readonly title = computed(() => {
-		const { label, productId } = this.text();
-		return productId ? `${label}, Produkt ${productId}` : label;
-	});
+	protected readonly title = computed(() => describeTitle(this.text()));
 	protected readonly value = computed(() =>
 		describeText(this.setting().kind, this.setting().value),
 	);

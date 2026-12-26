@@ -102,6 +102,11 @@ const texts = new Map<string, Omit<SettingText, "group" | "productId">>([
 	],
 ]);
 
+/** Tells the settings per product apart, which share their label. */
+export function describeTitle({ label, productId }: SettingText): string {
+	return productId ? `${label}, Produkt ${productId}` : label;
+}
+
 export function findSettingText(name: string): SettingText {
 	const [group, ...productId] = name.split(".");
 	const text = texts.get(group);
