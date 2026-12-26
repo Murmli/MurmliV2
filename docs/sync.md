@@ -1335,7 +1335,7 @@ Jedes Gerät beginnt mit einer zufälligen Abweichung seiner Uhr von der gemeins
 
 Am Ende gehen alle Geräte online, melden sich bei Bedarf an und gleichen ab. Gehaltene Kommandos geben sie dabei frei wie beim Gang in den Hintergrund, denn nach dem Zurückstellen einer Uhr dauerte ihre Haltezeit noch Stunden. Wie oft jede Aktion, jede Störung, jede Abweichung am Anfang, jede Änderung einer Uhr und jeder Grund einer Ablehnung vorkam und welche nie, steht je Modus im Protokoll. In den Modi `concurrent` und `overlapping` steht dort auch, in wie vielen Stapeln mindestens zwei Geräte gleichzeitig eine Anfrage an `/v1/sync` offen hatten und wie viele Anfragen begannen, während eine andere desselben Geräts offen war (jeweils `overlapping`), im Modus `overlapping` außerdem, wo Runden warteten und was das Gerät währenddessen tat. Im Protokoll stehen ebenso die Abweichungen am Anfang sowie Störung und Änderung der Uhr bei jedem Schritt oder Stapel.
 
-Schlägt ein Startwert fehl, nennt die Ausgabe den Schritt oder den Stapel, die Ursache, die letzten 20 Zeilen des Protokolls und den Befehl, der den Lauf in diesem Modus wiederholt. In den Modi `concurrent` und `overlapping` weist sie darauf hin, dass die Wiederholung anders verlaufen kann. Alle Schritte stehen im Protokoll. Der volle Umfang mit `--seeds 1-200 --steps 400` dauerte am 2026-12-26 auf einem Mac im Modus `sequential` 14 Minuten und war grün, damals mit allen Anfragen an die erste Instanz. Mit allen drei Modi und beiden Instanzen steht der volle Umfang noch aus, der Hinweis entfällt mit dem ersten solchen Lauf.
+Schlägt ein Startwert fehl, nennt die Ausgabe den Schritt oder den Stapel, die Ursache, die letzten 20 Zeilen des Protokolls und den Befehl, der den Lauf in diesem Modus wiederholt. In den Modi `concurrent` und `overlapping` weist sie darauf hin, dass die Wiederholung anders verlaufen kann. Alle Schritte stehen im Protokoll. Der volle Umfang mit `--seeds 1-200 --steps 400` dauerte am 2026-12-26 auf einem Mac mit allen drei Modi 37 Minuten und war grün.
 
 #### Gehaltene Runden
 
@@ -1444,13 +1444,18 @@ macOS verbirgt die Umgebung mancher Programme, zum Beispiel von `dotnet`. Ein so
 
 ### Gegenprobe
 
-Eine Simulation, die nie scheitert, beweist nichts. Vor dem ersten Vertrauen in die Simulation und nach größeren Umbauten am Kern werden deshalb nacheinander drei Fehler am Server und zwei in der App eingebaut; die Simulation muss jeden mit `--seeds 1-5 --steps 400` finden, das Ergebnis gehört in [#136](https://github.com/Murmli/MurmliV2/issues/136). Die Fehler werden nur lokal eingebaut und nie committet:
+Eine Simulation, die nie scheitert, beweist nichts. Vor dem ersten Vertrauen in die Simulation und nach größeren Umbauten am Kern werden deshalb nacheinander vier Fehler am Server und sechs in der App eingebaut; die Simulation muss die ersten fünf mit `--seeds 1-5 --steps 400` finden, die übrigen mit den Startwerten und dem Modus aus der Tabelle, das Ergebnis gehört in [#136](https://github.com/Murmli/MurmliV2/issues/136). Die Fehler werden nur lokal eingebaut und nie committet:
 
 1. Geänderte Datensätze fehlen im Abruf: in `SyncDataType<TRecord>.WriteRecordsAsync` (`Murmli.Backend.Sync/DataTypes/SyncDataType.cs`) `record.Version > afterVersion` durch `record.Version > afterVersion + 1` ersetzen.
 2. Eine ältere Änderung überschreibt eine neuere: in `SyncDataType<TRecord>.ApplyChanges` die Bedingung `isNew || commandTime >= change.Group.GetChangedAt(typedRecord)` durch `true` ersetzen.
 3. Ein wiederholt gesendetes Kommando wird ein zweites Mal ausgeführt: in `SyncCommandUnit.RunAttemptAsync` (`Murmli.Backend.Sync/Processing/SyncCommandUnit.cs`) das Ergebnis von `ClaimAsync` übergehen, statt bei einer vorhandenen Kommando-ID mit `ReadAlreadyProcessedAsync` zu antworten. Findbar ist das nur, weil die Störungen der Übertragung Anfragen wiederholen lassen.
 4. Wartende Kommandos werden nach einer Runde nicht erneut angewendet: in `SyncResponseApplier.apply` (`src/app/lib/app/core/sync/response/sync_response_applier.dart`) den Aufruf `local.reapplyQueuedCommands()` entfernen.
 5. Nach einer Runde werden alle wartenden Kommandos gelöscht: ebendort vor diesem Aufruf `await _database.delete(_database.syncCommands).go();` einfügen.
+6. Der Server verarbeitet Kommandos für denselben Bereich gleichzeitig: in `MurmliDbContextExtensions` (`Murmli.Backend.Sync/Extensions/MurmliDbContextExtensions.cs`) bei der Abfrage über `id = {scopeId}` das `FOR NO KEY UPDATE` entfernen.
+7. Änderungen aus der Zeit während einer Runde gehen verloren: in `SyncResponseApplier.apply` vor `local.reapplyQueuedCommands()` alle Kommandos löschen, die nicht in `sentCommands` stehen.
+8. Ein Aufruf während einer Runde führt zu keiner Folgerunde: in `SyncCore.runRound` (`src/app/lib/app/core/sync/sync_core.dart`) dann `runningRound` zurückgeben.
+9. Zwei Runden laufen zugleich: ebendort `runningRound` immer auf `null` setzen.
+10. Die App wendet Antworten zu einem veralteten Stand an: in `SyncLocalData.isUnchangedSince` (`src/app/lib/app/core/sync/sync_local_data.dart`) immer `true` zurückgeben.
 
 Nach einer vollständigen Runde warten nur Kommandos mit Haltezeit. Die Fehler 4 und 5 fallen deshalb seltener auf als die am Server.
 
@@ -1461,6 +1466,11 @@ Nach einer vollständigen Runde warten nur Kommandos mit Haltezeit. Die Fehler 4
 | 3 | 2026-12-26: Startwert 2 in Schritt 22, dazu 1, 3, 4 und 5 | `alreadyProcessed` bei jeder Wiederholung |
 | 4 | 2026-12-25: Startwert 2 in Schritt 223 | gezeigter Stand |
 | 5 | 2026-12-25: Startwert 2 in Schritt 42 | Warteschlange |
+| 6 | 2026-12-26: Startwerte 1 und 8 von 1 bis 10, Modus `concurrent` | jedes gesendete Kommando hat ein Ergebnis |
+| 7 | 2026-12-26: Startwerte 1 bis 5, Modus `overlapping` | Warteschlange |
+| 8 | 2026-12-26: Startwerte 1 bis 5, Modus `overlapping` | genau eine Folgerunde |
+| 9 | 2026-12-26: Startwerte 1 bis 5, Modus `overlapping` | keine zweite Anfrage, während eine wartet |
+| 10 | 2026-12-26: 15 der Startwerte 1 bis 40, Modus `overlapping` | Antwort nach dem Verwerfen des Tokens |
 
 ### Lasttests
 
