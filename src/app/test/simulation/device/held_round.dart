@@ -11,6 +11,10 @@ enum HeldRoundEnd {
   /// The round of the following step completes it.
   followedUp,
 
+  /// Like [followedUp], but the app has to drop the answer, because it
+  /// discarded its token meanwhile.
+  outdated,
+
   /// The app never learns the answer, because the account or the process ended.
   cutShort,
 }

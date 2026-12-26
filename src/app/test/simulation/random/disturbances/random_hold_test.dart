@@ -46,11 +46,9 @@ void main() {
     }
   });
 
-  test('actions that change what the round depends on wait for its end', () {
-    for (final action in [
-      RandomAction.requestFullState,
-      RandomAction.goOffline,
-    ]) {
+  test('actions that neither write nor sync wait for the end of the '
+      'round', () {
+    for (final action in [RandomAction.openList, RandomAction.goOffline]) {
       expect(heldRoundActionOf(action), HeldRoundAction.none);
     }
   });

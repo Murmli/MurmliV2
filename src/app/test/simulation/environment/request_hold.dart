@@ -12,6 +12,10 @@ class RequestHold {
   final _reached = Completer<void>();
   final _released = Completer<void>();
   var _wasOvertaken = false;
+  late final bool _carriesToken;
+
+  /// Whether the app has to drop the answer, although it arrives.
+  var isAnswerOutdated = false;
 
   Future<void> get reached => _reached.future;
 
@@ -19,6 +23,9 @@ class RequestHold {
 
   /// Whether the device sent another sync request before the release.
   bool get wasOvertaken => _wasOvertaken;
+
+  /// Known once the request is there.
+  bool get carriesToken => _carriesToken;
 
   void release() => _released.complete();
 
@@ -44,12 +51,15 @@ class RequestGate {
 
   RequestHold holdNext(HoldPoint point) => _next = RequestHold(point);
 
-  Future<T> pass<T>(Future<T> Function(RequestHold? hold) serve) {
+  Future<T> pass<T>(
+    Future<T> Function(RequestHold? hold) serve, {
+    required bool carriesToken,
+  }) {
     _requestCount++;
     if (_last case final last? when !last._released.isCompleted) {
       last._wasOvertaken = true;
     }
-    final hold = _next;
+    final hold = _next?.._carriesToken = carriesToken;
     _next = null;
     _last = hold ?? _last;
     final result = serve(hold);

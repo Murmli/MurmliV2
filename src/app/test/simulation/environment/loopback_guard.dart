@@ -129,7 +129,7 @@ class RedirectingApiAdapter implements HttpClientAdapter {
       );
       unawaited(cancelFuture?.then((_) => request.isCancelled = true));
       return _answer(request);
-    });
+    }, carriesToken: (options.data as Map<String, Object?>)['token'] != null);
     return Future.any([
       answer,
       _cutOff.future.then((_) => throw _connectionLost(options)),
@@ -301,7 +301,10 @@ class RedirectingApiAdapter implements HttpClientAdapter {
       _record(
         sent.data,
         answer,
-        isReceived: isReceived && !_isGivenUp(request),
+        isReceived:
+            isReceived &&
+            !_isGivenUp(request) &&
+            !(request.hold?.isAnswerOutdated ?? false),
         precedingCount: precedingCount,
       );
       return answer;

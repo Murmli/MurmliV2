@@ -57,18 +57,23 @@ class RecordedResponse {
 class SyncExchange {
   const SyncExchange({
     required this.deviceName,
+    required this.hasToken,
     required this.commands,
     required this.response,
     required this.isReceived,
   });
 
   final String deviceName;
+
+  /// Whether the request carried a token.
+  final bool hasToken;
   final List<SyncRequestCommand> commands;
 
   /// Null for every status code except 200.
   final RecordedResponse? response;
 
-  /// False if the answer of the server never reached the device.
+  /// False if the answer of the server never reached the device or if the app
+  /// had to drop it.
   final bool isReceived;
 }
 
@@ -91,8 +96,9 @@ class SyncBook {
     int? precedingCount,
     bool isAnotherOpen = false,
   }) {
-    final commands = SyncRequestMapper.fromMap(request! as Map<String, Object?>)
-        .commands;
+    final SyncRequest(:token, :commands) = SyncRequestMapper.fromMap(
+      request! as Map<String, Object?>,
+    );
     final response = statusCode == 200
         ? SyncResponseMapper.fromMap(
             jsonDecode(responseBody) as Map<String, Object?>,
@@ -113,6 +119,7 @@ class SyncBook {
     _exchanges.add(
       SyncExchange(
         deviceName: deviceName,
+        hasToken: token != null,
         commands: commands,
         response: recorded,
         isReceived: isReceived,

@@ -1,23 +1,27 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:app/app/core/api/api_client_provider.dart';
 import 'package:app/app/core/database/app_database.dart';
 import 'package:app/app/core/sync/protocol/sync_response.dart';
 import 'package:dio/dio.dart';
-import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers/authentication.dart';
 import '../checks/device_observation.dart';
+import '../checks/recorded_exchanges.dart';
 import '../checks/rules/problem_rule.dart';
+import '../environment/api_instances.dart';
 import '../environment/loopback_guard.dart';
 import '../environment/network_fault.dart';
 import '../environment/request_hold.dart';
 import '../environment/routed_secure_storage.dart';
 import '../recording/open_exchanges.dart';
+import '../recording/sync_book.dart';
 import '../simulated_device_setup.dart';
 import 'simulated_device.dart';
 
@@ -128,6 +132,41 @@ void main() {
         );
       });
 
+      test('is dropped after the token was discarded, and the follow-up '
+          'fetches the full state', () async {
+        final device = await deviceWithQueuedList();
+        const fault = NetworkFault.answerLost;
+        NetworkFault? firstEffective;
+        NetworkFault? secondEffective;
+
+        await device.holdRound(
+          point,
+          step: () async => firstEffective = await device.synchronize(),
+          meanwhile: () async => secondEffective = await device
+              .requestFullState(fault: (fault: fault, target: 0)),
+        );
+
+        expect(firstEffective, isNull);
+        expect(secondEffective, fault);
+        expect(sentCommandCounts(), [1, 1]);
+        expect(
+          [
+            for (final exchange in device.book.exchanges.skip(1))
+              (hasToken: exchange.hasToken, isReceived: exchange.isReceived),
+          ],
+          [
+            (hasToken: true, isReceived: false),
+            (hasToken: false, isReceived: false),
+          ],
+        );
+        expect(device.ledger.openCommands, hasLength(1));
+
+        await device.synchronize();
+
+        expect(device.ledger.openCommands, isEmpty);
+        await expectNoUnexpectedProblem(device);
+      });
+
       test('ends with a sign-out and leaves nothing behind', () async {
         final device = await deviceWithQueuedList();
 
@@ -173,8 +212,8 @@ void main() {
   }
 
   /// Writes past the app, like an answer that is applied although it must not.
-  Future<void> changeLocalData(SimulatedDevice device) => device.database
-      .into(device.database.shoppingLists)
+  Future<void> insertLateList(AppDatabase database) => database
+      .into(database.shoppingLists)
       .insert(ShoppingListsCompanion.insert(id: 'late list', name: 'Spät'));
 
   Matcher failsNaming(String text) => throwsA(
@@ -197,7 +236,7 @@ void main() {
         meanwhile: () async {
           await device.createList('Markt');
           // Runs once the release has begun to read the local data.
-          unawaited(Future(() => changeLocalData(device)));
+          unawaited(Future(() => insertLateList(device.database)));
         },
       ),
       failsNaming('changed local data'),
@@ -212,7 +251,7 @@ void main() {
         HoldPoint.beforeDelivery,
         step: device.synchronize,
         meanwhile: () =>
-            Future.wait([device.restart(), changeLocalData(device)]),
+            Future.wait([device.restart(), insertLateList(device.database)]),
       ),
       failsNaming('the killed process changed local data'),
     );
@@ -226,12 +265,112 @@ void main() {
         HoldPoint.beforeDelivery,
         step: () async {
           await device.synchronize();
-          await changeLocalData(device);
+          await insertLateList(device.database);
         },
         meanwhile: device.signOut,
       ),
       failsNaming('after the sign-out'),
     );
+  });
+
+  for (final (trace, leaveTrace)
+      in <(String, Future<void> Function(AppDatabase))>[
+        (
+          'the next request carries a token',
+          (database) => database
+              .update(database.syncStates)
+              .write(const SyncStatesCompanion(token: Value('outdated token'))),
+        ),
+        ('late list', insertLateList),
+      ]) {
+    test('an outdated answer that leaves a trace fails: $trace', () async {
+      late final SimulatedDevice device;
+      var requestCount = 0;
+      device = await deviceWithQueuedList(
+        answerSync: (body) async {
+          // The first request is the first sync, the second the held one.
+          if (++requestCount == 2) {
+            await leaveTrace(device.database);
+          }
+          return server.process(body);
+        },
+      );
+
+      await expectLater(
+        device.holdRound(
+          HoldPoint.beforeSending,
+          step: device.synchronize,
+          meanwhile: device.requestFullState,
+        ),
+        throwsA(
+          isA<TestFailure>().having(
+            (failure) => failure.message,
+            'message',
+            allOf(
+              contains('device a'),
+              contains('an answer from before the discarded token'),
+              contains(trace),
+            ),
+          ),
+        ),
+      );
+    });
+  }
+
+  test('a follow-up without all scopes fails after the token was '
+      'discarded', () async {
+    var requestCount = 0;
+    final device = await deviceWithQueuedList(
+      answerSync: (body) {
+        final answer = jsonDecode(server.process(body)) as Json;
+        // The first request is the first sync, the second the held one.
+        return jsonEncode({...answer, 'coversAllScopes': ++requestCount != 3});
+      },
+    );
+
+    await expectLater(
+      device.holdRound(
+        HoldPoint.beforeSending,
+        step: device.synchronize,
+        meanwhile: device.requestFullState,
+      ),
+      failsNaming('does not cover all scopes'),
+    );
+  });
+
+  test('a request waits only after its body was read', () async {
+    final body = StreamController<Uint8List>();
+    final gate = RequestGate();
+    final armedFault = ArmedFault(deviceName: 'device a')
+      ..arm((fault: NetworkFault.requestLost, target: 0));
+    final adapter = RedirectingApiAdapter(
+      origin: unusedAddress,
+      apiInstances: ApiInstances([unusedAddress]),
+      guard: guard,
+      deviceName: 'device a',
+      isOffline: () => false,
+      book: SyncBook(),
+      armedFault: armedFault,
+      gate: gate,
+    );
+    final hold = gate.holdNext(HoldPoint.beforeSending);
+    final answer = adapter.fetch(
+      RequestOptions(
+        baseUrl: '$unusedAddress',
+        path: '/v1/sync',
+        data: <String, Object?>{},
+      ),
+      body.stream,
+      null,
+    );
+
+    await pumpEventQueue();
+    expect(hold.isReached, isFalse);
+
+    await body.close();
+    await hold.reached;
+    hold.release();
+    await expectLater(answer, throwsA(isA<DioException>()));
   });
 
   test('a request during the held round fails the second round', () async {
@@ -311,7 +450,10 @@ void main() {
   test('the gate is idle only after the held request ended', () async {
     final gate = RequestGate();
     final hold = gate.holdNext(HoldPoint.beforeSending);
-    final request = gate.pass((hold) => hold!.waitAt(HoldPoint.beforeSending));
+    final request = gate.pass(
+      (hold) => hold!.waitAt(HoldPoint.beforeSending),
+      carriesToken: false,
+    );
     var isIdle = false;
     final idle = gate.untilIdle().then((_) => isIdle = true);
 

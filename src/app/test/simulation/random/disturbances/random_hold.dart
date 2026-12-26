@@ -10,6 +10,9 @@ typedef RandomHold = ({int occurrence, int point});
 enum HeldRoundAction {
   write,
   secondRound,
+
+  /// Discards the token before it asks for a round.
+  fullState,
   signOut,
   restart,
 
@@ -66,10 +69,10 @@ HeldRoundAction heldRoundActionOf(RandomAction action) => switch (action) {
   RandomAction.setSendErrorReports => HeldRoundAction.write,
   RandomAction.synchronize ||
   RandomAction.sendToBackground => HeldRoundAction.secondRound,
+  RandomAction.requestFullState => HeldRoundAction.fullState,
   RandomAction.signOut => HeldRoundAction.signOut,
   RandomAction.restart => HeldRoundAction.restart,
   RandomAction.openList ||
-  RandomAction.requestFullState ||
   RandomAction.attemptRoundOffline ||
   RandomAction.goOffline ||
   RandomAction.comeOnline ||

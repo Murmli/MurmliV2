@@ -160,38 +160,48 @@ class SimulatedDevice {
   /// took effect in it, and returns that fault. What the fault held up waits for
   /// a later round. Only an abandoned request is followed by the next round at
   /// once, so that the two overlap.
-  Future<NetworkFault?> synchronize({DrawnFault? fault}) =>
-      incarnation.run(() async {
-        final heldRound = _heldRound;
-        if (heldRound == null) {
-          final before = fault == null ? null : await readLocalData(database);
-          final first = await _runWithFault(fault, _runRound);
-          return _completeRounds(first, before: before);
+  Future<NetworkFault?> synchronize({
+    DrawnFault? fault,
+  }) => incarnation.run(() async {
+    final heldRound = _heldRound;
+    if (heldRound == null) {
+      final before = fault == null ? null : await readLocalData(database);
+      final first = await _runWithFault(fault, _runRound);
+      return _completeRounds(first, before: before);
+    }
+    if (heldRound.request.isReached) {
+      final followUp = await _runWithFault(
+        fault,
+        () => _runFollowUpRound(heldRound),
+      );
+      return _completeRounds(
+        followUp,
+        // Unless the first round had to leave everything as it was, nothing
+        // here can tell apart what each of the two changed.
+        before: heldRound.request.isAnswerOutdated ? heldRound.before : null,
+      );
+    }
+    final first = await _runWithFault(
+      fault,
+      () => heldRound.track(_runRound()),
+    );
+    switch (await heldRound.end) {
+      case HeldRoundEnd.resumed:
+        return _completeRounds(first, before: heldRound.before);
+      case HeldRoundEnd.followedUp:
+        _expectOutcome(first);
+      case HeldRoundEnd.outdated:
+        _expectOutcome(first);
+        if (first.outcome case SyncRoundCompleted(runAgainImmediately: true)) {
+          fail('$name: the round with an outdated answer demands another');
         }
-        if (heldRound.request.isReached) {
-          // Both rounds may have changed something, which nothing here can tell
-          // apart.
-          return _completeRounds(
-            await _runWithFault(fault, () => _runFollowUpRound(heldRound)),
-            before: null,
-          );
+      case HeldRoundEnd.cutShort:
+        if (first.outcome is! SyncRoundFailed) {
+          fail('$name: the round cut short ended with ${first.outcome}');
         }
-        final first = await _runWithFault(
-          fault,
-          () => heldRound.track(_runRound()),
-        );
-        switch (await heldRound.end) {
-          case HeldRoundEnd.resumed:
-            return _completeRounds(first, before: heldRound.before);
-          case HeldRoundEnd.followedUp:
-            _expectOutcome(first);
-          case HeldRoundEnd.cutShort:
-            if (first.outcome is! SyncRoundFailed) {
-              fail('$name: the round cut short ended with ${first.outcome}');
-            }
-        }
-        return first.fault;
-      });
+    }
+    return first.fault;
+  });
 
   /// Runs [step], whose next round is held at [point], and [meanwhile] while the
   /// request waits. [meanwhile] may end the hold, otherwise its end does.
@@ -309,16 +319,19 @@ class SimulatedDevice {
     required DeviceSnapshot since,
     required String cause,
   }) async {
-    final differences = describeDifferences(
-      firstName: 'before',
-      first: since,
-      secondName: 'after',
-      second: await readLocalData(database),
-    );
+    final differences = await _describeChanges(since);
     if (differences.isNotEmpty) {
       fail(['$name: $cause changed local data:', ...differences].join('\n'));
     }
   }
+
+  Future<List<String>> _describeChanges(DeviceSnapshot since) async =>
+      describeDifferences(
+        firstName: 'before',
+        first: since,
+        secondName: 'after',
+        second: await readLocalData(database),
+      );
 
   Future<void> attemptRoundOffline() async {
     await incarnation.run(() async {
@@ -344,14 +357,35 @@ class SimulatedDevice {
   Future<SyncRoundOutcome> _runFollowUpRound(HeldRound heldRound) async {
     ledger.observe(await _queuedCommands());
     final core = incarnation.container.read(syncCoreProvider);
+    final isAnswerOutdated = heldRound.request.isAnswerOutdated;
+    final followUpRequest = isAnswerOutdated
+        ? requestGate.holdNext(HoldPoint.beforeSending)
+        : null;
     final previousRequestCount = requestGate.requestCount;
     final calls = [core.runRound(), core.runRound()];
     await pumpEventQueue();
-    await _releaseHeldRound(HeldRoundEnd.followedUp);
+    await _releaseHeldRound(
+      isAnswerOutdated ? HeldRoundEnd.outdated : HeldRoundEnd.followedUp,
+    );
+    final traces = followUpRequest == null
+        ? const <String>[]
+        : await _findTracesOfAnswer(
+            heldRound,
+            followUpRequest,
+            followUpEnd: calls.first,
+          );
     final outcomes = await Future.wait(calls);
     guard.throwIfViolated();
     if (heldRound.request.wasOvertaken) {
       fail('$name: a second round sent its request during the first one');
+    }
+    if (traces.isNotEmpty) {
+      fail(
+        [
+          '$name: the app applied an answer from before the discarded token:',
+          ...traces,
+        ].join('\n'),
+      );
     }
     final requestCount = requestGate.requestCount - previousRequestCount;
     if (requestCount != 1) {
@@ -366,14 +400,51 @@ class SimulatedDevice {
     return outcomes.first;
   }
 
+  /// Looks for what the outdated answer to [heldRound] left behind, while
+  /// [followUpRequest] waits, so before the follow-up round changes anything.
+  Future<List<String>> _findTracesOfAnswer(
+    HeldRound heldRound,
+    RequestHold followUpRequest, {
+    required Future<void> followUpEnd,
+  }) async {
+    await Future.any([followUpRequest.reached, followUpEnd]);
+    if (!followUpRequest.isReached) {
+      return const [];
+    }
+    final changes = await _describeChanges(heldRound.before);
+    followUpRequest.release();
+    return [
+      if (followUpRequest.carriesToken) 'the next request carries a token',
+      ...changes,
+    ];
+  }
+
   Future<List<SyncCommand>> _queuedCommands() =>
       database.select(database.syncCommands).get();
 
+  /// During a held round the app has to drop the answer to it.
   Future<NetworkFault?> requestFullState({DrawnFault? fault}) async {
     await perform(
       (container) => container.read(syncCoreProvider).discardToken(),
     );
-    return synchronize(fault: fault);
+    final heldRequest = _heldRound?.request;
+    if (heldRequest == null || !heldRequest.isReached) {
+      return synchronize(fault: fault);
+    }
+    heldRequest.isAnswerOutdated = true;
+    final previousExchangeCount = book.exchanges.length;
+    final effective = await synchronize(fault: fault);
+    for (final exchange in book.exchanges.skip(previousExchangeCount)) {
+      if (exchange.deviceName == name &&
+          !exchange.hasToken &&
+          exchange.response?.coversAllScopes == false) {
+        fail(
+          '$name: the answer to a request without a token does not cover all '
+          'scopes',
+        );
+      }
+    }
+    return effective;
   }
 
   /// The app releases what it holds for its last round in the background, but
