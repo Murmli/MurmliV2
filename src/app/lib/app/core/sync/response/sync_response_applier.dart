@@ -5,6 +5,7 @@ import '../../database/app_database.dart';
 import '../data_types/sync_data_type.dart';
 import '../protocol/sync_response.dart';
 import '../protocol/sync_server_settings.dart';
+import '../sync_command_holds.dart';
 import '../sync_local_data.dart';
 import '../sync_notice.dart';
 
@@ -23,11 +24,13 @@ class SyncResponseApplier {
   SyncResponseApplier({
     required this.local,
     required this.talker,
+    required this.holds,
     required this.sendableCommandCount,
   });
 
   final SyncLocalData local;
   final Talker talker;
+  final SyncCommandHolds holds;
 
   /// The queued commands the next round may send, without held ones.
   final Future<int> Function() sendableCommandCount;
@@ -149,6 +152,7 @@ class SyncResponseApplier {
               fields: fields,
             )) {
           writtenRecordIds.putIfAbsent(dataType, () => {}).add(record.id);
+          holds.rememberServerChange(record.id, (fields: fields));
           continue;
         }
         talker.warning(
@@ -157,6 +161,9 @@ class SyncResponseApplier {
         problems.add('Skipped a sync record of ${record.dataType}');
       }
       if (block.fullState) {
+        holds.rememberFullState(scopeId, {
+          for (final record in block.records) record.id,
+        });
         for (final dataType in local.dataTypes) {
           await dataType.deleteScopeRecords(
             _database,
@@ -173,6 +180,7 @@ class SyncResponseApplier {
               scopeId: scopeId,
               recordId: deletedRecord.id,
             );
+        holds.rememberServerChange(deletedRecord.id, (fields: null));
       }
       await (_database.delete(
         _database.syncMembers,

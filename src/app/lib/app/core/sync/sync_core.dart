@@ -118,6 +118,7 @@ class SyncCore {
   late final _applier = SyncResponseApplier(
     local: _local,
     talker: _talker,
+    holds: _holds,
     sendableCommandCount: _sendableCommandCount,
   );
   final _commandsQueued = StreamController<Duration?>.broadcast();
@@ -172,12 +173,12 @@ class SyncCore {
           ),
         );
       }
-      final queuedCommandIds = transaction.queuedCommandIds;
+      final queuedCommands = transaction.queuedCommands;
       // Held before the commit, so no round reads the commands unheld.
-      if (hold != null && queuedCommandIds.isNotEmpty) {
-        _holds.hold(queuedCommandIds, hold);
+      if (hold != null && queuedCommands.isNotEmpty) {
+        _holds.hold(queuedCommands, hold);
       }
-      return (result, queuedCommandIds.isNotEmpty);
+      return (result, queuedCommands.isNotEmpty);
     });
     if (queuedCommand && !_commandsQueued.isClosed) {
       _commandsQueued.add(hold);
@@ -188,8 +189,11 @@ class SyncCore {
   /// Takes back [commandIds], queued by writes with a hold, and runs
   /// [restoreLocal] to put back the local values they changed, all in one
   /// transaction. Succeeds only while every command is still queued, no
-  /// request has carried any of them and no later command targets one of
-  /// their records; otherwise returns `false` and changes nothing.
+  /// request has carried any of them, no later command targets one of their
+  /// records and the server has not changed or deleted one of these records
+  /// during the hold; otherwise returns `false` and changes nothing. Only a
+  /// delete can be taken back after a change of the server, whose fields then
+  /// win over the restored ones.
   Future<bool> withdraw(
     List<String> commandIds,
     Future<void> Function(SyncLocalRestore restore) restoreLocal,
@@ -207,6 +211,7 @@ class SyncCore {
       if (commands.length != commandIds.toSet().length) {
         return false;
       }
+      final serverFieldsByRecord = <String, Map<String, Object?>>{};
       for (final command in commands) {
         final laterCommand =
             await (_database.select(_database.syncCommands)
@@ -221,11 +226,21 @@ class SyncCore {
         if (laterCommand != null) {
           return false;
         }
+        if (_holds.serverChangeOf(command.recordId) case (:final fields)) {
+          if (fields == null || command.kind != SyncCommandKind.delete.name) {
+            return false;
+          }
+          serverFieldsByRecord[command.recordId] = fields;
+        }
       }
       await (_database.delete(
         _database.syncCommands,
       )..where((command) => command.id.isIn(commandIds))).go();
-      await restoreLocal(_SyncLocalRestore(_local));
+      await restoreLocal(_SyncLocalRestore(_local, serverFieldsByRecord));
+      if (serverFieldsByRecord.isNotEmpty) {
+        // The fields of the server lack earlier own commands still queued.
+        await _local.reapplyQueuedCommands();
+      }
       return true;
     });
     if (withdrawn) {
@@ -753,7 +768,7 @@ class _SyncWriteTransaction implements SyncWriteTransaction {
   final int _clockOffsetMilliseconds;
   final String? _personalScopeId;
   int? lastCommandTime;
-  final queuedCommandIds = <String>[];
+  final queuedCommands = <String, SyncHeldRecord>{};
 
   @override
   String get personalScopeId =>
@@ -840,7 +855,7 @@ class _SyncWriteTransaction implements SyncWriteTransaction {
             time: time,
           ),
         );
-    queuedCommandIds.add(commandId);
+    queuedCommands[commandId] = (scopeId: scopeId, recordId: recordId);
     return commandId;
   }
 
@@ -861,9 +876,10 @@ class _SyncWriteTransaction implements SyncWriteTransaction {
 }
 
 class _SyncLocalRestore implements SyncLocalRestore {
-  _SyncLocalRestore(this._local);
+  _SyncLocalRestore(this._local, this._serverFieldsByRecord);
 
   final SyncLocalData _local;
+  final Map<String, Map<String, Object?>> _serverFieldsByRecord;
 
   @override
   Future<void> restoreRecord({
@@ -879,7 +895,7 @@ class _SyncLocalRestore implements SyncLocalRestore {
       _local.database,
       scopeId: scopeId,
       recordId: recordId,
-      fields: fields,
+      fields: _serverFieldsByRecord[recordId] ?? fields,
     );
   }
 }

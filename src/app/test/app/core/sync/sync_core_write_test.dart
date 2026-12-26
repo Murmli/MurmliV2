@@ -440,5 +440,107 @@ void main() {
         });
       },
     );
+
+    test('cannot be withdrawn after a full state without its record', () async {
+      final commandId = await harness.setField(
+        testNote,
+        'server-note',
+        'checked',
+        hold: hold,
+      );
+      harness.server.answer(
+        (_) => harness.response(
+          token: 'next-token',
+          scopes: [scopeBlock(personalScopeId, fullState: true)],
+        ),
+      );
+      expect(await harness.core.runRound(), roundOutcome);
+
+      final withdrawn = await withdrawRestoringOriginal(commandId);
+
+      expect(withdrawn, isFalse);
+      expect(
+        [for (final command in await harness.readCommands()) command.id],
+        [commandId],
+      );
+      expect(await testNote.readRecords(harness.database), isEmpty);
+    });
+
+    test('that deletes, withdrawn after another device changed the record, '
+        'keeps an earlier own change that is still queued', () async {
+      final ownChange = await harness.setField(testNote, 'server-note', 'own');
+      harness.server.answer(
+        (_) => harness.response(
+          token: 'next-token',
+          results: [commandResult(ownChange, 'accepted')],
+        ),
+      );
+      expect(await harness.core.runRound(), roundOutcome);
+      final deletion = await harness.core.write(
+        (transaction) => transaction.delete(
+          dataType: testNote,
+          scopeId: personalScopeId,
+          recordId: 'server-note',
+        ),
+        hold: hold,
+      );
+      harness.server.answer(
+        (_) => harness.response(
+          token: 'later-token',
+          results: [commandResult(ownChange, 'accepted')],
+          scopes: [
+            scopeBlock(
+              personalScopeId,
+              records: [serverRecord(testNote, 'server-note', 'foreign')],
+            ),
+          ],
+        ),
+      );
+      expect(await harness.core.runRound(), roundOutcome);
+
+      final withdrawn = await withdrawRestoringOriginal(deletion);
+
+      expect(withdrawn, isTrue);
+      expect(
+        [for (final command in await harness.readCommands()) command.id],
+        [ownChange],
+      );
+      expect(await testNote.readRecords(harness.database), {
+        'server-note': 'own',
+      });
+    });
+
+    test('can be withdrawn although another device changed the record during '
+        'an earlier hold', () async {
+      await harness.setField(testNote, 'server-note', 'first', hold: hold);
+      harness.server.answer(
+        (_) => harness.response(
+          token: 'foreign-token',
+          scopes: [
+            scopeBlock(
+              personalScopeId,
+              records: [serverRecord(testNote, 'server-note', 'foreign')],
+            ),
+          ],
+        ),
+      );
+      expect(await harness.core.runRound(), roundOutcome);
+      harness.now = harness.now.add(hold);
+      await runRoundSendingCommands();
+      final commandId = await harness.setField(
+        testNote,
+        'server-note',
+        'second',
+        hold: hold,
+      );
+
+      final withdrawn = await withdrawRestoringOriginal(commandId);
+
+      expect(withdrawn, isTrue);
+      expect(await harness.readCommands(), isEmpty);
+      expect(await testNote.readRecords(harness.database), {
+        'server-note': 'original',
+      });
+    });
   });
 }

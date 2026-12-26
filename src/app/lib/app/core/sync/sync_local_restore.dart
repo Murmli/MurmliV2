@@ -4,7 +4,8 @@ import 'data_types/sync_data_type.dart';
 /// that changed them, without queuing a command.
 abstract interface class SyncLocalRestore {
   /// Writes the complete record like a record from the server, also one that
-  /// a withdrawn delete removed. Does not restore a scope.
+  /// a withdrawn delete removed; fields the server sent for it during the
+  /// hold replace [fields]. Does not restore a scope.
   Future<void> restoreRecord({
     required SyncDataType dataType,
     required String scopeId,

@@ -209,8 +209,6 @@ class DriftShoppingItemRepository implements ShoppingItemRepository {
     }, hold: hold),
   );
 
-  // An item still stored keeps the groups a response changed meanwhile and
-  // gets back only what a check changed.
   @override
   Future<bool> withdraw(HeldShoppingWrite held) =>
       _syncCore.withdraw(held.commandIds, (restore) async {
@@ -220,18 +218,11 @@ class DriftShoppingItemRepository implements ShoppingItemRepository {
           if (stored == null) {
             await _rows.requireList(before.listId);
           }
-          final restored =
-              stored?.copyWith(
-                checked: before.checked,
-                changedAt: before.changedAt,
-                changedBy: before.changedBy,
-              ) ??
-              before;
           await restore.restoreRecord(
             dataType: _itemType,
-            scopeId: restored.listId,
-            recordId: restored.id,
-            fields: recordFieldsOf(restored),
+            scopeId: before.listId,
+            recordId: before.id,
+            fields: recordFieldsOf(before),
           );
           if (before.recipeLink case final link? when stored == null) {
             await _rows.insertRecipeLink(before.id, link);

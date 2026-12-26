@@ -71,9 +71,9 @@ class ShoppingItemActions {
     hold: hold,
   );
 
-  /// Withdraws [heldDeletion] while the server has not seen it, which brings
-  /// the items back with their ids, otherwise creates [items] again as new
-  /// items.
+  /// Withdraws [heldDeletion], item by item if that is refused for all
+  /// together, which brings the items back with their ids, and creates those
+  /// of [items] it could not withdraw again as new items.
   Future<ShoppingWriteResult> restore(
     List<ShoppingItem> items, {
     HeldShoppingWrite? heldDeletion,
@@ -81,7 +81,19 @@ class ShoppingItemActions {
     if (heldDeletion != null && await _repository.withdraw(heldDeletion)) {
       return;
     }
-    await _repository.restoreItems(items);
+    final withdrawnIds = {
+      for (final deletion
+          in heldDeletion?.splitByItem() ?? const <HeldShoppingWrite>[])
+        if (await _repository.withdraw(deletion))
+          deletion.itemsBefore.single.id,
+    };
+    final missingItems = [
+      for (final item in items)
+        if (!withdrawnIds.contains(item.id)) item,
+    ];
+    if (missingItems.isNotEmpty) {
+      await _repository.restoreItems(missingItems);
+    }
   });
 
   Future<ShoppingWriteResult> _guardDeletion(

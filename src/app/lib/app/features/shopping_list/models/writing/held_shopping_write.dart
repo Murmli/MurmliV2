@@ -21,4 +21,10 @@ class HeldShoppingWrite with HeldShoppingWriteMappable {
     commandIds: [...commandIds, ...other.commandIds],
     itemsBefore: [...itemsBefore, ...other.itemsBefore],
   );
+
+  /// One write per item, each to be withdrawn on its own.
+  List<HeldShoppingWrite> splitByItem() => [
+    for (final (index, item) in itemsBefore.indexed)
+      HeldShoppingWrite(commandIds: [commandIds[index]], itemsBefore: [item]),
+  ];
 }
