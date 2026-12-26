@@ -12,7 +12,7 @@
 	--color-chart-bar: var(--chart-bar);
 }
 
-/* Old names, for /ki-verbrauch, /ki-preise and /credits until they get the new markup */
+/* Old names, for /ki-preise and /credits until they get the new markup */
 @theme inline {
 	--color-ink-secondary: var(--muted-foreground);
 }
@@ -127,6 +127,32 @@
 
 @utility link {
 	@apply rounded-xs font-medium text-primary-text underline decoration-primary-text/40 underline-offset-4 hover:decoration-primary-text focus-outline;
+}
+
+/* Tables reach the edges of their card, so the cells keep the distance */
+@utility head-cell {
+	@apply px-4 py-3 text-left text-xs/6 font-medium whitespace-nowrap text-muted-foreground first:pl-6 last:pr-6;
+}
+
+@utility body-cell {
+	@apply px-4 py-3 first:pl-6 last:pr-6;
+}
+
+/* A choice between a few values: labels with a hidden radio button or buttons with aria-pressed */
+@utility segments {
+	@apply inline-flex flex-wrap gap-1 rounded-lg bg-muted p-1 forced-colors:border;
+}
+
+@utility segment {
+	@apply relative grow cursor-pointer rounded-md px-3 py-1 text-center text-sm font-medium whitespace-nowrap text-foreground/60 select-none hover:text-foreground aria-disabled:cursor-wait aria-disabled:opacity-60;
+	&:has(:checked),
+	&[aria-pressed="true"] {
+		@apply bg-background text-foreground shadow-sm forced-colors:border-2 forced-colors:px-2.5 forced-colors:py-0.5;
+	}
+	&:focus-visible,
+	&:has(:focus-visible) {
+		@apply outline-2 outline-primary-strong;
+	}
 }
 
 /* A card of the start page is one link: the pseudo element of its link covers it */
