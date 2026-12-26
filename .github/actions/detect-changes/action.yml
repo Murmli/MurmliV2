@@ -11,6 +11,9 @@ outputs:
   website:
     description: The website is affected (true or false).
     value: ${{ steps.changes.outputs.website }}
+  admin:
+    description: The admin area is affected (true or false).
+    value: ${{ steps.changes.outputs.admin }}
   backend:
     description: The backend is affected (true or false).
     value: ${{ steps.changes.outputs.backend }}
@@ -24,6 +27,7 @@ runs:
         app=false
         auth=false
         website=false
+        admin=false
         backend=false
         changed_paths=''
         if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
@@ -47,6 +51,10 @@ runs:
               website=true
               backend=true
               ;;
+            src/admin/*)
+              admin=true
+              backend=true
+              ;;
             src/sync-cases/*)
               app=true
               backend=true
@@ -56,6 +64,7 @@ runs:
               app=true
               auth=true
               website=true
+              admin=true
               backend=true
               ;;
           esac
@@ -64,5 +73,6 @@ runs:
           echo "app=$app"
           echo "auth=$auth"
           echo "website=$website"
+          echo "admin=$admin"
           echo "backend=$backend"
         } >> "$GITHUB_OUTPUT"

@@ -280,6 +280,7 @@ Vor der ersten Änderung in einem Bereich dessen Datei vollständig lesen, auch 
 | `src/app`, `src/widgetbook` | [src/app/AGENTS.md](src/app/AGENTS.md) |
 | `src/backend`, `src/auth`, `src/sync-cases` | [src/backend/AGENTS.md](src/backend/AGENTS.md) |
 | `src/website` | [src/website/AGENTS.md](src/website/AGENTS.md) |
+| `src/admin` | [src/admin/AGENTS.md](src/admin/AGENTS.md) |
 | `.github`, Issues, Pull Requests | Skill `github-conventions` ([SKILL.md](.claude/skills/github-conventions/SKILL.md)) |
 
 - Neue Regeln eines Bereichs in dessen Datei, nie hierher. Diese Datei bleibt unter 20.000 Bytes: Jede Session lädt sie vollständig, Bereichsregeln dagegen erst bei Arbeit im Bereich.

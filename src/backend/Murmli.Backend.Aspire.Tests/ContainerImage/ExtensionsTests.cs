@@ -8,6 +8,7 @@ namespace Murmli.Backend.Aspire.Tests.ContainerImage;
 public class ExtensionsTests
 {
     [Theory]
+    [InlineData("admin")]
     [InlineData("api")]
     [InlineData("auth")]
     [InlineData("product-import")]
@@ -24,6 +25,7 @@ public class ExtensionsTests
     }
 
     [Theory]
+    [InlineData("admin")]
     [InlineData("api")]
     [InlineData("auth")]
     [InlineData("product-import")]

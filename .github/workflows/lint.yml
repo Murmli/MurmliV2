@@ -15,6 +15,10 @@ on:
         description: Lint the website.
         type: boolean
         required: true
+      admin:
+        description: Lint the admin area.
+        type: boolean
+        required: true
       backend:
         description: Lint the backend.
         type: boolean
@@ -71,6 +75,18 @@ jobs:
           cache: npm
           cache-dependency-path: src/website/package-lock.json
       - run: npm ci
+      - run: npm run check
+
+  admin:
+    name: Admin
+    if: inputs.admin
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/admin
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-admin
       - run: npm run check
 
   backend:

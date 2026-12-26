@@ -38,7 +38,7 @@ Hintergrund und Entscheidungen: [docs/azure.md](../../docs/azure.md)
 ### Ressourcen
 
 - Pro Service ein Ordner im AppHost (`src/backend/Murmli.Backend.Aspire`) mit `Extensions.cs` und `Add<Service>`-Extension, querschnittliche Konfiguration mehrerer Apps (`Telemetry`, `CustomDomain`) je ein Ordner mit `With<Thema>`-Extension, `AppHost.cs` verdrahtet nur.
-- Die Ressourcennamen `env`, `postgres`, `murmli`, `api`, `auth`, `backend-identity`, `product-import`, `website`, `app-insights`, `better-auth-secret`, `auth-service-key`, `billing-defaults`, `anthropic-api-keys`, `anthropic-model`, `revenuecat-api-key`, `revenuecat-project-id`, `revenuecat-webhook-authorization` und `revenuecat-webhook-signing-secret` und das Naming-Schema der Umgebung nie ändern.
+- Die Ressourcennamen `env`, `postgres`, `murmli`, `api`, `auth`, `backend-identity`, `product-import`, `website`, `admin`, `app-insights`, `better-auth-secret`, `auth-service-key`, `billing-defaults`, `anthropic-api-keys`, `anthropic-model`, `revenuecat-api-key`, `revenuecat-project-id`, `revenuecat-webhook-authorization` und `revenuecat-webhook-signing-secret` und das Naming-Schema der Umgebung nie ändern.
 - Jede App mit Datenbankzugriff bekommt `backend-identity` (`WithAzureUserAssignedIdentity`).
 - Nie verwenden: Aspire-Dashboard in Azure, ACA Express, Dedicated Workload Profiles, Private Endpoints, geplante Wartungsfenster.
 - Container-Apps-Probes erst beim ersten konkreten Bedarf ergänzen. Kein ServiceDefaults-Template, Telemetrie siehe „Telemetrie“.
@@ -104,7 +104,7 @@ Hintergrund und Entscheidungen: [docs/authentication.md](../../docs/authenticati
 
 Hintergrund und Entscheidungen: [docs/telemetry.md](../../docs/telemetry.md)
 
-- Jeder .NET-Host ruft `builder.AddTelemetry()` nach dem Hinzufügen aller Konfigurationsquellen und vor `Build()` auf (es liest `Telemetry:RecordSensitiveData` beim Aufruf), jede App-Ressource im AppHost bekommt `.WithTelemetry(applicationInsights)`, außer `website` (nginx ohne Telemetrie).
+- Jeder .NET-Host ruft `builder.AddTelemetry()` nach dem Hinzufügen aller Konfigurationsquellen und vor `Build()` auf (es liest `Telemetry:RecordSensitiveData` beim Aufruf), jede App-Ressource im AppHost bekommt `.WithTelemetry(applicationInsights)`, außer `website` und `admin` (nginx ohne Telemetrie).
 - Application Insights und die tägliche Obergrenze des Workspaces nur über `AddApplicationInsights` in `ApplicationInsights/Extensions.cs` des AppHost, den Wert der Obergrenze pro Umgebung nur in `appsettings.azure-<name>.json` (`LogAnalytics:DailyQuotaGb`). Der AppHost fügt Application Insights nur im Publish-Mode hinzu, nie im Run-Mode, sonst provisioniert Aspire es bei `aspire run` und `dotnet test` in Azure.
 - Eigene `ActivitySource`s und `Meter` heißen `Murmli.*`, Meter nur über `IMeterFactory` (`SyncTelemetry` im Kern, `ApiTelemetry` in der API). Namen von Instrumenten und Tag-Schlüssel im Stil von OpenTelemetry (`murmli.<bereich>.<name>`, klein mit Punkten und Unterstrichen), Span-Attribute und Log-Properties in PascalCase aus `LogProperties`.
 - Werte von Metrik-Tags nur aus festen Mengen des Servers (Status, Gründe, Ursachen, Namen registrierter Datentypen und Beiträge, sonst `unknown`), nie Strings aus einer Anfrage, nie Ids, nie `UserId`.

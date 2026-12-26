@@ -19,6 +19,7 @@ jobs:
       app: ${{ steps.changes.outputs.app }}
       auth: ${{ steps.changes.outputs.auth }}
       website: ${{ steps.changes.outputs.website }}
+      admin: ${{ steps.changes.outputs.admin }}
       backend: ${{ steps.changes.outputs.backend }}
     steps:
       - uses: actions/checkout@v7
@@ -34,6 +35,7 @@ jobs:
       app: ${{ needs.changes.outputs.app != 'false' }}
       auth: ${{ needs.changes.outputs.auth != 'false' }}
       website: ${{ needs.changes.outputs.website != 'false' }}
+      admin: ${{ needs.changes.outputs.admin != 'false' }}
       backend: ${{ needs.changes.outputs.backend != 'false' }}
 
   test:
@@ -41,6 +43,7 @@ jobs:
     uses: ./.github/workflows/test.yml
     with:
       app: ${{ needs.changes.outputs.app != 'false' }}
+      admin: ${{ needs.changes.outputs.admin != 'false' }}
       backend: ${{ needs.changes.outputs.backend != 'false' }}
 
   build-app:

@@ -12,6 +12,7 @@
   <a href="https://github.com/Murmli/MurmliV2/blob/main/src/backend/Murmli.Backend.Aspire/Murmli.Backend.Aspire.csproj"><img src="https://img.shields.io/badge/dynamic/xml?url=https%3A%2F%2Fraw.githubusercontent.com%2FMurmli%2FMurmliV2%2Fmain%2Fsrc%2Fbackend%2FMurmli.Backend.Aspire%2FMurmli.Backend.Aspire.csproj&query=substring-after%28%2FProject%2F%40Sdk%2C%27%2F%27%29&label=Aspire&logo=dotnet&logoColor=white&color=512BD4" alt="Aspire"></a>
   <a href="https://github.com/Murmli/MurmliV2/blob/main/src/auth/.nvmrc"><img src="https://img.shields.io/badge/dynamic/yaml?url=https%3A%2F%2Fraw.githubusercontent.com%2FMurmli%2FMurmliV2%2Fmain%2Fsrc%2Fauth%2F.nvmrc&query=%24&label=Node.js&logo=nodedotjs&logoColor=white&color=5FA04E" alt="Node.js"></a>
   <a href="https://github.com/Murmli/MurmliV2/blob/main/src/website/package.json"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FMurmli%2FMurmliV2%2Fmain%2Fsrc%2Fwebsite%2Fpackage.json&query=%24.dependencies.astro&label=Astro&logo=astro&logoColor=white&color=BC52EE" alt="Astro"></a>
+  <a href="https://github.com/Murmli/MurmliV2/blob/main/src/admin/package.json"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FMurmli%2FMurmliV2%2Fmain%2Fsrc%2Fadmin%2Fpackage.json&query=%24.dependencies%5B%27%40angular%2Fcore%27%5D&label=Angular&logo=angular&logoColor=white&color=0F0F11" alt="Angular"></a>
 </p>
 
 **Murmli** soll Rezepte, Wochenplan, Einkaufsliste und Kalorienzähler in einer App für iOS und Android vereinen und dazu einen Assistenten bieten, dem man per Text, Sprache oder Foto sagt, was man braucht. Gedacht ist es für Einzelne und Haushalte, die gemeinsam planen und einkaufen.
@@ -23,6 +24,7 @@
 - [`src/backend`](src/backend): ASP.NET Core API, Sync-Kern, Bereinigen der Einkaufsliste mit KI, Einstellungen, Kontostand und Abo-Stand zu Abo und Credits, EF Core mit PostgreSQL, Produktimport und Aspire-AppHost für lokal und Azure ([docs/api.md](docs/api.md), [docs/sync.md](docs/sync.md), [docs/ai.md](docs/ai.md), [docs/billing.md](docs/billing.md), [docs/database.md](docs/database.md), [docs/product-import.md](docs/product-import.md), [docs/telemetry.md](docs/telemetry.md), [docs/azure.md](docs/azure.md))
 - [`src/auth`](src/auth): Anmeldedienst mit Better Auth auf Node.js, stellt die JWTs für die API aus ([docs/authentication.md](docs/authentication.md))
 - [`src/website`](src/website): statische Astro-Website mit Einladungsseite ([docs/website.md](docs/website.md))
+- [`src/admin`](src/admin): Admin-Bereich für die Verwaltung von Murmli, statische Angular-App, noch ohne Anmeldung und Inhalte ([docs/admin.md](docs/admin.md))
 - [`src/sync-cases`](src/sync-cases): JSON-Fälle und Kataloge des Sync-Vertrags für die Tests von Backend und App ([docs/sync.md](docs/sync.md))
 
 Hintergrund und Entscheidungen stehen unter [docs/](docs), die Konventionen des Projekts in [AGENTS.md](AGENTS.md) und den dort verlinkten Bereichsregeln.
