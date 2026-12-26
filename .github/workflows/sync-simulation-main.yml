@@ -1,0 +1,61 @@
+name: Sync simulation of main
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  # A skipped run gets a group of its own, otherwise it would displace a waiting one.
+  group: ${{ github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion != 'cancelled' && 'sync-simulation-main' || format('sync-simulation-main-skipped-{0}', github.run_id) }}
+  cancel-in-progress: false
+
+jobs:
+  seeds:
+    name: Seeds
+    if: github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion != 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      ranges: ${{ steps.seeds.outputs.ranges }}
+    steps:
+      - id: seeds
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          seeds_per_job=50
+          jobs_per_kind=5
+          first_new_seed=$((1001 + (RUN_NUMBER - 1) * jobs_per_kind * seeds_per_job))
+          ranges=()
+          add_ranges() {
+            local kind=$1 first_seed=$2 job_index range_start
+            for ((job_index = 0; job_index < jobs_per_kind; job_index++)); do
+              range_start=$((first_seed + job_index * seeds_per_job))
+              ranges+=("{\"kind\":\"$kind\",\"seeds\":\"$range_start-$((range_start + seeds_per_job - 1))\"}")
+            done
+          }
+          add_ranges Fixed 1
+          add_ranges New "$first_new_seed"
+          echo "ranges=[$(IFS=,; echo "${ranges[*]}")]" >> "$GITHUB_OUTPUT"
+
+  simulation:
+    name: ${{ matrix.range.kind }} seeds ${{ matrix.range.seeds }}
+    needs: seeds
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        range: ${{ fromJSON(needs.seeds.outputs.ranges) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - uses: ./.github/actions/run-sync-simulation
+        with:
+          arguments: --seeds ${{ matrix.range.seeds }} --steps 400
+          logs-name: sync-simulation-logs-${{ matrix.range.seeds }}

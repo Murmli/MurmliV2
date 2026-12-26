@@ -1,0 +1,29 @@
+name: Sync simulation
+
+on:
+  pull_request:
+    paths:
+      - src/app/**
+      - src/backend/**
+      - src/sync-cases/**
+      - .github/actions/run-sync-simulation/**
+      - .github/actions/setup-app/**
+      - .github/workflows/sync-simulation-*.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  simulation:
+    name: Fixed seeds 1-5
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/run-sync-simulation
+        with:
+          logs-name: sync-simulation-logs

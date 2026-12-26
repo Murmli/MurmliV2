@@ -1,0 +1,38 @@
+name: Run sync simulation
+description: Runs the sync simulation of the app against the backend and keeps the logs of a failed run as an artifact.
+
+inputs:
+  arguments:
+    description: Arguments of tool/sync_simulation.dart, separated by spaces.
+    required: false
+    default: ''
+  logs-name:
+    description: Name of the artifact with the logs of a failed run.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/setup-app
+
+    - uses: actions/setup-dotnet@v6
+      with:
+        global-json-file: src/backend/global.json
+
+    # The command allows five minutes for build and start together, a cold runner first has to load all packages.
+    - run: dotnet build Murmli.Backend.Api.Tests
+      shell: bash
+      working-directory: src/backend
+
+    - run: dart run tool/sync_simulation.dart $SIMULATION_ARGUMENTS
+      shell: bash
+      working-directory: src/app
+      env:
+        SIMULATION_ARGUMENTS: ${{ inputs.arguments }}
+
+    - if: failure() || cancelled()
+      uses: actions/upload-artifact@v7
+      with:
+        name: ${{ inputs.logs-name }}-${{ github.run_attempt }}
+        path: src/app/build/sync_simulation/*.log
+        if-no-files-found: ignore

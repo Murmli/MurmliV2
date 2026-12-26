@@ -8,7 +8,7 @@ Lokale Checks (Befehle unter „Lokale Checks“ der [Bereichsregeln](../AGENTS.
 - `dotnet restore` meldet neue Advisories nur mit `--force`.
 - Das Widgetbook braucht zuerst die generierten Dateien der App (`build_runner` in `src/app`), seine eigenen kommen danach. In Git Bash wandelt MSYS `--base-href /MurmliV2/` in einen Windows-Pfad um, solange nicht `MSYS_NO_PATHCONV=1` davorsteht (PowerShell und die Linux-CI sind nicht betroffen).
 
-Lasttests laufen nie in der CI ([#137](https://github.com/Murmli/MurmliV2/issues/137), [sync.md](sync.md#lasttests)); die Simulation läuft derzeit nicht in der CI, ob ein kleiner fester Satz mitläuft, entscheidet [#136](https://github.com/Murmli/MurmliV2/issues/136) nach der Laufzeit.
+Lasttests laufen nie in der CI ([#137](https://github.com/Murmli/MurmliV2/issues/137), [sync.md](sync.md#lasttests)). Die Simulation läuft in der CI in zwei Umfängen ([Simulation des Abgleichs](#simulation-des-abgleichs)).
 
 ## Übersprungene Jobs
 
@@ -46,12 +46,34 @@ In Pull Requests laufen Lint, Tests und Builds nur für die betroffenen Bereiche
 - `deploy-widgetbook.yml` veröffentlicht dieses Artifact im Job `Pages` per `actions/deploy-pages` in die Umgebung `github-pages`, deren `url` die `page_url` des Deploys ist (https://murmli.github.io/MurmliV2/); der Job hat keinen Checkout und der Workflow keinen eigenen Auslöser. Die feste Gruppe `pages` des Jobs mit `cancel-in-progress: false` lässt einen laufenden Deploy zu Ende laufen, ein wartender wird vom nächsten wartenden ersetzt: Bei drei oder mehr schnellen Pushes fällt ein mittlerer Deploy als abgebrochen aus, online kommt der neueste. Sonst serialisiert nichts die Läufe auf `main`, denn die Gruppe von `ci.yml` enthält bei Push die `run_id` und ist je Lauf eigen. Ein älterer Lauf, der seinen Deploy erst nach einem neueren erreicht, oder ein von Hand wiederholter älterer Lauf veröffentlicht deshalb seinen älteren Stand, bis der nächste Push auf `main` ihn ersetzt. Pages mit der Quelle „GitHub Actions“ und die Beschränkung der Umgebung `github-pages` auf `main` richtet nur ein Mensch ein; fehlen sie, scheitert der Deploy.
 - Die Seite trägt `<meta name="robots" content="noindex">` in `src/widgetbook/web/index.html` ([Entscheidungen](#entscheidungen)).
 
+## Simulation des Abgleichs
+
+Die [Simulation der App](sync.md#simulation-der-app) läuft in zwei Umfängen, beide über die Action `.github/actions/run-sync-simulation`:
+
+| | Kleiner Lauf | Großer Lauf |
+| --- | --- | --- |
+| Workflow | `sync-simulation-pull-request.yml` | `sync-simulation-main.yml` |
+| Auslöser | Pull Requests, die `src/app`, `src/backend`, `src/sync-cases`, die Workflows der Simulation oder die Actions `run-sync-simulation` und `setup-app` ändern | jeder Lauf von `ci.yml` auf `main`, den ein Push gestartet hat und der nicht abgebrochen wurde, auch ein roter |
+| Umfang | fester Ablauf und Startwerte 1 bis 5 mit je 100 Schritten, in allen drei Modi | 500 Startwerte mit je 400 Schritten in allen drei Modi, verteilt auf zehn Jobs mit je 50 |
+| Startwerte | nur feste, damit ein Pull Request nicht wegen eines Fehlers rot wird, den er nicht verursacht hat | 1 bis 250 immer, dazu je Lauf 250 neue aus der Laufnummer, die ein Re-run behält |
+| Dauer (gemessen 2026-12-26) | knapp 4 Minuten | knapp 12 Minuten je Job, die zehn Jobs laufen gleichzeitig |
+
+- Keiner der beiden ist ein Pflicht-Check, und keiner hält Merge, Deploy oder Auslieferung auf.
+- Der große Lauf prüft den Commit, den die CI geprüft hat. Es läuft höchstens einer gleichzeitig, ein wartender wird vom nächsten ersetzt.
+- `workflow_run` wirkt erst, wenn die Datei auf `main` liegt. Änderungen am großen Lauf zeigen sich deshalb nicht im Pull Request.
+
+Schlägt ein Lauf fehl:
+
+- Im großen Lauf nennt der Name des Jobs die Art der Startwerte (`Fixed` oder `New`) und ihren Bereich. Das Protokoll des Jobs nennt den Startwert, die Ursache und den Befehl zum Wiederholen. Die Protokolle von Umgebung und Testlauf liegen als Artifact `sync-simulation-logs…` am Lauf.
+- Ein fehlgeschlagener fester Startwert deutet auf die letzten Änderungen, ein neuer kann auch einen älteren Fehler gefunden haben.
+- Einen roten Lauf nie wiederholen, nur damit er grün wird: Seltene Fehler blieben sonst verborgen.
+
 ## Entscheidungen
 
 | Entscheidung | Grund |
 | --- | --- |
 | `main` geschützt, Ready for review und Merge nur durch einen Menschen | Jeder Merge auf `main` deployt Dev. |
-| Concurrency nur in `ci.yml` | In Called Workflows blockiert oder cancelt sie den Caller. |
+| Concurrency für aufgerufene Workflows nur in `ci.yml` | In Called Workflows blockiert oder cancelt sie den Caller. Die beiden `sync-simulation-*.yml` haben einen eigenen Auslöser und setzen ihre Gruppe selbst. |
 | Gruppe `deploy-dev` am Job, ohne Cancel | Ein Abbruch bräche laufende ARM-Deployments ab. |
 | Keine Gruppe am aufrufenden `deploy-backend`-Job | Sonst wartet der Deploy auf eine Sperre, die sein eigener Caller hält. |
 | Gruppe `google-play-upload` am Android-Job von `deliver-app.yml`, ohne Cancel | Gleichzeitige Uploads nach Google Play scheitern gegenseitig ([google-play.md](google-play.md#entscheidungen)). |
@@ -80,5 +102,11 @@ In Pull Requests laufen Lint, Tests und Builds nur für die betroffenen Bereiche
 | Environment mit `deployment: false` | Build- und Upload-Jobs deployen nichts, Deployments nach `development` stammen nur aus `deploy-backend.yml`. |
 | Backend-Job mit `timeout-minutes: 20` | Die Tests des Abgleichs mit gleichzeitigen Anfragen können bei einem Fehler hängen; ohne Timeout liefe der Job bis zum Standard von 6 Stunden. |
 | Widgetbook-Jobs mit `timeout-minutes` 20 (`Web`) und 10 (`Pages`) | Ein hängender Build oder Deploy liefe sonst bis zum Standard von 6 Stunden und hielte die feste Gruppe `pages` besetzt. |
+| Simulation in Pull Requests per `pull_request` statt `workflow_run` | `workflow_run` kann auf Secrets und Schreibrechte zugreifen, und das Repository ist öffentlich. Einen Pflicht-Check gibt es hier nicht, deshalb ist ein `paths`-Filter erlaubt. |
+| Große Simulation per `workflow_run`, auch nach roter CI | Von 77 CI-Läufen auf `main` bis 2026-12-26 waren 15 rot, 12 davon nur wegen eines abgebrochenen iOS-Jobs, keiner wegen Tests. Verworfen: nur nach grüner CI. |
+| Große Simulation checkt `head_sha` aus | `GITHUB_SHA` ist bei `workflow_run` der neueste Commit auf `main`, nicht der, den die CI geprüft hat. |
+| Neue Startwerte aus der Laufnummer statt zufällig | Jeder Lauf bekommt andere, und ein Re-run prüft dieselben noch einmal. |
+| Höchstens eine große Simulation gleichzeitig | Drei schnelle Merges belegten sonst 30 Runner. |
+| Simulations-Jobs mit `timeout-minutes` 20 (kleiner Lauf) und 30 (großer Lauf) | Ein hängender Lauf liefe sonst bis zur eigenen Grenze des Befehls, beim kleinen rund 40 Minuten, beim großen mehrere Stunden, und der große hielte den nächsten wartenden auf. Die Werte sind mindestens das Doppelte der gemessenen Dauer. |
 | Lasttests nie in der CI | Ein Lauf dauert lange, und auf geteilten Runnern entstünden keine vergleichbaren Werte; Messwerte gehören ohnehin ins BackOffice ([sync.md](sync.md#lasttests)). |
 | Gepatchte transitive Pakete im Backend per direkter `PackageReference` statt `CentralPackageTransitivePinningEnabled` | Transitive Pinning pinnte jede Version aus `Directory.Packages.props` in allen Projekten, nicht nur das betroffene Paket. |
