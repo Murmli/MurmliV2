@@ -55,7 +55,7 @@ internal sealed partial class UserRegistry(
             CreatedAt = now,
             LastRequestOn = DateOnly.FromDateTime(now.UtcDateTime),
             DisplayName = DisplayNames.CreateRandom(),
-            HasAdminAccess = authUserId == adminOptions.Value.LocalTestUserId,
+            Roles = authUserId == adminOptions.Value.LocalTestUserId ? [UserRole.Admin] : [],
         };
         context.Users.Add(user);
         creditLedger.AddStartingCredits(user.Id, startingCredits, now);

@@ -96,13 +96,13 @@ public class UserEndpointsTests(PostgresFixture postgres) : IClassFixture<Postgr
     }
 
     [Fact]
-    public async Task GetMe_NewAccount_HasNoAdminAccess()
+    public async Task GetMe_NewAccount_HasNoRoles()
     {
         await using var api = await ApiHost.StartAsync(connectionString);
 
         await api.GetMeAsync("AuthUser0000000000000000000001");
 
-        Assert.False(Assert.Single(await ReadUsersAsync(api)).HasAdminAccess);
+        Assert.Empty(Assert.Single(await ReadUsersAsync(api)).Roles);
     }
 
     [Fact]

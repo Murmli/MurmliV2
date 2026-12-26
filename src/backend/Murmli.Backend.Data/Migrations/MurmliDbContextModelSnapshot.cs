@@ -934,15 +934,16 @@ namespace Murmli.Backend.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("display_name_confirmed_at");
 
-                    b.Property<bool>("HasAdminAccess")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("boolean")
-                        .HasDefaultValue(false)
-                        .HasColumnName("has_admin_access");
-
                     b.Property<DateOnly?>("LastRequestOn")
                         .HasColumnType("date")
                         .HasColumnName("last_request_on");
+
+                    b.PrimitiveCollection<string[]>("Roles")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasColumnName("roles")
+                        .HasDefaultValueSql("'{}'");
 
                     b.HasKey("Id")
                         .HasName("pk_users");
@@ -951,7 +952,10 @@ namespace Murmli.Backend.Data.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_users_auth_user_id");
 
-                    b.ToTable("users", "identity");
+                    b.ToTable("users", "identity", t =>
+                        {
+                            t.HasCheckConstraint("ck_users_roles", "roles <@ ARRAY['admin']::text[]");
+                        });
                 });
 
             modelBuilder.Entity("Murmli.Backend.Data.Products.Product", b =>

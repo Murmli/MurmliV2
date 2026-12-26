@@ -80,7 +80,7 @@ internal sealed partial class UserTelemetryMiddleware(
                 user.DeletionStartedAt,
                 user.LastRequestOn,
                 user.DisplayName != null,
-                user.HasAdminAccess
+                user.Roles.Contains(UserRole.Admin)
             ))
             .SingleOrDefaultAsync(CancellationToken.None);
 
