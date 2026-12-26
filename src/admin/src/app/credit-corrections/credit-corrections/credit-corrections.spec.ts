@@ -652,7 +652,7 @@ describe("CreditCorrections", () => {
 		it("asks nothing when the person has left the page before the check of the balance ends", async () => {
 			await openOwnAccount();
 			await submit("Abzug", "10", "Kulanz");
-			await open("/");
+			await open("/irgendwas");
 			await showAccount();
 
 			expect(document.querySelector(".cdk-overlay-backdrop")).toBeNull();

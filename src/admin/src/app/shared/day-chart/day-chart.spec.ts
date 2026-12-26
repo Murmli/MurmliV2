@@ -34,10 +34,12 @@ describe("DayChart", () => {
 		chart.detectChanges();
 	}
 
+	/** Only what lies inside of the drawing, which ends at 100. */
 	const readHeights = () =>
-		Array.from(element.querySelectorAll("svg g:last-of-type rect"), (bar) =>
-			Number(bar.getAttribute("height")),
-		);
+		Array.from(element.querySelectorAll("svg g:last-of-type rect"), (bar) => {
+			const top = Number(bar.getAttribute("y"));
+			return Math.min(top + Number(bar.getAttribute("height")), 100) - top;
+		});
 
 	const readMarkedDays = () =>
 		Array.from(element.querySelectorAll("svg g:first-of-type rect"), (mark) =>

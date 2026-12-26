@@ -1,48 +1,43 @@
-<button
-	type="button"
-	class="button"
-	[attr.aria-expanded]="isOpen()"
-	[attr.aria-label]="'Verlauf: ' + subject()"
-	(click)="isOpen.set(!isOpen())"
->Verlauf</button>
-@if (isOpen()) {
-	<div class="w-full">
-		@if (changes(); as changes) {
-			<ol class="flex flex-col gap-4">
-				@for (change of changes; track $index) {
-					<li class="border-l-2 border-primary pl-4">
-						<p class="text-sm wrap-anywhere text-ink-secondary">
-							<time [attr.datetime]="change.changedAt | date: 'yyyy-MM-ddTHH:mm:ssZZZZZ'">{{ change.changedAt | date: "dd.MM.yyyy, HH:mm" }} Uhr</time>,
-							{{ change.changedBy ?? "Gelöschtes Konto" }}
-						</p>
-						@if (change.action) {
-							<p class="font-semibold">{{ change.action }}</p>
-						}
-						@if (change.reason) {
-							<p class="wrap-anywhere">{{ change.reason }}</p>
-						}
-						@if (describeValue(); as describe) {
-							<dl class="flex flex-wrap gap-x-6 wrap-anywhere">
-								<div class="flex gap-2">
-									<dt class="shrink-0 text-ink-secondary">Bisher</dt>
-									<dd>{{ describe(change.oldValue ?? null) }}</dd>
-								</div>
-								<div class="flex gap-2">
-									<dt class="shrink-0 text-ink-secondary">Neu</dt>
-									<dd class="font-semibold">{{ describe(change.newValue ?? null) }}</dd>
-								</div>
-							</dl>
-						}
-					</li>
-				} @empty {
-					<li class="text-ink-secondary">Bisher keine Änderung.</li>
-				}
-			</ol>
-		} @else if (history.isLoading()) {
-			<app-progress-message>Der Verlauf wird geladen.</app-progress-message>
-		} @else {
-			<p role="alert" class="text-primary-text">Der Verlauf konnte nicht geladen werden.</p>
-			<button type="button" class="button mt-3" (click)="reload()">Verlauf erneut laden</button>
+@if (changes(); as changes) {
+	<ol #list tabindex="-1" class="divide-y outline-none">
+		@for (change of changes; track $index) {
+			<li class="flex flex-wrap items-baseline gap-x-6 gap-y-1 py-2.5">
+				<p class="w-44 shrink-0 wrap-anywhere text-muted-foreground tabular-nums">
+					<time [attr.datetime]="change.changedAt | date: 'yyyy-MM-ddTHH:mm:ssZZZZZ'">{{ change.changedAt | date: "dd.MM.yyyy, HH:mm" }} Uhr</time><span class="sr-only">, </span>
+					<span class="block">{{ change.changedBy ?? "Gelöschtes Konto" }}</span>
+				</p>
+				<div class="min-w-0 flex-1 basis-56">
+					@if (change.action) {
+						<p class="font-medium tabular-nums">{{ change.action }}</p>
+					}
+					@if (change.reason) {
+						<p class="wrap-anywhere">{{ change.reason }}</p>
+					}
+					@if (describeValue(); as describe) {
+						<dl class="flex flex-wrap items-baseline gap-x-2 wrap-anywhere tabular-nums">
+							<dt class="sr-only">Bisher</dt>
+							<dd class="text-muted-foreground">{{ describe(change.oldValue ?? null) }}</dd>
+							<dt>
+								<ng-icon name="lucideArrowRight" class="translate-y-0.5 text-muted-foreground" />
+								<span class="sr-only">Neu</span>
+							</dt>
+							<dd class="font-medium">{{ describe(change.newValue ?? null) }}</dd>
+						</dl>
+					}
+				</div>
+			</li>
+		} @empty {
+			<li class="py-2.5 text-muted-foreground">Bisher keine Änderung.</li>
 		}
-	</div>
+	</ol>
+} @else {
+	@let isLoading = history.isLoading();
+	@if (isLoading) {
+		<app-progress-message class="py-2.5">Der Verlauf wird geladen.</app-progress-message>
+	} @else {
+		<p role="alert" appMessage="error" class="py-2.5">Der Verlauf konnte nicht geladen werden.</p>
+	}
+	@if (history.error()) {
+		<button hlmBtn type="button" variant="outline" size="sm" [attr.aria-disabled]="isLoading" (click)="history.reload()">Verlauf erneut laden</button>
+	}
 }

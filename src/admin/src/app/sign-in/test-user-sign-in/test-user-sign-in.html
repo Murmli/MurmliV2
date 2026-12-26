@@ -1,11 +1,11 @@
-<form [formRoot]="signInForm" class="flex w-75 flex-col gap-3 text-left">
-	<label class="flex flex-col gap-1">
+<form [formRoot]="signInForm" class="flex w-75 flex-col gap-5 text-left">
+	<label hlmLabel class="flex-col items-stretch">
 		E-Mail
 		<input type="email" autocomplete="username" class="field" [formField]="signInForm.email">
 	</label>
-	<label class="flex flex-col gap-1">
+	<label hlmLabel class="flex-col items-stretch">
 		Passwort
 		<input type="password" autocomplete="current-password" class="field" [formField]="signInForm.password">
 	</label>
-	<button type="submit" class="button" [attr.aria-disabled]="attempt.running()">Als Test-Nutzer anmelden</button>
+	<button hlmBtn type="submit" [attr.aria-disabled]="attempt.running()">Als Test-Nutzer anmelden</button>
 </form>

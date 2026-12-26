@@ -7,14 +7,16 @@ import {
 	inject,
 	viewChild,
 } from "@angular/core";
+import { HlmButtonImports } from "@spartan-ng/helm/button";
 import { CONFIGURATION } from "../../configuration";
+import { Message } from "../../shared/message/message";
 import { ProgressMessage } from "../../shared/progress-message/progress-message";
 import { IdentityProviders } from "../identity-providers";
 import { SignInAttempt } from "../sign-in-attempt";
 import { TestUserSignIn } from "../test-user-sign-in/test-user-sign-in";
 
 @Component({
-	imports: [NgComponentOutlet, ProgressMessage],
+	imports: [HlmButtonImports, Message, NgComponentOutlet, ProgressMessage],
 	selector: "app-sign-in",
 	templateUrl: "./sign-in.html",
 })

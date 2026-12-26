@@ -1,0 +1,65 @@
+@if (summary(); as summary) {
+	<section hlmCard class="summary-card">
+		<div hlmCardHeader>
+			<h2 hlmCardDescription><a #costLink routerLink="/ki-verbrauch" class="summary-link">KI-Kosten<span class="sr-only"> im Verbrauch der KI</span></a>, letzte {{ summary.dayCount }} Tage</h2>
+			<ng-icon hlmCardAction name="lucideArrowRight" class="summary-arrow" />
+			<p class="flex flex-wrap items-center gap-x-2 gap-y-1">
+				<span class="text-3xl font-semibold tracking-tight tabular-nums">{{ describeCost(summary.total.cost, true) }}</span>
+				@if (summary.total.cost !== null && !summary.total.isCostComplete) {
+					<span hlmBadge variant="outline"><ng-icon name="lucideTriangleAlert" class="warning-icon" />unvollständig</span>
+				}
+			</p>
+		</div>
+		<div hlmCardFooter class="flex-col items-start gap-1">
+			<p>Heute bisher: {{ describeCost(summary.today.cost, summary.today.isCostComplete) }}</p>
+			@if (summary.missingPrices.length) {
+				<ul class="mt-2 grid gap-1">
+					@for (missing of summary.missingPrices; track missing.model) {
+						<li appMessage="warning">Preis fehlt für <span class="font-mono">{{ missing.model }}</span> an&nbsp;{{ missing.dayCount }}&nbsp;{{ missing.dayCount === 1 ? "Tag" : "Tagen" }}</li>
+					}
+				</ul>
+				<a routerLink="/ki-preise" class="link relative mt-1 ml-6">Preise eintragen</a>
+			}
+		</div>
+	</section>
+	<section hlmCard class="summary-card">
+		<div hlmCardHeader>
+			<h2 hlmCardDescription><a routerLink="/ki-verbrauch" class="summary-link">KI-Antworten<span class="sr-only"> im Verbrauch der KI</span></a>, letzte {{ summary.dayCount }} Tage</h2>
+			<ng-icon hlmCardAction name="lucideArrowRight" class="summary-arrow" />
+			<p class="text-3xl font-semibold tracking-tight tabular-nums">{{ summary.total.answers | number }}</p>
+		</div>
+		<div hlmCardFooter>
+			<p>Heute bisher: {{ summary.today.answers | number }}</p>
+		</div>
+	</section>
+	<section hlmCard class="@3xl/page:col-span-3">
+		<div hlmCardHeader>
+			<h2 hlmCardTitle class="font-semibold">KI-Kosten je Tag</h2>
+			<p hlmCardDescription>{{ summary.from | date: "dd.MM.yyyy" }} bis {{ summary.to | date: "dd.MM.yyyy" }}</p>
+		</div>
+		<div hlmCardContent>
+			@if (summary.total.answers) {
+				<app-day-chart label="Kosten" [values]="summary.costs" [describeValue]="describeCost" />
+			} @else {
+				<p>Kein Verbrauch in diesem Zeitraum.</p>
+			}
+		</div>
+	</section>
+} @else {
+	@let isLoading = store.report.isLoading();
+	<section hlmCard class="@3xl/page:col-span-2">
+		<div hlmCardHeader>
+			<h2 hlmCardDescription class="font-medium">KI-Verbrauch</h2>
+		</div>
+		<div hlmCardContent>
+			@if (isLoading) {
+				<app-progress-message>Der Verbrauch wird geladen.</app-progress-message>
+			} @else {
+				<p role="alert" appMessage="error">Der Verbrauch konnte nicht geladen werden.</p>
+			}
+			@if (store.report.error()) {
+				<button hlmBtn type="button" variant="outline" size="sm" class="mt-4" [attr.aria-disabled]="isLoading" (click)="store.reload()">Verbrauch erneut laden</button>
+			}
+		</div>
+	</section>
+}

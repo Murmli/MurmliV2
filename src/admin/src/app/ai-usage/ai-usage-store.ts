@@ -10,6 +10,7 @@ import {
 } from "@ngrx/signals";
 import { CONFIGURATION } from "../configuration";
 import type { AiUsageReport } from "./ai-usage-report";
+import { findMissingPrices } from "./missing-prices";
 import { isPeriodAllowed, type Period } from "./period";
 
 // Provided by the page, its state is the period in the address and the answers of the server
@@ -68,20 +69,7 @@ export const AiUsageStore = signalStore(
 			hasTodayFailed: () => _defaultReport.error() !== undefined,
 			isLoading: () => report().isLoading(),
 			hasFailed: () => report().error() !== undefined && !isAddressRefused(),
-			/** The number of days on which each model had answers but no price. */
-			missingPrices: () => {
-				const dayCounts = new Map<string, number>();
-				for (const { groups } of usage()?.days ?? []) {
-					const unpriced = groups.filter(({ sum }) => !sum.isCostComplete);
-					for (const model of new Set(unpriced.map(({ model }) => model))) {
-						dayCounts.set(model, (dayCounts.get(model) ?? 0) + 1);
-					}
-				}
-				return Array.from(dayCounts, ([model, dayCount]) => ({
-					model,
-					dayCount,
-				}));
-			},
+			missingPrices: () => findMissingPrices(usage()?.days ?? []),
 		};
 	}),
 	withMethods(

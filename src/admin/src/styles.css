@@ -1,48 +1,179 @@
+/* The styles of ng-icon come later and bring this layer along, behind the utilities it would ignore their colours */
+@layer ng-icon, theme, base, components, utilities;
 @import "tailwindcss";
+@import "@spartan-ng/brain/hlm-tailwind-preset.css";
 
-@theme {
-	--color-background: #fff9f1;
-	--color-ink: #2b2118;
-	--color-ink-secondary: #66584b;
-	--color-primary: #f57f17;
-	--color-primary-text: #9a4500;
+/* Names that the preset does not know */
+@theme inline {
+	--color-primary-text: var(--primary-text);
+	--color-primary-strong: var(--primary-strong);
+	--color-primary-soft: var(--primary-soft);
+	--color-success: var(--success);
+	--color-chart-bar: var(--chart-bar);
 }
 
+/* Old names, for /ki-verbrauch, /ki-preise and /credits until they get the new markup */
+@theme inline {
+	--color-ink-secondary: var(--muted-foreground);
+}
+@utility button {
+	@apply rounded-md border bg-background px-2.5 py-1.75 text-sm/5 font-medium whitespace-nowrap shadow-xs transition-all select-none hover:bg-muted active:translate-y-px aria-expanded:bg-muted focus-outline aria-disabled:cursor-wait aria-disabled:opacity-60;
+}
+
+/* The theme neutral of Spartan 1.11.3 with the orange of Murmli */
 :root {
-	color-scheme: light dark;
+	color-scheme: light;
+	/* The preset maps both to themselves and leaves the page without them in the font of the browser */
+	--font-sans:
+		ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji",
+		"Segoe UI Symbol", "Noto Color Emoji";
+	--font-mono:
+		ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
+		"Courier New", monospace;
+	--radius: 0.625rem;
+	--background: oklch(1 0 0);
+	--foreground: oklch(0.145 0 0);
+	--card: oklch(1 0 0);
+	--card-foreground: oklch(0.145 0 0);
+	--popover: oklch(1 0 0);
+	--popover-foreground: oklch(0.145 0 0);
+	--primary: #f57f17;
+	--primary-foreground: oklch(0.145 0 0);
+	--primary-hover: #e87300;
+	--primary-text: #9a4500;
+	--primary-strong: #d46200;
+	--primary-soft: #ffe8cf;
+	--secondary: oklch(0.97 0 0);
+	--secondary-foreground: oklch(0.205 0 0);
+	--muted: oklch(0.97 0 0);
+	--muted-foreground: oklch(0.556 0 0);
+	--accent: oklch(0.97 0 0);
+	--accent-foreground: oklch(0.205 0 0);
+	--destructive: oklch(0.577 0.245 27.325);
+	--success: oklch(0.596 0.145 163.225);
+	--warning: oklch(0.421 0.095 57.708);
+	--warning-fill: oklch(0.852 0.199 91.936);
+	--warning-soft: oklch(0.982 0.042 102.5);
+	--chart-bar: #e87300;
+	--border: oklch(0.922 0 0);
+	--input: oklch(0.922 0 0);
+	--ring: oklch(0.708 0 0);
+	--sidebar: oklch(0.985 0 0);
+	--sidebar-foreground: oklch(0.145 0 0);
+	--sidebar-accent: oklch(0.97 0 0);
+	--sidebar-accent-foreground: oklch(0.205 0 0);
+	--sidebar-border: oklch(0.922 0 0);
+	--sidebar-ring: oklch(0.708 0 0);
+}
+
+@layer base {
+	* {
+		@apply border-border;
+	}
+}
+
+/* Outside of any layer, to win over the classes of the copies: their ring has less than 3:1 on white */
+[data-slot]:focus-visible {
+	--tw-ring-shadow: 0 0 #0000;
+	outline: 2px solid var(--primary-strong);
+	outline-offset: 2px;
+}
+
+/* The copies cut the background off below a transparent border, which leaves filled buttons lower than fields and outlined buttons */
+[data-slot="button"] {
+	background-clip: border-box;
+}
+
+/* The copies go down to 80 %, where the orange looks washed out */
+[data-slot="button"].bg-primary:hover {
+	background-color: var(--primary-hover);
+}
+
+[data-slot="button"][aria-disabled="true"] {
+	cursor: wait;
+	opacity: 0.6;
+}
+
+/* Forced colours remove backgrounds and shadows, and outline-hidden of the copies outlines every entry there, not only the focused one */
+@media (forced-colors: active) {
+	[data-slot]:not(:focus-visible) {
+		outline-style: none;
+	}
+	[data-slot="card"],
+	[role="tooltip"] {
+		border: 1px solid;
+	}
+}
+
+/* Outside of any layer: the copies move regardless of what the system asks for */
+@media (prefers-reduced-motion: reduce) {
+	:not(.spinner),
+	::before,
+	::after {
+		transition-duration: 0.01ms;
+		animation-duration: 0.01ms;
+		animation-iteration-count: 1;
+	}
 }
 
 @utility focus-outline {
-	@apply focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-text;
+	@apply focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-strong;
 }
 
-@utility button {
-	@apply cursor-pointer rounded-md border border-primary-text px-4 py-2 font-semibold text-primary-text focus-outline aria-disabled:cursor-wait aria-disabled:opacity-60;
-}
-
+/* hlmInput with a border of more than 3:1, which --input does not reach */
 @utility field {
-	@apply w-full rounded-md border border-ink-secondary px-3 py-2 focus-outline aria-invalid:border-primary-text;
+	@apply h-9 w-full min-w-0 rounded-md border border-muted-foreground/80 bg-background px-3 py-1 text-base font-normal shadow-xs focus-visible:-outline-offset-1 focus-visible:outline-2 focus-visible:outline-primary-strong aria-invalid:border-destructive md:text-sm;
 }
 
 @utility link {
-	@apply rounded-sm font-semibold text-primary-text underline underline-offset-4 focus-outline;
+	@apply rounded-xs font-medium text-primary-text underline decoration-primary-text/40 underline-offset-4 hover:decoration-primary-text focus-outline;
 }
 
-@utility navigation-link {
-	@apply rounded-sm underline-offset-4 hover:underline focus-outline aria-[current=page]:font-semibold aria-[current=page]:text-primary-text aria-[current=page]:underline;
+/* A card of the start page is one link: the pseudo element of its link covers it */
+@utility summary-card {
+	@apply relative transition-shadow has-[.summary-link:hover]:shadow-md;
+}
+
+@utility summary-link {
+	@apply font-medium outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-primary-strong;
+}
+
+@utility summary-arrow {
+	@apply text-[length:--spacing(4)] text-muted-foreground;
+}
+
+/* Yellow with a dark line, as amber cannot be told from the orange of the theme */
+@utility warning-icon {
+	color: var(--warning);
+	& svg {
+		fill: var(--warning-fill);
+	}
+}
+
+/* For a warning that must not be missed, such as before deleting data */
+@utility warning-box {
+	@apply rounded-lg border px-4 py-3;
+	border-color: var(--warning-fill);
+	background-color: var(--warning-soft);
+}
+
+@utility day-slider {
+	@apply h-4 cursor-pointer appearance-none bg-transparent;
+	&::-webkit-slider-runnable-track {
+		@apply h-1 rounded-full bg-border forced-colors:bg-[CanvasText];
+	}
+	&::-moz-range-track {
+		@apply h-1 rounded-full bg-border forced-colors:bg-[CanvasText];
+	}
+	&::-webkit-slider-thumb {
+		@apply -mt-1.5 size-4 appearance-none rounded-full border-2 border-card bg-primary-strong shadow-sm;
+	}
+	&::-moz-range-thumb {
+		@apply box-border size-4 rounded-full border-2 border-card bg-primary-strong shadow-sm;
+	}
 }
 
 @utility spinner {
-	/* border-current/25 on all sides would hide border-t-primary: Tailwind emits its color-mix() last, in @supports */
-	@apply size-5 shrink-0 animate-spin rounded-full border-2 border-x-current/25 border-t-primary border-b-current/25 motion-reduce:animate-pulse;
-}
-
-@media (prefers-color-scheme: dark) {
-	:root {
-		--color-background: #17110c;
-		--color-ink: #f7eee3;
-		--color-ink-secondary: #c9baa9;
-		--color-primary: #ff9a3d;
-		--color-primary-text: #ffb366;
-	}
+	/* border-foreground/15 on all sides would hide border-t-primary-strong: Tailwind emits its color-mix() last, in @supports */
+	@apply size-4 shrink-0 animate-spin rounded-full border-2 border-x-foreground/15 border-t-primary-strong border-b-foreground/15 motion-reduce:animate-pulse;
 }

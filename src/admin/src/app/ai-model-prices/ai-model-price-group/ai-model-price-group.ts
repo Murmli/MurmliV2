@@ -57,6 +57,7 @@ export class AiModelPriceGroup {
 			changedBy: change.changedBy,
 		})),
 	);
+	protected readonly isHistoryOpen = signal(false);
 	// Outside the list of prices, so the form survives when somebody deletes its price
 	protected readonly editedPrice = signal<AiModelPrice | null>(null);
 	protected readonly isSaved = signal(false);

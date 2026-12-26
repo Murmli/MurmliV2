@@ -1,0 +1,56 @@
+<nav aria-label="Hauptnavigation" class="contents">
+	<hlm-sidebar-header class="flex-row items-center">
+		<ul hlmSidebarMenu>
+			<li hlmSidebarMenuItem>
+				<a hlmSidebarMenuButton size="lg" routerLink="/">
+					<span class="size-8 shrink-0 overflow-hidden rounded-lg bg-white"><img ngSrc="murmli-logo.svg" width="32" height="32" alt="" priority class="scale-110"></span>
+					<span class="grid leading-tight">
+						<span class="truncate font-semibold">Murmli</span>
+						<span class="truncate text-xs text-muted-foreground">Admin-Bereich</span>
+					</span>
+				</a>
+			</li>
+		</ul>
+		@if (sidebar.isMobile()) {
+			<button hlmBtn type="button" variant="ghost" size="icon" aria-label="Navigation schließen" (click)="sidebar.setOpenMobile(false)">
+				<ng-icon name="lucideX" />
+			</button>
+		}
+	</hlm-sidebar-header>
+	<hlm-sidebar-content>
+		@if (hasPages()) {
+			@for (area of areas; track $index) {
+				@let labelId = "navigation-area-" + $index;
+				<hlm-sidebar-group>
+					@if (area.label) {
+						<!-- Collapsed it only turns transparent and would cover the last icon of the group above -->
+						<div hlmSidebarGroupLabel class="pointer-events-none" [id]="labelId">{{ area.label }}</div>
+					}
+					<ul hlmSidebarMenu [attr.aria-labelledby]="area.label ? labelId : null">
+						@for (page of area.pages; track page.path) {
+							<li hlmSidebarMenuItem>
+								<a
+									hlmSidebarMenuButton
+									class="data-active:bg-primary-soft data-active:text-foreground data-active:hover:bg-[color-mix(in_oklab,var(--primary-soft),var(--primary)_5%)] data-active:hover:text-foreground data-active:[&>ng-icon]:text-primary-strong forced-colors:data-active:border-2"
+									#link="routerLinkActive"
+									[routerLink]="page.path"
+									routerLinkActive
+									[routerLinkActiveOptions]="{ exact: page.path === '/' }"
+									ariaCurrentWhenActive="page"
+									[isActive]="link.isActive"
+									[tooltip]="page.label"
+								>
+									<ng-icon [svg]="page.icon" />
+									<span>{{ page.label }}</span>
+								</a>
+							</li>
+						}
+					</ul>
+				</hlm-sidebar-group>
+			}
+		}
+	</hlm-sidebar-content>
+</nav>
+@if (!sidebar.isMobile()) {
+	<button hlmSidebarRail type="button" aria-label="Navigation ein- oder ausklappen" [attr.aria-expanded]="sidebar.open()"></button>
+}

@@ -17,7 +17,10 @@ import {
 	type ValidationError,
 	validate,
 } from "@angular/forms/signals";
+import { HlmButtonImports } from "@spartan-ng/helm/button";
+import { HlmLabelImports } from "@spartan-ng/helm/label";
 import { ConfirmDialog } from "../../shared/confirm-dialog/confirm-dialog";
+import { Message } from "../../shared/message/message";
 import { ProgressMessage } from "../../shared/progress-message/progress-message";
 import type { Setting } from "../setting";
 import { type SettingOutcome, SettingStore } from "../setting-store";
@@ -35,7 +38,16 @@ import {
 type EntryError = ValidationError.WithoutFieldTree;
 
 @Component({
-	imports: [ConfirmDialog, FormField, FormRoot, ProgressMessage],
+	host: { class: "block" },
+	imports: [
+		ConfirmDialog,
+		FormField,
+		FormRoot,
+		HlmButtonImports,
+		HlmLabelImports,
+		Message,
+		ProgressMessage,
+	],
 	selector: "app-setting-editor",
 	templateUrl: "./setting-editor.html",
 })
