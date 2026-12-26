@@ -5,9 +5,19 @@ import { pool } from "../infrastructure/database.ts";
 import { requireEnvironment } from "../infrastructure/environment.ts";
 
 export const baseURL = requireEnvironment("BETTER_AUTH_URL");
+export const adminOrigin = requireEnvironment("ADMIN_ORIGIN");
 
 export const auth = betterAuth({
 	baseURL,
+	trustedOrigins: [adminOrigin],
+	// __Host- keeps other hosts of the domain from planting a cookie of the same name, useSecureCookies would put __Secure- in front of it
+	...(baseURL.startsWith("https://") && {
+		advanced: {
+			useSecureCookies: false,
+			cookiePrefix: "__Host-better-auth",
+			defaultCookieAttributes: { secure: true },
+		},
+	}),
 	database: {
 		dialect: new PostgresDialect({ pool }),
 		type: "postgres",
@@ -19,8 +29,11 @@ export const auth = betterAuth({
 	session: { expiresIn: 60 * 60 * 24 * 30 },
 	socialProviders: {
 		apple: {
-			// Native iOS identity tokens carry the bundle id as audience, the ID token flow needs no client secret
-			clientId: requireEnvironment("APPLE_BUNDLE_IDENTIFIER"),
+			// Identity tokens carry the bundle id (iOS app) or the services id (admin area) as audience, the ID token flow needs no client secret
+			clientId: [
+				requireEnvironment("APPLE_BUNDLE_IDENTIFIER"),
+				requireEnvironment("APPLE_SERVICES_ID"),
+			],
 			// Better Auth requires an email per user, Murmli stores none from Apple
 			mapProfileToUser: (profile) => ({
 				email: `${profile.sub}@apple.placeholder.invalid`,

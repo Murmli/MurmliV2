@@ -7,7 +7,8 @@ import {
 import type { TLSSocket } from "node:tls";
 import { getMigrations } from "better-auth/db/migration";
 import { getRequest, setResponse } from "better-call/node";
-import { auth, baseURL } from "./authentication/auth.ts";
+import { handleAdminRequest } from "./authentication/admin.ts";
+import { adminOrigin, auth, baseURL } from "./authentication/auth.ts";
 import {
 	createCredentialUser,
 	deleteUser,
@@ -42,6 +43,16 @@ export async function run(
 
 	const server = createServer(async (request, response) => {
 		try {
+			const { origin } = request.headers;
+			if (origin !== undefined && origin !== adminOrigin) {
+				response.writeHead(403);
+				response.end();
+				return;
+			}
+			if (origin === undefined) {
+				// A browser sends the cookie of the admin area on navigations too, the app never sends one
+				delete request.headers.cookie;
+			}
 			if (
 				Number(request.headers["content-length"]) > maximumAuthRequestBodyLength
 			) {
@@ -65,7 +76,11 @@ export async function run(
 			) {
 				await handleDeleteUser(request, response);
 			} else {
-				await handleAuthRequest(request, response);
+				await handleAuthRequest(
+					request,
+					response,
+					origin === undefined ? auth.handler : handleAdminRequest,
+				);
 			}
 		} catch (error) {
 			console.error(error);
@@ -117,6 +132,7 @@ async function seedUser(): Promise<void> {
 async function handleAuthRequest(
 	request: IncomingMessage,
 	response: ServerResponse,
+	handler: (request: Request) => Promise<Response>,
 ): Promise<void> {
 	const protocol =
 		request.headers["x-forwarded-proto"] ||
@@ -124,7 +140,7 @@ async function handleAuthRequest(
 	const base = `${protocol}://${request.headers[":authority"] || request.headers.host}`;
 	await setResponse(
 		response,
-		await auth.handler(
+		await handler(
 			getRequest({
 				base,
 				request,

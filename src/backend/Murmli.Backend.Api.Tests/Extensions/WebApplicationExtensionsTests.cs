@@ -12,6 +12,12 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
 {
     private const string DocumentPath = "/openapi/v1.json";
 
+    private const string ProtectedPath = "/v1/users/me";
+
+    private const string ForeignOrigin = "https://foreign.test";
+
+    private const string AllowedOriginHeader = "Access-Control-Allow-Origin";
+
     private static readonly IReadOnlyDictionary<string, string?> OpenApiEnabled = new Dictionary<string, string?>
     {
         ["OpenApi:Enabled"] = "true",
@@ -321,6 +327,64 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
         Assert.Equal(StatusCodes.Status500InternalServerError, Assert.IsType<ProblemDetails>(problem).Status);
     }
 
+    [Fact]
+    public async Task UseApi_PreflightFromAdminArea_IsReleasedWithoutCredentials()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString);
+
+        using var response = await SendPreflightAsync(api, ApiHost.AdminOrigin);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal([ApiHost.AdminOrigin], response.Headers.GetValues(AllowedOriginHeader));
+        Assert.Equal(["DELETE"], response.Headers.GetValues("Access-Control-Allow-Methods"));
+        Assert.Equal(["authorization,x-custom"], response.Headers.GetValues("Access-Control-Allow-Headers"));
+        Assert.False(response.Headers.Contains("Access-Control-Allow-Credentials"));
+    }
+
+    [Fact]
+    public async Task UseApi_PreflightFromForeignOrigin_IsNotReleased()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString);
+
+        using var response = await SendPreflightAsync(api, ForeignOrigin);
+
+        Assert.False(response.Headers.Contains(AllowedOriginHeader));
+    }
+
+    [Fact]
+    public async Task UseApi_GetFromForeignOrigin_IsNotReleased()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString);
+
+        using var response = await SendWithTokenAsync(api, HttpMethod.Get, ProtectedPath, ForeignOrigin);
+
+        Assert.False(response.Headers.Contains(AllowedOriginHeader));
+    }
+
+    [Fact]
+    public async Task UseApi_WithoutTokenFromAdminArea_ReleasesUnauthorized()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString);
+        using var request = new HttpRequestMessage(HttpMethod.Get, ProtectedPath);
+        request.Headers.Add("Origin", ApiHost.AdminOrigin);
+
+        using var response = await api.HttpClient.SendAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal([ApiHost.AdminOrigin], response.Headers.GetValues(AllowedOriginHeader));
+    }
+
+    [Fact]
+    public async Task UseApi_UnhandledExceptionFromAdminArea_ReleasesInternalServerError()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString, mapFailingEndpoint: true);
+
+        using var response = await SendWithTokenAsync(api, HttpMethod.Get, ApiHost.FailingEndpointPath, ApiHost.AdminOrigin);
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.Equal([ApiHost.AdminOrigin], response.Headers.GetValues(AllowedOriginHeader));
+    }
+
     private static void AssertDescribedOperation(JsonElement operation, string[] expectedResponses)
     {
         Assert.Contains("docs/api.md", operation.GetProperty("description").GetString());
@@ -349,10 +413,24 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
         return await JsonDocument.ParseAsync(content, cancellationToken: TestContext.Current.CancellationToken);
     }
 
-    private static async Task<HttpResponseMessage> SendWithTokenAsync(ApiHost api, HttpMethod method, string path)
+    private static async Task<HttpResponseMessage> SendPreflightAsync(ApiHost api, string origin)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Options, ProtectedPath);
+        request.Headers.Add("Origin", origin);
+        request.Headers.Add("Access-Control-Request-Method", "DELETE");
+        request.Headers.Add("Access-Control-Request-Headers", "authorization,x-custom");
+        return await api.HttpClient.SendAsync(request, TestContext.Current.CancellationToken);
+    }
+
+    private static async Task<HttpResponseMessage> SendWithTokenAsync(ApiHost api, HttpMethod method, string path, string? origin = null)
     {
         using var request = new HttpRequestMessage(method, path);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", TestTokens.Create("100000000000000001"));
+        if (origin is not null)
+        {
+            request.Headers.Add("Origin", origin);
+        }
+
         return await api.HttpClient.SendAsync(request, TestContext.Current.CancellationToken);
     }
 }

@@ -49,6 +49,8 @@ internal sealed class ApiHost : IAsyncDisposable
 
     public const string AiProviderModel = "test-model";
 
+    public const string AdminOrigin = "https://admin.test";
+
     public const string FailingEndpointPath = "/failure";
 
     public const string FailingEndpointMessage = "The endpoint failed on purpose.";
@@ -102,6 +104,7 @@ internal sealed class ApiHost : IAsyncDisposable
             ["RevenueCat:WebhookAuthorization"] = WebhookAuthorization,
             ["RevenueCat:WebhookSigningSecret"] = WebhookSigningSecret,
             ["Sharing:InvitationLinkBaseAddress"] = "https://invite.test",
+            ["Admin:Origin"] = AdminOrigin,
         };
 
     public HttpClient HttpClient { get; }

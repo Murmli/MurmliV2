@@ -71,6 +71,22 @@ public class ExtensionsTests
     }
 
     [Fact]
+    public async Task AddAuth_AppleServicesIdSet_PassesItToAuth()
+    {
+        var environment = await AppHostEnvironment.GetAsync("auth", ["--Apple:ServicesId=de.example.admin"]);
+
+        Assert.Equal("de.example.admin", environment["APPLE_SERVICES_ID"]);
+    }
+
+    [Fact]
+    public async Task AddAuth_AppleServicesIdEmpty_Throws()
+    {
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => AppHostEnvironment.GetAsync("auth", ["--Apple:ServicesId="]));
+
+        Assert.Contains("Apple:ServicesId", exception.Message);
+    }
+
+    [Fact]
     public async Task AddAuth_GoogleWebClientIdSet_PassesItToAuth()
     {
         var environment = await AppHostEnvironment.GetAsync("auth", ["--Google:WebClientId=web-client-id.apps.googleusercontent.com"]);

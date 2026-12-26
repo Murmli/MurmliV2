@@ -10,8 +10,9 @@ public static class Extensions
         this IDistributedApplicationBuilder builder,
         IResourceBuilder<ProjectResource> api,
         IResourceBuilder<NodeAppResource> auth
-    ) =>
-        builder
+    )
+    {
+        var admin = builder
             .AddDockerfile("admin", "../../admin")
             .WithBuildArg("API_ORIGIN", api.GetPublicUrl())
             .WithBuildArg("AUTH_ORIGIN", auth.GetPublicUrl())
@@ -31,4 +32,11 @@ public static class Extensions
                     container.Resources.Memory = "0.5Gi";
                 }
             );
+
+        var origin = admin.GetPublicUrl();
+        auth.WithEnvironment("ADMIN_ORIGIN", origin);
+        api.WithEnvironment("Admin__Origin", origin);
+
+        return admin;
+    }
 }

@@ -3,14 +3,23 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Murmli.Backend.Aspire.Tests.Infrastructure;
+using Npgsql;
 
 namespace Murmli.Backend.Aspire.Tests;
 
 [Collection<AppHostCollection>]
 public sealed class AuthenticationTests(AppHostFixture appHost) : IDisposable
 {
-    // Cookies would make Better Auth check the origin of later POST requests
+    private readonly string appleBundleIdentifier = appHost.App.Services.GetRequiredService<IConfiguration>()["Apple:BundleIdentifier"]!;
+
+    private readonly string appleServicesId = appHost.App.Services.GetRequiredService<IConfiguration>()["Apple:ServicesId"]!;
+
+    private readonly string adminOrigin = appHost.App.GetEndpoint("admin", "http").GetLeftPart(UriPartial.Authority);
+
+    // Each test decides itself which requests carry the session cookie
     private readonly HttpClient authClient = new(new SocketsHttpHandler { UseCookies = false })
     {
         BaseAddress = appHost.App.GetEndpoint("auth", "http"),
@@ -56,6 +65,212 @@ public sealed class AuthenticationTests(AppHostFixture appHost) : IDisposable
     }
 
     [Fact(Timeout = 60_000)]
+    public async Task SignInWithApple_TokensForAppAndAdminArea_LeadToSameUser()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var subject = CreateAppleSubject();
+
+        using var appSignInResponse = await SignInWithAppleAsync(appleBundleIdentifier, subject, origin: null, cancellationToken);
+        using var appTokenResponse = await GetTokenFromAppAsync(GetSessionToken(appSignInResponse), cancellationToken);
+        using var adminSignInResponse = await SignInWithAppleAsync(appleServicesId, subject, adminOrigin, cancellationToken);
+        using var adminTokenResponse = await SendAsync(
+            HttpMethod.Get,
+            "/api/auth/token",
+            adminOrigin,
+            GetSessionCookie(adminSignInResponse),
+            cancellationToken
+        );
+
+        Assert.Equal(await ReadUserIdAsync(appTokenResponse, cancellationToken), await ReadUserIdAsync(adminTokenResponse, cancellationToken));
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task SignInWithApple_TokenForForeignAudience_ReturnsUnauthorized()
+    {
+        using var response = await SignInWithAppleAsync(
+            "com.example.foreign",
+            CreateAppleSubject(),
+            origin: null,
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task SignInWithApple_FromApp_ReturnsSessionInHeaderAndBody()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        using var signInResponse = await SignInWithAppleAsync(appleBundleIdentifier, CreateAppleSubject(), origin: null, cancellationToken);
+        var sessionToken = GetSessionToken(signInResponse);
+        using var tokenResponse = await GetTokenFromAppAsync(sessionToken, cancellationToken);
+
+        var signIn = await signInResponse.Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
+        // The header carries the token of the body plus its signature
+        Assert.StartsWith($"{signIn.GetProperty("token").GetString()}.", sessionToken);
+        Assert.Equal(HttpStatusCode.OK, tokenResponse.StatusCode);
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task SignInWithApple_FromAdminArea_ExposesNoSessionToScripts()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        using var response = await SignInWithAppleAsync(appleServicesId, CreateAppleSubject(), adminOrigin, cancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("; HttpOnly", Assert.Single(response.Headers.GetValues("Set-Cookie")));
+        Assert.False(response.Headers.Contains("set-auth-token"));
+        Assert.Empty(await response.Content.ReadAsStringAsync(cancellationToken));
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task SignInWithEmail_UnknownUserFromAdminArea_ReturnsUnauthorized()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/sign-in/email");
+        request.Headers.Add("Origin", adminOrigin);
+        request.Content = JsonContent.Create(new { email = "unknown@murmli.de", password = "password" });
+
+        using var response = await authClient.SendAsync(request, TestContext.Current.CancellationToken);
+
+        // 404 would mean the allowlist lacks the endpoint, 403 that trustedOrigins lacks the admin area
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task GetToken_RenewedSessionFromAdminArea_ReturnsOnlyAccessTokenToScripts()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var signInResponse = await SignInWithAppleAsync(appleServicesId, CreateAppleSubject(), adminOrigin, cancellationToken);
+        var cookie = GetSessionCookie(signInResponse);
+        // Better Auth renews a session older than a day on its next use and then repeats it in the header set-auth-token
+        await AgeSessionByTwoDaysAsync(cookie, cancellationToken);
+
+        using var response = await SendAsync(HttpMethod.Get, "/api/auth/token", adminOrigin, cookie, cancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("; HttpOnly", Assert.Single(response.Headers.GetValues("Set-Cookie")));
+        Assert.False(response.Headers.Contains("set-auth-token"));
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
+        Assert.Equal(["token"], body.EnumerateObject().Select(property => property.Name));
+    }
+
+    [Theory(Timeout = 60_000)]
+    [InlineData("/api/auth/get-session")]
+    [InlineData("/api/auth/list-sessions")]
+    public async Task GetSessions_FromAdminArea_ReturnsNotFound(string path)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var signInResponse = await SignInWithAppleAsync(appleServicesId, CreateAppleSubject(), adminOrigin, cancellationToken);
+
+        using var response = await SendAsync(HttpMethod.Get, path, adminOrigin, GetSessionCookie(signInResponse), cancellationToken);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task GetToken_CookieWithoutOrigin_ReturnsUnauthorized()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var signInResponse = await SignInWithAppleAsync(appleServicesId, CreateAppleSubject(), adminOrigin, cancellationToken);
+
+        using var response = await SendAsync(HttpMethod.Get, "/api/auth/token", origin: null, GetSessionCookie(signInResponse), cancellationToken);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Theory(Timeout = 60_000)]
+    [InlineData("https://foreign.example")]
+    [InlineData("null")]
+    public async Task SignInWithApple_FromForeignOrigin_ReturnsForbiddenWithoutRelease(string origin)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        using var preflightResponse = await SendAsync(HttpMethod.Options, "/api/auth/sign-in/social", origin, cookie: null, cancellationToken);
+        using var signInResponse = await SignInWithAppleAsync(appleServicesId, CreateAppleSubject(), origin, cancellationToken);
+
+        Assert.Equal((HttpStatusCode.Forbidden, HttpStatusCode.Forbidden), (preflightResponse.StatusCode, signInResponse.StatusCode));
+        Assert.False(preflightResponse.Headers.Contains("Access-Control-Allow-Origin"));
+        Assert.False(signInResponse.Headers.Contains("Access-Control-Allow-Origin"));
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task SignInWithApple_FromAdminArea_IsReleasedWithCredentials()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        using var preflightResponse = await SendAsync(
+            HttpMethod.Options,
+            "/api/auth/sign-in/social",
+            adminOrigin,
+            cookie: null,
+            cancellationToken
+        );
+        using var signInResponse = await SignInWithAppleAsync(appleServicesId, CreateAppleSubject(), adminOrigin, cancellationToken);
+
+        Assert.Equal((HttpStatusCode.NoContent, HttpStatusCode.OK), (preflightResponse.StatusCode, signInResponse.StatusCode));
+        Assert.Equal("content-type", Assert.Single(preflightResponse.Headers.GetValues("Access-Control-Allow-Headers")));
+        Assert.All(
+            [preflightResponse, signInResponse],
+            response =>
+            {
+                Assert.Equal(adminOrigin, Assert.Single(response.Headers.GetValues("Access-Control-Allow-Origin")));
+                Assert.Equal("true", Assert.Single(response.Headers.GetValues("Access-Control-Allow-Credentials")));
+            }
+        );
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task SignOut_FromAdminArea_EndsSession()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var signInResponse = await SignInWithAppleAsync(appleServicesId, CreateAppleSubject(), adminOrigin, cancellationToken);
+        var cookie = GetSessionCookie(signInResponse);
+
+        using var tokenResponse = await SendAsync(HttpMethod.Get, "/api/auth/token", adminOrigin, cookie, cancellationToken);
+        using var signOutResponse = await SendAsync(HttpMethod.Post, "/api/auth/sign-out", adminOrigin, cookie, cancellationToken);
+        using var tokenAfterSignOutResponse = await SendAsync(HttpMethod.Get, "/api/auth/token", adminOrigin, cookie, cancellationToken);
+
+        Assert.Equal(
+            (HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.Unauthorized),
+            (tokenResponse.StatusCode, signOutResponse.StatusCode, tokenAfterSignOutResponse.StatusCode)
+        );
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task SignOut_SessionDeletionFails_ReturnsErrorAndKeepsSession()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var signInResponse = await SignInWithAppleAsync(appleServicesId, CreateAppleSubject(), adminOrigin, cancellationToken);
+        var cookie = GetSessionCookie(signInResponse);
+
+        await ExecuteSqlAsync(
+            """
+            CREATE FUNCTION public.fail_session_deletion() RETURNS trigger LANGUAGE plpgsql
+            AS $$ BEGIN RAISE EXCEPTION 'The session deletion failed on purpose'; END $$;
+            CREATE TRIGGER fail_session_deletion BEFORE DELETE ON "better-auth".session
+            FOR EACH ROW EXECUTE FUNCTION public.fail_session_deletion()
+            """,
+            cancellationToken
+        );
+        try
+        {
+            using var signOutResponse = await SendAsync(HttpMethod.Post, "/api/auth/sign-out", adminOrigin, cookie, cancellationToken);
+
+            Assert.Equal(HttpStatusCode.InternalServerError, signOutResponse.StatusCode);
+            Assert.False(signOutResponse.Headers.Contains("Set-Cookie"));
+        }
+        finally
+        {
+            await ExecuteSqlAsync("DROP FUNCTION public.fail_session_deletion() CASCADE", CancellationToken.None);
+        }
+
+        using var tokenResponse = await SendAsync(HttpMethod.Get, "/api/auth/token", adminOrigin, cookie, cancellationToken);
+        Assert.Equal(HttpStatusCode.OK, tokenResponse.StatusCode);
+    }
+
+    [Fact(Timeout = 60_000)]
     public async Task SignInWithGoogle_InvalidIdToken_IsRejected()
     {
         using var response = await authClient.PostAsJsonAsync(
@@ -77,9 +292,7 @@ public sealed class AuthenticationTests(AppHostFixture appHost) : IDisposable
         Assert.Equal(HttpStatusCode.OK, signInResponse.StatusCode);
         var sessionToken = Assert.Single(signInResponse.Headers.GetValues("set-auth-token"));
 
-        using var tokenRequest = new HttpRequestMessage(HttpMethod.Get, "/api/auth/token");
-        tokenRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", sessionToken);
-        using var tokenResponse = await authClient.SendAsync(tokenRequest, cancellationToken);
+        using var tokenResponse = await GetTokenFromAppAsync(sessionToken, cancellationToken);
         Assert.Equal(HttpStatusCode.OK, tokenResponse.StatusCode);
         var accessToken = (await tokenResponse.Content.ReadFromJsonAsync<JsonElement>(cancellationToken)).GetProperty("token").GetString()!;
 
@@ -101,6 +314,87 @@ public sealed class AuthenticationTests(AppHostFixture appHost) : IDisposable
         Assert.False(signInAfterDeletionResponse.IsSuccessStatusCode);
     }
 
+    private static string CreateAppleSubject() => Guid.NewGuid().ToString();
+
+    private static string GetSessionToken(HttpResponseMessage signInResponse) =>
+        Assert.Single(signInResponse.Headers.GetValues("set-auth-token"));
+
+    private static string GetSessionCookie(HttpResponseMessage signInResponse) =>
+        Assert.Single(signInResponse.Headers.GetValues("Set-Cookie")).Split(';')[0];
+
+    private static async Task<string?> ReadUserIdAsync(HttpResponseMessage tokenResponse, CancellationToken cancellationToken)
+    {
+        var body = await tokenResponse.Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
+        using var payload = JsonDocument.Parse(Base64Url.DecodeFromChars(body.GetProperty("token").GetString()!.Split('.')[1]));
+        return payload.RootElement.GetProperty("sub").GetString();
+    }
+
+    private async Task AgeSessionByTwoDaysAsync(string cookie, CancellationToken cancellationToken)
+    {
+        var agedSessions = await ExecuteSqlAsync(
+            """UPDATE "better-auth".session SET "expiresAt" = "expiresAt" - interval '2 days' WHERE token = @token""",
+            cancellationToken,
+            // The cookie carries the stored token plus its signature
+            new NpgsqlParameter("token", cookie.Split('=', 2)[1].Split('.')[0])
+        );
+        Assert.Equal(1, agedSessions);
+    }
+
+    private async Task<int> ExecuteSqlAsync(string sql, CancellationToken cancellationToken, params NpgsqlParameter[] parameters)
+    {
+        await using var connection = new NpgsqlConnection(await appHost.App.GetConnectionStringAsync("murmli", cancellationToken));
+        await connection.OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(sql, connection);
+        command.Parameters.AddRange(parameters);
+        return await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
     private Task<HttpResponseMessage> SignInSeedUserAsync(CancellationToken cancellationToken) =>
         authClient.PostAsJsonAsync("/api/auth/sign-in/email", new { email = "test@murmli.de", password = "password" }, cancellationToken);
+
+    private async Task<HttpResponseMessage> SignInWithAppleAsync(
+        string audience,
+        string subject,
+        string? origin,
+        CancellationToken cancellationToken
+    )
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/sign-in/social");
+        request.Content = JsonContent.Create(new { provider = "apple", idToken = new { token = appHost.CreateAppleToken(audience, subject) } });
+        if (origin is not null)
+        {
+            request.Headers.Add("Origin", origin);
+        }
+
+        return await authClient.SendAsync(request, cancellationToken);
+    }
+
+    private async Task<HttpResponseMessage> GetTokenFromAppAsync(string sessionToken, CancellationToken cancellationToken)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/auth/token");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", sessionToken);
+        return await authClient.SendAsync(request, cancellationToken);
+    }
+
+    private async Task<HttpResponseMessage> SendAsync(
+        HttpMethod method,
+        string path,
+        string? origin,
+        string? cookie,
+        CancellationToken cancellationToken
+    )
+    {
+        using var request = new HttpRequestMessage(method, path);
+        if (origin is not null)
+        {
+            request.Headers.Add("Origin", origin);
+        }
+
+        if (cookie is not null)
+        {
+            request.Headers.Add("Cookie", cookie);
+        }
+
+        return await authClient.SendAsync(request, cancellationToken);
+    }
 }

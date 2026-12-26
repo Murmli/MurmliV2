@@ -1,15 +1,44 @@
+using System.Buffers.Text;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
+using Aspire.Hosting.JavaScript;
 using Microsoft.AspNetCore.Builder;
 
 namespace Murmli.Backend.Aspire.Tests.Infrastructure;
 
 public sealed class AppHostFixture : IAsyncLifetime
 {
+    private const string AppleKeyId = "murmli-test-apple-key";
+
+    private readonly RSA appleKey = RSA.Create(2048);
+
     // Stands in for RevenueCat, which the API asks to delete the customer of a deleted account
     private readonly WebApplication revenueCat = WebApplication.CreateSlimBuilder().Build();
 
     public DistributedApplication App { get; private set; } = null!;
+
+    public string CreateAppleToken(string audience, string subject)
+    {
+        var issuedAt = DateTimeOffset.UtcNow;
+        var header = Encode(new { alg = "RS256", kid = AppleKeyId });
+        var payload = Encode(
+            new
+            {
+                iss = "https://appleid.apple.com",
+                aud = audience,
+                sub = subject,
+                iat = issuedAt.ToUnixTimeSeconds(),
+                exp = issuedAt.AddMinutes(10).ToUnixTimeSeconds(),
+            }
+        );
+        var signature = appleKey.SignData(Encoding.ASCII.GetBytes($"{header}.{payload}"), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        return $"{header}.{payload}.{Base64Url.EncodeToString(signature)}";
+
+        static string Encode<T>(T value) => Base64Url.EncodeToString(JsonSerializer.SerializeToUtf8Bytes(value));
+    }
 
     public async ValueTask InitializeAsync()
     {
@@ -37,6 +66,13 @@ public sealed class AppHostFixture : IAsyncLifetime
             .CreateResourceBuilder(appHost.Resources.OfType<ProjectResource>().Single(resource => resource.Name == "api"))
             .WithEnvironment("ItemRefinement__Enabled", "false")
             .WithEnvironment("RevenueCat__BaseAddress", $"{revenueCat.Urls.Single()}/v2/");
+        appHost
+            .CreateResourceBuilder(appHost.Resources.OfType<NodeAppResource>().Single(resource => resource.Name == "auth"))
+            .WithEnvironment(
+                "NODE_OPTIONS",
+                $"--import={new Uri(Path.Combine(AppContext.BaseDirectory, "Infrastructure", "apple-keys.mjs")).AbsoluteUri}"
+            )
+            .WithEnvironment("APPLE_KEYS", CreateAppleKeys());
         App = await appHost.BuildAsync(cancellationToken);
         await App.StartAsync(cancellationToken);
         await App.ResourceNotifications.WaitForResourceHealthyAsync("api", cancellationToken);
@@ -54,5 +90,28 @@ public sealed class AppHostFixture : IAsyncLifetime
         }
 
         await revenueCat.DisposeAsync();
+        appleKey.Dispose();
+    }
+
+    private string CreateAppleKeys()
+    {
+        var parameters = appleKey.ExportParameters(includePrivateParameters: false);
+        return JsonSerializer.Serialize(
+            new
+            {
+                keys = new[]
+                {
+                    new
+                    {
+                        kty = "RSA",
+                        kid = AppleKeyId,
+                        use = "sig",
+                        alg = "RS256",
+                        n = Base64Url.EncodeToString(parameters.Modulus),
+                        e = Base64Url.EncodeToString(parameters.Exponent),
+                    },
+                },
+            }
+        );
     }
 }
