@@ -10,7 +10,7 @@ import {
 	provideBackend,
 	tokenUrl,
 } from "../../../testing/backend";
-import { fill, settle } from "../../../testing/page";
+import { fill, findButton, settle } from "../../../testing/page";
 import { Session } from "../../session/session";
 import { SignIn } from "./sign-in";
 
@@ -208,7 +208,7 @@ describe("SignIn", () => {
 		);
 		expect(findScripts(host)).toHaveLength(0);
 
-		await click(page.querySelector<HTMLButtonElement>("button.button"));
+		await click(findButton(`${provider} erneut laden`));
 		await finishScript(host, "load");
 
 		expect(readAlert()).toBeUndefined();

@@ -1,6 +1,12 @@
 import { Component, input, linkedSignal } from "@angular/core";
+import { NgIcon, provideIcons } from "@ng-icons/core";
+import { lucideCopy } from "@ng-icons/lucide";
+import { HlmButtonImports } from "@spartan-ng/helm/button";
+import { Message } from "../message/message";
 
 @Component({
+	imports: [HlmButtonImports, Message, NgIcon],
+	providers: [provideIcons({ lucideCopy })],
 	selector: "app-copy-text",
 	templateUrl: "./copy-text.html",
 })

@@ -29,8 +29,8 @@ export async function loseAnswer(call: TestRequest): Promise<void> {
 	await settle();
 }
 
-/** The open dialog. It is at the end of the body, not in the page that opened it. */
-export const findDialog = () => document.querySelector("[role=dialog]");
+/** The open confirmation. It is at the end of the body, not in the page that opened it. */
+export const findDialog = () => document.querySelector("#confirm-dialog");
 
 function findControl<Control extends HTMLElement>(
 	selector: string,
@@ -41,7 +41,7 @@ function findControl<Control extends HTMLElement>(
 		container.querySelectorAll<Control>(selector),
 	).find(
 		(candidate) =>
-			(candidate.getAttribute("aria-label") ?? candidate.textContent) === label,
+			(candidate.getAttribute("aria-label") ?? readText(candidate)) === label,
 	);
 	if (!control) {
 		throw new Error(`There is no ${selector} ${label}`);

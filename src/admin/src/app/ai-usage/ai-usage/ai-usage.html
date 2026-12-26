@@ -40,7 +40,7 @@
 @if (store.usage(); as usage) {
 	<section class="mt-10">
 		<h2 class="text-xl font-semibold">Summe vom {{ usage.from | date: "dd.MM.yyyy" }} bis {{ usage.to | date: "dd.MM.yyyy" }}</h2>
-		<dl class="mt-4 grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
+		<dl class="mt-4 grid gap-x-6 gap-y-4 @xl/page:grid-cols-2 @4xl/page:grid-cols-4">
 			@for (measure of measures; track measure) {
 				<div>
 					<dt class="text-ink-secondary">{{ labels[measure] }}</dt>

@@ -10,7 +10,7 @@ import { Settings } from "./settings/settings/settings";
 import { Start } from "./start/start";
 
 export const routes: Routes = [
-	{ path: "", component: Start },
+	{ path: "", component: Start, title: "Übersicht" },
 	{ path: "einstellungen", component: Settings, title: "Einstellungen" },
 	{ path: "ki-verbrauch", component: AiUsage, title: "Verbrauch der KI" },
 	{ path: "ki-preise", component: AiModelPrices, title: "KI-Preise" },

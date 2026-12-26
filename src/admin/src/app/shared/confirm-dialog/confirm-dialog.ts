@@ -1,5 +1,6 @@
 import { Dialog } from "@angular/cdk/dialog";
 import {
+	booleanAttribute,
 	Component,
 	DestroyRef,
 	inject,
@@ -8,31 +9,38 @@ import {
 	ViewContainerRef,
 	viewChild,
 } from "@angular/core";
+import { HlmButtonImports } from "@spartan-ng/helm/button";
 import { firstValueFrom } from "rxjs";
 
+const dialogId = "confirm-dialog";
+
 @Component({
+	imports: [HlmButtonImports],
 	selector: "app-confirm-dialog",
 	templateUrl: "./confirm-dialog.html",
 })
 export class ConfirmDialog {
 	readonly heading = input.required<string>();
 	readonly confirmLabel = input.required<string>();
+	/** For a step that deletes data. */
+	readonly isDestructive = input(false, { transform: booleanAttribute });
 	private readonly template = viewChild.required(TemplateRef);
 	private readonly dialog = inject(Dialog);
 	private readonly viewContainerRef = inject(ViewContainerRef);
 	private readonly destroyRef = inject(DestroyRef);
 
-	/** False when the person cancels, also with Escape, when this component is destroyed, or without opening when any dialog is open. */
+	/** False when the person cancels, also with Escape, when this component is destroyed, or without opening when another confirmation is open. */
 	async confirm(): Promise<boolean> {
 		if (
 			// A page may finish checking an entry after the person has left it, the CDK would then open a broken dialog
 			this.destroyRef.destroyed ||
 			// Holding Enter could open several, and closing one would free the page behind the others
-			this.dialog.openDialogs.length > 0
+			this.dialog.getDialogById(dialogId)
 		) {
 			return false;
 		}
 		const dialogRef = this.dialog.open<boolean>(this.template(), {
+			id: dialogId,
 			// Closes the dialog with this component, such as when the session ends
 			viewContainerRef: this.viewContainerRef,
 			ariaModal: true,
@@ -48,7 +56,10 @@ export class ConfirmDialog {
 				return true;
 			},
 			disableAnimations: true,
-			backdropClass: "bg-black/60",
+			backdropClass: [
+				"bg-black/10",
+				"supports-backdrop-filter:backdrop-blur-xs",
+			],
 			// Not as classes: max-width and max-height of the CDK are in no cascade layer and override Tailwind
 			width: "calc(100% - 2rem)",
 			maxWidth: "32rem",

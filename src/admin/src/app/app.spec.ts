@@ -1,3 +1,4 @@
+import { Location } from "@angular/common";
 import { HttpClient } from "@angular/common/http";
 import {
 	HttpTestingController,
@@ -22,6 +23,9 @@ import {
 	findDialog,
 	findLink,
 	loseAnswer,
+	readAlerts,
+	readText,
+	readTexts,
 	refuse,
 	settle,
 } from "../testing/page";
@@ -50,6 +54,7 @@ describe("App", () => {
 	});
 
 	afterEach(() => {
+		vi.unstubAllGlobals();
 		vi.useRealTimers();
 	});
 
@@ -93,9 +98,33 @@ describe("App", () => {
 		return backend.expectOne(adminUrl);
 	}
 
-	function focusSignOut(): void {
-		page.querySelector<HTMLButtonElement>("header button")?.focus();
+	const findNavigation = () =>
+		document.querySelector("nav[aria-label=Hauptnavigation]");
+
+	const readProgress = () =>
+		Array.from(page.querySelectorAll("app-progress-message"), readText);
+
+	async function readAccountMenu(): Promise<string | undefined> {
+		await click("Konto");
+		return document.querySelector("[role=menu]")?.textContent;
 	}
+
+	async function signOut(): Promise<void> {
+		await click("Konto");
+		await click("Abmelden");
+	}
+
+	async function copyAccountId(): Promise<void> {
+		await click("Konto");
+		await click("Konto-ID kopieren");
+	}
+
+	const usePhone = () =>
+		vi.stubGlobal("matchMedia", () => ({
+			matches: true,
+			addEventListener: () => undefined,
+			removeEventListener: () => undefined,
+		}));
 
 	async function follow(label: string): Promise<void> {
 		findLink(label).focus();
@@ -126,7 +155,7 @@ describe("App", () => {
 		await click("Erneut versuchen");
 		await signIn();
 
-		expect(page.querySelector("header")?.textContent).toContain("account-1");
+		expect(await readAccountMenu()).toContain("account-1");
 	});
 
 	it("shows the requested page only after the sign-in", async () => {
@@ -148,10 +177,12 @@ describe("App", () => {
 
 	it("marks the current page in the navigation", async () => {
 		await signIn();
-		const navigation = page.querySelector("header nav");
 		const readCurrent = () =>
-			navigation?.querySelector("[aria-current=page]")?.textContent;
+			findNavigation()
+				?.querySelector("[aria-current=page]")
+				?.textContent?.trim();
 
+		expect(findNavigation()).not.toBeNull();
 		expect(readCurrent()).toBeUndefined();
 
 		await TestBed.inject(Router).navigateByUrl("/einstellungen");
@@ -168,6 +199,9 @@ describe("App", () => {
 		expect(page.querySelector("main [role=status]")?.textContent).toContain(
 			"Dein Zugang wird geprüft",
 		);
+		expect(
+			findNavigation()?.querySelector("[href='/einstellungen']"),
+		).toBeNull();
 		expect(document.title).toBe("Murmli Admin");
 	});
 
@@ -177,7 +211,7 @@ describe("App", () => {
 
 		expect(page.querySelector("main h1")?.textContent).toBe("Kein Zugang");
 		expect(page.querySelector("main")?.textContent).toContain("account-1");
-		expect(page.querySelector("header nav")).toBeNull();
+		expect(findNavigation()).toBeNull();
 		expect(document.title).toBe("Murmli Admin");
 
 		await click("Erneut prüfen");
@@ -233,14 +267,14 @@ describe("App", () => {
 		await grantAccess();
 		await refuseAccess(late);
 
-		expect(page.querySelector("header")?.textContent).toContain("account-2");
+		expect(await readAccountMenu()).toContain("account-2");
 		expect(page.querySelector("router-outlet")).not.toBeNull();
 	});
 
 	it("checks the access anew after a sign-out", async () => {
 		await identify();
 		await refuseAccess();
-		await click("Abmelden");
+		await signOut();
 		backend.expectOne(signOutUrl).flush(null);
 		await settle();
 
@@ -254,8 +288,7 @@ describe("App", () => {
 
 	it("moves the focus to the sign-in when the person signs out while the access is checked", async () => {
 		await identify();
-		focusSignOut();
-		await click("Abmelden");
+		await signOut();
 		backend.expectOne(signOutUrl).flush(null);
 		await settle();
 
@@ -266,11 +299,11 @@ describe("App", () => {
 		await refuse(backend.expectOne(tokenUrl), 401);
 		void TestBed.inject(Session).restore();
 		await identify();
-		focusSignOut();
+		findButton("Konto").focus();
 		await grantAccess();
 
 		expect(page.querySelector("router-outlet")).not.toBeNull();
-		expect(document.activeElement).toBe(page.querySelector("header button"));
+		expect(document.activeElement).toBe(findButton("Konto"));
 	});
 
 	it("opens the account of the address after a reload and moves the focus only once it is lost", async () => {
@@ -295,7 +328,7 @@ describe("App", () => {
 		await signIn();
 		await follow("Credits");
 		await searchAccount();
-		await click("Abmelden");
+		await signOut();
 		await answer(backend.expectOne(signOutUrl), null);
 		void TestBed.inject(Session).restore();
 		await identify(2);
@@ -313,7 +346,7 @@ describe("App", () => {
 
 		await follow("Zur Startseite");
 
-		expect(page.querySelector("main h1")?.textContent).toBe("Admin-Bereich");
+		expect(page.querySelector("main h1")?.textContent).toBe("Übersicht");
 		expect(document.activeElement).toBe(page.querySelector("main"));
 	});
 
@@ -371,14 +404,113 @@ describe("App", () => {
 		backend.verify();
 	});
 
-	it("stays signed in and says so when the sign-out fails", async () => {
+	it("says that it signs out, sends nothing twice, and stays signed in when it fails", async () => {
 		await signIn();
-		await click("Abmelden");
+		await signOut();
+		await copyAccountId();
+		await signOut();
+
+		expect(readProgress()).toEqual(["Du wirst abgemeldet."]);
+
 		await refuse(backend.expectOne(signOutUrl), 500);
 
-		expect(page.querySelector("header")?.textContent).toContain("account-1");
+		expect(readProgress()).toEqual([]);
 		expect(page.querySelector("[role=alert]")?.textContent).toContain(
 			"Das Abmelden ist fehlgeschlagen",
 		);
+		expect(await readAccountMenu()).toContain("account-1");
+		expect(readAlerts()).toEqual([]);
+	});
+
+	it("copies the account id from the menu and forgets the outcome once the menu opens again", async () => {
+		const writeText = vi
+			.fn()
+			.mockResolvedValueOnce(undefined)
+			.mockRejectedValueOnce(new DOMException("", "NotAllowedError"));
+		vi.stubGlobal("navigator", { clipboard: { writeText } });
+		await signIn();
+		await copyAccountId();
+
+		expect(writeText).toHaveBeenCalledExactlyOnceWith("account-1");
+		expect(readTexts("header [role=status]")).toEqual(["Konto-ID kopiert."]);
+
+		await copyAccountId();
+
+		expect(readTexts("header [role=status]")).toEqual([""]);
+		expect(readAlerts()).toEqual([
+			"Das Kopieren ist fehlgeschlagen. Öffne das Menü noch einmal, markiere die Konto-ID und kopiere sie selbst.",
+		]);
+
+		await click("Konto");
+
+		expect(readAlerts()).toEqual([]);
+	});
+
+	it("collapses the navigation without leaving a cookie", async () => {
+		await signIn();
+		await click("Navigation ein- oder ausklappen");
+
+		expect(
+			findButton("Navigation ein- oder ausklappen").getAttribute(
+				"aria-expanded",
+			),
+		).toBe("false");
+		expect(document.cookie).toBe("");
+	});
+
+	it("opens the navigation of the phone and closes it with its button and with a page", async () => {
+		usePhone();
+		await signIn();
+		const toggle = findButton("Navigation ein- oder ausklappen");
+
+		expect(findNavigation()).toBeNull();
+		expect(toggle.getAttribute("aria-expanded")).toBe("false");
+
+		await click("Navigation ein- oder ausklappen");
+
+		expect(findNavigation()).not.toBeNull();
+		expect(toggle.getAttribute("aria-expanded")).toBe("true");
+
+		await click("Navigation schließen");
+
+		expect(findNavigation()).toBeNull();
+
+		await click("Navigation ein- oder ausklappen");
+		await click("Einstellungen");
+
+		expect(findNavigation()).toBeNull();
+		expect(page.querySelector("main h1")?.textContent).toBe("Einstellungen");
+	});
+
+	it("notices that a step back or the end of the access has closed the navigation of the phone", async () => {
+		usePhone();
+		TestBed.inject(Router).setUpLocationChangeListener();
+		await signIn();
+		await TestBed.inject(Router).navigateByUrl("/credits");
+		await settle();
+		await click("Navigation ein- oder ausklappen");
+
+		expect(findNavigation()).not.toBeNull();
+
+		TestBed.inject(Location).back();
+		await settle();
+
+		expect(findNavigation()).toBeNull();
+
+		await click("Navigation ein- oder ausklappen");
+
+		expect(findNavigation()).not.toBeNull();
+
+		await refuseAccess(await requestAdminData());
+
+		expect(findNavigation()).toBeNull();
+
+		await click("Erneut prüfen");
+		await signIn();
+
+		expect(page.querySelector("main h1")?.textContent).toBe(
+			"Seite nicht gefunden",
+		);
+		expect(findNavigation()).toBeNull();
 	});
 });
