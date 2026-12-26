@@ -36,6 +36,10 @@ public class CreditLedgerTelemetryTests(PostgresFixture postgres)
         await CreditSteps.DebitAsync(api, accountId, "debit-2", 5);
         await CreditSteps.ReverseAsync(api, accountId, "debit-2");
         await CreditSteps.ReverseAsync(api, accountId, "debit-2");
+        await CreditSteps.CorrectAsync(api, accountId, "credit", 5);
+        await CreditSteps.CorrectAsync(api, accountId, "credit", 5);
+        await CreditSteps.CorrectAsync(api, accountId, "deduction", -5);
+        await CreditSteps.CorrectAsync(api, accountId, "too much", -500);
         api.TimeProvider.SetUtcNow(expiryDate);
         await CreditSteps.GetBalanceAsync(api, accountId);
         await CreditSteps.GetBalanceAsync(api, accountId);
@@ -50,6 +54,7 @@ public class CreditLedgerTelemetryTests(PostgresFixture postgres)
                 ["quota|own"] = 2,
                 ["debit|own"] = 1,
                 ["reversal|own"] = 1,
+                ["correction|own"] = 2,
                 ["expiry|own"] = 2,
             },
             TestMetrics.SumByTags(metricSnapshots, BookingsMetric, BookingKindTag, BookingOriginTag)
@@ -98,6 +103,9 @@ public class CreditLedgerTelemetryTests(PostgresFixture postgres)
         const int secondGrant = 201020103;
         const int debit = 1737281905;
         const int price = 640517;
+        const int credit = 5550123;
+        const int deduction = 4440321;
+        const string reason = "reason in no telemetry";
         var activities = new List<Activity>();
         var logRecords = new List<LogRecord>();
         var metricSnapshots = new List<MetricSnapshot>();
@@ -113,6 +121,13 @@ public class CreditLedgerTelemetryTests(PostgresFixture postgres)
             var credits = await ReadBodyAsync(device, "/v1/credits");
             Assert.All([$"{startingCredits + secondGrant}", $"{price}"], value => Assert.Contains(value, credits, StringComparison.Ordinal));
             Assert.Contains($"{-debit}", await ReadBodyAsync(device, "/v1/credits/bookings"), StringComparison.Ordinal);
+            await CreditSteps.CorrectAsync(api, accountId, "credit", credit, reason);
+            await CreditSteps.CorrectAsync(api, accountId, "deduction", -deduction, reason);
+            Assert.Equal(
+                startingCredits + secondGrant + credit - deduction,
+                Assert.Single(await CreditSteps.GetBalancesAsync(api, accountId)).Balance
+            );
+            Assert.All(await CreditSteps.GetCorrectionsAsync(api, accountId), correction => Assert.Equal(reason, correction.Reason));
             await CreditSteps.RefundAsync(api, accountId, "grant-2");
             await CreditSteps.ReverseAsync(api, accountId, "debit");
             await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => CreditSteps.DebitAsync(api, accountId, "invalid", -debit));
@@ -129,6 +144,10 @@ public class CreditLedgerTelemetryTests(PostgresFixture postgres)
             $"{firstGrant - debit}",
             $"{startingCredits + firstGrant + secondGrant - debit}",
             $"{startingCredits + secondGrant}",
+            $"{credit}",
+            $"{deduction}",
+            $"{startingCredits + secondGrant + credit - deduction}",
+            reason,
             CreditBookingKind.StartingCredits.Key,
             CreditBookingKind.Quota.Key,
             CreditExpiryCause.StoreRefund.Key,
@@ -145,7 +164,7 @@ public class CreditLedgerTelemetryTests(PostgresFixture postgres)
         Assert.Contains(commandLogs, commandLog => commandLog.Contains("INSERT INTO billing.bookings"));
         if (recordSensitiveData)
         {
-            Assert.Contains(commandLogs, commandLog => commandLog.Contains($"{firstGrant}"));
+            Assert.All([$"{firstGrant}", reason], value => Assert.Contains(commandLogs, commandLog => commandLog.Contains(value)));
         }
         else
         {

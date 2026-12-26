@@ -6,7 +6,8 @@ internal sealed record StoredCredits(
     int BalanceRowCount,
     IReadOnlyList<CreditLot> Lots,
     IReadOnlyList<CreditBooking> Bookings,
-    IReadOnlyList<CreditBookingLot> BookingLots
+    IReadOnlyList<CreditBookingLot> BookingLots,
+    IReadOnlyList<CreditCorrection> Corrections
 )
 {
     // Tests tell lots apart by their granted amount

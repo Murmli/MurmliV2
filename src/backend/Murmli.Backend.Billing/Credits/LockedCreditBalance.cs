@@ -87,6 +87,62 @@ public sealed class LockedCreditBalance
         return true;
     }
 
+    // The repetition comes first: the balance may no longer cover a deduction that is already booked
+    internal async Task<CreditCorrectionResult> CorrectAsync(
+        Guid operationId,
+        int amount,
+        string reason,
+        Guid authorAccountId,
+        CancellationToken cancellationToken
+    )
+    {
+        var operation = CreateOperation($"correction:{operationId}");
+        if (await ledger.IsBookedAsync(operation, cancellationToken))
+        {
+            return CreditCorrectionResult.AlreadyBooked;
+        }
+
+        if (balance.IsRefundLocked)
+        {
+            return CreditCorrectionResult.RefundLocked;
+        }
+
+        if (amount > 0)
+        {
+            ledger.AddGrant(
+                operation,
+                new CreditLot
+                {
+                    Id = Guid.NewGuid(),
+                    AccountId = AccountId,
+                    Kind = CreditBookingKind.Correction,
+                    Amount = amount,
+                    CreatedAt = Now,
+                }
+            );
+        }
+        else if (lots.GetTotal() + amount >= 0)
+        {
+            ledger.AddDeduction(operation, lots, -amount);
+        }
+        else
+        {
+            return CreditCorrectionResult.NotCovered;
+        }
+
+        context
+            .Set<CreditCorrection>()
+            .Add(
+                new CreditCorrection
+                {
+                    BookingId = operation.BookingId,
+                    Reason = reason,
+                    AuthorAccountId = await ledger.LockNamedAccountAsync(authorAccountId, cancellationToken),
+                }
+            );
+        return CreditCorrectionResult.Booked;
+    }
+
     private async Task<bool> IsConsumedAsync(string subscriptionId, CancellationToken cancellationToken) =>
         await context
             .Set<CreditBookingLot>()

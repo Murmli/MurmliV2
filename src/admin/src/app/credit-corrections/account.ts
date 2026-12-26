@@ -1,0 +1,31 @@
+/** The balance is always the one of the account itself, also while somebody else pays for it. */
+export interface Account {
+	readonly accountId: string;
+	readonly displayName: string | null;
+	readonly createdAt: number;
+	readonly balance: number;
+	readonly isPaidByOther: boolean;
+	readonly isRefundLocked: boolean;
+}
+
+export interface AccountSearchResult {
+	readonly accounts: readonly Account[];
+	readonly hasMore: boolean;
+}
+
+/** A negative amount is a deduction. */
+export interface CreditCorrection {
+	readonly amount: number;
+	readonly reason: string;
+}
+
+export interface BookedCreditCorrection extends CreditCorrection {
+	readonly bookedAt: number;
+	readonly authorDisplayName: string | null;
+}
+
+/** The newest correction first. */
+export interface AccountCredits {
+	readonly account: Account;
+	readonly corrections: readonly BookedCreditCorrection[];
+}

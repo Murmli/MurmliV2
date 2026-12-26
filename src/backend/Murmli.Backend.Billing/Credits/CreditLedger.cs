@@ -173,16 +173,80 @@ public sealed class CreditLedger
         );
 
     // For a lookup only: the unit that debits checks the cover again under its lock
-    public IQueryable<Guid> GetCoveredAccountIds()
+    public IQueryable<Guid> GetCoveredAccountIds() =>
+        GetUnexpiredLots().GroupBy(lot => lot.AccountId).Where(lots => lots.Sum(lot => (long)lot.Remaining) > 0).Select(lots => lots.Key);
+
+    // To show only: neither locks nor books what is due. An account that is gone is missing
+    public Task<List<CreditBalanceState>> GetBalancesAsync(IReadOnlyCollection<Guid> accountIds, CancellationToken cancellationToken = default)
     {
-        var now = timeProvider.GetUtcNow();
+        var lots = GetUnexpiredLots();
+        var payers = context.GetCreditPayers();
         return context
-            .Set<CreditLot>()
-            .Where(lot => lot.ExpiredAt == null && (lot.ExpiresAt == null || lot.ExpiresAt > now))
-            .GroupBy(lot => lot.AccountId)
-            .Where(lots => lots.Sum(lot => (long)lot.Remaining) > 0)
-            .Select(lots => lots.Key);
+            .Users.Where(user => accountIds.Contains(user.Id))
+            .Select(user => new CreditBalanceState(
+                user.Id,
+                lots.Where(lot => lot.AccountId == user.Id).Sum(lot => (long)lot.Remaining),
+                payers.Any(payer => payer.AccountId == user.Id && payer.PayerAccountId != user.Id),
+                context.Set<CreditBalance>().Any(balance => balance.AccountId == user.Id && balance.IsRefundLocked)
+            ))
+            .ToListAsync(cancellationToken);
     }
+
+    // Always the own balance, also of a member of a shared subscription
+    public async Task<CreditCorrectionResult> CorrectAsync(
+        Guid accountId,
+        Guid operationId,
+        int amount,
+        string reason,
+        Guid authorAccountId,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (amount == 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(amount), "The amount must not be zero.");
+        }
+
+        var result = CreditCorrectionResult.AccountGone;
+        var isExecuted = await ExecuteAsync(
+            accountId,
+            async (balance, attemptCancellationToken) =>
+                result = await balance.CorrectAsync(operationId, amount, reason, authorAccountId, attemptCancellationToken),
+            cancellationToken
+        );
+        // A repeated attempt may find the account gone after an earlier one had set a result
+        return isExecuted ? result : CreditCorrectionResult.AccountGone;
+    }
+
+    // Newest first, for the admin area only: the app shows neither the reason nor who corrected
+    public Task<List<CreditCorrectionEntry>> GetCorrectionsAsync(Guid accountId, CancellationToken cancellationToken = default) =>
+        context
+            .Set<CreditBooking>()
+            .Where(booking => booking.AccountId == accountId)
+            .Join(
+                context.Set<CreditCorrection>(),
+                booking => booking.Id,
+                correction => correction.BookingId,
+                (booking, correction) =>
+                    new
+                    {
+                        booking.Id,
+                        booking.Amount,
+                        booking.BookedAt,
+                        correction.Reason,
+                        correction.AuthorAccountId,
+                    }
+            )
+            .OrderByDescending(correction => correction.BookedAt)
+            .ThenByDescending(correction => correction.Id)
+            .LeftJoin(
+                context.Users,
+                correction => correction.AuthorAccountId,
+                user => user.Id,
+                (correction, user) =>
+                    new CreditCorrectionEntry(correction.Amount, correction.Reason, correction.BookedAt, user == null ? null : user.DisplayName)
+            )
+            .ToListAsync(cancellationToken);
 
     // By lots, not by the time of the bookings: a reversal can still give credits back to an earlier period
     public Task<List<CreditUsage>> GetUsageOfRunningPeriodAsync(Guid accountId, CancellationToken cancellationToken = default)
@@ -434,10 +498,16 @@ public sealed class CreditLedger
         return await LockBalanceAsync(accountId, cancellationToken);
     }
 
-    private Task<bool> IsBookedAsync(CreditOperation operation, CancellationToken cancellationToken) =>
+    internal Task<bool> IsBookedAsync(CreditOperation operation, CancellationToken cancellationToken) =>
         context
             .Set<CreditBooking>()
             .AnyAsync(booking => booking.AccountId == operation.AccountId && booking.OperationId == operation.Id, cancellationToken);
+
+    private IQueryable<CreditLot> GetUnexpiredLots()
+    {
+        var now = timeProvider.GetUtcNow();
+        return context.Set<CreditLot>().Where(lot => lot.ExpiredAt == null && (lot.ExpiresAt == null || lot.ExpiresAt > now));
+    }
 
     private IQueryable<CreditLot> OpenLotsOf(Guid accountId) =>
         context.Set<CreditLot>().Where(lot => lot.AccountId == accountId && lot.ExpiredAt == null);
@@ -513,6 +583,18 @@ public sealed class CreditLedger
     private void AddDebit(CreditOperation operation, CreditActionKind actionKind, Guid orderingAccountId, List<CreditLot> lots, int amount)
     {
         AddBooking(operation, CreditBookingKind.Debit, -amount, actionKind: actionKind, orderingAccountId: orderingAccountId);
+        TakeFromLots(operation, lots, amount);
+    }
+
+    // Only what the lots cover, so none falls below zero
+    internal void AddDeduction(CreditOperation operation, List<CreditLot> lots, int amount)
+    {
+        AddBooking(operation, CreditBookingKind.Correction, -amount);
+        TakeFromLots(operation, lots, amount);
+    }
+
+    private void TakeFromLots(CreditOperation operation, List<CreditLot> lots, int amount)
+    {
         var sources = InOrderOfUse(lots.Where(lot => lot.Remaining > 0)).ToList();
         var outstanding = amount;
         foreach (var lot in sources)
@@ -535,7 +617,7 @@ public sealed class CreditLedger
             CreditBookingKind.Reversal,
             -debit.Amount,
             actionKind: debit.ActionKind,
-            orderingAccountId: await LockOrderingAccountAsync(debit.OrderingAccountId, cancellationToken)
+            orderingAccountId: await LockNamedAccountAsync(debit.OrderingAccountId, cancellationToken)
         );
         var changes = await context
             .Set<CreditBookingLot>()
@@ -565,8 +647,8 @@ public sealed class CreditLedger
         }
     }
 
-    // Null if it was deleted since the debit was read: the reversal must not name it any more
-    private async Task<Guid?> LockOrderingAccountAsync(Guid? accountId, CancellationToken cancellationToken) =>
+    // Null if it was deleted in the meantime: what this unit writes must not name it any more
+    internal async Task<Guid?> LockNamedAccountAsync(Guid? accountId, CancellationToken cancellationToken) =>
         await context
             .Database.SqlQuery<Guid>($"SELECT account_id AS \"Value\" FROM billing.balances WHERE account_id = {accountId} FOR KEY SHARE")
             .ToListAsync(cancellationToken)

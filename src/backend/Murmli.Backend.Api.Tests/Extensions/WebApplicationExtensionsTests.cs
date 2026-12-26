@@ -255,7 +255,24 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
             [addPrice, changePrice, deletePrice],
             operation => Assert.True(operation.GetProperty("requestBody").GetProperty("content").TryGetProperty("application/json", out _))
         );
+        var searchAccounts = paths.GetProperty(AdminAccountSteps.SearchPath).GetProperty("post");
+        AssertDescribedOperation(searchAccounts, ["200", "400", "403", "503"]);
+        var readCredits = paths.GetProperty(AdminAccountSteps.CreditsPath).GetProperty("post");
+        AssertDescribedOperation(readCredits, ["200", "400", "403", "404", "410", "503"]);
+        var correctCredits = paths.GetProperty(AdminAccountSteps.CorrectionsPath).GetProperty("post");
+        AssertDescribedOperation(correctCredits, ["200", "400", "403", "404", "409", "410", "503"]);
+        AssertTakesOperationId(correctCredits);
+        Assert.All(
+            [searchAccounts, readCredits, correctCredits],
+            operation => Assert.True(operation.GetProperty("requestBody").GetProperty("content").TryGetProperty("application/json", out _))
+        );
         var schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
+        Assert.True(schemas.TryGetProperty("AdminAccountSearchRequest", out _));
+        Assert.True(schemas.TryGetProperty("AdminAccountSearchResponse", out _));
+        Assert.True(schemas.TryGetProperty("AdminAccountCreditsRequest", out _));
+        Assert.True(schemas.TryGetProperty("AdminAccountCreditsResponse", out _));
+        Assert.True(schemas.TryGetProperty("AdminCreditCorrectionRequest", out _));
+        Assert.True(schemas.TryGetProperty("AdminAccountResponse", out _));
         Assert.True(schemas.TryGetProperty("AiModelPriceListResponse", out _));
         Assert.True(schemas.TryGetProperty("AiModelPriceAdditionRequest", out _));
         Assert.True(schemas.TryGetProperty("AiModelPriceChangeRequest", out _));
@@ -393,7 +410,7 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
         Assert.Equal([ApiHost.AdminOrigin], response.Headers.GetValues(AllowedOriginHeader));
         Assert.Equal(["DELETE"], response.Headers.GetValues("Access-Control-Allow-Methods"));
-        Assert.Equal(["authorization,x-custom"], response.Headers.GetValues("Access-Control-Allow-Headers"));
+        Assert.Equal(["authorization,murmli-operation-id,x-custom"], response.Headers.GetValues("Access-Control-Allow-Headers"));
         Assert.False(response.Headers.Contains("Access-Control-Allow-Credentials"));
     }
 
@@ -485,7 +502,7 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
         using var request = new HttpRequestMessage(HttpMethod.Options, ProtectedPath);
         request.Headers.Add("Origin", origin);
         request.Headers.Add("Access-Control-Request-Method", "DELETE");
-        request.Headers.Add("Access-Control-Request-Headers", "authorization,x-custom");
+        request.Headers.Add("Access-Control-Request-Headers", "authorization,murmli-operation-id,x-custom");
         return await api.HttpClient.SendAsync(request, TestContext.Current.CancellationToken);
     }
 

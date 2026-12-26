@@ -1,11 +1,12 @@
 import { DatePipe } from "@angular/common";
 import { httpResource } from "@angular/common/http";
-import { Component, computed, input, signal } from "@angular/core";
+import { Component, computed, input, model, signal } from "@angular/core";
 
 export interface Change<Value> {
 	readonly action?: string;
-	readonly oldValue: Value | null;
-	readonly newValue: Value | null;
+	readonly reason?: string;
+	readonly oldValue?: Value | null;
+	readonly newValue?: Value | null;
 	readonly changedAt: number;
 	readonly changedBy: string | null;
 }
@@ -20,9 +21,9 @@ export class ChangeHistory<Value> {
 	/** The changes, the newest first, or the address of an endpoint that answers with them. */
 	readonly source = input.required<string | readonly Change<Value>[]>();
 	readonly subject = input.required<string>();
-	/** Null where nothing was stored. */
-	readonly describeValue = input.required<(value: Value | null) => string>();
-	protected readonly isOpen = signal(false);
+	/** Null where nothing was stored. Without it the history shows no values, the action then says what happened. */
+	readonly describeValue = input<(value: Value | null) => string>();
+	readonly isOpen = model(false);
 	// HttpResource.reload() does nothing while an older answer is still on its way
 	private readonly reloads = signal(0);
 	protected readonly history = httpResource<{

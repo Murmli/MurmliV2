@@ -380,6 +380,32 @@ public static class WebApplicationExtensions
             .WithDescription(
                 "Deletes a price if its state is still the expected one, and records the change. The values and the problem types are described in docs/api.md."
             );
+        adminEndpoints
+            .MapPost("/accounts/search", AdminAccountEndpoints.SearchAsync)
+            .Produces<AdminAccountSearchResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .WithDescription(
+                "Finds accounts by their ID or a part of their display name, with their credit balance. The term, the order, the limit and the problem types are described in docs/api.md."
+            );
+        adminEndpoints
+            .MapPost("/accounts/credits", AdminAccountEndpoints.GetCreditsAsync)
+            .Produces<AdminAccountCreditsResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .WithDescription(
+                "Shows the credit balance of an account and its corrections, the newest first. The values and the problem types are described in docs/api.md."
+            );
+        adminEndpoints
+            .MapPost("/accounts/credit-corrections", AdminAccountEndpoints.CorrectCreditsAsync)
+            .Produces<AdminAccountResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .WithDescription(
+                "Adds credits to the own balance of an account or takes some from it, and records who did it and why. The operation ID, the limits and the problem types are described in docs/api.md."
+            );
         version1.MapGet("/products", ProductEndpoints.SearchAsync);
         var syncOptions = application.Services.GetRequiredService<IOptions<SyncOptions>>().Value;
         version1

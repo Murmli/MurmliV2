@@ -18,16 +18,21 @@
 						@if (change.action) {
 							<p class="font-semibold">{{ change.action }}</p>
 						}
-						<dl class="flex flex-wrap gap-x-6 wrap-anywhere">
-							<div class="flex gap-2">
-								<dt class="shrink-0 text-ink-secondary">Bisher</dt>
-								<dd>{{ describeValue()(change.oldValue) }}</dd>
-							</div>
-							<div class="flex gap-2">
-								<dt class="shrink-0 text-ink-secondary">Neu</dt>
-								<dd class="font-semibold">{{ describeValue()(change.newValue) }}</dd>
-							</div>
-						</dl>
+						@if (change.reason) {
+							<p class="wrap-anywhere">{{ change.reason }}</p>
+						}
+						@if (describeValue(); as describe) {
+							<dl class="flex flex-wrap gap-x-6 wrap-anywhere">
+								<div class="flex gap-2">
+									<dt class="shrink-0 text-ink-secondary">Bisher</dt>
+									<dd>{{ describe(change.oldValue ?? null) }}</dd>
+								</div>
+								<div class="flex gap-2">
+									<dt class="shrink-0 text-ink-secondary">Neu</dt>
+									<dd class="font-semibold">{{ describe(change.newValue ?? null) }}</dd>
+								</div>
+							</dl>
+						}
 					</li>
 				} @empty {
 					<li class="text-ink-secondary">Bisher keine Änderung.</li>

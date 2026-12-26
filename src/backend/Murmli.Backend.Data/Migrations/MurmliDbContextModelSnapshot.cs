@@ -491,6 +491,30 @@ namespace Murmli.Backend.Data.Migrations
                     b.ToTable("booking_lots", "billing");
                 });
 
+            modelBuilder.Entity("Murmli.Backend.Data.Billing.CreditCorrection", b =>
+                {
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("booking_id");
+
+                    b.Property<Guid?>("AuthorAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("author_account_id");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.HasKey("BookingId")
+                        .HasName("pk_corrections");
+
+                    b.HasIndex("AuthorAccountId")
+                        .HasDatabaseName("ix_corrections_author_account_id");
+
+                    b.ToTable("corrections", "billing");
+                });
+
             modelBuilder.Entity("Murmli.Backend.Data.Billing.CreditLot", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1669,6 +1693,22 @@ namespace Murmli.Backend.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_booking_lots_lots_lot_id");
+                });
+
+            modelBuilder.Entity("Murmli.Backend.Data.Billing.CreditCorrection", b =>
+                {
+                    b.HasOne("Murmli.Backend.Data.Billing.CreditBalance", null)
+                        .WithMany()
+                        .HasForeignKey("AuthorAccountId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_corrections_balances_author_account_id");
+
+                    b.HasOne("Murmli.Backend.Data.Billing.CreditBooking", null)
+                        .WithOne()
+                        .HasForeignKey("Murmli.Backend.Data.Billing.CreditCorrection", "BookingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_corrections_bookings_booking_id");
                 });
 
             modelBuilder.Entity("Murmli.Backend.Data.Billing.CreditLot", b =>

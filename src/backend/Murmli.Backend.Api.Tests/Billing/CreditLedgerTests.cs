@@ -13,6 +13,8 @@ public class CreditLedgerTests(PostgresFixture postgres) : IClassFixture<Postgre
 {
     private const string AuthUserId = "AuthUser0000000000000000000001";
 
+    private const string AuthorAuthUserId = "AuthUser0000000000000000000002";
+
     private static readonly DateTimeOffset Start = ApiHost.ClockStart;
 
     private static readonly DateTimeOffset ExpiryDate = Start.AddDays(10);
@@ -83,6 +85,8 @@ public class CreditLedgerTests(PostgresFixture postgres) : IClassFixture<Postgre
     [Theory]
     [InlineData("grant")]
     [InlineData("debit")]
+    [InlineData("credit")]
+    [InlineData("deduction")]
     public async Task Book_SameOperationConcurrently_BooksOnce(string operation)
     {
         await using var api = await StartApiAsync();
@@ -93,15 +97,27 @@ public class CreditLedgerTests(PostgresFixture postgres) : IClassFixture<Postgre
             Enumerable
                 .Range(0, 10)
                 .Select<int, Task>(_ =>
-                    operation == "grant"
-                        ? CreditSteps.GrantAsync(api, accountId, operation, 7)
-                        : CreditSteps.DebitAsync(api, accountId, operation, 7)
+                    operation switch
+                    {
+                        "grant" => CreditSteps.GrantAsync(api, accountId, operation, 7),
+                        "debit" => CreditSteps.DebitAsync(api, accountId, operation, 7),
+                        _ => CreditSteps.CorrectAsync(api, accountId, operation, operation == "credit" ? 7 : -7),
+                    }
                 )
         );
 
         var credits = await CreditQueries.ReadAsync(api, accountId);
         Assert.Equal(2, credits.Bookings.Count);
-        Assert.NotNull(credits.GetBooking(operation == "grant" ? CreditSteps.GetGrantOperationId(accountId, operation) : operation));
+        Assert.NotNull(
+            credits.GetBooking(
+                operation switch
+                {
+                    "grant" => CreditSteps.GetGrantOperationId(accountId, operation),
+                    "debit" => operation,
+                    _ => CreditSteps.GetCorrectionOperationId(accountId, operation),
+                }
+            )
+        );
     }
 
     [Fact]
@@ -113,11 +129,14 @@ public class CreditLedgerTests(PostgresFixture postgres) : IClassFixture<Postgre
 
         var debits = Task.WhenAll(Enumerable.Range(1, 10).Select(index => CreditSteps.DebitAsync(api, accountId, $"debit-{index}", 3)));
         var grants = Task.WhenAll(Enumerable.Range(1, 5).Select(index => CreditSteps.GrantAsync(api, accountId, $"grant-{index}", index)));
+        var credits = Task.WhenAll(Enumerable.Range(1, 5).Select(index => CreditSteps.CorrectAsync(api, accountId, $"credit-{index}", 10 * index)));
+        var deductions = Task.WhenAll(Enumerable.Range(1, 5).Select(index => CreditSteps.CorrectAsync(api, accountId, $"deduction-{index}", -4)));
 
         Assert.All(await debits, result => Assert.Equal(CreditDebitResult.Booked, result));
         Assert.All(await grants, isExecuted => Assert.True(isExecuted));
-        Assert.Equal(85, await CreditSteps.GetBalanceAsync(api, accountId));
-        Assert.Equal(16, (await CreditQueries.ReadAsync(api, accountId)).Bookings.Count);
+        Assert.All([.. await credits, .. await deductions], result => Assert.Equal(CreditCorrectionResult.Booked, result));
+        Assert.Equal(215, await CreditSteps.GetBalanceAsync(api, accountId));
+        Assert.Equal(26, (await CreditQueries.ReadAsync(api, accountId)).Bookings.Count);
     }
 
     [Fact]
@@ -584,6 +603,415 @@ public class CreditLedgerTests(PostgresFixture postgres) : IClassFixture<Postgre
     }
 
     [Fact]
+    public async Task CorrectAsync_Credit_AddsLotWithoutExpiryDateAndKeepsReasonAndAuthor()
+    {
+        await using var api = await StartApiAsync();
+        var accountId = await api.GetMeAsync(AuthUserId);
+        var authorAccountId = await api.GetMeAsync(AuthorAuthUserId);
+
+        Assert.Equal(CreditCorrectionResult.Booked, await CreditSteps.CorrectAsync(api, accountId, "credit", 30, "first reason", authorAccountId));
+
+        Assert.Equal(30, await CreditSteps.GetBalanceAsync(api, accountId));
+        Assert.Equal(0, await CreditSteps.GetBalanceAsync(api, authorAccountId));
+        var credits = await CreditQueries.ReadAsync(api, accountId);
+        var lot = Assert.Single(credits.Lots);
+        Assert.Equal(
+            (CreditBookingKind.Correction, 30, 30, (string?)null, (DateTimeOffset?)null, Start),
+            (lot.Kind, lot.Amount, lot.Remaining, lot.SubscriptionId, lot.ExpiresAt, lot.CreatedAt)
+        );
+        AssertBooking(credits, CreditSteps.GetCorrectionOperationId(accountId, "credit"), CreditBookingKind.Correction, null, 30, Start);
+        var correction = Assert.Single(credits.Corrections);
+        Assert.Equal(("first reason", (Guid?)authorAccountId), (correction.Reason, correction.AuthorAccountId));
+    }
+
+    [Fact]
+    public async Task CorrectAsync_DeductionFromSeveralLots_TakesThemInTheOrderOfUse()
+    {
+        await using var api = await StartApiAsync(startingCredits: 11);
+        var accountId = await api.GetMeAsync(AuthUserId);
+        api.TimeProvider.Advance(TimeSpan.FromMinutes(1));
+        await CreditSteps.CorrectAsync(api, accountId, "credit", 17);
+        await CreditSteps.GrantAsync(api, accountId, "grant-1", 13, ExpiryDate.AddDays(1));
+        await CreditSteps.GrantAsync(api, accountId, "grant-2", 15, ExpiryDate);
+
+        Assert.Equal(CreditCorrectionResult.Booked, await CreditSteps.CorrectAsync(api, accountId, "deduction-1", -16));
+        Assert.Equal(CreditCorrectionResult.Booked, await CreditSteps.CorrectAsync(api, accountId, "deduction-2", -25));
+
+        Assert.Equal(15, await CreditSteps.GetBalanceAsync(api, accountId));
+        var credits = await CreditQueries.ReadAsync(api, accountId);
+        var firstOperationId = CreditSteps.GetCorrectionOperationId(accountId, "deduction-1");
+        Assert.Equal([(13, -1), (15, -15)], credits.GetChanges(firstOperationId));
+        Assert.Equal([(11, -11), (13, -12), (17, -2)], credits.GetChanges(CreditSteps.GetCorrectionOperationId(accountId, "deduction-2")));
+        AssertBooking(credits, firstOperationId, CreditBookingKind.Correction, null, -16, Start.AddMinutes(1));
+    }
+
+    [Theory]
+    [InlineData(-30, CreditCorrectionResult.Booked, 0)]
+    [InlineData(-31, CreditCorrectionResult.NotCovered, 30)]
+    public async Task CorrectAsync_DeductionAtTheLimitOfTheBalance_BooksOnlyWhatIsCovered(int amount, CreditCorrectionResult result, int balance)
+    {
+        await using var api = await StartApiAsync();
+        var accountId = await api.GetMeAsync(AuthUserId);
+        await CreditSteps.GrantAsync(api, accountId, "grant-1", 10, ExpiryDate);
+        await CreditSteps.GrantAsync(api, accountId, "grant-2", 20);
+
+        Assert.Equal(result, await CreditSteps.CorrectAsync(api, accountId, "deduction", amount));
+
+        Assert.Equal(balance, await CreditSteps.GetBalanceAsync(api, accountId));
+        Assert.Equal(result == CreditCorrectionResult.Booked ? 3 : 2, (await CreditQueries.ReadAsync(api, accountId)).Bookings.Count);
+    }
+
+    [Fact]
+    public async Task CorrectAsync_DeductionBesideLotBelowZero_CoversTheTotalAndSkipsThatLot()
+    {
+        await using var api = await StartApiAsync();
+        var accountId = await api.GetMeAsync(AuthUserId);
+        await CreditSteps.GrantAsync(api, accountId, "grant-1", 10, ExpiryDate);
+        await CreditSteps.DebitAsync(api, accountId, "debit", 14);
+        await CreditSteps.GrantAsync(api, accountId, "grant-2", 30);
+
+        Assert.Equal(CreditCorrectionResult.NotCovered, await CreditSteps.CorrectAsync(api, accountId, "too much", -27));
+        Assert.Equal(CreditCorrectionResult.Booked, await CreditSteps.CorrectAsync(api, accountId, "deduction", -26));
+
+        Assert.Equal(0, await CreditSteps.GetBalanceAsync(api, accountId));
+        var credits = await CreditQueries.ReadAsync(api, accountId);
+        Assert.Equal([(10, -4), (30, 4)], credits.Rests);
+        Assert.Equal([(30, -26)], credits.GetChanges(CreditSteps.GetCorrectionOperationId(accountId, "deduction")));
+    }
+
+    [Fact]
+    public async Task CorrectAsync_LotPastExpiryDate_IsNeitherCoverNorTaken()
+    {
+        await using var api = await StartApiAsync();
+        var accountId = await api.GetMeAsync(AuthUserId);
+        await CreditSteps.GrantAsync(api, accountId, "grant-1", 50, ExpiryDate);
+        await CreditSteps.GrantAsync(api, accountId, "grant-2", 20);
+        api.TimeProvider.SetUtcNow(ExpiryDate);
+
+        Assert.Equal(CreditCorrectionResult.NotCovered, await CreditSteps.CorrectAsync(api, accountId, "too much", -21));
+        Assert.Equal(CreditCorrectionResult.Booked, await CreditSteps.CorrectAsync(api, accountId, "deduction", -20));
+
+        var credits = await CreditQueries.ReadAsync(api, accountId);
+        Assert.Equal([(20, -20)], credits.GetChanges(CreditSteps.GetCorrectionOperationId(accountId, "deduction")));
+        AssertBooking(credits, $"expiry:{credits.GetLot(50).Id}", CreditBookingKind.Expiry, CreditExpiryCause.Date, -50, ExpiryDate);
+    }
+
+    [Theory]
+    [InlineData(-30)]
+    [InlineData(-31)]
+    [InlineData(5)]
+    public async Task CorrectAsync_RepeatedOperation_IsAlreadyBookedWithoutEffect(int repeatedAmount)
+    {
+        await using var api = await StartApiAsync();
+        var accountId = await api.GetMeAsync(AuthUserId);
+        await CreditSteps.GrantAsync(api, accountId, "grant", 30);
+        await CreditSteps.CorrectAsync(api, accountId, "deduction", -30, "first reason");
+
+        Assert.Equal(
+            CreditCorrectionResult.AlreadyBooked,
+            await CreditSteps.CorrectAsync(api, accountId, "deduction", repeatedAmount, "other reason")
+        );
+
+        var credits = await CreditQueries.ReadAsync(api, accountId);
+        Assert.Equal([(30, 0)], credits.Rests);
+        Assert.Equal(2, credits.Bookings.Count);
+        Assert.Equal("first reason", Assert.Single(credits.Corrections).Reason);
+    }
+
+    [Fact]
+    public async Task CorrectAsync_NotCoveredOperationRepeatedAfterGrant_Books()
+    {
+        await using var api = await StartApiAsync();
+        var accountId = await api.GetMeAsync(AuthUserId);
+        Assert.Equal(CreditCorrectionResult.NotCovered, await CreditSteps.CorrectAsync(api, accountId, "deduction", -4));
+        await CreditSteps.GrantAsync(api, accountId, "grant", 10);
+
+        Assert.Equal(CreditCorrectionResult.Booked, await CreditSteps.CorrectAsync(api, accountId, "deduction", -4));
+
+        Assert.Equal([(10, 6)], (await CreditQueries.ReadAsync(api, accountId)).Rests);
+    }
+
+    [Theory]
+    [InlineData(5)]
+    [InlineData(-5)]
+    [InlineData(-21)]
+    public async Task CorrectAsync_AccountLockedAfterRefund_BooksNothingAndKeepsTheLock(int amount)
+    {
+        await using var api = await StartApiAsync();
+        var accountId = await api.GetMeAsync(AuthUserId);
+        await CreditSteps.GrantAsync(api, accountId, "refunded", 10);
+        await CreditSteps.CorrectAsync(api, accountId, "earlier", 3);
+        await CreditSteps.DebitAsync(api, accountId, "debit", 1);
+        await CreditSteps.RefundAsync(api, accountId, "refunded");
+        await CreditSteps.GrantAsync(api, accountId, "grant", 20);
+        var bookingCount = (await CreditQueries.ReadAsync(api, accountId)).Bookings.Count;
+
+        Assert.Equal(CreditCorrectionResult.RefundLocked, await CreditSteps.CorrectAsync(api, accountId, "correction", amount));
+        Assert.Equal(CreditCorrectionResult.AlreadyBooked, await CreditSteps.CorrectAsync(api, accountId, "earlier", 3));
+
+        Assert.True(await RevenueCatSteps.IsLockedAsync(api, accountId));
+        Assert.Equal(20, await CreditSteps.GetBalanceAsync(api, accountId));
+        Assert.Equal(bookingCount, (await CreditQueries.ReadAsync(api, accountId)).Bookings.Count);
+    }
+
+    [Theory]
+    [InlineData(5)]
+    [InlineData(-5)]
+    public async Task CorrectAsync_RefundLockCommitsWhileItWaits_BooksNothing(int amount)
+    {
+        await using var api = await StartApiAsync();
+        var accountId = await api.GetMeAsync(AuthUserId);
+        await CreditSteps.GrantAsync(api, accountId, "refunded", 10);
+        await CreditSteps.DebitAsync(api, accountId, "debit", 1);
+        var administration = new DatabaseAdministration(connectionString);
+        Task<bool> refund;
+        Task<CreditCorrectionResult> correction;
+        // Released, the balance goes to the refund first, so the correction waits until the lock is committed
+        await using (await administration.LockCreditBalanceAsync(accountId))
+        {
+            refund = CreditSteps.RefundAsync(api, accountId, "refunded");
+            await administration.WaitForLockWaitersAsync(1);
+            correction = CreditSteps.CorrectAsync(api, accountId, "correction", amount);
+            await administration.WaitForLockWaitersAsync(2);
+        }
+
+        Assert.True(await refund);
+        Assert.Equal(CreditCorrectionResult.RefundLocked, await correction);
+        Assert.Empty((await CreditQueries.ReadAsync(api, accountId)).Corrections);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CorrectAsync_DeletionOfTheAccountNotCommittedYet_WaitsAndReportsAccountGone(bool isOnlyMarked)
+    {
+        await using var api = await StartApiAsync();
+        var accountId = await api.GetMeAsync(AuthUserId);
+        var authorAccountId = await api.GetMeAsync(AuthorAuthUserId);
+        var administration = new DatabaseAdministration(connectionString);
+        Task<CreditCorrectionResult> correction;
+        await using (
+            var deletion = isOnlyMarked
+                ? await administration.BeginUserDeletionMarkerAsync(accountId)
+                : await administration.BeginUserDeletionAsync(accountId)
+        )
+        {
+            correction = CreditSteps.CorrectAsync(api, accountId, "credit", 10, authorAccountId: authorAccountId);
+            await administration.WaitForLockWaitersAsync(1);
+            await deletion.CommitAsync();
+        }
+
+        Assert.Equal(CreditCorrectionResult.AccountGone, await correction);
+        Assert.Empty((await CreditQueries.ReadAsync(api, accountId)).Bookings);
+    }
+
+    [Fact]
+    public async Task CorrectAsync_CommitIsLostAndDeletionStartsBeforeTheRepetition_ReportsAccountGone()
+    {
+        var commits = new LostCommitAnswer { ReachesDatabase = false };
+        await using var api = await ApiHost.StartAsync(
+            connectionString,
+            new Dictionary<string, string?> { ["Database:MaxRetryDelay"] = "00:00:00.010" },
+            interceptor: commits
+        );
+        var accountId = await api.GetMeAsync(AuthUserId);
+        var administration = new DatabaseAdministration(connectionString);
+        Task<CreditCorrectionResult> correction;
+        Task<HeldTransaction> deletion;
+        await using (await administration.LockCreditBalanceAsync(accountId))
+        {
+            commits.CommitsUntilLoss = 1;
+            correction = CreditSteps.CorrectAsync(api, accountId, "credit", 10);
+            await administration.WaitForLockWaitersAsync(1);
+            deletion = administration.BeginUserDeletionMarkerAsync(accountId);
+            await administration.WaitForLockWaitersAsync(2);
+        }
+
+        await using (var marker = await deletion)
+        {
+            await administration.WaitForLockWaitersAsync(1);
+            await marker.CommitAsync();
+        }
+
+        Assert.Equal(CreditCorrectionResult.AccountGone, await correction);
+        Assert.Equal(0, commits.CommitsUntilLoss);
+        Assert.Empty((await CreditQueries.ReadAsync(api, accountId)).Corrections);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CorrectAsync_AuthorIsDeleted_BooksWithoutAuthor(bool isDeletedMeanwhile)
+    {
+        await using var api = await StartApiAsync();
+        var accountId = await api.GetMeAsync(AuthUserId);
+        var authorAccountId = await api.GetMeAsync(AuthorAuthUserId);
+        var administration = new DatabaseAdministration(connectionString);
+        Task<CreditCorrectionResult> correction;
+        await using (var deletion = await administration.BeginUserDeletionAsync(authorAccountId))
+        {
+            if (!isDeletedMeanwhile)
+            {
+                await deletion.CommitAsync();
+            }
+
+            correction = CreditSteps.CorrectAsync(api, accountId, "credit", 10, "kept reason", authorAccountId);
+            if (isDeletedMeanwhile)
+            {
+                await administration.WaitForLockWaitersAsync(1);
+                await deletion.CommitAsync();
+            }
+        }
+
+        Assert.Equal(CreditCorrectionResult.Booked, await correction);
+        Assert.Equal(10, await CreditSteps.GetBalanceAsync(api, accountId));
+        Assert.Equal(new CreditCorrectionEntry(10, "kept reason", Start, null), Assert.Single(await CreditSteps.GetCorrectionsAsync(api, accountId)));
+    }
+
+    [Theory]
+    [InlineData("author")]
+    [InlineData("target")]
+    [InlineData("authorIsTarget")]
+    public async Task CorrectAsync_AccountDeletionWaitsForItsLock_KeepsOnlyTheCorrectionOfAnExistingAccount(string deletedAccount)
+    {
+        // Without retries a deadlock between the two would fail one of them
+        await using var api = await StartApiAsync(("Database:MaxRetryCount", "0"));
+        var accountId = await api.GetMeAsync(AuthUserId);
+        var authorAccountId = deletedAccount == "authorIsTarget" ? accountId : await api.GetMeAsync(AuthorAuthUserId);
+        await CreditSteps.CorrectAsync(api, accountId, "earlier", 3, authorAccountId: authorAccountId);
+        var administration = new DatabaseAdministration(connectionString);
+        Task<CreditCorrectionResult> correction;
+        Task<HttpStatusCode> deletion;
+        // The correction already holds both accounts when the table lock stops its first insert
+        await using (await administration.LockCreditBookingsTableAsync())
+        {
+            correction = CreditSteps.CorrectAsync(api, accountId, "credit", 4, authorAccountId: authorAccountId);
+            await administration.WaitForLockWaitersAsync(1);
+            deletion = api.DeleteMeAsync(deletedAccount == "author" ? AuthorAuthUserId : AuthUserId);
+            await administration.WaitForLockWaitersAsync(2);
+        }
+
+        Assert.Equal(CreditCorrectionResult.Booked, await correction);
+        Assert.Equal(HttpStatusCode.NoContent, await deletion);
+        var credits = await CreditQueries.ReadAsync(api, accountId);
+        if (deletedAccount == "author")
+        {
+            Assert.Equal([(3, 3), (4, 4)], credits.Rests);
+            Assert.All(credits.Corrections, stored => Assert.Null(stored.AuthorAccountId));
+        }
+        else
+        {
+            AssertEmpty(credits);
+        }
+
+        Assert.Equal(
+            credits.Corrections.Count,
+            await api.QueryDatabaseAsync(context => context.Set<CreditCorrection>().CountAsync(TestContext.Current.CancellationToken))
+        );
+    }
+
+    [Fact]
+    public async Task CorrectAsync_AccountsCorrectThemselvesAndEachOtherConcurrently_BooksAllWithoutDeadlock()
+    {
+        await using var api = await StartApiAsync(("Database:MaxRetryCount", "0"));
+        Guid[] accountIds = [await api.GetMeAsync(AuthUserId), await api.GetMeAsync(AuthorAuthUserId)];
+
+        var results = await Task.WhenAll(
+            Enumerable
+                .Range(0, 20)
+                .Select(index =>
+                    CreditSteps.CorrectAsync(api, accountIds[index % 2], $"credit-{index}", 1, authorAccountId: accountIds[index / 2 % 2])
+                )
+        );
+
+        Assert.All(results, result => Assert.Equal(CreditCorrectionResult.Booked, result));
+        foreach (var accountId in accountIds)
+        {
+            var credits = await CreditQueries.ReadAsync(api, accountId);
+            Assert.Equal(10, credits.Lots.Sum(lot => lot.Remaining));
+            Assert.Equal(accountIds.Order(), credits.Corrections.Select(correction => correction.AuthorAccountId!.Value).Distinct().Order());
+        }
+    }
+
+    [Fact]
+    public async Task CorrectAsync_AmountZero_ThrowsAndBooksNothing()
+    {
+        await using var api = await StartApiAsync();
+        var accountId = await api.GetMeAsync(AuthUserId);
+
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => CreditSteps.CorrectAsync(api, accountId, "correction", 0));
+
+        Assert.Empty((await CreditQueries.ReadAsync(api, accountId)).Bookings);
+    }
+
+    [Fact]
+    public async Task GetCorrectionsAsync_SeveralAuthors_ReturnsThoseOfTheAccountNewestFirstWithCurrentNames()
+    {
+        await using var api = await StartApiAsync();
+        var device = await SyncTestDevice.SignInAsync(api, firstSync: false);
+        var author = await SyncTestDevice.SignInAsync(api, firstSync: false);
+        await CreditSteps.CorrectAsync(api, device.AccountId, "credit", 30, "first reason", author.AccountId);
+        await CreditSteps.CorrectAsync(api, author.AccountId, "other account", 50);
+        await CreditSteps.DebitAsync(api, device.AccountId, "debit", 1);
+        api.TimeProvider.Advance(TimeSpan.FromMinutes(1));
+        await CreditSteps.CorrectAsync(api, device.AccountId, "deduction", -10, "second reason");
+        await author.SetDisplayNameAsync("Renamed author").SucceedAsync();
+
+        var corrections = await CreditSteps.GetCorrectionsAsync(api, device.AccountId);
+
+        Assert.Equal(
+            [
+                new CreditCorrectionEntry(-10, "second reason", Start.AddMinutes(1), device.DisplayName),
+                new CreditCorrectionEntry(30, "first reason", Start, "Renamed author"),
+            ],
+            corrections
+        );
+    }
+
+    [Fact]
+    public async Task GetBalancesAsync_SeveralAccounts_ReadsThemWithoutWaitingOrBooking()
+    {
+        await using var api = await StartApiAsync();
+        var accountId = await api.GetMeAsync(AuthUserId);
+        await CreditSteps.GrantAsync(api, accountId, "grant-1", 50, ExpiryDate);
+        await CreditSteps.GrantAsync(api, accountId, "grant-2", 20, ExpiryDate.AddMilliseconds(1));
+        await CreditSteps.CorrectAsync(api, accountId, "credit", 3);
+        var overdrawnAccountId = await api.GetMeAsync("AuthUser0000000000000000000003");
+        await CreditSteps.GrantAsync(api, overdrawnAccountId, "grant", 10);
+        await CreditSteps.DebitAsync(api, overdrawnAccountId, "debit", 14);
+        var lockedAccountId = await api.GetMeAsync("AuthUser0000000000000000000004");
+        await CreditSteps.GrantAsync(api, lockedAccountId, "grant", 10);
+        await CreditSteps.DebitAsync(api, lockedAccountId, "debit", 1);
+        await CreditSteps.RefundAsync(api, lockedAccountId, "grant");
+        var accountIdWithoutBalanceRow = await api.GetMeAsync(AuthorAuthUserId);
+        var administration = new DatabaseAdministration(connectionString);
+        await administration.RemoveCreditBalanceAsync(accountIdWithoutBalanceRow);
+        api.TimeProvider.SetUtcNow(ExpiryDate);
+
+        await using (await administration.LockCreditBalanceAsync(accountId))
+        {
+            Assert.Equal(
+                [
+                    new CreditBalanceState(accountId, 23, IsPaidByOther: false, IsRefundLocked: false),
+                    new CreditBalanceState(overdrawnAccountId, -4, IsPaidByOther: false, IsRefundLocked: false),
+                    new CreditBalanceState(lockedAccountId, 0, IsPaidByOther: false, IsRefundLocked: true),
+                    new CreditBalanceState(accountIdWithoutBalanceRow, 0, IsPaidByOther: false, IsRefundLocked: false),
+                ],
+                await CreditSteps.GetBalancesAsync(
+                    api,
+                    accountId,
+                    overdrawnAccountId,
+                    lockedAccountId,
+                    accountIdWithoutBalanceRow,
+                    Guid.NewGuid()
+                )
+            );
+        }
+
+        Assert.Equal([(3, 3), (20, 20), (50, 50)], (await CreditQueries.ReadAsync(api, accountId)).Rests);
+    }
+
+    [Fact]
     public async Task Book_AccountWithoutBalanceRow_BooksFirstGrantsConcurrently()
     {
         await using var api = await StartApiAsync();
@@ -633,6 +1061,7 @@ public class CreditLedgerTests(PostgresFixture postgres) : IClassFixture<Postgre
         var accountId = Guid.NewGuid();
 
         Assert.False(await CreditSteps.GrantAsync(api, accountId, "grant", 10));
+        Assert.Equal(CreditCorrectionResult.AccountGone, await CreditSteps.CorrectAsync(api, accountId, "credit", 10));
         Assert.Equal(CreditDebitResult.NotCovered, await CreditSteps.DebitAsync(api, accountId, "debit", 10));
         Assert.Equal(CreditBookingResult.AccountGone, await CreditSteps.ReverseAsync(api, accountId, "debit"));
         Assert.Equal(0, await CreditSteps.GetBalanceAsync(api, accountId));

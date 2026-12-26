@@ -168,6 +168,33 @@ public class SubscriptionQuotaTests(PostgresFixture postgres) : IClassFixture<Po
         Assert.Single((await CreditQueries.ReadAsync(api, accountId)).Bookings, booking => booking.Cause == CreditExpiryCause.StoreRefund);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Refund_CorrectionsBeforeAndDuringTheSubscription_DecidesOnTheLockAndTheBalance(bool hasOrder)
+    {
+        const int credit = 20;
+        const int deduction = 9;
+        await using var api = await StartApiAsync();
+        var accountId = await api.GetMeAsync(AuthUserId);
+        await CreditSteps.CorrectAsync(api, accountId, "credit", credit);
+        await SubscribeAsync(api, AuthUserId);
+        Assert.Equal(Quota + credit, await CreditSteps.GetBalanceAsync(api, accountId));
+        await CreditSteps.CorrectAsync(api, accountId, "deduction", -deduction);
+        Assert.Equal(Quota - deduction, (await CreditQueries.ReadAsync(api, accountId)).GetLot(Quota).Remaining);
+        if (hasOrder)
+        {
+            await CreditSteps.DebitAsync(api, accountId, "order", 1);
+        }
+
+        api.RevenueCat.SetSubscriptions(accountId, CreateExpiredSubscription("sub1", 0, 30));
+
+        await RefreshAsync(api, AuthUserId);
+
+        Assert.Equal(hasOrder, await IsLockedAsync(api, accountId));
+        Assert.Equal(hasOrder ? 0 : credit, await CreditSteps.GetBalanceAsync(api, accountId));
+    }
+
     [Fact]
     public async Task Refund_EarlierPeriodUsedByAnotherAccount_DoesNotLock()
     {

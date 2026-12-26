@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.EntityFrameworkCore;
+using Murmli.Backend.Api.Extensions;
 using Murmli.Backend.Data;
 
 namespace Murmli.Backend.Api.Products;
@@ -19,13 +20,13 @@ internal sealed class ProductSearch(MurmliDbContext context)
         var wordMatches = context.Products.AsQueryable();
         foreach (var word in words)
         {
-            var pattern = "%" + EscapeLikePattern(word) + "%";
+            var pattern = "%" + word.EscapeLikePattern() + "%";
             wordMatches = wordMatches.Where(product =>
                 EF.Functions.ILike(product.Name, pattern, "\\") || EF.Functions.ILike(product.Brand!, pattern, "\\")
             );
         }
 
-        var namePrefixPattern = EscapeLikePattern(string.Join(' ', words)) + "%";
+        var namePrefixPattern = string.Join(' ', words).EscapeLikePattern() + "%";
 
         return await codeMatches
             .Union(wordMatches)
@@ -73,8 +74,6 @@ internal sealed class ProductSearch(MurmliDbContext context)
             13 when code[0] == '0' && code.All(char.IsAsciiDigit) => [code, code[1..]],
             _ => [code],
         };
-
-    private static string EscapeLikePattern(string text) => text.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
 
     private static NutrientResponse? ToNutrientResponse(double? value, bool isEstimated) =>
         value is null ? null : new NutrientResponse(value.Value, isEstimated);

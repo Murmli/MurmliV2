@@ -37,6 +37,26 @@ public class CreditEndpointsTests(PostgresFixture postgres) : IClassFixture<Post
         );
     }
 
+    [Fact]
+    public async Task CreditEndpoints_Corrections_ReturnTheirAmountsWithoutReasonAndAuthor()
+    {
+        await using var api = await StartApiAsync();
+        var device = await SyncTestDevice.SignInAsync(api, firstSync: false);
+        var author = await SyncTestDevice.SignInAsync(api, firstSync: false);
+        await CreditSteps.CorrectAsync(api, device.AccountId, "credit", 30, "first reason", author.AccountId);
+        api.TimeProvider.Advance(TimeSpan.FromMinutes(1));
+        await CreditSteps.CorrectAsync(api, device.AccountId, "deduction", -10, "second reason", author.AccountId);
+
+        Assert.Equal(
+            """{"balance":20,"origin":"own","lots":[{"remaining":20,"expiresAt":null}],"period":null,"prices":[{"actionKind":"refineShoppingListItem","price":3}]}""",
+            await ReadBodyAsync(device, CreditsPath)
+        );
+        Assert.Equal(
+            $$"""{"bookings":[{"kind":"correction","cause":null,"actionKind":null,"amount":-10,"bookedAt":{{Start.AddMinutes(1).ToUnixTimeMilliseconds()}}},{"kind":"correction","cause":null,"actionKind":null,"amount":30,"bookedAt":{{Start.ToUnixTimeMilliseconds()}}}],"nextCursor":null}""",
+            await ReadBodyAsync(device, BookingsPath)
+        );
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
