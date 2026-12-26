@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* No page uses the copies yet, but Tailwind would ship their classes. Remove with the first import from helm, or its styles are missing */
+@source not "./helm";
+
 @theme {
 	--color-background: #fff9f1;
 	--color-ink: #2b2118;

@@ -20,7 +20,12 @@
 		"@angular/forms": "22.3.4",
 		"@angular/platform-browser": "22.3.4",
 		"@angular/router": "22.3.4",
+		"@ng-icons/core": "36.2.1",
+		"@ng-icons/lucide": "36.2.1",
 		"@ngrx/signals": "22.0.1",
+		"@spartan-ng/brain": "1.11.3",
+		"class-variance-authority": "0.7.1",
+		"cn": "0.5.2",
 		"rxjs": "7.8.2",
 		"tslib": "2.9.1"
 	},
@@ -33,6 +38,7 @@
 		"jsdom": "31.3.0",
 		"postcss": "8.5.35",
 		"tailwindcss": "4.3.5",
+		"tw-animate-css": "1.5.0",
 		"typescript": "6.0.3",
 		"vitest": "5.1.2"
 	}
