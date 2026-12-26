@@ -164,10 +164,12 @@ describe("CreditCorrections", () => {
 
 	const sendCredit = (amount = "50") => send("Gutschrift", amount, "Kulanz");
 
-	const readSummaries = () =>
-		Array.from(page.querySelectorAll("app-account-summary"), (summary) =>
-			readTexts("p, dd", summary).join(" "),
+	const readHits = () =>
+		Array.from(page.querySelectorAll("tbody tr"), (hit) =>
+			readTexts("p, td:not(:last-child)", hit),
 		);
+
+	const readAccount = () => readTexts("[data-slot=card-header] :is(p, dt, dd)");
 
 	describe("search", () => {
 		it("finds accounts and opens the chosen one at its address, which never contains the term", async () => {
@@ -187,9 +189,19 @@ describe("CreditCorrections", () => {
 			} satisfies AccountSearchResult);
 
 			expect(readTexts("[role=status]")).toEqual(["2 Konten gefunden."]);
-			expect(readSummaries()).toEqual([
-				`Erika Beispiel ${account.accountId} 01.03.2026 100`,
-				`Erika Beispiel ${twin.accountId} 01.03.2026 -1.234`,
+			expect(readHits()).toEqual([
+				[
+					"Erika Beispiel",
+					account.accountId,
+					"Angelegt am 01.03.2026",
+					"Kontostand 100",
+				],
+				[
+					"Erika Beispiel",
+					twin.accountId,
+					"Angelegt am 01.03.2026",
+					"Kontostand -1.234",
+				],
 			]);
 			expect(readAddress()).toBe("/credits");
 
@@ -201,7 +213,14 @@ describe("CreditCorrections", () => {
 
 			await answer(load, { account: twin, corrections: [] });
 
-			expect(readSummaries()).toHaveLength(1);
+			expect(readHits()).toEqual([]);
+			expect(readAccount()).toEqual([
+				"Erika Beispiel",
+				twin.accountId,
+				"Angelegt am 01.03.2026",
+				"Kontostand",
+				"-1.234",
+			]);
 			expect(readAddress()).toBe(`/credits/${twin.accountId}`);
 			expect(document.title).toBe("Credits korrigieren – Murmli Admin");
 		});
@@ -265,7 +284,7 @@ describe("CreditCorrections", () => {
 
 				expect(readAddress()).toBe("/credits");
 				expect(findInputs()[0].value).toBe("Erika");
-				expect(readSummaries()[0]).toContain("01.03.2026 100");
+				expect(readHits()[0]).toContain("Kontostand 100");
 
 				const call = expectSearch();
 
@@ -276,7 +295,7 @@ describe("CreditCorrections", () => {
 					hasMore: false,
 				});
 
-				expect(readSummaries()[0]).toContain("01.03.2026 7");
+				expect(readHits()[0]).toContain("Kontostand 7");
 			},
 		);
 	});
@@ -296,7 +315,10 @@ describe("CreditCorrections", () => {
 				],
 			});
 
-			expect(readSummaries()[0]).toContain(`Ohne Anzeigenamen ${ownAccountId}`);
+			expect(readAccount().slice(0, 2)).toEqual([
+				"Ohne Anzeigenamen",
+				ownAccountId,
+			]);
 			expect(readHistory()).toEqual([
 				["03.02.2026, 04:05 Uhr, Gelöschtes Konto", "-30", "Kulanz"],
 				["03.02.2026, 04:05 Uhr, Max Muster", "+1.500", "Kulanz"],
@@ -312,7 +334,7 @@ describe("CreditCorrections", () => {
 
 			await answer(load, { account, corrections: [] });
 
-			expect(readSummaries()).toHaveLength(1);
+			expect(readAccount()).toContain(account.accountId);
 		});
 
 		it.each([
@@ -346,7 +368,7 @@ describe("CreditCorrections", () => {
 				corrections: [correction],
 			});
 
-			expect(readSummaries()).toEqual([]);
+			expect(readAccount()).toEqual([]);
 
 			await answer(load, { account, corrections: [] });
 
@@ -400,7 +422,7 @@ describe("CreditCorrections", () => {
 			await showAccount();
 
 			expect(readAlerts()).toEqual([]);
-			expect(readSummaries()).toHaveLength(1);
+			expect(readAccount()).toContain(account.accountId);
 		});
 	});
 
@@ -474,7 +496,7 @@ describe("CreditCorrections", () => {
 			expect(readTexts("[role=status]")).toEqual([
 				"Die Korrektur ist gebucht, der Kontostand beträgt jetzt 1.590.",
 			]);
-			expect(readSummaries()[0]).toContain("01.03.2026 1.590");
+			expect(readAccount().at(-1)).toBe("1.590");
 			expect(readEntry()).toEqual([false, false, "", ""]);
 
 			await showAccount({ balance: 1590 }, [correction]);
@@ -493,7 +515,7 @@ describe("CreditCorrections", () => {
 			expect(readAlerts()).toEqual([
 				"Das Konto konnte nicht neu geladen werden. Diese Seite zeigt vielleicht einen alten Stand.",
 			]);
-			expect(readSummaries()[0]).toContain("01.03.2026 150");
+			expect(readAccount().at(-1)).toBe("150");
 
 			await click("Konto neu laden");
 			await showAccount({ balance: 150 }, [correction]);
@@ -670,7 +692,7 @@ describe("CreditCorrections", () => {
 			expect(readAlerts()).toEqual([
 				`Der Kontostand reicht für diesen Abzug nicht, er beträgt 40. ${kept}.`,
 			]);
-			expect(readSummaries()[0]).toContain("01.03.2026 40");
+			expect(readAccount().at(-1)).toBe("40");
 			expect(readEntry()).toEqual([false, true, "60", "Kulanz"]);
 		});
 
@@ -685,7 +707,7 @@ describe("CreditCorrections", () => {
 
 			await showAccount({ balance: 0, isRefundLocked: true });
 
-			expect(readSummaries()[0]).toContain("01.03.2026 0");
+			expect(readAccount().at(-1)).toBe("0");
 			expect(readAlerts()).toHaveLength(1);
 		});
 
@@ -705,7 +727,7 @@ describe("CreditCorrections", () => {
 				await refuse(expectLoad(), status, type);
 
 				expect(readAlerts()).toEqual([message]);
-				expect(readSummaries()).toEqual([]);
+				expect(readAccount()).toEqual([]);
 				expect(page.querySelector("form")).toBeNull();
 			},
 		);
