@@ -70,7 +70,7 @@ Nur ein Mensch ändert Werte, auch im Admin-Bereich, Agents nie. Ausgenommen sin
 
 1. Im [Admin-Bereich](admin.md#einstellungen) der Umgebung den Wert ändern und bestätigen ([#325](https://github.com/Murmli/MurmliV2/issues/325)). Das kann jedes Konto mit [Zugang](authentication.md#zugang-zum-admin-bereich).
 2. Den Wert in [Murmli/BackOffice#23](https://github.com/Murmli/BackOffice/issues/23) nachtragen.
-3. Den Standard der Umgebung anpassen, in Dev das GitHub-Secret `BILLING_DEFAULTS`, sonst gilt nach einem ungültigen oder fehlenden Eintrag wieder der alte Wert. GitHub zeigt ein Secret nicht an, deshalb immer das ganze JSON-Objekt mit allen Einstellungen neu setzen.
+3. Den Standard der Umgebung anpassen, in Dev das GitHub-Secret `BILLING_DEFAULTS`, sonst gilt nach einem ungültigen oder fehlenden Eintrag und nach dem Löschen der Datenbank wieder der alte Wert. GitHub zeigt ein Secret nicht an, deshalb immer das ganze JSON-Objekt mit allen Einstellungen neu setzen, der Admin-Bereich bietet es unter „Alle Werte für das Secret“ zum Kopieren an. Was dort fehlt, von Hand ergänzen: den Standard einer Einstellung, die erst eine neuere Version kennt, sonst startet diese nicht, und die Standards eines Produkts, das erst seit dem letzten Deploy im Secret steht, sonst startet die API ohne das Produkt, und es bekommt kein Kontingent ([Einstellungen je Produkt](#einstellungen-je-produkt)). Soll die Datenbank gelöscht werden, das geänderte Secret vorher deployen: Der Start legt nur fehlende Einträge an und nimmt dafür die Standards der laufenden Revision ([Anlegen beim Start](#anlegen-beim-start)).
 
 Was dabei gilt (`BillingSettingsEditor`):
 

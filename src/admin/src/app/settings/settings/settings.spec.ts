@@ -16,6 +16,7 @@ import {
 	readAlerts,
 	readDialog,
 	readHistory,
+	readTexts,
 	refuse,
 	settle,
 } from "../../../testing/page";
@@ -293,7 +294,9 @@ describe("Settings", () => {
 		await answer(change, { ...credits, value: "2000", storedValue: "2000" });
 
 		expect(readValues()).toEqual(["2.000", "11 Tage"]);
-		expect(page.querySelector("[role=status]")?.textContent).toBe(
+		expect(
+			page.querySelector("app-setting-item [role=status]")?.textContent,
+		).toBe(
 			"Gespeichert. Der neue Wert gilt spätestens nach 1 Minute und 30 Sekunden überall.",
 		);
 		expect(page.querySelector("form")).toBeNull();
@@ -526,9 +529,9 @@ describe("Settings", () => {
 		await loseAnswer(expectChange(credits));
 		await show({ ...credits, value: "2000", storedValue: "2000" });
 
-		expect(page.querySelector("[role=status]")?.textContent).toContain(
-			"Gespeichert.",
-		);
+		expect(
+			page.querySelector("app-setting-item [role=status]")?.textContent,
+		).toContain("Gespeichert.");
 		expect(readAlert()).toBeUndefined();
 		expect(readValues()).toEqual(["2.000"]);
 		expect(page.querySelector("form")).toBeNull();
@@ -621,5 +624,57 @@ describe("Settings", () => {
 		expect(page.querySelector("li")?.textContent).toBe(
 			"Bisher keine Änderung.",
 		);
+	});
+
+	describe("copying all values for the secret", () => {
+		const writeText = vi.fn();
+
+		beforeEach(() => {
+			writeText.mockResolvedValue(undefined);
+			vi.stubGlobal("navigator", { clipboard: { writeText } });
+		});
+
+		afterEach(() => {
+			vi.resetAllMocks();
+			vi.unstubAllGlobals();
+		});
+
+		it("copies the values in force as one JSON object of texts", async () => {
+			await show(
+				{ ...credits, storedValue: "12a", isValid: false },
+				retention,
+				shareable,
+			);
+			await click("BILLING_DEFAULTS kopieren");
+
+			expect(writeText).toHaveBeenCalledExactlyOnceWith(
+				'{"StartingCredits":"1234","RevenueCatEventRetention":"11.00:00:00","SubscriptionShareable.prodExample":"true"}',
+			);
+		});
+
+		it("withdraws its confirmation once a value has changed and then copies the new value", async () => {
+			await show(credits);
+			await click("BILLING_DEFAULTS kopieren");
+
+			expect(readTexts("app-copy-text [role=status]")).toEqual([
+				"BILLING_DEFAULTS kopiert.",
+			]);
+
+			await click("Ändern: Startguthaben");
+			await enter("2000");
+			await click("Speichern");
+			await click("Ändern");
+			await answer(expectChange(credits), {
+				...credits,
+				value: "2000",
+				storedValue: "2000",
+			});
+
+			expect(readTexts("app-copy-text [role=status]")).toEqual([""]);
+
+			await click("BILLING_DEFAULTS kopieren");
+
+			expect(writeText).toHaveBeenLastCalledWith('{"StartingCredits":"2000"}');
+		});
 	});
 });
