@@ -1475,7 +1475,7 @@ macOS verbirgt die Umgebung mancher Programme, zum Beispiel von `dotnet`. Ein so
 
 ### Gegenprobe
 
-Eine Simulation, die nie scheitert, beweist nichts. Vor dem ersten Vertrauen in die Simulation und nach größeren Umbauten am Kern werden deshalb nacheinander vier Fehler am Server und sechs in der App eingebaut; die Simulation muss die ersten fünf mit `--seeds 1-5 --steps 400` finden, die übrigen mit den Startwerten und dem Modus aus der Tabelle, das Ergebnis gehört in [#136](https://github.com/Murmli/MurmliV2/issues/136). Die Fehler werden nur lokal eingebaut und nie committet:
+Eine Simulation, die nie scheitert, beweist nichts. Vor dem ersten Vertrauen in die Simulation und nach größeren Umbauten am Kern werden deshalb nacheinander vier Fehler am Server und vierzehn in der App eingebaut; die Simulation muss die ersten fünf mit `--seeds 1-5 --steps 400` finden, die übrigen mit den Startwerten und dem Modus aus der Tabelle, das Ergebnis gehört in [#136](https://github.com/Murmli/MurmliV2/issues/136). Die Fehler werden nur lokal eingebaut und nie committet:
 
 1. Geänderte Datensätze fehlen im Abruf: in `SyncDataType<TRecord>.WriteRecordsAsync` (`Murmli.Backend.Sync/DataTypes/SyncDataType.cs`) `record.Version > afterVersion` durch `record.Version > afterVersion + 1` ersetzen.
 2. Eine ältere Änderung überschreibt eine neuere: in `SyncDataType<TRecord>.ApplyChanges` die Bedingung `isNew || commandTime >= change.Group.GetChangedAt(typedRecord)` durch `true` ersetzen.
@@ -1487,6 +1487,14 @@ Eine Simulation, die nie scheitert, beweist nichts. Vor dem ersten Vertrauen in 
 8. Ein Aufruf während einer Runde führt zu keiner Folgerunde: in `SyncCore.runRound` (`src/app/lib/app/core/sync/sync_core.dart`) dann `runningRound` zurückgeben.
 9. Zwei Runden laufen zugleich: ebendort `runningRound` immer auf `null` setzen.
 10. Die App wendet Antworten zu einem veralteten Stand an: in `SyncLocalData.isUnchangedSince` (`src/app/lib/app/core/sync/sync_local_data.dart`) immer `true` zurückgeben.
+11. Das Aussortieren hinterlässt keinen Hinweis: in `SyncLocalData.park` den Aufruf `addNotice` entfernen.
+12. Nach dem Aussortieren bleibt das Token erhalten, und die Wirkung des Kommandos wird nicht zurückgenommen: in `SyncResponseApplier.apply` das Token immer auf `response.token` setzen.
+13. Die App sortiert schon beim vierten Fehlschlag aus: in `sync_response_applier.dart` `_attemptsBeforeParking = 4`.
+14. Die App sortiert vor Ablauf der Stunde aus: in `SyncResponseApplier._countFailedAttempt` die Bedingung zu `_failingPeriodBeforeParking` entfernen.
+15. Die App sortiert nie aus: ebendort die Bedingung `failedAttempts >= _attemptsBeforeParking` durch `failedAttempts < 0` ersetzen.
+16. Die Stunde zählt ab dem letzten Fehlschlag statt ab dem ersten: ebendort `firstFailedAt` bei jedem Fehlschlag auf `arrival` setzen.
+17. Die App sortiert das falsche Kommando aus: ebendort `sentCommands.last` statt des gescheiterten Kommandos an `local.park` übergeben.
+18. Das Aussortieren wird nicht gemeldet: in `SyncResponseApplier._applyResults` den Aufruf `problems.add` mit `parkedCommandProblem` entfernen.
 
 Nach einer vollständigen Runde warten nur Kommandos mit Haltezeit. Die Fehler 4 und 5 fallen deshalb seltener auf als die am Server.
 
@@ -1502,6 +1510,16 @@ Nach einer vollständigen Runde warten nur Kommandos mit Haltezeit. Die Fehler 4
 | 8 | 2026-12-26: Startwerte 1 bis 5, Modus `overlapping` | genau eine Folgerunde |
 | 9 | 2026-12-26: Startwerte 1 bis 5, Modus `overlapping` | keine zweite Anfrage, während eine wartet |
 | 10 | 2026-12-26: 15 der Startwerte 1 bis 40, Modus `overlapping` | Antwort nach dem Verwerfen des Tokens |
+| 11 | 2026-12-27: Startwert 1 in Schritt 189 und 3 in Schritt 224, alle Modi | Hinweise |
+| 12 | 2026-12-27: Startwert 1 in Schritt 189 und 3 in Schritt 224, alle Modi | voller Abruf in der ersten Runde nach dem Aussortieren |
+| 13 | 2026-12-27: Startwert 3 in Schritt 224, alle Modi | Kommando ohne erlaubten Grund verschwunden |
+| 14 | 2026-12-27: Startwert 1 in Schritt 189, alle Modi | Kommando ohne erlaubten Grund verschwunden |
+| 15 | 2026-12-27: Startwert 1 in Schritt 189 und 3 in Schritt 224, alle Modi | fälliges Kommando noch in der Warteschlange |
+| 16 | 2026-12-27: Startwert 3 in Schritt 224, alle Modi | fälliges Kommando noch in der Warteschlange |
+| 17 | 2026-12-27: Startwert 1 in Schritt 189 und 3 in Schritt 224, alle Modi | fälliges Kommando noch in der Warteschlange |
+| 18 | 2026-12-27: Startwert 1 in Schritt 189 und 3 in Schritt 224, alle Modi | gemeldete Probleme |
+
+Die Schritte der Fehler 11 bis 18 gelten für den Modus `sequential`; in den beiden anderen liegt das Aussortieren in der Gruppe der Schritte 187 bis 192 und 223 bis 228. Startwert 1 bringt alle fünf Fehlschläge vor dem Zeitsprung, Startwert 3 nur den ersten; deshalb findet jeweils nur einer der beiden die Fehler 13, 14 und 16.
 
 ### Lasttests
 
