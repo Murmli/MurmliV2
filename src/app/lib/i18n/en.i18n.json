@@ -37,7 +37,13 @@
       "invalidCredentials": "Email or password is incorrect."
     },
     "signInFailed": "Sign-in didn't work. Please try again.",
-    "legalNote": "By signing in, you agree to the Terms and the Privacy Policy."
+    "legalNote": "By signing in, you agree to the Terms and the Privacy Policy.",
+    "displayName": {
+      "title": "How should others see you?",
+      "description": "Your name only appears in shared lists.",
+      "confirm": "Continue",
+      "continueOffline": "Continue without internet"
+    }
   },
   "displayName": {
     "label": "Your name",

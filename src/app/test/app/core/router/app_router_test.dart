@@ -1,10 +1,13 @@
 import 'dart:async';
 
+import 'package:app/app/core/account_profile/account_profile.dart';
 import 'package:app/app/core/authentication/account.dart';
+import 'package:app/app/core/network/network_available_provider.dart';
 import 'package:app/app/core/router/app_router.dart';
 import 'package:app/app/features/home/home_page.dart';
 import 'package:app/app/features/home/home_tab.dart';
 import 'package:app/app/features/home/tabs/chat_page.dart';
+import 'package:app/app/features/onboarding/display_name_page.dart';
 import 'package:app/app/features/onboarding/onboarding_page.dart';
 import 'package:app/app/features/settings/settings_page.dart';
 import 'package:app/app/features/shopping_list/shopping_category_order_page.dart';
@@ -12,8 +15,15 @@ import 'package:app/app/ui_kit/components/navigation/floating_navigation_bar.dar
 import 'package:auto_route/auto_route.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../helpers/pump/pump_app.dart';
+
+const _unconfirmedProfile = AccountProfile(
+  displayName: 'Murmli 1',
+  displayNameConfirmed: false,
+);
 
 void main() {
   group('AppRouter', () {
@@ -91,5 +101,89 @@ void main() {
         expect(find.byType(OnboardingPage), findsOneWidget);
       },
     );
+
+    Future<ProviderContainer> pumpWithProfile(
+      WidgetTester tester,
+      AccountProfile? profile, {
+      bool networkAvailable = true,
+    }) => pumpApp(
+      tester,
+      signedInAccount: const Account(id: 'account'),
+      profile: profile,
+      networkAvailable: networkAvailable,
+    );
+
+    testWidgets('start with an unconfirmed name shows the name step', (
+      tester,
+    ) async {
+      await pumpWithProfile(tester, _unconfirmedProfile);
+
+      expect(find.byType(DisplayNamePage), findsOneWidget);
+      expect(find.byType(HomePage), findsNothing);
+    });
+
+    testWidgets('start with an unknown name shows home', (tester) async {
+      await pumpWithProfile(tester, null);
+
+      expect(find.byType(HomePage), findsOneWidget);
+      expect(find.byType(DisplayNamePage), findsNothing);
+    });
+
+    testWidgets('start offline with an unconfirmed name shows home, and the '
+        'returning network leads from an open page to the name step', (
+      tester,
+    ) async {
+      final container = await pumpWithProfile(
+        tester,
+        _unconfirmedProfile,
+        networkAvailable: false,
+      );
+      expect(find.byType(HomePage), findsOneWidget);
+      unawaited(
+        tester
+            .element(find.byType(HomePage))
+            .router
+            .push(const SettingsRoute()),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(SettingsPage), findsOneWidget);
+
+      container.read(networkAvailableProvider.notifier).state = true;
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DisplayNamePage), findsOneWidget);
+      expect(find.byType(SettingsPage), findsNothing);
+    });
+
+    testWidgets('a returning network keeps the open name step with its text', (
+      tester,
+    ) async {
+      final container = await pumpWithProfile(tester, _unconfirmedProfile);
+      await tester.enterText(find.byType(TextField), 'Anna');
+
+      container.read(networkAvailableProvider.notifier).state = false;
+      await tester.pumpAndSettle();
+      container.read(networkAvailableProvider.notifier).state = true;
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DisplayNamePage), findsOneWidget);
+      expect(find.text('Anna'), findsOneWidget);
+    });
+
+    testWidgets('navigating to settings with an unconfirmed name shows the '
+        'name step', (tester) async {
+      await pumpWithProfile(tester, _unconfirmedProfile);
+
+      unawaited(
+        tester
+            .element(find.byType(DisplayNamePage))
+            .router
+            .push(const SettingsRoute()),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SettingsPage), findsNothing);
+      expect(find.byType(DisplayNamePage), findsOneWidget);
+    });
   });
 }

@@ -37,7 +37,13 @@
       "invalidCredentials": "E-Mail oder Passwort stimmt nicht."
     },
     "signInFailed": "Die Anmeldung hat nicht geklappt. Bitte versuche es noch einmal.",
-    "legalNote": "Mit der Anmeldung stimmst du den AGB und der Datenschutzerklärung zu."
+    "legalNote": "Mit der Anmeldung stimmst du den AGB und der Datenschutzerklärung zu.",
+    "displayName": {
+      "title": "Wie sollen dich andere sehen?",
+      "description": "Dein Name erscheint nur in geteilten Listen.",
+      "confirm": "Weiter",
+      "continueOffline": "Ohne Internet weiter"
+    }
   },
   "displayName": {
     "label": "Dein Name",
