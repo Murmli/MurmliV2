@@ -72,18 +72,28 @@ void main() {
     }
   }
 
-  for (final (failuresBefore, failuresAfter) in [(1, 4), (5, 1)]) {
+  for (final (failuresAtFirst, failuresAfterHour) in [(1, 3), (5, 1)]) {
     for (final restarts in [true, false]) {
-      test('a command that failed $failuresBefore times before an hour and '
-          '$failuresAfter times after it is parked'
-          '${restarts ? ', also across a restart' : ''}', () async {
+      test('a command that failed $failuresAtFirst times, once after 59 '
+          'minutes and $failuresAfterHour times after an hour is parked only '
+          'by the last failure'
+          '${restarts ? ', also with a restart after the first failures and '
+                    'one after parking' : ''}', () async {
         final device = await deviceWithQueuedList();
         final command = device.ledger.openCommands.single;
         device.armedFault.liftLimitOf(command.id);
 
-        await failCommand(device, times: failuresBefore);
-        await device.clock.advance(const Duration(hours: 1));
-        await failCommand(device, times: failuresAfter - 1);
+        await failCommand(device, times: failuresAtFirst);
+        if (restarts) {
+          await device.restart();
+        }
+        await device.clock.advance(const Duration(minutes: 59));
+        await failCommand(device, times: 1);
+        expect(device.ledger.openCommands.single.id, command.id);
+        expect((await observeDevice(device)).notices, isEmpty);
+
+        await device.clock.advance(const Duration(minutes: 1));
+        await failCommand(device, times: failuresAfterHour - 1);
         expect(device.ledger.openCommands.single.id, command.id);
 
         await failCommand(device, times: 1);
