@@ -32,20 +32,32 @@ export async function loseAnswer(call: TestRequest): Promise<void> {
 /** The open dialog. It is at the end of the body, not in the page that opened it. */
 export const findDialog = () => document.querySelector("[role=dialog]");
 
-export function findButton(label: string): HTMLButtonElement {
+function findControl<Control extends HTMLElement>(
+	selector: string,
+	label: string,
+): Control {
 	const container = findDialog() ?? document;
-	const button = Array.from(container.querySelectorAll("button")).find(
+	const control = Array.from(
+		container.querySelectorAll<Control>(selector),
+	).find(
 		(candidate) =>
 			(candidate.getAttribute("aria-label") ?? candidate.textContent) === label,
 	);
-	if (!button) {
-		throw new Error(`There is no button ${label}`);
+	if (!control) {
+		throw new Error(`There is no ${selector} ${label}`);
 	}
-	return button;
+	return control;
 }
 
+export const findButton = (label: string) =>
+	findControl<HTMLButtonElement>("button", label);
+
+export const findLink = (label: string) =>
+	findControl<HTMLAnchorElement>("a", label);
+
+/** A button or a link. */
 export async function click(label: string): Promise<void> {
-	findButton(label).click();
+	findControl("a, button", label).click();
 	await settle();
 }
 

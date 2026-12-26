@@ -7,7 +7,6 @@ import {
 	inject,
 	input,
 	type OnInit,
-	output,
 	signal,
 	untracked,
 	viewChild,
@@ -20,6 +19,7 @@ import {
 	readonly,
 	validate,
 } from "@angular/forms/signals";
+import { Router, RouterLink } from "@angular/router";
 import { ChangeHistory } from "../../shared/change-history/change-history";
 import { ConfirmDialog } from "../../shared/confirm-dialog/confirm-dialog";
 import { replaceLostFocus } from "../../shared/lost-focus";
@@ -40,6 +40,7 @@ import {
 } from "../credit-correction-value";
 
 @Component({
+	host: { class: "mt-8 block", "(focusin)": "hasHadFocus = true" },
 	imports: [
 		ChangeHistory,
 		ConfirmDialog,
@@ -47,6 +48,7 @@ import {
 		FormField,
 		FormRoot,
 		ProgressMessage,
+		RouterLink,
 	],
 	providers: [AccountCreditsStore],
 	selector: "app-account-credits",
@@ -54,7 +56,6 @@ import {
 })
 export class AccountCredits implements OnInit {
 	readonly accountId = input.required<string>();
-	readonly closed = output();
 	protected readonly store = inject(AccountCreditsStore);
 	protected readonly describeAmount = describeAmount;
 	protected readonly maximumAmount = maximumAmount;
@@ -123,6 +124,8 @@ export class AccountCredits implements OnInit {
 			},
 		},
 	);
+	protected hasHadFocus = false;
+	private readonly router = inject(Router);
 	private readonly injector = inject(Injector);
 	private readonly heading =
 		viewChild.required<ElementRef<HTMLElement>>("heading");
@@ -136,7 +139,15 @@ export class AccountCredits implements OnInit {
 			this.store.isLocked();
 			this.isBusy();
 			this.isReloading();
-			untracked(() => replaceLostFocus(this.injector, this.heading));
+			untracked(() => {
+				// On the first page of the app nothing can lose the focus before the person has moved it there
+				if (
+					this.hasHadFocus ||
+					this.router.lastSuccessfulNavigation()?.previousNavigation
+				) {
+					replaceLostFocus(this.injector, this.heading);
+				}
+			});
 		});
 	}
 
@@ -153,12 +164,6 @@ export class AccountCredits implements OnInit {
 			this.isReloading.set(true);
 			await this.store.load(this.accountId());
 			this.isReloading.set(false);
-		}
-	}
-
-	protected close(): void {
-		if (!this.isBusy()) {
-			this.closed.emit();
 		}
 	}
 
