@@ -15,6 +15,12 @@ const _itemActions = {
   RandomAction.clearList,
 };
 
+const _noteActions = {
+  RandomAction.changeNoteTitle,
+  RandomAction.changeNoteStyle,
+  RandomAction.deleteNote,
+};
+
 void main() {
   List<RandomStep> draw(int seed, int count) {
     final generator = RandomStepGenerator(seed);
@@ -99,6 +105,7 @@ void main() {
       int listCount = 0,
       bool hasItems = false,
       bool isUndoOffered = false,
+      int noteCount = 0,
     }) => (
       isSignedIn: isSignedIn,
       isOffline: isOffline,
@@ -108,12 +115,19 @@ void main() {
       hasCheckedItem: hasItems,
       isUndoOffered: isUndoOffered,
       isTakeBackOffered: hasItems,
+      hasNote: noteCount > 0,
+      possibleNoteCount: noteCount,
     );
 
     test('a signed-in device with network offers everything it can do', () {
       expect(
         possibleActions(
-          condition(listCount: 2, hasItems: true, isUndoOffered: true),
+          condition(
+            listCount: 2,
+            hasItems: true,
+            isUndoOffered: true,
+            noteCount: 1,
+          ),
         ),
         RandomAction.values.toSet().difference({
           RandomAction.signIn,
@@ -146,6 +160,7 @@ void main() {
             listCount: 2,
             hasItems: true,
             isUndoOffered: true,
+            noteCount: 1,
           ),
         ),
         RandomAction.values.toSet().difference({
@@ -191,6 +206,27 @@ void main() {
       expect(
         possibleActions(condition(listCount: 8)),
         isNot(contains(RandomAction.createList)),
+      );
+    });
+
+    test('a device without a note creates one but changes none', () {
+      final possible = possibleActions(condition());
+
+      expect(possible, contains(RandomAction.createNote));
+      expect(possible.intersection(_noteActions), isEmpty);
+    });
+
+    test('a device creates its 13th note but no further one', () {
+      expect(
+        possibleActions(condition(noteCount: 12)),
+        contains(RandomAction.createNote),
+      );
+      expect(
+        possibleActions(condition(noteCount: 13)),
+        allOf(
+          isNot(contains(RandomAction.createNote)),
+          containsAll(_noteActions),
+        ),
       );
     });
   });

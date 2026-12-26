@@ -1,8 +1,7 @@
-import 'package:app/app/core/database/app_database.dart';
-import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'device/device_snapshot.dart';
+import 'notes/note_data_type.dart';
 
 List<String> _compare(DeviceSnapshot first, DeviceSnapshot second) =>
     describeDifferences(
@@ -14,10 +13,27 @@ List<String> _compare(DeviceSnapshot first, DeviceSnapshot second) =>
 
 void main() {
   test('every table of the database is read or left out on purpose', () async {
-    final database = AppDatabase(NativeDatabase.memory());
+    final database = openDeviceDatabase();
     addTearDown(database.close);
 
     await expectLater(readDeviceSnapshot(database), completes);
+  });
+
+  test('a table the app does not know cannot go unnoticed', () async {
+    final database = openDeviceDatabase();
+    addTearDown(database.close);
+    await database.customStatement('CREATE TABLE unnoticed (id TEXT)');
+
+    await expectLater(
+      readDeviceSnapshot(database),
+      throwsA(
+        isA<StateError>().having(
+          (error) => error.message,
+          'message',
+          contains('unnoticed'),
+        ),
+      ),
+    );
   });
 
   group('describeDifferences', () {

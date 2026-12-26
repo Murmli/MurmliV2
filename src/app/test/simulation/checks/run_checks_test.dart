@@ -303,6 +303,52 @@ void main() {
       );
     });
 
+    test('checkStep_QueuedNoteChanges_ArePartOfShownState', () {
+      final queue = [
+        _queued(noteCommand('note', kind: 'create', fields: {'title': 'Note'})),
+        _queued(
+          noteCommand(
+            'style',
+            kind: 'setFields',
+            fields: {'color': 'red', 'weight': 2},
+          ),
+          sequence: 2,
+        ),
+      ];
+      DeviceSnapshot withNote(Json changes) => serverState()
+        ..['simulation_notes']!['note'] = {
+          'id': 'note',
+          'scopeId': personalScopeId,
+          'title': 'Note',
+          'color': 'red',
+          'weight': 2.0,
+          'pinned': false,
+          ...changes,
+        };
+
+      expect(
+        () => checks.checkStep(observed(snapshot: withNote({}), queue: queue)),
+        returnsNormally,
+      );
+      for (final (field, value) in [
+        ('title', 'Other'),
+        ('color', null),
+        ('weight', 0.5),
+        ('pinned', true),
+      ]) {
+        expect(
+          () => checks.checkStep(
+            observed(snapshot: withNote({field: value}), queue: queue),
+          ),
+          reports(['shown state', 'note.$field']),
+        );
+      }
+      expect(
+        () => checks.checkStep(observed(queue: queue)),
+        reports(['simulation_notes note: missing on device a']),
+      );
+    });
+
     test('checkStep_QueuedDeletionOfList_LeavesOnlyPersonalScope', () {
       final snapshot = serverState();
       for (final table in [

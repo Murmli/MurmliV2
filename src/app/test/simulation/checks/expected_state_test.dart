@@ -222,6 +222,96 @@ void main() {
     expect(itemRow(), containsPair('unit', null));
   });
 
+  group('notes', () {
+    Json? noteRow() => expectedSnapshot()['simulation_notes']!['note'];
+
+    Json style(String id, {required int time, String? title}) => noteCommand(
+      id,
+      kind: 'setFields',
+      time: time,
+      fields: {'title': ?title, 'color': null, 'weight': 99.9},
+    );
+
+    void recordNote({Json style = const {}, int time = 2000}) =>
+        recorder.record(
+          commands: [
+            noteCommand(
+              'create note',
+              kind: 'create',
+              time: time,
+              fields: {'title': 'Note', ...style},
+            ),
+          ],
+          scopes: [personalBlock()],
+        );
+
+    setUp(() => recorder.record(scopes: [personalBlock()]));
+
+    test('apply_CreatedNote_CarriesDefaults', () {
+      recordNote();
+
+      expect(noteRow(), {
+        'id': 'note',
+        'scopeId': personalScopeId,
+        'title': 'Note',
+        'color': null,
+        'weight': null,
+        'pinned': false,
+      });
+    });
+
+    test('apply_OlderStyle_LosesColorAndWeightButNotTitle', () {
+      recordNote();
+      recorder.record(
+        commands: [
+          noteCommand(
+            'newer',
+            kind: 'setFields',
+            time: 4000,
+            fields: {'color': 'red', 'weight': 2},
+          ),
+          style('older', time: 3000, title: 'New'),
+        ],
+      );
+
+      expect(noteRow(), containsPair('title', 'New'));
+      expect(noteRow(), containsPair('color', 'red'));
+      expect(noteRow(), containsPair('weight', 2.0));
+    });
+
+    test('apply_NewerStyle_WinsColorAndWeight', () {
+      recordNote(style: {'color': 'red', 'weight': 2});
+      recorder.record(commands: [style('newer', time: 3000)]);
+
+      expect(noteRow(), containsPair('color', null));
+      expect(noteRow(), containsPair('weight', 99.9));
+    });
+
+    test('apply_StyleMissingInCreate_LosesToOlderStyle', () {
+      recordNote(time: 5000);
+      recorder.record(commands: [style('older', time: 3000)]);
+
+      expect(noteRow(), containsPair('weight', 99.9));
+    });
+
+    test('apply_IgnoredStyle_FailsUnlessItsGroupIsNewer', () {
+      recordNote(style: {'color': 'red', 'weight': 2});
+      void recordIgnoredStyle(String id, {required int time}) {
+        final command = style(id, time: time);
+        recorder.record(
+          commands: [command],
+          results: [resultOf(command, 'ignored')],
+        );
+      }
+
+      recordIgnoredStyle('justified', time: 1000);
+      expect(noteRow(), containsPair('color', 'red'));
+
+      recordIgnoredStyle('unjustified', time: 3000);
+      expect(expectedSnapshot, failsWith('ignored command unjustified'));
+    });
+  });
+
   test('apply_GroupMissingInCreate_LosesToOlderChange', () {
     recordItem(time: 5000);
     recorder.record(

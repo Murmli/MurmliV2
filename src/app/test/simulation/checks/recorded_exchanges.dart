@@ -32,6 +32,7 @@ class ExchangeRecorder {
         'shoppingListItem',
         'shoppingCategoryOrder',
         'accountSettings',
+        'testNote',
       ],
       'commands': commands,
     },
@@ -113,6 +114,21 @@ Json itemCommand(
   'scopeId': 'list',
   'dataType': 'shoppingListItem',
   'recordId': 'item',
+  'time': time,
+  'fields': ?fields,
+};
+
+Json noteCommand(
+  String id, {
+  required String kind,
+  int time = 2000,
+  Json? fields,
+}) => {
+  'id': id,
+  'kind': kind,
+  'scopeId': personalScopeId,
+  'dataType': 'testNote',
+  'recordId': 'note',
   'time': time,
   'fields': ?fields,
 };

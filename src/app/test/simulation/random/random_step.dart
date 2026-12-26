@@ -4,6 +4,10 @@ const rawValues = 1 << 32;
 const _maxClockAdvanceMilliseconds = 8000;
 const _maxLists = 8;
 
+/// Three devices that know nothing of each other create at most 39 notes
+/// together, which stays below the 50 of the server.
+const _maxNotes = 13;
+
 /// The raw values of one step. What they mean depends on the state of the run.
 typedef RandomStep = ({
   int device,
@@ -34,6 +38,10 @@ enum RandomAction {
   resetCategoryOrder(weight: 1),
   setLanguage(weight: 1),
   setSendErrorReports(weight: 1),
+  createNote(weight: 1),
+  changeNoteTitle(weight: 1),
+  changeNoteStyle(weight: 1),
+  deleteNote(weight: 1),
   synchronize(weight: 6),
   requestFullState(weight: 1),
   attemptRoundOffline(weight: 1),
@@ -50,7 +58,8 @@ enum RandomAction {
 }
 
 /// What decides which actions a device can perform. An item whose check is
-/// held does not count as unchecked.
+/// held does not count as unchecked. The possible notes include those whose
+/// deletion still waits.
 typedef DeviceCondition = ({
   bool isSignedIn,
   bool isOffline,
@@ -60,6 +69,8 @@ typedef DeviceCondition = ({
   bool hasCheckedItem,
   bool isUndoOffered,
   bool isTakeBackOffered,
+  bool hasNote,
+  int possibleNoteCount,
 });
 
 Set<RandomAction> possibleActions(DeviceCondition condition) => {
@@ -98,6 +109,12 @@ Set<RandomAction> possibleActions(DeviceCondition condition) => {
     if (condition.hasCheckedItem) RandomAction.deleteCheckedItems,
     if (condition.isTakeBackOffered) RandomAction.takeBackCheck,
     if (condition.isUndoOffered) RandomAction.undoDeletion,
+    if (condition.possibleNoteCount < _maxNotes) RandomAction.createNote,
+    if (condition.hasNote) ...{
+      RandomAction.changeNoteTitle,
+      RandomAction.changeNoteStyle,
+      RandomAction.deleteNote,
+    },
   },
 };
 

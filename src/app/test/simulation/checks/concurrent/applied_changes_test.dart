@@ -236,6 +236,41 @@ void main() {
       expect(checkAmount(500, 'liter'), isNotEmpty);
     });
 
+    test('checkState_EqualTimesOfANoteStyle_DoesNotMixColorAndWeight', () {
+      recorder.record(
+        commands: [
+          noteCommand('create note', kind: 'create', fields: {'title': 'Note'}),
+          for (final (color, weight) in [('red', 2), (null, 99.9)])
+            noteCommand(
+              'style $color',
+              kind: 'setFields',
+              time: 4000,
+              fields: {'color': color, 'weight': weight},
+            ),
+        ],
+      );
+      List<String> checkStyle(
+        String? color,
+        double weight, {
+        bool pinned = false,
+      }) => checkState(
+        snapshotWith()
+          ..['simulation_notes']!['note'] = {
+            'id': 'note',
+            'scopeId': personalScopeId,
+            'title': 'Note',
+            'color': color,
+            'weight': weight,
+            'pinned': pinned,
+          },
+      );
+
+      expect(checkStyle('red', 2), isEmpty);
+      expect(checkStyle(null, 99.9), isEmpty);
+      expect(checkStyle('red', 99.9), isNotEmpty);
+      expect(checkStyle('red', 2, pinned: true), [contains('note.pinned')]);
+    });
+
     test('checkState_GroupNobodyWrote_KeepsItsDefault', () {
       expect(
         checkState(snapshotWith(itemFields: {..._milk, 'checked': true})),

@@ -1295,8 +1295,13 @@ Drei Geräte eines neuen Nutzers führen zufällige Schritte aus, jeden über de
 - Listen anlegen, öffnen, umbenennen und löschen
 - Artikel hinzufügen, ändern, abhaken, wieder öffnen und löschen, Abgehakte entfernen, Liste leeren, Löschen und Abhaken zurücknehmen
 - Kategorien ordnen und zurücksetzen, Sprache und Fehlerberichte einstellen
+- Notizen anlegen, Titel und Stil ändern und löschen
 - abgleichen, vollständigen Stand anfordern, offline und wieder online gehen, offline eine Runde versuchen
 - in den Hintergrund gehen, neu starten, ab- und anmelden
+
+Die Notizen sind ein künstlicher Datentyp (`NoteDataType` in `src/app/test/simulation/notes`), den es nur im Testcode gibt. Sein Gegenstück am Server ist `testNote` der [Testumgebung](#testumgebung). Daran zeigt sich, dass der Kern von App und Server jeden Datentyp gleich behandelt. Anders als bei den vier Datentypen der App liegen mehrere seiner Datensätze im persönlichen Bereich, und die App speichert ein Feld, dessen Wert allein der Server bestimmt (`pinned`, in den Läufen bisher immer `false`). Farbe und Gewicht (`color` und `weight`) bilden zusammen den Stil, eine Feldgruppe wie Menge und Einheit eines Artikels. Notizen gehen durch `SyncCore.write` wie die Änderungen der Repositories, aber nie gehalten und ohne Zurücknehmen. Ein Kommando an den Stil nennt immer Farbe und Gewicht, auch wenn sich nur eines davon ändert, denn eine Gruppe mit nur einem ihrer Felder lehnt der Server als `invalid` ab.
+
+Ein Gerät legt nur dann eine Notiz an, wenn es weniger als 13 kennt. Mit zählt jede gelöschte Notiz, deren Kommando noch wartet, denn der Server hat sie bis dahin und kann das Löschen ablehnen. So hat er von jedem Gerät höchstens 13 und von allen dreien höchstens 39 Notizen, auch wenn sie nichts voneinander wissen, und seine Grenze von 50 wird nie erreicht.
 
 Jeder Startwert läuft in drei Modi mit denselben gezogenen Schritten und Uhren:
 
@@ -1356,7 +1361,9 @@ Im Modus `overlapping` wartet etwa die Hälfte der Runden beim Abgleichen, beim 
 
 Im Modus `sequential` entsteht der Sollstand (`expected_state.dart` in `src/app/test/simulation/checks`) aus den aufgezeichneten Anfragen und Antworten in der Reihenfolge der Verarbeitung nach den [Konfliktregeln](#konfliktregeln). Er ist eigener Testcode und nutzt die Regeln der App nicht, sonst fände er ihre Fehler nicht. Ein neuer Datentyp braucht seine Feldgruppen in `expected_rows.dart`.
 
-Direkt nach jeder Aktion an Listen, Artikeln, Kategorien und Einstellungen steht deren geplantes Ergebnis in der Datenbank des Geräts (`action_effects.dart` in `src/app/test/simulation/random`). Ohne diesen Vergleich fiele eine Aktion nicht auf, die weder den lokalen Stand ändert noch ein Kommando einreiht. Eine neue Nutzeraktion braucht dort ihre Erwartung.
+Die Prüfungen gelten für [Notizen](#zufällige-läufe) wie für die Datentypen der App, auch für `pinned`. Den lokalen Stand liest `device_snapshot.dart` (`src/app/test/simulation/device`), und der Lauf scheitert, wenn die Datenbank eines Geräts eine Tabelle enthält, die dort weder gelesen noch ausdrücklich ausgelassen wird.
+
+Direkt nach jeder Aktion an Listen, Artikeln, Kategorien, Einstellungen und Notizen steht deren geplantes Ergebnis in der Datenbank des Geräts (`action_effects.dart` in `src/app/test/simulation/random`). Ohne diesen Vergleich fiele eine Aktion nicht auf, die weder den lokalen Stand ändert noch ein Kommando einreiht. Eine neue Nutzeraktion braucht dort ihre Erwartung.
 
 Im Modus `sequential` gilt nach jedem Schritt für das Gerät, das ihn ausgeführt hat, und am Ende für alle:
 
@@ -1412,7 +1419,7 @@ Für wiederholte Läufe startet man die Umgebung in einem zweiten Terminal mit d
 
 #### Ersetzte Teile
 
-Ersetzt ist nur, was ein echtes Gerät, die Oberfläche oder `auth` bräuchte, dazu der Logger und, für die Störungen, das Netz:
+Ersetzt ist nur, was ein echtes Gerät, die Oberfläche oder `auth` bräuchte, dazu der Logger, für die Störungen das Netz und für die [Notizen](#zufällige-läufe) die Liste der Datentypen:
 
 | Ersetzt | Womit | Grund |
 | --- | --- | --- |
@@ -1428,6 +1435,7 @@ Ersetzt ist nur, was ein echtes Gerät, die Oberfläche oder `auth` bräuchte, d
 | Abbruch einer Anfrage an `/v1/sync` | Die App sieht ihren Abbruch sofort, der `RedirectingApiAdapter` führt die Anfrage aber zu Ende und zeichnet sie auf | Der Server kann sie trotzdem verarbeiten, und die Prüfungen brauchen dann seine Antwort. |
 | Uhr | die gestellte Uhr des Servers, die der Zufallslauf vor jedem Schritt oder Stapel vorstellt, mit der Abweichung des Geräts: im festen Ablauf 4 s bei Gerät b, im Zufallslauf [je Lauf andere](#zufällige-läufe) | Die Zeiten der Geräte müssen zur gestellten Uhr der Umgebung passen, und Geräte gehen nie ganz gleich, manche um Stunden falsch. |
 | Haltezeiten und Rückgängig der Einkaufsliste in der Oberfläche | `ShoppingUndo` hält, nimmt zurück und lässt nach der gestellten Uhr verfallen, über dieselben Provider wie die Oberfläche | Ein Gerät der Simulation hat keine Widgets. Fehler im Ablauf der Oberfläche selbst findet die Simulation deshalb nicht. |
+| Liste der Datentypen | `syncDataTypesProvider` liefert die Datentypen der App und dazu `NoteDataType`, dessen Tabelle der Testcode beim Öffnen der Datenbank anlegt | Der künstliche Datentyp gehört nicht in die App. Die Datentypen der App bleiben unverändert. |
 | Fehlerberichte | `RecordingCrashReporter` | Ein Lauf sendet nichts, und er prüft, was die App gemeldet hätte. |
 | Logger | `Talker` ohne Konsolenausgabe | Die Ausgabe bleibt kurz; bei einem Fehler kommt sein Verlauf ins Protokoll. |
 | Flavor | `local` | Er bietet die Anmeldung per E-Mail, für die kein Anbieter nötig ist. |

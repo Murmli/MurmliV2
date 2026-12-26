@@ -2,6 +2,8 @@ import 'package:app/app/core/database/app_database.dart';
 import 'package:app/app/core/sync/protocol/sync_response.dart';
 
 import '../device/device_snapshot.dart';
+import '../notes/note_data_type.dart';
+import '../notes/note_row.dart';
 
 typedef RecordKey = ({String dataType, String recordId});
 
@@ -10,6 +12,7 @@ const shoppingList = 'shoppingList';
 const shoppingListItem = 'shoppingListItem';
 const _shoppingCategoryOrder = 'shoppingCategoryOrder';
 const _accountSettings = 'accountSettings';
+const _testNote = 'testNote';
 
 /// The fields that win or lose together, by data type.
 const Map<String, List<List<String>>> _fieldGroups = {
@@ -29,6 +32,10 @@ const Map<String, List<List<String>>> _fieldGroups = {
     ['language'],
     ['sendErrorReports'],
   ],
+  _testNote: [
+    ['title'],
+    ['color', 'weight'],
+  ],
 };
 
 List<List<String>> fieldGroupsOf(String dataType) =>
@@ -46,6 +53,7 @@ String tableOf(String dataType) => switch (dataType) {
   shoppingListItem => $ShoppingListItemsTable.$name,
   _shoppingCategoryOrder => $ShoppingCategoryOrdersTable.$name,
   _accountSettings => $AccountSettingsTable.$name,
+  _testNote => notesTable,
   _ => throw StateError('The checks do not know the data type $dataType'),
 };
 
@@ -57,6 +65,7 @@ DeviceSnapshot emptySnapshot() => {
     $AccountSettingsTable.$name,
     $SyncScopesTable.$name,
     $SyncMembersTable.$name,
+    notesTable,
   ])
     table: {},
 };
@@ -108,6 +117,16 @@ Map<String, Object?> rowOf(
     scopeId: scopeId,
     language: fields['language'] as String?,
     sendErrorReports: fields['sendErrorReports'] as bool?,
+  ).toJson(),
+  _testNote => (
+    id: recordId,
+    scopeId: scopeId,
+    title: fields['title']! as String,
+    style: (
+      color: fields['color'] as String?,
+      weight: (fields['weight'] as num?)?.toDouble(),
+    ),
+    pinned: fields['pinned'] as bool? ?? false,
   ).toJson(),
   _ => throw StateError('The checks do not know the data type $dataType'),
 };

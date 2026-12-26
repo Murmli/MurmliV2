@@ -13,6 +13,7 @@ import 'package:app/app/core/logging/talker_provider.dart';
 import 'package:app/app/core/network/network_available_provider.dart';
 import 'package:app/app/core/storage/preference_keys.dart';
 import 'package:app/app/core/storage/shared_preferences_provider.dart';
+import 'package:app/app/core/sync/data_types/sync_data_types_provider.dart';
 import 'package:app/app/core/sync/sync_core.dart';
 import 'package:app/app/core/time/clock_provider.dart';
 import 'package:app/app/features/settings/providers/account_settings_sync_provider.dart';
@@ -27,6 +28,7 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 
 import '../environment/fake_auth.dart';
 import '../environment/loopback_guard.dart';
+import '../notes/note_data_type.dart';
 import 'simulated_device.dart';
 
 /// One process life of a [device]: everything that ends with the process.
@@ -83,6 +85,9 @@ class DeviceIncarnation {
         ),
         shoppingItemParserProvider.overrideWithValue(
           const MockShoppingItemParser(delay: Duration.zero),
+        ),
+        syncDataTypesProvider.overrideWith(
+          (ref) => [...syncDataTypes(ref), const NoteDataType()],
         ),
       ],
     );
