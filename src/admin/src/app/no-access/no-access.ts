@@ -1,21 +1,13 @@
-import { Component, inject, input, signal } from "@angular/core";
+import { Component, inject, input } from "@angular/core";
 import { Session } from "../session/session";
+import { CopyText } from "../shared/copy-text/copy-text";
 
 @Component({
+	imports: [CopyText],
 	selector: "app-no-access",
 	templateUrl: "./no-access.html",
 })
 export class NoAccess {
 	readonly accountId = input.required<string>();
 	protected readonly session = inject(Session);
-	protected readonly copyStatus = signal<"copied" | "failed" | null>(null);
-
-	protected async copyAccountId(): Promise<void> {
-		try {
-			await navigator.clipboard.writeText(this.accountId());
-			this.copyStatus.set("copied");
-		} catch {
-			this.copyStatus.set("failed");
-		}
-	}
 }
