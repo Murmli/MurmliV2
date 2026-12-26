@@ -8,6 +8,9 @@ const controlUrlVariable = 'SYNC_SIMULATION_CONTROL_URL';
 const seedsVariable = 'SYNC_SIMULATION_SEEDS';
 const stepsVariable = 'SYNC_SIMULATION_STEPS';
 
+/// Names of modes, separated by commas.
+const modesVariable = 'SYNC_SIMULATION_MODES';
+
 /// Covers the build and the start of the environment.
 const environmentStartDeadline = Duration(minutes: 5);
 const environmentStartDeadlinePassed = EnvironmentStartException(

@@ -23,26 +23,31 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:talker/talker.dart';
 
 import '../../helpers/fakes/crash_reporter.dart';
+import '../environment/api_instances.dart';
 import '../environment/fake_auth.dart';
 import '../environment/loopback_guard.dart';
 import '../environment/network_fault.dart';
+import '../environment/request_hold.dart';
 import '../environment/simulation_clock.dart';
 import '../recording/command_ledger.dart';
 import '../recording/sync_book.dart';
 import 'device_incarnation.dart';
 import 'device_snapshot.dart';
+import 'held_round.dart';
 import 'shopping_undo.dart';
 
-const _maxRoundsPerCompletion = 5;
+const _maxRoundsPerSynchronization = 5;
 const _minSettlePasses = 3;
 const _maxSettlePasses = 50;
+
+typedef _RoundResult = ({SyncRoundOutcome outcome, NetworkFault? fault});
 
 /// A device without a user interface, built from the providers of the app.
 /// Its stores live as long as the device, so they survive another [boot].
 class SimulatedDevice {
   SimulatedDevice({
     required this.name,
-    required this.apiTarget,
+    required this.apiInstances,
     required this.auth,
     required this.clock,
     required this.clockOffset,
@@ -51,7 +56,7 @@ class SimulatedDevice {
   });
 
   final String name;
-  final Uri apiTarget;
+  final ApiInstances apiInstances;
   final FakeAuth auth;
   final SimulationClock clock;
   Duration clockOffset;
@@ -60,6 +65,8 @@ class SimulatedDevice {
   late final ledger = CommandLedger(deviceName: name, book: book);
   late final undo = ShoppingUndo(this);
   late final armedFault = ArmedFault(deviceName: name);
+  final requestGate = RequestGate();
+  HeldRound? _heldRound;
   final preferenceStore = InMemorySharedPreferencesAsync.empty();
   final database = AppDatabase(NativeDatabase.memory());
   final secureEntries = <String, String>{};
@@ -78,10 +85,17 @@ class SimulatedDevice {
     incarnation = await DeviceIncarnation.boot(this);
   }
 
-  /// Ends the process while it is at rest and starts the next one over the same
-  /// stores.
+  /// Ends the process and starts the next one over the same stores. The process
+  /// is at rest, unless its round is held.
   Future<void> restart() async {
-    await settle();
+    if (_heldRound == null) {
+      await settle();
+    } else {
+      final before = await readLocalData(database);
+      incarnation.cutOff();
+      await _releaseHeldRound(HeldRoundEnd.cutShort);
+      await _expectUnchanged(since: before, cause: 'the killed process');
+    }
     incarnation.dispose();
     await boot();
     await settle();
@@ -117,50 +131,168 @@ class SimulatedDevice {
         }
       }
     });
+    final isRoundHeld = _heldRound != null;
+    if (isRoundHeld) {
+      await _releaseHeldRound(HeldRoundEnd.cutShort);
+    }
     await _settle(
       (queued) => ledger
         ..observeSignOut()
         ..observe(queued),
     );
+    if (isRoundHeld) {
+      await _expectNothingLeft();
+    }
   }
 
-  /// Ends after the first round if [fault] took effect in it, and returns that
-  /// fault. What the fault held up waits for a later round.
-  Future<NetworkFault?> completeRound({DrawnFault? fault}) => incarnation.run(
-    () async {
-      if (fault != null) {
-        final before = await readLocalData(database);
-        armedFault.arm(fault);
-        final outcome = await _runRound();
-        final effective = armedFault.finishRound();
-        if (effective != null) {
-          await _expectFaultyRound(effective, outcome, before);
-          return effective;
+  Future<void> _expectNothingLeft() async {
+    final snapshot = await readDeviceSnapshot(database);
+    final filled = [
+      for (final MapEntry(key: table, value: rows) in snapshot.entries)
+        if (rows.isNotEmpty) table,
+    ];
+    if (filled.isNotEmpty) {
+      fail('$name: after the sign-out during a round $filled hold data');
+    }
+  }
+
+  /// Runs rounds until none is due. It ends after the first round if [fault]
+  /// took effect in it, and returns that fault. What the fault held up waits for
+  /// a later round. Only an abandoned request is followed by the next round at
+  /// once, so that the two overlap.
+  Future<NetworkFault?> synchronize({
+    DrawnFault? fault,
+  }) => incarnation.run(() async {
+    final heldRound = _heldRound;
+    if (heldRound == null) {
+      final before = fault == null ? null : await readLocalData(database);
+      final first = await _runWithFault(fault, _runRound);
+      return _completeRounds(first, before: before);
+    }
+    if (heldRound.request.isReached) {
+      final followUp = await _runWithFault(
+        fault,
+        () => _runFollowUpRound(heldRound),
+      );
+      return _completeRounds(
+        followUp,
+        // Unless the first round had to leave everything as it was, nothing
+        // here can tell apart what each of the two changed.
+        before: heldRound.request.isAnswerOutdated ? heldRound.before : null,
+      );
+    }
+    final first = await _runWithFault(
+      fault,
+      () => heldRound.track(_runRound()),
+    );
+    switch (await heldRound.end) {
+      case HeldRoundEnd.resumed:
+        return _completeRounds(first, before: heldRound.before);
+      case HeldRoundEnd.followedUp:
+        _expectOutcome(first);
+      case HeldRoundEnd.outdated:
+        _expectOutcome(first);
+        if (first.outcome case SyncRoundCompleted(runAgainImmediately: true)) {
+          fail('$name: the round with an outdated answer demands another');
         }
-        if (!_isAnotherRoundDue(outcome)) {
-          return null;
+      case HeldRoundEnd.cutShort:
+        if (first.outcome is! SyncRoundFailed) {
+          fail('$name: the round cut short ended with ${first.outcome}');
         }
+    }
+    return first.fault;
+  });
+
+  /// Runs [step], whose next round is held at [point], and [meanwhile] while the
+  /// request waits. [meanwhile] may end the hold, otherwise its end does.
+  Future<void> holdRound(
+    HoldPoint point, {
+    required Future<void> Function() step,
+    required Future<void> Function() meanwhile,
+  }) async {
+    final heldRound = HeldRound(requestGate.holdNext(point));
+    _heldRound = heldRound;
+    final stepEnd = step()..ignore();
+    await Future.any([heldRound.request.reached, stepEnd]);
+    if (!heldRound.request.isReached) {
+      fail('$name: the held step ended without a sync request');
+    }
+    try {
+      await meanwhile();
+      if (_heldRound != null) {
+        await _releaseHeldRound(HeldRoundEnd.resumed);
       }
-      for (var round = 0; round < _maxRoundsPerCompletion; round++) {
-        if (!_isAnotherRoundDue(await _runRound())) {
-          return null;
-        }
+    } on Object {
+      if (_heldRound != null) {
+        await _releaseHeldRound(HeldRoundEnd.followedUp);
       }
-      fail('$name: another round is due after $_maxRoundsPerCompletion rounds');
-    },
-  );
+      await stepEnd.then((_) {}, onError: (Object _) {});
+      rethrow;
+    }
+    await stepEnd;
+  }
+
+  Future<void> _releaseHeldRound(HeldRoundEnd end) async {
+    final heldRound = _heldRound!;
+    final before = await readLocalData(database);
+    _heldRound = null;
+    await heldRound.release(end, before: before);
+  }
+
+  Future<_RoundResult> _runWithFault(
+    DrawnFault? fault,
+    Future<SyncRoundOutcome> Function() run,
+  ) async {
+    final roundFault = fault == null ? null : armedFault.arm(fault);
+    final outcome = await run();
+    return (outcome: outcome, fault: roundFault?.finish());
+  }
+
+  /// [before] is the local data the round [first] had to leave as it was if its
+  /// fault made it fail.
+  Future<NetworkFault?> _completeRounds(
+    _RoundResult first, {
+    required DeviceSnapshot? before,
+  }) async {
+    _expectOutcome(first);
+    var (:outcome, :fault) = first;
+    final isAbandoned = fault == NetworkFault.requestAbandoned;
+    if (fault != null) {
+      if (!isAbandoned) {
+        await settle();
+      }
+      if (outcome is! SyncRoundCompleted && before != null) {
+        await _expectUnchanged(
+          since: before,
+          cause: 'the round with the fault ${fault.name}',
+        );
+      }
+    }
+    if (fault == null || isAbandoned) {
+      for (
+        var rounds = 1;
+        isAbandoned && rounds == 1 || _isAnotherRoundDue(outcome);
+        rounds++
+      ) {
+        if (rounds == _maxRoundsPerSynchronization) {
+          fail('$name: another round is due after $rounds rounds');
+        }
+        outcome = await _runRound();
+      }
+      await settle();
+    }
+    return fault;
+  }
 
   bool _isAnotherRoundDue(SyncRoundOutcome outcome) => switch (outcome) {
     SyncRoundCompleted(:final runAgainImmediately) => runAgainImmediately,
     _ => fail('$name: the round ended with $outcome'),
   };
 
-  Future<void> _expectFaultyRound(
-    NetworkFault fault,
-    SyncRoundOutcome outcome,
-    DeviceSnapshot before,
-  ) async {
+  void _expectOutcome(_RoundResult round) {
+    final (:outcome, :fault) = round;
     final isExpected = switch (fault) {
+      null ||
       NetworkFault.commandFailed ||
       NetworkFault.commandAccepted => outcome is SyncRoundCompleted,
       NetworkFault.retryAfter =>
@@ -170,36 +302,36 @@ class SimulatedDevice {
       NetworkFault.foreignBadRequest ||
       NetworkFault.answerLost ||
       NetworkFault.errorAfterProcessing ||
-      NetworkFault.answerTruncated => outcome is SyncRoundFailed,
+      NetworkFault.answerTruncated ||
+      NetworkFault.requestAbandoned => outcome is SyncRoundFailed,
     };
     if (!isExpected) {
-      fail('$name: the round with the fault ${fault.name} ended with $outcome');
-    }
-    if (outcome is SyncRoundCompleted) {
-      return;
-    }
-    await settle();
-    final differences = describeDifferences(
-      firstName: 'before',
-      first: before,
-      secondName: 'after',
-      second: await readLocalData(database),
-    );
-    if (differences.isNotEmpty) {
       fail(
-        [
-          '$name: the round with the fault ${fault.name} changed local data:',
-          ...differences,
-        ].join('\n'),
+        fault == null
+            ? '$name: the round ended with $outcome'
+            : '$name: the round with the fault ${fault.name} ended with '
+                  '$outcome',
       );
     }
   }
 
-  Future<NetworkFault?> synchronize({DrawnFault? fault}) async {
-    final effective = await completeRound(fault: fault);
-    await settle();
-    return effective;
+  Future<void> _expectUnchanged({
+    required DeviceSnapshot since,
+    required String cause,
+  }) async {
+    final differences = await _describeChanges(since);
+    if (differences.isNotEmpty) {
+      fail(['$name: $cause changed local data:', ...differences].join('\n'));
+    }
   }
+
+  Future<List<String>> _describeChanges(DeviceSnapshot since) async =>
+      describeDifferences(
+        firstName: 'before',
+        first: since,
+        secondName: 'after',
+        second: await readLocalData(database),
+      );
 
   Future<void> attemptRoundOffline() async {
     await incarnation.run(() async {
@@ -220,14 +352,99 @@ class SimulatedDevice {
     return outcome;
   }
 
+  /// Asks twice for a round while [heldRound] runs, which has to lead to exactly
+  /// one more request, and only after that round ended.
+  Future<SyncRoundOutcome> _runFollowUpRound(HeldRound heldRound) async {
+    ledger.observe(await _queuedCommands());
+    final core = incarnation.container.read(syncCoreProvider);
+    final isAnswerOutdated = heldRound.request.isAnswerOutdated;
+    final followUpRequest = isAnswerOutdated
+        ? requestGate.holdNext(HoldPoint.beforeSending)
+        : null;
+    final previousRequestCount = requestGate.requestCount;
+    final calls = [core.runRound(), core.runRound()];
+    await pumpEventQueue();
+    await _releaseHeldRound(
+      isAnswerOutdated ? HeldRoundEnd.outdated : HeldRoundEnd.followedUp,
+    );
+    final traces = followUpRequest == null
+        ? const <String>[]
+        : await _findTracesOfAnswer(
+            heldRound,
+            followUpRequest,
+            followUpEnd: calls.first,
+          );
+    final outcomes = await Future.wait(calls);
+    guard.throwIfViolated();
+    if (heldRound.request.wasOvertaken) {
+      fail('$name: a second round sent its request during the first one');
+    }
+    if (traces.isNotEmpty) {
+      fail(
+        [
+          '$name: the app applied an answer from before the discarded token:',
+          ...traces,
+        ].join('\n'),
+      );
+    }
+    final requestCount = requestGate.requestCount - previousRequestCount;
+    if (requestCount != 1) {
+      fail(
+        '$name: two calls during a round led to $requestCount requests instead '
+        'of one',
+      );
+    }
+    if (outcomes.first != outcomes.last) {
+      fail('$name: the calls during a round ended differently: $outcomes');
+    }
+    return outcomes.first;
+  }
+
+  /// Looks for what the outdated answer to [heldRound] left behind, while
+  /// [followUpRequest] waits, so before the follow-up round changes anything.
+  Future<List<String>> _findTracesOfAnswer(
+    HeldRound heldRound,
+    RequestHold followUpRequest, {
+    required Future<void> followUpEnd,
+  }) async {
+    await Future.any([followUpRequest.reached, followUpEnd]);
+    if (!followUpRequest.isReached) {
+      return const [];
+    }
+    final changes = await _describeChanges(heldRound.before);
+    followUpRequest.release();
+    return [
+      if (followUpRequest.carriesToken) 'the next request carries a token',
+      ...changes,
+    ];
+  }
+
   Future<List<SyncCommand>> _queuedCommands() =>
       database.select(database.syncCommands).get();
 
+  /// During a held round the app has to drop the answer to it.
   Future<NetworkFault?> requestFullState({DrawnFault? fault}) async {
     await perform(
       (container) => container.read(syncCoreProvider).discardToken(),
     );
-    return synchronize(fault: fault);
+    final heldRequest = _heldRound?.request;
+    if (heldRequest == null || !heldRequest.isReached) {
+      return synchronize(fault: fault);
+    }
+    heldRequest.isAnswerOutdated = true;
+    final previousExchangeCount = book.exchanges.length;
+    final effective = await synchronize(fault: fault);
+    for (final exchange in book.exchanges.skip(previousExchangeCount)) {
+      if (exchange.deviceName == name &&
+          !exchange.hasToken &&
+          exchange.response?.coversAllScopes == false) {
+        fail(
+          '$name: the answer to a request without a token does not cover all '
+          'scopes',
+        );
+      }
+    }
+    return effective;
   }
 
   /// The app releases what it holds for its last round in the background, but
@@ -403,7 +620,8 @@ class SimulatedDevice {
   void expectNoReportedProblem() =>
       expect(reportedProblems, isEmpty, reason: name);
 
-  /// Waits for the work the providers start without returning a future.
+  /// Waits for the work the providers start without returning a future, and for
+  /// the requests of the device, except the one of a held round.
   Future<void> settle() => _settle(ledger.observe);
 
   /// Like [settle], after the user took back the commands [withdrawnIds].
@@ -413,6 +631,10 @@ class SimulatedDevice {
 
   Future<void> _settle(void Function(List<SyncCommand> queued) observeQueue) =>
       incarnation.run(() async {
+        if (_heldRound == null) {
+          await requestGate.untilIdle();
+          await book.openExchanges.untilNoneOf(name);
+        }
         int? previousCommandCount;
         for (var pass = 1; pass <= _maxSettlePasses; pass++) {
           await pumpEventQueue();

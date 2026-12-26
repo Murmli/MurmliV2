@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:app/app/core/sync/protocol/sync_response.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../checks/recorded_exchanges.dart';
 import 'sync_book.dart';
 
 Map<String, Object?> _command(String id) => {
@@ -36,7 +37,7 @@ void main() {
       'scopes': <Object>[],
       'removedScopes': <Object>[],
       'coversAllScopes': true,
-      'token': 'response token',
+      'token': tokenOf(const {}),
       'hasMore': false,
       'serverTime': 2,
     }),

@@ -7,15 +7,11 @@ import '../device/device_snapshot.dart';
 import '../recording/sync_book.dart';
 import 'expected_rows.dart';
 
-const _personalKind = 'personal';
-
-typedef _RecordKey = ({String dataType, String recordId});
-
 /// The state of the server that the rules of the sync demand after the applied
 /// exchanges. It uses no rule code of the app, whose errors it would share.
 class ExpectedState {
   final _scopes = <String, _ExpectedScope>{};
-  final _deletedRecords = <_RecordKey>{};
+  final _deletedRecords = <RecordKey>{};
   final _processedCommandIds = <String>{};
   var _hasSeenFirstList = false;
 
@@ -157,14 +153,7 @@ class ExpectedState {
     }
     final members = {
       for (final member in block.members)
-        member.memberId: SyncMember(
-          scopeId: block.scopeId,
-          memberId: member.memberId,
-          name: member.name,
-          role: member.role,
-          state: member.state.name,
-          isOwn: member.isOwn,
-        ).toJson(),
+        member.memberId: memberRowOf(member, scopeId: block.scopeId),
     };
     final differences = describeDifferences(
       firstName: 'an earlier response',
@@ -184,8 +173,8 @@ class ExpectedState {
     int serverTime,
   ) {
     final isPersonal =
-        block.kind == _personalKind &&
-        _scopes.values.every((scope) => scope.kind != _personalKind);
+        block.kind == personalKind &&
+        _scopes.values.every((scope) => scope.kind != personalKind);
     final isFirstList =
         !_hasSeenFirstList &&
         switch (block.records) {
@@ -196,7 +185,7 @@ class ExpectedState {
           _ => false,
         };
     if (isPersonal) {
-      return _ExpectedScope(kind: _personalKind);
+      return _ExpectedScope(kind: personalKind);
     }
     if (!isFirstList) {
       fail(
@@ -219,7 +208,7 @@ class _ExpectedScope {
   /// Rows by member id, null until a response names them.
   Map<String, Map<String, Object?>>? members;
 
-  final records = <_RecordKey, _ExpectedRecord>{};
+  final records = <RecordKey, _ExpectedRecord>{};
 }
 
 class _ExpectedRecord {

@@ -4,6 +4,10 @@ import 'dart:convert';
 import 'package:app/app/core/sync/protocol/sync_request.dart';
 import 'package:app/app/core/sync/protocol/sync_response.dart';
 
+import 'open_exchanges.dart';
+import 'repetition_rule.dart';
+import 'token_state.dart';
+
 /// What the server decided about a command. A repetition carries the status
 /// and the reason of the original decision.
 class RecordedResult {
@@ -33,12 +37,16 @@ class RecordedResponse {
     required this.results,
     required this.scopes,
     required this.removedScopes,
+    required this.coversAllScopes,
+    required this.tokenState,
     required this.serverTime,
   });
 
   final List<RecordedResult> results;
   final List<SyncScopeBlock> scopes;
   final List<SyncRemovedScope> removedScopes;
+  final bool coversAllScopes;
+  final TokenState tokenState;
 
   /// In Unix milliseconds.
   final int serverTime;
@@ -49,48 +57,71 @@ class RecordedResponse {
 class SyncExchange {
   const SyncExchange({
     required this.deviceName,
+    required this.hasToken,
     required this.commands,
     required this.response,
     required this.isReceived,
   });
 
   final String deviceName;
+
+  /// Whether the request carried a token.
+  final bool hasToken;
   final List<SyncRequestCommand> commands;
 
   /// Null for every status code except 200.
   final RecordedResponse? response;
 
-  /// False if the answer of the server never reached the device.
+  /// False if the answer of the server never reached the device or if the app
+  /// had to drop it.
   final bool isReceived;
 }
 
 class SyncBook {
   final _exchanges = <SyncExchange>[];
-  final _finallyAnsweredIds = <String>{};
+  final _repetitionRule = RepetitionRule();
 
+  final openExchanges = OpenExchanges();
   late final exchanges = UnmodifiableListView(_exchanges);
 
+  /// [precedingCount] is the number of exchanges the book had when the request
+  /// began, by default all of them. [isAnotherOpen] tells that another request
+  /// of the device still waits for its record.
   void record({
     required String deviceName,
     required Object? request,
     required int statusCode,
     required String responseBody,
     required bool isReceived,
+    int? precedingCount,
+    bool isAnotherOpen = false,
   }) {
-    final commands = SyncRequestMapper.fromMap(request! as Map<String, Object?>)
-        .commands;
+    final SyncRequest(:token, :commands) = SyncRequestMapper.fromMap(
+      request! as Map<String, Object?>,
+    );
+    final response = statusCode == 200
+        ? SyncResponseMapper.fromMap(
+            jsonDecode(responseBody) as Map<String, Object?>,
+          )
+        : null;
+    final recorded = response == null
+        ? null
+        : _withoutToken(response, commands);
+    _repetitionRule.check(
+      deviceName,
+      response?.results ?? const [],
+      position: (
+        index: _exchanges.length,
+        precedingCount: precedingCount ?? _exchanges.length,
+      ),
+      isAnotherOpen: isAnotherOpen,
+    );
     _exchanges.add(
       SyncExchange(
         deviceName: deviceName,
+        hasToken: token != null,
         commands: commands,
-        response: statusCode == 200
-            ? _withoutToken(
-                SyncResponseMapper.fromMap(
-                  jsonDecode(responseBody) as Map<String, Object?>,
-                ),
-                commands,
-              )
-            : null,
+        response: recorded,
         isReceived: isReceived,
       ),
     );
@@ -106,6 +137,8 @@ class SyncBook {
     ],
     scopes: response.scopes,
     removedScopes: response.removedScopes,
+    coversAllScopes: response.coversAllScopes,
+    tokenState: TokenState.decode(response.token),
     serverTime: response.serverTime,
   );
 
@@ -126,27 +159,10 @@ class SyncBook {
         'The server repeated command ${command.id} without its original result',
       );
     }
-    final wasFinallyAnswered = _finallyAnsweredIds.contains(command.id);
-    if (isRepetition && !wasFinallyAnswered) {
-      throw StateError(
-        'The server calls command ${command.id} already processed, but never '
-        'gave it a final result',
-      );
-    }
-    if (!isRepetition && wasFinallyAnswered) {
-      throw StateError(
-        'The server answered the repeated command ${command.id} with '
-        '${result.status.name} instead of already processed',
-      );
-    }
-    final recorded = RecordedResult(
+    return RecordedResult(
       command: command,
       status: isRepetition ? original!.status : result.status,
       reason: isRepetition ? original!.reason : result.reason,
     );
-    if (recorded.isFinal) {
-      _finallyAnsweredIds.add(command.id);
-    }
-    return recorded;
   }
 }

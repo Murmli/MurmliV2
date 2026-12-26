@@ -1,0 +1,414 @@
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../device/device_snapshot.dart';
+import '../expected_rows.dart';
+import '../recorded_exchanges.dart';
+import 'applied_changes.dart';
+
+const _milk = {
+  'name': 'Milch',
+  'quantity': 1,
+  'unit': 'liter',
+  'category': 'dairy',
+  'language': 'de',
+};
+
+final _createList = listCommand(
+  'create list',
+  kind: 'create',
+  fields: {'name': 'Einkauf'},
+);
+final _createItem = itemCommand('create item', kind: 'create', fields: _milk);
+final _deleteItem = itemCommand('delete item', kind: 'delete', time: 9000);
+
+Json _change(String id, {required int time, required Json fields}) =>
+    itemCommand(id, kind: 'setFields', time: time, fields: fields);
+
+void main() {
+  late ExchangeRecorder recorder;
+
+  setUp(() {
+    recorder = ExchangeRecorder()
+      ..record(scopes: [personalBlock(), listBlock('list')])
+      ..record(commands: [_createList, _createItem]);
+  });
+
+  AppliedChanges recorded() {
+    final changes = AppliedChanges();
+    for (final exchange in recorder.book.exchanges) {
+      changes.add(exchange, exchange.response!);
+    }
+    return changes;
+  }
+
+  void ignore(Json command) => recorder.record(
+    commands: [command],
+    results: [resultOf(command, 'ignored')],
+  );
+
+  DeviceSnapshot snapshotWith({
+    String listId = 'list',
+    String? listName = 'Einkauf',
+    Json? itemFields = _milk,
+    int changedAt = 2000,
+  }) {
+    final snapshot = emptySnapshot();
+    snapshot['sync_scopes']![personalScopeId] = {
+      'scopeId': personalScopeId,
+      'kind': 'personal',
+    };
+    if (listName != null) {
+      snapshot['sync_scopes']![listId] = {
+        'scopeId': listId,
+        'kind': 'shoppingList',
+      };
+      snapshot['shopping_lists']![listId] = {'id': listId, 'name': listName};
+      snapshot['sync_members']!['$listId/member of $listId'] = {
+        'scopeId': listId,
+        'memberId': 'member of $listId',
+        'name': 'Murmli',
+        'role': 'owner',
+        'state': 'active',
+        'isOwn': true,
+      };
+    }
+    if (itemFields != null) {
+      snapshot['shopping_list_items']!['item'] = rowOf(
+        shoppingListItem,
+        scopeId: listId,
+        recordId: 'item',
+        fields: itemFields,
+        createdAt: 2000,
+        changedAt: changedAt,
+        changedBy: 'member of $listId',
+      );
+    }
+    return snapshot;
+  }
+
+  List<String> checkState(DeviceSnapshot snapshot) =>
+      recorded().checkState('device a', snapshot);
+
+  group('records', () {
+    test('checkState_AppliedCreates_HaveToExist', () {
+      expect(checkState(snapshotWith()), isEmpty);
+      expect(checkState(snapshotWith(itemFields: null)), [
+        allOf(contains('item'), contains('missing on device a')),
+      ]);
+    });
+
+    for (final isDeletedFirst in [false, true]) {
+      test('checkState_DeletedItem_HasToBeGone, deletion recorded first: '
+          '$isDeletedFirst', () {
+        recorder = ExchangeRecorder()
+          ..record(scopes: [personalBlock(), listBlock('list')])
+          ..record(commands: [_createList])
+          ..record(commands: [if (isDeletedFirst) _deleteItem else _createItem])
+          ..record(
+            commands: [if (isDeletedFirst) _createItem else _deleteItem],
+          );
+
+        expect(checkState(snapshotWith(itemFields: null)), isEmpty);
+        expect(checkState(snapshotWith()), [
+          allOf(contains('item'), contains('missing on the applied changes')),
+        ]);
+      });
+    }
+
+    test('checkState_DeletedList_TakesItsItemsAlong', () {
+      recorder.record(commands: [listCommand('delete', kind: 'delete')]);
+
+      expect(
+        checkState(snapshotWith(listName: null, itemFields: null)),
+        isEmpty,
+      );
+      expect(checkState(snapshotWith()), hasLength(4));
+    });
+
+    test('checkState_OnlyAppliedCommands_Count', () {
+      final create = {..._createItem, 'id': 'other', 'recordId': 'other item'};
+      recorder.record(
+        commands: [create],
+        results: [resultOf(create, 'rejected', reason: 'noAccess')],
+      );
+
+      expect(checkState(snapshotWith()), isEmpty);
+    });
+
+    test('checkState_LostAnswer_Counts', () {
+      recorder.record(commands: [_deleteItem], isReceived: false);
+
+      expect(checkState(snapshotWith(itemFields: null)), isEmpty);
+      expect(checkState(snapshotWith()), hasLength(1));
+    });
+  });
+
+  group('values', () {
+    final older = _change('older', time: 3000, fields: {'name': 'Hafermilch'});
+    final newer = _change('newer', time: 4000, fields: {'name': 'Sojamilch'});
+
+    for (final commands in [
+      [older, newer],
+      [newer, older],
+    ]) {
+      test(
+        'checkState_${commands.map((command) => command['id']).join('Before')}'
+        '_NewestTimeWins',
+        () {
+          for (final command in commands) {
+            recorder.record(commands: [command]);
+          }
+
+          expect(
+            checkState(
+              snapshotWith(
+                itemFields: {..._milk, 'name': 'Sojamilch'},
+                changedAt: 4000,
+              ),
+            ),
+            isEmpty,
+          );
+          expect(
+            checkState(
+              snapshotWith(
+                itemFields: {..._milk, 'name': 'Hafermilch'},
+                changedAt: 4000,
+              ),
+            ),
+            [
+              allOf(
+                contains('item.name'),
+                contains('"Hafermilch"'),
+                contains('"Sojamilch"'),
+              ),
+            ],
+          );
+        },
+      );
+    }
+
+    test('checkState_EqualTimes_AcceptsEitherValueButNoOther', () {
+      recorder
+        ..record(commands: [newer])
+        ..record(
+          commands: [
+            _change('same time', time: 4000, fields: {'name': 'Reismilch'}),
+          ],
+        );
+      List<String> checkName(String name) => checkState(
+        snapshotWith(itemFields: {..._milk, 'name': name}, changedAt: 4000),
+      );
+
+      expect(checkName('Sojamilch'), isEmpty);
+      expect(checkName('Reismilch'), isEmpty);
+      expect(checkName('Milch'), [contains('item.name')]);
+    });
+
+    test('checkState_EqualTimesInOneGroup_DoesNotMixTheirValues', () {
+      recorder
+        ..record(
+          commands: [
+            _change(
+              'grams',
+              time: 4000,
+              fields: {'quantity': 500, 'unit': 'gram'},
+            ),
+          ],
+        )
+        ..record(
+          commands: [
+            _change(
+              'liters',
+              time: 4000,
+              fields: {'quantity': 2, 'unit': 'liter'},
+            ),
+          ],
+        );
+      List<String> checkAmount(int quantity, String unit) => checkState(
+        snapshotWith(
+          itemFields: {..._milk, 'quantity': quantity, 'unit': unit},
+          changedAt: 4000,
+        ),
+      );
+
+      expect(checkAmount(500, 'gram'), isEmpty);
+      expect(checkAmount(2, 'liter'), isEmpty);
+      expect(checkAmount(500, 'liter'), isNotEmpty);
+    });
+
+    test('checkState_GroupNobodyWrote_KeepsItsDefault', () {
+      expect(
+        checkState(snapshotWith(itemFields: {..._milk, 'checked': true})),
+        [contains('item.checked')],
+      );
+    });
+
+    test('checkState_ChangedAt_IsTheTimeOfAnyAppliedChange', () {
+      recorder
+        ..record(commands: [newer])
+        ..record(
+          commands: [
+            _change('check', time: 3000, fields: {'checked': true}),
+          ],
+        );
+      List<String> checkChangedAt(int changedAt) => checkState(
+        snapshotWith(
+          itemFields: {..._milk, 'name': 'Sojamilch', 'checked': true},
+          changedAt: changedAt,
+        ),
+      );
+
+      expect(checkChangedAt(3000), isEmpty);
+      expect(checkChangedAt(4000), isEmpty);
+      expect(checkChangedAt(3500), [contains('item.changedAt')]);
+    });
+  });
+
+  group('first list', () {
+    Json rename(int time) => listCommand(
+      'rename',
+      kind: 'setFields',
+      listId: 'first',
+      time: time,
+      fields: {'name': 'Markt'},
+    );
+
+    setUp(
+      () => recorder = ExchangeRecorder()
+        ..record(
+          scopes: [personalBlock(), listBlock('first')],
+          serverTime: 5000,
+        )
+        ..record(scopes: [listBlock('first')], serverTime: 9000),
+    );
+
+    List<String> checkName(String name) => checkState(
+      snapshotWith(listId: 'first', listName: name, itemFields: null),
+    );
+
+    test('checkState_WithoutCommand_ExistsWithoutName', () {
+      expect(checkName(''), isEmpty);
+      expect(checkName('Markt'), [contains('first.name')]);
+    });
+
+    test('checkState_RenameAfterItsFirstAnswer_Wins', () {
+      recorder.record(commands: [rename(6000)]);
+
+      expect(checkName('Markt'), isEmpty);
+      expect(checkName(''), [contains('first.name')]);
+    });
+
+    test('checkState_SecondListWithoutCommand_IsUnknown', () {
+      recorder.record(scopes: [listBlock('second')]);
+
+      expect(
+        checkState(
+          snapshotWith(listId: 'second', listName: '', itemFields: null),
+        ),
+        contains(
+          allOf(
+            contains('shopping_lists second'),
+            contains('missing on the applied changes'),
+          ),
+        ),
+      );
+    });
+
+    test('checkIgnored_RenameOlderThanItsCreation_IsJustified', () {
+      ignore(rename(4999));
+
+      expect(recorded().checkIgnored(), isEmpty);
+    });
+
+    for (final time in [5000, 5001]) {
+      test('checkIgnored_RenameAt_${time}_NotOlderThanItsCreation_'
+          'IsReported', () {
+        ignore(rename(time));
+
+        expect(recorded().checkIgnored(), [contains('command rename')]);
+      });
+    }
+  });
+
+  group('ignored', () {
+    final rename = _change('rename', time: 3000, fields: {'name': 'Sojamilch'});
+
+    void expectReported(Json command) => expect(recorded().checkIgnored(), [
+      allOf(
+        contains('device a'),
+        contains('command ${command['id']}'),
+        contains('should have won'),
+      ),
+    ]);
+
+    test('checkIgnored_WithoutNewerChange_IsReported', () {
+      ignore(rename);
+
+      expectReported(rename);
+    });
+
+    test('checkIgnored_NewerChangeRecordedLater_IsJustified', () {
+      ignore(rename);
+      recorder.record(
+        commands: [
+          _change('newer', time: 3001, fields: {'name': 'Hafermilch'}),
+        ],
+      );
+
+      expect(recorded().checkIgnored(), isEmpty);
+    });
+
+    test('checkIgnored_ChangeOfEqualTime_IsReported', () {
+      ignore(rename);
+      recorder.record(
+        commands: [
+          _change('same time', time: 3000, fields: {'name': 'Hafermilch'}),
+        ],
+      );
+
+      expectReported(rename);
+    });
+
+    test('checkIgnored_OneGroupWithoutNewerChange_IsReported', () {
+      final both = _change(
+        'both',
+        time: 3000,
+        fields: {'name': 'Sojamilch', 'checked': true},
+      );
+      ignore(both);
+      recorder.record(
+        commands: [
+          _change('newer', time: 4000, fields: {'name': 'Hafermilch'}),
+        ],
+      );
+
+      expectReported(both);
+    });
+
+    test('checkIgnored_DeletionRecordedLater_IsJustified', () {
+      ignore(rename);
+      recorder.record(commands: [_deleteItem]);
+
+      expect(recorded().checkIgnored(), isEmpty);
+    });
+
+    test('checkIgnored_TargetThatNeverExisted_IsJustified', () {
+      ignore({...rename, 'recordId': 'unknown'});
+
+      expect(recorded().checkIgnored(), isEmpty);
+    });
+
+    test('checkIgnored_CreateOfARecordThatNeverExisted_IsReported', () {
+      final create = {..._createItem, 'id': 'create', 'recordId': 'unknown'};
+      ignore(create);
+
+      expectReported(create);
+    });
+
+    test('checkIgnored_DeletionOfAnExistingRecord_IsReported', () {
+      ignore(_deleteItem);
+
+      expectReported(_deleteItem);
+    });
+  });
+}

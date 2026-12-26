@@ -41,7 +41,7 @@ void main() {
 
   SimulationReport reportOf(
     List<String> lines, {
-    List<String> arguments = const ['--seeds', '17-18'],
+    List<String> arguments = const ['--seeds', '17-18', '--mode', 'sequential'],
   }) {
     final report = SimulationReport(parseArguments(arguments));
     lines.map(TestEvent.parse).forEach(report.add);
@@ -108,10 +108,10 @@ void main() {
       doneLine(1, hidden: true),
     ];
     final fixedFlow = [startLine(2, 'two devices converge'), doneLine(2)];
-    final firstSeed = [startLine(3, 'seed 1'), doneLine(3)];
-    final secondSeed = [startLine(4, 'seed 2'), doneLine(4)];
+    final firstSeed = [startLine(3, 'seed 1 (sequential)'), doneLine(3)];
+    final secondSeed = [startLine(4, 'seed 2 (sequential)'), doneLine(4)];
     final succeeded = endLine(success: true);
-    const onlySeeds = ['--seeds', '1-2'];
+    const onlySeeds = ['--seeds', '1-2', '--mode', 'sequential'];
 
     test('every selected seed passed and a successful end prove it', () {
       expect(
@@ -127,10 +127,11 @@ void main() {
 
     test('the default selection also needs the fixed flow', () {
       final seeds = [
-        for (var seed = 1; seed <= 5; seed++) ...[
-          startLine(seed + 10, 'seed $seed'),
-          doneLine(seed + 10),
-        ],
+        for (var seed = 1; seed <= 5; seed++)
+          for (final (index, mode) in SimulationMode.values.indexed) ...[
+            startLine(seed * 10 + index, 'seed $seed (${mode.name})'),
+            doneLine(seed * 10 + index),
+          ],
       ];
 
       expect(
@@ -152,6 +153,15 @@ void main() {
       ('a run that only loaded its file', [...loading, succeeded]),
       ('a seed that never ran', [...loading, ...firstSeed, succeeded]),
       (
+        'a seed that ran in another mode',
+        [
+          ...firstSeed,
+          startLine(4, 'seed 2 (concurrent)'),
+          doneLine(4),
+          succeeded,
+        ],
+      ),
+      (
         'a passed test that is no seed',
         [...loading, ...firstSeed, ...fixedFlow, succeeded],
       ),
@@ -159,7 +169,7 @@ void main() {
         'a skipped seed',
         [
           ...firstSeed,
-          startLine(4, 'seed 2'),
+          startLine(4, 'seed 2 (sequential)'),
           doneLine(4, skipped: true),
           succeeded,
         ],
@@ -180,36 +190,43 @@ void main() {
     }
   });
 
-  test('finishedSeeds counts ended seeds, passed or not, and no others', () {
-    final report = reportOf([
-      startLine(1, 'loading random_simulation.dart'),
-      doneLine(1, hidden: true),
-      startLine(2, 'two devices converge'),
-      doneLine(2),
-      startLine(3, 'seed 1'),
-      doneLine(3, result: 'failure'),
-      startLine(4, 'seed 2'),
-      doneLine(4),
-      startLine(5, 'seed 3'),
-    ], arguments: []);
+  test(
+    'finishedSeedRuns counts ended seed runs, passed or not, and no others',
+    () {
+      final report = reportOf([
+        startLine(1, 'loading random_simulation.dart'),
+        doneLine(1, hidden: true),
+        startLine(2, 'two devices converge'),
+        doneLine(2),
+        startLine(3, 'seed 1 (sequential)'),
+        doneLine(3, result: 'failure'),
+        startLine(4, 'seed 1 (concurrent)'),
+        doneLine(4),
+        startLine(5, 'seed 2 (sequential)'),
+      ], arguments: []);
 
-    expect(report.finishedSeeds, 2);
-  });
+      expect(report.finishedSeedRuns, 2);
+      expect(report.seedRunCount, 15);
+    },
+  );
 
-  test('failedSeeds counts ended seeds without a pass and no others', () {
-    final report = reportOf([
-      startLine(2, 'two devices converge'),
-      doneLine(2, result: 'failure'),
-      startLine(3, 'seed 1'),
-      doneLine(3, result: 'failure'),
-      startLine(4, 'seed 2'),
-      doneLine(4),
-      startLine(5, 'seed 3'),
-      errorLine('Devices differ', testId: 5),
-    ], arguments: []);
+  test(
+    'failedSeedRuns counts ended seed runs without a pass and no others',
+    () {
+      final report = reportOf([
+        startLine(2, 'two devices converge'),
+        doneLine(2, result: 'failure'),
+        startLine(3, 'seed 1 (sequential)'),
+        doneLine(3, result: 'failure'),
+        startLine(4, 'seed 2 (sequential)'),
+        doneLine(4),
+        startLine(5, 'seed 3 (sequential)'),
+        errorLine('Devices differ', testId: 5),
+      ], arguments: []);
 
-    expect(report.failedSeeds, 1);
-  });
+      expect(report.failedSeedRuns, 1);
+    },
+  );
 
   group('RunLog', () {
     test('after a failed write it keeps the tail and reports it once', () {
@@ -281,15 +298,15 @@ void main() {
   group('failureText', () {
     String repeatLine(int seed) =>
         'Repeat with: fvm dart run tool/sync_simulation.dart '
-        '--seeds $seed --steps 100';
+        '--seeds $seed --steps 100 --mode sequential';
 
     test('each failed seed has its masked errors and its repeat line', () {
       final report = reportOf([
-        startLine(3, 'seed 17'),
+        startLine(3, 'seed 17 (sequential)'),
         errorLine('Devices differ: $sessionToken', testId: 3),
         errorLine('second error', testId: 3),
         doneLine(3, result: 'failure'),
-        startLine(4, 'seed 18'),
+        startLine(4, 'seed 18 (sequential)'),
         errorLine('TimeoutException after 0:01:50', testId: 4),
         doneLine(4, result: 'error'),
       ]);
@@ -305,22 +322,50 @@ void main() {
 
     test('a seed cut off by the end of the run has its repeat line', () {
       final report = reportOf([
-        startLine(3, 'seed 17'),
+        startLine(3, 'seed 17 (sequential)'),
         doneLine(3),
-        startLine(4, 'seed 18'),
+        startLine(4, 'seed 18 (sequential)'),
       ]);
 
       expect(report.failureText(reason: 'Too slow').split('\n'), [
         'Too slow',
-        'seed 18 did not pass.',
+        'seed 18 (sequential) did not pass.',
         repeatLine(18),
       ]);
     });
 
+    for (final (failed, passed) in [
+      ('concurrent', 'overlapping'),
+      ('overlapping', 'concurrent'),
+    ]) {
+      test('a failed $failed seed is told apart from its passed runs and warns '
+          'of another course', () {
+        final report = reportOf(
+          [
+            startLine(3, 'seed 17 (sequential)'),
+            doneLine(3),
+            startLine(4, 'seed 17 ($passed)'),
+            doneLine(4),
+            startLine(5, 'seed 17 ($failed)'),
+            errorLine('Devices differ', testId: 5),
+            doneLine(5, result: 'failure'),
+          ],
+          arguments: ['--seeds', '17'],
+        );
+
+        expect(report.failureText().split('\n'), [
+          'Devices differ',
+          'Repeat with: fvm dart run tool/sync_simulation.dart '
+              '--seeds 17 --steps 100 --mode $failed',
+          contains('may take another course'),
+        ]);
+      });
+    }
+
     test('seeds that never ran are named', () {
       expect(
         reportOf([endLine(success: true)]).failureText(reason: 'No proof'),
-        'No proof\nDid not run: seed 17, seed 18',
+        'No proof\nDid not run: seed 17 (sequential), seed 18 (sequential)',
       );
     });
 
@@ -328,11 +373,12 @@ void main() {
       expect(
         reportOf(
           [errorLine('broken')],
-          arguments: ['--steps', '1'],
+          arguments: ['--steps', '1', '--mode', 'concurrent'],
         ).failureText(),
         'broken\n'
         'The fixed flow did not pass.\n'
-        'Did not run: seed 1, seed 2, seed 3, seed 4, seed 5',
+        'Did not run: seed 1 (concurrent), seed 2 (concurrent), '
+        'seed 3 (concurrent), seed 4 (concurrent), seed 5 (concurrent)',
       );
     });
 
@@ -345,7 +391,7 @@ void main() {
 
       expect(
         report.failureText(),
-        'first <token>\nsecond\nDid not run: seed 17, seed 18',
+        'first <token>\nsecond\nDid not run: seed 17 (sequential), seed 18 (sequential)',
       );
     });
 
@@ -358,7 +404,7 @@ void main() {
       expect(report.failureText().split('\n'), [
         for (var number = 6; number <= 24; number++) 'line $number',
         'token <token>',
-        'Did not run: seed 17, seed 18',
+        'Did not run: seed 17 (sequential), seed 18 (sequential)',
       ]);
     });
   });

@@ -93,10 +93,14 @@ class SimulationReport {
   final _tests = <int?, _ReportedTest>{};
   var _endedSuccessfully = false;
 
-  int get finishedSeeds =>
+  late final _seedRuns = seedRunsOf(selection.seeds, selection.modes);
+
+  int get seedRunCount => _seedRuns.length;
+
+  int get finishedSeedRuns =>
       _seedTests.values.where((test) => test.hasEnded).length;
 
-  int get failedSeeds => _seedTests.values
+  int get failedSeedRuns => _seedTests.values
       .where((test) => test.hasEnded && !test.hasPassed)
       .length;
 
@@ -106,17 +110,12 @@ class SimulationReport {
     final seedTests = _seedTests;
     return _endedSuccessfully &&
         _fixedFlowSatisfied &&
-        selection.seeds.numbers.every(
-          (seed) => seedTests[seed]?.hasPassed ?? false,
-        );
+        _seedRuns.every((run) => seedTests[run]?.hasPassed ?? false);
   }
 
-  Map<int, _ReportedTest> get _seedTests {
+  Map<SeedRun, _ReportedTest> get _seedTests {
     final testsByName = {for (final test in _tests.values) ?test.name: test};
-    return {
-      for (final seed in selection.seeds.numbers)
-        seed: ?testsByName[seedTestName(seed)],
-    };
+    return {for (final run in _seedRuns) run: ?testsByName[seedTestName(run)]};
   }
 
   bool get _fixedFlowSatisfied {
@@ -152,13 +151,13 @@ class SimulationReport {
   /// without one and without any error with the end of the output.
   String failureText({String? reason}) {
     final seedTests = _seedTests;
-    final seeds = {
-      for (final MapEntry(key: seed, value: test) in seedTests.entries)
-        test: seed,
+    final runs = {
+      for (final MapEntry(key: run, value: test) in seedTests.entries)
+        test: run,
     };
     final missing = [
-      for (final seed in selection.seeds.numbers)
-        if (!seedTests.containsKey(seed)) seedTestName(seed),
+      for (final run in _seedRuns)
+        if (!seedTests.containsKey(run)) seedTestName(run),
     ];
     return maskTokens(
       [
@@ -168,10 +167,12 @@ class SimulationReport {
           ..._outputTail,
         for (final test in _tests.values) ...[
           ...test.errors,
-          if (seeds[test] case final seed? when !test.hasPassed) ...[
+          if (runs[test] case final run? when !test.hasPassed) ...[
             if (test.errors.isEmpty) '${test.name} did not pass.',
-            'Repeat with: '
-                '${repeatCommand(seed: seed, steps: selection.steps)}',
+            'Repeat with: ${repeatCommand(run, steps: selection.steps)}',
+            if (run.mode != SimulationMode.sequential)
+              'The devices act at the same time, so the repetition may take '
+                  'another course.',
           ],
         ],
         if (!_fixedFlowSatisfied) 'The fixed flow did not pass.',

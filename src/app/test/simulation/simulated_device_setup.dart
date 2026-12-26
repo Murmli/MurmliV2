@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:app/app/core/flavor/app_endpoints_provider.dart';
 import 'package:app/app/core/flavor/flavor.dart';
 import 'package:app/app/core/flavor/flavor_provider.dart';
@@ -5,7 +9,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../helpers/authentication.dart';
+import 'checks/recorded_exchanges.dart';
 import 'device/simulated_device.dart';
+import 'environment/api_instances.dart';
 import 'environment/fake_auth.dart';
 import 'environment/loopback_guard.dart';
 import 'environment/simulation_clock.dart';
@@ -20,10 +26,63 @@ SimulationClock clockControlledAt(Uri controlUrl) => SimulationClock(
   now: simulationStart,
 );
 
+Uri addressOf(HttpServer server) =>
+    Uri.parse('http://${server.address.address}:${server.port}');
+
+Future<HttpServer> serveOnLoopback(
+  FutureOr<String> Function(String path, String body) answer, {
+  int syncStatus = 200,
+}) async {
+  final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+  addTearDown(() => server.close(force: true));
+  server.listen((request) async {
+    final body = await utf8.decodeStream(request);
+    final path = request.uri.path;
+    if (path == '/v1/sync') {
+      request.response.statusCode = syncStatus;
+    }
+    request.response.headers
+      ..contentType = ContentType.json
+      ..set('answered-path', path);
+    request.response.write(await answer(path, body));
+    await request.response.close();
+  });
+  return server;
+}
+
+String syncResponseWith(List<Json> results) => jsonEncode({
+  'results': results,
+  'scopes': <Object>[],
+  'removedScopes': <Object>[],
+  'coversAllScopes': true,
+  'token': tokenOf(const {}),
+  'hasMore': false,
+  'serverTime': simulationStart.millisecondsSinceEpoch,
+});
+
+/// Applies every command once, whichever request brings it.
+class CommandServer {
+  final receivedCommands = <List<Json>>[];
+  final _processedIds = <Object?>{};
+
+  /// Returns the answer to a sync request with [body].
+  String process(String body) {
+    final request = jsonDecode(body) as Json;
+    final commands = (request['commands']! as List<Object?>).cast<Json>();
+    receivedCommands.add(commands);
+    return syncResponseWith([
+      for (final command in commands)
+        _processedIds.add(command['id'])
+            ? resultOf(command, 'applied')
+            : repeatedResultOf(command, 'applied'),
+    ]);
+  }
+}
+
 Future<SimulatedDevice> bootDevice({
   required LoopbackGuard guard,
   String name = 'device a',
-  Uri? apiTarget,
+  List<Uri>? apiUrls,
   SimulationClock? clock,
   Duration clockOffset = Duration.zero,
 }) async {
@@ -32,7 +91,7 @@ Future<SimulatedDevice> bootDevice({
   ).read(appEndpointsProvider);
   final device = SimulatedDevice(
     name: name,
-    apiTarget: apiTarget ?? unusedAddress,
+    apiInstances: ApiInstances(apiUrls ?? [unusedAddress]),
     auth: FakeAuth(
       origin: endpoints.auth,
       issueToken: (subject) async => jsonWebTokenIssuedAt(simulationStart),

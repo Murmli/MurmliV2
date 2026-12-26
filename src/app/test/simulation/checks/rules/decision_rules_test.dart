@@ -1,8 +1,8 @@
 import 'package:app/app/core/sync/protocol/sync_response.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../recorded_exchanges.dart';
 import 'decision_rules.dart';
-import 'recorded_exchanges.dart';
 
 const _minute = 60 * 1000;
 const _hour = 60 * _minute;
@@ -248,6 +248,19 @@ void main() {
       judge(
         commands: [listCommand('delete', kind: 'delete', time: _serverTime)],
       );
+
+      expect(
+        judgeRename(time: _serverTime, status: 'rejected', reason: 'noAccess'),
+        isEmpty,
+      );
+    });
+
+    test('judge_BeforeANotedDeletionOfTheList_IsJustified', () {
+      recorder.record(
+        commands: [listCommand('delete', kind: 'delete', time: _serverTime)],
+        serverTime: _serverTime,
+      );
+      rules.noteLists(recorder.book.exchanges.last.response!);
 
       expect(
         judgeRename(time: _serverTime, status: 'rejected', reason: 'noAccess'),

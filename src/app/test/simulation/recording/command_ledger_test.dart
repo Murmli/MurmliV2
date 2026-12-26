@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:app/app/core/database/app_database.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../checks/recorded_exchanges.dart';
 import 'command_ledger.dart';
 import 'sync_book.dart';
 
@@ -62,7 +63,7 @@ void main() {
           {'scopeId': scopeId, 'removedByOwnAccount': false},
       ],
       'coversAllScopes': true,
-      'token': 'token',
+      'token': tokenOf(const {}),
       'hasMore': false,
       'serverTime': 2,
     }),
@@ -235,6 +236,15 @@ void main() {
       () => ledger.observeWithdrawal([], withdrawnIds: ['sent']),
       reports('sent'),
     );
+  });
+
+  test('observe_CommandSentAfterItsWithdrawal_Reports', () {
+    final command = _command('withdrawn');
+    ledger.observe([command]);
+    ledger.observeWithdrawal([], withdrawnIds: ['withdrawn']);
+    exchange(sent: [command], isReceived: false);
+
+    expect(() => ledger.observe([]), reports('withdrawn'));
   });
 
   test('observeSignOut_OpenCommands_EndsAll', () {

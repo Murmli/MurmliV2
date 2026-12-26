@@ -1,7 +1,11 @@
 import 'package:app/app/core/database/app_database.dart';
+import 'package:app/app/core/sync/protocol/sync_response.dart';
 
 import '../device/device_snapshot.dart';
 
+typedef RecordKey = ({String dataType, String recordId});
+
+const personalKind = 'personal';
 const shoppingList = 'shoppingList';
 const shoppingListItem = 'shoppingListItem';
 const _shoppingCategoryOrder = 'shoppingCategoryOrder';
@@ -56,6 +60,18 @@ DeviceSnapshot emptySnapshot() => {
   ])
     table: {},
 };
+
+Map<String, Object?> memberRowOf(
+  SyncMemberEntry member, {
+  required String scopeId,
+}) => SyncMember(
+  scopeId: scopeId,
+  memberId: member.memberId,
+  name: member.name,
+  role: member.role,
+  state: member.state.name,
+  isOwn: member.isOwn,
+).toJson();
 
 /// The row of a record. A field without a value gets the default of a create.
 Map<String, Object?> rowOf(

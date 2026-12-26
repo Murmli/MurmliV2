@@ -1278,17 +1278,17 @@ Die Simulation lässt Geräte ohne Oberfläche, gebaut aus den Providern und dem
 
 Im festen Ablauf melden sich zwei Geräte desselben, je Lauf neuen Nutzers an und gleichen ab. Gerät a legt eine Liste mit einem Artikel an, und nach dem Abgleich haben beide denselben lokalen Stand. Dann meldet sich a ab, und b startet neu: a hat keine Sitzung und keine Listen mehr, b bleibt angemeldet und behält seinen Stand.
 
-Entschieden, noch nicht gebaut: Gleichzeitigkeit, Eingriffe am Server und mehrere Nutzer mit geteilten Listen. Entfällt, sobald [#136](https://github.com/Murmli/MurmliV2/issues/136) abgeschlossen ist.
+Entschieden, noch nicht gebaut: Eingriffe am Server und mehrere Nutzer mit geteilten Listen. Entfällt, sobald [#136](https://github.com/Murmli/MurmliV2/issues/136) abgeschlossen ist.
 
-Start in `src/app` mit `fvm dart run tool/sync_simulation.dart` (in VS Code die Task `App: sync simulation`). Der Befehl läuft unter Windows, macOS und Linux. Er braucht Docker, startet es aber nie selbst. Ohne Argumente laufen der feste Ablauf und die Startwerte 1 bis 5 mit je 100 Schritten. `--seeds 17` oder `--seeds 1-200` wählt andere Startwerte und lässt den festen Ablauf weg, `--steps` die Zahl der Schritte (1 bis 400).
+Start in `src/app` mit `fvm dart run tool/sync_simulation.dart` (in VS Code die Task `App: sync simulation`). Der Befehl läuft unter Windows, macOS und Linux. Er braucht Docker, startet es aber nie selbst. Ohne Argumente laufen der feste Ablauf und die Startwerte 1 bis 5 mit je 100 Schritten, jeder in allen drei [Modi](#zufällige-läufe). `--seeds 17` oder `--seeds 1-200` wählt andere Startwerte und lässt den festen Ablauf weg, `--steps` die Zahl der Schritte (1 bis 400), `--mode sequential`, `--mode concurrent` oder `--mode overlapping` nur einen Modus.
 
-Ein Lauf prüft Docker, beendet Reste früherer Läufe, baut und startet die Umgebung (dafür gilt eine gemeinsame Frist von 5 Minuten), führt `flutter test` mit den Dateien `convergence_simulation.dart` und `random_simulation.dart` aus `test/simulation` aus (nacheinander, weil sie sich Server und Uhr teilen) und beendet die Umgebung wieder. Im Terminal steht je Abschnitt eine Zeile, während der Simulation mit der Zahl der fertigen und der fehlgeschlagenen Startwerte. Bestanden ist der Lauf nur, wenn `flutter test` mit 0 endet und jeden gewählten Startwert und, wenn gewählt, den festen Ablauf als bestanden meldet. Ein Lauf ohne Test, etwa mit `skip`, schlägt also fehl. Ein Startwert darf 1 Minute und 0,5 s je Schritt dauern, `flutter test` insgesamt 10 Minuten und diese Zeit je Startwert; danach bricht der Befehl den Lauf ab. Schlägt der Lauf fehl, nennt der Befehl die Ursache, bei abweichenden Geräten jede abweichende Stelle, und den Pfad der Protokolle. Der Exit-Code ist 0, wenn der Lauf bestanden hat und nichts übrig ist, nach Strg+C 130, sonst 1. Ein unerwarteter Fehler des Befehls, etwa eine geschlossene Ausgabe (`… | head -1`), beendet den Lauf auf demselben Weg wie Strg+C, mit Exit-Code 1. Lässt sich ein Protokoll nicht mehr schreiben, meldet der Befehl das einmal und läuft weiter.
+Ein Lauf prüft Docker, beendet Reste früherer Läufe, baut und startet die Umgebung (dafür gilt eine gemeinsame Frist von 5 Minuten), führt `flutter test` mit den Dateien `convergence_simulation.dart` und `random_simulation.dart` aus `test/simulation` aus (nacheinander, weil sie sich Server und Uhr teilen) und beendet die Umgebung wieder. Im Terminal steht je Abschnitt eine Zeile, während der Simulation mit der Zahl der fertigen und der fehlgeschlagenen Läufe, jeder Startwert zählt dabei je Modus einmal. Bestanden ist der Lauf nur, wenn `flutter test` mit 0 endet und jeden gewählten Startwert in jedem gewählten Modus und, wenn gewählt, den festen Ablauf als bestanden meldet. Ein Lauf ohne Test, etwa mit `skip`, schlägt also fehl. Ein Startwert darf je Modus 1 Minute und 0,5 s je Schritt dauern, `flutter test` insgesamt 10 Minuten und diese Zeit je Startwert und Modus; danach bricht der Befehl den Lauf ab. Schlägt der Lauf fehl, nennt der Befehl die Ursache, bei abweichenden Geräten jede abweichende Stelle, und den Pfad der Protokolle. Der Exit-Code ist 0, wenn der Lauf bestanden hat und nichts übrig ist, nach Strg+C 130, sonst 1. Ein unerwarteter Fehler des Befehls, etwa eine geschlossene Ausgabe (`… | head -1`), beendet den Lauf auf demselben Weg wie Strg+C, mit Exit-Code 1. Lässt sich ein Protokoll nicht mehr schreiben, meldet der Befehl das einmal und läuft weiter.
 
 Die Protokolle von Umgebung und Testlauf liegen unter `src/app/build/sync_simulation` und bleiben dort, bis der Ordner `build` geleert wird (etwa mit `fvm flutter clean`). Tokens sind in Terminal und Dateien durch `<token>` ersetzt.
 
 #### Zufällige Läufe
 
-Drei Geräte eines neuen Nutzers führen nacheinander zufällige Schritte aus, jeden über denselben Einstieg wie die Oberfläche:
+Drei Geräte eines neuen Nutzers führen zufällige Schritte aus, jeden über denselben Einstieg wie die Oberfläche:
 
 - Listen anlegen, öffnen, umbenennen und löschen
 - Artikel hinzufügen, ändern, abhaken, wieder öffnen und löschen, Abgehakte entfernen, Liste leeren, Löschen und Abhaken zurücknehmen
@@ -1296,9 +1296,21 @@ Drei Geräte eines neuen Nutzers führen nacheinander zufällige Schritte aus, j
 - abgleichen, vollständigen Stand anfordern, offline und wieder online gehen, offline eine Runde versuchen
 - in den Hintergrund gehen, neu starten, ab- und anmelden
 
-Vor jedem Schritt rückt die gemeinsame Uhr um 0 bis 8 s vor. Jeder Startwert beginnt wieder bei der Zeit, die der Server vor dem ersten hatte, denn ein Lauf muss unter der Aufbewahrung von einer Stunde bleiben. Daher auch die Grenze von 400 Schritten.
+Jeder Startwert läuft in drei Modi mit denselben gezogenen Schritten und Uhren:
 
-Derselbe Startwert ergibt dieselben Schritte, und die ersten 100 von 400 Schritten sind dieselben wie bei 100. Dafür zieht jeder Schritt gleich viele Zufallszahlen, auch wenn er sie nicht braucht, und Ziele wählt der Lauf nach der Reihenfolge, in der er sie angelegt hat, denn die IDs sind jedes Mal andere.
+| Modus | Ablauf |
+| --- | --- |
+| `sequential` | Ein Schritt nach dem anderen, nach jedem folgen die Prüfungen. |
+| `concurrent` | Je sechs Schritte bilden einen Stapel. Darin führt jedes Gerät seine eigenen Schritte der Reihe nach aus, die Geräte handeln gleichzeitig. Die Prüfungen folgen für alle Geräte, sobald alle fertig sind und keine Anfrage mehr offen ist. |
+| `overlapping` | Wie `concurrent`. Zusätzlich wartet ein Teil der Runden, und währenddessen führt das Gerät schon seinen nächsten Schritt aus ([Gehaltene Runden](#gehaltene-runden)). |
+
+Was eine gezogene Aktion trifft, hängt vom Stand des Geräts ab. Die Modi führen deshalb trotz gleicher Schritte nicht dieselben Aktionen aus.
+
+Bei ungeraden Startwerten gehen die Anfragen jedes Geräts an `/v1/sync` abwechselnd an beide Instanzen der API, bei geraden alle an die erste. Welcher Fall gilt, steht am Anfang des Protokolls. Der feste Ablauf nutzt nur die erste Instanz.
+
+Vor jedem Schritt rückt die gemeinsame Uhr um 0 bis 8 s vor, in den Modi `concurrent` und `overlapping` einmal vor jedem Stapel um die Summe seiner Schritte. Innerhalb eines Stapels steht sie. Jeder Startwert beginnt wieder bei der Zeit, die der Server vor dem ersten hatte, denn ein Lauf muss unter der Aufbewahrung von einer Stunde bleiben. Daher auch die Grenze von 400 Schritten.
+
+Derselbe Startwert zieht dieselben Schritte, und die ersten 100 von 400 Schritten sind dieselben wie bei 100. Dafür zieht jeder Schritt gleich viele Zufallszahlen, auch wenn er sie nicht braucht, und Ziele wählt der Lauf nach der Reihenfolge, in der er sie angelegt hat, denn die IDs sind jedes Mal andere. Genau wiederholbar ist nur der Modus `sequential`. In den anderen beiden entscheidet die Laufzeit der Anfragen mit, in welcher Reihenfolge der Server sie verarbeitet.
 
 Etwa die Hälfte der Runden beim Abgleichen, beim Gang in den Hintergrund, beim Anfordern des vollständigen Stands und beim Anmelden läuft ungestört. Die übrigen trifft je eine dieser Störungen, alle gleich oft (`NetworkFault` in `src/app/test/simulation/environment/network_fault.dart`):
 
@@ -1313,30 +1325,46 @@ Etwa die Hälfte der Runden beim Abgleichen, beim Gang in den Hintergrund, beim 
 | `answerTruncated` | 200 mit der ersten Hälfte der Antwort | ja |
 | `commandFailed` | ein Kommando mit dem Ergebnis `failed`, spätere ohne Ergebnis | nur die Kommandos davor |
 | `commandAccepted` | das letzte Kommando mit dem Ergebnis `accepted` | alle anderen Kommandos |
+| `requestAbandoned` | sofort ein Verbindungsfehler, während die Anfrage noch läuft | ja |
 
-Die letzten beiden brauchen ein Kommando in der Anfrage, sonst bleibt die Runde ungestört. Dasselbe Kommando bekommt höchstens viermal `failed`, damit die App keines aussortiert. Nach einer Störung folgt kein neuer Versuch, die wartenden Kommandos gehen mit einer späteren Runde noch einmal an den Server. Nur beim Anmelden folgen gleich ungestörte Runden, weil ein Gerät ohne ersten Abgleich nichts schreiben kann. Der erste Abgleich des Laufs und sein Ende bleiben ungestört. Die Störungen kommen aus einer eigenen Zufallsfolge desselben Startwerts, auch sie zieht je Schritt gleich viele Zahlen.
+`requestAbandoned` gibt es nur in den Modi `concurrent` und `overlapping`. Das Gerät beginnt danach sofort eine ungestörte Runde, deren Anfrage dieselben Kommandos noch einmal bringt, während der Server oft noch an der ersten arbeitet. So überschneiden sich zwei Anfragen eines Geräts, was in der App nach einem Verbindungsabbruch oder der Zeitgrenze von 60 s vorkommt.
 
-Jedes Gerät beginnt mit einer zufälligen Abweichung seiner Uhr von der gemeinsamen: keine, 4 s, 3 Minuten oder 5 Stunden, jeweils vor oder nach (`ClockOffset` in `src/app/test/simulation/random/disturbances/random_clock.dart`). In etwa jedem vierten Lauf stellt außerdem ungefähr jeder zwanzigste Schritt die Uhr des handelnden Geräts vor dessen Aktion auf eine andere dieser Abweichungen. Auch die Uhren haben eine eigene Zufallsfolge des Startwerts mit gleich vielen Zahlen je Schritt. Das frische Gerät am Ende geht genau. Haltezeiten der App laufen nach der Uhr des Geräts, die Angebote zum Zurücknehmen nach der gemeinsamen.
+`commandFailed` und `commandAccepted` brauchen ein Kommando in der Anfrage, sonst bleibt die Runde ungestört. Dasselbe Kommando bekommt höchstens viermal `failed`, damit die App keines aussortiert. Nach den anderen Störungen folgt kein neuer Versuch, die wartenden Kommandos gehen mit einer späteren Runde noch einmal an den Server. Nur beim Anmelden folgen gleich ungestörte Runden, weil ein Gerät ohne ersten Abgleich nichts schreiben kann. Der erste Abgleich des Laufs und sein Ende bleiben ungestört. Die Störungen kommen aus einer eigenen Zufallsfolge desselben Startwerts, auch sie zieht je Schritt gleich viele Zahlen.
 
-Am Ende gehen alle Geräte online, melden sich bei Bedarf an und gleichen ab. Gehaltene Kommandos geben sie dabei frei wie beim Gang in den Hintergrund, denn nach dem Zurückstellen einer Uhr dauerte ihre Haltezeit noch Stunden. Wie oft jede Aktion, jede Störung, jede Abweichung am Anfang, jede Änderung einer Uhr und jeder Grund einer Ablehnung vorkam und welche nie, steht im Protokoll, ebenso die Abweichungen am Anfang sowie Störung und Änderung der Uhr bei jedem Schritt.
+Jedes Gerät beginnt mit einer zufälligen Abweichung seiner Uhr von der gemeinsamen: keine, 4 s, 3 Minuten oder 5 Stunden, jeweils vor oder nach (`ClockOffset` in `src/app/test/simulation/random/disturbances/random_clock.dart`). In etwa jedem vierten Lauf stellt außerdem ungefähr jeder zwanzigste Schritt die Uhr des handelnden Geräts vor dessen Aktion auf eine andere dieser Abweichungen, in den Modi `concurrent` und `overlapping` schon vor dem Stapel und je Gerät höchstens einmal, auf die letzte gezogene. Auch die Uhren haben eine eigene Zufallsfolge des Startwerts mit gleich vielen Zahlen je Schritt. Das frische Gerät am Ende geht genau. Haltezeiten der App laufen nach der Uhr des Geräts, die Angebote zum Zurücknehmen nach der gemeinsamen.
 
-Schlägt ein Startwert fehl, nennt die Ausgabe den Schritt, die Ursache, die letzten 20 Schritte und den Befehl, der den Lauf wiederholt. Alle Schritte stehen im Protokoll. Der volle Umfang mit `--seeds 1-200 --steps 400` dauerte am 2026-12-26 auf einem Mac 14 Minuten und war grün.
+Am Ende gehen alle Geräte online, melden sich bei Bedarf an und gleichen ab. Gehaltene Kommandos geben sie dabei frei wie beim Gang in den Hintergrund, denn nach dem Zurückstellen einer Uhr dauerte ihre Haltezeit noch Stunden. Wie oft jede Aktion, jede Störung, jede Abweichung am Anfang, jede Änderung einer Uhr und jeder Grund einer Ablehnung vorkam und welche nie, steht je Modus im Protokoll. In den Modi `concurrent` und `overlapping` steht dort auch, in wie vielen Stapeln mindestens zwei Geräte gleichzeitig eine Anfrage an `/v1/sync` offen hatten und wie viele Anfragen begannen, während eine andere desselben Geräts offen war (jeweils `overlapping`), im Modus `overlapping` außerdem, wo Runden warteten und was das Gerät währenddessen tat. Im Protokoll stehen ebenso die Abweichungen am Anfang sowie Störung und Änderung der Uhr bei jedem Schritt oder Stapel.
+
+Schlägt ein Startwert fehl, nennt die Ausgabe den Schritt oder den Stapel, die Ursache, die letzten 20 Zeilen des Protokolls und den Befehl, der den Lauf in diesem Modus wiederholt. In den Modi `concurrent` und `overlapping` weist sie darauf hin, dass die Wiederholung anders verlaufen kann. Alle Schritte stehen im Protokoll. Der volle Umfang mit `--seeds 1-200 --steps 400` dauerte am 2026-12-26 auf einem Mac mit allen drei Modi 37 Minuten und war grün.
+
+#### Gehaltene Runden
+
+Im Modus `overlapping` wartet etwa die Hälfte der Runden beim Abgleichen, beim Gang in den Hintergrund und beim Anfordern des vollständigen Stands, sofern das Gerät im selben Stapel noch einen Schritt hat. Die Anfrage wartet am Adapter (`HoldPoint` in `src/app/test/simulation/environment/request_hold.dart`), entweder bevor sie zum Server geht (`beforeSending`) oder nachdem er geantwortet hat und bevor die App das Ende erfährt (`beforeDelivery`). So hängt die Überschneidung nicht von der Laufzeit ab. Ob und wo eine Runde wartet, bestimmt eine eigene Zufallsfolge des Startwerts mit gleich vielen Zahlen je Schritt. Währenddessen führt das Gerät den nächsten Schritt aus:
+
+| Nächster Schritt | Ablauf |
+| --- | --- |
+| Änderung, auch gehalten, oder Zurücknehmen | Läuft ganz ab, dann geht die Anfrage weiter. |
+| abgleichen oder in den Hintergrund gehen | Ruft während der Runde zweimal `runRound` auf, dann geht die Anfrage weiter. Beide Aufrufe zusammen ergeben genau eine Folgerunde. Eine Störung dieses Schritts trifft sie. |
+| den vollständigen Stand anfordern | Verwirft während der Runde das Token und fordert dann wie beim Abgleichen genau eine Folgerunde an, die auch die Störung dieses Schritts trifft. Die Antwort auf die wartende Anfrage gehört dann zu einem veralteten Stand, und die App muss sie verwerfen. |
+| abmelden | Bricht die Runde ab. Die Anfrage geht danach trotzdem zu Ende. |
+| neu starten | Beendet den Prozess mitten in der Runde. Der Server bekommt die Anfrage trotzdem, der alte Prozess aber keine Antwort mehr. Der nächste startet, sobald die alte Runde zu Ende ist. |
+| alles andere | Die Runde endet zuerst, dann läuft der Schritt wie sonst. |
 
 #### Prüfungen
 
-Der Sollstand (`expected_state.dart` in `src/app/test/simulation/checks`) entsteht aus den aufgezeichneten Anfragen und Antworten in der Reihenfolge der Verarbeitung nach den [Konfliktregeln](#konfliktregeln). Er ist eigener Testcode und nutzt die Regeln der App nicht, sonst fände er ihre Fehler nicht. Ein neuer Datentyp braucht seine Feldgruppen in `expected_rows.dart`.
+Im Modus `sequential` entsteht der Sollstand (`expected_state.dart` in `src/app/test/simulation/checks`) aus den aufgezeichneten Anfragen und Antworten in der Reihenfolge der Verarbeitung nach den [Konfliktregeln](#konfliktregeln). Er ist eigener Testcode und nutzt die Regeln der App nicht, sonst fände er ihre Fehler nicht. Ein neuer Datentyp braucht seine Feldgruppen in `expected_rows.dart`.
 
 Direkt nach jeder Aktion an Listen, Artikeln, Kategorien und Einstellungen steht deren geplantes Ergebnis in der Datenbank des Geräts (`action_effects.dart` in `src/app/test/simulation/random`). Ohne diesen Vergleich fiele eine Aktion nicht auf, die weder den lokalen Stand ändert noch ein Kommando einreiht. Eine neue Nutzeraktion braucht dort ihre Erwartung.
 
-Nach jedem Schritt gilt für das Gerät, das ihn ausgeführt hat, und am Ende für alle:
+Im Modus `sequential` gilt nach jedem Schritt für das Gerät, das ihn ausgeführt hat, und am Ende für alle:
 
 - Es zeigt den Sollstand nach der letzten Antwort, die es bekommen hat, und darüber seine eigenen wartenden Kommandos.
-- Kein Kommando verschwindet aus der Warteschlange ohne Ergebnis, Zurücknehmen, entfernten Bereich oder Abmelden. Ein Ergebnis oder ein entfernter Bereich zählt erst, wenn die Antwort das Gerät erreicht hat. Ein Zurücknehmen entschuldigt nur die Kommandos der zurückgenommenen Aktion.
+- Kein Kommando verschwindet aus der Warteschlange ohne Ergebnis, Zurücknehmen, entfernten Bereich oder Abmelden. Ein Ergebnis oder ein entfernter Bereich zählt erst, wenn die Antwort das Gerät erreicht hat. Ein Zurücknehmen entschuldigt nur die Kommandos der zurückgenommenen Aktion, und keines davon geht danach noch an den Server.
 - Jedes Kommando, das den Server erreicht, hat genau ein Ergebnis, und ein endgültiges ändert sich nie. Das gilt auch für Antworten, die das Gerät nie bekommen hat.
-- Ein Kommando mit endgültigem Ergebnis beantwortet der Server bei jeder Wiederholung mit `alreadyProcessed`, ein anderes nie. So fällt eine zweite Ausführung auch auf, wenn sie dasselbe ergibt.
+- Ein Kommando mit endgültigem Ergebnis beantwortet der Server bei jeder Wiederholung mit `alreadyProcessed`, ein anderes nie (`repetition_rule.dart` in `src/app/test/simulation/recording`). So fällt eine zweite Ausführung auch auf, wenn sie dasselbe ergibt.
 - Eine gestörte Runde endet so, wie es ihre Störung verlangt. Außer bei `commandFailed` und `commandAccepted` ändert sie am Gerät nichts, weder Stand noch Warteschlange, Zustand des Abgleichs oder Hinweise.
 - Zu jedem abgelehnten Kommando gibt es genau einen Hinweis, sobald das Gerät die Ablehnung bekommen hat, außer dieselbe Antwort entfernt seinen Bereich. Einen entfernten Bereich meldet nur dann ein Hinweis, wenn ihn nicht das eigene Konto entfernt hat. Weitere Hinweise gibt es nicht. Als Problem meldet die App nur jede abgeschnittene Antwort (`answerTruncated`), und zwar genau einmal.
-- Jede Ablehnung hat eine nachgewiesene Ursache (`decision_rules.dart` in `src/app/test/simulation/checks`), und ein Kommando außerhalb der [Zeitgrenzen](#zeit) übernimmt oder ignoriert der Server nie. Geprüft wird die erste Entscheidung über ein Kommando gegen die `serverTime` ihrer Antwort. Ursachen sind nur:
+- Jede Ablehnung hat eine nachgewiesene Ursache (`decision_rules.dart` in `src/app/test/simulation/checks/rules`), und ein Kommando außerhalb der [Zeitgrenzen](#zeit) übernimmt oder ignoriert der Server nie. Geprüft wird die erste Entscheidung über ein Kommando gegen die `serverTime` ihrer Antwort. Ursachen sind nur:
   - `clockAhead` und `tooOld`: Die Zeit des Kommandos liegt mehr als 5 Minuten nach oder mehr als eine Stunde (die Aufbewahrung der Umgebung) vor der des Servers, und es entstand, während die Uhr seines Geräts nicht korrigiert war, also zwischen einer Änderung und der nächsten Antwort mit 200, die das Gerät bekommt. Eine gleichbleibende Abweichung führt deshalb nie zu einer Ablehnung, auch nicht eine von Stunden.
   - `noAccess`: Der Server hat das Anlegen dieser Liste abgelehnt, oder das eigene Konto hat sie gelöscht.
 - Ein entfernter Bereich mit `removedByOwnAccount: false` kommt nur vor, wenn der Server das Anlegen dieser Liste abgelehnt hat. Die App zeigt dafür den Hinweis `removedScope` und keinen zur Ablehnung.
@@ -1344,9 +1372,25 @@ Nach jedem Schritt gilt für das Gerät, das ihn ausgeführt hat, und am Ende f�
 
 Am Ende gleichen zusätzlich alle Geräte einem frisch angemeldeten und dem Sollstand, und keine Warteschlange enthält noch etwas.
 
+In den Modi `concurrent` und `overlapping` ist die Reihenfolge, in der der Server die Anfragen verschiedener Geräte verarbeitet hat, nicht bekannt, ebenso die von zwei Anfragen eines Geräts, die sich überschneiden. Diese Regeln (`src/app/test/simulation/checks/concurrent`) hängen deshalb nicht von ihr ab:
+
+- Nach jedem Stapel zeigt jedes Gerät den Stand, den die Antworten beschreiben, die es selbst bekommen hat, in deren Reihenfolge (`server_mirror.dart`), und darüber seine wartenden Kommandos. Ein Abmelden leert diesen Stand.
+- Die Version eines Bereichs im Token geht von einer Antwort zur nächsten, die ein Gerät bekommt, nie zurück, solange Kennung der Datenbank und Epoche gleich bleiben. Dafür liest die Simulation das [Token](#token) und merkt sich nur die Versionen und einen Hash der Kennung, nie das Token.
+- Die Regeln zu Warteschlange, Ergebnissen, Wiederholungen, gestörten Runden, Hinweisen, Problemen und Ablehnungen gelten wie oben. Eine Ablehnung mit `noAccess` und ein entfernter Bereich sind aber auch dann begründet, wenn das Löschen der Liste oder die Ablehnung ihres Anlegens irgendwo im selben Stapel liegt.
+- Bringen zwei Anfragen eines Geräts, die sich überschneiden, dasselbe Kommando, entscheidet der Server genau einmal darüber, und die andere Antwort nennt es `alreadyProcessed`, egal welche zuerst ankommt. Endete eine Anfrage vor dem Beginn der anderen, gilt die Regel wie im Modus `sequential`.
+- Dass eine gestörte Runde am Gerät nichts ändert, vergleicht der Lauf bei einer gehaltenen Runde mit dem Stand, den das Gerät hatte, als die Anfrage weiterging. Eine Änderung aus der Wartezeit zählt also nicht als Änderung der Runde. Folgt eine zweite Runde direkt, entfällt dieser Vergleich für beide, weil sich ihre Wirkungen nicht trennen lassen, außer das Gerät hat während der ersten das Token verworfen. Eine Runde, die ein Neustart beendet, ändert nichts, mit oder ohne Störung.
+- Verwirft das Gerät während der Runde das Token, zählt deren Antwort nicht als bekommen. Die Runde ändert dann nichts am Gerät und verlangt keine weitere. Die Anfrage der Folgerunde trägt kein Token, und ihre Antwort hat `coversAllScopes: true`. Damit der Lauf den lokalen Stand zwischen den beiden Runden sicher liest, wartet auch die Anfrage der Folgerunde kurz.
+- Während eine Anfrage wartet, sendet das Gerät keine zweite. Nach einer Abmeldung während der Runde ist der lokale Stand leer, und eine Antwort, die erst nach dem Ende ihrer Runde kommt, zählt nicht als bekommen.
+- Am Ende steht in jedem Bereich, was die übernommenen Kommandos aller Geräte ergeben (`applied_changes.dart`), auch die aus Antworten, die nie ankamen: Datensätze sind die angelegten ohne die gelöschten, und jede Feldgruppe hat den Wert der übernommenen Änderung mit der spätesten Zeit. Haben mehrere dieselbe Zeit, gilt jeder ihrer Werte. `changedAt` muss die Zeit irgendeiner übernommenen Änderung des Datensatzes sein.
+- Ein ignoriertes Kommando ist begründet, wenn ein übernommenes Löschen sein Ziel entfernt hat, es sein Ziel nie gab (außer bei `create`) oder es zu jeder gesendeten Feldgruppe eine übernommene Änderung mit späterer Zeit gibt. Bei gleicher Zeit gewinnt das später verarbeitete Kommando, der Server ignoriert es also nie. Als Änderung zählt auch, dass der Server die erste Liste angelegt hat.
+
+Am Ende gleichen auch in diesen Modi alle Geräte einem frisch angemeldeten, und keine Warteschlange enthält noch etwas.
+
+Weniger als im Modus `sequential` fällt hier auf, was von der Reihenfolge abhängt: ob bei gleicher Zeit wirklich das später verarbeitete Kommando gewonnen hat, ob ein Kommando schon bei seiner Verarbeitung zu Recht ignoriert wurde und ob eine Antwort den Stand enthielt, den der Server in diesem Moment hatte.
+
 Der feste Ablauf verlangt statt der Regeln zu Ablehnungen, dass kein Gerät einen Hinweis hat.
 
-Grenzen: Die Ablehnungen `invalid`, `limitExceeded` und `accountMayNotWrite` kommen in den Läufen nicht vor und ließen sie scheitern, sie decken die Tests des Backends ab. Eine Anfrage, die nie eine Antwort bekommt, kommt nicht vor, weil die App dann 60 s echte Zeit wartet. Ein Kommando, das die App nach fünfmal `failed` aussortiert, kommt auch nicht vor. Wartezeiten nach einer Störung prüft der Lauf nicht, denn sie liegen im `SyncScheduler`, den er nicht nutzt.
+Grenzen: Die Ablehnungen `invalid`, `limitExceeded` und `accountMayNotWrite` kommen in den Läufen nicht vor und ließen sie scheitern, sie decken die Tests des Backends ab. Eine Anfrage, die nie eine Antwort bekommt, kommt nicht vor, weil die App dann 60 s echte Zeit wartet. Die Runden beim Anmelden werden nicht gehalten, weil das Gerät vor dem Ende der ersten nichts schreiben kann. Ein Kommando, das die App nach fünfmal `failed` aussortiert, kommt auch nicht vor. Wartezeiten nach einer Störung prüft der Lauf nicht, denn sie liegen im `SyncScheduler`, den er nicht nutzt.
 
 #### Abbruch und Reste
 
@@ -1371,7 +1415,7 @@ Ersetzt ist nur, was ein echtes Gerät, die Oberfläche oder `auth` bräuchte, d
 | Ersetzt | Womit | Grund |
 | --- | --- | --- |
 | HTTP-Antworten von `auth` (Anmelden, Token, Abmelden) | `FakeAuth` am `authClientProvider`, mit Tokens der Steuer-App | `auth` läuft in der Umgebung nicht; der Anmeldecode der App läuft unverändert. |
-| Adresse der API | `RedirectingApiAdapter` am `apiClientProvider` leitet auf die erste Instanz um | Die Adresse des Flavors zeigt nicht auf die Umgebung, deren Ports bei jedem Start andere sind. |
+| Adresse der API | `RedirectingApiAdapter` am `apiClientProvider` leitet auf die Instanzen der Umgebung um | Die Adresse des Flavors zeigt nicht auf die Umgebung, deren Ports bei jedem Start andere sind. |
 | Verzögerung des Parsers | `MockShoppingItemParser` mit `Duration.zero` | Die künstliche Wartezeit verlangsamt nur den Lauf; der Parser selbst läuft mit. |
 | Sicherer Speicher | `RoutedSecureStorage`, je Gerät eine Map | Er braucht die Plattform eines Geräts, und im Prozess gibt es nur einen für alle Geräte. |
 | Einstellungen | `InMemorySharedPreferencesAsync` je Gerät | Sie brauchen die Plattform eines Geräts. |
@@ -1379,7 +1423,8 @@ Ersetzt ist nur, was ein echtes Gerät, die Oberfläche oder `auth` bräuchte, d
 | Netzstatus | immer verbunden | Er kommt von der Plattform eines Geräts. |
 | Netz eines Geräts, das offline ist | Die Adapter von API und `auth` lassen jede Anfrage vor dem Senden mit einem Verbindungsfehler scheitern | Der Netzstatus allein hält keine Runde auf, und der Server darf von einem Gerät ohne Netz nichts sehen. |
 | Netz mit Störungen | Der `RedirectingApiAdapter` verliert, kürzt oder verfälscht einzelne Anfragen an `/v1/sync` und ihre Antworten | Eine echte Verbindung bricht nicht auf Abruf und nicht bei jedem Lauf an derselben Stelle ab. `failed` und `accepted` liefert der Server in einem Lauf von selbst nicht. |
-| Uhr | die gestellte Uhr des Servers, die der Zufallslauf vor jedem Schritt vorstellt, mit der Abweichung des Geräts: im festen Ablauf 4 s bei Gerät b, im Zufallslauf [je Lauf andere](#zufällige-läufe) | Die Zeiten der Geräte müssen zur gestellten Uhr der Umgebung passen, und Geräte gehen nie ganz gleich, manche um Stunden falsch. |
+| Abbruch einer Anfrage an `/v1/sync` | Die App sieht ihren Abbruch sofort, der `RedirectingApiAdapter` führt die Anfrage aber zu Ende und zeichnet sie auf | Der Server kann sie trotzdem verarbeiten, und die Prüfungen brauchen dann seine Antwort. |
+| Uhr | die gestellte Uhr des Servers, die der Zufallslauf vor jedem Schritt oder Stapel vorstellt, mit der Abweichung des Geräts: im festen Ablauf 4 s bei Gerät b, im Zufallslauf [je Lauf andere](#zufällige-läufe) | Die Zeiten der Geräte müssen zur gestellten Uhr der Umgebung passen, und Geräte gehen nie ganz gleich, manche um Stunden falsch. |
 | Haltezeiten und Rückgängig der Einkaufsliste in der Oberfläche | `ShoppingUndo` hält, nimmt zurück und lässt nach der gestellten Uhr verfallen, über dieselben Provider wie die Oberfläche | Ein Gerät der Simulation hat keine Widgets. Fehler im Ablauf der Oberfläche selbst findet die Simulation deshalb nicht. |
 | Fehlerberichte | `RecordingCrashReporter` | Ein Lauf sendet nichts, und er prüft, was die App gemeldet hätte. |
 | Logger | `Talker` ohne Konsolenausgabe | Die Ausgabe bleibt kurz; bei einem Fehler kommt sein Verlauf ins Protokoll. |
@@ -1399,13 +1444,18 @@ macOS verbirgt die Umgebung mancher Programme, zum Beispiel von `dotnet`. Ein so
 
 ### Gegenprobe
 
-Eine Simulation, die nie scheitert, beweist nichts. Vor dem ersten Vertrauen in die Simulation und nach größeren Umbauten am Kern werden deshalb nacheinander drei Fehler am Server und zwei in der App eingebaut; die Simulation muss jeden mit `--seeds 1-5 --steps 400` finden, das Ergebnis gehört in [#136](https://github.com/Murmli/MurmliV2/issues/136). Die Fehler werden nur lokal eingebaut und nie committet:
+Eine Simulation, die nie scheitert, beweist nichts. Vor dem ersten Vertrauen in die Simulation und nach größeren Umbauten am Kern werden deshalb nacheinander vier Fehler am Server und sechs in der App eingebaut; die Simulation muss die ersten fünf mit `--seeds 1-5 --steps 400` finden, die übrigen mit den Startwerten und dem Modus aus der Tabelle, das Ergebnis gehört in [#136](https://github.com/Murmli/MurmliV2/issues/136). Die Fehler werden nur lokal eingebaut und nie committet:
 
 1. Geänderte Datensätze fehlen im Abruf: in `SyncDataType<TRecord>.WriteRecordsAsync` (`Murmli.Backend.Sync/DataTypes/SyncDataType.cs`) `record.Version > afterVersion` durch `record.Version > afterVersion + 1` ersetzen.
 2. Eine ältere Änderung überschreibt eine neuere: in `SyncDataType<TRecord>.ApplyChanges` die Bedingung `isNew || commandTime >= change.Group.GetChangedAt(typedRecord)` durch `true` ersetzen.
 3. Ein wiederholt gesendetes Kommando wird ein zweites Mal ausgeführt: in `SyncCommandUnit.RunAttemptAsync` (`Murmli.Backend.Sync/Processing/SyncCommandUnit.cs`) das Ergebnis von `ClaimAsync` übergehen, statt bei einer vorhandenen Kommando-ID mit `ReadAlreadyProcessedAsync` zu antworten. Findbar ist das nur, weil die Störungen der Übertragung Anfragen wiederholen lassen.
 4. Wartende Kommandos werden nach einer Runde nicht erneut angewendet: in `SyncResponseApplier.apply` (`src/app/lib/app/core/sync/response/sync_response_applier.dart`) den Aufruf `local.reapplyQueuedCommands()` entfernen.
 5. Nach einer Runde werden alle wartenden Kommandos gelöscht: ebendort vor diesem Aufruf `await _database.delete(_database.syncCommands).go();` einfügen.
+6. Der Server verarbeitet Kommandos für denselben Bereich gleichzeitig: in `MurmliDbContextExtensions` (`Murmli.Backend.Sync/Extensions/MurmliDbContextExtensions.cs`) bei der Abfrage über `id = {scopeId}` das `FOR NO KEY UPDATE` entfernen.
+7. Änderungen aus der Zeit während einer Runde gehen verloren: in `SyncResponseApplier.apply` vor `local.reapplyQueuedCommands()` alle Kommandos löschen, die nicht in `sentCommands` stehen.
+8. Ein Aufruf während einer Runde führt zu keiner Folgerunde: in `SyncCore.runRound` (`src/app/lib/app/core/sync/sync_core.dart`) dann `runningRound` zurückgeben.
+9. Zwei Runden laufen zugleich: ebendort `runningRound` immer auf `null` setzen.
+10. Die App wendet Antworten zu einem veralteten Stand an: in `SyncLocalData.isUnchangedSince` (`src/app/lib/app/core/sync/sync_local_data.dart`) immer `true` zurückgeben.
 
 Nach einer vollständigen Runde warten nur Kommandos mit Haltezeit. Die Fehler 4 und 5 fallen deshalb seltener auf als die am Server.
 
@@ -1416,6 +1466,11 @@ Nach einer vollständigen Runde warten nur Kommandos mit Haltezeit. Die Fehler 4
 | 3 | 2026-12-26: Startwert 2 in Schritt 22, dazu 1, 3, 4 und 5 | `alreadyProcessed` bei jeder Wiederholung |
 | 4 | 2026-12-25: Startwert 2 in Schritt 223 | gezeigter Stand |
 | 5 | 2026-12-25: Startwert 2 in Schritt 42 | Warteschlange |
+| 6 | 2026-12-26: Startwerte 1 und 8 von 1 bis 10, Modus `concurrent` | jedes gesendete Kommando hat ein Ergebnis |
+| 7 | 2026-12-26: Startwerte 1 bis 5, Modus `overlapping` | Warteschlange |
+| 8 | 2026-12-26: Startwerte 1 bis 5, Modus `overlapping` | genau eine Folgerunde |
+| 9 | 2026-12-26: Startwerte 1 bis 5, Modus `overlapping` | keine zweite Anfrage, während eine wartet |
+| 10 | 2026-12-26: 15 der Startwerte 1 bis 40, Modus `overlapping` | Antwort nach dem Verwerfen des Tokens |
 
 ### Lasttests
 

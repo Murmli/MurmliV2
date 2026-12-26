@@ -33,19 +33,32 @@ import 'simulated_device.dart';
 class DeviceIncarnation {
   DeviceIncarnation._(this.device);
 
-  static Future<DeviceIncarnation> boot(SimulatedDevice device) async {
-    final incarnation = DeviceIncarnation._(device);
-    await incarnation.run(incarnation._start);
-    return incarnation;
+  // Every process finds its preferences through one global variable, so only
+  // one device boots at a time.
+  static Future<void> _lastBoot = Future.value();
+
+  static Future<DeviceIncarnation> boot(SimulatedDevice device) {
+    final boot = _lastBoot.then((_) async {
+      final incarnation = DeviceIncarnation._(device);
+      await incarnation.run(incarnation._start);
+      return incarnation;
+    });
+    _lastBoot = boot.then<void>((_) {}, onError: (Object _) {});
+    return boot;
   }
 
   final SimulatedDevice device;
   late final ProviderContainer container;
+  late final RedirectingApiAdapter _apiAdapter;
 
   /// Runs [body] in the zone that makes this the device which accesses the
   /// platform.
   T run<T>(T Function() body) =>
       runZoned(body, zoneValues: {#incarnation: this});
+
+  /// Kills the process as far as its sync requests can tell. The device has to
+  /// [dispose] it once its round has ended.
+  void cutOff() => _apiAdapter.cutOff();
 
   void dispose() => run(container.dispose);
 
@@ -73,15 +86,17 @@ class DeviceIncarnation {
         ),
       ],
     );
-    container.read(apiClientProvider).httpClientAdapter = RedirectingApiAdapter(
+    _apiAdapter = RedirectingApiAdapter(
       origin: container.read(appEndpointsProvider).api,
-      target: device.apiTarget,
+      apiInstances: device.apiInstances,
       guard: device.guard,
       deviceName: device.name,
       isOffline: () => device.isOffline,
       book: device.book,
       armedFault: device.armedFault,
+      gate: device.requestGate,
     );
+    container.read(apiClientProvider).httpClientAdapter = _apiAdapter;
     container.read(authClientProvider).httpClientAdapter = DeviceAuthAdapter(
       auth: device.auth,
       isOffline: () => device.isOffline,

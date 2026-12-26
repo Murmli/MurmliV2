@@ -13,9 +13,9 @@ const _backendDirectory = '../backend';
 const _testProject = 'Murmli.Backend.Api.Tests';
 const _logDirectory = 'build/sync_simulation';
 const _interruptedExitCode = 130;
-// The fixed flow gives up after 5 minutes and each seed after its `seedLimit`,
-// which comes on top, but they start only once `flutter test` got its lock and
-// compiled, which have no limit.
+// The fixed flow gives up after 5 minutes and each run of a seed after its
+// `seedLimit`, which comes on top, but they start only once `flutter test` got
+// its lock and compiled, which have no limit.
 const _simulationBaseLimit = Duration(minutes: 10);
 // The flush of a closed output never completes.
 const _flushLimit = Duration(seconds: 5);
@@ -329,11 +329,12 @@ Future<bool> _runSimulation(
   final duration = Stopwatch()..start();
   final report = SimulationReport(selection);
   void showProgress() => running.text =
-      'Simulation: running, ${report.finishedSeeds} '
-      'of ${selection.seeds.count} seeds done, ${report.failedSeeds} failed';
+      'Simulation: running, ${report.finishedSeedRuns} '
+      'of ${report.seedRunCount} seed runs done, '
+      '${report.failedSeedRuns} failed';
   showProgress();
   final limit =
-      _simulationBaseLimit + seedLimit(selection.steps) * selection.seeds.count;
+      _simulationBaseLimit + seedLimit(selection.steps) * report.seedRunCount;
   final flutterDirectory = File(Platform.resolvedExecutable)
       .parent
       .parent
@@ -364,6 +365,7 @@ Future<bool> _runSimulation(
         controlUrlVariable: '${urls.controlUrl}',
         seedsVariable: '${selection.seeds}',
         stepsVariable: '${selection.steps}',
+        modesVariable: selection.modes.map((mode) => mode.name).join(','),
       },
       onLine: (line) {
         final event = TestEvent.parse(line);

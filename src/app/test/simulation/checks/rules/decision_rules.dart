@@ -1,8 +1,7 @@
-import 'package:app/app/core/sync/protocol/sync_request.dart';
 import 'package:app/app/core/sync/protocol/sync_response.dart';
 
-import '../recording/sync_book.dart';
-import 'expected_rows.dart';
+import '../../recording/sync_book.dart';
+import '../expected_rows.dart';
 
 const _clockAheadTolerance = Duration(minutes: 5);
 
@@ -43,7 +42,18 @@ class DecisionRules {
     }
   }
 
-  /// Has to see every answered exchange of all devices in their order.
+  /// Has to run for an answer [judge] sees only after a further step of the
+  /// device.
+  void noteReceivedAnswer(String deviceName) =>
+      _uncorrectedDevices.remove(deviceName);
+
+  /// Lets the lists that [response] deletes or rejects justify every answer
+  /// judged from now on, also those the server gave before.
+  void noteLists(RecordedResponse response) =>
+      response.results.forEach(_rememberList);
+
+  /// Has to see every answered exchange of all devices in their order, or
+  /// first [noteLists] all whose order is unknown.
   List<String> judge(SyncExchange exchange, RecordedResponse response) {
     final failures = <String>[];
     for (final result in response.results) {
@@ -63,7 +73,7 @@ class DecisionRules {
       if (status == SyncResultStatus.rejected && reason != null) {
         _onRejection(reason);
       }
-      _rememberList(command, status);
+      _rememberList(result);
     }
     for (final scope in response.removedScopes) {
       if (!scope.removedByOwnAccount &&
@@ -75,7 +85,7 @@ class DecisionRules {
       }
     }
     if (exchange.isReceived) {
-      _uncorrectedDevices.remove(exchange.deviceName);
+      noteReceivedAnswer(exchange.deviceName);
     }
     return failures;
   }
@@ -108,7 +118,8 @@ class DecisionRules {
       ? SyncRejectionReason.tooOld
       : null;
 
-  void _rememberList(SyncRequestCommand command, SyncResultStatus status) {
+  void _rememberList(RecordedResult result) {
+    final RecordedResult(:command, :status) = result;
     if (command.dataType != shoppingList) {
       return;
     }

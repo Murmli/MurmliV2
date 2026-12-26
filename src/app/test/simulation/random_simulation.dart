@@ -13,19 +13,30 @@ void main() {
   final seeds = SeedRange.parse(requireVariable(seedsVariable));
   final steps = parseSteps(requireVariable(stepsVariable));
   late final serverTime = environment.readServerTime();
-  final totals = RunCounts();
+  final modes = parseModes(requireVariable(modesVariable));
+  final totals = {for (final mode in modes) mode: RunCounts(mode)};
 
   tearDownAll(
-    () => debugPrintSynchronously(totals.describe('seeds $seeds').join('\n')),
+    () => debugPrintSynchronously(
+      [
+        for (final MapEntry(key: mode, value: counts) in totals.entries)
+          ...counts.describe('seeds $seeds (${mode.name})'),
+      ].join('\n'),
+    ),
   );
 
-  for (final seed in seeds.numbers) {
-    test(seedTestName(seed), () async {
+  for (final run in seedRunsOf(seeds, modes)) {
+    test(seedTestName(run), () async {
       // Seeds that added up their time would pass the one hour the server
       // keeps its data.
       final start = await serverTime;
       await SimulationClock(environment, now: start).moveTo(start);
-      await runRandomly(environment, seed: seed, steps: steps, totals: totals);
+      await runRandomly(
+        environment,
+        run: run,
+        steps: steps,
+        totals: totals[run.mode]!,
+      );
     }, timeout: Timeout(seedLimit(steps)));
   }
 }

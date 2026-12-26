@@ -109,8 +109,13 @@ class DeviceActions {
 
   final SimulationBootstrap _simulation;
 
+  /// Numbers by id, in the order of creation.
+  final _listNumbers = <String, int>{};
+
+  /// Also counts a list whose creation is still running on another device.
+  var _listCount = 0;
+
   /// Labels by id, in the order of creation.
-  final _listLabels = <String, String>{};
   final _itemLabels = <String, String>{};
   var _renameCount = 0;
 
@@ -118,7 +123,7 @@ class DeviceActions {
   Future<void> registerFirstList(SimulatedDevice device) async {
     final database = device.database;
     final list = await database.select(database.shoppingLists).getSingle();
-    _registerList(list.id);
+    _listNumbers[list.id] = ++_listCount;
   }
 
   Future<PlannedAction> plan(
@@ -137,7 +142,7 @@ class DeviceActions {
       for (final row in await database.select(database.shoppingListItems).get())
         row.id: shoppingItemOf(row, null),
     };
-    final listIds = _listLabels.keys.where(localListIds.contains).toList();
+    final listIds = _listNumbers.keys.where(localListIds.contains).toList();
     final items = [for (final id in _itemLabels.keys) ?localItems[id]];
     final heldItemIds = undo.heldItemIds;
     final heldItems = [
@@ -182,37 +187,36 @@ class DeviceActions {
 
     switch (kind) {
       case RandomAction.createList:
-        final number = _listLabels.length + 1;
+        final number = ++_listCount;
         return planned('create list $number', () async {
           final name = 'List $number';
           final listId = await device.createList(name);
-          _registerList(listId);
+          _listNumbers[listId] = number;
           await effects.expectListName(listId, name);
         });
       case RandomAction.openList:
         final listId = pickTarget(step.target, listIds);
         return planned(
-          'open ${_listLabels[listId]}',
+          'open ${_listLabel(listId)}',
           () => device.openList(listId),
         );
       case RandomAction.renameList:
         final listId = pickTarget(step.target, listIds);
-        final number = _listLabels.keys.toList().indexOf(listId) + 1;
-        final name = 'List $number renamed ${++_renameCount}';
-        return planned('rename ${_listLabels[listId]} to "$name"', () async {
+        final name = 'List ${_listNumbers[listId]} renamed ${++_renameCount}';
+        return planned('rename ${_listLabel(listId)} to "$name"', () async {
           await device.renameList(listId, name);
           await effects.expectListName(listId, name);
         });
       case RandomAction.deleteList:
         final listId = pickTarget(step.target, listIds);
-        return planned('delete ${_listLabels[listId]}', () async {
+        return planned('delete ${_listLabel(listId)}', () async {
           await device.deleteList(listId);
           await effects.expectListDeleted(listId);
         });
       case RandomAction.addItem:
         final listId = pickTarget(step.target, listIds);
         final (:text, items: newItems) = pickTarget(step.content, _itemTexts);
-        return planned('add "$text" to ${_listLabels[listId]}', () async {
+        return planned('add "$text" to ${_listLabel(listId)}', () async {
           await device.addItem(listId: listId, text: text);
           await _registerNewItems(device);
           await effects.expectItemsAdded(
@@ -278,7 +282,7 @@ class DeviceActions {
       case RandomAction.clearList:
         final targets = _itemsOfOneList(step.target, items);
         final targetIds = [for (final item in targets) item.id];
-        return planned('clear ${_listLabels[targets.first.listId]} of '
+        return planned('clear ${_listLabel(targets.first.listId)} of '
             '${_describe(targets)}', () async {
           await device.deleteItems(targetIds);
           await effects.expectItemsDeleted(targetIds);
@@ -377,7 +381,7 @@ class DeviceActions {
 
   List<ShoppingItem> _itemsOfOneList(int value, List<ShoppingItem> items) {
     final listIds = [
-      for (final listId in _listLabels.keys)
+      for (final listId in _listNumbers.keys)
         if (items.any((item) => item.listId == listId)) listId,
     ];
     final listId = pickTarget(value, listIds);
@@ -391,8 +395,7 @@ class DeviceActions {
       [for (final item in items) '${_itemLabels[item.id]} (${item.name})']
           .join(', ');
 
-  void _registerList(String id) =>
-      _listLabels[id] = 'list ${_listLabels.length + 1}';
+  String _listLabel(String id) => 'list ${_listNumbers[id]}';
 
   /// Names do not tell new items apart, because an undo can create several of
   /// the same name.
