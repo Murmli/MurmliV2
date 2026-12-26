@@ -650,9 +650,26 @@ void main() {
 
         expect(changes.checkIgnored(), isEmpty);
 
-        changes.addServerWrite(serverWriteOf(command, 'ignored'));
+        final laterCommand = {...command, 'id': 'later command'};
+        changes.addServerWrite(serverWriteOf(laterCommand, 'ignored'));
 
-        expect(changes.checkIgnored(), [contains('${command['id']}')]);
+        expect(changes.checkIgnored(), [contains('later command')]);
+      });
+
+      test('checkIgnored_Repeated_${command['kind']}_OnALostRecord_'
+          'StaysJustifiedAfterItsRecreationIsForgotten', () {
+        final changes = restoredWithoutItem();
+        ignore(command);
+        addExchange(changes);
+        recreateItem(changes);
+        changes.forgetRecreatedRecords();
+        recorder.record(
+          commands: [command],
+          results: [repeatedResultOf(command, 'ignored')],
+        );
+        addExchange(changes);
+
+        expect(changes.checkIgnored(), isEmpty);
       });
     }
 

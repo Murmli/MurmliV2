@@ -59,7 +59,7 @@ Die [Simulation der App](sync.md#simulation-der-app) läuft in zwei Umfängen, b
 | Dauer (gemessen 2026-12-26) | knapp 4 Minuten | 11 bis 14 Minuten je Job, die zehn Jobs laufen gleichzeitig |
 
 - Keiner der beiden ist ein Pflicht-Check, und keiner hält Merge, Deploy oder Auslieferung auf.
-- Der große Lauf prüft den Commit, den die CI geprüft hat. Es läuft höchstens einer gleichzeitig, ein wartender wird vom nächsten ersetzt.
+- Der große Lauf prüft den Commit, den die CI geprüft hat, und nennt ihn im Titel. Der Commit, den GitHub sonst zum Lauf zeigt (Liste, `headSha`), ist der beim Start neueste auf `main` und kann abweichen. Es läuft höchstens einer gleichzeitig, ein wartender wird vom nächsten ersetzt.
 - `workflow_run` wirkt erst, wenn die Datei auf `main` liegt. Änderungen am großen Lauf zeigen sich deshalb nicht im Pull Request.
 
 Schlägt ein Lauf fehl:

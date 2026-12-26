@@ -1,4 +1,5 @@
 name: Sync simulation of main
+run-name: Sync simulation of ${{ github.event.workflow_run.head_sha }}
 
 on:
   workflow_run:
