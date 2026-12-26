@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import 'app_database.steps.dart';
+import 'tables/account_profile_tables.dart';
 import 'tables/account_settings_tables.dart';
 import 'tables/shopping_list_tables.dart';
 import 'tables/sync_tables.dart';
@@ -14,6 +15,7 @@ part 'app_database.g.dart';
     SyncScopes,
     SyncMembers,
     SyncNotices,
+    AccountProfiles,
     AccountSettings,
     AccountSettingsReconciliations,
     ShoppingLists,
@@ -26,7 +28,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -96,6 +98,8 @@ class AppDatabase extends _$AppDatabase {
             'UPDATE sync_states SET first_sync_completed = 0',
           );
         }),
+        from7To8: (migrator, schema) =>
+            transaction(() => migrator.createTable(schema.accountProfiles)),
       ),
     );
     final foreignKeyViolations = await customSelect('PRAGMA foreign_key_check')

@@ -51,6 +51,7 @@ void main() {
     scopes: [
       personalBlock(
         records: [
+          profileRecord(),
           {
             'dataType': 'accountSettings',
             'id': personalScopeId,
@@ -103,6 +104,13 @@ void main() {
       'createdAt': 1000,
       'changedAt': 2000,
       'changedBy': 'member of list',
+    });
+    expect(mirror.snapshot['account_profiles'], {
+      personalScopeId: {
+        'scopeId': personalScopeId,
+        'displayName': 'Murmli',
+        'displayNameConfirmed': false,
+      },
     });
     expect(mirror.snapshot['account_settings'], {
       personalScopeId: {

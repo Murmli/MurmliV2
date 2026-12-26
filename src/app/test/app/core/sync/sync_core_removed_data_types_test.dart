@@ -46,6 +46,7 @@ void main() {
     ];
 
     expect(names, [
+      'accountProfile',
       'accountSettings',
       'shoppingList',
       'shoppingListItem',
