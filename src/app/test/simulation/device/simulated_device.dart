@@ -137,25 +137,87 @@ class SimulatedDevice {
     if (isRoundHeld) {
       await _releaseHeldRound(HeldRoundEnd.cutShort);
     }
-    await _settle(
-      (queued) => ledger
-        ..observeSignOut()
-        ..observe(queued),
-    );
+    await _settleWithoutAccount();
     if (isRoundHeld) {
-      await _expectNothingLeft();
+      await _expectNothingLeft(since: 'the sign-out during a round');
     }
   }
 
-  Future<void> _expectNothingLeft() async {
+  Future<void> _expectNothingLeft({required String since}) async {
     final snapshot = await readDeviceSnapshot(database);
     final filled = [
       for (final MapEntry(key: table, value: rows) in snapshot.entries)
         if (rows.isNotEmpty) table,
     ];
     if (filled.isNotEmpty) {
-      fail('$name: after the sign-out during a round $filled hold data');
+      fail('$name: after $since $filled hold data');
     }
+  }
+
+  Future<void> deleteAccount() async {
+    await incarnation.run(() async {
+      final result = await incarnation.container
+          .read(accountActionsProvider.notifier)
+          .delete();
+      guard.throwIfViolated();
+      if (result != AccountDeletionResult.deleted) {
+        fail('$name: the deletion of the account ended with ${result.name}');
+      }
+    });
+    await _settleWithoutAccount();
+  }
+
+  /// Runs a round after another device deleted the account. Returns whether
+  /// the server told the device of it. Otherwise its access token was due and
+  /// auth refused to renew it, so the round sent nothing.
+  Future<bool> synchronizeAfterAccountDeletion() async {
+    final previousRefusalCount = auth.refusedTokenRequestCount;
+    final previousRequestCount = requestGate.requestCount;
+    late final bool isRefused;
+    await incarnation.run(() async {
+      final outcome = await _runRound();
+      isRefused = auth.refusedTokenRequestCount > previousRefusalCount;
+      final isExpected = isRefused
+          ? outcome is SyncRoundFailed &&
+                requestGate.requestCount == previousRequestCount
+          : outcome is SyncRoundAccountGone;
+      if (!isExpected) {
+        fail(
+          '$name: the round after the deletion of the account ended with '
+          '$outcome',
+        );
+      }
+    });
+    await _settleWithoutAccount();
+    return !isRefused;
+  }
+
+  /// Restarts after another device deleted the account, which the new process
+  /// learns from auth.
+  Future<void> restartAfterAccountDeletion() async {
+    await settle();
+    incarnation.dispose();
+    await boot();
+    await _settleWithoutAccount();
+  }
+
+  Future<void> _settleWithoutAccount() => _settle((queued) {
+    _expectSignedOut();
+    ledger
+      ..observeSignOut()
+      ..observe(queued);
+  });
+
+  void _expectSignedOut() {
+    if (account != null) {
+      fail('$name: is still signed in');
+    }
+  }
+
+  Future<void> expectNoAccount() async {
+    _expectSignedOut();
+    await _expectNothingLeft(since: 'the deletion of the account');
+    await expectNoNotices();
   }
 
   /// Runs rounds until none is due. It ends after the first round if [fault]

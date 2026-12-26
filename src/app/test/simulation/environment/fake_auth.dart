@@ -20,6 +20,9 @@ class FakeAuth implements HttpClientAdapter {
   final LoopbackGuard _guard;
   final _subjectsBySession = <String, String>{};
   final _random = Random.secure();
+  var _refusedTokenRequestCount = 0;
+
+  int get refusedTokenRequestCount => _refusedTokenRequestCount;
 
   @override
   Future<ResponseBody> fetch(
@@ -37,6 +40,10 @@ class FakeAuth implements HttpClientAdapter {
       _ => ResponseBody.fromString('', 404),
     };
   }
+
+  /// What auth does when the server deletes the user.
+  void endSessionsOf(String subject) =>
+      _subjectsBySession.removeWhere((_, owner) => owner == subject);
 
   @override
   void close({bool force = false}) {}
@@ -60,6 +67,7 @@ class FakeAuth implements HttpClientAdapter {
   Future<ResponseBody> _token(String? session) async {
     final subject = _subjectsBySession[session];
     if (subject == null) {
+      _refusedTokenRequestCount++;
       return ResponseBody.fromString('', 401);
     }
     return jsonResponse({'token': await _issueToken(subject)});

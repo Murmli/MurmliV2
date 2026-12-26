@@ -31,10 +31,10 @@ void main() {
           null,
         );
 
-    Future<String> signIn() async {
+    Future<String> signIn({String email = signInEmail}) async {
       final response = await send(
         emailSignInPath,
-        data: {'email': signInEmail, 'password': signInPassword},
+        data: {'email': email, 'password': signInPassword},
       );
       return response.headers['set-auth-token']!.single;
     }
@@ -52,6 +52,21 @@ void main() {
 
         expect(await requestToken(signedOut), 401);
         expect(await requestToken(kept), 200);
+      },
+    );
+
+    test(
+      'every session of a deleted user gets 401, another user 200',
+      () async {
+        final first = await signIn();
+        final second = await signIn();
+        final other = await signIn(email: 'other@example.test');
+
+        auth.endSessionsOf(signInEmail.split('@').first);
+
+        expect(await requestToken(first), 401);
+        expect(await requestToken(second), 401);
+        expect(await requestToken(other), 200);
       },
     );
 

@@ -17,11 +17,17 @@ import 'step_batch.dart';
 class ConcurrentCourse extends RunCourse {
   ConcurrentCourse(super.parts);
 
-  late final _checks = ConcurrentChecks(
+  late ConcurrentChecks _checks;
+  var _hasFailedStep = false;
+
+  @override
+  void startChecks() => _checks = ConcurrentChecks(
     parts.simulation.book,
     onRejection: parts.counts.rejections.add,
   );
-  var _hasFailedStep = false;
+
+  @override
+  void checkAccountEnd() => _checks.checkAccountEnd();
 
   @override
   Future<void> checkStart(SimulatedDevice device) async {
@@ -57,14 +63,7 @@ class ConcurrentCourse extends RunCourse {
       _checks.noteServerWrite(result);
 
   Future<void> _takeBatch(StepBatch batch) async {
-    final (
-      :simulation,
-      :devices,
-      :protocol,
-      :counts,
-      :serverEvents,
-      actions: _,
-    ) = parts;
+    final (:simulation, :devices, :protocol, :counts) = parts;
     final StepBatch(:firstNumber, :lastNumber, :clockAdvance) = batch;
     position = 'steps $firstNumber to $lastNumber';
     if (batch.hasClockJump) {
@@ -72,6 +71,9 @@ class ConcurrentCourse extends RunCourse {
     }
     if (batch.databaseEvent case final event?) {
       await takeDatabaseEvent(event, origin: position);
+    }
+    if (batch.accountDeletion case final deletion?) {
+      await replaceAccount(deletion, origin: position);
     }
     protocol.add('$position, +${clockAdvance.inMilliseconds} ms');
     await simulation.clock.advance(clockAdvance);

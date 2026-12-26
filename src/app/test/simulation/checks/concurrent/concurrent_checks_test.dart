@@ -536,4 +536,43 @@ void main() {
       );
     });
   });
+
+  group('account', () {
+    test('checkAccountEnd_UnjustlyIgnoredCommand_IsReported', () {
+      recorder
+        ..record(commands: [_createList])
+        ..record(commands: [_rename], results: [resultOf(_rename, 'ignored')]);
+
+      expect(
+        checks.checkAccountEnd,
+        reports(['ignored', 'rename', 'should have won']),
+      );
+    });
+
+    test('checkEnd_ExchangesOfTheAccountBefore_DoNotCount', () {
+      receiveList('device a', 'Einkauf');
+      final checksOfNextAccount = ConcurrentChecks(
+        recorder.book,
+        onRejection: (_) {},
+      );
+
+      expect(() => checksOfNextAccount.checkEnd([observed()]), returnsNormally);
+    });
+
+    test('checkBatch_ScopeOfTheAccountBefore_IsReported', () {
+      receiveList('device a', 'Einkauf');
+      final checksOfNextAccount = ConcurrentChecks(
+        recorder.book,
+        onRejection: (_) {},
+      );
+      receiveList('device a', 'Einkauf');
+
+      expect(
+        () => checksOfNextAccount.checkBatch([
+          observed(snapshot: listNamed('Einkauf')),
+        ]),
+        reports(['former account', 'names list of']),
+      );
+    });
+  });
 }

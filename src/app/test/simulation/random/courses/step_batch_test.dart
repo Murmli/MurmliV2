@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../tool/sync_simulation/arguments.dart';
+import '../account_deletion/random_account_deletion.dart';
 import '../disturbances/random_clock.dart';
 import '../disturbances/random_hold.dart';
 import '../random_step.dart';
@@ -25,6 +26,7 @@ DrawnStep _step(
   RandomClockChange? clockChange,
   bool hasClockJump = false,
   DatabaseEvent? databaseEvent,
+  RandomAccountDeletion? accountDeletion,
 }) => (
   number: number,
   step: (
@@ -40,6 +42,7 @@ DrawnStep _step(
   serverEvent: null,
   hasClockJump: hasClockJump,
   databaseEvent: databaseEvent,
+  accountDeletion: accountDeletion,
 );
 
 void main() {
@@ -115,6 +118,62 @@ void main() {
         DatabaseEvent.snapshot,
         DatabaseEvent.restore,
       ]);
+    });
+  });
+
+  group('account deletion', () {
+    const deletion = (occurrence: 0, position: 1, device: 2, restarts: 3);
+
+    List<RandomAccountDeletion?> deletionsOf({
+      required int deletionStep,
+      int? jumpStep,
+    }) => [
+      for (final batch in batchesOf([
+        for (var number = 1; number <= 18; number++)
+          _step(
+            number,
+            hasClockJump: number == jumpStep,
+            accountDeletion: number == deletionStep ? deletion : null,
+          ),
+      ]))
+        batch.accountDeletion,
+    ];
+
+    test('batchesOf_DeletionAndJumpInTwoBatches_ComesBeforeItsOwn', () {
+      expect(deletionsOf(deletionStep: 12, jumpStep: 6), [
+        null,
+        deletion,
+        null,
+      ]);
+    });
+
+    test('batchesOf_DeletionAndJumpInOneBatch_WaitsForTheNext', () {
+      expect(deletionsOf(deletionStep: 7, jumpStep: 12), [
+        null,
+        null,
+        deletion,
+      ]);
+    });
+
+    test('drawSteps_AnyMode_DeletesBeforeTheDrawnStepOnly', () {
+      final drawn = drawAccountDeletion(1);
+      final step = pickAccountDeletionStep(
+        drawn,
+        stepCount: 100,
+        clockJumpStep: pickClockJumpStep(drawClockJump(1), stepCount: 100),
+        hasRestore: false,
+      );
+
+      for (final mode in SimulationMode.values) {
+        expect(
+          [
+            for (final drawnStep in draw(1, count: 100, mode: mode))
+              if (drawnStep.accountDeletion case final deletion?)
+                (drawnStep.number, deletion),
+          ],
+          [(step, drawn)],
+        );
+      }
     });
   });
 

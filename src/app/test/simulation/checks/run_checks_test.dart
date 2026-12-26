@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../device/device_snapshot.dart';
 import 'device_observation.dart';
+import 'expected_rows.dart';
 import 'expected_state.dart';
 import 'recorded_exchanges.dart';
 import 'run_checks.dart';
@@ -66,29 +67,25 @@ void main() {
   late RunChecks checks;
 
   setUp(() {
-    recorder = ExchangeRecorder()
-      ..record(
-        commands: [
-          listCommand(
-            'create list',
-            kind: 'create',
-            fields: {'name': 'Einkauf'},
-          ),
-          itemCommand(
-            'create item',
-            kind: 'create',
-            fields: {
-              'name': 'Milch',
-              'quantity': null,
-              'unit': null,
-              'category': 'dairy',
-              'language': 'de',
-            },
-          ),
-        ],
-        scopes: [personalBlock(), listBlock('list')],
-      );
+    recorder = ExchangeRecorder();
     checks = RunChecks(recorder.book, onRejection: (_) {});
+    recorder.record(
+      commands: [
+        listCommand('create list', kind: 'create', fields: {'name': 'Einkauf'}),
+        itemCommand(
+          'create item',
+          kind: 'create',
+          fields: {
+            'name': 'Milch',
+            'quantity': null,
+            'unit': null,
+            'category': 'dairy',
+            'language': 'de',
+          },
+        ),
+      ],
+      scopes: [personalBlock(), listBlock('list')],
+    );
   });
 
   DeviceSnapshot serverState() {
@@ -1148,6 +1145,28 @@ void main() {
           observed(problems: ['problem Skipped a sync record']),
         ]),
         reports(['reported problems', 'Skipped a sync record']),
+      );
+    });
+  });
+
+  group('account', () {
+    test('ExchangesOfTheAccountBefore_DoNotCount', () {
+      final checksOfNextAccount = RunChecks(recorder.book, onRejection: (_) {});
+
+      expect(
+        () =>
+            checksOfNextAccount.checkEnd([observed(snapshot: emptySnapshot())]),
+        returnsNormally,
+      );
+    });
+
+    test('ScopeOfTheAccountBefore_IsReported', () {
+      final checksOfNextAccount = RunChecks(recorder.book, onRejection: (_) {});
+      recorder.record(scopes: [personalBlock()]);
+
+      expect(
+        () => checksOfNextAccount.checkStep(observed()),
+        reports(['former account', 'names $personalScopeId of']),
       );
     });
   });

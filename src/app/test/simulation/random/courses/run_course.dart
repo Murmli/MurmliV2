@@ -2,6 +2,8 @@ import '../../checks/device_observation.dart';
 import '../../device/simulated_device.dart';
 import '../../environment/simulation_bootstrap.dart';
 import '../../recording/sync_book.dart';
+import '../account_deletion/account_deletion.dart';
+import '../account_deletion/random_account_deletion.dart';
 import '../device_actions.dart';
 import '../disturbances/random_clock.dart';
 import '../run_counts.dart';
@@ -17,8 +19,6 @@ import 'drawn_step.dart';
 typedef RunParts = ({
   SimulationBootstrap simulation,
   List<SimulatedDevice> devices,
-  DeviceActions actions,
-  ServerEvents serverEvents,
   List<String> protocol,
   RunCounts counts,
 });
@@ -29,12 +29,63 @@ abstract class RunCourse {
 
   final RunParts parts;
 
+  late DeviceActions actions;
+  late ServerEvents serverEvents;
+
   /// Where the run is, for a failure.
   String position = 'the first sync';
 
   int? _exchangeCountAtJump;
   int? _exchangeCountAtSnapshot;
   int? _exchangeCountAtRestore;
+
+  /// Has to run once every device is signed in to an account none of them
+  /// synced yet. Nothing of an account before counts from here on.
+  Future<void> startAccount() async {
+    final (:simulation, :devices, protocol: _, counts: _) = parts;
+    actions = DeviceActions(simulation);
+    serverEvents = ServerEvents(
+      environment: simulation.environment,
+      clock: simulation.clock,
+      book: simulation.book,
+      subject: simulation.subject,
+      labels: actions.noteLabels,
+    );
+    startChecks();
+    for (final device in devices) {
+      await device.synchronize();
+      await checkStart(device);
+    }
+    await actions.registerFirstList(devices.first);
+  }
+
+  /// Has to run while no request is open. The [origin] starts the lines of the
+  /// protocol.
+  Future<void> replaceAccount(
+    RandomAccountDeletion drawn, {
+    required String origin,
+  }) async {
+    final (:simulation, :devices, :protocol, :counts) = parts;
+    checkAccountEnd();
+    await deleteAccount(
+      drawn,
+      simulation: simulation,
+      devices: devices,
+      origin: origin,
+      protocol: protocol,
+      counts: counts.accountDeletions,
+    );
+    for (final device in devices) {
+      await simulation.signIn(device);
+    }
+    await startAccount();
+  }
+
+  /// Has to replace the checks of the account before.
+  void startChecks();
+
+  /// Has to run before the account is deleted.
+  void checkAccountEnd();
 
   /// Has to run after the first sync of [device].
   Future<void> checkStart(SimulatedDevice device);
@@ -88,14 +139,14 @@ abstract class RunCourse {
         _exchangeCountAtSnapshot = book.exchanges.length;
         book.noteServerSnapshot();
         noteServerSnapshot();
-        parts.actions.noteServerSnapshot();
+        actions.noteServerSnapshot();
       case DatabaseEvent.restore:
         parts.protocol.add('$origin: the server goes back to the snapshot');
         await environment.restoreSnapshot();
         _exchangeCountAtRestore = book.exchanges.length;
         book.noteServerRestore();
         noteServerRestore();
-        parts.actions.noteServerRestore();
+        actions.noteServerRestore();
         parts.counts.restores.add(RestoreEffect.restore);
     }
   }
@@ -130,14 +181,7 @@ abstract class RunCourse {
     RandomServerEvent drawn, {
     required String origin,
   }) async {
-    final (
-      :protocol,
-      :counts,
-      :serverEvents,
-      simulation: _,
-      devices: _,
-      actions: _,
-    ) = parts;
+    final (:protocol, :counts, simulation: _, devices: _) = parts;
     final event = serverEvents.plan(drawn);
     if (event == null) {
       return;
@@ -159,17 +203,10 @@ abstract class RunCourse {
   }) async => runAction(await planStep(device, drawn), origin: origin);
 
   Future<PlannedAction> planStep(SimulatedDevice device, DrawnStep drawn) =>
-      parts.actions.plan(device, drawn.step, drawn.fault);
+      actions.plan(device, drawn.step, drawn.fault);
 
   Future<void> runAction(PlannedAction action, {required String origin}) async {
-    final (
-      :protocol,
-      :counts,
-      simulation: _,
-      devices: _,
-      actions: _,
-      serverEvents: _,
-    ) = parts;
+    final (:protocol, :counts, simulation: _, devices: _) = parts;
     final fault = action.fault;
     final line = protocol.length;
     protocol.add(

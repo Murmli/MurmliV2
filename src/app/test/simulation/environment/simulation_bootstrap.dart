@@ -67,10 +67,19 @@ class SimulationBootstrap {
   final book = SyncBook();
 
   // A new user per run, because the database of the environment outlives runs.
-  final _email = 'simulation-${newUuid()}@example.test';
+  var _email = _newEmail();
+
+  static String _newEmail() => 'simulation-${newUuid()}@example.test';
 
   /// What the server knows the user by.
   String get subject => _email.split('@').first;
+
+  /// Has to run right after the server deleted the user. The next sign-in
+  /// creates another one, because the server refuses the deleted one.
+  void replaceDeletedAccount() {
+    _auth.endSessionsOf(subject);
+    _email = _newEmail();
+  }
 
   /// Boots a device and signs it in to the user of the run.
   Future<SimulatedDevice> createDevice(

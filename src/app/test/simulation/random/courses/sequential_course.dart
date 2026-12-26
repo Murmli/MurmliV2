@@ -10,10 +10,16 @@ import 'run_course.dart';
 class SequentialCourse extends RunCourse {
   SequentialCourse(super.parts);
 
-  late final _checks = RunChecks(
+  late RunChecks _checks;
+
+  @override
+  void startChecks() => _checks = RunChecks(
     parts.simulation.book,
     onRejection: parts.counts.rejections.add,
   );
+
+  @override
+  void checkAccountEnd() => _checks.checkAccountEnd();
 
   @override
   Future<void> checkStart(SimulatedDevice device) => _check(device);
@@ -27,6 +33,7 @@ class SequentialCourse extends RunCourse {
         :serverEvent,
         :hasClockJump,
         :databaseEvent,
+        :accountDeletion,
         fault: _,
         clockChange: _,
         hold: _,
@@ -38,9 +45,12 @@ class SequentialCourse extends RunCourse {
       if (databaseEvent != null) {
         await takeDatabaseEvent(databaseEvent, origin: position);
       }
+      if (accountDeletion != null) {
+        await replaceAccount(accountDeletion, origin: position);
+      }
       await parts.simulation.clock.advance(step.clockAdvance);
       if (serverEvent != null) {
-        parts.serverEvents.readAnswers();
+        serverEvents.readAnswers();
         await takeServerEvent(serverEvent, origin: 'step $number, server: ');
       }
       final device = pickTarget(step.device, parts.devices);

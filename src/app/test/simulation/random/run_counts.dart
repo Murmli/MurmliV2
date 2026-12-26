@@ -4,6 +4,7 @@ import '../../../tool/sync_simulation/arguments.dart';
 import '../environment/network_fault.dart';
 import '../environment/request_hold.dart';
 import '../recording/open_exchanges.dart';
+import 'account_deletion/account_deletion.dart';
 import 'disturbances/random_clock.dart';
 import 'disturbances/random_fault.dart';
 import 'disturbances/random_hold.dart';
@@ -43,6 +44,10 @@ class RunCounts {
         total: total?.clockJumps,
       ),
       restores = OccurrenceCounts(RestoreEffect.values, total: total?.restores),
+      accountDeletions = OccurrenceCounts(
+        AccountDeletionEffect.values,
+        total: total?.accountDeletions,
+      ),
       rejections = OccurrenceCounts(
         SyncRejectionReason.values,
         total: total?.rejections,
@@ -69,6 +74,7 @@ class RunCounts {
   final OccurrenceCounts<ClockOffset> clockChanges;
   final OccurrenceCounts<ClockJumpEffect> clockJumps;
   final OccurrenceCounts<RestoreEffect> restores;
+  final OccurrenceCounts<AccountDeletionEffect> accountDeletions;
   final OccurrenceCounts<SyncRejectionReason> rejections;
 
   final OccurrenceCounts<BatchOverlap> batches;
@@ -88,6 +94,7 @@ class RunCounts {
       ('Clock changes', clockChanges),
       ('Clock jumps and their effects', clockJumps),
       ('Restores of a snapshot and their effects', restores),
+      ('Account deletions and their effects', accountDeletions),
       ('Rejections', rejections),
       if (_mode != SimulationMode.sequential) ...[
         ('Batches', batches),

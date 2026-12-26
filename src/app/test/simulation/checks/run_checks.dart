@@ -7,6 +7,7 @@ import '../recording/sync_book.dart';
 import 'device_observation.dart';
 import 'expected_state.dart';
 import 'rules/decision_rules.dart';
+import 'rules/former_account_rule.dart';
 import 'rules/full_state_rule.dart';
 import 'rules/identity_rule.dart';
 import 'rules/notice_rule.dart';
@@ -16,21 +17,27 @@ import 'rules/result_rule.dart';
 /// Compares the devices of a run, which act one after the other, with what the
 /// rules of the sync demand.
 class RunChecks {
+  /// Checks one account. The exchanges the book already has belong to accounts
+  /// deleted before.
+  ///
   /// Calls [onRejection] once for every decision of the server to reject.
   RunChecks(
     this._book, {
     required void Function(SyncRejectionReason reason) onRejection,
-  }) : _decisionRules = DecisionRules(onRejection: onRejection);
+  }) : _decisionRules = DecisionRules(onRejection: onRejection),
+       _formerAccountRule = FormerAccountRule(_book.exchanges),
+       _readExchangeCount = _book.exchanges.length;
 
   final SyncBook _book;
   final DecisionRules _decisionRules;
+  final FormerAccountRule _formerAccountRule;
   final _resultRule = ResultRule();
   final _fullStateRule = FullStateRule();
   final _identityRule = IdentityRule();
   final _noticeRule = NoticeRule();
   var _expectedState = ExpectedState();
   var _stateInSnapshot = ExpectedState();
-  var _readExchangeCount = 0;
+  int _readExchangeCount;
 
   /// The expected state after the last response each device received.
   final _bases = <String, DeviceSnapshot>{};
@@ -87,6 +94,9 @@ class RunChecks {
     _failWith(failures);
   }
 
+  /// Has to run before the account is deleted.
+  void checkAccountEnd() => _failWith(_readNewExchanges());
+
   /// Expects devices whose last exchange came after every change.
   void checkEnd(List<DeviceObservation> devices) {
     final failures = _readNewExchanges();
@@ -128,6 +138,7 @@ class RunChecks {
   List<String> _readNewExchanges() {
     final failures = <String>[];
     for (final exchange in _book.exchanges.skip(_readExchangeCount)) {
+      failures.addAll(_formerAccountRule.check(exchange));
       _expectedState.apply(exchange);
       final response = exchange.response;
       if (response == null) {

@@ -14,10 +14,8 @@ import 'courses/concurrent_course.dart';
 import 'courses/drawn_step.dart';
 import 'courses/run_course.dart';
 import 'courses/sequential_course.dart';
-import 'device_actions.dart';
 import 'disturbances/random_clock.dart';
 import 'run_counts.dart';
-import 'server_events/server_events.dart';
 
 const _deviceNames = ['device a', 'device b', 'device c'];
 const _failureProtocolLength = 20;
@@ -68,18 +66,9 @@ Future<void> runRandomly(
         await simulation.createDevice(name, clockOffset: offset.duration),
       );
     }
-    final actions = DeviceActions(simulation);
     final parts = (
       simulation: simulation,
       devices: devices,
-      actions: actions,
-      serverEvents: ServerEvents(
-        environment: environment,
-        clock: simulation.clock,
-        book: simulation.book,
-        subject: simulation.subject,
-        labels: actions.noteLabels,
-      ),
       protocol: protocol,
       counts: counts,
     );
@@ -88,12 +77,7 @@ Future<void> runRandomly(
       SimulationMode.concurrent ||
       SimulationMode.overlapping => ConcurrentCourse(parts),
     };
-    for (final device in devices) {
-      await device.synchronize();
-      await course.checkStart(device);
-    }
-    await actions.registerFirstList(devices.first);
-
+    await course.startAccount();
     await course.takeSteps(
       drawSteps(seed, mode: mode, count: steps, clockGenerator: clockGenerator),
     );

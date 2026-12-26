@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../recording/sync_book.dart';
 import '../device_observation.dart';
 import '../rules/decision_rules.dart';
+import '../rules/former_account_rule.dart';
 import '../rules/identity_rule.dart';
 import '../rules/notice_rule.dart';
 import '../rules/problem_rule.dart';
@@ -17,21 +18,29 @@ import 'version_rule.dart';
 /// order, so nothing here depends on the order in which the server processed
 /// the requests of different devices.
 class ConcurrentChecks {
+  /// Checks one account. The exchanges the book already has belong to accounts
+  /// deleted before.
+  ///
   /// Calls [onRejection] once for every decision of the server to reject.
   ConcurrentChecks(
     this._book, {
     required void Function(SyncRejectionReason reason) onRejection,
-  }) : _decisionRules = DecisionRules(onRejection: onRejection);
+  }) : _decisionRules = DecisionRules(onRejection: onRejection),
+       _formerAccountRule = FormerAccountRule(_book.exchanges),
+       _formerExchangeCount = _book.exchanges.length,
+       _judgedExchangeCount = _book.exchanges.length;
 
   final SyncBook _book;
   final DecisionRules _decisionRules;
+  final FormerAccountRule _formerAccountRule;
   final _resultRule = ResultRule();
   final _identityRule = IdentityRule();
   final _noticeRule = NoticeRule();
   final _versionRule = VersionRule();
   var _appliedChanges = AppliedChanges();
   var _changesInSnapshot = AppliedChanges();
-  var _judgedExchangeCount = 0;
+  final int _formerExchangeCount;
+  int _judgedExchangeCount;
   final _followedExchangeCounts = <String, int>{};
   final _mirrors = <String, ServerMirror>{};
 
@@ -98,6 +107,10 @@ class ConcurrentChecks {
   void checkBatch(List<DeviceObservation> devices) =>
       _failWith([..._judgeNewExchanges(), ...devices.expand(_checkDevice)]);
 
+  /// Has to run before the account is deleted, while no exchange is open.
+  void checkAccountEnd() =>
+      _failWith([..._judgeNewExchanges(), ..._appliedChanges.checkIgnored()]);
+
   /// Expects devices whose last exchange came after every change.
   void checkEnd(List<DeviceObservation> devices) => _failWith([
     ..._judgeNewExchanges(),
@@ -110,8 +123,9 @@ class ConcurrentChecks {
   ]);
 
   List<String> _judgeNewExchanges() {
+    final exchanges = _book.exchanges.skip(_judgedExchangeCount).toList();
     final answered = [
-      for (final exchange in _book.exchanges.skip(_judgedExchangeCount))
+      for (final exchange in exchanges)
         if (exchange.response case final response?) (exchange, response),
     ];
     _judgedExchangeCount = _book.exchanges.length;
@@ -120,6 +134,7 @@ class ConcurrentChecks {
       _appliedChanges.add(exchange, response);
     }
     final failures = [
+      ...exchanges.expand(_formerAccountRule.check),
       for (final (exchange, response) in answered) ...[
         ..._resultRule.check(exchange, response),
         ..._decisionRules.judge(exchange, response),
@@ -141,7 +156,7 @@ class ConcurrentChecks {
     final failures = <String>[];
     final mirror = _mirrors.putIfAbsent(deviceName, ServerMirror.new);
     for (final exchange in _book.exchanges.skip(
-      _followedExchangeCounts[deviceName] ?? 0,
+      _followedExchangeCounts[deviceName] ?? _formerExchangeCount,
     )) {
       final response = exchange.response;
       if (exchange.deviceName != deviceName ||

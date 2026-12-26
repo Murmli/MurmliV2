@@ -1,6 +1,7 @@
 import '../../../../tool/sync_simulation/arguments.dart';
 import '../../environment/network_fault.dart';
 import '../../environment/request_hold.dart';
+import '../account_deletion/random_account_deletion.dart';
 import '../disturbances/random_clock.dart';
 import '../disturbances/random_fault.dart';
 import '../disturbances/random_hold.dart';
@@ -13,8 +14,8 @@ import '../server_restore/random_server_restore.dart';
 /// clock change the run leaves the clocks as they are, without a server event
 /// the server writes nothing. All clocks jump before the step that says so, and
 /// the server takes its snapshot or goes back to it before the step with that
-/// event. The hold only applies to a round that another step of the device can
-/// overlap.
+/// event. The account is deleted before the step with a deletion. The hold only
+/// applies to a round that another step of the device can overlap.
 typedef DrawnStep = ({
   int number,
   RandomStep step,
@@ -24,6 +25,7 @@ typedef DrawnStep = ({
   RandomServerEvent? serverEvent,
   bool hasClockJump,
   DatabaseEvent? databaseEvent,
+  RandomAccountDeletion? accountDeletion,
 });
 
 /// The same steps, clocks and server events in every mode, but every mode has
@@ -45,6 +47,13 @@ Iterable<DrawnStep> drawSteps(
     stepCount: count,
     hasClockJump: jumpStep != null,
   );
+  final accountDeletion = drawAccountDeletion(seed);
+  final accountDeletionStep = pickAccountDeletionStep(
+    accountDeletion,
+    stepCount: count,
+    clockJumpStep: jumpStep,
+    hasRestore: restoreSteps != null,
+  );
   for (var number = 1; number <= count; number++) {
     final clockChange = clockGenerator.next();
     final hold = pickHold(holdGenerator.next());
@@ -61,6 +70,7 @@ Iterable<DrawnStep> drawSteps(
           : number == restoreSteps?.restore
           ? DatabaseEvent.restore
           : null,
+      accountDeletion: number == accountDeletionStep ? accountDeletion : null,
     );
   }
 }
