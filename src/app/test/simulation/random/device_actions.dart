@@ -14,6 +14,7 @@ import '../environment/network_fault.dart';
 import '../environment/simulation_bootstrap.dart';
 import '../notes/device_notes.dart';
 import '../notes/note_data_type.dart';
+import '../notes/note_labels.dart';
 import '../notes/note_row.dart';
 import '../notes/note_style_choice.dart';
 import 'action_effects.dart';
@@ -97,11 +98,9 @@ const List<({String text, List<NewShoppingItem> items})> _itemTexts = [
   ),
 ];
 
-const NoteStyle _noStyle = (color: null, weight: null);
-
-/// The description names lists, items and notes by label, because their ids differ
-/// between two runs of a seed. The run returns the fault that took effect. The
-/// fault is null for an action without a round.
+/// The description names lists, items and notes by label, because their ids
+/// differ between two runs of a seed. The run returns the fault that took effect.
+/// The fault is null for an action without a round.
 typedef PlannedAction = ({
   RandomAction kind,
   String description,
@@ -125,11 +124,7 @@ class DeviceActions {
   final _itemLabels = <String, String>{};
   var _renameCount = 0;
 
-  /// Numbers by id, in the order of creation.
-  final _noteNumbers = <String, int>{};
-
-  /// Also counts a note whose creation is still running on another device.
-  var _noteCount = 0;
+  final noteLabels = NoteLabels();
   var _noteTitleChangeCount = 0;
 
   /// The server gives every new account a first list.
@@ -174,7 +169,7 @@ class DeviceActions {
     final localNotes = {
       for (final note in await readNotes(database)) note.id: note,
     };
-    final notes = [for (final id in _noteNumbers.keys) ?localNotes[id]];
+    final notes = [for (final id in noteLabels.noteIds) ?localNotes[id]];
     final kind = pickAction(
       step.action,
       possible: possibleActions((
@@ -355,11 +350,11 @@ class DeviceActions {
           },
         );
       case RandomAction.createNote:
-        final number = ++_noteCount;
+        final number = noteLabels.takeNumber();
         final title = 'Note $number';
         final choice = step.content.isEven
             ? null
-            : chooseNoteStyle(_noStyle, step.content ~/ 2);
+            : chooseNoteStyle(plainNoteStyle, step.content ~/ 2);
         return planned(
           'create note $number${choice == null ? '' : ': ${choice.description}'}',
           () async {
@@ -367,35 +362,41 @@ class DeviceActions {
               title,
               style: choice?.style,
             );
-            _noteNumbers[noteId] = number;
+            noteLabels.register(noteId, number);
             await effects.expectNote(
               noteId,
               title: title,
-              style: choice?.style ?? _noStyle,
+              style: choice?.style ?? plainNoteStyle,
             );
           },
         );
       case RandomAction.changeNoteTitle:
         final note = pickTarget(step.target, notes);
         final title =
-            'Note ${_noteNumbers[note.id]} changed ${++_noteTitleChangeCount}';
-        return planned('title ${_noteLabel(note)} "$title"', () async {
-          await device.notes.changeTitle(note, title);
-          await effects.expectNote(note.id, title: title, style: note.style);
-        });
+            'Note ${noteLabels.numberOf(note.id)} changed ${++_noteTitleChangeCount}';
+        return planned(
+          'title ${noteLabels.labelOf(note.id)} "$title"',
+          () async {
+            await device.notes.changeTitle(note, title);
+            await effects.expectNote(note.id, title: title, style: note.style);
+          },
+        );
       case RandomAction.changeNoteStyle:
         final note = pickTarget(step.target, notes);
         final (:style, :description) = chooseNoteStyle(
           note.style,
           step.content,
         );
-        return planned('style ${_noteLabel(note)}: $description', () async {
-          await device.notes.changeStyle(note, style);
-          await effects.expectNote(note.id, title: note.title, style: style);
-        });
+        return planned(
+          'style ${noteLabels.labelOf(note.id)}: $description',
+          () async {
+            await device.notes.changeStyle(note, style);
+            await effects.expectNote(note.id, title: note.title, style: style);
+          },
+        );
       case RandomAction.deleteNote:
         final note = pickTarget(step.target, notes);
-        return planned('delete ${_noteLabel(note)}', () async {
+        return planned('delete ${noteLabels.labelOf(note.id)}', () async {
           await device.notes.delete(note);
           await effects.expectNoteDeleted(note.id);
         });
@@ -458,8 +459,6 @@ class DeviceActions {
   String _describe(List<ShoppingItem> items) =>
       [for (final item in items) '${_itemLabels[item.id]} (${item.name})']
           .join(', ');
-
-  String _noteLabel(NoteRow note) => 'note ${_noteNumbers[note.id]}';
 
   String _listLabel(String id) => 'list ${_listNumbers[id]}';
 

@@ -1,9 +1,12 @@
 import '../../checks/device_observation.dart';
 import '../../device/simulated_device.dart';
 import '../../environment/simulation_bootstrap.dart';
+import '../../recording/sync_book.dart';
 import '../device_actions.dart';
 import '../disturbances/random_clock.dart';
 import '../run_counts.dart';
+import '../server_events/random_server_event.dart';
+import '../server_events/server_events.dart';
 import 'drawn_step.dart';
 
 /// What the courses of all modes act on.
@@ -11,6 +14,7 @@ typedef RunParts = ({
   SimulationBootstrap simulation,
   List<SimulatedDevice> devices,
   DeviceActions actions,
+  ServerEvents serverEvents,
   List<String> protocol,
   RunCounts counts,
 });
@@ -35,10 +39,39 @@ abstract class RunCourse {
   /// Has to run before the actions that follow the change.
   void noteClockChange(String deviceName);
 
+  /// Has to run right after the write.
+  void noteServerWrite(RecordedResult result);
+
   void changeClock(SimulatedDevice device, ClockOffset offset) {
     device.clockOffset = offset.duration;
     noteClockChange(device.name);
     parts.counts.clockChanges.add(offset);
+  }
+
+  /// The [origin] starts the line of the protocol.
+  Future<void> takeServerEvent(
+    RandomServerEvent drawn, {
+    required String origin,
+  }) async {
+    final (
+      :protocol,
+      :counts,
+      :serverEvents,
+      simulation: _,
+      devices: _,
+      actions: _,
+    ) = parts;
+    final event = serverEvents.plan(drawn);
+    if (event == null) {
+      return;
+    }
+    final line = protocol.length;
+    protocol.add('$origin${event.description}');
+    counts.serverEvents.add(event.kind);
+    final result = await serverEvents.run(event);
+    protocol[line] += ', ${result.status.name}';
+    counts.serverWriteResults.add(result.status);
+    noteServerWrite(result);
   }
 
   /// The [origin] starts the line of the protocol.
@@ -52,7 +85,14 @@ abstract class RunCourse {
       parts.actions.plan(device, drawn.step, drawn.fault);
 
   Future<void> runAction(PlannedAction action, {required String origin}) async {
-    final (:protocol, :counts, simulation: _, devices: _, actions: _) = parts;
+    final (
+      :protocol,
+      :counts,
+      simulation: _,
+      devices: _,
+      actions: _,
+      serverEvents: _,
+    ) = parts;
     final fault = action.fault;
     final line = protocol.length;
     protocol.add(

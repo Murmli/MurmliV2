@@ -4,6 +4,7 @@ import '../../checks/concurrent/concurrent_checks.dart';
 import '../../checks/device_observation.dart';
 import '../../device/simulated_device.dart';
 import '../../environment/request_hold.dart';
+import '../../recording/sync_book.dart';
 import '../device_actions.dart';
 import '../disturbances/random_hold.dart';
 import '../run_counts.dart';
@@ -42,8 +43,19 @@ class ConcurrentCourse extends RunCourse {
   void noteClockChange(String deviceName) =>
       _checks.noteClockChange(deviceName);
 
+  @override
+  void noteServerWrite(RecordedResult result) =>
+      _checks.noteServerWrite(result);
+
   Future<void> _takeBatch(StepBatch batch) async {
-    final (:simulation, :devices, :protocol, :counts, actions: _) = parts;
+    final (
+      :simulation,
+      :devices,
+      :protocol,
+      :counts,
+      :serverEvents,
+      actions: _,
+    ) = parts;
     final StepBatch(:firstNumber, :lastNumber, :clockAdvance) = batch;
     position = 'steps $firstNumber to $lastNumber';
     protocol.add('$position, +${clockAdvance.inMilliseconds} ms');
@@ -58,8 +70,10 @@ class ConcurrentCourse extends RunCourse {
         protocol.add('${device.name}: clock set to ${clockChange.name}');
       }
     }
-    // Also waits for the other devices when one fails.
+    serverEvents.readAnswers();
+    // Also waits for the others when one fails.
     await Future.wait([
+      _takeServerEvents(batch),
       for (final device in devices)
         _takeDeviceSteps(device, batch.stepsOf(device, devices)),
     ]);
@@ -78,6 +92,18 @@ class ConcurrentCourse extends RunCourse {
       for (final device in devices) await observeDevice(device),
     ]);
     simulation.guard.throwIfViolated();
+  }
+
+  Future<void> _takeServerEvents(StepBatch batch) async {
+    for (final drawn in batch.steps) {
+      if (drawn.serverEvent case final serverEvent?) {
+        final origin = 'step ${drawn.number}, server';
+        await _noteFailure(
+          origin,
+          () => takeServerEvent(serverEvent, origin: '$origin: '),
+        );
+      }
+    }
   }
 
   Future<void> _takeDeviceSteps(

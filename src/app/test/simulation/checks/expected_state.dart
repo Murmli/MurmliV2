@@ -22,26 +22,17 @@ class ExpectedState {
       return;
     }
     for (final result in response.results) {
-      final RecordedResult(:command, :status) = result;
-      final isApplied = status == SyncResultStatus.applied;
-      if (!isApplied && status != SyncResultStatus.ignored ||
-          !_processedCommandIds.add(command.id)) {
-        continue;
-      }
-      if (isApplied) {
-        _applyCommand(command);
-      } else if (_shouldWin(command)) {
-        fail(
-          '${exchange.deviceName}: the server ignored command ${command.id} '
-          '(${command.kind} ${command.dataType} ${command.recordId}) although '
-          'it should have won',
-        );
-      }
+      _applyResult(result, writer: exchange.deviceName);
     }
     for (final block in response.scopes) {
       _readBlock(block, exchange.deviceName, response.serverTime);
     }
   }
+
+  /// Has to see every write of the server right after the exchanges that ended
+  /// before it.
+  void applyServerWrite(RecordedResult result) =>
+      _applyResult(result, writer: serverWriter);
 
   DeviceSnapshot snapshot() {
     final snapshot = emptySnapshot();
@@ -74,6 +65,24 @@ class ExpectedState {
     return snapshot;
   }
 
+  void _applyResult(RecordedResult result, {required String writer}) {
+    final RecordedResult(:command, :status) = result;
+    final isApplied = status == SyncResultStatus.applied;
+    if (!isApplied && status != SyncResultStatus.ignored ||
+        !_processedCommandIds.add(command.id)) {
+      return;
+    }
+    if (isApplied) {
+      _applyCommand(command);
+    } else if (_shouldWin(command)) {
+      fail(
+        '$writer: the server ignored command ${command.id} '
+        '(${command.kind} ${command.dataType} ${command.recordId}) although '
+        'it should have won',
+      );
+    }
+  }
+
   bool _shouldWin(SyncRequestCommand command) {
     final key = (dataType: command.dataType, recordId: command.recordId);
     if (_deletedRecords.contains(key)) {
@@ -85,8 +94,8 @@ class ExpectedState {
     }
     final record = scope.records[key];
     return switch (command.kind) {
-      'create' => record == null || record.winningGroups(command).isNotEmpty,
-      'setFields' => record != null && record.winningGroups(command).isNotEmpty,
+      'create' => record == null || record.isChangedBy(command),
+      'setFields' => record != null && record.isChangedBy(command),
       'delete' => record != null,
       _ => throw StateError('Unknown command kind ${command.kind}'),
     };
@@ -234,6 +243,9 @@ class _ExpectedRecord {
   /// By the first field of the group. A missing group was never written.
   final _groupTimes = <String, int>{};
 
+  bool isChangedBy(SyncRequestCommand command) =>
+      winningGroups(command).isNotEmpty || serverFieldsIn(command).isNotEmpty;
+
   List<List<String>> winningGroups(SyncRequestCommand command) {
     final sent = command.fields ?? const {};
     return [
@@ -253,5 +265,6 @@ class _ExpectedRecord {
       _groupTimes[group.first] = command.time;
       changedAt = command.time;
     }
+    fields.addAll(serverFieldsIn(command));
   }
 }

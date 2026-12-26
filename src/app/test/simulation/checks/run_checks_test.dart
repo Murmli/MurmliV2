@@ -635,6 +635,25 @@ void main() {
     });
   });
 
+  test('noteServerWrite_Creation_IsExpectedOnlyAfterNextResponse', () {
+    final before = serverState();
+    // Not yet read, but answered before the write.
+    recorder.record();
+    checks.noteServerWrite(
+      serverWriteOf(
+        noteCommand('create', kind: 'create', fields: {'title': 'Server'}),
+        'applied',
+      ),
+    );
+
+    checks.checkStep(observed(snapshot: before));
+    recorder.record();
+    expect(
+      () => checks.checkStep(observed(snapshot: before)),
+      reports(['simulation_notes note: missing on device a']),
+    );
+  });
+
   test('checkStep_ReportedProblem_IsReported', () {
     expect(
       () => checks.checkStep(

@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:app/app/core/sync/protocol/sync_request.dart';
+import 'package:app/app/core/sync/protocol/sync_response.dart';
+
 import '../recording/sync_book.dart';
 import '../recording/token_state.dart';
 
@@ -80,6 +83,12 @@ Json resultOf(Json command, String status, {String? reason}) => {
   'status': status,
   'reason': ?reason,
 };
+
+RecordedResult serverWriteOf(Json command, String status) => RecordedResult(
+  command: SyncRequestCommandMapper.fromMap(command),
+  status: SyncResultStatus.values.byName(status),
+  reason: null,
+);
 
 Json repeatedResultOf(Json command, String status, {String? reason}) => {
   'commandId': command['id'],

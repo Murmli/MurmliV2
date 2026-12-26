@@ -4,6 +4,7 @@ import '../../../../tool/sync_simulation/arguments.dart';
 import '../disturbances/random_clock.dart';
 import '../disturbances/random_hold.dart';
 import '../random_step.dart';
+import '../server_events/random_server_event.dart';
 import 'drawn_step.dart';
 import 'step_batch.dart';
 
@@ -32,6 +33,7 @@ DrawnStep _step(
   fault: null,
   clockChange: clockChange,
   hold: null,
+  serverEvent: null,
 );
 
 void main() {
@@ -124,6 +126,21 @@ void main() {
       draw(17, count: 100).map((drawn) => drawn.clockChange),
       everyElement(isNull),
     );
+  });
+
+  test('drawSteps_AnyMode_DrawsTheSameServerEvents', () {
+    final generator = RandomServerEventGenerator(17);
+    final events = [
+      for (var index = 0; index < 100; index++)
+        pickServerEvent(generator.next()),
+    ];
+
+    for (final mode in SimulationMode.values) {
+      expect(
+        draw(17, count: 100, mode: mode).map((drawn) => drawn.serverEvent),
+        events,
+      );
+    }
   });
 
   test('drawSteps_AnyMode_DrawsTheSameStepsAndHoldsOnlyWhenOverlapping', () {

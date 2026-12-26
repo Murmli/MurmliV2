@@ -294,6 +294,134 @@ void main() {
       expect(noteRow(), containsPair('weight', 99.9));
     });
 
+    group('server writes', () {
+      late ExpectedState state;
+
+      setUp(() {
+        recordNote(style: {'color': 'red', 'weight': 2});
+        state = ExpectedState();
+        recorder.book.exchanges.forEach(state.apply);
+      });
+
+      void apply(Json command) {
+        recorder.record(commands: [command]);
+        state.apply(recorder.book.exchanges.last);
+      }
+
+      void write(Json command, {String status = 'applied'}) =>
+          state.applyServerWrite(serverWriteOf(command, status));
+
+      Json change(String id, {required int time, required Json fields}) =>
+          noteCommand(id, kind: 'setFields', time: time, fields: fields);
+
+      Json? noteRow() => state.snapshot()['simulation_notes']!['note'];
+
+      test('applyServerWrite_PinnedBesideLosingTitle_KeepsOnlyTheTitle', () {
+        apply(change('device', time: 5000, fields: {'title': 'Device'}));
+        write(
+          change(
+            'server',
+            time: 4000,
+            fields: {'title': 'Server', 'pinned': true},
+          ),
+        );
+
+        expect(noteRow(), containsPair('title', 'Device'));
+        expect(noteRow(), containsPair('pinned', true));
+      });
+
+      test('applyServerWrite_LaterPinned_WinsWhateverItsTime', () {
+        write(change('first', time: 5000, fields: {'pinned': true}));
+        write(change('second', time: 4000, fields: {'pinned': false}));
+
+        expect(noteRow(), containsPair('pinned', false));
+      });
+
+      test('apply_OlderDeviceTitle_LosesToTheServer', () {
+        write(change('server', time: 5000, fields: {'title': 'Server'}));
+        apply(change('device', time: 4000, fields: {'title': 'Device'}));
+
+        expect(noteRow(), containsPair('title', 'Server'));
+      });
+
+      test('applyServerWrite_Create_MakesTheNoteKnownToAnswers', () {
+        write({
+          ...noteCommand(
+            'create',
+            kind: 'create',
+            fields: {'title': 'Server', 'color': null, 'weight': 2},
+          ),
+          'recordId': 'server note',
+        });
+        recorder.record(
+          scopes: [
+            personalBlock(
+              records: [
+                {
+                  'dataType': 'testNote',
+                  'id': 'server note',
+                  'fields': <String, Object?>{},
+                },
+              ],
+            ),
+          ],
+        );
+        state.apply(recorder.book.exchanges.last);
+
+        expect(state.snapshot()['simulation_notes']!['server note'], {
+          'id': 'server note',
+          'scopeId': personalScopeId,
+          'title': 'Server',
+          'color': null,
+          'weight': 2.0,
+          'pinned': false,
+        });
+      });
+
+      test('apply_DeviceChangeAfterServerDelete_NoteStaysGone', () {
+        write(noteCommand('delete', kind: 'delete', time: 1000));
+        final change = style('device', time: 9000);
+        recorder.record(
+          commands: [change],
+          results: [resultOf(change, 'ignored')],
+        );
+        state.apply(recorder.book.exchanges.last);
+
+        expect(noteRow(), isNull);
+      });
+
+      test('applyServerWrite_IgnoredWithoutCause_Fails', () {
+        expect(
+          () => write(
+            change('title', time: 3000, fields: {'title': 'Server'}),
+            status: 'ignored',
+          ),
+          failsWith('the server write: the server ignored command title'),
+        );
+        expect(
+          () => write(
+            change('pinned', time: 1000, fields: {'pinned': true}),
+            status: 'ignored',
+          ),
+          failsWith('ignored command pinned'),
+        );
+      });
+
+      test('applyServerWrite_IgnoredWithCause_Passes', () {
+        write(
+          change('older', time: 1000, fields: {'title': 'Server'}),
+          status: 'ignored',
+        );
+        write(noteCommand('delete', kind: 'delete'));
+        write(
+          change('pinned', time: 3000, fields: {'pinned': true}),
+          status: 'ignored',
+        );
+
+        expect(noteRow(), isNull);
+      });
+    });
+
     test('apply_IgnoredStyle_FailsUnlessItsGroupIsNewer', () {
       recordNote(style: {'color': 'red', 'weight': 2});
       void recordIgnoredStyle(String id, {required int time}) {

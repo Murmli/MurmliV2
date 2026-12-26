@@ -5,19 +5,23 @@ import '../disturbances/random_clock.dart';
 import '../disturbances/random_fault.dart';
 import '../disturbances/random_hold.dart';
 import '../random_step.dart';
+import '../server_events/random_server_event.dart';
 
 /// Everything a run draws for one step. The number counts from 1. Without a
-/// clock change the run leaves the clocks as they are. The hold only applies to
-/// a round that another step of the device can overlap.
+/// clock change the run leaves the clocks as they are, without a server event
+/// the server writes nothing. The hold only applies to a round that another step
+/// of the device can overlap.
 typedef DrawnStep = ({
   int number,
   RandomStep step,
   DrawnFault? fault,
   RandomClockChange? clockChange,
   HoldPoint? hold,
+  RandomServerEvent? serverEvent,
 });
 
-/// The same steps and clocks in every mode, but every mode has its own faults.
+/// The same steps, clocks and server events in every mode, but every mode has
+/// its own faults.
 Iterable<DrawnStep> drawSteps(
   int seed, {
   required SimulationMode mode,
@@ -28,6 +32,7 @@ Iterable<DrawnStep> drawSteps(
   final faultGenerator = RandomFaultGenerator(seed);
   final possibleFaults = faultsOf(mode);
   final holdGenerator = RandomHoldGenerator(seed);
+  final serverEventGenerator = RandomServerEventGenerator(seed);
   for (var number = 1; number <= count; number++) {
     final clockChange = clockGenerator.next();
     final hold = pickHold(holdGenerator.next());
@@ -37,6 +42,7 @@ Iterable<DrawnStep> drawSteps(
       fault: pickFault(faultGenerator.next(), possible: possibleFaults),
       clockChange: clockGenerator.changesClocks ? clockChange : null,
       hold: mode == SimulationMode.overlapping ? hold : null,
+      serverEvent: pickServerEvent(serverEventGenerator.next()),
     );
   }
 }

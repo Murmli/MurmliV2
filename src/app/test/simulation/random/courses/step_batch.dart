@@ -5,21 +5,21 @@ const _stepsPerBatch = 6;
 
 /// Steps whose devices act at the same time.
 class StepBatch {
-  StepBatch(this._steps);
+  StepBatch(this.steps);
 
-  final List<DrawnStep> _steps;
+  final List<DrawnStep> steps;
 
-  int get firstNumber => _steps.first.number;
+  int get firstNumber => steps.first.number;
 
-  int get lastNumber => _steps.last.number;
+  int get lastNumber => steps.last.number;
 
   /// The clocks move only before the batch, so this is the sum of all steps.
   Duration get clockAdvance =>
-      _steps.fold(Duration.zero, (sum, drawn) => sum + drawn.step.clockAdvance);
+      steps.fold(Duration.zero, (sum, drawn) => sum + drawn.step.clockAdvance);
 
   /// The steps of one of the [devices], in their order.
   List<DrawnStep> stepsOf<T>(T device, List<T> devices) => [
-    for (final drawn in _steps)
+    for (final drawn in steps)
       if (pickTarget(drawn.step.device, devices) == device) drawn,
   ];
 }

@@ -33,6 +33,15 @@ class RunChecks {
   void noteClockChange(String deviceName) =>
       _decisionRules.noteClockChange(deviceName);
 
+  /// Has to run right after the write, while no device acts.
+  void noteServerWrite(RecordedResult result) {
+    final failures = _readNewExchanges();
+    _expectedState.applyServerWrite(result);
+    if (failures.isNotEmpty) {
+      fail(failures.join('\n'));
+    }
+  }
+
   /// Has to run after every step of [device], so that no sign-out is missed.
   void checkStep(DeviceObservation device) {
     final wasClockUncorrected = _decisionRules.isClockUncorrected(device.name);

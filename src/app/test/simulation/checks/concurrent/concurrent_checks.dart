@@ -36,6 +36,11 @@ class ConcurrentChecks {
   void noteClockChange(String deviceName) =>
       _decisionRules.noteClockChange(deviceName);
 
+  /// Has to see the writes of the server in their order. They may run beside the
+  /// steps of the devices.
+  void noteServerWrite(RecordedResult result) =>
+      _appliedChanges.addServerWrite(result);
+
   /// Has to run after every step of a device, so that no sign-out and no queued
   /// command is missed.
   void noteStep(

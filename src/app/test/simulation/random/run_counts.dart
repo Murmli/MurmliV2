@@ -9,6 +9,7 @@ import 'disturbances/random_fault.dart';
 import 'disturbances/random_hold.dart';
 import 'occurrence_counts.dart';
 import 'random_step.dart';
+import 'server_events/random_server_event.dart';
 
 /// Whether two devices of a batch had a sync request open at the same time.
 enum BatchOverlap { overlapping, separate }
@@ -19,6 +20,14 @@ class RunCounts {
   RunCounts(this._mode, {RunCounts? total})
     : actions = OccurrenceCounts(RandomAction.values, total: total?.actions),
       faults = OccurrenceCounts(faultsOf(_mode), total: total?.faults),
+      serverEvents = OccurrenceCounts(
+        ServerEventKind.values,
+        total: total?.serverEvents,
+      ),
+      serverWriteResults = OccurrenceCounts(const [
+        SyncResultStatus.applied,
+        SyncResultStatus.ignored,
+      ], total: total?.serverWriteResults),
       startOffsets = OccurrenceCounts(
         ClockOffset.values,
         total: total?.startOffsets,
@@ -45,6 +54,8 @@ class RunCounts {
   final SimulationMode _mode;
   final OccurrenceCounts<RandomAction> actions;
   final OccurrenceCounts<NetworkFault> faults;
+  final OccurrenceCounts<ServerEventKind> serverEvents;
+  final OccurrenceCounts<SyncResultStatus> serverWriteResults;
   final OccurrenceCounts<ClockOffset> startOffsets;
 
   /// By the offset the clock was set to.
@@ -62,6 +73,8 @@ class RunCounts {
     for (final (name, counts) in [
       ('Actions', actions),
       ('Faults', faults),
+      ('Server writes', serverEvents),
+      ('Results of the server writes', serverWriteResults),
       ('Clocks at the start', startOffsets),
       ('Clock changes', clockChanges),
       ('Rejections', rejections),

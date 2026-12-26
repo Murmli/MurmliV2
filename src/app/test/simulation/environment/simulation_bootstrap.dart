@@ -66,6 +66,9 @@ class SimulationBootstrap {
   // A new user per run, because the database of the environment outlives runs.
   final _email = 'simulation-${newUuid()}@example.test';
 
+  /// What the server knows the user by.
+  String get subject => _email.split('@').first;
+
   /// Boots a device and signs it in to the user of the run.
   Future<SimulatedDevice> createDevice(
     String name, {

@@ -14,7 +14,7 @@ import '../expected_rows.dart';
 /// would share.
 class AppliedChanges {
   final _records = <RecordKey, _ChangedRecord>{};
-  final _ignored = <({String deviceName, SyncRequestCommand command})>[];
+  final _ignored = <({String writer, SyncRequestCommand command})>[];
   String? _personalScopeId;
 
   /// The time of the first answer that names each list, in their order.
@@ -26,12 +26,7 @@ class AppliedChanges {
   /// Has to see the answers to all devices, also those they never received.
   void add(SyncExchange exchange, RecordedResponse response) {
     for (final result in response.results) {
-      final RecordedResult(:command, :status) = result;
-      if (status == SyncResultStatus.applied) {
-        _recordOf(command).add(command);
-      } else if (status == SyncResultStatus.ignored) {
-        _ignored.add((deviceName: exchange.deviceName, command: command));
-      }
+      _addResult(result, writer: exchange.deviceName);
     }
     for (final block in response.scopes) {
       if (block.kind == personalKind) {
@@ -46,6 +41,19 @@ class AppliedChanges {
             scopeId: block.scopeId,
           ),
       };
+    }
+  }
+
+  /// Has to see the writes of the server in their order.
+  void addServerWrite(RecordedResult result) =>
+      _addResult(result, writer: serverWriter);
+
+  void _addResult(RecordedResult result, {required String writer}) {
+    final RecordedResult(:command, :status) = result;
+    if (status == SyncResultStatus.applied) {
+      _recordOf(command).add(command);
+    } else if (status == SyncResultStatus.ignored) {
+      _ignored.add((writer: writer, command: command));
     }
   }
 
@@ -66,9 +74,9 @@ class AppliedChanges {
   List<String> checkIgnored() {
     _addFirstList();
     return [
-      for (final (:deviceName, :command) in _ignored)
+      for (final (:writer, :command) in _ignored)
         if (!_isJustlyIgnored(command))
-          'ignored: $deviceName: the server ignored command '
+          'ignored: $writer: the server ignored command '
               '${command.id} (${command.kind} ${command.dataType} '
               '${command.recordId}) although it should have won',
     ];
@@ -168,9 +176,12 @@ class _ChangedRecord {
     _changes.add(command);
   }
 
-  bool outdates(SyncRequestCommand command) => _groupsIn(command).every(
-    (group) => _changesOf(group).any((change) => change.time > command.time),
-  );
+  bool outdates(SyncRequestCommand command) =>
+      serverFieldsIn(command).isEmpty &&
+      _groupsIn(command).every(
+        (group) =>
+            _changesOf(group).any((change) => change.time > command.time),
+      );
 
   Map<String, Object?> expectRow(
     RecordKey key, {
@@ -210,6 +221,7 @@ class _ChangedRecord {
         }, orElse: () => newest.last),
       );
     }
+    _changes.map(serverFieldsIn).forEach(fields.addAll);
     return rowWith(fields);
   }
 

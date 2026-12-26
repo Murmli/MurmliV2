@@ -143,6 +143,167 @@ void main() {
     });
   });
 
+  group('server writes', () {
+    final createNote = noteCommand(
+      'create note',
+      kind: 'create',
+      fields: {'title': 'Note'},
+    );
+
+    Json change(String id, {required int time, required Json fields}) =>
+        noteCommand(id, kind: 'setFields', time: time, fields: fields);
+
+    /// The writes in their order, after or before the exchanges of the devices.
+    AppliedChanges changesWith(
+      List<Json> writes, {
+      String status = 'applied',
+      bool areWritesFirst = false,
+    }) {
+      final changes = AppliedChanges();
+      void addWrites() {
+        for (final write in writes) {
+          changes.addServerWrite(serverWriteOf(write, status));
+        }
+      }
+
+      if (areWritesFirst) {
+        addWrites();
+      }
+      for (final exchange in recorder.book.exchanges) {
+        changes.add(exchange, exchange.response!);
+      }
+      if (!areWritesFirst) {
+        addWrites();
+      }
+      return changes;
+    }
+
+    DeviceSnapshot snapshotWithNote({
+      String title = 'Note',
+      bool pinned = false,
+    }) => snapshotWith()
+      ..['simulation_notes']!['note'] = {
+        'id': 'note',
+        'scopeId': personalScopeId,
+        'title': title,
+        'color': null,
+        'weight': null,
+        'pinned': pinned,
+      };
+
+    test('checkState_PinnedBesideLosingTitle_KeepsOnlyTheTitle', () {
+      recorder.record(
+        commands: [
+          createNote,
+          change('device', time: 5000, fields: {'title': 'Device'}),
+        ],
+      );
+      final changes = changesWith([
+        change(
+          'server',
+          time: 4000,
+          fields: {'title': 'Server', 'pinned': true},
+        ),
+      ]);
+
+      expect(
+        changes.checkState(
+          'device a',
+          snapshotWithNote(title: 'Device', pinned: true),
+        ),
+        isEmpty,
+      );
+      expect(
+        changes.checkState('device a', snapshotWithNote(title: 'Server')),
+        unorderedEquals([contains('note.title'), contains('note.pinned')]),
+      );
+    });
+
+    test('checkState_LaterPinned_WinsWhateverItsTime', () {
+      recorder.record(commands: [createNote]);
+      final changes = changesWith([
+        change('first', time: 5000, fields: {'pinned': true}),
+        change('second', time: 4000, fields: {'pinned': false}),
+      ]);
+
+      expect(changes.checkState('device a', snapshotWithNote()), isEmpty);
+      expect(changes.checkState('device a', snapshotWithNote(pinned: true)), [
+        contains('note.pinned'),
+      ]);
+    });
+
+    for (final areWritesFirst in [false, true]) {
+      test('checkState_CreatedByTheServer_TakesTheNewerDeviceTitle, writes '
+          'first: $areWritesFirst', () {
+        recorder.record(
+          commands: [
+            change('device', time: 5000, fields: {'title': 'Device'}),
+          ],
+        );
+        final changes = changesWith([
+          createNote,
+          change('server', time: 4000, fields: {'title': 'Server'}),
+        ], areWritesFirst: areWritesFirst);
+
+        expect(
+          changes.checkState('device a', snapshotWithNote(title: 'Device')),
+          isEmpty,
+        );
+        expect(
+          changes.checkState('device a', snapshotWithNote(title: 'Server')),
+          [contains('note.title')],
+        );
+      });
+    }
+
+    test('checkIgnored_DeviceCommandAfterServerWrites_NeedsTheirCause', () {
+      recorder.record(commands: [createNote]);
+      ignore(change('device', time: 4000, fields: {'title': 'Device'}));
+
+      expect(
+        changesWith([
+          change('server', time: 5000, fields: {'title': 'Server'}),
+        ]).checkIgnored(),
+        isEmpty,
+      );
+      expect(
+        changesWith([noteCommand('delete', kind: 'delete')]).checkIgnored(),
+        isEmpty,
+      );
+      expect(
+        changesWith([
+          change('server', time: 3000, fields: {'title': 'Server'}),
+        ]).checkIgnored(),
+        hasLength(1),
+      );
+    });
+
+    test('checkIgnored_ServerWrite_NeedsACauseToo', () {
+      recorder.record(
+        commands: [
+          createNote,
+          change('device', time: 4000, fields: {'title': 'Device'}),
+        ],
+      );
+      List<String> checkIgnoredWrite(int time, Json fields) => changesWith([
+        change('server', time: time, fields: fields),
+      ], status: 'ignored').checkIgnored();
+
+      expect(checkIgnoredWrite(3000, {'title': 'Server'}), isEmpty);
+      expect(checkIgnoredWrite(5000, {'title': 'Server'}), [
+        contains('the server write: the server ignored command server'),
+      ]);
+      expect(checkIgnoredWrite(3000, {'pinned': true}), hasLength(1));
+      expect(
+        checkIgnoredWrite(3000, {'title': 'Server', 'pinned': true}),
+        hasLength(1),
+      );
+
+      recorder.record(commands: [noteCommand('delete', kind: 'delete')]);
+      expect(checkIgnoredWrite(5000, {'pinned': true}), isEmpty);
+    });
+  });
+
   group('values', () {
     final older = _change('older', time: 3000, fields: {'name': 'Hafermilch'});
     final newer = _change('newer', time: 4000, fields: {'name': 'Sojamilch'});

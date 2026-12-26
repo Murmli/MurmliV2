@@ -1,6 +1,8 @@
 /// The fields of a note that win or lose together.
 typedef NoteStyle = ({String? color, double? weight});
 
+const NoteStyle plainNoteStyle = (color: null, weight: null);
+
 typedef NoteRow = ({
   String id,
   String scopeId,

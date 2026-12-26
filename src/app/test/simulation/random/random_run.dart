@@ -17,6 +17,7 @@ import 'courses/sequential_course.dart';
 import 'device_actions.dart';
 import 'disturbances/random_clock.dart';
 import 'run_counts.dart';
+import 'server_events/server_events.dart';
 
 const _deviceNames = ['device a', 'device b', 'device c'];
 const _failureProtocolLength = 20;
@@ -72,6 +73,13 @@ Future<void> runRandomly(
       simulation: simulation,
       devices: devices,
       actions: actions,
+      serverEvents: ServerEvents(
+        environment: environment,
+        clock: simulation.clock,
+        book: simulation.book,
+        subject: simulation.subject,
+        labels: actions.noteLabels,
+      ),
       protocol: protocol,
       counts: counts,
     );
