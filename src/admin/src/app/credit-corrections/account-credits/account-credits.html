@@ -1,7 +1,7 @@
-<button type="button" class="button" [attr.aria-disabled]="isBusy()" (click)="close()">Anderes Konto wählen</button>
+<a [routerLink]="isBusy() ? null : '/credits'" class="button inline-block" [attr.aria-disabled]="isBusy()">Anderes Konto wählen</a>
 <h2 #heading tabindex="-1" class="mt-8 text-xl font-semibold outline-none">Gewähltes Konto</h2>
 @if (store.isMissing()) {
-	<p role="alert" class="mt-4 text-primary-text">Dieses Konto gibt es nicht mehr. Seine Credits lassen sich nicht korrigieren.</p>
+	<p role="alert" class="mt-4 text-primary-text">Dieses Konto gibt es nicht oder nicht mehr. Seine Credits lassen sich nicht korrigieren.</p>
 } @else if (store.credits(); as credits) {
 	@let account = credits.account;
 	@let name = account.displayName ?? "Ohne Anzeigenamen";

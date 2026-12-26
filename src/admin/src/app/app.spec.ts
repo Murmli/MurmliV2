@@ -14,27 +14,52 @@ import {
 	signOutUrl,
 	tokenUrl,
 } from "../testing/backend";
-import { click, findDialog, loseAnswer, refuse, settle } from "../testing/page";
+import {
+	answer,
+	click,
+	fill,
+	findButton,
+	findDialog,
+	findLink,
+	loseAnswer,
+	refuse,
+	settle,
+} from "../testing/page";
 import { App } from "./app";
+import type { Account } from "./credit-corrections/account";
 import { Session } from "./session/session";
 import type { SettingList } from "./settings/setting";
 
 describe("App", () => {
 	const adminUrl = `${apiOrigin}/v1/admin/settings`;
+	const accountsUrl = `${apiOrigin}/v1/admin/accounts`;
+	const account: Account = {
+		accountId: "3f1c0f5e-0000-4000-8000-000000000001",
+		displayName: "Erika Beispiel",
+		createdAt: Date.parse("2026-02-28T23:30:00Z"),
+		balance: 100,
+		isPaidByOther: false,
+		isRefundLocked: false,
+	};
 	let backend: HttpTestingController;
 	let page: HTMLElement;
 
 	beforeEach(async () => {
 		vi.useFakeTimers();
-		TestBed.configureTestingModule({ providers: provideBackend() });
-		backend = TestBed.inject(HttpTestingController);
-		await TestBed.inject(Router).navigateByUrl("/irgendwas/tief");
-		page = TestBed.createComponent(App).nativeElement;
+		await load("/irgendwas/tief");
 	});
 
 	afterEach(() => {
 		vi.useRealTimers();
 	});
+
+	async function load(address: string): Promise<void> {
+		TestBed.resetTestingModule();
+		TestBed.configureTestingModule({ providers: provideBackend() });
+		backend = TestBed.inject(HttpTestingController);
+		await TestBed.inject(Router).navigateByUrl(address);
+		page = TestBed.createComponent(App).nativeElement;
+	}
 
 	async function identify(number = 1): Promise<void> {
 		backend
@@ -70,6 +95,24 @@ describe("App", () => {
 
 	function focusSignOut(): void {
 		page.querySelector<HTMLButtonElement>("header button")?.focus();
+	}
+
+	async function follow(label: string): Promise<void> {
+		findLink(label).focus();
+		await click(label);
+	}
+
+	const findTerm = () =>
+		page.querySelectorAll<HTMLInputElement>("form input")[0];
+
+	async function searchAccount(): Promise<void> {
+		fill(findTerm(), "Erika");
+		await settle();
+		await click("Suchen");
+		await answer(backend.expectOne(`${accountsUrl}/search`), {
+			accounts: [account],
+			hasMore: false,
+		});
 	}
 
 	it("offers a retry instead of the sign-in during an outage", async () => {
@@ -228,6 +271,71 @@ describe("App", () => {
 
 		expect(page.querySelector("router-outlet")).not.toBeNull();
 		expect(document.activeElement).toBe(page.querySelector("header button"));
+	});
+
+	it("opens the account of the address after a reload and moves the focus only once it is lost", async () => {
+		await load(`/credits/${account.accountId}`);
+		await signIn();
+		const call = backend.expectOne(`${accountsUrl}/credits`);
+
+		expect(call.request.body).toEqual({ accountId: account.accountId });
+		expect(document.activeElement).toBe(document.body);
+
+		await refuse(call, 503);
+
+		expect(document.activeElement).toBe(document.body);
+
+		findButton("Erneut versuchen").focus();
+		await click("Erneut versuchen");
+
+		expect(document.activeElement?.textContent).toBe("Gewähltes Konto");
+	});
+
+	it("shows neither term nor hits to the next person who signs in", async () => {
+		await signIn();
+		await follow("Credits");
+		await searchAccount();
+		await click("Abmelden");
+		await answer(backend.expectOne(signOutUrl), null);
+		void TestBed.inject(Session).restore();
+		await identify(2);
+		await grantAccess();
+
+		expect(findTerm().value).toBe("");
+		expect(page.querySelector("app-account-summary")).toBeNull();
+		backend.expectNone(`${accountsUrl}/search`);
+	});
+
+	it("moves the focus to the page when a navigation removes the element that had it", async () => {
+		await signIn();
+
+		expect(document.activeElement).toBe(document.body);
+
+		await follow("Zur Startseite");
+
+		expect(page.querySelector("main h1")?.textContent).toBe("Admin-Bereich");
+		expect(document.activeElement).toBe(page.querySelector("main"));
+	});
+
+	it("leaves the focus where the page of an account puts it", async () => {
+		await signIn();
+		await follow("Credits");
+		await searchAccount();
+		await follow(`Auswählen: Erika Beispiel, ${account.accountId}`);
+
+		expect(document.activeElement?.textContent).toBe("Gewähltes Konto");
+
+		await follow("Anderes Konto wählen");
+
+		expect(document.activeElement).toBe(page.querySelector("main"));
+	});
+
+	it("leaves the focus in the navigation", async () => {
+		await signIn();
+		await follow("Einstellungen");
+
+		expect(page.querySelector("main h1")?.textContent).toBe("Einstellungen");
+		expect(document.activeElement).toBe(findLink("Einstellungen"));
 	});
 
 	it("closes an open confirmation without sending anything when the session ends", async () => {

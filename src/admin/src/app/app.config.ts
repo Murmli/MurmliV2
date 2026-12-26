@@ -6,11 +6,18 @@ import {
 	LOCALE_ID,
 	provideBrowserGlobalErrorListeners,
 } from "@angular/core";
-import { provideRouter, TitleStrategy } from "@angular/router";
+import {
+	provideRouter,
+	RouteReuseStrategy,
+	TitleStrategy,
+	withComponentInputBinding,
+	withInMemoryScrolling,
+} from "@angular/router";
 import { routes } from "./app.routes";
 import { accessTokenInterceptor } from "./session/access-token-interceptor";
 import { adminAccessInterceptor } from "./session/admin-access-interceptor";
 import { SessionTitle } from "./session/session-title";
+import { PageReuse } from "./shared/page-reuse";
 
 registerLocaleData(localeDe);
 
@@ -21,7 +28,12 @@ export const appConfig: ApplicationConfig = {
 		provideHttpClient(
 			withInterceptors([adminAccessInterceptor, accessTokenInterceptor]),
 		),
-		provideRouter(routes),
+		provideRouter(
+			routes,
+			withComponentInputBinding(),
+			withInMemoryScrolling({ scrollPositionRestoration: "enabled" }),
+		),
+		{ provide: RouteReuseStrategy, useExisting: PageReuse },
 		{ provide: TitleStrategy, useExisting: SessionTitle },
 	],
 };

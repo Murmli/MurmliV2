@@ -45,6 +45,7 @@ describe("CreditCorrections", () => {
 		isPaidByOther: false,
 		isRefundLocked: false,
 	};
+	const ownAccountId = "3f1c0f5e-0000-4000-8000-0000000000ff";
 	const correction: BookedCreditCorrection = {
 		amount: 1500,
 		reason: "Kulanz",
@@ -65,13 +66,14 @@ describe("CreditCorrections", () => {
 		void TestBed.inject(Session).restore();
 		backend.expectOne(tokenUrl).flush({ token: createAccessToken() });
 		await settle();
-		backend.expectOne(accountUrl).flush({ id: "own-account" });
+		backend.expectOne(accountUrl).flush({ id: ownAccountId });
 		await settle();
 		backend
 			.expectOne(accessUrl)
 			.flush(null, { status: 204, statusText: "No Content" });
 		const harness = await RouterTestingHarness.create("/credits");
 		page = harness.fixture.nativeElement;
+		TestBed.inject(Router).setUpLocationChangeListener();
 		await settle();
 	});
 
@@ -89,6 +91,18 @@ describe("CreditCorrections", () => {
 
 	const readOperationId = ({ request }: TestRequest) =>
 		request.headers.get("Murmli-Operation-Id");
+
+	const readAddress = () => TestBed.inject(Location).path(true);
+
+	async function open(address: string): Promise<void> {
+		await TestBed.inject(Router).navigateByUrl(address);
+		await settle();
+	}
+
+	async function goBack(steps = 1): Promise<void> {
+		TestBed.inject(Location).historyGo(-steps);
+		await settle();
+	}
 
 	const showAccount = (
 		changes: Partial<Account> = {},
@@ -156,8 +170,12 @@ describe("CreditCorrections", () => {
 		);
 
 	describe("search", () => {
-		it("finds accounts and opens the chosen one without a trace in the address", async () => {
-			const twin = { ...account, accountId: "id-2", balance: -1234 };
+		it("finds accounts and opens the chosen one at its address, which never contains the term", async () => {
+			const twin = {
+				...account,
+				accountId: "3f1c0f5e-0000-4000-8000-000000000002",
+				balance: -1234,
+			};
 			await search(" Erika ");
 			const call = expectSearch();
 
@@ -171,19 +189,21 @@ describe("CreditCorrections", () => {
 			expect(readTexts("[role=status]")).toEqual(["2 Konten gefunden."]);
 			expect(readSummaries()).toEqual([
 				`Erika Beispiel ${account.accountId} 01.03.2026 100`,
-				"Erika Beispiel id-2 01.03.2026 -1.234",
+				`Erika Beispiel ${twin.accountId} 01.03.2026 -1.234`,
 			]);
+			expect(readAddress()).toBe("/credits");
 
-			await click("Auswählen: Erika Beispiel, id-2");
+			await click(`Auswählen: Erika Beispiel, ${twin.accountId}`);
 			const load = expectLoad();
 
-			expect(load.request.body).toEqual({ accountId: "id-2" });
+			expect(load.request.body).toEqual({ accountId: twin.accountId });
 			expect(document.activeElement?.textContent).toBe("Gewähltes Konto");
 
 			await answer(load, { account: twin, corrections: [] });
 
 			expect(readSummaries()).toHaveLength(1);
-			expect(TestBed.inject(Location).path(true)).toBe("/credits");
+			expect(readAddress()).toBe(`/credits/${twin.accountId}`);
+			expect(document.title).toBe("Credits korrigieren – Murmli Admin");
 		});
 
 		it("asks to refine the search when there are more accounts", async () => {
@@ -231,23 +251,34 @@ describe("CreditCorrections", () => {
 			expect(readTexts("[role=status]")).toEqual(["1 Konto gefunden."]);
 		});
 
-		it("searches again after the return from an account, its balance may have changed", async () => {
-			await search("Erika");
-			await answer(expectSearch(), { accounts: [account], hasMore: false });
-			await click(`Auswählen: Erika Beispiel, ${account.accountId}`);
-			await showAccount();
-			await click("Anderes Konto wählen");
+		it.each([
+			["the link", () => click("Anderes Konto wählen")],
+			["the back button", goBack],
+		])(
+			"shows term and hits at once after the return with %s and searches again, the balances may have changed",
+			async (_, leave) => {
+				await search("Erika");
+				await answer(expectSearch(), { accounts: [account], hasMore: false });
+				await click(`Auswählen: Erika Beispiel, ${account.accountId}`);
+				await showAccount();
+				await leave();
 
-			expect(document.activeElement).toBe(findInputs()[0]);
-			expect(findInputs()[0].value).toBe("Erika");
+				expect(readAddress()).toBe("/credits");
+				expect(findInputs()[0].value).toBe("Erika");
+				expect(readSummaries()[0]).toContain("01.03.2026 100");
 
-			await answer(expectSearch(), {
-				accounts: [{ ...account, balance: 7 }],
-				hasMore: false,
-			});
+				const call = expectSearch();
 
-			expect(readSummaries()[0]).toContain("01.03.2026 7");
-		});
+				expect(call.request.body).toEqual({ term: "Erika" });
+
+				await answer(call, {
+					accounts: [{ ...account, balance: 7 }],
+					hasMore: false,
+				});
+
+				expect(readSummaries()[0]).toContain("01.03.2026 7");
+			},
+		);
 	});
 
 	describe("account", () => {
@@ -255,21 +286,81 @@ describe("CreditCorrections", () => {
 			await click("Mein Konto");
 			const load = expectLoad();
 
-			expect(load.request.body).toEqual({ accountId: "own-account" });
+			expect(load.request.body).toEqual({ accountId: ownAccountId });
 
 			await answer(load, {
-				account: { ...account, accountId: "own-account", displayName: null },
+				account: { ...account, accountId: ownAccountId, displayName: null },
 				corrections: [
 					{ ...correction, amount: -30, authorDisplayName: null },
 					correction,
 				],
 			});
 
-			expect(readSummaries()[0]).toContain("Ohne Anzeigenamen own-account");
+			expect(readSummaries()[0]).toContain(`Ohne Anzeigenamen ${ownAccountId}`);
 			expect(readHistory()).toEqual([
 				["03.02.2026, 04:05 Uhr, Gelöschtes Konto", "-30", "Kulanz"],
 				["03.02.2026, 04:05 Uhr, Max Muster", "+1.500", "Kulanz"],
 			]);
+		});
+
+		it("opens the account of an address with capital letters", async () => {
+			const accountId = account.accountId.toUpperCase();
+			await open(`/credits/${accountId}`);
+			const load = expectLoad();
+
+			expect(load.request.body).toEqual({ accountId });
+
+			await answer(load, { account, corrections: [] });
+
+			expect(readSummaries()).toHaveLength(1);
+		});
+
+		it.each([
+			"Erika",
+			`${account.accountId}0`,
+			`${account.accountId};accountId=${ownAccountId}`,
+		])("finds no page at the address of no account: %s", async (segment) => {
+			await open(`/credits/${segment}`);
+
+			expect(readTexts("h1")).toEqual(["Seite nicht gefunden"]);
+		});
+
+		it("keeps nothing of an account when the history leads directly to another", async () => {
+			await open(`/credits/${account.accountId}`);
+			await showAccount();
+			await click("Anderes Konto wählen");
+			await openOwnAccount();
+			const first = await sendCredit();
+			await loseAnswer(first);
+			const late = expectLoad();
+
+			expect(readAlerts()).toEqual([unanswered]);
+
+			await goBack(2);
+			const load = expectLoad();
+
+			expect(load.request.body).toEqual({ accountId: account.accountId });
+
+			await answer(late, {
+				account: { ...account, accountId: ownAccountId },
+				corrections: [correction],
+			});
+
+			expect(readSummaries()).toEqual([]);
+
+			await answer(load, { account, corrections: [] });
+
+			expect(readAlerts()).toEqual([]);
+			expect(readEntry()).toEqual([false, false, "", ""]);
+			expect(page.textContent).not.toContain(correction.reason);
+
+			const second = await sendCredit();
+
+			expect(second.request.body.accountId).toBe(account.accountId);
+			expect(readOperationId(second)).not.toBe(readOperationId(first));
+
+			await loseAnswer(second);
+			await showAccount();
 		});
 
 		it("says when somebody else pays for the account", async () => {
@@ -343,7 +434,7 @@ describe("CreditCorrections", () => {
 				const call = expectCorrection();
 
 				expect(call.request.body).toEqual({
-					accountId: "own-account",
+					accountId: ownAccountId,
 					amount,
 					reason: "Kulanz",
 				});
@@ -502,6 +593,7 @@ describe("CreditCorrections", () => {
 				findInputs().map((input) => input.disabled || input.readOnly);
 			await openOwnAccount();
 			await submit("Abzug", "101", "Kulanz");
+			await click("Anderes Konto wählen");
 
 			expect(readLocks()).toEqual([true, true, true, true]);
 
@@ -534,7 +626,10 @@ describe("CreditCorrections", () => {
 		});
 
 		it.each([
-			{ isMissing: true, message: "Dieses Konto gibt es nicht mehr." },
+			{
+				isMissing: true,
+				message: "Dieses Konto gibt es nicht oder nicht mehr.",
+			},
 			{
 				isMissing: false,
 				message: "Dieses Konto ist nach einer Erstattung gesperrt.",
@@ -557,7 +652,7 @@ describe("CreditCorrections", () => {
 		it("asks nothing when the person has left the page before the check of the balance ends", async () => {
 			await openOwnAccount();
 			await submit("Abzug", "10", "Kulanz");
-			await TestBed.inject(Router).navigateByUrl("/");
+			await open("/");
 			await showAccount();
 
 			expect(document.querySelector(".cdk-overlay-backdrop")).toBeNull();
@@ -601,7 +696,7 @@ describe("CreditCorrections", () => {
 			"loads the account again when it was deleted meanwhile (%i %s)",
 			async (status, type) => {
 				const message =
-					"Dieses Konto gibt es nicht mehr. Seine Credits lassen sich nicht korrigieren.";
+					"Dieses Konto gibt es nicht oder nicht mehr. Seine Credits lassen sich nicht korrigieren.";
 				await openOwnAccount();
 				await refuse(await sendCredit(), status, type);
 

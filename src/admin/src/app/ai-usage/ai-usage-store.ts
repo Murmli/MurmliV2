@@ -90,6 +90,7 @@ export const AiUsageStore = signalStore(
 				await router.navigate([], {
 					relativeTo: _route,
 					queryParams: { von: from, bis: to },
+					scroll: "manual",
 				});
 			},
 			retry(): void {

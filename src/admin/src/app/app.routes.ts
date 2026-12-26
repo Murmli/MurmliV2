@@ -1,6 +1,9 @@
 import type { Routes } from "@angular/router";
 import { AiModelPrices } from "./ai-model-prices/ai-model-prices/ai-model-prices";
 import { AiUsage } from "./ai-usage/ai-usage/ai-usage";
+import { AccountCredits } from "./credit-corrections/account-credits/account-credits";
+import { isAccountId } from "./credit-corrections/account-id";
+import { AccountSearch } from "./credit-corrections/account-search/account-search";
 import { CreditCorrections } from "./credit-corrections/credit-corrections/credit-corrections";
 import { NotFound } from "./not-found/not-found";
 import { Settings } from "./settings/settings/settings";
@@ -15,6 +18,14 @@ export const routes: Routes = [
 		path: "credits",
 		component: CreditCorrections,
 		title: "Credits korrigieren",
+		children: [
+			{ path: "", component: AccountSearch },
+			{
+				path: ":accountId",
+				component: AccountCredits,
+				canMatch: [isAccountId],
+			},
+		],
 	},
 	{ path: "**", component: NotFound, title: "Seite nicht gefunden" },
 ];

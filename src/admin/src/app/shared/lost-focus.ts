@@ -13,10 +13,13 @@ export function replaceLostFocus(
 	findReplacement: () => ElementRef<HTMLElement> | undefined,
 ): void {
 	afterNextRender(
-		() => {
-			if (document.activeElement === document.body) {
-				findReplacement()?.nativeElement.focus();
-			}
+		{
+			// Before the mixed phase, in which App moves a focus that is still lost to main
+			write: () => {
+				if (document.activeElement === document.body) {
+					findReplacement()?.nativeElement.focus();
+				}
+			},
 		},
 		{ injector },
 	);

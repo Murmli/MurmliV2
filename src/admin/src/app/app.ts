@@ -8,7 +8,12 @@ import {
 	linkedSignal,
 	viewChild,
 } from "@angular/core";
-import { RouterLink, RouterLinkActive, RouterOutlet } from "@angular/router";
+import {
+	Router,
+	RouterLink,
+	RouterLinkActive,
+	RouterOutlet,
+} from "@angular/router";
 import { NoAccess } from "./no-access/no-access";
 import { AdminAccess } from "./session/admin-access";
 import { Session, type SessionState } from "./session/session";
@@ -35,6 +40,7 @@ export class App {
 		SessionState,
 		"idle" | "running" | "failed"
 	>({ source: this.session.state, computation: () => "idle" });
+	private readonly router = inject(Router);
 	private readonly main = viewChild.required<ElementRef<HTMLElement>>("main");
 
 	constructor() {
@@ -50,9 +56,11 @@ export class App {
 		let previous = status();
 		afterRenderEffect(() => {
 			const current = status();
+			// A navigation can remove the element with the focus as well
+			this.router.lastSuccessfulNavigation();
 			isLoaded ||= previous === "checking" && current === "signed-out";
 			if (isLoaded && document.activeElement === document.body) {
-				this.main().nativeElement.focus();
+				this.main().nativeElement.focus({ preventScroll: true });
 			}
 			isLoaded ||= current !== "restoring" && current !== "checking";
 			previous = current;
