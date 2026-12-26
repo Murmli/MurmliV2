@@ -1,6 +1,6 @@
 import { Component, input } from "@angular/core";
-import type { Account } from "./account";
-import { describeAmount, describeDay } from "./credit-correction-value";
+import type { Account } from "../account";
+import { describeAmount, describeDay } from "../credit-correction-value";
 
 @Component({
 	host: { class: "block" },

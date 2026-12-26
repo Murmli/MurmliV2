@@ -20,16 +20,16 @@ import {
 	readonly,
 	validate,
 } from "@angular/forms/signals";
-import { ChangeHistory } from "../shared/change-history";
-import { ConfirmDialog } from "../shared/confirm-dialog";
-import { replaceLostFocus } from "../shared/lost-focus";
-import type { CreditCorrection } from "./account";
+import { ChangeHistory } from "../../shared/change-history/change-history";
+import { ConfirmDialog } from "../../shared/confirm-dialog/confirm-dialog";
+import { replaceLostFocus } from "../../shared/lost-focus";
+import type { CreditCorrection } from "../account";
 import {
 	AccountCreditsStore,
 	type CreditCorrectionOperation,
 	type CreditCorrectionOutcome,
-} from "./account-credits-store";
-import { AccountSummary } from "./account-summary";
+} from "../account-credits-store";
+import { AccountSummary } from "../account-summary/account-summary";
 import {
 	describeAmount,
 	describeSignedAmount,
@@ -38,7 +38,7 @@ import {
 	maximumReasonLength,
 	readAmount,
 	readDraft,
-} from "./credit-correction-value";
+} from "../credit-correction-value";
 
 interface PreparedCorrection extends CreditCorrection {
 	readonly balance: number;

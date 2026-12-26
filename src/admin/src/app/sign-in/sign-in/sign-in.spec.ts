@@ -9,8 +9,8 @@ import {
 	createAccessToken,
 	provideBackend,
 	tokenUrl,
-} from "../../testing/backend";
-import { Session } from "../session/session";
+} from "../../../testing/backend";
+import { Session } from "../../session/session";
 import { SignIn } from "./sign-in";
 
 describe("SignIn", () => {

@@ -9,21 +9,21 @@ import {
 	signal,
 	viewChild,
 } from "@angular/core";
-import { ChangeHistory } from "../shared/change-history";
-import { ConfirmDialog } from "../shared/confirm-dialog";
-import { replaceLostFocus } from "../shared/lost-focus";
+import { ChangeHistory } from "../../shared/change-history/change-history";
+import { ConfirmDialog } from "../../shared/confirm-dialog/confirm-dialog";
+import { replaceLostFocus } from "../../shared/lost-focus";
 import {
 	type AiModelPrice,
 	type AiModelPriceChange,
 	isSameState,
-} from "./ai-model-price";
-import { AiModelPriceEditor } from "./ai-model-price-editor";
-import { AiModelPriceStore } from "./ai-model-price-store";
+} from "../ai-model-price";
+import { AiModelPriceEditor } from "../ai-model-price-editor/ai-model-price-editor";
+import { AiModelPriceStore } from "../ai-model-price-store";
 import {
 	describeAmount,
 	describeChange,
 	describeState,
-} from "./ai-model-price-value";
+} from "../ai-model-price-value";
 
 @Component({
 	host: { class: "block" },

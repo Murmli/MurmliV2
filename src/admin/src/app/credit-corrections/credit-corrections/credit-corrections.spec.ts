@@ -12,15 +12,15 @@ import {
 	createAccessToken,
 	provideBackend,
 	tokenUrl,
-} from "../../testing/backend";
-import { provideDialogMethods } from "../../testing/dialog";
-import { AdminAccess } from "../session/admin-access";
-import { Session } from "../session/session";
+} from "../../../testing/backend";
+import { provideDialogMethods } from "../../../testing/dialog";
+import { AdminAccess } from "../../session/admin-access";
+import { Session } from "../../session/session";
 import type {
 	Account,
 	AccountSearchResult,
 	BookedCreditCorrection,
-} from "./account";
+} from "../account";
 
 describe("CreditCorrections", () => {
 	const accountsUrl = `${apiOrigin}/v1/admin/accounts`;

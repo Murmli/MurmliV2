@@ -9,10 +9,10 @@ import {
 	viewChild,
 } from "@angular/core";
 import { RouterLink } from "@angular/router";
-import { replaceLostFocus } from "../shared/lost-focus";
-import { AiModelPriceEditor } from "./ai-model-price-editor";
-import { AiModelPriceGroup } from "./ai-model-price-group";
-import { AiModelPriceStore } from "./ai-model-price-store";
+import { replaceLostFocus } from "../../shared/lost-focus";
+import { AiModelPriceEditor } from "../ai-model-price-editor/ai-model-price-editor";
+import { AiModelPriceGroup } from "../ai-model-price-group/ai-model-price-group";
+import { AiModelPriceStore } from "../ai-model-price-store";
 
 @Component({
 	imports: [AiModelPriceEditor, AiModelPriceGroup, RouterLink],

@@ -7,10 +7,10 @@ import {
 	inject,
 	viewChild,
 } from "@angular/core";
-import { CONFIGURATION } from "../configuration";
-import { IdentityProviders } from "./identity-providers";
-import { SignInAttempt } from "./sign-in-attempt";
-import { TestUserSignIn } from "./test-user-sign-in";
+import { CONFIGURATION } from "../../configuration";
+import { IdentityProviders } from "../identity-providers";
+import { SignInAttempt } from "../sign-in-attempt";
+import { TestUserSignIn } from "../test-user-sign-in/test-user-sign-in";
 
 @Component({
 	imports: [NgComponentOutlet],

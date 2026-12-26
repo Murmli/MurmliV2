@@ -1,5 +1,5 @@
 import { type ComponentFixture, TestBed } from "@angular/core/testing";
-import { provideBackend } from "../../testing/backend";
+import { provideBackend } from "../../../testing/backend";
 import { DayChart } from "./day-chart";
 
 describe("DayChart", () => {

@@ -18,22 +18,22 @@ import {
 	readonly,
 	validate,
 } from "@angular/forms/signals";
-import { ConfirmDialog } from "../shared/confirm-dialog";
-import { DateField } from "../shared/date-field";
-import { hasProblemType } from "../shared/problem-type";
+import { ConfirmDialog } from "../../shared/confirm-dialog/confirm-dialog";
+import { DateField } from "../../shared/date-field";
+import { hasProblemType } from "../../shared/problem-type";
 import {
 	type AiModelPrice,
 	type AiModelPriceState,
 	isSameState,
-} from "./ai-model-price";
-import { AiModelPriceStore } from "./ai-model-price-store";
+} from "../ai-model-price";
+import { AiModelPriceStore } from "../ai-model-price-store";
 import {
 	createDraft,
 	describeState,
 	isDay,
 	readAmount,
 	readDraft,
-} from "./ai-model-price-value";
+} from "../ai-model-price-value";
 
 const priceExists = "tag:murmli.de,2026:ai-model-price-exists";
 const priceChanged = "tag:murmli.de,2026:ai-model-price-changed";
