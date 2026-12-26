@@ -5,9 +5,13 @@
 } @else if (store.credits(); as credits) {
 	@let account = credits.account;
 	@let name = account.displayName ?? "Ohne Anzeigenamen";
-	@if (store.hasFailed()) {
-		<p role="alert" class="mt-4 text-primary-text">Das Konto konnte nicht neu geladen werden. Diese Seite zeigt vielleicht einen alten Stand.</p>
-		<button type="button" class="button mt-3" (click)="load()">Konto neu laden</button>
+	@if (store.hasFailed() || isReloading()) {
+		@if (isReloading()) {
+			<app-progress-message class="mt-4">Das Konto wird neu geladen.</app-progress-message>
+		} @else {
+			<p role="alert" class="mt-4 text-primary-text">Das Konto konnte nicht neu geladen werden. Diese Seite zeigt vielleicht einen alten Stand.</p>
+		}
+		<button type="button" class="button mt-3" [attr.aria-disabled]="isReloading()" (click)="reload()">Konto neu laden</button>
 	}
 	<app-account-summary class="mt-4" [account]="account" />
 	@if (account.isPaidByOther) {

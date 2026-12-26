@@ -1,15 +1,23 @@
-<h1 class="text-3xl font-semibold">KI-Preise</h1>
+<h1 #heading tabindex="-1" class="text-3xl font-semibold outline-none">KI-Preise</h1>
 <p class="mt-4">
 	Mit diesen Preisen des KI-Anbieters rechnet der <a routerLink="/ki-verbrauch" class="link">KI-Verbrauch</a> Tokens in US-Dollar um. Alle Beträge gelten je Million Tokens. Ein Preis gilt ab seinem Tag nach deutscher Zeit, bis ein neuerer desselben Modells beginnt. Eine Änderung wirkt auf alle Tage, für die der Preis gilt oder galt, auch auf vergangene.
 </p>
 @if (groups(); as groups) {
 	@if (store.isOutdated()) {
-		<p role="alert" class="mt-6 text-primary-text">Die Preise konnten nicht neu geladen werden. Diese Seite zeigt vielleicht einen alten Stand.</p>
-		<button type="button" class="button mt-3" (click)="store.refresh()">Preise neu laden</button>
+		@if (isRefreshing()) {
+			<app-progress-message class="mt-6">Die Preise werden neu geladen.</app-progress-message>
+		} @else {
+			<p role="alert" class="mt-6 text-primary-text">Die Preise konnten nicht neu geladen werden. Diese Seite zeigt vielleicht einen alten Stand.</p>
+		}
+		<button type="button" class="button mt-3" [attr.aria-disabled]="isRefreshing()" (click)="refresh()">Preise neu laden</button>
 	}
 	@if (store.hasTodayFailed()) {
-		<p role="alert" class="mt-6 text-primary-text">Welcher Preis heute gilt, konnte nicht geladen werden.</p>
-		<button type="button" class="button mt-3" (click)="store.reloadToday()">Heutigen Tag erneut laden</button>
+		@if (store.isTodayLoading()) {
+			<app-progress-message class="mt-6">Der heutige Tag wird geladen.</app-progress-message>
+		} @else {
+			<p role="alert" class="mt-6 text-primary-text">Welcher Preis heute gilt, konnte nicht geladen werden.</p>
+		}
+		<button type="button" class="button mt-3" [attr.aria-disabled]="store.isTodayLoading()" (click)="store.reloadToday()">Heutigen Tag erneut laden</button>
 	}
 	@if (isAdding()) {
 		<h2 class="mt-8 text-xl font-semibold">Neuer Preis</h2>

@@ -41,7 +41,7 @@ export class SignIn {
 		}
 		effect(() => {
 			const container = this.googleButton()?.nativeElement;
-			if (container && this.providers.google.status() === "ready") {
+			if (container) {
 				this.providers.renderGoogleButton(container);
 			}
 		});

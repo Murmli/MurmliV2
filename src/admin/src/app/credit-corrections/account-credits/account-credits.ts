@@ -65,6 +65,7 @@ export class AccountCredits implements OnInit {
 	protected readonly isBusy = computed(
 		() => this.status() === "checking" || this.status() === "sending",
 	);
+	protected readonly isReloading = signal(false);
 	protected readonly isRefused = signal(false);
 	protected readonly isHistoryOpen = signal(true);
 	protected readonly history = computed(
@@ -134,6 +135,7 @@ export class AccountCredits implements OnInit {
 			this.store.hasFailed();
 			this.store.isLocked();
 			this.isBusy();
+			this.isReloading();
 			untracked(() => replaceLostFocus(this.injector, this.heading));
 		});
 	}
@@ -144,6 +146,14 @@ export class AccountCredits implements OnInit {
 
 	protected load(): void {
 		void this.store.load(this.accountId());
+	}
+
+	protected async reload(): Promise<void> {
+		if (!this.isReloading()) {
+			this.isReloading.set(true);
+			await this.store.load(this.accountId());
+			this.isReloading.set(false);
+		}
 	}
 
 	protected close(): void {

@@ -63,6 +63,8 @@ export const AiUsageStore = signalStore(
 			period: () => _addressPeriod() ?? usage(),
 			today: () =>
 				_defaultReport.hasValue() ? _defaultReport.value().to : null,
+			isTodayLoading: () => _defaultReport.isLoading(),
+			/** Also while it is loaded again. */
 			hasTodayFailed: () => _defaultReport.error() !== undefined,
 			isLoading: () => report().isLoading(),
 			hasFailed: () => report().error() !== undefined && !isAddressRefused(),
