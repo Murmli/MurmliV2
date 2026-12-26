@@ -114,8 +114,8 @@ internal sealed class DatabaseAdministration(string connectionString)
 
     public Task SetAdminAccessAsync(Guid userId, bool hasAdminAccess) =>
         UpdateSingleRowAsync(
-            "UPDATE identity.users SET has_admin_access = @hasAdminAccess WHERE id = @target",
-            ("hasAdminAccess", hasAdminAccess),
+            "UPDATE identity.users SET roles = @roles WHERE id = @target",
+            ("roles", hasAdminAccess ? new[] { "admin" } : []),
             ("target", userId)
         );
 

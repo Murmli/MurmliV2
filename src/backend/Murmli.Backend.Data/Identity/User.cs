@@ -20,5 +20,5 @@ public class User
 
     public int? DisplayNameChangeCount { get; set; }
 
-    public bool HasAdminAccess { get; set; }
+    public string[] Roles { get; set; } = [];
 }
