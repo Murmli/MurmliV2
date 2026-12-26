@@ -4,8 +4,7 @@ import { Directive, input } from "@angular/core";
 @Directive({
 	host: {
 		"[attr.aria-label]": "label()",
-		class:
-			"overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-text",
+		class: "overflow-x-auto focus-outline",
 		role: "region",
 		tabindex: "0",
 	},
