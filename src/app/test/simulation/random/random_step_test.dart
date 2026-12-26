@@ -103,6 +103,7 @@ void main() {
       bool isSignedIn = true,
       bool isOffline = false,
       int listCount = 0,
+      int? possibleListCount,
       bool hasItems = false,
       bool isUndoOffered = false,
       int noteCount = 0,
@@ -110,6 +111,7 @@ void main() {
       isSignedIn: isSignedIn,
       isOffline: isOffline,
       listCount: listCount,
+      possibleListCount: possibleListCount ?? listCount,
       hasItem: hasItems,
       hasUncheckedItem: hasItems,
       hasCheckedItem: hasItems,
@@ -202,10 +204,17 @@ void main() {
       expect(possible.intersection(_itemActions), isEmpty);
     });
 
-    test('a device that shows eight lists creates no further one', () {
+    test('a device with eight possible lists creates no further one', () {
       expect(
         possibleActions(condition(listCount: 8)),
         isNot(contains(RandomAction.createList)),
+      );
+      expect(
+        possibleActions(condition(listCount: 1, possibleListCount: 8)),
+        allOf(
+          isNot(contains(RandomAction.createList)),
+          contains(RandomAction.renameList),
+        ),
       );
     });
 

@@ -26,6 +26,7 @@ class SequentialCourse extends RunCourse {
         :step,
         :serverEvent,
         :hasClockJump,
+        :databaseEvent,
         fault: _,
         clockChange: _,
         hold: _,
@@ -33,6 +34,9 @@ class SequentialCourse extends RunCourse {
       position = 'step $number';
       if (hasClockJump) {
         await jumpClock(origin: position);
+      }
+      if (databaseEvent != null) {
+        await takeDatabaseEvent(databaseEvent, origin: position);
       }
       await parts.simulation.clock.advance(step.clockAdvance);
       if (serverEvent != null) {
@@ -68,6 +72,12 @@ class SequentialCourse extends RunCourse {
 
   @override
   void noteClockJump() => _checks.noteClockJump();
+
+  @override
+  void noteServerSnapshot() => _checks.noteServerSnapshot();
+
+  @override
+  void noteServerRestore() => _checks.noteServerRestore();
 
   @override
   void noteServerWrite(RecordedResult result) =>

@@ -113,7 +113,7 @@ Future<void> runRandomly(
       stackTrace,
     );
   } finally {
-    course?.countJumpEffects();
+    course?.countEffects();
   }
 }
 

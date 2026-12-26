@@ -131,13 +131,13 @@ void main() {
   });
 
   test('a note stays possible until its deletion is answered', () async {
-    expect(await countPossibleNotes(device.database), 1);
+    expect(await readPossibleNoteIds(device.database), hasLength(1));
 
     await device.notes.create('Own');
-    expect(await countPossibleNotes(device.database), 2);
+    expect(await readPossibleNoteIds(device.database), hasLength(2));
 
     await device.notes.delete(await readNote());
     expect(await readNotes(device.database), hasLength(1));
-    expect(await countPossibleNotes(device.database), 2);
+    expect(await readPossibleNoteIds(device.database), hasLength(2));
   });
 }

@@ -20,6 +20,7 @@ import '../notes/note_style_choice.dart';
 import 'action_effects.dart';
 import 'item_edit_choice.dart';
 import 'random_step.dart';
+import 'server_restore/seen_records.dart';
 
 const List<({String text, List<NewShoppingItem> items})> _itemTexts = [
   (
@@ -127,6 +128,19 @@ class DeviceActions {
   final noteLabels = NoteLabels();
   var _noteTitleChangeCount = 0;
 
+  late final _seenLists = SeenRecords(_simulation.book);
+  late final _seenNotes = SeenRecords(_simulation.book);
+
+  void noteServerSnapshot() {
+    _seenLists.noteServerSnapshot();
+    _seenNotes.noteServerSnapshot();
+  }
+
+  void noteServerRestore() {
+    _seenLists.noteServerRestore();
+    _seenNotes.noteServerRestore();
+  }
+
   /// The server gives every new account a first list.
   Future<void> registerFirstList(SimulatedDevice device) async {
     final database = device.database;
@@ -176,13 +190,17 @@ class DeviceActions {
         isSignedIn: device.account != null,
         isOffline: device.isOffline,
         listCount: localListIds.length,
+        possibleListCount: _seenLists.countWith(device.name, localListIds),
         hasItem: items.isNotEmpty,
         hasUncheckedItem: uncheckedItems.isNotEmpty,
         hasCheckedItem: checkedItems.isNotEmpty,
         isUndoOffered: deletedItems.isNotEmpty,
         isTakeBackOffered: heldItems.isNotEmpty,
         hasNote: notes.isNotEmpty,
-        possibleNoteCount: await countPossibleNotes(database),
+        possibleNoteCount: _seenNotes.countWith(
+          device.name,
+          await readPossibleNoteIds(database),
+        ),
       )),
     );
     PlannedAction planned(String description, Future<void> Function() run) => (

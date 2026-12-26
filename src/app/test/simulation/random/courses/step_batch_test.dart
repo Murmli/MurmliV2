@@ -6,6 +6,7 @@ import '../disturbances/random_hold.dart';
 import '../random_step.dart';
 import '../server_events/random_clock_jump.dart';
 import '../server_events/random_server_event.dart';
+import '../server_restore/random_server_restore.dart';
 import 'drawn_step.dart';
 import 'step_batch.dart';
 
@@ -23,6 +24,7 @@ DrawnStep _step(
   int advance = 0,
   RandomClockChange? clockChange,
   bool hasClockJump = false,
+  DatabaseEvent? databaseEvent,
 }) => (
   number: number,
   step: (
@@ -37,6 +39,7 @@ DrawnStep _step(
   hold: null,
   serverEvent: null,
   hasClockJump: hasClockJump,
+  databaseEvent: databaseEvent,
 );
 
 void main() {
@@ -84,6 +87,35 @@ void main() {
       isTrue,
     );
     expect(StepBatch([_step(1), _step(2)]).hasClockJump, isFalse);
+  });
+
+  group('database events', () {
+    List<DatabaseEvent?> eventsOf(
+      Map<int, DatabaseEvent> events, {
+      int stepCount = 18,
+    }) => [
+      for (final batch in batchesOf([
+        for (var number = 1; number <= stepCount; number++)
+          _step(number, databaseEvent: events[number]),
+      ]))
+        batch.databaseEvent,
+    ];
+
+    test('batchesOf_EventsInTwoBatches_ComeBeforeTheirOwn', () {
+      expect(eventsOf({6: DatabaseEvent.snapshot, 13: DatabaseEvent.restore}), [
+        DatabaseEvent.snapshot,
+        null,
+        DatabaseEvent.restore,
+      ]);
+    });
+
+    test('batchesOf_BothEventsInOneBatch_RestoreWaitsForTheNext', () {
+      expect(eventsOf({7: DatabaseEvent.snapshot, 12: DatabaseEvent.restore}), [
+        null,
+        DatabaseEvent.snapshot,
+        DatabaseEvent.restore,
+      ]);
+    });
   });
 
   test('stepsOf_MixedSteps_KeepsTheDeviceAndTheOrderOfEach', () {
@@ -152,6 +184,44 @@ void main() {
         [jumpStep],
       );
     }
+  });
+
+  test('drawSteps_AnyMode_GoesBackBeforeTheDrawnStepsOnly', () {
+    final steps = pickRestoreSteps(
+      drawServerRestore(4),
+      stepCount: 100,
+      hasClockJump: false,
+    )!;
+
+    for (final mode in SimulationMode.values) {
+      expect(
+        [
+          for (final drawn in draw(4, count: 100, mode: mode))
+            if (drawn.databaseEvent case final event?) (drawn.number, event),
+        ],
+        [
+          (steps.snapshot, DatabaseEvent.snapshot),
+          (steps.restore, DatabaseEvent.restore),
+        ],
+      );
+    }
+  });
+
+  test('drawSteps_ManySeeds_NeverJumpAndGoBackInOneRun', () {
+    final runs = [
+      for (var seed = 0; seed < 200; seed++)
+        () {
+          final steps = draw(seed, count: 20);
+          return (
+            hasClockJump: steps.any((drawn) => drawn.hasClockJump),
+            hasRestore: steps.any((drawn) => drawn.databaseEvent != null),
+          );
+        }(),
+    ];
+
+    expect(runs, isNot(contains((hasClockJump: true, hasRestore: true))));
+    expect(runs, contains((hasClockJump: true, hasRestore: false)));
+    expect(runs, contains((hasClockJump: false, hasRestore: true)));
   });
 
   test('drawSteps_AnyMode_DrawsTheSameServerEvents', () {

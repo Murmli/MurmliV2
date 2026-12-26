@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../recording/sync_book.dart';
 import '../device_observation.dart';
 import '../rules/decision_rules.dart';
+import '../rules/identity_rule.dart';
 import '../rules/notice_rule.dart';
 import '../rules/problem_rule.dart';
 import '../rules/result_rule.dart';
@@ -25,9 +26,11 @@ class ConcurrentChecks {
   final SyncBook _book;
   final DecisionRules _decisionRules;
   final _resultRule = ResultRule();
+  final _identityRule = IdentityRule();
   final _noticeRule = NoticeRule();
   final _versionRule = VersionRule();
-  final _appliedChanges = AppliedChanges();
+  var _appliedChanges = AppliedChanges();
+  var _changesInSnapshot = AppliedChanges();
   var _judgedExchangeCount = 0;
   final _followedExchangeCounts = <String, int>{};
   final _mirrors = <String, ServerMirror>{};
@@ -42,6 +45,31 @@ class ConcurrentChecks {
     final failures = _judgeNewExchanges();
     _resultRule.noteClockJump();
     _decisionRules.noteClockJump();
+    _failWith(failures);
+  }
+
+  /// Has to run right after the server took the snapshot, while no device acts
+  /// and no exchange is open.
+  void noteServerSnapshot() {
+    final failures = _judgeNewExchanges();
+    _changesInSnapshot = AppliedChanges.copyOf(_appliedChanges);
+    _resultRule.noteServerSnapshot();
+    _decisionRules.noteServerSnapshot();
+    _failWith(failures);
+  }
+
+  /// Has to run right after the server went back to the snapshot, while no
+  /// device acts and no exchange is open.
+  void noteServerRestore() {
+    final failures = [
+      ..._judgeNewExchanges(),
+      // The changes that justify these commands are lost afterwards.
+      ..._appliedChanges.checkIgnored(),
+    ];
+    _appliedChanges = AppliedChanges.copyOf(_changesInSnapshot);
+    _resultRule.noteServerRestore();
+    _decisionRules.noteServerRestore();
+    _identityRule.noteServerRestore();
     _failWith(failures);
   }
 
@@ -91,12 +119,15 @@ class ConcurrentChecks {
       _decisionRules.noteLists(response);
       _appliedChanges.add(exchange, response);
     }
-    return [
+    final failures = [
       for (final (exchange, response) in answered) ...[
         ..._resultRule.check(exchange, response),
         ..._decisionRules.judge(exchange, response),
+        ..._identityRule.check(exchange, response),
       ],
     ];
+    _decisionRules.forgetRecreatedLists();
+    return failures;
   }
 
   List<String> _checkDevice(DeviceObservation device) => [

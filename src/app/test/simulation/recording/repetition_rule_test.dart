@@ -140,4 +140,45 @@ void main() {
       );
     });
   });
+
+  group('after going back to a snapshot', () {
+    test('check_DecisionSinceTheSnapshot_BindsNoMoreUntilTheNextOne', () {
+      rule.noteServerSnapshot();
+      answer(applied, index: 0, precedingCount: 0);
+      rule.noteServerRestore();
+      answer(applied, index: 1, precedingCount: 1);
+
+      expect(
+        () => answer(applied, index: 2, precedingCount: 2),
+        throwsNaming('instead of already processed'),
+      );
+    });
+
+    test('check_RepetitionOfADecisionSinceTheSnapshot_Throws', () {
+      rule.noteServerSnapshot();
+      answer(applied, index: 0, precedingCount: 0);
+      rule.noteServerRestore();
+
+      expect(
+        () => answer(repeated, index: 1, precedingCount: 1),
+        throwsNaming('had to forget it'),
+      );
+    });
+
+    test('check_DecisionFromBeforeTheSnapshot_StillBinds', () {
+      answer(applied, index: 0, precedingCount: 0);
+      rule
+        ..noteServerSnapshot()
+        ..noteServerRestore();
+
+      expect(
+        () => answer(repeated, index: 1, precedingCount: 1),
+        returnsNormally,
+      );
+      expect(
+        () => answer(applied, index: 2, precedingCount: 2),
+        throwsNaming('instead of already processed'),
+      );
+    });
+  });
 }

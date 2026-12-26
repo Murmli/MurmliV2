@@ -8,7 +8,8 @@ typedef ExchangePosition = ({int index, int precedingCount});
 /// processed. Requests that overlapped may have been processed in either order,
 /// whichever answer came first.
 class RepetitionRule {
-  final _decisions = <String, ExchangePosition>{};
+  var _decisions = <String, ExchangePosition>{};
+  var _decisionsInSnapshot = <String, ExchangePosition>{};
 
   /// The repetitions of each device that lack their decision so far.
   final _unexplained =
@@ -18,6 +19,11 @@ class RepetitionRule {
   /// [keptCommandIds]. No request may be open.
   void forgetDecisions({required Set<String> keptCommandIds}) => _decisions
       .removeWhere((commandId, _) => !keptCommandIds.contains(commandId));
+
+  void noteServerSnapshot() => _decisionsInSnapshot = {..._decisions};
+
+  /// Has to run while no request is open.
+  void noteServerRestore() => _decisions = {..._decisionsInSnapshot};
 
   /// Throws a [StateError] if the server broke the rule. With
   /// [isAnotherOpen] a decision can still follow in the answer to another

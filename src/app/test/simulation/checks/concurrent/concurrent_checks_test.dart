@@ -340,6 +340,142 @@ void main() {
     });
   });
 
+  group('restore', () {
+    final newToken = tokenOf(const {}, databaseIdentity: 2);
+    final notice = SyncNoticeRow(
+      id: 1,
+      kind: 'removedScope',
+      scopeId: 'list',
+      createdAt: 1,
+    );
+
+    void takeSnapshot() {
+      recorder.book.noteServerSnapshot();
+      checks.noteServerSnapshot();
+    }
+
+    void restore() {
+      recorder.book.noteServerRestore();
+      checks.noteServerRestore();
+    }
+
+    void loseList() => recorder.record(
+      deviceName: 'device b',
+      removedScopes: [
+        {..._removedList, 'removedByOwnAccount': false},
+      ],
+      token: newToken,
+    );
+
+    void recreateList() =>
+        recorder.record(commands: [_createList], token: newToken);
+
+    void checkBatch() => checks.checkBatch([
+      observed(),
+      observed(name: 'device b', notices: [notice]),
+    ]);
+
+    test('checkBatch_LostListRecreatedInTheSameBatch_MayBeMissedBefore', () {
+      takeSnapshot();
+      recorder.record(commands: [_createList], isReceived: false);
+      restore();
+      recreateList();
+      loseList();
+
+      expect(checkBatch, returnsNormally);
+    });
+
+    test('checkBatch_LostListRecreatedInAnEarlierBatch_IsReported', () {
+      takeSnapshot();
+      recorder.record(commands: [_createList], isReceived: false);
+      restore();
+      recreateList();
+      checks.checkBatch([observed()]);
+      loseList();
+
+      expect(checkBatch, reports(['decisions', 'no restore lost it']));
+    });
+
+    test('noteServerRestore_UnjustlyIgnoredSinceTheSnapshot_IsReported', () {
+      recorder.record(commands: [_createList]);
+      takeSnapshot();
+      recorder.record(
+        commands: [_rename],
+        results: [resultOf(_rename, 'ignored')],
+      );
+
+      expect(restore, reports(['ignored', 'rename', 'should have won']));
+    });
+
+    test('noteServerRestore_JustlyIgnoredSinceTheSnapshot_IsDone', () {
+      recorder.record(commands: [_createList]);
+      takeSnapshot();
+      recorder
+        ..record(commands: [_deleteList])
+        ..record(commands: [_rename], results: [resultOf(_rename, 'ignored')]);
+      restore();
+      recorder.record(
+        scopes: [
+          listBlock('list', records: [listRecord('list', name: 'Einkauf')]),
+        ],
+        token: newToken,
+      );
+
+      expect(
+        () => checks.checkEnd([observed(snapshot: listNamed('Einkauf'))]),
+        returnsNormally,
+      );
+    });
+
+    test('checkBatch_CommandRejectedSinceTheSnapshot_MayBeApplied', () {
+      recorder.record(commands: [_createList]);
+      takeSnapshot();
+      recorder
+        ..record(deviceName: 'device b', commands: [_deleteList])
+        ..record(
+          commands: [_rename],
+          results: [resultOf(_rename, 'rejected', reason: 'noAccess')],
+          isReceived: false,
+        );
+      restore();
+      recorder.record(commands: [_rename], token: newToken);
+
+      expect(() => checks.checkBatch([observed()]), returnsNormally);
+    });
+
+    test('checkBatch_IdentityChangedWithoutRestore_IsReported', () {
+      recorder
+        ..record()
+        ..record(token: newToken);
+
+      expect(
+        () => checks.checkBatch([observed()]),
+        reports(['the identity of the database changed']),
+      );
+    });
+
+    test('checkBatch_ForgottenAndBindingDecisions_AreToldApart', () {
+      recorder.record(commands: [_createList], isReceived: false);
+      takeSnapshot();
+      recorder.record(commands: [_rename], isReceived: false);
+      restore();
+      recorder.record(
+        commands: [_createList, _rename],
+        results: [
+          repeatedResultOf(_createList, 'ignored'),
+          resultOf(_rename, 'ignored'),
+        ],
+        token: newToken,
+      );
+
+      expect(
+        () => checks.checkBatch([observed()]),
+        reports(['results', 'create list was applied and is now ignored']),
+      );
+      expect(() => checks.checkBatch([observed()]), returnsNormally);
+    });
+  });
+
   group('checkEnd', () {
     void recordList() => recorder.record(
       commands: [_createList],

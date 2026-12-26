@@ -762,4 +762,120 @@ void main() {
 
     expect(expectedSnapshot(), before);
   });
+
+  test('copyOf_LaterChanges_LeaveTheOtherStateAsItIs', () {
+    recordItem();
+    final state = ExpectedState();
+    recorder.book.exchanges.forEach(state.apply);
+    final before = state.snapshot();
+    final copy = ExpectedState.copyOf(state);
+
+    recorder.record(
+      commands: [
+        itemCommand(
+          'rename',
+          kind: 'setFields',
+          time: 5000,
+          fields: {'name': 'Brot'},
+        ),
+        listCommand(
+          'create other',
+          kind: 'create',
+          listId: 'other',
+          fields: {'name': 'Markt'},
+        ),
+        listCommand('delete list', kind: 'delete'),
+      ],
+    );
+    state.apply(recorder.book.exchanges.last);
+
+    expect(state.snapshot(), isNot(before));
+    expect(copy.snapshot(), before);
+  });
+
+  test('copyOf_DiscardedChanges_ApplyAnew', () {
+    recordItem();
+    final state = ExpectedState();
+    recorder.book.exchanges.forEach(state.apply);
+    final copy = ExpectedState.copyOf(state);
+    recorder.record(
+      commands: [
+        itemCommand(
+          'rename',
+          kind: 'setFields',
+          time: 5000,
+          fields: {'name': 'Brot'},
+        ),
+      ],
+    );
+    final rename = recorder.book.exchanges.last;
+    state.apply(rename);
+
+    copy.apply(rename);
+
+    expect(copy.snapshot(), state.snapshot());
+  });
+
+  test('copyOf_DeletionTimesAndProcessedCommands_AreKept', () {
+    recordItem();
+    recorder.record(
+      commands: [
+        itemCommand(
+          'newer rename',
+          kind: 'setFields',
+          time: 9000,
+          fields: {'name': 'Brot'},
+        ),
+        noteCommand('create note', kind: 'create', fields: {'title': 'Note'}),
+        noteCommand('delete note', kind: 'delete'),
+      ],
+    );
+    final state = ExpectedState();
+    recorder.book.exchanges.forEach(state.apply);
+    final before = state.snapshot();
+    final copy = ExpectedState.copyOf(state);
+
+    recorder.record(
+      commands: [
+        itemCommand(
+          'older rename',
+          kind: 'setFields',
+          time: 8000,
+          fields: {'name': 'Käse'},
+        ),
+        {
+          ...noteCommand('create anew', kind: 'create'),
+          'fields': {'title': 'Note'},
+        },
+      ],
+      results: [
+        {'commandId': 'older rename', 'status': 'ignored'},
+        {'commandId': 'create anew', 'status': 'ignored'},
+      ],
+    );
+    copy.apply(recorder.book.exchanges.last);
+
+    expect(copy.snapshot(), before);
+  });
+
+  test('copyOf_FirstListSeen_KnowsNoSecondOne', () {
+    recorder.record(
+      scopes: [
+        personalBlock(),
+        listBlock('first', records: [listRecord('first')]),
+      ],
+    );
+    final state = ExpectedState();
+    recorder.book.exchanges.forEach(state.apply);
+    recorder.record(
+      scopes: [
+        listBlock('second', records: [listRecord('second')]),
+      ],
+    );
+
+    expect(
+      () => ExpectedState.copyOf(state).apply(recorder.book.exchanges.last),
+      failsWith('unknown scope second'),
+    );
+  });
 }

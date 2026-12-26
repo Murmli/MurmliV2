@@ -485,6 +485,13 @@ void main() {
     test('checkState_WithoutCommand_ExistsWithoutName', () {
       expect(checkName(''), isEmpty);
       expect(checkName('Markt'), [contains('first.name')]);
+      expect(
+        AppliedChanges.copyOf(recorded()).checkState(
+          'device a',
+          snapshotWith(listId: 'first', listName: '', itemFields: null),
+        ),
+        isEmpty,
+      );
     });
 
     test('checkState_RenameAfterItsFirstAnswer_Wins', () {
@@ -605,6 +612,39 @@ void main() {
       ignore(_deleteItem);
 
       expectReported(_deleteItem);
+    });
+  });
+
+  group('copyOf', () {
+    test('checkState_LaterChanges_LeaveTheOtherAsItIs', () {
+      final changes = recorded();
+      final copy = AppliedChanges.copyOf(changes);
+      recorder
+        ..record(
+          commands: [
+            _change('rename', time: 3000, fields: {'name': 'Sojamilch'}),
+          ],
+        )
+        ..record(commands: [_deleteItem])
+        ..record(commands: [listCommand('delete list', kind: 'delete')]);
+      for (final exchange in recorder.book.exchanges.skip(2)) {
+        changes.add(exchange, exchange.response!);
+      }
+
+      expect(changes.checkState('device a', snapshotWith()), isNotEmpty);
+      expect(copy.checkState('device a', snapshotWith()), isEmpty);
+    });
+
+    test('checkIgnored_LaterCommands_LeaveTheOtherAsItIs', () {
+      final changes = recorded();
+      final copy = AppliedChanges.copyOf(changes);
+      ignore(_change('rename', time: 3000, fields: {'name': 'Sojamilch'}));
+      final exchange = recorder.book.exchanges.last;
+      changes.add(exchange, exchange.response!);
+
+      expect(changes.checkIgnored(), hasLength(1));
+      expect(copy.checkIgnored(), isEmpty);
+      expect(AppliedChanges.copyOf(changes).checkIgnored(), hasLength(1));
     });
   });
 }

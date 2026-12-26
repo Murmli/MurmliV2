@@ -10,6 +10,18 @@ import 'expected_rows.dart';
 /// The state of the server that the rules of the sync demand after the applied
 /// exchanges. It uses no rule code of the app, whose errors it would share.
 class ExpectedState {
+  ExpectedState();
+
+  /// Later changes to one of the two leave the other as it is.
+  factory ExpectedState.copyOf(ExpectedState other) => ExpectedState()
+    .._scopes.addAll({
+      for (final MapEntry(key: scopeId, value: scope) in other._scopes.entries)
+        scopeId: scope.copy(),
+    })
+    .._deletedRecords.addAll(other._deletedRecords)
+    .._processedCommandIds.addAll(other._processedCommandIds)
+    .._hasSeenFirstList = other._hasSeenFirstList;
+
   final _scopes = <String, _ExpectedScope>{};
   final _deletedRecords = <RecordKey>{};
   final _processedCommandIds = <String>{};
@@ -218,6 +230,14 @@ class _ExpectedScope {
   Map<String, Map<String, Object?>>? members;
 
   final records = <RecordKey, _ExpectedRecord>{};
+
+  _ExpectedScope copy() => _ExpectedScope(kind: kind)
+    // Never changed once a response named them.
+    ..members = members
+    ..records.addAll({
+      for (final MapEntry(:key, value: record) in records.entries)
+        key: _ExpectedRecord.copyOf(record),
+    });
 }
 
 class _ExpectedRecord {
@@ -234,6 +254,13 @@ class _ExpectedRecord {
     : fields = {'name': ''},
       changedAt = createdAt {
     _groupTimes['name'] = createdAt;
+  }
+
+  _ExpectedRecord.copyOf(_ExpectedRecord other)
+    : fields = {...other.fields},
+      createdAt = other.createdAt,
+      changedAt = other.changedAt {
+    _groupTimes.addAll(other._groupTimes);
   }
 
   final Map<String, Object?> fields;

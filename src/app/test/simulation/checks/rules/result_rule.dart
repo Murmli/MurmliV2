@@ -1,13 +1,18 @@
 import '../../recording/sync_book.dart';
 
 /// Every command has one result per request, and its final result never
-/// changes, unless a clock jump makes the server forget it.
+/// changes, unless a clock jump or a restore makes the server forget it.
 class ResultRule {
   /// The final result of each command.
-  final _decisions = <String, RecordedResult>{};
+  var _decisions = <String, RecordedResult>{};
+  var _decisionsInSnapshot = <String, RecordedResult>{};
 
   void noteClockJump() =>
       _decisions.removeWhere((_, decision) => !decision.isAppliedListDeletion);
+
+  void noteServerSnapshot() => _decisionsInSnapshot = {..._decisions};
+
+  void noteServerRestore() => _decisions = {..._decisionsInSnapshot};
 
   /// Has to see the answered exchanges of each device in their order.
   List<String> check(SyncExchange exchange, RecordedResponse response) {

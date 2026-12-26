@@ -1,13 +1,19 @@
+import 'dart:collection';
+
 import '../random_step.dart';
+import '../server_restore/random_server_restore.dart';
 import 'drawn_step.dart';
 
 const _stepsPerBatch = 6;
 
 /// Steps whose devices act at the same time.
 class StepBatch {
-  StepBatch(this.steps);
+  StepBatch(this.steps, {this.databaseEvent});
 
   final List<DrawnStep> steps;
+
+  /// What the server does before the batch.
+  final DatabaseEvent? databaseEvent;
 
   int get firstNumber => steps.first.number;
 
@@ -26,17 +32,27 @@ class StepBatch {
   ];
 }
 
-/// The last batch takes what is left.
+/// The last batch takes what is left. If the snapshot and the restore fall into
+/// one batch, the restore waits for the next.
 Iterable<StepBatch> batchesOf(Iterable<DrawnStep> steps) sync* {
+  final events = Queue<DatabaseEvent>();
   var batch = <DrawnStep>[];
+  StepBatch takeBatch() {
+    events.addAll(batch.map((drawn) => drawn.databaseEvent).nonNulls);
+    return StepBatch(
+      batch,
+      databaseEvent: events.isEmpty ? null : events.removeFirst(),
+    );
+  }
+
   for (final step in steps) {
     batch.add(step);
     if (batch.length == _stepsPerBatch) {
-      yield StepBatch(batch);
+      yield takeBatch();
       batch = [];
     }
   }
   if (batch.isNotEmpty) {
-    yield StepBatch(batch);
+    yield takeBatch();
   }
 }

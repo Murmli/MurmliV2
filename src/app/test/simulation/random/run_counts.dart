@@ -11,6 +11,7 @@ import 'occurrence_counts.dart';
 import 'random_step.dart';
 import 'server_events/clock_jump_effects.dart';
 import 'server_events/random_server_event.dart';
+import 'server_restore/restore_effects.dart';
 
 /// Whether two devices of a batch had a sync request open at the same time.
 enum BatchOverlap { overlapping, separate }
@@ -41,6 +42,7 @@ class RunCounts {
         ClockJumpEffect.values,
         total: total?.clockJumps,
       ),
+      restores = OccurrenceCounts(RestoreEffect.values, total: total?.restores),
       rejections = OccurrenceCounts(
         SyncRejectionReason.values,
         total: total?.rejections,
@@ -66,6 +68,7 @@ class RunCounts {
   /// By the offset the clock was set to.
   final OccurrenceCounts<ClockOffset> clockChanges;
   final OccurrenceCounts<ClockJumpEffect> clockJumps;
+  final OccurrenceCounts<RestoreEffect> restores;
   final OccurrenceCounts<SyncRejectionReason> rejections;
 
   final OccurrenceCounts<BatchOverlap> batches;
@@ -84,6 +87,7 @@ class RunCounts {
       ('Clocks at the start', startOffsets),
       ('Clock changes', clockChanges),
       ('Clock jumps and their effects', clockJumps),
+      ('Restores of a snapshot and their effects', restores),
       ('Rejections', rejections),
       if (_mode != SimulationMode.sequential) ...[
         ('Batches', batches),

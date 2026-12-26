@@ -9,6 +9,8 @@ import '../server_events/clock_jump_effects.dart';
 import '../server_events/random_clock_jump.dart';
 import '../server_events/random_server_event.dart';
 import '../server_events/server_events.dart';
+import '../server_restore/random_server_restore.dart';
+import '../server_restore/restore_effects.dart';
 import 'drawn_step.dart';
 
 /// What the courses of all modes act on.
@@ -31,6 +33,8 @@ abstract class RunCourse {
   String position = 'the first sync';
 
   int? _exchangeCountAtJump;
+  int? _exchangeCountAtSnapshot;
+  int? _exchangeCountAtRestore;
 
   /// Has to run after the first sync of [device].
   Future<void> checkStart(SimulatedDevice device);
@@ -64,11 +68,56 @@ abstract class RunCourse {
     parts.counts.clockJumps.add(ClockJumpEffect.clockJump);
   }
 
+  /// Has to run right after the server took the snapshot.
+  void noteServerSnapshot();
+
+  /// Has to run right after the server went back to the snapshot.
+  void noteServerRestore();
+
+  /// Has to run while no request is open. The [origin] starts the line of the
+  /// protocol.
+  Future<void> takeDatabaseEvent(
+    DatabaseEvent event, {
+    required String origin,
+  }) async {
+    final SimulationBootstrap(:environment, :book) = parts.simulation;
+    switch (event) {
+      case DatabaseEvent.snapshot:
+        parts.protocol.add('$origin: the server takes a snapshot');
+        await environment.takeSnapshot();
+        _exchangeCountAtSnapshot = book.exchanges.length;
+        book.noteServerSnapshot();
+        noteServerSnapshot();
+        parts.actions.noteServerSnapshot();
+      case DatabaseEvent.restore:
+        parts.protocol.add('$origin: the server goes back to the snapshot');
+        await environment.restoreSnapshot();
+        _exchangeCountAtRestore = book.exchanges.length;
+        book.noteServerRestore();
+        noteServerRestore();
+        parts.actions.noteServerRestore();
+        parts.counts.restores.add(RestoreEffect.restore);
+    }
+  }
+
   /// Has to run once, at the end of the run.
-  void countJumpEffects() => effectsIn(
-    parts.simulation.book.exchanges,
-    exchangeCountAtJump: _exchangeCountAtJump,
-  ).forEach(parts.counts.clockJumps.add);
+  void countEffects() {
+    final exchanges = parts.simulation.book.exchanges;
+    effectsIn(
+      exchanges,
+      exchangeCountAtJump: _exchangeCountAtJump,
+    ).forEach(parts.counts.clockJumps.add);
+    if ((_exchangeCountAtSnapshot, _exchangeCountAtRestore) case (
+      final snapshot?,
+      final restore?,
+    )) {
+      restoreEffectsIn(
+        exchanges,
+        exchangeCountAtSnapshot: snapshot,
+        exchangeCountAtRestore: restore,
+      ).forEach(parts.counts.restores.add);
+    }
+  }
 
   void changeClock(SimulatedDevice device, ClockOffset offset) {
     device.clockOffset = offset.duration;

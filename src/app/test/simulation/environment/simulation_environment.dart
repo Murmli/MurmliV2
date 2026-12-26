@@ -6,6 +6,8 @@ import 'package:dio/dio.dart';
 
 import '../../../tool/sync_simulation/environment.dart';
 
+const _snapshotPath = '/snapshots/simulation';
+
 typedef ServerWriteAnswer = ({
   SyncResultStatus status,
   String? reason,
@@ -59,8 +61,18 @@ class SimulationEnvironment {
   }
 
   /// The server also answers 204 when its cleanup failed or was skipped.
-  Future<void> cleanUp() => _control.post<Object?>(
-    '/cleanup',
+  Future<void> cleanUp() => _command('/cleanup');
+
+  /// Replaces the snapshot before. Cuts every connection to the database, so no
+  /// request may be open.
+  Future<void> takeSnapshot() => _command(_snapshotPath);
+
+  /// Brings the whole database back and gives it a new identity, but leaves the
+  /// clock. No request may be open.
+  Future<void> restoreSnapshot() => _command('$_snapshotPath/restore');
+
+  Future<void> _command(String path) => _control.post<Object?>(
+    path,
     options: Options(validateStatus: (status) => status == 204),
   );
 

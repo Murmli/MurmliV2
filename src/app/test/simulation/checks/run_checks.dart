@@ -8,6 +8,7 @@ import 'device_observation.dart';
 import 'expected_state.dart';
 import 'rules/decision_rules.dart';
 import 'rules/full_state_rule.dart';
+import 'rules/identity_rule.dart';
 import 'rules/notice_rule.dart';
 import 'rules/problem_rule.dart';
 import 'rules/result_rule.dart';
@@ -25,8 +26,10 @@ class RunChecks {
   final DecisionRules _decisionRules;
   final _resultRule = ResultRule();
   final _fullStateRule = FullStateRule();
+  final _identityRule = IdentityRule();
   final _noticeRule = NoticeRule();
-  final _expectedState = ExpectedState();
+  var _expectedState = ExpectedState();
+  var _stateInSnapshot = ExpectedState();
   var _readExchangeCount = 0;
 
   /// The expected state after the last response each device received.
@@ -43,9 +46,27 @@ class RunChecks {
     _resultRule.noteClockJump();
     _decisionRules.noteClockJump();
     _fullStateRule.noteClockJump();
-    if (failures.isNotEmpty) {
-      fail(failures.join('\n'));
-    }
+    _failWith(failures);
+  }
+
+  /// Has to run right after the server took the snapshot, while no device acts.
+  void noteServerSnapshot() {
+    final failures = _readNewExchanges();
+    _stateInSnapshot = ExpectedState.copyOf(_expectedState);
+    _resultRule.noteServerSnapshot();
+    _decisionRules.noteServerSnapshot();
+    _failWith(failures);
+  }
+
+  /// Has to run right after the server went back to the snapshot, while no
+  /// device acts. Every device keeps the state of its last answer.
+  void noteServerRestore() {
+    final failures = _readNewExchanges();
+    _expectedState = ExpectedState.copyOf(_stateInSnapshot);
+    _resultRule.noteServerRestore();
+    _decisionRules.noteServerRestore();
+    _identityRule.noteServerRestore();
+    _failWith(failures);
   }
 
   /// Has to run right after the write, while no device acts.
@@ -53,9 +74,7 @@ class RunChecks {
     final failures = _readNewExchanges();
     _expectedState.applyServerWrite(result);
     _fullStateRule.noteResult(result);
-    if (failures.isNotEmpty) {
-      fail(failures.join('\n'));
-    }
+    _failWith(failures);
   }
 
   /// Has to run after every step of [device], so that no sign-out is missed.
@@ -65,9 +84,7 @@ class RunChecks {
     _decisionRules.noteQueue([
       for (final command in device.queue) command.id,
     ], isClockUncorrected: wasClockUncorrected);
-    if (failures.isNotEmpty) {
-      fail(failures.join('\n'));
-    }
+    _failWith(failures);
   }
 
   /// Expects devices whose last exchange came after every change.
@@ -87,6 +104,10 @@ class RunChecks {
         ...checkEmptyQueue(device),
       ],
     ]);
+    _failWith(failures);
+  }
+
+  void _failWith(List<String> failures) {
     if (failures.isNotEmpty) {
       fail(failures.join('\n'));
     }
@@ -114,7 +135,9 @@ class RunChecks {
       }
       failures
         ..addAll(_resultRule.check(exchange, response))
-        ..addAll(_decisionRules.judge(exchange, response));
+        ..addAll(_decisionRules.judge(exchange, response))
+        ..addAll(_identityRule.check(exchange, response));
+      _decisionRules.forgetRecreatedLists();
       response.results.forEach(_fullStateRule.noteResult);
       if (exchange.isReceived) {
         final snapshot = _expectedState.snapshot();

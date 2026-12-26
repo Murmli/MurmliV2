@@ -21,6 +21,7 @@ import 'simulation_environment.dart';
 /// What the devices of one run share.
 class SimulationBootstrap {
   SimulationBootstrap._({
+    required this.environment,
     required this._apiUrls,
     required this._auth,
     required this.clock,
@@ -43,6 +44,7 @@ class SimulationBootstrap {
       overrides: [flavorProvider.overrideWithValue(Flavor.local)],
     ).read(appEndpointsProvider);
     return SimulationBootstrap._(
+      environment: environment,
       apiUrls: apiUrls,
       auth: FakeAuth(
         origin: endpoints.auth,
@@ -57,6 +59,7 @@ class SimulationBootstrap {
     );
   }
 
+  final SimulationEnvironment environment;
   final List<Uri> _apiUrls;
   final FakeAuth _auth;
   final SimulationClock clock;

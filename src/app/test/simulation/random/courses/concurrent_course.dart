@@ -47,6 +47,12 @@ class ConcurrentCourse extends RunCourse {
   void noteClockJump() => _checks.noteClockJump();
 
   @override
+  void noteServerSnapshot() => _checks.noteServerSnapshot();
+
+  @override
+  void noteServerRestore() => _checks.noteServerRestore();
+
+  @override
   void noteServerWrite(RecordedResult result) =>
       _checks.noteServerWrite(result);
 
@@ -63,6 +69,9 @@ class ConcurrentCourse extends RunCourse {
     position = 'steps $firstNumber to $lastNumber';
     if (batch.hasClockJump) {
       await jumpClock(origin: position);
+    }
+    if (batch.databaseEvent case final event?) {
+      await takeDatabaseEvent(event, origin: position);
     }
     protocol.add('$position, +${clockAdvance.inMilliseconds} ms');
     await simulation.clock.advance(clockAdvance);

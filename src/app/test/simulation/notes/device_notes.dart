@@ -62,15 +62,15 @@ class DeviceNotes {
   }
 }
 
-/// Also counts a deleted note whose deletion still waits, because the server
+/// Also names a deleted note whose deletion still waits, because the server
 /// has it until then and may reject the deletion.
-Future<int> countPossibleNotes(AppDatabase database) async {
-  final row = await database
+Future<Set<String>> readPossibleNoteIds(AppDatabase database) async {
+  final rows = await database
       .customSelect(
-        'SELECT COUNT(*) AS count FROM (SELECT id FROM $notesTable UNION '
-        'SELECT record_id FROM sync_commands WHERE data_type = ?)',
+        'SELECT id FROM $notesTable UNION '
+        'SELECT record_id AS id FROM sync_commands WHERE data_type = ?',
         variables: [Variable(_dataType.name)],
       )
-      .getSingle();
-  return row.read<int>('count');
+      .get();
+  return {for (final row in rows) row.read<String>('id')};
 }

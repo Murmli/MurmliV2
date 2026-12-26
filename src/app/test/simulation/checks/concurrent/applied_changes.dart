@@ -13,6 +13,19 @@ import '../expected_rows.dart';
 /// order it processed them. It uses no rule code of the app, whose errors it
 /// would share.
 class AppliedChanges {
+  AppliedChanges();
+
+  /// Later changes to one of the two leave the other as it is.
+  factory AppliedChanges.copyOf(AppliedChanges other) => AppliedChanges()
+    .._records.addAll({
+      for (final MapEntry(:key, value: record) in other._records.entries)
+        key: record.copy(),
+    })
+    .._ignored.addAll(other._ignored)
+    .._personalScopeId = other._personalScopeId
+    .._listTimes.addAll(other._listTimes)
+    .._members.addAll(other._members);
+
   final _records = <RecordKey, _ChangedRecord>{};
   final _ignored = <({String writer, SyncRequestCommand command})>[];
   String? _personalScopeId;
@@ -162,6 +175,11 @@ class _ChangedRecord {
   final _changes = <SyncRequestCommand>[];
   SyncRequestCommand? creation;
   var isDeleted = false;
+
+  _ChangedRecord copy() => _ChangedRecord(scopeId)
+    .._changes.addAll(_changes)
+    ..creation = creation
+    ..isDeleted = isDeleted;
 
   bool get exists => creation != null && !isDeleted;
 

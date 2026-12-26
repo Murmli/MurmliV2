@@ -352,6 +352,188 @@ void main() {
     });
   });
 
+  group('restore', () {
+    const removedNew = {'scopeId': 'new', 'removedByOwnAccount': false};
+
+    Json createList(String listId) => listCommand(
+      'create $listId',
+      kind: 'create',
+      listId: listId,
+      time: _serverTime,
+      fields: {'name': 'Markt'},
+    );
+
+    Json renameList(String listId) => listCommand(
+      'rename $listId',
+      kind: 'setFields',
+      listId: listId,
+      time: _serverTime,
+      fields: {'name': 'Einkauf'},
+    );
+
+    List<String> rejectRenameOf(String listId) => judge(
+      commands: [renameList(listId)],
+      results: [resultOf(renameList(listId), 'rejected', reason: 'noAccess')],
+    );
+
+    void takeSnapshot() {
+      recorder.book.noteServerSnapshot();
+      rules.noteServerSnapshot();
+    }
+
+    void restore() {
+      recorder.book.noteServerRestore();
+      rules.noteServerRestore();
+    }
+
+    /// The server creates the list 'old' before the snapshot and 'new' after.
+    void loseNewList() {
+      judge(commands: [createList('old')]);
+      takeSnapshot();
+      judge(commands: [createList('new')]);
+      restore();
+    }
+
+    final noAccessWithoutCause = [
+      contains('rejected noAccess without a cause'),
+    ];
+    final removalWithoutCause = [contains('no restore lost it')];
+
+    test('judge_LostList_JustifiesNoAccessAndRemoval', () {
+      loseNewList();
+
+      expect(rejectRenameOf('new'), isEmpty);
+      expect(judge(removedScopes: [removedNew]), isEmpty);
+    });
+
+    test('judge_ListCreatedAndDeletedSinceTheSnapshot_JustifiesBoth', () {
+      takeSnapshot();
+      judge(
+        commands: [
+          createList('new'),
+          listCommand(
+            'delete',
+            kind: 'delete',
+            listId: 'new',
+            time: _serverTime,
+          ),
+        ],
+      );
+      restore();
+
+      expect(rejectRenameOf('new'), isEmpty);
+      expect(judge(removedScopes: [removedNew]), isEmpty);
+    });
+
+    test('judge_ListOfTheSnapshot_JustifiesNeither', () {
+      loseNewList();
+
+      expect(rejectRenameOf('old'), noAccessWithoutCause);
+      expect(
+        judge(
+          removedScopes: [
+            {...removedNew, 'scopeId': 'old'},
+          ],
+        ),
+        removalWithoutCause,
+      );
+    });
+
+    test('judge_NewListWithoutRestore_JustifiesNeither', () {
+      takeSnapshot();
+      judge(commands: [createList('new')]);
+
+      expect(rejectRenameOf('new'), noAccessWithoutCause);
+      expect(judge(removedScopes: [removedNew]), removalWithoutCause);
+    });
+
+    test('judge_RecreatedList_JustifiesNeitherAfterItsCreate', () {
+      loseNewList();
+      final results = [
+        resultOf(createList('new'), 'applied'),
+        resultOf(renameList('new'), 'rejected', reason: 'noAccess'),
+      ];
+
+      expect(
+        judge(
+          commands: [createList('new'), renameList('new')],
+          results: results,
+        ),
+        noAccessWithoutCause,
+      );
+      // Another device may have been answered before the create.
+      expect(judge(removedScopes: [removedNew]), isEmpty);
+
+      rules.forgetRecreatedLists();
+      expect(judge(removedScopes: [removedNew]), removalWithoutCause);
+    });
+
+    test('judge_DeletionSinceTheSnapshot_JustifiesNeitherAnyMore', () {
+      final deletion = listCommand(
+        'delete',
+        kind: 'delete',
+        listId: 'old',
+        time: _serverTime,
+      );
+      judge(commands: [createList('old')]);
+      takeSnapshot();
+      judge(commands: [deletion]);
+      restore();
+
+      expect(rejectRenameOf('old'), noAccessWithoutCause);
+      expect(
+        judge(
+          removedScopes: [
+            {...removedNew, 'scopeId': 'old'},
+          ],
+        ),
+        removalWithoutCause,
+      );
+    });
+
+    test('judge_RejectedCreateSinceTheSnapshot_JustifiesNoAccessNoMore', () {
+      takeSnapshot();
+      rejectCreateOfList();
+      restore();
+
+      expect(
+        judgeRename(time: _serverTime, status: 'rejected', reason: 'noAccess'),
+        noAccessWithoutCause,
+      );
+    });
+
+    test('judge_DecisionSinceTheSnapshot_IsJudgedAnew', () {
+      final rename = _rename(time: _serverTime);
+      takeSnapshot();
+      judge(commands: [rename], isReceived: false);
+      restore();
+
+      expect(
+        judge(
+          commands: [rename],
+          results: [resultOf(rename, 'rejected', reason: 'invalid')],
+        ),
+        [contains('rejected invalid without a cause')],
+      );
+    });
+
+    test('judge_DecisionFromBeforeTheSnapshot_IsNotJudgedAnew', () {
+      final rename = _rename(time: _serverTime);
+      judge(commands: [rename], isReceived: false);
+      takeSnapshot();
+      restore();
+
+      expect(
+        judge(
+          commands: [rename],
+          results: [repeatedResultOf(rename, 'applied')],
+          serverTime: _serverTime + 2 * _hour,
+        ),
+        isEmpty,
+      );
+    });
+  });
+
   group('noAccess', () {
     test('judge_AfterRejectedCreateOfTheList_IsJustified', () {
       expect(rejectCreateOfList(), isEmpty);
