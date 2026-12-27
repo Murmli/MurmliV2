@@ -1,12 +1,12 @@
 <form [formRoot]="settingForm" class="flex flex-col gap-4" [attr.aria-label]="title()">
 	@let state = settingForm();
 	@let errorId = state.name() + "-error";
-	@let hasError = state.touched() && state.invalid();
+	@let hasError = (state.touched() || state.dirty()) && state.invalid();
 	@switch (setting().kind) {
 		@case ("integer") {
 			<label hlmLabel class="max-w-xs flex-col items-stretch">
 				Neuer Wert
-				<input type="text" inputmode="numeric" autocomplete="off" class="field" [formField]="settingForm.number" [attr.aria-invalid]="hasError" [attr.aria-describedby]="hasError ? errorId : null">
+				<input type="text" appNumberField="whole" class="field" [formField]="settingForm.number" [attr.aria-invalid]="hasError" [attr.aria-describedby]="hasError ? errorId : null">
 			</label>
 		}
 		@case ("duration") {
@@ -31,7 +31,7 @@
 									}
 								}
 							</span>
-							<input type="text" inputmode="numeric" autocomplete="off" class="field" [formField]="settingForm[part]" [attr.aria-invalid]="hasError" [attr.aria-describedby]="hasError ? errorId : null">
+							<input type="text" [appNumberField]="part === 'seconds' ? 'decimal' : 'whole'" class="field" [formField]="settingForm[part]" [attr.aria-invalid]="hasError" [attr.aria-describedby]="hasError ? errorId : null">
 						</label>
 					}
 				</div>
@@ -55,11 +55,11 @@
 	}
 	@if (hasError) {
 		<p role="alert" appMessage="error" [id]="errorId">
-			@for (error of state.errors(); track error) {
+			@for (error of state.errors(); track error.kind) {
 				@switch (error.kind) {
 					@case ("unreadable") {
 						@if (setting().kind === "duration") {
-							Gib die Dauer in ganzen Zahlen ein.
+							Gib die Dauer in ganzen Zahlen ein, Sekunden auch mit Komma.
 						} @else {
 							Gib eine ganze Zahl ein.
 						}

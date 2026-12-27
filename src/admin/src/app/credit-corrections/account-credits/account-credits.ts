@@ -29,6 +29,7 @@ import { ChangeHistory } from "../../shared/change-history/change-history";
 import { ConfirmDialog } from "../../shared/confirm-dialog/confirm-dialog";
 import { replaceLostFocus } from "../../shared/lost-focus";
 import { Message } from "../../shared/message/message";
+import { NumberField } from "../../shared/number-field";
 import { ProgressMessage } from "../../shared/progress-message/progress-message";
 import {
 	AccountCreditsStore,
@@ -57,6 +58,7 @@ import {
 		HlmLabelImports,
 		Message,
 		NgIcon,
+		NumberField,
 		ProgressMessage,
 		RouterLink,
 	],
@@ -123,9 +125,6 @@ export class AccountCredits implements OnInit {
 				action: () => this.confirmAndSend(),
 				onInvalid: () => {
 					this.isRefused.set(true);
-					this.status.update((status) =>
-						status === "booked" ? "idle" : status,
-					);
 					this.correctionForm()
 						.errorSummary()[0]
 						.fieldTree()

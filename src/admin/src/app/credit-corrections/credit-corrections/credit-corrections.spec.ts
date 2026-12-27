@@ -15,6 +15,7 @@ import {
 	tokenUrl,
 } from "../../../testing/backend";
 import {
+	accepts,
 	answer,
 	click,
 	fill,
@@ -587,6 +588,51 @@ describe("CreditCorrections", () => {
 
 			expect(readAlerts()).toEqual([]);
 			expect(readDialog()).not.toBeNull();
+		});
+
+		it.each([
+			["entering an amount", () => enter(null, "0", "")],
+			["submitting the empty form", () => click("Korrigieren")],
+		])(
+			"never shows the success of the last correction next to an error of the next: %s",
+			async (_, continueWithError) => {
+				await openOwnAccount();
+				await answer(await sendCredit(), account);
+				await showAccount();
+
+				expect(readTexts("[role=status]")).toHaveLength(1);
+				expect(readAlerts()).toEqual([]);
+
+				await continueWithError();
+
+				expect(readTexts("[role=status]")).toEqual([]);
+				expect(readAlerts()).toContain(
+					"Gib eine ganze Zahl von 1 bis 1.000.000 ein.",
+				);
+			},
+		);
+
+		it("takes no typed comma in the amount", async () => {
+			await openOwnAccount();
+
+			expect(accepts(findInputs()[2], ",")).toBe(false);
+		});
+
+		it("explains amount and reason as soon as they are invalid, a missing direction only after the submit, and withdraws the messages once they are valid", async () => {
+			await openOwnAccount();
+
+			expect(readAlerts()).toEqual([]);
+
+			await enter(null, "0", " ");
+
+			expect(readAlerts()).toEqual([
+				"Gib eine ganze Zahl von 1 bis 1.000.000 ein.",
+				"Gib eine Begründung ein.",
+			]);
+
+			await enter(null, "1", "Kulanz");
+
+			expect(readAlerts()).toEqual([]);
 		});
 
 		it("refuses a deduction above the balance only after asking for the current one", async () => {
