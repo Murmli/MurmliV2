@@ -9,7 +9,7 @@ import '../../../../core/account_profile/known_account_profile_provider.dart';
 import '../../../../core/api/api_client_provider.dart';
 import '../../../../core/api/problems/api_failure.dart';
 import '../../../../core/api/requests/api_request_result.dart';
-import '../../../../core/api/requests/post_api_request.dart';
+import '../../../../core/api/requests/send_api_request.dart';
 import '../../../../core/authentication/signed_in_account_provider.dart';
 import '../../../../core/sync/sync_scheduler.dart';
 import '../../models/sharing/join_list_state.dart';
@@ -131,9 +131,10 @@ class JoinList extends _$JoinList {
   Future<void> _loadPreview() async {
     final attempt = _attempt;
     final invitation = ref.read(pendingInvitationProvider)!;
-    final result = await postApiRequest(
+    final result = await sendApiRequest(
       ref.read(apiClientProvider),
       '/v1/invitations/preview',
+      method: 'POST',
       data: {'secret': invitation.secret},
     );
     if (!_isCurrent(attempt)) {
@@ -169,13 +170,14 @@ class JoinList extends _$JoinList {
     final invitations = ref.read(pendingInvitationProvider.notifier);
     final syncScheduler = ref.read(syncSchedulerProvider);
     final invitation = ref.read(pendingInvitationProvider)!;
-    final result = await postApiRequest(
+    final result = await sendApiRequest(
       ref.read(apiClientProvider),
       '/v1/invitations/join',
+      method: 'POST',
       data: {'secret': invitation.secret},
       headers: {operationIdHeader: invitation.operationId},
     );
-    if (result case ApiRequestFailed(:final failure) when _isFinal(failure)) {
+    if (result case ApiRequestFailed(:final failure) when failure.isFinal) {
       invitations.replaceOperationId(invitation.operationId);
     }
     if (!_isCurrent(attempt)) {
@@ -240,11 +242,3 @@ class JoinList extends _$JoinList {
     }
   }
 }
-
-/// Whether the server has decided on the operation with a 4xx.
-bool _isFinal(ApiFailure failure) => switch (failure) {
-  ApiRejection() => true,
-  ApiUnexpectedResponse(:final statusCode?) =>
-    statusCode >= 400 && statusCode < 500,
-  ApiUnexpectedResponse() || ApiUnanswered() => false,
-};

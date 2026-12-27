@@ -12,20 +12,25 @@ const operationIdHeader = 'Murmli-Operation-Id';
 /// For requests whose caller shows every failure itself: the error dialog
 /// stays away. A request cancelled by the time limit or for lack of a session
 /// counts as unanswered.
-Future<ApiRequestResult> postApiRequest(
+Future<ApiRequestResult> sendApiRequest(
   Dio apiClient,
   String path, {
-  required Object data,
+  required String method,
+  Object? data,
   Map<String, String>? headers,
 }) async {
   final cancelToken = CancelToken();
   final timeout = Timer(apiRequestTimeout, cancelToken.cancel);
   try {
-    final response = await apiClient.post<Object?>(
+    final response = await apiClient.request<Object?>(
       path,
       data: data,
       cancelToken: cancelToken,
-      options: Options(headers: headers, extra: {unreportedFailureKey: true}),
+      options: Options(
+        method: method,
+        headers: headers,
+        extra: {unreportedFailureKey: true},
+      ),
     );
     return ApiAnswered(response.data);
   } on DioException catch (error) {
