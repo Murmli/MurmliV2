@@ -288,6 +288,30 @@ void main() {
     });
   });
 
+  test('an awaited list that arrives in the round that removes the opened one '
+      'is opened without a notice', () async {
+    final opened = await startWithAlphaBetaGamma('list-b');
+    opened.notifier.openWhenAvailable('list-joined');
+
+    opened.harness.server.answer(
+      (_) => opened.harness.response(
+        token: 'second-token',
+        scopes: [listBlock('list-joined', 'Joined', ownRole: 'member')],
+        removedScopes: [
+          {'scopeId': 'list-b', 'removedByOwnAccount': false},
+        ],
+      ),
+    );
+    await opened.harness.core.runRound();
+    await pumpEventQueue();
+
+    expect(
+      opened.current,
+      const OpenedShoppingListState(listId: 'list-joined'),
+    );
+    opened.expectNoNoticeEmitted();
+  });
+
   test('createList opens the new list and no state carries a notice', () async {
     final opened = await startWithLists([listBlock('list-a', 'Alpha')]);
 
