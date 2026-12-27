@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Murmli.Backend.Api.Tests.Infrastructure;
 using Murmli.Backend.Data.Billing;
@@ -37,7 +38,7 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
 
     private static readonly TimeSpan ClaimDuration = TimeSpan.FromMinutes(2);
 
-    private static readonly TimeSpan KeyCacheDuration = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan SettingsCacheDuration = TimeSpan.FromMinutes(1);
 
     private static readonly string[] ApiKeys = ApiHost.AiProviderApiKeys.Split(',');
 
@@ -850,7 +851,7 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
         var (_, listId, _) = await ItemRefinementSteps.CreateRawItemAsync(api);
         api.AiProvider.AnswerWithText(OneArticle);
         await new DatabaseAdministration(connectionString).MakeAiKeyUnreadableAsync(position: 1);
-        api.TimeProvider.Advance(KeyCacheDuration);
+        api.TimeProvider.Advance(SettingsCacheDuration);
 
         await ItemRefinementSteps.RunAsync(api);
 
@@ -870,6 +871,44 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
         Assert.Equal(1, Assert.Single(await ItemRefinementSteps.ReadRefinementsAsync(api)).FailedAttempts);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("other-provider")]
+    public async Task RunAsync_ModelMissing_IsATechnicalFailure(string? providerOfTheModel)
+    {
+        var logRecords = new List<LogRecord>();
+        await using (
+            var api = await ApiHost.StartAsync(
+                connectionString,
+                new Dictionary<string, string?> { ["Anthropic:Model"] = "none" },
+                logRecords: logRecords
+            )
+        )
+        {
+            if (providerOfTheModel is not null)
+            {
+                await new DatabaseAdministration(connectionString).AddAiActionModelAsync(
+                    AiModelSteps.ActionKind,
+                    providerOfTheModel,
+                    ApiHost.AiProviderModel
+                );
+                api.TimeProvider.Advance(SettingsCacheDuration);
+            }
+
+            var (device, listId, _) = await ItemRefinementSteps.CreateRawItemAsync(api);
+
+            await ItemRefinementSteps.RunAsync(api);
+
+            Assert.Empty(api.AiProvider.Requests);
+            Assert.Equal(1, Assert.Single(await ItemRefinementSteps.ReadRefinementsAsync(api)).FailedAttempts);
+            Assert.Equal((1, 0), await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId));
+            Assert.Equal(RawText, Assert.Single(await ShoppingListQueries.ReadItemsAsync(api, listId)).Name);
+        }
+
+        var error = Assert.Single(logRecords, logRecord => logRecord.EventId.Name == "AiModelMissing");
+        Assert.Equal((5016, LogLevel.Error), (error.EventId.Id, error.LogLevel));
+    }
+
     [Fact]
     public async Task RunAsync_KeysUnreadableFromDatabase_CountsNoFailedAttempt()
     {
@@ -880,7 +919,7 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
         );
         var (_, listId, _) = await ItemRefinementSteps.CreateRawItemAsync(api);
         api.AiProvider.AnswerWithText(OneArticle);
-        api.TimeProvider.Advance(KeyCacheDuration);
+        api.TimeProvider.Advance(SettingsCacheDuration);
         dataProtection.IsDisturbed = true;
 
         await Assert.ThrowsAsync<NpgsqlException>(() => ItemRefinementSteps.RunAsync(api));
@@ -1144,7 +1183,7 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
     [Fact]
     public async Task RunAsync_AnswerToUsageInsertLost_WritesResultWithoutSecondCall()
     {
-        var insert = new InterruptedUsageInsert { LosesNextAnswer = true };
+        var insert = new InterruptedInsert("ai.usages") { LosesNextAnswer = true };
         await using var api = await ApiHost.StartAsync(
             connectionString,
             new Dictionary<string, string?> { ["Database:MaxRetryDelay"] = "00:00:00.010" },
@@ -1392,7 +1431,7 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         await using var api = await ApiHost.StartAsync(
             connectionString,
-            interceptor: new InterruptedUsageInsert { BeforeInsert = cancellation.CancelAsync }
+            interceptor: new InterruptedInsert("ai.usages") { BeforeInsert = cancellation.CancelAsync }
         );
         await ItemRefinementSteps.CreateRawItemAsync(api);
         api.AiProvider.AnswerWithText(OneArticle);

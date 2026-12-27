@@ -34,6 +34,8 @@ describe("AiModelPrices", () => {
 	const older = createPrice("older", "model-a", "2026-03-01", 11, 22);
 	const newer = createPrice("newer", "model-a", "2026-03-31", 33.5, 44.25);
 	const kept = "Es wurde nichts gespeichert. Deine Eingabe ist noch da";
+	const configured = "Dieses Modell ist eingestellt.";
+	const unanswered = "Mit dieser Kennung hat noch kein Modell geantwortet.";
 	let backend: HttpTestingController;
 	let page: HTMLElement;
 
@@ -71,11 +73,12 @@ describe("AiModelPrices", () => {
 		prices: AiModelPrice[],
 		changes: AiModelPriceChange[] = [],
 		answeredModels: string[] = [],
+		configuredModels: string[] = ["model-a"],
 	): AiModelPriceList => ({
 		prices,
 		changes,
 		answeredModels,
-		configuredModel: "model-a",
+		configuredModels,
 	});
 
 	const createCreation = ({
@@ -121,6 +124,13 @@ describe("AiModelPrices", () => {
 	}
 
 	const readEntry = () => findInputs().map((input) => input.value);
+
+	/** The label of each group, followed by the models it offers. */
+	const readModelGroups = () =>
+		Array.from(page.querySelectorAll("form fieldset"), (group) => [
+			...readTexts(`[id="${group.getAttribute("aria-labelledby")}"]`),
+			...readTexts("button", group),
+		]);
 
 	const readPrices = () =>
 		Array.from(page.querySelectorAll("app-ai-model-price-group"), (group) => [
@@ -272,9 +282,7 @@ describe("AiModelPrices", () => {
 		]);
 	});
 
-	it("starts a new price with the configured model and replaces it by a chosen one that has answered", async () => {
-		const configured = "Eingetragen ist das eingestellte Modell.";
-		const unanswered = "Mit dieser Kennung hat noch kein Modell geantwortet.";
+	it("starts a new price with the only configured model and replaces it by a chosen one that has answered", async () => {
 		await show([], [], ["model-b", "model-c"]);
 		await click("Preis anlegen");
 
@@ -287,6 +295,33 @@ describe("AiModelPrices", () => {
 		expect(readEntry()).toEqual(["model-c", "", "", ""]);
 		expect(page.textContent).not.toContain(configured);
 		expect(page.textContent).not.toContain(unanswered);
+	});
+
+	it("starts a new price without a model when several are configured and offers each of them", async () => {
+		await show([], [], ["model-b", "model-c"], ["model-a", "model-b"]);
+		await click("Preis anlegen");
+
+		expect(readEntry()).toEqual(["", "", "", ""]);
+		expect(page.textContent).not.toContain(configured);
+		expect(readModelGroups()).toEqual([
+			["Eingestellt sind:", "model-a", "model-b"],
+			["Schon geantwortet haben:", "model-b", "model-c"],
+		]);
+
+		await click("Als Modell eintragen: model-b");
+
+		expect(readEntry()).toEqual(["model-b", "", "", ""]);
+		expect(page.textContent).toContain(configured);
+	});
+
+	it("starts a new price without a model when none is configured", async () => {
+		await show([], [], ["model-b"], []);
+		await click("Preis anlegen");
+
+		expect(readEntry()).toEqual(["", "", "", ""]);
+		expect(readModelGroups()).toEqual([
+			["Schon geantwortet haben:", "model-b"],
+		]);
 	});
 
 	it("creates a price after the confirmation", async () => {

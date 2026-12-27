@@ -22,8 +22,11 @@ public static class HostApplicationBuilderExtensions
             .BindConfiguration(AnthropicOptions.SectionName)
             .Configure(options => options.RecordsContent = recordsContent)
             .ValidateDataAnnotations()
+            .Validate(
+                options => string.IsNullOrWhiteSpace(options.Model) || AiModelFormat.FindModel(options.Model) is not null,
+                "Anthropic:Model must be the ID of a model."
+            )
             .ValidateOnStart();
-        builder.Services.AddSingleton(provider => new ConfiguredModel(provider.GetRequiredService<IOptions<AnthropicOptions>>().Value.Model!));
         builder.Services.AddHttpClient(AnthropicOptions.HttpClientName, client => client.Timeout = Timeout.InfiniteTimeSpan);
         builder.Services.AddSingleton<AiTelemetry>();
         builder.Services.AddSingleton<AiKeyProtector>();
@@ -37,9 +40,16 @@ public static class HostApplicationBuilderExtensions
             provider.GetRequiredService<TimeProvider>(),
             provider.GetRequiredService<IOptions<SyncOptions>>()
         ));
+        builder.Services.AddSingleton(provider => new ItemRefiner(provider.GetRequiredService<IAiProvider>(), catalog));
+        builder.Services.AddScoped(provider => new AiModelEditor(
+            provider.GetRequiredService<MurmliDbContext>(),
+            provider.GetRequiredService<ItemRefiner>(),
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<IOptions<SyncOptions>>()
+        ));
         builder.Services.AddSingleton(provider => new ItemRefinementRunner(
             provider.GetRequiredService<IServiceScopeFactory>(),
-            new ItemRefiner(provider.GetRequiredService<IAiProvider>(), catalog),
+            provider.GetRequiredService<ItemRefiner>(),
             catalog,
             provider.GetRequiredService<TimeProvider>(),
             provider.GetRequiredService<ILogger<ItemRefinementRunner>>()

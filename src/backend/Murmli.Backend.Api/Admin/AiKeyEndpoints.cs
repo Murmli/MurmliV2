@@ -86,22 +86,22 @@ internal static class AiKeyEndpoints
     private static IResult CreateResult(AiKeyChangeResult change) =>
         change switch
         {
-            { Status: AiKeyChangeStatus.Stored, Key: { } key } => TypedResults.Ok(CreateResponse(key)),
-            { Status: AiKeyChangeStatus.Stored } => TypedResults.NoContent(),
-            { Status: AiKeyChangeStatus.NotAccepted, Reason: { } reason } => TypedResults.Problem(
+            { Status: AiSettingsChangeStatus.Stored, Key: { } key } => TypedResults.Ok(CreateResponse(key)),
+            { Status: AiSettingsChangeStatus.Stored } => TypedResults.NoContent(),
+            { Status: AiSettingsChangeStatus.NotAccepted, Reason: { } reason } => TypedResults.Problem(
                 statusCode: StatusCodes.Status400BadRequest,
                 type: ProblemTypes.AiKeyNotAccepted,
                 extensions: new Dictionary<string, object?> { ["reason"] = reason }
             ),
-            { Status: AiKeyChangeStatus.ProviderUnavailable } => TypedResults.Problem(
+            { Status: AiSettingsChangeStatus.ProviderUnavailable } => TypedResults.Problem(
                 statusCode: StatusCodes.Status502BadGateway,
                 type: ProblemTypes.AiProviderUnavailable
             ),
-            { Status: AiKeyChangeStatus.Conflict } => TypedResults.Problem(
+            { Status: AiSettingsChangeStatus.Conflict } => TypedResults.Problem(
                 statusCode: StatusCodes.Status409Conflict,
                 type: ProblemTypes.AiKeysChanged
             ),
-            { Status: AiKeyChangeStatus.AccountGone } => CommonProblems.AccountGone(),
+            { Status: AiSettingsChangeStatus.AccountGone } => CommonProblems.AccountGone(),
             _ => throw new UnreachableException(),
         };
 }

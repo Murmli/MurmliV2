@@ -5,7 +5,6 @@ using Murmli.Backend.Ai.Providers;
 using Murmli.Backend.Data;
 using Murmli.Backend.Data.Ai;
 using Murmli.Backend.Sync.Configuration;
-using Npgsql;
 
 namespace Murmli.Backend.Ai.Settings;
 
@@ -86,7 +85,7 @@ public sealed class AiKeyEditor
         var (list, keys) = await LoadAsync(keyProvider, cancellationToken);
         if (!IsExpected(keys, expectedKeyIds))
         {
-            return new AiKeyChangeResult(AiKeyChangeStatus.Conflict);
+            return new AiKeyChangeResult(AiSettingsChangeStatus.Conflict);
         }
 
         var test = await provider.TestKeyAsync(apiKey, cancellationToken);
@@ -95,9 +94,9 @@ public sealed class AiKeyEditor
             case AiTestStatus.Accepted:
                 break;
             case AiTestStatus.Rejected:
-                return new AiKeyChangeResult(AiKeyChangeStatus.NotAccepted, Reason: test.Reason);
+                return new AiKeyChangeResult(AiSettingsChangeStatus.NotAccepted, Reason: test.Reason);
             case AiTestStatus.Unavailable:
-                return new AiKeyChangeResult(AiKeyChangeStatus.ProviderUnavailable);
+                return new AiKeyChangeResult(AiSettingsChangeStatus.ProviderUnavailable);
             default:
                 throw new UnreachableException();
         }
@@ -113,7 +112,7 @@ public sealed class AiKeyEditor
         };
         context.Add(key);
         var status = await StoreAsync(list, key, oldPosition: null, newPosition: key.Position, accountId, cancellationToken);
-        return new AiKeyChangeResult(status, status == AiKeyChangeStatus.Stored ? Describe(key, isReadable: true) : null);
+        return new AiKeyChangeResult(status, status == AiSettingsChangeStatus.Stored ? Describe(key, isReadable: true) : null);
     }
 
     public async Task<AiKeyChangeResult> MoveAsync(
@@ -126,13 +125,13 @@ public sealed class AiKeyEditor
     {
         if (await FindAsync(keyId, expectedKeyIds, cancellationToken) is not var (list, keys, key))
         {
-            return new AiKeyChangeResult(AiKeyChangeStatus.Conflict);
+            return new AiKeyChangeResult(AiSettingsChangeStatus.Conflict);
         }
 
         var oldPosition = key.Position;
         if (oldPosition == position)
         {
-            return new AiKeyChangeResult(AiKeyChangeStatus.Stored);
+            return new AiKeyChangeResult(AiSettingsChangeStatus.Stored);
         }
 
         keys.Remove(key);
@@ -150,7 +149,7 @@ public sealed class AiKeyEditor
     {
         if (await FindAsync(keyId, expectedKeyIds, cancellationToken) is not var (list, keys, key))
         {
-            return new AiKeyChangeResult(AiKeyChangeStatus.Conflict);
+            return new AiKeyChangeResult(AiSettingsChangeStatus.Conflict);
         }
 
         context.Remove(key);
@@ -194,7 +193,7 @@ public sealed class AiKeyEditor
         return (list, keys);
     }
 
-    private async Task<AiKeyChangeStatus> StoreAsync(
+    private Task<AiSettingsChangeStatus> StoreAsync(
         AiProviderKeyList? list,
         AiProviderKey key,
         int? oldPosition,
@@ -223,32 +222,7 @@ public sealed class AiKeyEditor
             OldPosition = oldPosition,
             NewPosition = newPosition,
         };
-        context.Add(change);
-        // The overload for a TimeSpan turns less than half a second into 0, which means no limit
-        context.Database.SetCommandTimeout((int)Math.Ceiling(options.Value.LockTimeout.TotalSeconds));
-        try
-        {
-            await context.SaveChangesAsync(cancellationToken);
-            return AiKeyChangeStatus.Stored;
-        }
-        // Another change came first, or this is the replay of a commit whose answer was lost: only then the own change exists
-        catch (DbUpdateException exception)
-            when (exception is DbUpdateConcurrencyException
-                || exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation }
-            )
-        {
-            context.ChangeTracker.Clear();
-            return await context.Set<AiProviderKeyChange>().AnyAsync(entry => entry.Id == change.Id, cancellationToken)
-                ? AiKeyChangeStatus.Stored
-                : AiKeyChangeStatus.Conflict;
-        }
-        // Only the account of the change is a foreign key here
-        catch (DbUpdateException exception)
-            when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation })
-        {
-            context.ChangeTracker.Clear();
-            return AiKeyChangeStatus.AccountGone;
-        }
+        return AiSettingsWriter.StoreAsync(context, change, change.Id, options.Value.LockTimeout, cancellationToken);
     }
 
     private static bool IsExpected(List<AiProviderKey> keys, IReadOnlyList<Guid> expectedKeyIds) =>

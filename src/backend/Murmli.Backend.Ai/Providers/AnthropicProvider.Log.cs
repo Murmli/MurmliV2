@@ -59,4 +59,12 @@ internal sealed partial class AnthropicProvider
         Message = "The AI answer is unusable, stop reason {" + LogProperties.StopReason + "}"
     )]
     private partial void LogAnswerUnusable(StopReason? stopReason);
+
+    [LoggerMessage(
+        EventId = LogEvents.AiModelMissing,
+        EventName = nameof(LogEvents.AiModelMissing),
+        Level = LogLevel.Error,
+        Message = "The action has no AI model"
+    )]
+    private partial void LogModelMissing();
 }

@@ -21,4 +21,6 @@ internal static class LogEvents
     public const int AiAnswerUnusable = 5014;
 
     public const int AiKeyUnreadable = 5015;
+
+    public const int AiModelMissing = 5016;
 }

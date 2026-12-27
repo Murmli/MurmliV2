@@ -446,7 +446,7 @@ public class AiModelPriceEndpointsTests(PostgresFixture postgres) : IClassFixtur
     }
 
     [Fact]
-    public async Task GetPrices_AnswersOfSeveralModels_ListsEachAnsweredModelOnceEvenWithoutPriceAndNamesConfiguredModel()
+    public async Task GetPrices_AnswersOfSeveralModels_ListsEachAnsweredModelOnceEvenWithoutPrice()
     {
         await using var api = await ApiHost.StartAsync(connectionString);
         var admin = await SignInAdminAsync(api);
@@ -465,7 +465,18 @@ public class AiModelPriceEndpointsTests(PostgresFixture postgres) : IClassFixtur
 
         var list = await admin.ReadPricesAsync();
         Assert.Equal(["test-model-a", "test-model-b"], list.AnsweredModels);
-        Assert.Equal(ApiHost.AiProviderModel, list.ConfiguredModel);
+    }
+
+    [Fact]
+    public async Task GetPrices_SeveralActionsWithModel_ListsEachConfiguredModelOnceInOrder()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString, new Dictionary<string, string?> { ["Anthropic:Model"] = "test-model-b" });
+        var admin = await SignInAdminAsync(api);
+        await Administration.AddAiActionModelAsync("firstActionOfANewerVersion", "anthropic", "test-model-a");
+        await Administration.AddAiActionModelAsync("secondActionOfANewerVersion", "anthropic", "test-model-b");
+        await Administration.AddAiActionModelAsync("thirdActionOfANewerVersion", "anthropic", "Test-model-c");
+
+        Assert.Equal(["Test-model-c", "test-model-a", "test-model-b"], (await admin.ReadPricesAsync()).ConfiguredModels);
     }
 
     private Task<SyncTestDevice> SignInAdminAsync(ApiHost api) => AdminSettingSteps.SignInAdminAsync(api, connectionString);

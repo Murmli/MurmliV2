@@ -7,18 +7,31 @@
 				Modell
 				<input type="text" autocomplete="off" autocapitalize="none" spellcheck="false" class="field font-mono" [formField]="priceForm.model" [attr.aria-invalid]="hasError" [attr.aria-describedby]="field.name() + '-hint' + (hasError ? ' ' + field.name() + '-error' : '')">
 			</label>
-			@if (store.answeredModels().length) {
-				<div class="flex flex-wrap items-center gap-2">
-					Schon geantwortet haben:
-					@for (answeredModel of store.answeredModels(); track answeredModel) {
-						<button hlmBtn type="button" variant="outline" size="sm" class="h-auto min-h-8 max-w-full py-1 font-mono wrap-anywhere whitespace-normal" [attr.aria-label]="'Als Modell eintragen: ' + answeredModel" [attr.aria-disabled]="isBusy()" (click)="enterModel(answeredModel)">{{ answeredModel }}</button>
-					}
-				</div>
+			@for (list of modelLists; track list) {
+				@let models = store[list]();
+				@let labelId = field.name() + "-" + list;
+				@if (models.length) {
+					<fieldset class="flex min-w-0 flex-wrap items-center gap-2" [attr.aria-labelledby]="labelId">
+						<span [id]="labelId">
+							@switch (list) {
+								@case ("configuredModels") {
+									Eingestellt sind:
+								}
+								@case ("answeredModels") {
+									Schon geantwortet haben:
+								}
+							}
+						</span>
+						@for (knownModel of models; track knownModel) {
+							<button hlmBtn type="button" variant="outline" size="sm" class="h-auto min-h-8 max-w-full py-1 font-mono wrap-anywhere whitespace-normal" [attr.aria-label]="'Als Modell eintragen: ' + knownModel" [attr.aria-disabled]="isBusy()" (click)="enterModel(knownModel)">{{ knownModel }}</button>
+						}
+					</fieldset>
+				}
 			}
 			<div class="flex flex-col gap-2 text-muted-foreground" [id]="field.name() + '-hint'">
 				<p>
-					@if (model() === store.configuredModel()) {
-						Eingetragen ist das eingestellte Modell.
+					@if (store.configuredModels().includes(model())) {
+						Dieses Modell ist eingestellt.
 					}
 					Es zählt genau die Kennung, mit der der Anbieter antwortet. Nach der ersten Antwort steht sie hier und im <a routerLink="/ki-verbrauch" class="link">KI-Verbrauch</a>, vorher in der <a href="https://platform.claude.com/docs/de/models/overview" target="_blank" rel="noreferrer" class="link">Modellübersicht von Anthropic</a> (neuer Tab) in der Zeile „Claude API ID“.
 				</p>

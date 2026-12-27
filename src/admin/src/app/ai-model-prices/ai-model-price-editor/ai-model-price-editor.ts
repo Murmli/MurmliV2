@@ -63,6 +63,10 @@ export class AiModelPriceEditor {
 	protected readonly store = inject(AiModelPriceStore);
 	protected readonly describeState = describeState;
 	protected readonly amounts = ["input", "output"] as const;
+	protected readonly modelLists = [
+		"configuredModels",
+		"answeredModels",
+	] as const;
 	protected readonly status = signal<
 		"idle" | "checking" | "saving" | AiModelPriceOutcome
 	>("idle");
@@ -78,8 +82,10 @@ export class AiModelPriceEditor {
 	private readonly draft = linkedSignal(() =>
 		untracked(() => {
 			const price = this.price();
+			const configuredModels = this.store.configuredModels();
 			return createDraft(
-				price?.model ?? this.store.configuredModel(),
+				price?.model ??
+					(configuredModels.length === 1 ? configuredModels[0] : ""),
 				price?.state,
 			);
 		}),

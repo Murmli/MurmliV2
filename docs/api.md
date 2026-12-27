@@ -299,6 +299,8 @@ Alles, was der [Admin-Bereich](admin.md) außer der Konto-ID von der API braucht
 | `POST /v1/admin/ai/prices` | 200 mit dem angelegten Preis |
 | `PUT /v1/admin/ai/prices/{priceId}` | 200 mit dem korrigierten Preis |
 | `DELETE /v1/admin/ai/prices/{priceId}` | 204 ohne Body: Der Preis ist gelöscht |
+| `GET /v1/admin/ai/models` | 200 mit den [Modellen der KI](#modelle-der-ki) je Aktion und ihrem Protokoll |
+| `PUT /v1/admin/ai/models/{actionKind}` | 200 mit dem getesteten und eingetragenen Modell |
 | `GET /v1/admin/ai/keys` | 200 mit den [Schlüsseln der KI](#schlüssel-der-ki) und ihrem Protokoll |
 | `POST /v1/admin/ai/keys` | 200 mit dem getesteten und angelegten Schlüssel |
 | `PUT /v1/admin/ai/keys/{keyId}/position` | 204 ohne Body: Der Schlüssel steht an der neuen Stelle |
@@ -310,7 +312,7 @@ Alles, was der [Admin-Bereich](admin.md) außer der Konto-ID von der API braucht
 - Der Admin-Bereich fragt `GET /v1/admin/access` erst nach `GET /v1/users/me`: Das legt ein fehlendes Konto an und liefert die Konto-ID, die 403 nennt sie nicht.
 - `AdminAccessMiddleware` ([Pipeline](#pipeline)) prüft den Pfad ohne Rücksicht auf Groß- und Kleinschreibung und vor dem Endpunkt. Ohne Anmeldung antwortet alles unter `/v1/admin` mit 401, ohne Zugang mit 403 `admin-access-missing`, auch ein unbekannter Pfad, eine falsche Methode oder ein kaputter Body. Erst mit Zugang kommen 404, 405 und 400.
 - Ob das Konto die Rolle `admin` hat (`identity.users.roles`), liest `UserTelemetryMiddleware` bei jeder Anfrage neu. Ein Entzug wirkt deshalb mit der nächsten Anfrage, auch wenn das JWT noch gilt.
-- 403 bekommt auch, wer kein Konto hat oder dessen Löschung begonnen hat, nie 410 `account-gone`. Die Handler prüfen deshalb weder Konto noch Zugang selbst. 410 antworten nur die Änderungen an [Einstellungen](#einstellungen), [Preisen](#preise-der-ki) und [Schlüsseln der KI](#schlüssel-der-ki), wenn das Konto währenddessen gelöscht wird, sowie Kontostand und Korrektur eines Kontos ([Korrekturen von Credits](#korrekturen-von-credits)), wenn es das eigene ist und währenddessen gelöscht wird.
+- 403 bekommt auch, wer kein Konto hat oder dessen Löschung begonnen hat, nie 410 `account-gone`. Die Handler prüfen deshalb weder Konto noch Zugang selbst. 410 antworten nur die Änderungen an [Einstellungen](#einstellungen), [Preisen](#preise-der-ki), [Modellen](#modelle-der-ki) und [Schlüsseln der KI](#schlüssel-der-ki), wenn das Konto währenddessen gelöscht wird, sowie Kontostand und Korrektur eines Kontos ([Korrekturen von Credits](#korrekturen-von-credits)), wenn es das eigene ist und währenddessen gelöscht wird.
 - Neue Endpunkte kommen in `UseApi` in die Gruppe `adminEndpoints`, eine Untergruppe von `databaseEndpoints` ([Anzeigename](#anzeigename)). Der Schutz hängt am Pfad und gilt für sie ohne weiteres Zutun. Eine fremde Konto-ID oder ein Suchbegriff steht dort nie in Pfad oder Query ([Entscheidungen](#entscheidungen)).
 
 ### Einstellungen
@@ -464,7 +466,7 @@ Die Preise der Modelle, aus denen der [Verbrauch der KI](#verbrauch-der-ki) sein
     }
   ],
   "answeredModels": ["example-model", "other-model"],
-  "configuredModel": "example-model"
+  "configuredModels": ["example-model"]
 }
 ```
 
@@ -479,7 +481,7 @@ Die Preise der Modelle, aus denen der [Verbrauch der KI](#verbrauch-der-ki) sein
 | `changes[].changedAt` | Zahl | Zeitpunkt der Änderung |
 | `changes[].changedBy` | Text oder `null` | aktueller Anzeigename des Kontos; `null`, wenn es gelöscht ist |
 | `answeredModels` | Liste | jedes Modell, das schon geantwortet hat, auch ohne Preis, sortiert |
-| `configuredModel` | Text | das eingestellte Modell (`Anthropic:Model`, [ai.md](ai.md#einstellungen)), auch wenn es noch nicht geantwortet hat |
+| `configuredModels` | Liste | jedes Modell, das für eine Aktion [eingetragen](#modelle-der-ki) ist, auch wenn es noch nicht geantwortet hat, einmal und sortiert |
 
 `POST /v1/admin/ai/prices` legt einen Preis an:
 
@@ -512,6 +514,74 @@ Geprüft wird in dieser Reihenfolge:
 - Sind `state` und `expectedState` gleich dem gespeicherten Stand, antwortet `PUT` mit 200, ohne zu schreiben.
 - Eine Vorgangs-ID gibt es nicht: Ging nur die Antwort verloren, bekommt die Wiederholung 409, beim Löschen 404, und das Protokoll zeigt die eigene Änderung.
 - Welcher Tag heute ist, sagt die Liste nicht. Der Admin-Bereich nimmt dafür `to` aus `GET /v1/admin/ai/usage` ohne Zeitraum.
+
+### Modelle der KI
+
+Das Modell jeder Aktion der KI ([#384](https://github.com/Murmli/MurmliV2/issues/384)). Die Handler liegen in `Murmli.Backend.Api/Admin` (`AiModelEndpoints`), was eine Änderung bewirkt, was der Test prüft und was im Protokoll steht, beschreibt [ai.md](ai.md#modell-wechseln). Zeitpunkte sind Unix-Millisekunden. Konto-IDs stehen in keiner Antwort. Die Modelle in den Beispielen sind erfunden.
+
+`GET /v1/admin/ai/models`:
+
+```json
+{
+  "appliesWithinSeconds": 120,
+  "models": [
+    {
+      "actionKind": "refineShoppingListItem",
+      "model": { "provider": "anthropic", "model": "example-model" }
+    }
+  ],
+  "changes": [
+    {
+      "actionKind": "refineShoppingListItem",
+      "oldModel": null,
+      "newModel": { "provider": "anthropic", "model": "example-model" },
+      "changedAt": 1767225600000,
+      "changedBy": "Murmli 4711"
+    }
+  ]
+}
+```
+
+| Feld | Typ | Bedeutung |
+| --- | --- | --- |
+| `appliesWithinSeconds` | Zahl | nach so vielen Sekunden gilt eine Änderung spätestens überall |
+| `models` | Liste | jede Aktion, die diese Version kennt |
+| `actionKind` | Text | Kennung der Aktion, dieselbe wie im [Verbrauch der KI](#verbrauch-der-ki) |
+| `models[].model` | Objekt oder `null` | Modell der Aktion; `null`, wenn keines eingetragen ist |
+| `provider` | Text | Kennung des Anbieters, derzeit nur `anthropic` |
+| `changes` | Liste | das ganze Protokoll, auch zu Aktionen, die nur eine andere Version kennt, die neuesten Änderungen zuerst |
+| `changes[].oldModel`, `changes[].newModel` | Objekt | Modell vor und nach der Änderung; `oldModel` ist `null`, wenn die Aktion keines hatte |
+| `changes[].changedAt` | Zahl | Zeitpunkt der Änderung |
+| `changes[].changedBy` | Text oder `null` | aktueller Anzeigename des Kontos; `null`, wenn es gelöscht ist |
+
+`PUT /v1/admin/ai/models/{actionKind}` testet ein Modell beim Anbieter und trägt es ein. `expectedModel` ist das Modell, das die Person gesehen hat, `null` oder weggelassen für keines. Die Antwort hat die Form von `models[]`:
+
+```json
+{
+  "model": { "provider": "anthropic", "model": "other-model" },
+  "expectedModel": { "provider": "anthropic", "model": "example-model" }
+}
+```
+
+Geprüft wird in dieser Reihenfolge:
+
+1. 400 `invalid-request`, wenn der Body, `model` oder ein Feld von `model` oder `expectedModel` fehlt, der Anbieter in `model` unbekannt ist oder die Kennung leer ist, mehr als 200 Zeichen hat (ohne Leerzeichen am Rand gezählt und gespeichert), U+0000 oder `sk-ant-` enthält, dieses ohne Rücksicht auf Groß- und Kleinschreibung. Kaputtes JSON und ein Wert vom falschen Typ bekommen vorher die 400 des Frameworks ohne Problem-Typ.
+2. Gibt es die Aktion nicht, 404 `ai-action-not-found`.
+3. Hat die Aktion ein anderes Modell als `expectedModel`, 409 `ai-model-changed`. Das gilt auch, wenn die andere Änderung erst während des Tests oder des Speicherns kommt.
+4. Lehnt der Test das Modell ab, 400 `ai-model-not-accepted` mit dem Feld `reason`. Hat er kein Ergebnis, 502 `ai-provider-unavailable`. Er dauert höchstens 60 Sekunden.
+
+| `reason` | Bedeutung |
+| --- | --- |
+| `unknownModel` | der Anbieter kennt das Modell nicht |
+| `forbidden` | dem Schlüssel fehlen Rechte für dieses Modell |
+| `requestRejected` | der Anbieter lehnt die Anfrage der Aktion mit diesem Modell ab |
+| `outputTruncated` | die Antwort war zu lang und wurde abgeschnitten |
+| `answerUnusable` | die Antwort war nicht brauchbar |
+| `noUsableKey` | es gibt keinen nutzbaren [Schlüssel](#schlüssel-der-ki) |
+
+- Jede Ablehnung lässt Modell und Protokoll unverändert und nennt weder das Modell noch die Meldung des Anbieters.
+- Ist `model` schon eingetragen und zugleich `expectedModel`, antwortet `PUT` mit 200, ohne zu testen und zu schreiben.
+- Eine Vorgangs-ID gibt es nicht: Ging nur die Antwort verloren, bekommt die Wiederholung 409, und das Protokoll zeigt die eigene Änderung.
 
 ### Schlüssel der KI
 
@@ -685,8 +755,8 @@ Fehler, auf die Clients eigens reagieren, sind Problem Details mit `type` `tag:m
 
 | Code | Status | Header | Quelle |
 | --- | --- | --- | --- |
-| `service-unavailable` | 503 | `Retry-After` | `UserTelemetryMiddleware`, wenn der Abruf der Konto-Id, das Schreiben des Tags der letzten Anfrage oder die Vergabe des Anzeigenamens an einer Störung der Datenbank scheitert ([Pipeline](#pipeline)); `/v1/sync`, wenn der Kern an einer Störung der Datenbank scheitert oder die Frist der Anfrage abläuft; `PUT /v1/users/me/display-name`, `GET` und `DELETE /v1/users/me` (auch beim Abschluss einer begonnenen Kontolöschung, das Konto bleibt dann markiert, [authentication.md](authentication.md#konto-löschen)), die Endpunkte des Teilens, die der Abo-Teilung, die zu Credits, die beiden zum Abo und die zu den Einstellungen, zum Verbrauch, zu den Preisen und zu den Schlüsseln der KI sowie zu den Korrekturen von Credits im [Admin-Bereich](#admin-bereich) über `DatabaseDisturbanceFilter` ([Anzeigename](#anzeigename)) |
-| `account-gone` | 410 | – | `/v1/sync`, `GET /v1/sync/live`, `PUT /v1/users/me/display-name`, die Endpunkte des Teilens, die der Abo-Teilung, die zu Credits und `POST /v1/users/me/purchases`: kein Konto zu `sub`, die Löschung des Kontos hat begonnen, oder (nicht bei den Endpunkten zu Credits) das Konto wurde während der Anfrage gelöscht. `PUT /v1/admin/settings/{name}` und die Änderungen an den [Preisen](#preise-der-ki) und [Schlüsseln der KI](#schlüssel-der-ki): nur Letzteres. `POST /v1/admin/accounts/credits` und `POST /v1/admin/accounts/credit-corrections`: ebenso, und nur, wenn sie das eigene Konto nennen |
+| `service-unavailable` | 503 | `Retry-After` | `UserTelemetryMiddleware`, wenn der Abruf der Konto-Id, das Schreiben des Tags der letzten Anfrage oder die Vergabe des Anzeigenamens an einer Störung der Datenbank scheitert ([Pipeline](#pipeline)); `/v1/sync`, wenn der Kern an einer Störung der Datenbank scheitert oder die Frist der Anfrage abläuft; `PUT /v1/users/me/display-name`, `GET` und `DELETE /v1/users/me` (auch beim Abschluss einer begonnenen Kontolöschung, das Konto bleibt dann markiert, [authentication.md](authentication.md#konto-löschen)), die Endpunkte des Teilens, die der Abo-Teilung, die zu Credits, die beiden zum Abo und die zu den Einstellungen, zum Verbrauch, zu den Preisen, zu den Modellen und zu den Schlüsseln der KI sowie zu den Korrekturen von Credits im [Admin-Bereich](#admin-bereich) über `DatabaseDisturbanceFilter` ([Anzeigename](#anzeigename)) |
+| `account-gone` | 410 | – | `/v1/sync`, `GET /v1/sync/live`, `PUT /v1/users/me/display-name`, die Endpunkte des Teilens, die der Abo-Teilung, die zu Credits und `POST /v1/users/me/purchases`: kein Konto zu `sub`, die Löschung des Kontos hat begonnen, oder (nicht bei den Endpunkten zu Credits) das Konto wurde während der Anfrage gelöscht. `PUT /v1/admin/settings/{name}` und die Änderungen an den [Preisen](#preise-der-ki), [Modellen](#modelle-der-ki) und [Schlüsseln der KI](#schlüssel-der-ki): nur Letzteres. `POST /v1/admin/accounts/credits` und `POST /v1/admin/accounts/credit-corrections`: ebenso, und nur, wenn sie das eigene Konto nennen |
 | `admin-access-missing` | 403 | – | alles unter `/v1/admin`, auch unbekannte Pfade: Das Konto hat keinen Zugang zum Admin-Bereich, es gibt kein Konto zu `sub`, oder die Löschung des Kontos hat begonnen ([Admin-Bereich](#admin-bereich)) |
 | `setting-not-found` | 404 | – | `PUT /v1/admin/settings/{name}` und `GET /v1/admin/settings/{name}/changes`: Es gibt keine Einstellung mit diesem Namen ([Einstellungen](#einstellungen)) |
 | `setting-value-invalid` | 400 | – | `PUT /v1/admin/settings/{name}`: Der Wert hat die falsche Art oder liegt außerhalb des erlaubten Bereichs |
@@ -694,9 +764,12 @@ Fehler, auf die Clients eigens reagieren, sind Problem Details mit `type` `tag:m
 | `ai-model-price-not-found` | 404 | – | `PUT` und `DELETE /v1/admin/ai/prices/{priceId}`: Es gibt keinen Preis mit dieser Id ([Preise der KI](#preise-der-ki)) |
 | `ai-model-price-changed` | 409 | – | `PUT` und `DELETE /v1/admin/ai/prices/{priceId}`: Gespeichert ist ein anderer Stand als `expectedState`, oder jemand hat den Preis währenddessen geändert oder gelöscht; nichts wurde geändert |
 | `ai-model-price-exists` | 409 | – | `POST /v1/admin/ai/prices` und `PUT /v1/admin/ai/prices/{priceId}`: Das Modell hat ab diesem Tag schon einen anderen Preis, nichts wurde geändert |
+| `ai-action-not-found` | 404 | – | `PUT /v1/admin/ai/models/{actionKind}`: Diese Aktion gibt es nicht ([Modelle der KI](#modelle-der-ki)) |
+| `ai-model-changed` | 409 | – | `PUT /v1/admin/ai/models/{actionKind}`: Eingetragen ist ein anderes Modell als `expectedModel`, oder jemand hat es währenddessen geändert; nichts wurde geändert |
+| `ai-model-not-accepted` | 400 | – | `PUT /v1/admin/ai/models/{actionKind}`: Das Modell besteht den Test nicht, nichts wurde gespeichert; mit dem Feld `reason`: `unknownModel`, `forbidden`, `requestRejected`, `outputTruncated`, `answerUnusable` oder `noUsableKey` ([Modelle der KI](#modelle-der-ki)) |
 | `ai-key-not-accepted` | 400 | – | `POST /v1/admin/ai/keys`: Der KI-Anbieter lehnt den Schlüssel ab, nichts wurde gespeichert; mit dem Feld `reason`: `invalid`, `forbidden`, `exhausted` oder `other` ([Schlüssel der KI](#schlüssel-der-ki)) |
 | `ai-keys-changed` | 409 | – | `POST /v1/admin/ai/keys`, `PUT /v1/admin/ai/keys/{keyId}/position` und `DELETE /v1/admin/ai/keys/{keyId}`: Gespeichert sind andere Schlüssel oder eine andere Reihenfolge als `expectedKeyIds`, oder es gibt keinen mit dieser Id; nichts wurde geändert |
-| `ai-provider-unavailable` | 502 | – | `POST /v1/admin/ai/keys`: Der Test beim KI-Anbieter hat kein Ergebnis, nichts wurde gespeichert |
+| `ai-provider-unavailable` | 502 | – | `POST /v1/admin/ai/keys` und `PUT /v1/admin/ai/models/{actionKind}`: Der Test beim KI-Anbieter hat kein Ergebnis, nichts wurde gespeichert |
 | `account-not-found` | 404 | – | `POST /v1/admin/accounts/credits` und `POST /v1/admin/accounts/credit-corrections`: Es gibt kein Konto mit dieser ID, oder seine Löschung hat begonnen ([Korrekturen von Credits](#korrekturen-von-credits)) |
 | `credit-balance-insufficient` | 409 | – | `POST /v1/admin/accounts/credit-corrections`: Der Abzug ist größer als der Kontostand, nichts wurde gebucht; mit dem Kontostand im Feld `balance` |
 | `credit-balance-locked` | 409 | – | `POST /v1/admin/accounts/credit-corrections`: Das Konto ist nach einer Erstattung gesperrt, nichts wurde gebucht |
@@ -727,7 +800,7 @@ Fehler, auf die Clients eigens reagieren, sind Problem Details mit `type` `tag:m
 | `request-too-large` | 413 | – | `/v1/sync`: Body über `Sync:MaxRequestBytes` oder mehr Kommandos als `Sync:MaxCommandsPerRequest`; mit den Feldern `maxRequestBytes` und `maxCommandsPerRequest` |
 | `rate-limited` | 429 | `Retry-After` | `/v1/sync`: zu viele Anfragen je Gerät oder Konto oder zu viele Kommandos je Konto ([sync.md](sync.md#grenzen)); Endpunkte des Teilens und der Abo-Teilung: zu viele Einladungen, Vorschauen und Beitritte oder übrige Vorgänge je Konto, zusammen gezählt ([Teilen](#teilen)); `GET /v1/sync/live`: zu viele Verbindungsaufbauten je Gerät oder schon die Höchstzahl an Verbindungen des Kontos ([Live-Kanal](#live-kanal)); `POST /v1/users/me/purchases`: zu viele Meldungen je Konto ([Abo](#abo)) |
 | `store-unavailable` | 502 | – | `POST /v1/users/me/purchases`: RevenueCat ist nicht erreichbar, antwortet unlesbar oder lehnt die Anfrage ab, oder die Reihenfolge der Antworten ist offen; der gespeicherte Stand bleibt ([Abo](#abo)) |
-| `invalid-request` | 400, 415 | – | `/v1/sync`: Geräte-ID fehlt oder ist keine UUID v4, Body kein JSON oder Rahmen falsch (400); `Content-Type` fehlt (415). `GET /v1/sync/live`: Geräte-ID fehlt oder ist keine UUID v4 (400). `PUT /v1/users/me/display-name`: Body oder `displayName` fehlt (400). Vorschau und Beitritt, auch die der Abo-Teilung: Body oder `secret` fehlt; Anbieten des Besitzes: Body oder `memberId` fehlt; Beitritt, Mitglied entfernen, Verlassen, Teilen beenden, die Vorgänge am Besitz und in der Abo-Teilung die an einem Beitritt und an einem Angebot, Entfernen und Austritt: `Murmli-Operation-Id` fehlt oder ist keine UUID v4, oder unter ihr ist schon etwas anderes gespeichert (400). `GET /v1/credits/bookings`: `cursor` ist nicht lesbar (400). `PUT /v1/admin/settings/{name}`: Body oder `value` fehlt (400). `GET /v1/admin/ai/usage`: Der Zeitraum ist nicht erlaubt ([Verbrauch der KI](#verbrauch-der-ki), 400). `POST /v1/admin/ai/prices`, `PUT` und `DELETE /v1/admin/ai/prices/{priceId}`: Im Body fehlt etwas, oder ein Wert ist nicht erlaubt ([Preise der KI](#preise-der-ki), 400). `POST /v1/admin/ai/keys`, `PUT /v1/admin/ai/keys/{keyId}/position` und `DELETE /v1/admin/ai/keys/{keyId}`: ebenso ([Schlüssel der KI](#schlüssel-der-ki), 400). `POST /v1/admin/accounts/search`, `POST /v1/admin/accounts/credits` und `POST /v1/admin/accounts/credit-corrections`: ebenso, bei der Korrektur auch, wenn `Murmli-Operation-Id` fehlt oder keine UUID v4 ist ([Korrekturen von Credits](#korrekturen-von-credits), 400) |
+| `invalid-request` | 400, 415 | – | `/v1/sync`: Geräte-ID fehlt oder ist keine UUID v4, Body kein JSON oder Rahmen falsch (400); `Content-Type` fehlt (415). `GET /v1/sync/live`: Geräte-ID fehlt oder ist keine UUID v4 (400). `PUT /v1/users/me/display-name`: Body oder `displayName` fehlt (400). Vorschau und Beitritt, auch die der Abo-Teilung: Body oder `secret` fehlt; Anbieten des Besitzes: Body oder `memberId` fehlt; Beitritt, Mitglied entfernen, Verlassen, Teilen beenden, die Vorgänge am Besitz und in der Abo-Teilung die an einem Beitritt und an einem Angebot, Entfernen und Austritt: `Murmli-Operation-Id` fehlt oder ist keine UUID v4, oder unter ihr ist schon etwas anderes gespeichert (400). `GET /v1/credits/bookings`: `cursor` ist nicht lesbar (400). `PUT /v1/admin/settings/{name}`: Body oder `value` fehlt (400). `GET /v1/admin/ai/usage`: Der Zeitraum ist nicht erlaubt ([Verbrauch der KI](#verbrauch-der-ki), 400). `POST /v1/admin/ai/prices`, `PUT` und `DELETE /v1/admin/ai/prices/{priceId}`: Im Body fehlt etwas, oder ein Wert ist nicht erlaubt ([Preise der KI](#preise-der-ki), 400). `PUT /v1/admin/ai/models/{actionKind}`: ebenso ([Modelle der KI](#modelle-der-ki), 400). `POST /v1/admin/ai/keys`, `PUT /v1/admin/ai/keys/{keyId}/position` und `DELETE /v1/admin/ai/keys/{keyId}`: ebenso ([Schlüssel der KI](#schlüssel-der-ki), 400). `POST /v1/admin/accounts/search`, `POST /v1/admin/accounts/credits` und `POST /v1/admin/accounts/credit-corrections`: ebenso, bei der Korrektur auch, wenn `Murmli-Operation-Id` fehlt oder keine UUID v4 ist ([Korrekturen von Credits](#korrekturen-von-credits), 400) |
 
 ## Entscheidungen
 
@@ -737,8 +810,8 @@ Fehler, auf die Clients eigens reagieren, sind Problem Details mit `type` `tag:m
 | Route-Handler beim Build erzeugt (`EnableRequestDelegateGenerator`) statt zur Laufzeit übersetzt | Grund und Messung stehen in [ci.md](ci.md#entscheidungen). Ein leerer Wert eines optionalen Query-Parameters, der kein String ist (`?from=`, `?removeFromLists=`), gilt dadurch als nicht angegeben; zur Laufzeit übersetzt wäre er eine 400. |
 | Kein `WithGroupName("v1")` | Mit nur dem Dokument `v1` landen alle Endpunkte ohnehin darin, ab einer zweiten Version setzt Asp.Versioning die Gruppennamen. |
 | Schalter `OpenApi:Enabled` statt `IsDevelopment()` | Die API läuft in Azure Dev als Production, `Development` setzt nur `aspire run` über die launchSettings. |
-| Problem Details über `AddProblemDetails()` | `UseExceptionHandler()` ohne Pfad braucht den `IProblemDetailsService`. Über ihn schreiben auch `TypedResults.ValidationProblem` (400) und `TypedResults.Problem` (502 beim Löschen des Kontos, 503 bei einer Störung der Datenbank, 400, 410, 413, 415 und 429 von `/v1/sync`, 400, 409 und 410 beim Setzen des Anzeigenamens, 400, 403, 404, 409, 410 und 429 der Endpunkte des Teilens und der Abo-Teilung, 400, 410 und 429 des Live-Kanals, 400 und 410 der Endpunkte zu Credits, 410, 429 und 502 beim Melden eines Kaufs, 403 unter `/v1/admin`, 400, 404, 409 und 410 der Endpunkte zu den Einstellungen, zu den Preisen der KI und zu den Korrekturen von Credits dort, 400, 409, 410 und 502 der Endpunkte zu den Schlüsseln der KI dort, 400 beim Verbrauch der KI dort) samt `traceId`, ohne JSON im `Accept`-Header schreiben die beiden ihre Problem Details selbst. Ebenso die 500 der `UserTelemetryMiddleware`, ohne JSON im `Accept`-Header wie die des Handlers ohne Body. |
-| Zahlen im JSON der API streng (`ConfigureHttpJsonOptions` mit `NumberHandling = JsonNumberHandling.Strict`) | Eine Zahl in einem String gilt wie im Rahmen von `/v1/sync` als falscher Typ; Bodys, die Minimal API bindet, lesen Zahlen nur als Zahlen (derzeit binden `PUT /v1/users/me/display-name`, Vorschau, Beitritt und das Anbieten des Besitzes, Vorschau und Beitritt der Abo-Teilung, `PUT /v1/admin/settings/{name}`, die Änderungen an den [Preisen](#preise-der-ki) und [Schlüsseln der KI](#schlüssel-der-ki) und die Endpunkte zu den [Korrekturen von Credits](#korrekturen-von-credits) einen Body, mit Zahlen nur die Preise, das Verschieben eines Schlüssels und eine Korrektur). Das OpenAPI-Dokument beschreibt Zahlen als `integer` bzw. `number` statt als Zahl oder String mit `pattern`, was ein Client-Generator für Flutter sonst für jede Zahl übernähme. Gemeint ist nur `JsonNumberHandling.Strict`, nicht die Vorgabe `JsonSerializerOptions.Strict`. Verworfen: die Web-Standards (`AllowReadingFromString`). |
+| Problem Details über `AddProblemDetails()` | `UseExceptionHandler()` ohne Pfad braucht den `IProblemDetailsService`. Über ihn schreiben auch `TypedResults.ValidationProblem` (400) und `TypedResults.Problem` (502 beim Löschen des Kontos, 503 bei einer Störung der Datenbank, 400, 410, 413, 415 und 429 von `/v1/sync`, 400, 409 und 410 beim Setzen des Anzeigenamens, 400, 403, 404, 409, 410 und 429 der Endpunkte des Teilens und der Abo-Teilung, 400, 410 und 429 des Live-Kanals, 400 und 410 der Endpunkte zu Credits, 410, 429 und 502 beim Melden eines Kaufs, 403 unter `/v1/admin`, 400, 404, 409 und 410 der Endpunkte zu den Einstellungen, zu den Preisen der KI und zu den Korrekturen von Credits dort, 400, 409, 410 und 502 der Endpunkte zu den Modellen und zu den Schlüsseln der KI dort, bei den Modellen auch 404, 400 beim Verbrauch der KI dort) samt `traceId`, ohne JSON im `Accept`-Header schreiben die beiden ihre Problem Details selbst. Ebenso die 500 der `UserTelemetryMiddleware`, ohne JSON im `Accept`-Header wie die des Handlers ohne Body. |
+| Zahlen im JSON der API streng (`ConfigureHttpJsonOptions` mit `NumberHandling = JsonNumberHandling.Strict`) | Eine Zahl in einem String gilt wie im Rahmen von `/v1/sync` als falscher Typ; Bodys, die Minimal API bindet, lesen Zahlen nur als Zahlen (derzeit binden `PUT /v1/users/me/display-name`, Vorschau, Beitritt und das Anbieten des Besitzes, Vorschau und Beitritt der Abo-Teilung, `PUT /v1/admin/settings/{name}`, die Änderungen an den [Preisen](#preise-der-ki), [Modellen](#modelle-der-ki) und [Schlüsseln der KI](#schlüssel-der-ki) und die Endpunkte zu den [Korrekturen von Credits](#korrekturen-von-credits) einen Body, mit Zahlen nur die Preise, das Verschieben eines Schlüssels und eine Korrektur). Das OpenAPI-Dokument beschreibt Zahlen als `integer` bzw. `number` statt als Zahl oder String mit `pattern`, was ein Client-Generator für Flutter sonst für jede Zahl übernähme. Gemeint ist nur `JsonNumberHandling.Strict`, nicht die Vorgabe `JsonSerializerOptions.Strict`. Verworfen: die Web-Standards (`AllowReadingFromString`). |
 | Suchbegriff im Query-String | Suchbegriffe sind keine Gesundheitsdaten, „Keine Gesundheitsdaten in URLs“ greift nicht. |
 | Tage in [Verbrauch](#verbrauch-der-ki) und [Preisen der KI](#preise-der-ki) als `yyyy-MM-dd`, den Zeitraum ohne Angabe bestimmt der Server | Ein Kalendertag ist kein Zeitpunkt: Als Unix-Millisekunden müsste jeder Client die deutsche Zeitzone selbst umrechnen. Heute nach der Uhr des Browsers wäre in einer anderen Zeitzone oder mit falscher Uhr ein anderer Tag, und nur mit dem `TimeProvider` des Servers lässt es sich testen. |
 | Preise und Kosten der KI als Zahl | Ein Betrag hat höchstens 12 Ziffern, eine Zahl in JavaScript hält ihn genau, und Kosten zeigt der Admin-Bereich nur an, ohne sie zu addieren. Verworfen: Text wie bei den Einstellungen (nötig ist er dort nur, um auch einen ungültigen Eintrag zu zeigen, und ungültige Beträge lässt die Tabelle nicht zu). |

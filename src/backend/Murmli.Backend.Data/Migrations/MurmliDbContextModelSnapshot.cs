@@ -147,6 +147,76 @@ namespace Murmli.Backend.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Murmli.Backend.Data.Ai.AiActionModel", b =>
+                {
+                    b.Property<string>("ActionKind")
+                        .HasColumnType("text")
+                        .HasColumnName("action_kind");
+
+                    b.Property<string>("Model")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("model");
+
+                    b.Property<string>("Provider")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("provider");
+
+                    b.HasKey("ActionKind")
+                        .HasName("pk_action_models");
+
+                    b.ToTable("action_models", "ai");
+                });
+
+            modelBuilder.Entity("Murmli.Backend.Data.Ai.AiActionModelChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<string>("ActionKind")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("action_kind");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<string>("NewModel")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("new_model");
+
+                    b.Property<string>("NewProvider")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("new_provider");
+
+                    b.Property<string>("OldModel")
+                        .HasColumnType("text")
+                        .HasColumnName("old_model");
+
+                    b.Property<string>("OldProvider")
+                        .HasColumnType("text")
+                        .HasColumnName("old_provider");
+
+                    b.HasKey("Id")
+                        .HasName("pk_action_model_changes");
+
+                    b.HasIndex("AccountId")
+                        .HasDatabaseName("ix_action_model_changes_account_id");
+
+                    b.ToTable("action_model_changes", "ai");
+                });
+
             modelBuilder.Entity("Murmli.Backend.Data.Ai.AiModelPrice", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1743,6 +1813,15 @@ namespace Murmli.Backend.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_statuses_scopes_scope_id");
+                });
+
+            modelBuilder.Entity("Murmli.Backend.Data.Ai.AiActionModelChange", b =>
+                {
+                    b.HasOne("Murmli.Backend.Data.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_action_model_changes_users_account_id");
                 });
 
             modelBuilder.Entity("Murmli.Backend.Data.Ai.AiModelPriceChange", b =>
