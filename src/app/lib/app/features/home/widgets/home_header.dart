@@ -17,6 +17,7 @@ class HomeHeader extends StatelessWidget {
     this.titleTapHint,
     this.onTitleLongPress,
     this.titleLongPressLabel,
+    this.titleAccessory,
     this.trailing,
     super.key,
   });
@@ -27,6 +28,7 @@ class HomeHeader extends StatelessWidget {
   final String? titleTapHint;
   final VoidCallback? onTitleLongPress;
   final String? titleLongPressLabel;
+  final Widget? titleAccessory;
 
   /// Replaces the settings button, which every tab without its own trailing
   /// widget shows at the far right.
@@ -40,6 +42,7 @@ class HomeHeader extends StatelessWidget {
     titleTapHint: titleTapHint,
     onTitleLongPress: onTitleLongPress,
     titleLongPressLabel: titleLongPressLabel,
+    titleAccessory: titleAccessory,
     trailing:
         trailing ??
         RoundIconButton(

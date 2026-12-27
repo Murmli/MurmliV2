@@ -12,7 +12,9 @@ import '../../../../ui_kit/foundations/app_symbols.dart';
 import '../../../home/widgets/home_header.dart';
 import '../../models/screen/shopping_list_screen_state.dart';
 import '../../providers/screen/shopping_list_screen_state_provider.dart';
+import '../../providers/sharing/members/shopping_list_members_provider.dart';
 import '../../views/lists/shopping_list_name.dart';
+import '../../views/sharing/members/shopping_list_member_circles.dart';
 import '../dialogs/shopping_list_dialogs.dart';
 import '../sheets/open_shopping_list_menu.dart';
 import '../sheets/open_shopping_list_switcher.dart';
@@ -33,6 +35,9 @@ class ShoppingListHeader extends ConsumerWidget {
       ShoppingListScreenNoList() => translations.shoppingList.lists.headerTitle,
       _ => translations.home.tabs.shoppingList.title,
     };
+    final members = state is ShoppingListScreenOpened && state.isShared
+        ? ref.watch(shoppingListMembersProvider(state.listId)).value
+        : null;
     final canOpenSwitcher = state is! ShoppingListScreenLoading;
     final showsOfflineBadge =
         state is ShoppingListScreenOpened &&
@@ -63,6 +68,9 @@ class ShoppingListHeader extends ConsumerWidget {
           titleLongPressLabel: state is ShoppingListScreenOpened
               ? translations.shoppingList.menu.rename
               : null,
+          titleAccessory: members == null
+              ? null
+              : ShoppingListMemberCircles(members: members),
           trailing: RoundIconButton(
             icon: Symbols.more_horiz_rounded,
             tooltip: translations.shoppingList.menu.tooltip,
