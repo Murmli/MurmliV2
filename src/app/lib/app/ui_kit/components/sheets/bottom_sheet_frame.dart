@@ -34,6 +34,9 @@ class BottomSheetFrame extends StatelessWidget {
   // Board "Sheet 20 20 34": keeps content clear of the home gesture zone.
   static const double _homeGestureZoneInset = 34;
 
+  /// Room for title and actions in a low window, such as a phone in landscape.
+  static const double _minimumHeightCap = 340;
+
   final String? title;
   final Widget? header;
   final Widget child;
@@ -55,7 +58,7 @@ class BottomSheetFrame extends StatelessWidget {
             : windowHeight;
         final maxHeight = min(
           availableHeight,
-          height.maxHeightFactor * windowHeight,
+          max(height.maxHeightFactor * windowHeight, _minimumHeightCap),
         );
         final sheet = ConstrainedBox(
           constraints: BoxConstraints(maxHeight: maxHeight),

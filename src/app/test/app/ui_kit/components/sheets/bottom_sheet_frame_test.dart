@@ -166,6 +166,30 @@ void main() {
       expect(_frameHeight(tester), 0.6 * _windowHeight);
     });
 
+    testWidgets('capped leaves room for title and actions in a low window', (
+      tester,
+    ) async {
+      tester.view
+        ..physicalSize = const Size(667, 375)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      unawaited(
+        showAppBottomSheet<void>(
+          await pumpDialogHost(tester),
+          builder: (context, close) => const BottomSheetFrame(
+            title: 'Title',
+            height: BottomSheetHeight.capped,
+            actions: SizedBox(height: 160),
+            child: Text('Content'),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Content').hitTestable(), findsOneWidget);
+    });
+
     testWidgets('switching from capped to fit content is final after one '
         'pump under reduced motion', (tester) async {
       _useWindow(tester);
