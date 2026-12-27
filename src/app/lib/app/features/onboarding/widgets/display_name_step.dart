@@ -37,9 +37,13 @@ class DisplayNameStep extends HookConsumerWidget {
       if (!context.mounted) {
         return null;
       }
+      final isConfirmed =
+          ref.read(knownAccountProfileProvider)?.displayNameConfirmed ?? false;
       switch (result) {
         case DisplayNameChanged():
+        case _ when isConfirmed:
           showHome();
+          return null;
         case DisplayNameChangeUnanswered() || DisplayNameChangeFailed():
           isSignOutOffered.value = true;
         case DisplayNameInvalid() || DisplayNameChangeLimitReached():

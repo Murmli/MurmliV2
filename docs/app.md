@@ -90,7 +90,7 @@ Nach der Anmeldung fragt eine eigene Seite (`DisplayNamePage`, Route `DisplayNam
 - `DisplayNameGuard` steht nach `SignInGuard` an jeder geschützten Route außer der des Schritts und leitet zu ihm, solange `displayNameStepDueProvider` wahr ist: Name bekannt und unbestätigt ([sync.md](sync.md#anzeigename-in-der-app)) und Netz laut `networkAvailableProvider`. Ist der Name unbekannt oder das Gerät offline, kommt die Person in die App.
 - Wird er erst in der laufenden App wahr (Name kommt mit einer Runde, Netz kehrt zurück), öffnet ein Listener in `MurmliApp` den Schritt von jeder Seite aus, nicht von der Onboarding-Seite, die sich nach der Anmeldung selbst ersetzt, und nicht, wenn der Schritt schon offen ist.
 - Direkt nach einem Neustart ist der gespeicherte Name noch nicht gelesen, deshalb kann kurz die Startseite erscheinen.
-- Der Schritt ist die einzige Seite im Stapel, Zurück führt nicht in die App. Hinaus führen das Bestätigen (auch auf einem anderen Gerät), ohne Netz „Ohne Internet weiter“ und nach einem Fehlschlag ohne fachlichen Grund „Abmelden“.
+- Der Schritt ist die einzige Seite im Stapel, Zurück führt nicht in die App. Hinaus führen das Bestätigen (auch auf einem anderen Gerät, während eine eigene Anfrage läuft erst, wenn diese beendet ist), ohne Netz „Ohne Internet weiter“ und nach einem Fehlschlag ohne fachlichen Grund „Abmelden“.
 - Fehler stehen am Feld (`displayNameChangeMessage`), der allgemeine Fehlerdialog erscheint nicht. Die Anfrage hat keine Zeitgrenze.
 
 ### Ablauf und Session

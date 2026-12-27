@@ -233,6 +233,24 @@ void main() {
       expect(find.byType(DisplayNamePage), findsNothing);
     });
 
+    testWidgets('a name confirmed on another device while the submission runs '
+        'leads home when the submission fails', (tester) async {
+      final container = await pumpNameStep(tester);
+      final answer = Completer<ResponseBody>();
+      answerChange(container, () => answer.future);
+      await tester.tap(confirmButton());
+      await tester.pump(const Duration(seconds: 1));
+      await confirmOnAnotherDevice(tester, container);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byType(DisplayNamePage), findsOneWidget);
+
+      answer.completeError(const SocketException('offline'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HomePage), findsOneWidget);
+      expect(find.byType(DisplayNamePage), findsNothing);
+    });
+
     testWidgets(
       'the system back does not lead into the app',
       variant: TargetPlatformVariant.only(TargetPlatform.android),
