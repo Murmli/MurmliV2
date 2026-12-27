@@ -1,0 +1,62 @@
+@switch (current()) {
+	@case (null) {}
+	@case ("not-loaded") {
+		<p role="alert" appMessage="error">
+			Das aktuelle Modell konnte nicht geladen werden. Es wurde nichts gespeichert. Deine Eingabe ist noch da, bitte versuche es erneut.
+		</p>
+	}
+	@case ("unchanged") {
+		<p role="alert" appMessage="error">Dieses Modell ist schon eingetragen.</p>
+	}
+	@case ("rejected") {
+		<p role="alert" appMessage="error">
+			Der Server hat die Eingabe abgelehnt. Es wurde nichts gespeichert. Deine Eingabe ist noch da, bitte prüfe sie.
+		</p>
+	}
+	@case ("conflict") {
+		<p role="alert" appMessage="warning">
+			Das Modell wurde inzwischen geändert, jetzt gilt {{ describeModel(model()) }}. Es wurde nichts gespeichert. Deine Eingabe ist noch da, entscheide neu.
+		</p>
+	}
+	@case ("conflict-not-loaded") {
+		<p role="alert" appMessage="warning">
+			Das Modell wurde inzwischen geändert, der aktuelle Stand konnte aber nicht geladen werden. Es wurde nichts gespeichert.
+		</p>
+	}
+	@case ("failed") {
+		<p role="alert" appMessage="error">Das Speichern ist fehlgeschlagen. Bitte versuche es erneut.</p>
+	}
+	@case ("outcome-unknown") {
+		<p role="alert" appMessage="warning">
+			Es ist unklar, ob die Änderung gespeichert wurde. Lade die Modelle neu, bevor du es noch einmal versuchst.
+		</p>
+	}
+	@default {
+		<p role="alert" appMessage="error">
+			@switch (current()) {
+				@case ("unknownModel") {
+					Der Anbieter kennt dieses Modell nicht.
+				}
+				@case ("forbidden") {
+					Der Schlüssel darf dieses Modell nicht nutzen.
+				}
+				@case ("requestRejected") {
+					Der Anbieter hat den Testaufruf mit diesem Modell abgelehnt. Vielleicht kann es nicht, was diese Aktion braucht.
+				}
+				@case ("outputTruncated") {
+					Die Antwort des Modells war zu lang und wurde abgeschnitten.
+				}
+				@case ("answerUnusable") {
+					Die Antwort des Modells war nicht brauchbar.
+				}
+				@case ("noUsableKey") {
+					Es gibt keinen nutzbaren Schlüssel. Prüfe zuerst die Schlüssel der KI.
+				}
+				@case ("unavailable") {
+					Der Anbieter ist gerade nicht erreichbar, das Modell konnte nicht getestet werden.
+				}
+			}
+			Es wurde nichts gespeichert. Deine Eingabe ist noch da.
+		</p>
+	}
+}
