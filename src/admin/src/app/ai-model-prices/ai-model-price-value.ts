@@ -37,10 +37,10 @@ export function readAmount(entry: string): number | AmountError {
 	}
 	// 1.234 means 1234 to a German reader and little more than 1 to an English one.
 	// 1.234,5 is clear, but only this reason names the dot that has to go.
-	if (/^[1-9]\d{0,2}(?:\.\d{3})+(?:,\d+)?$/.test(text)) {
+	if (/^[1-9]\d{0,2}(?:\.\d{3})+(?:,\d*)?$/.test(text)) {
 		return "ambiguous";
 	}
-	const match = /^\d+(?:[.,](\d+))?$/.exec(text);
+	const match = /^\d+(?:[.,](\d*))?$/.exec(text);
 	if (match === null) {
 		return "unreadable";
 	}

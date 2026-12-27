@@ -92,18 +92,18 @@
 							}
 						</fieldset>
 						@let amountField = correctionForm.amount();
-						@let hasAmountError = isRefused() && amountField.invalid();
+						@let hasAmountError = (isRefused() || amountField.dirty()) && amountField.invalid();
 						<div class="flex flex-col gap-2">
 							<label hlmLabel class="max-w-xs flex-col items-stretch">
 								Menge
-								<input type="text" inputmode="numeric" autocomplete="off" class="field" [formField]="correctionForm.amount" [attr.aria-invalid]="hasAmountError" [attr.aria-describedby]="hasAmountError ? amountField.name() + '-error' : null">
+								<input type="text" appNumberField="whole" class="field" [formField]="correctionForm.amount" [attr.aria-invalid]="hasAmountError" [attr.aria-describedby]="hasAmountError ? amountField.name() + '-error' : null">
 							</label>
 							@if (hasAmountError) {
 								<p role="alert" appMessage="error" [id]="amountField.name() + '-error'">Gib eine ganze Zahl von 1 bis {{ describeAmount(maximumAmount) }} ein.</p>
 							}
 						</div>
 						@let reasonField = correctionForm.reason();
-						@let hasReasonError = isRefused() && reasonField.invalid();
+						@let hasReasonError = (isRefused() || reasonField.dirty()) && reasonField.invalid();
 						<div class="flex flex-col gap-2">
 							<label hlmLabel class="flex-col items-stretch">
 								Begründung
@@ -149,7 +149,9 @@
 								</p>
 							}
 							@case ("booked") {
-								<p role="status" appMessage="success">Die Korrektur ist gebucht, der Kontostand beträgt jetzt {{ describeAmount(account.balance) }}.</p>
+								@if (!isRefused() && !correctionForm().dirty()) {
+									<p role="status" appMessage="success">Die Korrektur ist gebucht, der Kontostand beträgt jetzt {{ describeAmount(account.balance) }}.</p>
+								}
 							}
 						}
 						<div>

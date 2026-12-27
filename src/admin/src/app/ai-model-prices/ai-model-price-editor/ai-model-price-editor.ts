@@ -22,6 +22,7 @@ import { HlmLabelImports } from "@spartan-ng/helm/label";
 import { ConfirmDialog } from "../../shared/confirm-dialog/confirm-dialog";
 import { DateField } from "../../shared/date-field";
 import { Message } from "../../shared/message/message";
+import { NumberField } from "../../shared/number-field";
 import { ProgressMessage } from "../../shared/progress-message/progress-message";
 import type { AiModelPrice } from "../ai-model-price";
 import {
@@ -46,6 +47,7 @@ import {
 		HlmButtonImports,
 		HlmLabelImports,
 		Message,
+		NumberField,
 		ProgressMessage,
 	],
 	selector: "app-ai-model-price-editor",

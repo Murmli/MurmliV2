@@ -184,7 +184,7 @@ function readDurationDraft(draft: SettingDraft): bigint | null {
 		return null;
 	}
 	const [, wholeSeconds, fraction = ""] =
-		/^(.*?)(?:,(\d{1,7}))?$/.exec(seconds.trim()) ?? [];
+		/^(.*?)(?:,(\d{1,7})|(?<=\d),)?$/.exec(seconds.trim()) ?? [];
 	return [
 		readAmount(days, ticksPerDay),
 		readAmount(hours, ticksPerHour),

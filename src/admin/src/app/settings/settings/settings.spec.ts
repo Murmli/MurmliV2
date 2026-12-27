@@ -7,6 +7,7 @@ import {
 	tokenUrl,
 } from "../../../testing/backend";
 import {
+	accepts,
 	answer,
 	click,
 	fill,
@@ -212,7 +213,7 @@ describe("Settings", () => {
 		[
 			retention,
 			["", "", "", ""],
-			"Gib die Dauer in ganzen Zahlen ein. Erlaubt: 1 Tag bis 77 Tage.",
+			"Gib die Dauer in ganzen Zahlen ein, Sekunden auch mit Komma. Erlaubt: 1 Tag bis 77 Tage.",
 		],
 	])(
 		"names the reason instead of asking for a confirmation: $name with %j",
@@ -227,6 +228,41 @@ describe("Settings", () => {
 			expect(readDialog()).toBeNull();
 		},
 	);
+
+	it.each([
+		[credits, [false]],
+		[retention, [false, false, false, true]],
+	])(
+		"takes a typed comma only in the seconds of a duration: $name",
+		async (setting, accepted) => {
+			await show(setting);
+			page.querySelector<HTMLButtonElement>("tbody button")?.click();
+			await settle();
+
+			expect(
+				Array.from(page.querySelectorAll("form input"), (input) =>
+					accepts(input, ","),
+				),
+			).toEqual(accepted);
+		},
+	);
+
+	it("explains an entry as soon as it is invalid and withdraws the message once it is valid", async () => {
+		await show(credits);
+		await click("Ändern: Startguthaben");
+
+		expect(readAlerts()).toEqual([]);
+
+		await enter("1.5");
+
+		expect(readAlerts()).toEqual([
+			"Gib eine ganze Zahl ein. Erlaubt: 3 bis 4.000.",
+		]);
+
+		await enter("15");
+
+		expect(readAlerts()).toEqual([]);
+	});
 
 	it("sends nothing before the confirmation and nothing after a cancellation with Escape", async () => {
 		await show(credits);

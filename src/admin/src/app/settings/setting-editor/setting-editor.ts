@@ -21,6 +21,7 @@ import { HlmButtonImports } from "@spartan-ng/helm/button";
 import { HlmLabelImports } from "@spartan-ng/helm/label";
 import { ConfirmDialog } from "../../shared/confirm-dialog/confirm-dialog";
 import { Message } from "../../shared/message/message";
+import { NumberField } from "../../shared/number-field";
 import { ProgressMessage } from "../../shared/progress-message/progress-message";
 import type { Setting } from "../setting";
 import { type SettingOutcome, SettingStore } from "../setting-store";
@@ -46,6 +47,7 @@ type EntryError = ValidationError.WithoutFieldTree;
 		HlmButtonImports,
 		HlmLabelImports,
 		Message,
+		NumberField,
 		ProgressMessage,
 	],
 	selector: "app-setting-editor",

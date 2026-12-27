@@ -7,6 +7,7 @@ import {
 	tokenUrl,
 } from "../../../testing/backend";
 import {
+	accepts,
 	answer,
 	click,
 	fill,
@@ -364,6 +365,35 @@ describe("AiModelPrices", () => {
 			"Gib einen Betrag als Zahl ein, mit Komma vor den Nachkommastellen.",
 			"Der Punkt ist hier nicht eindeutig. Gib den Betrag mit Komma und ohne Punkt ein.",
 		]);
+	});
+
+	it("takes a typed comma but no letter in both amounts", async () => {
+		await show([]);
+		await click("Preis anlegen");
+		const amounts = findInputs().slice(2);
+
+		expect(amounts.map((input) => accepts(input, ","))).toEqual([true, true]);
+		expect(amounts.map((input) => accepts(input, "a"))).toEqual([false, false]);
+	});
+
+	it("explains model and amounts as soon as they are invalid, an incomplete day only after the submit, and withdraws the messages once they are valid", async () => {
+		await show([]);
+		await click("Preis anlegen");
+
+		expect(readAlerts()).toEqual([]);
+
+		// What the browser reports in the middle of typing the year
+		await enter(" ", "0026-03-01", "viel", "1.234");
+
+		expect(readAlerts()).toEqual([
+			"Gib ein Modell ein.",
+			"Gib einen Betrag als Zahl ein, mit Komma vor den Nachkommastellen.",
+			"Der Punkt ist hier nicht eindeutig. Gib den Betrag mit Komma und ohne Punkt ein.",
+		]);
+
+		await enter("model-a", "2026-03-01", "12,", "1234");
+
+		expect(readAlerts()).toEqual([]);
 	});
 
 	it("corrects a price with the state the person saw", async () => {

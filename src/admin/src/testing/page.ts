@@ -66,6 +66,16 @@ export function fill(input: HTMLInputElement, value: string): void {
 	input.dispatchEvent(new Event("input"));
 }
 
+/** Whether the field lets the text in, typed unless another input type is given. */
+export const accepts = (
+	field: Element,
+	data: string,
+	inputType = "insertText",
+) =>
+	field.dispatchEvent(
+		new InputEvent("beforeinput", { cancelable: true, data, inputType }),
+	);
+
 export const readText = (element: Element) =>
 	element.textContent?.replaceAll(/\s+/g, " ").trim();
 

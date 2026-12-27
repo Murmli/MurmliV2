@@ -1,7 +1,7 @@
 <form [formRoot]="priceForm" class="flex max-w-xl flex-col gap-4" [attr.aria-label]="price() ? 'Preis korrigieren' : 'Preis anlegen'">
 	@if (!price()) {
 		@let field = priceForm.model();
-		@let hasError = isRefused() && field.invalid();
+		@let hasError = (isRefused() || field.dirty()) && field.invalid();
 		<div class="flex flex-col gap-2">
 			<label hlmLabel class="flex-col items-stretch">
 				Modell
@@ -35,7 +35,7 @@
 	</div>
 	@for (amount of amounts; track amount) {
 		@let field = priceForm[amount]();
-		@let hasError = isRefused() && field.invalid();
+		@let hasError = (isRefused() || field.dirty()) && field.invalid();
 		<div class="flex flex-col gap-2">
 			<label hlmLabel class="flex-col items-stretch">
 				@switch (amount) {
@@ -46,7 +46,7 @@
 						Output, US-Dollar je Million Tokens
 					}
 				}
-				<input type="text" inputmode="decimal" autocomplete="off" class="field" [formField]="priceForm[amount]" [attr.aria-invalid]="hasError" [attr.aria-describedby]="hasError ? field.name() + '-error' : null">
+				<input type="text" appNumberField="decimal" class="field" [formField]="priceForm[amount]" [attr.aria-invalid]="hasError" [attr.aria-describedby]="hasError ? field.name() + '-error' : null">
 			</label>
 			@if (hasError) {
 				<p role="alert" appMessage="error" [id]="field.name() + '-error'">
