@@ -1,8 +1,4 @@
-import type {
-	AiModelPrice,
-	AiModelPriceChange,
-	AiModelPriceState,
-} from "./ai-model-price";
+import type { AiModelPriceChange, AiModelPriceState } from "./ai-model-price";
 
 /** What a person enters. */
 export interface AiModelPriceDraft {
@@ -75,12 +71,15 @@ export function describeChange({
 	return newState === null ? "Gelöscht" : "Korrigiert";
 }
 
-export function createDraft(price?: AiModelPrice): AiModelPriceDraft {
+export function createDraft(
+	model: string,
+	state?: AiModelPriceState,
+): AiModelPriceDraft {
 	return {
-		model: price?.model ?? "",
-		validFrom: price?.state.validFrom ?? "",
-		input: formatAmount(price?.state.inputPerMillionTokens),
-		output: formatAmount(price?.state.outputPerMillionTokens),
+		model,
+		validFrom: state?.validFrom ?? "",
+		input: formatAmount(state?.inputPerMillionTokens),
+		output: formatAmount(state?.outputPerMillionTokens),
 	};
 }
 

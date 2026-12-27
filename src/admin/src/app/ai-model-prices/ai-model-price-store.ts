@@ -61,6 +61,9 @@ export const AiModelPriceStore = signalStore(
 	}),
 	withComputed(({ list, _usage }) => ({
 		_prices: () => (list.hasValue() ? list.value().prices : []),
+		answeredModels: () => (list.hasValue() ? list.value().answeredModels : []),
+		configuredModel: () =>
+			list.hasValue() ? list.value().configuredModel : "",
 		today: () => (_usage.hasValue() ? _usage.value().to : null),
 		isTodayLoading: () => _usage.isLoading(),
 		/** Also while it is loaded again. */

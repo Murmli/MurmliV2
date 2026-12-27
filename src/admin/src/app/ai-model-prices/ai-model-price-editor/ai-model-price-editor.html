@@ -5,18 +5,27 @@
 		<div class="flex flex-col gap-2">
 			<label hlmLabel class="flex-col items-stretch">
 				Modell
-				<input type="text" list="answered-models" autocomplete="off" autocapitalize="none" spellcheck="false" class="field font-mono" [formField]="priceForm.model" [attr.aria-invalid]="hasError" [attr.aria-describedby]="field.name() + '-hint' + (hasError ? ' ' + field.name() + '-error' : '')">
+				<input type="text" autocomplete="off" autocapitalize="none" spellcheck="false" class="field font-mono" [formField]="priceForm.model" [attr.aria-invalid]="hasError" [attr.aria-describedby]="field.name() + '-hint' + (hasError ? ' ' + field.name() + '-error' : '')">
 			</label>
-			<datalist id="answered-models">
-				@if (store.list.hasValue()) {
-					@for (model of store.list.value().answeredModels; track model) {
-						<option [value]="model"></option>
+			@if (store.answeredModels().length) {
+				<div class="flex flex-wrap items-center gap-2">
+					Schon geantwortet haben:
+					@for (answeredModel of store.answeredModels(); track answeredModel) {
+						<button hlmBtn type="button" variant="outline" size="sm" class="h-auto min-h-8 max-w-full py-1 font-mono wrap-anywhere whitespace-normal" [attr.aria-label]="'Als Modell eintragen: ' + answeredModel" [attr.aria-disabled]="isBusy()" (click)="enterModel(answeredModel)">{{ answeredModel }}</button>
 					}
+				</div>
+			}
+			<div class="flex flex-col gap-2 text-muted-foreground" [id]="field.name() + '-hint'">
+				<p>
+					@if (model() === store.configuredModel()) {
+						Eingetragen ist das eingestellte Modell.
+					}
+					Es zählt genau die Kennung, mit der der Anbieter antwortet. Nach der ersten Antwort steht sie hier und im <a routerLink="/ki-verbrauch" class="link">KI-Verbrauch</a>, vorher in der <a href="https://platform.claude.com/docs/de/models/overview" target="_blank" rel="noreferrer" class="link">Modellübersicht von Anthropic</a> (neuer Tab) in der Zeile „Claude API ID“.
+				</p>
+				@if (model() && !store.answeredModels().includes(model())) {
+					<p>Mit dieser Kennung hat noch kein Modell geantwortet.</p>
 				}
-			</datalist>
-			<p class="text-muted-foreground" [id]="field.name() + '-hint'">
-				Gib genau die Kennung ein, mit der der Anbieter antwortet. Sie kann vom eingestellten Modell abweichen. Vorgeschlagen wird, was schon geantwortet hat.
-			</p>
+			</div>
 			@if (hasError) {
 				<p role="alert" appMessage="error" [id]="field.name() + '-error'">Gib ein Modell ein.</p>
 			}

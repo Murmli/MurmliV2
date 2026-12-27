@@ -71,7 +71,12 @@ describe("AiModelPrices", () => {
 		prices: AiModelPrice[],
 		changes: AiModelPriceChange[] = [],
 		answeredModels: string[] = [],
-	): AiModelPriceList => ({ prices, changes, answeredModels });
+	): AiModelPriceList => ({
+		prices,
+		changes,
+		answeredModels,
+		configuredModel: "model-a",
+	});
 
 	const createCreation = ({
 		model,
@@ -267,18 +272,26 @@ describe("AiModelPrices", () => {
 		]);
 	});
 
-	it("suggests the models that have answered and creates a price after the confirmation", async () => {
-		await show([], [], ["model-a", "model-b"]);
+	it("starts a new price with the configured model and replaces it by a chosen one that has answered", async () => {
+		const configured = "Eingetragen ist das eingestellte Modell.";
+		const unanswered = "Mit dieser Kennung hat noch kein Modell geantwortet.";
+		await show([], [], ["model-b", "model-c"]);
 		await click("Preis anlegen");
 
-		expect(
-			Array.from(page.querySelectorAll("datalist option"), (option) =>
-				option.getAttribute("value"),
-			),
-		).toEqual(["model-a", "model-b"]);
+		expect(readEntry()).toEqual(["model-a", "", "", ""]);
+		expect(page.textContent).toContain(configured);
+		expect(page.textContent).toContain(unanswered);
 
-		await enter(" model-new ", "2026-03-01", "0,7", "12,345678");
-		await click("Speichern");
+		await click("Als Modell eintragen: model-c");
+
+		expect(readEntry()).toEqual(["model-c", "", "", ""]);
+		expect(page.textContent).not.toContain(configured);
+		expect(page.textContent).not.toContain(unanswered);
+	});
+
+	it("creates a price after the confirmation", async () => {
+		await show([]);
+		await addPrice(" model-new ", "2026-03-01", "0,7", "12,345678");
 
 		expect(readDialog()).toEqual([
 			"Preis anlegen?",
@@ -537,9 +550,11 @@ describe("AiModelPrices", () => {
 
 	it("locks the entry while it compares it with the database", async () => {
 		const readLocks = () => findInputs().map((input) => input.readOnly);
-		await show([older]);
+		await show([older], [], ["model-b"]);
 		await addPrice("model-a", "2026-03-01", "77", "88");
+		await click("Als Modell eintragen: model-b");
 
+		expect(readEntry()[0]).toBe("model-a");
 		expect(readLocks()).toEqual([true, true, true, true]);
 
 		await showList([]);

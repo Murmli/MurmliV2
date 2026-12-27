@@ -106,7 +106,7 @@ Der Admin-Bereich summiert die Tabelle über einen wählbaren Zeitraum ([#326](h
 Die Auswertung rechnet die Tokens mit den Preisen des Anbieters in US-Dollar um ([#327](https://github.com/Murmli/MurmliV2/issues/327)). Die Preise trägt ein Mensch im Admin-Bereich ein ([admin.md](admin.md#preise-der-ki), Endpunkte in [api.md](api.md#preise-der-ki)). Sie stehen nur in der Datenbank (`ai.model_prices`), echte nie in diesem Repo. Agents ändern Preise nur lokal und in Tests, dort sind alle erfunden.
 
 - Ein Preis besteht aus dem Modell, dem ersten Tag, an dem er gilt, und je einem Betrag für eine Million Input- und Output-Tokens. Er gilt, bis ein neuerer desselben Modells beginnt. Je Modell und Tag gibt es höchstens einen, und 0 ist ein gültiger Betrag.
-- Sein Modell muss Zeichen für Zeichen die Kennung sein, mit der der Anbieter antwortet (`model` in `ai.usages`), nicht die aus `Anthropic:Model`. Schon eine andere Groß- und Kleinschreibung oder ein angehängtes Datum macht daraus ein anderes Modell.
+- Sein Modell muss Zeichen für Zeichen die Kennung sein, mit der der Anbieter antwortet (`model` in `ai.usages`). Bei aktuellen Modellen von Anthropic ist es dieselbe wie in `Anthropic:Model`, bei älteren kann dort ein Alias ohne Datum stehen, während die Antwort die Kennung mit Datum nennt (Stand 2026-12-27). Schon eine andere Groß- und Kleinschreibung oder ein angehängtes Datum macht daraus ein anderes Modell.
 - Jede Antwort zählt mit dem Preis, der an ihrem Tag nach deutscher Zeit galt, am ersten Tag eines Preises also schon mit ihm.
 - Die Kosten je Tag, Modell und Aktionsart sind (Input-Tokens × Input-Betrag + Output-Tokens × Output-Betrag) ÷ 1.000.000, alle übrigen Summen addieren sie. Gerundet wird im Backend nie, erst in der Anzeige des Admin-Bereichs. Ein erfundenes Beispiel: 1.300 Input- und 70 Output-Tokens zu 123,45 $ und 678,90 $ je Million kosten 0,208008 $.
 - Kosten sind nirgends gespeichert. Ein nachgetragener, korrigierter oder gelöschter Preis wirkt deshalb sofort auch auf vergangene Tage. Ein neuer Preis ab einem späteren Tag lässt die Tage davor, wie sie sind.
@@ -148,7 +148,7 @@ Beide Werte sind Pflicht, ohne sie startet die API nicht (`ValidateOnStart`). Di
 | Tests der API und Simulationsumgebung | erfundene Werte in `ApiHost`, `AiProviderHttpMessageHandler` ersetzt den Anbieter |
 | Lasttests | dieselben erfundenen Werte, das Bereinigen ist abgeschaltet |
 
-Einen Standard gibt es nirgends, auch nicht in `appsettings.Development.json`. Echte Schlüssel und das Modell stehen nie im Repo, auch nicht in Tests, Commits oder Pull Requests.
+Einen Standard gibt es nirgends, auch nicht in `appsettings.Development.json`. Echte Schlüssel und das Modell stehen nie im Repo, auch nicht in Tests, Commits oder Pull Requests. Das Modell sehen Konten mit Zugang im Admin-Bereich ([admin.md](admin.md#preise-der-ki)), die Schlüssel niemand: `AddAi()` gibt der API nur den Namen des Modells (`ConfiguredModel`), `AnthropicOptions` bleibt `internal`.
 
 ### Modell wechseln
 
