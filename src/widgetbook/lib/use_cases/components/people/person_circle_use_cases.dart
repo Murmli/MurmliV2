@@ -50,3 +50,35 @@ Widget statesPersonCircle(BuildContext context) => SingleChildScrollView(
     ],
   ),
 );
+
+@widgetbook.UseCase(
+  name: 'Small',
+  type: PersonCircle,
+  path: '[Components]/People',
+)
+Widget smallPersonCircle(BuildContext context) => SingleChildScrollView(
+  padding: const EdgeInsetsDirectional.all(AppSpacing.space24),
+  child: Wrap(
+    spacing: AppSpacing.space16,
+    runSpacing: AppSpacing.space16,
+    children: [
+      for (final color in PersonColor.values)
+        StateCell(
+          label: color.name,
+          child: PersonCircle(
+            name: color.name,
+            color: color,
+            size: PersonCircleSize.small,
+          ),
+        ),
+      const StateCell(
+        label: 'Without name',
+        child: PersonCircle(
+          name: '',
+          color: PersonColor.skyBlue,
+          size: PersonCircleSize.small,
+        ),
+      ),
+    ],
+  ),
+);

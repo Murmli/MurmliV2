@@ -6,6 +6,7 @@ import 'package:app/app/features/shopping_list/views/items/shopping_item_row.dar
 import 'package:app/app/ui_kit/components/people/person_circle.dart';
 import 'package:app/app/ui_kit/components/tiles/check_circle.dart';
 import 'package:app/app/ui_kit/foundations/app_haptics.dart';
+import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -315,26 +316,91 @@ void main() {
       expect(tester.getSize(find.byType(ShoppingItemRow)).height, height);
     });
 
-    for (final textScale in [1.0, 2.0]) {
-      testWidgets('at text scale $textScale a tap on the circle opens the menu '
-          'and a tap on the quantity still toggles', (tester) async {
+    for (final textDirection in TextDirection.values) {
+      testWidgets('in ${textDirection.name} a lone circle ends where a '
+          'quantity ends', (tester) async {
+        double lineEnd(Finder finder) => switch (textDirection) {
+          TextDirection.ltr => tester.getRect(finder).right,
+          TextDirection.rtl => tester.getRect(finder).left,
+        };
+        await _pumpRow(
+          tester,
+          _item(quantity: 3),
+          textDirection: textDirection,
+        );
+        final quantityEnd = lineEnd(find.text('3'));
+
+        await _pumpRow(
+          tester,
+          _item(),
+          textDirection: textDirection,
+          lastChangedBy: _person(),
+        );
+
+        expect(lineEnd(find.byType(PersonCircle)), quantityEnd);
+      });
+
+      for (final textScale in [1.0, 2.0]) {
+        testWidgets('in ${textDirection.name} at text scale $textScale the '
+            'circle stands right before a short quantity', (tester) async {
+          await _pumpRow(
+            tester,
+            _item(quantity: 3),
+            textDirection: textDirection,
+            textScale: textScale,
+            lastChangedBy: _person(),
+          );
+
+          final circle = tester.getRect(find.byType(PersonCircle));
+          final quantity = tester.getRect(find.text('3'));
+          final gap = switch (textDirection) {
+            TextDirection.ltr => quantity.left - circle.right,
+            TextDirection.rtl => circle.left - quantity.right,
+          };
+          expect(gap, AppSpacing.space8);
+        });
+      }
+    }
+
+    for (final (quantity, textScale) in [(2.0, 1.0), (2.0, 2.0), (null, 1.0)]) {
+      testWidgets('with the quantity $quantity at text scale $textScale a tap '
+          'on the circle only toggles and a long press edits', (tester) async {
         final calls = await _pumpRow(
           tester,
-          _item(quantity: 2, unitKey: 'liter'),
+          _item(quantity: quantity),
           lastChangedBy: _person(),
           textScale: textScale,
         );
 
         await tester.tap(find.byType(PersonCircle));
-        expect((calls.toggled, calls.menuOpened, calls.edited), (0, 1, 0));
-
-        await tester.tap(find.text('2 l'));
-        expect((calls.toggled, calls.menuOpened, calls.edited), (1, 1, 0));
+        expect((calls.toggled, calls.menuOpened, calls.edited), (1, 0, 0));
 
         await tester.longPress(find.byType(PersonCircle));
-        expect((calls.toggled, calls.menuOpened, calls.edited), (1, 1, 1));
+        expect((calls.toggled, calls.menuOpened, calls.edited), (1, 0, 1));
       });
     }
+
+    testWidgets('a lone circle below the name belongs to the row and adds only '
+        'its own height', (tester) async {
+      await _pumpRow(tester, _item(), textScale: 2);
+      final nameHeight = tester.getSize(find.text('Milch')).height;
+
+      final calls = await _pumpRow(
+        tester,
+        _item(),
+        lastChangedBy: _person(),
+        textScale: 2,
+      );
+      await tester.tap(find.byType(PersonCircle));
+
+      expect((calls.toggled, calls.menuOpened), (0, 1));
+      expect(
+        tester.getSize(find.byType(ShoppingItemRow)).height,
+        nameHeight +
+            tester.getSize(find.byType(PersonCircle)).height +
+            2 * AppSpacing.space8,
+      );
+    });
 
     testWidgets('without a quantity a tap near the line end still toggles', (
       tester,

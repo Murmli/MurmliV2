@@ -98,7 +98,7 @@ class ShoppingItemRow extends StatelessWidget {
                           child: _RowContent(
                             item: item,
                             lastChangedBy: lastChangedBy,
-                            onQuantityTap: toggleChecked,
+                            onAmountTap: toggleChecked,
                           ),
                         ),
                       ),
@@ -143,12 +143,12 @@ class _RowContent extends StatelessWidget {
   const _RowContent({
     required this.item,
     required this.lastChangedBy,
-    required this.onQuantityTap,
+    required this.onAmountTap,
   });
 
   final ShoppingItem item;
   final ShoppingListMember? lastChangedBy;
-  final VoidCallback onQuantityTap;
+  final VoidCallback onAmountTap;
 
   @override
   Widget build(BuildContext context) {
@@ -162,7 +162,7 @@ class _RowContent extends StatelessWidget {
       isChecked: item.checked,
       isStacked: stacksQuantity,
       lastChangedBy: lastChangedBy,
-      onQuantityTap: onQuantityTap,
+      onTap: onAmountTap,
     );
     final details = Column(
       mainAxisSize: MainAxisSize.min,

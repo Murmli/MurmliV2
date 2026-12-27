@@ -21,6 +21,6 @@ Widget defaultShoppingItemAmount(BuildContext context) => Center(
         context.knobs.boolean(label: 'Changed by another', initialValue: true)
         ? sampleOtherMember
         : null,
-    onQuantityTap: () {},
+    onTap: () {},
   ),
 );
