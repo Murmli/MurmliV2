@@ -119,41 +119,44 @@ class ShoppingListItemDataType implements SyncDataType {
     required String recordId,
     required Map<String, Object?> fields,
     required int time,
-  }) => database
-      .into(database.shoppingListItems)
-      .insert(
-        ShoppingListItemsCompanion.insert(
-          id: recordId,
-          scopeId: scopeId,
-          name: switch (fields['name']) {
-            final String itemName => itemName,
-            _ => '',
-          },
-          quantity: Value(switch (fields['quantity']) {
-            final num quantity => quantity.toDouble(),
-            _ => null,
-          }),
-          unit: Value(switch (fields['unit']) {
-            final String unit => unit,
-            _ => null,
-          }),
-          category: switch (fields['category']) {
-            final String category => category,
-            _ => MarketCategory.miscellaneous.key,
-          },
-          checked: Value(switch (fields['checked']) {
-            final bool checked => checked,
-            _ => false,
-          }),
-          language: switch (fields['language']) {
-            final String language => language,
-            _ => '',
-          },
-          createdAt: time,
-          changedAt: time,
-        ),
-        mode: InsertMode.insertOrIgnore,
-      );
+  }) async {
+    await database
+        .into(database.shoppingListItems)
+        .insert(
+          ShoppingListItemsCompanion.insert(
+            id: recordId,
+            scopeId: scopeId,
+            name: switch (fields['name']) {
+              final String itemName => itemName,
+              _ => '',
+            },
+            quantity: Value(switch (fields['quantity']) {
+              final num quantity => quantity.toDouble(),
+              _ => null,
+            }),
+            unit: Value(switch (fields['unit']) {
+              final String unit => unit,
+              _ => null,
+            }),
+            category: switch (fields['category']) {
+              final String category => category,
+              _ => MarketCategory.miscellaneous.key,
+            },
+            checked: Value(switch (fields['checked']) {
+              final bool checked => checked,
+              _ => false,
+            }),
+            language: switch (fields['language']) {
+              final String language => language,
+              _ => '',
+            },
+            createdAt: time,
+            changedAt: time,
+            changedBy: Value(await _ownMemberId(database, scopeId)),
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
+  }
 
   @override
   Future<void> updateRecordIfPresent(
@@ -191,7 +194,22 @@ class ShoppingListItemDataType implements SyncDataType {
     await (database.update(database.shoppingListItems)..where(
           (item) => item.scopeId.equals(scopeId) & item.id.equals(recordId),
         ))
-        .write(changes.copyWith(changedAt: Value(time)));
+        .write(
+          changes.copyWith(
+            changedAt: Value(time),
+            changedBy: Value(await _ownMemberId(database, scopeId)),
+          ),
+        );
+  }
+
+  /// `null` until the server has confirmed a list created on this device.
+  Future<String?> _ownMemberId(AppDatabase database, String scopeId) async {
+    final ownMember =
+        await (database.select(
+              database.syncMembers,
+            )..where((member) => member.scopeId.equals(scopeId) & member.isOwn))
+            .getSingleOrNull();
+    return ownMember?.memberId;
   }
 
   @override

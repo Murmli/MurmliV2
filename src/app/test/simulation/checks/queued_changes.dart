@@ -41,7 +41,7 @@ void _apply(SyncCommand command, DeviceSnapshot snapshot) {
           fields: fields,
           createdAt: time,
           changedAt: time,
-          changedBy: null,
+          changedBy: _ownMemberIdOf(scopeId, snapshot),
         );
       } else if (isSingleton(dataType)) {
         rows[recordId] = {...row, ..._sentGroups(dataType, fields)};
@@ -57,7 +57,10 @@ void _apply(SyncCommand command, DeviceSnapshot snapshot) {
         rows[recordId] = {
           ...row,
           ..._sentGroups(dataType, fields),
-          if (dataType == shoppingListItem) 'changedAt': time,
+          if (dataType == shoppingListItem) ...{
+            'changedAt': time,
+            'changedBy': _ownMemberIdOf(scopeId, snapshot),
+          },
         };
       }
     case 'delete':
@@ -75,6 +78,12 @@ void _apply(SyncCommand command, DeviceSnapshot snapshot) {
       throw StateError('Unknown command kind ${command.kind}');
   }
 }
+
+String? _ownMemberIdOf(String scopeId, DeviceSnapshot snapshot) => [
+  for (final member in snapshot[$SyncMembersTable.$name]!.values)
+    if (member['scopeId'] == scopeId && member['isOwn'] == true)
+      member['memberId']! as String,
+].singleOrNull;
 
 Map<String, Object?> _sentGroups(
   String dataType,

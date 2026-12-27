@@ -63,6 +63,24 @@ void main() {
         ),
       );
 
+  Future<void> addMembers() => database.batch(
+    (batch) => batch.insertAll(database.syncMembers, [
+      for (final (scopeId, memberId, isOwn) in [
+        ('list', 'member', false),
+        ('list', 'own-member', true),
+        ('other', 'own-member-elsewhere', true),
+      ])
+        SyncMembersCompanion.insert(
+          scopeId: scopeId,
+          memberId: memberId,
+          name: memberId,
+          role: 'member',
+          state: 'active',
+          isOwn: isOwn,
+        ),
+    ]),
+  );
+
   Future<List<String>> readRecipeLinkedItemIds() async => [
     for (final link
         in await database.select(database.shoppingListItemRecipes).get())
@@ -376,6 +394,20 @@ void main() {
       ]);
     });
 
+    test('a new item names the own member of its scope', () async {
+      await addMembers();
+
+      await dataType.createRecordIfMissing(
+        database,
+        scopeId: 'list',
+        recordId: 'item',
+        fields: _validCreate,
+        time: 3000,
+      );
+
+      expect((await readItems()).single.changedBy, 'own-member');
+    });
+
     test('an existing item stays unchanged', () async {
       await writeServerItem(_serverFields);
 
@@ -442,7 +474,29 @@ void main() {
       );
     });
 
+    for (final (description, prepare, changedBy) in [
+      ('the own member of its scope', addMembers, 'own-member'),
+      ('nobody without a known own member', () async {}, null),
+    ]) {
+      test('a change replaces the person of the last change with '
+          '$description', () async {
+        await prepare();
+        await writeServerItem(_serverFields);
+
+        await dataType.updateRecordIfPresent(
+          database,
+          scopeId: 'list',
+          recordId: 'item',
+          fields: {'checked': false},
+          time: 3000,
+        );
+
+        expect((await readItems()).single.changedBy, changedBy);
+      });
+    }
+
     test('a call without known fields changes nothing', () async {
+      await addMembers();
       await writeServerItem(_serverFields);
 
       await dataType.updateRecordIfPresent(
@@ -454,6 +508,7 @@ void main() {
       );
 
       expect((await readItems()).single.changedAt, 2000);
+      expect((await readItems()).single.changedBy, 'member');
       expect((await readItems()).single.language, 'de');
     });
 
