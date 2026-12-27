@@ -4,7 +4,7 @@ using Npgsql;
 
 namespace Murmli.Backend.Api.Tests.Infrastructure;
 
-internal sealed class InterruptedUsageInsert : DbCommandInterceptor
+internal sealed class InterruptedInsert(string table) : DbCommandInterceptor
 {
     public Func<Task> BeforeInsert { get; set; } = () => Task.CompletedTask;
 
@@ -17,7 +17,7 @@ internal sealed class InterruptedUsageInsert : DbCommandInterceptor
         CancellationToken cancellationToken = default
     )
     {
-        if (IsUsageInsert(command))
+        if (IsInsert(command))
         {
             await BeforeInsert();
         }
@@ -32,7 +32,7 @@ internal sealed class InterruptedUsageInsert : DbCommandInterceptor
         CancellationToken cancellationToken = default
     )
     {
-        if (LosesNextAnswer && IsUsageInsert(command))
+        if (LosesNextAnswer && IsInsert(command))
         {
             LosesNextAnswer = false;
             // The row is committed only once its reader is closed
@@ -43,5 +43,5 @@ internal sealed class InterruptedUsageInsert : DbCommandInterceptor
         return result;
     }
 
-    private static bool IsUsageInsert(DbCommand command) => command.CommandText.StartsWith("INSERT INTO ai.usages", StringComparison.Ordinal);
+    private bool IsInsert(DbCommand command) => command.CommandText.StartsWith($"INSERT INTO {table} (", StringComparison.Ordinal);
 }

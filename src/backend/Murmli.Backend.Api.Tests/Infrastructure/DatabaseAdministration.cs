@@ -20,6 +20,8 @@ internal sealed class DatabaseAdministration(string connectionString)
         AND (query = 'LISTEN murmli_sync_live' OR query LIKE 'SELECT pg_notify(%')
         """;
 
+    private const string InsertAiActionModel = "INSERT INTO ai.action_models (action_kind, provider, model) VALUES (@actionKind, @provider, @model)";
+
     private const string InsertAiModelPrice = """
         INSERT INTO ai.model_prices (id, model, valid_from, input_per_million_tokens, output_per_million_tokens)
         VALUES (gen_random_uuid(), @model, @validFrom, @inputPerMillionTokens, @outputPerMillionTokens)
@@ -171,6 +173,18 @@ internal sealed class DatabaseAdministration(string connectionString)
             ("validFrom", validFrom),
             ("inputPerMillionTokens", inputPerMillionTokens),
             ("outputPerMillionTokens", outputPerMillionTokens)
+        );
+
+    // Takes the action kind and the provider as text, since a newer version can know more of them
+    public Task AddAiActionModelAsync(string actionKind, string provider, string model) =>
+        UpdateSingleRowAsync(InsertAiActionModel, ("actionKind", actionKind), ("provider", provider), ("model", model));
+
+    // Only a newer version knows another provider
+    public Task ChangeProviderOfAiActionModelAsync(string actionKind, string provider) =>
+        UpdateSingleRowAsync(
+            "UPDATE ai.action_models SET provider = @provider WHERE action_kind = @actionKind",
+            ("actionKind", actionKind),
+            ("provider", provider)
         );
 
     // Like a key whose key ring entry was encrypted with a lost certificate
@@ -363,6 +377,11 @@ internal sealed class DatabaseAdministration(string connectionString)
 
     public Task<HeldTransaction> BeginAiKeyListInsertAsync(string provider) =>
         HoldAsync("INSERT INTO ai.provider_key_lists (provider, version) VALUES (@provider, 1)", target: null, ("provider", provider));
+
+    public Task<HeldTransaction> LockAiActionModelsAsync() => HoldAsync("SELECT action_kind FROM ai.action_models FOR UPDATE", target: null);
+
+    public Task<HeldTransaction> BeginAiActionModelInsertAsync(string actionKind, string provider, string model) =>
+        HoldAsync(InsertAiActionModel, target: null, ("actionKind", actionKind), ("provider", provider), ("model", model));
 
     public Task<HeldTransaction> BeginLastRequestUpdateAsync(Guid userId, DateOnly lastRequestOn) =>
         HoldAsync("UPDATE identity.users SET last_request_on = @lastRequestOn WHERE id = @target RETURNING id", userId, ("lastRequestOn", lastRequestOn));

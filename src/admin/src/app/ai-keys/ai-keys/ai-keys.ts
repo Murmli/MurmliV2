@@ -109,7 +109,6 @@ export class AiKeys {
 			})),
 		};
 	});
-	protected readonly isRefreshing = signal(false);
 	protected readonly isAdding = signal(false);
 	/** The provider whose history is open. */
 	protected readonly openHistory = signal<string | null>(null);
@@ -129,14 +128,6 @@ export class AiKeys {
 
 	constructor() {
 		replaceLostFocusAfter(this.store.isOutdated, this.heading);
-	}
-
-	protected async refresh(): Promise<void> {
-		if (!this.isRefreshing()) {
-			this.isRefreshing.set(true);
-			await this.store.refresh();
-			this.isRefreshing.set(false);
-		}
 	}
 
 	protected add(): void {

@@ -1,0 +1,46 @@
+<tr class="@max-3xl/page:grid @max-3xl/page:grid-cols-[1fr_auto] @max-3xl/page:gap-x-4 @max-3xl/page:p-4 @3xl/page:align-top">
+	<th scope="row" class="text-left font-medium wrap-anywhere @max-3xl/page:col-span-2 @3xl/page:body-cell">{{ title() }}</th>
+	<td class="@max-3xl/page:mt-2 @3xl/page:body-cell">
+		@if (action().model; as choice) {
+			<p class="font-mono wrap-anywhere">{{ choice.model }}</p>
+			<p class="mt-0.5 text-muted-foreground">{{ describeProvider(choice.provider) }}</p>
+		} @else {
+			<p class="text-muted-foreground">Kein Modell eingetragen</p>
+		}
+	</td>
+	<td class="@max-3xl/page:mt-2 @3xl/page:body-cell @3xl/page:py-1.5">
+		<div class="flex items-center justify-end gap-1">
+			@if (!isEditing()) {
+				<button #editButton hlmBtn type="button" variant="outline" size="sm" [attr.aria-label]="'Ändern: ' + title()" (click)="edit()">Ändern</button>
+			}
+			<button hlmBtn type="button" variant="ghost" size="sm" [attr.aria-expanded]="isHistoryOpen()" [attr.aria-label]="'Verlauf: ' + title()" (click)="isHistoryOpen.set(!isHistoryOpen())">
+				<ng-icon name="lucideHistory" />
+				<span class="@max-3xl/page:hidden">Verlauf</span>
+			</button>
+		</div>
+	</td>
+</tr>
+@if (isSaved()) {
+	<tr class="@max-3xl/page:block">
+		<td colspan="3" class="px-4 pb-4 @max-3xl/page:block @3xl/page:px-6">
+			<p role="status" appMessage="success">Gespeichert. Die Änderung gilt spätestens nach {{ appliesWithin() }} überall.</p>
+		</td>
+	</tr>
+}
+@if (isOpen()) {
+	<tr class="@max-3xl/page:block">
+		<td colspan="3" class="px-4 pt-1 pb-5 @max-3xl/page:block @3xl/page:px-6">
+			<div class="grid gap-x-10 gap-y-6 border-t pt-4" [class]="isEditing() && isHistoryOpen() ? '@5xl/page:grid-cols-2' : ''">
+				@if (isEditing()) {
+					<app-ai-model-editor [action]="action()" [title]="title()" (saved)="finish(true)" (cancelled)="finish(false)" />
+				}
+				@if (isHistoryOpen()) {
+					<div>
+						<h2 class="leading-none font-medium">Verlauf</h2>
+						<app-change-history class="mt-2" [source]="history()" [describeValue]="describeModel" />
+					</div>
+				}
+			</div>
+		</td>
+	</tr>
+}

@@ -1,17 +1,17 @@
 # KI
 
-Das Backend nutzt einen KI-Anbieter, bisher nur für das Bereinigen der Einkaufsliste ([#276](https://github.com/Murmli/MurmliV2/issues/276)). Welches Modell es nutzt, Preise, Kosten, Limits und die Zugänge stehen nie in diesem Repo.
+Das Backend nutzt einen KI-Anbieter, bisher nur für das Bereinigen der Einkaufsliste ([#276](https://github.com/Murmli/MurmliV2/issues/276)). Welche Modelle es nutzt, Preise, Kosten, Limits und die Zugänge stehen nie in diesem Repo.
 
 ## Aufbau
 
 `Murmli.Backend.Ai` ist die Bibliothek des Fachbereichs (ohne ASP.NET Core). `AddApi()` registriert sie mit `AddAi()` und gibt ihr den Katalog der Einkaufsliste mit (`RefinementCatalog`), sie nutzt `Murmli.Backend.Data` und `Murmli.Backend.Billing`, schreibt abgeglichene Daten nur über den Sync-Kern und bucht Credits nur über `CreditLedger` ([billing.md](billing.md#aufträge)).
 
 - `ItemRefinements`: das [Bereinigen](#bereinigen). Öffentlich sind nur `ItemRefinementRunner` mit `RunAsync`, das alle fälligen Einträge bearbeitet und dann endet, und `RefinementCatalog`, den die API an `AddAi()` übergibt.
-- `Providers`: die [Anbindung an den KI-Anbieter](#anbindung-an-den-ki-anbieter) hinter `IAiProvider`: ein Aufruf mit drei Ausgängen (beantwortet, unbrauchbar, technischer Fehler) und der Test eines neuen Schlüssels.
-- `Settings`: die [Schlüssel](#schlüssel) des Anbieters. Öffentlich sind nur `AiKeyEditor`, über den der Admin-Bereich sie liest und ändert, mit seinen Ergebnissen und `AiKeyFormat`.
+- `Providers`: die [Anbindung an den KI-Anbieter](#anbindung-an-den-ki-anbieter) hinter `IAiProvider`: ein Aufruf mit drei Ausgängen (beantwortet, unbrauchbar, technischer Fehler), der Test eines neuen Schlüssels und der eines Modells.
+- `Settings`: das [Modell](#modell-wechseln) jeder Aktion und die [Schlüssel](#schlüssel) des Anbieters. Öffentlich sind nur `AiModelEditor` und `AiKeyEditor`, über die der Admin-Bereich sie liest und ändert, mit ihren Ergebnissen sowie `AiModelFormat` und `AiKeyFormat`.
 - `ItemRefinementService` in der API ist der Hintergrunddienst, der den Runner startet ([Verarbeitung im Hintergrund](#verarbeitung-im-hintergrund)).
 
-Die App spricht nie mit der KI. Einen Endpunkt, der das Bereinigen auslöst, gibt es nicht, und keine Anfrage des Abgleichs wartet auf die KI. Den Anbieter erreicht nur ein Endpunkt: Legt eine Person im Admin-Bereich einen Schlüssel an, testet die API ihn vor dem Speichern ([Schlüssel ändern](#schlüssel-ändern)).
+Die App spricht nie mit der KI. Einen Endpunkt, der das Bereinigen auslöst, gibt es nicht, und keine Anfrage des Abgleichs wartet auf die KI. Den Anbieter erreichen nur zwei Endpunkte des Admin-Bereichs: Ein neuer Schlüssel und ein neues Modell einer Aktion werden vor dem Speichern getestet ([Schlüssel ändern](#schlüssel-ändern), [Modell wechseln](#modell-wechseln)).
 
 ## Bereinigen
 
@@ -54,7 +54,7 @@ Die KI rechnet keine Einheiten um, und das Backend führt keinen Artikel mit ein
 | geschrieben | alle Artikel sind gültig und haben Platz auf der Liste | [Ergebnis schreiben](#ergebnis-schreiben) | Abbuchung bleibt |
 | unbrauchbar | kein Artikel, ein Wert, den der Datentyp nicht annimmt, ein unlesbares oder abgeschnittenes Ergebnis, eine vom Anbieter abgelehnte Eingabe oder nicht genug Platz auf der Liste für alle Artikel | der Eintrag bleibt, wie er eingegeben wurde, die Markierung geht, kein neuer Versuch; das gilt auch für einen inzwischen abgehakten | Rückbuchung |
 | verworfen | die KI hat geliefert, aber der Eintrag ist beim Schreiben abgehakt, gelöscht oder von Hand geändert oder seine Liste gelöscht | nichts wird geschrieben; ein abgehakter bleibt roh und wird mit einem neuen Auftrag bereinigt, sobald er zurückgeholt ist | Abbuchung bleibt |
-| technischer Fehler | der Aufruf bringt keine Antwort auf die Eingabe: Anbieter oder Netz nicht erreichbar, Störung oder Überlastung, Zeitüberschreitung, Zugang abgelehnt, kein Schlüssel nutzbar, unerwartete Exception; ebenso ein Schreiben, das der Kern mit `failed` beantwortet, und ein erstes Schreiben mit `rejected` (außer `noAccess`, dann ist die Liste gelöscht) | [Wiederholen](#wiederholen) | Abbuchung bleibt, erst das Aufgeben bucht zurück |
+| technischer Fehler | der Aufruf bringt keine Antwort auf die Eingabe: Anbieter oder Netz nicht erreichbar, Störung oder Überlastung, Zeitüberschreitung, Zugang abgelehnt, kein Schlüssel nutzbar, kein nutzbares [Modell](#modell-wechseln) eingetragen, unerwartete Exception; ebenso ein Schreiben, das der Kern mit `failed` beantwortet, und ein erstes Schreiben mit `rejected` (außer `noAccess`, dann ist die Liste gelöscht) | [Wiederholen](#wiederholen) | Abbuchung bleibt, erst das Aufgeben bucht zurück |
 
 ### Wiederholen
 
@@ -62,7 +62,7 @@ Die KI rechnet keine Einheiten um, und das Backend führt keinen Artikel mit ein
 - Fehlversuche und Zeitpunkt des nächsten stehen in der Datenbank. Ein Neustart setzt das Wiederholen fort, die Zahl beginnt dabei nicht neu.
 - Wird der Eintrag abgehakt, gelöscht oder von Hand geändert, während sein Auftrag nach einem gescheiterten Aufruf auf die Wiederholung wartet, oder wird seine Liste gelöscht, ruft das Backend die KI nicht mehr auf und bucht zurück, sobald die Wiederholung fällig ist. Bis dahin bleibt der Auftrag offen, auch ohne seinen Eintrag. Das gilt auch für einen, der bis dahin abgehakt und wieder zurückgeholt wurde (`checked_changed_at` weicht ab).
 - Holt jemand einen abgehakten Eintrag zurück, ist das ein neuer Auftrag, mit eigener Prüfung der Deckung, eigener Abbuchung und eigenen Fehlversuchen.
-- Störungen der Datenbank, auch beim Lesen der [Schlüssel](#schlüssel), und das Herunterfahren der Instanz zählen nicht als Fehlversuch.
+- Störungen der Datenbank, auch beim Lesen der [Schlüssel und Modelle](#schlüssel), und das Herunterfahren der Instanz zählen nicht als Fehlversuch.
 - Ein gespeichertes Ergebnis, dessen Schreiben scheitert, wiederholt das Backend ohne neuen Aufruf. Ist der noch rohe Eintrag bis dahin abgehakt, gelöscht oder von Hand geändert oder seine Liste gelöscht, verwirft es das Ergebnis, und die Abbuchung bleibt; ein wieder zurückgeholter bekommt es noch. Gibt es nach dem letzten Fehlversuch auf, bleiben schon geschriebene Artikel stehen, zurückgebucht wird trotzdem der ganze Betrag.
 
 ### Ergebnis schreiben
@@ -88,9 +88,9 @@ Die KI rechnet keine Einheiten um, und das Backend führt keinen Artikel mit ein
 
 Je Antwort des Anbieters mit Verbrauch entsteht eine Zeile in `ai.usages`, bevor das Backend die Antwort prüft: auch für eine unbrauchbare, eine verworfene und eine, die nach dem Verlust der Belegung kommt. Ein zweiter Aufruf für denselben Auftrag ergibt eine zweite Zeile.
 
-- Sie enthält die Id des Auftrags, die Aktionsart, das Modell, das geantwortet hat, Input- und Output-Tokens und den Zeitpunkt. Das Modell ist die Kennung aus der Antwort, sie kann von `Anthropic:Model` abweichen. Kosten stehen nicht in der Tabelle, sie entstehen erst in der Auswertung ([Preise und Kosten](#preise-und-kosten)).
+- Sie enthält die Id des Auftrags, die Aktionsart, das Modell, das geantwortet hat, Input- und Output-Tokens und den Zeitpunkt. Das Modell ist die Kennung aus der Antwort, sie kann vom eingetragenen [Modell](#modell-wechseln) abweichen. Kosten stehen nicht in der Tabelle, sie entstehen erst in der Auswertung ([Preise und Kosten](#preise-und-kosten)).
 - `order_id` ist die Id der Abbuchung in `billing.bookings`. Dort stehen Zahler, auslösendes Konto, Credits und die Rückbuchung (Vorgang `reversal:<Id des Auftrags>`).
-- Zwei Arten von Aufrufen fehlen, auch wenn der Anbieter sie berechnet: solche ohne lesbare Antwort (etwa nach einer Zeitüberschreitung) und solche, deren Zeile sich nicht speichern ließ, weil die Datenbank auch nach allen Retries gestört war oder der Prozess zwischen Antwort und Speichern endete.
+- Drei Arten von Aufrufen fehlen, auch wenn der Anbieter sie berechnet: solche ohne lesbare Antwort (etwa nach einer Zeitüberschreitung), solche, deren Zeile sich nicht speichern ließ, weil die Datenbank auch nach allen Retries gestört war oder der Prozess zwischen Antwort und Speichern endete, und jeder Test eines Modells im Admin-Bereich ([Modell wechseln](#modell-wechseln)).
 - Gelesen wird die Tabelle nur für den Admin-Bereich: von der [Auswertung](#auswertung) und für die Vorschläge beim Anlegen eines [Preises](#preise-und-kosten). Ihre Zeilen bleiben ohne Frist. Nach einer Kontolöschung führen sie in der Datenbank nicht mehr zu diesem Konto: Die Abbuchung ist weg oder hat ihr auslösendes Konto verloren.
 
 ### Auswertung
@@ -107,7 +107,7 @@ Der Admin-Bereich summiert die Tabelle über einen wählbaren Zeitraum ([#326](h
 Die Auswertung rechnet die Tokens mit den Preisen des Anbieters in US-Dollar um ([#327](https://github.com/Murmli/MurmliV2/issues/327)). Die Preise trägt ein Mensch im Admin-Bereich ein ([admin.md](admin.md#preise-der-ki), Endpunkte in [api.md](api.md#preise-der-ki)). Sie stehen nur in der Datenbank (`ai.model_prices`), echte nie in diesem Repo. Agents ändern Preise nur lokal und in Tests, dort sind alle erfunden.
 
 - Ein Preis besteht aus dem Modell, dem ersten Tag, an dem er gilt, und je einem Betrag für eine Million Input- und Output-Tokens. Er gilt, bis ein neuerer desselben Modells beginnt. Je Modell und Tag gibt es höchstens einen, und 0 ist ein gültiger Betrag.
-- Sein Modell muss Zeichen für Zeichen die Kennung sein, mit der der Anbieter antwortet (`model` in `ai.usages`). Bei aktuellen Modellen von Anthropic ist es dieselbe wie in `Anthropic:Model`, bei älteren kann dort ein Alias ohne Datum stehen, während die Antwort die Kennung mit Datum nennt (Stand 2026-12-27). Schon eine andere Groß- und Kleinschreibung oder ein angehängtes Datum macht daraus ein anderes Modell.
+- Sein Modell muss Zeichen für Zeichen die Kennung sein, mit der der Anbieter antwortet (`model` in `ai.usages`). Bei aktuellen Modellen von Anthropic ist es dieselbe wie die für die Aktion eingetragene, bei älteren kann dort ein Alias ohne Datum stehen, während die Antwort die Kennung mit Datum nennt (Stand 2026-12-27). Schon eine andere Groß- und Kleinschreibung oder ein angehängtes Datum macht daraus ein anderes Modell.
 - Jede Antwort zählt mit dem Preis, der an ihrem Tag nach deutscher Zeit galt, am ersten Tag eines Preises also schon mit ihm.
 - Die Kosten je Tag, Modell und Aktionsart sind (Input-Tokens × Input-Betrag + Output-Tokens × Output-Betrag) ÷ 1.000.000, alle übrigen Summen addieren sie. Gerundet wird im Backend nie, erst in der Anzeige des Admin-Bereichs. Ein erfundenes Beispiel: 1.300 Input- und 70 Output-Tokens zu 123,45 $ und 678,90 $ je Million kosten 0,208008 $.
 - Kosten sind nirgends gespeichert. Ein nachgetragener, korrigierter oder gelöschter Preis wirkt deshalb sofort auch auf vergangene Tage. Ein neuer Preis ab einem späteren Tag lässt die Tage davor, wie sie sind.
@@ -134,39 +134,50 @@ Jedes Anlegen, Korrigieren und Löschen eines Preises steht im Protokoll `ai.mod
 
 ### Einstellungen
 
-`Anthropic:Model` ist Pflicht, ohne den Wert startet die API nicht (`ValidateOnStart`). `Anthropic:ApiKeys` ist nur der Startwert der [Schlüssel](#schlüssel) und darf fehlen, ein falsch geschriebener verhindert den Start ebenso. Die Meldung nennt nur den Namen der Einstellung.
+`Anthropic:ApiKeys` und `Anthropic:Model` sind nur Startwerte, für die [Schlüssel](#schlüssel) und für das [Modell](#modell-wechseln) jeder Aktion. Beide dürfen fehlen. Den Start der API verhindert nur ein Wert, der kein Schlüssel bzw. keine Kennung sein kann (`ValidateOnStart`): bei den Schlüsseln ein leerer Eintrag, ein Anführungszeichen oder ein Zeichen, das kein sichtbares ASCII ist (auch ein Leerzeichen mitten im Schlüssel), beim Modell eine Kennung, die auch der Admin-Bereich ablehnt ([api.md](api.md#modelle-der-ki)). Die Meldung nennt nur den Namen der Einstellung. Startwerte testet die API nicht beim Anbieter, einen Tippfehler bemerkt also erst ein Aufruf.
 
 | Einstellung | Inhalt | AppHost-Parameter (`secret: true`) |
 | --- | --- | --- |
-| `Anthropic:ApiKeys` | ein oder mehrere Schlüssel, durch Komma getrennt, in der Reihenfolge der Nutzung, etwa `key-1,key-2` (erfunden); kein Wert, ein leerer und `none` heißen: kein Startwert | `anthropic-api-keys`, optional: Fehlt er, reicht der AppHost `none` weiter (`AddOptionalSecretParameter`) |
-| `Anthropic:Model` | Kennung des Modells, etwa `example-model` (erfunden) | `anthropic-model` |
+| `Anthropic:ApiKeys` | ein oder mehrere Schlüssel, durch Komma getrennt, in der Reihenfolge der Nutzung, etwa `key-1,key-2` (erfunden) | `anthropic-api-keys` |
+| `Anthropic:Model` | Kennung eines Modells, etwa `example-model` (erfunden) | `anthropic-model` |
+
+Kein Wert, ein leerer und `none` heißen: kein Startwert. Beide Parameter sind optional: Fehlt einer, reicht der AppHost `none` weiter (`AddOptionalSecretParameter`).
 
 | Umgebung | Woher |
 | --- | --- |
-| Dev | GitHub-Secrets `ANTHROPIC_API_KEYS` und `ANTHROPIC_MODEL` im Environment `development`, weitergereicht über die AppHost-Parameter ([azure.md](azure.md#secret-parameter)); ein Mensch legt sie an. Fehlt `ANTHROPIC_MODEL`, bricht der Deploy ab, `ANTHROPIC_API_KEYS` darf fehlen |
-| lokal | User-Secrets `Parameters:anthropic-model` und, wenn gewünscht, `Parameters:anthropic-api-keys` des AppHost, je Entwickler gesetzt. Im Admin-Bereich angelegte Schlüssel sind mit dem nächsten Start des AppHost weg, seine Datenbank hat kein Volume. Für den Start reicht ein erfundenes Modell; ohne Schlüssel oder mit erfundenen ist jeder Aufruf ein technischer Fehler. |
-| Tests über den AppHost | erfundenes Argument `--Parameters:anthropic-model=…`, kein Schlüssel, das Bereinigen ist abgeschaltet |
+| Dev | GitHub-Secrets `ANTHROPIC_API_KEYS` und `ANTHROPIC_MODEL` im Environment `development`, weitergereicht über die AppHost-Parameter ([azure.md](azure.md#secret-parameter)); ein Mensch legt sie an, beide dürfen fehlen |
+| lokal | wenn gewünscht, die User-Secrets `Parameters:anthropic-api-keys` und `Parameters:anthropic-model` des AppHost, je Entwickler gesetzt. Was jemand im Admin-Bereich ändert, ist mit dem nächsten Start des AppHost weg, seine Datenbank hat kein Volume. Ohne Schlüssel, ohne Modell und mit erfundenen ist jeder Aufruf ein technischer Fehler. |
+| Tests über den AppHost | weder Schlüssel noch Modell, das Bereinigen ist abgeschaltet |
 | Tests der API und Simulationsumgebung | erfundene Werte in `ApiHost`, `AiProviderHttpMessageHandler` ersetzt den Anbieter |
 | Lasttests | dieselben erfundenen Werte, das Bereinigen ist abgeschaltet |
 
-Einen Standard gibt es nirgends, auch nicht in `appsettings.Development.json`. Echte Schlüssel und das Modell stehen nie im Repo, auch nicht in Tests, Commits oder Pull Requests. Das Modell sehen Konten mit Zugang im Admin-Bereich ([admin.md](admin.md#preise-der-ki)), von einem Schlüssel nur Name und letzte vier Zeichen: `AddAi()` gibt der API nur den Namen des Modells (`ConfiguredModel`), `AnthropicOptions` bleibt `internal`.
+Einen Standard gibt es nirgends, auch nicht in `appsettings.Development.json`. Echte Schlüssel und Modelle stehen nie im Repo, auch nicht in Tests, Commits oder Pull Requests. Die Modelle sehen Konten mit Zugang im Admin-Bereich ([admin.md](admin.md#modelle-der-ki)), von einem Schlüssel nur Name und letzte vier Zeichen. `AnthropicOptions` bleibt `internal`.
 
 ### Modell wechseln
 
-Ein anderes Modell braucht nur einen neuen Wert von `Anthropic:Model` und einen Neustart, solange es:
+Jede Art einer Aktion der KI hat ihr eigenes Modell, eine Zeile mit Anbieter und Kennung in `ai.action_models` ([#384](https://github.com/Murmli/MurmliV2/issues/384)). Ein Mensch ändert es im Admin-Bereich ([admin.md](admin.md#modelle-der-ki)), über die Endpunkte in [api.md](api.md#modelle-der-ki), ohne Deploy und ohne Neustart. Danach:
 
-1. strukturierte Ausgaben nach einem JSON-Schema liefert (`output_config.format`).
-2. die Angabe `effort` annimmt.
-3. mit 4096 Tokens für die Ausgabe auskommt. Denkt es vor der Antwort nach, zählt das mit.
+1. Hat das neue Modell noch keinen [Preis](#preise-und-kosten), ihn eintragen. Sonst bleiben die Kosten unvollständig.
+2. Das Secret `ANTHROPIC_MODEL` angleichen und deployen, bevor jemand die Datenbank löscht: Eine neue Datenbank bekommt den Startwert des letzten Deploys, und zwar für jede Aktion denselben.
 
-Lehnt ein Modell eine dieser Angaben ab, scheitert jeder Aufruf, und das Backend gibt jeden neuen Eintrag nach den Wiederholungen auf (`AiCallRejected` im Log). Deshalb nach jedem Wechsel zuerst in Dev einen Eintrag bereinigen lassen.
+Regeln:
+
+- Startwert: Beim Start der API trägt `AiSettingsSeeder` das Modell aus `Anthropic:Model` bei jeder Aktion ein, die noch keins hat, mit dem Anbieter `anthropic` und ohne Eintrag im Protokoll. Ein eingetragenes überschreibt er nie.
+- Lesen: `AiSettingsReader` liest die Modelle zusammen mit den Schlüsseln, eine Änderung gilt deshalb ebenso spätestens nach 120 Sekunden überall (`AiModelEditor.AppliesWithin`, [Schlüssel](#schlüssel)). Andere Aktionen behalten ihr Modell.
+- Hat eine Aktion kein Modell oder eines von einem Anbieter, den diese Version nicht kennt, ist der Versuch ein technischer Fehler ohne Aufruf (`AiModelMissing`).
+- Test: Bevor `AiModelEditor` ein Modell speichert, schickt `ItemRefiner.TestAsync` ihm die echte Anfrage der Aktion mit einem erfundenen Eintrag, höchstens 60 Sekunden lang und ohne Transaktion. Gespeichert wird es nur, wenn die Antwort vollständig ist und mindestens einen Artikel mit Namen enthält ([Antworten des Anbieters](#antworten-des-anbieters)). So zeigt sich vorher, ob es strukturierte Ausgaben nach dem JSON-Schema liefert (`output_config.format`), die Angabe `effort` annimmt und mit 4096 Tokens für die Ausgabe auskommt (denkt es vor der Antwort nach, zählt das mit). Wie gut es bereinigt, prüft der Test nicht.
+- Die Schlüssel für den Test liest `IAiProvider.TestModelAsync` aus der Datenbank, nicht aus dem gemerkten Stand: Ein eben angelegter zählt schon. Ist einer abgelehnt oder erschöpft, nimmt der Test wie jeder Versuch den nächsten und überspringt ihn 1 Minute lang.
+- Der Test kostet keine Credits, belegt keinen Eintrag, schreibt keine Zeile in `ai.usages` und zählt in keiner Metrik. Der Anbieter berechnet seine Tokens trotzdem.
+- Wer ändert, nennt das Modell der Aktion, das er gesehen hat. Ist es ein anderes, auch erst seit dem Test, ändert sich nichts ([database.md](database.md#ki)).
+- Protokoll: Jede Änderung schreibt im selben `SaveChangesAsync` eine Zeile in `ai.action_model_changes`: Aktion, Konto, Zeitpunkt, Anbieter und Kennung davor (leer, wenn die Aktion keins hatte) und danach. Es gelten die Regeln des [Protokolls der Einstellungen](billing.md#protokoll): Kein Code ändert oder löscht eine Zeile, sie bleibt ohne Frist, und eine Kontolöschung leert nur `account_id`. Eine abgelehnte Änderung und eine, die nichts ändert, bekommen keine Zeile.
+- Eine neue Art einer Aktion kompiliert erst, wenn `AiModelEditor` auch ihren Test nennt (`Switch` ohne Standardfall).
 
 ### Schlüssel
 
 Die Schlüssel stehen in `ai.provider_keys`, verschlüsselt mit dem [Schlüsselbund](database.md#schlüsselbund) ([#383](https://github.com/Murmli/MurmliV2/issues/383)). Ein Mensch verwaltet sie im Admin-Bereich ([Schlüssel ändern](#schlüssel-ändern)).
 
 - Startwerte: Beim Start der API legt `AiSettingsSeeder` die Schlüssel aus `Anthropic:ApiKeys` an, mit den Namen „Startwert 1“, „Startwert 2“ und ohne Eintrag im Protokoll. Das geschieht nur, solange der Anbieter noch keine Zeile in `ai.provider_key_lists` hat. Danach gilt allein die Datenbank: Ein neuer Wert des Secrets wirkt nicht, und entfernte Schlüssel kommen nicht zurück, auch wenn keiner mehr übrig ist.
-- Lesen: `AiSettingsReader` nutzt einen gelesenen Stand höchstens 1 Minute lang, gezählt ab dem Beginn der Abfrage. Ein Versuch, der kurz davor begonnen hat, läuft mit ihm noch bis zu 60 Sekunden. Eine Änderung gilt deshalb spätestens nach 120 Sekunden überall (`AiKeyEditor.AppliesWithin`). Einen abgelaufenen Stand nutzt er auch bei einer Störung der Datenbank nie, er könnte einen entfernten Schlüssel enthalten.
+- Lesen: `AiSettingsReader` nutzt einen gelesenen Stand der Schlüssel und Modelle höchstens 1 Minute lang, gezählt ab dem Beginn der Abfrage. Ein Versuch, der kurz davor begonnen hat, läuft mit ihm noch bis zu 60 Sekunden. Eine Änderung gilt deshalb spätestens nach 120 Sekunden überall (`AiKeyEditor.AppliesWithin`). Einen abgelaufenen Stand nutzt er auch bei einer Störung der Datenbank nie, er könnte einen entfernten Schlüssel enthalten.
 - Jeder Versuch beginnt mit dem Schlüssel an erster Stelle. Lehnt der Anbieter ihn ab (401) oder ist er erschöpft (Guthaben oder Ausgabengrenze), nimmt derselbe Versuch den nächsten und überspringt den abgelehnten 1 Minute lang, im Speicher je Instanz.
 - Einen Schlüssel, den das jetzige Zertifikat nicht entschlüsselt, überspringt jeder Versuch (`AiKeyUnreadable`, bei jedem Lesen). Er bleibt stehen, bis ein Mensch ihn entfernt.
 - Ist kein Schlüssel nutzbar, ist der Versuch ein technischer Fehler (`AiKeysUnavailable`).
@@ -211,13 +222,26 @@ Antworten auf den Test eines neuen Schlüssels ([Schlüssel ändern](#schlüssel
 | jede andere 4xx außer 408 und 429 | abgelehnt, `other` |
 | alles andere | kein Ergebnis, der Schlüssel wird nicht gespeichert |
 
+Antworten auf den Test eines Modells ([Modell wechseln](#modell-wechseln)), auch hier gilt die erste passende Zeile:
+
+| Antwort | Ausgang |
+| --- | --- |
+| 401, 402, Ausgabengrenze, 400 mit einer der bekannten Meldungen (wie oben) | nächster Schlüssel; gibt es keinen nutzbaren mehr, abgelehnt, `noUsableKey` |
+| 200, vollständig, mit mindestens einem Artikel samt Namen | angenommen |
+| 200, abgeschnitten (`max_tokens`) | abgelehnt, `outputTruncated` |
+| 200, jede andere lesbare | abgelehnt, `answerUnusable` |
+| 404 | abgelehnt, `unknownModel` |
+| 403 | abgelehnt, `forbidden` |
+| jede andere 4xx außer 408 und 429 | abgelehnt, `requestRejected` |
+| alles andere | kein Ergebnis, das Modell wird nicht gespeichert |
+
 ## Inhalte und Telemetrie
 
 Eigener Code schreibt Eingaben und Ergebnisse der KI nie in Logs, Span-Attribute, Metrik-Tags oder Meldungen von Exceptions. Meldungen des Anbieters können die Eingabe wiederholen und zählen dazu. Nur mit `Telemetry:RecordSensitiveData` erscheinen Inhalte, in den Spans des SDK und in den EF-Core-Command-Logs ([telemetry.md](telemetry.md#ki)). Konto, Liste und Eintrag erfährt der Anbieter nicht, nur die Trace-ID des Aufrufs (Header `traceparent`).
 
 ## Tests
 
-- `AiProviderHttpMessageHandler` ersetzt den Anbieter in `ApiHost` an der HTTP-Schnittstelle, SDK, Fehlerzuordnung und Reihenfolge der Schlüssel laufen echt. Ohne vorgegebene Antwort liefert er eine Störung, eine vergessene Antwort sieht so nie wie ein Erfolg aus. Die Antwort auf den Test eines neuen Schlüssels stellt ein Test eigens ein (`KeyTestAnswer`).
+- `AiProviderHttpMessageHandler` ersetzt den Anbieter in `ApiHost` an der HTTP-Schnittstelle, SDK, Fehlerzuordnung und Reihenfolge der Schlüssel laufen echt. Ohne vorgegebene Antwort liefert er eine Störung, eine vergessene Antwort sieht so nie wie ein Erfolg aus. Die Antwort auf den Test eines neuen Schlüssels stellt ein Test eigens ein (`KeyTestAnswer`), der Test eines Modells bekommt dieselbe wie ein Bereinigen.
 - `ApiHost` schaltet den Hintergrunddienst ab, Tests starten das Bereinigen mit `ItemRefinementSteps.RunAsync`. Nur die Tests des Dienstes schalten ihn ein.
 - In der Simulationsumgebung stellt `POST /ai-provider` der Steuer-App die Antwort des Anbieters ein, `POST /item-refinement` startet das Bereinigen, und `POST /credits` schreibt Credits gut ([sync.md](sync.md#simulationsumgebung)).
 
@@ -239,6 +263,9 @@ Eigener Code schreibt Eingaben und Ergebnisse der KI nie in Logs, Span-Attribute
 | Ein Zahler, dessen Start oder übernommener Auftrag scheitert, fällt für den Rest der Runde weg | Ein gescheiterter Start hinterlässt nichts, sein Eintrag bliebe der älteste, und jede Runde bräche an ihm ab. Mehrere fällige Aufträge eines Zahlers beendeten ebenso jede Runde vor dem nächsten Start: Ein einziger gesperrter Kontostand hielte das Bereinigen aller Konten auf. Verworfen: nur den gescheiterten Auftrag übergehen, bei vielen wären die ersten wieder fällig, bevor die Runde zu neuen Einträgen kommt. |
 | Jeder unbekannte 400 ist ein technischer Fehler | Eine abgelehnte Eingabe kommt mit 200. Als unbrauchbar gewertet, gäbe das Backend bei einer geänderten Meldung zum Guthaben alle Einträge sofort und still auf. |
 | Schlüssel in der Datenbank, im Secret nur der Startwert ([#383](https://github.com/Murmli/MurmliV2/issues/383)) | Ein Schlüssel lässt sich so ohne Deploy wechseln, etwa wenn er gesperrt ist. Verworfen: fehlende Schlüssel bei jedem Start aus dem Secret nachtragen (ein entfernter käme zurück). |
+| Modell je Aktion in der Datenbank, im Secret nur der Startwert ([#384](https://github.com/Murmli/MurmliV2/issues/384)) | Ein Wechsel braucht so keinen Deploy, und jede Aktion kann ein anderes Modell haben. Verworfen: den Wert des Secrets bei jedem Start übernehmen (überschriebe die Änderung aus dem Admin-Bereich). |
+| Test eines Modells mit der echten Anfrage der Aktion | Ein Modell, das der Anbieter kennt, kann trotzdem das Schema oder `effort` ablehnen oder zu lange Antworten geben. Dann scheiterte jeder Aufruf, und das Backend gäbe jeden neuen Eintrag nach den Wiederholungen auf. Verworfen: das Modell beim Anbieter nur nachschlagen (kostete nichts, zeigte aber nur, dass es die Kennung gibt). |
+| Test eines Modells ohne Zeile in `ai.usages` und ohne Metrik | Er gehört zu keinem Auftrag, und Kosten je Aktion sollen nur Aufrufe für Einträge zeigen. Hingenommen: Die Rechnung des Anbieters ist um die Tests höher. |
 | Test eines neuen Schlüssels über die Liste der Modelle | Sie braucht kein Modell und kostet nichts. Verworfen: eine kleine Anfrage an das Modell (zeigte auch ein leeres Guthaben, kostete aber jedes Mal und scheiterte auch an einem falschen Modell), ohne Test speichern (ein Tippfehler fiele erst beim nächsten Bereinigen auf). |
 | Schlüssel nur 1 Minute überspringen | Ein Eintrag lebt mit seinen Wiederholungen rund dreieinhalb Minuten. Nach einer längeren Pause wären Einträge schon aufgegeben, obwohl der Schlüssel längst wieder geht. |
 | Eigene Frist über den `TimeProvider` statt der Zeitgrenze des SDK | Die des SDK läuft in Echtzeit und beginnt mit jedem Schlüssel neu. |
@@ -246,7 +273,7 @@ Eigener Code schreibt Eingaben und Ergebnisse der KI nie in Logs, Span-Attribute
 | Der Verbrauch jeder Antwort außerdem in der Datenbank ([Verbrauch](#verbrauch)) | Die Metrik kennt weder Auftrag noch Konto und läuft mit ihrer Aufbewahrung aus. Verworfen: Spalten in `ai.item_refinements` (die Zeile verschwindet mit dem Auftrag, und ein Auftrag kann mehrere Antworten haben), eine Konto-Spalte (die Abbuchung kennt das Konto schon), ein Fremdschlüssel auf die Abbuchung (die Zeile überlebt sie), gespeicherte Kosten (die Tokens bleiben richtig, wenn jemand einen Preis nachträgt oder korrigiert). Tokens aus dem Cache des Anbieters fehlen, weil das Backend ihn nicht nutzt: Wer ihn einschaltet, muss sie ergänzen, denn `input_tokens` enthält sie nicht. |
 | Tage der [Auswertung](#auswertung) nach deutscher Zeit, gruppiert in SQL | Die Datenbank liest leicht Hunderttausende Zeilen, die API bekommt nur eine je Tag, Modell und Aktionsart und ergänzt die Tage ohne Verbrauch. Verworfen: Tage nach UTC, eine Antwort kurz nach Mitternacht zählte dann zum Vortag. |
 | Einfacher Index auf `answered_at` | Er reicht. Gemessen am 2026-12-25 in `postgres:18` mit 1 CPU und 2 GiB und 2 Millionen erfundenen Zeilen über drei Jahre: ein Jahr (rund 665.000 Zeilen) in 315 ms, 30 Tage (rund 55.000) in 34 ms, beides über den Index. Verworfen: ein Index, der auch die übrigen Spalten enthält. |
-| Ein [Preis](#preise-und-kosten) gilt nur für genau die Kennung, mit der der Anbieter antwortet | Sie nennt das Modell, das wirklich gearbeitet hat, und ein Preis unter einer anderen Kennung fällt als fehlend auf. Verworfen: `Anthropic:Model` (steht nicht am Verbrauch und kann von der Antwort abweichen), ein Vergleich nur nach dem Anfang oder ohne Groß- und Kleinschreibung (träfe auch ein anderes Modell, und die falschen Kosten sähen vollständig aus). |
+| Ein [Preis](#preise-und-kosten) gilt nur für genau die Kennung, mit der der Anbieter antwortet | Sie nennt das Modell, das wirklich gearbeitet hat, und ein Preis unter einer anderen Kennung fällt als fehlend auf. Verworfen: das für die Aktion eingetragene Modell (steht nicht am Verbrauch und kann von der Antwort abweichen), ein Vergleich nur nach dem Anfang oder ohne Groß- und Kleinschreibung (träfe auch ein anderes Modell, und die falschen Kosten sähen vollständig aus). |
 | Ein fehlender Preis macht die Summe unvollständig | Zu niedrige Kosten sähen sonst aus wie richtige. Verworfen: mit 0 oder mit dem ersten späteren Preis rechnen. |
 | Kosten in C# nach dem Summieren in SQL, mit `decimal` und ohne zu runden | Ein Preis gilt für ganze Tage, die Tokens eines Tages kosten zusammen also genau so viel wie ihre Antworten einzeln. Verworfen: in SQL rechnen (der Preis des Tages wäre dort eine Unterabfrage je Gruppe), im Backend runden (die Kosten weniger Antworten verschwänden, und ihre Summe wäre falsch). |
 | US-Dollar fest, ohne Spalte für die Währung | Nur so lassen sich alle Kosten addieren. Verworfen: eine Währung je Preis (Summen bräuchten Wechselkurse je Tag). |

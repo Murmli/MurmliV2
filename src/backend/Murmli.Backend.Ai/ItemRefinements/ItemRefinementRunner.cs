@@ -388,7 +388,7 @@ public sealed partial class ItemRefinementRunner
         {
             (articles, usage) = await refiner.RefineAsync(item, cancellationToken);
         }
-        // A disturbance while the keys are read ends the round like any other of the database, before the provider was called
+        // A disturbance while the keys and models are read ends the round like any other of the database, before the provider was called
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested && !exception.IsDatabaseDisturbance())
         {
             // Counted like a technical failure, otherwise an entry that always throws would call the provider forever

@@ -27,16 +27,20 @@ internal sealed partial class AiSettingsReader(
 
         // Taken before the query: no key outlives the cache duration, whichever of several concurrent loads is stored last
         var timestamp = timeProvider.GetTimestamp();
-        var settings = await LoadAsync(cancellationToken);
+        var settings = await ReadAsync(cancellationToken);
         snapshot = new Snapshot(settings, timestamp);
         return settings;
     }
 
-    private async Task<AiSettings> LoadAsync(CancellationToken cancellationToken)
+    // Without the snapshot, for a test that must see a change just made
+    public async Task<AiSettings> ReadAsync(CancellationToken cancellationToken = default)
     {
         await using var scope = scopeFactory.CreateAsyncScope();
-        var storedKeys = await scope
-            .ServiceProvider.GetRequiredService<MurmliDbContext>()
+        var context = scope.ServiceProvider.GetRequiredService<MurmliDbContext>();
+        var models = await context
+            .Set<AiActionModel>()
+            .ToDictionaryAsync(entry => entry.ActionKind, entry => new AiModelChoice(entry.Provider, entry.Model), cancellationToken);
+        var storedKeys = await context
             .Set<AiProviderKey>()
             .AsNoTracking()
             .Where(key => key.Provider == AiProviders.Anthropic)
@@ -62,7 +66,7 @@ internal sealed partial class AiSettingsReader(
             }
         }
 
-        return new AiSettings { Keys = usableKeys };
+        return new AiSettings { Keys = usableKeys, Models = models };
     }
 
     private sealed class Snapshot(AiSettings settings, long timestamp)

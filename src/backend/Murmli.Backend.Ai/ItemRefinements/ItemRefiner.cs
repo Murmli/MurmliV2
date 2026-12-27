@@ -28,17 +28,7 @@ internal sealed class ItemRefiner(IAiProvider provider, RefinementCatalog catalo
         CancellationToken cancellationToken
     )
     {
-        var outcome = await provider.CompleteAsync(
-            new AiRequest
-            {
-                ActionKind = CreditActionKind.RefineShoppingListItem,
-                Instructions = Instructions,
-                Input = JsonSerializer.Serialize(new { language = item.Language, text = item.Name }, InputSerializerOptions),
-                OutputSchema = outputSchema,
-                MaxOutputTokens = MaximumOutputTokens,
-            },
-            cancellationToken
-        );
+        var outcome = await provider.CompleteAsync(CreateRequest(item.Language, item.Name), cancellationToken);
         IReadOnlyList<RefinedArticle>? articles = outcome switch
         {
             AiOutcome.Answered answered => ReadArticles(answered.Text),
@@ -47,6 +37,28 @@ internal sealed class ItemRefiner(IAiProvider provider, RefinementCatalog catalo
         };
         return (articles, outcome.Usage);
     }
+
+    // With the real request of the action: a model can answer and still not support its schema or its effort
+    public async Task<AiTestOutcome> TestAsync(string model, CancellationToken cancellationToken) =>
+        await provider.TestModelAsync(CreateRequest("de", "3 Bananen und 500 g Mehl"), model, cancellationToken) switch
+        {
+            AiModelTestAnswer.Answered answered when ReadArticles(answered.Text).Exists(article => article.Name.Length > 0) => new AiTestOutcome(
+                AiTestStatus.Accepted
+            ),
+            AiModelTestAnswer.Answered => new AiTestOutcome(AiTestStatus.Rejected, AiTestReasons.AnswerUnusable),
+            AiModelTestAnswer.Rejected rejected => new AiTestOutcome(AiTestStatus.Rejected, rejected.Reason),
+            _ => new AiTestOutcome(AiTestStatus.Unavailable),
+        };
+
+    private AiRequest CreateRequest(string language, string text) =>
+        new()
+        {
+            ActionKind = CreditActionKind.RefineShoppingListItem,
+            Instructions = Instructions,
+            Input = JsonSerializer.Serialize(new { language, text }, InputSerializerOptions),
+            OutputSchema = outputSchema,
+            MaxOutputTokens = MaximumOutputTokens,
+        };
 
     private List<RefinedArticle> ReadArticles(string answer)
     {

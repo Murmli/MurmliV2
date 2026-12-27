@@ -63,10 +63,7 @@ public class AiSettingsSeederTests(PostgresFixture postgres) : IClassFixture<Pos
         await using (await StartAsync(apiKeys: null)) { }
         var firstRead = new InterruptedRead("ai.provider_key_lists") { StatementsUntilInterruption = 1 };
         var secondRead = new InterruptedRead("ai.provider_key_lists") { StatementsUntilInterruption = 1 };
-        var firstHasRead = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var secondHasRead = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        firstRead.Interruption = () => MeetAsync(firstHasRead, secondHasRead);
-        secondRead.Interruption = () => MeetAsync(secondHasRead, firstHasRead);
+        LetMeet(firstRead, secondRead);
 
         var hosts = await Task.WhenAll(
             StartAsync("first-key,second-key", interceptors: firstRead),
@@ -78,12 +75,6 @@ public class AiSettingsSeederTests(PostgresFixture postgres) : IClassFixture<Pos
         Assert.Equal([("Startwert 1", "-key", 1), ("Startwert 2", "-key", 2)], await ReadKeysAsync(firstApi));
         Assert.Equal(["first-key", "second-key"], await AskWithEveryKeyAsync(firstApi));
         Assert.Equal(["first-key", "second-key"], await AskWithEveryKeyAsync(secondApi));
-
-        static Task MeetAsync(TaskCompletionSource own, TaskCompletionSource other)
-        {
-            own.SetResult();
-            return other.Task.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
-        }
     }
 
     [Theory]
@@ -137,12 +128,94 @@ public class AiSettingsSeederTests(PostgresFixture postgres) : IClassFixture<Pos
         Assert.Contains(new KeyValuePair<string, object?>("KeyNumber", 2), warning.Attributes!);
     }
 
+    [Fact]
+    public async Task Start_ModelMissing_StoresTheStartValue()
+    {
+        await using (await StartWithModelAsync("none")) { }
+
+        await using var api = await StartWithModelAsync(" first-model ");
+
+        Assert.Equal([(AiModelSteps.ActionKind, "anthropic", "first-model")], await ReadModelsAsync(api));
+        Assert.Empty(await api.QueryDatabaseAsync(context => context.Set<AiActionModelChange>().ToListAsync(TestContext.Current.CancellationToken)));
+        await ItemRefinementSteps.CreateRawItemAsync(api);
+        await ItemRefinementSteps.RunAsync(api);
+        Assert.Contains("\"first-model\"", Assert.Single(api.AiProvider.Requests).Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Start_ModelStored_KeepsIt()
+    {
+        await using (await StartWithModelAsync("first-model")) { }
+
+        await using var api = await StartWithModelAsync("second-model");
+
+        Assert.Equal([(AiModelSteps.ActionKind, "anthropic", "first-model")], await ReadModelsAsync(api));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("none")]
+    public async Task Start_WithoutStartValues_StartsWithoutModel(string? model)
+    {
+        await using var api = await StartWithModelAsync(model);
+
+        Assert.Empty(await ReadModelsAsync(api));
+    }
+
+    [Fact]
+    public async Task Start_TwoHostsAtOnce_StoreOneModel()
+    {
+        await using (await StartWithModelAsync("none")) { }
+        var firstRead = new InterruptedRead("ai.action_models") { StatementsUntilInterruption = 1 };
+        var secondRead = new InterruptedRead("ai.action_models") { StatementsUntilInterruption = 1 };
+        LetMeet(firstRead, secondRead);
+
+        var hosts = await Task.WhenAll(StartWithModelAsync("first-model", firstRead), StartWithModelAsync("first-model", secondRead));
+
+        await using var firstApi = hosts[0];
+        await using var secondApi = hosts[1];
+        Assert.Equal([(AiModelSteps.ActionKind, "anthropic", "first-model")], await ReadModelsAsync(firstApi));
+    }
+
+    [Fact]
+    public async Task Start_AnswerToTheModelInsertLost_StoresTheStartValueOnce()
+    {
+        var insert = new InterruptedInsert("ai.action_models") { LosesNextAnswer = true };
+
+        await using var api = await StartWithModelAsync("first-model", insert);
+
+        Assert.False(insert.LosesNextAnswer);
+        Assert.Equal([(AiModelSteps.ActionKind, "anthropic", "first-model")], await ReadModelsAsync(api));
+    }
+
     private Task<ApiHost> StartAsync(string? apiKeys, params IInterceptor[] interceptors) =>
+        StartAsync("Anthropic:ApiKeys", apiKeys, interceptors);
+
+    private Task<ApiHost> StartWithModelAsync(string? model, params IInterceptor[] interceptors) =>
+        StartAsync("Anthropic:Model", model, interceptors);
+
+    private Task<ApiHost> StartAsync(string setting, string? startValue, IInterceptor[] interceptors) =>
         ApiHost.StartAsync(
             connectionString,
-            new Dictionary<string, string?> { ["Anthropic:ApiKeys"] = apiKeys, ["Database:MaxRetryDelay"] = "00:00:00.010" },
+            new Dictionary<string, string?> { [setting] = startValue, ["Database:MaxRetryDelay"] = "00:00:00.010" },
             configureServices: services => services.ConfigureDbContext<MurmliDbContext>(options => options.AddInterceptors(interceptors))
         );
+
+    // Neither host writes before both have read
+    private static void LetMeet(InterruptedRead firstRead, InterruptedRead secondRead)
+    {
+        var firstHasRead = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var secondHasRead = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        firstRead.Interruption = () => MeetAsync(firstHasRead, secondHasRead);
+        secondRead.Interruption = () => MeetAsync(secondHasRead, firstHasRead);
+
+        static Task MeetAsync(TaskCompletionSource own, TaskCompletionSource other)
+        {
+            own.SetResult();
+            return other.Task.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+        }
+    }
 
     // Refuses every key, so the provider gets all of them in their order
     private static async Task<IEnumerable<string>> AskWithEveryKeyAsync(ApiHost api)
@@ -159,6 +232,13 @@ public class AiSettingsSeederTests(PostgresFixture postgres) : IClassFixture<Pos
                 context.Set<AiProviderKey>().AsNoTracking().OrderBy(key => key.Position).ToListAsync(TestContext.Current.CancellationToken)
             )
         ).Select(key => (key.Name, key.LastCharacters, key.Position));
+
+    private static async Task<IEnumerable<(string ActionKind, string Provider, string Model)>> ReadModelsAsync(ApiHost api) =>
+        (
+            await api.QueryDatabaseAsync(context =>
+                context.Set<AiActionModel>().AsNoTracking().ToListAsync(TestContext.Current.CancellationToken)
+            )
+        ).Select(entry => (entry.ActionKind, entry.Provider, entry.Model));
 
     private static async Task<IEnumerable<(string Provider, int Version)>> ReadListsAsync(ApiHost api) =>
         (

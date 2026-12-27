@@ -155,17 +155,23 @@ public class ExtensionsTests
     [InlineData]
     [InlineData("--Parameters:anthropic-api-keys=")]
     public async Task AddApi_AnthropicApiKeysMissing_PassesNone(params string[] arguments) =>
-        Assert.Equal("none", await GetAnthropicApiKeysAsync(arguments));
+        Assert.Equal("none", await GetParameterValueAsync("anthropic-api-keys", arguments));
+
+    [Theory]
+    [InlineData]
+    [InlineData("--Parameters:anthropic-model=")]
+    public async Task AddApi_AnthropicModelMissing_PassesNone(params string[] arguments) =>
+        Assert.Equal("none", await GetParameterValueAsync("anthropic-model", arguments));
 
     // Environment variables cannot contain the hyphens of the name
     [Fact]
     public async Task AddApi_AnthropicApiKeysWithUnderscores_PassesThem() =>
-        Assert.Equal("plain-text-key", await GetAnthropicApiKeysAsync(["--Parameters:anthropic_api_keys=plain-text-key"]));
+        Assert.Equal("plain-text-key", await GetParameterValueAsync("anthropic-api-keys", ["--Parameters:anthropic_api_keys=plain-text-key"]));
 
-    private static async Task<string?> GetAnthropicApiKeysAsync(string[] arguments)
+    private static async Task<string?> GetParameterValueAsync(string name, string[] arguments)
     {
         await using var appHost = await AppHostEnvironment.CreatePublishModeAppHostAsync(arguments);
-        var parameter = appHost.Resources.OfType<ParameterResource>().Single(parameter => parameter.Name == "anthropic-api-keys");
+        var parameter = appHost.Resources.OfType<ParameterResource>().Single(parameter => parameter.Name == name);
         return await parameter.GetValueAsync(TestContext.Current.CancellationToken);
     }
 }

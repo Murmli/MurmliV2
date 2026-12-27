@@ -14,9 +14,15 @@ internal static class ProblemTypes
 
     public const string AdminAccessMissing = "tag:murmli.de,2026:admin-access-missing";
 
+    public const string AiActionNotFound = "tag:murmli.de,2026:ai-action-not-found";
+
     public const string AiKeyNotAccepted = "tag:murmli.de,2026:ai-key-not-accepted";
 
     public const string AiKeysChanged = "tag:murmli.de,2026:ai-keys-changed";
+
+    public const string AiModelChanged = "tag:murmli.de,2026:ai-model-changed";
+
+    public const string AiModelNotAccepted = "tag:murmli.de,2026:ai-model-not-accepted";
 
     public const string AiModelPriceChanged = "tag:murmli.de,2026:ai-model-price-changed";
 

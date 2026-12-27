@@ -19,7 +19,8 @@ internal sealed class AiProviderHttpMessageHandler : HttpMessageHandler
 
     public IReadOnlyCollection<AiProviderRequest> Requests => requests;
 
-    public static HttpResponseMessage CreateText(string text, string stopReason = "end_turn", string model = ApiHost.AiProviderModel) =>
+    // Without a text the content is empty
+    public static HttpResponseMessage CreateText(string? text, string stopReason = "end_turn", string model = ApiHost.AiProviderModel) =>
         new(HttpStatusCode.OK)
         {
             Content = JsonContent.Create(
@@ -29,7 +30,7 @@ internal sealed class AiProviderHttpMessageHandler : HttpMessageHandler
                     type = "message",
                     role = "assistant",
                     model,
-                    content = new[] { new { type = "text", text } },
+                    content = text is null ? [] : new[] { new { type = "text", text } },
                     stop_reason = stopReason,
                     stop_sequence = (string?)null,
                     usage = new { input_tokens = 3, output_tokens = 2 },

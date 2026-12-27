@@ -4,5 +4,5 @@ public sealed record AiModelPriceListResponse(
     IReadOnlyList<AiModelPriceResponse> Prices,
     IReadOnlyList<AiModelPriceChangeResponse> Changes,
     IReadOnlyList<string> AnsweredModels,
-    string ConfiguredModel
+    IReadOnlyList<string> ConfiguredModels
 );

@@ -267,6 +267,10 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
             [addKey, moveKey, removeKey],
             operation => Assert.True(operation.GetProperty("requestBody").GetProperty("content").TryGetProperty("application/json", out _))
         );
+        AssertDescribedOperation(paths.GetProperty("/v1/admin/ai/models").GetProperty("get"), ["200", "403", "503"]);
+        var changeModel = paths.GetProperty("/v1/admin/ai/models/{actionKind}").GetProperty("put");
+        AssertDescribedOperation(changeModel, ["200", "400", "403", "404", "409", "410", "502", "503"]);
+        Assert.True(changeModel.GetProperty("requestBody").GetProperty("content").TryGetProperty("application/json", out _));
         var searchAccounts = paths.GetProperty(AdminAccountSteps.SearchPath).GetProperty("post");
         AssertDescribedOperation(searchAccounts, ["200", "400", "403", "503"]);
         var readCredits = paths.GetProperty(AdminAccountSteps.CreditsPath).GetProperty("post");
@@ -293,6 +297,8 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
         Assert.True(schemas.TryGetProperty("AiKeyAdditionRequest", out _));
         Assert.True(schemas.TryGetProperty("AiKeyMoveRequest", out _));
         Assert.True(schemas.TryGetProperty("AiKeyRemovalRequest", out _));
+        Assert.True(schemas.TryGetProperty("AiModelListResponse", out _));
+        Assert.True(schemas.TryGetProperty("AiModelChangeRequest", out _));
         Assert.True(schemas.TryGetProperty("AdminSettingListResponse", out _));
         Assert.True(schemas.TryGetProperty("AdminSettingChangeRequest", out _));
         Assert.True(schemas.TryGetProperty("AdminSettingChangeListResponse", out _));

@@ -28,7 +28,7 @@ export interface AiModelPriceList {
 	/** The newest first, also those of models without a price. */
 	readonly changes: readonly AiModelPriceChange[];
 	readonly answeredModels: readonly string[];
-	readonly configuredModel: string;
+	readonly configuredModels: readonly string[];
 }
 
 export function isSameState(

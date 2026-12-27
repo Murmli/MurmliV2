@@ -237,8 +237,6 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
     [InlineData("Billing:SettingsCacheDuration", "00:10:00.001", "SettingsCacheDuration")]
     [InlineData("Billing:LockTimeout", "00:00:00", "LockTimeout")]
     [InlineData("Billing:LockTimeout", "00:00:30.001", "LockTimeout")]
-    [InlineData("Anthropic:Model", null, "Model")]
-    [InlineData("Anthropic:Model", "", "Model")]
     [InlineData("RevenueCat:WebhookAuthorization", "Bearer value", "RevenueCat:WebhookAuthorization must not be a bearer token.")]
     [InlineData("Admin:Origin", null, "Origin")]
     [InlineData("Admin:LocalTestUserId", "local-test-user", "Admin:LocalTestUserId grants admin access and must only be set in the environment Development.")]
@@ -312,6 +310,34 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
     public async Task AddApi_AnthropicApiKeysValid_PassesStartupValidation(string? apiKeys)
     {
         await using var application = CreateStartableApiBuilder("Anthropic:ApiKeys", apiKeys).Build();
+
+        Assert.Null(await Record.ExceptionAsync(() => ValidateOnStartAsync(application)));
+    }
+
+    [Theory]
+    [InlineData("sk-ant-918273645", 16)]
+    [InlineData("918273645 Sk-Ant-", 17)]
+    [InlineData("918273645\0", 10)]
+    [InlineData("918273645", 201)]
+    public async Task AddApi_AnthropicModelInvalid_FailsStartupValidationWithoutNamingTheValue(string start, int length)
+    {
+        await using var application = CreateStartableApiBuilder("Anthropic:Model", start.PadRight(length, 'm')).Build();
+
+        var exception = await Assert.ThrowsAsync<OptionsValidationException>(() => ValidateOnStartAsync(application));
+
+        Assert.Contains("Anthropic:Model must be the ID of a model.", exception.Failures);
+        Assert.DoesNotContain("918273645", exception.ToString());
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(" ")]
+    [InlineData("none")]
+    [InlineData(" first-model ")]
+    public async Task AddApi_AnthropicModelValid_PassesStartupValidation(string? model)
+    {
+        await using var application = CreateStartableApiBuilder("Anthropic:Model", model).Build();
 
         Assert.Null(await Record.ExceptionAsync(() => ValidateOnStartAsync(application)));
     }

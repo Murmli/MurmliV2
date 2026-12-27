@@ -16,12 +16,12 @@
 </div>
 @if (page(); as page) {
 	@if (store.isOutdated()) {
-		@if (isRefreshing()) {
+		@if (store.isRefreshing()) {
 			<app-progress-message class="mt-6">Die Schlüssel werden neu geladen.</app-progress-message>
 		} @else {
 			<p role="alert" appMessage="warning" class="mt-6">Die Schlüssel konnten nicht neu geladen werden. Diese Seite zeigt vielleicht einen alten Stand.</p>
 		}
-		<button hlmBtn type="button" variant="outline" class="mt-3" [attr.aria-disabled]="isRefreshing()" (click)="refresh()">Schlüssel neu laden</button>
+		<button hlmBtn type="button" variant="outline" class="mt-3" [attr.aria-disabled]="store.isRefreshing()" (click)="store.refresh()">Schlüssel neu laden</button>
 	}
 	@if (page.hasUnreadableKey) {
 		<p appMessage="warning" class="warning-box mt-6">

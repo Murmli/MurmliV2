@@ -1,6 +1,6 @@
 namespace Murmli.Backend.Ai.Settings;
 
-public enum AiKeyChangeStatus
+public enum AiSettingsChangeStatus
 {
     Stored,
     NotAccepted,

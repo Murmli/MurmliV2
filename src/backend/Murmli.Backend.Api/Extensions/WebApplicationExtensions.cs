@@ -349,7 +349,7 @@ public static class WebApplicationExtensions
             .MapGet("/ai/prices", AiModelPriceEndpoints.GetPricesAsync)
             .Produces<AiModelPriceListResponse>(StatusCodes.Status200OK)
             .WithDescription(
-                "Lists the prices of the AI models, their changes, the models that have answered and the configured model. The values and the problem types are described in docs/api.md."
+                "Lists the prices of the AI models, their changes, the models that have answered and the configured models. The values and the problem types are described in docs/api.md."
             );
         adminEndpoints
             .MapPost("/ai/prices", AiModelPriceEndpoints.AddPriceAsync)
@@ -413,6 +413,23 @@ public static class WebApplicationExtensions
             .ProducesProblem(StatusCodes.Status410Gone)
             .WithDescription(
                 "Removes a key if the keys are still the expected ones, and records the change. The values and the problem types are described in docs/api.md."
+            );
+        adminEndpoints
+            .MapGet("/ai/models", AiModelEndpoints.GetModelsAsync)
+            .Produces<AiModelListResponse>(StatusCodes.Status200OK)
+            .WithDescription(
+                "Lists the AI model of each kind of action, the changes of the models, and the time after which a change applies everywhere. The values and the problem types are described in docs/api.md."
+            );
+        adminEndpoints
+            .MapPut("/ai/models/{actionKind}", AiModelEndpoints.ChangeModelAsync)
+            .Produces<AiModelResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .ProducesProblem(StatusCodes.Status502BadGateway)
+            .WithDescription(
+                "Tests an AI model with the request of the action, stores it if the model of the action is still the expected one, and records the change. The values, the reasons of a refusal and the problem types are described in docs/api.md."
             );
         adminEndpoints
             .MapPost("/accounts/search", AdminAccountEndpoints.SearchAsync)
