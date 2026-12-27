@@ -18,5 +18,13 @@ void main() {
       expect(endpoints.api, Uri.parse('http://localhost:5020'));
       expect(endpoints.auth, Uri.parse('http://localhost:5021'));
     });
+
+    test('of local expects invitation links to the website of development', () {
+      Uri invitationLinksOf(Flavor flavor) =>
+          AppEndpoints.of(flavor, TargetPlatform.iOS).invitationLinks;
+
+      expect(invitationLinksOf(Flavor.local), Uri.https('dev.murmli.de'));
+      expect(invitationLinksOf(Flavor.development), Uri.https('dev.murmli.de'));
+    });
   });
 }
