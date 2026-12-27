@@ -46,16 +46,29 @@ Widget _clearListPreview(BuildContext context, CleanupPreview preview) =>
   path: '[Components]/Dialogs',
 )
 Widget deleteListConfirmation(BuildContext context) =>
+    _deleteListPreview(context, isShared: false);
+
+@widgetbook.UseCase(
+  name: 'Delete shared list',
+  type: ConfirmationDialog,
+  path: '[Components]/Dialogs',
+)
+Widget deleteSharedListConfirmation(BuildContext context) =>
+    _deleteListPreview(context, isShared: true);
+
+Widget _deleteListPreview(BuildContext context, {required bool isShared}) =>
     _shoppingConfirmationPreview(
       deleteListConfirmationContent(
         context.t,
         listName: sampleListName,
         itemCount: _sampleItemCount,
+        isShared: isShared,
       ),
       open: (context) => showDeleteListConfirmation(
         context,
         listName: sampleListName,
         itemCount: _sampleItemCount,
+        isShared: isShared,
       ),
     );
 

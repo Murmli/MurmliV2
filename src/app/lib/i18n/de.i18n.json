@@ -590,3 +590,8 @@
     "copied": "Kopiert"
   }
 }
+        "sharedMessage(plural)": {
+          "zero": "Die leere Liste wird für alle Mitglieder endgültig gelöscht.",
+          "one": "Die Liste und ihr einziger Artikel werden für alle Mitglieder endgültig gelöscht.",
+          "other": "Die Liste und alle $n Artikel werden für alle Mitglieder endgültig gelöscht."
+        },

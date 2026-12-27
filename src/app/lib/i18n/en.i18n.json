@@ -590,3 +590,8 @@
     "copied": "Copied"
   }
 }
+        "sharedMessage(plural)": {
+          "zero": "The empty list will be deleted for good for all members.",
+          "one": "The list and its only item will be deleted for good for all members.",
+          "other": "The list and all $n items will be deleted for good for all members."
+        },
