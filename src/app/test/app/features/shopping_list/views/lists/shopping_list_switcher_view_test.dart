@@ -22,12 +22,14 @@ ShoppingListSummary _list(
   int openItemCount = 2,
   int itemCount = 2,
   bool isOwned = true,
+  bool isShared = false,
 }) => ShoppingListSummary(
   id: id,
   name: name,
   openItemCount: openItemCount,
   itemCount: itemCount,
   isOwned: isOwned,
+  isShared: isShared,
 );
 
 final _threeLists = [
@@ -200,6 +202,29 @@ void main() {
         tester.getRect(find.text('Grillabend')).left,
         greaterThan(tester.getRect(_tileFinderOf('Grillabend')).left),
       );
+    });
+
+    testWidgets('marks only a shared list and announces it, also while it is '
+        'opened', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _pump(
+        tester,
+        lists: [
+          _list('grillabend', 'Grillabend', isShared: true),
+          _list('picknick', 'Picknick'),
+        ],
+      );
+
+      expect(find.byIcon(Symbols.group_rounded), findsOneWidget);
+      expect(
+        tester.getSemantics(_tileFinderOf('Grillabend')),
+        isSemantics(label: 'Grillabend\ngeteilt\n2 offen', value: 'geöffnet'),
+      );
+      expect(
+        tester.getSemantics(_tileFinderOf('Picknick')).label,
+        isNot(contains('geteilt')),
+      );
+      handle.dispose();
     });
 
     testWidgets('shows the default name for an unnamed list', (tester) async {

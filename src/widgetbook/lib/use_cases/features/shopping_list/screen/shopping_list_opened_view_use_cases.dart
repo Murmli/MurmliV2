@@ -23,6 +23,7 @@ Widget defaultShoppingListOpenedView(BuildContext context) {
         openItemCount: 0,
         itemCount: 0,
         isOwned: true,
+        isShared: false,
       ),
     ],
     openedListId: 'sample-list',

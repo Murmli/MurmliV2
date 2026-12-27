@@ -20,6 +20,7 @@ Map<String, Object?> listBlock(
   String name, {
   String ownRole = 'owner',
   List<Object?> items = const [],
+  List<Object?> otherMembers = const [],
 }) => scopeBlock(
   listId,
   kind: 'shoppingList',
@@ -32,7 +33,7 @@ Map<String, Object?> listBlock(
     },
     ...items,
   ],
-  members: [ownMember(ownRole)],
+  members: [ownMember(ownRole), ...otherMembers],
 );
 
 Map<String, Object?> ownMember(String role) => {
@@ -41,6 +42,19 @@ Map<String, Object?> ownMember(String role) => {
   'role': role,
   'state': 'active',
   'isOwn': true,
+};
+
+Map<String, Object?> otherMember(
+  String memberId,
+  String name, {
+  String role = 'member',
+  String state = 'active',
+}) => {
+  'memberId': memberId,
+  'name': name,
+  'role': role,
+  'state': state,
+  'isOwn': false,
 };
 
 Map<String, Object?> itemRecord(String itemId, {bool checked = false}) => {
@@ -202,6 +216,7 @@ void main() {
         openItemCount: 0,
         itemCount: 0,
         isOwned: true,
+        isShared: false,
       ),
       ShoppingListSummary(
         id: 'list-b',
@@ -209,6 +224,7 @@ void main() {
         openItemCount: 2,
         itemCount: 3,
         isOwned: true,
+        isShared: false,
       ),
     ]);
   });
@@ -260,6 +276,73 @@ void main() {
     expect(emissions.last.single.isOwned, isTrue);
   });
 
+  test('watchLists marks only a list with another active member as '
+      'shared', () async {
+    await harness.completeFirstRound(
+      scopes: [
+        listBlock(
+          'list-a',
+          'Alpha',
+          otherMembers: [otherMember('member-a', 'Anna')],
+        ),
+        listBlock('list-b', 'Beta'),
+      ],
+    );
+
+    final summaries = await repository.watchLists().first;
+
+    expect(
+      [for (final summary in summaries) (summary.id, summary.isShared)],
+      [('list-a', true), ('list-b', false)],
+    );
+  });
+
+  test('watchLists does not count former members as sharing', () async {
+    await harness.completeFirstRound(
+      scopes: [
+        listBlock(
+          'list-a',
+          'Alpha',
+          otherMembers: [otherMember('member-a', 'Anna', state: 'former')],
+        ),
+      ],
+    );
+
+    final summaries = await repository.watchLists().first;
+
+    expect(summaries.single.isShared, isFalse);
+  });
+
+  test('watchMembers emits the active members, and a former one keeps its '
+      'place in the order of the colors', () async {
+    await harness.completeFirstRound(
+      scopes: [
+        listBlock(
+          'list-a',
+          'Alpha',
+          ownRole: 'member',
+          otherMembers: [
+            otherMember('member-c', 'Clara'),
+            otherMember('member-b', 'Ben', state: 'former'),
+            otherMember('member-a', 'Anna', role: 'owner'),
+          ],
+        ),
+      ],
+    );
+
+    final members = await repository.watchMembers('list-a').first;
+
+    expect(
+      [
+        for (final member in members)
+          if (!member.isOwn) (member.name, member.isOwner, member.colorIndex),
+      ],
+      [('Anna', true, 0), ('Clara', false, 2)],
+    );
+    final own = members.singleWhere((member) => member.isOwn);
+    expect((own.isOwner, own.colorIndex), (false, null));
+  });
+
   test('watchLists marks a list created on this device as owned', () async {
     await harness.completeFirstRound();
 
@@ -272,6 +355,7 @@ void main() {
         openItemCount: 0,
         itemCount: 0,
         isOwned: true,
+        isShared: false,
       ),
     ]);
   });

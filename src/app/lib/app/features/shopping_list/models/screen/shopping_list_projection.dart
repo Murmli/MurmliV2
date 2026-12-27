@@ -38,6 +38,7 @@ ShoppingListScreenState buildShoppingListScreenState({
     listId: opened.id,
     name: opened.name,
     isOwned: opened.isOwned,
+    isShared: opened.isShared,
     groups: [
       for (final category in categoryOrder)
         if (groupedItems.where((item) => item.category == category).toList()

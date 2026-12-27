@@ -11,6 +11,7 @@ List<ShoppingListSummary> listsOf({required int owned, int member = 0}) => [
       openItemCount: 0,
       itemCount: 0,
       isOwned: index < owned,
+      isShared: false,
     ),
 ];
 

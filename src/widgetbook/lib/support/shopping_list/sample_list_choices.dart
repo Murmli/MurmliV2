@@ -68,6 +68,7 @@ List<ShoppingListSummary> _summaries(List<String> names) => [
       openItemCount: _openItemCount(index),
       itemCount: _itemCount(index),
       isOwned: true,
+      isShared: false,
     ),
 ];
 
@@ -78,6 +79,7 @@ List<ShoppingListSummary> fiveSampleLists() => [
     openItemCount: 7,
     itemCount: 9,
     isOwned: true,
+    isShared: false,
   ),
   const ShoppingListSummary(
     id: 'sample-list-market',
@@ -85,6 +87,7 @@ List<ShoppingListSummary> fiveSampleLists() => [
     openItemCount: 0,
     itemCount: 5,
     isOwned: true,
+    isShared: false,
   ),
   const ShoppingListSummary(
     id: 'sample-list-picnic',
@@ -92,6 +95,7 @@ List<ShoppingListSummary> fiveSampleLists() => [
     openItemCount: 1,
     itemCount: 4,
     isOwned: false,
+    isShared: true,
   ),
   const ShoppingListSummary(
     id: 'sample-list-weekly',
@@ -99,6 +103,7 @@ List<ShoppingListSummary> fiveSampleLists() => [
     openItemCount: 12,
     itemCount: 12,
     isOwned: true,
+    isShared: false,
   ),
   const ShoppingListSummary(
     id: 'sample-list-unnamed',
@@ -106,6 +111,7 @@ List<ShoppingListSummary> fiveSampleLists() => [
     openItemCount: 0,
     itemCount: 0,
     isOwned: true,
+    isShared: false,
   ),
 ];
 

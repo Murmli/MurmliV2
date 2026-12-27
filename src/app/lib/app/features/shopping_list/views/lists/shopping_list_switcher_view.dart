@@ -143,6 +143,10 @@ class _ListRow extends StatelessWidget {
     final displayName = shoppingListDisplayName(translations, list.name);
     return SelectableListRow(
       title: displayName,
+      titleIcon: list.isShared ? Symbols.group_rounded : null,
+      titleIconLabel: list.isShared
+          ? translations.shoppingList.lists.shared
+          : null,
       subtitle: openItemCountLabel(
         translations,
         openCount: list.openItemCount,

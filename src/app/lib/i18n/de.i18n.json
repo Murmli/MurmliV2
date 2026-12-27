@@ -191,6 +191,7 @@
       "switchHint": "Liste wechseln",
       "renameList": "„$name“ umbenennen",
       "opened": "geöffnet",
+      "shared": "geteilt",
       "unavailable": "„$name“ gibt es nicht mehr.",
       "severalUnavailable": "Diese Listen gibt es nicht mehr: $names",
       "nameLabel": "Name der Liste",
@@ -207,6 +208,10 @@
       }
     },
     "sharing": {
+      "members": {
+        "summary": "Mitglieder: $names",
+        "unnamed": "ohne Namen"
+      },
       "scan": {
         "hint": "Halte die Kamera auf den QR-Code der Einladung.",
         "linkLabel": "Link einfügen",

@@ -10,6 +10,7 @@ List<ShoppingListSummary> listsOf(List<String> ids) => [
       openItemCount: 0,
       itemCount: 0,
       isOwned: true,
+      isShared: false,
     ),
 ];
 

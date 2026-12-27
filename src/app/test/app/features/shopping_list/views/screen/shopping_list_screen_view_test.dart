@@ -40,6 +40,7 @@ ShoppingListScreenState _openedState() {
         openItemCount: 1,
         itemCount: 1,
         isOwned: true,
+        isShared: false,
       ),
     ],
     openedListId: 'list',

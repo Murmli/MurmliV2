@@ -2,15 +2,19 @@ import 'package:drift/drift.dart';
 
 import '../../../../core/database/app_database.dart';
 import '../../../../core/identifiers/new_uuid.dart';
+import '../../../../core/sync/protocol/sync_response.dart';
 import '../../../../core/sync/sync_core.dart';
 import '../../models/lists/list_name_order.dart';
 import '../../models/lists/shopping_list.dart';
 import '../../models/lists/shopping_list_summary.dart';
+import '../../models/sharing/members/shopping_list_member.dart';
 import '../../models/writing/shopping_limits.dart';
 import '../../models/writing/shopping_list_limit.dart';
 import '../../sync/shopping_list_data_type.dart';
 import '../shopping_list_exceptions.dart';
 import 'shopping_list_repository.dart';
+
+const _ownerRole = 'owner';
 
 class DriftShoppingListRepository implements ShoppingListRepository {
   DriftShoppingListRepository(this._database, this._syncCore);
@@ -30,7 +34,16 @@ class DriftShoppingListRepository implements ShoppingListRepository {
       (member) =>
           member.scopeId.equalsExp(listId) &
           member.isOwn &
-          member.role.equals('owner').not(),
+          member.role.equals(_ownerRole).not(),
+    ),
+  );
+
+  Expression<bool> _isSharedList(Expression<String> listId) => existsQuery(
+    _database.select(_database.syncMembers)..where(
+      (member) =>
+          member.scopeId.equalsExp(listId) &
+          member.isOwn.not() &
+          member.state.equals(SyncMemberState.active.name),
     ),
   );
 
@@ -39,6 +52,7 @@ class DriftShoppingListRepository implements ShoppingListRepository {
     final openItemCount = _items.id.count(filter: _items.checked.not());
     final itemCount = _items.id.count();
     final isOwned = _isOwnedList(_lists.id);
+    final isShared = _isSharedList(_lists.id);
     final query =
         _database.select(_lists).join([
             leftOuterJoin(
@@ -47,7 +61,7 @@ class DriftShoppingListRepository implements ShoppingListRepository {
               useColumns: false,
             ),
           ])
-          ..addColumns([openItemCount, itemCount, isOwned])
+          ..addColumns([openItemCount, itemCount, isOwned, isShared])
           ..groupBy([_lists.id]);
     return query.watch().map(
       (rows) => [
@@ -58,6 +72,7 @@ class DriftShoppingListRepository implements ShoppingListRepository {
             openItemCount: row.read(openItemCount)!,
             itemCount: row.read(itemCount)!,
             isOwned: row.read(isOwned)!,
+            isShared: row.read(isShared)!,
           ),
       ]..sort(compareListNames),
     );
@@ -70,6 +85,30 @@ class DriftShoppingListRepository implements ShoppingListRepository {
       )..where((list) => list.id.equals(listId))).watchSingleOrNull().map(
         (row) => row == null ? null : ShoppingList(id: row.id, name: row.name),
       );
+
+  @override
+  Stream<List<ShoppingListMember>> watchMembers(String listId) =>
+      _syncCore.watchMembers(listId).map((members) {
+        // Former members count too, so a person who leaves does not change the
+        // colors of the others.
+        final otherIds = [
+          for (final member in members)
+            if (!member.isOwn) member.memberId,
+        ];
+        return [
+          for (final member in members)
+            if (member.state == SyncMemberState.active.name)
+              ShoppingListMember(
+                id: member.memberId,
+                name: member.name,
+                isOwner: member.role == _ownerRole,
+                isOwn: member.isOwn,
+                colorIndex: member.isOwn
+                    ? null
+                    : otherIds.indexOf(member.memberId),
+              ),
+        ];
+      });
 
   Future<bool?> _readOwnership(String listId) {
     final isOwned = _isOwnedList(_lists.id);

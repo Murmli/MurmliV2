@@ -28,6 +28,7 @@ ShoppingListScreenOpened stateOf({
   listId: 'a',
   name: 'Weekly',
   isOwned: true,
+  isShared: false,
   groups: groups,
   checkedItems: checkedItems,
   checkedExpanded: false,
