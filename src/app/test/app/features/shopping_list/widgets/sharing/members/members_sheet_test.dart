@@ -185,11 +185,11 @@ void main() {
   });
 
   for (final (isOwner, actions) in [
-    (true, [texts.invite, texts.endSharing, shoppingList.menu.deleteList]),
+    (true, [texts.invite, texts.endSharing]),
     (false, [texts.leave]),
   ]) {
-    testWidgets('without a network the members stay readable and the actions '
-        'are disabled for ${isOwner ? 'the owner' : 'a member'}', (
+    testWidgets('without a network the members stay readable and changing '
+        'them is disabled for ${isOwner ? 'the owner' : 'a member'}', (
       tester,
     ) async {
       final container = await openTab(tester, isOwner: isOwner);
@@ -282,30 +282,33 @@ void main() {
     expectOpenedList(_listName);
   });
 
-  testWidgets('the owner deletes the list for everyone instead of leaving it', (
-    tester,
-  ) async {
-    final container = await openTab(tester, isOwner: true);
-    await openSheet(tester);
+  for (final hasNetwork in [true, false]) {
+    testWidgets('the owner deletes the list for everyone instead of leaving it '
+        '${hasNetwork ? 'with' : 'without'} a network', (tester) async {
+      final container = await openTab(tester, isOwner: true);
+      container.read(networkAvailableProvider.notifier).state = hasNetwork;
+      await settleJoining(tester);
+      await openSheet(tester);
 
-    await tapText(tester, shoppingList.menu.deleteList);
+      await tapText(tester, shoppingList.menu.deleteList);
 
-    final deleteDialog = shoppingList.menu.deleteListDialog;
-    expect(sheet, findsNothing);
-    expect(find.text(deleteDialog.sharedMessage(n: 0)), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, deleteDialog.confirm));
-    await settleShoppingWrite(tester);
-    expectOpenedList(_otherListName);
-    expectNoNotice(container);
-    expect(
-      await readSyncCommandKinds(
-        tester,
-        container.read(appDatabaseProvider),
-        recordId: _listId,
-      ),
-      ['delete'],
-    );
-  });
+      final deleteDialog = shoppingList.menu.deleteListDialog;
+      expect(sheet, findsNothing);
+      expect(find.text(deleteDialog.sharedMessage(n: 0)), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, deleteDialog.confirm));
+      await settleShoppingWrite(tester);
+      expectOpenedList(_otherListName);
+      expectNoNotice(container);
+      expect(
+        await readSyncCommandKinds(
+          tester,
+          container.read(appDatabaseProvider),
+          recordId: _listId,
+        ),
+        ['delete'],
+      );
+    });
+  }
 
   testWidgets('leaving closes the sheets, opens the next list and shows no '
       'notice', (tester) async {

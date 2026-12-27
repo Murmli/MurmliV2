@@ -28,7 +28,8 @@ class MembersView extends StatelessWidget {
 
   final List<ShoppingListMember> members;
 
-  /// Changes need a network, reading the members does not.
+  /// Whether there is a network, which every action needs except deleting the
+  /// list: that is a sync command and no request.
   final bool canChange;
   final VoidCallback onInvite;
   final ValueChanged<ShoppingListMember> onRemoveMember;
@@ -100,7 +101,7 @@ class MembersView extends StatelessWidget {
               icon: Symbols.delete_rounded,
               title: context.t.shoppingList.menu.deleteList,
               isDestructive: true,
-              isEnabled: canChange,
+              isEnabled: true,
               onTap: onDeleteList,
             )
           else if (ownMember != null)
