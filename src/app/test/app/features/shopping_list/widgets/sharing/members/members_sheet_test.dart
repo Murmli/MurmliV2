@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:app/app/core/api/failed_api_request_trace_id_provider.dart';
 import 'package:app/app/core/database/app_database_provider.dart';
 import 'package:app/app/core/network/network_available_provider.dart';
+import 'package:app/app/core/router/app_router.dart';
+import 'package:app/app/core/router/app_router_provider.dart';
 import 'package:app/app/core/sync/sync_core.dart';
 import 'package:app/app/features/home/widgets/home_header.dart';
 import 'package:app/app/features/shopping_list/providers/lists/opened_shopping_list_provider.dart';
@@ -11,9 +13,11 @@ import 'package:app/app/features/shopping_list/views/sharing/members/membership_
 import 'package:app/app/features/shopping_list/views/sharing/members/shopping_list_member_circles.dart';
 import 'package:app/app/features/shopping_list/widgets/sharing/invite/invite_sheet.dart';
 import 'package:app/app/features/shopping_list/widgets/sharing/members/members_sheet.dart';
+import 'package:app/app/ui_kit/components/dialogs/message_dialog.dart';
 import 'package:app/app/ui_kit/components/lists/list_entry.dart';
 import 'package:app/app/ui_kit/components/qr_code/ringed_qr_code.dart';
 import 'package:app/app/ui_kit/components/round_icon_button.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:clock/clock.dart';
 import 'package:dio/dio.dart';
@@ -404,6 +408,67 @@ void main() {
     await tapText(tester, texts.cancel);
     expect(dialog, findsNothing);
     expectOpenedList(_listName);
+  });
+
+  group('a change that finishes under', () {
+    late Completer<void> gate;
+
+    Future<ProviderContainer> endSharingUntilGate(WidgetTester tester) async {
+      gate = Completer();
+      final endSharing = server.endSharing;
+      server.endSharing = (request) async {
+        await gate.future;
+        return endSharing(request);
+      };
+      final container = await openTab(tester, isOwner: true);
+      await openSheet(tester);
+      await tapText(tester, texts.endSharing);
+      await confirm(tester);
+      expect(find.text(texts.requesting), findsOneWidget);
+      return container;
+    }
+
+    Future<void> expectClosedDialogOverSheet(WidgetTester tester) async {
+      await settleJoining(tester);
+      expect(dialog, findsNothing);
+      expect(sheet, findsOneWidget);
+      expect(find.text(texts.alone), findsOneWidget);
+    }
+
+    testWidgets('another page closes its dialog on the return', (tester) async {
+      final container = await endSharingUntilGate(tester);
+      final router = container.read(appRouterProvider);
+      unawaited(router.push(const SettingsRoute()));
+      await settleJoining(tester);
+
+      gate.complete();
+      await settleJoining(tester);
+      unawaited(router.maybePop());
+
+      await expectClosedDialogOverSheet(tester);
+    });
+
+    testWidgets('another dialog closes its own on the return', (tester) async {
+      await endSharingUntilGate(tester);
+      final context = tester.element(dialog);
+      unawaited(
+        showMessageDialog(
+          context,
+          icon: Symbols.info_rounded,
+          title: 'Fehler',
+          message: 'Support-Code',
+          confirmLabel: 'Verstanden',
+        ),
+      );
+      await settleJoining(tester);
+
+      gate.complete();
+      await settleJoining(tester);
+      expect(dialog, findsOneWidget);
+      await tapText(tester, 'Verstanden');
+
+      await expectClosedDialogOverSheet(tester);
+    });
   });
 
   testWidgets('someone who no longer owns the list learns it, and the sheet '

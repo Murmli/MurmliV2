@@ -46,14 +46,16 @@ class _MembershipChangeDialog extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    ref.listen(provider, (_, state) {
-      if (state is MembershipChangeDone) {
-        close();
-      }
-    });
+    final state = ref.watch(provider);
+    // Another route may cover the dialog when the change is done, and only the
+    // current route can close.
+    final isCurrent = ModalRoute.isCurrentOf(context) ?? false;
+    if (state is MembershipChangeDone && isCurrent) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => close());
+    }
     return MembershipChangeView(
       change: change,
-      state: ref.watch(provider),
+      state: state,
       onConfirm: ref.read(provider.notifier).confirm,
       onClose: close,
     );
