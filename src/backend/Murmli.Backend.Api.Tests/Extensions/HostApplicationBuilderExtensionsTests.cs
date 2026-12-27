@@ -28,6 +28,9 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
 
     private const string StartingCreditsDefaultError = "Billing:Defaults must contain a valid value for StartingCredits.";
 
+    private const string InvalidDataProtectionCertificateError =
+        "DataProtection:Certificate must be a base64 encoded PKCS#12 file with an RSA private key and without a password.";
+
     private readonly string connectionString = postgres.CreateDatabaseConnectionString();
 
     [Fact]
@@ -305,6 +308,43 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
         await using var application = CreateStartableApiBuilder("Anthropic:ApiKeys", apiKeys).Build();
 
         Assert.Null(await Record.ExceptionAsync(() => ValidateOnStartAsync(application)));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("918273645")]
+    [InlineData("OTE4MjczNjQ1")]
+    public async Task AddApi_DataProtectionCertificateInvalid_FailsStartupValidationWithoutNamingTheValue(string? certificate)
+    {
+        await using var application = CreateStartableApiBuilder("DataProtection:Certificate", certificate).Build();
+
+        var exception = await Assert.ThrowsAsync<OptionsValidationException>(() => ValidateOnStartAsync(application));
+
+        Assert.Contains(InvalidDataProtectionCertificateError, exception.Failures);
+        Assert.DoesNotContain("918273645", exception.ToString());
+        Assert.DoesNotContain("OTE4MjczNjQ1", exception.ToString());
+    }
+
+    [Fact]
+    public async Task AddApi_DataProtectionCertificateWithoutRsaKey_FailsStartupValidation()
+    {
+        await using var application = CreateStartableApiBuilder("DataProtection:Certificate", TestCertificates.CreateWithEcdsaKey()).Build();
+
+        var exception = await Assert.ThrowsAsync<OptionsValidationException>(() => ValidateOnStartAsync(application));
+
+        Assert.Contains(InvalidDataProtectionCertificateError, exception.Failures);
+    }
+
+    [Fact]
+    public async Task AddApi_DataProtectionCertificateWithPassword_FailsStartupValidation()
+    {
+        await using var application = CreateStartableApiBuilder("DataProtection:Certificate", TestCertificates.CreateWithRsaKey("password"))
+            .Build();
+
+        var exception = await Assert.ThrowsAsync<OptionsValidationException>(() => ValidateOnStartAsync(application));
+
+        Assert.Contains(InvalidDataProtectionCertificateError, exception.Failures);
     }
 
     private static async Task<int> ReadMaxPoolSizeAsync(WebApplication application)

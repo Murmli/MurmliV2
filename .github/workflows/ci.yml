@@ -200,6 +200,7 @@ jobs:
       REVENUECAT_PROJECT_ID: ${{ secrets.REVENUECAT_PROJECT_ID }}
       REVENUECAT_WEBHOOK_AUTHORIZATION: ${{ secrets.REVENUECAT_WEBHOOK_AUTHORIZATION }}
       REVENUECAT_WEBHOOK_SIGNING_SECRET: ${{ secrets.REVENUECAT_WEBHOOK_SIGNING_SECRET }}
+      DATA_PROTECTION_CERTIFICATE: ${{ secrets.DATA_PROTECTION_CERTIFICATE }}
 
   deliver-app:
     needs: [lint, test, build-app, build-widgetbook, vulnerability-scan]
