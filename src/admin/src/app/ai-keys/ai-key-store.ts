@@ -1,61 +1,24 @@
-import {
-	HttpClient,
-	HttpErrorResponse,
-	httpResource,
-} from "@angular/common/http";
+import { HttpClient } from "@angular/common/http";
 import { inject } from "@angular/core";
+import { signalStore, withMethods } from "@ngrx/signals";
+import type { Observable } from "rxjs";
 import {
-	patchState,
-	signalStore,
-	withMethods,
-	withProps,
-	withState,
-} from "@ngrx/signals";
-import { firstValueFrom, type Observable } from "rxjs";
-import { CONFIGURATION } from "../configuration";
-import { hasProblemType } from "../shared/problem-type";
-import { sequential } from "../shared/sequential";
+	type AiSettingsFailure,
+	changeAiSettings,
+} from "../shared/ai-settings-change";
+import { withRefreshableList } from "../shared/refreshable-list";
 import { type AiKey, type AiKeyList, moveKey } from "./ai-key";
 import { type AiKeyDraft, readLastCharacters } from "./ai-key-value";
 
 /** Why the provider did not accept a key in the test. */
 const refusals = ["invalid", "forbidden", "exhausted", "other"] as const;
 
-export type AiKeyFailure =
-	| (typeof refusals)[number]
-	/** The provider gave no usable answer to the test. */
-	| "unavailable"
-	| "rejected"
-	/** The list already holds the keys stored in the meantime. */
-	| "conflict"
-	| "conflict-not-loaded"
-	| "failed"
-	| "outcome-unknown";
+export type AiKeyFailure = AiSettingsFailure<(typeof refusals)[number]>;
 
 // Provided by the page, so every visit starts with the current keys
 export const AiKeyStore = signalStore(
-	withState({
-		/** The list could not be loaded again although it may have changed. */
-		isOutdated: false,
-	}),
-	withProps(() => {
-		const url = `${inject(CONFIGURATION).apiOrigin}/v1/admin/ai/keys`;
-		const list = httpResource<AiKeyList>(() => url);
-		return { _url: url, _list: list, list: list.asReadonly() };
-	}),
+	withRefreshableList<AiKeyList>("/v1/admin/ai/keys"),
 	withMethods((store, http = inject(HttpClient)) => {
-		/** False if that failed, the previous list then stays. */
-		const refresh = sequential(async () => {
-			try {
-				store._list.set(await firstValueFrom(http.get<AiKeyList>(store._url)));
-				patchState(store, { isOutdated: false });
-				return true;
-			} catch {
-				patchState(store, { isOutdated: true });
-				return false;
-			}
-		});
-
 		const findKeys = (provider: string) =>
 			store.list.hasValue()
 				? store.list.value().keys.filter((key) => key.provider === provider)
@@ -63,43 +26,19 @@ export const AiKeyStore = signalStore(
 
 		const readIds = (keys: readonly AiKey[]) => keys.map(({ id }) => id);
 
-		async function change(
-			request: Observable<unknown>,
-			isStored: () => boolean,
-		): Promise<"saved" | AiKeyFailure> {
-			try {
-				await firstValueFrom(request);
-				await refresh();
-				return "saved";
-			} catch (error) {
-				if (hasProblemType(error, "ai-key-not-accepted")) {
-					return (
-						refusals.find((refusal) => refusal === error.error.reason) ??
-						"other"
-					);
-				}
-				if (hasProblemType(error, "ai-provider-unavailable")) {
-					return "unavailable";
-				}
-				if (error instanceof HttpErrorResponse && error.status === 400) {
-					return "rejected";
-				}
-				const isLoaded = await refresh();
-				if (hasProblemType(error, "ai-keys-changed")) {
-					return isLoaded ? "conflict" : "conflict-not-loaded";
-				}
-				if (!isLoaded) {
-					return "outcome-unknown";
-				}
-				// The server may have stored the change although its answer got lost
-				return isStored() ? "saved" : "failed";
-			}
-		}
+		const change = (request: Observable<unknown>, isStored: () => boolean) =>
+			changeAiSettings({
+				request,
+				refusalType: "ai-key-not-accepted",
+				refusals,
+				unknownRefusal: "other",
+				conflictType: "ai-keys-changed",
+				refresh: store._refresh,
+				isStored,
+			});
 
 		// Each takes all keys of the provider as the person knows them, the server changes nothing if they are others by now
 		return {
-			reload: () => store._list.reload(),
-			refresh,
 			findKeys,
 			/** Adds the key at the end once the provider has accepted it in a test. */
 			add({ provider, name, key }: AiKeyDraft, known: readonly AiKey[]) {

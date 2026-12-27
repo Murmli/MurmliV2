@@ -1,3 +1,4 @@
+import { containsAiKey } from "../shared/ai-key-prefix";
 import type { AiKey, AiKeyChange } from "./ai-key";
 
 /** What a person enters. The key is secret and never leaves the form except in the body of the request. */
@@ -23,7 +24,7 @@ export function findNameError(
 		return "length";
 	}
 	// The first characters of a key typed by hand can be part of any name
-	return /sk-ant-/i.test(name) ||
+	return containsAiKey(name) ||
 		(isKey(key) && name.toLowerCase().includes(key.toLowerCase()))
 		? "contains-key"
 		: null;

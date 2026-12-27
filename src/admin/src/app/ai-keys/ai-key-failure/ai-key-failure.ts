@@ -1,12 +1,6 @@
-import {
-	afterNextRender,
-	Component,
-	computed,
-	ElementRef,
-	inject,
-	input,
-} from "@angular/core";
+import { Component, computed, inject, input } from "@angular/core";
 import { Message } from "../../shared/message/message";
+import { scrollIntoViewOnceRendered } from "../../shared/scroll-into-view";
 import { AiKeyStore, type AiKeyFailure as Failure } from "../ai-key-store";
 
 @Component({
@@ -31,8 +25,7 @@ export class AiKeyFailure {
 	});
 
 	constructor() {
-		const { nativeElement } = inject<ElementRef<HTMLElement>>(ElementRef);
 		// The button of a key further down can leave the message above the visible area
-		afterNextRender(() => nativeElement.scrollIntoView({ block: "nearest" }));
+		scrollIntoViewOnceRendered();
 	}
 }
