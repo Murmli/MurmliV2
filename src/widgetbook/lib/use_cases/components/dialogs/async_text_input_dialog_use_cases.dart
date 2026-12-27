@@ -69,7 +69,7 @@ Widget _frame(
     maxLength: sampleMaxDisplayNameLength,
     errorText: errorText,
     isSubmitted: isSubmitted,
-    showsProgress: isSubmitted,
+    isSubmitting: isSubmitted,
     onSubmit: (_) {},
     onCancel: () {},
   );
