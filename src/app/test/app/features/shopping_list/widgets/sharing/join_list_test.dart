@@ -7,14 +7,19 @@ import 'package:app/app/core/logging/talker_provider.dart';
 import 'package:app/app/core/router/app_router.dart';
 import 'package:app/app/core/sync/sync_core.dart';
 import 'package:app/app/features/shopping_list/join_list_page.dart';
+import 'package:app/app/features/shopping_list/models/sharing/join_list_state.dart';
 import 'package:app/app/features/shopping_list/providers/lists/opened_shopping_list_provider.dart';
 import 'package:app/app/features/shopping_list/providers/lists/ready_shopping_lists_provider.dart';
+import 'package:app/app/features/shopping_list/providers/lists/shopping_list_repository_provider.dart';
+import 'package:app/app/features/shopping_list/providers/lists/shopping_lists_provider.dart';
+import 'package:app/app/features/shopping_list/providers/sharing/join_list_provider.dart';
 import 'package:app/app/features/shopping_list/providers/sharing/pending_invitation_provider.dart';
 import 'package:app/app/features/shopping_list/widgets/screen/shopping_list_screen.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:hooks_riverpod/misc.dart' show Override;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../helpers/account_profiles.dart';
@@ -40,12 +45,13 @@ void main() {
   Future<ProviderContainer> pumpHome(
     WidgetTester tester, {
     AccountProfile? profile = confirmedProfile,
+    List<Override> overrides = const [],
   }) async {
     final container = await pumpApp(
       tester,
       signedInAccount: shoppingListTestAccount,
       profile: profile,
-      overrides: [inBackground],
+      overrides: [inBackground, ...overrides],
     );
     server.connect(container);
     return container;
@@ -121,6 +127,36 @@ void main() {
         ..scopes = [joinedList];
 
       final container = await openPreview(tester);
+
+      expectJoinedListShown(container);
+    });
+
+    testWidgets('waits for a list that the round has stored and the app has '
+        'not read yet', (tester) async {
+      Completer<void>? readGate;
+      final container = await pumpHome(
+        tester,
+        overrides: [
+          shoppingListsProvider.overrideWith(
+            (ref) => ref
+                .watch(shoppingListRepositoryProvider)
+                .watchLists()
+                .asyncMap((lists) async {
+                  await readGate?.future;
+                  return lists;
+                }),
+          ),
+        ],
+      );
+      await receiveInvitation(tester, container);
+      server.scopes = [joinedList];
+      final gate = readGate = Completer();
+
+      await tapText(tester, translations.confirm);
+      expect(find.text(translations.joined.loading), findsOneWidget);
+      expect(find.text(translations.joined.delayed), findsNothing);
+      gate.complete();
+      await settleJoining(tester);
 
       expectJoinedListShown(container);
     });
@@ -519,10 +555,16 @@ void main() {
         ),
       ];
       final container = await pumpHome(tester, profile: null);
+      container
+          .read(pendingInvitationProvider.notifier)
+          .receive(invitationLink);
+      final states = <JoinListState>[];
+      container.listen(joinListProvider, (_, state) => states.add(state));
 
-      await receiveInvitation(tester, container);
+      await settleJoining(tester);
 
       expect(invitationText, findsOneWidget);
+      expect(states, isNot(contains(isA<JoinListFailed>())));
     });
   });
 }

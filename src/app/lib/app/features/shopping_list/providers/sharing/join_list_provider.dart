@@ -4,6 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart'
     show ProviderListenableSelect;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../../../core/account_profile/account_profile_provider.dart';
 import '../../../../core/account_profile/known_account_profile_provider.dart';
 import '../../../../core/api/api_client_provider.dart';
 import '../../../../core/api/problems/api_failure.dart';
@@ -13,6 +14,7 @@ import '../../../../core/authentication/signed_in_account_provider.dart';
 import '../../../../core/sync/sync_scheduler.dart';
 import '../../models/sharing/join_list_state.dart';
 import '../lists/opened_shopping_list_provider.dart';
+import '../lists/shopping_list_repository_provider.dart';
 import 'pending_invitation_provider.dart';
 
 part 'join_list_provider.g.dart';
@@ -117,7 +119,11 @@ class JoinList extends _$JoinList {
   Future<void> _awaitName() async {
     final attempt = _attempt;
     await ref.read(syncSchedulerProvider).syncNow();
-    if (_isCurrent(attempt) && _isWaitingForName) {
+    if (!_isCurrent(attempt)) {
+      return;
+    }
+    final stored = await ref.read(storedAccountProfileReaderProvider)();
+    if (_isCurrent(attempt) && !(stored?.displayNameConfirmed ?? false)) {
       state = const JoinListFailed(JoinListFailureReason.unanswered);
     }
   }
@@ -190,13 +196,17 @@ class JoinList extends _$JoinList {
 
   Future<void> _awaitList(String listId) async {
     final attempt = _attempt;
-    final joined = JoinListJoined(listId: listId);
-    state = joined;
+    final joined = state = JoinListJoined(listId: listId);
     ref.read(pendingInvitationProvider.notifier).clear();
     ref.read(openedShoppingListProvider.notifier).openWhenAvailable(listId);
     _finishOnceOpened();
     await ref.read(syncSchedulerProvider).syncNow();
-    if (_isCurrent(attempt) && state == joined) {
+    if (!_isCurrent(attempt) || state != joined) {
+      return;
+    }
+    final lists = ref.read(shoppingListRepositoryProvider);
+    final storedList = await lists.watchList(listId).first;
+    if (_isCurrent(attempt) && state == joined && storedList == null) {
       state = joined.copyWith(isListDelayed: true);
     }
   }
