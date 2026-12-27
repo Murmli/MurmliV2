@@ -4,6 +4,7 @@ import 'package:app/app/core/api/problems/api_failure_reader.dart';
 import 'package:app/app/core/lifecycle/app_foreground_provider.dart';
 import 'package:app/app/core/router/app_router_provider.dart';
 import 'package:app/app/features/shopping_list/providers/sharing/pending_invitation_provider.dart';
+import 'package:clock/clock.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -46,14 +47,26 @@ ResponseBody problem(
   headers: headers,
 );
 
-/// The part of the API that joining a list needs. Without [scopes] the sync
-/// fails.
+/// The part of the API that inviting to and joining a list needs. Without
+/// [scopes] the sync fails.
 class FakeInvitationServer {
   Future<ResponseBody> Function(RequestOptions request) preview = (_) async =>
       invitationPreview();
   Future<ResponseBody> Function(RequestOptions request) join = (_) async =>
       jsonResponse({'scopeId': 'joined'});
+  late Future<ResponseBody> Function(RequestOptions request) createInvitation =
+      (_) async => _createInvitation();
+  late Future<ResponseBody> Function(RequestOptions request) listInvitations = (
+    _,
+  ) async => _listInvitations();
+  late Future<ResponseBody> Function(RequestOptions request) revokeInvitation =
+      _revokeInvitation;
   List<Object?>? scopes;
+
+  /// The end of every invitation by its id, also of expired ones, by [clock].
+  final invitationEnds = <String, DateTime>{};
+  final createdLinks = <String>[];
+  Clock clock = const Clock();
 
   /// Keeps a sync round waiting for its answer.
   Completer<void>? syncGate;
@@ -64,16 +77,50 @@ class FakeInvitationServer {
 
   Future<ResponseBody> respond(RequestOptions request) {
     requests.add(request);
-    return switch (request.uri.path) {
-      previewPath => preview(request),
-      joinPath => join(request),
-      '/v1/sync' => _sync(request),
+    return switch ((request.method, request.uri.pathSegments)) {
+      ('POST', ['v1', 'invitations', 'preview']) => preview(request),
+      ('POST', ['v1', 'invitations', 'join']) => join(request),
+      ('POST', ['v1', 'sync']) => _sync(request),
+      ('POST', ['v1', 'scopes', _, 'invitations']) => createInvitation(request),
+      ('GET', ['v1', 'scopes', _, 'invitations']) => listInvitations(request),
+      ('DELETE', ['v1', 'scopes', _, 'invitations', _]) => revokeInvitation(
+        request,
+      ),
       _ => Future.value(ResponseBody.fromString('', 503)),
     };
   }
 
-  int countOf(String path) =>
-      requests.where((request) => request.uri.path == path).length;
+  int countOf(String path, {String method = 'POST'}) => requests
+      .where((request) => request.method == method && request.uri.path == path)
+      .length;
+
+  ResponseBody _createInvitation() {
+    final number = createdLinks.length + 1;
+    final secret = 'secret-of-invitation-$number'.padRight(43, 'x');
+    final link = 'https://dev.murmli.de/invite#$secret';
+    createdLinks.add(link);
+    final expiresAt = clock.now().add(const Duration(hours: 1));
+    invitationEnds['invitation-$number'] = expiresAt;
+    return jsonResponse({
+      'invitationId': 'invitation-$number',
+      'link': link,
+      'expiresAt': expiresAt.millisecondsSinceEpoch,
+    });
+  }
+
+  ResponseBody _listInvitations() => jsonResponse({
+    'invitations': [
+      for (final MapEntry(key: id, value: expiresAt) in invitationEnds.entries)
+        if (expiresAt.isAfter(clock.now()))
+          {'invitationId': id, 'expiresAt': expiresAt.millisecondsSinceEpoch},
+    ],
+    'serverTime': clock.now().millisecondsSinceEpoch,
+  });
+
+  Future<ResponseBody> _revokeInvitation(RequestOptions request) async {
+    invitationEnds.remove(request.uri.pathSegments.last);
+    return ResponseBody.fromString('', 204);
+  }
 
   List<Object?> get joinOperationIds => [
     for (final request in requests)
