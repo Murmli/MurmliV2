@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Murmli.Backend.Api.SharedSubscriptions;
 using Murmli.Backend.Data.Sync;
 using Murmli.Backend.Sync.Cleanup;
 using OpenTelemetry.Logs;
@@ -109,11 +110,14 @@ internal static class SharedSubscriptionSteps
 
     public static async Task<Guid> AddMemberAsync(SyncTestDevice payer, SyncTestDevice member, string? secret = null)
     {
-        await member.RequestJoinAsync(secret ?? (await payer.InviteToSubscriptionValidAsync()).GetSecret()).SucceedAsync();
-        var waiting = (await payer.ReadSharedSubscriptionOverviewAsync()).Joins;
-        await payer.ApproveJoinAsync(Assert.Single(waiting, join => join.Name == member.DisplayName).JoinId).SucceedAsync();
-        var members = (await payer.ReadSharedSubscriptionOverviewAsync()).Members;
-        return Assert.Single(members, person => person.Name == member.DisplayName).MemberId;
+        var state = await member
+            .RequestJoinAsync(secret ?? (await payer.InviteToSubscriptionValidAsync()).GetSecret())
+            .ReadBodyAsync<SharedSubscriptionStateResponse>();
+        var before = await payer.ReadSharedSubscriptionOverviewAsync();
+        var join = Assert.Single(before.Joins, waiting => state.Joins.Any(own => own.JoinId == waiting.JoinId));
+        await payer.ApproveJoinAsync(join.JoinId).SucceedAsync();
+        var after = await payer.ReadSharedSubscriptionOverviewAsync();
+        return Assert.Single(after.Members, person => before.Members.All(known => known.MemberId != person.MemberId)).MemberId;
     }
 
     public static async Task<Guid> CreateListAsync(ApiHost api, SyncTestDevice owner, string name = "list")
