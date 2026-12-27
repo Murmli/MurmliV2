@@ -1,5 +1,5 @@
 name: Detect changes
-description: Reports the areas a pull request affects, on every other event all of them. Needs a checkout with fetch-depth 2.
+description: Reports the areas a pull request affects, on every other event all of them, and in pull requests per area the cache key of the marker for its checked content. Needs a checkout with fetch-depth 2.
 
 outputs:
   app:
@@ -17,62 +17,25 @@ outputs:
   backend:
     description: The backend is affected (true or false).
     value: ${{ steps.changes.outputs.backend }}
+  app-marker-key:
+    description: Cache key of the marker for app and widgetbook, only in pull requests.
+    value: ${{ steps.changes.outputs.app-marker-key }}
+  auth-marker-key:
+    description: Cache key of the marker for the auth service, only in pull requests.
+    value: ${{ steps.changes.outputs.auth-marker-key }}
+  website-marker-key:
+    description: Cache key of the marker for the website, only in pull requests.
+    value: ${{ steps.changes.outputs.website-marker-key }}
+  admin-marker-key:
+    description: Cache key of the marker for the admin area, only in pull requests.
+    value: ${{ steps.changes.outputs.admin-marker-key }}
+  backend-marker-key:
+    description: Cache key of the marker for the backend, only in pull requests.
+    value: ${{ steps.changes.outputs.backend-marker-key }}
 
 runs:
   using: composite
   steps:
     - id: changes
       shell: bash
-      run: |
-        app=false
-        auth=false
-        website=false
-        admin=false
-        backend=false
-        changed_paths=''
-        if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-          # HEAD is the merge commit of the pull request, its first parent already contains the lower layers of a stack.
-          # A rename must also report its old path, hence --no-renames.
-          changed_paths=$(git -c core.quotePath=false diff --name-only --no-renames HEAD^1 HEAD)
-        fi
-        while IFS= read -r changed_path; do
-          case "$changed_path" in
-            src/app/* | src/widgetbook/*)
-              app=true
-              ;;
-            src/backend/*)
-              backend=true
-              ;;
-            src/auth/*)
-              auth=true
-              backend=true
-              ;;
-            src/website/*)
-              website=true
-              backend=true
-              ;;
-            src/admin/*)
-              admin=true
-              backend=true
-              ;;
-            src/sync-cases/*)
-              app=true
-              backend=true
-              ;;
-            docs/* | .agents/* | .claude/* | .vscode/* | AGENTS.md | CLAUDE.md | README.md) ;;
-            *)
-              app=true
-              auth=true
-              website=true
-              admin=true
-              backend=true
-              ;;
-          esac
-        done <<< "${changed_paths:-unknown}"
-        {
-          echo "app=$app"
-          echo "auth=$auth"
-          echo "website=$website"
-          echo "admin=$admin"
-          echo "backend=$backend"
-        } >> "$GITHUB_OUTPUT"
+      run: '"$GITHUB_ACTION_PATH/detect-changes.sh"'
