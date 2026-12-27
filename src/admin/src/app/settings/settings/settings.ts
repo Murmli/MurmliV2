@@ -1,4 +1,5 @@
 import { Component, computed, inject } from "@angular/core";
+import { CopyText } from "../../shared/copy-text/copy-text";
 import type { Setting } from "../setting";
 import { SettingItem } from "../setting-item/setting-item";
 import { SettingStore } from "../setting-store";
@@ -11,7 +12,7 @@ interface SettingGroup {
 }
 
 @Component({
-	imports: [SettingItem],
+	imports: [CopyText, SettingItem],
 	providers: [SettingStore],
 	selector: "app-settings",
 	templateUrl: "./settings.html",
@@ -33,6 +34,9 @@ export class Settings {
 		return {
 			appliesWithin: describeSeconds(appliesWithinSeconds),
 			groups: [...groups.values()],
+			defaults: JSON.stringify(
+				Object.fromEntries(settings.map(({ name, value }) => [name, value])),
+			),
 		};
 	});
 }
