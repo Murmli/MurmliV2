@@ -28,13 +28,15 @@ class MurmliApp extends HookConsumerWidget {
       }
     });
     ref.listen(displayNameStepDueProvider, (_, isDue) {
-      // The sign-in leaves the onboarding page itself, its way home passes the
-      // guard.
+      // The sign-in leaves the onboarding page itself. A navigation under way
+      // has emptied the stack, and its guard leads to the step.
       const pagesWithoutRedirect = {
         OnboardingRoute.name,
         DisplayNameRoute.name,
       };
-      if (isDue && !pagesWithoutRedirect.contains(router.current.name)) {
+      if (isDue &&
+          router.stack.isNotEmpty &&
+          !pagesWithoutRedirect.contains(router.current.name)) {
         unawaited(router.replaceAll([const DisplayNameRoute()]));
       }
     });

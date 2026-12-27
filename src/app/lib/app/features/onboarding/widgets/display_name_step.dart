@@ -37,28 +37,25 @@ class DisplayNameStep extends HookConsumerWidget {
       if (!context.mounted) {
         return null;
       }
-      final isConfirmed =
-          ref.read(knownAccountProfileProvider)?.displayNameConfirmed ?? false;
-      switch (result) {
-        case DisplayNameChanged():
-        case _ when isConfirmed:
-          showHome();
-          return null;
-        case DisplayNameChangeUnanswered() || DisplayNameChangeFailed():
-          isSignOutOffered.value = true;
-        case DisplayNameInvalid() || DisplayNameChangeLimitReached():
-          break;
+      if (result is DisplayNameChangeUnanswered ||
+          result is DisplayNameChangeFailed) {
+        isSignOutOffered.value = true;
       }
       return displayNameChangeMessage(context.t, result);
     });
 
-    ref.listen(knownAccountProfileProvider, (_, profile) {
-      final isConfirmedElsewhere =
-          (profile?.displayNameConfirmed ?? false) && !submission.isSubmitting;
-      if (isConfirmedElsewhere) {
-        showHome();
-      }
-    });
+    // Not the submission, or a confirmation on another device while it runs
+    // would lead home twice.
+    ref.listen(
+      knownAccountProfileProvider.select(
+        (profile) => profile?.displayNameConfirmed ?? false,
+      ),
+      (_, isConfirmed) {
+        if (isConfirmed) {
+          showHome();
+        }
+      },
+    );
 
     final name = controller.text.trim();
     final isSigningOut = ref.watch(accountActionsProvider) != null;

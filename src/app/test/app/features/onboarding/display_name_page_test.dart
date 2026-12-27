@@ -8,6 +8,8 @@ import 'package:app/app/core/database/app_database_provider.dart';
 import 'package:app/app/core/flavor/flavor.dart';
 import 'package:app/app/core/lifecycle/app_foreground_provider.dart';
 import 'package:app/app/core/network/network_available_provider.dart';
+import 'package:app/app/core/router/app_router.dart';
+import 'package:app/app/core/router/app_router_provider.dart';
 import 'package:app/app/features/home/home_page.dart';
 import 'package:app/app/features/onboarding/display_name_page.dart';
 import 'package:app/app/features/onboarding/onboarding_page.dart';
@@ -76,6 +78,10 @@ void main() {
         );
   });
 
+  List<String> pageStackOf(ProviderContainer container) => [
+    for (final page in container.read(appRouterProvider).stack) page.name!,
+  ];
+
   Finder confirmButton() => find.byType(FilledButton);
 
   Future<void> tapConfirm(WidgetTester tester) async {
@@ -91,11 +97,12 @@ void main() {
         flavor: Flavor.local,
         overrides: [inBackground],
       );
+      final answer = Completer<ResponseBody>();
       final api = recordAuthenticationRequests(
         container,
         respondFromApi: (request) async => switch (request.uri.path) {
           '/v1/users/me' => userNamed('Murmli 1', confirmed: false),
-          '/v1/users/me/display-name' => userNamed('Murmli 1', confirmed: true),
+          '/v1/users/me/display-name' => await answer.future,
           _ => ResponseBody.fromString('', 503),
         },
       ).api;
@@ -116,17 +123,24 @@ void main() {
       expect(find.byType(DisplayNamePage), findsOneWidget);
       expect(find.byType(OnboardingPage), findsNothing);
       expect(find.widgetWithText(TextField, 'Murmli 1'), findsOneWidget);
+      expect(pageStackOf(container), [DisplayNameRoute.name]);
 
-      await tapConfirm(tester);
+      await tester.tap(confirmButton());
+      await tester.pump(const Duration(milliseconds: 300));
+      answer.complete(userNamed('Murmli 1', confirmed: true));
+      await tester.pumpAndSettle();
 
       expect(changesIn(api).single.data, {'displayName': 'Murmli 1'});
+      expect(pageStackOf(container), [HomeRoute.name]);
       expect(find.byType(HomePage), findsOneWidget);
       expect(find.byType(DisplayNamePage), findsNothing);
     });
 
-    testWidgets('a changed name is sent trimmed', (tester) async {
+    testWidgets('a changed name is sent trimmed and an answer within the '
+        'same frame opens home once', (tester) async {
+      final container = await pumpNameStep(tester);
       final api = answerChange(
-        await pumpNameStep(tester),
+        container,
         () async => userNamed('Anna', confirmed: true),
       );
 
@@ -135,7 +149,7 @@ void main() {
       await tapConfirm(tester);
 
       expect(changesIn(api).single.data, {'displayName': 'Anna'});
-      expect(find.byType(HomePage), findsOneWidget);
+      expect(pageStackOf(container), [HomeRoute.name]);
     });
 
     testWidgets('two quick taps send one request', (tester) async {
@@ -147,6 +161,7 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
 
       expect(changesIn(api), hasLength(1));
+      expect(tester.widget<TextField>(find.byType(TextField)).readOnly, isTrue);
       answer.complete(userNamed('Murmli 1', confirmed: true));
       await tester.pumpAndSettle();
       expect(find.byType(HomePage), findsOneWidget);
@@ -234,21 +249,20 @@ void main() {
     });
 
     testWidgets('a name confirmed on another device while the submission runs '
-        'leads home when the submission fails', (tester) async {
+        'leads home once, also when the submission ends later', (tester) async {
       final container = await pumpNameStep(tester);
       final answer = Completer<ResponseBody>();
       answerChange(container, () => answer.future);
       await tester.tap(confirmButton());
       await tester.pump(const Duration(seconds: 1));
+
       await confirmOnAnotherDevice(tester, container);
-      await tester.pump(const Duration(seconds: 1));
-      expect(find.byType(DisplayNamePage), findsOneWidget);
-
-      answer.completeError(const SocketException('offline'));
       await tester.pumpAndSettle();
+      expect(pageStackOf(container), [HomeRoute.name]);
 
-      expect(find.byType(HomePage), findsOneWidget);
-      expect(find.byType(DisplayNamePage), findsNothing);
+      answer.complete(userNamed('Murmli 1', confirmed: true));
+      await tester.pumpAndSettle();
+      expect(pageStackOf(container), [HomeRoute.name]);
     });
 
     testWidgets(
