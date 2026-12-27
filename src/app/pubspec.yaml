@@ -58,6 +58,7 @@ dependencies:
   url_launcher: ^6.3.3
   app_settings: ^9.1.0
   mobile_scanner: ^7.5.1
+  share_plus: ^13.3.1
 
   # Assets
   flutter_svg: ^2.6.0
