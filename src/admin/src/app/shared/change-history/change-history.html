@@ -39,7 +39,7 @@
 				}
 			</ol>
 		} @else if (history.isLoading()) {
-			<p role="status" class="text-ink-secondary">Der Verlauf wird geladen.</p>
+			<app-progress-message>Der Verlauf wird geladen.</app-progress-message>
 		} @else {
 			<p role="alert" class="text-primary-text">Der Verlauf konnte nicht geladen werden.</p>
 			<button type="button" class="button mt-3" (click)="reload()">Verlauf erneut laden</button>

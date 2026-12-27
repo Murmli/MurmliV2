@@ -15,9 +15,9 @@
 		}
 	}
 	@if (attempt.running()) {
-		<p role="status" class="px-4 text-ink-secondary">
+		<app-progress-message class="flex-col px-4 text-balance">
 			Du wirst angemeldet. Das kann einige Sekunden dauern.
-		</p>
+		</app-progress-message>
 	}
 	@if (testUserSignIn) {
 		<ng-container [ngComponentOutlet]="testUserSignIn" />
@@ -44,11 +44,13 @@
 			Die Anmeldung mit Google konnte nicht geladen werden.
 		</p>
 		<button type="button" class="button" (click)="providers.google.load(); area.focus()">Google erneut laden</button>
-	} @else {
+	} @else if (providers.google.status() === "ready") {
 		<div
 			#googleButton
 			class="-m-0.5 h-11 w-76 overflow-hidden p-0.5 [&_iframe]:scheme-light"
 			[inert]="attempt.running()"
 		></div>
+	} @else {
+		<app-progress-message class="-my-0.5 h-11 text-left">Die Anmeldung mit Google wird geladen.</app-progress-message>
 	}
 </div>

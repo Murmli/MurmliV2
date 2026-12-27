@@ -18,6 +18,7 @@ import {
 	validate,
 } from "@angular/forms/signals";
 import { ConfirmDialog } from "../../shared/confirm-dialog/confirm-dialog";
+import { ProgressMessage } from "../../shared/progress-message/progress-message";
 import type { Setting } from "../setting";
 import { type SettingOutcome, SettingStore } from "../setting-store";
 import {
@@ -34,7 +35,7 @@ import {
 type EntryError = ValidationError.WithoutFieldTree;
 
 @Component({
-	imports: [ConfirmDialog, FormField, FormRoot],
+	imports: [ConfirmDialog, FormField, FormRoot, ProgressMessage],
 	selector: "app-setting-editor",
 	templateUrl: "./setting-editor.html",
 })

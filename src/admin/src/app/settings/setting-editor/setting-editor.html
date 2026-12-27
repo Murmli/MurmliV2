@@ -78,7 +78,7 @@
 	}
 	@switch (status()) {
 		@case ("checking") {
-			<p role="status" class="text-ink-secondary">Der aktuelle Wert wird geladen.</p>
+			<app-progress-message>Der aktuelle Wert wird geladen.</app-progress-message>
 		}
 		@case ("not-loaded") {
 			<p role="alert" class="text-primary-text">
@@ -86,7 +86,7 @@
 			</p>
 		}
 		@case ("saving") {
-			<p role="status" class="text-ink-secondary">Der Wert wird gespeichert.</p>
+			<app-progress-message>Der Wert wird gespeichert.</app-progress-message>
 		}
 		@case ("failed") {
 			<p role="alert" class="text-primary-text">Das Speichern ist fehlgeschlagen. Deine Eingabe ist noch da, bitte versuche es erneut.</p>

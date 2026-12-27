@@ -411,6 +411,40 @@ describe("CreditCorrections", () => {
 			expect(readHistory()).toHaveLength(1);
 		});
 
+		it("says that it loads the account again, sends nothing twice and reports another failure", async () => {
+			const booked =
+				"Die Korrektur ist gebucht, der Kontostand beträgt jetzt 150.";
+			await openOwnAccount();
+			await answer(await sendCredit(), { ...account, balance: 150 });
+
+			expect(readTexts("[role=status]")).toEqual([booked]);
+
+			await refuse(expectLoad(), 503);
+			const button = findButton("Konto neu laden");
+			button.focus();
+			await click("Konto neu laden");
+			await click("Konto neu laden");
+
+			expect(readTexts("[role=status]")).toEqual([
+				"Das Konto wird neu geladen.",
+				booked,
+			]);
+			expect(readAlerts()).toEqual([]);
+
+			await refuse(expectLoad(), 503);
+
+			expect(readTexts("[role=status]")).toEqual([booked]);
+			expect(readAlerts()).toEqual([
+				"Das Konto konnte nicht neu geladen werden. Diese Seite zeigt vielleicht einen alten Stand.",
+			]);
+			expect(document.activeElement).toBe(button);
+
+			await click("Konto neu laden");
+			await showAccount({ balance: 150 }, [correction]);
+
+			expect(document.activeElement?.textContent).toBe("Gewähltes Konto");
+		});
+
 		it("explains every missing entry and focuses the first", async () => {
 			await openOwnAccount();
 			await answer(await sendCredit(), account);

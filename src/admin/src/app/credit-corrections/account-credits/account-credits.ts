@@ -23,6 +23,7 @@ import {
 import { ChangeHistory } from "../../shared/change-history/change-history";
 import { ConfirmDialog } from "../../shared/confirm-dialog/confirm-dialog";
 import { replaceLostFocus } from "../../shared/lost-focus";
+import { ProgressMessage } from "../../shared/progress-message/progress-message";
 import {
 	AccountCreditsStore,
 	type CreditCorrectionOutcome,
@@ -39,7 +40,14 @@ import {
 } from "../credit-correction-value";
 
 @Component({
-	imports: [ChangeHistory, ConfirmDialog, AccountSummary, FormField, FormRoot],
+	imports: [
+		ChangeHistory,
+		ConfirmDialog,
+		AccountSummary,
+		FormField,
+		FormRoot,
+		ProgressMessage,
+	],
 	providers: [AccountCreditsStore],
 	selector: "app-account-credits",
 	templateUrl: "./account-credits.html",
@@ -57,6 +65,7 @@ export class AccountCredits implements OnInit {
 	protected readonly isBusy = computed(
 		() => this.status() === "checking" || this.status() === "sending",
 	);
+	protected readonly isReloading = signal(false);
 	protected readonly isRefused = signal(false);
 	protected readonly isHistoryOpen = signal(true);
 	protected readonly history = computed(
@@ -126,6 +135,7 @@ export class AccountCredits implements OnInit {
 			this.store.hasFailed();
 			this.store.isLocked();
 			this.isBusy();
+			this.isReloading();
 			untracked(() => replaceLostFocus(this.injector, this.heading));
 		});
 	}
@@ -136,6 +146,14 @@ export class AccountCredits implements OnInit {
 
 	protected load(): void {
 		void this.store.load(this.accountId());
+	}
+
+	protected async reload(): Promise<void> {
+		if (!this.isReloading()) {
+			this.isReloading.set(true);
+			await this.store.load(this.accountId());
+			this.isReloading.set(false);
+		}
 	}
 
 	protected close(): void {
