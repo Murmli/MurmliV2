@@ -1,3 +1,12 @@
+import {
+	describeDuration,
+	fractionDigits,
+	splitDuration,
+	ticksPerDay,
+	ticksPerHour,
+	ticksPerMinute,
+	ticksPerSecond,
+} from "../shared/duration";
 import { readWholeNumber } from "../shared/whole-number";
 import type { Setting } from "./setting";
 
@@ -13,13 +22,6 @@ export interface SettingDraft {
 	readonly answer: string;
 }
 
-// The resolution of .NET, so no fraction of a second gets lost
-const ticksPerSecond = 10_000_000n;
-const ticksPerMinute = 60n * ticksPerSecond;
-const ticksPerHour = 60n * ticksPerMinute;
-const ticksPerDay = 24n * ticksPerHour;
-const fractionDigits = 7;
-
 const emptyDraft: SettingDraft = {
 	number: "",
 	days: "",
@@ -30,11 +32,6 @@ const emptyDraft: SettingDraft = {
 };
 
 const numberFormat = new Intl.NumberFormat("de-DE");
-const listFormat = new Intl.ListFormat("de-DE");
-const dayFormat = createUnitFormat("day");
-const hourFormat = createUnitFormat("hour");
-const minuteFormat = createUnitFormat("minute");
-const secondFormat = createUnitFormat("second");
 
 /** The number itself, the ticks of a duration, 1 or 0 for a boolean. Null for text that is no value of this kind. */
 export function parseValue(kind: SettingKind, text: string): bigint | null {
@@ -74,10 +71,6 @@ export function describeValue(kind: SettingKind, value: bigint): string {
 export function describeText(kind: SettingKind, text: string): string {
 	const value = parseValue(kind, text);
 	return value === null ? `„${text}“` : describeValue(kind, value);
-}
-
-export function describeSeconds(seconds: number): string {
-	return describeDuration(BigInt(seconds) * ticksPerSecond);
 }
 
 export function describeRange({ kind, minimum, maximum }: Setting): string {
@@ -154,19 +147,6 @@ function formatDuration(ticks: bigint): string {
 	return `${days > 0n ? `${days}.` : ""}${time}${fraction && `.${fraction}`}`;
 }
 
-function describeDuration(ticks: bigint): string {
-	const { days, hours, minutes, seconds, fraction } = splitDuration(ticks);
-	return listFormat.format(
-		[
-			days > 0n && dayFormat.format(days),
-			hours > 0n && hourFormat.format(hours),
-			minutes > 0n && minuteFormat.format(minutes),
-			(ticks % ticksPerMinute > 0n || ticks === 0n) &&
-				secondFormat.format(Number(`${seconds}.${fraction}`)),
-		].filter((part) => part !== false),
-	);
-}
-
 function createDurationDraft(ticks: bigint): SettingDraft {
 	const { days, hours, minutes, seconds, fraction } = splitDuration(ticks);
 	return {
@@ -202,27 +182,6 @@ function readAmount(text: string, unit: bigint): bigint | null {
 	return amount === null ? null : amount * unit;
 }
 
-function splitDuration(ticks: bigint) {
-	const fraction = ticks % ticksPerSecond;
-	return {
-		days: ticks / ticksPerDay,
-		hours: (ticks % ticksPerDay) / ticksPerHour,
-		minutes: (ticks % ticksPerHour) / ticksPerMinute,
-		seconds: (ticks % ticksPerMinute) / ticksPerSecond,
-		fraction:
-			fraction === 0n ? "" : fraction.toString().padStart(fractionDigits, "0"),
-	};
-}
-
 function parseFraction(digits: string): bigint {
 	return BigInt(digits.padEnd(fractionDigits, "0"));
-}
-
-function createUnitFormat(unit: string): Intl.NumberFormat {
-	return new Intl.NumberFormat("de-DE", {
-		style: "unit",
-		unit,
-		unitDisplay: "long",
-		maximumFractionDigits: fractionDigits,
-	});
 }
