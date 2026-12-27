@@ -20,6 +20,7 @@ Future<_Calls> _pump(
   int checkedItemCount = 2,
   int totalItemCount = 5,
   bool canShare = true,
+  bool hasMembers = false,
   bool canDelete = true,
   bool withSampleItems = false,
 }) async {
@@ -40,6 +41,7 @@ Future<_Calls> _pump(
       onRename: calls.record('rename'),
       onOpenSettings: calls.record('openSettings'),
       onShareList: canShare ? calls.record('shareList') : null,
+      onOpenMembers: hasMembers ? calls.record('openMembers') : null,
       onDeleteList: canDelete ? calls.record('deleteList') : null,
       debugSection: withSampleItems
           ? ShoppingDebugMenuSection(
@@ -84,6 +86,20 @@ void main() {
 
       expect(verticalPositions, orderedEquals([...verticalPositions]..sort()));
       expect(find.text('Entwicklung'), findsNothing);
+    });
+
+    testWidgets('a shared list offers its members first, in place of sharing', (
+      tester,
+    ) async {
+      final calls = await _pump(tester, canShare: false, hasMembers: true);
+
+      expect(find.text('Liste teilen'), findsNothing);
+      expect(
+        tester.getTopLeft(find.text('Mitglieder')).dy,
+        lessThan(tester.getTopLeft(find.text('Kategorien sortieren')).dy),
+      );
+      await tester.tap(find.text('Mitglieder'));
+      expect(calls.names, ['openMembers']);
     });
 
     testWidgets('puts the development group after the app group', (

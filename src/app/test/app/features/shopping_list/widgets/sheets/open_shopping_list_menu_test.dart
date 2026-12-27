@@ -15,6 +15,7 @@ import 'package:app/app/features/shopping_list/providers/lists/opened_shopping_l
 import 'package:app/app/features/shopping_list/providers/screen/shopping_list_screen_state_provider.dart';
 import 'package:app/app/features/shopping_list/shopping_category_order_page.dart';
 import 'package:app/app/features/shopping_list/widgets/sharing/invite/invite_sheet.dart';
+import 'package:app/app/features/shopping_list/widgets/sharing/members/members_sheet.dart';
 import 'package:app/app/ui_kit/components/dialogs/dialog_frame.dart';
 import 'package:app/app/ui_kit/components/dialogs/text_input_dialog.dart';
 import 'package:app/i18n/strings.g.dart';
@@ -220,6 +221,31 @@ void main() {
 
       expect(find.text(menu.share), findsNothing);
       expect(find.text(menu.deleteList), findsOneWidget);
+      await tester.tap(find.text(menu.members));
+      await tester.pumpAndSettle();
+      expect(find.byType(MembersSheet), findsOneWidget);
+    });
+
+    testWidgets('choosing "${menu.members}" after another list was opened does '
+        'nothing', (tester) async {
+      final container = await openShoppingListTab(tester);
+      final listId = await createShoppingList(
+        tester,
+        container,
+        'Wocheneinkauf',
+      );
+      final betaId = await createShoppingList(tester, container, 'Beta');
+      await joinOtherMember(tester, container, listId);
+      container.read(openedShoppingListProvider.notifier).open(listId);
+      await tester.pumpAndSettle();
+      await openMenu(tester);
+      container.read(openedShoppingListProvider.notifier).open(betaId);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(menu.members));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(MembersSheet), findsNothing);
     });
 
     testWidgets('removing the checked items closes the menu, asks nothing, '

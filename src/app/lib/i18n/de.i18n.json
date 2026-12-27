@@ -209,6 +209,75 @@
     },
     "sharing": {
       "members": {
+        "title": "Mitglieder",
+        "own": "Das bist du",
+        "ownOwner": "Das bist du, dir gehört die Liste",
+        "owner": "Besitzt die Liste",
+        "alone": "Außer dir ist niemand mehr in dieser Liste.",
+        "offline": {
+          "title": "Keine Verbindung",
+          "hint": "Mitglieder kannst du nur mit Internet verwalten."
+        },
+        "invite": "Person einladen",
+        "remove": "„$name“ entfernen",
+        "endSharing": "Teilen beenden",
+        "leave": "Liste verlassen",
+        "removeDialog": {
+          "title": "„$name“ entfernen?",
+          "message": "Die Liste verschwindet dann bei dieser Person. Alle offenen Einladungen enden.",
+          "confirm": "Entfernen"
+        },
+        "endSharingDialog": {
+          "title": "Teilen beenden?",
+          "message": "Die Liste verschwindet dann bei allen anderen, du behältst sie. Alle offenen Einladungen enden.",
+          "confirm": "Teilen beenden"
+        },
+        "leaveDialog": {
+          "title": "Liste verlassen?",
+          "message": "Die Liste verschwindet dann von deinen Geräten, die anderen behalten sie. Zurück kommst du nur mit einer neuen Einladung.",
+          "confirm": "Liste verlassen"
+        },
+        "cancel": "Abbrechen",
+        "close": "Schließen",
+        "syncing": "Die Liste wird abgeglichen …",
+        "requesting": "Einen Moment noch …",
+        "errors": {
+          "notSynced": {
+            "title": "Die Liste ist noch nicht abgeglichen",
+            "hint": "Damit keine Änderung verloren geht, ist nichts weiter passiert. Prüfe dein Internet und versuche es noch einmal."
+          },
+          "unanswered": {
+            "title": "Keine Antwort",
+            "hint": "Prüfe dein Internet und versuche es noch einmal."
+          },
+          "rateLimited": {
+            "title": "Zu viele Versuche",
+            "hint": "Warte kurz und versuche es noch einmal.",
+            "hintAfter": "Versuche es in $duration noch einmal."
+          },
+          "failed": {
+            "title": "Das hat nicht geklappt",
+            "hint": "Bitte versuche es später noch einmal."
+          }
+        },
+        "ended": {
+          "leftBeforeSync": {
+            "title": "Du hast die Liste verlassen",
+            "message": "Sie verschwindet, sobald wieder eine Verbindung besteht."
+          },
+          "memberAlreadyGone": {
+            "title": "Schon nicht mehr dabei",
+            "message": "Diese Person ist inzwischen kein Mitglied der Liste mehr."
+          },
+          "notOwner": {
+            "title": "Das geht nicht mehr",
+            "message": "Die Liste gehört inzwischen jemand anderem."
+          },
+          "ownerCannotLeave": {
+            "title": "Die Liste gehört jetzt dir",
+            "message": "Deshalb kannst du sie nicht verlassen, aber für alle löschen."
+          }
+        },
         "summary": "Mitglieder: $names",
         "unnamed": "ohne Namen"
       },
@@ -498,6 +567,7 @@
       "deleteChecked": "Abgehakte entfernen",
       "deleteAll": "Liste leeren",
       "share": "Liste teilen",
+      "members": "Mitglieder",
       "sortCategories": "Kategorien sortieren",
       "rename": "Umbenennen",
       "deleteList": "Liste löschen",
@@ -527,6 +597,11 @@
           "zero": "Die leere Liste wird endgültig gelöscht.",
           "one": "Die Liste und ihr einziger Artikel werden endgültig gelöscht.",
           "other": "Die Liste und alle $n Artikel werden endgültig gelöscht."
+        },
+        "sharedMessage(plural)": {
+          "zero": "Die leere Liste wird für alle Mitglieder endgültig gelöscht.",
+          "one": "Die Liste und ihr einziger Artikel werden für alle Mitglieder endgültig gelöscht.",
+          "other": "Die Liste und alle $n Artikel werden für alle Mitglieder endgültig gelöscht."
         },
         "confirm": "Liste löschen",
         "cancel": "Abbrechen"
@@ -590,8 +665,3 @@
     "copied": "Kopiert"
   }
 }
-        "sharedMessage(plural)": {
-          "zero": "Die leere Liste wird für alle Mitglieder endgültig gelöscht.",
-          "one": "Die Liste und ihr einziger Artikel werden für alle Mitglieder endgültig gelöscht.",
-          "other": "Die Liste und alle $n Artikel werden für alle Mitglieder endgültig gelöscht."
-        },

@@ -1,0 +1,176 @@
+import 'dart:async';
+
+import 'package:hooks_riverpod/hooks_riverpod.dart'
+    show ProviderListenableSelect;
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+import '../../../../../core/api/api_client_provider.dart';
+import '../../../../../core/api/problems/api_failure.dart';
+import '../../../../../core/api/requests/api_request_result.dart';
+import '../../../../../core/api/requests/send_api_request.dart';
+import '../../../../../core/authentication/signed_in_account_provider.dart';
+import '../../../../../core/identifiers/new_uuid.dart';
+import '../../../../../core/sync/sync_scheduler.dart';
+import '../../../models/sharing/members/membership_change.dart';
+import '../../../models/sharing/members/membership_change_state.dart';
+import '../../items/shopping_item_entry_provider.dart';
+import '../../lists/shopping_list_repository_provider.dart';
+import '../invite/remembered_invitations_provider.dart';
+
+part 'change_membership_provider.g.dart';
+
+/// Carries out one change while its dialog is open. The dialog passes a new
+/// [firstOperationId], so it never shares its state with a dialog for the same
+/// change that is still closing.
+@riverpod
+class ChangeMembership extends _$ChangeMembership {
+  late var _operationId = firstOperationId;
+  var _isAbandoned = false;
+
+  @override
+  MembershipChangeState build({
+    required String listId,
+    required MembershipChange change,
+    required String firstOperationId,
+  }) {
+    ref.listen(
+      signedInAccountProvider.select((account) => account?.id),
+      (_, _) => abandon(),
+    );
+    return const MembershipChangeAsking();
+  }
+
+  void confirm() {
+    if (state is MembershipChangeAsking && !_isAbandoned) {
+      state = const MembershipChangeSyncing();
+      unawaited(_carryOut());
+    }
+  }
+
+  /// The dialog may still be animating out: nothing is requested any more and
+  /// no answer is shown.
+  void abandon() => _isAbandoned = true;
+
+  bool get _isCurrent => ref.mounted && !_isAbandoned;
+
+  Future<void> _carryOut() async {
+    final syncScheduler = ref.read(syncSchedulerProvider);
+    final invitations = ref.read(rememberedInvitationsProvider.notifier);
+    await ref.read(shoppingItemEntryProvider.notifier).whenWritten(listId);
+    if (!_isCurrent) {
+      return;
+    }
+    final isSynced = await syncScheduler.syncScope(listId);
+    if (!_isCurrent) {
+      return;
+    }
+    if (!isSynced) {
+      state = const MembershipChangeAsking(
+        failure: MembershipChangeFailureReason.notSynced,
+      );
+      return;
+    }
+    state = const MembershipChangeRequesting();
+    var result = await _send();
+    if (change is! LeaveList && _isRejectedAs(result, 'scope-not-found')) {
+      await syncScheduler.syncNow();
+      if (!_isCurrent) {
+        return;
+      }
+      result = await _send();
+    }
+    if (change is! LeaveList && _mayHaveSucceeded(result)) {
+      invitations.forget(listId);
+    }
+    final end = _endOf(result);
+    final isDone =
+        result is ApiAnswered ||
+        change is LeaveList && _isRejectedAs(result, 'scope-not-found');
+    // Also for a closed dialog: the device learns the new state only from it.
+    final round = isDone || end != null ? syncScheduler.syncNow() : null;
+    if (!_isCurrent) {
+      return;
+    }
+    if (isDone) {
+      await round;
+      await _finish();
+    } else if (end != null) {
+      state = MembershipChangeEnded(end);
+    } else if (result case ApiRequestFailed(:final failure)) {
+      state = _askAgainAfter(failure);
+    }
+  }
+
+  Future<ApiRequestResult> _send() async {
+    final (method, path) = switch (change) {
+      LeaveList() => ('POST', 'leave'),
+      EndSharing() => ('POST', 'end-sharing'),
+      RemoveMember(:final memberId) => ('DELETE', 'members/$memberId'),
+    };
+    final result = await sendApiRequest(
+      ref.read(apiClientProvider),
+      '/v1/scopes/$listId/$path',
+      method: method,
+      headers: {operationIdHeader: _operationId},
+    );
+    if (result case ApiRequestFailed(:final failure) when failure.isFinal) {
+      _operationId = newUuid();
+    }
+    return result;
+  }
+
+  /// The round after leaving normally takes the list away, and this dialog
+  /// with it.
+  Future<void> _finish() async {
+    if (!_isCurrent) {
+      return;
+    }
+    if (change is LeaveList) {
+      final lists = ref.read(shoppingListRepositoryProvider);
+      final list = await lists.watchList(listId).first;
+      if (!_isCurrent) {
+        return;
+      }
+      if (list != null) {
+        state = const MembershipChangeEnded(MembershipChangeEnd.leftBeforeSync);
+        return;
+      }
+    }
+    state = const MembershipChangeDone();
+  }
+}
+
+bool _isRejectedAs(ApiRequestResult result, String type) => switch (result) {
+  ApiRequestFailed(failure: ApiRejection(type: final actualType)) =>
+    actualType == type,
+  _ => false,
+};
+
+bool _mayHaveSucceeded(ApiRequestResult result) => switch (result) {
+  ApiAnswered() => true,
+  ApiRequestFailed(:final failure) => !failure.isFinal,
+};
+
+MembershipChangeEnd? _endOf(ApiRequestResult result) => switch (result) {
+  ApiRequestFailed(failure: ApiRejection(:final type)) => switch (type) {
+    'member-not-found' => MembershipChangeEnd.memberAlreadyGone,
+    'not-scope-owner' => MembershipChangeEnd.notOwner,
+    'owner-cannot-leave' => MembershipChangeEnd.ownerCannotLeave,
+    _ => null,
+  },
+  _ => null,
+};
+
+MembershipChangeAsking _askAgainAfter(ApiFailure failure) => switch (failure) {
+  ApiUnanswered() => const MembershipChangeAsking(
+    failure: MembershipChangeFailureReason.unanswered,
+  ),
+  ApiRejection(type: 'rate-limited', :final retryAfter) =>
+    MembershipChangeAsking(
+      failure: MembershipChangeFailureReason.rateLimited,
+      retryAfter: retryAfter,
+    ),
+  ApiRejection() || ApiUnexpectedResponse() => const MembershipChangeAsking(
+    failure: MembershipChangeFailureReason.failed,
+  ),
+};

@@ -209,6 +209,75 @@
     },
     "sharing": {
       "members": {
+        "title": "Members",
+        "own": "That's you",
+        "ownOwner": "That's you, the list is yours",
+        "owner": "Owns the list",
+        "alone": "Nobody but you is in this list any more.",
+        "offline": {
+          "title": "No connection",
+          "hint": "You can only manage members with an internet connection."
+        },
+        "invite": "Invite someone",
+        "remove": "Remove “$name”",
+        "endSharing": "Stop sharing",
+        "leave": "Leave list",
+        "removeDialog": {
+          "title": "Remove “$name”?",
+          "message": "The list will disappear for this person. All open invitations will end.",
+          "confirm": "Remove"
+        },
+        "endSharingDialog": {
+          "title": "Stop sharing?",
+          "message": "The list will disappear for everyone else, you keep it. All open invitations will end.",
+          "confirm": "Stop sharing"
+        },
+        "leaveDialog": {
+          "title": "Leave the list?",
+          "message": "The list will disappear from your devices, the others keep it. You can only come back with a new invitation.",
+          "confirm": "Leave list"
+        },
+        "cancel": "Cancel",
+        "close": "Close",
+        "syncing": "Syncing the list …",
+        "requesting": "Just a moment …",
+        "errors": {
+          "notSynced": {
+            "title": "The list isn't synced yet",
+            "hint": "Nothing else has happened, so no change gets lost. Check your internet and try again."
+          },
+          "unanswered": {
+            "title": "No answer",
+            "hint": "Check your internet and try again."
+          },
+          "rateLimited": {
+            "title": "Too many attempts",
+            "hint": "Wait a moment and try again.",
+            "hintAfter": "Try again in $duration."
+          },
+          "failed": {
+            "title": "That didn't work",
+            "hint": "Please try again later."
+          }
+        },
+        "ended": {
+          "leftBeforeSync": {
+            "title": "You have left the list",
+            "message": "It disappears as soon as you're connected again."
+          },
+          "memberAlreadyGone": {
+            "title": "Already gone",
+            "message": "This person is no longer a member of the list."
+          },
+          "notOwner": {
+            "title": "That's no longer possible",
+            "message": "The list belongs to someone else now."
+          },
+          "ownerCannotLeave": {
+            "title": "The list is yours now",
+            "message": "That's why you can't leave it, but you can delete it for everyone."
+          }
+        },
         "summary": "Members: $names",
         "unnamed": "unnamed"
       },
@@ -498,6 +567,7 @@
       "deleteChecked": "Remove checked items",
       "deleteAll": "Clear list",
       "share": "Share list",
+      "members": "Members",
       "sortCategories": "Sort categories",
       "rename": "Rename",
       "deleteList": "Delete list",
@@ -527,6 +597,11 @@
           "zero": "The empty list will be deleted for good.",
           "one": "The list and its only item will be deleted for good.",
           "other": "The list and all $n items will be deleted for good."
+        },
+        "sharedMessage(plural)": {
+          "zero": "The empty list will be deleted for good for all members.",
+          "one": "The list and its only item will be deleted for good for all members.",
+          "other": "The list and all $n items will be deleted for good for all members."
         },
         "confirm": "Delete list",
         "cancel": "Cancel"
@@ -590,8 +665,3 @@
     "copied": "Copied"
   }
 }
-        "sharedMessage(plural)": {
-          "zero": "The empty list will be deleted for good for all members.",
-          "one": "The list and its only item will be deleted for good for all members.",
-          "other": "The list and all $n items will be deleted for good for all members."
-        },

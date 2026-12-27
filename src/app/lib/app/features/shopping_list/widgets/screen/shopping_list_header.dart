@@ -16,6 +16,7 @@ import '../../providers/sharing/members/shopping_list_members_provider.dart';
 import '../../views/lists/shopping_list_name.dart';
 import '../../views/sharing/members/shopping_list_member_circles.dart';
 import '../dialogs/shopping_list_dialogs.dart';
+import '../sharing/members/members_sheet.dart';
 import '../sheets/open_shopping_list_menu.dart';
 import '../sheets/open_shopping_list_switcher.dart';
 import '../sheets/shopping_list_overlays.dart';
@@ -68,9 +69,14 @@ class ShoppingListHeader extends ConsumerWidget {
           titleLongPressLabel: state is ShoppingListScreenOpened
               ? translations.shoppingList.menu.rename
               : null,
-          titleAccessory: members == null
+          titleAccessory: state is! ShoppingListScreenOpened || members == null
               ? null
-              : ShoppingListMemberCircles(members: members),
+              : ShoppingListMemberCircles(
+                  members: members,
+                  onMembersTap: () => unawaited(
+                    openMembersSheet(context, ref, listId: state.listId),
+                  ),
+                ),
           trailing: RoundIconButton(
             icon: Symbols.more_horiz_rounded,
             tooltip: translations.shoppingList.menu.tooltip,

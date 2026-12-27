@@ -13,12 +13,13 @@ const _otherNames = [
 
 const maxSampleMemberCount = 9;
 
-/// The own person as the owner and up to eight others.
-List<ShoppingListMember> sampleMembers(int count) => [
-  const ShoppingListMember(
+/// The own person and up to eight others, the first of whom owns the list
+/// unless [isOwner].
+List<ShoppingListMember> sampleMembers(int count, {bool isOwner = true}) => [
+  ShoppingListMember(
     id: 'sample-member-own',
     name: 'Mira',
-    isOwner: true,
+    isOwner: isOwner,
     isOwn: true,
     colorIndex: null,
   ),
@@ -26,7 +27,7 @@ List<ShoppingListMember> sampleMembers(int count) => [
     ShoppingListMember(
       id: 'sample-member-$index',
       name: name,
-      isOwner: false,
+      isOwner: !isOwner && index == 0,
       isOwn: false,
       colorIndex: index,
     ),

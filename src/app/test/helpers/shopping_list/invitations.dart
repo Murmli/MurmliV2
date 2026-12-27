@@ -47,7 +47,7 @@ ResponseBody problem(
   headers: headers,
 );
 
-/// The part of the API that inviting to and joining a list needs. Without
+/// The part of the API that sharing a list needs. Without
 /// [scopes] the sync fails.
 class FakeInvitationServer {
   Future<ResponseBody> Function(RequestOptions request) preview = (_) async =>
@@ -61,7 +61,22 @@ class FakeInvitationServer {
   ) async => _listInvitations();
   late Future<ResponseBody> Function(RequestOptions request) revokeInvitation =
       _revokeInvitation;
+  late Future<ResponseBody> Function(RequestOptions request) leaveList = (
+    request,
+  ) async => _leaveList(_listIdOf(request));
+  late Future<ResponseBody> Function(RequestOptions request) endSharing = (
+    request,
+  ) async => _endMemberships(_listIdOf(request), (_) => true);
+  late Future<ResponseBody> Function(RequestOptions request) removeMember =
+      (request) async => _endMemberships(
+        _listIdOf(request),
+        (memberId) => memberId == request.uri.pathSegments.last,
+      );
   List<Object?>? scopes;
+  List<Object?> removedScopes = const [];
+
+  /// The status of every sent command.
+  String commandStatus = 'applied';
 
   /// The end of every invitation by its id, also of expired ones, by [clock].
   final invitationEnds = <String, DateTime>{};
@@ -86,8 +101,54 @@ class FakeInvitationServer {
       ('DELETE', ['v1', 'scopes', _, 'invitations', _]) => revokeInvitation(
         request,
       ),
+      ('POST', ['v1', 'scopes', _, 'leave']) => leaveList(request),
+      ('POST', ['v1', 'scopes', _, 'end-sharing']) => endSharing(request),
+      ('DELETE', ['v1', 'scopes', _, 'members', _]) => removeMember(request),
       _ => Future.value(ResponseBody.fromString('', 503)),
     };
+  }
+
+  String _listIdOf(RequestOptions request) => request.uri.pathSegments[2];
+
+  /// Takes the list from the account, with the given reason in the next sync.
+  void takeList(String listId, {required bool removedByOwnAccount}) {
+    scopes = [
+      for (final scope in scopes!.cast<Map<String, Object?>>())
+        if (scope['scopeId'] != listId) scope,
+    ];
+    removedScopes = [
+      {'scopeId': listId, 'removedByOwnAccount': removedByOwnAccount},
+    ];
+  }
+
+  ResponseBody _leaveList(String listId) {
+    takeList(listId, removedByOwnAccount: true);
+    return ResponseBody.fromString('', 204);
+  }
+
+  ResponseBody _endMemberships(
+    String listId,
+    bool Function(String memberId) isAffected,
+  ) {
+    invitationEnds.clear();
+    scopes = [
+      for (final scope in scopes!.cast<Map<String, Object?>>())
+        if (scope['scopeId'] != listId)
+          scope
+        else
+          {
+            ...scope,
+            'members': [
+              for (final member
+                  in (scope['members']! as List<Object?>)
+                      .cast<Map<String, Object?>>())
+                if (member['isOwn']! as bool ||
+                    !isAffected(member['memberId']! as String))
+                  member,
+            ],
+          },
+    ];
+    return ResponseBody.fromString('', 204);
   }
 
   int countOf(String path, {String method = 'POST'}) => requests
@@ -122,9 +183,11 @@ class FakeInvitationServer {
     return ResponseBody.fromString('', 204);
   }
 
-  List<Object?> get joinOperationIds => [
+  List<Object?> get joinOperationIds => operationIdsOf(joinPath);
+
+  List<Object?> operationIdsOf(String path) => [
     for (final request in requests)
-      if (request.uri.path == joinPath) request.headers['Murmli-Operation-Id'],
+      if (request.uri.path == path) request.headers['Murmli-Operation-Id'],
   ];
 
   Future<ResponseBody> _sync(RequestOptions request) async {
@@ -137,10 +200,10 @@ class FakeInvitationServer {
     final scopes => jsonResponse({
       'results': [
         for (final commandId in sentCommandIds(request.data as RequestBody))
-          commandResult(commandId, 'applied'),
+          commandResult(commandId, commandStatus),
       ],
       'scopes': scopes,
-      'removedScopes': const <Object?>[],
+      'removedScopes': removedScopes,
       'coversAllScopes': false,
       'token': 'token-${requests.length}',
       'hasMore': false,
