@@ -4,6 +4,8 @@ import 'package:app/app/core/account_profile/account_profile.dart';
 import 'package:app/app/core/authentication/account.dart';
 import 'package:app/app/core/network/network_available_provider.dart';
 import 'package:app/app/core/router/app_router.dart';
+import 'package:app/app/core/sync/sync_core.dart';
+import 'package:app/app/core/sync/sync_round_outcome.dart';
 import 'package:app/app/features/home/home_page.dart';
 import 'package:app/app/features/home/home_tab.dart';
 import 'package:app/app/features/home/tabs/chat_page.dart';
@@ -19,7 +21,9 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../helpers/account_profiles.dart';
+import '../../../helpers/authentication.dart';
 import '../../../helpers/pump/pump_app.dart';
+import '../sync/sync_test_setup.dart';
 
 void main() {
   group('AppRouter', () {
@@ -123,6 +127,47 @@ void main() {
 
       expect(find.byType(HomePage), findsOneWidget);
       expect(find.byType(DisplayNamePage), findsNothing);
+    });
+
+    testWidgets('a sync round that brings an unconfirmed name leads from home '
+        'to the name step', (tester) async {
+      final container = await pumpWithProfile(tester, null);
+      expect(find.byType(HomePage), findsOneWidget);
+
+      recordAuthenticationRequests(
+        container,
+        respondFromApi: (_) async => jsonResponse({
+          'results': const <Object?>[],
+          'scopes': [
+            scopeBlock(
+              personalScopeId,
+              fullState: true,
+              records: [accountProfileRecord(unconfirmedProfile)],
+            ),
+          ],
+          'removedScopes': const <Object?>[],
+          'coversAllScopes': true,
+          'token': 'token',
+          'hasMore': false,
+          'serverTime': DateTime.now().millisecondsSinceEpoch,
+          'settings': const {
+            'pollIntervalSeconds': 60,
+            'maxCommandsPerRequest': 500,
+            'maxRequestBytes': 1000000,
+          },
+        }),
+      );
+      final outcome = await tester.runAsync(
+        container.read(syncCoreProvider).runRound,
+      );
+      expect(
+        outcome,
+        const SyncRoundOutcome.completed(runAgainImmediately: false),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DisplayNamePage), findsOneWidget);
+      expect(find.byType(HomePage), findsNothing);
     });
 
     testWidgets('start offline with an unconfirmed name shows home, and the '

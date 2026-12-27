@@ -12,6 +12,25 @@ class _InstantInAnotherTimeZone extends Fake implements DateTime {
 }
 
 void main() {
+  final errors = AppLocale.de.buildSync().displayName.errors;
+  for (final (reason, expected) in [
+    (DisplayNameInvalidReason.empty, errors.empty),
+    (DisplayNameInvalidReason.tooLong, errors.tooLong(max: 40)),
+    (DisplayNameInvalidReason.offensive, errors.offensive),
+    (DisplayNameInvalidReason.unknown, errors.notPossible),
+  ]) {
+    test('displayNameChangeMessage for the rejection reason ${reason.name} '
+        'names it', () {
+      expect(
+        displayNameChangeMessage(
+          AppLocale.de.buildSync(),
+          DisplayNameInvalid(reason),
+        ),
+        expected,
+      );
+    });
+  }
+
   test('displayNameChangeMessage at the limit of the day names the next '
       'possible time in local time', () async {
     await initializeDateFormatting('de');
