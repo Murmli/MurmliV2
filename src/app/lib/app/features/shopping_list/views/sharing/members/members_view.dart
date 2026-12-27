@@ -7,10 +7,10 @@ import '../../../../../ui_kit/components/notices/inline_notice.dart';
 import '../../../../../ui_kit/components/people/person_circle.dart';
 import '../../../../../ui_kit/components/round_icon_button.dart';
 import '../../../../../ui_kit/components/sheets/bottom_sheet_frame.dart';
-import '../../../../../ui_kit/foundations/app_person_colors.dart';
 import '../../../../../ui_kit/foundations/app_spacing.dart';
 import '../../../../../ui_kit/foundations/app_symbols.dart';
 import '../../../models/sharing/members/shopping_list_member.dart';
+import 'shopping_list_member_color.dart';
 import 'shopping_list_member_name.dart';
 
 /// The members of a list and what the own person may do about them.
@@ -151,10 +151,7 @@ class _MemberEntry extends StatelessWidget {
       variant: ListEntryVariant.menuWithFullSubtitle,
       leading: PersonCircle(
         name: member.name,
-        color: switch (member.colorIndex) {
-          final index? => PersonColor.at(index),
-          null => null,
-        },
+        color: shoppingListMemberColor(member),
       ),
       title: name,
       subtitle: switch ((member.isOwn, member.isOwner)) {

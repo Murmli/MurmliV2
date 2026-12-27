@@ -2,7 +2,7 @@ import 'package:dart_mappable/dart_mappable.dart';
 
 part 'shopping_list_member.mapper.dart';
 
-/// An active member of a list.
+/// An active or former member of a list.
 @MappableClass()
 class ShoppingListMember with ShoppingListMemberMappable {
   const ShoppingListMember({

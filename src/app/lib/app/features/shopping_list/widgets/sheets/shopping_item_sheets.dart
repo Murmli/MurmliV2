@@ -3,10 +3,13 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../i18n/strings.g.dart';
+import '../../../../core/time/clock_provider.dart';
 import '../../../../ui_kit/components/sheets/bottom_sheet_frame.dart';
 import '../../models/categories/market_category.dart';
 import '../../models/items/shopping_item.dart';
 import '../../models/items/shopping_item_edit.dart';
+import '../../models/items/shopping_item_last_change.dart';
+import '../../models/sharing/members/shopping_list_member.dart';
 import '../../models/writing/shopping_write_result.dart';
 import '../../providers/categories/shopping_category_order_provider.dart';
 import '../../providers/items/shopping_item_actions_provider.dart';
@@ -24,10 +27,18 @@ Future<void> openShoppingItemMenu(
   BuildContext context,
   WidgetRef ref,
   String listId,
-  ShoppingItem item,
-) async {
+  ShoppingItem item, {
+  required ShoppingListMember? lastChangedBy,
+}) async {
   final messenger = ScaffoldMessenger.of(context);
   final translations = context.t;
+  final lastChange = lastChangedBy == null
+      ? null
+      : ShoppingItemLastChange.of(
+          person: lastChangedBy,
+          changedAt: item.changedAt,
+          now: ref.read(appClockProvider).now(),
+        );
   final followUp = await showAppBottomSheet<AsyncCallback>(
     context,
     routeSettings: shoppingListOverlaySettings,
@@ -37,6 +48,7 @@ Future<void> openShoppingItemMenu(
       onGone: () => close(null),
       child: ShoppingItemMenuView(
         item: item,
+        lastChange: lastChange,
         onEdit: () => close(() async {
           if (context.mounted) {
             await openShoppingItemEditor(context, ref, listId, item);

@@ -1,13 +1,19 @@
 import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
+import 'package:app/app/features/shopping_list/models/sharing/members/shopping_list_member.dart';
 import 'package:app/app/features/shopping_list/views/items/shopping_item_row.dart';
 import 'package:app/app/ui_kit/foundations/app_colors.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:murmli_widgetbook/support/shopping_list/sample_items.dart';
+import 'package:murmli_widgetbook/support/shopping_list/sample_members.dart';
 import 'package:widgetbook/widgetbook.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
-Widget _card(BuildContext context, List<ShoppingItem> items) {
+Widget _card(
+  BuildContext context,
+  List<ShoppingItem> items, {
+  List<ShoppingListMember> changedBy = const [],
+}) {
   final colors = context.colors;
   return SingleChildScrollView(
     padding: const EdgeInsetsDirectional.all(AppSpacing.screenMargin),
@@ -35,6 +41,9 @@ Widget _card(BuildContext context, List<ShoppingItem> items) {
                 onOpenMenu: () {},
                 onEdit: () {},
                 onDelete: () => Future.value(false),
+                lastChangedBy: changedBy.isEmpty
+                    ? null
+                    : changedBy[index % changedBy.length],
               ),
           ],
         ),
@@ -122,20 +131,57 @@ Widget checkedShoppingItemRow(BuildContext context) =>
     _card(context, [checkedSampleItem]);
 
 @widgetbook.UseCase(
+  name: 'Changed by others',
+  type: ShoppingItemRow,
+  path: '[Features]/Shopping list/Items',
+)
+Widget changedByOthersShoppingItemRow(BuildContext context) => _card(
+  context,
+  _changedSamples,
+  changedBy: sampleMembers(maxSampleMemberCount).skip(1).toList(),
+);
+
+@widgetbook.UseCase(
+  name: 'Changed by others, large text',
+  type: ShoppingItemRow,
+  path: '[Features]/Shopping list/Items',
+)
+Widget changedByOthersLargeTextShoppingItemRow(BuildContext context) =>
+    _withLargeText(
+      context,
+      (context) => _card(
+        context,
+        _changedSamples,
+        changedBy: sampleMembers(maxSampleMemberCount).skip(1).toList(),
+      ),
+    );
+
+final _changedSamples = [
+  ...quantityFormatSamples,
+  sampleShoppingItem(id: 'sample-no-quantity', name: 'Tomaten'),
+  longNameSampleItem,
+  checkedSampleItem,
+];
+
+@widgetbook.UseCase(
   name: 'Large text',
   type: ShoppingItemRow,
   path: '[Features]/Shopping list/Items',
 )
-Widget largeTextShoppingItemRow(BuildContext context) => MediaQuery(
-  data: MediaQuery.of(context).copyWith(
-    textScaler: TextScaler.linear(
-      context.knobs.double.slider(
-        label: 'Text scale',
-        initialValue: 2,
-        min: 1,
-        max: 3,
+Widget largeTextShoppingItemRow(BuildContext context) =>
+    _withLargeText(context, (context) => _card(context, quantityFormatSamples));
+
+Widget _withLargeText(BuildContext context, WidgetBuilder builder) =>
+    MediaQuery(
+      data: MediaQuery.of(context).copyWith(
+        textScaler: TextScaler.linear(
+          context.knobs.double.slider(
+            label: 'Text scale',
+            initialValue: 2,
+            min: 1,
+            max: 3,
+          ),
+        ),
       ),
-    ),
-  ),
-  child: Builder(builder: (context) => _card(context, quantityFormatSamples)),
-);
+      child: Builder(builder: builder),
+    );

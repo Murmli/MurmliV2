@@ -14,6 +14,7 @@ import '../../models/categories/shopping_category_group.dart';
 import '../../models/items/pending_shopping_entry.dart';
 import '../../models/items/shopping_item.dart';
 import '../../models/screen/shopping_list_screen_state.dart';
+import '../../models/sharing/members/shopping_list_member.dart';
 import '../entry/shopping_entry_field.dart';
 import '../sections/shopping_category_group_section.dart';
 import '../sections/shopping_checked_section.dart';
@@ -33,6 +34,7 @@ class ShoppingListOpenedView extends HookWidget {
     required this.onToggleCheckedSection,
     required this.onClearChecked,
     required this.onRefresh,
+    this.people = const {},
     this.scrollController,
     super.key,
   });
@@ -50,6 +52,9 @@ class ShoppingListOpenedView extends HookWidget {
   final VoidCallback onToggleCheckedSection;
   final VoidCallback onClearChecked;
   final RefreshCallback onRefresh;
+
+  /// The people of a shared list by member id, empty for any other list.
+  final Map<String, ShoppingListMember> people;
   final ScrollController? scrollController;
 
   @override
@@ -140,6 +145,7 @@ class ShoppingListOpenedView extends HookWidget {
               ),
               isExpanded: !state.collapsedCategories.contains(category),
               onToggleSection: () => onToggleCategory(category),
+              people: people,
               latestItemOf: (item) => itemsById[item.id] ?? item,
               onToggleChecked: onToggleChecked,
               onOpenMenu: onOpenMenu,
@@ -150,6 +156,7 @@ class ShoppingListOpenedView extends HookWidget {
             key: const ValueKey('checked'),
             items: state.checkedItems,
             isExpanded: state.checkedExpanded,
+            people: people,
             latestItemOf: (item) => itemsById[item.id] ?? item,
             onToggleCheckedSection: onToggleCheckedSection,
             onToggleChecked: onToggleChecked,

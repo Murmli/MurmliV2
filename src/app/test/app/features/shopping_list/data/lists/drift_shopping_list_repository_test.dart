@@ -343,6 +343,34 @@ void main() {
     expect((own.isOwner, own.colorIndex), (false, null));
   });
 
+  test('watchPeople also names former members, with the colors of '
+      'watchMembers', () async {
+    await harness.completeFirstRound(
+      scopes: [
+        listBlock(
+          'list-a',
+          'Alpha',
+          otherMembers: [
+            otherMember('member-b', 'Ben'),
+            otherMember('member-a', 'Anna', state: 'former'),
+          ],
+        ),
+      ],
+    );
+
+    final people = await repository.watchPeople('list-a').first;
+    final members = await repository.watchMembers('list-a').first;
+
+    expect(
+      people.keys,
+      unorderedEquals(['member-a', 'member-b', 'own-member']),
+    );
+    expect(people['member-a']!.name, 'Anna');
+    for (final member in members) {
+      expect(people[member.id], member);
+    }
+  });
+
   test('watchLists marks a list created on this device as owned', () async {
     await harness.completeFirstRound();
 

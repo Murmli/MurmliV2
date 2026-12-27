@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart' show mapEquals;
 
 import '../../../../core/database/app_database.dart';
 import '../../../../core/identifiers/new_uuid.dart';
@@ -89,26 +90,36 @@ class DriftShoppingListRepository implements ShoppingListRepository {
   @override
   Stream<List<ShoppingListMember>> watchMembers(String listId) =>
       _syncCore.watchMembers(listId).map((members) {
-        // Former members count too, so a person who leaves does not change the
-        // colors of the others.
-        final otherIds = [
-          for (final member in members)
-            if (!member.isOwn) member.memberId,
-        ];
+        final people = _peopleOf(members);
         return [
           for (final member in members)
             if (member.state == SyncMemberState.active.name)
-              ShoppingListMember(
-                id: member.memberId,
-                name: member.name,
-                isOwner: member.role == _ownerRole,
-                isOwn: member.isOwn,
-                colorIndex: member.isOwn
-                    ? null
-                    : otherIds.indexOf(member.memberId),
-              ),
+              people[member.memberId]!,
         ];
       });
+
+  @override
+  Stream<Map<String, ShoppingListMember>> watchPeople(String listId) =>
+      _syncCore.watchMembers(listId).map(_peopleOf).distinct(mapEquals);
+
+  static Map<String, ShoppingListMember> _peopleOf(List<SyncMember> members) {
+    // Former members count too, so a person who leaves does not change the
+    // colors of the others.
+    final otherIds = [
+      for (final member in members)
+        if (!member.isOwn) member.memberId,
+    ];
+    return {
+      for (final member in members)
+        member.memberId: ShoppingListMember(
+          id: member.memberId,
+          name: member.name,
+          isOwner: member.role == _ownerRole,
+          isOwn: member.isOwn,
+          colorIndex: member.isOwn ? null : otherIds.indexOf(member.memberId),
+        ),
+    };
+  }
 
   Future<bool?> _readOwnership(String listId) {
     final isOwned = _isOwnedList(_lists.id);

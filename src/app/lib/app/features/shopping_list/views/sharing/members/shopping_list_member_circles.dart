@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../../i18n/strings.g.dart';
 import '../../../../../ui_kit/components/people/person_circle.dart';
 import '../../../../../ui_kit/components/people/person_circle_row.dart';
-import '../../../../../ui_kit/foundations/app_person_colors.dart';
 import '../../../models/sharing/members/shopping_list_member.dart';
+import 'shopping_list_member_color.dart';
 import 'shopping_list_member_name.dart';
 
 /// The own person comes last, so the others keep their circles when space is
@@ -37,10 +37,7 @@ class ShoppingListMemberCircles extends StatelessWidget {
         for (final member in orderedMembers)
           PersonCircle(
             name: member.name,
-            color: switch (member.colorIndex) {
-              final index? => PersonColor.at(index),
-              null => null,
-            },
+            color: shoppingListMemberColor(member),
           ),
       ],
     );

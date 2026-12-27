@@ -463,7 +463,15 @@
       "alternative": "Alternative finden",
       "showRecipe": "Rezept anzeigen",
       "comingSoon": "Bald",
-      "comingSoonHint": "bald verfügbar"
+      "comingSoonHint": "bald verfügbar",
+      "lastChange": {
+        "by": "Zuletzt geändert von $name",
+        "byYou": "Zuletzt geändert von dir",
+        "unnamedPerson": "jemandem ohne Namen",
+        "today": "$change, heute um ${time: DateFormat(\"HH:mm\")} Uhr",
+        "yesterday": "$change, gestern um ${time: DateFormat(\"HH:mm\")} Uhr",
+        "otherDay": "$change, am ${date: DateFormat(\"dd.MM.yyyy\")} um ${time: DateFormat(\"HH:mm\")} Uhr"
+      }
     },
     "deletion": {
       "single": "„$name“ gelöscht",
