@@ -28,6 +28,8 @@ const _deniedPackageNames = {
   'google_sign_in_platform_interface',
   'path_provider',
   'package_info_plus',
+  'mobile_scanner',
+  'app_settings',
 };
 
 const _coreRoot = 'lib/app/core/';
