@@ -226,6 +226,21 @@ void main() {
       expect(find.text(scan.permissionDenied.title), findsOneWidget);
     });
 
+    testWidgets('a denied camera stays explained and off after a rotation', (
+      tester,
+    ) async {
+      camera.startError = MobileScannerErrorCode.permissionDenied;
+      final container = await openScanSheet(tester);
+
+      camera.rotate();
+      await settleJoining(tester);
+      expect(find.text(scan.permissionDenied.title), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+
+      await leaveAndReturn(tester, container);
+      expect(camera.startCount, 1);
+    });
+
     testWidgets('a camera that fails starts again on request', (tester) async {
       camera.startError = MobileScannerErrorCode.genericError;
       await openScanSheet(tester);

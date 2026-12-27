@@ -31,7 +31,10 @@ class InvitationScanSheet extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scanner = useMemoized(QrCodeScanner.new);
-    final cameraStatus = _statusOf(useValueListenable(scanner.controller));
+    final cameraStatus = _statusOf(
+      useValueListenable(scanner.startError),
+      isRunning: useValueListenable(scanner.controller).isRunning,
+    );
     final hasOpenedSettings = useRef(false);
     final hasForeignCode = useState(false);
     useEffect(() {
@@ -44,8 +47,7 @@ class InvitationScanSheet extends HookConsumerWidget {
       if (!isForeground) {
         scanner.stop();
       } else if (hasOpenedSettings.value ||
-          _statusOf(scanner.controller.value) !=
-              InvitationCameraStatus.permissionDenied) {
+          scanner.startError.value != MobileScannerErrorCode.permissionDenied) {
         // Without a visit to the settings Android would ask for the denied
         // permission again.
         hasOpenedSettings.value = false;
@@ -86,12 +88,14 @@ class InvitationScanSheet extends HookConsumerWidget {
   }
 }
 
-InvitationCameraStatus _statusOf(MobileScannerState state) =>
-    switch (state.error?.errorCode) {
-      null when state.isRunning => InvitationCameraStatus.running,
-      null => InvitationCameraStatus.starting,
-      MobileScannerErrorCode.permissionDenied =>
-        InvitationCameraStatus.permissionDenied,
-      MobileScannerErrorCode.unsupported => InvitationCameraStatus.unavailable,
-      _ => InvitationCameraStatus.failed,
-    };
+InvitationCameraStatus _statusOf(
+  MobileScannerErrorCode? startError, {
+  required bool isRunning,
+}) => switch (startError) {
+  null when isRunning => InvitationCameraStatus.running,
+  null => InvitationCameraStatus.starting,
+  MobileScannerErrorCode.permissionDenied =>
+    InvitationCameraStatus.permissionDenied,
+  MobileScannerErrorCode.unsupported => InvitationCameraStatus.unavailable,
+  _ => InvitationCameraStatus.failed,
+};

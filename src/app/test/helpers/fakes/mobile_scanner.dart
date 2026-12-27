@@ -1,11 +1,15 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+// The controller listens to the orientation only on this implementation.
+// ignore: implementation_imports
+import 'package:mobile_scanner/src/method_channel/mobile_scanner_method_channel.dart';
 
 /// The camera of the device behind the real controller and widget.
-class FakeCamera extends MobileScannerPlatform {
+class FakeCamera extends MethodChannelMobileScanner {
   FakeCamera._();
 
   factory FakeCamera.install() {
@@ -16,11 +20,13 @@ class FakeCamera extends MobileScannerPlatform {
     addTearDown(() {
       MobileScannerPlatform.instance = previous;
       unawaited(camera._captures.close());
+      unawaited(camera._orientations.close());
     });
     return camera;
   }
 
   final _captures = StreamController<BarcodeCapture?>.broadcast();
+  final _orientations = StreamController<DeviceOrientation>.broadcast();
   MobileScannerErrorCode? startError;
 
   /// Keeps a start waiting, like the permission dialog of the system.
@@ -30,6 +36,12 @@ class FakeCamera extends MobileScannerPlatform {
 
   void showCode(String code) =>
       _captures.add(BarcodeCapture(barcodes: [Barcode(rawValue: code)]));
+
+  void rotate() => _orientations.add(DeviceOrientation.landscapeLeft);
+
+  @override
+  Stream<DeviceOrientation> get deviceOrientationChangedStream =>
+      _orientations.stream;
 
   @override
   Stream<BarcodeCapture?> get barcodesStream => _captures.stream;
@@ -56,7 +68,7 @@ class FakeCamera extends MobileScannerPlatform {
   }
 
   @override
-  Future<void> stop() async => isOn = false;
+  Future<void> stop({bool force = false}) async => isOn = false;
 
   @override
   Future<void> dispose() async => isOn = false;
