@@ -203,6 +203,84 @@ void main() {
       expect(await readKnown(), isNull);
     });
 
+    test('an older change that is answered late does not replace the name of a '
+        'newer one', () async {
+      await harness.completeFirstRound(
+        records: [accountProfileRecord(unconfirmedProfile)],
+      );
+      final olderAnswer = Completer<void>();
+      var serverProfile = unconfirmedProfile;
+      harness.container
+          .read(apiClientProvider)
+          .httpClientAdapter = RecordingHttpClientAdapter(
+        respond: (request) async {
+          if (request.uri.path == '/v1/sync') {
+            return jsonResponse(laterRound(serverProfile));
+          }
+          final {'displayName': String name} = request.data as Map;
+          final profile = serverProfile = AccountProfile(
+            displayName: name,
+            displayNameConfirmed: true,
+          );
+          if (name == 'Anna') {
+            await olderAnswer.future;
+          }
+          return jsonResponse(_userWith(profile));
+        },
+      );
+      final scheduler = harness.container.read(syncSchedulerProvider);
+      final older = change('Anna');
+      final newer = change('Bea');
+      await pumpEventQueue();
+      await scheduler.syncNow();
+
+      olderAnswer.complete();
+      expect(await older, const DisplayNameChanged());
+      expect(await newer, const DisplayNameChanged());
+      await scheduler.syncNow();
+
+      expect(serverProfile, _bea);
+      expect(await readKnown(), _bea);
+    });
+
+    test('a failed change lets the waiting one through', () async {
+      final olderAnswer = Completer<ResponseBody>();
+      answerChange = () => olderAnswer.future;
+      final older = change('Anna');
+      final newer = change('Bea');
+      await pumpEventQueue();
+      answerChange = () async => jsonResponse(_userWith(_bea));
+
+      olderAnswer.completeError(const SocketException('offline'));
+
+      expect(await older, const DisplayNameChangeUnanswered());
+      expect(await newer, const DisplayNameChanged());
+      expect(await readKnown(), _bea);
+    });
+
+    test('a waiting change is not sent for the account signed in after it, '
+        'whose own change does not wait', () async {
+      final olderAnswer = Completer<ResponseBody>();
+      answerChange = () => olderAnswer.future;
+      final older = change('Anna');
+      final waiting = change('Bea');
+      await pumpEventQueue();
+      await signInAgain(_userWith(unconfirmedProfile));
+      answerChange = () async => jsonResponse(_userWith(confirmedProfile));
+      api.requests.clear();
+
+      expect(await change('Anna'), const DisplayNameChanged());
+      olderAnswer.complete(jsonResponse(_userWith(_bea)));
+
+      expect(await older, const DisplayNameChangeFailed());
+      expect(await waiting, const DisplayNameChangeFailed());
+      expect(
+        api.requests.where((request) => request.method == 'PUT').single.data,
+        {'displayName': 'Anna'},
+      );
+      expect(await readKnown(), confirmedProfile);
+    });
+
     for (final (reason, expected) in [
       ('empty', DisplayNameInvalidReason.empty),
       ('tooLong', DisplayNameInvalidReason.tooLong),
