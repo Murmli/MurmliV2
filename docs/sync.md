@@ -139,6 +139,7 @@ Ein Kommando wird aussortiert, wenn es fünfmal `failed` bekommen hat und das er
 | Netz | wenn `networkAvailableProvider` von „kein Netz“ zu „Netz“ wechselt ([app.md](app.md#lebenszyklus-und-netz)) |
 | Abruf | `pollIntervalSeconds` aus den gespeicherten Vorgaben nach einer abgeschlossenen Runde, ohne Vorgabe nach 60 s, nur im Vordergrund |
 | Anforderung | `syncNow` für andere Teile der App: Herunterziehen der geöffneten Einkaufsliste (`ShoppingListScreen`, [app.md](app.md#einkaufsliste)), später etwa nach einem Beitritt ([#143](https://github.com/Murmli/MurmliV2/issues/143)); der Future endet nach der angestoßenen Runde |
+| Abgleich je Liste | `syncScope` vor Vorgängen, die den Stand der Liste auf dem Server brauchen ([Abgleich je Liste](#abgleich-je-liste)) |
 
 Aktualisieren von Hand gibt es nur als Herunterziehen der geöffneten Einkaufsliste über `syncNow` (die frühere Entscheidung aus 127b ohne Aktualisieren von Hand ist aufgehoben). Es läuft immer nur eine Folge von Runden, und höchstens ein Zeitgeber für die nächste Runde wartet. Auslöser während einer Runde ergeben genau eine Folgerunde direkt danach, ein Schreiben nur nach einer abgeschlossenen Runde und keiner während einer Wartezeit vom Server.
 
@@ -157,6 +158,27 @@ Der gemeldete Netzstatus ist nur ein Hinweis, um schneller zu reagieren: Ohne Ne
 Abmelden hält alle Zeitgeber an und bricht eine laufende Anfrage an `/v1/sync` ab (`SyncCore.adoptAccount(null)`), bevor der Kern die lokalen Daten löscht; eine Antwort, die trotzdem ankommt, verwirft der Kern ([Konto der App](#konto-der-app)). Ein Wechsel des Kontos ohne Abmelden bricht die Anfrage nicht ab. Jede Anfrage endet spätestens nach 60 s mit `failed` (`CancelToken` des Kerns, [app.md](app.md#entscheidungen)), eine hängende Anfrage blockiert so keine weitere Runde. Die Streuung kommt aus `syncRandomProvider`, Zeitpunkte aus `appClockProvider`.
 
 Den Zustand stellt `activity` (`ValueListenable<SyncActivity>`) für die Fehlersuche bereit; die App zeigt ihn nicht an, einen Hinweis „Offline“ oder „Änderungen warten“ gibt es nicht. Werte: `syncing`, `idle`, `backingOff` (Abstand nach Fehlschlägen), `waitingForServer`, `waitingForNetwork`, `paused` (Hintergrund) und `stopped` (ohne Anmeldung, nach `accountGone` oder `appVersionUnsupported`). Entschieden, noch nicht gebaut: die Live-Verbindung als weiterer Auslöser ([#127](https://github.com/Murmli/MurmliV2/issues/127)); entfällt mit dem Issue.
+
+#### Abgleich je Liste
+
+`SyncScheduler.syncScope(scopeId)` führt Runden aus, bis für den Bereich kein Kommando mehr wartet, und meldet, ob das gelungen ist (`Future<bool>`). `syncNow` reicht dafür nicht: Es endet nach einer Runde und kennt kein Ergebnis. Der Vorgang reiht sich in die eine Folge von Runden ein und startet nie eine zweite daneben; mehrere gleichzeitige Aufrufe teilen sich die Runden.
+
+Nach jeder Runde liest die Steuerung die Warteschlange (`SyncCore.waitingCommands`):
+
+| Stand | Ergebnis |
+| --- | --- |
+| Für den Bereich wartet nichts mehr (schon vor der ersten Runde, dann ohne Anfrage, auch während einer Wartezeit vom Server). Abgelehnte und aussortierte Kommandos warten nicht mehr, ihr Hinweis entsteht wie sonst | `true` |
+| Die Runde endete nicht mit `completed`, oder der Server bittet um eine Wartezeit | `false` |
+| `completed` ohne `runAgainImmediately`, aber ein Kommando des Bereichs, das vor der Runde schon wartete, wartet weiter: Es bekam `failed` oder `accepted`, oder ein früheres Kommando eines anderen Bereichs hält es auf | `false` |
+| Konto abgemeldet oder gewechselt, auch zurück zum selben Konto (`SyncCore.accountSession`), oder Daten des Kontos noch nicht bereit. Die gelöschte Warteschlange sähe sonst wie ein Erfolg aus | `false` |
+| Die Steuerung endet (`dispose`) | `false`, ohne auf die Runde zu warten |
+| Sonst: `runAgainImmediately`, oder es warten nur noch Kommandos, die erst während der Runde dazukamen | nächste Runde sofort |
+
+Eine Runde, die beim Aufruf schon läuft, kann den Vorgang erfüllen, aber nicht scheitern lassen, denn sie enthielt das Kommando vielleicht nicht; danach folgt eine eigene Runde, nur während einer Wartezeit vom Server nicht. Nach `false` läuft nur weiter, was ohnehin liefe (Abruf, Abstand nach Fehlschlägen, Ende der Wartezeit). Ein Kommando, das der Server mit `failed` beantwortet, löst so keine Runden ohne Pause aus.
+
+Seine Runden geben alle gehaltenen Kommandos frei, auch die anderer Listen, weil sie sich eine Haltezeit teilen; ein „Rückgängig“ danach nimmt den Weg mit neuem Kommando. Das Freigeben geschieht in der Transaktion, die die Warteschlange für die Anfrage liest (`runRound(releaseHeldCommands: true)`). Vorher freizugeben reicht nicht: Ein gehaltenes Schreiben, das bis zur Anfrage dazwischenkommt, schiebt das gemeinsame Ende wieder für alle.
+
+Die Zeit ist nicht begrenzt, nur jede Anfrage endet nach 60 s; mehrere Runden können also länger dauern. Die [Simulation](#simulation-der-app) ruft `SyncCore.runRound` direkt auf und deckt weder `syncScope` noch die übrige Steuerung ab, das tut nur `sync_scheduler_test.dart`.
 
 #### Telemetrie der App
 

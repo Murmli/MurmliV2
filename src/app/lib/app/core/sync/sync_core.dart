@@ -88,6 +88,10 @@ typedef _RequestInputs = ({
   int? oldestCommandTime,
 });
 
+/// The sequences of the first and the last command of a scope that wait for a
+/// final result of the server.
+typedef SyncWaitingCommands = ({int firstSequence, int lastSequence});
+
 typedef _PlannedRequest = ({
   SyncState state,
   List<SyncCommand> sentCommands,
@@ -125,6 +129,7 @@ class SyncCore {
 
   Future<void> _accountOperations = Future.value();
   String? _expectedAccountId;
+  Object? _accountSession;
   Future<SyncRoundOutcome>? _runningRound;
   Future<SyncRoundOutcome>? _followUpRound;
   int? _commandLimitAfterTooLarge;
@@ -134,6 +139,10 @@ class SyncCore {
   /// Emits the hold of every write that queued commands, `null` for a write
   /// without hold, and the hold of every [extendHold] that moved the end.
   Stream<Duration?> get commandsQueued => _commandsQueued.stream;
+
+  /// Identifies the stay of the signed-in account on this device, `null` while
+  /// signed out. Signing in again starts a new one, also with the same account.
+  Object? get accountSession => _accountSession;
 
   /// Runs [action] in one transaction: either all its changes and commands
   /// are stored or none. [action] must not await work outside the database,
@@ -278,6 +287,9 @@ class SyncCore {
     if (accountId == null) {
       _requestCancelToken?.cancel();
     }
+    if (accountId != _expectedAccountId) {
+      _accountSession = accountId == null ? null : Object();
+    }
     _expectedAccountId = accountId;
     final result = _accountOperations.then((_) async {
       final wiped = await _database.transaction(() async {
@@ -309,6 +321,33 @@ class SyncCore {
           .distinct();
 
   Future<int> pendingCommandCount() => _local.commandCount();
+
+  /// The commands of the scope still queued, also held ones and those a
+  /// running request carries, `null` when none is. Throws
+  /// [SyncNotReadyException] like [write], so data of another or a deleted
+  /// account never looks like an empty queue.
+  Future<SyncWaitingCommands?> waitingCommands(String scopeId) async {
+    await _accountOperations;
+    return _database.transaction(() async {
+      if (!_isReady(await _local.readState())) {
+        throw const SyncNotReadyException();
+      }
+      final firstSequence = _database.syncCommands.sequence.min();
+      final lastSequence = _database.syncCommands.sequence.max();
+      final row =
+          await (_database.selectOnly(_database.syncCommands)
+                ..addColumns([firstSequence, lastSequence])
+                ..where(_database.syncCommands.scopeId.equals(scopeId)))
+              .getSingle();
+      return switch ((row.read(firstSequence), row.read(lastSequence))) {
+        (final first?, final last?) => (
+          firstSequence: first,
+          lastSequence: last,
+        ),
+        _ => null,
+      };
+    });
+  }
 
   /// The poll interval the server last sent, `null` before its first
   /// readable response.
@@ -347,11 +386,13 @@ class SyncCore {
   Future<void> discardToken() => _database.transaction(_local.discardToken);
 
   /// Runs one round. Calls during a running round share exactly one
-  /// follow-up round.
-  Future<SyncRoundOutcome> runRound() {
+  /// follow-up round. With [releaseHeldCommands] the round releases every held
+  /// command in the transaction that reads the queue, so no hold extended
+  /// before the request keeps one back.
+  Future<SyncRoundOutcome> runRound({bool releaseHeldCommands = false}) {
     final runningRound = _runningRound;
     if (runningRound == null) {
-      final round = _runRound().whenComplete(() {
+      final round = _runRound(releaseHeldCommands).whenComplete(() {
         _runningRound = null;
       });
       _runningRound = round;
@@ -361,24 +402,27 @@ class SyncCore {
         .then<void>((_) {}, onError: (Object _) {})
         .then((_) {
           _followUpRound = null;
-          return runRound();
+          return runRound(releaseHeldCommands: releaseHeldCommands);
         });
   }
 
   Future<void> dispose() => _commandsQueued.close();
 
-  Future<SyncRoundOutcome> _runRound() async {
+  Future<SyncRoundOutcome> _runRound(bool releaseHeldCommands) async {
     await _accountOperations;
     final start = _clock.now();
     final log = _RoundLog();
-    final outcome = await _runRoundCatchingErrors(log);
+    final outcome = await _runRoundCatchingErrors(log, releaseHeldCommands);
     _talker.info(log.describe(outcome, _clock.now().difference(start)));
     return outcome;
   }
 
-  Future<SyncRoundOutcome> _runRoundCatchingErrors(_RoundLog log) async {
+  Future<SyncRoundOutcome> _runRoundCatchingErrors(
+    _RoundLog log,
+    bool releaseHeldCommands,
+  ) async {
     try {
-      return await _runRoundSteps(log);
+      return await _runRoundSteps(log, releaseHeldCommands);
     } on Object catch (error, stackTrace) {
       _talker.handle(error, stackTrace, 'A sync round failed');
       if (error is! Exception) {
@@ -388,10 +432,16 @@ class SyncCore {
     }
   }
 
-  Future<SyncRoundOutcome> _runRoundSteps(_RoundLog log) async {
+  Future<SyncRoundOutcome> _runRoundSteps(
+    _RoundLog log,
+    bool releaseHeldCommands,
+  ) async {
     while (true) {
       final planned = await _database.transaction(() async {
         await _forgetHeldCommandsNoLongerQueued();
+        if (releaseHeldCommands) {
+          _holds.release();
+        }
         final inputs = await _readRequestInputs();
         if (!_isExpectedAccount(inputs.state) ||
             inputs.state.deviceId == null) {

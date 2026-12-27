@@ -64,9 +64,22 @@ enum _Wait { write, hold, poll, backoff, server }
 
 enum _FollowUp { none, write, forced }
 
+class _ScopeSync {
+  _ScopeSync(this.scopeId, this.accountSession);
+
+  final String scopeId;
+  final Object? accountSession;
+  final done = Completer<bool>();
+
+  /// The last command of the scope that the next round finds in the queue for
+  /// certain. One queued later may have missed the round and gets another.
+  var lastSequence = 0;
+}
+
 /// The only caller of [SyncCore.runRound]: runs rounds after sign-in, on
 /// returning to the foreground, after writes, when the network returns, on
-/// polls, after failures, when held commands are released and on [syncNow].
+/// polls, after failures, when held commands are released and on [syncNow]
+/// and [syncScope].
 /// No timer runs in the background.
 /// One round sequence runs at a time and at most one round timer is pending.
 class SyncScheduler {
@@ -96,6 +109,7 @@ class SyncScheduler {
   var _consecutiveFailures = 0;
   DateTime? _serverWaitUntil;
   Completer<void>? _nextRoundDone;
+  final _scopeSyncs = <_ScopeSync>[];
 
   ValueListenable<SyncActivity> get activity => _activity;
 
@@ -109,6 +123,28 @@ class SyncScheduler {
     final done = (_nextRoundDone ??= Completer()).future;
     _runOrFollowUp(_FollowUp.forced);
     return done;
+  }
+
+  /// Runs rounds until no command of the scope waits, also during the backoff
+  /// after failures, and releases the held commands of all scopes for them.
+  /// Returns `false` when a round fails, the server asks to wait, a command
+  /// that was sent or an earlier one keeps waiting, or the account changes;
+  /// only the usual rounds go on then.
+  Future<bool> syncScope(String scopeId) async {
+    final scopeSync = _ScopeSync(scopeId, _core.accountSession);
+    final result = await _resultOf(scopeSync);
+    if (_disposed) {
+      return false;
+    }
+    if (result != null) {
+      return result;
+    }
+    if (_serverWaitRemaining() != null) {
+      return false;
+    }
+    _scopeSyncs.add(scopeSync);
+    _runOrFollowUp(_FollowUp.none);
+    return scopeSync.done.future;
   }
 
   void _signIn() {
@@ -189,6 +225,7 @@ class SyncScheduler {
   Future<void> _dispose() async {
     _disposed = true;
     _cancelTimer();
+    _failScopeSyncs();
     await _commandsQueuedSubscription.cancel();
     _activity.dispose();
   }
@@ -230,6 +267,7 @@ class SyncScheduler {
       _running = false;
       _nextRoundDone?.complete();
       _nextRoundDone = null;
+      _failScopeSyncs();
       _publishActivity();
     }
   }
@@ -241,8 +279,23 @@ class SyncScheduler {
     _followUp = _FollowUp.none;
     final done = _nextRoundDone;
     _nextRoundDone = null;
-    final outcome = await _core.runRound();
+    final coveredScopeSyncs = {..._scopeSyncs};
+    final outcome = await _core.runRound(
+      releaseHeldCommands: coveredScopeSyncs.isNotEmpty,
+    );
     done?.complete();
+    if (_disposed) {
+      return false;
+    }
+    for (final scopeSync in [..._scopeSyncs]) {
+      final result = await _resultOf(
+        scopeSync,
+        coveringRound: coveredScopeSyncs.contains(scopeSync) ? outcome : null,
+      );
+      if (result != null && _scopeSyncs.remove(scopeSync)) {
+        scopeSync.done.complete(result);
+      }
+    }
     if (_disposed) {
       return false;
     }
@@ -273,7 +326,7 @@ class SyncScheduler {
           _halted = true;
         }
     }
-    if (_followUp == _FollowUp.forced) {
+    if (_followUp == _FollowUp.forced || _scopeSyncs.isNotEmpty) {
       return true;
     }
     if (_halted) {
@@ -295,6 +348,44 @@ class SyncScheduler {
         break;
     }
     return false;
+  }
+
+  /// Whether the scope sync has succeeded or failed, `null` when it needs a
+  /// round. Only a [coveringRound], one that started after the call, can fail
+  /// it: a round already under way may have missed the commands.
+  Future<bool?> _resultOf(
+    _ScopeSync scopeSync, {
+    SyncRoundOutcome? coveringRound,
+  }) async {
+    if (coveringRound != null && coveringRound is! SyncRoundCompleted) {
+      return false;
+    }
+    final SyncWaitingCommands? waiting;
+    try {
+      waiting = await _core.waitingCommands(scopeSync.scopeId);
+    } on Object {
+      return false;
+    }
+    if (!identical(scopeSync.accountSession, _core.accountSession)) {
+      return false;
+    }
+    if (waiting == null) {
+      return true;
+    }
+    if (coveringRound ==
+            const SyncRoundOutcome.completed(runAgainImmediately: false) &&
+        waiting.firstSequence <= scopeSync.lastSequence) {
+      return false;
+    }
+    scopeSync.lastSequence = waiting.lastSequence;
+    return null;
+  }
+
+  void _failScopeSyncs() {
+    for (final scopeSync in _scopeSyncs) {
+      scopeSync.done.complete(false);
+    }
+    _scopeSyncs.clear();
   }
 
   void _scheduleAfterCompletedRound(Duration pollInterval) {
