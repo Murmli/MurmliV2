@@ -7,6 +7,7 @@ import 'package:app/app/core/network/network_available_provider.dart';
 import 'package:app/app/core/router/app_router.dart';
 import 'package:app/app/features/onboarding/display_name_page.dart';
 import 'package:app/app/features/onboarding/onboarding_page.dart';
+import 'package:app/app/features/shopping_list/join_list_page.dart';
 import 'package:app/app/features/shopping_list/providers/sharing/pending_invitation_provider.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:dio/dio.dart';
@@ -154,5 +155,31 @@ void main() {
     expect(pageStackOf(container), [OnboardingRoute.name]);
     expect(server.countOf(joinPath), 0);
     expect(container.read(pendingInvitationProvider), isNull);
+  });
+
+  testWidgets('an answer while the page still leaves after the end of the '
+      'session leads nowhere', (tester) async {
+    final answer = Completer<ResponseBody>();
+    final server = FakeInvitationServer()..preview = ((_) => answer.future);
+    final container = await pumpSignedIn(tester, server);
+    await receiveInvitation(tester, container);
+
+    await tester.runAsync(
+      container.read(signedInAccountProvider.notifier).signOut,
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.byType(JoinListPage), findsOneWidget);
+    answer.complete(invitationPreview(isMember: true));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
+    await tester.pump(const Duration(milliseconds: 10));
+    expect(find.byType(JoinListPage), findsOneWidget);
+    await settleJoining(tester);
+
+    expect(tester.takeException(), isNull);
+    expect(pageStackOf(container), [OnboardingRoute.name]);
+    expect(server.countOf(joinPath), 0);
   });
 }

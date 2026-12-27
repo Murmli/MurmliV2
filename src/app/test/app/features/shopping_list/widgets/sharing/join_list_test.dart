@@ -6,6 +6,7 @@ import 'package:app/app/core/database/app_database_provider.dart';
 import 'package:app/app/core/logging/talker_provider.dart';
 import 'package:app/app/core/router/app_router.dart';
 import 'package:app/app/core/sync/sync_core.dart';
+import 'package:app/app/core/sync/sync_scheduler.dart';
 import 'package:app/app/features/shopping_list/join_list_page.dart';
 import 'package:app/app/features/shopping_list/models/sharing/join_list_state.dart';
 import 'package:app/app/features/shopping_list/providers/lists/opened_shopping_list_provider.dart';
@@ -129,6 +130,23 @@ void main() {
       final container = await openPreview(tester);
 
       expectJoinedListShown(container);
+    });
+
+    testWidgets('a member whose list is already open gets there without '
+        'waiting for a round', (tester) async {
+      server
+        ..preview = ((_) async => invitationPreview(isMember: true))
+        ..scopes = [joinedList];
+      final container = await pumpHome(tester);
+      await runRound(tester, container);
+      expect(container.read(openedShoppingListProvider).listId, 'joined');
+
+      final syncGate = server.syncGate = Completer();
+      await receiveInvitation(tester, container);
+
+      expectJoinedListShown(container);
+      syncGate.complete();
+      await settleJoining(tester);
     });
 
     testWidgets('waits for a list that the round has stored and the app has '
@@ -503,6 +521,35 @@ void main() {
         otherInvitationSecret,
       );
       expect(container.read(readyShoppingListsProvider), hasLength(1));
+    });
+
+    testWidgets('to the same list keeps waiting when the round of the first '
+        'one ends without the list', (tester) async {
+      final firstRound = Completer<void>();
+      final secondRound = Completer<void>();
+      server
+        ..preview = ((_) async => invitationPreview(isMember: true))
+        ..scopes = [];
+      final container = await pumpHome(tester);
+      // The scheduler also runs a round of its own when it starts.
+      await tester.runAsync(container.read(syncSchedulerProvider).syncNow);
+      await settleJoining(tester);
+      server.syncGate = firstRound;
+      await receiveInvitation(tester, container);
+      expect(find.text(translations.joined.loading), findsOneWidget);
+      await receiveInvitation(tester, container, otherInvitationLink);
+      expect(server.countOf(joinPath), 2);
+
+      server.syncGate = secondRound;
+      firstRound.complete();
+      await settleJoining(tester);
+      expect(find.text(translations.joined.loading), findsOneWidget);
+      expect(find.text(translations.joined.delayed), findsNothing);
+      server.scopes = [joinedList];
+      secondRound.complete();
+      await settleJoining(tester);
+
+      expectJoinedListShown(container);
     });
 
     testWidgets('after an expired one starts over, also with the same link', (

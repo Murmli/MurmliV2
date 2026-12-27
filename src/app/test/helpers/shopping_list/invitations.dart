@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:app/app/core/api/problems/api_failure_reader.dart';
 import 'package:app/app/core/lifecycle/app_foreground_provider.dart';
 import 'package:app/app/core/router/app_router_provider.dart';
@@ -52,6 +54,9 @@ class FakeInvitationServer {
   Future<ResponseBody> Function(RequestOptions request) join = (_) async =>
       jsonResponse({'scopeId': 'joined'});
   List<Object?>? scopes;
+
+  /// Keeps a sync round waiting for its answer.
+  Completer<void>? syncGate;
   final requests = <RequestOptions>[];
 
   void connect(ProviderContainer container) =>
@@ -75,7 +80,12 @@ class FakeInvitationServer {
       if (request.uri.path == joinPath) request.headers['Murmli-Operation-Id'],
   ];
 
-  Future<ResponseBody> _sync(RequestOptions request) async => switch (scopes) {
+  Future<ResponseBody> _sync(RequestOptions request) async {
+    await syncGate?.future;
+    return _syncAnswer(request);
+  }
+
+  ResponseBody _syncAnswer(RequestOptions request) => switch (scopes) {
     null => ResponseBody.fromString('', 503),
     final scopes => jsonResponse({
       'results': [

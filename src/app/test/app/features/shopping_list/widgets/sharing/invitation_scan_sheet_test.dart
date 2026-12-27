@@ -1,12 +1,17 @@
 import 'dart:async';
 
+import 'package:app/app/core/authentication/signed_in_account_provider.dart';
+import 'package:app/app/core/database/app_database.dart';
+import 'package:app/app/core/database/app_database_provider.dart';
 import 'package:app/app/core/lifecycle/app_foreground_provider.dart';
 import 'package:app/app/core/logging/talker_provider.dart';
 import 'package:app/app/core/router/app_router.dart';
+import 'package:app/app/features/shopping_list/join_list_page.dart';
 import 'package:app/app/features/shopping_list/providers/sharing/app_settings_opener_provider.dart';
 import 'package:app/app/features/shopping_list/providers/sharing/pending_invitation_provider.dart';
 import 'package:app/app/features/shopping_list/views/sharing/invitation_scan_view.dart';
 import 'package:app/i18n/strings.g.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -37,7 +42,10 @@ void main() {
     settingsOpenedCount = 0;
   });
 
-  Future<ProviderContainer> openScanSheet(WidgetTester tester) async {
+  Future<ProviderContainer> openScanSheet(
+    WidgetTester tester, {
+    bool isForeground = true,
+  }) async {
     final container = await openShoppingListTab(
       tester,
       overrides: [
@@ -47,6 +55,7 @@ void main() {
       ],
     );
     server.connect(container);
+    container.read(appForegroundProvider.notifier).state = isForeground;
     await tester.tap(find.text(translations.lists.headerTitle));
     await tester.pumpAndSettle();
     await tester.tap(find.text(translations.lists.joinList));
@@ -321,6 +330,15 @@ void main() {
       expect(camera.isOn, isTrue);
     });
 
+    testWidgets('stays off for a sheet opened in the background until the '
+        'person returns', (tester) async {
+      final container = await openScanSheet(tester, isForeground: false);
+      expect(camera.startCount, 0);
+
+      await setForeground(tester, container, isForeground: true);
+      expect(camera.isOn, isTrue);
+    });
+
     testWidgets('goes off when its start ends in the background', (
       tester,
     ) async {
@@ -361,6 +379,56 @@ void main() {
       await settleJoining(tester);
 
       expect(camera.isOn, isFalse);
+    });
+  });
+
+  group('a page that replaces the tabs', () {
+    Future<void> expectOnlyPage(
+      WidgetTester tester,
+      ProviderContainer container,
+      String pageName,
+    ) async {
+      await showCode(tester, invitationLink);
+
+      expect(tester.takeException(), isNull);
+      expect(sheet, findsNothing);
+      expect(camera.isOn, isFalse);
+      expect(pageStackOf(container), [pageName]);
+      expect(find.byType(JoinListPage), findsNothing);
+      expect(container.read(pendingInvitationProvider), isNull);
+    }
+
+    testWidgets('after a sign-out takes the sheet and its camera along', (
+      tester,
+    ) async {
+      final container = await openScanSheet(tester);
+
+      await tester.runAsync(
+        container.read(signedInAccountProvider.notifier).signOut,
+      );
+      await settleJoining(tester);
+
+      await expectOnlyPage(tester, container, OnboardingRoute.name);
+    });
+
+    testWidgets('for a name step takes the sheet and its camera along', (
+      tester,
+    ) async {
+      final container = await openScanSheet(tester);
+
+      final database = container.read(appDatabaseProvider);
+      await tester.runAsync(
+        () => database
+            .update(database.accountProfiles)
+            .write(
+              const AccountProfilesCompanion(
+                displayNameConfirmed: Value(false),
+              ),
+            ),
+      );
+      await settleJoining(tester);
+
+      await expectOnlyPage(tester, container, DisplayNameRoute.name);
     });
   });
 }
