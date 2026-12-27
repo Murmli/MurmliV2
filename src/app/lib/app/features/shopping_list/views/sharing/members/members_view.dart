@@ -147,7 +147,7 @@ class _MemberEntry extends StatelessWidget {
     final name = shoppingListMemberName(context.t, member);
     final onRemove = this.onRemove;
     return ListEntry(
-      variant: ListEntryVariant.menu,
+      variant: ListEntryVariant.menuWithFullSubtitle,
       leading: PersonCircle(
         name: member.name,
         color: switch (member.colorIndex) {

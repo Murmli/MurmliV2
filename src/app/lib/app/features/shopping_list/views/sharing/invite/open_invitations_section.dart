@@ -59,7 +59,7 @@ class OpenInvitationsSection extends StatelessWidget {
     final translations = context.t.shoppingList.sharing.invite;
     final isShown = invitationId == shownInvitationId;
     return ListEntry(
-      variant: ListEntryVariant.menu,
+      variant: ListEntryVariant.menuWithFullSubtitle,
       icon: isShown ? Symbols.qr_code_rounded : Symbols.link_rounded,
       title: isShown ? translations.open.shown : translations.open.other,
       subtitle: translations.validFor(
