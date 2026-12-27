@@ -6,6 +6,7 @@ import {
 	Injector,
 	inject,
 	input,
+	linkedSignal,
 	signal,
 	viewChild,
 } from "@angular/core";
@@ -28,6 +29,16 @@ import {
 	describeChange,
 	describeState,
 } from "../ai-model-price-value";
+
+interface Deletion {
+	readonly status:
+		| "running"
+		| "succeeded"
+		| "changed"
+		| "failed"
+		| "outcome-unknown";
+	readonly price: AiModelPrice;
+}
 
 @Component({
 	host: { class: "block" },
@@ -77,15 +88,18 @@ export class AiModelPriceGroup {
 	// Outside the list of prices, so the form survives when somebody deletes its price
 	protected readonly editedPrice = signal<AiModelPrice | null>(null);
 	protected readonly isSaved = signal(false);
-	protected readonly deletion = signal<{
-		readonly status:
-			| "running"
-			| "succeeded"
-			| "changed"
-			| "failed"
-			| "outcome-unknown";
-		readonly validFrom: string;
-	} | null>(null);
+	protected readonly deletion = linkedSignal<boolean, Deletion | null>({
+		source: this.store.isOutdated,
+		computation: (isOutdated, previous) => {
+			const deletion = previous?.value ?? null;
+			if (isOutdated || deletion?.status !== "outcome-unknown") {
+				return deletion;
+			}
+			return this.store.findCurrentPrice(deletion.price)
+				? null
+				: { ...deletion, status: "succeeded" };
+		},
+	});
 	protected readonly isDeleting = computed(
 		() => this.deletion()?.status === "running",
 	);
@@ -117,9 +131,8 @@ export class AiModelPriceGroup {
 		this.isSaved.set(false);
 		this.deletion.set(null);
 		if (await dialog.confirm()) {
-			const { validFrom } = price.state;
-			this.deletion.set({ status: "running", validFrom });
-			this.deletion.set({ status: await this.store.delete(price), validFrom });
+			this.deletion.set({ status: "running", price });
+			this.deletion.set({ status: await this.store.delete(price), price });
 			replaceLostFocus(this.injector, this.heading);
 		}
 	}

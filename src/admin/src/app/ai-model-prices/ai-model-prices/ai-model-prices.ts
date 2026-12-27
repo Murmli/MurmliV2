@@ -53,7 +53,6 @@ export class AiModelPrices {
 			changes: changes.filter((change) => change.model === model),
 		}));
 	});
-	protected readonly isRefreshing = signal(false);
 	protected readonly isAdding = signal(false);
 	// Until the list changes again, the message does not say which price it means
 	protected readonly isAdded = linkedSignal(() => {
@@ -68,14 +67,6 @@ export class AiModelPrices {
 	constructor() {
 		replaceLostFocusAfter(this.store.isOutdated, this.heading);
 		replaceLostFocusAfter(this.store.hasTodayFailed, this.heading);
-	}
-
-	protected async refresh(): Promise<void> {
-		if (!this.isRefreshing()) {
-			this.isRefreshing.set(true);
-			await this.store.refresh();
-			this.isRefreshing.set(false);
-		}
 	}
 
 	protected add(): void {

@@ -2,6 +2,7 @@ import {
 	afterNextRender,
 	Component,
 	computed,
+	DestroyRef,
 	inject,
 	input,
 	linkedSignal,
@@ -25,8 +26,13 @@ import { DateField } from "../../shared/date-field";
 import { Message } from "../../shared/message/message";
 import { NumberField } from "../../shared/number-field";
 import { ProgressMessage } from "../../shared/progress-message/progress-message";
-import type { AiModelPrice } from "../ai-model-price";
 import {
+	type AiModelPrice,
+	type AiModelPriceState,
+	isSameState,
+} from "../ai-model-price";
+import {
+	type AiModelPriceEntry,
 	type AiModelPriceOutcome,
 	AiModelPriceStore,
 } from "../ai-model-price-store";
@@ -37,6 +43,14 @@ import {
 	readAmount,
 	readDraft,
 } from "../ai-model-price-value";
+
+interface Attempt {
+	readonly status: "idle" | "checking" | "saving" | AiModelPriceOutcome;
+	/** The price as the person knows it, null for one still to be created. */
+	readonly known: AiModelPrice | null;
+	/** What was to be saved, the form can differ by now. */
+	readonly entry?: AiModelPriceEntry;
+}
 
 @Component({
 	host: { class: "block" },
@@ -67,18 +81,22 @@ export class AiModelPriceEditor {
 		"configuredModels",
 		"answeredModels",
 	] as const;
-	protected readonly status = signal<
-		"idle" | "checking" | "saving" | AiModelPriceOutcome
-	>("idle");
-	protected readonly isBusy = computed(
-		() => this.status() === "checking" || this.status() === "saving",
-	);
+	protected readonly attempt = linkedSignal<boolean, Attempt>({
+		source: this.store.isRefreshing,
+		computation: (_, previous) =>
+			this.settle(
+				previous?.value ?? { status: "idle", known: this.price() ?? null },
+				// True when the person has waited for the list that is there now
+				previous?.source,
+			),
+	});
+	protected readonly isBusy = computed(() => {
+		const { status } = this.attempt();
+		return status === "checking" || status === "saving";
+	});
 	protected readonly isRefused = signal(false);
-	// The price as the person knows it, null for one still to be created.
-	// Untracked like the draft, so a refreshed list never changes either unnoticed.
-	protected readonly knownPrice = linkedSignal(() =>
-		untracked(() => this.price() ?? null),
-	);
+	private readonly destroyRef = inject(DestroyRef);
+	// Untracked, so a refreshed list never replaces the entry
 	private readonly draft = linkedSignal(() =>
 		untracked(() => {
 			const price = this.price();
@@ -138,28 +156,68 @@ export class AiModelPriceEditor {
 		}
 	}
 
+	/** Once the list is loaded again, it answers what was open and shows the current state after a conflict. */
+	private settle(attempt: Attempt, isRequested = false): Attempt {
+		const { status, known, entry } = attempt;
+		const current = this.store.findCurrentPrice(known);
+		if (this.store.isOutdated()) {
+			return attempt;
+		}
+		const settled: Attempt = { status: "idle", known: current };
+		const conflict: Attempt = {
+			status: current ? "changed" : "deleted",
+			known: current,
+		};
+		const holds = (state?: AiModelPriceState) =>
+			current !== null &&
+			state !== undefined &&
+			isSameState(current.state, state);
+		const isOther = known !== null && !holds(known.state);
+		// The change of another price loads the list as well, without the person looking for this one
+		const isUnnoticed = isOther && !isRequested && !holds(entry?.state);
+		const next = isUnnoticed ? conflict : settled;
+		switch (status) {
+			case "changed":
+			case "deleted":
+				return conflict;
+			case "conflict-not-loaded":
+				return isOther ? conflict : settled;
+			case "outcome-unknown":
+				return isOther && !current ? conflict : next;
+			case "not-loaded":
+				return next;
+			case "exists":
+				return entry && this.store.isDayTaken(entry) ? attempt : next;
+			case "unchanged":
+				return isOther ? conflict : attempt;
+			default:
+				return attempt;
+		}
+	}
+
 	private async confirmAndSave(): Promise<undefined> {
-		const known = this.knownPrice();
+		const { known } = this.attempt();
 		const state = this.newState();
 		if (state === null) {
 			return;
 		}
 		const entry = { known, model: this.model(), state };
-		this.status.set("checking");
+		this.attempt.set({ status: "checking", known, entry });
 		let outcome = await this.store.check(entry);
-		this.status.set(outcome ?? "idle");
-		if (outcome === null && (await this.dialog().confirm())) {
-			this.status.set("saving");
-			outcome = await this.store.save(entry);
-			// Stays busy once saved, or a click before the next rendering would still cancel
-			if (outcome !== "saved") {
-				this.status.set(outcome);
+		if (outcome === null) {
+			this.attempt.set({ status: "idle", known });
+			if (!(await this.dialog().confirm())) {
+				return;
 			}
+			this.attempt.set({ status: "saving", known, entry });
+			outcome = await this.store.save(entry);
 		}
-		if (outcome === "saved") {
+		// Stays busy once saved, or a click before the next rendering would still cancel
+		if (outcome !== "saved") {
+			this.attempt.set(this.settle({ status: outcome, known, entry }));
+		} else if (!this.destroyRef.destroyed) {
+			// Angular warns in the console once the person has left the page
 			this.saved.emit();
-		} else if (outcome === "changed" || outcome === "deleted") {
-			this.knownPrice.set(this.store.findCurrentPrice(known));
 		}
 	}
 }

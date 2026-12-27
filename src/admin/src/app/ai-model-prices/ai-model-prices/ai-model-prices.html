@@ -17,12 +17,12 @@
 </div>
 @if (groups(); as groups) {
 	@if (store.isOutdated()) {
-		@if (isRefreshing()) {
+		@if (store.isRefreshing()) {
 			<app-progress-message class="mt-6">Die Preise werden neu geladen.</app-progress-message>
 		} @else {
 			<p role="alert" appMessage="warning" class="mt-6">Die Preise konnten nicht neu geladen werden. Diese Seite zeigt vielleicht einen alten Stand.</p>
 		}
-		<button hlmBtn type="button" variant="outline" class="mt-3" [attr.aria-disabled]="isRefreshing()" (click)="refresh()">Preise neu laden</button>
+		<button hlmBtn type="button" variant="outline" class="mt-3" [attr.aria-disabled]="store.isRefreshing()" (click)="store.refresh()">Preise neu laden</button>
 	}
 	@if (store.hasTodayFailed()) {
 		@if (store.isTodayLoading()) {

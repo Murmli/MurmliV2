@@ -90,7 +90,7 @@
 			}
 		</div>
 	}
-	@switch (status()) {
+	@switch (attempt().status) {
 		@case ("checking") {
 			<app-progress-message>Die aktuellen Preise werden geladen.</app-progress-message>
 		}
@@ -125,7 +125,7 @@
 		}
 		@case ("changed") {
 			<p role="alert" appMessage="warning">
-				Der Preis wurde inzwischen geändert, eingetragen ist jetzt „{{ describeState(knownPrice()?.state ?? null) }}“. Es wurde nichts gespeichert. Deine Eingabe ist noch da, entscheide neu.
+				Der Preis wurde inzwischen geändert, eingetragen ist jetzt „{{ describeState(attempt().known?.state ?? null) }}“. Es wurde nichts gespeichert. Deine Eingabe ist noch da, entscheide neu.
 			</p>
 		}
 		@case ("deleted") {
@@ -144,12 +144,12 @@
 		<button hlmBtn type="button" variant="outline" [attr.aria-disabled]="isBusy()" (click)="cancel()">Abbrechen</button>
 	</div>
 </form>
-<app-confirm-dialog [heading]="knownPrice() ? 'Preis korrigieren?' : 'Preis anlegen?'" [confirmLabel]="knownPrice() ? 'Korrigieren' : 'Anlegen'">
+<app-confirm-dialog [heading]="attempt().known ? 'Preis korrigieren?' : 'Preis anlegen?'" [confirmLabel]="attempt().known ? 'Korrigieren' : 'Anlegen'">
 	<p class="font-mono font-semibold wrap-anywhere">{{ model() }}</p>
 	<dl class="confirmation-details mt-3">
 		<dt>Bisher</dt>
 		<dd>
-			@if (knownPrice(); as price) {
+			@if (attempt().known; as price) {
 				{{ describeState(price.state) }}
 			} @else {
 				ab diesem Tag kein eigener Preis

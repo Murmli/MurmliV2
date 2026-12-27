@@ -1,5 +1,5 @@
 import { HttpTestingController } from "@angular/common/http/testing";
-import { TestBed } from "@angular/core/testing";
+import { type ComponentFixture, TestBed } from "@angular/core/testing";
 import {
 	apiOrigin,
 	createAccessToken,
@@ -27,16 +27,34 @@ import type {
 	AiModelPriceChange,
 	AiModelPriceList,
 } from "../ai-model-price";
+import { describeState } from "../ai-model-price-value";
 import { AiModelPrices } from "./ai-model-prices";
 
 describe("AiModelPrices", () => {
 	const pricesUrl = `${apiOrigin}/v1/admin/ai/prices`;
 	const older = createPrice("older", "model-a", "2026-03-01", 11, 22);
 	const newer = createPrice("newer", "model-a", "2026-03-31", 33.5, 44.25);
+	const other = createPrice("other", "model-b", "2026-03-01", 55, 66);
+	/** The price `older` after somebody else has corrected it. */
+	const foreign = createPrice("older", "model-a", "2026-03-02", 77, 22);
 	const kept = "Es wurde nichts gespeichert. Deine Eingabe ist noch da";
+	const outdated =
+		"Die Preise konnten nicht neu geladen werden. Diese Seite zeigt vielleicht einen alten Stand.";
+	const unclear =
+		"Es ist unklar, ob der Preis gespeichert wurde. Deine Eingabe ist noch da, bitte versuche es erneut.";
+	const gone = `Der Preis wurde inzwischen gelöscht. ${kept}, mit „Speichern“ legst du ihn neu an.`;
+	const taken = `Für dieses Modell gibt es ab diesem Tag schon einen Preis. ${kept}, wähle einen anderen Tag oder korrigiere den vorhandenen Preis.`;
+	const failed =
+		"Das Speichern ist fehlgeschlagen. Deine Eingabe ist noch da, bitte versuche es erneut.";
+	// What the helpers read from the page has no no-break spaces either
+	const describePrice = ({ state }: AiModelPrice) =>
+		describeState(state).replaceAll(/\s+/g, " ");
+	const describeConflict = (price: AiModelPrice) =>
+		`Der Preis wurde inzwischen geändert, eingetragen ist jetzt „${describePrice(price)}“. ${kept}, entscheide neu.`;
 	const configured = "Dieses Modell ist eingestellt.";
 	const unanswered = "Mit dieser Kennung hat noch kein Modell geantwortet.";
 	let backend: HttpTestingController;
+	let fixture: ComponentFixture<AiModelPrices>;
 	let page: HTMLElement;
 
 	beforeEach(async () => {
@@ -44,13 +62,15 @@ describe("AiModelPrices", () => {
 		vi.useFakeTimers({ now: new Date(2020, 0, 1) });
 		TestBed.configureTestingModule({ providers: provideBackend() });
 		backend = TestBed.inject(HttpTestingController);
-		page = TestBed.createComponent(AiModelPrices).nativeElement;
+		fixture = TestBed.createComponent(AiModelPrices);
+		page = fixture.nativeElement;
 		await settle();
 		backend.expectOne(tokenUrl).flush({ token: createAccessToken() });
 		await settle();
 	});
 
 	afterEach(() => {
+		vi.restoreAllMocks();
 		vi.useRealTimers();
 		backend.verify();
 	});
@@ -154,10 +174,198 @@ describe("AiModelPrices", () => {
 		await click("Speichern");
 	}
 
+	const readGroupMessages = () =>
+		readTexts(
+			"app-ai-model-price-group [role=alert], app-ai-model-price-group [role=status]",
+		);
+
+	/** Loads the list again without the person asking for it. */
+	async function deleteOther(
+		...list: Parameters<typeof createList>
+	): Promise<void> {
+		await click("Löschen: model-b ab 01.03.2026");
+		await click("Löschen");
+		await answer(expectDeletion(other), null);
+		await showList(...list);
+	}
+
+	describe("when the prices cannot be loaded after a correction", () => {
+		const entry = ["2026-03-31", "12", "22"];
+		const stored = createPrice("older", "model-a", "2026-03-31", 12, 22);
+		const changes = [createCreation(older), createCreation(other)];
+
+		async function startCorrection(...prices: AiModelPrice[]): Promise<void> {
+			await show([...prices, other], changes);
+			await correct("model-a ab 01.03.2026", ...entry);
+		}
+
+		// The day is taken on the page, so the entry is compared with the database first
+		async function failToCompare(): Promise<void> {
+			await startCorrection(newer, older);
+			await refuse(expectList(), 503);
+		}
+
+		async function failAfterConflict(): Promise<void> {
+			await startCorrection(older);
+			await click("Korrigieren");
+			await refuse(expectCorrection(older), 409, "ai-model-price-changed");
+			await refuse(expectList(), 503);
+		}
+
+		async function loseOutcome(): Promise<void> {
+			await startCorrection(older);
+			await click("Korrigieren");
+			await loseAnswer(expectCorrection(older));
+			await loseAnswer(expectList());
+		}
+
+		async function failOnTakenDay(): Promise<void> {
+			await startCorrection(older);
+			await click("Korrigieren");
+			await refuse(expectCorrection(older), 409, "ai-model-price-exists");
+			await refuse(expectList(), 503);
+		}
+
+		async function reload(...prices: AiModelPrice[]): Promise<void> {
+			await click("Preise neu laden");
+			await showList(prices, changes);
+		}
+
+		const notLoaded = `Die aktuellen Preise konnten nicht geladen werden. ${kept}, bitte versuche es erneut.`;
+		const conflictNotLoaded = `Der Preis wurde inzwischen geändert oder gelöscht, der aktuelle Stand konnte aber nicht geladen werden. ${kept}, bitte versuche es erneut.`;
+
+		it.each([
+			["not compared, same", failToCompare, notLoaded, older, []],
+			["not compared, changed", failToCompare, notLoaded, foreign, []],
+			["not compared, deleted", failToCompare, notLoaded, null, []],
+			["conflict, same", failAfterConflict, conflictNotLoaded, older, []],
+			[
+				"conflict, changed",
+				failAfterConflict,
+				conflictNotLoaded,
+				foreign,
+				[describeConflict(foreign)],
+			],
+			["conflict, deleted", failAfterConflict, conflictNotLoaded, null, [gone]],
+			["unclear, same", loseOutcome, unclear, older, []],
+			["unclear, changed", loseOutcome, unclear, foreign, []],
+			["unclear, deleted", loseOutcome, unclear, null, [gone]],
+			["day free again, same", failOnTakenDay, taken, older, []],
+			["day free again, changed", failOnTakenDay, taken, foreign, []],
+			["day free again, deleted", failOnTakenDay, taken, null, []],
+		])(
+			"corrects the message once the person has loaded them again and builds on the price that is there: %s",
+			async (_, fail, failure, current, alerts) => {
+				await fail();
+
+				expect(readAlerts()).toEqual([outdated, failure]);
+
+				await reload(...(current ? [current] : []));
+
+				expect(readAlerts()).toEqual(alerts);
+				expect(readEntry()).toEqual(entry);
+
+				await click("Speichern");
+
+				expect(readDialog()?.[2]).toBe(
+					current ? describePrice(current) : "ab diesem Tag kein eigener Preis",
+				);
+
+				if (current) {
+					await click("Korrigieren");
+
+					expect(expectCorrection(older).request.body).toEqual({
+						state: stored.state,
+						expectedState: current.state,
+					});
+				} else {
+					await click("Anlegen");
+
+					expect(expectAddition().request.body).toEqual({
+						model: "model-a",
+						state: stored.state,
+					});
+				}
+			},
+		);
+
+		it.each([
+			["the person has loaded them again", () => reload(stored, other)],
+			["another change has", () => deleteOther([stored], changes)],
+		])(
+			"finds out that the price was stored after all once %s",
+			async (_, loadAgain) => {
+				await loseOutcome();
+				await loadAgain();
+
+				expect(readAlerts()).toEqual([]);
+				expect(readEntry()).toEqual(entry);
+
+				await click("Speichern");
+				await showList([stored], changes);
+
+				expect(readAlerts()).toEqual([
+					"Dieser Preis ist schon so eingetragen.",
+				]);
+			},
+		);
+
+		it.each([
+			["not compared", failToCompare, foreign, describeConflict(foreign)],
+			["not compared", failToCompare, null, gone],
+			["unclear", loseOutcome, foreign, describeConflict(foreign)],
+			["unclear", loseOutcome, null, gone],
+			["day free again", failOnTakenDay, foreign, describeConflict(foreign)],
+			["day free again", failOnTakenDay, null, gone],
+		])(
+			"names a price of somebody else that only another change has loaded: %s",
+			async (_, fail, current, message) => {
+				await fail();
+				await deleteOther(current ? [current] : [], changes);
+
+				expect(readAlerts()).toEqual([message]);
+			},
+		);
+
+		it("still says that the day has a price when the person has loaded them again and it is there", async () => {
+			await failOnTakenDay();
+			await reload(newer, older);
+
+			expect(readAlerts()).toEqual([taken]);
+		});
+
+		it("takes the lost change of the person for no change of somebody else after the entry was edited", async () => {
+			await loseOutcome();
+			await enter("2026-03-31", "13", "22");
+			await deleteOther([stored], changes);
+
+			expect(readAlerts()).toEqual([]);
+
+			await click("Speichern");
+
+			expect(readDialog()?.[2]).toBe(describePrice(stored));
+		});
+
+		it("keeps the price it builds on when another change loads the list once more", async () => {
+			await loseOutcome();
+			await reload(foreign, other);
+			await deleteOther([older], changes);
+
+			expect(readAlerts()).toEqual([]);
+
+			await click("Speichern");
+			await click("Korrigieren");
+
+			expect(expectCorrection(older).request.body.expectedState).toEqual(
+				foreign.state,
+			);
+		});
+	});
+
 	it("groups the prices by model and marks the one valid on the day the server calls today", async () => {
-		const other = createPrice("other", "model-b", "2026-03-30", 55, 66);
+		const current = createPrice("current", "model-b", "2026-03-30", 55, 66);
 		const future = createPrice("future", "model-c", "2026-04-01", 77, 88);
-		await show([newer, older, other, future]);
+		await show([newer, older, current, future]);
 
 		expect(readPrices()).toEqual([
 			[
@@ -554,13 +762,34 @@ describe("AiModelPrices", () => {
 		await refuse(expectAddition(), 409, "ai-model-price-exists");
 		await showList([older]);
 
-		expect(readAlerts()).toEqual([
-			`Für dieses Modell gibt es ab diesem Tag schon einen Preis. ${kept}, wähle einen anderen Tag oder korrigiere den vorhandenen Preis.`,
-		]);
+		expect(readAlerts()).toEqual([taken]);
 		expect(readPrices()).toEqual([
 			["model-a", "Ab 01.03.2026 Gilt heute Input 11,00 $ Output 22,00 $"],
 		]);
 		expect(readEntry()).toEqual(["model-a", "2026-03-01", "77", "88"]);
+	});
+
+	it("only says that saving failed when the price that took the day is gone again", async () => {
+		await show([]);
+		await addPrice("model-a", "2026-03-01", "77", "88");
+		await click("Anlegen");
+		await refuse(expectAddition(), 409, "ai-model-price-exists");
+		await showList([]);
+
+		expect(readAlerts()).toEqual([failed]);
+	});
+
+	it("withdraws the message about a taken day once the person has deleted the price that took it", async () => {
+		await show([other]);
+		await addPrice("model-b", "2026-03-01", "77", "88");
+		await showList([other]);
+
+		expect(readAlerts()).toEqual([taken]);
+
+		await deleteOther([]);
+
+		expect(readAlerts()).toEqual([]);
+		expect(readEntry()).toEqual(["model-b", "2026-03-01", "77", "88"]);
 	});
 
 	it("refuses a day with a price on the page only after comparing it with the database", async () => {
@@ -629,6 +858,26 @@ describe("AiModelPrices", () => {
 		expect(readEntry()).toEqual(["2026-03-01", "11", "22"]);
 	});
 
+	it("no longer says that the price is stored like that once the loaded list shows another state", async () => {
+		await show([older, other]);
+		await correct("model-a ab 01.03.2026", "2026-03-01", "11", "22");
+		await showList([older, other]);
+		await click("Löschen: model-b ab 01.03.2026");
+		await click("Löschen");
+		await answer(expectDeletion(other), null);
+		await refuse(expectList(), 503);
+
+		expect(readAlerts()).toEqual([
+			outdated,
+			"Dieser Preis ist schon so eingetragen.",
+		]);
+
+		await click("Preise neu laden");
+		await showList([foreign]);
+
+		expect(readAlerts()).toEqual([describeConflict(foreign)]);
+	});
+
 	it("keeps the entry when the server refuses it", async () => {
 		await show([]);
 		await addPrice("model-a", "2026-03-01", "123456789", "2");
@@ -648,9 +897,7 @@ describe("AiModelPrices", () => {
 		await refuse(expectAddition(), 503);
 		await showList([]);
 
-		expect(readAlerts()).toEqual([
-			"Das Speichern ist fehlgeschlagen. Deine Eingabe ist noch da, bitte versuche es erneut.",
-		]);
+		expect(readAlerts()).toEqual([failed]);
 		expect(readEntry()).toEqual(["model-a", "2026-03-01", "77", "88"]);
 	});
 
@@ -665,28 +912,68 @@ describe("AiModelPrices", () => {
 		expect(readTexts("[role=status]")).toEqual(["Der Preis ist angelegt."]);
 	});
 
-	it("says that the outcome is unclear when the prices cannot be loaded after a failure", async () => {
-		await show([older]);
-		await correct("model-a ab 01.03.2026", "2026-03-01", "12", "22");
-		await click("Korrigieren");
-		await loseAnswer(expectCorrection(older));
+	it("says that the outcome of a new price is unclear until the prices are loaded, and then that the day has one", async () => {
+		const entry = ["model-a", "2026-03-01", "11", "22"];
+		await show([]);
+		await addPrice(...entry);
+		await click("Anlegen");
+		await loseAnswer(expectAddition());
 		await loseAnswer(expectList());
 
-		expect(readAlerts()).toEqual([
-			"Die Preise konnten nicht neu geladen werden. Diese Seite zeigt vielleicht einen alten Stand.",
-			"Es ist unklar, ob der Preis gespeichert wurde. Deine Eingabe ist noch da, bitte versuche es erneut.",
-		]);
+		expect(readAlerts()).toEqual([outdated, unclear]);
 
 		await click("Preise neu laden");
 		await showList([older]);
 
-		expect(readAlerts()).toHaveLength(1);
-		expect(readEntry()).toEqual(["2026-03-01", "12", "22"]);
+		expect(readAlerts()).toEqual([]);
+		expect(readEntry()).toEqual(entry);
+
+		await click("Speichern");
+		await showList([older]);
+
+		expect(readAlerts()[0]).toContain(
+			"Für dieses Modell gibt es ab diesem Tag schon einen Preis.",
+		);
+	});
+
+	it("follows the price of a conflict when another change loads the list again", async () => {
+		const third = createPrice("third", "model-c", "2026-03-01", 55, 66);
+		const changes = [older, other, third].map(createCreation);
+		await show([older, other, third], changes);
+		await correct("model-a ab 01.03.2026", "2026-03-01", "12", "22");
+		await click("Korrigieren");
+		await refuse(expectCorrection(older), 409, "ai-model-price-changed");
+		await showList([foreign, other, third], changes);
+		const latest = createPrice("older", "model-a", "2026-03-03", 78, 22);
+		await deleteOther([latest, third], changes);
+
+		expect(readAlerts()).toEqual([describeConflict(latest)]);
+
+		await click("Löschen: model-c ab 01.03.2026");
+		await click("Löschen");
+		await answer(expectDeletion(third), null);
+		await showList([], changes);
+
+		expect(readAlerts()).toEqual([gone]);
+	});
+
+	it("sends the state the person saw although another change has loaded a newer one", async () => {
+		await show([older, other]);
+		await click("Korrigieren: model-a ab 01.03.2026");
+		await enter("2026-03-01", "12", "22");
+		await deleteOther([foreign]);
+
+		expect(readAlerts()).toEqual([]);
+
+		await click("Speichern");
+		await click("Korrigieren");
+
+		expect(expectCorrection(older).request.body.expectedState).toEqual(
+			older.state,
+		);
 	});
 
 	it("says that it loads the prices again, sends nothing twice and reports another failure", async () => {
-		const failure =
-			"Die Preise konnten nicht neu geladen werden. Diese Seite zeigt vielleicht einen alten Stand.";
 		await show([older]);
 		await addPrice("model-a", "2026-03-01", "77", "88");
 		await refuse(expectList(), 503);
@@ -695,7 +982,7 @@ describe("AiModelPrices", () => {
 		expect(readTexts("[role=status]")).toEqual([
 			"Die aktuellen Preise werden geladen.",
 		]);
-		expect(readAlerts()).toEqual([failure]);
+		expect(readAlerts()).toEqual([outdated]);
 
 		await refuse(expectList(), 503);
 		const button = findButton("Preise neu laden");
@@ -706,12 +993,12 @@ describe("AiModelPrices", () => {
 		expect(readTexts("[role=status]")).toEqual([
 			"Die Preise werden neu geladen.",
 		]);
-		expect(readAlerts()).not.toContain(failure);
+		expect(readAlerts()).not.toContain(outdated);
 
 		await refuse(expectList(), 503);
 
 		expect(readTexts("[role=status]")).toEqual([]);
-		expect(readAlerts()).toContain(failure);
+		expect(readAlerts()).toContain(outdated);
 		expect(document.activeElement).toBe(button);
 
 		await click("Preise neu laden");
@@ -769,7 +1056,6 @@ describe("AiModelPrices", () => {
 	});
 
 	it("never brings back an older list after two changes at the same time", async () => {
-		const other = createPrice("other", "model-b", "2026-03-01", 55, 66);
 		await show([older, other], [createCreation(older), createCreation(other)]);
 		for (const { model } of [older, other]) {
 			await click(`Löschen: ${model} ab 01.03.2026`);
@@ -804,11 +1090,75 @@ describe("AiModelPrices", () => {
 			await refuse(expectDeletion(older), 409, "ai-model-price-changed");
 			await showList(current, [createCreation(older)]);
 
-			expect(
-				readTexts(
-					"app-ai-model-price-group [role=alert], app-ai-model-price-group [role=status]",
-				),
-			).toEqual([message]);
+			expect(readGroupMessages()).toEqual([message]);
+		},
+	);
+
+	it.each([
+		["gone", [], ["Der Preis ab 01.03.2026 ist gelöscht."]],
+		["still there", [older], []],
+	])(
+		"says that the outcome of a deletion is unclear until the prices are loaded: %s",
+		async (_, current, messages) => {
+			const changes = [createCreation(older), createCreation(other)];
+			await show([older, other], changes);
+			await click("Löschen: model-a ab 01.03.2026");
+			await click("Löschen");
+			await loseAnswer(expectDeletion(older));
+			await loseAnswer(expectList());
+
+			expect(readGroupMessages()).toEqual([
+				"Es ist unklar, ob der Preis ab 01.03.2026 gelöscht wurde.",
+			]);
+
+			await click("Preise neu laden");
+			await showList([...current, other], changes);
+
+			expect(readGroupMessages()).toEqual(messages);
+
+			await click("Löschen: model-b ab 01.03.2026");
+			await click("Löschen");
+			await answer(expectDeletion(other), null);
+			await refuse(expectList(), 503);
+
+			expect(readGroupMessages()).toEqual([
+				...messages,
+				"Der Preis ab 01.03.2026 ist gelöscht.",
+			]);
+		},
+	);
+
+	// The run also fails when a late answer leaves an unhandled error behind
+	it.each([
+		[
+			"saved",
+			async () => {
+				await correct("model-a ab 01.03.2026", "2026-03-01", "12", "22");
+				await click("Korrigieren");
+				return expectCorrection(older);
+			},
+		],
+		[
+			"deleted",
+			async () => {
+				await click("Löschen: model-a ab 01.03.2026");
+				await click("Löschen");
+				return expectDeletion(older);
+			},
+		],
+	])(
+		"leaves no message in the console when the person leaves the page while a price is %s",
+		async (_, change) => {
+			const warn = vi.spyOn(console, "warn");
+			const error = vi.spyOn(console, "error");
+			await show([older]);
+			const request = await change();
+			fixture.destroy();
+			await answer(request, null);
+			await showList([]);
+
+			expect(warn).not.toHaveBeenCalled();
+			expect(error).not.toHaveBeenCalled();
 		},
 	);
 });
