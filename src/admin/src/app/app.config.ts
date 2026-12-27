@@ -13,6 +13,7 @@ import {
 	withComponentInputBinding,
 	withInMemoryScrolling,
 } from "@angular/router";
+import { provideHlmSidebarConfig } from "@spartan-ng/helm/sidebar";
 import { routes } from "./app.routes";
 import { accessTokenInterceptor } from "./session/access-token-interceptor";
 import { adminAccessInterceptor } from "./session/admin-access-interceptor";
@@ -33,6 +34,13 @@ export const appConfig: ApplicationConfig = {
 			withComponentInputBinding(),
 			withInMemoryScrolling({ scrollPositionRestoration: "enabled" }),
 		),
+		provideHlmSidebarConfig({
+			closeMobileSidebarOnMenuButtonClick: true,
+			// The copy writes a cookie, which this deletes at once
+			sidebarCookieMaxAge: 0,
+			// Without a key there is no shortcut, it would open the navigation above a confirmation
+			sidebarKeyboardShortcut: "",
+		}),
 		{ provide: RouteReuseStrategy, useExisting: PageReuse },
 		{ provide: TitleStrategy, useExisting: SessionTitle },
 	],

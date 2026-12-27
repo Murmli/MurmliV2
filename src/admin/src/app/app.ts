@@ -5,28 +5,34 @@ import {
 	computed,
 	type ElementRef,
 	inject,
-	linkedSignal,
 	viewChild,
 } from "@angular/core";
-import {
-	Router,
-	RouterLink,
-	RouterLinkActive,
-	RouterOutlet,
-} from "@angular/router";
+import { Router, RouterOutlet } from "@angular/router";
+import { HlmButtonImports } from "@spartan-ng/helm/button";
+import { HlmSeparatorImports } from "@spartan-ng/helm/separator";
+import { HlmSidebarImports, HlmSidebarService } from "@spartan-ng/helm/sidebar";
+import { AccountMenu } from "./layout/account-menu/account-menu";
+import { Breadcrumbs } from "./layout/breadcrumbs/breadcrumbs";
+import { Navigation } from "./layout/navigation/navigation";
 import { NoAccess } from "./no-access/no-access";
 import { AdminAccess } from "./session/admin-access";
-import { Session, type SessionState } from "./session/session";
+import { Session } from "./session/session";
+import { Message } from "./shared/message/message";
 import { ProgressMessage } from "./shared/progress-message/progress-message";
 import { SignIn } from "./sign-in/sign-in/sign-in";
 
 @Component({
 	imports: [
+		AccountMenu,
+		Breadcrumbs,
+		HlmButtonImports,
+		HlmSeparatorImports,
+		HlmSidebarImports,
+		Message,
+		Navigation,
 		NgOptimizedImage,
 		NoAccess,
 		ProgressMessage,
-		RouterLink,
-		RouterLinkActive,
 		RouterOutlet,
 		SignIn,
 	],
@@ -36,10 +42,7 @@ import { SignIn } from "./sign-in/sign-in/sign-in";
 export class App {
 	protected readonly session = inject(Session);
 	protected readonly adminAccess = inject(AdminAccess);
-	protected readonly signOutStatus = linkedSignal<
-		SessionState,
-		"idle" | "running" | "failed"
-	>({ source: this.session.state, computation: () => "idle" });
+	protected readonly sidebar = inject(HlmSidebarService);
 	private readonly router = inject(Router);
 	private readonly main = viewChild.required<ElementRef<HTMLElement>>("main");
 
@@ -65,17 +68,5 @@ export class App {
 			isLoaded ||= current !== "restoring" && current !== "checking";
 			previous = current;
 		});
-	}
-
-	protected async signOut(): Promise<void> {
-		if (this.signOutStatus() === "running") {
-			return;
-		}
-		this.signOutStatus.set("running");
-		try {
-			await this.session.signOut();
-		} catch {
-			this.signOutStatus.set("failed");
-		}
 	}
 }

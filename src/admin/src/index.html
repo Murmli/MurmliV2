@@ -7,12 +7,12 @@
 		<meta name="viewport" content="width=device-width, initial-scale=1">
 		<link rel="icon" type="image/svg+xml" href="murmli-logo.svg">
 	</head>
-	<body class="bg-background text-ink">
+	<body class="bg-background text-foreground">
 		<app-root>
 			<main class="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-6 px-2 py-12 text-center">
-				<img src="murmli-logo.svg" width="80" height="80" alt="" class="rounded-2xl">
-				<h1 class="text-3xl font-semibold">Murmli Admin</h1>
-				<div role="status" class="flex min-h-20 flex-col items-center gap-3 text-balance text-ink-secondary">
+				<span class="overflow-hidden rounded-2xl bg-white"><img src="murmli-logo.svg" width="80" height="80" alt="" class="scale-110"></span>
+				<h1 class="text-3xl font-semibold tracking-tight">Murmli Admin</h1>
+				<div role="status" class="flex min-h-20 flex-col items-center gap-2 text-sm text-balance text-muted-foreground">
 					<span aria-hidden="true" class="spinner"></span>
 					<span>Die Seite wird geladen.</span>
 				</div>

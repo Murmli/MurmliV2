@@ -1,6 +1,18 @@
 import { DatePipe } from "@angular/common";
 import { httpResource } from "@angular/common/http";
-import { Component, computed, input, model, signal } from "@angular/core";
+import {
+	Component,
+	computed,
+	type ElementRef,
+	input,
+	signal,
+	viewChild,
+} from "@angular/core";
+import { NgIcon, provideIcons } from "@ng-icons/core";
+import { lucideArrowRight } from "@ng-icons/lucide";
+import { HlmButtonImports } from "@spartan-ng/helm/button";
+import { replaceLostFocusAfter } from "../lost-focus";
+import { Message } from "../message/message";
 import { ProgressMessage } from "../progress-message/progress-message";
 
 export interface Change<Value> {
@@ -12,19 +24,19 @@ export interface Change<Value> {
 	readonly changedBy: string | null;
 }
 
+/** Loads as soon as it exists, the button that opens it belongs to the page. */
 @Component({
-	host: { class: "contents" },
-	imports: [DatePipe, ProgressMessage],
+	host: { class: "block" },
+	imports: [DatePipe, HlmButtonImports, Message, NgIcon, ProgressMessage],
+	providers: [provideIcons({ lucideArrowRight })],
 	selector: "app-change-history",
 	templateUrl: "./change-history.html",
 })
 export class ChangeHistory<Value> {
 	/** The changes, the newest first, or the address of an endpoint that answers with them. */
 	readonly source = input.required<string | readonly Change<Value>[]>();
-	readonly subject = input.required<string>();
 	/** Null where nothing was stored. Without it the history shows no values, the action then says what happened. */
 	readonly describeValue = input<(value: Value | null) => string>();
-	readonly isOpen = model(false);
 	// HttpResource.reload() does nothing while an older answer is still on its way
 	private readonly reloads = signal(0);
 	protected readonly history = httpResource<{
@@ -32,7 +44,7 @@ export class ChangeHistory<Value> {
 	}>(() => {
 		this.reloads();
 		const source = this.source();
-		return this.isOpen() && typeof source === "string" ? source : undefined;
+		return typeof source === "string" ? source : undefined;
 	});
 	protected readonly changes = computed(() => {
 		const source = this.source();
@@ -41,6 +53,11 @@ export class ChangeHistory<Value> {
 		}
 		return this.history.hasValue() ? this.history.value().changes : null;
 	});
+	private readonly list = viewChild<ElementRef<HTMLElement>>("list");
+
+	constructor() {
+		replaceLostFocusAfter(() => this.history.error() !== undefined, this.list);
+	}
 
 	reload(): void {
 		this.reloads.update((count) => count + 1);

@@ -109,7 +109,7 @@ Zu jeder Änderung im Admin-Bereich gehört eine Zeile in `billing.setting_chang
 1. Definition in `BillingSettings` samt Aufnahme in `Required`. Ein Preis steht stattdessen in `ActionPrices`: `Required` übernimmt ihn von dort, und `GET /v1/credits` zeigt ihn der App. Ein neues Produkt ist keine neue Einstellung ([Einstellungen je Produkt](#einstellungen-je-produkt)).
 2. Erfundener Standard in `appsettings.Development.json` des AppHost und in `ApiHost.BillingDefaults`.
 3. Zeile in der Tabelle unter [Einstellungen](#einstellungen).
-4. Bezeichnung und Erklärung für den Admin-Bereich in `src/admin/src/app/settings/setting-text.ts`, nur mit dem, was hier steht. Ohne sie zeigt er den technischen Namen. Ein anderer Typ als Zahl, Dauer oder Ja/Nein braucht zusätzlich eine Eingabe im Admin-Bereich und eine Art in `BillingSettingKind`, ohne die Art scheitert dort die ganze Liste.
+4. Überschrift, Bezeichnung und Erklärung für den Admin-Bereich in `src/admin/src/app/settings/setting-text.ts`, nur mit dem, was hier steht. Ohne sie steht die Einstellung dort mit ihrem technischen Namen unter „Weitere“. Ein anderer Typ als Zahl, Dauer oder Ja/Nein braucht zusätzlich eine Eingabe im Admin-Bereich und eine Art in `BillingSettingKind`, ohne die Art scheitert dort die ganze Liste.
 5. Vor dem Merge trägt ein Mensch den Startwert in [Murmli/BackOffice#23](https://github.com/Murmli/BackOffice/issues/23) und in den Standard jeder Umgebung ein, in Dev in das GitHub-Secret `BILLING_DEFAULTS`. Ohne ihn startet die neue Revision nicht, und fehlt das Secret ganz, bricht `deploy-backend.yml` vorher ab. Vor dem ersten Deploy einer Umgebung gilt das für alle Einstellungen der Tabelle.
 
 ## Kontostand

@@ -1,58 +1,66 @@
-<div class="flex flex-wrap justify-between gap-x-6 gap-y-1">
-	<p class="text-ink-secondary">Höchster Tageswert {{ maximumText() }}</p>
-	<p>{{ label() }} am {{ selected().day | date: "dd.MM.yyyy" }}: <strong>{{ selected().text }}</strong></p>
+<div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 text-sm">
+	<p class="text-muted-foreground">Höchster Tageswert {{ maximumText() }}</p>
+	<p>{{ label() }} am {{ selected().day | date: "dd.MM.yyyy" }}: <strong class="font-semibold tabular-nums">{{ selected().text }}</strong></p>
 </div>
 <svg
 	role="img"
 	preserveAspectRatio="none"
-	class="mt-1 block h-48 w-full touch-pan-y border-y border-ink-secondary"
+	class="mt-2 block h-56 w-full touch-pan-y"
 	[attr.viewBox]="'0 0 ' + bars().length + ' 100'"
 	aria-label="{{ label() }} je Tag, höchster Tageswert {{ maximumText() }}"
 	(pointerdown)="selectAt($event)"
 	(pointermove)="selectAt($event)"
 >
-	<g class="fill-primary/30">
+	<rect width="1" height="100" vector-effect="non-scaling-stroke" class="fill-foreground/6 forced-colors:stroke-[Highlight] forced-colors:stroke-2" [attr.x]="selectedIndex()" />
+	<g class="fill-foreground/4 forced-colors:fill-[CanvasText]/20">
 		@for (bar of bars(); track bar.day) {
 			@if (!bar.isComplete) {
 				<rect width="1" height="100" [attr.x]="$index" />
 			}
 		}
 	</g>
-	<rect
-		width="1"
-		height="100"
-		vector-effect="non-scaling-stroke"
-		class="fill-ink/10 stroke-ink"
-		[attr.x]="selectedIndex()"
-	/>
-	<g class="fill-primary-text">
+	<path [attr.d]="gridLines()" vector-effect="non-scaling-stroke" class="fill-none stroke-border" />
+	<!-- The horizontal radius grows with the number of days, as its unit is the width of a day. The lower corners lie below the drawing, which cuts them off -->
+	<g>
 		@for (bar of bars(); track bar.day) {
-			<rect width="0.8" vector-effect="non-scaling-stroke" [class]="bar.isComplete ? '' : 'fill-none stroke-primary-text'" [attr.x]="$index + 0.1" [attr.y]="100 - bar.height" [attr.height]="bar.height" />
+			<rect
+				width="0.7"
+				ry="1.8"
+				vector-effect="non-scaling-stroke"
+				[class]="bar.isComplete ? ($index === selectedIndex() ? 'fill-primary-strong' : 'fill-chart-bar') : 'fill-none stroke-muted-foreground'"
+				[attr.x]="$index + 0.15"
+				[attr.y]="100 - bar.height"
+				[attr.height]="bar.height && bar.height + 2"
+				[attr.rx]="bars().length * 0.0037"
+			/>
 		}
 	</g>
 </svg>
-<div class="mt-1 flex justify-between text-sm text-ink-secondary">
+@if (values().length > 1) {
+	<!-- The thumb stands below the middle of the bar it selects -->
+	<div [style.margin-inline]="'calc(' + 50 / values().length + '% - 0.5rem)'">
+		<input
+			#slider
+			type="range"
+			min="0"
+			class="day-slider mt-3 block w-full focus-outline"
+			[attr.aria-label]="label() + ' je Tag, Tag wählen'"
+			[attr.aria-valuetext]="(selected().day | date: 'dd.MM.yyyy') + ': ' + selected().text"
+			[max]="values().length - 1"
+			[value]="selectedIndex()"
+			(input)="select(slider.valueAsNumber)"
+		>
+	</div>
+}
+<div class="mt-2 flex justify-between text-xs text-muted-foreground tabular-nums">
 	<span>{{ values()[0].day | date: "dd.MM.yyyy" }}</span>
 	@if (values().length > 1) {
 		<span>{{ values()[values().length - 1].day | date: "dd.MM.yyyy" }}</span>
 	}
 </div>
-@if (values().length > 1) {
-	<input
-		#slider
-		type="range"
-		min="0"
-		class="mt-2 block w-full accent-primary-text focus-outline"
-		[attr.aria-label]="label() + ' je Tag, Tag wählen'"
-		[attr.aria-valuetext]="(selected().day | date: 'dd.MM.yyyy') + ': ' + selected().text"
-		[max]="values().length - 1"
-		[value]="selectedIndex()"
-		(input)="select(slider.valueAsNumber)"
-	>
-}
 @if (!isComplete()) {
-	<p class="mt-2 text-sm text-ink-secondary">
-		<span class="inline-block size-3 bg-primary/30 forced-color-adjust-none" aria-hidden="true"></span>
+	<p class="mt-3 text-sm text-muted-foreground">
+		<span class="mr-1 inline-block size-3 translate-y-0.5 rounded-xs border border-muted-foreground bg-foreground/4 forced-color-adjust-none forced-colors:bg-[CanvasText]/20" aria-hidden="true"></span>
 		Tage mit unvollständigem Wert
 	</p>
 }

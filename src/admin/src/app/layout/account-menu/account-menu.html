@@ -1,0 +1,50 @@
+<div class="ml-auto flex items-center gap-2">
+	<div role="status">
+		@if (copyOutcome() === "copied") {
+			<p appMessage="success">Konto-ID kopiert.</p>
+		}
+	</div>
+	@if (signOutStatus() === "running") {
+		<app-progress-message>Du wirst abgemeldet.</app-progress-message>
+	}
+	<button
+		hlmBtn
+		type="button"
+		variant="ghost"
+		size="icon"
+		aria-label="Konto"
+		class="rounded-full"
+		[hlmDropdownMenuTrigger]="menu"
+		align="end"
+		(hlmDropdownMenuOpened)="forgetOutcomes()"
+	>
+		<ng-icon name="lucideCircleUserRound" class="text-[length:--spacing(5)]" />
+	</button>
+</div>
+<ng-template #menu>
+	<hlm-dropdown-menu aria-label="Konto" class="w-76 forced-colors:border">
+		<hlm-dropdown-menu-label id="signed-in-account" class="grid gap-0.5">
+			Angemeldet mit der Konto-ID
+			<span class="font-mono font-normal break-all text-foreground select-all">{{ accountId() }}</span>
+		</hlm-dropdown-menu-label>
+		<hlm-dropdown-menu-separator />
+		<button hlmDropdownMenuItem type="button" aria-describedby="signed-in-account" (triggered)="copyAccountId()">
+			<ng-icon name="lucideCopy" />
+			Konto-ID kopieren
+		</button>
+		<button hlmDropdownMenuItem type="button" (triggered)="signOut()">
+			<ng-icon name="lucideLogOut" />
+			Abmelden
+		</button>
+	</hlm-dropdown-menu>
+</ng-template>
+@if (copyOutcome() === "failed") {
+	<p role="alert" appMessage="error" class="w-full">
+		Das Kopieren ist fehlgeschlagen. Öffne das Menü noch einmal, markiere die Konto-ID und kopiere sie selbst.
+	</p>
+}
+@if (signOutStatus() === "failed") {
+	<p role="alert" appMessage="error" class="w-full">
+		Das Abmelden ist fehlgeschlagen, du bist noch angemeldet. Bitte versuche es erneut.
+	</p>
+}

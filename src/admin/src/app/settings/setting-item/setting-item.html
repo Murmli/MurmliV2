@@ -1,33 +1,66 @@
-@if (text().productId; as productId) {
-	<h3 class="font-semibold">Produkt <span class="font-mono wrap-anywhere">{{ productId }}</span></h3>
-}
-@if (text().label !== setting().name) {
-	<p class="font-mono text-sm wrap-anywhere text-ink-secondary">{{ setting().name }}</p>
-}
-<dl class="mt-2 grid gap-x-6 sm:grid-cols-[auto_1fr]">
-	<dt class="text-ink-secondary">Aktueller Wert</dt>
-	<dd class="font-semibold wrap-anywhere">{{ value() }}</dd>
-	<dt class="mt-2 text-ink-secondary sm:mt-0">Erlaubt</dt>
-	<dd>{{ range() }}</dd>
-</dl>
-@if (!setting().isValid) {
-	<p class="mt-3 border-l-4 border-primary pl-3 font-semibold wrap-anywhere text-primary-text">
-		@if (setting().storedValue === null) {
-			In der Datenbank fehlt dieser Wert, deshalb gilt der Standard.
-		} @else {
-			In der Datenbank steht der ungültige Wert „{{ setting().storedValue }}“, deshalb gilt der Standard.
+@let detailsId = setting().name + "-details";
+<tr class="@max-3xl/page:grid @max-3xl/page:grid-cols-[1fr_auto] @max-3xl/page:gap-x-4 @max-3xl/page:px-4 @max-3xl/page:pt-4 @3xl/page:align-top">
+	<!-- Only the label: some screen readers repeat the whole text of this cell for every cell of the row -->
+	<th scope="row" class="text-left font-medium wrap-anywhere @max-3xl/page:col-span-2 @3xl/page:pt-3 @3xl/page:pr-4 @3xl/page:pl-6" [attr.aria-describedby]="detailsId">{{ text().productId || text().label }}</th>
+	<td rowspan="2" class="@max-3xl/page:mt-2 @3xl/page:px-4 @3xl/page:py-3">
+		<span class="mr-2 font-medium wrap-anywhere tabular-nums">{{ value() }}</span>
+		@if (!setting().isValid) {
+			<span hlmBadge variant="outline"><ng-icon name="lucideTriangleAlert" class="warning-icon" />Standard</span>
 		}
-	</p>
-}
+		<p class="mt-0.5 text-muted-foreground tabular-nums">Erlaubt: {{ range() }}</p>
+	</td>
+	<td rowspan="2" class="@max-3xl/page:mt-2 @3xl/page:py-1.5 @3xl/page:pr-6 @3xl/page:pl-4">
+		<div class="flex items-center justify-end gap-1">
+			@if (!isEditing()) {
+				<button #editButton hlmBtn type="button" variant="outline" size="sm" [attr.aria-label]="'Ändern: ' + title()" (click)="edit()">Ändern</button>
+			}
+			<button hlmBtn type="button" variant="ghost" size="sm" [attr.aria-expanded]="isHistoryOpen()" [attr.aria-label]="'Verlauf: ' + title()" (click)="isHistoryOpen.set(!isHistoryOpen())">
+				<ng-icon name="lucideHistory" />
+				<span class="@max-3xl/page:hidden">Verlauf</span>
+			</button>
+		</div>
+	</td>
+</tr>
+<tr class="@max-3xl/page:block @3xl/page:align-top">
+	<td class="text-muted-foreground @max-3xl/page:block @max-3xl/page:px-4 @max-3xl/page:pt-2 @max-3xl/page:pb-4 @3xl/page:pr-4 @3xl/page:pb-3 @3xl/page:pl-6" [id]="detailsId">
+		@if (text().label !== setting().name) {
+			<p class="font-mono text-xs/5 wrap-anywhere">{{ setting().name }}</p>
+		}
+		@if (text().section !== null && text().explanation) {
+			<p class="max-w-prose">{{ text().explanation }}</p>
+		}
+		@if (!setting().isValid) {
+			<p appMessage="warning" class="mt-2 text-foreground">
+				@if (setting().storedValue === null) {
+					In der Datenbank fehlt dieser Wert, deshalb gilt der Standard.
+				} @else {
+					In der Datenbank steht der ungültige Wert „{{ setting().storedValue }}“, deshalb gilt der Standard.
+				}
+			</p>
+		}
+	</td>
+</tr>
 @if (isSaved()) {
-	<p role="status" class="mt-3">Gespeichert. Der neue Wert gilt spätestens nach {{ appliesWithin() }} überall.</p>
+	<tr class="@max-3xl/page:block">
+		<td colspan="3" class="px-4 pb-4 @max-3xl/page:block @3xl/page:px-6">
+			<p role="status" appMessage="success">Gespeichert. Der neue Wert gilt spätestens nach {{ appliesWithin() }} überall.</p>
+		</td>
+	</tr>
 }
-@if (isEditing()) {
-	<app-setting-editor class="mt-4 block" [setting]="setting()" [title]="title()" [lowerWarning]="text().lowerWarning" (saved)="finish(true); history.reload()" (conflicted)="history.reload()" (cancelled)="finish(false)" />
+@if (isOpen()) {
+	<tr class="@max-3xl/page:block">
+		<td colspan="3" class="px-4 pt-1 pb-5 @max-3xl/page:block @3xl/page:px-6">
+			<div class="grid gap-x-10 gap-y-6 border-t pt-4" [class]="isEditing() && isHistoryOpen() ? '@5xl/page:grid-cols-2' : ''">
+				@if (isEditing()) {
+					<app-setting-editor [setting]="setting()" [title]="title()" [lowerWarning]="text().lowerWarning" (saved)="finish(true); reloadHistory()" (conflicted)="reloadHistory()" (cancelled)="finish(false)" />
+				}
+				@if (isHistoryOpen()) {
+					<div>
+						<h3 class="leading-none font-medium">Verlauf</h3>
+						<app-change-history class="mt-2" [source]="store.changesUrl(setting().name)" [describeValue]="describeStoredText" />
+					</div>
+				}
+			</div>
+		</td>
+	</tr>
 }
-<div class="mt-4 flex flex-wrap gap-3">
-	@if (!isEditing()) {
-		<button #editButton type="button" class="button" [attr.aria-label]="'Ändern: ' + title()" (click)="edit()">Ändern</button>
-	}
-	<app-change-history #history [source]="store.changesUrl(setting().name)" [subject]="title()" [describeValue]="describeStoredText" />
-</div>

@@ -130,9 +130,8 @@
 			}
 		</app-confirm-dialog>
 	}
-	<div class="mt-8 flex flex-wrap gap-3">
-		<app-change-history [source]="history()" [subject]="name" [(isOpen)]="isHistoryOpen" />
-	</div>
+	<h3 class="mt-8 font-semibold">Verlauf</h3>
+	<app-change-history class="mt-2" [source]="history()" />
 } @else if (store.hasFailed()) {
 	<p role="alert" class="mt-4 text-primary-text">Das Konto konnte nicht geladen werden.</p>
 	<button type="button" class="button mt-6" (click)="load()">Erneut versuchen</button>

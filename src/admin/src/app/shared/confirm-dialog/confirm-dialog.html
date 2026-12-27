@@ -1,13 +1,13 @@
 <ng-template let-dialogRef="dialogRef">
-	<div class="max-h-[inherit] overflow-y-auto rounded-md border border-primary bg-background p-6">
-		<h2 id="confirm-dialog-heading" tabindex="-1" class="text-xl font-semibold outline-none">{{ heading() }}</h2>
-		<div id="confirm-dialog-content" class="mt-4">
+	<div class="max-h-[inherit] overflow-y-auto rounded-xl bg-popover p-6 text-sm text-popover-foreground shadow-lg ring-1 ring-foreground/10 forced-colors:border">
+		<h2 id="confirm-dialog-heading" tabindex="-1" class="text-lg font-semibold outline-none">{{ heading() }}</h2>
+		<div id="confirm-dialog-content" class="mt-3">
 			<ng-content />
 		</div>
-		<div class="mt-6 flex flex-wrap gap-3">
-			<button type="button" class="button" (click)="dialogRef.close()">Abbrechen</button>
+		<div class="mt-6 flex flex-wrap justify-end gap-2">
+			<button hlmBtn type="button" variant="outline" (click)="dialogRef.close()">Abbrechen</button>
 			<!-- The second click of a double click on the button that opened the dialog can land here -->
-			<button type="button" class="button" (click)="$event.detail > 1 || dialogRef.close(true)">{{ confirmLabel() }}</button>
+			<button hlmBtn type="button" [class]="isDestructive() ? 'bg-destructive text-white hover:bg-destructive/90' : ''" (click)="$event.detail > 1 || dialogRef.close(true)">{{ confirmLabel() }}</button>
 		</div>
 	</div>
 </ng-template>
