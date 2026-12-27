@@ -20,17 +20,23 @@ import {
 	validate,
 } from "@angular/forms/signals";
 import { Router, RouterLink } from "@angular/router";
+import { NgIcon, provideIcons } from "@ng-icons/core";
+import { lucideArrowLeft } from "@ng-icons/lucide";
+import { HlmButtonImports } from "@spartan-ng/helm/button";
+import { HlmCardImports } from "@spartan-ng/helm/card";
+import { HlmLabelImports } from "@spartan-ng/helm/label";
 import { ChangeHistory } from "../../shared/change-history/change-history";
 import { ConfirmDialog } from "../../shared/confirm-dialog/confirm-dialog";
 import { replaceLostFocus } from "../../shared/lost-focus";
+import { Message } from "../../shared/message/message";
 import { ProgressMessage } from "../../shared/progress-message/progress-message";
 import {
 	AccountCreditsStore,
 	type CreditCorrectionOutcome,
 } from "../account-credits-store";
-import { AccountSummary } from "../account-summary/account-summary";
 import {
 	describeAmount,
+	describeDay,
 	describeSignedAmount,
 	emptyDraft,
 	maximumAmount,
@@ -40,17 +46,21 @@ import {
 } from "../credit-correction-value";
 
 @Component({
-	host: { class: "mt-8 block", "(focusin)": "hasHadFocus = true" },
+	host: { class: "mt-6 block", "(focusin)": "hasHadFocus = true" },
 	imports: [
 		ChangeHistory,
 		ConfirmDialog,
-		AccountSummary,
 		FormField,
 		FormRoot,
+		HlmButtonImports,
+		HlmCardImports,
+		HlmLabelImports,
+		Message,
+		NgIcon,
 		ProgressMessage,
 		RouterLink,
 	],
-	providers: [AccountCreditsStore],
+	providers: [AccountCreditsStore, provideIcons({ lucideArrowLeft })],
 	selector: "app-account-credits",
 	templateUrl: "./account-credits.html",
 })
@@ -58,6 +68,7 @@ export class AccountCredits implements OnInit {
 	readonly accountId = input.required<string>();
 	protected readonly store = inject(AccountCreditsStore);
 	protected readonly describeAmount = describeAmount;
+	protected readonly describeDay = describeDay;
 	protected readonly maximumAmount = maximumAmount;
 	protected readonly maximumReasonLength = maximumReasonLength;
 	protected readonly status = signal<

@@ -1,140 +1,189 @@
-<a [routerLink]="isBusy() ? null : '/credits'" class="button inline-block" [attr.aria-disabled]="isBusy()">Anderes Konto wählen</a>
-<h2 #heading tabindex="-1" class="mt-8 text-xl font-semibold outline-none">Gewähltes Konto</h2>
-@if (store.isMissing()) {
-	<p role="alert" class="mt-4 text-primary-text">Dieses Konto gibt es nicht oder nicht mehr. Seine Credits lassen sich nicht korrigieren.</p>
-} @else if (store.credits(); as credits) {
-	@let account = credits.account;
-	@let name = account.displayName ?? "Ohne Anzeigenamen";
-	@if (store.hasFailed() || isReloading()) {
-		@if (isReloading()) {
-			<app-progress-message class="mt-4">Das Konto wird neu geladen.</app-progress-message>
-		} @else {
-			<p role="alert" class="mt-4 text-primary-text">Das Konto konnte nicht neu geladen werden. Diese Seite zeigt vielleicht einen alten Stand.</p>
+<a hlmBtn variant="outline" size="sm" [routerLink]="isBusy() ? null : '/credits'" [attr.aria-disabled]="isBusy()">
+	<ng-icon name="lucideArrowLeft" />
+	Anderes Konto wählen
+</a>
+@let account = store.isMissing() ? null : store.credits()?.account;
+@let name = account?.displayName ?? "Ohne Anzeigenamen";
+<section hlmCard class="mt-4">
+	<div hlmCardHeader class="flex flex-wrap items-start justify-between gap-x-12 gap-y-4">
+		<div class="grid min-w-0 flex-1 basis-xs gap-1">
+			<h2 #heading tabindex="-1" class="font-medium text-muted-foreground outline-none">Gewähltes Konto</h2>
+			@if (account) {
+				<p class="text-2xl font-semibold tracking-tight wrap-anywhere">{{ name }}</p>
+				<p class="font-mono text-xs/5 break-all text-muted-foreground">{{ account.accountId }}</p>
+				<p class="text-muted-foreground tabular-nums">Angelegt am {{ describeDay(account.createdAt) }}</p>
+			}
+		</div>
+		@if (account) {
+			<dl class="grid gap-1 @xl/page:text-right">
+				<dt class="text-muted-foreground">Kontostand</dt>
+				<dd class="text-2xl font-semibold tracking-tight tabular-nums">{{ describeAmount(account.balance) }}</dd>
+			</dl>
 		}
-		<button type="button" class="button mt-3" [attr.aria-disabled]="isReloading()" (click)="reload()">Konto neu laden</button>
-	}
-	<app-account-summary class="mt-4" [account]="account" />
-	@if (account.isPaidByOther) {
-		<p class="mt-4 border-l-4 border-primary pl-3">
-			Für dieses Konto bezahlt gerade ein anderes. Eine Korrektur am eigenen Kontostand wirkt erst, wenn die Mitgliedschaft in der Abo-Teilung endet.
-		</p>
-	}
-	@if (store.isLocked()) {
-		@if (status() === "locked") {
-			<p role="alert" class="mt-4 text-primary-text">Das Konto wurde inzwischen gesperrt. Es wurde nichts gebucht.</p>
-		}
-		<p class="mt-4 border-l-4 border-primary pl-3 font-semibold">
-			Dieses Konto ist nach einer Erstattung gesperrt. Solange lassen sich seine Credits nicht korrigieren.
-		</p>
-	} @else {
-		<form [formRoot]="correctionForm" class="mt-6 flex max-w-xl flex-col gap-4" aria-label="Credits korrigieren">
-			@let directionField = correctionForm.direction();
-			@let hasDirectionError = isRefused() && directionField.invalid();
-			<fieldset [attr.aria-describedby]="hasDirectionError ? directionField.name() + '-error' : null">
-				<legend>Art</legend>
-				<div class="mt-1 flex flex-wrap gap-x-6 gap-y-2">
-					<label class="flex items-center gap-2">
-						<input type="radio" value="credit" class="size-5 accent-primary-text" [formField]="correctionForm.direction">
-						Gutschrift
-					</label>
-					<label class="flex items-center gap-2">
-						<input type="radio" value="deduction" class="size-5 accent-primary-text" [formField]="correctionForm.direction">
-						Abzug
-					</label>
-				</div>
-				@if (hasDirectionError) {
-					<p role="alert" class="mt-1 text-primary-text" [id]="directionField.name() + '-error'">Wähle Gutschrift oder Abzug.</p>
+	</div>
+	@if (store.isMissing()) {
+		<div hlmCardContent>
+			<p role="alert" appMessage="error">Dieses Konto gibt es nicht oder nicht mehr. Seine Credits lassen sich nicht korrigieren.</p>
+		</div>
+	} @else if (account) {
+		@if (store.hasFailed() || isReloading()) {
+			<div hlmCardContent>
+				@if (isReloading()) {
+					<app-progress-message>Das Konto wird neu geladen.</app-progress-message>
+				} @else {
+					<p role="alert" appMessage="warning">Das Konto konnte nicht neu geladen werden. Diese Seite zeigt vielleicht einen alten Stand.</p>
 				}
-			</fieldset>
-			@let amountField = correctionForm.amount();
-			@let hasAmountError = isRefused() && amountField.invalid();
-			<div class="flex flex-col gap-1">
-				<label class="flex max-w-xs flex-col gap-1">
-					Menge
-					<input type="text" inputmode="numeric" autocomplete="off" class="field" [formField]="correctionForm.amount" [attr.aria-invalid]="hasAmountError" [attr.aria-describedby]="hasAmountError ? amountField.name() + '-error' : null">
-				</label>
-				@if (hasAmountError) {
-					<p role="alert" class="text-primary-text" [id]="amountField.name() + '-error'">Gib eine ganze Zahl von 1 bis {{ describeAmount(maximumAmount) }} ein.</p>
-				}
+				<button hlmBtn type="button" variant="outline" class="mt-3" [attr.aria-disabled]="isReloading()" (click)="reload()">Konto neu laden</button>
 			</div>
-			@let reasonField = correctionForm.reason();
-			@let hasReasonError = isRefused() && reasonField.invalid();
-			<div class="flex flex-col gap-1">
-				<label class="flex flex-col gap-1">
-					Begründung
-					<input type="text" autocomplete="off" class="field" [formField]="correctionForm.reason" [attr.aria-invalid]="hasReasonError" [attr.aria-describedby]="reasonField.name() + '-hint' + (hasReasonError ? ' ' + reasonField.name() + '-error' : '')">
-				</label>
-				<p class="text-sm text-ink-secondary" [id]="reasonField.name() + '-hint'">Sie ist nur hier im Admin-Bereich zu sehen.</p>
-				@if (hasReasonError) {
-					<p role="alert" class="text-primary-text" [id]="reasonField.name() + '-error'">
-						@switch (reasonField.errors()[0].kind) {
-							@case ("missing") {
-								Gib eine Begründung ein.
+		}
+		@if (account.isPaidByOther) {
+			<div hlmCardContent>
+				<p appMessage="warning">
+					Für dieses Konto bezahlt gerade ein anderes. Eine Korrektur am eigenen Kontostand wirkt erst, wenn die Mitgliedschaft in der Abo-Teilung endet.
+				</p>
+			</div>
+		}
+		@if (store.isLocked()) {
+			<div hlmCardContent>
+				@if (status() === "locked") {
+					<p role="alert" appMessage="error" class="mb-3">Das Konto wurde inzwischen gesperrt. Es wurde nichts gebucht.</p>
+				}
+				<p appMessage="warning" class="warning-box">
+					Dieses Konto ist nach einer Erstattung gesperrt. Solange lassen sich seine Credits nicht korrigieren.
+				</p>
+			</div>
+		}
+	} @else if (store.hasFailed()) {
+		<div hlmCardContent>
+			<p role="alert" appMessage="error">Das Konto konnte nicht geladen werden.</p>
+			<button hlmBtn type="button" variant="outline" class="mt-4" (click)="load()">Erneut versuchen</button>
+		</div>
+	} @else {
+		<div hlmCardContent>
+			<app-progress-message>Das Konto wird geladen.</app-progress-message>
+		</div>
+	}
+</section>
+@if (account) {
+	<div class="mt-6 grid items-start gap-6" [class]="store.isLocked() ? '' : '@5xl/page:grid-cols-2'">
+		@if (!store.isLocked()) {
+			<section hlmCard>
+				<div hlmCardHeader>
+					<h2 hlmCardTitle class="font-semibold">Neue Korrektur</h2>
+				</div>
+				<div hlmCardContent>
+					<form [formRoot]="correctionForm" class="flex max-w-xl flex-col gap-4" aria-label="Credits korrigieren">
+						@let directionField = correctionForm.direction();
+						@let hasDirectionError = isRefused() && directionField.invalid();
+						<fieldset [attr.aria-describedby]="hasDirectionError ? directionField.name() + '-error' : null">
+							<legend class="leading-none font-medium">Art</legend>
+							<div class="mt-3 flex flex-wrap gap-x-6 gap-y-2">
+								<label class="flex items-center gap-2">
+									<input type="radio" value="credit" class="size-4 accent-primary-strong focus-outline" [formField]="correctionForm.direction">
+									Gutschrift
+								</label>
+								<label class="flex items-center gap-2">
+									<input type="radio" value="deduction" class="size-4 accent-primary-strong focus-outline" [formField]="correctionForm.direction">
+									Abzug
+								</label>
+							</div>
+							@if (hasDirectionError) {
+								<p role="alert" appMessage="error" class="mt-2" [id]="directionField.name() + '-error'">Wähle Gutschrift oder Abzug.</p>
 							}
-							@case ("too-long") {
-								Die Begründung darf höchstens {{ maximumReasonLength }} Zeichen haben.
+						</fieldset>
+						@let amountField = correctionForm.amount();
+						@let hasAmountError = isRefused() && amountField.invalid();
+						<div class="flex flex-col gap-2">
+							<label hlmLabel class="max-w-xs flex-col items-stretch">
+								Menge
+								<input type="text" inputmode="numeric" autocomplete="off" class="field" [formField]="correctionForm.amount" [attr.aria-invalid]="hasAmountError" [attr.aria-describedby]="hasAmountError ? amountField.name() + '-error' : null">
+							</label>
+							@if (hasAmountError) {
+								<p role="alert" appMessage="error" [id]="amountField.name() + '-error'">Gib eine ganze Zahl von 1 bis {{ describeAmount(maximumAmount) }} ein.</p>
+							}
+						</div>
+						@let reasonField = correctionForm.reason();
+						@let hasReasonError = isRefused() && reasonField.invalid();
+						<div class="flex flex-col gap-2">
+							<label hlmLabel class="flex-col items-stretch">
+								Begründung
+								<input type="text" autocomplete="off" class="field" [formField]="correctionForm.reason" [attr.aria-invalid]="hasReasonError" [attr.aria-describedby]="reasonField.name() + '-hint' + (hasReasonError ? ' ' + reasonField.name() + '-error' : '')">
+							</label>
+							<p class="text-muted-foreground" [id]="reasonField.name() + '-hint'">Sie ist nur hier im Admin-Bereich zu sehen.</p>
+							@if (hasReasonError) {
+								<p role="alert" appMessage="error" [id]="reasonField.name() + '-error'">
+									@switch (reasonField.errors()[0].kind) {
+										@case ("missing") {
+											Gib eine Begründung ein.
+										}
+										@case ("too-long") {
+											Die Begründung darf höchstens {{ maximumReasonLength }} Zeichen haben.
+										}
+									}
+								</p>
+							}
+						</div>
+						@switch (status()) {
+							@case ("checking") {
+								<app-progress-message>Der aktuelle Kontostand wird geladen.</app-progress-message>
+							}
+							@case ("not-loaded") {
+								<p role="alert" appMessage="error">
+									Der aktuelle Kontostand konnte nicht geladen werden. Es wurde nichts gebucht. Deine Eingabe ist noch da, bitte versuche es erneut.
+								</p>
+							}
+							@case ("insufficient") {
+								<p role="alert" appMessage="error">
+									Der Kontostand reicht für diesen Abzug nicht, er beträgt {{ describeAmount(account.balance) }}. Es wurde nichts gebucht. Deine Eingabe ist noch da.
+								</p>
+							}
+							@case ("sending") {
+								<app-progress-message>Die Korrektur wird gebucht.</app-progress-message>
+							}
+							@case ("rejected") {
+								<p role="alert" appMessage="error">Der Server hat die Korrektur abgelehnt. Es wurde nichts gebucht. Deine Eingabe ist noch da, bitte prüfe sie.</p>
+							}
+							@case ("unanswered") {
+								<p role="alert" appMessage="warning">
+									Es ist unklar, ob die Korrektur gebucht wurde. Deine Eingabe ist noch da. Schickst du sie unverändert noch einmal ab, wird sie trotzdem nur einmal gebucht.
+								</p>
+							}
+							@case ("booked") {
+								<p role="status" appMessage="success">Die Korrektur ist gebucht, der Kontostand beträgt jetzt {{ describeAmount(account.balance) }}.</p>
 							}
 						}
-					</p>
-				}
+						<div>
+							<button hlmBtn type="submit" [attr.aria-disabled]="isBusy()">Korrigieren</button>
+						</div>
+					</form>
+					<app-confirm-dialog [heading]="isDeduction() ? 'Credits abziehen?' : 'Credits gutschreiben?'" [confirmLabel]="isDeduction() ? 'Abziehen' : 'Gutschreiben'">
+						@if (correction(); as correction) {
+							<p class="font-semibold wrap-anywhere">{{ name }}</p>
+							<p class="font-mono text-xs/5 break-all text-muted-foreground">{{ account.accountId }}</p>
+							<dl class="confirmation-details mt-3">
+								<dt>Art</dt>
+								<dd class="font-semibold">{{ isDeduction() ? "Abzug" : "Gutschrift" }}</dd>
+								<dt>Menge</dt>
+								<dd class="font-semibold">{{ describeAmount(isDeduction() ? -correction.amount : correction.amount) }}</dd>
+								<dt>Begründung</dt>
+								<dd>{{ correction.reason }}</dd>
+								<dt>Kontostand davor</dt>
+								<dd>{{ describeAmount(correction.balance) }}</dd>
+								<dt>Kontostand danach</dt>
+								<dd class="font-semibold">{{ describeAmount(correction.balance + correction.amount) }}</dd>
+							</dl>
+						}
+					</app-confirm-dialog>
+				</div>
+			</section>
+		}
+		<section hlmCard class="gap-3">
+			<div hlmCardHeader>
+				<h2 hlmCardTitle class="font-semibold">Verlauf</h2>
 			</div>
-			@switch (status()) {
-				@case ("checking") {
-					<app-progress-message>Der aktuelle Kontostand wird geladen.</app-progress-message>
-				}
-				@case ("not-loaded") {
-					<p role="alert" class="text-primary-text">
-						Der aktuelle Kontostand konnte nicht geladen werden. Es wurde nichts gebucht. Deine Eingabe ist noch da, bitte versuche es erneut.
-					</p>
-				}
-				@case ("insufficient") {
-					<p role="alert" class="text-primary-text">
-						Der Kontostand reicht für diesen Abzug nicht, er beträgt {{ describeAmount(account.balance) }}. Es wurde nichts gebucht. Deine Eingabe ist noch da.
-					</p>
-				}
-				@case ("sending") {
-					<app-progress-message>Die Korrektur wird gebucht.</app-progress-message>
-				}
-				@case ("rejected") {
-					<p role="alert" class="text-primary-text">Der Server hat die Korrektur abgelehnt. Es wurde nichts gebucht. Deine Eingabe ist noch da, bitte prüfe sie.</p>
-				}
-				@case ("unanswered") {
-					<p role="alert" class="text-primary-text">
-						Es ist unklar, ob die Korrektur gebucht wurde. Deine Eingabe ist noch da. Schickst du sie unverändert noch einmal ab, wird sie trotzdem nur einmal gebucht.
-					</p>
-				}
-				@case ("booked") {
-					<p role="status">Die Korrektur ist gebucht, der Kontostand beträgt jetzt {{ describeAmount(account.balance) }}.</p>
-				}
-			}
-			<div>
-				<button type="submit" class="button" [attr.aria-disabled]="isBusy()">Korrigieren</button>
+			<div hlmCardContent>
+				<app-change-history class="-my-2.5" [source]="history()" />
 			</div>
-		</form>
-		<app-confirm-dialog [heading]="isDeduction() ? 'Credits abziehen?' : 'Credits gutschreiben?'" [confirmLabel]="isDeduction() ? 'Abziehen' : 'Gutschreiben'">
-			@if (correction(); as correction) {
-				<p class="font-semibold wrap-anywhere">{{ name }}</p>
-				<p class="font-mono text-sm break-all text-ink-secondary">{{ account.accountId }}</p>
-				<dl class="mt-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 wrap-anywhere">
-					<dt class="text-ink-secondary">Art</dt>
-					<dd class="font-semibold">{{ isDeduction() ? "Abzug" : "Gutschrift" }}</dd>
-					<dt class="text-ink-secondary">Menge</dt>
-					<dd class="font-semibold">{{ describeAmount(isDeduction() ? -correction.amount : correction.amount) }}</dd>
-					<dt class="text-ink-secondary">Begründung</dt>
-					<dd>{{ correction.reason }}</dd>
-					<dt class="text-ink-secondary">Kontostand davor</dt>
-					<dd>{{ describeAmount(correction.balance) }}</dd>
-					<dt class="text-ink-secondary">Kontostand danach</dt>
-					<dd class="font-semibold">{{ describeAmount(correction.balance + correction.amount) }}</dd>
-				</dl>
-			}
-		</app-confirm-dialog>
-	}
-	<h3 class="mt-8 font-semibold">Verlauf</h3>
-	<app-change-history class="mt-2" [source]="history()" />
-} @else if (store.hasFailed()) {
-	<p role="alert" class="mt-4 text-primary-text">Das Konto konnte nicht geladen werden.</p>
-	<button type="button" class="button mt-6" (click)="load()">Erneut versuchen</button>
-} @else {
-	<app-progress-message class="mt-4">Das Konto wird geladen.</app-progress-message>
+		</section>
+	</div>
 }

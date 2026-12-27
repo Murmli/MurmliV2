@@ -8,18 +8,35 @@ import {
 } from "@angular/core";
 import { FormField, FormRoot, form, validate } from "@angular/forms/signals";
 import { RouterLink } from "@angular/router";
+import { HlmButtonImports } from "@spartan-ng/helm/button";
+import { HlmCardImports } from "@spartan-ng/helm/card";
+import { HlmLabelImports } from "@spartan-ng/helm/label";
+import { HlmTableImports } from "@spartan-ng/helm/table";
 import { Session } from "../../session/session";
+import { Message } from "../../shared/message/message";
 import { ProgressMessage } from "../../shared/progress-message/progress-message";
 import { AccountSearchStore } from "../account-search-store";
-import { AccountSummary } from "../account-summary/account-summary";
+import { describeAmount, describeDay } from "../credit-correction-value";
 
 @Component({
-	imports: [AccountSummary, FormField, FormRoot, ProgressMessage, RouterLink],
+	imports: [
+		FormField,
+		FormRoot,
+		HlmButtonImports,
+		HlmCardImports,
+		HlmLabelImports,
+		HlmTableImports,
+		Message,
+		ProgressMessage,
+		RouterLink,
+	],
 	selector: "app-account-search",
 	templateUrl: "./account-search.html",
 })
 export class AccountSearch {
 	protected readonly store = inject(AccountSearchStore);
+	protected readonly describeAmount = describeAmount;
+	protected readonly describeDay = describeDay;
 	private readonly session = inject(Session);
 	protected readonly ownAccountLink = computed(() => {
 		const state = this.session.state();

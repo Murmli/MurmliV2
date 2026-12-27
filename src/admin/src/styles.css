@@ -12,14 +12,6 @@
 	--color-chart-bar: var(--chart-bar);
 }
 
-/* Old names, for /credits until it gets the new markup */
-@theme inline {
-	--color-ink-secondary: var(--muted-foreground);
-}
-@utility button {
-	@apply rounded-md border bg-background px-2.5 py-1.75 text-sm/5 font-medium whitespace-nowrap shadow-xs transition-all select-none hover:bg-muted active:translate-y-px aria-expanded:bg-muted focus-outline aria-disabled:cursor-wait aria-disabled:opacity-60;
-}
-
 /* The theme neutral of Spartan 1.11.3 with the orange of Murmli */
 :root {
 	color-scheme: light;

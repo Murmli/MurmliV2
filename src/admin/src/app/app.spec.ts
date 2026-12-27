@@ -335,7 +335,7 @@ describe("App", () => {
 		await grantAccess();
 
 		expect(findTerm().value).toBe("");
-		expect(page.querySelector("app-account-summary")).toBeNull();
+		expect(page.textContent).not.toContain(account.accountId);
 		backend.expectNone(`${accountsUrl}/search`);
 	});
 
