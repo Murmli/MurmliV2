@@ -36,12 +36,15 @@ class CollectedOpenedList {
     expect(states.every((state) => state.notice == null), isTrue);
   }
 
-  Future<void> removeFromServer(String listId) async {
+  Future<void> removeFromServer(
+    String listId, {
+    bool removedByOwnAccount = false,
+  }) async {
     harness.server.answer(
       (_) => harness.response(
         token: 'second-token',
         removedScopes: [
-          {'scopeId': listId, 'removedByOwnAccount': false},
+          {'scopeId': listId, 'removedByOwnAccount': removedByOwnAccount},
         ],
       ),
     );
@@ -202,6 +205,48 @@ void main() {
         );
       },
     );
+
+    test('because the own account left or deleted it, also on another device, '
+        'opens the following list without a notice', () async {
+      final opened = await startWithAlphaBetaGamma('list-b');
+
+      await opened.removeFromServer('list-b', removedByOwnAccount: true);
+
+      expect(opened.current, const OpenedShoppingListState(listId: 'list-c'));
+      opened.expectNoNoticeEmitted();
+    });
+
+    test('because the owner removed the person after they had left and joined '
+        'again raises the notice', () async {
+      final opened = await startWithAlphaBetaGamma('list-b');
+      await opened.removeFromServer('list-b', removedByOwnAccount: true);
+      opened.harness.server.answer(
+        (_) => opened.harness.response(
+          token: 'third-token',
+          scopes: [listBlock('list-b', 'Beta', ownRole: 'member')],
+        ),
+      );
+      await opened.harness.core.runRound();
+      await pumpEventQueue();
+      opened.notifier.open('list-b');
+
+      await opened.removeFromServer('list-b');
+
+      expect(opened.current.notice?.listId, 'list-b');
+    });
+
+    test('without the server telling a reason, as after a discarded token, '
+        'raises the notice', () async {
+      final opened = await startWithAlphaBetaGamma('list-b');
+      await opened.harness.core.discardToken();
+
+      await opened.harness.completeFirstRound(
+        scopes: [listBlock('list-a', 'Alpha')],
+      );
+      await pumpEventQueue();
+
+      expect(opened.current.notice?.listId, 'list-b');
+    });
 
     test('and is not opened raises no notice', () async {
       final opened = await startWithAlphaBetaGamma('list-a');

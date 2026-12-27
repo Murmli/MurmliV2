@@ -9,6 +9,7 @@ import '../../../../core/router/app_router.dart';
 import '../../../../core/sync/sync_core.dart';
 import '../../models/lists/vanished_shopping_list.dart';
 import '../../providers/lists/opened_shopping_list_provider.dart';
+import '../../providers/lists/ready_shopping_lists_provider.dart';
 import '../sheets/shopping_list_overlays.dart';
 
 /// The home route becomes current again while the closing switcher still
@@ -19,11 +20,13 @@ void useVanishedListSwitcher(
   WidgetRef ref, {
   required Future<void> Function() openSwitcher,
 }) {
-  ref.listen(openedShoppingListProvider.select((state) => state.notice), (
-    previousNotice,
-    notice,
+  ref.listen(openedShoppingListProvider.select((state) => state.listId), (
+    previousListId,
+    listId,
   ) {
-    if (notice != null && notice != previousNotice) {
+    final lists = ref.read(readyShoppingListsProvider) ?? const [];
+    if (previousListId != null &&
+        !lists.any((list) => list.id == previousListId)) {
       closeShoppingListOverlays(ref);
     }
   });

@@ -7,6 +7,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../../../core/authentication/signed_in_account_provider.dart';
 import '../../../../core/storage/preference_keys.dart';
 import '../../../../core/storage/shared_preferences_provider.dart';
+import '../../../../core/sync/sync_core.dart';
 import '../../models/lists/list_neighbor.dart';
 import '../../models/lists/opened_shopping_list_state.dart';
 import '../../models/lists/shopping_list_summary.dart';
@@ -153,10 +154,12 @@ class OpenedShoppingList extends _$OpenedShoppingList {
       for (final list in previousLists)
         if (list.id == openedListId || remainingListIds.contains(list.id)) list,
     ], openedListId);
-    final isOwnDeletion = _ownDeletedListIds.remove(openedListId);
+    final isOwnRemoval =
+        _ownDeletedListIds.remove(openedListId) ||
+        ref.read(syncCoreProvider).wasRemovedByOwnAccount(openedListId);
     _select(
       neighborId,
-      notice: isOwnDeletion
+      notice: isOwnRemoval
           ? null
           : VanishedShoppingList(
               listId: openedListId,

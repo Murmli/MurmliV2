@@ -25,12 +25,18 @@ class SyncResponseApplier {
     required this.local,
     required this.talker,
     required this.holds,
+    required this.scopesRemovedByOwnAccount,
     required this.sendableCommandCount,
   });
 
   final SyncLocalData local;
   final Talker talker;
   final SyncCommandHolds holds;
+
+  /// Kept in step with the removals and blocks of every response. It changes
+  /// inside the transaction, so it is up to date before anyone sees a scope
+  /// disappear.
+  final Set<String> scopesRemovedByOwnAccount;
 
   /// The queued commands the next round may send, without held ones.
   final Future<int> Function() sendableCommandCount;
@@ -117,7 +123,10 @@ class SyncResponseApplier {
       await (_database.delete(
         _database.syncCommands,
       )..where((command) => command.scopeId.equals(scopeId))).go();
-      if (!removedScope.removedByOwnAccount) {
+      if (removedScope.removedByOwnAccount) {
+        scopesRemovedByOwnAccount.add(scopeId);
+      } else {
+        scopesRemovedByOwnAccount.remove(scopeId);
         await local.addNotice(
           SyncNoticeKind.removedScope,
           scopeId: scopeId,
@@ -134,6 +143,7 @@ class SyncResponseApplier {
   ) async {
     for (final block in response.scopes) {
       final scopeId = block.scopeId;
+      scopesRemovedByOwnAccount.remove(scopeId);
       await _database
           .into(_database.syncScopes)
           .insertOnConflictUpdate(

@@ -119,10 +119,12 @@ class SyncCore {
   final Future<bool> Function() _signOutLocally;
   final SyncLocalData _local;
   final SyncCommandHolds _holds;
+  final _scopesRemovedByOwnAccount = <String>{};
   late final _applier = SyncResponseApplier(
     local: _local,
     talker: _talker,
     holds: _holds,
+    scopesRemovedByOwnAccount: _scopesRemovedByOwnAccount,
     sendableCommandCount: _sendableCommandCount,
   );
   final _commandsQueued = StreamController<Duration?>.broadcast();
@@ -300,7 +302,7 @@ class SyncCore {
         return _local.adoptAccount(accountId);
       });
       if (wiped) {
-        _resetInMemoryLimits();
+        _resetInMemoryState();
       }
     });
     _accountOperations = result.then<void>((_) {}, onError: (Object _) {});
@@ -374,6 +376,12 @@ class SyncCore {
                 notice.scopeId.equals(scopeId),
           ))
           .go();
+
+  /// Whether the signed-in account has left or deleted the scope, on any of its
+  /// devices. Known before the scope disappears from the local data, and only
+  /// until the scope returns, the session ends or the app restarts.
+  bool wasRemovedByOwnAccount(String scopeId) =>
+      _scopesRemovedByOwnAccount.contains(scopeId);
 
   Stream<List<SyncMember>> watchMembers(String scopeId) =>
       (_database.select(_database.syncMembers)
@@ -676,7 +684,7 @@ class SyncCore {
         if (!wiped) {
           return const SyncRoundOutcome.completed(runAgainImmediately: false);
         }
-        _resetInMemoryLimits();
+        _resetInMemoryState();
         await _signOutAfterAccountGone(request.state.accountId);
         return const SyncRoundOutcome.accountGone();
       case (403, '${apiProblemTypePrefix}app-version-unsupported'):
@@ -780,10 +788,11 @@ class SyncCore {
   bool _isExpectedAccount(SyncState state) =>
       state.accountId != null && state.accountId == _expectedAccountId;
 
-  void _resetInMemoryLimits() {
+  void _resetInMemoryState() {
     _commandLimitAfterTooLarge = null;
     _consecutiveApplyFailures = 0;
     _holds.clear();
+    _scopesRemovedByOwnAccount.clear();
   }
 
   SyncNotice _toNotice(SyncNoticeRow notice) => SyncNotice(
