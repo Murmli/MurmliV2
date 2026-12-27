@@ -114,6 +114,22 @@ Widget mayNotShareInviteView(BuildContext context) => _invite(
 );
 
 @widgetbook.UseCase(
+  name: 'Account may not share, with open invitations',
+  type: InviteView,
+  path: '[Features]/Shopping list/Sharing/Invite',
+)
+Widget mayNotShareWithOpenInvitationsInviteView(BuildContext context) =>
+    _invite(
+      InviteOpened(
+        openInvitations: [sampleInvitations.first],
+        failure: const InviteFailure(
+          InviteStep.create,
+          InviteFailureReason.mayNotShare,
+        ),
+      ),
+    );
+
+@widgetbook.UseCase(
   name: 'No longer the owner',
   type: InviteView,
   path: '[Features]/Shopping list/Sharing/Invite',

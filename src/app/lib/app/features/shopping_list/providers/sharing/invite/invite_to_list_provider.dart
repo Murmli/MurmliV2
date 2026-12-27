@@ -19,7 +19,8 @@ part 'invite_to_list_provider.g.dart';
 
 /// Shows a valid invitation to a list and the open ones while the sheet is
 /// open. The operations run one after the other, so a late list of the open
-/// invitations never brings a revoked one back.
+/// invitations never brings a revoked one back. The list next to a failed
+/// creation runs beside them and only counts while nothing else has happened.
 @riverpod
 class InviteToList extends _$InviteToList {
   late final _requests = InvitationRequests(
@@ -165,19 +166,21 @@ class InviteToList extends _$InviteToList {
         );
         await _load(replacesEnded: false);
       case InvitationRequestFailed(:final failure):
-        if (failure.reason == InviteFailureReason.limitReached) {
-          await _loadToMakeRoom();
-        }
-        if (_isCurrent) {
-          _fail(failure);
+        _fail(failure);
+        if (failure.reason != InviteFailureReason.notOwner) {
+          // Outside the queue, so a retry does not wait for it.
+          unawaited(_loadNextToFailure());
         }
     }
   }
 
-  Future<void> _loadToMakeRoom() async {
+  Future<void> _loadNextToFailure() async {
+    final failedState = state;
     final result = await _requests.load();
-    if (_isCurrent && result is InvitationAnswered<List<OpenInvitation>>) {
-      state = state.asOpened.copyWith(openInvitations: result.value);
+    if (_isCurrent &&
+        identical(state, failedState) &&
+        result is InvitationAnswered<List<OpenInvitation>>) {
+      state = failedState.withOpenInvitations(result.value);
     }
   }
 

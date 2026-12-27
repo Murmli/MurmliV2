@@ -238,6 +238,26 @@ void main() {
     });
   }
 
+  testWidgets('an account that may not share still sees and revokes an open '
+      'invitation, without an offer to create one', (tester) async {
+    await openTab(tester);
+    server
+      ..invitationEnds['older'] = server.clock.now().add(
+        const Duration(minutes: 30),
+      )
+      ..createInvitation = (_) async => problem(403, 'account-may-not-share');
+
+    await openSheet(tester);
+
+    expect(find.text(texts.errors.mayNotShare.title), findsOneWidget);
+    expect(find.text(validFor(30)), findsOneWidget);
+    expect(find.text(texts.create), findsNothing);
+    await tester.tap(find.byTooltip(texts.open.revoke));
+    await settleJoining(tester);
+    expect(server.invitationEnds, isEmpty);
+    expect(find.text(validFor(30)), findsNothing);
+  });
+
   testWidgets('without the remaining time the code has no ring and a message '
       'offers to load it', (tester) async {
     await openTab(tester);

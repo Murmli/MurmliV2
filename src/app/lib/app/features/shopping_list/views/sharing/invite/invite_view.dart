@@ -83,7 +83,7 @@ class InviteView extends StatelessWidget {
           )
         else if (opened.isCreating)
           const _Preparing()
-        else
+        else if (failure?.reason.isRetryable ?? true)
           _NoInvitation(onCreate: onCreate),
         if (opened.openInvitations.isNotEmpty)
           OpenInvitationsSection(

@@ -410,6 +410,108 @@ void main() {
     expect(opened().failure, isNull);
   });
 
+  group('next to an invitation that could not be created', () {
+    const unansweredCreate = InviteFailure(
+      InviteStep.create,
+      InviteFailureReason.unanswered,
+    );
+
+    void addOlderInvitation() => server.invitationEnds['older'] = server.clock
+        .now()
+        .add(const Duration(minutes: 5));
+
+    Future<ResponseBody> withoutAnswer(RequestOptions request) async =>
+        throw DioException(
+          requestOptions: request,
+          type: DioExceptionType.connectionError,
+        );
+
+    for (final (status, type, reason) in const [
+      (429, 'rate-limited', InviteFailureReason.rateLimited),
+      (403, 'account-may-not-share', InviteFailureReason.mayNotShare),
+    ]) {
+      test(
+        'an open one is listed and can be revoked: ${reason.name}',
+        () async {
+          addOlderInvitation();
+          server.createInvitation = (_) async => problem(status, type);
+
+          await open();
+
+          expect(opened().failure, InviteFailure(InviteStep.create, reason));
+          expect(openIds(), ['older']);
+          invite().revoke('older');
+          await settle();
+          expect(openIds(), isEmpty);
+          expect(server.invitationEnds, isEmpty);
+        },
+      );
+    }
+
+    test('one that the server created without an answer arriving is '
+        'listed', () async {
+      final createInvitation = server.createInvitation;
+      server.createInvitation = (request) async {
+        await createInvitation(request);
+        return withoutAnswer(request);
+      };
+
+      await open();
+
+      expect(opened().failure, unansweredCreate);
+      expect(opened().shownInvitationId, isNull);
+      expect(openIds(), ['invitation-1']);
+    });
+
+    test('the failure appears before the open ones, and a retry neither waits '
+        'for them nor is undone by them', () async {
+      addOlderInvitation();
+      final createInvitation = server.createInvitation;
+      final listInvitations = server.listInvitations;
+      final gate = Completer<void>();
+      server
+        ..createInvitation = withoutAnswer
+        ..listInvitations = (request) async {
+          await gate.future;
+          return listInvitations(request);
+        };
+      final sheet = await open();
+      expect(sheet.read(), const InviteFailed(unansweredCreate));
+
+      server
+        ..createInvitation = createInvitation
+        ..listInvitations = listInvitations;
+      invite().retry();
+      await settle();
+      expect(opened().shownInvitationId, 'invitation-1');
+      gate.complete();
+      await settle();
+
+      expect(opened().shownInvitationId, 'invitation-1');
+      expect(opened().failure, isNull);
+    });
+
+    test('the failure stays when the open ones cannot be loaded '
+        'either', () async {
+      server
+        ..createInvitation = withoutAnswer
+        ..listInvitations = withoutAnswer;
+
+      final sheet = await open();
+
+      expect(listedCount(), 1);
+      expect(sheet.read(), const InviteFailed(unansweredCreate));
+    });
+
+    test('nothing is loaded for someone who no longer owns the list', () async {
+      server.createInvitation = (_) async => problem(403, 'not-scope-owner');
+
+      await open();
+
+      expect(listedCount(), 0);
+    });
+  });
+
   test('someone who no longer owns the list sees only that, and the '
       'invitation is forgotten', () async {
     await open();

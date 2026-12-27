@@ -28,6 +28,17 @@ sealed class InviteState with InviteStateMappable {
       ),
     _ => InviteFailed(failure),
   };
+
+  /// Lists the open invitations next to the failure, if there are any.
+  InviteState withOpenInvitations(List<OpenInvitation> openInvitations) =>
+      switch (this) {
+        final InviteOpened opened => opened.copyWith(
+          openInvitations: openInvitations,
+        ),
+        InviteFailed(:final failure) when openInvitations.isNotEmpty =>
+          InviteOpened(openInvitations: openInvitations, failure: failure),
+        _ => this,
+      };
 }
 
 @MappableClass()
