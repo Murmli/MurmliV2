@@ -61,6 +61,15 @@ void main() {
         .into(database.syncScopes)
         .insert(SyncScopesCompanion.insert(scopeId: 'scope', kind: 'personal'));
     await database
+        .into(database.accountProfiles)
+        .insert(
+          AccountProfilesCompanion.insert(
+            scopeId: 'personal',
+            displayName: 'Anna',
+            displayNameConfirmed: true,
+          ),
+        );
+    await database
         .into(database.accountSettings)
         .insert(
           AccountSettingsCompanion.insert(

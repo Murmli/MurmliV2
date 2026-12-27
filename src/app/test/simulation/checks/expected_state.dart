@@ -161,6 +161,7 @@ class ExpectedState {
         '${block.kind} instead of ${scope.kind}',
       );
     }
+    _readProfile(block, scope);
     for (final record in block.records) {
       if (!scope.records.containsKey((
         dataType: record.dataType,
@@ -187,7 +188,24 @@ class ExpectedState {
     }
   }
 
-  /// The server creates only the personal scope and the first list by itself.
+  /// Nothing changes the name during a run, so the first answer that names the
+  /// profile holds for all later ones.
+  void _readProfile(SyncScopeBlock block, _ExpectedScope scope) {
+    if (scope.kind != personalKind) {
+      return;
+    }
+    for (final record in block.records) {
+      if (record.dataType == accountProfile && record.id == block.scopeId) {
+        scope.records.putIfAbsent(
+          (dataType: accountProfile, recordId: record.id),
+          () => _ExpectedRecord.profile(record.fields! as Map<String, Object?>),
+        );
+      }
+    }
+  }
+
+  /// The server creates only the personal scope with the profile and the first
+  /// list by itself.
   _ExpectedScope _scopeWithoutCommand(
     SyncScopeBlock block,
     String deviceName,
@@ -255,6 +273,8 @@ class _ExpectedRecord {
       changedAt = createdAt {
     _groupTimes['name'] = createdAt;
   }
+
+  _ExpectedRecord.profile(this.fields) : createdAt = 0, changedAt = 0;
 
   _ExpectedRecord.copyOf(_ExpectedRecord other)
     : fields = {...other.fields},

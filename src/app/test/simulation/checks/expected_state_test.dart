@@ -222,6 +222,40 @@ void main() {
     expect(itemRow(), containsPair('unit', null));
   });
 
+  group('account profile', () {
+    test('apply_ProfileInPersonalScope_KeepsTheOneNamedFirst', () {
+      for (final displayName in ['Murmli', 'Changed']) {
+        recorder.record(
+          scopes: [
+            personalBlock(records: [profileRecord(displayName: displayName)]),
+          ],
+        );
+      }
+
+      expect(expectedSnapshot()['account_profiles'], {
+        personalScopeId: {
+          'scopeId': personalScopeId,
+          'displayName': 'Murmli',
+          'displayNameConfirmed': false,
+        },
+      });
+    });
+
+    test('apply_ProfileInList_Fails', () {
+      recordItem();
+      recorder.record(
+        scopes: [
+          listBlock('list', records: [profileRecord(recordId: 'list')]),
+        ],
+      );
+
+      expect(
+        expectedSnapshot,
+        failsWith('names the unknown record accountProfile list'),
+      );
+    });
+  });
+
   group('notes', () {
     Json? noteRow() => expectedSnapshot()['simulation_notes']!['note'];
 

@@ -31,6 +31,7 @@ ProviderContainer createContainer(
   Clock? clock,
   Map<String, String>? secureStorage,
   AppDatabase? database,
+  bool networkAvailable = true,
   List<Override> overrides = const [],
 }) {
   FlutterSecureStorage.setMockInitialValues(secureStorage ?? {});
@@ -41,7 +42,9 @@ ProviderContainer createContainer(
         Talker(settings: TalkerSettings(useConsoleLogs: false)),
       ),
       crashReporterProvider.overrideWithValue(RecordingCrashReporter()),
-      networkAvailableProvider.overrideWithBuild((ref, notifier) => true),
+      networkAvailableProvider.overrideWithBuild(
+        (ref, notifier) => networkAvailable,
+      ),
       accessibilityActionTimeoutProvider.overrideWithBuild(
         (ref, notifier) => null,
       ),

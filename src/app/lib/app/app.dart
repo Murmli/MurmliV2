@@ -5,6 +5,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../i18n/strings.g.dart';
+import 'core/account_profile/display_name_step_due_provider.dart';
 import 'core/authentication/signed_in_account_provider.dart';
 import 'core/router/app_router.dart';
 import 'core/router/app_router_provider.dart';
@@ -24,6 +25,19 @@ class MurmliApp extends HookConsumerWidget {
     ref.listen(signedInAccountProvider, (previous, account) {
       if (previous != null && account == null) {
         unawaited(router.replaceAll([const OnboardingRoute()]));
+      }
+    });
+    ref.listen(displayNameStepDueProvider, (_, isDue) {
+      // The sign-in leaves the onboarding page itself. A navigation under way
+      // has emptied the stack, and its guard leads to the step.
+      const pagesWithoutRedirect = {
+        OnboardingRoute.name,
+        DisplayNameRoute.name,
+      };
+      if (isDue &&
+          router.stack.isNotEmpty &&
+          !pagesWithoutRedirect.contains(router.current.name)) {
+        unawaited(router.replaceAll([const DisplayNameRoute()]));
       }
     });
     return MaterialApp.router(

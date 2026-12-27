@@ -34,6 +34,10 @@ Future<DeviceSnapshot> readDeviceSnapshot(AppDatabase database) async {
           in await database.select(database.shoppingCategoryOrders).get())
         row.scopeId: row.toJson(),
     },
+    database.accountProfiles.actualTableName: {
+      for (final row in await database.select(database.accountProfiles).get())
+        row.scopeId: row.toJson(),
+    },
     database.accountSettings.actualTableName: {
       for (final row in await database.select(database.accountSettings).get())
         row.scopeId: row.toJson(),

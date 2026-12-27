@@ -90,6 +90,25 @@ void main() {
       recorded().checkState('device a', snapshot);
 
   group('records', () {
+    test('checkState_ProfileNamedByAnAnswer_HasToExist', () {
+      recorder.record(
+        scopes: [
+          personalBlock(records: [profileRecord()]),
+        ],
+      );
+      final withProfile = snapshotWith();
+      withProfile['account_profiles']![personalScopeId] = {
+        'scopeId': personalScopeId,
+        'displayName': 'Murmli',
+        'displayNameConfirmed': false,
+      };
+
+      expect(checkState(withProfile), isEmpty);
+      expect(checkState(snapshotWith()), [
+        allOf(contains('account_profiles'), contains('missing on device a')),
+      ]);
+    });
+
     test('checkState_AppliedCreates_HaveToExist', () {
       expect(checkState(snapshotWith()), isEmpty);
       expect(checkState(snapshotWith(itemFields: null)), [

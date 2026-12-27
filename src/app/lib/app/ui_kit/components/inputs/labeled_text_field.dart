@@ -4,11 +4,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../foundations/app_colors.dart';
 import '../../foundations/app_spacing.dart';
+import '../../foundations/app_typography.dart';
 import 'field_label.dart';
 import 'utf16_length_limit.dart';
 
 const _restingBorderWidth = 1.0;
 const _activeBorderWidth = 2.0;
+const _errorGap = 6.0;
 
 const _outline = RoundedRectangleBorder(
   borderRadius: BorderRadius.all(Radius.circular(AppRadius.medium)),
@@ -21,11 +23,14 @@ class LabeledTextField extends HookWidget {
     this.placeholder,
     this.maxLength,
     this.hasError = false,
+    this.errorText,
     this.keyboardType,
     this.inputFormatters = const [],
     this.textCapitalization = TextCapitalization.sentences,
     this.textInputAction,
     this.autofocus = false,
+    this.readOnly = false,
+    this.onChanged,
     this.onSubmitted,
     this.semanticsHint,
     super.key,
@@ -38,11 +43,17 @@ class LabeledTextField extends HookWidget {
   final String? placeholder;
   final int? maxLength;
   final bool hasError;
+
+  /// Shown below the field and announced to screen readers. Sets the error
+  /// border on its own, [hasError] is for messages shown elsewhere.
+  final String? errorText;
   final TextInputType? keyboardType;
   final List<TextInputFormatter> inputFormatters;
   final TextCapitalization textCapitalization;
   final TextInputAction? textInputAction;
   final bool autofocus;
+  final bool readOnly;
+  final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
   final String? semanticsHint;
 
@@ -50,6 +61,7 @@ class LabeledTextField extends HookWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final textTheme = TextTheme.of(context);
+    final errorText = this.errorText;
     final focusNode = useFocusNode();
     useListenable(focusNode);
     final textStyle = textTheme.bodyMedium?.copyWith(
@@ -57,7 +69,7 @@ class LabeledTextField extends HookWidget {
       fontWeight: FontWeight.w600,
     );
 
-    return MergeSemantics(
+    final field = MergeSemantics(
       child: FieldLabel(
         label: label,
         child: Container(
@@ -81,6 +93,7 @@ class LabeledTextField extends HookWidget {
               controller: controller,
               focusNode: focusNode,
               autofocus: autofocus,
+              readOnly: readOnly,
               decoration: InputDecoration.collapsed(
                 hintText: placeholder,
                 hintStyle: textStyle?.copyWith(color: colors.inkTertiary),
@@ -99,16 +112,42 @@ class LabeledTextField extends HookWidget {
                 ...inputFormatters,
               ],
               onTapOutside: (_) => focusNode.unfocus(),
+              onChanged: onChanged,
               onSubmitted: onSubmitted,
             ),
           ),
         ),
       ),
     );
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: _errorGap,
+      children: [
+        field,
+        if (errorText != null)
+          Semantics(
+            container: true,
+            liveRegion: true,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.symmetric(
+                horizontal: AppSpacing.space4,
+              ),
+              child: Text(
+                errorText,
+                style: AppTypography.smallLabel.copyWith(
+                  color: colors.categoryRed,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
   }
 
   BorderSide _borderSide(AppColors colors, {required bool hasFocus}) {
-    if (hasError) {
+    if (hasError || errorText != null) {
       return BorderSide(color: colors.categoryRed, width: _activeBorderWidth);
     }
     if (hasFocus) {

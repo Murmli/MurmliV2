@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../helpers/account_profiles.dart';
 import '../../../helpers/fakes/crash_reporter.dart';
 import '../../../helpers/preferences.dart';
 import '../../../helpers/pump/pump_app.dart';
@@ -152,7 +153,7 @@ void main() {
           tester.getTopLeft(find.text(translations.account.cardTitle)).dy,
           lessThan(tester.getTopLeft(find.text(translations.theme.section)).dy),
         );
-        expect(find.text(translations.account.cardSubtitle), findsOneWidget);
+        expect(find.text(confirmedProfile.displayName), findsOneWidget);
         await tester.scrollUntilVisible(
           find.text(translations.about.licenses),
           100,

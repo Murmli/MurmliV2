@@ -38,6 +38,7 @@ class ExchangeRecorder {
         'shoppingList',
         'shoppingListItem',
         'shoppingCategoryOrder',
+        'accountProfile',
         'accountSettings',
         'testNote',
       ],
@@ -171,6 +172,15 @@ Json personalBlock({List<Json> records = const [], bool fullState = false}) => {
   'records': records,
   'deletedRecords': <Object>[],
   'members': <Object>[],
+};
+
+Json profileRecord({
+  String recordId = personalScopeId,
+  String displayName = 'Murmli',
+}) => {
+  'dataType': 'accountProfile',
+  'id': recordId,
+  'fields': {'displayName': displayName, 'displayNameConfirmed': false},
 };
 
 Json listBlock(

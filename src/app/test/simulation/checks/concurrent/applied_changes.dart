@@ -23,6 +23,7 @@ class AppliedChanges {
     .._lostRecords.addAll(other._lostRecords)
     .._ignoredAtLostRecords.addAll(other._ignoredAtLostRecords)
     .._personalScopeId = other._personalScopeId
+    .._profileRow = other._profileRow
     .._listTimes.addAll(other._listTimes)
     .._members.addAll(other._members);
 
@@ -37,6 +38,9 @@ class AppliedChanges {
   /// even once the record exists again.
   final _ignoredAtLostRecords = <String>{};
   String? _personalScopeId;
+
+  /// From the first answer that names it: nothing changes it during a run.
+  Map<String, Object?>? _profileRow;
 
   /// The time of the first answer that names each list, in their order.
   final _listTimes = <String, int>{};
@@ -61,6 +65,19 @@ class AppliedChanges {
     for (final block in response.scopes) {
       if (block.kind == personalKind) {
         _personalScopeId ??= block.scopeId;
+        for (final record in block.records) {
+          if (record.dataType == accountProfile) {
+            _profileRow ??= rowOf(
+              accountProfile,
+              scopeId: block.scopeId,
+              recordId: record.id,
+              fields: record.fields! as Map<String, Object?>,
+              createdAt: 0,
+              changedAt: 0,
+              changedBy: null,
+            );
+          }
+        }
       } else {
         _listTimes.putIfAbsent(block.scopeId, () => response.serverTime);
       }
@@ -168,6 +185,9 @@ class AppliedChanges {
         kind: kind,
       ).toJson();
       expected[$SyncMembersTable.$name]!.addAll(_members[scopeId] ?? const {});
+    }
+    if (_profileRow case final row?) {
+      expected[tableOf(accountProfile)]![row['scopeId']! as String] = row;
     }
     for (final MapEntry(:key, value: record) in _records.entries) {
       if (!record.exists || !scopes.containsKey(record.scopeId)) {

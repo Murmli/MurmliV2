@@ -4,6 +4,7 @@ import 'package:app/app/ui_kit/foundations/app_colors.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:murmli_widgetbook/support/account/sample_display_name.dart';
 import 'package:widgetbook/widgetbook.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
@@ -13,12 +14,14 @@ class _FieldDemo extends StatefulWidget {
     required this.initialText,
     this.maxLength,
     this.hasError = false,
+    this.errorText,
   });
 
   final String label;
   final String initialText;
   final int? maxLength;
   final bool hasError;
+  final String? errorText;
 
   @override
   State<_FieldDemo> createState() => _FieldDemoState();
@@ -50,6 +53,7 @@ class _FieldDemoState extends State<_FieldDemo> {
               controller: _controller,
               maxLength: widget.maxLength,
               hasError: widget.hasError,
+              errorText: widget.errorText,
             ),
             if (widget.hasError)
               Text(
@@ -70,10 +74,12 @@ Widget _demo(
   String initialText = '',
   int? maxLength,
   bool hasError = false,
+  String? errorText,
 }) => _FieldDemo(
   initialText: context.knobs.string(label: 'Text', initialValue: initialText),
   label: context.knobs.string(label: 'Label', initialValue: initialLabel),
   maxLength: maxLength,
+  errorText: errorText,
   hasError: context.knobs.boolean(label: 'Has error', initialValue: hasError),
 );
 
@@ -95,6 +101,18 @@ Widget errorLabeledTextField(BuildContext context) => _demo(
   initialLabel: context.t.shoppingList.editor.quantity,
   initialText: '0',
   hasError: true,
+);
+
+@widgetbook.UseCase(
+  name: 'Error text',
+  type: LabeledTextField,
+  path: '[Components]/Inputs',
+)
+Widget errorTextLabeledTextField(BuildContext context) => _demo(
+  context,
+  initialLabel: context.t.displayName.label,
+  initialText: sampleDisplayName,
+  errorText: context.t.displayName.errors.offensive,
 );
 
 @widgetbook.UseCase(

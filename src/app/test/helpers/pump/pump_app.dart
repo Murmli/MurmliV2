@@ -1,4 +1,5 @@
 import 'package:app/app/app.dart';
+import 'package:app/app/core/account_profile/account_profile.dart';
 import 'package:app/app/core/authentication/account.dart';
 import 'package:app/app/core/authentication/signed_in_account_provider.dart';
 import 'package:app/app/core/database/app_database.dart';
@@ -16,6 +17,7 @@ import 'package:hooks_riverpod/misc.dart' show Override;
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../account_profiles.dart';
 import '../authentication.dart';
 import '../preferences.dart';
 import '../provider_container.dart';
@@ -31,6 +33,8 @@ Future<ProviderContainer> pumpApp(
   Account? signedInAccount,
   AppDatabase? database,
   bool firstSyncCompleted = true,
+  bool networkAvailable = true,
+  AccountProfile? profile = confirmedProfile,
   List<Override> overrides = const [],
   Clock? clock,
   Future<ResponseBody> Function(RequestOptions request) respondFromAuth =
@@ -55,6 +59,7 @@ Future<ProviderContainer> pumpApp(
     debugBuild: debugBuild,
     clock: clock,
     database: database,
+    networkAvailable: networkAvailable,
     overrides: overrides,
     secureStorage: {
       if (signedInAccount != null) ...storedSession(signedInAccount.id),
@@ -64,7 +69,12 @@ Future<ProviderContainer> pumpApp(
   if (signedInAccount != null) {
     recordAuthenticationRequests(container, respondFromAuth: respondFromAuth);
     if (firstSyncCompleted) {
-      await completeFirstSync(tester, container, signedInAccount);
+      await completeFirstSync(
+        tester,
+        container,
+        signedInAccount,
+        profile: profile,
+      );
     }
   }
   await container.read(signedInAccountProvider.notifier).restore();
@@ -83,13 +93,14 @@ Future<ProviderContainer> pumpApp(
 }
 
 /// Stores the state after the first completed sync of [account] with its
-/// personal scope, so the sync core accepts writes without a round against a
-/// server.
+/// personal scope and [profile], so the sync core accepts writes without a
+/// round against a server.
 Future<void> completeFirstSync(
   WidgetTester tester,
   ProviderContainer container,
-  Account account,
-) => tester.runAsync(() {
+  Account account, {
+  AccountProfile? profile = confirmedProfile,
+}) => tester.runAsync(() {
   final database = container.read(appDatabaseProvider);
   // One transaction like the first sync: a second write in the same runAsync
   // would wait for the queries it triggers in the fake zone.
@@ -108,5 +119,16 @@ Future<void> completeFirstSync(
         .insert(
           SyncScopesCompanion.insert(scopeId: 'personal', kind: 'personal'),
         );
+    if (profile != null) {
+      await database
+          .into(database.accountProfiles)
+          .insert(
+            AccountProfilesCompanion.insert(
+              scopeId: 'personal',
+              displayName: profile.displayName,
+              displayNameConfirmed: profile.displayNameConfirmed,
+            ),
+          );
+    }
   });
 });

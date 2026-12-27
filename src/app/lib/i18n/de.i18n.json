@@ -37,7 +37,26 @@
       "invalidCredentials": "E-Mail oder Passwort stimmt nicht."
     },
     "signInFailed": "Die Anmeldung hat nicht geklappt. Bitte versuche es noch einmal.",
-    "legalNote": "Mit der Anmeldung stimmst du den AGB und der Datenschutzerklärung zu."
+    "legalNote": "Mit der Anmeldung stimmst du den AGB und der Datenschutzerklärung zu.",
+    "displayName": {
+      "title": "Wie sollen dich andere sehen?",
+      "description": "Dein Name erscheint nur in geteilten Listen.",
+      "confirm": "Weiter",
+      "continueOffline": "Ohne Internet weiter"
+    }
+  },
+  "displayName": {
+    "label": "Dein Name",
+    "errors": {
+      "empty": "Gib einen Namen ein.",
+      "tooLong": "Der Name ist zu lang (höchstens ${max: decimalPattern} Zeichen).",
+      "invalidCharacters": "Der Name enthält Zeichen, die nicht erlaubt sind.",
+      "offensive": "Dieser Name ist nicht erlaubt. Wähle einen anderen.",
+      "notPossible": "Dieser Name geht leider nicht. Wähle einen anderen.",
+      "changeLimit": "Du hast deinen Namen heute schon zu oft geändert. Möglich ist es wieder ab ${nextChangeAt: DateFormat(\"EEEE, HH:mm\")} Uhr.",
+      "unreachable": "Keine Verbindung. Prüfe dein Internet und versuche es noch einmal.",
+      "failed": "Das hat nicht geklappt. Bitte versuche es später noch einmal."
+    }
   },
   "home": {
     "settingsTooltip": "Einstellungen",
@@ -99,10 +118,16 @@
     "account": {
       "section": "Konto",
       "cardTitle": "Dein Konto",
-      "cardSubtitle": "Anzeigename folgt bald",
+      "cardSubtitleWithoutName": "Name, Sprache und mehr",
       "changeName": "Name ändern",
-      "comingSoon": "Kommt bald",
-      "comingSoonHint": "kommt bald",
+      "changeNameOffline": "Offline",
+      "changeNameOfflineHint": "nur mit Internet änderbar",
+      "nameUnknown": "Wird noch geladen",
+      "changeNameDialog": {
+        "title": "Name ändern",
+        "confirm": "Speichern",
+        "cancel": "Abbrechen"
+      },
       "signOut": "Abmelden",
       "signOutOfflineDialog": {
         "title": "Server nicht erreichbar",

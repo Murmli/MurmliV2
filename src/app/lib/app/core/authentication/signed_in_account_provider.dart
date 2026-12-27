@@ -9,6 +9,7 @@ import 'package:google_sign_in_platform_interface/google_sign_in_platform_interf
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
+import '../account_profile/account_profile.dart';
 import '../api/api_client_provider.dart';
 import '../flavor/flavor.dart';
 import '../flavor/flavor_provider.dart';
@@ -421,7 +422,13 @@ class SignedInAccount extends _$SignedInAccount {
           .read(apiClientProvider)
           .get<Map<String, Object?>>('/v1/users/me');
       if (response.data case {'id': final String id}) {
-        return await _storeSession(sessionToken: sessionToken, accountId: id);
+        return await _storeSession(
+          sessionToken: sessionToken,
+          account: Account(
+            id: id,
+            profileAtSignIn: accountProfileOf(response.data),
+          ),
+        );
       }
       await _abandonSession(sessionToken);
       _logFailure('account request', 'no account id');
@@ -438,14 +445,14 @@ class SignedInAccount extends _$SignedInAccount {
 
   Future<SignInResult> _storeSession({
     required String sessionToken,
-    required String accountId,
+    required Account account,
   }) async {
     try {
       await _secureStorage.write(
         key: _sessionKey,
         value: jsonEncode({
           'sessionToken': sessionToken,
-          'accountId': accountId,
+          'accountId': account.id,
         }),
       );
     } on PlatformException catch (error) {
@@ -453,7 +460,7 @@ class SignedInAccount extends _$SignedInAccount {
       _logFailure('session storage', error.code);
       return SignInResult.failed;
     }
-    state = Account(id: accountId);
+    state = account;
     return SignInResult.signedIn;
   }
 

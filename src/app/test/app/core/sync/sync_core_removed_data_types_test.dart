@@ -36,8 +36,8 @@ Map<String, Object?> _listScopeBlock() => scopeBlock(
 );
 
 void main() {
-  test('syncDataTypes registers the account settings and the three shopping '
-      'list data types', () async {
+  test('syncDataTypes registers the account profile, the account settings and '
+      'the three shopping list data types', () async {
     final container = createContainer(await createPreferences({}));
 
     final names = [
@@ -46,6 +46,7 @@ void main() {
     ];
 
     expect(names, [
+      'accountProfile',
       'accountSettings',
       'shoppingList',
       'shoppingListItem',
