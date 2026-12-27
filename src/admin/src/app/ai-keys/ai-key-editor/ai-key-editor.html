@@ -1,0 +1,68 @@
+<form [formRoot]="keyForm" class="flex max-w-xl flex-col gap-4" aria-label="Schlüssel anlegen">
+	<label hlmLabel class="flex-col items-stretch">
+		Anbieter
+		<select class="field" [formField]="keyForm.provider">
+			@for (provider of aiProviders; track provider) {
+				<option [value]="provider">{{ describeProvider(provider) }}</option>
+			}
+		</select>
+	</label>
+	@let nameField = keyForm.name();
+	@let hasNameError = (isRefused() || nameField.dirty()) && nameField.invalid();
+	<div class="flex flex-col gap-2">
+		<label hlmLabel class="flex-col items-stretch">
+			Name
+			<input type="text" autocomplete="off" class="field" [formField]="keyForm.name" [attr.aria-invalid]="hasNameError" [attr.aria-describedby]="nameField.name() + '-hint' + (hasNameError ? ' ' + nameField.name() + '-error' : '')">
+		</label>
+		<p class="text-muted-foreground" [id]="nameField.name() + '-hint'">Nur zur Unterscheidung, höchstens 100 Zeichen.</p>
+		@if (hasNameError) {
+			<p role="alert" appMessage="error" [id]="nameField.name() + '-error'">
+				@switch (nameField.errors()[0].kind) {
+					@case ("length") {
+						Gib einen Namen mit höchstens 100 Zeichen ein.
+					}
+					@case ("contains-key") {
+						Der Name darf keinen Schlüssel enthalten.
+					}
+				}
+			</p>
+		}
+	</div>
+	@let keyField = keyForm.key();
+	@let hasKeyError = (isRefused() || keyField.dirty()) && keyField.invalid();
+	<div class="flex flex-col gap-2">
+		<label hlmLabel class="flex-col items-stretch">
+			Schlüssel
+			<!-- Not a password field: the browser would offer to save the key -->
+			<input type="text" autocomplete="off" autocapitalize="none" spellcheck="false" class="field [-webkit-text-security:disc]" [formField]="keyForm.key" [attr.aria-invalid]="hasKeyError" [attr.aria-describedby]="keyField.name() + '-hint' + (hasKeyError ? ' ' + keyField.name() + '-error' : '')">
+		</label>
+		<p class="text-muted-foreground" [id]="keyField.name() + '-hint'">
+			Der Schlüssel muss zu genau einem Workspace gehören. Nach dem Speichern sind nur noch die letzten vier Zeichen zu sehen.
+		</p>
+		@if (hasKeyError) {
+			<p role="alert" appMessage="error" [id]="keyField.name() + '-error'">Ein Schlüssel hat 20 bis 500 Zeichen, ohne Leerzeichen, Komma und Anführungszeichen.</p>
+		}
+	</div>
+	@let currentStatus = status();
+	@if (currentStatus === "saving") {
+		<app-progress-message>Der Schlüssel wird getestet und gespeichert.</app-progress-message>
+	} @else if (currentStatus !== "idle") {
+		<app-ai-key-failure [failure]="currentStatus" />
+	}
+	<div class="flex flex-wrap gap-2">
+		<button hlmBtn type="submit" [attr.aria-disabled]="isBusy()">Speichern</button>
+		<button hlmBtn type="button" variant="outline" [attr.aria-disabled]="isBusy()" (click)="cancel()">Abbrechen</button>
+	</div>
+</form>
+<app-confirm-dialog heading="Schlüssel anlegen?" confirmLabel="Anlegen">
+	<dl class="confirmation-details">
+		<dt>Anbieter</dt>
+		<dd>{{ describeProvider(provider()) }}</dd>
+		<dt>Name</dt>
+		<dd>{{ name() }}</dd>
+		<dt>Schlüssel</dt>
+		<dd>{{ lastCharacters() }}</dd>
+		<dt>Position</dt>
+		<dd>{{ knownKeys().length + 1 }}</dd>
+	</dl>
+</app-confirm-dialog>

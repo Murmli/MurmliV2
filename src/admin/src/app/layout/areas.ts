@@ -2,6 +2,7 @@ import {
 	lucideChartColumn,
 	lucideCircleDollarSign,
 	lucideCoins,
+	lucideKeyRound,
 	lucideLayoutDashboard,
 	lucideSlidersHorizontal,
 } from "@ng-icons/lucide";
@@ -37,6 +38,7 @@ export const areas: readonly Area[] = [
 		pages: [
 			{ path: "/ki-verbrauch", label: "Verbrauch", icon: lucideChartColumn },
 			{ path: "/ki-preise", label: "Preise", icon: lucideCircleDollarSign },
+			{ path: "/ki-schluessel", label: "Schlüssel", icon: lucideKeyRound },
 		],
 	},
 ];

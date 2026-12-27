@@ -49,7 +49,6 @@ public sealed class AppHostFixture : IAsyncLifetime
             [
                 "--Parameters:better-auth-secret=murmli-test-better-auth-secret-0123456789",
                 "--Parameters:auth-service-key=murmli-test-auth-service-key",
-                "--Parameters:anthropic-api-keys=murmli-test-api-key",
                 "--Parameters:anthropic-model=murmli-test-model",
                 "--Parameters:revenuecat-api-key=murmli-test-revenuecat-key",
                 "--Parameters:revenuecat-project-id=murmli-test-project",

@@ -1,5 +1,7 @@
 using System.Net;
 using System.Text.Json;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Murmli.Backend.Api.Tests.Infrastructure;
 using Murmli.Backend.Data.Billing;
@@ -34,6 +36,8 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
     private static readonly TimeSpan[] RetryDelays = [TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(120)];
 
     private static readonly TimeSpan ClaimDuration = TimeSpan.FromMinutes(2);
+
+    private static readonly TimeSpan KeyCacheDuration = TimeSpan.FromMinutes(1);
 
     private static readonly string[] ApiKeys = ApiHost.AiProviderApiKeys.Split(',');
 
@@ -837,6 +841,56 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
                 ),
                 _ => throw new ArgumentOutOfRangeException(nameof(reason), reason, null),
             };
+    }
+
+    [Fact]
+    public async Task RunAsync_UnreadableKey_UsesTheNextOne()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString);
+        var (_, listId, _) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        api.AiProvider.AnswerWithText(OneArticle);
+        await new DatabaseAdministration(connectionString).MakeAiKeyUnreadableAsync(position: 1);
+        api.TimeProvider.Advance(KeyCacheDuration);
+
+        await ItemRefinementSteps.RunAsync(api);
+
+        Assert.Equal([ApiKeys[1]], api.AiProvider.Requests.Select(request => request.ApiKey));
+        Assert.Equal("Hafermilch", Assert.Single(await ShoppingListQueries.ReadItemsAsync(api, listId)).Name);
+    }
+
+    [Fact]
+    public async Task RunAsync_WithoutKey_CountsAFailedAttempt()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString, new Dictionary<string, string?> { ["Anthropic:ApiKeys"] = "none" });
+        await ItemRefinementSteps.CreateRawItemAsync(api);
+
+        await ItemRefinementSteps.RunAsync(api);
+
+        Assert.Empty(api.AiProvider.Requests);
+        Assert.Equal(1, Assert.Single(await ItemRefinementSteps.ReadRefinementsAsync(api)).FailedAttempts);
+    }
+
+    [Fact]
+    public async Task RunAsync_KeysUnreadableFromDatabase_CountsNoFailedAttempt()
+    {
+        var dataProtection = new DisturbedDataProtectionProvider();
+        await using var api = await ApiHost.StartAsync(
+            connectionString,
+            configureServices: services => services.AddSingleton<IDataProtectionProvider>(dataProtection)
+        );
+        var (_, listId, _) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        api.AiProvider.AnswerWithText(OneArticle);
+        api.TimeProvider.Advance(KeyCacheDuration);
+        dataProtection.IsDisturbed = true;
+
+        await Assert.ThrowsAsync<NpgsqlException>(() => ItemRefinementSteps.RunAsync(api));
+
+        Assert.Empty(api.AiProvider.Requests);
+        Assert.Equal(0, Assert.Single(await ItemRefinementSteps.ReadRefinementsAsync(api)).FailedAttempts);
+        dataProtection.IsDisturbed = false;
+        api.TimeProvider.Advance(ClaimDuration);
+        await ItemRefinementSteps.RunAsync(api);
+        Assert.Equal("Hafermilch", Assert.Single(await ShoppingListQueries.ReadItemsAsync(api, listId)).Name);
     }
 
     [Fact]

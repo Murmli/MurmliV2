@@ -1,0 +1,48 @@
+@switch (current()) {
+	@case (null) {}
+	@case ("rejected") {
+		<p role="alert" appMessage="error">
+			Der Server hat die Eingabe abgelehnt. Es wurde nichts gespeichert. Deine Eingabe ist noch da, bitte prüfe sie.
+		</p>
+	}
+	@case ("conflict") {
+		<p role="alert" appMessage="warning">
+			Die Schlüssel wurden inzwischen geändert, hier steht jetzt der aktuelle Stand. Es wurde nichts gespeichert, entscheide neu.
+		</p>
+	}
+	@case ("conflict-not-loaded") {
+		<p role="alert" appMessage="warning">
+			Die Schlüssel wurden inzwischen geändert, der aktuelle Stand konnte aber nicht geladen werden. Es wurde nichts gespeichert.
+		</p>
+	}
+	@case ("failed") {
+		<p role="alert" appMessage="error">Das Speichern ist fehlgeschlagen. Bitte versuche es erneut.</p>
+	}
+	@case ("outcome-unknown") {
+		<p role="alert" appMessage="warning">
+			Es ist unklar, ob die Änderung gespeichert wurde. Lade die Schlüssel neu, bevor du es noch einmal versuchst.
+		</p>
+	}
+	@default {
+		<p role="alert" appMessage="error">
+			@switch (current()) {
+				@case ("invalid") {
+					Der Anbieter kennt diesen Schlüssel nicht, oder er ist gesperrt oder abgelaufen.
+				}
+				@case ("forbidden") {
+					Der Schlüssel hat beim Anbieter nicht die nötigen Rechte.
+				}
+				@case ("exhausted") {
+					Das Guthaben oder Limit zu diesem Schlüssel ist erschöpft.
+				}
+				@case ("other") {
+					Der Anbieter hat den Testaufruf abgelehnt. Prüfe, ob der Schlüssel zu genau einem Workspace gehört.
+				}
+				@case ("unavailable") {
+					Der Anbieter ist gerade nicht erreichbar, der Schlüssel konnte nicht getestet werden.
+				}
+			}
+			Es wurde nichts gespeichert. Deine Eingabe ist noch da.
+		</p>
+	}
+}

@@ -255,6 +255,18 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
             [addPrice, changePrice, deletePrice],
             operation => Assert.True(operation.GetProperty("requestBody").GetProperty("content").TryGetProperty("application/json", out _))
         );
+        var keys = paths.GetProperty("/v1/admin/ai/keys");
+        AssertDescribedOperation(keys.GetProperty("get"), ["200", "403", "503"]);
+        var addKey = keys.GetProperty("post");
+        AssertDescribedOperation(addKey, ["200", "400", "403", "409", "410", "502", "503"]);
+        var moveKey = paths.GetProperty("/v1/admin/ai/keys/{keyId}/position").GetProperty("put");
+        AssertDescribedOperation(moveKey, ["204", "400", "403", "409", "410", "503"]);
+        var removeKey = paths.GetProperty("/v1/admin/ai/keys/{keyId}").GetProperty("delete");
+        AssertDescribedOperation(removeKey, ["204", "400", "403", "409", "410", "503"]);
+        Assert.All(
+            [addKey, moveKey, removeKey],
+            operation => Assert.True(operation.GetProperty("requestBody").GetProperty("content").TryGetProperty("application/json", out _))
+        );
         var searchAccounts = paths.GetProperty(AdminAccountSteps.SearchPath).GetProperty("post");
         AssertDescribedOperation(searchAccounts, ["200", "400", "403", "503"]);
         var readCredits = paths.GetProperty(AdminAccountSteps.CreditsPath).GetProperty("post");
@@ -277,6 +289,10 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
         Assert.True(schemas.TryGetProperty("AiModelPriceAdditionRequest", out _));
         Assert.True(schemas.TryGetProperty("AiModelPriceChangeRequest", out _));
         Assert.True(schemas.TryGetProperty("AiModelPriceDeletionRequest", out _));
+        Assert.True(schemas.TryGetProperty("AiKeyListResponse", out _));
+        Assert.True(schemas.TryGetProperty("AiKeyAdditionRequest", out _));
+        Assert.True(schemas.TryGetProperty("AiKeyMoveRequest", out _));
+        Assert.True(schemas.TryGetProperty("AiKeyRemovalRequest", out _));
         Assert.True(schemas.TryGetProperty("AdminSettingListResponse", out _));
         Assert.True(schemas.TryGetProperty("AdminSettingChangeRequest", out _));
         Assert.True(schemas.TryGetProperty("AdminSettingChangeListResponse", out _));

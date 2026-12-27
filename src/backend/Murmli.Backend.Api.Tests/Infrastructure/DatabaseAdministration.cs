@@ -173,6 +173,10 @@ internal sealed class DatabaseAdministration(string connectionString)
             ("outputPerMillionTokens", outputPerMillionTokens)
         );
 
+    // Like a key whose key ring entry was encrypted with a lost certificate
+    public Task MakeAiKeyUnreadableAsync(int position) =>
+        UpdateSingleRowAsync("UPDATE ai.provider_keys SET protected_key = 'unreadable' WHERE position = @position", ("position", position));
+
     public Task SetSharedSubscriptionJoinStateAsync(Guid joinId, string state) =>
         UpdateSingleRowAsync(
             "UPDATE billing.shared_subscription_joins SET state = @state WHERE id = @target",
@@ -354,8 +358,49 @@ internal sealed class DatabaseAdministration(string connectionString)
     public Task<HeldTransaction> LockAiModelPriceRowAsync(Guid priceId) =>
         HoldAsync("SELECT id FROM ai.model_prices WHERE id = @target FOR UPDATE", priceId);
 
+    public Task<HeldTransaction> LockAiKeyListsAsync() =>
+        HoldAsync("SELECT provider FROM ai.provider_key_lists FOR UPDATE", target: null);
+
+    public Task<HeldTransaction> BeginAiKeyListInsertAsync(string provider) =>
+        HoldAsync("INSERT INTO ai.provider_key_lists (provider, version) VALUES (@provider, 1)", target: null, ("provider", provider));
+
     public Task<HeldTransaction> BeginLastRequestUpdateAsync(Guid userId, DateOnly lastRequestOn) =>
         HoldAsync("UPDATE identity.users SET last_request_on = @lastRequestOn WHERE id = @target RETURNING id", userId, ("lastRequestOn", lastRequestOn));
+
+    // Looks into every column of every table, so a value cannot hide in one that a test forgot
+    public async Task<IReadOnlyList<string>> FindTablesContainingAsync(string text)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var connection = new NpgsqlConnection(connectionStringBuilder.ConnectionString);
+        await connection.OpenAsync(cancellationToken);
+        var tables = new List<string>();
+        await using (
+            var tableCommand = new NpgsqlCommand(
+                "SELECT format('%I.%I', schemaname, tablename) FROM pg_tables WHERE schemaname NOT IN ('pg_catalog', 'information_schema')",
+                connection
+            )
+        )
+        {
+            await using var reader = await tableCommand.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                tables.Add(reader.GetString(0));
+            }
+        }
+
+        var tablesWithText = new List<string>();
+        foreach (var table in tables)
+        {
+            await using var command = new NpgsqlCommand($"SELECT EXISTS (SELECT FROM {table} AS entry WHERE strpos(entry::text, @text) > 0)", connection);
+            command.Parameters.AddWithValue("text", text);
+            if ((bool)(await command.ExecuteScalarAsync(cancellationToken))!)
+            {
+                tablesWithText.Add(table);
+            }
+        }
+
+        return tablesWithText;
+    }
 
     public async Task<long> CountOpenTransactionsAsync()
     {

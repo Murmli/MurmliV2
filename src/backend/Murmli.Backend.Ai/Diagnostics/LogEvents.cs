@@ -19,4 +19,6 @@ internal static class LogEvents
     public const int AiCallFailed = 5013;
 
     public const int AiAnswerUnusable = 5014;
+
+    public const int AiKeyUnreadable = 5015;
 }

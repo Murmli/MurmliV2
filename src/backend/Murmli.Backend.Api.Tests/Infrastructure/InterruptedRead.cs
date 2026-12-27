@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace Murmli.Backend.Api.Tests.Infrastructure;
 
-internal sealed class InterruptedSharedSubscriptionRead : DbCommandInterceptor
+internal sealed class InterruptedRead(string table) : DbCommandInterceptor
 {
     public int StatementsUntilInterruption { get; set; }
 
@@ -18,7 +18,7 @@ internal sealed class InterruptedSharedSubscriptionRead : DbCommandInterceptor
     {
         if (
             StatementsUntilInterruption > 0
-            && command.CommandText.Contains("billing.shared_subscription", StringComparison.Ordinal)
+            && command.CommandText.Contains(table, StringComparison.Ordinal)
             && --StatementsUntilInterruption == 0
         )
         {

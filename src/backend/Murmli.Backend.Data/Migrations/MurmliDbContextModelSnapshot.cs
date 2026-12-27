@@ -244,6 +244,105 @@ namespace Murmli.Backend.Data.Migrations
                     b.ToTable("model_price_changes", "ai");
                 });
 
+            modelBuilder.Entity("Murmli.Backend.Data.Ai.AiProviderKey", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("LastCharacters")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("last_characters");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<string>("ProtectedKey")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("protected_key");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("provider");
+
+                    b.HasKey("Id")
+                        .HasName("pk_provider_keys");
+
+                    b.ToTable("provider_keys", "ai");
+                });
+
+            modelBuilder.Entity("Murmli.Backend.Data.Ai.AiProviderKeyChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<string>("LastCharacters")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("last_characters");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<int?>("NewPosition")
+                        .HasColumnType("integer")
+                        .HasColumnName("new_position");
+
+                    b.Property<int?>("OldPosition")
+                        .HasColumnType("integer")
+                        .HasColumnName("old_position");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("provider");
+
+                    b.HasKey("Id")
+                        .HasName("pk_provider_key_changes");
+
+                    b.HasIndex("AccountId")
+                        .HasDatabaseName("ix_provider_key_changes_account_id");
+
+                    b.ToTable("provider_key_changes", "ai");
+                });
+
+            modelBuilder.Entity("Murmli.Backend.Data.Ai.AiProviderKeyList", b =>
+                {
+                    b.Property<string>("Provider")
+                        .HasColumnType("text")
+                        .HasColumnName("provider");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.HasKey("Provider")
+                        .HasName("pk_provider_key_lists");
+
+                    b.ToTable("provider_key_lists", "ai");
+                });
+
             modelBuilder.Entity("Murmli.Backend.Data.Ai.AiUsage", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1653,6 +1752,15 @@ namespace Murmli.Backend.Data.Migrations
                         .HasForeignKey("AccountId")
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_model_price_changes_users_account_id");
+                });
+
+            modelBuilder.Entity("Murmli.Backend.Data.Ai.AiProviderKeyChange", b =>
+                {
+                    b.HasOne("Murmli.Backend.Data.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_provider_key_changes_users_account_id");
                 });
 
             modelBuilder.Entity("Murmli.Backend.Data.Ai.ItemRefinement", b =>

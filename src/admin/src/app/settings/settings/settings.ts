@@ -5,13 +5,13 @@ import { HlmButtonImports } from "@spartan-ng/helm/button";
 import { HlmCardImports } from "@spartan-ng/helm/card";
 import { HlmTableImports } from "@spartan-ng/helm/table";
 import { CopyText } from "../../shared/copy-text/copy-text";
+import { describeSeconds } from "../../shared/duration";
 import { Message } from "../../shared/message/message";
 import { ProgressMessage } from "../../shared/progress-message/progress-message";
 import type { Setting } from "../setting";
 import { SettingItem } from "../setting-item/setting-item";
 import { SettingStore } from "../setting-store";
 import { findSettingText } from "../setting-text";
-import { describeSeconds } from "../setting-value";
 
 interface SettingSection {
 	readonly heading: string;
