@@ -18,12 +18,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../helpers/account_profiles.dart';
 import '../../../helpers/pump/pump_app.dart';
-
-const _unconfirmedProfile = AccountProfile(
-  displayName: 'Murmli 1',
-  displayNameConfirmed: false,
-);
 
 void main() {
   group('AppRouter', () {
@@ -116,7 +112,7 @@ void main() {
     testWidgets('start with an unconfirmed name shows the name step', (
       tester,
     ) async {
-      await pumpWithProfile(tester, _unconfirmedProfile);
+      await pumpWithProfile(tester, unconfirmedProfile);
 
       expect(find.byType(DisplayNamePage), findsOneWidget);
       expect(find.byType(HomePage), findsNothing);
@@ -135,7 +131,7 @@ void main() {
     ) async {
       final container = await pumpWithProfile(
         tester,
-        _unconfirmedProfile,
+        unconfirmedProfile,
         networkAvailable: false,
       );
       expect(find.byType(HomePage), findsOneWidget);
@@ -158,7 +154,7 @@ void main() {
     testWidgets('a returning network keeps the open name step with its text', (
       tester,
     ) async {
-      final container = await pumpWithProfile(tester, _unconfirmedProfile);
+      final container = await pumpWithProfile(tester, unconfirmedProfile);
       await tester.enterText(find.byType(TextField), 'Anna');
 
       container.read(networkAvailableProvider.notifier).state = false;
@@ -172,7 +168,7 @@ void main() {
 
     testWidgets('navigating to settings with an unconfirmed name shows the '
         'name step', (tester) async {
-      await pumpWithProfile(tester, _unconfirmedProfile);
+      await pumpWithProfile(tester, unconfirmedProfile);
 
       unawaited(
         tester

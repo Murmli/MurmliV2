@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:app/app/core/account_profile/account_profile.dart';
 import 'package:app/app/core/api/problems/api_failure_reader.dart';
 import 'package:app/app/core/authentication/account.dart';
 import 'package:app/app/core/database/app_database.dart';
@@ -18,14 +17,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../helpers/account_profiles.dart';
 import '../../../helpers/authentication.dart';
 import '../../../helpers/fakes/http_client_adapter.dart';
 import '../../../helpers/pump/pump_app.dart';
-
-const _randomProfile = AccountProfile(
-  displayName: 'Murmli 1',
-  displayNameConfirmed: false,
-);
 
 void main() {
   final germanTranslations = AppLocale.de.buildSync();
@@ -47,7 +42,7 @@ void main() {
   Future<ProviderContainer> pumpNameStep(WidgetTester tester) => pumpApp(
     tester,
     signedInAccount: const Account(id: 'account'),
-    profile: _randomProfile,
+    profile: unconfirmedProfile,
     overrides: [inBackground],
   );
 
@@ -64,6 +59,22 @@ void main() {
 
   Iterable<RequestOptions> changesIn(RecordingHttpClientAdapter api) =>
       api.requests.where((request) => request.method == 'PUT');
+
+  Future<void> confirmOnAnotherDevice(
+    WidgetTester tester,
+    ProviderContainer container,
+  ) => tester.runAsync(() {
+    final database = container.read(appDatabaseProvider);
+    return database
+        .into(database.accountProfiles)
+        .insertOnConflictUpdate(
+          AccountProfilesCompanion.insert(
+            scopeId: 'personal',
+            displayName: confirmedProfile.displayName,
+            displayNameConfirmed: confirmedProfile.displayNameConfirmed,
+          ),
+        );
+  });
 
   Finder confirmButton() => find.byType(FilledButton);
 
@@ -214,19 +225,8 @@ void main() {
       tester,
     ) async {
       final container = await pumpNameStep(tester);
-      final database = container.read(appDatabaseProvider);
 
-      await tester.runAsync(
-        () => database
-            .into(database.accountProfiles)
-            .insertOnConflictUpdate(
-              AccountProfilesCompanion.insert(
-                scopeId: 'personal',
-                displayName: 'Anna',
-                displayNameConfirmed: true,
-              ),
-            ),
-      );
+      await confirmOnAnotherDevice(tester, container);
       await tester.pumpAndSettle();
 
       expect(find.byType(HomePage), findsOneWidget);

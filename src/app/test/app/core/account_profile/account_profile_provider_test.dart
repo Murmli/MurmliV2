@@ -6,6 +6,7 @@ import 'package:app/app/core/database/app_database.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../helpers/account_profiles.dart';
 import '../sync/sync_test_setup.dart';
 
 void main() {
@@ -18,13 +19,6 @@ void main() {
     harness.container.listen(accountProfileProvider, (_, _) {});
   });
 
-  Map<String, Object?> profileRecord(String name, {required bool confirmed}) =>
-      {
-        'dataType': 'accountProfile',
-        'id': personalScopeId,
-        'fields': {'displayName': name, 'displayNameConfirmed': confirmed},
-      };
-
   Future<AccountProfile?> readProfile() async {
     await pumpEventQueue();
     return harness.container.read(accountProfileProvider).requireValue;
@@ -35,15 +29,9 @@ void main() {
     expect(await readProfile(), isNull);
 
     await harness.completeFirstRound(
-      records: [profileRecord('Murmli 1', confirmed: false)],
+      records: [accountProfileRecord(unconfirmedProfile)],
     );
-    expect(
-      await readProfile(),
-      const AccountProfile(
-        displayName: 'Murmli 1',
-        displayNameConfirmed: false,
-      ),
-    );
+    expect(await readProfile(), unconfirmedProfile);
 
     harness.server.answer(
       (_) => harness.response(
@@ -51,21 +39,18 @@ void main() {
         scopes: [
           scopeBlock(
             personalScopeId,
-            records: [profileRecord('Anna', confirmed: true)],
+            records: [accountProfileRecord(confirmedProfile)],
           ),
         ],
       ),
     );
     await harness.core.runRound();
-    expect(
-      await readProfile(),
-      const AccountProfile(displayName: 'Anna', displayNameConfirmed: true),
-    );
+    expect(await readProfile(), confirmedProfile);
   });
 
   test('accountProfile is unknown after signing out', () async {
     await harness.completeFirstRound(
-      records: [profileRecord('Anna', confirmed: true)],
+      records: [accountProfileRecord(confirmedProfile)],
     );
     expect(await readProfile(), isNotNull);
 
@@ -77,7 +62,7 @@ void main() {
   test('accountProfile hides the profile of another account that is not '
       'wiped yet', () async {
     await harness.completeFirstRound(
-      records: [profileRecord('Anna', confirmed: true)],
+      records: [accountProfileRecord(confirmedProfile)],
     );
 
     await harness.database

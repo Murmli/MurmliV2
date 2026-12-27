@@ -17,16 +17,13 @@ import 'package:hooks_riverpod/misc.dart' show Override;
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../account_profiles.dart';
 import '../authentication.dart';
 import '../preferences.dart';
 import '../provider_container.dart';
 
 const pumpedAppVersion = '1.2.3';
 const pumpedBuildNumber = '45';
-const confirmedProfile = AccountProfile(
-  displayName: 'Anna',
-  displayNameConfirmed: true,
-);
 
 Future<ProviderContainer> pumpApp(
   WidgetTester tester, {
@@ -96,8 +93,8 @@ Future<ProviderContainer> pumpApp(
 }
 
 /// Stores the state after the first completed sync of [account] with its
-/// personal scope and [profile], so the sync core accepts writes without a round against a
-/// server.
+/// personal scope and [profile], so the sync core accepts writes without a
+/// round against a server.
 Future<void> completeFirstSync(
   WidgetTester tester,
   ProviderContainer container,

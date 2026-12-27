@@ -3,6 +3,7 @@ import 'dart:collection';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:app/app/core/account_profile/account_profile.dart';
 import 'package:app/app/core/api/api_client_provider.dart';
 import 'package:app/app/core/crash_reporting/crash_reporter_provider.dart';
 import 'package:app/app/core/database/app_database.dart';
@@ -357,6 +358,15 @@ Map<String, Object?> serverRecord(
   'dataType': dataType.name,
   'id': recordId,
   'fields': {dataType.field: value},
+};
+
+Map<String, Object?> accountProfileRecord(AccountProfile profile) => {
+  'dataType': 'accountProfile',
+  'id': personalScopeId,
+  'fields': {
+    'displayName': profile.displayName,
+    'displayNameConfirmed': profile.displayNameConfirmed,
+  },
 };
 
 Map<String, Object?> serverMember(

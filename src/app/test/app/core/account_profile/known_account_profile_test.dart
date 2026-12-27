@@ -13,15 +13,11 @@ import 'package:app/app/core/sync/sync_scheduler.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../helpers/account_profiles.dart';
 import '../../../helpers/authentication.dart';
 import '../../../helpers/fakes/http_client_adapter.dart';
 import '../sync/sync_test_setup.dart';
 
-const _random = AccountProfile(
-  displayName: 'Murmli 1',
-  displayNameConfirmed: false,
-);
-const _anna = AccountProfile(displayName: 'Anna', displayNameConfirmed: true);
 const _bea = AccountProfile(displayName: 'Bea', displayNameConfirmed: true);
 
 Map<String, Object?> _userWith(AccountProfile profile) => {
@@ -38,15 +34,6 @@ ResponseBody _problem(
   'type': ?(code == null ? null : '$apiProblemTypePrefix$code'),
   ...fields,
 }, statusCode: status);
-
-Map<String, Object?> _recordOf(AccountProfile profile) => {
-  'dataType': 'accountProfile',
-  'id': personalScopeId,
-  'fields': {
-    'displayName': profile.displayName,
-    'displayNameConfirmed': profile.displayNameConfirmed,
-  },
-};
 
 void main() {
   late SyncTestHarness harness;
@@ -78,7 +65,7 @@ void main() {
   Map<String, Object?> laterRound(AccountProfile profile) => harness.response(
     token: 'later-token',
     scopes: [
-      scopeBlock(personalScopeId, records: [_recordOf(profile)]),
+      scopeBlock(personalScopeId, records: [accountProfileRecord(profile)]),
     ],
   );
 
@@ -106,10 +93,13 @@ void main() {
     test(
       'sign-in with a profile in the answer knows it before any round',
       () async {
-        await signInAgain(_userWith(_random));
+        await signInAgain(_userWith(unconfirmedProfile));
 
-        expect(harness.container.read(knownAccountProfileProvider), _random);
-        expect(await readKnown(), _random);
+        expect(
+          harness.container.read(knownAccountProfileProvider),
+          unconfirmedProfile,
+        );
+        expect(await readKnown(), unconfirmedProfile);
       },
     );
 
@@ -133,11 +123,13 @@ void main() {
 
     test('the answer of the sign-in wins over the profile stored earlier until '
         'a round changes that', () async {
-      await harness.completeFirstRound(records: [_recordOf(_random)]);
-      expect(await readKnown(), _random);
+      await harness.completeFirstRound(
+        records: [accountProfileRecord(unconfirmedProfile)],
+      );
+      expect(await readKnown(), unconfirmedProfile);
 
-      await signInAgain(_userWith(_anna));
-      expect(await readKnown(), _anna);
+      await signInAgain(_userWith(confirmedProfile));
+      expect(await readKnown(), confirmedProfile);
 
       await completeLaterRound(_bea);
       expect(await readKnown(), _bea);
@@ -146,8 +138,10 @@ void main() {
     test(
       'changing the name sends it, takes the answer over and runs a round',
       () async {
-        await harness.completeFirstRound(records: [_recordOf(_random)]);
-        answerChange = () async => jsonResponse(_userWith(_anna));
+        await harness.completeFirstRound(
+          records: [accountProfileRecord(unconfirmedProfile)],
+        );
+        answerChange = () async => jsonResponse(_userWith(confirmedProfile));
 
         expect(await change('Anna '), const DisplayNameChanged());
 
@@ -155,14 +149,14 @@ void main() {
         expect(request.method, 'PUT');
         expect(request.uri.path, '/v1/users/me/display-name');
         expect(request.data, {'displayName': 'Anna '});
-        expect(await readKnown(), _anna);
+        expect(await readKnown(), confirmedProfile);
         expect(api.requests.last.uri.path, '/v1/sync');
       },
     );
 
     test('an older round that finishes after the confirmation does not bring '
         'the unconfirmed name back', () async {
-      await signInAgain(_userWith(_random));
+      await signInAgain(_userWith(unconfirmedProfile));
       final olderRound = harness.server.answerAfterRelease(
         (_) => harness.response(
           token: firstToken,
@@ -171,27 +165,29 @@ void main() {
             scopeBlock(
               personalScopeId,
               fullState: true,
-              records: [_recordOf(_random)],
+              records: [accountProfileRecord(unconfirmedProfile)],
             ),
           ],
         ),
       );
       final outcome = harness.core.runRound();
       await olderRound.arrived;
-      answerChange = () async => jsonResponse(_userWith(_anna));
+      answerChange = () async => jsonResponse(_userWith(confirmedProfile));
       await change('Anna');
 
       olderRound.release();
       expect(await outcome, roundOutcome);
 
-      expect(await readKnown(), _anna);
+      expect(await readKnown(), confirmedProfile);
     });
 
     test('a name changed on another device replaces the held answer', () async {
-      await harness.completeFirstRound(records: [_recordOf(_random)]);
-      answerChange = () async => jsonResponse(_userWith(_anna));
+      await harness.completeFirstRound(
+        records: [accountProfileRecord(unconfirmedProfile)],
+      );
+      answerChange = () async => jsonResponse(_userWith(confirmedProfile));
       await change('Anna');
-      expect(await readKnown(), _anna);
+      expect(await readKnown(), confirmedProfile);
 
       harness.server.answer((_) => laterRound(_bea));
       await harness.container.read(syncSchedulerProvider).syncNow();
@@ -200,7 +196,7 @@ void main() {
     });
 
     test('the end of the session clears the held answer', () async {
-      await signInAgain(_userWith(_anna));
+      await signInAgain(_userWith(confirmedProfile));
 
       await harness.container.read(signedInAccountProvider.notifier).signOut();
 
@@ -282,7 +278,7 @@ void main() {
       expect(api.requests, hasLength(1));
       await harness.container.read(signedInAccountProvider.notifier).signOut();
 
-      answer.complete(jsonResponse(_userWith(_anna)));
+      answer.complete(jsonResponse(_userWith(confirmedProfile)));
 
       expect(await result, const DisplayNameChangeFailed());
       expect(await readKnown(), isNull);
