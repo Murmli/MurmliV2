@@ -15,6 +15,10 @@ abstract interface class ShoppingListRepository {
   /// confirmed a list created on this device.
   Stream<List<ShoppingListMember>> watchMembers(String listId);
 
+  /// The active and the former members by id, to name the person behind a
+  /// change.
+  Stream<Map<String, ShoppingListMember>> watchPeople(String listId);
+
   Future<String> createList(String name);
 
   Future<void> renameList(String listId, String name);

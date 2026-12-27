@@ -98,7 +98,7 @@ final _contracts = <_Contract>[
       'changedAt': time,
       'changedBy': null,
     },
-    onUpdate: (time) => {'changedAt': time},
+    onUpdate: (time) => {'changedAt': time, 'changedBy': null},
     read: (database, recordId) async {
       final row = await (database.select(
         database.shoppingListItems,

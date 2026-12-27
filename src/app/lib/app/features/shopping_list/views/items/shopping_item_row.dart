@@ -11,7 +11,9 @@ import '../../../../ui_kit/foundations/app_haptics.dart';
 import '../../../../ui_kit/foundations/app_spacing.dart';
 import '../../../../ui_kit/foundations/app_typography.dart';
 import '../../models/items/shopping_item.dart';
+import '../../models/sharing/members/shopping_list_member.dart';
 import 'quantity_label.dart';
+import 'shopping_item_amount.dart';
 import 'shopping_recipe_line.dart';
 
 const double _stackedQuantityTextScale = 1.5;
@@ -24,6 +26,7 @@ class ShoppingItemRow extends StatelessWidget {
     required this.onOpenMenu,
     required this.onEdit,
     required this.onDelete,
+    this.lastChangedBy,
     super.key,
   });
 
@@ -35,6 +38,9 @@ class ShoppingItemRow extends StatelessWidget {
   final VoidCallback onOpenMenu;
   final VoidCallback onEdit;
   final Future<bool> Function() onDelete;
+
+  /// The other person whose circle the row shows.
+  final ShoppingListMember? lastChangedBy;
 
   @override
   Widget build(BuildContext context) {
@@ -91,7 +97,8 @@ class ShoppingItemRow extends StatelessWidget {
                           ),
                           child: _RowContent(
                             item: item,
-                            onQuantityTap: toggleChecked,
+                            lastChangedBy: lastChangedBy,
+                            onAmountTap: toggleChecked,
                           ),
                         ),
                       ),
@@ -133,10 +140,15 @@ class ShoppingItemRow extends StatelessWidget {
 }
 
 class _RowContent extends StatelessWidget {
-  const _RowContent({required this.item, required this.onQuantityTap});
+  const _RowContent({
+    required this.item,
+    required this.lastChangedBy,
+    required this.onAmountTap,
+  });
 
   final ShoppingItem item;
-  final VoidCallback onQuantityTap;
+  final ShoppingListMember? lastChangedBy;
+  final VoidCallback onAmountTap;
 
   @override
   Widget build(BuildContext context) {
@@ -145,13 +157,12 @@ class _RowContent extends StatelessWidget {
     final quantity = quantityLabel(context.t, item);
     final stacksQuantity =
         MediaQuery.textScalerOf(context).scale(1) >= _stackedQuantityTextScale;
-    final quantityTarget = _QuantityTarget(
+    final amount = ShoppingItemAmount(
       quantity: quantity,
       isChecked: item.checked,
-      alignment: stacksQuantity
-          ? AlignmentDirectional.centerStart
-          : AlignmentDirectional.centerEnd,
-      onTap: onQuantityTap,
+      isStacked: stacksQuantity,
+      lastChangedBy: lastChangedBy,
+      onTap: onAmountTap,
     );
     final details = Column(
       mainAxisSize: MainAxisSize.min,
@@ -168,7 +179,7 @@ class _RowContent extends StatelessWidget {
         ),
         if (!item.checked && recipeLink != null)
           ShoppingRecipeLine(recipeName: recipeLink.recipeName),
-        if (stacksQuantity && quantity != null) quantityTarget,
+        if (stacksQuantity) amount,
       ],
     );
     return Row(
@@ -182,54 +193,8 @@ class _RowContent extends StatelessWidget {
             child: details,
           ),
         ),
-        if (!stacksQuantity) quantityTarget,
+        if (!stacksQuantity) amount,
       ],
-    );
-  }
-}
-
-class _QuantityTarget extends StatelessWidget {
-  const _QuantityTarget({
-    required this.quantity,
-    required this.isChecked,
-    required this.alignment,
-    required this.onTap,
-  });
-
-  final String? quantity;
-  final bool isChecked;
-  final AlignmentDirectional alignment;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final quantity = this.quantity;
-    final colors = context.colors;
-    // Not a button of its own for screen readers: the quantity stays in the
-    // row's label and the check target names the same action.
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      excludeFromSemantics: true,
-      onTap: onTap,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(
-          minWidth: kMinInteractiveDimension,
-          minHeight: kMinInteractiveDimension,
-        ),
-        child: Align(
-          alignment: alignment,
-          widthFactor: 1,
-          heightFactor: 1,
-          child: quantity == null
-              ? null
-              : Text(
-                  quantity,
-                  style: TextTheme.of(context).labelLarge?.copyWith(
-                    color: isChecked ? colors.inkTertiary : colors.inkSecondary,
-                  ),
-                ),
-        ),
-      ),
     );
   }
 }

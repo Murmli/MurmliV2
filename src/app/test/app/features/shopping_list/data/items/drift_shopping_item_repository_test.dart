@@ -19,7 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../core/sync/sync_test_setup.dart';
 import '../lists/drift_shopping_list_repository_test.dart'
-    show listBlock, ownMember, throwsLimit;
+    show listBlock, otherMember, ownMember, throwsLimit;
 
 const listId = 'list-a';
 
@@ -31,6 +31,8 @@ Map<String, Object?> serverItem(
   String category = 'dairy',
   bool checked = false,
   int createdAt = 1,
+  int? changedAt,
+  String? changedBy,
 }) => {
   'dataType': 'shoppingListItem',
   'id': itemId,
@@ -42,7 +44,8 @@ Map<String, Object?> serverItem(
     'checked': checked,
     'language': 'en',
     'createdAt': createdAt,
-    'changedAt': createdAt,
+    'changedAt': changedAt ?? createdAt,
+    'changedBy': changedBy,
   },
 };
 
@@ -183,7 +186,7 @@ void main() {
       expect(item.language, 'de');
       expect(item.createdAt, harness.now);
       expect(item.changedAt, harness.now);
-      expect(item.changedBy, isNull);
+      expect(item.changedBy, 'own-member');
     });
 
     test('shows the items in creation order and in id order for the same '
@@ -458,6 +461,113 @@ void main() {
       await repository.addItems('list-b', [draft('Milk')], language: 'en');
 
       expect(await readItemRows(), hasLength(2));
+    });
+  });
+
+  group('last change', () {
+    const hold = Duration(minutes: 1);
+
+    Future<ShoppingItem> readItem() async =>
+        (await repository.watchItems(listId).first).single;
+
+    Future<(String?, int)> readLastChange() async {
+      final item = await readItem();
+      return (item.changedBy, item.changedAt.millisecondsSinceEpoch);
+    }
+
+    Future<void> receive({required String token, required Object? item}) async {
+      harness.server.answer(
+        (_) => harness.response(
+          token: token,
+          scopes: [
+            scopeBlock(
+              listId,
+              kind: 'shoppingList',
+              records: [item],
+              members: [ownMember('owner'), otherMember('anna', 'Anna')],
+            ),
+          ],
+        ),
+      );
+      await harness.core.runRound();
+    }
+
+    setUp(
+      () => harness.completeFirstRound(
+        scopes: [
+          listBlock(
+            listId,
+            'Alpha',
+            items: [serverItem('item', changedAt: 5000, changedBy: 'anna')],
+            otherMembers: [otherMember('anna', 'Anna')],
+          ),
+        ],
+      ),
+    );
+
+    test('an own change without a round names the own member', () async {
+      expect(await readLastChange(), ('anna', 5000));
+
+      await repository.setChecked('item', checked: true);
+
+      expect((await readItem()).changedBy, 'own-member');
+      expect(harness.server.requests, hasLength(1));
+    });
+
+    test('an own change still waiting stays the last one after a response '
+        'with a change of another person', () async {
+      await repository.setChecked('item', checked: true, hold: hold);
+
+      await receive(
+        token: 'second',
+        item: serverItem(
+          'item',
+          name: 'Oat milk',
+          changedAt: 6000,
+          changedBy: 'anna',
+        ),
+      );
+
+      final item = await readItem();
+      expect(
+        (item.name, item.checked, item.changedBy),
+        ('Oat milk', true, 'own-member'),
+      );
+    });
+
+    test('taking back a held check restores person and time', () async {
+      final held = await repository.setChecked(
+        'item',
+        checked: true,
+        hold: hold,
+      );
+      expect((await readItem()).changedBy, 'own-member');
+
+      expect(await repository.withdraw(held), isTrue);
+
+      expect(await readLastChange(), ('anna', 5000));
+    });
+
+    test('taking back a held deletion restores person and time', () async {
+      final held = await repository.deleteItems(['item'], hold: hold);
+      expect(await repository.watchItems(listId).first, isEmpty);
+
+      expect(await repository.withdraw(held), isTrue);
+
+      expect(await readLastChange(), ('anna', 5000));
+    });
+
+    test('taking back a held deletion after a change of another person '
+        'shows that person and time', () async {
+      final held = await repository.deleteItems(['item'], hold: hold);
+      await receive(
+        token: 'second',
+        item: serverItem('item', changedAt: 6000, changedBy: 'own-member'),
+      );
+
+      expect(await repository.withdraw(held), isTrue);
+
+      expect(await readLastChange(), ('own-member', 6000));
     });
   });
 

@@ -13,6 +13,8 @@ const _otherNames = [
 
 const maxSampleMemberCount = 9;
 
+final sampleOtherMember = sampleMembers(2).last;
+
 /// The own person and up to eight others, the first of whom owns the list
 /// unless [isOwner].
 List<ShoppingListMember> sampleMembers(int count, {bool isOwner = true}) => [

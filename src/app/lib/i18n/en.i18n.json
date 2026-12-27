@@ -463,7 +463,15 @@
       "alternative": "Find alternative",
       "showRecipe": "Show recipe",
       "comingSoon": "Soon",
-      "comingSoonHint": "coming soon"
+      "comingSoonHint": "coming soon",
+      "lastChange": {
+        "by": "Last changed by $name",
+        "byYou": "Last changed by you",
+        "unnamedPerson": "someone without a name",
+        "today": "$change, today at ${time: DateFormat(\"h:mm a\")}",
+        "yesterday": "$change, yesterday at ${time: DateFormat(\"h:mm a\")}",
+        "otherDay": "$change, on ${date: DateFormat(\"MMM d, y\")} at ${time: DateFormat(\"h:mm a\")}"
+      }
     },
     "deletion": {
       "single": "“$name” deleted",

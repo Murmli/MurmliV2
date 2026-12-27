@@ -1,19 +1,23 @@
 import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
+import 'package:app/app/features/shopping_list/models/items/shopping_item_last_change.dart';
 import 'package:app/app/features/shopping_list/views/menus/shopping_item_menu_view.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:murmli_widgetbook/support/previews/sheet_preview.dart';
 import 'package:murmli_widgetbook/support/shopping_list/sample_items.dart';
+import 'package:murmli_widgetbook/support/shopping_list/sample_members.dart';
 import 'package:widgetbook/widgetbook.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
-Widget _menu(ShoppingItem item) => SheetPreview(
-  builder: (context, close) => ShoppingItemMenuView(
-    item: item,
-    onEdit: () {},
-    onChangeCategory: () {},
-    onDelete: () {},
-  ),
-);
+Widget _menu(ShoppingItem item, {ShoppingItemLastChange? lastChange}) =>
+    SheetPreview(
+      builder: (context, close) => ShoppingItemMenuView(
+        item: item,
+        lastChange: lastChange,
+        onEdit: () {},
+        onChangeCategory: () {},
+        onDelete: () {},
+      ),
+    );
 
 @widgetbook.UseCase(
   name: 'Default',
@@ -22,6 +26,26 @@ Widget _menu(ShoppingItem item) => SheetPreview(
 )
 Widget defaultShoppingItemMenuView(BuildContext context) =>
     _menu(openSampleItem);
+
+@widgetbook.UseCase(
+  name: 'Last change',
+  type: ShoppingItemMenuView,
+  path: '[Features]/Shopping list/Menus',
+)
+Widget lastChangeShoppingItemMenuView(BuildContext context) => _menu(
+  openSampleItem,
+  lastChange: ShoppingItemLastChange(
+    person: context.knobs.boolean(label: 'Changed by the own person')
+        ? sampleMembers(1).single
+        : sampleOtherMember,
+    localTime: DateTime(2026, 1, 1, 14, 5),
+    day: context.knobs.object.dropdown(
+      label: 'Day',
+      options: LastChangeDay.values,
+      labelBuilder: (day) => day.name,
+    ),
+  ),
+);
 
 @widgetbook.UseCase(
   name: 'With recipe',

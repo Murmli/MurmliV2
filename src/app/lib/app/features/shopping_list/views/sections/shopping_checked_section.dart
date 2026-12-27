@@ -8,6 +8,7 @@ import '../../../../ui_kit/components/sections/sticky_section.dart';
 import '../../../../ui_kit/components/tiles/category_tile.dart';
 import '../../../../ui_kit/foundations/app_symbols.dart';
 import '../../models/items/shopping_item.dart';
+import '../../models/sharing/members/shopping_list_member.dart';
 import 'shopping_section_rows.dart';
 import 'shopping_section_toggle.dart';
 
@@ -20,6 +21,7 @@ class ShoppingCheckedSection extends HookWidget {
     required this.onOpenMenu,
     required this.onEdit,
     required this.onDelete,
+    this.people = const {},
     this.latestItemOf,
     super.key,
   });
@@ -31,6 +33,9 @@ class ShoppingCheckedSection extends HookWidget {
   final ValueChanged<ShoppingItem> onOpenMenu;
   final ValueChanged<ShoppingItem> onEdit;
   final Future<bool> Function(ShoppingItem item) onDelete;
+
+  /// The people of a shared list by member id, empty for any other list.
+  final Map<String, ShoppingListMember> people;
   final ShoppingItem Function(ShoppingItem removedItem)? latestItemOf;
 
   @override
@@ -56,6 +61,7 @@ class ShoppingCheckedSection extends HookWidget {
           idOf: (item) => item.id,
           latestItemOf: latestItemOf,
           itemBuilder: shoppingItemRowBuilder(
+            people: people,
             onToggleChecked: onToggleChecked,
             onOpenMenu: onOpenMenu,
             onEdit: onEdit,

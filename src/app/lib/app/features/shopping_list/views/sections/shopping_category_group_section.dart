@@ -10,6 +10,7 @@ import '../../../../ui_kit/foundations/app_spacing.dart';
 import '../../models/categories/market_category.dart';
 import '../../models/categories/shopping_category_group.dart';
 import '../../models/items/shopping_item.dart';
+import '../../models/sharing/members/shopping_list_member.dart';
 import '../categories/market_category_appearance.dart';
 import '../categories/market_category_label.dart';
 import 'shopping_section_rows.dart';
@@ -24,6 +25,7 @@ class ShoppingCategoryGroupSection extends HookWidget {
     required this.onOpenMenu,
     required this.onEdit,
     required this.onDelete,
+    this.people = const {},
     this.latestItemOf,
     super.key,
   });
@@ -35,6 +37,9 @@ class ShoppingCategoryGroupSection extends HookWidget {
   final ValueChanged<ShoppingItem> onOpenMenu;
   final ValueChanged<ShoppingItem> onEdit;
   final Future<bool> Function(ShoppingItem item) onDelete;
+
+  /// The people of a shared list by member id, empty for any other list.
+  final Map<String, ShoppingListMember> people;
   final ShoppingItem Function(ShoppingItem removedItem)? latestItemOf;
 
   @override
@@ -56,6 +61,7 @@ class ShoppingCategoryGroupSection extends HookWidget {
           idOf: (item) => item.id,
           latestItemOf: latestItemOf,
           itemBuilder: shoppingItemRowBuilder(
+            people: people,
             onToggleChecked: onToggleChecked,
             onOpenMenu: onOpenMenu,
             onEdit: onEdit,

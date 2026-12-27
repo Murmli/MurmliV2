@@ -1,9 +1,12 @@
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
 import 'package:app/app/features/shopping_list/models/items/recipe_link.dart';
 import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
+import 'package:app/app/features/shopping_list/models/sharing/members/shopping_list_member.dart';
 import 'package:app/app/features/shopping_list/views/items/shopping_item_row.dart';
+import 'package:app/app/ui_kit/components/people/person_circle.dart';
 import 'package:app/app/ui_kit/components/tiles/check_circle.dart';
 import 'package:app/app/ui_kit/foundations/app_haptics.dart';
+import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -35,6 +38,14 @@ ShoppingItem _item({
 
 const _recipeLink = RecipeLink(recipeId: 'recipe', recipeName: 'Pfannkuchen');
 
+ShoppingListMember _person([String name = 'Anna']) => ShoppingListMember(
+  id: 'member',
+  name: name,
+  isOwner: false,
+  isOwn: false,
+  colorIndex: 0,
+);
+
 class _Calls {
   int toggled = 0;
   int menuOpened = 0;
@@ -52,6 +63,7 @@ Future<_Calls> _pumpRow(
   ShoppingItem item, {
   TextDirection textDirection = TextDirection.ltr,
   double textScale = 1,
+  ShoppingListMember? lastChangedBy,
 }) async {
   final calls = _Calls();
   await pumpView(
@@ -69,6 +81,7 @@ Future<_Calls> _pumpRow(
               onOpenMenu: () => calls.menuOpened++,
               onEdit: () => calls.edited++,
               onDelete: calls.delete,
+              lastChangedBy: lastChangedBy,
             ),
           ],
         ),
@@ -282,6 +295,188 @@ void main() {
       expect(calls.deleted, 2);
       handle.dispose();
     });
+  });
+
+  group('ShoppingItemRow changed by another person', () {
+    testWidgets('the circle stands between name and quantity and leaves the '
+        'row as high as before', (tester) async {
+      final item = _item(quantity: 2, unitKey: 'liter');
+      await _pumpRow(tester, item);
+      final height = tester.getSize(find.byType(ShoppingItemRow)).height;
+
+      await _pumpRow(tester, item, lastChangedBy: _person());
+
+      final circle = tester.getRect(find.byType(PersonCircle));
+      expect(find.text('A'), findsOneWidget);
+      expect(
+        circle.left,
+        greaterThan(tester.getRect(find.text('Milch')).right),
+      );
+      expect(circle.right, lessThan(tester.getRect(find.text('2 l')).left));
+      expect(tester.getSize(find.byType(ShoppingItemRow)).height, height);
+    });
+
+    for (final textDirection in TextDirection.values) {
+      testWidgets('in ${textDirection.name} a lone circle ends where a '
+          'quantity ends', (tester) async {
+        double lineEnd(Finder finder) => switch (textDirection) {
+          TextDirection.ltr => tester.getRect(finder).right,
+          TextDirection.rtl => tester.getRect(finder).left,
+        };
+        await _pumpRow(
+          tester,
+          _item(quantity: 3),
+          textDirection: textDirection,
+        );
+        final quantityEnd = lineEnd(find.text('3'));
+
+        await _pumpRow(
+          tester,
+          _item(),
+          textDirection: textDirection,
+          lastChangedBy: _person(),
+        );
+
+        expect(lineEnd(find.byType(PersonCircle)), quantityEnd);
+      });
+
+      for (final textScale in [1.0, 2.0]) {
+        testWidgets('in ${textDirection.name} at text scale $textScale the '
+            'circle stands right before a short quantity', (tester) async {
+          await _pumpRow(
+            tester,
+            _item(quantity: 3),
+            textDirection: textDirection,
+            textScale: textScale,
+            lastChangedBy: _person(),
+          );
+
+          final circle = tester.getRect(find.byType(PersonCircle));
+          final quantity = tester.getRect(find.text('3'));
+          final gap = switch (textDirection) {
+            TextDirection.ltr => quantity.left - circle.right,
+            TextDirection.rtl => circle.left - quantity.right,
+          };
+          expect(gap, AppSpacing.space8);
+        });
+      }
+    }
+
+    for (final (quantity, textScale) in [(2.0, 1.0), (2.0, 2.0), (null, 1.0)]) {
+      testWidgets('with the quantity $quantity at text scale $textScale a tap '
+          'on the circle only toggles and a long press edits', (tester) async {
+        final calls = await _pumpRow(
+          tester,
+          _item(quantity: quantity),
+          lastChangedBy: _person(),
+          textScale: textScale,
+        );
+
+        await tester.tap(find.byType(PersonCircle));
+        expect((calls.toggled, calls.menuOpened, calls.edited), (1, 0, 0));
+
+        await tester.longPress(find.byType(PersonCircle));
+        expect((calls.toggled, calls.menuOpened, calls.edited), (1, 0, 1));
+      });
+    }
+
+    testWidgets('a lone circle below the name belongs to the row and adds only '
+        'its own height', (tester) async {
+      await _pumpRow(tester, _item(), textScale: 2);
+      final nameHeight = tester.getSize(find.text('Milch')).height;
+
+      final calls = await _pumpRow(
+        tester,
+        _item(),
+        lastChangedBy: _person(),
+        textScale: 2,
+      );
+      await tester.tap(find.byType(PersonCircle));
+
+      expect((calls.toggled, calls.menuOpened), (0, 1));
+      expect(
+        tester.getSize(find.byType(ShoppingItemRow)).height,
+        nameHeight +
+            tester.getSize(find.byType(PersonCircle)).height +
+            2 * AppSpacing.space8,
+      );
+    });
+
+    testWidgets('without a quantity a tap near the line end still toggles', (
+      tester,
+    ) async {
+      final calls = await _pumpRow(tester, _item(), lastChangedBy: _person());
+      final rect = tester.getRect(find.byType(ShoppingItemRow));
+
+      await tester.tapAt(Offset(rect.right - 24, rect.center.dy));
+
+      expect((calls.toggled, calls.menuOpened), (1, 0));
+    });
+
+    for (final (quantity, textScale, label) in [
+      (2.0, 1.0, 'Milch\n2 l\nZuletzt geändert von Anna'),
+      (2.0, 2.0, 'Milch\n2 l\nZuletzt geändert von Anna'),
+      (null, 1.0, 'Milch\nZuletzt geändert von Anna'),
+      (null, 2.0, 'Milch\nZuletzt geändert von Anna'),
+    ]) {
+      testWidgets('with the quantity $quantity at text scale $textScale the '
+          'screen reader hears the person instead of the letter', (
+        tester,
+      ) async {
+        final handle = tester.ensureSemantics();
+        await _pumpRow(
+          tester,
+          _item(quantity: quantity, unitKey: quantity == null ? null : 'liter'),
+          lastChangedBy: _person(),
+          textScale: textScale,
+        );
+
+        expect(
+          tester.getSemantics(find.text('Milch')),
+          isSemantics(isButton: true, label: label),
+        );
+        handle.dispose();
+      });
+    }
+
+    for (final textDirection in TextDirection.values) {
+      for (final textScale in [1.0, 1.4, 1.5, 2.0, 3.1]) {
+        for (final (description, quantity, checked) in [
+          ('a long quantity', 999999.999, false),
+          ('no quantity', null, false),
+          ('a checked item', 2.0, true),
+        ]) {
+          testWidgets('$description fits a width of 320 at text scale '
+              '$textScale in ${textDirection.name}', (tester) async {
+            tester.view
+              ..physicalSize = const Size(320, 700)
+              ..devicePixelRatio = 1;
+            addTearDown(tester.view.reset);
+
+            await _pumpRow(
+              tester,
+              _item(
+                name: 'Haferflocken kernig aus ökologischem Anbau',
+                quantity: quantity,
+                unitKey: 'gram',
+                checked: checked,
+              ),
+              lastChangedBy: _person('Annemarie ' * 4),
+              textDirection: textDirection,
+              textScale: textScale,
+            );
+
+            expect(tester.takeException(), isNull);
+            final row = tester.getRect(find.byType(ShoppingItemRow));
+            final circle = tester.getRect(find.byType(PersonCircle));
+            final name = tester.getRect(find.textContaining('Haferflocken'));
+            expect(row.expandToInclude(circle), row);
+            expect(name.overlaps(circle), isFalse);
+            expect(name.width, greaterThan(60));
+          });
+        }
+      }
+    }
   });
 
   group('ShoppingItemRow large text', () {

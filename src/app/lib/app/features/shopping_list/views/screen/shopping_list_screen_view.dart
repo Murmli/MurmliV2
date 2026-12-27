@@ -4,6 +4,7 @@ import '../../models/categories/market_category.dart';
 import '../../models/items/pending_shopping_entry.dart';
 import '../../models/items/shopping_item.dart';
 import '../../models/screen/shopping_list_screen_state.dart';
+import '../../models/sharing/members/shopping_list_member.dart';
 import 'shopping_list_loading_view.dart';
 import 'shopping_list_no_list_view.dart';
 import 'shopping_list_opened_view.dart';
@@ -25,6 +26,7 @@ class ShoppingListScreenView extends StatelessWidget {
     required this.onToggleCheckedSection,
     required this.onClearChecked,
     required this.onRefresh,
+    this.people = const {},
     this.scrollController,
     super.key,
   });
@@ -47,6 +49,9 @@ class ShoppingListScreenView extends StatelessWidget {
   final VoidCallback onToggleCheckedSection;
   final VoidCallback onClearChecked;
   final RefreshCallback onRefresh;
+
+  /// The people of a shared list by member id, empty for any other list.
+  final Map<String, ShoppingListMember> people;
   final ScrollController? scrollController;
 
   @override
@@ -73,6 +78,7 @@ class ShoppingListScreenView extends StatelessWidget {
       onToggleCheckedSection: onToggleCheckedSection,
       onClearChecked: onClearChecked,
       onRefresh: onRefresh,
+      people: people,
       scrollController: scrollController,
     ),
   };

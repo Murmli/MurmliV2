@@ -11,6 +11,7 @@ import '../../../../ui_kit/foundations/app_haptics.dart';
 import '../../../../ui_kit/hooks/use_restartable_delay.dart';
 import '../../models/items/shopping_item.dart';
 import '../../models/screen/shopping_list_screen_state.dart';
+import '../../models/sharing/members/shopping_list_member.dart';
 import '../../models/writing/shopping_write_holds.dart';
 import '../../models/writing/shopping_write_result.dart';
 import '../../providers/items/held_checked_items_provider.dart';
@@ -20,6 +21,7 @@ import '../../providers/screen/checked_section_expanded_provider.dart';
 import '../../providers/screen/collapsed_shopping_categories_provider.dart';
 import '../../providers/screen/shopping_entry_example_counter_provider.dart';
 import '../../providers/screen/shopping_list_screen_state_provider.dart';
+import '../../providers/sharing/members/shopping_list_people_provider.dart';
 import '../../views/screen/shopping_list_screen_view.dart';
 import '../dialogs/shopping_list_dialogs.dart';
 import '../feedback/show_deletion_undo.dart';
@@ -41,6 +43,11 @@ class ShoppingListScreen extends HookConsumerWidget {
       openSwitcher: () => openShoppingListSwitcher(context, ref),
     );
     final state = ref.watch(shoppingListScreenStateProvider);
+    final people = switch (state) {
+      ShoppingListScreenOpened(:final listId, isShared: true) =>
+        ref.watch(shoppingListPeopleProvider(listId)).value ?? const {},
+      _ => const <String, ShoppingListMember>{},
+    };
     final messenger = ScaffoldMessenger.of(context);
     final translations = context.t;
     final actions = ref.watch(shoppingItemActionsProvider);
@@ -118,7 +125,15 @@ class ShoppingListScreen extends HookConsumerWidget {
       onToggleChecked: (item) => unawaited(toggleChecked(item)),
       onOpenMenu: (item) {
         if (state case ShoppingListScreenOpened(:final listId)) {
-          unawaited(openShoppingItemMenu(context, ref, listId, item));
+          unawaited(
+            openShoppingItemMenu(
+              context,
+              ref,
+              listId,
+              item,
+              lastChangedBy: people[item.changedBy],
+            ),
+          );
         }
       },
       onEdit: (item) {
@@ -142,6 +157,7 @@ class ShoppingListScreen extends HookConsumerWidget {
         }
       },
       onRefresh: () => ref.read(syncSchedulerProvider).syncNow(),
+      people: people,
       scrollController: useShoppingListScrollController(context, ref),
     );
   }
