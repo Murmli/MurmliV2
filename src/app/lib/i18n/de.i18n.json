@@ -285,6 +285,9 @@
             "hint": "Bitte versuche es später noch einmal."
           }
         }
+      },
+      "invite": {
+        "qrCode": "QR-Code mit der Einladung zu dieser Liste"
       }
     },
     "entry": {
