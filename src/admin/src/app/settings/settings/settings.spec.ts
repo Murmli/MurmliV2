@@ -1,5 +1,8 @@
-import { HttpTestingController } from "@angular/common/http/testing";
-import { TestBed } from "@angular/core/testing";
+import {
+	HttpTestingController,
+	type TestRequest,
+} from "@angular/common/http/testing";
+import { type ComponentFixture, TestBed } from "@angular/core/testing";
 import {
 	apiOrigin,
 	createAccessToken,
@@ -54,19 +57,22 @@ describe("Settings", () => {
 		isValid: true,
 	};
 	let backend: HttpTestingController;
+	let fixture: ComponentFixture<Settings>;
 	let page: HTMLElement;
 
 	beforeEach(async () => {
 		vi.useFakeTimers();
 		TestBed.configureTestingModule({ providers: provideBackend() });
 		backend = TestBed.inject(HttpTestingController);
-		page = TestBed.createComponent(Settings).nativeElement;
+		fixture = TestBed.createComponent(Settings);
+		page = fixture.nativeElement;
 		await settle();
 		backend.expectOne(tokenUrl).flush({ token: createAccessToken() });
 		await settle();
 	});
 
 	afterEach(() => {
+		vi.restoreAllMocks();
 		vi.useRealTimers();
 		backend.verify();
 	});
@@ -618,6 +624,38 @@ describe("Settings", () => {
 		);
 		expect(readEntry()).toEqual(["2000"]);
 	});
+
+	it.each([
+		[
+			"saved",
+			(change: TestRequest) =>
+				answer(change, { ...credits, value: "2000", storedValue: "2000" }),
+		],
+		[
+			"found to be changed",
+			async (change: TestRequest) => {
+				await refuse(change, 409, "setting-changed");
+				await show({ ...credits, value: "3000", storedValue: "3000" });
+			},
+		],
+	])(
+		"leaves no message in the console when the person leaves the page before the value is %s",
+		async (_, finish) => {
+			const warn = vi.spyOn(console, "warn");
+			const error = vi.spyOn(console, "error");
+			await show(credits);
+			await click("Ändern: Startguthaben");
+			await enter("2000");
+			await click("Speichern");
+			await click("Ändern");
+			const change = expectChange(credits);
+			fixture.destroy();
+			await finish(change);
+
+			expect(warn).not.toHaveBeenCalled();
+			expect(error).not.toHaveBeenCalled();
+		},
+	);
 
 	it("loads the history only on demand, names a deleted account and closes the history again", async () => {
 		await show(retention);

@@ -63,7 +63,7 @@
 			<p role="status" appMessage="success">Der Preis ist gespeichert.</p>
 		}
 		@if (deletion(); as deletion) {
-			@let day = deletion.validFrom | date: "dd.MM.yyyy";
+			@let day = deletion.price.state.validFrom | date: "dd.MM.yyyy";
 			@switch (deletion.status) {
 				@case ("running") {
 					<app-progress-message>Der Preis ab {{ day }} wird gelöscht.</app-progress-message>

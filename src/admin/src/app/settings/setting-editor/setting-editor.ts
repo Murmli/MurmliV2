@@ -2,6 +2,7 @@ import {
 	afterNextRender,
 	Component,
 	computed,
+	DestroyRef,
 	inject,
 	input,
 	linkedSignal,
@@ -106,6 +107,7 @@ export class SettingEditor {
 		return oldValue !== null && newValue !== null && oldValue > newValue;
 	});
 	private readonly store = inject(SettingStore);
+	private readonly destroyRef = inject(DestroyRef);
 	private readonly dialog = viewChild.required(ConfirmDialog);
 
 	constructor() {
@@ -147,6 +149,10 @@ export class SettingEditor {
 	}
 
 	private finish(outcome: SettingOutcome): EntryError | undefined {
+		// Angular would warn in the console about an output of a page the person has left
+		if (this.destroyRef.destroyed) {
+			return undefined;
+		}
 		if (outcome === "saved") {
 			// Stays busy, or a click before the next rendering would still cancel
 			this.saved.emit();
