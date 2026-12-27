@@ -186,6 +186,7 @@
       "title": "Deine Listen",
       "newList": "Neue Liste",
       "limitReachedHint": "Höchstens ${max: decimalPattern} eigene Listen. Lösche eine, um eine neue anzulegen.",
+      "joinList": "Liste beitreten",
       "headerTitle": "Listen",
       "switchHint": "Liste wechseln",
       "renameList": "„$name“ umbenennen",
@@ -206,6 +207,25 @@
       }
     },
     "sharing": {
+      "scan": {
+        "hint": "Halte die Kamera auf den QR-Code der Einladung.",
+        "linkLabel": "Link einfügen",
+        "proceed": "Weiter",
+        "invalidLink": "Das ist kein Einladungslink von Murmli.",
+        "permissionDenied": {
+          "title": "Murmli darf die Kamera nicht nutzen",
+          "hint": "Erlaube den Zugriff in den Einstellungen oder füge den Link ein.",
+          "openSettings": "Einstellungen öffnen"
+        },
+        "unavailable": {
+          "title": "Keine Kamera gefunden",
+          "hint": "Füge stattdessen den Link ein."
+        },
+        "failed": {
+          "title": "Die Kamera startet nicht",
+          "hint": "Versuche es noch einmal oder füge den Link ein."
+        }
+      },
       "join": {
         "title": "Liste beitreten",
         "loading": "Einladung wird geladen …",

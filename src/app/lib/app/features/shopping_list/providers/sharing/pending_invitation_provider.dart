@@ -22,12 +22,12 @@ class PendingInvitation extends _$PendingInvitation {
     return null;
   }
 
+  /// Whether [text] is an invitation link of this environment.
+  bool isInvitationLink(String text) => _secretOf(text) != null;
+
   /// Returns whether [text] is an invitation link of this environment.
   bool receive(String text) {
-    final secret = invitationSecretOf(
-      text,
-      invitationLinks: ref.read(appEndpointsProvider).invitationLinks,
-    );
+    final secret = _secretOf(text);
     if (secret == null) {
       return false;
     }
@@ -51,4 +51,9 @@ class PendingInvitation extends _$PendingInvitation {
       state = null;
     }
   }
+
+  String? _secretOf(String text) => invitationSecretOf(
+    text,
+    invitationLinks: ref.read(appEndpointsProvider).invitationLinks,
+  );
 }

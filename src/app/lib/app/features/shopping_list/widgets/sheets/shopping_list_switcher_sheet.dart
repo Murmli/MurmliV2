@@ -26,13 +26,16 @@ class ShoppingListSwitcherSheet extends HookConsumerWidget {
   const ShoppingListSwitcherSheet({
     required this.close,
     required this.createList,
+    required this.joinList,
     super.key,
   });
 
   final ValueChanged<AsyncCallback?> close;
 
-  /// Runs after the sheet closed, so it must not use anything of this sheet.
+  /// Like [joinList] it runs after the sheet closed, so it must not use
+  /// anything of this sheet.
   final AsyncCallback createList;
+  final AsyncCallback joinList;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -58,6 +61,7 @@ class ShoppingListSwitcherSheet extends HookConsumerWidget {
         close(null);
       },
       onCreateList: () => close(createList),
+      onJoinList: () => close(joinList),
       onRenameList: (listId) {
         final list = choices.lists
             .where((list) => list.id == listId)

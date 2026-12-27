@@ -40,6 +40,7 @@ class _Calls {
   final opened = <String>[];
   final renamed = <String>[];
   int created = 0;
+  int joined = 0;
   int closed = 0;
 }
 
@@ -62,6 +63,7 @@ ShoppingListSwitcherView _view(
   onOpenList: calls.opened.add,
   onRenameList: calls.renamed.add,
   onCreateList: () => calls.created++,
+  onJoinList: () => calls.joined++,
   ownListLimit: 42,
   onClosed: onClosed ?? () => calls.closed++,
 );
@@ -227,7 +229,7 @@ void main() {
       expect(find.byType(Divider), findsNWidgets(2));
     });
 
-    testWidgets('shows only the title and the action without lists', (
+    testWidgets('shows only the title and both actions without lists', (
       tester,
     ) async {
       await _pump(tester, lists: const [], openedListId: null);
@@ -235,6 +237,7 @@ void main() {
       expect(find.byType(ListTile), findsNothing);
       expect(find.text('Deine Listen'), findsOneWidget);
       expect(find.text('Neue Liste'), findsOneWidget);
+      expect(find.text('Liste beitreten'), findsOneWidget);
       expect(find.byType(InlineNotice), findsNothing);
     });
   });
@@ -300,6 +303,24 @@ void main() {
         expect(find.textContaining('Höchstens'), findsNothing);
       },
     );
+
+    testWidgets('joining stays possible at the limit of own lists, below its '
+        'hint', (tester) async {
+      final calls = await _pump(
+        tester,
+        canCreateList: false,
+        isAtOwnListLimit: true,
+      );
+
+      await tester.tap(find.text('Liste beitreten'));
+
+      expect(calls.joined, 1);
+      expect(calls.created, 0);
+      expect(
+        tester.getRect(find.text('Liste beitreten')).top,
+        greaterThan(tester.getRect(find.textContaining('Höchstens')).bottom),
+      );
+    });
 
     testWidgets('an enabled action shows no limit hint', (tester) async {
       await _pump(tester);
@@ -496,6 +517,7 @@ void main() {
             onOpenList: close,
             onRenameList: calls.renamed.add,
             onCreateList: () => calls.created++,
+            onJoinList: () => calls.joined++,
             ownListLimit: 42,
             onClosed: () => calls.closed++,
           ),

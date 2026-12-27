@@ -129,6 +129,7 @@ class _ListSwitcherDemoState extends State<ListSwitcherDemo> {
         },
         onRenameList: (id) => unawaited(_rename(context, id)),
         onCreateList: () => unawaited(_create(context)),
+        onJoinList: () => close(null),
         ownListLimit: maxOwnListsPerAccount,
         onClosed: _acknowledgeVanished,
       ),
