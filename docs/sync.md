@@ -1428,7 +1428,7 @@ Weniger als im Modus `sequential` fällt in den Modi `concurrent` und `overlappi
 
 Der feste Ablauf verlangt statt der Regeln zu Ablehnungen, dass kein Gerät einen Hinweis hat.
 
-Grenzen: Die Ablehnungen `invalid`, `limitExceeded` und `accountMayNotWrite` kommen in den Läufen nicht vor und ließen sie scheitern, sie decken die Tests des Backends ab. Eine Anfrage, die nie eine Antwort bekommt, kommt nicht vor, weil die App dann 60 s echte Zeit wartet. Die Runden beim Anmelden werden nicht gehalten, weil das Gerät vor dem Ende der ersten nichts schreiben kann. Das Aussortieren wegen der Größe kommt nicht vor, ebenso keines während einer gehaltenen Runde. Wartezeiten nach einer Störung prüft der Lauf nicht, denn sie liegen im `SyncScheduler`, den er nicht nutzt.
+Grenzen: Die Ablehnungen `invalid`, `limitExceeded` und `accountMayNotWrite` kommen in den Läufen nicht vor und ließen sie scheitern, sie decken die Tests des Backends ab. Eine Anfrage, die nie eine Antwort bekommt, kommt nicht vor, weil die App dann 60 s echte Zeit wartet. Die Runden beim Anmelden werden nicht gehalten, weil das Gerät vor dem Ende der ersten nichts schreiben kann. Das Aussortieren wegen der Größe kommt nicht vor, ebenso keines während einer gehaltenen Runde. Den Anzeigenamen ändert kein Lauf, denn `KnownAccountProfile.changeDisplayName` startet danach eine Runde über den `SyncScheduler`, den die Simulation nicht liest. Wartezeiten nach einer Störung prüft der Lauf nicht, denn sie liegen im `SyncScheduler`, den er nicht nutzt.
 
 #### Abbruch und Reste
 
