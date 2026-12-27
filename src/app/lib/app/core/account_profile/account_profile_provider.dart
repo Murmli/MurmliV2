@@ -7,8 +7,6 @@ import 'account_profile.dart';
 
 part 'account_profile_provider.g.dart';
 
-/// The profile of the signed-in account, `null` while the device does not know
-/// it.
 @riverpod
 Stream<AccountProfile?> accountProfile(Ref ref) {
   final accountId = ref.watch(signedInAccountProvider)?.id;

@@ -5,8 +5,7 @@ import 'known_account_profile_provider.dart';
 
 part 'display_name_step_due_provider.g.dart';
 
-/// Whether the user has to confirm the display name before using the app. Not
-/// while the profile is unknown or without a network, so nobody is locked out.
+/// Never due offline or with an unknown profile, so nobody is locked out.
 @Riverpod(keepAlive: true)
 bool displayNameStepDue(Ref ref) {
   final isNetworkAvailable = ref.watch(networkAvailableProvider);

@@ -7,7 +7,6 @@ sealed class ApiFailure with ApiFailureMappable {
   const ApiFailure();
 }
 
-/// The server refused the request with one of the problem types of the API.
 @MappableClass()
 final class ApiRejection extends ApiFailure with ApiRejectionMappable {
   const ApiRejection(

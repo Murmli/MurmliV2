@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../hooks/use_text_submission.dart';
 import '../sheets/overlay_route_settings.dart';
+import 'close_dialog_once.dart';
 import 'text_input_dialog_frame.dart';
 
 /// Stays open while [onSubmit] runs and shows the error it returns at the
@@ -49,8 +50,6 @@ class AsyncTextInputDialog extends HookWidget {
   }
 }
 
-/// Completes when the dialog has closed, after [onSubmit] accepted a text or
-/// the user cancelled.
 Future<void> showAsyncTextInputDialog(
   BuildContext context, {
   required String title,
@@ -61,12 +60,12 @@ Future<void> showAsyncTextInputDialog(
   required Future<String?> Function(String text) onSubmit,
   String initialText = '',
   RouteSettings? routeSettings,
-}) => showDialog<void>(
-  context: context,
-  routeSettings: overlayRouteSettings(context, routeSettings),
-  builder: (dialogContext) {
-    final close = closeDialogOnce<void>(dialogContext);
-    return AsyncTextInputDialog(
+}) {
+  final close = closeDialogOnce<void>();
+  return showDialog<void>(
+    context: context,
+    routeSettings: overlayRouteSettings(context, routeSettings),
+    builder: (dialogContext) => AsyncTextInputDialog(
       title: title,
       label: label,
       confirmLabel: confirmLabel,
@@ -75,12 +74,12 @@ Future<void> showAsyncTextInputDialog(
       maxLength: maxLength,
       onSubmit: (text) async {
         final errorText = await onSubmit(text);
-        if (errorText == null) {
-          close(null);
+        if (errorText == null && dialogContext.mounted) {
+          close(dialogContext, null);
         }
         return errorText;
       },
-      onCancel: () => close(null),
-    );
-  },
-);
+      onCancel: () => close(dialogContext, null),
+    ),
+  );
+}

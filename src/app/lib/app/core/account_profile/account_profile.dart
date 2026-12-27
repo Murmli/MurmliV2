@@ -15,8 +15,6 @@ class AccountProfile with AccountProfileMappable {
   final bool displayNameConfirmed;
 }
 
-/// Reads the profile from a response of `/v1/users/me`, `null` when a field is
-/// missing or has the wrong type.
 AccountProfile? accountProfileOf(Object? user) => switch (user) {
   {
     'displayName': final String displayName,

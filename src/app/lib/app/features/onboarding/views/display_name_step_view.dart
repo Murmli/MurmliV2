@@ -26,11 +26,7 @@ class DisplayNameStepView extends StatelessWidget {
   final bool isSubmitting;
   final String? errorText;
   final ValueChanged<String> onChanged;
-
-  /// `null` while the name cannot be submitted.
   final VoidCallback? onSubmit;
-
-  /// Offered only while set, like [onSignOut].
   final VoidCallback? onContinueOffline;
   final VoidCallback? onSignOut;
 

@@ -33,8 +33,7 @@ ApiFailure readApiFailure(DioException error) {
   return ApiUnexpectedResponse(statusCode);
 }
 
-/// Returns `null` for anything but whole seconds from 1, also for the date
-/// that HTTP allows as well.
+/// The date form that HTTP also allows is ignored.
 Duration? readRetryAfter(Headers headers) {
   if (headers['retry-after'] case [final value]) {
     final seconds = int.tryParse(value.trim());

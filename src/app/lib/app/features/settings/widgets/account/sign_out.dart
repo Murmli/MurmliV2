@@ -8,7 +8,6 @@ import '../../../../ui_kit/components/dialogs/message_dialog.dart';
 import '../../../../ui_kit/foundations/app_symbols.dart';
 import '../../providers/account_actions_provider.dart';
 
-/// Offers to sign out on this device only when auth is unreachable.
 Future<void> signOut(BuildContext context, WidgetRef ref) async {
   final accountActions = ref.read(accountActionsProvider.notifier);
   final result = await accountActions.signOut();

@@ -2,6 +2,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../sheets/overlay_route_settings.dart';
+import 'close_dialog_once.dart';
 import 'text_input_dialog_frame.dart';
 
 class TextInputDialog extends HookWidget {
@@ -62,12 +63,12 @@ Future<String?> showTextInputDialog(
   String? hint,
   String initialText = '',
   RouteSettings? routeSettings,
-}) => showDialog<String>(
-  context: context,
-  routeSettings: overlayRouteSettings(context, routeSettings),
-  builder: (dialogContext) {
-    final close = closeDialogOnce<String>(dialogContext);
-    return TextInputDialog(
+}) {
+  final close = closeDialogOnce<String>();
+  return showDialog<String>(
+    context: context,
+    routeSettings: overlayRouteSettings(context, routeSettings),
+    builder: (dialogContext) => TextInputDialog(
       title: title,
       label: label,
       hint: hint,
@@ -75,8 +76,8 @@ Future<String?> showTextInputDialog(
       cancelLabel: cancelLabel,
       initialText: initialText,
       maxLength: maxLength,
-      onSubmit: close,
-      onCancel: () => close(null),
-    );
-  },
-);
+      onSubmit: (text) => close(dialogContext, text),
+      onCancel: () => close(dialogContext, null),
+    ),
+  );
+}

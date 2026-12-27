@@ -4,7 +4,6 @@ import 'display_name_change_result.dart';
 /// In UTF-16 code units, like the limit of the server.
 const maxDisplayNameLength = 40;
 
-/// The error to show at the field, `null` after a successful change.
 String? displayNameChangeMessage(
   Translations translations,
   DisplayNameChangeResult result,

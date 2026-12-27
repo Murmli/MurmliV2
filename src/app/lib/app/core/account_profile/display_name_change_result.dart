@@ -8,8 +8,6 @@ enum DisplayNameInvalidReason {
   tooLong,
   invalidCharacters,
   offensive,
-
-  /// A reason this version of the app does not know.
   unknown,
 }
 

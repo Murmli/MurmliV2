@@ -8,8 +8,6 @@ import 'dialog_frame.dart';
 
 const _progressIndicatorSize = 20.0;
 
-/// The part that all dialogs with one text field share. The primary action is
-/// enabled once the trimmed text is neither empty nor equal to [initialText].
 class TextInputDialogFrame extends HookWidget {
   const TextInputDialogFrame({
     required this.title,
@@ -105,20 +103,4 @@ class TextInputDialogFrame extends HookWidget {
       onCancel: onCancel,
     );
   }
-}
-
-/// Returns a function that closes the dialog of [dialogContext] once.
-void Function(T? value) closeDialogOnce<T>(BuildContext dialogContext) {
-  var isClosed = false;
-  return (value) {
-    // Submit and cancel in one frame, or a tap during the closing
-    // animation, must never pop the route below the dialog.
-    if (isClosed ||
-        !dialogContext.mounted ||
-        !(ModalRoute.of(dialogContext)?.isCurrent ?? false)) {
-      return;
-    }
-    isClosed = true;
-    Navigator.of(dialogContext).pop(value);
-  };
 }
