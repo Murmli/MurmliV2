@@ -67,6 +67,7 @@ class MembershipChangeView extends StatelessWidget {
     if (state case MembershipChangeAsking(:final failure?, :final retryAfter)) {
       final text = membershipChangeFailureText(
         context.t,
+        change,
         failure,
         retryAfter: retryAfter,
       );

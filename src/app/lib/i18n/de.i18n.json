@@ -248,7 +248,8 @@
           },
           "unanswered": {
             "title": "Keine Antwort",
-            "hint": "Prüfe dein Internet und versuche es noch einmal."
+            "hint": "Prüfe dein Internet und versuche es noch einmal.",
+            "leaveHint": "Vielleicht hast du die Liste schon verlassen. Prüfe dein Internet und versuche es noch einmal."
           },
           "rateLimited": {
             "title": "Zu viele Versuche",

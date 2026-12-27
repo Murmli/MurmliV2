@@ -31,6 +31,7 @@ import '../invite/duration_label.dart';
 
 ({String title, String hint}) membershipChangeFailureText(
   Translations translations,
+  MembershipChange change,
   MembershipChangeFailureReason reason, {
   Duration? retryAfter,
 }) {
@@ -50,7 +51,9 @@ import '../invite/duration_label.dart';
     ),
     MembershipChangeFailureReason.unanswered => (
       title: errors.unanswered.title,
-      hint: errors.unanswered.hint,
+      hint: change is LeaveList
+          ? errors.unanswered.leaveHint
+          : errors.unanswered.hint,
     ),
     MembershipChangeFailureReason.failed => (
       title: errors.failed.title,

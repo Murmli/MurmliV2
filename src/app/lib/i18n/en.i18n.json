@@ -248,7 +248,8 @@
           },
           "unanswered": {
             "title": "No answer",
-            "hint": "Check your internet and try again."
+            "hint": "Check your internet and try again.",
+            "leaveHint": "You may already have left the list. Check your internet and try again."
           },
           "rateLimited": {
             "title": "Too many attempts",

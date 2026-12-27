@@ -410,6 +410,59 @@ void main() {
     expectOpenedList(_listName);
   });
 
+  testWidgets('a leave that worked without an answer says that it may have '
+      'worked, and then closes with the list', (tester) async {
+    final container = await openTab(tester, isOwner: false);
+    final leaveList = server.leaveList;
+    server.leaveList = (request) async {
+      await leaveList(request);
+      throw DioException(
+        requestOptions: request,
+        type: DioExceptionType.connectionError,
+      );
+    };
+    await openSheet(tester);
+    await tapText(tester, texts.leave);
+    final syncGate = server.syncGate = Completer();
+
+    await confirm(tester);
+
+    expect(find.text(texts.errors.unanswered.title), findsOneWidget);
+    expect(find.text(texts.errors.unanswered.leaveHint), findsOneWidget);
+    syncGate.complete();
+    await settleJoining(tester);
+    expect(dialog, findsNothing);
+    expect(sheet, findsNothing);
+    expectOpenedList(_otherListName);
+    expectNoNotice(container);
+  });
+
+  testWidgets('a failed leave whose list disappears under another page is '
+      'closed on the return', (tester) async {
+    final container = await openTab(tester, isOwner: false);
+    server.leaveList = (_) async {
+      server.takeList(_listId, removedByOwnAccount: true);
+      return ResponseBody.fromString('', 503);
+    };
+    await openSheet(tester);
+    await tapText(tester, texts.leave);
+    final syncGate = server.syncGate = Completer();
+    await confirm(tester);
+    expect(find.text(texts.errors.failed.title), findsOneWidget);
+    final router = container.read(appRouterProvider);
+    unawaited(router.push(const SettingsRoute()));
+    await settleJoining(tester);
+
+    syncGate.complete();
+    await settleJoining(tester);
+    unawaited(router.maybePop());
+    await settleJoining(tester);
+
+    expect(dialog, findsNothing);
+    expectOpenedList(_otherListName);
+    expectNoNotice(container);
+  });
+
   group('a change that finishes under', () {
     late Completer<void> gate;
 

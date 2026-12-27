@@ -263,6 +263,99 @@ void main() {
     expect(await isListStored(), isFalse);
   });
 
+  group('after a leave without a final answer', () {
+    late Future<ResponseBody> Function(RequestOptions request) leaveList;
+
+    setUp(() => leaveList = server.leaveList);
+
+    Future<ResponseBody> leaveWithoutAnswer(RequestOptions request) async {
+      await leaveList(request);
+      return withoutAnswer(request);
+    }
+
+    for (final (respond, failure) in [
+      (withoutAnswer, MembershipChangeFailureReason.unanswered),
+      (
+        (RequestOptions _) async => ResponseBody.fromString('', 503),
+        MembershipChangeFailureReason.failed,
+      ),
+    ]) {
+      test('a round follows, and a list that is still there keeps the '
+          'message: ${failure.name}', () async {
+        server.leaveList = respond;
+        final dialog = open(const LeaveList());
+
+        await confirm(const LeaveList());
+
+        expect(paths(), [_leavePath, _syncPath]);
+        expect(dialog.read(), _askingAfter(failure));
+      });
+    }
+
+    test('the message appears before the round has finished, and a list that '
+        'the round takes away ends the change', () async {
+      server.leaveList = leaveWithoutAnswer;
+      final dialog = open(const LeaveList());
+      final gate = server.syncGate = Completer();
+
+      await confirm(const LeaveList());
+      expect(
+        dialog.read(),
+        _askingAfter(MembershipChangeFailureReason.unanswered),
+      );
+      gate.complete();
+      await settle();
+
+      expect(dialog.read(), const MembershipChangeDone());
+      expect(await isListStored(), isFalse);
+    });
+
+    test('the round also runs when the dialog has closed meanwhile', () async {
+      final gate = Completer<void>();
+      server.leaveList = (request) async {
+        await gate.future;
+        return leaveWithoutAnswer(request);
+      };
+      final dialog = open(const LeaveList());
+      await confirm(const LeaveList());
+
+      notifierOf(const LeaveList()).abandon();
+      dialog.close();
+      gate.complete();
+      await settle();
+
+      expect(paths(), [_leavePath, _syncPath]);
+      expect(await isListStored(), isFalse);
+    });
+
+    test('a retry does not wait for the round, keeps the operation id, and '
+        'its late failure does not hide that the list is gone', () async {
+      server.leaveList = leaveWithoutAnswer;
+      final dialog = open(const LeaveList());
+      final syncGate = server.syncGate = Completer();
+      await confirm(const LeaveList());
+      final retryGate = Completer<void>();
+      server.leaveList = (request) async {
+        await retryGate.future;
+        return withoutAnswer(request);
+      };
+
+      await confirm(const LeaveList());
+      expect(dialog.read(), _requesting);
+      expect(
+        server.operationIdsOf(_leavePath),
+        List.filled(2, _firstOperationId),
+      );
+      syncGate.complete();
+      await settle();
+      expect(dialog.read(), const MembershipChangeDone());
+      retryGate.complete();
+      await settle();
+
+      expect(dialog.read(), const MembershipChangeDone());
+    });
+  });
+
   test('without a round after leaving, the person learns that the list '
       'disappears later', () async {
     final leaveList = server.leaveList;
@@ -307,21 +400,20 @@ void main() {
         expect([for (final member in members) member.isOwn], [true]);
       });
 
-      test(
-        'forgets the remembered invitation also without an answer',
-        () async {
-          answerWith(withoutAnswer);
-          final dialog = open(change);
+      test('forgets the remembered invitation also without an answer, and a '
+          'round follows', () async {
+        answerWith(withoutAnswer);
+        final dialog = open(change);
 
-          await confirm(change);
+        await confirm(change);
 
-          expect(
-            dialog.read(),
-            _askingAfter(MembershipChangeFailureReason.unanswered),
-          );
-          expect(isInvitationRemembered(), isFalse);
-        },
-      );
+        expect(
+          dialog.read(),
+          _askingAfter(MembershipChangeFailureReason.unanswered),
+        );
+        expect(isInvitationRemembered(), isFalse);
+        expect(paths(), [path, _syncPath]);
+      });
 
       test('gets one more round and exactly one second attempt for an unknown '
           'list', () async {

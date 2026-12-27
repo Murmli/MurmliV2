@@ -14,6 +14,7 @@ import '../../../../../core/sync/sync_scheduler.dart';
 import '../../../models/sharing/members/membership_change.dart';
 import '../../../models/sharing/members/membership_change_state.dart';
 import '../../items/shopping_item_entry_provider.dart';
+import '../../lists/ready_shopping_lists_provider.dart';
 import '../../lists/shopping_list_repository_provider.dart';
 import '../invite/remembered_invitations_provider.dart';
 
@@ -21,7 +22,8 @@ part 'change_membership_provider.g.dart';
 
 /// Carries out one change while its dialog is open. The dialog passes a new
 /// [firstOperationId], so it never shares its state with a dialog for the same
-/// change that is still closing.
+/// change that is still closing. Once the list is gone from the device, nothing
+/// is left to change, whatever became of the request.
 @riverpod
 class ChangeMembership extends _$ChangeMembership {
   late var _operationId = firstOperationId;
@@ -37,6 +39,14 @@ class ChangeMembership extends _$ChangeMembership {
       signedInAccountProvider.select((account) => account?.id),
       (_, _) => abandon(),
     );
+    ref.listen(readyShoppingListsProvider, (_, lists) {
+      if (_isCurrent &&
+          lists != null &&
+          !lists.any((list) => list.id == listId)) {
+        abandon();
+        state = const MembershipChangeDone();
+      }
+    });
     return const MembershipChangeAsking();
   }
 
@@ -87,7 +97,9 @@ class ChangeMembership extends _$ChangeMembership {
         result is ApiAnswered ||
         change is LeaveList && _isRejectedAs(result, 'scope-not-found');
     // Also for a closed dialog: the device learns the new state only from it.
-    final round = isDone || end != null ? syncScheduler.syncNow() : null;
+    final round = isDone || end != null || _mayHaveSucceeded(result)
+        ? syncScheduler.syncNow()
+        : null;
     if (!_isCurrent) {
       return;
     }
