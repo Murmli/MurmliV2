@@ -287,7 +287,59 @@
         }
       },
       "invite": {
-        "qrCode": "QR-Code mit der Einladung zu dieser Liste"
+        "qrCode": "QR-Code mit der Einladung zu dieser Liste",
+        "title": "Liste teilen",
+        "hint": "Wer den Code scannt oder den Link öffnet, kann der Liste beitreten.",
+        "preparing": "Einladung wird vorbereitet …",
+        "validFor": "Gilt noch $duration",
+        "validityLoading": "Gültigkeit wird geladen …",
+        "noneShown": "Du zeigst gerade keine Einladung.",
+        "sendLink": "Link senden",
+        "create": "Neue Einladung erstellen",
+        "retry": "Noch einmal versuchen",
+        "open": {
+          "title": "Offene Einladungen",
+          "shown": "Gezeigte Einladung",
+          "other": "Weitere Einladung",
+          "revoke": "Einladung zurückziehen",
+          "revoking": "Einladung wird zurückgezogen …"
+        },
+        "duration": {
+          "minutes(plural)": {
+            "one": "$n Minute",
+            "other": "$n Minuten"
+          },
+          "seconds(plural)": {
+            "one": "$n Sekunde",
+            "other": "$n Sekunden"
+          }
+        },
+        "errors": {
+          "sync": {
+            "title": "Die Liste ist noch nicht abgeglichen",
+            "hint": "Zum Teilen braucht Murmli eine Verbindung. Prüfe dein Internet und versuche es noch einmal."
+          },
+          "notOwner": {
+            "title": "Du kannst nicht mehr einladen",
+            "hint": "Die Liste gehört inzwischen jemand anderem."
+          },
+          "mayNotShare": {
+            "title": "Teilen ist gerade nicht möglich",
+            "hint": "Mit deinem Konto kannst du zurzeit keine Einladung erstellen."
+          },
+          "limitReached": {
+            "title": "Zu viele offene Einladungen",
+            "hint": "Ziehe eine zurück oder warte, bis eine abläuft."
+          },
+          "create": "Die Einladung ließ sich nicht erstellen",
+          "load": "Die offenen Einladungen ließen sich nicht laden",
+          "revoke": "Die Einladung ließ sich nicht zurückziehen",
+          "share": "Das Teilen-Menü ließ sich nicht öffnen",
+          "unanswered": "Prüfe dein Internet und versuche es noch einmal.",
+          "rateLimited": "Warte kurz und versuche es noch einmal.",
+          "rateLimitedFor": "Versuche es in $duration noch einmal.",
+          "failed": "Bitte versuche es später noch einmal."
+        }
       }
     },
     "entry": {
@@ -445,6 +497,7 @@
       "sectionDevelopment": "Entwicklung",
       "deleteChecked": "Abgehakte entfernen",
       "deleteAll": "Liste leeren",
+      "share": "Liste teilen",
       "sortCategories": "Kategorien sortieren",
       "rename": "Umbenennen",
       "deleteList": "Liste löschen",

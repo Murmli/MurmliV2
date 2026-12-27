@@ -287,7 +287,59 @@
         }
       },
       "invite": {
-        "qrCode": "QR code with the invitation to this list"
+        "qrCode": "QR code with the invitation to this list",
+        "title": "Share list",
+        "hint": "Anyone who scans the code or opens the link can join the list.",
+        "preparing": "Preparing the invitation …",
+        "validFor": "Valid for another $duration",
+        "validityLoading": "Loading how long it is valid …",
+        "noneShown": "You aren't showing an invitation right now.",
+        "sendLink": "Send link",
+        "create": "Create a new invitation",
+        "retry": "Try again",
+        "open": {
+          "title": "Open invitations",
+          "shown": "Invitation shown",
+          "other": "Another invitation",
+          "revoke": "Revoke invitation",
+          "revoking": "Revoking the invitation …"
+        },
+        "duration": {
+          "minutes(plural)": {
+            "one": "$n minute",
+            "other": "$n minutes"
+          },
+          "seconds(plural)": {
+            "one": "$n second",
+            "other": "$n seconds"
+          }
+        },
+        "errors": {
+          "sync": {
+            "title": "The list isn't synced yet",
+            "hint": "Murmli needs a connection to share it. Check your internet and try again."
+          },
+          "notOwner": {
+            "title": "You can no longer invite",
+            "hint": "The list belongs to someone else now."
+          },
+          "mayNotShare": {
+            "title": "Sharing isn't possible right now",
+            "hint": "Your account can't create an invitation at the moment."
+          },
+          "limitReached": {
+            "title": "Too many open invitations",
+            "hint": "Revoke one or wait until one expires."
+          },
+          "create": "The invitation couldn't be created",
+          "load": "The open invitations couldn't be loaded",
+          "revoke": "The invitation couldn't be revoked",
+          "share": "The share menu couldn't be opened",
+          "unanswered": "Check your internet and try again.",
+          "rateLimited": "Wait a moment and try again.",
+          "rateLimitedFor": "Try again in $duration.",
+          "failed": "Please try again later."
+        }
       }
     },
     "entry": {
@@ -445,6 +497,7 @@
       "sectionDevelopment": "Development",
       "deleteChecked": "Remove checked items",
       "deleteAll": "Clear list",
+      "share": "Share list",
       "sortCategories": "Sort categories",
       "rename": "Rename",
       "deleteList": "Delete list",

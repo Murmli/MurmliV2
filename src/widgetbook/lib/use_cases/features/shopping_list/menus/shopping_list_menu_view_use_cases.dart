@@ -21,6 +21,7 @@ Widget _menu({
     onSortCategories: () {},
     onRename: () {},
     onOpenSettings: () {},
+    onShareList: () {},
     onDeleteList: () {},
     debugSection: withSampleItems
         ? ShoppingDebugMenuSection(onAddSampleItems: () {}, onFillList: () {})

@@ -14,6 +14,7 @@ import 'package:app/app/features/shopping_list/providers/items/shopping_items_pr
 import 'package:app/app/features/shopping_list/providers/lists/opened_shopping_list_provider.dart';
 import 'package:app/app/features/shopping_list/providers/screen/shopping_list_screen_state_provider.dart';
 import 'package:app/app/features/shopping_list/shopping_category_order_page.dart';
+import 'package:app/app/features/shopping_list/widgets/sharing/invite/invite_sheet.dart';
 import 'package:app/app/ui_kit/components/dialogs/dialog_frame.dart';
 import 'package:app/app/ui_kit/components/dialogs/text_input_dialog.dart';
 import 'package:app/i18n/strings.g.dart';
@@ -94,6 +95,29 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> joinOtherMember(
+    WidgetTester tester,
+    ProviderContainer container,
+    String listId,
+  ) async {
+    final database = container.read(appDatabaseProvider);
+    await tester.runAsync(
+      () => database
+          .into(database.syncMembers)
+          .insert(
+            SyncMembersCompanion.insert(
+              scopeId: listId,
+              memberId: 'other-member',
+              name: 'Ben',
+              role: 'member',
+              state: 'active',
+              isOwn: false,
+            ),
+          ),
+    );
+    await tester.pumpAndSettle();
+  }
+
   Future<void> syncInItem(
     WidgetTester tester,
     ProviderContainer container,
@@ -136,7 +160,7 @@ void main() {
   }
 
   group('openShoppingListMenu', () {
-    testWidgets('an own list offers all six entries', (tester) async {
+    testWidgets('an own list offers all seven entries', (tester) async {
       await openShoppingListTabWithItems(
         tester,
         openNames: ['Joghurt'],
@@ -146,6 +170,7 @@ void main() {
       await openMenu(tester);
 
       for (final title in [
+        menu.share,
         menu.deleteChecked,
         menu.deleteAll,
         menu.sortCategories,
@@ -158,7 +183,8 @@ void main() {
     });
 
     testWidgets(
-      'a list the account is only a member of offers no delete entry',
+      'a list the account is only a member of offers neither to share nor to '
+      'delete it',
       (tester) async {
         final container = await openShoppingListTab(tester);
         final listId = await createShoppingList(
@@ -171,9 +197,30 @@ void main() {
         await openMenu(tester);
 
         expect(find.text(menu.rename), findsOneWidget);
+        expect(find.text(menu.share), findsNothing);
         expect(find.text(menu.deleteList), findsNothing);
       },
     );
+
+    testWidgets('an own list that is shared already does not offer to share '
+        'it, also when that happens while the menu is open', (tester) async {
+      final container = await openShoppingListTab(tester);
+      final listId = await createShoppingList(
+        tester,
+        container,
+        'Wocheneinkauf',
+      );
+      await openMenu(tester);
+      await joinOtherMember(tester, container, listId);
+
+      await tester.tap(find.text(menu.share));
+      await tester.pumpAndSettle();
+      expect(find.byType(InviteSheet), findsNothing);
+      await openMenu(tester);
+
+      expect(find.text(menu.share), findsNothing);
+      expect(find.text(menu.deleteList), findsOneWidget);
+    });
 
     testWidgets('removing the checked items closes the menu, asks nothing, '
         'keeps the open items and offers to undo with the count', (
@@ -430,6 +477,7 @@ void main() {
         menu.deleteChecked,
         menu.deleteAll,
         menu.rename,
+        menu.share,
         menu.deleteList,
       ]) {
         testWidgets(
@@ -450,6 +498,7 @@ void main() {
             await tester.pumpAndSettle();
 
             expect(find.byType(DialogFrame), findsNothing);
+            expect(find.byType(InviteSheet), findsNothing);
             final database = container.read(appDatabaseProvider);
             final rows = await tester.runAsync(
               () => (database.select(

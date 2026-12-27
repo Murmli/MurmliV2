@@ -19,6 +19,7 @@ Future<_Calls> _pump(
   String listName = 'Wocheneinkauf',
   int checkedItemCount = 2,
   int totalItemCount = 5,
+  bool canShare = true,
   bool canDelete = true,
   bool withSampleItems = false,
 }) async {
@@ -38,6 +39,7 @@ Future<_Calls> _pump(
       onSortCategories: calls.record('sortCategories'),
       onRename: calls.record('rename'),
       onOpenSettings: calls.record('openSettings'),
+      onShareList: canShare ? calls.record('shareList') : null,
       onDeleteList: canDelete ? calls.record('deleteList') : null,
       debugSection: withSampleItems
           ? ShoppingDebugMenuSection(
@@ -66,6 +68,7 @@ void main() {
 
       final titles = [
         'Liste',
+        'Liste teilen',
         'Kategorien sortieren',
         'Umbenennen',
         'Entfernen',
