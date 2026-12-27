@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import 'package:app/app/core/authentication/signed_in_account_provider.dart';
 import 'package:app/app/core/database/app_database_provider.dart';
 import 'package:app/app/core/router/app_router.dart';
 import 'package:app/app/core/router/app_router_provider.dart';
+import 'package:app/app/core/sync/sync_core.dart';
 import 'package:app/app/core/sync/sync_notice.dart';
 import 'package:app/app/features/home/widgets/home_header.dart';
 import 'package:app/app/features/settings/settings_page.dart';
@@ -16,7 +18,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../helpers/shopping_list/invitations.dart';
 import '../../../../../helpers/shopping_list/shopping_list_tab.dart';
+import '../../data/lists/drift_shopping_list_repository_test.dart'
+    show listBlock;
 
 void main() {
   final translations = AppLocale.de.buildSync();
@@ -162,6 +167,63 @@ void main() {
 
       expect(find.byType(ShoppingCategoryOrderPage), findsNothing);
       expectSwitcherWithNotice();
+    });
+
+    group('without a notice, the sort page', () {
+      late FakeInvitationServer server;
+
+      Future<void> syncNow(
+        WidgetTester tester,
+        ProviderContainer container,
+      ) async {
+        await tester.runAsync(container.read(syncCoreProvider).runRound);
+        await settleJoining(tester);
+      }
+
+      Future<ProviderContainer> openSortPageOfAlpha(WidgetTester tester) async {
+        server = FakeInvitationServer()
+          ..scopes = [listBlock('alpha', 'Alpha'), listBlock('beta', 'Beta')];
+        final container = await openShoppingListTab(
+          tester,
+          overrides: [inBackground],
+        );
+        server.connect(container);
+        await syncNow(tester, container);
+        expect(inHeader(find.text('Alpha')), findsOneWidget);
+        unawaited(
+          container
+              .read(appRouterProvider)
+              .push(const ShoppingCategoryOrderRoute()),
+        );
+        await settleJoining(tester);
+        expect(find.byType(ShoppingCategoryOrderPage), findsOneWidget);
+        return container;
+      }
+
+      testWidgets('closes when the own account has left or deleted the list on '
+          'another device', (tester) async {
+        final container = await openSortPageOfAlpha(tester);
+        server.takeList('alpha', removedByOwnAccount: true);
+
+        await syncNow(tester, container);
+
+        expect(find.byType(ShoppingCategoryOrderPage), findsNothing);
+        expect(inHeader(find.text('Beta')), findsOneWidget);
+        expect(container.read(openedShoppingListProvider).notice, isNull);
+        expect(find.byType(ShoppingListSwitcherView), findsNothing);
+      });
+
+      testWidgets('gives way to the sign-in when the session ends', (
+        tester,
+      ) async {
+        final container = await openSortPageOfAlpha(tester);
+
+        container.read(signedInAccountProvider.notifier).state = null;
+        await settleJoining(tester);
+
+        expect(tester.takeException(), isNull);
+        expect(pageStackOf(container), [OnboardingRoute.name]);
+      });
     });
 
     testWidgets('an open item editor of the vanished list closes before the '

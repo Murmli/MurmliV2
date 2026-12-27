@@ -12,23 +12,19 @@ import '../../../../ui_kit/foundations/app_colors.dart';
 import '../../models/writing/shopping_write_result.dart';
 import '../../providers/categories/shopping_category_order_actions_provider.dart';
 import '../../providers/categories/shopping_category_order_provider.dart';
-import '../../providers/lists/opened_shopping_list_provider.dart';
 import '../../views/order/shopping_category_order_view.dart';
 import '../feedback/show_shopping_write_result.dart';
+import '../screen/listen_to_opened_list_removal.dart';
 
 class ShoppingCategoryOrderScreen extends ConsumerWidget {
   const ShoppingCategoryOrderScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    ref.listen(openedShoppingListProvider.select((state) => state.notice), (
-      previousNotice,
-      notice,
-    ) {
-      if (notice != null && notice != previousNotice) {
-        ref.read(appRouterProvider).popUntilRouteWithName(HomeRoute.name);
-      }
-    });
+    listenToOpenedListRemoval(
+      ref,
+      () => ref.read(appRouterProvider).popUntilRouteWithName(HomeRoute.name),
+    );
     void leave() => unawaited(context.router.maybePop());
     final orderState = ref.watch(shoppingCategoryOrderProvider);
     final order = orderState.value;
