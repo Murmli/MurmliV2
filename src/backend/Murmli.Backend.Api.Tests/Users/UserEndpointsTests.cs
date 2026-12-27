@@ -123,6 +123,66 @@ public class UserEndpointsTests(PostgresFixture postgres) : IClassFixture<Postgr
         Assert.Equal((HttpStatusCode.NoContent, HttpStatusCode.Forbidden), (testUserResponse.StatusCode, otherUserResponse.StatusCode));
     }
 
+    [Theory]
+    [InlineData(true, HttpStatusCode.NoContent)]
+    [InlineData(false, HttpStatusCode.Forbidden)]
+    [InlineData(1, HttpStatusCode.Forbidden)]
+    [InlineData(null, HttpStatusCode.Forbidden)]
+    public async Task GetMe_NewAccount_GrantsAdminAccessOnlyForTrueInitialAdminClaim(object? initialAdmin, HttpStatusCode expectedStatusCode)
+    {
+        await using var api = await ApiHost.StartAsync(connectionString);
+
+        var statusCode = await SignInAndRequestAdminAccessAsync(
+            api,
+            TestTokens.Create("AuthUser0000000000000000000001", initialAdmin: initialAdmin)
+        );
+
+        Assert.Equal(expectedStatusCode, statusCode);
+    }
+
+    [Fact]
+    public async Task GetMe_InitialAdminClaimForExistingAccount_GrantsNoAdminAccess()
+    {
+        const string authUserId = "AuthUser0000000000000000000001";
+        await using var api = await ApiHost.StartAsync(connectionString);
+        await api.GetMeAsync(authUserId);
+
+        var statusCode = await SignInAndRequestAdminAccessAsync(api, TestTokens.Create(authUserId, initialAdmin: true));
+
+        Assert.Equal(HttpStatusCode.Forbidden, statusCode);
+    }
+
+    [Fact]
+    public async Task GetMe_InitialAdminClaimAfterRevocation_DoesNotRestoreAdminAccess()
+    {
+        const string authUserId = "AuthUser0000000000000000000001";
+        await using var api = await ApiHost.StartAsync(connectionString);
+        var token = TestTokens.Create(authUserId, initialAdmin: true);
+        Assert.Equal(HttpStatusCode.NoContent, await SignInAndRequestAdminAccessAsync(api, token));
+        await new DatabaseAdministration(connectionString).SetAdminAccessAsync(await api.GetMeAsync(authUserId), hasAdminAccess: false);
+
+        var statusCode = await SignInAndRequestAdminAccessAsync(api, token);
+
+        Assert.Equal(HttpStatusCode.Forbidden, statusCode);
+    }
+
+    [Fact]
+    public async Task GetMe_InitialAdminClaimAfterDeletion_GrantsNewAccountAdminAccess()
+    {
+        const string authUserId = "AuthUser0000000000000000000001";
+        await using var api = await ApiHost.StartAsync(connectionString);
+        await api.GetMeAsync(authUserId);
+        await DeleteMeAsync(api, TestTokens.Create(authUserId));
+        api.TimeProvider.Advance(TimeSpan.FromMinutes(1));
+
+        var statusCode = await SignInAndRequestAdminAccessAsync(
+            api,
+            TestTokens.Create(authUserId, issuedAt: api.TimeProvider.GetUtcNow(), initialAdmin: true)
+        );
+
+        Assert.Equal(HttpStatusCode.NoContent, statusCode);
+    }
+
     [Fact]
     public async Task GetMe_ConcurrentFirstRequests_CreateOneUser()
     {
@@ -1243,9 +1303,17 @@ public class UserEndpointsTests(PostgresFixture postgres) : IClassFixture<Postgr
         return response.StatusCode;
     }
 
-    private static async Task<HttpResponseMessage> SendAsync(ApiHost api, HttpMethod method, string token)
+    private static async Task<HttpStatusCode> SignInAndRequestAdminAccessAsync(ApiHost api, string token)
     {
-        using var request = new HttpRequestMessage(method, "/v1/users/me");
+        using var signInResponse = await SendGetMeAsync(api, token);
+        Assert.Equal(HttpStatusCode.OK, signInResponse.StatusCode);
+        using var accessResponse = await SendAsync(api, HttpMethod.Get, token, "/v1/admin/access");
+        return accessResponse.StatusCode;
+    }
+
+    private static async Task<HttpResponseMessage> SendAsync(ApiHost api, HttpMethod method, string token, string path = "/v1/users/me")
+    {
+        using var request = new HttpRequestMessage(method, path);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return await api.HttpClient.SendAsync(request, TestContext.Current.CancellationToken);
     }

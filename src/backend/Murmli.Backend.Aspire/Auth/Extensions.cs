@@ -50,6 +50,7 @@ public static class Extensions
             .WithEnvironment("APPLE_BUNDLE_IDENTIFIER", appleBundleIdentifier)
             .WithEnvironment("APPLE_SERVICES_ID", appleServicesId)
             .WithEnvironment("GOOGLE_WEB_CLIENT_ID", googleWebClientId)
+            .WithEnvironment("INITIAL_ADMINS", builder.AddOptionalSecretParameter("initial-admins"))
             .PublishAsAzureContainerApp(
                 (_, containerApp) =>
                 {

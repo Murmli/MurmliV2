@@ -11,6 +11,10 @@ namespace Murmli.Backend.Aspire.Tests.Infrastructure;
 
 public sealed class AppHostFixture : IAsyncLifetime
 {
+    public const string InitialAdminAppleSubject = "000001.invented-apple-id.0001";
+
+    public const string InitialAdminGoogleSubject = "100000000000000000001";
+
     private const string AppleKeyId = "murmli-test-apple-key";
 
     private readonly RSA appleKey = RSA.Create(2048);
@@ -49,6 +53,7 @@ public sealed class AppHostFixture : IAsyncLifetime
             [
                 "--Parameters:better-auth-secret=murmli-test-better-auth-secret-0123456789",
                 "--Parameters:auth-service-key=murmli-test-auth-service-key",
+                $"--Parameters:initial-admins=apple:{InitialAdminAppleSubject}, google:{InitialAdminGoogleSubject}",
                 "--Parameters:revenuecat-api-key=murmli-test-revenuecat-key",
                 "--Parameters:revenuecat-project-id=murmli-test-project",
                 "--Parameters:revenuecat-webhook-authorization=murmli-test-webhook-authorization",

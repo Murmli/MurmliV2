@@ -18,7 +18,7 @@ internal static class UserEndpoints
     )
     {
         var authUserId = user.GetAuthUserId();
-        var account = await userRegistry.GetOrCreateAsync(authUserId, user.GetIssuedAt(), cancellationToken);
+        var account = await userRegistry.GetOrCreateAsync(authUserId, user.GetIssuedAt(), user.IsInitialAdmin(), cancellationToken);
         if (account is null)
         {
             return TypedResults.Unauthorized();

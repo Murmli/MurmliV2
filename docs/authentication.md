@@ -7,7 +7,7 @@ Better Auth läuft als Node-Dienst `auth` (`src/auth`), stellt kurzlebige JWTs a
 So melden sich die App und andere Clients ohne Browser an, für den Admin-Bereich gilt [Anmeldung im Browser](#anmeldung-im-browser).
 
 1. `POST /api/auth/sign-in/email` (E-Mail, Passwort) oder `POST /api/auth/sign-in/social` (ID-Token von [Apple bzw. Google](#apple-und-google)). Signiert ist das Session-Token nur im Header `set-auth-token` (Plugin `bearer`, `requireSignature: true`), nicht im Body.
-2. `GET /api/auth/token` mit `Authorization: Bearer <Session-Token>` liefert das JWT: ES256, 15 Minuten gültig, nur `sub` (Better-Auth-ID), `iss` (`BETTER_AUTH_URL`), `aud` (`murmli-api`), `iat`, `exp`.
+2. `GET /api/auth/token` mit `Authorization: Bearer <Session-Token>` liefert das JWT: ES256, 15 Minuten gültig, nur `sub` (Better-Auth-ID), `iss` (`BETTER_AUTH_URL`), `aud` (`murmli-api`), `iat`, `exp` und allein bei Personen aus der [Liste der Umgebung](#liste-der-umgebung) `initial_admin: true`.
 3. API-Aufrufe mit `Authorization: Bearer <JWT>`, vor Ablauf neues JWT per Schritt 2. Den Live-Kanal prüft die API nur beim Verbinden, eine offene Verbindung überdauert das Ablaufen ihres JWT; ihre Höchstdauer (Standard 20 bis 25 Minuten) begrenzt das, danach verbindet sich das Gerät mit einem frischen JWT neu ([sync.md](sync.md#dauer-und-herunterfahren)). Mit dem Beginn der Löschung des Kontos endet sie ([Konto löschen](#konto-löschen)).
 4. `POST /api/auth/sign-out`, sonst gilt die Session 30 Tage ohne Nutzung (`session.expiresIn`). Jeder Abruf eines JWT (`GET /api/auth/token`) mehr als einen Tag nach der letzten Verlängerung (`updateAge`) verlängert sie.
 
@@ -66,6 +66,7 @@ Offen, bis ein Mensch es in Dev geprüft hat, dann entfällt der Abschnitt: in S
 - Lokal lauscht `auth` fest auf Port 5021 (stabile Adresse etwa für Flavor [`local`](app.md#flavors)), in Azure 0 bis 1 Replica.
 - `better-auth-secret` (`BETTER_AUTH_SECRET`) verschlüsselt die privaten Schlüssel in `jwks` und signiert Session-Tokens, ein neuer Wert macht Schlüssel unlesbar und Sessions ungültig. Rotation über `BETTER_AUTH_SECRETS` braucht eine AppHost-Änderung.
 - `auth-service-key` (`AUTH_SERVICE_KEY`) ist der einzige Schutz von `POST /service/delete-user` am öffentlichen Ingress, jederzeit ersetzbar (wirkt ab dem nächsten Deploy).
+- `initial-admins` (`INITIAL_ADMINS`) ist die [Liste der Umgebung](#liste-der-umgebung) mit Personen, deren Konto beim Anlegen die Rolle `admin` bekommt: Einträge `apple:<ID>` oder `google:<ID>`, durch Komma getrennt, etwa `apple:000001.invented.0001,google:100000000000000000001` (erfunden). Leerzeichen um einen Eintrag zählen nicht. Die Liste ist optional: Fehlt der Wert, ist er leer oder `none`, gibt es keine. Mit einem unlesbaren Wert startet `auth` nicht (`src/auth/src/authentication/initial-admins.ts`): ein leerer Eintrag, ein anderer Anbieter oder eine ID mit anderen Zeichen als `A` bis `Z`, `a` bis `z`, Ziffern, `.`, `_` und `-`. Die Meldung nennt nur die Variable, das Format und die Nummer des Eintrags, nie den Inhalt.
 - `ADMIN_ORIGIN` (`auth`) und `Admin:Origin` (API) sind die Adresse des Admin-Bereichs, die einzige, von der beide [Browser zulassen](#anmeldung-im-browser). Beide setzt `AddAdmin` im AppHost aus `GetPublicUrl()` von `admin`: lokal `http://localhost:5022` (nicht `127.0.0.1`), in Dev `https://admin.dev.murmli.de`. Fehlt sie, startet weder `auth` noch die API.
 - `Apple:ServicesId` (`APPLE_SERVICES_ID`) steht wie `Apple:BundleIdentifier` je Umgebung in den appsettings des AppHost, fehlt sie, startet er nicht.
 - `RequireHttpsMetadata=false` bekommt die API nur im Run-Mode, `auth` spricht lokal nur http.
@@ -84,8 +85,8 @@ Offen, bis ein Mensch es in Dev geprüft hat, dann entfällt der Abschnitt: in S
 
 ## Nutzer anlegen
 
-- Lokal (Run-Mode): `auth` legt beim Start `test@murmli.de` mit Passwort `password` und der festen Better-Auth-ID `local-test-user` an, falls er fehlt (Postgres ohne Volume). Sein Konto bekommt den [Zugang zum Admin-Bereich](#zugang-zum-admin-bereich) von selbst, sobald `GET /v1/users/me` es anlegt, denn die lokale Datenbank beginnt bei jedem Start leer. Die API erkennt ihn an der ID, das JWT trägt keine E-Mail. Jedes andere lokale Konto bleibt ohne Zugang.
-- Außerhalb der lokalen Umgebung bekommt kein Konto den Zugang von selbst, das ist dreifach gesichert:
+- Lokal (Run-Mode): `auth` legt beim Start `test@murmli.de` mit Passwort `password` und der festen Better-Auth-ID `local-test-user` an, falls er fehlt (Postgres ohne Volume). Sein Konto bekommt den [Zugang zum Admin-Bereich](#zugang-zum-admin-bereich) von selbst, sobald `GET /v1/users/me` es anlegt, denn die lokale Datenbank beginnt bei jedem Start leer. Die API erkennt ihn an der ID, das JWT trägt keine E-Mail. Jedes andere lokale Konto bleibt ohne Zugang, wenn es die [Liste der Umgebung](#liste-der-umgebung) nicht nennt.
+- Außerhalb der lokalen Umgebung gibt es diesen Weg zum Zugang nicht, das ist dreifach gesichert:
   1. Der AppHost übergibt die ID nur im Run-Mode, an `auth` als `SEED_USER_ID` und an die API als `Admin:LocalTestUserId`.
   2. Ist `Admin:LocalTestUserId` in einem anderen Environment als `Development` gesetzt, startet die API nicht (`AdminOptionsValidator`). Dev läuft als `Production` ([api.md](api.md#entscheidungen)).
   3. Jede andere ID vergibt Better Auth zufällig, auch bei `npm run create-user`, keine lautet also `local-test-user`.
@@ -103,9 +104,9 @@ Offen, bis ein Mensch es in Dev geprüft hat, dann entfällt der Abschnitt: in S
 
 Anmelden kann sich im [Admin-Bereich](admin.md) jedes Konto, Zugang hat nur eines mit der Rolle `admin` in `identity.users.roles` ([#324](https://github.com/Murmli/MurmliV2/issues/324)). Wer sie hat, darf dort alles, an den Rechten in der App ändert sie nichts. Der Zugang endet mit dem Beginn der Löschung des Kontos, und die Rolle verschwindet mit der Zeile. Wie die API ihn prüft: [api.md](api.md#admin-bereich).
 
-Die Rolle vergibt und entzieht nur ein Mensch, Agents nie, und nur in der Datenbank: Kein Endpunkt der API und keine Seite kann sie ändern. Nur das Konto des lokalen [Test-Nutzers](#nutzer-anlegen) hat sie von Anfang an. Einen Namen, den es nicht gibt, lehnt die Datenbank ab (`ck_users_roles`).
+Die Rolle vergibt und entzieht nur ein Mensch, Agents nie: bestehenden Konten in der Datenbank, neuen vorab über die [Liste der Umgebung](#liste-der-umgebung). Kein Endpunkt der API und keine Seite kann sie ändern. Von Anfang an haben sie nur die Konten von Personen aus der Liste und das des lokalen [Test-Nutzers](#nutzer-anlegen). Einen Namen, den es nicht gibt, lehnt die Datenbank ab (`ck_users_roles`).
 
-1. Konto-ID ermitteln (`identity.users.id`, nicht die Better-Auth-ID in `auth_user_id`): Zum Freischalten meldet sich die Person einmal im Admin-Bereich an und schickt die ID, die ihr die Seite „Kein Zugang“ zeigt. Dabei festhalten, wem sie gehört, nie in diesem öffentlichen Repo: Zum Entziehen ist das die einzige Zuordnung, denn die Liste unten nennt nur Konto-ID und den meist zufälligen Anzeigenamen.
+1. Konto-ID ermitteln (`identity.users.id`, nicht die Better-Auth-ID in `auth_user_id`): Zum Freischalten meldet sich die Person einmal im Admin-Bereich an und schickt die ID, die ihr die Seite „Kein Zugang“ zeigt. Dabei festhalten, wem sie gehört, nie in diesem öffentlichen Repo: Zum Entziehen ist das die einzige Zuordnung, denn die Abfrage unten nennt nur Konto-ID und den meist zufälligen Anzeigenamen.
 2. In der Datenbank `murmli` der Umgebung freischalten:
 
    ```sql
@@ -118,13 +119,50 @@ Die Rolle vergibt und entzieht nur ein Mensch, Agents nie, und nur in der Datenb
    UPDATE identity.users SET roles = '{}' WHERE id = '<Konto-ID>';
    ```
 
-3. Prüfen, dass genau eine Zeile betroffen ist (`UPDATE 1`). Bei `UPDATE 0` gibt es kein Konto mit dieser ID, etwa weil es inzwischen gelöscht ist: Eine neue Anmeldung legt dann ein neues Konto mit neuer ID und ohne Zugang an.
+3. Prüfen, dass genau eine Zeile betroffen ist (`UPDATE 1`). Bei `UPDATE 0` gibt es kein Konto mit dieser ID, etwa weil es inzwischen gelöscht ist: Eine neue Anmeldung legt dann ein neues Konto mit neuer ID an, mit Zugang nur, wenn die [Liste der Umgebung](#liste-der-umgebung) die Person nennt.
 
 Beides wirkt mit der nächsten Anfrage, ohne neue Anmeldung. Wer Zugang hat, zeigt:
 
 ```sql
 SELECT id, display_name FROM identity.users WHERE 'admin' = ANY (roles);
 ```
+
+#### Liste der Umgebung
+
+`INITIAL_ADMINS` ([Konfiguration](#konfiguration)) nennt Personen, deren Konto die Rolle schon beim Anlegen bekommt ([#385](https://github.com/Murmli/MurmliV2/issues/385)), über die App wie über den Admin-Bereich. So muss in Dev niemand sie nach jedem Löschen der Datenbank neu eintragen: Die ID einer Person bei Apple oder Google bleibt dabei gleich, Konto-ID und Better-Auth-ID nicht.
+
+- `auth` vergleicht die Liste bei jedem JWT mit den Anbieterkonten der Person (`"better-auth".account`) und nimmt bei einem Treffer `initial_admin: true` auf, nie die ID. Scheitert die Abfrage, gibt es kein JWT, sondern 500: Ohne die Angabe entstünde das Konto auf Dauer ohne Rolle. Ohne Liste fragt `auth` nichts ab.
+- Die API beachtet die Angabe nur, wenn `GET /v1/users/me` ein Konto anlegt. Einem bestehenden Konto gibt sie die Rolle nicht, und eine entzogene kommt durch sie nicht zurück. Eine Berechtigung ist sie nicht: Den Zugang gibt allein `identity.users.roles`.
+- Wer sich mit Apple und mit Google anmeldet, hat zwei Konten und braucht zwei Einträge. Konten mit Passwort kann die Liste nicht nennen.
+- Wer die Rolle per SQL entzieht, nimmt auch den Eintrag aus dem Secret und deployt: Ein neues Konto der Person, etwa nach dem Löschen ihres Kontos oder der Datenbank, hätte die Rolle sonst wieder. Bis zum Deploy kann sie sich den Zugang so selbst zurückholen, mit einem vorher geholten JWT noch rund 20 Minuten länger. Deshalb danach noch einmal wie oben ausgeben, wer Zugang hat.
+- Die Liste steht in Dev nur im GitHub-Secret `INITIAL_ADMINS` ([azure.md](azure.md#secret-parameter)), lokal, wenn gewünscht, im User-Secret `Parameters:initial-admins` des AppHost. Sie und die IDs darin gehören nie in dieses öffentliche Repo, auch nicht in Issues oder Pull Requests.
+
+Sich oder eine andere Person eintragen:
+
+1. Einmal anmelden und die Rolle wie oben per SQL vergeben, denn das bestehende Konto ändert die Liste nicht mehr.
+2. In der Datenbank `murmli` der Umgebung den fertigen Wert für alle ausgeben, die die Rolle jetzt haben:
+
+   ```sql
+   SELECT string_agg(account."providerId" || ':' || account."accountId", ',')
+   FROM "better-auth".account
+   JOIN identity.users ON users.auth_user_id = account."userId"
+   WHERE 'admin' = ANY (users.roles) AND account."providerId" IN ('apple', 'google');
+   ```
+
+   Wer in der Liste stand, sich seit dem letzten Löschen der Datenbank aber nicht angemeldet hat, fehlt darin. Einen einzelnen Eintrag liefert die Konto-ID:
+
+   ```sql
+   SELECT account."providerId" || ':' || account."accountId"
+   FROM "better-auth".account
+   JOIN identity.users ON users.auth_user_id = account."userId"
+   WHERE users.id = '<Konto-ID>' AND account."providerId" IN ('apple', 'google');
+   ```
+
+3. Den Wert als Secret setzen (der Befehl fragt ihn ab), er wirkt ab dem nächsten Deploy:
+
+   ```zsh
+   gh secret set INITIAL_ADMINS --env development --repo Murmli/MurmliV2
+   ```
 
 ## Konto löschen
 
@@ -160,7 +198,8 @@ Siehe [`auth`](telemetry.md#auth). Akzeptierte Ausnahme: Mit `Telemetry:RecordSe
 ## Tests
 
 - `TestTokens` signieren mit zufälligem symmetrischem Schlüssel über `SigningKeys` statt `MetadataAddress` (echter Prüfpfad ohne Metadatenabruf), `exp` und `nbf` aus der Systemuhr, die JwtBearer statt des `FakeTimeProvider` von `ApiHost` nutzt.
-- ID-Tokens von Apple stellt `AppHostFixture.CreateAppleToken` für Audience und `sub` des Tests selbst aus, mit einem Schlüssel je Lauf. `apple-keys.mjs`, per `NODE_OPTIONS` vor dem Code von `auth` geladen, beantwortet dort nur den Abruf von Apples Schlüsseln, kein Test spricht mit Apple. So laufen die Anmeldung der App und die im Browser in `AuthenticationTests` bis zum JWT durch. Nur zwei Tests fassen das Schema `better-auth` direkt an: Für die Verlängerung der Session altert einer sie dort, für ein gescheitertes Abmelden verhindert ein anderer kurz per Trigger, dass `auth` Sessions löscht.
+- ID-Tokens von Apple stellt `AppHostFixture.CreateAppleToken` für Audience und `sub` des Tests selbst aus, mit einem Schlüssel je Lauf. `apple-keys.mjs`, per `NODE_OPTIONS` vor dem Code von `auth` geladen, beantwortet dort nur den Abruf von Apples Schlüsseln, kein Test spricht mit Apple. So laufen die Anmeldung der App und die im Browser in `AuthenticationTests` bis zum JWT durch. Nur drei Tests fassen das Schema `better-auth` direkt an: Für die Verlängerung der Session altert einer sie dort, für ein gescheitertes Abmelden verhindert ein anderer kurz per Trigger, dass `auth` Sessions löscht, und für ein gescheitertes JWT benennt der dritte kurz die Tabelle der Anbieterkonten um.
+- `AppHostFixture` startet `auth` mit einer [Liste der Umgebung](#liste-der-umgebung) aus erfundenen IDs, `AuthenticationTests` prüft damit den Weg von der Anmeldung bis zum Zugang. Eine unlesbare und eine fehlende Liste prüft es mit einem eigenen Prozess von `auth`, der vor jedem Zugriff auf die Datenbank endet. Wann die API die Angabe im JWT beachtet, prüft `UserEndpointsTests` mit `TestTokens`.
 - Spans und Metriken von `ApiHost` auswerten: [telemetry.md](telemetry.md#tests).
 - Tests einer Collection in `Murmli.Backend.Aspire.Tests` teilen eine `AppHostFixture`, damit Aspires npm-Installer nie parallel läuft.
 
@@ -198,7 +237,8 @@ Siehe [`auth`](telemetry.md#auth). Akzeptierte Ausnahme: Mit `Telemetry:RecordSe
 | Antworten an den Admin-Bereich neu gebaut, nur für eine Allowlist (`admin.ts`) | Was dort nicht steht, erreicht kein Skript, auch nach einem Update von Better Auth. Verworfen: bekannte Felder aus den Antworten entfernen (übersähe `set-auth-token` an `GET /api/auth/token` bei einer Verlängerung), `disabledPaths` von Better Auth (träfe auch die App und hülfe nicht gegen den Header an `GET /api/auth/token`), ein eigener Pfad für den Browser (mehr Code, gleiche Wirkung), ein Proxy unter der Adresse des Admin-Bereichs (`GET`-Anfragen trügen dann keinen `Origin`, den `auth` prüfen könnte). |
 | Cookie nur für `auth`, ohne `cookieCache` und `crossSubDomainCookies` | Mit `cookieCache` gälte eine beendete Session mit dem alten Cookie weiter, bis der Cache abläuft. `crossSubDomainCookies` schickte die Session auch an andere Hosts der Domain. Das Präfix ist `__Host-` statt `__Secure-`, dem Standard von Better Auth: Mit `__Secure-` könnte ein Skript auf einem anderen Host unter `murmli.de` dem Admin-Bereich eine eigene Session unterschieben. |
 | Rollen als Spalte `roles` (`text[]`) auf `identity.users` | Aus dieser Zeile liest die API das Konto ohnehin bei jeder Anfrage: So wirkt ein Entzug sofort und ohne weitere Abfrage, und die Rollen verschwinden mit dem Konto. Eine Liste statt einer Ja/Nein-Spalte je Recht: Eine weitere Rolle braucht nur ihren Namen in `UserRole` und `ck_users_roles` und die Prüfung an ihren Endpunkten. Die Namen sind Konstanten statt eines Smart Enum: Nach einem Rollback scheiterte sonst jede Anfrage eines Kontos, dessen Rolle nur die neuere Version kennt. Verworfen: eine eigene Tabelle (mehr Arbeit je Anfrage und eine eigene Löschweitergabe, ohne Gewinn), Rollen im JWT (ein Entzug wirkte erst, wenn es abläuft), ASP.NET Core Identity (eine zweite Benutzerverwaltung neben Better Auth). |
-| Kein Endpunkt und keine Seite zum Freischalten | Nur wer Zugriff auf die Datenbank hat, schaltet frei ([#324](https://github.com/Murmli/MurmliV2/issues/324)). So kann kein Konto sich selbst oder ein anderes freischalten, auch keines, das schon Zugang hat. |
+| Rolle beim Anlegen des Kontos über eine Liste in `auth`, weitergereicht als `initial_admin` im JWT | Nur `auth` kennt Anbieter und ID einer Person, und das JWT kommt ohnehin von dort. Verworfen: Die API fragt `auth` beim Anlegen per HTTP (für jedes neue Konto ein Aufruf mehr und ein Weg mehr zu scheitern), die Liste in der API (sie kennt weder Anbieter noch ID und darf Better Auths Tabellen nicht lesen), eine Liste mit E-Mail-Adressen (Murmli speichert keine von Apple und Google), die Rolle im JWT als Berechtigung (wie in der Zeile darüber: ein Entzug wirkte erst, wenn es abläuft). |
+| Kein Endpunkt und keine Seite zum Freischalten | Nur wer Zugriff auf die Datenbank oder die Secrets der Umgebung hat, schaltet frei ([#324](https://github.com/Murmli/MurmliV2/issues/324)). So kann kein Konto sich selbst oder ein anderes freischalten, auch keines, das schon Zugang hat. |
 | Keine Scopes bei Apple, Platzhalter-E-Mail | Murmli braucht von Anbietern weder Name noch Bild noch E-Mail. Verworfen: Scope `email` bei Apple, er lieferte eine echte oder Relay-Adresse, die Murmli nicht nutzt. Als Name dient der Anzeigename der API ([Datenmodell](#datenmodell)); entschieden, noch nicht gebaut (entfällt mit dem Bau): ihn in der App frei wählen. Falls doch E-Mail nötig: neue Apple-Nutzer per Scope `email`, vorhandene in der App (Apple liefert Name und E-Mail nur bei der ersten Autorisierung), Google-Nutzer aus dem ID-Token (vorhandene ab nächster Anmeldung, nur mit `overrideUserInfoOnSignIn`). |
 | Zufallsname `Murmli` mit vier Ziffern | Sprachneutral, weil die Sprache bei der Kontoanlage unbekannt ist, immer gültig und nie anstößig. Verworfen: Tiernamen mit Ziffern (deutsch auch für englische Nutzer, braucht eine geprüfte Wortliste). |
 | Google ohne Nonce, im Browser auch Apple | In der App: Nur `init` nimmt einen Nonce an, laut Vertrag von `google_sign_in` genau einmal aufgerufen (`google_sign_in_android` 7.2.19 prüft das nicht), alle Anmeldungen bis zum Neustart trügen denselben. Wiederverwendung verhinderte er ohnehin nicht ([oben](#apple-und-google)), im Browser wäre er deshalb nur Aufwand ohne Schutz. |

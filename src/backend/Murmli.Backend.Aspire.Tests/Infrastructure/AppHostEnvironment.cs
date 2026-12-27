@@ -1,5 +1,7 @@
 using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Configuration.Json;
 
 namespace Murmli.Backend.Aspire.Tests.Infrastructure;
 
@@ -34,5 +36,20 @@ internal static class AppHostEnvironment
 
         Assert.Null(configuration.Exception);
         return configuration.EnvironmentVariables.ToDictionary();
+    }
+
+    public static async Task<string?> GetParameterValueAsync(string name, string[] args)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var appHost = await DistributedApplicationTestingBuilder.CreateAsync<Projects.Murmli_Backend_Aspire>(args, cancellationToken);
+        // A value from the user secrets of a developer would fail the test and end up in its output
+        var sources = ((IConfigurationBuilder)appHost.Configuration).Sources;
+        foreach (var userSecrets in sources.OfType<JsonConfigurationSource>().Where(source => source.Path == "secrets.json").ToList())
+        {
+            sources.Remove(userSecrets);
+        }
+
+        var parameter = appHost.Resources.OfType<ParameterResource>().Single(parameter => parameter.Name == name);
+        return await parameter.GetValueAsync(cancellationToken);
     }
 }
