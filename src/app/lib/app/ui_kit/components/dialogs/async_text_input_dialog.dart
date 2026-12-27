@@ -42,7 +42,7 @@ class AsyncTextInputDialog extends HookWidget {
       maxLength: maxLength,
       errorText: submission.errorText,
       isSubmitted: submission.isSubmitting,
-      showsProgress: submission.isSubmitting,
+      isSubmitting: submission.isSubmitting,
       onChanged: (_) => submission.clearError(),
       onSubmit: submission.submit,
       onCancel: onCancel,

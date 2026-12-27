@@ -21,7 +21,7 @@ class TextInputDialogFrame extends HookWidget {
     this.hint,
     this.initialText = '',
     this.errorText,
-    this.showsProgress = false,
+    this.isSubmitting = false,
     this.onChanged,
     super.key,
   });
@@ -35,7 +35,9 @@ class TextInputDialogFrame extends HookWidget {
   final int maxLength;
   final String? errorText;
   final bool isSubmitted;
-  final bool showsProgress;
+
+  /// While the dialog stays open for the answer to the submitted text.
+  final bool isSubmitting;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String> onSubmit;
   final VoidCallback onCancel;
@@ -75,6 +77,7 @@ class TextInputDialogFrame extends HookWidget {
             controller: controller,
             autofocus: true,
             maxLength: maxLength,
+            readOnly: isSubmitting,
             errorText: errorText,
             textInputAction: TextInputAction.done,
             onChanged: onChanged,
@@ -92,7 +95,7 @@ class TextInputDialogFrame extends HookWidget {
       ),
       primaryAction: FilledButton(
         onPressed: canSubmit ? submit : null,
-        child: showsProgress
+        child: isSubmitting
             ? const SizedBox.square(
                 dimension: _progressIndicatorSize,
                 child: CircularProgressIndicator(),

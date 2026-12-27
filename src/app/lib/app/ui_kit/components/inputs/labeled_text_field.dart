@@ -29,6 +29,7 @@ class LabeledTextField extends HookWidget {
     this.textCapitalization = TextCapitalization.sentences,
     this.textInputAction,
     this.autofocus = false,
+    this.readOnly = false,
     this.onChanged,
     this.onSubmitted,
     this.semanticsHint,
@@ -51,6 +52,7 @@ class LabeledTextField extends HookWidget {
   final TextCapitalization textCapitalization;
   final TextInputAction? textInputAction;
   final bool autofocus;
+  final bool readOnly;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
   final String? semanticsHint;
@@ -91,6 +93,7 @@ class LabeledTextField extends HookWidget {
               controller: controller,
               focusNode: focusNode,
               autofocus: autofocus,
+              readOnly: readOnly,
               decoration: InputDecoration.collapsed(
                 hintText: placeholder,
                 hintStyle: textStyle?.copyWith(color: colors.inkTertiary),

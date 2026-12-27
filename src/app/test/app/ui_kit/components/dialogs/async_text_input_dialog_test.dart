@@ -89,6 +89,22 @@ void main() {
       await tester.pumpAndSettle();
     });
 
+    testWidgets('the text cannot be edited while its submission runs', (
+      tester,
+    ) async {
+      bool isReadOnly() =>
+          tester.widget<TextField>(find.byType(TextField)).readOnly;
+      final submissions = await _openDialog(tester);
+      expect(isReadOnly(), isFalse);
+
+      await _submitText(tester, 'Bea');
+      expect(isReadOnly(), isTrue);
+
+      submissions.answer(_error);
+      await tester.pumpAndSettle();
+      expect(isReadOnly(), isFalse);
+    });
+
     testWidgets('an error keeps the dialog open with the text until it is '
         'edited, then the text can be submitted again', (tester) async {
       final submissions = await _openDialog(tester);

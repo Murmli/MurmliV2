@@ -54,6 +54,7 @@ class DisplayNameStepView extends StatelessWidget {
             label: context.t.displayName.label,
             controller: controller,
             maxLength: maxLength,
+            readOnly: isSubmitting,
             errorText: errorText,
             textCapitalization: TextCapitalization.words,
             textInputAction: TextInputAction.done,
