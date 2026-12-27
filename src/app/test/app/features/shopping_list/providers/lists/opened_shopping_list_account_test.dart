@@ -67,6 +67,20 @@ void main() {
     opened.expectNoNoticeEmitted();
   });
 
+  test('a list awaited by the previous account is not opened for the next '
+      'one', () async {
+    final opened = await startWithAlphaAndBeta();
+    opened.notifier.openWhenAvailable('list-y');
+
+    await signInAs(opened, const Account(id: 'other-account'));
+    await opened.harness.completeFirstRound(
+      scopes: [listBlock('list-x', 'Apfel'), listBlock('list-y', 'Xylophon')],
+    );
+    await pumpEventQueue();
+
+    expect(opened.current.listId, 'list-x');
+  });
+
   group(
     'while the first sync flag still reads true after the account change',
     () {

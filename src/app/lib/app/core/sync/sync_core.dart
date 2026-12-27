@@ -11,6 +11,7 @@ import 'package:talker/talker.dart';
 import '../api/api_client_provider.dart';
 import '../api/api_trace_interceptor.dart';
 import '../api/problems/api_failure_reader.dart';
+import '../api/requests/api_request_timeout.dart';
 import '../authentication/signed_in_account_provider.dart';
 import '../crash_reporting/crash_reporter.dart';
 import '../crash_reporting/crash_reporter_provider.dart';
@@ -40,7 +41,6 @@ const _builtInMaxRequestBytes = 1000000;
 const _builtInMaxCommandsPerRequest = 500;
 const _clockJumpTolerance = Duration(minutes: 5);
 const _applyFailuresBeforeDiscardingToken = 3;
-const _requestTimeout = Duration(seconds: 60);
 const _personalScopeKind = 'personal';
 
 @Riverpod(keepAlive: true)
@@ -419,7 +419,7 @@ class SyncCore {
     log.sentCommandCount = sentCommands.length;
     final cancelToken = CancelToken();
     _requestCancelToken = cancelToken;
-    final timeout = Timer(_requestTimeout, cancelToken.cancel);
+    final timeout = Timer(apiRequestTimeout, cancelToken.cancel);
     final Response<String> response;
     try {
       response = await _apiClient.post<String>(

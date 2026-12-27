@@ -26,6 +26,9 @@ class OpenedShoppingList extends _$OpenedShoppingList {
   String? _previousAccountId;
   var _ignoringListsUntilNotReady = false;
 
+  /// The list to open as soon as it is on the device.
+  String? _awaitedListId;
+
   @override
   OpenedShoppingListState build() {
     final accountId = ref.watch(
@@ -36,6 +39,7 @@ class OpenedShoppingList extends _$OpenedShoppingList {
         _previousAccountId != null && accountId != _previousAccountId;
     _previousAccountId = accountId;
     _ownDeletedListIds.clear();
+    _awaitedListId = null;
     ref.listen(readyShoppingListsProvider, (_, lists) => _onLists(lists));
     // The wipe of the previous account reaches the list stream and the first
     // sync flag in no fixed order, so lists read before the flag turns false
@@ -54,9 +58,17 @@ class OpenedShoppingList extends _$OpenedShoppingList {
     if (lists == null || !lists.any((list) => list.id == listId)) {
       return;
     }
+    _awaitedListId = null;
     if (state.listId != listId || state.notice != null) {
       _select(listId);
     }
+  }
+
+  /// Opens the list now or once a sync round has brought it, unless another
+  /// list is opened or created before.
+  void openWhenAvailable(String listId) {
+    _awaitedListId = listId;
+    open(listId);
   }
 
   void acknowledgeNotice() {
@@ -69,6 +81,7 @@ class OpenedShoppingList extends _$OpenedShoppingList {
       listId = await ref.read(shoppingListRepositoryProvider).createList(name);
     });
     if (result is ShoppingWritten && ref.mounted) {
+      _awaitedListId = null;
       _select(listId);
     }
     return result;
@@ -103,6 +116,12 @@ class OpenedShoppingList extends _$OpenedShoppingList {
     _lastLists = lists;
     if (lists == null) {
       state = const OpenedShoppingListState();
+      return;
+    }
+    final awaitedListId = _awaitedListId;
+    if (awaitedListId != null &&
+        lists.any((list) => list.id == awaitedListId)) {
+      open(awaitedListId);
       return;
     }
     final openedListId = state.listId;

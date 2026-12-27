@@ -8,6 +8,7 @@ import '../../foundations/app_typography.dart';
 import '../../foundations/themes/buttons/compact_filled_button_theme.dart';
 import '../../foundations/themes/buttons/compact_outlined_button_theme.dart';
 import 'overlay_route_settings.dart';
+import 'render_content_above_actions.dart';
 
 enum BottomSheetHeight {
   fitContent(maxHeightFactor: 1),
@@ -34,6 +35,10 @@ class BottomSheetFrame extends StatelessWidget {
   // Board "Sheet 20 20 34": keeps content clear of the home gesture zone.
   static const double _homeGestureZoneInset = 34;
 
+  /// Room for title, actions and a keyboard in a low window, such as a phone
+  /// in landscape.
+  static const double _minimumHeightCap = 340;
+
   final String? title;
   final Widget? header;
   final Widget child;
@@ -55,7 +60,7 @@ class BottomSheetFrame extends StatelessWidget {
             : windowHeight;
         final maxHeight = min(
           availableHeight,
-          height.maxHeightFactor * windowHeight,
+          max(height.maxHeightFactor * windowHeight, _minimumHeightCap),
         );
         final sheet = ConstrainedBox(
           constraints: BoxConstraints(maxHeight: maxHeight),
@@ -81,20 +86,22 @@ class BottomSheetFrame extends StatelessWidget {
                       ),
                       child: headContent,
                     ),
-                  Flexible(child: SingleChildScrollView(child: child)),
-                  if (actions != null)
-                    Padding(
-                      padding: const EdgeInsetsDirectional.only(
-                        top: AppSpacing.space20,
-                      ),
-                      child: FilledButtonTheme(
-                        data: buildCompactFilledButtonTheme(context),
-                        child: OutlinedButtonTheme(
-                          data: buildCompactOutlinedButtonTheme(context),
-                          child: actions,
-                        ),
-                      ),
-                    ),
+                  Flexible(
+                    child: actions == null
+                        ? SingleChildScrollView(child: child)
+                        : LayoutBuilder(
+                            builder: (context, constraints) =>
+                                SingleChildScrollView(
+                                  child: _ContentAboveActions(
+                                    availableHeight: constraints.maxHeight,
+                                    content: SingleChildScrollView(
+                                      child: child,
+                                    ),
+                                    actions: _Actions(actions),
+                                  ),
+                                ),
+                          ),
+                  ),
                 ],
               ),
             ),
@@ -130,6 +137,44 @@ class _Title extends StatelessWidget {
       overflow: TextOverflow.ellipsis,
     ),
   );
+}
+
+class _Actions extends StatelessWidget {
+  const _Actions(this.actions);
+
+  final Widget actions;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsetsDirectional.only(top: AppSpacing.space20),
+    child: FilledButtonTheme(
+      data: buildCompactFilledButtonTheme(context),
+      child: OutlinedButtonTheme(
+        data: buildCompactOutlinedButtonTheme(context),
+        child: actions,
+      ),
+    ),
+  );
+}
+
+class _ContentAboveActions extends MultiChildRenderObjectWidget {
+  _ContentAboveActions({
+    required this.availableHeight,
+    required Widget content,
+    required Widget actions,
+  }) : super(children: [content, actions]);
+
+  final double availableHeight;
+
+  @override
+  RenderContentAboveActions createRenderObject(BuildContext context) =>
+      RenderContentAboveActions(availableHeight);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    RenderContentAboveActions renderObject,
+  ) => renderObject.availableHeight = availableHeight;
 }
 
 Future<T?> showAppBottomSheet<T>(

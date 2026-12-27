@@ -239,7 +239,7 @@ void main() {
     });
 
     testWidgets(
-      'without a list the title opens the switcher with only the new list entry',
+      'without a list the title opens the switcher with only the entries to create and join a list',
       (tester) async {
         await openShoppingListTab(tester);
 
@@ -247,6 +247,7 @@ void main() {
 
         expect(find.byType(ShoppingListSwitcherView), findsOneWidget);
         expect(find.text(shoppingList.lists.newList), findsOneWidget);
+        expect(find.text(shoppingList.lists.joinList), findsOneWidget);
         expect(inSwitcher(find.byType(ListTile)), findsNothing);
       },
     );

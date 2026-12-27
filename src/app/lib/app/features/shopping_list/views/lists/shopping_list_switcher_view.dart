@@ -22,6 +22,7 @@ class ShoppingListSwitcherView extends HookWidget {
     required this.onOpenList,
     required this.onRenameList,
     required this.onCreateList,
+    required this.onJoinList,
     required this.ownListLimit,
     this.vanished,
     this.onClosed,
@@ -33,6 +34,7 @@ class ShoppingListSwitcherView extends HookWidget {
   final ValueChanged<String> onOpenList;
   final ValueChanged<String> onRenameList;
   final VoidCallback onCreateList;
+  final VoidCallback onJoinList;
   final int ownListLimit;
 
   /// Runs once after the view has left the tree, and only when a vanished list
@@ -79,6 +81,11 @@ class ShoppingListSwitcherView extends HookWidget {
                 color: context.colors.inkSecondary,
               ),
             ),
+          FilledButton.tonalIcon(
+            icon: const Icon(Symbols.group_add_rounded),
+            label: Text(listTranslations.joinList),
+            onPressed: onJoinList,
+          ),
         ],
       ),
       child: Column(

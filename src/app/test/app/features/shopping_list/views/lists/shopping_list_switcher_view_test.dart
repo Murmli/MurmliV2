@@ -40,6 +40,7 @@ class _Calls {
   final opened = <String>[];
   final renamed = <String>[];
   int created = 0;
+  int joined = 0;
   int closed = 0;
 }
 
@@ -62,6 +63,7 @@ ShoppingListSwitcherView _view(
   onOpenList: calls.opened.add,
   onRenameList: calls.renamed.add,
   onCreateList: () => calls.created++,
+  onJoinList: () => calls.joined++,
   ownListLimit: 42,
   onClosed: onClosed ?? () => calls.closed++,
 );
@@ -94,9 +96,15 @@ Future<_Calls> _pump(
   return calls;
 }
 
-Future<BuildContext> _pumpSheetHost(WidgetTester tester) async {
+Future<BuildContext> _pumpSheetHost(
+  WidgetTester tester, {
+  Size size = const Size(800, 1000),
+  double textScale = 1,
+}) async {
+  tester.platformDispatcher.textScaleFactorTestValue = textScale;
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   tester.view
-    ..physicalSize = const Size(800, 1000)
+    ..physicalSize = size
     ..devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
@@ -227,7 +235,7 @@ void main() {
       expect(find.byType(Divider), findsNWidgets(2));
     });
 
-    testWidgets('shows only the title and the action without lists', (
+    testWidgets('shows only the title and both actions without lists', (
       tester,
     ) async {
       await _pump(tester, lists: const [], openedListId: null);
@@ -235,6 +243,7 @@ void main() {
       expect(find.byType(ListTile), findsNothing);
       expect(find.text('Deine Listen'), findsOneWidget);
       expect(find.text('Neue Liste'), findsOneWidget);
+      expect(find.text('Liste beitreten'), findsOneWidget);
       expect(find.byType(InlineNotice), findsNothing);
     });
   });
@@ -301,6 +310,24 @@ void main() {
       },
     );
 
+    testWidgets('joining stays possible at the limit of own lists, below its '
+        'hint', (tester) async {
+      final calls = await _pump(
+        tester,
+        canCreateList: false,
+        isAtOwnListLimit: true,
+      );
+
+      await tester.tap(find.text('Liste beitreten'));
+
+      expect(calls.joined, 1);
+      expect(calls.created, 0);
+      expect(
+        tester.getRect(find.text('Liste beitreten')).top,
+        greaterThan(tester.getRect(find.textContaining('Höchstens')).bottom),
+      );
+    });
+
     testWidgets('an enabled action shows no limit hint', (tester) async {
       await _pump(tester);
 
@@ -330,6 +357,44 @@ void main() {
       expect(find.text('Neue Liste').hitTestable(), findsOneWidget);
       expect(find.text('Deine Listen').hitTestable(), findsOneWidget);
     });
+  });
+
+  group('ShoppingListSwitcherView in a small window', () {
+    for (final (size, textScale) in const [
+      (Size(320, 568), 2.0),
+      (Size(375, 667), 1.5),
+      (Size(667, 375), 1.0),
+      (Size(667, 375), 2.0),
+      (Size(568, 320), 2.0),
+    ]) {
+      testWidgets('of ${size.width} x ${size.height} at text scale $textScale '
+          'reaches every list and both actions', (tester) async {
+        final calls = _Calls();
+        final host = await _pumpSheetHost(
+          tester,
+          size: size,
+          textScale: textScale,
+        );
+        unawaited(
+          showAppBottomSheet<void>(
+            host,
+            builder: (_, _) => _view(calls, isAtOwnListLimit: true),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        for (final text in ['Wochenmarkt', 'Neue Liste', 'Liste beitreten']) {
+          await tester.ensureVisible(find.text(text));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(text));
+        }
+
+        expect(calls.opened, ['wochenmarkt']);
+        expect(calls.created, 1);
+        expect(calls.joined, 1);
+      });
+    }
   });
 
   group('ShoppingListSwitcherView vanished notice', () {
@@ -496,6 +561,7 @@ void main() {
             onOpenList: close,
             onRenameList: calls.renamed.add,
             onCreateList: () => calls.created++,
+            onJoinList: () => calls.joined++,
             ownListLimit: 42,
             onClosed: () => calls.closed++,
           ),

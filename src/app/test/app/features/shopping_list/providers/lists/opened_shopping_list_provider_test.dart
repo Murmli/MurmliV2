@@ -315,4 +315,91 @@ void main() {
       ShoppingListLimit.listsPerAccount,
     );
   });
+
+  group('openWhenAvailable', () {
+    Future<SyncTestHarness> startWithAlphaAndBeta() async {
+      final harness = await startHarness();
+      await harness.completeFirstRound(
+        scopes: [listBlock('list-a', 'Alpha'), listBlock('list-b', 'Beta')],
+      );
+      await pumpEventQueue();
+      return harness;
+    }
+
+    Future<void> bringJoinedList(SyncTestHarness harness) async {
+      harness.server.answer(
+        (requestBody) => harness.response(
+          token: 'later-token',
+          results: [
+            for (final commandId in sentCommandIds(requestBody))
+              commandResult(commandId, 'applied'),
+          ],
+          scopes: [listBlock('list-joined', 'Joined', ownRole: 'member')],
+        ),
+      );
+      await harness.core.runRound();
+      await pumpEventQueue();
+    }
+
+    OpenedShoppingList openedList(SyncTestHarness harness) =>
+        harness.container.read(openedShoppingListProvider.notifier);
+
+    String? openedListId(SyncTestHarness harness) =>
+        harness.container.read(openedShoppingListProvider).listId;
+
+    test('opens a list that is already there at once', () async {
+      final harness = await startWithAlphaAndBeta();
+
+      openedList(harness).openWhenAvailable('list-b');
+
+      expect(openedListId(harness), 'list-b');
+    });
+
+    test('keeps the opened list until the awaited one arrives', () async {
+      final harness = await startWithAlphaAndBeta();
+
+      openedList(harness).openWhenAvailable('list-joined');
+      expect(openedListId(harness), 'list-a');
+      await bringJoinedList(harness);
+
+      expect(openedListId(harness), 'list-joined');
+    });
+
+    test('before the first sync wins over the remembered list', () async {
+      final harness = await startHarness(
+        storedPreferences: {PreferenceKeys.lastOpenedShoppingListId: 'list-a'},
+      );
+
+      openedList(harness).openWhenAvailable('list-b');
+      await harness.completeFirstRound(
+        scopes: [listBlock('list-a', 'Alpha'), listBlock('list-b', 'Beta')],
+      );
+      await pumpEventQueue();
+
+      expect(openedListId(harness), 'list-b');
+    });
+
+    test('is dropped once another list is opened', () async {
+      final harness = await startWithAlphaAndBeta();
+      openedList(harness)
+        ..openWhenAvailable('list-joined')
+        ..open('list-b');
+
+      await bringJoinedList(harness);
+
+      expect(openedListId(harness), 'list-b');
+    });
+
+    test('is dropped once a list is created', () async {
+      final harness = await startWithAlphaAndBeta();
+      openedList(harness).openWhenAvailable('list-joined');
+      await openedList(harness).createList('Party');
+      final createdListId = openedListId(harness);
+
+      await bringJoinedList(harness);
+
+      expect(createdListId, isNot('list-a'));
+      expect(openedListId(harness), createdListId);
+    });
+  });
 }
