@@ -16,17 +16,86 @@ jobs:
   changes:
     runs-on: ubuntu-latest
     outputs:
-      app: ${{ steps.changes.outputs.app }}
-      auth: ${{ steps.changes.outputs.auth }}
-      website: ${{ steps.changes.outputs.website }}
-      admin: ${{ steps.changes.outputs.admin }}
-      backend: ${{ steps.changes.outputs.backend }}
+      app: ${{ steps.changes.outputs.app != 'false' && steps.app-marker.outputs.cache-hit != 'true' }}
+      auth: ${{ steps.changes.outputs.auth != 'false' && steps.auth-marker.outputs.cache-hit != 'true' }}
+      website: ${{ steps.changes.outputs.website != 'false' && steps.website-marker.outputs.cache-hit != 'true' }}
+      admin: ${{ steps.changes.outputs.admin != 'false' && steps.admin-marker.outputs.cache-hit != 'true' }}
+      backend: ${{ steps.changes.outputs.backend != 'false' && steps.backend-marker.outputs.cache-hit != 'true' }}
+      app-marker-key: ${{ steps.changes.outputs.app-marker-key }}
+      auth-marker-key: ${{ steps.changes.outputs.auth-marker-key }}
+      website-marker-key: ${{ steps.changes.outputs.website-marker-key }}
+      admin-marker-key: ${{ steps.changes.outputs.admin-marker-key }}
+      backend-marker-key: ${{ steps.changes.outputs.backend-marker-key }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 2
       - id: changes
         uses: ./.github/actions/detect-changes
+      # A marker proves that this pull request already passed every check of the area with the same content.
+      # Without an answer from the cache service the area is checked.
+      - id: app-marker
+        if: github.event_name == 'pull_request' && steps.changes.outputs.app == 'true'
+        uses: actions/cache/restore@v6
+        continue-on-error: true
+        timeout-minutes: 1
+        with:
+          path: checked-area
+          key: ${{ steps.changes.outputs.app-marker-key }}
+          lookup-only: true
+      - id: auth-marker
+        if: github.event_name == 'pull_request' && steps.changes.outputs.auth == 'true'
+        uses: actions/cache/restore@v6
+        continue-on-error: true
+        timeout-minutes: 1
+        with:
+          path: checked-area
+          key: ${{ steps.changes.outputs.auth-marker-key }}
+          lookup-only: true
+      - id: website-marker
+        if: github.event_name == 'pull_request' && steps.changes.outputs.website == 'true'
+        uses: actions/cache/restore@v6
+        continue-on-error: true
+        timeout-minutes: 1
+        with:
+          path: checked-area
+          key: ${{ steps.changes.outputs.website-marker-key }}
+          lookup-only: true
+      - id: admin-marker
+        if: github.event_name == 'pull_request' && steps.changes.outputs.admin == 'true'
+        uses: actions/cache/restore@v6
+        continue-on-error: true
+        timeout-minutes: 1
+        with:
+          path: checked-area
+          key: ${{ steps.changes.outputs.admin-marker-key }}
+          lookup-only: true
+      - id: backend-marker
+        if: github.event_name == 'pull_request' && steps.changes.outputs.backend == 'true'
+        uses: actions/cache/restore@v6
+        continue-on-error: true
+        timeout-minutes: 1
+        with:
+          path: checked-area
+          key: ${{ steps.changes.outputs.backend-marker-key }}
+          lookup-only: true
+      - name: Report areas skipped because of a marker
+        if: contains(steps.*.outputs.cache-hit, 'true')
+        run: |
+          {
+            echo '| Skipped area | Reason |'
+            echo '| --- | --- |'
+            for area in $SKIPPED_AREAS; do
+              echo "| $area | Same content already passed every check in this pull request |"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+        env:
+          SKIPPED_AREAS: >-
+            ${{ steps.app-marker.outputs.cache-hit == 'true' && 'app' || '' }}
+            ${{ steps.auth-marker.outputs.cache-hit == 'true' && 'auth' || '' }}
+            ${{ steps.website-marker.outputs.cache-hit == 'true' && 'website' || '' }}
+            ${{ steps.admin-marker.outputs.cache-hit == 'true' && 'admin' || '' }}
+            ${{ steps.backend-marker.outputs.cache-hit == 'true' && 'backend' || '' }}
 
   lint:
     needs: changes
@@ -70,6 +139,43 @@ jobs:
     with:
       app: ${{ needs.changes.outputs.app != 'false' }}
       publish: ${{ github.event_name == 'push' }}
+
+  remember-checked-areas:
+    needs: [changes, lint, test, build-app, build-widgetbook]
+    # A called workflow without a job to run reports skipped, which must not prevent the markers of the other areas.
+    if: >-
+      !cancelled() && github.event_name == 'pull_request' && needs.changes.result == 'success'
+      && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: touch checked-area
+      # Every workflow with a job for the area must report success, skipped is no proof.
+      - if: needs.changes.outputs.app == 'true' && needs.lint.result == 'success' && needs.test.result == 'success' && needs.build-app.result == 'success' && needs.build-widgetbook.result == 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: checked-area
+          key: ${{ needs.changes.outputs.app-marker-key }}
+      - if: needs.changes.outputs.auth == 'true' && needs.lint.result == 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: checked-area
+          key: ${{ needs.changes.outputs.auth-marker-key }}
+      - if: needs.changes.outputs.website == 'true' && needs.lint.result == 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: checked-area
+          key: ${{ needs.changes.outputs.website-marker-key }}
+      - if: needs.changes.outputs.admin == 'true' && needs.lint.result == 'success' && needs.test.result == 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: checked-area
+          key: ${{ needs.changes.outputs.admin-marker-key }}
+      - if: needs.changes.outputs.backend == 'true' && needs.lint.result == 'success' && needs.test.result == 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: checked-area
+          key: ${{ needs.changes.outputs.backend-marker-key }}
 
   vulnerability-scan:
     uses: ./.github/workflows/vulnerability-scan.yml
