@@ -27,6 +27,7 @@ class LabeledTextField extends HookWidget {
     this.keyboardType,
     this.inputFormatters = const [],
     this.textCapitalization = TextCapitalization.sentences,
+    this.hasSuggestions = true,
     this.textInputAction,
     this.autofocus = false,
     this.readOnly = false,
@@ -50,6 +51,10 @@ class LabeledTextField extends HookWidget {
   final TextInputType? keyboardType;
   final List<TextInputFormatter> inputFormatters;
   final TextCapitalization textCapitalization;
+
+  /// Off for text that is no language, such as a link: the keyboard then
+  /// neither corrects nor learns it.
+  final bool hasSuggestions;
   final TextInputAction? textInputAction;
   final bool autofocus;
   final bool readOnly;
@@ -105,6 +110,9 @@ class LabeledTextField extends HookWidget {
               keyboardType: keyboardType,
               textInputAction: textInputAction,
               textCapitalization: textCapitalization,
+              autocorrect: hasSuggestions,
+              enableSuggestions: hasSuggestions,
+              enableIMEPersonalizedLearning: hasSuggestions,
               maxLines: 1,
               inputFormatters: [
                 if (maxLength case final limit?)
