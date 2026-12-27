@@ -205,6 +205,63 @@
         "cancel": "Abbrechen"
       }
     },
+    "sharing": {
+      "join": {
+        "title": "Liste beitreten",
+        "loading": "Einladung wird geladen …",
+        "invitation": "$owner lädt dich zu „$list“ ein.",
+        "invitationWithoutName": "$owner lädt dich zu einer Einkaufsliste ein.",
+        "invitationHint": "Die anderen Mitglieder sehen deinen Namen.",
+        "confirm": "Beitreten",
+        "joining": "Du trittst der Liste bei …",
+        "cancel": "Abbrechen",
+        "retry": "Noch einmal versuchen",
+        "close": "Schließen",
+        "joined": {
+          "title": "Du bist dabei",
+          "loading": "Die Liste wird geladen …",
+          "delayed": "Die Liste erscheint, sobald wieder eine Verbindung besteht."
+        },
+        "errors": {
+          "expired": {
+            "title": "Die Einladung ist abgelaufen",
+            "hint": "Bitte um eine neue Einladung."
+          },
+          "invalid": {
+            "title": "Die Einladung ist nicht mehr gültig",
+            "hint": "Bitte um eine neue Einladung."
+          },
+          "unsupported": {
+            "title": "Diese Einladung kennt die App noch nicht",
+            "hint": "Aktualisiere Murmli und öffne den Link noch einmal."
+          },
+          "listFull": {
+            "title": "Die Liste hat keinen Platz mehr",
+            "hint": "Sobald jemand die Liste verlässt, kannst du beitreten."
+          },
+          "tooManySharedLists": {
+            "title": "Du bist schon in zu vielen geteilten Listen",
+            "hint": "Verlasse eine davon, um dieser beizutreten."
+          },
+          "rateLimited": {
+            "title": "Zu viele Versuche",
+            "hint": "Warte kurz und versuche es noch einmal.",
+            "hintAfter(plural)": {
+              "one": "Versuche es in $n Sekunde noch einmal.",
+              "other": "Versuche es in $n Sekunden noch einmal."
+            }
+          },
+          "unanswered": {
+            "title": "Keine Verbindung",
+            "hint": "Prüfe dein Internet und versuche es noch einmal."
+          },
+          "failed": {
+            "title": "Das hat nicht geklappt",
+            "hint": "Bitte versuche es später noch einmal."
+          }
+        }
+      }
+    },
     "entry": {
       "hint": "Artikel hinzufügen",
       "examples": [

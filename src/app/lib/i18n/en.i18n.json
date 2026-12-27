@@ -205,6 +205,63 @@
         "cancel": "Cancel"
       }
     },
+    "sharing": {
+      "join": {
+        "title": "Join a list",
+        "loading": "Loading the invitation …",
+        "invitation": "$owner invites you to “$list”.",
+        "invitationWithoutName": "$owner invites you to a shopping list.",
+        "invitationHint": "The other members see your name.",
+        "confirm": "Join",
+        "joining": "Joining the list …",
+        "cancel": "Cancel",
+        "retry": "Try again",
+        "close": "Close",
+        "joined": {
+          "title": "You're in",
+          "loading": "Loading the list …",
+          "delayed": "The list appears as soon as you're connected again."
+        },
+        "errors": {
+          "expired": {
+            "title": "The invitation has expired",
+            "hint": "Ask for a new invitation."
+          },
+          "invalid": {
+            "title": "The invitation is no longer valid",
+            "hint": "Ask for a new invitation."
+          },
+          "unsupported": {
+            "title": "The app doesn't know this invitation yet",
+            "hint": "Update Murmli and open the link again."
+          },
+          "listFull": {
+            "title": "The list has no room left",
+            "hint": "You can join as soon as someone leaves the list."
+          },
+          "tooManySharedLists": {
+            "title": "You're already in too many shared lists",
+            "hint": "Leave one of them to join this one."
+          },
+          "rateLimited": {
+            "title": "Too many attempts",
+            "hint": "Wait a moment and try again.",
+            "hintAfter(plural)": {
+              "one": "Try again in $n second.",
+              "other": "Try again in $n seconds."
+            }
+          },
+          "unanswered": {
+            "title": "No connection",
+            "hint": "Check your internet and try again."
+          },
+          "failed": {
+            "title": "That didn't work",
+            "hint": "Please try again later."
+          }
+        }
+      }
+    },
     "entry": {
       "hint": "Add item",
       "examples": [
