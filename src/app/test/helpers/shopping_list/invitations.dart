@@ -4,6 +4,7 @@ import 'package:app/app/core/api/problems/api_failure_reader.dart';
 import 'package:app/app/core/lifecycle/app_foreground_provider.dart';
 import 'package:app/app/core/router/app_router_provider.dart';
 import 'package:app/app/features/shopping_list/providers/sharing/pending_invitation_provider.dart';
+import 'package:clock/clock.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -46,14 +47,41 @@ ResponseBody problem(
   headers: headers,
 );
 
-/// The part of the API that joining a list needs. Without [scopes] the sync
-/// fails.
+/// The part of the API that sharing a list needs. Without
+/// [scopes] the sync fails.
 class FakeInvitationServer {
   Future<ResponseBody> Function(RequestOptions request) preview = (_) async =>
       invitationPreview();
   Future<ResponseBody> Function(RequestOptions request) join = (_) async =>
       jsonResponse({'scopeId': 'joined'});
+  late Future<ResponseBody> Function(RequestOptions request) createInvitation =
+      (_) async => _createInvitation();
+  late Future<ResponseBody> Function(RequestOptions request) listInvitations = (
+    _,
+  ) async => _listInvitations();
+  late Future<ResponseBody> Function(RequestOptions request) revokeInvitation =
+      _revokeInvitation;
+  late Future<ResponseBody> Function(RequestOptions request) leaveList = (
+    request,
+  ) async => _leaveList(_listIdOf(request));
+  late Future<ResponseBody> Function(RequestOptions request) endSharing = (
+    request,
+  ) async => _endMemberships(_listIdOf(request), (_) => true);
+  late Future<ResponseBody> Function(RequestOptions request) removeMember =
+      (request) async => _endMemberships(
+        _listIdOf(request),
+        (memberId) => memberId == request.uri.pathSegments.last,
+      );
   List<Object?>? scopes;
+  List<Object?> removedScopes = const [];
+
+  /// The status of every sent command.
+  String commandStatus = 'applied';
+
+  /// The end of every invitation by its id, also of expired ones, by [clock].
+  final invitationEnds = <String, DateTime>{};
+  final createdLinks = <String>[];
+  Clock clock = const Clock();
 
   /// Keeps a sync round waiting for its answer.
   Completer<void>? syncGate;
@@ -64,20 +92,102 @@ class FakeInvitationServer {
 
   Future<ResponseBody> respond(RequestOptions request) {
     requests.add(request);
-    return switch (request.uri.path) {
-      previewPath => preview(request),
-      joinPath => join(request),
-      '/v1/sync' => _sync(request),
+    return switch ((request.method, request.uri.pathSegments)) {
+      ('POST', ['v1', 'invitations', 'preview']) => preview(request),
+      ('POST', ['v1', 'invitations', 'join']) => join(request),
+      ('POST', ['v1', 'sync']) => _sync(request),
+      ('POST', ['v1', 'scopes', _, 'invitations']) => createInvitation(request),
+      ('GET', ['v1', 'scopes', _, 'invitations']) => listInvitations(request),
+      ('DELETE', ['v1', 'scopes', _, 'invitations', _]) => revokeInvitation(
+        request,
+      ),
+      ('POST', ['v1', 'scopes', _, 'leave']) => leaveList(request),
+      ('POST', ['v1', 'scopes', _, 'end-sharing']) => endSharing(request),
+      ('DELETE', ['v1', 'scopes', _, 'members', _]) => removeMember(request),
       _ => Future.value(ResponseBody.fromString('', 503)),
     };
   }
 
-  int countOf(String path) =>
-      requests.where((request) => request.uri.path == path).length;
+  String _listIdOf(RequestOptions request) => request.uri.pathSegments[2];
 
-  List<Object?> get joinOperationIds => [
+  /// Takes the list from the account, with the given reason in the next sync.
+  void takeList(String listId, {required bool removedByOwnAccount}) {
+    scopes = [
+      for (final scope in scopes!.cast<Map<String, Object?>>())
+        if (scope['scopeId'] != listId) scope,
+    ];
+    removedScopes = [
+      {'scopeId': listId, 'removedByOwnAccount': removedByOwnAccount},
+    ];
+  }
+
+  ResponseBody _leaveList(String listId) {
+    takeList(listId, removedByOwnAccount: true);
+    return ResponseBody.fromString('', 204);
+  }
+
+  ResponseBody _endMemberships(
+    String listId,
+    bool Function(String memberId) isAffected,
+  ) {
+    invitationEnds.clear();
+    scopes = [
+      for (final scope in scopes!.cast<Map<String, Object?>>())
+        if (scope['scopeId'] != listId)
+          scope
+        else
+          {
+            ...scope,
+            'members': [
+              for (final member
+                  in (scope['members']! as List<Object?>)
+                      .cast<Map<String, Object?>>())
+                if (member['isOwn']! as bool ||
+                    !isAffected(member['memberId']! as String))
+                  member,
+            ],
+          },
+    ];
+    return ResponseBody.fromString('', 204);
+  }
+
+  int countOf(String path, {String method = 'POST'}) => requests
+      .where((request) => request.method == method && request.uri.path == path)
+      .length;
+
+  ResponseBody _createInvitation() {
+    final number = createdLinks.length + 1;
+    final secret = 'secret-of-invitation-$number'.padRight(43, 'x');
+    final link = 'https://dev.murmli.de/invite#$secret';
+    createdLinks.add(link);
+    final expiresAt = clock.now().add(const Duration(hours: 1));
+    invitationEnds['invitation-$number'] = expiresAt;
+    return jsonResponse({
+      'invitationId': 'invitation-$number',
+      'link': link,
+      'expiresAt': expiresAt.millisecondsSinceEpoch,
+    });
+  }
+
+  ResponseBody _listInvitations() => jsonResponse({
+    'invitations': [
+      for (final MapEntry(key: id, value: expiresAt) in invitationEnds.entries)
+        if (expiresAt.isAfter(clock.now()))
+          {'invitationId': id, 'expiresAt': expiresAt.millisecondsSinceEpoch},
+    ],
+    'serverTime': clock.now().millisecondsSinceEpoch,
+  });
+
+  Future<ResponseBody> _revokeInvitation(RequestOptions request) async {
+    invitationEnds.remove(request.uri.pathSegments.last);
+    return ResponseBody.fromString('', 204);
+  }
+
+  List<Object?> get joinOperationIds => operationIdsOf(joinPath);
+
+  List<Object?> operationIdsOf(String path) => [
     for (final request in requests)
-      if (request.uri.path == joinPath) request.headers['Murmli-Operation-Id'],
+      if (request.uri.path == path) request.headers['Murmli-Operation-Id'],
   ];
 
   Future<ResponseBody> _sync(RequestOptions request) async {
@@ -90,10 +200,10 @@ class FakeInvitationServer {
     final scopes => jsonResponse({
       'results': [
         for (final commandId in sentCommandIds(request.data as RequestBody))
-          commandResult(commandId, 'applied'),
+          commandResult(commandId, commandStatus),
       ],
       'scopes': scopes,
-      'removedScopes': const <Object?>[],
+      'removedScopes': removedScopes,
       'coversAllScopes': false,
       'token': 'token-${requests.length}',
       'hasMore': false,

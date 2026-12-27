@@ -30,6 +30,8 @@ const _deniedPackageNames = {
   'package_info_plus',
   'mobile_scanner',
   'app_settings',
+  'share_plus',
+  'qr',
 };
 
 const _coreRoot = 'lib/app/core/';

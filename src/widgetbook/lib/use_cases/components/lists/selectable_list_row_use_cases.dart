@@ -58,8 +58,13 @@ Widget statesSelectableListRow(BuildContext context) {
     width: _cellWidth,
     child: Material(type: MaterialType.transparency, child: row),
   );
-  Widget switcherRow({required bool isSelected}) => SelectableListRow(
+  Widget switcherRow({
+    required bool isSelected,
+    bool isShared = false,
+  }) => SelectableListRow(
     title: sampleListName,
+    titleIcon: isShared ? Symbols.group_rounded : null,
+    titleIconLabel: isShared ? translations.shoppingList.lists.shared : null,
     subtitle: translations.shoppingList.openItemCount(n: 3),
     isSelected: isSelected,
     semanticsValue: isSelected ? translations.shoppingList.lists.opened : null,
@@ -94,6 +99,7 @@ Widget statesSelectableListRow(BuildContext context) {
               'Subtitle and trailing, selected',
               switcherRow(isSelected: true),
             ),
+            cell('Title icon', switcherRow(isSelected: false, isShared: true)),
             cell('Leading', categoryRow(isSelected: false)),
             cell('Leading, selected', categoryRow(isSelected: true)),
           ],

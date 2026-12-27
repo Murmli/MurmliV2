@@ -18,6 +18,8 @@ class ShoppingListMenuView extends StatelessWidget {
     required this.onSortCategories,
     required this.onRename,
     required this.onOpenSettings,
+    this.onShareList,
+    this.onOpenMembers,
     this.onDeleteList,
     this.debugSection,
     super.key,
@@ -31,6 +33,8 @@ class ShoppingListMenuView extends StatelessWidget {
   final VoidCallback onSortCategories;
   final VoidCallback onRename;
   final VoidCallback onOpenSettings;
+  final VoidCallback? onShareList;
+  final VoidCallback? onOpenMembers;
   final VoidCallback? onDeleteList;
   final Widget? debugSection;
 
@@ -38,6 +42,8 @@ class ShoppingListMenuView extends StatelessWidget {
   Widget build(BuildContext context) {
     final translations = context.t;
     final menuTranslations = translations.shoppingList.menu;
+    final onShareList = this.onShareList;
+    final onOpenMembers = this.onOpenMembers;
     final onDeleteList = this.onDeleteList;
     return BottomSheetFrame(
       title: shoppingListDisplayName(translations, listName),
@@ -45,6 +51,20 @@ class ShoppingListMenuView extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SectionLabel(text: menuTranslations.sectionList),
+          if (onShareList != null)
+            ListEntry(
+              variant: ListEntryVariant.menu,
+              icon: Symbols.person_add_rounded,
+              title: menuTranslations.share,
+              onTap: onShareList,
+            ),
+          if (onOpenMembers != null)
+            ListEntry(
+              variant: ListEntryVariant.menu,
+              icon: Symbols.group_rounded,
+              title: menuTranslations.members,
+              onTap: onOpenMembers,
+            ),
           ListEntry(
             variant: ListEntryVariant.menu,
             icon: Symbols.swap_vert_rounded,

@@ -88,6 +88,10 @@ typedef _RequestInputs = ({
   int? oldestCommandTime,
 });
 
+/// The sequences of the first and the last command of a scope that wait for a
+/// final result of the server.
+typedef SyncWaitingCommands = ({int firstSequence, int lastSequence});
+
 typedef _PlannedRequest = ({
   SyncState state,
   List<SyncCommand> sentCommands,
@@ -115,16 +119,19 @@ class SyncCore {
   final Future<bool> Function() _signOutLocally;
   final SyncLocalData _local;
   final SyncCommandHolds _holds;
+  final _scopesRemovedByOwnAccount = <String>{};
   late final _applier = SyncResponseApplier(
     local: _local,
     talker: _talker,
     holds: _holds,
+    scopesRemovedByOwnAccount: _scopesRemovedByOwnAccount,
     sendableCommandCount: _sendableCommandCount,
   );
   final _commandsQueued = StreamController<Duration?>.broadcast();
 
   Future<void> _accountOperations = Future.value();
   String? _expectedAccountId;
+  Object? _accountSession;
   Future<SyncRoundOutcome>? _runningRound;
   Future<SyncRoundOutcome>? _followUpRound;
   int? _commandLimitAfterTooLarge;
@@ -134,6 +141,10 @@ class SyncCore {
   /// Emits the hold of every write that queued commands, `null` for a write
   /// without hold, and the hold of every [extendHold] that moved the end.
   Stream<Duration?> get commandsQueued => _commandsQueued.stream;
+
+  /// Identifies the stay of the signed-in account on this device, `null` while
+  /// signed out. Signing in again starts a new one, also with the same account.
+  Object? get accountSession => _accountSession;
 
   /// Runs [action] in one transaction: either all its changes and commands
   /// are stored or none. [action] must not await work outside the database,
@@ -278,6 +289,9 @@ class SyncCore {
     if (accountId == null) {
       _requestCancelToken?.cancel();
     }
+    if (accountId != _expectedAccountId) {
+      _accountSession = accountId == null ? null : Object();
+    }
     _expectedAccountId = accountId;
     final result = _accountOperations.then((_) async {
       final wiped = await _database.transaction(() async {
@@ -288,7 +302,7 @@ class SyncCore {
         return _local.adoptAccount(accountId);
       });
       if (wiped) {
-        _resetInMemoryLimits();
+        _resetInMemoryState();
       }
     });
     _accountOperations = result.then<void>((_) {}, onError: (Object _) {});
@@ -309,6 +323,33 @@ class SyncCore {
           .distinct();
 
   Future<int> pendingCommandCount() => _local.commandCount();
+
+  /// The commands of the scope still queued, also held ones and those a
+  /// running request carries, `null` when none is. Throws
+  /// [SyncNotReadyException] like [write], so data of another or a deleted
+  /// account never looks like an empty queue.
+  Future<SyncWaitingCommands?> waitingCommands(String scopeId) async {
+    await _accountOperations;
+    return _database.transaction(() async {
+      if (!_isReady(await _local.readState())) {
+        throw const SyncNotReadyException();
+      }
+      final firstSequence = _database.syncCommands.sequence.min();
+      final lastSequence = _database.syncCommands.sequence.max();
+      final row =
+          await (_database.selectOnly(_database.syncCommands)
+                ..addColumns([firstSequence, lastSequence])
+                ..where(_database.syncCommands.scopeId.equals(scopeId)))
+              .getSingle();
+      return switch ((row.read(firstSequence), row.read(lastSequence))) {
+        (final first?, final last?) => (
+          firstSequence: first,
+          lastSequence: last,
+        ),
+        _ => null,
+      };
+    });
+  }
 
   /// The poll interval the server last sent, `null` before its first
   /// readable response.
@@ -336,6 +377,12 @@ class SyncCore {
           ))
           .go();
 
+  /// Whether the signed-in account has left or deleted the scope, on any of its
+  /// devices. Known before the scope disappears from the local data, and only
+  /// until the scope returns, the session ends or the app restarts.
+  bool wasRemovedByOwnAccount(String scopeId) =>
+      _scopesRemovedByOwnAccount.contains(scopeId);
+
   Stream<List<SyncMember>> watchMembers(String scopeId) =>
       (_database.select(_database.syncMembers)
             ..where((member) => member.scopeId.equals(scopeId))
@@ -347,11 +394,13 @@ class SyncCore {
   Future<void> discardToken() => _database.transaction(_local.discardToken);
 
   /// Runs one round. Calls during a running round share exactly one
-  /// follow-up round.
-  Future<SyncRoundOutcome> runRound() {
+  /// follow-up round. With [releaseHeldCommands] the round releases every held
+  /// command in the transaction that reads the queue, so no hold extended
+  /// before the request keeps one back.
+  Future<SyncRoundOutcome> runRound({bool releaseHeldCommands = false}) {
     final runningRound = _runningRound;
     if (runningRound == null) {
-      final round = _runRound().whenComplete(() {
+      final round = _runRound(releaseHeldCommands).whenComplete(() {
         _runningRound = null;
       });
       _runningRound = round;
@@ -361,24 +410,27 @@ class SyncCore {
         .then<void>((_) {}, onError: (Object _) {})
         .then((_) {
           _followUpRound = null;
-          return runRound();
+          return runRound(releaseHeldCommands: releaseHeldCommands);
         });
   }
 
   Future<void> dispose() => _commandsQueued.close();
 
-  Future<SyncRoundOutcome> _runRound() async {
+  Future<SyncRoundOutcome> _runRound(bool releaseHeldCommands) async {
     await _accountOperations;
     final start = _clock.now();
     final log = _RoundLog();
-    final outcome = await _runRoundCatchingErrors(log);
+    final outcome = await _runRoundCatchingErrors(log, releaseHeldCommands);
     _talker.info(log.describe(outcome, _clock.now().difference(start)));
     return outcome;
   }
 
-  Future<SyncRoundOutcome> _runRoundCatchingErrors(_RoundLog log) async {
+  Future<SyncRoundOutcome> _runRoundCatchingErrors(
+    _RoundLog log,
+    bool releaseHeldCommands,
+  ) async {
     try {
-      return await _runRoundSteps(log);
+      return await _runRoundSteps(log, releaseHeldCommands);
     } on Object catch (error, stackTrace) {
       _talker.handle(error, stackTrace, 'A sync round failed');
       if (error is! Exception) {
@@ -388,10 +440,16 @@ class SyncCore {
     }
   }
 
-  Future<SyncRoundOutcome> _runRoundSteps(_RoundLog log) async {
+  Future<SyncRoundOutcome> _runRoundSteps(
+    _RoundLog log,
+    bool releaseHeldCommands,
+  ) async {
     while (true) {
       final planned = await _database.transaction(() async {
         await _forgetHeldCommandsNoLongerQueued();
+        if (releaseHeldCommands) {
+          _holds.release();
+        }
         final inputs = await _readRequestInputs();
         if (!_isExpectedAccount(inputs.state) ||
             inputs.state.deviceId == null) {
@@ -626,7 +684,7 @@ class SyncCore {
         if (!wiped) {
           return const SyncRoundOutcome.completed(runAgainImmediately: false);
         }
-        _resetInMemoryLimits();
+        _resetInMemoryState();
         await _signOutAfterAccountGone(request.state.accountId);
         return const SyncRoundOutcome.accountGone();
       case (403, '${apiProblemTypePrefix}app-version-unsupported'):
@@ -730,10 +788,11 @@ class SyncCore {
   bool _isExpectedAccount(SyncState state) =>
       state.accountId != null && state.accountId == _expectedAccountId;
 
-  void _resetInMemoryLimits() {
+  void _resetInMemoryState() {
     _commandLimitAfterTooLarge = null;
     _consecutiveApplyFailures = 0;
     _holds.clear();
+    _scopesRemovedByOwnAccount.clear();
   }
 
   SyncNotice _toNotice(SyncNoticeRow notice) => SyncNotice(

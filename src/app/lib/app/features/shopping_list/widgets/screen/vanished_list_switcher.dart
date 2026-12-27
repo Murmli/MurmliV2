@@ -10,6 +10,7 @@ import '../../../../core/sync/sync_core.dart';
 import '../../models/lists/vanished_shopping_list.dart';
 import '../../providers/lists/opened_shopping_list_provider.dart';
 import '../sheets/shopping_list_overlays.dart';
+import 'listen_to_opened_list_removal.dart';
 
 /// The home route becomes current again while the closing switcher still
 /// animates out, so the switcher opens once per notice, not once per
@@ -19,14 +20,7 @@ void useVanishedListSwitcher(
   WidgetRef ref, {
   required Future<void> Function() openSwitcher,
 }) {
-  ref.listen(openedShoppingListProvider.select((state) => state.notice), (
-    previousNotice,
-    notice,
-  ) {
-    if (notice != null && notice != previousNotice) {
-      closeShoppingListOverlays(ref);
-    }
-  });
+  listenToOpenedListRemoval(ref, () => closeShoppingListOverlays(ref));
   final notice = ref.watch(
     openedShoppingListProvider.select((state) => state.notice),
   );

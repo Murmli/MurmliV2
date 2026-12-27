@@ -32,6 +32,7 @@ const listA = ShoppingListSummary(
   openItemCount: 0,
   itemCount: 0,
   isOwned: true,
+  isShared: false,
 );
 
 final defaultOrder = resolveCategoryOrder(const []);
@@ -249,6 +250,7 @@ void main() {
               openItemCount: 0,
               itemCount: 0,
               isOwned: false,
+              isShared: false,
             ),
           ],
           checkedExpanded: true,

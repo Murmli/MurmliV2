@@ -11,16 +11,25 @@ class SelectableListRow extends StatelessWidget {
     required this.title,
     required this.isSelected,
     required this.onTap,
+    this.titleIcon,
+    this.titleIconLabel,
     this.leading,
     this.subtitle,
     this.trailing,
     this.semanticsValue,
     super.key,
-  });
+  }) : assert(
+         (titleIcon == null) == (titleIconLabel == null),
+         'titleIcon and titleIconLabel are given together',
+       );
 
   final String title;
   final bool isSelected;
   final VoidCallback onTap;
+
+  /// Stands right after the title and is announced with it.
+  final IconData? titleIcon;
+  final String? titleIconLabel;
   final Widget? leading;
   final String? subtitle;
   final Widget? trailing;
@@ -30,6 +39,11 @@ class SelectableListRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final subtitle = this.subtitle;
+    final titleIcon = this.titleIcon;
+    final titleText = Text(
+      title,
+      style: isSelected ? TextStyle(color: colors.primaryText) : null,
+    );
     return Semantics(
       container: true,
       value: semanticsValue,
@@ -46,10 +60,20 @@ class SelectableListRow extends StatelessWidget {
           selected: isSelected,
           selectedTileColor: colors.primarySoft,
           leading: leading,
-          title: Text(
-            title,
-            style: isSelected ? TextStyle(color: colors.primaryText) : null,
-          ),
+          title: titleIcon == null
+              ? titleText
+              : Row(
+                  spacing: AppSpacing.space8,
+                  children: [
+                    Flexible(child: titleText),
+                    Icon(
+                      titleIcon,
+                      semanticLabel: titleIconLabel,
+                      size: AppIconSize.small,
+                      color: colors.inkSecondary,
+                    ),
+                  ],
+                ),
           subtitle: subtitle == null
               ? null
               : Text(

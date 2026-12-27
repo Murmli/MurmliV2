@@ -1,4 +1,5 @@
 import 'package:app/app/ui_kit/components/lists/selectable_list_row.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -28,6 +29,27 @@ void main() {
       await tester.tap(find.text('Wocheneinkauf'));
 
       expect(tapCount, 1);
+    });
+
+    testWidgets('announces the icon of the title with the row', (tester) async {
+      final semanticsHandle = tester.ensureSemantics();
+      await pumpComponent(
+        tester,
+        SelectableListRow(
+          title: 'Wocheneinkauf ' * 10,
+          titleIcon: Symbols.group_rounded,
+          titleIconLabel: 'geteilt',
+          isSelected: false,
+          onTap: () {},
+        ),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getSemantics(find.byType(SelectableListRow)).label,
+        contains('geteilt'),
+      );
+      semanticsHandle.dispose();
     });
 
     for (final isSelected in [true, false]) {

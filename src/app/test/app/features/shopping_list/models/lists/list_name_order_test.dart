@@ -9,6 +9,7 @@ ShoppingListSummary summary(String name, {String id = 'id'}) =>
       openItemCount: 0,
       itemCount: 0,
       isOwned: true,
+      isShared: false,
     );
 
 List<String> sortedNames(List<String> names) => ([

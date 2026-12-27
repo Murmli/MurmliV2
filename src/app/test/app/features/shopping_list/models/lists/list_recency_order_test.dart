@@ -8,6 +8,7 @@ ShoppingListSummary _list(String id, String name) => ShoppingListSummary(
   openItemCount: 0,
   itemCount: 0,
   isOwned: true,
+  isShared: false,
 );
 
 void main() {

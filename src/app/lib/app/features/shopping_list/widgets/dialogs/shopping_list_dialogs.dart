@@ -97,6 +97,7 @@ Future<void> confirmDeleteShoppingList(
     context,
     listName: state.name,
     itemCount: state.totalItemCount,
+    isShared: state.isShared,
     routeSettings: shoppingListOverlaySettings,
   )) {
     return;

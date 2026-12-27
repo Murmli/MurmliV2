@@ -17,6 +17,7 @@ import 'sync_test_setup.dart';
 import 'test_data_types.dart';
 
 const _writeDelay = Duration(milliseconds: 300);
+const _boardId = 'board-1';
 
 void main() {
   void schedulerTest(
@@ -40,8 +41,12 @@ void main() {
     FakeAsync async,
     SyncTestHarness harness, {
     int pollIntervalSeconds = 60,
+    List<Object?> scopes = const [],
   }) {
-    harness.answerFirstRound(pollIntervalSeconds: pollIntervalSeconds);
+    harness.answerFirstRound(
+      pollIntervalSeconds: pollIntervalSeconds,
+      scopes: scopes,
+    );
     final scheduler = harness.container.read(syncSchedulerProvider);
     async.elapse(Duration.zero);
     expect(harness.server.requests, hasLength(1));
@@ -635,6 +640,518 @@ void main() {
     setSignedInAccount(harness, null);
     async.elapse(Duration.zero);
     expect(scheduler.activity.value, SyncActivity.stopped);
+  });
+
+  group('syncScope', () {
+    SyncScheduler startWithBoard(FakeAsync async, SyncTestHarness harness) =>
+        startScheduler(
+          async,
+          harness,
+          scopes: [
+            scopeBlock(
+              _boardId,
+              kind: 'testBoard',
+              fullState: true,
+              records: [serverRecord(testBoard, _boardId, 'Board')],
+            ),
+          ],
+        );
+
+    void writeCard(
+      FakeAsync async,
+      SyncTestHarness harness,
+      String recordId, {
+      Duration? hold,
+    }) {
+      _settle(
+        async,
+        harness.create(
+          testCard,
+          recordId,
+          recordId,
+          scopeId: _boardId,
+          hold: hold,
+        ),
+      );
+    }
+
+    List<bool> syncBoard(FakeAsync async, SyncScheduler scheduler) {
+      final results = <bool>[];
+      unawaited(scheduler.syncScope(_boardId).then(results.add));
+      async.elapse(Duration.zero);
+      return results;
+    }
+
+    void answerWithStatuses(
+      SyncTestHarness harness,
+      List<String> statuses, {
+      bool hasMore = false,
+    }) => harness.server.answer(
+      (requestBody) => harness.response(
+        token: 'token-${harness.server.requests.length}',
+        hasMore: hasMore,
+        results: [
+          for (final (index, commandId) in sentCommandIds(requestBody).indexed)
+            commandResult(commandId, statuses[index]),
+        ],
+      ),
+    );
+
+    List<int> sentCommandCounts(SyncTestHarness harness) => [
+      for (final requestBody in harness.server.requestBodies.skip(1))
+        sentCommandIds(requestBody).length,
+    ];
+
+    schedulerTest('called during a round that misses the command succeeds '
+        'only after the next one', (async, harness) {
+      final scheduler = startWithBoard(async, harness);
+      final runningRound = harness.server.answerAfterRelease(
+        (_) => harness.response(token: 'second-token'),
+      );
+      unawaited(scheduler.syncNow());
+      async.elapse(Duration.zero);
+      writeCard(async, harness, 'card-a');
+      final nextRound = harness.server.answerAfterRelease(
+        (requestBody) => harness.response(
+          token: 'third-token',
+          results: [
+            commandResult(sentCommandIds(requestBody).single, 'applied'),
+          ],
+        ),
+      );
+
+      final results = syncBoard(async, scheduler);
+      expect(harness.server.requests, hasLength(2));
+      runningRound.release();
+      async.elapse(Duration.zero);
+      expect(harness.server.requests, hasLength(3));
+      expect(results, isEmpty);
+      nextRound.release();
+      async.elapse(Duration.zero);
+
+      expect(results, [true]);
+      async.elapse(const Duration(seconds: 59));
+      expect(harness.server.requests, hasLength(3));
+    });
+
+    schedulerTest('called during the round that carries the command succeeds '
+        'with it', (async, harness) {
+      final scheduler = startWithBoard(async, harness);
+      writeCard(async, harness, 'card-a');
+      final runningRound = harness.server.answerAfterRelease(
+        (requestBody) => harness.response(
+          token: 'second-token',
+          results: [
+            commandResult(sentCommandIds(requestBody).single, 'applied'),
+          ],
+        ),
+      );
+      async.elapse(_writeDelay);
+
+      final results = syncBoard(async, scheduler);
+      runningRound.release();
+      async.elapse(Duration.zero);
+
+      expect(results, [true]);
+      expect(harness.server.requests, hasLength(2));
+    });
+
+    schedulerTest('called during a failing round gets its own round', (
+      async,
+      harness,
+    ) {
+      final scheduler = startWithBoard(async, harness);
+      final runningRound = harness.server.answerAfterRelease(
+        (_) => const {},
+        status: 500,
+      );
+      unawaited(scheduler.syncNow());
+      async.elapse(Duration.zero);
+      writeCard(async, harness, 'card-a');
+      harness.answerApplyingAll(token: 'second-token');
+
+      final results = syncBoard(async, scheduler);
+      runningRound.release();
+      async.elapse(Duration.zero);
+
+      expect(results, [true]);
+      expect(sentCommandCounts(harness), [0, 1]);
+    });
+
+    schedulerTest('called during a round after which the server asks to wait '
+        'fails without another round', (async, harness) {
+      final scheduler = startWithBoard(async, harness);
+      final requestArrived = Completer<void>();
+      final apiClient = harness.container.read(apiClientProvider);
+      apiClient.httpClientAdapter = RecordingHttpClientAdapter(
+        respond: (request) async {
+          await requestArrived.future;
+          return harness.server.adapter.fetch(request, null, null);
+        },
+      );
+      failNextRoundWithServerWait(harness, 30);
+      unawaited(scheduler.syncNow());
+      async.elapse(Duration.zero);
+      writeCard(async, harness, 'card-a');
+
+      final results = syncBoard(async, scheduler);
+      expect(results, isEmpty);
+      requestArrived.complete();
+      async.elapse(Duration.zero);
+
+      expect(results, [false]);
+      expect(harness.server.requests, hasLength(2));
+    });
+
+    schedulerTest('a command queued during the round gets another one', (
+      async,
+      harness,
+    ) {
+      final scheduler = startWithBoard(async, harness);
+      writeCard(async, harness, 'card-a');
+      final heldRound = harness.server.answerAfterRelease(
+        (requestBody) => harness.response(
+          token: 'second-token',
+          results: [
+            commandResult(sentCommandIds(requestBody).single, 'applied'),
+          ],
+        ),
+      );
+      harness.answerApplyingAll(token: 'third-token');
+
+      final results = syncBoard(async, scheduler);
+      writeCard(async, harness, 'card-b', hold: const Duration(seconds: 2));
+      heldRound.release();
+      async.elapse(Duration.zero);
+
+      expect(results, [true]);
+      expect(sentCommandCounts(harness), [1, 1]);
+      expect(_settle(async, harness.readCommands()), isEmpty);
+    });
+
+    schedulerTest('succeeds without a round when nothing of the scope waits, '
+        'also while the server asked to wait', (async, harness) {
+      final scheduler = startWithBoard(async, harness);
+      failNextRoundWithServerWait(harness, 30);
+      writeNoteAndWait(async, harness, 'note-a');
+      expect(harness.server.requests, hasLength(2));
+
+      expect(syncBoard(async, scheduler), [true]);
+      expect(harness.server.requests, hasLength(2));
+    });
+
+    schedulerTest('sends the held commands of all scopes at once', (
+      async,
+      harness,
+    ) {
+      final scheduler = startWithBoard(async, harness);
+      writeHeldNote(async, harness, 'note-a', const Duration(seconds: 2));
+      writeCard(async, harness, 'card-a', hold: const Duration(seconds: 2));
+      harness.answerApplyingAll(token: 'second-token');
+
+      expect(syncBoard(async, scheduler), [true]);
+      expect(sentCommandCounts(harness), [2]);
+    });
+
+    schedulerTest('a held write during the round before does not keep the '
+        'command back again', (async, harness) {
+      final scheduler = startWithBoard(async, harness);
+      final runningRound = harness.server.answerAfterRelease(
+        (_) => harness.response(token: 'second-token'),
+      );
+      unawaited(scheduler.syncNow());
+      async.elapse(Duration.zero);
+      writeCard(async, harness, 'card-a', hold: const Duration(seconds: 2));
+      final results = syncBoard(async, scheduler);
+      writeHeldNote(async, harness, 'note-a', const Duration(seconds: 2));
+      harness.answerApplyingAll(token: 'third-token');
+
+      runningRound.release();
+      async.elapse(Duration.zero);
+
+      expect(results, [true]);
+      expect(sentCommandCounts(harness), [0, 2]);
+    });
+
+    schedulerTest('runs as many rounds as the commands need', (async, harness) {
+      final scheduler = startWithBoard(async, harness);
+      _settle(
+        async,
+        harness.core.write((transaction) async {
+          for (var index = 0; index < 501; index++) {
+            await transaction.create(
+              dataType: testCard,
+              scopeId: _boardId,
+              recordId: 'card-$index',
+              fields: {testCard.field: 'card'},
+            );
+          }
+        }),
+      );
+      harness
+        ..answerApplyingAll(token: 'second-token')
+        ..answerApplyingAll(token: 'third-token');
+
+      expect(syncBoard(async, scheduler), [true]);
+      expect(sentCommandCounts(harness), [500, 1]);
+    });
+
+    schedulerTest('goes on after a request that was too large', (
+      async,
+      harness,
+    ) {
+      final scheduler = startWithBoard(async, harness);
+      writeCard(async, harness, 'card-a');
+      writeCard(async, harness, 'card-b');
+      harness.server.answerProblem(413, code: 'request-too-large');
+      harness
+        ..answerApplyingAll(token: 'second-token')
+        ..answerApplyingAll(token: 'third-token');
+
+      expect(syncBoard(async, scheduler), [true]);
+      expect(sentCommandCounts(harness), [2, 1, 1]);
+    });
+
+    schedulerTest('commands of other scopes do not keep it from succeeding', (
+      async,
+      harness,
+    ) {
+      final scheduler = startWithBoard(async, harness);
+      writeNote(async, harness, 'note-a');
+      writeCard(async, harness, 'card-a');
+      writeNote(async, harness, 'note-b');
+      answerWithStatuses(harness, ['applied', 'applied', 'failed']);
+      answerWithStatuses(harness, ['failed']);
+
+      expect(syncBoard(async, scheduler), [true]);
+    });
+
+    schedulerTest('a rejected command no longer waits', (async, harness) {
+      final scheduler = startWithBoard(async, harness);
+      writeCard(async, harness, 'card-a');
+      answerWithStatuses(harness, ['rejected']);
+
+      expect(syncBoard(async, scheduler), [true]);
+    });
+
+    for (final status in ['failed', 'accepted']) {
+      schedulerTest('fails when its command stays $status and leaves the next '
+          'round to the poll', (async, harness) {
+        final scheduler = startWithBoard(async, harness);
+        writeCard(async, harness, 'card-a');
+        answerWithStatuses(harness, [status]);
+
+        expect(syncBoard(async, scheduler), [false]);
+
+        expect(harness.server.requests, hasLength(2));
+        harness.answerApplyingAll(token: 'third-token');
+        expectRequestsAfter(async, harness, const Duration(seconds: 60));
+      });
+    }
+
+    schedulerTest('fails when an earlier failed command of another scope '
+        'blocks its command', (async, harness) {
+      final scheduler = startWithBoard(async, harness);
+      writeNote(async, harness, 'note-a');
+      writeCard(async, harness, 'card-a');
+      harness.server.answer(
+        (requestBody) => harness.response(
+          token: 'second-token',
+          results: [commandResult(sentCommandIds(requestBody).first, 'failed')],
+        ),
+      );
+
+      expect(syncBoard(async, scheduler), [false]);
+
+      expect(harness.server.requests, hasLength(2));
+      harness.answerApplyingAll(token: 'third-token');
+      expectRequestsAfter(async, harness, const Duration(seconds: 60));
+    });
+
+    schedulerTest('fails with the round and leaves the next one to the '
+        'backoff', (async, harness) {
+      final scheduler = startWithBoard(async, harness);
+      writeCard(async, harness, 'card-a');
+
+      // Requests without a scripted response fail.
+      expect(syncBoard(async, scheduler), [false]);
+
+      expect(harness.server.requests, hasLength(2));
+      expectRequestsAfter(async, harness, const Duration(milliseconds: 500));
+    });
+
+    schedulerTest('runs a round at once during the backoff', (async, harness) {
+      final scheduler = startWithBoard(async, harness);
+      writeCard(async, harness, 'card-a');
+      async.elapse(_writeDelay);
+      expect(harness.server.requests, hasLength(2));
+      harness.answerApplyingAll(token: 'second-token');
+
+      expect(syncBoard(async, scheduler), [true]);
+    });
+
+    schedulerTest('fails when the server asks to wait and while it waits', (
+      async,
+      harness,
+    ) {
+      final scheduler = startWithBoard(async, harness);
+      writeCard(async, harness, 'card-a');
+      failNextRoundWithServerWait(harness, 30);
+
+      expect(syncBoard(async, scheduler), [false]);
+      expect(syncBoard(async, scheduler), [false]);
+
+      expect(harness.server.requests, hasLength(2));
+      harness.answerApplyingAll(token: 'second-token');
+      expectRequestsAfter(async, harness, const Duration(seconds: 30));
+    });
+
+    schedulerTest('fails when the account signs out during the round', (
+      async,
+      harness,
+    ) {
+      final scheduler = startWithBoard(async, harness);
+      writeCard(async, harness, 'card-a');
+      harness.server.answerAfterRelease(
+        (_) => harness.response(token: 'never'),
+      );
+      final results = syncBoard(async, scheduler);
+      expect(results, isEmpty);
+
+      setSignedInAccount(harness, null);
+      async.elapse(Duration.zero);
+
+      expect(results, [false]);
+      expect(_settle(async, harness.readCommands()), isEmpty);
+    });
+
+    schedulerTest('fails when another account signs in during the round', (
+      async,
+      harness,
+    ) {
+      final scheduler = startWithBoard(async, harness);
+      writeCard(async, harness, 'card-a');
+      final heldRound = harness.server.answerAfterRelease(
+        (_) => harness.response(token: 'stale'),
+      );
+      final results = syncBoard(async, scheduler);
+
+      setSignedInAccount(harness, const Account(id: 'other-account'));
+      async.elapse(Duration.zero);
+      harness.answerFirstRound();
+      heldRound.release();
+      async.elapse(Duration.zero);
+
+      expect(results, [false]);
+      expect(_settle(async, harness.readState()).firstSyncCompleted, isTrue);
+    });
+
+    schedulerTest('fails when the same account signs in again while the '
+        'queue is read', (async, harness) {
+      final scheduler = startWithBoard(async, harness);
+      writeCard(async, harness, 'card-a');
+      harness.answerFirstRound();
+      final results = <bool>[];
+
+      unawaited(scheduler.syncScope(_boardId).then(results.add));
+      setSignedInAccount(harness, null);
+      setSignedInAccount(harness, const Account(id: accountId));
+      async.elapse(Duration.zero);
+
+      expect(results, [false]);
+    });
+
+    schedulerTest('fails right after signing in again, before the data of the '
+        'last stay is wiped', (async, harness) {
+      final scheduler = startWithBoard(async, harness);
+      writeCard(async, harness, 'card-a');
+      harness.answerFirstRound();
+      final results = <bool>[];
+
+      setSignedInAccount(harness, null);
+      setSignedInAccount(harness, const Account(id: accountId));
+      unawaited(scheduler.syncScope(_boardId).then(results.add));
+      async.elapse(Duration.zero);
+
+      expect(results, [false]);
+    });
+
+    schedulerTest('fails while signed out', (async, harness) {
+      final scheduler = startWithBoard(async, harness);
+      setSignedInAccount(harness, null);
+      async.elapse(Duration.zero);
+
+      expect(syncBoard(async, scheduler), [false]);
+      expect(harness.server.requests, hasLength(1));
+    });
+
+    schedulerTest('fails when the account is gone', (async, harness) {
+      final scheduler = startWithBoard(async, harness);
+      writeCard(async, harness, 'card-a');
+      harness.server.answerProblem(410, code: 'account-gone');
+
+      expect(syncBoard(async, scheduler), [false]);
+    });
+
+    schedulerTest('fails at once when the scheduler is disposed', (
+      async,
+      harness,
+    ) {
+      final scheduler = startWithBoard(async, harness);
+      writeCard(async, harness, 'card-a');
+      final heldRound = harness.server.answerAfterRelease(
+        (_) => harness.response(token: 'late'),
+      );
+      final results = syncBoard(async, scheduler);
+
+      harness.container.invalidate(syncSchedulerProvider);
+      async.elapse(Duration.zero);
+
+      expect(results, [false]);
+      heldRound.release();
+      async.elapse(Duration.zero);
+    });
+
+    schedulerTest('goes on in the background', (async, harness) {
+      final scheduler = startWithBoard(async, harness);
+      writeCard(async, harness, 'card-a');
+      final heldRound = harness.server.answerAfterRelease(
+        (requestBody) => harness.response(
+          token: 'second-token',
+          results: [
+            commandResult(sentCommandIds(requestBody).single, 'applied'),
+          ],
+        ),
+      );
+      final results = syncBoard(async, scheduler);
+      writeCard(async, harness, 'card-b');
+      harness.answerApplyingAll(token: 'third-token');
+
+      setForeground(harness, false);
+      async.elapse(Duration.zero);
+      heldRound.release();
+      async
+        ..elapse(Duration.zero)
+        ..elapse(const Duration(hours: 1));
+
+      expect(results, [true]);
+      expect(harness.server.requests, hasLength(3));
+    });
+
+    schedulerTest('two calls and syncNow share one round', (async, harness) {
+      final scheduler = startWithBoard(async, harness);
+      writeCard(async, harness, 'card-a');
+      harness.answerApplyingAll(token: 'second-token');
+      final results = <bool>[];
+
+      unawaited(scheduler.syncScope(_boardId).then(results.add));
+      unawaited(scheduler.syncNow());
+      unawaited(scheduler.syncScope(_boardId).then(results.add));
+      async.elapse(Duration.zero);
+
+      expect(results, [true, true]);
+      expect(harness.server.requests, hasLength(2));
+    });
   });
 }
 

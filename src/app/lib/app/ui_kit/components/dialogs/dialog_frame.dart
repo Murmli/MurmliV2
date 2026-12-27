@@ -21,8 +21,8 @@ class DialogFrame extends StatelessWidget {
     this.onCancel,
     super.key,
   }) : assert(
-         (cancelLabel == null) == (onCancel == null),
-         'cancelLabel and onCancel are given together',
+         cancelLabel != null || onCancel == null,
+         'onCancel needs a cancelLabel',
        );
 
   final IconData? icon;
@@ -32,6 +32,8 @@ class DialogFrame extends StatelessWidget {
   final Widget? content;
   final Widget primaryAction;
   final String? cancelLabel;
+
+  /// Without it the action behind [cancelLabel] is disabled.
   final VoidCallback? onCancel;
 
   @override

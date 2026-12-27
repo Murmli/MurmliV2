@@ -11,6 +11,7 @@ Widget _menu({
   required int checkedItemCount,
   required int totalItemCount,
   bool withSampleItems = false,
+  bool isShared = false,
 }) => SheetPreview(
   builder: (context, close) => ShoppingListMenuView(
     listName: listName,
@@ -21,6 +22,8 @@ Widget _menu({
     onSortCategories: () {},
     onRename: () {},
     onOpenSettings: () {},
+    onShareList: isShared ? null : () {},
+    onOpenMembers: isShared ? () {} : null,
     onDeleteList: () {},
     debugSection: withSampleItems
         ? ShoppingDebugMenuSection(onAddSampleItems: () {}, onFillList: () {})
@@ -47,6 +50,18 @@ Widget defaultShoppingListMenuView(BuildContext context) => _menu(
     min: 0,
     max: 100,
   ),
+);
+
+@widgetbook.UseCase(
+  name: 'Shared',
+  type: ShoppingListMenuView,
+  path: '[Features]/Shopping list/Menus',
+)
+Widget sharedShoppingListMenuView(BuildContext context) => _menu(
+  listName: sampleListName,
+  checkedItemCount: 3,
+  totalItemCount: 12,
+  isShared: true,
 );
 
 @widgetbook.UseCase(

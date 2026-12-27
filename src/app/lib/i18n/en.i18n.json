@@ -191,6 +191,7 @@
       "switchHint": "Switch list",
       "renameList": "Rename “$name”",
       "opened": "currently open",
+      "shared": "shared",
       "unavailable": "“$name” no longer exists.",
       "severalUnavailable": "These lists no longer exist: $names",
       "nameLabel": "List name",
@@ -207,6 +208,80 @@
       }
     },
     "sharing": {
+      "members": {
+        "title": "Members",
+        "own": "That's you",
+        "ownOwner": "That's you, the list is yours",
+        "owner": "Owns the list",
+        "alone": "Nobody but you is in this list any more.",
+        "offline": {
+          "title": "No connection",
+          "hint": "You can only manage members with an internet connection."
+        },
+        "invite": "Invite someone",
+        "remove": "Remove “$name”",
+        "endSharing": "Stop sharing",
+        "leave": "Leave list",
+        "removeDialog": {
+          "title": "Remove “$name”?",
+          "message": "The list will disappear for this person. All open invitations will end.",
+          "confirm": "Remove"
+        },
+        "endSharingDialog": {
+          "title": "Stop sharing?",
+          "message": "The list will disappear for everyone else, you keep it. All open invitations will end.",
+          "confirm": "Stop sharing"
+        },
+        "leaveDialog": {
+          "title": "Leave the list?",
+          "message": "The list will disappear from your devices, the others keep it. You can only come back with a new invitation.",
+          "confirm": "Leave list"
+        },
+        "cancel": "Cancel",
+        "close": "Close",
+        "syncing": "Syncing the list …",
+        "requesting": "Just a moment …",
+        "errors": {
+          "notSynced": {
+            "title": "The list isn't synced yet",
+            "hint": "Nothing else has happened, so no change gets lost. Check your internet and try again."
+          },
+          "unanswered": {
+            "title": "No answer",
+            "hint": "Check your internet and try again.",
+            "leaveHint": "You may already have left the list. Check your internet and try again."
+          },
+          "rateLimited": {
+            "title": "Too many attempts",
+            "hint": "Wait a moment and try again.",
+            "hintAfter": "Try again in $duration."
+          },
+          "failed": {
+            "title": "That didn't work",
+            "hint": "Please try again later."
+          }
+        },
+        "ended": {
+          "leftBeforeSync": {
+            "title": "You have left the list",
+            "message": "It disappears as soon as you're connected again."
+          },
+          "memberAlreadyGone": {
+            "title": "Already gone",
+            "message": "This person is no longer a member of the list."
+          },
+          "notOwner": {
+            "title": "That's no longer possible",
+            "message": "The list belongs to someone else now."
+          },
+          "ownerCannotLeave": {
+            "title": "The list is yours now",
+            "message": "That's why you can't leave it, but you can delete it for everyone."
+          }
+        },
+        "summary": "Members: $names",
+        "unnamed": "unnamed"
+      },
       "scan": {
         "hint": "Point the camera at the QR code of the invitation.",
         "linkLabel": "Paste link",
@@ -279,6 +354,61 @@
             "title": "That didn't work",
             "hint": "Please try again later."
           }
+        }
+      },
+      "invite": {
+        "qrCode": "QR code with the invitation to this list",
+        "title": "Share list",
+        "hint": "Anyone who scans the code or opens the link can join the list.",
+        "preparing": "Preparing the invitation …",
+        "validFor": "Valid for another $duration",
+        "validityLoading": "Loading how long it is valid …",
+        "noneShown": "You aren't showing an invitation right now.",
+        "sendLink": "Send link",
+        "create": "Create a new invitation",
+        "retry": "Try again",
+        "open": {
+          "title": "Open invitations",
+          "shown": "Invitation shown",
+          "other": "Another invitation",
+          "revoke": "Revoke invitation",
+          "revoking": "Revoking the invitation …"
+        },
+        "duration": {
+          "minutes(plural)": {
+            "one": "$n minute",
+            "other": "$n minutes"
+          },
+          "seconds(plural)": {
+            "one": "$n second",
+            "other": "$n seconds"
+          }
+        },
+        "errors": {
+          "sync": {
+            "title": "The list isn't synced yet",
+            "hint": "Murmli needs a connection to share it. Check your internet and try again."
+          },
+          "notOwner": {
+            "title": "You can no longer invite",
+            "hint": "The list belongs to someone else now."
+          },
+          "mayNotShare": {
+            "title": "Sharing isn't possible right now",
+            "hint": "Your account can't create an invitation at the moment."
+          },
+          "limitReached": {
+            "title": "Too many open invitations",
+            "hint": "Revoke one or wait until one expires."
+          },
+          "create": "The invitation couldn't be created",
+          "load": "The open invitations couldn't be loaded",
+          "revoke": "The invitation couldn't be revoked",
+          "share": "The share menu couldn't be opened",
+          "unanswered": "Check your internet and try again.",
+          "rateLimited": "Wait a moment and try again.",
+          "rateLimitedFor": "Try again in $duration.",
+          "failed": "Please try again later."
         }
       }
     },
@@ -437,6 +567,8 @@
       "sectionDevelopment": "Development",
       "deleteChecked": "Remove checked items",
       "deleteAll": "Clear list",
+      "share": "Share list",
+      "members": "Members",
       "sortCategories": "Sort categories",
       "rename": "Rename",
       "deleteList": "Delete list",
@@ -466,6 +598,11 @@
           "zero": "The empty list will be deleted for good.",
           "one": "The list and its only item will be deleted for good.",
           "other": "The list and all $n items will be deleted for good."
+        },
+        "sharedMessage(plural)": {
+          "zero": "The empty list will be deleted for good for all members.",
+          "one": "The list and its only item will be deleted for good for all members.",
+          "other": "The list and all $n items will be deleted for good for all members."
         },
         "confirm": "Delete list",
         "cancel": "Cancel"

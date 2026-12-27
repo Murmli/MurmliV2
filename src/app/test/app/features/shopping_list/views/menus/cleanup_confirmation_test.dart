@@ -26,14 +26,19 @@ String _deleteListTitle(Translations translations, String listName) =>
       translations,
       listName: listName,
       itemCount: 0,
+      isShared: false,
     ).title;
 
-String _deleteListMessage(Translations translations, int itemCount) =>
-    deleteListConfirmationContent(
-      translations,
-      listName: '',
-      itemCount: itemCount,
-    ).message;
+String _deleteListMessage(
+  Translations translations,
+  int itemCount, {
+  bool isShared = false,
+}) => deleteListConfirmationContent(
+  translations,
+  listName: '',
+  itemCount: itemCount,
+  isShared: isShared,
+).message;
 
 Future<BuildContext> _pumpHost(WidgetTester tester) async {
   tester.view
@@ -130,6 +135,26 @@ void main() {
       );
     });
 
+    test('says for a shared list that every member loses it', () {
+      expect(
+        [
+          for (final itemCount in [0, 1, 7])
+            _deleteListMessage(_german, itemCount, isShared: true),
+        ],
+        [
+          'Die leere Liste wird für alle Mitglieder endgültig gelöscht.',
+          'Die Liste und ihr einziger Artikel werden für alle Mitglieder '
+              'endgültig gelöscht.',
+          'Die Liste und alle 7 Artikel werden für alle Mitglieder endgültig '
+              'gelöscht.',
+        ],
+      );
+      expect(
+        _deleteListMessage(_english, 7, isShared: true),
+        'The list and all 7 items will be deleted for good for all members.',
+      );
+    });
+
     test('reads in English', () {
       expect(_deleteListTitle(_english, 'Weekly'), 'Delete Weekly?');
       expect(
@@ -201,6 +226,7 @@ void main() {
       context,
       listName: 'Wocheneinkauf',
       itemCount: 7,
+      isShared: false,
     );
 
     testWidgets('shows name and count with the delete action', (tester) async {

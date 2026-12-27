@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:app/app/core/authentication/account.dart';
 import 'package:app/app/core/authentication/signed_in_account_provider.dart';
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
@@ -73,6 +75,29 @@ void main() {
       expect(command.scopeId, 'list-a');
     },
   );
+
+  test('whenWritten waits for all input into the list, also for input that '
+      'comes meanwhile', () async {
+    final parser = HeldShoppingItemParser();
+    final harness = await startEntryHarness(parser);
+    final entry = entryOf(harness);
+    await entry.whenWritten('list-a');
+    final first = entry.submit(listId: 'list-a', text: 'Apfel');
+    var isWritten = false;
+    final written = entry.whenWritten('list-a').then((_) => isWritten = true);
+
+    unawaited(entry.submit(listId: 'list-a', text: 'Birne'));
+    await pumpEventQueue();
+    parser.complete(0, single('Apfel'));
+    await first;
+    await pumpEventQueue();
+    expect(isWritten, isFalse);
+
+    parser.complete(1, single('Birne'));
+    await written;
+
+    expect(await readCreatedFields(harness), hasLength(2));
+  });
 
   test('returns listUnavailable when the list typed into was deleted while '
       'parsing', () async {

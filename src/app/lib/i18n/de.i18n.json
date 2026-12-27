@@ -191,6 +191,7 @@
       "switchHint": "Liste wechseln",
       "renameList": "„$name“ umbenennen",
       "opened": "geöffnet",
+      "shared": "geteilt",
       "unavailable": "„$name“ gibt es nicht mehr.",
       "severalUnavailable": "Diese Listen gibt es nicht mehr: $names",
       "nameLabel": "Name der Liste",
@@ -207,6 +208,80 @@
       }
     },
     "sharing": {
+      "members": {
+        "title": "Mitglieder",
+        "own": "Das bist du",
+        "ownOwner": "Das bist du, dir gehört die Liste",
+        "owner": "Besitzt die Liste",
+        "alone": "Außer dir ist niemand mehr in dieser Liste.",
+        "offline": {
+          "title": "Keine Verbindung",
+          "hint": "Mitglieder kannst du nur mit Internet verwalten."
+        },
+        "invite": "Person einladen",
+        "remove": "„$name“ entfernen",
+        "endSharing": "Teilen beenden",
+        "leave": "Liste verlassen",
+        "removeDialog": {
+          "title": "„$name“ entfernen?",
+          "message": "Die Liste verschwindet dann bei dieser Person. Alle offenen Einladungen enden.",
+          "confirm": "Entfernen"
+        },
+        "endSharingDialog": {
+          "title": "Teilen beenden?",
+          "message": "Die Liste verschwindet dann bei allen anderen, du behältst sie. Alle offenen Einladungen enden.",
+          "confirm": "Teilen beenden"
+        },
+        "leaveDialog": {
+          "title": "Liste verlassen?",
+          "message": "Die Liste verschwindet dann von deinen Geräten, die anderen behalten sie. Zurück kommst du nur mit einer neuen Einladung.",
+          "confirm": "Liste verlassen"
+        },
+        "cancel": "Abbrechen",
+        "close": "Schließen",
+        "syncing": "Die Liste wird abgeglichen …",
+        "requesting": "Einen Moment noch …",
+        "errors": {
+          "notSynced": {
+            "title": "Die Liste ist noch nicht abgeglichen",
+            "hint": "Damit keine Änderung verloren geht, ist nichts weiter passiert. Prüfe dein Internet und versuche es noch einmal."
+          },
+          "unanswered": {
+            "title": "Keine Antwort",
+            "hint": "Prüfe dein Internet und versuche es noch einmal.",
+            "leaveHint": "Vielleicht hast du die Liste schon verlassen. Prüfe dein Internet und versuche es noch einmal."
+          },
+          "rateLimited": {
+            "title": "Zu viele Versuche",
+            "hint": "Warte kurz und versuche es noch einmal.",
+            "hintAfter": "Versuche es in $duration noch einmal."
+          },
+          "failed": {
+            "title": "Das hat nicht geklappt",
+            "hint": "Bitte versuche es später noch einmal."
+          }
+        },
+        "ended": {
+          "leftBeforeSync": {
+            "title": "Du hast die Liste verlassen",
+            "message": "Sie verschwindet, sobald wieder eine Verbindung besteht."
+          },
+          "memberAlreadyGone": {
+            "title": "Schon nicht mehr dabei",
+            "message": "Diese Person ist inzwischen kein Mitglied der Liste mehr."
+          },
+          "notOwner": {
+            "title": "Das geht nicht mehr",
+            "message": "Die Liste gehört inzwischen jemand anderem."
+          },
+          "ownerCannotLeave": {
+            "title": "Die Liste gehört jetzt dir",
+            "message": "Deshalb kannst du sie nicht verlassen, aber für alle löschen."
+          }
+        },
+        "summary": "Mitglieder: $names",
+        "unnamed": "ohne Namen"
+      },
       "scan": {
         "hint": "Halte die Kamera auf den QR-Code der Einladung.",
         "linkLabel": "Link einfügen",
@@ -279,6 +354,61 @@
             "title": "Das hat nicht geklappt",
             "hint": "Bitte versuche es später noch einmal."
           }
+        }
+      },
+      "invite": {
+        "qrCode": "QR-Code mit der Einladung zu dieser Liste",
+        "title": "Liste teilen",
+        "hint": "Wer den Code scannt oder den Link öffnet, kann der Liste beitreten.",
+        "preparing": "Einladung wird vorbereitet …",
+        "validFor": "Gilt noch $duration",
+        "validityLoading": "Gültigkeit wird geladen …",
+        "noneShown": "Du zeigst gerade keine Einladung.",
+        "sendLink": "Link senden",
+        "create": "Neue Einladung erstellen",
+        "retry": "Noch einmal versuchen",
+        "open": {
+          "title": "Offene Einladungen",
+          "shown": "Gezeigte Einladung",
+          "other": "Weitere Einladung",
+          "revoke": "Einladung zurückziehen",
+          "revoking": "Einladung wird zurückgezogen …"
+        },
+        "duration": {
+          "minutes(plural)": {
+            "one": "$n Minute",
+            "other": "$n Minuten"
+          },
+          "seconds(plural)": {
+            "one": "$n Sekunde",
+            "other": "$n Sekunden"
+          }
+        },
+        "errors": {
+          "sync": {
+            "title": "Die Liste ist noch nicht abgeglichen",
+            "hint": "Zum Teilen braucht Murmli eine Verbindung. Prüfe dein Internet und versuche es noch einmal."
+          },
+          "notOwner": {
+            "title": "Du kannst nicht mehr einladen",
+            "hint": "Die Liste gehört inzwischen jemand anderem."
+          },
+          "mayNotShare": {
+            "title": "Teilen ist gerade nicht möglich",
+            "hint": "Mit deinem Konto kannst du zurzeit keine Einladung erstellen."
+          },
+          "limitReached": {
+            "title": "Zu viele offene Einladungen",
+            "hint": "Ziehe eine zurück oder warte, bis eine abläuft."
+          },
+          "create": "Die Einladung ließ sich nicht erstellen",
+          "load": "Die offenen Einladungen ließen sich nicht laden",
+          "revoke": "Die Einladung ließ sich nicht zurückziehen",
+          "share": "Das Teilen-Menü ließ sich nicht öffnen",
+          "unanswered": "Prüfe dein Internet und versuche es noch einmal.",
+          "rateLimited": "Warte kurz und versuche es noch einmal.",
+          "rateLimitedFor": "Versuche es in $duration noch einmal.",
+          "failed": "Bitte versuche es später noch einmal."
         }
       }
     },
@@ -437,6 +567,8 @@
       "sectionDevelopment": "Entwicklung",
       "deleteChecked": "Abgehakte entfernen",
       "deleteAll": "Liste leeren",
+      "share": "Liste teilen",
+      "members": "Mitglieder",
       "sortCategories": "Kategorien sortieren",
       "rename": "Umbenennen",
       "deleteList": "Liste löschen",
@@ -466,6 +598,11 @@
           "zero": "Die leere Liste wird endgültig gelöscht.",
           "one": "Die Liste und ihr einziger Artikel werden endgültig gelöscht.",
           "other": "Die Liste und alle $n Artikel werden endgültig gelöscht."
+        },
+        "sharedMessage(plural)": {
+          "zero": "Die leere Liste wird für alle Mitglieder endgültig gelöscht.",
+          "one": "Die Liste und ihr einziger Artikel werden für alle Mitglieder endgültig gelöscht.",
+          "other": "Die Liste und alle $n Artikel werden für alle Mitglieder endgültig gelöscht."
         },
         "confirm": "Liste löschen",
         "cancel": "Abbrechen"

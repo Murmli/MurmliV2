@@ -10,6 +10,7 @@ class ShoppingListSummary with ShoppingListSummaryMappable {
     required this.openItemCount,
     required this.itemCount,
     required this.isOwned,
+    required this.isShared,
   });
 
   final String id;
@@ -19,4 +20,7 @@ class ShoppingListSummary with ShoppingListSummaryMappable {
 
   /// Counts towards the limit of own lists per account.
   final bool isOwned;
+
+  /// Whether at least one other person is an active member.
+  final bool isShared;
 }

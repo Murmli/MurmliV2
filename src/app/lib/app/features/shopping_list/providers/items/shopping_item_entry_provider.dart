@@ -56,6 +56,13 @@ class ShoppingItemEntry extends _$ShoppingItemEntry {
     return _enqueue(() => _process(entry, language, accountEpoch));
   }
 
+  /// Completes once nothing entered into the list waits to be written.
+  Future<void> whenWritten(String listId) async {
+    while (ref.mounted && state.any((entry) => entry.listId == listId)) {
+      await _operations;
+    }
+  }
+
   Future<ShoppingWriteResult> _process(
     PendingShoppingEntry entry,
     String language,

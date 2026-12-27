@@ -17,6 +17,9 @@ import '../../views/menus/shopping_list_stub_menu_view.dart';
 import '../dialogs/shopping_list_dialogs.dart';
 import '../feedback/show_deletion_undo.dart';
 import '../feedback/show_shopping_write_result.dart';
+import '../sharing/invite/invite_sheet.dart';
+import '../sharing/members/members_sheet.dart';
+import 'current_list_follow_up.dart';
 import 'shopping_list_overlays.dart';
 
 Future<void> openShoppingListMenu(BuildContext context, WidgetRef ref) async {
@@ -51,7 +54,7 @@ Future<AsyncCallback?> _showListMenu(
     checkedItemCount: state.checkedItemCount,
     totalItemCount: state.totalItemCount,
     onRemoveChecked: () => close(
-      _onCurrentList(
+      onCurrentList(
         ref,
         state.listId,
         (list) => removeCheckedItemsWithUndo(
@@ -63,7 +66,7 @@ Future<AsyncCallback?> _showListMenu(
       ),
     ),
     onClearList: () => close(
-      _onCurrentList(
+      onCurrentList(
         ref,
         state.listId,
         (list) => confirmShoppingListCleanup(context, ref, list),
@@ -72,7 +75,7 @@ Future<AsyncCallback?> _showListMenu(
     onSortCategories: () =>
         close(() => context.router.push(const ShoppingCategoryOrderRoute())),
     onRename: () => close(
-      _onCurrentList(
+      onCurrentList(
         ref,
         state.listId,
         (list) => openRenameShoppingListDialog(
@@ -84,14 +87,26 @@ Future<AsyncCallback?> _showListMenu(
         ),
       ),
     ),
-    onDeleteList: state.isOwned
+    onShareList: _canBeShared(state)
         ? () => close(
-            _onCurrentList(ref, state.listId, (list) async {
-              if (list.isOwned) {
-                await confirmDeleteShoppingList(context, ref, list);
+            onCurrentList(ref, state.listId, (list) async {
+              if (_canBeShared(list)) {
+                await openInviteSheet(context, listId: list.listId);
               }
             }),
           )
+        : null,
+    onOpenMembers: state.isShared
+        ? () => close(
+            onCurrentList(
+              ref,
+              state.listId,
+              (list) => openMembersSheet(context, ref, listId: list.listId),
+            ),
+          )
+        : null,
+    onDeleteList: state.isOwned
+        ? () => close(deleteOwnCurrentList(context, ref, state.listId))
         : null,
     onOpenSettings: () => close(() => _openSettings(context)),
     debugSection: sampleItems == null
@@ -111,16 +126,8 @@ Future<AsyncCallback?> _showListMenu(
   ),
 );
 
-AsyncCallback _onCurrentList(
-  WidgetRef ref,
-  String listId,
-  Future<void> Function(ShoppingListScreenOpened list) action,
-) => () async {
-  final current = ref.read(shoppingListScreenStateProvider);
-  if (current is ShoppingListScreenOpened && current.listId == listId) {
-    await action(current);
-  }
-};
+bool _canBeShared(ShoppingListScreenOpened list) =>
+    list.isOwned && !list.isShared;
 
 Future<AsyncCallback?> _showStubMenu(
   BuildContext context, {

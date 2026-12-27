@@ -35,6 +35,7 @@ ShoppingConfirmationContent deleteListConfirmationContent(
   Translations translations, {
   required String listName,
   required int itemCount,
+  required bool isShared,
 }) {
   final dialogTranslations = translations.shoppingList.menu.deleteListDialog;
   return (
@@ -43,7 +44,9 @@ ShoppingConfirmationContent deleteListConfirmationContent(
     title: dialogTranslations.title(
       name: shoppingListDisplayName(translations, listName),
     ),
-    message: dialogTranslations.message(n: itemCount),
+    message: isShared
+        ? dialogTranslations.sharedMessage(n: itemCount)
+        : dialogTranslations.message(n: itemCount),
     cancelLabel: dialogTranslations.cancel,
     confirmLabel: dialogTranslations.confirm,
   );
@@ -85,6 +88,7 @@ Future<bool> showDeleteListConfirmation(
   BuildContext context, {
   required String listName,
   required int itemCount,
+  required bool isShared,
   RouteSettings? routeSettings,
 }) => _showShoppingConfirmation(
   context,
@@ -92,6 +96,7 @@ Future<bool> showDeleteListConfirmation(
     context.t,
     listName: listName,
     itemCount: itemCount,
+    isShared: isShared,
   ),
   routeSettings: routeSettings,
 );

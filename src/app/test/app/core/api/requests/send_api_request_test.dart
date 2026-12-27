@@ -5,7 +5,7 @@ import 'package:app/app/core/api/failed_api_request_trace_id_provider.dart';
 import 'package:app/app/core/api/problems/api_failure.dart';
 import 'package:app/app/core/api/problems/api_failure_reader.dart';
 import 'package:app/app/core/api/requests/api_request_result.dart';
-import 'package:app/app/core/api/requests/post_api_request.dart';
+import 'package:app/app/core/api/requests/send_api_request.dart';
 import 'package:app/app/core/logging/talker_provider.dart';
 import 'package:dio/dio.dart';
 import 'package:fake_async/fake_async.dart';
@@ -30,9 +30,10 @@ void main() {
       final apiClient = clientAnswering(() => Completer<ResponseBody>().future);
       ApiRequestResult? result;
       unawaited(
-        postApiRequest(
+        sendApiRequest(
           apiClient,
           path,
+          method: 'POST',
           data: data,
         ).then((value) => result = value),
       );
@@ -55,7 +56,12 @@ void main() {
       final results = <ApiRequestResult>[];
       for (var request = 0; request < 2; request++) {
         unawaited(
-          postApiRequest(apiClient, path, data: data).then(results.add),
+          sendApiRequest(
+            apiClient,
+            path,
+            method: 'POST',
+            data: data,
+          ).then(results.add),
         );
         async.elapse(const Duration(seconds: 1));
       }
@@ -68,13 +74,27 @@ void main() {
     });
   });
 
+  test('a request without a body sends none, and an answer without content '
+      'is no failure', () async {
+    final adapter = RecordingHttpClientAdapter();
+    final apiClient = Dio(BaseOptions(baseUrl: 'https://api.example'))
+      ..httpClientAdapter = adapter;
+
+    final result = await sendApiRequest(apiClient, path, method: 'DELETE');
+
+    expect(result, isA<ApiAnswered>());
+    expect(adapter.requests.single.method, 'DELETE');
+    expect(adapter.requests.single.data, isNull);
+  });
+
   test('a request without a session counts as unanswered', () async {
     final container = createContainer(await createPreferences());
     final api = recordAuthenticationRequests(container).api;
 
-    final result = await postApiRequest(
+    final result = await sendApiRequest(
       container.read(apiClientProvider),
       path,
+      method: 'POST',
       data: data,
     );
 
@@ -93,9 +113,10 @@ void main() {
       }, statusCode: 409),
     );
 
-    final result = await postApiRequest(
+    final result = await sendApiRequest(
       container.read(apiClientProvider),
       path,
+      method: 'POST',
       data: data,
       headers: {operationIdHeader: 'hidden-operation'},
     );

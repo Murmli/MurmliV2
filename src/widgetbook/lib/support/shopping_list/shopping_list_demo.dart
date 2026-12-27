@@ -155,6 +155,7 @@ class _ShoppingListDemoState extends State<ShoppingListDemo> {
           openItemCount: _items.where((item) => !item.checked).length,
           itemCount: _items.length,
           isOwned: true,
+          isShared: false,
         ),
       ],
       openedListId: _listId,

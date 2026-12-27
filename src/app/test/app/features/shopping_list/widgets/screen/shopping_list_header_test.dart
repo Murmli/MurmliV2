@@ -9,6 +9,7 @@ import 'package:app/app/features/shopping_list/providers/lists/opened_shopping_l
 import 'package:app/app/features/shopping_list/providers/screen/shopping_list_scroll_provider.dart';
 import 'package:app/app/features/shopping_list/views/entry/shopping_entry_field.dart';
 import 'package:app/app/features/shopping_list/views/lists/shopping_list_switcher_view.dart';
+import 'package:app/app/features/shopping_list/views/sharing/members/shopping_list_member_circles.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -197,6 +198,105 @@ void main() {
 
       expect(find.text(shoppingList.offline), findsNothing);
     });
+  });
+
+  group('ShoppingListHeader of a shared list', () {
+    Future<void> openListWithMembers(
+      WidgetTester tester, {
+      required List<({String name, String state})> others,
+      String listName = 'Wocheneinkauf',
+      bool networkAvailable = true,
+    }) async {
+      final container = await openShoppingListTab(
+        tester,
+        networkAvailable: networkAvailable,
+      );
+      final listId = await createShoppingList(tester, container, listName);
+      final database = container.read(appDatabaseProvider);
+      await tester.runAsync(
+        () => database.batch(
+          (batch) => batch.insertAll(database.syncMembers, [
+            SyncMembersCompanion.insert(
+              scopeId: listId,
+              memberId: 'own-member',
+              name: 'Zoe',
+              role: 'owner',
+              state: 'active',
+              isOwn: true,
+            ),
+            for (final (index, other) in others.indexed)
+              SyncMembersCompanion.insert(
+                scopeId: listId,
+                memberId: 'member-$index',
+                name: other.name,
+                role: 'member',
+                state: other.state,
+                isOwn: false,
+              ),
+          ]),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('shows a circle for each active member next to the name, also '
+        'offline', (tester) async {
+      final handle = tester.ensureSemantics();
+      await openListWithMembers(
+        tester,
+        others: [(name: 'Anna', state: 'active')],
+        networkAvailable: false,
+      );
+
+      expect(inHeader(find.text('A')), findsOneWidget);
+      expect(inHeader(find.text('Z')), findsOneWidget);
+      expect(find.bySemanticsLabel('Mitglieder: Anna, Zoe'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.byType(ShoppingListMemberCircles)).dx,
+        greaterThan(tester.getTopRight(_listName()).dx),
+      );
+      handle.dispose();
+    });
+
+    testWidgets('shows no circle when the others are only former members', (
+      tester,
+    ) async {
+      await openListWithMembers(
+        tester,
+        others: [(name: 'Anna', state: 'former')],
+      );
+
+      expect(find.byType(ShoppingListMemberCircles), findsNothing);
+    });
+
+    for (final textScale in [1.0, 2.0]) {
+      testWidgets('keeps the name readable in a small window at text scale '
+          '$textScale and counts the members without a circle', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = textScale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        tester.view
+          ..physicalSize = const Size(320, 700)
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final listName = 'Wocheneinkauf ' * 6;
+
+        await openListWithMembers(
+          tester,
+          others: [
+            for (var index = 0; index < 9; index++)
+              (name: 'Annemarie ' * 5, state: 'active'),
+          ],
+          listName: listName,
+        );
+
+        expect(tester.takeException(), isNull);
+        expect(inHeader(find.textContaining('+')), findsOneWidget);
+        expect(
+          tester.getSize(inHeader(find.text(listName.trim()))).width,
+          greaterThan(100),
+        );
+      });
+    }
   });
 
   group('ShoppingListHeader while the opened list scrolls', () {

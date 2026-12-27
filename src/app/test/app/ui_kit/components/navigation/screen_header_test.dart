@@ -3,6 +3,7 @@ import 'package:app/app/ui_kit/foundations/app_haptics.dart';
 import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/haptics.dart';
 import '../../../../helpers/pump/pump_component.dart';
@@ -184,6 +185,51 @@ void main() {
 
       expect(tapCount, 1);
       expect(haptics, isEmpty);
+    });
+
+    testWidgets('a long title leaves room for its accessory and keeps more '
+        'than half of the width', (tester) async {
+      const accessoryKey = Key('accessory');
+      await pumpComponent(
+        tester,
+        ScreenHeader(
+          title: 'Einkaufsliste ' * 10,
+          onTitleTap: () {},
+          titleTapHint: 'Liste wechseln',
+          titleAccessory: const SizedBox(
+            key: accessoryKey,
+            width: double.infinity,
+            height: 20,
+          ),
+        ),
+      );
+
+      final accessory = tester.getRect(find.byKey(accessoryKey));
+      final title = tester.getRect(find.textContaining('Einkaufsliste'));
+      expect(tester.takeException(), isNull);
+      expect(accessory.left, greaterThan(title.right));
+      expect(title.width, greaterThan(accessory.width));
+    });
+
+    testWidgets('tapping the accessory does not tap the title', (tester) async {
+      var titleTapCount = 0;
+      var accessoryTapCount = 0;
+      await pumpComponent(
+        tester,
+        ScreenHeader(
+          title: 'Einkaufsliste',
+          onTitleTap: () => titleTapCount++,
+          titleTapHint: 'Liste wechseln',
+          titleAccessory: TextButton(
+            onPressed: () => accessoryTapCount++,
+            child: const Text('AB'),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('AB'));
+
+      expect((titleTapCount, accessoryTapCount), (0, 1));
     });
   });
 }

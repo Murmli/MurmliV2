@@ -1,0 +1,67 @@
+import 'package:dart_mappable/dart_mappable.dart';
+
+part 'membership_change_state.mapper.dart';
+
+@MappableEnum()
+enum MembershipChangeFailureReason {
+  /// Nothing was requested, because the list could not be synced.
+  notSynced,
+  rateLimited,
+
+  /// The server may have carried out the change.
+  unanswered,
+  failed,
+}
+
+@MappableEnum()
+enum MembershipChangeEnd {
+  /// The account has left, but the list is still on the device.
+  leftBeforeSync,
+  memberAlreadyGone,
+  notOwner,
+  ownerCannotLeave,
+}
+
+@MappableClass()
+sealed class MembershipChangeState with MembershipChangeStateMappable {
+  const MembershipChangeState();
+}
+
+@MappableClass()
+final class MembershipChangeAsking extends MembershipChangeState
+    with MembershipChangeAskingMappable {
+  const MembershipChangeAsking({this.failure, this.retryAfter});
+
+  /// Why the previous attempt did not work out.
+  final MembershipChangeFailureReason? failure;
+  final Duration? retryAfter;
+}
+
+/// The list is being synced. Nothing has been requested yet, so the person
+/// can still turn back.
+@MappableClass()
+final class MembershipChangeSyncing extends MembershipChangeState
+    with MembershipChangeSyncingMappable {
+  const MembershipChangeSyncing();
+}
+
+@MappableClass()
+final class MembershipChangeRequesting extends MembershipChangeState
+    with MembershipChangeRequestingMappable {
+  const MembershipChangeRequesting();
+}
+
+@MappableClass()
+final class MembershipChangeDone extends MembershipChangeState
+    with MembershipChangeDoneMappable {
+  const MembershipChangeDone();
+}
+
+/// Trying again makes no sense, and the person has to know why.
+@MappableClass()
+final class MembershipChangeEnded extends MembershipChangeState
+    with MembershipChangeEndedMappable {
+  const MembershipChangeEnded(this.end);
+
+  final MembershipChangeEnd end;
+}

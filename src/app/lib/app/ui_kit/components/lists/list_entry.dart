@@ -8,16 +8,30 @@ import '../icon_tile.dart';
 
 enum ListEntryVariant {
   standard(tileTone: IconTileTone.brand, checkIconSize: 24),
-  menu(tileTone: IconTileTone.neutral, checkIconSize: 22, subtitleMaxLines: 1);
+  menu(
+    tileTone: IconTileTone.neutral,
+    checkIconSize: 22,
+    hasMenuMeasures: true,
+    subtitleMaxLines: 1,
+  ),
+
+  /// Like [menu] for a subtitle that must stay complete with large text.
+  menuWithFullSubtitle(
+    tileTone: IconTileTone.neutral,
+    checkIconSize: 22,
+    hasMenuMeasures: true,
+  );
 
   const ListEntryVariant({
     required this.tileTone,
     required this.checkIconSize,
+    this.hasMenuMeasures = false,
     this.subtitleMaxLines,
   });
 
   final IconTileTone tileTone;
   final double checkIconSize;
+  final bool hasMenuMeasures;
   final int? subtitleMaxLines;
 }
 
@@ -120,7 +134,7 @@ class ListEntry extends StatelessWidget {
             ),
       onTap: onTap,
     );
-    if (variant == ListEntryVariant.menu) {
+    if (variant.hasMenuMeasures) {
       tile = ListTileTheme(
         data: buildMenuListTileTheme(colors, ListTileTheme.of(context)),
         child: tile,

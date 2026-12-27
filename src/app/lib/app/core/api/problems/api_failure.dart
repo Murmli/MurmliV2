@@ -5,6 +5,15 @@ part 'api_failure.mapper.dart';
 @MappableClass()
 sealed class ApiFailure with ApiFailureMappable {
   const ApiFailure();
+
+  /// Whether the server has decided on the request with a 4xx, so the next
+  /// attempt needs a new operation id.
+  bool get isFinal => switch (this) {
+    ApiRejection() => true,
+    ApiUnexpectedResponse(:final statusCode?) =>
+      statusCode >= 400 && statusCode < 500,
+    ApiUnexpectedResponse() || ApiUnanswered() => false,
+  };
 }
 
 @MappableClass()

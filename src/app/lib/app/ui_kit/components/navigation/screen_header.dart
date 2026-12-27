@@ -12,6 +12,7 @@ const _textGap = 2.0;
 const _subtitleIconGap = 6.0;
 const _subtitleIconSize = 15.0;
 const _chevronSize = 22.0;
+const _maximumAccessoryShare = 0.4;
 
 /// A tappable title needs a [Material] ancestor for its ink response.
 class ScreenHeader extends StatelessWidget {
@@ -23,6 +24,7 @@ class ScreenHeader extends StatelessWidget {
     this.titleTapHint,
     this.onTitleLongPress,
     this.titleLongPressLabel,
+    this.titleAccessory,
     this.trailing,
     super.key,
   }) : assert(
@@ -51,6 +53,10 @@ class ScreenHeader extends StatelessWidget {
 
   /// Names the long press as a custom action for screen readers.
   final String? titleLongPressLabel;
+
+  /// Stands right after the title and gets at most 0.4 of the width they
+  /// share, so the title stays readable. It has to fit into that width.
+  final Widget? titleAccessory;
   final Widget? trailing;
 
   @override
@@ -60,6 +66,7 @@ class ScreenHeader extends StatelessWidget {
     final subtitle = this.subtitle;
     final subtitleIcon = this.subtitleIcon;
     final onTitleTap = this.onTitleTap;
+    final titleAccessory = this.titleAccessory;
     final trailing = this.trailing;
     final titleText = Text(
       title,
@@ -67,6 +74,16 @@ class ScreenHeader extends StatelessWidget {
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
     );
+    final titleArea = onTitleTap == null
+        ? Semantics(header: true, child: titleText)
+        : _TitleButton(
+            title: title,
+            hint: titleTapHint,
+            onTap: onTitleTap,
+            onLongPress: onTitleLongPress,
+            longPressLabel: titleLongPressLabel,
+            child: titleText,
+          );
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(
         AppSpacing.screenMargin,
@@ -82,17 +99,24 @@ class ScreenHeader extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               spacing: _textGap,
               children: [
-                if (onTitleTap != null)
-                  _TitleButton(
-                    title: title,
-                    hint: titleTapHint,
-                    onTap: onTitleTap,
-                    onLongPress: onTitleLongPress,
-                    longPressLabel: titleLongPressLabel,
-                    child: titleText,
-                  )
+                if (titleAccessory == null)
+                  titleArea
                 else
-                  Semantics(header: true, child: titleText),
+                  LayoutBuilder(
+                    builder: (context, constraints) => Row(
+                      spacing: AppSpacing.space8,
+                      children: [
+                        Flexible(child: titleArea),
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth:
+                                constraints.maxWidth * _maximumAccessoryShare,
+                          ),
+                          child: titleAccessory,
+                        ),
+                      ],
+                    ),
+                  ),
                 if (subtitle != null)
                   Row(
                     spacing: _subtitleIconGap,

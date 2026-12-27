@@ -18,6 +18,7 @@ sealed class ShoppingListScreenState with ShoppingListScreenStateMappable {
     required String listId,
     required String name,
     required bool isOwned,
+    required bool isShared,
     required List<ShoppingCategoryGroup> groups,
     required List<ShoppingItem> checkedItems,
     required bool checkedExpanded,
@@ -46,6 +47,7 @@ final class ShoppingListScreenOpened extends ShoppingListScreenState
     required this.listId,
     required this.name,
     required this.isOwned,
+    required this.isShared,
     required this.groups,
     required this.checkedItems,
     required this.checkedExpanded,
@@ -59,6 +61,7 @@ final class ShoppingListScreenOpened extends ShoppingListScreenState
   /// Empty for an unnamed list; views substitute the localized default name.
   final String name;
   final bool isOwned;
+  final bool isShared;
   final List<ShoppingCategoryGroup> groups;
   final List<ShoppingItem> checkedItems;
   final bool checkedExpanded;

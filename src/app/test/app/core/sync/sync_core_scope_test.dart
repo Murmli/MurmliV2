@@ -215,6 +215,71 @@ void main() {
       expect(await harness.core.watchNotices().first, isEmpty);
     });
 
+    test('knows the removal by the own account by the time the scope '
+        'disappears', () async {
+      answerRemovedBoard(removedByOwnAccount: true);
+      final knownAtDisappearance = <bool>[];
+      final subscription = harness.database
+          .select(harness.database.syncScopes)
+          .watch()
+          .listen((scopes) {
+            if (!scopes.any((scope) => scope.scopeId == _boardId)) {
+              knownAtDisappearance.add(
+                harness.core.wasRemovedByOwnAccount(_boardId),
+              );
+            }
+          });
+      addTearDown(subscription.cancel);
+      await pumpEventQueue();
+      expect(harness.core.wasRemovedByOwnAccount(_boardId), isFalse);
+
+      await harness.core.runRound();
+      await pumpEventQueue();
+
+      expect(knownAtDisappearance, [true]);
+    });
+
+    test('forgets the removal by the own account once the scope returns, so a '
+        'later removal by others counts', () async {
+      answerRemovedBoard(removedByOwnAccount: true);
+      await harness.core.runRound();
+      harness.server.answer(
+        (_) => harness.response(token: 'third-token', scopes: [boardBlock()]),
+      );
+      await harness.core.runRound();
+      expect(harness.core.wasRemovedByOwnAccount(_boardId), isFalse);
+
+      answerRemovedBoard(removedByOwnAccount: false);
+      await harness.core.runRound();
+
+      expect(harness.core.wasRemovedByOwnAccount(_boardId), isFalse);
+      expect(await harness.core.watchNotices().first, hasLength(1));
+    });
+
+    test('a removal by others counts also when the return of the scope was '
+        'never seen', () async {
+      answerRemovedBoard(removedByOwnAccount: true);
+      await harness.core.runRound();
+
+      answerRemovedBoard(removedByOwnAccount: false);
+      await harness.core.runRound();
+
+      expect(harness.core.wasRemovedByOwnAccount(_boardId), isFalse);
+    });
+
+    for (final nextAccountId in [null, 'other-account']) {
+      test('forgets the removal by the own account when the account becomes '
+          '$nextAccountId', () async {
+        answerRemovedBoard(removedByOwnAccount: true);
+        await harness.core.runRound();
+        expect(harness.core.wasRemovedByOwnAccount(_boardId), isTrue);
+
+        await harness.core.adoptAccount(nextAccountId);
+
+        expect(harness.core.wasRemovedByOwnAccount(_boardId), isFalse);
+      });
+    }
+
     test('forgets a held command of it, so no hold remains', () async {
       await harness.setField(
         testCard,
