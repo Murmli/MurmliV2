@@ -60,7 +60,12 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           global-json-file: src/backend/global.json
-      - run: dotnet test
+      # The tests also pull a missing image themselves, but only after the build
+      - name: Test
+        run: |
+          (grep -oP 'new PostgreSqlBuilder\("\K[^"]+' Murmli.Backend.Api.Tests/Infrastructure/PostgresFixture.cs | xargs docker pull --quiet \
+            || echo "::warning::The image of the test database was not pulled during the build, the tests take longer.") &
+          dotnet test
 
   widgetbook:
     name: Widgetbook
