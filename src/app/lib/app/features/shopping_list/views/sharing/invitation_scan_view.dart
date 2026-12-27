@@ -8,6 +8,7 @@ import '../../../../ui_kit/components/sheets/bottom_sheet_frame.dart';
 import '../../../../ui_kit/foundations/app_colors.dart';
 import '../../../../ui_kit/foundations/app_spacing.dart';
 import '../../../../ui_kit/foundations/app_symbols.dart';
+import '../../../../ui_kit/foundations/themes/buttons/compact_filled_button_theme.dart';
 import '../../models/sharing/invitation_camera_status.dart';
 
 const _maximumCameraSize = 280.0;
@@ -51,10 +52,6 @@ class InvitationScanView extends HookWidget {
         cameraStatus == InvitationCameraStatus.running;
     return BottomSheetFrame(
       title: context.t.shoppingList.sharing.join.title,
-      actions: FilledButton(
-        onPressed: hasLink ? submit : null,
-        child: Text(translations.proceed),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: AppSpacing.space16,
@@ -89,6 +86,13 @@ class InvitationScanView extends HookWidget {
                 submit();
               }
             },
+          ),
+          FilledButtonTheme(
+            data: buildCompactFilledButtonTheme(context),
+            child: FilledButton(
+              onPressed: hasLink ? submit : null,
+              child: Text(translations.proceed),
+            ),
           ),
         ],
       ),

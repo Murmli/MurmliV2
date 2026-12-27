@@ -177,6 +177,47 @@ void main() {
     });
   });
 
+  group('pasting in landscape above the keyboard', () {
+    for (final (size, keyboardHeight) in const [
+      (Size(667, 375), 200.0),
+      (Size(844, 390), 210.0),
+    ]) {
+      testWidgets('shows the field and its error at ${size.width} x '
+          '${size.height}', (tester) async {
+        tester.view
+          ..physicalSize = size
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final container = await openScanSheet(tester);
+        final visibleArea =
+            Offset.zero & Size(size.width, size.height - keyboardHeight);
+
+        await tester.ensureVisible(linkField);
+        await tester.tap(linkField);
+        tester.view.viewInsets = FakeViewPadding(bottom: keyboardHeight);
+        await settleJoining(tester);
+        expect(tester.takeException(), isNull);
+        expect(linkField.hitTestable(), findsOneWidget);
+        expect(
+          visibleArea.expandToInclude(tester.getRect(linkField)),
+          visibleArea,
+        );
+
+        await pasteLink(tester, 'https://example.org');
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        tester.view.resetViewInsets();
+        await settleJoining(tester);
+        expect(find.text(scan.invalidLink).hitTestable(), findsOneWidget);
+
+        await pasteLink(tester, invitationLink);
+        await tester.ensureVisible(find.text(scan.proceed));
+        await tapText(tester, scan.proceed);
+        expect(tester.takeException(), isNull);
+        expectPreviewShownOnce(container);
+      });
+    }
+  });
+
   group('without a camera image', () {
     testWidgets('a denied camera is explained, and pasting still works', (
       tester,
