@@ -1,4 +1,5 @@
 import 'package:app/app/core/database/app_database.dart';
+import 'package:app/app/core/sync/protocol/sync_request.dart';
 
 import '../device/device_snapshot.dart';
 import '../device/simulated_device.dart';
@@ -14,6 +15,7 @@ typedef DeviceObservation = ({
   List<SyncNoticeRow> notices,
   List<String> problems,
   int truncatedAnswerCount,
+  List<SyncRequestCommand> parkedCommands,
 });
 
 Future<DeviceObservation> observeDevice(SimulatedDevice device) async {
@@ -26,6 +28,7 @@ Future<DeviceObservation> observeDevice(SimulatedDevice device) async {
     notices: await database.select(database.syncNotices).get(),
     problems: device.reportedProblems,
     truncatedAnswerCount: device.armedFault.truncatedAnswerCount,
+    parkedCommands: device.book.parkedCommandsOf(device.name),
   );
 }
 

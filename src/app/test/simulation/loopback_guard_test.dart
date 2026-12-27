@@ -525,6 +525,22 @@ void main() {
       expect(idsOf(server.receivedCommands.last), idsOf(commands));
     });
 
+    test('commandFailed hits a command without limit further on', () async {
+      const fault = NetworkFault.commandFailed;
+      final device = await signedInDevice();
+      device.armedFault.liftLimitOf(commands.first['id']! as String);
+      final effective = <NetworkFault?>[];
+
+      for (var attempt = 0; attempt < 6; attempt++) {
+        final round = device.armedFault.arm((fault: fault, target: 0));
+        await postSync(device);
+        effective.add(round.finish());
+      }
+
+      expect(effective, everyElement(fault));
+      expect(server.receivedCommands, everyElement(isEmpty));
+    });
+
     test('answerLost does not hide an error of the server', () async {
       final device = await signedInDevice(syncStatus: 500);
       device.armedFault.arm((fault: NetworkFault.answerLost, target: 0));

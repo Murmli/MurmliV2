@@ -8,7 +8,7 @@ import 'run_course.dart';
 
 /// One device acts at a time.
 class SequentialCourse extends RunCourse {
-  SequentialCourse(super.parts);
+  SequentialCourse(super.parts, {required super.parking});
 
   late RunChecks _checks;
 
@@ -22,7 +22,8 @@ class SequentialCourse extends RunCourse {
   void checkAccountEnd() => _checks.checkAccountEnd();
 
   @override
-  Future<void> checkStart(SimulatedDevice device) => _check(device);
+  Future<void> checkDevice(SimulatedDevice device) async =>
+      _checks.checkStep(await observeDevice(device));
 
   @override
   Future<void> takeSteps(Iterable<DrawnStep> steps) async {
@@ -68,7 +69,7 @@ class SequentialCourse extends RunCourse {
             '${device.name}: '
             '${clockChange == null ? '' : 'clock set to ${clockChange.name}, '}',
       );
-      await _check(device);
+      await checkDevice(device);
       parts.simulation.guard.throwIfViolated();
     }
   }
@@ -92,7 +93,4 @@ class SequentialCourse extends RunCourse {
   @override
   void noteServerWrite(RecordedResult result) =>
       _checks.noteServerWrite(result);
-
-  Future<void> _check(SimulatedDevice device) async =>
-      _checks.checkStep(await observeDevice(device));
 }

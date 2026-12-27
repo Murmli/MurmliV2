@@ -15,7 +15,7 @@ import 'step_batch.dart';
 /// The devices take their steps of a batch at the same time, each its own in
 /// their order. A held round overlaps the following step of its device.
 class ConcurrentCourse extends RunCourse {
-  ConcurrentCourse(super.parts);
+  ConcurrentCourse(super.parts, {required super.parking});
 
   late ConcurrentChecks _checks;
   var _hasFailedStep = false;
@@ -30,7 +30,7 @@ class ConcurrentCourse extends RunCourse {
   void checkAccountEnd() => _checks.checkAccountEnd();
 
   @override
-  Future<void> checkStart(SimulatedDevice device) async {
+  Future<void> checkDevice(SimulatedDevice device) async {
     _noteStep(device);
     _checks.checkBatch([await observeDevice(device)]);
   }

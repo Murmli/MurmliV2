@@ -80,9 +80,7 @@ class DeviceIncarnation {
         appDatabaseProvider.overrideWithValue(device.database),
         flavorProvider.overrideWithValue(Flavor.local),
         networkAvailableProvider.overrideWithBuild((_, _) => true),
-        appClockProvider.overrideWithValue(
-          Clock(() => device.clock.now.add(device.clockOffset)),
-        ),
+        appClockProvider.overrideWithValue(Clock(device.readClock)),
         shoppingItemParserProvider.overrideWithValue(
           const MockShoppingItemParser(delay: Duration.zero),
         ),
@@ -97,6 +95,7 @@ class DeviceIncarnation {
       guard: device.guard,
       deviceName: device.name,
       isOffline: () => device.isOffline,
+      readClock: device.readClock,
       book: device.book,
       armedFault: device.armedFault,
       gate: device.requestGate,

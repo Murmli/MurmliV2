@@ -21,7 +21,8 @@ enum NetworkFault {
 /// [target] selects the command of [NetworkFault.commandFailed].
 typedef DrawnFault = ({NetworkFault fault, int target});
 
-// The app parks a command that fails for the fifth time over a longer period.
+// The app parks a command that fails for the fifth time over a longer period,
+// which only happens to a command whose limit was lifted.
 const _maxInjectedFailures = 4;
 
 /// The fault that waits for the next sync request of one device.
@@ -31,9 +32,12 @@ class ArmedFault {
   final String _deviceName;
   RoundFault? _armed;
   final _injectedFailures = <String, int>{};
+  final _unlimitedCommandIds = <String>{};
   var _truncatedAnswerCount = 0;
 
   int get truncatedAnswerCount => _truncatedAnswerCount;
+
+  void liftLimitOf(String commandId) => _unlimitedCommandIds.add(commandId);
 
   RoundFault arm(DrawnFault drawn) => _armed = RoundFault._(this, drawn);
 
@@ -64,8 +68,12 @@ class RoundFault {
       return commandIds.length - 1;
     }
     final index = drawn.target % commandIds.length;
-    final failures = _device._injectedFailures[commandIds[index]] ?? 0;
-    return failures < _maxInjectedFailures ? index : null;
+    final commandId = commandIds[index];
+    final failures = _device._injectedFailures[commandId] ?? 0;
+    return failures < _maxInjectedFailures ||
+            _device._unlimitedCommandIds.contains(commandId)
+        ? index
+        : null;
   }
 
   /// Has to run right before the app experiences the fault. [failedCommandId]

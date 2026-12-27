@@ -13,8 +13,8 @@ class NoticeRule {
   final _receivedResultIds = <String>{};
 
   /// Has to see the received answers of each device in their order.
-  void demand(String deviceName, RecordedResponse response) {
-    final notices = _expectedNotices.putIfAbsent(deviceName, () => []);
+  void demand(SyncExchange exchange, RecordedResponse response) {
+    final notices = _expectedNotices.putIfAbsent(exchange.deviceName, () => []);
     final removedScopeIds = <String>{};
     for (final scope in response.removedScopes) {
       removedScopeIds.add(scope.scopeId);
@@ -30,7 +30,7 @@ class NoticeRule {
       if (status == SyncResultStatus.rejected &&
           !removedScopeIds.contains(command.scopeId)) {
         notices.add(
-          _describeRejection(
+          _describeLostCommand(
             scopeId: command.scopeId,
             dataType: command.dataType,
             recordId: command.recordId,
@@ -39,6 +39,18 @@ class NoticeRule {
           ),
         );
       }
+    }
+    if (exchange.parkedCommand case final parked?) {
+      notices.add(
+        _describeLostCommand(
+          noticeKind: SyncNoticeKind.parkedCommand.name,
+          scopeId: parked.scopeId,
+          dataType: parked.dataType,
+          recordId: parked.recordId,
+          commandKind: parked.kind,
+          reason: null,
+        ),
+      );
     }
   }
 
@@ -62,7 +74,7 @@ class NoticeRule {
 String _describeNotice(SyncNoticeRow notice) =>
     notice.kind == SyncNoticeKind.removedScope.name
     ? _describeRemoval(notice.scopeId)
-    : _describeRejection(
+    : _describeLostCommand(
         noticeKind: notice.kind,
         scopeId: notice.scopeId,
         dataType: notice.dataType,
@@ -73,7 +85,7 @@ String _describeNotice(SyncNoticeRow notice) =>
 
 String _describeRemoval(String scopeId) => 'removedScope of the scope $scopeId';
 
-String _describeRejection({
+String _describeLostCommand({
   String noticeKind = 'rejectedCommand',
   required String scopeId,
   required String? dataType,

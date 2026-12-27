@@ -22,7 +22,9 @@ import 'item_edit_choice.dart';
 import 'random_step.dart';
 import 'server_restore/seen_records.dart';
 
-const List<({String text, List<NewShoppingItem> items})> _itemTexts = [
+typedef _ItemInput = ({String text, List<NewShoppingItem> items});
+
+const List<_ItemInput> _itemTexts = [
   (
     text: '2 liter milch',
     items: [
@@ -155,7 +157,7 @@ class DeviceActions {
   ) async {
     final undo = device.undo..forgetExpired();
     final database = device.database;
-    final effects = ActionEffects(database, deviceName: device.name);
+    final effects = _effectsOn(device);
     final localListIds = {
       for (final list in await database.select(database.shoppingLists).get())
         list.id,
@@ -220,43 +222,36 @@ class DeviceActions {
     switch (kind) {
       case RandomAction.createList:
         final number = ++_listCount;
-        return planned('create list $number', () async {
-          final name = 'List $number';
-          final listId = await device.createList(name);
-          _listNumbers[listId] = number;
-          await effects.expectListName(listId, name);
-        });
+        return planned(
+          'create list $number',
+          () => _createList(device, number),
+        );
       case RandomAction.openList:
         final listId = pickTarget(step.target, listIds);
         return planned(
-          'open ${_listLabel(listId)}',
+          'open ${listLabel(listId)}',
           () => device.openList(listId),
         );
       case RandomAction.renameList:
         final listId = pickTarget(step.target, listIds);
-        final name = 'List ${_listNumbers[listId]} renamed ${++_renameCount}';
-        return planned('rename ${_listLabel(listId)} to "$name"', () async {
-          await device.renameList(listId, name);
-          await effects.expectListName(listId, name);
-        });
+        final name = _nextNameOf(listId);
+        return planned(
+          'rename ${listLabel(listId)} to "$name"',
+          () => _renameList(device, listId, name),
+        );
       case RandomAction.deleteList:
         final listId = pickTarget(step.target, listIds);
-        return planned('delete ${_listLabel(listId)}', () async {
+        return planned('delete ${listLabel(listId)}', () async {
           await device.deleteList(listId);
           await effects.expectListDeleted(listId);
         });
       case RandomAction.addItem:
         final listId = pickTarget(step.target, listIds);
-        final (:text, items: newItems) = pickTarget(step.content, _itemTexts);
-        return planned('add "$text" to ${_listLabel(listId)}', () async {
-          await device.addItem(listId: listId, text: text);
-          await _registerNewItems(device);
-          await effects.expectItemsAdded(
-            newItems,
-            listId: listId,
-            previousItemIds: localItems.keys.toSet(),
-          );
-        });
+        final input = pickTarget(step.content, _itemTexts);
+        return planned(
+          'add "${input.text}" to ${listLabel(listId)}',
+          () => _addItems(device, listId, input),
+        );
       case RandomAction.editItem:
         final item = pickTarget(step.target, items);
         final (:edit, :description) = chooseItemEdit(item, step.content);
@@ -314,7 +309,7 @@ class DeviceActions {
       case RandomAction.clearList:
         final targets = _itemsOfOneList(step.target, items);
         final targetIds = [for (final item in targets) item.id];
-        return planned('clear ${_listLabel(targets.first.listId)} of '
+        return planned('clear ${listLabel(targets.first.listId)} of '
             '${_describe(targets)}', () async {
           await device.deleteItems(targetIds);
           await effects.expectItemsDeleted(targetIds);
@@ -459,6 +454,60 @@ class DeviceActions {
     }
   }
 
+  /// Returns the id of the new list.
+  Future<String> createList(SimulatedDevice device) =>
+      _createList(device, ++_listCount);
+
+  Future<void> renameList(SimulatedDevice device, String listId) =>
+      _renameList(device, listId, _nextNameOf(listId));
+
+  Future<void> addItem(SimulatedDevice device, String listId) =>
+      _addItems(device, listId, _itemTexts.first);
+
+  String listLabel(String id) => 'list ${_listNumbers[id]}';
+
+  Future<String> _createList(SimulatedDevice device, int number) async {
+    final name = 'List $number';
+    final listId = await device.createList(name);
+    _listNumbers[listId] = number;
+    await _effectsOn(device).expectListName(listId, name);
+    return listId;
+  }
+
+  String _nextNameOf(String listId) =>
+      'List ${_listNumbers[listId]} renamed ${++_renameCount}';
+
+  Future<void> _renameList(
+    SimulatedDevice device,
+    String listId,
+    String name,
+  ) async {
+    await device.renameList(listId, name);
+    await _effectsOn(device).expectListName(listId, name);
+  }
+
+  Future<void> _addItems(
+    SimulatedDevice device,
+    String listId,
+    _ItemInput input,
+  ) async {
+    final database = device.database;
+    final previousItemIds = {
+      for (final row in await database.select(database.shoppingListItems).get())
+        row.id,
+    };
+    await device.addItem(listId: listId, text: input.text);
+    await _registerNewItems(device);
+    await _effectsOn(device).expectItemsAdded(
+      input.items,
+      listId: listId,
+      previousItemIds: previousItemIds,
+    );
+  }
+
+  ActionEffects _effectsOn(SimulatedDevice device) =>
+      ActionEffects(device.database, deviceName: device.name);
+
   Duration _undoOffer(RandomStep step) =>
       step.content.isEven ? deletionUndoDuration : longerDeletionUndoDuration;
 
@@ -477,8 +526,6 @@ class DeviceActions {
   String _describe(List<ShoppingItem> items) =>
       [for (final item in items) '${_itemLabels[item.id]} (${item.name})']
           .join(', ');
-
-  String _listLabel(String id) => 'list ${_listNumbers[id]}';
 
   /// Names do not tell new items apart, because an undo can create several of
   /// the same name.

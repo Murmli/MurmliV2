@@ -349,6 +349,7 @@ void main() {
       guard: guard,
       deviceName: 'device a',
       isOffline: () => false,
+      readClock: () => simulationStart,
       book: SyncBook(),
       armedFault: armedFault,
       gate: gate,

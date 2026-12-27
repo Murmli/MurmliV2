@@ -83,6 +83,8 @@ class SimulatedDevice {
     () => incarnation.container.read(signedInAccountProvider),
   );
 
+  DateTime readClock() => clock.now.add(clockOffset);
+
   Future<void> boot() async {
     incarnation = await DeviceIncarnation.boot(this);
   }

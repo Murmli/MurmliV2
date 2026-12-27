@@ -591,6 +591,56 @@ void main() {
     });
   });
 
+  group('after parking', () {
+    List<String> judgeParking(Json command) {
+      recorder.park(command);
+      return [
+        for (final exchange in recorder.book.exchanges)
+          ...rules.judge(exchange, exchange.response!),
+      ];
+    }
+
+    List<String> judgeAnswerWithoutList() {
+      final rename = _rename(time: _serverTime);
+      return judge(
+        commands: [rename],
+        results: [resultOf(rename, 'rejected', reason: 'noAccess')],
+        removedScopes: [removedList],
+      );
+    }
+
+    test('judge_ListWithParkedCreate_IsJustified', () {
+      expect(judgeParking(_createList), isEmpty);
+      expect(judgeAnswerWithoutList(), isEmpty);
+    });
+
+    test('judge_ParkedCreateTheServerHadApplied_IsReported', () {
+      judge(
+        commands: [
+          {..._createList, 'time': _serverTime},
+        ],
+        isReceived: false,
+      );
+      recorder.park(_createList);
+      final parking = recorder.book.exchanges.last;
+      expect(rules.judge(parking, parking.response!), isEmpty);
+
+      expect(judgeAnswerWithoutList(), [
+        contains('without a cause'),
+        contains('never rejected or parked'),
+      ]);
+    });
+
+    test('judge_ListWithParkedRename_IsReported', () {
+      judgeParking(listCommand('rename list', kind: 'setFields'));
+
+      expect(judgeAnswerWithoutList(), [
+        contains('without a cause'),
+        contains('never rejected or parked'),
+      ]);
+    });
+  });
+
   group('removed scope', () {
     test('judge_AfterRejectedCreateOfTheList_IsJustified', () {
       expect(rejectCreateOfList(removedScopes: [removedList]), isEmpty);

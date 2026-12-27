@@ -15,6 +15,7 @@ class CommandLedger {
   final _ended = <String>{};
   final _sent = <String, SyncRequestCommand>{};
   final _answered = <String>{};
+  final _parked = <String>{};
   final _withdrawn = <String>{};
   final _removedWithScope = <String>{};
   var _readExchangeCount = 0;
@@ -51,6 +52,9 @@ class CommandLedger {
       if (_answered.contains(command.id)) {
         _reportQueued(command, 'is still queued after its final result');
       }
+      if (_parked.contains(command.id)) {
+        _reportQueued(command, 'is still queued although it had to be parked');
+      }
       _open[command.id] = command;
     }
     _throwIfSentUnobserved();
@@ -64,6 +68,7 @@ class CommandLedger {
       final isWithdrawn = withdrawnIds.contains(command.id);
       final isPermitted =
           _answered.contains(command.id) ||
+          _parked.contains(command.id) ||
           _removedWithScope.contains(command.id) ||
           (isWithdrawn && !_sent.containsKey(command.id));
       if (!isPermitted) {
@@ -101,6 +106,9 @@ class CommandLedger {
         if (result.isFinal) {
           _answered.add(result.command.id);
         }
+      }
+      if (exchange.parkedCommand case final parked?) {
+        _parked.add(parked.id);
       }
       final removedScopeIds = {
         for (final scope in response.removedScopes) scope.scopeId,

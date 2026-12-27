@@ -6,6 +6,8 @@ import '../account_deletion/account_deletion.dart';
 import '../account_deletion/random_account_deletion.dart';
 import '../device_actions.dart';
 import '../disturbances/random_clock.dart';
+import '../parking/parking_event.dart';
+import '../parking/random_parking.dart';
 import '../run_counts.dart';
 import '../server_events/clock_jump_effects.dart';
 import '../server_events/random_clock_jump.dart';
@@ -25,9 +27,10 @@ typedef RunParts = ({
 
 /// How the devices of one mode take the drawn steps and which checks follow.
 abstract class RunCourse {
-  RunCourse(this.parts);
+  RunCourse(this.parts, {required this.parking});
 
   final RunParts parts;
+  final RandomParking parking;
 
   late DeviceActions actions;
   late ServerEvents serverEvents;
@@ -54,7 +57,7 @@ abstract class RunCourse {
     startChecks();
     for (final device in devices) {
       await device.synchronize();
-      await checkStart(device);
+      await checkDevice(device);
     }
     await actions.registerFirstList(devices.first);
   }
@@ -87,8 +90,9 @@ abstract class RunCourse {
   /// Has to run before the account is deleted.
   void checkAccountEnd();
 
-  /// Has to run after the first sync of [device].
-  Future<void> checkStart(SimulatedDevice device);
+  /// Has to run after every step of [device] outside [takeSteps], while no
+  /// other device acts.
+  Future<void> checkDevice(SimulatedDevice device);
 
   Future<void> takeSteps(Iterable<DrawnStep> steps);
 
@@ -104,11 +108,24 @@ abstract class RunCourse {
   /// Has to run right after the cleanup that follows the jump.
   void noteClockJump();
 
-  /// Has to run while no request is open. The [origin] starts the line of the
-  /// protocol.
+  /// One device has to park a command, whose failures come before and after the
+  /// jump. Has to run while no request is open. The [origin] starts the lines of
+  /// the protocol.
   Future<void> jumpClock({required String origin}) async {
-    final SimulationBootstrap(:clock, :book) = parts.simulation;
-    parts.protocol.add(
+    final (:simulation, :devices, :protocol, :counts) = parts;
+    final SimulationBootstrap(:clock, :book) = simulation;
+    final parkingEvent = ParkingEvent(
+      parking,
+      simulation: simulation,
+      devices: devices,
+      actions: actions,
+      origin: origin,
+      protocol: protocol,
+      counts: counts.parkings,
+      checkDevice: checkDevice,
+    );
+    await parkingEvent.prepare();
+    protocol.add(
       '$origin: all clocks jump ${clockJump.inMinutes} min ahead, then the '
       'server cleans up',
     );
@@ -116,7 +133,8 @@ abstract class RunCourse {
     _exchangeCountAtJump = book.exchanges.length;
     book.noteClockJump();
     noteClockJump();
-    parts.counts.clockJumps.add(ClockJumpEffect.clockJump);
+    counts.clockJumps.add(ClockJumpEffect.clockJump);
+    await parkingEvent.finish();
   }
 
   /// Has to run right after the server took the snapshot.

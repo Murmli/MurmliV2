@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:app/app/core/sync/protocol/sync_request.dart';
 import 'package:app/app/core/sync/protocol/sync_response.dart';
 
+import '../recording/parking/parking_rule.dart';
 import '../recording/sync_book.dart';
 import '../recording/token_state.dart';
 
@@ -28,6 +29,7 @@ class ExchangeRecorder {
     bool hasToken = false,
     int serverTime = 1,
     bool isReceived = true,
+    DeliveredFailure? failure,
   }) => book.record(
     deviceName: deviceName,
     request: {
@@ -54,8 +56,26 @@ class ExchangeRecorder {
       'serverTime': serverTime,
     }),
     isReceived: isReceived,
+    failure: failure,
   );
+
+  /// Lets the app fail the [command] until it has to park it with an answer
+  /// that has the given [removedScopes].
+  void park(Json command, {List<Json> removedScopes = const []}) {
+    for (var hour = 0; hour < 5; hour++) {
+      record(
+        hasToken: true,
+        removedScopes: hour == 4 ? removedScopes : const [],
+        failure: failureOf(command, hour: hour),
+      );
+    }
+  }
 }
+
+DeliveredFailure failureOf(Json command, {required int hour}) => (
+  command: SyncRequestCommandMapper.fromMap(command),
+  deviceTime: DateTime.utc(2026, 1, 1, hour),
+);
 
 /// Expects the versions by the id of their scope, a UUID.
 String tokenOf(Map<String, ScopeVersion> scopes, {int databaseIdentity = 1}) {

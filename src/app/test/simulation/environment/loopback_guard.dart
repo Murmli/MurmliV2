@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:app/app/core/sync/protocol/sync_request.dart';
 import 'package:app/app/core/sync/protocol/sync_response.dart';
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
@@ -81,6 +82,7 @@ class RedirectingApiAdapter implements HttpClientAdapter {
     required this._guard,
     required this._deviceName,
     required this._isOffline,
+    required this._readClock,
     required this._book,
     required this._armedFault,
     required this._gate,
@@ -91,6 +93,7 @@ class RedirectingApiAdapter implements HttpClientAdapter {
   final LoopbackGuard _guard;
   final String _deviceName;
   final bool Function() _isOffline;
+  final DateTime Function() _readClock;
   final SyncBook _book;
   final ArmedFault _armedFault;
   final RequestGate _gate;
@@ -226,6 +229,7 @@ class RedirectingApiAdapter implements HttpClientAdapter {
     }
     final shortened = {...data, 'commands': commands.sublist(0, index)};
     final body = utf8.encode(jsonEncode(shortened));
+    final isFailure = fault.drawn.fault == NetworkFault.commandFailed;
     final (:response, :bytes) = await _exchange(
       request,
       options: options.copyWith(
@@ -236,12 +240,14 @@ class RedirectingApiAdapter implements HttpClientAdapter {
         },
       ),
       body: body,
+      failedCommand: isFailure
+          ? SyncRequestCommandMapper.fromMap(commands[index])
+          : null,
     );
     if (response.statusCode != HttpStatus.ok || _guard.hasRecordingFailure) {
       return response;
     }
     final commandId = commandIds[index];
-    final isFailure = fault.drawn.fault == NetworkFault.commandFailed;
     await _confirmOnDelivery(
       request,
       failedCommandId: isFailure ? commandId : null,
@@ -290,6 +296,7 @@ class RedirectingApiAdapter implements HttpClientAdapter {
     _SyncRequest request, {
     RequestOptions? options,
     Uint8List? body,
+    SyncRequestCommand? failedCommand,
     bool isReceived = true,
   }) {
     final sent = options ?? request.options;
@@ -306,6 +313,7 @@ class RedirectingApiAdapter implements HttpClientAdapter {
             !_isGivenUp(request) &&
             !(request.hold?.isAnswerOutdated ?? false),
         precedingCount: precedingCount,
+        failedCommand: failedCommand,
       );
       return answer;
     });
@@ -338,6 +346,7 @@ class RedirectingApiAdapter implements HttpClientAdapter {
     _Answer answer, {
     required bool isReceived,
     required int precedingCount,
+    required SyncRequestCommand? failedCommand,
   }) {
     final (:response, :bytes) = answer;
     try {
@@ -350,6 +359,9 @@ class RedirectingApiAdapter implements HttpClientAdapter {
         precedingCount: precedingCount,
         // This request still counts as open itself.
         isAnotherOpen: _book.openExchanges.countOf(_deviceName) > 1,
+        failure: failedCommand == null
+            ? null
+            : (command: failedCommand, deviceTime: _readClock()),
       );
     } on StateError catch (error, stackTrace) {
       _guard.keepRecordingFailure(error, stackTrace);

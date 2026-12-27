@@ -161,7 +161,7 @@ class RunChecks {
           ),
         );
         _bases[exchange.deviceName] = snapshot;
-        _noticeRule.demand(exchange.deviceName, response);
+        _noticeRule.demand(exchange, response);
       }
     }
     _readExchangeCount = _book.exchanges.length;
