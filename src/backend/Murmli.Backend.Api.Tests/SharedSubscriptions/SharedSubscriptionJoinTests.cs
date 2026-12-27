@@ -609,7 +609,7 @@ public class SharedSubscriptionJoinTests(PostgresFixture postgres) : IClassFixtu
     [InlineData(2)]
     public async Task State_JoinIsApprovedBetweenItsStatements_ShowsTheWaitingJoinOrTheMembership(int statementsBefore)
     {
-        var read = new InterruptedSharedSubscriptionRead();
+        var read = new InterruptedRead("billing.shared_subscription");
         await using var api = await StartInterruptedAsync(read);
         var (payer, person, secret) = await InviteAsync(api);
         var join = await person.RequestJoinValidAsync(secret);
@@ -628,7 +628,7 @@ public class SharedSubscriptionJoinTests(PostgresFixture postgres) : IClassFixtu
     [InlineData(2)]
     public async Task State_PayerIsDeletedBetweenItsStatements_ShowsTheApprovedJoinOnlyWithTheMembership(int statementsBefore)
     {
-        var read = new InterruptedSharedSubscriptionRead();
+        var read = new InterruptedRead("billing.shared_subscription");
         await using var api = await StartInterruptedAsync(read);
         var payer = await SignInPayerAsync(api);
         var member = await SyncTestDevice.SignInAsync(api);
@@ -643,7 +643,7 @@ public class SharedSubscriptionJoinTests(PostgresFixture postgres) : IClassFixtu
         Assert.Equal("none", (await member.ReadSharedSubscriptionAsync()).Role);
     }
 
-    private Task<ApiHost> StartInterruptedAsync(InterruptedSharedSubscriptionRead read) =>
+    private Task<ApiHost> StartInterruptedAsync(InterruptedRead read) =>
         StartAsync(connectionString, interceptor: read);
 
     private static Task<List<Guid>> ReadStoredWaitingJoinIdsAsync(ApiHost api) =>

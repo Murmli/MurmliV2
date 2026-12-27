@@ -150,4 +150,22 @@ public class ExtensionsTests
             (environment["Anthropic__ApiKeys"], environment["Anthropic__Model"])
         );
     }
+
+    [Theory]
+    [InlineData]
+    [InlineData("--Parameters:anthropic-api-keys=")]
+    public async Task AddApi_AnthropicApiKeysMissing_PassesNone(params string[] arguments) =>
+        Assert.Equal("none", await GetAnthropicApiKeysAsync(arguments));
+
+    // Environment variables cannot contain the hyphens of the name
+    [Fact]
+    public async Task AddApi_AnthropicApiKeysWithUnderscores_PassesThem() =>
+        Assert.Equal("plain-text-key", await GetAnthropicApiKeysAsync(["--Parameters:anthropic_api_keys=plain-text-key"]));
+
+    private static async Task<string?> GetAnthropicApiKeysAsync(string[] arguments)
+    {
+        await using var appHost = await AppHostEnvironment.CreatePublishModeAppHostAsync(arguments);
+        var parameter = appHost.Resources.OfType<ParameterResource>().Single(parameter => parameter.Name == "anthropic-api-keys");
+        return await parameter.GetValueAsync(TestContext.Current.CancellationToken);
+    }
 }

@@ -118,7 +118,7 @@ public static class Extensions
 
     private static IResourceBuilder<ProjectResource> WithAnthropic(this IResourceBuilder<ProjectResource> resource) =>
         resource
-            .WithEnvironment("Anthropic__ApiKeys", resource.ApplicationBuilder.AddParameter("anthropic-api-keys", secret: true))
+            .WithEnvironment("Anthropic__ApiKeys", resource.ApplicationBuilder.AddOptionalSecretParameter("anthropic-api-keys"))
             .WithEnvironment("Anthropic__Model", resource.ApplicationBuilder.AddParameter("anthropic-model", secret: true));
 
     private static IResourceBuilder<ProjectResource> WithRevenueCat(this IResourceBuilder<ProjectResource> resource) =>

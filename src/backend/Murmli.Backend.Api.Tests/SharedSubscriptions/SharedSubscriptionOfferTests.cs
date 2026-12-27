@@ -435,7 +435,7 @@ public class SharedSubscriptionOfferTests(PostgresFixture postgres) : IClassFixt
     [InlineData(true, 2)]
     public async Task State_PersonChangesTheSharedSubscriptionBetweenItsStatements_ShowsOnlyOffersOfTheNamedOne(bool isMember, int statementsBefore)
     {
-        var read = new InterruptedSharedSubscriptionRead();
+        var read = new InterruptedRead("billing.shared_subscription");
         await using var api = await StartAsync(connectionString, interceptor: read);
         var person = await SyncTestDevice.SignInAsync(api);
         if (isMember)

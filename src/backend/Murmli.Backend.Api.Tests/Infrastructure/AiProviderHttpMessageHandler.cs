@@ -6,10 +6,16 @@ namespace Murmli.Backend.Api.Tests.Infrastructure;
 
 internal sealed class AiProviderHttpMessageHandler : HttpMessageHandler
 {
+    private const string ModelsPath = "/v1/models";
+
     private readonly ConcurrentQueue<AiProviderRequest> requests = new();
 
     // An outage until a test decides otherwise, so a forgotten answer never looks like a success
     public Func<AiProviderRequest, CancellationToken, Task<HttpResponseMessage>> Answer { get; set; } = (_, _) => Task.FromResult(CreateOutage());
+
+    // Separate, so that the test of a new key never uses up or changes an answer meant for a refinement
+    public Func<AiProviderRequest, CancellationToken, Task<HttpResponseMessage>> KeyTestAnswer { get; set; } =
+        (_, _) => Task.FromResult(CreateOutage());
 
     public IReadOnlyCollection<AiProviderRequest> Requests => requests;
 
@@ -27,6 +33,29 @@ internal sealed class AiProviderHttpMessageHandler : HttpMessageHandler
                     stop_reason = stopReason,
                     stop_sequence = (string?)null,
                     usage = new { input_tokens = 3, output_tokens = 2 },
+                }
+            ),
+        };
+
+    public static HttpResponseMessage CreateModelList() =>
+        new(HttpStatusCode.OK)
+        {
+            Content = JsonContent.Create(
+                new
+                {
+                    data = new[]
+                    {
+                        new
+                        {
+                            id = ApiHost.AiProviderModel,
+                            type = "model",
+                            display_name = "Test Model",
+                            created_at = "2026-01-01T00:00:00Z",
+                        },
+                    },
+                    has_more = false,
+                    first_id = ApiHost.AiProviderModel,
+                    last_id = ApiHost.AiProviderModel,
                 }
             ),
         };
@@ -57,13 +86,24 @@ internal sealed class AiProviderHttpMessageHandler : HttpMessageHandler
         return heldAnswer;
     }
 
+    public void AcceptKeys() => KeyTestAnswer = (_, _) => Task.FromResult(CreateModelList());
+
+    public HeldAiAnswer HoldKeyTest()
+    {
+        var heldAnswer = new HeldAiAnswer();
+        KeyTestAnswer = (_, cancellationToken) => heldAnswer.AnswerAsync(cancellationToken);
+        return heldAnswer;
+    }
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var aiProviderRequest = new AiProviderRequest(
             request.Headers.Authorization!.Parameter!,
-            await request.Content!.ReadAsStringAsync(cancellationToken)
+            request.Method,
+            request.RequestUri!.AbsolutePath,
+            request.Content is null ? "" : await request.Content.ReadAsStringAsync(cancellationToken)
         );
         requests.Enqueue(aiProviderRequest);
-        return await Answer(aiProviderRequest, cancellationToken);
+        return await (aiProviderRequest.Path == ModelsPath ? KeyTestAnswer : Answer)(aiProviderRequest, cancellationToken);
     }
 }

@@ -381,6 +381,40 @@ public static class WebApplicationExtensions
                 "Deletes a price if its state is still the expected one, and records the change. The values and the problem types are described in docs/api.md."
             );
         adminEndpoints
+            .MapGet("/ai/keys", AiKeyEndpoints.GetKeysAsync)
+            .Produces<AiKeyListResponse>(StatusCodes.Status200OK)
+            .WithDescription(
+                "Lists the keys of the AI providers in the order in which they are used, without the keys themselves, their changes, and the time after which a change applies everywhere. The values and the problem types are described in docs/api.md."
+            );
+        adminEndpoints
+            .MapPost("/ai/keys", AiKeyEndpoints.AddKeyAsync)
+            .Produces<AiKeyResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .ProducesProblem(StatusCodes.Status502BadGateway)
+            .WithDescription(
+                "Tests a key at its AI provider, adds it as the last one if the keys are still the expected ones, and records the change. The values, the reasons of a refusal and the problem types are described in docs/api.md."
+            );
+        adminEndpoints
+            .MapPut("/ai/keys/{keyId}/position", AiKeyEndpoints.MoveKeyAsync)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .WithDescription(
+                "Moves a key to another position if the keys are still the expected ones, and records the change. The values and the problem types are described in docs/api.md."
+            );
+        adminEndpoints
+            .MapDelete("/ai/keys/{keyId}", AiKeyEndpoints.RemoveKeyAsync)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .WithDescription(
+                "Removes a key if the keys are still the expected ones, and records the change. The values and the problem types are described in docs/api.md."
+            );
+        adminEndpoints
             .MapPost("/accounts/search", AdminAccountEndpoints.SearchAsync)
             .Produces<AdminAccountSearchResponse>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)

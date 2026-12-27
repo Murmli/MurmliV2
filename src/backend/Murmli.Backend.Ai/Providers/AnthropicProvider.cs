@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Net;
 using System.Text.Json;
 using Anthropic;
 using Anthropic.Core;
@@ -6,21 +7,26 @@ using Anthropic.Core.Telemetry;
 using Anthropic.Exceptions;
 using Anthropic.Models;
 using Anthropic.Models.Messages;
+using Anthropic.Models.Models;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Murmli.Backend.Ai.Diagnostics;
+using Murmli.Backend.Ai.Settings;
 
 namespace Murmli.Backend.Ai.Providers;
 
 internal sealed partial class AnthropicProvider(
     IHttpClientFactory httpClientFactory,
     IOptions<AnthropicOptions> options,
+    AiSettingsReader settingsReader,
     TimeProvider timeProvider,
     AiTelemetry telemetry,
     ILogger<AnthropicProvider> logger
 ) : IAiProvider
 {
-    private static readonly TimeSpan AttemptTimeout = TimeSpan.FromSeconds(60);
+    internal static readonly TimeSpan AttemptTimeout = TimeSpan.FromSeconds(60);
+
+    private static readonly TimeSpan KeyTestTimeout = TimeSpan.FromSeconds(15);
 
     private static readonly TimeSpan SkippedKeyPause = TimeSpan.FromMinutes(1);
 
@@ -32,24 +38,25 @@ internal sealed partial class AnthropicProvider(
         "You have reached your specified workspace API usage limits",
     ];
 
-    private readonly ConcurrentDictionary<int, DateTimeOffset> skippedKeys = new();
+    private readonly ConcurrentDictionary<Guid, DateTimeOffset> skippedKeys = new();
 
     public async Task<AiOutcome> CompleteAsync(AiRequest request, CancellationToken cancellationToken = default)
     {
         var parameters = CreateParameters(request);
-        var apiKeys = options.Value.ApiKeys!.Split(',', StringSplitOptions.TrimEntries);
+        // Outside the try: a disturbance of the database says nothing about the provider
+        var settings = await settingsReader.GetAsync(cancellationToken);
         using var deadline = new CancellationTokenSource(AttemptTimeout, timeProvider);
         using var attempt = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, deadline.Token);
-        for (var index = 0; index < apiKeys.Length; index++)
+        foreach (var key in settings.Keys)
         {
-            if (skippedKeys.TryGetValue(index, out var skippedUntil) && timeProvider.GetUtcNow() < skippedUntil)
+            if (skippedKeys.TryGetValue(key.Id, out var skippedUntil) && timeProvider.GetUtcNow() < skippedUntil)
             {
                 continue;
             }
 
             try
             {
-                using var client = CreateClient(apiKeys[index]);
+                using var client = CreateClient(key.Value);
                 return ToOutcome(request, await client.Messages.Create(parameters, attempt.Token));
             }
             catch (Exception) when (cancellationToken.IsCancellationRequested)
@@ -58,8 +65,8 @@ internal sealed partial class AnthropicProvider(
             }
             catch (AnthropicApiException exception) when (IsUnusableKey(exception))
             {
-                skippedKeys[index] = timeProvider.GetUtcNow() + SkippedKeyPause;
-                LogKeySkipped(index + 1, (int)exception.StatusCode, exception.RequestID);
+                skippedKeys[key.Id] = timeProvider.GetUtcNow() + SkippedKeyPause;
+                LogKeySkipped(key.Position, (int)exception.StatusCode, exception.RequestID);
             }
             catch (AnthropicContentTooLargeException)
             {
@@ -78,9 +85,48 @@ internal sealed partial class AnthropicProvider(
             }
         }
 
-        LogKeysUnavailable(apiKeys.Length);
+        LogKeysUnavailable(settings.Keys.Count);
         return new AiOutcome.TechnicalFailure();
     }
+
+    public async Task<AiTestOutcome> TestKeyAsync(string apiKey, CancellationToken cancellationToken = default)
+    {
+        using var deadline = new CancellationTokenSource(KeyTestTimeout, timeProvider);
+        using var attempt = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, deadline.Token);
+        try
+        {
+            using var client = CreateClient(apiKey);
+            await client.Models.List(new ModelListParams { Limit = 1 }, attempt.Token);
+            return new AiTestOutcome(AiTestStatus.Accepted);
+        }
+        catch (Exception) when (cancellationToken.IsCancellationRequested)
+        {
+            throw new OperationCanceledException(cancellationToken);
+        }
+        // Never log or wrap the exceptions: their messages repeat text of the provider, which can contain a part of the key
+        catch (AnthropicApiException exception) when (FindRejectionReason(exception) is { } reason)
+        {
+            LogCallRejected((int)exception.StatusCode, exception.Type?.Raw(), exception.ErrorCode, exception.RequestID);
+            return new AiTestOutcome(AiTestStatus.Rejected, reason);
+        }
+        catch (Exception exception)
+        {
+            LogCallFailed(exception.GetType().Name);
+            return new AiTestOutcome(AiTestStatus.Unavailable);
+        }
+    }
+
+    // Null if the answer says nothing about the key
+    private static string? FindRejectionReason(AnthropicApiException exception) =>
+        exception.StatusCode switch
+        {
+            HttpStatusCode.Unauthorized => AiTestReasons.Invalid,
+            _ when IsUnusableKey(exception) => AiTestReasons.Exhausted,
+            HttpStatusCode.Forbidden => AiTestReasons.Forbidden,
+            HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests => null,
+            >= HttpStatusCode.BadRequest and < HttpStatusCode.InternalServerError => AiTestReasons.Other,
+            _ => null,
+        };
 
     private static bool IsUnusableKey(AnthropicApiException exception) =>
         exception switch

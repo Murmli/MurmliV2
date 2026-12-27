@@ -11,8 +11,8 @@ internal sealed class AnthropicOptions
     [Required]
     public string? Model { get; set; }
 
-    [Required]
-    [RegularExpression(@"\s*[^\s,]+\s*(,\s*[^\s,]+\s*)*", ErrorMessage = "Anthropic:ApiKeys must contain API keys separated by commas.")]
+    // Only start values for an empty database. Null, "" and "none" mean there are none: Aspire and Container Apps cannot pass an empty secret
+    [RegularExpression(@"\s*[!#-+.-~-]+\s*(,\s*[!#-+.-~-]+\s*)*", ErrorMessage = "Anthropic:ApiKeys must contain API keys separated by commas.")]
     public string? ApiKeys { get; set; }
 
     public bool RecordsContent { get; set; }

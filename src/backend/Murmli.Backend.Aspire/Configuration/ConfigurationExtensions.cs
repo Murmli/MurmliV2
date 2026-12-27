@@ -12,4 +12,16 @@ internal static class ConfigurationExtensions
 
         return value;
     }
+
+    // The API reads "none" as no value: Aspire reports a missing parameter as an error, and Container Apps refuses an empty secret
+    public static IResourceBuilder<ParameterResource> AddOptionalSecretParameter(this IDistributedApplicationBuilder builder, string name)
+    {
+        // The overload with a callback ignores the configuration, elsewhere Aspire accepts both spellings by itself
+        string[] keys = [$"Parameters:{name}", $"Parameters:{name.Replace('-', '_')}"];
+        return builder.AddParameter(
+            name,
+            () => keys.Select(key => builder.Configuration[key]).FirstOrDefault(value => !string.IsNullOrWhiteSpace(value)) ?? "none",
+            secret: true
+        );
+    }
 }

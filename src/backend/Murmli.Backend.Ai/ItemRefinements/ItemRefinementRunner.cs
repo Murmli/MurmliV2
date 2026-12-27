@@ -13,6 +13,7 @@ using Murmli.Backend.Billing.Settings;
 using Murmli.Backend.Data;
 using Murmli.Backend.Data.Ai;
 using Murmli.Backend.Data.Billing;
+using Murmli.Backend.Data.Extensions;
 using Murmli.Backend.Data.ShoppingLists;
 using Murmli.Backend.Data.Sync;
 using Murmli.Backend.Sync.DataTypes;
@@ -387,7 +388,8 @@ public sealed partial class ItemRefinementRunner
         {
             (articles, usage) = await refiner.RefineAsync(item, cancellationToken);
         }
-        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
+        // A disturbance while the keys are read ends the round like any other of the database, before the provider was called
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested && !exception.IsDatabaseDisturbance())
         {
             // Counted like a technical failure, otherwise an entry that always throws would call the provider forever
             LogAttemptThrew(item.ScopeId, item.Id, exception.GetType().Name);

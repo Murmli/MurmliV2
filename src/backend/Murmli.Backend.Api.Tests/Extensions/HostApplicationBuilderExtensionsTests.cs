@@ -284,13 +284,15 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
     }
 
     [Theory]
-    [InlineData(null)]
-    [InlineData("")]
+    [InlineData(" ")]
     [InlineData(",")]
     [InlineData("918273645,")]
     [InlineData("918273645,,other")]
     [InlineData("918273645 other")]
-    public async Task AddApi_AnthropicApiKeysInvalid_FailsStartupValidationWithoutNamingTheValue(string? apiKeys)
+    [InlineData("918273645ä")]
+    [InlineData("918273645\"")]
+    [InlineData("other,\"918273645")]
+    public async Task AddApi_AnthropicApiKeysInvalid_FailsStartupValidationWithoutNamingTheValue(string apiKeys)
     {
         await using var application = CreateStartableApiBuilder("Anthropic:ApiKeys", apiKeys).Build();
 
@@ -301,9 +303,13 @@ public class HostApplicationBuilderExtensionsTests(PostgresFixture postgres) : I
     }
 
     [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("none")]
     [InlineData("first-key")]
     [InlineData(" first-key , second-key ")]
-    public async Task AddApi_AnthropicApiKeysValid_PassesStartupValidation(string apiKeys)
+    [InlineData("!#+-.~")]
+    public async Task AddApi_AnthropicApiKeysValid_PassesStartupValidation(string? apiKeys)
     {
         await using var application = CreateStartableApiBuilder("Anthropic:ApiKeys", apiKeys).Build();
 
