@@ -1,5 +1,6 @@
 import {
 	afterNextRender,
+	DestroyRef,
 	type ElementRef,
 	effect,
 	Injector,
@@ -12,6 +13,10 @@ export function replaceLostFocus(
 	injector: Injector,
 	findReplacement: () => ElementRef<HTMLElement> | undefined,
 ): void {
+	// The person may have left the page before the answer to a change arrived
+	if (injector.get(DestroyRef).destroyed) {
+		return;
+	}
 	afterNextRender(
 		{
 			// Before the mixed phase, in which App moves a focus that is still lost to main
