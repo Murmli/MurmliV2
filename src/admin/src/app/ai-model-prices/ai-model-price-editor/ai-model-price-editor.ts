@@ -17,6 +17,7 @@ import {
 	readonly,
 	validate,
 } from "@angular/forms/signals";
+import { RouterLink } from "@angular/router";
 import { HlmButtonImports } from "@spartan-ng/helm/button";
 import { HlmLabelImports } from "@spartan-ng/helm/label";
 import { ConfirmDialog } from "../../shared/confirm-dialog/confirm-dialog";
@@ -49,6 +50,7 @@ import {
 		Message,
 		NumberField,
 		ProgressMessage,
+		RouterLink,
 	],
 	selector: "app-ai-model-price-editor",
 	templateUrl: "./ai-model-price-editor.html",
@@ -58,6 +60,7 @@ export class AiModelPriceEditor {
 	readonly price = input<AiModelPrice>();
 	readonly saved = output();
 	readonly cancelled = output();
+	protected readonly store = inject(AiModelPriceStore);
 	protected readonly describeState = describeState;
 	protected readonly amounts = ["input", "output"] as const;
 	protected readonly status = signal<
@@ -73,7 +76,13 @@ export class AiModelPriceEditor {
 		untracked(() => this.price() ?? null),
 	);
 	private readonly draft = linkedSignal(() =>
-		untracked(() => createDraft(this.price())),
+		untracked(() => {
+			const price = this.price();
+			return createDraft(
+				price?.model ?? this.store.configuredModel(),
+				price?.state,
+			);
+		}),
 	);
 	protected readonly model = computed(() => this.draft().model.trim());
 	protected readonly newState = computed(() => readDraft(this.draft()));
@@ -105,11 +114,16 @@ export class AiModelPriceEditor {
 			},
 		},
 	);
-	protected readonly store = inject(AiModelPriceStore);
 	private readonly dialog = viewChild.required(ConfirmDialog);
 
 	constructor() {
 		afterNextRender(() => this.priceForm().focusBoundControl());
+	}
+
+	protected enterModel(model: string): void {
+		if (!this.isBusy()) {
+			this.priceForm.model().value.set(model);
+		}
 	}
 
 	protected cancel(): void {

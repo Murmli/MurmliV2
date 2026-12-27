@@ -459,7 +459,8 @@ Die Preise der Modelle, aus denen der [Verbrauch der KI](#verbrauch-der-ki) sein
       "changedBy": "Murmli 4711"
     }
   ],
-  "answeredModels": ["example-model", "other-model"]
+  "answeredModels": ["example-model", "other-model"],
+  "configuredModel": "example-model"
 }
 ```
 
@@ -474,6 +475,7 @@ Die Preise der Modelle, aus denen der [Verbrauch der KI](#verbrauch-der-ki) sein
 | `changes[].changedAt` | Zahl | Zeitpunkt der Änderung |
 | `changes[].changedBy` | Text oder `null` | aktueller Anzeigename des Kontos; `null`, wenn es gelöscht ist |
 | `answeredModels` | Liste | jedes Modell, das schon geantwortet hat, auch ohne Preis, sortiert |
+| `configuredModel` | Text | das eingestellte Modell (`Anthropic:Model`, [ai.md](ai.md#einstellungen)), auch wenn es noch nicht geantwortet hat |
 
 `POST /v1/admin/ai/prices` legt einen Preis an:
 

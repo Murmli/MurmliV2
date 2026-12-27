@@ -446,7 +446,7 @@ public class AiModelPriceEndpointsTests(PostgresFixture postgres) : IClassFixtur
     }
 
     [Fact]
-    public async Task GetPrices_AnswersOfSeveralModels_ListsEachAnsweredModelOnceEvenWithoutPrice()
+    public async Task GetPrices_AnswersOfSeveralModels_ListsEachAnsweredModelOnceEvenWithoutPriceAndNamesConfiguredModel()
     {
         await using var api = await ApiHost.StartAsync(connectionString);
         var admin = await SignInAdminAsync(api);
@@ -461,9 +461,11 @@ public class AiModelPriceEndpointsTests(PostgresFixture postgres) : IClassFixtur
             );
         }
 
-        await admin.AddPriceAsync(Model, FirstState);
+        await admin.AddPriceAsync(OtherModel, FirstState);
 
-        Assert.Equal(["test-model-a", "test-model-b"], (await admin.ReadPricesAsync()).AnsweredModels);
+        var list = await admin.ReadPricesAsync();
+        Assert.Equal(["test-model-a", "test-model-b"], list.AnsweredModels);
+        Assert.Equal(ApiHost.AiProviderModel, list.ConfiguredModel);
     }
 
     private Task<SyncTestDevice> SignInAdminAsync(ApiHost api) => AdminSettingSteps.SignInAdminAsync(api, connectionString);

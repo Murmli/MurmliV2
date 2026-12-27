@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Murmli.Backend.Ai.Providers;
 using Murmli.Backend.Data;
 using Murmli.Backend.Data.Ai;
 using Murmli.Backend.Sync.Configuration;
@@ -7,7 +8,12 @@ using Npgsql;
 
 namespace Murmli.Backend.Api.Admin;
 
-internal sealed class AiModelPriceEditor(MurmliDbContext context, TimeProvider timeProvider, IOptions<SyncOptions> options)
+internal sealed class AiModelPriceEditor(
+    MurmliDbContext context,
+    TimeProvider timeProvider,
+    IOptions<SyncOptions> options,
+    ConfiguredModel configuredModel
+)
 {
     public async Task<AiModelPriceListResponse> GetAllAsync(CancellationToken cancellationToken = default)
     {
@@ -41,7 +47,8 @@ internal sealed class AiModelPriceEditor(MurmliDbContext context, TimeProvider t
                     entry.ChangedBy
                 )),
             ],
-            [.. answeredModels.Order(StringComparer.Ordinal)]
+            [.. answeredModels.Order(StringComparer.Ordinal)],
+            configuredModel.Name
         );
     }
 

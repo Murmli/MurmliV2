@@ -349,7 +349,7 @@ public static class WebApplicationExtensions
             .MapGet("/ai/prices", AiModelPriceEndpoints.GetPricesAsync)
             .Produces<AiModelPriceListResponse>(StatusCodes.Status200OK)
             .WithDescription(
-                "Lists the prices of the AI models, their changes and the models that have answered. The values and the problem types are described in docs/api.md."
+                "Lists the prices of the AI models, their changes, the models that have answered and the configured model. The values and the problem types are described in docs/api.md."
             );
         adminEndpoints
             .MapPost("/ai/prices", AiModelPriceEndpoints.AddPriceAsync)
