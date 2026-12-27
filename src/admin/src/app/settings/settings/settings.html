@@ -22,14 +22,13 @@
 			<table hlmTable class="@max-3xl/page:block @3xl/page:table-fixed" [attr.aria-labelledby]="headingId">
 				<thead class="bg-muted/50 @max-3xl/page:block">
 					<tr class="@max-3xl/page:block @3xl/page:align-top">
-						<!-- No th: HTML allows no heading there, and a screen reader would repeat it for every cell below -->
 						<td class="px-4 py-3 @max-3xl/page:block @3xl/page:pl-6">
 							<h2 class="text-base font-semibold wrap-anywhere" [id]="headingId">{{ section.heading }}</h2>
 							@if (section.explanation) {
 								<p class="mt-0.5 max-w-prose text-muted-foreground">{{ section.explanation }}</p>
 							}
 						</td>
-						<th scope="col" class="px-4 py-3 text-left text-xs/6 font-medium text-muted-foreground @max-3xl/page:sr-only @3xl/page:w-1/4">Aktueller Wert</th>
+						<th scope="col" class="head-cell @max-3xl/page:sr-only @3xl/page:w-1/4">Aktueller Wert</th>
 						<th scope="col" class="@max-3xl/page:sr-only @3xl/page:w-52"><span class="sr-only">Aktionen</span></th>
 					</tr>
 				</thead>

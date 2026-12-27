@@ -9,9 +9,16 @@ import {
 	signal,
 	viewChild,
 } from "@angular/core";
+import { NgIcon, provideIcons } from "@ng-icons/core";
+import { lucideHistory, lucideTrash2 } from "@ng-icons/lucide";
+import { HlmBadgeImports } from "@spartan-ng/helm/badge";
+import { HlmButtonImports } from "@spartan-ng/helm/button";
+import { HlmCardImports } from "@spartan-ng/helm/card";
+import { HlmTableImports } from "@spartan-ng/helm/table";
 import { ChangeHistory } from "../../shared/change-history/change-history";
 import { ConfirmDialog } from "../../shared/confirm-dialog/confirm-dialog";
 import { replaceLostFocus } from "../../shared/lost-focus";
+import { Message } from "../../shared/message/message";
 import { ProgressMessage } from "../../shared/progress-message/progress-message";
 import type { AiModelPrice, AiModelPriceChange } from "../ai-model-price";
 import { AiModelPriceEditor } from "../ai-model-price-editor/ai-model-price-editor";
@@ -29,12 +36,21 @@ import {
 		ChangeHistory,
 		ConfirmDialog,
 		DatePipe,
+		HlmBadgeImports,
+		HlmButtonImports,
+		HlmCardImports,
+		HlmTableImports,
+		Message,
+		NgIcon,
 		ProgressMessage,
 	],
+	providers: [provideIcons({ lucideHistory, lucideTrash2 })],
 	selector: "app-ai-model-price-group",
 	templateUrl: "./ai-model-price-group.html",
 })
 export class AiModelPriceGroup {
+	/** Not made of the model, which may contain spaces. */
+	readonly headingId = input.required<string>();
 	readonly model = input.required<string>();
 	/** The newest day first, empty for a model that only has changes. */
 	readonly prices = input.required<readonly AiModelPrice[]>();

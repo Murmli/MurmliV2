@@ -117,8 +117,8 @@
 @let deletionWarning = isLowered() && lowerWarning();
 <app-confirm-dialog heading="Wert ändern?" confirmLabel="Ändern" [isDestructive]="!!deletionWarning">
 	<p class="font-semibold wrap-anywhere">{{ title() }}</p>
-	<dl class="mt-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 wrap-anywhere">
-		<dt class="text-muted-foreground">Bisher</dt>
+	<dl class="confirmation-details mt-3">
+		<dt>Bisher</dt>
 		<dd>
 			{{ oldValueText() }}
 			@if (!setting().isValid) {
@@ -129,7 +129,7 @@
 				}
 			}
 		</dd>
-		<dt class="text-muted-foreground">Neu</dt>
+		<dt>Neu</dt>
 		<dd class="font-semibold">{{ newValueText() }}</dd>
 	</dl>
 	@if (deletionWarning) {

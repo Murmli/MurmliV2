@@ -1,77 +1,104 @@
-<h2 #heading tabindex="-1" class="font-mono text-xl font-semibold wrap-anywhere outline-none">{{ model() }}</h2>
-<ul class="mt-4 flex flex-col gap-6">
-	@for (price of prices(); track price.id) {
-		<li class="border-l-2 border-primary pl-4">
-			<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-				<h3 class="font-semibold">Ab {{ price.state.validFrom | date: "dd.MM.yyyy" }}</h3>
-				@if (price === currentPrice()) {
-					<p class="rounded-md bg-primary-text px-2 text-sm font-semibold text-background">Gilt heute</p>
+<section hlmCard class="block py-0">
+	<table hlmTable class="tabular-nums @max-3xl/page:block @3xl/page:table-fixed" [attr.aria-labelledby]="headingId()">
+		<thead class="bg-muted/50 @max-3xl/page:block">
+			<tr class="@max-3xl/page:flex @max-3xl/page:justify-between @3xl/page:align-top">
+				<td class="px-4 py-3 @3xl/page:pl-6">
+					<h2 #heading tabindex="-1" class="font-mono text-base font-semibold wrap-anywhere outline-none" [id]="headingId()">{{ model() }}</h2>
+				</td>
+				<th scope="col" class="head-cell text-right @max-3xl/page:hidden @3xl/page:w-1/6">Input</th>
+				<th scope="col" class="head-cell text-right @max-3xl/page:hidden @3xl/page:w-1/6">Output</th>
+				<td class="px-4 py-2 text-right @3xl/page:w-64 @3xl/page:pr-6">
+					<button hlmBtn type="button" variant="ghost" size="sm" [attr.aria-expanded]="isHistoryOpen()" [attr.aria-label]="'Verlauf: ' + model()" (click)="isHistoryOpen.set(!isHistoryOpen())">
+						<ng-icon name="lucideHistory" />
+						Verlauf
+					</button>
+				</td>
+			</tr>
+		</thead>
+		<tbody class="@max-3xl/page:block">
+			@for (price of prices(); track price.id) {
+				<tr class="border-t @max-3xl/page:grid @max-3xl/page:grid-cols-[auto_1fr] @max-3xl/page:gap-x-6 @max-3xl/page:p-4 @3xl/page:align-top">
+					<th scope="row" class="text-left font-medium @max-3xl/page:col-span-2 @3xl/page:body-cell">
+						Ab {{ price.state.validFrom | date: "dd.MM.yyyy" }}
+						@if (price === currentPrice()) {
+							<span hlmBadge variant="secondary" class="ml-1 align-top">Gilt heute</span>
+						}
+					</th>
+					<td class="font-medium wrap-anywhere @max-3xl/page:mt-1 @3xl/page:body-cell @3xl/page:text-right"><span class="font-normal text-muted-foreground @3xl/page:hidden">Input </span>{{ describeAmount(price.state.inputPerMillionTokens) }}</td>
+					<td class="font-medium wrap-anywhere @max-3xl/page:mt-1 @3xl/page:body-cell @3xl/page:text-right"><span class="font-normal text-muted-foreground @3xl/page:hidden">Output </span>{{ describeAmount(price.state.outputPerMillionTokens) }}</td>
+					<td class="@max-3xl/page:col-span-2 @3xl/page:body-cell @3xl/page:py-1.5">
+						@if (!editedPrice()) {
+							@let subject = model() + " ab " + (price.state.validFrom | date: "dd.MM.yyyy");
+							<div class="flex items-center gap-1 @max-3xl/page:mt-3 @3xl/page:justify-end">
+								<button hlmBtn type="button" variant="outline" size="sm" [attr.aria-label]="'Korrigieren: ' + subject" [attr.aria-disabled]="isDeleting()" (click)="edit(price)">Korrigieren</button>
+								<button hlmBtn type="button" variant="ghost" size="sm" [attr.aria-label]="'Löschen: ' + subject" [attr.aria-disabled]="isDeleting()" (click)="delete(price, deletionDialog)">
+									<ng-icon name="lucideTrash2" />
+									Löschen
+								</button>
+							</div>
+						}
+						<app-confirm-dialog #deletionDialog heading="Preis löschen?" confirmLabel="Löschen" isDestructive>
+							<p class="font-mono font-semibold wrap-anywhere">{{ model() }}</p>
+							<dl class="confirmation-details mt-3">
+								<dt>Bisher</dt>
+								<dd>{{ describeState(price.state) }}</dd>
+								<dt>Neu</dt>
+								<dd class="font-semibold">{{ describeState(null) }}</dd>
+							</dl>
+							<p appMessage="warning" class="warning-box mt-4">
+								An den Tagen, an denen dieser Preis galt, rechnet die Auswertung danach mit dem älteren Preis dieses Modells. Gibt es keinen, sind die Kosten dieser Tage unvollständig.
+							</p>
+						</app-confirm-dialog>
+					</td>
+				</tr>
+			} @empty {
+				<tr class="border-t @max-3xl/page:block">
+					<td colspan="4" class="px-4 py-3 text-muted-foreground @max-3xl/page:block @3xl/page:px-6">Kein Preis eingetragen.</td>
+				</tr>
+			}
+		</tbody>
+	</table>
+	<div class="mx-4 *:border-t *:py-4 @3xl/page:mx-6">
+		@if (isSaved()) {
+			<p role="status" appMessage="success">Der Preis ist gespeichert.</p>
+		}
+		@if (deletion(); as deletion) {
+			@let day = deletion.validFrom | date: "dd.MM.yyyy";
+			@switch (deletion.status) {
+				@case ("running") {
+					<app-progress-message>Der Preis ab {{ day }} wird gelöscht.</app-progress-message>
+				}
+				@case ("succeeded") {
+					<p role="status" appMessage="success">Der Preis ab {{ day }} ist gelöscht.</p>
+				}
+				@case ("changed") {
+					<p role="alert" appMessage="warning">
+						Der Preis ab {{ day }} wurde inzwischen geändert und deshalb nicht gelöscht. Hier steht jetzt der aktuelle Stand, entscheide neu.
+					</p>
+				}
+				@case ("failed") {
+					<p role="alert" appMessage="error">Das Löschen des Preises ab {{ day }} ist fehlgeschlagen, bitte versuche es erneut.</p>
+				}
+				@case ("outcome-unknown") {
+					<p role="alert" appMessage="warning">Es ist unklar, ob der Preis ab {{ day }} gelöscht wurde.</p>
+				}
+			}
+		}
+		@if (editedPrice() || isHistoryOpen()) {
+			<div class="grid gap-x-10 gap-y-6" [class]="editedPrice() && isHistoryOpen() ? '@5xl/page:grid-cols-2' : ''">
+				@if (editedPrice(); as price) {
+					<div>
+						<h3 class="leading-none font-medium">Preis ab {{ price.state.validFrom | date: "dd.MM.yyyy" }} korrigieren</h3>
+						<app-ai-model-price-editor class="mt-4" [price]="price" (saved)="finishEditing(true)" (cancelled)="finishEditing(false)" />
+					</div>
+				}
+				@if (isHistoryOpen()) {
+					<div>
+						<h3 class="leading-none font-medium">Verlauf</h3>
+						<app-change-history class="mt-2" [source]="history()" [describeValue]="describeState" />
+					</div>
 				}
 			</div>
-			<dl class="mt-1 flex flex-wrap gap-x-6">
-				<div class="flex gap-2">
-					<dt class="text-ink-secondary">Input</dt>
-					<dd>{{ describeAmount(price.state.inputPerMillionTokens) }}</dd>
-				</div>
-				<div class="flex gap-2">
-					<dt class="text-ink-secondary">Output</dt>
-					<dd>{{ describeAmount(price.state.outputPerMillionTokens) }}</dd>
-				</div>
-			</dl>
-			@if (!editedPrice()) {
-				@let subject = model() + " ab " + (price.state.validFrom | date: "dd.MM.yyyy");
-				<div class="mt-3 flex flex-wrap gap-3">
-					<button type="button" class="button" [attr.aria-label]="'Korrigieren: ' + subject" [attr.aria-disabled]="isDeleting()" (click)="edit(price)">Korrigieren</button>
-					<button type="button" class="button" [attr.aria-label]="'Löschen: ' + subject" [attr.aria-disabled]="isDeleting()" (click)="delete(price, deletionDialog)">Löschen</button>
-				</div>
-			}
-			<app-confirm-dialog #deletionDialog heading="Preis löschen?" confirmLabel="Löschen" isDestructive>
-				<p class="font-mono font-semibold wrap-anywhere">{{ model() }}</p>
-				<dl class="mt-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 wrap-anywhere">
-					<dt class="text-ink-secondary">Bisher</dt>
-					<dd>{{ describeState(price.state) }}</dd>
-					<dt class="text-ink-secondary">Neu</dt>
-					<dd class="font-semibold">{{ describeState(null) }}</dd>
-				</dl>
-				<p class="mt-4 border-l-4 border-primary pl-3 font-semibold text-primary-text">
-					An den Tagen, an denen dieser Preis galt, rechnet die Auswertung danach mit dem älteren Preis dieses Modells. Gibt es keinen, sind die Kosten dieser Tage unvollständig.
-				</p>
-			</app-confirm-dialog>
-		</li>
-	} @empty {
-		<li class="text-ink-secondary">Kein Preis eingetragen.</li>
-	}
-</ul>
-@if (editedPrice(); as price) {
-	<h3 class="mt-6 font-semibold">Preis ab {{ price.state.validFrom | date: "dd.MM.yyyy" }} korrigieren</h3>
-	<app-ai-model-price-editor class="mt-3 block" [price]="price" (saved)="finishEditing(true)" (cancelled)="finishEditing(false)" />
-}
-@if (isSaved()) {
-	<p role="status" class="mt-4">Der Preis ist gespeichert.</p>
-}
-@if (deletion(); as deletion) {
-	@let day = deletion.validFrom | date: "dd.MM.yyyy";
-	@switch (deletion.status) {
-		@case ("running") {
-			<app-progress-message class="mt-4">Der Preis ab {{ day }} wird gelöscht.</app-progress-message>
 		}
-		@case ("succeeded") {
-			<p role="status" class="mt-4">Der Preis ab {{ day }} ist gelöscht.</p>
-		}
-		@case ("changed") {
-			<p role="alert" class="mt-4 text-primary-text">
-				Der Preis ab {{ day }} wurde inzwischen geändert und deshalb nicht gelöscht. Hier steht jetzt der aktuelle Stand, entscheide neu.
-			</p>
-		}
-		@case ("failed") {
-			<p role="alert" class="mt-4 text-primary-text">Das Löschen des Preises ab {{ day }} ist fehlgeschlagen, bitte versuche es erneut.</p>
-		}
-		@case ("outcome-unknown") {
-			<p role="alert" class="mt-4 text-primary-text">Es ist unklar, ob der Preis ab {{ day }} gelöscht wurde.</p>
-		}
-	}
-}
-<button type="button" class="button mt-4" [attr.aria-expanded]="isHistoryOpen()" [attr.aria-label]="'Verlauf: ' + model()" (click)="isHistoryOpen.set(!isHistoryOpen())">Verlauf</button>
-@if (isHistoryOpen()) {
-	<app-change-history class="mt-2" [source]="history()" [describeValue]="describeState" />
-}
+	</div>
+</section>

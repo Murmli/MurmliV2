@@ -10,9 +10,17 @@ import {
 } from "@angular/core";
 import { FormField, FormRoot, form, validate } from "@angular/forms/signals";
 import { RouterLink } from "@angular/router";
+import { NgIcon, provideIcons } from "@ng-icons/core";
+import { lucideChevronRight, lucideTriangleAlert } from "@ng-icons/lucide";
+import { HlmBadgeImports } from "@spartan-ng/helm/badge";
+import { HlmButtonImports } from "@spartan-ng/helm/button";
+import { HlmCardImports } from "@spartan-ng/helm/card";
+import { HlmLabelImports } from "@spartan-ng/helm/label";
+import { HlmTableImports } from "@spartan-ng/helm/table";
 import { DateField } from "../../shared/date-field";
 import { DayChart } from "../../shared/day-chart/day-chart";
 import { replaceLostFocusAfter } from "../../shared/lost-focus";
+import { Message } from "../../shared/message/message";
 import { ProgressMessage } from "../../shared/progress-message/progress-message";
 import { ScrollRegion } from "../../shared/scroll-region";
 import { describeAction } from "../ai-action-text";
@@ -32,17 +40,28 @@ const countFormat = new Intl.NumberFormat("de-DE");
 		DayChart,
 		FormField,
 		FormRoot,
+		HlmBadgeImports,
+		HlmButtonImports,
+		HlmCardImports,
+		HlmLabelImports,
+		HlmTableImports,
+		Message,
+		NgIcon,
 		ProgressMessage,
 		RouterLink,
 		ScrollRegion,
 	],
-	providers: [AiUsageStore],
+	providers: [
+		AiUsageStore,
+		provideIcons({ lucideChevronRight, lucideTriangleAlert }),
+	],
 	selector: "app-ai-usage",
 	templateUrl: "./ai-usage.html",
 })
 export class AiUsage {
 	protected readonly store = inject(AiUsageStore);
 	protected readonly describeAction = describeAction;
+	protected readonly describeCost = describeCost;
 	protected readonly dayCounts = [7, 30, 90];
 	protected readonly measures: readonly Measure[] = [
 		"answers",
@@ -103,6 +122,16 @@ export class AiUsage {
 		return measure === "cost"
 			? describeCost(sum.cost, sum.isCostComplete)
 			: describeCount(sum[measure]);
+	}
+
+	protected isShown(dayCount: number): boolean {
+		const today = this.store.today();
+		const shown = this.store.period();
+		return (
+			today !== null &&
+			shown?.to === today &&
+			shown.from === createPeriod(today, dayCount).from
+		);
 	}
 
 	protected showLastDays(dayCount: number): void {

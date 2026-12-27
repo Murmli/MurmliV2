@@ -116,6 +116,12 @@ describe("AiUsage", () => {
 
 	const readSums = () => readTexts("dd");
 
+	const readTotalCost = () => readTexts("dl > :last-child span");
+
+	const readShownPeriod = () => readTexts("h2, h2 + p").slice(0, 2);
+
+	const readMarkedChoices = () => readTexts("button[aria-pressed=true]");
+
 	async function chooseMeasure(measure: string): Promise<void> {
 		page.querySelector<HTMLInputElement>(`input[value=${measure}]`)?.click();
 		await settle();
@@ -131,7 +137,7 @@ describe("AiUsage", () => {
 		await answer(expectLatest(), latest);
 
 		expect(readEntry()).toEqual(["2026-03-30", "2026-03-31"]);
-		expect(readTexts("h2")[0]).toBe("Summe vom 30.03.2026 bis 31.03.2026");
+		expect(readShownPeriod()).toEqual(["Summe", "30.03.2026 bis 31.03.2026"]);
 		expect(readSums()).toEqual(shownSums);
 		expect(readRows(0)).toEqual([
 			["30.03.2026", ...shownZeros],
@@ -260,7 +266,7 @@ describe("AiUsage", () => {
 			],
 		} satisfies AiUsageReport);
 
-		expect(readSums().at(-1)).toBe("12,3457 $ (unvollständig)");
+		expect(readTotalCost()).toEqual(["12,3457 $", "unvollständig"]);
 		expect(readTexts("li")).toEqual(["model-a an 1 Tag", "model-b an 2 Tagen"]);
 		expect(page.querySelector("li")?.closest("div")?.textContent).toContain(
 			"Die Kosten sind unvollständig",
@@ -308,7 +314,7 @@ describe("AiUsage", () => {
 		);
 		await chooseMeasure("cost");
 
-		expect(readSums().at(-1)).toBe("Preis fehlt");
+		expect(readTotalCost()).toEqual(["Preis fehlt"]);
 		expect(readRows(0).map((cells) => cells.at(-1))).toEqual([
 			"0,00 $",
 			"Preis fehlt",
@@ -379,6 +385,36 @@ describe("AiUsage", () => {
 		await click("Letzte 7 Tage");
 
 		expect(readEntry()).toEqual(["2026-03-25", "2026-03-31"]);
+	});
+
+	it("marks the quick choice whose period is shown and none for any other period", async () => {
+		await open("/ki-verbrauch");
+		await answer(
+			expectLatest(),
+			createReport("2026-03-02", "2026-03-31", some),
+		);
+
+		expect(readMarkedChoices()).toEqual(["Letzte 30 Tage"]);
+
+		await click("Letzte 7 Tage");
+		expectPeriod("2026-03-25", "2026-03-31");
+
+		expect(readMarkedChoices()).toEqual(["Letzte 7 Tage"]);
+
+		await enter("2026-03-26", "2026-03-31");
+
+		expect(readMarkedChoices()).toEqual(["Letzte 7 Tage"]);
+
+		await click("Anzeigen");
+		expectPeriod("2026-03-26", "2026-03-31");
+
+		expect(readMarkedChoices()).toEqual([]);
+
+		await enter("2026-03-25", "2026-03-30");
+		await click("Anzeigen");
+		expectPeriod("2026-03-25", "2026-03-30");
+
+		expect(readMarkedChoices()).toEqual([]);
 	});
 
 	it("completes a half-cleared date when the quick choice keeps its day", async () => {
@@ -553,7 +589,7 @@ describe("AiUsage", () => {
 		);
 
 		expect(older.cancelled).toBe(true);
-		expect(readTexts("h2")[0]).toBe("Summe vom 01.02.2026 bis 02.02.2026");
+		expect(readShownPeriod()).toEqual(["Summe", "01.02.2026 bis 02.02.2026"]);
 		expect(readSums()).toEqual(shownSums);
 	});
 });
