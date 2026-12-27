@@ -1,3 +1,5 @@
+using Aspire.Hosting;
+using Aspire.Hosting.ApplicationModel;
 using Murmli.Backend.Aspire.Tests.Infrastructure;
 
 namespace Murmli.Backend.Aspire.Tests.Api;
@@ -74,6 +76,28 @@ public class ExtensionsTests
         );
 
         Assert.Contains("Sharing:InvitationLinkBaseAddress", exception.Message);
+    }
+
+    [Fact]
+    public async Task AddApi_DataProtectionCertificateSet_PassesParameterReferenceInsteadOfValue()
+    {
+        var environment = await AppHostEnvironment.GetAsync(
+            "api",
+            [.. AppHostEnvironment.PublishModeArguments, "--Parameters:data-protection-certificate=plain-text-certificate"]
+        );
+
+        Assert.Equal("{data-protection-certificate.value}", environment["DataProtection__Certificate"]);
+    }
+
+    [Fact]
+    public async Task AddApi_DataProtectionCertificateMissing_HasNoGeneratedValue()
+    {
+        await using var appHost = await AppHostEnvironment.CreatePublishModeAppHostAsync([]);
+
+        var parameter = appHost.Resources.OfType<ParameterResource>().Single(parameter => parameter.Name == "data-protection-certificate");
+        await Assert.ThrowsAsync<MissingParameterValueException>(async () =>
+            await parameter.GetValueAsync(TestContext.Current.CancellationToken)
+        );
     }
 
     [Fact]

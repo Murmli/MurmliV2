@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using Aspire.Hosting.Azure;
 using Aspire.Hosting.JavaScript;
 using Microsoft.Extensions.Configuration;
@@ -29,6 +31,7 @@ public static class Extensions
             .WithAuth(auth, authServiceKey)
             .WithOpenApiDocument()
             .WithInvitationLinks()
+            .WithDataProtection()
             .WithBillingDefaults()
             .WithAnthropic()
             .WithRevenueCat()
@@ -88,6 +91,27 @@ public static class Extensions
             "Sharing__InvitationLinkBaseAddress",
             resource.ApplicationBuilder.GetRequiredConfigurationValue("Sharing:InvitationLinkBaseAddress")
         );
+
+    private static IResourceBuilder<ProjectResource> WithDataProtection(this IResourceBuilder<ProjectResource> resource) =>
+        resource.WithEnvironment(
+            "DataProtection__Certificate",
+            resource.ApplicationBuilder.ExecutionContext.IsRunMode
+                ? resource.ApplicationBuilder.AddParameter("data-protection-certificate", CreateLocalCertificate, secret: true)
+                : resource.ApplicationBuilder.AddParameter("data-protection-certificate", secret: true)
+        );
+
+    // The local Postgres has no volume, so nothing encrypted outlives the certificate of a run
+    private static string CreateLocalCertificate()
+    {
+        using var key = RSA.Create(2048);
+        using var certificate = new CertificateRequest(
+            "CN=murmli-local",
+            key,
+            HashAlgorithmName.SHA256,
+            RSASignaturePadding.Pkcs1
+        ).CreateSelfSigned(DateTimeOffset.UtcNow, DateTimeOffset.UtcNow.AddYears(1));
+        return Convert.ToBase64String(certificate.Export(X509ContentType.Pkcs12));
+    }
 
     private static IResourceBuilder<ProjectResource> WithBillingDefaults(this IResourceBuilder<ProjectResource> resource) =>
         resource.WithEnvironment("Billing__Defaults", resource.ApplicationBuilder.AddParameter("billing-defaults", secret: true));

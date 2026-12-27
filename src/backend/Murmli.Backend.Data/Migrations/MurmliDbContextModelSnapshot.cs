@@ -872,6 +872,23 @@ namespace Murmli.Backend.Data.Migrations
                     b.ToTable("subscriptions", "billing");
                 });
 
+            modelBuilder.Entity("Murmli.Backend.Data.DataProtection.DataProtectionKey", b =>
+                {
+                    b.Property<string>("FriendlyName")
+                        .HasColumnType("text")
+                        .HasColumnName("friendly_name");
+
+                    b.Property<string>("Xml")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("xml");
+
+                    b.HasKey("FriendlyName")
+                        .HasName("pk_keys");
+
+                    b.ToTable("keys", "data_protection");
+                });
+
             modelBuilder.Entity("Murmli.Backend.Data.Identity.DeletedUser", b =>
                 {
                     b.Property<long>("Id")

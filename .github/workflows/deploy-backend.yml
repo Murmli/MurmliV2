@@ -27,6 +27,8 @@ on:
         required: true
       REVENUECAT_WEBHOOK_SIGNING_SECRET:
         required: true
+      DATA_PROTECTION_CERTIFICATE:
+        required: true
   workflow_dispatch:
 
 permissions:
@@ -77,6 +79,7 @@ jobs:
           Parameters__revenuecat_project_id: ${{ secrets.REVENUECAT_PROJECT_ID }}
           Parameters__revenuecat_webhook_authorization: ${{ secrets.REVENUECAT_WEBHOOK_AUTHORIZATION }}
           Parameters__revenuecat_webhook_signing_secret: ${{ secrets.REVENUECAT_WEBHOOK_SIGNING_SECRET }}
+          Parameters__data_protection_certificate: ${{ secrets.DATA_PROTECTION_CERTIFICATE }}
         run: |
           # Re-runs and slower CI runs of older commits must not overwrite a newer deploy.
           main_head=$(git ls-remote origin refs/heads/main | cut -f1)
@@ -98,6 +101,7 @@ jobs:
           : "${Parameters__revenuecat_project_id:?REVENUECAT_PROJECT_ID is missing in the development environment}"
           : "${Parameters__revenuecat_webhook_authorization:?REVENUECAT_WEBHOOK_AUTHORIZATION is missing in the development environment}"
           : "${Parameters__revenuecat_webhook_signing_secret:?REVENUECAT_WEBHOOK_SIGNING_SECRET is missing in the development environment}"
+          : "${Parameters__data_protection_certificate:?DATA_PROTECTION_CERTIFICATE is missing in the development environment}"
           # In a call from ci.yml the run number is that of the CI run
           export ContainerImage__Tag="$GITHUB_RUN_NUMBER-${GITHUB_SHA::7}"
           deploy() {

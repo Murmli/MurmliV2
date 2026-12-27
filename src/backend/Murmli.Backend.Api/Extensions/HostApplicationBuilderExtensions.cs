@@ -2,6 +2,8 @@ using System.Net.Http.Headers;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Cors.Infrastructure;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
@@ -13,6 +15,7 @@ using Murmli.Backend.Api.Admin;
 using Murmli.Backend.Api.AuthService;
 using Murmli.Backend.Api.Database;
 using Murmli.Backend.Api.Diagnostics;
+using Murmli.Backend.Api.KeyRing;
 using Murmli.Backend.Api.Live;
 using Murmli.Backend.Api.Products;
 using Murmli.Backend.Api.SharedSubscriptions;
@@ -54,6 +57,7 @@ public static class HostApplicationBuilderExtensions
             .BindConfiguration(DatabaseOptions.SectionName)
             .ValidateDataAnnotations()
             .ValidateOnStart();
+        builder.AddKeyRing();
 
         builder.Services.AddAuthentication().AddJwtBearer(options => options.MapInboundClaims = false);
         var authenticatedUserWithSubjectPolicy = new AuthorizationPolicyBuilder()
@@ -155,5 +159,20 @@ public static class HostApplicationBuilderExtensions
         builder.Services.AddScoped<SharedSubscriptionInvitations>();
         builder.Services.AddScoped<SharedSubscriptionMembership>();
         builder.Services.AddScoped<SharedSubscriptionOffers>();
+    }
+
+    private static void AddKeyRing(this IHostApplicationBuilder builder)
+    {
+        builder.Services.AddOptions<KeyRingOptions>().BindConfiguration(KeyRingOptions.SectionName).ValidateOnStart();
+        builder.Services.AddSingleton<IValidateOptions<KeyRingOptions>, KeyRingOptionsValidator>();
+        builder
+            .Services.AddOptions<KeyManagementOptions>()
+            .Configure<IServiceScopeFactory>((options, scopeFactory) => options.XmlRepository = new KeyRingRepository(scopeFactory));
+        var dataProtection = builder.Services.AddDataProtection().SetApplicationName("murmli-api");
+        // Without a certificate the ring would be stored unencrypted, KeyRingOptionsValidator keeps the API from starting then
+        if (KeyRingCertificate.Find(builder.Configuration[$"{KeyRingOptions.SectionName}:{nameof(KeyRingOptions.Certificate)}"]) is { } certificate)
+        {
+            dataProtection.ProtectKeysWithCertificate(certificate);
+        }
     }
 }

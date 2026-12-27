@@ -105,6 +105,7 @@ internal sealed class ApiHost : IAsyncDisposable
             ["RevenueCat:WebhookSigningSecret"] = WebhookSigningSecret,
             ["Sharing:InvitationLinkBaseAddress"] = "https://invite.test",
             ["Admin:Origin"] = AdminOrigin,
+            ["DataProtection:Certificate"] = TestCertificates.CreateWithRsaKey(),
         };
 
     public HttpClient HttpClient { get; }
