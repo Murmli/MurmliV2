@@ -96,9 +96,15 @@ Future<_Calls> _pump(
   return calls;
 }
 
-Future<BuildContext> _pumpSheetHost(WidgetTester tester) async {
+Future<BuildContext> _pumpSheetHost(
+  WidgetTester tester, {
+  Size size = const Size(800, 1000),
+  double textScale = 1,
+}) async {
+  tester.platformDispatcher.textScaleFactorTestValue = textScale;
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   tester.view
-    ..physicalSize = const Size(800, 1000)
+    ..physicalSize = size
     ..devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
@@ -351,6 +357,44 @@ void main() {
       expect(find.text('Neue Liste').hitTestable(), findsOneWidget);
       expect(find.text('Deine Listen').hitTestable(), findsOneWidget);
     });
+  });
+
+  group('ShoppingListSwitcherView in a small window', () {
+    for (final (size, textScale) in const [
+      (Size(320, 568), 2.0),
+      (Size(375, 667), 1.5),
+      (Size(667, 375), 1.0),
+      (Size(667, 375), 2.0),
+      (Size(568, 320), 2.0),
+    ]) {
+      testWidgets('of ${size.width} x ${size.height} at text scale $textScale '
+          'reaches every list and both actions', (tester) async {
+        final calls = _Calls();
+        final host = await _pumpSheetHost(
+          tester,
+          size: size,
+          textScale: textScale,
+        );
+        unawaited(
+          showAppBottomSheet<void>(
+            host,
+            builder: (_, _) => _view(calls, isAtOwnListLimit: true),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        for (final text in ['Wochenmarkt', 'Neue Liste', 'Liste beitreten']) {
+          await tester.ensureVisible(find.text(text));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(text));
+        }
+
+        expect(calls.opened, ['wochenmarkt']);
+        expect(calls.created, 1);
+        expect(calls.joined, 1);
+      });
+    }
   });
 
   group('ShoppingListSwitcherView vanished notice', () {

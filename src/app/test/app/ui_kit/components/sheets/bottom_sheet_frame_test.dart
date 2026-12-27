@@ -190,6 +190,33 @@ void main() {
       expect(find.text('Content').hitTestable(), findsOneWidget);
     });
 
+    testWidgets('capped scrolls its actions with the content above a '
+        'keyboard in a low window', (tester) async {
+      tester.view
+        ..physicalSize = const Size(667, 375)
+        ..devicePixelRatio = 1
+        ..viewInsets = const FakeViewPadding(bottom: 200);
+      addTearDown(tester.view.reset);
+      unawaited(
+        showAppBottomSheet<void>(
+          await pumpDialogHost(tester),
+          builder: (context, close) => BottomSheetFrame(
+            title: 'Title',
+            height: BottomSheetHeight.capped,
+            actions: FilledButton(onPressed: () {}, child: const Text('Ok')),
+            child: const SizedBox(height: 300),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Ok').hitTestable(), findsNothing);
+      await tester.ensureVisible(find.text('Ok'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ok').hitTestable(), findsOneWidget);
+    });
+
     testWidgets('switching from capped to fit content is final after one '
         'pump under reduced motion', (tester) async {
       _useWindow(tester);
