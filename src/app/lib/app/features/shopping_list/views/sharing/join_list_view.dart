@@ -36,11 +36,7 @@ class JoinListView extends StatelessWidget {
       backgroundColor: context.colors.background,
       body: Column(
         children: [
-          SubpageHeader(
-            title: translations.title,
-            backTooltip: MaterialLocalizations.of(context).backButtonTooltip,
-            onBack: onClose,
-          ),
+          SubpageHeader(title: translations.title, onBack: onClose),
           Expanded(
             child: switch (state) {
               JoinListLoading() => _Progress(label: translations.loading),

@@ -26,11 +26,7 @@ class SignInStepView extends StatelessWidget {
     final textTheme = TextTheme.of(context);
     final colors = context.colors;
     return OnboardingStepLayout(
-      header: SubpageHeader(
-        title: translations.signInTitle,
-        backTooltip: MaterialLocalizations.of(context).backButtonTooltip,
-        onBack: onBack,
-      ),
+      header: SubpageHeader(title: translations.signInTitle, onBack: onBack),
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
