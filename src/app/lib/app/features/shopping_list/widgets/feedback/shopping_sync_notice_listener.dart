@@ -4,6 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../i18n/strings.g.dart';
+import '../../../../core/router/overlay_open_provider.dart';
 import '../../../../ui_kit/components/dialogs/message_dialog.dart';
 import '../../../../ui_kit/foundations/app_symbols.dart';
 import '../../models/notices/pending_sync_notices.dart';
@@ -14,7 +15,8 @@ import 'snack_bar_action_duration.dart';
 const _clockNoticeDuration = Duration(seconds: 10);
 
 /// Shows the notices of the sync as snack bars. They queue behind the visible
-/// one, which may still offer an undo, and are dismissed only once visible.
+/// one, which may still offer an undo, and are dismissed only once visible and
+/// not covered by a sheet, dialog or menu.
 class ShoppingSyncNoticeListener extends ConsumerWidget {
   const ShoppingSyncNoticeListener({required this.child, super.key});
 
@@ -39,6 +41,25 @@ class ShoppingSyncNoticeListener extends ConsumerWidget {
   void _showNotices(BuildContext context, WidgetRef ref) {
     final notices = ref.read(shoppingSyncNoticesProvider.notifier);
     final messenger = ScaffoldMessenger.of(context);
+    // Outlives this widget, unlike its ref.
+    final container = ProviderScope.containerOf(context, listen: false);
+    VoidCallback settleOnce(List<int> noticeIds) {
+      var isSettled = false;
+      return () {
+        // Every scaffold below the messenger reports the same snack bar.
+        if (isSettled) {
+          return;
+        }
+        isSettled = true;
+        if (container.read(overlayOpenProvider)) {
+          messenger.removeCurrentSnackBar();
+          notices.giveBack(noticeIds);
+        } else {
+          unawaited(notices.dismiss(noticeIds));
+        }
+      };
+    }
+
     final pending = notices.take();
     if (pending.removedListNames.isNotEmpty) {
       messenger.showSnackBar(
@@ -46,8 +67,7 @@ class ShoppingSyncNoticeListener extends ConsumerWidget {
           content: Text(
             _removedListsMessage(context.t, pending.removedListNames),
           ),
-          onVisible: () =>
-              unawaited(notices.dismiss(pending.removedListNoticeIds)),
+          onVisible: settleOnce(pending.removedListNoticeIds),
         ),
       );
     }
@@ -55,8 +75,7 @@ class ShoppingSyncNoticeListener extends ConsumerWidget {
       return;
     }
     final translations = context.t.shoppingList.unappliedChanges;
-    void dismiss() =>
-        unawaited(notices.dismiss(pending.unappliedChangeNoticeIds));
+    final onVisible = settleOnce(pending.unappliedChangeNoticeIds);
     messenger.showSnackBar(
       pending.isClockAhead
           ? SnackBar(
@@ -75,9 +94,9 @@ class ShoppingSyncNoticeListener extends ConsumerWidget {
                   }
                 },
               ),
-              onVisible: dismiss,
+              onVisible: onVisible,
             )
-          : SnackBar(content: Text(translations.general), onVisible: dismiss),
+          : SnackBar(content: Text(translations.general), onVisible: onVisible),
     );
   }
 }

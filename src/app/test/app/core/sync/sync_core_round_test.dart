@@ -604,6 +604,28 @@ void main() {
     );
   });
 
+  test('runRound removes a command ignored because its target was deleted '
+      'without a notice', () async {
+    await harness.completeFirstRound(
+      records: [serverRecord(testNote, 'note-1', 'one')],
+    );
+    await harness.setField(testNote, 'note-1', 'edited');
+    final [command] = await harness.readCommands();
+    harness.server.answer(
+      (_) => harness.response(
+        token: 'second-token',
+        results: [
+          commandResult(command.id, 'ignored', reason: 'targetDeleted'),
+        ],
+      ),
+    );
+
+    await harness.core.runRound();
+
+    expect(await harness.readCommands(), isEmpty);
+    expect(await harness.core.watchNotices().first, isEmpty);
+  });
+
   test('runRound parks a command failed five times over an hour, discards the '
       'token at once and restores the server state next round', () async {
     await harness.completeFirstRound();

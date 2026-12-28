@@ -72,6 +72,18 @@ class OpenedShoppingList extends _$OpenedShoppingList {
     open(listId);
   }
 
+  /// Also deletes the stored notice of the removed list.
+  void markNoticeShown() {
+    final notice = state.notice;
+    if (notice == null || notice.isShown) {
+      return;
+    }
+    state = state.copyWith(notice: notice.copyWith(isShown: true));
+    unawaited(
+      ref.read(syncCoreProvider).dismissRemovedScopeNotice(notice.listId),
+    );
+  }
+
   void acknowledgeNotice() {
     state = OpenedShoppingListState(listId: state.listId);
   }

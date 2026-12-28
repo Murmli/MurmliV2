@@ -7,6 +7,7 @@ import 'package:app/app/core/router/app_router_provider.dart';
 import 'package:app/app/core/sync/sync_notice.dart';
 import 'package:app/app/features/settings/settings_page.dart';
 import 'package:app/app/features/shopping_list/models/writing/shopping_write_holds.dart';
+import 'package:app/app/features/shopping_list/views/lists/shopping_list_switcher_view.dart';
 import 'package:app/app/ui_kit/components/dialogs/message_dialog.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -89,6 +90,22 @@ void main() {
     for (final state in states) {
       await changeLifecycleState(tester, state);
     }
+  }
+
+  Future<ProviderContainer> openEditorOfJoghurt(WidgetTester tester) async {
+    final container = await openShoppingListTabWithItems(
+      tester,
+      openNames: ['Joghurt'],
+      checkedNames: [],
+    );
+    await openShoppingItemEditorFromList(tester, 'Joghurt');
+    expect(find.text(shoppingList.editor.title), findsOneWidget);
+    return container;
+  }
+
+  Future<void> closeSheet(WidgetTester tester) async {
+    await tester.tapAt(const Offset(5, 5));
+    await settleShoppingWrite(tester);
   }
 
   group('sync notices', () {
@@ -307,6 +324,151 @@ void main() {
       expect(find.text(shoppingList.deletion.undo), findsNothing);
       expect(find.text(lists.unavailable(name: 'Beta')), findsOneWidget);
       expect(await storedNoticeIds(tester, container), isEmpty);
+    });
+
+    testWidgets('a notice arriving under an open sheet waits until it closes', (
+      tester,
+    ) async {
+      final container = await openEditorOfJoghurt(tester);
+
+      await receive(tester, container, [removedList('Beta')]);
+
+      expect(find.byType(SnackBar), findsNothing);
+      expect(await storedNoticeIds(tester, container), hasLength(1));
+
+      await closeSheet(tester);
+
+      expect(find.text(shoppingList.editor.title), findsNothing);
+      expect(find.text(lists.unavailable(name: 'Beta')), findsOneWidget);
+      expect(await storedNoticeIds(tester, container), isEmpty);
+
+      await letMessageExpire(tester);
+
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets('the clock message arriving under an open sheet still offers '
+        'its explanation after closing', (tester) async {
+      final container = await openEditorOfJoghurt(tester);
+      await receive(tester, container, [rejection('clockAhead')]);
+      expect(find.text(unappliedChanges.clockAhead), findsNothing);
+
+      await closeSheet(tester);
+      await tester.tap(find.text(unappliedChanges.more));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: find.byType(MessageDialog),
+          matching: find.text(unappliedChanges.clockDialog.message),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a notice whose turn after an undo comes under a sheet is '
+        'shown once after the sheet closes', (tester) async {
+      final container = await openShoppingListTabWithItems(
+        tester,
+        openNames: ['Joghurt', 'Brot'],
+        checkedNames: [],
+      );
+      await swipeAwayShoppingItem(tester, 'Joghurt', advanceTime: false);
+      final database = container.read(appDatabaseProvider);
+      await tester.runAsync(
+        () => insertSyncNotice(
+          database,
+          SyncNoticeKind.removedScope,
+          scopeId: 'removed',
+          label: 'Beta',
+        ),
+      );
+      await settleShoppingWrite(tester, advanceTime: false);
+      await tester.tap(find.text('Wocheneinkauf'));
+      await pumpBounded(tester);
+      expect(find.byType(ShoppingListSwitcherView), findsOneWidget);
+      expect(find.text(shoppingList.deletion.undo), findsOneWidget);
+
+      await tester.pump(deletionUndoDuration);
+      await settleShoppingWrite(tester);
+
+      expect(find.byType(SnackBar), findsNothing);
+      expect(await storedNoticeIds(tester, container), hasLength(1));
+
+      await closeSheet(tester);
+
+      expect(find.text(lists.unavailable(name: 'Beta')), findsOneWidget);
+      expect(await storedNoticeIds(tester, container), isEmpty);
+
+      await letMessageExpire(tester);
+
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets('two messages covered by a dialog over the settings both '
+        'return after it closes', (tester) async {
+      final container = await openShoppingListTab(tester);
+      final database = container.read(appDatabaseProvider);
+      unawaited(container.read(appRouterProvider).push(const SettingsRoute()));
+      await tester.pumpAndSettle();
+      await tester.runAsync(
+        () => database.transaction(() async {
+          for (final notice in [removedList('Beta'), rejection('invalid')]) {
+            await insertSyncNotice(
+              database,
+              notice.kind,
+              scopeId: notice.scopeId,
+              label: notice.label,
+              reason: notice.reason,
+            );
+          }
+        }),
+      );
+      await settleShoppingWrite(tester, advanceTime: false);
+      expect(find.text(lists.unavailable(name: 'Beta')), findsOneWidget);
+      unawaited(
+        showMessageDialog(
+          tester.element(find.byType(SettingsPage)),
+          icon: Icons.info,
+          title: 'Title',
+          message: 'Message',
+          confirmLabel: 'Confirm',
+        ),
+      );
+
+      await settleShoppingWrite(tester);
+
+      expect(find.byType(SnackBar), findsNothing);
+      expect(await storedNoticeIds(tester, container), hasLength(2));
+
+      await tester.tap(find.text('Confirm'));
+      await settleShoppingWrite(tester);
+
+      expect(find.text(lists.unavailable(name: 'Beta')), findsOneWidget);
+
+      await letMessageExpire(tester);
+
+      expect(find.text(unappliedChanges.general), findsOneWidget);
+      expect(await storedNoticeIds(tester, container), isEmpty);
+    });
+
+    testWidgets('a notice that arrived under a sheet is shown after a restart '
+        'if the app ended before it closed', (tester) async {
+      final container = await openEditorOfJoghurt(tester);
+      final database = container.read(appDatabaseProvider);
+      await receive(tester, container, [removedList('Beta')]);
+      await tester.pumpWidget(const SizedBox());
+
+      expect(await storedNoticeIds(tester, container), hasLength(1));
+
+      await openShoppingListTab(
+        tester,
+        firstSyncCompleted: false,
+        database: database,
+      );
+      await settleShoppingWrite(tester);
+
+      expect(find.text(lists.unavailable(name: 'Beta')), findsOneWidget);
     });
   });
 }
