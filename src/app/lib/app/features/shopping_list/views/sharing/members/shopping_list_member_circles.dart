@@ -29,7 +29,7 @@ class ShoppingListMemberCircles extends StatelessWidget {
     return PersonCircleRow(
       semanticLabel: translations.shoppingList.sharing.members.summary(
         names: orderedMembers
-            .map((member) => shoppingListMemberName(translations, member))
+            .map((member) => shoppingListMemberName(translations, member.name))
             .join(', '),
       ),
       onTap: onMembersTap,

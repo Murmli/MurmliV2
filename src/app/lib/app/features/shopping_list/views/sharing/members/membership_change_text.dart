@@ -2,6 +2,7 @@ import '../../../../../../i18n/strings.g.dart';
 import '../../../models/sharing/members/membership_change.dart';
 import '../../../models/sharing/members/membership_change_state.dart';
 import '../duration_label.dart';
+import 'shopping_list_member_name.dart';
 
 ({String title, String message, String confirmLabel}) membershipChangeText(
   Translations translations,
@@ -21,7 +22,7 @@ import '../duration_label.dart';
     ),
     RemoveMember(:final name) => (
       title: texts.removeDialog.title(
-        name: name.trim().isEmpty ? texts.unnamed : name,
+        name: shoppingListMemberName(translations, name),
       ),
       message: texts.removeDialog.message,
       confirmLabel: texts.removeDialog.confirm,
