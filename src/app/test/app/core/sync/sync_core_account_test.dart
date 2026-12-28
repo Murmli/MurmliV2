@@ -156,6 +156,22 @@ void main() {
     expect(sentCommandIds(request.data as RequestBody), isEmpty);
   });
 
+  test('deviceId during a change of the account waits for the device id of '
+      'the new account and is null after a sign-out', () async {
+    final previousDeviceId = await harness.core.deviceId();
+
+    final accountChange = harness.core.adoptAccount('other-account');
+    final deviceId = await harness.core.deviceId();
+    await accountChange;
+
+    expect(previousDeviceId, isNotNull);
+    expect(deviceId, isNot(previousDeviceId));
+    expect(deviceId, (await harness.readState()).deviceId);
+
+    await harness.core.adoptAccount(null);
+    expect(await harness.core.deviceId(), isNull);
+  });
+
   group('with a data type that cannot delete its records', () {
     late FailingTestDataType failingNote;
 

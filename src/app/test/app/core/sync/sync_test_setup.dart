@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:app/app/core/account_profile/account_profile.dart';
 import 'package:app/app/core/api/api_client_provider.dart';
@@ -30,6 +31,7 @@ import 'test_data_types.dart';
 
 const personalScopeId = 'personal-scope';
 const firstToken = 'first-token';
+const _livePath = '/v1/sync/live';
 const roundOutcome = SyncRoundOutcome.completed(runAgainImmediately: false);
 const roundOutcomeRunningAgain = SyncRoundOutcome.completed(
   runAgainImmediately: true,
@@ -238,15 +240,24 @@ class SyncTestHarness {
 }
 
 /// Answers each request with the next scripted response and fails requests
-/// that have none.
+/// that have none. Requests of the live connection have their own script.
 class FakeSyncServer {
   final _responders = Queue<Future<ResponseBody> Function(RequestBody)>();
+  final _liveResponders = Queue<Future<ResponseBody> Function()>();
   late final adapter = RecordingHttpClientAdapter(respond: _respond);
 
-  List<RequestOptions> get requests => adapter.requests;
+  List<RequestOptions> get requests => [
+    for (final request in adapter.requests)
+      if (request.path != _livePath) request,
+  ];
 
   List<RequestBody> get requestBodies => [
-    for (final request in adapter.requests) request.data as RequestBody,
+    for (final request in requests) request.data as RequestBody,
+  ];
+
+  List<RequestOptions> get liveRequests => [
+    for (final request in adapter.requests)
+      if (request.path == _livePath) request,
   ];
 
   void answer(ResponseJson build) =>
@@ -261,18 +272,33 @@ class FakeSyncServer {
     Map<String, Object?> fields = const {},
     Map<String, List<String>> headers = const {},
   }) => _responders.add(
-    (_) async => _json(
-      {
-        'type': ?(code == null ? null : 'tag:murmli.de,2026:$code'),
-        'status': status,
-        ...fields,
-      },
-      status,
-      headers: headers,
-    ),
+    (_) async => _problem(status, code: code, fields: fields, headers: headers),
   );
 
   void failWith(Object error) => _responders.add((_) async => throw error);
+
+  /// Answers the next live request with a stream that stays open.
+  FakeLiveStream openLiveStream() {
+    final stream = FakeLiveStream._();
+    _liveResponders.add(
+      () async => ResponseBody(stream._controller.stream, 200),
+    );
+    return stream;
+  }
+
+  void answerLiveProblem(
+    int status, {
+    String? code,
+    Map<String, List<String>> headers = const {},
+  }) => _liveResponders.add(
+    () async => _problem(status, code: code, headers: headers),
+  );
+
+  void failLiveWith(Object error) =>
+      _liveResponders.add(() async => throw error);
+
+  void leaveLiveUnanswered() =>
+      _liveResponders.add(() => Completer<ResponseBody>().future);
 
   /// Holds the response until [HeldResponse.release], so a test can act
   /// while the request is in flight.
@@ -287,17 +313,63 @@ class FakeSyncServer {
   }
 
   Future<ResponseBody> _respond(RequestOptions request) {
+    if (request.path == _livePath) {
+      if (_liveResponders.isEmpty) {
+        throw StateError('No response scripted for ${request.path}');
+      }
+      return _liveResponders.removeFirst()();
+    }
     if (_responders.isEmpty) {
       throw StateError('No response scripted for ${request.path}');
     }
     return _responders.removeFirst()(request.data as RequestBody);
   }
 
+  ResponseBody _problem(
+    int status, {
+    String? code,
+    Map<String, Object?> fields = const {},
+    Map<String, List<String>> headers = const {},
+  }) => _json(
+    {
+      'type': ?(code == null ? null : 'tag:murmli.de,2026:$code'),
+      'status': status,
+      ...fields,
+    },
+    status,
+    headers: headers,
+  );
+
   ResponseBody _json(
     Object? json,
     int status, {
     Map<String, List<String>> headers = const {},
   }) => ResponseBody.fromString(jsonEncode(json), status, headers: headers);
+}
+
+class FakeLiveStream {
+  FakeLiveStream._();
+
+  late final _controller = StreamController<Uint8List>(
+    onCancel: () => cancelled = true,
+  );
+  var cancelled = false;
+
+  void send(String text) => _controller.add(utf8.encode(text));
+
+  void sendEvent(String name, {String data = '{}'}) =>
+      send('event: $name\ndata: $data\n\n');
+
+  void sendClosing({required int? reconnectWindowSeconds}) => sendEvent(
+    'closing',
+    data: jsonEncode({'reconnectWindowSeconds': ?reconnectWindowSeconds}),
+  );
+
+  void sendHeartbeat() => send(': heartbeat\n\n');
+
+  void fail(Object error) => _controller.addError(error);
+
+  void end() => unawaited(_controller.close());
 }
 
 /// Answers every draw with [value], so random waits are predictable.

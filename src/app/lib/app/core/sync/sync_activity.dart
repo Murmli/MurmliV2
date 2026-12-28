@@ -7,6 +7,9 @@ enum SyncActivity {
   /// In the background, where no timer runs.
   paused,
   idle,
+
+  /// Idle with a live connection.
+  connected,
   syncing,
 
   /// Waiting a random part of the next step after failed rounds.

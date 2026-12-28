@@ -39,6 +39,8 @@ part 'sync_core.g.dart';
 
 const _builtInMaxRequestBytes = 1000000;
 const _builtInMaxCommandsPerRequest = 500;
+const _builtInLiveHeartbeat = Duration(seconds: 25);
+const _builtInLiveReconnectWindow = Duration(seconds: 5);
 const _clockJumpTolerance = Duration(minutes: 5);
 const _applyFailuresBeforeDiscardingToken = 3;
 const _personalScopeKind = 'personal';
@@ -137,6 +139,8 @@ class SyncCore {
   int? _commandLimitAfterTooLarge;
   var _consecutiveApplyFailures = 0;
   CancelToken? _requestCancelToken;
+  var _liveHeartbeat = _builtInLiveHeartbeat;
+  var _liveReconnectWindow = _builtInLiveReconnectWindow;
 
   /// Emits the hold of every write that queued commands, `null` for a write
   /// without hold, and the hold of every [extendHold] that moved the end.
@@ -359,6 +363,22 @@ class SyncCore {
         null => null,
       };
 
+  /// The interval of the signs of life on the live channel. Only in memory,
+  /// so the built-in value applies until the first response after a start.
+  Duration get liveHeartbeat => _liveHeartbeat;
+
+  /// The window to spread reconnects over after the live channel ended
+  /// unannounced. Only in memory like [liveHeartbeat].
+  Duration get liveReconnectWindow => _liveReconnectWindow;
+
+  /// The device id of the signed-in account, `null` while signed out or while
+  /// the local data does not belong to that account.
+  Future<String?> deviceId() async {
+    await _accountOperations;
+    final state = await _local.readState();
+    return _isExpectedAccount(state) ? state.deviceId : null;
+  }
+
   Stream<List<SyncNotice>> watchNotices() =>
       (_database.select(_database.syncNotices)
             ..orderBy([(notice) => OrderingTerm.asc(notice.id)]))
@@ -523,8 +543,10 @@ class SyncCore {
     ];
     _commandLimitAfterTooLarge = null;
     final SyncResponseApplication application;
+    final bool current;
     try {
-      application = await _database.transaction(() async {
+      (application, current) = await _database.transaction(() async {
+        final current = await _local.isUnchangedSince(request.state);
         final appliedResponse = await _applier.apply(
           readResponse.response,
           settings: readResponse.settings,
@@ -533,7 +555,7 @@ class SyncCore {
           arrival: arrival,
         );
         await _forgetHeldCommandsNoLongerQueued();
-        return appliedResponse;
+        return (appliedResponse, current);
       });
     } on Object catch (exception, stackTrace) {
       _talker.handle(exception, stackTrace, 'Applying a sync response failed');
@@ -547,12 +569,24 @@ class SyncCore {
       return const SyncRoundOutcome.failed();
     }
     _consecutiveApplyFailures = 0;
+    if (current) {
+      _adoptLiveSettings(readResponse.settings);
+    }
     for (final problem in application.problems) {
       await _crashReporter.reportProblem(problem);
     }
     return SyncRoundOutcome.completed(
       runAgainImmediately: application.runAgainImmediately,
     );
+  }
+
+  void _adoptLiveSettings(SyncServerSettings settings) {
+    if (settings.liveHeartbeatSeconds case final seconds?) {
+      _liveHeartbeat = Duration(seconds: seconds);
+    }
+    if (settings.liveReconnectWindowSeconds case final seconds?) {
+      _liveReconnectWindow = Duration(seconds: seconds);
+    }
   }
 
   Future<_RequestInputs> _readRequestInputs() async {
@@ -791,6 +825,8 @@ class SyncCore {
   void _resetInMemoryState() {
     _commandLimitAfterTooLarge = null;
     _consecutiveApplyFailures = 0;
+    _liveHeartbeat = _builtInLiveHeartbeat;
+    _liveReconnectWindow = _builtInLiveReconnectWindow;
     _holds.clear();
     _scopesRemovedByOwnAccount.clear();
   }
