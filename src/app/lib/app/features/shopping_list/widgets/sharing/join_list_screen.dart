@@ -5,6 +5,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/router/app_router.dart';
+import '../../../../core/router/app_router_provider.dart';
 import '../../models/sharing/join_list_state.dart';
 import '../../providers/sharing/join_list_provider.dart';
 import '../../views/sharing/join_list_view.dart';
@@ -17,10 +18,11 @@ class JoinListScreen extends ConsumerWidget {
     final joinList = ref.watch(joinListProvider.notifier);
     ref.listen(joinListProvider, (_, state) {
       if (state is JoinListOpened) {
+        final router = ref.read(appRouterProvider)
+          // A link may have opened this page above sheets of another list.
+          ..popUntilRouteWithName(HomeRoute.name);
         unawaited(
-          context.router.navigate(
-            const HomeRoute(children: [ShoppingListRoute()]),
-          ),
+          router.navigate(const HomeRoute(children: [ShoppingListRoute()])),
         );
       }
     });

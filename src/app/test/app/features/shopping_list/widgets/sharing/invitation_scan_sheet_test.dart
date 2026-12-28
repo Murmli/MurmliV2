@@ -227,6 +227,15 @@ void main() {
     }
   });
 
+  testWidgets('an invitation from outside closes the sheet and opens its '
+      'preview', (tester) async {
+    final container = await openScanSheet(tester);
+
+    await receiveInvitation(tester, container);
+
+    expectPreviewShownOnce(container);
+  });
+
   group('without a camera image', () {
     testWidgets('a denied camera is explained, and pasting still works', (
       tester,
