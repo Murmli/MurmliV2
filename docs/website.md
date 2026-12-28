@@ -22,7 +22,7 @@ Statische Platzhalterseite für Murmli V2, in Dev die Container App `website`. I
 
 ## Deploy und Werte
 
-`AddWebsite` in `Website/Extensions.cs` des AppHost baut das Image aus `src/website/Dockerfile` mit den Build-Variablen aus der Konfiguration des AppHost (`appsettings.Development.json` und `appsettings.azure-<name>.json`): `APPLE_APP_ID` aus `Apple:TeamId` und `Apple:BundleIdentifier`, `ANDROID_APPLICATION_ID` aus `Android:ApplicationId` und `ANDROID_CERTIFICATE_FINGERPRINTS` aus der Liste `Android:CertificateFingerprints`. Fehlt einer der Werte oder ist er leer, startet der AppHost nicht. In Azure läuft die Website als Container App mit dauerhaft einem Replikat (vorübergehend, [Entscheidungen](#entscheidungen)), 0,25 CPU und 0,5 Gi Speicher, den Health-Check auf `/` gibt es nur lokal. `aspire run` und `dotnet test` bauen das Image lokal.
+`AddWebsite` in `Website/Extensions.cs` des AppHost baut das Image aus `src/website/Dockerfile` mit den Build-Variablen aus der Konfiguration des AppHost (`appsettings.Development.json` und `appsettings.azure-<name>.json`): `APPLE_APP_ID` aus `Apple:TeamId` und `Apple:BundleIdentifier`, `ANDROID_APPLICATION_ID` aus `Android:ApplicationId` und `ANDROID_CERTIFICATE_FINGERPRINTS` aus der Liste `Android:CertificateFingerprints`. Fehlt einer der Werte oder ist er leer, startet der AppHost nicht. In Azure läuft die Website als Container App mit 0 bis 1 Replikaten, 0,25 CPU und 0,5 Gi Speicher, den Health-Check auf `/` gibt es nur lokal. `aspire run` und `dotnet test` bauen das Image lokal.
 
 ### Wenn sich ein Wert ändert
 
@@ -31,6 +31,24 @@ Statische Platzhalterseite für Murmli V2, in Dev die Container App `website`. I
 - Neues Team bei Apple: `Apple:TeamId` ändern.
 
 Änderungen wirken mit dem nächsten Deploy. Apple holt die AASA-Datei über sein CDN und hält sie zwischen (bis etwa einen Tag), Geräte prüfen erneut bei Installation oder Update der App.
+
+### Einladungslink öffnet die App unter iOS nicht
+
+Fragt Apples CDN die AASA-Datei ab, während die Website schläft, bricht es ab (`SWCERR00301 Timeout`) und behält den Fehlschlag bis zu einer Stunde, jeder Knoten für sich. Ein iPhone, das die App in dieser Zeit installiert, übernimmt die Zuordnung nicht und versucht es erst Stunden später erneut. Abhilfe:
+
+1. Die Website wach halten, bis das CDN die Datei liefert:
+
+   ```bash
+   until curl -sf 'https://app-site-association.cdn-apple.com/a/v1/dev.murmli.de'; do
+     curl -s -o /dev/null 'https://dev.murmli.de/'
+     sleep 60
+   done
+   ```
+
+2. Dieselbe CDN-Adresse in Safari auf dem iPhone öffnen, es kann einen anderen Knoten erreichen. Erst weitermachen, wenn auch dort JSON erscheint.
+3. Die App löschen und neu installieren.
+
+Kommt die Datei an und der Link öffnet trotzdem den Browser, steht der Grund im Sysdiagnose des iPhones in `swcutil_show.txt` ([TN3155](https://developer.apple.com/documentation/technotes/tn3155-debugging-universal-links)).
 
 ## Lokal prüfen
 
@@ -66,6 +84,6 @@ docker run --rm -p 8080:8080 murmli-website
 | Build-Variablen statt Umgebungsvariablen zur Laufzeit | Die Ausgabe ist statisch, Aspire baut das Image bei jedem Deploy und je Umgebung. |
 | Team-ID in den appsettings statt als Secret | Sie steht ohnehin öffentlich in der AASA-Datei. |
 | Kein `WithTelemetry` für `website` | nginx hat kein OpenTelemetry, Access-Logs sind aus. |
-| Vorübergehend dauerhaft ein Replikat statt 0 im Leerlauf | Versuch seit 2026-12-28: Nach einem Leerlauf brach Apples CDN den Abruf der AASA-Datei ab, bevor die Website gestartet war (`SWCERR00301 Timeout`), und merkte sich den Fehlschlag. Ohne die Datei öffnet iOS Einladungslinks im Browser statt in der App. Öffnen sie die App, geht die Website aus Kostengründen zurück auf 0 Replikate, und diese Zeile beschreibt wieder den Leerlauf. |
+| 0 Replikate im Leerlauf | Kosten, für Dev hinnehmbar, für Produktion neu bewerten. Bekannte Folge (Stand 2026-12-28): Ein Kaltstart dauert länger, als Apples CDN auf die AASA-Datei wartet, Einladungslinks öffnen unter iOS dann den Browser statt der App ([Abhilfe](#einladungslink-öffnet-die-app-unter-ios-nicht)). Mit `MinReplicas = 1` trat das nicht mehr auf. |
 | `css-what` per `overrides` auf 8.1.0 | `svgo` 4.1.0 (über `astro`) und sein `css-select` 6.0.0 verlangen `css-what` ^7, 7.x hat keinen Fix für [GHSA-2xp8-p559-r942](https://github.com/advisories/GHSA-2xp8-p559-r942), [GHSA-4x64-245j-54h4](https://github.com/advisories/GHSA-4x64-245j-54h4) und [GHSA-9j36-46c5-8qff](https://github.com/advisories/GHSA-9j36-46c5-8qff). Die Schnittstelle von 8.x entspricht der von 7.x, Node 26 lädt das reine ESM-Paket auch per `require`. Entfällt, sobald `svgo` und sein `css-select` `css-what` ab 8.1.0 verlangen. |
 | `domutils` per `overrides` auf 4.1.2 | `css-select` 6.0.0 (über `svgo` 4.1.0 und `astro`) verlangt `domutils` ^3.2.2, 3.x hat keinen Fix für [GHSA-42h4-gpjh-8xhf](https://github.com/advisories/GHSA-42h4-gpjh-8xhf), [GHSA-5pwf-qwq7-cwxj](https://github.com/advisories/GHSA-5pwf-qwq7-cwxj), [GHSA-67qx-9g9r-35qr](https://github.com/advisories/GHSA-67qx-9g9r-35qr), [GHSA-f3vc-4w2g-4762](https://github.com/advisories/GHSA-f3vc-4w2g-4762), [GHSA-pvqx-4ghw-x6gp](https://github.com/advisories/GHSA-pvqx-4ghw-x6gp) und [GHSA-qx47-vpjg-465w](https://github.com/advisories/GHSA-qx47-vpjg-465w). 4.x exportiert `isTag` nicht mehr, der Standard-Adapter von `css-select` 6.0.0 scheitert damit. `svgo`, hier der einzige Nutzer von `css-select`, übergibt aber immer einen eigenen Adapter und ruft `domutils` nie auf. Node 26 lädt das reine ESM-Paket auch per `require`. Entfällt, sobald `svgo` `css-select` ab 7.0.0 verlangt, das `domutils` ^4.0.2 nutzt. |
