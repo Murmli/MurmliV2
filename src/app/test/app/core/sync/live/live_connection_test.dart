@@ -1,17 +1,21 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:app/app/core/account_profile/account_profile.dart';
 import 'package:app/app/core/api/failed_api_request_trace_id_provider.dart';
 import 'package:app/app/core/authentication/account.dart';
+import 'package:app/app/core/authentication/auth_client_provider.dart';
 import 'package:app/app/core/logging/talker_provider.dart';
 import 'package:app/app/core/network/network_available_provider.dart';
 import 'package:app/app/core/sync/live/live_connection.dart';
 import 'package:app/app/core/sync/sync_activity.dart';
 import 'package:app/app/core/sync/sync_scheduler.dart';
+import 'package:dio/dio.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../helpers/authentication.dart';
+import '../../../../helpers/fakes/http_client_adapter.dart';
 import '../sync_test_setup.dart';
 import 'sync_scheduler_test_setup.dart';
 
@@ -84,6 +88,15 @@ void main() {
           'retry-after': ['$seconds'],
         },
       );
+
+  RecordingHttpClientAdapter recordRenewals(
+    SyncTestHarness harness,
+    Future<ResponseBody> Function() respond,
+  ) {
+    final auth = RecordingHttpClientAdapter(respond: (_) => respond());
+    harness.container.read(authClientProvider).httpClientAdapter = auth;
+    return auth;
+  }
 
   Object? sentDeviceId(SyncTestHarness harness) =>
       harness.server.liveRequests.last.headers['Murmli-Device-Id'];
@@ -505,6 +518,46 @@ void main() {
     async.elapse(Duration.zero);
 
     expect(lastRequestCancelled(harness), isTrue);
+    expectNoFurtherLiveRequest(async, harness);
+  });
+
+  schedulerTest('401 renews the access token and repeats the request at once '
+      'without reporting a failure', (async, harness) {
+    final renewedToken = jsonWebTokenIssuedAt(DateTime.utc(2026, 11, 26, 12));
+    recordRenewals(harness, () async => jsonResponse({'token': renewedToken}));
+    harness.server
+      ..answerLiveProblem(401)
+      ..openLiveStream();
+    startScheduler(async, harness);
+    answerRounds(harness);
+
+    harness.container.read(liveConnectionProvider);
+    expectLiveRequestsNow(async, harness, 2);
+
+    expect(
+      [
+        for (final request in harness.server.liveRequests)
+          request.headers['Authorization'],
+      ],
+      ['Bearer $issuedJsonWebToken', 'Bearer $renewedToken'],
+    );
+    expect(harness.container.read(failedApiRequestTraceIdProvider), isNull);
+    async.elapse(const Duration(seconds: 49));
+    expect(harness.server.liveRequests, hasLength(2));
+  });
+
+  schedulerTest('signing out while the access token is renewed sends no '
+      'further request', (async, harness) {
+    final renewal = Completer<ResponseBody>();
+    final auth = recordRenewals(harness, () => renewal.future);
+    harness.server.answerLiveProblem(401);
+    start(async, harness);
+    expect(auth.requests, hasLength(1));
+
+    setSignedInAccount(harness, null);
+    async.elapse(Duration.zero);
+    renewal.complete(jsonResponse({'token': issuedJsonWebToken}));
+
     expectNoFurtherLiveRequest(async, harness);
   });
 
