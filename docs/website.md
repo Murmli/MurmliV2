@@ -1,6 +1,6 @@
 # Website
 
-Statische Platzhalterseite für Murmli V2, in Dev die Container App `website`. Ihre Custom Domain ist `dev.murmli.de` ([azure.md](azure.md#custom-domain)). Sie liefert die Dateien für Einladungslinks der App (`https://dev.murmli.de/invite#<Geheimnis>`): die Zuordnungen für Universal Links (iOS) und App Links (Android) sowie die Seite `/invite`, die der Browser zeigt, wenn die App den Link nicht öffnet. Bis [#144](https://github.com/Murmli/MurmliV2/issues/144) umgesetzt ist (Associated Domains unter iOS, App Links unter Android), öffnet die App diese Links nicht, der Browser zeigt immer `/invite`.
+Statische Platzhalterseite für Murmli V2, in Dev die Container App `website`. Ihre Custom Domain ist `dev.murmli.de` ([azure.md](azure.md#custom-domain)). Sie liefert die Dateien für Einladungslinks der App (`https://dev.murmli.de/invite#<Geheimnis>`): die Zuordnungen für Universal Links (iOS) und App Links (Android) sowie die Seite `/invite`, die der Browser zeigt, wenn die App den Link nicht öffnet. Wie die App die Links annimmt: [app.md](app.md#links-öffnen-die-app).
 
 ## Aufbau
 

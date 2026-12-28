@@ -17,6 +17,7 @@ import 'app/core/sync/sync_core.dart';
 import 'app/core/sync/sync_scheduler.dart';
 import 'app/features/settings/providers/account_settings_sync_provider.dart';
 import 'app/features/settings/providers/app_language_provider.dart';
+import 'app/features/shopping_list/providers/sharing/incoming_invitation_links_provider.dart';
 import 'i18n/strings.g.dart';
 
 Future<void> main() async {
@@ -51,7 +52,8 @@ Future<void> main() async {
     ..read(syncCoreProvider)
     ..read(syncSchedulerProvider)
     ..read(liveConnectionProvider)
-    ..read(accountSettingsSyncProvider);
+    ..read(accountSettingsSyncProvider)
+    ..read(incomingInvitationLinksProvider);
   await container.read(selectedAppLanguageProvider).apply();
 
   runApp(

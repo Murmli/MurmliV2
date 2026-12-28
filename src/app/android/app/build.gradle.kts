@@ -63,15 +63,18 @@ android {
             dimension = "environment"
             applicationIdSuffix = ".dev"
             manifestPlaceholders["appLabel"] = "Murmli Dev"
+            manifestPlaceholders["invitationLinkHost"] = "dev.murmli.de"
         }
         create("development") {
             dimension = "environment"
             applicationIdSuffix = ".dev"
             manifestPlaceholders["appLabel"] = "Murmli Dev"
+            manifestPlaceholders["invitationLinkHost"] = "dev.murmli.de"
         }
         create("production") {
             dimension = "environment"
             manifestPlaceholders["appLabel"] = "Murmli"
+            manifestPlaceholders["invitationLinkHost"] = "invitation-links.invalid"
         }
     }
 }
