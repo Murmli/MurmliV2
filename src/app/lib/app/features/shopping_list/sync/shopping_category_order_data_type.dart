@@ -5,6 +5,8 @@ import '../../../core/sync/data_types/sync_command_kind.dart';
 import '../../../core/sync/data_types/sync_data_type.dart';
 import '../../../core/sync/data_types/sync_field_reading.dart';
 
+const shoppingCategoryOrderCategoriesField = 'categories';
+
 /// The category order of an account, the single record of its personal scope
 /// with the id of that scope. Keeps category keys this version does not know,
 /// so a reorder sends them back.
@@ -19,15 +21,19 @@ class ShoppingCategoryOrderDataType implements SyncDataType {
 
   @override
   void checkLimits(SyncCommandKind kind, Map<String, Object?> fields) {
-    final isValid = switch (fields['categories']) {
+    final isValid = switch (fields[shoppingCategoryOrderCategoriesField]) {
       final List<Object?> keys =>
         keys.every((key) => key is String) &&
             keys.toSet().length == keys.length,
       _ => false,
     };
-    if ((kind == SyncCommandKind.create || fields.containsKey('categories')) &&
+    if ((kind == SyncCommandKind.create ||
+            fields.containsKey(shoppingCategoryOrderCategoriesField)) &&
         !isValid) {
-      throw SyncLimitExceededException(dataType: name, field: 'categories');
+      throw SyncLimitExceededException(
+        dataType: name,
+        field: shoppingCategoryOrderCategoriesField,
+      );
     }
   }
 
@@ -41,7 +47,10 @@ class ShoppingCategoryOrderDataType implements SyncDataType {
     if (recordId != scopeId) {
       throw const FormatException('the id differs from the scope');
     }
-    final keys = readRequiredField<List<Object?>>(fields, 'categories');
+    final keys = readRequiredField<List<Object?>>(
+      fields,
+      shoppingCategoryOrderCategoriesField,
+    );
     if (keys.any((key) => key is! String)) {
       throw const FormatException('categories has the wrong type');
     }
@@ -124,7 +133,7 @@ class ShoppingCategoryOrderDataType implements SyncDataType {
 }
 
 List<String>? _keysOf(Map<String, Object?> fields) =>
-    switch (fields['categories']) {
+    switch (fields[shoppingCategoryOrderCategoriesField]) {
       final List<Object?> keys when keys.every((key) => key is String) =>
         keys.whereType<String>().toList(),
       _ => null,

@@ -44,7 +44,7 @@ const _builtInLiveHeartbeat = Duration(seconds: 25);
 const _builtInLiveReconnectWindow = Duration(seconds: 5);
 const _clockJumpTolerance = Duration(minutes: 5);
 const _applyFailuresBeforeDiscardingToken = 3;
-const _personalScopeKind = 'personal';
+const personalScopeKind = 'personal';
 
 @Riverpod(keepAlive: true)
 SyncCore syncCore(Ref ref) {
@@ -172,7 +172,7 @@ class SyncCore {
       }
       final personalScope =
           await (_database.select(_database.syncScopes)
-                ..where((scope) => scope.kind.equals(_personalScopeKind))
+                ..where((scope) => scope.kind.equals(personalScopeKind))
                 ..limit(1))
               .getSingleOrNull();
       final transaction = _SyncWriteTransaction(

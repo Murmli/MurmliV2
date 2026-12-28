@@ -18,7 +18,6 @@ class DriftShoppingCategoryOrderRepository
   final SyncCore _syncCore;
 
   static const _orderType = ShoppingCategoryOrderDataType();
-  static const _categoriesField = 'categories';
 
   $ShoppingCategoryOrdersTable get _orders => _database.shoppingCategoryOrders;
 
@@ -28,7 +27,7 @@ class DriftShoppingCategoryOrderRepository
         innerJoin(
           _database.syncScopes,
           _database.syncScopes.scopeId.equalsExp(_orders.scopeId) &
-              _database.syncScopes.kind.equals('personal'),
+              _database.syncScopes.kind.equals(personalScopeKind),
           useColumns: false,
         ),
       ])).watchSingleOrNull().map(
@@ -72,14 +71,14 @@ class DriftShoppingCategoryOrderRepository
               dataType: _orderType,
               scopeId: scopeId,
               recordId: scopeId,
-              fields: {_categoriesField: keys},
+              fields: {shoppingCategoryOrderCategoriesField: keys},
             );
           } else {
             await transaction.setFields(
               dataType: _orderType,
               scopeId: scopeId,
               recordId: scopeId,
-              fields: {_categoriesField: keys},
+              fields: {shoppingCategoryOrderCategoriesField: keys},
             );
           }
         }),
@@ -97,7 +96,7 @@ class DriftShoppingCategoryOrderRepository
         dataType: _orderType,
         scopeId: scopeId,
         recordId: scopeId,
-        fields: {_categoriesField: const <String>[]},
+        fields: {shoppingCategoryOrderCategoriesField: const <String>[]},
       );
     }),
   );

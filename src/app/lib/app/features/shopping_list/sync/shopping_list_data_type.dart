@@ -6,6 +6,7 @@ import '../../../core/sync/data_types/sync_data_type.dart';
 import '../../../core/sync/data_types/sync_field_reading.dart';
 import '../models/writing/shopping_limits.dart';
 
+const shoppingListScopeKind = 'shoppingList';
 const shoppingListNameField = 'name';
 
 /// The root record of a shopping list scope, its id is the id of the scope.
@@ -16,7 +17,7 @@ class ShoppingListDataType implements SyncDataType {
   String get name => 'shoppingList';
 
   @override
-  String? get rootScopeKind => 'shoppingList';
+  String? get rootScopeKind => shoppingListScopeKind;
 
   @override
   void checkLimits(SyncCommandKind kind, Map<String, Object?> fields) {
