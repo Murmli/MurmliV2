@@ -127,9 +127,11 @@ void main() {
     void answerRemovedBoard({
       required bool removedByOwnAccount,
       bool coversAllScopes = false,
+      List<Object?> results = const [],
     }) => harness.server.answer(
       (_) => harness.response(
         token: 'second-token',
+        results: results,
         coversAllScopes: coversAllScopes,
         scopes: [
           if (coversAllScopes) scopeBlock(personalScopeId, fullState: true),
@@ -171,6 +173,29 @@ void main() {
       expect(
         (notice.kind, notice.scopeId, notice.label),
         (SyncNoticeKind.removedScope, _boardId, 'Groceries'),
+      );
+    });
+
+    test('leaves only the notice of the removal when the same response rejects '
+        'a command of it', () async {
+      final commandOfBoard = (await harness.readCommands()).singleWhere(
+        (command) => command.scopeId == _boardId,
+      );
+      answerRemovedBoard(
+        removedByOwnAccount: false,
+        results: [
+          commandResult(commandOfBoard.id, 'rejected', reason: 'noAccess'),
+        ],
+      );
+
+      await harness.core.runRound();
+
+      expect(
+        [
+          for (final notice in await harness.core.watchNotices().first)
+            (notice.kind, notice.scopeId),
+        ],
+        [(SyncNoticeKind.removedScope, _boardId)],
       );
     });
 
