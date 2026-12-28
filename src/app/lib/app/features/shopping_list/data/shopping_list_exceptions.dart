@@ -2,6 +2,7 @@ import '../../../core/sync/data_types/sync_data_type.dart';
 import '../models/writing/shopping_list_limit.dart';
 import '../sync/shopping_list_data_type.dart';
 import '../sync/shopping_list_item_data_type.dart';
+import '../sync/shopping_list_item_fields.dart';
 
 class ShoppingListLimitExceededException implements Exception {
   const ShoppingListLimitExceededException(this.limit);
@@ -41,9 +42,11 @@ ShoppingListLimit _limitOf(SyncLimitExceededException exception) =>
     switch ((exception.dataType, exception.field)) {
       (final dataType, shoppingListNameField) when dataType == _listType.name =>
         ShoppingListLimit.listNameTooLong,
-      (final dataType, 'name') when dataType == _itemType.name =>
+      (final dataType, shoppingListItemNameField)
+          when dataType == _itemType.name =>
         ShoppingListLimit.itemNameTooLong,
-      (final dataType, 'quantity') when dataType == _itemType.name =>
+      (final dataType, shoppingListItemQuantityField)
+          when dataType == _itemType.name =>
         ShoppingListLimit.quantityOutOfRange,
       _ => ShoppingListLimit.invalidValue,
     };

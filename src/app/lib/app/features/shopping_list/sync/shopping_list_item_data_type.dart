@@ -5,8 +5,7 @@ import '../../../core/sync/data_types/sync_command_kind.dart';
 import '../../../core/sync/data_types/sync_data_type.dart';
 import '../../../core/sync/data_types/sync_field_reading.dart';
 import '../models/categories/market_category.dart';
-import '../models/items/measurement_unit.dart';
-import '../models/writing/shopping_limits.dart';
+import 'shopping_list_item_fields.dart';
 
 /// An item of a shopping list. Category and unit keep keys this version does
 /// not know, so they survive until a newer version can show them.
@@ -20,69 +19,8 @@ class ShoppingListItemDataType implements SyncDataType {
   String? get rootScopeKind => null;
 
   @override
-  void checkLimits(SyncCommandKind kind, Map<String, Object?> fields) {
-    final isCreate = kind == SyncCommandKind.create;
-    void check(String field, {required bool isRequired, required bool valid}) {
-      if ((isRequired || fields.containsKey(field)) && !valid) {
-        throw SyncLimitExceededException(dataType: name, field: field);
-      }
-    }
-
-    check(
-      'name',
-      isRequired: isCreate,
-      valid: switch (fields['name']) {
-        final String itemName => isValidItemName(itemName),
-        _ => false,
-      },
-    );
-    final namesAmount =
-        fields.containsKey('quantity') || fields.containsKey('unit');
-    check(
-      'quantity',
-      isRequired: namesAmount,
-      valid:
-          fields.containsKey('quantity') &&
-          switch (fields['quantity']) {
-            null => true,
-            final num quantity => isValidQuantity(quantity),
-            _ => false,
-          },
-    );
-    // A quantity-only edit sends the stored unit key back unchanged, and this
-    // check has neither the record nor the database to compare it with.
-    check(
-      'unit',
-      isRequired: namesAmount,
-      valid:
-          fields.containsKey('unit') &&
-          switch (fields['unit']) {
-            null => true,
-            final String unit =>
-              !isCreate || MeasurementUnit.fromKey(unit) != null,
-            _ => false,
-          },
-    );
-    check(
-      'category',
-      isRequired: isCreate,
-      valid: switch (fields['category']) {
-        final String category => MarketCategory.fromKey(category) != null,
-        _ => false,
-      },
-    );
-    check('checked', isRequired: false, valid: fields['checked'] is bool);
-    check(
-      'language',
-      isRequired: isCreate,
-      valid:
-          isCreate &&
-          switch (fields['language']) {
-            final String language => isValidLanguageCode(language),
-            _ => false,
-          },
-    );
-  }
+  void checkLimits(SyncCommandKind kind, Map<String, Object?> fields) =>
+      checkShoppingListItemLimits(dataType: name, kind: kind, fields: fields);
 
   @override
   Future<void> writeServerRecord(
@@ -97,17 +35,39 @@ class ShoppingListItemDataType implements SyncDataType {
           ShoppingListItemsCompanion.insert(
             id: recordId,
             scopeId: scopeId,
-            name: readRequiredField<String>(fields, 'name'),
+            name: readRequiredField<String>(fields, shoppingListItemNameField),
             quantity: Value(
-              readOptionalField<num>(fields, 'quantity')?.toDouble(),
+              readOptionalField<num>(
+                fields,
+                shoppingListItemQuantityField,
+              )?.toDouble(),
             ),
-            unit: Value(readOptionalField<String>(fields, 'unit')),
-            category: readRequiredField<String>(fields, 'category'),
-            checked: Value(readOptionalField<bool>(fields, 'checked') ?? false),
-            language: readRequiredField<String>(fields, 'language'),
-            createdAt: readRequiredField<int>(fields, 'createdAt'),
-            changedAt: readRequiredField<int>(fields, 'changedAt'),
-            changedBy: Value(readOptionalField<String>(fields, 'changedBy')),
+            unit: Value(
+              readOptionalField<String>(fields, shoppingListItemUnitField),
+            ),
+            category: readRequiredField<String>(
+              fields,
+              shoppingListItemCategoryField,
+            ),
+            checked: Value(
+              readOptionalField<bool>(fields, shoppingListItemCheckedField) ??
+                  false,
+            ),
+            language: readRequiredField<String>(
+              fields,
+              shoppingListItemLanguageField,
+            ),
+            createdAt: readRequiredField<int>(
+              fields,
+              shoppingListItemCreatedAtField,
+            ),
+            changedAt: readRequiredField<int>(
+              fields,
+              shoppingListItemChangedAtField,
+            ),
+            changedBy: Value(
+              readOptionalField<String>(fields, shoppingListItemChangedByField),
+            ),
           ),
         );
   }
@@ -126,27 +86,27 @@ class ShoppingListItemDataType implements SyncDataType {
           ShoppingListItemsCompanion.insert(
             id: recordId,
             scopeId: scopeId,
-            name: switch (fields['name']) {
+            name: switch (fields[shoppingListItemNameField]) {
               final String itemName => itemName,
               _ => '',
             },
-            quantity: Value(switch (fields['quantity']) {
+            quantity: Value(switch (fields[shoppingListItemQuantityField]) {
               final num quantity => quantity.toDouble(),
               _ => null,
             }),
-            unit: Value(switch (fields['unit']) {
+            unit: Value(switch (fields[shoppingListItemUnitField]) {
               final String unit => unit,
               _ => null,
             }),
-            category: switch (fields['category']) {
+            category: switch (fields[shoppingListItemCategoryField]) {
               final String category => category,
               _ => MarketCategory.miscellaneous.key,
             },
-            checked: Value(switch (fields['checked']) {
+            checked: Value(switch (fields[shoppingListItemCheckedField]) {
               final bool checked => checked,
               _ => false,
             }),
-            language: switch (fields['language']) {
+            language: switch (fields[shoppingListItemLanguageField]) {
               final String language => language,
               _ => '',
             },
@@ -168,23 +128,27 @@ class ShoppingListItemDataType implements SyncDataType {
   }) async {
     final changes = ShoppingListItemsCompanion(
       name: switch (fields) {
-        {'name': final String itemName} => Value(itemName),
+        {shoppingListItemNameField: final String itemName} => Value(itemName),
         _ => const Value.absent(),
       },
       quantity: switch (fields) {
-        {'quantity': final num? quantity} => Value(quantity?.toDouble()),
+        {shoppingListItemQuantityField: final num? quantity} => Value(
+          quantity?.toDouble(),
+        ),
         _ => const Value.absent(),
       },
       unit: switch (fields) {
-        {'unit': final String? unit} => Value(unit),
+        {shoppingListItemUnitField: final String? unit} => Value(unit),
         _ => const Value.absent(),
       },
       category: switch (fields) {
-        {'category': final String category} => Value(category),
+        {shoppingListItemCategoryField: final String category} => Value(
+          category,
+        ),
         _ => const Value.absent(),
       },
       checked: switch (fields) {
-        {'checked': final bool checked} => Value(checked),
+        {shoppingListItemCheckedField: final bool checked} => Value(checked),
         _ => const Value.absent(),
       },
     );
