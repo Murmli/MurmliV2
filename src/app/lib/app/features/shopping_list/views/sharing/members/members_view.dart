@@ -13,7 +13,6 @@ import '../../../models/sharing/members/shopping_list_member.dart';
 import 'shopping_list_member_color.dart';
 import 'shopping_list_member_name.dart';
 
-/// The members of a list and what the own person may do about them.
 class MembersView extends StatelessWidget {
   const MembersView({
     required this.members,

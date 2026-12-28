@@ -68,7 +68,6 @@ class CommandServer {
   final receivedCommands = <List<Json>>[];
   final _processedIds = <Object?>{};
 
-  /// Returns the answer to a sync request with [body].
   String process(String body) {
     final request = jsonDecode(body) as Json;
     final commands = (request['commands']! as List<Object?>).cast<Json>();

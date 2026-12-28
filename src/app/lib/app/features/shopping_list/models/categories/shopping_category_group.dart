@@ -11,7 +11,5 @@ class ShoppingCategoryGroup with ShoppingCategoryGroupMappable {
 
   final MarketCategory category;
 
-  /// Exactly the open items of [category], so the length is the per-category
-  /// count shown next to the category.
   final List<ShoppingItem> items;
 }

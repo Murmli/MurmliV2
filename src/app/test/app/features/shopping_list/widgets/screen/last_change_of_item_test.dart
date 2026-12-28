@@ -25,7 +25,6 @@ void main() {
     matching: find.byType(PersonCircle),
   );
 
-  /// Opens a list with the item Milch, which [changedBy] changed last.
   Future<ProviderContainer> openList(
     WidgetTester tester, {
     required List<({String id, String name, String state})> others,
