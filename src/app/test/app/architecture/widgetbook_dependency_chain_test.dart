@@ -31,6 +31,7 @@ const _deniedPackageNames = {
   'mobile_scanner',
   'app_settings',
   'share_plus',
+  'app_links',
   'qr',
 };
 
