@@ -245,19 +245,6 @@ void main() {
         expect(attached, 1);
         expect(find.text(_attachUnavailableHint), findsNothing);
       });
-
-      testWidgets('with onAttach a tap calls it', (tester) async {
-        var attached = 0;
-        await _pumpField(
-          tester,
-          attachLabel: _attachLabel,
-          onAttach: () => attached++,
-        );
-
-        await tester.tap(find.byIcon(Symbols.attach_file_rounded));
-
-        expect(attached, 1);
-      });
     });
 
     group('input filtering', () {

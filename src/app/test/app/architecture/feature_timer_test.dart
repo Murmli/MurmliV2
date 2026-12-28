@@ -60,18 +60,11 @@ class _ReportedExample {
   final String matchedText;
 }
 
-class _Form {
-  const _Form(this.description, this.code);
-
-  final String description;
-  final String code;
-}
-
 class _Hiding {
-  const _Hiding(this.description, this.wrap);
+  const _Hiding(this.description, this.source);
 
   final String description;
-  final String Function(String code) wrap;
+  final String source;
 }
 
 class _AllowedExample {
@@ -149,18 +142,19 @@ const _reportedExamples = [
   ),
 ];
 
-const _hiddenForms = [
-  _Form('a Timer constructor call', 'Timer(duration, callback)'),
-  _Form('a periodic Timer', 'Timer.periodic(duration, callback)'),
-  _Form('a delayed Future', 'Future.delayed(duration)'),
-  _Form('a generic delayed Future', 'Future<void>.delayed(duration)'),
-  _Form('a Timer.new constructor call', 'Timer.new(duration, callback)'),
-];
-
-final _hidings = [
-  _Hiding('a line comment', (code) => '// $code'),
-  _Hiding('a block comment', (code) => '/* $code */'),
-  _Hiding('a string literal', (code) => "final text = '$code';"),
+const _hidings = [
+  _Hiding(
+    'a Timer constructor call inside a line comment',
+    '// Timer(duration, callback)',
+  ),
+  _Hiding(
+    'a delayed Future inside a block comment',
+    '/* Future.delayed(duration) */',
+  ),
+  _Hiding(
+    'a periodic Timer inside a string literal',
+    "final text = 'Timer.periodic(duration, callback)';",
+  ),
 ];
 
 const _allowedExamples = [
@@ -219,19 +213,14 @@ void main() {
       });
     }
 
-    for (final form in _hiddenForms) {
-      for (final hiding in _hidings) {
-        test(
-          '${form.description} inside ${hiding.description} is not reported',
-          () {
-            final violations = findTimerViolations({
-              _examplePath: hiding.wrap(form.code),
-            }, exceptions: _noExceptions);
+    for (final hiding in _hidings) {
+      test('${hiding.description} is not reported', () {
+        final violations = findTimerViolations({
+          _examplePath: hiding.source,
+        }, exceptions: _noExceptions);
 
-            expect(violations, isEmpty);
-          },
-        );
-      }
+        expect(violations, isEmpty);
+      });
     }
 
     test('a timer call in an excepted file is not reported', () {

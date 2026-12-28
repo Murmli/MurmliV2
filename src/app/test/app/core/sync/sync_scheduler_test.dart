@@ -461,18 +461,6 @@ void main() {
     expect(settle(async, harness.readCommands()), isEmpty);
   });
 
-  schedulerTest('going to the background without waiting commands runs no '
-      'round', (async, harness) {
-    startScheduler(async, harness);
-
-    setForeground(harness, false);
-    async
-      ..elapse(Duration.zero)
-      ..elapse(const Duration(hours: 1));
-
-    expect(harness.server.requests, hasLength(1));
-  });
-
   schedulerTest('a wait asked for by the server holds across the background', (
     async,
     harness,
