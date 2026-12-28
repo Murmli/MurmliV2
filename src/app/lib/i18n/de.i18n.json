@@ -341,10 +341,7 @@
           "rateLimited": {
             "title": "Zu viele Versuche",
             "hint": "Warte kurz und versuche es noch einmal.",
-            "hintAfter(plural)": {
-              "one": "Versuche es in $n Sekunde noch einmal.",
-              "other": "Versuche es in $n Sekunden noch einmal."
-            }
+            "hintAfter": "Versuche es in $duration noch einmal."
           },
           "unanswered": {
             "title": "Keine Verbindung",

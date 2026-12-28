@@ -1,6 +1,6 @@
 import '../../../../../../i18n/strings.g.dart';
 import '../../../models/sharing/invite/invite_failure.dart';
-import 'duration_label.dart';
+import '../duration_label.dart';
 
 ({String title, String hint}) inviteFailureText(
   Translations translations,

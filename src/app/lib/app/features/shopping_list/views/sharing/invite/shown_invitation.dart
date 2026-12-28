@@ -7,7 +7,7 @@ import '../../../../../ui_kit/components/qr_code/ringed_qr_code.dart';
 import '../../../../../ui_kit/foundations/app_colors.dart';
 import '../../../../../ui_kit/foundations/app_spacing.dart';
 import '../../../../../ui_kit/foundations/app_symbols.dart';
-import 'duration_label.dart';
+import '../duration_label.dart';
 
 class ShownInvitation extends StatelessWidget {
   const ShownInvitation({
