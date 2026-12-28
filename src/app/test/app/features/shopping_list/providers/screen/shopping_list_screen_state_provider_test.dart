@@ -59,7 +59,7 @@ void main() {
 
     expect(
       harness.container.read(shoppingListScreenStateProvider),
-      const ShoppingListScreenState.loading(),
+      const ShoppingListScreenLoading(),
     );
   });
 
@@ -71,7 +71,7 @@ void main() {
 
     expect(
       harness.container.read(shoppingListScreenStateProvider),
-      const ShoppingListScreenState.noList(),
+      const ShoppingListScreenNoList(),
     );
   });
 
@@ -157,7 +157,7 @@ void main() {
 
     expect(
       harness.container.read(shoppingListScreenStateProvider),
-      const ShoppingListScreenState.noList(),
+      const ShoppingListScreenNoList(),
     );
   });
 
