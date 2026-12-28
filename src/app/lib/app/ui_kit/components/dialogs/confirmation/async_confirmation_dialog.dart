@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../notices/inline_notice.dart';
+import '../../sheets/close_overlay_once.dart';
 import '../../sheets/overlay_route_settings.dart';
-import '../close_dialog_once.dart';
 import '../dialog_frame.dart';
 
 const _progressIndicatorSize = 20.0;
@@ -79,7 +79,7 @@ Future<void> showAsyncConfirmationDialog(
   VoidCallback? onClosing,
   RouteSettings? routeSettings,
 }) {
-  final close = closeDialogOnce<void>();
+  final close = closeOverlayOnce<void>();
   return showDialog<void>(
     context: context,
     routeSettings: overlayRouteSettings(context, routeSettings),

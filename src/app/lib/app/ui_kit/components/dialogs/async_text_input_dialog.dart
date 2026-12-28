@@ -2,8 +2,8 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../hooks/use_text_submission.dart';
+import '../sheets/close_overlay_once.dart';
 import '../sheets/overlay_route_settings.dart';
-import 'close_dialog_once.dart';
 import 'text_input_dialog_frame.dart';
 
 /// Stays open while [onSubmit] runs and shows the error it returns at the
@@ -61,7 +61,7 @@ Future<void> showAsyncTextInputDialog(
   String initialText = '',
   RouteSettings? routeSettings,
 }) {
-  final close = closeDialogOnce<void>();
+  final close = closeOverlayOnce<void>();
   return showDialog<void>(
     context: context,
     routeSettings: overlayRouteSettings(context, routeSettings),
