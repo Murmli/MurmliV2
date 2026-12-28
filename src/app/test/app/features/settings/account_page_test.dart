@@ -25,6 +25,7 @@ import 'package:app/app/ui_kit/foundations/app_haptics.dart';
 import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -82,7 +83,7 @@ void main() {
 
   group('AccountPage', () {
     testWidgets(
-      'shows changing the name first, then the language, sign out and delete account last',
+      'shows changing the name first, then the language, the account ID, sign out and delete account last',
       (tester) async {
         await openAccountPage(tester);
 
@@ -90,6 +91,7 @@ void main() {
           for (final text in [
             translations.account.changeName,
             translations.language.section,
+            translations.account.accountId,
             translations.account.signOut,
             translations.account.deleteAccount,
           ])
@@ -188,6 +190,55 @@ void main() {
 
         expect(nameRow(tester).enabled, isFalse);
         expect(find.text(account.nameUnknown), findsOneWidget);
+      });
+    });
+
+    group('the account ID', () {
+      testWidgets('offline a tap copies the ID and confirms it', (
+        tester,
+      ) async {
+        await openAccountPage(tester, networkAvailable: false);
+        final copiedTexts = <String>[];
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          (call) async {
+            if (call.method == 'Clipboard.setData') {
+              copiedTexts.add((call.arguments as Map)['text'] as String);
+            }
+            return null;
+          },
+        );
+        addTearDown(
+          () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            SystemChannels.platform,
+            null,
+          ),
+        );
+
+        await tapRow(tester, translations.account.accountId);
+
+        expect(copiedTexts, ['account']);
+        expect(find.text(translations.account.accountIdCopied), findsOneWidget);
+      });
+
+      testWidgets('after a switch of the account only the new ID is shown', (
+        tester,
+      ) async {
+        final container = await openAccountPage(
+          tester,
+          networkAvailable: false,
+          overrides: [
+            appForegroundProvider.overrideWithBuild((ref, notifier) => false),
+          ],
+        );
+
+        container.read(signedInAccountProvider.notifier).state = const Account(
+          id: 'other-account',
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('other-account'), findsOneWidget);
+        expect(find.text('account'), findsNothing);
       });
     });
 

@@ -128,6 +128,9 @@
         "confirm": "Speichern",
         "cancel": "Abbrechen"
       },
+      "accountId": "Konto-ID",
+      "copyAccountId": "Kopieren",
+      "accountIdCopied": "Konto-ID kopiert",
       "signOut": "Abmelden",
       "signOutOfflineDialog": {
         "title": "Server nicht erreichbar",
