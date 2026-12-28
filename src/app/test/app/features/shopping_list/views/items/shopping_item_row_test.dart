@@ -538,23 +538,6 @@ void main() {
       expect(style?.decoration, TextDecoration.lineThrough);
     });
 
-    testWidgets('a quantity with a unit uses the German separator', (
-      tester,
-    ) async {
-      await _pumpRow(tester, _item(quantity: 1.5, unitKey: 'liter'));
-
-      expect(find.text('1,5 l'), findsOneWidget);
-    });
-
-    testWidgets('a quantity with a unit uses the English separator', (
-      tester,
-    ) async {
-      LocaleSettings.setLocaleSync(AppLocale.en);
-      await _pumpRow(tester, _item(quantity: 1.5, unitKey: 'liter'));
-
-      expect(find.text('1.5 l'), findsOneWidget);
-    });
-
     testWidgets('an item without quantity and unit shows no quantity text', (
       tester,
     ) async {

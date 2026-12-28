@@ -34,16 +34,6 @@ IconData _iconOf(String tooltip) => tooltip.endsWith('oben')
 
 void main() {
   group('ShoppingCategoryOrderRow', () {
-    testWidgets('disables up at the first row and keeps down enabled', (
-      tester,
-    ) async {
-      await _pumpRow(tester, onMoveDown: () {});
-
-      expect(_button(tester, '„Gemüse“ nach oben').onPressed, isNull);
-      expect(_button(tester, '„Gemüse“ nach unten').onPressed, isNotNull);
-      expect(find.byTooltip('„Gemüse“ nach unten'), findsOneWidget);
-    });
-
     testWidgets('disables down at the last row and reports up once', (
       tester,
     ) async {

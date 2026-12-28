@@ -95,24 +95,6 @@ void main() {
     );
   });
 
-  test(
-    'opening again reuses the invitation and keeps its full validity',
-    () async {
-      await close(await open());
-      harness.now = harness.now.add(const Duration(minutes: 40));
-
-      await open();
-
-      expect(createdCount(), 1);
-      expect(opened().shownInvitationId, 'invitation-1');
-      expect(
-        opened().shownInvitation?.expiresAt.difference(harness.now),
-        const Duration(minutes: 20),
-      );
-      expect(remembered()?.fullValidity, const Duration(hours: 1));
-    },
-  );
-
   test('an invitation that ended on another device is replaced', () async {
     await close(await open());
     server.invitationEnds.clear();

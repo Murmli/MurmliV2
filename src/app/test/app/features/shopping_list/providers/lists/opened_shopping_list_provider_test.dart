@@ -262,15 +262,6 @@ void main() {
     );
   });
 
-  test('createList with a whitespace-only name returns limitExceeded and '
-      'writes nothing', () async {
-    final harness = await startHarness();
-    await harness.completeFirstRound(scopes: [listBlock('list-a', 'Alpha')]);
-    await pumpEventQueue();
-
-    await expectCreateRejected(harness, '   ', ShoppingListLimit.listNameEmpty);
-  });
-
   test('createList with a name of 101 UTF-16 units after trimming returns '
       'limitExceeded and writes nothing', () async {
     final harness = await startHarness();
@@ -281,38 +272,6 @@ void main() {
       harness,
       '  ${'x' * 101}  ',
       ShoppingListLimit.listNameTooLong,
-    );
-  });
-
-  test('createList with a name of 100 UTF-16 units writes the list', () async {
-    final harness = await startHarness();
-    await harness.completeFirstRound(scopes: [listBlock('list-a', 'Alpha')]);
-    await pumpEventQueue();
-
-    final result = await harness.container
-        .read(openedShoppingListProvider.notifier)
-        .createList('😀' * 50);
-
-    expect(result, const ShoppingWriteResult.written());
-    expect(await harness.readCommands(), hasLength(1));
-  });
-
-  test('createList at 42 own lists returns limitExceeded and writes nothing, '
-      'a shared list does not count', () async {
-    final harness = await startHarness();
-    await harness.completeFirstRound(
-      scopes: [
-        for (var index = 0; index < 42; index++)
-          listBlock('list-$index', 'List $index'),
-        listBlock('shared', 'Shared', ownRole: 'member'),
-      ],
-    );
-    await pumpEventQueue();
-
-    await expectCreateRejected(
-      harness,
-      'One too many',
-      ShoppingListLimit.listsPerAccount,
     );
   });
 

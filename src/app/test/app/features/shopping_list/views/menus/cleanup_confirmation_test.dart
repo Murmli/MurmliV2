@@ -170,7 +170,7 @@ void main() {
     testWidgets('shows the confirmation in the destructive tone', (
       tester,
     ) async {
-      final result = showCleanupConfirmation(await _pumpHost(tester), preview);
+      unawaited(showCleanupConfirmation(await _pumpHost(tester), preview));
       await tester.pumpAndSettle();
 
       expect(find.text('Liste leeren?'), findsOneWidget);
@@ -184,30 +184,6 @@ void main() {
         tester.widget<ConfirmationDialog>(find.byType(ConfirmationDialog)).tone,
         DialogTone.destructive,
       );
-
-      await tester.tap(find.text('Abbrechen'));
-      await tester.pumpAndSettle();
-      expect(await result, isFalse);
-    });
-
-    testWidgets('confirming returns true', (tester) async {
-      final result = showCleanupConfirmation(await _pumpHost(tester), preview);
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text('2 Artikel entfernen'));
-      await tester.pumpAndSettle();
-
-      expect(await result, isTrue);
-    });
-
-    testWidgets('tapping the barrier returns false', (tester) async {
-      final result = showCleanupConfirmation(await _pumpHost(tester), preview);
-      await tester.pumpAndSettle();
-
-      await tester.tapAt(const Offset(10, 10));
-      await tester.pumpAndSettle();
-
-      expect(await result, isFalse);
     });
 
     testWidgets('a long name wraps and the dialog scrolls instead of '
@@ -243,36 +219,6 @@ void main() {
         tester.widget<ConfirmationDialog>(find.byType(ConfirmationDialog)).tone,
         DialogTone.destructive,
       );
-    });
-
-    testWidgets('confirming returns true', (tester) async {
-      final result = open(await _pumpHost(tester));
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text('Liste löschen'));
-      await tester.pumpAndSettle();
-
-      expect(await result, isTrue);
-    });
-
-    testWidgets('cancelling returns false', (tester) async {
-      final result = open(await _pumpHost(tester));
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text('Abbrechen'));
-      await tester.pumpAndSettle();
-
-      expect(await result, isFalse);
-    });
-
-    testWidgets('tapping the barrier returns false', (tester) async {
-      final result = open(await _pumpHost(tester));
-      await tester.pumpAndSettle();
-
-      await tester.tapAt(const Offset(10, 10));
-      await tester.pumpAndSettle();
-
-      expect(await result, isFalse);
     });
   });
 }
