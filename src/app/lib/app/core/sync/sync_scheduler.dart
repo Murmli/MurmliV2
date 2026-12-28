@@ -9,6 +9,7 @@ import '../authentication/signed_in_account_provider.dart';
 import '../lifecycle/app_foreground_provider.dart';
 import '../network/network_available_provider.dart';
 import '../time/clock_provider.dart';
+import '../time/retry_backoff.dart';
 import 'sync_activity.dart';
 import 'sync_core.dart';
 import 'sync_random_provider.dart';
@@ -18,14 +19,6 @@ part 'sync_scheduler.g.dart';
 
 const _defaultPollInterval = Duration(seconds: 60);
 const _writeDelay = Duration(milliseconds: 300);
-const _backoffSteps = [
-  Duration(seconds: 1),
-  Duration(seconds: 2),
-  Duration(seconds: 5),
-  Duration(seconds: 10),
-  Duration(seconds: 30),
-  Duration(seconds: 60),
-];
 
 @Riverpod(keepAlive: true)
 SyncScheduler syncScheduler(Ref ref) {
@@ -86,8 +79,8 @@ class SyncScheduler {
   SyncScheduler({
     required this._core,
     required this._clock,
-    required this._random,
-  }) {
+    required Random random,
+  }) : _backoff = RetryBackoff(random) {
     _commandsQueuedSubscription = _core.commandsQueued.listen(
       _onCommandsQueued,
     );
@@ -95,7 +88,7 @@ class SyncScheduler {
 
   final SyncCore _core;
   final Clock _clock;
-  final Random _random;
+  final RetryBackoff _backoff;
   late final StreamSubscription<Duration?> _commandsQueuedSubscription;
   final _activity = ValueNotifier(SyncActivity.stopped);
   Timer? _timer;
@@ -106,7 +99,6 @@ class SyncScheduler {
   var _disposed = false;
   var _inForeground = true;
   var _networkAvailable = true;
-  var _consecutiveFailures = 0;
   DateTime? _serverWaitUntil;
   Completer<void>? _nextRoundDone;
   final _scopeSyncs = <_ScopeSync>[];
@@ -152,7 +144,7 @@ class SyncScheduler {
       return;
     }
     _halted = false;
-    _consecutiveFailures = 0;
+    _backoff.reset();
     _serverWaitUntil = null;
     _runOrFollowUp(_FollowUp.forced);
   }
@@ -315,7 +307,7 @@ class SyncScheduler {
         return false;
       case SyncRoundCompleted():
         _serverWaitUntil = null;
-        _consecutiveFailures = 0;
+        _backoff.reset();
       case SyncRoundFailed():
         _serverWaitUntil = null;
       case SyncRoundNotSignedIn() ||
@@ -340,7 +332,7 @@ class SyncScheduler {
       case SyncRoundCompleted():
         _scheduleAfterCompletedRound(pollInterval!);
       case SyncRoundFailed():
-        _schedule(_nextBackoffDelay(), _Wait.backoff);
+        _schedule(_backoff.nextDelay(), _Wait.backoff);
       case SyncRoundRetryAfter() ||
           SyncRoundNotSignedIn() ||
           SyncRoundAccountGone() ||
@@ -400,12 +392,6 @@ class SyncScheduler {
       _schedule(pollInterval, _Wait.poll);
     }
   }
-
-  // A random part of the step, so devices do not retry in lockstep after an
-  // outage.
-  Duration _nextBackoffDelay() =>
-      _backoffSteps[min(_consecutiveFailures++, _backoffSteps.length - 1)] *
-      _random.nextDouble();
 
   // In the background no timer starts; a wait asked for by the server lives
   // on in _serverWaitUntil.

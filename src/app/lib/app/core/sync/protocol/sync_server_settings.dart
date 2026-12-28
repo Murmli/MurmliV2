@@ -20,6 +20,8 @@ class SyncServerSettings {
       pollIntervalSeconds: plausible('pollIntervalSeconds', 1),
       maxCommandsPerRequest: plausible('maxCommandsPerRequest', 1),
       maxRequestBytes: plausible('maxRequestBytes', _minimumMaxRequestBytes),
+      liveHeartbeatSeconds: plausible('liveHeartbeatSeconds', 1),
+      liveReconnectWindowSeconds: plausible('liveReconnectWindowSeconds', 0),
     );
   }
 
@@ -27,9 +29,13 @@ class SyncServerSettings {
     required this.pollIntervalSeconds,
     required this.maxCommandsPerRequest,
     required this.maxRequestBytes,
+    required this.liveHeartbeatSeconds,
+    required this.liveReconnectWindowSeconds,
   });
 
   final int? pollIntervalSeconds;
   final int? maxCommandsPerRequest;
   final int? maxRequestBytes;
+  final int? liveHeartbeatSeconds;
+  final int? liveReconnectWindowSeconds;
 }

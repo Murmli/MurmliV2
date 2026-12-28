@@ -469,6 +469,77 @@ void main() {
     }
   });
 
+  group('the live settings', () {
+    void answerWithLiveSettings(
+      Map<String, Object?> liveSettings, {
+      String token = 'second-token',
+    }) => harness.server.answer(
+      (_) => harness.response(token: token)..['settings'] = liveSettings,
+    );
+
+    (Duration, Duration) liveSettings() =>
+        (harness.core.liveHeartbeat, harness.core.liveReconnectWindow);
+
+    const builtIn = (Duration(seconds: 25), Duration(seconds: 5));
+    const received = (Duration(seconds: 40), Duration(seconds: 8));
+
+    setUp(() async {
+      await harness.completeFirstRound();
+      expect(liveSettings(), builtIn);
+      answerWithLiveSettings({
+        'liveHeartbeatSeconds': 40,
+        'liveReconnectWindowSeconds': 8,
+      });
+      await harness.core.runRound();
+      expect(liveSettings(), received);
+    });
+
+    test('of a response apply until a response without them, which keeps '
+        'them', () async {
+      answerWithLiveSettings({}, token: 'third-token');
+
+      await harness.core.runRound();
+
+      expect(liveSettings(), received);
+    });
+
+    test('ignore a heartbeat of 0 and accept a window of 0', () async {
+      answerWithLiveSettings({
+        'liveHeartbeatSeconds': 0,
+        'liveReconnectWindowSeconds': 0,
+      }, token: 'third-token');
+
+      await harness.core.runRound();
+
+      expect(liveSettings(), (const Duration(seconds: 40), Duration.zero));
+    });
+
+    test('return to the built-in values after a sign-out', () async {
+      await harness.core.adoptAccount(null);
+
+      expect(liveSettings(), builtIn);
+    });
+
+    test('of a response that arrives after a change of the account do not '
+        'apply', () async {
+      final held = harness.server.answerAfterRelease(
+        (_) => harness.response(token: 'third-token')
+          ..['settings'] = {
+            'liveHeartbeatSeconds': 50,
+            'liveReconnectWindowSeconds': 9,
+          },
+      );
+      final round = harness.core.runRound();
+      await held.arrived;
+
+      await harness.core.adoptAccount('other-account');
+      held.release();
+      await round;
+
+      expect(liveSettings(), builtIn);
+    });
+  });
+
   test('runRound splits queued commands larger than maxRequestBytes across '
       'requests before sending and loses none', () async {
     const maxRequestBytes = 65536;
