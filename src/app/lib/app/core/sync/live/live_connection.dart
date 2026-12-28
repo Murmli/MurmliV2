@@ -106,7 +106,11 @@ class LiveConnection {
     }
   }
 
+  // An attempt from before the return may hang on a dead socket.
   void _onNetworkReturned() {
+    if (_attempt case final attempt? when attempt.openedAt == null) {
+      _end(attempt);
+    }
     _cancelWait();
     _connectIfDue();
   }

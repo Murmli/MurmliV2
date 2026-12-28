@@ -1010,7 +1010,7 @@ Der Strom trägt keine IDs und keine Inhalte, die Rahmen haben kein Feld `id`, u
 | `changed` | startet eine Runde |
 | `closing` | beendet die Verbindung und verbindet sich nach einer zufälligen Zeit innerhalb von `reconnectWindowSeconds` neu, bei 0 sofort; ohne lesbares Fenster gilt `liveReconnectWindowSeconds` aus den [Vorgaben](#vorgaben) |
 | Der Strom endet ohne `closing` oder mit einem Fehler | verbindet sich nach einer zufälligen Zeit innerhalb von `liveReconnectWindowSeconds` neu |
-| Zweimal `liveHeartbeatSeconds` lang (Standard 50 s) kommt nichts, auch kein Lebenszeichen | beendet die Verbindung, dann wie ohne `closing` |
+| Zweimal `liveHeartbeatSeconds` lang (Standard 50 s) kommt nichts, auch kein Lebenszeichen | beendet die Verbindung, dann wie ohne `closing`. Ein geänderter Wert gilt ab dem nächsten Rahmen, der ankommt |
 | Der Strom endet vor `connected`, auch mit `closing` | zählt als gescheiterter Versuch, damit ein 200 ohne echten Kanal keine schnelle Schleife auslöst |
 | 429 `rate-limited` oder 503 `service-unavailable` mit `Retry-After` | wartet genau so lange (wie bei `/v1/sync`, [Fehler der ganzen Anfrage](#fehler-der-ganzen-anfrage)); die Runden laufen mit dem normalen Abruf weiter |
 | 401 | erneuert das Token und wiederholt die Anfrage einmal wie bei jedem Endpunkt |
@@ -1019,7 +1019,7 @@ Der Strom trägt keine IDs und keine Inhalte, die Rahmen haben kein Feld `id`, u
 
 - Ein Versuch dauert höchstens 60 s (`apiRequestTimeout`), vom Lesen der Geräte-ID bis zu den Headern oder dem gelesenen Body einer Ablehnung, danach zählt er als gescheitert. Den offenen Strom begrenzt nur das Ausbleiben der Lebenszeichen.
 - Der Wechsel in den Hintergrund beendet jede Wartezeit, zurück im Vordergrund verbindet sich die App sofort. Nur eine Wartezeit vom Server merkt sie sich als Zeitpunkt und wartet den Rest ab.
-- Kehrt das Netz zurück, endet jede Wartezeit außer der vom Server, und die App verbindet sich sofort. Sonst hält der Netzstatus keinen Versuch auf und beendet keine Verbindung.
+- Kehrt das Netz zurück, enden jede Wartezeit außer der vom Server und ein Versuch, dessen Strom noch nicht offen ist, und die App verbindet sich sofort; die Folge der Abstände bleibt, ein offener Strom auch. Sonst hält der Netzstatus keinen Versuch auf und beendet keine Verbindung.
 - Wechselt die ID des angemeldeten Kontos, schließt die App die Verbindung, vergisst alle Wartezeiten und verbindet sich für das neue Konto; ein geänderter Name ändert nichts.
 - Den Socket schließt nur das Abbrechen des `CancelToken`: Das Abo auf den Strom zu beenden oder `dio.close()` lässt ihn offen. Jeder Weg aus einer Verbindung bricht deshalb das Token ab. dio meldet den Abbruch danach noch als Fehler; Ereignisse eines beendeten Versuchs bleiben ohne Wirkung.
 - Eine fehlende Session kommt bei dio als `DioExceptionType.cancel` an wie ein eigener Abbruch, der Fehlertyp entscheidet deshalb nichts.

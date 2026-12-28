@@ -420,6 +420,42 @@ void main() {
     expect(harness.server.liveRequests, hasLength(2));
   });
 
+  schedulerTest('a returning network replaces an attempt without an answer at '
+      'once', (async, harness) {
+    harness.server
+      ..leaveLiveUnanswered()
+      ..openLiveStream();
+    start(async, harness);
+    setNetworkAvailable(harness, false);
+    expectLiveRequestsNow(async, harness, 1);
+    expect(lastRequestCancelled(harness), isFalse);
+
+    setNetworkAvailable(harness, true);
+    expectLiveRequestsNow(async, harness, 2);
+
+    expect(harness.server.liveRequests.first.cancelToken!.isCancelled, isTrue);
+    expect(lastRequestCancelled(harness), isFalse);
+    async.elapse(const Duration(seconds: 49));
+    expect(harness.server.liveRequests, hasLength(2));
+  });
+
+  schedulerTest('a returning network that replaces an attempt keeps the '
+      'backoff', (async, harness) {
+    harness.server
+      ..failLiveWith(_streamError)
+      ..leaveLiveUnanswered()
+      ..failLiveWith(_streamError)
+      ..openLiveStream();
+    start(async, harness);
+    setNetworkAvailable(harness, false);
+    expectLiveRequestAfter(async, harness, _firstBackoff);
+
+    setNetworkAvailable(harness, true);
+    expectLiveRequestsNow(async, harness, 3);
+
+    expectLiveRequestAfter(async, harness, _secondBackoff);
+  });
+
   schedulerTest('without a network attempts go on and an open connection '
       'stays', (async, harness) {
     harness.server.failLiveWith(_streamError);
