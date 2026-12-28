@@ -162,6 +162,7 @@
       "feedbackDescription": "Ideen, Fehler, Lob",
       "feedbackSubject": "Feedback zu Murmli (Version $version)",
       "feedbackSubjectWithoutVersion": "Feedback zu Murmli",
+      "feedbackAccountId": "Konto-ID: $id",
       "feedbackFailedDialog": {
         "title": "Mail-App lässt sich nicht öffnen",
         "message": "Schreib uns gern direkt an $address.",
