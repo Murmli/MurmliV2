@@ -10,7 +10,10 @@ import 'package:app/app/features/shopping_list/models/items/new_shopping_item.da
 import 'package:app/app/features/shopping_list/models/writing/shopping_write_holds.dart';
 import 'package:app/app/features/shopping_list/providers/items/shopping_item_parser_provider.dart';
 import 'package:app/app/features/shopping_list/providers/items/shopping_item_repository_provider.dart';
+import 'package:app/app/features/shopping_list/providers/items/shopping_items_provider.dart';
+import 'package:app/app/features/shopping_list/providers/lists/opened_shopping_list_provider.dart';
 import 'package:app/app/features/shopping_list/providers/lists/shopping_list_repository_provider.dart';
+import 'package:app/app/features/shopping_list/views/lists/shopping_list_switcher_view.dart';
 import 'package:app/app/features/shopping_list/widgets/screen/shopping_list_screen.dart';
 import 'package:app/app/ui_kit/components/inputs/select_field.dart';
 import 'package:app/i18n/strings.g.dart';
@@ -232,3 +235,19 @@ Future<void> openCategorySheetFromEditor(WidgetTester tester) async {
   await tester.tap(find.byType(SelectField));
   await tester.pumpAndSettle();
 }
+
+Future<List<String>> storedItemNames(
+  WidgetTester tester,
+  ProviderContainer container,
+) async {
+  final listId = container.read(openedShoppingListProvider).listId!;
+  final items = await tester.runAsync(
+    () => container.read(shoppingItemsProvider(listId).future),
+  );
+  return [for (final item in items!) item.name];
+}
+
+Finder inSwitcher(Finder finder) => find.descendant(
+  of: find.byType(ShoppingListSwitcherView),
+  matching: finder,
+);

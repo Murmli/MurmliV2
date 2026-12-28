@@ -20,11 +20,6 @@ void main() {
   Finder inHeader(Finder finder) =>
       find.descendant(of: find.byType(HomeHeader), matching: finder);
 
-  Finder inSwitcher(Finder finder) => find.descendant(
-    of: find.byType(ShoppingListSwitcherView),
-    matching: finder,
-  );
-
   Future<void> openSwitcher(WidgetTester tester, String currentTitle) async {
     await tester.tap(inHeader(find.text(currentTitle)));
     await tester.pumpAndSettle();

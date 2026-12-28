@@ -2,6 +2,7 @@ import 'package:app/app/ui_kit/components/dialogs/text_input_dialog.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../helpers/input/text_field.dart';
 import '../../../../helpers/pump/pump_component.dart';
 import '../../../../helpers/pump/pump_dialog_host.dart';
 
@@ -34,11 +35,6 @@ Future<List<String>> _pumpDialog(
 FilledButton _confirmButton(WidgetTester tester) =>
     tester.widget<FilledButton>(find.byType(FilledButton));
 
-Future<void> _enterText(WidgetTester tester, String text) async {
-  await tester.enterText(find.byType(TextField), text);
-  await tester.pump();
-}
-
 Future<Future<String?>> _openDialog(
   WidgetTester tester, {
   String initialText = '',
@@ -67,14 +63,14 @@ void main() {
     testWidgets('only spaces keep the confirm action disabled', (tester) async {
       await _pumpDialog(tester);
 
-      await _enterText(tester, '   ');
+      await enterFieldText(tester, '   ');
 
       expect(_confirmButton(tester).onPressed, isNull);
     });
 
     testWidgets('the done key submits nothing for only spaces', (tester) async {
       final submitted = await _pumpDialog(tester);
-      await _enterText(tester, '   ');
+      await enterFieldText(tester, '   ');
 
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pump();
@@ -84,7 +80,7 @@ void main() {
 
     testWidgets('the done key submits the trimmed text', (tester) async {
       final submitted = await _pumpDialog(tester);
-      await _enterText(tester, '  Grillabend ');
+      await enterFieldText(tester, '  Grillabend ');
 
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pump();
@@ -94,7 +90,7 @@ void main() {
 
     testWidgets('confirming reports the trimmed text once', (tester) async {
       final submitted = await _pumpDialog(tester);
-      await _enterText(tester, '  Wocheneinkauf  ');
+      await enterFieldText(tester, '  Wocheneinkauf  ');
 
       await tester.tap(find.text(_confirm));
       await tester.tap(find.text(_confirm));
@@ -107,7 +103,7 @@ void main() {
       tester,
     ) async {
       await _pumpDialog(tester);
-      await _enterText(tester, 'Wocheneinkauf');
+      await enterFieldText(tester, 'Wocheneinkauf');
 
       await tester.tap(find.text(_confirm));
       await tester.pump();
@@ -118,7 +114,7 @@ void main() {
     testWidgets('150 letters are cut to the limit of 100', (tester) async {
       await _pumpDialog(tester);
 
-      await _enterText(tester, 'a' * 150);
+      await enterFieldText(tester, 'a' * 150);
 
       expect(
         tester.widget<TextField>(find.byType(TextField)).controller!.text,
@@ -159,7 +155,7 @@ void main() {
     testWidgets('a changed name enables the confirm action', (tester) async {
       await _pumpDialog(tester, initialText: 'Grillabend');
 
-      await _enterText(tester, 'Wocheneinkauf');
+      await enterFieldText(tester, 'Wocheneinkauf');
 
       expect(_confirmButton(tester).onPressed, isNotNull);
     });
@@ -169,7 +165,7 @@ void main() {
       (tester) async {
         await _pumpDialog(tester, initialText: 'Grillabend');
 
-        await _enterText(tester, '  Grillabend ');
+        await enterFieldText(tester, '  Grillabend ');
 
         expect(_confirmButton(tester).onPressed, isNull);
       },
@@ -217,7 +213,7 @@ void main() {
   group('showTextInputDialog', () {
     testWidgets('confirming returns the trimmed text', (tester) async {
       final result = await _openDialog(tester);
-      await _enterText(tester, '  Wocheneinkauf  ');
+      await enterFieldText(tester, '  Wocheneinkauf  ');
 
       await tester.tap(find.text(_confirm));
       await tester.pumpAndSettle();

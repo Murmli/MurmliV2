@@ -18,6 +18,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../helpers/account_profiles.dart';
 import '../../../helpers/fakes/crash_reporter.dart';
+import '../../../helpers/input/settings_rows.dart';
 import '../../../helpers/preferences.dart';
 import '../../../helpers/pump/pump_app.dart';
 
@@ -41,15 +42,6 @@ void main() {
     await tester.tap(find.byTooltip(germanTranslations.home.settingsTooltip));
     await tester.pumpAndSettle();
     return container;
-  }
-
-  Future<void> tapRow(WidgetTester tester, String label) async {
-    final row = find.text(label);
-    await tester.scrollUntilVisible(row, 100);
-    await tester.ensureVisible(row);
-    await tester.pump();
-    await tester.tap(row);
-    await tester.pumpAndSettle();
   }
 
   tearDown(() => LocaleSettings.setLocale(AppLocale.de));
@@ -95,8 +87,8 @@ void main() {
         addTearDown(() => AppHaptics.enabled = true);
         await openSettings(tester);
 
-        await tapRow(tester, translations.controls.vibration);
-        await tapRow(tester, translations.controls.longerUndo);
+        await tapSettingsRow(tester, translations.controls.vibration);
+        await tapSettingsRow(tester, translations.controls.longerUndo);
 
         final storedPreferences = await reopenPreferences();
         expect(
@@ -117,7 +109,7 @@ void main() {
     ) async {
       await openSettings(tester);
 
-      await tapRow(tester, translations.theme.dark);
+      await tapSettingsRow(tester, translations.theme.dark);
 
       expect(
         tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
@@ -133,7 +125,7 @@ void main() {
           storedPreferences: {PreferenceKeys.crashReportingEnabled: true},
         );
 
-        await tapRow(tester, translations.crashReporting.send);
+        await tapSettingsRow(tester, translations.crashReporting.send);
 
         final storedPreferences = await reopenPreferences();
         expect(
@@ -200,7 +192,7 @@ void main() {
           find.byTooltip(germanTranslations.home.settingsTooltip),
         );
         await tester.pumpAndSettle();
-        await tapRow(tester, translations.about.feedback);
+        await tapSettingsRow(tester, translations.about.feedback);
         return container;
       }
 
@@ -278,7 +270,7 @@ void main() {
           id: 'new-id',
         );
         await tester.pumpAndSettle();
-        await tapRow(tester, translations.about.feedback);
+        await tapSettingsRow(tester, translations.about.feedback);
 
         expect(
           [for (final uri in launched) uri.queryParameters['body']],
