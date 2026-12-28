@@ -55,6 +55,12 @@ class InvitationScanSheet extends HookConsumerWidget {
       }
     });
 
+    ref.listen(pendingInvitationProvider, (_, invitation) {
+      if (invitation != null) {
+        close(null);
+      }
+    });
+
     final pendingInvitation = ref.watch(pendingInvitationProvider.notifier);
     bool submitLink(String link) {
       final isInvitation = pendingInvitation.isInvitationLink(link);

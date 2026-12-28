@@ -9,6 +9,7 @@ import 'package:app/app/core/database/app_database.dart';
 import 'package:app/app/core/database/app_database_provider.dart';
 import 'package:app/app/core/flavor/flavor.dart';
 import 'package:app/app/core/flavor/flavor_provider.dart';
+import 'package:app/app/core/links/incoming_links_provider.dart';
 import 'package:app/app/core/logging/talker_provider.dart';
 import 'package:app/app/core/network/network_available_provider.dart';
 import 'package:app/app/core/storage/shared_preferences_provider.dart';
@@ -32,6 +33,7 @@ ProviderContainer createContainer(
   Map<String, String>? secureStorage,
   AppDatabase? database,
   bool networkAvailable = true,
+  Stream<String>? incomingLinks,
   List<Override> overrides = const [],
 }) {
   FlutterSecureStorage.setMockInitialValues(secureStorage ?? {});
@@ -48,6 +50,8 @@ ProviderContainer createContainer(
       accessibilityActionTimeoutProvider.overrideWithBuild(
         (ref, notifier) => null,
       ),
+      if (incomingLinks != null)
+        incomingLinksProvider.overrideWithValue(() => incomingLinks),
       if (flavor != null) flavorProvider.overrideWithValue(flavor),
       if (debugBuild != null) debugBuildProvider.overrideWithValue(debugBuild),
       if (signedInAccount != null)

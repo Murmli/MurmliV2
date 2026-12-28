@@ -226,6 +226,67 @@ void main() {
     });
   });
 
+  group('an invitation above a sheet', () {
+    final shoppingList = AppLocale.de.buildSync().shoppingList;
+
+    Future<ProviderContainer> openEditor(WidgetTester tester) async {
+      final container = await openShoppingListTabWithItems(
+        tester,
+        openNames: ['Joghurt'],
+        checkedNames: [],
+      );
+      server.connect(container);
+      await openShoppingItemEditorFromList(tester, 'Joghurt');
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Joghurt'),
+        'Naturjoghurt',
+      );
+      await receiveInvitation(tester, container);
+      expect(invitationText.hitTestable(), findsOneWidget);
+      return container;
+    }
+
+    testWidgets('leads back to the sheet and its input when it is left', (
+      tester,
+    ) async {
+      final container = await openEditor(tester);
+
+      await tapText(tester, translations.cancel);
+
+      expect(pageStackOf(container), [HomeRoute.name]);
+      expect(find.text('Naturjoghurt').hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('closes the sheet when it leads to the joined list', (
+      tester,
+    ) async {
+      final container = await openEditor(tester);
+      server.scopes = [joinedList];
+
+      await tapText(tester, translations.confirm);
+
+      expectJoinedListShown(container);
+      expect(find.text(shoppingList.editor.title), findsNothing);
+    });
+
+    testWidgets('closes the list switcher when it leads to the joined list', (
+      tester,
+    ) async {
+      final container = await openShoppingListTab(tester);
+      server
+        ..connect(container)
+        ..scopes = [joinedList];
+      await tester.tap(find.text(shoppingList.lists.headerTitle));
+      await tester.pumpAndSettle();
+      await receiveInvitation(tester, container);
+
+      await tapText(tester, translations.confirm);
+
+      expectJoinedListShown(container);
+      expect(find.text(shoppingList.lists.joinList), findsNothing);
+    });
+  });
+
   group('a rejection', () {
     final rejections =
         <

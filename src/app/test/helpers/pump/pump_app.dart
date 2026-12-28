@@ -7,6 +7,7 @@ import 'package:app/app/core/database/app_database_provider.dart';
 import 'package:app/app/core/flavor/flavor.dart';
 import 'package:app/app/core/storage/preference_keys.dart';
 import 'package:app/app/features/settings/providers/app_language_provider.dart';
+import 'package:app/app/features/shopping_list/providers/sharing/incoming_invitation_links_provider.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:clock/clock.dart';
 import 'package:dio/dio.dart';
@@ -34,11 +35,14 @@ Future<ProviderContainer> pumpApp(
   AppDatabase? database,
   bool firstSyncCompleted = true,
   bool networkAvailable = true,
+  Stream<String>? incomingLinks,
   AccountProfile? profile = confirmedProfile,
   List<Override> overrides = const [],
   Clock? clock,
   Future<ResponseBody> Function(RequestOptions request) respondFromAuth =
       respondAsAuth,
+  Future<ResponseBody> Function(RequestOptions request) respondFromApi =
+      respondAsApi,
 }) async {
   tester.platformDispatcher.localesTestValue = const [Locale('de', 'DE')];
   addTearDown(tester.platformDispatcher.clearLocalesTestValue);
@@ -60,6 +64,7 @@ Future<ProviderContainer> pumpApp(
     clock: clock,
     database: database,
     networkAvailable: networkAvailable,
+    incomingLinks: incomingLinks,
     overrides: overrides,
     secureStorage: {
       if (signedInAccount != null) ...storedSession(signedInAccount.id),
@@ -67,7 +72,11 @@ Future<ProviderContainer> pumpApp(
   );
   // production has no auth address, signed-out tests make no auth requests.
   if (signedInAccount != null) {
-    recordAuthenticationRequests(container, respondFromAuth: respondFromAuth);
+    recordAuthenticationRequests(
+      container,
+      respondFromAuth: respondFromAuth,
+      respondFromApi: respondFromApi,
+    );
     if (firstSyncCompleted) {
       await completeFirstSync(
         tester,
@@ -78,6 +87,9 @@ Future<ProviderContainer> pumpApp(
     }
   }
   await container.read(signedInAccountProvider.notifier).restore();
+  if (incomingLinks != null) {
+    container.read(incomingInvitationLinksProvider);
+  }
   // Loading the deferred translations of a stored non-base language ends with
   // a timer, which the fake clock of the test zone fires only on a pump.
   await tester.runAsync(container.read(selectedAppLanguageProvider).apply);
