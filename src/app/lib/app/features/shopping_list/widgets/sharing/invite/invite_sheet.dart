@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../core/lifecycle/app_foreground_provider.dart';
 import '../../../../../core/time/clock_provider.dart';
 import '../../../../../ui_kit/components/sheets/bottom_sheet_frame.dart';
 import '../../../providers/sharing/invite/invitation_qr_code_provider.dart';
@@ -27,6 +28,8 @@ class InviteSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // The countdowns stand still in the background: every return needs a new now.
+    ref.watch(appForegroundProvider);
     final invite = ref.watch(inviteToListProvider(listId).notifier);
     return InviteView(
       state: ref.watch(inviteToListProvider(listId)),

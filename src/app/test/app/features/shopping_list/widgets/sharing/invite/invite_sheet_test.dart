@@ -27,12 +27,14 @@ void main() {
   late FakeInvitationServer server;
   late List<(String, Rect?)> sharedTexts;
   late bool canShare;
+  late Duration timeWithoutFrames;
 
   setUp(() {
     server = FakeInvitationServer()
       ..scopes = [listBlock('list', 'Wocheneinkauf')];
     sharedTexts = [];
     canShare = true;
+    timeWithoutFrames = Duration.zero;
   });
 
   Future<ProviderContainer> openTab(WidgetTester tester) async {
@@ -40,7 +42,9 @@ void main() {
       ..physicalSize = const Size(400, 1000)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final clock = Clock(tester.binding.clock.now);
+    final clock = Clock(
+      () => tester.binding.clock.now().add(timeWithoutFrames),
+    );
     server.clock = clock;
     final container = await openShoppingListTab(
       tester,
@@ -149,6 +153,36 @@ void main() {
     expect(server.createdLinks, hasLength(2));
     expect(_modulesOf(shownCode(tester).matrix), isNot(modules));
     expect(find.text(validFor(60)), findsNWidgets(2));
+    foreground.state = false;
+    await settleJoining(tester);
+  });
+
+  testWidgets('every return to the foreground shows the time left, also when '
+      'loading the open invitations fails each time', (tester) async {
+    final container = await openTab(tester);
+    server.invitationEnds['older'] = server.clock.now().add(
+      const Duration(minutes: 30),
+    );
+    await openSheet(tester);
+    server.listInvitations = (_) async => ResponseBody.fromString('', 503);
+    final foreground = container.read(appForegroundProvider.notifier);
+    Future<void> returnAfter(Duration absence) async {
+      foreground.state = false;
+      await settleJoining(tester);
+      timeWithoutFrames += absence;
+      foreground.state = true;
+      await settleJoining(tester);
+    }
+
+    await returnAfter(const Duration(minutes: 10));
+    expect(find.text(texts.errors.load), findsOneWidget);
+    expect(find.text(validFor(50)), findsNWidgets(2));
+    expect(find.text(validFor(20)), findsOneWidget);
+    await returnAfter(const Duration(minutes: 25));
+
+    expect(find.text(texts.errors.load), findsOneWidget);
+    expect(find.text(validFor(25)), findsNWidgets(2));
+    expect(find.text(texts.open.other), findsNothing);
     foreground.state = false;
     await settleJoining(tester);
   });
