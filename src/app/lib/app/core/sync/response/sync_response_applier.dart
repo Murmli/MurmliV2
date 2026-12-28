@@ -271,7 +271,7 @@ class SyncResponseApplier {
             );
           }
         case SyncResultStatus.failed:
-          if (await _countFailedAttempt(command.id, arrival)) {
+          if (await _parkAfterRepeatedFailure(command.id, arrival)) {
             parkedCommand = true;
             problems.add(parkedCommandProblem(command, 'failed repeatedly'));
           }
@@ -282,8 +282,10 @@ class SyncResponseApplier {
     return (removedCommand: removedCommand, parkedCommand: parkedCommand);
   }
 
-  /// Returns whether the command was parked.
-  Future<bool> _countFailedAttempt(String commandId, DateTime arrival) async {
+  Future<bool> _parkAfterRepeatedFailure(
+    String commandId,
+    DateTime arrival,
+  ) async {
     final command = await local.commandWithId(commandId);
     if (command == null) {
       return false;

@@ -1544,7 +1544,7 @@ Eine Simulation, die nie scheitert, beweist nichts. Vor dem ersten Vertrauen in 
 11. Das Aussortieren hinterlässt keinen Hinweis: in `SyncLocalData.park` den Aufruf `addNotice` entfernen.
 12. Nach dem Aussortieren bleibt das Token erhalten, und die Wirkung des Kommandos wird nicht zurückgenommen: in `SyncResponseApplier.apply` das Token immer auf `response.token` setzen.
 13. Die App sortiert schon beim vierten Fehlschlag aus: in `sync_response_applier.dart` `_attemptsBeforeParking = 4`.
-14. Die App sortiert vor Ablauf der Stunde aus: in `SyncResponseApplier._countFailedAttempt` die Bedingung zu `_failingPeriodBeforeParking` entfernen.
+14. Die App sortiert vor Ablauf der Stunde aus: in `SyncResponseApplier._parkAfterRepeatedFailure` die Bedingung zu `_failingPeriodBeforeParking` entfernen.
 15. Die App sortiert nie aus: ebendort die Bedingung `failedAttempts >= _attemptsBeforeParking` durch `failedAttempts < 0` ersetzen.
 16. Die Stunde zählt ab dem letzten Fehlschlag statt ab dem ersten: ebendort `firstFailedAt` bei jedem Fehlschlag auf `arrival` setzen.
 17. Die App sortiert das falsche Kommando aus: ebendort `sentCommands.last` statt des gescheiterten Kommandos an `local.park` übergeben.
