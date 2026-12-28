@@ -3,6 +3,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart'
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../../core/lifecycle/app_foreground_provider.dart';
+import '../../../../core/router/overlay_open_provider.dart';
 import '../../../../core/sync/protocol/sync_response.dart';
 import '../../../../core/sync/sync_core.dart';
 import '../../../../core/sync/sync_notice.dart';
@@ -25,7 +26,8 @@ class ShoppingSyncNotices extends _$ShoppingSyncNotices {
         (state) => (state.listId, state.notice?.listId),
       ),
     );
-    if (!ref.watch(appForegroundProvider)) {
+    final isOverlayOpen = ref.watch(overlayOpenProvider);
+    if (!ref.watch(appForegroundProvider) || isOverlayOpen) {
       return const PendingSyncNotices();
     }
     final pendingNotices = notices.where(
@@ -63,6 +65,12 @@ class ShoppingSyncNotices extends _$ShoppingSyncNotices {
       ..addAll(taken.unappliedChangeNoticeIds);
     state = const PendingSyncNotices();
     return taken;
+  }
+
+  /// Makes taken notices pending again that nobody could see.
+  void giveBack(List<int> noticeIds) {
+    _takenIds.removeAll(noticeIds);
+    ref.invalidateSelf();
   }
 
   Future<void> dismiss(List<int> noticeIds) async {
