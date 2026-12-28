@@ -18,7 +18,9 @@ import 'sync_round_outcome.dart';
 part 'sync_scheduler.g.dart';
 
 const _defaultPollInterval = Duration(seconds: 60);
+const _connectedPollInterval = Duration(minutes: 10);
 const _writeDelay = Duration(milliseconds: 300);
+const _nudgePause = Duration(seconds: 2);
 
 @Riverpod(keepAlive: true)
 SyncScheduler syncScheduler(Ref ref) {
@@ -53,7 +55,7 @@ SyncScheduler syncScheduler(Ref ref) {
   return scheduler;
 }
 
-enum _Wait { write, hold, poll, backoff, server }
+enum _Wait { write, nudge, hold, poll, backoff, server }
 
 enum _FollowUp { none, write, forced }
 
@@ -71,8 +73,9 @@ class _ScopeSync {
 
 /// The only caller of [SyncCore.runRound]: runs rounds after sign-in, on
 /// returning to the foreground, after writes, when the network returns, on
-/// polls, after failures, when held commands are released and on [syncNow]
-/// and [syncScope].
+/// polls, after failures, when held commands are released, on [syncNow] and
+/// [syncScope], and when the live connection is established or nudges. While it
+/// is connected, polls are rare.
 /// No timer runs in the background.
 /// One round sequence runs at a time and at most one round timer is pending.
 class SyncScheduler {
@@ -91,6 +94,7 @@ class SyncScheduler {
   final RetryBackoff _backoff;
   late final StreamSubscription<Duration?> _commandsQueuedSubscription;
   final _activity = ValueNotifier(SyncActivity.stopped);
+  final _liveConnectionWanted = ValueNotifier(false);
   Timer? _timer;
   _Wait? _wait;
   var _halted = true;
@@ -99,11 +103,64 @@ class SyncScheduler {
   var _disposed = false;
   var _inForeground = true;
   var _networkAvailable = true;
+  var _finishingInBackground = false;
+  var _liveConnected = false;
+  var _nudgedDuringRound = false;
+  var _runningForNudge = false;
+  DateTime? _nudgedRoundEnd;
+  var _pollInterval = _defaultPollInterval;
   DateTime? _serverWaitUntil;
   Completer<void>? _nextRoundDone;
   final _scopeSyncs = <_ScopeSync>[];
 
   ValueListenable<SyncActivity> get activity => _activity;
+
+  /// Whether a live connection should exist: while signed in and in the
+  /// foreground, and after going to the background until the last round ends.
+  ValueListenable<bool> get liveConnectionWanted => _liveConnectionWanted;
+
+  /// Runs a round for what changed before the connection was established.
+  void liveConnected() {
+    if (_disposed || _halted || _liveConnected) {
+      return;
+    }
+    _liveConnected = true;
+    if (_canRunLiveRound()) {
+      _runOrFollowUp(_FollowUp.write);
+    }
+    _publishState();
+  }
+
+  /// Runs no round at once: a server that shuts down spreads the reconnects of
+  /// its devices, which must not all sync at the same moment instead.
+  void liveDisconnected() {
+    if (_disposed || !_liveConnected) {
+      return;
+    }
+    _liveConnected = false;
+    if (_wait == _Wait.poll) {
+      _schedule(_pollInterval, _Wait.poll);
+    }
+    _publishState();
+  }
+
+  /// Runs a round for a change on the server, at the earliest 2 s after the
+  /// last round a nudge caused. A round that is due anyway covers the nudge.
+  void liveNudged() {
+    if (_disposed || _halted || !_canRunLiveRound()) {
+      return;
+    }
+    if (_running) {
+      _nudgedDuringRound = true;
+      return;
+    }
+    final pause = _nudgePauseRemaining();
+    if (pause > Duration.zero) {
+      _schedule(pause, _Wait.nudge);
+    } else {
+      _runNudgedRound();
+    }
+  }
 
   /// Runs a round now, also during the backoff after failures, and completes
   /// when it has finished. Completes at once without a round while the
@@ -144,6 +201,7 @@ class SyncScheduler {
       return;
     }
     _halted = false;
+    _forgetLiveState();
     _backoff.reset();
     _serverWaitUntil = null;
     _runOrFollowUp(_FollowUp.forced);
@@ -152,8 +210,9 @@ class SyncScheduler {
   void _signOut() {
     _halted = true;
     _cancelTimer();
+    _forgetLiveState();
     _serverWaitUntil = null;
-    _publishActivity();
+    _publishState();
   }
 
   void _enterForeground() {
@@ -168,7 +227,7 @@ class SyncScheduler {
         _runOrFollowUp(_FollowUp.forced);
       }
     }
-    _publishActivity();
+    _publishState();
   }
 
   void _enterBackground() {
@@ -176,6 +235,7 @@ class SyncScheduler {
       return;
     }
     _inForeground = false;
+    _finishingInBackground = true;
     _cancelTimer();
     final releasedHeldCommands = _core.releaseHeldCommands();
     if (!_running) {
@@ -183,7 +243,7 @@ class SyncScheduler {
     } else if (releasedHeldCommands) {
       _runOrFollowUp(_FollowUp.write);
     }
-    _publishActivity();
+    _publishState();
   }
 
   Future<void> _runLastRoundIfCommandsWait() async {
@@ -198,6 +258,9 @@ class SyncScheduler {
         !_halted &&
         _serverWaitRemaining() == null) {
       _runOrFollowUp(_FollowUp.forced);
+    } else if (!_running) {
+      _finishingInBackground = false;
+      _publishState();
     }
   }
 
@@ -211,20 +274,23 @@ class SyncScheduler {
         _serverWaitRemaining() == null) {
       _runOrFollowUp(_FollowUp.forced);
     }
-    _publishActivity();
+    _publishState();
   }
 
   Future<void> _dispose() async {
     _disposed = true;
     _cancelTimer();
     _failScopeSyncs();
+    _liveConnectionWanted.value = false;
     await _commandsQueuedSubscription.cancel();
     _activity.dispose();
+    _liveConnectionWanted.dispose();
   }
 
   // A write during a backoff or a wait asked for by the server waits for it,
-  // so writes do not hammer a failing server. A held write leaves a pending
-  // write round alone, the round after it waits for the held commands.
+  // so writes do not hammer a failing server. A held write leaves the pending
+  // round of a write or nudge alone, the round after it waits for the held
+  // commands.
   void _onCommandsQueued(Duration? hold) {
     if (_halted || _wait == _Wait.backoff || _serverWaitRemaining() != null) {
       return;
@@ -236,9 +302,40 @@ class SyncScheduler {
       } else {
         _schedule(_writeDelay, _Wait.write);
       }
-    } else if (!_running && _wait != _Wait.write) {
+    } else if (!_running && _wait != _Wait.write && _wait != _Wait.nudge) {
       _schedule(heldRemaining, _Wait.hold);
     }
+  }
+
+  /// Whether a round for the live connection may run now or follow the running
+  /// one. Any other pending wait covers it or must not be cut short.
+  bool _canRunLiveRound() =>
+      _inForeground &&
+      switch (_wait) {
+        null || _Wait.hold || _Wait.poll => true,
+        _Wait.write || _Wait.nudge || _Wait.backoff || _Wait.server => false,
+      };
+
+  /// Never more than the whole pause, also after the clock was set back.
+  Duration _nudgePauseRemaining() {
+    final end = _nudgedRoundEnd;
+    if (end == null) {
+      return Duration.zero;
+    }
+    final remaining = _nudgePause - _clock.now().difference(end);
+    return remaining > _nudgePause ? _nudgePause : remaining;
+  }
+
+  void _runNudgedRound() {
+    _runningForNudge = true;
+    _runOrFollowUp(_FollowUp.none);
+  }
+
+  void _forgetLiveState() {
+    _liveConnected = false;
+    _nudgedDuringRound = false;
+    _runningForNudge = false;
+    _nudgedRoundEnd = null;
   }
 
   void _runOrFollowUp(_FollowUp followUp) {
@@ -249,7 +346,7 @@ class SyncScheduler {
     } else if (followUp.index > _followUp.index) {
       _followUp = followUp;
     }
-    _publishActivity();
+    _publishState();
   }
 
   Future<void> _runRounds() async {
@@ -257,10 +354,15 @@ class SyncScheduler {
       while (await _runRound()) {}
     } finally {
       _running = false;
+      _finishingInBackground = false;
+      if (_runningForNudge) {
+        _runningForNudge = false;
+        _nudgedRoundEnd = _clock.now();
+      }
       _nextRoundDone?.complete();
       _nextRoundDone = null;
       _failScopeSyncs();
-      _publishActivity();
+      _publishState();
     }
   }
 
@@ -269,6 +371,7 @@ class SyncScheduler {
   /// reset of `_running`.
   Future<bool> _runRound() async {
     _followUp = _FollowUp.none;
+    _nudgedDuringRound = false;
     final done = _nextRoundDone;
     _nextRoundDone = null;
     final coveredScopeSyncs = {..._scopeSyncs};
@@ -316,6 +419,7 @@ class SyncScheduler {
         _serverWaitUntil = null;
         if (_followUp != _FollowUp.forced) {
           _halted = true;
+          _forgetLiveState();
         }
     }
     if (_followUp == _FollowUp.forced || _scopeSyncs.isNotEmpty) {
@@ -381,15 +485,23 @@ class SyncScheduler {
   }
 
   void _scheduleAfterCompletedRound(Duration pollInterval) {
+    _pollInterval = pollInterval;
     if (_core.hasReleasedHeldCommands()) {
       _schedule(_writeDelay, _Wait.write);
       return;
     }
+    if (_nudgedDuringRound) {
+      _schedule(_nudgePause, _Wait.nudge);
+      return;
+    }
+    final nextPoll = _liveConnected && pollInterval < _connectedPollInterval
+        ? _connectedPollInterval
+        : pollInterval;
     final heldRemaining = _core.heldCommandsRemaining();
-    if (heldRemaining != null && heldRemaining < pollInterval) {
+    if (heldRemaining != null && heldRemaining < nextPoll) {
       _schedule(heldRemaining, _Wait.hold);
     } else {
-      _schedule(pollInterval, _Wait.poll);
+      _schedule(nextPoll, _Wait.poll);
     }
   }
 
@@ -405,10 +517,14 @@ class SyncScheduler {
         if (wait == _Wait.server) {
           _serverWaitUntil = null;
         }
-        _runOrFollowUp(_FollowUp.forced);
+        if (wait == _Wait.nudge) {
+          _runNudgedRound();
+        } else {
+          _runOrFollowUp(_FollowUp.forced);
+        }
       });
     }
-    _publishActivity();
+    _publishState();
   }
 
   void _cancelTimer() {
@@ -430,9 +546,11 @@ class SyncScheduler {
     return remaining;
   }
 
-  void _publishActivity() {
+  void _publishState() {
     if (!_disposed) {
       _activity.value = _currentActivity();
+      _liveConnectionWanted.value =
+          !_halted && (_inForeground || _finishingInBackground);
     }
   }
 
@@ -455,6 +573,6 @@ class SyncScheduler {
     if (_wait == _Wait.backoff) {
       return SyncActivity.backingOff;
     }
-    return SyncActivity.idle;
+    return _liveConnected ? SyncActivity.connected : SyncActivity.idle;
   }
 }
