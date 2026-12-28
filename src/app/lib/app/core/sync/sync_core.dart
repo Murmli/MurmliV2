@@ -13,6 +13,7 @@ import '../api/api_trace_interceptor.dart';
 import '../api/problems/api_failure_reader.dart';
 import '../api/requests/api_request_timeout.dart';
 import '../authentication/signed_in_account_provider.dart';
+import '../concurrency/serial_queue.dart';
 import '../crash_reporting/crash_reporter.dart';
 import '../crash_reporting/crash_reporter_provider.dart';
 import '../database/app_database.dart';
@@ -131,7 +132,7 @@ class SyncCore {
   );
   final _commandsQueued = StreamController<Duration?>.broadcast();
 
-  Future<void> _accountOperations = Future.value();
+  final _accountOperations = SerialQueue();
   String? _expectedAccountId;
   Object? _accountSession;
   Future<SyncRoundOutcome>? _runningRound;
@@ -297,7 +298,7 @@ class SyncCore {
       _accountSession = accountId == null ? null : Object();
     }
     _expectedAccountId = accountId;
-    final result = _accountOperations.then((_) async {
+    return _accountOperations.add(() async {
       final wiped = await _database.transaction(() async {
         if (accountId == null) {
           await _local.wipe();
@@ -309,8 +310,6 @@ class SyncCore {
         _resetInMemoryState();
       }
     });
-    _accountOperations = result.then<void>((_) {}, onError: (Object _) {});
-    return result;
   }
 
   /// Whether the first sync of the signed-in account has completed, so its
@@ -333,7 +332,7 @@ class SyncCore {
   /// [SyncNotReadyException] like [write], so data of another or a deleted
   /// account never looks like an empty queue.
   Future<SyncWaitingCommands?> waitingCommands(String scopeId) async {
-    await _accountOperations;
+    await _accountOperations.idle;
     return _database.transaction(() async {
       if (!_isReady(await _local.readState())) {
         throw const SyncNotReadyException();
@@ -374,7 +373,7 @@ class SyncCore {
   /// The device id of the signed-in account, `null` while signed out or while
   /// the local data does not belong to that account.
   Future<String?> deviceId() async {
-    await _accountOperations;
+    await _accountOperations.idle;
     final state = await _local.readState();
     return _isExpectedAccount(state) ? state.deviceId : null;
   }
@@ -437,7 +436,7 @@ class SyncCore {
   Future<void> dispose() => _commandsQueued.close();
 
   Future<SyncRoundOutcome> _runRound(bool releaseHeldCommands) async {
-    await _accountOperations;
+    await _accountOperations.idle;
     final start = _clock.now();
     final log = _RoundLog();
     final outcome = await _runRoundCatchingErrors(log, releaseHeldCommands);

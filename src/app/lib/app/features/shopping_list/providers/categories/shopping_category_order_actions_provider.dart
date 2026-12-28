@@ -1,5 +1,6 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../../../core/concurrency/serial_queue.dart';
 import '../../data/categories/shopping_category_order_repository.dart';
 import '../../models/categories/market_category.dart';
 import '../../models/writing/shopping_write_result.dart';
@@ -12,24 +13,16 @@ class ShoppingCategoryOrderActions {
   ShoppingCategoryOrderActions(this._repository);
 
   final ShoppingCategoryOrderRepository _repository;
-  Future<void> _operations = Future.value();
+  final _operations = SerialQueue();
 
   Future<ShoppingWriteResult> change(List<MarketCategory> categories) =>
-      _enqueue(
+      _operations.add(
         () =>
             guardShoppingWrite(() => _repository.setCategoryOrder(categories)),
       );
 
   Future<ShoppingWriteResult> reset() =>
-      _enqueue(() => guardShoppingWrite(_repository.resetCategoryOrder));
-
-  Future<ShoppingWriteResult> _enqueue(
-    Future<ShoppingWriteResult> Function() step,
-  ) {
-    final result = _operations.then((_) => step());
-    _operations = result.then<void>((_) {}, onError: (Object _) {});
-    return result;
-  }
+      _operations.add(() => guardShoppingWrite(_repository.resetCategoryOrder));
 }
 
 @Riverpod(keepAlive: true)
