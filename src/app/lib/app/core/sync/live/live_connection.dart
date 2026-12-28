@@ -15,6 +15,7 @@ import '../../logging/talker_provider.dart';
 import '../../network/network_available_provider.dart';
 import '../../time/clock_provider.dart';
 import '../../time/retry_backoff.dart';
+import '../../time/server_wait.dart';
 import '../response/sync_response_reader.dart';
 import '../sync_core.dart';
 import '../sync_random_provider.dart';
@@ -79,7 +80,8 @@ class LiveConnection {
     required this._clock,
     required this._random,
     required this._talker,
-  }) : _backoff = RetryBackoff(_random) {
+  }) : _backoff = RetryBackoff(_random),
+       _serverWait = ServerWait(_clock) {
     _scheduler.liveConnectionWanted.addListener(_onWantedChanged);
     _connectIfDue();
   }
@@ -91,9 +93,9 @@ class LiveConnection {
   final Random _random;
   final Talker _talker;
   final RetryBackoff _backoff;
+  final ServerWait _serverWait;
   _Attempt? _attempt;
   Timer? _waitTimer;
-  DateTime? _serverWaitUntil;
   var _accountGone = false;
   var _disposed = false;
 
@@ -118,7 +120,7 @@ class LiveConnection {
   void _changeAccount({required bool signedIn}) {
     _close();
     _accountGone = false;
-    _serverWaitUntil = null;
+    _serverWait.clear();
     _backoff.reset();
     if (signedIn) {
       // The listener of syncCoreProvider may run after this one, and the
@@ -141,7 +143,7 @@ class LiveConnection {
         !_scheduler.liveConnectionWanted.value) {
       return;
     }
-    if (_serverWaitRemaining() case final serverWait?) {
+    if (_serverWait.remaining() case final serverWait?) {
       _connectAfter(serverWait);
     } else {
       unawaited(_connect());
@@ -216,7 +218,7 @@ class LiveConnection {
           (503, '${apiProblemTypePrefix}service-unavailable'):
         if (readRetryAfter(response.headers) case final delay?) {
           _end(attempt);
-          _serverWaitUntil = _clock.now().add(delay);
+          _serverWait.start(delay);
           _connectAfter(delay);
           return;
         }
@@ -311,7 +313,7 @@ class LiveConnection {
   void _connectAfter(Duration delay) {
     _waitTimer = Timer(delay, () {
       _waitTimer = null;
-      _serverWaitUntil = null;
+      _serverWait.clear();
       _connectIfDue();
     });
   }
@@ -322,17 +324,4 @@ class LiveConnection {
   }
 
   bool _isCurrent(_Attempt attempt) => identical(attempt, _attempt);
-
-  Duration? _serverWaitRemaining() {
-    final until = _serverWaitUntil;
-    if (until == null) {
-      return null;
-    }
-    final remaining = until.difference(_clock.now());
-    if (remaining <= Duration.zero) {
-      _serverWaitUntil = null;
-      return null;
-    }
-    return remaining;
-  }
 }

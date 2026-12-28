@@ -10,6 +10,7 @@ import '../lifecycle/app_foreground_provider.dart';
 import '../network/network_available_provider.dart';
 import '../time/clock_provider.dart';
 import '../time/retry_backoff.dart';
+import '../time/server_wait.dart';
 import 'sync_activity.dart';
 import 'sync_core.dart';
 import 'sync_random_provider.dart';
@@ -83,7 +84,8 @@ class SyncScheduler {
     required this._core,
     required this._clock,
     required Random random,
-  }) : _backoff = RetryBackoff(random) {
+  }) : _backoff = RetryBackoff(random),
+       _serverWait = ServerWait(_clock) {
     _commandsQueuedSubscription = _core.commandsQueued.listen(
       _onCommandsQueued,
     );
@@ -92,6 +94,7 @@ class SyncScheduler {
   final SyncCore _core;
   final Clock _clock;
   final RetryBackoff _backoff;
+  final ServerWait _serverWait;
   late final StreamSubscription<Duration?> _commandsQueuedSubscription;
   final _activity = ValueNotifier(SyncActivity.stopped);
   final _liveConnectionWanted = ValueNotifier(false);
@@ -109,7 +112,6 @@ class SyncScheduler {
   var _runningForNudge = false;
   DateTime? _nudgedRoundEnd;
   var _pollInterval = _defaultPollInterval;
-  DateTime? _serverWaitUntil;
   Completer<void>? _nextRoundDone;
   final _scopeSyncs = <_ScopeSync>[];
 
@@ -166,7 +168,7 @@ class SyncScheduler {
   /// when it has finished. Completes at once without a round while the
   /// server asked to wait.
   Future<void> syncNow() {
-    if (_disposed || _serverWaitRemaining() != null) {
+    if (_disposed || _serverWait.remaining() != null) {
       return Future.value();
     }
     final done = (_nextRoundDone ??= Completer()).future;
@@ -188,7 +190,7 @@ class SyncScheduler {
     if (result != null) {
       return result;
     }
-    if (_serverWaitRemaining() != null) {
+    if (_serverWait.remaining() != null) {
       return false;
     }
     _scopeSyncs.add(scopeSync);
@@ -202,7 +204,7 @@ class SyncScheduler {
     }
     _halted = false;
     _backoff.reset();
-    _serverWaitUntil = null;
+    _serverWait.clear();
     _runOrFollowUp(_FollowUp.forced);
   }
 
@@ -210,7 +212,7 @@ class SyncScheduler {
     _halted = true;
     _cancelTimer();
     _forgetLiveState();
-    _serverWaitUntil = null;
+    _serverWait.clear();
     _publishState();
   }
 
@@ -220,7 +222,7 @@ class SyncScheduler {
     }
     _inForeground = true;
     if (!_disposed && !_halted) {
-      if (_serverWaitRemaining() case final serverWait?) {
+      if (_serverWait.remaining() case final serverWait?) {
         _schedule(serverWait, _Wait.server);
       } else {
         _runOrFollowUp(_FollowUp.forced);
@@ -255,7 +257,7 @@ class SyncScheduler {
         !_inForeground &&
         !_running &&
         !_halted &&
-        _serverWaitRemaining() == null) {
+        _serverWait.remaining() == null) {
       _runOrFollowUp(_FollowUp.forced);
     } else if (!_running) {
       _finishingInBackground = false;
@@ -270,7 +272,7 @@ class SyncScheduler {
         !_disposed &&
         !_halted &&
         _inForeground &&
-        _serverWaitRemaining() == null) {
+        _serverWait.remaining() == null) {
       _runOrFollowUp(_FollowUp.forced);
     }
     _publishState();
@@ -291,7 +293,7 @@ class SyncScheduler {
   // round of a write or nudge alone, the round after it waits for the held
   // commands.
   void _onCommandsQueued(Duration? hold) {
-    if (_halted || _wait == _Wait.backoff || _serverWaitRemaining() != null) {
+    if (_halted || _wait == _Wait.backoff || _serverWait.remaining() != null) {
       return;
     }
     final heldRemaining = hold == null ? null : _core.heldCommandsRemaining();
@@ -403,19 +405,19 @@ class SyncScheduler {
     switch (outcome) {
       case SyncRoundRetryAfter(:final delay):
         if (!_halted) {
-          _serverWaitUntil = _clock.now().add(delay);
+          _serverWait.start(delay);
           _schedule(delay, _Wait.server);
         }
         return false;
       case SyncRoundCompleted():
-        _serverWaitUntil = null;
+        _serverWait.clear();
         _backoff.reset();
       case SyncRoundFailed():
-        _serverWaitUntil = null;
+        _serverWait.clear();
       case SyncRoundNotSignedIn() ||
           SyncRoundAccountGone() ||
           SyncRoundAppVersionUnsupported():
-        _serverWaitUntil = null;
+        _serverWait.clear();
         if (_followUp != _FollowUp.forced) {
           _halted = true;
           _forgetLiveState();
@@ -505,7 +507,7 @@ class SyncScheduler {
   }
 
   // In the background no timer starts; a wait asked for by the server lives
-  // on in _serverWaitUntil.
+  // on in _serverWait.
   void _schedule(Duration delay, _Wait wait) {
     _cancelTimer();
     if (_inForeground) {
@@ -514,7 +516,7 @@ class SyncScheduler {
         _timer = null;
         _wait = null;
         if (wait == _Wait.server) {
-          _serverWaitUntil = null;
+          _serverWait.clear();
         }
         if (wait == _Wait.nudge) {
           _runNudgedRound();
@@ -532,19 +534,6 @@ class SyncScheduler {
     _wait = null;
   }
 
-  Duration? _serverWaitRemaining() {
-    final until = _serverWaitUntil;
-    if (until == null) {
-      return null;
-    }
-    final remaining = until.difference(_clock.now());
-    if (remaining <= Duration.zero) {
-      _serverWaitUntil = null;
-      return null;
-    }
-    return remaining;
-  }
-
   void _publishState() {
     if (!_disposed) {
       _activity.value = _currentActivity();
@@ -560,7 +549,7 @@ class SyncScheduler {
     if (_halted) {
       return SyncActivity.stopped;
     }
-    if (_wait == _Wait.server || _serverWaitRemaining() != null) {
+    if (_wait == _Wait.server || _serverWait.remaining() != null) {
       return SyncActivity.waitingForServer;
     }
     if (!_inForeground) {
