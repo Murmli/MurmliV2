@@ -57,6 +57,34 @@ public class ExtensionsTests
     }
 
     [Fact]
+    public async Task AddAuth_InitialAdminsSet_PassesParameterReferenceInsteadOfValue()
+    {
+        const string argument = "--Parameters:initial-admins=apple:plain-text-id";
+
+        var runModeEnvironment = await AppHostEnvironment.GetAsync("auth", [argument]);
+        var publishModeEnvironment = await AppHostEnvironment.GetAsync("auth", [.. AppHostEnvironment.PublishModeArguments, argument]);
+
+        Assert.Equal(
+            ("{initial-admins.value}", "{initial-admins.value}"),
+            (runModeEnvironment["INITIAL_ADMINS"], publishModeEnvironment["INITIAL_ADMINS"])
+        );
+    }
+
+    [Theory]
+    [InlineData]
+    [InlineData("--Parameters:initial-admins=")]
+    public async Task AddAuth_InitialAdminsMissing_PassesNone(params string[] arguments)
+    {
+        var runModeValue = await AppHostEnvironment.GetParameterValueAsync("initial-admins", arguments);
+        var publishModeValue = await AppHostEnvironment.GetParameterValueAsync(
+            "initial-admins",
+            [.. AppHostEnvironment.PublishModeArguments, .. arguments]
+        );
+
+        Assert.Equal(("none", "none"), (runModeValue, publishModeValue));
+    }
+
+    [Fact]
     public async Task AddAuth_AppleBundleIdentifierSet_PassesItToAuth()
     {
         var environment = await AppHostEnvironment.GetAsync("auth", ["--Apple:BundleIdentifier=de.example.app"]);

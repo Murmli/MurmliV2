@@ -14,8 +14,21 @@ internal static class TestTokens
 
     public static string SigningKeyBase64 { get; } = Convert.ToBase64String(SigningKey);
 
-    public static string Create(string authUserId, string audience = Audience, DateTimeOffset? issuedAt = null) =>
-        Create(new Dictionary<string, object> { ["sub"] = authUserId }, audience, issuedAt);
+    public static string Create(
+        string authUserId,
+        string audience = Audience,
+        DateTimeOffset? issuedAt = null,
+        object? initialAdmin = null
+    )
+    {
+        var claims = new Dictionary<string, object> { ["sub"] = authUserId };
+        if (initialAdmin is not null)
+        {
+            claims["initial_admin"] = initialAdmin;
+        }
+
+        return Create(claims, audience, issuedAt);
+    }
 
     public static string CreateWithoutSubject() => Create([], Audience, issuedAt: null);
 

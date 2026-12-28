@@ -17,4 +17,7 @@ internal static class ClaimsPrincipalExtensions
         && unixSeconds <= DateTimeOffset.MaxValue.ToUnixTimeSeconds()
             ? DateTimeOffset.FromUnixTimeSeconds(unixSeconds)
             : null;
+
+    // JwtBearer turns a JSON boolean into lowercase text
+    public static bool IsInitialAdmin(this ClaimsPrincipal user) => user.HasClaim("initial_admin", "true");
 }

@@ -286,7 +286,7 @@ Danach schreibt `LiveStreamResult` den Strom: Status 200, `Content-Type: text/ev
 
 ## Admin-Bereich
 
-Alles, was der [Admin-Bereich](admin.md) außer der Konto-ID von der API braucht, liegt unter `/v1/admin` ([#324](https://github.com/Murmli/MurmliV2/issues/324)). Zugang hat nur ein Konto, das ein Mensch in der Datenbank freigeschaltet hat ([authentication.md](authentication.md#zugang-zum-admin-bereich)).
+Alles, was der [Admin-Bereich](admin.md) außer der Konto-ID von der API braucht, liegt unter `/v1/admin` ([#324](https://github.com/Murmli/MurmliV2/issues/324)). Zugang hat nur ein Konto mit der Rolle `admin`, wer sie wie bekommt, steht in [authentication.md](authentication.md#zugang-zum-admin-bereich).
 
 | Methode und Pfad | Antwort |
 | --- | --- |

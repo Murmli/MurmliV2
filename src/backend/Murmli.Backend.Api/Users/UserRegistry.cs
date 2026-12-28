@@ -33,6 +33,7 @@ internal sealed partial class UserRegistry(
     public async Task<User?> GetOrCreateAsync(
         string authUserId,
         DateTimeOffset? issuedAt,
+        bool isInitialAdmin,
         CancellationToken cancellationToken = default
     )
     {
@@ -55,7 +56,7 @@ internal sealed partial class UserRegistry(
             CreatedAt = now,
             LastRequestOn = DateOnly.FromDateTime(now.UtcDateTime),
             DisplayName = DisplayNames.CreateRandom(),
-            Roles = authUserId == adminOptions.Value.LocalTestUserId ? [UserRole.Admin] : [],
+            Roles = isInitialAdmin || authUserId == adminOptions.Value.LocalTestUserId ? [UserRole.Admin] : [],
         };
         context.Users.Add(user);
         creditLedger.AddStartingCredits(user.Id, startingCredits, now);

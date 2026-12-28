@@ -1,8 +1,11 @@
 using System.Buffers.Text;
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Aspire.Hosting.ApplicationModel;
+using Aspire.Hosting.JavaScript;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Murmli.Backend.Aspire.Tests.Infrastructure;
@@ -95,6 +98,91 @@ public sealed class AuthenticationTests(AppHostFixture appHost) : IDisposable
         );
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Theory(Timeout = 60_000)]
+    [InlineData(AppHostFixture.InitialAdminAppleSubject, HttpStatusCode.NoContent)]
+    [InlineData(AppHostFixture.InitialAdminGoogleSubject, HttpStatusCode.Forbidden)]
+    [InlineData("000002.invented-apple-id.0002", HttpStatusCode.Forbidden)]
+    public async Task SignInWithApple_NewAccount_HasAdminAccessOnlyWhenInitialAdminsNameItForApple(
+        string subject,
+        HttpStatusCode expectedStatusCode
+    )
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        using var signInResponse = await SignInWithAppleAsync(appleBundleIdentifier, subject, origin: null, cancellationToken);
+        using var tokenResponse = await GetTokenFromAppAsync(GetSessionToken(signInResponse), cancellationToken);
+        using var apiClient = appHost.App.CreateHttpClient("api");
+        apiClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer",
+            await ReadAccessTokenAsync(tokenResponse, cancellationToken)
+        );
+        using var getMeResponse = await apiClient.GetAsync("/v1/users/me", cancellationToken);
+        using var adminAccessResponse = await apiClient.GetAsync("/v1/admin/access", cancellationToken);
+
+        Assert.Equal((HttpStatusCode.OK, expectedStatusCode), (getMeResponse.StatusCode, adminAccessResponse.StatusCode));
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task GetToken_InitialAdmin_AddsNothingButTheClaim()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        using var signInResponse = await SignInWithAppleAsync(
+            appleBundleIdentifier,
+            AppHostFixture.InitialAdminAppleSubject,
+            origin: null,
+            cancellationToken
+        );
+        using var tokenResponse = await GetTokenFromAppAsync(GetSessionToken(signInResponse), cancellationToken);
+
+        Assert.Equal(
+            ["aud", "exp", "iat", "initial_admin", "iss", "sub"],
+            ReadClaimNames(await ReadAccessTokenAsync(tokenResponse, cancellationToken))
+        );
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task GetToken_InitialAdminLookupFails_ReturnsErrorInsteadOfToken()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var signInResponse = await SignInWithAppleAsync(appleBundleIdentifier, CreateAppleSubject(), origin: null, cancellationToken);
+
+        await ExecuteSqlAsync("""ALTER TABLE "better-auth".account RENAME TO unavailable_account""", cancellationToken);
+        try
+        {
+            using var tokenResponse = await GetTokenFromAppAsync(GetSessionToken(signInResponse), cancellationToken);
+
+            Assert.Equal(HttpStatusCode.InternalServerError, tokenResponse.StatusCode);
+        }
+        finally
+        {
+            await ExecuteSqlAsync("""ALTER TABLE "better-auth".unavailable_account RENAME TO account""", CancellationToken.None);
+        }
+    }
+
+    [Theory(Timeout = 60_000)]
+    [InlineData("apple:invented-a,", 2)]
+    [InlineData("apple:invented-a,facebook:invented-b", 2)]
+    [InlineData("google:invented/a", 1)]
+    public async Task StartAuth_UnreadableInitialAdmins_FailsWithoutRepeatingThem(string initialAdmins, int unreadableEntry)
+    {
+        var output = await StartAuthWithoutUrlAsync(initialAdmins, TestContext.Current.CancellationToken);
+
+        Assert.Contains($"INITIAL_ADMINS is unreadable at entry {unreadableEntry}.", output);
+        Assert.DoesNotContain("invented", output);
+    }
+
+    [Theory(Timeout = 60_000)]
+    [InlineData("none")]
+    [InlineData("")]
+    [InlineData(" ")]
+    public async Task StartAuth_NoInitialAdmins_GetsPastThem(string initialAdmins)
+    {
+        var output = await StartAuthWithoutUrlAsync(initialAdmins, TestContext.Current.CancellationToken);
+
+        Assert.Contains("BETTER_AUTH_URL is not set.", output);
     }
 
     [Fact(Timeout = 60_000)]
@@ -294,10 +382,9 @@ public sealed class AuthenticationTests(AppHostFixture appHost) : IDisposable
 
         using var tokenResponse = await GetTokenFromAppAsync(sessionToken, cancellationToken);
         Assert.Equal(HttpStatusCode.OK, tokenResponse.StatusCode);
-        var accessToken = (await tokenResponse.Content.ReadFromJsonAsync<JsonElement>(cancellationToken)).GetProperty("token").GetString()!;
+        var accessToken = await ReadAccessTokenAsync(tokenResponse, cancellationToken);
 
-        using var payload = JsonDocument.Parse(Base64Url.DecodeFromChars(accessToken.Split('.')[1]));
-        Assert.Equal(["aud", "exp", "iat", "iss", "sub"], payload.RootElement.EnumerateObject().Select(claim => claim.Name).Order());
+        Assert.Equal(["aud", "exp", "iat", "iss", "sub"], ReadClaimNames(accessToken));
 
         using var apiClient = appHost.App.CreateHttpClient("api");
         apiClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
@@ -327,9 +414,44 @@ public sealed class AuthenticationTests(AppHostFixture appHost) : IDisposable
 
     private static async Task<string?> ReadUserIdAsync(HttpResponseMessage tokenResponse, CancellationToken cancellationToken)
     {
-        var body = await tokenResponse.Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
-        using var payload = JsonDocument.Parse(Base64Url.DecodeFromChars(body.GetProperty("token").GetString()!.Split('.')[1]));
+        var accessToken = await ReadAccessTokenAsync(tokenResponse, cancellationToken);
+        using var payload = JsonDocument.Parse(Base64Url.DecodeFromChars(accessToken.Split('.')[1]));
         return payload.RootElement.GetProperty("sub").GetString();
+    }
+
+    private static string[] ReadClaimNames(string accessToken)
+    {
+        using var payload = JsonDocument.Parse(Base64Url.DecodeFromChars(accessToken.Split('.')[1]));
+        return [.. payload.RootElement.EnumerateObject().Select(claim => claim.Name).Order()];
+    }
+
+    private static async Task<string> ReadAccessTokenAsync(HttpResponseMessage tokenResponse, CancellationToken cancellationToken) =>
+        (await tokenResponse.Content.ReadFromJsonAsync<JsonElement>(cancellationToken)).GetProperty("token").GetString()!;
+
+    // Without BETTER_AUTH_URL auth ends right after it has read the list, before it touches the database
+    private async Task<string> StartAuthWithoutUrlAsync(string initialAdmins, CancellationToken cancellationToken)
+    {
+        var auth = appHost
+            .App.Services.GetRequiredService<DistributedApplicationModel>()
+            .Resources.OfType<NodeAppResource>()
+            .Single(resource => resource.Name == "auth");
+        var startInformation = new ProcessStartInfo("node", "src/main.ts")
+        {
+            WorkingDirectory = auth.WorkingDirectory,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            Environment =
+            {
+                ["INITIAL_ADMINS"] = initialAdmins,
+                ["MURMLI_PASSWORD"] = "never-used",
+                ["MURMLI_URI"] = "postgresql://never-used",
+            },
+        };
+
+        var result = await Process.RunAndCaptureTextAsync(startInformation, cancellationToken);
+
+        Assert.Equal(1, result.ExitStatus.ExitCode);
+        return result.StandardOutput + result.StandardError;
     }
 
     private async Task AgeSessionByTwoDaysAsync(string cookie, CancellationToken cancellationToken)

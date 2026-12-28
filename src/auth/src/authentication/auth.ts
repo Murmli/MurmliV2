@@ -3,6 +3,7 @@ import { bearer, jwt } from "better-auth/plugins";
 import { PostgresDialect } from "kysely";
 import { pool } from "../infrastructure/database.ts";
 import { requireEnvironment } from "../infrastructure/environment.ts";
+import { isInitialAdmin } from "./initial-admins.ts";
 
 export const baseURL = requireEnvironment("BETTER_AUTH_URL");
 export const adminOrigin = requireEnvironment("ADMIN_ORIGIN");
@@ -66,8 +67,9 @@ export const auth = betterAuth({
 			jwt: {
 				issuer: baseURL,
 				audience: requireEnvironment("JWT_AUDIENCE"),
-				// An empty payload keeps email and name out of the token
-				definePayload: () => ({}),
+				// Without definePayload the token would carry email and name
+				definePayload: async ({ user }) =>
+					(await isInitialAdmin(user.id)) ? { initial_admin: true } : {},
 			},
 		}),
 	],
