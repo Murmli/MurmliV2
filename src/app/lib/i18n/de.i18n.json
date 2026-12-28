@@ -128,6 +128,9 @@
         "confirm": "Speichern",
         "cancel": "Abbrechen"
       },
+      "accountId": "Konto-ID",
+      "copyAccountId": "Kopieren",
+      "accountIdCopied": "Konto-ID kopiert",
       "signOut": "Abmelden",
       "signOutOfflineDialog": {
         "title": "Server nicht erreichbar",
@@ -159,6 +162,7 @@
       "feedbackDescription": "Ideen, Fehler, Lob",
       "feedbackSubject": "Feedback zu Murmli (Version $version)",
       "feedbackSubjectWithoutVersion": "Feedback zu Murmli",
+      "feedbackAccountId": "Konto-ID: $id",
       "feedbackFailedDialog": {
         "title": "Mail-App lässt sich nicht öffnen",
         "message": "Schreib uns gern direkt an $address.",

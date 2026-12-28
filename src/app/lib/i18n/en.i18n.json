@@ -128,6 +128,9 @@
         "confirm": "Save",
         "cancel": "Cancel"
       },
+      "accountId": "Account ID",
+      "copyAccountId": "Copy",
+      "accountIdCopied": "Account ID copied",
       "signOut": "Sign out",
       "signOutOfflineDialog": {
         "title": "Server unreachable",
@@ -159,6 +162,7 @@
       "feedbackDescription": "Ideas, bugs, praise",
       "feedbackSubject": "Feedback on Murmli (version $version)",
       "feedbackSubjectWithoutVersion": "Feedback on Murmli",
+      "feedbackAccountId": "Account ID: $id",
       "feedbackFailedDialog": {
         "title": "Couldn't open a mail app",
         "message": "Feel free to write to us directly at $address.",

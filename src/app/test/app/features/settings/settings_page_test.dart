@@ -1,14 +1,19 @@
 import 'package:app/app/core/authentication/account.dart';
+import 'package:app/app/core/authentication/signed_in_account_provider.dart';
 import 'package:app/app/core/crash_reporting/crash_reporter_provider.dart';
+import 'package:app/app/core/lifecycle/app_foreground_provider.dart';
 import 'package:app/app/core/storage/preference_keys.dart';
 import 'package:app/app/features/settings/account_page.dart';
 import 'package:app/app/features/settings/providers/external_url_launcher_provider.dart';
 import 'package:app/app/features/settings/settings_page.dart';
+import 'package:app/app/features/settings/widgets/about_section.dart';
 import 'package:app/app/ui_kit/foundations/app_haptics.dart';
+import 'package:app/app/ui_kit/foundations/app_theme.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:hooks_riverpod/misc.dart' show Override;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../helpers/account_profiles.dart';
@@ -176,24 +181,31 @@ void main() {
     });
 
     group('sending feedback', () {
-      Future<void> tapFeedback(
+      Future<ProviderContainer> tapFeedback(
         WidgetTester tester,
-        ExternalUrlLauncher launcher,
-      ) async {
-        await pumpApp(
+        ExternalUrlLauncher launcher, {
+        bool networkAvailable = true,
+        List<Override> overrides = const [],
+      }) async {
+        final container = await pumpApp(
           tester,
           signedInAccount: const Account(id: 'account'),
-          overrides: [externalUrlLauncherProvider.overrideWithValue(launcher)],
+          networkAvailable: networkAvailable,
+          overrides: [
+            externalUrlLauncherProvider.overrideWithValue(launcher),
+            ...overrides,
+          ],
         );
         await tester.tap(
           find.byTooltip(germanTranslations.home.settingsTooltip),
         );
         await tester.pumpAndSettle();
         await tapRow(tester, translations.about.feedback);
+        return container;
       }
 
       testWidgets(
-        'opens a mail to support with the app version in the subject and nothing about the account',
+        'opens a mail to support with the app version in the subject and the account ID only in the text',
         (tester) async {
           final launched = <Uri>[];
           await tapFeedback(tester, (uri) async {
@@ -204,11 +216,75 @@ void main() {
           expect(
             launched.single.toString(),
             'mailto:support@murmli.de?subject=Feedback%20zu%20Murmli%20'
-            '(Version%20$pumpedAppVersion%20($pumpedBuildNumber))',
+            '(Version%20$pumpedAppVersion%20($pumpedBuildNumber))'
+            '&body=%0D%0A%0D%0AKonto-ID%3A%20account',
           );
           expect(find.byType(Dialog), findsNothing);
         },
       );
+
+      testWidgets('without an account the mail opens without a text', (
+        tester,
+      ) async {
+        final launched = <Uri>[];
+        final container = await pumpApp(
+          tester,
+          overrides: [
+            externalUrlLauncherProvider.overrideWithValue((uri) async {
+              launched.add(uri);
+              return true;
+            }),
+          ],
+        );
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: TranslationProvider(
+              child: MaterialApp(
+                theme: AppTheme.light,
+                home: const Scaffold(body: AboutSection()),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text(translations.about.feedback));
+        await tester.pumpAndSettle();
+
+        expect(
+          launched.single.toString(),
+          'mailto:support@murmli.de?subject=Feedback%20zu%20Murmli%20'
+          '(Version%20$pumpedAppVersion%20($pumpedBuildNumber))',
+        );
+      });
+
+      testWidgets('after a switch of the account the mail names only the new '
+          'ID', (tester) async {
+        final launched = <Uri>[];
+        final container = await tapFeedback(
+          tester,
+          (uri) async {
+            launched.add(uri);
+            return true;
+          },
+          networkAvailable: false,
+          overrides: [
+            appForegroundProvider.overrideWithBuild((ref, notifier) => false),
+          ],
+        );
+
+        container.read(signedInAccountProvider.notifier).state = const Account(
+          id: 'new-id',
+        );
+        await tester.pumpAndSettle();
+        await tapRow(tester, translations.about.feedback);
+
+        expect(
+          [for (final uri in launched) uri.queryParameters['body']],
+          ['\r\n\r\nKonto-ID: account', '\r\n\r\nKonto-ID: new-id'],
+        );
+      });
 
       for (final (scenario, launcher) in [
         ('no mail app opens', (Uri uri) async => false),
