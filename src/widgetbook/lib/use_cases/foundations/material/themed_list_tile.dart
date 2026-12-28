@@ -10,8 +10,6 @@ import 'package:murmli_widgetbook/support/group_card.dart';
 import 'package:murmli_widgetbook/support/state_cell.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
-const _cellWidth = 280.0;
-
 @widgetbook.UseCase(
   name: 'List tile',
   type: AppTheme,
@@ -30,19 +28,19 @@ Widget themedListTile(BuildContext context) {
           children: [
             StateCell(
               label: 'Default',
-              width: _cellWidth,
+              width: stateCellWidth,
               child: _Tile(ListTile(title: title, onTap: () {})),
             ),
             StateCell(
               label: 'With subtitle',
-              width: _cellWidth,
+              width: stateCellWidth,
               child: _Tile(
                 ListTile(title: title, subtitle: subtitle, onTap: () {}),
               ),
             ),
             StateCell(
               label: 'Selected (check from ListEntry)',
-              width: _cellWidth,
+              width: stateCellWidth,
               child: _Tile(
                 ListTile(
                   title: title,
@@ -59,7 +57,7 @@ Widget themedListTile(BuildContext context) {
             ),
             StateCell(
               label: 'Disabled',
-              width: _cellWidth,
+              width: stateCellWidth,
               child: _Tile(
                 ListTile(
                   title: title,

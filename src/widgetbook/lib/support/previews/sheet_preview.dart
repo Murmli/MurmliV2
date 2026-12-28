@@ -1,22 +1,18 @@
 import 'dart:async';
 
 import 'package:app/app/ui_kit/components/sheets/bottom_sheet_frame.dart';
-import 'package:app/app/ui_kit/foundations/app_colors.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:material_ui/material_ui.dart';
 
 class SheetPreview extends StatelessWidget {
   const SheetPreview({required this.builder, super.key});
 
-  static const double _handleWidth = 36;
-  static const double _handleHeight = 4;
-
   final Widget Function(BuildContext context, ValueChanged<Object?> close)
   builder;
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
+    final sheetTheme = Theme.of(context).bottomSheetTheme;
     return Column(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -28,12 +24,8 @@ class SheetPreview extends StatelessWidget {
         ),
         Flexible(
           child: Material(
-            color: colors.surface,
-            shape: const RoundedRectangleBorder(
-              borderRadius: BorderRadius.vertical(
-                top: Radius.circular(AppRadius.extraLarge),
-              ),
-            ),
+            color: sheetTheme.backgroundColor,
+            shape: sheetTheme.shape,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -46,12 +38,11 @@ class SheetPreview extends StatelessWidget {
                       ),
                       child: DecoratedBox(
                         decoration: ShapeDecoration(
-                          color: colors.line,
+                          color: sheetTheme.dragHandleColor,
                           shape: const StadiumBorder(),
                         ),
-                        child: const SizedBox(
-                          width: _handleWidth,
-                          height: _handleHeight,
+                        child: SizedBox.fromSize(
+                          size: sheetTheme.dragHandleSize,
                         ),
                       ),
                     ),

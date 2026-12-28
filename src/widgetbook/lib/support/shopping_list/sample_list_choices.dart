@@ -2,7 +2,7 @@ import 'package:app/app/features/shopping_list/models/lists/shopping_list_choice
 import 'package:app/app/features/shopping_list/models/lists/shopping_list_summary.dart';
 import 'package:app/app/features/shopping_list/models/writing/shopping_limits.dart';
 
-const _longNameLength = 100;
+import 'sample_list_names.dart';
 
 const _baseNames = [
   'Wocheneinkauf',
@@ -48,9 +48,6 @@ const _baseNames = [
   'Italienische Küche',
   'Dessertbüfett',
 ];
-
-String _longName(String seed) =>
-    List.filled(_longNameLength, seed).join(' ').substring(0, _longNameLength);
 
 int _openItemCount(int index) => switch (index % 5) {
   0 || 4 => 0,
@@ -121,8 +118,8 @@ List<ShoppingListSummary> limitSampleLists() =>
 List<ShoppingListSummary> manySampleLists() {
   final names = _baseNames.take(maxOwnListsPerAccount).toList();
   names[3] = '';
-  names[10] = _longName('Wocheneinkauf');
-  names[20] = _longName('Gartenfest');
+  names[10] = longSampleListNameOf('Wocheneinkauf');
+  names[20] = longSampleListNameOf('Gartenfest');
   return _summaries(names);
 }
 

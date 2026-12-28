@@ -7,8 +7,6 @@ import 'package:murmli_widgetbook/support/group_card.dart';
 import 'package:murmli_widgetbook/support/state_cell.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
-const _cellWidth = 280.0;
-
 @widgetbook.UseCase(
   name: 'Buttons',
   type: AppTheme,
@@ -55,12 +53,12 @@ class _ButtonRow extends StatelessWidget {
       children: [
         StateCell(
           label: 'Enabled',
-          width: _cellWidth,
+          width: stateCellWidth,
           child: buttonBuilder(() {}),
         ),
         StateCell(
           label: 'Disabled',
-          width: _cellWidth,
+          width: stateCellWidth,
           child: buttonBuilder(null),
         ),
       ],

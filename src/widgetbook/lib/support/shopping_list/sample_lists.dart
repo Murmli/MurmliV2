@@ -1,8 +1,20 @@
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
 import 'package:app/app/features/shopping_list/models/items/recipe_link.dart';
 import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
+import 'package:app/app/features/shopping_list/models/lists/shopping_list_summary.dart';
 
 import 'sample_items.dart';
+
+const singleSampleList = [
+  ShoppingListSummary(
+    id: 'sample-list',
+    name: 'Wocheneinkauf',
+    openItemCount: 0,
+    itemCount: 0,
+    isOwned: true,
+    isShared: false,
+  ),
+];
 
 final filledSampleItems = [
   sampleShoppingItem(

@@ -8,8 +8,6 @@ import 'package:murmli_widgetbook/support/group_card.dart';
 import 'package:murmli_widgetbook/support/state_cell.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
-const _cellWidth = 280.0;
-
 @widgetbook.UseCase(
   name: 'Input field',
   type: AppTheme,
@@ -30,17 +28,17 @@ Widget themedInputField(BuildContext context) {
             children: [
               StateCell(
                 label: 'Enabled',
-                width: _cellWidth,
+                width: stateCellWidth,
                 child: TextField(decoration: decoration),
               ),
               StateCell(
                 label: 'Focused',
-                width: _cellWidth,
+                width: stateCellWidth,
                 child: InputDecorator(decoration: decoration, isFocused: true),
               ),
               StateCell(
                 label: 'Filled',
-                width: _cellWidth,
+                width: stateCellWidth,
                 child: TextFormField(
                   initialValue: label,
                   decoration: decoration,
@@ -48,7 +46,7 @@ Widget themedInputField(BuildContext context) {
               ),
               StateCell(
                 label: 'Error',
-                width: _cellWidth,
+                width: stateCellWidth,
                 child: TextField(
                   decoration: InputDecoration(
                     labelText: label,
@@ -59,7 +57,7 @@ Widget themedInputField(BuildContext context) {
               ),
               StateCell(
                 label: 'Disabled',
-                width: _cellWidth,
+                width: stateCellWidth,
                 child: TextField(enabled: false, decoration: decoration),
               ),
             ],

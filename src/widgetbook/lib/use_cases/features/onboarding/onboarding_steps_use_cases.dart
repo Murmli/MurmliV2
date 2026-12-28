@@ -3,9 +3,9 @@ import 'package:app/app/features/onboarding/views/google_sign_in_button_view.dar
 import 'package:app/app/features/onboarding/views/onboarding_step_layout.dart';
 import 'package:app/app/features/onboarding/views/sign_in_step_view.dart';
 import 'package:app/app/features/onboarding/views/welcome_step_view.dart';
-import 'package:app/app/features/settings/views/compact_crash_reporting_switch_view.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:murmli_widgetbook/support/settings/compact_crash_reporting_switch_demo.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
 @widgetbook.UseCase(
@@ -38,24 +38,5 @@ Widget defaultWelcomeStepView(BuildContext context) =>
 Widget defaultSignInStepView(BuildContext context) => SignInStepView(
   onBack: () {},
   signInOptions: GoogleSignInButtonView(isSigningIn: false, onPressed: () {}),
-  crashReportingSwitch: const _CompactCrashReportingSwitch(),
+  crashReportingSwitch: const CompactCrashReportingSwitchDemo(),
 );
-
-class _CompactCrashReportingSwitch extends StatefulWidget {
-  const _CompactCrashReportingSwitch();
-
-  @override
-  State<_CompactCrashReportingSwitch> createState() =>
-      _CompactCrashReportingSwitchState();
-}
-
-class _CompactCrashReportingSwitchState
-    extends State<_CompactCrashReportingSwitch> {
-  bool _isEnabled = true;
-
-  @override
-  Widget build(BuildContext context) => CompactCrashReportingSwitchView(
-    value: _isEnabled,
-    onChanged: (isEnabled) => setState(() => _isEnabled = isEnabled),
-  );
-}

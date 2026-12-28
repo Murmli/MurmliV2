@@ -7,8 +7,6 @@ import 'package:murmli_widgetbook/support/group_card.dart';
 import 'package:murmli_widgetbook/support/state_cell.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
-const _cellWidth = 280.0;
-
 @widgetbook.UseCase(
   name: 'Switch',
   type: AppTheme,
@@ -26,17 +24,17 @@ Widget themedSwitch(BuildContext context) {
           children: [
             StateCell(
               label: 'On',
-              width: _cellWidth,
+              width: stateCellWidth,
               child: _SwitchCell(label: label, initialValue: true),
             ),
             StateCell(
               label: 'Off',
-              width: _cellWidth,
+              width: stateCellWidth,
               child: _SwitchCell(label: label, initialValue: false),
             ),
             StateCell(
               label: 'On, disabled',
-              width: _cellWidth,
+              width: stateCellWidth,
               child: _SwitchCell(
                 label: label,
                 initialValue: true,
@@ -45,7 +43,7 @@ Widget themedSwitch(BuildContext context) {
             ),
             StateCell(
               label: 'Off, disabled',
-              width: _cellWidth,
+              width: stateCellWidth,
               child: _SwitchCell(
                 label: label,
                 initialValue: false,
