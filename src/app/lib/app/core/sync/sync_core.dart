@@ -227,21 +227,11 @@ class SyncCore {
       if (commands.length != commandIds.toSet().length) {
         return false;
       }
+      if (await _hasLaterCommand(commands)) {
+        return false;
+      }
       final serverFieldsByRecord = <String, Map<String, Object?>>{};
       for (final command in commands) {
-        final laterCommand =
-            await (_database.select(_database.syncCommands)
-                  ..where(
-                    (later) =>
-                        later.recordId.equals(command.recordId) &
-                        later.sequence.isBiggerThanValue(command.sequence) &
-                        later.id.isNotIn(commandIds),
-                  )
-                  ..limit(1))
-                .getSingleOrNull();
-        if (laterCommand != null) {
-          return false;
-        }
         if (_holds.serverChangeOf(command.recordId) case (:final fields)) {
           if (fields == null || command.kind != SyncCommandKind.delete.name) {
             return false;
@@ -263,6 +253,24 @@ class SyncCore {
       _holds.forget(commandIds);
     }
     return withdrawn;
+  }
+
+  /// Whether a command outside [commands] targets one of their records and was
+  /// queued after one of them.
+  Future<bool> _hasLaterCommand(List<SyncCommand> commands) async {
+    final firstSequenceByRecord = _firstSequenceByRecord(commands);
+    final otherCommands =
+        await (_database.select(_database.syncCommands)..where(
+              (other) =>
+                  other.recordId.isIn(firstSequenceByRecord.keys) &
+                  other.id.isNotIn([
+                    for (final command in commands) command.id,
+                  ]),
+            ))
+            .get();
+    return otherCommands.any(
+      (other) => other.sequence > firstSequenceByRecord[other.recordId]!,
+    );
   }
 
   /// Keeps every held command back for at least [hold] from now, as a held
@@ -627,14 +635,7 @@ class SyncCore {
     final heldCommands = await (_database.select(
       _database.syncCommands,
     )..where((command) => command.id.isIn(heldCommandIds))).get();
-    final firstHeldSequenceByRecord = <String, int>{};
-    for (final command in heldCommands) {
-      firstHeldSequenceByRecord.update(
-        command.recordId,
-        (sequence) => min(sequence, command.sequence),
-        ifAbsent: () => command.sequence,
-      );
-    }
+    final firstHeldSequenceByRecord = _firstSequenceByRecord(heldCommands);
     if (firstHeldSequenceByRecord.isEmpty) {
       return null;
     }
@@ -1017,6 +1018,18 @@ class _RoundLog {
     SyncRoundAccountGone() => 'accountGone',
     SyncRoundAppVersionUnsupported() => 'appVersionUnsupported',
   };
+}
+
+Map<String, int> _firstSequenceByRecord(List<SyncCommand> commands) {
+  final firstSequenceByRecord = <String, int>{};
+  for (final command in commands) {
+    firstSequenceByRecord.update(
+      command.recordId,
+      (sequence) => min(sequence, command.sequence),
+      ifAbsent: () => command.sequence,
+    );
+  }
+  return firstSequenceByRecord;
 }
 
 int _encodedLength(Object? json) => utf8.encode(jsonEncode(json)).length;

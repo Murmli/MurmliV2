@@ -441,6 +441,38 @@ void main() {
       },
     );
 
+    test('several cannot be withdrawn once a later command targets the record '
+        'of one of them', () async {
+      final otherCommandId = await harness.setField(
+        testNote,
+        'other-note',
+        'checked',
+        hold: hold,
+      );
+      final commandId = await harness.setField(
+        testNote,
+        'server-note',
+        'checked',
+        hold: hold,
+      );
+      final laterCommandId = await harness.setField(
+        testNote,
+        'server-note',
+        'edited',
+      );
+
+      final withdrawn = await harness.core.withdraw([
+        otherCommandId,
+        commandId,
+      ], (_) async => fail('must not restore'));
+
+      expect(withdrawn, isFalse);
+      expect(
+        [for (final command in await harness.readCommands()) command.id],
+        [otherCommandId, commandId, laterCommandId],
+      );
+    });
+
     test('cannot be withdrawn after a full state without its record', () async {
       final commandId = await harness.setField(
         testNote,
