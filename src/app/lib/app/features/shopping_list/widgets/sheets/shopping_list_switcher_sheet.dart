@@ -50,12 +50,19 @@ class ShoppingListSwitcherSheet extends HookConsumerWidget {
       lists: sortByRecentlyOpened(unorderedChoices.lists, openedTimes),
     );
     final openedList = ref.read(openedShoppingListProvider.notifier);
+    final vanished = ref.watch(
+      openedShoppingListProvider.select((state) => state.notice),
+    );
+    final isCurrent = ModalRoute.of(context)?.isCurrent ?? false;
+    if (vanished != null && !vanished.isShown && isCurrent) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        openedList.markNoticeShown();
+      });
+    }
     return ShoppingListSwitcherView(
       choices: choices,
       ownListLimit: maxOwnListsPerAccount,
-      vanished: ref.watch(
-        openedShoppingListProvider.select((state) => state.notice),
-      ),
+      vanished: vanished,
       onOpenList: (listId) {
         openedList.open(listId);
         close(null);

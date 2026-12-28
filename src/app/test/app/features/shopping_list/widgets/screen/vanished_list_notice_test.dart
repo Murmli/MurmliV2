@@ -18,6 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../helpers/lifecycle.dart';
 import '../../../../../helpers/shopping_list/invitations.dart';
 import '../../../../../helpers/shopping_list/shopping_list_tab.dart';
 import '../../data/lists/drift_shopping_list_repository_test.dart'
@@ -44,23 +45,35 @@ void main() {
   Future<void> removeFromOutside(
     WidgetTester tester,
     ProviderContainer container,
-    String listId,
-  ) async {
+    String listId, {
+    String? otherListId,
+    String? listIdOfRejectedChange,
+  }) async {
     final database = container.read(appDatabaseProvider);
     await tester.runAsync(
       () => database.transaction(() async {
-        final list = await (database.select(
-          database.shoppingLists,
-        )..where((table) => table.id.equals(listId))).getSingle();
-        await (database.delete(
-          database.shoppingLists,
-        )..where((table) => table.id.equals(listId))).go();
-        await insertSyncNotice(
-          database,
-          SyncNoticeKind.removedScope,
-          scopeId: listId,
-          label: list.name,
-        );
+        for (final removedListId in [listId, ?otherListId]) {
+          final list = await (database.select(
+            database.shoppingLists,
+          )..where((table) => table.id.equals(removedListId))).getSingle();
+          await (database.delete(
+            database.shoppingLists,
+          )..where((table) => table.id.equals(removedListId))).go();
+          await insertSyncNotice(
+            database,
+            SyncNoticeKind.removedScope,
+            scopeId: removedListId,
+            label: list.name,
+          );
+        }
+        if (listIdOfRejectedChange != null) {
+          await insertSyncNotice(
+            database,
+            SyncNoticeKind.rejectedCommand,
+            scopeId: listIdOfRejectedChange,
+            reason: 'invalid',
+          );
+        }
       }),
     );
     await tester.pumpAndSettle();
@@ -84,6 +97,11 @@ void main() {
   void expectSwitcherWithNotice() {
     expect(find.byType(ShoppingListSwitcherView), findsOneWidget);
     expect(find.text(unavailable(name: 'Alpha')), findsOneWidget);
+  }
+
+  Future<void> closeSwitcher(WidgetTester tester) async {
+    await tester.tapAt(const Offset(5, 5));
+    await settleShoppingWrite(tester);
   }
 
   group('vanished list notice', () {
@@ -283,6 +301,136 @@ void main() {
 
       expect(container.read(openedShoppingListProvider).notice, isNull);
       expect(find.byType(ShoppingListSwitcherView), findsNothing);
+    });
+
+    testWidgets('a switcher that was already open shows the notice and stays '
+        'closed afterwards', (tester) async {
+      final (container, alphaId) = await openTabWithAlphaAndBeta(tester);
+      final database = container.read(appDatabaseProvider);
+      await tester.tap(inHeader(find.text('Alpha')));
+      await tester.pumpAndSettle();
+      expect(find.byType(ShoppingListSwitcherView), findsOneWidget);
+
+      await removeFromOutside(tester, container, alphaId);
+      await settleShoppingWrite(tester);
+
+      expectSwitcherWithNotice();
+      expect(await readSyncNoticeIds(tester, database), isEmpty);
+
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+      for (var frame = 0; frame < 5; frame++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+
+      expect(find.byType(ShoppingListSwitcherView), findsNothing);
+      expect(container.read(openedShoppingListProvider).notice, isNull);
+    });
+
+    testWidgets('a notice arriving under a rename dialog of the switcher is '
+        'settled once the dialog closes', (tester) async {
+      final (container, alphaId) = await openTabWithAlphaAndBeta(tester);
+      final database = container.read(appDatabaseProvider);
+      await tester.tap(inHeader(find.text('Alpha')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byTooltip(shoppingList.lists.renameList(name: 'Beta')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(TextInputDialog), findsOneWidget);
+
+      await removeFromOutside(tester, container, alphaId);
+      await settleShoppingWrite(tester);
+
+      expect(find.byType(TextInputDialog), findsOneWidget);
+      expect(await readSyncNoticeIds(tester, database), hasLength(1));
+
+      await tester.tapAt(const Offset(5, 5));
+      await settleShoppingWrite(tester);
+
+      expect(find.byType(TextInputDialog), findsNothing);
+      expectSwitcherWithNotice();
+      expect(await readSyncNoticeIds(tester, database), isEmpty);
+
+      await closeSwitcher(tester);
+
+      expect(find.byType(ShoppingListSwitcherView), findsNothing);
+    });
+
+    testWidgets('another list removed together with the opened one is named '
+        'after the switcher closes', (tester) async {
+      final (container, alphaId) = await openTabWithAlphaAndBeta(tester);
+      final database = container.read(appDatabaseProvider);
+      final gammaId = await createShoppingList(tester, container, 'Gamma');
+
+      await removeFromOutside(tester, container, alphaId, otherListId: gammaId);
+      await settleShoppingWrite(tester);
+
+      expectSwitcherWithNotice();
+      expect(find.byType(SnackBar), findsNothing);
+      expect(await readSyncNoticeIds(tester, database), hasLength(1));
+
+      await closeSwitcher(tester);
+
+      expect(find.byType(ShoppingListSwitcherView), findsNothing);
+      expect(find.text(unavailable(name: 'Gamma')), findsOneWidget);
+      expect(await readSyncNoticeIds(tester, database), isEmpty);
+    });
+
+    testWidgets('a change rejected together with the removal of the opened '
+        'list is reported after the switcher closes', (tester) async {
+      final (container, alphaId) = await openTabWithAlphaAndBeta(tester);
+      final database = container.read(appDatabaseProvider);
+
+      await removeFromOutside(
+        tester,
+        container,
+        alphaId,
+        listIdOfRejectedChange: 'other-list',
+      );
+      await settleShoppingWrite(tester);
+
+      expectSwitcherWithNotice();
+      expect(find.byType(SnackBar), findsNothing);
+      expect(await readSyncNoticeIds(tester, database), hasLength(1));
+
+      await closeSwitcher(tester);
+
+      expect(find.byType(ShoppingListSwitcherView), findsNothing);
+      expect(find.text(shoppingList.unappliedChanges.general), findsOneWidget);
+      expect(await readSyncNoticeIds(tester, database), isEmpty);
+    });
+
+    testWidgets('a list removed in the background opens the switcher after '
+        'returning to the foreground', (tester) async {
+      final (container, alphaId) = await openTabWithAlphaAndBeta(tester);
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+      ]) {
+        await changeLifecycleState(tester, state);
+      }
+
+      await removeFromOutside(tester, container, alphaId);
+
+      expect(find.byType(ShoppingListSwitcherView), findsNothing);
+
+      for (final state in [
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        await changeLifecycleState(tester, state);
+      }
+      await settleShoppingWrite(tester);
+
+      expectSwitcherWithNotice();
+      expect(find.byType(SnackBar), findsNothing);
+      expect(
+        await readSyncNoticeIds(tester, container.read(appDatabaseProvider)),
+        isEmpty,
+      );
     });
 
     testWidgets('a list synced in while the switcher shows the notice does not '
