@@ -430,6 +430,21 @@ void main() {
         expect(server.operationIdsOf(path).toSet(), hasLength(2));
         expect(isInvitationRemembered(), isTrue);
       });
+
+      test('gets no second attempt when the dialog closes during the round for '
+          'an unknown list', () async {
+        answerWith((_) async => problem(404, 'scope-not-found'));
+        final gate = server.syncGate = Completer();
+        open(change);
+        await confirm(change);
+        expect(paths(), [path, _syncPath]);
+
+        notifierOf(change).abandon();
+        gate.complete();
+        await settle();
+
+        expect(paths(), [path, _syncPath]);
+      });
     });
   }
 
