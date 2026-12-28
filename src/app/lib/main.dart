@@ -12,6 +12,7 @@ import 'app/core/haptics/haptics_enabled_provider.dart';
 import 'app/core/logging/talker_provider.dart';
 import 'app/core/storage/preference_keys.dart';
 import 'app/core/storage/shared_preferences_provider.dart';
+import 'app/core/sync/live/live_connection.dart';
 import 'app/core/sync/sync_core.dart';
 import 'app/core/sync/sync_scheduler.dart';
 import 'app/features/settings/providers/account_settings_sync_provider.dart';
@@ -49,6 +50,7 @@ Future<void> main() async {
     ..read(hapticsEnabledProvider)
     ..read(syncCoreProvider)
     ..read(syncSchedulerProvider)
+    ..read(liveConnectionProvider)
     ..read(accountSettingsSyncProvider);
   await container.read(selectedAppLanguageProvider).apply();
 
