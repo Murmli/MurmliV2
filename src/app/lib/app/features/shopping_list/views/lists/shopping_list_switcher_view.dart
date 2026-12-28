@@ -13,6 +13,7 @@ import '../../../../ui_kit/foundations/app_typography.dart';
 import '../../models/lists/shopping_list_choices.dart';
 import '../../models/lists/shopping_list_summary.dart';
 import '../../models/lists/vanished_shopping_list.dart';
+import '../../models/writing/shopping_limits.dart';
 import 'open_item_count_label.dart';
 import 'shopping_list_name.dart';
 
@@ -23,7 +24,6 @@ class ShoppingListSwitcherView extends HookWidget {
     required this.onRenameList,
     required this.onCreateList,
     required this.onJoinList,
-    required this.ownListLimit,
     this.vanished,
     this.onClosed,
     super.key,
@@ -35,7 +35,6 @@ class ShoppingListSwitcherView extends HookWidget {
   final ValueChanged<String> onRenameList;
   final VoidCallback onCreateList;
   final VoidCallback onJoinList;
-  final int ownListLimit;
 
   /// Runs once after the view has left the tree, and only when a vanished list
   /// was shown. The host acknowledges the notice here.
@@ -75,7 +74,7 @@ class ShoppingListSwitcherView extends HookWidget {
           ),
           if (choices.isAtOwnListLimit)
             Text(
-              listTranslations.limitReachedHint(max: ownListLimit),
+              listTranslations.limitReachedHint(max: maxOwnListsPerAccount),
               textAlign: TextAlign.center,
               style: AppTypography.smallLabel.copyWith(
                 color: context.colors.inkSecondary,
