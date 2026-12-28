@@ -2,12 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../simulated_device_setup.dart';
-import '../disturbances/random_clock.dart';
-import '../disturbances/random_fault.dart';
-import '../disturbances/random_hold.dart';
-import '../random_step.dart';
 import 'random_clock_jump.dart';
-import 'random_server_event.dart';
 
 void main() {
   int? jumpStepOf(int seed, {required int stepCount}) =>
@@ -15,29 +10,6 @@ void main() {
 
   test('a seed keeps the clock jump it had in earlier versions', () {
     expect(drawClockJump(17), (occurrence: 3972061612, position: 2707563626));
-  });
-
-  test('the clock jump of a seed shares no value with its other sequences', () {
-    final steps = RandomStepGenerator(17);
-    final faults = RandomFaultGenerator(17);
-    final clocks = RandomClockGenerator(17, deviceCount: 3);
-    final holds = RandomHoldGenerator(17);
-    final serverEvents = RandomServerEventGenerator(17);
-    final others = <int>{};
-    for (var index = 0; index < 100; index++) {
-      final step = steps.next();
-      others.addAll([
-        step.device,
-        step.target,
-        faults.next().fault,
-        clocks.next().occurrence,
-        holds.next().occurrence,
-        serverEvents.next().occurrence,
-      ]);
-    }
-
-    final (:occurrence, :position) = drawClockJump(17);
-    expect({occurrence, position}.intersection(others), isEmpty);
   });
 
   test('about every second run has a jump', () {

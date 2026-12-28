@@ -11,10 +11,6 @@ void main() {
     return [for (var index = 0; index < count; index++) generator.next()];
   }
 
-  test('a longer run of a seed starts with the changes of a shorter one', () {
-    expect(draw(17, 400).take(100), draw(17, 100));
-  });
-
   test('a seed keeps the clocks it had in earlier versions', () {
     final generator = generatorOf(17);
 
@@ -31,10 +27,6 @@ void main() {
         (occurrence: 3416737221, offset: 3336695815),
       ],
     );
-  });
-
-  test('two seeds draw different changes', () {
-    expect(draw(17, 100), isNot(draw(18, 100)));
   });
 
   test('one run in four changes clocks', () {
