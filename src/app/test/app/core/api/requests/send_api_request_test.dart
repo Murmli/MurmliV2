@@ -10,6 +10,7 @@ import 'package:app/app/core/logging/talker_provider.dart';
 import 'package:dio/dio.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../../../../helpers/authentication.dart';
 import '../../../../helpers/fakes/http_client_adapter.dart';
@@ -130,5 +131,14 @@ void main() {
         .join('\n');
     expect(log, contains(path));
     expect(log, isNot(contains('hidden')));
+  });
+
+  test('the text of an answer and of a state around it hides the body', () {
+    const answer = ApiAnswered({'link': 'hidden-link'});
+
+    final text = '$answer ${const AsyncData<ApiRequestResult>(answer)}';
+
+    expect(text, contains('ApiAnswered'));
+    expect(text, isNot(contains('hidden')));
   });
 }

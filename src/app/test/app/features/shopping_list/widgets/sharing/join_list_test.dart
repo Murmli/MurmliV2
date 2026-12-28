@@ -293,11 +293,11 @@ void main() {
               429,
               'rate-limited',
               headers: {
-                'retry-after': ['42'],
+                'retry-after': ['90'],
               },
             ),
             title: errors.rateLimited.title,
-            hint: errors.rateLimited.hintAfter(n: 42),
+            hint: errors.rateLimited.hintAfter(duration: '2 Minuten'),
             isRetryable: true,
           ),
           (

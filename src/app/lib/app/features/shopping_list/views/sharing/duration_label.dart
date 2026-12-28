@@ -1,4 +1,4 @@
-import '../../../../../../i18n/strings.g.dart';
+import '../../../../../i18n/strings.g.dart';
 
 /// Whole minutes, rounded up, and seconds only below one minute.
 String durationLabel(Translations translations, Duration duration) {

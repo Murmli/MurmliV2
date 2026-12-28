@@ -1,7 +1,7 @@
 import '../../../../../../i18n/strings.g.dart';
 import '../../../models/sharing/members/membership_change.dart';
 import '../../../models/sharing/members/membership_change_state.dart';
-import '../invite/duration_label.dart';
+import '../duration_label.dart';
 
 ({String title, String message, String confirmLabel}) membershipChangeText(
   Translations translations,

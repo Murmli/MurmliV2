@@ -1,4 +1,4 @@
-import 'package:app/app/features/shopping_list/views/sharing/invite/duration_label.dart';
+import 'package:app/app/features/shopping_list/views/sharing/duration_label.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:flutter_test/flutter_test.dart';
 

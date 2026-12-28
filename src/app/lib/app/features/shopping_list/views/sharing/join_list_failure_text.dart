@@ -1,5 +1,6 @@
 import '../../../../../i18n/strings.g.dart';
 import '../../models/sharing/join_list_state.dart';
+import 'duration_label.dart';
 
 ({String title, String hint}) joinListFailureText(
   Translations translations,
@@ -31,7 +32,7 @@ import '../../models/sharing/join_list_state.dart';
       title: errors.rateLimited.title,
       hint: switch (failure.retryAfter) {
         final retryAfter? => errors.rateLimited.hintAfter(
-          n: retryAfter.inSeconds,
+          duration: durationLabel(translations, retryAfter),
         ),
         null => errors.rateLimited.hint,
       },

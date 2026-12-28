@@ -14,6 +14,10 @@ final class ApiAnswered extends ApiRequestResult with ApiAnsweredMappable {
   const ApiAnswered(this.body);
 
   final Object? body;
+
+  /// Leaves out [body], which may contain a secret such as an invitation link.
+  @override
+  String toString() => 'ApiAnswered';
 }
 
 @MappableClass()

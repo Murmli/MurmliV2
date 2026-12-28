@@ -223,6 +223,24 @@ void main() {
     );
   });
 
+  test('an unknown list gets no second attempt when the sheet closes during '
+      'the round', () async {
+    final gate = Completer<void>();
+    server.createInvitation = (_) async {
+      server.syncGate = gate;
+      return problem(404, 'scope-not-found');
+    };
+    final sheet = await open();
+    expect(createdCount(), 1);
+    expect(server.requests.last.uri.path, '/v1/sync');
+
+    await close(sheet);
+    gate.complete();
+    await settle();
+
+    expect(createdCount(), 1);
+  });
+
   test('when only the open invitations fail after creating, the code stays '
       'and the retry never creates again', () async {
     final listInvitations = server.listInvitations;

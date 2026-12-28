@@ -7,7 +7,7 @@ import '../../../../../ui_kit/components/motion/countdown_builder.dart';
 import '../../../../../ui_kit/components/round_icon_button.dart';
 import '../../../../../ui_kit/foundations/app_symbols.dart';
 import '../../../models/sharing/invite/open_invitation.dart';
-import 'duration_label.dart';
+import '../duration_label.dart';
 
 const _progressIndicatorSize = 24.0;
 
