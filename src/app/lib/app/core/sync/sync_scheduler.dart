@@ -201,7 +201,6 @@ class SyncScheduler {
       return;
     }
     _halted = false;
-    _forgetLiveState();
     _backoff.reset();
     _serverWaitUntil = null;
     _runOrFollowUp(_FollowUp.forced);

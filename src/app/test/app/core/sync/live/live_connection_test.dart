@@ -91,6 +91,9 @@ void main() {
   bool lastRequestCancelled(SyncTestHarness harness) =>
       harness.server.liveRequests.last.cancelToken!.isCancelled;
 
+  SyncActivity activity(SyncTestHarness harness) =>
+      harness.container.read(syncSchedulerProvider).activity.value;
+
   schedulerTest('going to the background without waiting commands closes the '
       'connection', (async, harness) {
     final stream = startConnected(async, harness);
@@ -221,12 +224,11 @@ void main() {
       harness,
     ) {
       final stream = startConnected(async, harness);
-      final scheduler = harness.container.read(syncSchedulerProvider);
-      expect(scheduler.activity.value, SyncActivity.connected);
+      expect(activity(harness), SyncActivity.connected);
 
       end(stream);
       async.flushMicrotasks();
-      expect(scheduler.activity.value, SyncActivity.idle);
+      expect(activity(harness), SyncActivity.idle);
       expect(lastRequestCancelled(harness), isTrue);
       harness.server.openLiveStream();
 
@@ -558,6 +560,19 @@ void main() {
 
     expect(stream.cancelled, isFalse);
     expect(harness.server.liveRequests, hasLength(1));
+    expect(activity(harness), SyncActivity.connected);
+  });
+
+  schedulerTest('switching the account forgets that the previous one was '
+      'connected', (async, harness) {
+    startConnected(async, harness);
+    expect(activity(harness), SyncActivity.connected);
+    harness.server.openLiveStream();
+
+    setSignedInAccount(harness, const Account(id: 'other-account'));
+    expectLiveRequestsNow(async, harness, 2);
+
+    expect(activity(harness), SyncActivity.idle);
   });
 
   schedulerTest('closing that arrives after the app closed the connection has '
