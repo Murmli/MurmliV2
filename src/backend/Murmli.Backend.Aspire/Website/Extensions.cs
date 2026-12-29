@@ -28,8 +28,7 @@ public static class Extensions
             .PublishAsAzureContainerApp(
                 (_, containerApp) =>
                 {
-                    // Apple's CDN gives up on the AASA file before a cold start completes
-                    containerApp.Template.Scale.MinReplicas = 1;
+                    containerApp.Template.Scale.MinReplicas = 0;
                     containerApp.Template.Scale.MaxReplicas = 1;
                     var container = containerApp.Template.Containers.Single().Value!;
                     container.Resources.Cpu = 0.25;
