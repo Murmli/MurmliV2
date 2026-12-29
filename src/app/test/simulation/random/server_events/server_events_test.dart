@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../checks/recorded_exchanges.dart';
+import '../../environment/accounts/simulated_user.dart';
 import '../../environment/simulation_environment.dart';
 import '../../notes/note_labels.dart';
 import '../../simulated_device_setup.dart';
@@ -13,7 +14,7 @@ import 'random_server_event.dart';
 import 'server_events.dart';
 
 RandomServerEvent _event({int kind = 0, int target = 0, int content = 0}) =>
-    (occurrence: 0, kind: kind, target: target, content: content);
+    (occurrence: 0, kind: kind, target: target, content: content, user: 0);
 
 /// Picks [kind] as soon as there is a target.
 RandomServerEvent _eventOf(
@@ -25,22 +26,28 @@ RandomServerEvent _eventOf(
 void main() {
   late ExchangeRecorder recorder;
   late NoteLabels labels;
+  late SimulatedUser user;
 
   setUp(() {
-    recorder = ExchangeRecorder()..record(scopes: [personalBlock()]);
+    recorder = ExchangeRecorder();
     labels = NoteLabels();
+    user = SimulatedUser(defaultUserName);
   });
 
-  ServerEvents eventsControlledAt(Uri controlUrl) => ServerEvents(
-    environment: SimulationEnvironment(
-      apiUrls: [unusedAddress],
-      controlUrl: controlUrl,
-    ),
-    clock: clockControlledAt(controlUrl),
-    book: recorder.book,
-    subject: 'user',
-    labels: labels,
-  )..readAnswers();
+  ServerEvents eventsControlledAt(Uri controlUrl) {
+    final events = ServerEvents(
+      environment: SimulationEnvironment(
+        apiUrls: [unusedAddress],
+        controlUrl: controlUrl,
+      ),
+      clock: clockControlledAt(controlUrl),
+      book: recorder.book,
+      user: user,
+      labels: labels,
+    );
+    recorder.record(scopes: [personalBlock()]);
+    return events..readAnswers();
+  }
 
   void labelNote(String noteId) => labels.register(noteId, labels.takeNumber());
 
@@ -141,6 +148,32 @@ void main() {
       expect(targets(), ['first', 'second']);
     });
 
+    test('answers to other users and from before are left out', () {
+      ['former', 'other'].forEach(labelNote);
+      answerWithNote('former');
+      final events = eventsControlledAt(unusedAddress);
+      recorder.record(
+        userName: 'user 2',
+        scopes: [
+          personalBlock(
+            scopeId: 'other scope',
+            records: [
+              {
+                'dataType': 'testNote',
+                'id': 'other',
+                'fields': <String, Object?>{},
+              },
+            ],
+          ),
+        ],
+      );
+      events.readAnswers();
+
+      final event = events.plan(_eventOf(ServerEventKind.deleteNote))!;
+      expect(event.kind, ServerEventKind.createNote);
+      expect(event.command.scopeId, personalScopeId);
+    });
+
     test('the server creates at most ten notes', () {
       for (var count = 0; count < 10; count++) {
         expect(events.plan(_event())!.kind, ServerEventKind.createNote);
@@ -180,7 +213,7 @@ void main() {
         expect(requests, [
           '/server-writes',
           {
-            'subject': 'user',
+            'subject': user.subject,
             'command': {
               'kind': 'create',
               'scopeId': personalScopeId,

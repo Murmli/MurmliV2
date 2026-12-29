@@ -15,6 +15,10 @@ class SeenRecords {
 
   void noteServerRestore() => _exchangeCountAtRestore = _book.exchanges.length;
 
+  /// Has to run once the account of the device was deleted, whose records do not
+  /// count for the next one.
+  void forget(String deviceName) => _seenIds.remove(deviceName);
+
   /// Has to see the [currentIds] of the device before each of its actions.
   int countWith(String deviceName, Iterable<String> currentIds) =>
       !_hasSnapshot || _hasAnswerSinceRestore(deviceName)

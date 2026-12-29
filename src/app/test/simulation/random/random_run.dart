@@ -18,12 +18,16 @@ import 'disturbances/random_clock.dart';
 import 'parking/random_parking.dart';
 import 'run_counts.dart';
 
-const _deviceNames = ['device a', 'device b', 'device c'];
+const _deviceNamesByUser = {
+  'user 1': ['device a', 'device b'],
+  'user 2': ['device c', 'device d'],
+  'user 3': ['device e'],
+};
 const _failureProtocolLength = 20;
 
-/// Lets three devices of a new user act at random and expects all of them to
-/// end up equal to a fresh device. Adds what occurred to [totals], of the
-/// faults only those that took effect.
+/// Lets the devices of three new users act at random and expects those of each
+/// user to end up equal to a fresh device of that user. Adds what occurred to
+/// [totals], of the faults only those that took effect.
 Future<void> runRandomly(
   SimulationEnvironment environment, {
   required SeedRun run,
@@ -56,21 +60,24 @@ Future<void> runRandomly(
     );
     final clockGenerator = RandomClockGenerator(
       seed,
-      deviceCount: _deviceNames.length,
+      deviceCount: _deviceNamesByUser.values.expand((names) => names).length,
     );
-    final user = simulation.createUser('user 1');
     final devices = <SimulatedDevice>[];
-    for (final (index, name) in _deviceNames.indexed) {
-      final offset = clockGenerator.startOffsets[index];
-      protocol.add('start, $name: clock ${offset.name}');
-      counts.startOffsets.add(offset);
-      devices.add(
-        await simulation.createDevice(
-          name,
-          user: user,
-          clockOffset: offset.duration,
-        ),
-      );
+    for (final MapEntry(key: userName, value: deviceNames)
+        in _deviceNamesByUser.entries) {
+      final user = simulation.createUser(userName);
+      for (final name in deviceNames) {
+        final offset = clockGenerator.startOffsets[devices.length];
+        protocol.add('start, $name ($userName): clock ${offset.name}');
+        counts.startOffsets.add(offset);
+        devices.add(
+          await simulation.createDevice(
+            name,
+            user: user,
+            clockOffset: offset.duration,
+          ),
+        );
+      }
     }
     final parts = (
       simulation: simulation,
@@ -84,7 +91,9 @@ Future<void> runRandomly(
       SimulationMode.concurrent ||
       SimulationMode.overlapping => ConcurrentCourse(parts, parking: parking),
     };
-    await course.startAccount();
+    for (final user in simulation.users) {
+      await course.startAccount(user);
+    }
     await course.takeSteps(
       drawSteps(seed, mode: mode, count: steps, clockGenerator: clockGenerator),
     );
@@ -127,27 +136,33 @@ Future<void> _expectConvergence(
       await device.sendToBackground();
     }
   }
-  final fresh = await simulation.createDevice(
-    'fresh device',
-    user: simulation.users.single,
-  );
-  await fresh.synchronize();
-
-  final expected = await readDeviceSnapshot(fresh.database);
-  final differences = [
-    for (final device in devices)
-      ...describeDifferences(
-        firstName: device.name,
-        first: await readDeviceSnapshot(device.database),
-        secondName: fresh.name,
-        second: expected,
-      ),
-  ];
+  final freshDevices = <SimulatedDevice>[];
+  final differences = <String>[];
+  for (final user in simulation.users) {
+    final fresh = await simulation.createDevice(
+      'fresh device of ${user.name}',
+      user: user,
+    );
+    freshDevices.add(fresh);
+    await fresh.synchronize();
+    final expected = await readDeviceSnapshot(fresh.database);
+    for (final device in devicesOf(user, devices)) {
+      differences.addAll(
+        describeDifferences(
+          firstName: device.name,
+          first: await readDeviceSnapshot(device.database),
+          secondName: fresh.name,
+          second: expected,
+        ),
+      );
+    }
+  }
   if (differences.isNotEmpty) {
     fail(['The devices differ:', ...differences].join('\n'));
   }
   course.checkEnd([
-    for (final device in [...devices, fresh]) await observeDevice(device),
+    for (final device in [...devices, ...freshDevices])
+      await observeDevice(device),
   ]);
   simulation.guard.throwIfViolated();
 }

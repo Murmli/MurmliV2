@@ -44,6 +44,14 @@ const _maxSettlePasses = 50;
 
 typedef _RoundResult = ({SyncRoundOutcome outcome, NetworkFault? fault});
 
+List<SimulatedDevice> devicesOf(
+  SimulatedUser user,
+  List<SimulatedDevice> devices,
+) => [
+  for (final device in devices)
+    if (device.user == user) device,
+];
+
 /// A device without a user interface, built from the providers of the app.
 /// Its stores live as long as the device, so they survive another [boot].
 class SimulatedDevice {

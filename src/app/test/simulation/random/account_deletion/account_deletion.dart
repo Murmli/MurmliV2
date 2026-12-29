@@ -1,4 +1,5 @@
 import '../../device/simulated_device.dart';
+import '../../environment/accounts/simulated_user.dart';
 import '../../environment/simulation_bootstrap.dart';
 import '../occurrence_counts.dart';
 import '../random_step.dart';
@@ -8,10 +9,12 @@ import 'random_account_deletion.dart';
 /// drop the commands they still have.
 enum AccountDeletionEffect { deletion, accountGone, signedOut, droppedCommand }
 
-/// Lets one device delete the account and every other signed-in one learn of
-/// it. Afterwards all devices are online and signed out. Has to run while no
-/// request is open. The [origin] starts the lines of the protocol.
-Future<void> deleteAccount(
+/// Lets one of the [devices] delete the account of its user and every other
+/// signed-in device of that user learn of it. Afterwards all devices of the
+/// returned user are online and signed out, those of the others are as before.
+/// Has to run while no request is open. The [origin] starts the lines of the
+/// protocol.
+Future<SimulatedUser> deleteAccount(
   RandomAccountDeletion drawn, {
   required SimulationBootstrap simulation,
   required List<SimulatedDevice> devices,
@@ -27,24 +30,28 @@ Future<void> deleteAccount(
     drawn.device,
     readyDevices.isEmpty ? devices : readyDevices,
   );
-  for (final device in devices) {
+  final user = deletingDevice.user;
+  final devicesOfUser = devicesOf(user, devices);
+  for (final device in devicesOfUser) {
     device.isOffline = false;
   }
-  protocol.add('$origin, ${deletingDevice.name}: delete the account');
+  protocol.add(
+    '$origin, ${deletingDevice.name}: delete the account of ${user.name}',
+  );
   if (deletingDevice.account == null) {
     await simulation.signIn(deletingDevice);
   }
-  for (final device in devices) {
+  for (final device in devicesOfUser) {
     for (final _ in device.ledger.openCommands) {
       counts.add(AccountDeletionEffect.droppedCommand);
     }
   }
   await deletingDevice.deleteAccount();
-  simulation.replaceDeletedAccount(deletingDevice.user);
+  simulation.replaceDeletedAccount(user);
   counts.add(AccountDeletionEffect.deletion);
 
   for (final (index, device) in devices.indexed) {
-    if (device == deletingDevice) {
+    if (device.user != user || device == deletingDevice) {
       continue;
     }
     final line = '$origin, ${device.name}: ';
@@ -64,7 +71,8 @@ Future<void> deleteAccount(
       );
     }
   }
-  for (final device in devices) {
+  for (final device in devicesOfUser) {
     await device.expectNoAccount();
   }
+  return user;
 }

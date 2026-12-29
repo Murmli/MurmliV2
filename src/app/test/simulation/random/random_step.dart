@@ -4,8 +4,8 @@ const rawValues = 1 << 32;
 const _maxClockAdvanceMilliseconds = 8000;
 const _maxLists = 8;
 
-/// Three devices that know nothing of each other create at most 39 notes
-/// together, which stays below the 50 of the server.
+/// The two devices a user has at most create at most 26 notes together, even if
+/// they know nothing of each other, which stays below the 50 of the server.
 const _maxNotes = 13;
 
 /// The raw values of one step. What they mean depends on the state of the run.

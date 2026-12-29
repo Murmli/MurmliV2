@@ -1,5 +1,6 @@
 import '../../checks/device_observation.dart';
 import '../../device/simulated_device.dart';
+import '../../environment/accounts/simulated_user.dart';
 import '../../environment/simulation_bootstrap.dart';
 import '../../recording/sync_book.dart';
 import '../account_deletion/account_deletion.dart';
@@ -8,6 +9,7 @@ import '../device_actions.dart';
 import '../disturbances/random_clock.dart';
 import '../parking/parking_event.dart';
 import '../parking/random_parking.dart';
+import '../random_step.dart';
 import '../run_counts.dart';
 import '../server_events/clock_jump_effects.dart';
 import '../server_events/random_clock_jump.dart';
@@ -32,8 +34,10 @@ abstract class RunCourse {
   final RunParts parts;
   final RandomParking parking;
 
-  late DeviceActions actions;
-  late ServerEvents serverEvents;
+  late final actions = DeviceActions(parts.simulation);
+
+  /// Those of the current account of each user.
+  final _serverEvents = <SimulatedUser, ServerEvents>{};
 
   /// Where the run is, for a failure.
   String position = 'the first sync';
@@ -42,16 +46,16 @@ abstract class RunCourse {
   int? _exchangeCountAtSnapshot;
   int? _exchangeCountAtRestore;
 
-  /// Has to run once every device is signed in to an account none of them
-  /// synced yet. Nothing of an account before counts from here on.
-  Future<void> startAccount() async {
-    final (:simulation, :devices, protocol: _, counts: _) = parts;
-    actions = DeviceActions(simulation);
-    serverEvents = ServerEvents(
+  /// Has to run once every device of the [user] is signed in to an account none
+  /// of them synced yet.
+  Future<void> startAccount(SimulatedUser user) async {
+    final simulation = parts.simulation;
+    final devices = devicesOf(user, parts.devices);
+    _serverEvents[user] = ServerEvents(
       environment: simulation.environment,
       clock: simulation.clock,
       book: simulation.book,
-      subject: simulation.users.single.subject,
+      user: user,
       labels: actions.noteLabels,
     );
     for (final device in devices) {
@@ -68,7 +72,7 @@ abstract class RunCourse {
     required String origin,
   }) async {
     final (:simulation, :devices, :protocol, :counts) = parts;
-    await deleteAccount(
+    final user = await deleteAccount(
       drawn,
       simulation: simulation,
       devices: devices,
@@ -76,14 +80,16 @@ abstract class RunCourse {
       protocol: protocol,
       counts: counts.accountDeletions,
     );
-    for (final device in devices) {
+    final devicesOfUser = devicesOf(user, devices);
+    for (final device in devicesOfUser) {
       await checkDevice(device);
     }
-    endAccount(simulation.users.single.name);
-    for (final device in devices) {
+    endAccount(user.name);
+    for (final device in devicesOfUser) {
+      actions.forgetAccountOf(device);
       await simulation.signIn(device);
     }
-    await startAccount();
+    await startAccount(user);
   }
 
   /// Has to run once every device of the user is signed out of the deleted
@@ -194,23 +200,32 @@ abstract class RunCourse {
     parts.counts.clockChanges.add(offset);
   }
 
+  /// Has to run before the server events of a step or batch.
+  void readAnswersForServerEvents() {
+    for (final serverEvents in _serverEvents.values) {
+      serverEvents.readAnswers();
+    }
+  }
+
   /// The [origin] starts the line of the protocol.
   Future<void> takeServerEvent(
     RandomServerEvent drawn, {
     required String origin,
   }) async {
     final (:simulation, :protocol, :counts, devices: _) = parts;
+    final user = pickTarget(drawn.user, simulation.users);
+    final serverEvents = _serverEvents[user]!;
     final event = serverEvents.plan(drawn);
     if (event == null) {
       return;
     }
     final line = protocol.length;
-    protocol.add('$origin${event.description}');
+    protocol.add('$origin, server for ${user.name}: ${event.description}');
     counts.serverEvents.add(event.kind);
     final result = await serverEvents.run(event);
     protocol[line] += ', ${result.status.name}';
     counts.serverWriteResults.add(result.status);
-    noteServerWrite(result, userName: simulation.users.single.name);
+    noteServerWrite(result, userName: user.name);
   }
 
   /// The [origin] starts the line of the protocol.

@@ -48,8 +48,8 @@ class SequentialCourse extends RunCourse {
       }
       await parts.simulation.clock.advance(step.clockAdvance);
       if (serverEvent != null) {
-        serverEvents.readAnswers();
-        await takeServerEvent(serverEvent, origin: 'step $number, server: ');
+        readAnswersForServerEvents();
+        await takeServerEvent(serverEvent, origin: position);
       }
       final device = pickTarget(step.device, parts.devices);
       final clockChange = pickLastClockChange([

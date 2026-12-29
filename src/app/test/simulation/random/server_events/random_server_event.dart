@@ -4,8 +4,8 @@ import '../random_step.dart';
 
 const _stepsPerServerEvent = 12;
 
-/// Together with the 39 notes of the devices this stays below the 50 of the
-/// server.
+/// For each account. Together with the 26 notes of the devices of a user this
+/// stays below the 50 of the server.
 const _maxServerNotes = 10;
 
 enum ServerEventKind {
@@ -23,6 +23,7 @@ typedef RandomServerEvent = ({
   int kind,
   int target,
   int content,
+  int user,
 });
 
 /// Draws every value for every step, used or not, so that the events of a seed
@@ -38,6 +39,7 @@ class RandomServerEventGenerator {
     kind: _random.nextInt(rawValues),
     target: _random.nextInt(rawValues),
     content: _random.nextInt(rawValues),
+    user: _random.nextInt(rawValues),
   );
 }
 

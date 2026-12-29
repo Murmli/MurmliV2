@@ -4,6 +4,7 @@ import 'package:app/app/core/sync/protocol/sync_response.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../checks/expected_rows.dart';
+import '../../environment/accounts/simulated_user.dart';
 import '../../environment/simulation_clock.dart';
 import '../../environment/simulation_environment.dart';
 import '../../notes/note_labels.dart';
@@ -19,32 +20,38 @@ typedef PlannedServerEvent = ({
   SyncRequestCommand command,
 });
 
-/// Turns random events into notes the server writes for the user of a run.
+/// Turns random events into notes the server writes for the current account of
+/// one user.
 class ServerEvents {
+  /// Reads only answers recorded from now on, because those before may belong to
+  /// an account deleted since.
   ServerEvents({
     required this._environment,
     required this._clock,
     required this._book,
-    required this._subject,
+    required this._user,
     required this._labels,
-  });
+  }) : _readExchangeCount = _book.exchanges.length;
 
   final SimulationEnvironment _environment;
   final SimulationClock _clock;
   final SyncBook _book;
-  final String _subject;
+  final SimulatedUser _user;
   final NoteLabels _labels;
 
   /// Also the notes deleted since, whose changes the server has to ignore.
   final _knownNoteIds = <String>{};
   String? _personalScopeId;
-  var _readExchangeCount = 0;
+  int _readExchangeCount;
   var _createdNoteCount = 0;
   var _titleChangeCount = 0;
 
   /// Makes the notes that answers name since the last call possible targets.
   void readAnswers() {
     for (final exchange in _book.exchanges.skip(_readExchangeCount)) {
+      if (exchange.userName != _user.name) {
+        continue;
+      }
       for (final block
           in exchange.response?.scopes ?? const <SyncScopeBlock>[]) {
         if (block.kind != personalKind) {
@@ -118,7 +125,7 @@ class ServerEvents {
   Future<RecordedResult> run(PlannedServerEvent event) async {
     final (kind: _, :description, :command) = event;
     final (:status, :reason, :cause) = await _environment.writeOnServer(
-      subject: _subject,
+      subject: _user.subject,
       command: command,
     );
     if (status != SyncResultStatus.applied &&

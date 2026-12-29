@@ -84,7 +84,7 @@ class ConcurrentCourse extends RunCourse {
         protocol.add('${device.name}: clock set to ${clockChange.name}');
       }
     }
-    serverEvents.readAnswers();
+    readAnswersForServerEvents();
     // Also waits for the others when one fails.
     await Future.wait([
       _takeServerEvents(batch),
@@ -111,10 +111,10 @@ class ConcurrentCourse extends RunCourse {
   Future<void> _takeServerEvents(StepBatch batch) async {
     for (final drawn in batch.steps) {
       if (drawn.serverEvent case final serverEvent?) {
-        final origin = 'step ${drawn.number}, server';
+        final origin = 'step ${drawn.number}';
         await _noteFailure(
-          origin,
-          () => takeServerEvent(serverEvent, origin: '$origin: '),
+          '$origin, server',
+          () => takeServerEvent(serverEvent, origin: origin),
         );
       }
     }

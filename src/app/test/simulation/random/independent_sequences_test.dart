@@ -14,7 +14,7 @@ void main() {
   test('the random sequences of a seed share no value', () {
     final steps = RandomStepGenerator(17);
     final faults = RandomFaultGenerator(17);
-    final clocks = RandomClockGenerator(17, deviceCount: 3);
+    final clocks = RandomClockGenerator(17, deviceCount: 5);
     final holds = RandomHoldGenerator(17);
     final serverEvents = RandomServerEventGenerator(17);
     final jump = drawClockJump(17);
@@ -49,8 +49,15 @@ void main() {
       sequences['faults']!.add(faults.next().fault);
       sequences['clocks']!.add(clocks.next().occurrence);
       sequences['holds']!.add(holds.next().occurrence);
-      final (:occurrence, :kind, :target, :content) = serverEvents.next();
-      sequences['server events']!.addAll([occurrence, kind, target, content]);
+      final (:occurrence, :kind, :target, :content, :user) = serverEvents
+          .next();
+      sequences['server events']!.addAll([
+        occurrence,
+        kind,
+        target,
+        content,
+        user,
+      ]);
     }
 
     final union = {for (final values in sequences.values) ...values};
