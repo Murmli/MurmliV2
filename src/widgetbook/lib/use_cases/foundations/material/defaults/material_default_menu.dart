@@ -7,8 +7,6 @@ import 'package:murmli_widgetbook/support/group_card.dart';
 import 'package:murmli_widgetbook/support/state_cell.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
-const _cellWidth = 280.0;
-
 @widgetbook.UseCase(
   name: 'Menu (Material default)',
   type: AppTheme,
@@ -26,7 +24,7 @@ Widget materialDefaultMenu(BuildContext context) {
           children: [
             StateCell(
               label: 'Material default, not themed yet',
-              width: _cellWidth,
+              width: stateCellWidth,
               child: Material(
                 elevation: 3,
                 borderRadius: const BorderRadius.all(Radius.circular(4)),

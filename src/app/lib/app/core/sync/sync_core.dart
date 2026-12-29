@@ -13,6 +13,7 @@ import '../api/api_trace_interceptor.dart';
 import '../api/problems/api_failure_reader.dart';
 import '../api/requests/api_request_timeout.dart';
 import '../authentication/signed_in_account_provider.dart';
+import '../concurrency/serial_queue.dart';
 import '../crash_reporting/crash_reporter.dart';
 import '../crash_reporting/crash_reporter_provider.dart';
 import '../database/app_database.dart';
@@ -43,7 +44,7 @@ const _builtInLiveHeartbeat = Duration(seconds: 25);
 const _builtInLiveReconnectWindow = Duration(seconds: 5);
 const _clockJumpTolerance = Duration(minutes: 5);
 const _applyFailuresBeforeDiscardingToken = 3;
-const _personalScopeKind = 'personal';
+const personalScopeKind = 'personal';
 
 @Riverpod(keepAlive: true)
 SyncCore syncCore(Ref ref) {
@@ -131,7 +132,7 @@ class SyncCore {
   );
   final _commandsQueued = StreamController<Duration?>.broadcast();
 
-  Future<void> _accountOperations = Future.value();
+  final _accountOperations = SerialQueue();
   String? _expectedAccountId;
   Object? _accountSession;
   Future<SyncRoundOutcome>? _runningRound;
@@ -171,7 +172,7 @@ class SyncCore {
       }
       final personalScope =
           await (_database.select(_database.syncScopes)
-                ..where((scope) => scope.kind.equals(_personalScopeKind))
+                ..where((scope) => scope.kind.equals(personalScopeKind))
                 ..limit(1))
               .getSingleOrNull();
       final transaction = _SyncWriteTransaction(
@@ -226,21 +227,11 @@ class SyncCore {
       if (commands.length != commandIds.toSet().length) {
         return false;
       }
+      if (await _hasLaterCommand(commands)) {
+        return false;
+      }
       final serverFieldsByRecord = <String, Map<String, Object?>>{};
       for (final command in commands) {
-        final laterCommand =
-            await (_database.select(_database.syncCommands)
-                  ..where(
-                    (later) =>
-                        later.recordId.equals(command.recordId) &
-                        later.sequence.isBiggerThanValue(command.sequence) &
-                        later.id.isNotIn(commandIds),
-                  )
-                  ..limit(1))
-                .getSingleOrNull();
-        if (laterCommand != null) {
-          return false;
-        }
         if (_holds.serverChangeOf(command.recordId) case (:final fields)) {
           if (fields == null || command.kind != SyncCommandKind.delete.name) {
             return false;
@@ -262,6 +253,24 @@ class SyncCore {
       _holds.forget(commandIds);
     }
     return withdrawn;
+  }
+
+  /// Whether a command outside [commands] targets one of their records and was
+  /// queued after one of them.
+  Future<bool> _hasLaterCommand(List<SyncCommand> commands) async {
+    final firstSequenceByRecord = _firstSequenceByRecord(commands);
+    final otherCommands =
+        await (_database.select(_database.syncCommands)..where(
+              (other) =>
+                  other.recordId.isIn(firstSequenceByRecord.keys) &
+                  other.id.isNotIn([
+                    for (final command in commands) command.id,
+                  ]),
+            ))
+            .get();
+    return otherCommands.any(
+      (other) => other.sequence > firstSequenceByRecord[other.recordId]!,
+    );
   }
 
   /// Keeps every held command back for at least [hold] from now, as a held
@@ -297,7 +306,7 @@ class SyncCore {
       _accountSession = accountId == null ? null : Object();
     }
     _expectedAccountId = accountId;
-    final result = _accountOperations.then((_) async {
+    return _accountOperations.add(() async {
       final wiped = await _database.transaction(() async {
         if (accountId == null) {
           await _local.wipe();
@@ -309,8 +318,6 @@ class SyncCore {
         _resetInMemoryState();
       }
     });
-    _accountOperations = result.then<void>((_) {}, onError: (Object _) {});
-    return result;
   }
 
   /// Whether the first sync of the signed-in account has completed, so its
@@ -333,7 +340,7 @@ class SyncCore {
   /// [SyncNotReadyException] like [write], so data of another or a deleted
   /// account never looks like an empty queue.
   Future<SyncWaitingCommands?> waitingCommands(String scopeId) async {
-    await _accountOperations;
+    await _accountOperations.idle;
     return _database.transaction(() async {
       if (!_isReady(await _local.readState())) {
         throw const SyncNotReadyException();
@@ -374,7 +381,7 @@ class SyncCore {
   /// The device id of the signed-in account, `null` while signed out or while
   /// the local data does not belong to that account.
   Future<String?> deviceId() async {
-    await _accountOperations;
+    await _accountOperations.idle;
     final state = await _local.readState();
     return _isExpectedAccount(state) ? state.deviceId : null;
   }
@@ -437,7 +444,7 @@ class SyncCore {
   Future<void> dispose() => _commandsQueued.close();
 
   Future<SyncRoundOutcome> _runRound(bool releaseHeldCommands) async {
-    await _accountOperations;
+    await _accountOperations.idle;
     final start = _clock.now();
     final log = _RoundLog();
     final outcome = await _runRoundCatchingErrors(log, releaseHeldCommands);
@@ -628,14 +635,7 @@ class SyncCore {
     final heldCommands = await (_database.select(
       _database.syncCommands,
     )..where((command) => command.id.isIn(heldCommandIds))).get();
-    final firstHeldSequenceByRecord = <String, int>{};
-    for (final command in heldCommands) {
-      firstHeldSequenceByRecord.update(
-        command.recordId,
-        (sequence) => min(sequence, command.sequence),
-        ifAbsent: () => command.sequence,
-      );
-    }
+    final firstHeldSequenceByRecord = _firstSequenceByRecord(heldCommands);
     if (firstHeldSequenceByRecord.isEmpty) {
       return null;
     }
@@ -1018,6 +1018,18 @@ class _RoundLog {
     SyncRoundAccountGone() => 'accountGone',
     SyncRoundAppVersionUnsupported() => 'appVersionUnsupported',
   };
+}
+
+Map<String, int> _firstSequenceByRecord(List<SyncCommand> commands) {
+  final firstSequenceByRecord = <String, int>{};
+  for (final command in commands) {
+    firstSequenceByRecord.update(
+      command.recordId,
+      (sequence) => min(sequence, command.sequence),
+      ifAbsent: () => command.sequence,
+    );
+  }
+  return firstSequenceByRecord;
 }
 
 int _encodedLength(Object? json) => utf8.encode(jsonEncode(json)).length;

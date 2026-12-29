@@ -28,17 +28,6 @@ void main() {
   final examples = shoppingList.entry.examples;
   const maximumItemsPerList = 1000;
 
-  Future<List<String>> storedNames(
-    WidgetTester tester,
-    ProviderContainer container,
-  ) async {
-    final listId = container.read(openedShoppingListProvider).listId!;
-    final items = await tester.runAsync(
-      () => container.read(shoppingItemsProvider(listId).future),
-    );
-    return [for (final item in items!) item.name];
-  }
-
   Future<void> fillList(
     WidgetTester tester,
     ProviderContainer container,
@@ -218,39 +207,6 @@ void main() {
       },
     );
 
-    testWidgets('editing an item through the item menu saves the new name', (
-      tester,
-    ) async {
-      await openShoppingListTabWithItems(
-        tester,
-        openNames: ['Joghurt'],
-        checkedNames: [],
-      );
-
-      await tester.tap(find.text('Joghurt'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(shoppingList.item.edit));
-      await tester.pumpAndSettle();
-      await tester.enterText(
-        find
-            .descendant(
-              of: find.byType(BottomSheet),
-              matching: find.byType(TextField),
-            )
-            .first,
-        'Joghurt natur',
-      );
-      await tester.pump();
-      await tester.tap(
-        find.widgetWithText(FilledButton, shoppingList.editor.save),
-      );
-      await settleShoppingWrite(tester);
-
-      expect(find.text('Joghurt natur'), findsOneWidget);
-      expect(find.text('Joghurt'), findsNothing);
-      expect(find.text(shoppingList.editor.title), findsNothing);
-    });
-
     testWidgets(
       'deleting an item through the item menu removes the row and offers to undo it by name',
       (tester) async {
@@ -266,12 +222,12 @@ void main() {
         await settleShoppingWrite(tester);
 
         expect(find.text(deletion.single(name: 'Joghurt')), findsOneWidget);
-        expect(await storedNames(tester, container), ['Brot']);
+        expect(await storedItemNames(tester, container), ['Brot']);
 
         await undoShoppingDeletion(tester);
 
         expect(
-          await storedNames(tester, container),
+          await storedItemNames(tester, container),
           unorderedEquals(['Brot', 'Joghurt']),
         );
       },
@@ -295,30 +251,16 @@ void main() {
 
         expect(find.text(shoppingList.editor.title), findsNothing);
         expect(find.text(deletion.single(name: 'Joghurt')), findsOneWidget);
-        expect(await storedNames(tester, container), ['Brot']);
+        expect(await storedItemNames(tester, container), ['Brot']);
 
         await undoShoppingDeletion(tester);
 
         expect(
-          await storedNames(tester, container),
+          await storedItemNames(tester, container),
           unorderedEquals(['Brot', 'Joghurt']),
         );
       },
     );
-
-    testWidgets('swiping a row removes the item', (tester) async {
-      final container = await openShoppingListTabWithItems(
-        tester,
-        openNames: ['Joghurt', 'Brot'],
-        checkedNames: [],
-      );
-
-      await tester.drag(find.text('Joghurt'), const Offset(-400, 0));
-      await settleShoppingWrite(tester);
-
-      expect(await storedNames(tester, container), ['Brot']);
-      expect(find.text('Joghurt'), findsNothing);
-    });
 
     testWidgets(
       'swiping a row offers to undo the deletion and undoing restores the item',
@@ -332,11 +274,13 @@ void main() {
         await swipeAwayShoppingItem(tester, 'Joghurt');
 
         expect(find.text(deletion.single(name: 'Joghurt')), findsOneWidget);
+        expect(await storedItemNames(tester, container), ['Brot']);
+        expect(find.text('Joghurt'), findsNothing);
 
         await undoShoppingDeletion(tester);
 
         expect(
-          await storedNames(tester, container),
+          await storedItemNames(tester, container),
           unorderedEquals(['Brot', 'Joghurt']),
         );
         expect(find.text('Joghurt'), findsOneWidget);
@@ -361,7 +305,7 @@ void main() {
         await undoShoppingDeletion(tester);
 
         expect(
-          await storedNames(tester, container),
+          await storedItemNames(tester, container),
           unorderedEquals(['Eier', 'Joghurt', 'Brot']),
         );
       },
@@ -390,7 +334,7 @@ void main() {
         await undoShoppingDeletion(tester);
 
         expect(
-          await storedNames(tester, container),
+          await storedItemNames(tester, container),
           unorderedEquals(['Eier', 'Brot']),
         );
       },
@@ -752,7 +696,7 @@ void main() {
         await tester.tap(find.text(shoppingList.allChecked.removeChecked));
         await settleShoppingWrite(tester);
 
-        expect(await storedNames(tester, container), isEmpty);
+        expect(await storedItemNames(tester, container), isEmpty);
         expect(find.text(deletion.removed(n: 2)), findsOneWidget);
       },
     );

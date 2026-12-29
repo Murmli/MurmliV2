@@ -5,7 +5,7 @@ final nearLimitSampleListName = List.filled(
   'Wocheneinkauf',
 ).join(' ').substring(0, 97);
 
-final longSampleListName = List.filled(
-  100,
-  'Gartenfest',
-).join(' ').substring(0, 100);
+String longSampleListNameOf(String seed) =>
+    List.filled(100, seed).join(' ').substring(0, 100);
+
+final longSampleListName = longSampleListNameOf('Gartenfest');

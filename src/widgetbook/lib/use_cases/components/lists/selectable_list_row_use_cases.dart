@@ -15,8 +15,6 @@ import 'package:murmli_widgetbook/support/state_cell.dart';
 import 'package:widgetbook/widgetbook.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
-const _cellWidth = 280.0;
-
 @widgetbook.UseCase(
   name: 'Default',
   type: SelectableListRow,
@@ -55,7 +53,7 @@ Widget statesSelectableListRow(BuildContext context) {
   final translations = context.t;
   Widget cell(String label, Widget row) => StateCell(
     label: label,
-    width: _cellWidth,
+    width: stateCellWidth,
     child: Material(type: MaterialType.transparency, child: row),
   );
   Widget switcherRow({

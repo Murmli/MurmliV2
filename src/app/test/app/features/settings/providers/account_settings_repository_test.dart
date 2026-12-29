@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:app/app/core/sync/sync_core.dart';
 import 'package:app/app/features/settings/app_language.dart';
 import 'package:app/app/features/settings/providers/account_settings_repository.dart';
@@ -8,15 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../helpers/authentication.dart';
 import '../../../core/sync/sync_test_setup.dart';
-
-Map<String, Object?> _settingsRecord({
-  String? language,
-  bool? sendErrorReports,
-}) => {
-  'dataType': 'accountSettings',
-  'id': personalScopeId,
-  'fields': {'language': language, 'sendErrorReports': sendErrorReports},
-};
+import 'account_settings_test_setup.dart';
 
 void main() {
   late SyncTestHarness harness;
@@ -28,11 +18,6 @@ void main() {
     );
     repository = harness.container.read(accountSettingsRepositoryProvider);
   });
-
-  Future<List<List<Object?>>> queuedCommands() async => [
-    for (final command in await harness.readCommands())
-      [command.kind, jsonDecode(command.fields!)],
-  ];
 
   Future<void> completeFirstRoundWith(Map<String, Object?>? record) =>
       harness.completeFirstRound(records: [?record]);
@@ -87,7 +72,7 @@ void main() {
           (
             'with an account on english with error reports on and a device on '
                 'german with error reports off sets only error reports off',
-            _settingsRecord(language: 'english', sendErrorReports: true),
+            accountSettingsRecord(language: 'english', sendErrorReports: true),
             AppLanguage.german,
             false,
             [
@@ -101,7 +86,7 @@ void main() {
           (
             'with an account on english with error reports off and a device '
                 'on system with error reports on queues nothing',
-            _settingsRecord(language: 'english', sendErrorReports: false),
+            accountSettingsRecord(language: 'english', sendErrorReports: false),
             AppLanguage.system,
             true,
             [],
@@ -110,7 +95,7 @@ void main() {
           (
             'with an account without values and a device on english with '
                 'error reports on sets both',
-            _settingsRecord(),
+            accountSettingsRecord(),
             AppLanguage.english,
             true,
             [
@@ -124,7 +109,7 @@ void main() {
           (
             'with an account with error reports on and a device on german '
                 'without a choice sets only the language',
-            _settingsRecord(sendErrorReports: true),
+            accountSettingsRecord(sendErrorReports: true),
             AppLanguage.german,
             null,
             [
@@ -159,7 +144,7 @@ void main() {
         );
 
         expect(settings, expectedSettings);
-        expect(await queuedCommands(), expectedCommands);
+        expect(await queuedCommands(harness), expectedCommands);
       });
     }
 
@@ -169,7 +154,7 @@ void main() {
         deviceLanguage: AppLanguage.german,
         deviceSendsErrorReports: true,
       );
-      final commandsAfterMerge = await queuedCommands();
+      final commandsAfterMerge = await queuedCommands(harness);
 
       final settings = await repository.reconcileAndRead(
         deviceLanguage: AppLanguage.english,
@@ -177,7 +162,7 @@ void main() {
       );
 
       expect(settings, (language: 'german', sendErrorReports: true));
-      expect(await queuedCommands(), commandsAfterMerge);
+      expect(await queuedCommands(harness), commandsAfterMerge);
     });
 
     test('after sign-out and a new first sync merges again', () async {
@@ -189,7 +174,7 @@ void main() {
       await harness.core.adoptAccount(null);
       await harness.core.adoptAccount(accountId);
       await completeFirstRoundWith(
-        _settingsRecord(language: 'german', sendErrorReports: true),
+        accountSettingsRecord(language: 'german', sendErrorReports: true),
       );
 
       final settings = await repository.reconcileAndRead(
@@ -198,7 +183,7 @@ void main() {
       );
 
       expect(settings, (language: 'german', sendErrorReports: false));
-      expect(await queuedCommands(), [
+      expect(await queuedCommands(harness), [
         [
           'setFields',
           {'sendErrorReports': false},
@@ -225,7 +210,7 @@ void main() {
 
         await repository.setLanguage(AppLanguage.system);
 
-        expect(await queuedCommands(), [
+        expect(await queuedCommands(harness), [
           [
             'create',
             {'language': 'system'},
@@ -236,12 +221,12 @@ void main() {
 
     test('with another language sets only the language', () async {
       await completeFirstRoundWith(
-        _settingsRecord(language: 'english', sendErrorReports: true),
+        accountSettingsRecord(language: 'english', sendErrorReports: true),
       );
 
       await repository.setLanguage(AppLanguage.german);
 
-      expect(await queuedCommands(), [
+      expect(await queuedCommands(harness), [
         [
           'setFields',
           {'language': 'german'},
@@ -250,11 +235,11 @@ void main() {
     });
 
     test('with the same language queues nothing', () async {
-      await completeFirstRoundWith(_settingsRecord(language: 'german'));
+      await completeFirstRoundWith(accountSettingsRecord(language: 'german'));
 
       await repository.setLanguage(AppLanguage.german);
 
-      expect(await queuedCommands(), isEmpty);
+      expect(await queuedCommands(harness), isEmpty);
     });
 
     test('before the first completed sync throws SyncNotReadyException', () {
@@ -272,7 +257,7 @@ void main() {
 
       await repository.setSendErrorReports(false);
 
-      expect(await queuedCommands(), [
+      expect(await queuedCommands(harness), [
         [
           'create',
           {'sendErrorReports': false},
@@ -282,12 +267,12 @@ void main() {
 
     test('with another value sets only error reports', () async {
       await completeFirstRoundWith(
-        _settingsRecord(language: 'english', sendErrorReports: true),
+        accountSettingsRecord(language: 'english', sendErrorReports: true),
       );
 
       await repository.setSendErrorReports(false);
 
-      expect(await queuedCommands(), [
+      expect(await queuedCommands(harness), [
         [
           'setFields',
           {'sendErrorReports': false},
@@ -296,11 +281,13 @@ void main() {
     });
 
     test('with the same value queues nothing', () async {
-      await completeFirstRoundWith(_settingsRecord(sendErrorReports: false));
+      await completeFirstRoundWith(
+        accountSettingsRecord(sendErrorReports: false),
+      );
 
       await repository.setSendErrorReports(false);
 
-      expect(await queuedCommands(), isEmpty);
+      expect(await queuedCommands(harness), isEmpty);
     });
   });
 }

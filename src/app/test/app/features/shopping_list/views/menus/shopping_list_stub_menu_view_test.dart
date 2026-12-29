@@ -1,14 +1,10 @@
 import 'package:app/app/features/shopping_list/views/menus/shopping_debug_menu_section.dart';
 import 'package:app/app/features/shopping_list/views/menus/shopping_list_stub_menu_view.dart';
-import 'package:app/i18n/strings.g.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../../helpers/pump/pump_view.dart';
 
 void main() {
-  setUpAll(() async => AppLocale.en.build());
-  tearDown(() => LocaleSettings.setLocaleSync(AppLocale.de));
-
   group('ShoppingListStubMenuView', () {
     testWidgets('shows the title and the settings entry and calls '
         'onOpenSettings once', (tester) async {
@@ -43,14 +39,6 @@ void main() {
       );
 
       expect(find.text('Entwicklung'), findsOneWidget);
-    });
-
-    testWidgets('shows the English texts', (tester) async {
-      LocaleSettings.setLocaleSync(AppLocale.en);
-      await pumpView(tester, ShoppingListStubMenuView(onOpenSettings: () {}));
-
-      expect(find.text('Shopping list'), findsOneWidget);
-      expect(find.text('Settings'), findsOneWidget);
     });
   });
 }

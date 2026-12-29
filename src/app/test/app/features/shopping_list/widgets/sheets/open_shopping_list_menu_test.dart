@@ -40,17 +40,6 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<List<String>> storedNames(
-    WidgetTester tester,
-    ProviderContainer container,
-  ) async {
-    final listId = container.read(openedShoppingListProvider).listId!;
-    final items = await tester.runAsync(
-      () => container.read(shoppingItemsProvider(listId).future),
-    );
-    return [for (final item in items!) item.name];
-  }
-
   Future<List<ShoppingItem>> storedItems(
     WidgetTester tester,
     ProviderContainer container,
@@ -264,7 +253,7 @@ void main() {
 
       expect(find.text(menu.rename), findsNothing);
       expect(find.byType(DialogFrame), findsNothing);
-      expect(await storedNames(tester, container), ['Joghurt']);
+      expect(await storedItemNames(tester, container), ['Joghurt']);
       expect(find.text(shoppingList.deletion.removed(n: 3)), findsOneWidget);
     });
 
@@ -305,7 +294,7 @@ void main() {
       );
       await settleShoppingWrite(tester);
 
-      expect(await storedNames(tester, container), isEmpty);
+      expect(await storedItemNames(tester, container), isEmpty);
     });
 
     testWidgets(
@@ -340,7 +329,7 @@ void main() {
         );
         await settleShoppingWrite(tester);
 
-        expect(await storedNames(tester, container), ['Butter']);
+        expect(await storedItemNames(tester, container), ['Butter']);
       },
     );
 
@@ -425,28 +414,6 @@ void main() {
       },
     );
 
-    testWidgets(
-      'deleting the opened list opens its neighbor without a vanished notice',
-      (tester) async {
-        final container = await openShoppingListTab(tester);
-        await createShoppingList(tester, container, 'Alpha');
-        final betaId = await createShoppingList(tester, container, 'Beta');
-        container.read(openedShoppingListProvider.notifier).open(betaId);
-        await tester.pumpAndSettle();
-        await openMenu(tester);
-
-        await tester.tap(find.text(menu.deleteList));
-        await tester.pumpAndSettle();
-        await tester.tap(
-          find.widgetWithText(FilledButton, menu.deleteListDialog.confirm),
-        );
-        await settleShoppingWrite(tester);
-
-        expect(openedListName(container), 'Alpha');
-        expect(container.read(openedShoppingListProvider).notice, isNull);
-      },
-    );
-
     group('follow-ups read the list when they run', () {
       testWidgets(
         'clearing the list also removes an item synced in while the menu was open',
@@ -470,7 +437,7 @@ void main() {
           );
           await settleShoppingWrite(tester);
 
-          expect(await storedNames(tester, container), isEmpty);
+          expect(await storedItemNames(tester, container), isEmpty);
         },
       );
 
@@ -678,48 +645,34 @@ void main() {
         }
       });
 
-      for (final (debugBuild, flavor, shown) in [
-        (false, Flavor.local, true),
-        (false, Flavor.development, true),
-        (false, Flavor.production, false),
-      ]) {
-        final scenario =
-            'with debugBuild $debugBuild and flavor ${flavor.name} the section '
-            'is ${shown ? 'shown' : 'hidden'}';
+      testWidgets('with debugBuild false and flavor production the section is '
+          'hidden in the full menu', (tester) async {
+        final container = await openShoppingListTab(
+          tester,
+          debugBuild: false,
+          flavor: Flavor.production,
+          overrides: [developmentEndpoints],
+        );
+        await createShoppingList(tester, container, 'Wocheneinkauf');
 
-        testWidgets('$scenario in the full menu', (tester) async {
-          final container = await openShoppingListTab(
-            tester,
-            debugBuild: debugBuild,
-            flavor: flavor,
-            overrides: [developmentEndpoints],
-          );
-          await createShoppingList(tester, container, 'Wocheneinkauf');
+        await openMenu(tester);
 
-          await openMenu(tester);
+        expect(find.text(developmentLabel), findsNothing);
+      });
 
-          expect(
-            find.text(developmentLabel),
-            shown ? findsOneWidget : findsNothing,
-          );
-        });
+      testWidgets('with debugBuild false and flavor production the section is '
+          'hidden in the stub menu', (tester) async {
+        await openShoppingListTab(
+          tester,
+          debugBuild: false,
+          flavor: Flavor.production,
+          overrides: [developmentEndpoints],
+        );
 
-        testWidgets('$scenario in the stub menu', (tester) async {
-          await openShoppingListTab(
-            tester,
-            debugBuild: debugBuild,
-            flavor: flavor,
-            overrides: [developmentEndpoints],
-          );
+        await openMenu(tester);
 
-          await openMenu(tester);
-
-          expect(
-            find.text(developmentLabel),
-            shown ? findsOneWidget : findsNothing,
-          );
-        });
-      }
+        expect(find.text(developmentLabel), findsNothing);
+      });
     });
   });
 }

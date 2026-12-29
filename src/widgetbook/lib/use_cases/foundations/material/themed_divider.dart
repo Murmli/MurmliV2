@@ -7,8 +7,6 @@ import 'package:murmli_widgetbook/support/group_card.dart';
 import 'package:murmli_widgetbook/support/state_cell.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
-const _cellWidth = 280.0;
-
 @widgetbook.UseCase(
   name: 'Divider',
   type: AppTheme,
@@ -24,7 +22,7 @@ Widget themedDivider(BuildContext context) => FoundationPage(
         children: [
           StateCell(
             label: 'Divider',
-            width: _cellWidth,
+            width: stateCellWidth,
             child: Material(
               type: MaterialType.transparency,
               child: Column(

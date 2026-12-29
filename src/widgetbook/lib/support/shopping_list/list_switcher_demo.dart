@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:app/app/features/shopping_list/models/lists/shopping_list_choices.dart';
 import 'package:app/app/features/shopping_list/models/lists/shopping_list_summary.dart';
 import 'package:app/app/features/shopping_list/models/lists/vanished_shopping_list.dart';
-import 'package:app/app/features/shopping_list/models/writing/shopping_limits.dart';
 import 'package:app/app/features/shopping_list/views/lists/shopping_list_name_dialog.dart';
 import 'package:app/app/features/shopping_list/views/lists/shopping_list_switcher_view.dart';
 import 'package:material_ui/material_ui.dart';
@@ -81,17 +80,14 @@ class _ListSwitcherDemoState extends State<ListSwitcherDemo> {
     widget.vanished,
   );
 
-  var _isDisposed = false;
-
   @override
   void dispose() {
-    _isDisposed = true;
     _state.dispose();
     super.dispose();
   }
 
   void _acknowledgeVanished() {
-    if (!_isDisposed) {
+    if (mounted) {
       _state.acknowledgeVanished();
     }
   }
@@ -131,7 +127,6 @@ class _ListSwitcherDemoState extends State<ListSwitcherDemo> {
         onRenameList: (id) => unawaited(_rename(context, id)),
         onCreateList: () => unawaited(_create(context)),
         onJoinList: () => close(null),
-        ownListLimit: maxOwnListsPerAccount,
         onClosed: _acknowledgeVanished,
       ),
     ),

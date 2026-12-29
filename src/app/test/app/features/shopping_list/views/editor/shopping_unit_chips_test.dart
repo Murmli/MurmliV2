@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../helpers/pump/pump_view.dart';
+import 'selectable_chip_finder.dart';
 
 class _Reports {
   final List<MeasurementUnit?> units = [];
@@ -23,10 +24,6 @@ Future<_Reports> _pumpChips(
   return reports;
 }
 
-SelectableChip _chip(WidgetTester tester, String label) => tester
-    .widgetList<SelectableChip>(find.byType(SelectableChip))
-    .singleWhere((chip) => chip.label == label);
-
 void main() {
   group('ShoppingUnitChips fixed units', () {
     testWidgets('shows piece, gram, kilogram and more in this order', (
@@ -43,9 +40,9 @@ void main() {
     testWidgets('marks only the chip of the selected unit', (tester) async {
       await _pumpChips(tester, MeasurementUnit.gram);
 
-      expect(_chip(tester, 'g').isSelected, isTrue);
-      expect(_chip(tester, 'Stk.').isSelected, isFalse);
-      expect(_chip(tester, 'kg').isSelected, isFalse);
+      expect(selectableChipOf(tester, 'g').isSelected, isTrue);
+      expect(selectableChipOf(tester, 'Stk.').isSelected, isFalse);
+      expect(selectableChipOf(tester, 'kg').isSelected, isFalse);
     });
 
     testWidgets('marks no chip without a unit', (tester) async {
@@ -143,7 +140,7 @@ void main() {
           .widgetList<SelectableChip>(find.byType(SelectableChip))
           .map((chip) => chip.label);
       expect(labels, ['Stk.', 'g', 'kg', 'ml', 'Mehr']);
-      expect(_chip(tester, 'ml').isSelected, isTrue);
+      expect(selectableChipOf(tester, 'ml').isSelected, isTrue);
     });
 
     testWidgets('reports no unit when the extra chip is tapped', (

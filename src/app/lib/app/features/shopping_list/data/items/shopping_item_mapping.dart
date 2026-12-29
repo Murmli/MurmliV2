@@ -5,6 +5,7 @@ import '../../models/items/recipe_link.dart';
 import '../../models/items/shopping_item.dart';
 import '../../models/writing/shopping_limits.dart';
 import '../../models/writing/shopping_list_limit.dart';
+import '../../sync/shopping_list_item_fields.dart';
 import '../shopping_list_exceptions.dart';
 
 ShoppingItem shoppingItemOf(
@@ -56,32 +57,32 @@ double? requireValidQuantity(double? quantity) {
 /// Quantity and unit always travel together as the group `amount`, each
 /// independent of the other.
 Map<String, Object?> createFieldsOf(NewShoppingItem draft, String language) => {
-  'name': requireValidItemName(draft.name),
-  'quantity': requireValidQuantity(draft.quantity),
-  'unit': draft.unit?.key,
-  'category': draft.category.key,
-  'checked': false,
-  'language': language,
+  shoppingListItemNameField: requireValidItemName(draft.name),
+  shoppingListItemQuantityField: requireValidQuantity(draft.quantity),
+  shoppingListItemUnitField: draft.unit?.key,
+  shoppingListItemCategoryField: draft.category.key,
+  shoppingListItemCheckedField: false,
+  shoppingListItemLanguageField: language,
 };
 
 /// The stored values of [item] for a new item that takes its place, also a unit
 /// key this version does not know, which the limits then reject.
 Map<String, Object?> restoredFieldsOf(ShoppingItem item) => {
-  'name': item.name,
-  'quantity': item.quantity,
-  'unit': item.unitKey,
-  'category': item.category.key,
-  'checked': item.checked,
-  'language': item.language,
+  shoppingListItemNameField: item.name,
+  shoppingListItemQuantityField: item.quantity,
+  shoppingListItemUnitField: item.unitKey,
+  shoppingListItemCategoryField: item.category.key,
+  shoppingListItemCheckedField: item.checked,
+  shoppingListItemLanguageField: item.language,
 };
 
 /// The complete record of [item] as the server sends it, to put the item back
 /// after its held write was withdrawn.
 Map<String, Object?> recordFieldsOf(ShoppingItem item) => {
   ...restoredFieldsOf(item),
-  'createdAt': item.createdAt.millisecondsSinceEpoch,
-  'changedAt': item.changedAt.millisecondsSinceEpoch,
-  'changedBy': item.changedBy,
+  shoppingListItemCreatedAtField: item.createdAt.millisecondsSinceEpoch,
+  shoppingListItemChangedAtField: item.changedAt.millisecondsSinceEpoch,
+  shoppingListItemChangedByField: item.changedBy,
 };
 
 /// The groups the user changed against [original] that also differ from the
@@ -95,12 +96,13 @@ Map<String, Object?> changedFieldsOf(
   required String? unitKey,
   required MarketCategory category,
 }) => {
-  if (name != original.name && name != stored.name) 'name': name,
+  if (name != original.name && name != stored.name)
+    shoppingListItemNameField: name,
   if ((quantity != original.quantity || unitKey != original.unitKey) &&
       (quantity != stored.quantity || unitKey != stored.unit)) ...{
-    'quantity': quantity,
-    'unit': unitKey,
+    shoppingListItemQuantityField: quantity,
+    shoppingListItemUnitField: unitKey,
   },
   if (category != original.category && category.key != stored.category)
-    'category': category.key,
+    shoppingListItemCategoryField: category.key,
 };

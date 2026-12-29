@@ -36,6 +36,7 @@ import '../../../helpers/account_profiles.dart';
 import '../../../helpers/authentication.dart';
 import '../../../helpers/fakes/crash_reporter.dart';
 import '../../../helpers/fakes/secure_storage.dart';
+import '../../../helpers/input/settings_rows.dart';
 import '../../../helpers/preferences.dart';
 import '../../../helpers/pump/pump_app.dart';
 
@@ -63,15 +64,6 @@ void main() {
     await tester.tap(find.text(translations.account.cardTitle));
     await tester.pumpAndSettle();
     return container;
-  }
-
-  Future<void> tapRow(WidgetTester tester, String label) async {
-    final row = find.text(label);
-    await tester.scrollUntilVisible(row, 100);
-    await tester.ensureVisible(row);
-    await tester.pump();
-    await tester.tap(row);
-    await tester.pumpAndSettle();
   }
 
   Future<void> slideToDelete(WidgetTester tester) async {
@@ -116,7 +108,7 @@ void main() {
             appForegroundProvider.overrideWithBuild((ref, notifier) => false),
           ],
         );
-        await tapRow(tester, account.changeName);
+        await tapSettingsRow(tester, account.changeName);
         return container;
       }
 
@@ -215,7 +207,7 @@ void main() {
           ),
         );
 
-        await tapRow(tester, translations.account.accountId);
+        await tapSettingsRow(tester, translations.account.accountId);
 
         expect(copiedTexts, ['account']);
         expect(find.text(translations.account.accountIdCopied), findsOneWidget);
@@ -326,7 +318,7 @@ void main() {
         );
         final requests = recordAuthenticationRequests(container);
 
-        await tapRow(tester, translations.account.signOut);
+        await tapSettingsRow(tester, translations.account.signOut);
 
         final signOut = requests.auth.requests.single;
         expect(signOut.method, 'POST');
@@ -391,7 +383,7 @@ void main() {
           container,
           respondFromAuth: respondFromAuth,
         );
-        await tapRow(tester, translations.account.signOut);
+        await tapSettingsRow(tester, translations.account.signOut);
         return container;
       }
 
@@ -449,7 +441,7 @@ void main() {
             failsToWrite: true,
           ),
         );
-        await tapRow(tester, translations.account.signOut);
+        await tapSettingsRow(tester, translations.account.signOut);
 
         await tester.tap(
           find.text(translations.account.signOutOfflineDialog.confirm),
@@ -508,7 +500,7 @@ void main() {
 
       Future<void> confirmDeletion(WidgetTester tester) async {
         final account = englishTranslations.settings.account;
-        await tapRow(tester, account.deleteAccount);
+        await tapSettingsRow(tester, account.deleteAccount);
         await slideToDelete(tester);
         await tester.pumpAndSettle();
       }
@@ -546,7 +538,7 @@ void main() {
           final container = await openAccountPage(tester);
           final requests = recordAuthenticationRequests(container);
 
-          await tapRow(tester, translations.account.deleteAccount);
+          await tapSettingsRow(tester, translations.account.deleteAccount);
 
           expect(
             find.text(translations.account.deleteDialog.message),
@@ -566,7 +558,7 @@ void main() {
         (tester) async {
           final container = await openAccountPage(tester);
           final requests = recordAuthenticationRequests(container);
-          await tapRow(tester, translations.account.deleteAccount);
+          await tapSettingsRow(tester, translations.account.deleteAccount);
 
           final slider = find.byType(SlideToConfirm);
           await tester.drag(
@@ -703,7 +695,7 @@ void main() {
             container,
             respondFromApi: (_) => pendingDeletion.future,
           );
-          await tapRow(tester, translations.account.deleteAccount);
+          await tapSettingsRow(tester, translations.account.deleteAccount);
           await slideToDelete(tester);
           await tester.pump(const Duration(seconds: 1));
 
@@ -735,7 +727,7 @@ void main() {
           container,
           respondFromApi: (_) async => ResponseBody.fromString('', 204),
         );
-        await tapRow(tester, translations.account.deleteAccount);
+        await tapSettingsRow(tester, translations.account.deleteAccount);
         await slideToDelete(tester);
         await tester.pumpAndSettle();
       }
@@ -778,7 +770,7 @@ void main() {
             container,
             respondFromApi: (_) => pendingDeletion.future,
           );
-          await tapRow(tester, translations.account.deleteAccount);
+          await tapSettingsRow(tester, translations.account.deleteAccount);
           await slideToDelete(tester);
           await tester.pump(const Duration(seconds: 1));
 

@@ -10,6 +10,7 @@ import '../../models/items/shopping_item_edit.dart';
 import '../../models/writing/held_shopping_write.dart';
 import '../../models/writing/shopping_list_limit.dart';
 import '../../sync/shopping_list_item_data_type.dart';
+import '../../sync/shopping_list_item_fields.dart';
 import '../shopping_list_exceptions.dart';
 import 'shopping_item_mapping.dart';
 import 'shopping_item_repository.dart';
@@ -164,7 +165,7 @@ class DriftShoppingItemRepository implements ShoppingItemRepository {
             dataType: _itemType,
             scopeId: item.listId,
             recordId: itemId,
-            fields: {'checked': checked},
+            fields: {shoppingListItemCheckedField: checked},
           ),
         ],
         itemsBefore: [item],

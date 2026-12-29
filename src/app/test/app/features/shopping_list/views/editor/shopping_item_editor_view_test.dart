@@ -13,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../helpers/pump/pump_view.dart';
 import '../../../../../helpers/reduced_motion.dart';
+import 'selectable_chip_finder.dart';
 
 const _invalidQuantityText =
     'Menge ungültig. Erlaubt ist eine Zahl über 0 bis 999.999,999 mit höchstens drei Nachkommastellen.';
@@ -90,10 +91,6 @@ bool _isSaveEnabled(WidgetTester tester) =>
 String _textOf(WidgetTester tester, Finder field) =>
     tester.widget<TextField>(field).controller!.text;
 
-SelectableChip _chip(WidgetTester tester, String label) => tester
-    .widgetList<SelectableChip>(find.byType(SelectableChip))
-    .singleWhere((chip) => chip.label == label);
-
 Future<void> _tapChip(WidgetTester tester, String label) async {
   await tester.tap(find.widgetWithText(SelectableChip, label));
   await tester.pump();
@@ -115,7 +112,7 @@ void main() {
 
       expect(_textOf(tester, _nameField), 'Milch');
       expect(_textOf(tester, _quantityField), '1,5');
-      expect(_chip(tester, 'l').isSelected, isTrue);
+      expect(selectableChipOf(tester, 'l').isSelected, isTrue);
       expect(find.text('Milchprodukte'), findsOneWidget);
     });
 

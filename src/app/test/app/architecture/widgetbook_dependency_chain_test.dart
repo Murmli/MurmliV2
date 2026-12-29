@@ -181,20 +181,6 @@ void main() {
       });
     }
 
-    for (final package in _deniedPackageNames) {
-      test('a view importing package:$package is reported', () {
-        final violations = findChainViolations({
-          _widgetbookFile: _importing(
-            'package:app/app/features/list/views/item_view.dart',
-          ),
-          _viewFile: _importing('package:$package/$package.dart'),
-        });
-
-        expect(violations, hasLength(1));
-        expect(violations.single, contains('package:$package/$package.dart'));
-      });
-    }
-
     for (final folder in ['widgets', 'providers', 'data', 'sync']) {
       test('a view reaching the $folder folder of a feature is reported', () {
         final violations = findChainViolations({

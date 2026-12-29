@@ -63,16 +63,10 @@ void main() {
     return container;
   }
 
-  Future<void> tapText(WidgetTester tester, String text) async {
-    await tester.ensureVisible(find.text(text));
-    await tester.tap(find.text(text));
-    await settleJoining(tester);
-  }
-
   Future<void> openSheet(WidgetTester tester) async {
     await tester.tap(find.byTooltip(translations.shoppingList.menu.tooltip));
     await settleJoining(tester);
-    await tapText(tester, translations.shoppingList.menu.share);
+    await scrollToAndTapText(tester, translations.shoppingList.menu.share);
   }
 
   Future<void> closeSheet(WidgetTester tester) async {
@@ -199,7 +193,7 @@ void main() {
     expect(find.text(texts.sendLink), findsNothing);
     expect(find.text(texts.open.title), findsNothing);
     expect(server.countOf(invitationsPath), 1);
-    await tapText(tester, texts.create);
+    await scrollToAndTapText(tester, texts.create);
     expect(
       _modulesOf(shownCode(tester).matrix),
       _modulesOfLink(server.createdLinks.last),
@@ -220,7 +214,7 @@ void main() {
     expect(find.text(texts.errors.unanswered), findsOneWidget);
 
     server.createInvitation = createInvitation;
-    await tapText(tester, texts.retry);
+    await scrollToAndTapText(tester, texts.retry);
 
     expect(find.text(texts.errors.create), findsNothing);
     expect(code, findsOneWidget);
@@ -304,7 +298,7 @@ void main() {
     expect(find.text(texts.errors.load), findsOneWidget);
     expect(find.text(texts.sendLink), findsOneWidget);
     server.listInvitations = listInvitations;
-    await tapText(tester, texts.retry);
+    await scrollToAndTapText(tester, texts.retry);
     expect(shownCode(tester).remainingFraction, isNotNull);
     expect(server.countOf(invitationsPath), 1);
   });
@@ -316,7 +310,7 @@ void main() {
     await openTab(tester);
     await openSheet(tester);
 
-    await tapText(tester, texts.sendLink);
+    await scrollToAndTapText(tester, texts.sendLink);
 
     expect(find.text(texts.errors.share), findsOneWidget);
     expect(code, findsOneWidget);

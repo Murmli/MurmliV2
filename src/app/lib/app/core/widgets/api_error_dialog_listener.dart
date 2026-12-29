@@ -9,6 +9,7 @@ import '../../ui_kit/components/dialogs/copyable_code.dart';
 import '../../ui_kit/components/dialogs/message_dialog.dart';
 import '../../ui_kit/foundations/app_symbols.dart';
 import '../api/failed_api_request_trace_id_provider.dart';
+import '../lifecycle/app_foreground_provider.dart';
 import '../router/app_router_provider.dart';
 
 class ApiErrorDialogListener extends HookConsumerWidget {
@@ -25,7 +26,7 @@ class ApiErrorDialogListener extends HookConsumerWidget {
       if (traceId == null ||
           isDialogOpen.value ||
           navigatorContext == null ||
-          !_isAppVisible()) {
+          !isForeground(WidgetsBinding.instance.lifecycleState)) {
         return;
       }
       isDialogOpen.value = true;
@@ -48,10 +49,3 @@ class ApiErrorDialogListener extends HookConsumerWidget {
     return child;
   }
 }
-
-bool _isAppVisible() => switch (WidgetsBinding.instance.lifecycleState) {
-  AppLifecycleState.hidden ||
-  AppLifecycleState.paused ||
-  AppLifecycleState.detached => false,
-  AppLifecycleState.resumed || AppLifecycleState.inactive || null => true,
-};

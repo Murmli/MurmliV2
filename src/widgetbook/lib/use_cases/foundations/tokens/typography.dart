@@ -2,6 +2,7 @@ import 'package:app/app/ui_kit/foundations/app_colors.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:app/app/ui_kit/foundations/app_typography.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:murmli_widgetbook/support/formatting/number_text.dart';
 import 'package:murmli_widgetbook/support/foundation_page.dart';
 import 'package:murmli_widgetbook/support/group_card.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
@@ -81,10 +82,10 @@ class _TextStyleRow extends StatelessWidget {
     final lineHeight = (fontSize * style.height!).round();
     final details = [
       style.fontFamily!,
-      '${_number(fontSize)} / $lineHeight px',
+      '${numberText(fontSize)} / $lineHeight px',
       'weight ${style.fontWeight!.value}',
       if (style.letterSpacing != null)
-        'letter spacing ${_number(style.letterSpacing!)}',
+        'letter spacing ${numberText(style.letterSpacing!)}',
       if (roles.isNotEmpty) 'TextTheme: ${roles.join(', ')}',
     ];
     return MergeSemantics(
@@ -102,7 +103,4 @@ class _TextStyleRow extends StatelessWidget {
       ),
     );
   }
-
-  String _number(double value) =>
-      value == value.roundToDouble() ? value.toInt().toString() : '$value';
 }

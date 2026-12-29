@@ -18,6 +18,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../../../../../helpers/fakes/mobile_scanner.dart';
+import '../../../../../helpers/page_stack.dart';
 import '../../../../../helpers/shopping_list/invitations.dart';
 import '../../../../../helpers/shopping_list/shopping_list_tab.dart';
 
@@ -66,11 +67,6 @@ void main() {
 
   Future<void> showCode(WidgetTester tester, String code) async {
     camera.showCode(code);
-    await settleJoining(tester);
-  }
-
-  Future<void> tapText(WidgetTester tester, String text) async {
-    await tester.tap(find.text(text));
     await settleJoining(tester);
   }
 

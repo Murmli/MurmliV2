@@ -4,6 +4,8 @@ import 'package:app/i18n/strings.g.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../helpers/input/text_field.dart';
+
 Future<Future<String?>> _open(
   WidgetTester tester, {
   required ShoppingListNameDialogKind kind,
@@ -29,14 +31,6 @@ Future<Future<String?>> _open(
 FilledButton _confirmButton(WidgetTester tester) =>
     tester.widget<FilledButton>(find.byType(FilledButton));
 
-Future<void> _enterText(WidgetTester tester, String text) async {
-  await tester.enterText(find.byType(TextField), text);
-  await tester.pump();
-}
-
-String _fieldText(WidgetTester tester) =>
-    tester.widget<TextField>(find.byType(TextField)).controller!.text;
-
 void main() {
   group('showShoppingListNameDialog creating', () {
     testWidgets('shows title, hint and a confirm action that waits for a '
@@ -49,7 +43,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Anlegen'), findsOneWidget);
-      expect(_fieldText(tester), isEmpty);
+      expect(fieldText(tester), isEmpty);
       expect(_confirmButton(tester).onPressed, isNull);
     });
 
@@ -59,7 +53,7 @@ void main() {
         kind: ShoppingListNameDialogKind.create,
       );
 
-      await _enterText(tester, '  Party  ');
+      await enterFieldText(tester, '  Party  ');
       await tester.tap(find.text('Anlegen'));
       await tester.pumpAndSettle();
 
@@ -72,8 +66,8 @@ void main() {
         kind: ShoppingListNameDialogKind.create,
       );
 
-      await _enterText(tester, 'a' * 150);
-      expect(_fieldText(tester), 'a' * 100);
+      await enterFieldText(tester, 'a' * 150);
+      expect(fieldText(tester), 'a' * 100);
       await tester.tap(find.text('Anlegen'));
       await tester.pumpAndSettle();
 
@@ -104,7 +98,7 @@ void main() {
         );
 
         expect(find.text('Liste umbenennen'), findsOneWidget);
-        expect(_fieldText(tester), 'Grillabend');
+        expect(fieldText(tester), 'Grillabend');
         expect(find.text('Speichern'), findsOneWidget);
         expect(
           find.text('Den Namen kannst du später im Listenmenü ändern.'),
@@ -121,7 +115,7 @@ void main() {
         initialName: 'Grillabend',
       );
 
-      await _enterText(tester, 'Gartenfest');
+      await enterFieldText(tester, 'Gartenfest');
       await tester.tap(find.text('Speichern'));
       await tester.pumpAndSettle();
 

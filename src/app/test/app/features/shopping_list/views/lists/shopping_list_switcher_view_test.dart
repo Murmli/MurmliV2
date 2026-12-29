@@ -66,7 +66,6 @@ ShoppingListSwitcherView _view(
   onRenameList: calls.renamed.add,
   onCreateList: () => calls.created++,
   onJoinList: () => calls.joined++,
-  ownListLimit: 42,
   onClosed: onClosed ?? () => calls.closed++,
 );
 
@@ -587,7 +586,6 @@ void main() {
             onRenameList: calls.renamed.add,
             onCreateList: () => calls.created++,
             onJoinList: () => calls.joined++,
-            ownListLimit: 42,
             onClosed: () => calls.closed++,
           ),
         ),

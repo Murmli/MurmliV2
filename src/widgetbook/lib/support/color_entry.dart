@@ -1,7 +1,7 @@
 import 'package:app/app/ui_kit/foundations/app_colors.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:murmli_widgetbook/support/hex_code.dart';
+import 'package:murmli_widgetbook/support/formatting/hex_code.dart';
 
 class ColorEntry extends StatelessWidget {
   const ColorEntry({required this.name, required this.color, super.key});

@@ -2,9 +2,10 @@ import 'package:app/app/ui_kit/foundations/app_colors.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:murmli_widgetbook/support/background_panel.dart';
+import 'package:murmli_widgetbook/support/formatting/hex_code.dart';
+import 'package:murmli_widgetbook/support/formatting/number_text.dart';
 import 'package:murmli_widgetbook/support/foundation_page.dart';
 import 'package:murmli_widgetbook/support/group_card.dart';
-import 'package:murmli_widgetbook/support/hex_code.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
 @widgetbook.UseCase(
@@ -80,10 +81,7 @@ class _ShadowLevel extends StatelessWidget {
   }
 
   String _describe(BoxShadow shadow) =>
-      'offset ${_number(shadow.offset.dx)}, ${_number(shadow.offset.dy)}, '
-      'blur ${_number(shadow.blurRadius)}, '
-      'spread ${_number(shadow.spreadRadius)}, ${hexCode(shadow.color)}';
-
-  String _number(double value) =>
-      value == value.roundToDouble() ? value.toInt().toString() : '$value';
+      'offset ${numberText(shadow.offset.dx)}, ${numberText(shadow.offset.dy)}, '
+      'blur ${numberText(shadow.blurRadius)}, '
+      'spread ${numberText(shadow.spreadRadius)}, ${hexCode(shadow.color)}';
 }

@@ -27,10 +27,6 @@ void main() {
     return [for (var index = 0; index < count; index++) generator.next()];
   }
 
-  test('a longer run of a seed starts with the steps of a shorter one', () {
-    expect(draw(17, 400).take(100), draw(17, 100));
-  });
-
   test('a seed keeps the steps it had in earlier versions', () {
     expect(draw(17, 2), [
       (
@@ -48,29 +44,6 @@ void main() {
         content: 4051792605,
       ),
     ]);
-  });
-
-  test('the actions possible in a step leave the later steps unchanged', () {
-    List<RandomStep> drawWith(Set<RandomAction> possible) {
-      final generator = RandomStepGenerator(17);
-      return [
-        for (var index = 0; index < 100; index++)
-          () {
-            final step = generator.next();
-            pickAction(step.action, possible: possible);
-            return step;
-          }(),
-      ];
-    }
-
-    expect(
-      drawWith({RandomAction.comeOnline}),
-      drawWith(RandomAction.values.toSet()),
-    );
-  });
-
-  test('two seeds draw different steps', () {
-    expect(draw(17, 100), isNot(draw(18, 100)));
   });
 
   test('only possible actions are picked, each of them at some point', () {

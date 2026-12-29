@@ -2,7 +2,6 @@ import 'package:dart_mappable/dart_mappable.dart';
 
 part 'pending_sync_notices.mapper.dart';
 
-/// What the sync did that the user has not been told yet.
 @MappableClass()
 class PendingSyncNotices with PendingSyncNoticesMappable {
   const PendingSyncNotices({

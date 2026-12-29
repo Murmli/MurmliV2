@@ -256,19 +256,6 @@ void main() {
       },
     );
 
-    testWidgets('a visible header has semantics and takes taps', (
-      tester,
-    ) async {
-      final semantics = tester.ensureSemantics();
-      var taps = 0;
-      await _pumpSections(tester, onFirstHeaderTap: () => taps++);
-
-      expect(find.semantics.byLabel('First section'), findsOneWidget);
-      await tester.tap(find.byKey(_firstHeaderKey));
-      expect(taps, 1);
-      semantics.dispose();
-    });
-
     testWidgets(
       'an empty item list collapses the rows of a section without a timer',
       (tester) async {

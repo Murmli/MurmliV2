@@ -9,7 +9,6 @@ import 'package:app/app/core/flavor/flavor.dart';
 import 'package:app/app/core/lifecycle/app_foreground_provider.dart';
 import 'package:app/app/core/network/network_available_provider.dart';
 import 'package:app/app/core/router/app_router.dart';
-import 'package:app/app/core/router/app_router_provider.dart';
 import 'package:app/app/features/home/home_page.dart';
 import 'package:app/app/features/onboarding/display_name_page.dart';
 import 'package:app/app/features/onboarding/onboarding_page.dart';
@@ -22,6 +21,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../helpers/account_profiles.dart';
 import '../../../helpers/authentication.dart';
 import '../../../helpers/fakes/http_client_adapter.dart';
+import '../../../helpers/page_stack.dart';
 import '../../../helpers/pump/pump_app.dart';
 
 void main() {
@@ -77,10 +77,6 @@ void main() {
           ),
         );
   });
-
-  List<String> pageStackOf(ProviderContainer container) => [
-    for (final page in container.read(appRouterProvider).stack) page.name!,
-  ];
 
   Finder confirmButton() => find.byType(FilledButton);
 

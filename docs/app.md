@@ -77,7 +77,7 @@ rm lib/fas_splash.g.dart ios/Runner.xcodeproj/project.pbxproj.bak
 
 ## Anmeldung
 
-Die Onboarding-Seite ist die Anmeldeseite (kein Onboarding-Flag), Optionen je Flavor und Plattform (`SignInOptions`):
+Die Onboarding-Seite ist die Anmeldeseite (kein Onboarding-Flag), Optionen je Flavor und Plattform (`signInProviderOf`, `SignInOptions`):
 
 - `local`: nur E-Mail und Passwort, Test-Nutzer: [authentication.md](authentication.md#nutzer-anlegen).
 - `development`, `production`: Apple nur auf iOS (`SignInWithAppleButton`), Google nur auf Android (eigener Button, [Entscheidungen](#entscheidungen)), kein Formular.

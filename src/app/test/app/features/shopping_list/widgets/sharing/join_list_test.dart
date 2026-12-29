@@ -25,6 +25,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../helpers/account_profiles.dart';
 import '../../../../../helpers/authentication.dart';
+import '../../../../../helpers/page_stack.dart';
 import '../../../../../helpers/pump/pump_app.dart';
 import '../../../../../helpers/shopping_list/invitations.dart';
 import '../../../../../helpers/shopping_list/shopping_list_tab.dart';
@@ -62,11 +63,6 @@ void main() {
     final container = await pumpHome(tester);
     await receiveInvitation(tester, container);
     return container;
-  }
-
-  Future<void> tapText(WidgetTester tester, String text) async {
-    await tester.tap(find.text(text));
-    await settleJoining(tester);
   }
 
   Future<void> runRound(

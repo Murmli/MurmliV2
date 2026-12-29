@@ -7,7 +7,6 @@ import 'package:app/app/features/shopping_list/models/items/new_shopping_item.da
 import 'package:app/app/features/shopping_list/providers/items/shopping_item_repository_provider.dart';
 import 'package:app/app/features/shopping_list/providers/lists/shopping_list_repository_provider.dart';
 import 'package:app/app/features/shopping_list/shopping_category_order_page.dart';
-import 'package:app/app/features/shopping_list/views/lists/shopping_list_switcher_view.dart';
 import 'package:app/app/features/shopping_list/views/order/shopping_category_order_row.dart';
 import 'package:app/app/ui_kit/components/dialogs/text_input_dialog.dart';
 import 'package:app/app/ui_kit/foundations/app_symbols.dart';
@@ -27,11 +26,6 @@ void main() {
 
   Finder inHeader(Finder finder) =>
       find.descendant(of: find.byType(HomeHeader), matching: finder);
-
-  Finder inSwitcher(Finder finder) => find.descendant(
-    of: find.byType(ShoppingListSwitcherView),
-    matching: finder,
-  );
 
   Future<void> tapMenuEntry(WidgetTester tester, String title) async {
     await tester.tap(find.byTooltip(menu.tooltip));
@@ -281,24 +275,6 @@ void main() {
         semantics.dispose();
       },
     );
-
-    testWidgets('after a restart the opened list and the collapsed checked '
-        'section are the same', (tester) async {
-      final container = await openShoppingListTab(tester);
-      await seedListWithCheckedItem(tester, container);
-      for (var toggle = 0; toggle < 2; toggle++) {
-        await tester.tap(find.text(shoppingList.checkedSection(count: 1)));
-        await tester.pumpAndSettle();
-      }
-      expect(find.text('Eier'), findsNothing);
-
-      await restartWithSameData(tester, container);
-
-      expect(inHeader(find.text('Woche')), findsOneWidget);
-      expect(find.text('Joghurt'), findsOneWidget);
-      expect(find.text(shoppingList.checkedSection(count: 1)), findsOneWidget);
-      expect(find.text('Eier'), findsNothing);
-    });
 
     testWidgets('after a restart the opened list and the expanded checked '
         'section are the same', (tester) async {

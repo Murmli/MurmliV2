@@ -90,12 +90,6 @@ void main() {
     return container;
   }
 
-  Future<void> tapText(WidgetTester tester, String text) async {
-    await tester.ensureVisible(find.text(text));
-    await tester.tap(find.text(text));
-    await settleJoining(tester);
-  }
-
   Future<void> openSheet(WidgetTester tester) async {
     await tester.tap(find.byType(ShoppingListMemberCircles));
     await settleJoining(tester);
@@ -165,7 +159,7 @@ void main() {
     await tester.tap(find.byTooltip(shoppingList.menu.tooltip));
     await settleJoining(tester);
 
-    await tapText(tester, shoppingList.menu.members);
+    await scrollToAndTapText(tester, shoppingList.menu.members);
 
     expect(find.text('Anna'), findsOneWidget);
     expect(find.text(texts.owner), findsOneWidget);
@@ -217,7 +211,7 @@ void main() {
     await openTab(tester, isOwner: true);
     await openSheet(tester);
 
-    await tapText(tester, texts.invite);
+    await scrollToAndTapText(tester, texts.invite);
 
     expect(find.byType(InviteSheet), findsOneWidget);
     expect(find.byType(RingedQrCode), findsOneWidget);
@@ -228,7 +222,7 @@ void main() {
       'creates a new one', (tester) async {
     await openTab(tester, isOwner: true);
     await openSheet(tester);
-    await tapText(tester, texts.invite);
+    await scrollToAndTapText(tester, texts.invite);
     await tester.tapAt(const Offset(200, 10));
     await settleJoining(tester);
 
@@ -239,7 +233,7 @@ void main() {
     expect(find.text('Ben'), findsNothing);
     expect(find.text(texts.alone), findsOneWidget);
     expect(find.text(texts.endSharing), findsNothing);
-    await tapText(tester, texts.invite);
+    await scrollToAndTapText(tester, texts.invite);
     expect(server.countOf(_invitationsPath), 2);
     expect(find.byType(RingedQrCode), findsOneWidget);
   });
@@ -255,11 +249,11 @@ void main() {
     await settleJoining(tester);
     expect(find.text(texts.removeDialog.message), findsOneWidget);
     expect(texts.removeDialog.message, contains('Einladungen enden'));
-    await tapText(tester, texts.cancel);
-    await tapText(tester, texts.endSharing);
+    await scrollToAndTapText(tester, texts.cancel);
+    await scrollToAndTapText(tester, texts.endSharing);
     expect(find.text(texts.endSharingDialog.message), findsOneWidget);
     expect(texts.endSharingDialog.message, contains('Einladungen enden'));
-    await tapText(tester, texts.cancel);
+    await scrollToAndTapText(tester, texts.cancel);
 
     expect(server.countOf(_endSharingPath), 0);
     expect(server.countOf(_removePath, method: 'DELETE'), 0);
@@ -271,7 +265,7 @@ void main() {
   ) async {
     await openTab(tester, isOwner: true);
     await openSheet(tester);
-    await tapText(tester, texts.endSharing);
+    await scrollToAndTapText(tester, texts.endSharing);
 
     await confirm(tester);
 
@@ -290,7 +284,7 @@ void main() {
       await settleJoining(tester);
       await openSheet(tester);
 
-      await tapText(tester, shoppingList.menu.deleteList);
+      await scrollToAndTapText(tester, shoppingList.menu.deleteList);
 
       final deleteDialog = shoppingList.menu.deleteListDialog;
       expect(sheet, findsNothing);
@@ -314,7 +308,7 @@ void main() {
       'notice', (tester) async {
     final container = await openTab(tester, isOwner: false);
     await openSheet(tester);
-    await tapText(tester, texts.leave);
+    await scrollToAndTapText(tester, texts.leave);
 
     await confirm(tester);
 
@@ -342,7 +336,7 @@ void main() {
       'close and the notice appears', (tester) async {
     final container = await openTab(tester, isOwner: false);
     await openSheet(tester);
-    await tapText(tester, texts.leave);
+    await scrollToAndTapText(tester, texts.leave);
     server.takeList(_listId, removedByOwnAccount: false);
 
     await syncNow(tester, container);
@@ -374,13 +368,13 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await settleJoining(tester);
     await openSheet(tester);
-    await tapText(tester, texts.leave);
+    await scrollToAndTapText(tester, texts.leave);
 
     await confirm(tester);
 
     expect(server.countOf(_leavePath), 0);
     expect(find.text(texts.errors.notSynced.title), findsOneWidget);
-    await tapText(tester, texts.cancel);
+    await scrollToAndTapText(tester, texts.cancel);
     await tester.tapAt(const Offset(200, 10));
     await settleJoining(tester);
     expect(sheet, findsNothing);
@@ -393,7 +387,7 @@ void main() {
     final container = await openTab(tester, isOwner: false);
     server.leaveList = (_) => Completer<ResponseBody>().future;
     await openSheet(tester);
-    await tapText(tester, texts.leave);
+    await scrollToAndTapText(tester, texts.leave);
     await confirm(tester);
     expect(find.text(texts.requesting), findsOneWidget);
 
@@ -408,7 +402,7 @@ void main() {
 
     expect(find.text(texts.errors.unanswered.title), findsOneWidget);
     expect(container.read(failedApiRequestTraceIdProvider), isNull);
-    await tapText(tester, texts.cancel);
+    await scrollToAndTapText(tester, texts.cancel);
     expect(dialog, findsNothing);
     expectOpenedList(_listName);
   });
@@ -425,7 +419,7 @@ void main() {
       );
     };
     await openSheet(tester);
-    await tapText(tester, texts.leave);
+    await scrollToAndTapText(tester, texts.leave);
     final syncGate = server.syncGate = Completer();
 
     await confirm(tester);
@@ -448,7 +442,7 @@ void main() {
       return ResponseBody.fromString('', 503);
     };
     await openSheet(tester);
-    await tapText(tester, texts.leave);
+    await scrollToAndTapText(tester, texts.leave);
     final syncGate = server.syncGate = Completer();
     await confirm(tester);
     expect(find.text(texts.errors.failed.title), findsOneWidget);
@@ -478,7 +472,7 @@ void main() {
       };
       final container = await openTab(tester, isOwner: true);
       await openSheet(tester);
-      await tapText(tester, texts.endSharing);
+      await scrollToAndTapText(tester, texts.endSharing);
       await confirm(tester);
       expect(find.text(texts.requesting), findsOneWidget);
       return container;
@@ -521,7 +515,7 @@ void main() {
       gate.complete();
       await settleJoining(tester);
       expect(dialog, findsOneWidget);
-      await tapText(tester, 'Verstanden');
+      await scrollToAndTapText(tester, 'Verstanden');
 
       await expectClosedDialogOverSheet(tester);
     });
@@ -540,7 +534,7 @@ void main() {
 
     expect(find.text(texts.ended.notOwner.title), findsOneWidget);
     expect(container.read(failedApiRequestTraceIdProvider), isNull);
-    await tapText(tester, texts.close);
+    await scrollToAndTapText(tester, texts.close);
     expect(dialog, findsNothing);
     expect(find.text(texts.invite), findsNothing);
     expect(find.text(texts.leave), findsOneWidget);

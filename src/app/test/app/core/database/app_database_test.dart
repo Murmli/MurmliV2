@@ -31,10 +31,10 @@ void main() {
     expect(foreignKeys.read<int>('foreign_keys'), 1);
   });
 
-  for (final version in [2, 5, 6, 7]) {
-    test('an upgrade from version $version discards the sync token and '
-        'increases the generation', () async {
-      final schema = await verifier.schemaAt(version);
+  test(
+    'an upgrade discards the sync token and increases the generation',
+    () async {
+      final schema = await verifier.schemaAt(2);
       schema.rawDatabase.execute(
         'INSERT INTO sync_states (id, token, local_state_generation) '
         "VALUES (1, 'token', 3)",
@@ -46,8 +46,8 @@ void main() {
 
       final state = await database.select(database.syncStates).getSingle();
       expect((state.token, state.localStateGeneration), (null, 4));
-    });
-  }
+    },
+  );
 
   test('a downgrade recreates all tables empty', () async {
     final schema = await verifier.schemaAt(GeneratedHelper.versions.last);

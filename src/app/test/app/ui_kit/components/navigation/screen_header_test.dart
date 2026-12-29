@@ -44,29 +44,15 @@ void main() {
       expect(tapCount, 1);
     });
 
-    testWidgets('a header without onTitleTap shows no chevron and no button', (
-      tester,
-    ) async {
+    testWidgets('a header without onTitleTap shows no chevron and no button '
+        'and is announced as a header', (tester) async {
       final semanticsHandle = tester.ensureSemantics();
       await pumpComponent(tester, const ScreenHeader(title: 'Rezepte'));
 
       expect(find.byIcon(Symbols.keyboard_arrow_down_rounded), findsNothing);
       expect(
         tester.getSemantics(find.text('Rezepte')),
-        isSemantics(label: 'Rezepte', isButton: false),
-      );
-      semanticsHandle.dispose();
-    });
-
-    testWidgets('a title without onTitleTap is announced as a header', (
-      tester,
-    ) async {
-      final semanticsHandle = tester.ensureSemantics();
-      await pumpComponent(tester, const ScreenHeader(title: 'Rezepte'));
-
-      expect(
-        tester.getSemantics(find.text('Rezepte')),
-        isSemantics(label: 'Rezepte', isHeader: true),
+        isSemantics(label: 'Rezepte', isButton: false, isHeader: true),
       );
       semanticsHandle.dispose();
     });

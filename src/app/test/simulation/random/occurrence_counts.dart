@@ -3,7 +3,6 @@ class OccurrenceCounts<T extends Enum> {
 
   final List<T> _values;
 
-  /// Counts everything these counts do.
   final OccurrenceCounts<T>? _total;
   final _counts = <T, int>{};
 

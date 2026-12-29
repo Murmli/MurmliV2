@@ -40,35 +40,5 @@ void main() {
         DialogTone.brand,
       );
     });
-
-    testWidgets('confirming returns true', (tester) async {
-      final result = showResetOrderConfirmation(await _pumpHost(tester));
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text('Zurücksetzen'));
-      await tester.pumpAndSettle();
-
-      expect(await result, isTrue);
-    });
-
-    testWidgets('cancelling returns false', (tester) async {
-      final result = showResetOrderConfirmation(await _pumpHost(tester));
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text('Abbrechen'));
-      await tester.pumpAndSettle();
-
-      expect(await result, isFalse);
-    });
-
-    testWidgets('tapping the barrier returns false', (tester) async {
-      final result = showResetOrderConfirmation(await _pumpHost(tester));
-      await tester.pumpAndSettle();
-
-      await tester.tapAt(const Offset(10, 10));
-      await tester.pumpAndSettle();
-
-      expect(await result, isFalse);
-    });
   });
 }

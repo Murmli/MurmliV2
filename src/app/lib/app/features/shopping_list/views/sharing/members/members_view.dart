@@ -13,7 +13,6 @@ import '../../../models/sharing/members/shopping_list_member.dart';
 import 'shopping_list_member_color.dart';
 import 'shopping_list_member_name.dart';
 
-/// The members of a list and what the own person may do about them.
 class MembersView extends StatelessWidget {
   const MembersView({
     required this.members,
@@ -145,7 +144,7 @@ class _MemberEntry extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final translations = context.t.shoppingList.sharing.members;
-    final name = shoppingListMemberName(context.t, member);
+    final name = shoppingListMemberName(context.t, member.name);
     final onRemove = this.onRemove;
     return ListEntry(
       variant: ListEntryVariant.menuWithFullSubtitle,

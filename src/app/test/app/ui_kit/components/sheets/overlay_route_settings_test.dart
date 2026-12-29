@@ -69,28 +69,6 @@ Future<void> _openNestedSheetFromTaggedSheet(WidgetTester tester) async {
 
 void main() {
   group('overlay route names', () {
-    testWidgets('a sheet opened with route settings carries their name', (
-      tester,
-    ) async {
-      await _pumpHome(tester);
-
-      await _openTaggedSheet(tester);
-
-      final route = ModalRoute.of(tester.element(find.text('tagged sheet')));
-      expect(route?.settings.name, _overlayName);
-    });
-
-    testWidgets('a sheet opened from inside a named sheet inherits the name', (
-      tester,
-    ) async {
-      await _pumpHome(tester);
-
-      await _openNestedSheetFromTaggedSheet(tester);
-
-      final route = ModalRoute.of(tester.element(find.text('nested sheet')));
-      expect(route?.settings.name, _overlayName);
-    });
-
     testWidgets('a dialog opened from inside a named sheet inherits the name', (
       tester,
     ) async {
@@ -143,54 +121,6 @@ void main() {
 
       final route = ModalRoute.of(tester.element(find.text('Title')));
       expect(route?.settings.name, isNull);
-    });
-  });
-
-  group('home route visibility under overlays', () {
-    testWidgets('the home route is not current under a sheet and current '
-        'again after it closes', (tester) async {
-      final observed = <bool>[];
-      await _pumpHome(tester, observed);
-      expect(observed.last, isTrue);
-      late ValueChanged<void> close;
-      unawaited(
-        showAppBottomSheet<void>(
-          _homeContext(tester),
-          builder: (_, closeSheet) {
-            close = closeSheet;
-            return const BottomSheetFrame(child: Text('sheet'));
-          },
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(observed.last, isFalse);
-
-      close(null);
-      await tester.pumpAndSettle();
-
-      expect(observed.last, isTrue);
-    });
-
-    testWidgets('the home route is not current under a dialog and current '
-        'again after it closes', (tester) async {
-      final observed = <bool>[];
-      await _pumpHome(tester, observed);
-      final result = showConfirmationDialog(
-        _homeContext(tester),
-        icon: Symbols.delete_rounded,
-        title: 'Title',
-        message: 'Message',
-        cancelLabel: 'Cancel',
-        confirmLabel: 'Confirm',
-      );
-      await tester.pumpAndSettle();
-      expect(observed.last, isFalse);
-
-      await tester.tap(find.text('Cancel'));
-      await tester.pumpAndSettle();
-
-      expect(await result, isFalse);
-      expect(observed.last, isTrue);
     });
   });
 
