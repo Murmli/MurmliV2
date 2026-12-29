@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/sync/data_types/single_record_data_type.dart';
 import '../../../core/sync/data_types/sync_command_kind.dart';
 import '../../../core/sync/data_types/sync_data_type.dart';
 import '../../../core/sync/data_types/sync_field_reading.dart';
@@ -10,7 +11,7 @@ const shoppingCategoryOrderCategoriesField = 'categories';
 /// The category order of an account, the single record of its personal scope
 /// with the id of that scope. Keeps category keys this version does not know,
 /// so a reorder sends them back.
-class ShoppingCategoryOrderDataType implements SyncDataType {
+class ShoppingCategoryOrderDataType with SingleRecordDataType {
   const ShoppingCategoryOrderDataType();
 
   @override
@@ -44,9 +45,7 @@ class ShoppingCategoryOrderDataType implements SyncDataType {
     required String recordId,
     required Map<String, Object?> fields,
   }) async {
-    if (recordId != scopeId) {
-      throw const FormatException('the id differs from the scope');
-    }
+    requireScopeRecordId(scopeId: scopeId, recordId: recordId);
     final keys = readRequiredField<List<Object?>>(
       fields,
       shoppingCategoryOrderCategoriesField,
@@ -83,17 +82,6 @@ class ShoppingCategoryOrderDataType implements SyncDataType {
       await (database.update(database.shoppingCategoryOrders)
             ..where((order) => order.scopeId.equals(scopeId)))
           .write(ShoppingCategoryOrdersCompanion(categories: Value(keys)));
-    }
-  }
-
-  @override
-  Future<void> deleteRecord(
-    AppDatabase database, {
-    required String scopeId,
-    required String recordId,
-  }) async {
-    if (recordId == scopeId) {
-      await deleteScopeRecords(database, scopeId);
     }
   }
 

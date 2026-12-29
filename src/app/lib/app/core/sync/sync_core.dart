@@ -915,9 +915,7 @@ class _SyncWriteTransaction implements SyncWriteTransaction {
     required String recordId,
     required Map<String, Object?>? fields,
   }) async {
-    if (_local.dataTypeNamed(dataType.name) != dataType) {
-      throw ArgumentError.value(dataType.name, 'dataType', 'not registered');
-    }
+    _local.requireRegistered(dataType);
     final time = _nextCommandTime();
     await _local.applyCommand(
       kind,
@@ -975,9 +973,7 @@ class _SyncLocalRestore implements SyncLocalRestore {
     required String recordId,
     required Map<String, Object?> fields,
   }) {
-    if (_local.dataTypeNamed(dataType.name) != dataType) {
-      throw ArgumentError.value(dataType.name, 'dataType', 'not registered');
-    }
+    _local.requireRegistered(dataType);
     return dataType.writeServerRecord(
       _local.database,
       scopeId: scopeId,

@@ -30,6 +30,12 @@ class SyncLocalData {
 
   SyncDataType? dataTypeNamed(String name) => _dataTypesByName[name];
 
+  void requireRegistered(SyncDataType dataType) {
+    if (dataTypeNamed(dataType.name) != dataType) {
+      throw ArgumentError.value(dataType.name, 'dataType', 'not registered');
+    }
+  }
+
   SyncDataType? rootDataTypeOf(String scopeKind) => dataTypes
       .where((dataType) => dataType.rootScopeKind == scopeKind)
       .firstOrNull;
