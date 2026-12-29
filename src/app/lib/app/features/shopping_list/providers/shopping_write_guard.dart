@@ -3,7 +3,6 @@ import '../data/shopping_list_exceptions.dart';
 import '../models/writing/held_shopping_write.dart';
 import '../models/writing/shopping_write_result.dart';
 
-// ShoppingListNotOwnedException propagates: only owned lists offer deletion.
 Future<ShoppingWriteResult> guardShoppingWrite(
   Future<void> Function() write,
 ) async {
@@ -16,6 +15,8 @@ Future<ShoppingWriteResult> guardShoppingWrite(
     return const ShoppingWriteResult.notReady();
   } on ShoppingListUnavailableException {
     return const ShoppingWriteResult.listUnavailable();
+  } on ShoppingListNotOwnedException {
+    return const ShoppingWriteResult.notOwned();
   }
 }
 

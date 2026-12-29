@@ -18,6 +18,8 @@ sealed class ShoppingWriteResult with ShoppingWriteResultMappable {
   const factory ShoppingWriteResult.notReady() = ShoppingNotReady;
 
   const factory ShoppingWriteResult.listUnavailable() = ShoppingListUnavailable;
+
+  const factory ShoppingWriteResult.notOwned() = ShoppingListNotOwned;
 }
 
 @MappableClass()
@@ -47,4 +49,10 @@ final class ShoppingNotReady extends ShoppingWriteResult
 final class ShoppingListUnavailable extends ShoppingWriteResult
     with ShoppingListUnavailableMappable {
   const ShoppingListUnavailable();
+}
+
+@MappableClass()
+final class ShoppingListNotOwned extends ShoppingWriteResult
+    with ShoppingListNotOwnedMappable {
+  const ShoppingListNotOwned();
 }
