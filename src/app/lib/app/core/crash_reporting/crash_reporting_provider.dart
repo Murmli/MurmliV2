@@ -4,6 +4,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../authentication/signed_in_account_provider.dart';
 import '../build_mode/debug_build_provider.dart';
+import '../concurrency/serial_queue.dart';
 import '../flavor/flavor.dart';
 import '../flavor/flavor_provider.dart';
 import '../storage/preference_keys.dart';
@@ -17,7 +18,7 @@ const _appProjectDsn =
 
 @Riverpod(keepAlive: true)
 class CrashReporting extends _$CrashReporting {
-  Future<void> _reporterChange = Future.value();
+  final _reporterChanges = SerialQueue();
 
   @override
   bool build() {
@@ -51,17 +52,12 @@ class CrashReporting extends _$CrashReporting {
 
   // Waits for the previous change, so switching off and on again quickly
   // cannot delete the cache of the restarted SDK.
-  Future<void> _changeReporter({required bool isEnabled}) {
-    final change = _reporterChange
-        .catchError((Object _) {})
-        .then(
-          (_) => isEnabled
-              ? _startReporter()
-              : ref.read(crashReporterProvider).stop(),
-        );
-    _reporterChange = change;
-    return change;
-  }
+  Future<void> _changeReporter({required bool isEnabled}) =>
+      _reporterChanges.add(
+        () => isEnabled
+            ? _startReporter()
+            : ref.read(crashReporterProvider).stop(),
+      );
 
   Future<void> _startReporter() async {
     final flavor = ref.read(flavorProvider);
