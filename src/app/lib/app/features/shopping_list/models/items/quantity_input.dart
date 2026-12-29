@@ -3,7 +3,7 @@ import 'dart:math';
 import '../writing/shopping_limits.dart';
 import 'measurement_unit.dart';
 
-final _plainNumberPattern = RegExp(r'^[0-9]*[.,]?[0-9]*$');
+final _plainNumberPattern = RegExp(r'^[0-9]*[.]?[0-9]*$');
 
 const _quantityStep = 1.0;
 
@@ -12,38 +12,40 @@ final _steppedUnitKeys = {
   MeasurementUnit.package.key,
 };
 
+String _normalized(String text) => text.trim().replaceAll(',', '.');
+
 bool isValidQuantityInput(String text) {
-  final trimmed = text.trim();
-  if (trimmed.isEmpty) {
+  final normalized = _normalized(text);
+  if (normalized.isEmpty) {
     return true;
   }
-  if (!_plainNumberPattern.hasMatch(trimmed)) {
+  if (!_plainNumberPattern.hasMatch(normalized)) {
     return false;
   }
-  final quantity = double.tryParse(trimmed.replaceAll(',', '.'));
+  final quantity = double.tryParse(normalized);
   return quantity != null && isValidQuantity(quantity);
 }
 
 bool isZeroQuantityInput(String text) {
-  final trimmed = text.trim();
-  return _plainNumberPattern.hasMatch(trimmed) &&
-      double.tryParse(trimmed.replaceAll(',', '.')) == 0;
+  final normalized = _normalized(text);
+  return _plainNumberPattern.hasMatch(normalized) &&
+      double.tryParse(normalized) == 0;
 }
 
 bool isQuantityInputIncomplete(String text) {
-  final trimmed = text.trim();
-  if (trimmed.isEmpty || !_plainNumberPattern.hasMatch(trimmed)) {
+  final normalized = _normalized(text);
+  if (normalized.isEmpty || !_plainNumberPattern.hasMatch(normalized)) {
     return false;
   }
-  final parts = trimmed.split(RegExp('[.,]'));
+  final parts = normalized.split('.');
   final decimals = parts.length > 1 ? parts.last.length : 0;
-  final quantity = double.tryParse(trimmed.replaceAll(',', '.')) ?? 0;
+  final quantity = double.tryParse(normalized) ?? 0;
   return quantity == 0 && decimals < 3;
 }
 
 double? parseQuantityInput(String text) {
-  final trimmed = text.trim();
-  return trimmed.isEmpty ? null : double.parse(trimmed.replaceAll(',', '.'));
+  final normalized = _normalized(text);
+  return normalized.isEmpty ? null : double.parse(normalized);
 }
 
 bool isQuantityStepped(String? unitKey) =>

@@ -126,13 +126,12 @@ class SignedInAccount extends _$SignedInAccount {
       _logFailure('Apple credential', 'no identity token');
       return SignInResult.failed;
     }
-    final sessionToken = await _signInWithIdToken(
-      provider: 'apple',
-      idToken: {'token': identityToken, 'nonce': rawNonce},
+    return _completeSignIn(
+      await _signInWithIdToken(
+        provider: 'apple',
+        idToken: {'token': identityToken, 'nonce': rawNonce},
+      ),
     );
-    return sessionToken == null
-        ? SignInResult.failed
-        : _completeSignIn(sessionToken);
   }
 
   Future<SignInResult> signInWithGoogle() async {
@@ -156,13 +155,9 @@ class SignedInAccount extends _$SignedInAccount {
       _logFailure('Google credential', 'no ID token');
       return SignInResult.failed;
     }
-    final sessionToken = await _signInWithIdToken(
-      provider: 'google',
-      idToken: {'token': idToken},
+    return _completeSignIn(
+      await _signInWithIdToken(provider: 'google', idToken: {'token': idToken}),
     );
-    return sessionToken == null
-        ? SignInResult.failed
-        : _completeSignIn(sessionToken);
   }
 
   Future<SignInResult> signInWithEmail({
@@ -188,9 +183,7 @@ class SignedInAccount extends _$SignedInAccount {
         _ => SignInResult.failed,
       };
     }
-    return sessionToken == null
-        ? SignInResult.failed
-        : _completeSignIn(sessionToken);
+    return _completeSignIn(sessionToken);
   }
 
   Future<String?> _signInWithIdToken({
@@ -404,7 +397,10 @@ class SignedInAccount extends _$SignedInAccount {
     }
   }
 
-  Future<SignInResult> _completeSignIn(String sessionToken) async {
+  Future<SignInResult> _completeSignIn(String? sessionToken) async {
+    if (sessionToken == null) {
+      return SignInResult.failed;
+    }
     _startSession(sessionToken);
     const step = 'token request';
     try {
