@@ -19,6 +19,18 @@ enum ScopeAccess {
   owner,
 }
 
+/// How a user lost the access to a scope.
+enum ScopeLoss {
+  /// The user deleted the scope or left it.
+  byOwnAccount,
+
+  /// Its owner deleted it, ended the membership or deleted the own account.
+  byAnotherAccount,
+
+  /// The server went back to a state in which the user was not in it.
+  byRestore,
+}
+
 typedef _Decision = ({String? rejection, bool isKnownToDevice});
 
 /// Who is in which shared list, who owns it and which invitations are open, as
@@ -39,11 +51,12 @@ class ExpectedMembership {
   final _invitations = <String, _ExpectedInvitation>{};
   final _displayNames = <String, String>{};
 
-  final _losses =
-      <({String userName, String scopeId}), ({bool isByOwnAccount})>{};
+  final _losses = <({String userName, String scopeId}), ScopeLoss>{};
 
   final _decidedOperations =
       <({String userName, String operationId}), _Decision>{};
+
+  final _memberIdsOfEndedAccounts = <String>{};
 
   void addCopyOf(ExpectedMembership other) {
     _membersByScope.addAll({
@@ -59,7 +72,44 @@ class ExpectedMembership {
     _displayNames.addAll(other._displayNames);
     _losses.addAll(other._losses);
     _decidedOperations.addAll(other._decidedOperations);
+    _memberIdsOfEndedAccounts.addAll(other._memberIdsOfEndedAccounts);
   }
+
+  /// Has to run on a copy of the state the server went back to. The devices
+  /// still know the lists their users had in the [discarded] state.
+  void noteRestore({required ExpectedMembership discarded}) {
+    final formerAccesses = {
+      ...discarded._losses.keys,
+      for (final MapEntry(key: scopeId, value: members)
+          in discarded._membersByScope.entries)
+        for (final member in members)
+          if (member.isActive) (userName: member.userName, scopeId: scopeId),
+    };
+    for (final access in formerAccesses) {
+      final (:userName, :scopeId) = access;
+      final hadAccess = discarded._activeMember(scopeId, userName) != null;
+      if (_activeMember(scopeId, userName) == null) {
+        _losses.putIfAbsent(access, () => ScopeLoss.byRestore);
+        if (hadAccess && _membersByScope.containsKey(scopeId)) {
+          _onSharingEffect(SharingEffect.joinUndoneByRestore);
+        }
+      } else if (discarded._losses[access] == ScopeLoss.byAnotherAccount &&
+          discarded._membersByScope.containsKey(scopeId)) {
+        _onSharingEffect(SharingEffect.removalUndoneByRestore);
+      }
+    }
+    for (final scopeId in _membersByScope.keys) {
+      if (discarded._membersByScope.containsKey(scopeId) &&
+          discarded.ownerNameOf(scopeId) != ownerNameOf(scopeId)) {
+        _onSharingEffect(SharingEffect.transferUndoneByRestore);
+      }
+    }
+  }
+
+  /// The cleanup after a clock jump forgets the ids of the operations. The
+  /// invitations stay, because the server keeps them for a day after they
+  /// expired, which no run reaches.
+  void noteClockJump() => _decidedOperations.clear();
 
   /// The profile and the own entry of a user carry the same name, so the first
   /// answer that names one of them tells it.
@@ -74,36 +124,77 @@ class ExpectedMembership {
   }
 
   void removeScope(String scopeId, {required String deletedBy}) {
-    for (final member in _takeScope(scopeId)) {
-      if (member.isActive) {
-        _losses[(userName: member.userName, scopeId: scopeId)] = (
-          isByOwnAccount: member.userName == deletedBy,
-        );
-      }
-    }
+    _takeScope(scopeId, deletedBy: deletedBy);
     if (_losses.entries.any(
       (loss) =>
           loss.key.scopeId == scopeId &&
           loss.key.userName != deletedBy &&
-          loss.value.isByOwnAccount,
+          loss.value == ScopeLoss.byOwnAccount,
     )) {
       _onSharingEffect(SharingEffect.deletionAfterLeaving);
     }
   }
 
-  /// Expects a user whose lists nobody else is in.
-  void endAccount(String userName) {
-    [
-      for (final scopeId in _membersByScope.keys)
-        if (_memberOf(scopeId, userName) != null) scopeId,
-    ].forEach(_takeScope);
+  /// Ends the lists the user owns. The entries in other lists that an item
+  /// still names belong to [formerName] from now on, so that the next account
+  /// of the user gets new ones.
+  void endAccount(String userName, {required String formerName}) {
+    for (final scopeId in [..._membersByScope.keys]) {
+      final member = _memberOf(scopeId, userName);
+      if (member == null) {
+        continue;
+      }
+      _countAccountEnd(scopeId, member);
+      if (member.isActive && member.role == _owner) {
+        _takeScope(scopeId, deletedBy: userName);
+        continue;
+      }
+      _end(member, scopeId: scopeId, loss: ScopeLoss.byOwnAccount);
+      member.userName = formerName;
+      if (member.memberId case final memberId?) {
+        _memberIdsOfEndedAccounts.add(memberId);
+      }
+    }
     _displayNames.remove(userName);
     _losses.removeWhere((lost, _) => lost.userName == userName);
+    _decidedOperations.removeWhere(
+      (operation, _) => operation.userName == userName,
+    );
   }
 
-  List<_ExpectedMember> _takeScope(String scopeId) {
+  void _countAccountEnd(String scopeId, _ExpectedMember member) {
+    final others = _membersByScope[scopeId]!.where(
+      (other) => other != member && other.isActive,
+    );
+    if (member.isActive && member.role == _owner) {
+      if (others.isNotEmpty) {
+        _onSharingEffect(SharingEffect.ownerAccountDeleted);
+      }
+      if (others.any((other) => other.isOwnershipOffered)) {
+        _onSharingEffect(SharingEffect.ownerAccountDeletedWithOpenOffer);
+      }
+      return;
+    }
+    if (member.isActive) {
+      _onSharingEffect(SharingEffect.memberAccountDeleted);
+    }
+    if (member.hasHandedOver) {
+      _onSharingEffect(SharingEffect.formerOwnerAccountDeleted);
+    }
+  }
+
+  void _takeScope(String scopeId, {required String deletedBy}) {
     _invitations.removeWhere((_, invitation) => invitation.scopeId == scopeId);
-    return _membersByScope.remove(scopeId)!;
+    for (final member in _membersByScope.remove(scopeId)!) {
+      if (member.isActive) {
+        _losses[(
+          userName: member.userName,
+          scopeId: scopeId,
+        )] = member.userName == deletedBy
+            ? ScopeLoss.byOwnAccount
+            : ScopeLoss.byAnotherAccount;
+      }
+    }
   }
 
   ScopeAccess accessOf(String userName, String scopeId) {
@@ -122,8 +213,14 @@ class ExpectedMembership {
       .userName;
 
   /// Null for a scope the user sees or never saw.
-  ({bool isByOwnAccount})? lossOf(String userName, String scopeId) =>
+  ScopeLoss? lossOf(String userName, String scopeId) =>
       _losses[(userName: userName, scopeId: scopeId)];
+
+  Map<String, Set<String>> get memberIdsByScope => {
+    for (final MapEntry(key: scopeId, value: members)
+        in _membersByScope.entries)
+      scopeId: {for (final member in members) ?member.memberId},
+  };
 
   String? memberIdOf(String userName, {required String scopeId}) =>
       _memberOf(scopeId, userName)?.memberId;
@@ -154,7 +251,8 @@ class ExpectedMembership {
       if (answered.isOwn) {
         learnDisplayName(viewer, answered.name);
       }
-      if (members.any((member) => member.memberId == answered.memberId)) {
+      if (members.any((member) => member.memberId == answered.memberId) ||
+          _memberIdsOfEndedAccounts.contains(answered.memberId)) {
         continue;
       }
       members
@@ -352,19 +450,19 @@ class ExpectedMembership {
         _end(
           _otherActiveMember(scopeId, memberId!)!,
           scopeId: scopeId,
-          isByOwnAccount: false,
+          loss: ScopeLoss.byAnotherAccount,
         );
         _endInvitations(scopeId);
       case MembershipOperationKind.leave:
         _end(
           _activeMember(scopeId, userName)!,
           scopeId: scopeId,
-          isByOwnAccount: true,
+          loss: ScopeLoss.byOwnAccount,
         );
       case MembershipOperationKind.endSharing:
         for (final member in [...members]) {
           if (member.isActive && member.role != _owner) {
-            _end(member, scopeId: scopeId, isByOwnAccount: false);
+            _end(member, scopeId: scopeId, loss: ScopeLoss.byAnotherAccount);
           }
         }
         _endInvitations(scopeId);
@@ -381,7 +479,9 @@ class ExpectedMembership {
         _activeMember(scopeId, userName)!.isOwnershipOffered = false;
       case MembershipOperationKind.acceptOwnershipOffer:
         for (final member in members) {
-          member.role = member.userName == userName ? _owner : _member;
+          member
+            ..hasHandedOver |= member.role == _owner
+            ..role = member.userName == userName ? _owner : _member;
         }
         _activeMember(scopeId, userName)!.isOwnershipOffered = false;
         _endInvitations(scopeId);
@@ -406,13 +506,13 @@ class ExpectedMembership {
     if (_activeMember(scopeId, userName) != null) {
       return;
     }
-    if (_losses.remove((userName: userName, scopeId: scopeId))
-        case (:final isByOwnAccount)?) {
-      _onSharingEffect(
-        isByOwnAccount
-            ? SharingEffect.rejoinAfterLeaving
-            : SharingEffect.rejoinAfterRemoval,
-      );
+    switch (_losses.remove((userName: userName, scopeId: scopeId))) {
+      case ScopeLoss.byOwnAccount:
+        _onSharingEffect(SharingEffect.rejoinAfterLeaving);
+      case ScopeLoss.byAnotherAccount:
+        _onSharingEffect(SharingEffect.rejoinAfterRemoval);
+      case ScopeLoss.byRestore || null:
+        break;
     }
     final name = _displayNames[userName];
     if (_memberOf(scopeId, userName) case final former?) {
@@ -430,7 +530,7 @@ class ExpectedMembership {
   void _end(
     _ExpectedMember member, {
     required String scopeId,
-    required bool isByOwnAccount,
+    required ScopeLoss loss,
   }) {
     member
       ..isActive = false
@@ -438,9 +538,7 @@ class ExpectedMembership {
     if (!_isReferenced(scopeId, member.userName)) {
       _membersByScope[scopeId]!.remove(member);
     }
-    _losses[(userName: member.userName, scopeId: scopeId)] = (
-      isByOwnAccount: isByOwnAccount,
-    );
+    _losses[(userName: member.userName, scopeId: scopeId)] = loss;
   }
 
   void _endInvitations(String scopeId) {
@@ -506,8 +604,11 @@ class ExpectedMembership {
 class _ExpectedMember {
   _ExpectedMember(this.userName, {required this.role, required this.name});
 
-  final String userName;
+  String userName;
   String role;
+
+  /// Another member accepted the list from this one.
+  var hasHandedOver = false;
 
   /// Null while no answer has named the user.
   String? name;
@@ -522,6 +623,7 @@ class _ExpectedMember {
   var mayHaveNewId = false;
 
   _ExpectedMember copy() => _ExpectedMember(userName, role: role, name: name)
+    ..hasHandedOver = hasHandedOver
     ..memberId = memberId
     ..isActive = isActive
     ..isOwnershipOffered = isOwnershipOffered

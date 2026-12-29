@@ -108,9 +108,8 @@ class ConcurrentChecks {
       // The changes that justify these commands are dropped afterwards.
       ..._appliedChanges.checkIgnored(),
     ];
-    _formerAccountRule.noteAccountEnd(
-      _book.exchanges.where((exchange) => exchange.userName == userName),
-    );
+    // No other user shares a list, so nothing of the account stays.
+    _formerAccountRule.noteAccountEnd(userName, keptMemberIds: const {});
     _appliedChanges.endAccount(userName);
     _failWith(failures);
   }

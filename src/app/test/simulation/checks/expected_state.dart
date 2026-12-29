@@ -14,7 +14,7 @@ import 'membership/sharing_effect.dart';
 /// before the server decided, and how the user lost each removed scope.
 typedef AnswerAccess = ({
   List<ScopeAccess> beforeResults,
-  Map<String, ({bool isByOwnAccount})> losses,
+  Map<String, ScopeLoss> losses,
 });
 
 /// The state of the server that the rules of the sync demand after the applied
@@ -32,9 +32,10 @@ class ExpectedState {
               in other._scopes.entries)
             scopeId: scope.copy(),
         })
-        .._userNamesByDeletedRecord.addAll(other._userNamesByDeletedRecord)
+        .._deletedRecords.addAll(other._deletedRecords)
         .._processedCommandIds.addAll(other._processedCommandIds)
-        .._usersWithFirstList.addAll(other._usersWithFirstList);
+        .._usersWithFirstList.addAll(other._usersWithFirstList)
+        .._endedAccountCount = other._endedAccountCount;
 
   final void Function(SharingEffect effect)? _onSharingEffect;
   final _scopes = <String, _ExpectedScope>{};
@@ -49,9 +50,10 @@ class ExpectedState {
     onSharingEffect: (effect) => _onSharingEffect?.call(effect),
   );
 
-  final _userNamesByDeletedRecord = <RecordKey, String>{};
+  final _deletedRecords = <RecordKey>{};
   final _processedCommandIds = <String>{};
   final _usersWithFirstList = <String>{};
+  var _endedAccountCount = 0;
 
   /// Has to see every exchange of all devices in their order, and between them
   /// [applyOperation] every operation. Returns null without an answer.
@@ -134,16 +136,36 @@ class ExpectedState {
   void applyServerWrite(RecordedResult result, {required String userName}) =>
       _applyResult(result, writer: serverWriter, userName: userName);
 
-  /// Forgets the account of the user, who shares no list and may get a new one.
-  /// No restore may follow, because it would bring the account back.
-  void endAccount(String userName) {
-    _scopes.removeWhere((scopeId, _) => _hasAccess(userName, scopeId));
-    _membership.endAccount(userName);
-    _userNamesByDeletedRecord.removeWhere(
-      (_, recordUser) => recordUser == userName,
-    );
+  /// The state after the server went back to that of the [snapshot].
+  ExpectedState restoredTo(ExpectedState snapshot) =>
+      ExpectedState.copyOf(snapshot)
+        .._membership.noteRestore(discarded: _membership);
+
+  /// Has to run after the cleanup that follows the jump.
+  void noteClockJump() => _membership.noteClockJump();
+
+  /// Ends the account of the user, who may get a new one. Its own lists end for
+  /// everybody, and what it wrote in the lists of others stays. Returns the
+  /// scopes that ended. No restore may follow, because it would bring the
+  /// account back.
+  Set<String> endAccount(String userName) {
+    final endedScopeIds = {
+      for (final scopeId in _scopes.keys)
+        if (accessOf(userName, scopeId) == ScopeAccess.owner) scopeId,
+    };
+    final formerName = 'deleted account ${++_endedAccountCount} of $userName';
+    _membership.endAccount(userName, formerName: formerName);
+    _scopes.removeWhere((scopeId, _) => endedScopeIds.contains(scopeId));
+    for (final scope in _scopes.values) {
+      for (final record in scope.records.values) {
+        record.replaceUser(userName, by: formerName);
+      }
+    }
     _usersWithFirstList.remove(userName);
+    return endedScopeIds;
   }
+
+  Map<String, Set<String>> get memberIdsByList => _membership.memberIdsByScope;
 
   Set<String> visibleScopeIds(String userName) => {
     for (final scopeId in _scopes.keys)
@@ -231,7 +253,7 @@ class ExpectedState {
 
   bool _shouldWin(SyncRequestCommand command) {
     final key = (dataType: command.dataType, recordId: command.recordId);
-    if (_userNamesByDeletedRecord.containsKey(key)) {
+    if (_deletedRecords.contains(key)) {
       return false;
     }
     final scope = _scopes[command.scopeId];
@@ -249,7 +271,7 @@ class ExpectedState {
 
   void _applyCommand(SyncRequestCommand command, {required String userName}) {
     final key = (dataType: command.dataType, recordId: command.recordId);
-    if (_userNamesByDeletedRecord.containsKey(key)) {
+    if (_deletedRecords.contains(key)) {
       return;
     }
     if (command.isListCreation && !_scopes.containsKey(command.scopeId)) {
@@ -269,7 +291,7 @@ class ExpectedState {
       case 'setFields':
         records[key]?.takeOver(command, changedBy: userName);
       case 'delete':
-        _userNamesByDeletedRecord[key] = userName;
+        _deletedRecords.add(key);
         records.remove(key);
         if (command.isListDeletion) {
           _scopes.remove(command.scopeId);
@@ -435,12 +457,17 @@ class _ExpectedRecord {
   int changedAt;
 
   /// The name of the user, null for a record of the server.
-  final String? createdBy;
+  String? createdBy;
 
   String? changedBy;
 
   /// By the first field of the group. A missing group was never written.
   final _groupTimes = <String, int>{};
+
+  void replaceUser(String userName, {required String by}) {
+    createdBy = createdBy == userName ? by : createdBy;
+    changedBy = changedBy == userName ? by : changedBy;
+  }
 
   bool isChangedBy(SyncRequestCommand command) =>
       winningGroups(command).isNotEmpty || serverFieldsIn(command).isNotEmpty;

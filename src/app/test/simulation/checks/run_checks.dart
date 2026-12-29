@@ -59,6 +59,7 @@ class RunChecks {
   /// acts.
   void noteClockJump() {
     final failures = _readNewExchanges();
+    _expectedState.noteClockJump();
     _resultRule.noteClockJump();
     _decisionRules.noteClockJump();
     _fullStateRule.noteClockJump();
@@ -78,7 +79,7 @@ class RunChecks {
   /// device acts. Every device keeps the state of its last answer.
   void noteServerRestore() {
     final failures = _readNewExchanges();
-    _expectedState = ExpectedState.copyOf(_stateInSnapshot);
+    _expectedState = _expectedState.restoredTo(_stateInSnapshot);
     _resultRule.noteServerRestore();
     _decisionRules.noteServerRestore();
     _identityRule.noteServerRestore();
@@ -139,10 +140,11 @@ class RunChecks {
   /// all devices of the user signed out.
   void endAccount(String userName) {
     final failures = _readNewExchanges();
+    _decisionRules.noteEndedLists(_expectedState.endAccount(userName));
     _formerAccountRule.noteAccountEnd(
-      _book.exchanges.where((exchange) => exchange.userName == userName),
+      userName,
+      keptMemberIds: _expectedState.memberIdsByList,
     );
-    _expectedState.endAccount(userName);
     _failWith(failures);
   }
 

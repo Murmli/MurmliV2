@@ -56,6 +56,8 @@ void main() {
 
   void answer(
     _Person person, {
+    bool hasToken = false,
+    bool coversAllScopes = false,
     List<Json> commands = const [],
     List<Json>? results,
     List<Json> scopes = const [],
@@ -63,6 +65,8 @@ void main() {
   }) => recorder.record(
     deviceName: person.deviceName,
     userName: person.userName,
+    hasToken: hasToken,
+    coversAllScopes: coversAllScopes,
     commands: commands,
     results: results,
     scopes: scopes,
@@ -955,6 +959,403 @@ void main() {
 
     removeBen();
     checkMissing();
+  });
+
+  group('a clock jump', () {
+    test('makes a repeated operation a new one', () {
+      shareWithBen();
+      removeBen(operationId: 'removal');
+      answerWithAnnaOnly();
+      invite();
+      join(_ben);
+      answerWithBoth(_ben);
+      judge();
+      checks.noteClockJump();
+
+      removeBen(operationId: 'removal');
+      answerWithAnnaOnly();
+      expect(judge, returnsNormally);
+    });
+
+    test('lets the cleanup remove a former member no item names', () {
+      shareWithBen();
+      answerWithBoth(_ben, commands: [_createItem]);
+      leave();
+      answer(_anna, commands: [_deleteItem]);
+      judge();
+      checks.noteClockJump();
+      join(_ben);
+      answerWithList(_ben, [
+        entryOf('user 1', viewer: _ben, role: 'owner'),
+        entryOf('user 2', viewer: _ben, memberId: 'new id'),
+      ]);
+
+      expect(judge, returnsNormally);
+    });
+
+    test('expires an invitation instead of making it unknown', () {
+      invite();
+      judge();
+      checks.noteClockJump();
+      void joinTooLate(String rejection) => operate(
+        _ben,
+        MembershipOperationKind.join,
+        invitationId: 'invitation',
+        rejection: rejection,
+        serverTime: _expiresAt,
+      );
+      joinTooLate('invitation-expired');
+      judge();
+
+      joinTooLate('invitation-not-found');
+      expect(judge, reports('invitation-expired'));
+    });
+  });
+
+  group('a restore', () {
+    late Map<String, DeviceSnapshot> inSnapshot;
+
+    void takeSnapshot() {
+      judge();
+      checks.noteServerSnapshot();
+      inSnapshot = {
+        for (final userName in _names.keys) userName: serverState(userName),
+      };
+    }
+
+    void restore() {
+      judge();
+      effects.clear();
+      checks.noteServerRestore();
+    }
+
+    DeviceObservation observedInSnapshot(
+      _Person person, {
+      List<SyncNoticeRow> notices = const [],
+    }) => observed(
+      person,
+      snapshot: inSnapshot[person.userName],
+      notices: notices,
+    );
+
+    /// The first answer after the restore.
+    void answerInFull(
+      _Person person, {
+      List<Json>? members,
+      List<Json> removedScopes = const [],
+    }) => recorder.record(
+      deviceName: person.deviceName,
+      userName: person.userName,
+      hasToken: true,
+      coversAllScopes: true,
+      scopes: [
+        if (members != null)
+          listBlock('list', members: members, fullState: true),
+      ],
+      removedScopes: removedScopes,
+      token: tokenOf(const {}, databaseIdentity: 2),
+    );
+
+    List<Json> bothSeenBy(_Person viewer) => [
+      entryOf('user 1', viewer: viewer, role: 'owner'),
+      entryOf('user 2', viewer: viewer),
+    ];
+
+    test('undoes a join and takes the list with a notice', () {
+      invite();
+      takeSnapshot();
+      join(_ben);
+      answerWithBoth(_ben);
+      restore();
+      expect(effects, [SharingEffect.joinUndoneByRestore]);
+
+      answerInFull(_ben, removedScopes: [_removed]);
+      checks.checkStep(observedInSnapshot(_ben, notices: [_removalNotice]));
+    });
+
+    test('takes a list without a notice from whoever had left it before', () {
+      shareWithBen();
+      leave();
+      takeSnapshot();
+      join(_ben);
+      answerWithBoth(_ben);
+      restore();
+
+      answerInFull(_ben, removedScopes: [_removedByOwnAccount]);
+      checks.checkStep(observedInSnapshot(_ben));
+    });
+
+    test('has to name a list it takes even in an answer about all', () {
+      invite();
+      takeSnapshot();
+      join(_ben);
+      answerWithBoth(_ben);
+      restore();
+
+      answerInFull(_ben);
+      expect(judge, reports('does not remove the scope list'));
+    });
+
+    test('undoes a removal and brings the list back', () {
+      shareWithBen();
+      takeSnapshot();
+      removeBen();
+      answer(_ben, removedScopes: [_removed]);
+      restore();
+      expect(effects, [SharingEffect.removalUndoneByRestore]);
+
+      answerInFull(_ben, members: bothSeenBy(_ben));
+      checks.checkStep(observedInSnapshot(_ben, notices: [_removalNotice]));
+    });
+
+    test('undoes a transfer', () {
+      shareWithBen();
+      offerToBen();
+      takeSnapshot();
+      operate(_ben, MembershipOperationKind.acceptOwnershipOffer);
+      restore();
+      expect(effects, [SharingEffect.transferUndoneByRestore]);
+
+      operate(
+        _ben,
+        MembershipOperationKind.createInvitation,
+        rejection: 'not-scope-owner',
+      );
+      operate(_ben, MembershipOperationKind.acceptOwnershipOffer);
+      expect(judge, returnsNormally);
+    });
+
+    test('undoes a change of the name in the profile and the entries', () {
+      shareWithBen();
+      takeSnapshot();
+      renameBen();
+      restore();
+
+      answerInFull(_ben, members: bothSeenBy(_ben));
+      checks.checkStep(observedInSnapshot(_ben));
+    });
+
+    test('forgets only the operations since the snapshot', () {
+      shareWithBen();
+      operate(
+        _cleo,
+        MembershipOperationKind.leave,
+        operationId: 'before',
+        rejection: 'scope-not-found',
+      );
+      takeSnapshot();
+      join(_cleo);
+      removeBen(operationId: 'since');
+      restore();
+
+      join(_cleo);
+      operate(
+        _cleo,
+        MembershipOperationKind.leave,
+        operationId: 'before',
+        rejection: 'scope-not-found',
+      );
+      removeBen(operationId: 'since');
+      judge();
+
+      removeBen();
+      expect(judge, reports('member-not-found'));
+    });
+
+    test('forgets a new invitation and opens a revoked one again', () {
+      invite();
+      takeSnapshot();
+      operate(
+        _anna,
+        MembershipOperationKind.revokeInvitation,
+        invitationId: 'invitation',
+      );
+      invite(invitationId: 'new invitation');
+      restore();
+      join(_ben);
+      operate(
+        _cleo,
+        MembershipOperationKind.join,
+        invitationId: 'new invitation',
+        rejection: 'invitation-not-found',
+      );
+
+      expect(judge, returnsNormally);
+    });
+  });
+
+  group('the deletion of an account', () {
+    void endAccount(_Person person) {
+      judge();
+      effects.clear();
+      checks
+        ..checkStep(
+          observed(person, snapshot: emptySnapshot(), isSignedIn: false),
+        )
+        ..endAccount(person.userName);
+    }
+
+    void answerWithFormerBen({String memberId = 'id of user 2'}) =>
+        answerWithList(_anna, [
+          entryOf('user 1', viewer: _anna, role: 'owner'),
+          entryOf('user 2', viewer: _anna, memberId: memberId, state: 'former'),
+        ]);
+
+    test('ends the lists of the owner for the members with a notice', () {
+      shareWithBen();
+      endAccount(_anna);
+      expect(effects, [SharingEffect.ownerAccountDeleted]);
+
+      answer(
+        _ben,
+        commands: [_rename],
+        results: [resultOf(_rename, 'rejected', reason: 'noAccess')],
+        removedScopes: [_removed],
+      );
+      checks.checkStep(
+        observed(
+          _ben,
+          snapshot: {
+            ...serverState('user 2'),
+            for (final table in [
+              'sync_scopes',
+              'sync_members',
+              'shopping_lists',
+            ])
+              table: {
+                for (final MapEntry(:key, :value) in serverState(
+                  'user 2',
+                )[table]!.entries)
+                  if (!key.startsWith('list')) key: value,
+              },
+          },
+          notices: [_removalNotice],
+        ),
+      );
+    });
+
+    test('ends a list without a notice for whoever had left it before', () {
+      shareWithBen();
+      leave();
+      endAccount(_anna);
+      answer(_ben, removedScopes: [_removed]);
+
+      expect(judge, reports('although the user deleted or left it'));
+    });
+
+    test('ends a list in spite of an open offer', () {
+      shareWithBen();
+      offerToBen();
+      endAccount(_anna);
+      expect(effects, [
+        SharingEffect.ownerAccountDeleted,
+        SharingEffect.ownerAccountDeletedWithOpenOffer,
+      ]);
+
+      operate(
+        _ben,
+        MembershipOperationKind.acceptOwnershipOffer,
+        rejection: 'scope-not-found',
+      );
+      expect(judge, returnsNormally);
+    });
+
+    test('of the former owner leaves an accepted list', () {
+      shareWithBen();
+      offerToBen();
+      operate(_ben, MembershipOperationKind.acceptOwnershipOffer);
+      endAccount(_anna);
+      expect(effects, [
+        SharingEffect.memberAccountDeleted,
+        SharingEffect.formerOwnerAccountDeleted,
+      ]);
+
+      answerWithList(_ben, [entryOf('user 2', viewer: _ben, role: 'owner')]);
+      expect(judge, returnsNormally);
+    });
+
+    test('leaves the items of a member and the entry they name', () {
+      shareWithBen();
+      answerWithBoth(_ben, commands: [_createItem]);
+      endAccount(_ben);
+      expect(effects, [SharingEffect.memberAccountDeleted]);
+
+      answerWithFormerBen();
+      judge();
+      answerWithAnnaOnly();
+      expect(judge, reports('members of list are wrong'));
+    });
+
+    test('removes the entry of a member no item names', () {
+      shareWithBen();
+      endAccount(_ben);
+      answerWithFormerBen();
+
+      expect(judge, reports('names id of user 2 of a deleted account'));
+    });
+
+    test('keeps what the member deleted in the list deleted', () {
+      shareWithBen();
+      answerWithBoth(_ben, commands: [_createItem, _deleteItem]);
+      endAccount(_ben);
+      final createAgain = itemCommand(
+        'create again',
+        kind: 'create',
+        time: 3000,
+        fields: _milk,
+      );
+      answer(
+        _anna,
+        commands: [createAgain],
+        results: [resultOf(createAgain, 'ignored')],
+      );
+
+      expect(judge, returnsNormally);
+    });
+
+    group('lets the next account join', () {
+      void joinAgain(List<Json> entriesOfBen) {
+        join(_ben);
+        answerWithList(_ben, [
+          entryOf('user 1', viewer: _ben, role: 'owner'),
+          ...entriesOfBen,
+        ]);
+      }
+
+      final former = memberEntry('id of user 2', name: 'Ben', state: 'former');
+      Json ownEntry(String memberId) =>
+          memberEntry(memberId, name: 'Benno', isOwn: true);
+
+      test('with a new entry beside the former one', () {
+        shareWithBen();
+        answerWithBoth(_ben, commands: [_createItem]);
+        endAccount(_ben);
+        joinAgain([former, ownEntry('new id')]);
+
+        expect(judge, returnsNormally);
+        expect(effects, [SharingEffect.memberAccountDeleted]);
+      });
+
+      test('but never with the entry of the deleted one', () {
+        shareWithBen();
+        answerWithBoth(_ben, commands: [_createItem]);
+        endAccount(_ben);
+        joinAgain([ownEntry('id of user 2')]);
+
+        expect(judge, reports('members of list are wrong'));
+      });
+
+      test('nor with that entry after its last item is gone', () {
+        shareWithBen();
+        answerWithBoth(_ben, commands: [_createItem]);
+        endAccount(_ben);
+        answer(_anna, commands: [_deleteItem]);
+        answerWithAnnaOnly();
+        joinAgain([ownEntry('id of user 2')]);
+
+        expect(judge, reports('members of list are wrong'));
+      });
+    });
   });
 
   test('a copy of the state keeps its members and invitations', () {

@@ -43,6 +43,11 @@ class DecisionRules {
     _memory.decidedCommandIds.retainAll(_memory.listDeletionIds);
   }
 
+  /// Has to run once every earlier answer was seen. The lists ended together
+  /// with the account of their owner.
+  void noteEndedLists(Iterable<String> listIds) =>
+      _memory.deletedListIds.addAll(listIds);
+
   /// Has to run once every earlier answer was seen.
   void noteServerSnapshot() => _memoryInSnapshot = _memory.copy();
 
@@ -134,16 +139,17 @@ class DecisionRules {
     for (final scope in response.removedScopes) {
       final loss = access?.losses[scope.scopeId];
       if (access != null &&
-          (loss?.isByOwnAccount ?? false) != scope.removedByOwnAccount) {
+          (loss == ScopeLoss.byOwnAccount) != scope.removedByOwnAccount) {
         failures.add(
           'decisions: ${exchange.deviceName}: the scope ${scope.scopeId} was '
           'removed by '
           '${scope.removedByOwnAccount ? 'the own' : 'another'} account, '
-          'although ${loss == null
-              ? 'the user never lost it'
-              : loss.isByOwnAccount
-              ? 'the user deleted or left it'
-              : 'another user deleted it or ended the membership'}',
+          'although ${switch (loss) {
+            null => 'the user never lost it',
+            ScopeLoss.byOwnAccount => 'the user deleted or left it',
+            ScopeLoss.byAnotherAccount => 'another user deleted it, ended the membership or deleted the own account',
+            ScopeLoss.byRestore => 'the server went back to a snapshot',
+          }}',
         );
       }
       if (loss == null &&

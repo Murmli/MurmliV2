@@ -71,7 +71,8 @@ class NoticeRule {
       for (final command in exchange.commands) command.scopeId,
     };
     return [
-      if (!response.coversAllScopes)
+      // Without a token the server cannot know what the device has.
+      if (exchange.hasToken || !response.coversAllScopes)
         for (final scopeId in knownScopeIds)
           if (!visibleScopeIds.contains(scopeId) &&
               !removedScopeIds.contains(scopeId))
