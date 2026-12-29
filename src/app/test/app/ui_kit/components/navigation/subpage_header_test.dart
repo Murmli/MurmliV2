@@ -1,5 +1,6 @@
 import 'package:app/app/ui_kit/components/navigation/subpage_header.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/pump/pump_component.dart';
 
@@ -9,14 +10,13 @@ void main() {
       var backCount = 0;
       await pumpComponent(
         tester,
-        SubpageHeader(
-          title: 'Einstellungen',
-          backTooltip: 'Zurück',
-          onBack: () => backCount++,
-        ),
+        SubpageHeader(title: 'Einstellungen', onBack: () => backCount++),
       );
 
-      await tester.tap(find.byTooltip('Zurück'));
+      final localizations = MaterialLocalizations.of(
+        tester.element(find.byType(SubpageHeader)),
+      );
+      await tester.tap(find.byTooltip(localizations.backButtonTooltip));
       await tester.pump();
 
       expect(backCount, 1);
@@ -26,11 +26,7 @@ void main() {
       final semanticsHandle = tester.ensureSemantics();
       await pumpComponent(
         tester,
-        SubpageHeader(
-          title: 'Einstellungen',
-          backTooltip: 'Zurück',
-          onBack: () {},
-        ),
+        SubpageHeader(title: 'Einstellungen', onBack: () {}),
       );
 
       expect(

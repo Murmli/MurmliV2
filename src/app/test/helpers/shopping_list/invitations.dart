@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:app/app/core/api/problems/api_failure_reader.dart';
 import 'package:app/app/core/lifecycle/app_foreground_provider.dart';
-import 'package:app/app/core/router/app_router_provider.dart';
 import 'package:app/app/features/shopping_list/providers/sharing/pending_invitation_provider.dart';
 import 'package:clock/clock.dart';
 import 'package:dio/dio.dart';
@@ -217,10 +216,6 @@ class FakeInvitationServer {
   };
 }
 
-List<String> pageStackOf(ProviderContainer container) => [
-  for (final page in container.read(appRouterProvider).stack) page.name!,
-];
-
 Future<void> receiveInvitation(
   WidgetTester tester,
   ProviderContainer container, [
@@ -241,4 +236,15 @@ Future<void> settleJoining(WidgetTester tester) async {
     );
     await tester.pump(const Duration(milliseconds: 100));
   }
+}
+
+Future<void> tapText(WidgetTester tester, String text) async {
+  await tester.tap(find.text(text));
+  await settleJoining(tester);
+}
+
+Future<void> scrollToAndTapText(WidgetTester tester, String text) async {
+  await tester.ensureVisible(find.text(text));
+  await tester.tap(find.text(text));
+  await settleJoining(tester);
 }

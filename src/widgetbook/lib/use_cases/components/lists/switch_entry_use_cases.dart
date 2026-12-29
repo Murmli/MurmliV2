@@ -9,8 +9,6 @@ import 'package:murmli_widgetbook/support/state_cell.dart';
 import 'package:widgetbook/widgetbook.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
-const _cellWidth = 280.0;
-
 @widgetbook.UseCase(
   name: 'Default',
   type: SwitchEntry,
@@ -46,7 +44,7 @@ Widget statesSwitchEntry(BuildContext context) {
   Widget cell(String label, {required bool isOn, bool isEnabled = true}) =>
       StateCell(
         label: label,
-        width: _cellWidth,
+        width: stateCellWidth,
         child: _SwitchEntryCell(
           title: translations.send,
           subtitle: translations.description,

@@ -3,6 +3,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart'
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../../core/authentication/signed_in_account_provider.dart';
+import '../../../../core/concurrency/serial_queue.dart';
 import '../../../../core/identifiers/new_uuid.dart';
 import '../../../../core/localization/effective_language_code_provider.dart';
 import '../../../../core/logging/talker_provider.dart';
@@ -21,7 +22,7 @@ part 'shopping_item_entry_provider.g.dart';
 
 @Riverpod(keepAlive: true)
 class ShoppingItemEntry extends _$ShoppingItemEntry {
-  Future<void> _operations = Future.value();
+  final _operations = SerialQueue();
   var _accountEpoch = 0;
 
   @override
@@ -53,13 +54,13 @@ class ShoppingItemEntry extends _$ShoppingItemEntry {
       text: trimmedText,
     );
     state = [...state, entry];
-    return _enqueue(() => _process(entry, language, accountEpoch));
+    return _operations.add(() => _process(entry, language, accountEpoch));
   }
 
   /// Completes once nothing entered into the list waits to be written.
   Future<void> whenWritten(String listId) async {
     while (ref.mounted && state.any((entry) => entry.listId == listId)) {
-      await _operations;
+      await _operations.idle;
     }
   }
 
@@ -118,13 +119,5 @@ class ShoppingItemEntry extends _$ShoppingItemEntry {
     return [
       NewShoppingItem(name: text, category: MarketCategory.miscellaneous),
     ];
-  }
-
-  Future<ShoppingWriteResult> _enqueue(
-    Future<ShoppingWriteResult> Function() step,
-  ) {
-    final result = _operations.then((_) => step());
-    _operations = result.then<void>((_) {}, onError: (Object _) {});
-    return result;
   }
 }

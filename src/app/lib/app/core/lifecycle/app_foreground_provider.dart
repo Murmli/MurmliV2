@@ -10,14 +10,14 @@ class AppForeground extends _$AppForeground {
   @override
   bool build() {
     final listener = AppLifecycleListener(
-      onStateChange: (lifecycleState) => state = _isForeground(lifecycleState),
+      onStateChange: (lifecycleState) => state = isForeground(lifecycleState),
     );
     ref.onDispose(listener.dispose);
-    return _isForeground(WidgetsBinding.instance.lifecycleState);
+    return isForeground(WidgetsBinding.instance.lifecycleState);
   }
 }
 
-bool _isForeground(AppLifecycleState? lifecycleState) =>
+bool isForeground(AppLifecycleState? lifecycleState) =>
     switch (lifecycleState) {
       AppLifecycleState.hidden ||
       AppLifecycleState.paused ||

@@ -144,7 +144,7 @@ class _MemberEntry extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final translations = context.t.shoppingList.sharing.members;
-    final name = shoppingListMemberName(context.t, member);
+    final name = shoppingListMemberName(context.t, member.name);
     final onRemove = this.onRemove;
     return ListEntry(
       variant: ListEntryVariant.menuWithFullSubtitle,

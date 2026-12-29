@@ -1,8 +1,7 @@
-import 'package:flutter/foundation.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../../core/authentication/sign_in_provider.dart';
 import '../../../core/authentication/signed_in_account_provider.dart';
-import '../../../core/flavor/flavor.dart';
 import '../../../core/flavor/flavor_provider.dart';
 import '../../../core/haptics/haptics_enabled_provider.dart';
 import '../../../core/storage/preference_keys.dart';
@@ -47,7 +46,8 @@ class AccountActions extends _$AccountActions {
             .deleteAccount();
         if (result != AccountDeletionResult.failed) {
           await _removeDeviceData();
-          if (_signsInWithApple()) {
+          if (signInProviderOf(ref.read(flavorProvider)) ==
+              SignInProvider.apple) {
             ref.read(pendingAppleDisconnectNoticeProvider.notifier).raise();
           }
         }
@@ -71,10 +71,6 @@ class AccountActions extends _$AccountActions {
     ref.invalidate(collapsedShoppingCategoriesProvider);
     ref.invalidate(openedShoppingListProvider);
   }
-
-  bool _signsInWithApple() =>
-      ref.read(flavorProvider) != Flavor.local &&
-      defaultTargetPlatform == TargetPlatform.iOS;
 
   Future<T> _whileRunning<T>(
     AccountAction action,

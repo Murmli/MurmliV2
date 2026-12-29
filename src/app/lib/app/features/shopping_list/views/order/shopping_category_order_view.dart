@@ -111,7 +111,6 @@ class ShoppingCategoryOrderView extends HookWidget {
         children: [
           SubpageHeader(
             title: translations.shoppingList.menu.sortCategories,
-            backTooltip: MaterialLocalizations.of(context).backButtonTooltip,
             onBack: onBack,
           ),
           Expanded(

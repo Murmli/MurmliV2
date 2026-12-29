@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:app/app/core/build_mode/debug_build_provider.dart';
 import 'package:app/app/core/crash_reporting/crash_reporting_provider.dart';
 import 'package:app/app/core/flavor/flavor.dart';
@@ -14,15 +12,7 @@ import 'package:app/i18n/strings.g.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../core/sync/sync_test_setup.dart';
-
-Map<String, Object?> _settingsRecord({
-  String? language,
-  bool? sendErrorReports,
-}) => {
-  'dataType': 'accountSettings',
-  'id': personalScopeId,
-  'fields': {'language': language, 'sendErrorReports': sendErrorReports},
-};
+import 'account_settings_test_setup.dart';
 
 void main() {
   late SyncTestHarness harness;
@@ -62,11 +52,6 @@ void main() {
       .read(sharedPreferencesProvider)
       .getBool(PreferenceKeys.crashReportingEnabled);
 
-  Future<List<List<Object?>>> queuedCommands() async => [
-    for (final command in await harness.readCommands())
-      [command.kind, jsonDecode(command.fields!)],
-  ];
-
   Future<void> completeFirstRoundWith(Map<String, Object?>? record) async {
     await harness.completeFirstRound(records: [?record]);
     await pumpEventQueue();
@@ -97,7 +82,7 @@ void main() {
       'sync', () async {
     await startDevice();
 
-    await completeFirstRoundWith(_settingsRecord(language: 'english'));
+    await completeFirstRoundWith(accountSettingsRecord(language: 'english'));
 
     expect(deviceLanguage(), AppLanguage.english);
     expect(LocaleSettings.currentLocale, AppLocale.en);
@@ -106,9 +91,9 @@ void main() {
   test('an account without a language takes german from the device', () async {
     await startDevice(language: AppLanguage.german);
 
-    await completeFirstRoundWith(_settingsRecord(sendErrorReports: true));
+    await completeFirstRoundWith(accountSettingsRecord(sendErrorReports: true));
 
-    expect(await queuedCommands(), [
+    expect(await queuedCommands(harness), [
       [
         'setFields',
         {'language': 'german'},
@@ -120,9 +105,9 @@ void main() {
       'device', () async {
     await startDevice();
 
-    await completeFirstRoundWith(_settingsRecord(sendErrorReports: true));
+    await completeFirstRoundWith(accountSettingsRecord(sendErrorReports: true));
 
-    expect(await queuedCommands(), isEmpty);
+    expect(await queuedCommands(harness), isEmpty);
     expect(deviceLanguage(), AppLanguage.system);
   });
 
@@ -130,9 +115,9 @@ void main() {
       'never starts the reporter', () async {
     await startDevice(sendsErrorReports: false);
 
-    await completeFirstRoundWith(_settingsRecord(sendErrorReports: true));
+    await completeFirstRoundWith(accountSettingsRecord(sendErrorReports: true));
 
-    expect(await queuedCommands(), [
+    expect(await queuedCommands(harness), [
       [
         'setFields',
         {'sendErrorReports': false},
@@ -146,9 +131,9 @@ void main() {
       'account untouched', () async {
     await startDevice();
 
-    await completeFirstRoundWith(_settingsRecord(sendErrorReports: true));
+    await completeFirstRoundWith(accountSettingsRecord(sendErrorReports: true));
 
-    expect(await queuedCommands(), isEmpty);
+    expect(await queuedCommands(harness), isEmpty);
     expect(deviceSendsErrorReports(), isTrue);
     expect(storedErrorReportsChoice(), isTrue);
     expect(harness.crashReporter.calls, contains('start development'));
@@ -157,9 +142,11 @@ void main() {
   test('a device without a choice stores off from the account', () async {
     await startDevice();
 
-    await completeFirstRoundWith(_settingsRecord(sendErrorReports: false));
+    await completeFirstRoundWith(
+      accountSettingsRecord(sendErrorReports: false),
+    );
 
-    expect(await queuedCommands(), isEmpty);
+    expect(await queuedCommands(harness), isEmpty);
     expect(deviceSendsErrorReports(), isFalse);
     expect(storedErrorReportsChoice(), isFalse);
   });
@@ -168,10 +155,10 @@ void main() {
       'one', () async {
     await startDevice();
 
-    await completeFirstRoundWith(_settingsRecord(language: 'english'));
+    await completeFirstRoundWith(accountSettingsRecord(language: 'english'));
 
     expect(deviceLanguage(), AppLanguage.english);
-    expect(await queuedCommands(), isEmpty);
+    expect(await queuedCommands(harness), isEmpty);
     expect(deviceSendsErrorReports(), isFalse);
     expect(storedErrorReportsChoice(), isNull);
   });
@@ -179,9 +166,11 @@ void main() {
   test('a device with error reports on takes off from the account', () async {
     await startDevice(sendsErrorReports: true);
 
-    await completeFirstRoundWith(_settingsRecord(sendErrorReports: false));
+    await completeFirstRoundWith(
+      accountSettingsRecord(sendErrorReports: false),
+    );
 
-    expect(await queuedCommands(), isEmpty);
+    expect(await queuedCommands(harness), isEmpty);
     expect(deviceSendsErrorReports(), isFalse);
     expect(storedErrorReportsChoice(), isFalse);
     expect(harness.crashReporter.calls.last, 'stop');
@@ -190,11 +179,11 @@ void main() {
   test('changes of another device arrive and apply on this device', () async {
     await startDevice();
     await completeFirstRoundWith(
-      _settingsRecord(language: 'english', sendErrorReports: true),
+      accountSettingsRecord(language: 'english', sendErrorReports: true),
     );
 
     await receiveFromServer(
-      _settingsRecord(language: 'german', sendErrorReports: false),
+      accountSettingsRecord(language: 'german', sendErrorReports: false),
     );
 
     expect(deviceLanguage(), AppLanguage.german);
@@ -206,18 +195,18 @@ void main() {
       'kept', () async {
     await startDevice();
     await completeFirstRoundWith(
-      _settingsRecord(language: 'english', sendErrorReports: true),
+      accountSettingsRecord(language: 'english', sendErrorReports: true),
     );
 
     await sync().setLanguage(AppLanguage.german);
     await receiveFromServer(
-      _settingsRecord(language: 'english', sendErrorReports: false),
+      accountSettingsRecord(language: 'english', sendErrorReports: false),
       applyingSentCommands: false,
     );
 
     expect(deviceLanguage(), AppLanguage.german);
     expect(deviceSendsErrorReports(), isFalse);
-    expect(await queuedCommands(), [
+    expect(await queuedCommands(harness), [
       [
         'setFields',
         {'language': 'german'},
@@ -233,19 +222,19 @@ void main() {
 
     expect(deviceLanguage(), AppLanguage.english);
     expect(deviceSendsErrorReports(), isFalse);
-    expect(await queuedCommands(), isEmpty);
+    expect(await queuedCommands(harness), isEmpty);
   });
 
   test('a change after the first sync goes into the account', () async {
     await startDevice();
     await completeFirstRoundWith(
-      _settingsRecord(language: 'english', sendErrorReports: true),
+      accountSettingsRecord(language: 'english', sendErrorReports: true),
     );
 
     await sync().setSendErrorReports(false);
 
     expect(deviceSendsErrorReports(), isFalse);
-    expect(await queuedCommands(), [
+    expect(await queuedCommands(harness), [
       [
         'setFields',
         {'sendErrorReports': false},
@@ -256,7 +245,7 @@ void main() {
   test('after sign-out the device keeps the values of the account', () async {
     await startDevice();
     await completeFirstRoundWith(
-      _settingsRecord(language: 'english', sendErrorReports: true),
+      accountSettingsRecord(language: 'english', sendErrorReports: true),
     );
 
     await harness.core.adoptAccount(null);
@@ -270,7 +259,7 @@ void main() {
       'undone', () async {
     await startDevice();
     await completeFirstRoundWith(
-      _settingsRecord(language: 'english', sendErrorReports: true),
+      accountSettingsRecord(language: 'english', sendErrorReports: true),
     );
     harness.server.answer(
       (_) => harness.response(
@@ -279,7 +268,7 @@ void main() {
           scopeBlock(
             personalScopeId,
             records: [
-              _settingsRecord(language: 'system', sendErrorReports: true),
+              accountSettingsRecord(language: 'system', sendErrorReports: true),
             ],
           ),
         ],
@@ -291,7 +280,7 @@ void main() {
     await pumpEventQueue();
 
     expect(deviceLanguage(), AppLanguage.german);
-    expect(await queuedCommands(), [
+    expect(await queuedCommands(harness), [
       [
         'setFields',
         {'language': 'german'},

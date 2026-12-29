@@ -18,7 +18,6 @@ Widget defaultSubpageHeader(BuildContext context) => Align(
       label: 'Title',
       initialValue: context.t.settings.title,
     ),
-    backTooltip: MaterialLocalizations.of(context).backButtonTooltip,
     onBack: () {},
   ),
 );
@@ -32,7 +31,6 @@ Widget withTrailingSubpageHeader(BuildContext context) => Align(
   alignment: AlignmentDirectional.topCenter,
   child: SubpageHeader(
     title: context.t.shoppingList.menu.sortCategories,
-    backTooltip: MaterialLocalizations.of(context).backButtonTooltip,
     onBack: () {},
     trailing: RoundIconButton(
       icon: Symbols.restart_alt_rounded,

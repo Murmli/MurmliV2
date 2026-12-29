@@ -40,17 +40,6 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<List<String>> storedNames(
-    WidgetTester tester,
-    ProviderContainer container,
-  ) async {
-    final listId = container.read(openedShoppingListProvider).listId!;
-    final items = await tester.runAsync(
-      () => container.read(shoppingItemsProvider(listId).future),
-    );
-    return [for (final item in items!) item.name];
-  }
-
   Future<List<ShoppingItem>> storedItems(
     WidgetTester tester,
     ProviderContainer container,
@@ -264,7 +253,7 @@ void main() {
 
       expect(find.text(menu.rename), findsNothing);
       expect(find.byType(DialogFrame), findsNothing);
-      expect(await storedNames(tester, container), ['Joghurt']);
+      expect(await storedItemNames(tester, container), ['Joghurt']);
       expect(find.text(shoppingList.deletion.removed(n: 3)), findsOneWidget);
     });
 
@@ -305,7 +294,7 @@ void main() {
       );
       await settleShoppingWrite(tester);
 
-      expect(await storedNames(tester, container), isEmpty);
+      expect(await storedItemNames(tester, container), isEmpty);
     });
 
     testWidgets(
@@ -340,7 +329,7 @@ void main() {
         );
         await settleShoppingWrite(tester);
 
-        expect(await storedNames(tester, container), ['Butter']);
+        expect(await storedItemNames(tester, container), ['Butter']);
       },
     );
 
@@ -448,7 +437,7 @@ void main() {
           );
           await settleShoppingWrite(tester);
 
-          expect(await storedNames(tester, container), isEmpty);
+          expect(await storedItemNames(tester, container), isEmpty);
         },
       );
 

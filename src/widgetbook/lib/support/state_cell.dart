@@ -2,6 +2,8 @@ import 'package:app/app/ui_kit/foundations/app_colors.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:material_ui/material_ui.dart';
 
+const stateCellWidth = 280.0;
+
 class StateCell extends StatelessWidget {
   const StateCell({
     required this.label,

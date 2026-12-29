@@ -13,13 +13,12 @@ import '../../../../core/api/requests/send_api_request.dart';
 import '../../../../core/authentication/signed_in_account_provider.dart';
 import '../../../../core/sync/sync_scheduler.dart';
 import '../../models/sharing/join_list_state.dart';
+import '../../sync/shopping_list_data_type.dart';
 import '../lists/opened_shopping_list_provider.dart';
 import '../lists/shopping_list_repository_provider.dart';
 import 'pending_invitation_provider.dart';
 
 part 'join_list_provider.g.dart';
-
-const _shoppingListKind = 'shoppingList';
 
 /// Leads from the pending invitation to the opened list.
 @riverpod
@@ -142,16 +141,16 @@ class JoinList extends _$JoinList {
     }
     switch (result) {
       case ApiAnswered(body: {'kind': final String kind})
-          when kind != _shoppingListKind:
+          when kind != shoppingListScopeKind:
         _fail(JoinListFailureReason.unsupported);
-      case ApiAnswered(body: {'kind': _shoppingListKind, 'isMember': true}):
+      case ApiAnswered(body: {'kind': shoppingListScopeKind, 'isMember': true}):
         // Only joining tells the id of the list. It changes nothing for a
         // member.
         _isJoinDecided = true;
         await _sendJoin();
       case ApiAnswered(
         body: {
-          'kind': _shoppingListKind,
+          'kind': shoppingListScopeKind,
           'label': final String listName,
           'ownerName': final String ownerName,
           'isMember': false,

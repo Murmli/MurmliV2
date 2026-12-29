@@ -3,6 +3,7 @@ import 'package:app/app/ui_kit/foundations/app_colors.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../helpers/input/text_field.dart';
 import '../../../../helpers/pump/pump_component.dart';
 
 const _label = 'Name der Liste';
@@ -41,11 +42,6 @@ Color _borderColor(WidgetTester tester) {
   return (decoration.shape as RoundedRectangleBorder).side.color;
 }
 
-Future<void> _enterText(WidgetTester tester, String text) async {
-  await tester.enterText(find.byType(TextField), text);
-  await tester.pump();
-}
-
 void main() {
   group('LabeledTextField', () {
     testWidgets('an error text shows below the field as a live region and '
@@ -70,7 +66,7 @@ void main() {
       ) async {
         final controller = await _pumpField(tester, maxLength: 100);
 
-        await _enterText(tester, 'a' * 150);
+        await enterFieldText(tester, 'a' * 150);
 
         expect(controller.text, 'a' * 100);
         expect(find.textContaining('100'), findsNothing);
@@ -79,7 +75,7 @@ void main() {
       testWidgets('without maxLength the text is not cut', (tester) async {
         final controller = await _pumpField(tester);
 
-        await _enterText(tester, 'a' * 300);
+        await enterFieldText(tester, 'a' * 300);
 
         expect(controller.text, hasLength(300));
       });

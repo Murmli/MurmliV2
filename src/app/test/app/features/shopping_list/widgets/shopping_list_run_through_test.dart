@@ -7,7 +7,6 @@ import 'package:app/app/features/shopping_list/models/items/new_shopping_item.da
 import 'package:app/app/features/shopping_list/providers/items/shopping_item_repository_provider.dart';
 import 'package:app/app/features/shopping_list/providers/lists/shopping_list_repository_provider.dart';
 import 'package:app/app/features/shopping_list/shopping_category_order_page.dart';
-import 'package:app/app/features/shopping_list/views/lists/shopping_list_switcher_view.dart';
 import 'package:app/app/features/shopping_list/views/order/shopping_category_order_row.dart';
 import 'package:app/app/ui_kit/components/dialogs/text_input_dialog.dart';
 import 'package:app/app/ui_kit/foundations/app_symbols.dart';
@@ -27,11 +26,6 @@ void main() {
 
   Finder inHeader(Finder finder) =>
       find.descendant(of: find.byType(HomeHeader), matching: finder);
-
-  Finder inSwitcher(Finder finder) => find.descendant(
-    of: find.byType(ShoppingListSwitcherView),
-    matching: finder,
-  );
 
   Future<void> tapMenuEntry(WidgetTester tester, String title) async {
     await tester.tap(find.byTooltip(menu.tooltip));

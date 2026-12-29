@@ -5,15 +5,22 @@ import 'market_category.dart';
 List<MarketCategory> resolveCategoryOrder(List<String> storedKeys) {
   final order = {for (final key in storedKeys) ?MarketCategory.fromKey(key)}
       .toList();
-  for (final (index, category) in MarketCategory.values.indexed) {
+  insertMissingCategories(order, MarketCategory.values);
+  return order;
+}
+
+void insertMissingCategories(
+  List<MarketCategory> order,
+  List<MarketCategory> reference,
+) {
+  for (final (index, category) in reference.indexed) {
     if (!order.contains(category)) {
       order.insert(
-        index == 0 ? 0 : order.indexOf(MarketCategory.values[index - 1]) + 1,
+        index == 0 ? 0 : order.indexOf(reference[index - 1]) + 1,
         category,
       );
     }
   }
-  return order;
 }
 
 /// Keys this version does not know go back directly after the key they

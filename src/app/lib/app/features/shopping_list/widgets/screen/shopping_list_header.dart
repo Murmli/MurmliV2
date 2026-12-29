@@ -13,7 +13,7 @@ import '../../../home/widgets/home_header.dart';
 import '../../models/screen/shopping_list_screen_state.dart';
 import '../../providers/screen/shopping_list_screen_state_provider.dart';
 import '../../providers/sharing/members/shopping_list_members_provider.dart';
-import '../../views/lists/shopping_list_name.dart';
+import '../../views/screen/shopping_list_header_content.dart';
 import '../../views/sharing/members/shopping_list_member_circles.dart';
 import '../dialogs/shopping_list_dialogs.dart';
 import '../sharing/members/members_sheet.dart';
@@ -28,18 +28,13 @@ class ShoppingListHeader extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final translations = context.t;
     final state = ref.watch(shoppingListScreenStateProvider);
-    final title = switch (state) {
-      ShoppingListScreenOpened(:final name) => shoppingListDisplayName(
-        translations,
-        name,
-      ),
-      ShoppingListScreenNoList() => translations.shoppingList.lists.headerTitle,
-      _ => translations.home.tabs.shoppingList.title,
-    };
+    final (:title, :canOpenSwitcher) = shoppingListHeaderContent(
+      translations,
+      state,
+    );
     final members = state is ShoppingListScreenOpened && state.isShared
         ? ref.watch(shoppingListMembersProvider(state.listId)).value
         : null;
-    final canOpenSwitcher = state is! ShoppingListScreenLoading;
     final showsOfflineBadge =
         state is ShoppingListScreenOpened &&
         !ref.watch(networkAvailableProvider);

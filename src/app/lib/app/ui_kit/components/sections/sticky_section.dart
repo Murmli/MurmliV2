@@ -1,10 +1,8 @@
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../foundations/app_colors.dart';
-import '../../foundations/app_motion.dart';
 import '../../foundations/app_spacing.dart';
+import '../motion/reveal_animation.dart';
 import '../motion/reveal_transition.dart';
 
 class StickySection extends StatefulWidget {
@@ -24,36 +22,9 @@ class StickySection extends StatefulWidget {
 }
 
 class _StickySectionState extends State<StickySection>
-    with SingleTickerProviderStateMixin {
-  late final _controller = AnimationController(
-    vsync: this,
-    value: widget.isVisible ? 1 : 0,
-  );
-  late final _animation = CurvedAnimation(
-    parent: _controller,
-    curve: AppMotion.curve,
-    reverseCurve: AppMotion.reverseCurve,
-  );
-
+    with SingleTickerProviderStateMixin, RevealAnimation {
   @override
-  void didUpdateWidget(StickySection oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.isVisible == widget.isVisible) {
-      return;
-    }
-    final duration = AppMotion.medium(context);
-    _controller
-      ..duration = duration
-      ..reverseDuration = duration;
-    unawaited(widget.isVisible ? _controller.forward() : _controller.reverse());
-  }
-
-  @override
-  void dispose() {
-    _animation.dispose();
-    _controller.dispose();
-    super.dispose();
-  }
+  bool isShown(StickySection widget) => widget.isVisible;
 
   @override
   Widget build(BuildContext context) => SliverMainAxisGroup(
@@ -66,7 +37,7 @@ class _StickySectionState extends State<StickySection>
             child: IgnorePointer(
               ignoring: !widget.isVisible,
               child: RevealTransition(
-                animation: _animation,
+                animation: revealAnimation,
                 child: Padding(
                   padding: const EdgeInsetsDirectional.only(
                     start: AppSpacing.screenMargin,
@@ -88,7 +59,7 @@ class _StickySectionState extends State<StickySection>
       ),
       SliverToBoxAdapter(
         child: RevealTransition(
-          animation: _animation,
+          animation: revealAnimation,
           child: const SizedBox(height: AppSpacing.space12),
         ),
       ),

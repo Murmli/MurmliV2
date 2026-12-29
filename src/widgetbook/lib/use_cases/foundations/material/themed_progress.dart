@@ -6,8 +6,6 @@ import 'package:murmli_widgetbook/support/group_card.dart';
 import 'package:murmli_widgetbook/support/state_cell.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
-const _cellWidth = 280.0;
-
 @widgetbook.UseCase(
   name: 'Progress',
   type: AppTheme,
@@ -27,7 +25,7 @@ Widget themedProgress(BuildContext context) => FoundationPage(
           ),
           StateCell(
             label: 'Linear, determinate',
-            width: _cellWidth,
+            width: stateCellWidth,
             child: LinearProgressIndicator(value: 0.6),
           ),
         ],

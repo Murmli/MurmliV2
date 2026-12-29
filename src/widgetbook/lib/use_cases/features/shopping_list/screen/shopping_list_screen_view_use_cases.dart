@@ -7,23 +7,13 @@ import 'package:app/app/features/shopping_list/views/screen/shopping_list_screen
 import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:murmli_widgetbook/support/shopping_list/sample_items.dart';
+import 'package:murmli_widgetbook/support/shopping_list/sample_lists.dart';
 import 'package:murmli_widgetbook/support/shopping_list/shopping_list_demo.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
-const _sampleLists = [
-  ShoppingListSummary(
-    id: 'sample-list',
-    name: 'Wocheneinkauf',
-    openItemCount: 0,
-    itemCount: 0,
-    isOwned: true,
-    isShared: false,
-  ),
-];
-
 Widget _screenView(
   BuildContext context, {
-  List<ShoppingListSummary>? lists = _sampleLists,
+  List<ShoppingListSummary>? lists = singleSampleList,
   List<ShoppingItem>? items,
   List<PendingShoppingEntry> pendingEntries = const [],
   bool isOffline = false,

@@ -1,15 +1,14 @@
 import 'dart:async';
 
 import 'package:auto_route/auto_route.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 import '../../../../i18n/strings.g.dart';
+import '../../../core/authentication/sign_in_provider.dart';
 import '../../../core/authentication/signed_in_account_provider.dart';
-import '../../../core/flavor/flavor.dart';
 import '../../../core/flavor/flavor_provider.dart';
 import '../../../core/router/app_router.dart';
 import '../../../ui_kit/foundations/app_spacing.dart';
@@ -21,16 +20,13 @@ class SignInOptions extends ConsumerWidget {
   const SignInOptions({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => switch (ref.watch(
-    flavorProvider,
-  )) {
-    Flavor.local => const _EmailSignInForm(),
-    Flavor.development || Flavor.production => switch (defaultTargetPlatform) {
-      TargetPlatform.iOS => const _AppleSignInButton(),
-      TargetPlatform.android => const _GoogleSignInButton(),
-      _ => const SizedBox.shrink(),
-    },
-  };
+  Widget build(BuildContext context, WidgetRef ref) =>
+      switch (signInProviderOf(ref.watch(flavorProvider))) {
+        SignInProvider.email => const _EmailSignInForm(),
+        SignInProvider.apple => const _AppleSignInButton(),
+        SignInProvider.google => const _GoogleSignInButton(),
+        null => const SizedBox.shrink(),
+      };
 }
 
 Future<void> _signIn(

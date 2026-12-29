@@ -8,6 +8,7 @@ import '../api/problems/api_failure.dart';
 import '../api/problems/api_failure_reader.dart';
 import '../authentication/account.dart';
 import '../authentication/signed_in_account_provider.dart';
+import '../concurrency/serial_queue.dart';
 import '../sync/sync_scheduler.dart';
 import 'account_profile.dart';
 import 'account_profile_provider.dart';
@@ -24,13 +25,13 @@ class KnownAccountProfile extends _$KnownAccountProfile {
   /// `null` while the stored profile has not been read since the answer.
   ({AccountProfile? profile})? _storedAtAnswer;
 
-  Future<void> _previousChange = Future.value();
+  var _changes = SerialQueue();
 
   @override
   AccountProfile? build() {
     _answer = ref.watch(signedInAccountProvider)?.profileAtSignIn;
     _storedAtAnswer = null;
-    _previousChange = Future.value();
+    _changes = SerialQueue();
     final stored = ref.listen(
       accountProfileProvider,
       (_, stored) => state = _newestOf(stored),
@@ -42,19 +43,13 @@ class KnownAccountProfile extends _$KnownAccountProfile {
   ///
   /// Waits for the previous change: the server may handle overlapping requests
   /// in any order, so their answers would not tell which name it kept.
-  Future<DisplayNameChangeResult> changeDisplayName(String displayName) async {
+  Future<DisplayNameChangeResult> changeDisplayName(String displayName) {
     final account = ref.read(signedInAccountProvider);
-    final previousChange = _previousChange;
-    final change = Completer<void>();
-    _previousChange = change.future;
-    try {
-      await previousChange;
-      return identical(ref.read(signedInAccountProvider), account)
+    return _changes.add(
+      () async => identical(ref.read(signedInAccountProvider), account)
           ? await _sendChange(displayName, account)
-          : const DisplayNameChangeFailed();
-    } finally {
-      change.complete();
-    }
+          : const DisplayNameChangeFailed(),
+    );
   }
 
   Future<DisplayNameChangeResult> _sendChange(

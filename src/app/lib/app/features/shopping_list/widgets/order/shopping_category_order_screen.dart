@@ -35,7 +35,6 @@ class ShoppingCategoryOrderScreen extends ConsumerWidget {
           children: [
             SubpageHeader(
               title: context.t.shoppingList.menu.sortCategories,
-              backTooltip: MaterialLocalizations.of(context).backButtonTooltip,
               onBack: leave,
             ),
             Expanded(

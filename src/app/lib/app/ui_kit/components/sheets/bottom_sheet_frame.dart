@@ -7,6 +7,7 @@ import '../../foundations/app_spacing.dart';
 import '../../foundations/app_typography.dart';
 import '../../foundations/themes/buttons/compact_filled_button_theme.dart';
 import '../../foundations/themes/buttons/compact_outlined_button_theme.dart';
+import 'close_overlay_once.dart';
 import 'overlay_route_settings.dart';
 import 'render_content_above_actions.dart';
 
@@ -183,22 +184,14 @@ Future<T?> showAppBottomSheet<T>(
   builder,
   RouteSettings? routeSettings,
 }) {
-  var isClosed = false;
+  final close = closeOverlayOnce<T>();
   return showModalBottomSheet<T>(
     context: context,
     routeSettings: overlayRouteSettings(context, routeSettings),
     useRootNavigator: true,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (sheetContext) => builder(sheetContext, (value) {
-      // A double tap or a rebuild must never pop the route below the sheet.
-      if (isClosed ||
-          !sheetContext.mounted ||
-          !(ModalRoute.of(sheetContext)?.isCurrent ?? false)) {
-        return;
-      }
-      isClosed = true;
-      Navigator.of(sheetContext).pop(value);
-    }),
+    builder: (sheetContext) =>
+        builder(sheetContext, (value) => close(sheetContext, value)),
   );
 }

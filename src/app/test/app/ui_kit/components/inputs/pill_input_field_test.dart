@@ -3,6 +3,7 @@ import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../helpers/input/text_field.dart';
 import '../../../../helpers/pump/pump_component.dart';
 
 const _hint = 'Artikel hinzufügen';
@@ -53,14 +54,6 @@ Future<List<String>> _pumpField(
   return submitted;
 }
 
-Future<void> _enterText(WidgetTester tester, String text) async {
-  await tester.enterText(find.byType(TextField), text);
-  await tester.pump();
-}
-
-String _fieldText(WidgetTester tester) =>
-    tester.widget<TextField>(find.byType(TextField)).controller!.text;
-
 bool _hasFocus(WidgetTester tester) =>
     tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus;
 
@@ -99,7 +92,7 @@ void main() {
           final handle = tester.ensureSemantics();
           final submitted = await _pumpField(tester);
 
-          await _enterText(tester, '   ');
+          await enterFieldText(tester, '   ');
 
           expect(
             tester.getSemantics(find.bySemanticsLabel(_sendLabel)),
@@ -110,7 +103,7 @@ void main() {
           await tester.pump();
 
           expect(submitted, isEmpty);
-          expect(_fieldText(tester), '   ');
+          expect(fieldText(tester), '   ');
           handle.dispose();
         },
       );
@@ -120,11 +113,11 @@ void main() {
         (tester) async {
           final submitted = await _pumpField(tester);
 
-          await _enterText(tester, '  Milch ');
+          await enterFieldText(tester, '  Milch ');
           await _tapSend(tester);
 
           expect(submitted, ['  Milch ']);
-          expect(_fieldText(tester), isEmpty);
+          expect(fieldText(tester), isEmpty);
           expect(_hasFocus(tester), isTrue);
         },
       );
@@ -134,12 +127,12 @@ void main() {
       ) async {
         final submitted = await _pumpField(tester);
 
-        await _enterText(tester, 'Brot');
+        await enterFieldText(tester, 'Brot');
         await tester.testTextInput.receiveAction(TextInputAction.send);
         await tester.pump();
 
         expect(submitted, ['Brot']);
-        expect(_fieldText(tester), isEmpty);
+        expect(fieldText(tester), isEmpty);
         expect(_hasFocus(tester), isTrue);
       });
 
@@ -149,7 +142,7 @@ void main() {
           final handle = tester.ensureSemantics();
           await _pumpField(tester);
 
-          await _enterText(tester, 'Milch');
+          await enterFieldText(tester, 'Milch');
 
           expect(
             tester.getSemantics(find.bySemanticsLabel(_sendLabel)),
@@ -168,7 +161,7 @@ void main() {
       testWidgets('initial text is shown and enables send', (tester) async {
         final submitted = await _pumpField(tester, initialText: 'Milch');
 
-        expect(_fieldText(tester), 'Milch');
+        expect(fieldText(tester), 'Milch');
         await _tapSend(tester);
 
         expect(submitted, ['Milch']);
@@ -251,25 +244,25 @@ void main() {
       testWidgets('windows line breaks become one space', (tester) async {
         await _pumpField(tester);
 
-        await _enterText(tester, 'Milch\r\nBrot');
+        await enterFieldText(tester, 'Milch\r\nBrot');
 
-        expect(_fieldText(tester), 'Milch Brot');
+        expect(fieldText(tester), 'Milch Brot');
       });
 
       testWidgets('300 letters are cut silently at 256', (tester) async {
         await _pumpField(tester, maxLength: 256);
 
-        await _enterText(tester, 'a' * 300);
+        await enterFieldText(tester, 'a' * 300);
 
-        expect(_fieldText(tester), 'a' * 256);
+        expect(fieldText(tester), 'a' * 256);
       });
 
       testWidgets('300 emoji are cut at 256 UTF-16 units', (tester) async {
         await _pumpField(tester, maxLength: 256);
 
-        await _enterText(tester, '😀' * 300);
+        await enterFieldText(tester, '😀' * 300);
 
-        final text = _fieldText(tester);
+        final text = fieldText(tester);
         expect(text.length, 256);
         expect(text.codeUnitAt(255), inInclusiveRange(0xDC00, 0xDFFF));
       });
@@ -279,9 +272,9 @@ void main() {
       ) async {
         await _pumpField(tester, maxLength: 256);
 
-        await _enterText(tester, 'a${'😀' * 300}');
+        await enterFieldText(tester, 'a${'😀' * 300}');
 
-        final text = _fieldText(tester);
+        final text = fieldText(tester);
         expect(text.length, 255);
         expect(text.codeUnitAt(254), inInclusiveRange(0xDC00, 0xDFFF));
       });
@@ -289,9 +282,9 @@ void main() {
       testWidgets('without maxLength the text is not cut', (tester) async {
         await _pumpField(tester);
 
-        await _enterText(tester, 'a' * 300);
+        await enterFieldText(tester, 'a' * 300);
 
-        expect(_fieldText(tester), hasLength(300));
+        expect(fieldText(tester), hasLength(300));
       });
 
       testWidgets(
@@ -299,9 +292,9 @@ void main() {
         (tester) async {
           await _pumpField(tester, maxLength: 5);
 
-          await _enterText(tester, 'ab\r\ncdef');
+          await enterFieldText(tester, 'ab\r\ncdef');
 
-          expect(_fieldText(tester), 'ab cd');
+          expect(fieldText(tester), 'ab cd');
         },
       );
     });
@@ -314,7 +307,7 @@ void main() {
           await _pumpField(tester, accessory: _accessory);
           expect(find.semantics.byLabel(_accessoryLabel), findsOneWidget);
 
-          await _enterText(tester, 'Milch');
+          await enterFieldText(tester, 'Milch');
           expect(find.semantics.byLabel(_accessoryLabel), findsNothing);
 
           await _tapSend(tester);
@@ -329,8 +322,8 @@ void main() {
         final handle = tester.ensureSemantics();
         await _pumpField(tester, accessory: _accessory);
 
-        await _enterText(tester, 'Milch');
-        await _enterText(tester, '');
+        await enterFieldText(tester, 'Milch');
+        await enterFieldText(tester, '');
 
         expect(find.semantics.byLabel(_accessoryLabel), findsOneWidget);
         handle.dispose();
@@ -376,7 +369,7 @@ void main() {
           announcement: _announcement,
         );
 
-        await _enterText(tester, 'Brot');
+        await enterFieldText(tester, 'Brot');
 
         expect(find.semantics.byLabel(_accessoryLabel), findsNothing);
         expect(find.semantics.byLabel(_announcement), findsOneWidget);
