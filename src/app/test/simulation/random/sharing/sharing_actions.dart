@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../checks/membership/sharing_attempt.dart';
 import '../../device/simulated_device.dart';
-import '../../environment/accounts/simulated_user.dart';
 import '../../environment/sharing/sharing_gate.dart';
 import '../../recording/membership/membership_operation.dart';
 import '../../recording/sync_book.dart';
@@ -46,7 +45,12 @@ class SharingActions {
   final SyncBook _book;
   final List<String> _protocol;
   final SharingCounts _counts;
-  final _displayNameChangeCounts = <SimulatedUser, int>{};
+
+  /// By the account, for which the server counts them.
+  final _displayNameChangeCounts = <String, int>{};
+
+  /// Over all users, because the entry of a deleted account keeps its name.
+  var _displayNameCount = 0;
 
   /// Null if the device offers nothing. The [origin] starts the line of the
   /// protocol.
@@ -115,12 +119,12 @@ class SharingActions {
     required String origin,
   }) async {
     final user = device.user;
-    final number = _displayNameChangeCounts.update(
-      user,
+    _displayNameChangeCounts.update(
+      user.subject,
       (count) => count + 1,
       ifAbsent: () => 1,
     );
-    final name = '${user.name} name $number';
+    final name = '${user.name} name ${++_displayNameCount}';
     _protocol.add('$origin: change the display name to "$name"');
     final previousCount = _book.membershipOperations.length;
     await device.sharing.changeDisplayName(name);
@@ -176,7 +180,8 @@ class SharingActions {
         hasInvitation: invitations.isNotEmpty,
         hasInvitationToOwnList: revocableInvitations.isNotEmpty,
         isOffline: device.isOffline,
-        displayNameChangeCount: _displayNameChangeCounts[device.user] ?? 0,
+        displayNameChangeCount:
+            _displayNameChangeCounts[device.user.subject] ?? 0,
       ),
     );
     switch (kind) {

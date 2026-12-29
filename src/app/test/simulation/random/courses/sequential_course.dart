@@ -2,6 +2,7 @@ import '../../checks/device_observation.dart';
 import '../../checks/membership/sharing_attempt.dart';
 import '../../checks/run_checks.dart';
 import '../../device/simulated_device.dart';
+import '../../environment/accounts/simulated_user.dart';
 import '../../recording/sync_book.dart';
 import '../random_step.dart';
 import '../sharing/random_sharing.dart';
@@ -25,6 +26,20 @@ class SequentialCourse extends RunCourse {
     counts: parts.counts.sharing,
   );
 
+  /// Without a confirmed name the app lets nobody join.
+  @override
+  Future<void> startAccount(SimulatedUser user) async {
+    await super.startAccount(user);
+    final device = devicesOf(user, parts.devices).first;
+    await _checkAttempt(
+      device,
+      await _sharing.changeDisplayName(
+        device,
+        origin: '$position, ${device.name}',
+      ),
+    );
+  }
+
   @override
   void endAccount(String userName) => _checks.endAccount(userName);
 
@@ -34,11 +49,7 @@ class SequentialCourse extends RunCourse {
 
   @override
   Future<void> takeSteps(Iterable<DrawnStep> steps) async {
-    final drawnSteps = steps.toList();
-    if (drawnSteps.any((drawn) => drawn.sharing != null)) {
-      await _confirmDisplayNames();
-    }
-    for (final drawn in drawnSteps) {
+    for (final drawn in steps) {
       final (
         :number,
         :step,
@@ -86,20 +97,6 @@ class SequentialCourse extends RunCourse {
         await _share(device, sharing, origin: '$position, ${device.name}');
       }
       parts.simulation.guard.throwIfViolated();
-    }
-  }
-
-  /// Without a confirmed name the app lets nobody join.
-  Future<void> _confirmDisplayNames() async {
-    for (final user in parts.simulation.users) {
-      final device = devicesOf(user, parts.devices).first;
-      await _checkAttempt(
-        device,
-        await _sharing.changeDisplayName(
-          device,
-          origin: 'start, ${device.name}',
-        ),
-      );
     }
   }
 
