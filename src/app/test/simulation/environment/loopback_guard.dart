@@ -14,6 +14,9 @@ import '../recording/sync_book.dart';
 import 'api_instances.dart';
 import 'network_fault.dart';
 import 'request_hold.dart';
+import 'sharing/invitation_secrets.dart';
+import 'sharing/sharing_gate.dart';
+import 'sharing/sharing_requests.dart';
 
 /// The addresses outside this machine that a run tried to reach. The app turns
 /// a refusal into an ordinary failed request, so the run has to ask here. The
@@ -74,7 +77,8 @@ class LoopbackOnlyHttpOverrides extends HttpOverrides {
 /// Sends the requests of the app to its API to [_apiInstances] on this machine
 /// and refuses every other request. The origin the app sees stays unchanged,
 /// because its interceptors compare it. The exchanges of the sync go into the
-/// book, with the answer of the server even if a fault keeps it from the app.
+/// book, with the answer of the server even if a fault keeps it from the app,
+/// and so do the operations of sharing.
 class RedirectingApiAdapter implements HttpClientAdapter {
   RedirectingApiAdapter({
     required Uri origin,
@@ -87,6 +91,9 @@ class RedirectingApiAdapter implements HttpClientAdapter {
     required this._book,
     required this._armedFault,
     required this._gate,
+    required this._sharingGate,
+    required this._invitationSecrets,
+    required this._observeQueue,
   }) : _origin = origin.origin;
 
   final String _origin;
@@ -99,8 +106,28 @@ class RedirectingApiAdapter implements HttpClientAdapter {
   final SyncBook _book;
   final ArmedFault _armedFault;
   final RequestGate _gate;
+  final SharingGate _sharingGate;
+  final InvitationSecrets _invitationSecrets;
+
+  /// Runs before every sync request, because one operation of the app may both
+  /// write and send a command.
+  final Future<void> Function() _observeQueue;
   final _inner = IOHttpClientAdapter();
   final _cutOff = Completer<void>();
+  late final _sharingRequests = SharingRequests(
+    apiInstances: _apiInstances,
+    guard: _guard,
+    deviceName: _deviceName,
+    userName: _userName,
+    book: _book,
+    gate: _sharingGate,
+    invitationSecrets: _invitationSecrets,
+    send: (options, body, target) => _fetchWhole(
+      _redirect(options, target),
+      body,
+      description: 'a sharing request',
+    ),
+  );
 
   /// From now on the app gets no answer to a sync request. What it already sent
   /// still reaches the server and the book.
@@ -118,6 +145,9 @@ class RedirectingApiAdapter implements HttpClientAdapter {
     if (_isOffline()) {
       throw offlineRefusal(options);
     }
+    if (SharingRequests.covers(options)) {
+      return _sharingRequests.fetch(options, requestStream, cancelFuture);
+    }
     if (options.uri.path != '/v1/sync') {
       return _inner.fetch(
         _redirect(options, _apiInstances.first),
@@ -128,7 +158,7 @@ class RedirectingApiAdapter implements HttpClientAdapter {
     final answer = _gate.pass((hold) {
       final request = _SyncRequest(
         options: options,
-        body: _readAll(requestStream!),
+        body: readAll(requestStream!),
         fault: _armedFault.take(),
         hold: hold,
       );
@@ -137,7 +167,7 @@ class RedirectingApiAdapter implements HttpClientAdapter {
     }, carriesToken: (options.data as Map<String, Object?>)['token'] != null);
     return Future.any([
       answer,
-      _cutOff.future.then((_) => throw _connectionLost(options)),
+      _cutOff.future.then((_) => throw connectionLost(options)),
     ]);
   }
 
@@ -156,19 +186,25 @@ class RedirectingApiAdapter implements HttpClientAdapter {
     final _SyncRequest(:options, :body, :fault, :hold) = request;
     // Dio refuses to hand out the body after a cancel.
     await body;
+    try {
+      await _observeQueue();
+    } on StateError catch (error, stackTrace) {
+      // The app would treat it as an ordinary failed request.
+      _guard.keepRecordingFailure(error, stackTrace);
+    }
     await hold?.waitAt(HoldPoint.beforeSending);
     switch (fault?.drawn.fault) {
       case null:
         return (await _exchange(request)).response;
       case NetworkFault.requestLost:
         await _confirmOnDelivery(request);
-        throw _connectionLost(options);
+        throw connectionLost(options);
       case NetworkFault.serverUnavailable:
         await _confirmOnDelivery(request);
-        return _htmlAnswer(HttpStatus.badGateway);
+        return htmlAnswer(HttpStatus.badGateway);
       case NetworkFault.foreignBadRequest:
         await _confirmOnDelivery(request);
-        return _htmlAnswer(HttpStatus.badRequest);
+        return htmlAnswer(HttpStatus.badRequest);
       case NetworkFault.retryAfter:
         await _confirmOnDelivery(request);
         return ResponseBody.fromString(
@@ -185,11 +221,11 @@ class RedirectingApiAdapter implements HttpClientAdapter {
       case NetworkFault.requestAbandoned:
         _exchangeUnreceived(request).ignore();
         await _confirmOnDelivery(request);
-        throw _connectionLost(options);
+        throw connectionLost(options);
       case NetworkFault.answerLost:
         await _exchangeUnreceived(request);
         await _confirmOnDelivery(request);
-        throw _connectionLost(options);
+        throw connectionLost(options);
       case NetworkFault.errorAfterProcessing:
         await _exchangeUnreceived(request);
         await _confirmOnDelivery(request);
@@ -276,7 +312,7 @@ class RedirectingApiAdapter implements HttpClientAdapter {
   }
 
   /// An exchange whose answer the fault of the request keeps from the app.
-  Future<_Answer> _exchangeUnreceived(_SyncRequest request) async {
+  Future<WholeAnswer> _exchangeUnreceived(_SyncRequest request) async {
     final answer = await _exchange(request, isReceived: false);
     final statusCode = answer.response.statusCode;
     if (statusCode != HttpStatus.ok) {
@@ -294,7 +330,7 @@ class RedirectingApiAdapter implements HttpClientAdapter {
 
   /// Always ends with a record, because the server may process the request. A
   /// cancel therefore never reaches the connection, only the app.
-  Future<_Answer> _exchange(
+  Future<WholeAnswer> _exchange(
     _SyncRequest request, {
     RequestOptions? options,
     Uint8List? body,
@@ -305,7 +341,11 @@ class RedirectingApiAdapter implements HttpClientAdapter {
     final redirected = _redirect(sent, _apiInstances.nextForSync());
     final precedingCount = _book.exchanges.length;
     return _book.openExchanges.track(_deviceName, () async {
-      final answer = await _fetchWhole(redirected, body ?? await request.body);
+      final answer = await _fetchWhole(
+        redirected,
+        body ?? await request.body,
+        description: 'a sync request',
+      );
       await request.hold?.waitAt(HoldPoint.beforeDelivery);
       _record(
         sent.data,
@@ -321,22 +361,23 @@ class RedirectingApiAdapter implements HttpClientAdapter {
     });
   }
 
-  Future<_Answer> _fetchWhole(
+  Future<WholeAnswer> _fetchWhole(
     RequestOptions options,
-    Uint8List requestBody,
-  ) async {
+    Uint8List? requestBody, {
+    required String description,
+  }) async {
     try {
       final response = await _inner.fetch(
         options,
-        Stream.value(requestBody),
+        requestBody == null ? null : Stream.value(requestBody),
         null,
       );
-      final bytes = await _readAll(response.stream);
+      final bytes = await readAll(response.stream);
       return (response: response..stream = Stream.value(bytes), bytes: bytes);
     } on Object catch (_, stackTrace) {
       // After a cancel nobody else would notice.
       _guard.keepRecordingFailure(
-        StateError('$_deviceName: a sync request got no complete answer'),
+        StateError('$_deviceName: $description got no complete answer'),
         stackTrace,
       );
       rethrow;
@@ -345,7 +386,7 @@ class RedirectingApiAdapter implements HttpClientAdapter {
 
   void _record(
     Object? request,
-    _Answer answer, {
+    WholeAnswer answer, {
     required bool isReceived,
     required int precedingCount,
     required SyncRequestCommand? failedCommand,
@@ -386,12 +427,13 @@ class RedirectingApiAdapter implements HttpClientAdapter {
   /// Closing would cancel a connection that is still being set up.
   Future<void> _closeOnceIdle({required bool force}) async {
     await _gate.untilIdle();
+    await _sharingGate.untilIdle();
     await _book.openExchanges.untilNoneOf(_deviceName);
     _inner.close(force: force);
   }
 }
 
-typedef _Answer = ({ResponseBody response, Uint8List bytes});
+typedef WholeAnswer = ({ResponseBody response, Uint8List bytes});
 
 class _SyncRequest {
   _SyncRequest({
@@ -410,7 +452,7 @@ class _SyncRequest {
   var isCancelled = false;
 }
 
-Future<Uint8List> _readAll(Stream<Uint8List> stream) async {
+Future<Uint8List> readAll(Stream<Uint8List> stream) async {
   final bytes = BytesBuilder();
   await stream.forEach(bytes.add);
   return bytes.takeBytes();
@@ -422,13 +464,13 @@ DioException offlineRefusal(RequestOptions options) =>
       reason: 'The simulated device is offline.',
     );
 
-DioException _connectionLost(RequestOptions options) =>
+DioException connectionLost(RequestOptions options) =>
     DioException.connectionError(
       requestOptions: options,
       reason: 'The simulated network lost the connection.',
     );
 
-ResponseBody _htmlAnswer(int statusCode) => ResponseBody.fromString(
+ResponseBody htmlAnswer(int statusCode) => ResponseBody.fromString(
   '<html><body>$statusCode</body></html>',
   statusCode,
   headers: {

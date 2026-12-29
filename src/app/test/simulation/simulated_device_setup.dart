@@ -15,6 +15,7 @@ import 'environment/accounts/fake_auth.dart';
 import 'environment/accounts/simulated_user.dart';
 import 'environment/api_instances.dart';
 import 'environment/loopback_guard.dart';
+import 'environment/sharing/invitation_secrets.dart';
 import 'environment/simulation_clock.dart';
 import 'environment/simulation_environment.dart';
 import 'recording/sync_book.dart';
@@ -30,8 +31,13 @@ SimulationClock clockControlledAt(Uri controlUrl) => SimulationClock(
 Uri addressOf(HttpServer server) =>
     Uri.parse('http://${server.address.address}:${server.port}');
 
+typedef ServedAnswer = ({int statusCode, String body});
+
+/// A request [answerSharing] does not answer goes to [answer].
 Future<HttpServer> serveOnLoopback(
   FutureOr<String> Function(String path, String body) answer, {
+  FutureOr<ServedAnswer?> Function(HttpRequest request, String body)?
+  answerSharing,
   int syncStatus = 200,
   int cleanupStatus = 204,
 }) async {
@@ -48,7 +54,13 @@ Future<HttpServer> serveOnLoopback(
     request.response.headers
       ..contentType = ContentType.json
       ..set('answered-path', path);
-    request.response.write(await answer(path, body));
+    final sharing = await answerSharing?.call(request, body);
+    if (sharing != null) {
+      request.response.statusCode = sharing.statusCode;
+    }
+    if (sharing?.statusCode != HttpStatus.noContent) {
+      request.response.write(sharing?.body ?? await answer(path, body));
+    }
     await request.response.close();
   });
   return server;
@@ -105,6 +117,7 @@ Future<SimulatedDevice> bootDevice({
     clockOffset: clockOffset,
     guard: guard,
     book: SyncBook(),
+    invitationSecrets: InvitationSecrets(),
   );
   await device.boot();
   addTearDown(device.close);

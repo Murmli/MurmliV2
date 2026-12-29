@@ -16,6 +16,7 @@ import 'accounts/simulated_user.dart';
 import 'api_instances.dart';
 import 'loopback_guard.dart';
 import 'routed_secure_storage.dart';
+import 'sharing/invitation_secrets.dart';
 import 'simulation_clock.dart';
 import 'simulation_environment.dart';
 
@@ -66,6 +67,7 @@ class SimulationBootstrap {
   final SimulationClock clock;
   final LoopbackGuard guard;
   final book = SyncBook();
+  final _invitationSecrets = InvitationSecrets();
 
   final _users = <SimulatedUser>[];
 
@@ -99,6 +101,7 @@ class SimulationBootstrap {
       clockOffset: clockOffset,
       guard: guard,
       book: book,
+      invitationSecrets: _invitationSecrets,
     );
     await device.boot();
     addTearDown(device.close);

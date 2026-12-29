@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:app/app/core/api/api_client_provider.dart';
 import 'package:app/app/core/authentication/auth_client_provider.dart';
@@ -15,6 +16,7 @@ import 'package:app/app/core/storage/preference_keys.dart';
 import 'package:app/app/core/storage/shared_preferences_provider.dart';
 import 'package:app/app/core/sync/data_types/sync_data_types_provider.dart';
 import 'package:app/app/core/sync/sync_core.dart';
+import 'package:app/app/core/sync/sync_scheduler.dart';
 import 'package:app/app/core/time/clock_provider.dart';
 import 'package:app/app/features/settings/providers/account_settings_sync_provider.dart';
 import 'package:app/app/features/settings/providers/app_language_provider.dart';
@@ -84,6 +86,16 @@ class DeviceIncarnation {
         shoppingItemParserProvider.overrideWithValue(
           const MockShoppingItemParser(delay: Duration.zero),
         ),
+        // The provider of the app would wake the scheduler at the sign-in. This
+        // one stays halted: it runs the rounds it is asked for, but starts none
+        // by itself and no timer.
+        syncSchedulerProvider.overrideWith(
+          (ref) => SyncScheduler(
+            core: ref.watch(syncCoreProvider),
+            clock: ref.watch(appClockProvider),
+            random: Random(0),
+          ),
+        ),
         syncDataTypesProvider.overrideWith(
           (ref) => [...syncDataTypes(ref), const NoteDataType()],
         ),
@@ -100,6 +112,9 @@ class DeviceIncarnation {
       book: device.book,
       armedFault: device.armedFault,
       gate: device.requestGate,
+      sharingGate: device.sharingGate,
+      invitationSecrets: device.invitationSecrets,
+      observeQueue: device.observeQueue,
     );
     container.read(apiClientProvider).httpClientAdapter = _apiAdapter;
     container.read(authClientProvider).httpClientAdapter = DeviceAuthAdapter(

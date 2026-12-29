@@ -20,6 +20,8 @@ import '../environment/loopback_guard.dart';
 import '../environment/network_fault.dart';
 import '../environment/request_hold.dart';
 import '../environment/routed_secure_storage.dart';
+import '../environment/sharing/invitation_secrets.dart';
+import '../environment/sharing/sharing_gate.dart';
 import '../recording/open_exchanges.dart';
 import '../recording/sync_book.dart';
 import '../simulated_device_setup.dart';
@@ -354,6 +356,9 @@ void main() {
       book: SyncBook(),
       armedFault: armedFault,
       gate: gate,
+      sharingGate: SharingGate(),
+      invitationSecrets: InvitationSecrets(),
+      observeQueue: () async {},
     );
     final hold = gate.holdNext(HoldPoint.beforeSending);
     final answer = adapter.fetch(
