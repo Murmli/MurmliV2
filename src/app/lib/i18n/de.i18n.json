@@ -314,7 +314,7 @@
           },
           "offerGone": {
             "title": "Das Angebot gibt es nicht mehr",
-            "message": "Es wurde inzwischen zurückgezogen."
+            "message": "Es wurde zurückgezogen oder schon beantwortet."
           },
           "mayNotTakeOver": {
             "title": "Übernehmen ist gerade nicht möglich",

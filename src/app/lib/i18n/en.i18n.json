@@ -314,7 +314,7 @@
           },
           "offerGone": {
             "title": "The offer no longer exists",
-            "message": "It has been withdrawn in the meantime."
+            "message": "It was withdrawn or has already been answered."
           },
           "mayNotTakeOver": {
             "title": "Taking over isn't possible right now",

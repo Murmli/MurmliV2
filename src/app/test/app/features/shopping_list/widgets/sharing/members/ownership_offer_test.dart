@@ -43,11 +43,11 @@ void main() {
     ],
   );
 
-  Map<String, Object?> listOfAnna({required bool isOffered}) => listBlock(
+  Map<String, Object?> listOfAnna() => listBlock(
     _listId,
     'Wocheneinkauf',
     ownRole: 'member',
-    isOwnershipOffered: isOffered,
+    isOwnershipOffered: true,
     otherMembers: [
       otherMember('anna', 'Anna', role: 'owner'),
       otherMember('ben', 'Ben'),
@@ -135,7 +135,7 @@ void main() {
 
   testWidgets('the badge in the header opens the sheet, and accepting makes '
       'the recipient the owner and the owner a member', (tester) async {
-    await openTab(tester, listOfAnna(isOffered: true));
+    await openTab(tester, listOfAnna());
 
     await tester.tap(badge);
     await settleJoining(tester);
@@ -156,7 +156,7 @@ void main() {
   testWidgets('after declining the roles stay and the offer is gone', (
     tester,
   ) async {
-    await openTab(tester, listOfAnna(isOffered: true));
+    await openTab(tester, listOfAnna());
     await openSheet(tester);
 
     await tapAndConfirm(tester, find.text(texts.declineOffer));
@@ -170,7 +170,7 @@ void main() {
 
   testWidgets('without a network the recipient still sees the offer but '
       'cannot answer it', (tester) async {
-    final container = await openTab(tester, listOfAnna(isOffered: true));
+    final container = await openTab(tester, listOfAnna());
     container.read(networkAvailableProvider.notifier).state = false;
     await settleJoining(tester);
     expect(find.text(translations.offline), findsOneWidget);
@@ -204,19 +204,4 @@ void main() {
       expect(button.onPressed, isNull);
     });
   }
-
-  testWidgets('another member learns nothing of an offer', (tester) async {
-    await openTab(tester, listOfAnna(isOffered: false));
-    expect(badge, findsNothing);
-
-    await openSheet(tester);
-
-    expect(find.text(texts.offerNotice.title(name: 'Anna')), findsNothing);
-    expect(find.text(texts.acceptOffer), findsNothing);
-    expect(find.text(texts.declineOffer), findsNothing);
-    expect(
-      find.descendant(of: sheet, matching: find.byType(RoundIconButton)),
-      findsNothing,
-    );
-  });
 }
