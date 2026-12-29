@@ -3,6 +3,8 @@ import '../../checks/run_checks.dart';
 import '../../device/simulated_device.dart';
 import '../../recording/sync_book.dart';
 import '../random_step.dart';
+import '../sharing/random_sharing.dart';
+import '../sharing/sharing_actions.dart';
 import 'drawn_step.dart';
 import 'run_course.dart';
 
@@ -13,7 +15,13 @@ class SequentialCourse extends RunCourse {
   late final _checks = RunChecks(
     parts.simulation.book,
     onRejection: parts.counts.rejections.add,
-    onSharingEffect: (_) {},
+    onSharingEffect: parts.counts.sharing.effects.add,
+  );
+  late final _sharing = SharingActions(
+    actions: actions,
+    book: parts.simulation.book,
+    protocol: parts.protocol,
+    counts: parts.counts.sharing,
   );
 
   @override
@@ -25,7 +33,11 @@ class SequentialCourse extends RunCourse {
 
   @override
   Future<void> takeSteps(Iterable<DrawnStep> steps) async {
-    for (final drawn in steps) {
+    final drawnSteps = steps.toList();
+    if (drawnSteps.any((drawn) => drawn.sharing != null)) {
+      await _confirmDisplayNames();
+    }
+    for (final drawn in drawnSteps) {
       final (
         :number,
         :step,
@@ -33,6 +45,7 @@ class SequentialCourse extends RunCourse {
         :hasClockJump,
         :databaseEvent,
         :accountDeletion,
+        :sharing,
         fault: _,
         clockChange: _,
         hold: _,
@@ -68,7 +81,31 @@ class SequentialCourse extends RunCourse {
             '${clockChange == null ? '' : 'clock set to ${clockChange.name}, '}',
       );
       await checkDevice(device);
+      if (sharing != null) {
+        await _share(device, sharing, origin: '$position, ${device.name}');
+      }
       parts.simulation.guard.throwIfViolated();
+    }
+  }
+
+  /// Without a confirmed name the app lets nobody join.
+  Future<void> _confirmDisplayNames() async {
+    for (final user in parts.simulation.users) {
+      final device = devicesOf(user, parts.devices).first;
+      await _sharing.changeDisplayName(device, origin: 'start, ${device.name}');
+      await checkDevice(device);
+    }
+  }
+
+  Future<void> _share(
+    SimulatedDevice device,
+    RandomSharing drawn, {
+    required String origin,
+  }) async {
+    final attempt = await _sharing.take(device, drawn, origin: origin);
+    await checkDevice(device);
+    if (attempt != null) {
+      _checks.checkSharing(attempt, serverTime: parts.simulation.clock.now);
     }
   }
 

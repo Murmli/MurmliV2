@@ -14,6 +14,7 @@ import 'random_step.dart';
 import 'server_events/clock_jump_effects.dart';
 import 'server_events/random_server_event.dart';
 import 'server_restore/restore_effects.dart';
+import 'sharing/sharing_counts.dart';
 
 /// Whether two devices of a batch had a sync request open at the same time.
 enum BatchOverlap { overlapping, separate }
@@ -62,7 +63,8 @@ class RunCounts {
       heldRoundActions = OccurrenceCounts(
         HeldRoundAction.values,
         total: total?.heldRoundActions,
-      );
+      ),
+      sharing = SharingCounts(total: total?.sharing);
 
   final SimulationMode _mode;
   final OccurrenceCounts<RandomAction> actions;
@@ -85,6 +87,7 @@ class RunCounts {
   final OccurrenceCounts<RequestOverlap> requests;
   final OccurrenceCounts<HoldPoint> heldRounds;
   final OccurrenceCounts<HeldRoundAction> heldRoundActions;
+  final SharingCounts sharing;
 
   List<String> describe(String origin) => [
     for (final (name, counts) in [
@@ -99,7 +102,9 @@ class RunCounts {
       ('Restores of a snapshot and their effects', restores),
       ('Account deletions and their effects', accountDeletions),
       ('Rejections', rejections),
-      if (_mode != SimulationMode.sequential) ...[
+      if (_mode == SimulationMode.sequential)
+        ...sharing.named
+      else ...[
         ('Batches', batches),
         ('Requests beside others of their device', requests),
       ],

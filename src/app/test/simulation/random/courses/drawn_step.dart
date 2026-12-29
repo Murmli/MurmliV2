@@ -9,13 +9,15 @@ import '../random_step.dart';
 import '../server_events/random_clock_jump.dart';
 import '../server_events/random_server_event.dart';
 import '../server_restore/random_server_restore.dart';
+import '../sharing/random_sharing.dart';
 
 /// Everything a run draws for one step. The number counts from 1. Without a
 /// clock change the run leaves the clocks as they are, without a server event
 /// the server writes nothing. All clocks jump before the step that says so, and
 /// the server takes its snapshot or goes back to it before the step with that
 /// event. The account of one user is deleted before the step with a deletion. The
-/// hold only applies to a round that another step of the device can overlap.
+/// hold only applies to a round that another step of the device can overlap. The
+/// device of the step changes its shared lists right after it.
 typedef DrawnStep = ({
   int number,
   RandomStep step,
@@ -26,6 +28,7 @@ typedef DrawnStep = ({
   bool hasClockJump,
   DatabaseEvent? databaseEvent,
   RandomAccountDeletion? accountDeletion,
+  RandomSharing? sharing,
 });
 
 /// The same steps, clocks and server events in every mode, but every mode has
@@ -47,6 +50,7 @@ Iterable<DrawnStep> drawSteps(
     stepCount: count,
     hasClockJump: jumpStep != null,
   );
+  final sharingGenerator = RandomSharingGenerator(seed);
   final accountDeletion = drawAccountDeletion(seed);
   final accountDeletionStep = pickAccountDeletionStep(
     accountDeletion,
@@ -54,8 +58,14 @@ Iterable<DrawnStep> drawSteps(
     clockJumpStep: jumpStep,
     hasRestore: restoreSteps != null,
   );
+  final sharesLists =
+      mode == SimulationMode.sequential &&
+      jumpStep == null &&
+      restoreSteps == null &&
+      accountDeletionStep == null;
   for (var number = 1; number <= count; number++) {
     final clockChange = clockGenerator.next();
+    final sharing = pickSharing(sharingGenerator.next());
     final hold = pickHold(holdGenerator.next());
     yield (
       number: number,
@@ -71,6 +81,7 @@ Iterable<DrawnStep> drawSteps(
           ? DatabaseEvent.restore
           : null,
       accountDeletion: number == accountDeletionStep ? accountDeletion : null,
+      sharing: sharesLists ? sharing : null,
     );
   }
 }
