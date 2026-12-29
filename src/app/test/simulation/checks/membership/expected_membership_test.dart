@@ -402,16 +402,36 @@ void main() {
       expect(judge, reports('members of list are wrong'));
     });
 
-    test('may vanish once no item names them', () {
-      shareWithBen();
-      answerWithBoth(_ben, commands: [_createItem]);
-      leave();
-      answerWithFormerBen('Ben');
-      answer(_anna, commands: [_deleteItem]);
-      answerWithFormerBen('Ben');
-      answerWithAnnaOnly();
+    group('whom no item names any more', () {
+      setUp(() {
+        shareWithBen();
+        answerWithBoth(_ben, commands: [_createItem]);
+        leave();
+        answerWithFormerBen('Ben');
+        answer(_anna, commands: [_deleteItem]);
+        answerWithFormerBen('Ben');
+      });
 
-      expect(judge, returnsNormally);
+      test('stays until the server cleans up', () {
+        answerWithAnnaOnly();
+
+        expect(judge, reports('members of list are wrong'));
+      });
+
+      test('may vanish with the cleanup after a clock jump', () {
+        checks.noteClockJump();
+        answerWithAnnaOnly();
+
+        expect(judge, returnsNormally);
+      });
+
+      test('does not come back', () {
+        checks.noteClockJump();
+        answerWithAnnaOnly();
+        answerWithFormerBen('Ben');
+
+        expect(judge, reports('members of list are wrong'));
+      });
     });
 
     test('vanishes at once without an item', () {

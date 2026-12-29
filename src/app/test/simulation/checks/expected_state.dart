@@ -40,13 +40,16 @@ class ExpectedState {
   final void Function(SharingEffect effect)? _onSharingEffect;
   final _scopes = <String, _ExpectedScope>{};
   late final _membership = ExpectedMembership(
-    isReferenced: (scopeId, userName) => _scopes[scopeId]!.records.entries.any(
-      // The list itself names nobody.
-      (entry) =>
-          entry.key.dataType == shoppingListItem &&
-          (entry.value.createdBy == userName ||
-              entry.value.changedBy == userName),
-    ),
+    referenceTo: (scopeId, userName, _) =>
+        _scopes[scopeId]!.records.entries.any(
+          // The list itself names nobody.
+          (entry) =>
+              entry.key.dataType == shoppingListItem &&
+              (entry.value.createdBy == userName ||
+                  entry.value.changedBy == userName),
+        )
+        ? EntryReference.certain
+        : EntryReference.none,
     onSharingEffect: (effect) => _onSharingEffect?.call(effect),
   );
 
@@ -338,7 +341,19 @@ class ExpectedState {
       }
     }
     if (scope.personalOf == null) {
-      _membership.readMembers(block, viewer: userName, deviceName: deviceName);
+      for (final member in block.members) {
+        if (member.isOwn) {
+          _membership.learnDisplayName(userName, member.name);
+        }
+      }
+      final reading = _membership.readMembers(
+        block,
+        viewer: userName,
+        deviceName: deviceName,
+      )..learn();
+      if (reading.problems.isNotEmpty) {
+        fail(reading.problems.join('\n'));
+      }
     }
   }
 
