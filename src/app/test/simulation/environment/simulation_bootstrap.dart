@@ -1,9 +1,9 @@
+import 'dart:collection';
 import 'dart:io';
 
 import 'package:app/app/core/flavor/app_endpoints_provider.dart';
 import 'package:app/app/core/flavor/flavor.dart';
 import 'package:app/app/core/flavor/flavor_provider.dart';
-import 'package:app/app/core/identifiers/new_uuid.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,8 +11,9 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../device/simulated_device.dart';
 import '../recording/sync_book.dart';
+import 'accounts/fake_auth.dart';
+import 'accounts/simulated_user.dart';
 import 'api_instances.dart';
-import 'fake_auth.dart';
 import 'loopback_guard.dart';
 import 'routed_secure_storage.dart';
 import 'simulation_clock.dart';
@@ -66,28 +67,34 @@ class SimulationBootstrap {
   final LoopbackGuard guard;
   final book = SyncBook();
 
-  // A new user per run, because the database of the environment outlives runs.
-  var _email = _newEmail();
+  final _users = <SimulatedUser>[];
 
-  static String _newEmail() => 'simulation-${newUuid()}@example.test';
+  /// In the order of [createUser].
+  late final users = UnmodifiableListView(_users);
 
-  /// What the server knows the user by.
-  String get subject => _email.split('@').first;
-
-  /// Has to run right after the server deleted the user. The next sign-in
-  /// creates another one, because the server refuses the deleted one.
-  void replaceDeletedAccount() {
-    _auth.endSessionsOf(subject);
-    _email = _newEmail();
+  SimulatedUser createUser(String name) {
+    final user = SimulatedUser(name);
+    _users.add(user);
+    return user;
   }
 
-  /// Boots a device and signs it in to the user of the run.
+  /// Has to run right after the server deleted the account of the [user]. The
+  /// next sign-in creates another one, because the server refuses the deleted
+  /// one.
+  void replaceDeletedAccount(SimulatedUser user) {
+    _auth.endSessionsOf(user.subject);
+    user.replaceAccount();
+  }
+
+  /// Boots a device and signs it in to the account of the [user].
   Future<SimulatedDevice> createDevice(
     String name, {
+    required SimulatedUser user,
     Duration clockOffset = Duration.zero,
   }) async {
     final device = SimulatedDevice(
       name: name,
+      user: user,
       apiInstances: ApiInstances(_apiUrls),
       auth: _auth,
       clock: clock,
@@ -101,9 +108,9 @@ class SimulationBootstrap {
     return device;
   }
 
-  /// Signs a booted device in to the user of the run.
+  /// Signs a booted device in to the account of its user.
   Future<void> signIn(SimulatedDevice device) async {
-    await device.signIn(_email);
+    await device.signIn(device.user.email);
     await device.settle();
   }
 }

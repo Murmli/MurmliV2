@@ -58,13 +58,18 @@ Future<void> runRandomly(
       seed,
       deviceCount: _deviceNames.length,
     );
+    final user = simulation.createUser('user 1');
     final devices = <SimulatedDevice>[];
     for (final (index, name) in _deviceNames.indexed) {
       final offset = clockGenerator.startOffsets[index];
       protocol.add('start, $name: clock ${offset.name}');
       counts.startOffsets.add(offset);
       devices.add(
-        await simulation.createDevice(name, clockOffset: offset.duration),
+        await simulation.createDevice(
+          name,
+          user: user,
+          clockOffset: offset.duration,
+        ),
       );
     }
     final parts = (
@@ -122,7 +127,10 @@ Future<void> _expectConvergence(
       await device.sendToBackground();
     }
   }
-  final fresh = await simulation.createDevice('fresh device');
+  final fresh = await simulation.createDevice(
+    'fresh device',
+    user: simulation.users.single,
+  );
   await fresh.synchronize();
 
   final expected = await readDeviceSnapshot(fresh.database);

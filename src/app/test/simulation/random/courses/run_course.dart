@@ -51,7 +51,7 @@ abstract class RunCourse {
       environment: simulation.environment,
       clock: simulation.clock,
       book: simulation.book,
-      subject: simulation.subject,
+      subject: simulation.users.single.subject,
       labels: actions.noteLabels,
     );
     startChecks();

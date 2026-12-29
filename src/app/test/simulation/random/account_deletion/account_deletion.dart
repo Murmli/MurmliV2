@@ -40,7 +40,7 @@ Future<void> deleteAccount(
     }
   }
   await deletingDevice.deleteAccount();
-  simulation.replaceDeletedAccount();
+  simulation.replaceDeletedAccount(deletingDevice.user);
   counts.add(AccountDeletionEffect.deletion);
 
   for (final (index, device) in devices.indexed) {

@@ -12,9 +12,11 @@ Future<void> converge(SimulationEnvironment environment) async {
     environment,
     apiUrls: [environment.apiUrls.first],
   );
-  final first = await simulation.createDevice('device a');
+  final user = simulation.createUser('user 1');
+  final first = await simulation.createDevice('device a', user: user);
   final second = await simulation.createDevice(
     'device b',
+    user: user,
     clockOffset: const Duration(seconds: 4),
   );
   await _synchronize([first, second]);

@@ -11,6 +11,7 @@ import '../recording/token_state.dart';
 typedef Json = Map<String, Object?>;
 
 const personalScopeId = 'personal';
+const defaultUserName = 'user 1';
 
 /// Writes exchanges into a book the way the simulated network does.
 class ExchangeRecorder {
@@ -19,6 +20,7 @@ class ExchangeRecorder {
   /// The [token] is that of the answer. Without [results] every command is applied.
   void record({
     String deviceName = 'device a',
+    String userName = defaultUserName,
     int statusCode = 200,
     List<Json> commands = const [],
     List<Json>? results,
@@ -32,6 +34,7 @@ class ExchangeRecorder {
     DeliveredFailure? failure,
   }) => book.record(
     deviceName: deviceName,
+    userName: userName,
     request: {
       if (hasToken) 'token': tokenOf(const {}),
       'dataTypes': [

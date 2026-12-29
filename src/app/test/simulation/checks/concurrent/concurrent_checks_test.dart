@@ -76,6 +76,7 @@ void main() {
 
   DeviceObservation observed({
     String name = 'device a',
+    String userName = defaultUserName,
     bool isSignedIn = true,
     DeviceSnapshot? snapshot,
     List<SyncCommand> queue = const [],
@@ -83,6 +84,7 @@ void main() {
     List<String> problems = const [],
   }) => (
     name: name,
+    userName: userName,
     isSignedIn: isSignedIn,
     snapshot: snapshot ?? emptySnapshot(),
     queue: queue,

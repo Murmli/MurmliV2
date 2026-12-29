@@ -2,7 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers/authentication.dart';
-import 'environment/fake_auth.dart';
+import 'environment/accounts/fake_auth.dart';
 import 'environment/loopback_guard.dart';
 
 final _origin = Uri.parse('http://127.0.0.1:1');

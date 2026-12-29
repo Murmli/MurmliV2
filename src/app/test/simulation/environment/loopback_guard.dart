@@ -81,6 +81,7 @@ class RedirectingApiAdapter implements HttpClientAdapter {
     required this._apiInstances,
     required this._guard,
     required this._deviceName,
+    required this._userName,
     required this._isOffline,
     required this._readClock,
     required this._book,
@@ -92,6 +93,7 @@ class RedirectingApiAdapter implements HttpClientAdapter {
   final ApiInstances _apiInstances;
   final LoopbackGuard _guard;
   final String _deviceName;
+  final String _userName;
   final bool Function() _isOffline;
   final DateTime Function() _readClock;
   final SyncBook _book;
@@ -352,6 +354,7 @@ class RedirectingApiAdapter implements HttpClientAdapter {
     try {
       _book.record(
         deviceName: _deviceName,
+        userName: _userName,
         request: request,
         statusCode: response.statusCode,
         responseBody: utf8.decode(bytes, allowMalformed: true),

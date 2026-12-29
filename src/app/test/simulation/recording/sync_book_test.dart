@@ -30,6 +30,7 @@ void main() {
     DeliveredFailure? failure,
   }) => book.record(
     deviceName: 'device a',
+    userName: defaultUserName,
     request: {
       'token': 'request token',
       'dataTypes': ['shoppingItem'],
@@ -278,6 +279,7 @@ void main() {
   test('record_StatusOtherThan200_KeepsCommandsWithoutResponse', () {
     book.record(
       deviceName: 'device a',
+      userName: defaultUserName,
       request: {
         'dataTypes': ['shoppingItem'],
         'commands': [_command('first')],

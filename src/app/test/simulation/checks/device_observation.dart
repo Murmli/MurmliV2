@@ -9,6 +9,7 @@ import 'queued_changes.dart';
 /// What a device holds after a step.
 typedef DeviceObservation = ({
   String name,
+  String userName,
   bool isSignedIn,
   DeviceSnapshot snapshot,
   List<SyncCommand> queue,
@@ -22,6 +23,7 @@ Future<DeviceObservation> observeDevice(SimulatedDevice device) async {
   final database = device.database;
   return (
     name: device.name,
+    userName: device.user.name,
     isSignedIn: device.account != null,
     snapshot: await readDeviceSnapshot(database),
     queue: await database.select(database.syncCommands).get(),

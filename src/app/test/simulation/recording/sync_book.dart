@@ -70,6 +70,7 @@ class RecordedResponse {
 class SyncExchange {
   const SyncExchange({
     required this.deviceName,
+    required this.userName,
     required this.hasToken,
     required this.commands,
     required this.response,
@@ -78,6 +79,9 @@ class SyncExchange {
   });
 
   final String deviceName;
+
+  /// The user the device belongs to.
+  final String userName;
 
   /// Whether the request carried a token.
   final bool hasToken;
@@ -109,6 +113,7 @@ class SyncBook {
   /// simulated network added to the answer.
   void record({
     required String deviceName,
+    required String userName,
     required Object? request,
     required int statusCode,
     required String responseBody,
@@ -140,6 +145,7 @@ class SyncBook {
     _exchanges.add(
       SyncExchange(
         deviceName: deviceName,
+        userName: userName,
         hasToken: token != null,
         commands: commands,
         response: recorded,
