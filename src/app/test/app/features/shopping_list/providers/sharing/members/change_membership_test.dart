@@ -10,6 +10,7 @@ import 'package:app/app/features/shopping_list/providers/items/shopping_item_ent
 import 'package:app/app/features/shopping_list/providers/items/shopping_item_parser_provider.dart';
 import 'package:app/app/features/shopping_list/providers/lists/opened_shopping_list_provider.dart';
 import 'package:app/app/features/shopping_list/providers/lists/shopping_list_repository_provider.dart';
+import 'package:app/app/features/shopping_list/providers/lists/shopping_lists_provider.dart';
 import 'package:app/app/features/shopping_list/providers/sharing/invite/remembered_invitations_provider.dart';
 import 'package:app/app/features/shopping_list/providers/sharing/members/change_membership_provider.dart';
 import 'package:app/app/features/shopping_list/sync/shopping_list_data_type.dart';
@@ -47,15 +48,26 @@ void main() {
   late SyncTestHarness harness;
   late ProviderContainer container;
   late FakeInvitationServer server;
+  Completer<void>? listsGate;
 
   Future<void> settle() => pumpEventQueue(times: 200);
 
   setUp(() async {
+    listsGate = null;
     harness = await SyncTestHarness.start(
       dataTypes: const [ShoppingListDataType(), ShoppingListItemDataType()],
       overrides: [
         shoppingItemParserProvider.overrideWithValue(
           const MockShoppingItemParser(delay: Duration(milliseconds: 5)),
+        ),
+        shoppingListsProvider.overrideWith(
+          (ref) => ref
+              .watch(shoppingListRepositoryProvider)
+              .watchLists()
+              .asyncMap((lists) async {
+                await listsGate?.future;
+                return lists;
+              }),
         ),
       ],
     );
@@ -452,6 +464,53 @@ void main() {
       });
     });
   }
+
+  group('a list that a round has removed before the stream of the lists '
+      'delivers it', () {
+    late List<MembershipChangeState> states;
+
+    setUp(() {
+      listsGate = Completer();
+      states = [];
+      container.listen(providerOf(_removeBen), (_, state) => states.add(state));
+    });
+
+    Future<void> deliverLists() async {
+      listsGate!.complete();
+      await settle();
+    }
+
+    test('gets no request after the round before it', () async {
+      server.takeList(_listId, removedByOwnAccount: false);
+      await container
+          .read(shoppingListRepositoryProvider)
+          .renameList(_listId, 'Party');
+
+      await confirm(_removeBen);
+
+      expect(await isListStored(), isFalse);
+      expect(paths().toSet(), {_syncPath});
+      expect(states, [_syncing, const MembershipChangeDone()]);
+      await deliverLists();
+      expect(states, [_syncing, const MembershipChangeDone()]);
+    });
+
+    test('gets no second attempt after the round for an unknown '
+        'list', () async {
+      server.removeMember = (_) async {
+        server.takeList(_listId, removedByOwnAccount: false);
+        return problem(404, 'scope-not-found');
+      };
+
+      await confirm(_removeBen);
+
+      expect(await isListStored(), isFalse);
+      expect(states, [_syncing, _requesting, const MembershipChangeDone()]);
+      expect(paths(), [_removePath, _syncPath]);
+      await deliverLists();
+      expect(states, [_syncing, _requesting, const MembershipChangeDone()]);
+    });
+  });
 
   for (final (change, method, path, body) in const [
     (_offerToBen, 'PUT', _offerPath, {'memberId': 'ben'}),
