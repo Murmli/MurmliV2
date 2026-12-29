@@ -168,8 +168,12 @@ Json noteCommand(
   'fields': ?fields,
 };
 
-Json personalBlock({List<Json> records = const [], bool fullState = false}) => {
-  'scopeId': personalScopeId,
+Json personalBlock({
+  String scopeId = personalScopeId,
+  List<Json> records = const [],
+  bool fullState = false,
+}) => {
+  'scopeId': scopeId,
   'kind': 'personal',
   'fullState': fullState,
   'records': records,

@@ -18,29 +18,22 @@ import 'version_rule.dart';
 /// order, so nothing here depends on the order in which the server processed
 /// the requests of different devices.
 class ConcurrentChecks {
-  /// Checks one account. The exchanges the book already has belong to accounts
-  /// deleted before.
-  ///
   /// Calls [onRejection] once for every decision of the server to reject.
   ConcurrentChecks(
     this._book, {
     required void Function(SyncRejectionReason reason) onRejection,
-  }) : _decisionRules = DecisionRules(onRejection: onRejection),
-       _formerAccountRule = FormerAccountRule(_book.exchanges),
-       _formerExchangeCount = _book.exchanges.length,
-       _judgedExchangeCount = _book.exchanges.length;
+  }) : _decisionRules = DecisionRules(onRejection: onRejection);
 
   final SyncBook _book;
   final DecisionRules _decisionRules;
-  final FormerAccountRule _formerAccountRule;
+  final _formerAccountRule = FormerAccountRule();
   final _resultRule = ResultRule();
   final _identityRule = IdentityRule();
   final _noticeRule = NoticeRule();
   final _versionRule = VersionRule();
   var _appliedChanges = AppliedChanges();
   var _changesInSnapshot = AppliedChanges();
-  final int _formerExchangeCount;
-  int _judgedExchangeCount;
+  var _judgedExchangeCount = 0;
   final _followedExchangeCounts = <String, int>{};
   final _mirrors = <String, ServerMirror>{};
 
@@ -84,8 +77,8 @@ class ConcurrentChecks {
 
   /// Has to see the writes of the server in their order. They may run beside the
   /// steps of the devices.
-  void noteServerWrite(RecordedResult result) =>
-      _appliedChanges.addServerWrite(result);
+  void noteServerWrite(RecordedResult result, {required String userName}) =>
+      _failWith(_appliedChanges.addServerWrite(result, userName: userName));
 
   /// Has to run after every step of a device, so that no sign-out and no queued
   /// command is missed.
@@ -107,9 +100,20 @@ class ConcurrentChecks {
   void checkBatch(List<DeviceObservation> devices) =>
       _failWith([..._judgeNewExchanges(), ...devices.expand(_checkDevice)]);
 
-  /// Has to run before the account is deleted, while no exchange is open.
-  void checkAccountEnd() =>
-      _failWith([..._judgeNewExchanges(), ..._appliedChanges.checkIgnored()]);
+  /// Has to run after the account of the user was deleted and [noteStep] saw all
+  /// devices of the user signed out, while no exchange is open.
+  void endAccount(String userName) {
+    final failures = [
+      ..._judgeNewExchanges(),
+      // The changes that justify these commands are dropped afterwards.
+      ..._appliedChanges.checkIgnored(),
+    ];
+    _formerAccountRule.noteAccountEnd(
+      _book.exchanges.where((exchange) => exchange.userName == userName),
+    );
+    _appliedChanges.endAccount(userName);
+    _failWith(failures);
+  }
 
   /// Expects devices whose last exchange came after every change.
   void checkEnd(List<DeviceObservation> devices) => _failWith([
@@ -117,7 +121,11 @@ class ConcurrentChecks {
     for (final device in devices) ...[
       ..._checkDevice(device),
       ...checkEmptyQueue(device),
-      ..._appliedChanges.checkState(device.name, device.snapshot),
+      ..._appliedChanges.checkState(
+        device.name,
+        device.snapshot,
+        userName: device.userName,
+      ),
     ],
     ..._appliedChanges.checkIgnored(),
   ]);
@@ -129,18 +137,18 @@ class ConcurrentChecks {
         if (exchange.response case final response?) (exchange, response),
     ];
     _judgedExchangeCount = _book.exchanges.length;
+    final failures = exchanges.expand(_formerAccountRule.check).toList();
     for (final (exchange, response) in answered) {
       _decisionRules.noteLists(response);
-      _appliedChanges.add(exchange, response);
+      failures.addAll(_appliedChanges.add(exchange, response));
     }
-    final failures = [
-      ...exchanges.expand(_formerAccountRule.check),
+    failures.addAll([
       for (final (exchange, response) in answered) ...[
         ..._resultRule.check(exchange, response),
         ..._decisionRules.judge(exchange, response),
         ..._identityRule.check(exchange, response),
       ],
-    ];
+    ]);
     _decisionRules.forgetRecreatedLists();
     _appliedChanges.forgetRecreatedRecords();
     return failures;
@@ -157,7 +165,7 @@ class ConcurrentChecks {
     final failures = <String>[];
     final mirror = _mirrors.putIfAbsent(deviceName, ServerMirror.new);
     for (final exchange in _book.exchanges.skip(
-      _followedExchangeCounts[deviceName] ?? _formerExchangeCount,
+      _followedExchangeCounts[deviceName] ?? 0,
     )) {
       final response = exchange.response;
       if (exchange.deviceName != deviceName ||

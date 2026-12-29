@@ -54,7 +54,6 @@ abstract class RunCourse {
       subject: simulation.users.single.subject,
       labels: actions.noteLabels,
     );
-    startChecks();
     for (final device in devices) {
       await device.synchronize();
       await checkDevice(device);
@@ -69,7 +68,6 @@ abstract class RunCourse {
     required String origin,
   }) async {
     final (:simulation, :devices, :protocol, :counts) = parts;
-    checkAccountEnd();
     await deleteAccount(
       drawn,
       simulation: simulation,
@@ -79,16 +77,18 @@ abstract class RunCourse {
       counts: counts.accountDeletions,
     );
     for (final device in devices) {
+      await checkDevice(device);
+    }
+    endAccount(simulation.users.single.name);
+    for (final device in devices) {
       await simulation.signIn(device);
     }
     await startAccount();
   }
 
-  /// Has to replace the checks of the account before.
-  void startChecks();
-
-  /// Has to run before the account is deleted.
-  void checkAccountEnd();
+  /// Has to run once every device of the user is signed out of the deleted
+  /// account and was checked.
+  void endAccount(String userName);
 
   /// Has to run after every step of [device] outside [takeSteps], while no
   /// other device acts.
@@ -103,7 +103,7 @@ abstract class RunCourse {
   void noteClockChange(String deviceName);
 
   /// Has to run right after the write.
-  void noteServerWrite(RecordedResult result);
+  void noteServerWrite(RecordedResult result, {required String userName});
 
   /// Has to run right after the cleanup that follows the jump.
   void noteClockJump();
@@ -199,7 +199,7 @@ abstract class RunCourse {
     RandomServerEvent drawn, {
     required String origin,
   }) async {
-    final (:protocol, :counts, simulation: _, devices: _) = parts;
+    final (:simulation, :protocol, :counts, devices: _) = parts;
     final event = serverEvents.plan(drawn);
     if (event == null) {
       return;
@@ -210,7 +210,7 @@ abstract class RunCourse {
     final result = await serverEvents.run(event);
     protocol[line] += ', ${result.status.name}';
     counts.serverWriteResults.add(result.status);
-    noteServerWrite(result);
+    noteServerWrite(result, userName: simulation.users.single.name);
   }
 
   /// The [origin] starts the line of the protocol.

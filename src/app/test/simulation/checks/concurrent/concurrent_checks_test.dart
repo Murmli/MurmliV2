@@ -500,8 +500,10 @@ void main() {
     });
 
     final ignoringSources = <String, void Function()>{
-      'server': () =>
-          checks.noteServerWrite(serverWriteOf(_renameNote, 'ignored')),
+      'server': () => checks.noteServerWrite(
+        serverWriteOf(_renameNote, 'ignored'),
+        userName: defaultUserName,
+      ),
       'device': () => recorder.record(
         deviceName: 'device b',
         commands: [_renameNote],
@@ -515,7 +517,7 @@ void main() {
 
     for (final MapEntry(key: source, value: ignoreRename)
         in ignoringSources.entries) {
-      test('checkAccountEnd_IgnoredOnALostNoteRecreatedInTheSameBatch_Passes, '
+      test('endAccount_IgnoredOnALostNoteRecreatedInTheSameBatch_Passes, '
           'from: $source', () {
         takeSnapshot();
         recorder.record(commands: [_createNote], isReceived: false);
@@ -523,10 +525,10 @@ void main() {
         recreateNote();
         ignoreRename();
 
-        expect(checks.checkAccountEnd, returnsNormally);
+        expect(() => checks.endAccount(defaultUserName), returnsNormally);
       });
 
-      test('checkAccountEnd_IgnoredOnALostNoteRecreatedInALaterBatch_Passes, '
+      test('endAccount_IgnoredOnALostNoteRecreatedInALaterBatch_Passes, '
           'from: $source', () {
         takeSnapshot();
         recorder.record(commands: [_createNote], isReceived: false);
@@ -535,10 +537,10 @@ void main() {
         checks.checkBatch([]);
         recreateNote();
 
-        expect(checks.checkAccountEnd, returnsNormally);
+        expect(() => checks.endAccount(defaultUserName), returnsNormally);
       });
 
-      test('checkAccountEnd_IgnoredOnALostNoteRecreatedInAnEarlierBatch_'
+      test('endAccount_IgnoredOnALostNoteRecreatedInAnEarlierBatch_'
           'IsReported, from: $source', () {
         takeSnapshot();
         recorder.record(commands: [_createNote], isReceived: false);
@@ -548,12 +550,12 @@ void main() {
         ignoreRename();
 
         expect(
-          checks.checkAccountEnd,
+          () => checks.endAccount(defaultUserName),
           reports(['ignored', 'rename note', 'should have won']),
         );
       });
 
-      test('checkAccountEnd_IgnoredOnANoteOfTheSnapshot_IsReported, '
+      test('endAccount_IgnoredOnANoteOfTheSnapshot_IsReported, '
           'from: $source', () {
         recorder.record(commands: [_createNote]);
         takeSnapshot();
@@ -561,19 +563,19 @@ void main() {
         ignoreRename();
 
         expect(
-          checks.checkAccountEnd,
+          () => checks.endAccount(defaultUserName),
           reports(['ignored', 'rename note', 'should have won']),
         );
       });
 
-      test('checkAccountEnd_IgnoredOnANoteWithoutRestore_IsReported, '
+      test('endAccount_IgnoredOnANoteWithoutRestore_IsReported, '
           'from: $source', () {
         takeSnapshot();
         recorder.record(commands: [_createNote], token: newToken);
         ignoreRename();
 
         expect(
-          checks.checkAccountEnd,
+          () => checks.endAccount(defaultUserName),
           reports(['ignored', 'rename note', 'should have won']),
         );
       });
@@ -690,40 +692,145 @@ void main() {
   });
 
   group('account', () {
-    test('checkAccountEnd_UnjustlyIgnoredCommand_IsReported', () {
+    test('endAccount_UnjustlyIgnoredCommand_IsReported', () {
       recorder
         ..record(commands: [_createList])
         ..record(commands: [_rename], results: [resultOf(_rename, 'ignored')]);
 
       expect(
-        checks.checkAccountEnd,
+        () => checks.endAccount(defaultUserName),
         reports(['ignored', 'rename', 'should have won']),
       );
     });
 
-    test('checkEnd_ExchangesOfTheAccountBefore_DoNotCount', () {
-      receiveList('device a', 'Einkauf');
-      final checksOfNextAccount = ConcurrentChecks(
-        recorder.book,
-        onRejection: (_) {},
-      );
+    void endAccount() {
+      noteStep('device a', isSignedIn: false);
+      checks.endAccount(defaultUserName);
+    }
 
-      expect(() => checksOfNextAccount.checkEnd([observed()]), returnsNormally);
-    });
+    /// The answer to device b with a list of its user.
+    void receiveOtherList() => recorder.record(
+      deviceName: 'device b',
+      userName: 'user 2',
+      scopes: [
+        listBlock('other list', records: [listRecord('other list')]),
+      ],
+    );
 
-    test('checkBatch_ScopeOfTheAccountBefore_IsReported', () {
-      receiveList('device a', 'Einkauf');
-      final checksOfNextAccount = ConcurrentChecks(
-        recorder.book,
-        onRejection: (_) {},
+    DeviceSnapshot otherList() => emptySnapshot()
+      ..['sync_scopes']!['other list'] = {
+        'scopeId': 'other list',
+        'kind': 'shoppingList',
+      }
+      ..['shopping_lists']!['other list'] = {'id': 'other list', 'name': ''}
+      ..['sync_members']!['other list/member of other list'] = {
+        'scopeId': 'other list',
+        'memberId': 'member of other list',
+        'name': 'Murmli',
+        'role': 'owner',
+        'state': 'active',
+        'isOwn': true,
+        'ownershipOffered': false,
+      };
+
+    DeviceObservation observedOther() =>
+        observed(name: 'device b', userName: 'user 2', snapshot: otherList());
+
+    test('checkEnd_DevicesOfTwoUsers_AreComparedWithTheOwnView', () {
+      recorder.record(
+        commands: [_createList],
+        scopes: [
+          listBlock('list', records: [listRecord('list', name: 'Einkauf')]),
+        ],
       );
-      receiveList('device a', 'Einkauf');
+      receiveOtherList();
 
       expect(
-        () => checksOfNextAccount.checkBatch([
+        () => checks.checkEnd([
           observed(snapshot: listNamed('Einkauf')),
+          observedOther(),
         ]),
-        reports(['former account', 'names list of']),
+        returnsNormally,
+      );
+    });
+
+    test('checkBatch_ListOfAnotherUser_IsReported', () {
+      receiveList('device a', '');
+      recorder.record(
+        deviceName: 'device b',
+        userName: 'user 2',
+        scopes: [listBlock('list')],
+      );
+
+      expect(
+        () => checks.checkBatch([observed(snapshot: listNamed(''))]),
+        reports(['access', 'device b of user 2', 'scope list of user 1']),
+      );
+    });
+
+    test('noteServerWrite_InAScopeOfAnotherUser_IsReported', () {
+      recorder.record(commands: [_createNote]);
+      checks.checkBatch([observed()]);
+
+      expect(
+        () => checks.noteServerWrite(
+          serverWriteOf(_renameNote, 'applied'),
+          userName: 'user 2',
+        ),
+        reports(['access', 'scope $personalScopeId of user 1']),
+      );
+    });
+
+    test('endAccount_ExchangesBefore_DoNotCountForItsUser', () {
+      receiveList('device a', '');
+      receiveOtherList();
+      endAccount();
+
+      expect(
+        () => checks.checkEnd([observed(), observedOther()]),
+        returnsNormally,
+      );
+    });
+
+    for (final (deviceName, userName) in [
+      ('device a', 'user 1'),
+      ('device b', 'user 2'),
+    ]) {
+      test('checkBatch_ListOfTheEndedAccountNamedTo_${userName}_'
+          'IsReported', () {
+        receiveList('device a', '');
+        receiveOtherList();
+        endAccount();
+        recorder.record(
+          deviceName: deviceName,
+          userName: userName,
+          scopes: [listBlock('list')],
+        );
+
+        expect(
+          () => checks.checkBatch([observed()]),
+          reports(['former account', deviceName, 'names list of']),
+        );
+      });
+    }
+
+    test('checkBatch_NextAccountBesideAnother_Passes', () {
+      receiveList('device a', '');
+      receiveOtherList();
+      endAccount();
+      recorder.record(scopes: [personalBlock(scopeId: 'next scope')]);
+      receiveOtherList();
+      final next = emptySnapshot()
+        ..['sync_scopes']!['next scope'] = {
+          'scopeId': 'next scope',
+          'kind': 'personal',
+        };
+
+      expect(
+        () => checks
+          ..checkBatch([observed(snapshot: next), observedOther()])
+          ..checkEnd([observed(snapshot: next), observedOther()]),
+        returnsNormally,
       );
     });
   });

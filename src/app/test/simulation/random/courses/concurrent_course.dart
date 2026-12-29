@@ -17,17 +17,14 @@ import 'step_batch.dart';
 class ConcurrentCourse extends RunCourse {
   ConcurrentCourse(super.parts, {required super.parking});
 
-  late ConcurrentChecks _checks;
-  var _hasFailedStep = false;
-
-  @override
-  void startChecks() => _checks = ConcurrentChecks(
+  late final _checks = ConcurrentChecks(
     parts.simulation.book,
     onRejection: parts.counts.rejections.add,
   );
+  var _hasFailedStep = false;
 
   @override
-  void checkAccountEnd() => _checks.checkAccountEnd();
+  void endAccount(String userName) => _checks.endAccount(userName);
 
   @override
   Future<void> checkDevice(SimulatedDevice device) async {
@@ -59,8 +56,8 @@ class ConcurrentCourse extends RunCourse {
   void noteServerRestore() => _checks.noteServerRestore();
 
   @override
-  void noteServerWrite(RecordedResult result) =>
-      _checks.noteServerWrite(result);
+  void noteServerWrite(RecordedResult result, {required String userName}) =>
+      _checks.noteServerWrite(result, userName: userName);
 
   Future<void> _takeBatch(StepBatch batch) async {
     final (:simulation, :devices, :protocol, :counts) = parts;
