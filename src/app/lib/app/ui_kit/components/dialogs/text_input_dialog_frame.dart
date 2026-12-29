@@ -3,10 +3,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../foundations/app_colors.dart';
 import '../../foundations/app_spacing.dart';
+import '../compact_progress_indicator.dart';
 import '../inputs/labeled_text_field.dart';
 import 'dialog_frame.dart';
-
-const _progressIndicatorSize = 20.0;
 
 class TextInputDialogFrame extends HookWidget {
   const TextInputDialogFrame({
@@ -96,9 +95,8 @@ class TextInputDialogFrame extends HookWidget {
       primaryAction: FilledButton(
         onPressed: canSubmit ? submit : null,
         child: isSubmitting
-            ? const SizedBox.square(
-                dimension: _progressIndicatorSize,
-                child: CircularProgressIndicator(),
+            ? const CompactProgressIndicator(
+                size: CompactProgressIndicatorSize.medium,
               )
             : Text(confirmLabel),
       ),

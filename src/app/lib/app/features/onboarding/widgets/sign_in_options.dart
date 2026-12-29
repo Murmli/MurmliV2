@@ -11,6 +11,7 @@ import '../../../core/authentication/sign_in_provider.dart';
 import '../../../core/authentication/signed_in_account_provider.dart';
 import '../../../core/flavor/flavor_provider.dart';
 import '../../../core/router/app_router.dart';
+import '../../../ui_kit/components/compact_progress_indicator.dart';
 import '../../../ui_kit/foundations/app_spacing.dart';
 import '../views/google_sign_in_button_view.dart';
 
@@ -167,9 +168,8 @@ class _EmailSignInForm extends HookConsumerWidget {
           FilledButton(
             onPressed: isSigningIn.value ? null : submit,
             child: isSigningIn.value
-                ? const SizedBox.square(
-                    dimension: 24,
-                    child: CircularProgressIndicator(),
+                ? const CompactProgressIndicator(
+                    size: CompactProgressIndicatorSize.large,
                   )
                 : Text(translations.submit),
           ),

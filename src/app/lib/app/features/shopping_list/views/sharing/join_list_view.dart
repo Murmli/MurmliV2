@@ -1,15 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../i18n/strings.g.dart';
-import '../../../../ui_kit/components/navigation/subpage_header.dart';
+import '../../../../ui_kit/components/compact_progress_indicator.dart';
+import '../../../../ui_kit/components/navigation/subpage_scaffold.dart';
 import '../../../../ui_kit/components/status_message.dart';
-import '../../../../ui_kit/foundations/app_colors.dart';
 import '../../../../ui_kit/foundations/app_spacing.dart';
 import '../../../../ui_kit/foundations/app_symbols.dart';
 import '../../models/sharing/join_list_state.dart';
 import 'join_list_failure_text.dart';
-
-const _progressIndicatorSize = 24.0;
 
 class JoinListView extends StatelessWidget {
   const JoinListView({
@@ -32,63 +30,45 @@ class JoinListView extends StatelessWidget {
       onPressed: onClose,
       child: Text(translations.close),
     );
-    return Scaffold(
-      backgroundColor: context.colors.background,
-      body: Column(
-        children: [
-          SubpageHeader(title: translations.title, onBack: onClose),
-          Expanded(
-            child: switch (state) {
-              JoinListLoading() => _Progress(label: translations.loading),
-              JoinListPreview(
-                :final listName,
-                :final ownerName,
-                :final isJoining,
-              ) =>
-                _Status(
-                  icon: Symbols.group_add_rounded,
-                  title: listName.isEmpty
-                      ? translations.invitationWithoutName(owner: ownerName)
-                      : translations.invitation(
-                          owner: ownerName,
-                          list: listName,
-                        ),
-                  hint: translations.invitationHint,
-                  actions: [
-                    FilledButton(
-                      onPressed: isJoining ? null : onJoin,
-                      child: isJoining
-                          ? SizedBox.square(
-                              dimension: _progressIndicatorSize,
-                              child: CircularProgressIndicator(
-                                semanticsLabel: translations.joining,
-                              ),
-                            )
-                          : Text(translations.confirm),
-                    ),
-                    TextButton(
-                      onPressed: onClose,
-                      child: Text(translations.cancel),
-                    ),
-                  ],
-                ),
-              JoinListJoined(isListDelayed: false) ||
-              JoinListOpened() => _Progress(label: translations.joined.loading),
-              JoinListJoined() => _Status(
-                icon: Symbols.check_circle_rounded,
-                title: translations.joined.title,
-                hint: translations.joined.delayed,
-                actions: [closeButton],
+    return SubpageScaffold(
+      title: translations.title,
+      onBack: onClose,
+      body: switch (state) {
+        JoinListLoading() => _Progress(label: translations.loading),
+        JoinListPreview(:final listName, :final ownerName, :final isJoining) =>
+          _Status(
+            icon: Symbols.group_add_rounded,
+            title: listName.isEmpty
+                ? translations.invitationWithoutName(owner: ownerName)
+                : translations.invitation(owner: ownerName, list: listName),
+            hint: translations.invitationHint,
+            actions: [
+              FilledButton(
+                onPressed: isJoining ? null : onJoin,
+                child: isJoining
+                    ? CompactProgressIndicator(
+                        size: CompactProgressIndicatorSize.large,
+                        semanticsLabel: translations.joining,
+                      )
+                    : Text(translations.confirm),
               ),
-              final JoinListFailed failure => _Failure(
-                failure: failure,
-                onRetry: onRetry,
-                closeButton: closeButton,
-              ),
-            },
+              TextButton(onPressed: onClose, child: Text(translations.cancel)),
+            ],
           ),
-        ],
-      ),
+        JoinListJoined(isListDelayed: false) ||
+        JoinListOpened() => _Progress(label: translations.joined.loading),
+        JoinListJoined() => _Status(
+          icon: Symbols.check_circle_rounded,
+          title: translations.joined.title,
+          hint: translations.joined.delayed,
+          actions: [closeButton],
+        ),
+        final JoinListFailed failure => _Failure(
+          failure: failure,
+          onRetry: onRetry,
+          closeButton: closeButton,
+        ),
+      },
     );
   }
 }

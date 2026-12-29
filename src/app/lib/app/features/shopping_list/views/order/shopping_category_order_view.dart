@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../i18n/strings.g.dart';
 import '../../../../ui_kit/components/motion/reveal.dart';
-import '../../../../ui_kit/components/navigation/subpage_header.dart';
+import '../../../../ui_kit/components/navigation/subpage_scaffold.dart';
 import '../../../../ui_kit/components/sections/card_sliver.dart';
 import '../../../../ui_kit/foundations/app_colors.dart';
 import '../../../../ui_kit/foundations/app_haptics.dart';
@@ -105,14 +105,11 @@ class ShoppingCategoryOrderView extends HookWidget {
 
     final shown = currentOrder();
     final isDefault = listEquals(shown, MarketCategory.values);
-    return Scaffold(
-      backgroundColor: colors.background,
+    return SubpageScaffold(
+      title: translations.shoppingList.menu.sortCategories,
+      onBack: onBack,
       body: Column(
         children: [
-          SubpageHeader(
-            title: translations.shoppingList.menu.sortCategories,
-            onBack: onBack,
-          ),
           Expanded(
             child: CustomScrollView(
               slivers: [
