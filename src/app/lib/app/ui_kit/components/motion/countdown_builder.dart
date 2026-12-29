@@ -1,10 +1,11 @@
-import 'package:flutter/scheduler.dart';
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 /// Rebuilds once per second with what is left of [remaining], rounded up to
 /// whole seconds, also while animations are disabled. Another [remaining]
-/// starts the countdown again. No time passes for it while the app shows no
-/// frames, so the caller passes a new value on the return to the foreground.
+/// starts the countdown again. In the background the system may suspend it at
+/// any time, so the caller passes a new value on the return to the foreground.
 class CountdownBuilder extends StatefulWidget {
   const CountdownBuilder({
     required this.remaining,
@@ -21,44 +22,57 @@ class CountdownBuilder extends StatefulWidget {
   State<CountdownBuilder> createState() => _CountdownBuilderState();
 }
 
-class _CountdownBuilderState extends State<CountdownBuilder>
-    with SingleTickerProviderStateMixin {
-  late final Ticker _ticker;
+class _CountdownBuilderState extends State<CountdownBuilder> {
+  static const _second = Duration(seconds: 1);
+
+  Timer? _timer;
   late Duration _shown;
 
   @override
   void initState() {
     super.initState();
-    _shown = _roundedUp(widget.remaining);
-    _ticker = createTicker(_tick)..start();
+    _start();
   }
 
   @override
   void didUpdateWidget(CountdownBuilder oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.remaining != widget.remaining) {
-      _shown = _roundedUp(widget.remaining);
-      _ticker
-        ..stop()
-        ..start();
+      _start();
     }
   }
 
-  void _tick(Duration elapsed) {
-    final left = widget.remaining - elapsed;
+  void _start() {
+    _timer?.cancel();
+    _shown = _roundedUp(widget.remaining);
+    final next = _shown - _second;
+    final untilNext = widget.remaining > Duration.zero
+        ? widget.remaining - next
+        : Duration.zero;
+    _timer = Timer(untilNext, () {
+      // timer.tick also counts skipped ticks, so delays do not add up.
+      _timer = Timer.periodic(
+        _second,
+        (timer) => _show(next - _second * timer.tick),
+      );
+      _show(next);
+    });
+  }
+
+  void _show(Duration left) {
     final shown = _roundedUp(left);
     if (shown != _shown) {
       setState(() => _shown = shown);
     }
-    if (left <= Duration.zero) {
-      _ticker.stop();
+    if (shown == Duration.zero) {
+      _timer?.cancel();
       widget.onExpired();
     }
   }
 
   @override
   void dispose() {
-    _ticker.dispose();
+    _timer?.cancel();
     super.dispose();
   }
 

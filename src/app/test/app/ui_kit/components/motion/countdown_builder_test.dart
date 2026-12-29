@@ -50,4 +50,26 @@ void main() {
 
     expect(expiredCount, 2);
   });
+
+  testWidgets('requests no frame between two seconds', (tester) async {
+    await pumpCountdown(tester, const Duration(seconds: 3));
+    // MaterialApp itself asks for one more frame after its first one.
+    await tester.pump();
+    expect(tester.binding.hasScheduledFrame, isFalse);
+
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.text('2 left'), findsOneWidget);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+  });
+
+  testWidgets('removing it before the end stops the countdown', (tester) async {
+    await pumpCountdown(tester, const Duration(seconds: 3));
+    await tester.pump(const Duration(seconds: 1));
+
+    await pumpComponent(tester, const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+
+    expect(expiredCount, 0);
+  });
 }
