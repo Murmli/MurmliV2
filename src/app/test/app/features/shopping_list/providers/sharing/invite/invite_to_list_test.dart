@@ -28,10 +28,15 @@ void main() {
   late SyncTestHarness harness;
   late ProviderContainer container;
   late FakeInvitationServer server;
+  late _FailingRememberedInvitations rememberedInvitations;
 
   setUp(() async {
+    rememberedInvitations = _FailingRememberedInvitations();
     harness = await SyncTestHarness.start(
       dataTypes: const [ShoppingListDataType(), ShoppingListItemDataType()],
+      overrides: [
+        rememberedInvitationsProvider.overrideWith(() => rememberedInvitations),
+      ],
     );
     container = harness.container;
     await harness.completeFirstRound(
@@ -528,6 +533,65 @@ void main() {
     expect(remembered(), isNull);
   });
 
+  group('an unexpected error', () {
+    test('while creating shows a failure, and the retry creates an '
+        'invitation', () async {
+      rememberedInvitations.failsNextChange = true;
+
+      final sheet = await open();
+
+      expect(
+        sheet.read(),
+        const InviteFailed(
+          InviteFailure(InviteStep.create, InviteFailureReason.failed),
+        ),
+      );
+      invite().retry();
+      await settle();
+      expect(opened().shownInvitationId, 'invitation-2');
+      expect(opened().failure, isNull);
+    });
+
+    test('while revoking ends the indicator with a failure, and the '
+        'invitation can be revoked again', () async {
+      await open();
+      rememberedInvitations.failsNextChange = true;
+
+      invite().revoke('invitation-1');
+      await settle();
+
+      expect(opened().revokingInvitationId, isNull);
+      expect(
+        opened().failure,
+        const InviteFailure(InviteStep.revoke, InviteFailureReason.failed),
+      );
+      invite().revoke('invitation-1');
+      await settle();
+      expect(openIds(), isEmpty);
+      expect(remembered(), isNull);
+      expect(opened().failure, isNull);
+    });
+
+    test('is reported once without the link', () async {
+      rememberedInvitations.failsNextChange = true;
+
+      await open();
+
+      final problems = harness.crashReporter.calls.where(
+        (call) => call.startsWith('problem'),
+      );
+      expect(problems, [
+        'problem A step of inviting to a list failed unexpectedly',
+      ]);
+      final log = [
+        for (final entry in container.read(talkerProvider).history)
+          entry.generateTextMessage(),
+      ];
+      expect(log.where((text) => text.contains('StateError')), hasLength(1));
+      expect(log.join('\n'), isNot(contains('secret-of')));
+    });
+  });
+
   group('a late answer is dropped', () {
     late Completer<void> gate;
 
@@ -598,4 +662,27 @@ void main() {
     expect(text, contains(invitationsPath));
     expect(text, isNot(contains('secret-of')));
   });
+}
+
+class _FailingRememberedInvitations extends RememberedInvitations {
+  var failsNextChange = false;
+
+  @override
+  void remember(String listId, RememberedInvitation invitation) {
+    _failOnce(invitation);
+    super.remember(listId, invitation);
+  }
+
+  @override
+  void forget(String listId) {
+    _failOnce(state[listId]);
+    super.forget(listId);
+  }
+
+  void _failOnce(RememberedInvitation? invitation) {
+    if (failsNextChange) {
+      failsNextChange = false;
+      throw StateError('Cannot change ${invitation?.link}');
+    }
+  }
 }

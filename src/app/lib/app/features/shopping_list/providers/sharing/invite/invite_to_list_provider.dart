@@ -13,6 +13,7 @@ import '../../../models/sharing/invite/invite_failure.dart';
 import '../../../models/sharing/invite/invite_state.dart';
 import '../../../models/sharing/invite/open_invitation.dart';
 import 'invitation_requests.dart';
+import 'invite_operations.dart';
 import 'remembered_invitations_provider.dart';
 
 part 'invite_to_list_provider.g.dart';
@@ -30,7 +31,7 @@ class InviteToList extends _$InviteToList {
     clock: ref.read(appClockProvider),
     isCurrent: () => _isCurrent,
   );
-  var _operations = Future<void>.value();
+  late final _operations = InviteOperations(ref, () => _isCurrent, _fail);
   var _hasAccountChanged = false;
   var _isCheckQueued = false;
 
@@ -43,7 +44,7 @@ class InviteToList extends _$InviteToList {
           _queueCheck();
         }
       });
-    _enqueue(_prepare);
+    _operations.enqueue(_prepare);
     return const InvitePreparing();
   }
 
@@ -53,11 +54,11 @@ class InviteToList extends _$InviteToList {
     switch (state) {
       case InviteFailed(:final failure) when failure.reason.isRetryable:
         state = const InvitePreparing();
-        _enqueue(_prepare);
+        _operations.enqueue(_prepare);
       case final InviteOpened opened
           when opened.failure?.step == InviteStep.load:
         state = opened.copyWith(failure: null);
-        _enqueue(() => _load(replacesEnded: true));
+        _operations.enqueue(() => _load(replacesEnded: true));
       case _:
     }
   }
@@ -66,7 +67,7 @@ class InviteToList extends _$InviteToList {
     if (state case final InviteOpened opened
         when !opened.isCreating && opened.shownInvitationId == null) {
       state = opened.copyWith(isCreating: true, failure: null);
-      _enqueue(_create);
+      _operations.enqueue(_create);
     }
   }
 
@@ -77,7 +78,7 @@ class InviteToList extends _$InviteToList {
         revokingInvitationId: invitationId,
         failure: null,
       );
-      _enqueue(() => _revoke(invitationId));
+      _operations.enqueue(() => _revoke(invitationId));
     }
   }
 
@@ -101,17 +102,14 @@ class InviteToList extends _$InviteToList {
 
   bool get _isCurrent => ref.mounted && !_hasAccountChanged;
 
-  void _enqueue(Future<void> Function() operation) => _operations = _operations
-      .then((_) => _isCurrent ? operation() : Future<void>.value());
-
   void _queueCheck() {
     if (!_isCheckQueued) {
       _isCheckQueued = true;
-      _enqueue(_check);
+      _operations.enqueue(_check);
     }
   }
 
-  Future<void> _prepare() async {
+  Future<void> _prepare() => _operations.guard(InviteStep.sync, () async {
     final isSynced = await ref.read(syncSchedulerProvider).syncScope(listId);
     if (!_isCurrent) {
       return;
@@ -125,9 +123,9 @@ class InviteToList extends _$InviteToList {
     } else {
       await _create();
     }
-  }
+  });
 
-  Future<void> _check() async {
+  Future<void> _check() => _operations.guard(InviteStep.load, () async {
     _isCheckQueued = false;
     if (state case final InviteOpened opened) {
       final expiresAt = opened.shownInvitation?.expiresAt;
@@ -138,7 +136,7 @@ class InviteToList extends _$InviteToList {
         await _replaceEnded(opened.without(opened.shownInvitationId!));
       }
     }
-  }
+  });
 
   /// Nobody would see an invitation created in the background; the return to
   /// the foreground checks again.
@@ -151,7 +149,7 @@ class InviteToList extends _$InviteToList {
     await _create();
   }
 
-  Future<void> _create() async {
+  Future<void> _create() => _operations.guard(InviteStep.create, () async {
     final result = await _requests.create();
     if (!_isCurrent) {
       return;
@@ -172,7 +170,7 @@ class InviteToList extends _$InviteToList {
           unawaited(_loadNextToFailure());
         }
     }
-  }
+  });
 
   Future<void> _loadNextToFailure() async {
     final failedState = state;
@@ -187,50 +185,54 @@ class InviteToList extends _$InviteToList {
   /// With [replacesEnded] another invitation follows when the server no longer
   /// lists the remembered one. Not right after creating it: a server that
   /// leaves out new ones would make this go round forever.
-  Future<void> _load({required bool replacesEnded}) async {
-    final result = await _requests.load();
-    if (!_isCurrent) {
-      return;
-    }
-    switch (result) {
-      case InvitationRequestFailed(:final failure):
-        _fail(failure);
-      case InvitationAnswered(value: final openInvitations):
-        final remembered = ref.read(rememberedInvitationsProvider)[listId];
-        final opened = state.asOpened.copyWith(
-          shownInvitationId: remembered?.invitationId,
-          openInvitations: openInvitations,
-          failure: null,
-        );
-        if (opened.shownInvitation case final shown?) {
-          _remembered.setValidity(
-            listId,
-            shown.expiresAt.difference(ref.read(appClockProvider).now()),
-          );
-          state = opened;
-        } else if (remembered != null && replacesEnded) {
-          await _replaceEnded(opened.without(remembered.invitationId));
-        } else {
-          _remembered.forget(listId);
-          state = opened.copyWith(shownInvitationId: null);
+  Future<void> _load({required bool replacesEnded}) =>
+      _operations.guard(InviteStep.load, () async {
+        final result = await _requests.load();
+        if (!_isCurrent) {
+          return;
         }
-    }
-  }
+        switch (result) {
+          case InvitationRequestFailed(:final failure):
+            _fail(failure);
+          case InvitationAnswered(value: final openInvitations):
+            final remembered = ref.read(rememberedInvitationsProvider)[listId];
+            final opened = state.asOpened.copyWith(
+              shownInvitationId: remembered?.invitationId,
+              openInvitations: openInvitations,
+              failure: null,
+            );
+            if (opened.shownInvitation case final shown?) {
+              _remembered.setValidity(
+                listId,
+                shown.expiresAt.difference(ref.read(appClockProvider).now()),
+              );
+              state = opened;
+            } else if (remembered != null && replacesEnded) {
+              await _replaceEnded(opened.without(remembered.invitationId));
+            } else {
+              _remembered.forget(listId);
+              state = opened.copyWith(shownInvitationId: null);
+            }
+        }
+      });
 
-  Future<void> _revoke(String invitationId) async {
-    final result = await _requests.revoke(invitationId);
-    if (!_isCurrent) {
-      return;
-    }
-    if (result case InvitationRequestFailed(:final failure)) {
-      _fail(failure);
-    } else if (state case final InviteOpened opened) {
-      if (opened.shownInvitationId == invitationId) {
-        _remembered.forget(listId);
-      }
-      state = opened.without(invitationId).copyWith(revokingInvitationId: null);
-    }
-  }
+  Future<void> _revoke(String invitationId) =>
+      _operations.guard(InviteStep.revoke, () async {
+        final result = await _requests.revoke(invitationId);
+        if (!_isCurrent) {
+          return;
+        }
+        if (result case InvitationRequestFailed(:final failure)) {
+          _fail(failure);
+        } else if (state case final InviteOpened opened) {
+          if (opened.shownInvitationId == invitationId) {
+            _remembered.forget(listId);
+          }
+          state = opened
+              .without(invitationId)
+              .copyWith(revokingInvitationId: null);
+        }
+      });
 
   void _fail(InviteFailure failure) {
     if (failure.reason == InviteFailureReason.notOwner) {
