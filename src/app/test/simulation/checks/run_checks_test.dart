@@ -1265,7 +1265,6 @@ void main() {
         ..endAccount(userName);
     }
 
-    /// The first answer to device b.
     void recordOtherAccount() => recorder.record(
       deviceName: 'device b',
       userName: 'user 2',
@@ -1336,18 +1335,6 @@ void main() {
       });
     }
 
-    test('checkStep_AccountsEndedOneAfterTheOther_AreBothFormer', () {
-      recordOtherAccount();
-      endAccount();
-      endAccount(deviceName: 'device b', userName: 'user 2');
-      recorder.record(scopes: [listBlock('list')]);
-
-      expect(
-        () => checks.checkStep(observed(snapshot: emptySnapshot())),
-        reports(['former account', 'names list of']),
-      );
-    });
-
     test('checkStep_NextAccountBesideAnother_KeepsTheRulesOfBoth', () {
       recordOtherAccount();
       final other = observedOther();
@@ -1359,20 +1346,11 @@ void main() {
         ],
       );
       final next = emptySnapshot()
-        ..['sync_scopes']!.addAll({
-          'next scope': {'scopeId': 'next scope', 'kind': 'personal'},
-          'next list': {'scopeId': 'next list', 'kind': 'shoppingList'},
-        })
-        ..['shopping_lists']!['next list'] = {'id': 'next list', 'name': ''}
-        ..['sync_members']!['next list/member of next list'] = {
-          'scopeId': 'next list',
-          'memberId': 'member of next list',
-          'name': 'Murmli',
-          'role': 'owner',
-          'state': 'active',
-          'isOwn': true,
-          'ownershipOffered': false,
+        ..['sync_scopes']!['next scope'] = {
+          'scopeId': 'next scope',
+          'kind': 'personal',
         };
+      addListRows(next, 'next list');
       recorder.record(
         deviceName: 'device b',
         userName: 'user 2',

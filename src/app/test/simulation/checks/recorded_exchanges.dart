@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:app/app/core/sync/protocol/sync_request.dart';
 import 'package:app/app/core/sync/protocol/sync_response.dart';
 
+import '../device/device_snapshot.dart';
 import '../recording/parking/parking_rule.dart';
 import '../recording/sync_book.dart';
 import '../recording/token_state.dart';
@@ -213,6 +214,23 @@ Json listBlock(
     },
   ],
 };
+
+void addListRows(DeviceSnapshot snapshot, String listId, {String name = ''}) {
+  snapshot['sync_scopes']![listId] = {
+    'scopeId': listId,
+    'kind': 'shoppingList',
+  };
+  snapshot['shopping_lists']![listId] = {'id': listId, 'name': name};
+  snapshot['sync_members']!['$listId/member of $listId'] = {
+    'scopeId': listId,
+    'memberId': 'member of $listId',
+    'name': 'Murmli',
+    'role': 'owner',
+    'state': 'active',
+    'isOwn': true,
+    'ownershipOffered': false,
+  };
+}
 
 Json listRecord(String listId, {String name = ''}) => {
   'dataType': 'shoppingList',

@@ -57,20 +57,7 @@ void main() {
 
   DeviceSnapshot listNamed(String name) {
     final snapshot = emptySnapshot();
-    snapshot['sync_scopes']!['list'] = {
-      'scopeId': 'list',
-      'kind': 'shoppingList',
-    };
-    snapshot['shopping_lists']!['list'] = {'id': 'list', 'name': name};
-    snapshot['sync_members']!['list/member of list'] = {
-      'scopeId': 'list',
-      'memberId': 'member of list',
-      'name': 'Murmli',
-      'role': 'owner',
-      'state': 'active',
-      'isOwn': true,
-      'ownershipOffered': false,
-    };
+    addListRows(snapshot, 'list', name: name);
     return snapshot;
   }
 
@@ -708,7 +695,6 @@ void main() {
       checks.endAccount(defaultUserName);
     }
 
-    /// The answer to device b with a list of its user.
     void receiveOtherList() => recorder.record(
       deviceName: 'device b',
       userName: 'user 2',
@@ -717,24 +703,11 @@ void main() {
       ],
     );
 
-    DeviceSnapshot otherList() => emptySnapshot()
-      ..['sync_scopes']!['other list'] = {
-        'scopeId': 'other list',
-        'kind': 'shoppingList',
-      }
-      ..['shopping_lists']!['other list'] = {'id': 'other list', 'name': ''}
-      ..['sync_members']!['other list/member of other list'] = {
-        'scopeId': 'other list',
-        'memberId': 'member of other list',
-        'name': 'Murmli',
-        'role': 'owner',
-        'state': 'active',
-        'isOwn': true,
-        'ownershipOffered': false,
-      };
-
-    DeviceObservation observedOther() =>
-        observed(name: 'device b', userName: 'user 2', snapshot: otherList());
+    DeviceObservation observedOther() {
+      final snapshot = emptySnapshot();
+      addListRows(snapshot, 'other list');
+      return observed(name: 'device b', userName: 'user 2', snapshot: snapshot);
+    }
 
     test('checkEnd_DevicesOfTwoUsers_AreComparedWithTheOwnView', () {
       recorder.record(

@@ -80,7 +80,6 @@ class SyncExchange {
 
   final String deviceName;
 
-  /// The user the device belongs to.
   final String userName;
 
   /// Whether the request carried a token.

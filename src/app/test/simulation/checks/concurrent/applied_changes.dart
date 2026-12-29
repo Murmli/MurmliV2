@@ -22,8 +22,8 @@ class AppliedChanges {
     .._ignored.addAll(other._ignored)
     .._lostRecords.addAll(other._lostRecords)
     .._ignoredAtLostRecords.addAll(other._ignoredAtLostRecords)
-    .._userNames.addAll(other._userNames)
-    .._personalScopeIds.addAll(other._personalScopeIds)
+    .._userNamesByScopeId.addAll(other._userNamesByScopeId)
+    .._personalScopeIdsByUserName.addAll(other._personalScopeIdsByUserName)
     .._profileRows.addAll(other._profileRows)
     .._listTimes.addAll(other._listTimes)
     .._usersWithFirstList.addAll(other._usersWithFirstList)
@@ -40,11 +40,9 @@ class AppliedChanges {
   /// even once the record exists again.
   final _ignoredAtLostRecords = <String>{};
 
-  /// The user whose account each scope belongs to, by scope id.
-  final _userNames = <String, String>{};
+  final _userNamesByScopeId = <String, String>{};
 
-  /// By user name.
-  final _personalScopeIds = <String, String>{};
+  final _personalScopeIdsByUserName = <String, String>{};
 
   /// Rows by scope id, from the first answer that names each: nothing changes
   /// them during a run.
@@ -53,7 +51,6 @@ class AppliedChanges {
   /// The time of the first answer that names each list, in their order.
   final _listTimes = <String, int>{};
 
-  /// The users whose first list got a creation.
   final _usersWithFirstList = <String>{};
 
   /// Rows by scope id and key.
@@ -83,7 +80,7 @@ class AppliedChanges {
     ];
     for (final block in response.scopes) {
       if (block.kind == personalKind) {
-        _personalScopeIds.putIfAbsent(userName, () => block.scopeId);
+        _personalScopeIdsByUserName.putIfAbsent(userName, () => block.scopeId);
         for (final record in block.records) {
           if (record.dataType == accountProfile) {
             _profileRows.putIfAbsent(
@@ -124,15 +121,15 @@ class AppliedChanges {
   /// Forgets the account of the user, who may get a new one. No restore may
   /// follow, because it would bring the account back.
   void endAccount(String userName) {
-    bool isEnded(String scopeId) => _userNames[scopeId] == userName;
+    bool isEnded(String scopeId) => _userNamesByScopeId[scopeId] == userName;
     _records.removeWhere((_, record) => isEnded(record.scopeId));
     _ignored.removeWhere((ignored) => isEnded(ignored.command.scopeId));
     _profileRows.removeWhere((scopeId, _) => isEnded(scopeId));
     _listTimes.removeWhere((listId, _) => isEnded(listId));
     _members.removeWhere((scopeId, _) => isEnded(scopeId));
-    _personalScopeIds.remove(userName);
+    _personalScopeIdsByUserName.remove(userName);
     _usersWithFirstList.remove(userName);
-    _userNames.removeWhere((_, scopeUser) => scopeUser == userName);
+    _userNamesByScopeId.removeWhere((_, scopeUser) => scopeUser == userName);
   }
 
   /// The first exchange that names a scope assigns it.
@@ -141,7 +138,7 @@ class AppliedChanges {
     required String reader,
     required String userName,
   }) {
-    final scopeUser = _userNames.putIfAbsent(scopeId, () => userName);
+    final scopeUser = _userNamesByScopeId.putIfAbsent(scopeId, () => userName);
     return [
       if (scopeUser != userName)
         'access: $reader of $userName has access to the scope $scopeId of '
@@ -220,7 +217,7 @@ class AppliedChanges {
     for (final MapEntry(key: listId, value: time) in _listTimes.entries) {
       final key = (dataType: shoppingList, recordId: listId);
       if (_records[key]?.creation == null &&
-          _usersWithFirstList.add(_userNames[listId]!)) {
+          _usersWithFirstList.add(_userNamesByScopeId[listId]!)) {
         final creation = SyncRequestCommand(
           id: 'creation of the first list',
           kind: 'create',
@@ -239,11 +236,11 @@ class AppliedChanges {
   DeviceSnapshot _expect(DeviceSnapshot snapshot, {required String userName}) {
     final expected = emptySnapshot();
     final scopes = {
-      ?_personalScopeIds[userName]: personalKind,
+      ?_personalScopeIdsByUserName[userName]: personalKind,
       for (final MapEntry(:key, value: record) in _records.entries)
         if (key.dataType == shoppingList &&
             record.exists &&
-            _userNames[record.scopeId] == userName)
+            _userNamesByScopeId[record.scopeId] == userName)
           record.scopeId: shoppingList,
     };
     for (final MapEntry(key: scopeId, value: kind) in scopes.entries) {

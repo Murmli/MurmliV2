@@ -41,7 +41,7 @@ class FakeAuth implements HttpClientAdapter {
     };
   }
 
-  /// What auth does when the server deletes the user.
+  /// What auth does when the server deletes the account.
   void endSessionsOf(String subject) =>
       _subjectsBySession.removeWhere((_, owner) => owner == subject);
 

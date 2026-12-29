@@ -69,7 +69,6 @@ class SimulationBootstrap {
 
   final _users = <SimulatedUser>[];
 
-  /// In the order of [createUser].
   late final users = UnmodifiableListView(_users);
 
   SimulatedUser createUser(String name) {
@@ -86,7 +85,6 @@ class SimulationBootstrap {
     user.replaceAccount();
   }
 
-  /// Boots a device and signs it in to the account of the [user].
   Future<SimulatedDevice> createDevice(
     String name, {
     required SimulatedUser user,

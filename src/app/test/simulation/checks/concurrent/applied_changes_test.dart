@@ -58,20 +58,7 @@ void main() {
       'kind': 'personal',
     };
     if (listName != null) {
-      snapshot['sync_scopes']![listId] = {
-        'scopeId': listId,
-        'kind': 'shoppingList',
-      };
-      snapshot['shopping_lists']![listId] = {'id': listId, 'name': listName};
-      snapshot['sync_members']!['$listId/member of $listId'] = {
-        'scopeId': listId,
-        'memberId': 'member of $listId',
-        'name': 'Murmli',
-        'role': 'owner',
-        'state': 'active',
-        'isOwn': true,
-        'ownershipOffered': false,
-      };
+      addListRows(snapshot, listId, name: listName);
     }
     if (itemFields != null) {
       snapshot['shopping_list_items']!['item'] = rowOf(

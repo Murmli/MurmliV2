@@ -19,14 +19,13 @@ class ExpectedState {
       for (final MapEntry(key: scopeId, value: scope) in other._scopes.entries)
         scopeId: scope.copy(),
     })
-    .._deletedRecords.addAll(other._deletedRecords)
+    .._userNamesByDeletedRecord.addAll(other._userNamesByDeletedRecord)
     .._processedCommandIds.addAll(other._processedCommandIds)
     .._usersWithFirstList.addAll(other._usersWithFirstList);
 
   final _scopes = <String, _ExpectedScope>{};
 
-  /// The name of their user by record.
-  final _deletedRecords = <RecordKey, String>{};
+  final _userNamesByDeletedRecord = <RecordKey, String>{};
   final _processedCommandIds = <String>{};
   final _usersWithFirstList = <String>{};
 
@@ -63,11 +62,12 @@ class ExpectedState {
   /// follow, because it would bring the account back.
   void endAccount(String userName) {
     _scopes.removeWhere((_, scope) => scope.userName == userName);
-    _deletedRecords.removeWhere((_, recordUser) => recordUser == userName);
+    _userNamesByDeletedRecord.removeWhere(
+      (_, recordUser) => recordUser == userName,
+    );
     _usersWithFirstList.remove(userName);
   }
 
-  /// What the user sees of the state.
   DeviceSnapshot snapshot(String userName) {
     final snapshot = emptySnapshot();
     for (final MapEntry(key: scopeId, value: scope) in _scopes.entries) {
@@ -141,7 +141,7 @@ class ExpectedState {
 
   bool _shouldWin(SyncRequestCommand command) {
     final key = (dataType: command.dataType, recordId: command.recordId);
-    if (_deletedRecords.containsKey(key)) {
+    if (_userNamesByDeletedRecord.containsKey(key)) {
       return false;
     }
     final scope = _scopes[command.scopeId];
@@ -159,7 +159,7 @@ class ExpectedState {
 
   void _applyCommand(SyncRequestCommand command, {required String userName}) {
     final key = (dataType: command.dataType, recordId: command.recordId);
-    if (_deletedRecords.containsKey(key)) {
+    if (_userNamesByDeletedRecord.containsKey(key)) {
       return;
     }
     final isList = command.dataType == shoppingList;
@@ -183,7 +183,7 @@ class ExpectedState {
       case 'setFields':
         records[key]?.takeOver(command);
       case 'delete':
-        _deletedRecords[key] = userName;
+        _userNamesByDeletedRecord[key] = userName;
         records.remove(key);
         if (isList) {
           _scopes.remove(command.scopeId);
@@ -297,7 +297,6 @@ class _ExpectedScope {
 
   final String kind;
 
-  /// The user whose account the scope belongs to.
   final String userName;
 
   /// Rows by member id, null until a response names them.
