@@ -77,14 +77,13 @@ class ExpectedMembership {
   }
 
   void removeScope(String scopeId, {required String deletedBy}) {
-    for (final member in _membersByScope.remove(scopeId)!) {
+    for (final member in _takeScope(scopeId)) {
       if (member.isActive) {
         _losses[(userName: member.userName, scopeId: scopeId)] = (
           isByOwnAccount: member.userName == deletedBy,
         );
       }
     }
-    _invitations.removeWhere((_, invitation) => invitation.scopeId == scopeId);
     if (_losses.entries.any(
       (loss) =>
           loss.key.scopeId == scopeId &&
@@ -97,11 +96,17 @@ class ExpectedMembership {
 
   /// Expects a user whose lists nobody else is in.
   void endAccount(String userName) {
-    _membersByScope.removeWhere(
-      (_, members) => members.any((member) => member.userName == userName),
-    );
+    [
+      for (final scopeId in _membersByScope.keys)
+        if (_memberOf(scopeId, userName) != null) scopeId,
+    ].forEach(_takeScope);
     _displayNames.remove(userName);
     _losses.removeWhere((lost, _) => lost.userName == userName);
+  }
+
+  List<_ExpectedMember> _takeScope(String scopeId) {
+    _invitations.removeWhere((_, invitation) => invitation.scopeId == scopeId);
+    return _membersByScope.remove(scopeId)!;
   }
 
   ScopeAccess accessOf(String userName, String scopeId) {

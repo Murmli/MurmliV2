@@ -801,6 +801,15 @@ void main() {
       expect(judge, reports('invitation-not-found'));
     });
 
+    test('an invitation to a list of a deleted account is unknown', () {
+      invite();
+      judge();
+      checks.endAccount(_anna.userName);
+      join(_ben);
+
+      expect(judge, reports('invitation-not-found'));
+    });
+
     test('only a valid invitation counts towards the limit', () {
       for (var number = 1; number <= 10; number++) {
         invite(invitationId: 'invitation $number');
