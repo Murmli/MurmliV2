@@ -1,7 +1,6 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../../i18n/strings.g.dart';
 import '../../models/screen/cleanup_preview.dart';
 import '../../models/screen/shopping_list_screen_state.dart';
 import '../../providers/items/shopping_item_actions_provider.dart';
@@ -16,8 +15,7 @@ Future<void> openCreateShoppingListDialog(
   BuildContext context,
   WidgetRef ref,
 ) async {
-  final messenger = ScaffoldMessenger.of(context);
-  final translations = context.t;
+  final report = shoppingWriteReporter(context);
   final openedList = ref.read(openedShoppingListProvider.notifier);
   final name = await showShoppingListNameDialog(
     context,
@@ -26,11 +24,7 @@ Future<void> openCreateShoppingListDialog(
   if (name == null) {
     return;
   }
-  showShoppingWriteResult(
-    messenger,
-    translations,
-    await openedList.createList(name),
-  );
+  report(await openedList.createList(name));
 }
 
 Future<void> confirmShoppingListCleanup(
@@ -42,8 +36,7 @@ Future<void> confirmShoppingListCleanup(
   if (preview == null) {
     return;
   }
-  final messenger = ScaffoldMessenger.of(context);
-  final translations = context.t;
+  final report = shoppingWriteReporter(context);
   final actions = ref.read(shoppingItemActionsProvider);
   if (!await showCleanupConfirmation(
     context,
@@ -52,11 +45,7 @@ Future<void> confirmShoppingListCleanup(
   )) {
     return;
   }
-  showShoppingWriteResult(
-    messenger,
-    translations,
-    await actions.delete(preview.itemIds),
-  );
+  report(await actions.delete(preview.itemIds));
 }
 
 Future<void> openRenameShoppingListDialog(
@@ -66,8 +55,7 @@ Future<void> openRenameShoppingListDialog(
   required String currentName,
   RouteSettings? routeSettings,
 }) async {
-  final messenger = ScaffoldMessenger.of(context);
-  final translations = context.t;
+  final report = shoppingWriteReporter(context);
   final actions = ref.read(shoppingListActionsProvider);
   final name = await showShoppingListNameDialog(
     context,
@@ -78,11 +66,7 @@ Future<void> openRenameShoppingListDialog(
   if (name == null) {
     return;
   }
-  showShoppingWriteResult(
-    messenger,
-    translations,
-    await actions.rename(listId, name),
-  );
+  report(await actions.rename(listId, name));
 }
 
 Future<void> confirmDeleteShoppingList(
@@ -90,8 +74,7 @@ Future<void> confirmDeleteShoppingList(
   WidgetRef ref,
   ShoppingListScreenOpened state,
 ) async {
-  final messenger = ScaffoldMessenger.of(context);
-  final translations = context.t;
+  final report = shoppingWriteReporter(context);
   final openedList = ref.read(openedShoppingListProvider.notifier);
   if (!await showDeleteListConfirmation(
     context,
@@ -102,9 +85,5 @@ Future<void> confirmDeleteShoppingList(
   )) {
     return;
   }
-  showShoppingWriteResult(
-    messenger,
-    translations,
-    await openedList.deleteList(state.listId),
-  );
+  report(await openedList.deleteList(state.listId));
 }

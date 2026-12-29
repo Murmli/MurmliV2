@@ -27,7 +27,7 @@ Future<void> openShoppingListMenu(BuildContext context, WidgetRef ref) async {
   final sampleItems = ref.read(shoppingDebugToolsProvider)
       ? ref.read(shoppingSampleItemsProvider)
       : null;
-  final followUp = await switch (state) {
+  await runSheetFollowUp(context, switch (state) {
     final ShoppingListScreenOpened opened => _showListMenu(
       context,
       ref,
@@ -35,10 +35,7 @@ Future<void> openShoppingListMenu(BuildContext context, WidgetRef ref) async {
       sampleItems,
     ),
     _ => _showStubMenu(context, hasDebugSection: sampleItems != null),
-  };
-  if (followUp != null && context.mounted) {
-    await followUp();
-  }
+  });
 }
 
 Future<AsyncCallback?> _showListMenu(
@@ -146,13 +143,9 @@ Future<void> _writeSampleItems(
   Future<ShoppingWriteResult> Function(String listId, Translations translations)
   write,
 ) async {
-  final messenger = ScaffoldMessenger.of(context);
+  final report = shoppingWriteReporter(context);
   final translations = context.t;
-  showShoppingWriteResult(
-    messenger,
-    translations,
-    await write(listId, translations),
-  );
+  report(await write(listId, translations));
 }
 
 Future<void> _openSettings(BuildContext context) =>

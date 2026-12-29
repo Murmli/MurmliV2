@@ -36,15 +36,11 @@ class ShoppingCategoryOrderScreen extends ConsumerWidget {
             : const SizedBox.shrink(),
       );
     }
-    final messenger = ScaffoldMessenger.of(context);
-    final translations = context.t;
+    final showResult = shoppingWriteReporter(context);
     final actions = ref.read(shoppingCategoryOrderActionsProvider);
 
-    void report(Future<ShoppingWriteResult> pending) => unawaited(
-      pending.then(
-        (result) => showShoppingWriteResult(messenger, translations, result),
-      ),
-    );
+    void report(Future<ShoppingWriteResult> pending) =>
+        unawaited(pending.then(showResult));
 
     return ShoppingCategoryOrderView(
       order: order,

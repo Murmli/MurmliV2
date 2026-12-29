@@ -19,6 +19,17 @@ AsyncCallback onCurrentList(
   }
 };
 
+/// Runs what [sheet] closed with, and does nothing once the opener is gone.
+Future<void> runSheetFollowUp(
+  BuildContext context,
+  Future<AsyncCallback?> sheet,
+) async {
+  final followUp = await sheet;
+  if (followUp != null && context.mounted) {
+    await followUp();
+  }
+}
+
 AsyncCallback deleteOwnCurrentList(
   BuildContext context,
   WidgetRef ref,

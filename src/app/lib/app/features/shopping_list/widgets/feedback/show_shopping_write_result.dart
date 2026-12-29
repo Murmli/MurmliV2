@@ -21,3 +21,13 @@ void showShoppingWriteResult(
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(message)));
 }
+
+/// Call it before the first await; the returned function works after
+/// [context] is gone.
+void Function(ShoppingWriteResult result) shoppingWriteReporter(
+  BuildContext context,
+) {
+  final messenger = ScaffoldMessenger.of(context);
+  final translations = context.t;
+  return (result) => showShoppingWriteResult(messenger, translations, result);
+}
