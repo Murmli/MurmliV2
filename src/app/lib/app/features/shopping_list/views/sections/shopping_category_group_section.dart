@@ -5,7 +5,6 @@ import '../../../../../i18n/strings.g.dart';
 import '../../../../ui_kit/components/sections/card_sliver.dart';
 import '../../../../ui_kit/components/sections/sticky_section.dart';
 import '../../../../ui_kit/components/tiles/category_tile.dart';
-import '../../../../ui_kit/foundations/app_spacing.dart';
 import '../../models/categories/market_category.dart';
 import '../../models/categories/shopping_category_group.dart';
 import '../../models/items/shopping_item.dart';
@@ -72,19 +71,16 @@ class _Header extends StatelessWidget {
   final VoidCallback onToggle;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsetsDirectional.only(end: AppSpacing.space12),
-    child: ShoppingSectionToggle(
-      leading: MarketCategoryTile(
-        category: category,
-        size: CategoryTileSize.sectionHeader,
-      ),
-      label: context.t.shoppingList.categorySection(
-        name: marketCategoryLabel(context.t, category),
-        count: count,
-      ),
-      isExpanded: isExpanded,
-      onToggle: onToggle,
+  Widget build(BuildContext context) => ShoppingSectionToggle(
+    leading: MarketCategoryTile(
+      category: category,
+      size: CategoryTileSize.sectionHeader,
     ),
+    label: context.t.shoppingList.categorySection(
+      name: marketCategoryLabel(context.t, category),
+      count: count,
+    ),
+    isExpanded: isExpanded,
+    onToggle: onToggle,
   );
 }

@@ -11,10 +11,10 @@ import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 )
 Widget defaultCompactCrashReportingSwitchView(BuildContext context) =>
     const Center(
-      child: Padding(
-        padding: EdgeInsetsDirectional.all(AppSpacing.space24),
-        child: Material(
-          type: MaterialType.transparency,
+      child: Material(
+        type: MaterialType.transparency,
+        child: Padding(
+          padding: EdgeInsetsDirectional.all(AppSpacing.space24),
           child: CompactCrashReportingSwitchDemo(),
         ),
       ),

@@ -1,5 +1,6 @@
 import 'package:app/app/ui_kit/components/people/person_circle.dart';
 import 'package:app/app/ui_kit/components/people/person_circle_row.dart';
+import 'package:app/app/ui_kit/components/tap_target.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -69,7 +70,7 @@ void main() {
       expect(size.width, greaterThanOrEqualTo(48));
       expect(size.height, greaterThanOrEqualTo(48));
       expect(
-        tester.getSemantics(find.byType(PersonCircleRow)),
+        tester.getSemantics(find.byType(TapTarget)),
         isSemantics(label: 'Anna', isButton: true, hasTapAction: true),
       );
       await tester.tap(find.byType(PersonCircleRow));

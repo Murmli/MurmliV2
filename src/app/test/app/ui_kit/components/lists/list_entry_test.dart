@@ -280,6 +280,45 @@ void main() {
       },
     );
 
+    for (final variant in [
+      ListEntryVariant.menu,
+      ListEntryVariant.menuWithFullSubtitle,
+    ]) {
+      testWidgets('an entry of the variant ${variant.name} starts with its '
+          'leading widget and ends with its trailing widget', (tester) async {
+        await pumpComponent(
+          tester,
+          Center(
+            child: SizedBox(
+              width: 300,
+              child: ListEntry(
+                variant: variant,
+                leading: const SizedBox.square(
+                  key: Key('leading'),
+                  dimension: 40,
+                ),
+                title: 'Mitglieder',
+                trailing: const SizedBox.square(
+                  key: Key('trailing'),
+                  dimension: 24,
+                ),
+              ),
+            ),
+          ),
+        );
+
+        final entry = tester.getRect(find.byType(ListEntry));
+
+        expect(
+          (
+            tester.getRect(find.byKey(const Key('leading'))).left,
+            tester.getRect(find.byKey(const Key('trailing'))).right,
+          ),
+          (entry.left, entry.right),
+        );
+      });
+    }
+
     testWidgets('a destructive entry paints its title in categoryRed', (
       tester,
     ) async {

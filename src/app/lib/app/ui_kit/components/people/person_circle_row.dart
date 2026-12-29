@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../../foundations/app_spacing.dart';
+import '../ink_outset.dart';
 import '../tap_target.dart';
 import 'person_circle.dart';
 
@@ -56,6 +57,20 @@ class PersonCircleRow extends StatelessWidget {
             excludeSemantics: true,
             child: row,
           )
-        : TapTarget(semanticLabel: semanticLabel, onTap: onTap, child: row);
+        : InkOutset(
+            child: TapTarget(
+              semanticLabel: semanticLabel,
+              onTap: onTap,
+              child: Padding(
+                padding: InkOutset.contentPadding,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minWidth: kMinInteractiveDimension,
+                  ),
+                  child: Center(widthFactor: 1, heightFactor: 1, child: row),
+                ),
+              ),
+            ),
+          );
   }
 }

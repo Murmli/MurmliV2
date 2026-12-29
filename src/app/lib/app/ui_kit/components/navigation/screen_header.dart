@@ -7,6 +7,7 @@ import '../../foundations/app_colors.dart';
 import '../../foundations/app_haptics.dart';
 import '../../foundations/app_spacing.dart';
 import '../../foundations/app_symbols.dart';
+import '../ink_outset.dart';
 
 const _textGap = 2.0;
 const _subtitleIconGap = 6.0;
@@ -182,31 +183,36 @@ class _TitleButton extends StatelessWidget {
           ? null
           : {CustomSemanticsAction(label: longPressLabel): onLongPress},
       excludeSemantics: true,
-      child: InkWell(
-        enableFeedback: false,
-        onTap: Feedback.wrapForTap(onTap, context),
-        onLongPress: onLongPress == null
-            ? null
-            : () {
-                unawaited(AppHaptics.threshold());
-                onLongPress();
-              },
-        borderRadius: BorderRadius.circular(AppRadius.small),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            minHeight: kMinInteractiveDimension,
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: _textGap,
-            children: [
-              Flexible(child: child),
-              Icon(
-                Symbols.keyboard_arrow_down_rounded,
-                size: _chevronSize,
-                color: context.colors.inkSecondary,
+      child: InkOutset(
+        child: InkWell(
+          enableFeedback: false,
+          onTap: Feedback.wrapForTap(onTap, context),
+          onLongPress: onLongPress == null
+              ? null
+              : () {
+                  unawaited(AppHaptics.threshold());
+                  onLongPress();
+                },
+          borderRadius: BorderRadius.circular(AppRadius.small),
+          child: Padding(
+            padding: InkOutset.contentPadding,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: kMinInteractiveDimension,
               ),
-            ],
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: _textGap,
+                children: [
+                  Flexible(child: child),
+                  Icon(
+                    Symbols.keyboard_arrow_down_rounded,
+                    size: _chevronSize,
+                    color: context.colors.inkSecondary,
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ),

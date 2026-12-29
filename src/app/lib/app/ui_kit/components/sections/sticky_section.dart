@@ -22,15 +22,18 @@ class StickySection extends StatelessWidget {
       PinnedHeaderSliver(
         child: ColoredBox(
           color: context.colors.background,
-          child: Reveal(
-            isVisible: isVisible,
-            child: Padding(
-              padding: const EdgeInsetsDirectional.only(
-                start: AppSpacing.screenMargin,
-                end: AppSpacing.screenMargin,
-                bottom: AppSpacing.space4,
+          child: ExcludeFocus(
+            excluding: !isVisible,
+            child: Reveal(
+              isVisible: isVisible,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(
+                  start: AppSpacing.screenMargin,
+                  end: AppSpacing.screenMargin,
+                  bottom: AppSpacing.space4,
+                ),
+                child: header,
               ),
-              child: header,
             ),
           ),
         ),

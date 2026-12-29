@@ -6,6 +6,7 @@ import 'package:app/app/features/shopping_list/views/sections/shopping_category_
 import 'package:app/app/ui_kit/components/tiles/category_tile.dart';
 import 'package:app/app/ui_kit/components/tiles/check_circle.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -148,6 +149,18 @@ void main() {
       expect(
         tester.getCenter(find.byType(CheckCircle)).dx,
         closeTo(tester.getCenter(find.byType(CategoryTile)).dx, 1),
+      );
+    });
+
+    testWidgets('ends the header with the chevron 12 px before the edge of '
+        'the card', (tester) async {
+      await _pumpSection(tester, ValueNotifier(_group([_item('Eins')])));
+
+      expect(
+        tester.getRect(find.byIcon(Symbols.expand_more_rounded)).right,
+        tester.getRect(find.byType(CustomScrollView)).right -
+            AppSpacing.screenMargin -
+            12,
       );
     });
 

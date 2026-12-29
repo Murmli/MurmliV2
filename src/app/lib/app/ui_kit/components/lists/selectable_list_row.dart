@@ -54,9 +54,6 @@ class SelectableListRow extends StatelessWidget {
             start: AppSpacing.space12,
             end: trailing == null ? AppSpacing.space12 : 0,
           ),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.small),
-          ),
           selected: isSelected,
           selectedTileColor: colors.primarySoft,
           leading: leading,
