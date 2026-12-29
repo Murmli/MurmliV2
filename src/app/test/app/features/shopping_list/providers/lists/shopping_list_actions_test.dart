@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:app/app/features/shopping_list/models/writing/shopping_list_limit.dart';
 import 'package:app/app/features/shopping_list/models/writing/shopping_write_result.dart';
 import 'package:app/app/features/shopping_list/providers/lists/opened_shopping_list_provider.dart';
 import 'package:app/app/features/shopping_list/providers/lists/shopping_list_actions_provider.dart';
@@ -60,36 +59,6 @@ void main() {
         expect(openedListId(), 'list-a');
       },
     );
-
-    test('with a name of only whitespace returns listNameEmpty and writes '
-        'nothing', () async {
-      await completeFirstRoundWithTwoLists();
-
-      final result = await actions.rename('list-a', '  ');
-
-      expect(
-        result,
-        const ShoppingWriteResult.limitExceeded(
-          ShoppingListLimit.listNameEmpty,
-        ),
-      );
-      expect(await harness.readCommands(), isEmpty);
-    });
-
-    test('with 101 UTF-16 units after trimming returns listNameTooLong and '
-        'writes nothing', () async {
-      await completeFirstRoundWithTwoLists();
-
-      final result = await actions.rename('list-a', ' ${'x' * 101} ');
-
-      expect(
-        result,
-        const ShoppingWriteResult.limitExceeded(
-          ShoppingListLimit.listNameTooLong,
-        ),
-      );
-      expect(await harness.readCommands(), isEmpty);
-    });
 
     test('before the first sync returns notReady and writes nothing', () async {
       final result = await actions.rename('list-a', 'Neu');

@@ -80,7 +80,7 @@ void main() {
   group('ShoppingListScreenView', () {
     testWidgets('loading online announces the title without entry field, '
         'spinner and offline sentence', (tester) async {
-      await pumpView(tester, _view(const ShoppingListScreenState.loading()));
+      await pumpView(tester, _view(const ShoppingListScreenLoading()));
 
       expect(find.bySemanticsLabel(_loadingTitle), findsOneWidget);
       expect(find.text(_offlineSentence), findsNothing);
@@ -95,7 +95,7 @@ void main() {
     ) async {
       await pumpView(
         tester,
-        _view(const ShoppingListScreenState.loading(), isOffline: true),
+        _view(const ShoppingListScreenLoading(), isOffline: true),
       );
 
       expect(find.text(_offlineTitle), findsOneWidget);
@@ -109,10 +109,7 @@ void main() {
       var created = 0;
       await pumpView(
         tester,
-        _view(
-          const ShoppingListScreenState.noList(),
-          onCreateList: () => created++,
-        ),
+        _view(const ShoppingListScreenNoList(), onCreateList: () => created++),
       );
 
       expect(find.text('Du hast gerade keine Einkaufsliste'), findsOneWidget);
@@ -144,7 +141,7 @@ void main() {
 
       await pumpView(
         tester,
-        _view(const ShoppingListScreenState.loading(), header: header),
+        _view(const ShoppingListScreenLoading(), header: header),
       );
       expect(scrollable(), findsNothing);
       expect(
@@ -154,7 +151,7 @@ void main() {
 
       await pumpView(
         tester,
-        _view(const ShoppingListScreenState.noList(), header: header),
+        _view(const ShoppingListScreenNoList(), header: header),
       );
       expect(scrollable(), findsNothing);
       expect(

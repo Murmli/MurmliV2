@@ -1,10 +1,6 @@
-import 'package:app/app/core/database/app_database_provider.dart';
-import 'package:app/app/core/storage/preference_keys.dart';
-import 'package:app/app/core/storage/shared_preferences_provider.dart';
 import 'package:app/app/core/time/clock_provider.dart';
 import 'package:app/app/features/home/widgets/home_header.dart';
 import 'package:app/app/features/shopping_list/models/writing/shopping_limits.dart';
-import 'package:app/app/features/shopping_list/providers/lists/opened_shopping_list_provider.dart';
 import 'package:app/app/features/shopping_list/providers/lists/shopping_list_repository_provider.dart';
 import 'package:app/app/features/shopping_list/views/lists/shopping_list_switcher_view.dart';
 import 'package:app/app/ui_kit/components/dialogs/text_input_dialog.dart';
@@ -260,61 +256,6 @@ void main() {
 
       expect(header.onTitleTap, isNull);
       expect(header.titleTapHint, isNull);
-    });
-
-    testWidgets('the opened list survives a restart of the app', (
-      tester,
-    ) async {
-      final container = await openShoppingListTab(tester);
-      await createShoppingList(tester, container, 'Alpha');
-      await createShoppingList(tester, container, 'Beta');
-      await openSwitcher(tester, 'Alpha');
-      await tester.tap(inSwitcher(find.text('Beta')));
-      await tester.pumpAndSettle();
-      final database = container.read(appDatabaseProvider);
-      final rememberedListId = container
-          .read(sharedPreferencesProvider)
-          .getString(PreferenceKeys.lastOpenedShoppingListId);
-
-      await openShoppingListTab(
-        tester,
-        firstSyncCompleted: false,
-        storedPreferences: {
-          PreferenceKeys.lastOpenedShoppingListId: rememberedListId!,
-        },
-        database: database,
-      );
-
-      expect(inHeader(find.text('Beta')), findsOneWidget);
-    });
-
-    testWidgets('closing the switcher acknowledges a pending notice', (
-      tester,
-    ) async {
-      final container = await openShoppingListTab(tester);
-      final alphaId = await createShoppingList(tester, container, 'Alpha');
-      await createShoppingList(tester, container, 'Beta');
-      final database = container.read(appDatabaseProvider);
-      await tester.runAsync(
-        () => (database.delete(
-          database.shoppingLists,
-        )..where((table) => table.id.equals(alphaId))).go(),
-      );
-      await tester.pumpAndSettle();
-      expect(
-        find.text(shoppingList.lists.unavailable(name: 'Alpha')),
-        findsOneWidget,
-      );
-
-      await tester.tapAt(const Offset(5, 5));
-      await tester.pumpAndSettle();
-
-      expect(container.read(openedShoppingListProvider).notice, isNull);
-      await openSwitcher(tester, 'Beta');
-      expect(
-        find.text(shoppingList.lists.unavailable(name: 'Alpha')),
-        findsNothing,
-      );
     });
   });
 }

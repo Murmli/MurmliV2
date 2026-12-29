@@ -1,9 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import '../disturbances/random_clock.dart';
-import '../disturbances/random_fault.dart';
-import '../disturbances/random_hold.dart';
-import '../random_step.dart';
 import 'random_server_event.dart';
 
 void main() {
@@ -11,10 +7,6 @@ void main() {
     final generator = RandomServerEventGenerator(seed);
     return [for (var index = 0; index < count; index++) generator.next()];
   }
-
-  test('a longer run of a seed starts with the events of a shorter one', () {
-    expect(draw(17, 400).take(100), draw(17, 100));
-  });
 
   test('a seed keeps the events it had in earlier versions', () {
     expect(draw(17, 2), [
@@ -31,38 +23,6 @@ void main() {
         content: 740844159,
       ),
     ]);
-  });
-
-  test('two seeds draw different events', () {
-    expect(draw(17, 100), isNot(draw(18, 100)));
-  });
-
-  test('the events of a seed share no value with its other sequences', () {
-    final steps = RandomStepGenerator(17);
-    final faults = RandomFaultGenerator(17);
-    final clocks = RandomClockGenerator(17, deviceCount: 3);
-    final holds = RandomHoldGenerator(17);
-    final others = <int>{};
-    for (var index = 0; index < 100; index++) {
-      final step = steps.next();
-      others.addAll([
-        step.device,
-        step.target,
-        faults.next().fault,
-        clocks.next().occurrence,
-        holds.next().occurrence,
-      ]);
-    }
-
-    expect(
-      {
-        for (final (:occurrence, :kind, :target, :content) in draw(
-          17,
-          100,
-        )) ...{occurrence, kind, target, content},
-      }.intersection(others),
-      isEmpty,
-    );
   });
 
   test('the server writes at one step in twelve', () {

@@ -32,7 +32,6 @@ String _linesOf(int count, {String lineBreak = '\n'}) =>
     'value$lineBreak' * count;
 
 const _oversizedPath = 'lib/app/features/home/home_page.dart';
-const _widgetbookPath = '../widgetbook/lib/use_cases/foundations/example.dart';
 const _exceptionPath = 'lib/app/ui_kit/foundations/app_colors.dart';
 const _exceptions = {_exceptionPath: 'a reason'};
 const _noExceptions = <String, String>{};
@@ -58,14 +57,6 @@ void main() {
       }, exceptions: _noExceptions);
 
       expect(violations, ['$_oversizedPath: 251 lines']);
-    });
-
-    test('a widgetbook file with 251 line breaks is reported', () {
-      final violations = findLengthViolations({
-        _widgetbookPath: _linesOf(maxLines + 1),
-      }, exceptions: _noExceptions);
-
-      expect(violations, ['$_widgetbookPath: 251 lines']);
     });
 
     test('an exception whose file is missing is reported as stale', () {

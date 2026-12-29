@@ -9,23 +9,6 @@ part 'shopping_list_screen_state.mapper.dart';
 @MappableClass()
 sealed class ShoppingListScreenState with ShoppingListScreenStateMappable {
   const ShoppingListScreenState();
-
-  const factory ShoppingListScreenState.loading() = ShoppingListScreenLoading;
-
-  const factory ShoppingListScreenState.noList() = ShoppingListScreenNoList;
-
-  const factory ShoppingListScreenState.opened({
-    required String listId,
-    required String name,
-    required bool isOwned,
-    required bool isShared,
-    required List<ShoppingCategoryGroup> groups,
-    required List<ShoppingItem> checkedItems,
-    required bool checkedExpanded,
-    required Set<MarketCategory> collapsedCategories,
-    required int openItemCount,
-    required int checkedItemCount,
-  }) = ShoppingListScreenOpened;
 }
 
 @MappableClass()

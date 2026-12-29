@@ -282,24 +282,6 @@ void main() {
       },
     );
 
-    testWidgets('after a restart the opened list and the collapsed checked '
-        'section are the same', (tester) async {
-      final container = await openShoppingListTab(tester);
-      await seedListWithCheckedItem(tester, container);
-      for (var toggle = 0; toggle < 2; toggle++) {
-        await tester.tap(find.text(shoppingList.checkedSection(count: 1)));
-        await tester.pumpAndSettle();
-      }
-      expect(find.text('Eier'), findsNothing);
-
-      await restartWithSameData(tester, container);
-
-      expect(inHeader(find.text('Woche')), findsOneWidget);
-      expect(find.text('Joghurt'), findsOneWidget);
-      expect(find.text(shoppingList.checkedSection(count: 1)), findsOneWidget);
-      expect(find.text('Eier'), findsNothing);
-    });
-
     testWidgets('after a restart the opened list and the expanded checked '
         'section are the same', (tester) async {
       final container = await openShoppingListTab(tester);

@@ -20,7 +20,6 @@ enum BatchOverlap { overlapping, separate }
 
 /// How often everything a run draws or provokes occurred.
 class RunCounts {
-  /// Also adds everything to [total].
   RunCounts(this._mode, {RunCounts? total})
     : actions = OccurrenceCounts(RandomAction.values, total: total?.actions),
       faults = OccurrenceCounts(faultsOf(_mode), total: total?.faults),

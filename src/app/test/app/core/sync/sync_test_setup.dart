@@ -163,7 +163,6 @@ class SyncTestHarness {
     expect(await core.runRound(), roundOutcome);
   }
 
-  /// Returns the id of the queued command.
   Future<String> create(
     TestDataType dataType,
     String recordId,
@@ -180,7 +179,6 @@ class SyncTestHarness {
     hold: hold,
   );
 
-  /// Returns the id of the queued command.
   Future<String> setField(
     TestDataType dataType,
     String recordId,

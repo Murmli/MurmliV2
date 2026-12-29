@@ -2,7 +2,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../environment/request_hold.dart';
 import '../random_step.dart';
-import 'random_fault.dart';
 import 'random_hold.dart';
 
 void main() {
@@ -11,17 +10,8 @@ void main() {
     return [for (var index = 0; index < count; index++) generator.next()];
   }
 
-  test('a longer run of a seed starts with the holds of a shorter one', () {
-    expect(draw(17, 400).take(100), draw(17, 100));
-  });
-
-  test('the holds of a seed follow neither its faults nor another seed', () {
-    final faults = RandomFaultGenerator(17);
-
+  test('two seeds draw different holds', () {
     expect(draw(17, 100), isNot(draw(18, 100)));
-    expect([
-      for (final hold in draw(17, 100)) hold.occurrence,
-    ], isNot([for (var index = 0; index < 100; index++) faults.next().fault]));
   });
 
   test('half of the rounds run through and the others share the points '

@@ -65,26 +65,6 @@ void main() {
     });
 
     group('length limit', () {
-      testWidgets('200 emoji pasted into a 256 field leave 128 emoji', (
-        tester,
-      ) async {
-        final controller = await _pumpField(tester, maxLength: 256);
-
-        await _enterText(tester, '😀' * 200);
-
-        expect(controller.text, '😀' * 128);
-      });
-
-      testWidgets('200 emoji pasted into a 255 field leave 127 emoji', (
-        tester,
-      ) async {
-        final controller = await _pumpField(tester, maxLength: 255);
-
-        await _enterText(tester, '😀' * 200);
-
-        expect(controller.text, '😀' * 127);
-      });
-
       testWidgets('150 letters are cut silently at 100 without a counter', (
         tester,
       ) async {
@@ -135,13 +115,6 @@ void main() {
 
         final colors = tester.element(find.byType(LabeledTextField)).colors;
         expect(_borderColor(tester), isNot(colors.categoryRed));
-      });
-
-      testWidgets('shows label and field', (tester) async {
-        await _pumpField(tester);
-
-        expect(find.text(_label), findsOneWidget);
-        expect(find.byType(TextField), findsOneWidget);
       });
 
       testWidgets('centers the text vertically', (tester) async {

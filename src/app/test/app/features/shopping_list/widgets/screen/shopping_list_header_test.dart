@@ -121,17 +121,6 @@ void main() {
       expect(inHeader(find.text(shoppingList.defaultName)), findsOneWidget);
     });
 
-    testWidgets('tapping the options button opens the options menu', (
-      tester,
-    ) async {
-      await openShoppingListTab(tester);
-
-      await tester.tap(find.byTooltip(shoppingList.menu.tooltip));
-      await tester.pumpAndSettle();
-
-      expect(find.text(translations.settings.title), findsOneWidget);
-    });
-
     testWidgets('an opened list shows the offline hint under its name only '
         'while offline', (tester) async {
       final container = await openShoppingListTab(

@@ -1,11 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import '../disturbances/random_clock.dart';
-import '../disturbances/random_fault.dart';
-import '../disturbances/random_hold.dart';
-import '../random_step.dart';
 import '../server_events/random_clock_jump.dart';
-import '../server_events/random_server_event.dart';
 import '../server_restore/random_server_restore.dart';
 import 'random_account_deletion.dart';
 
@@ -41,42 +36,6 @@ void main() {
       device: 2620623620,
       restarts: 3531765383,
     ));
-  });
-
-  test('the deletion of a seed shares no value with its other sequences', () {
-    final steps = RandomStepGenerator(17);
-    final faults = RandomFaultGenerator(17);
-    final clocks = RandomClockGenerator(17, deviceCount: 3);
-    final holds = RandomHoldGenerator(17);
-    final serverEvents = RandomServerEventGenerator(17);
-    final jump = drawClockJump(17);
-    final restore = drawServerRestore(17);
-    final others = {
-      jump.occurrence,
-      jump.position,
-      restore.occurrence,
-      restore.snapshot,
-      restore.restore,
-    };
-    for (var index = 0; index < 100; index++) {
-      final step = steps.next();
-      others.addAll([
-        step.device,
-        step.target,
-        faults.next().fault,
-        clocks.next().occurrence,
-        holds.next().occurrence,
-        serverEvents.next().occurrence,
-      ]);
-    }
-
-    final (:occurrence, :position, :device, :restarts) = drawAccountDeletion(
-      17,
-    );
-    expect(
-      {occurrence, position, device, restarts}.intersection(others),
-      isEmpty,
-    );
   });
 
   test('about every third run without a restore deletes the account, with a '

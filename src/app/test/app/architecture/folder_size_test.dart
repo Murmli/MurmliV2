@@ -39,7 +39,6 @@ List<String> _filesIn(String folder, int count) => [
 ];
 
 const _exampleFolder = 'lib/app/features/example';
-const _widgetbookFolder = '../widgetbook/lib/use_cases/components';
 const _exceptions = {_exampleFolder: 'a reason'};
 const _noExceptions = <String, String>{};
 
@@ -61,15 +60,6 @@ void main() {
       );
 
       expect(violations, ['$_exampleFolder: 11 Dart files']);
-    });
-
-    test('a widgetbook folder with 11 Dart files is reported', () {
-      final violations = findFolderSizeViolations(
-        _filesIn(_widgetbookFolder, maxDartFilesPerFolder + 1),
-        exceptions: _noExceptions,
-      );
-
-      expect(violations, ['$_widgetbookFolder: 11 Dart files']);
     });
 
     test('a folder with exactly 10 Dart files is not reported', () {

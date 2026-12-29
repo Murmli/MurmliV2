@@ -124,6 +124,7 @@ void main() {
       await syncToTwoLitersOfDairy(tester, container, itemId);
       await renameInEditorAndSave(tester);
 
+      expect(find.text(shoppingList.editor.title), findsNothing);
       await expectOnlyTheNameWasSent(tester, container, itemId);
     });
 

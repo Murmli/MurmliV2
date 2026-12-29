@@ -218,39 +218,6 @@ void main() {
       },
     );
 
-    testWidgets('editing an item through the item menu saves the new name', (
-      tester,
-    ) async {
-      await openShoppingListTabWithItems(
-        tester,
-        openNames: ['Joghurt'],
-        checkedNames: [],
-      );
-
-      await tester.tap(find.text('Joghurt'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(shoppingList.item.edit));
-      await tester.pumpAndSettle();
-      await tester.enterText(
-        find
-            .descendant(
-              of: find.byType(BottomSheet),
-              matching: find.byType(TextField),
-            )
-            .first,
-        'Joghurt natur',
-      );
-      await tester.pump();
-      await tester.tap(
-        find.widgetWithText(FilledButton, shoppingList.editor.save),
-      );
-      await settleShoppingWrite(tester);
-
-      expect(find.text('Joghurt natur'), findsOneWidget);
-      expect(find.text('Joghurt'), findsNothing);
-      expect(find.text(shoppingList.editor.title), findsNothing);
-    });
-
     testWidgets(
       'deleting an item through the item menu removes the row and offers to undo it by name',
       (tester) async {
@@ -306,20 +273,6 @@ void main() {
       },
     );
 
-    testWidgets('swiping a row removes the item', (tester) async {
-      final container = await openShoppingListTabWithItems(
-        tester,
-        openNames: ['Joghurt', 'Brot'],
-        checkedNames: [],
-      );
-
-      await tester.drag(find.text('Joghurt'), const Offset(-400, 0));
-      await settleShoppingWrite(tester);
-
-      expect(await storedNames(tester, container), ['Brot']);
-      expect(find.text('Joghurt'), findsNothing);
-    });
-
     testWidgets(
       'swiping a row offers to undo the deletion and undoing restores the item',
       (tester) async {
@@ -332,6 +285,8 @@ void main() {
         await swipeAwayShoppingItem(tester, 'Joghurt');
 
         expect(find.text(deletion.single(name: 'Joghurt')), findsOneWidget);
+        expect(await storedNames(tester, container), ['Brot']);
+        expect(find.text('Joghurt'), findsNothing);
 
         await undoShoppingDeletion(tester);
 
