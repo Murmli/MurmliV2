@@ -47,10 +47,8 @@ class MembershipOperation {
   /// When a created invitation ends, in Unix milliseconds of the server.
   final int? expiresAt;
 
-  /// The member who is removed or offered the ownership.
   final String? memberId;
 
-  /// The name as the device sent it.
   final String? displayName;
 
   /// The same for a repetition. Creations, revocations and changes of the
@@ -61,7 +59,6 @@ class MembershipOperation {
   /// the operation.
   final String? rejection;
 
-  /// False if the answer of the server never reached the device.
   final bool isReceived;
 
   /// The number of exchanges the book had when the operation was recorded.

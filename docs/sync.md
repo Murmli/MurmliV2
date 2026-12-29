@@ -1436,7 +1436,7 @@ Etwa die Hälfte der Vorgänge trifft eine Störung: entweder die Anfrage des Te
 
 Ob, was, womit, Störung und Wiederholung bestimmt eine eigene Zufallsfolge des Startwerts mit sechs Zahlen je Schritt. Im Protokoll steht zu jedem Vorgang eine Zeile mit Gerät, Art, Liste, betroffenem Mitglied, Störung und Ausgang, eine Einladung mit ihrer laufenden Nummer. Gezählt werden Arten, Entscheidungen des Servers, Ausgänge auf dem Gerät, Störungen und seltene Abfolgen (`SharingEffect`), etwa der Beitritt nach einer Entfernung.
 
-Nie kommen vor: der Ausgang `invitationExpired` samt der Abfolge `joinWithExpiredInvitation`, weil ein Lauf kürzer ist als die Gültigkeit einer Einladung, und die Entscheidungen `invitationNotFound` und `invitationExpired`, weil schon die Vorschau den Beitritt beendet, die nicht im Buch steht.
+Nie kommen vor: der Ausgang `invitationExpired`, weil ein Lauf kürzer ist als die Gültigkeit einer Einladung, und die Entscheidungen `invitationNotFound` und `invitationExpired`, weil schon die Vorschau den Beitritt beendet, die nicht im Buch steht.
 
 #### Gehaltene Runden
 

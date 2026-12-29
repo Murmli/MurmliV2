@@ -65,7 +65,6 @@ class ExchangeRecorder {
     failure: failure,
   );
 
-  /// Without a [rejection] the operation is applied.
   void recordOperation(
     MembershipOperationKind kind, {
     String deviceName = 'device a',

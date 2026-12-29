@@ -116,7 +116,6 @@ class ExpectedState {
         _ => ScopeAccess.none,
       };
 
-  /// The problem a join of the user ends with, null if it succeeds.
   String? rejectionOfJoin(
     String userName, {
     required String invitationId,
@@ -142,6 +141,11 @@ class ExpectedState {
     );
     _usersWithFirstList.remove(userName);
   }
+
+  Set<String> visibleScopeIds(String userName) => {
+    for (final scopeId in _scopes.keys)
+      if (_hasAccess(userName, scopeId)) scopeId,
+  };
 
   DeviceSnapshot snapshot(String userName) {
     final snapshot = emptySnapshot();
@@ -229,7 +233,7 @@ class ExpectedState {
     }
     final scope = _scopes[command.scopeId];
     if (scope == null) {
-      return command.dataType == shoppingList && command.kind == 'create';
+      return command.isListCreation;
     }
     final record = scope.records[key];
     return switch (command.kind) {
@@ -245,10 +249,7 @@ class ExpectedState {
     if (_userNamesByDeletedRecord.containsKey(key)) {
       return;
     }
-    final isList = command.dataType == shoppingList;
-    if (isList &&
-        command.kind == 'create' &&
-        !_scopes.containsKey(command.scopeId)) {
+    if (command.isListCreation && !_scopes.containsKey(command.scopeId)) {
       _addList(command.scopeId, ownerName: userName);
     }
     final records = _scopes[command.scopeId]?.records;
@@ -267,7 +268,7 @@ class ExpectedState {
       case 'delete':
         _userNamesByDeletedRecord[key] = userName;
         records.remove(key);
-        if (isList) {
+        if (command.isListDeletion) {
           _scopes.remove(command.scopeId);
           _membership.removeScope(command.scopeId, deletedBy: userName);
         }
@@ -433,7 +434,6 @@ class _ExpectedRecord {
   /// The name of the user, null for a record of the server.
   final String? createdBy;
 
-  /// The user whose command last won.
   String? changedBy;
 
   /// By the first field of the group. A missing group was never written.

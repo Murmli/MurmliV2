@@ -41,7 +41,7 @@ class SharingAttempt {
     this.hasFailedToRead = false,
     this.requestFault,
     this.roundFault,
-    this.isRepeated = false,
+    this.repeatsAfterFailure = false,
     this.isOffline = false,
   });
 
@@ -50,7 +50,6 @@ class SharingAttempt {
   final MembershipOperationKind kind;
   final SharingOutcome outcome;
 
-  /// Those of the device during the attempt, in their order.
   final List<MembershipOperation> operations;
 
   /// Null for a join and a change of the display name.
@@ -69,7 +68,6 @@ class SharingAttempt {
   final SharingFault? requestFault;
   final NetworkFault? roundFault;
 
-  /// The person tries once more after a failure.
-  final bool isRepeated;
+  final bool repeatsAfterFailure;
   final bool isOffline;
 }

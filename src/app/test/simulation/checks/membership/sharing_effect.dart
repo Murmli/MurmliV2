@@ -4,8 +4,6 @@ enum SharingEffect {
 
   /// Also after the owner ended the sharing.
   rejoinAfterRemoval,
-  joinWithEndedInvitation,
-  joinWithExpiredInvitation,
 
   /// The owner deleted a list that somebody had left.
   deletionAfterLeaving,

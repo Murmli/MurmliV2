@@ -84,7 +84,6 @@ class SharingActions {
       isRepeated: isRepeated,
     );
     final effectiveRoundFault = roundFault?.disarm();
-    final operations = _book.membershipOperations.sublist(previousCount);
     if (requestFault == null &&
         effectiveRoundFault == null &&
         (request != null || round != null)) {
@@ -96,14 +95,14 @@ class SharingActions {
       userName: device.user.name,
       kind: plan.kind,
       outcome: result.outcome,
-      operations: operations,
+      operations: _operationsOf(device, since: previousCount),
       listId: plan.listId,
       invitationId: result.invitationId,
       isInvitationNew: result.isInvitationNew,
       hasFailedToRead: result.hasFailedToRead,
       requestFault: requestFault,
       roundFault: effectiveRoundFault,
-      isRepeated: isRepeated,
+      repeatsAfterFailure: isRepeated,
       isOffline: isOffline,
     );
     _counts.addAttempt(attempt);
@@ -127,9 +126,17 @@ class SharingActions {
     await device.sharing.changeDisplayName(name);
     _counts.addOperations(
       MembershipOperationKind.changeDisplayName,
-      _book.membershipOperations.sublist(previousCount),
+      _operationsOf(device, since: previousCount),
     );
   }
+
+  List<MembershipOperation> _operationsOf(
+    SimulatedDevice device, {
+    required int since,
+  }) => [
+    for (final operation in _book.membershipOperations.skip(since))
+      if (operation.deviceName == device.name) operation,
+  ];
 
   Future<_Plan?> _plan(SimulatedDevice device, RandomSharing drawn) async {
     if (device.account == null) {

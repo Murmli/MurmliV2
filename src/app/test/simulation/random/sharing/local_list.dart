@@ -1,4 +1,5 @@
 import 'package:app/app/core/database/app_database.dart';
+import 'package:app/app/core/sync/protocol/sync_response.dart';
 
 /// Another member the device shows.
 typedef LocalMember = ({String memberId, String name});
@@ -22,14 +23,25 @@ Future<List<LocalList>> readLocalLists(
     for (final list in await database.select(database.shoppingLists).get())
       list.id,
   };
+  return describeLocalLists(
+    database,
+    localListIds: listIds.where(localIds.contains),
+  );
+}
+
+Future<List<LocalList>> describeLocalLists(
+  AppDatabase database, {
+  required Iterable<String> localListIds,
+}) async {
   final members = await database.select(database.syncMembers).get();
   return [
-    for (final listId in listIds)
-      if (localIds.contains(listId))
-        _describe(listId, [
-          for (final member in members)
-            if (member.scopeId == listId && member.state == 'active') member,
-        ]),
+    for (final listId in localListIds)
+      _describe(listId, [
+        for (final member in members)
+          if (member.scopeId == listId &&
+              member.state == SyncMemberState.active.name)
+            member,
+      ]),
   ];
 }
 

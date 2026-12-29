@@ -185,9 +185,10 @@ class RunChecks {
       if (response == null) {
         continue;
       }
-      final snapshot = _expectedState.snapshot(exchange.userName);
-      final knownScopeIds = _scopeIdsOf(_bases[exchange.deviceName]);
-      final visibleScopeIds = _scopeIdsOf(snapshot);
+      final knownScopeIds = {
+        ...?_bases[exchange.deviceName]?[$SyncScopesTable.$name]?.keys,
+      };
+      final visibleScopeIds = _expectedState.visibleScopeIds(exchange.userName);
       failures
         ..addAll(_resultRule.check(exchange, response))
         ..addAll(_decisionRules.judge(exchange, response, access: access))
@@ -210,7 +211,9 @@ class RunChecks {
             keptScopeIds: knownScopeIds.where(visibleScopeIds.contains),
           ),
         );
-        _bases[exchange.deviceName] = snapshot;
+        _bases[exchange.deviceName] = _expectedState.snapshot(
+          exchange.userName,
+        );
         _noticeRule.demand(exchange, response);
       }
     }
@@ -221,7 +224,6 @@ class RunChecks {
     return failures;
   }
 
-  /// Reads those the server decided before a further exchange.
   List<String> _readNewOperations({required int precedingExchangeCount}) {
     final failures = <String>[];
     for (final operation
@@ -238,7 +240,3 @@ class RunChecks {
     return failures;
   }
 }
-
-Set<String> _scopeIdsOf(DeviceSnapshot? snapshot) => {
-  ...?snapshot?[$SyncScopesTable.$name]?.keys,
-};

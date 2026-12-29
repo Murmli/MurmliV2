@@ -171,7 +171,10 @@ class DeviceActions {
     };
     final listIds = this.listIds.where(localListIds.contains).toList();
     final ownedListIds = [
-      for (final list in await readLocalLists(database, listIds: listIds))
+      for (final list in await describeLocalLists(
+        database,
+        localListIds: listIds,
+      ))
         if (list.isOwned) list.listId,
     ];
     final items = [for (final id in _itemLabels.keys) ?localItems[id]];

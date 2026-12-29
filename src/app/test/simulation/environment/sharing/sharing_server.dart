@@ -21,12 +21,10 @@ class SharingServer {
   final pathsByInstance = <List<String>>[];
   final _openInvitationIds = <String>[];
 
-  /// Replaces every answer to a change.
   ServedAnswer? replacement;
   var _createdCount = 0;
   var _isMember = true;
 
-  /// How long a sync takes at least.
   var syncDelay = Duration.zero;
 
   Future<HttpServer> serve() {

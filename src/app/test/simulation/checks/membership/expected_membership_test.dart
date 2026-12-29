@@ -117,7 +117,6 @@ void main() {
     scopes: [listBlock('list', members: members)],
   );
 
-  /// Anna owns the list, Ben is in it.
   void answerWithBoth(_Person viewer, {List<Json> commands = const []}) =>
       answerWithList(viewer, [
         entryOf('user 1', viewer: viewer, role: 'owner'),
@@ -141,6 +140,20 @@ void main() {
     MembershipOperationKind.removeMember,
     memberId: 'id of user 2',
     operationId: operationId,
+  );
+
+  void offerToBen() => operate(
+    _anna,
+    MembershipOperationKind.offerOwnership,
+    memberId: 'id of user 2',
+  );
+
+  void renameBen() => recorder.recordOperation(
+    MembershipOperationKind.changeDisplayName,
+    deviceName: _ben.deviceName,
+    userName: _ben.userName,
+    scopeId: null,
+    displayName: 'Benno',
   );
 
   void leave() => operate(_ben, MembershipOperationKind.leave);
@@ -410,11 +423,7 @@ void main() {
 
     test('vanishes at once although the list is theirs originally', () {
       shareWithBen();
-      operate(
-        _anna,
-        MembershipOperationKind.offerOwnership,
-        memberId: 'id of user 2',
-      );
+      offerToBen();
       operate(_ben, MembershipOperationKind.acceptOwnershipOffer);
       operate(_anna, MembershipOperationKind.leave);
       answerWithList(_ben, [entryOf('user 2', viewer: _ben, role: 'owner')]);
@@ -444,13 +453,7 @@ void main() {
       shareWithBen();
       answerWithBoth(_ben, commands: [_createItem]);
       leave();
-      recorder.recordOperation(
-        MembershipOperationKind.changeDisplayName,
-        deviceName: _ben.deviceName,
-        userName: _ben.userName,
-        scopeId: null,
-        displayName: 'Benno',
-      );
+      renameBen();
       answerWithFormerBen('Ben');
       judge();
 
@@ -461,13 +464,7 @@ void main() {
 
   test('a changed name reaches the profile and the active entries', () {
     shareWithBen();
-    recorder.recordOperation(
-      MembershipOperationKind.changeDisplayName,
-      deviceName: _ben.deviceName,
-      userName: _ben.userName,
-      scopeId: null,
-      displayName: 'Benno',
-    );
+    renameBen();
     answerWithList(_anna, [
       entryOf('user 1', viewer: _anna, role: 'owner'),
       entryOf('user 2', viewer: _anna, name: 'Benno'),
@@ -518,12 +515,6 @@ void main() {
   });
 
   group('ownership', () {
-    void offerToBen() => operate(
-      _anna,
-      MembershipOperationKind.offerOwnership,
-      memberId: 'id of user 2',
-    );
-
     List<Json> membersWithOffer({
       required _Person viewer,
       required String? offeredTo,
@@ -945,11 +936,7 @@ void main() {
     final before = state.snapshot('user 1');
     final copy = ExpectedState.copyOf(state);
 
-    operate(
-      _anna,
-      MembershipOperationKind.offerOwnership,
-      memberId: 'id of user 2',
-    );
+    offerToBen();
     removeBen();
     book.membershipOperations.skip(2).forEach(state.applyOperation);
 

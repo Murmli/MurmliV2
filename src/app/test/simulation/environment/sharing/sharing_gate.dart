@@ -1,3 +1,5 @@
+import '../request_hold.dart';
+
 /// What goes wrong with one request that changes the membership of a list.
 enum SharingFault {
   requestLost,
@@ -10,7 +12,7 @@ enum SharingFault {
 
 /// Every sharing request of one device passes here, whichever process sent it.
 class SharingGate {
-  final _unfinished = <Future<void>>{};
+  final _unfinished = UnfinishedRequests();
   SharingFault? _armed;
   SharingFault? _effective;
 
@@ -35,12 +37,7 @@ class SharingGate {
     return effective;
   }
 
-  Future<T> pass<T>(Future<T> request) {
-    final end = request.then<void>((_) {}, onError: (Object _) {});
-    _unfinished.add(end);
-    return request.whenComplete(() => _unfinished.remove(end));
-  }
+  Future<T> pass<T>(Future<T> request) => _unfinished.track(request);
 
-  /// Also waits for requests whose end the app no longer learns.
-  Future<void> untilIdle() => Future.wait(_unfinished.toList());
+  Future<void> untilIdle() => _unfinished.untilIdle();
 }

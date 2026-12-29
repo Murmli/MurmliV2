@@ -1,4 +1,3 @@
-import 'package:app/app/core/sync/protocol/sync_request.dart';
 import 'package:app/app/core/sync/protocol/sync_response.dart';
 
 import '../../recording/sync_book.dart';
@@ -94,8 +93,7 @@ class DecisionRules {
     AnswerAccess? access,
   }) {
     final failures = <String>[];
-    if (exchange.parkedCommand case final parked?
-        when parked.dataType == shoppingList && parked.kind == 'create') {
+    if (exchange.parkedCommand case final parked? when parked.isListCreation) {
       _parkedListIds.add(parked.scopeId);
     }
     final lostListIds = {..._lostListIds};
@@ -123,7 +121,7 @@ class DecisionRules {
       if (status == SyncResultStatus.rejected && reason != null) {
         _onRejection(reason);
         if (reason == SyncRejectionReason.noAccess &&
-            _isDeletionOfList(command) &&
+            command.isListDeletion &&
             scopeAccess == ScopeAccess.member) {
           _onSharingEffect?.call(SharingEffect.formerOwnerDeletionRejected);
         }
@@ -135,9 +133,8 @@ class DecisionRules {
     }
     for (final scope in response.removedScopes) {
       final loss = access?.losses[scope.scopeId];
-      if (loss != null
-          ? loss.isByOwnAccount != scope.removedByOwnAccount
-          : access != null && scope.removedByOwnAccount) {
+      if (access != null &&
+          (loss?.isByOwnAccount ?? false) != scope.removedByOwnAccount) {
         failures.add(
           'decisions: ${exchange.deviceName}: the scope ${scope.scopeId} was '
           'removed by '
@@ -191,10 +188,10 @@ class DecisionRules {
         lostListIds.contains(command.scopeId);
     final lacksAccess =
         access == ScopeAccess.none ||
-        access == ScopeAccess.member && _isDeletionOfList(command);
+        access == ScopeAccess.member && command.isListDeletion;
     if (!isRejected) {
       return lacksAccess ||
-              access == ScopeAccess.missingScope && !_isCreationOfList(command)
+              access == ScopeAccess.missingScope && !command.isListCreation
           ? 'although the user lacked the access'
           : null;
     }
@@ -203,12 +200,6 @@ class DecisionRules {
         ? null
         : 'without a cause';
   }
-
-  bool _isCreationOfList(SyncRequestCommand command) =>
-      command.dataType == shoppingList && command.kind == 'create';
-
-  bool _isDeletionOfList(SyncRequestCommand command) =>
-      command.dataType == shoppingList && command.kind == 'delete';
 
   /// The server may have applied the create before, without the device learning
   /// of it.

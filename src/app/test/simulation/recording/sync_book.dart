@@ -34,15 +34,11 @@ class RecordedResult {
   };
 
   bool get isAppliedListCreation =>
-      command.dataType == shoppingList &&
-      command.kind == 'create' &&
-      status == SyncResultStatus.applied;
+      command.isListCreation && status == SyncResultStatus.applied;
 
   /// No cleanup forgets the decision about such a command.
   bool get isAppliedListDeletion =>
-      command.dataType == shoppingList &&
-      command.kind == 'delete' &&
-      status == SyncResultStatus.applied;
+      command.isListDeletion && status == SyncResultStatus.applied;
 }
 
 /// The content of a response without its token.

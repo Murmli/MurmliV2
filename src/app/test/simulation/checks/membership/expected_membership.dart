@@ -10,7 +10,6 @@ const _maxValidInvitationsPerScope = 10;
 const _owner = 'owner';
 const _member = 'member';
 
-/// What a user may do in a scope of the server.
 enum ScopeAccess {
   missingScope,
   none,
@@ -40,14 +39,12 @@ class ExpectedMembership {
   final _invitations = <String, _ExpectedInvitation>{};
   final _displayNames = <String, String>{};
 
-  /// How each user lost the scopes they no longer see.
   final _losses =
       <({String userName, String scopeId}), ({bool isByOwnAccount})>{};
 
   final _decidedOperations =
       <({String userName, String operationId}), _Decision>{};
 
-  /// Later changes to one of the two leave the other as it is.
   void addCopyOf(ExpectedMembership other) {
     _membersByScope.addAll({
       for (final MapEntry(key: scopeId, value: members)
@@ -128,7 +125,6 @@ class ExpectedMembership {
   ({bool isByOwnAccount})? lossOf(String userName, String scopeId) =>
       _losses[(userName: userName, scopeId: scopeId)];
 
-  /// Null until an answer names the member.
   String? memberIdOf(String userName, {required String scopeId}) =>
       _memberOf(scopeId, userName)?.memberId;
 
@@ -137,15 +133,13 @@ class ExpectedMembership {
   Map<String, Map<String, Object?>> memberRows(
     String scopeId, {
     required String viewer,
-  }) => {
-    for (final member in _membersByScope[scopeId]!)
-      if (member.memberId != null || member.userName != viewer)
-        member.memberId ?? 'unknown id of ${member.name}': _rowOf(
-          member,
-          scopeId: scopeId,
-          viewer: viewer,
-        ),
-  };
+  }) => _rowsOf(
+    _membersByScope[scopeId]!.where(
+      (member) => member.memberId != null || member.userName != viewer,
+    ),
+    scopeId: scopeId,
+    viewer: viewer,
+  );
 
   /// Learns the ids an answer to [viewer] names and expects everything else as
   /// it has to be.
@@ -196,16 +190,7 @@ class ExpectedMembership {
     );
     final differences = describeDifferences(
       firstName: 'the expected state',
-      first: {
-        'members': {
-          for (final member in members)
-            member.memberId ?? 'unknown id of ${member.name}': _rowOf(
-              member,
-              scopeId: scopeId,
-              viewer: viewer,
-            ),
-        },
-      },
+      first: {'members': _rowsOf(members, scopeId: scopeId, viewer: viewer)},
       secondName: 'the response to $deviceName',
       second: {'members': answeredRows},
     );
@@ -492,23 +477,28 @@ class ExpectedMembership {
           )
           .firstOrNull;
 
-  Map<String, Object?> _rowOf(
-    _ExpectedMember member, {
+  Map<String, Map<String, Object?>> _rowsOf(
+    Iterable<_ExpectedMember> members, {
     required String scopeId,
     required String viewer,
-  }) => memberRowOf(
-    SyncMemberEntry(
-      memberId: member.memberId ?? '',
-      name: member.name ?? '',
-      role: member.role,
-      state: member.isActive ? SyncMemberState.active : SyncMemberState.former,
-      isOwn: member.userName == viewer,
-      ownershipOffered:
-          member.isOwnershipOffered &&
-          (member.userName == viewer || ownerNameOf(scopeId) == viewer),
-    ),
-    scopeId: scopeId,
-  );
+  }) => {
+    for (final member in members)
+      member.memberId ?? 'unknown id of ${member.name}': memberRowOf(
+        SyncMemberEntry(
+          memberId: member.memberId ?? '',
+          name: member.name ?? '',
+          role: member.role,
+          state: member.isActive
+              ? SyncMemberState.active
+              : SyncMemberState.former,
+          isOwn: member.userName == viewer,
+          ownershipOffered:
+              member.isOwnershipOffered &&
+              (member.userName == viewer || ownerNameOf(scopeId) == viewer),
+        ),
+        scopeId: scopeId,
+      ),
+  };
 }
 
 class _ExpectedMember {

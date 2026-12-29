@@ -141,10 +141,22 @@ class RandomStepGenerator {
 }
 
 RandomAction pickAction(int value, {required Set<RandomAction> possible}) =>
-    pickTarget(value, [
-      for (final action in RandomAction.values)
-        if (possible.contains(action))
-          for (var share = 0; share < action.weight; share++) action,
-    ]);
+    pickWeighted(
+      value,
+      RandomAction.values,
+      possible: possible,
+      weightOf: (action) => action.weight,
+    );
+
+T pickWeighted<T>(
+  int value,
+  List<T> values, {
+  required Set<T> possible,
+  required int Function(T value) weightOf,
+}) => pickTarget(value, [
+  for (final candidate in values)
+    if (possible.contains(candidate))
+      for (var share = 0; share < weightOf(candidate); share++) candidate,
+]);
 
 T pickTarget<T>(int value, List<T> targets) => targets[value % targets.length];

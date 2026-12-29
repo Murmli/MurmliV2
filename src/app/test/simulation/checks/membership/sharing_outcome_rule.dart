@@ -44,11 +44,10 @@ bool _isJustified(
   final last = operations.where((operation) => operation.isReceived).lastOrNull;
   final isApplied = last?.isApplied ?? false;
   final rejection = last?.rejection;
-  final isRoundFailed = roundFault != null && !attempt.isRepeated;
+  final isRoundFailed = roundFault != null && !attempt.repeatsAfterFailure;
   final hasNoAccess =
       access == ScopeAccess.none || access == ScopeAccess.missingScope;
-  // A fault hits only one request, so a second try succeeds.
-  final lastingRequestFault = attempt.isRepeated ? null : requestFault;
+  final lastingRequestFault = attempt.repeatsAfterFailure ? null : requestFault;
   return switch (attempt.outcome) {
     SharingOutcome.done when kind == MembershipOperationKind.createInvitation =>
       isApplied == attempt.isInvitationNew &&

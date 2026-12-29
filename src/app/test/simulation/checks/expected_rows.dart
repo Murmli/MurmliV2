@@ -6,6 +6,12 @@ import '../device/device_snapshot.dart';
 import '../notes/note_data_type.dart';
 import '../notes/note_row.dart';
 
+extension ListCommand on SyncRequestCommand {
+  bool get isListCreation => dataType == shoppingList && kind == 'create';
+
+  bool get isListDeletion => dataType == shoppingList && kind == 'delete';
+}
+
 typedef RecordKey = ({String dataType, String recordId});
 
 /// Names the server in failures of its own writes.

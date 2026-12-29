@@ -1,13 +1,13 @@
-import '../../../../tool/sync_simulation/arguments.dart';
+import 'package:flutter_test/flutter_test.dart';
+
 import '../../checks/membership/sharing_attempt.dart';
 import '../../checks/membership/sharing_effect.dart';
 import '../../environment/network_fault.dart';
 import '../../environment/sharing/sharing_gate.dart';
 import '../../recording/membership/membership_operation.dart';
-import '../disturbances/random_fault.dart';
 import '../occurrence_counts.dart';
+import 'random_sharing.dart';
 
-/// What the server decided about one request.
 enum SharingDecision {
   applied,
   scopeNotFound('scope-not-found'),
@@ -24,7 +24,6 @@ enum SharingDecision {
   final String? rejection;
 }
 
-/// How often the operations on shared lists and their faults occurred.
 class SharingCounts {
   SharingCounts({SharingCounts? total})
     : operations = OccurrenceCounts(
@@ -44,7 +43,7 @@ class SharingCounts {
         total: total?.requestFaults,
       ),
       roundFaults = OccurrenceCounts(
-        faultsOf(SimulationMode.sequential),
+        sharingRoundFaults,
         total: total?.roundFaults,
       ),
       effects = OccurrenceCounts(SharingEffect.values, total: total?.effects);
@@ -65,14 +64,6 @@ class SharingCounts {
     if (attempt.roundFault case final fault?) {
       roundFaults.add(fault);
     }
-    switch (attempt.outcome) {
-      case SharingOutcome.invitationEnded:
-        effects.add(SharingEffect.joinWithEndedInvitation);
-      case SharingOutcome.invitationExpired:
-        effects.add(SharingEffect.joinWithExpiredInvitation);
-      case _:
-        break;
-    }
   }
 
   /// Counts the [kind] once, whatever it asked the server for.
@@ -85,6 +76,11 @@ class SharingCounts {
       decisions.add(
         SharingDecision.values.singleWhere(
           (decision) => decision.rejection == operation.rejection,
+          orElse: () => fail(
+            'operations: ${operation.deviceName}: the server rejected '
+            '${operation.kind.name} with the unexpected '
+            '${operation.rejection}',
+          ),
         ),
       );
     }

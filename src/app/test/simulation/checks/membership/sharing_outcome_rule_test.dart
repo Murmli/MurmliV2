@@ -25,7 +25,7 @@ void main() {
     String? joinRejection,
     SharingFault? requestFault,
     NetworkFault? roundFault,
-    bool isRepeated = false,
+    bool repeatsAfterFailure = false,
     bool isOffline = false,
     bool isInvitationNew = false,
     bool hasFailedToRead = false,
@@ -52,7 +52,7 @@ void main() {
         hasFailedToRead: hasFailedToRead,
         requestFault: requestFault,
         roundFault: roundFault,
-        isRepeated: isRepeated,
+        repeatsAfterFailure: repeatsAfterFailure,
         isOffline: isOffline,
       ),
       access: access,
@@ -137,9 +137,8 @@ void main() {
       test('${outcome.name} needs a cause such as ${fault.name}', () {
         expect(check(outcome, requestFault: fault), isEmpty);
         expect(check(outcome), isReportedAs(outcome));
-        // The second try meets no fault.
         expect(
-          check(outcome, requestFault: fault, isRepeated: true),
+          check(outcome, requestFault: fault, repeatsAfterFailure: true),
           isReportedAs(outcome),
         );
       });
@@ -150,7 +149,10 @@ void main() {
         SharingOutcome.unanswered,
         SharingOutcome.notSynced,
       ]) {
-        expect(check(outcome, isOffline: true, isRepeated: true), isEmpty);
+        expect(
+          check(outcome, isOffline: true, repeatsAfterFailure: true),
+          isEmpty,
+        );
       }
       expect(
         check(SharingOutcome.failed, isOffline: true),

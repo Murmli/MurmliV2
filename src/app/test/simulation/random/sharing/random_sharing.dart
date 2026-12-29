@@ -17,6 +17,8 @@ const _maxDisplayNameChanges = 4;
 
 const _recentInvitationCount = 3;
 
+final sharingRoundFaults = faultsOf(SimulationMode.sequential);
+
 /// Offers and lists of others are rare, hence the high weights.
 const _weights = {
   MembershipOperationKind.createInvitation: 4,
@@ -70,7 +72,6 @@ RandomSharing? pickSharing(RandomSharing drawn) =>
     ? drawn
     : null;
 
-/// Half of the operations stay undisturbed.
 DrawnSharingFault pickSharingFault(RandomSharing drawn) {
   final value = drawn.fault ~/ 2;
   if (drawn.fault.isEven) {
@@ -82,13 +83,12 @@ DrawnSharingFault pickSharingFault(RandomSharing drawn) {
     round: hitsRequest
         ? null
         : (
-            fault: pickTarget(value ~/ 3, faultsOf(SimulationMode.sequential)),
+            fault: pickTarget(value ~/ 3, sharingRoundFaults),
             target: drawn.choice,
           ),
   );
 }
 
-/// Whether the person tries again after a failure.
 bool repeatsAfterFailure(RandomSharing drawn) => drawn.repetition.isOdd;
 
 /// What a signed-in device offers its user. A person can also have the link of
@@ -134,11 +134,12 @@ MembershipOperationKind? pickSharingKind(
   required Set<MembershipOperationKind> possible,
 }) => possible.isEmpty
     ? null
-    : pickTarget(value, [
-        for (final kind in MembershipOperationKind.values)
-          if (possible.contains(kind))
-            for (var share = 0; share < _weights[kind]!; share++) kind,
-      ]);
+    : pickWeighted(
+        value,
+        MembershipOperationKind.values,
+        possible: possible,
+        weightOf: (kind) => _weights[kind]!,
+      );
 
 /// Two of three times one of the latest, because most of the earlier ones have
 /// ended. Expects the [invitations] in the order of their creation.

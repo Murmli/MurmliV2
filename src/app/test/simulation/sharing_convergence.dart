@@ -53,7 +53,6 @@ class _SharingFlow {
 
   final SimulationBootstrap _simulation;
 
-  /// Creates the list.
   final SimulatedDevice _first;
   final SimulatedDevice _second;
   final String _listId;
@@ -193,7 +192,6 @@ class _SharingFlow {
     }
   }
 
-  /// Returns the id of the command that waits for the server.
   Future<String> _addWaitingItem(SimulatedDevice device, String text) async {
     await device.addItem(listId: _listId, text: text);
     return device.ledger.openCommands.single.id;
@@ -258,7 +256,6 @@ class _SharingFlow {
     }
   }
 
-  /// Both sides of an offer see it.
   Future<void> _expectOffer({required bool isOpen}) async {
     for (final device in [_first, _second]) {
       await device.synchronize();
@@ -302,8 +299,6 @@ class _SharingFlow {
     ], reason: device.name);
   }
 
-  /// Expects that the server knew the command before the last operation of
-  /// [kind].
   void _expectSyncedBefore(
     SimulatedDevice device, {
     required String commandId,
