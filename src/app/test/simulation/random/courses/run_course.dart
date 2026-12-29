@@ -86,7 +86,6 @@ abstract class RunCourse {
     }
     endAccount(user.name);
     for (final device in devicesOfUser) {
-      actions.forgetAccountOf(device);
       await simulation.signIn(device);
     }
     await startAccount(user);

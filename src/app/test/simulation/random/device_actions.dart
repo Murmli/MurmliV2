@@ -144,12 +144,6 @@ class DeviceActions {
     _seenNotes.noteServerRestore();
   }
 
-  /// Has to run once the account of the device was deleted.
-  void forgetAccountOf(SimulatedDevice device) {
-    _seenLists.forget(device.name);
-    _seenNotes.forget(device.name);
-  }
-
   /// The server gives every new account a first list. The [device] has to be the
   /// first one that synced the account.
   Future<void> registerFirstList(SimulatedDevice device) async {

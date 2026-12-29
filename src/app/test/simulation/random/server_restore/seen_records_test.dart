@@ -38,16 +38,6 @@ void main() {
     expect(count({'third'}), 1);
   });
 
-  test('countWith_RecordsOfAForgottenAccount_DoNotCount', () {
-    seen.noteServerSnapshot();
-    count({'first'});
-    count({'second'}, deviceName: 'device b');
-    seen.forget('device a');
-
-    expect(count({'third'}), 1);
-    expect(count({'third'}, deviceName: 'device b'), 2);
-  });
-
   test('countWith_RecordsOfAnotherDevice_DoNotCount', () {
     seen.noteServerSnapshot();
     count({'first'}, deviceName: 'device b');

@@ -1249,20 +1249,10 @@ void main() {
   });
 
   group('account', () {
-    void endAccount({
-      String deviceName = 'device a',
-      String userName = defaultUserName,
-    }) {
+    void endAccount() {
       checks
-        ..checkStep(
-          observed(
-            name: deviceName,
-            userName: userName,
-            isSignedIn: false,
-            snapshot: emptySnapshot(),
-          ),
-        )
-        ..endAccount(userName);
+        ..checkStep(observed(isSignedIn: false, snapshot: emptySnapshot()))
+        ..endAccount(defaultUserName);
     }
 
     void recordOtherAccount() => recorder.record(
