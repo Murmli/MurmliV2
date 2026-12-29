@@ -92,6 +92,7 @@ void main() {
                 name: 'Me',
                 isOwner: true,
                 isOwn: true,
+                isOwnershipOffered: false,
                 colorIndex: null,
               ),
               ShoppingListMember(
@@ -99,6 +100,7 @@ void main() {
                 name: 'Ben',
                 isOwner: false,
                 isOwn: false,
+                isOwnershipOffered: false,
                 colorIndex: 0,
               ),
             ],

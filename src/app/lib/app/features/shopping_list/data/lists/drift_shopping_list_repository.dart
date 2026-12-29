@@ -116,6 +116,7 @@ class DriftShoppingListRepository implements ShoppingListRepository {
           name: member.name,
           isOwner: member.role == _ownerRole,
           isOwn: member.isOwn,
+          isOwnershipOffered: member.ownershipOffered,
           colorIndex: member.isOwn ? null : otherIds.indexOf(member.memberId),
         ),
     };

@@ -23,6 +23,7 @@ List<ShoppingListMember> sampleMembers(int count, {bool isOwner = true}) => [
     name: 'Mira',
     isOwner: isOwner,
     isOwn: true,
+    isOwnershipOffered: false,
     colorIndex: null,
   ),
   for (final (index, name) in _otherNames.take(count - 1).indexed)
@@ -31,6 +32,7 @@ List<ShoppingListMember> sampleMembers(int count, {bool isOwner = true}) => [
       name: name,
       isOwner: !isOwner && index == 0,
       isOwn: false,
+      isOwnershipOffered: false,
       colorIndex: index,
     ),
 ];

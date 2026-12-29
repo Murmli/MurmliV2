@@ -443,12 +443,14 @@ Map<String, Object?> serverMember(
   String memberId, {
   String name = 'Member',
   bool isOwn = false,
+  bool ownershipOffered = false,
 }) => {
   'memberId': memberId,
   'name': name,
   'role': isOwn ? 'owner' : 'member',
   'state': 'active',
   'isOwn': isOwn,
+  'ownershipOffered': ownershipOffered,
 };
 
 Map<String, Object?> commandResult(

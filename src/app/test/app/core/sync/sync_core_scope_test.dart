@@ -117,6 +117,46 @@ void main() {
     expect(await memberIdsOfBoard(), isEmpty);
   });
 
+  test(
+    'runRound stores an offer of the ownership to a member and drops it once '
+    'the server no longer names it',
+    () async {
+      Map<String, Object?> blockWithOffer({required bool ownershipOffered}) =>
+          scopeBlock(
+            _boardId,
+            kind: 'testBoard',
+            members: [
+              serverMember('own-member', isOwn: true),
+              serverMember('other-member', ownershipOffered: ownershipOffered),
+            ],
+          );
+      Future<List<String>> offeredMemberIds() async => [
+        for (final member in await harness.core.watchMembers(_boardId).first)
+          if (member.ownershipOffered) member.memberId,
+      ];
+      await harness.completeFirstRound(scopes: [boardBlock()]);
+      harness.server
+        ..answer(
+          (_) => harness.response(
+            token: 'second-token',
+            scopes: [blockWithOffer(ownershipOffered: true)],
+          ),
+        )
+        ..answer(
+          (_) => harness.response(
+            token: 'third-token',
+            scopes: [blockWithOffer(ownershipOffered: false)],
+          ),
+        );
+
+      await harness.core.runRound();
+      expect(await offeredMemberIds(), ['other-member']);
+
+      await harness.core.runRound();
+      expect(await offeredMemberIds(), isEmpty);
+    },
+  );
+
   group('runRound with a removed scope', () {
     setUp(() async {
       await harness.completeFirstRound(scopes: [boardBlock()]);

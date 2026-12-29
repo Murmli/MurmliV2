@@ -202,6 +202,7 @@ Json listBlock(
       'role': 'owner',
       'state': 'active',
       'isOwn': true,
+      'ownershipOffered': false,
     },
   ],
 };

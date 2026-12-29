@@ -43,6 +43,7 @@ ShoppingListMember _person([String name = 'Anna']) => ShoppingListMember(
   name: name,
   isOwner: false,
   isOwn: false,
+  isOwnershipOffered: false,
   colorIndex: 0,
 );
 

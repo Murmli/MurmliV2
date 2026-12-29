@@ -69,6 +69,7 @@ void main() {
       'role': 'owner',
       'state': 'active',
       'isOwn': true,
+      'ownershipOffered': false,
     };
     return snapshot;
   }

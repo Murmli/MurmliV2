@@ -207,6 +207,7 @@ class SyncResponseApplier {
                 role: member.role,
                 state: member.state.name,
                 isOwn: member.isOwn,
+                ownershipOffered: Value(member.ownershipOffered),
               ),
             );
       }
