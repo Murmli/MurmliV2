@@ -11,6 +11,22 @@ const _clockAheadTolerance = Duration(minutes: 5);
 // The simulation environment keeps its data for one hour only.
 const _retention = Duration(hours: 1);
 
+/// Whether the server may decide so about a command of a user with [access].
+bool isAllowedWith(ScopeAccess access, RecordedResult result) {
+  final RecordedResult(:command, :reason) = result;
+  final lacksAccess =
+      access == ScopeAccess.none ||
+      access == ScopeAccess.member && command.isListDeletion;
+  return switch (result.status) {
+    SyncResultStatus.applied || SyncResultStatus.ignored =>
+      !lacksAccess &&
+          (access != ScopeAccess.missingScope || command.isListCreation),
+    SyncResultStatus.rejected when reason == SyncRejectionReason.noAccess =>
+      lacksAccess || access == ScopeAccess.missingScope,
+    _ => true,
+  };
+}
+
 /// Judges whether the server may reject what it rejects and accept what it
 /// accepts. Only a command written while the clock of its device was
 /// uncorrected may miss the time limits: from a change of that clock until the
@@ -90,12 +106,11 @@ class DecisionRules {
       response.results.forEach(_rememberList);
 
   /// Has to see every answered exchange of all devices in their order, or
-  /// first [noteLists] all whose order is unknown. The [access] is null where
-  /// no user shares a list and the order of the devices is unknown.
+  /// first [noteLists] all whose order is unknown.
   List<String> judge(
     SyncExchange exchange,
     RecordedResponse response, {
-    AnswerAccess? access,
+    required AnswerAccess access,
   }) {
     final failures = <String>[];
     if (exchange.parkedCommand case final parked? when parked.isListCreation) {
@@ -104,10 +119,12 @@ class DecisionRules {
     final lostListIds = {..._lostListIds};
     for (final (index, result) in response.results.indexed) {
       final RecordedResult(:command, :status, :reason) = result;
-      if (!result.isFinal || !_memory.decidedCommandIds.add(command.id)) {
+      if (!result.isFinal ||
+          result.isRepetition ||
+          !_memory.decidedCommandIds.add(command.id)) {
         continue;
       }
-      final scopeAccess = access?.beforeResults[index];
+      final scopeAccess = access.beforeResults[index];
       if (_findViolation(
             result,
             response.serverTime,
@@ -137,9 +154,8 @@ class DecisionRules {
       _rememberList(result);
     }
     for (final scope in response.removedScopes) {
-      final loss = access?.losses[scope.scopeId];
-      if (access != null &&
-          (loss == ScopeLoss.byOwnAccount) != scope.removedByOwnAccount) {
+      final loss = access.losses[scope.scopeId];
+      if ((loss == ScopeLoss.byOwnAccount) != scope.removedByOwnAccount) {
         failures.add(
           'decisions: ${exchange.deviceName}: the scope ${scope.scopeId} was '
           'removed by '
@@ -174,7 +190,7 @@ class DecisionRules {
     RecordedResult result,
     int serverTime, {
     required Set<String> lostListIds,
-    required ScopeAccess? access,
+    required ScopeAccess access,
   }) {
     final RecordedResult(:command, :reason) = result;
     final isRejected = result.status == SyncResultStatus.rejected;
@@ -187,22 +203,19 @@ class DecisionRules {
           ? null
           : 'although the clock of its device was corrected';
     }
+    if (!isRejected) {
+      return isAllowedWith(access, result)
+          ? null
+          : 'although the user lacked the access';
+    }
     final targetsMissingList =
         _memory.rejectedListIds.contains(command.scopeId) ||
         _memory.deletedListIds.contains(command.scopeId) ||
         _isKeptFromServer(command.scopeId) ||
         lostListIds.contains(command.scopeId);
-    final lacksAccess =
-        access == ScopeAccess.none ||
-        access == ScopeAccess.member && command.isListDeletion;
-    if (!isRejected) {
-      return lacksAccess ||
-              access == ScopeAccess.missingScope && !command.isListCreation
-          ? 'although the user lacked the access'
-          : null;
-    }
     return reason == SyncRejectionReason.noAccess &&
-            (targetsMissingList || lacksAccess)
+            isAllowedWith(access, result) &&
+            (access != ScopeAccess.missingScope || targetsMissingList)
         ? null
         : 'without a cause';
   }

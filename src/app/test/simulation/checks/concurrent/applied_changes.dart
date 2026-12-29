@@ -3,8 +3,11 @@ import 'package:app/app/core/sync/protocol/sync_request.dart';
 import 'package:app/app/core/sync/protocol/sync_response.dart';
 
 import '../../device/device_snapshot.dart';
+import '../../recording/membership/membership_operation.dart';
+import '../../recording/order/event_span.dart';
 import '../../recording/sync_book.dart';
 import '../expected_rows.dart';
+import '../membership/expected_membership.dart';
 import 'changed_record.dart';
 
 /// What the final results of the commands of all users demand of the server, in
@@ -20,14 +23,7 @@ class AppliedChanges {
         key: record.copy(),
     })
     .._ignored.addAll(other._ignored)
-    .._lostRecords.addAll(other._lostRecords)
-    .._ignoredAtLostRecords.addAll(other._ignoredAtLostRecords)
-    .._userNamesByScopeId.addAll(other._userNamesByScopeId)
-    .._personalScopeIdsByUserName.addAll(other._personalScopeIdsByUserName)
-    .._profileRows.addAll(other._profileRows)
-    .._listTimes.addAll(other._listTimes)
-    .._usersWithFirstList.addAll(other._usersWithFirstList)
-    .._members.addAll(other._members);
+    .._lostRecords.addAll(other._lostRecords);
 
   final _records = <RecordKey, ChangedRecord>{};
   final _ignored = <({String writer, SyncRequestCommand command})>[];
@@ -35,26 +31,6 @@ class AppliedChanges {
   /// The records created between the snapshot and the restore, also those
   /// deleted again.
   final _lostRecords = <RecordKey>{};
-
-  /// By command id. A device that missed the answer gets the same result again,
-  /// even once the record exists again.
-  final _ignoredAtLostRecords = <String>{};
-
-  final _userNamesByScopeId = <String, String>{};
-
-  final _personalScopeIdsByUserName = <String, String>{};
-
-  /// Rows by scope id, from the first answer that names each: nothing changes
-  /// them during a run.
-  final _profileRows = <String, Map<String, Object?>>{};
-
-  /// The time of the first answer that names each list, in their order.
-  final _listTimes = <String, int>{};
-
-  final _usersWithFirstList = <String>{};
-
-  /// Rows by scope id and key.
-  final _members = <String, Map<String, Map<String, Object?>>>{};
 
   /// The state after the server went back to [snapshot].
   AppliedChanges restoredTo(AppliedChanges snapshot) => AppliedChanges.copyOf(
@@ -65,135 +41,128 @@ class AppliedChanges {
   /// before it created one of the lost records again.
   void forgetRecreatedRecords() => _lostRecords.removeAll(_createdRecords);
 
-  /// Has to see the answers to all devices, also those they never received.
-  /// Reports access to the scopes of another user.
-  List<String> add(SyncExchange exchange, RecordedResponse response) {
-    final SyncExchange(:deviceName, :userName) = exchange;
-    final failures = [
-      for (final result in response.results)
-        ..._addResult(result, writer: deviceName, userName: userName),
-      for (final scopeId in [
-        for (final scope in response.removedScopes) scope.scopeId,
-        for (final block in response.scopes) block.scopeId,
-      ])
-        ..._assignScope(scopeId, reader: deviceName, userName: userName),
-    ];
-    for (final block in response.scopes) {
-      if (block.kind == personalKind) {
-        _personalScopeIdsByUserName.putIfAbsent(userName, () => block.scopeId);
-        for (final record in block.records) {
-          if (record.dataType == accountProfile) {
-            _profileRows.putIfAbsent(
-              block.scopeId,
-              () => rowOf(
-                accountProfile,
-                scopeId: block.scopeId,
-                recordId: record.id,
-                fields: record.fields! as Map<String, Object?>,
-                createdAt: 0,
-                changedAt: 0,
-                changedBy: null,
-              ),
-            );
-          }
-        }
-      } else {
-        _listTimes.putIfAbsent(block.scopeId, () => response.serverTime);
+  /// Has to see the answers to all devices, also those they never received, in
+  /// the order in which they ended.
+  void add(SyncExchange exchange, RecordedResponse response) {
+    for (final result in response.results) {
+      // The answer with the decision counts.
+      if (!result.isRepetition) {
+        _addResult(
+          result,
+          writer: exchange.deviceName,
+          userName: exchange.userName,
+          span: exchange.span,
+        );
       }
-      _members[block.scopeId] = {
-        for (final member in block.members)
-          '${block.scopeId}/${member.memberId}': memberRowOf(
-            member,
-            scopeId: block.scopeId,
-          ),
-      };
     }
-    return failures;
   }
 
-  /// Has to see the writes of the server in their order. Reports access to the
-  /// scopes of another user.
-  List<String> addServerWrite(
-    RecordedResult result, {
-    required String userName,
-  }) => _addResult(result, writer: serverWriter, userName: userName);
-
-  /// Forgets the account of the user, who may get a new one. No restore may
-  /// follow, because it would bring the account back.
-  void endAccount(String userName) {
-    bool isEnded(String scopeId) => _userNamesByScopeId[scopeId] == userName;
-    _records.removeWhere((_, record) => isEnded(record.scopeId));
-    _ignored.removeWhere((ignored) => isEnded(ignored.command.scopeId));
-    _profileRows.removeWhere((scopeId, _) => isEnded(scopeId));
-    _listTimes.removeWhere((listId, _) => isEnded(listId));
-    _members.removeWhere((scopeId, _) => isEnded(scopeId));
-    _personalScopeIdsByUserName.remove(userName);
-    _usersWithFirstList.remove(userName);
-    _userNamesByScopeId.removeWhere((_, scopeUser) => scopeUser == userName);
+  /// The server creates one list of each account by itself, without a name. Has
+  /// to run once [add] saw every create of a list the answer names.
+  void addFirstLists(SyncExchange exchange, RecordedResponse response) {
+    for (final block in response.scopes) {
+      final creation = SyncRequestCommand(
+        id: 'creation of the first list',
+        kind: 'create',
+        scopeId: block.scopeId,
+        dataType: shoppingList,
+        recordId: block.scopeId,
+        time: response.serverTime,
+        fields: const {'name': ''},
+      );
+      if (block.kind == shoppingList &&
+          _records[_keyOf(creation)]?.creation == null) {
+        _recordOf(creation).add((
+          command: creation,
+          userName: exchange.userName,
+          span: exchange.span,
+        ));
+      }
+    }
   }
 
-  /// The first exchange that names a scope assigns it.
-  List<String> _assignScope(
-    String scopeId, {
-    required String reader,
-    required String userName,
+  /// Has to see the writes of the server in their order.
+  void addServerWrite(RecordedResult result, {required String userName}) =>
+      _addResult(result, writer: serverWriter, userName: userName, span: null);
+
+  /// Whether an item of the list names the user when the server processes the
+  /// [operation], or without one while no request is open.
+  EntryReference referenceTo(
+    String listId,
+    String userName,
+    MembershipOperation? operation,
+  ) {
+    final references = {
+      for (final MapEntry(:key, value: record) in _records.entries)
+        // The list itself names nobody.
+        if (key.dataType == shoppingListItem && record.scopeId == listId)
+          record.referenceTo(userName, span: operation?.span),
+    };
+    return references.contains(EntryReference.certain)
+        ? EntryReference.certain
+        : references.contains(EntryReference.possible)
+        ? EntryReference.possible
+        : EntryReference.none;
+  }
+
+  /// Forgets the scopes that ended with the account of the user. What remains
+  /// of the account belongs to [formerName] from now on. No restore may follow,
+  /// because it would bring the account back.
+  void endAccount(
+    String userName, {
+    required Set<String> endedScopeIds,
+    required String formerName,
   }) {
-    final scopeUser = _userNamesByScopeId.putIfAbsent(scopeId, () => userName);
-    return [
-      if (scopeUser != userName)
-        'access: $reader of $userName has access to the scope $scopeId of '
-            '$scopeUser',
-    ];
+    _records.removeWhere((_, record) => endedScopeIds.contains(record.scopeId));
+    _ignored.removeWhere(
+      (ignored) => endedScopeIds.contains(ignored.command.scopeId),
+    );
+    for (final record in _records.values) {
+      record.replaceUser(userName, by: formerName);
+    }
   }
 
-  List<String> _addResult(
+  void _addResult(
     RecordedResult result, {
     required String writer,
     required String userName,
+    required EventSpan? span,
   }) {
     final RecordedResult(:command, :status) = result;
     if (status == SyncResultStatus.applied) {
-      _recordOf(command).add(command);
-    } else if (status == SyncResultStatus.ignored) {
-      if (command.kind != 'create' && _lostRecords.contains(_keyOf(command))) {
-        _ignoredAtLostRecords.add(command.id);
-      } else if (!_ignoredAtLostRecords.contains(command.id)) {
-        _ignored.add((writer: writer, command: command));
-      }
-    } else {
-      return const [];
+      _recordOf(command)
+          .add((command: command, userName: userName, span: span));
+    } else if (status == SyncResultStatus.ignored &&
+        (command.kind == 'create' || !_lostRecords.contains(_keyOf(command)))) {
+      _ignored.add((writer: writer, command: command));
     }
-    return _assignScope(command.scopeId, reader: writer, userName: userName);
   }
 
-  /// Expects a device of the user that knows the final state.
+  /// Expects a device that knows the final state. The [scopes] are what its user
+  /// has to see besides the records.
   List<String> checkState(
     String deviceName,
     DeviceSnapshot snapshot, {
-    required String userName,
-  }) {
-    _addFirstLists();
-    return [
-      for (final difference in describeDifferences(
-        firstName: deviceName,
-        first: snapshot,
-        secondName: 'the applied changes',
-        second: _expect(snapshot, userName: userName),
-      ))
-        'final state: $difference',
-    ];
-  }
+    required DeviceSnapshot scopes,
+    required String? Function(String userName, {required String listId})
+    memberIdOf,
+  }) => [
+    for (final difference in describeDifferences(
+      firstName: deviceName,
+      first: snapshot,
+      secondName: 'the applied changes',
+      second: _expect(snapshot, scopes: scopes, memberIdOf: memberIdOf),
+    ))
+      'final state: $difference',
+  ];
 
-  List<String> checkIgnored() {
-    _addFirstLists();
-    return [
-      for (final (:writer, :command) in _ignored)
-        if (!_isJustlyIgnored(command))
-          'ignored: $writer: the server ignored command '
-              '${command.id} (${command.kind} ${command.dataType} '
-              '${command.recordId}) although it should have won',
-    ];
-  }
+  List<String> checkIgnored() => [
+    for (final (:writer, :command) in _ignored)
+      if (!_isJustlyIgnored(command))
+        'ignored: $writer: the server ignored command '
+            '${command.id} (${command.kind} ${command.dataType} '
+            '${command.recordId}) although it should have won',
+  ];
 
   RecordKey _keyOf(SyncRequestCommand command) =>
       (dataType: command.dataType, recordId: command.recordId);
@@ -206,72 +175,34 @@ class AppliedChanges {
   Set<RecordKey> get _createdRecords => {
     for (final MapEntry(:key, value: record) in _records.entries)
       if (record.creation != null) key,
-    // No command creates the first list of an account.
-    for (final listId in _listTimes.keys)
-      (dataType: shoppingList, recordId: listId),
   };
 
-  /// The server creates one list of each account by itself, without a name.
-  /// Which one it is shows only when no create of it was applied.
-  void _addFirstLists() {
-    for (final MapEntry(key: listId, value: time) in _listTimes.entries) {
-      final key = (dataType: shoppingList, recordId: listId);
-      if (_records[key]?.creation == null &&
-          _usersWithFirstList.add(_userNamesByScopeId[listId]!)) {
-        final creation = SyncRequestCommand(
-          id: 'creation of the first list',
-          kind: 'create',
-          scopeId: listId,
-          dataType: shoppingList,
-          recordId: listId,
-          time: time,
-          fields: const {'name': ''},
-        );
-        _recordOf(creation).add(creation);
-      }
-    }
-  }
-
-  /// Where equal times leave the order open, the result follows [snapshot].
-  DeviceSnapshot _expect(DeviceSnapshot snapshot, {required String userName}) {
-    final expected = emptySnapshot();
-    final scopes = {
-      ?_personalScopeIdsByUserName[userName]: personalKind,
-      for (final MapEntry(:key, value: record) in _records.entries)
-        if (key.dataType == shoppingList &&
-            record.exists &&
-            _userNamesByScopeId[record.scopeId] == userName)
-          record.scopeId: shoppingList,
+  /// Where equal times or overlapping requests leave the order open, the result
+  /// follows [snapshot].
+  DeviceSnapshot _expect(
+    DeviceSnapshot snapshot, {
+    required DeviceSnapshot scopes,
+    required String? Function(String userName, {required String listId})
+    memberIdOf,
+  }) {
+    final expected = {
+      for (final MapEntry(key: table, value: rows) in scopes.entries)
+        table: {...rows},
     };
-    for (final MapEntry(key: scopeId, value: kind) in scopes.entries) {
-      expected[$SyncScopesTable.$name]![scopeId] = SyncScope(
-        scopeId: scopeId,
-        kind: kind,
-      ).toJson();
-      expected[$SyncMembersTable.$name]!.addAll(_members[scopeId] ?? const {});
-      if (_profileRows[scopeId] case final row?) {
-        expected[tableOf(accountProfile)]![scopeId] = row;
-      }
-    }
     for (final MapEntry(:key, value: record) in _records.entries) {
-      if (!record.exists || !scopes.containsKey(record.scopeId)) {
+      if (!record.exists ||
+          !scopes[$SyncScopesTable.$name]!.containsKey(record.scopeId)) {
         continue;
       }
       final table = tableOf(key.dataType);
       expected[table]![key.recordId] = record.expectRow(
         key,
         actual: snapshot[table]![key.recordId] ?? const {},
-        // Every command in a scope comes from its only user.
-        changedBy: _ownMemberIdOf(record.scopeId),
+        memberIdOf: (userName) => memberIdOf(userName, listId: record.scopeId),
       );
     }
     return expected;
   }
-
-  String? _ownMemberIdOf(String scopeId) => [
-    for (final member in (_members[scopeId] ?? const {}).values)
-      if (member['isOwn'] == true) member['memberId']! as String,
-  ].singleOrNull;
 
   bool _isJustlyIgnored(SyncRequestCommand command) {
     final record = _records[_keyOf(command)];

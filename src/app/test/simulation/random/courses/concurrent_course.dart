@@ -2,6 +2,7 @@ import 'dart:collection';
 
 import '../../checks/concurrent/concurrent_checks.dart';
 import '../../checks/device_observation.dart';
+import '../../checks/membership/sharing_attempt.dart';
 import '../../device/simulated_device.dart';
 import '../../environment/request_hold.dart';
 import '../../recording/sync_book.dart';
@@ -13,13 +14,17 @@ import 'run_course.dart';
 import 'step_batch.dart';
 
 /// The devices take their steps of a batch at the same time, each its own in
-/// their order. A held round overlaps the following step of its device.
+/// their order. A held round overlaps the following step of its device. What a
+/// device does to its shared lists follows its step, but only once its held
+/// round has ended.
 class ConcurrentCourse extends RunCourse {
   ConcurrentCourse(super.parts, {required super.parking});
 
   late final _checks = ConcurrentChecks(
     parts.simulation.book,
     onRejection: parts.counts.rejections.add,
+    onSharingEffect: parts.counts.sharing.effects.add,
+    onSharingOverlap: parts.counts.sharing.overlaps.add,
   );
   var _hasFailedStep = false;
 
@@ -30,6 +35,25 @@ class ConcurrentCourse extends RunCourse {
   Future<void> checkDevice(SimulatedDevice device) async {
     _noteStep(device);
     _checks.checkBatch([await observeDevice(device)]);
+  }
+
+  @override
+  void noteAttempt(
+    SharingAttempt attempt, {
+    required DeviceObservation device,
+    required int begin,
+  }) {
+    _noteStep(
+      parts.devices.singleWhere(
+        (candidate) => candidate.name == attempt.deviceName,
+      ),
+    );
+    _checks.noteAttempt(
+      attempt,
+      begin: begin,
+      device: device,
+      serverTime: parts.simulation.clock.now,
+    );
   }
 
   @override
@@ -128,6 +152,7 @@ class ConcurrentCourse extends RunCourse {
     while (remaining.isNotEmpty) {
       final drawn = remaining.removeFirst();
       final origin = _originOf(drawn, device);
+      final taken = [drawn];
       await _noteFailure(origin, () async {
         final action = await planStep(device, drawn);
         final point = drawn.hold;
@@ -145,13 +170,22 @@ class ConcurrentCourse extends RunCourse {
           following: remaining.first,
         );
         if (heldRoundAction != HeldRoundAction.none) {
-          remaining.removeFirst();
+          taken.add(remaining.removeFirst());
         }
         parts.counts
           ..heldRounds.add(point)
           ..heldRoundActions.add(heldRoundAction);
       });
       _noteStep(device);
+      for (final step in taken) {
+        if (step.sharing case final sharing?) {
+          final sharingOrigin = _originOf(step, device);
+          await _noteFailure(
+            sharingOrigin,
+            () => share(device, sharing, origin: sharingOrigin),
+          );
+        }
+      }
     }
   }
 

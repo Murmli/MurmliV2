@@ -3,32 +3,55 @@ import 'dart:math';
 
 import 'package:app/app/core/sync/protocol/sync_request.dart';
 
+import '../../recording/order/event_span.dart';
 import '../expected_rows.dart';
+import '../membership/expected_membership.dart';
+
+/// An applied command. A write of the server has no [span], because nothing
+/// asks for its order.
+typedef AppliedChange = ({
+  SyncRequestCommand command,
+  String userName,
+  EventSpan? span,
+});
 
 class ChangedRecord {
   ChangedRecord(this.scopeId);
 
   final String scopeId;
-  final _changes = <SyncRequestCommand>[];
-  SyncRequestCommand? creation;
-  var isDeleted = false;
+
+  /// Those of one exchange in their order.
+  final _changes = <AppliedChange>[];
+  AppliedChange? creation;
+  AppliedChange? _deletion;
 
   ChangedRecord copy() => ChangedRecord(scopeId)
     .._changes.addAll(_changes)
     ..creation = creation
-    ..isDeleted = isDeleted;
+    .._deletion = _deletion;
+
+  bool get isDeleted => _deletion != null;
 
   bool get exists => creation != null && !isDeleted;
 
-  void add(SyncRequestCommand command) {
-    if (command.kind == 'delete') {
-      isDeleted = true;
+  void add(AppliedChange change) {
+    final kind = change.command.kind;
+    if (kind == 'delete') {
+      _deletion ??= change;
       return;
     }
-    if (command.kind == 'create') {
-      creation ??= command;
+    if (kind == 'create') {
+      creation ??= change;
     }
-    _changes.add(command);
+    _changes.add(change);
+  }
+
+  void replaceUser(String userName, {required String by}) {
+    AppliedChange renamed(AppliedChange change) => change.userName == userName
+        ? (command: change.command, userName: by, span: change.span)
+        : change;
+    _changes.setAll(0, _changes.map(renamed).toList());
+    creation = creation == null ? null : renamed(creation!);
   }
 
   bool outdates(SyncRequestCommand command) =>
@@ -38,31 +61,92 @@ class ChangedRecord {
             _changesOf(group).any((change) => change.time > command.time),
       );
 
+  /// The users whose change the server can have processed last.
+  Set<String> get _possibleLastUsers => {
+    for (final change in _changes)
+      if (!_changes.any((other) => _cameBefore(change, other))) change.userName,
+  };
+
+  /// Whether the record names the user as its creator or as who changed it last
+  /// when the server processes the request of [span], without one while no
+  /// request is open.
+  EntryReference referenceTo(String userName, {required EventSpan? span}) {
+    bool canPrecede(AppliedChange change) =>
+        span == null || !span.endedBefore(change.span!);
+    bool mustPrecede(AppliedChange change) =>
+        span == null || change.span!.endedBefore(span);
+
+    final creation = this.creation;
+    final deletion = _deletion;
+    if (creation == null ||
+        !canPrecede(creation) ||
+        deletion != null && mustPrecede(deletion)) {
+      return EntryReference.none;
+    }
+    final isCreator = creation.userName == userName;
+    final others = _changes.where(
+      (change) => change.userName != userName && canPrecede(change),
+    );
+    final own = _changes.where(
+      (change) => change.userName == userName && canPrecede(change),
+    );
+    final canBeLast = own.any(
+      (change) => !others.any(
+        (other) => mustPrecede(other) && _cameBefore(change, other),
+      ),
+    );
+    if (!isCreator && !canBeLast) {
+      return EntryReference.none;
+    }
+    final mustBeLast = own.any(
+      (change) =>
+          mustPrecede(change) &&
+          others.every((other) => _cameBefore(other, change)),
+    );
+    return (deletion == null || !canPrecede(deletion)) &&
+            (isCreator && mustPrecede(creation) || mustBeLast)
+        ? EntryReference.certain
+        : EntryReference.possible;
+  }
+
+  /// Provably, whatever the order of the requests that overlapped.
+  bool _cameBefore(AppliedChange first, AppliedChange second) =>
+      identical(first.span, second.span)
+      ? _changes.indexOf(first) < _changes.indexOf(second)
+      : first.span!.endedBefore(second.span!);
+
   Map<String, Object?> expectRow(
     RecordKey key, {
     required Map<String, Object?> actual,
-    required String? changedBy,
+    required String? Function(String userName) memberIdOf,
   }) {
-    final times = {for (final change in _changes) change.time};
+    final commands = [for (final change in _changes) change.command];
+    final times = {for (final command in commands) command.time};
     final changedAt = actual['changedAt'];
+    // Only an item has the field.
+    final memberIds = key.dataType == shoppingListItem
+        ? _possibleLastUsers.map(memberIdOf)
+        : const <String?>[];
     Map<String, Object?> rowWith(Map<String, Object?> fields) => rowOf(
       key.dataType,
       scopeId: scopeId,
       recordId: key.recordId,
       fields: fields,
-      createdAt: creation!.time,
+      createdAt: creation!.command.time,
       // That of the change the server processed last.
       changedAt: times.contains(changedAt)
           ? changedAt! as int
           : times.reduce(max),
-      changedBy: changedBy,
+      changedBy: memberIds.contains(actual['changedBy'])
+          ? actual['changedBy'] as String?
+          : memberIds.lastOrNull,
     );
 
-    final fields = {...?creation!.fields};
+    final fields = {...?creation!.command.fields};
     for (final group in fieldGroupsOf(key.dataType)) {
       final newest = [
-        for (final change in _newestChangesOf(group))
-          {for (final field in group) field: change.fields![field]},
+        for (final command in _newestChangesOf(group))
+          {for (final field in group) field: command.fields![field]},
       ];
       if (newest.isEmpty) {
         continue;
@@ -76,7 +160,7 @@ class ChangedRecord {
         }, orElse: () => newest.last),
       );
     }
-    _changes.map(serverFieldsIn).forEach(fields.addAll);
+    commands.map(serverFieldsIn).forEach(fields.addAll);
     return rowWith(fields);
   }
 
@@ -84,9 +168,10 @@ class ChangedRecord {
     command.dataType,
   ).where((group) => group.any((command.fields ?? const {}).containsKey));
 
-  Iterable<SyncRequestCommand> _changesOf(List<String> group) => _changes.where(
-    (change) => group.any((change.fields ?? const {}).containsKey),
-  );
+  Iterable<SyncRequestCommand> _changesOf(List<String> group) => [
+    for (final AppliedChange(:command) in _changes)
+      if (group.any((command.fields ?? const {}).containsKey)) command,
+  ];
 
   Iterable<SyncRequestCommand> _newestChangesOf(List<String> group) {
     final changes = _changesOf(group);

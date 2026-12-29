@@ -60,7 +60,6 @@ Iterable<DrawnStep> drawSteps(
   );
   for (var number = 1; number <= count; number++) {
     final clockChange = clockGenerator.next();
-    final sharing = pickSharing(sharingGenerator.next());
     final hold = pickHold(holdGenerator.next());
     yield (
       number: number,
@@ -76,7 +75,7 @@ Iterable<DrawnStep> drawSteps(
           ? DatabaseEvent.restore
           : null,
       accountDeletion: number == accountDeletionStep ? accountDeletion : null,
-      sharing: mode == SimulationMode.sequential ? sharing : null,
+      sharing: pickSharing(sharingGenerator.next()),
     );
   }
 }

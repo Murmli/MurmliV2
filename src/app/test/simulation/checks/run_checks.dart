@@ -202,9 +202,9 @@ class RunChecks {
       final visibleScopeIds = _expectedState.visibleScopeIds(exchange.userName);
       failures
         ..addAll(_resultRule.check(exchange, response))
-        ..addAll(_decisionRules.judge(exchange, response, access: access))
+        ..addAll(_decisionRules.judge(exchange, response, access: access!))
         ..addAll(
-          _noticeRule.checkRemovals(
+          checkRemovals(
             exchange,
             response,
             knownScopeIds: knownScopeIds,

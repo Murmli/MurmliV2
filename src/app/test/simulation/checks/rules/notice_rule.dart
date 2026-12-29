@@ -5,8 +5,41 @@ import 'package:app/app/core/sync/sync_notice.dart';
 import '../../recording/sync_book.dart';
 import '../device_observation.dart';
 
-/// A device has exactly the notices the answers it received demand, and the
-/// answers remove exactly what its user no longer sees.
+/// An answer removes exactly what its user no longer sees, also a lost one. The
+/// device knows the [knownScopeIds] from its last received answer, whose token
+/// it sent, and has to have the [visibleScopeIds] after this one.
+List<String> checkRemovals(
+  SyncExchange exchange,
+  RecordedResponse response, {
+  required Set<String> knownScopeIds,
+  required Set<String> visibleScopeIds,
+}) {
+  final removedScopeIds = {
+    for (final scope in response.removedScopes) scope.scopeId,
+  };
+  final targetedScopeIds = {
+    for (final command in exchange.commands) command.scopeId,
+  };
+  return [
+    // Without a token the server cannot know what the device has.
+    if (exchange.hasToken || !response.coversAllScopes)
+      for (final scopeId in knownScopeIds)
+        if (!visibleScopeIds.contains(scopeId) &&
+            !removedScopeIds.contains(scopeId))
+          'notices: ${exchange.deviceName}: the answer does not remove the '
+              'scope $scopeId, which its user has lost',
+    for (final scopeId in removedScopeIds)
+      if (visibleScopeIds.contains(scopeId))
+        'notices: ${exchange.deviceName}: the answer removes the scope '
+            '$scopeId, which its user still sees'
+      else if (!knownScopeIds.contains(scopeId) &&
+          !targetedScopeIds.contains(scopeId))
+        'notices: ${exchange.deviceName}: the answer removes the scope '
+            '$scopeId, which the device does not know',
+  ];
+}
+
+/// A device has exactly the notices the answers it received demand.
 class NoticeRule {
   final _expectedNotices = <String, List<String>>{};
 
@@ -53,40 +86,6 @@ class NoticeRule {
         ),
       );
     }
-  }
-
-  /// Has to see every answer to a device, also a lost one. The device knows the
-  /// [knownScopeIds] from its last received answer, whose token it sent, and
-  /// has to have the [visibleScopeIds] after this one.
-  List<String> checkRemovals(
-    SyncExchange exchange,
-    RecordedResponse response, {
-    required Set<String> knownScopeIds,
-    required Set<String> visibleScopeIds,
-  }) {
-    final removedScopeIds = {
-      for (final scope in response.removedScopes) scope.scopeId,
-    };
-    final targetedScopeIds = {
-      for (final command in exchange.commands) command.scopeId,
-    };
-    return [
-      // Without a token the server cannot know what the device has.
-      if (exchange.hasToken || !response.coversAllScopes)
-        for (final scopeId in knownScopeIds)
-          if (!visibleScopeIds.contains(scopeId) &&
-              !removedScopeIds.contains(scopeId))
-            'notices: ${exchange.deviceName}: the answer does not remove the '
-                'scope $scopeId, which its user has lost',
-      for (final scopeId in removedScopeIds)
-        if (visibleScopeIds.contains(scopeId))
-          'notices: ${exchange.deviceName}: the answer removes the scope '
-              '$scopeId, which its user still sees'
-        else if (!knownScopeIds.contains(scopeId) &&
-            !targetedScopeIds.contains(scopeId))
-          'notices: ${exchange.deviceName}: the answer removes the scope '
-              '$scopeId, which the device does not know',
-    ];
   }
 
   /// A sign-out removes every notice.

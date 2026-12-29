@@ -1,4 +1,5 @@
 import '../../checks/device_observation.dart';
+import '../../checks/membership/sharing_attempt.dart';
 import '../../device/simulated_device.dart';
 import '../../environment/accounts/simulated_user.dart';
 import '../../environment/simulation_bootstrap.dart';
@@ -17,6 +18,9 @@ import '../server_events/random_server_event.dart';
 import '../server_events/server_events.dart';
 import '../server_restore/random_server_restore.dart';
 import '../server_restore/restore_effects.dart';
+import '../sharing/operation_queue.dart';
+import '../sharing/random_sharing.dart';
+import '../sharing/sharing_actions.dart';
 import 'drawn_step.dart';
 
 /// What the courses of all modes act on.
@@ -35,6 +39,13 @@ abstract class RunCourse {
   final RandomParking parking;
 
   late final actions = DeviceActions(parts.simulation);
+  late final _sharing = SharingActions(
+    actions: actions,
+    book: parts.simulation.book,
+    protocol: parts.protocol,
+    counts: parts.counts.sharing,
+  );
+  final _operations = OperationQueue();
 
   /// Those of the current account of each user.
   final _serverEvents = <SimulatedUser, ServerEvents>{};
@@ -47,7 +58,7 @@ abstract class RunCourse {
   int? _exchangeCountAtRestore;
 
   /// Has to run once every device of the [user] is signed in to an account none
-  /// of them synced yet.
+  /// of them synced yet. Without a confirmed name the app lets nobody join.
   Future<void> startAccount(SimulatedUser user) async {
     final simulation = parts.simulation;
     final devices = devicesOf(user, parts.devices);
@@ -63,7 +74,41 @@ abstract class RunCourse {
       await checkDevice(device);
     }
     await actions.registerFirstList(devices.first);
+    await _operate(
+      devices.first,
+      () => _sharing.changeDisplayName(
+        devices.first,
+        origin: '$position, ${devices.first.name}',
+      ),
+    );
   }
+
+  /// Waits until no other device changes shared lists. The [origin] starts the
+  /// line of the protocol.
+  Future<void> share(
+    SimulatedDevice device,
+    RandomSharing drawn, {
+    required String origin,
+  }) => _operate(device, () => _sharing.take(device, drawn, origin: origin));
+
+  Future<void> _operate(
+    SimulatedDevice device,
+    Future<SharingAttempt?> Function() operation,
+  ) => _operations.run(device, () async {
+    final begin = parts.simulation.book.takeTick();
+    final attempt = await operation();
+    if (attempt != null) {
+      noteAttempt(attempt, device: await observeDevice(device), begin: begin);
+    }
+  });
+
+  /// Has to run right after the [attempt] of the [device], whose requests came
+  /// after the tick [begin].
+  void noteAttempt(
+    SharingAttempt attempt, {
+    required DeviceObservation device,
+    required int begin,
+  });
 
   /// Has to run while no request is open. The [origin] starts the lines of the
   /// protocol.

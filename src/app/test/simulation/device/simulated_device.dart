@@ -292,6 +292,8 @@ class SimulatedDevice {
     return first.fault;
   });
 
+  bool get isRoundHeld => _heldRound != null;
+
   /// Runs [step], whose next round is held at [point], and [meanwhile] while the
   /// request waits. [meanwhile] may end the hold, otherwise its end does.
   Future<void> holdRound(

@@ -284,17 +284,17 @@ void main() {
     expect(runs, contains((hasClockJump: false, hasRestore: true)));
   });
 
-  test('drawSteps_WhateverHappensInTheRun_SharesListsOnlyInSequential', () {
+  test('drawSteps_AnyMode_SharesListsAtTheSameSteps', () {
     // Seed 1 jumps and deletes an account, seed 4 goes back to a snapshot.
     for (final seed in [1, 2, 4]) {
+      final sharing = [
+        for (final drawn in draw(seed, count: 100)) drawn.sharing,
+      ];
+      expect(sharing, contains(isNotNull));
       for (final mode in SimulationMode.values) {
         expect(
-          draw(
-            seed,
-            count: 100,
-            mode: mode,
-          ).any((drawn) => drawn.sharing != null),
-          mode == SimulationMode.sequential,
+          draw(seed, count: 100, mode: mode).map((drawn) => drawn.sharing),
+          sharing,
         );
       }
     }

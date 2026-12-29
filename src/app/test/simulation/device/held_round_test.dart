@@ -19,6 +19,7 @@ import '../environment/network_fault.dart';
 import '../environment/request_hold.dart';
 import '../environment/sharing/invitation_secrets.dart';
 import '../environment/sharing/sharing_gate.dart';
+import '../random/sharing/operation_queue.dart';
 import '../recording/open_exchanges.dart';
 import '../recording/sync_book.dart';
 import '../simulated_device_setup.dart';
@@ -80,6 +81,28 @@ void main() {
 
         expect(sentCommandCounts(), [1, 1]);
         expect(device.ledger.openCommands, isEmpty);
+      });
+
+      test('lets the operations of others run and its own follow', () async {
+        final device = await deviceWithQueuedList();
+        final other = await deviceWithQueuedList();
+        final operations = OperationQueue();
+        final finished = <String>[];
+
+        await device.holdRound(
+          point,
+          step: device.synchronize,
+          meanwhile: () async {
+            expect(
+              () => operations.run(device, () async {}),
+              throwsA(isA<TestFailure>()),
+            );
+            await operations.run(other, () async => finished.add('other'));
+          },
+        );
+        await operations.run(device, () async => finished.add('own'));
+
+        expect(finished, ['other', 'own']);
       });
 
       test('with a fault may leave a change made meanwhile', () async {

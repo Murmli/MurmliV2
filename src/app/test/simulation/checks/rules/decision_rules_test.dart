@@ -1,6 +1,8 @@
 import 'package:app/app/core/sync/protocol/sync_response.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../recording/sync_book.dart';
+import '../membership/expected_membership.dart';
 import '../recorded_exchanges.dart';
 import 'decision_rules.dart';
 
@@ -35,7 +37,25 @@ void main() {
     rules = DecisionRules(onRejection: rejections.add);
   });
 
+  /// The history finds a list missing exactly where the server rejected.
+  List<String> judgeRecorded(SyncExchange exchange, {ScopeAccess? access}) =>
+      rules.judge(
+        exchange,
+        exchange.response!,
+        access: (
+          beforeResults: [
+            for (final result in exchange.response!.results)
+              access ??
+                  (result.status == SyncResultStatus.rejected
+                      ? ScopeAccess.missingScope
+                      : ScopeAccess.owner),
+          ],
+          losses: const {},
+        ),
+      );
+
   List<String> judge({
+    ScopeAccess? access,
     List<Json> commands = const [],
     List<Json>? results,
     List<Json> removedScopes = const [],
@@ -49,8 +69,7 @@ void main() {
       serverTime: serverTime,
       isReceived: isReceived,
     );
-    final exchange = recorder.book.exchanges.last;
-    return rules.judge(exchange, exchange.response!);
+    return judgeRecorded(recorder.book.exchanges.last, access: access);
   }
 
   List<String> judgeRename({
@@ -591,12 +610,55 @@ void main() {
     });
   });
 
+  group('access', () {
+    final rename = _rename(time: _serverTime);
+
+    for (final (access, isAllowed) in [
+      (ScopeAccess.owner, true),
+      (ScopeAccess.member, true),
+      (ScopeAccess.none, false),
+      (ScopeAccess.missingScope, false),
+    ]) {
+      test('judge_AppliedCommandWith_${access.name}_'
+          '${isAllowed ? 'IsJustified' : 'IsReported'}', () {
+        expect(
+          judge(commands: [rename], access: access),
+          isAllowed ? isEmpty : [contains('although the user lacked the')],
+        );
+      });
+    }
+
+    test('judge_RejectedCommandOfAMember_IsReported', () {
+      expect(
+        judge(
+          commands: [rename],
+          results: [resultOf(rename, 'rejected', reason: 'noAccess')],
+          access: ScopeAccess.member,
+        ),
+        [contains('rejected noAccess without a cause')],
+      );
+    });
+
+    test('judge_Repetition_IsNotJudgedAgain', () {
+      judge(commands: [rename], isReceived: false);
+
+      expect(
+        judge(
+          commands: [rename],
+          results: [repeatedResultOf(rename, 'applied')],
+          access: ScopeAccess.none,
+        ),
+        isEmpty,
+      );
+    });
+  });
+
   group('after parking', () {
     List<String> judgeParking(Json command) {
       recorder.park(command);
       return [
         for (final exchange in recorder.book.exchanges)
-          ...rules.judge(exchange, exchange.response!),
+          ...judgeRecorded(exchange),
       ];
     }
 
@@ -622,8 +684,7 @@ void main() {
         isReceived: false,
       );
       recorder.park(_createList);
-      final parking = recorder.book.exchanges.last;
-      expect(rules.judge(parking, parking.response!), isEmpty);
+      expect(judgeRecorded(recorder.book.exchanges.last), isEmpty);
 
       expect(judgeAnswerWithoutList(), [
         contains('without a cause'),
