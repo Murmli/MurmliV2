@@ -49,7 +49,7 @@ class ShoppingSectionRows extends StatelessWidget {
   @override
   Widget build(BuildContext context) => CardSliver(
     variant: variant,
-    startInset: CardSliverStartInset.flush,
+    inset: CardSliverInset.flush,
     sliver: DiffSliverList<ShoppingItem>(
       items: isExpanded ? items : const [],
       idOf: (item) => item.id,

@@ -21,6 +21,8 @@ class ShoppingItemAmount extends StatelessWidget {
     super.key,
   });
 
+  static const double rowEndInset = AppSpacing.space16;
+
   final String? quantity;
   final bool isChecked;
 
@@ -57,13 +59,7 @@ class ShoppingItemAmount extends StatelessWidget {
     );
     final amount = isStacked && quantity == null
         ? content
-        : _CheckTarget(
-            alignment: isStacked
-                ? AlignmentDirectional.centerStart
-                : AlignmentDirectional.centerEnd,
-            onTap: onTap,
-            child: content,
-          );
+        : _CheckTarget(isStacked: isStacked, onTap: onTap, child: content);
     if (person == null) {
       return amount;
     }
@@ -77,12 +73,12 @@ class ShoppingItemAmount extends StatelessWidget {
 
 class _CheckTarget extends StatelessWidget {
   const _CheckTarget({
-    required this.alignment,
+    required this.isStacked,
     required this.onTap,
     required this.child,
   });
 
-  final AlignmentDirectional alignment;
+  final bool isStacked;
   final VoidCallback onTap;
   final Widget child;
 
@@ -94,16 +90,23 @@ class _CheckTarget extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       excludeFromSemantics: true,
       onTap: onTap,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(
-          minWidth: kMinInteractiveDimension,
-          minHeight: kMinInteractiveDimension,
+      child: Padding(
+        padding: EdgeInsetsDirectional.only(
+          end: isStacked ? 0 : ShoppingItemAmount.rowEndInset,
         ),
-        child: Align(
-          alignment: alignment,
-          widthFactor: 1,
-          heightFactor: 1,
-          child: child,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minWidth: kMinInteractiveDimension,
+            minHeight: kMinInteractiveDimension,
+          ),
+          child: Align(
+            alignment: isStacked
+                ? AlignmentDirectional.centerStart
+                : AlignmentDirectional.centerEnd,
+            widthFactor: 1,
+            heightFactor: 1,
+            child: child,
+          ),
         ),
       ),
     );

@@ -7,27 +7,28 @@ const _darkTintShare = 0.6;
 
 enum CardSliverVariant { elevated, tinted }
 
-/// [flush] suits rows that place a tap target of their own against the card's
-/// start edge.
-enum CardSliverStartInset {
-  standard(6),
-  flush(0);
+/// [flush] suits rows whose tap targets reach the card's edges, they bring
+/// their own insets.
+enum CardSliverInset {
+  standard(start: 6, end: AppSpacing.space16),
+  flush(start: 0, end: 0);
 
-  const CardSliverStartInset(this.extent);
+  const CardSliverInset({required this.start, required this.end});
 
-  final double extent;
+  final double start;
+  final double end;
 }
 
 class CardSliver extends StatelessWidget {
   const CardSliver({
     required this.variant,
     required this.sliver,
-    this.startInset = CardSliverStartInset.standard,
+    this.inset = CardSliverInset.standard,
     super.key,
   });
 
   final CardSliverVariant variant;
-  final CardSliverStartInset startInset;
+  final CardSliverInset inset;
   final Widget sliver;
 
   @override
@@ -44,18 +45,25 @@ class CardSliver extends StatelessWidget {
         null,
       ),
     };
+    final borderRadius = BorderRadius.circular(AppRadius.large);
     return DecoratedSliver(
       decoration: BoxDecoration(
         color: color,
-        borderRadius: BorderRadius.circular(AppRadius.large),
+        borderRadius: borderRadius,
         boxShadow: shadow,
       ),
-      sliver: SliverPadding(
-        padding: EdgeInsetsDirectional.only(
-          start: startInset.extent,
-          end: AppSpacing.space16,
+      sliver: SliverClipRRect(
+        borderRadius: borderRadius,
+        // The pinned header covers the rows itself; any other behavior would
+        // round the clip at the header's edge instead of the card's corners.
+        clipOverlap: ClipOverlapBehavior.none,
+        sliver: SliverPadding(
+          padding: EdgeInsetsDirectional.only(
+            start: inset.start,
+            end: inset.end,
+          ),
+          sliver: sliver,
         ),
-        sliver: sliver,
       ),
     );
   }
