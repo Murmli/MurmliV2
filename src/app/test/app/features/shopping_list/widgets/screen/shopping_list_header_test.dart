@@ -10,6 +10,7 @@ import 'package:app/app/features/shopping_list/providers/screen/shopping_list_sc
 import 'package:app/app/features/shopping_list/views/entry/shopping_entry_field.dart';
 import 'package:app/app/features/shopping_list/views/lists/shopping_list_switcher_view.dart';
 import 'package:app/app/features/shopping_list/views/sharing/members/shopping_list_member_circles.dart';
+import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -298,7 +299,7 @@ void main() {
       final headerHeight = tester.getSize(find.byType(HomeHeader)).height;
       expect(await scrollTowardEnd(tester, 600), greaterThan(headerHeight));
       expect(_listName().hitTestable(), findsNothing);
-      expect(_entryFieldTop(tester), 0);
+      expect(_entryFieldTop(tester), AppSpacing.space4);
       return headerHeight;
     }
 
@@ -315,7 +316,7 @@ void main() {
 
       expect(change, allOf(lessThan(0), greaterThan(-headerHeight)));
       expect(_listName().hitTestable(), findsNothing);
-      expect(_entryFieldTop(tester), 0);
+      expect(_entryFieldTop(tester), AppSpacing.space4);
     });
 
     testWidgets('scrolling toward the top by its height brings the header '
@@ -333,7 +334,7 @@ void main() {
             tester.getTopLeft(find.byType(CustomScrollView)).dy,
         0,
       );
-      expect(_entryFieldTop(tester), headerHeight);
+      expect(_entryFieldTop(tester), headerHeight + AppSpacing.space4);
 
       await tester.tap(inHeader(find.text('Wocheneinkauf')));
       await tester.pumpAndSettle();
@@ -394,7 +395,7 @@ void main() {
         inHeader(find.text('Getränkemarkt')).hitTestable(),
         findsOneWidget,
       );
-      expect(_entryFieldTop(tester), greaterThan(0));
+      expect(_entryFieldTop(tester), greaterThan(AppSpacing.space4));
     });
   });
 }

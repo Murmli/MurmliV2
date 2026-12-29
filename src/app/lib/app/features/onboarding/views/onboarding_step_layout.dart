@@ -28,9 +28,11 @@ class OnboardingStepLayout extends StatelessWidget {
             children: [
               Expanded(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsetsDirectional.symmetric(
-                    horizontal: AppSpacing.space24,
-                    vertical: AppSpacing.space16,
+                  padding: EdgeInsetsDirectional.fromSTEB(
+                    AppSpacing.space24,
+                    header == null ? AppSpacing.space16 : AppSpacing.space8,
+                    AppSpacing.space24,
+                    AppSpacing.space16,
                   ),
                   child: content,
                 ),

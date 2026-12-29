@@ -24,6 +24,7 @@ class SubpageHeader extends StatelessWidget {
         top: AppSpacing.space24,
         start: AppSpacing.space16,
         end: AppSpacing.space16,
+        bottom: AppSpacing.space8,
       ),
       child: Row(
         spacing: AppSpacing.space12,
