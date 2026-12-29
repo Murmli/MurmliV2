@@ -1,6 +1,8 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
-import 'reveal_animation.dart';
+import '../../foundations/app_motion.dart';
 import 'reveal_transition.dart';
 
 class Reveal extends StatefulWidget {
@@ -19,10 +21,36 @@ class Reveal extends StatefulWidget {
   State<Reveal> createState() => _RevealState();
 }
 
-class _RevealState extends State<Reveal>
-    with SingleTickerProviderStateMixin, RevealAnimation {
+class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
+  late final _controller = AnimationController(
+    vsync: this,
+    value: widget.isVisible ? 1 : 0,
+  );
+  late final _animation = CurvedAnimation(
+    parent: _controller,
+    curve: AppMotion.curve,
+    reverseCurve: AppMotion.reverseCurve,
+  );
+
   @override
-  bool isShown(Reveal widget) => widget.isVisible;
+  void didUpdateWidget(Reveal oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isVisible == widget.isVisible) {
+      return;
+    }
+    final duration = AppMotion.medium(context);
+    _controller
+      ..duration = duration
+      ..reverseDuration = duration;
+    unawaited(widget.isVisible ? _controller.forward() : _controller.reverse());
+  }
+
+  @override
+  void dispose() {
+    _animation.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
@@ -30,7 +58,7 @@ class _RevealState extends State<Reveal>
     child: IgnorePointer(
       ignoring: !widget.isVisible,
       child: RevealTransition(
-        animation: revealAnimation,
+        animation: _animation,
         axis: widget.axis,
         child: widget.child,
       ),
