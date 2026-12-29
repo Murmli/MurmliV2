@@ -1,7 +1,11 @@
+import 'package:app/app/core/sync/protocol/sync_request.dart';
 import 'package:app/app/core/sync/protocol/sync_response.dart';
 
 import '../../recording/sync_book.dart';
 import '../expected_rows.dart';
+import '../expected_state.dart';
+import '../membership/expected_membership.dart';
+import '../membership/sharing_effect.dart';
 
 const _clockAheadTolerance = Duration(minutes: 5);
 
@@ -13,9 +17,10 @@ const _retention = Duration(hours: 1);
 /// uncorrected may miss the time limits: from a change of that clock until the
 /// next answer the device receives. So may a command from before a clock jump.
 class DecisionRules {
-  DecisionRules({required this._onRejection});
+  DecisionRules({required this._onRejection, this._onSharingEffect});
 
   final void Function(SyncRejectionReason reason) _onRejection;
+  final void Function(SharingEffect effect)? _onSharingEffect;
   final _uncorrectedDevices = <String>{};
   final _seenCommandIds = <String>{};
   final _excusedCommandIds = <String>{};
@@ -81,20 +86,31 @@ class DecisionRules {
       response.results.forEach(_rememberList);
 
   /// Has to see every answered exchange of all devices in their order, or
-  /// first [noteLists] all whose order is unknown.
-  List<String> judge(SyncExchange exchange, RecordedResponse response) {
+  /// first [noteLists] all whose order is unknown. The [access] is null where
+  /// no user shares a list and the order of the devices is unknown.
+  List<String> judge(
+    SyncExchange exchange,
+    RecordedResponse response, {
+    AnswerAccess? access,
+  }) {
     final failures = <String>[];
     if (exchange.parkedCommand case final parked?
         when parked.dataType == shoppingList && parked.kind == 'create') {
       _parkedListIds.add(parked.scopeId);
     }
     final lostListIds = {..._lostListIds};
-    for (final result in response.results) {
+    for (final (index, result) in response.results.indexed) {
       final RecordedResult(:command, :status, :reason) = result;
       if (!result.isFinal || !_memory.decidedCommandIds.add(command.id)) {
         continue;
       }
-      if (_findViolation(result, response.serverTime, lostListIds: lostListIds)
+      final scopeAccess = access?.beforeResults[index];
+      if (_findViolation(
+            result,
+            response.serverTime,
+            lostListIds: lostListIds,
+            access: scopeAccess,
+          )
           case final violation?) {
         failures.add(
           'decisions: ${exchange.deviceName}: command ${command.id} '
@@ -106,6 +122,11 @@ class DecisionRules {
       }
       if (status == SyncResultStatus.rejected && reason != null) {
         _onRejection(reason);
+        if (reason == SyncRejectionReason.noAccess &&
+            _isDeletionOfList(command) &&
+            scopeAccess == ScopeAccess.member) {
+          _onSharingEffect?.call(SharingEffect.formerOwnerDeletionRejected);
+        }
       }
       if (result.isAppliedListCreation) {
         lostListIds.remove(command.scopeId);
@@ -113,7 +134,23 @@ class DecisionRules {
       _rememberList(result);
     }
     for (final scope in response.removedScopes) {
-      if (!scope.removedByOwnAccount &&
+      final loss = access?.losses[scope.scopeId];
+      if (loss != null
+          ? loss.isByOwnAccount != scope.removedByOwnAccount
+          : access != null && scope.removedByOwnAccount) {
+        failures.add(
+          'decisions: ${exchange.deviceName}: the scope ${scope.scopeId} was '
+          'removed by '
+          '${scope.removedByOwnAccount ? 'the own' : 'another'} account, '
+          'although ${loss == null
+              ? 'the user never lost it'
+              : loss.isByOwnAccount
+              ? 'the user deleted or left it'
+              : 'another user deleted it or ended the membership'}',
+        );
+      }
+      if (loss == null &&
+          !scope.removedByOwnAccount &&
           !_memory.rejectedListIds.contains(scope.scopeId) &&
           !_isKeptFromServer(scope.scopeId) &&
           !lostListIds.contains(scope.scopeId)) {
@@ -134,6 +171,7 @@ class DecisionRules {
     RecordedResult result,
     int serverTime, {
     required Set<String> lostListIds,
+    required ScopeAccess? access,
   }) {
     final RecordedResult(:command, :reason) = result;
     final isRejected = result.status == SyncResultStatus.rejected;
@@ -151,11 +189,26 @@ class DecisionRules {
         _memory.deletedListIds.contains(command.scopeId) ||
         _isKeptFromServer(command.scopeId) ||
         lostListIds.contains(command.scopeId);
-    return !isRejected ||
-            reason == SyncRejectionReason.noAccess && targetsMissingList
+    final lacksAccess =
+        access == ScopeAccess.none ||
+        access == ScopeAccess.member && _isDeletionOfList(command);
+    if (!isRejected) {
+      return lacksAccess ||
+              access == ScopeAccess.missingScope && !_isCreationOfList(command)
+          ? 'although the user lacked the access'
+          : null;
+    }
+    return reason == SyncRejectionReason.noAccess &&
+            (targetsMissingList || lacksAccess)
         ? null
         : 'without a cause';
   }
+
+  bool _isCreationOfList(SyncRequestCommand command) =>
+      command.dataType == shoppingList && command.kind == 'create';
+
+  bool _isDeletionOfList(SyncRequestCommand command) =>
+      command.dataType == shoppingList && command.kind == 'delete';
 
   /// The server may have applied the create before, without the device learning
   /// of it.

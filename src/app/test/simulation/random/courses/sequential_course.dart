@@ -13,6 +13,7 @@ class SequentialCourse extends RunCourse {
   late final _checks = RunChecks(
     parts.simulation.book,
     onRejection: parts.counts.rejections.add,
+    onSharingEffect: (_) {},
   );
 
   @override

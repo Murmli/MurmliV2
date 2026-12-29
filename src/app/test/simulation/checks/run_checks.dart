@@ -3,9 +3,14 @@ import 'package:app/app/core/sync/protocol/sync_response.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../device/device_snapshot.dart';
+import '../recording/membership/membership_operation.dart';
 import '../recording/sync_book.dart';
 import 'device_observation.dart';
 import 'expected_state.dart';
+import 'membership/sharing_attempt.dart';
+import 'membership/sharing_effect.dart';
+import 'membership/sharing_outcome_rule.dart';
+import 'membership/waiting_command_rule.dart';
 import 'rules/decision_rules.dart';
 import 'rules/former_account_rule.dart';
 import 'rules/full_state_rule.dart';
@@ -17,11 +22,17 @@ import 'rules/result_rule.dart';
 /// Compares the devices of a run, which act one after the other, with what the
 /// rules of the sync demand.
 class RunChecks {
-  /// Calls [onRejection] once for every decision of the server to reject.
+  /// Calls [onRejection] once for every decision of the server to reject, and
+  /// [onSharingEffect] once for every occurrence.
   RunChecks(
     this._book, {
     required void Function(SyncRejectionReason reason) onRejection,
-  }) : _decisionRules = DecisionRules(onRejection: onRejection);
+    required void Function(SharingEffect effect) onSharingEffect,
+  }) : _decisionRules = DecisionRules(
+         onRejection: onRejection,
+         onSharingEffect: onSharingEffect,
+       ),
+       _expectedState = ExpectedState(onSharingEffect: onSharingEffect);
 
   final SyncBook _book;
   final DecisionRules _decisionRules;
@@ -30,9 +41,11 @@ class RunChecks {
   final _fullStateRule = FullStateRule();
   final _identityRule = IdentityRule();
   final _noticeRule = NoticeRule();
-  var _expectedState = ExpectedState();
+  final _waitingCommandRule = WaitingCommandRule();
+  ExpectedState _expectedState;
   var _stateInSnapshot = ExpectedState();
   var _readExchangeCount = 0;
+  var _readOperationCount = 0;
 
   /// The expected state after the last response each device received.
   final _bases = <String, DeviceSnapshot>{};
@@ -89,6 +102,28 @@ class RunChecks {
     _failWith(failures);
   }
 
+  /// Has to run right after [checkStep] saw the device of the [attempt].
+  void checkSharing(SharingAttempt attempt, {required DateTime serverTime}) {
+    final SharingAttempt(:userName, :kind, :operations, :invitationId) =
+        attempt;
+    final scopeId = attempt.listId ?? operations.lastOrNull?.scopeId;
+    _failWith(
+      checkSharingOutcome(
+        attempt,
+        access: scopeId == null
+            ? null
+            : _expectedState.accessOf(userName, scopeId),
+        joinRejection: kind == MembershipOperationKind.join
+            ? _expectedState.rejectionOfJoin(
+                userName,
+                invitationId: invitationId!,
+                serverTime: serverTime.millisecondsSinceEpoch,
+              )
+            : null,
+      ),
+    );
+  }
+
   /// Has to run after the account of the user was deleted and [checkStep] saw
   /// all devices of the user signed out.
   void endAccount(String userName) {
@@ -139,28 +174,40 @@ class RunChecks {
 
   List<String> _readNewExchanges() {
     final failures = <String>[];
-    for (final exchange in _book.exchanges.skip(_readExchangeCount)) {
+    for (final (index, exchange) in _book.exchanges.indexed.skip(
+      _readExchangeCount,
+    )) {
+      failures.addAll(_readNewOperations(precedingExchangeCount: index));
       // First, because the expected state cannot apply such an exchange.
       _failWith(_formerAccountRule.check(exchange));
-      _expectedState.apply(exchange);
+      final access = _expectedState.apply(exchange);
       final response = exchange.response;
       if (response == null) {
         continue;
       }
+      final snapshot = _expectedState.snapshot(exchange.userName);
+      final knownScopeIds = _scopeIdsOf(_bases[exchange.deviceName]);
+      final visibleScopeIds = _scopeIdsOf(snapshot);
       failures
         ..addAll(_resultRule.check(exchange, response))
-        ..addAll(_decisionRules.judge(exchange, response))
+        ..addAll(_decisionRules.judge(exchange, response, access: access))
+        ..addAll(
+          _noticeRule.checkRemovals(
+            exchange,
+            response,
+            knownScopeIds: knownScopeIds,
+            visibleScopeIds: visibleScopeIds,
+          ),
+        )
         ..addAll(_identityRule.check(exchange, response));
       _decisionRules.forgetRecreatedLists();
       response.results.forEach(_fullStateRule.noteResult);
       if (exchange.isReceived) {
-        final snapshot = _expectedState.snapshot(exchange.userName);
         failures.addAll(
           _fullStateRule.check(
             exchange,
             response,
-            keptScopeIds: _scopeIdsOf(_bases[exchange.deviceName])
-                .where(_scopeIdsOf(snapshot).contains),
+            keptScopeIds: knownScopeIds.where(visibleScopeIds.contains),
           ),
         );
         _bases[exchange.deviceName] = snapshot;
@@ -168,6 +215,26 @@ class RunChecks {
       }
     }
     _readExchangeCount = _book.exchanges.length;
+    failures.addAll(
+      _readNewOperations(precedingExchangeCount: _readExchangeCount),
+    );
+    return failures;
+  }
+
+  /// Reads those the server decided before a further exchange.
+  List<String> _readNewOperations({required int precedingExchangeCount}) {
+    final failures = <String>[];
+    for (final operation
+        in _book.membershipOperations
+            .skip(_readOperationCount)
+            .takeWhile(
+              (operation) =>
+                  operation.precedingExchangeCount <= precedingExchangeCount,
+            )) {
+      _readOperationCount++;
+      failures.addAll(_waitingCommandRule.check(operation));
+      _expectedState.applyOperation(operation);
+    }
     return failures;
   }
 }

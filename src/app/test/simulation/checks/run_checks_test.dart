@@ -74,13 +74,19 @@ final _createListAhead = listCommand(
   fields: {'name': 'Markt'},
 );
 
+const _ownRemoval = {'scopeId': 'list', 'removedByOwnAccount': true};
+
 void main() {
   late ExchangeRecorder recorder;
   late RunChecks checks;
 
   setUp(() {
     recorder = ExchangeRecorder();
-    checks = RunChecks(recorder.book, onRejection: (_) {});
+    checks = RunChecks(
+      recorder.book,
+      onRejection: (_) {},
+      onSharingEffect: (_) {},
+    );
     recorder.record(
       commands: [
         listCommand('create list', kind: 'create', fields: {'name': 'Einkauf'}),
@@ -507,7 +513,11 @@ void main() {
 
     test('checkStep_AppliedDeletionOfAListRejectedAnew_IsReported', () {
       final deletion = listCommand('delete', kind: 'delete');
-      recorder.record(commands: [deletion], isReceived: false);
+      recorder.record(
+        commands: [deletion],
+        removedScopes: [_ownRemoval],
+        isReceived: false,
+      );
       jump();
       recorder.record(
         commands: [deletion],
@@ -525,12 +535,16 @@ void main() {
       final deletion = itemCommand('delete item', kind: 'delete');
 
       /// The next answer to device a, whose request carries a token.
-      void answer({List<Json> scopes = const [], bool hasToken = true}) =>
-          recorder.record(
-            hasToken: hasToken,
-            scopes: scopes,
-            serverTime: serverTime,
-          );
+      void answer({
+        List<Json> scopes = const [],
+        List<Json> removedScopes = const [],
+        bool hasToken = true,
+      }) => recorder.record(
+        hasToken: hasToken,
+        scopes: scopes,
+        removedScopes: removedScopes,
+        serverTime: serverTime,
+      );
 
       void deleteItemElsewhere() =>
           recorder.record(deviceName: 'device b', commands: [deletion]);
@@ -621,7 +635,7 @@ void main() {
           commands: [listCommand('delete', kind: 'delete')],
         );
         jump();
-        answer();
+        answer(removedScopes: [_ownRemoval]);
 
         expect(() => checks.checkStep(observed()), returnsNormally);
       });
@@ -673,7 +687,7 @@ void main() {
     test('checkStep_ListDeletedSinceTheSnapshot_IsBack', () {
       final inSnapshot = serverState();
       takeSnapshot();
-      recorder.record(commands: [deletion]);
+      recorder.record(commands: [deletion], removedScopes: [_ownRemoval]);
       restore();
       answerInFull();
 
@@ -707,6 +721,7 @@ void main() {
         ..record(
           commands: [_rename],
           results: [resultOf(_rename, 'rejected', reason: 'noAccess')],
+          removedScopes: [_ownRemoval],
           isReceived: false,
         );
       restore();
