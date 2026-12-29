@@ -11,8 +11,8 @@ import '../../../../ui_kit/foundations/app_symbols.dart';
 import '../../../../ui_kit/foundations/app_typography.dart';
 import '../../models/items/shopping_item.dart';
 import '../../models/items/shopping_item_last_change.dart';
-import '../categories/market_category_appearance.dart';
 import '../categories/market_category_label.dart';
+import '../categories/market_category_tile.dart';
 import '../items/last_change_label.dart';
 import '../items/quantity_label.dart';
 
@@ -115,9 +115,8 @@ class _Header extends StatelessWidget {
     return Row(
       spacing: AppSpacing.space12,
       children: [
-        CategoryTile(
-          family: item.category.tileFamily,
-          iconAsset: item.category.iconAsset,
+        MarketCategoryTile(
+          category: item.category,
           size: CategoryTileSize.menuHeader,
         ),
         Expanded(

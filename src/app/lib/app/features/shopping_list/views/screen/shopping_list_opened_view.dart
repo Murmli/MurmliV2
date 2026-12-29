@@ -18,6 +18,7 @@ import '../../models/sharing/members/shopping_list_member.dart';
 import '../entry/shopping_entry_field.dart';
 import '../sections/shopping_category_group_section.dart';
 import '../sections/shopping_checked_section.dart';
+import '../sections/shopping_section_rows.dart';
 
 class ShoppingListOpenedView extends HookWidget {
   const ShoppingListOpenedView({
@@ -26,10 +27,7 @@ class ShoppingListOpenedView extends HookWidget {
     required this.pendingEntries,
     required this.entryPlaceholder,
     required this.onSubmitEntry,
-    required this.onToggleChecked,
-    required this.onOpenMenu,
-    required this.onEdit,
-    required this.onDelete,
+    required this.itemActions,
     required this.onToggleCategory,
     required this.onToggleCheckedSection,
     required this.onClearChecked,
@@ -44,10 +42,7 @@ class ShoppingListOpenedView extends HookWidget {
   final List<PendingShoppingEntry> pendingEntries;
   final String entryPlaceholder;
   final ValueChanged<String> onSubmitEntry;
-  final ValueChanged<ShoppingItem> onToggleChecked;
-  final ValueChanged<ShoppingItem> onOpenMenu;
-  final ValueChanged<ShoppingItem> onEdit;
-  final Future<bool> Function(ShoppingItem item) onDelete;
+  final ShoppingItemRowActions itemActions;
   final ValueChanged<MarketCategory> onToggleCategory;
   final VoidCallback onToggleCheckedSection;
   final VoidCallback onClearChecked;
@@ -79,6 +74,7 @@ class ShoppingListOpenedView extends HookWidget {
     final isEmpty = state.totalItemCount == 0;
     final bottomGap = MediaQuery.paddingOf(context).bottom + AppSpacing.space16;
     final colors = context.colors;
+    ShoppingItem latestItemOf(ShoppingItem item) => itemsById[item.id] ?? item;
     return RefreshIndicator(
       onRefresh: onRefresh,
       color: colors.primary,
@@ -146,23 +142,17 @@ class ShoppingListOpenedView extends HookWidget {
               isExpanded: !state.collapsedCategories.contains(category),
               onToggleSection: () => onToggleCategory(category),
               people: people,
-              latestItemOf: (item) => itemsById[item.id] ?? item,
-              onToggleChecked: onToggleChecked,
-              onOpenMenu: onOpenMenu,
-              onEdit: onEdit,
-              onDelete: onDelete,
+              latestItemOf: latestItemOf,
+              actions: itemActions,
             ),
           ShoppingCheckedSection(
             key: const ValueKey('checked'),
             items: state.checkedItems,
             isExpanded: state.checkedExpanded,
             people: people,
-            latestItemOf: (item) => itemsById[item.id] ?? item,
+            latestItemOf: latestItemOf,
             onToggleCheckedSection: onToggleCheckedSection,
-            onToggleChecked: onToggleChecked,
-            onOpenMenu: onOpenMenu,
-            onEdit: onEdit,
-            onDelete: onDelete,
+            actions: itemActions,
           ),
           if (!isEmpty) SliverToBoxAdapter(child: SizedBox(height: bottomGap)),
         ],

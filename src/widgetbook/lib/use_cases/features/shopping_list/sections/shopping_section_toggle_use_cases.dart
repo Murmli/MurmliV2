@@ -1,6 +1,6 @@
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
-import 'package:app/app/features/shopping_list/views/categories/market_category_appearance.dart';
 import 'package:app/app/features/shopping_list/views/categories/market_category_label.dart';
+import 'package:app/app/features/shopping_list/views/categories/market_category_tile.dart';
 import 'package:app/app/features/shopping_list/views/sections/shopping_section_toggle.dart';
 import 'package:app/app/ui_kit/components/tiles/category_tile.dart';
 import 'package:app/i18n/strings.g.dart';
@@ -21,9 +21,8 @@ Widget defaultShoppingSectionToggle(BuildContext context) => Align(
     builder: (context, isExpanded, onChanged) {
       const category = MarketCategory.beverages;
       return ShoppingSectionToggle(
-        leading: CategoryTile(
-          family: category.tileFamily,
-          iconAsset: category.iconAsset,
+        leading: MarketCategoryTile(
+          category: category,
           size: CategoryTileSize.sectionHeader,
         ),
         label: context.t.shoppingList.categorySection(

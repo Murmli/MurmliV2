@@ -2,7 +2,6 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../i18n/strings.g.dart';
-import '../../../../ui_kit/components/motion/diff_sliver_list.dart';
 import '../../../../ui_kit/components/sections/card_sliver.dart';
 import '../../../../ui_kit/components/sections/sticky_section.dart';
 import '../../../../ui_kit/components/tiles/category_tile.dart';
@@ -17,10 +16,7 @@ class ShoppingCheckedSection extends HookWidget {
     required this.items,
     required this.isExpanded,
     required this.onToggleCheckedSection,
-    required this.onToggleChecked,
-    required this.onOpenMenu,
-    required this.onEdit,
-    required this.onDelete,
+    required this.actions,
     this.people = const {},
     this.latestItemOf,
     super.key,
@@ -29,10 +25,7 @@ class ShoppingCheckedSection extends HookWidget {
   final List<ShoppingItem> items;
   final bool isExpanded;
   final VoidCallback onToggleCheckedSection;
-  final ValueChanged<ShoppingItem> onToggleChecked;
-  final ValueChanged<ShoppingItem> onOpenMenu;
-  final ValueChanged<ShoppingItem> onEdit;
-  final Future<bool> Function(ShoppingItem item) onDelete;
+  final ShoppingItemRowActions actions;
 
   /// The people of a shared list by member id, empty for any other list.
   final Map<String, ShoppingListMember> people;
@@ -53,21 +46,13 @@ class ShoppingCheckedSection extends HookWidget {
         isExpanded: isExpanded,
         onToggle: onToggleCheckedSection,
       ),
-      body: CardSliver(
+      body: ShoppingSectionRows(
+        items: items,
+        isExpanded: isExpanded,
         variant: CardSliverVariant.tinted,
-        startInset: CardSliverStartInset.flush,
-        sliver: DiffSliverList<ShoppingItem>(
-          items: isExpanded ? items : const [],
-          idOf: (item) => item.id,
-          latestItemOf: latestItemOf,
-          itemBuilder: shoppingItemRowBuilder(
-            people: people,
-            onToggleChecked: onToggleChecked,
-            onOpenMenu: onOpenMenu,
-            onEdit: onEdit,
-            onDelete: onDelete,
-          ),
-        ),
+        actions: actions,
+        people: people,
+        latestItemOf: latestItemOf,
       ),
     );
   }

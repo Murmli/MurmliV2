@@ -7,8 +7,8 @@ import '../../../../ui_kit/components/lists/selectable_list_row.dart';
 import '../../../../ui_kit/components/sheets/bottom_sheet_frame.dart';
 import '../../../../ui_kit/components/tiles/category_tile.dart';
 import '../../models/categories/market_category.dart';
-import '../categories/market_category_appearance.dart';
 import '../categories/market_category_label.dart';
+import '../categories/market_category_tile.dart';
 
 class ShoppingCategoryChoiceView extends HookWidget {
   const ShoppingCategoryChoiceView({
@@ -48,9 +48,8 @@ class ShoppingCategoryChoiceView extends HookWidget {
             if (index > 0) const Divider(),
             SelectableListRow(
               key: category == selected ? selectedKey : null,
-              leading: CategoryTile(
-                family: category.tileFamily,
-                iconAsset: category.iconAsset,
+              leading: MarketCategoryTile(
+                category: category,
                 size: CategoryTileSize.alternative,
               ),
               title: marketCategoryLabel(translations, category),

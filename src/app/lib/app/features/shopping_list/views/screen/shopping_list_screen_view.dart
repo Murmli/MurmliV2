@@ -2,9 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../models/categories/market_category.dart';
 import '../../models/items/pending_shopping_entry.dart';
-import '../../models/items/shopping_item.dart';
 import '../../models/screen/shopping_list_screen_state.dart';
 import '../../models/sharing/members/shopping_list_member.dart';
+import '../sections/shopping_section_rows.dart';
 import 'shopping_list_loading_view.dart';
 import 'shopping_list_no_list_view.dart';
 import 'shopping_list_opened_view.dart';
@@ -18,10 +18,7 @@ class ShoppingListScreenView extends StatelessWidget {
     required this.isOffline,
     required this.onCreateList,
     required this.onSubmitEntry,
-    required this.onToggleChecked,
-    required this.onOpenMenu,
-    required this.onEdit,
-    required this.onDelete,
+    required this.itemActions,
     required this.onToggleCategory,
     required this.onToggleCheckedSection,
     required this.onClearChecked,
@@ -41,10 +38,7 @@ class ShoppingListScreenView extends StatelessWidget {
   final bool isOffline;
   final VoidCallback onCreateList;
   final ValueChanged<String> onSubmitEntry;
-  final ValueChanged<ShoppingItem> onToggleChecked;
-  final ValueChanged<ShoppingItem> onOpenMenu;
-  final ValueChanged<ShoppingItem> onEdit;
-  final Future<bool> Function(ShoppingItem item) onDelete;
+  final ShoppingItemRowActions itemActions;
   final ValueChanged<MarketCategory> onToggleCategory;
   final VoidCallback onToggleCheckedSection;
   final VoidCallback onClearChecked;
@@ -70,10 +64,7 @@ class ShoppingListScreenView extends StatelessWidget {
       pendingEntries: pendingEntries,
       entryPlaceholder: entryPlaceholder,
       onSubmitEntry: onSubmitEntry,
-      onToggleChecked: onToggleChecked,
-      onOpenMenu: onOpenMenu,
-      onEdit: onEdit,
-      onDelete: onDelete,
+      itemActions: itemActions,
       onToggleCategory: onToggleCategory,
       onToggleCheckedSection: onToggleCheckedSection,
       onClearChecked: onClearChecked,
