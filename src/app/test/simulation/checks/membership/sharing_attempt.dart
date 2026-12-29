@@ -36,8 +36,10 @@ class SharingAttempt {
     required this.outcome,
     required this.operations,
     this.listId,
+    this.memberId,
+    this.displayName,
     this.invitationId,
-    this.isInvitationNew = false,
+    this.rememberedInvitationId,
     this.hasFailedToRead = false,
     this.requestFault,
     this.roundFault,
@@ -52,14 +54,22 @@ class SharingAttempt {
 
   final List<MembershipOperation> operations;
 
-  /// Null for a join and a change of the display name.
+  /// The list the person chose, for a join that of the invitation. Null only
+  /// for a change of the display name.
   final String? listId;
 
-  /// The invitation that was created, shown, revoked or used.
+  /// The member the person chose to remove or to offer the list to.
+  final String? memberId;
+
+  /// The name the person chose.
+  final String? displayName;
+
+  /// The invitation the person chose to revoke or to join with, or the one the
+  /// device shows after inviting.
   final String? invitationId;
 
-  /// The device shows an invitation it did not remember.
-  final bool isInvitationNew;
+  /// The invitation to the list the device remembered before.
+  final String? rememberedInvitationId;
 
   /// The list of the open invitations led to the [outcome].
   final bool hasFailedToRead;

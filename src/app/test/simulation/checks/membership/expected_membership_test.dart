@@ -8,6 +8,7 @@ import '../expected_rows.dart';
 import '../expected_state.dart';
 import '../recorded_exchanges.dart';
 import '../run_checks.dart';
+import 'sharing_attempt.dart';
 import 'sharing_effect.dart';
 
 const _anna = (deviceName: 'device a', userName: 'user 1');
@@ -924,6 +925,36 @@ void main() {
 
       expect(judge, returnsNormally);
     });
+  });
+
+  test('only an open invitation has to be listed', () {
+    void checkMissing({
+      String invitationId = 'invitation',
+      int serverTime = _expiresAt - 1,
+    }) {
+      judge();
+      checks.checkSharing(
+        SharingAttempt(
+          deviceName: _anna.deviceName,
+          userName: _anna.userName,
+          kind: MembershipOperationKind.revokeInvitation,
+          outcome: SharingOutcome.invitationNotListed,
+          operations: const [],
+          listId: 'list',
+          invitationId: invitationId,
+        ),
+        device: observed(_anna),
+        serverTime: DateTime.fromMillisecondsSinceEpoch(serverTime),
+      );
+    }
+
+    shareWithBen();
+    expect(checkMissing, reports('the invitation invitation is open'));
+    checkMissing(serverTime: _expiresAt);
+    checkMissing(invitationId: 'unknown');
+
+    removeBen();
+    checkMissing();
   });
 
   test('a copy of the state keeps its members and invitations', () {

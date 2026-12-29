@@ -20,6 +20,7 @@ import 'package:app/app/features/shopping_list/providers/items/shopping_item_act
 import 'package:app/app/features/shopping_list/providers/items/shopping_item_entry_provider.dart';
 import 'package:app/app/features/shopping_list/providers/lists/opened_shopping_list_provider.dart';
 import 'package:app/app/features/shopping_list/providers/lists/shopping_list_actions_provider.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -751,9 +752,22 @@ class SimulatedDevice {
 
   /// Nothing else ends a round of the scheduler. It would go on over the
   /// database the next process shares.
+  ///
+  /// An operation whose list vanishes ends at once, although the app may still
+  /// send its request and run the round after the answer.
   Future<void> _untilSharingRests() async {
-    await sharingGate.untilIdle();
     final activity = incarnation.container.read(syncSchedulerProvider).activity;
+    int requestCount;
+    do {
+      requestCount = sharingGate.requestCount;
+      await sharingGate.untilIdle();
+      await _untilNotSyncing(activity);
+      await pumpEventQueue();
+    } while (requestCount != sharingGate.requestCount ||
+        activity.value == SyncActivity.syncing);
+  }
+
+  Future<void> _untilNotSyncing(ValueListenable<SyncActivity> activity) async {
     while (activity.value == SyncActivity.syncing) {
       final change = Completer<void>();
       void complete() {

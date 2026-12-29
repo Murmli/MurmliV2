@@ -1,4 +1,5 @@
 import '../../checks/device_observation.dart';
+import '../../checks/membership/sharing_attempt.dart';
 import '../../checks/run_checks.dart';
 import '../../device/simulated_device.dart';
 import '../../recording/sync_book.dart';
@@ -92,8 +93,13 @@ class SequentialCourse extends RunCourse {
   Future<void> _confirmDisplayNames() async {
     for (final user in parts.simulation.users) {
       final device = devicesOf(user, parts.devices).first;
-      await _sharing.changeDisplayName(device, origin: 'start, ${device.name}');
-      await checkDevice(device);
+      await _checkAttempt(
+        device,
+        await _sharing.changeDisplayName(
+          device,
+          origin: 'start, ${device.name}',
+        ),
+      );
     }
   }
 
@@ -103,10 +109,23 @@ class SequentialCourse extends RunCourse {
     required String origin,
   }) async {
     final attempt = await _sharing.take(device, drawn, origin: origin);
-    await checkDevice(device);
     if (attempt != null) {
-      _checks.checkSharing(attempt, serverTime: parts.simulation.clock.now);
+      await _checkAttempt(device, attempt);
     }
+  }
+
+  Future<void> _checkAttempt(
+    SimulatedDevice device,
+    SharingAttempt attempt,
+  ) async {
+    final observation = await observeDevice(device);
+    _checks
+      ..checkStep(observation)
+      ..checkSharing(
+        attempt,
+        device: observation,
+        serverTime: parts.simulation.clock.now,
+      );
   }
 
   @override

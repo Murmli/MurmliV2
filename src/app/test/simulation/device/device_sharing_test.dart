@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:app/app/core/api/api_client_provider.dart';
+import 'package:app/app/core/api/requests/send_api_request.dart';
 import 'package:app/app/core/sync/sync_activity.dart';
 import 'package:app/app/core/sync/sync_scheduler.dart';
 import 'package:app/app/features/shopping_list/models/sharing/invite/invite_failure.dart';
@@ -48,13 +50,13 @@ void main() {
 
     expect(first, (
       invitationId: 'invitation-1',
-      isNew: true,
+      rememberedId: null,
       failure: null,
       fault: null,
     ));
     expect(second, (
       invitationId: 'invitation-1',
-      isNew: false,
+      rememberedId: 'invitation-1',
       failure: null,
       fault: null,
     ));
@@ -71,7 +73,7 @@ void main() {
 
     expect(outcome, (
       invitationId: 'invitation-2',
-      isNew: true,
+      rememberedId: null,
       failure: null,
       fault: SharingFault.answerLost,
     ));
@@ -86,6 +88,7 @@ void main() {
 
     expect(await device.sharing.revoke(_listId, 'invitation-1'), (
       wasListed: true,
+      rememberedId: 'invitation-1',
       failure: null,
       fault: null,
     ));
@@ -107,7 +110,12 @@ void main() {
         fault: SharingFault.requestLost,
         repeatsAfterFailure: true,
       ),
-      (wasListed: true, failure: null, fault: SharingFault.requestLost),
+      (
+        wasListed: true,
+        rememberedId: 'invitation-1',
+        failure: null,
+        fault: SharingFault.requestLost,
+      ),
     );
     expect(recordedKinds().last, MembershipOperationKind.revokeInvitation);
   });
@@ -244,6 +252,31 @@ void main() {
     expect(server.commands.receivedCommands.last, hasLength(1));
     expect(device.ledger.openCommands, isEmpty);
   });
+
+  test(
+    'a device rests only after a request the app still prepares and the round '
+    'that follows it',
+    () async {
+      final scheduler = schedulerOf(device);
+      server.syncDelay = const Duration(milliseconds: 200);
+      final previousExchangeCount = device.book.exchanges.length;
+      await device.perform((container) async {
+        unawaited(
+          sendApiRequest(
+            container.read(apiClientProvider),
+            '/v1/scopes/$_listId/leave',
+            method: 'POST',
+          ).then((_) => scheduler.syncNow()),
+        );
+      });
+
+      await device.settle();
+
+      expect(recordedKinds(), [MembershipOperationKind.leave]);
+      expect(device.book.exchanges.skip(previousExchangeCount), hasLength(1));
+      expect(scheduler.activity.value, SyncActivity.stopped);
+    },
+  );
 
   test('a restart waits for the round that still runs', () async {
     final scheduler = schedulerOf(device);

@@ -19,7 +19,7 @@ import 'sharing_counts.dart';
 typedef _Result = ({
   SharingOutcome outcome,
   String? invitationId,
-  bool isInvitationNew,
+  String? rememberedInvitationId,
   bool hasFailedToRead,
 });
 
@@ -60,8 +60,7 @@ class SharingActions {
       return null;
     }
     if (plan.kind == MembershipOperationKind.changeDisplayName) {
-      await changeDisplayName(device, origin: origin);
-      return null;
+      return changeDisplayName(device, origin: origin);
     }
     final isRepeated = repeatsAfterFailure(drawn);
     final (:request, :round) = pickSharingFault(drawn);
@@ -97,8 +96,9 @@ class SharingActions {
       outcome: result.outcome,
       operations: _operationsOf(device, since: previousCount),
       listId: plan.listId,
+      memberId: plan.member?.memberId,
       invitationId: result.invitationId,
-      isInvitationNew: result.isInvitationNew,
+      rememberedInvitationId: result.rememberedInvitationId,
       hasFailedToRead: result.hasFailedToRead,
       requestFault: requestFault,
       roundFault: effectiveRoundFault,
@@ -110,7 +110,7 @@ class SharingActions {
   }
 
   /// The [origin] starts the line of the protocol.
-  Future<void> changeDisplayName(
+  Future<SharingAttempt> changeDisplayName(
     SimulatedDevice device, {
     required String origin,
   }) async {
@@ -124,10 +124,16 @@ class SharingActions {
     _protocol.add('$origin: change the display name to "$name"');
     final previousCount = _book.membershipOperations.length;
     await device.sharing.changeDisplayName(name);
-    _counts.addOperations(
-      MembershipOperationKind.changeDisplayName,
-      _operationsOf(device, since: previousCount),
+    final attempt = SharingAttempt(
+      deviceName: device.name,
+      userName: user.name,
+      kind: MembershipOperationKind.changeDisplayName,
+      outcome: SharingOutcome.done,
+      operations: _operationsOf(device, since: previousCount),
+      displayName: name,
     );
+    _counts.addAttempt(attempt);
+    return attempt;
   }
 
   List<MembershipOperation> _operationsOf(
@@ -198,7 +204,7 @@ class SharingActions {
             );
         return (
           kind: kind,
-          listId: isJoin ? null : listId,
+          listId: listId,
           member: null,
           invitationId: invitationId,
           description:
@@ -256,7 +262,7 @@ class SharingActions {
                 ? SharingOutcome.done
                 : _outcomeOfInvite(failure),
             invitationId: outcome.invitationId,
-            isInvitationNew: outcome.isNew,
+            rememberedInvitationId: outcome.rememberedId,
             hasFailedToRead: failure?.step == InviteStep.load,
           ),
           outcome.fault,
@@ -277,7 +283,7 @@ class SharingActions {
               null => SharingOutcome.done,
             },
             invitationId: plan.invitationId,
-            isInvitationNew: false,
+            rememberedInvitationId: outcome.rememberedId,
             hasFailedToRead: outcome.failure?.step == InviteStep.load,
           ),
           outcome.fault,
@@ -296,7 +302,7 @@ class SharingActions {
               null => SharingOutcome.done,
             },
             invitationId: plan.invitationId,
-            isInvitationNew: false,
+            rememberedInvitationId: null,
             hasFailedToRead: false,
           ),
           outcome.fault,
@@ -312,7 +318,7 @@ class SharingActions {
           (
             outcome: _outcomeOfChange(outcome.failure),
             invitationId: null,
-            isInvitationNew: false,
+            rememberedInvitationId: null,
             hasFailedToRead: false,
           ),
           outcome.fault,

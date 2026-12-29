@@ -56,7 +56,7 @@ class SharingCounts {
   final OccurrenceCounts<SharingEffect> effects;
 
   void addAttempt(SharingAttempt attempt) {
-    addOperations(attempt.kind, attempt.operations);
+    operations.add(attempt.kind);
     outcomes.add(attempt.outcome);
     if (attempt.requestFault case final fault?) {
       requestFaults.add(fault);
@@ -64,15 +64,7 @@ class SharingCounts {
     if (attempt.roundFault case final fault?) {
       roundFaults.add(fault);
     }
-  }
-
-  /// Counts the [kind] once, whatever it asked the server for.
-  void addOperations(
-    MembershipOperationKind kind,
-    List<MembershipOperation> requested,
-  ) {
-    operations.add(kind);
-    for (final operation in requested) {
+    for (final operation in attempt.operations) {
       decisions.add(
         SharingDecision.values.singleWhere(
           (decision) => decision.rejection == operation.rejection,

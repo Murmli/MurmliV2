@@ -265,6 +265,10 @@ class ExpectedMembership {
         : null;
   }
 
+  /// Whether the server still lists the invitation.
+  bool isInvitationOpen(String invitationId, {required int serverTime}) =>
+      _invitations[invitationId]?.isOpenAt(serverTime) ?? false;
+
   String? _rejectionOf(MembershipOperation operation) {
     final MembershipOperation(
       :kind,
@@ -451,9 +455,7 @@ class ExpectedMembership {
       .values
       .where(
         (invitation) =>
-            invitation.scopeId == scopeId &&
-            !invitation.isEnded &&
-            invitation.expiresAt > serverTime,
+            invitation.scopeId == scopeId && invitation.isOpenAt(serverTime),
       )
       .length;
 
@@ -534,6 +536,8 @@ class _ExpectedInvitation {
 
   /// An expired invitation has not ended.
   var isEnded = false;
+
+  bool isOpenAt(int serverTime) => !isEnded && expiresAt > serverTime;
 
   _ExpectedInvitation copy() =>
       _ExpectedInvitation(scopeId: scopeId, expiresAt: expiresAt)

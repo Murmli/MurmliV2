@@ -126,6 +126,9 @@ class ExpectedState {
     serverTime: serverTime,
   );
 
+  bool isInvitationOpen(String invitationId, {required int serverTime}) =>
+      _membership.isInvitationOpen(invitationId, serverTime: serverTime);
+
   /// Has to see every write of the server right after the exchanges that ended
   /// before it.
   void applyServerWrite(RecordedResult result, {required String userName}) =>

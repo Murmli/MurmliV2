@@ -10,6 +10,7 @@ import 'expected_state.dart';
 import 'membership/sharing_attempt.dart';
 import 'membership/sharing_effect.dart';
 import 'membership/sharing_outcome_rule.dart';
+import 'membership/sharing_request_rule.dart';
 import 'membership/waiting_command_rule.dart';
 import 'rules/decision_rules.dart';
 import 'rules/former_account_rule.dart';
@@ -102,26 +103,36 @@ class RunChecks {
     _failWith(failures);
   }
 
-  /// Has to run right after [checkStep] saw the device of the [attempt].
-  void checkSharing(SharingAttempt attempt, {required DateTime serverTime}) {
-    final SharingAttempt(:userName, :kind, :operations, :invitationId) =
-        attempt;
-    final scopeId = attempt.listId ?? operations.lastOrNull?.scopeId;
-    _failWith(
-      checkSharingOutcome(
+  /// Has to run right after [checkStep] saw the [device] of the [attempt].
+  void checkSharing(
+    SharingAttempt attempt, {
+    required DeviceObservation device,
+    required DateTime serverTime,
+  }) {
+    final SharingAttempt(:userName, :kind, :listId, :invitationId) = attempt;
+    final serverMilliseconds = serverTime.millisecondsSinceEpoch;
+    _failWith([
+      ...checkSharingRequests(attempt),
+      ...checkSharingOutcome(
         attempt,
-        access: scopeId == null
+        access: listId == null
             ? null
-            : _expectedState.accessOf(userName, scopeId),
+            : _expectedState.accessOf(userName, listId),
+        isListShown: device.snapshot['shopping_lists']!.containsKey(listId),
         joinRejection: kind == MembershipOperationKind.join
             ? _expectedState.rejectionOfJoin(
                 userName,
                 invitationId: invitationId!,
-                serverTime: serverTime.millisecondsSinceEpoch,
+                serverTime: serverMilliseconds,
               )
             : null,
+        isInvitationOpen: (invitationId) => _expectedState.isInvitationOpen(
+          invitationId,
+          serverTime: serverMilliseconds,
+        ),
+        exchanges: _book.exchanges,
       ),
-    );
+    ]);
   }
 
   /// Has to run after the account of the user was deleted and [checkStep] saw

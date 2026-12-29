@@ -83,13 +83,13 @@ class _SharingFlow {
 
     await _first.synchronize();
     await _expectItems(_first, ['Brot', 'Eier']);
-    await _expectMembers([_first], owner: _first);
+    await _expectMembers([_first], owner: _first, changedBy: _second);
 
     // The device remembers the invitation, which leaving does not end.
     final again = await _first.sharing.invite(_listId);
     expect(again, (
       invitationId: invitationId,
-      isNew: false,
+      rememberedId: invitationId,
       failure: null,
       fault: null,
     ));
@@ -98,13 +98,13 @@ class _SharingFlow {
 
   Future<void> joinAgainAndRemove(String invitationId) async {
     await _join(invitationId);
-    await _expectMembers([_first, _second], owner: _first);
+    await _expectMembers([_first, _second], owner: _first, changedBy: _second);
 
     await _change(
       _first,
       RemoveMember(memberId: await _memberIdOf(_second), name: ''),
     );
-    await _expectMembers([_first], owner: _first);
+    await _expectMembers([_first], owner: _first, changedBy: _first);
 
     await _second.synchronize();
     await _expectNoList(_second);
@@ -115,20 +115,20 @@ class _SharingFlow {
     await _join(await _invite(_first));
 
     await _offer(_first, to: _second);
-    await _expectOffer(isOpen: true);
+    await _expectOffer(isOpen: true, changedBy: _first);
     await _change(_first, const WithdrawOwnershipOffer());
-    await _expectOffer(isOpen: false);
+    await _expectOffer(isOpen: false, changedBy: _first);
 
     await _offer(_first, to: _second);
-    await _expectOffer(isOpen: true);
+    await _expectOffer(isOpen: true, changedBy: _first);
     await _acceptWithLostAnswer();
-    await _expectMembers([_first, _second], owner: _second);
+    await _expectMembers([_first, _second], owner: _second, changedBy: _second);
 
     await _offer(_second, to: _first);
-    await _expectOffer(isOpen: true);
+    await _expectOffer(isOpen: true, changedBy: _second);
     await _change(_first, const DeclineOwnershipOffer());
-    await _expectOffer(isOpen: false);
-    await _expectMembers([_first, _second], owner: _second);
+    await _expectOffer(isOpen: false, changedBy: _first);
+    await _expectMembers([_first, _second], owner: _second, changedBy: _first);
   }
 
   /// The server carries it out, but only the repetition tells the device.
@@ -158,12 +158,13 @@ class _SharingFlow {
     final invitationId = await _invite(_second);
     expect(await _second.sharing.revoke(_listId, invitationId), (
       wasListed: true,
+      rememberedId: invitationId,
       failure: null,
       fault: null,
     ));
 
     await _change(_second, const EndSharing());
-    await _expectMembers([_second], owner: _second);
+    await _expectMembers([_second], owner: _second, changedBy: _second);
     await _expectItems(_second, ['Brot', 'Eier']);
 
     await _first.synchronize();
@@ -200,7 +201,11 @@ class _SharingFlow {
   Future<String> _invite(SimulatedDevice device) async {
     final outcome = await device.sharing.invite(_listId);
     expect(outcome.failure, isNull, reason: device.name);
-    expect(outcome.isNew, isTrue, reason: device.name);
+    expect(
+      outcome.invitationId,
+      isNot(outcome.rememberedId),
+      reason: device.name,
+    );
     return outcome.invitationId!;
   }
 
@@ -236,12 +241,16 @@ class _SharingFlow {
           .singleWhere((member) => member.isOwn)
           .id;
 
+  /// The device that made the change must know its result without another round.
   Future<void> _expectMembers(
     List<SimulatedDevice> members, {
     required SimulatedDevice owner,
+    required SimulatedDevice changedBy,
   }) async {
     for (final device in members) {
-      await device.synchronize();
+      if (device != changedBy) {
+        await device.synchronize();
+      }
       expect(
         {
           for (final member in await device.sharing.readMembers(_listId))
@@ -256,9 +265,15 @@ class _SharingFlow {
     }
   }
 
-  Future<void> _expectOffer({required bool isOpen}) async {
+  /// Like [_expectMembers].
+  Future<void> _expectOffer({
+    required bool isOpen,
+    required SimulatedDevice changedBy,
+  }) async {
     for (final device in [_first, _second]) {
-      await device.synchronize();
+      if (device != changedBy) {
+        await device.synchronize();
+      }
       final members = await device.sharing.readMembers(_listId);
       expect(
         members.any((member) => member.isOwnershipOffered),

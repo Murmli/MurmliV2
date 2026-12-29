@@ -27,19 +27,21 @@ import 'simulated_device.dart';
 /// took effect. The same holds for the other outcomes.
 ///
 /// The [invitationId] is the invitation the app shows at the end, which also
-/// exists next to a failure to list it. It [isNew] unless the device had
-/// remembered it.
+/// exists next to a failure to list it. The [rememberedId] is the one the
+/// device remembered before.
 typedef InviteOutcome = ({
   String? invitationId,
-  bool isNew,
+  String? rememberedId,
   InviteFailure? failure,
   SharingFault? fault,
 });
 
 /// Nothing was requested unless the invitation [wasListed], because the app
-/// offers to revoke only what it lists.
+/// offers to revoke only what it lists. The [rememberedId] is the invitation
+/// the device remembered before.
 typedef RevokeOutcome = ({
   bool wasListed,
+  String? rememberedId,
   InviteFailure? failure,
   SharingFault? fault,
 });
@@ -96,24 +98,19 @@ class DeviceSharing {
     SharingFault? fault,
     bool repeatsAfterFailure = false,
   }) async {
-    final ((:rememberedId, :state), effective) = await _operate(fault, (
-      container,
-    ) async {
-      final rememberedId = container
-          .read(rememberedInvitationsProvider)[listId]
-          ?.invitationId;
-      final state = await _follow(container, inviteToListProvider(listId), (
-        states,
-      ) async {
-        final state = await states.until(_isPrepared);
-        if (!repeatsAfterFailure || !_isRetryable(state)) {
-          return state;
-        }
-        _retryPreparation(container, listId);
-        return states.until(_isPrepared);
-      });
-      return (rememberedId: rememberedId, state: state);
-    });
+    final rememberedId = await _readRememberedId(listId);
+    final (state, effective) = await _operate(
+      fault,
+      (container) =>
+          _follow(container, inviteToListProvider(listId), (states) async {
+            final state = await states.until(_isPrepared);
+            if (!repeatsAfterFailure || !_isRetryable(state)) {
+              return state;
+            }
+            _retryPreparation(container, listId);
+            return states.until(_isPrepared);
+          }),
+    );
     final invitationId = state.asOpened.shownInvitationId;
     final failure = _failureOf(state);
     if (invitationId == null && failure == null) {
@@ -121,7 +118,7 @@ class DeviceSharing {
     }
     return (
       invitationId: invitationId,
-      isNew: invitationId != null && invitationId != rememberedId,
+      rememberedId: rememberedId,
       failure: failure,
       fault: effective,
     );
@@ -135,6 +132,7 @@ class DeviceSharing {
     SharingFault? fault,
     bool repeatsAfterFailure = false,
   }) async {
+    final rememberedId = await _readRememberedId(listId);
     final (outcome, effective) = await _operate(
       fault,
       (container) =>
@@ -164,6 +162,7 @@ class DeviceSharing {
     );
     return (
       wasListed: outcome.wasListed,
+      rememberedId: rememberedId,
       failure: outcome.failure,
       fault: effective,
     );
@@ -266,6 +265,11 @@ class DeviceSharing {
       fault: effective,
     );
   }
+
+  Future<String?> _readRememberedId(String listId) => _device.perform(
+    (container) async =>
+        container.read(rememberedInvitationsProvider)[listId]?.invitationId,
+  );
 
   Future<(T, SharingFault?)> _operate<T>(
     SharingFault? fault,

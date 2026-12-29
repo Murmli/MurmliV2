@@ -10,11 +10,16 @@ enum SharingFault {
   errorAfterProcessing,
 }
 
-/// Every sharing request of one device passes here, whichever process sent it.
+/// Every sharing request of one device passes here, whichever process sent it,
+/// once when the app starts it and once when it reaches the adapter.
 class SharingGate {
   final _unfinished = UnfinishedRequests();
   SharingFault? _armed;
   SharingFault? _effective;
+  var _requestCount = 0;
+
+  /// Only tells whether another request came.
+  int get requestCount => _requestCount;
 
   /// The [fault] waits for the next request that changes something.
   void arm(SharingFault fault) => _armed = fault;
@@ -37,7 +42,10 @@ class SharingGate {
     return effective;
   }
 
-  Future<T> pass<T>(Future<T> request) => _unfinished.track(request);
+  Future<T> pass<T>(Future<T> request) {
+    _requestCount++;
+    return _unfinished.track(request);
+  }
 
   Future<void> untilIdle() => _unfinished.untilIdle();
 }
