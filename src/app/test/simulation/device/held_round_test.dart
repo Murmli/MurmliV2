@@ -205,6 +205,20 @@ void main() {
     });
   }
 
+  test('a round ends in the book once the server has answered, however late '
+      'the app learns of it', () async {
+    final device = await deviceWithQueuedList();
+    late final int heldTick;
+
+    await device.holdRound(
+      HoldPoint.beforeDelivery,
+      step: device.synchronize,
+      meanwhile: () async => heldTick = device.book.takeTick(),
+    );
+
+    expect(device.book.exchanges.last.span.end, lessThan(heldTick));
+  });
+
   /// Writes past the app, like an answer that is applied although it must not.
   Future<void> insertLateList(AppDatabase database) => database
       .into(database.shoppingLists)

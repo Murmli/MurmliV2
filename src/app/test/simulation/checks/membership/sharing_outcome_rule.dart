@@ -70,14 +70,13 @@ List<String> _checkSuccess(
       operations.isNotEmpty;
   return [
     if (needsRound &&
-        !exchanges
-            .skip(operations.last.precedingExchangeCount)
-            .any(
-              (exchange) =>
-                  exchange.deviceName == deviceName &&
-                  exchange.isReceived &&
-                  exchange.response != null,
-            ))
+        !exchanges.any(
+          (exchange) =>
+              exchange.deviceName == deviceName &&
+              exchange.isReceived &&
+              exchange.response != null &&
+              operations.last.span.endedBefore(exchange.span),
+        ))
       '${_describe(attempt)}, but the device received no answer to a round '
           'after it',
     if (kind == MembershipOperationKind.leave && isListShown)

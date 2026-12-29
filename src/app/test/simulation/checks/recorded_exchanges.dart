@@ -6,6 +6,7 @@ import 'package:app/app/core/sync/protocol/sync_response.dart';
 
 import '../device/device_snapshot.dart';
 import '../recording/membership/membership_operation.dart';
+import '../recording/order/event_span.dart';
 import '../recording/parking/parking_rule.dart';
 import '../recording/sync_book.dart';
 import '../recording/token_state.dart';
@@ -18,6 +19,22 @@ const defaultUserName = 'user 1';
 /// Writes exchanges into a book the way the simulated network does.
 class ExchangeRecorder {
   final book = SyncBook();
+
+  /// Null outside [overlap].
+  List<void Function()>? _waitingRecords;
+  var _overlapBegin = 0;
+
+  /// Lets every exchange that [body] records overlap all others and all
+  /// operations it records. The operations follow one another.
+  void overlap(void Function() body) {
+    _overlapBegin = book.takeTick();
+    final records = _waitingRecords = [];
+    body();
+    for (final record in records) {
+      record();
+    }
+    _waitingRecords = null;
+  }
 
   /// The [token] is that of the answer. Without [results] every command is applied.
   void record({
@@ -34,36 +51,46 @@ class ExchangeRecorder {
     int serverTime = 1,
     bool isReceived = true,
     DeliveredFailure? failure,
-  }) => book.record(
-    deviceName: deviceName,
-    userName: userName,
-    request: {
-      if (hasToken) 'token': tokenOf(const {}),
-      'dataTypes': [
-        'shoppingList',
-        'shoppingListItem',
-        'shoppingCategoryOrder',
-        'accountProfile',
-        'accountSettings',
-        'testNote',
-      ],
-      'commands': commands,
-    },
-    statusCode: statusCode,
-    responseBody: jsonEncode({
-      'results':
-          results ??
-          [for (final command in commands) resultOf(command, 'applied')],
-      'scopes': scopes,
-      'removedScopes': removedScopes,
-      'coversAllScopes': coversAllScopes,
-      'token': token ?? tokenOf(const {}),
-      'hasMore': false,
-      'serverTime': serverTime,
-    }),
-    isReceived: isReceived,
-    failure: failure,
-  );
+  }) {
+    void record() => book.record(
+      deviceName: deviceName,
+      userName: userName,
+      request: {
+        if (hasToken) 'token': tokenOf(const {}),
+        'dataTypes': [
+          'shoppingList',
+          'shoppingListItem',
+          'shoppingCategoryOrder',
+          'accountProfile',
+          'accountSettings',
+          'testNote',
+        ],
+        'commands': commands,
+      },
+      statusCode: statusCode,
+      responseBody: jsonEncode({
+        'results':
+            results ??
+            [for (final command in commands) resultOf(command, 'applied')],
+        'scopes': scopes,
+        'removedScopes': removedScopes,
+        'coversAllScopes': coversAllScopes,
+        'token': token ?? tokenOf(const {}),
+        'hasMore': false,
+        'serverTime': serverTime,
+      }),
+      isReceived: isReceived,
+      failure: failure,
+      span: _waitingRecords == null
+          ? null
+          : EventSpan(_overlapBegin, book.takeTick()),
+    );
+    if (_waitingRecords case final records?) {
+      records.add(record);
+    } else {
+      record();
+    }
+  }
 
   void recordOperation(
     MembershipOperationKind kind, {
@@ -92,7 +119,7 @@ class ExchangeRecorder {
       operationId: operationId,
       rejection: rejection,
       isReceived: isReceived,
-      precedingExchangeCount: book.exchanges.length,
+      span: EventSpan(book.takeTick(), book.takeTick()),
       serverTime: serverTime,
       waitingCommandIds: waitingCommandIds,
     ),

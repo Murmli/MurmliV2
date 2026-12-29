@@ -187,10 +187,8 @@ class RunChecks {
 
   List<String> _readNewExchanges() {
     final failures = <String>[];
-    for (final (index, exchange) in _book.exchanges.indexed.skip(
-      _readExchangeCount,
-    )) {
-      failures.addAll(_readNewOperations(precedingExchangeCount: index));
+    for (final exchange in _book.exchanges.skip(_readExchangeCount)) {
+      failures.addAll(_readNewOperations(before: exchange));
       // First, because the expected state cannot apply such an exchange.
       _failWith(_formerAccountRule.check(exchange));
       final access = _expectedState.apply(exchange);
@@ -231,20 +229,19 @@ class RunChecks {
       }
     }
     _readExchangeCount = _book.exchanges.length;
-    failures.addAll(
-      _readNewOperations(precedingExchangeCount: _readExchangeCount),
-    );
+    failures.addAll(_readNewOperations());
     return failures;
   }
 
-  List<String> _readNewOperations({required int precedingExchangeCount}) {
+  /// Without an exchange [before] which they ended all of them.
+  List<String> _readNewOperations({SyncExchange? before}) {
     final failures = <String>[];
     for (final operation
         in _book.membershipOperations
             .skip(_readOperationCount)
             .takeWhile(
               (operation) =>
-                  operation.precedingExchangeCount <= precedingExchangeCount,
+                  before == null || operation.span.endedBefore(before.span),
             )) {
       _readOperationCount++;
       failures.addAll(_waitingCommandRule.check(operation));

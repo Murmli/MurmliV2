@@ -10,6 +10,7 @@ import 'package:dio/io.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../tool/sync_simulation/environment.dart';
+import '../recording/order/event_span.dart';
 import '../recording/sync_book.dart';
 import 'api_instances.dart';
 import 'network_fault.dart';
@@ -347,11 +348,13 @@ class RedirectingApiAdapter implements HttpClientAdapter {
     final redirected = _redirect(sent, _apiInstances.nextForSync());
     final precedingCount = _book.exchanges.length;
     return _book.openExchanges.track(_deviceName, () async {
+      final begin = _book.takeTick();
       final answer = await _fetchWhole(
         redirected,
         body ?? await request.body,
         description: 'a sync request',
       );
+      final span = EventSpan(begin, _book.takeTick());
       await request.hold?.waitAt(HoldPoint.beforeDelivery);
       _record(
         sent.data,
@@ -362,6 +365,7 @@ class RedirectingApiAdapter implements HttpClientAdapter {
             !(request.hold?.isAnswerOutdated ?? false),
         precedingCount: precedingCount,
         failedCommand: failedCommand,
+        span: span,
       );
       return answer;
     });
@@ -396,6 +400,7 @@ class RedirectingApiAdapter implements HttpClientAdapter {
     required bool isReceived,
     required int precedingCount,
     required SyncRequestCommand? failedCommand,
+    required EventSpan span,
   }) {
     final (:response, :bytes) = answer;
     try {
@@ -412,6 +417,7 @@ class RedirectingApiAdapter implements HttpClientAdapter {
         failure: failedCommand == null
             ? null
             : (command: failedCommand, deviceTime: _readClock()),
+        span: span,
       );
     } on StateError catch (error, stackTrace) {
       _guard.keepRecordingFailure(error, stackTrace);

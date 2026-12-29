@@ -173,18 +173,14 @@ void main() {
   DeviceSnapshot serverState(String userName) {
     final state = ExpectedState();
     final operations = [...recorder.book.membershipOperations];
-    void applyOperations(int exchangeCount) {
+    for (final exchange in recorder.book.exchanges) {
       while (operations.isNotEmpty &&
-          operations.first.precedingExchangeCount <= exchangeCount) {
+          operations.first.span.endedBefore(exchange.span)) {
         state.applyOperation(operations.removeAt(0));
       }
-    }
-
-    for (final (index, exchange) in recorder.book.exchanges.indexed) {
-      applyOperations(index);
       state.apply(exchange);
     }
-    applyOperations(recorder.book.exchanges.length);
+    operations.forEach(state.applyOperation);
     return state.snapshot(userName);
   }
 

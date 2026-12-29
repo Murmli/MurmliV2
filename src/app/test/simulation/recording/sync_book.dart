@@ -7,6 +7,7 @@ import 'package:app/app/core/sync/protocol/sync_response.dart';
 import '../checks/expected_rows.dart';
 import 'membership/membership_operation.dart';
 import 'open_exchanges.dart';
+import 'order/event_span.dart';
 import 'parking/parking_rule.dart';
 import 'repetition_rule.dart';
 import 'token_state.dart';
@@ -18,11 +19,15 @@ class RecordedResult {
     required this.command,
     required this.status,
     required this.reason,
+    this.isRepetition = false,
   });
 
   final SyncRequestCommand command;
   final SyncResultStatus status;
   final SyncRejectionReason? reason;
+
+  /// The server decided in the answer to another request.
+  final bool isRepetition;
 
   bool get isFinal => switch (status) {
     SyncResultStatus.applied ||
@@ -73,6 +78,7 @@ class SyncExchange {
     required this.response,
     required this.isReceived,
     required this.parkedCommand,
+    required this.span,
   });
 
   final String deviceName;
@@ -93,6 +99,8 @@ class SyncExchange {
   /// The command the app had to park with this answer. The simulated network
   /// kept it from the server, so [commands] does not contain it.
   final SyncRequestCommand? parkedCommand;
+
+  final EventSpan span;
 }
 
 class SyncBook {
@@ -100,6 +108,7 @@ class SyncBook {
   final _membershipOperations = <MembershipOperation>[];
   final _repetitionRule = RepetitionRule();
   final _parkingRule = ParkingRule();
+  var _tick = 0;
 
   final openExchanges = OpenExchanges();
   late final exchanges = UnmodifiableListView(_exchanges);
@@ -107,13 +116,17 @@ class SyncBook {
   /// In the order in which their answers arrived.
   late final membershipOperations = UnmodifiableListView(_membershipOperations);
 
+  /// The next moment of the order in which requests begin and end.
+  int takeTick() => ++_tick;
+
   void recordOperation(MembershipOperation operation) =>
       _membershipOperations.add(operation);
 
   /// [precedingCount] is the number of exchanges the book had when the request
   /// began, by default all of them. [isAnotherOpen] tells that another request
   /// of the device still waits for its record. The [failure] is the result the
-  /// simulated network added to the answer.
+  /// simulated network added to the answer. Without a [span] the request begins
+  /// and ends now.
   void record({
     required String deviceName,
     required String userName,
@@ -124,6 +137,7 @@ class SyncBook {
     int? precedingCount,
     bool isAnotherOpen = false,
     DeliveredFailure? failure,
+    EventSpan? span,
   }) {
     final SyncRequest(:token, :commands) = SyncRequestMapper.fromMap(
       request! as Map<String, Object?>,
@@ -156,6 +170,7 @@ class SyncBook {
         parkedCommand: recorded != null && isReceived
             ? _parkedCommand(failure, recorded)
             : null,
+        span: span ?? EventSpan(takeTick(), takeTick()),
       ),
     );
   }
@@ -231,6 +246,7 @@ class SyncBook {
       command: command,
       status: isRepetition ? original!.status : result.status,
       reason: isRepetition ? original!.reason : result.reason,
+      isRepetition: isRepetition,
     );
   }
 }
