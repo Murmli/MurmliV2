@@ -8,6 +8,7 @@ import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:murmli_widgetbook/support/demos/specimen_wrap.dart';
 import 'package:murmli_widgetbook/support/foundation_page.dart';
 import 'package:murmli_widgetbook/support/group_card.dart';
 import 'package:murmli_widgetbook/support/shopping_list/sample_list_names.dart';
@@ -88,9 +89,7 @@ Widget statesSelectableListRow(BuildContext context) {
     groups: [
       GroupCard(
         title: 'SelectableListRow',
-        child: Wrap(
-          spacing: AppSpacing.space16,
-          runSpacing: AppSpacing.space16,
+        child: SpecimenWrap(
           children: [
             cell('Subtitle and trailing', switcherRow(isSelected: false)),
             cell(

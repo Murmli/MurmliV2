@@ -1,7 +1,8 @@
-import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:app/app/ui_kit/foundations/app_theme.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:murmli_widgetbook/support/demos/specimen_wrap.dart';
+import 'package:murmli_widgetbook/support/demos/value_demo.dart';
 import 'package:murmli_widgetbook/support/foundation_page.dart';
 import 'package:murmli_widgetbook/support/group_card.dart';
 import 'package:murmli_widgetbook/support/state_cell.dart';
@@ -18,37 +19,27 @@ Widget themedSwitch(BuildContext context) {
     groups: [
       GroupCard(
         title: 'Switch',
-        child: Wrap(
-          spacing: AppSpacing.space16,
-          runSpacing: AppSpacing.space16,
+        child: SpecimenWrap(
           children: [
             StateCell(
               label: 'On',
               width: stateCellWidth,
-              child: _SwitchCell(label: label, initialValue: true),
+              child: _switchCell(label, initialValue: true),
             ),
             StateCell(
               label: 'Off',
               width: stateCellWidth,
-              child: _SwitchCell(label: label, initialValue: false),
+              child: _switchCell(label, initialValue: false),
             ),
             StateCell(
               label: 'On, disabled',
               width: stateCellWidth,
-              child: _SwitchCell(
-                label: label,
-                initialValue: true,
-                enabled: false,
-              ),
+              child: _switchCell(label, initialValue: true, enabled: false),
             ),
             StateCell(
               label: 'Off, disabled',
               width: stateCellWidth,
-              child: _SwitchCell(
-                label: label,
-                initialValue: false,
-                enabled: false,
-              ),
+              child: _switchCell(label, initialValue: false, enabled: false),
             ),
           ],
         ),
@@ -57,33 +48,19 @@ Widget themedSwitch(BuildContext context) {
   );
 }
 
-class _SwitchCell extends StatefulWidget {
-  const _SwitchCell({
-    required this.label,
-    required this.initialValue,
-    this.enabled = true,
-  });
-
-  final String label;
-  final bool initialValue;
-  final bool enabled;
-
-  @override
-  State<_SwitchCell> createState() => _SwitchCellState();
-}
-
-class _SwitchCellState extends State<_SwitchCell> {
-  late bool _value = widget.initialValue;
-
-  @override
-  Widget build(BuildContext context) => Material(
+Widget _switchCell(
+  String label, {
+  required bool initialValue,
+  bool enabled = true,
+}) => ValueDemo<bool>(
+  key: ValueKey('themedSwitch $initialValue $enabled'),
+  initialValue: initialValue,
+  builder: (context, value, onChanged) => Material(
     type: MaterialType.transparency,
     child: SwitchListTile(
-      title: Text(widget.label),
-      value: _value,
-      onChanged: widget.enabled
-          ? (value) => setState(() => _value = value)
-          : null,
+      title: Text(label),
+      value: value,
+      onChanged: enabled ? onChanged : null,
     ),
-  );
-}
+  ),
+);

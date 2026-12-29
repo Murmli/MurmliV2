@@ -1,6 +1,8 @@
 import 'package:app/app/ui_kit/components/tiles/check_circle.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:murmli_widgetbook/support/demos/specimen_wrap.dart';
+import 'package:murmli_widgetbook/support/demos/value_demo.dart';
 import 'package:murmli_widgetbook/support/state_cell.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
@@ -9,32 +11,23 @@ import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
   type: CheckCircle,
   path: '[Components]/Tiles',
 )
-Widget statesCheckCircle(BuildContext context) => const SingleChildScrollView(
-  padding: EdgeInsetsDirectional.all(AppSpacing.space24),
-  child: Wrap(
-    spacing: AppSpacing.space16,
-    runSpacing: AppSpacing.space16,
+Widget statesCheckCircle(BuildContext context) => SingleChildScrollView(
+  padding: const EdgeInsetsDirectional.all(AppSpacing.space24),
+  child: SpecimenWrap(
     children: [
-      StateCell(label: 'Unchecked', child: CheckCircle(isChecked: false)),
-      StateCell(label: 'Checked', child: CheckCircle(isChecked: true)),
-      StateCell(label: 'Toggle by tap', child: _TogglingCheckCircle()),
+      const StateCell(label: 'Unchecked', child: CheckCircle(isChecked: false)),
+      const StateCell(label: 'Checked', child: CheckCircle(isChecked: true)),
+      StateCell(
+        label: 'Toggle by tap',
+        child: ValueDemo<bool>(
+          key: const ValueKey('statesCheckCircle'),
+          initialValue: false,
+          builder: (context, isChecked, onChanged) => GestureDetector(
+            onTap: () => onChanged(!isChecked),
+            child: CheckCircle(isChecked: isChecked),
+          ),
+        ),
+      ),
     ],
   ),
 );
-
-class _TogglingCheckCircle extends StatefulWidget {
-  const _TogglingCheckCircle();
-
-  @override
-  State<_TogglingCheckCircle> createState() => _TogglingCheckCircleState();
-}
-
-class _TogglingCheckCircleState extends State<_TogglingCheckCircle> {
-  bool _isChecked = false;
-
-  @override
-  Widget build(BuildContext context) => GestureDetector(
-    onTap: () => setState(() => _isChecked = !_isChecked),
-    child: CheckCircle(isChecked: _isChecked),
-  );
-}

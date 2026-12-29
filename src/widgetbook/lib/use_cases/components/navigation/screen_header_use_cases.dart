@@ -60,11 +60,7 @@ Widget tappableTitleScreenHeader(BuildContext context) => Align(
     titleTapHint: context.t.shoppingList.lists.switchHint,
     onTitleLongPress: () {},
     titleLongPressLabel: context.t.shoppingList.menu.rename,
-    trailing: RoundIconButton(
-      icon: Symbols.settings_rounded,
-      tooltip: context.t.home.settingsTooltip,
-      onPressed: () {},
-    ),
+    trailing: _settingsButton(context),
   ),
 );
 
@@ -112,10 +108,6 @@ Widget longTitleScreenHeader(BuildContext context) => Align(
     subtitleIcon: Symbols.people_rounded,
     onTitleTap: () {},
     titleTapHint: context.t.shoppingList.lists.switchHint,
-    trailing: RoundIconButton(
-      icon: Symbols.settings_rounded,
-      tooltip: context.t.home.settingsTooltip,
-      onPressed: () {},
-    ),
+    trailing: _settingsButton(context),
   ),
 );

@@ -2,6 +2,7 @@ import 'package:app/app/ui_kit/components/inputs/theme_mode_toggle.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:murmli_widgetbook/support/demos/value_demo.dart';
 import 'package:murmli_widgetbook/support/state_cell.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
@@ -12,8 +13,13 @@ const _width = 320.0;
   type: ThemeModeToggle,
   path: '[Components]/Inputs',
 )
-Widget interactiveThemeModeToggle(BuildContext context) =>
-    const _ThemeModeToggleDemo();
+Widget interactiveThemeModeToggle(BuildContext context) => ValueDemo<ThemeMode>(
+  key: const ValueKey('interactiveThemeModeToggle'),
+  initialValue: ThemeMode.system,
+  builder: (context, value, onChanged) => Center(
+    child: SizedBox(width: _width, child: _toggle(context, value, onChanged)),
+  ),
+);
 
 @widgetbook.UseCase(
   name: 'States',
@@ -52,28 +58,5 @@ Widget _toggle(
     lightLabel: translations.light,
     systemLabel: translations.system,
     darkLabel: translations.dark,
-  );
-}
-
-class _ThemeModeToggleDemo extends StatefulWidget {
-  const _ThemeModeToggleDemo();
-
-  @override
-  State<_ThemeModeToggleDemo> createState() => _ThemeModeToggleDemoState();
-}
-
-class _ThemeModeToggleDemoState extends State<_ThemeModeToggleDemo> {
-  ThemeMode _value = ThemeMode.system;
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: SizedBox(
-      width: _width,
-      child: _toggle(
-        context,
-        _value,
-        (themeMode) => setState(() => _value = themeMode),
-      ),
-    ),
   );
 }

@@ -4,6 +4,7 @@ import 'package:app/app/ui_kit/components/inputs/progress_pill.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:murmli_widgetbook/support/demos/specimen_wrap.dart';
 import 'package:murmli_widgetbook/support/shopping_list/sample_items.dart';
 import 'package:murmli_widgetbook/support/state_cell.dart';
 import 'package:widgetbook/widgetbook.dart';
@@ -111,9 +112,7 @@ Widget processingProgressPill(BuildContext context) =>
 )
 Widget statesProgressPill(BuildContext context) => SingleChildScrollView(
   padding: const EdgeInsetsDirectional.all(AppSpacing.space24),
-  child: Wrap(
-    spacing: AppSpacing.space16,
-    runSpacing: AppSpacing.space16,
+  child: SpecimenWrap(
     children: [
       StateCell(label: 'Empty', child: _counterPill(context, 0, 8)),
       StateCell(label: 'In progress', child: _counterPill(context, 5, 8)),

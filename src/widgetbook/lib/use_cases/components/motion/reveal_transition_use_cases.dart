@@ -4,6 +4,7 @@ import 'package:app/app/ui_kit/components/motion/reveal_transition.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:murmli_widgetbook/support/demos/specimen_wrap.dart';
 import 'package:murmli_widgetbook/support/state_cell.dart';
 import 'package:widgetbook/widgetbook.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
@@ -62,9 +63,7 @@ Widget manualProgressRevealTransition(BuildContext context) {
 )
 Widget statesRevealTransition(BuildContext context) => SingleChildScrollView(
   padding: const EdgeInsetsDirectional.all(AppSpacing.space24),
-  child: Wrap(
-    spacing: AppSpacing.space16,
-    runSpacing: AppSpacing.space16,
+  child: SpecimenWrap(
     children: [
       for (final (label, progress) in const [
         ('Hidden', 0.0),

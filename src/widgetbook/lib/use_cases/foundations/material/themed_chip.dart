@@ -1,8 +1,9 @@
-import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:app/app/ui_kit/foundations/app_theme.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:murmli_widgetbook/support/demos/specimen_wrap.dart';
+import 'package:murmli_widgetbook/support/demos/value_demo.dart';
 import 'package:murmli_widgetbook/support/foundation_page.dart';
 import 'package:murmli_widgetbook/support/group_card.dart';
 import 'package:murmli_widgetbook/support/state_cell.dart';
@@ -17,17 +18,19 @@ Widget themedChip(BuildContext context) => FoundationPage(
   groups: [
     GroupCard(
       title: 'Chip',
-      child: Wrap(
-        spacing: AppSpacing.space16,
-        runSpacing: AppSpacing.space16,
+      child: SpecimenWrap(
         children: [
           StateCell(
             label: 'Enabled',
-            child: _SelectableChip(label: context.t.settings.language.german),
+            child: _selectableChip(
+              key: const ValueKey('themedChipEnabled'),
+              label: context.t.settings.language.german,
+            ),
           ),
           StateCell(
             label: 'With icon',
-            child: _SelectableChip(
+            child: _selectableChip(
+              key: const ValueKey('themedChipWithIcon'),
               label: context.t.settings.language.english,
               icon: Symbols.language_rounded,
             ),
@@ -46,24 +49,17 @@ Widget themedChip(BuildContext context) => FoundationPage(
   ],
 );
 
-class _SelectableChip extends StatefulWidget {
-  const _SelectableChip({required this.label, this.icon});
-
-  final String label;
-  final IconData? icon;
-
-  @override
-  State<_SelectableChip> createState() => _SelectableChipState();
-}
-
-class _SelectableChipState extends State<_SelectableChip> {
-  bool _selected = false;
-
-  @override
-  Widget build(BuildContext context) => ChoiceChip(
-    avatar: widget.icon == null ? null : Icon(widget.icon),
-    label: Text(widget.label),
-    selected: _selected,
-    onSelected: (selected) => setState(() => _selected = selected),
-  );
-}
+Widget _selectableChip({
+  required Key key,
+  required String label,
+  IconData? icon,
+}) => ValueDemo<bool>(
+  key: key,
+  initialValue: false,
+  builder: (context, isSelected, onChanged) => ChoiceChip(
+    avatar: icon == null ? null : Icon(icon),
+    label: Text(label),
+    selected: isSelected,
+    onSelected: onChanged,
+  ),
+);

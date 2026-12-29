@@ -10,6 +10,8 @@ import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:murmli_widgetbook/support/demos/specimen_wrap.dart';
+import 'package:murmli_widgetbook/support/demos/value_demo.dart';
 import 'package:murmli_widgetbook/support/foundation_page.dart';
 import 'package:murmli_widgetbook/support/group_card.dart';
 import 'package:murmli_widgetbook/support/icon_choices.dart';
@@ -76,11 +78,7 @@ Widget _statesPage(BuildContext context, ListEntryVariant variant) =>
       groups: [
         GroupCard(
           title: variant.name[0].toUpperCase() + variant.name.substring(1),
-          child: Wrap(
-            spacing: AppSpacing.space16,
-            runSpacing: AppSpacing.space16,
-            children: _stateCells(context, variant),
-          ),
+          child: SpecimenWrap(children: _stateCells(context, variant)),
         ),
       ],
     );
@@ -200,7 +198,22 @@ List<Widget> _stateCells(BuildContext context, ListEntryVariant variant) {
     ),
     _StateEntry(
       label: 'Expandable',
-      child: _ExpandableEntry(variant: variant),
+      child: ValueDemo<bool>(
+        key: ValueKey('expandableListEntry ${variant.name}'),
+        initialValue: false,
+        builder: (context, isExpanded, onChanged) => ListEntry(
+          variant: variant,
+          icon: Symbols.check_circle_rounded,
+          title: context.t.settings.about.licenses,
+          isExpanded: isExpanded,
+          trailing: AnimatedRotation(
+            turns: isExpanded ? 0.5 : 0,
+            duration: AppMotion.short(context),
+            child: const Icon(Symbols.expand_more_rounded),
+          ),
+          onTap: () => onChanged(!isExpanded),
+        ),
+      ),
     ),
   ];
 }
@@ -216,32 +229,5 @@ class _StateEntry extends StatelessWidget {
     label: label,
     width: stateCellWidth,
     child: Material(type: MaterialType.transparency, child: child),
-  );
-}
-
-class _ExpandableEntry extends StatefulWidget {
-  const _ExpandableEntry({required this.variant});
-
-  final ListEntryVariant variant;
-
-  @override
-  State<_ExpandableEntry> createState() => _ExpandableEntryState();
-}
-
-class _ExpandableEntryState extends State<_ExpandableEntry> {
-  bool _isExpanded = false;
-
-  @override
-  Widget build(BuildContext context) => ListEntry(
-    variant: widget.variant,
-    icon: Symbols.check_circle_rounded,
-    title: context.t.settings.about.licenses,
-    isExpanded: _isExpanded,
-    trailing: AnimatedRotation(
-      turns: _isExpanded ? 0.5 : 0,
-      duration: AppMotion.short(context),
-      child: const Icon(Symbols.expand_more_rounded),
-    ),
-    onTap: () => setState(() => _isExpanded = !_isExpanded),
   );
 }

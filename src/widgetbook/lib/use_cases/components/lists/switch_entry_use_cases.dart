@@ -3,6 +3,8 @@ import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:murmli_widgetbook/support/demos/specimen_wrap.dart';
+import 'package:murmli_widgetbook/support/demos/value_demo.dart';
 import 'package:murmli_widgetbook/support/foundation_page.dart';
 import 'package:murmli_widgetbook/support/group_card.dart';
 import 'package:murmli_widgetbook/support/state_cell.dart';
@@ -19,7 +21,8 @@ Widget defaultSwitchEntry(BuildContext context) {
   return Center(
     child: Padding(
       padding: const EdgeInsetsDirectional.all(AppSpacing.space24),
-      child: _SwitchEntryCell(
+      child: _switchEntryCell(
+        key: const ValueKey('defaultSwitchEntry'),
         title: context.knobs.string(
           label: 'Title',
           initialValue: translations.send,
@@ -45,7 +48,8 @@ Widget statesSwitchEntry(BuildContext context) {
       StateCell(
         label: label,
         width: stateCellWidth,
-        child: _SwitchEntryCell(
+        child: _switchEntryCell(
+          key: ValueKey('statesSwitchEntry $isOn $isEnabled'),
           title: translations.send,
           subtitle: translations.description,
           initialValue: isOn,
@@ -56,9 +60,7 @@ Widget statesSwitchEntry(BuildContext context) {
     groups: [
       GroupCard(
         title: 'SwitchEntry',
-        child: Wrap(
-          spacing: AppSpacing.space16,
-          runSpacing: AppSpacing.space16,
+        child: SpecimenWrap(
           children: [
             cell('On', isOn: true),
             cell('Off', isOn: false),
@@ -71,37 +73,23 @@ Widget statesSwitchEntry(BuildContext context) {
   );
 }
 
-class _SwitchEntryCell extends StatefulWidget {
-  const _SwitchEntryCell({
-    required this.title,
-    required this.subtitle,
-    required this.initialValue,
-    this.isEnabled = true,
-  });
-
-  final String title;
-  final String subtitle;
-  final bool initialValue;
-  final bool isEnabled;
-
-  @override
-  State<_SwitchEntryCell> createState() => _SwitchEntryCellState();
-}
-
-class _SwitchEntryCellState extends State<_SwitchEntryCell> {
-  late bool _value = widget.initialValue;
-
-  @override
-  Widget build(BuildContext context) => Material(
+Widget _switchEntryCell({
+  required Key key,
+  required String title,
+  required String subtitle,
+  required bool initialValue,
+  bool isEnabled = true,
+}) => ValueDemo<bool>(
+  key: key,
+  initialValue: initialValue,
+  builder: (context, value, onChanged) => Material(
     type: MaterialType.transparency,
     child: SwitchEntry(
       icon: Symbols.bug_report_rounded,
-      title: widget.title,
-      subtitle: widget.subtitle,
-      value: _value,
-      onChanged: widget.isEnabled
-          ? (value) => setState(() => _value = value)
-          : null,
+      title: title,
+      subtitle: subtitle,
+      value: value,
+      onChanged: isEnabled ? onChanged : null,
     ),
-  );
-}
+  ),
+);
