@@ -12,9 +12,7 @@ Widget _members(List<ShoppingListMember> members, {bool canChange = true}) =>
         members: members,
         canChange: canChange,
         onInvite: () {},
-        onRemoveMember: (_) {},
-        onEndSharing: () {},
-        onLeave: () {},
+        onChange: (_) {},
         onDeleteList: () {},
       ),
     );
@@ -42,6 +40,22 @@ Widget ownerMembersView(BuildContext context) => _members(
 )
 Widget memberMembersView(BuildContext context) =>
     _members(sampleMembers(3, isOwner: false));
+
+@widgetbook.UseCase(
+  name: 'Owner with an open offer',
+  type: MembersView,
+  path: '[Features]/Shopping list/Sharing/Members',
+)
+Widget offeringOwnerMembersView(BuildContext context) =>
+    _members(sampleMembers(3, isOwnershipOffered: true));
+
+@widgetbook.UseCase(
+  name: 'Member with an offer',
+  type: MembersView,
+  path: '[Features]/Shopping list/Sharing/Members',
+)
+Widget offeredMemberMembersView(BuildContext context) =>
+    _members(sampleMembers(3, isOwner: false, isOwnershipOffered: true));
 
 @widgetbook.UseCase(
   name: 'Offline',

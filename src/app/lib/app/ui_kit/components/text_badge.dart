@@ -6,16 +6,19 @@ import '../foundations/app_typography.dart';
 
 const double _iconSize = 14;
 
+/// Needs a [Material] ancestor for the ink response with [onTap].
 class TextBadge extends StatelessWidget {
-  const TextBadge({required this.label, this.icon, super.key});
+  const TextBadge({required this.label, this.icon, this.onTap, super.key});
 
   final String label;
   final IconData? icon;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final icon = this.icon;
+    final onTap = this.onTap;
     final text = Text(
       label,
       style: AppTypography.smallLabel.copyWith(
@@ -23,7 +26,7 @@ class TextBadge extends StatelessWidget {
         color: colors.inkSecondary,
       ),
     );
-    return DecoratedBox(
+    final badge = DecoratedBox(
       decoration: ShapeDecoration(
         color: colors.surfaceSecondary,
         shape: const StadiumBorder(),
@@ -49,6 +52,27 @@ class TextBadge extends StatelessWidget {
                   Flexible(child: text),
                 ],
               ),
+      ),
+    );
+    if (onTap == null) {
+      return badge;
+    }
+    return Semantics(
+      container: true,
+      label: label,
+      button: true,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppRadius.small),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minWidth: kMinInteractiveDimension,
+            minHeight: kMinInteractiveDimension,
+          ),
+          child: Center(widthFactor: 1, heightFactor: 1, child: badge),
+        ),
       ),
     );
   }

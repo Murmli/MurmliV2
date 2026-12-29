@@ -8,6 +8,7 @@ import 'package:app/app/features/shopping_list/models/sharing/members/membership
 import 'package:app/app/features/shopping_list/models/sharing/members/membership_change_state.dart';
 import 'package:app/app/features/shopping_list/providers/items/shopping_item_entry_provider.dart';
 import 'package:app/app/features/shopping_list/providers/items/shopping_item_parser_provider.dart';
+import 'package:app/app/features/shopping_list/providers/lists/opened_shopping_list_provider.dart';
 import 'package:app/app/features/shopping_list/providers/lists/shopping_list_repository_provider.dart';
 import 'package:app/app/features/shopping_list/providers/sharing/invite/remembered_invitations_provider.dart';
 import 'package:app/app/features/shopping_list/providers/sharing/members/change_membership_provider.dart';
@@ -28,7 +29,11 @@ const _syncPath = '/v1/sync';
 const _leavePath = '/v1/scopes/$_listId/leave';
 const _endSharingPath = '/v1/scopes/$_listId/end-sharing';
 const _removePath = '/v1/scopes/$_listId/members/ben';
+const _offerPath = '/v1/scopes/$_listId/ownership-offer';
+const _acceptPath = '$_offerPath/accept';
+const _declinePath = '$_offerPath/decline';
 const _removeBen = RemoveMember(memberId: 'ben', name: 'Ben');
+const _offerToBen = OfferOwnership(memberId: 'ben', name: 'Ben');
 const _asking = MembershipChangeAsking();
 const _syncing = MembershipChangeSyncing();
 const _requesting = MembershipChangeRequesting();
@@ -448,6 +453,109 @@ void main() {
     });
   }
 
+  for (final (change, method, path, body) in const [
+    (_offerToBen, 'PUT', _offerPath, {'memberId': 'ben'}),
+    (WithdrawOwnershipOffer(), 'DELETE', _offerPath, null),
+    (AcceptOwnershipOffer(), 'POST', _acceptPath, null),
+    (DeclineOwnershipOffer(), 'POST', _declinePath, null),
+  ]) {
+    group('$change', () {
+      void answerWith(Future<ResponseBody> Function(RequestOptions) respond) =>
+          server
+            ..offerOwnership = respond
+            ..withdrawOwnershipOffer = respond
+            ..acceptOwnershipOffer = respond
+            ..declineOwnershipOffer = respond;
+
+      test('sends its request and gets the new state with a round', () async {
+        final dialog = open(change);
+
+        await confirm(change);
+
+        expect(dialog.read(), const MembershipChangeDone());
+        expect(paths(), [path, _syncPath]);
+        final request = server.requests.first;
+        expect(request.method, method);
+        expect(request.data, body);
+        expect(server.operationIdsOf(path), [_firstOperationId]);
+      });
+
+      test('keeps the operation id without an answer', () async {
+        answerWith(withoutAnswer);
+        final dialog = open(change);
+        await confirm(change);
+        expect(
+          dialog.read(),
+          _askingAfter(MembershipChangeFailureReason.unanswered),
+        );
+
+        await confirm(change);
+
+        expect(server.operationIdsOf(path), List.filled(2, _firstOperationId));
+      });
+
+      test('gets one more round and exactly one second attempt for an unknown '
+          'list', () async {
+        answerWith((_) async => problem(404, 'scope-not-found'));
+        final dialog = open(change);
+
+        await confirm(change);
+
+        expect(
+          dialog.read(),
+          _askingAfter(MembershipChangeFailureReason.failed),
+        );
+        expect(paths(), [path, _syncPath, path]);
+      });
+    });
+  }
+
+  for (final change in const [
+    _offerToBen,
+    WithdrawOwnershipOffer(),
+    DeclineOwnershipOffer(),
+  ]) {
+    test('$change keeps the remembered invitation', () async {
+      open(change);
+
+      await confirm(change);
+
+      expect(isInvitationRemembered(), isTrue);
+    });
+  }
+
+  group('after a round', () {
+    setUp(() => container.listen(openedShoppingListProvider, (_, _) {}));
+
+    Future<void> syncNow() async {
+      await container.read(syncSchedulerProvider).syncNow();
+      await settle();
+    }
+
+    test('the remembered invitation is forgotten once the list belongs to '
+        'someone else', () async {
+      server.scopes = [
+        listBlock(
+          _listId,
+          'Wocheneinkauf',
+          ownRole: 'member',
+          otherMembers: [otherMember('ben', 'Ben', role: 'owner')],
+        ),
+      ];
+
+      await syncNow();
+
+      expect(isInvitationRemembered(), isFalse);
+    });
+
+    test('the remembered invitation stays while the list is still '
+        'owned', () async {
+      await syncNow();
+
+      expect(isInvitationRemembered(), isTrue);
+    });
+  });
+
   for (final (change, status, type, end) in const [
     (
       _removeBen,
@@ -463,6 +571,43 @@ void main() {
       'owner-cannot-leave',
       MembershipChangeEnd.ownerCannotLeave,
     ),
+    (
+      _offerToBen,
+      404,
+      'member-not-found',
+      MembershipChangeEnd.memberAlreadyGone,
+    ),
+    (_offerToBen, 403, 'not-scope-owner', MembershipChangeEnd.notOwner),
+    (
+      _offerToBen,
+      409,
+      'membership-limit-reached',
+      MembershipChangeEnd.tooManySharedLists,
+    ),
+    (
+      WithdrawOwnershipOffer(),
+      403,
+      'not-scope-owner',
+      MembershipChangeEnd.notOwner,
+    ),
+    (
+      AcceptOwnershipOffer(),
+      404,
+      'ownership-offer-not-found',
+      MembershipChangeEnd.offerGone,
+    ),
+    (
+      AcceptOwnershipOffer(),
+      403,
+      'account-may-not-take-over-ownership',
+      MembershipChangeEnd.mayNotTakeOver,
+    ),
+    (
+      AcceptOwnershipOffer(),
+      409,
+      'owned-scope-limit-reached',
+      MembershipChangeEnd.tooManyOwnLists,
+    ),
   ]) {
     test('$type for $change ends with its own message and a round', () async {
       Future<ResponseBody> reject(RequestOptions _) async =>
@@ -470,7 +615,10 @@ void main() {
       server
         ..leaveList = reject
         ..endSharing = reject
-        ..removeMember = reject;
+        ..removeMember = reject
+        ..offerOwnership = reject
+        ..withdrawOwnershipOffer = reject
+        ..acceptOwnershipOffer = reject;
       final dialog = open(change);
 
       await confirm(change);

@@ -226,6 +226,16 @@
         "remove": "Remove “$name”",
         "endSharing": "Stop sharing",
         "leave": "Leave list",
+        "offer": "Hand over the list to “$name”",
+        "withdrawOffer": "Withdraw the offer to “$name”",
+        "offeredToMember": "You have offered this person the list",
+        "offeredToYou": "You're being offered this list",
+        "offerNotice": {
+          "title": "“$name” wants to hand over the list to you",
+          "message": "If you take it over, it's yours. “$name” stays a member."
+        },
+        "acceptOffer": "Take over list",
+        "declineOffer": "Decline offer",
         "removeDialog": {
           "title": "Remove “$name”?",
           "message": "The list will disappear for this person. All open invitations will end.",
@@ -240,6 +250,26 @@
           "title": "Leave the list?",
           "message": "The list will disappear from your devices, the others keep it. You can only come back with a new invitation.",
           "confirm": "Leave list"
+        },
+        "offerDialog": {
+          "title": "Hand over the list to “$name”?",
+          "message": "The list will belong to this person as soon as they accept. You stay a member. Until then you can withdraw the offer.",
+          "confirm": "Offer"
+        },
+        "withdrawOfferDialog": {
+          "title": "Withdraw the offer?",
+          "message": "The list will then stay with you.",
+          "confirm": "Withdraw"
+        },
+        "acceptOfferDialog": {
+          "title": "Take over the list?",
+          "message": "The list will then be yours, and only you manage its members. All open invitations will end.",
+          "confirm": "Take over"
+        },
+        "declineOfferDialog": {
+          "title": "Decline the offer?",
+          "message": "The list will still belong to the person who offered it to you.",
+          "confirm": "Decline"
         },
         "cancel": "Cancel",
         "close": "Close",
@@ -281,6 +311,22 @@
           "ownerCannotLeave": {
             "title": "The list is yours now",
             "message": "That's why you can't leave it, but you can delete it for everyone."
+          },
+          "offerGone": {
+            "title": "The offer no longer exists",
+            "message": "It has been withdrawn in the meantime."
+          },
+          "mayNotTakeOver": {
+            "title": "Taking over isn't possible right now",
+            "message": "You can't take over a list with your account at the moment. The offer stays open."
+          },
+          "tooManyOwnLists": {
+            "title": "You already have too many lists of your own",
+            "message": "Delete one of them to take over this one. The offer stays open."
+          },
+          "tooManySharedLists": {
+            "title": "You're already in too many shared lists",
+            "message": "Leave one of them to be able to hand over this list."
           }
         },
         "summary": "Members: $names",

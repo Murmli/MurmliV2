@@ -226,6 +226,16 @@
         "remove": "„$name“ entfernen",
         "endSharing": "Teilen beenden",
         "leave": "Liste verlassen",
+        "offer": "Liste an „$name“ übergeben",
+        "withdrawOffer": "Angebot an „$name“ zurückziehen",
+        "offeredToMember": "Du hast dieser Person die Liste angeboten",
+        "offeredToYou": "Dir wird die Liste angeboten",
+        "offerNotice": {
+          "title": "„$name“ möchte dir die Liste übergeben",
+          "message": "Wenn du sie übernimmst, gehört sie dir. „$name“ bleibt Mitglied."
+        },
+        "acceptOffer": "Liste übernehmen",
+        "declineOffer": "Angebot ablehnen",
         "removeDialog": {
           "title": "„$name“ entfernen?",
           "message": "Die Liste verschwindet dann bei dieser Person. Alle offenen Einladungen enden.",
@@ -240,6 +250,26 @@
           "title": "Liste verlassen?",
           "message": "Die Liste verschwindet dann von deinen Geräten, die anderen behalten sie. Zurück kommst du nur mit einer neuen Einladung.",
           "confirm": "Liste verlassen"
+        },
+        "offerDialog": {
+          "title": "Liste an „$name“ übergeben?",
+          "message": "Die Liste gehört dieser Person, sobald sie annimmt. Du bleibst Mitglied. Bis dahin kannst du das Angebot zurückziehen.",
+          "confirm": "Anbieten"
+        },
+        "withdrawOfferDialog": {
+          "title": "Angebot zurückziehen?",
+          "message": "Die Liste bleibt dann bei dir.",
+          "confirm": "Zurückziehen"
+        },
+        "acceptOfferDialog": {
+          "title": "Liste übernehmen?",
+          "message": "Die Liste gehört dann dir, und nur du verwaltest ihre Mitglieder. Alle offenen Einladungen enden.",
+          "confirm": "Übernehmen"
+        },
+        "declineOfferDialog": {
+          "title": "Angebot ablehnen?",
+          "message": "Die Liste gehört weiter der Person, die sie dir angeboten hat.",
+          "confirm": "Ablehnen"
         },
         "cancel": "Abbrechen",
         "close": "Schließen",
@@ -281,6 +311,22 @@
           "ownerCannotLeave": {
             "title": "Die Liste gehört jetzt dir",
             "message": "Deshalb kannst du sie nicht verlassen, aber für alle löschen."
+          },
+          "offerGone": {
+            "title": "Das Angebot gibt es nicht mehr",
+            "message": "Es wurde inzwischen zurückgezogen."
+          },
+          "mayNotTakeOver": {
+            "title": "Übernehmen ist gerade nicht möglich",
+            "message": "Mit deinem Konto kannst du zurzeit keine Liste übernehmen. Das Angebot bleibt offen."
+          },
+          "tooManyOwnLists": {
+            "title": "Du hast schon zu viele eigene Listen",
+            "message": "Lösche eine davon, um diese zu übernehmen. Das Angebot bleibt offen."
+          },
+          "tooManySharedLists": {
+            "title": "Du bist schon in zu vielen geteilten Listen",
+            "message": "Verlasse eine davon, um diese Liste übergeben zu können."
           }
         },
         "summary": "Mitglieder: $names",

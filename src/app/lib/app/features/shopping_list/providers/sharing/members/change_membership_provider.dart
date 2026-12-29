@@ -89,7 +89,8 @@ class ChangeMembership extends _$ChangeMembership {
       }
       result = await _send();
     }
-    if (change is! LeaveList && _mayHaveSucceeded(result)) {
+    if ((change is EndSharing || change is RemoveMember) &&
+        _mayHaveSucceeded(result)) {
       invitations.forget(listId);
     }
     final end = _endOf(result);
@@ -114,15 +115,24 @@ class ChangeMembership extends _$ChangeMembership {
   }
 
   Future<ApiRequestResult> _send() async {
-    final (method, path) = switch (change) {
-      LeaveList() => ('POST', 'leave'),
-      EndSharing() => ('POST', 'end-sharing'),
-      RemoveMember(:final memberId) => ('DELETE', 'members/$memberId'),
+    final (method, path, data) = switch (change) {
+      LeaveList() => ('POST', 'leave', null),
+      EndSharing() => ('POST', 'end-sharing', null),
+      RemoveMember(:final memberId) => ('DELETE', 'members/$memberId', null),
+      OfferOwnership(:final memberId) => (
+        'PUT',
+        'ownership-offer',
+        {'memberId': memberId},
+      ),
+      WithdrawOwnershipOffer() => ('DELETE', 'ownership-offer', null),
+      AcceptOwnershipOffer() => ('POST', 'ownership-offer/accept', null),
+      DeclineOwnershipOffer() => ('POST', 'ownership-offer/decline', null),
     };
     final result = await sendApiRequest(
       ref.read(apiClientProvider),
       '/v1/scopes/$listId/$path',
       method: method,
+      data: data,
       headers: {operationIdHeader: _operationId},
     );
     if (result case ApiRequestFailed(:final failure) when failure.isFinal) {
@@ -168,6 +178,10 @@ MembershipChangeEnd? _endOf(ApiRequestResult result) => switch (result) {
     'member-not-found' => MembershipChangeEnd.memberAlreadyGone,
     'not-scope-owner' => MembershipChangeEnd.notOwner,
     'owner-cannot-leave' => MembershipChangeEnd.ownerCannotLeave,
+    'ownership-offer-not-found' => MembershipChangeEnd.offerGone,
+    'account-may-not-take-over-ownership' => MembershipChangeEnd.mayNotTakeOver,
+    'owned-scope-limit-reached' => MembershipChangeEnd.tooManyOwnLists,
+    'membership-limit-reached' => MembershipChangeEnd.tooManySharedLists,
     _ => null,
   },
   _ => null,

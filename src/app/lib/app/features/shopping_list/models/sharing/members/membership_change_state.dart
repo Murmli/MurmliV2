@@ -20,6 +20,14 @@ enum MembershipChangeEnd {
   memberAlreadyGone,
   notOwner,
   ownerCannotLeave,
+  offerGone,
+  mayNotTakeOver,
+
+  /// The account that wants to accept already owns too many lists.
+  tooManyOwnLists,
+
+  /// The owner is in too many lists of others to become a member of this one.
+  tooManySharedLists,
 }
 
 @MappableClass()

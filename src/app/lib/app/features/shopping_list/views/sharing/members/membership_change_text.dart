@@ -27,6 +27,28 @@ import 'shopping_list_member_name.dart';
       message: texts.removeDialog.message,
       confirmLabel: texts.removeDialog.confirm,
     ),
+    OfferOwnership(:final name) => (
+      title: texts.offerDialog.title(
+        name: shoppingListMemberName(translations, name),
+      ),
+      message: texts.offerDialog.message,
+      confirmLabel: texts.offerDialog.confirm,
+    ),
+    WithdrawOwnershipOffer() => (
+      title: texts.withdrawOfferDialog.title,
+      message: texts.withdrawOfferDialog.message,
+      confirmLabel: texts.withdrawOfferDialog.confirm,
+    ),
+    AcceptOwnershipOffer() => (
+      title: texts.acceptOfferDialog.title,
+      message: texts.acceptOfferDialog.message,
+      confirmLabel: texts.acceptOfferDialog.confirm,
+    ),
+    DeclineOwnershipOffer() => (
+      title: texts.declineOfferDialog.title,
+      message: texts.declineOfferDialog.message,
+      confirmLabel: texts.declineOfferDialog.confirm,
+    ),
   };
 }
 
@@ -84,6 +106,22 @@ import 'shopping_list_member_name.dart';
     MembershipChangeEnd.ownerCannotLeave => (
       title: texts.ownerCannotLeave.title,
       message: texts.ownerCannotLeave.message,
+    ),
+    MembershipChangeEnd.offerGone => (
+      title: texts.offerGone.title,
+      message: texts.offerGone.message,
+    ),
+    MembershipChangeEnd.mayNotTakeOver => (
+      title: texts.mayNotTakeOver.title,
+      message: texts.mayNotTakeOver.message,
+    ),
+    MembershipChangeEnd.tooManyOwnLists => (
+      title: texts.tooManyOwnLists.title,
+      message: texts.tooManyOwnLists.message,
+    ),
+    MembershipChangeEnd.tooManySharedLists => (
+      title: texts.tooManySharedLists.title,
+      message: texts.tooManySharedLists.message,
     ),
   };
 }

@@ -4,13 +4,12 @@ import '../../../../../../i18n/strings.g.dart';
 import '../../../../../ui_kit/components/lists/list_entry.dart';
 import '../../../../../ui_kit/components/lists/section_label.dart';
 import '../../../../../ui_kit/components/notices/inline_notice.dart';
-import '../../../../../ui_kit/components/people/person_circle.dart';
-import '../../../../../ui_kit/components/round_icon_button.dart';
 import '../../../../../ui_kit/components/sheets/bottom_sheet_frame.dart';
 import '../../../../../ui_kit/foundations/app_spacing.dart';
 import '../../../../../ui_kit/foundations/app_symbols.dart';
+import '../../../models/sharing/members/membership_change.dart';
 import '../../../models/sharing/members/shopping_list_member.dart';
-import 'shopping_list_member_color.dart';
+import 'shopping_list_member_entry.dart';
 import 'shopping_list_member_name.dart';
 
 class MembersView extends StatelessWidget {
@@ -18,9 +17,7 @@ class MembersView extends StatelessWidget {
     required this.members,
     required this.canChange,
     required this.onInvite,
-    required this.onRemoveMember,
-    required this.onEndSharing,
-    required this.onLeave,
+    required this.onChange,
     required this.onDeleteList,
     super.key,
   });
@@ -31,9 +28,7 @@ class MembersView extends StatelessWidget {
   /// list: that is a sync command and no request.
   final bool canChange;
   final VoidCallback onInvite;
-  final ValueChanged<ShoppingListMember> onRemoveMember;
-  final VoidCallback onEndSharing;
-  final VoidCallback onLeave;
+  final ValueChanged<MembershipChange> onChange;
   final VoidCallback onDeleteList;
 
   @override
@@ -41,6 +36,7 @@ class MembersView extends StatelessWidget {
     final translations = context.t.shoppingList.sharing.members;
     final ownMember = members.where((member) => member.isOwn).firstOrNull;
     final isOwner = ownMember?.isOwner ?? false;
+    final owner = members.where((member) => member.isOwner).firstOrNull;
     final hasOthers = members.any((member) => !member.isOwn);
     return BottomSheetFrame(
       title: translations.title,
@@ -56,16 +52,42 @@ class MembersView extends StatelessWidget {
                 message: translations.offline.hint,
               ),
             ),
+          if (owner != null && (ownMember?.isOwnershipOffered ?? false)) ...[
+            _NoticePadding(
+              child: InlineNotice(
+                tone: InlineNoticeTone.info,
+                icon: Symbols.swap_horiz_rounded,
+                title: translations.offerNotice.title(
+                  name: shoppingListMemberName(context.t, owner.name),
+                ),
+                message: translations.offerNotice.message(
+                  name: shoppingListMemberName(context.t, owner.name),
+                ),
+                isLiveRegion: true,
+              ),
+            ),
+            _ActionEntry(
+              icon: Symbols.check_rounded,
+              title: translations.acceptOffer,
+              isEnabled: canChange,
+              onTap: () => onChange(const AcceptOwnershipOffer()),
+            ),
+            _ActionEntry(
+              icon: Symbols.close_rounded,
+              title: translations.declineOffer,
+              isEnabled: canChange,
+              onTap: () => onChange(const DeclineOwnershipOffer()),
+            ),
+          ],
           for (final member in [
-            ...members.where((member) => member.isOwner),
+            ?owner,
             ...members.where((member) => !member.isOwner),
           ])
-            _MemberEntry(
+            ShoppingListMemberEntry(
               member: member,
-              canRemove: canChange,
-              onRemove: isOwner && !member.isOwn
-                  ? () => onRemoveMember(member)
-                  : null,
+              canChange: canChange,
+              canOffer: !members.any((member) => member.isOwnershipOffered),
+              onChange: isOwner && !member.isOwn ? onChange : null,
             ),
           if (ownMember != null && !hasOthers)
             _NoticePadding(
@@ -93,7 +115,7 @@ class MembersView extends StatelessWidget {
               icon: Symbols.group_off_rounded,
               title: translations.endSharing,
               isEnabled: canChange,
-              onTap: onEndSharing,
+              onTap: () => onChange(const EndSharing()),
             ),
           if (isOwner)
             _ActionEntry(
@@ -108,7 +130,7 @@ class MembersView extends StatelessWidget {
               icon: Symbols.logout_rounded,
               title: translations.leave,
               isEnabled: canChange,
-              onTap: onLeave,
+              onTap: () => onChange(const LeaveList()),
             ),
         ],
       ),
@@ -126,49 +148,6 @@ class _NoticePadding extends StatelessWidget {
     padding: const EdgeInsetsDirectional.symmetric(vertical: AppSpacing.space8),
     child: child,
   );
-}
-
-class _MemberEntry extends StatelessWidget {
-  const _MemberEntry({
-    required this.member,
-    required this.canRemove,
-    required this.onRemove,
-  });
-
-  final ShoppingListMember member;
-  final bool canRemove;
-
-  /// `null` hides the button.
-  final VoidCallback? onRemove;
-
-  @override
-  Widget build(BuildContext context) {
-    final translations = context.t.shoppingList.sharing.members;
-    final name = shoppingListMemberName(context.t, member.name);
-    final onRemove = this.onRemove;
-    return ListEntry(
-      variant: ListEntryVariant.menuWithFullSubtitle,
-      leading: PersonCircle(
-        name: member.name,
-        color: shoppingListMemberColor(member),
-      ),
-      title: name,
-      subtitle: switch ((member.isOwn, member.isOwner)) {
-        (true, true) => translations.ownOwner,
-        (true, false) => translations.own,
-        (false, true) => translations.owner,
-        (false, false) => null,
-      },
-      trailing: onRemove == null
-          ? null
-          : RoundIconButton(
-              variant: RoundIconButtonVariant.plain,
-              icon: Symbols.person_remove_rounded,
-              tooltip: translations.remove(name: name),
-              onPressed: canRemove ? onRemove : null,
-            ),
-    );
-  }
 }
 
 class _ActionEntry extends StatelessWidget {

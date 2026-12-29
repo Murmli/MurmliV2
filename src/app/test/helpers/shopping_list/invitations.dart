@@ -71,6 +71,20 @@ class FakeInvitationServer {
         _listIdOf(request),
         (memberId) => memberId == request.uri.pathSegments.last,
       );
+  late Future<ResponseBody> Function(RequestOptions request) offerOwnership =
+      (request) async => _setOffer(
+        _listIdOf(request),
+        (request.data as RequestBody)['memberId']! as String,
+      );
+  late Future<ResponseBody> Function(RequestOptions request)
+  withdrawOwnershipOffer = (request) async =>
+      _setOffer(_listIdOf(request), null);
+  late Future<ResponseBody> Function(RequestOptions request)
+  acceptOwnershipOffer = (request) async =>
+      _acceptOwnership(_listIdOf(request));
+  late Future<ResponseBody> Function(RequestOptions request)
+  declineOwnershipOffer = (request) async =>
+      _setOffer(_listIdOf(request), null);
   List<Object?>? scopes;
   List<Object?> removedScopes = const [];
 
@@ -103,6 +117,15 @@ class FakeInvitationServer {
       ('POST', ['v1', 'scopes', _, 'leave']) => leaveList(request),
       ('POST', ['v1', 'scopes', _, 'end-sharing']) => endSharing(request),
       ('DELETE', ['v1', 'scopes', _, 'members', _]) => removeMember(request),
+      ('PUT', ['v1', 'scopes', _, 'ownership-offer']) => offerOwnership(
+        request,
+      ),
+      ('DELETE', ['v1', 'scopes', _, 'ownership-offer']) =>
+        withdrawOwnershipOffer(request),
+      ('POST', ['v1', 'scopes', _, 'ownership-offer', 'accept']) =>
+        acceptOwnershipOffer(request),
+      ('POST', ['v1', 'scopes', _, 'ownership-offer', 'decline']) =>
+        declineOwnershipOffer(request),
       _ => Future.value(ResponseBody.fromString('', 503)),
     };
   }
@@ -130,6 +153,37 @@ class FakeInvitationServer {
     bool Function(String memberId) isAffected,
   ) {
     invitationEnds.clear();
+    return _changeMembers(
+      listId,
+      (member) =>
+          member['isOwn']! as bool || !isAffected(member['memberId']! as String)
+          ? member
+          : null,
+    );
+  }
+
+  ResponseBody _setOffer(String listId, String? memberId) => _changeMembers(
+    listId,
+    (member) => {...member, 'ownershipOffered': member['memberId'] == memberId},
+  );
+
+  ResponseBody _acceptOwnership(String listId) {
+    invitationEnds.clear();
+    return _changeMembers(
+      listId,
+      (member) => {
+        ...member,
+        'role': member['isOwn']! as bool ? 'owner' : 'member',
+        'ownershipOffered': false,
+      },
+    );
+  }
+
+  /// Without a result of [change] the member is gone.
+  ResponseBody _changeMembers(
+    String listId,
+    Map<String, Object?>? Function(Map<String, Object?> member) change,
+  ) {
     scopes = [
       for (final scope in scopes!.cast<Map<String, Object?>>())
         if (scope['scopeId'] != listId)
@@ -141,9 +195,7 @@ class FakeInvitationServer {
               for (final member
                   in (scope['members']! as List<Object?>)
                       .cast<Map<String, Object?>>())
-                if (member['isOwn']! as bool ||
-                    !isAffected(member['memberId']! as String))
-                  member,
+                ?change(member),
             ],
           },
     ];

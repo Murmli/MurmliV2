@@ -42,6 +42,40 @@ Widget endSharingMembershipChangeView(BuildContext context) =>
     _change(const EndSharing(), const MembershipChangeAsking());
 
 @widgetbook.UseCase(
+  name: 'Offer ownership',
+  type: MembershipChangeView,
+  path: '[Features]/Shopping list/Sharing/Members',
+)
+Widget offerOwnershipMembershipChangeView(BuildContext context) => _change(
+  const OfferOwnership(memberId: 'sample-member-0', name: 'Anna'),
+  const MembershipChangeAsking(),
+);
+
+@widgetbook.UseCase(
+  name: 'Withdraw ownership offer',
+  type: MembershipChangeView,
+  path: '[Features]/Shopping list/Sharing/Members',
+)
+Widget withdrawOfferMembershipChangeView(BuildContext context) =>
+    _change(const WithdrawOwnershipOffer(), const MembershipChangeAsking());
+
+@widgetbook.UseCase(
+  name: 'Accept ownership offer',
+  type: MembershipChangeView,
+  path: '[Features]/Shopping list/Sharing/Members',
+)
+Widget acceptOfferMembershipChangeView(BuildContext context) =>
+    _change(const AcceptOwnershipOffer(), const MembershipChangeAsking());
+
+@widgetbook.UseCase(
+  name: 'Decline ownership offer',
+  type: MembershipChangeView,
+  path: '[Features]/Shopping list/Sharing/Members',
+)
+Widget declineOfferMembershipChangeView(BuildContext context) =>
+    _change(const DeclineOwnershipOffer(), const MembershipChangeAsking());
+
+@widgetbook.UseCase(
   name: 'Syncing',
   type: MembershipChangeView,
   path: '[Features]/Shopping list/Sharing/Members',

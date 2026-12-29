@@ -1,7 +1,9 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../../../core/authentication/signed_in_account_provider.dart';
+import '../../../models/lists/shopping_list_summary.dart';
 import '../../../models/sharing/invite/remembered_invitation.dart';
+import '../../lists/ready_shopping_lists_provider.dart';
 
 part 'remembered_invitations_provider.g.dart';
 
@@ -14,6 +16,14 @@ class RememberedInvitations extends _$RememberedInvitations {
     ref.listen(signedInAccountProvider, (previous, account) {
       if (previous != null && account == null) {
         state = const {};
+      }
+    });
+    // Another device can hand over the list, which ends its invitations.
+    ref.listen(readyShoppingListsProvider, (_, lists) {
+      for (final list in lists ?? const <ShoppingListSummary>[]) {
+        if (!list.isOwned && state.containsKey(list.id)) {
+          forget(list.id);
+        }
       }
     });
     return const {};
