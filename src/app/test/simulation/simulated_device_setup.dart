@@ -5,6 +5,8 @@ import 'dart:io';
 import 'package:app/app/core/flavor/app_endpoints_provider.dart';
 import 'package:app/app/core/flavor/flavor.dart';
 import 'package:app/app/core/flavor/flavor_provider.dart';
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -15,6 +17,7 @@ import 'environment/accounts/fake_auth.dart';
 import 'environment/accounts/simulated_user.dart';
 import 'environment/api_instances.dart';
 import 'environment/loopback_guard.dart';
+import 'environment/routed_secure_storage.dart';
 import 'environment/sharing/invitation_secrets.dart';
 import 'environment/simulation_clock.dart';
 import 'environment/simulation_environment.dart';
@@ -22,6 +25,18 @@ import 'recording/sync_book.dart';
 
 final unusedAddress = Uri.parse('http://127.0.0.1:1');
 final simulationStart = DateTime.utc(2026);
+
+void prepareDevicePlatform() {
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+  FlutterSecureStorage.setMockInitialValues(RoutedSecureStorage());
+}
+
+LoopbackGuard installLoopbackGuard() {
+  final guard = LoopbackGuard();
+  HttpOverrides.global = LoopbackOnlyHttpOverrides(guard);
+  addTearDown(() => HttpOverrides.global = null);
+  return guard;
+}
 
 SimulationClock clockControlledAt(Uri controlUrl) => SimulationClock(
   SimulationEnvironment(apiUrls: [unusedAddress], controlUrl: controlUrl),

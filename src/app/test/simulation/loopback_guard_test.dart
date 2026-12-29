@@ -6,8 +6,6 @@ import 'package:app/app/core/api/api_client_provider.dart';
 import 'package:app/app/core/authentication/auth_client_provider.dart';
 import 'package:app/app/core/authentication/signed_in_account_provider.dart';
 import 'package:dio/dio.dart';
-import 'package:drift/drift.dart' show driftRuntimeOptions;
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../tool/sync_simulation/arguments.dart';
@@ -18,7 +16,6 @@ import 'device/device_snapshot.dart';
 import 'device/simulated_device.dart';
 import 'environment/loopback_guard.dart';
 import 'environment/network_fault.dart';
-import 'environment/routed_secure_storage.dart';
 import 'environment/simulation_environment.dart';
 import 'random/disturbances/random_fault.dart';
 import 'simulated_device_setup.dart';
@@ -34,17 +31,12 @@ void main() {
   late List<String> receivedPaths;
   late CommandServer server;
 
-  setUpAll(() {
-    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
-    FlutterSecureStorage.setMockInitialValues(RoutedSecureStorage());
-  });
+  setUpAll(prepareDevicePlatform);
 
   setUp(() {
-    guard = LoopbackGuard();
+    guard = installLoopbackGuard();
     receivedPaths = [];
     server = CommandServer();
-    HttpOverrides.global = LoopbackOnlyHttpOverrides(guard);
-    addTearDown(() => HttpOverrides.global = null);
   });
 
   /// Applies every command, unless [syncResponse] is given.

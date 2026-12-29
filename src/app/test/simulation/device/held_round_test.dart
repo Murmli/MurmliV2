@@ -1,14 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:app/app/core/api/api_client_provider.dart';
 import 'package:app/app/core/database/app_database.dart';
 import 'package:app/app/core/sync/protocol/sync_response.dart';
 import 'package:dio/dio.dart';
-import 'package:drift/drift.dart' show Value, driftRuntimeOptions;
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers/authentication.dart';
@@ -19,7 +17,6 @@ import '../environment/api_instances.dart';
 import '../environment/loopback_guard.dart';
 import '../environment/network_fault.dart';
 import '../environment/request_hold.dart';
-import '../environment/routed_secure_storage.dart';
 import '../environment/sharing/invitation_secrets.dart';
 import '../environment/sharing/sharing_gate.dart';
 import '../recording/open_exchanges.dart';
@@ -33,16 +30,11 @@ void main() {
   late LoopbackGuard guard;
   late CommandServer server;
 
-  setUpAll(() {
-    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
-    FlutterSecureStorage.setMockInitialValues(RoutedSecureStorage());
-  });
+  setUpAll(prepareDevicePlatform);
 
   setUp(() {
-    guard = LoopbackGuard();
+    guard = installLoopbackGuard();
     server = CommandServer();
-    HttpOverrides.global = LoopbackOnlyHttpOverrides(guard);
-    addTearDown(() => HttpOverrides.global = null);
   });
 
   /// A device after its first sync, whose list still waits to be sent.

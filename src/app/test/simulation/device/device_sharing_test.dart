@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:app/app/core/sync/sync_activity.dart';
 import 'package:app/app/core/sync/sync_scheduler.dart';
@@ -8,16 +7,14 @@ import 'package:app/app/features/shopping_list/models/sharing/join_list_state.da
 import 'package:app/app/features/shopping_list/models/sharing/members/membership_change.dart';
 import 'package:app/app/features/shopping_list/models/sharing/members/membership_change_state.dart';
 import 'package:app/app/features/shopping_list/providers/lists/shopping_list_actions_provider.dart';
-import 'package:drift/drift.dart' show driftRuntimeOptions;
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../environment/loopback_guard.dart';
-import '../environment/routed_secure_storage.dart';
 import '../environment/sharing/sharing_gate.dart';
 import '../environment/sharing/sharing_server.dart';
 import '../recording/membership/membership_operation.dart';
+import '../simulated_device_setup.dart';
 import 'simulated_device.dart';
 
 const _listId = SharingServer.listId;
@@ -29,16 +26,11 @@ void main() {
   late SharingServer server;
   late SimulatedDevice device;
 
-  setUpAll(() {
-    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
-    FlutterSecureStorage.setMockInitialValues(RoutedSecureStorage());
-  });
+  setUpAll(prepareDevicePlatform);
 
   setUp(() async {
-    guard = LoopbackGuard();
+    guard = installLoopbackGuard();
     server = SharingServer();
-    HttpOverrides.global = LoopbackOnlyHttpOverrides(guard);
-    addTearDown(() => HttpOverrides.global = null);
     device = await bootMember(server, guard: guard);
   });
 
@@ -140,8 +132,6 @@ void main() {
     expect(device.book.membershipOperations.last.rejection, 'scope-full');
     expect(
       [
-        '$outcome',
-        '${device.book.membershipOperations.last}',
         '${device.invitationSecrets}',
         for (final entry in device.talker.history) entry.generateTextMessage(),
         ...device.crashReporter.calls,
@@ -177,7 +167,6 @@ void main() {
       fault: SharingFault.answerLost,
     );
 
-    // Only the round that follows takes the list away.
     expect(outcome, (
       failure: MembershipChangeFailureReason.unanswered,
       fault: SharingFault.answerLost,

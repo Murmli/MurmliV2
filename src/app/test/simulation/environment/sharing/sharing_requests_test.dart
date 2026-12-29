@@ -1,9 +1,5 @@
-import 'dart:io';
-
 import 'package:app/app/core/api/api_client_provider.dart';
 import 'package:dio/dio.dart';
-import 'package:drift/drift.dart' show driftRuntimeOptions;
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../checks/recorded_exchanges.dart';
@@ -11,7 +7,6 @@ import '../../device/simulated_device.dart';
 import '../../recording/membership/membership_operation.dart';
 import '../../simulated_device_setup.dart';
 import '../loopback_guard.dart';
-import '../routed_secure_storage.dart';
 import 'sharing_gate.dart';
 import 'sharing_server.dart';
 
@@ -103,16 +98,11 @@ void main() {
   late LoopbackGuard guard;
   late SharingServer server;
 
-  setUpAll(() {
-    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
-    FlutterSecureStorage.setMockInitialValues(RoutedSecureStorage());
-  });
+  setUpAll(prepareDevicePlatform);
 
   setUp(() {
-    guard = LoopbackGuard();
+    guard = installLoopbackGuard();
     server = SharingServer();
-    HttpOverrides.global = LoopbackOnlyHttpOverrides(guard);
-    addTearDown(() => HttpOverrides.global = null);
   });
 
   Future<Response<String>> request(
@@ -138,6 +128,13 @@ void main() {
   Future<Response<String>> createInvitation(SimulatedDevice device) =>
       request(device, 'POST', '$_scopePath/invitations');
 
+  Future<Response<String>> changeDisplayName(SimulatedDevice device) => request(
+    device,
+    'PUT',
+    '/v1/users/me/display-name',
+    data: {'displayName': 'Murmli'},
+  );
+
   Future<Response<String>> send(SimulatedDevice device, _Change change) =>
       request(
         device,
@@ -156,7 +153,7 @@ void main() {
   );
 
   group('the book has', () {
-    test('a creation with the invitation, but not its secret', () async {
+    test('a creation with the invitation', () async {
       final device = await bootMember(server, guard: guard);
 
       await createInvitation(device);
@@ -203,12 +200,7 @@ void main() {
     test('a changed display name', () async {
       final device = await bootMember(server, guard: guard);
 
-      await request(
-        device,
-        'PUT',
-        '/v1/users/me/display-name',
-        data: {'displayName': 'Murmli'},
-      );
+      await changeDisplayName(device);
 
       final operation = device.book.membershipOperations.single;
       expect(operation.kind, MembershipOperationKind.changeDisplayName);
@@ -288,12 +280,7 @@ void main() {
       await request(device, 'GET', '$_scopePath/invitations');
     }
     await device.synchronize();
-    await request(
-      device,
-      'PUT',
-      '/v1/users/me/display-name',
-      data: {'displayName': 'Murmli'},
-    );
+    await changeDisplayName(device);
 
     expect(server.pathsByInstance, [
       [
@@ -342,18 +329,13 @@ void main() {
       });
     }
 
-    test('passes by a sync, a preview and a display name', () async {
+    test('passes by a sync, the open invitations and a display name', () async {
       final device = await bootMember(server, guard: guard);
       device.sharingGate.arm(SharingFault.requestLost);
 
       expect(await device.synchronize(), isNull);
       await request(device, 'GET', '$_scopePath/invitations');
-      await request(
-        device,
-        'PUT',
-        '/v1/users/me/display-name',
-        data: {'displayName': 'Murmli'},
-      );
+      await changeDisplayName(device);
 
       expect(device.book.membershipOperations, hasLength(1));
       expect(device.sharingGate.disarm(), isNull);

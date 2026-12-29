@@ -1,15 +1,10 @@
 import 'dart:convert';
-import 'dart:io';
 
-import 'package:drift/drift.dart' show driftRuntimeOptions;
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers/authentication.dart';
 import '../checks/recorded_exchanges.dart';
 import '../device/simulated_device.dart';
-import '../environment/loopback_guard.dart';
-import '../environment/routed_secure_storage.dart';
 import '../simulated_device_setup.dart';
 import 'device_notes.dart';
 import 'note_data_type.dart';
@@ -20,16 +15,11 @@ void main() {
 
   late SimulatedDevice device;
 
-  setUpAll(() {
-    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
-    FlutterSecureStorage.setMockInitialValues(RoutedSecureStorage());
-  });
+  setUpAll(prepareDevicePlatform);
 
   /// The device knows one pinned note from the server.
   setUp(() async {
-    final guard = LoopbackGuard();
-    HttpOverrides.global = LoopbackOnlyHttpOverrides(guard);
-    addTearDown(() => HttpOverrides.global = null);
+    final guard = installLoopbackGuard();
     final api = await serveOnLoopback(
       (path, body) => jsonEncode(
         path == '/v1/sync'
