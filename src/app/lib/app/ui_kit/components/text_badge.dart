@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../foundations/app_colors.dart';
 import '../foundations/app_spacing.dart';
 import '../foundations/app_typography.dart';
+import 'tap_target.dart';
 
 const double _iconSize = 14;
 
@@ -54,26 +55,8 @@ class TextBadge extends StatelessWidget {
               ),
       ),
     );
-    if (onTap == null) {
-      return badge;
-    }
-    return Semantics(
-      container: true,
-      label: label,
-      button: true,
-      onTap: onTap,
-      excludeSemantics: true,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.small),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            minWidth: kMinInteractiveDimension,
-            minHeight: kMinInteractiveDimension,
-          ),
-          child: Center(widthFactor: 1, heightFactor: 1, child: badge),
-        ),
-      ),
-    );
+    return onTap == null
+        ? badge
+        : TapTarget(semanticLabel: label, onTap: onTap, child: badge);
   }
 }

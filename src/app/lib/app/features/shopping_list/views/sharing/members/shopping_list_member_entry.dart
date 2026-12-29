@@ -5,13 +5,11 @@ import '../../../../../ui_kit/components/lists/list_entry.dart';
 import '../../../../../ui_kit/components/people/person_circle.dart';
 import '../../../../../ui_kit/components/round_icon_button.dart';
 import '../../../../../ui_kit/foundations/app_symbols.dart';
+import '../../../../../ui_kit/foundations/app_typography.dart';
 import '../../../models/sharing/members/membership_change.dart';
 import '../../../models/sharing/members/shopping_list_member.dart';
 import 'shopping_list_member_color.dart';
 import 'shopping_list_member_name.dart';
-
-/// Large text needs the width the buttons take next to it.
-const double _stackedButtonsTextScale = 1.5;
 
 class ShoppingListMemberEntry extends StatelessWidget {
   const ShoppingListMemberEntry({
@@ -24,7 +22,6 @@ class ShoppingListMemberEntry extends StatelessWidget {
 
   final ShoppingListMember member;
 
-  /// Without it the buttons are disabled.
   final bool canChange;
 
   /// Whether the list is not on offer to anyone yet.
@@ -74,7 +71,8 @@ class ShoppingListMemberEntry extends StatelessWidget {
           );
     final hasButtonsBelow =
         buttons != null &&
-        MediaQuery.textScalerOf(context).scale(1) >= _stackedButtonsTextScale;
+        MediaQuery.textScalerOf(context).scale(1) >=
+            AppTypography.stackedRowTextScale;
     final entry = ListEntry(
       variant: ListEntryVariant.menuWithFullSubtitle,
       leading: PersonCircle(

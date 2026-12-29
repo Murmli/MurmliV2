@@ -16,8 +16,6 @@ import 'quantity_label.dart';
 import 'shopping_item_amount.dart';
 import 'shopping_recipe_line.dart';
 
-const double _stackedQuantityTextScale = 1.5;
-
 class ShoppingItemRow extends StatelessWidget {
   const ShoppingItemRow({
     required this.item,
@@ -156,7 +154,8 @@ class _RowContent extends StatelessWidget {
     final recipeLink = item.recipeLink;
     final quantity = quantityLabel(context.t, item);
     final stacksQuantity =
-        MediaQuery.textScalerOf(context).scale(1) >= _stackedQuantityTextScale;
+        MediaQuery.textScalerOf(context).scale(1) >=
+        AppTypography.stackedRowTextScale;
     final amount = ShoppingItemAmount(
       quantity: quantity,
       isChecked: item.checked,

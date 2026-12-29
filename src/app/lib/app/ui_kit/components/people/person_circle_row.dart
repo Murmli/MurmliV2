@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../../foundations/app_spacing.dart';
+import '../tap_target.dart';
 import 'person_circle.dart';
 
 /// Shows as many circles as fit into the width, the first ones first, and the
@@ -48,25 +49,13 @@ class PersonCircleRow extends StatelessWidget {
         );
       },
     );
-    return Semantics(
-      container: true,
-      label: semanticLabel,
-      button: onTap != null,
-      onTap: onTap,
-      excludeSemantics: true,
-      child: onTap == null
-          ? row
-          : InkWell(
-              onTap: onTap,
-              borderRadius: BorderRadius.circular(AppRadius.small),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minWidth: kMinInteractiveDimension,
-                  minHeight: kMinInteractiveDimension,
-                ),
-                child: Center(widthFactor: 1, heightFactor: 1, child: row),
-              ),
-            ),
-    );
+    return onTap == null
+        ? Semantics(
+            container: true,
+            label: semanticLabel,
+            excludeSemantics: true,
+            child: row,
+          )
+        : TapTarget(semanticLabel: semanticLabel, onTap: onTap, child: row);
   }
 }
