@@ -177,6 +177,29 @@ void main() {
       expect(operation.precedingExchangeCount, device.book.exchanges.length);
     });
 
+    test('the time of the server and the commands of the list that still '
+        'wait', () async {
+      final device = await bootMember(server, guard: guard);
+      await device.addItem(listId: SharingServer.listId, text: 'Milch');
+      final waitingIds = await device.readWaitingCommandIds(
+        SharingServer.listId,
+      );
+
+      await createInvitation(device);
+      await request(
+        device,
+        'POST',
+        '/v1/invitations/join',
+        data: {'secret': SharingServer.secret},
+      );
+
+      final [creation, join] = device.book.membershipOperations;
+      expect(creation.serverTime, simulationStart.millisecondsSinceEpoch);
+      expect(waitingIds, isNotEmpty);
+      expect(creation.waitingCommandIds, waitingIds);
+      expect(join.waitingCommandIds, isEmpty);
+    });
+
     test('a changed display name', () async {
       final device = await bootMember(server, guard: guard);
 

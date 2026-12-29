@@ -512,6 +512,11 @@ class SimulatedDevice {
   Future<List<SyncCommand>> _queuedCommands() =>
       database.select(database.syncCommands).get();
 
+  Future<Set<String>> readWaitingCommandIds(String scopeId) async => {
+    for (final command in await _queuedCommands())
+      if (command.scopeId == scopeId) command.id,
+  };
+
   /// During a held round the app has to drop the answer to it.
   Future<NetworkFault?> requestFullState({DrawnFault? fault}) async {
     await perform(

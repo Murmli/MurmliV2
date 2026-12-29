@@ -359,6 +359,8 @@ void main() {
       sharingGate: SharingGate(),
       invitationSecrets: InvitationSecrets(),
       observeQueue: () async {},
+      readServerTime: () => simulationStart,
+      readWaitingCommandIds: (_) async => const {},
     );
     final hold = gate.holdNext(HoldPoint.beforeSending);
     final answer = adapter.fetch(

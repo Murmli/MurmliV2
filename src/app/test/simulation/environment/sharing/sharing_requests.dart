@@ -14,6 +14,8 @@ import '../loopback_guard.dart';
 import 'invitation_secrets.dart';
 import 'sharing_gate.dart';
 
+typedef _RequestState = ({int serverTime, Set<String> waitingCommandIds});
+
 /// The way of one process to the endpoints of sharing. What changes something
 /// there goes into the book, with the answer of the server even if a fault
 /// keeps it from the app.
@@ -26,6 +28,8 @@ class SharingRequests {
     required this._book,
     required this._gate,
     required this._invitationSecrets,
+    required this._readServerTime,
+    required this._readWaitingCommandIds,
     required this._send,
   });
 
@@ -36,6 +40,8 @@ class SharingRequests {
   final SyncBook _book;
   final SharingGate _gate;
   final InvitationSecrets _invitationSecrets;
+  final DateTime Function() _readServerTime;
+  final Future<Set<String>> Function(String scopeId) _readWaitingCommandIds;
   final Future<WholeAnswer> Function(
     RequestOptions options,
     Uint8List? body,
@@ -71,6 +77,13 @@ class SharingRequests {
     final kind = _kindOf(options);
 
     Future<ResponseBody> exchange({required bool isLost}) async {
+      final request = (
+        serverTime: _readServerTime().millisecondsSinceEpoch,
+        waitingCommandIds: switch (_scopeIdIn(options)) {
+          final scopeId? => await _readWaitingCommandIds(scopeId),
+          null => const <String>{},
+        },
+      );
       final answer = await _send(
         options,
         body,
@@ -78,7 +91,13 @@ class SharingRequests {
             ? _apiInstances.first
             : _apiInstances.nextForSharing(),
       );
-      _record(kind, options, answer, isReceived: !isLost && !isCancelled);
+      _record(
+        kind,
+        options,
+        request,
+        answer,
+        isReceived: !isLost && !isCancelled,
+      );
       return answer.response;
     }
 
@@ -138,15 +157,22 @@ class SharingRequests {
     return kind;
   }
 
+  String? _scopeIdIn(RequestOptions options) =>
+      switch (options.uri.pathSegments) {
+        ['v1', 'scopes', final scopeId, ...] => scopeId,
+        _ => null,
+      };
+
   void _record(
     MembershipOperationKind kind,
     RequestOptions options,
+    _RequestState request,
     WholeAnswer answer, {
     required bool isReceived,
   }) {
     try {
       _book.recordOperation(
-        _read(kind, options, answer, isReceived: isReceived),
+        _read(kind, options, request, answer, isReceived: isReceived),
       );
     } on Object catch (_, stackTrace) {
       // The original error may quote the body, which can carry a secret.
@@ -163,6 +189,7 @@ class SharingRequests {
   MembershipOperation _read(
     MembershipOperationKind kind,
     RequestOptions options,
+    _RequestState request,
     WholeAnswer answer, {
     required bool isReceived,
   }) {
@@ -173,7 +200,7 @@ class SharingRequests {
     final rejection = isApplied ? null : _rejectionIn(body);
     final path = options.uri.pathSegments;
     final data = options.data;
-    var scopeId = path[1] == 'scopes' ? path[2] : null;
+    var scopeId = _scopeIdIn(options);
     String? invitationId;
     int? expiresAt;
     String? memberId;
@@ -226,6 +253,8 @@ class SharingRequests {
       rejection: rejection,
       isReceived: isReceived,
       precedingExchangeCount: _book.exchanges.length,
+      serverTime: request.serverTime,
+      waitingCommandIds: request.waitingCommandIds,
     );
   }
 

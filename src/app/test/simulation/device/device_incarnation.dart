@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:app/app/core/account_profile/display_name_step_due_provider.dart';
 import 'package:app/app/core/api/api_client_provider.dart';
 import 'package:app/app/core/authentication/auth_client_provider.dart';
 import 'package:app/app/core/authentication/signed_in_account_provider.dart';
@@ -115,6 +116,8 @@ class DeviceIncarnation {
       sharingGate: device.sharingGate,
       invitationSecrets: device.invitationSecrets,
       observeQueue: device.observeQueue,
+      readServerTime: () => device.clock.now,
+      readWaitingCommandIds: device.readWaitingCommandIds,
     );
     container.read(apiClientProvider).httpClientAdapter = _apiAdapter;
     container.read(authClientProvider).httpClientAdapter = DeviceAuthAdapter(
@@ -126,7 +129,10 @@ class DeviceIncarnation {
     container
       ..read(syncCoreProvider)
       ..read(accountSettingsSyncProvider)
-      ..listen(shoppingListScreenStateProvider, (_, _) {});
+      ..listen(shoppingListScreenStateProvider, (_, _) {})
+      // The app also listens from its start. Read first by a join, the profile
+      // of the sign-in would count as newer than the stored one.
+      ..listen(displayNameStepDueProvider, (_, _) {});
     await container.read(selectedAppLanguageProvider).apply();
   }
 }

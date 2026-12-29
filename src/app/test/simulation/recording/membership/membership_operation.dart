@@ -30,6 +30,8 @@ class MembershipOperation {
     required this.rejection,
     required this.isReceived,
     required this.precedingExchangeCount,
+    required this.serverTime,
+    required this.waitingCommandIds,
   });
 
   final String deviceName;
@@ -64,6 +66,14 @@ class MembershipOperation {
 
   /// The number of exchanges the book had when the operation was recorded.
   final int precedingExchangeCount;
+
+  /// When the request was sent, in Unix milliseconds of the server.
+  final int serverTime;
+
+  /// The commands of the list that the device had not yet sent at that time.
+  /// Empty for a join and a change of the display name, which no round of the
+  /// list precedes.
+  final Set<String> waitingCommandIds;
 
   bool get isApplied => rejection == null;
 }

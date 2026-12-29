@@ -510,6 +510,20 @@ void main() {
       });
     }
 
+    test('a disarmed fault spares the next round, even if no request met '
+        'it', () async {
+      final device = await signedInDevice();
+      final round = device.armedFault.arm((
+        fault: NetworkFault.requestLost,
+        target: 0,
+      ));
+
+      expect(round.disarm(), isNull);
+      final response = await postSync(device, sent: []);
+
+      expect(response.data, _emptySyncResponse);
+    });
+
     test('commandFailed hits the same command at most four times', () async {
       const fault = NetworkFault.commandFailed;
       final device = await signedInDevice();

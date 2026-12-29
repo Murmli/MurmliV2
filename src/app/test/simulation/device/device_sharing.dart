@@ -242,8 +242,15 @@ class DeviceSharing {
       );
       return _follow(container, provider, (states) async {
         final dialog = container.read(provider.notifier)..confirm();
-        final state = await states.until(_isChangeOver);
+        var state = await states.until(_isChangeOver);
         if (!repeatsAfterFailure || state is! MembershipChangeAsking) {
+          return state;
+        }
+        // The app starts a round next to the question. Its order to the second
+        // request would be unknown, and it may already take the list away.
+        await _device.settle();
+        state = await states.until(_isChangeOver);
+        if (state is! MembershipChangeAsking) {
           return state;
         }
         dialog.confirm();

@@ -94,6 +94,8 @@ class RedirectingApiAdapter implements HttpClientAdapter {
     required this._sharingGate,
     required this._invitationSecrets,
     required this._observeQueue,
+    required this._readServerTime,
+    required this._readWaitingCommandIds,
   }) : _origin = origin.origin;
 
   final String _origin;
@@ -112,6 +114,8 @@ class RedirectingApiAdapter implements HttpClientAdapter {
   /// Runs before every sync request, because one operation of the app may both
   /// write and send a command.
   final Future<void> Function() _observeQueue;
+  final DateTime Function() _readServerTime;
+  final Future<Set<String>> Function(String scopeId) _readWaitingCommandIds;
   final _inner = IOHttpClientAdapter();
   final _cutOff = Completer<void>();
   late final _sharingRequests = SharingRequests(
@@ -122,6 +126,8 @@ class RedirectingApiAdapter implements HttpClientAdapter {
     book: _book,
     gate: _sharingGate,
     invitationSecrets: _invitationSecrets,
+    readServerTime: _readServerTime,
+    readWaitingCommandIds: _readWaitingCommandIds,
     send: (options, body, target) => _fetchWhole(
       _redirect(options, target),
       body,
