@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'generated/schema.dart';
 import 'generated/schema_v1.dart' as v1;
+import 'generated/schema_v10.dart' as v10;
 import 'generated/schema_v2.dart' as v2;
 import 'generated/schema_v3.dart' as v3;
 import 'generated/schema_v4.dart' as v4;
@@ -823,6 +824,69 @@ void main() {
           ),
           ('account', 'device', null, 3, 1),
         );
+      },
+    );
+  });
+
+  test('migration from v9 to v10 keeps the sync state with an unknown last '
+      'sync, the queue and the scopes and discards the token', () async {
+    const oldCommand = v9.SyncCommandsData(
+      sequence: 1,
+      id: 'item-command',
+      kind: 'setFields',
+      scopeId: 'list',
+      dataType: 'shoppingListItem',
+      recordId: 'item',
+      fields: '{"checked":true}',
+      time: 4,
+      failedAttempts: 0,
+    );
+    const oldScope = v9.SyncScopesData(scopeId: 'list', kind: 'shoppingList');
+    const oldState = v9.SyncStatesData(
+      id: 1,
+      accountId: 'account',
+      deviceId: 'device',
+      token: 'token',
+      lastCommandTime: 4,
+      clockOffsetMilliseconds: 5,
+      pollIntervalSeconds: 60,
+      maxCommandsPerRequest: 500,
+      maxRequestBytes: 1000000,
+      localStateGeneration: 2,
+      firstSyncCompleted: 1,
+    );
+
+    await verifier.testWithDataIntegrity(
+      oldVersion: 9,
+      newVersion: 10,
+      createOld: v9.DatabaseAtV9.new,
+      createNew: v10.DatabaseAtV10.new,
+      openTestedDatabase: AppDatabase.new,
+      createItems: (batch, oldDb) => batch
+        ..insert(oldDb.syncCommands, oldCommand)
+        ..insert(oldDb.syncScopes, oldScope)
+        ..insert(oldDb.syncStates, oldState),
+      validateItems: (newDb) async {
+        expect(await newDb.select(newDb.syncCommands).get(), [
+          v10.SyncCommandsData.fromJson(oldCommand.toJson()),
+        ]);
+        expect(await newDb.select(newDb.syncScopes).get(), [
+          v10.SyncScopesData.fromJson(oldScope.toJson()),
+        ]);
+        expect(await newDb.select(newDb.syncStates).get(), [
+          const v10.SyncStatesData(
+            id: 1,
+            accountId: 'account',
+            deviceId: 'device',
+            lastCommandTime: 4,
+            clockOffsetMilliseconds: 5,
+            pollIntervalSeconds: 60,
+            maxCommandsPerRequest: 500,
+            maxRequestBytes: 1000000,
+            localStateGeneration: 3,
+            firstSyncCompleted: 1,
+          ),
+        ]);
       },
     );
   });

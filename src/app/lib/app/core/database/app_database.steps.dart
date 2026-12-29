@@ -2153,6 +2153,253 @@ i1.GeneratedColumn<int> _column_53(String aliasedName) =>
           'NOT NULL DEFAULT 0 CHECK (ownership_offered IN (0, 1))',
       defaultValue: const i1.CustomExpression('0'),
     );
+
+final class Schema10 extends i0.VersionedSchema {
+  Schema10({required super.database}) : super(version: 10);
+  @override
+  late final List<i1.DatabaseSchemaEntity> entities = [
+    syncCommands,
+    syncStates,
+    syncScopes,
+    syncMembers,
+    syncNotices,
+    accountProfiles,
+    accountSettings,
+    accountSettingsReconciliations,
+    shoppingLists,
+    shoppingListItems,
+    shoppingListItemRecipes,
+    shoppingCategoryOrders,
+    shoppingListItemsScopeId,
+  ];
+  late final Shape4 syncCommands = Shape4(
+    source: i0.VersionedTable(
+      entityName: 'sync_commands',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [
+        _column_14,
+        _column_15,
+        _column_16,
+        _column_2,
+        _column_17,
+        _column_18,
+        _column_19,
+        _column_20,
+        _column_21,
+        _column_22,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape16 syncStates = Shape16(
+    source: i0.VersionedTable(
+      entityName: 'sync_states',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (id)', 'CHECK (id = 1)'],
+      columns: [
+        _column_23,
+        _column_24,
+        _column_25,
+        _column_26,
+        _column_27,
+        _column_28,
+        _column_29,
+        _column_30,
+        _column_31,
+        _column_32,
+        _column_33,
+        _column_54,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape6 syncScopes = Shape6(
+    source: i0.VersionedTable(
+      entityName: 'sync_scopes',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (scope_id)'],
+      columns: [_column_2, _column_16],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape15 syncMembers = Shape15(
+    source: i0.VersionedTable(
+      entityName: 'sync_members',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (scope_id, member_id)'],
+      columns: [
+        _column_2,
+        _column_34,
+        _column_1,
+        _column_35,
+        _column_36,
+        _column_37,
+        _column_53,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape8 syncNotices = Shape8(
+    source: i0.VersionedTable(
+      entityName: 'sync_notices',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [
+        _column_38,
+        _column_16,
+        _column_2,
+        _column_39,
+        _column_40,
+        _column_41,
+        _column_42,
+        _column_43,
+        _column_44,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape14 accountProfiles = Shape14(
+    source: i0.VersionedTable(
+      entityName: 'account_profiles',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (scope_id)'],
+      columns: [_column_2, _column_51, _column_52],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape11 accountSettings = Shape11(
+    source: i0.VersionedTable(
+      entityName: 'account_settings',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (scope_id)'],
+      columns: [_column_2, _column_47, _column_48],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape12 accountSettingsReconciliations = Shape12(
+    source: i0.VersionedTable(
+      entityName: 'account_settings_reconciliations',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (id)', 'CHECK (id = 1)'],
+      columns: [_column_23],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape0 shoppingLists = Shape0(
+    source: i0.VersionedTable(
+      entityName: 'shopping_lists',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (id)'],
+      columns: [_column_0, _column_1],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape9 shoppingListItems = Shape9(
+    source: i0.VersionedTable(
+      entityName: 'shopping_list_items',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (id)'],
+      columns: [
+        _column_0,
+        _column_2,
+        _column_1,
+        _column_3,
+        _column_4,
+        _column_5,
+        _column_6,
+        _column_7,
+        _column_44,
+        _column_49,
+        _column_45,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape13 shoppingListItemRecipes = Shape13(
+    source: i0.VersionedTable(
+      entityName: 'shopping_list_item_recipes',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (item_id)'],
+      columns: [_column_10, _column_11, _column_50],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape10 shoppingCategoryOrders = Shape10(
+    source: i0.VersionedTable(
+      entityName: 'shopping_category_orders',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (scope_id)'],
+      columns: [_column_2, _column_46],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Index shoppingListItemsScopeId = i1.Index(
+    'shopping_list_items_scope_id',
+    'CREATE INDEX shopping_list_items_scope_id ON shopping_list_items (scope_id)',
+  );
+}
+
+class Shape16 extends i0.VersionedTable {
+  Shape16({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<int> get id =>
+      columnsByName['id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get accountId =>
+      columnsByName['account_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get deviceId =>
+      columnsByName['device_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get token =>
+      columnsByName['token']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get lastCommandTime =>
+      columnsByName['last_command_time']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get clockOffsetMilliseconds =>
+      columnsByName['clock_offset_milliseconds']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get pollIntervalSeconds =>
+      columnsByName['poll_interval_seconds']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get maxCommandsPerRequest =>
+      columnsByName['max_commands_per_request']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get maxRequestBytes =>
+      columnsByName['max_request_bytes']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get localStateGeneration =>
+      columnsByName['local_state_generation']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get firstSyncCompleted =>
+      columnsByName['first_sync_completed']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get lastSyncedAt =>
+      columnsByName['last_synced_at']! as i1.GeneratedColumn<int>;
+}
+
+i1.GeneratedColumn<int> _column_54(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'last_synced_at',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NULL',
+    );
 i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema2 schema) from1To2,
   required Future<void> Function(i1.Migrator m, Schema3 schema) from2To3,
@@ -2162,6 +2409,7 @@ i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema7 schema) from6To7,
   required Future<void> Function(i1.Migrator m, Schema8 schema) from7To8,
   required Future<void> Function(i1.Migrator m, Schema9 schema) from8To9,
+  required Future<void> Function(i1.Migrator m, Schema10 schema) from9To10,
 }) {
   return (currentVersion, database) async {
     switch (currentVersion) {
@@ -2205,6 +2453,11 @@ i0.MigrationStepWithVersion migrationSteps({
         final migrator = i1.Migrator(database, schema);
         await from8To9(migrator, schema);
         return 9;
+      case 9:
+        final schema = Schema10(database: database);
+        final migrator = i1.Migrator(database, schema);
+        await from9To10(migrator, schema);
+        return 10;
       default:
         throw ArgumentError.value('Unknown migration from $currentVersion');
     }
@@ -2220,6 +2473,7 @@ i1.OnUpgrade stepByStep({
   required Future<void> Function(i1.Migrator m, Schema7 schema) from6To7,
   required Future<void> Function(i1.Migrator m, Schema8 schema) from7To8,
   required Future<void> Function(i1.Migrator m, Schema9 schema) from8To9,
+  required Future<void> Function(i1.Migrator m, Schema10 schema) from9To10,
 }) => i0.VersionedSchema.stepByStepHelper(
   step: migrationSteps(
     from1To2: from1To2,
@@ -2230,5 +2484,6 @@ i1.OnUpgrade stepByStep({
     from6To7: from6To7,
     from7To8: from7To8,
     from8To9: from8To9,
+    from9To10: from9To10,
   ),
 );

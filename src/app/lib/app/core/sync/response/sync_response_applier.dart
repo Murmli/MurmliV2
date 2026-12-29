@@ -79,6 +79,9 @@ class SyncResponseApplier {
         ),
         maxRequestBytes: Value.absentIfNull(settings.maxRequestBytes),
         firstSyncCompleted: const Value(true),
+        lastSyncedAt: response.hasMore
+            ? const Value.absent()
+            : Value(arrival.millisecondsSinceEpoch),
       ),
     );
     await (_database.delete(_database.syncNotices)..where(

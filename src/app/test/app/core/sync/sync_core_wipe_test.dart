@@ -33,7 +33,10 @@ void main() {
       ..remove(database.syncStates.actualTableName);
     final state = await database.select(database.syncStates).getSingle();
     expect(rowCounts.values, everyElement(0));
-    expect((state.accountId, state.deviceId, state.token), (null, null, null));
+    expect(
+      (state.accountId, state.deviceId, state.token, state.lastSyncedAt),
+      (null, null, null, null),
+    );
   }
 
   Future<void> insertSyncRows() async {
@@ -55,6 +58,7 @@ void main() {
           SyncStatesCompanion.insert(
             id: const Value(1),
             token: const Value('token'),
+            lastSyncedAt: const Value(1),
           ),
         );
     await database
