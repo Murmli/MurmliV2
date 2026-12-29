@@ -1,6 +1,6 @@
 import 'package:app/app/features/shopping_list/models/items/pending_shopping_entry.dart';
 import 'package:app/app/features/shopping_list/views/entry/shopping_entry_field.dart';
-import 'package:app/app/ui_kit/components/inputs/progress_pill.dart';
+import 'package:app/app/ui_kit/components/inputs/processing_indicator.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,8 +13,6 @@ PendingShoppingEntry _pending(String text) =>
 
 Future<List<String>> _pumpField(
   WidgetTester tester, {
-  int checkedCount = 0,
-  int totalCount = 0,
   List<PendingShoppingEntry> pendingEntries = const [],
   String initialText = '',
 }) async {
@@ -24,8 +22,6 @@ Future<List<String>> _pumpField(
     Align(
       alignment: Alignment.topCenter,
       child: ShoppingEntryField(
-        checkedCount: checkedCount,
-        totalCount: totalCount,
         pendingEntries: pendingEntries,
         placeholder: 'z. B. 2 l Milch',
         onSubmitted: submitted.add,
@@ -44,36 +40,19 @@ int _liveRegionCount(String label) => find.semantics
 
 void main() {
   group('ShoppingEntryField', () {
-    testWidgets('no items and nothing waiting shows no pill', (tester) async {
-      await _pumpField(tester);
-
-      expect(find.byType(ProgressPill), findsNothing);
-    });
-
-    testWidgets('items show the counter with the progress label', (
-      tester,
-    ) async {
-      final handle = tester.ensureSemantics();
-
-      await _pumpField(tester, checkedCount: 2, totalCount: 16);
-
-      expect(find.text('2 / 16'), findsOneWidget);
-      expect(find.bySemanticsLabel('2 von 16 erledigt'), findsOneWidget);
-      expect(_liveRegionCount('2 von 16 erledigt'), 0);
-      handle.dispose();
-    });
-
-    testWidgets('a waiting entry shows the processing pill without items', (
-      tester,
-    ) async {
+    testWidgets('a waiting entry shows the turning circle and announces it '
+        'until it is processed', (tester) async {
       final handle = tester.ensureSemantics();
 
       await _pumpField(tester, pendingEntries: [_pending('Milch')]);
-      await tester.pump(const Duration(milliseconds: 600));
 
-      expect(find.byType(ProgressPill), findsOneWidget);
-      expect(find.textContaining('/'), findsNothing);
+      expect(find.byType(ProcessingIndicator), findsOneWidget);
       expect(_liveRegionCount('„Milch“ wird verarbeitet'), 1);
+
+      await _pumpField(tester);
+
+      expect(find.byType(ProcessingIndicator), findsNothing);
+      expect(_liveRegionCount('„Milch“ wird verarbeitet'), 0);
       handle.dispose();
     });
 
@@ -84,34 +63,23 @@ void main() {
 
       await _pumpField(
         tester,
-        totalCount: 3,
         pendingEntries: [_pending('Milch'), _pending('Brot')],
       );
-      await tester.pump(const Duration(milliseconds: 600));
 
       expect(_liveRegionCount('„Milch“ wird verarbeitet'), 1);
       expect(find.semantics.byLabel('„Brot“ wird verarbeitet'), findsNothing);
       handle.dispose();
     });
 
-    testWidgets('typed text hides the pill and keeps one announcement', (
-      tester,
-    ) async {
+    testWidgets('the circle and one announcement stay while the next item is '
+        'typed', (tester) async {
       final handle = tester.ensureSemantics();
-      await _pumpField(
-        tester,
-        checkedCount: 2,
-        totalCount: 16,
-        pendingEntries: [_pending('Milch')],
-      );
+      await _pumpField(tester, pendingEntries: [_pending('Milch')]);
 
       await tester.enterText(find.byType(TextField), 'Brot');
       await tester.pump(const Duration(milliseconds: 300));
 
-      expect(
-        find.semantics.byLabel('„Milch“ wird verarbeitet'),
-        findsOneWidget,
-      );
+      expect(find.byType(ProcessingIndicator), findsOneWidget);
       expect(_liveRegionCount('„Milch“ wird verarbeitet'), 1);
       handle.dispose();
     });
@@ -149,9 +117,7 @@ void main() {
                   horizontal: AppSpacing.screenMargin,
                 ),
                 child: ShoppingEntryField(
-                  checkedCount: 100,
-                  totalCount: 100,
-                  pendingEntries: const [],
+                  pendingEntries: [_pending('Milch')],
                   placeholder: 'z. B. 2 l Milch',
                   onSubmitted: (_) {},
                 ),

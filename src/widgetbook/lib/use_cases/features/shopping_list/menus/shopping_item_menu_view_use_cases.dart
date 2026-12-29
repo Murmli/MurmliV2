@@ -1,5 +1,6 @@
 import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
 import 'package:app/app/features/shopping_list/models/items/shopping_item_last_change.dart';
+import 'package:app/app/features/shopping_list/models/time/relative_day.dart';
 import 'package:app/app/features/shopping_list/views/menus/shopping_item_menu_view.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:murmli_widgetbook/support/previews/sheet_preview.dart';
@@ -41,7 +42,7 @@ Widget lastChangeShoppingItemMenuView(BuildContext context) => _menu(
     localTime: DateTime(2026, 1, 1, 14, 5),
     day: context.knobs.object.dropdown(
       label: 'Day',
-      options: LastChangeDay.values,
+      options: RelativeDay.values,
       labelBuilder: (day) => day.name,
     ),
   ),

@@ -1,6 +1,5 @@
 import 'package:app/app/core/database/app_database.dart';
 import 'package:app/app/core/database/app_database_provider.dart';
-import 'package:app/app/core/network/network_available_provider.dart';
 import 'package:app/app/features/home/widgets/home_header.dart';
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
 import 'package:app/app/features/shopping_list/models/items/new_shopping_item.dart';
@@ -9,7 +8,10 @@ import 'package:app/app/features/shopping_list/providers/lists/opened_shopping_l
 import 'package:app/app/features/shopping_list/providers/screen/shopping_list_scroll_provider.dart';
 import 'package:app/app/features/shopping_list/views/entry/shopping_entry_field.dart';
 import 'package:app/app/features/shopping_list/views/lists/shopping_list_switcher_view.dart';
+import 'package:app/app/features/shopping_list/views/sections/shopping_section_toggle.dart';
 import 'package:app/app/features/shopping_list/views/sharing/members/shopping_list_member_circles.dart';
+import 'package:app/app/features/shopping_list/views/sync_status/sync_status_line.dart';
+import 'package:app/app/ui_kit/components/round_icon_button.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -60,8 +62,8 @@ Finder _listName() => find.descendant(
   matching: find.text('Wocheneinkauf'),
 );
 
-double _entryFieldTop(WidgetTester tester) =>
-    tester.getTopLeft(find.byType(ShoppingEntryField)).dy -
+double _topInList(WidgetTester tester, Finder finder) =>
+    tester.getTopLeft(finder).dy -
     tester.getTopLeft(find.byType(CustomScrollView)).dy;
 
 void main() {
@@ -109,6 +111,20 @@ void main() {
       expect(inHeader(find.text(tabTitle)), findsNothing);
     });
 
+    testWidgets('the status line of an opened list starts directly below the '
+        'options button', (tester) async {
+      await openShoppingListTabWithItems(
+        tester,
+        openNames: ['Joghurt'],
+        checkedNames: [],
+      );
+
+      expect(
+        tester.getTopLeft(find.byType(SyncStatusLine)).dy,
+        tester.getBottomLeft(inHeader(find.byType(RoundIconButton))).dy,
+      );
+    });
+
     testWidgets('an unnamed list shows the default name', (tester) async {
       final container = await openShoppingListTab(tester);
       final database = container.read(appDatabaseProvider);
@@ -120,26 +136,6 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(inHeader(find.text(shoppingList.defaultName)), findsOneWidget);
-    });
-
-    testWidgets('an opened list shows the offline hint under its name only '
-        'while offline', (tester) async {
-      final container = await openShoppingListTab(
-        tester,
-        networkAvailable: false,
-      );
-      await createShoppingList(tester, container, 'Wocheneinkauf');
-
-      expect(find.text(shoppingList.offline), findsOneWidget);
-      expect(
-        tester.getTopLeft(find.text(shoppingList.offline)).dy,
-        greaterThan(tester.getBottomLeft(_listName()).dy),
-      );
-
-      container.read(networkAvailableProvider.notifier).state = true;
-      await tester.pumpAndSettle();
-
-      expect(find.text(shoppingList.offline), findsNothing);
     });
 
     testWidgets(
@@ -180,14 +176,6 @@ void main() {
         expect(find.text(shoppingList.lists.renameDialog.title), findsNothing);
       },
     );
-
-    testWidgets('without a list it shows no offline hint while offline', (
-      tester,
-    ) async {
-      await openShoppingListTab(tester, networkAvailable: false);
-
-      expect(find.text(shoppingList.offline), findsNothing);
-    });
   });
 
   group('ShoppingListHeader of a shared list', () {
@@ -290,6 +278,16 @@ void main() {
   });
 
   group('ShoppingListHeader while the opened list scrolls', () {
+    final statusLine = find.byType(SyncStatusLine);
+    final entryField = find.byType(ShoppingEntryField);
+
+    void expectOnlyStatusLineAtTop(WidgetTester tester) {
+      expect(_listName().hitTestable(), findsNothing);
+      expect(entryField.hitTestable(), findsNothing);
+      expect(statusLine.hitTestable(), findsOneWidget);
+      expect(_topInList(tester, statusLine), 0);
+    }
+
     Future<double> openListAndHideHeader(WidgetTester tester) async {
       await openShoppingListTabWithItems(
         tester,
@@ -298,14 +296,20 @@ void main() {
       );
       final headerHeight = tester.getSize(find.byType(HomeHeader)).height;
       expect(await scrollTowardEnd(tester, 600), greaterThan(headerHeight));
-      expect(_listName().hitTestable(), findsNothing);
-      expect(_entryFieldTop(tester), AppSpacing.space4);
+      expectOnlyStatusLineAtTop(tester);
       return headerHeight;
     }
 
-    testWidgets('scrolling toward the end hides the header and keeps the '
-        'entry field at the top', (tester) async {
+    testWidgets('scrolling toward the end hides the header and the entry '
+        'field, and the category header sticks to the status line', (
+      tester,
+    ) async {
       await openListAndHideHeader(tester);
+
+      expect(
+        tester.getTopLeft(find.byType(ShoppingSectionToggle).hitTestable()).dy,
+        tester.getBottomLeft(statusLine).dy,
+      );
     });
 
     testWidgets('scrolling toward the top by less than its height keeps the '
@@ -315,26 +319,25 @@ void main() {
       final change = await scrollTowardTop(tester, 50);
 
       expect(change, allOf(lessThan(0), greaterThan(-headerHeight)));
-      expect(_listName().hitTestable(), findsNothing);
-      expect(_entryFieldTop(tester), AppSpacing.space4);
+      expectOnlyStatusLineAtTop(tester);
     });
 
-    testWidgets('scrolling toward the top by its height brings the header '
-        'back above the entry field and its title opens the switcher', (
-      tester,
-    ) async {
+    testWidgets('scrolling toward the top by its height brings the header and '
+        'the entry field back around the status line and its title opens the '
+        'switcher', (tester) async {
       final headerHeight = await openListAndHideHeader(tester);
 
       final change = await scrollTowardTop(tester, headerHeight + 60);
 
       expect(change, lessThan(-headerHeight));
       expect(_listName().hitTestable(), findsOneWidget);
+      expect(_topInList(tester, find.byType(HomeHeader)), 0);
+      expect(_topInList(tester, statusLine), headerHeight);
+      expect(entryField.hitTestable(), findsOneWidget);
       expect(
-        tester.getTopLeft(find.byType(HomeHeader)).dy -
-            tester.getTopLeft(find.byType(CustomScrollView)).dy,
-        0,
+        tester.getTopLeft(entryField).dy - tester.getBottomLeft(statusLine).dy,
+        AppSpacing.space4,
       );
-      expect(_entryFieldTop(tester), headerHeight + AppSpacing.space4);
 
       await tester.tap(inHeader(find.text('Wocheneinkauf')));
       await tester.pumpAndSettle();
@@ -351,6 +354,25 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text(shoppingList.menu.rename), findsOneWidget);
+    });
+
+    testWidgets('typing in a scrolled list keeps its position and the entry '
+        'field below the status line', (tester) async {
+      final headerHeight = await openListAndHideHeader(tester);
+      await scrollTowardTop(tester, headerHeight + 60);
+      final pixelsBefore = _listPosition(tester).pixels;
+      expect(pixelsBefore, greaterThan(200));
+
+      await tester.tap(find.byType(TextField));
+      await tester.enterText(find.byType(TextField), 'Milch');
+      await tester.pumpAndSettle();
+
+      expect(_listPosition(tester).pixels, pixelsBefore);
+      expect(entryField.hitTestable(), findsOneWidget);
+      expect(
+        tester.getTopLeft(entryField).dy - tester.getBottomLeft(statusLine).dy,
+        AppSpacing.space4,
+      );
     });
 
     testWidgets('opening another list after scrolling far down starts it at '
@@ -395,7 +417,7 @@ void main() {
         inHeader(find.text('Getränkemarkt')).hitTestable(),
         findsOneWidget,
       );
-      expect(_entryFieldTop(tester), greaterThan(AppSpacing.space4));
+      expect(entryField.hitTestable(), findsOneWidget);
     });
   });
 }

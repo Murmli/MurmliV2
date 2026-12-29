@@ -27,6 +27,7 @@ class ScreenHeader extends StatelessWidget {
     this.titleLongPressLabel,
     this.titleAccessory,
     this.trailing,
+    this.hasBottomGap = true,
     super.key,
   }) : assert(
          (onTitleTap == null) == (titleTapHint == null),
@@ -60,6 +61,10 @@ class ScreenHeader extends StatelessWidget {
   final Widget? titleAccessory;
   final Widget? trailing;
 
+  /// Without it whatever follows needs its own space at its top and must not
+  /// paint over the edge of [trailing].
+  final bool hasBottomGap;
+
   @override
   Widget build(BuildContext context) {
     final textTheme = TextTheme.of(context);
@@ -86,11 +91,11 @@ class ScreenHeader extends StatelessWidget {
             child: titleText,
           );
     return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(
+      padding: EdgeInsetsDirectional.fromSTEB(
         AppSpacing.screenMargin,
         AppSpacing.space8,
         AppSpacing.space8,
-        AppSpacing.space8,
+        hasBottomGap ? AppSpacing.space8 : 0,
       ),
       child: Row(
         children: [

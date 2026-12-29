@@ -7,7 +7,7 @@ import 'package:app/app/features/shopping_list/models/screen/shopping_list_scree
 import 'package:app/app/features/shopping_list/views/entry/shopping_entry_field.dart';
 import 'package:app/app/features/shopping_list/views/items/shopping_item_row.dart';
 import 'package:app/app/features/shopping_list/views/screen/shopping_list_opened_view.dart';
-import 'package:app/app/ui_kit/components/inputs/progress_pill.dart';
+import 'package:app/app/ui_kit/components/inputs/processing_indicator.dart';
 import 'package:app/app/ui_kit/components/notices/inline_notice.dart';
 import 'package:app/app/ui_kit/components/tiles/check_circle.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
@@ -47,6 +47,8 @@ List<MarketCategory> _orderStartingWith(List<MarketCategory> first) => [
   for (final category in MarketCategory.values)
     if (!first.contains(category)) category,
 ];
+
+const _statusLine = SizedBox(height: 48, child: Text('Statuszeile'));
 
 class _Host extends StatefulWidget {
   const _Host({
@@ -97,6 +99,7 @@ class _HostState extends State<_Host> {
   @override
   Widget build(BuildContext context) => ShoppingListOpenedView(
     header: widget.header,
+    statusLine: _statusLine,
     state: buildShoppingListScreenState(
       lists: const [
         ShoppingListSummary(
@@ -212,13 +215,10 @@ void main() {
       );
     });
 
-    testWidgets('a list without items shows the empty message and no pill', (
-      tester,
-    ) async {
+    testWidgets('a list without items shows the empty message', (tester) async {
       await pumpView(tester, const _Host(items: []));
 
       expect(find.text('Noch nichts auf der Liste'), findsOneWidget);
-      expect(find.byType(ProgressPill), findsNothing);
     });
 
     testWidgets(
@@ -245,20 +245,20 @@ void main() {
     );
 
     testWidgets(
-      'the notice starts a gap below the pinned header of the entry field',
+      'the notice starts a gap below the opaque background of the entry field',
       (tester) async {
         await pumpView(tester, _Host(items: [_item('Milch', checked: true)]));
 
-        final pinnedHeaderBackground = find
+        final entryFieldBackground = find
             .ancestor(
               of: find.byType(ShoppingEntryField),
-              matching: find.byType(ColoredBox),
+              matching: find.byType(Material),
             )
             .first;
 
         expect(
           tester.getTopLeft(find.byType(InlineNotice)).dy -
-              tester.getBottomLeft(pinnedHeaderBackground).dy,
+              tester.getBottomLeft(entryFieldBackground).dy,
           AppSpacing.space4,
         );
       },
@@ -413,7 +413,7 @@ void main() {
       },
     );
 
-    testWidgets('a waiting entry on an empty list shows the turning pill and '
+    testWidgets('a waiting entry on an empty list shows the turning circle and '
         'the announcement', (tester) async {
       final handle = tester.ensureSemantics();
       await pumpView(
@@ -425,9 +425,8 @@ void main() {
           ],
         ),
       );
-      await tester.pump(const Duration(milliseconds: 600));
 
-      expect(find.byType(ProgressPill), findsOneWidget);
+      expect(find.byType(ProcessingIndicator), findsOneWidget);
       expect(
         find.semantics
             .byLabel('„Milch“ wird verarbeitet')
@@ -438,8 +437,9 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('the entry field keeps a gap to the header and to the top '
-        'once the list scrolls the header away', (tester) async {
+    testWidgets('the entry field keeps a gap to the status line, and only the '
+        'line stays at the top once the list scrolls the header and the field '
+        'away', (tester) async {
       await pumpView(
         tester,
         _Host(
@@ -447,15 +447,21 @@ void main() {
           items: [for (var index = 0; index < 24; index++) _item('A$index')],
         ),
       );
-      double fieldTop() =>
-          tester.getTopLeft(find.byType(ShoppingEntryField)).dy -
+      final statusLine = find.byWidget(_statusLine);
+      double topInList(Finder finder) =>
+          tester.getTopLeft(finder).dy -
           tester.getTopLeft(find.byType(CustomScrollView)).dy;
-      expect(fieldTop(), 80 + AppSpacing.space4);
+      expect(topInList(statusLine), 80);
+      expect(
+        topInList(find.byType(ShoppingEntryField)),
+        80 + 48 + AppSpacing.space4,
+      );
 
       await tester.drag(find.byType(CustomScrollView), const Offset(0, -500));
       await tester.pumpAndSettle();
 
-      expect(fieldTop(), AppSpacing.space4);
+      expect(topInList(statusLine), 0);
+      expect(find.byType(ShoppingEntryField).hitTestable(), findsNothing);
       expect(find.text('A0'), findsNothing);
     });
 

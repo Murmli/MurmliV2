@@ -1,5 +1,5 @@
 import 'package:app/app/ui_kit/components/inputs/pill_input_field.dart';
-import 'package:app/app/ui_kit/components/inputs/progress_pill.dart';
+import 'package:app/app/ui_kit/components/inputs/processing_indicator.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
@@ -42,15 +42,15 @@ Widget _field(
   );
 }
 
-Widget _pill(BuildContext context, {bool isProcessing = false}) {
-  final translations = context.t.shoppingList;
-  return ProgressPill(
-    checkedCount: 2,
-    totalCount: 16,
-    isProcessing: isProcessing,
-    semanticsLabel: isProcessing
-        ? translations.entry.processing(text: sampleEntryItemName)
-        : translations.progress(checked: 2, total: 16),
+Widget _processingField(BuildContext context, {String initialText = ''}) {
+  final processingText = context.t.shoppingList.entry.processing(
+    text: sampleEntryItemName,
+  );
+  return _field(
+    context,
+    accessory: ProcessingIndicator(semanticsLabel: processingText),
+    announcement: processingText,
+    initialText: initialText,
   );
 }
 
@@ -75,25 +75,20 @@ Widget typedPillInputField(BuildContext context) => _field(
 );
 
 @widgetbook.UseCase(
-  name: 'With progress pill',
-  type: PillInputField,
-  path: '[Components]/Inputs',
-)
-Widget withProgressPillPillInputField(BuildContext context) =>
-    _field(context, accessory: _pill(context));
-
-@widgetbook.UseCase(
   name: 'Processing',
   type: PillInputField,
   path: '[Components]/Inputs',
 )
-Widget processingPillInputField(BuildContext context) => _field(
-  context,
-  accessory: _pill(context, isProcessing: true),
-  announcement: context.t.shoppingList.entry.processing(
-    text: sampleEntryItemName,
-  ),
-);
+Widget processingPillInputField(BuildContext context) =>
+    _processingField(context);
+
+@widgetbook.UseCase(
+  name: 'Processing while typing',
+  type: PillInputField,
+  path: '[Components]/Inputs',
+)
+Widget processingWhileTypingPillInputField(BuildContext context) =>
+    _processingField(context, initialText: sampleEntryText);
 
 @widgetbook.UseCase(
   name: 'Long text',

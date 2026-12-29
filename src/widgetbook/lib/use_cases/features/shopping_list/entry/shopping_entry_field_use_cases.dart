@@ -9,8 +9,6 @@ import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
 Widget _field(
   BuildContext context, {
-  int checkedCount = 0,
-  int totalCount = 0,
   List<PendingShoppingEntry> pendingEntries = const [],
   String initialText = '',
 }) => Padding(
@@ -18,8 +16,6 @@ Widget _field(
   child: Align(
     alignment: AlignmentDirectional.topCenter,
     child: ShoppingEntryField(
-      checkedCount: checkedCount,
-      totalCount: totalCount,
       pendingEntries: pendingEntries,
       placeholder: context.t.shoppingList.entry.examples.first,
       initialText: initialText,
@@ -42,21 +38,11 @@ Widget emptyShoppingEntryField(BuildContext context) => _field(context);
 )
 Widget typedShoppingEntryField(BuildContext context) => _field(
   context,
-  checkedCount: 2,
-  totalCount: 16,
   initialText: context.knobs.string(
     label: 'Text',
     initialValue: sampleEntryText,
   ),
 );
-
-@widgetbook.UseCase(
-  name: 'Progress',
-  type: ShoppingEntryField,
-  path: '[Features]/Shopping list/Entry',
-)
-Widget progressShoppingEntryField(BuildContext context) =>
-    _field(context, checkedCount: 2, totalCount: 16);
 
 @widgetbook.UseCase(
   name: 'Parsing',
@@ -65,8 +51,6 @@ Widget progressShoppingEntryField(BuildContext context) =>
 )
 Widget parsingShoppingEntryField(BuildContext context) => _field(
   context,
-  checkedCount: 2,
-  totalCount: 16,
   pendingEntries: const [
     PendingShoppingEntry(
       id: 'entry',

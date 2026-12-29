@@ -3,6 +3,7 @@ import 'package:app/app/features/shopping_list/models/items/recipe_link.dart';
 import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
 import 'package:app/app/features/shopping_list/models/items/shopping_item_last_change.dart';
 import 'package:app/app/features/shopping_list/models/sharing/members/shopping_list_member.dart';
+import 'package:app/app/features/shopping_list/models/time/relative_day.dart';
 import 'package:app/app/features/shopping_list/views/menus/shopping_item_menu_view.dart';
 import 'package:app/app/ui_kit/components/lists/list_entry.dart';
 import 'package:app/i18n/strings.g.dart';
@@ -36,7 +37,7 @@ ShoppingItem _item({
 ShoppingItemLastChange _lastChange({
   String name = 'Anna',
   bool isOwn = false,
-  LastChangeDay day = LastChangeDay.today,
+  RelativeDay day = RelativeDay.today,
 }) => ShoppingItemLastChange(
   person: ShoppingListMember(
     id: 'member',
@@ -126,17 +127,17 @@ void main() {
       ),
       (
         AppLocale.de,
-        _lastChange(isOwn: true, day: LastChangeDay.yesterday),
+        _lastChange(isOwn: true, day: RelativeDay.yesterday),
         'Zuletzt geändert von dir, gestern um 14:05 Uhr',
       ),
       (
         AppLocale.de,
-        _lastChange(name: ' ', day: LastChangeDay.other),
+        _lastChange(name: ' ', day: RelativeDay.other),
         'Zuletzt geändert von jemandem ohne Namen, am 03.02.2026 um 14:05 Uhr',
       ),
       (
         AppLocale.en,
-        _lastChange(day: LastChangeDay.other),
+        _lastChange(day: RelativeDay.other),
         'Last changed by Anna, on Feb 3, 2026 at 2:05 PM',
       ),
     ]) {

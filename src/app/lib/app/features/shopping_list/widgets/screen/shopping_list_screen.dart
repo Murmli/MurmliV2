@@ -22,12 +22,15 @@ import '../../providers/screen/collapsed_shopping_categories_provider.dart';
 import '../../providers/screen/shopping_entry_example_counter_provider.dart';
 import '../../providers/screen/shopping_list_screen_state_provider.dart';
 import '../../providers/sharing/members/shopping_list_people_provider.dart';
+import '../../providers/sync_status/sync_status_provider.dart';
 import '../../views/screen/shopping_list_screen_view.dart';
 import '../dialogs/shopping_list_dialogs.dart';
 import '../feedback/show_deletion_undo.dart';
 import '../feedback/show_shopping_write_result.dart';
 import '../sheets/open_shopping_list_switcher.dart';
 import '../sheets/shopping_item_sheets.dart';
+import '../sync_status/shopping_list_status_line.dart';
+import '../sync_status/use_settled_sync_status.dart';
 import 'shopping_list_header.dart';
 import 'shopping_list_scroll_controller.dart';
 import 'vanished_list_switcher.dart';
@@ -59,6 +62,11 @@ class ShoppingListScreen extends HookConsumerWidget {
       heldItems.releaseAll,
     );
     final togglingItemIds = useMemoized(() => <String>{});
+    // Not in the status line, which is gone while the items of another list
+    // load.
+    final shownSyncStatus = useSettledSyncStatus(
+      ref.watch(currentSyncStatusProvider),
+    );
 
     Future<ShoppingWriteResult> uncheck(ShoppingItem item) async {
       final held = ref.read(heldCheckedItemsProvider);
@@ -113,6 +121,7 @@ class ShoppingListScreen extends HookConsumerWidget {
     return ShoppingListScreenView(
       state: state,
       header: const ShoppingListHeader(),
+      statusLine: ShoppingListStatusLine(shownStatus: shownSyncStatus),
       pendingEntries: ref.watch(shoppingItemEntryProvider),
       entryPlaceholder: examples[exampleCounter % examples.length],
       isOffline: !ref.watch(networkAvailableProvider),

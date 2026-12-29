@@ -542,7 +542,49 @@
     },
     "categorySection": "$name · $count",
     "checkedSection": "Checked · $count",
-    "offline": "Offline · will be sent later",
+    "syncStatus": {
+      "title": "Sync",
+      "openDetails": "Show sync details",
+      "synced": {
+        "title": "Everything synced",
+        "hint": "Your data is up to date."
+      },
+      "syncing": {
+        "title": "Syncing now",
+        "hint": "Murmli is fetching and sending changes."
+      },
+      "waiting": {
+        "title": "Changes waiting",
+        "hint": "They're saved on this device and will be sent automatically.",
+        "shortCount(plural)": {
+          "one": "$n waiting",
+          "other": "$n waiting"
+        },
+        "count(plural)": {
+          "one": "$n change waiting",
+          "other": "$n changes waiting"
+        }
+      },
+      "offline": {
+        "title": "Offline",
+        "hint": "Everything is saved on this device and will be sent later."
+      },
+      "failing": {
+        "title": "Not synced",
+        "hint": "Syncing isn't working right now. Your changes are saved on this device."
+      },
+      "waitingChanges": "Waiting changes",
+      "noWaitingChanges": "None",
+      "lastSynced": {
+        "title": "Last synced",
+        "today": "today, ${time: DateFormat(\"h:mm a\")}",
+        "yesterday": "yesterday, ${time: DateFormat(\"h:mm a\")}",
+        "otherDay": "${date: DateFormat(\"MMM d, y\")}, ${time: DateFormat(\"h:mm a\")}",
+        "never": "Not yet"
+      },
+      "syncNow": "Sync now",
+      "inProgress": "Syncing …"
+    },
     "decimalSeparator": ".",
     "categories": {
       "vegetables": "Vegetables",

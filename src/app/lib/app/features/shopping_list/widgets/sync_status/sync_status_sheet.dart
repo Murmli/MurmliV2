@@ -1,0 +1,69 @@
+import 'dart:async';
+
+import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../core/sync/status/last_synced_at_provider.dart';
+import '../../../../core/sync/status/waiting_change_count_provider.dart';
+import '../../../../core/sync/sync_scheduler.dart';
+import '../../../../core/time/clock_provider.dart';
+import '../../../../ui_kit/components/sheets/bottom_sheet_frame.dart';
+import '../../models/sync_status/sync_status.dart';
+import '../../providers/sync_status/sync_status_provider.dart';
+import '../../views/sync_status/sync_status_view.dart';
+import 'use_settled_sync_status.dart';
+
+/// Has no route name on purpose: the status covers the whole app, so the sheet
+/// stays open when the opened list vanishes.
+Future<void> openSyncStatusSheet(
+  BuildContext context,
+  WidgetRef ref, {
+  required SyncStatus shownStatus,
+}) {
+  // Without a network and during a backoff the end of a hold notifies nobody.
+  ref.invalidate(waitingChangeCountProvider);
+  return showAppBottomSheet<void>(
+    context,
+    builder: (_, _) => SyncStatusSheet(initiallyShownStatus: shownStatus),
+  );
+}
+
+class SyncStatusSheet extends HookConsumerWidget {
+  const SyncStatusSheet({required this.initiallyShownStatus, super.key});
+
+  /// What the status line showed when it opened the sheet.
+  final SyncStatus initiallyShownStatus;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isSyncing = useState(false);
+    final shownStatus = useSettledSyncStatus(
+      ref.watch(currentSyncStatusProvider),
+      initiallyShown: initiallyShownStatus,
+    );
+
+    Future<void> syncNow() async {
+      isSyncing.value = true;
+      try {
+        await ref.read(syncSchedulerProvider).syncNow();
+      } finally {
+        if (context.mounted) {
+          isSyncing.value = false;
+        }
+      }
+    }
+
+    return SyncStatusView(
+      status: shownStatus,
+      // A number would contradict a status that still shows as synced.
+      waitingChangeCount: shownStatus == SyncStatus.synced
+          ? 0
+          : ref.watch(waitingChangeCountProvider).value ?? 0,
+      lastSyncedAt: ref.watch(lastSyncedAtProvider).value,
+      now: ref.watch(appClockProvider).now(),
+      isSyncing: isSyncing.value,
+      onSyncNow: () => unawaited(syncNow()),
+    );
+  }
+}

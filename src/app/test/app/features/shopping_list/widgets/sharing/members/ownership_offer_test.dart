@@ -173,7 +173,6 @@ void main() {
     final container = await openTab(tester, listOfAnna());
     container.read(networkAvailableProvider.notifier).state = false;
     await settleJoining(tester);
-    expect(find.text(translations.offline), findsOneWidget);
 
     await tester.tap(badge);
     await settleJoining(tester);

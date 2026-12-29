@@ -1,4 +1,5 @@
 import 'package:app/app/ui_kit/components/inputs/pill_input_field.dart';
+import 'package:app/app/ui_kit/components/inputs/processing_indicator.dart';
 import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,13 +12,10 @@ const _label = 'Neuer Artikel';
 const _sendLabel = 'Senden';
 const _attachLabel = 'Anhängen';
 const _attachUnavailableHint = 'Kommt bald';
-const _accessoryLabel = '2 von 16 erledigt';
+const _accessoryLabel = 'Wird verarbeitet';
 const _announcement = '„Milch“ wird verarbeitet';
 
-final _accessory = Semantics(
-  label: _accessoryLabel,
-  child: SizedBox(width: 36, height: 22),
-);
+const _accessory = ProcessingIndicator(semanticsLabel: _accessoryLabel);
 
 Future<List<String>> _pumpField(
   WidgetTester tester, {
@@ -301,45 +299,33 @@ void main() {
 
     group('accessory and announcement', () {
       testWidgets(
-        'accessory is hidden while typing and returns after sending',
+        'accessory stays left of the attach button while text is typed and after sending',
         (tester) async {
           final handle = tester.ensureSemantics();
-          await _pumpField(tester, accessory: _accessory);
-          expect(find.semantics.byLabel(_accessoryLabel), findsOneWidget);
+          await _pumpField(
+            tester,
+            accessory: _accessory,
+            attachLabel: _attachLabel,
+          );
+
+          void expectAccessoryBeforeAttachButton() {
+            expect(find.semantics.byLabel(_accessoryLabel), findsOneWidget);
+            expect(
+              tester.getTopRight(find.byWidget(_accessory)).dx,
+              lessThan(
+                tester.getTopLeft(find.byIcon(Symbols.attach_file_rounded)).dx,
+              ),
+            );
+          }
 
           await enterFieldText(tester, 'Milch');
-          expect(find.semantics.byLabel(_accessoryLabel), findsNothing);
+          expectAccessoryBeforeAttachButton();
 
           await _tapSend(tester);
-          expect(find.semantics.byLabel(_accessoryLabel), findsOneWidget);
+          expectAccessoryBeforeAttachButton();
           handle.dispose();
         },
       );
-
-      testWidgets('accessory returns after the text is cleared', (
-        tester,
-      ) async {
-        final handle = tester.ensureSemantics();
-        await _pumpField(tester, accessory: _accessory);
-
-        await enterFieldText(tester, 'Milch');
-        await enterFieldText(tester, '');
-
-        expect(find.semantics.byLabel(_accessoryLabel), findsOneWidget);
-        handle.dispose();
-      });
-
-      testWidgets('an accessory that appears does so without animation', (
-        tester,
-      ) async {
-        await _pumpField(tester);
-
-        await _pumpField(tester, accessory: _accessory);
-
-        expect(tester.hasRunningAnimations, isFalse);
-        expect(find.byWidget(_accessory), findsOneWidget);
-        expect(tester.getSize(find.byWidget(_accessory)).width, 36);
-      });
 
       testWidgets('announcement is one live region with an empty field', (
         tester,
@@ -359,9 +345,7 @@ void main() {
         handle.dispose();
       });
 
-      testWidgets('announcement stays while text hides the accessory', (
-        tester,
-      ) async {
+      testWidgets('announcement stays while text is typed', (tester) async {
         final handle = tester.ensureSemantics();
         await _pumpField(
           tester,
@@ -371,7 +355,6 @@ void main() {
 
         await enterFieldText(tester, 'Brot');
 
-        expect(find.semantics.byLabel(_accessoryLabel), findsNothing);
         expect(find.semantics.byLabel(_announcement), findsOneWidget);
         expect(
           tester.getSemantics(find.bySemanticsLabel(_announcement)),

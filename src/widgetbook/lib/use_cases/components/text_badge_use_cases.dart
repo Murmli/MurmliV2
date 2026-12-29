@@ -27,7 +27,7 @@ Widget withIconTextBadge(BuildContext context) => Center(
       icon: Symbols.cloud_off_rounded,
       label: context.knobs.string(
         label: 'Label',
-        initialValue: context.t.shoppingList.offline,
+        initialValue: context.t.settings.account.changeNameOffline,
       ),
     ),
   ),

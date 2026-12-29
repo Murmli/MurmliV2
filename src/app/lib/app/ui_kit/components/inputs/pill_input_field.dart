@@ -6,8 +6,6 @@ import '../../foundations/app_colors.dart';
 import '../../foundations/app_motion.dart';
 import '../../foundations/app_spacing.dart';
 import '../../foundations/app_symbols.dart';
-import '../motion/reveal.dart';
-import '../motion/reveal_transition.dart';
 import 'utf16_length_limit.dart';
 
 const _fieldHeight = 52.0;
@@ -55,10 +53,9 @@ class PillInputField extends HookWidget {
     final textTheme = TextTheme.of(context);
     final controller = useTextEditingController(text: initialText);
     final focusNode = useFocusNode();
-    final text = useValueListenable(controller).text;
     final hintStyle = textTheme.bodyMedium?.copyWith(color: colors.inkTertiary);
     final placeholder = this.placeholder;
-    final canSend = text.trim().isNotEmpty;
+    final canSend = useValueListenable(controller).text.trim().isNotEmpty;
 
     void submit() {
       if (controller.text.trim().isNotEmpty) {
@@ -132,20 +129,12 @@ class PillInputField extends HookWidget {
               ),
               const SizedBox(width: AppSpacing.space4),
               if (accessory case final accessoryWidget?)
-                Reveal(
-                  axis: RevealAxis.horizontal,
-                  isVisible: text.isEmpty,
-                  child: SizedBox(
-                    height: _fieldHeight,
-                    child: Center(
-                      child: Padding(
-                        padding: const EdgeInsetsDirectional.only(
-                          end: AppSpacing.space4,
-                        ),
-                        child: accessoryWidget,
-                      ),
-                    ),
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(
+                    start: AppSpacing.space4,
+                    end: AppSpacing.space8,
                   ),
+                  child: accessoryWidget,
                 ),
               TextFieldTapRegion(
                 child: Row(

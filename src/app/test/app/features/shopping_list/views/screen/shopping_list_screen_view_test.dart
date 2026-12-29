@@ -61,6 +61,7 @@ Widget _view(
 }) => ShoppingListScreenView(
   state: state,
   header: header,
+  statusLine: const Text('Statuszeile'),
   pendingEntries: pendingEntries,
   entryPlaceholder: 'z. B. 2 l Milch',
   isOffline: isOffline,
@@ -133,8 +134,9 @@ void main() {
       expect(find.text('Liste anlegen'), findsNothing);
     });
 
-    testWidgets('the header is fixed above the loading and no-list views and '
-        'the first sliver of an opened list', (tester) async {
+    testWidgets('the header is fixed above the loading and no-list views, '
+        'which have no status line, and in the first sliver of an opened list '
+        'above the status line and the entry field', (tester) async {
       const header = Text('Kopf');
       Finder scrollable() => find.ancestor(
         of: find.text('Kopf'),
@@ -150,6 +152,7 @@ void main() {
         tester.getBottomLeft(find.text('Kopf')).dy,
         lessThan(tester.getTopLeft(find.byType(PlaceholderRows)).dy),
       );
+      expect(find.text('Statuszeile'), findsNothing);
 
       await pumpView(
         tester,
@@ -160,6 +163,7 @@ void main() {
         tester.getBottomLeft(find.text('Kopf')).dy,
         lessThan(tester.getTopLeft(find.text('Liste anlegen')).dy),
       );
+      expect(find.text('Statuszeile'), findsNothing);
 
       await pumpView(tester, _view(_openedState(), header: header));
       expect(
@@ -171,6 +175,10 @@ void main() {
       );
       expect(
         tester.getBottomLeft(find.text('Kopf')).dy,
+        lessThanOrEqualTo(tester.getTopLeft(find.text('Statuszeile')).dy),
+      );
+      expect(
+        tester.getBottomLeft(find.text('Statuszeile')).dy,
         lessThanOrEqualTo(
           tester.getTopLeft(find.byType(ShoppingEntryField)).dy,
         ),

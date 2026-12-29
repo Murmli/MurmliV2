@@ -6,8 +6,10 @@ import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
 import 'package:app/app/features/shopping_list/models/lists/shopping_list_summary.dart';
 import 'package:app/app/features/shopping_list/models/screen/shopping_list_projection.dart';
 import 'package:app/app/features/shopping_list/models/screen/shopping_list_screen_state.dart';
+import 'package:app/app/features/shopping_list/models/sync_status/sync_status.dart';
 import 'package:app/app/features/shopping_list/views/screen/shopping_list_header_content.dart';
 import 'package:app/app/features/shopping_list/views/screen/shopping_list_screen_view.dart';
+import 'package:app/app/features/shopping_list/views/sync_status/sync_status_line.dart';
 import 'package:app/app/ui_kit/components/navigation/screen_header.dart';
 import 'package:app/app/ui_kit/components/round_icon_button.dart';
 import 'package:app/app/ui_kit/foundations/app_symbols.dart';
@@ -39,6 +41,22 @@ Widget sampleShoppingListHeader(
       tooltip: translations.shoppingList.menu.tooltip,
       onPressed: () {},
     ),
+    hasBottomGap: state is! ShoppingListScreenOpened,
+  );
+}
+
+Widget sampleShoppingListStatusLine(ShoppingListScreenState state) {
+  final (checkedCount, totalCount) = switch (state) {
+    ShoppingListScreenOpened(:final checkedItemCount, :final totalItemCount) =>
+      (checkedItemCount, totalItemCount),
+    _ => (0, 0),
+  };
+  return SyncStatusLine(
+    status: SyncStatus.synced,
+    waitingChangeCount: 0,
+    checkedCount: checkedCount,
+    totalCount: totalCount,
+    onTap: () {},
   );
 }
 
@@ -164,6 +182,7 @@ class _ShoppingListDemoState extends State<ShoppingListDemo> {
     return ShoppingListScreenView(
       state: state,
       header: sampleShoppingListHeader(context, state),
+      statusLine: sampleShoppingListStatusLine(state),
       pendingEntries: _pendingEntries,
       entryPlaceholder: examples[_addedCount % examples.length],
       isOffline: false,
