@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../sheets/close_overlay_once.dart';
 import 'dialog_frame.dart';
 
 class MessageDialog extends StatelessWidget {
@@ -40,14 +41,17 @@ Future<void> showMessageDialog(
   required String message,
   required String confirmLabel,
   Widget? content,
-}) => showDialog<void>(
-  context: context,
-  builder: (dialogContext) => MessageDialog(
-    icon: icon,
-    title: title,
-    message: message,
-    confirmLabel: confirmLabel,
-    content: content,
-    onConfirm: () => Navigator.of(dialogContext).pop(),
-  ),
-);
+}) {
+  final close = closeOverlayOnce<void>();
+  return showDialog<void>(
+    context: context,
+    builder: (dialogContext) => MessageDialog(
+      icon: icon,
+      title: title,
+      message: message,
+      confirmLabel: confirmLabel,
+      content: content,
+      onConfirm: () => close(dialogContext, null),
+    ),
+  );
+}

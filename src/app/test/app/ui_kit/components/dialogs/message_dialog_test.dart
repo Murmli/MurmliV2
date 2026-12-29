@@ -49,5 +49,26 @@ void main() {
         findsOneWidget,
       );
     });
+
+    testWidgets('confirming twice in one frame closes only the dialog', (
+      tester,
+    ) async {
+      final result = showMessageDialog(
+        await pumpDialogHost(tester),
+        icon: Symbols.error_rounded,
+        title: 'Titel',
+        message: 'Text',
+        confirmLabel: 'Verstanden',
+      );
+      await tester.pumpAndSettle();
+      final dialog = tester.widget<MessageDialog>(find.byType(MessageDialog));
+
+      dialog.onConfirm();
+      dialog.onConfirm();
+      await tester.pumpAndSettle();
+
+      await result;
+      expect(find.byType(Scaffold), findsOneWidget);
+    });
   });
 }
