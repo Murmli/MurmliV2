@@ -106,6 +106,7 @@ class ExchangeRecorder {
     bool isReceived = true,
     int serverTime = 1,
     Set<String> waitingCommandIds = const {},
+    EventSpan? span,
   }) => book.recordOperation(
     MembershipOperation(
       deviceName: deviceName,
@@ -119,7 +120,7 @@ class ExchangeRecorder {
       operationId: operationId,
       rejection: rejection,
       isReceived: isReceived,
-      span: EventSpan(book.takeTick(), book.takeTick()),
+      span: span ?? EventSpan(book.takeTick(), book.takeTick()),
       serverTime: serverTime,
       waitingCommandIds: waitingCommandIds,
     ),

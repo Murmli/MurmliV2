@@ -2,6 +2,7 @@ import 'package:app/app/core/database/app_database.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../recording/membership/membership_operation.dart';
+import '../../recording/order/event_span.dart';
 import '../device_observation.dart';
 import '../expected_rows.dart';
 import '../history/sharing_overlap.dart';
@@ -64,6 +65,7 @@ void main() {
     MembershipOperationKind kind, {
     String? memberId,
     String? rejection,
+    EventSpan? span,
   }) => recorder.recordOperation(
     kind,
     deviceName: person.deviceName,
@@ -76,6 +78,7 @@ void main() {
     expiresAt: 1000,
     memberId: memberId,
     rejection: rejection,
+    span: span,
   );
 
   Json entryOf(
@@ -131,11 +134,12 @@ void main() {
 
   void join(_Person person) => operate(person, MembershipOperationKind.join);
 
-  void removeBen({String? rejection}) => operate(
+  void removeBen({String? rejection, EventSpan? span}) => operate(
     _anna,
     MembershipOperationKind.removeMember,
     memberId: 'id of user 2',
     rejection: rejection,
+    span: span,
   );
 
   void offerToBen() => operate(
@@ -365,12 +369,31 @@ void main() {
       expect(endBatch, reports(['members']));
     });
 
-    test('answer_OlderStateThanAnEarlierAnswerShowed_IsReported', () {
-      recorder.overlap(() {
-        removeBen();
-        answerWithAnnaOnly();
-      });
-      answerWithBoth(_anna);
+    /// The two answers follow one another, but both overlap the removal.
+    void answerTwiceWhileBenIsRemoved(
+      void Function() answerFirst,
+      void Function() answerSecond,
+    ) {
+      final begin = recorder.book.takeTick();
+      answerFirst();
+      answerSecond();
+      removeBen(span: EventSpan(begin, recorder.book.takeTick()));
+    }
+
+    test('answers_ShowingTheOldAndThenTheNewState_Pass', () {
+      answerTwiceWhileBenIsRemoved(
+        () => answerWithBoth(_anna),
+        answerWithAnnaOnly,
+      );
+
+      expect(endBatch, returnsNormally);
+    });
+
+    test('answers_ShowingTheNewAndThenTheOldState_AreReported', () {
+      answerTwiceWhileBenIsRemoved(
+        answerWithAnnaOnly,
+        () => answerWithBoth(_anna),
+      );
 
       expect(endBatch, reports(['members']));
     });
