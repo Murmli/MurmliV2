@@ -582,6 +582,46 @@ void main() {
       );
 
       testWidgets(
+        'when it moves directly from the top to the bottom part, scrolling toward the end hides only the top part',
+        (tester) async {
+          final topFocusNode = _focusNode();
+          final bottomFocusNode = _focusNode();
+          await pumpView(
+            tester,
+            _host(topFocusNode: topFocusNode, bottomFocusNode: bottomFocusNode),
+          );
+          topFocusNode.requestFocus();
+          await tester.pump();
+          bottomFocusNode.requestFocus();
+          await tester.pump();
+
+          await scrollTowardEnd(tester, 400);
+
+          _expectOnlyTopHidden(tester);
+        },
+      );
+
+      testWidgets(
+        'when it moves directly from the bottom to the top part, scrolling toward the end hides nothing',
+        (tester) async {
+          final topFocusNode = _focusNode();
+          final bottomFocusNode = _focusNode();
+          await pumpView(
+            tester,
+            _host(topFocusNode: topFocusNode, bottomFocusNode: bottomFocusNode),
+          );
+          bottomFocusNode.requestFocus();
+          await tester.pump();
+          topFocusNode.requestFocus();
+          await tester.pump();
+
+          await scrollTowardEnd(tester, 400);
+
+          _expectShown(tester);
+        },
+      );
+
+      testWidgets(
         'arriving in the hidden bottom part slides that part in without scrolling',
         (tester) async {
           final bottomFocusNode = _focusNode();

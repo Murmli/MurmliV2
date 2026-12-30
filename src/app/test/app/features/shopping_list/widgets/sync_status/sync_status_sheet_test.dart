@@ -6,6 +6,7 @@ import 'package:app/app/core/network/network_available_provider.dart';
 import 'package:app/app/core/sync/status/sync_activity_provider.dart';
 import 'package:app/app/core/sync/sync_activity.dart';
 import 'package:app/app/core/sync/sync_scheduler.dart';
+import 'package:app/app/features/home/widgets/home_header.dart';
 import 'package:app/app/features/shopping_list/models/writing/shopping_write_holds.dart';
 import 'package:app/app/features/shopping_list/views/sync_status/sync_status_line.dart';
 import 'package:app/app/features/shopping_list/views/sync_status/sync_status_view.dart';
@@ -187,6 +188,23 @@ void main() {
     expect(tester.takeException(), isNull);
     await openSheet(tester);
     expect(syncButton, findsOneWidget);
+  });
+
+  testWidgets('it stays open when the opened list vanishes', (tester) async {
+    final openedListName = find.descendant(
+      of: find.byType(HomeHeader),
+      matching: find.text('Wocheneinkauf'),
+    );
+    final container = await openList(tester);
+    await openSheet(tester);
+    expect(openedListName, findsOneWidget);
+
+    final database = container.read(appDatabaseProvider);
+    await tester.runAsync(() => database.delete(database.shoppingLists).go());
+    await tester.pumpAndSettle();
+
+    expect(openedListName, findsNothing);
+    expect(sheet, findsOneWidget);
   });
 
   testWidgets('without a network its button still starts a sync', (
