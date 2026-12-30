@@ -26,7 +26,8 @@ class AppliedChanges {
     .._lostRecords.addAll(other._lostRecords);
 
   final _records = <RecordKey, ChangedRecord>{};
-  final _ignored = <({String writer, SyncRequestCommand command})>[];
+  final _ignored =
+      <({String writer, SyncRequestCommand command, EventSpan? span})>[];
 
   /// The records created between the snapshot and the restore, also those
   /// deleted again.
@@ -134,7 +135,7 @@ class AppliedChanges {
           .add((command: command, userName: userName, span: span));
     } else if (status == SyncResultStatus.ignored &&
         (command.kind == 'create' || !_lostRecords.contains(_keyOf(command)))) {
-      _ignored.add((writer: writer, command: command));
+      _ignored.add((writer: writer, command: command, span: span));
     }
   }
 
@@ -157,8 +158,8 @@ class AppliedChanges {
   ];
 
   List<String> checkIgnored() => [
-    for (final (:writer, :command) in _ignored)
-      if (!_isJustlyIgnored(command))
+    for (final (:writer, :command, :span) in _ignored)
+      if (!_isJustlyIgnored(command, span: span))
         'ignored: $writer: the server ignored command '
             '${command.id} (${command.kind} ${command.dataType} '
             '${command.recordId}) although it should have won',
@@ -204,10 +205,16 @@ class AppliedChanges {
     return expected;
   }
 
-  bool _isJustlyIgnored(SyncRequestCommand command) {
+  bool _isJustlyIgnored(
+    SyncRequestCommand command, {
+    required EventSpan? span,
+  }) {
     final record = _records[_keyOf(command)];
     if (record?.creation == null) {
       return command.kind != 'create';
+    }
+    if (command.kind != 'create' && !record!.existedBefore(span)) {
+      return true;
     }
     return record!.isDeleted ||
         command.kind != 'delete' && record.outdates(command);

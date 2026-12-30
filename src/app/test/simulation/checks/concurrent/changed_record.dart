@@ -34,6 +34,15 @@ class ChangedRecord {
 
   bool get exists => creation != null && !isDeleted;
 
+  /// Whether the server had created the record in any case when it processed the
+  /// request of [span]. A write of the server without one only concerns records
+  /// that exist.
+  bool existedBefore(EventSpan? span) => switch (creation!.span) {
+    final created? when span != null =>
+      identical(created, span) || created.endedBefore(span),
+    _ => true,
+  };
+
   void add(AppliedChange change) {
     final kind = change.command.kind;
     if (kind == 'delete') {

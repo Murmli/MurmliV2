@@ -595,6 +595,58 @@ void main() {
       expect(recorded().checkIgnored(), isEmpty);
     });
 
+    test('checkIgnored_TargetCreatedOnlyLater_IsJustified', () {
+      final command = {...rename, 'recordId': 'later item'};
+      ignore(command);
+      recorder.record(
+        commands: [
+          {..._createItem, 'id': 'later create', 'recordId': 'later item'},
+        ],
+      );
+
+      expect(recorded().checkIgnored(), isEmpty);
+    });
+
+    for (final (time, isJustified) in [(3000, true), (4001, false)]) {
+      test('checkIgnored_CreateAt_${time}_OverlappingTheAppliedCreateAt4000_'
+          '${isJustified ? 'IsJustified' : 'IsReported'}', () {
+        Json createSettings(String id, int time) => {
+          'id': id,
+          'kind': 'create',
+          'scopeId': personalScopeId,
+          'dataType': 'accountSettings',
+          'recordId': personalScopeId,
+          'time': time,
+          'fields': {'language': 'de'},
+        };
+        final command = createSettings('ignored create', time);
+        recorder.overlap(() {
+          ignore(command);
+          recorder.record(
+            deviceName: 'device b',
+            commands: [createSettings('applied create', 4000)],
+          );
+        });
+
+        if (isJustified) {
+          expect(recorded().checkIgnored(), isEmpty);
+        } else {
+          expectReported(command);
+        }
+      });
+    }
+
+    test('checkIgnored_TargetCreatedEarlierInTheSameRequest_IsReported', () {
+      final create = {..._createItem, 'id': 'c', 'recordId': 'new item'};
+      final command = {...rename, 'recordId': 'new item'};
+      recorder.record(
+        commands: [create, command],
+        results: [resultOf(create, 'applied'), resultOf(command, 'ignored')],
+      );
+
+      expectReported(command);
+    });
+
     test('checkIgnored_CreateOfARecordThatNeverExisted_IsReported', () {
       final create = {..._createItem, 'id': 'create', 'recordId': 'unknown'};
       ignore(create);
