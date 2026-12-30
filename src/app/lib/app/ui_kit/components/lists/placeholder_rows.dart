@@ -76,24 +76,12 @@ class _PlaceholderRowsState extends State<PlaceholderRows>
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
     child: CardGroup(
-      // CardGroup would raise each row to its minimum height for a child.
       children: [
-        Column(
-          children: [
-            for (var index = 0; index < widget.count; index++) ...[
-              if (index > 0)
-                const Divider(
-                  indent: AppSpacing.space16,
-                  endIndent: AppSpacing.space16,
-                ),
-              _PlaceholderRow(
-                opacity: _opacity,
-                barWidthFactor:
-                    _barWidthFactors[index % _barWidthFactors.length],
-              ),
-            ],
-          ],
-        ),
+        for (var index = 0; index < widget.count; index++)
+          _PlaceholderRow(
+            opacity: _opacity,
+            barWidthFactor: _barWidthFactors[index % _barWidthFactors.length],
+          ),
       ],
     ),
   );

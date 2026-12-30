@@ -69,7 +69,7 @@ void main() {
         find.byType(Switch),
       ),
       (
-        'a small trailing icon',
+        'a trailing icon',
         ListEntry(
           icon: Symbols.mail_rounded,
           title: 'Title',
@@ -80,53 +80,18 @@ void main() {
       ),
     ]) {
       testWidgets(
-        'an entry with wrapped text keeps its icon tile 12 below the top of the card and $description centered on the tile',
+        'an entry with wrapped text keeps the title 12 to the top and the subtitle 12 to the bottom of the card and centers the icon tile and $description',
         (tester) async {
           await _pumpCardGroup(tester, [entry]);
 
           final card = tester.getRect(find.byType(CardGroup));
           final iconTile = tester.getRect(find.byType(IconTile));
-          expect(
-            tester.getSize(find.text(_wrappingText)).height,
-            greaterThan(iconTile.height),
-          );
-          expect(iconTile.top - card.top, 12);
-          expect(tester.getCenter(end).dy, iconTile.center.dy);
-        },
-      );
-    }
-
-    for (final (description, entry) in [
-      (
-        'a list entry',
-        const ListEntry(
-          icon: Symbols.mail_rounded,
-          title: 'Title',
-          subtitle: 'Subtitle',
-        ),
-      ),
-      (
-        'a switch entry',
-        SwitchEntry(
-          icon: Symbols.vibration_rounded,
-          title: 'Title',
-          subtitle: 'Subtitle',
-          value: true,
-          onChanged: (_) {},
-        ),
-      ),
-    ]) {
-      testWidgets(
-        'the icon tile of $description with a subtitle keeps 12 to both edges of the card with small system text',
-        (tester) async {
-          tester.platformDispatcher.textScaleFactorTestValue = 0.85;
-          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-          await _pumpCardGroup(tester, [entry]);
-
-          final card = tester.getRect(find.byType(CardGroup));
-          final iconTile = tester.getRect(find.byType(IconTile));
-          expect(iconTile.top - card.top, 12);
-          expect(card.bottom - iconTile.bottom, 12);
+          final subtitle = tester.getRect(find.text(_wrappingText));
+          expect(subtitle.height, greaterThan(iconTile.height));
+          expect(tester.getRect(find.text('Title')).top - card.top, 12);
+          expect(card.bottom - subtitle.bottom, 12);
+          expect(iconTile.center.dy, card.center.dy);
+          expect(tester.getCenter(end).dy, card.center.dy);
         },
       );
     }

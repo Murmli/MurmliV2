@@ -40,7 +40,6 @@ class CardGroup extends StatelessWidget {
         child: ListTileTheme.merge(
           minVerticalPadding: AppSpacing.space12,
           minTileHeight: _paddedIconTileHeight,
-          titleAlignment: ListTileTitleAlignment.top,
           child: Column(
             children: [
               for (final (index, child) in children.indexed) ...[
@@ -49,13 +48,7 @@ class CardGroup extends StatelessWidget {
                     indent: AppSpacing.space16,
                     endIndent: AppSpacing.space16,
                   ),
-                // A ListTile with a subtitle ignores minTileHeight in its layout.
-                ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    minHeight: _paddedIconTileHeight,
-                  ),
-                  child: child,
-                ),
+                child,
               ],
             ],
           ),
