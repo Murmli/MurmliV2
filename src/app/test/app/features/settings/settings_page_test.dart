@@ -5,10 +5,12 @@ import 'package:app/app/core/authentication/signed_in_account_provider.dart';
 import 'package:app/app/core/crash_reporting/crash_reporter_provider.dart';
 import 'package:app/app/core/lifecycle/app_foreground_provider.dart';
 import 'package:app/app/core/storage/preference_keys.dart';
+import 'package:app/app/features/credits/credits_page.dart';
 import 'package:app/app/features/settings/account_page.dart';
 import 'package:app/app/features/settings/providers/external_url_launcher_provider.dart';
 import 'package:app/app/features/settings/settings_page.dart';
 import 'package:app/app/features/settings/widgets/about_section.dart';
+import 'package:app/app/features/settings/widgets/credits_card.dart';
 import 'package:app/app/ui_kit/components/icon_tile.dart';
 import 'package:app/app/ui_kit/components/inputs/theme_mode_toggle.dart';
 import 'package:app/app/ui_kit/components/lists/card_group.dart';
@@ -23,10 +25,12 @@ import 'package:hooks_riverpod/misc.dart' show Override;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../helpers/account_profiles.dart';
+import '../../../helpers/authentication.dart';
 import '../../../helpers/fakes/crash_reporter.dart';
 import '../../../helpers/input/settings_rows.dart';
 import '../../../helpers/preferences.dart';
 import '../../../helpers/pump/pump_app.dart';
+import '../credits/credits_test_setup.dart';
 
 bool _switchValue(WidgetTester tester, String title) => tester
     .widget<SwitchListTile>(find.widgetWithText(SwitchListTile, title))
@@ -42,11 +46,13 @@ void main() {
   Future<ProviderContainer> openSettings(
     WidgetTester tester, {
     Map<String, Object> storedPreferences = const {},
+    Answer respondFromApi = respondAsApi,
   }) async {
     final container = await pumpApp(
       tester,
       storedPreferences: storedPreferences,
       signedInAccount: const Account(id: 'account'),
+      respondFromApi: respondFromApi,
     );
     await tester.tap(find.byTooltip(germanTranslations.home.settingsTooltip));
     await tester.pumpAndSettle();
@@ -233,6 +239,107 @@ void main() {
 
       expect(find.byType(AccountPage), findsOneWidget);
       expect(find.text(translations.account.signOut), findsOneWidget);
+    });
+
+    group('the card of the credits', () {
+      late Answer answerCredits;
+      late int creditRequestCount;
+
+      setUp(() {
+        creditRequestCount = 0;
+        answerCredits = (_) async => jsonResponse(creditsBody(balance: 12));
+      });
+
+      Future<ProviderContainer> openSettingsWithCredits(WidgetTester tester) =>
+          openSettings(
+            tester,
+            respondFromApi: (request) {
+              if (request.uri.path != '/v1/credits') {
+                return respondAsApi(request);
+              }
+              creditRequestCount++;
+              return answerCredits(request);
+            },
+          );
+
+      testWidgets('shows the balance and opens the credits page, from which '
+          'the way back leads to the settings', (tester) async {
+        await openSettingsWithCredits(tester);
+
+        await tester.tap(find.text('12'));
+        await tester.pumpAndSettle();
+        expect(find.byType(CreditsPage), findsOneWidget);
+
+        await tester.tap(find.byTooltip('Zurück'));
+        await tester.pumpAndSettle();
+        expect(find.byType(CreditsPage), findsNothing);
+        expect(find.byType(SettingsPage), findsOneWidget);
+      });
+
+      testWidgets('shows no number without credits and still opens the page', (
+        tester,
+      ) async {
+        answerCredits = withoutNetwork;
+        await openSettingsWithCredits(tester);
+        expect(
+          find.descendant(
+            of: find.byType(CreditsCard),
+            matching: find.byType(Text),
+          ),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.text(germanTranslations.credits.title));
+        await tester.pumpAndSettle();
+        expect(find.byType(CreditsPage), findsOneWidget);
+      });
+
+      testWidgets('every opening of the settings fetches the credits, and '
+          'screen readers hear when they may be outdated', (tester) async {
+        final handle = tester.ensureSemantics();
+        final settingsButton = find.byTooltip(
+          germanTranslations.home.settingsTooltip,
+        );
+        await openSettingsWithCredits(tester);
+        expect(creditRequestCount, 1);
+        expect(find.semantics.byValue('12 Credits'), findsOneWidget);
+
+        answerCredits = unavailable;
+        await tester.tap(find.byTooltip('Zurück'));
+        await tester.pumpAndSettle();
+        await tester.tap(settingsButton);
+        await tester.pumpAndSettle();
+
+        expect(creditRequestCount, 2);
+        expect(find.text('12'), findsOneWidget);
+        expect(
+          find.semantics.byValue('12 Credits, Der Stand kann veraltet sein'),
+          findsOneWidget,
+        );
+        handle.dispose();
+      });
+
+      testWidgets('scrolling it out of view and back fetches nothing', (
+        tester,
+      ) async {
+        tester.view
+          ..physicalSize = const Size(320, 300)
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await openSettingsWithCredits(tester);
+        final page = find.descendant(
+          of: find.byType(SettingsPage),
+          matching: find.byType(ListView),
+        );
+
+        await tester.drag(page, const Offset(0, -2000));
+        await tester.pumpAndSettle();
+        await tester.drag(page, const Offset(0, 2000));
+        await tester.pumpAndSettle();
+
+        expect(find.text('12'), findsOneWidget);
+        expect(creditRequestCount, 1);
+      });
     });
 
     group('sending feedback', () {

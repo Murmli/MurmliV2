@@ -1,3 +1,4 @@
+import 'package:app/app/features/credits/views/credit_balance_button.dart';
 import 'package:app/app/features/shopping_list/models/sync_status/sync_status.dart';
 import 'package:app/app/features/shopping_list/views/sync_status/sync_status_line.dart';
 import 'package:app/app/ui_kit/components/inputs/pill_input_field.dart';
@@ -11,6 +12,8 @@ import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:murmli_widgetbook/support/numbered_row.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
+
+import '../../../support/credits/sample_credits.dart';
 
 const _rowCount = 40;
 
@@ -73,6 +76,7 @@ class _Header extends StatelessWidget {
       checkedCount: 3,
       totalCount: 20,
       onTap: () {},
+      trailing: CreditBalanceButton(state: sampleCredits(), onTap: () {}),
     ),
     bottom: Padding(
       padding: const EdgeInsetsDirectional.only(

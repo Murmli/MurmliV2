@@ -2,15 +2,21 @@ import 'package:app/app/core/database/app_database_provider.dart';
 import 'package:app/app/core/network/network_available_provider.dart';
 import 'package:app/app/core/sync/status/sync_activity_provider.dart';
 import 'package:app/app/core/sync/sync_activity.dart';
+import 'package:app/app/features/credits/credits_page.dart';
 import 'package:app/app/features/shopping_list/providers/items/shopping_items_provider.dart';
 import 'package:app/app/features/shopping_list/providers/lists/opened_shopping_list_provider.dart';
 import 'package:app/app/features/shopping_list/providers/lists/shopping_list_repository_provider.dart';
 import 'package:app/app/features/shopping_list/views/sync_status/sync_status_line.dart';
 import 'package:app/app/features/shopping_list/views/sync_status/sync_status_view.dart';
+import 'package:app/app/ui_kit/components/dialogs/message_dialog.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
+import 'package:app/i18n/strings.g.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../../../../../helpers/authentication.dart';
 import '../../../../../helpers/shopping_list/shopping_list_tab.dart';
+import '../../../credits/credits_test_setup.dart';
 
 void main() {
   const settlingTime = Duration(seconds: 2);
@@ -136,5 +142,104 @@ void main() {
 
     expect(find.byType(SyncStatusView), findsOneWidget);
     expect(find.text('Änderungen warten'), findsOneWidget);
+  });
+
+  group('the credits at the end of the line', () {
+    late Answer answerCredits;
+    late int creditRequestCount;
+
+    setUp(() {
+      creditRequestCount = 0;
+      answerCredits = (_) async => jsonResponse(creditsBody(balance: 12));
+    });
+
+    Future<ProviderContainer> openList(WidgetTester tester) async {
+      final container = await openShoppingListTab(
+        tester,
+        respondFromApi: (request) {
+          if (request.uri.path != '/v1/credits') {
+            return respondAsApi(request);
+          }
+          creditRequestCount++;
+          return answerCredits(request);
+        },
+      );
+      await createShoppingList(tester, container, 'Party');
+      return container;
+    }
+
+    testWidgets('a tap on the balance opens the credits page and one next to '
+        'it the sheet about the sync', (tester) async {
+      await openList(tester);
+
+      await tester.tap(find.text('12'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CreditsPage), findsOneWidget);
+      await tester.tap(find.byTooltip('Zurück'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CreditsPage), findsNothing);
+
+      await tester.tap(find.byType(SyncStatusLine));
+      await tester.pumpAndSettle();
+      expect(find.byType(SyncStatusView), findsOneWidget);
+      expect(find.byType(CreditsPage), findsNothing);
+    });
+
+    testWidgets('without credits the bolt alone opens the page, and no dialog '
+        'reports the failed request', (tester) async {
+      answerCredits = withoutNetwork;
+      await openList(tester);
+      expect(find.byType(MessageDialog), findsNothing);
+
+      await tester.tap(find.byIcon(Symbols.bolt_rounded));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(CreditsPage), findsOneWidget);
+    });
+
+    testWidgets('screen readers find the sync and the credits as two buttons, '
+        'also when the credits may be outdated', (tester) async {
+      final handle = tester.ensureSemantics();
+      final container = await openList(tester);
+      final outdated = RegExp('kann veraltet sein');
+      expect(find.semantics.byLabel('12 Credits'), findsOneWidget);
+      expect(find.semantics.byLabel('Alles abgeglichen'), findsOneWidget);
+      expect(find.semantics.byLabel(outdated), findsNothing);
+
+      answerCredits = unavailable;
+      container.read(networkAvailableProvider.notifier).state = false;
+      await tester.pumpAndSettle();
+      container.read(networkAvailableProvider.notifier).state = true;
+      await tester.pumpAndSettle();
+
+      expect(find.text('12'), findsOneWidget);
+      expect(find.semantics.byLabel(outdated), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('coming back to the tab fetches the credits, closing a sheet '
+        'does not', (tester) async {
+      await openList(tester);
+      final openedCount = creditRequestCount;
+
+      await tester.tap(find.byType(SyncStatusLine));
+      await tester.pumpAndSettle();
+      expect(find.byType(SyncStatusView), findsOneWidget);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      expect(find.byType(SyncStatusView), findsNothing);
+      expect(creditRequestCount, openedCount);
+
+      final tabs = AppLocale.de.buildSync().home.tabs;
+      await tester.tap(find.text(tabs.chat.label));
+      await tester.pumpAndSettle();
+      expect(creditRequestCount, openedCount);
+
+      answerCredits = (_) async => jsonResponse(creditsBody(balance: 5));
+      await tester.tap(find.text(tabs.shoppingList.label));
+      await tester.pumpAndSettle();
+      expect(creditRequestCount, openedCount + 1);
+      expect(find.text('5'), findsOneWidget);
+    });
   });
 }

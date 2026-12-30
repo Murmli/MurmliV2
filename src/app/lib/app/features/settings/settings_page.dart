@@ -7,6 +7,7 @@ import 'widgets/about_section.dart';
 import 'widgets/account/account_card.dart';
 import 'widgets/controls_section.dart';
 import 'widgets/crash_reporting_section.dart';
+import 'widgets/credits_card.dart';
 import 'widgets/settings_subpage.dart';
 import 'widgets/theme_section.dart';
 
@@ -19,6 +20,8 @@ class SettingsPage extends StatelessWidget {
     title: context.t.settings.title,
     children: const [
       AccountCard(),
+      SizedBox(height: AppSpacing.space12),
+      CreditsCard(),
       SizedBox(height: AppSpacing.space12),
       ThemeSection(),
       SizedBox(height: AppSpacing.space12),

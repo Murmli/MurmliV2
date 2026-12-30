@@ -759,6 +759,7 @@
   },
   "credits": {
     "title": "Credits",
+    "openDetails": "Kontostand, Preise und Verlauf anzeigen",
     "loading": "Deine Credits werden geladen …",
     "balance": {
       "own": "Dein Kontostand",

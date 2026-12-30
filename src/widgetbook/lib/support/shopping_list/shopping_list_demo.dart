@@ -1,3 +1,4 @@
+import 'package:app/app/features/credits/views/credit_balance_button.dart';
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
 import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
 import 'package:app/app/features/shopping_list/models/lists/shopping_list_summary.dart';
@@ -12,6 +13,8 @@ import 'package:app/app/ui_kit/components/round_icon_button.dart';
 import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../credits/sample_credits.dart';
 
 const _listId = 'sample-list';
 
@@ -53,6 +56,7 @@ Widget sampleShoppingListStatusLine(ShoppingListScreenState state) {
     checkedCount: checkedCount,
     totalCount: totalCount,
     onTap: () {},
+    trailing: CreditBalanceButton(state: sampleCredits(), onTap: () {}),
   );
 }
 

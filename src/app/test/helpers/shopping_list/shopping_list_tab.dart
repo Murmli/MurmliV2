@@ -16,12 +16,14 @@ import 'package:app/app/features/shopping_list/widgets/screen/shopping_list_scre
 import 'package:app/app/ui_kit/components/inputs/select_field.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:clock/clock.dart';
+import 'package:dio/dio.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:hooks_riverpod/misc.dart' show Override;
 
+import '../authentication.dart';
 import '../pump/pump_app.dart';
 
 const shoppingListTestAccount = Account(id: 'account');
@@ -36,6 +38,8 @@ Future<ProviderContainer> openShoppingListTab(
   bool? debugBuild,
   Clock? clock,
   List<Override> overrides = const [],
+  Future<ResponseBody> Function(RequestOptions request) respondFromApi =
+      respondAsApi,
 }) async {
   final container = await pumpApp(
     tester,
@@ -47,6 +51,7 @@ Future<ProviderContainer> openShoppingListTab(
     signedInAccount: shoppingListTestAccount,
     firstSyncCompleted: firstSyncCompleted,
     overrides: overrides,
+    respondFromApi: respondFromApi,
   );
   container.read(networkAvailableProvider.notifier).state = networkAvailable;
   await tester.tap(

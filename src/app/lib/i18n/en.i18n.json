@@ -759,6 +759,7 @@
   },
   "credits": {
     "title": "Credits",
+    "openDetails": "Show balance, prices and history",
     "loading": "Loading your credits …",
     "balance": {
       "own": "Your balance",

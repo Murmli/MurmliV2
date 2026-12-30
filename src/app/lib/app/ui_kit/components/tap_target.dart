@@ -8,11 +8,13 @@ class TapTarget extends StatelessWidget {
     required this.semanticLabel,
     required this.onTap,
     required this.child,
+    this.semanticHint,
     super.key,
   });
 
   /// Replaces the semantics of [child].
   final String semanticLabel;
+  final String? semanticHint;
   final VoidCallback onTap;
   final Widget child;
 
@@ -20,6 +22,7 @@ class TapTarget extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     container: true,
     label: semanticLabel,
+    hint: semanticHint,
     button: true,
     onTap: onTap,
     excludeSemantics: true,

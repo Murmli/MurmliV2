@@ -3,6 +3,9 @@ import 'package:app/app/core/database/app_database.dart';
 import 'package:app/app/core/lifecycle/app_foreground_provider.dart';
 import 'package:app/app/core/network/network_available_provider.dart';
 import 'package:app/app/core/sync/sync_core.dart';
+import 'package:app/app/features/credits/models/credit_snapshot.dart';
+import 'package:app/app/features/credits/models/credits.dart';
+import 'package:app/app/features/credits/models/credits_state.dart';
 import 'package:clock/clock.dart';
 import 'package:dio/dio.dart';
 import 'package:drift/native.dart';
@@ -24,6 +27,31 @@ Future<ResponseBody> withoutNetwork(RequestOptions request) async =>
 
 Future<ResponseBody> unavailable(RequestOptions request) async =>
     ResponseBody.fromString('', 503);
+
+Map<String, Object?> creditsBody({required int balance}) => {
+  'balance': balance,
+  'origin': 'own',
+  'lots': const <Object?>[],
+  'period': null,
+  'prices': const <Object?>[],
+};
+
+CreditsAvailable availableCredits({
+  required int balance,
+  bool mayBeOutdated = false,
+}) => CreditsAvailable(
+  CreditSnapshot(
+    credits: Credits(
+      balance: balance,
+      origin: CreditsOrigin.own,
+      lots: const [],
+      period: null,
+      prices: const [],
+    ),
+    fetchedAt: DateTime.utc(2026, 5, 6, 12),
+  ),
+  mayBeOutdated: mayBeOutdated,
+);
 
 /// An app with the database of the device, a scripted answer for one path and
 /// a sync core that binds the local data to the account.
