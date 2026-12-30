@@ -73,8 +73,7 @@ class ShoppingItemAmount extends StatelessWidget {
         ?quantity,
         if (person != null) lastChangedByLabel(context.t, person),
         for (final marker in RecordMarker.values)
-          if (markers.contains(marker))
-            recordMarkerText(context.t, marker).label,
+          if (markers.contains(marker)) recordMarkerLabel(context.t, marker),
       ].join('\n'),
       excludeSemantics: true,
       child: amount,

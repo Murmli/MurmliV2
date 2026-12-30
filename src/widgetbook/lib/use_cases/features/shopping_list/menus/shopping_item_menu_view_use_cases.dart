@@ -65,6 +65,7 @@ Widget markersShoppingItemMenuView(BuildContext context) => _menu(
       label: 'Waiting for the AI',
       initialValue: true,
     ),
+    checked: context.knobs.boolean(label: 'Checked'),
   ),
   isWaitingToSync: context.knobs.boolean(
     label: 'Only on this device',

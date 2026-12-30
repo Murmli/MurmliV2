@@ -764,7 +764,8 @@
     },
     "awaitingAi": {
       "label": "Not yet processed by the AI",
-      "hint": "Murmli will sort the entry in as soon as the AI is done."
+      "hint": "Murmli will sort the entry in as soon as the AI is done.",
+      "checkedHint": "Murmli will sort the entry in when you reopen it."
     }
   },
   "apiError": {

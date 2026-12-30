@@ -217,6 +217,29 @@ void main() {
       });
     }
 
+    for (final (locale, checked, hint) in [
+      (
+        AppLocale.de,
+        false,
+        'Murmli ordnet den Eintrag ein, sobald die KI fertig ist.',
+      ),
+      (
+        AppLocale.de,
+        true,
+        'Murmli ordnet den Eintrag ein, wenn du ihn wieder öffnest.',
+      ),
+      (AppLocale.en, true, 'Murmli will sort the entry in when you reopen it.'),
+    ]) {
+      testWidgets('a raw item, checked: $checked, says "$hint"', (
+        tester,
+      ) async {
+        LocaleSettings.setLocaleSync(locale);
+        await _pumpMenu(tester, _item(aiPending: true, checked: checked));
+
+        expect(find.text(hint), findsOneWidget);
+      });
+    }
+
     testWidgets('an item without markers has no line for them', (tester) async {
       await _pumpMenu(tester, _item());
 

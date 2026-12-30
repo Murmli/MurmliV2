@@ -63,7 +63,8 @@ class ShoppingItemMenuView extends StatelessWidget {
               ),
             ),
           for (final marker in RecordMarker.values)
-            if (markers.contains(marker)) _MarkerMeaning(marker: marker),
+            if (markers.contains(marker))
+              _MarkerMeaning(marker: marker, isChecked: item.checked),
           const Divider(),
           ListEntry(
             variant: ListEntryVariant.menu,
@@ -108,14 +109,14 @@ class ShoppingItemMenuView extends StatelessWidget {
 }
 
 class _MarkerMeaning extends StatelessWidget {
-  const _MarkerMeaning({required this.marker});
+  const _MarkerMeaning({required this.marker, required this.isChecked});
 
   final RecordMarker marker;
+  final bool isChecked;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final (:label, :hint) = recordMarkerText(context.t, marker);
     return MergeSemantics(
       child: Padding(
         padding: const EdgeInsetsDirectional.symmetric(
@@ -135,11 +136,11 @@ class _MarkerMeaning extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    label,
+                    recordMarkerLabel(context.t, marker),
                     style: AppTypography.label.copyWith(color: colors.ink),
                   ),
                   Text(
-                    hint,
+                    recordMarkerHint(context.t, marker, isChecked: isChecked),
                     style: AppTypography.smallLabel.copyWith(
                       color: colors.inkSecondary,
                     ),

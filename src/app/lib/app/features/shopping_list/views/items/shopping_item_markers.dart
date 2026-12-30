@@ -10,19 +10,24 @@ Set<RecordMarker> shoppingItemMarkers(
   if (item.aiPending) RecordMarker.awaitingAi,
 };
 
-({String label, String hint}) recordMarkerText(
-  Translations translations,
-  RecordMarker marker,
-) {
+String recordMarkerLabel(Translations translations, RecordMarker marker) {
   final texts = translations.recordMarkers;
   return switch (marker) {
-    RecordMarker.onlyOnDevice => (
-      label: texts.onlyOnDevice.label,
-      hint: texts.onlyOnDevice.hint,
-    ),
-    RecordMarker.awaitingAi => (
-      label: texts.awaitingAi.label,
-      hint: texts.awaitingAi.hint,
-    ),
+    RecordMarker.onlyOnDevice => texts.onlyOnDevice.label,
+    RecordMarker.awaitingAi => texts.awaitingAi.label,
+  };
+}
+
+/// What happens next. The AI skips a checked item until it is open again.
+String recordMarkerHint(
+  Translations translations,
+  RecordMarker marker, {
+  required bool isChecked,
+}) {
+  final texts = translations.recordMarkers;
+  return switch (marker) {
+    RecordMarker.onlyOnDevice => texts.onlyOnDevice.hint,
+    RecordMarker.awaitingAi when isChecked => texts.awaitingAi.checkedHint,
+    RecordMarker.awaitingAi => texts.awaitingAi.hint,
   };
 }

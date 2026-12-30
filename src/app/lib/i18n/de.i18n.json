@@ -764,7 +764,8 @@
     },
     "awaitingAi": {
       "label": "Noch nicht von der KI bearbeitet",
-      "hint": "Murmli ordnet den Eintrag ein, sobald die KI fertig ist."
+      "hint": "Murmli ordnet den Eintrag ein, sobald die KI fertig ist.",
+      "checkedHint": "Murmli ordnet den Eintrag ein, wenn du ihn wieder öffnest."
     }
   },
   "apiError": {
