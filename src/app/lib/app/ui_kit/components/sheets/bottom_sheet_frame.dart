@@ -71,8 +71,6 @@ class BottomSheetFrame extends StatelessWidget {
             explicitChildNodes: true,
             child: Padding(
               padding: EdgeInsetsDirectional.only(
-                start: AppSpacing.screenMargin,
-                end: AppSpacing.screenMargin,
                 bottom: _homeGestureZoneInset + keyboardInset,
               ),
               child: Column(
@@ -82,22 +80,22 @@ class BottomSheetFrame extends StatelessWidget {
                   if (headContent != null)
                     Padding(
                       padding: const EdgeInsetsDirectional.only(
+                        start: AppSpacing.screenMargin,
                         top: AppSpacing.space8,
+                        end: AppSpacing.screenMargin,
                         bottom: AppSpacing.space4,
                       ),
                       child: headContent,
                     ),
                   Flexible(
                     child: actions == null
-                        ? SingleChildScrollView(child: child)
+                        ? _ScrollingContent(child)
                         : LayoutBuilder(
                             builder: (context, constraints) =>
                                 SingleChildScrollView(
                                   child: _ContentAboveActions(
                                     availableHeight: constraints.maxHeight,
-                                    content: SingleChildScrollView(
-                                      child: child,
-                                    ),
+                                    content: _ScrollingContent(child),
                                     actions: _Actions(actions),
                                   ),
                                 ),
@@ -140,6 +138,27 @@ class _Title extends StatelessWidget {
   );
 }
 
+class _ScrollingContent extends StatelessWidget {
+  const _ScrollingContent(this.child);
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    // Clips ink to its own bounds: outside of the scroll view the ink of a row
+    // would outlast the row, inside of the padding it would cut InkOutset.
+    child: Material(
+      type: MaterialType.transparency,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.symmetric(
+          horizontal: AppSpacing.screenMargin,
+        ),
+        child: child,
+      ),
+    ),
+  );
+}
+
 class _Actions extends StatelessWidget {
   const _Actions(this.actions);
 
@@ -147,7 +166,11 @@ class _Actions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsetsDirectional.only(top: AppSpacing.space20),
+    padding: const EdgeInsetsDirectional.only(
+      start: AppSpacing.screenMargin,
+      top: AppSpacing.space20,
+      end: AppSpacing.screenMargin,
+    ),
     child: FilledButtonTheme(
       data: buildCompactFilledButtonTheme(context),
       child: OutlinedButtonTheme(

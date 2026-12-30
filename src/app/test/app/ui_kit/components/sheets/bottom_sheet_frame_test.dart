@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:app/app/ui_kit/components/lists/list_entry.dart';
 import 'package:app/app/ui_kit/components/sheets/bottom_sheet_frame.dart';
+import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -36,6 +38,9 @@ Widget _recordingFrame(
 
 double _frameHeight(WidgetTester tester) =>
     tester.getSize(find.byType(BottomSheetFrame)).height;
+
+Finder _nearestAround(Finder finder, Type type) =>
+    find.ancestor(of: finder, matching: find.byType(type)).first;
 
 void main() {
   group('showAppBottomSheet', () {
@@ -284,6 +289,59 @@ void main() {
       expect(tester.getSize(find.byType(FilledButton)).height, 48);
       expect(tester.getSize(find.byType(OutlinedButton)).height, 48);
     });
+
+    for (final (description, actions) in [
+      ('without actions', null),
+      ('with actions', const SizedBox(height: 48)),
+    ]) {
+      testWidgets('$description the ink of a row scrolls and is clipped with '
+          'the row', (tester) async {
+        unawaited(
+          showAppBottomSheet<void>(
+            await pumpDialogHost(tester),
+            builder: (context, close) => BottomSheetFrame(
+              actions: actions,
+              child: const ListTile(title: Text('Row')),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final row = find.byType(ListTile);
+        final inkSurface = _nearestAround(row, Material);
+
+        expect(
+          Scrollable.maybeOf(tester.element(inkSurface)),
+          same(Scrollable.of(tester.element(row))),
+        );
+      });
+
+      testWidgets('$description the ink of a menu entry is not cut at the '
+          'sides', (tester) async {
+        unawaited(
+          showAppBottomSheet<void>(
+            await pumpDialogHost(tester),
+            builder: (context, close) => BottomSheetFrame(
+              actions: actions,
+              child: const ListEntry(
+                icon: Symbols.edit_rounded,
+                title: 'Entry',
+                variant: ListEntryVariant.menu,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final entry = find.byType(ListTile);
+        final ink = tester.getRect(entry);
+
+        for (final clip in [Material, SingleChildScrollView]) {
+          final bounds = tester.getRect(_nearestAround(entry, clip));
+          expect(bounds.expandToInclude(ink), bounds, reason: '$clip');
+        }
+      });
+    }
 
     test('a title together with a header is rejected', () {
       expect(
