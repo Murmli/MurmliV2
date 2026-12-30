@@ -622,21 +622,21 @@ class MembershipHistory {
               (tokenIds.isEmpty
                   ? showsKnown && knownScopeIds.contains(scopeId)
                   : tokenIds.contains(scopeId));
+      final fitting = possible.where(
+        (presence) => (presence == ScopePresence.present) == isShown,
+      );
       final presence =
-          possible
-              .where(
-                (presence) => (presence == ScopePresence.present) == isShown,
-              )
-              .firstOrNull ??
-          possible.firstOrNull ??
-          ScopePresence.present;
+          fitting.firstOrNull ?? possible.firstOrNull ?? ScopePresence.present;
       presences[scopeId] = presence;
       final isTold =
           isShown ||
           removedIds.contains(scopeId) ||
           tokenIds.isNotEmpty ||
           showsKnown && knownScopeIds.contains(scopeId);
-      if (isTold && membership.scopeIdsOf(userName).contains(scopeId)) {
+      // A missing list may not exist yet or no longer.
+      if (isTold &&
+          fitting.length <= 1 &&
+          membership.scopeIdsOf(userName).contains(scopeId)) {
         provenPresences[scopeId] = presence;
       }
     }

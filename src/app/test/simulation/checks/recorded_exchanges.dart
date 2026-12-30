@@ -51,6 +51,7 @@ class ExchangeRecorder {
     int serverTime = 1,
     bool isReceived = true,
     DeliveredFailure? failure,
+    EventSpan? span,
   }) {
     void record() => book.record(
       deviceName: deviceName,
@@ -82,7 +83,7 @@ class ExchangeRecorder {
       isReceived: isReceived,
       failure: failure,
       span: _waitingRecords == null
-          ? null
+          ? span
           : EventSpan(_overlapBegin, book.takeTick()),
     );
     if (_waitingRecords case final records?) {

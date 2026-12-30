@@ -2,6 +2,7 @@ import 'package:app/app/core/database/app_database.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../device/device_snapshot.dart';
+import '../../recording/order/event_span.dart';
 import '../device_observation.dart';
 import '../expected_rows.dart';
 import '../recorded_exchanges.dart';
@@ -224,6 +225,37 @@ void main() {
         reports(['superfluous parkedCommand', 'reported problems']),
       );
     });
+  });
+
+  test('checkBatch_AnswerFromBeforeOrAfterAListOfOneRequest_ProvesNeither', () {
+    const listId = '3b1c0f7a-94d2-4c1e-8f60-5d2e7a9b4c18';
+    final create = listCommand(
+      'create',
+      kind: 'create',
+      listId: listId,
+      fields: {'name': 'Einkauf'},
+    );
+    final delete = listCommand('delete', kind: 'delete', listId: listId);
+    void answerNaming(Set<String> scopeIds) => recorder.record(
+      deviceName: 'another device',
+      scopes: [if (scopeIds.contains(listId)) listBlock(listId)],
+      token: tokenOf({
+        for (final scopeId in scopeIds) scopeId: (epoch: 1, version: 1),
+      }),
+    );
+    recorder.record(scopes: [personalBlock(scopeId: _uuid)]);
+    final begin = recorder.book.takeTick();
+    answerNaming({_uuid});
+    answerNaming({_uuid, listId});
+    recorder.record(
+      commands: [create, delete],
+      span: EventSpan(begin, recorder.book.takeTick()),
+    );
+
+    expect(
+      () => checks.checkBatch([observed(isSignedIn: false)]),
+      returnsNormally,
+    );
   });
 
   group('versions', () {
