@@ -35,12 +35,7 @@ Widget defaultShoppingListOpenedView(BuildContext context) {
     pendingEntries: const [],
     entryPlaceholder: context.t.shoppingList.entry.examples.first,
     onSubmitEntry: (_) {},
-    itemActions: (
-      onToggleChecked: (_) {},
-      onOpenMenu: (_) {},
-      onEdit: (_) {},
-      onDelete: (_) => Future.value(false),
-    ),
+    itemActions: inertItemActions,
     onToggleCategory: (_) {},
     onToggleCheckedSection: () {},
     onClearChecked: () {},

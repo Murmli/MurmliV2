@@ -36,12 +36,7 @@ Widget _screenView(
     isOffline: isOffline,
     onCreateList: () {},
     onSubmitEntry: (_) {},
-    itemActions: (
-      onToggleChecked: (_) {},
-      onOpenMenu: (_) {},
-      onEdit: (_) {},
-      onDelete: (_) => Future.value(false),
-    ),
+    itemActions: inertItemActions,
     onToggleCategory: (_) {},
     onToggleCheckedSection: () {},
     onClearChecked: () {},

@@ -14,12 +14,7 @@ Widget _checkedSection({required Key key, required bool startsExpanded}) =>
             items: checkedSectionSamples,
             isExpanded: isExpanded,
             onToggleCheckedSection: () => onChanged(!isExpanded),
-            actions: (
-              onToggleChecked: (_) {},
-              onOpenMenu: (_) {},
-              onEdit: (_) {},
-              onDelete: (_) => Future.value(false),
-            ),
+            actions: inertItemActions,
           ),
         ],
       ),

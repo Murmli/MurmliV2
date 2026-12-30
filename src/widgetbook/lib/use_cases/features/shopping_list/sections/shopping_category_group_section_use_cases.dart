@@ -21,12 +21,7 @@ Widget _categoryGroupSection({
         ),
         isExpanded: isExpanded,
         onToggleSection: () => onChanged(!isExpanded),
-        actions: (
-          onToggleChecked: (_) {},
-          onOpenMenu: (_) {},
-          onEdit: (_) {},
-          onDelete: (_) => Future.value(false),
-        ),
+        actions: inertItemActions,
       ),
     ],
   ),

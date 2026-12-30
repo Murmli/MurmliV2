@@ -1,6 +1,6 @@
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
-import 'package:app/app/features/shopping_list/views/categories/market_category_appearance.dart';
 import 'package:app/app/features/shopping_list/views/categories/market_category_label.dart';
+import 'package:app/app/features/shopping_list/views/categories/market_category_tile.dart';
 import 'package:app/app/ui_kit/components/count_badge.dart';
 import 'package:app/app/ui_kit/components/ink_outset.dart';
 import 'package:app/app/ui_kit/components/lists/list_entry.dart';
@@ -128,9 +128,8 @@ List<Widget> _stateCells(BuildContext context, ListEntryVariant variant) {
       label: 'With category tile',
       child: ListEntry(
         variant: variant,
-        leading: CategoryTile(
-          family: MarketCategory.vegetables.tileFamily,
-          iconAsset: MarketCategory.vegetables.iconAsset,
+        leading: const MarketCategoryTile(
+          category: MarketCategory.vegetables,
           size: CategoryTileSize.alternative,
         ),
         title: marketCategoryLabel(context.t, MarketCategory.vegetables),
