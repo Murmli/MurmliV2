@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../../../../core/database/app_database.dart';
+import '../../models/items/ai_pending_items.dart';
 import '../../models/items/recipe_link.dart';
 import '../../models/items/shopping_item.dart';
 import '../../models/writing/shopping_limits.dart';
@@ -38,6 +39,25 @@ class ShoppingItemRows {
                 ),
             ],
           );
+
+  Stream<AiPendingItems> watchAiPendingItems() {
+    final states = _database.syncStates;
+    final query = _database.selectOnly(_items).join([crossJoin(states)])
+      ..addColumns([states.accountId, _items.id, _items.aiPending]);
+    return query.watch().map(
+      (rows) => (
+        accountId: rows.firstOrNull?.read(states.accountId),
+        pendingIds: {
+          for (final row in rows)
+            if (row.read(_items.aiPending)!) row.read(_items.id)!,
+        },
+        settledIds: {
+          for (final row in rows)
+            if (!row.read(_items.aiPending)!) row.read(_items.id)!,
+        },
+      ),
+    );
+  }
 
   Future<void> requireList(String listId) async {
     final list = await (_database.select(

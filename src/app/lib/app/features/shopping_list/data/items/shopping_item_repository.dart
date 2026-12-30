@@ -1,4 +1,5 @@
 import '../../../../core/sync/sync_core.dart';
+import '../../models/items/ai_pending_items.dart';
 import '../../models/items/new_shopping_item.dart';
 import '../../models/items/shopping_item.dart';
 import '../../models/items/shopping_item_edit.dart';
@@ -10,6 +11,9 @@ import '../shopping_list_exceptions.dart';
 /// check of its input and without any change.
 abstract interface class ShoppingItemRepository {
   Stream<List<ShoppingItem>> watchItems(String listId);
+
+  /// Covers every list on the device, also those that are not opened.
+  Stream<AiPendingItems> watchAiPendingItems();
 
   /// Adds every draft as its own item in one atomic write and returns the new
   /// ids in the order of [items]. Nothing is written when one draft or the

@@ -2,6 +2,7 @@ import '../../../../core/database/app_database.dart';
 import '../../../../core/identifiers/new_uuid.dart';
 import '../../../../core/sync/sync_core.dart';
 import '../../../../core/sync/sync_write_transaction.dart';
+import '../../models/items/ai_pending_items.dart';
 import '../../models/items/measurement_unit.dart';
 import '../../models/items/new_shopping_item.dart';
 import '../../models/items/recipe_link.dart';
@@ -30,6 +31,9 @@ class DriftShoppingItemRepository implements ShoppingItemRepository {
   @override
   Stream<List<ShoppingItem>> watchItems(String listId) =>
       _rows.watchItems(listId);
+
+  @override
+  Stream<AiPendingItems> watchAiPendingItems() => _rows.watchAiPendingItems();
 
   @override
   Future<List<String>> addItems(

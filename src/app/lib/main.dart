@@ -17,6 +17,7 @@ import 'app/core/sync/sync_core.dart';
 import 'app/core/sync/sync_scheduler.dart';
 import 'app/features/settings/providers/account_settings_sync_provider.dart';
 import 'app/features/settings/providers/app_language_provider.dart';
+import 'app/features/shopping_list/providers/items/credits_refresh_after_refinement_provider.dart';
 import 'app/features/shopping_list/providers/sharing/incoming_invitation_links_provider.dart';
 import 'i18n/strings.g.dart';
 
@@ -51,6 +52,7 @@ Future<void> main() async {
     ..read(hapticsEnabledProvider)
     ..read(syncCoreProvider)
     ..read(syncSchedulerProvider)
+    ..read(creditsRefreshAfterRefinementProvider)
     ..read(liveConnectionProvider)
     ..read(accountSettingsSyncProvider)
     ..read(incomingInvitationLinksProvider);
