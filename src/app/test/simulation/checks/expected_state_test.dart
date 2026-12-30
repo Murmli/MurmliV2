@@ -16,6 +16,7 @@ const _tables = {
 
 const _caseDirectories = [
   '../sync-cases/shopping',
+  '../sync-cases/shopping-ai',
   '../sync-cases/account/settings',
 ];
 

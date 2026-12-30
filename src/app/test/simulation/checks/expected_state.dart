@@ -417,7 +417,10 @@ class _ExpectedScope {
 class _ExpectedRecord {
   /// A field no group contains counts only here, like the language of an item.
   _ExpectedRecord.create(SyncRequestCommand command, {required this.createdBy})
-    : fields = {...?command.fields},
+    : fields = {
+        ...?command.fields,
+        'aiPending': command.fields?['freeText'] == true,
+      },
       createdAt = command.time,
       changedAt = command.time {
     takeOver(command, changedBy: createdBy!);
@@ -479,6 +482,9 @@ class _ExpectedRecord {
     final sent = command.fields ?? const {};
     for (final group in winningGroups(command)) {
       for (final field in group) {
+        if (itemContentFields.contains(field) && fields[field] != sent[field]) {
+          fields['aiPending'] = false;
+        }
         fields[field] = sent[field];
       }
       _groupTimes[group.first] = command.time;

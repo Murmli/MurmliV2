@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:app/app/core/database/app_database.dart';
 import 'package:app/app/features/settings/app_language.dart';
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
@@ -6,8 +8,14 @@ import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
 import 'package:app/app/features/shopping_list/models/items/shopping_item_edit.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../checks/expected_rows.dart';
 import '../notes/note_data_type.dart';
 import '../notes/note_row.dart';
+
+/// What the deletion of an item means for the AI of the server:
+/// [isRefinedByServer] while the server may still refine the item, [staysRaw]
+/// if an undo has to create it anew as a raw one.
+typedef ItemRawness = ({bool isRefinedByServer, bool staysRaw});
 
 /// Compares the local database with what an action of the user should have
 /// written. Without this, an action the app silently drops would go unnoticed,
@@ -41,10 +49,7 @@ class ActionEffects {
     required String listId,
     required Set<String> previousItemIds,
   }) async => expect(
-    [
-      for (final row in await _readItems())
-        if (!previousItemIds.contains(row.id)) _valuesOf(row),
-    ],
+    await _readNewItems(knownItemIds: previousItemIds),
     unorderedEquals([
       for (final item in items)
         (
@@ -54,6 +59,8 @@ class ActionEffects {
           unit: item.unit?.key,
           category: item.category.key,
           checked: false,
+          aiPending: false,
+          freeText: item.isFreeText ? true : null,
         ),
     ]),
     reason: '$deviceName: the new items after adding to list $listId',
@@ -101,27 +108,68 @@ class ActionEffects {
     reason: '$deviceName: the items left after deleting $itemIds',
   );
 
-  /// Expects each of [deletedItems] back under its old id or created anew. The
-  /// app refuses the whole undo if one of their lists is gone.
+  /// Has to run before the item is deleted.
+  Future<ItemRawness> readRawness(String itemId) async {
+    final row = await (_database.select(
+      _database.shoppingListItems,
+    )..where((item) => item.id.equals(itemId))).getSingle();
+    final waiting = [
+      for (final command in await _readCommandsOf(itemId))
+        (kind: command.kind, fields: _fieldsOf(command)),
+    ];
+    final isRefinedByServer =
+        row.aiPending ||
+        waiting.any(
+          (command) =>
+              command.kind == 'create' && command.fields['freeText'] == true,
+        );
+    return (
+      isRefinedByServer: isRefinedByServer,
+      staysRaw:
+          isRefinedByServer &&
+          !waiting.any(
+            (command) =>
+                command.kind == 'setFields' &&
+                command.fields.keys.any(itemContentFields.contains),
+          ),
+    );
+  }
+
+  /// [before] and [after] are what remained of the hold around the deletion.
+  /// Every held write starts the hold of the device or moves its end.
+  void expectDeletionHold(
+    String itemId, {
+    required bool isHeld,
+    required Duration? before,
+    required Duration? after,
+  }) => expect(
+    after,
+    isHeld ? isNotNull : anyOf(isNull, before),
+    reason:
+        '$deviceName: the hold after deleting item $itemId, which has to be '
+        '${isHeld ? 'held' : 'sent at once'}',
+  );
+
+  /// Expects each of [deletedItems] back under its old id or created anew,
+  /// those of [rawItemIds] as raw ones. The app refuses the whole undo if one of
+  /// their lists is gone.
   Future<void> expectDeletionUndone(
     List<ShoppingItem> deletedItems, {
+    required Set<String> rawItemIds,
     required Set<String> previousListIds,
     required Set<String> previousItemIds,
   }) async {
     if (!previousListIds.containsAll(deletedItems.map((item) => item.listId))) {
       return;
     }
-    final rows = await _readItems();
-    final itemIds = {for (final row in rows) row.id};
-    final knownItemIds = {
-      ...previousItemIds,
-      for (final item in deletedItems) item.id,
-    };
+    final itemIds = {for (final row in await _readItems()) row.id};
     expect(
-      [
-        for (final row in rows)
-          if (!knownItemIds.contains(row.id)) _valuesOf(row),
-      ],
+      await _readNewItems(
+        knownItemIds: {
+          ...previousItemIds,
+          for (final item in deletedItems) item.id,
+        },
+      ),
       unorderedEquals([
         for (final item in deletedItems)
           if (!itemIds.contains(item.id))
@@ -132,6 +180,8 @@ class ActionEffects {
               unit: item.unitKey,
               category: item.category.key,
               checked: item.checked,
+              aiPending: false,
+              freeText: rawItemIds.contains(item.id) ? true : null,
             ),
       ]),
       reason:
@@ -201,21 +251,46 @@ class ActionEffects {
 
   Future<List<ShoppingListItemRow>> _readItems() =>
       _database.select(_database.shoppingListItems).get();
+
+  Future<List<_NewItemValues>> _readNewItems({
+    required Set<String> knownItemIds,
+  }) async => [
+    for (final row in await _readItems())
+      if (!knownItemIds.contains(row.id))
+        (
+          listId: row.scopeId,
+          name: row.name,
+          quantity: row.quantity,
+          unit: row.unit,
+          category: row.category,
+          checked: row.checked,
+          aiPending: row.aiPending,
+          freeText: [
+            for (final command in await _readCommandsOf(row.id))
+              if (command.kind == 'create') _fieldsOf(command)['freeText'],
+          ].singleOrNull,
+        ),
+  ];
+
+  Future<List<SyncCommand>> _readCommandsOf(String recordId) =>
+      (_database.select(
+        _database.syncCommands,
+      )..where((command) => command.recordId.equals(recordId))).get();
 }
 
-({
+Map<String, Object?> _fieldsOf(SyncCommand command) => switch (command.fields) {
+  final fields? => jsonDecode(fields) as Map<String, Object?>,
+  null => const {},
+};
+
+/// The values of the row and the `freeText` its waiting `create` carries.
+typedef _NewItemValues = ({
   String listId,
   String name,
   double? quantity,
   String? unit,
   String category,
   bool checked,
-})
-_valuesOf(ShoppingListItemRow row) => (
-  listId: row.scopeId,
-  name: row.name,
-  quantity: row.quantity,
-  unit: row.unit,
-  category: row.category,
-  checked: row.checked,
-);
+  bool aiPending,
+  Object? freeText,
+});

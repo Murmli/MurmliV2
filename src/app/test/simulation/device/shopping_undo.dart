@@ -1,3 +1,4 @@
+import 'package:app/app/core/sync/sync_core.dart';
 import 'package:app/app/features/shopping_list/models/writing/held_shopping_write.dart';
 import 'package:app/app/features/shopping_list/models/writing/shopping_write_holds.dart';
 import 'package:app/app/features/shopping_list/models/writing/shopping_write_result.dart';
@@ -27,6 +28,13 @@ class ShoppingUndo {
 
   HeldShoppingWrite get deletions => _device.incarnation.run(
     () => _device.incarnation.container.read(deletionUndoQueueProvider),
+  );
+
+  /// Until the device sends its held commands, null when it holds none.
+  Duration? get remainingHold => _device.incarnation.run(
+    () => _device.incarnation.container
+        .read(syncCoreProvider)
+        .heldCommandsRemaining(),
   );
 
   /// Has to run after every advance of the clock, before the next action.
