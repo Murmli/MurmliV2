@@ -7,177 +7,17 @@ import '../device_observation.dart';
 import '../expected_rows.dart';
 import '../history/sharing_overlap.dart';
 import '../recorded_exchanges.dart';
+import '../recorded_sharing.dart';
 import 'concurrent_checks.dart';
 
-typedef _Person = ({String deviceName, String userName});
-
-const _anna = (deviceName: 'device a', userName: 'user 1');
-const _ben = (deviceName: 'device b', userName: 'user 2');
-const _tabletOfBen = (deviceName: 'device c', userName: 'user 2');
-const _cleo = (deviceName: 'device d', userName: 'user 3');
-const _names = {'user 1': 'Anna', 'user 2': 'Ben', 'user 3': 'Cleo'};
-
-const _milk = {
-  'name': 'Milch',
-  'quantity': null,
-  'unit': null,
-  'category': 'dairy',
-  'language': 'de',
-};
-final _createItem = itemCommand('create item', kind: 'create', fields: _milk);
-final _deleteItem = itemCommand('delete item', kind: 'delete');
-final _deleteList = listCommand('delete list', kind: 'delete');
-const _removed = {'scopeId': 'list', 'removedByOwnAccount': false};
-
-const _removalNotice = SyncNoticeRow(
-  id: 1,
-  kind: 'removedScope',
-  scopeId: 'list',
-  createdAt: 1,
-);
-
-Json _renameItem(String id, {int time = 3000, String name = 'Sojamilch'}) =>
-    itemCommand(id, kind: 'setFields', time: time, fields: {'name': name});
-
 void main() {
-  late ExchangeRecorder recorder;
+  late SharingRecorder recorder;
   late ConcurrentChecks checks;
   late List<SharingOverlap> overlaps;
 
-  void answer(
-    _Person person, {
-    bool hasToken = false,
-    List<Json> commands = const [],
-    List<Json>? results,
-    List<Json> scopes = const [],
-    List<Json> removedScopes = const [],
-  }) => recorder.record(
-    deviceName: person.deviceName,
-    userName: person.userName,
-    hasToken: hasToken,
-    commands: commands,
-    results: results,
-    scopes: scopes,
-    removedScopes: removedScopes,
-  );
-
-  void operate(
-    _Person person,
-    MembershipOperationKind kind, {
-    String? memberId,
-    String? rejection,
-    EventSpan? span,
-  }) => recorder.recordOperation(
-    kind,
-    deviceName: person.deviceName,
-    userName: person.userName,
-    invitationId: switch (kind) {
-      MembershipOperationKind.createInvitation ||
-      MembershipOperationKind.join => 'invitation',
-      _ => null,
-    },
-    expiresAt: 1000,
-    memberId: memberId,
-    rejection: rejection,
-    span: span,
-  );
-
-  Json entryOf(
-    String userName, {
-    required _Person viewer,
-    String? name,
-    String role = 'member',
-    String state = 'active',
-    bool ownershipOffered = false,
-  }) => memberEntry(
-    'id of $userName',
-    name: name ?? _names[userName]!,
-    role: role,
-    state: state,
-    isOwn: userName == viewer.userName,
-    ownershipOffered: ownershipOffered,
-  );
-
-  void answerWith(
-    _Person viewer,
-    List<Json> others, {
-    String role = 'member',
-    List<Json> commands = const [],
-    List<Json>? results,
-  }) => answer(
-    viewer,
-    commands: commands,
-    results: results,
-    scopes: [
-      listBlock(
-        'list',
-        members: [
-          entryOf(viewer.userName, viewer: viewer, role: role),
-          ...others,
-        ],
-      ),
-    ],
-  );
-
-  void answerWithBoth(_Person viewer, {List<Json> commands = const []}) =>
-      viewer == _anna
-      ? answerWith(
-          _anna,
-          [entryOf('user 2', viewer: _anna)],
-          role: 'owner',
-          commands: commands,
-        )
-      : answerWith(viewer, [
-          entryOf('user 1', viewer: viewer, role: 'owner'),
-        ], commands: commands);
-
-  void answerWithAnnaOnly() => answerWith(_anna, [], role: 'owner');
-
-  void join(_Person person) => operate(person, MembershipOperationKind.join);
-
-  void removeBen({String? rejection, EventSpan? span}) => operate(
-    _anna,
-    MembershipOperationKind.removeMember,
-    memberId: 'id of user 2',
-    rejection: rejection,
-    span: span,
-  );
-
-  void offerToBen({String? rejection}) => operate(
-    _anna,
-    MembershipOperationKind.offerOwnership,
-    memberId: 'id of user 2',
-    rejection: rejection,
-  );
-
-  void acceptOffer({String? rejection}) => operate(
-    _ben,
-    MembershipOperationKind.acceptOwnershipOffer,
-    rejection: rejection,
-  );
-
-  void rename(_Person person, String displayName) => recorder.recordOperation(
-    MembershipOperationKind.changeDisplayName,
-    deviceName: person.deviceName,
-    userName: person.userName,
-    scopeId: null,
-    displayName: displayName,
-  );
-
-  DeviceObservation unobserved(_Person person) => (
-    name: person.deviceName,
-    userName: person.userName,
-    isSignedIn: false,
-    snapshot: emptySnapshot(),
-    queue: const [],
-    notices: const [],
-    problems: const [],
-    truncatedAnswerCount: 0,
-    parkedCommands: const [],
-  );
-
   /// Without a look at the devices.
-  void endBatch() => checks.checkBatch([unobserved(_cleo)]);
+  void endBatch() =>
+      checks.checkBatch([observationOf(cleo, isSignedIn: false)]);
 
   Matcher reports(List<String> texts) => throwsA(
     isA<TestFailure>().having(
@@ -188,9 +28,9 @@ void main() {
   );
 
   void commandOfBen(String status) {
-    final command = _renameItem('command of Ben');
-    answer(
-      _ben,
+    final command = renameItem('command of Ben');
+    recorder.answer(
+      ben,
       commands: [command],
       results: [
         resultOf(
@@ -199,12 +39,12 @@ void main() {
           reason: status == 'rejected' ? 'noAccess' : null,
         ),
       ],
-      removedScopes: [if (status == 'rejected') _removed],
+      removedScopes: [if (status == 'rejected') removed],
     );
   }
 
   setUp(() {
-    recorder = ExchangeRecorder();
+    recorder = SharingRecorder();
     overlaps = [];
     checks = ConcurrentChecks(
       recorder.book,
@@ -212,41 +52,17 @@ void main() {
       onSharingEffect: (_) {},
       onSharingOverlap: overlaps.add,
     );
-    for (final person in [_anna, _ben, _tabletOfBen, _cleo]) {
-      final scopeId = 'personal scope of ${person.userName}';
-      answer(
-        person,
-        scopes: [
-          personalBlock(
-            scopeId: scopeId,
-            records: [
-              profileRecord(
-                recordId: scopeId,
-                displayName: _names[person.userName]!,
-              ),
-            ],
-          ),
-        ],
-      );
-    }
-    answerWith(
-      _anna,
-      [],
-      role: 'owner',
-      commands: [
-        listCommand('create list', kind: 'create', fields: {'name': 'Einkauf'}),
-        _createItem,
-      ],
-    );
-    operate(_anna, MembershipOperationKind.createInvitation);
+    recorder
+      ..begin(commands: [createItem])
+      ..invite();
     endBatch();
   });
 
   void shareWithBen() {
-    join(_ben);
-    answerWithBoth(_ben);
-    answerWithBoth(_tabletOfBen);
-    answerWithBoth(_anna);
+    recorder.join(ben);
+    recorder.answerWithBoth(ben);
+    recorder.answerWithBoth(tabletOfBen);
+    recorder.answerWithBoth(anna);
     endBatch();
     overlaps.clear();
   }
@@ -256,7 +72,7 @@ void main() {
       test('${status}_WhileItsUserIsRemoved_Passes', () {
         shareWithBen();
         recorder.overlap(() {
-          removeBen();
+          recorder.removeBen();
           commandOfBen(status);
         });
 
@@ -270,7 +86,7 @@ void main() {
 
     test('applied_BegunAfterTheRemovalOfItsUser_IsReported', () {
       shareWithBen();
-      removeBen();
+      recorder.removeBen();
       commandOfBen('applied');
 
       expect(
@@ -283,13 +99,13 @@ void main() {
     test('noAccess_EndedBeforeTheRemovalOfItsUser_IsReported', () {
       shareWithBen();
       commandOfBen('rejected');
-      removeBen();
+      recorder.removeBen();
 
       expect(endBatch, reports(['command of Ben', 'noAccess without a cause']));
     });
 
     test('noAccess_BegunAfterTheUserJoined_IsReported', () {
-      join(_ben);
+      recorder.join(ben);
       commandOfBen('rejected');
 
       expect(endBatch, reports(['command of Ben', 'noAccess without a cause']));
@@ -297,11 +113,11 @@ void main() {
 
     test('applied_AfterNoAccessInTheSameAnswer_NeedsAnotherChange', () {
       shareWithBen();
-      final commands = [_renameItem('first'), _renameItem('second')];
+      final commands = [renameItem('first'), renameItem('second')];
       recorder.overlap(() {
-        removeBen();
-        answer(
-          _ben,
+        recorder.removeBen();
+        recorder.answer(
+          ben,
           commands: commands,
           results: [
             resultOf(commands.first, 'rejected', reason: 'noAccess'),
@@ -324,16 +140,18 @@ void main() {
       required String roleOfBen,
       bool isOffered = false,
     }) => recorder.overlap(() {
-      offerToBen();
-      acceptOffer();
-      answerWith(_anna, [
+      recorder.offerToBen();
+      recorder.acceptOffer();
+      recorder.answerWithList(anna, [
+        entryOf('user 1', viewer: anna, role: roleOfAnna),
+
         entryOf(
           'user 2',
-          viewer: _anna,
+          viewer: anna,
           role: roleOfBen,
           ownershipOffered: isOffered,
         ),
-      ], role: roleOfAnna);
+      ]);
     });
 
     for (final (state, roleOfAnna, roleOfBen, isOffered) in [
@@ -361,11 +179,11 @@ void main() {
     }
 
     test('answer_StateFromBeforeTheWindow_IsReported', () {
-      offerToBen();
-      acceptOffer();
+      recorder.offerToBen();
+      recorder.acceptOffer();
       recorder.overlap(() {
-        rename(_cleo, 'Cleopatra');
-        answerWithBoth(_anna);
+        recorder.rename(cleo, 'Cleopatra');
+        recorder.answerWithBoth(anna);
       });
 
       expect(endBatch, reports(['members']));
@@ -379,13 +197,13 @@ void main() {
       final begin = recorder.book.takeTick();
       answerFirst();
       answerSecond();
-      removeBen(span: EventSpan(begin, recorder.book.takeTick()));
+      recorder.removeBen(span: EventSpan(begin, recorder.book.takeTick()));
     }
 
     test('answers_ShowingTheOldAndThenTheNewState_Pass', () {
       answerTwiceWhileBenIsRemoved(
-        () => answerWithBoth(_anna),
-        answerWithAnnaOnly,
+        () => recorder.answerWithBoth(anna),
+        recorder.answerWithAnnaOnly,
       );
 
       expect(endBatch, returnsNormally);
@@ -393,8 +211,8 @@ void main() {
 
     test('answers_ShowingTheNewAndThenTheOldState_AreReported', () {
       answerTwiceWhileBenIsRemoved(
-        answerWithAnnaOnly,
-        () => answerWithBoth(_anna),
+        recorder.answerWithAnnaOnly,
+        () => recorder.answerWithBoth(anna),
       );
 
       expect(endBatch, reports(['members']));
@@ -402,19 +220,20 @@ void main() {
 
     test('answer_DuringARename_ShowsEitherName', () {
       recorder.overlap(() {
-        rename(_ben, 'Benno');
-        answerWithBoth(_anna);
-        answerWith(_anna, [
-          entryOf('user 2', viewer: _anna, name: 'Benno'),
-        ], role: 'owner');
+        recorder.rename(ben, 'Benno');
+        recorder.answerWithBoth(anna);
+        recorder.answerWithList(anna, [
+          entryOf('user 1', viewer: anna, role: 'owner'),
+          entryOf('user 2', viewer: anna, name: 'Benno'),
+        ]);
       });
 
       expect(endBatch, returnsNormally);
     });
 
     test('answer_BegunAfterARename_WithTheOldName_IsReported', () {
-      rename(_ben, 'Benno');
-      answerWithBoth(_anna);
+      recorder.rename(ben, 'Benno');
+      recorder.answerWithBoth(anna);
 
       expect(endBatch, reports(['members', 'Benno']));
     });
@@ -423,24 +242,22 @@ void main() {
   group('deleted list', () {
     setUp(() {
       shareWithBen();
-      offerToBen();
+      recorder.offerToBen();
       endBatch();
       overlaps.clear();
     });
 
-    void deleteList(String status) => answer(
-      _anna,
-      commands: [_deleteList],
+    void answerDeletion(String status) => recorder.answer(
+      anna,
+      commands: [deleteList],
       results: [
         resultOf(
-          _deleteList,
+          deleteList,
           status,
           reason: status == 'rejected' ? 'noAccess' : null,
         ),
       ],
-      removedScopes: [
-        if (status == 'applied') {..._removed, 'removedByOwnAccount': true},
-      ],
+      removedScopes: [if (status == 'applied') removedByOwnAccount],
     );
 
     for (final (status, rejection) in [
@@ -450,8 +267,8 @@ void main() {
       test('${status}_BesideATransferWithTheRejection_${rejection}_'
           'Passes', () {
         recorder.overlap(() {
-          acceptOffer(rejection: rejection);
-          deleteList(status);
+          recorder.acceptOffer(rejection: rejection);
+          answerDeletion(status);
         });
 
         expect(endBatch, returnsNormally);
@@ -464,8 +281,8 @@ void main() {
 
     test('applied_BesideAnAppliedTransfer_IsReported', () {
       recorder.overlap(() {
-        acceptOffer();
-        deleteList('applied');
+        recorder.acceptOffer();
+        answerDeletion('applied');
       });
 
       expect(endBatch, reports(['access', 'deletion']));
@@ -473,8 +290,8 @@ void main() {
 
     test('rejected_BesideATransferThatMissedTheList_IsReported', () {
       recorder.overlap(() {
-        acceptOffer(rejection: 'scope-not-found');
-        deleteList('rejected');
+        recorder.acceptOffer(rejection: 'scope-not-found');
+        answerDeletion('rejected');
       });
 
       expect(
@@ -489,9 +306,9 @@ void main() {
 
     test('operations_AppliedAfterOneMissedTheList_AreReported', () {
       recorder.overlap(() {
-        removeBen(rejection: 'scope-not-found');
-        operate(_anna, MembershipOperationKind.createInvitation);
-        deleteList('applied');
+        recorder.removeBen(rejection: 'scope-not-found');
+        recorder.invite();
+        answerDeletion('applied');
       });
 
       expect(
@@ -506,13 +323,13 @@ void main() {
 
     test('operations_AppliedBeforeOneMissedTheList_Pass', () {
       recorder.overlap(() {
-        removeBen();
-        operate(
-          _anna,
+        recorder.removeBen();
+        recorder.operate(
+          anna,
           MembershipOperationKind.endSharing,
           rejection: 'scope-not-found',
         );
-        deleteList('applied');
+        answerDeletion('applied');
       });
 
       expect(endBatch, returnsNormally);
@@ -522,64 +339,55 @@ void main() {
   group('former entry', () {
     setUp(shareWithBen);
 
-    /// Whether the entry of Ben stays depends on whether his change came first.
-    void removeBenBesideHisChange() {
+    test('answers_AfterAnAppliedChange_KeepTheEntry', () {
       recorder.overlap(() {
-        removeBen();
+        recorder.removeBen();
         commandOfBen('applied');
       });
-    }
-
-    void answerWithFormerBen() => answerWith(_anna, [
-      entryOf('user 2', viewer: _anna, state: 'former'),
-    ], role: 'owner');
-
-    test('answers_AfterAnAppliedChange_KeepTheEntry', () {
-      removeBenBesideHisChange();
-      answerWithFormerBen();
+      recorder.answerWithFormerBen();
 
       expect(endBatch, returnsNormally);
     });
 
     test('answers_ThatDisagreeAboutTheEntry_AreReported', () {
-      final replacing = _renameItem('change of Anna', time: 4000);
+      final replacing = renameItem('change of Anna', time: 4000);
       recorder.overlap(() {
-        removeBen();
+        recorder.removeBen();
         commandOfBen('applied');
-        answer(_anna, commands: [replacing]);
+        recorder.answer(anna, commands: [replacing]);
       });
-      answerWithAnnaOnly();
-      answerWithFormerBen();
+      recorder.answerWithAnnaOnly();
+      recorder.answerWithFormerBen();
 
       expect(endBatch, reports(['members']));
     });
 
     group('if only an open order may keep it', () {
       setUp(() {
-        final create = {..._createItem, 'id': 'c', 'recordId': 'item of Ben'};
-        answer(_ben, commands: [create]);
+        final create = {...createItem, 'id': 'c', 'recordId': 'item of Ben'};
+        recorder.answer(ben, commands: [create]);
         recorder.overlap(() {
           commandOfBen('applied');
-          answer(_anna, commands: [_renameItem('change of Anna')]);
+          recorder.answer(anna, commands: [renameItem('change of Anna')]);
         });
-        operate(_ben, MembershipOperationKind.leave);
-        answerWithFormerBen();
-        answer(
-          _anna,
+        recorder.leave();
+        recorder.answerWithFormerBen();
+        recorder.answer(
+          anna,
           commands: [
-            {..._deleteItem, 'recordId': 'item of Ben'},
+            {...deleteItem, 'recordId': 'item of Ben'},
           ],
         );
         endBatch();
       });
 
       for (final (event, take) in [
-        ('AccountDeletion', () => checks.endAccount(_ben.userName)),
+        ('AccountDeletion', () => checks.endAccount(ben.userName)),
         ('ClockJump', () => checks.noteClockJump()),
       ]) {
         for (final (description, answerNext) in [
-          ('Without', answerWithAnnaOnly),
-          ('With', answerWithFormerBen),
+          ('Without', () => recorder.answerWithAnnaOnly()),
+          ('With', () => recorder.answerWithFormerBen()),
         ]) {
           test('answer_${description}TheEntryAfterThe${event}_Passes', () {
             take();
@@ -591,9 +399,9 @@ void main() {
       }
 
       test('answers_ThatDisagreeAfterTheAccountDeletion_AreReported', () {
-        checks.endAccount(_ben.userName);
-        answerWithAnnaOnly();
-        answerWithFormerBen();
+        checks.endAccount(ben.userName);
+        recorder.answerWithAnnaOnly();
+        recorder.answerWithFormerBen();
 
         expect(endBatch, reports(['members']));
       });
@@ -602,32 +410,34 @@ void main() {
     group('of a member who joined again', () {
       setUp(() {
         recorder.overlap(() {
-          operate(_ben, MembershipOperationKind.leave);
+          recorder.leave();
           commandOfBen('applied');
         });
-        join(_ben);
+        recorder.join(ben);
       });
 
       void answerWithBen(String memberId, {bool ownershipOffered = false}) =>
-          answerWith(_anna, [
-            memberEntry(
-              memberId,
-              name: 'Ben',
+          recorder.answerWithList(anna, [
+            entryOf('user 1', viewer: anna, role: 'owner'),
+            entryOf(
+              'user 2',
+              viewer: anna,
+              memberId: memberId,
               ownershipOffered: ownershipOffered,
             ),
-          ], role: 'owner');
+          ]);
 
       test('removeMember_Applied_ProvesTheFormerId', () {
-        removeBen();
-        answerWithFormerBen();
+        recorder.removeBen();
+        recorder.answerWithFormerBen();
         endBatch();
 
-        answerWithAnnaOnly();
+        recorder.answerWithAnnaOnly();
         expect(endBatch, reports(['members']));
       });
 
       test('offerOwnership_Applied_ProvesTheFormerId', () {
-        offerToBen();
+        recorder.offerToBen();
         answerWithBen('id of user 2', ownershipOffered: true);
         endBatch();
 
@@ -636,11 +446,17 @@ void main() {
       });
 
       for (final (kind, target) in [
-        (MembershipOperationKind.removeMember, removeBen),
-        (MembershipOperationKind.offerOwnership, offerToBen),
+        (
+          MembershipOperationKind.removeMember,
+          (String? rejection) => recorder.removeBen(rejection: rejection),
+        ),
+        (
+          MembershipOperationKind.offerOwnership,
+          (String? rejection) => recorder.offerToBen(rejection: rejection),
+        ),
       ]) {
         test('${kind.name}_MemberNotFound_ProvesANewId', () {
-          target(rejection: 'member-not-found');
+          target('member-not-found');
           endBatch();
 
           answerWithBen('id of user 2');
@@ -648,15 +464,15 @@ void main() {
         });
 
         test('${kind.name}_MemberNotFound_AllowsANewId', () {
-          target(rejection: 'member-not-found');
+          target('member-not-found');
           answerWithBen('new id');
 
           expect(endBatch, returnsNormally);
         });
 
         test('${kind.name}_AppliedAfterMemberNotFound_IsReported', () {
-          target(rejection: 'member-not-found');
-          target();
+          target('member-not-found');
+          target(null);
 
           expect(endBatch, reports([kind.name, 'member-not-found']));
         });
@@ -667,65 +483,61 @@ void main() {
   group('removal', () {
     setUp(shareWithBen);
 
-    void lose() => answer(_ben, hasToken: true, removedScopes: [_removed]);
+    void lose() =>
+        recorder.answer(ben, hasToken: true, removedScopes: [removed]);
 
-    DeviceObservation observedBen({required List<SyncNoticeRow> notices}) => (
-      name: _ben.deviceName,
-      userName: _ben.userName,
-      isSignedIn: true,
-      snapshot: emptySnapshot()
-        ..['sync_scopes']!['personal scope of user 2'] = {
-          'scopeId': 'personal scope of user 2',
-          'kind': 'personal',
-        }
-        ..['account_profiles']!['personal scope of user 2'] = {
-          'scopeId': 'personal scope of user 2',
-          'displayName': 'Ben',
-          'displayNameConfirmed': false,
-        },
-      queue: const [],
-      notices: notices,
-      problems: const [],
-      truncatedAnswerCount: 0,
-      parkedCommands: const [],
-    );
+    DeviceObservation observedBen({List<SyncNoticeRow> notices = const []}) =>
+        observationOf(
+          ben,
+          snapshot: emptySnapshot()
+            ..['sync_scopes']!['personal scope of user 2'] = {
+              'scopeId': 'personal scope of user 2',
+              'kind': 'personal',
+            }
+            ..['account_profiles']!['personal scope of user 2'] = {
+              'scopeId': 'personal scope of user 2',
+              'displayName': 'Ben',
+              'displayNameConfirmed': false,
+            },
+          notices: notices,
+        );
 
     test('checkBatch_NoticeOfAnOverlappingRemoval_IsDemanded', () {
       recorder.overlap(() {
-        removeBen();
+        recorder.removeBen();
         lose();
       });
 
       expect(
-        () => checks.checkBatch([observedBen(notices: [])]),
+        () => checks.checkBatch([observedBen()]),
         reports(['notices', 'missing removedScope']),
       );
     });
 
     test('checkBatch_NoticeOfAnOverlappingRemoval_Passes', () {
       recorder.overlap(() {
-        removeBen();
+        recorder.removeBen();
         lose();
       });
 
       expect(
         () => checks.checkBatch([
-          observedBen(notices: [_removalNotice]),
+          observedBen(notices: [removalNotice]),
         ]),
         returnsNormally,
       );
     });
 
     test('answer_WithoutTheListWhileItsUserIsRemoved_HasToRemoveIt', () {
-      removeBen();
-      answer(_ben, hasToken: true);
+      recorder.removeBen();
+      recorder.answer(ben, hasToken: true);
 
       expect(endBatch, reports(['the answer does not remove the scope list']));
     });
 
     test('answer_RemovingTheListBeforeTheRemoval_IsReported', () {
       lose();
-      removeBen();
+      recorder.removeBen();
 
       expect(
         endBatch,
@@ -735,13 +547,11 @@ void main() {
 
     test('answer_RemovedByTheWrongAccount_IsReported', () {
       recorder.overlap(() {
-        removeBen();
-        answer(
-          _ben,
+        recorder.removeBen();
+        recorder.answer(
+          ben,
           hasToken: true,
-          removedScopes: [
-            {..._removed, 'removedByOwnAccount': true},
-          ],
+          removedScopes: [removedByOwnAccount],
         );
       });
 
@@ -752,27 +562,20 @@ void main() {
   test('checkEnd_DevicesOfTwoUsersNamingDifferentLastWriters_IsReported', () {
     shareWithBen();
     recorder.overlap(() {
-      answer(_anna, commands: [_renameItem('change of Anna')]);
+      recorder.answer(anna, commands: [renameItem('change of Anna')]);
       commandOfBen('applied');
     });
     endBatch();
-    DeviceObservation showing(_Person person, String changedBy) => (
-      name: person.deviceName,
-      userName: person.userName,
-      isSignedIn: true,
+    DeviceObservation showing(Person person, String changedBy) => observationOf(
+      person,
       snapshot: emptySnapshot()
         ..['shopping_list_items']!['item'] = {'changedBy': changedBy},
-      queue: const [],
-      notices: const [],
-      problems: const [],
-      truncatedAnswerCount: 0,
-      parkedCommands: const [],
     );
 
     expect(
       () => checks.checkEnd([
-        showing(_anna, 'id of user 1'),
-        showing(_ben, 'id of user 2'),
+        showing(anna, 'id of user 1'),
+        showing(ben, 'id of user 2'),
       ]),
       reports(['item differs between device a', 'and device b']),
     );
