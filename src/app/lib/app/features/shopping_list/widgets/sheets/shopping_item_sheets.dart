@@ -39,36 +39,25 @@ Future<void> openShoppingItemMenu(
           changedAt: item.changedAt,
           now: ref.read(appClockProvider).now(),
         );
-  final followUp = await showAppBottomSheet<AsyncCallback>(
+  final followUp = await _showItemSheet<AsyncCallback>(
     context,
-    routeSettings: shoppingListOverlaySettings,
-    builder: (_, close) => ShoppingItemSheetGuard(
-      listId: listId,
-      itemId: item.id,
-      onGone: () => close(null),
-      child: ShoppingItemMenuView(
-        item: item,
-        lastChange: lastChange,
-        onEdit: () => close(() async {
-          if (context.mounted) {
-            await openShoppingItemEditor(context, ref, listId, item);
-          }
-        }),
-        onChangeCategory: () => close(() async {
-          if (context.mounted) {
-            await _openCategoryChoice(context, ref, listId, item);
-          }
-        }),
-        onDelete: () => close(() async {
-          if (context.mounted) {
-            await deleteShoppingItemWithUndo(
-              ref,
-              messenger,
-              translations,
-              _storedItemOf(ref, listId, item),
-            );
-          }
-        }),
+    listId: listId,
+    itemId: item.id,
+    builder: (close) => ShoppingItemMenuView(
+      item: item,
+      lastChange: lastChange,
+      onEdit: () => close(() async {
+        if (context.mounted) {
+          await openShoppingItemEditor(context, ref, listId, item);
+        }
+      }),
+      onChangeCategory: () => close(() async {
+        if (context.mounted) {
+          await _openCategoryChoice(context, ref, listId, item);
+        }
+      }),
+      onDelete: () => close(
+        _deleteFollowUp(context, ref, listId, item, messenger, translations),
       ),
     ),
   );
@@ -92,35 +81,19 @@ Future<void> openShoppingItemEditor(
   final current = _storedItemOf(ref, listId, tappedItem);
   final messenger = ScaffoldMessenger.of(context);
   final translations = context.t;
+  final report = shoppingWriteReporter(context);
   final update = _itemUpdaterOf(ref);
   final categoryOrder = _categoryOrderOf(ref);
-  final followUp = await showAppBottomSheet<AsyncCallback>(
+  final followUp = await _showItemSheet<AsyncCallback>(
     context,
-    routeSettings: shoppingListOverlaySettings,
-    builder: (_, close) => ShoppingItemSheetGuard(
-      listId: listId,
-      itemId: current.id,
-      onGone: () => close(null),
-      child: ShoppingItemEditorView(
-        item: current,
-        categoryOrder: categoryOrder,
-        onSave: (edit) => close(
-          () async => showShoppingWriteResult(
-            messenger,
-            translations,
-            await update(current, edit),
-          ),
-        ),
-        onDelete: () => close(() async {
-          if (context.mounted) {
-            await deleteShoppingItemWithUndo(
-              ref,
-              messenger,
-              translations,
-              _storedItemOf(ref, listId, current),
-            );
-          }
-        }),
+    listId: listId,
+    itemId: current.id,
+    builder: (close) => ShoppingItemEditorView(
+      item: current,
+      categoryOrder: categoryOrder,
+      onSave: (edit) => close(() async => report(await update(current, edit))),
+      onDelete: () => close(
+        _deleteFollowUp(context, ref, listId, current, messenger, translations),
       ),
     ),
   );
@@ -134,22 +107,17 @@ Future<void> _openCategoryChoice(
   ShoppingItem tappedItem,
 ) async {
   final current = _storedItemOf(ref, listId, tappedItem);
-  final messenger = ScaffoldMessenger.of(context);
-  final translations = context.t;
+  final report = shoppingWriteReporter(context);
   final update = _itemUpdaterOf(ref);
   final categoryOrder = _categoryOrderOf(ref);
-  final category = await showAppBottomSheet<MarketCategory>(
+  final category = await _showItemSheet<MarketCategory>(
     context,
-    routeSettings: shoppingListOverlaySettings,
-    builder: (_, close) => ShoppingItemSheetGuard(
-      listId: listId,
-      itemId: current.id,
-      onGone: () => close(null),
-      child: ShoppingCategoryChoiceView(
-        order: categoryOrder,
-        selected: current.category,
-        onSelected: close,
-      ),
+    listId: listId,
+    itemId: current.id,
+    builder: (close) => ShoppingCategoryChoiceView(
+      order: categoryOrder,
+      selected: current.category,
+      onSelected: close,
     ),
   );
   if (category == null) {
@@ -161,8 +129,42 @@ Future<void> _openCategoryChoice(
     unitKey: current.unitKey,
     category: category,
   );
-  showShoppingWriteResult(messenger, translations, await update(current, edit));
+  report(await update(current, edit));
 }
+
+Future<T?> _showItemSheet<T>(
+  BuildContext context, {
+  required String listId,
+  required String itemId,
+  required Widget Function(ValueChanged<T?> close) builder,
+}) => showAppBottomSheet<T>(
+  context,
+  routeSettings: shoppingListOverlaySettings,
+  builder: (_, close) => ShoppingItemSheetGuard(
+    listId: listId,
+    itemId: itemId,
+    onGone: () => close(null),
+    child: builder(close),
+  ),
+);
+
+AsyncCallback _deleteFollowUp(
+  BuildContext context,
+  WidgetRef ref,
+  String listId,
+  ShoppingItem item,
+  ScaffoldMessengerState messenger,
+  Translations translations,
+) => () async {
+  if (context.mounted) {
+    await deleteShoppingItemWithUndo(
+      ref,
+      messenger,
+      translations,
+      _storedItemOf(ref, listId, item),
+    );
+  }
+};
 
 List<MarketCategory> _categoryOrderOf(WidgetRef ref) =>
     ref.read(shoppingCategoryOrderProvider).value ?? MarketCategory.values;

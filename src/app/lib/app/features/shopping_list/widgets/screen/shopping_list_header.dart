@@ -32,12 +32,12 @@ class ShoppingListHeader extends ConsumerWidget {
       translations,
       state,
     );
-    final members = state is ShoppingListScreenOpened && state.isShared
-        ? ref.watch(shoppingListMembersProvider(state.listId)).value
+    final opened = state is ShoppingListScreenOpened ? state : null;
+    final members = opened != null && opened.isShared
+        ? ref.watch(shoppingListMembersProvider(opened.listId)).value
         : null;
     final showsOfflineBadge =
-        state is ShoppingListScreenOpened &&
-        !ref.watch(networkAvailableProvider);
+        opened != null && !ref.watch(networkAvailableProvider);
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -50,26 +50,26 @@ class ShoppingListHeader extends ConsumerWidget {
           titleTapHint: canOpenSwitcher
               ? translations.shoppingList.lists.switchHint
               : null,
-          onTitleLongPress: state is ShoppingListScreenOpened
+          onTitleLongPress: opened != null
               ? () => unawaited(
                   openRenameShoppingListDialog(
                     context,
                     ref,
-                    listId: state.listId,
-                    currentName: state.name,
+                    listId: opened.listId,
+                    currentName: opened.name,
                     routeSettings: shoppingListOverlaySettings,
                   ),
                 )
               : null,
-          titleLongPressLabel: state is ShoppingListScreenOpened
+          titleLongPressLabel: opened != null
               ? translations.shoppingList.menu.rename
               : null,
-          titleAccessory: state is! ShoppingListScreenOpened || members == null
+          titleAccessory: opened == null || members == null
               ? null
               : ShoppingListMemberCircles(
                   members: members,
                   onMembersTap: () => unawaited(
-                    openMembersSheet(context, ref, listId: state.listId),
+                    openMembersSheet(context, ref, listId: opened.listId),
                   ),
                 ),
           trailing: RoundIconButton(

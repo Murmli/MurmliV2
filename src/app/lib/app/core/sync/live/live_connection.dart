@@ -16,6 +16,7 @@ import '../../network/network_available_provider.dart';
 import '../../time/clock_provider.dart';
 import '../../time/retry_backoff.dart';
 import '../../time/server_wait.dart';
+import '../protocol/sync_request_options.dart';
 import '../response/sync_response_reader.dart';
 import '../sync_core.dart';
 import '../sync_random_provider.dart';
@@ -181,13 +182,9 @@ class LiveConnection {
       return await _apiClient.get<ResponseBody>(
         '/v1/sync/live',
         cancelToken: attempt.cancelToken,
-        options: Options(
-          headers: {'Murmli-Device-Id': deviceId},
+        options: syncRequestOptions(
+          deviceId: deviceId,
           responseType: ResponseType.stream,
-          // A 401 must reach the interceptors as an error so the access
-          // token can be renewed.
-          validateStatus: (status) => status != 401,
-          extra: {unreportedFailureKey: true},
         ),
       );
     } on Object {

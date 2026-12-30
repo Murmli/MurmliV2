@@ -2,13 +2,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../i18n/strings.g.dart';
 import '../../../../ui_kit/components/round_icon_button.dart';
-import '../../../../ui_kit/components/tiles/category_tile.dart';
 import '../../../../ui_kit/foundations/app_colors.dart';
 import '../../../../ui_kit/foundations/app_spacing.dart';
 import '../../../../ui_kit/foundations/app_symbols.dart';
 import '../../models/categories/market_category.dart';
-import '../categories/market_category_appearance.dart';
 import '../categories/market_category_label.dart';
+import '../categories/market_category_tile.dart';
 
 const _minimumRowHeight = 56.0;
 const _handleWidth = 32.0;
@@ -73,10 +72,7 @@ class ShoppingCategoryOrderRow extends StatelessWidget {
                 child: Row(
                   spacing: AppSpacing.space12,
                   children: [
-                    CategoryTile(
-                      family: category.tileFamily,
-                      iconAsset: category.iconAsset,
-                    ),
+                    MarketCategoryTile(category: category),
                     Expanded(
                       child: Text(
                         name,

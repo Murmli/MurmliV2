@@ -7,7 +7,6 @@ import '../../../../../i18n/strings.g.dart';
 import '../../../../ui_kit/components/inputs/labeled_text_field.dart';
 import '../../../../ui_kit/components/inputs/select_field.dart';
 import '../../../../ui_kit/components/sheets/bottom_sheet_frame.dart';
-import '../../../../ui_kit/components/tiles/category_tile.dart';
 import '../../../../ui_kit/foundations/app_colors.dart';
 import '../../../../ui_kit/foundations/app_spacing.dart';
 import '../../../../ui_kit/foundations/app_typography.dart';
@@ -19,8 +18,8 @@ import '../../models/items/quantity_input.dart';
 import '../../models/items/shopping_item.dart';
 import '../../models/items/shopping_item_edit.dart';
 import '../../models/writing/shopping_limits.dart';
-import '../categories/market_category_appearance.dart';
 import '../categories/market_category_label.dart';
+import '../categories/market_category_tile.dart';
 import 'shopping_category_choice_view.dart';
 import 'shopping_quantity_field.dart';
 import 'shopping_unit_chips.dart';
@@ -164,10 +163,7 @@ class ShoppingItemEditorView extends HookWidget {
           SelectField(
             label: editor.category,
             value: marketCategoryLabel(translations, category.value),
-            leading: CategoryTile(
-              family: category.value.tileFamily,
-              iconAsset: category.value.iconAsset,
-            ),
+            leading: MarketCategoryTile(category: category.value),
             onTap: () => unawaited(chooseCategory()),
           ),
         ],

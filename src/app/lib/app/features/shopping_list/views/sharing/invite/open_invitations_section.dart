@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../../i18n/strings.g.dart';
+import '../../../../../ui_kit/components/compact_progress_indicator.dart';
 import '../../../../../ui_kit/components/lists/list_entry.dart';
 import '../../../../../ui_kit/components/lists/section_label.dart';
 import '../../../../../ui_kit/components/motion/countdown_builder.dart';
@@ -8,8 +9,6 @@ import '../../../../../ui_kit/components/round_icon_button.dart';
 import '../../../../../ui_kit/foundations/app_symbols.dart';
 import '../../../models/sharing/invite/open_invitation.dart';
 import '../duration_label.dart';
-
-const _progressIndicatorSize = 24.0;
 
 /// Needs a [Material] ancestor, like the entries it draws.
 class OpenInvitationsSection extends StatelessWidget {
@@ -66,11 +65,9 @@ class OpenInvitationsSection extends StatelessWidget {
         duration: durationLabel(context.t, remaining),
       ),
       trailing: invitationId == revokingInvitationId
-          ? SizedBox.square(
-              dimension: _progressIndicatorSize,
-              child: CircularProgressIndicator(
-                semanticsLabel: translations.open.revoking,
-              ),
+          ? CompactProgressIndicator(
+              size: CompactProgressIndicatorSize.large,
+              semanticsLabel: translations.open.revoking,
             )
           : RoundIconButton(
               variant: RoundIconButtonVariant.plain,

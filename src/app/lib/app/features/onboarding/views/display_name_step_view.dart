@@ -1,12 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../i18n/strings.g.dart';
+import '../../../ui_kit/components/compact_progress_indicator.dart';
 import '../../../ui_kit/components/inputs/labeled_text_field.dart';
 import '../../../ui_kit/foundations/app_colors.dart';
 import '../../../ui_kit/foundations/app_spacing.dart';
 import 'onboarding_step_layout.dart';
-
-const _progressIndicatorSize = 24.0;
 
 class DisplayNameStepView extends StatelessWidget {
   const DisplayNameStepView({
@@ -70,9 +69,8 @@ class DisplayNameStepView extends StatelessWidget {
           FilledButton(
             onPressed: onSubmit,
             child: isSubmitting
-                ? const SizedBox.square(
-                    dimension: _progressIndicatorSize,
-                    child: CircularProgressIndicator(),
+                ? const CompactProgressIndicator(
+                    size: CompactProgressIndicatorSize.large,
                   )
                 : Text(translations.confirm),
           ),

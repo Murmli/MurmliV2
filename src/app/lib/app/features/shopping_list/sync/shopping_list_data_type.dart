@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/sync/data_types/single_record_data_type.dart';
 import '../../../core/sync/data_types/sync_command_kind.dart';
 import '../../../core/sync/data_types/sync_data_type.dart';
 import '../../../core/sync/data_types/sync_field_reading.dart';
@@ -10,7 +11,7 @@ const shoppingListScopeKind = 'shoppingList';
 const shoppingListNameField = 'name';
 
 /// The root record of a shopping list scope, its id is the id of the scope.
-class ShoppingListDataType implements SyncDataType {
+class ShoppingListDataType with SingleRecordDataType {
   const ShoppingListDataType();
 
   @override
@@ -44,9 +45,7 @@ class ShoppingListDataType implements SyncDataType {
     required String recordId,
     required Map<String, Object?> fields,
   }) async {
-    if (recordId != scopeId) {
-      throw const FormatException('the id differs from the scope');
-    }
+    requireScopeRecordId(scopeId: scopeId, recordId: recordId);
     await database
         .into(database.shoppingLists)
         .insertOnConflictUpdate(
@@ -73,10 +72,7 @@ class ShoppingListDataType implements SyncDataType {
         .insert(
           ShoppingListsCompanion.insert(
             id: recordId,
-            name: switch (fields[shoppingListNameField]) {
-              final String listName => listName,
-              _ => '',
-            },
+            name: readLenientField<String>(fields, shoppingListNameField) ?? '',
           ),
           mode: InsertMode.insertOrIgnore,
         );
@@ -97,17 +93,6 @@ class ShoppingListDataType implements SyncDataType {
       await (database.update(database.shoppingLists)
             ..where((list) => list.id.equals(recordId)))
           .write(ShoppingListsCompanion(name: Value(listName)));
-    }
-  }
-
-  @override
-  Future<void> deleteRecord(
-    AppDatabase database, {
-    required String scopeId,
-    required String recordId,
-  }) async {
-    if (recordId == scopeId) {
-      await deleteScopeRecords(database, scopeId);
     }
   }
 

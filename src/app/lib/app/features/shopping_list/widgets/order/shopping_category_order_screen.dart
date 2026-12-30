@@ -7,8 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../i18n/strings.g.dart';
 import '../../../../core/router/app_router.dart';
 import '../../../../core/router/app_router_provider.dart';
-import '../../../../ui_kit/components/navigation/subpage_header.dart';
-import '../../../../ui_kit/foundations/app_colors.dart';
+import '../../../../ui_kit/components/navigation/subpage_scaffold.dart';
 import '../../models/writing/shopping_write_result.dart';
 import '../../providers/categories/shopping_category_order_actions_provider.dart';
 import '../../providers/categories/shopping_category_order_provider.dart';
@@ -29,32 +28,19 @@ class ShoppingCategoryOrderScreen extends ConsumerWidget {
     final orderState = ref.watch(shoppingCategoryOrderProvider);
     final order = orderState.value;
     if (order == null) {
-      return Scaffold(
-        backgroundColor: context.colors.background,
-        body: Column(
-          children: [
-            SubpageHeader(
-              title: context.t.shoppingList.menu.sortCategories,
-              onBack: leave,
-            ),
-            Expanded(
-              child: orderState.isLoading
-                  ? const Center(child: CircularProgressIndicator())
-                  : const SizedBox.shrink(),
-            ),
-          ],
-        ),
+      return SubpageScaffold(
+        title: context.t.shoppingList.menu.sortCategories,
+        onBack: leave,
+        body: orderState.isLoading
+            ? const Center(child: CircularProgressIndicator())
+            : const SizedBox.shrink(),
       );
     }
-    final messenger = ScaffoldMessenger.of(context);
-    final translations = context.t;
+    final showResult = shoppingWriteReporter(context);
     final actions = ref.read(shoppingCategoryOrderActionsProvider);
 
-    void report(Future<ShoppingWriteResult> pending) => unawaited(
-      pending.then(
-        (result) => showShoppingWriteResult(messenger, translations, result),
-      ),
-    );
+    void report(Future<ShoppingWriteResult> pending) =>
+        unawaited(pending.then(showResult));
 
     return ShoppingCategoryOrderView(
       order: order,

@@ -122,28 +122,30 @@ class ShoppingListScreen extends HookConsumerWidget {
           unawaited(_submitEntry(ref, messenger, translations, listId, text));
         }
       },
-      onToggleChecked: (item) => unawaited(toggleChecked(item)),
-      onOpenMenu: (item) {
-        if (state case ShoppingListScreenOpened(:final listId)) {
-          unawaited(
-            openShoppingItemMenu(
-              context,
-              ref,
-              listId,
-              item,
-              lastChangedBy: people[item.changedBy],
-            ),
-          );
-        }
-      },
-      onEdit: (item) {
-        if (state case ShoppingListScreenOpened(:final listId)) {
-          unawaited(openShoppingItemEditor(context, ref, listId, item));
-        }
-      },
-      onDelete: (item) async =>
-          await deleteShoppingItemWithUndo(ref, messenger, translations, item)
-              is ShoppingWritten,
+      itemActions: (
+        onToggleChecked: (item) => unawaited(toggleChecked(item)),
+        onOpenMenu: (item) {
+          if (state case ShoppingListScreenOpened(:final listId)) {
+            unawaited(
+              openShoppingItemMenu(
+                context,
+                ref,
+                listId,
+                item,
+                lastChangedBy: people[item.changedBy],
+              ),
+            );
+          }
+        },
+        onEdit: (item) {
+          if (state case ShoppingListScreenOpened(:final listId)) {
+            unawaited(openShoppingItemEditor(context, ref, listId, item));
+          }
+        },
+        onDelete: (item) async =>
+            await deleteShoppingItemWithUndo(ref, messenger, translations, item)
+                is ShoppingWritten,
+      ),
       onToggleCategory: (category) => unawaited(
         ref.read(collapsedShoppingCategoriesProvider.notifier).toggle(category),
       ),

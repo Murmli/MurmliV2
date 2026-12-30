@@ -86,30 +86,34 @@ class ShoppingListItemDataType implements SyncDataType {
           ShoppingListItemsCompanion.insert(
             id: recordId,
             scopeId: scopeId,
-            name: switch (fields[shoppingListItemNameField]) {
-              final String itemName => itemName,
-              _ => '',
-            },
-            quantity: Value(switch (fields[shoppingListItemQuantityField]) {
-              final num quantity => quantity.toDouble(),
-              _ => null,
-            }),
-            unit: Value(switch (fields[shoppingListItemUnitField]) {
-              final String unit => unit,
-              _ => null,
-            }),
-            category: switch (fields[shoppingListItemCategoryField]) {
-              final String category => category,
-              _ => MarketCategory.miscellaneous.key,
-            },
-            checked: Value(switch (fields[shoppingListItemCheckedField]) {
-              final bool checked => checked,
-              _ => false,
-            }),
-            language: switch (fields[shoppingListItemLanguageField]) {
-              final String language => language,
-              _ => '',
-            },
+            name:
+                readLenientField<String>(fields, shoppingListItemNameField) ??
+                '',
+            quantity: Value(
+              readLenientField<num>(
+                fields,
+                shoppingListItemQuantityField,
+              )?.toDouble(),
+            ),
+            unit: Value(
+              readLenientField<String>(fields, shoppingListItemUnitField),
+            ),
+            category:
+                readLenientField<String>(
+                  fields,
+                  shoppingListItemCategoryField,
+                ) ??
+                MarketCategory.miscellaneous.key,
+            checked: Value(
+              readLenientField<bool>(fields, shoppingListItemCheckedField) ??
+                  false,
+            ),
+            language:
+                readLenientField<String>(
+                  fields,
+                  shoppingListItemLanguageField,
+                ) ??
+                '',
             createdAt: time,
             changedAt: time,
             changedBy: Value(await _ownMemberId(database, scopeId)),

@@ -25,6 +25,7 @@ import 'data_types/sync_command_kind.dart';
 import 'data_types/sync_data_type.dart';
 import 'data_types/sync_data_types_provider.dart';
 import 'protocol/sync_request.dart';
+import 'protocol/sync_request_options.dart';
 import 'protocol/sync_response.dart';
 import 'protocol/sync_server_settings.dart';
 import 'response/sync_response_applier.dart';
@@ -511,14 +512,10 @@ class SyncCore {
         '/v1/sync',
         data: request.body.toMap(),
         cancelToken: cancelToken,
-        options: Options(
-          headers: {'Murmli-Device-Id': request.state.deviceId},
-          contentType: Headers.jsonContentType,
+        options: syncRequestOptions(
+          deviceId: request.state.deviceId,
           responseType: ResponseType.plain,
-          // A 401 must reach the interceptors as an error so the access
-          // token can be renewed.
-          validateStatus: (status) => status != 401,
-          extra: {unreportedFailureKey: true},
+          contentType: Headers.jsonContentType,
         ),
       );
     } on DioException catch (error) {
@@ -918,9 +915,7 @@ class _SyncWriteTransaction implements SyncWriteTransaction {
     required String recordId,
     required Map<String, Object?>? fields,
   }) async {
-    if (_local.dataTypeNamed(dataType.name) != dataType) {
-      throw ArgumentError.value(dataType.name, 'dataType', 'not registered');
-    }
+    _local.requireRegistered(dataType);
     final time = _nextCommandTime();
     await _local.applyCommand(
       kind,
@@ -978,9 +973,7 @@ class _SyncLocalRestore implements SyncLocalRestore {
     required String recordId,
     required Map<String, Object?> fields,
   }) {
-    if (_local.dataTypeNamed(dataType.name) != dataType) {
-      throw ArgumentError.value(dataType.name, 'dataType', 'not registered');
-    }
+    _local.requireRegistered(dataType);
     return dataType.writeServerRecord(
       _local.database,
       scopeId: scopeId,

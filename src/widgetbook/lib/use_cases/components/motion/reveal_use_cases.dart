@@ -5,30 +5,25 @@ import 'package:app/app/ui_kit/components/motion/reveal_transition.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:murmli_widgetbook/support/demos/value_demo.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
-class _VisibilityToggleDemo extends StatefulWidget {
-  const _VisibilityToggleDemo({required this.builder});
-
-  final Widget Function(bool isVisible) builder;
-
-  @override
-  State<_VisibilityToggleDemo> createState() => _VisibilityToggleDemoState();
-}
-
-class _VisibilityToggleDemoState extends State<_VisibilityToggleDemo> {
-  bool _isVisible = true;
-
-  @override
-  Widget build(BuildContext context) => GestureDetector(
+Widget _visibilityToggle({
+  required Key key,
+  required Widget Function(bool isVisible) builder,
+}) => ValueDemo<bool>(
+  key: key,
+  initialValue: true,
+  builder: (context, isVisible, onChanged) => GestureDetector(
     behavior: HitTestBehavior.opaque,
-    onTap: () => setState(() => _isVisible = !_isVisible),
-    child: widget.builder(_isVisible),
-  );
-}
+    onTap: () => onChanged(!isVisible),
+    child: builder(isVisible),
+  ),
+);
 
 @widgetbook.UseCase(name: 'Default', type: Reveal, path: '[Components]/Motion')
-Widget defaultReveal(BuildContext context) => _VisibilityToggleDemo(
+Widget defaultReveal(BuildContext context) => _visibilityToggle(
+  key: const ValueKey('defaultReveal'),
   builder: (isVisible) => Padding(
     padding: const EdgeInsetsDirectional.all(AppSpacing.space24),
     child: Column(
@@ -55,7 +50,8 @@ Widget defaultReveal(BuildContext context) => _VisibilityToggleDemo(
   type: Reveal,
   path: '[Components]/Motion',
 )
-Widget horizontalReveal(BuildContext context) => _VisibilityToggleDemo(
+Widget horizontalReveal(BuildContext context) => _visibilityToggle(
+  key: const ValueKey('horizontalReveal'),
   builder: (isVisible) => Align(
     alignment: AlignmentDirectional.topStart,
     child: Padding(

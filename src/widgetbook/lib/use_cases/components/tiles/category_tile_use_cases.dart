@@ -4,6 +4,7 @@ import 'package:app/app/ui_kit/components/tiles/category_tile.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:murmli_widgetbook/support/demos/specimen_wrap.dart';
 import 'package:murmli_widgetbook/support/state_cell.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
@@ -14,9 +15,7 @@ import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 )
 Widget familiesCategoryTile(BuildContext context) => SingleChildScrollView(
   padding: const EdgeInsetsDirectional.all(AppSpacing.space24),
-  child: Wrap(
-    spacing: AppSpacing.space16,
-    runSpacing: AppSpacing.space16,
+  child: SpecimenWrap(
     children: [
       for (final family in CategoryTileFamily.values)
         StateCell(
@@ -40,9 +39,7 @@ Widget familiesCategoryTile(BuildContext context) => SingleChildScrollView(
 )
 Widget sizesCategoryTile(BuildContext context) => SingleChildScrollView(
   padding: const EdgeInsetsDirectional.all(AppSpacing.space24),
-  child: Wrap(
-    spacing: AppSpacing.space16,
-    runSpacing: AppSpacing.space16,
+  child: SpecimenWrap(
     children: [
       for (final size in CategoryTileSize.values)
         StateCell(
@@ -64,9 +61,7 @@ Widget sizesCategoryTile(BuildContext context) => SingleChildScrollView(
 )
 Widget symbolCategoryTile(BuildContext context) => SingleChildScrollView(
   padding: const EdgeInsetsDirectional.all(AppSpacing.space24),
-  child: Wrap(
-    spacing: AppSpacing.space16,
-    runSpacing: AppSpacing.space16,
+  child: SpecimenWrap(
     children: [
       for (final size in CategoryTileSize.values)
         StateCell(

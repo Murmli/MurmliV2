@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../database/app_database.dart';
+import '../sync/data_types/single_record_data_type.dart';
 import '../sync/data_types/sync_command_kind.dart';
 import '../sync/data_types/sync_data_type.dart';
 import '../sync/data_types/sync_field_reading.dart';
@@ -11,7 +12,7 @@ const _displayNameConfirmedField = 'displayNameConfirmed';
 /// The profile of an account, the single record of its personal scope with the
 /// id of that scope. The server rejects every command on it, so the device
 /// never writes it.
-class AccountProfileDataType implements SyncDataType {
+class AccountProfileDataType with SingleRecordDataType {
   const AccountProfileDataType();
 
   @override
@@ -34,9 +35,7 @@ class AccountProfileDataType implements SyncDataType {
     required String recordId,
     required Map<String, Object?> fields,
   }) async {
-    if (recordId != scopeId) {
-      throw const FormatException('the id differs from the scope');
-    }
+    requireScopeRecordId(scopeId: scopeId, recordId: recordId);
     await database
         .into(database.accountProfiles)
         .insertOnConflictUpdate(
@@ -68,17 +67,6 @@ class AccountProfileDataType implements SyncDataType {
     required Map<String, Object?> fields,
     required int time,
   }) async {}
-
-  @override
-  Future<void> deleteRecord(
-    AppDatabase database, {
-    required String scopeId,
-    required String recordId,
-  }) async {
-    if (recordId == scopeId) {
-      await deleteScopeRecords(database, scopeId);
-    }
-  }
 
   @override
   Future<void> deleteScopeRecords(

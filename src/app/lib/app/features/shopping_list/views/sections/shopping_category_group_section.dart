@@ -2,7 +2,6 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../i18n/strings.g.dart';
-import '../../../../ui_kit/components/motion/diff_sliver_list.dart';
 import '../../../../ui_kit/components/sections/card_sliver.dart';
 import '../../../../ui_kit/components/sections/sticky_section.dart';
 import '../../../../ui_kit/components/tiles/category_tile.dart';
@@ -11,8 +10,8 @@ import '../../models/categories/market_category.dart';
 import '../../models/categories/shopping_category_group.dart';
 import '../../models/items/shopping_item.dart';
 import '../../models/sharing/members/shopping_list_member.dart';
-import '../categories/market_category_appearance.dart';
 import '../categories/market_category_label.dart';
+import '../categories/market_category_tile.dart';
 import 'shopping_section_rows.dart';
 import 'shopping_section_toggle.dart';
 
@@ -21,10 +20,7 @@ class ShoppingCategoryGroupSection extends HookWidget {
     required this.group,
     required this.isExpanded,
     required this.onToggleSection,
-    required this.onToggleChecked,
-    required this.onOpenMenu,
-    required this.onEdit,
-    required this.onDelete,
+    required this.actions,
     this.people = const {},
     this.latestItemOf,
     super.key,
@@ -33,10 +29,7 @@ class ShoppingCategoryGroupSection extends HookWidget {
   final ShoppingCategoryGroup group;
   final bool isExpanded;
   final VoidCallback onToggleSection;
-  final ValueChanged<ShoppingItem> onToggleChecked;
-  final ValueChanged<ShoppingItem> onOpenMenu;
-  final ValueChanged<ShoppingItem> onEdit;
-  final Future<bool> Function(ShoppingItem item) onDelete;
+  final ShoppingItemRowActions actions;
 
   /// The people of a shared list by member id, empty for any other list.
   final Map<String, ShoppingListMember> people;
@@ -53,21 +46,13 @@ class ShoppingCategoryGroupSection extends HookWidget {
         isExpanded: isExpanded,
         onToggle: onToggleSection,
       ),
-      body: CardSliver(
+      body: ShoppingSectionRows(
+        items: group.items,
+        isExpanded: isExpanded,
         variant: CardSliverVariant.elevated,
-        startInset: CardSliverStartInset.flush,
-        sliver: DiffSliverList<ShoppingItem>(
-          items: isExpanded ? group.items : const [],
-          idOf: (item) => item.id,
-          latestItemOf: latestItemOf,
-          itemBuilder: shoppingItemRowBuilder(
-            people: people,
-            onToggleChecked: onToggleChecked,
-            onOpenMenu: onOpenMenu,
-            onEdit: onEdit,
-            onDelete: onDelete,
-          ),
-        ),
+        actions: actions,
+        people: people,
+        latestItemOf: latestItemOf,
       ),
     );
   }
@@ -90,9 +75,8 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsetsDirectional.only(end: AppSpacing.space12),
     child: ShoppingSectionToggle(
-      leading: CategoryTile(
-        family: category.tileFamily,
-        iconAsset: category.iconAsset,
+      leading: MarketCategoryTile(
+        category: category,
         size: CategoryTileSize.sectionHeader,
       ),
       label: context.t.shoppingList.categorySection(

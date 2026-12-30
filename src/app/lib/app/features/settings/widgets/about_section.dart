@@ -5,13 +5,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../i18n/strings.g.dart';
 import '../../../core/authentication/signed_in_account_provider.dart';
+import '../../../ui_kit/components/compact_progress_indicator.dart';
 import '../../../ui_kit/components/dialogs/message_dialog.dart';
 import '../../../ui_kit/components/lists/list_entry.dart';
 import '../../../ui_kit/components/lists/section_card.dart';
 import '../../../ui_kit/foundations/app_symbols.dart';
 import '../providers/app_version_provider.dart';
 import '../providers/external_url_launcher_provider.dart';
-import 'settings_progress_indicator.dart';
 
 const _supportAddress = 'support@murmli.de';
 
@@ -101,7 +101,9 @@ class _AppVersionText extends ConsumerWidget {
     return switch (ref.watch(appVersionProvider)) {
       AsyncData(:final value) => Text(value),
       AsyncError() => Text(context.t.settings.about.versionUnavailable),
-      _ => const SettingsProgressIndicator(),
+      _ => const CompactProgressIndicator(
+        size: CompactProgressIndicatorSize.small,
+      ),
     };
   }
 }

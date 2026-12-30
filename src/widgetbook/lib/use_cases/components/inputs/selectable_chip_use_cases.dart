@@ -3,6 +3,8 @@ import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:murmli_widgetbook/support/demos/specimen_wrap.dart';
+import 'package:murmli_widgetbook/support/demos/value_demo.dart';
 import 'package:murmli_widgetbook/support/state_cell.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
@@ -15,9 +17,7 @@ Widget statesSelectableChip(BuildContext context) {
   final shoppingList = context.t.shoppingList;
   return SingleChildScrollView(
     padding: const EdgeInsetsDirectional.all(AppSpacing.space24),
-    child: Wrap(
-      spacing: AppSpacing.space16,
-      runSpacing: AppSpacing.space16,
+    child: SpecimenWrap(
       children: [
         StateCell(
           label: 'Unselected',
@@ -54,20 +54,10 @@ Widget statesSelectableChip(BuildContext context) {
   type: SelectableChip,
   path: '[Components]/Inputs',
 )
-Widget groupSelectableChip(BuildContext context) => const _ChipGroupDemo();
-
-class _ChipGroupDemo extends StatefulWidget {
-  const _ChipGroupDemo();
-
-  @override
-  State<_ChipGroupDemo> createState() => _ChipGroupDemoState();
-}
-
-class _ChipGroupDemoState extends State<_ChipGroupDemo> {
-  int? _selectedIndex = 1;
-
-  @override
-  Widget build(BuildContext context) {
+Widget groupSelectableChip(BuildContext context) => ValueDemo<int?>(
+  key: const ValueKey('groupSelectableChip'),
+  initialValue: 1,
+  builder: (context, selectedIndex, onChanged) {
     final shoppingList = context.t.shoppingList;
     final labels = [
       shoppingList.units.piece.abbreviation,
@@ -83,23 +73,19 @@ class _ChipGroupDemoState extends State<_ChipGroupDemo> {
           for (final (index, label) in labels.indexed)
             SelectableChip(
               label: label,
-              isSelected: _selectedIndex == index,
-              onTap: () => setState(
-                () => _selectedIndex = _selectedIndex == index ? null : index,
-              ),
+              isSelected: selectedIndex == index,
+              onTap: () => onChanged(selectedIndex == index ? null : index),
             ),
           SelectableChip(
             label: shoppingList.editor.moreUnits,
-            isSelected: _selectedIndex == labels.length,
+            isSelected: selectedIndex == labels.length,
             trailingIcon: Symbols.expand_more_rounded,
-            onTap: () => setState(
-              () => _selectedIndex = _selectedIndex == labels.length
-                  ? null
-                  : labels.length,
+            onTap: () => onChanged(
+              selectedIndex == labels.length ? null : labels.length,
             ),
           ),
         ],
       ),
     );
-  }
-}
+  },
+);

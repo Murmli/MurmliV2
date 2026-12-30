@@ -1,11 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../compact_progress_indicator.dart';
 import '../../notices/inline_notice.dart';
 import '../../sheets/close_overlay_once.dart';
 import '../../sheets/overlay_route_settings.dart';
 import '../dialog_frame.dart';
-
-const _progressIndicatorSize = 20.0;
 
 /// Stays open while the confirmed action runs and shows its progress and, as
 /// [notice], why it did not work out.
@@ -61,9 +60,8 @@ class AsyncConfirmationDialog extends StatelessWidget {
           onPressed: progressText == null ? onConfirm : null,
           child: progressText == null
               ? Text(confirmLabel)
-              : const SizedBox.square(
-                  dimension: _progressIndicatorSize,
-                  child: CircularProgressIndicator(),
+              : const CompactProgressIndicator(
+                  size: CompactProgressIndicatorSize.medium,
                 ),
         ),
       ),

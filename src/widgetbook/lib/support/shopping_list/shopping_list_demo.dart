@@ -169,10 +169,12 @@ class _ShoppingListDemoState extends State<ShoppingListDemo> {
       isOffline: false,
       onCreateList: () {},
       onSubmitEntry: _submitEntry,
-      onToggleChecked: _toggleChecked,
-      onOpenMenu: (_) {},
-      onEdit: (_) {},
-      onDelete: _delete,
+      itemActions: (
+        onToggleChecked: _toggleChecked,
+        onOpenMenu: (_) {},
+        onEdit: (_) {},
+        onDelete: _delete,
+      ),
       onToggleCategory: (category) => setState(
         () => _collapsedCategories = _collapsedCategories.contains(category)
             ? _collapsedCategories.difference({category})

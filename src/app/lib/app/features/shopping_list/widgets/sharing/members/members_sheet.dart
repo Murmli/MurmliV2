@@ -18,19 +18,17 @@ Future<void> openMembersSheet(
   BuildContext context,
   WidgetRef ref, {
   required String listId,
-}) async {
-  final followUp = await showAppBottomSheet<AsyncCallback>(
+}) => runSheetFollowUp(
+  context,
+  showAppBottomSheet<AsyncCallback>(
     context,
     routeSettings: shoppingListOverlaySettings,
     builder: (_, close) => MembersSheet(
       listId: listId,
       onDeleteList: () => close(deleteOwnCurrentList(context, ref, listId)),
     ),
-  );
-  if (followUp != null && context.mounted) {
-    await followUp();
-  }
-}
+  ),
+);
 
 class MembersSheet extends ConsumerWidget {
   const MembersSheet({
