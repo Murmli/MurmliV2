@@ -420,8 +420,38 @@ void main() {
       );
 
       final item = (await readItems()).single;
-      expect((item.name, item.createdAt), ('Milk', 1000));
+      expect(
+        (item.name, item.createdAt, item.changedBy),
+        ('Milk', 1000, 'member'),
+      );
     });
+
+    for (final (description, storedChangedBy, changedBy) in [
+      (
+        'a missing entry of its scope takes only the own one',
+        'own-member-elsewhere',
+        'own-member',
+      ),
+      ('another member stays unchanged', 'member', 'member'),
+    ]) {
+      test('an existing item naming $description', () async {
+        await addMembers();
+        await writeServerItem({..._serverFields, 'changedBy': storedChangedBy});
+        final stored = (await readItems()).single;
+
+        await dataType.createRecordIfMissing(
+          database,
+          scopeId: 'list',
+          recordId: 'item',
+          fields: {..._validCreate, 'name': 'Bread'},
+          time: 3000,
+        );
+
+        expect(await readItems(), [
+          stored.copyWith(changedBy: Value(changedBy)),
+        ]);
+      });
+    }
 
     test('fields of the wrong type fall back and never throw', () async {
       await dataType.createRecordIfMissing(

@@ -189,6 +189,33 @@ void main() {
       expect(item.changedBy, 'own-member');
     });
 
+    test('a waiting item names the new own entry after joining the list '
+        'again', () async {
+      await repository.addItems(listId, [draft('Milk')], language: 'en');
+      harness.server.answer(
+        (requestBody) => harness.response(
+          token: 'second',
+          results: [
+            for (final commandId in sentCommandIds(requestBody))
+              commandResult(commandId, 'failed'),
+          ],
+          scopes: [
+            scopeBlock(
+              listId,
+              kind: 'shoppingList',
+              members: [serverMember('new-own-member', isOwn: true)],
+            ),
+          ],
+        ),
+      );
+
+      expect(await harness.core.runRound(), roundOutcome);
+
+      final item = (await repository.watchItems(listId).first).single;
+      expect(item.changedBy, 'new-own-member');
+      expect(await harness.readCommands(), hasLength(1));
+    });
+
     test('shows the items in creation order and in id order for the same '
         'millisecond', () async {
       final firstId = (await repository.addItems(listId, [
