@@ -18,8 +18,7 @@ class ScopeChange {
   var _firstState = 0;
   int? _lastState;
 
-  bool canHappenIn(int state) =>
-      state >= _firstState && (_lastState == null || state <= _lastState!);
+  bool canHappenIn(int state) => state >= _firstState && canHappenFrom(state);
 
   bool canHappenFrom(int state) => _lastState == null || state <= _lastState!;
 

@@ -22,13 +22,14 @@ class ChangedRecord {
 
   /// Those of one exchange in their order.
   final _changes = <AppliedChange>[];
-  AppliedChange? creation;
   AppliedChange? _deletion;
 
   ChangedRecord copy() => ChangedRecord(scopeId)
     .._changes.addAll(_changes)
-    ..creation = creation
     .._deletion = _deletion;
+
+  AppliedChange? get creation =>
+      _changes.where((change) => change.command.kind == 'create').firstOrNull;
 
   bool get isDeleted => _deletion != null;
 
@@ -44,15 +45,11 @@ class ChangedRecord {
   };
 
   void add(AppliedChange change) {
-    final kind = change.command.kind;
-    if (kind == 'delete') {
+    if (change.command.kind == 'delete') {
       _deletion ??= change;
-      return;
+    } else {
+      _changes.add(change);
     }
-    if (kind == 'create') {
-      creation ??= change;
-    }
-    _changes.add(change);
   }
 
   void replaceUser(String userName, {required String by}) {
@@ -60,7 +57,6 @@ class ChangedRecord {
         ? (command: change.command, userName: by, span: change.span)
         : change;
     _changes.setAll(0, _changes.map(renamed).toList());
-    creation = creation == null ? null : renamed(creation!);
   }
 
   bool outdates(SyncRequestCommand command) =>

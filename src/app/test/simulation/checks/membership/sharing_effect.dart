@@ -10,8 +10,6 @@ enum SharingEffect {
   formerOwnerDeletionRejected,
   acceptedOffer,
   repetitionAfterLostAnswer,
-
-  /// The user lost the list again.
   joinUndoneByRestore,
 
   /// The user got the list back. The owner may also have ended the sharing.

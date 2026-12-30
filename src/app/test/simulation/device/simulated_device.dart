@@ -158,12 +158,12 @@ class SimulatedDevice {
         }
       }
     });
-    final isRoundHeld = _heldRound != null;
-    if (isRoundHeld) {
+    final wasRoundHeld = isRoundHeld;
+    if (wasRoundHeld) {
       await _releaseHeldRound(HeldRoundEnd.cutShort);
     }
     await _settleWithoutAccount();
-    if (isRoundHeld) {
+    if (wasRoundHeld) {
       await _expectNothingLeft(since: 'the sign-out during a round');
     }
   }

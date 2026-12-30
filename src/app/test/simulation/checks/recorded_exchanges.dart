@@ -53,7 +53,7 @@ class ExchangeRecorder {
     DeliveredFailure? failure,
     EventSpan? span,
   }) {
-    void record() => book.record(
+    void write() => book.record(
       deviceName: deviceName,
       userName: userName,
       request: {
@@ -87,9 +87,9 @@ class ExchangeRecorder {
           : EventSpan(_overlapBegin, book.takeTick()),
     );
     if (_waitingRecords case final records?) {
-      records.add(record);
+      records.add(write);
     } else {
-      record();
+      write();
     }
   }
 

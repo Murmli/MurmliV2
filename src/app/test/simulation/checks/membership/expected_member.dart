@@ -65,7 +65,6 @@ class ExpectedMember {
 
   var entry = MemberEntry();
 
-  /// Null for an active member.
   FormerEntry? former;
   var isOwnershipOffered = false;
 
@@ -100,7 +99,6 @@ class MembersReading {
     keptEntries.forEach((former, isKept) => former.isKept = isKept);
   }
 
-  /// What both tell.
   MembersReading sharedWith(MembersReading other) => MembersReading(
     problems: problems,
     ids: _shared(ids, other.ids),

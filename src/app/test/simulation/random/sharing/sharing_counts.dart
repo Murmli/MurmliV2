@@ -59,8 +59,6 @@ class SharingCounts {
   final OccurrenceCounts<SharingFault> requestFaults;
   final OccurrenceCounts<NetworkFault> roundFaults;
   final OccurrenceCounts<SharingEffect> effects;
-
-  /// None where one device acts at a time.
   final OccurrenceCounts<SharingOverlap> overlaps;
 
   void addAttempt(SharingAttempt attempt) {
