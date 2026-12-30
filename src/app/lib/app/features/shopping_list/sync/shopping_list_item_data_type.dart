@@ -80,6 +80,7 @@ class ShoppingListItemDataType implements SyncDataType {
     required Map<String, Object?> fields,
     required int time,
   }) async {
+    final ownMemberId = await _ownMemberId(database, scopeId);
     await database
         .into(database.shoppingListItems)
         .insert(
@@ -116,10 +117,25 @@ class ShoppingListItemDataType implements SyncDataType {
                 '',
             createdAt: time,
             changedAt: time,
-            changedBy: Value(await _ownMemberId(database, scopeId)),
+            changedBy: Value(ownMemberId),
           ),
           mode: InsertMode.insertOrIgnore,
         );
+    if (ownMemberId == null) {
+      return;
+    }
+    final memberIdsOfScope = database.selectOnly(database.syncMembers)
+      ..addColumns([database.syncMembers.memberId])
+      ..where(database.syncMembers.scopeId.equals(scopeId));
+    // The server sends every entry its records name, so only an item it does
+    // not have can name a missing one.
+    await (database.update(database.shoppingListItems)..where(
+          (item) =>
+              item.scopeId.equals(scopeId) &
+              item.id.equals(recordId) &
+              item.changedBy.isNotInQuery(memberIdsOfScope),
+        ))
+        .write(ShoppingListItemsCompanion(changedBy: Value(ownMemberId)));
   }
 
   @override
