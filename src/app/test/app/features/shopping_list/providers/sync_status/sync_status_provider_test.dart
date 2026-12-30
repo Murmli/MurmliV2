@@ -51,7 +51,7 @@ void main() {
     (SyncActivity.connected, SyncStatus.synced, SyncStatus.waiting),
     (SyncActivity.syncing, SyncStatus.syncing, SyncStatus.waiting),
     (SyncActivity.backingOff, SyncStatus.failing, SyncStatus.failing),
-    (SyncActivity.waitingForServer, SyncStatus.failing, SyncStatus.failing),
+    (SyncActivity.waitingForServer, SyncStatus.postponed, SyncStatus.postponed),
     (SyncActivity.waitingForNetwork, SyncStatus.synced, SyncStatus.waiting),
   ]) {
     test('while ${activity.name} the status is ${status.name}, with waiting '
@@ -69,24 +69,38 @@ void main() {
     });
   }
 
-  test('failing survives a retry and going to the background and ends with a '
-      'completed round', () {
+  for (final (activity, status) in const [
+    (SyncActivity.backingOff, SyncStatus.failing),
+    (SyncActivity.waitingForServer, SyncStatus.postponed),
+  ]) {
+    test('${status.name} survives a retry and going to the background and ends '
+        'with a completed round', () {
+      expect(statusDuring(activity), status);
+      expect(statusDuring(SyncActivity.syncing), status);
+      expect(statusDuring(SyncActivity.paused), status);
+      expect(statusDuring(SyncActivity.syncing), status);
+      expect(statusDuring(SyncActivity.connected), SyncStatus.synced);
+      expect(statusDuring(SyncActivity.syncing), SyncStatus.syncing);
+    });
+
+    test('${status.name} survives a retry that sends the waiting '
+        'changes', () async {
+      await wait(1);
+      expect(statusDuring(activity), status);
+      expect(statusDuring(SyncActivity.syncing), status);
+
+      await wait(0);
+      expect(container.read(currentSyncStatusProvider), status);
+      expect(statusDuring(SyncActivity.idle), SyncStatus.synced);
+    });
+  }
+
+  test('failing and postponed follow the outcome of the last retry', () {
+    expect(statusDuring(SyncActivity.waitingForServer), SyncStatus.postponed);
+    expect(statusDuring(SyncActivity.syncing), SyncStatus.postponed);
     expect(statusDuring(SyncActivity.backingOff), SyncStatus.failing);
     expect(statusDuring(SyncActivity.syncing), SyncStatus.failing);
-    expect(statusDuring(SyncActivity.paused), SyncStatus.failing);
-    expect(statusDuring(SyncActivity.syncing), SyncStatus.failing);
-    expect(statusDuring(SyncActivity.connected), SyncStatus.synced);
-    expect(statusDuring(SyncActivity.syncing), SyncStatus.syncing);
-  });
-
-  test('failing survives a retry that sends the waiting changes', () async {
-    await wait(1);
-    expect(statusDuring(SyncActivity.waitingForServer), SyncStatus.failing);
-    expect(statusDuring(SyncActivity.syncing), SyncStatus.failing);
-
-    await wait(0);
-    expect(container.read(currentSyncStatusProvider), SyncStatus.failing);
-    expect(statusDuring(SyncActivity.idle), SyncStatus.synced);
+    expect(statusDuring(SyncActivity.waitingForServer), SyncStatus.postponed);
   });
 
   test('a round after an outage of the network does not count as failing', () {

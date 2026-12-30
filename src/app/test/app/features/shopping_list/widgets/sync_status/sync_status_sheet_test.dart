@@ -223,4 +223,52 @@ void main() {
 
     expect(scheduler.rounds, hasLength(1));
   });
+
+  testWidgets('its button is blocked with an explanation from the moment the '
+      'server asks to wait until a round has completed', (tester) async {
+    final explanation = find.text(
+      'Der Server braucht gerade eine Pause, danach geht der Abgleich automatisch weiter. Deine Änderungen sind auf diesem Gerät gespeichert.',
+    );
+    final container = await openList(tester);
+    await completeRound(tester, container, at: now);
+    await openSheet(tester);
+    expect(
+      find.descendant(of: sheet, matching: find.text('Alles abgeglichen')),
+      findsOneWidget,
+    );
+    final activity = container.read(currentSyncActivityProvider.notifier)
+      ..state = SyncActivity.waitingForServer;
+    await tester.pump();
+    expect(explanation, findsOneWidget);
+    await tester.tap(syncButton);
+    expect(scheduler.rounds, isEmpty);
+
+    activity.state = SyncActivity.syncing;
+    await tester.pump();
+    expect(explanation, findsOneWidget);
+    await tester.tap(syncButton);
+    expect(scheduler.rounds, isEmpty);
+
+    activity.state = SyncActivity.idle;
+    await tester.pumpAndSettle();
+    expect(explanation, findsNothing);
+    await tester.tap(syncButton);
+    expect(scheduler.rounds, hasLength(1));
+  });
+
+  testWidgets('without a network its button is blocked, too, while the server '
+      'asked to wait', (tester) async {
+    final container = await openList(tester, networkAvailable: false);
+    container.read(currentSyncActivityProvider.notifier).state =
+        SyncActivity.waitingForServer;
+    await openSheet(tester);
+    expect(
+      find.descendant(of: sheet, matching: find.text('Offline')),
+      findsOneWidget,
+    );
+
+    await tester.tap(syncButton);
+
+    expect(scheduler.rounds, isEmpty);
+  });
 }

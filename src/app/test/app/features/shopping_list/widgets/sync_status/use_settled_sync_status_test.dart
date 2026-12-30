@@ -74,22 +74,32 @@ void main() {
     expect(shown, SyncStatus.failing);
   });
 
-  testWidgets('offline shows at once, and so does everything after it until '
-      'synced', (tester) async {
-    await change(tester, SyncStatus.synced);
+  for (final status in [SyncStatus.offline, SyncStatus.postponed]) {
+    testWidgets('${status.name} shows at once, and so does everything after it '
+        'until synced', (tester) async {
+      await change(tester, SyncStatus.synced);
 
-    await change(tester, SyncStatus.offline);
-    expect(shown, SyncStatus.offline);
-    await change(tester, SyncStatus.syncing);
-    expect(shown, SyncStatus.syncing);
-    await change(tester, SyncStatus.failing);
-    expect(shown, SyncStatus.failing);
-    await change(tester, SyncStatus.synced);
-    expect(shown, SyncStatus.synced);
+      await change(tester, status);
+      expect(shown, status);
+      await change(tester, SyncStatus.syncing);
+      expect(shown, SyncStatus.syncing);
+      await change(tester, SyncStatus.failing);
+      expect(shown, SyncStatus.failing);
+      await change(tester, SyncStatus.synced);
+      expect(shown, SyncStatus.synced);
 
-    await change(tester, SyncStatus.syncing);
-    expect(shown, SyncStatus.synced);
-  });
+      await change(tester, SyncStatus.syncing);
+      expect(shown, SyncStatus.synced);
+    });
+
+    testWidgets('at the first build ${status.name} shows at once', (
+      tester,
+    ) async {
+      await change(tester, status);
+
+      expect(shown, status);
+    });
+  }
 
   testWidgets('at the first build a busy status waits 2 seconds', (
     tester,
@@ -100,12 +110,6 @@ void main() {
 
     await tester.pump(_rest);
     expect(shown, SyncStatus.waiting);
-  });
-
-  testWidgets('at the first build offline shows at once', (tester) async {
-    await change(tester, SyncStatus.offline);
-
-    expect(shown, SyncStatus.offline);
   });
 
   testWidgets('a busy status that is already shown elsewhere shows at the '

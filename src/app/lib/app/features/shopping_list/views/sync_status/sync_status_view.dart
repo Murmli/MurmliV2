@@ -30,7 +30,9 @@ class SyncStatusView extends StatelessWidget {
   final DateTime? lastSyncedAt;
   final DateTime now;
   final bool isSyncing;
-  final VoidCallback onSyncNow;
+
+  /// `null` while the server asked the app to wait.
+  final VoidCallback? onSyncNow;
 
   @override
   Widget build(BuildContext context) {

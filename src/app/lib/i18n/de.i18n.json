@@ -573,6 +573,9 @@
         "title": "Nicht abgeglichen",
         "hint": "Der Abgleich klappt gerade nicht. Deine Änderungen sind auf diesem Gerät gespeichert."
       },
+      "postponed": {
+        "hint": "Der Server braucht gerade eine Pause, danach geht der Abgleich automatisch weiter. Deine Änderungen sind auf diesem Gerät gespeichert."
+      },
       "waitingChanges": "Wartende Änderungen",
       "noWaitingChanges": "Keine",
       "lastSynced": {

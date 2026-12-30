@@ -5,7 +5,9 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/sync/status/last_synced_at_provider.dart';
+import '../../../../core/sync/status/sync_activity_provider.dart';
 import '../../../../core/sync/status/waiting_change_count_provider.dart';
+import '../../../../core/sync/sync_activity.dart';
 import '../../../../core/sync/sync_scheduler.dart';
 import '../../../../core/time/clock_provider.dart';
 import '../../../../ui_kit/components/sheets/bottom_sheet_frame.dart';
@@ -42,6 +44,10 @@ class SyncStatusSheet extends HookConsumerWidget {
       ref.watch(currentSyncStatusProvider),
       initiallyShown: initiallyShownStatus,
     );
+    final isPostponed =
+        shownStatus == SyncStatus.postponed ||
+        // Without a network the status stays offline during that wait.
+        ref.watch(currentSyncActivityProvider) == SyncActivity.waitingForServer;
 
     Future<void> syncNow() async {
       isSyncing.value = true;
@@ -63,7 +69,7 @@ class SyncStatusSheet extends HookConsumerWidget {
       lastSyncedAt: ref.watch(lastSyncedAtProvider).value,
       now: ref.watch(appClockProvider).now(),
       isSyncing: isSyncing.value,
-      onSyncNow: () => unawaited(syncNow()),
+      onSyncNow: isPostponed ? null : () => unawaited(syncNow()),
     );
   }
 }

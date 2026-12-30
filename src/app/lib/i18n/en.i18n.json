@@ -573,6 +573,9 @@
         "title": "Not synced",
         "hint": "Syncing isn't working right now. Your changes are saved on this device."
       },
+      "postponed": {
+        "hint": "The server needs a break right now. Syncing will continue automatically. Your changes are saved on this device."
+      },
       "waitingChanges": "Waiting changes",
       "noWaitingChanges": "None",
       "lastSynced": {

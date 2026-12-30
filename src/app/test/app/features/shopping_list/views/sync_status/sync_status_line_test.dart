@@ -103,6 +103,13 @@ void main() {
         'Nicht abgeglichen · 3 von 20 erledigt',
         'Nicht abgeglichen',
       ),
+      (
+        SyncStatus.postponed,
+        Symbols.cloud_alert_rounded,
+        2,
+        'Nicht abgeglichen · 3 von 20 erledigt',
+        'Nicht abgeglichen',
+      ),
     ]) {
       testWidgets('${status.name} with $waitingCount waiting changes shows its '
           'symbol and "$text", without items "$textWithoutItems"', (
@@ -133,6 +140,7 @@ void main() {
         (SyncStatus.waiting, AppColors.light.primaryText),
         (SyncStatus.offline, AppColors.light.primaryText),
         (SyncStatus.failing, AppColors.light.primaryText),
+        (SyncStatus.postponed, AppColors.light.primaryText),
       ]) {
         await _pumpLine(tester, status, waitingChangeCount: 1);
 
@@ -212,6 +220,12 @@ void main() {
       (SyncStatus.offline, 0, 'Offline, 3 von 20 erledigt', 'Offline'),
       (
         SyncStatus.failing,
+        0,
+        'Nicht abgeglichen, 3 von 20 erledigt',
+        'Nicht abgeglichen',
+      ),
+      (
+        SyncStatus.postponed,
         0,
         'Nicht abgeglichen, 3 von 20 erledigt',
         'Nicht abgeglichen',
