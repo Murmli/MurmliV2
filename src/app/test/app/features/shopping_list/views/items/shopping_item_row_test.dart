@@ -9,6 +9,7 @@ import 'package:app/app/ui_kit/foundations/app_haptics.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -182,6 +183,69 @@ void main() {
       expect((calls.toggled, calls.menuOpened), (1, 0));
     });
 
+    for (final textDirection in TextDirection.values) {
+      testWidgets('in ${textDirection.name} the tap target of the menu spans '
+          'the whole row', (tester) async {
+        await _pumpRow(
+          tester,
+          _item(quantity: 2),
+          textDirection: textDirection,
+        );
+
+        final row = tester.getRect(find.byType(ShoppingItemRow));
+        final target = tester.getRect(
+          find.ancestor(of: find.text('Milch'), matching: find.byType(InkWell)),
+        );
+        expect((target.left, target.right), (row.left, row.right));
+      });
+
+      testWidgets('in ${textDirection.name} the keyboard reaches the check '
+          'circle before the row and by arrow from the row', (tester) async {
+        final calls = await _pumpRow(
+          tester,
+          _item(),
+          textDirection: textDirection,
+        );
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        expect((calls.toggled, calls.menuOpened), (1, 0));
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        expect((calls.toggled, calls.menuOpened), (1, 1));
+
+        await tester.sendKeyEvent(switch (textDirection) {
+          TextDirection.ltr => LogicalKeyboardKey.arrowLeft,
+          TextDirection.rtl => LogicalKeyboardKey.arrowRight,
+        });
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        expect((calls.toggled, calls.menuOpened), (2, 1));
+      });
+
+      for (final quantity in [2.0, null]) {
+        testWidgets(
+          'in ${textDirection.name} with the quantity $quantity a tap '
+          'right at the line end only toggles',
+          (tester) async {
+            final calls = await _pumpRow(
+              tester,
+              _item(quantity: quantity),
+              textDirection: textDirection,
+            );
+            final row = tester.getRect(find.byType(ShoppingItemRow));
+
+            await tester.tapAt(switch (textDirection) {
+              TextDirection.ltr => Offset(row.right - 2, row.center.dy),
+              TextDirection.rtl => Offset(row.left + 2, row.center.dy),
+            });
+
+            expect((calls.toggled, calls.menuOpened), (1, 0));
+          },
+        );
+      }
+    }
+
     testWidgets('a tap on the quantity only toggles', (tester) async {
       final calls = await _pumpRow(
         tester,
@@ -255,6 +319,21 @@ void main() {
       tester.semantics.tap(find.semantics.byLabel('Milch abhaken'));
 
       expect(calls.toggled, 1);
+      handle.dispose();
+    });
+
+    testWidgets('the screen reader reaches the check button before the row', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await _pumpRow(tester, _item(quantity: 1.5, unitKey: 'liter'));
+
+      expect(
+        tester.semantics.simulatedAccessibilityTraversal().map(
+          (node) => node.label,
+        ),
+        ['Milch abhaken', 'Milch\n1,5 l'],
+      );
       handle.dispose();
     });
 
@@ -468,10 +547,13 @@ void main() {
             );
 
             expect(tester.takeException(), isNull);
-            final row = tester.getRect(find.byType(ShoppingItemRow));
+            final content = const EdgeInsets.symmetric(
+              horizontal: AppSpacing.space16,
+            ).deflateRect(tester.getRect(find.byType(ShoppingItemRow)));
             final circle = tester.getRect(find.byType(PersonCircle));
             final name = tester.getRect(find.textContaining('Haferflocken'));
-            expect(row.expandToInclude(circle), row);
+            expect(content.expandToInclude(circle), content);
+            expect(content.expandToInclude(name), content);
             expect(name.overlaps(circle), isFalse);
             expect(name.width, greaterThan(60));
           });
@@ -573,9 +655,8 @@ void main() {
       expect(tester.getCenter(find.text('2')).dy, closeTo(rect.center.dy, 0.5));
       expect(
         tester.getRect(find.text('2')).right,
-        lessThanOrEqualTo(rect.right),
+        closeTo(rect.right - AppSpacing.space16, 0.5),
       );
-      expect(tester.getRect(find.text('2')).right, closeTo(rect.right, 0.5));
       expect(tester.takeException(), isNull);
     });
   });

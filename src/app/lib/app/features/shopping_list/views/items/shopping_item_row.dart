@@ -59,7 +59,11 @@ class ShoppingItemRow extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (showDivider) const Divider(indent: _targetWidth),
+        if (showDivider)
+          const Divider(
+            indent: _targetWidth,
+            endIndent: ShoppingItemAmount.rowEndInset,
+          ),
         SwipeActions(
           onDelete: onDelete,
           onCheck: toggleChecked,
@@ -70,33 +74,41 @@ class ShoppingItemRow extends StatelessWidget {
           // measuring intrinsic heights.
           child: Stack(
             children: [
-              Padding(
-                padding: const EdgeInsetsDirectional.only(start: _targetWidth),
-                child: MergeSemantics(
-                  child: Semantics(
-                    button: true,
-                    onTapHint: translations.shoppingList.item.openMenu,
-                    onLongPressHint: translations.shoppingList.item.openDetails,
-                    customSemanticsActions: {
-                      CustomSemanticsAction(
-                        label: translations.shoppingList.item.delete,
-                      ): () =>
-                          unawaited(onDelete()),
-                    },
-                    child: Material(
-                      type: MaterialType.transparency,
-                      child: InkWell(
-                        enableFeedback: false,
-                        onTap: Feedback.wrapForTap(onOpenMenu, context),
-                        onLongPress: edit,
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(
-                            minHeight: kMinInteractiveDimension,
+              MergeSemantics(
+                child: Semantics(
+                  button: true,
+                  onTapHint: translations.shoppingList.item.openMenu,
+                  onLongPressHint: translations.shoppingList.item.openDetails,
+                  customSemanticsActions: {
+                    CustomSemanticsAction(
+                      label: translations.shoppingList.item.delete,
+                    ): () =>
+                        unawaited(onDelete()),
+                  },
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: InkWell(
+                      enableFeedback: false,
+                      canRequestFocus: false,
+                      onTap: Feedback.wrapForTap(onOpenMenu, context),
+                      onLongPress: edit,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minHeight: kMinInteractiveDimension,
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsetsDirectional.only(
+                            start: _targetWidth,
                           ),
-                          child: _RowContent(
-                            item: item,
-                            lastChangedBy: lastChangedBy,
-                            onAmountTap: toggleChecked,
+                          // On the ink well itself the focus area would
+                          // overlap the check circle: Tab would reach the row
+                          // first and the arrow keys never the circle.
+                          child: Focus(
+                            child: _RowContent(
+                              item: item,
+                              lastChangedBy: lastChangedBy,
+                              onAmountTap: toggleChecked,
+                            ),
                           ),
                         ),
                       ),
@@ -186,8 +198,10 @@ class _RowContent extends StatelessWidget {
       children: [
         Expanded(
           child: Padding(
-            padding: const EdgeInsetsDirectional.symmetric(
-              vertical: AppSpacing.space8,
+            padding: EdgeInsetsDirectional.only(
+              top: AppSpacing.space8,
+              bottom: AppSpacing.space8,
+              end: stacksQuantity ? ShoppingItemAmount.rowEndInset : 0,
             ),
             child: details,
           ),

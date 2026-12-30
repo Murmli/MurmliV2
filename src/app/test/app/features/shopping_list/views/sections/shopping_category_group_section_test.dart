@@ -151,30 +151,36 @@ void main() {
       );
     });
 
-    testWidgets('the check target spans 48 px from the start edge of the card '
-        'and the name starts 12 px after the circle', (tester) async {
-      final calls = await _pumpSection(
-        tester,
-        ValueNotifier(_group([_item('Eins')])),
-      );
-      final row = tester.getRect(find.byType(ShoppingItemRow));
+    testWidgets(
+      'a row spans the card from edge to edge, its check target spans '
+      '48 px from the start edge and the name starts 12 px after the circle',
+      (tester) async {
+        final calls = await _pumpSection(
+          tester,
+          ValueNotifier(_group([_item('Eins')])),
+        );
+        final row = tester.getRect(find.byType(ShoppingItemRow));
+        final scrollView = tester.getRect(find.byType(CustomScrollView));
 
-      expect(
-        row.left,
-        tester.getRect(find.byType(CustomScrollView)).left +
-            AppSpacing.screenMargin,
-      );
-      await tester.tapAt(Offset(row.left + 2, row.center.dy));
-      await tester.tapAt(Offset(row.left + 46, row.center.dy));
+        expect(
+          (row.left, row.right),
+          (
+            scrollView.left + AppSpacing.screenMargin,
+            scrollView.right - AppSpacing.screenMargin,
+          ),
+        );
+        await tester.tapAt(Offset(row.left + 2, row.center.dy));
+        await tester.tapAt(Offset(row.left + 46, row.center.dy));
 
-      expect((calls.toggled.length, calls.menuOpened.length), (2, 0));
-      expect(
-        tester.getRect(find.text('Eins')).left,
-        greaterThanOrEqualTo(
-          tester.getRect(find.byType(CheckCircle)).right + 12,
-        ),
-      );
-    });
+        expect((calls.toggled.length, calls.menuOpened.length), (2, 0));
+        expect(
+          tester.getRect(find.text('Eins')).left,
+          greaterThanOrEqualTo(
+            tester.getRect(find.byType(CheckCircle)).right + 12,
+          ),
+        );
+      },
+    );
 
     testWidgets(
       'a tap on the check circle toggles and a tap on the name opens the '

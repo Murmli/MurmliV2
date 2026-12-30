@@ -18,6 +18,7 @@ Widget _card(
       padding: const EdgeInsetsDirectional.all(AppSpacing.screenMargin),
       sliver: CardSliver(
         variant: CardSliverVariant.elevated,
+        inset: CardSliverInset.flush,
         sliver: SliverList.list(
           children: [
             for (final (index, item) in items.indexed)
