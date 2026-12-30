@@ -12,10 +12,12 @@ Future<void> _pumpRow(
   WidgetTester tester, {
   double width = 100,
   List<String> names = _names,
+  AlignmentGeometry alignment = AlignmentDirectional.center,
   VoidCallback? onTap,
 }) => pumpComponent(
   tester,
-  Center(
+  Align(
+    alignment: alignment,
     child: ConstrainedBox(
       constraints: BoxConstraints(maxWidth: width),
       child: PersonCircleRow(
@@ -45,6 +47,23 @@ void main() {
       expect(find.text('C'), findsNothing);
       expect(find.text('+3'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('tappable circles start at the same edge as circles that are '
+        'not tappable', (tester) async {
+      Future<double> startOfCircles({VoidCallback? onTap}) async {
+        await _pumpRow(
+          tester,
+          width: 400,
+          alignment: AlignmentDirectional.centerStart,
+          onTap: onTap,
+        );
+        return tester.getTopLeft(find.byType(PersonCircle).first).dx;
+      }
+
+      final startOfPlainCircles = await startOfCircles();
+
+      expect(await startOfCircles(onTap: () {}), startOfPlainCircles);
     });
 
     testWidgets('names everybody in one label without being a button', (
