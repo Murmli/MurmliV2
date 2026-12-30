@@ -19,8 +19,6 @@ class PillInputField extends HookWidget {
     required this.sendLabel,
     required this.onSubmitted,
     this.placeholder,
-    this.accessory,
-    this.announcement,
     this.attachLabel,
     this.onAttach,
     this.attachUnavailableHint,
@@ -37,8 +35,6 @@ class PillInputField extends HookWidget {
   final String label;
   final String sendLabel;
   final ValueChanged<String> onSubmitted;
-  final Widget? accessory;
-  final String? announcement;
   final String? attachLabel;
   final VoidCallback? onAttach;
 
@@ -72,98 +68,77 @@ class PillInputField extends HookWidget {
         color: colors.surface,
         shadows: colors.cardShadow,
       ),
-      child: Stack(
-        fit: StackFit.expand,
+      child: Row(
         children: [
-          if (announcement case final announcementText?)
-            Positioned.fill(
-              child: Semantics(
-                liveRegion: true,
-                label: announcementText,
-                child: const SizedBox.expand(),
+          Expanded(
+            child: Semantics(
+              label: label,
+              child: TextField(
+                controller: controller,
+                focusNode: focusNode,
+                decoration: InputDecoration.collapsed(
+                  hintText: placeholder == null ? hint : null,
+                  hint: placeholder == null
+                      ? null
+                      : Semantics(
+                          label: hint,
+                          excludeSemantics: true,
+                          child: Text(
+                            placeholder,
+                            style: hintStyle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                  hintStyle: hintStyle,
+                  // Overrides the theme's 56 px minimum, which would push the text to the top.
+                  constraints: const BoxConstraints(),
+                ),
+                style: textTheme.bodyMedium?.copyWith(color: colors.ink),
+                textInputAction: TextInputAction.send,
+                textCapitalization: TextCapitalization.sentences,
+                maxLines: 1,
+                inputFormatters: [
+                  // A single-line EditableText drops "\n" before this runs.
+                  FilteringTextInputFormatter.deny(
+                    RegExp(r'[\r\n]+'),
+                    replacementString: ' ',
+                  ),
+                  if (maxLength case final limit?)
+                    Utf16LengthLimitingFormatter(limit),
+                ],
+                onTapOutside: (_) => focusNode.unfocus(),
+                onEditingComplete: submit,
               ),
             ),
-          Row(
-            children: [
-              Expanded(
-                child: Semantics(
-                  label: label,
-                  child: TextField(
-                    controller: controller,
-                    focusNode: focusNode,
-                    decoration: InputDecoration.collapsed(
-                      hintText: placeholder == null ? hint : null,
-                      hint: placeholder == null
-                          ? null
-                          : Semantics(
-                              label: hint,
-                              excludeSemantics: true,
-                              child: Text(
-                                placeholder,
-                                style: hintStyle,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                      hintStyle: hintStyle,
-                      // Overrides the theme's 56 px minimum, which would push the text to the top.
-                      constraints: const BoxConstraints(),
-                    ),
-                    style: textTheme.bodyMedium?.copyWith(color: colors.ink),
-                    textInputAction: TextInputAction.send,
-                    textCapitalization: TextCapitalization.sentences,
-                    maxLines: 1,
-                    inputFormatters: [
-                      // A single-line EditableText drops "\n" before this runs.
-                      FilteringTextInputFormatter.deny(
-                        RegExp(r'[\r\n]+'),
-                        replacementString: ' ',
-                      ),
-                      if (maxLength case final limit?)
-                        Utf16LengthLimitingFormatter(limit),
-                    ],
-                    onTapOutside: (_) => focusNode.unfocus(),
-                    onEditingComplete: submit,
+          ),
+          const SizedBox(width: AppSpacing.space4),
+          TextFieldTapRegion(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: AppSpacing.space4,
+              children: [
+                if (attachLabel case final attachText?)
+                  _FieldActionButton(
+                    icon: Symbols.attach_file_rounded,
+                    label: attachText,
+                    isActive: false,
+                    onPressed: onAttach,
+                    unavailableHint: attachUnavailableHint,
+                  ),
+                AnimatedOpacity(
+                  opacity: canSend ? 1 : _disabledSendOpacity,
+                  duration: AppMotion.short(context),
+                  child: _FieldActionButton(
+                    icon: Symbols.arrow_upward_rounded,
+                    label: sendLabel,
+                    hint: label,
+                    isActive: canSend,
+                    onPressed: canSend ? submit : null,
                   ),
                 ),
-              ),
-              const SizedBox(width: AppSpacing.space4),
-              if (accessory case final accessoryWidget?)
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(
-                    start: AppSpacing.space4,
-                    end: AppSpacing.space8,
-                  ),
-                  child: accessoryWidget,
-                ),
-              TextFieldTapRegion(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: AppSpacing.space4,
-                  children: [
-                    if (attachLabel case final attachText?)
-                      _FieldActionButton(
-                        icon: Symbols.attach_file_rounded,
-                        label: attachText,
-                        isActive: false,
-                        onPressed: onAttach,
-                        unavailableHint: attachUnavailableHint,
-                      ),
-                    AnimatedOpacity(
-                      opacity: canSend ? 1 : _disabledSendOpacity,
-                      duration: AppMotion.short(context),
-                      child: _FieldActionButton(
-                        icon: Symbols.arrow_upward_rounded,
-                        label: sendLabel,
-                        hint: label,
-                        isActive: canSend,
-                        onPressed: canSend ? submit : null,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),

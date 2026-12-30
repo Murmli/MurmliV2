@@ -3,8 +3,6 @@ import 'package:app/app/features/shopping_list/models/items/recipe_link.dart';
 import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
 import 'package:app/app/features/shopping_list/views/sections/shopping_section_rows.dart';
 
-const sampleEntryItemName = 'Milch';
-
 const sampleEntryText = '2 Liter Milch';
 
 const sampleLongName =

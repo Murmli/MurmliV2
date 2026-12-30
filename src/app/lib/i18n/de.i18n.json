@@ -471,8 +471,7 @@
       ],
       "label": "Neuer Artikel",
       "send": "Senden",
-      "attach": "Foto oder Sprachnotiz anhängen",
-      "processing": "„$text“ wird verarbeitet"
+      "attach": "Foto oder Sprachnotiz anhängen"
     },
     "empty": {
       "title": "Noch nichts auf der Liste",
