@@ -4,7 +4,6 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../i18n/strings.g.dart';
-import '../../../../core/network/network_available_provider.dart';
 import '../../../../ui_kit/components/round_icon_button.dart';
 import '../../../../ui_kit/components/text_badge.dart';
 import '../../../../ui_kit/foundations/app_spacing.dart';
@@ -39,8 +38,6 @@ class ShoppingListHeader extends ConsumerWidget {
     final isOwnershipOffered =
         members?.any((member) => member.isOwn && member.isOwnershipOffered) ??
         false;
-    final showsOfflineBadge =
-        opened != null && !ref.watch(networkAvailableProvider);
     void openMembers() =>
         unawaited(openMembersSheet(context, ref, listId: opened!.listId));
     return Column(
@@ -80,31 +77,18 @@ class ShoppingListHeader extends ConsumerWidget {
             tooltip: translations.shoppingList.menu.tooltip,
             onPressed: () => unawaited(openShoppingListMenu(context, ref)),
           ),
+          // The status line below an opened list brings its own space.
+          hasBottomGap: opened == null,
         ),
-        if (isOwnershipOffered || showsOfflineBadge)
+        if (isOwnershipOffered)
           Padding(
-            padding: const EdgeInsetsDirectional.only(
-              start: AppSpacing.screenMargin,
-              end: AppSpacing.screenMargin,
-              bottom: AppSpacing.space8,
+            padding: const EdgeInsetsDirectional.symmetric(
+              horizontal: AppSpacing.screenMargin,
             ),
-            child: Wrap(
-              spacing: AppSpacing.space8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                if (isOwnershipOffered)
-                  TextBadge(
-                    icon: Symbols.swap_horiz_rounded,
-                    label:
-                        translations.shoppingList.sharing.members.offeredToYou,
-                    onTap: openMembers,
-                  ),
-                if (showsOfflineBadge)
-                  TextBadge(
-                    icon: Symbols.cloud_off_rounded,
-                    label: translations.shoppingList.offline,
-                  ),
-              ],
+            child: TextBadge(
+              icon: Symbols.swap_horiz_rounded,
+              label: translations.shoppingList.sharing.members.offeredToYou,
+              onTap: openMembers,
             ),
           ),
       ],

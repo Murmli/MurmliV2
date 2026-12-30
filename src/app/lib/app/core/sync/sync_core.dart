@@ -326,6 +326,19 @@ class SyncCore {
   Stream<bool> watchFirstSyncCompleted() =>
       _local.watchState().map(_isReady).distinct();
 
+  /// When the device last received everything up to the last page, by its own
+  /// clock, `null` before that and for data of another account.
+  Stream<DateTime?> watchLastSyncedAt() => _local
+      .watchState()
+      .map(
+        (state) => switch (state.lastSyncedAt) {
+          final milliseconds? when _isExpectedAccount(state) =>
+            DateTime.fromMillisecondsSinceEpoch(milliseconds),
+          _ => null,
+        },
+      )
+      .distinct();
+
   Stream<bool> watchHasPendingCommands(String recordId) =>
       (_database.select(_database.syncCommands)
             ..where((command) => command.recordId.equals(recordId))
@@ -335,6 +348,15 @@ class SyncCore {
           .distinct();
 
   Future<int> pendingCommandCount() => _local.commandCount();
+
+  /// The number of records with queued changes that are not held back. The end
+  /// of a hold changes no table and emits nothing, only listening again finds
+  /// the released changes.
+  Stream<int> watchWaitingChangeCount() => _database
+      .select(_database.syncCommands)
+      .watch()
+      .asyncMap((_) => _sendableRecordCount())
+      .distinct();
 
   /// The commands of the scope still queued, also held ones and those a
   /// running request carries, `null` when none is. Throws
@@ -645,9 +667,18 @@ class SyncCore {
     ]);
   }
 
-  Future<int> _sendableCommandCount() async {
+  Future<int> _sendableCommandCount() =>
+      _countSendableCommands(_database.syncCommands.id.count());
+
+  // Records of different data types can share the id of their scope.
+  Future<int> _sendableRecordCount() => _countSendableCommands(
+    (_database.syncCommands.dataType + _database.syncCommands.recordId).count(
+      distinct: true,
+    ),
+  );
+
+  Future<int> _countSendableCommands(Expression<int> count) async {
     final heldBack = await _heldBackCommands();
-    final count = _database.syncCommands.id.count();
     final query = _database.selectOnly(_database.syncCommands)
       ..addColumns([count]);
     if (heldBack != null) {

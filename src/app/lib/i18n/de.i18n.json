@@ -542,7 +542,49 @@
     },
     "categorySection": "$name · $count",
     "checkedSection": "Abgehakt · $count",
-    "offline": "Offline · wird später gesendet",
+    "syncStatus": {
+      "title": "Abgleich",
+      "openDetails": "Details zum Abgleich anzeigen",
+      "synced": {
+        "title": "Alles abgeglichen",
+        "hint": "Deine Daten sind auf dem neuesten Stand."
+      },
+      "syncing": {
+        "title": "Gleicht gerade ab",
+        "hint": "Murmli holt und sendet gerade Änderungen."
+      },
+      "waiting": {
+        "title": "Änderungen warten",
+        "hint": "Sie sind auf diesem Gerät gespeichert und werden automatisch gesendet.",
+        "shortCount(plural)": {
+          "one": "$n wartet",
+          "other": "$n warten"
+        },
+        "count(plural)": {
+          "one": "$n Änderung wartet",
+          "other": "$n Änderungen warten"
+        }
+      },
+      "offline": {
+        "title": "Offline",
+        "hint": "Alles ist auf diesem Gerät gespeichert und wird später gesendet."
+      },
+      "failing": {
+        "title": "Nicht abgeglichen",
+        "hint": "Der Abgleich klappt gerade nicht. Deine Änderungen sind auf diesem Gerät gespeichert."
+      },
+      "waitingChanges": "Wartende Änderungen",
+      "noWaitingChanges": "Keine",
+      "lastSynced": {
+        "title": "Zuletzt abgeglichen",
+        "today": "heute, ${time: DateFormat(\"HH:mm\")}",
+        "yesterday": "gestern, ${time: DateFormat(\"HH:mm\")}",
+        "otherDay": "${date: DateFormat(\"dd.MM.yyyy\")}, ${time: DateFormat(\"HH:mm\")}",
+        "never": "Noch nicht"
+      },
+      "syncNow": "Jetzt abgleichen",
+      "inProgress": "Abgleich läuft …"
+    },
     "decimalSeparator": ",",
     "categories": {
       "vegetables": "Gemüse",

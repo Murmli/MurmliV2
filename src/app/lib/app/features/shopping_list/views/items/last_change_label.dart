@@ -1,6 +1,7 @@
 import '../../../../../i18n/strings.g.dart';
 import '../../models/items/shopping_item_last_change.dart';
 import '../../models/sharing/members/shopping_list_member.dart';
+import '../../models/time/relative_day.dart';
 
 String lastChangedByLabel(
   Translations translations,
@@ -23,9 +24,9 @@ String lastChangeLabel(
   final texts = translations.shoppingList.item.lastChange;
   final change = lastChangedByLabel(translations, person);
   return switch (day) {
-    LastChangeDay.today => texts.today(change: change, time: localTime),
-    LastChangeDay.yesterday => texts.yesterday(change: change, time: localTime),
-    LastChangeDay.other => texts.otherDay(
+    RelativeDay.today => texts.today(change: change, time: localTime),
+    RelativeDay.yesterday => texts.yesterday(change: change, time: localTime),
+    RelativeDay.other => texts.otherDay(
       change: change,
       date: localTime,
       time: localTime,

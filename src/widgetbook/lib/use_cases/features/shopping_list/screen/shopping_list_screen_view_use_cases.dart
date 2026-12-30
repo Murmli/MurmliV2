@@ -30,6 +30,7 @@ Widget _screenView(
   return ShoppingListScreenView(
     state: state,
     header: sampleShoppingListHeader(context, state),
+    statusLine: sampleShoppingListStatusLine(state),
     pendingEntries: pendingEntries,
     entryPlaceholder: context.t.shoppingList.entry.examples.first,
     isOffline: isOffline,

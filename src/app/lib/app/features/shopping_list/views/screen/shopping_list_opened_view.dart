@@ -23,6 +23,7 @@ import '../sections/shopping_section_rows.dart';
 class ShoppingListOpenedView extends HookWidget {
   const ShoppingListOpenedView({
     required this.header,
+    required this.statusLine,
     required this.state,
     required this.pendingEntries,
     required this.entryPlaceholder,
@@ -38,6 +39,9 @@ class ShoppingListOpenedView extends HookWidget {
   });
 
   final Widget header;
+
+  /// Stays at the top while [header] and the entry field scroll away.
+  final Widget statusLine;
   final ShoppingListScreenOpened state;
   final List<PendingShoppingEntry> pendingEntries;
   final String entryPlaceholder;
@@ -83,24 +87,20 @@ class ShoppingListOpenedView extends HookWidget {
         controller: scrollController,
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
-          ScrollAwayHeader(child: header),
-          PinnedHeaderSliver(
-            child: ColoredBox(
-              color: colors.background,
-              child: Padding(
-                padding: const EdgeInsetsDirectional.only(
-                  start: AppSpacing.screenMargin,
-                  end: AppSpacing.screenMargin,
-                  top: AppSpacing.space4,
-                  bottom: AppSpacing.space8,
-                ),
-                child: ShoppingEntryField(
-                  checkedCount: state.checkedItemCount,
-                  totalCount: state.totalItemCount,
-                  pendingEntries: pendingEntries,
-                  placeholder: entryPlaceholder,
-                  onSubmitted: onSubmitEntry,
-                ),
+          ScrollAwayHeader(
+            top: header,
+            pinned: statusLine,
+            bottom: Padding(
+              padding: const EdgeInsetsDirectional.only(
+                start: AppSpacing.screenMargin,
+                end: AppSpacing.screenMargin,
+                top: AppSpacing.space4,
+                bottom: AppSpacing.space8,
+              ),
+              child: ShoppingEntryField(
+                pendingEntries: pendingEntries,
+                placeholder: entryPlaceholder,
+                onSubmitted: onSubmitEntry,
               ),
             ),
           ),

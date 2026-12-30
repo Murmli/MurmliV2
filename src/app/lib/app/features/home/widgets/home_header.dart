@@ -19,6 +19,7 @@ class HomeHeader extends StatelessWidget {
     this.titleLongPressLabel,
     this.titleAccessory,
     this.trailing,
+    this.hasBottomGap = true,
     super.key,
   });
 
@@ -33,6 +34,7 @@ class HomeHeader extends StatelessWidget {
   /// Replaces the settings button, which every tab without its own trailing
   /// widget shows at the far right.
   final Widget? trailing;
+  final bool hasBottomGap;
 
   @override
   Widget build(BuildContext context) => ScreenHeader(
@@ -51,5 +53,6 @@ class HomeHeader extends StatelessWidget {
           onPressed: () =>
               unawaited(context.router.push(const SettingsRoute())),
         ),
+    hasBottomGap: hasBottomGap,
   );
 }

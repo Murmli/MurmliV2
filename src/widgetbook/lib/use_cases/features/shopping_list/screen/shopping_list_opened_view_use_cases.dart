@@ -30,6 +30,7 @@ Widget defaultShoppingListOpenedView(BuildContext context) {
   ) as ShoppingListScreenOpened;
   return ShoppingListOpenedView(
     header: sampleShoppingListHeader(context, state),
+    statusLine: sampleShoppingListStatusLine(state),
     state: state,
     pendingEntries: const [],
     entryPlaceholder: context.t.shoppingList.entry.examples.first,

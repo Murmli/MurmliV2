@@ -6,15 +6,9 @@ import '../../foundations/app_motion.dart';
 import 'reveal_transition.dart';
 
 class Reveal extends StatefulWidget {
-  const Reveal({
-    required this.isVisible,
-    required this.child,
-    this.axis = RevealAxis.vertical,
-    super.key,
-  });
+  const Reveal({required this.isVisible, required this.child, super.key});
 
   final bool isVisible;
-  final RevealAxis axis;
   final Widget child;
 
   @override
@@ -57,11 +51,7 @@ class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
     excluding: !widget.isVisible,
     child: IgnorePointer(
       ignoring: !widget.isVisible,
-      child: RevealTransition(
-        animation: _animation,
-        axis: widget.axis,
-        child: widget.child,
-      ),
+      child: RevealTransition(animation: _animation, child: widget.child),
     ),
   );
 }

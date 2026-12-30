@@ -28,6 +28,7 @@ class SyncStates extends Table {
       integer().withDefault(const Constant(0))();
   BoolColumn get firstSyncCompleted =>
       boolean().withDefault(const Constant(false))();
+  IntColumn get lastSyncedAt => integer().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};

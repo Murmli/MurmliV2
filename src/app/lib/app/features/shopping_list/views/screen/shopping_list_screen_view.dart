@@ -13,6 +13,7 @@ class ShoppingListScreenView extends StatelessWidget {
   const ShoppingListScreenView({
     required this.state,
     required this.header,
+    required this.statusLine,
     required this.pendingEntries,
     required this.entryPlaceholder,
     required this.isOffline,
@@ -30,9 +31,12 @@ class ShoppingListScreenView extends StatelessWidget {
 
   final ShoppingListScreenState state;
 
-  /// Fixed above the loading and no-list views; with an opened list it is the
-  /// first sliver of the list and scrolls away with it.
+  /// Fixed above the loading and no-list views; with an opened list it shares
+  /// the first sliver with [statusLine] and the entry field and scrolls away.
   final Widget header;
+
+  /// Only shown with an opened list, where it stays at the top.
+  final Widget statusLine;
   final List<PendingShoppingEntry> pendingEntries;
   final String entryPlaceholder;
   final bool isOffline;
@@ -60,6 +64,7 @@ class ShoppingListScreenView extends StatelessWidget {
     ),
     final ShoppingListScreenOpened opened => ShoppingListOpenedView(
       header: header,
+      statusLine: statusLine,
       state: opened,
       pendingEntries: pendingEntries,
       entryPlaceholder: entryPlaceholder,

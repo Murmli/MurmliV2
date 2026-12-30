@@ -1,5 +1,5 @@
-/// What [SyncScheduler] is doing, for debugging only; the app shows no
-/// offline or pending indicator.
+/// What [SyncScheduler] is doing. With the network and the number of waiting
+/// changes it decides which sync status the app shows.
 enum SyncActivity {
   /// Signed out, or stopped after `accountGone` or `appVersionUnsupported`.
   stopped,

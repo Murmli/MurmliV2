@@ -6,6 +6,8 @@ import 'package:app/app/core/database/app_database.dart';
 import 'package:app/app/core/database/app_database_provider.dart';
 import 'package:app/app/core/flavor/flavor.dart';
 import 'package:app/app/core/storage/preference_keys.dart';
+import 'package:app/app/core/sync/status/sync_activity_provider.dart';
+import 'package:app/app/core/sync/sync_activity.dart';
 import 'package:app/app/features/settings/providers/app_language_provider.dart';
 import 'package:app/app/features/shopping_list/providers/sharing/incoming_invitation_links_provider.dart';
 import 'package:app/i18n/strings.g.dart';
@@ -65,7 +67,13 @@ Future<ProviderContainer> pumpApp(
     database: database,
     networkAvailable: networkAvailable,
     incomingLinks: incomingLinks,
-    overrides: overrides,
+    overrides: [
+      // The real one would start the scheduler and with it timers.
+      currentSyncActivityProvider.overrideWithBuild(
+        (ref, notifier) => SyncActivity.idle,
+      ),
+      ...overrides,
+    ],
     secureStorage: {
       if (signedInAccount != null) ...storedSession(signedInAccount.id),
     },
