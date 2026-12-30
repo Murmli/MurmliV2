@@ -8,6 +8,7 @@ import type { TLSSocket } from "node:tls";
 import { getMigrations } from "better-auth/db/migration";
 import { getRequest, setResponse } from "better-call/node";
 import { handleAdminRequest } from "./authentication/admin.ts";
+import { processAppleNotification } from "./authentication/apple-notifications.ts";
 import { adminOrigin, auth, baseURL } from "./authentication/auth.ts";
 import {
 	createCredentialUser,
@@ -18,6 +19,7 @@ import { pool } from "./infrastructure/database.ts";
 import { requireEnvironment } from "./infrastructure/environment.ts";
 
 const maximumRequestBodyLength = 4096;
+const maximumAppleNotificationBodyLength = 16 * 1024;
 const maximumAuthRequestBodyLength = 64 * 1024;
 
 const serviceAuthorizationDigest = digest(
@@ -75,6 +77,11 @@ export async function run(
 				pathname === "/service/delete-user"
 			) {
 				await handleDeleteUser(request, response);
+			} else if (
+				request.method === "POST" &&
+				pathname === "/service/apple-notification"
+			) {
+				await handleAppleNotification(request, response);
 			} else {
 				await handleAuthRequest(
 					request,
@@ -159,18 +166,17 @@ async function handleDeleteUser(
 	request: IncomingMessage,
 	response: ServerResponse,
 ): Promise<void> {
-	if (
-		!timingSafeEqual(
-			digest(request.headers.authorization ?? ""),
-			serviceAuthorizationDigest,
-		)
-	) {
+	if (!isServiceRequest(request)) {
 		response.writeHead(401);
 		response.end();
 		return;
 	}
 
-	const userId = await readUserId(request);
+	const userId = await readBodyField(
+		request,
+		"userId",
+		maximumRequestBodyLength,
+	);
 	if (userId === undefined) {
 		response.writeHead(400);
 		response.end();
@@ -182,23 +188,59 @@ async function handleDeleteUser(
 	response.end();
 }
 
+async function handleAppleNotification(
+	request: IncomingMessage,
+	response: ServerResponse,
+): Promise<void> {
+	if (!isServiceRequest(request)) {
+		response.writeHead(401);
+		response.end();
+		return;
+	}
+
+	const payload = await readBodyField(
+		request,
+		"payload",
+		maximumAppleNotificationBodyLength,
+	);
+	const result =
+		payload === undefined ? undefined : await processAppleNotification(payload);
+	if (result === undefined) {
+		response.writeHead(400);
+		response.end();
+		return;
+	}
+
+	response.writeHead(200, { "content-type": "application/json" });
+	response.end(JSON.stringify(result));
+}
+
+function isServiceRequest(request: IncomingMessage): boolean {
+	return timingSafeEqual(
+		digest(request.headers.authorization ?? ""),
+		serviceAuthorizationDigest,
+	);
+}
+
 function digest(value: string): Buffer {
 	return createHash("sha256").update(value).digest();
 }
 
-async function readUserId(
+async function readBodyField(
 	request: IncomingMessage,
+	name: string,
+	maximumLength: number,
 ): Promise<string | undefined> {
 	let body = "";
 	for await (const chunk of request.setEncoding("utf8")) {
 		body += chunk;
-		if (body.length > maximumRequestBodyLength) {
+		if (body.length > maximumLength) {
 			return undefined;
 		}
 	}
 	try {
-		const { userId } = JSON.parse(body) ?? {};
-		return typeof userId === "string" && userId !== "" ? userId : undefined;
+		const value = JSON.parse(body)?.[name];
+		return typeof value === "string" && value !== "" ? value : undefined;
 	} catch {
 		return undefined;
 	}
