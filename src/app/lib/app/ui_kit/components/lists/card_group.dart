@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../foundations/app_colors.dart';
 import '../../foundations/app_spacing.dart';
 
+const _paddedIconTileHeight = 64.0;
+
 enum CardGroupVariant {
   standard(radius: AppRadius.large),
   feature(radius: AppRadius.extraLarge);
@@ -26,6 +28,7 @@ class CardGroup extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final borderRadius = BorderRadius.circular(variant.radius);
+    final hasSeveralEntries = children.length > 1;
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: borderRadius,
@@ -36,20 +39,24 @@ class CardGroup extends StatelessWidget {
         borderRadius: borderRadius,
         clipBehavior: Clip.antiAlias,
         child: Padding(
-          padding: const EdgeInsetsDirectional.symmetric(
-            vertical: AppSpacing.space8,
+          padding: EdgeInsetsDirectional.symmetric(
+            vertical: hasSeveralEntries ? 0 : AppSpacing.space8,
           ),
-          child: Column(
-            children: [
-              for (final (index, child) in children.indexed) ...[
-                if (index > 0)
-                  const Divider(
-                    indent: AppSpacing.space16,
-                    endIndent: AppSpacing.space16,
-                  ),
-                child,
+          child: ListTileTheme.merge(
+            minVerticalPadding: hasSeveralEntries ? AppSpacing.space12 : null,
+            minTileHeight: hasSeveralEntries ? _paddedIconTileHeight : null,
+            child: Column(
+              children: [
+                for (final (index, child) in children.indexed) ...[
+                  if (index > 0)
+                    const Divider(
+                      indent: AppSpacing.space16,
+                      endIndent: AppSpacing.space16,
+                    ),
+                  child,
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),

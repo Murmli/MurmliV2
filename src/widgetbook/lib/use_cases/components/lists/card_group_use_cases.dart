@@ -40,6 +40,26 @@ Widget standardCardGroup(BuildContext context) {
 }
 
 @widgetbook.UseCase(
+  name: 'Single entry',
+  type: CardGroup,
+  path: '[Components]/Lists',
+)
+Widget singleEntryCardGroup(BuildContext context) {
+  return SingleChildScrollView(
+    padding: const EdgeInsetsDirectional.all(AppSpacing.screenMargin),
+    child: CardGroup(
+      children: [
+        ListEntry(
+          icon: Symbols.translate_rounded,
+          title: context.t.settings.language.german,
+          onTap: () {},
+        ),
+      ],
+    ),
+  );
+}
+
+@widgetbook.UseCase(
   name: 'Feature',
   type: CardGroup,
   path: '[Components]/Lists',
