@@ -20,6 +20,7 @@ ShoppingItem shoppingItemOf(
   category:
       MarketCategory.fromKey(row.category) ?? MarketCategory.miscellaneous,
   checked: row.checked,
+  aiPending: row.aiPending,
   language: row.language,
   createdAt: DateTime.fromMillisecondsSinceEpoch(row.createdAt, isUtc: true),
   changedAt: DateTime.fromMillisecondsSinceEpoch(row.changedAt, isUtc: true),
@@ -80,6 +81,7 @@ Map<String, Object?> restoredFieldsOf(ShoppingItem item) => {
 /// after its held write was withdrawn.
 Map<String, Object?> recordFieldsOf(ShoppingItem item) => {
   ...restoredFieldsOf(item),
+  shoppingListItemAiPendingField: item.aiPending,
   shoppingListItemCreatedAtField: item.createdAt.millisecondsSinceEpoch,
   shoppingListItemChangedAtField: item.changedAt.millisecondsSinceEpoch,
   shoppingListItemChangedByField: item.changedBy,

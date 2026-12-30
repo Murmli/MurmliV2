@@ -30,6 +30,7 @@ ShoppingItem _item({
   unitKey: unitKey,
   category: MarketCategory.dairy,
   checked: checked,
+  aiPending: false,
   language: 'de',
   createdAt: DateTime.utc(2026),
   changedAt: DateTime.utc(2026),

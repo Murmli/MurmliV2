@@ -150,6 +150,7 @@ void main() {
       'unit': 'liter',
       'category': 'dairy',
       'checked': false,
+      'aiPending': false,
       'language': 'de',
       'createdAt': 2000,
       'changedAt': 2000,

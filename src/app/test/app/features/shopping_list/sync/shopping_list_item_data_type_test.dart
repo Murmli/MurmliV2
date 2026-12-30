@@ -254,6 +254,7 @@ void main() {
           unit: 'liter',
           category: 'dairy',
           checked: true,
+          aiPending: false,
           language: 'de',
           createdAt: 1000,
           changedAt: 2000,
@@ -300,6 +301,15 @@ void main() {
         expect((item.unit, item.category), ('bucket', 'toys'));
       },
     );
+
+    test('a later record without aiPending clears it', () async {
+      await writeServerItem({..._serverFields, 'aiPending': true});
+      expect((await readItems()).single.aiPending, isTrue);
+
+      await writeServerItem(_serverFields);
+
+      expect((await readItems()).single.aiPending, isFalse);
+    });
 
     test('a replacement keeps the recipe link of the item', () async {
       await writeServerItem(_serverFields);
@@ -387,6 +397,7 @@ void main() {
           unit: 'liter',
           category: 'dairy',
           checked: false,
+          aiPending: false,
           language: 'de',
           createdAt: 3000,
           changedAt: 3000,
@@ -469,6 +480,7 @@ void main() {
           name: '',
           category: 'miscellaneous',
           checked: false,
+          aiPending: false,
           language: '',
           createdAt: 3000,
           changedAt: 3000,

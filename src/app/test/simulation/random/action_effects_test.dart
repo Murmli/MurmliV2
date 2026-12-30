@@ -19,6 +19,7 @@ const _milk = ShoppingListItemRow(
   unit: 'liter',
   category: 'dairy',
   checked: false,
+  aiPending: false,
   language: 'de',
   createdAt: 1000,
   changedAt: 1000,

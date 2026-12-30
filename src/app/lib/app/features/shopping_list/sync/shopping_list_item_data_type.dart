@@ -53,6 +53,11 @@ class ShoppingListItemDataType implements SyncDataType {
               readOptionalField<bool>(fields, shoppingListItemCheckedField) ??
                   false,
             ),
+            // An absent value would keep the stored one on conflict.
+            aiPending: Value(
+              readOptionalField<bool>(fields, shoppingListItemAiPendingField) ??
+                  false,
+            ),
             language: readRequiredField<String>(
               fields,
               shoppingListItemLanguageField,

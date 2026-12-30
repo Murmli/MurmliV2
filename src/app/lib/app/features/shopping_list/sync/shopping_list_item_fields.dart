@@ -9,6 +9,7 @@ const shoppingListItemQuantityField = 'quantity';
 const shoppingListItemUnitField = 'unit';
 const shoppingListItemCategoryField = 'category';
 const shoppingListItemCheckedField = 'checked';
+const shoppingListItemAiPendingField = 'aiPending';
 const shoppingListItemLanguageField = 'language';
 const shoppingListItemCreatedAtField = 'createdAt';
 const shoppingListItemChangedAtField = 'changedAt';

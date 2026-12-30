@@ -26,6 +26,7 @@ ShoppingListScreenState _openedState() {
     unitKey: null,
     category: MarketCategory.vegetables,
     checked: false,
+    aiPending: false,
     language: 'de',
     createdAt: DateTime.utc(2026),
     changedAt: DateTime.utc(2026),

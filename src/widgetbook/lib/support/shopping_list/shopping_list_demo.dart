@@ -146,6 +146,7 @@ class _ShoppingListDemoState extends State<ShoppingListDemo> {
               unitKey: null,
               category: MarketCategory.miscellaneous,
               checked: false,
+              aiPending: false,
               language: 'de',
               createdAt: changedAt,
               changedAt: changedAt,

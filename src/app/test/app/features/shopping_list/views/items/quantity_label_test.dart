@@ -12,6 +12,7 @@ ShoppingItem _item({double? quantity, String? unitKey}) => ShoppingItem(
   unitKey: unitKey,
   category: MarketCategory.dairy,
   checked: false,
+  aiPending: false,
   language: 'de',
   createdAt: DateTime.utc(2026),
   changedAt: DateTime.utc(2026),

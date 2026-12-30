@@ -36,6 +36,7 @@ ShoppingItem sampleShoppingItem({
     unitKey: unitKey,
     category: category,
     checked: checked,
+    aiPending: false,
     language: 'de',
     createdAt: DateTime.utc(2026),
     changedAt: changedAt,

@@ -19,6 +19,7 @@ ShoppingItem itemOf(
   unitKey: null,
   category: category,
   checked: checked,
+  aiPending: false,
   language: 'de',
   createdAt: DateTime.fromMillisecondsSinceEpoch(0),
   changedAt: DateTime.fromMillisecondsSinceEpoch(changedAt),

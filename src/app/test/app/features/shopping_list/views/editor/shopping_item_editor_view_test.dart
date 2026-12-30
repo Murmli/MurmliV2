@@ -32,6 +32,7 @@ ShoppingItem _item({
   unitKey: unitKey,
   category: category,
   checked: false,
+  aiPending: false,
   language: 'de',
   createdAt: DateTime.utc(2026),
   changedAt: DateTime.utc(2026),

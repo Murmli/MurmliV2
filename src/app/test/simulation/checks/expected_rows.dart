@@ -140,6 +140,7 @@ Map<String, Object?> rowOf(
     unit: fields['unit'] as String?,
     category: fields['category']! as String,
     checked: fields['checked'] as bool? ?? false,
+    aiPending: false,
     language: fields['language']! as String,
     createdAt: createdAt,
     changedAt: changedAt,
