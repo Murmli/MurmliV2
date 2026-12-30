@@ -9,16 +9,20 @@ import 'package:murmli_widgetbook/support/shopping_list/sample_members.dart';
 import 'package:widgetbook/widgetbook.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
-Widget _menu(ShoppingItem item, {ShoppingItemLastChange? lastChange}) =>
-    SheetPreview(
-      builder: (context, close) => ShoppingItemMenuView(
-        item: item,
-        lastChange: lastChange,
-        onEdit: () {},
-        onChangeCategory: () {},
-        onDelete: () {},
-      ),
-    );
+Widget _menu(
+  ShoppingItem item, {
+  ShoppingItemLastChange? lastChange,
+  bool isWaitingToSync = false,
+}) => SheetPreview(
+  builder: (context, close) => ShoppingItemMenuView(
+    item: item,
+    lastChange: lastChange,
+    isWaitingToSync: isWaitingToSync,
+    onEdit: () {},
+    onChangeCategory: () {},
+    onDelete: () {},
+  ),
+);
 
 @widgetbook.UseCase(
   name: 'Default',
@@ -45,6 +49,26 @@ Widget lastChangeShoppingItemMenuView(BuildContext context) => _menu(
       options: RelativeDay.values,
       labelBuilder: (day) => day.name,
     ),
+  ),
+);
+
+@widgetbook.UseCase(
+  name: 'Markers',
+  type: ShoppingItemMenuView,
+  path: '[Features]/Shopping list/Menus',
+)
+Widget markersShoppingItemMenuView(BuildContext context) => _menu(
+  sampleShoppingItem(
+    id: 'sample-markers',
+    name: sampleRawText,
+    aiPending: context.knobs.boolean(
+      label: 'Waiting for the AI',
+      initialValue: true,
+    ),
+  ),
+  isWaitingToSync: context.knobs.boolean(
+    label: 'Only on this device',
+    initialValue: true,
   ),
 );
 

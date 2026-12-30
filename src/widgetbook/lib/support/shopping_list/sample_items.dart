@@ -5,6 +5,8 @@ import 'package:app/app/features/shopping_list/views/sections/shopping_section_r
 
 const sampleEntryText = '2 Liter Milch';
 
+const sampleRawText = 'Bananen, Brot und Tomaten';
+
 const sampleLongName =
     'Haferflocken kernig aus ökologischem Anbau, glutenfrei und ungesüßt';
 
@@ -22,6 +24,7 @@ ShoppingItem sampleShoppingItem({
   double? quantity,
   String? unitKey,
   bool checked = false,
+  bool aiPending = false,
   RecipeLink? recipeLink,
   int minute = 0,
 }) {
@@ -34,7 +37,7 @@ ShoppingItem sampleShoppingItem({
     unitKey: unitKey,
     category: category,
     checked: checked,
-    aiPending: false,
+    aiPending: aiPending,
     language: 'de',
     createdAt: DateTime.utc(2026),
     changedAt: changedAt,
@@ -42,6 +45,12 @@ ShoppingItem sampleShoppingItem({
     recipeLink: recipeLink,
   );
 }
+
+final rawSampleItem = sampleShoppingItem(
+  id: 'sample-raw',
+  name: sampleRawText,
+  aiPending: true,
+);
 
 final openSampleItem = sampleShoppingItem(
   id: 'sample-open',

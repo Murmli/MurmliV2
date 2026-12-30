@@ -33,6 +33,7 @@ class ShoppingSectionRows extends StatelessWidget {
     required this.variant,
     required this.actions,
     this.people = const {},
+    this.waitingItemIds = const {},
     this.latestItemOf,
     super.key,
   });
@@ -44,6 +45,9 @@ class ShoppingSectionRows extends StatelessWidget {
 
   /// The people of a shared list by member id, empty for any other list.
   final Map<String, ShoppingListMember> people;
+
+  /// The items marked as only on this device.
+  final Set<String> waitingItemIds;
   final ShoppingItem Function(ShoppingItem removedItem)? latestItemOf;
 
   @override
@@ -61,6 +65,7 @@ class ShoppingSectionRows extends StatelessWidget {
           final person? when !person.isOwn => person,
           _ => null,
         },
+        isWaitingToSync: waitingItemIds.contains(item.id),
         onToggleChecked: () => actions.onToggleChecked(item),
         onOpenMenu: () => actions.onOpenMenu(item),
         onEdit: () => actions.onEdit(item),

@@ -733,7 +733,7 @@ Ein Eintrag aus dem Eingabefeld steht zuerst roh auf der Liste, mit dem eingegeb
 - Ein Gerät kann `aiPending` nicht senden, auch nicht `freeText` in einem `setFields`: Das Kommando ist `rejected` mit `invalid`.
 - Die Ankunft des Eintrags am Server hält die interne Spalte `free_text_arrived_at`, nie an Geräte: `createdAt` ist die Zeit des Geräts und sagt nichts über die Reihenfolge am Server.
 
-Regeln für die App (sie speichert `aiPending` je Artikel, zeigt es aber noch nicht an; der Zusatz entfällt mit [#279](https://github.com/Murmli/MurmliV2/issues/279)):
+Regeln für die App (wie sie `aiPending` anzeigt, steht in [app.md](app.md#markierungen-an-einträgen)):
 
 1. `freeText: true` sendet sie nur für Text aus dem Eingabefeld, nie für andere Artikel. Das Feld steht nur im Kommando und nur, wenn es wahr ist, nie in der lokalen Zeile.
 2. Ein wiederhergestellter Artikel ist ein neues `create`. `freeText: true` trägt es nur, wenn auf dem Gerät keine Änderung an Name, Menge, Einheit oder Kategorie mehr wartete und der gelöschte Eintrag noch `aiPending` hatte oder sein eigenes `create` mit `freeText: true` noch wartete. Das hält die App in der Transaktion fest, die ihn löscht, danach lässt es sich nicht mehr sicher feststellen. Sonst ginge ein ohne Netz geänderter, gelöschter und wiederhergestellter Eintrag als roh an den Server.

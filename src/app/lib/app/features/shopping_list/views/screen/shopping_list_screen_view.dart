@@ -23,6 +23,7 @@ class ShoppingListScreenView extends StatelessWidget {
     required this.onClearChecked,
     required this.onRefresh,
     this.people = const {},
+    this.waitingItemIds = const {},
     this.scrollController,
     super.key,
   });
@@ -47,6 +48,9 @@ class ShoppingListScreenView extends StatelessWidget {
 
   /// The people of a shared list by member id, empty for any other list.
   final Map<String, ShoppingListMember> people;
+
+  /// The items marked as only on this device.
+  final Set<String> waitingItemIds;
   final ScrollController? scrollController;
 
   @override
@@ -71,6 +75,7 @@ class ShoppingListScreenView extends StatelessWidget {
       onClearChecked: onClearChecked,
       onRefresh: onRefresh,
       people: people,
+      waitingItemIds: waitingItemIds,
       scrollController: scrollController,
     ),
   };

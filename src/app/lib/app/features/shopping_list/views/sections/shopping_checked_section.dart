@@ -18,6 +18,7 @@ class ShoppingCheckedSection extends HookWidget {
     required this.onToggleCheckedSection,
     required this.actions,
     this.people = const {},
+    this.waitingItemIds = const {},
     this.latestItemOf,
     super.key,
   });
@@ -29,6 +30,9 @@ class ShoppingCheckedSection extends HookWidget {
 
   /// The people of a shared list by member id, empty for any other list.
   final Map<String, ShoppingListMember> people;
+
+  /// The items marked as only on this device.
+  final Set<String> waitingItemIds;
   final ShoppingItem Function(ShoppingItem removedItem)? latestItemOf;
 
   @override
@@ -52,6 +56,7 @@ class ShoppingCheckedSection extends HookWidget {
         variant: CardSliverVariant.tinted,
         actions: actions,
         people: people,
+        waitingItemIds: waitingItemIds,
         latestItemOf: latestItemOf,
       ),
     );

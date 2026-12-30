@@ -757,6 +757,16 @@
       "fillerItem": "Test item $number"
     }
   },
+  "recordMarkers": {
+    "onlyOnDevice": {
+      "label": "Only on this device",
+      "hint": "The latest changes will be sent as soon as syncing works."
+    },
+    "awaitingAi": {
+      "label": "Not yet processed by the AI",
+      "hint": "Murmli will sort the entry in as soon as the AI is done."
+    }
+  },
   "apiError": {
     "title": "Something went wrong",
     "message": "Murmli couldn't complete the request. If you contact support, please include this support code:",

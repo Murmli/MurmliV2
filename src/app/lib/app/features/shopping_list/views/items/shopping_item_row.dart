@@ -14,6 +14,7 @@ import '../../models/items/shopping_item.dart';
 import '../../models/sharing/members/shopping_list_member.dart';
 import 'quantity_label.dart';
 import 'shopping_item_amount.dart';
+import 'shopping_item_markers.dart';
 import 'shopping_recipe_line.dart';
 
 class ShoppingItemRow extends StatelessWidget {
@@ -25,6 +26,7 @@ class ShoppingItemRow extends StatelessWidget {
     required this.onEdit,
     required this.onDelete,
     this.lastChangedBy,
+    this.isWaitingToSync = false,
     super.key,
   });
 
@@ -39,6 +41,7 @@ class ShoppingItemRow extends StatelessWidget {
 
   /// The other person whose circle the row shows.
   final ShoppingListMember? lastChangedBy;
+  final bool isWaitingToSync;
 
   @override
   Widget build(BuildContext context) {
@@ -107,6 +110,7 @@ class ShoppingItemRow extends StatelessWidget {
                             child: _RowContent(
                               item: item,
                               lastChangedBy: lastChangedBy,
+                              isWaitingToSync: isWaitingToSync,
                               onAmountTap: toggleChecked,
                             ),
                           ),
@@ -153,11 +157,13 @@ class _RowContent extends StatelessWidget {
   const _RowContent({
     required this.item,
     required this.lastChangedBy,
+    required this.isWaitingToSync,
     required this.onAmountTap,
   });
 
   final ShoppingItem item;
   final ShoppingListMember? lastChangedBy;
+  final bool isWaitingToSync;
   final VoidCallback onAmountTap;
 
   @override
@@ -173,6 +179,7 @@ class _RowContent extends StatelessWidget {
       isChecked: item.checked,
       isStacked: stacksQuantity,
       lastChangedBy: lastChangedBy,
+      markers: shoppingItemMarkers(item, isWaitingToSync: isWaitingToSync),
       onTap: onAmountTap,
     );
     final details = Column(

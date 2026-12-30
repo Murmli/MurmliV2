@@ -32,6 +32,7 @@ class ShoppingListOpenedView extends HookWidget {
     required this.onClearChecked,
     required this.onRefresh,
     this.people = const {},
+    this.waitingItemIds = const {},
     this.scrollController,
     super.key,
   });
@@ -51,6 +52,9 @@ class ShoppingListOpenedView extends HookWidget {
 
   /// The people of a shared list by member id, empty for any other list.
   final Map<String, ShoppingListMember> people;
+
+  /// The items marked as only on this device.
+  final Set<String> waitingItemIds;
   final ScrollController? scrollController;
 
   @override
@@ -140,6 +144,7 @@ class ShoppingListOpenedView extends HookWidget {
               isExpanded: !state.collapsedCategories.contains(category),
               onToggleSection: () => onToggleCategory(category),
               people: people,
+              waitingItemIds: waitingItemIds,
               latestItemOf: latestItemOf,
               actions: itemActions,
             ),
@@ -148,6 +153,7 @@ class ShoppingListOpenedView extends HookWidget {
             items: state.checkedItems,
             isExpanded: state.checkedExpanded,
             people: people,
+            waitingItemIds: waitingItemIds,
             latestItemOf: latestItemOf,
             onToggleCheckedSection: onToggleCheckedSection,
             actions: itemActions,
