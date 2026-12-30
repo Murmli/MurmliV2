@@ -15,6 +15,8 @@ public sealed class AppHostFixture : IAsyncLifetime
 
     public const string InitialAdminGoogleSubject = "100000000000000000001";
 
+    private const string AppleIssuer = "https://appleid.apple.com";
+
     private const string AppleKeyId = "murmli-test-apple-key";
 
     private readonly RSA appleKey = RSA.Create(2048);
@@ -27,21 +29,42 @@ public sealed class AppHostFixture : IAsyncLifetime
     public string CreateAppleToken(string audience, string subject)
     {
         var issuedAt = DateTimeOffset.UtcNow;
-        var header = Encode(new { alg = "RS256", kid = AppleKeyId });
-        var payload = Encode(
+        return SignAsApple(
             new
             {
-                iss = "https://appleid.apple.com",
+                iss = AppleIssuer,
                 aud = audience,
                 sub = subject,
                 iat = issuedAt.ToUnixTimeSeconds(),
                 exp = issuedAt.AddMinutes(10).ToUnixTimeSeconds(),
             }
         );
-        var signature = appleKey.SignData(Encoding.ASCII.GetBytes($"{header}.{payload}"), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
-        return $"{header}.{payload}.{Base64Url.EncodeToString(signature)}";
+    }
 
-        static string Encode<T>(T value) => Base64Url.EncodeToString(JsonSerializer.SerializeToUtf8Bytes(value));
+    public string CreateAppleNotification(
+        string audience,
+        string type,
+        string subject,
+        DateTimeOffset eventTime,
+        bool hasEventsAsText = false
+    )
+    {
+        var events = new
+        {
+            type,
+            sub = subject,
+            event_time = eventTime.ToUnixTimeSeconds(),
+        };
+        return SignAsApple(
+            new
+            {
+                iss = AppleIssuer,
+                aud = audience,
+                iat = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+                jti = Guid.NewGuid().ToString(),
+                events = hasEventsAsText ? JsonSerializer.Serialize(events) : (object)events,
+            }
+        );
     }
 
     public async ValueTask InitializeAsync()
@@ -94,6 +117,16 @@ public sealed class AppHostFixture : IAsyncLifetime
 
         await revenueCat.DisposeAsync();
         appleKey.Dispose();
+    }
+
+    private string SignAsApple<T>(T claims)
+    {
+        var header = Encode(new { alg = "RS256", kid = AppleKeyId });
+        var payload = Encode(claims);
+        var signature = appleKey.SignData(Encoding.ASCII.GetBytes($"{header}.{payload}"), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        return $"{header}.{payload}.{Base64Url.EncodeToString(signature)}";
+
+        static string Encode<TValue>(TValue value) => Base64Url.EncodeToString(JsonSerializer.SerializeToUtf8Bytes(value));
     }
 
     private string CreateAppleKeys()
