@@ -28,7 +28,8 @@ class InviteSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // The countdowns stand still in the background: every return needs a new now.
+    // The system may suspend the countdowns in the background, so every return
+    // needs a new now.
     ref.watch(appForegroundProvider);
     final invite = ref.watch(inviteToListProvider(listId).notifier);
     return InviteView(
