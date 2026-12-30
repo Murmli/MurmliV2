@@ -40,7 +40,11 @@ Widget statesThemeModeToggle(BuildContext context) => SingleChildScrollView(
         StateCell(
           label: label,
           width: _width,
-          child: _toggle(context, mode, (_) {}),
+          child: ValueDemo<ThemeMode>(
+            key: ValueKey('statesThemeModeToggle $mode'),
+            initialValue: mode,
+            builder: _toggle,
+          ),
         ),
     ],
   ),

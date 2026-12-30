@@ -43,13 +43,21 @@ class _ThemeModeToggleState extends State<ThemeModeToggle>
     value: _selectedPosition,
   );
 
-  double get _selectedPosition => _modes.indexOf(widget.value) / 2;
+  // Several drag updates can arrive before a build refreshes widget.value.
+  late ThemeMode _selected = widget.value;
+  bool _isDragging = false;
+  double _unclampedDragPosition = 0;
+
+  double get _selectedPosition => _modes.indexOf(_selected) / 2;
 
   @override
   void didUpdateWidget(ThemeModeToggle oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.value != widget.value) {
-      _settle();
+      _selected = widget.value;
+      if (!_isDragging) {
+        _settle();
+      }
     }
   }
 
@@ -70,21 +78,28 @@ class _ThemeModeToggleState extends State<ThemeModeToggle>
   }
 
   void _select(ThemeMode mode) {
-    if (mode == widget.value) {
+    if (mode == _selected) {
       return;
     }
+    _selected = mode;
     unawaited(AppHaptics.selection());
     widget.onChanged(mode);
   }
 
   void _drag(DragUpdateDetails details) {
+    if (!_isDragging) {
+      _isDragging = true;
+      _unclampedDragPosition = _position.value;
+    }
     final travel = context.size!.width - _pillHeight;
     final direction = Directionality.of(context) == TextDirection.rtl ? -1 : 1;
-    _position.value += direction * details.primaryDelta! / travel;
+    _unclampedDragPosition += direction * details.primaryDelta! / travel;
+    _position.value = _unclampedDragPosition;
+    _select(_modes[(_position.value * 2).round()]);
   }
 
   void _release() {
-    _select(_modes[(_position.value * 2).round()]);
+    _isDragging = false;
     _settle();
   }
 

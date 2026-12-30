@@ -7,9 +7,11 @@ import 'package:app/app/features/settings/account_page.dart';
 import 'package:app/app/features/settings/providers/external_url_launcher_provider.dart';
 import 'package:app/app/features/settings/settings_page.dart';
 import 'package:app/app/features/settings/widgets/about_section.dart';
+import 'package:app/app/ui_kit/components/inputs/theme_mode_toggle.dart';
 import 'package:app/app/ui_kit/foundations/app_haptics.dart';
 import 'package:app/app/ui_kit/foundations/app_theme.dart';
 import 'package:app/i18n/strings.g.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -25,6 +27,9 @@ import '../../../helpers/pump/pump_app.dart';
 bool _switchValue(WidgetTester tester, String title) => tester
     .widget<SwitchListTile>(find.widgetWithText(SwitchListTile, title))
     .value;
+
+ThemeMode? _appThemeMode(WidgetTester tester) =>
+    tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode;
 
 void main() {
   final germanTranslations = AppLocale.de.buildSync();
@@ -111,11 +116,31 @@ void main() {
 
       await tapSettingsRow(tester, translations.theme.dark);
 
-      expect(
-        tester.widget<MaterialApp>(find.byType(MaterialApp)).themeMode,
-        ThemeMode.dark,
-      );
+      expect(_appThemeMode(tester), ThemeMode.dark);
     });
+
+    testWidgets(
+      'dragging the appearance toggle switches the app theme there and back '
+      'before the finger is lifted, and the release keeps it',
+      (tester) async {
+        await openSettings(tester);
+        final toggle = tester.getRect(find.byType(ThemeModeToggle));
+
+        final gesture = await tester.startGesture(toggle.center);
+        await gesture.moveBy(const Offset(kTouchSlop + 1, 0));
+        await gesture.moveBy(Offset(toggle.width / 2, 0));
+        await tester.pumpAndSettle();
+        expect(_appThemeMode(tester), ThemeMode.dark);
+
+        await gesture.moveBy(Offset(-toggle.width, 0));
+        await tester.pumpAndSettle();
+        expect(_appThemeMode(tester), ThemeMode.light);
+
+        await gesture.up();
+        await tester.pumpAndSettle();
+        expect(_appThemeMode(tester), ThemeMode.light);
+      },
+    );
 
     testWidgets(
       'switching crash reports off persists it and stops crash reporting',
