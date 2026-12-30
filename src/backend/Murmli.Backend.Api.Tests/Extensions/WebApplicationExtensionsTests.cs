@@ -60,7 +60,7 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
     }
 
     [Fact]
-    public async Task UseApi_OpenApiEnabled_DescribesPurchaseReportButNotTheEventsOfRevenueCat()
+    public async Task UseApi_OpenApiEnabled_DescribesPurchaseReportButNotTheWebhooks()
     {
         await using var api = await ApiHost.StartAsync(connectionString, OpenApiEnabled);
 
@@ -69,6 +69,7 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
         var paths = document.RootElement.GetProperty("paths");
         Assert.Equal(new[] { "200", "410", "429", "502", "503" }, ReadResponses(paths.GetProperty("/v1/users/me/purchases").GetProperty("post")));
         Assert.False(paths.TryGetProperty("/v1/revenuecat/events", out _));
+        Assert.False(paths.TryGetProperty("/v1/apple/notifications", out _));
     }
 
     [Fact]

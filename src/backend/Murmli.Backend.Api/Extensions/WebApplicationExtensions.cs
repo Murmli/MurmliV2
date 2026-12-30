@@ -73,6 +73,11 @@ public static class WebApplicationExtensions
             .AllowAnonymous()
             .ExcludeFromDescription()
             .WithMetadata(new RequestSizeLimitAttribute(SubscriptionEndpoints.MaximumEventBytes));
+        databaseEndpoints
+            .MapPost("/apple/notifications", AppleNotificationEndpoints.ReceiveAsync)
+            .AllowAnonymous()
+            .ExcludeFromDescription()
+            .WithMetadata(new RequestSizeLimitAttribute(AppleNotificationEndpoints.MaximumNotificationBytes));
         sharingEndpoints
             .MapPost("/scopes/{scopeId}/invitations", SharingEndpoints.CreateInvitationAsync)
             .Produces<CreatedInvitationResponse>(StatusCodes.Status200OK)
