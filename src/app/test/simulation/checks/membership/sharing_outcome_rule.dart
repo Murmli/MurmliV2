@@ -5,18 +5,15 @@ import 'expected_membership.dart';
 import 'sharing_attempt.dart';
 
 /// A device shows what the server decided, and without a decision why it asked
-/// for none or got no answer. The [access] is that of the user to the list
-/// after the attempt, [isListShown] and [isInvitationOpen] also apply then. The
-/// [joinRejection] is what the invitation demands then. The [exchanges] are all
-/// of the run.
+/// for none or got no answer. The [view] and [isListShown] are those after the
+/// attempt. The [exchanges] are all of the run.
 List<String> checkSharingOutcome(
   SharingAttempt attempt, {
-  required ScopeAccess? access,
+  required SharingView view,
   required bool isListShown,
-  required String? joinRejection,
-  required bool Function(String invitationId) isInvitationOpen,
   required List<SyncExchange> exchanges,
 }) {
+  final (:access, :joinRejection, :isInvitationOpen) = view;
   final hasNoAccess =
       access == ScopeAccess.none || access == ScopeAccess.missingScope;
   return [

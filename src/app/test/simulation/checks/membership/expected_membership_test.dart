@@ -1225,11 +1225,14 @@ void main() {
 
     expect(state.snapshot('user 1'), isNot(before));
     expect(copy.snapshot('user 1'), before);
-    String? rejectionIn(ExpectedState state) => state.rejectionOfJoin(
-      'user 3',
-      invitationId: 'invitation',
-      serverTime: 1,
-    );
+    String? rejectionIn(ExpectedState state) => state
+        .viewOf(
+          'user 3',
+          listId: 'list',
+          joinInvitationId: 'invitation',
+          serverTime: 1,
+        )
+        .joinRejection;
     expect(rejectionIn(state), 'invitation-not-found');
     expect(rejectionIn(copy), isNull);
   });

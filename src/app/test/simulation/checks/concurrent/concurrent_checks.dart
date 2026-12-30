@@ -56,9 +56,11 @@ class ConcurrentChecks {
   final void Function(SharingOverlap overlap) _onSharingOverlap;
   final DecisionRules _decisionRules;
   late final _history = MembershipHistory(
-    referenceTo: (listId, userName, operation) =>
-        _appliedChanges.referenceTo(listId, userName, operation),
-    onSharingEffect: _onSharingEffect,
+    ExpectedMembership(
+      referenceTo: (listId, userName, operation) =>
+          _appliedChanges.referenceTo(listId, userName, operation),
+      onSharingEffect: _onSharingEffect,
+    ),
     onSharingOverlap: _onSharingOverlap,
   );
   final _waitingCommandRule = WaitingCommandRule();
@@ -76,7 +78,6 @@ class ConcurrentChecks {
   final _followedExchangeCounts = <String, int>{};
   final _mirrors = <String, ServerMirror>{};
 
-  /// What each device knew from which tick on.
   final _knownScopeIds = <String, List<({int tick, Set<String> scopeIds})>>{};
 
   /// Has to run while no device acts.
@@ -339,22 +340,17 @@ class ConcurrentChecks {
   List<String> _judgeAttempt(_Attempt noted) {
     final (:attempt, :span, :isListShown, :serverTime) = noted;
     final failuresByView = [
-      for (final (:access, :joinRejection, :isInvitationOpen)
-          in _history.viewsAfter(
-            span,
-            userName: attempt.userName,
-            listId: attempt.listId,
-            joinInvitationId: attempt.kind == MembershipOperationKind.join
-                ? attempt.invitationId
-                : null,
-            serverTime: serverTime,
-          ))
+      for (final view in _history.viewsAfter(
+        span,
+        userName: attempt.userName,
+        listId: attempt.listId,
+        joinInvitationId: attempt.joinInvitationId,
+        serverTime: serverTime,
+      ))
         checkSharingOutcome(
           attempt,
-          access: access,
+          view: view,
           isListShown: isListShown,
-          joinRejection: joinRejection,
-          isInvitationOpen: isInvitationOpen,
           exchanges: _book.exchanges,
         ),
     ];

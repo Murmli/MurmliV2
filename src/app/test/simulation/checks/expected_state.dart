@@ -23,7 +23,6 @@ typedef AnswerAccess = ({
 class ExpectedState {
   ExpectedState({this._onSharingEffect});
 
-  /// Later changes to one of the two leave the other as it is.
   factory ExpectedState.copyOf(ExpectedState other) =>
       ExpectedState(onSharingEffect: other._onSharingEffect)
         .._membership.addCopyOf(other._membership)
@@ -34,8 +33,7 @@ class ExpectedState {
         })
         .._deletedRecords.addAll(other._deletedRecords)
         .._processedCommandIds.addAll(other._processedCommandIds)
-        .._usersWithFirstList.addAll(other._usersWithFirstList)
-        .._endedAccountCount = other._endedAccountCount;
+        .._usersWithFirstList.addAll(other._usersWithFirstList);
 
   final void Function(SharingEffect effect)? _onSharingEffect;
   final _scopes = <String, _ExpectedScope>{};
@@ -56,7 +54,6 @@ class ExpectedState {
   final _deletedRecords = <RecordKey>{};
   final _processedCommandIds = <String>{};
   final _usersWithFirstList = <String>{};
-  var _endedAccountCount = 0;
 
   /// Has to see every exchange of all devices in their order, and between them
   /// [applyOperation] every operation. Returns null without an answer.
@@ -121,18 +118,17 @@ class ExpectedState {
         _ => ScopeAccess.none,
       };
 
-  String? rejectionOfJoin(
+  SharingView viewOf(
     String userName, {
-    required String invitationId,
+    required String? listId,
+    required String? joinInvitationId,
     required int serverTime,
-  }) => _membership.rejectionOfJoin(
+  }) => _membership.viewOf(
     userName,
-    invitationId: invitationId,
+    listId: listId,
+    joinInvitationId: joinInvitationId,
     serverTime: serverTime,
   );
-
-  bool isInvitationOpen(String invitationId, {required int serverTime}) =>
-      _membership.isInvitationOpen(invitationId, serverTime: serverTime);
 
   /// Has to see every write of the server right after the exchanges that ended
   /// before it.
@@ -156,8 +152,7 @@ class ExpectedState {
       for (final scopeId in _scopes.keys)
         if (accessOf(userName, scopeId) == ScopeAccess.owner) scopeId,
     };
-    final formerName = 'deleted account ${++_endedAccountCount} of $userName';
-    _membership.endAccount(userName, formerName: formerName);
+    final formerName = _membership.endAccount(userName);
     _scopes.removeWhere((scopeId, _) => endedScopeIds.contains(scopeId));
     for (final scope in _scopes.values) {
       for (final record in scope.records.values) {
@@ -186,10 +181,7 @@ class ExpectedState {
         kind: scope.kind,
       ).toJson();
       if (scope.personalOf == null) {
-        final members = _membership.memberRows(scopeId, viewer: userName);
-        for (final MapEntry(key: memberId, value: member) in members.entries) {
-          snapshot[$SyncMembersTable.$name]!['$scopeId/$memberId'] = member;
-        }
+        _membership.addMembersTo(snapshot, scopeId, viewer: userName);
       }
       for (final MapEntry(:key, value: record) in scope.records.entries) {
         snapshot[tableOf(key.dataType)]![key.recordId] = rowOf(
@@ -341,11 +333,7 @@ class ExpectedState {
       }
     }
     if (scope.personalOf == null) {
-      for (final member in block.members) {
-        if (member.isOwn) {
-          _membership.learnDisplayName(userName, member.name);
-        }
-      }
+      _membership.learnOwnName(block, viewer: userName);
       final reading = _membership.readMembers(
         block,
         viewer: userName,
@@ -393,25 +381,15 @@ class ExpectedState {
     final isPersonal =
         block.kind == personalKind &&
         _scopes.values.every((scope) => scope.personalOf != userName);
-    final isFirstList =
-        !_usersWithFirstList.contains(userName) &&
-        switch (block.records) {
-          [
-            SyncRecord(dataType: shoppingList, :final id, fields: {'name': ''}),
-          ] =>
-            block.kind == shoppingList && id == block.scopeId,
-          _ => false,
-        };
     if (isPersonal) {
       return _ExpectedScope(kind: personalKind, personalOf: userName);
     }
-    if (!isFirstList) {
+    if (!isFirstList(block) || !_usersWithFirstList.add(userName)) {
       fail(
         'The response to $deviceName names the unknown scope '
         '${block.scopeId} (${block.kind})',
       );
     }
-    _usersWithFirstList.add(userName);
     return _addList(block.scopeId, ownerName: userName)
       ..records[(dataType: shoppingList, recordId: block.scopeId)] =
           _ExpectedRecord.firstList(createdAt: serverTime);

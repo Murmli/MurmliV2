@@ -1,3 +1,4 @@
+import 'package:app/app/core/database/app_database.dart';
 import 'package:app/app/core/sync/protocol/sync_response.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -42,6 +43,15 @@ enum EntryReference {
   certain,
 }
 
+/// What a device can have found at the end of an operation on a list.
+typedef SharingView = ({
+  ScopeAccess? access,
+
+  /// What the invitation of a join demands.
+  String? joinRejection,
+  bool Function(String invitationId) isInvitationOpen,
+});
+
 typedef _Decision = ({String? rejection, bool isKnownToDevice});
 
 /// Who is in which shared list, who owns it and which invitations are open, as
@@ -74,12 +84,12 @@ class ExpectedMembership {
       <({String userName, String operationId}), _Decision>{};
 
   final _memberIdsOfEndedAccounts = <String>{};
+  var _endedAccountCount = 0;
 
   /// The entries that went with the end of a membership. Whoever joins again
   /// gets a new one.
   final _droppedEntries = <({String scopeId, MemberEntry entry})>{};
 
-  /// Later changes to one of the two leave the other as it is.
   ExpectedMembership copy() => ExpectedMembership(
     referenceTo: _referenceTo,
     onSharingEffect: _onSharingEffect,
@@ -100,6 +110,7 @@ class ExpectedMembership {
     _losses.addAll(other._losses);
     _decidedOperations.addAll(other._decidedOperations);
     _memberIdsOfEndedAccounts.addAll(other._memberIdsOfEndedAccounts);
+    _endedAccountCount = other._endedAccountCount;
     _droppedEntries.addAll(other._droppedEntries);
   }
 
@@ -135,9 +146,9 @@ class ExpectedMembership {
   }
 
   /// The cleanup after a clock jump forgets the ids of the operations and
-  /// removes every former member whom no item names any more. The invitations stay,
-  /// because the server keeps them for a day after they expired, which no run
-  /// reaches.
+  /// removes every former member whom no item names any more. The invitations
+  /// stay, because the server keeps them for a day after they expired, which no
+  /// run reaches.
   void noteClockJump() {
     _decidedOperations.clear();
     for (final MapEntry(key: scopeId, value: members)
@@ -172,6 +183,14 @@ class ExpectedMembership {
     }
   }
 
+  void learnOwnName(SyncScopeBlock block, {required String viewer}) {
+    for (final member in block.members) {
+      if (member.isOwn) {
+        learnDisplayName(viewer, member.name);
+      }
+    }
+  }
+
   /// Null while no answer has named the user.
   String? displayNameOf(String userName) => _displayNames[userName];
 
@@ -195,9 +214,10 @@ class ExpectedMembership {
   }
 
   /// Ends the lists the user owns. The entries in other lists that an item
-  /// still names belong to [formerName] from now on, so that the next account
-  /// of the user gets new ones.
-  void endAccount(String userName, {required String formerName}) {
+  /// still names belong to the returned name from now on, so that the next
+  /// account of the user gets new ones.
+  String endAccount(String userName) {
+    final formerName = 'deleted account ${++_endedAccountCount} of $userName';
     for (final scopeId in [..._membersByScope.keys]) {
       final member = _memberOf(scopeId, userName);
       if (member == null) {
@@ -219,6 +239,7 @@ class ExpectedMembership {
     _decidedOperations.removeWhere(
       (operation, _) => operation.userName == userName,
     );
+    return formerName;
   }
 
   void _countAccountEnd(String scopeId, ExpectedMember member) {
@@ -304,19 +325,25 @@ class ExpectedMembership {
 
   /// Includes the former members. The own entry is missing until an answer
   /// names it.
-  Map<String, Map<String, Object?>> memberRows(
+  void addMembersTo(
+    DeviceSnapshot snapshot,
     String scopeId, {
     required String viewer,
-  }) => _rowsOf(
-    _membersByScope[scopeId]!.where(
-      (member) =>
-          (member.entry.memberId != null || member.userName != viewer) &&
-          member.former?.isKept != false,
-    ),
-    scopeId: scopeId,
-    viewer: viewer,
-    idOf: (member) => member.entry.memberId,
-  );
+  }) {
+    final rows = _rowsOf(
+      _membersByScope[scopeId]!.where(
+        (member) =>
+            (member.entry.memberId != null || member.userName != viewer) &&
+            member.former?.isKept != false,
+      ),
+      scopeId: scopeId,
+      viewer: viewer,
+      idOf: (member) => member.entry.memberId,
+    );
+    for (final MapEntry(key: memberId, value: row) in rows.entries) {
+      snapshot[$SyncMembersTable.$name]!['$scopeId/$memberId'] = row;
+    }
+  }
 
   /// Compares the members an answer to [viewer] names with those of this state.
   MembersReading readMembers(
@@ -448,9 +475,36 @@ class ExpectedMembership {
     }
   }
 
+  /// With [isListMissing] the list does not exist yet or no longer.
+  SharingView viewOf(
+    String userName, {
+    required String? listId,
+    required String? joinInvitationId,
+    required int serverTime,
+    bool isListMissing = false,
+  }) => (
+    access: listId == null
+        ? null
+        : isListMissing
+        ? ScopeAccess.missingScope
+        : accessOf(userName, listId),
+    joinRejection: joinInvitationId == null
+        ? null
+        : isListMissing
+        ? 'invitation-not-found'
+        : _rejectionOfJoin(
+            userName,
+            invitationId: joinInvitationId,
+            serverTime: serverTime,
+          ),
+    isInvitationOpen: (invitationId) =>
+        !isListMissing &&
+        (_invitations[invitationId]?.isOpenAt(serverTime) ?? false),
+  );
+
   /// The problem a join of the user ends with, null if it succeeds. The preview
   /// of the invitation ends with the same.
-  String? rejectionOfJoin(
+  String? _rejectionOfJoin(
     String userName, {
     required String invitationId,
     required int serverTime,
@@ -468,10 +522,6 @@ class ExpectedMembership {
         ? 'invitation-expired'
         : null;
   }
-
-  /// Whether the server still lists the invitation.
-  bool isInvitationOpen(String invitationId, {required int serverTime}) =>
-      _invitations[invitationId]?.isOpenAt(serverTime) ?? false;
 
   /// Whether the operation repeats one the server has decided about.
   bool isRepetition(MembershipOperation operation) =>
@@ -502,7 +552,7 @@ class ExpectedMembership {
       if (isScopeMissing) {
         return 'invitation-not-found';
       }
-      return rejectionOfJoin(
+      return _rejectionOfJoin(
         userName,
         invitationId: invitationId!,
         serverTime: serverTime,

@@ -3,7 +3,6 @@ import 'package:app/app/core/sync/protocol/sync_response.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../device/device_snapshot.dart';
-import '../recording/membership/membership_operation.dart';
 import '../recording/sync_book.dart';
 import 'device_observation.dart';
 import 'expected_state.dart';
@@ -110,27 +109,18 @@ class RunChecks {
     required DeviceObservation device,
     required DateTime serverTime,
   }) {
-    final SharingAttempt(:userName, :kind, :listId, :invitationId) = attempt;
-    final serverMilliseconds = serverTime.millisecondsSinceEpoch;
+    final listId = attempt.listId;
     _failWith([
       ...checkSharingRequests(attempt),
       ...checkSharingOutcome(
         attempt,
-        access: listId == null
-            ? null
-            : _expectedState.accessOf(userName, listId),
-        isListShown: device.snapshot['shopping_lists']!.containsKey(listId),
-        joinRejection: kind == MembershipOperationKind.join
-            ? _expectedState.rejectionOfJoin(
-                userName,
-                invitationId: invitationId!,
-                serverTime: serverMilliseconds,
-              )
-            : null,
-        isInvitationOpen: (invitationId) => _expectedState.isInvitationOpen(
-          invitationId,
-          serverTime: serverMilliseconds,
+        view: _expectedState.viewOf(
+          attempt.userName,
+          listId: listId,
+          joinInvitationId: attempt.joinInvitationId,
+          serverTime: serverTime.millisecondsSinceEpoch,
         ),
+        isListShown: device.snapshot['shopping_lists']!.containsKey(listId),
         exchanges: _book.exchanges,
       ),
     ]);

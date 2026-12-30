@@ -10,7 +10,6 @@ import '../expected_rows.dart';
 import '../expected_state.dart';
 import '../membership/expected_member.dart';
 import '../membership/expected_membership.dart';
-import '../membership/sharing_effect.dart';
 import '../rules/decision_rules.dart';
 import '../rules/notice_rule.dart';
 import 'commit_range.dart';
@@ -20,13 +19,6 @@ import 'sharing_overlap.dart';
 /// What the server decided and answered in one exchange, explained by one order
 /// in which it can have processed the requests, and what no order explains.
 typedef ExplainedAnswer = ({AnswerAccess access, List<String> problems});
-
-/// What a device can have found at the end of an operation on a list.
-typedef ListView = ({
-  ScopeAccess? access,
-  String? joinRejection,
-  bool Function(String invitationId) isInvitationOpen,
-});
 
 typedef _State = ({
   ExpectedMembership membership,
@@ -54,23 +46,10 @@ typedef _State = ({
 /// the operations is open too. Everything that shows whether the list existed
 /// narrows it. No window outlives [settle].
 class MembershipHistory {
-  MembershipHistory({
-    required EntryReference Function(
-      String scopeId,
-      String userName,
-      MembershipOperation? operation,
-    )
-    referenceTo,
-    required void Function(SharingEffect effect) onSharingEffect,
+  MembershipHistory(
+    ExpectedMembership membership, {
     required this._onSharingOverlap,
-  }) : _states = [
-         _firstState(
-           ExpectedMembership(
-             referenceTo: referenceTo,
-             onSharingEffect: onSharingEffect,
-           ),
-         ),
-       ];
+  }) : _states = [_firstState(membership)];
 
   final void Function(SharingOverlap overlap) _onSharingOverlap;
   List<_State> _states;
@@ -79,10 +58,9 @@ class MembershipHistory {
 
   /// Both by the user.
   final _personalScopeIds = <String, String>{};
-  final _profiles = <String, Map<String, Object?>>{};
+  final _nameConfirmations = <String, bool>{};
 
   final _usersWithFirstList = <String>{};
-  var _endedAccountCount = 0;
 
   static _State _firstState(ExpectedMembership membership) =>
       (membership: membership, start: null, operation: null);
@@ -140,29 +118,24 @@ class MembershipHistory {
       for (final record in block.records) {
         if (record.dataType == accountProfile) {
           final fields = record.fields! as Map<String, Object?>;
-          _profiles.putIfAbsent(userName, () => fields);
+          _nameConfirmations.putIfAbsent(
+            userName,
+            () => fields['displayNameConfirmed']! as bool,
+          );
           _latest.learnDisplayName(userName, fields['displayName']! as String);
         }
       }
       return _personalScopeIds.putIfAbsent(userName, () => scopeId) == scopeId;
     }
-    for (final member in block.members) {
-      if (member.isOwn) {
-        _latest.learnDisplayName(userName, member.name);
-      }
-    }
+    _latest.learnOwnName(block, viewer: userName);
     if (_latest.hasScope(scopeId)) {
       return true;
     }
-    final isFirstList = switch (block.records) {
-      [SyncRecord(dataType: shoppingList, :final id, fields: {'name': ''})] =>
-        id == scopeId && _usersWithFirstList.add(userName),
-      _ => false,
-    };
-    if (isFirstList) {
-      _latest.addScope(scopeId, ownerName: userName);
+    if (!isFirstList(block) || !_usersWithFirstList.add(userName)) {
+      return false;
     }
-    return isFirstList;
+    _latest.addScope(scopeId, ownerName: userName);
+    return true;
   }
 
   /// Has to see every operation in its order, each before the answers that
@@ -218,10 +191,7 @@ class MembershipHistory {
       operation: span,
     ));
     if (isRename) {
-      _profiles[operation.userName] = {
-        'displayName': operation.displayName,
-        'displayNameConfirmed': true,
-      };
+      _nameConfirmations[operation.userName] = true;
     }
   }
 
@@ -236,6 +206,8 @@ class MembershipHistory {
     var earliest = window.first;
     final beforeResults = <ScopeAccess>[];
     for (final (index, result) in response.results.indexed) {
+      final precedingResults = response.results.sublist(0, index);
+      final followingResults = response.results.sublist(index);
       final options = [
         for (final state in window)
           if (state >= earliest)
@@ -243,8 +215,8 @@ class MembershipHistory {
               result.command.scopeId,
               exchange: exchange,
               state: state,
-              precedingResults: response.results.sublist(0, index),
-              followingResults: response.results.sublist(index),
+              precedingResults: precedingResults,
+              followingResults: followingResults,
             ))
               (state: state, access: access),
       ];
@@ -292,7 +264,7 @@ class MembershipHistory {
 
   /// What the device of an attempt can have found while [span] lasted, after
   /// the operations of the attempt.
-  List<ListView> viewsAfter(
+  List<SharingView> viewsAfter(
     EventSpan span, {
     required String userName,
     required String? listId,
@@ -313,31 +285,13 @@ class MembershipHistory {
                   lastBefore: state,
                   firstAfter: state,
                 ))
-        if (presence == ScopePresence.present)
-          (
-            access: listId == null
-                ? null
-                : membership.accessOf(userName, listId),
-            joinRejection: joinInvitationId == null
-                ? null
-                : membership.rejectionOfJoin(
-                    userName,
-                    invitationId: joinInvitationId,
-                    serverTime: serverTime,
-                  ),
-            isInvitationOpen: (invitationId) => membership.isInvitationOpen(
-              invitationId,
-              serverTime: serverTime,
-            ),
-          )
-        else
-          (
-            access: ScopeAccess.missingScope,
-            joinRejection: joinInvitationId == null
-                ? null
-                : 'invitation-not-found',
-            isInvitationOpen: (_) => false,
-          ),
+        membership.viewOf(
+          userName,
+          listId: listId,
+          joinInvitationId: joinInvitationId,
+          serverTime: serverTime,
+          isListMissing: presence != ScopePresence.present,
+        ),
     ];
   }
 
@@ -380,9 +334,8 @@ class MembershipHistory {
       for (final scopeId in _latest.scopeIdsOf(userName))
         if (_latest.accessOf(userName, scopeId) == ScopeAccess.owner) scopeId,
     };
-    final formerName = 'deleted account ${++_endedAccountCount} of $userName';
-    _latest.endAccount(userName, formerName: formerName);
-    _profiles.remove(userName);
+    final formerName = _latest.endAccount(userName);
+    _nameConfirmations.remove(userName);
     _usersWithFirstList.remove(userName);
     return (endedScopeIds: endedScopeIds, formerName: formerName);
   }
@@ -406,15 +359,14 @@ class MembershipHistory {
         ).toJson();
     if (_personalScopeIds[userName] case final scopeId?) {
       addScope(scopeId, personalKind);
-      if (_profiles[userName] case final fields?) {
+      if (_nameConfirmations[userName] case final isConfirmed?) {
         snapshot[tableOf(accountProfile)]![scopeId] = rowOf(
           accountProfile,
           scopeId: scopeId,
           recordId: scopeId,
           fields: {
-            ...fields,
-            // A restore takes a change back.
             'displayName': _latest.displayNameOf(userName),
+            'displayNameConfirmed': isConfirmed,
           },
           createdAt: 0,
           changedAt: 0,
@@ -424,10 +376,7 @@ class MembershipHistory {
     }
     for (final scopeId in _latest.scopeIdsOf(userName)) {
       addScope(scopeId, shoppingList);
-      for (final MapEntry(key: memberId, value: member)
-          in _latest.memberRows(scopeId, viewer: userName).entries) {
-        snapshot[$SyncMembersTable.$name]!['$scopeId/$memberId'] = member;
-      }
+      _latest.addMembersTo(snapshot, scopeId, viewer: userName);
     }
     return snapshot;
   }
@@ -439,7 +388,6 @@ class MembershipHistory {
         state,
   ];
 
-  /// Null for the last state.
   CommitRange? _startAfter(int state) =>
       _states.elementAtOrNull(state + 1)?.start;
 
@@ -591,22 +539,23 @@ class MembershipHistory {
     };
   }
 
-  _Explanation _explainWith(
+  /// Which of the lists created or deleted since [settle] the answer shows in
+  /// the [state], and for which of them it proves that.
+  ({
+    Map<String, ScopePresence> presences,
+    Map<String, ScopePresence> provenPresences,
+  })
+  _readPresences(
     int state,
     SyncExchange exchange,
     RecordedResponse response, {
     required Set<String> knownScopeIds,
+    required Set<String> scopeIdsOfUser,
   }) {
-    final SyncExchange(:deviceName, :userName) = exchange;
-    final membership = _states[state].membership;
     final blockIds = {for (final block in response.scopes) block.scopeId};
-    final removedIds = {
-      for (final scope in response.removedScopes) scope.scopeId,
-    };
-    // The token names every scope of the user.
-    final tokenIds = response.tokenState.scopeVersions.keys.toSet();
-    final showsKnown = exchange.hasToken || !response.coversAllScopes;
-
+    final removedIds = _removedIdsOf(response);
+    final tokenIds = _tokenIdsOf(response);
+    final showsKnown = tellsLosses(exchange, response);
     final presences = <String, ScopePresence>{};
     final provenPresences = <String, ScopePresence>{};
     for (final scopeId in {..._creations.keys, ..._deletions.keys}) {
@@ -634,18 +583,37 @@ class MembershipHistory {
           tokenIds.isNotEmpty ||
           showsKnown && knownScopeIds.contains(scopeId);
       // A missing list may not exist yet or no longer.
-      if (isTold &&
-          fitting.length <= 1 &&
-          membership.scopeIdsOf(userName).contains(scopeId)) {
+      if (isTold && fitting.length <= 1 && scopeIdsOfUser.contains(scopeId)) {
         provenPresences[scopeId] = presence;
       }
     }
+    return (presences: presences, provenPresences: provenPresences);
+  }
+
+  _Explanation _explainWith(
+    int state,
+    SyncExchange exchange,
+    RecordedResponse response, {
+    required Set<String> knownScopeIds,
+  }) {
+    final SyncExchange(:deviceName, :userName) = exchange;
+    final membership = _states[state].membership;
+    final scopeIdsOfUser = membership.scopeIdsOf(userName);
+    final removedIds = _removedIdsOf(response);
+    final tokenIds = _tokenIdsOf(response);
+    final (:presences, :provenPresences) = _readPresences(
+      state,
+      exchange,
+      response,
+      knownScopeIds: knownScopeIds,
+      scopeIdsOfUser: scopeIdsOfUser,
+    );
     bool isPresent(String scopeId) =>
         (presences[scopeId] ?? ScopePresence.present) == ScopePresence.present;
 
     final visibleIds = {
       ?_personalScopeIds[userName],
-      ...membership.scopeIdsOf(userName).where(isPresent),
+      ...scopeIdsOfUser.where(isPresent),
     };
     final readings = <MembersReading>[];
     final problems = <String>[];
@@ -764,6 +732,15 @@ class MembershipHistory {
     }
   }
 }
+
+Set<String> _removedIdsOf(RecordedResponse response) => {
+  for (final scope in response.removedScopes) scope.scopeId,
+};
+
+/// The token names every scope of the user.
+Set<String> _tokenIdsOf(RecordedResponse response) => {
+  ...response.tokenState.scopeVersions.keys,
+};
 
 /// How one state of the window explains an answer.
 class _Explanation {

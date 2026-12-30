@@ -5,6 +5,10 @@ import 'package:app/app/core/sync/sync_notice.dart';
 import '../../recording/sync_book.dart';
 import '../device_observation.dart';
 
+/// Without a token the server cannot know what the device has.
+bool tellsLosses(SyncExchange exchange, RecordedResponse response) =>
+    exchange.hasToken || !response.coversAllScopes;
+
 /// An answer removes exactly what its user no longer sees, also a lost one. The
 /// device knows the [knownScopeIds] from its last received answer, whose token
 /// it sent, and has to have the [visibleScopeIds] after this one.
@@ -21,8 +25,7 @@ List<String> checkRemovals(
     for (final command in exchange.commands) command.scopeId,
   };
   return [
-    // Without a token the server cannot know what the device has.
-    if (exchange.hasToken || !response.coversAllScopes)
+    if (tellsLosses(exchange, response))
       for (final scopeId in knownScopeIds)
         if (!visibleScopeIds.contains(scopeId) &&
             !removedScopeIds.contains(scopeId))
