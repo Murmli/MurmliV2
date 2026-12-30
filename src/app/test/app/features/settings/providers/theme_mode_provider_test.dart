@@ -29,6 +29,17 @@ void main() {
       },
     );
 
+    test('select applies the theme mode before it is stored', () async {
+      final container = createContainer(await createPreferences());
+
+      final selection = container
+          .read(appThemeModeProvider.notifier)
+          .select(ThemeMode.dark);
+
+      expect(container.read(appThemeModeProvider), ThemeMode.dark);
+      await selection;
+    });
+
     test('build with unknown stored value falls back to system', () async {
       final container = createContainer(
         await createPreferences({PreferenceKeys.themeMode: 'sepia'}),

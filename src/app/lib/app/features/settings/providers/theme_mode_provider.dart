@@ -17,9 +17,9 @@ class AppThemeMode extends _$AppThemeMode {
   }
 
   Future<void> select(ThemeMode themeMode) async {
+    state = themeMode;
     await ref
         .read(sharedPreferencesProvider)
         .setString(PreferenceKeys.themeMode, themeMode.name);
-    state = themeMode;
   }
 }
