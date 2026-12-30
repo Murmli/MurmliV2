@@ -9,6 +9,7 @@ import 'generated/schema.dart';
 import 'generated/schema_v1.dart' as v1;
 import 'generated/schema_v10.dart' as v10;
 import 'generated/schema_v11.dart' as v11;
+import 'generated/schema_v12.dart' as v12;
 import 'generated/schema_v2.dart' as v2;
 import 'generated/schema_v3.dart' as v3;
 import 'generated/schema_v4.dart' as v4;
@@ -948,6 +949,81 @@ void main() {
         expect(await newDb.select(newDb.syncCommands).get(), [
           v11.SyncCommandsData.fromJson(oldCommand.toJson()),
         ]);
+        final state = await newDb.select(newDb.syncStates).getSingle();
+        expect(
+          (
+            state.accountId,
+            state.deviceId,
+            state.token,
+            state.localStateGeneration,
+            state.firstSyncCompleted,
+          ),
+          ('account', 'device', null, 3, 1),
+        );
+      },
+    );
+  });
+
+  test('migration from v11 to v12 keeps the lists, the items and the queue, '
+      'adds no credits and discards the token', () async {
+    const oldList = v11.ShoppingListsData(id: 'list', name: 'Groceries');
+    const oldItem = v11.ShoppingListItemsData(
+      id: 'item',
+      scopeId: 'list',
+      name: 'Milk',
+      quantity: 2,
+      unit: 'liter',
+      category: 'dairy',
+      checked: 1,
+      language: 'de',
+      createdAt: 1,
+      changedAt: 2,
+      changedBy: 'member',
+      aiPending: 1,
+    );
+    const oldCommand = v11.SyncCommandsData(
+      sequence: 1,
+      id: 'item-command',
+      kind: 'setFields',
+      scopeId: 'list',
+      dataType: 'shoppingListItem',
+      recordId: 'item',
+      fields: '{"checked":true}',
+      time: 4,
+      failedAttempts: 0,
+    );
+    const oldState = v11.SyncStatesData(
+      id: 1,
+      accountId: 'account',
+      deviceId: 'device',
+      token: 'token',
+      clockOffsetMilliseconds: 0,
+      localStateGeneration: 2,
+      firstSyncCompleted: 1,
+    );
+
+    await verifier.testWithDataIntegrity(
+      oldVersion: 11,
+      newVersion: 12,
+      createOld: v11.DatabaseAtV11.new,
+      createNew: v12.DatabaseAtV12.new,
+      openTestedDatabase: AppDatabase.new,
+      createItems: (batch, oldDb) => batch
+        ..insert(oldDb.shoppingLists, oldList)
+        ..insert(oldDb.shoppingListItems, oldItem)
+        ..insert(oldDb.syncCommands, oldCommand)
+        ..insert(oldDb.syncStates, oldState),
+      validateItems: (newDb) async {
+        expect(await newDb.select(newDb.shoppingLists).get(), [
+          v12.ShoppingListsData.fromJson(oldList.toJson()),
+        ]);
+        expect(await newDb.select(newDb.shoppingListItems).get(), [
+          v12.ShoppingListItemsData.fromJson(oldItem.toJson()),
+        ]);
+        expect(await newDb.select(newDb.syncCommands).get(), [
+          v12.SyncCommandsData.fromJson(oldCommand.toJson()),
+        ]);
+        expect(await newDb.select(newDb.creditSnapshots).get(), isEmpty);
         final state = await newDb.select(newDb.syncStates).getSingle();
         expect(
           (

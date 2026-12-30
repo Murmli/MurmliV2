@@ -138,6 +138,15 @@ void main() {
             categories: const ['frozen'],
           ),
         );
+    await database
+        .into(database.creditSnapshots)
+        .insert(
+          CreditSnapshotsCompanion.insert(
+            id: const Value(1),
+            response: '{"balance":5}',
+            fetchedAt: 1,
+          ),
+        );
   }
 
   setUp(() {
