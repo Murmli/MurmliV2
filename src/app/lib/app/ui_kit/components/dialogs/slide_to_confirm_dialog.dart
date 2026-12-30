@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../sheets/close_overlay_once.dart';
 import 'dialog_frame.dart';
 import 'slide_to_confirm.dart';
 
@@ -42,17 +43,19 @@ Future<bool> showSlideToConfirmDialog(
   required String message,
   required String cancelLabel,
   required String slideLabel,
-}) async =>
-    await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => SlideToConfirmDialog(
-        icon: icon,
-        title: title,
-        message: message,
-        cancelLabel: cancelLabel,
-        slideLabel: slideLabel,
-        onConfirmed: () => Navigator.of(dialogContext).pop(true),
-        onCancel: () => Navigator.of(dialogContext).pop(false),
-      ),
-    ) ??
-    false;
+}) async {
+  final close = closeOverlayOnce<bool>();
+  return await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => SlideToConfirmDialog(
+          icon: icon,
+          title: title,
+          message: message,
+          cancelLabel: cancelLabel,
+          slideLabel: slideLabel,
+          onConfirmed: () => close(dialogContext, true),
+          onCancel: () => close(dialogContext, false),
+        ),
+      ) ??
+      false;
+}

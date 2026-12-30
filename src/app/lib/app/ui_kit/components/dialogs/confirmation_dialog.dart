@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../sheets/close_overlay_once.dart';
 import '../sheets/overlay_route_settings.dart';
 import 'dialog_frame.dart';
 
@@ -49,19 +50,21 @@ Future<bool> showConfirmationDialog(
   required String confirmLabel,
   DialogTone tone = DialogTone.brand,
   RouteSettings? routeSettings,
-}) async =>
-    await showDialog<bool>(
-      context: context,
-      routeSettings: overlayRouteSettings(context, routeSettings),
-      builder: (dialogContext) => ConfirmationDialog(
-        icon: icon,
-        tone: tone,
-        title: title,
-        message: message,
-        cancelLabel: cancelLabel,
-        confirmLabel: confirmLabel,
-        onConfirm: () => Navigator.of(dialogContext).pop(true),
-        onCancel: () => Navigator.of(dialogContext).pop(false),
-      ),
-    ) ??
-    false;
+}) async {
+  final close = closeOverlayOnce<bool>();
+  return await showDialog<bool>(
+        context: context,
+        routeSettings: overlayRouteSettings(context, routeSettings),
+        builder: (dialogContext) => ConfirmationDialog(
+          icon: icon,
+          tone: tone,
+          title: title,
+          message: message,
+          cancelLabel: cancelLabel,
+          confirmLabel: confirmLabel,
+          onConfirm: () => close(dialogContext, true),
+          onCancel: () => close(dialogContext, false),
+        ),
+      ) ??
+      false;
+}
