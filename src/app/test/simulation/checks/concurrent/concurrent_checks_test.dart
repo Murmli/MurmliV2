@@ -2,6 +2,7 @@ import 'package:app/app/core/database/app_database.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../device/device_snapshot.dart';
+import '../../recording/order/event_span.dart';
 import '../device_observation.dart';
 import '../expected_rows.dart';
 import '../recorded_exchanges.dart';
@@ -52,7 +53,12 @@ void main() {
 
   setUp(() {
     recorder = ExchangeRecorder();
-    checks = ConcurrentChecks(recorder.book, onRejection: (_) {});
+    checks = ConcurrentChecks(
+      recorder.book,
+      onRejection: (_) {},
+      onSharingEffect: (_) {},
+      onSharingOverlap: (_) {},
+    );
   });
 
   DeviceSnapshot listNamed(String name) {
@@ -91,6 +97,12 @@ void main() {
     queuedCommandIds: queuedCommandIds,
   );
 
+  void createList() =>
+      recorder.record(deviceName: 'another device', commands: [_createList]);
+
+  void namePersonalScope() =>
+      recorder.record(deviceName: 'another device', scopes: [personalBlock()]);
+
   /// The answer to [deviceName] that names the list as [name].
   void receiveList(String deviceName, String name, {bool isReceived = true}) =>
       recorder.record(
@@ -110,6 +122,8 @@ void main() {
   );
 
   group('shown state', () {
+    setUp(createList);
+
     test('checkBatch_AnswersToAnotherDevice_DoNotCount', () {
       receiveList('device a', 'Einkauf');
       receiveList('device b', 'Markt');
@@ -169,6 +183,7 @@ void main() {
 
   group('parked command', () {
     setUp(() {
+      createList();
       receiveList('device a', 'Einkauf');
       recorder.park(_rename);
     });
@@ -212,6 +227,37 @@ void main() {
     });
   });
 
+  test('checkBatch_AnswerFromBeforeOrAfterAListOfOneRequest_ProvesNeither', () {
+    const listId = '3b1c0f7a-94d2-4c1e-8f60-5d2e7a9b4c18';
+    final create = listCommand(
+      'create',
+      kind: 'create',
+      listId: listId,
+      fields: {'name': 'Einkauf'},
+    );
+    final delete = listCommand('delete', kind: 'delete', listId: listId);
+    void answerNaming(Set<String> scopeIds) => recorder.record(
+      deviceName: 'another device',
+      scopes: [if (scopeIds.contains(listId)) listBlock(listId)],
+      token: tokenOf({
+        for (final scopeId in scopeIds) scopeId: (epoch: 1, version: 1),
+      }),
+    );
+    recorder.record(scopes: [personalBlock(scopeId: _uuid)]);
+    final begin = recorder.book.takeTick();
+    answerNaming({_uuid});
+    answerNaming({_uuid, listId});
+    recorder.record(
+      commands: [create, delete],
+      span: EventSpan(begin, recorder.book.takeTick()),
+    );
+
+    expect(
+      () => checks.checkBatch([observed(isSignedIn: false)]),
+      returnsNormally,
+    );
+  });
+
   group('versions', () {
     void receiveVersion(int version) =>
         recorder.record(token: tokenOf({_uuid: (epoch: 1, version: version)}));
@@ -247,10 +293,24 @@ void main() {
         );
 
     test('checkBatch_NoAccessRecordedBeforeTheDeletion_IsJustified', () {
+      createList();
+      recorder.overlap(() {
+        rejectRename();
+        recorder.record(deviceName: 'device b', commands: [_deleteList]);
+      });
+
+      expect(() => checks.checkBatch([observed()]), returnsNormally);
+    });
+
+    test('checkBatch_NoAccessThatEndedBeforeTheDeletion_IsReported', () {
+      createList();
       rejectRename();
       recorder.record(deviceName: 'device b', commands: [_deleteList]);
 
-      expect(() => checks.checkBatch([observed()]), returnsNormally);
+      expect(
+        () => checks.checkBatch([observed()]),
+        reports(['decisions', 'rename', 'noAccess without a cause']),
+      );
     });
 
     test('checkBatch_NoAccessWithoutDeletionInTheBatch_IsReported', () {
@@ -263,8 +323,11 @@ void main() {
     });
 
     test('checkBatch_RejectionWithoutNotice_IsReported', () {
-      rejectRename(removedScopes: const []);
-      recorder.record(deviceName: 'device b', commands: [_deleteList]);
+      createList();
+      recorder.overlap(() {
+        rejectRename(removedScopes: const []);
+        recorder.record(deviceName: 'device b', commands: [_deleteList]);
+      });
 
       expect(
         () => checks.checkBatch([observed()]),
@@ -311,6 +374,23 @@ void main() {
       );
     });
 
+    test('checkBatch_AnswerFromBeforeTheClockChange_CorrectsNothing', () {
+      recorder.record();
+      noteStep('device a');
+      checks.noteClockChange('device a');
+      noteStep('device a');
+      checks.checkBatch([observed()]);
+      noteStep('device a', queuedCommandIds: ['rename']);
+      rejectRenameAhead();
+
+      expect(
+        () => checks.checkBatch([
+          observed(notices: [notice]),
+        ]),
+        returnsNormally,
+      );
+    });
+
     test('checkBatch_WrittenAfterAnAnswerOfTheSameBatch_IsReported', () {
       checks.noteClockChange('device a');
       recorder.record();
@@ -329,6 +409,8 @@ void main() {
   });
 
   group('clock jump', () {
+    setUp(createList);
+
     final notice = SyncNoticeRow(
       id: 1,
       kind: 'rejectedCommand',
@@ -437,9 +519,12 @@ void main() {
     test('checkBatch_LostListRecreatedInTheSameBatch_MayBeMissedBefore', () {
       takeSnapshot();
       recorder.record(commands: [_createList], isReceived: false);
+      receiveList('device b', 'Einkauf');
       restore();
-      recreateList();
-      loseList();
+      recorder.overlap(() {
+        recreateList();
+        loseList();
+      });
 
       expect(checkBatch, returnsNormally);
     });
@@ -469,9 +554,15 @@ void main() {
     test('noteServerRestore_JustlyIgnoredSinceTheSnapshot_IsDone', () {
       recorder.record(commands: [_createList]);
       takeSnapshot();
-      recorder
-        ..record(commands: [_deleteList])
-        ..record(commands: [_rename], results: [resultOf(_rename, 'ignored')]);
+      recorder.overlap(
+        () => recorder
+          ..record(commands: [_deleteList])
+          ..record(
+            deviceName: 'device b',
+            commands: [_rename],
+            results: [resultOf(_rename, 'ignored')],
+          ),
+      );
       restore();
       recorder.record(
         scopes: [
@@ -486,87 +577,91 @@ void main() {
       );
     });
 
-    final ignoringSources = <String, void Function()>{
-      'server': () => checks.noteServerWrite(
-        serverWriteOf(_renameNote, 'ignored'),
-        userName: defaultUserName,
-      ),
-      'device': () => recorder.record(
-        deviceName: 'device b',
-        commands: [_renameNote],
-        results: [resultOf(_renameNote, 'ignored')],
-        token: newToken,
-      ),
-    };
+    group('note', () {
+      setUp(namePersonalScope);
 
-    void recreateNote() =>
-        recorder.record(commands: [_createNote], token: newToken);
+      final ignoringSources = <String, void Function()>{
+        'server': () => checks.noteServerWrite(
+          serverWriteOf(_renameNote, 'ignored'),
+          userName: defaultUserName,
+        ),
+        'device': () => recorder.record(
+          deviceName: 'device b',
+          commands: [_renameNote],
+          results: [resultOf(_renameNote, 'ignored')],
+          token: newToken,
+        ),
+      };
 
-    for (final MapEntry(key: source, value: ignoreRename)
-        in ignoringSources.entries) {
-      test('endAccount_IgnoredOnALostNoteRecreatedInTheSameBatch_Passes, '
-          'from: $source', () {
-        takeSnapshot();
-        recorder.record(commands: [_createNote], isReceived: false);
-        restore();
-        recreateNote();
-        ignoreRename();
+      void recreateNote() =>
+          recorder.record(commands: [_createNote], token: newToken);
 
-        expect(() => checks.endAccount(defaultUserName), returnsNormally);
-      });
+      for (final MapEntry(key: source, value: ignoreRename)
+          in ignoringSources.entries) {
+        test('endAccount_IgnoredOnALostNoteRecreatedInTheSameBatch_Passes, '
+            'from: $source', () {
+          takeSnapshot();
+          recorder.record(commands: [_createNote], isReceived: false);
+          restore();
+          recreateNote();
+          ignoreRename();
 
-      test('endAccount_IgnoredOnALostNoteRecreatedInALaterBatch_Passes, '
-          'from: $source', () {
-        takeSnapshot();
-        recorder.record(commands: [_createNote], isReceived: false);
-        restore();
-        ignoreRename();
-        checks.checkBatch([]);
-        recreateNote();
+          expect(() => checks.endAccount(defaultUserName), returnsNormally);
+        });
 
-        expect(() => checks.endAccount(defaultUserName), returnsNormally);
-      });
+        test('endAccount_IgnoredOnALostNoteRecreatedInALaterBatch_Passes, '
+            'from: $source', () {
+          takeSnapshot();
+          recorder.record(commands: [_createNote], isReceived: false);
+          restore();
+          ignoreRename();
+          checks.checkBatch([]);
+          recreateNote();
 
-      test('endAccount_IgnoredOnALostNoteRecreatedInAnEarlierBatch_'
-          'IsReported, from: $source', () {
-        takeSnapshot();
-        recorder.record(commands: [_createNote], isReceived: false);
-        restore();
-        recreateNote();
-        checks.checkBatch([]);
-        ignoreRename();
+          expect(() => checks.endAccount(defaultUserName), returnsNormally);
+        });
 
-        expect(
-          () => checks.endAccount(defaultUserName),
-          reports(['ignored', 'rename note', 'should have won']),
-        );
-      });
+        test('endAccount_IgnoredOnALostNoteRecreatedInAnEarlierBatch_'
+            'IsReported, from: $source', () {
+          takeSnapshot();
+          recorder.record(commands: [_createNote], isReceived: false);
+          restore();
+          recreateNote();
+          checks.checkBatch([]);
+          ignoreRename();
 
-      test('endAccount_IgnoredOnANoteOfTheSnapshot_IsReported, '
-          'from: $source', () {
-        recorder.record(commands: [_createNote]);
-        takeSnapshot();
-        restore();
-        ignoreRename();
+          expect(
+            () => checks.endAccount(defaultUserName),
+            reports(['ignored', 'rename note', 'should have won']),
+          );
+        });
 
-        expect(
-          () => checks.endAccount(defaultUserName),
-          reports(['ignored', 'rename note', 'should have won']),
-        );
-      });
+        test('endAccount_IgnoredOnANoteOfTheSnapshot_IsReported, '
+            'from: $source', () {
+          recorder.record(commands: [_createNote]);
+          takeSnapshot();
+          restore();
+          ignoreRename();
 
-      test('endAccount_IgnoredOnANoteWithoutRestore_IsReported, '
-          'from: $source', () {
-        takeSnapshot();
-        recorder.record(commands: [_createNote], token: newToken);
-        ignoreRename();
+          expect(
+            () => checks.endAccount(defaultUserName),
+            reports(['ignored', 'rename note', 'should have won']),
+          );
+        });
 
-        expect(
-          () => checks.endAccount(defaultUserName),
-          reports(['ignored', 'rename note', 'should have won']),
-        );
-      });
-    }
+        test('endAccount_IgnoredOnANoteWithoutRestore_IsReported, '
+            'from: $source', () {
+          takeSnapshot();
+          recorder.record(commands: [_createNote], token: newToken);
+          ignoreRename();
+
+          expect(
+            () => checks.endAccount(defaultUserName),
+            reports(['ignored', 'rename note', 'should have won']),
+          );
+        });
+      }
+    });
 
     test('checkBatch_CommandRejectedSinceTheSnapshot_MayBeApplied', () {
       recorder.record(commands: [_createList]);
@@ -727,6 +822,22 @@ void main() {
       );
     });
 
+    test('checkBatch_SecondListNobodyCreated_IsReported', () {
+      receiveOtherList();
+      recorder.record(
+        deviceName: 'device b',
+        userName: 'user 2',
+        scopes: [
+          listBlock('second list', records: [listRecord('second list')]),
+        ],
+      );
+
+      expect(
+        () => checks.checkBatch([observed()]),
+        reports(['access', 'device b', 'unknown scope second list']),
+      );
+    });
+
     test('checkBatch_ListOfAnotherUser_IsReported', () {
       receiveList('device a', '');
       recorder.record(
@@ -737,11 +848,12 @@ void main() {
 
       expect(
         () => checks.checkBatch([observed(snapshot: listNamed(''))]),
-        reports(['access', 'device b of user 2', 'scope list of user 1']),
+        reports(['access', 'device b of user 2', 'scope list']),
       );
     });
 
     test('noteServerWrite_InAScopeOfAnotherUser_IsReported', () {
+      namePersonalScope();
       recorder.record(commands: [_createNote]);
       checks.checkBatch([observed()]);
 
@@ -750,7 +862,7 @@ void main() {
           serverWriteOf(_renameNote, 'applied'),
           userName: 'user 2',
         ),
-        reports(['access', 'scope $personalScopeId of user 1']),
+        reports(['access', 'user 2', 'scope $personalScopeId']),
       );
     });
 

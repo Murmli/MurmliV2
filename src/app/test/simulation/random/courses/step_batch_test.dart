@@ -284,19 +284,20 @@ void main() {
     expect(runs, contains((hasClockJump: false, hasRestore: true)));
   });
 
-  test('drawSteps_OnlySequentialWithoutOtherEvents_SharesLists', () {
-    bool sharesLists(int seed, SimulationMode mode) => draw(
-      seed,
-      count: 100,
-      mode: mode,
-    ).any((drawn) => drawn.sharing != null);
-
-    expect(sharesLists(2, SimulationMode.sequential), isTrue);
-    expect(sharesLists(2, SimulationMode.concurrent), isFalse);
-    expect(sharesLists(2, SimulationMode.overlapping), isFalse);
+  test('drawSteps_AnyMode_SharesListsAtTheSameSteps', () {
     // Seed 1 jumps and deletes an account, seed 4 goes back to a snapshot.
-    expect(sharesLists(1, SimulationMode.sequential), isFalse);
-    expect(sharesLists(4, SimulationMode.sequential), isFalse);
+    for (final seed in [1, 2, 4]) {
+      final sharing = [
+        for (final drawn in draw(seed, count: 100)) drawn.sharing,
+      ];
+      expect(sharing, contains(isNotNull));
+      for (final mode in SimulationMode.values) {
+        expect(
+          draw(seed, count: 100, mode: mode).map((drawn) => drawn.sharing),
+          sharing,
+        );
+      }
+    }
   });
 
   test('drawSteps_AnyMode_DrawsTheSameServerEvents', () {

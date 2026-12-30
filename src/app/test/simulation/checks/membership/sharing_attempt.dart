@@ -68,6 +68,9 @@ class SharingAttempt {
   /// device shows after inviting.
   final String? invitationId;
 
+  String? get joinInvitationId =>
+      kind == MembershipOperationKind.join ? invitationId : null;
+
   /// The invitation to the list the device remembered before.
   final String? rememberedInvitationId;
 

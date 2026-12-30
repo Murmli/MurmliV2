@@ -171,7 +171,10 @@ void main() {
       expect(operation.operationId, isNull);
       expect(operation.isApplied, isTrue);
       expect(operation.isReceived, isTrue);
-      expect(operation.precedingExchangeCount, device.book.exchanges.length);
+      expect(
+        device.book.exchanges.last.span.endedBefore(operation.span),
+        isTrue,
+      );
     });
 
     test('the time of the server and the commands of the list that still '

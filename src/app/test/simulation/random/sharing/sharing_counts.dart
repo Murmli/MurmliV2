@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../checks/history/sharing_overlap.dart';
 import '../../checks/membership/sharing_attempt.dart';
 import '../../checks/membership/sharing_effect.dart';
 import '../../environment/network_fault.dart';
@@ -46,7 +47,11 @@ class SharingCounts {
         sharingRoundFaults,
         total: total?.roundFaults,
       ),
-      effects = OccurrenceCounts(SharingEffect.values, total: total?.effects);
+      effects = OccurrenceCounts(SharingEffect.values, total: total?.effects),
+      overlaps = OccurrenceCounts(
+        SharingOverlap.values,
+        total: total?.overlaps,
+      );
 
   final OccurrenceCounts<MembershipOperationKind> operations;
   final OccurrenceCounts<SharingDecision> decisions;
@@ -54,6 +59,7 @@ class SharingCounts {
   final OccurrenceCounts<SharingFault> requestFaults;
   final OccurrenceCounts<NetworkFault> roundFaults;
   final OccurrenceCounts<SharingEffect> effects;
+  final OccurrenceCounts<SharingOverlap> overlaps;
 
   void addAttempt(SharingAttempt attempt) {
     operations.add(attempt.kind);

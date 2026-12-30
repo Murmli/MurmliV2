@@ -19,6 +19,7 @@ import '../environment/network_fault.dart';
 import '../environment/request_hold.dart';
 import '../environment/sharing/invitation_secrets.dart';
 import '../environment/sharing/sharing_gate.dart';
+import '../random/sharing/operation_queue.dart';
 import '../recording/open_exchanges.dart';
 import '../recording/sync_book.dart';
 import '../simulated_device_setup.dart';
@@ -40,11 +41,13 @@ void main() {
   /// A device after its first sync, whose list still waits to be sent.
   Future<SimulatedDevice> deviceWithQueuedList({
     FutureOr<String> Function(String body)? answerSync,
+    int Function()? readSyncStatus,
   }) async {
     final api = await serveOnLoopback(
       (path, body) => path == '/v1/sync'
           ? (answerSync ?? server.process)(body)
           : jsonEncode({'id': accountId}),
+      readSyncStatus: readSyncStatus,
     );
     final device = await bootDevice(guard: guard, apiUrls: [addressOf(api)]);
     await device.signIn(signInEmail);
@@ -80,6 +83,28 @@ void main() {
 
         expect(sentCommandCounts(), [1, 1]);
         expect(device.ledger.openCommands, isEmpty);
+      });
+
+      test('lets the operations of others run and its own follow', () async {
+        final device = await deviceWithQueuedList();
+        final other = await deviceWithQueuedList();
+        final operations = OperationQueue();
+        final finished = <String>[];
+
+        await device.holdRound(
+          point,
+          step: device.synchronize,
+          meanwhile: () async {
+            expect(
+              () => operations.run(device, () async {}),
+              throwsA(isA<TestFailure>()),
+            );
+            await operations.run(other, () async => finished.add('other'));
+          },
+        );
+        await operations.run(device, () async => finished.add('own'));
+
+        expect(finished, ['other', 'own']);
       });
 
       test('with a fault may leave a change made meanwhile', () async {
@@ -202,8 +227,59 @@ void main() {
         expect(device.ledger.openCommands, isEmpty);
         await expectNoUnexpectedProblem(device);
       });
+
+      for (final (description, fault, end)
+          in <(String, NetworkFault?, Future<void> Function(SimulatedDevice))>[
+            ('a sign-out', null, (device) => device.signOut()),
+            ('a restart', null, (device) => device.restart()),
+            (
+              'a sign-out with another fault',
+              NetworkFault.commandFailed,
+              (device) => device.signOut(),
+            ),
+          ]) {
+        test('that ends with $description does not hide an error of the '
+            'server', () async {
+          var syncStatus = 200;
+          final device = await deviceWithQueuedList(
+            readSyncStatus: () => syncStatus,
+          );
+          syncStatus = 500;
+
+          await expectLater(
+            device.holdRound(
+              point,
+              step: () => device.synchronize(
+                fault: fault == null ? null : (fault: fault, target: 0),
+              ),
+              meanwhile: () => end(device),
+            ),
+            throwsA(
+              isA<StateError>().having(
+                (error) => error.message,
+                'message',
+                allOf(contains(device.name), contains('500')),
+              ),
+            ),
+          );
+        });
+      }
     });
   }
+
+  test('a round ends in the book once the server has answered, however late '
+      'the app learns of it', () async {
+    final device = await deviceWithQueuedList();
+    late final int heldTick;
+
+    await device.holdRound(
+      HoldPoint.beforeDelivery,
+      step: device.synchronize,
+      meanwhile: () async => heldTick = device.book.takeTick(),
+    );
+
+    expect(device.book.exchanges.last.span.end, lessThan(heldTick));
+  });
 
   /// Writes past the app, like an answer that is applied although it must not.
   Future<void> insertLateList(AppDatabase database) => database

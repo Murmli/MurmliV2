@@ -3,7 +3,6 @@ import 'package:app/app/core/sync/protocol/sync_response.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../device/device_snapshot.dart';
-import '../recording/membership/membership_operation.dart';
 import '../recording/sync_book.dart';
 import 'device_observation.dart';
 import 'expected_state.dart';
@@ -59,6 +58,7 @@ class RunChecks {
   /// acts.
   void noteClockJump() {
     final failures = _readNewExchanges();
+    _expectedState.noteClockJump();
     _resultRule.noteClockJump();
     _decisionRules.noteClockJump();
     _fullStateRule.noteClockJump();
@@ -78,7 +78,7 @@ class RunChecks {
   /// device acts. Every device keeps the state of its last answer.
   void noteServerRestore() {
     final failures = _readNewExchanges();
-    _expectedState = ExpectedState.copyOf(_stateInSnapshot);
+    _expectedState = _expectedState.restoredTo(_stateInSnapshot);
     _resultRule.noteServerRestore();
     _decisionRules.noteServerRestore();
     _identityRule.noteServerRestore();
@@ -109,27 +109,18 @@ class RunChecks {
     required DeviceObservation device,
     required DateTime serverTime,
   }) {
-    final SharingAttempt(:userName, :kind, :listId, :invitationId) = attempt;
-    final serverMilliseconds = serverTime.millisecondsSinceEpoch;
+    final listId = attempt.listId;
     _failWith([
       ...checkSharingRequests(attempt),
       ...checkSharingOutcome(
         attempt,
-        access: listId == null
-            ? null
-            : _expectedState.accessOf(userName, listId),
-        isListShown: device.snapshot['shopping_lists']!.containsKey(listId),
-        joinRejection: kind == MembershipOperationKind.join
-            ? _expectedState.rejectionOfJoin(
-                userName,
-                invitationId: invitationId!,
-                serverTime: serverMilliseconds,
-              )
-            : null,
-        isInvitationOpen: (invitationId) => _expectedState.isInvitationOpen(
-          invitationId,
-          serverTime: serverMilliseconds,
+        view: _expectedState.viewOf(
+          attempt.userName,
+          listId: listId,
+          joinInvitationId: attempt.joinInvitationId,
+          serverTime: serverTime.millisecondsSinceEpoch,
         ),
+        isListShown: device.snapshot['shopping_lists']!.containsKey(listId),
         exchanges: _book.exchanges,
       ),
     ]);
@@ -139,10 +130,11 @@ class RunChecks {
   /// all devices of the user signed out.
   void endAccount(String userName) {
     final failures = _readNewExchanges();
+    _decisionRules.noteEndedLists(_expectedState.endAccount(userName));
     _formerAccountRule.noteAccountEnd(
-      _book.exchanges.where((exchange) => exchange.userName == userName),
+      userName,
+      keptMemberIds: _expectedState.memberIdsByList,
     );
-    _expectedState.endAccount(userName);
     _failWith(failures);
   }
 
@@ -185,10 +177,8 @@ class RunChecks {
 
   List<String> _readNewExchanges() {
     final failures = <String>[];
-    for (final (index, exchange) in _book.exchanges.indexed.skip(
-      _readExchangeCount,
-    )) {
-      failures.addAll(_readNewOperations(precedingExchangeCount: index));
+    for (final exchange in _book.exchanges.skip(_readExchangeCount)) {
+      failures.addAll(_readNewOperations(before: exchange));
       // First, because the expected state cannot apply such an exchange.
       _failWith(_formerAccountRule.check(exchange));
       final access = _expectedState.apply(exchange);
@@ -202,9 +192,9 @@ class RunChecks {
       final visibleScopeIds = _expectedState.visibleScopeIds(exchange.userName);
       failures
         ..addAll(_resultRule.check(exchange, response))
-        ..addAll(_decisionRules.judge(exchange, response, access: access))
+        ..addAll(_decisionRules.judge(exchange, response, access: access!))
         ..addAll(
-          _noticeRule.checkRemovals(
+          checkRemovals(
             exchange,
             response,
             knownScopeIds: knownScopeIds,
@@ -229,20 +219,19 @@ class RunChecks {
       }
     }
     _readExchangeCount = _book.exchanges.length;
-    failures.addAll(
-      _readNewOperations(precedingExchangeCount: _readExchangeCount),
-    );
+    failures.addAll(_readNewOperations());
     return failures;
   }
 
-  List<String> _readNewOperations({required int precedingExchangeCount}) {
+  /// Without an exchange [before] which they ended all of them.
+  List<String> _readNewOperations({SyncExchange? before}) {
     final failures = <String>[];
     for (final operation
         in _book.membershipOperations
             .skip(_readOperationCount)
             .takeWhile(
               (operation) =>
-                  operation.precedingExchangeCount <= precedingExchangeCount,
+                  before == null || operation.span.endedBefore(before.span),
             )) {
       _readOperationCount++;
       failures.addAll(_waitingCommandRule.check(operation));

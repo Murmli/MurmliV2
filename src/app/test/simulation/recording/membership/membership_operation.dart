@@ -1,3 +1,5 @@
+import '../order/event_span.dart';
+
 enum MembershipOperationKind {
   /// Belongs to no list, but every member sees the name.
   changeDisplayName,
@@ -29,7 +31,7 @@ class MembershipOperation {
     required this.operationId,
     required this.rejection,
     required this.isReceived,
-    required this.precedingExchangeCount,
+    required this.span,
     required this.serverTime,
     required this.waitingCommandIds,
   });
@@ -61,8 +63,7 @@ class MembershipOperation {
 
   final bool isReceived;
 
-  /// The number of exchanges the book had when the operation was recorded.
-  final int precedingExchangeCount;
+  final EventSpan span;
 
   /// When the request was sent, in Unix milliseconds of the server.
   final int serverTime;

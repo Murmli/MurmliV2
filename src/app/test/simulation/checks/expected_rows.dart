@@ -12,6 +12,14 @@ extension ListCommand on SyncRequestCommand {
   bool get isListDeletion => dataType == shoppingList && kind == 'delete';
 }
 
+/// Whether the block can be the first list of an account, which the server
+/// creates by itself.
+bool isFirstList(SyncScopeBlock block) => switch (block.records) {
+  [SyncRecord(dataType: shoppingList, :final id, fields: {'name': ''})] =>
+    block.kind == shoppingList && id == block.scopeId,
+  _ => false,
+};
+
 typedef RecordKey = ({String dataType, String recordId});
 
 /// Names the server in failures of its own writes.

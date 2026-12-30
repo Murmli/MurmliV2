@@ -4,8 +4,6 @@ import '../../checks/run_checks.dart';
 import '../../device/simulated_device.dart';
 import '../../recording/sync_book.dart';
 import '../random_step.dart';
-import '../sharing/random_sharing.dart';
-import '../sharing/sharing_actions.dart';
 import 'drawn_step.dart';
 import 'run_course.dart';
 
@@ -18,12 +16,6 @@ class SequentialCourse extends RunCourse {
     onRejection: parts.counts.rejections.add,
     onSharingEffect: parts.counts.sharing.effects.add,
   );
-  late final _sharing = SharingActions(
-    actions: actions,
-    book: parts.simulation.book,
-    protocol: parts.protocol,
-    counts: parts.counts.sharing,
-  );
 
   @override
   void endAccount(String userName) => _checks.endAccount(userName);
@@ -34,11 +26,7 @@ class SequentialCourse extends RunCourse {
 
   @override
   Future<void> takeSteps(Iterable<DrawnStep> steps) async {
-    final drawnSteps = steps.toList();
-    if (drawnSteps.any((drawn) => drawn.sharing != null)) {
-      await _confirmDisplayNames();
-    }
-    for (final drawn in drawnSteps) {
+    for (final drawn in steps) {
       final (
         :number,
         :step,
@@ -83,50 +71,25 @@ class SequentialCourse extends RunCourse {
       );
       await checkDevice(device);
       if (sharing != null) {
-        await _share(device, sharing, origin: '$position, ${device.name}');
+        await share(device, sharing, origin: '$position, ${device.name}');
       }
       parts.simulation.guard.throwIfViolated();
     }
   }
 
-  /// Without a confirmed name the app lets nobody join.
-  Future<void> _confirmDisplayNames() async {
-    for (final user in parts.simulation.users) {
-      final device = devicesOf(user, parts.devices).first;
-      await _checkAttempt(
-        device,
-        await _sharing.changeDisplayName(
-          device,
-          origin: 'start, ${device.name}',
-        ),
-      );
-    }
-  }
-
-  Future<void> _share(
-    SimulatedDevice device,
-    RandomSharing drawn, {
-    required String origin,
-  }) async {
-    final attempt = await _sharing.take(device, drawn, origin: origin);
-    if (attempt != null) {
-      await _checkAttempt(device, attempt);
-    }
-  }
-
-  Future<void> _checkAttempt(
-    SimulatedDevice device,
-    SharingAttempt attempt,
-  ) async {
-    final observation = await observeDevice(device);
-    _checks
-      ..checkStep(observation)
-      ..checkSharing(
-        attempt,
-        device: observation,
-        serverTime: parts.simulation.clock.now,
-      );
-  }
+  @override
+  void noteAttempt(
+    SharingAttempt attempt, {
+    required SimulatedDevice device,
+    required DeviceObservation observation,
+    required int begin,
+  }) => _checks
+    ..checkStep(observation)
+    ..checkSharing(
+      attempt,
+      device: observation,
+      serverTime: parts.simulation.clock.now,
+    );
 
   @override
   void checkEnd(List<DeviceObservation> devices) => _checks.checkEnd(devices);

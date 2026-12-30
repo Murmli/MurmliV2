@@ -8,6 +8,7 @@ import 'package:app/app/core/api/requests/send_api_request.dart';
 import 'package:dio/dio.dart';
 
 import '../../recording/membership/membership_operation.dart';
+import '../../recording/order/event_span.dart';
 import '../../recording/sync_book.dart';
 import '../api_instances.dart';
 import '../loopback_guard.dart';
@@ -84,6 +85,7 @@ class SharingRequests {
           null => const <String>{},
         },
       );
+      final begin = _book.takeTick();
       final answer = await _send(
         options,
         body,
@@ -97,6 +99,7 @@ class SharingRequests {
         request,
         answer,
         isReceived: !isLost && !isCancelled,
+        span: EventSpan(begin, _book.takeTick()),
       );
       return answer.response;
     }
@@ -169,10 +172,18 @@ class SharingRequests {
     _RequestState request,
     WholeAnswer answer, {
     required bool isReceived,
+    required EventSpan span,
   }) {
     try {
       _book.recordOperation(
-        _read(kind, options, request, answer, isReceived: isReceived),
+        _read(
+          kind,
+          options,
+          request,
+          answer,
+          isReceived: isReceived,
+          span: span,
+        ),
       );
     } on Object catch (_, stackTrace) {
       // The original error may quote the body, which can carry a secret.
@@ -192,6 +203,7 @@ class SharingRequests {
     _RequestState request,
     WholeAnswer answer, {
     required bool isReceived,
+    required EventSpan span,
   }) {
     final isApplied = answer.response.statusCode ~/ 100 == 2;
     final body = answer.bytes.isEmpty
@@ -252,7 +264,7 @@ class SharingRequests {
       operationId: options.headers[operationIdHeader] as String?,
       rejection: rejection,
       isReceived: isReceived,
-      precedingExchangeCount: _book.exchanges.length,
+      span: span,
       serverTime: request.serverTime,
       waitingCommandIds: request.waitingCommandIds,
     );

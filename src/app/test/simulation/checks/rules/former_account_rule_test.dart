@@ -9,6 +9,8 @@ void main() {
   late ExchangeRecorder recorder;
   late FormerAccountRule rule;
 
+  List<String> check() => rule.check(recorder.book.exchanges.last);
+
   setUp(() {
     recorder = ExchangeRecorder()
       ..record(
@@ -16,11 +18,10 @@ void main() {
           listBlock(_scopeId, records: [listRecord('old record')]),
         ],
       );
-    rule = FormerAccountRule()
-      ..noteAccountEnd(recorder.book.exchanges.toList());
+    rule = FormerAccountRule();
+    check();
+    rule.noteAccountEnd(defaultUserName, keptMemberIds: const {});
   });
-
-  List<String> check() => rule.check(recorder.book.exchanges.last);
 
   Matcher names(String id) => contains(
     allOf(contains('former account: device a'), contains('names $id of')),
@@ -38,7 +39,7 @@ void main() {
   });
 
   test('check_IdOfTheFirstOfTwoEndedAccounts_IsReportedForEveryUser', () {
-    rule.noteAccountEnd(const []);
+    rule.noteAccountEnd(defaultUserName, keptMemberIds: const {});
     recorder.record(
       deviceName: 'device c',
       userName: 'user 2',
@@ -87,6 +88,88 @@ void main() {
 
     recorder.record(token: tokenOf({_scopeId: (epoch: 1, version: 1)}));
     expect(check(), names(_scopeId));
+  });
+
+  group('shared list', () {
+    const recordId = 'item';
+    const ownEntry = 'own entry';
+    const removal = {'scopeId': _scopeId, 'removedByOwnAccount': false};
+    Json renameBy(String userName) => {
+      ...itemCommand('rename by $userName', kind: 'setFields'),
+      'scopeId': _scopeId,
+    };
+
+    void answer(
+      String userName, {
+      bool isKnown = true,
+      List<Json> commands = const [],
+      List<Json> removedScopes = const [],
+    }) => recorder.record(
+      deviceName: 'device of $userName',
+      userName: userName,
+      commands: commands,
+      removedScopes: removedScopes,
+      scopes: [
+        if (isKnown)
+          listBlock(
+            _scopeId,
+            records: [listRecord(recordId)],
+            members: [
+              memberEntry(
+                ownEntry,
+                name: 'Anna',
+                isOwn: userName == defaultUserName,
+              ),
+            ],
+          ),
+      ],
+    );
+
+    void share() {
+      rule = FormerAccountRule();
+      for (final userName in [defaultUserName, 'user 2']) {
+        answer(userName);
+        check();
+      }
+    }
+
+    test('check_ListOfAnother_KeepsItsRecordsAndTheEntryItStillHas', () {
+      share();
+      rule.noteAccountEnd(
+        defaultUserName,
+        keptMemberIds: {
+          _scopeId: {ownEntry},
+        },
+      );
+
+      answer('user 2', commands: [renameBy('user 2')]);
+      expect(check(), isEmpty);
+    });
+
+    test('check_EntryRemovedWithTheAccount_IsReported', () {
+      share();
+      rule.noteAccountEnd(defaultUserName, keptMemberIds: const {_scopeId: {}});
+
+      answer('user 2');
+      expect(check(), [contains('names $ownEntry of')]);
+    });
+
+    test('check_EndedList_IsNamedOnlyToRemoveItFromADeviceOfAMember', () {
+      share();
+      rule.noteAccountEnd(defaultUserName, keptMemberIds: const {});
+
+      for (final userName in [defaultUserName, 'user 2', 'user 3']) {
+        answer(
+          userName,
+          isKnown: false,
+          commands: [renameBy(userName)],
+          removedScopes: [removal],
+        );
+        expect(check(), userName == 'user 2' ? isEmpty : isNotEmpty);
+      }
+      answer('user 2');
+      expect(check(), contains(contains('names $_scopeId of')));
+    });
   });
 
   test('check_CommandForSomethingOldWithoutAnAnswer_IsReported', () {

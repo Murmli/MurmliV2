@@ -162,7 +162,7 @@ Hintergrund und Entscheidungen: [docs/sync.md](../../docs/sync.md)
 - Antworten des Abgleichs enthalten nie Konto-IDs; Datensätze nennen Personen nur über Mitglieds-IDs, die der Server setzt (Füllungen aus `SyncServerFill` oder `Evaluate` mit `ActingMemberId`), nie über Werte vom Gerät.
 - `ownershipOffered` in `members` ist nur für Besitzer und Empfänger `true` (`SyncChangeReader`), alle übrigen Mitglieder sehen an jedem Eintrag `false`. Ein offenes Angebot des Besitzes belegt beim Besitzer einen Platz der Grenze fremder Bereiche, gezählt wie beim Beitritt unter der Sperre seines persönlichen Bereichs ([docs/sync.md](../../docs/sync.md#besitzwechsel)).
 - Gespeicherte Gründe, Ursachen, Arten und Rollen als Text lesen, nie mit `Get`.
-- Die drei Fehler der Gegenprobe ([docs/sync.md](../../docs/sync.md#gegenprobe)) nur lokal einbauen, nie committen.
+- Die Fehler der Gegenprobe ([docs/sync.md](../../docs/sync.md#gegenprobe)) nur lokal einbauen, nie committen.
 - Die Lasttests geben Messwerte nur auf der Konsole aus und prüfen keine Schwellen; Messwerte gehören ins BackOffice (Regel in der Root-`AGENTS.md`, „Immer verboten“, [docs/sync.md](../../docs/sync.md#lasttests)).
 
 ## Abo und Credits

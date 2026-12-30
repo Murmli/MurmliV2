@@ -102,9 +102,9 @@ class RunCounts {
       ('Restores of a snapshot and their effects', restores),
       ('Account deletions and their effects', accountDeletions),
       ('Rejections', rejections),
-      if (_mode == SimulationMode.sequential)
-        ...sharing.named
-      else ...[
+      ...sharing.named,
+      if (_mode != SimulationMode.sequential) ...[
+        ('Sharing beside other requests', sharing.overlaps),
         ('Batches', batches),
         ('Requests beside others of their device', requests),
       ],

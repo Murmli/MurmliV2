@@ -71,10 +71,12 @@ void main() {
         repeatsAfterFailure: repeatsAfterFailure,
         isOffline: isOffline,
       ),
-      access: access,
+      view: (
+        access: access,
+        joinRejection: joinRejection,
+        isInvitationOpen: openInvitationIds.contains,
+      ),
       isListShown: isListShown,
-      joinRejection: joinRejection,
-      isInvitationOpen: openInvitationIds.contains,
       exchanges: recorder.book.exchanges,
     );
   }

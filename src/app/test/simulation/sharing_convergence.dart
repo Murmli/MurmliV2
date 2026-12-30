@@ -323,15 +323,14 @@ class _SharingFlow {
       (operation) =>
           operation.deviceName == device.name && operation.kind == kind,
     );
-    final index = _book.exchanges.indexWhere(
-      (exchange) =>
-          exchange.deviceName == device.name &&
-          exchange.commands.any((command) => command.id == commandId),
-    );
-    expect(index, isNot(-1), reason: '${device.name}: ${kind.name}');
     expect(
-      index,
-      lessThan(operation.precedingExchangeCount),
+      _book.exchanges.any(
+        (exchange) =>
+            exchange.deviceName == device.name &&
+            exchange.commands.any((command) => command.id == commandId) &&
+            exchange.span.endedBefore(operation.span),
+      ),
+      isTrue,
       reason: '${device.name}: ${kind.name}',
     );
   }
