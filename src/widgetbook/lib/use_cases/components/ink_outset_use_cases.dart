@@ -1,6 +1,7 @@
 import 'package:app/app/ui_kit/components/ink_outset.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:app/app/ui_kit/foundations/app_symbols.dart';
+import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
@@ -16,7 +17,10 @@ Widget defaultInkOutset(BuildContext context) {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Title on the shared edge', style: textTheme.titleMedium),
+            Text(
+              context.t.settings.crashReporting.section,
+              style: textTheme.titleMedium,
+            ),
             InkOutset(
               child: InkWell(
                 onTap: () {},
@@ -31,7 +35,7 @@ Widget defaultInkOutset(BuildContext context) {
                       children: [
                         Expanded(
                           child: Text(
-                            'Tappable row',
+                            context.t.settings.crashReporting.send,
                             style: textTheme.bodyLarge,
                           ),
                         ),
