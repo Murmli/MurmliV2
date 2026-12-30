@@ -25,6 +25,7 @@ const _milk = {
   'language': 'de',
 };
 final _createItem = itemCommand('create item', kind: 'create', fields: _milk);
+final _deleteItem = itemCommand('delete item', kind: 'delete');
 final _deleteList = listCommand('delete list', kind: 'delete');
 const _removed = {'scopeId': 'list', 'removedByOwnAccount': false};
 
@@ -142,10 +143,11 @@ void main() {
     span: span,
   );
 
-  void offerToBen() => operate(
+  void offerToBen({String? rejection}) => operate(
     _anna,
     MembershipOperationKind.offerOwnership,
     memberId: 'id of user 2',
+    rejection: rejection,
   );
 
   void acceptOffer({String? rejection}) => operate(
@@ -536,6 +538,115 @@ void main() {
       answerWithFormerBen();
 
       expect(endBatch, reports(['members']));
+    });
+
+    group('if only an open order may keep it', () {
+      setUp(() {
+        final create = {..._createItem, 'id': 'c', 'recordId': 'item of Ben'};
+        answer(_ben, commands: [create]);
+        recorder.overlap(() {
+          commandOfBen('applied');
+          answer(_anna, commands: [_renameItem('change of Anna')]);
+        });
+        operate(_ben, MembershipOperationKind.leave);
+        answerWithFormerBen();
+        answer(
+          _anna,
+          commands: [
+            {..._deleteItem, 'recordId': 'item of Ben'},
+          ],
+        );
+        endBatch();
+      });
+
+      for (final (event, take) in [
+        ('AccountDeletion', () => checks.endAccount(_ben.userName)),
+        ('ClockJump', () => checks.noteClockJump()),
+      ]) {
+        for (final (description, answerNext) in [
+          ('Without', answerWithAnnaOnly),
+          ('With', answerWithFormerBen),
+        ]) {
+          test('answer_${description}TheEntryAfterThe${event}_Passes', () {
+            take();
+            answerNext();
+
+            expect(endBatch, returnsNormally);
+          });
+        }
+      }
+
+      test('answers_ThatDisagreeAfterTheAccountDeletion_AreReported', () {
+        checks.endAccount(_ben.userName);
+        answerWithAnnaOnly();
+        answerWithFormerBen();
+
+        expect(endBatch, reports(['members']));
+      });
+    });
+
+    group('of a member who joined again', () {
+      setUp(() {
+        recorder.overlap(() {
+          operate(_ben, MembershipOperationKind.leave);
+          commandOfBen('applied');
+        });
+        join(_ben);
+      });
+
+      void answerWithBen(String memberId, {bool ownershipOffered = false}) =>
+          answerWith(_anna, [
+            memberEntry(
+              memberId,
+              name: 'Ben',
+              ownershipOffered: ownershipOffered,
+            ),
+          ], role: 'owner');
+
+      test('removeMember_Applied_ProvesTheFormerId', () {
+        removeBen();
+        answerWithFormerBen();
+        endBatch();
+
+        answerWithAnnaOnly();
+        expect(endBatch, reports(['members']));
+      });
+
+      test('offerOwnership_Applied_ProvesTheFormerId', () {
+        offerToBen();
+        answerWithBen('id of user 2', ownershipOffered: true);
+        endBatch();
+
+        answerWithBen('new id', ownershipOffered: true);
+        expect(endBatch, reports(['members']));
+      });
+
+      for (final (kind, target) in [
+        (MembershipOperationKind.removeMember, removeBen),
+        (MembershipOperationKind.offerOwnership, offerToBen),
+      ]) {
+        test('${kind.name}_MemberNotFound_ProvesANewId', () {
+          target(rejection: 'member-not-found');
+          endBatch();
+
+          answerWithBen('id of user 2');
+          expect(endBatch, reports(['members']));
+        });
+
+        test('${kind.name}_MemberNotFound_AllowsANewId', () {
+          target(rejection: 'member-not-found');
+          answerWithBen('new id');
+
+          expect(endBatch, returnsNormally);
+        });
+
+        test('${kind.name}_AppliedAfterMemberNotFound_IsReported', () {
+          target(rejection: 'member-not-found');
+          target();
+
+          expect(endBatch, reports([kind.name, 'member-not-found']));
+        });
+      }
     });
   });
 

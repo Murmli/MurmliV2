@@ -122,11 +122,14 @@ void main() {
     scopes: [listBlock('list', members: members)],
   );
 
-  void answerWithBoth(_Person viewer, {List<Json> commands = const []}) =>
-      answerWithList(viewer, [
-        entryOf('user 1', viewer: viewer, role: 'owner'),
-        entryOf('user 2', viewer: viewer),
-      ], commands: commands);
+  void answerWithBoth(
+    _Person viewer, {
+    String memberIdOfBen = 'id of user 2',
+    List<Json> commands = const [],
+  }) => answerWithList(viewer, [
+    entryOf('user 1', viewer: viewer, role: 'owner'),
+    entryOf('user 2', viewer: viewer, memberId: memberIdOfBen),
+  ], commands: commands);
 
   void answerWithAnnaOnly() =>
       answerWithList(_anna, [entryOf('user 1', viewer: _anna, role: 'owner')]);
@@ -140,12 +143,13 @@ void main() {
   void join(_Person person) =>
       operate(person, MembershipOperationKind.join, invitationId: 'invitation');
 
-  void removeBen({String? operationId}) => operate(
-    _anna,
-    MembershipOperationKind.removeMember,
-    memberId: 'id of user 2',
-    operationId: operationId,
-  );
+  void removeBen({String memberId = 'id of user 2', String? operationId}) =>
+      operate(
+        _anna,
+        MembershipOperationKind.removeMember,
+        memberId: memberId,
+        operationId: operationId,
+      );
 
   void offerToBen() => operate(
     _anna,
@@ -351,8 +355,8 @@ void main() {
       shareWithBen();
       leave();
       join(_ben);
-      answerWithBoth(_ben);
-      removeBen();
+      answerWithBoth(_ben, memberIdOfBen: 'new id');
+      removeBen(memberId: 'new id');
       answer(_ben, removedScopes: [_removed]);
 
       checks.checkStep(observed(_ben, notices: [_removalNotice]));
@@ -365,7 +369,7 @@ void main() {
       answerWithAnnaOnly();
       invite();
       join(_ben);
-      answerWithBoth(_ben);
+      answerWithBoth(_ben, memberIdOfBen: 'new id');
       leave();
       answer(_ben, removedScopes: [_removedByOwnAccount]);
 
@@ -418,16 +422,17 @@ void main() {
         expect(judge, reports('members of list are wrong'));
       });
 
-      test('may vanish with the cleanup after a clock jump', () {
+      test('vanishes with the cleanup after a clock jump', () {
         checks.noteClockJump();
         answerWithAnnaOnly();
+        judge();
 
-        expect(judge, returnsNormally);
+        answerWithFormerBen('Ben');
+        expect(judge, reports('members of list are wrong'));
       });
 
-      test('does not come back', () {
+      test('does not outlast the cleanup after a clock jump', () {
         checks.noteClockJump();
-        answerWithAnnaOnly();
         answerWithFormerBen('Ben');
 
         expect(judge, reports('members of list are wrong'));
@@ -452,19 +457,28 @@ void main() {
       expect(judge, returnsNormally);
     });
 
-    for (final (description, commands, matcher) in [
-      ('with own items', [_createItem], reports('members of list are wrong')),
-      ('without a reference', <Json>[], returnsNormally),
+    for (final (description, commands, memberId, matcher) in [
+      (
+        'with own items',
+        [_createItem],
+        'new id',
+        reports('members of list are wrong'),
+      ),
+      ('with own items', [_createItem], 'id of user 2', returnsNormally),
+      ('without a reference', <Json>[], 'new id', returnsNormally),
+      (
+        'without a reference',
+        <Json>[],
+        'id of user 2',
+        reports('members of list are wrong'),
+      ),
     ]) {
-      test('joining again $description under another id', () {
+      test('joining again $description under the $memberId', () {
         shareWithBen();
         answerWithBoth(_ben, commands: commands);
         leave();
         join(_ben);
-        answerWithList(_ben, [
-          entryOf('user 1', viewer: _ben, role: 'owner'),
-          entryOf('user 2', viewer: _ben, memberId: 'new id'),
-        ]);
+        answerWithBoth(_ben, memberIdOfBen: memberId);
 
         expect(judge, matcher);
       });
@@ -867,8 +881,8 @@ void main() {
       join(_ben);
       judge();
 
-      answerWithBoth(_ben);
-      removeBen();
+      answerWithBoth(_ben, memberIdOfBen: 'new id');
+      removeBen(memberId: 'new id');
       join(_ben);
       expect(judge, reports('invitation-not-found'));
     });
@@ -879,9 +893,9 @@ void main() {
       answerWithAnnaOnly();
       invite();
       join(_ben);
-      answerWithBoth(_ben);
+      answerWithBoth(_ben, memberIdOfBen: 'new id');
       removeBen(operationId: 'removal');
-      answerWithBoth(_anna);
+      answerWithBoth(_anna, memberIdOfBen: 'new id');
 
       expect(judge, returnsNormally);
     });
@@ -984,30 +998,33 @@ void main() {
       answerWithAnnaOnly();
       invite();
       join(_ben);
-      answerWithBoth(_ben);
+      answerWithBoth(_ben, memberIdOfBen: 'new id');
       judge();
       checks.noteClockJump();
 
-      removeBen(operationId: 'removal');
+      removeBen(memberId: 'new id', operationId: 'removal');
       answerWithAnnaOnly();
       expect(judge, returnsNormally);
     });
 
-    test('lets the cleanup remove a former member no item names', () {
-      shareWithBen();
-      answerWithBoth(_ben, commands: [_createItem]);
-      leave();
-      answer(_anna, commands: [_deleteItem]);
-      judge();
-      checks.noteClockJump();
-      join(_ben);
-      answerWithList(_ben, [
-        entryOf('user 1', viewer: _ben, role: 'owner'),
-        entryOf('user 2', viewer: _ben, memberId: 'new id'),
-      ]);
+    for (final (memberId, matcher) in [
+      ('new id', returnsNormally),
+      ('id of user 2', reports('members of list are wrong')),
+    ]) {
+      test('makes the cleanup remove a former member no item names, who joins '
+          'again with the $memberId', () {
+        shareWithBen();
+        answerWithBoth(_ben, commands: [_createItem]);
+        leave();
+        answer(_anna, commands: [_deleteItem]);
+        judge();
+        checks.noteClockJump();
+        join(_ben);
+        answerWithBoth(_ben, memberIdOfBen: memberId);
 
-      expect(judge, returnsNormally);
-    });
+        expect(judge, matcher);
+      });
+    }
 
     test('expires an invitation instead of making it unknown', () {
       invite();
@@ -1094,7 +1111,7 @@ void main() {
       leave();
       takeSnapshot();
       join(_ben);
-      answerWithBoth(_ben);
+      answerWithBoth(_ben, memberIdOfBen: 'new id');
       restore();
 
       answerInFull(_ben, removedScopes: [_removedByOwnAccount]);

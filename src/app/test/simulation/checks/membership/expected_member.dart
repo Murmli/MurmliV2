@@ -22,6 +22,13 @@ class MemberEntry {
             : former!.isKept != true);
   }
 
+  /// Whether nothing has told yet if the entry with the [formerId] stayed.
+  bool mayHaveKept(String? formerId) =>
+      formerId != null &&
+      memberId == null &&
+      former?.isKept == null &&
+      former?.entry.memberId == formerId;
+
   void learnId(String memberId) {
     _memberId = memberId;
     if (former?.entry.memberId case final formerId?) {

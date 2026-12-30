@@ -10,6 +10,7 @@ import 'sharing_effect.dart';
 const _maxValidInvitationsPerScope = 10;
 const _owner = 'owner';
 const _member = 'member';
+const _memberNotFound = 'member-not-found';
 
 enum ScopeAccess {
   missingScope,
@@ -74,6 +75,10 @@ class ExpectedMembership {
 
   final _memberIdsOfEndedAccounts = <String>{};
 
+  /// The entries that went with the end of a membership. Whoever joins again
+  /// gets a new one.
+  final _droppedEntries = <({String scopeId, MemberEntry entry})>{};
+
   /// Later changes to one of the two leave the other as it is.
   ExpectedMembership copy() => ExpectedMembership(
     referenceTo: _referenceTo,
@@ -95,6 +100,7 @@ class ExpectedMembership {
     _losses.addAll(other._losses);
     _decidedOperations.addAll(other._decidedOperations);
     _memberIdsOfEndedAccounts.addAll(other._memberIdsOfEndedAccounts);
+    _droppedEntries.addAll(other._droppedEntries);
   }
 
   /// Has to run on a copy of the state the server went back to. The devices
@@ -128,8 +134,8 @@ class ExpectedMembership {
     }
   }
 
-  /// The cleanup after a clock jump forgets the ids of the operations and may
-  /// remove a former member whom no item names any more. The invitations stay,
+  /// The cleanup after a clock jump forgets the ids of the operations and
+  /// removes every former member whom no item names any more. The invitations stay,
   /// because the server keeps them for a day after they expired, which no run
   /// reaches.
   void noteClockJump() {
@@ -137,11 +143,16 @@ class ExpectedMembership {
     for (final MapEntry(key: scopeId, value: members)
         in _membersByScope.entries) {
       for (final member in members) {
-        if (member.former?.isKept != false &&
-            !member.isActive &&
-            _referenceTo(scopeId, member.userName, null) !=
-                EntryReference.certain) {
-          member.former = FormerEntry(member.entry, isKept: null);
+        if (member.isActive) {
+          continue;
+        }
+        switch (_referenceTo(scopeId, member.userName, null)) {
+          case EntryReference.none:
+            member.former = FormerEntry(member.entry, isKept: false);
+          case EntryReference.possible:
+            _reopenFormerEntryOf(member);
+          case EntryReference.certain:
+            break;
         }
       }
     }
@@ -315,10 +326,15 @@ class ExpectedMembership {
   }) {
     final scopeId = block.scopeId;
     final members = _membersByScope[scopeId]!;
+    final endedIds = {
+      ..._memberIdsOfEndedAccounts,
+      for (final dropped in _droppedEntries)
+        if (dropped.scopeId == scopeId) ?dropped.entry.memberId,
+    };
     final ids = <MemberEntry, String>{};
     for (final answered in block.members) {
       if (members.any((member) => member.entry.memberId == answered.memberId) ||
-          _memberIdsOfEndedAccounts.contains(answered.memberId)) {
+          endedIds.contains(answered.memberId)) {
         continue;
       }
       final entry = members
@@ -424,6 +440,9 @@ class ExpectedMembership {
       }
       return;
     }
+    if (rejection == null || rejection == _memberNotFound) {
+      _rejoinedTargetOf(operation)?.entry.former!.isKept = rejection == null;
+    }
     if (rejection == null) {
       _carryOut(operation);
     }
@@ -462,7 +481,8 @@ class ExpectedMembership {
         operationId: operation.operationId!,
       ));
 
-  /// The problem a new operation has to end with, null if it succeeds.
+  /// The problem a new operation has to end with, null if it succeeds. The
+  /// server decides whether a member who joined again still has the former id.
   String? rejectionOf(
     MembershipOperation operation, {
     required bool isScopeMissing,
@@ -473,6 +493,7 @@ class ExpectedMembership {
       :memberId,
       :invitationId,
       :serverTime,
+      :isApplied,
     ) = operation;
     if (kind == MembershipOperationKind.changeDisplayName) {
       return null;
@@ -520,8 +541,9 @@ class ExpectedMembership {
         'invitation-limit-reached',
       MembershipOperationKind.removeMember ||
       MembershipOperationKind.offerOwnership
-          when _otherActiveMember(scopeId, memberId!) == null =>
-        'member-not-found',
+          when _otherActiveMember(scopeId, memberId!) == null &&
+              !(isApplied && _rejoinedTargetOf(operation) != null) =>
+        _memberNotFound,
       _ => null,
     };
   }
@@ -657,12 +679,20 @@ class ExpectedMembership {
     switch (_referenceTo(scopeId, member.userName, operation)) {
       case EntryReference.none:
         _membersByScope[scopeId]!.remove(member);
+        _droppedEntries.add((scopeId: scopeId, entry: member.entry));
       case EntryReference.possible:
-        member.former ??= FormerEntry(member.entry, isKept: null);
+        _reopenFormerEntryOf(member);
       case EntryReference.certain:
         member.former = FormerEntry(member.entry, isKept: true);
     }
     _losses[(userName: member.userName, scopeId: scopeId)] = loss;
+  }
+
+  /// Only the server knows whether the entry stays, unless it is already gone.
+  void _reopenFormerEntryOf(ExpectedMember member) {
+    if (member.former?.isKept != false) {
+      member.former = FormerEntry(member.entry, isKept: null);
+    }
   }
 
   void _endInvitations(String scopeId) {
@@ -698,6 +728,18 @@ class ExpectedMembership {
                 member.entry.memberId == memberId &&
                 member.isActive &&
                 member.role != _owner,
+          )
+          .firstOrNull;
+
+  /// The member who left and joined again, if nothing has told yet whether the
+  /// id the [operation] names is still theirs.
+  ExpectedMember? _rejoinedTargetOf(MembershipOperation operation) =>
+      _membersByScope[operation.scopeId]
+          ?.where(
+            (member) =>
+                member.isActive &&
+                member.role != _owner &&
+                member.entry.mayHaveKept(operation.memberId),
           )
           .firstOrNull;
 
