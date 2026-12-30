@@ -98,7 +98,12 @@ abstract class RunCourse {
     final begin = parts.simulation.book.takeTick();
     final attempt = await operation();
     if (attempt != null) {
-      noteAttempt(attempt, device: await observeDevice(device), begin: begin);
+      noteAttempt(
+        attempt,
+        device: device,
+        observation: await observeDevice(device),
+        begin: begin,
+      );
     }
   });
 
@@ -106,7 +111,8 @@ abstract class RunCourse {
   /// after the tick [begin].
   void noteAttempt(
     SharingAttempt attempt, {
-    required DeviceObservation device,
+    required SimulatedDevice device,
+    required DeviceObservation observation,
     required int begin,
   });
 

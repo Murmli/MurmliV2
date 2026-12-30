@@ -40,18 +40,15 @@ class ConcurrentCourse extends RunCourse {
   @override
   void noteAttempt(
     SharingAttempt attempt, {
-    required DeviceObservation device,
+    required SimulatedDevice device,
+    required DeviceObservation observation,
     required int begin,
   }) {
-    _noteStep(
-      parts.devices.singleWhere(
-        (candidate) => candidate.name == attempt.deviceName,
-      ),
-    );
+    _noteStep(device);
     _checks.noteAttempt(
       attempt,
       begin: begin,
-      device: device,
+      device: observation,
       serverTime: parts.simulation.clock.now,
     );
   }

@@ -80,13 +80,14 @@ class SequentialCourse extends RunCourse {
   @override
   void noteAttempt(
     SharingAttempt attempt, {
-    required DeviceObservation device,
+    required SimulatedDevice device,
+    required DeviceObservation observation,
     required int begin,
   }) => _checks
-    ..checkStep(device)
+    ..checkStep(observation)
     ..checkSharing(
       attempt,
-      device: device,
+      device: observation,
       serverTime: parts.simulation.clock.now,
     );
 
