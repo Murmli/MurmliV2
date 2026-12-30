@@ -4,18 +4,16 @@ import 'dart:io';
 import 'package:app/app/core/flavor/app_endpoints_provider.dart';
 import 'package:app/app/core/flavor/flavor.dart';
 import 'package:app/app/core/flavor/flavor_provider.dart';
-import 'package:drift/drift.dart' show driftRuntimeOptions;
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../device/simulated_device.dart';
 import '../recording/sync_book.dart';
+import '../simulated_device_setup.dart' show prepareDevicePlatform;
 import 'accounts/fake_auth.dart';
 import 'accounts/simulated_user.dart';
 import 'api_instances.dart';
 import 'loopback_guard.dart';
-import 'routed_secure_storage.dart';
 import 'sharing/invitation_secrets.dart';
 import 'simulation_clock.dart';
 import 'simulation_environment.dart';
@@ -39,8 +37,7 @@ class SimulationBootstrap {
     // Also replaces the override of the binding, which answers 400 to
     // everything.
     HttpOverrides.global = LoopbackOnlyHttpOverrides(guard);
-    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
-    FlutterSecureStorage.setMockInitialValues(RoutedSecureStorage());
+    prepareDevicePlatform();
 
     final endpoints = ProviderContainer.test(
       overrides: [flavorProvider.overrideWithValue(Flavor.local)],
