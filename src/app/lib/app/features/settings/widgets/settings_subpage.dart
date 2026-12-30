@@ -23,7 +23,7 @@ class SettingsSubpage extends StatelessWidget {
     body: ListView(
       padding: const EdgeInsetsDirectional.fromSTEB(
         AppSpacing.screenMargin,
-        AppSpacing.space16,
+        AppSpacing.space8,
         AppSpacing.screenMargin,
         AppSpacing.space32,
       ),

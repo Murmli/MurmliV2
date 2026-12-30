@@ -27,15 +27,21 @@ class StickySection extends StatelessWidget {
             child: Reveal(
               isVisible: isVisible,
               child: Padding(
-                padding: const EdgeInsetsDirectional.only(
-                  start: AppSpacing.screenMargin,
-                  end: AppSpacing.screenMargin,
-                  bottom: AppSpacing.space4,
+                padding: const EdgeInsetsDirectional.symmetric(
+                  horizontal: AppSpacing.screenMargin,
                 ),
                 child: header,
               ),
             ),
           ),
+        ),
+      ),
+      // Not part of the header, whose background would cover the edge that a
+      // card paints outside of its bounds.
+      SliverToBoxAdapter(
+        child: Reveal(
+          isVisible: isVisible,
+          child: const SizedBox(height: AppSpacing.space4),
         ),
       ),
       SliverPadding(

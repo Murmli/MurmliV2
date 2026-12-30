@@ -115,9 +115,11 @@ class ShoppingCategoryOrderView extends HookWidget {
               slivers: [
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsetsDirectional.symmetric(
-                      horizontal: AppSpacing.screenMargin,
-                      vertical: AppSpacing.space12,
+                    padding: const EdgeInsetsDirectional.fromSTEB(
+                      AppSpacing.screenMargin,
+                      AppSpacing.space4,
+                      AppSpacing.screenMargin,
+                      AppSpacing.space12,
                     ),
                     child: Text(
                       translations.shoppingList.categoryOrder.intro,

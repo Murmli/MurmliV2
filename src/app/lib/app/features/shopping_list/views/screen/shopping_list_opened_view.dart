@@ -91,7 +91,8 @@ class ShoppingListOpenedView extends HookWidget {
                 padding: const EdgeInsetsDirectional.only(
                   start: AppSpacing.screenMargin,
                   end: AppSpacing.screenMargin,
-                  bottom: AppSpacing.space12,
+                  top: AppSpacing.space4,
+                  bottom: AppSpacing.space8,
                 ),
                 child: ShoppingEntryField(
                   checkedCount: state.checkedItemCount,
@@ -121,6 +122,7 @@ class ShoppingListOpenedView extends HookWidget {
                 padding: const EdgeInsetsDirectional.only(
                   start: AppSpacing.screenMargin,
                   end: AppSpacing.screenMargin,
+                  top: AppSpacing.space4,
                   bottom: AppSpacing.space12,
                 ),
                 child: InlineNotice(

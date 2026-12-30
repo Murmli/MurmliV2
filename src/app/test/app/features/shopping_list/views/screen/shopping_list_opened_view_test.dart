@@ -8,7 +8,9 @@ import 'package:app/app/features/shopping_list/views/entry/shopping_entry_field.
 import 'package:app/app/features/shopping_list/views/items/shopping_item_row.dart';
 import 'package:app/app/features/shopping_list/views/screen/shopping_list_opened_view.dart';
 import 'package:app/app/ui_kit/components/inputs/progress_pill.dart';
+import 'package:app/app/ui_kit/components/notices/inline_notice.dart';
 import 'package:app/app/ui_kit/components/tiles/check_circle.dart';
+import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -243,6 +245,26 @@ void main() {
     );
 
     testWidgets(
+      'the notice starts a gap below the pinned header of the entry field',
+      (tester) async {
+        await pumpView(tester, _Host(items: [_item('Milch', checked: true)]));
+
+        final pinnedHeaderBackground = find
+            .ancestor(
+              of: find.byType(ShoppingEntryField),
+              matching: find.byType(ColoredBox),
+            )
+            .first;
+
+        expect(
+          tester.getTopLeft(find.byType(InlineNotice)).dy -
+              tester.getBottomLeft(pinnedHeaderBackground).dy,
+          AppSpacing.space4,
+        );
+      },
+    );
+
+    testWidgets(
       'one open item shows neither the empty message nor the notice with its action',
       (tester) async {
         await pumpView(
@@ -416,8 +438,8 @@ void main() {
       handle.dispose();
     });
 
-    testWidgets('the entry field starts below the header and stays on top '
-        'once the list scrolls it away', (tester) async {
+    testWidgets('the entry field keeps a gap to the header and to the top '
+        'once the list scrolls the header away', (tester) async {
       await pumpView(
         tester,
         _Host(
@@ -428,12 +450,12 @@ void main() {
       double fieldTop() =>
           tester.getTopLeft(find.byType(ShoppingEntryField)).dy -
           tester.getTopLeft(find.byType(CustomScrollView)).dy;
-      expect(fieldTop(), 80);
+      expect(fieldTop(), 80 + AppSpacing.space4);
 
       await tester.drag(find.byType(CustomScrollView), const Offset(0, -500));
       await tester.pumpAndSettle();
 
-      expect(fieldTop(), 0);
+      expect(fieldTop(), AppSpacing.space4);
       expect(find.text('A0'), findsNothing);
     });
 

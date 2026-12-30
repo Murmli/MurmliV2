@@ -1,5 +1,4 @@
 import 'package:app/app/ui_kit/components/motion/diff_sliver_list.dart';
-import 'package:app/app/ui_kit/components/motion/reveal_transition.dart';
 import 'package:app/app/ui_kit/components/sections/card_sliver.dart';
 import 'package:app/app/ui_kit/components/sections/sticky_section.dart';
 import 'package:flutter/services.dart';
@@ -70,6 +69,7 @@ Widget _section({
 Future<void> _pumpSections(
   WidgetTester tester, {
   bool isFirstVisible = true,
+  List<String>? firstIds,
   List<String>? thirdIds,
   VoidCallback? onFirstHeaderTap,
 }) => pumpComponent(
@@ -85,7 +85,7 @@ Future<void> _pumpSections(
       _section(
         headerKey: _firstHeaderKey,
         label: 'First section',
-        ids: _ids('first', _rowsPerSection),
+        ids: firstIds ?? _ids('first', _rowsPerSection),
         isVisible: isFirstVisible,
         onHeaderTap: onFirstHeaderTap,
       ),
@@ -115,14 +115,8 @@ Future<void> _jumpTo(WidgetTester tester, double offset) async {
 double _headerTop(WidgetTester tester, Key key) =>
     tester.getTopLeft(find.byKey(key)).dy;
 
-double _extentOfRevealTransitions(WidgetTester tester, Key headerKey) => tester
-    .getSize(
-      find.ancestor(
-        of: find.byKey(headerKey, skipOffstage: false),
-        matching: find.byType(RevealTransition, skipOffstage: false),
-      ),
-    )
-    .height;
+double _extentOfFirstSection(WidgetTester tester) =>
+    _headerTop(tester, _secondHeaderKey) - _entryFieldHeight;
 
 void main() {
   group('StickySection', () {
@@ -154,6 +148,26 @@ void main() {
     });
 
     testWidgets(
+      'the opaque background of the header ends a gap before the body starts',
+      (tester) async {
+        await _pumpSections(tester);
+
+        final headerBackground = find
+            .ancestor(
+              of: find.byKey(_firstHeaderKey),
+              matching: find.byType(ColoredBox),
+            )
+            .first;
+
+        expect(
+          tester.getTopLeft(find.byType(_TestRow).first).dy -
+              tester.getBottomLeft(headerBackground).dy,
+          _headerGap,
+        );
+      },
+    );
+
+    testWidgets(
       'the header of the next section pushes the previous header out',
       (tester) async {
         await _pumpSections(tester);
@@ -174,26 +188,24 @@ void main() {
     );
 
     testWidgets(
-      'hiding a section shrinks its header and gap to zero height over the short duration',
+      'hiding a section without rows shrinks its header and gaps to zero height over the short duration',
       (tester) async {
-        await _pumpSections(tester);
-        expect(
-          _extentOfRevealTransitions(tester, _firstHeaderKey),
-          _headerHeight + _headerGap,
-        );
+        const visibleExtent = _headerHeight + _headerGap + _sectionGap;
+        await _pumpSections(tester, firstIds: const []);
+        expect(_extentOfFirstSection(tester), visibleExtent);
 
-        await _pumpSections(tester, isFirstVisible: false);
+        await _pumpSections(tester, firstIds: const [], isFirstVisible: false);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
 
         expect(
-          _extentOfRevealTransitions(tester, _firstHeaderKey),
-          inExclusiveRange(0, _headerHeight + _headerGap),
+          _extentOfFirstSection(tester),
+          inExclusiveRange(0, visibleExtent),
         );
 
         await tester.pump(_mediumDuration);
 
-        expect(_extentOfRevealTransitions(tester, _firstHeaderKey), 0);
+        expect(_extentOfFirstSection(tester), 0);
       },
     );
 
@@ -201,19 +213,19 @@ void main() {
       'hiding and showing a section happens in one frame under reduced motion',
       (tester) async {
         disableAnimations(tester);
-        await _pumpSections(tester);
+        await _pumpSections(tester, firstIds: const []);
 
-        await _pumpSections(tester, isFirstVisible: false);
+        await _pumpSections(tester, firstIds: const [], isFirstVisible: false);
         await tester.pump();
 
-        expect(_extentOfRevealTransitions(tester, _firstHeaderKey), 0);
+        expect(_extentOfFirstSection(tester), 0);
 
-        await _pumpSections(tester);
+        await _pumpSections(tester, firstIds: const []);
         await tester.pump();
 
         expect(
-          _extentOfRevealTransitions(tester, _firstHeaderKey),
-          _headerHeight + _headerGap,
+          _extentOfFirstSection(tester),
+          _headerHeight + _headerGap + _sectionGap,
         );
       },
     );
@@ -222,9 +234,9 @@ void main() {
       'a section hidden from the start has no extent and no semantics',
       (tester) async {
         final semantics = tester.ensureSemantics();
-        await _pumpSections(tester, isFirstVisible: false);
+        await _pumpSections(tester, firstIds: const [], isFirstVisible: false);
 
-        expect(_extentOfRevealTransitions(tester, _firstHeaderKey), 0);
+        expect(_extentOfFirstSection(tester), 0);
         expect(find.semantics.byLabel('First section'), findsNothing);
         semantics.dispose();
       },
