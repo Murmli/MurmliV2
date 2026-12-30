@@ -104,7 +104,7 @@ void main() {
   });
 
   test('a rejected request opens no error dialog, and no log line contains '
-      'its body or headers', () async {
+      'its query, body or headers', () async {
     final container = createContainer(await createPreferences());
     await signIn(container);
     recordAuthenticationRequests(
@@ -118,6 +118,7 @@ void main() {
       container.read(apiClientProvider),
       path,
       method: 'POST',
+      queryParameters: {'cursor': 'hidden-cursor'},
       data: data,
       headers: {operationIdHeader: 'hidden-operation'},
     );

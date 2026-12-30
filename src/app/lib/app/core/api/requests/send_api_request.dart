@@ -16,6 +16,7 @@ Future<ApiRequestResult> sendApiRequest(
   Dio apiClient,
   String path, {
   required String method,
+  Map<String, Object?>? queryParameters,
   Object? data,
   Map<String, String>? headers,
 }) async {
@@ -24,6 +25,7 @@ Future<ApiRequestResult> sendApiRequest(
   try {
     final response = await apiClient.request<Object?>(
       path,
+      queryParameters: queryParameters,
       data: data,
       cancelToken: cancelToken,
       options: Options(
