@@ -53,7 +53,7 @@ Future<HttpServer> serveOnLoopback(
   FutureOr<String> Function(String path, String body) answer, {
   FutureOr<ServedAnswer?> Function(HttpRequest request, String body)?
   answerSharing,
-  int syncStatus = 200,
+  int Function()? readSyncStatus,
   int cleanupStatus = 204,
 }) async {
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -62,7 +62,7 @@ Future<HttpServer> serveOnLoopback(
     final body = await utf8.decodeStream(request);
     final path = request.uri.path;
     if (path == '/v1/sync') {
-      request.response.statusCode = syncStatus;
+      request.response.statusCode = readSyncStatus?.call() ?? 200;
     } else if (path == '/cleanup') {
       request.response.statusCode = cleanupStatus;
     }

@@ -51,7 +51,7 @@ void main() {
       }
       final answer = server.process(body);
       return syncResponse ?? answer;
-    }, syncStatus: syncStatus);
+    }, readSyncStatus: () => syncStatus);
     final device = await bootDevice(guard: guard, apiUrls: [addressOf(api)]);
     await device.signIn(signInEmail);
     await device.settle();

@@ -41,11 +41,13 @@ void main() {
   /// A device after its first sync, whose list still waits to be sent.
   Future<SimulatedDevice> deviceWithQueuedList({
     FutureOr<String> Function(String body)? answerSync,
+    int Function()? readSyncStatus,
   }) async {
     final api = await serveOnLoopback(
       (path, body) => path == '/v1/sync'
           ? (answerSync ?? server.process)(body)
           : jsonEncode({'id': accountId}),
+      readSyncStatus: readSyncStatus,
     );
     final device = await bootDevice(guard: guard, apiUrls: [addressOf(api)]);
     await device.signIn(signInEmail);
@@ -225,6 +227,43 @@ void main() {
         expect(device.ledger.openCommands, isEmpty);
         await expectNoUnexpectedProblem(device);
       });
+
+      for (final (description, fault, end)
+          in <(String, NetworkFault?, Future<void> Function(SimulatedDevice))>[
+            ('a sign-out', null, (device) => device.signOut()),
+            ('a restart', null, (device) => device.restart()),
+            (
+              'a sign-out with another fault',
+              NetworkFault.commandFailed,
+              (device) => device.signOut(),
+            ),
+          ]) {
+        test('that ends with $description does not hide an error of the '
+            'server', () async {
+          var syncStatus = 200;
+          final device = await deviceWithQueuedList(
+            readSyncStatus: () => syncStatus,
+          );
+          syncStatus = 500;
+
+          await expectLater(
+            device.holdRound(
+              point,
+              step: () => device.synchronize(
+                fault: fault == null ? null : (fault: fault, target: 0),
+              ),
+              meanwhile: () => end(device),
+            ),
+            throwsA(
+              isA<StateError>().having(
+                (error) => error.message,
+                'message',
+                allOf(contains(device.name), contains('500')),
+              ),
+            ),
+          );
+        });
+      }
     });
   }
 

@@ -226,19 +226,19 @@ class RedirectingApiAdapter implements HttpClientAdapter {
           },
         );
       case NetworkFault.requestAbandoned:
-        _exchangeUnreceived(request).ignore();
+        _exchange(request, isReceived: false).ignore();
         await _confirmOnDelivery(request);
         throw connectionLost(options);
       case NetworkFault.answerLost:
-        await _exchangeUnreceived(request);
+        await _exchange(request, isReceived: false);
         await _confirmOnDelivery(request);
         throw connectionLost(options);
       case NetworkFault.errorAfterProcessing:
-        await _exchangeUnreceived(request);
+        await _exchange(request, isReceived: false);
         await _confirmOnDelivery(request);
         return ResponseBody.fromString('', HttpStatus.internalServerError);
       case NetworkFault.answerTruncated:
-        final (:response, :bytes) = await _exchangeUnreceived(request);
+        final (:response, :bytes) = await _exchange(request, isReceived: false);
         await _confirmOnDelivery(request);
         return response
           ..stream = Stream.value(bytes.sublist(0, bytes.length ~/ 2));
@@ -318,23 +318,6 @@ class RedirectingApiAdapter implements HttpClientAdapter {
       ..stream = Stream.value(extended);
   }
 
-  /// An exchange whose answer the fault of the request keeps from the app.
-  Future<WholeAnswer> _exchangeUnreceived(_SyncRequest request) async {
-    final answer = await _exchange(request, isReceived: false);
-    final statusCode = answer.response.statusCode;
-    if (statusCode != HttpStatus.ok) {
-      // The fault would hide this answer from every check.
-      _guard.keepRecordingFailure(
-        StateError(
-          '$_deviceName: the server answered $statusCode to a request with '
-          'the fault ${request.fault!.drawn.fault.name}',
-        ),
-        StackTrace.current,
-      );
-    }
-    return answer;
-  }
-
   /// Always ends with a record, because the server may process the request. A
   /// cancel therefore never reaches the connection, only the app.
   Future<WholeAnswer> _exchange(
@@ -356,19 +339,36 @@ class RedirectingApiAdapter implements HttpClientAdapter {
       );
       final span = EventSpan(begin, _book.takeTick());
       await request.hold?.waitAt(HoldPoint.beforeDelivery);
+      final isExperienced = isReceived && !_isGivenUp(request);
+      if (!isExperienced) {
+        _expectSuccess(request, answer.response.statusCode);
+      }
       _record(
         sent.data,
         answer,
-        isReceived:
-            isReceived &&
-            !_isGivenUp(request) &&
-            !(request.hold?.isAnswerOutdated ?? false),
+        isReceived: isExperienced && !(request.hold?.isAnswerOutdated ?? false),
         precedingCount: precedingCount,
         failedCommand: failedCommand,
         span: span,
       );
       return answer;
     });
+  }
+
+  /// Nobody else would notice an error of the server the app never learns of.
+  void _expectSuccess(_SyncRequest request, int statusCode) {
+    if (statusCode != HttpStatus.ok) {
+      _guard.keepRecordingFailure(
+        StateError(
+          '$_deviceName: the server answered $statusCode to a request '
+          '${switch (request.fault) {
+            final fault? => 'with the fault ${fault.drawn.fault.name}',
+            null => 'the app had given up',
+          }}',
+        ),
+        StackTrace.current,
+      );
+    }
   }
 
   Future<WholeAnswer> _fetchWhole(
