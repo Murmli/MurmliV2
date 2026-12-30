@@ -22,13 +22,15 @@ class CurrentSyncStatus extends _$CurrentSyncStatus {
       return SyncStatus.offline;
     }
     return switch (activity) {
-      SyncActivity.backingOff ||
-      SyncActivity.waitingForServer ||
-      SyncActivity.stopped => SyncStatus.failing,
+      SyncActivity.backingOff || SyncActivity.stopped => SyncStatus.failing,
+      SyncActivity.waitingForServer => SyncStatus.postponed,
       // A retry has not succeeded yet.
       SyncActivity.syncing || SyncActivity.paused
           when stateOrNull == SyncStatus.failing =>
         SyncStatus.failing,
+      SyncActivity.syncing || SyncActivity.paused
+          when stateOrNull == SyncStatus.postponed =>
+        SyncStatus.postponed,
       _ when hasWaitingChanges => SyncStatus.waiting,
       SyncActivity.syncing => SyncStatus.syncing,
       SyncActivity.paused ||

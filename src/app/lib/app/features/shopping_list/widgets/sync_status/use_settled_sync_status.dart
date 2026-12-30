@@ -7,7 +7,8 @@ const _settlingTime = Duration(seconds: 2);
 
 /// Turns [status] into the one to show, so a quick sync after a change does
 /// not flicker: leaving [SyncStatus.synced] shows only once it has lasted 2
-/// seconds, except for [SyncStatus.offline]. Every other change shows at once.
+/// seconds, except for [SyncStatus.offline] and [SyncStatus.postponed]. Every
+/// other change shows at once.
 SyncStatus useSettledSyncStatus(
   SyncStatus status, {
   SyncStatus initiallyShown = SyncStatus.synced,
@@ -28,6 +29,7 @@ SyncStatus useSettledSyncStatus(
   final showsStatus =
       useValueListenable(hasSettled) ||
       status == SyncStatus.offline ||
+      status == SyncStatus.postponed ||
       shown.value != SyncStatus.synced;
   return shown.value = showsStatus ? status : SyncStatus.synced;
 }

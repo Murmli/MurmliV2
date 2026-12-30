@@ -23,7 +23,7 @@ Future<void> _pumpSheet(
     lastSyncedAt: lastSyncedAt,
     now: DateTime(2026, 12, 24, 18),
     isSyncing: isSyncing,
-    onSyncNow: onSyncNow ?? () {},
+    onSyncNow: onSyncNow,
   ),
 );
 
@@ -66,6 +66,13 @@ void main() {
         IconTileTone.brand,
         'Nicht abgeglichen',
         'Der Abgleich klappt gerade nicht. Deine Änderungen sind auf diesem Gerät gespeichert.',
+      ),
+      (
+        SyncStatus.postponed,
+        Symbols.cloud_alert_rounded,
+        IconTileTone.brand,
+        'Nicht abgeglichen',
+        'Der Server braucht gerade eine Pause, danach geht der Abgleich automatisch weiter. Deine Änderungen sind auf diesem Gerät gespeichert.',
       ),
     ]) {
       testWidgets('${status.name} shows its symbol and explains itself in one '
@@ -124,6 +131,20 @@ void main() {
       await tester.tap(find.byType(FilledButton));
       expect(syncs, 1);
       handle.dispose();
+    });
+
+    testWidgets('the button keeps its text and is blocked when no sync may '
+        'start', (tester) async {
+      await _pumpSheet(tester, status: SyncStatus.postponed);
+
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Jetzt abgleichen'),
+            )
+            .enabled,
+        isFalse,
+      );
     });
   });
 }

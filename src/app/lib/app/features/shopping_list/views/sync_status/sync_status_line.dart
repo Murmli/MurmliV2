@@ -37,7 +37,7 @@ class SyncStatusLine extends StatelessWidget {
         : translations.progress(checked: checkedCount, total: totalCount);
     final shownStatus = switch (status) {
       SyncStatus.waiting => waitingTexts.shortCount(n: waitingChangeCount),
-      SyncStatus.offline || SyncStatus.failing => title,
+      SyncStatus.offline || SyncStatus.failing || SyncStatus.postponed => title,
       SyncStatus.synced || SyncStatus.syncing => counter == null ? title : null,
     };
     final spokenStatus = status == SyncStatus.waiting

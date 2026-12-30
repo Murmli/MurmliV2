@@ -24,5 +24,9 @@ import '../../models/sync_status/sync_status.dart';
       title: texts.failing.title,
       hint: texts.failing.hint,
     ),
+    SyncStatus.postponed => (
+      title: texts.failing.title,
+      hint: texts.postponed.hint,
+    ),
   };
 }

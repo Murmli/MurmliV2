@@ -11,6 +11,7 @@ Widget _sheet(
   int waitingChangeCount = 0,
   Duration sinceLastSync = Duration.zero,
   bool isSyncing = false,
+  bool canSyncNow = true,
 }) => SheetPreview(
   builder: (_, _) => SyncStatusView(
     status: status,
@@ -18,7 +19,7 @@ Widget _sheet(
     lastSyncedAt: _now.subtract(sinceLastSync),
     now: _now,
     isSyncing: isSyncing,
-    onSyncNow: () {},
+    onSyncNow: canSyncNow ? () {} : null,
   ),
 );
 
@@ -66,6 +67,14 @@ Widget failingSyncStatusView(BuildContext context) => _sheet(
   waitingChangeCount: 2,
   sinceLastSync: const Duration(days: 3),
 );
+
+@widgetbook.UseCase(
+  name: 'Postponed',
+  type: SyncStatusView,
+  path: '[Features]/Shopping list/Sync status',
+)
+Widget postponedSyncStatusView(BuildContext context) =>
+    _sheet(SyncStatus.postponed, waitingChangeCount: 2, canSyncNow: false);
 
 @widgetbook.UseCase(
   name: 'Before the first sync',
