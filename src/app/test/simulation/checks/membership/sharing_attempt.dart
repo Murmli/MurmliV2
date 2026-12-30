@@ -61,7 +61,6 @@ class SharingAttempt {
   /// The member the person chose to remove or to offer the list to.
   final String? memberId;
 
-  /// The name the person chose.
   final String? displayName;
 
   /// The invitation the person chose to revoke or to join with, or the one the

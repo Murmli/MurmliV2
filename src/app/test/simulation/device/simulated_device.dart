@@ -728,7 +728,7 @@ class SimulatedDevice {
     (queued) => ledger.observeWithdrawal(queued, withdrawnIds: withdrawnIds),
   );
 
-  Future<void> _settle(void Function(List<SyncCommand> queued) observeQueue) =>
+  Future<void> _settle(void Function(List<SyncCommand> queued) observe) =>
       incarnation.run(() async {
         if (_heldRound == null) {
           await _untilSharingRests();
@@ -743,7 +743,7 @@ class SimulatedDevice {
           if (pass >= _minSettlePasses &&
               queued.length == previousCommandCount) {
             guard.throwIfViolated();
-            observeQueue(queued);
+            observe(queued);
             return;
           }
           previousCommandCount = queued.length;

@@ -5,6 +5,7 @@ import '../../device/device_snapshot.dart';
 import '../../recording/membership/membership_operation.dart';
 import '../device_observation.dart';
 import '../expected_state.dart';
+import '../failure_matcher.dart';
 import '../recorded_exchanges.dart';
 import '../recorded_sharing.dart';
 import '../run_checks.dart';
@@ -57,14 +58,6 @@ void main() {
     ), isSignedIn: false),
   );
 
-  Matcher reports(String text) => throwsA(
-    isA<TestFailure>().having(
-      (failure) => failure.message,
-      'message',
-      contains(text),
-    ),
-  );
-
   setUp(() {
     recorder = SharingRecorder()..begin();
     effects = [];
@@ -94,7 +87,7 @@ void main() {
     recorder.join(ben);
     recorder.answerWithAnnaOnly();
 
-    expect(judge, reports('members of list are wrong'));
+    expect(judge, reports(['members of list are wrong']));
   });
 
   test('an own entry with the id learned for another user is reported', () {
@@ -106,7 +99,7 @@ void main() {
       entryOf('user 2', viewer: ben, memberId: 'other id'),
     ]);
 
-    expect(judge, reports('members of list are wrong'));
+    expect(judge, reports(['members of list are wrong']));
   });
 
   group('the end of a membership', () {
@@ -121,7 +114,7 @@ void main() {
         ..checkStep(observed(tabletOfBen));
       expect(
         () => checks.checkStep(observed(ben)),
-        reports('missing removedScope'),
+        reports(['missing removedScope']),
       );
     });
 
@@ -130,7 +123,7 @@ void main() {
       recorder.removeBen();
       recorder.answer(ben);
 
-      expect(judge, reports('does not remove the scope list'));
+      expect(judge, reports(['does not remove the scope list']));
     });
 
     test('a removal told to a device that never got the list is reported', () {
@@ -138,14 +131,14 @@ void main() {
       recorder.removeBen();
       recorder.answer(tabletOfBen, removedScopes: [removed]);
 
-      expect(judge, reports('which the device does not know'));
+      expect(judge, reports(['which the device does not know']));
     });
 
     test('a removal while the user is in the list is reported', () {
       shareWithBen();
       recorder.answer(ben, removedScopes: [removed]);
 
-      expect(judge, reports('which its user still sees'));
+      expect(judge, reports(['which its user still sees']));
     });
 
     test('leaving stays the own doing when the owner deletes the list', () {
@@ -167,7 +160,7 @@ void main() {
       recorder.leave();
       recorder.answer(ben, removedScopes: [removed]);
 
-      expect(judge, reports('although the user deleted or left it'));
+      expect(judge, reports(['although the user deleted or left it']));
     });
 
     test('removal after leaving and joining again demands a notice', () {
@@ -217,7 +210,7 @@ void main() {
       judge();
 
       recorder.answerWithAnnaOnly();
-      expect(judge, reports('members of list are wrong'));
+      expect(judge, reports(['members of list are wrong']));
     });
 
     group('whom no item names any more', () {
@@ -233,7 +226,7 @@ void main() {
       test('stays until the server cleans up', () {
         recorder.answerWithAnnaOnly();
 
-        expect(judge, reports('members of list are wrong'));
+        expect(judge, reports(['members of list are wrong']));
       });
 
       test('vanishes with the cleanup after a clock jump', () {
@@ -242,14 +235,14 @@ void main() {
         judge();
 
         recorder.answerWithFormerBen();
-        expect(judge, reports('members of list are wrong'));
+        expect(judge, reports(['members of list are wrong']));
       });
 
       test('does not outlast the cleanup after a clock jump', () {
         checks.noteClockJump();
         recorder.answerWithFormerBen();
 
-        expect(judge, reports('members of list are wrong'));
+        expect(judge, reports(['members of list are wrong']));
       });
     });
 
@@ -258,7 +251,7 @@ void main() {
       recorder.leave();
       recorder.answerWithFormerBen();
 
-      expect(judge, reports('members of list are wrong'));
+      expect(judge, reports(['members of list are wrong']));
     });
 
     test('vanishes at once although the list is theirs originally', () {
@@ -278,7 +271,7 @@ void main() {
         'with own items',
         [createItem],
         'new id',
-        reports('members of list are wrong'),
+        reports(['members of list are wrong']),
       ),
       ('with own items', [createItem], 'id of user 2', returnsNormally),
       ('without a reference', <Json>[], 'new id', returnsNormally),
@@ -286,7 +279,7 @@ void main() {
         'without a reference',
         <Json>[],
         'id of user 2',
-        reports('members of list are wrong'),
+        reports(['members of list are wrong']),
       ),
     ]) {
       test('joining again $description under the $memberId', () {
@@ -309,7 +302,7 @@ void main() {
       judge();
 
       recorder.answerWithFormerBen(name: 'Benno');
-      expect(judge, reports('members of list are wrong'));
+      expect(judge, reports(['members of list are wrong']));
     });
   });
 
@@ -328,7 +321,7 @@ void main() {
     });
 
     recorder.answerWithBoth(anna);
-    expect(judge, reports('members of list are wrong'));
+    expect(judge, reports(['members of list are wrong']));
   });
 
   group('changedBy', () {
@@ -360,7 +353,7 @@ void main() {
 
       expect(
         () => checks.checkStep(observed(anna, snapshot: snapshot)),
-        reports('item.changedBy'),
+        reports(['item.changedBy']),
       );
     });
   });
@@ -399,7 +392,7 @@ void main() {
         cleo,
         membersWithOffer(viewer: cleo, offeredTo: 'user 2'),
       );
-      expect(judge, reports('ownershipOffered'));
+      expect(judge, reports(['ownershipOffered']));
     });
 
     test('a new offer replaces the open one', () {
@@ -422,7 +415,7 @@ void main() {
       judge();
 
       recorder.acceptOffer();
-      expect(judge, reports('ownership-offer-not-found'));
+      expect(judge, reports(['ownership-offer-not-found']));
     });
 
     test('an offer ends with the membership', () {
@@ -467,7 +460,7 @@ void main() {
         expect(effects, [SharingEffect.acceptedOffer]);
 
         recorder.answerWithBoth(anna);
-        expect(judge, reports('members of list are wrong'));
+        expect(judge, reports(['members of list are wrong']));
       });
 
       test('ends the invitations', () {
@@ -477,7 +470,7 @@ void main() {
           invitationId: 'invitation',
         );
 
-        expect(judge, reports('invitation-not-found'));
+        expect(judge, reports(['invitation-not-found']));
       });
 
       test('rejects a deletion of the former owner and keeps the list', () {
@@ -498,7 +491,7 @@ void main() {
           removedScopes: [removedByOwnAccount],
         );
 
-        expect(judge, reports('although the user lacked the access'));
+        expect(judge, reports(['although the user lacked the access']));
       });
     });
   });
@@ -526,7 +519,7 @@ void main() {
         results: [resultOf(_rename, 'rejected', reason: 'noAccess')],
       );
 
-      expect(judge, reports('without a cause'));
+      expect(judge, reports(['without a cause']));
     });
 
     test('an applied command after a removal is reported', () {
@@ -534,7 +527,10 @@ void main() {
       recorder.removeBen();
       recorder.answer(ben, commands: [createItem], removedScopes: [removed]);
 
-      expect(judge, reports('device b of user 2 has access to the scope list'));
+      expect(
+        judge,
+        reports(['device b of user 2 has access to the scope list']),
+      );
     });
 
     test('an ignored command to a list deleted before is reported', () {
@@ -551,7 +547,7 @@ void main() {
         removedScopes: [removed],
       );
 
-      expect(judge, reports('although the user lacked the access'));
+      expect(judge, reports(['although the user lacked the access']));
     });
   });
 
@@ -618,7 +614,7 @@ void main() {
         judge();
 
         recorder.operate(person, kind, memberId: memberId);
-        expect(judge, reports(rejection));
+        expect(judge, reports([rejection]));
       });
     }
 
@@ -631,7 +627,7 @@ void main() {
         rejection: 'member-not-found',
       );
 
-      expect(judge, reports('instead of applying it'));
+      expect(judge, reports(['instead of applying it']));
     });
 
     test('an invitation of a deleted list is unknown', () {
@@ -643,7 +639,7 @@ void main() {
       );
       recorder.join(ben);
 
-      expect(judge, reports('invitation-not-found'));
+      expect(judge, reports(['invitation-not-found']));
     });
 
     test('an invitation to a list of a deleted account is unknown', () {
@@ -652,7 +648,7 @@ void main() {
       checks.endAccount(anna.userName);
       recorder.join(ben);
 
-      expect(judge, reports('invitation-not-found'));
+      expect(judge, reports(['invitation-not-found']));
     });
 
     test('only a valid invitation counts towards the limit', () {
@@ -673,7 +669,7 @@ void main() {
       judge();
 
       recorder.invite(invitationId: 'invitation 12');
-      expect(judge, reports('invitation-limit-reached'));
+      expect(judge, reports(['invitation-limit-reached']));
     });
 
     test('an invitation expires, but not for a member', () {
@@ -703,7 +699,7 @@ void main() {
       recorder.answerWithBoth(ben, memberIdOfBen: 'new id');
       recorder.removeBen(memberId: 'new id');
       recorder.join(ben);
-      expect(judge, reports('invitation-not-found'));
+      expect(judge, reports(['invitation-not-found']));
     });
 
     test('a repetition gets the first decision and changes nothing', () {
@@ -730,7 +726,7 @@ void main() {
         rejection: 'member-not-found',
       );
 
-      expect(judge, reports('the repeated removeMember'));
+      expect(judge, reports(['the repeated removeMember']));
     });
 
     test('an operation counts although its answer was lost', () {
@@ -768,7 +764,7 @@ void main() {
       shareWithBen();
       leaveWhileWaiting();
 
-      expect(judge, reports('command rename of the scope still waited'));
+      expect(judge, reports(['command rename of the scope still waited']));
     });
 
     test('a repetition may have a later command waiting', () {
@@ -806,7 +802,7 @@ void main() {
     }
 
     shareWithBen();
-    expect(checkMissing, reports('the invitation invitation is open'));
+    expect(checkMissing, reports(['the invitation invitation is open']));
     checkMissing(serverTime: invitationExpiry);
     checkMissing(invitationId: 'unknown');
 
@@ -832,7 +828,7 @@ void main() {
 
     for (final (memberId, matcher) in [
       ('new id', returnsNormally),
-      ('id of user 2', reports('members of list are wrong')),
+      ('id of user 2', reports(['members of list are wrong'])),
     ]) {
       test('makes the cleanup remove a former member no item names, who joins '
           'again with the $memberId', () {
@@ -864,7 +860,7 @@ void main() {
       judge();
 
       joinTooLate('invitation-not-found');
-      expect(judge, reports('invitation-expired'));
+      expect(judge, reports(['invitation-expired']));
     });
   });
 
@@ -950,7 +946,7 @@ void main() {
       restore();
 
       answerInFull(ben);
-      expect(judge, reports('does not remove the scope list'));
+      expect(judge, reports(['does not remove the scope list']));
     });
 
     test('undoes a removal and brings the list back', () {
@@ -1016,7 +1012,7 @@ void main() {
       judge();
 
       recorder.removeBen();
-      expect(judge, reports('member-not-found'));
+      expect(judge, reports(['member-not-found']));
     });
 
     test('forgets a new invitation and opens a revoked one again', () {
@@ -1089,7 +1085,7 @@ void main() {
       endAccount(anna);
       recorder.answer(ben, removedScopes: [removed]);
 
-      expect(judge, reports('although the user deleted or left it'));
+      expect(judge, reports(['although the user deleted or left it']));
     });
 
     test('ends a list in spite of an open offer', () {
@@ -1134,7 +1130,7 @@ void main() {
       recorder.answerWithFormerBen();
       judge();
       recorder.answerWithAnnaOnly();
-      expect(judge, reports('members of list are wrong'));
+      expect(judge, reports(['members of list are wrong']));
     });
 
     test('removes the entry of a member no item names', () {
@@ -1142,7 +1138,7 @@ void main() {
       endAccount(ben);
       recorder.answerWithFormerBen();
 
-      expect(judge, reports('names id of user 2 of a deleted account'));
+      expect(judge, reports(['names id of user 2 of a deleted account']));
     });
 
     test('keeps what the member deleted in the list deleted', () {
@@ -1193,7 +1189,7 @@ void main() {
         endAccount(ben);
         joinAgain([ownEntry('id of user 2')]);
 
-        expect(judge, reports('members of list are wrong'));
+        expect(judge, reports(['members of list are wrong']));
       });
 
       test('nor with that entry after its last item is gone', () {
@@ -1204,7 +1200,7 @@ void main() {
         recorder.answerWithAnnaOnly();
         joinAgain([ownEntry('id of user 2')]);
 
-        expect(judge, reports('members of list are wrong'));
+        expect(judge, reports(['members of list are wrong']));
       });
     });
   });

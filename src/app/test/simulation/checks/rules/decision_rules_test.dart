@@ -34,7 +34,7 @@ void main() {
   setUp(() {
     recorder = ExchangeRecorder();
     rejections = [];
-    rules = DecisionRules(onRejection: rejections.add);
+    rules = DecisionRules(onRejection: rejections.add, onSharingEffect: (_) {});
   });
 
   /// The history finds a list missing exactly where the server rejected.
