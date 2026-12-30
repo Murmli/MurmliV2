@@ -2,6 +2,7 @@ import 'package:app/app/ui_kit/components/motion/diff_sliver_list.dart';
 import 'package:app/app/ui_kit/components/motion/reveal_transition.dart';
 import 'package:app/app/ui_kit/components/sections/card_sliver.dart';
 import 'package:app/app/ui_kit/components/sections/sticky_section.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -40,7 +41,7 @@ class _Header extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
+  Widget build(BuildContext context) => InkWell(
     onTap: onTap,
     child: SizedBox(key: headerKey, height: _headerHeight, child: Text(label)),
   );
@@ -253,6 +254,28 @@ void main() {
         expect(taps, 1);
         expect(find.semantics.byLabel('First section'), findsNothing);
         semantics.dispose();
+      },
+    );
+
+    testWidgets(
+      'the keyboard reaches the header only while the section is visible',
+      (tester) async {
+        var activations = 0;
+        await _pumpSections(tester, onFirstHeaderTap: () => activations++);
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        expect(activations, 1);
+
+        await _pumpSections(
+          tester,
+          isFirstVisible: false,
+          onFirstHeaderTap: () => activations++,
+        );
+        await tester.pumpAndSettle();
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+
+        expect(activations, 1);
       },
     );
 

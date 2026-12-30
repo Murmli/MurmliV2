@@ -39,13 +39,14 @@ class ShoppingSectionToggle extends StatelessWidget {
         type: MaterialType.transparency,
         child: InkWell(
           onTap: onToggle,
+          borderRadius: BorderRadius.circular(AppRadius.small),
           child: ConstrainedBox(
             constraints: const BoxConstraints(
               minHeight: kMinInteractiveDimension,
             ),
             child: Padding(
-              padding: const EdgeInsetsDirectional.only(
-                start: sectionHeaderTileInset,
+              padding: const EdgeInsetsDirectional.symmetric(
+                horizontal: sectionHeaderTileInset,
               ),
               child: Row(
                 spacing: AppSpacing.space8,

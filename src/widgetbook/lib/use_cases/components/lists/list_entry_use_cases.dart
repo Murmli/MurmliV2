@@ -2,6 +2,7 @@ import 'package:app/app/features/shopping_list/models/categories/market_category
 import 'package:app/app/features/shopping_list/views/categories/market_category_appearance.dart';
 import 'package:app/app/features/shopping_list/views/categories/market_category_label.dart';
 import 'package:app/app/ui_kit/components/count_badge.dart';
+import 'package:app/app/ui_kit/components/ink_outset.dart';
 import 'package:app/app/ui_kit/components/lists/list_entry.dart';
 import 'package:app/app/ui_kit/components/round_icon_button.dart';
 import 'package:app/app/ui_kit/components/tiles/category_tile.dart';
@@ -26,10 +27,10 @@ import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
   path: '[Components]/Lists',
 )
 Widget defaultListEntry(BuildContext context) => Center(
-  child: Padding(
-    padding: const EdgeInsetsDirectional.all(AppSpacing.space24),
-    child: Material(
-      type: MaterialType.transparency,
+  child: Material(
+    type: MaterialType.transparency,
+    child: Padding(
+      padding: const EdgeInsetsDirectional.all(AppSpacing.space24),
       child: ListEntry(
         variant: context.knobs.object.dropdown<ListEntryVariant>(
           label: 'Variant',
@@ -225,9 +226,11 @@ class _StateEntry extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => StateCell(
-    label: label,
-    width: stateCellWidth,
-    child: Material(type: MaterialType.transparency, child: child),
+  Widget build(BuildContext context) => Material(
+    type: MaterialType.transparency,
+    child: Padding(
+      padding: InkOutset.contentPadding,
+      child: StateCell(label: label, width: stateCellWidth, child: child),
+    ),
   );
 }

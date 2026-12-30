@@ -1,5 +1,6 @@
 import 'package:app/app/ui_kit/components/people/person_circle.dart';
 import 'package:app/app/ui_kit/components/people/person_circle_row.dart';
+import 'package:app/app/ui_kit/components/tap_target.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,10 +12,12 @@ Future<void> _pumpRow(
   WidgetTester tester, {
   double width = 100,
   List<String> names = _names,
+  AlignmentGeometry alignment = AlignmentDirectional.center,
   VoidCallback? onTap,
 }) => pumpComponent(
   tester,
-  Center(
+  Align(
+    alignment: alignment,
     child: ConstrainedBox(
       constraints: BoxConstraints(maxWidth: width),
       child: PersonCircleRow(
@@ -46,6 +49,23 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('tappable circles start at the same edge as circles that are '
+        'not tappable', (tester) async {
+      Future<double> startOfCircles({VoidCallback? onTap}) async {
+        await _pumpRow(
+          tester,
+          width: 400,
+          alignment: AlignmentDirectional.centerStart,
+          onTap: onTap,
+        );
+        return tester.getTopLeft(find.byType(PersonCircle).first).dx;
+      }
+
+      final startOfPlainCircles = await startOfCircles();
+
+      expect(await startOfCircles(onTap: () {}), startOfPlainCircles);
+    });
+
     testWidgets('names everybody in one label without being a button', (
       tester,
     ) async {
@@ -69,7 +89,7 @@ void main() {
       expect(size.width, greaterThanOrEqualTo(48));
       expect(size.height, greaterThanOrEqualTo(48));
       expect(
-        tester.getSemantics(find.byType(PersonCircleRow)),
+        tester.getSemantics(find.byType(TapTarget)),
         isSemantics(label: 'Anna', isButton: true, hasTapAction: true),
       );
       await tester.tap(find.byType(PersonCircleRow));

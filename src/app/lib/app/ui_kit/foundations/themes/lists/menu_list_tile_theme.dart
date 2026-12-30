@@ -9,7 +9,9 @@ ListTileThemeData buildMenuListTileTheme(
   ListTileThemeData base,
 ) {
   return base.copyWith(
-    contentPadding: EdgeInsets.zero,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppRadius.small),
+    ),
     horizontalTitleGap: 14,
     minTileHeight: 56,
     minVerticalPadding: AppSpacing.space8,

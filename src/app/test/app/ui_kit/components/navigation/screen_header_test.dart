@@ -57,6 +57,17 @@ void main() {
       semanticsHandle.dispose();
     });
 
+    testWidgets('a tappable title starts at the same edge as a title that is '
+        'not tappable', (tester) async {
+      final title = find.text('Einkaufsliste');
+      await pumpComponent(tester, const ScreenHeader(title: 'Einkaufsliste'));
+      final startOfPlainTitle = tester.getTopLeft(title).dx;
+
+      await _pumpRenamableHeader(tester);
+
+      expect(tester.getTopLeft(title).dx, startOfPlainTitle);
+    });
+
     testWidgets('a tappable title is announced as one button with its hint', (
       tester,
     ) async {

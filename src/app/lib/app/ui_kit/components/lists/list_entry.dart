@@ -5,6 +5,7 @@ import '../../foundations/app_spacing.dart';
 import '../../foundations/app_symbols.dart';
 import '../../foundations/themes/lists/menu_list_tile_theme.dart';
 import '../icon_tile.dart';
+import '../ink_outset.dart';
 
 enum ListEntryVariant {
   standard(tileTone: IconTileTone.brand, checkIconSize: 24),
@@ -97,6 +98,7 @@ class ListEntry extends StatelessWidget {
       color: colors.primaryText,
     );
     Widget tile = ListTile(
+      contentPadding: variant.hasMenuMeasures ? InkOutset.contentPadding : null,
       leading:
           leading ??
           IconTile(
@@ -137,7 +139,7 @@ class ListEntry extends StatelessWidget {
     if (variant.hasMenuMeasures) {
       tile = ListTileTheme(
         data: buildMenuListTileTheme(colors, ListTileTheme.of(context)),
-        child: tile,
+        child: InkOutset(child: tile),
       );
     }
     return Semantics(

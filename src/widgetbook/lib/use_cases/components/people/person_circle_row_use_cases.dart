@@ -15,18 +15,18 @@ Widget defaultPersonCircleRow(BuildContext context) {
   final names = [
     for (final member in sampleMembers(maxSampleMemberCount)) member.name,
   ];
-  return Center(
-    child: ConstrainedBox(
-      constraints: BoxConstraints(
-        maxWidth: context.knobs.double.slider(
-          label: 'Width',
-          initialValue: 160,
-          min: 60,
-          max: 320,
+  return Material(
+    type: MaterialType.transparency,
+    child: Center(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: context.knobs.double.slider(
+            label: 'Width',
+            initialValue: 160,
+            min: 60,
+            max: 320,
+          ),
         ),
-      ),
-      child: Material(
-        type: MaterialType.transparency,
         child: PersonCircleRow(
           circles: [
             for (final (index, name) in names.indexed)
