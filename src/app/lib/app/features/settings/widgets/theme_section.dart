@@ -19,7 +19,10 @@ class ThemeSection extends ConsumerWidget {
       title: translations.section,
       children: [
         Padding(
-          padding: const EdgeInsetsDirectional.all(AppSpacing.space16),
+          padding: const EdgeInsetsDirectional.symmetric(
+            horizontal: AppSpacing.space16,
+            vertical: AppSpacing.space12,
+          ),
           child: ThemeModeToggle(
             value: ref.watch(appThemeModeProvider),
             onChanged: (themeMode) => unawaited(
