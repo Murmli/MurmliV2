@@ -477,7 +477,14 @@ void main() {
         deleteList('rejected');
       });
 
-      expect(endBatch, throwsA(isA<TestFailure>()));
+      expect(
+        endBatch,
+        reports([
+          'operations',
+          'acceptOwnershipOffer',
+          'with scope-not-found instead of applying it',
+        ]),
+      );
     });
 
     test('operations_AppliedAfterOneMissedTheList_AreReported', () {
@@ -487,7 +494,14 @@ void main() {
         deleteList('applied');
       });
 
-      expect(endBatch, throwsA(isA<TestFailure>()));
+      expect(
+        endBatch,
+        reports([
+          'operations',
+          'createInvitation',
+          'instead of rejecting it with scope-not-found',
+        ]),
+      );
     });
 
     test('operations_AppliedBeforeOneMissedTheList_Pass', () {

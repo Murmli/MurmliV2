@@ -640,7 +640,11 @@ void main() {
     });
 
     test('judge_Repetition_IsNotJudgedAgain', () {
-      judge(commands: [rename], isReceived: false);
+      recorder.record(
+        commands: [rename],
+        serverTime: _serverTime,
+        isReceived: false,
+      );
 
       expect(
         judge(
