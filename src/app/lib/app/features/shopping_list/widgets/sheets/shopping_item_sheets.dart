@@ -8,7 +8,6 @@ import '../../../../ui_kit/components/sheets/bottom_sheet_frame.dart';
 import '../../models/categories/market_category.dart';
 import '../../models/items/shopping_item.dart';
 import '../../models/items/shopping_item_edit.dart';
-import '../../models/items/shopping_item_last_change.dart';
 import '../../models/sharing/members/shopping_list_member.dart';
 import '../../models/writing/shopping_write_result.dart';
 import '../../providers/categories/shopping_category_order_provider.dart';
@@ -20,6 +19,7 @@ import '../../views/editor/shopping_item_editor_view.dart';
 import '../../views/menus/shopping_item_menu_view.dart';
 import '../feedback/show_deletion_undo.dart';
 import '../feedback/show_shopping_write_result.dart';
+import 'last_change_label.dart';
 import 'shopping_item_sheet_guard.dart';
 import 'shopping_list_overlays.dart';
 
@@ -33,9 +33,10 @@ Future<void> openShoppingItemMenu(
 }) async {
   final messenger = ScaffoldMessenger.of(context);
   final translations = context.t;
-  final lastChange = lastChangedBy == null
+  final shownLastChange = lastChangedBy == null
       ? null
-      : ShoppingItemLastChange.of(
+      : lastChangeLabel(
+          translations,
           person: lastChangedBy,
           changedAt: item.changedAt,
           now: ref.read(appClockProvider).now(),
@@ -46,7 +47,7 @@ Future<void> openShoppingItemMenu(
     itemId: item.id,
     builder: (close) => ShoppingItemMenuView(
       item: item,
-      lastChange: lastChange,
+      lastChangeLabel: shownLastChange,
       isWaitingToSync: isWaitingToSync,
       onEdit: () => close(() async {
         if (context.mounted) {

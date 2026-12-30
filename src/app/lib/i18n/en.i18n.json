@@ -579,9 +579,6 @@
       "noWaitingChanges": "None",
       "lastSynced": {
         "title": "Last synced",
-        "today": "today, ${time: DateFormat(\"h:mm a\")}",
-        "yesterday": "yesterday, ${time: DateFormat(\"h:mm a\")}",
-        "otherDay": "${date: DateFormat(\"MMM d, y\")}, ${time: DateFormat(\"h:mm a\")}",
         "never": "Not yet"
       },
       "syncNow": "Sync now",
@@ -845,6 +842,11 @@
       "failedHint": "Please try again later.",
       "retry": "Try again"
     }
+  },
+  "relativeTime": {
+    "today": "today, ${time: DateFormat(\"h:mm a\")}",
+    "yesterday": "yesterday, ${time: DateFormat(\"h:mm a\")}",
+    "otherDay": "${date: DateFormat(\"MMM d, y\")}, ${time: DateFormat(\"h:mm a\")}"
   },
   "recordMarkers": {
     "onlyOnDevice": {

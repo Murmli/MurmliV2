@@ -3,7 +3,6 @@ import 'package:app/app/features/shopping_list/views/sync_status/sync_status_vie
 import 'package:app/app/ui_kit/components/icon_tile.dart';
 import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../helpers/pump/pump_view.dart';
@@ -12,7 +11,7 @@ Future<void> _pumpSheet(
   WidgetTester tester, {
   SyncStatus status = SyncStatus.synced,
   int waitingChangeCount = 0,
-  DateTime? lastSyncedAt,
+  String? lastSyncedAtLabel,
   bool isSyncing = false,
   VoidCallback? onSyncNow,
 }) => pumpView(
@@ -20,16 +19,13 @@ Future<void> _pumpSheet(
   SyncStatusView(
     status: status,
     waitingChangeCount: waitingChangeCount,
-    lastSyncedAt: lastSyncedAt,
-    now: DateTime(2026, 12, 24, 18),
+    lastSyncedAtLabel: lastSyncedAtLabel,
     isSyncing: isSyncing,
     onSyncNow: onSyncNow,
   ),
 );
 
 void main() {
-  setUpAll(() => initializeDateFormatting('de'));
-
   group('SyncStatusView', () {
     for (final (status, symbol, tone, title, hint) in const [
       (
@@ -98,7 +94,7 @@ void main() {
         tester,
         status: SyncStatus.waiting,
         waitingChangeCount: 2,
-        lastSyncedAt: DateTime(2026, 12, 24, 14, 5).toUtc(),
+        lastSyncedAtLabel: 'heute, 14:05',
       );
 
       expect(_valueOf('Wartende Änderungen', '2'), findsOneWidget);

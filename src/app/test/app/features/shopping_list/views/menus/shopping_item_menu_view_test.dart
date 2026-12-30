@@ -1,15 +1,11 @@
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
 import 'package:app/app/features/shopping_list/models/items/recipe_link.dart';
 import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
-import 'package:app/app/features/shopping_list/models/items/shopping_item_last_change.dart';
-import 'package:app/app/features/shopping_list/models/sharing/members/shopping_list_member.dart';
-import 'package:app/app/features/shopping_list/models/time/relative_day.dart';
 import 'package:app/app/features/shopping_list/views/menus/shopping_item_menu_view.dart';
 import 'package:app/app/ui_kit/components/lists/list_entry.dart';
 import 'package:app/app/ui_kit/components/lists/record_markers.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../helpers/pump/pump_view.dart';
@@ -37,23 +33,6 @@ ShoppingItem _item({
   recipeLink: recipeLink,
 );
 
-ShoppingItemLastChange _lastChange({
-  String name = 'Anna',
-  bool isOwn = false,
-  RelativeDay day = RelativeDay.today,
-}) => ShoppingItemLastChange(
-  person: ShoppingListMember(
-    id: 'member',
-    name: name,
-    isOwner: false,
-    isOwn: isOwn,
-    isOwnershipOffered: false,
-    colorIndex: isOwn ? null : 0,
-  ),
-  localTime: DateTime(2026, 2, 3, 14, 5),
-  day: day,
-);
-
 class _Calls {
   int edited = 0;
   int categoryChanges = 0;
@@ -63,7 +42,7 @@ class _Calls {
 Future<_Calls> _pumpMenu(
   WidgetTester tester,
   ShoppingItem item, {
-  ShoppingItemLastChange? lastChange,
+  String? lastChangeLabel,
   bool isWaitingToSync = false,
 }) async {
   final calls = _Calls();
@@ -71,7 +50,7 @@ Future<_Calls> _pumpMenu(
     tester,
     ShoppingItemMenuView(
       item: item,
-      lastChange: lastChange,
+      lastChangeLabel: lastChangeLabel,
       isWaitingToSync: isWaitingToSync,
       onEdit: () => calls.edited++,
       onChangeCategory: () => calls.categoryChanges++,
@@ -116,50 +95,6 @@ void main() {
   });
 
   group('ShoppingItemMenuView last change', () {
-    setUpAll(() async {
-      await AppLocale.en.build();
-      await initializeDateFormatting('de');
-      await initializeDateFormatting('en');
-    });
-
-    tearDown(() => LocaleSettings.setLocaleSync(AppLocale.de));
-
-    for (final (locale, lastChange, text) in [
-      (
-        AppLocale.de,
-        _lastChange(),
-        'Zuletzt geändert von Anna, heute um 14:05 Uhr',
-      ),
-      (
-        AppLocale.de,
-        _lastChange(isOwn: true, day: RelativeDay.yesterday),
-        'Zuletzt geändert von dir, gestern um 14:05 Uhr',
-      ),
-      (
-        AppLocale.de,
-        _lastChange(name: ' ', day: RelativeDay.other),
-        'Zuletzt geändert von jemandem ohne Namen, am 03.02.2026 um 14:05 Uhr',
-      ),
-      (
-        AppLocale.en,
-        _lastChange(day: RelativeDay.other),
-        'Last changed by Anna, on Feb 3, 2026 at 2:05 PM',
-      ),
-    ]) {
-      testWidgets('shows "$text"', (tester) async {
-        LocaleSettings.setLocaleSync(locale);
-        await _pumpMenu(tester, _item(), lastChange: lastChange);
-
-        expect(find.text(text), findsOneWidget);
-      });
-    }
-
-    testWidgets('shows nothing without a last change', (tester) async {
-      await _pumpMenu(tester, _item());
-
-      expect(find.textContaining('Zuletzt geändert'), findsNothing);
-    });
-
     for (final textScale in [1.0, 2.0, 3.1]) {
       testWidgets('with a long name keeps every entry reachable on a small '
           'screen at text scale $textScale', (tester) async {
@@ -172,7 +107,7 @@ void main() {
         await _pumpMenu(
           tester,
           _item(name: 'Haferflocken kernig ' * 6, aiPending: true),
-          lastChange: _lastChange(name: 'Annemarie ' * 4),
+          lastChangeLabel: 'Zuletzt geändert von ${'Annemarie ' * 4}',
           isWaitingToSync: true,
         );
 

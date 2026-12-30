@@ -12,7 +12,9 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../helpers/authentication.dart';
+import '../../../../helpers/lifecycle.dart';
 import '../../../../helpers/pump/pump_app.dart';
+import '../../../../helpers/shopping_list/invitations.dart' show problem;
 import '../credits_test_setup.dart';
 
 void main() {
@@ -146,6 +148,51 @@ void main() {
     expect(find.byType(MessageDialog), findsNothing);
   });
 
+  testWidgets('the time of outdated credits names the right day after a night '
+      'offline, as soon as the app returns and after every refresh', (
+    tester,
+  ) async {
+    await openPage(tester);
+    answerCredits = withoutNetwork;
+    await pullDown(tester);
+    expect(find.text('Zuletzt geladen: heute, 12:30'), findsOneWidget);
+
+    await changeLifecycleState(tester, AppLifecycleState.paused);
+    now = now.add(const Duration(days: 1));
+    final answer = Completer<ResponseBody>();
+    answerCredits = (_) => answer.future;
+    await changeLifecycleState(tester, AppLifecycleState.resumed);
+    await tester.pump();
+    expect(find.text('Zuletzt geladen: gestern, 12:30'), findsOneWidget);
+
+    now = now.add(const Duration(days: 1));
+    answer.complete(ResponseBody.fromString('', 503));
+    await tester.pumpAndSettle();
+    expect(find.text('Zuletzt geladen: 06.05.2026, 12:30'), findsOneWidget);
+  });
+
+  testWidgets('trying again after a failed history brings the bookings', (
+    tester,
+  ) async {
+    answerBookings = unavailable;
+    await openPage(tester);
+    expect(find.text('12'), findsOneWidget);
+
+    answerBookings = (_) async => jsonResponse(page(count: 1, amount: 7));
+    final retry = find.text(texts.errors.retry);
+    await tester.scrollUntilVisible(
+      retry,
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(retry);
+    await tester.pumpAndSettle();
+
+    expect(find.text('+7'), findsOneWidget);
+    expect(retry, findsNothing);
+    expect(requestedCursors, [null, null]);
+  });
+
   testWidgets('trying again after a failed first request brings the credits', (
     tester,
   ) async {
@@ -180,6 +227,37 @@ void main() {
     await tester.pumpAndSettle();
     expect(requestedCursors, [null, 'older']);
   });
+
+  for (final (description, rejections, cursors, end) in [
+    ('once loads the page after it', 1, [null, 'older', null, 'older'], '−9'),
+    (
+      'again and again waits for a tap',
+      99,
+      [null, 'older', null, 'older'],
+      texts.history.loadOlder,
+    ),
+  ]) {
+    testWidgets('a cursor rejected $description', (tester) async {
+      var remainingRejections = rejections;
+      answerBookings = (request) async {
+        if (!request.uri.queryParameters.containsKey('cursor')) {
+          return jsonResponse(page(count: 1, amount: 7, nextCursor: 'older'));
+        }
+        return remainingRejections-- > 0
+            ? problem(400, 'invalid-request')
+            : jsonResponse(page(count: 1, amount: -9));
+      };
+      await openPage(tester);
+
+      await tester.scrollUntilVisible(
+        find.text(end),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await tester.pumpAndSettle();
+      expect(requestedCursors, cursors);
+    });
+  }
 
   testWidgets('a failed next page loads again only on a tap', (tester) async {
     answerBookings = (request) async =>

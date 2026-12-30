@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app/app/core/time/relative_time_label.dart';
 import 'package:app/app/features/credits/views/credit_balance_button.dart';
 import 'package:app/app/features/shopping_list/models/sync_status/sync_status.dart';
 import 'package:app/app/features/shopping_list/views/sync_status/sync_status_line.dart';
@@ -147,8 +148,11 @@ void main() {
             builder: (_, _) => SyncStatusView(
               status: status,
               waitingChangeCount: 1000,
-              lastSyncedAt: DateTime(2026, 12, 24, 22, 55),
-              now: DateTime(2026, 12, 29),
+              lastSyncedAtLabel: relativeTimeLabel(
+                locale.buildSync(),
+                DateTime(2026, 12, 24, 22, 55),
+                now: DateTime(2026, 12, 29),
+              ),
               isSyncing: false,
               onSyncNow: () {},
             ),

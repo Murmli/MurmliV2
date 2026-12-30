@@ -579,9 +579,6 @@
       "noWaitingChanges": "Keine",
       "lastSynced": {
         "title": "Zuletzt abgeglichen",
-        "today": "heute, ${time: DateFormat(\"HH:mm\")}",
-        "yesterday": "gestern, ${time: DateFormat(\"HH:mm\")}",
-        "otherDay": "${date: DateFormat(\"dd.MM.yyyy\")}, ${time: DateFormat(\"HH:mm\")}",
         "never": "Noch nicht"
       },
       "syncNow": "Jetzt abgleichen",
@@ -845,6 +842,11 @@
       "failedHint": "Versuche es später noch einmal.",
       "retry": "Noch einmal versuchen"
     }
+  },
+  "relativeTime": {
+    "today": "heute, ${time: DateFormat(\"HH:mm\")}",
+    "yesterday": "gestern, ${time: DateFormat(\"HH:mm\")}",
+    "otherDay": "${date: DateFormat(\"dd.MM.yyyy\")}, ${time: DateFormat(\"HH:mm\")}"
   },
   "recordMarkers": {
     "onlyOnDevice": {

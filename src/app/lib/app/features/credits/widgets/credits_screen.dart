@@ -6,8 +6,9 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../i18n/strings.g.dart';
+import '../../../core/lifecycle/app_foreground_provider.dart';
 import '../../../core/time/clock_provider.dart';
-import '../../shopping_list/views/sync_status/last_synced_label.dart';
+import '../../../core/time/relative_time_label.dart';
 import '../models/credits_state.dart';
 import '../providers/credit_history_provider.dart';
 import '../providers/credits_provider.dart';
@@ -24,13 +25,15 @@ class CreditsScreen extends HookConsumerWidget {
       unawaited(credits.refresh());
       return null;
     }, const []);
+    // The return to the app can be on another day than the last build.
+    ref.watch(appForegroundProvider);
     final state = ref.watch(currentCreditsProvider);
     return CreditsView(
       state: state,
       fetchedAtLabel: switch (state) {
-        CreditsAvailable(:final snapshot) => lastSyncedLabel(
+        CreditsAvailable(:final snapshot) => relativeTimeLabel(
           context.t,
-          lastSyncedAt: snapshot.fetchedAt,
+          snapshot.fetchedAt,
           now: ref.watch(appClockProvider).now(),
         ),
         CreditsUnread() || CreditsLoading() || CreditsUnavailable() => null,

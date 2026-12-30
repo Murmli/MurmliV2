@@ -11,10 +11,8 @@ import '../../../../ui_kit/foundations/app_spacing.dart';
 import '../../../../ui_kit/foundations/app_symbols.dart';
 import '../../../../ui_kit/foundations/app_typography.dart';
 import '../../models/items/shopping_item.dart';
-import '../../models/items/shopping_item_last_change.dart';
 import '../categories/market_category_label.dart';
 import '../categories/market_category_tile.dart';
-import '../items/last_change_label.dart';
 import '../items/quantity_label.dart';
 import '../items/shopping_item_markers.dart';
 
@@ -24,7 +22,7 @@ class ShoppingItemMenuView extends StatelessWidget {
     required this.onEdit,
     required this.onChangeCategory,
     required this.onDelete,
-    this.lastChange,
+    this.lastChangeLabel,
     this.isWaitingToSync = false,
     super.key,
   });
@@ -33,14 +31,14 @@ class ShoppingItemMenuView extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onChangeCategory;
   final VoidCallback onDelete;
-  final ShoppingItemLastChange? lastChange;
+  final String? lastChangeLabel;
   final bool isWaitingToSync;
 
   @override
   Widget build(BuildContext context) {
     final itemTranslations = context.t.shoppingList.item;
     final recipeLink = item.recipeLink;
-    final lastChange = this.lastChange;
+    final lastChangeLabel = this.lastChangeLabel;
     final markers = shoppingItemMarkers(item, isWaitingToSync: isWaitingToSync);
     final comingSoonBadge = ExcludeSemantics(
       child: TextBadge(label: itemTranslations.comingSoon),
@@ -50,13 +48,13 @@ class ShoppingItemMenuView extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (lastChange != null)
+          if (lastChangeLabel != null)
             Padding(
               padding: const EdgeInsetsDirectional.symmetric(
                 vertical: AppSpacing.space8,
               ),
               child: Text(
-                lastChangeLabel(context.t, lastChange),
+                lastChangeLabel,
                 style: AppTypography.smallLabel.copyWith(
                   color: context.colors.inkSecondary,
                 ),

@@ -1,4 +1,4 @@
-import 'package:app/app/features/shopping_list/models/time/relative_day.dart';
+import 'package:app/app/core/time/relative_day.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

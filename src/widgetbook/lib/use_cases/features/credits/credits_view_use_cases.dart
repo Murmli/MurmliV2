@@ -15,7 +15,7 @@ Widget _page(
   CreditHistoryState history,
 ) => CreditsView(
   state: state,
-  fetchedAtLabel: context.t.shoppingList.syncStatus.lastSynced.yesterday(
+  fetchedAtLabel: context.t.relativeTime.yesterday(
     time: DateTime(2026, 5, 12, 14, 3),
   ),
   history: history,
