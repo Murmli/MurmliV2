@@ -80,8 +80,12 @@ class ConcurrentChecks {
   final _knownScopeIds = <String, List<({int tick, Set<String> scopeIds})>>{};
 
   /// Has to run while no device acts.
-  void noteClockChange(String deviceName) =>
-      _decisionRules.noteClockChange(deviceName);
+  void noteClockChange(String deviceName) {
+    // Judged later, an answer from before would count as a correction.
+    final failures = _judgeNewExchanges();
+    _decisionRules.noteClockChange(deviceName);
+    _failWith(failures);
+  }
 
   /// Has to run right after the cleanup that follows the jump, while no device
   /// acts and no exchange is open.

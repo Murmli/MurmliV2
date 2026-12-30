@@ -342,6 +342,23 @@ void main() {
       );
     });
 
+    test('checkBatch_AnswerFromBeforeTheClockChange_CorrectsNothing', () {
+      recorder.record();
+      noteStep('device a');
+      checks.noteClockChange('device a');
+      noteStep('device a');
+      checks.checkBatch([observed()]);
+      noteStep('device a', queuedCommandIds: ['rename']);
+      rejectRenameAhead();
+
+      expect(
+        () => checks.checkBatch([
+          observed(notices: [notice]),
+        ]),
+        returnsNormally,
+      );
+    });
+
     test('checkBatch_WrittenAfterAnAnswerOfTheSameBatch_IsReported', () {
       checks.noteClockChange('device a');
       recorder.record();
