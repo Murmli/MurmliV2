@@ -10,6 +10,14 @@ import '../expected_rows.dart';
 import '../membership/expected_membership.dart';
 import 'changed_record.dart';
 
+/// The [targetExisted] if the answer with the result proves it.
+typedef _IgnoredCommand = ({
+  String writer,
+  SyncRequestCommand command,
+  EventSpan? span,
+  bool targetExisted,
+});
+
 /// What the final results of the commands of all users demand of the server, in
 /// whatever order it processed them. It uses no rule code of the app, whose
 /// errors it would share.
@@ -26,8 +34,7 @@ class AppliedChanges {
     .._lostRecords.addAll(other._lostRecords);
 
   final _records = <RecordKey, ChangedRecord>{};
-  final _ignored =
-      <({String writer, SyncRequestCommand command, EventSpan? span})>[];
+  final _ignored = <_IgnoredCommand>[];
 
   /// The records created between the snapshot and the restore, also those
   /// deleted again.
@@ -45,7 +52,9 @@ class AppliedChanges {
   /// Has to see the answers to all devices, also those they never received, in
   /// the order in which they ended.
   void add(SyncExchange exchange, RecordedResponse response) {
+    final createdKeys = <RecordKey>{};
     for (final result in response.results) {
+      final RecordedResult(:command, :status) = result;
       // The answer with the decision counts.
       if (!result.isRepetition) {
         _addResult(
@@ -53,7 +62,11 @@ class AppliedChanges {
           writer: exchange.deviceName,
           userName: exchange.userName,
           span: exchange.span,
+          targetExisted: createdKeys.contains(_keyOf(command)),
         );
+      }
+      if (command.kind == 'create' && status == SyncResultStatus.applied) {
+        createdKeys.add(_keyOf(command));
       }
     }
   }
@@ -84,7 +97,13 @@ class AppliedChanges {
 
   /// Has to see the writes of the server in their order.
   void addServerWrite(RecordedResult result, {required String userName}) =>
-      _addResult(result, writer: serverWriter, userName: userName, span: null);
+      _addResult(
+        result,
+        writer: serverWriter,
+        userName: userName,
+        span: null,
+        targetExisted: false,
+      );
 
   /// Whether an item of the list names the user when the server processes the
   /// [operation], or without one while no request is open.
@@ -128,14 +147,22 @@ class AppliedChanges {
     required String writer,
     required String userName,
     required EventSpan? span,
+    required bool targetExisted,
   }) {
     final RecordedResult(:command, :status) = result;
     if (status == SyncResultStatus.applied) {
       _recordOf(command)
           .add((command: command, userName: userName, span: span));
     } else if (status == SyncResultStatus.ignored &&
-        (command.kind == 'create' || !_lostRecords.contains(_keyOf(command)))) {
-      _ignored.add((writer: writer, command: command, span: span));
+        (command.kind == 'create' ||
+            targetExisted ||
+            !_lostRecords.contains(_keyOf(command)))) {
+      _ignored.add((
+        writer: writer,
+        command: command,
+        span: span,
+        targetExisted: targetExisted,
+      ));
     }
   }
 
@@ -158,11 +185,12 @@ class AppliedChanges {
   ];
 
   List<String> checkIgnored() => [
-    for (final (:writer, :command, :span) in _ignored)
-      if (!_isJustlyIgnored(command, span: span))
-        'ignored: $writer: the server ignored command '
-            '${command.id} (${command.kind} ${command.dataType} '
-            '${command.recordId}) although it should have won',
+    for (final ignored in _ignored)
+      if (!_isJustlyIgnored(ignored))
+        'ignored: ${ignored.writer}: the server ignored command '
+            '${ignored.command.id} (${ignored.command.kind} '
+            '${ignored.command.dataType} ${ignored.command.recordId}) '
+            'although it should have won',
   ];
 
   RecordKey _keyOf(SyncRequestCommand command) =>
@@ -205,15 +233,15 @@ class AppliedChanges {
     return expected;
   }
 
-  bool _isJustlyIgnored(
-    SyncRequestCommand command, {
-    required EventSpan? span,
-  }) {
+  bool _isJustlyIgnored(_IgnoredCommand ignored) {
+    final (:command, :span, :targetExisted, writer: _) = ignored;
     final record = _records[_keyOf(command)];
     if (record?.creation == null) {
       return command.kind != 'create';
     }
-    if (command.kind != 'create' && !record!.existedBefore(span)) {
+    if (command.kind != 'create' &&
+        !targetExisted &&
+        !record!.existedBefore(span)) {
       return true;
     }
     return record!.isDeleted ||

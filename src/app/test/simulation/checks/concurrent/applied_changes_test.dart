@@ -647,6 +647,27 @@ void main() {
       expectReported(command);
     });
 
+    for (final command in [rename, _deleteItem]) {
+      test('checkIgnored_${command['kind']}_AfterTheRepeatedCreateInTheSame'
+          'Answer_IsReported', () {
+        final create = {..._createItem, 'id': 'c', 'recordId': 'new item'};
+        final ignored = {...command, 'recordId': 'new item'};
+        recorder.overlap(() {
+          recorder
+            ..record(commands: [create], isReceived: false)
+            ..record(
+              commands: [create, ignored],
+              results: [
+                repeatedResultOf(create, 'applied'),
+                resultOf(ignored, 'ignored'),
+              ],
+            );
+        });
+
+        expectReported(ignored);
+      });
+    }
+
     test('checkIgnored_CreateOfARecordThatNeverExisted_IsReported', () {
       final create = {..._createItem, 'id': 'create', 'recordId': 'unknown'};
       ignore(create);
