@@ -294,15 +294,19 @@ void main() {
         expect(find.byType(CreditsPage), findsOneWidget);
       });
 
-      testWidgets('every opening of the settings fetches the credits, and '
-          'screen readers hear when they may be outdated', (tester) async {
+      testWidgets('every opening of the settings fetches the credits, and when '
+          'they may be outdated, the balance fades and screen readers hear '
+          'it', (tester) async {
         final handle = tester.ensureSemantics();
+        Color? balanceColor() =>
+            tester.widget<Text>(find.text('12')).style?.color;
         final settingsButton = find.byTooltip(
           germanTranslations.home.settingsTooltip,
         );
         await openSettingsWithCredits(tester);
         expect(creditRequestCount, 1);
         expect(find.semantics.byValue('12 Credits'), findsOneWidget);
+        final currentColor = balanceColor();
 
         answerCredits = unavailable;
         await tester.tap(find.byTooltip('Zurück'));
@@ -311,7 +315,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(creditRequestCount, 2);
-        expect(find.text('12'), findsOneWidget);
+        expect(balanceColor(), isNot(currentColor));
         expect(
           find.semantics.byValue('12 Credits, Der Stand kann veraltet sein'),
           findsOneWidget,

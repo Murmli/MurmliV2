@@ -222,14 +222,51 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('320 wide with the largest text everything fits', (tester) async {
+  testWidgets('320 wide with the largest text everything fits, with every '
+      'amount below its title', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 3.1;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    await pump(tester, available(balance: 12345));
+    await pump(
+      tester,
+      available(
+        balance: 12345,
+        lots: [CreditLot(remaining: 9, expiresAt: endsAt)],
+        period: CreditPeriod(quota: 8, endsAt: endsAt),
+        mayBeOutdated: true,
+      ),
+      history: CreditHistoryLoaded(
+        olderBookings: OlderCreditBookings.none,
+        bookings: [
+          CreditBooking(
+            kind: CreditBookingKind.correction,
+            cause: null,
+            actionKind: null,
+            amount: 7,
+            bookedAt: endsAt,
+          ),
+        ],
+      ),
+    );
     tester.view.physicalSize = const Size(320, 9000);
     await tester.pump();
 
     expect(tester.takeException(), isNull);
     expect(tester.getRect(find.text('12.345')).right, lessThanOrEqualTo(320));
+    for (final (title, amount) in [
+      (texts.validity.quota, '8'),
+      (texts.validity.expiry, '9'),
+      (texts.actions.refineShoppingListItem, '3'),
+      (texts.history.kinds.correction, '+7'),
+    ]) {
+      expect(
+        tester
+            .getTopLeft(
+              find.textContaining(RegExp('^${RegExp.escape(amount)}(\n|\$)')),
+            )
+            .dy,
+        greaterThanOrEqualTo(tester.getBottomLeft(find.text(title)).dy),
+        reason: title,
+      );
+    }
   });
 }

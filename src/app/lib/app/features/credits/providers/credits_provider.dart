@@ -50,6 +50,11 @@ class CurrentCredits extends _$CurrentCredits {
     return const CreditsUnread();
   }
 
+  /// A failed refresh can leave an equal state behind. Its listeners still
+  /// have to know, because they show how long ago the snapshot was fetched.
+  @override
+  bool updateShouldNotify(CreditsState previous, CreditsState next) => true;
+
   /// Completes with the result of a request that starts after this call.
   /// Calls that wait for the same running request share the next one.
   Future<void> refresh() {

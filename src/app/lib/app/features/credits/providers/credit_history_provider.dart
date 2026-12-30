@@ -29,26 +29,32 @@ class CreditHistory extends _$CreditHistory {
   Future<void>? _runningReload;
   String? _nextCursor;
 
+  /// Whether a rejected cursor has restarted the history and no older page has
+  /// loaded since. Another restart would loop while the server rejects every
+  /// cursor.
+  var _hasRestartedAfterRejection = false;
+
   @override
   CreditHistoryState build() {
     _account = ref.watch(signedInAccountProvider);
     _attempt = null;
     _runningReload = null;
     _nextCursor = null;
+    _hasRestartedAfterRejection = false;
     ref
       ..listen(appForegroundProvider, (_, isForeground) {
         if (isForeground) {
-          unawaited(reload());
+          unawaited(_restart());
         }
       })
       ..listen(networkAvailableProvider, (previous, isAvailable) {
         if (previous == false &&
             isAvailable &&
             (_runningReload != null || state is CreditHistoryFailed)) {
-          unawaited(reload());
+          unawaited(_restart());
         }
       });
-    unawaited(reload());
+    unawaited(_restart());
     return const CreditHistoryLoading();
   }
 
@@ -56,6 +62,11 @@ class CreditHistory extends _$CreditHistory {
   /// The bookings shown stay until the result is there. Completes with the
   /// result of the latest reload.
   Future<void> reload() {
+    _hasRestartedAfterRejection = false;
+    return _restart();
+  }
+
+  Future<void> _restart() {
     if (_account == null) {
       return Future.value();
     }
@@ -63,7 +74,9 @@ class CreditHistory extends _$CreditHistory {
     return _runningReload = _loadFirstPage(attempt);
   }
 
-  /// Does nothing while the next page is loading and after the last one.
+  /// Does nothing while the next page is loading and after the last one. A
+  /// rejected cursor starts again with the first page, but only once until an
+  /// older page loads or [reload] is called.
   Future<void> loadOlder() async {
     final loaded = state;
     if (loaded is! CreditHistoryLoaded ||
@@ -77,16 +90,18 @@ class CreditHistory extends _$CreditHistory {
     if (!_isCurrent(attempt)) {
       return;
     }
-    if (result case ApiRequestFailed(
-      failure: ApiRejection(type: 'invalid-request'),
-    )) {
-      return reload();
+    if (result
+        case ApiRequestFailed(failure: ApiRejection(type: 'invalid-request'))
+        when !_hasRestartedAfterRejection) {
+      _hasRestartedAfterRejection = true;
+      return _restart();
     }
     final page = _readPage(result);
     if (page == null) {
       state = loaded.copyWith(olderBookings: OlderCreditBookings.failed);
       return;
     }
+    _hasRestartedAfterRejection = false;
     _show(page.copyWith(bookings: [...loaded.bookings, ...page.bookings]));
   }
 

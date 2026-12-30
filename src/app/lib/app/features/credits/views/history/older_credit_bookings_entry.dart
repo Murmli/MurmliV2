@@ -1,4 +1,3 @@
-import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../i18n/strings.g.dart';
@@ -10,7 +9,7 @@ import '../../models/credit_history_state.dart';
 
 /// The end of the loaded bookings. Loads the next page as soon as it is built,
 /// after a failure only on a tap. Needs a [Material] ancestor.
-class OlderCreditBookingsEntry extends HookWidget {
+class OlderCreditBookingsEntry extends StatelessWidget {
   const OlderCreditBookingsEntry({
     required this.olderBookings,
     required this.onLoad,
@@ -22,18 +21,15 @@ class OlderCreditBookingsEntry extends HookWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isAvailable = olderBookings == OlderCreditBookings.available;
-    useEffect(() {
-      if (isAvailable) {
-        // Loading changes the state at once, which is forbidden in a build.
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (context.mounted) {
-            onLoad();
-          }
-        });
-      }
-      return null;
-    }, [isAvailable]);
+    if (olderBookings == OlderCreditBookings.available) {
+      // In every build, because loading may start and end between two frames.
+      // After the frame, because it changes the state at once.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) {
+          onLoad();
+        }
+      });
+    }
     final texts = context.t.credits.history;
     if (olderBookings == OlderCreditBookings.failed) {
       return ListEntry(

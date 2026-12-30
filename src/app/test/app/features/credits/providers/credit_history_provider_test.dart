@@ -225,6 +225,53 @@ void main() {
     expect(amounts(), [3, 2]);
   });
 
+  test('a cursor rejected again before an older page has loaded waits for the '
+      'next attempt instead of starting again', () async {
+    final rejected = answering(() => problem(400, 'invalid-request'));
+    final firstPage = answering(() => _page([2], nextCursor: cursor));
+    answerInTurn([
+      firstPage,
+      rejected,
+      firstPage,
+      rejected,
+      answering(() => _page([1], nextCursor: cursor)),
+      rejected,
+      firstPage,
+    ]);
+    await open();
+    await history().loadOlder();
+    expect(loaded().olderBookings, OlderCreditBookings.available);
+
+    await history().loadOlder();
+    expect(sentCursors(), [null, cursor, null, cursor]);
+    expect(loaded().olderBookings, OlderCreditBookings.failed);
+
+    await history().loadOlder();
+    expect(amounts(), [2, 1]);
+
+    await history().loadOlder();
+    expect(sentCursors().skip(4), [cursor, cursor, null]);
+    expect(loaded().olderBookings, OlderCreditBookings.available);
+  });
+
+  test('after a reload by the person a rejected cursor may start again '
+      'once more', () async {
+    app.answer = (request) async =>
+        request.uri.queryParameters.containsKey('cursor')
+        ? problem(400, 'invalid-request')
+        : _page([2], nextCursor: cursor);
+    await open();
+    await history().loadOlder();
+    await history().loadOlder();
+    expect(loaded().olderBookings, OlderCreditBookings.failed);
+
+    await history().reload();
+    await history().loadOlder();
+
+    expect(sentCursors(), [null, cursor, null, cursor, null, cursor, null]);
+    expect(loaded().olderBookings, OlderCreditBookings.available);
+  });
+
   for (final (description, answer, reason) in [
     ('no network', withoutNetwork, CreditsFailureReason.unanswered),
     ('a 503', unavailable, CreditsFailureReason.failed),
