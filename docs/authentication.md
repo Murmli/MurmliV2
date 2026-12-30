@@ -65,7 +65,7 @@ Offen, bis ein Mensch es in Dev geprüft hat, dann entfällt der Abschnitt: in S
 
 - Lokal lauscht `auth` fest auf Port 5021 (stabile Adresse etwa für Flavor [`local`](app.md#flavors)), in Azure 0 bis 1 Replica.
 - `better-auth-secret` (`BETTER_AUTH_SECRET`) verschlüsselt die privaten Schlüssel in `jwks` und signiert Session-Tokens, ein neuer Wert macht Schlüssel unlesbar und Sessions ungültig. Rotation über `BETTER_AUTH_SECRETS` braucht eine AppHost-Änderung.
-- `auth-service-key` (`AUTH_SERVICE_KEY`) ist der einzige Schutz von `POST /service/delete-user` am öffentlichen Ingress, jederzeit ersetzbar (wirkt ab dem nächsten Deploy).
+- `auth-service-key` (`AUTH_SERVICE_KEY`) ist der einzige Schutz der Endpunkte `POST /service/delete-user` und `POST /service/apple-notification` am öffentlichen Ingress, jederzeit ersetzbar (wirkt ab dem nächsten Deploy).
 - `initial-admins` (`INITIAL_ADMINS`) ist die [Liste der Umgebung](#liste-der-umgebung) mit Personen, deren Konto beim Anlegen die Rolle `admin` bekommt: Einträge `apple:<ID>` oder `google:<ID>`, durch Komma getrennt, etwa `apple:000001.invented.0001,google:100000000000000000001` (erfunden). Leerzeichen um einen Eintrag zählen nicht. Die Liste ist optional: Fehlt der Wert, ist er leer oder `none`, gibt es keine. Mit einem unlesbaren Wert startet `auth` nicht (`src/auth/src/authentication/initial-admins.ts`): ein leerer Eintrag, ein anderer Anbieter oder eine ID mit anderen Zeichen als `A` bis `Z`, `a` bis `z`, Ziffern, `.`, `_` und `-`. Die Meldung nennt nur die Variable, das Format und die Nummer des Eintrags, nie den Inhalt.
 - `ADMIN_ORIGIN` (`auth`) und `Admin:Origin` (API) sind die Adresse des Admin-Bereichs, die einzige, von der beide [Browser zulassen](#anmeldung-im-browser). Beide setzt `AddAdmin` im AppHost aus `GetPublicUrl()` von `admin`: lokal `http://localhost:5022` (nicht `127.0.0.1`), in Dev `https://admin.dev.murmli.de`. Fehlt sie, startet weder `auth` noch die API.
 - `Apple:ServicesId` (`APPLE_SERVICES_ID`) steht wie `Apple:BundleIdentifier` je Umgebung in den appsettings des AppHost, fehlt sie, startet er nicht.
@@ -191,6 +191,26 @@ Scheitert ein Schritt an einer Störung der Datenbank, auch an einer Sperre, die
 - Kein neues Konto, wenn ein Vermerk nicht vor dem `iat` des Tokens liegt (ohne `iat` genügt jeder Vermerk), ein vorhandenes Konto kommt immer, außer es ist als „wird gelöscht“ markiert: Dann schließt `GET /v1/users/me` die Löschung ab und antwortet mit 401 ([Konto löschen](#konto-löschen)). Ein JWT, das `auth` ausstellt, während das Konto markiert ist, legt danach kein Konto an: Der Vermerk aus Schritt 9 entsteht erst nach der Löschung in `auth` und liegt damit nach jedem `iat`, das der Nutzer noch vorzeigen kann.
 - Restrisiko: Gab es beim Start der Löschung noch kein Konto, hinterlässt eine erste Kontoanlage parallel zur Löschung desselben Nutzers ein leeres Konto mit nur der Better-Auth-ID.
 
+## Änderungen am Apple Account
+
+Apple meldet per Server-to-Server-Benachrichtigung, wenn jemand Murmli in seinen Apple-Einstellungen trennt oder seinen Apple Account löscht ([#110](https://github.com/Murmli/MurmliV2/issues/110)). Die Adresse trägt ein Mensch bei Apple ein ([apple.md](apple.md#einrichtung-bei-apple)).
+
+1. Apple schickt `{"payload":"<JWS>"}` an `POST /v1/apple/notifications` der API ([api.md](api.md#benachrichtigungen-von-apple)), ohne Anmeldung.
+2. Die API reicht `payload` ungeprüft an `POST /service/apple-notification` in `auth` weiter (Service-Key, Timeout 10 s).
+3. `auth` (`apple-notifications.ts`) prüft Signatur (RS256, Schlüssel von `https://appleid.apple.com/auth/keys`), Aussteller und Audience (Bundle-ID oder Services ID), sucht den Nutzer über seine Apple-ID (`sub`) und antwortet mit `{"userToDelete":"<Better-Auth-ID>"}` oder `null`.
+4. Nennt `auth` einen Nutzer, löscht ihn die API wie bei [Konto löschen](#konto-löschen).
+
+| Ereignis | Wirkung |
+| --- | --- |
+| `account-deleted`, `account-delete` (früherer Name in Apples Doku) | Konto samt allen Nutzerdaten gelöscht |
+| `consent-revoked` | Sessions des Nutzers beendet, Konto und Verknüpfung bleiben: Eine neue Anmeldung mit Apple führt in dasselbe Konto. Das aktuelle JWT gilt wie beim Abmelden weiter, bis es abläuft |
+| `email-enabled`, `email-disabled`, jedes andere, jedes zu einem unbekannten Nutzer | keine, Antwort 200 |
+
+- `consent-revoked` beendet nur Sessions, die spätestens zum Zeitpunkt `event_time` entstanden sind. So beendet eine wiederholte oder verspätete Nachricht keine spätere Anmeldung. Fehlt `event_time` oder ist es unlesbar, gilt jetzt.
+- Apple dokumentiert weder die Einheit von `event_time` (Werte über 1e11 liest `auth` als Millisekunden, sonst als Sekunden) noch, ob `events` ein Objekt oder dessen JSON als Text ist (`auth` nimmt beides an).
+- Eine ungültige Nachricht ergibt 400 ohne Wirkung. Kann `auth` Apples Schlüssel nicht abrufen, antwortet es mit 500. Jede Antwort von `auth` außer 200 und 400, Timeout und Verbindungsfehler ergeben 502, geloggt nur mit Statuscode bzw. Exception (`AppleNotificationFailed`, 2018, Error), nie mit Body, `sub` oder `payload`.
+- Apple dokumentiert keine erneute Zustellung, eine mit Fehler beantwortete Nachricht kann also verloren sein. Eine begonnene Verarbeitung läuft deshalb zu Ende, auch wenn Apple die Verbindung schließt, und eine nach der Markierung gescheiterte Löschung schließt der Aufräum-Lauf ab ([Konto löschen](#konto-löschen)).
+
 ## Logs und Telemetrie
 
 Siehe [`auth`](telemetry.md#auth). Akzeptierte Ausnahme: Mit `Telemetry:RecordSensitiveData` (nur lokal und in Azure Dev, dort nur Testdaten) steht die Better-Auth-ID als SQL-Parameterwert in den EF-Core-Command-Logs der [Konto-Id-Abfrage](telemetry.md#konto-id) jeder angemeldeten Anfrage sowie der Anweisungen von Kontoanlage und Kontolöschung (Suche der Kontozeile, Löschvermerke, Löschen der Kontozeile), auch wenn der Aufräum-Lauf eine Löschung abschließt.
@@ -199,6 +219,7 @@ Siehe [`auth`](telemetry.md#auth). Akzeptierte Ausnahme: Mit `Telemetry:RecordSe
 
 - `TestTokens` signieren mit zufälligem symmetrischem Schlüssel über `SigningKeys` statt `MetadataAddress` (echter Prüfpfad ohne Metadatenabruf), `exp` und `nbf` aus der Systemuhr, die JwtBearer statt des `FakeTimeProvider` von `ApiHost` nutzt.
 - ID-Tokens von Apple stellt `AppHostFixture.CreateAppleToken` für Audience und `sub` des Tests selbst aus, mit einem Schlüssel je Lauf. `apple-keys.mjs`, per `NODE_OPTIONS` vor dem Code von `auth` geladen, beantwortet dort nur den Abruf von Apples Schlüsseln, kein Test spricht mit Apple. So laufen die Anmeldung der App und die im Browser in `AuthenticationTests` bis zum JWT durch. Nur drei Tests fassen das Schema `better-auth` direkt an: Für die Verlängerung der Session altert einer sie dort, für ein gescheitertes Abmelden verhindert ein anderer kurz per Trigger, dass `auth` Sessions löscht, und für ein gescheitertes JWT benennt der dritte kurz die Tabelle der Anbieterkonten um.
+- Benachrichtigungen von Apple signiert `AppHostFixture.CreateAppleNotification` mit demselben Schlüssel, `AuthenticationTests` schickt sie an die API und prüft ihre Wirkung bis in `auth`. Wie die API auf Antworten von `auth` reagiert, prüft `AppleNotificationEndpointsTests`.
 - `AppHostFixture` startet `auth` mit einer [Liste der Umgebung](#liste-der-umgebung) aus erfundenen IDs, `AuthenticationTests` prüft damit den Weg von der Anmeldung bis zum Zugang. Eine unlesbare und eine fehlende Liste prüft es mit einem eigenen Prozess von `auth`, der vor jedem Zugriff auf die Datenbank endet. Wann die API die Angabe im JWT beachtet, prüft `UserEndpointsTests` mit `TestTokens`.
 - Spans und Metriken von `ApiHost` auswerten: [telemetry.md](telemetry.md#tests).
 - Tests einer Collection in `Murmli.Backend.Aspire.Tests` teilen eine `AppHostFixture`, damit Aspires npm-Installer nie parallel läuft.
@@ -219,6 +240,7 @@ Siehe [`auth`](telemetry.md#auth). Akzeptierte Ausnahme: Mit `Telemetry:RecordSe
 | `Guid.NewGuid()` statt Version 7 | Version 7 trüge den Anlagezeitpunkt in der Id, die später auch Drittanbietern als pseudonyme Kennung dient. |
 | Löschvermerk mit `iat` | Verworfen: bei der Kontoanlage in Better Auth prüfen, ob der Nutzer noch existiert, die API hat dort keinen Lesezugriff. |
 | Löschen über `/service/delete-user` mit Service-Key | Verworfen: Better Auths `/delete-user` (`user.deleteUser`, braucht die Nutzer-Session, erlaubte Löschungen an der API vorbei), `remove-user` des Admin-Plugins (braucht Admin-Nutzer mit Passwort-Secret, öffnet Ban, Impersonation und Nutzerlisten am öffentlichen Ingress). |
+| Die API nimmt Benachrichtigungen von Apple an, `auth` prüft sie ([#110](https://github.com/Murmli/MurmliV2/issues/110)) | Nur `auth` kennt die IDs der Anbieter, und nur die API löscht ein Konto ganz. Verworfen: `auth` nimmt an und ruft die API (bräuchte einen Weg von `auth` zur API samt eigenem Schutz, bisher ruft nur die API `auth`). |
 | `auth` vor der Kontozeile, danach ein neuer Löschvermerk | Die markierte Zeile bleibt bis zur bestätigten Löschung in `auth` und ist das Signal, sie zu wiederholen; der Vermerk danach liegt nach jedem `iat`, das der Nutzer noch vorzeigen kann. Verworfen: `auth` zuletzt (ein Fehler dort ginge mit der Zeile verloren, und ein JWT aus der Zeit der Markierung legte zwischen dem Löschen der Zeile und dem Aufruf von `auth` ein neues Konto an). |
 | Abo-Teilung als erster Schritt nach der Markierung | Scheitert ein späterer Schritt, hat das Konto schon keinen offenen Beitritt mehr, den ein Zahler noch sähe, und keine Mitglieder mehr, die über sein Abo Rechte hätten ([#286](https://github.com/Murmli/MurmliV2/issues/286)). Verworfen: nur per `ON DELETE CASCADE` mit der Zeile in `identity.users` (die Mitglieder bekämen keine Marke für ihren Kontostatus). |
 | Kunde bei RevenueCat nach den Mitgliedschaften und vor `auth` | Das Konto bleibt markiert, bis auch RevenueCat die Löschung angenommen hat, und Anmeldung, erneutes `DELETE` und Aufräum-Lauf setzen sie fort. Verworfen: nach `auth` (scheiterte RevenueCat, könnte sich die Person nicht mehr anmelden, und nur der Aufräum-Lauf setzte die Löschung fort). |

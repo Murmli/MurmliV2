@@ -20,7 +20,7 @@ Der Pfad trägt die Major-Version (`/v1/...`), weil alte App-Versionen aus den S
 
 ## OpenAPI-Dokument
 
-- `/openapi/v1.json` (OpenAPI 3.2) beschreibt automatisch alle Endpunkte unter `/v1` außer `POST /v1/revenuecat/events` (`ExcludeFromDescription`, ihn ruft nur RevenueCat auf), `/health` nicht. Es dient derzeit dazu, einen Client-Generator für Flutter auszuprobieren.
+- `/openapi/v1.json` (OpenAPI 3.2) beschreibt automatisch alle Endpunkte unter `/v1` außer `POST /v1/revenuecat/events` und `POST /v1/apple/notifications` (`ExcludeFromDescription`, sie rufen nur RevenueCat und Apple auf), `/health` nicht. Es dient derzeit dazu, einen Client-Generator für Flutter auszuprobieren.
 - Eingeschaltet nur lokal und in Azure Dev (`OpenApi:Enabled`, vom AppHost als `OpenApi__Enabled` weitergereicht), dort ohne Anmeldung erreichbar. Sonst ist die Route nicht gemappt (401 bzw. 404 wie bei Pfaden ohne Version).
 - `/v1/sync` deklariert Anfrage, Antwort und Problem-Typen ausdrücklich (`Accepts`, `Produces`, `ProducesProblem`), weil der Endpunkt den Body selbst liest und ein eigenes `IResult` zurückgibt; Kommandos und `fields` sind darin freie Objekte, die Felder je Datentyp stehen in [sync.md](sync.md).
 - `PUT /v1/users/me/display-name` deklariert Antwort und Problem-Typen ausdrücklich (`Produces`, `ProducesProblem`), weil der Handler `IResult` zurückgibt; den Body (`DisplayNameRequest`) beschreibt das Binding von Minimal API selbst.
@@ -251,7 +251,7 @@ Jede Meldung lässt sich wiederholen, ohne etwas doppelt zu buchen.
 
 ### Ereignisse von RevenueCat
 
-`POST /v1/revenuecat/events` ist der Webhook, an den RevenueCat Ereignisse zustellt, der einzige anonyme Endpunkt unter `/v1`. Ihn schützen zwei Prüfungen, die beide bestehen müssen:
+`POST /v1/revenuecat/events` ist der Webhook, an den RevenueCat Ereignisse zustellt, neben dem für [Apple](#benachrichtigungen-von-apple) der einzige anonyme Endpunkt unter `/v1`. Ihn schützen zwei Prüfungen, die beide bestehen müssen:
 
 - Der Header `Authorization` gleicht genau `RevenueCat:WebhookAuthorization`.
 - Der Header `X-RevenueCat-Webhook-Signature` (`t=<Zeit>,v1=<Signatur>`) trägt die Signatur des Bodys: HMAC-SHA256 über `<Zeit>.<roher Body>` in Hex mit `RevenueCat:WebhookSigningSecret` als Schlüssel, als Text und nicht aus Hex gelesen.
@@ -266,6 +266,18 @@ Jede Meldung lässt sich wiederholen, ohne etwas doppelt zu buchen.
 | 503 | Störung der Datenbank, RevenueCat stellt erneut zu |
 
 Ein Rate-Limit hat er nicht: Alle Ereignisse kommen von RevenueCat, eine abgewiesene Zustellung käme nur später noch einmal, und ohne beide Geheimnisse schreibt niemand in die Datenbank.
+
+## Benachrichtigungen von Apple
+
+An `POST /v1/apple/notifications` meldet Apple Änderungen am Apple Account eines Nutzers, mit dem Body `{"payload":"<JWS>"}`. Der Endpunkt ist anonym ([#110](https://github.com/Murmli/MurmliV2/issues/110)), sein Schutz ist Apples Signatur, die `auth` prüft. Ablauf und Wirkung je Ereignis: [authentication.md](authentication.md#änderungen-am-apple-account). Den Body liest der Endpunkt selbst, unabhängig vom `Content-Type`: Das Binding von Minimal API antwortete auf alles außer JSON mit 415, und Apple dokumentiert keinen.
+
+| Status | Wann |
+| --- | --- |
+| 200 | verarbeitet, auch ohne Wirkung, ohne Body |
+| 400 `invalid-request` | Body unlesbar oder ohne `payload` (dann ohne Aufruf von `auth`), oder `auth` lehnt die Nachricht ab |
+| 413 | Body über 16 KiB (`AppleNotificationEndpoints.MaximumNotificationBytes`) |
+| 502 | `auth` nicht erreichbar oder mit unerwarteter Antwort, oder die Löschung des Kontos ist an RevenueCat oder `auth` gescheitert |
+| 503 | Störung der Datenbank |
 
 ## Abgleich
 
@@ -800,7 +812,7 @@ Fehler, auf die Clients eigens reagieren, sind Problem Details mit `type` `tag:m
 | `request-too-large` | 413 | – | `/v1/sync`: Body über `Sync:MaxRequestBytes` oder mehr Kommandos als `Sync:MaxCommandsPerRequest`; mit den Feldern `maxRequestBytes` und `maxCommandsPerRequest` |
 | `rate-limited` | 429 | `Retry-After` | `/v1/sync`: zu viele Anfragen je Gerät oder Konto oder zu viele Kommandos je Konto ([sync.md](sync.md#grenzen)); Endpunkte des Teilens und der Abo-Teilung: zu viele Einladungen, Vorschauen und Beitritte oder übrige Vorgänge je Konto, zusammen gezählt ([Teilen](#teilen)); `GET /v1/sync/live`: zu viele Verbindungsaufbauten je Gerät oder schon die Höchstzahl an Verbindungen des Kontos ([Live-Kanal](#live-kanal)); `POST /v1/users/me/purchases`: zu viele Meldungen je Konto ([Abo](#abo)) |
 | `store-unavailable` | 502 | – | `POST /v1/users/me/purchases`: RevenueCat ist nicht erreichbar, antwortet unlesbar oder lehnt die Anfrage ab, oder die Reihenfolge der Antworten ist offen; der gespeicherte Stand bleibt ([Abo](#abo)) |
-| `invalid-request` | 400, 415 | – | `/v1/sync`: Geräte-ID fehlt oder ist keine UUID v4, Body kein JSON oder Rahmen falsch (400); `Content-Type` fehlt (415). `GET /v1/sync/live`: Geräte-ID fehlt oder ist keine UUID v4 (400). `PUT /v1/users/me/display-name`: Body oder `displayName` fehlt (400). Vorschau und Beitritt, auch die der Abo-Teilung: Body oder `secret` fehlt; Anbieten des Besitzes: Body oder `memberId` fehlt; Beitritt, Mitglied entfernen, Verlassen, Teilen beenden, die Vorgänge am Besitz und in der Abo-Teilung die an einem Beitritt und an einem Angebot, Entfernen und Austritt: `Murmli-Operation-Id` fehlt oder ist keine UUID v4, oder unter ihr ist schon etwas anderes gespeichert (400). `GET /v1/credits/bookings`: `cursor` ist nicht lesbar (400). `PUT /v1/admin/settings/{name}`: Body oder `value` fehlt (400). `GET /v1/admin/ai/usage`: Der Zeitraum ist nicht erlaubt ([Verbrauch der KI](#verbrauch-der-ki), 400). `POST /v1/admin/ai/prices`, `PUT` und `DELETE /v1/admin/ai/prices/{priceId}`: Im Body fehlt etwas, oder ein Wert ist nicht erlaubt ([Preise der KI](#preise-der-ki), 400). `PUT /v1/admin/ai/models/{actionKind}`: ebenso ([Modelle der KI](#modelle-der-ki), 400). `POST /v1/admin/ai/keys`, `PUT /v1/admin/ai/keys/{keyId}/position` und `DELETE /v1/admin/ai/keys/{keyId}`: ebenso ([Schlüssel der KI](#schlüssel-der-ki), 400). `POST /v1/admin/accounts/search`, `POST /v1/admin/accounts/credits` und `POST /v1/admin/accounts/credit-corrections`: ebenso, bei der Korrektur auch, wenn `Murmli-Operation-Id` fehlt oder keine UUID v4 ist ([Korrekturen von Credits](#korrekturen-von-credits), 400) |
+| `invalid-request` | 400, 415 | – | `/v1/sync`: Geräte-ID fehlt oder ist keine UUID v4, Body kein JSON oder Rahmen falsch (400); `Content-Type` fehlt (415). `GET /v1/sync/live`: Geräte-ID fehlt oder ist keine UUID v4 (400). `PUT /v1/users/me/display-name`: Body oder `displayName` fehlt (400). `POST /v1/apple/notifications`: Body unlesbar, ohne `payload` oder von `auth` abgelehnt (400). Vorschau und Beitritt, auch die der Abo-Teilung: Body oder `secret` fehlt; Anbieten des Besitzes: Body oder `memberId` fehlt; Beitritt, Mitglied entfernen, Verlassen, Teilen beenden, die Vorgänge am Besitz und in der Abo-Teilung die an einem Beitritt und an einem Angebot, Entfernen und Austritt: `Murmli-Operation-Id` fehlt oder ist keine UUID v4, oder unter ihr ist schon etwas anderes gespeichert (400). `GET /v1/credits/bookings`: `cursor` ist nicht lesbar (400). `PUT /v1/admin/settings/{name}`: Body oder `value` fehlt (400). `GET /v1/admin/ai/usage`: Der Zeitraum ist nicht erlaubt ([Verbrauch der KI](#verbrauch-der-ki), 400). `POST /v1/admin/ai/prices`, `PUT` und `DELETE /v1/admin/ai/prices/{priceId}`: Im Body fehlt etwas, oder ein Wert ist nicht erlaubt ([Preise der KI](#preise-der-ki), 400). `PUT /v1/admin/ai/models/{actionKind}`: ebenso ([Modelle der KI](#modelle-der-ki), 400). `POST /v1/admin/ai/keys`, `PUT /v1/admin/ai/keys/{keyId}/position` und `DELETE /v1/admin/ai/keys/{keyId}`: ebenso ([Schlüssel der KI](#schlüssel-der-ki), 400). `POST /v1/admin/accounts/search`, `POST /v1/admin/accounts/credits` und `POST /v1/admin/accounts/credit-corrections`: ebenso, bei der Korrektur auch, wenn `Murmli-Operation-Id` fehlt oder keine UUID v4 ist ([Korrekturen von Credits](#korrekturen-von-credits), 400) |
 
 ## Entscheidungen
 
