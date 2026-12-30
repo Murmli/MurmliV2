@@ -38,6 +38,7 @@ class MembersView extends StatelessWidget {
     final isOwner = ownMember?.isOwner ?? false;
     final owner = members.where((member) => member.isOwner).firstOrNull;
     final hasOthers = members.any((member) => !member.isOwn);
+    final canOffer = !members.any((member) => member.isOwnershipOffered);
     return BottomSheetFrame(
       title: translations.title,
       child: Column(
@@ -86,7 +87,7 @@ class MembersView extends StatelessWidget {
             ShoppingListMemberEntry(
               member: member,
               canChange: canChange,
-              canOffer: !members.any((member) => member.isOwnershipOffered),
+              canOffer: canOffer,
               onChange: isOwner && !member.isOwn ? onChange : null,
             ),
           if (ownMember != null && !hasOthers)
