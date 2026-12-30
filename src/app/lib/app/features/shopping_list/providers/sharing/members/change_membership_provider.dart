@@ -43,8 +43,7 @@ class ChangeMembership extends _$ChangeMembership {
       if (_isCurrent &&
           lists != null &&
           !lists.any((list) => list.id == listId)) {
-        abandon();
-        state = const MembershipChangeDone();
+        _endWithoutList();
       }
     });
     return const MembershipChangeAsking();
@@ -63,6 +62,31 @@ class ChangeMembership extends _$ChangeMembership {
 
   bool get _isCurrent => ref.mounted && !_isAbandoned;
 
+  void _endWithoutList() {
+    abandon();
+    state = const MembershipChangeDone();
+  }
+
+  // The stream of the lists delivers only after the round has completed.
+  Future<bool> _isListGone() async {
+    final lists = ref.read(shoppingListRepositoryProvider);
+    return await lists.watchList(listId).first == null;
+  }
+
+  Future<bool> _canRequest() async {
+    if (!_isCurrent) {
+      return false;
+    }
+    final isListGone = await _isListGone();
+    if (!_isCurrent) {
+      return false;
+    }
+    if (isListGone) {
+      _endWithoutList();
+    }
+    return !isListGone;
+  }
+
   Future<void> _carryOut() async {
     final syncScheduler = ref.read(syncSchedulerProvider);
     final invitations = ref.read(rememberedInvitationsProvider.notifier);
@@ -80,11 +104,14 @@ class ChangeMembership extends _$ChangeMembership {
       );
       return;
     }
+    if (!await _canRequest()) {
+      return;
+    }
     state = const MembershipChangeRequesting();
     var result = await _send();
     if (change is! LeaveList && _isRejectedAs(result, 'scope-not-found')) {
       await syncScheduler.syncNow();
-      if (!_isCurrent) {
+      if (!await _canRequest()) {
         return;
       }
       result = await _send();
@@ -148,12 +175,11 @@ class ChangeMembership extends _$ChangeMembership {
       return;
     }
     if (change is LeaveList) {
-      final lists = ref.read(shoppingListRepositoryProvider);
-      final list = await lists.watchList(listId).first;
+      final isListGone = await _isListGone();
       if (!_isCurrent) {
         return;
       }
-      if (list != null) {
+      if (!isListGone) {
         state = const MembershipChangeEnded(MembershipChangeEnd.leftBeforeSync);
         return;
       }
