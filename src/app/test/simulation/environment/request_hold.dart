@@ -40,9 +40,23 @@ class RequestHold {
   }
 }
 
+class UnfinishedRequests {
+  final _ends = <Future<void>>{};
+
+  Future<T> track<T>(Future<T> request) {
+    final end = request.then<void>((_) {}, onError: (Object _) {});
+    _ends.add(end);
+    unawaited(end.whenComplete(() => _ends.remove(end)));
+    return request;
+  }
+
+  /// Also waits for requests whose end the app no longer learns.
+  Future<void> untilIdle() => Future.wait(_ends.toList());
+}
+
 /// Every sync request of one device passes here, whichever process sent it.
 class RequestGate {
-  final _unfinished = <Future<void>>{};
+  final _unfinished = UnfinishedRequests();
   RequestHold? _next;
   RequestHold? _last;
   var _requestCount = 0;
@@ -62,13 +76,8 @@ class RequestGate {
     final hold = _next?.._carriesToken = carriesToken;
     _next = null;
     _last = hold ?? _last;
-    final result = serve(hold);
-    final end = result.then<void>((_) {}, onError: (Object _) {});
-    _unfinished.add(end);
-    unawaited(end.whenComplete(() => _unfinished.remove(end)));
-    return result;
+    return _unfinished.track(serve(hold));
   }
 
-  /// Also waits for requests whose end the app no longer learns.
-  Future<void> untilIdle() => Future.wait(_unfinished.toList());
+  Future<void> untilIdle() => _unfinished.untilIdle();
 }

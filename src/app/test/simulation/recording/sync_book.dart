@@ -5,6 +5,7 @@ import 'package:app/app/core/sync/protocol/sync_request.dart';
 import 'package:app/app/core/sync/protocol/sync_response.dart';
 
 import '../checks/expected_rows.dart';
+import 'membership/membership_operation.dart';
 import 'open_exchanges.dart';
 import 'parking/parking_rule.dart';
 import 'repetition_rule.dart';
@@ -33,15 +34,11 @@ class RecordedResult {
   };
 
   bool get isAppliedListCreation =>
-      command.dataType == shoppingList &&
-      command.kind == 'create' &&
-      status == SyncResultStatus.applied;
+      command.isListCreation && status == SyncResultStatus.applied;
 
   /// No cleanup forgets the decision about such a command.
   bool get isAppliedListDeletion =>
-      command.dataType == shoppingList &&
-      command.kind == 'delete' &&
-      status == SyncResultStatus.applied;
+      command.isListDeletion && status == SyncResultStatus.applied;
 }
 
 /// The content of a response without its token.
@@ -100,11 +97,18 @@ class SyncExchange {
 
 class SyncBook {
   final _exchanges = <SyncExchange>[];
+  final _membershipOperations = <MembershipOperation>[];
   final _repetitionRule = RepetitionRule();
   final _parkingRule = ParkingRule();
 
   final openExchanges = OpenExchanges();
   late final exchanges = UnmodifiableListView(_exchanges);
+
+  /// In the order in which their answers arrived.
+  late final membershipOperations = UnmodifiableListView(_membershipOperations);
+
+  void recordOperation(MembershipOperation operation) =>
+      _membershipOperations.add(operation);
 
   /// [precedingCount] is the number of exchanges the book had when the request
   /// began, by default all of them. [isAnotherOpen] tells that another request

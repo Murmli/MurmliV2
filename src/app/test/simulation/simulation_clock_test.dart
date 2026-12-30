@@ -2,13 +2,10 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:app/app/core/time/clock_provider.dart';
-import 'package:drift/drift.dart' show driftRuntimeOptions;
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'device/simulated_device.dart';
 import 'environment/loopback_guard.dart';
-import 'environment/routed_secure_storage.dart';
 import 'environment/simulation_clock.dart';
 import 'simulated_device_setup.dart';
 
@@ -20,16 +17,11 @@ void main() {
   late LoopbackGuard guard;
   late List<_ReceivedRequest> requests;
 
-  setUpAll(() {
-    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
-    FlutterSecureStorage.setMockInitialValues(RoutedSecureStorage());
-  });
+  setUpAll(prepareDevicePlatform);
 
   setUp(() {
-    guard = LoopbackGuard();
+    guard = installLoopbackGuard();
     requests = [];
-    HttpOverrides.global = LoopbackOnlyHttpOverrides(guard);
-    addTearDown(() => HttpOverrides.global = null);
   });
 
   Future<SimulationClock> clockAnsweredWith(Object answer) async {

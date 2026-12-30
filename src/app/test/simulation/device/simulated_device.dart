@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:app/app/core/authentication/account.dart';
 import 'package:app/app/core/authentication/signed_in_account_provider.dart';
 import 'package:app/app/core/database/app_database.dart';
+import 'package:app/app/core/sync/sync_activity.dart';
 import 'package:app/app/core/sync/sync_core.dart';
 import 'package:app/app/core/sync/sync_round_outcome.dart';
+import 'package:app/app/core/sync/sync_scheduler.dart';
 import 'package:app/app/features/settings/app_language.dart';
 import 'package:app/app/features/settings/providers/account_actions_provider.dart';
 import 'package:app/app/features/settings/providers/account_settings_sync_provider.dart';
@@ -16,6 +20,7 @@ import 'package:app/app/features/shopping_list/providers/items/shopping_item_act
 import 'package:app/app/features/shopping_list/providers/items/shopping_item_entry_provider.dart';
 import 'package:app/app/features/shopping_list/providers/lists/opened_shopping_list_provider.dart';
 import 'package:app/app/features/shopping_list/providers/lists/shopping_list_actions_provider.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -28,12 +33,15 @@ import '../environment/api_instances.dart';
 import '../environment/loopback_guard.dart';
 import '../environment/network_fault.dart';
 import '../environment/request_hold.dart';
+import '../environment/sharing/invitation_secrets.dart';
+import '../environment/sharing/sharing_gate.dart';
 import '../environment/simulation_clock.dart';
 import '../notes/device_notes.dart';
 import '../notes/note_data_type.dart';
 import '../recording/command_ledger.dart';
 import '../recording/sync_book.dart';
 import 'device_incarnation.dart';
+import 'device_sharing.dart';
 import 'device_snapshot.dart';
 import 'held_round.dart';
 import 'shopping_undo.dart';
@@ -64,6 +72,7 @@ class SimulatedDevice {
     required this.clockOffset,
     required this.guard,
     required this.book,
+    required this.invitationSecrets,
   });
 
   final String name;
@@ -74,11 +83,14 @@ class SimulatedDevice {
   Duration clockOffset;
   final LoopbackGuard guard;
   final SyncBook book;
+  final InvitationSecrets invitationSecrets;
   late final ledger = CommandLedger(deviceName: name, book: book);
   late final undo = ShoppingUndo(this);
   late final notes = DeviceNotes(this);
+  late final sharing = DeviceSharing(this);
   late final armedFault = ArmedFault(deviceName: name);
   final requestGate = RequestGate();
+  final sharingGate = SharingGate();
   HeldRound? _heldRound;
   final preferenceStore = InMemorySharedPreferencesAsync.empty();
   final database = openDeviceDatabase();
@@ -421,7 +433,7 @@ class SimulatedDevice {
   }
 
   Future<SyncRoundOutcome> _runRound() async {
-    ledger.observe(await _queuedCommands());
+    await observeQueue();
     final outcome = await incarnation.container
         .read(syncCoreProvider)
         .runRound();
@@ -432,7 +444,7 @@ class SimulatedDevice {
   /// Asks twice for a round while [heldRound] runs, which has to lead to exactly
   /// one more request, and only after that round ended.
   Future<SyncRoundOutcome> _runFollowUpRound(HeldRound heldRound) async {
-    ledger.observe(await _queuedCommands());
+    await observeQueue();
     final core = incarnation.container.read(syncCoreProvider);
     final isAnswerOutdated = heldRound.request.isAnswerOutdated;
     final followUpRequest = isAnswerOutdated
@@ -496,8 +508,15 @@ class SimulatedDevice {
     ];
   }
 
+  Future<void> observeQueue() async => ledger.observe(await _queuedCommands());
+
   Future<List<SyncCommand>> _queuedCommands() =>
       database.select(database.syncCommands).get();
+
+  Future<Set<String>> readWaitingCommandIds(String scopeId) async => {
+    for (final command in await _queuedCommands())
+      if (command.scopeId == scopeId) command.id,
+  };
 
   /// During a held round the app has to drop the answer to it.
   Future<NetworkFault?> requestFullState({DrawnFault? fault}) async {
@@ -698,7 +717,8 @@ class SimulatedDevice {
       expect(reportedProblems, isEmpty, reason: name);
 
   /// Waits for the work the providers start without returning a future, and for
-  /// the requests of the device, except the one of a held round.
+  /// the requests of the device and the rounds of its scheduler, except a held
+  /// round.
   Future<void> settle() => _settle(ledger.observe);
 
   /// Like [settle], after the user took back the commands [withdrawnIds].
@@ -709,6 +729,7 @@ class SimulatedDevice {
   Future<void> _settle(void Function(List<SyncCommand> queued) observeQueue) =>
       incarnation.run(() async {
         if (_heldRound == null) {
+          await _untilSharingRests();
           await requestGate.untilIdle();
           await book.openExchanges.untilNoneOf(name);
         }
@@ -729,8 +750,41 @@ class SimulatedDevice {
         fail('$name: the queue of commands does not come to rest');
       });
 
+  /// Nothing else ends a round of the scheduler. It would go on over the
+  /// database the next process shares.
+  ///
+  /// An operation whose list vanishes ends at once, although the app may still
+  /// send its request and run the round after the answer.
+  Future<void> _untilSharingRests() async {
+    final activity = incarnation.container.read(syncSchedulerProvider).activity;
+    int requestCount;
+    do {
+      requestCount = sharingGate.requestCount;
+      await sharingGate.untilIdle();
+      await _untilNotSyncing(activity);
+      await pumpEventQueue();
+    } while (requestCount != sharingGate.requestCount ||
+        activity.value == SyncActivity.syncing);
+  }
+
+  Future<void> _untilNotSyncing(ValueListenable<SyncActivity> activity) async {
+    while (activity.value == SyncActivity.syncing) {
+      final change = Completer<void>();
+      void complete() {
+        activity.removeListener(complete);
+        change.complete();
+      }
+
+      activity.addListener(complete);
+      await change.future;
+    }
+  }
+
   Future<void> close() async {
     _printHistoryOnFailure();
+    if (_heldRound == null) {
+      await incarnation.run(_untilSharingRests);
+    }
     incarnation.dispose();
     await database.close();
   }

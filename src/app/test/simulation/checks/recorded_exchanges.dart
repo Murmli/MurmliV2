@@ -5,6 +5,7 @@ import 'package:app/app/core/sync/protocol/sync_request.dart';
 import 'package:app/app/core/sync/protocol/sync_response.dart';
 
 import '../device/device_snapshot.dart';
+import '../recording/membership/membership_operation.dart';
 import '../recording/parking/parking_rule.dart';
 import '../recording/sync_book.dart';
 import '../recording/token_state.dart';
@@ -62,6 +63,39 @@ class ExchangeRecorder {
     }),
     isReceived: isReceived,
     failure: failure,
+  );
+
+  void recordOperation(
+    MembershipOperationKind kind, {
+    String deviceName = 'device a',
+    String userName = defaultUserName,
+    String? scopeId = 'list',
+    String? invitationId,
+    int? expiresAt,
+    String? memberId,
+    String? displayName,
+    String? operationId,
+    String? rejection,
+    bool isReceived = true,
+    int serverTime = 1,
+    Set<String> waitingCommandIds = const {},
+  }) => book.recordOperation(
+    MembershipOperation(
+      deviceName: deviceName,
+      userName: userName,
+      kind: kind,
+      scopeId: scopeId,
+      invitationId: invitationId,
+      expiresAt: expiresAt,
+      memberId: memberId,
+      displayName: displayName,
+      operationId: operationId,
+      rejection: rejection,
+      isReceived: isReceived,
+      precedingExchangeCount: book.exchanges.length,
+      serverTime: serverTime,
+      waitingCommandIds: waitingCommandIds,
+    ),
   );
 
   /// Lets the app fail the [command] until it has to park it with an answer
@@ -197,22 +231,39 @@ Json listBlock(
   List<Json> deletedRecords = const [],
   bool fullState = false,
   String memberName = 'Murmli',
+  List<Json>? members,
 }) => {
   'scopeId': listId,
   'kind': 'shoppingList',
   'fullState': fullState,
   'records': records,
   'deletedRecords': deletedRecords,
-  'members': [
-    {
-      'memberId': 'member of $listId',
-      'name': memberName,
-      'role': 'owner',
-      'state': 'active',
-      'isOwn': true,
-      'ownershipOffered': false,
-    },
-  ],
+  'members':
+      members ??
+      [
+        memberEntry(
+          'member of $listId',
+          name: memberName,
+          role: 'owner',
+          isOwn: true,
+        ),
+      ],
+};
+
+Json memberEntry(
+  String memberId, {
+  required String name,
+  String role = 'member',
+  String state = 'active',
+  bool isOwn = false,
+  bool ownershipOffered = false,
+}) => {
+  'memberId': memberId,
+  'name': name,
+  'role': role,
+  'state': state,
+  'isOwn': isOwn,
+  'ownershipOffered': ownershipOffered,
 };
 
 void addListRows(DeviceSnapshot snapshot, String listId, {String name = ''}) {

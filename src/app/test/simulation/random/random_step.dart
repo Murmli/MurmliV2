@@ -59,13 +59,15 @@ enum RandomAction {
 
 /// What decides which actions a device can perform. An item whose check is
 /// held does not count as unchecked. The possible notes include those whose
-/// deletion still waits. The possible lists and notes include those a restore of
+/// deletion still waits. A member leaves a list of someone else instead of
+/// deleting it. The possible lists and notes include those a restore of
 /// the server may bring back.
 typedef DeviceCondition = ({
   bool isSignedIn,
   bool isOffline,
   int listCount,
   int possibleListCount,
+  bool hasOwnedList,
   bool hasItem,
   bool hasUncheckedItem,
   bool hasCheckedItem,
@@ -97,9 +99,9 @@ Set<RandomAction> possibleActions(DeviceCondition condition) => {
     if (condition.listCount > 0) ...{
       RandomAction.openList,
       RandomAction.renameList,
-      RandomAction.deleteList,
       RandomAction.addItem,
     },
+    if (condition.hasOwnedList) RandomAction.deleteList,
     if (condition.hasItem) ...{
       RandomAction.editItem,
       RandomAction.setChecked,
@@ -139,10 +141,22 @@ class RandomStepGenerator {
 }
 
 RandomAction pickAction(int value, {required Set<RandomAction> possible}) =>
-    pickTarget(value, [
-      for (final action in RandomAction.values)
-        if (possible.contains(action))
-          for (var share = 0; share < action.weight; share++) action,
-    ]);
+    pickWeighted(
+      value,
+      RandomAction.values,
+      possible: possible,
+      weightOf: (action) => action.weight,
+    );
+
+T pickWeighted<T>(
+  int value,
+  List<T> values, {
+  required Set<T> possible,
+  required int Function(T value) weightOf,
+}) => pickTarget(value, [
+  for (final candidate in values)
+    if (possible.contains(candidate))
+      for (var share = 0; share < weightOf(candidate); share++) candidate,
+]);
 
 T pickTarget<T>(int value, List<T> targets) => targets[value % targets.length];

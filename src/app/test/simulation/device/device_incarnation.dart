@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:math';
 
+import 'package:app/app/core/account_profile/display_name_step_due_provider.dart';
 import 'package:app/app/core/api/api_client_provider.dart';
 import 'package:app/app/core/authentication/auth_client_provider.dart';
 import 'package:app/app/core/authentication/signed_in_account_provider.dart';
@@ -15,6 +17,7 @@ import 'package:app/app/core/storage/preference_keys.dart';
 import 'package:app/app/core/storage/shared_preferences_provider.dart';
 import 'package:app/app/core/sync/data_types/sync_data_types_provider.dart';
 import 'package:app/app/core/sync/sync_core.dart';
+import 'package:app/app/core/sync/sync_scheduler.dart';
 import 'package:app/app/core/time/clock_provider.dart';
 import 'package:app/app/features/settings/providers/account_settings_sync_provider.dart';
 import 'package:app/app/features/settings/providers/app_language_provider.dart';
@@ -28,6 +31,7 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 
 import '../environment/accounts/fake_auth.dart';
 import '../environment/loopback_guard.dart';
+import '../environment/sharing/sharing_request_tracker.dart';
 import '../notes/note_data_type.dart';
 import 'simulated_device.dart';
 
@@ -84,6 +88,16 @@ class DeviceIncarnation {
         shoppingItemParserProvider.overrideWithValue(
           const MockShoppingItemParser(delay: Duration.zero),
         ),
+        // The provider of the app would wake the scheduler at the sign-in. This
+        // one stays halted: it runs the rounds it is asked for, but starts none
+        // by itself and no timer.
+        syncSchedulerProvider.overrideWith(
+          (ref) => SyncScheduler(
+            core: ref.watch(syncCoreProvider),
+            clock: ref.watch(appClockProvider),
+            random: Random(0),
+          ),
+        ),
         syncDataTypesProvider.overrideWith(
           (ref) => [...syncDataTypes(ref), const NoteDataType()],
         ),
@@ -100,8 +114,15 @@ class DeviceIncarnation {
       book: device.book,
       armedFault: device.armedFault,
       gate: device.requestGate,
+      sharingGate: device.sharingGate,
+      invitationSecrets: device.invitationSecrets,
+      observeQueue: device.observeQueue,
+      readServerTime: () => device.clock.now,
+      readWaitingCommandIds: device.readWaitingCommandIds,
     );
-    container.read(apiClientProvider).httpClientAdapter = _apiAdapter;
+    container.read(apiClientProvider)
+      ..httpClientAdapter = _apiAdapter
+      ..interceptors.insert(0, SharingRequestTracker(device.sharingGate));
     container.read(authClientProvider).httpClientAdapter = DeviceAuthAdapter(
       auth: device.auth,
       isOffline: () => device.isOffline,
@@ -111,7 +132,10 @@ class DeviceIncarnation {
     container
       ..read(syncCoreProvider)
       ..read(accountSettingsSyncProvider)
-      ..listen(shoppingListScreenStateProvider, (_, _) {});
+      ..listen(shoppingListScreenStateProvider, (_, _) {})
+      // The app also listens from its start. Read first by a join, the profile
+      // of the sign-in would count as newer than the stored one.
+      ..listen(displayNameStepDueProvider, (_, _) {});
     await container.read(selectedAppLanguageProvider).apply();
   }
 }

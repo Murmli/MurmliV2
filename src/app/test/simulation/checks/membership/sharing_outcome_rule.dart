@@ -1,0 +1,191 @@
+import '../../environment/sharing/sharing_gate.dart';
+import '../../recording/membership/membership_operation.dart';
+import '../../recording/sync_book.dart';
+import 'expected_membership.dart';
+import 'sharing_attempt.dart';
+
+/// A device shows what the server decided, and without a decision why it asked
+/// for none or got no answer. The [access] is that of the user to the list
+/// after the attempt, [isListShown] and [isInvitationOpen] also apply then. The
+/// [joinRejection] is what the invitation demands then. The [exchanges] are all
+/// of the run.
+List<String> checkSharingOutcome(
+  SharingAttempt attempt, {
+  required ScopeAccess? access,
+  required bool isListShown,
+  required String? joinRejection,
+  required bool Function(String invitationId) isInvitationOpen,
+  required List<SyncExchange> exchanges,
+}) {
+  final hasNoAccess =
+      access == ScopeAccess.none || access == ScopeAccess.missingScope;
+  return [
+    if (!_isJustified(
+      attempt,
+      access: access,
+      hasNoAccess: hasNoAccess,
+      isListShown: isListShown,
+      joinRejection: joinRejection,
+    ))
+      _describeDecisions(attempt),
+    if (attempt.outcome == SharingOutcome.done)
+      ..._checkSuccess(
+        attempt,
+        hasNoAccess: hasNoAccess,
+        isListShown: isListShown,
+        exchanges: exchanges,
+      ),
+    ..._checkInvitations(attempt, isInvitationOpen: isInvitationOpen),
+  ];
+}
+
+String _describeDecisions(SharingAttempt attempt) {
+  final decisions = [
+    for (final MembershipOperation(:kind, :rejection, :isReceived)
+        in attempt.operations)
+      '${kind.name} ${rejection ?? 'applied'}'
+          '${isReceived ? '' : ', answer lost'}',
+  ];
+  return '${_describe(attempt)}, the server decided: '
+      '${decisions.isEmpty ? 'nothing' : decisions.join('; ')}';
+}
+
+String _describe(SharingAttempt attempt) =>
+    'outcome: ${attempt.deviceName}: ${attempt.kind.name} ended with '
+    '${attempt.outcome.name}';
+
+/// A device that reports success has the state after its operation.
+List<String> _checkSuccess(
+  SharingAttempt attempt, {
+  required bool hasNoAccess,
+  required bool isListShown,
+  required List<SyncExchange> exchanges,
+}) {
+  final SharingAttempt(:kind, :operations, :deviceName) = attempt;
+  // No round tells a device about invitations.
+  final needsRound =
+      kind != MembershipOperationKind.createInvitation &&
+      kind != MembershipOperationKind.revokeInvitation &&
+      attempt.roundFault == null &&
+      operations.isNotEmpty;
+  return [
+    if (needsRound &&
+        !exchanges
+            .skip(operations.last.precedingExchangeCount)
+            .any(
+              (exchange) =>
+                  exchange.deviceName == deviceName &&
+                  exchange.isReceived &&
+                  exchange.response != null,
+            ))
+      '${_describe(attempt)}, but the device received no answer to a round '
+          'after it',
+    if (kind == MembershipOperationKind.leave && isListShown)
+      '${_describe(attempt)}, but the device still shows the list',
+    if (kind == MembershipOperationKind.join && !isListShown && !hasNoAccess)
+      '${_describe(attempt)}, but the device does not show the list',
+  ];
+}
+
+/// The app shows the invitation it remembers for as long as that is open, and
+/// lists every open one.
+List<String> _checkInvitations(
+  SharingAttempt attempt, {
+  required bool Function(String invitationId) isInvitationOpen,
+}) {
+  final SharingAttempt(
+    :kind,
+    :outcome,
+    :operations,
+    :invitationId,
+    :rememberedInvitationId,
+  ) = attempt;
+  return [
+    if (rememberedInvitationId != null &&
+        isInvitationOpen(rememberedInvitationId) &&
+        operations.any(
+          (operation) =>
+              operation.kind == MembershipOperationKind.createInvitation,
+        ))
+      '${_describe(attempt)} and created an invitation, although the '
+          'remembered $rememberedInvitationId is open',
+    if (kind == MembershipOperationKind.createInvitation &&
+        outcome == SharingOutcome.done &&
+        !isInvitationOpen(invitationId!))
+      '${_describe(attempt)}, but the shown invitation $invitationId is not '
+          'open',
+    if (outcome == SharingOutcome.invitationNotListed &&
+        isInvitationOpen(invitationId!))
+      '${_describe(attempt)}, but the invitation $invitationId is open',
+  ];
+}
+
+bool _isJustified(
+  SharingAttempt attempt, {
+  required ScopeAccess? access,
+  required bool hasNoAccess,
+  required bool isListShown,
+  required String? joinRejection,
+}) {
+  final SharingAttempt(
+    :kind,
+    :operations,
+    :hasFailedToRead,
+    :requestFault,
+    :roundFault,
+    :isOffline,
+  ) = attempt;
+  final received = operations.where((operation) => operation.isReceived);
+  final last = received.where((operation) => operation.kind == kind).lastOrNull;
+  final isApplied = last?.isApplied ?? false;
+  // Without a revocation it is that of the invitation the sheet had to create.
+  final rejection = (last ?? received.lastOrNull)?.rejection;
+  final isRoundFailed = roundFault != null && !attempt.repeatsAfterFailure;
+  final lastingRequestFault = attempt.repeatsAfterFailure ? null : requestFault;
+  return switch (attempt.outcome) {
+    SharingOutcome.done when kind == MembershipOperationKind.createInvitation =>
+      last == null
+          ? attempt.invitationId == attempt.rememberedInvitationId
+          : isApplied && last.invitationId == attempt.invitationId,
+    SharingOutcome.done
+        when kind == MembershipOperationKind.revokeInvitation ||
+            kind == MembershipOperationKind.join ||
+            kind == MembershipOperationKind.changeDisplayName =>
+      isApplied,
+    // A list that is gone from the device leaves nothing to change.
+    SharingOutcome.done => isApplied || !isListShown,
+    // The round after joining may also send the waiting deletion of the list.
+    SharingOutcome.listDelayed =>
+      isApplied && (roundFault != null || hasNoAccess),
+    SharingOutcome.leftBeforeSync =>
+      (isApplied || rejection == 'scope-not-found') && roundFault != null,
+    SharingOutcome.invitationNotListed => operations.every(
+      (operation) => operation.kind != MembershipOperationKind.revokeInvitation,
+    ),
+    SharingOutcome.notSynced =>
+      operations.isEmpty && (isOffline || isRoundFailed),
+    SharingOutcome.unanswered =>
+      isOffline ||
+          lastingRequestFault == SharingFault.requestLost ||
+          lastingRequestFault == SharingFault.answerLost ||
+          // Without a confirmed name the app starts a round before the preview.
+          kind == MembershipOperationKind.join &&
+              operations.isEmpty &&
+              isRoundFailed,
+    SharingOutcome.failed =>
+      lastingRequestFault == SharingFault.serverUnavailable ||
+          lastingRequestFault == SharingFault.errorAfterProcessing ||
+          rejection == 'scope-not-found' ||
+          hasFailedToRead && hasNoAccess,
+    SharingOutcome.notOwner =>
+      rejection == 'not-scope-owner' ||
+          hasFailedToRead && access == ScopeAccess.member,
+    SharingOutcome.invitationLimitReached =>
+      rejection == 'invitation-limit-reached',
+    SharingOutcome.memberAlreadyGone => rejection == 'member-not-found',
+    SharingOutcome.ownerCannotLeave => rejection == 'owner-cannot-leave',
+    SharingOutcome.offerGone => rejection == 'ownership-offer-not-found',
+    SharingOutcome.invitationEnded => joinRejection == 'invitation-not-found',
+    SharingOutcome.invitationExpired => joinRejection == 'invitation-expired',
+  };
+}

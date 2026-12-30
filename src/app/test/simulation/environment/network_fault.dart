@@ -97,13 +97,22 @@ class RoundFault {
 
   /// Ends the round and returns the fault if it took effect.
   NetworkFault? finish() {
-    _isFinished = true;
-    if (_device._armed == this) {
-      _device._armed = null;
+    final isUnmet = _device._armed == this;
+    final effective = disarm();
+    if (isUnmet) {
       throw StateError(
         '${_device._deviceName}: no sync request of the round met the fault '
         '${drawn.fault.name}',
       );
+    }
+    return effective;
+  }
+
+  /// Like [finish], after an operation that need not send a sync request.
+  NetworkFault? disarm() {
+    _isFinished = true;
+    if (_device._armed == this) {
+      _device._armed = null;
     }
     return _effective;
   }

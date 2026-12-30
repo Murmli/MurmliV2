@@ -21,6 +21,7 @@ import 'action_effects.dart';
 import 'item_edit_choice.dart';
 import 'random_step.dart';
 import 'server_restore/seen_records.dart';
+import 'sharing/local_list.dart';
 
 typedef _ItemInput = ({String text, List<NewShoppingItem> items});
 
@@ -168,7 +169,14 @@ class DeviceActions {
       for (final row in await database.select(database.shoppingListItems).get())
         row.id: shoppingItemOf(row, null),
     };
-    final listIds = _listNumbers.keys.where(localListIds.contains).toList();
+    final listIds = this.listIds.where(localListIds.contains).toList();
+    final ownedListIds = [
+      for (final list in await describeLocalLists(
+        database,
+        localListIds: listIds,
+      ))
+        if (list.isOwned) list.listId,
+    ];
     final items = [for (final id in _itemLabels.keys) ?localItems[id]];
     final heldItemIds = undo.heldItemIds;
     final heldItems = [
@@ -195,6 +203,7 @@ class DeviceActions {
         isOffline: device.isOffline,
         listCount: localListIds.length,
         possibleListCount: _seenLists.countWith(device.name, localListIds),
+        hasOwnedList: ownedListIds.isNotEmpty,
         hasItem: items.isNotEmpty,
         hasUncheckedItem: uncheckedItems.isNotEmpty,
         hasCheckedItem: checkedItems.isNotEmpty,
@@ -242,7 +251,7 @@ class DeviceActions {
           () => _renameList(device, listId, name),
         );
       case RandomAction.deleteList:
-        final listId = pickTarget(step.target, listIds);
+        final listId = pickTarget(step.target, ownedListIds);
         return planned('delete ${listLabel(listId)}', () async {
           await device.deleteList(listId);
           await effects.expectListDeleted(listId);
@@ -465,6 +474,9 @@ class DeviceActions {
 
   Future<void> addItem(SimulatedDevice device, String listId) =>
       _addItems(device, listId, _itemTexts.first);
+
+  /// Those of all users, in the order of creation.
+  Iterable<String> get listIds => _listNumbers.keys;
 
   String listLabel(String id) => 'list ${_listNumbers[id]}';
 

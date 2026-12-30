@@ -5,6 +5,8 @@ import 'dart:io';
 import 'package:app/app/core/flavor/app_endpoints_provider.dart';
 import 'package:app/app/core/flavor/flavor.dart';
 import 'package:app/app/core/flavor/flavor_provider.dart';
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
@@ -15,12 +17,26 @@ import 'environment/accounts/fake_auth.dart';
 import 'environment/accounts/simulated_user.dart';
 import 'environment/api_instances.dart';
 import 'environment/loopback_guard.dart';
+import 'environment/routed_secure_storage.dart';
+import 'environment/sharing/invitation_secrets.dart';
 import 'environment/simulation_clock.dart';
 import 'environment/simulation_environment.dart';
 import 'recording/sync_book.dart';
 
 final unusedAddress = Uri.parse('http://127.0.0.1:1');
 final simulationStart = DateTime.utc(2026);
+
+void prepareDevicePlatform() {
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+  FlutterSecureStorage.setMockInitialValues(RoutedSecureStorage());
+}
+
+LoopbackGuard installLoopbackGuard() {
+  final guard = LoopbackGuard();
+  HttpOverrides.global = LoopbackOnlyHttpOverrides(guard);
+  addTearDown(() => HttpOverrides.global = null);
+  return guard;
+}
 
 SimulationClock clockControlledAt(Uri controlUrl) => SimulationClock(
   SimulationEnvironment(apiUrls: [unusedAddress], controlUrl: controlUrl),
@@ -30,8 +46,13 @@ SimulationClock clockControlledAt(Uri controlUrl) => SimulationClock(
 Uri addressOf(HttpServer server) =>
     Uri.parse('http://${server.address.address}:${server.port}');
 
+typedef ServedAnswer = ({int statusCode, String body});
+
+/// A request [answerSharing] does not answer goes to [answer].
 Future<HttpServer> serveOnLoopback(
   FutureOr<String> Function(String path, String body) answer, {
+  FutureOr<ServedAnswer?> Function(HttpRequest request, String body)?
+  answerSharing,
   int syncStatus = 200,
   int cleanupStatus = 204,
 }) async {
@@ -48,7 +69,13 @@ Future<HttpServer> serveOnLoopback(
     request.response.headers
       ..contentType = ContentType.json
       ..set('answered-path', path);
-    request.response.write(await answer(path, body));
+    final sharing = await answerSharing?.call(request, body);
+    if (sharing != null) {
+      request.response.statusCode = sharing.statusCode;
+    }
+    if (sharing?.statusCode != HttpStatus.noContent) {
+      request.response.write(sharing?.body ?? await answer(path, body));
+    }
     await request.response.close();
   });
   return server;
@@ -105,6 +132,7 @@ Future<SimulatedDevice> bootDevice({
     clockOffset: clockOffset,
     guard: guard,
     book: SyncBook(),
+    invitationSecrets: InvitationSecrets(),
   );
   await device.boot();
   addTearDown(device.close);

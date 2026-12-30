@@ -1,8 +1,5 @@
 import 'dart:convert';
-import 'dart:io';
 
-import 'package:drift/drift.dart' show driftRuntimeOptions;
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers/authentication.dart';
@@ -11,7 +8,6 @@ import '../checks/recorded_exchanges.dart';
 import '../checks/rules/problem_rule.dart';
 import '../environment/loopback_guard.dart';
 import '../environment/network_fault.dart';
-import '../environment/routed_secure_storage.dart';
 import '../simulated_device_setup.dart';
 import 'simulated_device.dart';
 
@@ -21,16 +17,11 @@ void main() {
   late LoopbackGuard guard;
   late List<Json> requests;
 
-  setUpAll(() {
-    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
-    FlutterSecureStorage.setMockInitialValues(RoutedSecureStorage());
-  });
+  setUpAll(prepareDevicePlatform);
 
   setUp(() {
-    guard = LoopbackGuard();
+    guard = installLoopbackGuard();
     requests = [];
-    HttpOverrides.global = LoopbackOnlyHttpOverrides(guard);
-    addTearDown(() => HttpOverrides.global = null);
   });
 
   /// A device whose new list still waits to be sent.

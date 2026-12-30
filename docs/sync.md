@@ -180,7 +180,7 @@ Eine Runde, die beim Aufruf schon läuft, kann den Vorgang erfüllen, aber nicht
 
 Seine Runden geben alle gehaltenen Kommandos frei, auch die anderer Listen, weil sie sich eine Haltezeit teilen; ein „Rückgängig“ danach nimmt den Weg mit neuem Kommando. Das Freigeben geschieht in der Transaktion, die die Warteschlange für die Anfrage liest (`runRound(releaseHeldCommands: true)`). Vorher freizugeben reicht nicht: Ein gehaltenes Schreiben, das bis zur Anfrage dazwischenkommt, schiebt das gemeinsame Ende wieder für alle.
 
-Die Zeit ist nicht begrenzt, nur jede Anfrage endet nach 60 s; mehrere Runden können also länger dauern. Die [Simulation](#simulation-der-app) ruft `SyncCore.runRound` direkt auf und deckt weder `syncScope` noch die übrige Steuerung oder die Live-Verbindung ab, das tun nur `sync_scheduler_test.dart` und die Tests unter `src/app/test/app/core/sync/live/`.
+Die Zeit ist nicht begrenzt, nur jede Anfrage endet nach 60 s; mehrere Runden können also länger dauern. Die [Simulation](#simulation-der-app) führt `syncScope` und `syncNow` nur bei den [Vorgängen des Teilens](#vorgänge-des-teilens) aus. Ihre übrigen Runden startet sie direkt mit `SyncCore.runRound`. Die Auslöser und Wartezeiten der Steuerung und die Live-Verbindung deckt sie nicht ab, das tun nur `sync_scheduler_test.dart` und die Tests unter `src/app/test/app/core/sync/live/`.
 
 #### Telemetrie der App
 
@@ -1330,9 +1330,21 @@ Ein Konto legt `GET /v1/users/me` mit einem Token der Steuer-App an, vorher antw
 
 Die Simulation lässt Geräte ohne Oberfläche, gebaut aus den Providern und dem Datenbankcode der App, über die echte API gegen die [Simulationsumgebung](#simulationsumgebung) abgleichen. Es gibt einen festen Ablauf und [zufällige Läufe](#zufällige-läufe).
 
-Im festen Ablauf melden sich zwei Geräte desselben, je Lauf neuen Nutzers an und gleichen ab. Gerät a legt eine Liste mit einem Artikel an, und nach dem Abgleich haben beide denselben lokalen Stand. Dann meldet sich a ab, und b startet neu: a hat keine Sitzung und keine Listen mehr, b bleibt angemeldet und behält seinen Stand.
+Der feste Ablauf hat zwei Teile. Im ersten (`convergence.dart` in `src/app/test/simulation`) melden sich zwei Geräte desselben, je Lauf neuen Nutzers an und gleichen ab. Gerät a legt eine Liste mit einem Artikel an, und nach dem Abgleich haben beide denselben lokalen Stand. Dann meldet sich a ab, und b startet neu: a hat keine Sitzung und keine Listen mehr, b bleibt angemeldet und behält seinen Stand.
 
-Entschieden, noch nicht gebaut: geteilte Listen. Die Nutzer eines zufälligen Laufs haben bisher nichts gemeinsam. Entfällt, sobald [#136](https://github.com/Murmli/MurmliV2/issues/136) abgeschlossen ist.
+Im zweiten Teil (`sharing_convergence.dart`) teilen zwei weitere neue Nutzer mit je einem Gerät eine Liste, über die [Vorgänge des Teilens](#vorgänge-des-teilens):
+
+1. Beide bestätigen einen Anzeigenamen, der eine legt die Liste an.
+2. Er lädt ein, während ein neuer Artikel noch wartet. Dieser ist vor dem Erzeugen der Einladung am Server. Der andere tritt bei und sieht ihn.
+3. Der andere legt einen Artikel an und verlässt die Liste, bevor dieser abgeglichen ist. Auch er ist vor dem Verlassen am Server, und der Besitzer sieht ihn.
+4. Der andere tritt mit derselben Einladung wieder bei und wird entfernt.
+5. Nach einer neuen Einladung bietet der Besitzer ihm die Liste an, zieht das Angebot zurück und bietet sie wieder an. Beim Annehmen geht die Antwort verloren. Die Wiederholung trägt dieselbe Vorgangs-ID, und der Besitz wechselt genau einmal, auf beiden Geräten sichtbar.
+6. Der neue Besitzer bietet die Liste zurück an, der frühere lehnt ab.
+7. Der neue Besitzer erzeugt und widerruft eine Einladung und beendet das Teilen. Der frühere hat die Liste nicht mehr, der neue behält sie mit beiden Artikeln.
+
+Danach gleicht jedes der beiden Geräte einem frisch angemeldeten seines Nutzers.
+
+Entschieden, noch nicht gebaut: [geteilte Listen](#geteilte-listen-in-zufälligen-läufen) in den Modi `concurrent` und `overlapping` und in Läufen mit Zeitsprung, Zurücksetzen oder Kontolöschung. Dort haben die Nutzer bisher nichts gemeinsam. Entfällt, sobald [#136](https://github.com/Murmli/MurmliV2/issues/136) abgeschlossen ist.
 
 Start in `src/app` mit `fvm dart run tool/sync_simulation.dart` (in VS Code die Task `App: sync simulation`). Der Befehl läuft unter Windows, macOS und Linux. Er braucht Docker, startet es aber nie selbst. Ohne Argumente laufen der feste Ablauf und die Startwerte 1 bis 5 mit je 100 Schritten, jeder in allen drei [Modi](#zufällige-läufe). `--seeds 17` oder `--seeds 1-200` wählt andere Startwerte und lässt den festen Ablauf weg, `--steps` die Zahl der Schritte (1 bis 400), `--mode sequential`, `--mode concurrent` oder `--mode overlapping` nur einen Modus.
 
@@ -1346,12 +1358,14 @@ Die Protokolle von Umgebung und Testlauf liegen unter `src/app/build/sync_simula
 
 Drei neue Nutzer mit zusammen fünf Geräten führen zufällige Schritte aus, jeden über denselben Einstieg wie die Oberfläche. Nutzer 1 hat die Geräte a und b, Nutzer 2 hat c und d, Nutzer 3 hat e. Jeder Schritt wählt eines der fünf Geräte. Möglich sind:
 
-- Listen anlegen, öffnen, umbenennen und löschen
+- Listen anlegen, öffnen, umbenennen und löschen (löschen nur eigene, wie in der App)
 - Artikel hinzufügen, ändern, abhaken, wieder öffnen und löschen, Abgehakte entfernen, Liste leeren, Löschen und Abhaken zurücknehmen
 - Kategorien ordnen und zurücksetzen, Sprache und Fehlerberichte einstellen
 - Notizen anlegen, Titel und Stil ändern und löschen
 - abgleichen, vollständigen Stand anfordern, offline und wieder online gehen, offline eine Runde versuchen
 - in den Hintergrund gehen, neu starten, ab- und anmelden
+
+Dazu kommen in einem Teil der Läufe [Vorgänge des Teilens](#geteilte-listen-in-zufälligen-läufen).
 
 Die Notizen sind ein künstlicher Datentyp (`NoteDataType` in `src/app/test/simulation/notes`), den es nur im Testcode gibt. Sein Gegenstück am Server ist `testNote` der [Testumgebung](#testumgebung). Daran zeigt sich, dass der Kern von App und Server jeden Datentyp gleich behandelt. Anders als bei den vier Datentypen der App liegen mehrere seiner Datensätze im persönlichen Bereich, und die App speichert ein Feld, dessen Wert allein der Server bestimmt (`pinned`). Farbe und Gewicht (`color` und `weight`) bilden zusammen den Stil, eine Feldgruppe wie Menge und Einheit eines Artikels. Notizen gehen durch `SyncCore.write` wie die Änderungen der Repositories, aber nie gehalten und ohne Zurücknehmen. Ein Kommando an den Stil nennt immer Farbe und Gewicht, auch wenn sich nur eines davon ändert, denn eine Gruppe mit nur einem ihrer Felder lehnt der Server als `invalid` ab.
 
@@ -1369,7 +1383,7 @@ Jeder Startwert läuft in drei Modi mit denselben gezogenen Schritten und Uhren:
 
 Was eine gezogene Aktion trifft, hängt vom Stand des Geräts ab. Die Modi führen deshalb trotz gleicher Schritte nicht dieselben Aktionen aus.
 
-Bei ungeraden Startwerten gehen die Anfragen jedes Geräts an `/v1/sync` abwechselnd an beide Instanzen der API, bei geraden alle an die erste. Welcher Fall gilt, steht am Anfang des Protokolls. Der feste Ablauf nutzt nur die erste Instanz.
+Bei ungeraden Startwerten gehen die Anfragen jedes Geräts an `/v1/sync` abwechselnd an beide Instanzen der API, bei geraden alle an die erste. Welcher Fall gilt, steht am Anfang des Protokolls. Der erste Teil des festen Ablaufs nutzt nur die erste Instanz, der zweite beide.
 
 Vor jedem Schritt rückt die gemeinsame Uhr um 0 bis 8 s vor, in den Modi `concurrent` und `overlapping` einmal vor jedem Stapel um die Summe seiner Schritte. Innerhalb eines Stapels steht sie. Jeder Startwert beginnt wieder bei der Zeit, die der Server vor dem ersten hatte, damit er nicht von den früheren abhängt. Alle Schritte eines Laufs zusammen bleiben unter der Aufbewahrung von einer Stunde, daher die Grenze von 400. Nur der Zeitsprung überschreitet sie.
 
@@ -1410,6 +1424,20 @@ Am Ende gehen alle Geräte online, melden sich bei Bedarf an und gleichen ab. Ge
 
 Schlägt ein Startwert fehl, nennt die Ausgabe den Schritt oder den Stapel, die Ursache, die letzten 20 Zeilen des Protokolls und den Befehl, der den Lauf in diesem Modus wiederholt. In den Modi `concurrent` und `overlapping` weist sie darauf hin, dass die Wiederholung anders verlaufen kann. Alle Schritte stehen im Protokoll.
 
+#### Geteilte Listen in zufälligen Läufen
+
+Im Modus `sequential` teilen die Nutzer eines Laufs Listen, sofern er weder Zeitsprung noch Zurücksetzen noch Kontolöschung enthält (`src/app/test/simulation/random/sharing`), von den Startwerten 1 bis 5 also nur bei 2. Alle anderen Läufe ziehen dieselbe Zufallsfolge, nutzen sie aber nicht.
+
+Am Anfang bestätigt jeder Nutzer über `changeDisplayName` einen Anzeigenamen, ohne den die App niemanden beitreten lässt. Danach führt das Gerät nach etwa zwei von fünf Schritten direkt im Anschluss an seinen Schritt einen Vorgang aus. Welche möglich sind, folgt nur aus dem, was das Gerät lokal zeigt (eigene Rolle, Mitglieder, Angebot), so wie es seine Oberfläche anbietet. Ohne möglichen Vorgang und auf einem abgemeldeten Gerät geschieht nichts. Beitreten kann ein Gerät mit jeder Einladung des Laufs, auch mit einer beendeten und mit einer zu einer Liste, in der sein Nutzer schon ist oder aus der er entfernt wurde. Meist nimmt es eine der drei letzten. Selten mögliche Arten sind höher gewichtet.
+
+Jeder Name ist je Nutzer und Änderung ein anderer. Ein Nutzer ändert ihn mit dem am Anfang höchstens viermal, damit er unter der [Grenze](#anzeigename-des-kontos) bleibt, und nie auf einem Gerät ohne Netz. Offline versuchen Geräte alle anderen Vorgänge und müssen damit scheitern.
+
+Etwa die Hälfte der Vorgänge trifft eine Störung: entweder die Anfrage des Teilens ([Tabelle](#vorgänge-des-teilens)) oder die erste Runde des Abgleichs, die der Vorgang auslöst ([Tabelle](#zufällige-läufe)), nie beide. Das Ändern des Namens bleibt ungestört. Bei etwa jedem zweiten Vorgang versucht es der Mensch nach einem Fehlschlag im selben Dialog noch einmal.
+
+Ob, was, womit, Störung und Wiederholung bestimmt eine eigene Zufallsfolge des Startwerts mit sechs Zahlen je Schritt. Im Protokoll steht zu jedem Vorgang eine Zeile mit Gerät, Art, Liste, betroffenem Mitglied, Störung und Ausgang, eine Einladung mit ihrer laufenden Nummer. Gezählt werden Arten, Entscheidungen des Servers, Ausgänge auf dem Gerät, Störungen und seltene Abfolgen (`SharingEffect`), etwa der Beitritt nach einer Entfernung.
+
+Nie kommen vor: der Ausgang `invitationExpired`, weil ein Lauf kürzer ist als die Gültigkeit einer Einladung, und die Entscheidungen `invitationNotFound` und `invitationExpired`, weil schon die Vorschau den Beitritt beendet, die nicht im Buch steht.
+
 #### Gehaltene Runden
 
 Im Modus `overlapping` wartet etwa die Hälfte der Runden beim Abgleichen, beim Gang in den Hintergrund und beim Anfordern des vollständigen Stands, sofern das Gerät im selben Stapel noch einen Schritt hat. Die Anfrage wartet am Adapter (`HoldPoint` in `src/app/test/simulation/environment/request_hold.dart`), entweder bevor sie zum Server geht (`beforeSending`) oder nachdem er geantwortet hat und bevor die App das Ende erfährt (`beforeDelivery`). So hängt die Überschneidung nicht von der Laufzeit ab. Ob und wo eine Runde wartet, bestimmt eine eigene Zufallsfolge des Startwerts mit gleich vielen Zahlen je Schritt. Währenddessen führt das Gerät den nächsten Schritt aus:
@@ -1423,11 +1451,34 @@ Im Modus `overlapping` wartet etwa die Hälfte der Runden beim Abgleichen, beim 
 | neu starten | Beendet den Prozess mitten in der Runde. Der Server bekommt die Anfrage trotzdem, der alte Prozess aber keine Antwort mehr. Der nächste startet, sobald die alte Runde zu Ende ist. |
 | alles andere | Die Runde endet zuerst, dann läuft der Schritt wie sonst. |
 
+#### Vorgänge des Teilens
+
+`DeviceSharing` (`src/app/test/simulation/device/device_sharing.dart`) führt jeden Vorgang des Teilens über die Provider aus, die auch hinter den Sheets und Dialogen der App stehen: Anzeigenamen ändern, einladen, eine Einladung widerrufen, beitreten, verlassen, ein Mitglied entfernen, das Teilen beenden sowie den Besitz anbieten, das Angebot zurückziehen, annehmen und ablehnen. Der feste Ablauf und die [zufälligen Läufe](#geteilte-listen-in-zufälligen-läufen) nutzen sie.
+
+- Ein Vorgang meldet, ob er gelungen ist oder womit die App ihn beendet hat, auch ohne Netz. Nur das Ändern des Anzeigenamens muss gelingen. Danach ruht das Gerät: Keine Runde des `SyncScheduler` und keine Anfrage ist mehr offen.
+- Auf Wunsch wiederholt der Vorgang einen Fehlschlag einmal im selben Dialog, sofern die App das anbietet. Bei einer Änderung der Mitgliedschaft wartet er vorher die Runde ab, die die App nach dem Fehlschlag startet, sonst wäre deren Reihenfolge zur zweiten Anfrage offen. Die App behält dabei die Vorgangs-ID, außer die Antwort war endgültig.
+- Die App merkt sich je Liste die letzte selbst erzeugte Einladung und zeigt sie wieder. Einladen und Widerrufen melden deshalb, welche sich das Gerät vorher gemerkt hatte. Auch das Widerrufen öffnet das Sheet und erzeugt dabei eine Einladung, wenn sich das Gerät keine gemerkt hat.
+- Ein Vorgang kann ein Kommando schreiben und gleich senden. Damit die Regeln zur Warteschlange auch dann gelten, liest die Simulation sie zu Beginn jeder Anfrage an `/v1/sync`.
+- Während einer [gehaltenen Runde](#gehaltene-runden) darf kein Vorgang laufen.
+
+Anfragen an `/v1/scopes/{scopeId}/…` und `/v1/invitations/…` gehen abwechselnd an die Instanzen des Geräts, gezählt unabhängig von denen an `/v1/sync`. Jede davon, die etwas ändert, steht als `MembershipOperation` (`src/app/test/simulation/recording/membership`) im selben `SyncBook` wie die Anfragen an `/v1/sync`, ebenso `PUT /v1/users/me/display-name`: mit Gerät, Nutzer, Art, Bereich, Einladung, Mitglied und Vorgangs-ID, soweit vorhanden, dem Ergebnis am Server (angewendet oder der Typ der Ablehnung) und ob die Antwort das Gerät erreicht hat. Dazu steht dort, wie viele Anfragen an `/v1/sync` das Buch in diesem Moment schon hatte, wann die Anfrage nach der Uhr des Servers begann und welche Kommandos der Liste auf dem Gerät dabei noch warteten. Vorschau und Auflisten der Einladungen fehlen, weil sie nichts ändern. Eine Antwort, die weder ein Erfolg noch eine Ablehnung mit Problem-Typ der API ist, lässt den Lauf scheitern.
+
+Einen Vorgang kann eine eigene Störung treffen (`SharingFault` in `src/app/test/simulation/environment/sharing`), unabhängig von denen des Abgleichs. Sie trifft die nächste Anfrage des Geräts, die etwas ändert, außer der zum Anzeigenamen. Braucht der Vorgang keine solche Anfrage, verfällt sie. Der Vorgang meldet, welche Störung gewirkt hat.
+
+| Störung | Was das Gerät erlebt | Verarbeitet der Server die Anfrage? |
+| --- | --- | --- |
+| `requestLost` | Verbindungsfehler | nein |
+| `serverUnavailable` | 502 mit HTML | nein |
+| `answerLost` | Verbindungsfehler | ja |
+| `errorAfterProcessing` | 500 ohne JSON | ja |
+
+Außer der App selbst kennt das Geheimnis einer Einladung nur `InvitationSecrets`, das sich alle Geräte eines Laufs teilen. Alles andere nennt eine Einladung bei ihrer ID, damit weder Buch noch Protokoll noch Fehlermeldungen einen Link enthalten. Zum Beitreten setzt `DeviceSharing` den Link mit der Adresse des Flavors neu zusammen, denn die App nimmt den der Umgebung nicht an.
+
 #### Prüfungen
 
-Im Modus `sequential` entsteht der Sollstand (`expected_state.dart` in `src/app/test/simulation/checks`) aus den aufgezeichneten Anfragen und Antworten und den Schreibvorgängen des Servers in der Reihenfolge der Verarbeitung nach den [Konfliktregeln](#konfliktregeln). Er ist ein einziger Stand des Servers über alle Nutzer, in dem jeder Bereich einem Nutzer gehört. Ein Gerät wird mit der Sicht seines Nutzers verglichen, also nur mit dessen Bereichen. Er ist eigener Testcode und nutzt die Regeln der App nicht, sonst fände er ihre Fehler nicht. Ein neuer Datentyp braucht seine Feldgruppen in `expected_rows.dart`. Das Profil des Kontos hat keine, weil kein Kommando es ändert: In allen Modi muss jedes Gerät das Profil seines Nutzers zeigen, das die erste Antwort mit ihm genannt hat. Dass der Server gar keines schickt, fällt nicht auf.
+Im Modus `sequential` entsteht der Sollstand (`expected_state.dart` in `src/app/test/simulation/checks`) aus den aufgezeichneten Anfragen und Antworten und den Schreibvorgängen des Servers in der Reihenfolge der Verarbeitung nach den [Konfliktregeln](#konfliktregeln). Er ist ein einziger Stand des Servers über alle Nutzer, in dem eine geteilte Liste nur einmal vorkommt. Ein Gerät wird mit der Sicht seines Nutzers verglichen, also mit seinem persönlichen Bereich und den Listen, in denen er aktives Mitglied ist. Er ist eigener Testcode und nutzt die Regeln der App nicht, sonst fände er ihre Fehler nicht. Ein neuer Datentyp braucht seine Feldgruppen in `expected_rows.dart`. Das Profil des Kontos hat keine, weil kein Kommando es ändert: In allen Modi muss jedes Gerät das Profil seines Nutzers zeigen, das die erste Antwort mit ihm genannt hat, im Modus `sequential` mit dem zuletzt geänderten Namen. Dass der Server gar keines schickt, fällt nicht auf.
 
-In allen Modi haben die Nutzer nichts gemeinsam: Nennt eine Antwort einen Bereich eines anderen Nutzers oder übernimmt oder ignoriert der Server ein Kommando in einem solchen, scheitert der Lauf, auch bei einem Schreibvorgang des Servers. Ohne Kommando darf es je Konto nur den persönlichen Bereich und eine erste Liste geben.
+Nennt eine Antwort einen Bereich, auf den ihr Nutzer keinen Zugriff hat, oder übernimmt oder ignoriert der Server ein Kommando in einem solchen, scheitert der Lauf, auch bei einem Schreibvorgang des Servers. In den Modi `concurrent` und `overlapping` hat jeder Nutzer nur auf die eigenen Bereiche Zugriff. Ohne Kommando darf es je Konto nur den persönlichen Bereich und eine erste Liste geben.
 
 Die Prüfungen gelten für [Notizen](#zufällige-läufe) wie für die Datentypen der App. Was der Server schreibt, geht als Kommando mit der gestellten Uhr des Servers in dieselben Regeln ein und muss `applied` oder `ignored` ergeben, auch ein zu Unrecht ignoriertes fällt auf. `pinned` hat keine eigene Zeit (`expected_rows.dart` in `src/app/test/simulation/checks`): Solange die Notiz besteht, übernimmt der Server es immer, auch neben einem Titel, der gegen eine neuere Änderung verliert, und der letzte Schreibvorgang gilt. Den lokalen Stand liest `device_snapshot.dart` (`src/app/test/simulation/device`), und der Lauf scheitert, wenn die Datenbank eines Geräts eine Tabelle enthält, die dort weder gelesen noch ausdrücklich ausgelassen wird.
 
@@ -1443,12 +1494,24 @@ Im Modus `sequential` gilt nach jedem Schritt für das Gerät, das ihn ausgefüh
 - Zu jedem abgelehnten Kommando gibt es genau einen Hinweis, sobald das Gerät die Ablehnung bekommen hat, außer dieselbe Antwort entfernt seinen Bereich. Einen entfernten Bereich meldet nur dann ein Hinweis, wenn ihn nicht das eigene Konto entfernt hat. Zu jedem aussortierten Kommando gibt es genau einen Hinweis `parkedCommand`. Weitere Hinweise gibt es nicht. Als Problem meldet die App nur jede abgeschnittene Antwort (`answerTruncated`) und jedes aussortierte Kommando, und zwar je genau einmal.
 - Jede Ablehnung hat eine nachgewiesene Ursache (`decision_rules.dart` in `src/app/test/simulation/checks/rules`), und ein Kommando außerhalb der [Zeitgrenzen](#zeit) übernimmt oder ignoriert der Server nie. Geprüft wird die erste Entscheidung über ein Kommando gegen die `serverTime` ihrer Antwort, nach dem Zeitsprung oder dem Zurücksetzen auch die neue. Ursachen sind nur:
   - `clockAhead` und `tooOld`: Die Zeit des Kommandos liegt mehr als 5 Minuten nach oder mehr als eine Stunde (die Aufbewahrung der Umgebung) vor der des Servers. Außerdem entstand es, während die Uhr seines Geräts nicht korrigiert war, also zwischen einer Änderung und der nächsten Antwort mit 200, die das Gerät bekommt, oder es stand schon vor dem Zeitsprung in einer Warteschlange. Eine gleichbleibende Abweichung führt deshalb nie zu einer Ablehnung, auch nicht eine von Stunden.
-  - `noAccess`: Der Server hat das Anlegen dieser Liste abgelehnt, ein Gerät hat ihr Anlegen aussortiert, ohne dass der Server es übernommen hatte, das eigene Konto hat sie gelöscht, oder sie ging beim Zurücksetzen verloren: Sie entstand erst nach dem Schnappschuss, und kein Gerät hat sie seither neu angelegt. Das gilt auch für eine Liste, die vor dem Zurücksetzen schon wieder gelöscht war, denn das Token eines Geräts kann sie noch nennen. Ablehnungen und Löschungen seit dem Schnappschuss zählen nach dem Zurücksetzen nicht mehr.
-- Ein entfernter Bereich mit `removedByOwnAccount: false` kommt nur vor, wenn der Server das Anlegen dieser Liste abgelehnt hat, ein Gerät es aussortiert hat, ohne dass der Server es übernommen hatte, oder sie beim Zurücksetzen verloren ging. Die App zeigt dafür den Hinweis `removedScope` und keinen zur Ablehnung.
+  - `noAccess`: Der Nutzer war bei der Entscheidung kein Mitglied der Liste oder wollte sie löschen, ohne ihr Besitzer zu sein, der Server hat das Anlegen dieser Liste abgelehnt, ein Gerät hat ihr Anlegen aussortiert, ohne dass der Server es übernommen hatte, das eigene Konto hat sie gelöscht, oder sie ging beim Zurücksetzen verloren: Sie entstand erst nach dem Schnappschuss, und kein Gerät hat sie seither neu angelegt. Das gilt auch für eine Liste, die vor dem Zurücksetzen schon wieder gelöscht war, denn das Token eines Geräts kann sie noch nennen. Ablehnungen und Löschungen seit dem Schnappschuss zählen nach dem Zurücksetzen nicht mehr.
+- Ein entfernter Bereich mit `removedByOwnAccount: false` kommt nur vor, wenn ein anderer Nutzer die Liste gelöscht, das Teilen beendet oder den Nutzer entfernt hat, der Server das Anlegen dieser Liste abgelehnt hat, ein Gerät es aussortiert hat, ohne dass der Server es übernommen hatte, oder sie beim Zurücksetzen verloren ging. Hat ein Gerät des Nutzers sie gelöscht oder verlassen, muss dort `true` stehen, auch wenn der Besitzer sie danach löscht. Die App zeigt dafür den Hinweis `removedScope` und keinen zur Ablehnung.
+- Hat ein Nutzer eine Liste verloren, die ein Gerät aus seiner letzten Antwort kennt, entfernt die nächste Antwort an dieses Gerät sie oder kommt mit `coversAllScopes: true` ohne sie (`notice_rule.dart` in `src/app/test/simulation/checks/rules`). Eine Liste, die das Gerät weder kennt noch in der Anfrage nennt oder die sein Nutzer noch sieht, entfernt keine Antwort. Verschwindet eine Liste nur durch eine Antwort mit `coversAllScopes: true`, nachdem das Gerät den vollständigen Stand angefordert hat, zeigt die App dafür keinen Hinweis, und die Prüfungen verlangen keinen.
 - Der Server ignoriert ein Kommando nur, wenn sein Ziel gelöscht ist oder fehlt oder jede gesendete Feldgruppe eine neuere Zeit hat.
 - Hat der Server in einem Bereich vor dem Zeitsprung etwas gelöscht, nachdem das Gerät seine letzte Antwort davor bekommen hat, bringt die nächste Antwort diesen Bereich mit `fullState: true`, sofern das Gerät ihn weiter hat und seine Anfrage ein Token trägt (`full_state_rule.dart` in `src/app/test/simulation/checks/rules`). So zeigt sich, dass der Server die Löschmarkierungen aufgeräumt und die Untergrenze angehoben hat, denn `POST /cleanup` antwortet auch nach einem gescheiterten Lauf mit 204.
 - Beim Zurücksetzen geht der Sollstand auf den des Schnappschusses zurück. Ein Gerät zeigt weiter den Stand seiner letzten Antwort, bis es die nächste bekommt.
 - Die Kennung der Datenbank im [Token](#token) bleibt innerhalb eines Laufs gleich, nur das Zurücksetzen ändert sie, und danach ist sie für alle Geräte dieselbe neue (`identity_rule.dart` in `src/app/test/simulation/checks/rules`). Trägt die Anfrage zur ersten Antwort, die ein Gerät danach bekommt, ein Token, hat diese Antwort `coversAllScopes: true` und jeden Bereich mit `fullState: true`.
+
+Für die [Vorgänge des Teilens](#vorgänge-des-teilens) gilt im Modus `sequential` außerdem (`src/app/test/simulation/checks/membership`):
+
+- Über jeden Vorgang entscheidet der Server so, wie es [Mitgliedschaft](#mitgliedschaft) verlangt, mit genau dem erwarteten Typ einer Ablehnung. Eine Wiederholung mit derselben Vorgangs-ID bekommt die erste Entscheidung und ändert nichts. Ein Vorgang zählt auch, wenn seine Antwort verloren ging.
+- Jede Antwort nennt je Liste genau die Mitglieder, die sich aus den Vorgängen ergeben, mit Name, Rolle, Zustand und Angebot. Die IDs lernt der Sollstand aus den Antworten, den eigenen Eintrag über `isOwn`, andere über den Namen. Ein ehemaliges Mitglied, das noch ein Artikel nennt, muss da sein und behält beim Wiederbeitritt seine ID. Nennt es keiner mehr, darf es fehlen.
+- `changedBy` eines Artikels ist der Eintrag des Nutzers, dessen Kommando zuletzt gewonnen hat, auch wenn er ehemalig ist.
+- Beginnt die erste Anfrage eines Vorgangs an eine Liste, wartet auf dem Gerät kein Kommando dieser Liste mehr, auch kein gehaltenes ([Abgleich je Liste](#abgleich-je-liste)). Beitritt und Namensänderung gehen ohne Runde voraus und sind ausgenommen.
+- Jede Anfrage eines Vorgangs nennt genau die Liste, das Mitglied, die Einladung und den Namen, die der Mensch gewählt hat, und ist von der gewählten Art. Nur das Widerrufen darf zusätzlich eine Einladung erzeugen, weil es das Sheet öffnet (`sharing_request_rule.dart`).
+- Der Ausgang auf dem Gerät passt zur Entscheidung des Servers (`sharing_outcome_rule.dart`): Ein Erfolg braucht einen angewendeten Vorgang der gewählten Art, außer das Gerät zeigt eine gemerkte Einladung oder die Liste einer Änderung der Mitgliedschaft nicht mehr. Ein Fehlschlag ohne Entscheidung braucht eine Störung oder ein Gerät ohne Netz. Eine beendete Einladung muss es auch im Sollstand sein.
+- Nach einem Erfolg hat das Gerät eine Antwort auf eine Runde nach seiner letzten Anfrage bekommen, außer eine Störung traf die Runde. Beim Erzeugen und Widerrufen einer Einladung entfällt das, weil Geräte Einladungen nie über den Abgleich bekommen. Nach dem Verlassen ist die Liste immer vom Gerät verschwunden, nach dem Beitritt ist sie da, außer der Nutzer hat den Zugriff schon wieder verloren.
+- Eine Einladung, die das Gerät zeigt, ist im Sollstand offen, und eine, die es beim Widerrufen nicht auflistet, ist es nicht. Solange die gemerkte Einladung offen ist, erzeugt das Gerät keine neue. Beim Neustart und beim Abmelden vergisst die App sie.
 
 Am Ende meldet sich je Nutzer ein frisches Gerät an. Ihm und dem Sollstand gleichen dann alle Geräte dieses Nutzers, und keine Warteschlange enthält noch etwas.
 
@@ -1474,9 +1537,9 @@ In allen Modi endet ein Konto bei der [Löschung](#zufällige-läufe) mit einer 
 
 Weniger als im Modus `sequential` fällt in den Modi `concurrent` und `overlapping` auf, was von der Reihenfolge abhängt: ob bei gleicher Zeit wirklich das später verarbeitete Kommando gewonnen hat, ob ein Kommando schon bei seiner Verarbeitung zu Recht ignoriert wurde, ob eine Antwort den Stand enthielt, den der Server in diesem Moment hatte, und ob nach dem Zeitsprung jeder nötige Bereich mit `fullState: true` kam.
 
-Der feste Ablauf verlangt statt der Regeln zu Ablehnungen, dass kein Gerät einen Hinweis hat.
+Der feste Ablauf verlangt statt der Regeln zu Ablehnungen, dass kein Gerät einen Hinweis hat, außer `removedScope` nach dem Entfernen und nach dem Beenden des Teilens. Mitglieder und Angebot liest er auf dem Gerät, das sie geändert hat, ohne weitere Runde.
 
-Grenzen: Die Ablehnungen `invalid`, `limitExceeded` und `accountMayNotWrite` kommen in den Läufen nicht vor und ließen sie scheitern, sie decken die Tests des Backends ab. Eine Anfrage, die nie eine Antwort bekommt, kommt nicht vor, weil die App dann 60 s echte Zeit wartet. Die Runden beim Anmelden werden nicht gehalten, weil das Gerät vor dem Ende der ersten nichts schreiben kann. Das Aussortieren wegen der Größe kommt nicht vor, ebenso keines während einer gehaltenen Runde. Den Anzeigenamen ändert kein Lauf, denn `KnownAccountProfile.changeDisplayName` startet danach eine Runde über den `SyncScheduler`, den die Simulation nicht liest. Wartezeiten nach einer Störung prüft der Lauf nicht, denn sie liegen im `SyncScheduler`, den er nicht nutzt.
+Grenzen: Die Ablehnungen `invalid`, `limitExceeded` und `accountMayNotWrite` kommen in den Läufen nicht vor und ließen sie scheitern, sie decken die Tests des Backends ab. Eine Anfrage, die nie eine Antwort bekommt, kommt nicht vor, weil die App dann 60 s echte Zeit wartet. Die Runden beim Anmelden werden nicht gehalten, weil das Gerät vor dem Ende der ersten nichts schreiben kann. Das Aussortieren wegen der Größe kommt nicht vor, ebenso keines während einer gehaltenen Runde. Geteilte Listen und Änderungen des Anzeigenamens gibt es nur im festen Ablauf und in einem [Teil der Läufe](#geteilte-listen-in-zufälligen-läufen) im Modus `sequential`. Die Grenzen für Mitglieder je Liste und Listen je Nutzer erreicht mit drei Nutzern kein Lauf, der Sollstand kennt sie nicht. Wartezeiten nach einer Störung prüft kein Lauf, denn der `SyncScheduler` bleibt in der Simulation [angehalten](#ersetzte-teile).
 
 #### Abbruch und Reste
 
@@ -1496,7 +1559,7 @@ Für wiederholte Läufe startet man die Umgebung in einem zweiten Terminal mit d
 
 #### Ersetzte Teile
 
-Ersetzt ist nur, was ein echtes Gerät, die Oberfläche oder `auth` bräuchte, dazu der Logger, für die Störungen das Netz und für die [Notizen](#zufällige-läufe) die Liste der Datentypen:
+Ersetzt ist nur, was ein echtes Gerät, die Oberfläche oder `auth` bräuchte, dazu der Logger, für die Störungen das Netz, für die [Notizen](#zufällige-läufe) die Liste der Datentypen und für die [Vorgänge des Teilens](#vorgänge-des-teilens) der Provider der Steuerung:
 
 | Ersetzt | Womit | Grund |
 | --- | --- | --- |
@@ -1509,6 +1572,8 @@ Ersetzt ist nur, was ein echtes Gerät, die Oberfläche oder `auth` bräuchte, d
 | Netzstatus | immer verbunden | Er kommt von der Plattform eines Geräts. |
 | Netz eines Geräts, das offline ist | Die Adapter von API und `auth` lassen jede Anfrage vor dem Senden mit einem Verbindungsfehler scheitern | Der Netzstatus allein hält keine Runde auf, und der Server darf von einem Gerät ohne Netz nichts sehen. |
 | Netz mit Störungen | Der `RedirectingApiAdapter` verliert, kürzt oder verfälscht einzelne Anfragen an `/v1/sync` und ihre Antworten | Eine echte Verbindung bricht nicht auf Abruf und nicht bei jedem Lauf an derselben Stelle ab. `failed` und `accepted` liefert der Server in einem Lauf von selbst nicht. |
+| Netz mit Störungen beim Teilen | Der `RedirectingApiAdapter` verliert einzelne Anfragen der [Vorgänge des Teilens](#vorgänge-des-teilens) oder ihre Antworten | Wie bei `/v1/sync`. Nur so wiederholt die App einen Vorgang, den der Server schon ausgeführt hat. |
+| Steuerung der Runden | `syncSchedulerProvider` liefert den echten `SyncScheduler`, aber ohne die Auslöser der App. Er bleibt angehalten: `syncNow` und `syncScope` führen echte Runden aus, von selbst startet er weder eine Runde noch einen Timer | Der Provider der App weckt ihn beim Anmelden. Danach liefen Runden und Timer nach echter Zeit neben denen der Simulation. |
 | Abbruch einer Anfrage an `/v1/sync` | Die App sieht ihren Abbruch sofort, der `RedirectingApiAdapter` führt die Anfrage aber zu Ende und zeichnet sie auf | Der Server kann sie trotzdem verarbeiten, und die Prüfungen brauchen dann seine Antwort. |
 | Uhr | die gestellte Uhr des Servers, die der Zufallslauf vor jedem Schritt oder Stapel vorstellt, mit der Abweichung des Geräts: im festen Ablauf 4 s bei Gerät b, im Zufallslauf [je Lauf andere](#zufällige-läufe) | Die Zeiten der Geräte müssen zur gestellten Uhr der Umgebung passen, und Geräte gehen nie ganz gleich, manche um Stunden falsch. |
 | Haltezeiten und Rückgängig der Einkaufsliste in der Oberfläche | `ShoppingUndo` hält, nimmt zurück und lässt nach der gestellten Uhr verfallen, über dieselben Provider wie die Oberfläche | Ein Gerät der Simulation hat keine Widgets. Fehler im Ablauf der Oberfläche selbst findet die Simulation deshalb nicht. |
@@ -1517,7 +1582,7 @@ Ersetzt ist nur, was ein echtes Gerät, die Oberfläche oder `auth` bräuchte, d
 | Logger | `Talker` ohne Konsolenausgabe | Die Ausgabe bleibt kurz; bei einem Fehler kommt sein Verlauf ins Protokoll. |
 | Flavor | `local` | Er bietet die Anmeldung per E-Mail, für die kein Anbieter nötig ist. |
 
-Alles andere ist der Code der App. Ein weiteres Ersatzteil braucht vorher die Zustimmung des Owners. Die Simulation liest `syncSchedulerProvider` und `liveConnectionProvider` nie, sondern löst ihre Runden selbst mit `SyncCore.runRound` aus. Die automatische Wiederholung fehlgeschlagener Provider durch Riverpod ist abgeschaltet.
+Alles andere ist der Code der App. Ein weiteres Ersatzteil braucht vorher die Zustimmung des Owners. Die Simulation liest `liveConnectionProvider` nie. Ihre Runden löst sie selbst mit `SyncCore.runRound` aus, nur bei den Vorgängen des Teilens fordert die App sie über den angehaltenen `SyncScheduler` an. Die automatische Wiederholung fehlgeschlagener Provider durch Riverpod ist abgeschaltet.
 
 `flutter test` ohne Pfad führt keinen dieser Läufe aus, weil ihre Dateien nicht auf `_test.dart` enden; die übrigen Tests unter `test/simulation` brauchen keine Umgebung und laufen mit. Eine Anfrage an eine Adresse außerhalb des eigenen Rechners lässt den Lauf scheitern und nennt die Adresse.
 
@@ -1554,7 +1619,7 @@ Eine Simulation, die nie scheitert, beweist nichts. Vor dem ersten Vertrauen in 
 19. Die App sortiert nach einer zu kurzen Zeit aus: in `sync_response_applier.dart` `_failingPeriodBeforeParking = Duration(minutes: 1)`.
 20. Ein Neustart vergisst die Zeit des ersten Fehlschlags: am Anfang von `SyncLocalData.adoptAccount`, das bei jedem Start mit angemeldetem Konto läuft, `firstFailedAt` aller Kommandos auf `null` setzen.
 
-Die Startwerte und Schritte dieses Abschnitts stammen aus Läufen mit drei Geräten eines einzigen Nutzers. Seit ein Lauf fünf Geräte von drei Nutzern hat, führt derselbe Startwert andere Aktionen aus. Die nächste Gegenprobe muss sie deshalb neu bestimmen.
+Die Startwerte und Schritte dieses Abschnitts stammen aus Läufen mit drei Geräten eines einzigen Nutzers. Seit ein Lauf fünf Geräte von drei Nutzern hat und Listen teilen kann, führt derselbe Startwert andere Aktionen aus. Die nächste Gegenprobe muss sie deshalb neu bestimmen.
 
 Nach einer vollständigen Runde warten nur Kommandos mit Haltezeit. Die Fehler 4 und 5 fallen deshalb seltener auf als die am Server.
 

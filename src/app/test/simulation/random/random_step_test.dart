@@ -77,6 +77,7 @@ void main() {
       bool isOffline = false,
       int listCount = 0,
       int? possibleListCount,
+      bool? hasOwnedList,
       bool hasItems = false,
       bool isUndoOffered = false,
       int noteCount = 0,
@@ -85,6 +86,7 @@ void main() {
       isOffline: isOffline,
       listCount: listCount,
       possibleListCount: possibleListCount ?? listCount,
+      hasOwnedList: hasOwnedList ?? listCount > 0,
       hasItem: hasItems,
       hasUncheckedItem: hasItems,
       hasCheckedItem: hasItems,
@@ -93,6 +95,15 @@ void main() {
       hasNote: noteCount > 0,
       possibleNoteCount: noteCount,
     );
+
+    test('a member of a list cannot delete it', () {
+      final possible = possibleActions(
+        condition(listCount: 1, hasOwnedList: false),
+      );
+
+      expect(possible, isNot(contains(RandomAction.deleteList)));
+      expect(possible, contains(RandomAction.renameList));
+    });
 
     test('a signed-in device with network offers everything it can do', () {
       expect(

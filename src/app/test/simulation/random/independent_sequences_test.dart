@@ -9,6 +9,7 @@ import 'random_step.dart';
 import 'server_events/random_clock_jump.dart';
 import 'server_events/random_server_event.dart';
 import 'server_restore/random_server_restore.dart';
+import 'sharing/random_sharing.dart';
 
 void main() {
   test('the random sequences of a seed share no value', () {
@@ -17,6 +18,7 @@ void main() {
     final clocks = RandomClockGenerator(17, deviceCount: 5);
     final holds = RandomHoldGenerator(17);
     final serverEvents = RandomServerEventGenerator(17);
+    final sharing = RandomSharingGenerator(17);
     final jump = drawClockJump(17);
     final restore = drawServerRestore(17);
     final deletion = drawAccountDeletion(17);
@@ -27,6 +29,7 @@ void main() {
       'clocks': {},
       'holds': {},
       'server events': {},
+      'sharing': {},
       'clock jump': {jump.occurrence, jump.position},
       'server restore': {restore.occurrence, restore.snapshot, restore.restore},
       'account deletion': {
@@ -57,6 +60,15 @@ void main() {
         target,
         content,
         user,
+      ]);
+      final drawnSharing = sharing.next();
+      sequences['sharing']!.addAll([
+        drawnSharing.occurrence,
+        drawnSharing.kind,
+        drawnSharing.target,
+        drawnSharing.choice,
+        drawnSharing.fault,
+        drawnSharing.repetition,
       ]);
     }
 
