@@ -22,8 +22,9 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:talker/talker.dart';
 
 import '../../helpers/fakes/crash_reporter.dart';
+import '../environment/accounts/fake_auth.dart';
+import '../environment/accounts/simulated_user.dart';
 import '../environment/api_instances.dart';
-import '../environment/fake_auth.dart';
 import '../environment/loopback_guard.dart';
 import '../environment/network_fault.dart';
 import '../environment/request_hold.dart';
@@ -43,11 +44,20 @@ const _maxSettlePasses = 50;
 
 typedef _RoundResult = ({SyncRoundOutcome outcome, NetworkFault? fault});
 
+List<SimulatedDevice> devicesOf(
+  SimulatedUser user,
+  List<SimulatedDevice> devices,
+) => [
+  for (final device in devices)
+    if (device.user == user) device,
+];
+
 /// A device without a user interface, built from the providers of the app.
 /// Its stores live as long as the device, so they survive another [boot].
 class SimulatedDevice {
   SimulatedDevice({
     required this.name,
+    required this.user,
     required this.apiInstances,
     required this.auth,
     required this.clock,
@@ -57,6 +67,7 @@ class SimulatedDevice {
   });
 
   final String name;
+  final SimulatedUser user;
   final ApiInstances apiInstances;
   final FakeAuth auth;
   final SimulationClock clock;

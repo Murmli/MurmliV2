@@ -67,7 +67,7 @@ Die [Simulation der App](sync.md#simulation-der-app) läuft in zwei Umfängen, b
 | Auslöser | Pull Requests, die `src/app`, `src/backend`, `src/sync-cases`, die Workflows der Simulation oder die Actions `run-sync-simulation` und `setup-app` ändern | jeder Lauf von `ci.yml` auf `main`, den ein Push gestartet hat und der nicht abgebrochen wurde, auch ein roter |
 | Umfang | fester Ablauf und Startwerte 1 bis 5 mit je 100 Schritten, in allen drei Modi | 500 Startwerte mit je 400 Schritten in allen drei Modi, verteilt auf zehn Jobs mit je 50 |
 | Startwerte | nur feste, damit ein Pull Request nicht wegen eines Fehlers rot wird, den er nicht verursacht hat | 1 bis 250 immer, dazu je Lauf 250 neue aus der Laufnummer, die ein Re-run behält |
-| Dauer (gemessen 2026-12-26) | knapp 4 Minuten | 11 bis 14 Minuten je Job, die zehn Jobs laufen gleichzeitig |
+| Dauer (gemessen 2026-12-26, mit drei Geräten je Lauf statt heute fünf) | knapp 4 Minuten | 11 bis 14 Minuten je Job, die zehn Jobs laufen gleichzeitig |
 
 - Keiner der beiden ist ein Pflicht-Check, und keiner hält Merge, Deploy oder Auslieferung auf.
 - Der große Lauf prüft den Commit, den die CI geprüft hat, und nennt ihn im Titel. Der Commit, den GitHub sonst zum Lauf zeigt (Liste, `headSha`), ist der beim Start neueste auf `main` und kann abweichen. Es läuft höchstens einer gleichzeitig, ein wartender wird vom nächsten ersetzt.
@@ -122,6 +122,6 @@ Schlägt ein Lauf fehl:
 | Große Simulation checkt `head_sha` aus | `GITHUB_SHA` ist bei `workflow_run` der neueste Commit auf `main`, nicht der, den die CI geprüft hat. |
 | Neue Startwerte aus der Laufnummer statt zufällig | Jeder Lauf bekommt andere, und ein Re-run prüft dieselben noch einmal. |
 | Höchstens eine große Simulation gleichzeitig | Drei schnelle Merges belegten sonst 30 Runner. |
-| Simulations-Jobs mit `timeout-minutes` 20 (kleiner Lauf) und 30 (großer Lauf) | Ein hängender Lauf liefe sonst bis zur eigenen Grenze des Befehls, beim kleinen rund 40 Minuten, beim großen mehrere Stunden, und der große hielte den nächsten wartenden auf. Die Werte sind mindestens das Doppelte der gemessenen Dauer. |
+| Simulations-Jobs mit `timeout-minutes` 20 (kleiner Lauf) und 30 (großer Lauf) | Ein hängender Lauf liefe sonst bis zur eigenen Grenze des Befehls, beim kleinen rund 40 Minuten, beim großen mehrere Stunden, und der große hielte den nächsten wartenden auf. Die Werte sind mindestens das Doppelte der am 2026-12-26 gemessenen Dauer, damals mit drei Geräten je Lauf. |
 | Lasttests nie in der CI | Ein Lauf dauert lange, und auf geteilten Runnern entstünden keine vergleichbaren Werte; Messwerte gehören ohnehin ins BackOffice ([sync.md](sync.md#lasttests)). |
 | Gepatchte transitive Pakete im Backend per direkter `PackageReference` statt `CentralPackageTransitivePinningEnabled` | Transitive Pinning pinnte jede Version aus `Directory.Packages.props` in allen Projekten, nicht nur das betroffene Paket. |

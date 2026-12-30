@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:app/app/core/sync/protocol/sync_request.dart';
 import 'package:app/app/core/sync/protocol/sync_response.dart';
 
+import '../device/device_snapshot.dart';
 import '../recording/parking/parking_rule.dart';
 import '../recording/sync_book.dart';
 import '../recording/token_state.dart';
@@ -11,6 +12,7 @@ import '../recording/token_state.dart';
 typedef Json = Map<String, Object?>;
 
 const personalScopeId = 'personal';
+const defaultUserName = 'user 1';
 
 /// Writes exchanges into a book the way the simulated network does.
 class ExchangeRecorder {
@@ -19,6 +21,7 @@ class ExchangeRecorder {
   /// The [token] is that of the answer. Without [results] every command is applied.
   void record({
     String deviceName = 'device a',
+    String userName = defaultUserName,
     int statusCode = 200,
     List<Json> commands = const [],
     List<Json>? results,
@@ -32,6 +35,7 @@ class ExchangeRecorder {
     DeliveredFailure? failure,
   }) => book.record(
     deviceName: deviceName,
+    userName: userName,
     request: {
       if (hasToken) 'token': tokenOf(const {}),
       'dataTypes': [
@@ -165,8 +169,12 @@ Json noteCommand(
   'fields': ?fields,
 };
 
-Json personalBlock({List<Json> records = const [], bool fullState = false}) => {
-  'scopeId': personalScopeId,
+Json personalBlock({
+  String scopeId = personalScopeId,
+  List<Json> records = const [],
+  bool fullState = false,
+}) => {
+  'scopeId': scopeId,
   'kind': 'personal',
   'fullState': fullState,
   'records': records,
@@ -206,6 +214,23 @@ Json listBlock(
     },
   ],
 };
+
+void addListRows(DeviceSnapshot snapshot, String listId, {String name = ''}) {
+  snapshot['sync_scopes']![listId] = {
+    'scopeId': listId,
+    'kind': 'shoppingList',
+  };
+  snapshot['shopping_lists']![listId] = {'id': listId, 'name': name};
+  snapshot['sync_members']!['$listId/member of $listId'] = {
+    'scopeId': listId,
+    'memberId': 'member of $listId',
+    'name': 'Murmli',
+    'role': 'owner',
+    'state': 'active',
+    'isOwn': true,
+    'ownershipOffered': false,
+  };
+}
 
 Json listRecord(String listId, {String name = ''}) => {
   'dataType': 'shoppingList',

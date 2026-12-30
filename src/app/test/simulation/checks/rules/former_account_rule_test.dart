@@ -16,7 +16,8 @@ void main() {
           listBlock(_scopeId, records: [listRecord('old record')]),
         ],
       );
-    rule = FormerAccountRule(recorder.book.exchanges.toList());
+    rule = FormerAccountRule()
+      ..noteAccountEnd(recorder.book.exchanges.toList());
   });
 
   List<String> check() => rule.check(recorder.book.exchanges.last);
@@ -34,6 +35,17 @@ void main() {
     );
 
     expect(check(), isEmpty);
+  });
+
+  test('check_IdOfTheFirstOfTwoEndedAccounts_IsReportedForEveryUser', () {
+    rule.noteAccountEnd(const []);
+    recorder.record(
+      deviceName: 'device c',
+      userName: 'user 2',
+      scopes: [listBlock(_scopeId)],
+    );
+
+    expect(check(), [contains('device c'), contains('device c')]);
   });
 
   test('check_AnswerNamesSomethingOld_IsReported', () {

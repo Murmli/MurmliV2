@@ -16,7 +16,7 @@ typedef RandomAccountDeletion = ({
 /// Draws every value, used or not, from a sequence of its own, which leaves
 /// everything else the seed draws as it is.
 RandomAccountDeletion drawAccountDeletion(int seed) {
-  // This offset lets some of the default seeds 1 to 5 delete the account and
+  // This offset lets some of the default seeds 1 to 5 delete an account and
   // leaves one without a clock jump, a restore and a deletion.
   final random = Random(seed + 8 * rawValues);
   return (
@@ -27,9 +27,9 @@ RandomAccountDeletion drawAccountDeletion(int seed) {
   );
 }
 
-/// The number of the step before which the account is deleted, in the middle
+/// The number of the step before which an account is deleted, in the middle
 /// half of the run or right after it if the clocks jump before its last step.
-/// Null keeps the account.
+/// Null keeps all accounts.
 int? pickAccountDeletionStep(
   RandomAccountDeletion drawn, {
   required int stepCount,

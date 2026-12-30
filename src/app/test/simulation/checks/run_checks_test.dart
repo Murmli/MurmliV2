@@ -100,10 +100,10 @@ void main() {
     );
   });
 
-  DeviceSnapshot serverState() {
+  DeviceSnapshot serverState({String userName = defaultUserName}) {
     final state = ExpectedState();
     recorder.book.exchanges.forEach(state.apply);
-    return state.snapshot();
+    return state.snapshot(userName);
   }
 
   DeviceSnapshot withItem(Json changes) {
@@ -115,6 +115,7 @@ void main() {
 
   DeviceObservation observed({
     String name = 'device a',
+    String userName = defaultUserName,
     bool isSignedIn = true,
     DeviceSnapshot? snapshot,
     List<SyncCommand> queue = const [],
@@ -123,6 +124,7 @@ void main() {
     int truncatedAnswerCount = 0,
   }) => (
     name: name,
+    userName: userName,
     isSignedIn: isSignedIn,
     snapshot: snapshot ?? serverState(),
     queue: queue,
@@ -193,7 +195,10 @@ void main() {
       final state = serverState();
 
       checks.checkStep(
-        observed(isSignedIn: false, snapshot: ExpectedState().snapshot()),
+        observed(
+          isSignedIn: false,
+          snapshot: ExpectedState().snapshot(defaultUserName),
+        ),
       );
       expect(
         () => checks.checkStep(observed(isSignedIn: false, snapshot: state)),
@@ -569,6 +574,7 @@ void main() {
       test('checkStep_DeletionByTheServer_DemandsTheFullState', () {
         checks.noteServerWrite(
           serverWriteOf(noteCommand('note', kind: 'delete'), 'applied'),
+          userName: defaultUserName,
         );
         jump();
         answer();
@@ -1020,7 +1026,10 @@ void main() {
       queueRename();
       rejectRename();
       checks.checkStep(
-        observed(isSignedIn: false, snapshot: ExpectedState().snapshot()),
+        observed(
+          isSignedIn: false,
+          snapshot: ExpectedState().snapshot(defaultUserName),
+        ),
       );
       recorder.record();
 
@@ -1069,6 +1078,7 @@ void main() {
         noteCommand('create', kind: 'create', fields: {'title': 'Server'}),
         'applied',
       ),
+      userName: defaultUserName,
     );
 
     checks.checkStep(observed(snapshot: before));
@@ -1239,23 +1249,109 @@ void main() {
   });
 
   group('account', () {
-    test('ExchangesOfTheAccountBefore_DoNotCount', () {
-      final checksOfNextAccount = RunChecks(recorder.book, onRejection: (_) {});
+    void endAccount() {
+      checks
+        ..checkStep(observed(isSignedIn: false, snapshot: emptySnapshot()))
+        ..endAccount(defaultUserName);
+    }
+
+    void recordOtherAccount() => recorder.record(
+      deviceName: 'device b',
+      userName: 'user 2',
+      scopes: [
+        personalBlock(scopeId: 'other scope'),
+        listBlock('other list', records: [listRecord('other list')]),
+      ],
+    );
+
+    DeviceObservation observedOther() => observed(
+      name: 'device b',
+      userName: 'user 2',
+      snapshot: serverState(userName: 'user 2'),
+    );
+
+    test('checkEnd_DevicesOfTwoUsers_AreComparedWithTheOwnView', () {
+      recordOtherAccount();
+
+      checks.checkEnd([observed(), observedOther()]);
+      expect(
+        () => checks.checkEnd([
+          observed(snapshot: serverState(userName: 'user 2')),
+        ]),
+        reports(['final state', 'other list', 'missing on the expected state']),
+      );
+    });
+
+    test('endAccount_ExchangesBefore_DoNotCountForItsUser', () {
+      recordOtherAccount();
+      endAccount();
 
       expect(
-        () =>
-            checksOfNextAccount.checkEnd([observed(snapshot: emptySnapshot())]),
+        () => checks.checkEnd([
+          observed(snapshot: emptySnapshot()),
+          observedOther(),
+        ]),
         returnsNormally,
       );
     });
 
-    test('ScopeOfTheAccountBefore_IsReported', () {
-      final checksOfNextAccount = RunChecks(recorder.book, onRejection: (_) {});
-      recorder.record(scopes: [personalBlock()]);
+    test('endAccount_PendingExchange_IsJudged', () {
+      recorder.record(commands: [_rename], results: []);
 
       expect(
-        () => checksOfNextAccount.checkStep(observed()),
-        reports(['former account', 'names $personalScopeId of']),
+        () => checks.endAccount(defaultUserName),
+        reports(['results', 'rename']),
+      );
+    });
+
+    for (final (deviceName, userName) in [
+      ('device a', 'user 1'),
+      ('device b', 'user 2'),
+    ]) {
+      test('checkStep_ListOfTheEndedAccountNamedTo_${userName}_'
+          'IsReported', () {
+        recordOtherAccount();
+        endAccount();
+        recorder.record(
+          deviceName: deviceName,
+          userName: userName,
+          scopes: [listBlock('list')],
+        );
+
+        expect(
+          () => checks.checkStep(observed(snapshot: emptySnapshot())),
+          reports(['former account', deviceName, 'names list of']),
+        );
+      });
+    }
+
+    test('checkStep_NextAccountBesideAnother_KeepsTheRulesOfBoth', () {
+      recordOtherAccount();
+      final other = observedOther();
+      endAccount();
+      recorder.record(
+        scopes: [
+          personalBlock(scopeId: 'next scope'),
+          listBlock('next list', records: [listRecord('next list')]),
+        ],
+      );
+      final next = emptySnapshot()
+        ..['sync_scopes']!['next scope'] = {
+          'scopeId': 'next scope',
+          'kind': 'personal',
+        };
+      addListRows(next, 'next list');
+      recorder.record(
+        deviceName: 'device b',
+        userName: 'user 2',
+        scopes: [listBlock('other list')],
+      );
+
+      expect(
+        () => checks
+          ..checkStep(observed(snapshot: next))
+          ..checkEnd([observed(snapshot: next), other]),
+        returnsNormally,
       );
     });
   });

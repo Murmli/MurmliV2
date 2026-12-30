@@ -10,16 +10,13 @@ import 'run_course.dart';
 class SequentialCourse extends RunCourse {
   SequentialCourse(super.parts, {required super.parking});
 
-  late RunChecks _checks;
-
-  @override
-  void startChecks() => _checks = RunChecks(
+  late final _checks = RunChecks(
     parts.simulation.book,
     onRejection: parts.counts.rejections.add,
   );
 
   @override
-  void checkAccountEnd() => _checks.checkAccountEnd();
+  void endAccount(String userName) => _checks.endAccount(userName);
 
   @override
   Future<void> checkDevice(SimulatedDevice device) async =>
@@ -51,8 +48,8 @@ class SequentialCourse extends RunCourse {
       }
       await parts.simulation.clock.advance(step.clockAdvance);
       if (serverEvent != null) {
-        serverEvents.readAnswers();
-        await takeServerEvent(serverEvent, origin: 'step $number, server: ');
+        readAnswersForServerEvents();
+        await takeServerEvent(serverEvent, origin: position);
       }
       final device = pickTarget(step.device, parts.devices);
       final clockChange = pickLastClockChange([
@@ -91,6 +88,6 @@ class SequentialCourse extends RunCourse {
   void noteServerRestore() => _checks.noteServerRestore();
 
   @override
-  void noteServerWrite(RecordedResult result) =>
-      _checks.noteServerWrite(result);
+  void noteServerWrite(RecordedResult result, {required String userName}) =>
+      _checks.noteServerWrite(result, userName: userName);
 }

@@ -38,6 +38,7 @@ void main() {
     DeliveredFailure? failure,
   }) => book.record(
     deviceName: deviceName,
+    userName: defaultUserName,
     request: {
       'dataTypes': ['shoppingItem'],
       'commands': [

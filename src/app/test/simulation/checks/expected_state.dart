@@ -8,7 +8,8 @@ import '../recording/sync_book.dart';
 import 'expected_rows.dart';
 
 /// The state of the server that the rules of the sync demand after the applied
-/// exchanges. It uses no rule code of the app, whose errors it would share.
+/// exchanges of all users. It uses no rule code of the app, whose errors it
+/// would share.
 class ExpectedState {
   ExpectedState();
 
@@ -18,14 +19,15 @@ class ExpectedState {
       for (final MapEntry(key: scopeId, value: scope) in other._scopes.entries)
         scopeId: scope.copy(),
     })
-    .._deletedRecords.addAll(other._deletedRecords)
+    .._userNamesByDeletedRecord.addAll(other._userNamesByDeletedRecord)
     .._processedCommandIds.addAll(other._processedCommandIds)
-    .._hasSeenFirstList = other._hasSeenFirstList;
+    .._usersWithFirstList.addAll(other._usersWithFirstList);
 
   final _scopes = <String, _ExpectedScope>{};
-  final _deletedRecords = <RecordKey>{};
+
+  final _userNamesByDeletedRecord = <RecordKey, String>{};
   final _processedCommandIds = <String>{};
-  var _hasSeenFirstList = false;
+  final _usersWithFirstList = <String>{};
 
   /// Has to see every exchange of all devices in their order.
   void apply(SyncExchange exchange) {
@@ -33,22 +35,45 @@ class ExpectedState {
     if (response == null) {
       return;
     }
+    final SyncExchange(:deviceName, :userName) = exchange;
     for (final result in response.results) {
-      _applyResult(result, writer: exchange.deviceName);
+      _applyResult(result, writer: deviceName, userName: userName);
+    }
+    for (final scope in response.removedScopes) {
+      _failIfForeign(scope.scopeId, reader: deviceName, userName: userName);
     }
     for (final block in response.scopes) {
-      _readBlock(block, exchange.deviceName, response.serverTime);
+      _failIfForeign(block.scopeId, reader: deviceName, userName: userName);
+      _readBlock(
+        block,
+        deviceName: deviceName,
+        userName: userName,
+        serverTime: response.serverTime,
+      );
     }
   }
 
   /// Has to see every write of the server right after the exchanges that ended
   /// before it.
-  void applyServerWrite(RecordedResult result) =>
-      _applyResult(result, writer: serverWriter);
+  void applyServerWrite(RecordedResult result, {required String userName}) =>
+      _applyResult(result, writer: serverWriter, userName: userName);
 
-  DeviceSnapshot snapshot() {
+  /// Forgets the account of the user, who may get a new one. No restore may
+  /// follow, because it would bring the account back.
+  void endAccount(String userName) {
+    _scopes.removeWhere((_, scope) => scope.userName == userName);
+    _userNamesByDeletedRecord.removeWhere(
+      (_, recordUser) => recordUser == userName,
+    );
+    _usersWithFirstList.remove(userName);
+  }
+
+  DeviceSnapshot snapshot(String userName) {
     final snapshot = emptySnapshot();
     for (final MapEntry(key: scopeId, value: scope) in _scopes.entries) {
+      if (scope.userName != userName) {
+        continue;
+      }
       snapshot[$SyncScopesTable.$name]![scopeId] = SyncScope(
         scopeId: scopeId,
         kind: scope.kind,
@@ -69,7 +94,7 @@ class ExpectedState {
           fields: record.fields,
           createdAt: record.createdAt,
           changedAt: record.changedAt,
-          // Every command of a run comes from the same account.
+          // Every command in a scope comes from its only user.
           changedBy: ownMemberId,
         );
       }
@@ -77,15 +102,34 @@ class ExpectedState {
     return snapshot;
   }
 
-  void _applyResult(RecordedResult result, {required String writer}) {
+  void _failIfForeign(
+    String scopeId, {
+    required String reader,
+    required String userName,
+  }) {
+    final scope = _scopes[scopeId];
+    if (scope != null && scope.userName != userName) {
+      fail(
+        '$reader of $userName has access to the scope $scopeId of '
+        '${scope.userName}',
+      );
+    }
+  }
+
+  void _applyResult(
+    RecordedResult result, {
+    required String writer,
+    required String userName,
+  }) {
     final RecordedResult(:command, :status) = result;
     final isApplied = status == SyncResultStatus.applied;
     if (!isApplied && status != SyncResultStatus.ignored ||
         !_processedCommandIds.add(command.id)) {
       return;
     }
+    _failIfForeign(command.scopeId, reader: writer, userName: userName);
     if (isApplied) {
-      _applyCommand(command);
+      _applyCommand(command, userName: userName);
     } else if (_shouldWin(command)) {
       fail(
         '$writer: the server ignored command ${command.id} '
@@ -97,7 +141,7 @@ class ExpectedState {
 
   bool _shouldWin(SyncRequestCommand command) {
     final key = (dataType: command.dataType, recordId: command.recordId);
-    if (_deletedRecords.contains(key)) {
+    if (_userNamesByDeletedRecord.containsKey(key)) {
       return false;
     }
     final scope = _scopes[command.scopeId];
@@ -113,16 +157,16 @@ class ExpectedState {
     };
   }
 
-  void _applyCommand(SyncRequestCommand command) {
+  void _applyCommand(SyncRequestCommand command, {required String userName}) {
     final key = (dataType: command.dataType, recordId: command.recordId);
-    if (_deletedRecords.contains(key)) {
+    if (_userNamesByDeletedRecord.containsKey(key)) {
       return;
     }
     final isList = command.dataType == shoppingList;
     if (isList && command.kind == 'create') {
       _scopes.putIfAbsent(
         command.scopeId,
-        () => _ExpectedScope(kind: shoppingList),
+        () => _ExpectedScope(kind: shoppingList, userName: userName),
       );
     }
     final records = _scopes[command.scopeId]?.records;
@@ -139,7 +183,7 @@ class ExpectedState {
       case 'setFields':
         records[key]?.takeOver(command);
       case 'delete':
-        _deletedRecords.add(key);
+        _userNamesByDeletedRecord[key] = userName;
         records.remove(key);
         if (isList) {
           _scopes.remove(command.scopeId);
@@ -149,11 +193,17 @@ class ExpectedState {
     }
   }
 
-  void _readBlock(SyncScopeBlock block, String deviceName, int serverTime) {
+  void _readBlock(
+    SyncScopeBlock block, {
+    required String deviceName,
+    required String userName,
+    required int serverTime,
+  }) {
     final scope = _scopes[block.scopeId] ??= _scopeWithoutCommand(
       block,
-      deviceName,
-      serverTime,
+      deviceName: deviceName,
+      userName: userName,
+      serverTime: serverTime,
     );
     if (block.kind != scope.kind) {
       fail(
@@ -205,17 +255,20 @@ class ExpectedState {
   }
 
   /// The server creates only the personal scope with the profile and the first
-  /// list by itself.
+  /// list of each account by itself.
   _ExpectedScope _scopeWithoutCommand(
-    SyncScopeBlock block,
-    String deviceName,
-    int serverTime,
-  ) {
+    SyncScopeBlock block, {
+    required String deviceName,
+    required String userName,
+    required int serverTime,
+  }) {
     final isPersonal =
         block.kind == personalKind &&
-        _scopes.values.every((scope) => scope.kind != personalKind);
+        _scopes.values.every(
+          (scope) => scope.kind != personalKind || scope.userName != userName,
+        );
     final isFirstList =
-        !_hasSeenFirstList &&
+        !_usersWithFirstList.contains(userName) &&
         switch (block.records) {
           [
             SyncRecord(dataType: shoppingList, :final id, fields: {'name': ''}),
@@ -224,7 +277,7 @@ class ExpectedState {
           _ => false,
         };
     if (isPersonal) {
-      return _ExpectedScope(kind: personalKind);
+      return _ExpectedScope(kind: personalKind, userName: userName);
     }
     if (!isFirstList) {
       fail(
@@ -232,24 +285,26 @@ class ExpectedState {
         '${block.scopeId} (${block.kind})',
       );
     }
-    _hasSeenFirstList = true;
-    return _ExpectedScope(kind: shoppingList)
+    _usersWithFirstList.add(userName);
+    return _ExpectedScope(kind: shoppingList, userName: userName)
       ..records[(dataType: shoppingList, recordId: block.scopeId)] =
           _ExpectedRecord.firstList(createdAt: serverTime);
   }
 }
 
 class _ExpectedScope {
-  _ExpectedScope({required this.kind});
+  _ExpectedScope({required this.kind, required this.userName});
 
   final String kind;
+
+  final String userName;
 
   /// Rows by member id, null until a response names them.
   Map<String, Map<String, Object?>>? members;
 
   final records = <RecordKey, _ExpectedRecord>{};
 
-  _ExpectedScope copy() => _ExpectedScope(kind: kind)
+  _ExpectedScope copy() => _ExpectedScope(kind: kind, userName: userName)
     // Never changed once a response named them.
     ..members = members
     ..records.addAll({

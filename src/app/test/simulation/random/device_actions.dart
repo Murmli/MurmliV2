@@ -111,7 +111,8 @@ typedef PlannedAction = ({
   Future<NetworkFault?> Function() run,
 });
 
-/// Turns random steps into actions of the devices and labels what they create.
+/// Turns random steps into actions of the devices of all users and labels what
+/// they create.
 class DeviceActions {
   DeviceActions(this._simulation);
 
@@ -143,7 +144,8 @@ class DeviceActions {
     _seenNotes.noteServerRestore();
   }
 
-  /// The server gives every new account a first list.
+  /// The server gives every new account a first list. The [device] has to be the
+  /// first one that synced the account.
   Future<void> registerFirstList(SimulatedDevice device) async {
     final database = device.database;
     final list = await database.select(database.shoppingLists).getSingle();

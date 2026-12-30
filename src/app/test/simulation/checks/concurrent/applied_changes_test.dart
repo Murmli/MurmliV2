@@ -58,20 +58,7 @@ void main() {
       'kind': 'personal',
     };
     if (listName != null) {
-      snapshot['sync_scopes']![listId] = {
-        'scopeId': listId,
-        'kind': 'shoppingList',
-      };
-      snapshot['shopping_lists']![listId] = {'id': listId, 'name': listName};
-      snapshot['sync_members']!['$listId/member of $listId'] = {
-        'scopeId': listId,
-        'memberId': 'member of $listId',
-        'name': 'Murmli',
-        'role': 'owner',
-        'state': 'active',
-        'isOwn': true,
-        'ownershipOffered': false,
-      };
+      addListRows(snapshot, listId, name: listName);
     }
     if (itemFields != null) {
       snapshot['shopping_list_items']!['item'] = rowOf(
@@ -87,8 +74,14 @@ void main() {
     return snapshot;
   }
 
+  List<String> checkStateOf(
+    AppliedChanges changes,
+    DeviceSnapshot snapshot, {
+    String userName = defaultUserName,
+  }) => changes.checkState('device a', snapshot, userName: userName);
+
   List<String> checkState(DeviceSnapshot snapshot) =>
-      recorded().checkState('device a', snapshot);
+      checkStateOf(recorded(), snapshot);
 
   group('records', () {
     test('checkState_ProfileNamedByAnAnswer_HasToExist', () {
@@ -182,7 +175,10 @@ void main() {
       final changes = AppliedChanges();
       void addWrites() {
         for (final write in writes) {
-          changes.addServerWrite(serverWriteOf(write, status));
+          changes.addServerWrite(
+            serverWriteOf(write, status),
+            userName: defaultUserName,
+          );
         }
       }
 
@@ -227,14 +223,11 @@ void main() {
       ]);
 
       expect(
-        changes.checkState(
-          'device a',
-          snapshotWithNote(title: 'Device', pinned: true),
-        ),
+        checkStateOf(changes, snapshotWithNote(title: 'Device', pinned: true)),
         isEmpty,
       );
       expect(
-        changes.checkState('device a', snapshotWithNote(title: 'Server')),
+        checkStateOf(changes, snapshotWithNote(title: 'Server')),
         unorderedEquals([contains('note.title'), contains('note.pinned')]),
       );
     });
@@ -246,8 +239,8 @@ void main() {
         change('second', time: 4000, fields: {'pinned': false}),
       ]);
 
-      expect(changes.checkState('device a', snapshotWithNote()), isEmpty);
-      expect(changes.checkState('device a', snapshotWithNote(pinned: true)), [
+      expect(checkStateOf(changes, snapshotWithNote()), isEmpty);
+      expect(checkStateOf(changes, snapshotWithNote(pinned: true)), [
         contains('note.pinned'),
       ]);
     });
@@ -266,13 +259,12 @@ void main() {
         ], areWritesFirst: areWritesFirst);
 
         expect(
-          changes.checkState('device a', snapshotWithNote(title: 'Device')),
+          checkStateOf(changes, snapshotWithNote(title: 'Device')),
           isEmpty,
         );
-        expect(
-          changes.checkState('device a', snapshotWithNote(title: 'Server')),
-          [contains('note.title')],
-        );
+        expect(checkStateOf(changes, snapshotWithNote(title: 'Server')), [
+          contains('note.title'),
+        ]);
       });
     }
 
@@ -506,8 +498,8 @@ void main() {
       expect(checkName(''), isEmpty);
       expect(checkName('Markt'), [contains('first.name')]);
       expect(
-        AppliedChanges.copyOf(recorded()).checkState(
-          'device a',
+        checkStateOf(
+          AppliedChanges.copyOf(recorded()),
           snapshotWith(listId: 'first', listName: '', itemFields: null),
         ),
         isEmpty,
@@ -534,6 +526,19 @@ void main() {
             contains('missing on the applied changes'),
           ),
         ),
+      );
+    });
+
+    test('checkState_AfterAnEarlierCheck_StillKnowsNoSecondList', () {
+      recorder.record(scopes: [listBlock('second')]);
+      final changes = recorded()..checkIgnored();
+
+      expect(
+        checkStateOf(
+          changes,
+          snapshotWith(listId: 'first', listName: '', itemFields: null),
+        ),
+        isEmpty,
       );
     });
 
@@ -665,13 +670,19 @@ void main() {
         addExchange(changes);
         recreateItem(changes);
         changes
-          ..addServerWrite(serverWriteOf(command, 'ignored'))
+          ..addServerWrite(
+            serverWriteOf(command, 'ignored'),
+            userName: defaultUserName,
+          )
           ..forgetRecreatedRecords();
 
         expect(changes.checkIgnored(), isEmpty);
 
         final laterCommand = {...command, 'id': 'later command'};
-        changes.addServerWrite(serverWriteOf(laterCommand, 'ignored'));
+        changes.addServerWrite(
+          serverWriteOf(laterCommand, 'ignored'),
+          userName: defaultUserName,
+        );
 
         expect(changes.checkIgnored(), [contains('later command')]);
       });
@@ -715,7 +726,10 @@ void main() {
       final changes = recorded().restoredTo(recorded());
       ignore(rename);
       addExchange(changes);
-      changes.addServerWrite(serverWriteOf(rename, 'ignored'));
+      changes.addServerWrite(
+        serverWriteOf(rename, 'ignored'),
+        userName: defaultUserName,
+      );
 
       expect(changes.checkIgnored(), hasLength(2));
     });
@@ -755,8 +769,8 @@ void main() {
         changes.add(exchange, exchange.response!);
       }
 
-      expect(changes.checkState('device a', snapshotWith()), isNotEmpty);
-      expect(copy.checkState('device a', snapshotWith()), isEmpty);
+      expect(checkStateOf(changes, snapshotWith()), isNotEmpty);
+      expect(checkStateOf(copy, snapshotWith()), isEmpty);
     });
 
     test('checkIgnored_LaterCommands_LeaveTheOtherAsItIs', () {
@@ -769,6 +783,170 @@ void main() {
       expect(changes.checkIgnored(), hasLength(1));
       expect(copy.checkIgnored(), isEmpty);
       expect(AppliedChanges.copyOf(changes).checkIgnored(), hasLength(1));
+    });
+  });
+
+  group('several users', () {
+    DeviceSnapshot firstListOf(String user) {
+      final personalId = 'personal scope of $user';
+      final snapshot = snapshotWith(
+        listId: 'list of $user',
+        listName: '',
+        itemFields: null,
+      );
+      snapshot['sync_scopes']!
+        ..remove(personalScopeId)
+        ..[personalId] = {'scopeId': personalId, 'kind': 'personal'};
+      snapshot['account_profiles']![personalId] = {
+        'scopeId': personalId,
+        'displayName': 'Murmli',
+        'displayNameConfirmed': false,
+      };
+      return snapshot;
+    }
+
+    void recordAccount(String user, {String? userName}) {
+      final personalId = 'personal scope of $user';
+      recorder.record(
+        deviceName: 'device of $user',
+        userName: userName ?? user,
+        scopes: [
+          personalBlock(
+            scopeId: personalId,
+            records: [profileRecord(recordId: personalId)],
+          ),
+          listBlock('list of $user'),
+        ],
+      );
+    }
+
+    List<String> addLast(AppliedChanges changes) {
+      final exchange = recorder.book.exchanges.last;
+      return changes.add(exchange, exchange.response!);
+    }
+
+    setUp(() {
+      recorder = ExchangeRecorder();
+      recordAccount('user 1');
+      recordAccount('user 2');
+    });
+
+    test('checkState_EachUser_SeesOnlyTheOwnScopes', () {
+      final changes = recorded();
+
+      for (final user in ['user 1', 'user 2']) {
+        expect(
+          checkStateOf(changes, firstListOf(user), userName: user),
+          isEmpty,
+        );
+      }
+      expect(
+        checkStateOf(changes, firstListOf('user 1'), userName: 'user 2'),
+        contains(contains('shopping_lists list of user 1')),
+      );
+    });
+
+    final rename = listCommand(
+      'rename',
+      kind: 'setFields',
+      listId: 'list of user 1',
+    );
+    final reportsAccess = [
+      'access: device c of user 2 has access to the scope list of user 1 of '
+          'user 1',
+    ];
+
+    test('add_AnswerNamesAScopeOfAnotherUser_IsReported', () {
+      final changes = recorded();
+
+      recorder.record(
+        deviceName: 'device c',
+        userName: 'user 2',
+        scopes: [listBlock('list of user 1')],
+      );
+      expect(addLast(changes), reportsAccess);
+
+      recorder.record(
+        deviceName: 'device c',
+        userName: 'user 2',
+        removedScopes: [
+          {'scopeId': 'list of user 1', 'removedByOwnAccount': false},
+        ],
+      );
+      expect(addLast(changes), reportsAccess);
+    });
+
+    for (final status in ['applied', 'ignored']) {
+      test('add_Command_${status}_InAScopeOfAnotherUser_IsReported', () {
+        final changes = recorded();
+        recorder.record(
+          deviceName: 'device c',
+          userName: 'user 2',
+          commands: [rename],
+          results: [resultOf(rename, status)],
+        );
+
+        expect(addLast(changes), reportsAccess);
+        expect(
+          changes.addServerWrite(
+            serverWriteOf(rename, status),
+            userName: 'user 2',
+          ),
+          [startsWith('access: the server write of user 2')],
+        );
+      });
+    }
+
+    test('add_RejectedCommandInAScopeOfAnotherUser_IsFine', () {
+      final changes = recorded();
+      recorder.record(
+        userName: 'user 2',
+        commands: [rename],
+        results: [resultOf(rename, 'rejected', reason: 'noAccess')],
+      );
+
+      expect(addLast(changes), isEmpty);
+    });
+
+    test('endAccount_NextAccount_GetsItsOwnScopesAndLeavesTheOthers', () {
+      final changes = recorded()
+        ..checkIgnored()
+        ..endAccount('user 1');
+      expect(
+        checkStateOf(changes, emptySnapshot(), userName: 'user 1'),
+        isEmpty,
+      );
+
+      recordAccount('next account', userName: 'user 1');
+      expect(addLast(changes), isEmpty);
+
+      expect(
+        checkStateOf(changes, firstListOf('next account'), userName: 'user 1'),
+        isEmpty,
+      );
+      expect(
+        checkStateOf(changes, firstListOf('user 2'), userName: 'user 2'),
+        isEmpty,
+      );
+    });
+
+    test('endAccount_IgnoredCommands_AreDroppedOnlyForItsUser', () {
+      for (final user in ['user 1', 'user 2']) {
+        final command = listCommand(
+          'rename of $user',
+          kind: 'setFields',
+          listId: 'list of $user',
+          fields: {'name': 'Markt'},
+        );
+        recorder.record(
+          userName: user,
+          commands: [command],
+          results: [resultOf(command, 'ignored')],
+        );
+      }
+      final changes = recorded()..endAccount('user 1');
+
+      expect(changes.checkIgnored(), [contains('rename of user 2')]);
     });
   });
 }

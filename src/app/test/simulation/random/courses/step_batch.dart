@@ -16,7 +16,7 @@ class StepBatch {
   /// What the server does before the batch.
   final DatabaseEvent? databaseEvent;
 
-  /// The deletion of the account before the batch.
+  /// The deletion of an account before the batch.
   final RandomAccountDeletion? accountDeletion;
 
   int get firstNumber => steps.first.number;
@@ -37,7 +37,7 @@ class StepBatch {
 }
 
 /// The last batch takes what is left. If the snapshot and the restore fall into
-/// one batch, the restore waits for the next, and so does the deletion of the
+/// one batch, the restore waits for the next, and so does the deletion of an
 /// account if the clocks jump before the batch.
 Iterable<StepBatch> batchesOf(Iterable<DrawnStep> steps) sync* {
   final events = Queue<DatabaseEvent>();

@@ -11,8 +11,9 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import '../helpers/authentication.dart';
 import 'checks/recorded_exchanges.dart';
 import 'device/simulated_device.dart';
+import 'environment/accounts/fake_auth.dart';
+import 'environment/accounts/simulated_user.dart';
 import 'environment/api_instances.dart';
-import 'environment/fake_auth.dart';
 import 'environment/loopback_guard.dart';
 import 'environment/simulation_clock.dart';
 import 'environment/simulation_environment.dart';
@@ -93,6 +94,7 @@ Future<SimulatedDevice> bootDevice({
   ).read(appEndpointsProvider);
   final device = SimulatedDevice(
     name: name,
+    user: SimulatedUser(defaultUserName),
     apiInstances: ApiInstances(apiUrls ?? [unusedAddress]),
     auth: FakeAuth(
       origin: endpoints.auth,

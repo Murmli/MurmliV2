@@ -15,12 +15,14 @@ void main() {
         kind: 2215750612,
         target: 406695051,
         content: 2345883415,
+        user: 3026468530,
       ),
       (
-        occurrence: 3026468530,
-        kind: 75536380,
-        target: 1385058988,
-        content: 740844159,
+        occurrence: 75536380,
+        kind: 1385058988,
+        target: 740844159,
+        content: 255639209,
+        user: 3990848523,
       ),
     ]);
   });

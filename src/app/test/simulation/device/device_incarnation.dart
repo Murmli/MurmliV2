@@ -26,7 +26,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
-import '../environment/fake_auth.dart';
+import '../environment/accounts/fake_auth.dart';
 import '../environment/loopback_guard.dart';
 import '../notes/note_data_type.dart';
 import 'simulated_device.dart';
@@ -94,6 +94,7 @@ class DeviceIncarnation {
       apiInstances: device.apiInstances,
       guard: device.guard,
       deviceName: device.name,
+      userName: device.user.name,
       isOffline: () => device.isOffline,
       readClock: device.readClock,
       book: device.book,

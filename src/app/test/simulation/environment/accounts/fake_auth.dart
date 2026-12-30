@@ -3,8 +3,8 @@ import 'dart:math';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
-import '../../helpers/authentication.dart';
-import 'loopback_guard.dart';
+import '../../../helpers/authentication.dart';
+import '../loopback_guard.dart';
 
 /// Answers the requests of the app to `auth`, with tokens the environment
 /// accepts.
@@ -41,7 +41,7 @@ class FakeAuth implements HttpClientAdapter {
     };
   }
 
-  /// What auth does when the server deletes the user.
+  /// What auth does when the server deletes the account.
   void endSessionsOf(String subject) =>
       _subjectsBySession.removeWhere((_, owner) => owner == subject);
 

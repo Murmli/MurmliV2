@@ -17,27 +17,22 @@ import 'rules/result_rule.dart';
 /// Compares the devices of a run, which act one after the other, with what the
 /// rules of the sync demand.
 class RunChecks {
-  /// Checks one account. The exchanges the book already has belong to accounts
-  /// deleted before.
-  ///
   /// Calls [onRejection] once for every decision of the server to reject.
   RunChecks(
     this._book, {
     required void Function(SyncRejectionReason reason) onRejection,
-  }) : _decisionRules = DecisionRules(onRejection: onRejection),
-       _formerAccountRule = FormerAccountRule(_book.exchanges),
-       _readExchangeCount = _book.exchanges.length;
+  }) : _decisionRules = DecisionRules(onRejection: onRejection);
 
   final SyncBook _book;
   final DecisionRules _decisionRules;
-  final FormerAccountRule _formerAccountRule;
+  final _formerAccountRule = FormerAccountRule();
   final _resultRule = ResultRule();
   final _fullStateRule = FullStateRule();
   final _identityRule = IdentityRule();
   final _noticeRule = NoticeRule();
   var _expectedState = ExpectedState();
   var _stateInSnapshot = ExpectedState();
-  int _readExchangeCount;
+  var _readExchangeCount = 0;
 
   /// The expected state after the last response each device received.
   final _bases = <String, DeviceSnapshot>{};
@@ -77,9 +72,9 @@ class RunChecks {
   }
 
   /// Has to run right after the write, while no device acts.
-  void noteServerWrite(RecordedResult result) {
+  void noteServerWrite(RecordedResult result, {required String userName}) {
     final failures = _readNewExchanges();
-    _expectedState.applyServerWrite(result);
+    _expectedState.applyServerWrite(result, userName: userName);
     _fullStateRule.noteResult(result);
     _failWith(failures);
   }
@@ -94,13 +89,20 @@ class RunChecks {
     _failWith(failures);
   }
 
-  /// Has to run before the account is deleted.
-  void checkAccountEnd() => _failWith(_readNewExchanges());
+  /// Has to run after the account of the user was deleted and [checkStep] saw
+  /// all devices of the user signed out.
+  void endAccount(String userName) {
+    final failures = _readNewExchanges();
+    _formerAccountRule.noteAccountEnd(
+      _book.exchanges.where((exchange) => exchange.userName == userName),
+    );
+    _expectedState.endAccount(userName);
+    _failWith(failures);
+  }
 
   /// Expects devices whose last exchange came after every change.
   void checkEnd(List<DeviceObservation> devices) {
     final failures = _readNewExchanges();
-    final expected = _expectedState.snapshot();
     failures.addAll([
       for (final device in devices) ...[
         ..._checkDevice(device),
@@ -108,7 +110,7 @@ class RunChecks {
           firstName: device.name,
           first: device.snapshot,
           secondName: 'the expected state',
-          second: expected,
+          second: _expectedState.snapshot(device.userName),
         ))
           'final state: $difference',
         ...checkEmptyQueue(device),
@@ -138,7 +140,8 @@ class RunChecks {
   List<String> _readNewExchanges() {
     final failures = <String>[];
     for (final exchange in _book.exchanges.skip(_readExchangeCount)) {
-      failures.addAll(_formerAccountRule.check(exchange));
+      // First, because the expected state cannot apply such an exchange.
+      _failWith(_formerAccountRule.check(exchange));
       _expectedState.apply(exchange);
       final response = exchange.response;
       if (response == null) {
@@ -151,7 +154,7 @@ class RunChecks {
       _decisionRules.forgetRecreatedLists();
       response.results.forEach(_fullStateRule.noteResult);
       if (exchange.isReceived) {
-        final snapshot = _expectedState.snapshot();
+        final snapshot = _expectedState.snapshot(exchange.userName);
         failures.addAll(
           _fullStateRule.check(
             exchange,

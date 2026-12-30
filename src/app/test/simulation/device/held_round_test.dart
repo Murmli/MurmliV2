@@ -348,6 +348,7 @@ void main() {
       apiInstances: ApiInstances([unusedAddress]),
       guard: guard,
       deviceName: 'device a',
+      userName: defaultUserName,
       isOffline: () => false,
       readClock: () => simulationStart,
       book: SyncBook(),

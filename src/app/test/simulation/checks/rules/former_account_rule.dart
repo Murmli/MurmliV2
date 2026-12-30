@@ -1,13 +1,13 @@
 import '../../recording/sync_book.dart';
 
 /// Nothing of an account comes back after its deletion, neither in a request
-/// nor in an answer.
+/// nor in an answer of any user.
 class FormerAccountRule {
-  /// Expects every exchange of the accounts before.
-  FormerAccountRule(Iterable<SyncExchange> formerExchanges)
-    : _formerIds = formerExchanges.expand(_idsIn).toSet();
+  final _formerIds = <String>{};
 
-  final Set<String> _formerIds;
+  /// Expects every exchange of the ended account.
+  void noteAccountEnd(Iterable<SyncExchange> exchanges) =>
+      _formerIds.addAll(exchanges.expand(_idsIn));
 
   List<String> check(SyncExchange exchange) => [
     for (final id in _idsIn(exchange).where(_formerIds.contains))
