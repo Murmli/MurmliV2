@@ -4,6 +4,10 @@ abstract final class AppTypography {
   static const displayFontFamily = 'BricolageGrotesque';
   static const bodyFontFamily = 'PlusJakartaSans';
 
+  /// From this text scale on, a row puts what it shows at its end below its
+  /// title, because large text needs that width.
+  static const double stackedRowTextScale = 1.5;
+
   // Bricolage Grotesque is variable with defaults wght 800 / opsz 96, so every
   // style pins its weight and matches the optical size to the font size.
   static const display = TextStyle(

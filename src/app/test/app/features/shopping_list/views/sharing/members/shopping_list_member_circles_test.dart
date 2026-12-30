@@ -19,6 +19,7 @@ void main() {
             name: 'Zoe',
             isOwner: true,
             isOwn: true,
+            isOwnershipOffered: false,
             colorIndex: null,
           ),
           for (final (index, name) in const [
@@ -35,6 +36,7 @@ void main() {
               name: name,
               isOwner: false,
               isOwn: false,
+              isOwnershipOffered: false,
               colorIndex: index,
             ),
         ],

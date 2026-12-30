@@ -143,6 +143,7 @@ class SyncMemberEntry with SyncMemberEntryMappable {
     required this.role,
     required this.state,
     required this.isOwn,
+    required this.ownershipOffered,
   });
 
   @MappableField(hook: StrictJsonType<String>())
@@ -154,6 +155,8 @@ class SyncMemberEntry with SyncMemberEntryMappable {
   final SyncMemberState state;
   @MappableField(hook: StrictJsonType<bool>())
   final bool isOwn;
+  @MappableField(hook: StrictJsonType<bool>())
+  final bool ownershipOffered;
 }
 
 @MappableClass()

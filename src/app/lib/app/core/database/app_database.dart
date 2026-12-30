@@ -28,7 +28,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -100,6 +100,12 @@ class AppDatabase extends _$AppDatabase {
         }),
         from7To8: (migrator, schema) =>
             transaction(() => migrator.createTable(schema.accountProfiles)),
+        from8To9: (migrator, schema) => transaction(
+          () => migrator.addColumn(
+            schema.syncMembers,
+            schema.syncMembers.ownershipOffered,
+          ),
+        ),
       ),
     );
     final foreignKeyViolations = await customSelect('PRAGMA foreign_key_check')

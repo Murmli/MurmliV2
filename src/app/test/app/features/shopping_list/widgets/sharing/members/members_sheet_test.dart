@@ -304,6 +304,32 @@ void main() {
     });
   }
 
+  testWidgets('a list that someone else takes over while its deletion is '
+      'being confirmed stays opened with a message', (tester) async {
+    final container = await openTab(tester, isOwner: true);
+    await openSheet(tester);
+    await scrollToAndTapText(tester, shoppingList.menu.deleteList);
+    server.scopes = [sharedList(isOwner: false)];
+    await syncNow(tester, container);
+
+    await tester.tap(
+      find.widgetWithText(
+        FilledButton,
+        shoppingList.menu.deleteListDialog.confirm,
+      ),
+    );
+    await settleShoppingWrite(tester);
+
+    expect(
+      find.descendant(
+        of: find.byType(SnackBar),
+        matching: find.text(texts.ended.notOwner.message),
+      ),
+      findsOneWidget,
+    );
+    expectOpenedList(_listName);
+  });
+
   testWidgets('leaving closes the sheets, opens the next list and shows no '
       'notice', (tester) async {
     final container = await openTab(tester, isOwner: false);

@@ -101,6 +101,7 @@ Map<String, Object?> memberRowOf(
   role: member.role,
   state: member.state.name,
   isOwn: member.isOwn,
+  ownershipOffered: member.ownershipOffered,
 ).toJson();
 
 /// The row of a record. A field without a value gets the default of a create.

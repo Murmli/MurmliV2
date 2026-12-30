@@ -86,6 +86,13 @@ void main() {
       expect(shoppingWriteMessage(english, result), contains('999,999.999'));
     });
 
+    test('a list that belongs to someone else by now says so', () {
+      expect(
+        shoppingWriteMessage(german, const ShoppingWriteResult.notOwned()),
+        german.shoppingList.sharing.members.ended.notOwner.message,
+      );
+    });
+
     test('a written, not ready or unavailable result stays silent', () {
       for (final result in const [
         ShoppingWriteResult.written(),

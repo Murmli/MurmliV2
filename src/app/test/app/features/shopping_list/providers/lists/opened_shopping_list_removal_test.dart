@@ -1,6 +1,5 @@
 import 'package:app/app/core/storage/preference_keys.dart';
 import 'package:app/app/core/storage/shared_preferences_provider.dart';
-import 'package:app/app/features/shopping_list/data/shopping_list_exceptions.dart';
 import 'package:app/app/features/shopping_list/models/lists/opened_shopping_list_state.dart';
 import 'package:app/app/features/shopping_list/models/lists/vanished_shopping_list.dart';
 import 'package:app/app/features/shopping_list/models/writing/shopping_write_result.dart';
@@ -147,17 +146,17 @@ void main() {
       opened.expectNoNoticeEmitted();
     });
 
-    test('of a list the account does not own throws and keeps the list '
+    test('of a list the account does not own is refused and keeps it '
         'opened, a later removal from outside raises the notice', () async {
       final opened = await startWithLists([
         listBlock('list-a', 'Alpha', ownRole: 'member'),
         listBlock('list-b', 'Beta'),
       ], openedListId: 'list-a');
 
-      await expectLater(
-        opened.notifier.deleteList('list-a'),
-        throwsA(isA<ShoppingListNotOwnedException>()),
-      );
+      final result = await opened.notifier.deleteList('list-a');
+      await pumpEventQueue();
+
+      expect(result, const ShoppingWriteResult.notOwned());
       expect(opened.current, const OpenedShoppingListState(listId: 'list-a'));
       await opened.removeFromServer('list-a');
 

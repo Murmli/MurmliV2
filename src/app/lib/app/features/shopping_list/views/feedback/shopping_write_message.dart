@@ -12,6 +12,8 @@ String? shoppingWriteMessage(
     ShoppingWritten() ||
     ShoppingNotReady() ||
     ShoppingListUnavailable() => null,
+    ShoppingListNotOwned() =>
+      translations.shoppingList.sharing.members.ended.notOwner.message,
     ShoppingLimitExceeded(:final limit) => switch (limit) {
       ShoppingListLimit.itemsPerList => limits.itemsPerList(
         max: maxItemsPerList,

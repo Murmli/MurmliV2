@@ -82,40 +82,68 @@ void main() {
         }
       }
 
-      testWidgets('the members and their roles are complete', (tester) async {
+      for (final (scenario, own, other, texts) in [
+        (
+          'their roles',
+          _member('own', 'Me', isOwner: true),
+          _member('ben', 'Ben'),
+          [members.ownOwner, 'Ben', members.endSharing],
+        ),
+        (
+          'an offer the owner made',
+          _member('own', 'Me', isOwner: true),
+          _member('ben', 'Ben', isOwnershipOffered: true),
+          ['Ben', members.offeredToMember],
+        ),
+        (
+          'an offer to the own person',
+          _member('own', 'Me', isOwnershipOffered: true),
+          _member('anna', 'Anna', isOwner: true),
+          [
+            members.offerNotice.title(name: 'Anna'),
+            members.offerNotice.message(name: 'Anna'),
+            members.acceptOffer,
+            members.declineOffer,
+            members.owner,
+          ],
+        ),
+      ]) {
+        testWidgets('the members are complete with $scenario', (tester) async {
+          await showSheet(
+            tester,
+            MembersView(
+              members: [own, other],
+              canChange: true,
+              onInvite: () {},
+              onChange: (_) {},
+              onDeleteList: () {},
+            ),
+          );
+
+          expectCompleteTexts(tester, texts);
+        });
+      }
+
+      testWidgets('the buttons of a member are below the name, which keeps the '
+          'full width', (tester) async {
         await showSheet(
           tester,
           MembersView(
-            members: const [
-              ShoppingListMember(
-                id: 'own',
-                name: 'Me',
-                isOwner: true,
-                isOwn: true,
-                colorIndex: null,
-              ),
-              ShoppingListMember(
-                id: 'ben',
-                name: 'Ben',
-                isOwner: false,
-                isOwn: false,
-                colorIndex: 0,
-              ),
+            members: [
+              _member('own', 'Me', isOwner: true),
+              _member('ben', 'Ben'),
             ],
             canChange: true,
             onInvite: () {},
-            onRemoveMember: (_) {},
-            onEndSharing: () {},
-            onLeave: () {},
+            onChange: (_) {},
             onDeleteList: () {},
           ),
         );
 
-        expectCompleteTexts(tester, [
-          members.ownOwner,
-          'Ben',
-          members.endSharing,
-        ]);
+        expect(
+          tester.getTopLeft(find.byTooltip(members.offer(name: 'Ben'))).dy,
+          greaterThanOrEqualTo(tester.getBottomLeft(find.text('Ben')).dy),
+        );
       });
 
       for (final failure in const [
@@ -189,3 +217,17 @@ void main() {
     });
   }
 }
+
+ShoppingListMember _member(
+  String id,
+  String name, {
+  bool isOwner = false,
+  bool isOwnershipOffered = false,
+}) => ShoppingListMember(
+  id: id,
+  name: name,
+  isOwner: isOwner,
+  isOwn: id == 'own',
+  isOwnershipOffered: isOwnershipOffered,
+  colorIndex: id == 'own' ? null : 0,
+);

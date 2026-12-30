@@ -7,6 +7,7 @@ const _anna = ShoppingListMember(
   name: 'Anna',
   isOwner: false,
   isOwn: false,
+  isOwnershipOffered: false,
   colorIndex: 0,
 );
 

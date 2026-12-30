@@ -36,8 +36,13 @@ class ShoppingListHeader extends ConsumerWidget {
     final members = opened != null && opened.isShared
         ? ref.watch(shoppingListMembersProvider(opened.listId)).value
         : null;
+    final isOwnershipOffered =
+        members?.any((member) => member.isOwn && member.isOwnershipOffered) ??
+        false;
     final showsOfflineBadge =
         opened != null && !ref.watch(networkAvailableProvider);
+    void openMembers() =>
+        unawaited(openMembersSheet(context, ref, listId: opened!.listId));
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -68,9 +73,7 @@ class ShoppingListHeader extends ConsumerWidget {
               ? null
               : ShoppingListMemberCircles(
                   members: members,
-                  onMembersTap: () => unawaited(
-                    openMembersSheet(context, ref, listId: opened.listId),
-                  ),
+                  onMembersTap: openMembers,
                 ),
           trailing: RoundIconButton(
             icon: Symbols.more_horiz_rounded,
@@ -78,16 +81,30 @@ class ShoppingListHeader extends ConsumerWidget {
             onPressed: () => unawaited(openShoppingListMenu(context, ref)),
           ),
         ),
-        if (showsOfflineBadge)
+        if (isOwnershipOffered || showsOfflineBadge)
           Padding(
             padding: const EdgeInsetsDirectional.only(
               start: AppSpacing.screenMargin,
               end: AppSpacing.screenMargin,
               bottom: AppSpacing.space8,
             ),
-            child: TextBadge(
-              icon: Symbols.cloud_off_rounded,
-              label: translations.shoppingList.offline,
+            child: Wrap(
+              spacing: AppSpacing.space8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (isOwnershipOffered)
+                  TextBadge(
+                    icon: Symbols.swap_horiz_rounded,
+                    label:
+                        translations.shoppingList.sharing.members.offeredToYou,
+                    onTap: openMembers,
+                  ),
+                if (showsOfflineBadge)
+                  TextBadge(
+                    icon: Symbols.cloud_off_rounded,
+                    label: translations.shoppingList.offline,
+                  ),
+              ],
             ),
           ),
       ],

@@ -32,3 +32,21 @@ Widget withIconTextBadge(BuildContext context) => Center(
     ),
   ),
 );
+
+@widgetbook.UseCase(name: 'Tappable', type: TextBadge, path: '[Components]')
+Widget tappableTextBadge(BuildContext context) => Center(
+  child: Padding(
+    padding: const EdgeInsetsDirectional.all(AppSpacing.space24),
+    child: Material(
+      type: MaterialType.transparency,
+      child: TextBadge(
+        icon: Symbols.swap_horiz_rounded,
+        label: context.knobs.string(
+          label: 'Label',
+          initialValue: context.t.shoppingList.sharing.members.offeredToYou,
+        ),
+        onTap: () {},
+      ),
+    ),
+  ),
+);

@@ -10,6 +10,7 @@ class ShoppingListMember with ShoppingListMemberMappable {
     required this.name,
     required this.isOwner,
     required this.isOwn,
+    required this.isOwnershipOffered,
     required this.colorIndex,
   });
 
@@ -20,6 +21,10 @@ class ShoppingListMember with ShoppingListMemberMappable {
   final String name;
   final bool isOwner;
   final bool isOwn;
+
+  /// Whether the owner has offered this member the list; only the owner and
+  /// this member learn it.
+  final bool isOwnershipOffered;
 
   /// Position among the other people of the list, `null` for the own person,
   /// who has no color.

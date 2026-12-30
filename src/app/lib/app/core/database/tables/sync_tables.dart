@@ -51,6 +51,8 @@ class SyncMembers extends Table {
   TextColumn get role => text()();
   TextColumn get state => text()();
   BoolColumn get isOwn => boolean()();
+  BoolColumn get ownershipOffered =>
+      boolean().withDefault(const Constant(false))();
 
   @override
   Set<Column<Object>> get primaryKey => {scopeId, memberId};

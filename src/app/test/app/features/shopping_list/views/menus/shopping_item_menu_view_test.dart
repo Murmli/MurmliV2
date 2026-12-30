@@ -43,6 +43,7 @@ ShoppingItemLastChange _lastChange({
     name: name,
     isOwner: false,
     isOwn: isOwn,
+    isOwnershipOffered: false,
     colorIndex: isOwn ? null : 0,
   ),
   localTime: DateTime(2026, 2, 3, 14, 5),

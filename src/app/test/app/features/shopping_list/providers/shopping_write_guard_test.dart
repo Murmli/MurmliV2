@@ -40,12 +40,12 @@ void main() {
     );
   });
 
-  test('a not-owned deletion propagates unchanged', () async {
-    await expectLater(
-      guardShoppingWrite(
+  test('a deletion of a list of someone else returns notOwned', () async {
+    expect(
+      await guardShoppingWrite(
         () async => throw const ShoppingListNotOwnedException(),
       ),
-      throwsA(isA<ShoppingListNotOwnedException>()),
+      const ShoppingWriteResult.notOwned(),
     );
   });
 }

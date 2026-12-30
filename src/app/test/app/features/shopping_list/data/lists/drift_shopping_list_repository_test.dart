@@ -19,6 +19,7 @@ Map<String, Object?> listBlock(
   String listId,
   String name, {
   String ownRole = 'owner',
+  bool isOwnershipOffered = false,
   List<Object?> items = const [],
   List<Object?> otherMembers = const [],
 }) => scopeBlock(
@@ -33,28 +34,35 @@ Map<String, Object?> listBlock(
     },
     ...items,
   ],
-  members: [ownMember(ownRole), ...otherMembers],
+  members: [
+    ownMember(ownRole, ownershipOffered: isOwnershipOffered),
+    ...otherMembers,
+  ],
 );
 
-Map<String, Object?> ownMember(String role) => {
-  'memberId': 'own-member',
-  'name': 'Me',
-  'role': role,
-  'state': 'active',
-  'isOwn': true,
-};
+Map<String, Object?> ownMember(String role, {bool ownershipOffered = false}) =>
+    {
+      'memberId': 'own-member',
+      'name': 'Me',
+      'role': role,
+      'state': 'active',
+      'isOwn': true,
+      'ownershipOffered': ownershipOffered,
+    };
 
 Map<String, Object?> otherMember(
   String memberId,
   String name, {
   String role = 'member',
   String state = 'active',
+  bool ownershipOffered = false,
 }) => {
   'memberId': memberId,
   'name': name,
   'role': role,
   'state': state,
   'isOwn': false,
+  'ownershipOffered': ownershipOffered,
 };
 
 Map<String, Object?> itemRecord(String itemId, {bool checked = false}) => {

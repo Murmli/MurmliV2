@@ -14,6 +14,7 @@ import 'generated/schema_v5.dart' as v5;
 import 'generated/schema_v6.dart' as v6;
 import 'generated/schema_v7.dart' as v7;
 import 'generated/schema_v8.dart' as v8;
+import 'generated/schema_v9.dart' as v9;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -744,6 +745,72 @@ void main() {
         ]);
         expect(await newDb.select(newDb.syncCommands).get(), [
           v8.SyncCommandsData.fromJson(oldCommand.toJson()),
+        ]);
+        final state = await newDb.select(newDb.syncStates).getSingle();
+        expect(
+          (
+            state.accountId,
+            state.deviceId,
+            state.token,
+            state.localStateGeneration,
+            state.firstSyncCompleted,
+          ),
+          ('account', 'device', null, 3, 1),
+        );
+      },
+    );
+  });
+
+  test('migration from v8 to v9 keeps the members without an offer of the '
+      'ownership and the queue and discards the token', () async {
+    const oldMember = v8.SyncMembersData(
+      scopeId: 'list',
+      memberId: 'member',
+      name: 'Anna',
+      role: 'member',
+      state: 'active',
+      isOwn: 0,
+    );
+    const oldCommand = v8.SyncCommandsData(
+      sequence: 1,
+      id: 'item-command',
+      kind: 'setFields',
+      scopeId: 'list',
+      dataType: 'shoppingListItem',
+      recordId: 'item',
+      fields: '{"checked":true}',
+      time: 4,
+      failedAttempts: 0,
+    );
+    const oldState = v8.SyncStatesData(
+      id: 1,
+      accountId: 'account',
+      deviceId: 'device',
+      token: 'token',
+      clockOffsetMilliseconds: 0,
+      localStateGeneration: 2,
+      firstSyncCompleted: 1,
+    );
+
+    await verifier.testWithDataIntegrity(
+      oldVersion: 8,
+      newVersion: 9,
+      createOld: v8.DatabaseAtV8.new,
+      createNew: v9.DatabaseAtV9.new,
+      openTestedDatabase: AppDatabase.new,
+      createItems: (batch, oldDb) => batch
+        ..insert(oldDb.syncMembers, oldMember)
+        ..insert(oldDb.syncCommands, oldCommand)
+        ..insert(oldDb.syncStates, oldState),
+      validateItems: (newDb) async {
+        expect(await newDb.select(newDb.syncMembers).get(), [
+          v9.SyncMembersData.fromJson({
+            ...oldMember.toJson(),
+            'ownershipOffered': 0,
+          }),
+        ]);
+        expect(await newDb.select(newDb.syncCommands).get(), [
+          v9.SyncCommandsData.fromJson(oldCommand.toJson()),
         ]);
         final state = await newDb.select(newDb.syncStates).getSingle();
         expect(

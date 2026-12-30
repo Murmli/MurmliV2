@@ -70,6 +70,7 @@ void main() {
         'role': 'owner',
         'state': 'active',
         'isOwn': true,
+        'ownershipOffered': false,
       };
     }
     if (itemFields != null) {
