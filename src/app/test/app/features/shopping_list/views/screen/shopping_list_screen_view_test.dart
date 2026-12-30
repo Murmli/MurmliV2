@@ -1,5 +1,4 @@
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
-import 'package:app/app/features/shopping_list/models/items/pending_shopping_entry.dart';
 import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
 import 'package:app/app/features/shopping_list/models/lists/shopping_list_summary.dart';
 import 'package:app/app/features/shopping_list/models/screen/shopping_list_projection.dart';
@@ -56,14 +55,12 @@ ShoppingListScreenState _openedState() {
 Widget _view(
   ShoppingListScreenState state, {
   bool isOffline = false,
-  List<PendingShoppingEntry> pendingEntries = const [],
   VoidCallback? onCreateList,
   Widget header = const SizedBox.shrink(),
 }) => ShoppingListScreenView(
   state: state,
   header: header,
   statusLine: const Text('Statuszeile'),
-  pendingEntries: pendingEntries,
   entryPlaceholder: 'z. B. 2 l Milch',
   isOffline: isOffline,
   onCreateList: onCreateList ?? () {},

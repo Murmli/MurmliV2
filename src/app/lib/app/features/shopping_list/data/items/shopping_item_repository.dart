@@ -23,8 +23,12 @@ abstract interface class ShoppingItemRepository {
   /// Creates the items that are no longer there as new items with a new id
   /// and their values, recipe link included, in one atomic write; a deleted
   /// item never comes back under its old id. Nothing is written when one list
-  /// is missing or would exceed its limit of items.
-  Future<void> restoreItems(List<ShoppingItem> items);
+  /// is missing or would exceed its limit of items. The server refines those
+  /// named in [rawItemIds] again ([HeldShoppingWrite.rawItemIds]).
+  Future<void> restoreItems(
+    List<ShoppingItem> items, {
+    Set<String> rawItemIds = const {},
+  });
 
   /// Applies the groups [edit] changes against [original], the item the editor
   /// started from, onto the item as stored when the write runs, each only when
@@ -44,7 +48,8 @@ abstract interface class ShoppingItemRepository {
   });
 
   /// Queues one delete for every id the device knows and skips the others.
-  /// [hold] works as in [setChecked].
+  /// [hold] works as in [setChecked], except for open items the server may
+  /// refine: their deletion is sent at once and cannot be withdrawn.
   Future<HeldShoppingWrite> deleteItems(
     Iterable<String> itemIds, {
     Duration? hold,

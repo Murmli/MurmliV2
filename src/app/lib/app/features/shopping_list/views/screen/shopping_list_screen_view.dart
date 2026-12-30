@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../models/categories/market_category.dart';
-import '../../models/items/pending_shopping_entry.dart';
 import '../../models/screen/shopping_list_screen_state.dart';
 import '../../models/sharing/members/shopping_list_member.dart';
 import '../sections/shopping_section_rows.dart';
@@ -14,7 +13,6 @@ class ShoppingListScreenView extends StatelessWidget {
     required this.state,
     required this.header,
     required this.statusLine,
-    required this.pendingEntries,
     required this.entryPlaceholder,
     required this.isOffline,
     required this.onCreateList,
@@ -37,7 +35,6 @@ class ShoppingListScreenView extends StatelessWidget {
 
   /// Only shown with an opened list, where it stays at the top.
   final Widget statusLine;
-  final List<PendingShoppingEntry> pendingEntries;
   final String entryPlaceholder;
   final bool isOffline;
   final VoidCallback onCreateList;
@@ -66,7 +63,6 @@ class ShoppingListScreenView extends StatelessWidget {
       header: header,
       statusLine: statusLine,
       state: opened,
-      pendingEntries: pendingEntries,
       entryPlaceholder: entryPlaceholder,
       onSubmitEntry: onSubmitEntry,
       itemActions: itemActions,

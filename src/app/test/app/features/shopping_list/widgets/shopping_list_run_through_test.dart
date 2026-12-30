@@ -5,6 +5,7 @@ import 'package:app/app/features/home/widgets/home_header.dart';
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
 import 'package:app/app/features/shopping_list/models/items/new_shopping_item.dart';
 import 'package:app/app/features/shopping_list/providers/items/shopping_item_repository_provider.dart';
+import 'package:app/app/features/shopping_list/providers/lists/opened_shopping_list_provider.dart';
 import 'package:app/app/features/shopping_list/providers/lists/shopping_list_repository_provider.dart';
 import 'package:app/app/features/shopping_list/shopping_category_order_page.dart';
 import 'package:app/app/features/shopping_list/views/order/shopping_category_order_row.dart';
@@ -137,7 +138,7 @@ void main() {
         );
         expect(inHeader(find.text('Wocheneinkauf')), findsOneWidget);
 
-        await enterEntry(tester, '2 Liter Milch');
+        await enterEntry(tester, 'Milch');
         await enterEntry(tester, 'Brot');
         await enterEntry(tester, 'Äpfel');
         for (final name in ['Milch', 'Brot', 'Äpfel']) {
@@ -183,8 +184,21 @@ void main() {
         expect(find.text('Milch'), findsNothing);
         expect(find.text('Vollkornbrot'), findsOneWidget);
 
-        await enterEntry(tester, '2 Liter Milch');
-        await enterEntry(tester, '500g Hackfleisch');
+        final listId = container.read(openedShoppingListProvider).listId!;
+        await tester.runAsync(
+          () =>
+              container.read(shoppingItemRepositoryProvider).addItems(listId, [
+                const NewShoppingItem(
+                  name: 'Milch',
+                  category: MarketCategory.dairy,
+                ),
+                const NewShoppingItem(
+                  name: 'Hackfleisch',
+                  category: MarketCategory.meatAndFish,
+                ),
+              ], language: 'de'),
+        );
+        await settleShoppingWrite(tester);
         expect(
           headerTop(tester, dairyName),
           lessThan(headerTop(tester, meatName)),

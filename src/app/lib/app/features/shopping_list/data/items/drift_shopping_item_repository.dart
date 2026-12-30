@@ -12,6 +12,7 @@ import '../../models/writing/shopping_list_limit.dart';
 import '../../sync/shopping_list_item_data_type.dart';
 import '../../sync/shopping_list_item_fields.dart';
 import '../shopping_list_exceptions.dart';
+import 'shopping_item_deletion.dart';
 import 'shopping_item_mapping.dart';
 import 'shopping_item_repository.dart';
 import 'shopping_item_rows.dart';
@@ -53,7 +54,10 @@ class DriftShoppingItemRepository implements ShoppingItemRepository {
   );
 
   @override
-  Future<void> restoreItems(List<ShoppingItem> items) => withShoppingListLimits(
+  Future<void> restoreItems(
+    List<ShoppingItem> items, {
+    Set<String> rawItemIds = const {},
+  }) => withShoppingListLimits(
     () => _syncCore.write((transaction) async {
       final storedIds = {
         for (final stored in await _rows.readItemsWithRecipes({
@@ -75,7 +79,7 @@ class DriftShoppingItemRepository implements ShoppingItemRepository {
         await _createItem(
           transaction,
           item.listId,
-          restoredFieldsOf(item),
+          restoredFieldsOf(item, isRaw: rawItemIds.contains(item.id)),
           item.recipeLink,
         );
       }
@@ -198,25 +202,12 @@ class DriftShoppingItemRepository implements ShoppingItemRepository {
       final storedById = {
         for (final item in await _rows.readItemsWithRecipes(ids)) item.id: item,
       };
-      final commandIds = <String>[];
-      final deletedItems = <ShoppingItem>[];
-      for (final itemId in ids) {
-        if (storedById[itemId] case final item?
-            when !onlyChecked || item.checked) {
-          commandIds.add(
-            await transaction.delete(
-              dataType: _itemType,
-              scopeId: item.listId,
-              recordId: itemId,
-            ),
-          );
-          deletedItems.add(item);
-        }
-      }
-      return HeldShoppingWrite(
-        commandIds: commandIds,
-        itemsBefore: deletedItems,
-      );
+      return deleteStoredItems(transaction, [
+        for (final itemId in ids)
+          if (storedById[itemId] case final item?
+              when !onlyChecked || item.checked)
+            item,
+      ]);
     }, hold: hold),
   );
 

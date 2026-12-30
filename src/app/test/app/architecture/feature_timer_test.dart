@@ -11,10 +11,7 @@ final _timerCall = RegExp(
 
 final _whitespace = RegExp(r'\s+');
 
-const timerExceptions = <String, String>{
-  'lib/app/features/shopping_list/data/parser/mock_shopping_item_parser.dart':
-      'The mock simulates the response time until the real parser replaces it',
-};
+const timerExceptions = <String, String>{};
 
 List<String> findTimerViolations(
   Map<String, String> sourcesByPath, {
@@ -76,8 +73,7 @@ class _AllowedExample {
 }
 
 const _examplePath = 'lib/app/features/home/home_page.dart';
-const _exceptionPath =
-    'lib/app/features/shopping_list/data/example_parser.dart';
+const _exceptionPath = 'lib/app/features/shopping_list/data/example.dart';
 const _delayedFuture = 'Future<void> wait() => Future.delayed(duration);';
 const _exceptions = {_exceptionPath: 'a reason'};
 const _noExceptions = <String, String>{};

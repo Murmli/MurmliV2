@@ -11,7 +11,6 @@ final _catchClause = RegExp(
 const catchExceptions = <String, String>{
   'lib/app/features/shopping_list/providers/shopping_write_guard.dart': 'The guard is the one place that turns expected write errors into a ShoppingWriteResult',
   'lib/app/features/shopping_list/data/shopping_list_exceptions.dart': 'Translates a sync limit into ShoppingListLimitExceededException and rethrows it',
-  'lib/app/features/shopping_list/providers/items/shopping_item_entry_provider.dart': 'A parser failure falls back to a miscellaneous item instead of reaching the user',
   'lib/app/features/shopping_list/providers/sharing/invite/invite_operations.dart': 'An unexpected error ends only its step of inviting, shows as a failure and is reported',
 };
 

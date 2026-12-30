@@ -122,7 +122,6 @@ class ShoppingListScreen extends HookConsumerWidget {
       state: state,
       header: const ShoppingListHeader(),
       statusLine: ShoppingListStatusLine(shownStatus: shownSyncStatus),
-      pendingEntries: ref.watch(shoppingItemEntryProvider),
       entryPlaceholder: examples[exampleCounter % examples.length],
       isOffline: !ref.watch(networkAvailableProvider),
       onCreateList: () => unawaited(openCreateShoppingListDialog(context, ref)),
@@ -184,7 +183,7 @@ class ShoppingListScreen extends HookConsumerWidget {
       shoppingEntryExampleCounterProvider.notifier,
     );
     final result = await ref
-        .read(shoppingItemEntryProvider.notifier)
+        .read(shoppingItemEntryProvider)
         .submit(listId: listId, text: text);
     if (result is ShoppingWritten) {
       unawaited(AppHaptics.confirmation());

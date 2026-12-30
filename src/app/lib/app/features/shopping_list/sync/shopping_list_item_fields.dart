@@ -9,6 +9,7 @@ const shoppingListItemQuantityField = 'quantity';
 const shoppingListItemUnitField = 'unit';
 const shoppingListItemCategoryField = 'category';
 const shoppingListItemCheckedField = 'checked';
+const shoppingListItemFreeTextField = 'freeText';
 const shoppingListItemAiPendingField = 'aiPending';
 const shoppingListItemLanguageField = 'language';
 const shoppingListItemCreatedAtField = 'createdAt';
@@ -75,6 +76,11 @@ void checkShoppingListItemLimits({
     shoppingListItemCheckedField,
     isRequired: false,
     valid: fields[shoppingListItemCheckedField] is bool,
+  );
+  check(
+    shoppingListItemFreeTextField,
+    isRequired: false,
+    valid: isCreate && fields[shoppingListItemFreeTextField] is bool,
   );
   check(
     shoppingListItemLanguageField,

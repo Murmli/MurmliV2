@@ -4,11 +4,9 @@ import 'package:app/app/core/flavor/flavor.dart';
 import 'package:app/app/core/network/network_available_provider.dart';
 import 'package:app/app/core/storage/preference_keys.dart';
 import 'package:app/app/core/sync/sync_notice.dart';
-import 'package:app/app/features/shopping_list/data/parser/mock_shopping_item_parser.dart';
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
 import 'package:app/app/features/shopping_list/models/items/new_shopping_item.dart';
 import 'package:app/app/features/shopping_list/models/writing/shopping_write_holds.dart';
-import 'package:app/app/features/shopping_list/providers/items/shopping_item_parser_provider.dart';
 import 'package:app/app/features/shopping_list/providers/items/shopping_item_repository_provider.dart';
 import 'package:app/app/features/shopping_list/providers/items/shopping_items_provider.dart';
 import 'package:app/app/features/shopping_list/providers/lists/opened_shopping_list_provider.dart';
@@ -27,10 +25,6 @@ import 'package:hooks_riverpod/misc.dart' show Override;
 import '../pump/pump_app.dart';
 
 const shoppingListTestAccount = Account(id: 'account');
-
-final _instantParser = shoppingItemParserProvider.overrideWithValue(
-  const MockShoppingItemParser(delay: Duration.zero),
-);
 
 Future<ProviderContainer> openShoppingListTab(
   WidgetTester tester, {
@@ -52,7 +46,7 @@ Future<ProviderContainer> openShoppingListTab(
     clock: clock,
     signedInAccount: shoppingListTestAccount,
     firstSyncCompleted: firstSyncCompleted,
-    overrides: [_instantParser, ...overrides],
+    overrides: overrides,
   );
   container.read(networkAvailableProvider.notifier).state = networkAvailable;
   await tester.tap(

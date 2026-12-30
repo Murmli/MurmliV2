@@ -75,6 +75,7 @@ void main() {
       expect(commands, hasLength(18));
       final created = await createdFieldsOf(harness);
       expect(created, hasLength(16));
+      expect(created, everyElement(isNot(contains('freeText'))));
       expect(created.first, containsPair('name', 'Bell peppers'));
       expect(created.map((fields) => fields['language']).toSet(), {'en'});
       final checkedCommands = commands.where(

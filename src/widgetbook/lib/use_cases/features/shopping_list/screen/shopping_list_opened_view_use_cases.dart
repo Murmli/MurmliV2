@@ -32,7 +32,6 @@ Widget defaultShoppingListOpenedView(BuildContext context) {
     header: sampleShoppingListHeader(context, state),
     statusLine: sampleShoppingListStatusLine(state),
     state: state,
-    pendingEntries: const [],
     entryPlaceholder: context.t.shoppingList.entry.examples.first,
     onSubmitEntry: (_) {},
     itemActions: inertItemActions,

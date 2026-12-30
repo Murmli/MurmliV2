@@ -104,6 +104,7 @@ void main() {
         'unit': 'gram',
         'checked': true,
         'language': 'deu',
+        'freeText': true,
       });
     });
 
@@ -136,6 +137,11 @@ void main() {
         'with a checked value that is no boolean',
         {..._validCreate, 'checked': 'yes'},
         'checked',
+      ),
+      (
+        'with a freeText value that is no boolean',
+        {..._validCreate, 'freeText': 'yes'},
+        'freeText',
       ),
       (
         'with a quantity key but no unit key',
@@ -184,6 +190,7 @@ void main() {
       ('a null name', {'name': null}, 'name'),
       ('an unknown category', {'category': 'toys'}, 'category'),
       ('a checked value that is no boolean', {'checked': 1}, 'checked'),
+      ('freeText', {'freeText': true}, 'freeText'),
     ]) {
       test('a setFields with $description throws for $field', () {
         expect(

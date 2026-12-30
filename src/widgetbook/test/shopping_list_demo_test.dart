@@ -54,12 +54,6 @@ Future<void> _send(WidgetTester tester, String text) async {
   await tester.pump();
 }
 
-int _liveRegionCount(String label) => find.semantics
-    .byLabel(label)
-    .evaluate()
-    .where((node) => isSemantics(isLiveRegion: true).matches(node, {}))
-    .length;
-
 void main() {
   group('ShoppingListDemo', () {
     testWidgets('a tap on an open item moves it to the checked section', (
@@ -117,36 +111,16 @@ void main() {
       expect(find.text('Brot'), findsOneWidget);
     });
 
-    testWidgets('a sent entry waits two seconds and becomes an item in '
-        'Verschiedenes', (tester) async {
-      final handle = tester.ensureSemantics();
+    testWidgets('a sent entry becomes an item in Verschiedenes at once', (
+      tester,
+    ) async {
       await tester.pumpWidget(_demo());
 
       await _send(tester, '  Milch ');
-      await tester.pump(const Duration(milliseconds: 600));
-
-      expect(_liveRegionCount('„Milch“ wird verarbeitet'), 1);
-      expect(find.textContaining('Verschiedenes'), findsNothing);
-
-      await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
 
       expect(find.text('Milch'), findsOneWidget);
       expect(find.text('Verschiedenes · 1').hitTestable(), findsOneWidget);
-      expect(_liveRegionCount('„Milch“ wird verarbeitet'), 0);
-      handle.dispose();
-    });
-
-    testWidgets('disposing the demo while an entry waits raises nothing', (
-      tester,
-    ) async {
-      await tester.pumpWidget(_demo());
-      await _send(tester, 'Milch');
-
-      await tester.pumpWidget(const SizedBox());
-      await tester.pump(const Duration(seconds: 3));
-
-      expect(tester.takeException(), isNull);
     });
   });
 }

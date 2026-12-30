@@ -145,7 +145,8 @@ class SyncCore {
   var _liveReconnectWindow = _builtInLiveReconnectWindow;
 
   /// Emits the hold of every write that queued commands, `null` for a write
-  /// without hold, and the hold of every [extendHold] that moved the end.
+  /// without hold or with commands exempt from it, and the hold of every
+  /// [extendHold] that moved the end.
   Stream<Duration?> get commandsQueued => _commandsQueued.stream;
 
   /// Identifies the stay of the signed-in account on this device, `null` while
@@ -161,12 +162,12 @@ class SyncCore {
   /// With [hold], rounds leave the queued commands out until [hold] has
   /// passed, so [withdraw] can take them back before the server sees them.
   /// Every held write moves the end of all held commands, which are released
-  /// together.
+  /// together. Commands exempt from the hold are sent as if the write had none.
   Future<T> write<T>(
     Future<T> Function(SyncWriteTransaction transaction) action, {
     Duration? hold,
   }) async {
-    final (result, queuedCommand) = await _database.transaction(() async {
+    final (result, queued, heldFor) = await _database.transaction(() async {
       final state = await _local.readState();
       if (!_isReady(state)) {
         throw const SyncNotReadyException();
@@ -191,14 +192,25 @@ class SyncCore {
         );
       }
       final queuedCommands = transaction.queuedCommands;
+      final exemptRecordIds = transaction.recordIdsExemptFromHold;
+      _holds.forgetRecords(exemptRecordIds);
+      final commandsToHold = {
+        for (final MapEntry(key: commandId, value: record)
+            in queuedCommands.entries)
+          if (!exemptRecordIds.contains(record.recordId)) commandId: record,
+      };
       // Held before the commit, so no round reads the commands unheld.
-      if (hold != null && queuedCommands.isNotEmpty) {
-        _holds.hold(queuedCommands, hold);
+      if (hold != null && commandsToHold.isNotEmpty) {
+        _holds.hold(commandsToHold, hold);
       }
-      return (result, queuedCommands.isNotEmpty);
+      return (
+        result,
+        queuedCommands.isNotEmpty,
+        exemptRecordIds.isEmpty ? hold : null,
+      );
     });
-    if (queuedCommand && !_commandsQueued.isClosed) {
-      _commandsQueued.add(hold);
+    if (queued && !_commandsQueued.isClosed) {
+      _commandsQueued.add(heldFor);
     }
     return result;
   }
@@ -887,6 +899,7 @@ class _SyncWriteTransaction implements SyncWriteTransaction {
   final String? _personalScopeId;
   int? lastCommandTime;
   final queuedCommands = <String, SyncHeldRecord>{};
+  final recordIdsExemptFromHold = <String>{};
 
   @override
   String get personalScopeId =>
@@ -931,13 +944,42 @@ class _SyncWriteTransaction implements SyncWriteTransaction {
     required SyncDataType dataType,
     required String scopeId,
     required String recordId,
-  }) => _queue(
-    SyncCommandKind.delete,
-    dataType,
-    scopeId: scopeId,
-    recordId: recordId,
-    fields: null,
-  );
+    bool exemptFromHold = false,
+  }) {
+    if (exemptFromHold) {
+      recordIdsExemptFromHold.add(recordId);
+    }
+    return _queue(
+      SyncCommandKind.delete,
+      dataType,
+      scopeId: scopeId,
+      recordId: recordId,
+      fields: null,
+    );
+  }
+
+  @override
+  Future<List<SyncQueuedCommand>> queuedCommandsOf({
+    required SyncDataType dataType,
+    required String recordId,
+  }) async {
+    final database = _local.database;
+    final commands =
+        await (database.select(database.syncCommands)
+              ..where(
+                (command) =>
+                    command.dataType.equals(dataType.name) &
+                    command.recordId.equals(recordId),
+              )
+              ..orderBy([(command) => OrderingTerm.asc(command.sequence)]))
+            .get();
+    final kindsByName = SyncCommandKind.values.asNameMap();
+    return [
+      for (final command in commands)
+        if (kindsByName[command.kind] case final kind?)
+          (kind: kind, fields: decodeCommandFields(command)),
+    ];
+  }
 
   Future<String> _queue(
     SyncCommandKind kind,

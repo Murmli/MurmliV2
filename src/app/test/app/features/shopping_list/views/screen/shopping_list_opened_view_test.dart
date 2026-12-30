@@ -1,5 +1,4 @@
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
-import 'package:app/app/features/shopping_list/models/items/pending_shopping_entry.dart';
 import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
 import 'package:app/app/features/shopping_list/models/lists/shopping_list_summary.dart';
 import 'package:app/app/features/shopping_list/models/screen/shopping_list_projection.dart';
@@ -7,7 +6,6 @@ import 'package:app/app/features/shopping_list/models/screen/shopping_list_scree
 import 'package:app/app/features/shopping_list/views/entry/shopping_entry_field.dart';
 import 'package:app/app/features/shopping_list/views/items/shopping_item_row.dart';
 import 'package:app/app/features/shopping_list/views/screen/shopping_list_opened_view.dart';
-import 'package:app/app/ui_kit/components/inputs/processing_indicator.dart';
 import 'package:app/app/ui_kit/components/notices/inline_notice.dart';
 import 'package:app/app/ui_kit/components/tiles/check_circle.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
@@ -55,7 +53,6 @@ class _Host extends StatefulWidget {
   const _Host({
     required this.items,
     this.categoryOrder,
-    this.pendingEntries = const [],
     this.header = const SizedBox.shrink(),
     this.onRefresh,
     super.key,
@@ -65,7 +62,6 @@ class _Host extends StatefulWidget {
   final Widget header;
   final List<ShoppingItem> items;
   final List<MarketCategory>? categoryOrder;
-  final List<PendingShoppingEntry> pendingEntries;
 
   @override
   State<_Host> createState() => _HostState();
@@ -119,7 +115,6 @@ class _HostState extends State<_Host> {
       collapsedCategories: const {},
       heldItemIds: const {},
     ) as ShoppingListScreenOpened,
-    pendingEntries: widget.pendingEntries,
     entryPlaceholder: 'z. B. 2 l Milch',
     onSubmitEntry: (_) {},
     itemActions: (
@@ -413,30 +408,6 @@ void main() {
         expect(_top(tester, 'Karotte'), greaterThan(_top(tester, 'Zucchini')));
       },
     );
-
-    testWidgets('a waiting entry on an empty list shows the turning circle and '
-        'the announcement', (tester) async {
-      final handle = tester.ensureSemantics();
-      await pumpView(
-        tester,
-        const _Host(
-          items: [],
-          pendingEntries: [
-            PendingShoppingEntry(id: 'milk', listId: 'list', text: 'Milch'),
-          ],
-        ),
-      );
-
-      expect(find.byType(ProcessingIndicator), findsOneWidget);
-      expect(
-        find.semantics
-            .byLabel('„Milch“ wird verarbeitet')
-            .evaluate()
-            .where((node) => isSemantics(isLiveRegion: true).matches(node, {})),
-        isNotEmpty,
-      );
-      handle.dispose();
-    });
 
     testWidgets('the entry field keeps a gap to the status line, and only the '
         'line stays at the top once the list scrolls the header and the field '
