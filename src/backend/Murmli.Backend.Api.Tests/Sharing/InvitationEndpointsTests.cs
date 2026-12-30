@@ -146,6 +146,37 @@ public class InvitationEndpointsTests(SyncApiFixture fixture) : IClassFixture<Sy
         Assert.Equal(now.ToUnixTimeMilliseconds(), listing.ServerTime);
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public async Task ListInvitations_BoardIsDeletedBetweenItsStatements_ReturnsInvitationOrScopeNotFound(int statementsBefore)
+    {
+        var read = new InterruptedRead("sync.");
+        await using var api = await ApiHost.StartAsync(fixture.CreateDatabaseConnectionString(), testDataTypes: true, interceptor: read);
+        var (owner, boardId) = await SharingSteps.CreateBoardAsync(api);
+        var invitation = await owner.CreateValidInvitationAsync(boardId);
+        var otherDevice = owner.OtherDevice();
+        read.Interruption = () => otherDevice.ApplyAllAsync(otherDevice.DeleteBoard(boardId, api.TimeProvider.GetUtcNow()));
+        read.StatementsUntilInterruption = statementsBefore;
+
+        using var response = await owner.ListInvitationsAsync(boardId);
+
+        Assert.Equal(0, read.StatementsUntilInterruption);
+        if (response.StatusCode == HttpStatusCode.OK)
+        {
+            var listing = await response.Content.ReadFromJsonAsync<InvitationListResponse>(TestContext.Current.CancellationToken);
+            Assert.Equal(
+                new InvitationResponse(invitation.InvitationId, invitation.ExpiresAt),
+                Assert.Single(Assert.IsType<InvitationListResponse>(listing).Invitations)
+            );
+        }
+        else
+        {
+            await SyncTestDevice.AssertProblemAsync(response, HttpStatusCode.NotFound, TestProblemTypes.ScopeNotFound);
+        }
+    }
+
     [Fact]
     public async Task RevokeInvitation_Twice_SucceedsAndJoinFindsNone()
     {

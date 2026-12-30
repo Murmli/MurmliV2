@@ -107,12 +107,6 @@ public sealed partial class SyncMembership
     public async Task<SyncInvitationListing> ListInvitationsAsync(Guid accountId, Guid scopeId, CancellationToken cancellationToken = default)
     {
         var now = timeProvider.GetUtcNowInMilliseconds();
-        var scope = await context.Set<SyncScope>().AsNoTracking().SingleOrDefaultAsync(scope => scope.Id == scopeId, cancellationToken);
-        if (await ReadOwnerRejectionAsync(accountId, scope, cancellationToken) is { } rejection)
-        {
-            return new SyncInvitationListing(rejection, [], now);
-        }
-
         var invitations = await context
             .Set<SyncInvitation>()
             .Where(invitation => invitation.ScopeId == scopeId && invitation.EndedAt == null && invitation.ExpiresAt > now)
@@ -120,6 +114,14 @@ public sealed partial class SyncMembership
             .ThenBy(invitation => invitation.Id)
             .Select(invitation => new SyncInvitationSummary(invitation.Id, invitation.ExpiresAt))
             .ToListAsync(cancellationToken);
+
+        // Checked after the read: a scope deleted in between must not result in an empty list
+        var scope = await context.Set<SyncScope>().AsNoTracking().SingleOrDefaultAsync(scope => scope.Id == scopeId, cancellationToken);
+        if (await ReadOwnerRejectionAsync(accountId, scope, cancellationToken) is { } rejection)
+        {
+            return new SyncInvitationListing(rejection, [], now);
+        }
+
         return new SyncInvitationListing(Rejection: null, invitations, now);
     }
 
