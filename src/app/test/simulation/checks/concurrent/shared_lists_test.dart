@@ -144,7 +144,6 @@ void main() {
       recorder.acceptOffer();
       recorder.answerWithList(anna, [
         entryOf('user 1', viewer: anna, role: roleOfAnna),
-
         entryOf(
           'user 2',
           viewer: anna,

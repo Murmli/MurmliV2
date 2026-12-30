@@ -10,7 +10,8 @@ import '../expected_rows.dart';
 import '../membership/expected_membership.dart';
 import 'changed_record.dart';
 
-/// The [targetExisted] if the answer with the result proves it.
+/// With [targetExisted] an earlier result of the same answer proves that the
+/// record had been created.
 typedef _IgnoredCommand = ({
   String writer,
   SyncRequestCommand command,
