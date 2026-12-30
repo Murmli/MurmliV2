@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:clock/clock.dart';
 import 'package:dio/dio.dart';
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:talker/talker.dart';
 
@@ -30,6 +31,7 @@ import 'protocol/sync_response.dart';
 import 'protocol/sync_server_settings.dart';
 import 'response/sync_response_applier.dart';
 import 'response/sync_response_reader.dart';
+import 'status/read_again_after_hold.dart';
 import 'sync_command_holds.dart';
 import 'sync_local_data.dart';
 import 'sync_local_restore.dart';
@@ -351,24 +353,22 @@ class SyncCore {
       )
       .distinct();
 
-  Stream<bool> watchHasPendingCommands(String recordId) =>
-      (_database.select(_database.syncCommands)
-            ..where((command) => command.recordId.equals(recordId))
-            ..limit(1))
-          .watch()
-          .map((commands) => commands.isNotEmpty)
-          .distinct();
-
   Future<int> pendingCommandCount() => _local.commandCount();
 
-  /// The number of records with queued changes that are not held back. The end
-  /// of a hold changes no table and emits nothing, only listening again finds
-  /// the released changes.
-  Stream<int> watchWaitingChangeCount() => _database
-      .select(_database.syncCommands)
-      .watch()
-      .asyncMap((_) => _sendableRecordCount())
-      .distinct();
+  /// The number of records with queued changes that are not held back. Counts
+  /// held ones when their hold ends by itself. After [releaseHeldCommands] or
+  /// a round that released them, only listening again finds them at once.
+  Stream<int> watchWaitingChangeCount() =>
+      _watchSendable(_sendableRecordCount).distinct();
+
+  /// The records of [dataType] in the scope that [watchWaitingChangeCount]
+  /// counts, by the same rules.
+  Stream<Set<String>> watchWaitingRecordIds({
+    required String scopeId,
+    required String dataType,
+  }) =>
+      _watchSendable(() => _sendableRecordIds(scopeId, dataType))
+          .distinct(setEquals);
 
   /// The commands of the scope still queued, also held ones and those a
   /// running request carries, `null` when none is. Throws
@@ -687,6 +687,27 @@ class SyncCore {
     (_database.syncCommands.dataType + _database.syncCommands.recordId).count(
       distinct: true,
     ),
+  );
+
+  Future<Set<String>> _sendableRecordIds(
+    String scopeId,
+    String dataType,
+  ) async {
+    final heldBack = await _heldBackCommands();
+    final table = _database.syncCommands;
+    final query = _database.selectOnly(table, distinct: true)
+      ..addColumns([table.recordId])
+      ..where(table.scopeId.equals(scopeId) & table.dataType.equals(dataType));
+    if (heldBack != null) {
+      query.where(heldBack.not());
+    }
+    return {for (final row in await query.get()) row.read(table.recordId)!};
+  }
+
+  Stream<T> _watchSendable<T>(Future<T> Function() read) => readAgainAfterHold(
+    changes: _database.select(_database.syncCommands).watch(),
+    holdRemaining: heldCommandsRemaining,
+    read: read,
   );
 
   Future<int> _countSendableCommands(Expression<int> count) async {

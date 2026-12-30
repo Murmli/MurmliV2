@@ -19,17 +19,12 @@ import 'use_settled_sync_status.dart';
 /// Has no route name on purpose: the status covers the whole app, so the sheet
 /// stays open when the opened list vanishes.
 Future<void> openSyncStatusSheet(
-  BuildContext context,
-  WidgetRef ref, {
+  BuildContext context, {
   required SyncStatus shownStatus,
-}) {
-  // Without a network and during a backoff the end of a hold notifies nobody.
-  ref.invalidate(waitingChangeCountProvider);
-  return showAppBottomSheet<void>(
-    context,
-    builder: (_, _) => SyncStatusSheet(initiallyShownStatus: shownStatus),
-  );
-}
+}) => showAppBottomSheet<void>(
+  context,
+  builder: (_, _) => SyncStatusSheet(initiallyShownStatus: shownStatus),
+);
 
 class SyncStatusSheet extends HookConsumerWidget {
   const SyncStatusSheet({required this.initiallyShownStatus, super.key});

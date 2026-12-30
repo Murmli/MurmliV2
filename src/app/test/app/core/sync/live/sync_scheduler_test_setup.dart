@@ -87,6 +87,18 @@ void expectRequestsAfter(
   expect(harness.server.requests, hasLength(requestCount + 1));
 }
 
+/// Fails rounds until the backoff lasts 15 s, longer than the holds of tests.
+void failRoundsUntilLongBackoff(
+  FakeAsync async,
+  SyncScheduler scheduler,
+  SyncTestHarness harness,
+) {
+  for (var failures = 0; failures < 5; failures++) {
+    harness.server.answerProblem(500);
+    settle(async, scheduler.syncNow());
+  }
+}
+
 void failNextRoundWithServerWait(SyncTestHarness harness, int seconds) =>
     harness.server.answerProblem(
       429,

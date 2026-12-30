@@ -1,4 +1,5 @@
 import 'package:app/app/core/sync/status/waiting_change_count_provider.dart';
+import 'package:app/app/core/sync/sync_scheduler.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -9,10 +10,11 @@ import '../test_data_types.dart';
 void main() {
   const hold = Duration(seconds: 2);
 
-  void startCounting(FakeAsync async, SyncTestHarness harness) {
-    startScheduler(async, harness);
+  SyncScheduler startCounting(FakeAsync async, SyncTestHarness harness) {
+    final scheduler = startScheduler(async, harness);
     harness.container.listen(waitingChangeCountProvider, (_, _) {});
     async.elapse(Duration.zero);
+    return scheduler;
   }
 
   int count(SyncTestHarness harness) =>
@@ -68,6 +70,21 @@ void main() {
     expect(count(harness), 1);
     heldRound.release();
     async.elapse(Duration.zero);
+  });
+
+  schedulerTest('waitingChangeCount counts held commands at the end of their '
+      'hold during a backoff without a request', (async, harness) {
+    final scheduler = startCounting(async, harness);
+    failRoundsUntilLongBackoff(async, scheduler, harness);
+    final requestCount = harness.server.requests.length;
+    writeHeldNote(async, harness, 'note-a', hold);
+
+    async.elapse(hold - const Duration(milliseconds: 1));
+    expect(count(harness), 0);
+
+    async.elapse(const Duration(milliseconds: 1));
+    expect(count(harness), 1);
+    expect(harness.server.requests, hasLength(requestCount));
   });
 
   schedulerTest('waitingChangeCount counts other changes during a hold', (
