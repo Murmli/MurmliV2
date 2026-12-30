@@ -1618,7 +1618,7 @@ macOS verbirgt die Umgebung mancher Programme, zum Beispiel von `dotnet`. Ein so
 
 ### Gegenprobe
 
-Eine Simulation, die nie scheitert, beweist nichts. Vor dem ersten Vertrauen in die Simulation und nach größeren Umbauten am Kern werden deshalb nacheinander vier Fehler am Server und sechzehn in der App eingebaut; die Simulation muss die ersten fünf mit `--seeds 1-5 --steps 400` finden, die übrigen außer 19 mit den Startwerten und dem Modus aus der Tabelle, 19 findet der dort genannte Test. Das Ergebnis gehört in [#136](https://github.com/Murmli/MurmliV2/issues/136). Die Fehler werden nur lokal eingebaut und nie committet:
+Eine Simulation, die nie scheitert, beweist nichts. Vor dem ersten Vertrauen in die Simulation und nach größeren Umbauten am Kern werden deshalb nacheinander acht Fehler am Server und achtzehn in der App eingebaut; die Simulation muss die ersten fünf mit `--seeds 1-5 --steps 400` finden, die übrigen außer 19 mit den Startwerten und dem Modus aus der Tabelle, 19 findet der dort genannte Test. Das Ergebnis gehört in [#136](https://github.com/Murmli/MurmliV2/issues/136). Die Fehler werden nur lokal eingebaut und nie committet:
 
 1. Geänderte Datensätze fehlen im Abruf: in `SyncDataType<TRecord>.WriteRecordsAsync` (`Murmli.Backend.Sync/DataTypes/SyncDataType.cs`) `record.Version > afterVersion` durch `record.Version > afterVersion + 1` ersetzen.
 2. Eine ältere Änderung überschreibt eine neuere: in `SyncDataType<TRecord>.ApplyChanges` die Bedingung `isNew || commandTime >= change.Group.GetChangedAt(typedRecord)` durch `true` ersetzen.
@@ -1635,40 +1635,52 @@ Eine Simulation, die nie scheitert, beweist nichts. Vor dem ersten Vertrauen in 
 13. Die App sortiert schon beim vierten Fehlschlag aus: in `sync_response_applier.dart` `_attemptsBeforeParking = 4`.
 14. Die App sortiert vor Ablauf der Stunde aus: in `SyncResponseApplier._parkAfterRepeatedFailure` die Bedingung zu `_failingPeriodBeforeParking` entfernen.
 15. Die App sortiert nie aus: ebendort die Bedingung `failedAttempts >= _attemptsBeforeParking` durch `failedAttempts < 0` ersetzen.
-16. Die Stunde zählt ab dem letzten Fehlschlag statt ab dem ersten: ebendort `firstFailedAt` bei jedem Fehlschlag auf `arrival` setzen.
+16. Die Stunde zählt ab dem letzten Fehlschlag statt ab dem ersten: ebendort im gespeicherten `SyncCommandsCompanion` `firstFailedAt` bei jedem Fehlschlag auf `arrival` setzen.
 17. Die App sortiert das falsche Kommando aus: ebendort `sentCommands.last` statt des gescheiterten Kommandos an `local.park` übergeben.
 18. Das Aussortieren wird nicht gemeldet: in `SyncResponseApplier._applyResults` den Aufruf `problems.add` mit `parkedCommandProblem` entfernen.
 19. Die App sortiert nach einer zu kurzen Zeit aus: in `sync_response_applier.dart` `_failingPeriodBeforeParking = Duration(minutes: 1)`.
 20. Ein Neustart vergisst die Zeit des ersten Fehlschlags: am Anfang von `SyncLocalData.adoptAccount`, das bei jedem Start mit angemeldetem Konto läuft, `firstFailedAt` aller Kommandos auf `null` setzen.
-
-Die Startwerte und Schritte dieses Abschnitts stammen aus Läufen mit drei Geräten eines einzigen Nutzers. Seit ein Lauf fünf Geräte von drei Nutzern hat und Listen teilen kann, führt derselbe Startwert andere Aktionen aus. Die nächste Gegenprobe muss sie deshalb neu bestimmen.
-
-Nach einer vollständigen Runde warten nur Kommandos mit Haltezeit. Die Fehler 4 und 5 fallen deshalb seltener auf als die am Server.
+21. Der Server meldet ein Entfernen durch den Besitzer als eigenes Verlassen (`removedByOwnAccount: true`): in `SyncMembership.RemoveMemberEntryAsync` (`Murmli.Backend.Sync/Membership/SyncMembership.cs`) nach `SyncMemberEntries.EndAsync` wie beim Verlassen eine Zeile `SyncDeparture` mit dem Konto des entfernten Mitglieds und dem Bereich anlegen.
+22. Die App behält eine Liste, die ihr ein anderes Konto genommen hat: in `SyncResponseApplier._removeScopes` `local.removeScope(scopeId)` nur bei `removedByOwnAccount: true` aufrufen.
+23. Die App schickt einen Vorgang des Teilens ohne Abgleich davor: in `_carryOut` (`src/app/lib/app/features/shopping_list/providers/sharing/members/change_membership_provider.dart`) `isSynced` auf `true` setzen, statt `syncScope` aufzurufen.
+24. Ein Mitglied, das noch Artikel in der Liste hat, bekommt beim Wiederbeitritt eine neue Mitglieds-ID: in `SyncMembership`, wo der Beitritt den Eintrag anlegt oder wieder aktiviert, beim ehemaligen Eintrag `AccountId` auf `null` setzen und immer einen neuen anlegen.
+25. Ein Besitzwechsel lässt die offenen Einladungen der Liste gültig: in `SyncMembership.AcceptScopeOwnershipOfferAsync` den Aufruf `EndOpenInvitationsAsync` entfernen.
+26. Eine Kontolöschung lässt eine geteilte Liste des Kontos stehen: in `SyncAccountLifecycle.DeleteOwnedScopeAsync` (`Murmli.Backend.Sync/Accounts/SyncAccountLifecycle.cs`) die Liste nicht löschen, wenn sie noch ein anderes aktives Mitglied hat, sondern diesem Rolle und Besitz (`OwnerAccountId`) geben. Nur den Aufruf von `DeleteOwnedScopesAsync` zu entfernen, genügt nicht, damit bestehen auch die Startwerte 17 und 28: Die Liste verschwindet dann mit der Zeile des Kontos per `ON DELETE CASCADE`.
 
 | Fehler | Gefunden | Prüfung |
 | --- | --- | --- |
-| 1 | 2026-12-25: Startwerte 1 bis 5, beim ersten Abgleich | unbekannter Bereich in einer Antwort |
-| 2 | 2026-12-25: Startwert 1 in Schritt 336, dazu 2, 4 und 5 | gezeigter Stand |
-| 3 | 2026-12-26: Startwert 2 in Schritt 22, dazu 1, 3, 4 und 5 | `alreadyProcessed` bei jeder Wiederholung |
-| 4 | 2026-12-25: Startwert 2 in Schritt 223 | gezeigter Stand |
-| 5 | 2026-12-25: Startwert 2 in Schritt 42 | Warteschlange |
-| 6 | 2026-12-26: Startwerte 1 und 8 von 1 bis 10, Modus `concurrent` | jedes gesendete Kommando hat ein Ergebnis |
-| 7 | 2026-12-26: Startwerte 1 bis 5, Modus `overlapping` | Warteschlange |
-| 8 | 2026-12-26: Startwerte 1 bis 5, Modus `overlapping` | genau eine Folgerunde |
-| 9 | 2026-12-26: Startwerte 1 bis 5, Modus `overlapping` | keine zweite Anfrage, während eine wartet |
-| 10 | 2026-12-26: 15 der Startwerte 1 bis 40, Modus `overlapping` | Antwort nach dem Verwerfen des Tokens |
-| 11 | 2026-12-27: Startwert 1 in Schritt 189 und 3 in Schritt 224, alle Modi | Hinweise |
-| 12 | 2026-12-27: Startwert 1 in Schritt 189 und 3 in Schritt 224, alle Modi | voller Abruf in der ersten Runde nach dem Aussortieren |
-| 13 | 2026-12-27: Startwert 3 in Schritt 224, alle Modi | Kommando ohne erlaubten Grund verschwunden |
-| 14 | 2026-12-27: Startwert 1 in Schritt 189, alle Modi | Kommando ohne erlaubten Grund verschwunden |
-| 15 | 2026-12-27: Startwert 1 in Schritt 189 und 3 in Schritt 224, alle Modi | fälliges Kommando noch in der Warteschlange |
-| 16 | 2026-12-27: Startwert 3 in Schritt 224, alle Modi | fälliges Kommando noch in der Warteschlange |
-| 17 | 2026-12-27: Startwert 1 in Schritt 189 und 3 in Schritt 224, alle Modi | fälliges Kommando noch in der Warteschlange |
-| 18 | 2026-12-27: Startwert 1 in Schritt 189 und 3 in Schritt 224, alle Modi | gemeldete Probleme |
-| 19 | 2026-12-27: `src/app/test/simulation/device/parked_command_test.dart`, beide Fälle mit fünf Fehlschlägen am Anfang | Kommando ohne erlaubten Grund verschwunden |
-| 20 | 2026-12-27: Startwert 1 in Schritt 189, alle Modi, dazu `parked_command_test.dart`, beide Fälle mit Neustart | fälliges Kommando noch in der Warteschlange |
+| 1 | 2026-12-30: Startwerte 1 bis 5, alle Modi, beim ersten Abgleich | unbekannter Bereich in einer Antwort |
+| 2 | 2026-12-30: Startwerte 1 bis 4, Modus `sequential`, 3 in Schritt 180, 4 in 190, 2 in 217, 1 am Ende des Laufs; dazu 2 am Ende, Modus `overlapping` | gezeigter Stand, im Modus `overlapping` der Stand am Ende |
+| 3 | 2026-12-30: Startwerte 1 bis 5, alle Modi, im Modus `sequential` zuerst 3 in Schritt 11 | `alreadyProcessed` bei jeder Wiederholung |
+| 4 | 2026-12-30: Startwerte 1 bis 5, alle Modi, im Modus `sequential` zuerst 5 in Schritt 17 | gezeigter Stand |
+| 5 | 2026-12-30: Startwerte 1 bis 5, alle Modi, im Modus `sequential` zuerst 3 in Schritt 8 | Kommando ohne erlaubten Grund verschwunden |
+| 6 | 2026-12-30: Startwerte 2, 4 und 5 von 1 bis 10, Modus `overlapping`, und 5 von 1 bis 10, Modus `concurrent` | jedes gesendete Kommando hat ein Ergebnis, bei Startwert 2 der Vergleich der Geräte am Ende |
+| 7 | 2026-12-30: Startwerte 1 bis 5, alle Modi, im Modus `sequential` zuerst 3 in Schritt 14 | Kommando ohne erlaubten Grund verschwunden |
+| 8 | 2026-12-30: Startwerte 1 bis 5, Modus `overlapping` | genau eine Folgerunde |
+| 9 | 2026-12-30: Startwerte 1 bis 5, Modus `overlapping` | keine zweite Anfrage, während eine wartet |
+| 10 | 2026-12-30: 11 der Startwerte 1 bis 40, Modus `overlapping`, darunter 4 | Antwort nach dem Verwerfen des Tokens oder Kommando ohne erlaubten Grund verschwunden |
+| 11 | 2026-12-30: Startwert 1 in Schritt 189 und 3 in Schritt 224, alle Modi | Hinweise |
+| 12 | 2026-12-30: Startwert 1 in Schritt 189 und 3 in Schritt 224, alle Modi | voller Abruf in der ersten Runde nach dem Aussortieren |
+| 13 | 2026-12-30: Startwert 3 in Schritt 224, alle Modi | Kommando ohne erlaubten Grund verschwunden |
+| 14 | 2026-12-30: Startwert 1 in Schritt 189, alle Modi | Kommando ohne erlaubten Grund verschwunden |
+| 15 | 2026-12-30: Startwert 1 in Schritt 189 und 3 in Schritt 224, alle Modi | fälliges Kommando noch in der Warteschlange |
+| 16 | 2026-12-30: Startwert 3 in Schritt 224, alle Modi | fälliges Kommando noch in der Warteschlange |
+| 17 | 2026-12-30: Startwert 1 in Schritt 189 und 3 in Schritt 224, alle Modi | fälliges Kommando noch in der Warteschlange |
+| 18 | 2026-12-30: Startwert 1 in Schritt 189 und 3 in Schritt 224, alle Modi | gemeldete Probleme |
+| 19 | 2026-12-30: `src/app/test/simulation/device/parked_command_test.dart`, beide Fälle mit fünf Fehlschlägen am Anfang | Kommando ohne erlaubten Grund verschwunden |
+| 20 | 2026-12-30: Startwert 1 in Schritt 189, alle Modi, dazu `parked_command_test.dart`, beide Fälle mit Neustart | fälliges Kommando noch in der Warteschlange |
+| 21 | 2026-12-30: Startwerte 1, 2, 3 und 5, Modus `sequential`, zuerst 5 in Schritt 46; 1 bis 5, Modi `concurrent` und `overlapping` | entfernter Bereich zu Unrecht mit `removedByOwnAccount: true` |
+| 22 | 2026-12-30: Startwerte 1 bis 5, alle Modi, im Modus `sequential` zuerst 5 in Schritt 46 | gezeigter Stand |
+| 23 | 2026-12-30: Startwerte 1 bis 5, alle Modi, im Modus `sequential` zuerst 1 in Schritt 26 | kein wartendes Kommando der Liste zu Beginn eines Vorgangs |
+| 24 | 2026-12-30: Startwerte 2 bis 5, Modus `sequential`, zuerst 4 in Schritt 74; 2 bis 5, Modus `concurrent`; 2, 3 und 5, Modus `overlapping` | Mitglieder einer Antwort |
+| 25 | 2026-12-30: 15 der Startwerte 1 bis 40, Modus `sequential`, der kleinste ist 7 in Schritt 336; 1, 3 und 4, Modus `concurrent`; 2, 3 und 4, Modus `overlapping` | Entscheidung des Servers über einen Vorgang |
+| 26 | 2026-12-30: Startwerte 17 in Schritt 138 und 28 in Schritt 142 von 1 bis 40, Modus `sequential`; 3, Modus `concurrent` | kein Bereich eines gelöschten Kontos in einer Anfrage oder Antwort |
 
-Die Schritte der Fehler 11 bis 18 und 20 gelten für den Modus `sequential`; in den beiden anderen liegt das Aussortieren in der Gruppe der Schritte 187 bis 192 und 223 bis 228. Startwert 1 bringt alle fünf Fehlschläge vor dem Zeitsprung, Startwert 3 nur den ersten; deshalb findet jeweils nur einer der beiden die Fehler 13, 14 und 16. Den Fehler 20 findet nur Startwert 1, weil das Gerät bei 3 nicht neu startet. Den Fehler 19 finden die Läufe nicht: Ein Kommando scheitert dort nur vor und nach dem ganzen Sprung, nie kurz vor Ablauf der Stunde.
+Genannte Schritte gelten für den Modus `sequential`. In den beiden anderen liegt das Aussortieren der Fehler 11 bis 18 und 20 in der Gruppe der Schritte 187 bis 192 und 223 bis 228. Startwert 1 bringt alle fünf Fehlschläge vor dem Zeitsprung, Startwert 3 nur den ersten; deshalb findet jeweils nur einer der beiden die Fehler 13, 14 und 16. Den Fehler 20 findet nur Startwert 1, weil das Gerät bei 3 nicht neu startet. Den Fehler 19 finden die Läufe nicht: Ein Kommando scheitert dort nur vor und nach dem ganzen Sprung, nie kurz vor Ablauf der Stunde.
+
+Den Fehler 2 zeigt außerhalb des Modus `sequential` erst der Vergleich am Ende, und nur, wenn bis dahin keine spätere Änderung denselben Wert überschrieben hat. Die Fehler 6 und 10 hängen davon ab, was sich gerade überschneidet, deshalb können andere Startwerte sie finden als in der Tabelle.
+
+Den Fehler 25 hat immer ein Beitritt mit einer Einladung von vor dem Besitzwechsel gezeigt, den der Server hätte ablehnen müssen. Den Fehler 26 findet nur ein Lauf mit [Kontolöschung](#zufällige-läufe), bei der das Konto eine Liste mit einem weiteren aktiven Mitglied besitzt.
 
 ### Lasttests
 
