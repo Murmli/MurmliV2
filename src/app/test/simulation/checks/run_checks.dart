@@ -120,7 +120,9 @@ class RunChecks {
           joinInvitationId: attempt.joinInvitationId,
           serverTime: serverTime.millisecondsSinceEpoch,
         ),
-        isListShown: device.snapshot['shopping_lists']!.containsKey(listId),
+        isListShown: device.snapshot[$ShoppingListsTable.$name]!.containsKey(
+          listId,
+        ),
         exchanges: _book.exchanges,
       ),
     ]);
