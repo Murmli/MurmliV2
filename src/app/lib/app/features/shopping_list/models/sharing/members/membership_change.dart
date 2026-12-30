@@ -2,7 +2,6 @@ import 'package:dart_mappable/dart_mappable.dart';
 
 part 'membership_change.mapper.dart';
 
-/// What changes who is in a shared list or who owns it.
 @MappableClass()
 sealed class MembershipChange with MembershipChangeMappable {
   const MembershipChange();

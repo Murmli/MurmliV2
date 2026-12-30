@@ -32,10 +32,10 @@ bool isAllowedWith(ScopeAccess access, RecordedResult result) {
 /// uncorrected may miss the time limits: from a change of that clock until the
 /// next answer the device receives. So may a command from before a clock jump.
 class DecisionRules {
-  DecisionRules({required this._onRejection, this._onSharingEffect});
+  DecisionRules({required this._onRejection, required this._onSharingEffect});
 
   final void Function(SyncRejectionReason reason) _onRejection;
-  final void Function(SharingEffect effect)? _onSharingEffect;
+  final void Function(SharingEffect effect) _onSharingEffect;
   final _uncorrectedDevices = <String>{};
   final _seenCommandIds = <String>{};
   final _excusedCommandIds = <String>{};
@@ -145,7 +145,7 @@ class DecisionRules {
         if (reason == SyncRejectionReason.noAccess &&
             command.isListDeletion &&
             scopeAccess == ScopeAccess.member) {
-          _onSharingEffect?.call(SharingEffect.formerOwnerDeletionRejected);
+          _onSharingEffect(SharingEffect.formerOwnerDeletionRejected);
         }
       }
       if (result.isAppliedListCreation) {

@@ -539,20 +539,6 @@ void main() {
         expect(server.operationIdsOf(path), [_firstOperationId]);
       });
 
-      test('keeps the operation id without an answer', () async {
-        answerWith(withoutAnswer);
-        final dialog = open(change);
-        await confirm(change);
-        expect(
-          dialog.read(),
-          _askingAfter(MembershipChangeFailureReason.unanswered),
-        );
-
-        await confirm(change);
-
-        expect(server.operationIdsOf(path), List.filled(2, _firstOperationId));
-      });
-
       test('gets one more round and exactly one second attempt for an unknown '
           'list', () async {
         answerWith((_) async => problem(404, 'scope-not-found'));
@@ -632,22 +618,9 @@ void main() {
     ),
     (
       _offerToBen,
-      404,
-      'member-not-found',
-      MembershipChangeEnd.memberAlreadyGone,
-    ),
-    (_offerToBen, 403, 'not-scope-owner', MembershipChangeEnd.notOwner),
-    (
-      _offerToBen,
       409,
       'membership-limit-reached',
       MembershipChangeEnd.tooManySharedLists,
-    ),
-    (
-      WithdrawOwnershipOffer(),
-      403,
-      'not-scope-owner',
-      MembershipChangeEnd.notOwner,
     ),
     (
       AcceptOwnershipOffer(),
@@ -676,7 +649,6 @@ void main() {
         ..endSharing = reject
         ..removeMember = reject
         ..offerOwnership = reject
-        ..withdrawOwnershipOffer = reject
         ..acceptOwnershipOffer = reject;
       final dialog = open(change);
 

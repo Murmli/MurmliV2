@@ -30,7 +30,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 import '../environment/accounts/fake_auth.dart';
-import '../environment/loopback_guard.dart';
+import '../environment/network/redirecting_api_adapter.dart';
 import '../environment/sharing/sharing_request_tracker.dart';
 import '../notes/note_data_type.dart';
 import 'simulated_device.dart';

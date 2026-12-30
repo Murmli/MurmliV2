@@ -5,6 +5,7 @@ import '../../recording/membership/membership_operation.dart';
 import '../../recording/order/event_span.dart';
 import '../device_observation.dart';
 import '../expected_rows.dart';
+import '../failure_matcher.dart';
 import '../history/sharing_overlap.dart';
 import '../recorded_exchanges.dart';
 import '../recorded_sharing.dart';
@@ -18,14 +19,6 @@ void main() {
   /// Without a look at the devices.
   void endBatch() =>
       checks.checkBatch([observationOf(cleo, isSignedIn: false)]);
-
-  Matcher reports(List<String> texts) => throwsA(
-    isA<TestFailure>().having(
-      (failure) => failure.message,
-      'message',
-      allOf([for (final text in texts) contains(text)]),
-    ),
-  );
 
   void commandOfBen(String status) {
     final command = renameItem('command of Ben');

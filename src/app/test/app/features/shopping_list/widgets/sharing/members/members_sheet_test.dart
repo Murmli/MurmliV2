@@ -19,13 +19,13 @@ import 'package:app/app/ui_kit/components/qr_code/ringed_qr_code.dart';
 import 'package:app/app/ui_kit/components/round_icon_button.dart';
 import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:app/i18n/strings.g.dart';
-import 'package:clock/clock.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../../helpers/shopping_list/invitations.dart';
+import '../../../../../../helpers/shopping_list/shared_list_tab.dart';
 import '../../../../../../helpers/shopping_list/shopping_list_tab.dart';
 import '../../../data/lists/drift_shopping_list_repository_test.dart'
     show listBlock, otherMember;
@@ -66,35 +66,15 @@ void main() {
   Future<ProviderContainer> openTab(
     WidgetTester tester, {
     required bool isOwner,
-  }) async {
-    tester.view
-      ..physicalSize = const Size(400, 1000)
-      ..devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final clock = Clock(tester.binding.clock.now);
-    server
-      ..clock = clock
-      ..scopes = [
-        sharedList(isOwner: isOwner),
-        listBlock('other-list', _otherListName),
-      ];
-    final container = await openShoppingListTab(
-      tester,
-      clock: clock,
-      overrides: [inBackground],
-    );
-    server.connect(container);
-    await syncNow(tester, container);
-    container.read(openedShoppingListProvider.notifier).open(_listId);
-    await settleJoining(tester);
-    return container;
-  }
-
-  Future<void> openSheet(WidgetTester tester) async {
-    await tester.tap(find.byType(ShoppingListMemberCircles));
-    await settleJoining(tester);
-    expect(sheet, findsOneWidget);
-  }
+  }) => openSharedListTab(
+    tester,
+    server,
+    scopes: [
+      sharedList(isOwner: isOwner),
+      listBlock('other-list', _otherListName),
+    ],
+    listId: _listId,
+  );
 
   Future<void> confirm(WidgetTester tester) async {
     await tester.tap(
@@ -138,7 +118,7 @@ void main() {
       'sharing and delete the list, but not leave it', (tester) async {
     await openTab(tester, isOwner: true);
 
-    await openSheet(tester);
+    await tapMemberCircles(tester);
 
     expect(find.text('Ben'), findsOneWidget);
     expect(find.text(texts.ownOwner), findsOneWidget);
@@ -190,7 +170,7 @@ void main() {
       container.read(networkAvailableProvider.notifier).state = false;
       await settleJoining(tester);
 
-      await openSheet(tester);
+      await tapMemberCircles(tester);
 
       expect(find.text('Ben'), findsOneWidget);
       expect(find.text(texts.offline.title), findsOneWidget);
@@ -209,7 +189,7 @@ void main() {
     tester,
   ) async {
     await openTab(tester, isOwner: true);
-    await openSheet(tester);
+    await tapMemberCircles(tester);
 
     await scrollToAndTapText(tester, texts.invite);
 
@@ -221,7 +201,7 @@ void main() {
   testWidgets('removing a member ends the shown invitation, so inviting again '
       'creates a new one', (tester) async {
     await openTab(tester, isOwner: true);
-    await openSheet(tester);
+    await tapMemberCircles(tester);
     await scrollToAndTapText(tester, texts.invite);
     await tester.tapAt(const Offset(200, 10));
     await settleJoining(tester);
@@ -243,7 +223,7 @@ void main() {
     tester,
   ) async {
     await openTab(tester, isOwner: true);
-    await openSheet(tester);
+    await tapMemberCircles(tester);
 
     await tester.tap(find.byTooltip(texts.remove(name: 'Ben')));
     await settleJoining(tester);
@@ -264,7 +244,7 @@ void main() {
     tester,
   ) async {
     await openTab(tester, isOwner: true);
-    await openSheet(tester);
+    await tapMemberCircles(tester);
     await scrollToAndTapText(tester, texts.endSharing);
 
     await confirm(tester);
@@ -282,7 +262,7 @@ void main() {
       final container = await openTab(tester, isOwner: true);
       container.read(networkAvailableProvider.notifier).state = hasNetwork;
       await settleJoining(tester);
-      await openSheet(tester);
+      await tapMemberCircles(tester);
 
       await scrollToAndTapText(tester, shoppingList.menu.deleteList);
 
@@ -307,7 +287,7 @@ void main() {
   testWidgets('a list that someone else takes over while its deletion is '
       'being confirmed stays opened with a message', (tester) async {
     final container = await openTab(tester, isOwner: true);
-    await openSheet(tester);
+    await tapMemberCircles(tester);
     await scrollToAndTapText(tester, shoppingList.menu.deleteList);
     server.scopes = [sharedList(isOwner: false)];
     await syncNow(tester, container);
@@ -333,7 +313,7 @@ void main() {
   testWidgets('leaving closes the sheets, opens the next list and shows no '
       'notice', (tester) async {
     final container = await openTab(tester, isOwner: false);
-    await openSheet(tester);
+    await tapMemberCircles(tester);
     await scrollToAndTapText(tester, texts.leave);
 
     await confirm(tester);
@@ -348,7 +328,7 @@ void main() {
   testWidgets('leaving on another device closes the open sheets of the list '
       'without a notice', (tester) async {
     final container = await openTab(tester, isOwner: false);
-    await openSheet(tester);
+    await tapMemberCircles(tester);
     server.takeList(_listId, removedByOwnAccount: true);
 
     await syncNow(tester, container);
@@ -361,7 +341,7 @@ void main() {
   testWidgets('when the owner ends the sharing, the open sheets of a member '
       'close and the notice appears', (tester) async {
     final container = await openTab(tester, isOwner: false);
-    await openSheet(tester);
+    await tapMemberCircles(tester);
     await scrollToAndTapText(tester, texts.leave);
     server.takeList(_listId, removedByOwnAccount: false);
 
@@ -375,7 +355,7 @@ void main() {
   testWidgets('when the last member leaves, the open sheet of the owner stays '
       'and says so', (tester) async {
     final container = await openTab(tester, isOwner: true);
-    await openSheet(tester);
+    await tapMemberCircles(tester);
     server.scopes = [listBlock(_listId, _listName)];
 
     await syncNow(tester, container);
@@ -393,7 +373,7 @@ void main() {
     await tester.enterText(find.byType(TextField), 'Apfel');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await settleJoining(tester);
-    await openSheet(tester);
+    await tapMemberCircles(tester);
     await scrollToAndTapText(tester, texts.leave);
 
     await confirm(tester);
@@ -412,7 +392,7 @@ void main() {
       'seconds, then a message frees it', (tester) async {
     final container = await openTab(tester, isOwner: false);
     server.leaveList = (_) => Completer<ResponseBody>().future;
-    await openSheet(tester);
+    await tapMemberCircles(tester);
     await scrollToAndTapText(tester, texts.leave);
     await confirm(tester);
     expect(find.text(texts.requesting), findsOneWidget);
@@ -444,7 +424,7 @@ void main() {
         type: DioExceptionType.connectionError,
       );
     };
-    await openSheet(tester);
+    await tapMemberCircles(tester);
     await scrollToAndTapText(tester, texts.leave);
     final syncGate = server.syncGate = Completer();
 
@@ -467,7 +447,7 @@ void main() {
       server.takeList(_listId, removedByOwnAccount: true);
       return ResponseBody.fromString('', 503);
     };
-    await openSheet(tester);
+    await tapMemberCircles(tester);
     await scrollToAndTapText(tester, texts.leave);
     final syncGate = server.syncGate = Completer();
     await confirm(tester);
@@ -497,7 +477,7 @@ void main() {
         return endSharing(request);
       };
       final container = await openTab(tester, isOwner: true);
-      await openSheet(tester);
+      await tapMemberCircles(tester);
       await scrollToAndTapText(tester, texts.endSharing);
       await confirm(tester);
       expect(find.text(texts.requesting), findsOneWidget);
@@ -554,7 +534,7 @@ void main() {
       server.scopes = [sharedList(isOwner: false)];
       return problem(403, 'not-scope-owner');
     };
-    await openSheet(tester);
+    await tapMemberCircles(tester);
 
     await removeBen(tester);
 

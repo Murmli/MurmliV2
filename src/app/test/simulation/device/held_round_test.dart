@@ -15,6 +15,7 @@ import '../checks/recorded_exchanges.dart';
 import '../checks/rules/problem_rule.dart';
 import '../environment/api_instances.dart';
 import '../environment/loopback_guard.dart';
+import '../environment/network/redirecting_api_adapter.dart';
 import '../environment/network_fault.dart';
 import '../environment/request_hold.dart';
 import '../environment/sharing/invitation_secrets.dart';

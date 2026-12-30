@@ -1,6 +1,6 @@
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
-import 'package:app/app/features/shopping_list/views/categories/market_category_appearance.dart';
 import 'package:app/app/features/shopping_list/views/categories/market_category_label.dart';
+import 'package:app/app/features/shopping_list/views/categories/market_category_tile.dart';
 import 'package:app/app/ui_kit/components/lists/selectable_list_row.dart';
 import 'package:app/app/ui_kit/components/round_icon_button.dart';
 import 'package:app/app/ui_kit/components/tiles/category_tile.dart';
@@ -76,9 +76,8 @@ Widget statesSelectableListRow(BuildContext context) {
     onTap: () {},
   );
   Widget categoryRow({required bool isSelected}) => SelectableListRow(
-    leading: CategoryTile(
-      family: MarketCategory.dairy.tileFamily,
-      iconAsset: MarketCategory.dairy.iconAsset,
+    leading: const MarketCategoryTile(
+      category: MarketCategory.dairy,
       size: CategoryTileSize.alternative,
     ),
     title: marketCategoryLabel(translations, MarketCategory.dairy),

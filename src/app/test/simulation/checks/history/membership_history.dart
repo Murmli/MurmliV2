@@ -56,9 +56,8 @@ class MembershipHistory {
   final _creations = <String, ScopeChange>{};
   final _deletions = <String, ScopeChange>{};
 
-  /// Both by the user.
-  final _personalScopeIds = <String, String>{};
-  final _nameConfirmations = <String, bool>{};
+  final _personalScopeIdsByUserName = <String, String>{};
+  final _nameConfirmationsByUserName = <String, bool>{};
 
   final _usersWithFirstList = <String>{};
 
@@ -118,14 +117,15 @@ class MembershipHistory {
       for (final record in block.records) {
         if (record.dataType == accountProfile) {
           final fields = record.fields! as Map<String, Object?>;
-          _nameConfirmations.putIfAbsent(
+          _nameConfirmationsByUserName.putIfAbsent(
             userName,
             () => fields['displayNameConfirmed']! as bool,
           );
           _latest.learnDisplayName(userName, fields['displayName']! as String);
         }
       }
-      return _personalScopeIds.putIfAbsent(userName, () => scopeId) == scopeId;
+      return _personalScopeIdsByUserName.putIfAbsent(userName, () => scopeId) ==
+          scopeId;
     }
     _latest.learnOwnName(block, viewer: userName);
     if (_latest.hasScope(scopeId)) {
@@ -191,7 +191,7 @@ class MembershipHistory {
       operation: span,
     ));
     if (isRename) {
-      _nameConfirmations[operation.userName] = true;
+      _nameConfirmationsByUserName[operation.userName] = true;
     }
   }
 
@@ -330,12 +330,12 @@ class MembershipHistory {
   /// changes and entries belong to from now on.
   ({Set<String> endedScopeIds, String formerName}) endAccount(String userName) {
     final endedScopeIds = {
-      ?_personalScopeIds.remove(userName),
+      ?_personalScopeIdsByUserName.remove(userName),
       for (final scopeId in _latest.scopeIdsOf(userName))
         if (_latest.accessOf(userName, scopeId) == ScopeAccess.owner) scopeId,
     };
     final formerName = _latest.endAccount(userName);
-    _nameConfirmations.remove(userName);
+    _nameConfirmationsByUserName.remove(userName);
     _usersWithFirstList.remove(userName);
     return (endedScopeIds: endedScopeIds, formerName: formerName);
   }
@@ -346,7 +346,7 @@ class MembershipHistory {
       _latest.memberIdOf(userName, scopeId: listId);
 
   bool isPersonalScopeOf(String userName, String scopeId) =>
-      _personalScopeIds[userName] == scopeId;
+      _personalScopeIdsByUserName[userName] == scopeId;
 
   /// The scopes of the user with their members and the profile, but without any
   /// other record.
@@ -357,9 +357,9 @@ class MembershipHistory {
           scopeId: scopeId,
           kind: kind,
         ).toJson();
-    if (_personalScopeIds[userName] case final scopeId?) {
+    if (_personalScopeIdsByUserName[userName] case final scopeId?) {
       addScope(scopeId, personalKind);
-      if (_nameConfirmations[userName] case final isConfirmed?) {
+      if (_nameConfirmationsByUserName[userName] case final isConfirmed?) {
         snapshot[tableOf(accountProfile)]![scopeId] = rowOf(
           accountProfile,
           scopeId: scopeId,
@@ -518,7 +518,7 @@ class MembershipHistory {
     required List<RecordedResult> precedingResults,
     required List<RecordedResult> followingResults,
   }) {
-    if (_personalScopeIds.containsValue(scopeId)) {
+    if (_personalScopeIdsByUserName.containsValue(scopeId)) {
       return {
         isPersonalScopeOf(exchange.userName, scopeId)
             ? ScopeAccess.owner
@@ -612,7 +612,7 @@ class MembershipHistory {
         (presences[scopeId] ?? ScopePresence.present) == ScopePresence.present;
 
     final visibleIds = {
-      ?_personalScopeIds[userName],
+      ?_personalScopeIdsByUserName[userName],
       ...scopeIdsOfUser.where(isPresent),
     };
     final readings = <MembersReading>[];

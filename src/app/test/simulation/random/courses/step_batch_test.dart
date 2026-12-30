@@ -285,7 +285,16 @@ void main() {
   });
 
   test('drawSteps_AnyMode_SharesListsAtTheSameSteps', () {
-    // Seed 1 jumps and deletes an account, seed 4 goes back to a snapshot.
+    final stepsOfSeed1 = draw(1, count: 100);
+    expect(stepsOfSeed1.where((drawn) => drawn.hasClockJump), isNotEmpty);
+    expect(
+      stepsOfSeed1.where((drawn) => drawn.accountDeletion != null),
+      isNotEmpty,
+    );
+    expect(
+      draw(4, count: 100).where((drawn) => drawn.databaseEvent != null),
+      isNotEmpty,
+    );
     for (final seed in [1, 2, 4]) {
       final sharing = [
         for (final drawn in draw(seed, count: 100)) drawn.sharing,

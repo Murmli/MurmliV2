@@ -8,6 +8,7 @@ import '../device/device_snapshot.dart';
 import 'device_observation.dart';
 import 'expected_rows.dart';
 import 'expected_state.dart';
+import 'failure_matcher.dart';
 import 'recorded_exchanges.dart';
 import 'run_checks.dart';
 
@@ -138,14 +139,6 @@ void main() {
     problems: problems,
     truncatedAnswerCount: truncatedAnswerCount,
     parkedCommands: recorder.book.parkedCommandsOf(name),
-  );
-
-  Matcher reports(List<String> texts) => throwsA(
-    isA<TestFailure>().having(
-      (failure) => failure.message,
-      'message',
-      allOf([for (final text in texts) contains(text)]),
-    ),
   );
 
   group('shown state', () {

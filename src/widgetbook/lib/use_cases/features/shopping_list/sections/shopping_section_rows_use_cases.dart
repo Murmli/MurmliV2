@@ -15,12 +15,7 @@ Widget _sectionRows(List<ShoppingItem> items, CardSliverVariant variant) =>
             items: items,
             isExpanded: true,
             variant: variant,
-            actions: (
-              onToggleChecked: (_) {},
-              onOpenMenu: (_) {},
-              onEdit: (_) {},
-              onDelete: (_) => Future.value(false),
-            ),
+            actions: inertItemActions,
           ),
         ),
       ],

@@ -5,6 +5,7 @@ import '../../device/device_snapshot.dart';
 import '../../recording/order/event_span.dart';
 import '../device_observation.dart';
 import '../expected_rows.dart';
+import '../failure_matcher.dart';
 import '../recorded_exchanges.dart';
 import 'concurrent_checks.dart';
 
@@ -112,14 +113,6 @@ void main() {
         ],
         isReceived: isReceived,
       );
-
-  Matcher reports(List<String> texts) => throwsA(
-    isA<TestFailure>().having(
-      (failure) => failure.message,
-      'message',
-      allOf([for (final text in texts) contains(text)]),
-    ),
-  );
 
   group('shown state', () {
     setUp(createList);

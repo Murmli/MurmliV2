@@ -42,12 +42,13 @@ Map<String, Object?> listBlock(
 
 Map<String, Object?> ownMember(String role, {bool ownershipOffered = false}) =>
     {
-      'memberId': 'own-member',
-      'name': 'Me',
+      ...serverMember(
+        'own-member',
+        name: 'Me',
+        isOwn: true,
+        ownershipOffered: ownershipOffered,
+      ),
       'role': role,
-      'state': 'active',
-      'isOwn': true,
-      'ownershipOffered': ownershipOffered,
     };
 
 Map<String, Object?> otherMember(
@@ -57,12 +58,9 @@ Map<String, Object?> otherMember(
   String state = 'active',
   bool ownershipOffered = false,
 }) => {
-  'memberId': memberId,
-  'name': name,
+  ...serverMember(memberId, name: name, ownershipOffered: ownershipOffered),
   'role': role,
   'state': state,
-  'isOwn': false,
-  'ownershipOffered': ownershipOffered,
 };
 
 Map<String, Object?> itemRecord(String itemId, {bool checked = false}) => {

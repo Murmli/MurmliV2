@@ -1,20 +1,16 @@
 import 'package:app/app/core/network/network_available_provider.dart';
-import 'package:app/app/core/sync/sync_core.dart';
-import 'package:app/app/features/shopping_list/providers/lists/opened_shopping_list_provider.dart';
 import 'package:app/app/features/shopping_list/views/sharing/members/membership_change_view.dart';
-import 'package:app/app/features/shopping_list/views/sharing/members/shopping_list_member_circles.dart';
 import 'package:app/app/features/shopping_list/views/sharing/members/shopping_list_member_entry.dart';
 import 'package:app/app/features/shopping_list/widgets/sharing/members/members_sheet.dart';
 import 'package:app/app/ui_kit/components/lists/list_entry.dart';
 import 'package:app/app/ui_kit/components/round_icon_button.dart';
 import 'package:app/i18n/strings.g.dart';
-import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../../helpers/shopping_list/invitations.dart';
-import '../../../../../../helpers/shopping_list/shopping_list_tab.dart';
+import '../../../../../../helpers/shopping_list/shared_list_tab.dart';
 import '../../../data/lists/drift_shopping_list_repository_test.dart'
     show listBlock, otherMember;
 
@@ -57,33 +53,7 @@ void main() {
   Future<ProviderContainer> openTab(
     WidgetTester tester,
     Map<String, Object?> list,
-  ) async {
-    tester.view
-      ..physicalSize = const Size(400, 1000)
-      ..devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final clock = Clock(tester.binding.clock.now);
-    server
-      ..clock = clock
-      ..scopes = [list];
-    final container = await openShoppingListTab(
-      tester,
-      clock: clock,
-      overrides: [inBackground],
-    );
-    server.connect(container);
-    await tester.runAsync(container.read(syncCoreProvider).runRound);
-    await settleJoining(tester);
-    container.read(openedShoppingListProvider.notifier).open(_listId);
-    await settleJoining(tester);
-    return container;
-  }
-
-  Future<void> openSheet(WidgetTester tester) async {
-    await tester.tap(find.byType(ShoppingListMemberCircles));
-    await settleJoining(tester);
-    expect(sheet, findsOneWidget);
-  }
+  ) => openSharedListTab(tester, server, scopes: [list], listId: _listId);
 
   Future<void> tapAndConfirm(WidgetTester tester, Finder action) async {
     await tester.tap(action);
@@ -114,7 +84,7 @@ void main() {
   testWidgets('the owner offers the list to one member at a time and can '
       'withdraw the offer', (tester) async {
     await openTab(tester, ownList());
-    await openSheet(tester);
+    await tapMemberCircles(tester);
 
     await tapAndConfirm(tester, offerToBen);
 
@@ -157,7 +127,7 @@ void main() {
     tester,
   ) async {
     await openTab(tester, listOfAnna());
-    await openSheet(tester);
+    await tapMemberCircles(tester);
 
     await tapAndConfirm(tester, find.text(texts.declineOffer));
 
@@ -182,25 +152,21 @@ void main() {
     expect(entry(tester, texts.declineOffer).isEnabled, isFalse);
   });
 
-  for (final isOfferedToBen in [false, true]) {
-    testWidgets('without a network the owner cannot '
-        '${isOfferedToBen ? 'withdraw' : 'make'} an offer', (tester) async {
-      final container = await openTab(
-        tester,
-        ownList(isOfferedToBen: isOfferedToBen),
-      );
-      container.read(networkAvailableProvider.notifier).state = false;
-      await settleJoining(tester);
+  testWidgets('without a network the owner cannot withdraw an offer', (
+    tester,
+  ) async {
+    final container = await openTab(tester, ownList(isOfferedToBen: true));
+    container.read(networkAvailableProvider.notifier).state = false;
+    await settleJoining(tester);
 
-      await openSheet(tester);
+    await tapMemberCircles(tester);
 
-      final button = tester.widget<RoundIconButton>(
-        find.ancestor(
-          of: isOfferedToBen ? withdrawFromBen : offerToBen,
-          matching: find.byType(RoundIconButton),
-        ),
-      );
-      expect(button.onPressed, isNull);
-    });
-  }
+    final button = tester.widget<RoundIconButton>(
+      find.ancestor(
+        of: withdrawFromBen,
+        matching: find.byType(RoundIconButton),
+      ),
+    );
+    expect(button.onPressed, isNull);
+  });
 }

@@ -16,8 +16,6 @@ typedef RandomAccountDeletion = ({
 /// Draws every value, used or not, from a sequence of its own, which leaves
 /// everything else the seed draws as it is.
 RandomAccountDeletion drawAccountDeletion(int seed) {
-  // This offset lets some of the default seeds 1 to 5 delete an account and
-  // leaves one without a clock jump, a restore and a deletion.
   final random = Random(seed + 8 * rawValues);
   return (
     occurrence: random.nextInt(rawValues),

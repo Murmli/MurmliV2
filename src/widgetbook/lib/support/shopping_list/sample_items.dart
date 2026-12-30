@@ -1,6 +1,7 @@
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
 import 'package:app/app/features/shopping_list/models/items/recipe_link.dart';
 import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
+import 'package:app/app/features/shopping_list/views/sections/shopping_section_rows.dart';
 
 const sampleEntryItemName = 'Milch';
 
@@ -8,6 +9,13 @@ const sampleEntryText = '2 Liter Milch';
 
 const sampleLongName =
     'Haferflocken kernig aus ökologischem Anbau, glutenfrei und ungesüßt';
+
+final ShoppingItemRowActions inertItemActions = (
+  onToggleChecked: (_) {},
+  onOpenMenu: (_) {},
+  onEdit: (_) {},
+  onDelete: (_) => Future.value(false),
+);
 
 ShoppingItem sampleShoppingItem({
   required String id,

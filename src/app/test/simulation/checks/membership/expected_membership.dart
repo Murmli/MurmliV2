@@ -54,6 +54,9 @@ typedef SharingView = ({
 
 typedef _Decision = ({String? rejection, bool isKnownToDevice});
 
+ScopeLoss _lossByDeletion(String userName, {required String deletedBy}) =>
+    userName == deletedBy ? ScopeLoss.byOwnAccount : ScopeLoss.byAnotherAccount;
+
 /// Who is in which shared list, who owns it and which invitations are open, as
 /// the rules of sharing demand it after the operations of all users. The limits
 /// for the members of a list and for the lists of a user are missing, because
@@ -267,12 +270,8 @@ class ExpectedMembership {
     _invitations.removeWhere((_, invitation) => invitation.scopeId == scopeId);
     for (final member in _membersByScope.remove(scopeId)!) {
       if (member.isActive) {
-        _losses[(
-          userName: member.userName,
-          scopeId: scopeId,
-        )] = member.userName == deletedBy
-            ? ScopeLoss.byOwnAccount
-            : ScopeLoss.byAnotherAccount;
+        _losses[(userName: member.userName, scopeId: scopeId)] =
+            _lossByDeletion(member.userName, deletedBy: deletedBy);
       }
     }
   }
@@ -310,9 +309,7 @@ class ExpectedMembership {
     required String deletedBy,
   }) => _activeMember(scopeId, userName) == null
       ? lossOf(userName, scopeId)
-      : userName == deletedBy
-      ? ScopeLoss.byOwnAccount
-      : ScopeLoss.byAnotherAccount;
+      : _lossByDeletion(userName, deletedBy: deletedBy);
 
   Map<String, Set<String>> get memberIdsByScope => {
     for (final MapEntry(key: scopeId, value: members)

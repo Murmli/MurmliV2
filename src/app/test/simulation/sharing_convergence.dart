@@ -1,3 +1,4 @@
+import 'package:app/app/core/database/app_database.dart';
 import 'package:app/app/core/identifiers/new_uuid.dart';
 import 'package:app/app/core/sync/sync_notice.dart';
 import 'package:app/app/features/shopping_list/models/sharing/members/membership_change.dart';
@@ -265,7 +266,6 @@ class _SharingFlow {
     }
   }
 
-  /// Like [_expectMembers].
   Future<void> _expectOffer({
     required bool isOpen,
     required SimulatedDevice changedBy,
@@ -298,7 +298,7 @@ class _SharingFlow {
   Future<void> _expectNoList(SimulatedDevice device) async {
     final snapshot = await readDeviceSnapshot(device.database);
     expect(
-      snapshot['shopping_lists'],
+      snapshot[$ShoppingListsTable.$name]!,
       isNot(contains(_listId)),
       reason: device.name,
     );
