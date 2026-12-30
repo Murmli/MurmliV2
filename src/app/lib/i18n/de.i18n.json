@@ -757,6 +757,94 @@
       "fillerItem": "Testartikel $number"
     }
   },
+  "credits": {
+    "title": "Credits",
+    "loading": "Deine Credits werden geladen …",
+    "balance": {
+      "own": "Dein Kontostand",
+      "family": "Kontostand deiner Familie",
+      "other": "Verfügbare Credits"
+    },
+    "amount": {
+      "plain": "${amount: decimalPattern}",
+      "added": "+${amount: decimalPattern}",
+      "removed": "−${amount: decimalPattern}"
+    },
+    "spokenAmount": {
+      "plain(plural)": {
+        "one": "${n: decimalPattern} Credit",
+        "other": "${n: decimalPattern} Credits"
+      },
+      "belowZero(plural)": {
+        "one": "minus ${n: decimalPattern} Credit",
+        "other": "minus ${n: decimalPattern} Credits"
+      },
+      "added(plural)": {
+        "one": "${n: decimalPattern} Credit gutgeschrieben",
+        "other": "${n: decimalPattern} Credits gutgeschrieben"
+      },
+      "removed(plural)": {
+        "one": "${n: decimalPattern} Credit abgezogen",
+        "other": "${n: decimalPattern} Credits abgezogen"
+      }
+    },
+    "outdated": {
+      "title": "Der Stand kann veraltet sein",
+      "lastFetched": "Zuletzt geladen: $time"
+    },
+    "notCovered": {
+      "title": "Gerade keine Credits verfügbar",
+      "hint": "Einträge, die du selbst anlegst, bearbeitet die KI deshalb im Moment nicht."
+    },
+    "validity": {
+      "section": "Gültigkeit",
+      "quota": "Kontingent",
+      "quotaEnd": "Zeitraum endet am ${date: DateFormat(\"dd.MM.yyyy\")}",
+      "expiry": "Verfall",
+      "expiryDate": "Am ${date: DateFormat(\"dd.MM.yyyy\")}"
+    },
+    "prices": "Preise",
+    "actions": {
+      "refineShoppingListItem": "KI-Bearbeitung eines Eintrags",
+      "other": "Andere Funktion"
+    },
+    "sharedLists": {
+      "title": "Geteilte Listen",
+      "hint": "Es zählen die Credits der Person, die den Eintrag gemacht hat, oder die ihrer Familie."
+    },
+    "history": {
+      "section": "Verlauf",
+      "loading": "Der Verlauf wird geladen …",
+      "empty": "Noch keine Buchungen",
+      "bookedAt": "${date: DateFormat(\"dd.MM.yyyy\")}, ${time: DateFormat(\"HH:mm\")}",
+      "kinds": {
+        "startingCredits": "Startguthaben",
+        "quota": "Kontingent",
+        "debit": "Abbuchung",
+        "reversal": "Rückbuchung",
+        "correction": "Korrektur",
+        "expiry": "Verfall",
+        "other": "Andere Buchung"
+      },
+      "expiryCauses": {
+        "date": "Verfallsdatum erreicht",
+        "subscription": "Wegen Abo oder Familie",
+        "storeRefund": "Erstattung durch den Store",
+        "other": "Anderer Grund"
+      },
+      "loadingOlder": "Ältere Buchungen werden geladen …",
+      "loadOlder": "Ältere Buchungen laden",
+      "loadOlderFailed": "Das hat nicht geklappt. Tippe, um es noch einmal zu versuchen."
+    },
+    "errors": {
+      "unansweredTitle": "Keine Verbindung",
+      "unansweredCredits": "Um deine Credits zu laden, brauchst du Internet.",
+      "unansweredHistory": "Der Verlauf braucht Internet.",
+      "failedTitle": "Der Server antwortet gerade nicht",
+      "failedHint": "Versuche es später noch einmal.",
+      "retry": "Noch einmal versuchen"
+    }
+  },
   "recordMarkers": {
     "onlyOnDevice": {
       "label": "Nur auf diesem Gerät",

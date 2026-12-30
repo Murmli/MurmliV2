@@ -757,6 +757,94 @@
       "fillerItem": "Test item $number"
     }
   },
+  "credits": {
+    "title": "Credits",
+    "loading": "Loading your credits …",
+    "balance": {
+      "own": "Your balance",
+      "family": "Your family's balance",
+      "other": "Available credits"
+    },
+    "amount": {
+      "plain": "${amount: decimalPattern}",
+      "added": "+${amount: decimalPattern}",
+      "removed": "−${amount: decimalPattern}"
+    },
+    "spokenAmount": {
+      "plain(plural)": {
+        "one": "${n: decimalPattern} credit",
+        "other": "${n: decimalPattern} credits"
+      },
+      "belowZero(plural)": {
+        "one": "minus ${n: decimalPattern} credit",
+        "other": "minus ${n: decimalPattern} credits"
+      },
+      "added(plural)": {
+        "one": "${n: decimalPattern} credit added",
+        "other": "${n: decimalPattern} credits added"
+      },
+      "removed(plural)": {
+        "one": "${n: decimalPattern} credit deducted",
+        "other": "${n: decimalPattern} credits deducted"
+      }
+    },
+    "outdated": {
+      "title": "This may be out of date",
+      "lastFetched": "Last loaded: $time"
+    },
+    "notCovered": {
+      "title": "No credits available right now",
+      "hint": "That's why the AI isn't processing entries you add yourself at the moment."
+    },
+    "validity": {
+      "section": "Validity",
+      "quota": "Allowance",
+      "quotaEnd": "Period ends on ${date: DateFormat(\"MMM d, y\")}",
+      "expiry": "Expiry",
+      "expiryDate": "On ${date: DateFormat(\"MMM d, y\")}"
+    },
+    "prices": "Prices",
+    "actions": {
+      "refineShoppingListItem": "AI processing of an entry",
+      "other": "Other feature"
+    },
+    "sharedLists": {
+      "title": "Shared lists",
+      "hint": "The credits of the person who added the entry count, or those of their family."
+    },
+    "history": {
+      "section": "History",
+      "loading": "Loading the history …",
+      "empty": "No bookings yet",
+      "bookedAt": "${date: DateFormat(\"MMM d, y\")}, ${time: DateFormat(\"h:mm a\")}",
+      "kinds": {
+        "startingCredits": "Starting credits",
+        "quota": "Allowance",
+        "debit": "Deduction",
+        "reversal": "Reversal",
+        "correction": "Correction",
+        "expiry": "Expiry",
+        "other": "Other booking"
+      },
+      "expiryCauses": {
+        "date": "Expiry date reached",
+        "subscription": "Due to subscription or family",
+        "storeRefund": "Refund by the store",
+        "other": "Another reason"
+      },
+      "loadingOlder": "Loading older bookings …",
+      "loadOlder": "Load older bookings",
+      "loadOlderFailed": "That didn't work. Tap to try again."
+    },
+    "errors": {
+      "unansweredTitle": "No connection",
+      "unansweredCredits": "You need internet to load your credits.",
+      "unansweredHistory": "The history needs internet.",
+      "failedTitle": "The server isn't responding right now",
+      "failedHint": "Please try again later.",
+      "retry": "Try again"
+    }
+  },
   "recordMarkers": {
     "onlyOnDevice": {
       "label": "Only on this device",

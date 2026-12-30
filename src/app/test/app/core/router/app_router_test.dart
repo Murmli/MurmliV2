@@ -6,6 +6,7 @@ import 'package:app/app/core/network/network_available_provider.dart';
 import 'package:app/app/core/router/app_router.dart';
 import 'package:app/app/core/sync/sync_core.dart';
 import 'package:app/app/core/sync/sync_round_outcome.dart';
+import 'package:app/app/features/credits/credits_page.dart';
 import 'package:app/app/features/home/home_page.dart';
 import 'package:app/app/features/home/home_tab.dart';
 import 'package:app/app/features/home/tabs/chat_page.dart';
@@ -98,6 +99,25 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(ShoppingCategoryOrderPage), findsNothing);
+        expect(find.byType(OnboardingPage), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'navigating to the credits page while signed out shows the onboarding '
+      'page',
+      (tester) async {
+        await pumpApp(tester);
+
+        unawaited(
+          tester
+              .element(find.byType(OnboardingPage))
+              .router
+              .push(const CreditsRoute()),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(CreditsPage), findsNothing);
         expect(find.byType(OnboardingPage), findsOneWidget);
       },
     );
