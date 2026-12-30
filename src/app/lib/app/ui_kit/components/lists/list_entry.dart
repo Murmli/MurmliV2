@@ -97,6 +97,15 @@ class ListEntry extends StatelessWidget {
       size: variant.checkIconSize,
       color: colors.primaryText,
     );
+    final end = !isSelected
+        ? trailing
+        : trailing == null
+        ? check
+        : Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: AppSpacing.space4,
+            children: [check, trailing],
+          );
     Widget tile = ListTile(
       contentPadding: variant.hasMenuMeasures ? InkOutset.contentPadding : null,
       leading:
@@ -125,14 +134,13 @@ class ListEntry extends StatelessWidget {
       textColor: titleColor == null
           ? null
           : WidgetStateColor.resolveWith((states) => colors.inkSecondary),
-      trailing: !isSelected
-          ? trailing
-          : trailing == null
-          ? check
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: AppSpacing.space4,
-              children: [check, trailing],
+      // CardGroup aligns the tile at the top, where a shorter end would sit above
+      // the center of the icon tile.
+      trailing: end == null
+          ? null
+          : ConstrainedBox(
+              constraints: BoxConstraints(minHeight: IconTileSize.small.edge),
+              child: Center(widthFactor: 1, heightFactor: 1, child: end),
             ),
       onTap: onTap,
     );

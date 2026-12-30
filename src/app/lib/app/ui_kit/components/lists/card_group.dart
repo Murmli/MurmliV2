@@ -28,7 +28,6 @@ class CardGroup extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final borderRadius = BorderRadius.circular(variant.radius);
-    final hasSeveralEntries = children.length > 1;
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: borderRadius,
@@ -38,25 +37,27 @@ class CardGroup extends StatelessWidget {
         color: colors.surface,
         borderRadius: borderRadius,
         clipBehavior: Clip.antiAlias,
-        child: Padding(
-          padding: EdgeInsetsDirectional.symmetric(
-            vertical: hasSeveralEntries ? 0 : AppSpacing.space8,
-          ),
-          child: ListTileTheme.merge(
-            minVerticalPadding: hasSeveralEntries ? AppSpacing.space12 : null,
-            minTileHeight: hasSeveralEntries ? _paddedIconTileHeight : null,
-            child: Column(
-              children: [
-                for (final (index, child) in children.indexed) ...[
-                  if (index > 0)
-                    const Divider(
-                      indent: AppSpacing.space16,
-                      endIndent: AppSpacing.space16,
-                    ),
-                  child,
-                ],
+        child: ListTileTheme.merge(
+          minVerticalPadding: AppSpacing.space12,
+          minTileHeight: _paddedIconTileHeight,
+          titleAlignment: ListTileTitleAlignment.top,
+          child: Column(
+            children: [
+              for (final (index, child) in children.indexed) ...[
+                if (index > 0)
+                  const Divider(
+                    indent: AppSpacing.space16,
+                    endIndent: AppSpacing.space16,
+                  ),
+                // A ListTile with a subtitle ignores minTileHeight in its layout.
+                ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: _paddedIconTileHeight,
+                  ),
+                  child: child,
+                ),
               ],
-            ),
+            ],
           ),
         ),
       ),

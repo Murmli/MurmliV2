@@ -7,7 +7,9 @@ import 'package:app/app/features/settings/account_page.dart';
 import 'package:app/app/features/settings/providers/external_url_launcher_provider.dart';
 import 'package:app/app/features/settings/settings_page.dart';
 import 'package:app/app/features/settings/widgets/about_section.dart';
+import 'package:app/app/ui_kit/components/icon_tile.dart';
 import 'package:app/app/ui_kit/components/inputs/theme_mode_toggle.dart';
+import 'package:app/app/ui_kit/components/lists/card_group.dart';
 import 'package:app/app/ui_kit/foundations/app_haptics.dart';
 import 'package:app/app/ui_kit/foundations/app_theme.dart';
 import 'package:app/i18n/strings.g.dart';
@@ -74,6 +76,33 @@ void main() {
           tester.getTopLeft(find.text(section).first).dy,
       ];
       expect(sectionTops, orderedEquals([...sectionTops]..sort()));
+    });
+
+    testWidgets('the first element of every card keeps 12 to its top edge', (
+      tester,
+    ) async {
+      tester.view
+        ..physicalSize = const Size(400, 2000)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await openSettings(tester);
+
+      final cards = find.byType(CardGroup);
+      final elements = find.byWidgetPredicate(
+        (widget) => widget is IconTile || widget is ThemeModeToggle,
+      );
+      expect(find.byType(AboutSection), findsOneWidget);
+      expect([
+        for (var index = 0; index < cards.evaluate().length; index++)
+          tester
+                  .getTopLeft(
+                    find
+                        .descendant(of: cards.at(index), matching: elements)
+                        .first,
+                  )
+                  .dy -
+              tester.getTopLeft(cards.at(index)).dy,
+      ], everyElement(12));
     });
 
     testWidgets(
