@@ -176,7 +176,7 @@ Der Stand (`SyncStatus` aus `currentSyncStatusProvider`) gilt für die ganze App
 | Stand | Wann | Symbol | Text |
 | --- | --- | --- | --- |
 | `offline` | das System meldet kein Netz | `cloud_off`, orange | „Offline · 3 von 20 erledigt“ |
-| `failing` | `backingOff`, `waitingForServer` oder `stopped`, danach auch während `syncing` und `paused`, denn jede Wiederholung läuft über `syncing`; er endet erst mit `idle` oder `connected` | `cloud_alert`, orange | „Nicht abgeglichen · 3 von 20 erledigt“ |
+| `failing` | `backingOff`, `waitingForServer` oder `stopped`, danach auch während `syncing` und `paused`, denn jede Wiederholung läuft über `syncing`; er endet erst mit `idle`, `connected` oder ohne Netz, dann gilt `offline` | `cloud_alert`, orange | „Nicht abgeglichen · 3 von 20 erledigt“ |
 | `waiting` | mindestens eine Änderung wartet | `cloud_upload`, orange | „2 warten · 3 von 20 erledigt“ |
 | `syncing` | eine Runde läuft | `cloud_sync` | „3 von 20 erledigt“ |
 | `synced` | sonst | `cloud_done` | „3 von 20 erledigt“ |
