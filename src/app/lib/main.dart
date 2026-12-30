@@ -32,7 +32,7 @@ Future<void> main() async {
     talker.handle(error, stack);
     return true;
   };
-  LicenseRegistry.addLicense(_fontLicenses);
+  LicenseRegistry.addLicense(_assetLicenses);
 
   final sharedPreferences = await SharedPreferencesWithCache.create(
     cacheOptions: const SharedPreferencesWithCacheOptions(
@@ -64,14 +64,16 @@ Future<void> main() async {
   );
 }
 
-Stream<LicenseEntry> _fontLicenses() async* {
-  const fontLicenses = [
+Stream<LicenseEntry> _assetLicenses() async* {
+  const assetLicenses = [
     ('Bricolage Grotesque', 'assets/fonts/BricolageGrotesque-OFL.txt'),
     ('Google Sans', 'assets/fonts/GoogleSans-OFL.txt'),
     ('Plus Jakarta Sans', 'assets/fonts/PlusJakartaSans-OFL.txt'),
+    ('Lucide', 'assets/icons/categories/Lucide-LICENSE.txt'),
+    ('Lucide Lab', 'assets/icons/categories/LucideLab-LICENSE.txt'),
   ];
-  for (final (fontName, licenseAsset) in fontLicenses) {
+  for (final (assetName, licenseAsset) in assetLicenses) {
     final licenseText = await rootBundle.loadString(licenseAsset);
-    yield LicenseEntryWithLineBreaks([fontName], licenseText);
+    yield LicenseEntryWithLineBreaks([assetName], licenseText);
   }
 }
