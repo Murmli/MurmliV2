@@ -243,7 +243,8 @@ class DeviceActions {
             await undo.deleteItem(item.id, offer: offer);
             effects.expectDeletionHold(
               item.id,
-              isHeld: item.checked || !rawness.isRefinedByServer,
+              isHeld: !rawness.isRefinedByServer,
+              hold: deletionCommandHold(offer),
               before: previousHold,
               after: undo.remainingHold,
             );

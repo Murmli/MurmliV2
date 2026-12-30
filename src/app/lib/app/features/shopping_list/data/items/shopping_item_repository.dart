@@ -48,8 +48,8 @@ abstract interface class ShoppingItemRepository {
   });
 
   /// Queues one delete for every id the device knows and skips the others.
-  /// [hold] works as in [setChecked], except for open items the server may
-  /// refine: their deletion is sent at once and cannot be withdrawn.
+  /// [hold] works as in [setChecked], except for raw items that may still be
+  /// open on the server: their deletion is sent at once and cannot be withdrawn.
   Future<HeldShoppingWrite> deleteItems(
     Iterable<String> itemIds, {
     Duration? hold,

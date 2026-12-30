@@ -428,11 +428,13 @@ void main() {
   });
 
   schedulerTest('a command exempt from the hold of its write goes out after '
-      '300 ms with the earlier held command of its record, the other held '
-      'command at the end of its hold', (async, harness) {
+      '300 ms with the earlier held command of its record and moves the other '
+      'held command to the end of its hold', (async, harness) {
     startScheduler(async, harness);
     writeHeldNote(async, harness, 'note-a', const Duration(seconds: 2));
     writeHeldNote(async, harness, 'note-b', const Duration(seconds: 2));
+    async.elapse(const Duration(seconds: 1));
+    const deletionHold = Duration(seconds: 5);
     settle(
       async,
       harness.core.write(
@@ -442,7 +444,7 @@ void main() {
           recordId: 'note-a',
           exemptFromHold: true,
         ),
-        hold: const Duration(seconds: 5),
+        hold: deletionHold,
       ),
     );
     final commands = settle(async, harness.readCommands());
@@ -451,11 +453,7 @@ void main() {
       ..answerApplyingAll(token: 'third-token');
 
     expectRequestsAfter(async, harness, writeDelay);
-    expectRequestsAfter(
-      async,
-      harness,
-      const Duration(seconds: 2) - writeDelay,
-    );
+    expectRequestsAfter(async, harness, deletionHold - writeDelay);
     final [creationA, creationB, deletionA] = [
       for (final command in commands) command.id,
     ];

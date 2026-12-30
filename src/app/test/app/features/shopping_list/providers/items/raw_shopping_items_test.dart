@@ -192,6 +192,71 @@ void main() {
       expect(await harness.readCommands(), hasLength(1));
       expect(await readLastFields(), containsPair('freeText', true));
     });
+
+    test('a raw item extends the hold of an earlier deletion, so one undo '
+        'still takes that one back', () async {
+      await startWithItems([
+        serverItem('normal', name: 'Bread'),
+        serverItem('raw', aiPending: true),
+      ]);
+      final normalDeletion = await deleteHeld(['normal']);
+      harness.now = harness.now.add(const Duration(seconds: 4));
+      final rawDeletion = await deleteHeld(['raw']);
+      harness.now = harness.now.add(const Duration(seconds: 4));
+
+      expect(await runRound(), rawDeletion.commandIds);
+      await undo(normalDeletion.join(rawDeletion));
+
+      final items = {for (final item in await readItems()) item.name: item.id};
+      expect(items.keys, unorderedEquals(['Bread', 'Milk']));
+      expect(items['Bread'], 'normal');
+    });
+
+    test('a raw item whose held check the server does not know is sent at '
+        'once with the check, and the undo creates it as a raw and checked '
+        'item', () async {
+      await startWithItems([serverItem('raw', aiPending: true)]);
+      final check = (await actions.checkHeld('raw') as ShoppingWritten).held!;
+
+      final deletion = await deleteHeld(['raw']);
+
+      expect(await runRound(), [...check.commandIds, ...deletion.commandIds]);
+      await undo(deletion);
+      final fields = await readLastFields();
+      expect(fields, containsPair('freeText', true));
+      expect(fields, containsPair('checked', true));
+    });
+
+    for (final (description, checked) in [
+      ('checked', [true]),
+      ('reopened and checked again', [true, false, true]),
+    ]) {
+      test('an entry that was never sent and then $description is sent at '
+          'once', () async {
+        await startWithItems(const []);
+        final item = await enter('bananen, brot');
+        for (final value in checked) {
+          await actions.setChecked(item.id, checked: value);
+        }
+
+        await deleteHeld([item.id]);
+
+        final commands = await harness.readCommands();
+        expect(commands, hasLength(checked.length + 2));
+        expect(await runRound(), [for (final command in commands) command.id]);
+      });
+    }
+
+    test('a raw item whose check the server has answered stays held '
+        'back', () async {
+      await startWithItems([serverItem('raw', aiPending: true)]);
+      await actions.setChecked('raw', checked: true);
+      expect(await runRound(), hasLength(1));
+
+      await deleteHeld(['raw']);
+
+      expect(await runRound(), isEmpty);
+    });
   });
 
   group('undoing the deletion of an entry that was never sent', () {
@@ -259,15 +324,18 @@ void main() {
     });
   });
 
-  test('undoing one deletion of a raw and a normal item after both were sent '
-      'creates only the raw one as a raw item', () async {
+  test('one deletion of a raw and a normal item holds only the normal one '
+      'back, and undoing it after both were sent creates only the raw one as a '
+      'raw item', () async {
     await startWithItems([
       serverItem('normal', name: 'Bread'),
       serverItem('raw', aiPending: true),
     ]);
     final deletion = await deleteHeld(['normal', 'raw']);
+    final [normalDelete, rawDelete] = deletion.commandIds;
+    expect(await runRound(), [rawDelete]);
     harness.now = harness.now.add(deletionHold);
-    expect(await runRound(), deletion.commandIds);
+    expect(await runRound(), [normalDelete]);
 
     await undo(deletion);
 

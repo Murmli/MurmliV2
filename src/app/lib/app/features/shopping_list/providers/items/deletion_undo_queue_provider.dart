@@ -7,8 +7,8 @@ import '../lists/opened_shopping_list_provider.dart';
 
 part 'deletion_undo_queue_provider.g.dart';
 
-/// The held deletions that the user can still undo together, with the items
-/// they removed.
+/// The deletions that the user can still undo together, with the items they
+/// removed. Those of raw items may already have been sent.
 @Riverpod(keepAlive: true)
 class DeletionUndoQueue extends _$DeletionUndoQueue {
   @override

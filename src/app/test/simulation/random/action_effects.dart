@@ -13,8 +13,9 @@ import '../notes/note_data_type.dart';
 import '../notes/note_row.dart';
 
 /// What the deletion of an item means for the AI of the server:
-/// [isRefinedByServer] while the server may still refine the item, [staysRaw]
-/// if an undo has to create it anew as a raw one.
+/// [isRefinedByServer] while the server may still refine the item because it is
+/// raw and may be open there, [staysRaw] if an undo has to create it anew as a
+/// raw one.
 typedef ItemRawness = ({bool isRefinedByServer, bool staysRaw});
 
 /// Compares the local database with what an action of the user should have
@@ -117,16 +118,19 @@ class ActionEffects {
       for (final command in await _readCommandsOf(itemId))
         (kind: command.kind, fields: _fieldsOf(command)),
     ];
-    final isRefinedByServer =
+    final isRaw =
         row.aiPending ||
         waiting.any(
           (command) =>
               command.kind == 'create' && command.fields['freeText'] == true,
         );
     return (
-      isRefinedByServer: isRefinedByServer,
+      isRefinedByServer:
+          isRaw &&
+          (!row.checked ||
+              waiting.any((command) => command.fields.containsKey('checked'))),
       staysRaw:
-          isRefinedByServer &&
+          isRaw &&
           !waiting.any(
             (command) =>
                 command.kind == 'setFields' &&
@@ -135,20 +139,26 @@ class ActionEffects {
     );
   }
 
-  /// [before] and [after] are what remained of the hold around the deletion.
-  /// Every held write starts the hold of the device or moves its end.
+  /// [before] and [after] are what remained of the hold around the deletion with
+  /// an undo for [hold]. Both kinds move the end of a running hold, but only a
+  /// held deletion starts one. A deletion sent at once ends the hold when it
+  /// takes the last held command along.
   void expectDeletionHold(
     String itemId, {
     required bool isHeld,
+    required Duration hold,
     required Duration? before,
     required Duration? after,
-  }) => expect(
-    after,
-    isHeld ? isNotNull : anyOf(isNull, before),
-    reason:
-        '$deviceName: the hold after deleting item $itemId, which has to be '
-        '${isHeld ? 'held' : 'sent at once'}',
-  );
+  }) {
+    final movedEnd = before != null && before > hold ? before : hold;
+    expect(
+      after,
+      isHeld ? movedEnd : anyOf([isNull, if (before != null) movedEnd]),
+      reason:
+          '$deviceName: the hold after deleting item $itemId, which has to be '
+          '${isHeld ? 'held' : 'sent at once'}',
+    );
+  }
 
   /// Expects each of [deletedItems] back under its old id or created anew,
   /// those of [rawItemIds] as raw ones. The app refuses the whole undo if one of

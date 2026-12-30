@@ -14,9 +14,9 @@ const _contentFields = {
   shoppingListItemCategoryField,
 };
 
-/// Queues one delete for each of [items]. An open item the AI of the server
-/// may refine is never held back: until the server knows of the deletion, it
-/// could still turn the item into several.
+/// Queues one delete for each of [items]. An item the AI of the server may
+/// refine is never held back: until the server knows of the deletion, it could
+/// still turn the item into several.
 Future<HeldShoppingWrite> deleteStoredItems(
   SyncWriteTransaction transaction,
   List<ShoppingItem> items,
@@ -37,7 +37,8 @@ Future<HeldShoppingWrite> deleteStoredItems(
         dataType: _itemType,
         scopeId: item.listId,
         recordId: item.id,
-        exemptFromHold: isRawOnServer && !item.checked,
+        exemptFromHold:
+            isRawOnServer && _mayBeOpenOnServer(item, queuedCommands),
       ),
     );
   }
@@ -59,6 +60,18 @@ bool _isRawOnServer(
       (command) =>
           command.kind == SyncCommandKind.create &&
           command.fields?[shoppingListItemFreeTextField] == true,
+    );
+
+/// A waiting check mark leaves the item open on the server until the server has
+/// answered it.
+bool _mayBeOpenOnServer(
+  ShoppingItem item,
+  List<SyncQueuedCommand> queuedCommands,
+) =>
+    !item.checked ||
+    queuedCommands.any(
+      (command) =>
+          command.fields?.containsKey(shoppingListItemCheckedField) ?? false,
     );
 
 bool _changesContent(SyncQueuedCommand command) =>

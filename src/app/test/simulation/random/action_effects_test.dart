@@ -287,7 +287,12 @@ void main() {
       ),
     ]) {
       test(description, () async {
-        await insertItems([_rawMilk.copyWith(aiPending: aiPending)]);
+        await insertItems([
+          _rawMilk.copyWith(
+            aiPending: aiPending,
+            checked: change?.containsKey('checked'),
+          ),
+        ]);
         if (hasRawCreate) {
           await queueRawCreate('raw');
         }
@@ -298,10 +303,20 @@ void main() {
         expect(await effects.readRawness('raw'), expected);
       });
     }
+
+    test('a raw item the server knows as checked', () async {
+      await insertItems([_rawMilk.copyWith(aiPending: true, checked: true)]);
+
+      expect(await effects.readRawness('raw'), (
+        isRefinedByServer: false,
+        staysRaw: true,
+      ));
+    });
   });
 
   group('expectDeletionHold', () {
     const earlier = Duration(seconds: 1);
+    const hold = Duration(seconds: 5);
     const later = Duration(seconds: 7);
 
     void expectHold({
@@ -311,27 +326,39 @@ void main() {
     }) => effects.expectDeletionHold(
       'milk',
       isHeld: isHeld,
+      hold: hold,
       before: before,
       after: after,
     );
 
-    test('a deletion sent at once starts and extends no hold', () {
+    void expectFailure({
+      required bool isHeld,
+      Duration? before,
+      Duration? after,
+    }) => expect(
+      () => expectHold(isHeld: isHeld, before: before, after: after),
+      failsWith(['device a: the hold after deleting item milk']),
+    );
+
+    test('a deletion sent at once starts no hold', () {
       expectHold(isHeld: false);
-      expectHold(isHeld: false, before: earlier, after: earlier);
-      for (final before in [null, earlier]) {
-        expect(
-          () => expectHold(isHeld: false, before: before, after: later),
-          failsWith(['device a: the hold after deleting item milk']),
-        );
-      }
+      expectFailure(isHeld: false, after: hold);
     });
 
-    test('a held deletion needs a hold', () {
-      expectHold(isHeld: true, after: later);
-      expect(
-        () => expectHold(isHeld: true),
-        failsWith(['device a: the hold after deleting item milk']),
-      );
+    test('a deletion sent at once moves the end of a running hold or ends '
+        'it', () {
+      expectHold(isHeld: false, before: earlier, after: hold);
+      expectHold(isHeld: false, before: later, after: later);
+      expectHold(isHeld: false, before: earlier);
+      expectFailure(isHeld: false, before: earlier, after: earlier);
+    });
+
+    test('a held deletion starts a hold or moves its end', () {
+      expectHold(isHeld: true, after: hold);
+      expectHold(isHeld: true, before: earlier, after: hold);
+      expectHold(isHeld: true, before: later, after: later);
+      expectFailure(isHeld: true);
+      expectFailure(isHeld: true, before: earlier, after: earlier);
     });
   });
 

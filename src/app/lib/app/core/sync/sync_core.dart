@@ -164,7 +164,8 @@ class SyncCore {
   /// With [hold], rounds leave the queued commands out until [hold] has
   /// passed, so [withdraw] can take them back before the server sees them.
   /// Every held write moves the end of all held commands, which are released
-  /// together. Commands exempt from the hold are sent as if the write had none.
+  /// together. Commands exempt from the hold are sent as if the write had none,
+  /// but the write still moves the end of the commands held before.
   Future<T> write<T>(
     Future<T> Function(SyncWriteTransaction transaction) action, {
     Duration? hold,
@@ -202,8 +203,12 @@ class SyncCore {
           if (!exemptRecordIds.contains(record.recordId)) commandId: record,
       };
       // Held before the commit, so no round reads the commands unheld.
-      if (hold != null && commandsToHold.isNotEmpty) {
-        _holds.hold(commandsToHold, hold);
+      if (hold != null && queuedCommands.isNotEmpty) {
+        if (commandsToHold.isEmpty) {
+          _holds.extend(hold);
+        } else {
+          _holds.hold(commandsToHold, hold);
+        }
       }
       return (
         result,
