@@ -7,6 +7,7 @@ import { AiUsage } from "./ai-usage/ai-usage/ai-usage";
 import { NotFound } from "./not-found/not-found";
 import { Settings } from "./settings/settings/settings";
 import { Start } from "./start/start";
+import { AccountAiUsage } from "./users/account-ai-usage/account-ai-usage";
 import { AccountCredits } from "./users/account-credits/account-credits";
 import { hasAccountId } from "./users/account-id";
 import { AccountLocks } from "./users/account-locks/account-locks";
@@ -43,6 +44,11 @@ export const routes: Routes = [
 							// Null when the page is already gone, such as with the end of the session
 							(page: AccountCredits | null) => page?.confirmLeave() ?? true,
 						],
+					},
+					{
+						path: "ki-nutzung",
+						component: AccountAiUsage,
+						title: "KI-Nutzung",
 					},
 					{ path: "rolle", component: AccountRole, title: "Rolle" },
 					{ path: "sperren", component: AccountLocks, title: "Sperren" },

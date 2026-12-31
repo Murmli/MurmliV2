@@ -1,3 +1,5 @@
+import type { Period } from "../shared/period";
+
 /** The balance is always the one of the account itself, also while somebody else pays for it. */
 export interface Account {
 	readonly accountId: string;
@@ -48,6 +50,13 @@ export interface AccountLockDetails {
 /** An account with the role cannot be locked. */
 export interface WholeAccountLockDetails extends AccountLockDetails {
 	readonly hasAdminRole: boolean;
+}
+
+/** Counts the orders to the AI that the account has triggered, whoever paid for them. */
+export interface AccountAiUsage extends Period {
+	readonly orders: number;
+	/** Every day of the period, also those without orders. */
+	readonly days: readonly { readonly day: string; readonly orders: number }[];
 }
 
 /** A negative amount is a deduction. */

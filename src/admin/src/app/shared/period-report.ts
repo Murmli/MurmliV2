@@ -73,6 +73,7 @@ export function withPeriodReport<Report extends Period>(
 				hasTodayFailed: () => _defaultReport.error() !== undefined,
 				isLoading: () => current().isLoading(),
 				hasFailed: () => current().error() !== undefined && !isAddressRefused(),
+				_errors: () => [_defaultReport.error(), _addressReport.error()],
 			};
 		}),
 		withMethods(
