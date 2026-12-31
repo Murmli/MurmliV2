@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Murmli.Backend.Api.Database;
 using Murmli.Backend.Data;
 using Murmli.Backend.Data.Billing;
 using Murmli.Backend.Data.Extensions;
@@ -11,7 +12,7 @@ namespace Murmli.Backend.Api.SharedSubscriptions;
 
 internal sealed partial class SharedSubscriptionCleanupContributor(
     MurmliDbContext context,
-    SharedSubscriptionUnits units,
+    DatabaseUnits units,
     IOptions<SyncOptions> options,
     ILogger<SharedSubscriptionCleanupContributor> logger
 ) : ISyncCleanupContributor
