@@ -51,6 +51,7 @@
 						<app-no-access [accountId]="state.accountId" />
 					}
 					@case ("granted") {
+						<app-ai-pause-notice />
 						<router-outlet />
 					}
 				}

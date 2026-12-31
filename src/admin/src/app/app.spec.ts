@@ -29,6 +29,7 @@ import {
 	refuse,
 	settle,
 } from "../testing/page";
+import type { AiPauseDetails } from "./ai-pause/ai-pause-details";
 import { App } from "./app";
 import { Session } from "./session/session";
 import type { SettingList } from "./settings/setting";
@@ -388,6 +389,42 @@ describe("App", () => {
 
 		expect(page.querySelector("main h1")?.textContent).toBe("Einstellungen");
 		expect(document.activeElement).toBe(findLink("Einstellungen"));
+	});
+
+	it("says above the pages of the AI that it is paused until a person starts it again", async () => {
+		const pauseUrl = `${apiOrigin}/v1/admin/ai/pause`;
+		const readNotice = () => readTexts("main > app-ai-pause-notice p");
+		const paused = {
+			isPaused: true,
+			appliesWithinSeconds: 65,
+			changes: [],
+		} satisfies AiPauseDetails;
+		const started = { ...paused, isPaused: false } satisfies AiPauseDetails;
+		await signIn();
+		await follow("Modelle");
+		await answer(backend.expectOne(pauseUrl), paused);
+
+		expect(readNotice()).toEqual([
+			"Die KI pausiert für alle Konten. Zur KI-Pause",
+		]);
+
+		await follow("Zur KI-Pause");
+		await answer(backend.expectOne(pauseUrl), paused);
+
+		expect(page.querySelector("main h1")?.textContent).toBe("KI-Pause");
+		expect(readNotice()).toEqual([]);
+
+		fill(page.querySelectorAll<HTMLInputElement>("form input")[0], "Behoben");
+		await settle();
+		await click("KI wieder starten");
+		await click("Starten");
+		await answer(backend.expectOne(`${pauseUrl}-changes`), started);
+		await answer(backend.expectOne(pauseUrl), started);
+		await follow("Übersicht");
+		await answer(backend.expectOne(pauseUrl), started);
+
+		expect(page.querySelector("main h1")?.textContent).toBe("Übersicht");
+		expect(readNotice()).toEqual([]);
 	});
 
 	it("closes an open confirmation without sending anything when the session ends", async () => {

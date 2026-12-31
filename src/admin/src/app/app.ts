@@ -12,6 +12,7 @@ import { HlmButtonImports } from "@spartan-ng/helm/button";
 import { HlmSeparatorImports } from "@spartan-ng/helm/separator";
 import { HlmSidebarImports, HlmSidebarService } from "@spartan-ng/helm/sidebar";
 import { AccountMenu } from "./layout/account-menu/account-menu";
+import { AiPauseNotice } from "./layout/ai-pause-notice/ai-pause-notice";
 import { Breadcrumbs } from "./layout/breadcrumbs/breadcrumbs";
 import { Navigation } from "./layout/navigation/navigation";
 import { NoAccess } from "./no-access/no-access";
@@ -24,6 +25,7 @@ import { SignIn } from "./sign-in/sign-in/sign-in";
 @Component({
 	imports: [
 		AccountMenu,
+		AiPauseNotice,
 		Breadcrumbs,
 		HlmButtonImports,
 		HlmSeparatorImports,

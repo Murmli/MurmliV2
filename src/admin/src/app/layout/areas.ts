@@ -21,6 +21,18 @@ interface Area {
 	readonly pages: readonly Page[];
 }
 
+/** Its pages show when the AI is paused, see `AiPauseNotice`. */
+export const aiArea: Area = {
+	label: "KI",
+	pages: [
+		{ path: "/ki-verbrauch", label: "Verbrauch", icon: lucideChartColumn },
+		{ path: "/ki-preise", label: "Preise", icon: lucideCircleDollarSign },
+		{ path: "/ki-modelle", label: "Modelle", icon: lucideCpu },
+		{ path: "/ki-schluessel", label: "Schlüssel", icon: lucideKeyRound },
+		{ path: "/ki-pause", label: "Pause", icon: lucideCirclePause },
+	],
+};
+
 /** In the order of the sidebar. The breadcrumbs read the same list. */
 export const areas: readonly Area[] = [
 	{
@@ -39,14 +51,5 @@ export const areas: readonly Area[] = [
 			},
 		],
 	},
-	{
-		label: "KI",
-		pages: [
-			{ path: "/ki-verbrauch", label: "Verbrauch", icon: lucideChartColumn },
-			{ path: "/ki-preise", label: "Preise", icon: lucideCircleDollarSign },
-			{ path: "/ki-modelle", label: "Modelle", icon: lucideCpu },
-			{ path: "/ki-schluessel", label: "Schlüssel", icon: lucideKeyRound },
-			{ path: "/ki-pause", label: "Pause", icon: lucideCirclePause },
-		],
-	},
+	aiArea,
 ];
