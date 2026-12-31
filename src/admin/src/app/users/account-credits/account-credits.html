@@ -24,7 +24,7 @@
 				</p>
 			</div>
 		}
-		@if (store.isLocked()) {
+		@if (store.isRefundLocked()) {
 			<div hlmCardContent>
 				@if (status() === "locked") {
 					<p role="alert" appMessage="error" class="mb-3">Das Konto ist inzwischen nach einer Erstattung gesperrt. Es wurde nichts gebucht.</p>
@@ -46,8 +46,8 @@
 	}
 </section>
 @if (account && store.corrections()) {
-	<div class="mt-6 grid items-start gap-6" [class]="store.isLocked() ? '' : '@5xl/page:grid-cols-2'">
-		@if (!store.isLocked()) {
+	<div class="mt-6 grid items-start gap-6" [class]="store.isRefundLocked() ? '' : '@5xl/page:grid-cols-2'">
+		@if (!store.isRefundLocked()) {
 			<section hlmCard>
 				<div hlmCardHeader>
 					<h2 hlmCardTitle class="font-semibold">Neue Korrektur</h2>

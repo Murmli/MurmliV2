@@ -51,7 +51,7 @@ export const AccountCreditsStore = signalStore(
 		_unanswered: [],
 	}),
 	withComputed(({ _unanswered }, { account } = inject(AccountStore)) => ({
-		isLocked: () => account()?.isRefundLocked ?? false,
+		isRefundLocked: () => account()?.isRefundLocked ?? false,
 		hasUnanswered: () => _unanswered().length > 0,
 	})),
 	withMethods(

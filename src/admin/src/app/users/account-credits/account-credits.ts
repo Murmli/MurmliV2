@@ -137,7 +137,7 @@ export class AccountCredits implements OnInit {
 		// Each of these replaces or disables what may have held the focus, the heading stays
 		effect(() => {
 			this.store.hasFailed();
-			this.store.isLocked();
+			this.store.isRefundLocked();
 			this.isBusy();
 			this.isReloading();
 			untracked(() => {
@@ -200,7 +200,7 @@ export class AccountCredits implements OnInit {
 			obstacle !== null ||
 			correction === null ||
 			this.accountStore.isMissing() ||
-			this.store.isLocked()
+			this.store.isRefundLocked()
 		) {
 			return;
 		}
