@@ -25,6 +25,7 @@ const _placeholderRowCount = 6;
 
 class CreditsView extends HookWidget {
   const CreditsView({
+    required this.subscriptionCard,
     required this.state,
     required this.fetchedAtLabel,
     required this.history,
@@ -34,6 +35,8 @@ class CreditsView extends HookWidget {
     super.key,
   });
 
+  /// Shows in every [state], because it does not depend on the credits.
+  final Widget subscriptionCard;
   final CreditsState state;
 
   /// When the credits shown were fetched, `null` without any.
@@ -59,72 +62,84 @@ class CreditsView extends HookWidget {
         backgroundColor: colors.surface,
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          slivers: switch (state) {
-            CreditsUnread() || CreditsLoading() => [
-              SliverPadding(
-                padding: const EdgeInsetsDirectional.symmetric(
-                  horizontal: AppSpacing.screenMargin,
-                  vertical: AppSpacing.space8,
-                ),
-                sliver: SliverToBoxAdapter(
-                  child: Semantics(
-                    liveRegion: true,
-                    label: texts.loading,
-                    child: const PlaceholderRows(count: _placeholderRowCount),
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsetsDirectional.fromSTEB(
+                AppSpacing.screenMargin,
+                AppSpacing.space8,
+                AppSpacing.screenMargin,
+                AppSpacing.space4,
+              ),
+              sliver: SliverToBoxAdapter(child: subscriptionCard),
+            ),
+            ...switch (state) {
+              CreditsUnread() || CreditsLoading() => [
+                SliverPadding(
+                  padding: const EdgeInsetsDirectional.symmetric(
+                    horizontal: AppSpacing.screenMargin,
+                    vertical: AppSpacing.space8,
+                  ),
+                  sliver: SliverToBoxAdapter(
+                    child: Semantics(
+                      liveRegion: true,
+                      label: texts.loading,
+                      child: const PlaceholderRows(count: _placeholderRowCount),
+                    ),
                   ),
                 ),
-              ),
-            ],
-            CreditsUnavailable(:final reason) => [
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: StatusMessage(
-                  icon: Symbols.cloud_off_rounded,
-                  title: switch (reason) {
-                    CreditsFailureReason.unanswered =>
-                      texts.errors.unansweredTitle,
-                    CreditsFailureReason.failed => texts.errors.failedTitle,
-                  },
-                  hint: switch (reason) {
-                    CreditsFailureReason.unanswered =>
-                      texts.errors.unansweredCredits,
-                    CreditsFailureReason.failed => texts.errors.failedHint,
-                  },
-                  actionLabel: texts.errors.retry,
-                  onAction: retry,
-                ),
-              ),
-            ],
-            CreditsAvailable(:final snapshot, :final mayBeOutdated) => [
-              SliverPadding(
-                padding: const EdgeInsetsDirectional.fromSTEB(
-                  AppSpacing.screenMargin,
-                  AppSpacing.space8,
-                  AppSpacing.screenMargin,
-                  AppSpacing.space8,
-                ),
-                sliver: SliverToBoxAdapter(
-                  child: _CreditsSummary(
-                    credits: snapshot.credits,
-                    outdatedSince: mayBeOutdated ? fetchedAtLabel : null,
+              ],
+              CreditsUnavailable(:final reason) => [
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: StatusMessage(
+                    icon: Symbols.cloud_off_rounded,
+                    title: switch (reason) {
+                      CreditsFailureReason.unanswered =>
+                        texts.errors.unansweredTitle,
+                      CreditsFailureReason.failed => texts.errors.failedTitle,
+                    },
+                    hint: switch (reason) {
+                      CreditsFailureReason.unanswered =>
+                        texts.errors.unansweredCredits,
+                      CreditsFailureReason.failed => texts.errors.failedHint,
+                    },
+                    actionLabel: texts.errors.retry,
+                    onAction: retry,
                   ),
                 ),
-              ),
-              SliverPadding(
-                padding: EdgeInsetsDirectional.only(
-                  start: AppSpacing.screenMargin,
-                  end: AppSpacing.screenMargin,
-                  bottom:
-                      MediaQuery.paddingOf(context).bottom + AppSpacing.space32,
+              ],
+              CreditsAvailable(:final snapshot, :final mayBeOutdated) => [
+                SliverPadding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(
+                    AppSpacing.screenMargin,
+                    AppSpacing.space8,
+                    AppSpacing.screenMargin,
+                    AppSpacing.space8,
+                  ),
+                  sliver: SliverToBoxAdapter(
+                    child: _CreditsSummary(
+                      credits: snapshot.credits,
+                      outdatedSince: mayBeOutdated ? fetchedAtLabel : null,
+                    ),
+                  ),
                 ),
-                sliver: CreditHistorySliver(
-                  state: history,
-                  onLoadOlder: onLoadOlderBookings,
-                  onRetry: retry,
+                SliverPadding(
+                  padding: EdgeInsetsDirectional.only(
+                    start: AppSpacing.screenMargin,
+                    end: AppSpacing.screenMargin,
+                    bottom:
+                        MediaQuery.paddingOf(context).bottom +
+                        AppSpacing.space32,
+                  ),
+                  sliver: CreditHistorySliver(
+                    state: history,
+                    onLoadOlder: onLoadOlderBookings,
+                    onRetry: retry,
+                  ),
                 ),
-              ),
-            ],
-          },
+              ],
+            },
+          ],
         ),
       ),
     );

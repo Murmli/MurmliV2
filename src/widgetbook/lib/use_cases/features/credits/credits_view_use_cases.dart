@@ -3,6 +3,7 @@ import 'package:app/app/features/credits/models/credits.dart';
 import 'package:app/app/features/credits/models/credits_failure_reason.dart';
 import 'package:app/app/features/credits/models/credits_state.dart';
 import 'package:app/app/features/credits/views/credits_view.dart';
+import 'package:app/app/features/credits/views/subscription/subscription_card.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
@@ -14,6 +15,12 @@ Widget _page(
   CreditsState state,
   CreditHistoryState history,
 ) => CreditsView(
+  subscriptionCard: SubscriptionCard(
+    state: sampleRunningSubscription,
+    onSubscribe: () {},
+    onManage: () {},
+    onRetry: () {},
+  ),
   state: state,
   fetchedAtLabel: context.t.relativeTime.yesterday(
     time: DateTime(2026, 5, 12, 14, 3),

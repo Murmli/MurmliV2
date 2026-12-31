@@ -20,6 +20,7 @@ import 'package:purchases_flutter/purchases_flutter.dart';
 import '../../../../../helpers/authentication.dart';
 import '../../../../../helpers/fakes/purchases_gateway.dart';
 import '../../../../../helpers/pump/pump_app.dart';
+import '../../credits_test_setup.dart' show Answer;
 
 const _requestDate = '2026-12-10T12:00:00Z';
 final requestedAt = DateTime.parse(_requestDate);
@@ -47,10 +48,17 @@ PurchasesError purchasesError(PurchasesErrorCode code) =>
 
 /// The real one would send requests and start timers.
 class RecordingPurchaseReporter extends PurchaseReporter {
+  RecordingPurchaseReporter(this._progress);
+
+  final PurchaseReportProgress _progress;
   final reported = <CustomerSubscription>[];
+  int reportNowCount = 0;
 
   @override
-  PurchaseReportProgress build() => PurchaseReportProgress.none;
+  PurchaseReportProgress build() => _progress;
+
+  @override
+  void reportNow() => reportNowCount++;
 
   @override
   void reportCompleted(CustomerSubscription customer) => reported.add(customer);
@@ -58,10 +66,13 @@ class RecordingPurchaseReporter extends PurchaseReporter {
 
 /// The signed-in app with the credits page open and a purchases page on it.
 class SubscriptionPageApp {
-  SubscriptionPageApp(this.tester);
+  SubscriptionPageApp(
+    this.tester, {
+    PurchaseReportProgress progress = PurchaseReportProgress.none,
+  }) : reporter = RecordingPurchaseReporter(progress);
 
   final WidgetTester tester;
-  final reporter = RecordingPurchaseReporter();
+  final RecordingPurchaseReporter reporter;
   late final ProviderContainer container;
 
   FakePurchasesGateway get gateway =>
@@ -71,6 +82,17 @@ class SubscriptionPageApp {
     PageRouteInfo<Object?> route, {
     bool isSdkUsable = true,
   }) async {
+    await openCredits(isSdkUsable: isSdkUsable);
+    unawaited(container.read(appRouterProvider).push(route));
+    await tester.pumpAndSettle();
+  }
+
+  /// Leaves only the calls to the [gateway] that opening the page causes.
+  Future<void> openCredits({
+    CustomerSubscription? subscription,
+    bool isSdkUsable = true,
+    Answer respondFromApi = respondAsApi,
+  }) async {
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       SystemChannels.platform_views,
       (_) async => null,
@@ -79,16 +101,19 @@ class SubscriptionPageApp {
       tester,
       signedInAccount: const Account(id: accountId),
       overrides: [purchaseReporterProvider.overrideWith(() => reporter)],
+      respondFromApi: respondFromApi,
     );
+    if (subscription != null) {
+      gateway.subscription = subscription;
+    }
     if (!isSdkUsable) {
       gateway.failure = const PurchasesFailure('networkError');
     }
     container.listen(purchasesAccountProvider, (_, _) {});
     await tester.pumpAndSettle();
     expect(container.read(purchasesAccountProvider).isSdkUsable, isSdkUsable);
+    gateway.calls.clear();
     unawaited(container.read(appRouterProvider).push(const CreditsRoute()));
-    await tester.pumpAndSettle();
-    unawaited(container.read(appRouterProvider).push(route));
     await tester.pumpAndSettle();
   }
 

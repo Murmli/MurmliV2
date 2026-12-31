@@ -34,7 +34,7 @@ class CreditBalanceButton extends StatelessWidget {
     return InkOutset(
       child: TapTarget(
         semanticLabel: credits == null
-            ? translations.credits.title
+            ? translations.credits.withoutBalance
             : spokenCreditBalance(translations, credits),
         semanticHint: translations.credits.openDetails,
         onTap: onTap,

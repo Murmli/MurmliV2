@@ -13,6 +13,8 @@ import '../models/credits_state.dart';
 import '../providers/credit_history_provider.dart';
 import '../providers/credits_provider.dart';
 import '../views/credits_view.dart';
+import 'subscription/current_subscription_card.dart';
+import 'subscription/refresh_subscription.dart';
 
 class CreditsScreen extends HookConsumerWidget {
   const CreditsScreen({super.key});
@@ -23,12 +25,19 @@ class CreditsScreen extends HookConsumerWidget {
     final history = ref.watch(creditHistoryProvider.notifier);
     useEffect(() {
       unawaited(credits.refresh());
+      // Changes the state of its providers at once, which a build must not do.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted) {
+          unawaited(refreshSubscription(ref));
+        }
+      });
       return null;
     }, const []);
     // The return to the app can be on another day than the last build.
     ref.watch(appForegroundProvider);
     final state = ref.watch(currentCreditsProvider);
     return CreditsView(
+      subscriptionCard: const CurrentSubscriptionCard(),
       state: state,
       fetchedAtLabel: switch (state) {
         CreditsAvailable(:final snapshot) => relativeTimeLabel(
@@ -40,7 +49,11 @@ class CreditsScreen extends HookConsumerWidget {
       },
       history: ref.watch(creditHistoryProvider),
       onBack: () => unawaited(context.router.maybePop()),
-      onRefresh: () => Future.wait([credits.refresh(), history.reload()]),
+      onRefresh: () => Future.wait([
+        credits.refresh(),
+        history.reload(),
+        refreshSubscription(ref),
+      ]),
       onLoadOlderBookings: () => unawaited(history.loadOlder()),
     );
   }

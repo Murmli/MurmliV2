@@ -755,7 +755,8 @@
     }
   },
   "credits": {
-    "title": "Credits",
+    "title": "Abo und Credits",
+    "withoutBalance": "Credits",
     "openDetails": "Kontostand, Preise und Verlauf anzeigen",
     "loading": "Deine Credits werden geladen …",
     "balance": {
@@ -843,6 +844,26 @@
       "retry": "Noch einmal versuchen"
     },
     "subscription": {
+      "card": {
+        "loading": "Dein Abo wird geladen …",
+        "none": "Kein Abo",
+        "confirming": {
+          "title": "Kauf wird bestätigt",
+          "hint": "Du musst nichts weiter tun."
+        },
+        "takesLonger": {
+          "title": "Bestätigung dauert länger",
+          "hint": "Der Store hat den Kauf abgeschlossen, die Bestätigung dauert noch."
+        },
+        "active": "Aktiv",
+        "renewsAt": "Verlängert sich am ${date: DateFormat(\"dd.MM.yyyy\")}",
+        "cancelled": "Gekündigt",
+        "endsAt": "Läuft bis ${date: DateFormat(\"dd.MM.yyyy\")}",
+        "unavailable": {
+          "title": "Abo-Stand gerade nicht abrufbar",
+          "hint": "Tippe, um es noch einmal zu versuchen."
+        }
+      },
       "notices": {
         "otherAccount": {
           "title": "Abo gehört zu einem anderen Konto",
@@ -850,7 +871,7 @@
         },
         "alreadyPurchased": {
           "title": "Du hast dieses Abo schon",
-          "message": "In deinem Store-Konto gibt es das Abo bereits. Tippe beim Abo auf „Käufe wiederherstellen“, damit geprüft wird, ob du es mit diesem Konto nutzen kannst."
+          "message": "In deinem Store-Konto gibt es das Abo bereits. Öffne das Abo noch einmal und tippe auf „Käufe wiederherstellen“. Dann prüft der Store, ob du es mit diesem Konto nutzen kannst."
         },
         "confirm": "Verstanden"
       }

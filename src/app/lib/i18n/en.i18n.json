@@ -755,7 +755,8 @@
     }
   },
   "credits": {
-    "title": "Credits",
+    "title": "Subscription and credits",
+    "withoutBalance": "Credits",
     "openDetails": "Show balance, prices and history",
     "loading": "Loading your credits …",
     "balance": {
@@ -843,6 +844,26 @@
       "retry": "Try again"
     },
     "subscription": {
+      "card": {
+        "loading": "Loading your subscription …",
+        "none": "No subscription",
+        "confirming": {
+          "title": "Confirming your purchase",
+          "hint": "There's nothing else you need to do."
+        },
+        "takesLonger": {
+          "title": "Confirmation is taking longer",
+          "hint": "The store has completed the purchase, the confirmation is still on its way."
+        },
+        "active": "Active",
+        "renewsAt": "Renews on ${date: DateFormat(\"MMM d, y\")}",
+        "cancelled": "Cancelled",
+        "endsAt": "Runs until ${date: DateFormat(\"MMM d, y\")}",
+        "unavailable": {
+          "title": "Subscription status unavailable right now",
+          "hint": "Tap to try again."
+        }
+      },
       "notices": {
         "otherAccount": {
           "title": "Subscription belongs to another account",
@@ -850,7 +871,7 @@
         },
         "alreadyPurchased": {
           "title": "You already have this subscription",
-          "message": "Your store account already has the subscription. Tap “Restore purchases” in the subscription section to check whether you can use it with this account."
+          "message": "Your store account already has the subscription. Open the subscription again and tap “Restore purchases”. The store then checks whether you can use it with this account."
         },
         "confirm": "Got it"
       }

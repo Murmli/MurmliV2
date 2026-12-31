@@ -1,5 +1,8 @@
 import 'package:app/app/core/api/failed_api_request_trace_id_provider.dart';
 import 'package:app/app/core/lifecycle/app_foreground_provider.dart';
+import 'package:app/app/core/purchases/subscription/purchases_account_provider.dart';
+import 'package:app/app/core/purchases/subscription/purchases_account_state.dart';
+import 'package:app/app/core/purchases/subscription/subscription_status.dart';
 import 'package:app/app/core/sharing/text_sharer_provider.dart';
 import 'package:app/app/core/sync/sync_core.dart';
 import 'package:app/app/features/shopping_list/widgets/sharing/invite/invite_sheet.dart';
@@ -10,6 +13,7 @@ import 'package:clock/clock.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:hooks_riverpod/misc.dart' show Override;
 import 'package:material_ui/material_ui.dart';
 import 'package:qr/qr.dart';
 
@@ -37,7 +41,10 @@ void main() {
     timeWithoutFrames = Duration.zero;
   });
 
-  Future<ProviderContainer> openTab(WidgetTester tester) async {
+  Future<ProviderContainer> openTab(
+    WidgetTester tester, {
+    List<Override> overrides = const [],
+  }) async {
     tester.view
       ..physicalSize = const Size(400, 1000)
       ..devicePixelRatio = 1;
@@ -55,6 +62,7 @@ void main() {
           sharedTexts.add((text, origin));
           return canShare;
         }),
+        ...overrides,
       ],
     );
     server.connect(container);
@@ -284,6 +292,34 @@ void main() {
     await settleJoining(tester);
     expect(server.invitationEnds, isEmpty);
     expect(find.text(validFor(30)), findsNothing);
+  });
+
+  testWidgets('a running subscription in the store does not hide that the '
+      'server refuses to share', (tester) async {
+    final container = await openTab(
+      tester,
+      overrides: [
+        purchasesAccountProvider.overrideWithBuild(
+          (ref, notifier) => PurchasesAccountState(
+            isSdkUsable: true,
+            subscription: RunningSubscription(
+              requestedAt: DateTime.utc(2026, 12, 10),
+              isCancelled: false,
+              endsOrRenewsAt: DateTime.utc(2200),
+            ),
+          ),
+        ),
+      ],
+    );
+    container.listen(purchasesAccountProvider, (_, _) {});
+    server.createInvitation = (_) async =>
+        problem(403, 'account-may-not-share');
+
+    await openSheet(tester);
+
+    expect(find.text(texts.errors.mayNotShare.title), findsOneWidget);
+    expect(find.text(texts.errors.mayNotShare.hint), findsOneWidget);
+    expect(code, findsNothing);
   });
 
   testWidgets('without the remaining time the code has no ring and a message '

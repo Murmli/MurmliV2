@@ -35,6 +35,7 @@ void main() {
     await pumpView(
       tester,
       CreditsView(
+        subscriptionCard: const Text('subscription card'),
         state: state,
         fetchedAtLabel: 'gestern, 14:03',
         history: history,
@@ -82,8 +83,47 @@ void main() {
     expect(find.textContaining('gestern, 14:03'), findsOneWidget);
   });
 
+  testWidgets(
+    'the subscription card stands above the content in every state of '
+    'the credits',
+    (tester) async {
+      for (final (state, content) in [
+        (available(), texts.balance.own),
+        (
+          const CreditsUnavailable(CreditsFailureReason.failed),
+          texts.errors.failedTitle,
+        ),
+      ]) {
+        await pump(tester, state);
+        expect(
+          tester.getBottomLeft(find.text('subscription card')).dy,
+          lessThan(tester.getTopLeft(find.text(content)).dy),
+        );
+      }
+      await pump(tester, const CreditsLoading());
+      expect(find.text('subscription card'), findsOneWidget);
+    },
+  );
+
+  testWidgets('without credits the message below the card fills the rest of '
+      'the page, so nothing scrolls', (tester) async {
+    await pump(tester, const CreditsUnavailable(CreditsFailureReason.failed));
+    final position = tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position;
+
+    expect(position.maxScrollExtent, 0);
+  });
+
+  test('the title names the subscription and the credits', () async {
+    final english = await AppLocale.en.build();
+
+    expect(texts.title, 'Abo und Credits');
+    expect(english.credits.title, 'Subscription and credits');
+  });
+
   testWidgets('a period shows its quota and end, without one both are missing '
-      'and no text mentions a subscription', (tester) async {
+      'and no text mentions a missing subscription', (tester) async {
     await pump(
       tester,
       available(period: CreditPeriod(quota: 8, endsAt: endsAt)),
@@ -94,7 +134,8 @@ void main() {
     await pump(tester, available());
     expect(find.text(texts.validity.section), findsNothing);
     expect(find.text(texts.validity.quota), findsNothing);
-    expect(find.textContaining('Abo'), findsNothing);
+    expect(find.textContaining('Abo'), findsOneWidget);
+    expect(find.text(texts.title), findsOneWidget);
   });
 
   testWidgets('the reason for unprocessed entries shows only at a balance of 0 '
