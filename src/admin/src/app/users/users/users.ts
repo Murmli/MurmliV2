@@ -6,7 +6,7 @@ import { AccountSearchStore } from "../account-search-store";
 	imports: [RouterOutlet],
 	// Here, so term and hits stay while a person looks at an account. The injector of a route would keep them beyond the session
 	providers: [AccountSearchStore],
-	selector: "app-credit-corrections",
-	templateUrl: "./credit-corrections.html",
+	selector: "app-users",
+	templateUrl: "./users.html",
 })
-export class CreditCorrections {}
+export class Users {}

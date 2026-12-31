@@ -3,13 +3,13 @@ import { AiKeys } from "./ai-keys/ai-keys/ai-keys";
 import { AiModelPrices } from "./ai-model-prices/ai-model-prices/ai-model-prices";
 import { AiModels } from "./ai-models/ai-models/ai-models";
 import { AiUsage } from "./ai-usage/ai-usage/ai-usage";
-import { AccountCredits } from "./credit-corrections/account-credits/account-credits";
-import { isAccountId } from "./credit-corrections/account-id";
-import { AccountSearch } from "./credit-corrections/account-search/account-search";
-import { CreditCorrections } from "./credit-corrections/credit-corrections/credit-corrections";
 import { NotFound } from "./not-found/not-found";
 import { Settings } from "./settings/settings/settings";
 import { Start } from "./start/start";
+import { AccountCredits } from "./users/account-credits/account-credits";
+import { isAccountId } from "./users/account-id";
+import { AccountSearch } from "./users/account-search/account-search";
+import { Users } from "./users/users/users";
 
 export const routes: Routes = [
 	{ path: "", component: Start, title: "Übersicht" },
@@ -20,7 +20,7 @@ export const routes: Routes = [
 	{ path: "ki-schluessel", component: AiKeys, title: "KI-Schlüssel" },
 	{
 		path: "credits",
-		component: CreditCorrections,
+		component: Users,
 		title: "Credits korrigieren",
 		children: [
 			{ path: "", component: AccountSearch },

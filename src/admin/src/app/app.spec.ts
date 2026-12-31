@@ -30,9 +30,9 @@ import {
 	settle,
 } from "../testing/page";
 import { App } from "./app";
-import type { Account } from "./credit-corrections/account";
 import { Session } from "./session/session";
 import type { SettingList } from "./settings/setting";
+import type { Account } from "./users/account";
 
 describe("App", () => {
 	const adminUrl = `${apiOrigin}/v1/admin/settings`;

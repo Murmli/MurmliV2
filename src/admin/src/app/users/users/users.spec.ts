@@ -36,7 +36,7 @@ import type {
 	BookedCreditCorrection,
 } from "../account";
 
-describe("CreditCorrections", () => {
+describe("Users", () => {
 	const accountsUrl = `${apiOrigin}/v1/admin/accounts`;
 	const account: Account = {
 		accountId: "3f1c0f5e-0000-4000-8000-000000000001",
