@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../foundations/app_colors.dart';
@@ -10,7 +11,7 @@ const _opacity = 0.6;
 /// Shrinks from full width to nothing over [duration], after staying full for
 /// [delay]. Meant for the dark surface of a snack bar; shows nothing when
 /// animations are disabled.
-class CountdownBar extends StatefulWidget {
+class CountdownBar extends HookWidget {
   const CountdownBar({
     required this.duration,
     this.delay = Duration.zero,
@@ -21,56 +22,39 @@ class CountdownBar extends StatefulWidget {
   final Duration delay;
 
   @override
-  State<CountdownBar> createState() => _CountdownBarState();
-}
-
-class _CountdownBarState extends State<CountdownBar>
-    with SingleTickerProviderStateMixin {
-  late final _controller = AnimationController(
-    vsync: this,
-    duration: widget.delay + widget.duration,
-  );
-  late final _remaining = Tween<double>(begin: 1, end: 0).animate(
-    CurvedAnimation(parent: _controller, curve: Interval(_delayFraction, 1)),
-  );
-
-  double get _delayFraction {
-    final total = widget.delay + widget.duration;
-    return total == Duration.zero
-        ? 0
-        : widget.delay.inMicroseconds / total.inMicroseconds;
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _controller.stop();
-    } else if (!_controller.isAnimating && !_controller.isCompleted) {
-      unawaited(_controller.forward());
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    if (MediaQuery.disableAnimationsOf(context)) {
+    final total = delay + duration;
+    final controller = useAnimationController(duration: total);
+    final isStill = MediaQuery.disableAnimationsOf(context);
+    useEffect(() {
+      if (isStill) {
+        controller.stop();
+      } else if (!controller.isCompleted) {
+        unawaited(controller.forward());
+      }
+      return null;
+    }, [isStill]);
+    if (isStill) {
       return const SizedBox.shrink();
     }
+    final delayFraction = total == Duration.zero
+        ? 0.0
+        : delay.inMicroseconds / total.inMicroseconds;
+    final remaining = controller.drive(
+      Tween<double>(
+        begin: 1,
+        end: 0,
+      ).chain(CurveTween(curve: Interval(delayFraction, 1))),
+    );
     final color = context.colors.background.withValues(alpha: _opacity);
     return SizedBox(
       height: _height,
       width: double.infinity,
       child: AnimatedBuilder(
-        animation: _remaining,
+        animation: remaining,
         builder: (context, _) => FractionallySizedBox(
           alignment: AlignmentDirectional.centerStart,
-          widthFactor: _remaining.value,
+          widthFactor: remaining.value,
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: color,

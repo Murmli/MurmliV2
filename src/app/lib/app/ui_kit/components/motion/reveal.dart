@@ -1,57 +1,35 @@
 import 'dart:async';
 
+import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../foundations/app_motion.dart';
+import '../../hooks/use_curved_animation.dart';
 import 'reveal_transition.dart';
 
-class Reveal extends StatefulWidget {
+class Reveal extends HookWidget {
   const Reveal({required this.isVisible, required this.child, super.key});
 
   final bool isVisible;
   final Widget child;
 
   @override
-  State<Reveal> createState() => _RevealState();
-}
-
-class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
-  late final _controller = AnimationController(
-    vsync: this,
-    value: widget.isVisible ? 1 : 0,
-  );
-  late final _animation = CurvedAnimation(
-    parent: _controller,
-    curve: AppMotion.curve,
-    reverseCurve: AppMotion.reverseCurve,
-  );
-
-  @override
-  void didUpdateWidget(Reveal oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.isVisible == widget.isVisible) {
-      return;
-    }
-    final duration = AppMotion.medium(context);
-    _controller
-      ..duration = duration
-      ..reverseDuration = duration;
-    unawaited(widget.isVisible ? _controller.forward() : _controller.reverse());
+  Widget build(BuildContext context) {
+    final controller = useAnimationController(
+      duration: AppMotion.medium(context),
+      initialValue: isVisible ? 1 : 0,
+    );
+    final animation = useCurvedAnimation(controller);
+    useEffect(() {
+      unawaited(isVisible ? controller.forward() : controller.reverse());
+      return null;
+    }, [isVisible]);
+    return ExcludeSemantics(
+      excluding: !isVisible,
+      child: IgnorePointer(
+        ignoring: !isVisible,
+        child: RevealTransition(animation: animation, child: child),
+      ),
+    );
   }
-
-  @override
-  void dispose() {
-    _animation.dispose();
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    excluding: !widget.isVisible,
-    child: IgnorePointer(
-      ignoring: !widget.isVisible,
-      child: RevealTransition(animation: _animation, child: widget.child),
-    ),
-  );
 }

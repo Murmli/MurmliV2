@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../foundations/app_haptics.dart';
@@ -10,7 +11,7 @@ import '../../foundations/app_symbols.dart';
 const _thumbSize = 48.0;
 const _thumbInset = AppSpacing.space4;
 
-class SlideToConfirm extends StatefulWidget {
+class SlideToConfirm extends HookWidget {
   const SlideToConfirm({
     required this.label,
     required this.onConfirmed,
@@ -21,67 +22,57 @@ class SlideToConfirm extends StatefulWidget {
   final VoidCallback onConfirmed;
 
   @override
-  State<SlideToConfirm> createState() => _SlideToConfirmState();
-}
-
-class _SlideToConfirmState extends State<SlideToConfirm>
-    with SingleTickerProviderStateMixin {
-  late final _progress = AnimationController(vsync: this);
-  var _isConfirmed = false;
-
-  @override
-  void dispose() {
-    _progress.dispose();
-    super.dispose();
-  }
-
-  void _confirm() {
-    if (_isConfirmed) {
-      return;
-    }
-    _isConfirmed = true;
-    _progress.value = 1;
-    unawaited(AppHaptics.threshold());
-    widget.onConfirmed();
-  }
-
-  void _drag(DragUpdateDetails details) {
-    if (_isConfirmed) {
-      return;
-    }
-    final travel = context.size!.width - _thumbSize - 2 * _thumbInset;
-    final direction = Directionality.of(context) == TextDirection.rtl ? -1 : 1;
-    _progress.value += direction * details.primaryDelta! / travel;
-    if (_progress.value >= 1) {
-      _confirm();
-    }
-  }
-
-  void _release() {
-    if (_isConfirmed) {
-      return;
-    }
-    unawaited(
-      _progress.animateTo(
-        0,
-        duration: AppMotion.short(context),
-        curve: AppMotion.curve,
-      ),
-    );
-  }
-
-  @override
   Widget build(BuildContext context) {
+    final progress = useAnimationController();
+    final isConfirmed = useRef(false);
+
+    void confirm() {
+      if (isConfirmed.value) {
+        return;
+      }
+      isConfirmed.value = true;
+      progress.value = 1;
+      unawaited(AppHaptics.threshold());
+      onConfirmed();
+    }
+
+    void drag(DragUpdateDetails details) {
+      if (isConfirmed.value) {
+        return;
+      }
+      final travel = context.size!.width - _thumbSize - 2 * _thumbInset;
+      final direction = Directionality.of(context) == TextDirection.rtl
+          ? -1
+          : 1;
+      progress.value += direction * details.primaryDelta! / travel;
+      if (progress.value >= 1) {
+        confirm();
+      }
+    }
+
+    void release() {
+      if (isConfirmed.value) {
+        return;
+      }
+      unawaited(
+        progress.animateTo(
+          0,
+          duration: AppMotion.short(context),
+          curve: AppMotion.curve,
+        ),
+      );
+    }
+
     final colorScheme = ColorScheme.of(context);
     return Semantics(
       button: true,
-      label: widget.label,
-      onTap: _confirm,
+      label: label,
+      onTap: confirm,
       excludeSemantics: true,
       child: GestureDetector(
-        onHorizontalDragUpdate: _drag,
-        onHorizontalDragEnd: (_) => _release(),
-        onHorizontalDragCancel: _release,
+        onHorizontalDragUpdate: drag,
+        onHorizontalDragEnd: (_) => release(),
+        onHorizontalDragCancel: release,
         child: DecoratedBox(
           decoration: ShapeDecoration(
             color: colorScheme.errorContainer,
@@ -92,7 +83,7 @@ class _SlideToConfirmState extends State<SlideToConfirm>
               Positioned.fill(
                 child: CustomPaint(
                   painter: _TrailPainter(
-                    progress: _progress,
+                    progress: progress,
                     colorScheme: colorScheme,
                     textDirection: Directionality.of(context),
                   ),
@@ -108,7 +99,7 @@ class _SlideToConfirmState extends State<SlideToConfirm>
                         horizontal: _thumbSize,
                       ),
                       child: Text(
-                        widget.label,
+                        label,
                         textAlign: TextAlign.center,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
@@ -117,10 +108,10 @@ class _SlideToConfirmState extends State<SlideToConfirm>
                       ),
                     ),
                     AnimatedBuilder(
-                      animation: _progress,
+                      animation: progress,
                       builder: (context, child) => Align(
                         alignment: AlignmentDirectional(
-                          2 * _progress.value - 1,
+                          2 * progress.value - 1,
                           0,
                         ),
                         heightFactor: 1,
