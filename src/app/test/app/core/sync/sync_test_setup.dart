@@ -5,6 +5,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:app/app/core/account_profile/account_profile.dart';
+import 'package:app/app/core/account_status/account_status.dart';
 import 'package:app/app/core/api/api_client_provider.dart';
 import 'package:app/app/core/crash_reporting/crash_reporter_provider.dart';
 import 'package:app/app/core/database/app_database.dart';
@@ -436,6 +437,18 @@ Map<String, Object?> accountProfileRecord(AccountProfile profile) => {
   'fields': {
     'displayName': profile.displayName,
     'displayNameConfirmed': profile.displayNameConfirmed,
+  },
+};
+
+Map<String, Object?> accountStatusRecord(AccountStatus status) => {
+  'dataType': 'accountStatus',
+  'id': personalScopeId,
+  'fields': {
+    'mayWrite': status.mayWrite,
+    'mayShare': status.mayShare,
+    'mayTakeOverOwnership': status.mayTakeOverOwnership,
+    'refundLocked': status.refundLocked,
+    'reason': status.reason,
   },
 };
 

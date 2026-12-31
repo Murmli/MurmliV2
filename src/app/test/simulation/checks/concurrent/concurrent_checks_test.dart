@@ -745,6 +745,71 @@ void main() {
       );
     });
 
+    group('account status', () {
+      DeviceSnapshot snapshotWith({required bool mayWrite}) => emptySnapshot()
+        ..['sync_scopes']![_uuid] = {'scopeId': _uuid, 'kind': 'personal'}
+        ..['account_statuses']![_uuid] = statusRow(
+          scopeId: _uuid,
+          mayWrite: mayWrite,
+        );
+
+      void receiveStatus(
+        String deviceName, {
+        required bool mayWrite,
+        required int version,
+        int databaseIdentity = 1,
+      }) => recorder.record(
+        deviceName: deviceName,
+        scopes: [
+          personalBlock(
+            scopeId: _uuid,
+            records: [statusRecord(recordId: _uuid, mayWrite: mayWrite)],
+          ),
+        ],
+        token: tokenOf({
+          _uuid: (epoch: 1, version: version),
+        }, databaseIdentity: databaseIdentity),
+      );
+
+      test('checkEnd_OlderStatusInALaterAnswer_ExpectsTheNewerOne', () {
+        receiveStatus('device a', mayWrite: false, version: 2);
+        receiveStatus('device b', mayWrite: true, version: 1);
+
+        expect(
+          () => checks.checkEnd([
+            observed(snapshot: snapshotWith(mayWrite: false)),
+          ]),
+          returnsNormally,
+        );
+        expect(
+          () => checks.checkEnd([
+            observed(name: 'device b', snapshot: snapshotWith(mayWrite: true)),
+          ]),
+          reports(['final state', 'device b', 'mayWrite']),
+        );
+      });
+
+      test('checkEnd_LowerVersionAfterARestore_ExpectsTheRestoredStatus', () {
+        receiveStatus('device a', mayWrite: true, version: 1);
+        checks.noteServerSnapshot();
+        receiveStatus('device a', mayWrite: false, version: 2);
+        checks.noteServerRestore();
+        receiveStatus(
+          'device a',
+          mayWrite: true,
+          version: 1,
+          databaseIdentity: 2,
+        );
+
+        expect(
+          () => checks.checkEnd([
+            observed(snapshot: snapshotWith(mayWrite: true)),
+          ]),
+          returnsNormally,
+        );
+      });
+    });
+
     test('checkEnd_QueuedCommand_IsReported', () {
       const queued = SyncCommand(
         sequence: 1,

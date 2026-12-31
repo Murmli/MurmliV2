@@ -30,8 +30,10 @@ const shoppingList = 'shoppingList';
 const shoppingListItem = 'shoppingListItem';
 const _shoppingCategoryOrder = 'shoppingCategoryOrder';
 
-/// Only the server writes it, no command names it.
+/// Only the server writes these two, no command names them.
 const accountProfile = 'accountProfile';
+const accountStatus = 'accountStatus';
+
 const _accountSettings = 'accountSettings';
 const testNote = 'testNote';
 
@@ -81,7 +83,10 @@ Map<String, Object?> serverFieldsIn(SyncRequestCommand command) => {
 
 /// Whether a data type has one record in the personal scope, with its id.
 bool isSingleton(String dataType) => switch (dataType) {
-  _shoppingCategoryOrder || accountProfile || _accountSettings => true,
+  _shoppingCategoryOrder ||
+  accountProfile ||
+  accountStatus ||
+  _accountSettings => true,
   _ => false,
 };
 
@@ -90,6 +95,7 @@ String tableOf(String dataType) => switch (dataType) {
   shoppingListItem => $ShoppingListItemsTable.$name,
   _shoppingCategoryOrder => $ShoppingCategoryOrdersTable.$name,
   accountProfile => $AccountProfilesTable.$name,
+  accountStatus => $AccountStatusesTable.$name,
   _accountSettings => $AccountSettingsTable.$name,
   testNote => notesTable,
   _ => throw StateError('The checks do not know the data type $dataType'),
@@ -101,6 +107,7 @@ DeviceSnapshot emptySnapshot() => {
     $ShoppingListItemsTable.$name,
     $ShoppingCategoryOrdersTable.$name,
     $AccountProfilesTable.$name,
+    $AccountStatusesTable.$name,
     $AccountSettingsTable.$name,
     $SyncScopesTable.$name,
     $SyncMembersTable.$name,
@@ -158,6 +165,14 @@ Map<String, Object?> rowOf(
     scopeId: scopeId,
     displayName: fields['displayName']! as String,
     displayNameConfirmed: fields['displayNameConfirmed']! as bool,
+  ).toJson(),
+  accountStatus => AccountStatusRow(
+    scopeId: scopeId,
+    mayWrite: fields['mayWrite']! as bool,
+    mayShare: fields['mayShare']! as bool,
+    mayTakeOverOwnership: fields['mayTakeOverOwnership']! as bool,
+    refundLocked: fields['refundLocked']! as bool,
+    reason: fields['reason']! as String,
   ).toJson(),
   _accountSettings => AccountSettingsRow(
     scopeId: scopeId,
