@@ -60,10 +60,18 @@ export function withAccountProperty<Details>({
 							...change,
 						})
 						.pipe(
-							tap((details) => {
-								if (readAccount) {
-									accountStore.change(readAccount(details), destroyRef);
-								}
+							tap({
+								next: (details) => {
+									if (readAccount) {
+										accountStore.change(readAccount(details), destroyRef);
+									}
+								},
+								error: (error) => {
+									// The answer with the role does not tell it
+									if (hasProblemType(error, "account-is-locked")) {
+										accountStore.change({ isLocked: true }, destroyRef);
+									}
+								},
 							}),
 						);
 

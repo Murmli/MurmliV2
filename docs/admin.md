@@ -177,6 +177,7 @@ Auf der Unterseite `/user/<Konto-ID>/rolle` eines [Kontos](#user) sehen freigesc
 
 - Gespeichert wird erst, wenn die Person bestätigt hat. Der Dialog nennt Anzeigename und ganze Konto-ID, beim Vergeben auch, dass die Person danach alles im Admin-Bereich darf. Beim Entziehen sagen Seite und Dialog, dass eine Person auf der [Liste der Umgebung](authentication.md#liste-der-umgebung) die Rolle mit einem neuen Konto wieder bekommt.
 - Beim eigenen Konto fehlt der Button, und die Seite sagt, warum.
+- Einem ganz [gesperrten](#sperren) Konto lässt sich die Rolle nicht geben ([#492](https://github.com/Murmli/MurmliV2/issues/492)): Statt des Buttons steht dort, dass zuerst die Sperre aufgehoben werden muss, mit einem Link dorthin. Die Antwort zur Rolle nennt die Sperre nicht, die Seite kennt sie aus `AccountStore`. Kam sie erst später dazu, lehnt die API das Vergeben ab (409 `account-is-locked`), und die Seite lernt sie daraus.
 - Nach jeder Änderung lädt die Seite den Stand neu. Hat sich die Rolle inzwischen geändert (409 `admin-role-changed`), entscheidet die Person auf dem aktuellen Stand neu. Wer sie geändert hat, sagt nur der Verlauf: Es kann auch das eigene Konto gewesen sein, in einem anderen Tab.
 - Gibt es das Konto bei der Änderung nicht mehr (404 `account-not-found`), sagt die Seite nur noch das.
 - Scheitert eine Änderung anders, kann sie trotzdem gespeichert sein, etwa wenn nur die Antwort verloren ging. Hat das Konto nach dem Neuladen den gewünschten Stand, meldet die Seite ihn als gespeichert, sonst das Speichern als fehlgeschlagen.
