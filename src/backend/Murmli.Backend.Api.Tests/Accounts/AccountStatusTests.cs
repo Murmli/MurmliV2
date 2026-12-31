@@ -30,11 +30,11 @@ public class AccountStatusTests(PostgresFixture postgres) : IClassFixture<Postgr
         var record = Assert.Single(Assert.Single(response.Scopes).Records);
         Assert.Equal((SyncTestDevice.AccountStatusDataType, device.PersonalScopeId), (record.DataType, record.Id));
         Assert.Equal(
-            ["mayWrite", "mayShare", "mayTakeOverOwnership", "reason", "refundLocked", "aiLocked", "locked"],
+            ["mayWrite", "mayShare", "mayTakeOverOwnership", "reason", "refundLocked", "aiLocked", "locked", "aiPaused"],
             record.Fields.EnumerateObject().Select(field => field.Name)
         );
         Assert.Equal(("credits", false), (record.Fields.GetProperty("reason").GetString(), record.Fields.GetProperty("refundLocked").GetBoolean()));
-        Assert.Equal((false, false), (record.Fields.GetProperty("aiLocked").GetBoolean(), record.Fields.GetProperty("locked").GetBoolean()));
+        Assert.All((string[])["aiLocked", "locked", "aiPaused"], field => Assert.False(record.Fields.GetProperty(field).GetBoolean()));
     }
 
     [Fact]
@@ -447,7 +447,9 @@ public class AccountStatusTests(PostgresFixture postgres) : IClassFixture<Postgr
     [InlineData("aiLocked", false)]
     [InlineData("locked", true)]
     [InlineData("locked", false)]
-    public async Task Lock_SetAndLifted_ArrivesWithTheNextSyncWithoutItsReasonAndAuthor(string field, bool hasBalance)
+    [InlineData("aiPaused", true)]
+    [InlineData("aiPaused", false)]
+    public async Task LockOrPause_SetAndLifted_ArrivesWithTheNextSyncWithoutItsReasonAndAuthor(string field, bool hasBalance)
     {
         const string reason = "sentinel reason 4711";
         await using var api = await StartAsync();
@@ -460,9 +462,9 @@ public class AccountStatusTests(PostgresFixture postgres) : IClassFixture<Postgr
         }
 
         var before = GetStatus(await device.SyncAsync(DataTypes, []));
-        await ChangeLockAsync(isLocked: true);
-        var locked = GetStatus(await device.SyncAsync(DataTypes, []));
-        await ChangeLockAsync(isLocked: false);
+        await ChangeAsync(isSet: true);
+        var changed = GetStatus(await device.SyncAsync(DataTypes, []));
+        await ChangeAsync(isSet: false);
         var lifted = GetStatus(await device.SyncAsync(DataTypes, []));
 
         Assert.Equal(hasBalance ? "credits" : "none", before.GetProperty("reason").GetString());
@@ -473,7 +475,7 @@ public class AccountStatusTests(PostgresFixture postgres) : IClassFixture<Postgr
             expected["mayWrite"] = false;
         }
 
-        Assert.Equal(expected.ToJsonString(), locked.GetRawText());
+        Assert.Equal(expected.ToJsonString(), changed.GetRawText());
         Assert.Equal(before.GetRawText(), lifted.GetRawText());
         Assert.NotEmpty(device.ResponseBodies);
         Assert.All(
@@ -481,12 +483,43 @@ public class AccountStatusTests(PostgresFixture postgres) : IClassFixture<Postgr
             secret => Assert.All(device.ResponseBodies, body => Assert.DoesNotContain(secret, body, StringComparison.OrdinalIgnoreCase))
         );
 
-        Task ChangeLockAsync(bool isLocked) =>
+        Task ChangeAsync(bool isSet) =>
             (
-                field == "locked"
-                    ? admin.ChangeAccountLockAsync(device.AccountId, isLocked, reason)
-                    : admin.ChangeAiLockAsync(device.AccountId, isLocked, reason)
+                field switch
+                {
+                    "aiLocked" => admin.ChangeAiLockAsync(device.AccountId, isSet, reason),
+                    "locked" => admin.ChangeAccountLockAsync(device.AccountId, isSet, reason),
+                    "aiPaused" => admin.ChangeAiPauseAsync(isSet, reason),
+                    _ => throw new ArgumentOutOfRangeException(nameof(field), field, "The theory has no field with this name."),
+                }
             ).SucceedAsync();
+    }
+
+    [Fact]
+    public async Task Pause_AccountsThatDoNotSync_KeepTheirStatusWithoutANudge()
+    {
+        await using var api = await StartAsync(background: true);
+        await using var second = await StartAsync(timeProvider: api.TimeProvider);
+        var admin = await AdminSettingSteps.SignInAdminAsync(api, connectionString);
+        var syncing = await SyncTestDevice.SignInAsync(api);
+        var idle = await SyncTestDevice.SignInAsync(api);
+        var before = (Syncing: await ReadVersionAsync(syncing), Idle: await ReadVersionAsync(idle));
+        await using var recorder = await LiveNotificationRecorder.StartAsync(connectionString);
+
+        await admin.ChangeAiPauseAsync(isPaused: true).SucceedAsync();
+        await HandleChangesAsync(api);
+        SyncResponse[] responses =
+        [
+            await syncing.OtherDevice().SyncAsync(DataTypes, []),
+            await syncing.OtherDevice(second).SyncAsync(DataTypes, []),
+        ];
+
+        Assert.All(responses, response => Assert.True(GetStatus(response).GetProperty("aiPaused").GetBoolean()));
+        Assert.Equal((before.Syncing + 1, before.Idle), (await ReadVersionAsync(syncing), await ReadVersionAsync(idle)));
+        Assert.DoesNotContain(await recorder.ReadCommittedAsync(_ => true), notification => notification.AccountIds.Contains(idle.AccountId));
+
+        async Task<long> ReadVersionAsync(SyncTestDevice device) =>
+            Assert.IsType<AccountStatus>(await ReadStatusAsync(api, device.AccountId)).Version;
     }
 
     [Fact]

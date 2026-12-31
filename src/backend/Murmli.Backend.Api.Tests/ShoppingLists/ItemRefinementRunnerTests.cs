@@ -1878,6 +1878,145 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
     }
 
     [Fact]
+    public async Task RunAsync_AiPaused_KeepsItemsWaitingAndRefinesThemOnceItStartsAgain()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString);
+        api.AiProvider.AnswerWithText(OneArticle);
+        var admin = await SignInAdminAsync(api);
+        var (device, listId, earlierItemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        await admin.ChangeAiPauseAsync(isPaused: true).SucceedAsync();
+        var laterItemId = await ItemRefinementSteps.AddRawItemAsync(api, device, listId);
+        var versions = (await ReadItemsAsync(api, earlierItemId, laterItemId)).Select(item => item.Version).ToList();
+        api.TimeProvider.Advance(TimeSpan.FromDays(400));
+
+        await ItemRefinementSteps.RunAsync(api);
+        var itemsDuringThePause = await ReadItemsAsync(api, earlierItemId, laterItemId);
+        var bookingsDuringThePause = await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId);
+        var callsDuringThePause = api.AiProvider.Requests.Count;
+        await admin.ChangeAiPauseAsync(isPaused: false).SucceedAsync();
+        await ItemRefinementSteps.RunAsync(api);
+
+        Assert.All(itemsDuringThePause, item => Assert.Equal((RawText, true), (item.Name, item.AiPending)));
+        Assert.Equal(versions, itemsDuringThePause.Select(item => item.Version));
+        Assert.Equal((0, (0, 0)), (callsDuringThePause, bookingsDuringThePause));
+        Assert.All(await ReadItemsAsync(api, earlierItemId, laterItemId), item => Assert.Equal(("Hafermilch", false), (item.Name, item.AiPending)));
+        Assert.Equal(2, api.AiProvider.Requests.Count);
+        Assert.Equal((2, 0), await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId));
+    }
+
+    [Fact]
+    public async Task RunAsync_AiLockSetAndLiftedDuringThePause_RefinesOnlyWhatArrivesAfterwards()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString);
+        api.AiProvider.AnswerWithText(OneArticle);
+        var admin = await SignInAdminAsync(api);
+        var (device, listId, earlierItemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        await admin.ChangeAiPauseAsync(isPaused: true).SucceedAsync();
+        await admin.ChangeAiLockAsync(device.AccountId, isLocked: true).SucceedAsync();
+        await ItemRefinementSteps.RunAsync(api);
+        var lockedItem = await ReadItemAsync(api, earlierItemId);
+        await admin.ChangeAiLockAsync(device.AccountId, isLocked: false).SucceedAsync();
+        api.TimeProvider.Advance(TimeSpan.FromMilliseconds(1));
+        var laterItemId = await ItemRefinementSteps.AddRawItemAsync(api, device, listId);
+        await ItemRefinementSteps.RunAsync(api);
+        var waitingItem = await ReadItemAsync(api, laterItemId);
+        await admin.ChangeAiPauseAsync(isPaused: false).SucceedAsync();
+
+        await ItemRefinementSteps.RunAsync(api);
+
+        Assert.Equal((false, true), (lockedItem.AiPending, waitingItem.AiPending));
+        Assert.Equal(
+            [(RawText, false), ("Hafermilch", false)],
+            (await ReadItemsAsync(api, earlierItemId, laterItemId)).Select(item => (item.Name, item.AiPending))
+        );
+        Assert.Equal((1, 0), await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId));
+    }
+
+    [Fact]
+    public async Task RunAsync_AiPausedWhileTheStartWaits_BooksNothingAndKeepsTheItemWaiting()
+    {
+        var administration = new DatabaseAdministration(connectionString);
+        await using var api = await ApiHost.StartAsync(connectionString);
+        var admin = await SignInAdminAsync(api);
+        var (device, _, itemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        Task run;
+        await using (await administration.LockCreditBalanceAsync(device.AccountId))
+        {
+            run = ItemRefinementSteps.RunAsync(api);
+            await administration.WaitForLockWaitersAsync(1);
+            await admin.ChangeAiPauseAsync(isPaused: true).SucceedAsync();
+        }
+
+        await WaitForAsync(run);
+
+        var item = await ReadItemAsync(api, itemId);
+        Assert.Equal((RawText, true), (item.Name, item.AiPending));
+        Assert.Empty(api.AiProvider.Requests);
+        Assert.Equal((0, 0), await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId));
+        Assert.Empty(await ItemRefinementSteps.ReadRefinementsAsync(api));
+    }
+
+    [Fact]
+    public async Task RunAsync_AiPausedDuringCall_EndsTheOrderNormally()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString);
+        var admin = await SignInAdminAsync(api);
+        var (device, _, itemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        var answer = api.AiProvider.HoldAnswer();
+        var run = ItemRefinementSteps.RunAsync(api);
+        await answer.WaitForCallAsync();
+        await admin.ChangeAiPauseAsync(isPaused: true).SucceedAsync();
+
+        answer.Release(AiProviderHttpMessageHandler.CreateText(OneArticle));
+        await run;
+
+        var item = await ReadItemAsync(api, itemId);
+        Assert.Equal(("Hafermilch", false), (item.Name, item.AiPending));
+        Assert.Equal((1, 0), await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId));
+    }
+
+    [Fact]
+    public async Task RunAsync_AiPausedWhileRetrying_EndsTheOrderNormallyAndStartsNoOther()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString);
+        var admin = await SignInAdminAsync(api);
+        var (device, listId, startedItemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        await ItemRefinementSteps.RunAsync(api);
+        await admin.ChangeAiPauseAsync(isPaused: true).SucceedAsync();
+        var waitingItemId = await ItemRefinementSteps.AddRawItemAsync(api, device, listId);
+        api.AiProvider.AnswerWithText(OneArticle);
+        api.TimeProvider.Advance(RetryDelays[0]);
+
+        await ItemRefinementSteps.RunAsync(api);
+
+        Assert.Equal(
+            [("Hafermilch", false), (RawText, true)],
+            (await ReadItemsAsync(api, startedItemId, waitingItemId)).Select(item => (item.Name, item.AiPending))
+        );
+        Assert.Equal((1, 0), await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId));
+    }
+
+    [Fact]
+    public async Task RunAsync_AiPausedOnAnotherInstance_StartsNothingAlsoAfterARestart()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString);
+        api.AiProvider.AnswerWithText(OneArticle);
+        Guid itemId;
+        await using (var otherApi = await ApiHost.StartAsync(connectionString, timeProvider: api.TimeProvider))
+        {
+            (_, _, itemId) = await ItemRefinementSteps.CreateRawItemAsync(otherApi);
+            await (await SignInAdminAsync(otherApi)).ChangeAiPauseAsync(isPaused: true).SucceedAsync();
+        }
+
+        await ItemRefinementSteps.RunAsync(api);
+        await using var restartedApi = await ApiHost.StartAsync(connectionString, timeProvider: api.TimeProvider, aiProvider: api.AiProvider);
+        await ItemRefinementSteps.RunAsync(restartedApi);
+
+        Assert.True((await ReadItemAsync(api, itemId)).AiPending);
+        Assert.Empty(api.AiProvider.Requests);
+    }
+
+    [Fact]
     public async Task RunAsync_DeviceClockAhead_WaitsForServerClock()
     {
         await using var api = await ApiHost.StartAsync(connectionString);

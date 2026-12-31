@@ -12,6 +12,8 @@ internal static class LogProperties
 
     public const string FailedAttemptCount = "FailedAttemptCount";
 
+    public const string IsPaused = "IsPaused";
+
     public const string KeyCount = "KeyCount";
 
     public const string KeyNumber = "KeyNumber";

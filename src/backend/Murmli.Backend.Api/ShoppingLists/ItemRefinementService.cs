@@ -13,9 +13,9 @@ internal sealed partial class ItemRefinementService(
     ILogger<ItemRefinementService> logger
 ) : BackgroundService
 {
-    private const int WorkerCount = 4;
+    public static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(5);
 
-    private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(5);
+    private const int WorkerCount = 4;
 
     protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
         options.Value.Enabled

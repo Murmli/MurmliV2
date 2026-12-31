@@ -42,6 +42,8 @@ internal static class ProblemTypes
 
     public const string AiModelPriceNotFound = "tag:murmli.de,2026:ai-model-price-not-found";
 
+    public const string AiPauseChanged = "tag:murmli.de,2026:ai-pause-changed";
+
     public const string AiProviderUnavailable = "tag:murmli.de,2026:ai-provider-unavailable";
 
     public const string AlreadyInSharedSubscription = "tag:murmli.de,2026:already-in-shared-subscription";
