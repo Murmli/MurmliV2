@@ -54,6 +54,7 @@ public static class WebApplicationExtensions
             .MapPut("/users/me/display-name", UserEndpoints.SetDisplayNameAsync)
             .Produces<UserResponse>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status410Gone)
             .WithDescription(
@@ -110,6 +111,7 @@ public static class WebApplicationExtensions
             .MapPost("/invitations/join", SharingEndpoints.JoinAsync)
             .Produces<JoinResponse>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .WithDescription(
@@ -210,6 +212,7 @@ public static class WebApplicationExtensions
             .MapPost("/shared-subscription/invitations/preview", SharedSubscriptionEndpoints.PreviewInvitationAsync)
             .Produces<SharedSubscriptionPreviewResponse>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .WithDescription(
@@ -219,6 +222,7 @@ public static class WebApplicationExtensions
             .MapPost("/shared-subscription/joins", SharedSubscriptionEndpoints.RequestJoinAsync)
             .Produces<SharedSubscriptionStateResponse>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .WithDescription(
@@ -282,6 +286,7 @@ public static class WebApplicationExtensions
             .MapPost("/scopes/{scopeId}/shared-subscription-offer/accept", SharedSubscriptionEndpoints.AcceptScopeOfferAsync)
             .Produces(StatusCodes.Status204NoContent)
             .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict)
             .WithDescription(
@@ -502,6 +507,29 @@ public static class WebApplicationExtensions
             .ProducesProblem(StatusCodes.Status410Gone)
             .WithDescription(
                 "Locks the AI of another account or lifts the lock if the account does not already have the wanted state, and records the change with its reason. The values and the problem types are described in docs/api.md."
+            );
+        adminEndpoints
+            .MapGet("/accounts/locked", AdminAccountLockEndpoints.ListLockedAsync)
+            .Produces<AdminAccountListResponse>(StatusCodes.Status200OK)
+            .WithDescription("Lists the accounts that are locked. The order and the problem types are described in docs/api.md.");
+        adminEndpoints
+            .MapPost("/accounts/lock", AdminAccountLockEndpoints.GetLockAsync)
+            .Produces<AdminAccountLockResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .WithDescription(
+                "Shows whether an account is locked, whether it has the role admin, which rules a lock out, and every time the lock was changed, the newest first. The values and the problem types are described in docs/api.md."
+            );
+        adminEndpoints
+            .MapPost("/accounts/lock-changes", AdminAccountLockEndpoints.ChangeLockAsync)
+            .Produces<AdminAccountLockResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .WithDescription(
+                "Locks another account or lifts the lock if the account does not already have the wanted state, and records the change with its reason. The values and the problem types are described in docs/api.md."
             );
         version1.MapGet("/products", ProductEndpoints.SearchAsync);
         var syncOptions = application.Services.GetRequiredService<IOptions<SyncOptions>>().Value;

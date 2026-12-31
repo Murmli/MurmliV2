@@ -4,6 +4,14 @@ internal static class TestProblemTypes
 {
     public const string AccountGone = "tag:murmli.de,2026:account-gone";
 
+    public const string AccountHasAdminRole = "tag:murmli.de,2026:account-has-admin-role";
+
+    public const string AccountIsLocked = "tag:murmli.de,2026:account-is-locked";
+
+    public const string AccountLockChanged = "tag:murmli.de,2026:account-lock-changed";
+
+    public const string AccountLocked = "tag:murmli.de,2026:account-locked";
+
     public const string AccountMayNotShare = "tag:murmli.de,2026:account-may-not-share";
 
     public const string AccountMayNotTakeOverOwnership = "tag:murmli.de,2026:account-may-not-take-over-ownership";

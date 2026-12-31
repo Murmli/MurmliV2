@@ -21,11 +21,18 @@ public sealed class AccountAccessReader(MurmliDbContext context, BillingSettings
                 context.Set<CreditBalance>(),
                 user => user.Id,
                 balance => balance.AccountId,
-                (user, balance) => new { user.IsAiLocked, IsRefundLocked = (bool?)balance!.IsRefundLocked }
+                (user, balance) =>
+                    new
+                    {
+                        user.IsAiLocked,
+                        user.IsLocked,
+                        IsRefundLocked = (bool?)balance!.IsRefundLocked,
+                    }
             )
             .Select(user => new
             {
                 user.IsAiLocked,
+                user.IsLocked,
                 user.IsRefundLocked,
                 DepletedAt = context
                     .Set<CreditBalance>()
@@ -48,25 +55,34 @@ public sealed class AccountAccessReader(MurmliDbContext context, BillingSettings
             })
             .AsNoTracking()
             .SingleOrDefaultAsync(cancellationToken);
+        var access = new AccountAccess(
+            AccountAccessReason.None,
+            account?.IsRefundLocked is true,
+            account?.IsAiLocked is true,
+            account?.IsLocked is true
+        );
         // Null for an account without a balance
         if (account?.IsRefundLocked is not false)
         {
-            return new AccountAccess(AccountAccessReason.None, account?.IsRefundLocked is true, account?.IsAiLocked is true);
+            return access;
         }
 
         var now = timeProvider.GetUtcNow();
         var endedBefore = now - renewalTolerance;
         if (account.ActiveUntil > endedBefore || account.SharedActiveUntil > endedBefore)
         {
-            return new AccountAccess(AccountAccessReason.Subscription, IsRefundLocked: false, account.IsAiLocked);
+            return access with { Reason = AccountAccessReason.Subscription };
         }
 
         var isCovered =
             account.OpenLots.Where(lot => !lot.IsDue(now)).GetTotal() > 0
             // An instance whose clock is ahead may have stored the depletion, which must not look like a delay where none is set
             || (depletionTolerance > TimeSpan.Zero && (account.OpenLots.FindDepletion(now) ?? account.DepletedAt) > now - depletionTolerance);
-        return new AccountAccess(isCovered ? AccountAccessReason.Credits : AccountAccessReason.None, IsRefundLocked: false, account.IsAiLocked);
+        return isCovered ? access with { Reason = AccountAccessReason.Credits } : access;
     }
+
+    public Task<bool> IsLockedAsync(Guid accountId, CancellationToken cancellationToken = default) =>
+        context.Users.AnyAsync(user => user.Id == accountId && user.IsLocked, cancellationToken);
 
     public async Task<bool> HasShareableSubscriptionAsync(Guid accountId, CancellationToken cancellationToken = default)
     {

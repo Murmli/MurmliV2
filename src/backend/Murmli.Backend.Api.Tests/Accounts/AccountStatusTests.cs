@@ -30,11 +30,11 @@ public class AccountStatusTests(PostgresFixture postgres) : IClassFixture<Postgr
         var record = Assert.Single(Assert.Single(response.Scopes).Records);
         Assert.Equal((SyncTestDevice.AccountStatusDataType, device.PersonalScopeId), (record.DataType, record.Id));
         Assert.Equal(
-            ["mayWrite", "mayShare", "mayTakeOverOwnership", "reason", "refundLocked", "aiLocked"],
+            ["mayWrite", "mayShare", "mayTakeOverOwnership", "reason", "refundLocked", "aiLocked", "locked"],
             record.Fields.EnumerateObject().Select(field => field.Name)
         );
         Assert.Equal(("credits", false), (record.Fields.GetProperty("reason").GetString(), record.Fields.GetProperty("refundLocked").GetBoolean()));
-        Assert.False(record.Fields.GetProperty("aiLocked").GetBoolean());
+        Assert.Equal((false, false), (record.Fields.GetProperty("aiLocked").GetBoolean(), record.Fields.GetProperty("locked").GetBoolean()));
     }
 
     [Fact]
@@ -64,6 +64,8 @@ public class AccountStatusTests(PostgresFixture postgres) : IClassFixture<Postgr
     [InlineData("refundLockLifted", null, "subscription")]
     [InlineData("aiLock", "credits", "credits")]
     [InlineData("aiLockLifted", "credits", "credits")]
+    [InlineData("accountLock", "credits", "credits")]
+    [InlineData("accountLockLifted", "credits", "credits")]
     public async Task Change_WithoutRequestOfTheAccount_RewritesStatusOnceAndNudgesItsDevices(string change, string? reasonBefore, string? reasonAfter)
     {
         await using var api = await StartAsync(depletionTolerance: "00:00:00", background: true);
@@ -84,6 +86,7 @@ public class AccountStatusTests(PostgresFixture postgres) : IClassFixture<Postgr
         );
         Assert.Equal((change == "refundLockLifted", change == "refundLock"), (before.IsRefundLocked, after.IsRefundLocked));
         Assert.Equal((change == "aiLockLifted", change == "aiLock"), (before.IsAiLocked, after.IsAiLocked));
+        Assert.Equal((change == "accountLockLifted", change == "accountLock"), (before.IsLocked, after.IsLocked));
         Assert.Equal(before.Version + 1, after.Version);
         var nudge = Assert.Single(await recorder.ReadCommittedAsync(notification => notification.AccountIds.Contains(accountId)));
         Assert.Null(nudge.OriginDeviceId);
@@ -440,9 +443,11 @@ public class AccountStatusTests(PostgresFixture postgres) : IClassFixture<Postgr
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task AiLock_SetAndLifted_ArrivesWithTheNextSyncAndChangesNothingElse(bool hasBalance)
+    [InlineData("aiLocked", true)]
+    [InlineData("aiLocked", false)]
+    [InlineData("locked", true)]
+    [InlineData("locked", false)]
+    public async Task Lock_SetAndLifted_ArrivesWithTheNextSyncWithoutItsReasonAndAuthor(string field, bool hasBalance)
     {
         const string reason = "sentinel reason 4711";
         await using var api = await StartAsync();
@@ -455,14 +460,19 @@ public class AccountStatusTests(PostgresFixture postgres) : IClassFixture<Postgr
         }
 
         var before = GetStatus(await device.SyncAsync(DataTypes, []));
-        await admin.ChangeAiLockAsync(device.AccountId, isLocked: true, reason).SucceedAsync();
+        await ChangeLockAsync(isLocked: true);
         var locked = GetStatus(await device.SyncAsync(DataTypes, []));
-        await admin.ChangeAiLockAsync(device.AccountId, isLocked: false, reason).SucceedAsync();
+        await ChangeLockAsync(isLocked: false);
         var lifted = GetStatus(await device.SyncAsync(DataTypes, []));
 
         Assert.Equal(hasBalance ? "credits" : "none", before.GetProperty("reason").GetString());
         var expected = JsonSerializer.SerializeToNode(before)!.AsObject();
-        expected["aiLocked"] = true;
+        expected[field] = true;
+        if (field == "locked")
+        {
+            expected["mayWrite"] = false;
+        }
+
         Assert.Equal(expected.ToJsonString(), locked.GetRawText());
         Assert.Equal(before.GetRawText(), lifted.GetRawText());
         Assert.NotEmpty(device.ResponseBodies);
@@ -470,6 +480,13 @@ public class AccountStatusTests(PostgresFixture postgres) : IClassFixture<Postgr
             (string[])[reason, "Sentinel Nightingale", admin.AccountId.ToString()],
             secret => Assert.All(device.ResponseBodies, body => Assert.DoesNotContain(secret, body, StringComparison.OrdinalIgnoreCase))
         );
+
+        Task ChangeLockAsync(bool isLocked) =>
+            (
+                field == "locked"
+                    ? admin.ChangeAccountLockAsync(device.AccountId, isLocked, reason)
+                    : admin.ChangeAiLockAsync(device.AccountId, isLocked, reason)
+            ).SucceedAsync();
     }
 
     [Fact]
@@ -604,6 +621,9 @@ public class AccountStatusTests(PostgresFixture postgres) : IClassFixture<Postgr
             case "aiLockLifted":
                 await ExecuteAsync(api, device, "aiLock");
                 break;
+            case "accountLockLifted":
+                await ExecuteAsync(api, device, "accountLock");
+                break;
         }
     }
 
@@ -652,8 +672,14 @@ public class AccountStatusTests(PostgresFixture postgres) : IClassFixture<Postgr
                 await RevenueCatSteps.RefreshAsync(api, device.AuthUserId);
                 break;
             case "aiLock" or "aiLockLifted":
-                var admin = await AdminSettingSteps.SignInAdminAsync(api, connectionString);
-                await admin.ChangeAiLockAsync(device.AccountId, change == "aiLock").SucceedAsync();
+                await (await AdminSettingSteps.SignInAdminAsync(api, connectionString))
+                    .ChangeAiLockAsync(device.AccountId, change == "aiLock")
+                    .SucceedAsync();
+                break;
+            case "accountLock" or "accountLockLifted":
+                await (await AdminSettingSteps.SignInAdminAsync(api, connectionString))
+                    .ChangeAccountLockAsync(device.AccountId, change == "accountLock")
+                    .SucceedAsync();
                 break;
             default:
                 throw new ArgumentOutOfRangeException(nameof(change), change, "The theory has no change with this name.");

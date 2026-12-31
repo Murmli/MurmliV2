@@ -100,6 +100,11 @@ internal sealed class AdminRoleEditor(MurmliDbContext context, DatabaseUnits uni
             return AdminAccountChangeResult.Conflict;
         }
 
+        if (isGranted && account.IsLocked)
+        {
+            return AdminAccountChangeResult.AccountLocked;
+        }
+
         account.Roles = isGranted ? [.. account.Roles, UserRole.Admin] : [.. account.Roles.Where(role => role != UserRole.Admin)];
         context.Add(
             new AdminRoleChange

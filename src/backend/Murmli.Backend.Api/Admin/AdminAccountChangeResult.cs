@@ -7,4 +7,6 @@ internal enum AdminAccountChangeResult
     AuthorGone,
     AccountMissing,
     Conflict,
+    AccountHasAdminRole,
+    AccountLocked,
 }

@@ -39,6 +39,7 @@ internal sealed class SharedSubscriptionReader(
             .Users.Where(user => user.Id == accountId)
             .Select(user => new
             {
+                user.IsLocked,
                 IsPayer = context.Set<SharedSubscription>().Any(shared => shared.PayerAccountId == accountId),
                 IsMember = context.Set<SharedSubscriptionMember>().Any(member => member.AccountId == accountId),
                 IsRefundLocked = context.Set<CreditBalance>().Any(balance => balance.AccountId == accountId && balance.IsRefundLocked),
@@ -48,6 +49,7 @@ internal sealed class SharedSubscriptionReader(
         return account switch
         {
             null => SyncMembershipRejection.AccountGone,
+            { IsLocked: true } => SyncMembershipRejection.AccountLocked,
             { IsPayer: true } => SharedSubscriptionRejection.PayerCannotJoin,
             { IsRefundLocked: true } => SharedSubscriptionRejection.RefundLocked,
             { IsMember: true } => SharedSubscriptionRejection.AlreadyShared,
@@ -101,7 +103,8 @@ internal sealed class SharedSubscriptionReader(
                 : shared.PayerAccountId == accountId ? SharedSubscriptionStanding.Payer
                 : SharedSubscriptionStanding.Member,
             shared?.PayerName,
-            await IsPayerAsync(accountId, shared?.PayerAccountId, cancellationToken),
+            await IsPayerAsync(accountId, shared?.PayerAccountId, cancellationToken)
+                && !await accessReader.IsLockedAsync(accountId, cancellationToken),
             [
                 .. joins
                     // An approved join says something only while its membership lasts

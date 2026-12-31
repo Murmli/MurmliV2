@@ -41,6 +41,9 @@ internal sealed class AdminAccountReader(MurmliDbContext context, CreditLedger c
     public Task<IReadOnlyList<AdminAccountNameResponse>> ListAiLockedAsync(CancellationToken cancellationToken = default) =>
         ListAsync(user => user.IsAiLocked, cancellationToken);
 
+    public Task<IReadOnlyList<AdminAccountNameResponse>> ListLockedAsync(CancellationToken cancellationToken = default) =>
+        ListAsync(user => user.IsLocked, cancellationToken);
+
     private async Task<IReadOnlyList<AdminAccountNameResponse>> ListAsync(Expression<Func<User, bool>> predicate, CancellationToken cancellationToken) =>
         await ActiveUsers
             .Where(predicate)
@@ -66,7 +69,8 @@ internal sealed class AdminAccountReader(MurmliDbContext context, CreditLedger c
                         user.CreatedAt.ToUnixTimeMilliseconds(),
                         balance.Balance,
                         balance.IsPaidByOther,
-                        balance.IsRefundLocked
+                        balance.IsRefundLocked,
+                        user.IsLocked
                     )
             ),
         ];

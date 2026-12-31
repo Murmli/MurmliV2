@@ -65,7 +65,7 @@ public class AdminAccountEndpointsTests(PostgresFixture postgres) : IClassFixtur
         using var response = await admin.SearchAccountsAsync("anna");
 
         Assert.Equal(
-            $$"""{"accounts":[{"accountId":"{{device.AccountId}}","displayName":"Anna","createdAt":{{Start.AddMinutes(1).ToUnixTimeMilliseconds()}},"balance":30,"isPaidByOther":false,"isRefundLocked":false}],"hasMore":false}""",
+            $$"""{"accounts":[{"accountId":"{{device.AccountId}}","displayName":"Anna","createdAt":{{Start.AddMinutes(1).ToUnixTimeMilliseconds()}},"balance":30,"isPaidByOther":false,"isRefundLocked":false,"isLocked":false}],"hasMore":false}""",
             await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)
         );
     }
@@ -187,7 +187,7 @@ public class AdminAccountEndpointsTests(PostgresFixture postgres) : IClassFixtur
         using var response = await admin.GetAccountCreditsAsync(device.AccountId);
 
         Assert.Equal(
-            $$"""{"account":{"accountId":"{{device.AccountId}}","displayName":"Anna","createdAt":{{Start.ToUnixTimeMilliseconds()}},"balance":20,"isPaidByOther":false,"isRefundLocked":false},"corrections":[{"amount":-15,"reason":"second reason","bookedAt":{{Start.AddMinutes(1).ToUnixTimeMilliseconds()}},"authorDisplayName":"Berta"},{"amount":5,"reason":"first reason","bookedAt":{{Start.ToUnixTimeMilliseconds()}},"authorDisplayName":null}]}""",
+            $$"""{"account":{"accountId":"{{device.AccountId}}","displayName":"Anna","createdAt":{{Start.ToUnixTimeMilliseconds()}},"balance":20,"isPaidByOther":false,"isRefundLocked":false,"isLocked":false},"corrections":[{"amount":-15,"reason":"second reason","bookedAt":{{Start.AddMinutes(1).ToUnixTimeMilliseconds()}},"authorDisplayName":"Berta"},{"amount":5,"reason":"first reason","bookedAt":{{Start.ToUnixTimeMilliseconds()}},"authorDisplayName":null}]}""",
             await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)
         );
     }
@@ -407,6 +407,21 @@ public class AdminAccountEndpointsTests(PostgresFixture postgres) : IClassFixtur
     }
 
     [Fact]
+    public async Task AccountEndpoints_AccountLocked_ShowTheLock()
+    {
+        await using var api = await StartApiAsync();
+        var admin = await SignInAdminAsync(api);
+        var device = await AdminAccountSteps.SignInAsync(api, "Anna");
+        await admin.ChangeAccountLockAsync(device.AccountId, isLocked: true).SucceedAsync();
+
+        var corrected = await admin.CorrectCreditsAsync(device.AccountId, 12).ReadBodyAsync<AdminAccountResponse>();
+
+        Assert.Equal(CreateResponse(device.AccountId, "Anna", StartingCredits + 12) with { IsLocked = true }, corrected);
+        Assert.Equal(corrected, Assert.Single((await admin.FindAccountsAsync("Anna")).Accounts));
+        Assert.Equal(corrected, (await admin.ReadAccountCreditsAsync(device.AccountId)).Account);
+    }
+
+    [Fact]
     public async Task AccountEndpoints_MemberOfASharedSubscription_ShowAndCorrectItsOwnBalance()
     {
         await using var api = await SharedSubscriptionSteps.StartAsync(connectionString);
@@ -440,7 +455,7 @@ public class AdminAccountEndpointsTests(PostgresFixture postgres) : IClassFixtur
     private Task<SyncTestDevice> SignInAdminAsync(ApiHost api) => AdminSettingSteps.SignInAdminAsync(api, connectionString);
 
     private static AdminAccountResponse CreateResponse(Guid accountId, string? displayName, long balance = StartingCredits) =>
-        new(accountId, displayName, Start.ToUnixTimeMilliseconds(), balance, IsPaidByOther: false, IsRefundLocked: false);
+        new(accountId, displayName, Start.ToUnixTimeMilliseconds(), balance, IsPaidByOther: false, IsRefundLocked: false, IsLocked: false);
 
     private static StringContent? CreateContent(string? body) => body is null ? null : new StringContent(body, Encoding.UTF8, "application/json");
 

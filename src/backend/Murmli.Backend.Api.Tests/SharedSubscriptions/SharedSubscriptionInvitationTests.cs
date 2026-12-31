@@ -98,6 +98,31 @@ public class SharedSubscriptionInvitationTests(PostgresFixture postgres) : IClas
     }
 
     [Fact]
+    public async Task Invite_PayerLocked_IsRejectedWhileEverythingElseOfThePayerGoesOn()
+    {
+        await using var api = await StartAsync(connectionString);
+        var admin = await AdminSettingSteps.SignInAdminAsync(api, connectionString);
+        var (payer, members) = await SignInSharedAsync(api, memberCount: 1);
+        var person = await SyncTestDevice.SignInAsync(api);
+        await members[0].SyncShoppingAsync();
+        var statusBefore = await AccountStatusSteps.ReadStatusAsync(api, members[0].AccountId);
+        await admin.ChangeAccountLockAsync(payer.AccountId, isLocked: true).SucceedAsync();
+
+        await payer.InviteToSubscriptionAsync().FailAsync(HttpStatusCode.Forbidden, TestProblemTypes.AccountLocked);
+
+        var state = await payer.ReadSharedSubscriptionAsync();
+        Assert.Equal(("payer", false), (state.Role, state.MayInvite));
+        await members[0].SyncShoppingAsync();
+        Assert.Equal(statusBefore?.Version, (await AccountStatusSteps.ReadStatusAsync(api, members[0].AccountId))?.Version);
+        var overview = await payer.ReadSharedSubscriptionOverviewAsync();
+        await payer.RevokeSubscriptionInvitationAsync(Assert.Single(overview.Invitations).InvitationId).SucceedAsync();
+        await payer.RemoveSubscriptionMemberAsync(Assert.Single(overview.Members).MemberId).SucceedAsync();
+        await admin.ChangeAccountLockAsync(payer.AccountId, isLocked: false).SucceedAsync();
+        Assert.True((await payer.ReadSharedSubscriptionAsync()).MayInvite);
+        await person.RequestJoinValidAsync((await payer.InviteToSubscriptionValidAsync()).GetSecret());
+    }
+
+    [Fact]
     public async Task PayerOperations_OfAnotherAccount_AreRejectedOrChangeNothing()
     {
         await using var api = await StartAsync(connectionString);

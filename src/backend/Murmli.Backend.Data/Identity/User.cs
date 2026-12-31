@@ -24,6 +24,8 @@ public class User
 
     public bool IsAiLocked { get; set; }
 
-    // What arrived at the server until then is never ordered from the AI. Set with every change of the lock
+    public bool IsLocked { get; set; }
+
+    // What arrived at the server until then is never ordered from the AI. Set with every change of one of the locks
     public DateTimeOffset? AiExcludedUntil { get; set; }
 }
