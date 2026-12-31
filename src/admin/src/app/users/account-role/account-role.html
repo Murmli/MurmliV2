@@ -1,0 +1,104 @@
+@let currentAccount = account();
+@let role = store.details();
+<div class="grid items-start gap-6 @5xl/page:grid-cols-2">
+	<section hlmCard class="gap-3">
+		<div hlmCardHeader>
+			<h2 #heading hlmCardTitle tabindex="-1" class="font-semibold outline-none">Rolle <span class="font-mono">admin</span></h2>
+		</div>
+		<div hlmCardContent class="flex flex-col items-start gap-4">
+			@if (role) {
+				<p>
+					@if (role.hasAdminRole) {
+						Dieses Konto hat Zugang zum Admin-Bereich.
+					} @else {
+						Dieses Konto hat keinen Zugang zum Admin-Bereich.
+					}
+				</p>
+			}
+			@switch (status()) {
+				@case ("granted") {
+					<p role="status" appMessage="success">Die Rolle wurde vergeben.</p>
+				}
+				@case ("revoked") {
+					<p role="status" appMessage="success">Die Rolle wurde entzogen.</p>
+				}
+			}
+			@if (store.hasFailed()) {
+				@if (store.isLoading()) {
+					<app-progress-message>Die Rolle wird geladen.</app-progress-message>
+				} @else if (!role) {
+					<p role="alert" appMessage="error">Die Rolle konnte nicht geladen werden.</p>
+				} @else {
+					<p role="alert" appMessage="warning">
+						@switch (status()) {
+							@case ("outcome-unknown") {
+								Es ist unklar, ob die Änderung gespeichert wurde. Lade den Stand neu, bevor du es noch einmal versuchst.
+							}
+							@case ("conflict-not-loaded") {
+								Die Rolle wurde inzwischen geändert, der aktuelle Stand konnte aber nicht geladen werden. Es wurde nichts gespeichert.
+							}
+							@default {
+								Die Rolle konnte nicht neu geladen werden. Diese Seite zeigt vielleicht einen alten Stand.
+							}
+						}
+					</p>
+				}
+				<button hlmBtn type="button" variant="outline" [attr.aria-disabled]="store.isLoading()" (click)="store.load()">{{ role ? "Stand neu laden" : "Erneut versuchen" }}</button>
+			} @else if (!role) {
+				<app-progress-message>Die Rolle wird geladen.</app-progress-message>
+			} @else if (isOwnAccount()) {
+				<p class="text-muted-foreground">
+					Die eigene Rolle kannst du dir nicht entziehen. So behält mindestens ein Konto den Zugang. Entziehen kann sie dir ein anderes Konto mit Zugang.
+				</p>
+			} @else {
+				@switch (status()) {
+					@case ("saving") {
+						<app-progress-message>Die Änderung wird gespeichert.</app-progress-message>
+					}
+					@case ("conflict")
+					@case ("conflict-not-loaded") {
+						<p role="alert" appMessage="warning">
+							Die Rolle wurde inzwischen geändert. Hier steht der aktuelle Stand, es wurde nichts gespeichert. Entscheide neu.
+						</p>
+					}
+					@case ("failed")
+					@case ("rejected") {
+						<p role="alert" appMessage="error">Das Speichern ist fehlgeschlagen. Bitte versuche es erneut.</p>
+					}
+				}
+				@let isGranted = role.hasAdminRole;
+				@if (isGranted) {
+					<p class="text-muted-foreground">
+						Steht die Person auf der Liste der Umgebung, bekommt sie die Rolle mit einem neuen Konto wieder.
+					</p>
+				}
+				<div>
+					<button hlmBtn type="button" [attr.aria-disabled]="status() === 'saving'" (click)="change(!isGranted)">{{ isGranted ? "Rolle entziehen" : "Rolle vergeben" }}</button>
+					<app-confirm-dialog [heading]="isGranted ? 'Rolle entziehen?' : 'Rolle vergeben?'" [confirmLabel]="isGranted ? 'Entziehen' : 'Vergeben'">
+						<p class="font-semibold wrap-anywhere">{{ currentAccount?.displayName ?? "Ohne Anzeigenamen" }}</p>
+						<p class="font-mono text-xs/5 break-all text-muted-foreground">{{ currentAccount?.accountId }}</p>
+						@if (isGranted) {
+							<p class="mt-3">Die Person hat danach keinen Zugang mehr. Das gilt ab ihrer nächsten Anfrage.</p>
+							<p class="mt-3">Steht sie auf der Liste der Umgebung, bekommt sie die Rolle mit einem neuen Konto wieder.</p>
+						} @else {
+							<p class="mt-3">
+								Die Person darf danach alles im Admin-Bereich, auch anderen die Rolle geben und nehmen. Das gilt ab ihrer nächsten Anfrage.
+							</p>
+						}
+					</app-confirm-dialog>
+				</div>
+			}
+		</div>
+	</section>
+	@if (role) {
+		<section hlmCard class="gap-3">
+			<div hlmCardHeader>
+				<h2 hlmCardTitle class="font-semibold">Verlauf</h2>
+				<p hlmCardDescription>Was direkt in der Datenbank oder über die Liste der Umgebung geschah, steht hier nicht.</p>
+			</div>
+			<div hlmCardContent>
+				<app-change-history class="-my-2.5" [source]="history()" />
+			</div>
+		</section>
+	}
+</div>

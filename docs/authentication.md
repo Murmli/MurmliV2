@@ -115,7 +115,7 @@ Damit das Löschen des Kontos auch die Verbindung im Apple Account trennt, speic
 
 ### Zugang zum Admin-Bereich
 
-Anmelden kann sich im [Admin-Bereich](admin.md) jedes Konto, Zugang hat nur eines mit der Rolle `admin` in `identity.users.roles` ([#324](https://github.com/Murmli/MurmliV2/issues/324)). Wer sie hat, darf dort alles, an den Rechten in der App ändert sie nichts. Der Zugang endet mit dem Beginn der Löschung des Kontos, und die Rolle verschwindet mit der Zeile. Wie die API ihn prüft: [api.md](api.md#admin-bereich).
+Anmelden kann sich im [Admin-Bereich](admin.md) jedes Konto, Zugang hat nur eines mit der Rolle `admin` in `identity.users.roles` ([#324](https://github.com/Murmli/MurmliV2/issues/324)). Wer sie hat, darf dort alles, an den Rechten in der App ändert sie nichts. Der Zugang endet mit dem Beginn der Löschung des Kontos, und die Rolle verschwindet mit der Zeile. Wie die API ihn prüft: [api.md](api.md#admin-bereich). Im Admin-Bereich zeigt die Seite [User](admin.md#user), wer die Rolle hat, vergeben und entziehen lässt sie sich dort auf der Seite [Rolle](admin.md#rolle) eines Kontos.
 
 Die Rolle vergibt und entzieht nur ein Mensch, Agents nie, auf keinem der drei Wege:
 
