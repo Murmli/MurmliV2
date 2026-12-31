@@ -30,6 +30,7 @@ Map<String, Object?> serverItem(
   String? unit,
   String category = 'dairy',
   bool checked = false,
+  bool? aiPending,
   int createdAt = 1,
   int? changedAt,
   String? changedBy,
@@ -42,6 +43,7 @@ Map<String, Object?> serverItem(
     'unit': unit,
     'category': category,
     'checked': checked,
+    'aiPending': ?aiPending,
     'language': 'en',
     'createdAt': createdAt,
     'changedAt': changedAt ?? createdAt,
@@ -595,6 +597,90 @@ void main() {
       expect(await repository.withdraw(held), isTrue);
 
       expect(await readLastChange(), ('own-member', 6000));
+    });
+  });
+
+  group('aiPending', () {
+    const hold = Duration(minutes: 1);
+
+    Future<ShoppingItem> readItem() async =>
+        (await repository.watchItems(listId).first).single;
+
+    Future<void> startWithPendingItem({bool checked = false}) => startWithList(
+      items: [serverItem('item', checked: checked, aiPending: true)],
+    );
+
+    test('an own rename keeps it, also when a response arrives while the '
+        'rename still waits', () async {
+      await startWithPendingItem();
+
+      await repository.updateItem(
+        await readItem(),
+        const ShoppingItemEdit(
+          name: 'Oat milk',
+          quantity: null,
+          unitKey: null,
+          category: MarketCategory.dairy,
+        ),
+      );
+      final renamed = await readItem();
+      expect((renamed.name, renamed.aiPending), ('Oat milk', true));
+
+      harness.server.answer(
+        (_) => harness.response(
+          token: 'second',
+          scopes: [
+            listBlock(
+              listId,
+              'Alpha',
+              items: [serverItem('item', changedAt: 6000, aiPending: true)],
+            ),
+          ],
+        ),
+      );
+      await harness.core.runRound();
+
+      expect(await harness.readCommands(), hasLength(1));
+      final replayed = await readItem();
+      expect((replayed.name, replayed.aiPending), ('Oat milk', true));
+    });
+
+    test('taking back a held check keeps it', () async {
+      await startWithPendingItem();
+      final held = await repository.setChecked(
+        'item',
+        checked: true,
+        hold: hold,
+      );
+
+      expect(await repository.withdraw(held), isTrue);
+
+      final item = await readItem();
+      expect((item.checked, item.aiPending), (false, true));
+    });
+
+    test('taking back the held deletion of a checked item keeps it', () async {
+      await startWithPendingItem(checked: true);
+      final held = await repository.deleteItems(['item'], hold: hold);
+
+      expect(await repository.withdraw(held), isTrue);
+
+      final item = await readItem();
+      expect((item.checked, item.aiPending), (true, true));
+    });
+
+    test('an item created anew in place of a deleted one does not send '
+        'it', () async {
+      await startWithPendingItem();
+      final deleted = await readItem();
+      await repository.deleteItems(['item']);
+
+      await repository.restoreItems([deleted]);
+
+      final create = (await harness.readCommands()).last;
+      expect(create.kind, 'create');
+      expect(jsonDecode(create.fields!), isNot(contains('aiPending')));
+      expect((await readItem()).aiPending, isFalse);
     });
   });
 
@@ -1287,6 +1373,7 @@ void main() {
           unitKey: null,
           category: MarketCategory.dairy,
           checked: false,
+          aiPending: false,
           language: 'en',
           createdAt: DateTime.utc(2026),
           changedAt: DateTime.utc(2026),

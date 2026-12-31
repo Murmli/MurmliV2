@@ -24,6 +24,7 @@ ShoppingItem _item(String name, {bool checked = false}) => ShoppingItem(
   unitKey: null,
   category: MarketCategory.vegetables,
   checked: checked,
+  aiPending: false,
   language: 'de',
   createdAt: DateTime.utc(2026),
   changedAt: DateTime.utc(2026),

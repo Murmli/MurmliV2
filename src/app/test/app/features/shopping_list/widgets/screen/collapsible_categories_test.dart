@@ -31,11 +31,12 @@ void main() {
     WidgetTester tester,
     ProviderContainer container,
     String listId,
-    String name,
-  ) async {
+    String name, {
+    MarketCategory category = MarketCategory.miscellaneous,
+  }) async {
     await tester.runAsync(
       () => container.read(shoppingItemRepositoryProvider).addItems(listId, [
-        NewShoppingItem(name: name, category: MarketCategory.miscellaneous),
+        NewShoppingItem(name: name, category: category),
       ], language: 'de'),
     );
     await tester.pumpAndSettle();
@@ -128,14 +129,15 @@ void main() {
         openNames: [],
         checkedNames: [],
       );
-      await submitEntry(tester, '2 Liter Milch');
-      await tester.tap(find.text(dairyHeader(1)));
+      await submitEntry(tester, 'Milch');
+      await tester.tap(find.text(miscellaneousHeader(1)));
       await tester.pumpAndSettle();
       expect(find.text('Milch'), findsNothing);
 
-      await submitEntry(tester, 'ein Beutel mich');
+      await submitEntry(tester, 'Brot');
 
-      expect(find.text('Milch'), findsNWidgets(2));
+      expect(find.text('Milch'), findsOneWidget);
+      expect(find.text('Brot'), findsOneWidget);
       expect(container.read(collapsedShoppingCategoriesProvider), isEmpty);
     });
 
@@ -147,7 +149,13 @@ void main() {
         openNames: ['Joghurt'],
         checkedNames: [],
       );
-      await submitEntry(tester, '2 Liter Milch');
+      await addItem(
+        tester,
+        container,
+        container.read(openedShoppingListProvider).listId!,
+        'Milch',
+        category: MarketCategory.dairy,
+      );
       await tester.tap(find.text(dairyHeader(1)));
       await tester.pumpAndSettle();
 

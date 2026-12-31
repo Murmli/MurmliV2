@@ -241,6 +241,7 @@ void main() {
         'unit': null,
         'category': 'bakery',
         'checked': false,
+        'aiPending': false,
         'language': 'de',
         'createdAt': 5000,
         'changedAt': 5000,

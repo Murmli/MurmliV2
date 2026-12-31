@@ -29,6 +29,7 @@ Future<void> openShoppingItemMenu(
   String listId,
   ShoppingItem item, {
   required ShoppingListMember? lastChangedBy,
+  required bool isWaitingToSync,
 }) async {
   final messenger = ScaffoldMessenger.of(context);
   final translations = context.t;
@@ -46,6 +47,7 @@ Future<void> openShoppingItemMenu(
     builder: (close) => ShoppingItemMenuView(
       item: item,
       lastChange: lastChange,
+      isWaitingToSync: isWaitingToSync,
       onEdit: () => close(() async {
         if (context.mounted) {
           await openShoppingItemEditor(context, ref, listId, item);

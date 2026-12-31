@@ -2,7 +2,6 @@ import 'package:app/app/core/sync/data_types/sync_command_kind.dart';
 import 'package:app/app/features/settings/app_language.dart';
 import 'package:app/app/features/shopping_list/data/items/shopping_item_mapping.dart';
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
-import 'package:app/app/features/shopping_list/models/items/measurement_unit.dart';
 import 'package:app/app/features/shopping_list/models/items/new_shopping_item.dart';
 import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
 import 'package:app/app/features/shopping_list/models/writing/shopping_write_holds.dart';
@@ -23,83 +22,15 @@ import 'random_step.dart';
 import 'server_restore/seen_records.dart';
 import 'sharing/local_list.dart';
 
-typedef _ItemInput = ({String text, List<NewShoppingItem> items});
-
-const List<_ItemInput> _itemTexts = [
-  (
-    text: '2 liter milch',
-    items: [
-      NewShoppingItem(
-        name: 'Milch',
-        quantity: 2,
-        unit: MeasurementUnit.liter,
-        category: MarketCategory.dairy,
-      ),
-    ],
-  ),
-  (
-    text: 'ein beutel mich',
-    items: [
-      NewShoppingItem(
-        name: 'Milch',
-        quantity: 1,
-        unit: MeasurementUnit.liter,
-        category: MarketCategory.dairy,
-      ),
-    ],
-  ),
-  (
-    text: '500g hackfleisch',
-    items: [
-      NewShoppingItem(
-        name: 'Hackfleisch',
-        quantity: 500,
-        unit: MeasurementUnit.gram,
-        category: MarketCategory.meatAndFish,
-      ),
-    ],
-  ),
-  (
-    text: 'bananen, brot und tomaten',
-    items: [
-      NewShoppingItem(name: 'Bananen', category: MarketCategory.fruits),
-      NewShoppingItem(name: 'Brot', category: MarketCategory.bakery),
-      NewShoppingItem(name: 'Tomaten', category: MarketCategory.vegetables),
-    ],
-  ),
-  (
-    text: 'Kaffee',
-    items: [
-      NewShoppingItem(name: 'Kaffee', category: MarketCategory.miscellaneous),
-    ],
-  ),
-  (
-    text: 'Backpapier',
-    items: [
-      NewShoppingItem(
-        name: 'Backpapier',
-        category: MarketCategory.miscellaneous,
-      ),
-    ],
-  ),
-  (
-    text: 'Äpfel vom Markt',
-    items: [
-      NewShoppingItem(
-        name: 'Äpfel vom Markt',
-        category: MarketCategory.miscellaneous,
-      ),
-    ],
-  ),
-  (
-    text: 'Geschenk für Oma',
-    items: [
-      NewShoppingItem(
-        name: 'Geschenk für Oma',
-        category: MarketCategory.miscellaneous,
-      ),
-    ],
-  ),
+const _itemTexts = [
+  '2 liter milch',
+  'ein beutel mich',
+  '500g hackfleisch',
+  'bananen, brot und tomaten',
+  'Kaffee',
+  'Backpapier',
+  'Äpfel vom Markt',
+  'Geschenk für Oma',
 ];
 
 /// The description names lists, items and notes by label, because their ids
@@ -128,6 +59,9 @@ class DeviceActions {
   /// Labels by id, in the order of creation.
   final _itemLabels = <String, String>{};
   var _renameCount = 0;
+
+  /// By device, the deleted items an undo has to create anew as raw ones.
+  final _rawDeletedItemIds = <String, Set<String>>{};
 
   final noteLabels = NoteLabels();
   var _noteTitleChangeCount = 0;
@@ -258,10 +192,10 @@ class DeviceActions {
         });
       case RandomAction.addItem:
         final listId = pickTarget(step.target, listIds);
-        final input = pickTarget(step.content, _itemTexts);
+        final text = pickTarget(step.content, _itemTexts);
         return planned(
-          'add "${input.text}" to ${listLabel(listId)}',
-          () => _addItems(device, listId, input),
+          'add "$text" to ${listLabel(listId)}',
+          () => _addItem(device, listId, text),
         );
       case RandomAction.editItem:
         final item = pickTarget(step.target, items);
@@ -304,7 +238,16 @@ class DeviceActions {
         return planned(
           'delete ${_describe([item])}, undo for ${offer.inSeconds} s',
           () async {
+            final rawness = await _noteRawness(device, item.id);
+            final previousHold = undo.remainingHold;
             await undo.deleteItem(item.id, offer: offer);
+            effects.expectDeletionHold(
+              item.id,
+              isHeld: !rawness.isRefinedByServer,
+              hold: deletionCommandHold(offer),
+              before: previousHold,
+              after: undo.remainingHold,
+            );
             await effects.expectItemsDeleted([item.id]);
           },
         );
@@ -314,6 +257,9 @@ class DeviceActions {
         final offer = _undoOffer(step);
         return planned('delete the checked ${_describe(targets)}, '
             'undo for ${offer.inSeconds} s', () async {
+          for (final itemId in targetIds) {
+            await _noteRawness(device, itemId);
+          }
           await undo.deleteCheckedItems(targetIds, offer: offer);
           await effects.expectItemsDeleted(targetIds);
         });
@@ -333,6 +279,7 @@ class DeviceActions {
             await _registerNewItems(device);
             await effects.expectDeletionUndone(
               deletedItems,
+              rawItemIds: _rawDeletedItemIds[device.name] ?? const {},
               previousListIds: localListIds,
               previousItemIds: localItems.keys.toSet(),
             );
@@ -473,7 +420,7 @@ class DeviceActions {
       _renameList(device, listId, _nextNameOf(listId));
 
   Future<void> addItem(SimulatedDevice device, String listId) =>
-      _addItems(device, listId, _itemTexts.first);
+      _addItem(device, listId, _itemTexts.first);
 
   /// Those of all users, in the order of creation.
   Iterable<String> get listIds => _listNumbers.keys;
@@ -500,20 +447,42 @@ class DeviceActions {
     await _effectsOn(device).expectListName(listId, name);
   }
 
-  Future<void> _addItems(
+  /// Has to run before the item is deleted with an undo. It can come back under
+  /// its id and be deleted again as a changed one.
+  Future<ItemRawness> _noteRawness(
+    SimulatedDevice device,
+    String itemId,
+  ) async {
+    final rawItemIds = _rawDeletedItemIds.putIfAbsent(device.name, () => {});
+    final rawness = await _effectsOn(device).readRawness(itemId);
+    if (rawness.staysRaw) {
+      rawItemIds.add(itemId);
+    } else {
+      rawItemIds.remove(itemId);
+    }
+    return rawness;
+  }
+
+  Future<void> _addItem(
     SimulatedDevice device,
     String listId,
-    _ItemInput input,
+    String text,
   ) async {
     final database = device.database;
     final previousItemIds = {
       for (final row in await database.select(database.shoppingListItems).get())
         row.id,
     };
-    await device.addItem(listId: listId, text: input.text);
+    await device.addItem(listId: listId, text: text);
     await _registerNewItems(device);
     await _effectsOn(device).expectItemsAdded(
-      input.items,
+      [
+        NewShoppingItem(
+          name: text,
+          category: MarketCategory.miscellaneous,
+          isFreeText: true,
+        ),
+      ],
       listId: listId,
       previousItemIds: previousItemIds,
     );

@@ -471,8 +471,7 @@
       ],
       "label": "New item",
       "send": "Send",
-      "attach": "Attach photo or voice note",
-      "processing": "Processing “$text”"
+      "attach": "Attach photo or voice note"
     },
     "empty": {
       "title": "Nothing on the list yet",
@@ -756,6 +755,17 @@
       "dishSoap": "Dish soap",
       "recipeName": "Goulash",
       "fillerItem": "Test item $number"
+    }
+  },
+  "recordMarkers": {
+    "onlyOnDevice": {
+      "label": "Only on this device",
+      "hint": "The latest changes will be sent as soon as syncing works."
+    },
+    "awaitingAi": {
+      "label": "Not yet processed by the AI",
+      "hint": "Murmli will sort the entry in as soon as the AI is done.",
+      "checkedHint": "Murmli will sort the entry in when you reopen it."
     }
   },
   "apiError": {

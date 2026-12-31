@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../i18n/strings.g.dart';
 import '../../../../ui_kit/components/lists/list_entry.dart';
+import '../../../../ui_kit/components/lists/record_markers.dart';
 import '../../../../ui_kit/components/sheets/bottom_sheet_frame.dart';
 import '../../../../ui_kit/components/text_badge.dart';
 import '../../../../ui_kit/components/tiles/category_tile.dart';
@@ -15,6 +16,7 @@ import '../categories/market_category_label.dart';
 import '../categories/market_category_tile.dart';
 import '../items/last_change_label.dart';
 import '../items/quantity_label.dart';
+import '../items/shopping_item_markers.dart';
 
 class ShoppingItemMenuView extends StatelessWidget {
   const ShoppingItemMenuView({
@@ -23,6 +25,7 @@ class ShoppingItemMenuView extends StatelessWidget {
     required this.onChangeCategory,
     required this.onDelete,
     this.lastChange,
+    this.isWaitingToSync = false,
     super.key,
   });
 
@@ -31,12 +34,14 @@ class ShoppingItemMenuView extends StatelessWidget {
   final VoidCallback onChangeCategory;
   final VoidCallback onDelete;
   final ShoppingItemLastChange? lastChange;
+  final bool isWaitingToSync;
 
   @override
   Widget build(BuildContext context) {
     final itemTranslations = context.t.shoppingList.item;
     final recipeLink = item.recipeLink;
     final lastChange = this.lastChange;
+    final markers = shoppingItemMarkers(item, isWaitingToSync: isWaitingToSync);
     final comingSoonBadge = ExcludeSemantics(
       child: TextBadge(label: itemTranslations.comingSoon),
     );
@@ -57,6 +62,9 @@ class ShoppingItemMenuView extends StatelessWidget {
                 ),
               ),
             ),
+          for (final marker in RecordMarker.values)
+            if (markers.contains(marker))
+              _MarkerMeaning(marker: marker, isChecked: item.checked),
           const Divider(),
           ListEntry(
             variant: ListEntryVariant.menu,
@@ -95,6 +103,53 @@ class ShoppingItemMenuView extends StatelessWidget {
             onTap: onDelete,
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _MarkerMeaning extends StatelessWidget {
+  const _MarkerMeaning({required this.marker, required this.isChecked});
+
+  final RecordMarker marker;
+  final bool isChecked;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return MergeSemantics(
+      child: Padding(
+        padding: const EdgeInsetsDirectional.symmetric(
+          vertical: AppSpacing.space8,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: AppSpacing.space12,
+          children: [
+            Icon(
+              marker.symbol,
+              size: AppIconSize.medium,
+              color: colors.inkTertiary,
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    recordMarkerLabel(context.t, marker),
+                    style: AppTypography.label.copyWith(color: colors.ink),
+                  ),
+                  Text(
+                    recordMarkerHint(context.t, marker, isChecked: isChecked),
+                    style: AppTypography.smallLabel.copyWith(
+                      color: colors.inkSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

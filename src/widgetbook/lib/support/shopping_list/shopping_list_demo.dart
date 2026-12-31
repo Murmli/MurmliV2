@@ -1,7 +1,4 @@
-import 'dart:async';
-
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
-import 'package:app/app/features/shopping_list/models/items/pending_shopping_entry.dart';
 import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
 import 'package:app/app/features/shopping_list/models/lists/shopping_list_summary.dart';
 import 'package:app/app/features/shopping_list/models/screen/shopping_list_projection.dart';
@@ -17,7 +14,6 @@ import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
 
 const _listId = 'sample-list';
-const _parsingDuration = Duration(seconds: 2);
 
 /// What the tab shows above its list for [state]; the app builds the same
 /// header from `HomeHeader`, which this package cannot reach.
@@ -80,7 +76,6 @@ class _ShoppingListDemoState extends State<ShoppingListDemo> {
   late var _items = widget.initialItems;
   late var _checkedExpanded = widget.initialCheckedExpanded;
   var _collapsedCategories = <MarketCategory>{};
-  var _pendingEntries = <PendingShoppingEntry>[];
   var _counter = 0;
   var _addedCount = 0;
 
@@ -119,43 +114,27 @@ class _ShoppingListDemoState extends State<ShoppingListDemo> {
     }
     final changedAt = _nextChangeTime();
     final number = _counter;
-    final entry = PendingShoppingEntry(
-      id: 'pending-$number',
-      listId: _listId,
-      text: trimmed,
-    );
-    setState(() => _pendingEntries = [..._pendingEntries, entry]);
-    unawaited(
-      Future<void>.delayed(_parsingDuration, () {
-        if (!mounted) {
-          return;
-        }
-        setState(() {
-          _pendingEntries = [
-            for (final pending in _pendingEntries)
-              if (pending.id != entry.id) pending,
-          ];
-          _addedCount++;
-          _items = [
-            ..._items,
-            ShoppingItem(
-              id: 'demo-$number',
-              listId: _listId,
-              name: trimmed,
-              quantity: null,
-              unitKey: null,
-              category: MarketCategory.miscellaneous,
-              checked: false,
-              language: 'de',
-              createdAt: changedAt,
-              changedAt: changedAt,
-              changedBy: null,
-              recipeLink: null,
-            ),
-          ];
-        });
-      }),
-    );
+    setState(() {
+      _addedCount++;
+      _items = [
+        ..._items,
+        ShoppingItem(
+          id: 'demo-$number',
+          listId: _listId,
+          name: trimmed,
+          quantity: null,
+          unitKey: null,
+          category: MarketCategory.miscellaneous,
+          checked: false,
+          aiPending: false,
+          language: 'de',
+          createdAt: changedAt,
+          changedAt: changedAt,
+          changedBy: null,
+          recipeLink: null,
+        ),
+      ];
+    });
   }
 
   @override
@@ -183,7 +162,6 @@ class _ShoppingListDemoState extends State<ShoppingListDemo> {
       state: state,
       header: sampleShoppingListHeader(context, state),
       statusLine: sampleShoppingListStatusLine(state),
-      pendingEntries: _pendingEntries,
       entryPlaceholder: examples[_addedCount % examples.length],
       isOffline: false,
       onCreateList: () {},

@@ -59,6 +59,10 @@ const Map<String, List<List<String>>> _fieldGroups = {
   ],
 };
 
+/// Another value in one of them ends the wait of a raw item for the AI of the
+/// server.
+const itemContentFields = {'name', 'quantity', 'unit', 'category'};
+
 List<List<String>> fieldGroupsOf(String dataType) =>
     _fieldGroups[dataType] ??
     (throw StateError('The checks do not know the data type $dataType'));
@@ -140,6 +144,7 @@ Map<String, Object?> rowOf(
     unit: fields['unit'] as String?,
     category: fields['category']! as String,
     checked: fields['checked'] as bool? ?? false,
+    aiPending: fields['aiPending'] as bool? ?? false,
     language: fields['language']! as String,
     createdAt: createdAt,
     changedAt: changedAt,

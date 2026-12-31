@@ -147,7 +147,7 @@ class ChangedRecord {
           : memberIds.lastOrNull,
     );
 
-    final fields = {...?creation!.command.fields};
+    final fields = {...?creation!.command.fields, 'aiPending': _isAiPending};
     for (final group in fieldGroupsOf(key.dataType)) {
       final newest = [
         for (final command in _newestChangesOf(group))
@@ -167,6 +167,20 @@ class ChangedRecord {
     }
     commands.map(serverFieldsIn).forEach(fields.addAll);
     return rowWith(fields);
+  }
+
+  /// The app only sends a changed value, so the first other value the server
+  /// applied ended the wait, whatever the order of the changes.
+  bool get _isAiPending {
+    final created = creation!.command.fields!;
+    return created['freeText'] == true &&
+        _changes.every(
+          (change) => (change.command.fields ?? const {}).entries.every(
+            (sent) =>
+                !itemContentFields.contains(sent.key) ||
+                sent.value == created[sent.key],
+          ),
+        );
   }
 
   Iterable<List<String>> _groupsIn(SyncRequestCommand command) => fieldGroupsOf(

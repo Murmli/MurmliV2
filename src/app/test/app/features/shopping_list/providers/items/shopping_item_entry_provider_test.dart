@@ -1,18 +1,17 @@
-import 'dart:async';
 import 'dart:convert';
 
+import 'package:app/app/core/authentication/account.dart';
+import 'package:app/app/core/authentication/signed_in_account_provider.dart';
 import 'package:app/app/core/localization/effective_language_code_provider.dart';
 import 'package:app/app/core/logging/talker_provider.dart';
-import 'package:app/app/features/shopping_list/data/parser/mock_shopping_item_parser.dart';
-import 'package:app/app/features/shopping_list/data/parser/shopping_item_parser.dart';
+import 'package:app/app/core/storage/preference_keys.dart';
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
-import 'package:app/app/features/shopping_list/models/items/measurement_unit.dart';
-import 'package:app/app/features/shopping_list/models/items/new_shopping_item.dart';
-import 'package:app/app/features/shopping_list/models/items/pending_shopping_entry.dart';
 import 'package:app/app/features/shopping_list/models/writing/shopping_list_limit.dart';
 import 'package:app/app/features/shopping_list/models/writing/shopping_write_result.dart';
 import 'package:app/app/features/shopping_list/providers/items/shopping_item_entry_provider.dart';
-import 'package:app/app/features/shopping_list/providers/items/shopping_item_parser_provider.dart';
+import 'package:app/app/features/shopping_list/providers/items/shopping_item_repository_provider.dart';
+import 'package:app/app/features/shopping_list/providers/lists/opened_shopping_list_provider.dart';
+import 'package:app/app/features/shopping_list/providers/screen/collapsed_shopping_categories_provider.dart';
 import 'package:app/app/features/shopping_list/sync/shopping_list_data_type.dart';
 import 'package:app/app/features/shopping_list/sync/shopping_list_item_data_type.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,87 +22,23 @@ import '../../data/items/drift_shopping_item_repository_test.dart'
 import '../../data/lists/drift_shopping_list_repository_test.dart'
     show listBlock;
 
-typedef ParserCall = ({String text, String language});
-
-class RecordingShoppingItemParser implements ShoppingItemParser {
-  RecordingShoppingItemParser([ShoppingItemParser? delegate])
-    : _delegate =
-          delegate ?? const MockShoppingItemParser(delay: Duration.zero);
-
-  final ShoppingItemParser _delegate;
-  final calls = <ParserCall>[];
-
-  @override
-  Future<List<NewShoppingItem>> parse(String text, {required String language}) {
-    calls.add((text: text, language: language));
-    return _delegate.parse(text, language: language);
-  }
-}
-
-class ThrowingShoppingItemParser implements ShoppingItemParser {
-  ThrowingShoppingItemParser(this._throwable);
-
-  final Object _throwable;
-
-  @override
-  Future<List<NewShoppingItem>> parse(
-    String text, {
-    required String language,
-  }) async => throw _throwable;
-}
-
-class FixedShoppingItemParser implements ShoppingItemParser {
-  const FixedShoppingItemParser(this._items);
-
-  final List<NewShoppingItem> _items;
-
-  @override
-  Future<List<NewShoppingItem>> parse(
-    String text, {
-    required String language,
-  }) async => _items;
-}
-
-class HeldShoppingItemParser implements ShoppingItemParser {
-  final calls = <ParserCall>[];
-  final _completers = <Completer<List<NewShoppingItem>>>[];
-
-  @override
-  Future<List<NewShoppingItem>> parse(String text, {required String language}) {
-    calls.add((text: text, language: language));
-    final completer = Completer<List<NewShoppingItem>>();
-    _completers.add(completer);
-    return completer.future;
-  }
-
-  void complete(int callIndex, List<NewShoppingItem> items) =>
-      _completers[callIndex].complete(items);
-}
-
-Future<SyncTestHarness> startEntryHarness(
-  ShoppingItemParser parser, {
+Future<SyncTestHarness> startEntryHarness({
   String language = 'de',
-  List<Object?>? scopes = const [],
+  List<Object?>? scopes,
+  Map<String, Object> storedPreferences = const {},
 }) async {
   final harness = await SyncTestHarness.start(
     dataTypes: const [ShoppingListDataType(), ShoppingListItemDataType()],
-    overrides: [
-      shoppingItemParserProvider.overrideWithValue(parser),
-      effectiveLanguageCodeProvider.overrideWithValue(language),
-    ],
+    storedPreferences: storedPreferences,
+    overrides: [effectiveLanguageCodeProvider.overrideWithValue(language)],
   );
-  if (scopes != null) {
-    await harness.completeFirstRound(
-      scopes: [listBlock('list-a', 'Alpha'), ...scopes],
-    );
-  }
+  await harness.completeFirstRound(
+    scopes: scopes ?? [listBlock('list-a', 'Alpha')],
+  );
   return harness;
 }
 
 ShoppingItemEntry entryOf(SyncTestHarness harness) =>
-    harness.container.read(shoppingItemEntryProvider.notifier);
-
-List<PendingShoppingEntry> pendingOf(SyncTestHarness harness) =>
     harness.container.read(shoppingItemEntryProvider);
 
 Future<List<Map<String, Object?>>> readCreatedFields(
@@ -114,292 +49,209 @@ Future<List<Map<String, Object?>>> readCreatedFields(
 ];
 
 void main() {
-  group('submit checks the text', () {
-    test('returns null for whitespace without a parser call, a pending entry '
-        'or a write', () async {
-      final parser = RecordingShoppingItemParser();
-      final harness = await startEntryHarness(parser);
+  test('submit adds the text as one raw miscellaneous item without a '
+      'request', () async {
+    final harness = await startEntryHarness();
 
-      final result = await entryOf(harness)
-          .submit(listId: 'list-a', text: ' \t\n ');
+    final result = await entryOf(harness)
+        .submit(listId: 'list-a', text: '  bananen, brot und tomaten ');
 
-      expect(result, isNull);
-      expect(parser.calls, isEmpty);
-      expect(pendingOf(harness), isEmpty);
-      expect(await harness.readCommands(), isEmpty);
-    });
+    expect(result, const ShoppingWriteResult.written());
+    expect(harness.server.requests, hasLength(1));
+    expect(await readCreatedFields(harness), [
+      {
+        'name': 'bananen, brot und tomaten',
+        'quantity': null,
+        'unit': null,
+        'category': 'miscellaneous',
+        'checked': false,
+        'language': 'de',
+        'freeText': true,
+      },
+    ]);
+    final item =
+        (await harness.container
+                .read(shoppingItemRepositoryProvider)
+                .watchItems('list-a')
+                .first)
+            .single;
+    expect(item.name, 'bananen, brot und tomaten');
+    expect(item.category, MarketCategory.miscellaneous);
+    expect(item.quantity, isNull);
+    expect(item.aiPending, isFalse);
+  });
 
-    test('returns itemNameTooLong for 257 units without a parser call or a '
-        'pending entry', () async {
-      final parser = RecordingShoppingItemParser();
-      final harness = await startEntryHarness(parser);
+  test('submit writes the language of the app', () async {
+    final harness = await startEntryHarness(language: 'en');
 
-      final result = await entryOf(harness)
-          .submit(listId: 'list-a', text: ' ${'a' * 257} ');
+    await entryOf(harness).submit(listId: 'list-a', text: 'Milk');
 
-      expect(
-        result,
-        const ShoppingWriteResult.limitExceeded(
-          ShoppingListLimit.itemNameTooLong,
+    expect((await readCreatedFields(harness)).single['language'], 'en');
+  });
+
+  test('submit returns null for whitespace and writes nothing', () async {
+    final harness = await startEntryHarness();
+
+    final result = await entryOf(harness)
+        .submit(listId: 'list-a', text: ' \t\n ');
+
+    expect(result, isNull);
+    expect(await harness.readCommands(), isEmpty);
+  });
+
+  test('submit accepts 256 units and 128 emoji and returns itemNameTooLong for '
+      '257 units', () async {
+    final harness = await startEntryHarness();
+    final entry = entryOf(harness);
+
+    expect(
+      [
+        for (final text in ['a' * 256, '\u{1F34E}' * 128, ' ${'a' * 257} '])
+          await entry.submit(listId: 'list-a', text: text),
+      ],
+      const [
+        ShoppingWriteResult.written(),
+        ShoppingWriteResult.written(),
+        ShoppingWriteResult.limitExceeded(ShoppingListLimit.itemNameTooLong),
+      ],
+    );
+    expect(await harness.readCommands(), hasLength(2));
+  });
+
+  test('submit into a full list returns itemsPerList and writes '
+      'nothing', () async {
+    final harness = await startEntryHarness(
+      scopes: [
+        listBlock(
+          'list-a',
+          'Alpha',
+          items: [
+            for (var index = 0; index < 1000; index++)
+              serverItem('item-$index'),
+          ],
         ),
-      );
-      expect(parser.calls, isEmpty);
-      expect(pendingOf(harness), isEmpty);
-      expect(await harness.readCommands(), isEmpty);
-    });
-
-    test(
-      'returns itemNameTooLong for 257 units before the first sync',
-      () async {
-        final parser = RecordingShoppingItemParser();
-        final harness = await startEntryHarness(parser, scopes: null);
-
-        final result = await entryOf(harness)
-            .submit(listId: 'list-a', text: 'a' * 257);
-
-        expect(
-          result,
-          const ShoppingWriteResult.limitExceeded(
-            ShoppingListLimit.itemNameTooLong,
-          ),
-        );
-        expect(parser.calls, isEmpty);
-      },
+      ],
     );
 
-    test('passes 256 units and 128 emoji to the parser', () async {
-      final parser = RecordingShoppingItemParser();
-      final harness = await startEntryHarness(parser);
-      final longText = 'a' * 256;
-      final emojiText = '\u{1F34E}' * 128;
+    final result = await entryOf(harness)
+        .submit(listId: 'list-a', text: 'Milch');
 
-      final longResult = await entryOf(harness)
-          .submit(listId: 'list-a', text: longText);
-      final emojiResult = await entryOf(harness)
-          .submit(listId: 'list-a', text: emojiText);
-
-      expect(longResult, const ShoppingWriteResult.written());
-      expect(emojiResult, const ShoppingWriteResult.written());
-      expect(
-        [for (final call in parser.calls) call.text],
-        [longText, emojiText],
-      );
-    });
-  });
-
-  group('submit writes the parsed items', () {
-    test('writes one item with quantity, unit and category in the language '
-        'of the app', () async {
-      final harness = await startEntryHarness(RecordingShoppingItemParser());
-
-      final result = await entryOf(harness)
-          .submit(listId: 'list-a', text: '2 Liter Milch');
-
-      expect(result, const ShoppingWriteResult.written());
-      expect(await readCreatedFields(harness), [
-        {
-          'name': 'Milch',
-          'quantity': 2,
-          'unit': 'liter',
-          'category': 'dairy',
-          'checked': false,
-          'language': 'de',
-        },
-      ]);
-    });
-
-    test('writes the three items of a list in one round of commands', () async {
-      final harness = await startEntryHarness(RecordingShoppingItemParser());
-
-      await entryOf(harness)
-          .submit(listId: 'list-a', text: 'Bananen, Brot und Tomaten');
-
-      final fields = await readCreatedFields(harness);
-      expect(
-        [for (final item in fields) item['name']],
-        ['Bananen', 'Brot', 'Tomaten'],
-      );
-    });
-
-    test('writes an unknown text as one miscellaneous item', () async {
-      final harness = await startEntryHarness(RecordingShoppingItemParser());
-
-      await entryOf(harness)
-          .submit(listId: 'list-a', text: '  Etwas Unbekanntes  ');
-
-      final fields = await readCreatedFields(harness);
-      expect(fields.single['name'], 'Etwas Unbekanntes');
-      expect(fields.single['category'], 'miscellaneous');
-    });
-
-    test(
-      'passes the language of the app to the parser and to the items',
-      () async {
-        final parser = RecordingShoppingItemParser();
-        final harness = await startEntryHarness(parser, language: 'en');
-
-        await entryOf(harness).submit(listId: 'list-a', text: '2 Liter Milch');
-
-        expect(parser.calls.single.language, 'en');
-        expect((await readCreatedFields(harness)).single['language'], 'en');
-      },
+    expect(
+      result,
+      const ShoppingWriteResult.limitExceeded(ShoppingListLimit.itemsPerList),
     );
-
-    test('sends quantities of the parser rounded to three decimals', () async {
-      final harness = await startEntryHarness(
-        const FixedShoppingItemParser([
-          NewShoppingItem(
-            name: 'Milk',
-            category: MarketCategory.dairy,
-            quantity: 1.23456,
-            unit: MeasurementUnit.liter,
-          ),
-        ]),
-      );
-
-      await entryOf(harness).submit(listId: 'list-a', text: 'Milk');
-
-      expect((await readCreatedFields(harness)).single['quantity'], 1.235);
-    });
+    expect(await harness.readCommands(), isEmpty);
   });
 
-  group('submit falls back to one miscellaneous item', () {
-    test('when the parser throws, without the text in the log', () async {
-      final harness = await startEntryHarness(
-        ThrowingShoppingItemParser(const FormatException('cannot read Milch')),
-      );
-      final talker = harness.container.read(talkerProvider)..cleanHistory();
+  test('two texts submitted right after each other are queued in their '
+      'order', () async {
+    final harness = await startEntryHarness();
+    final entry = entryOf(harness);
 
-      final result = await entryOf(harness)
-          .submit(listId: 'list-a', text: 'Milch');
+    await Future.wait([
+      entry.submit(listId: 'list-a', text: 'Apfel'),
+      entry.submit(listId: 'list-a', text: 'Birne'),
+    ]);
 
-      expect(result, const ShoppingWriteResult.written());
-      final fields = (await readCreatedFields(harness)).single;
-      expect(fields['name'], 'Milch');
-      expect(fields['category'], 'miscellaneous');
-      expect(talker.history, hasLength(1));
-      final message = talker.history.single.generateTextMessage();
-      expect(message, contains('FormatException'));
-      expect(message, isNot(contains('Milch')));
-      expect(
-        harness.crashReporter.calls.where((call) => call.startsWith('problem')),
-        isEmpty,
-      );
-    });
-
-    test(
-      'when the parser throws an error, without the text in the log',
-      () async {
-        final harness = await startEntryHarness(
-          ThrowingShoppingItemParser(StateError('cannot read Milch')),
-        );
-        final talker = harness.container.read(talkerProvider)..cleanHistory();
-
-        final result = await entryOf(harness)
-            .submit(listId: 'list-a', text: 'Milch');
-
-        expect(result, const ShoppingWriteResult.written());
-        final fields = (await readCreatedFields(harness)).single;
-        expect(fields['name'], 'Milch');
-        expect(fields['category'], 'miscellaneous');
-        expect(talker.history, hasLength(1));
-        final message = talker.history.single.generateTextMessage();
-        expect(message, contains('StateError'));
-        expect(message, isNot(contains('Milch')));
-        expect(
-          harness.crashReporter.calls.where(
-            (call) => call.startsWith('problem'),
-          ),
-          isEmpty,
-        );
-      },
+    expect(
+      [for (final fields in await readCreatedFields(harness)) fields['name']],
+      ['Apfel', 'Birne'],
     );
-
-    test('when the parser returns no item', () async {
-      final harness = await startEntryHarness(
-        const FixedShoppingItemParser([]),
-      );
-
-      await entryOf(harness).submit(listId: 'list-a', text: 'Milch');
-
-      final fields = (await readCreatedFields(harness)).single;
-      expect(fields['name'], 'Milch');
-      expect(fields['category'], 'miscellaneous');
-    });
   });
 
-  group('submit before and during the write', () {
-    test('returns notReady before the first sync and removes the pending '
-        'entry', () async {
-      final harness = await startEntryHarness(
-        RecordingShoppingItemParser(),
-        scopes: null,
-      );
-
-      final result = await entryOf(harness)
-          .submit(listId: 'list-a', text: 'Milch');
-
-      expect(result, const ShoppingWriteResult.notReady());
-      expect(pendingOf(harness), isEmpty);
-    });
-
-    test('returns itemsPerList for a batch past 1000 items and queues '
-        'nothing', () async {
-      final harness = await startEntryHarness(
-        RecordingShoppingItemParser(),
-        scopes: null,
-      );
-      await harness.completeFirstRound(
-        scopes: [
-          listBlock(
-            'list-a',
-            'Alpha',
-            items: [
-              for (var index = 0; index < 999; index++)
-                serverItem('item-$index'),
-            ],
-          ),
+  test('submit expands the category Verschiedenes only after it wrote the '
+      'item', () async {
+    final harness = await startEntryHarness(
+      storedPreferences: {
+        PreferenceKeys.shoppingListCollapsedCategories: [
+          'miscellaneous',
+          'dairy',
         ],
-      );
+      },
+    );
+    Set<MarketCategory> collapsedCategories() =>
+        harness.container.read(collapsedShoppingCategoriesProvider);
 
-      final result = await entryOf(harness)
-          .submit(listId: 'list-a', text: 'Bananen, Brot und Tomaten');
-
-      expect(
-        result,
-        const ShoppingWriteResult.limitExceeded(ShoppingListLimit.itemsPerList),
-      );
-      expect(await harness.readCommands(), isEmpty);
+    await entryOf(harness).submit(listId: 'missing', text: 'Milch');
+    expect(collapsedCategories(), {
+      MarketCategory.miscellaneous,
+      MarketCategory.dairy,
     });
 
-    test('shows each submission as its own pending entry until its step '
-        'ends', () async {
-      final parser = HeldShoppingItemParser();
-      final harness = await startEntryHarness(parser);
-      final entry = entryOf(harness);
+    await entryOf(harness).submit(listId: 'list-a', text: 'Milch');
+    expect(collapsedCategories(), {MarketCategory.dairy});
+  });
 
-      final first = entry.submit(listId: 'list-a', text: '  Milch ');
-      final second = entry.submit(listId: 'list-a', text: 'Milch');
+  test('submit writes into the list typed into although another list is '
+      'opened', () async {
+    final harness = await startEntryHarness(
+      scopes: [listBlock('list-a', 'Alpha'), listBlock('list-b', 'Beta')],
+    );
+    harness.container.listen(openedShoppingListProvider, (_, _) {});
+    await pumpEventQueue();
 
-      final pending = pendingOf(harness);
-      expect(pending, hasLength(2));
-      expect([for (final item in pending) item.listId], ['list-a', 'list-a']);
-      expect([for (final item in pending) item.text], ['Milch', 'Milch']);
-      expect(pending.first.id, isNot(pending.last.id));
+    final result = entryOf(harness).submit(listId: 'list-a', text: 'Apfel');
+    harness.container.read(openedShoppingListProvider.notifier).open('list-b');
 
-      await pumpEventQueue();
-      parser.complete(0, const [
-        NewShoppingItem(name: 'Milch', category: MarketCategory.dairy),
-      ]);
-      await first;
-      expect(pendingOf(harness).map((item) => item.id), [pending.last.id]);
+    expect(await result, const ShoppingWriteResult.written());
+    expect((await harness.readCommands()).single.scopeId, 'list-a');
+  });
 
-      await pumpEventQueue();
-      parser.complete(1, const [
-        NewShoppingItem(name: 'Milch', category: MarketCategory.dairy),
-      ]);
-      await second;
-      expect(pendingOf(harness), isEmpty);
-    });
+  test('submit returns listUnavailable for a deleted list', () async {
+    final harness = await startEntryHarness();
+    await harness.container
+        .read(openedShoppingListProvider.notifier)
+        .deleteList('list-a');
+
+    final result = await entryOf(harness)
+        .submit(listId: 'list-a', text: 'Apfel');
+
+    expect(result, const ShoppingWriteResult.listUnavailable());
+  });
+
+  test('submit after the account changed returns notReady and writes nothing '
+      'into any account', () async {
+    final harness = await startEntryHarness();
+    harness.container.read(signedInAccountProvider.notifier).state =
+        const Account(id: 'other-account');
+
+    final result = await entryOf(harness)
+        .submit(listId: 'list-a', text: 'Apfel');
+
+    expect(result, const ShoppingWriteResult.notReady());
+    await pumpEventQueue();
+    await harness.completeFirstRound(scopes: [listBlock('list-a', 'Alpha')]);
+    expect(await harness.readCommands(), isEmpty);
+  });
+
+  test('the text is in no log entry, neither after it was sent nor after it '
+      'was refused by the app or the server', () async {
+    final harness = await startEntryHarness();
+    final entry = entryOf(harness);
+    const text = 'Geheimnis';
+
+    await entry.submit(listId: 'list-a', text: text);
+    harness.answerApplyingAll(token: 'second-token');
+    await harness.core.runRound();
+    await entry.submit(listId: 'missing', text: text);
+    await entry.submit(listId: 'list-a', text: text * 40);
+    await entry.submit(listId: 'list-a', text: text);
+    harness.server.answer(
+      (requestBody) => harness.response(
+        token: 'third-token',
+        results: [
+          for (final commandId in sentCommandIds(requestBody))
+            commandResult(commandId, 'rejected', reason: 'invalid'),
+        ],
+      ),
+    );
+    await harness.core.runRound();
+
+    expect(await harness.readCommands(), isEmpty);
+    final history = harness.container.read(talkerProvider).history;
+    expect(history, isNotEmpty);
+    expect([
+      for (final entry in history) entry.generateTextMessage(),
+    ], everyElement(isNot(contains(text))));
   });
 }

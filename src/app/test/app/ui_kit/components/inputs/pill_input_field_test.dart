@@ -1,5 +1,4 @@
 import 'package:app/app/ui_kit/components/inputs/pill_input_field.dart';
-import 'package:app/app/ui_kit/components/inputs/processing_indicator.dart';
 import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,16 +11,10 @@ const _label = 'Neuer Artikel';
 const _sendLabel = 'Senden';
 const _attachLabel = 'Anhängen';
 const _attachUnavailableHint = 'Kommt bald';
-const _accessoryLabel = 'Wird verarbeitet';
-const _announcement = '„Milch“ wird verarbeitet';
-
-const _accessory = ProcessingIndicator(semanticsLabel: _accessoryLabel);
 
 Future<List<String>> _pumpField(
   WidgetTester tester, {
   String? placeholder,
-  Widget? accessory,
-  String? announcement,
   String? attachLabel,
   VoidCallback? onAttach,
   String? attachUnavailableHint,
@@ -39,8 +32,6 @@ Future<List<String>> _pumpField(
         sendLabel: _sendLabel,
         onSubmitted: submitted.add,
         placeholder: placeholder,
-        accessory: accessory,
-        announcement: announcement,
         attachLabel: attachLabel,
         onAttach: onAttach,
         attachUnavailableHint: attachUnavailableHint,
@@ -295,81 +286,6 @@ void main() {
           expect(fieldText(tester), 'ab cd');
         },
       );
-    });
-
-    group('accessory and announcement', () {
-      testWidgets(
-        'accessory stays left of the attach button while text is typed and after sending',
-        (tester) async {
-          final handle = tester.ensureSemantics();
-          await _pumpField(
-            tester,
-            accessory: _accessory,
-            attachLabel: _attachLabel,
-          );
-
-          void expectAccessoryBeforeAttachButton() {
-            expect(find.semantics.byLabel(_accessoryLabel), findsOneWidget);
-            expect(
-              tester.getTopRight(find.byWidget(_accessory)).dx,
-              lessThan(
-                tester.getTopLeft(find.byIcon(Symbols.attach_file_rounded)).dx,
-              ),
-            );
-          }
-
-          await enterFieldText(tester, 'Milch');
-          expectAccessoryBeforeAttachButton();
-
-          await _tapSend(tester);
-          expectAccessoryBeforeAttachButton();
-          handle.dispose();
-        },
-      );
-
-      testWidgets('announcement is one live region with an empty field', (
-        tester,
-      ) async {
-        final handle = tester.ensureSemantics();
-        await _pumpField(
-          tester,
-          accessory: _accessory,
-          announcement: _announcement,
-        );
-
-        expect(find.semantics.byLabel(_announcement), findsOneWidget);
-        expect(
-          tester.getSemantics(find.bySemanticsLabel(_announcement)),
-          isSemantics(isLiveRegion: true),
-        );
-        handle.dispose();
-      });
-
-      testWidgets('announcement stays while text is typed', (tester) async {
-        final handle = tester.ensureSemantics();
-        await _pumpField(
-          tester,
-          accessory: _accessory,
-          announcement: _announcement,
-        );
-
-        await enterFieldText(tester, 'Brot');
-
-        expect(find.semantics.byLabel(_announcement), findsOneWidget);
-        expect(
-          tester.getSemantics(find.bySemanticsLabel(_announcement)),
-          isSemantics(isLiveRegion: true),
-        );
-        handle.dispose();
-      });
-
-      testWidgets('no announcement gives no live region', (tester) async {
-        final handle = tester.ensureSemantics();
-        await _pumpField(tester, accessory: _accessory);
-
-        expect(find.semantics.byLabel(_announcement), findsNothing);
-        handle.dispose();
-      });
     });
 
     testWidgets('text field label is read together with the placeholder', (

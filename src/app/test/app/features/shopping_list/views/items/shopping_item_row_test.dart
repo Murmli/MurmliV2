@@ -3,6 +3,7 @@ import 'package:app/app/features/shopping_list/models/items/recipe_link.dart';
 import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
 import 'package:app/app/features/shopping_list/models/sharing/members/shopping_list_member.dart';
 import 'package:app/app/features/shopping_list/views/items/shopping_item_row.dart';
+import 'package:app/app/ui_kit/components/lists/record_markers.dart';
 import 'package:app/app/ui_kit/components/people/person_circle.dart';
 import 'package:app/app/ui_kit/components/tiles/check_circle.dart';
 import 'package:app/app/ui_kit/foundations/app_haptics.dart';
@@ -21,6 +22,7 @@ ShoppingItem _item({
   double? quantity,
   String? unitKey,
   bool checked = false,
+  bool aiPending = false,
   RecipeLink? recipeLink,
 }) => ShoppingItem(
   id: 'item',
@@ -30,6 +32,7 @@ ShoppingItem _item({
   unitKey: unitKey,
   category: MarketCategory.dairy,
   checked: checked,
+  aiPending: aiPending,
   language: 'de',
   createdAt: DateTime.utc(2026),
   changedAt: DateTime.utc(2026),
@@ -66,6 +69,7 @@ Future<_Calls> _pumpRow(
   TextDirection textDirection = TextDirection.ltr,
   double textScale = 1,
   ShoppingListMember? lastChangedBy,
+  bool isWaitingToSync = false,
 }) async {
   final calls = _Calls();
   await pumpView(
@@ -84,6 +88,7 @@ Future<_Calls> _pumpRow(
               onEdit: () => calls.edited++,
               onDelete: calls.delete,
               lastChangedBy: lastChangedBy,
+              isWaitingToSync: isWaitingToSync,
             ),
           ],
         ),
@@ -560,6 +565,194 @@ void main() {
         }
       }
     }
+  });
+
+  group('ShoppingItemRow markers', () {
+    void useNarrowScreen(WidgetTester tester) {
+      tester.view
+        ..physicalSize = const Size(320, 900)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+    }
+
+    double rowHeight(WidgetTester tester) =>
+        tester.getSize(find.byType(ShoppingItemRow)).height;
+
+    for (final textScale in [1.0, 1.4]) {
+      testWidgets('leave the row as high as before at text scale $textScale, '
+          'also with a name that just fills its line', (tester) async {
+        useNarrowScreen(tester);
+        Future<double> heightOf(
+          String name, {
+          bool isWaitingToSync = false,
+          bool aiPending = false,
+        }) async {
+          await _pumpRow(
+            tester,
+            _item(name: name, aiPending: aiPending),
+            isWaitingToSync: isWaitingToSync,
+            textScale: textScale,
+          );
+          return rowHeight(tester);
+        }
+
+        final oneLineHeight = await heightOf('a');
+        var name = 'a';
+        while (await heightOf('${name}a') == oneLineHeight) {
+          name += 'a';
+        }
+
+        expect(name.length, greaterThan(5));
+        for (final (isWaitingToSync, aiPending) in [
+          (true, false),
+          (false, true),
+          (true, true),
+        ]) {
+          expect(
+            await heightOf(
+              name,
+              isWaitingToSync: isWaitingToSync,
+              aiPending: aiPending,
+            ),
+            oneLineHeight,
+          );
+        }
+      });
+    }
+
+    for (final textDirection in TextDirection.values) {
+      testWidgets('in ${textDirection.name} they stand between circle and '
+          'quantity, the device before the AI', (tester) async {
+        await _pumpRow(
+          tester,
+          _item(quantity: 3, aiPending: true),
+          textDirection: textDirection,
+          lastChangedBy: _person(),
+          isWaitingToSync: true,
+        );
+
+        final centers = [
+          for (final finder in [
+            find.text('Milch'),
+            find.byType(PersonCircle),
+            find.byIcon(RecordMarker.onlyOnDevice.symbol),
+            find.byIcon(RecordMarker.awaitingAi.symbol),
+            find.text('3'),
+          ])
+            tester.getCenter(finder).dx,
+        ];
+        expect(centers, switch (textDirection) {
+          TextDirection.ltr => [...centers]..sort(),
+          TextDirection.rtl => [
+            ...centers,
+          ]..sort((first, second) => second.compareTo(first)),
+        });
+      });
+
+      for (final textScale in [1.0, 1.4, 1.5, 2.0, 3.1]) {
+        testWidgets('fit a width of 320 with circle, quantity and a long name '
+            'at text scale $textScale in ${textDirection.name}', (
+          tester,
+        ) async {
+          useNarrowScreen(tester);
+
+          await _pumpRow(
+            tester,
+            _item(
+              name: 'Haferflocken kernig aus ökologischem Anbau',
+              quantity: 500,
+              unitKey: 'gram',
+              aiPending: true,
+            ),
+            lastChangedBy: _person(),
+            isWaitingToSync: true,
+            textDirection: textDirection,
+            textScale: textScale,
+          );
+
+          expect(tester.takeException(), isNull);
+          final content = const EdgeInsets.symmetric(
+            horizontal: AppSpacing.space16,
+          ).deflateRect(tester.getRect(find.byType(ShoppingItemRow)));
+          final name = tester.getRect(find.textContaining('Haferflocken'));
+          for (final part in [
+            find.byType(PersonCircle),
+            find.byType(RecordMarkers),
+            find.text('500 g'),
+          ]) {
+            final rect = tester.getRect(part);
+            expect(content.expandToInclude(rect), content);
+            expect(name.overlaps(rect), isFalse);
+          }
+        });
+      }
+    }
+
+    for (final (textScale, quantity, toggled, menuOpened) in [
+      (1.0, null, 1, 0),
+      (2.0, 2.0, 1, 0),
+      (2.0, null, 0, 1),
+    ]) {
+      testWidgets('a tap on them at text scale $textScale with the quantity '
+          '$quantity acts like one on a circle there', (tester) async {
+        final calls = await _pumpRow(
+          tester,
+          _item(quantity: quantity, aiPending: true),
+          textScale: textScale,
+        );
+
+        await tester.tap(find.byType(RecordMarkers));
+
+        expect((calls.toggled, calls.menuOpened), (toggled, menuOpened));
+      });
+    }
+
+    for (final (locale, checkLabel, label) in [
+      (
+        AppLocale.de,
+        'Milch abhaken',
+        'Milch\n2 l\nZuletzt geändert von Anna\nNur auf diesem Gerät\n'
+            'Noch nicht von der KI bearbeitet',
+      ),
+      (
+        AppLocale.en,
+        'Check off Milch',
+        'Milch\n2 l\nLast changed by Anna\nOnly on this device\n'
+            'Not yet processed by the AI',
+      ),
+    ]) {
+      testWidgets('the screen reader hears their meaning last in '
+          '${locale.languageCode}', (tester) async {
+        LocaleSettings.setLocaleSync(locale);
+        final handle = tester.ensureSemantics();
+        await _pumpRow(
+          tester,
+          _item(quantity: 2, unitKey: 'liter', aiPending: true),
+          lastChangedBy: _person(),
+          isWaitingToSync: true,
+        );
+
+        expect(
+          tester.semantics.simulatedAccessibilityTraversal().map(
+            (node) => node.label,
+          ),
+          [checkLabel, label],
+        );
+        handle.dispose();
+      });
+    }
+
+    testWidgets('the screen reader hears a single marker without quantity and '
+        'person', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _pumpRow(tester, _item(aiPending: true));
+
+      expect(
+        tester.getSemantics(find.text('Milch')),
+        isSemantics(label: 'Milch\nNoch nicht von der KI bearbeitet'),
+      );
+      handle.dispose();
+    });
   });
 
   group('ShoppingItemRow large text', () {

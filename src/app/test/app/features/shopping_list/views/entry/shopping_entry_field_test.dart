@@ -1,6 +1,4 @@
-import 'package:app/app/features/shopping_list/models/items/pending_shopping_entry.dart';
 import 'package:app/app/features/shopping_list/views/entry/shopping_entry_field.dart';
-import 'package:app/app/ui_kit/components/inputs/processing_indicator.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:app/app/ui_kit/foundations/app_symbols.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,12 +6,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../helpers/pump/pump_view.dart';
 
-PendingShoppingEntry _pending(String text) =>
-    PendingShoppingEntry(id: text, listId: 'list', text: text);
-
 Future<List<String>> _pumpField(
   WidgetTester tester, {
-  List<PendingShoppingEntry> pendingEntries = const [],
   String initialText = '',
 }) async {
   final submitted = <String>[];
@@ -22,7 +16,6 @@ Future<List<String>> _pumpField(
     Align(
       alignment: Alignment.topCenter,
       child: ShoppingEntryField(
-        pendingEntries: pendingEntries,
         placeholder: 'z. B. 2 l Milch',
         onSubmitted: submitted.add,
         initialText: initialText,
@@ -32,58 +25,8 @@ Future<List<String>> _pumpField(
   return submitted;
 }
 
-int _liveRegionCount(String label) => find.semantics
-    .byLabel(label)
-    .evaluate()
-    .where((node) => isSemantics(isLiveRegion: true).matches(node, {}))
-    .length;
-
 void main() {
   group('ShoppingEntryField', () {
-    testWidgets('a waiting entry shows the turning circle and announces it '
-        'until it is processed', (tester) async {
-      final handle = tester.ensureSemantics();
-
-      await _pumpField(tester, pendingEntries: [_pending('Milch')]);
-
-      expect(find.byType(ProcessingIndicator), findsOneWidget);
-      expect(_liveRegionCount('„Milch“ wird verarbeitet'), 1);
-
-      await _pumpField(tester);
-
-      expect(find.byType(ProcessingIndicator), findsNothing);
-      expect(_liveRegionCount('„Milch“ wird verarbeitet'), 0);
-      handle.dispose();
-    });
-
-    testWidgets('several waiting entries announce the first received', (
-      tester,
-    ) async {
-      final handle = tester.ensureSemantics();
-
-      await _pumpField(
-        tester,
-        pendingEntries: [_pending('Milch'), _pending('Brot')],
-      );
-
-      expect(_liveRegionCount('„Milch“ wird verarbeitet'), 1);
-      expect(find.semantics.byLabel('„Brot“ wird verarbeitet'), findsNothing);
-      handle.dispose();
-    });
-
-    testWidgets('the circle and one announcement stay while the next item is '
-        'typed', (tester) async {
-      final handle = tester.ensureSemantics();
-      await _pumpField(tester, pendingEntries: [_pending('Milch')]);
-
-      await tester.enterText(find.byType(TextField), 'Brot');
-      await tester.pump(const Duration(milliseconds: 300));
-
-      expect(find.byType(ProcessingIndicator), findsOneWidget);
-      expect(_liveRegionCount('„Milch“ wird verarbeitet'), 1);
-      handle.dispose();
-    });
-
     testWidgets('typed text is cut at 256 UTF-16 units before it is sent', (
       tester,
     ) async {
@@ -117,7 +60,6 @@ void main() {
                   horizontal: AppSpacing.screenMargin,
                 ),
                 child: ShoppingEntryField(
-                  pendingEntries: [_pending('Milch')],
                   placeholder: 'z. B. 2 l Milch',
                   onSubmitted: (_) {},
                 ),

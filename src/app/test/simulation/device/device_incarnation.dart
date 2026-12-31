@@ -21,8 +21,6 @@ import 'package:app/app/core/sync/sync_scheduler.dart';
 import 'package:app/app/core/time/clock_provider.dart';
 import 'package:app/app/features/settings/providers/account_settings_sync_provider.dart';
 import 'package:app/app/features/settings/providers/app_language_provider.dart';
-import 'package:app/app/features/shopping_list/data/parser/mock_shopping_item_parser.dart';
-import 'package:app/app/features/shopping_list/providers/items/shopping_item_parser_provider.dart';
 import 'package:app/app/features/shopping_list/providers/screen/shopping_list_screen_state_provider.dart';
 import 'package:clock/clock.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -85,9 +83,6 @@ class DeviceIncarnation {
         flavorProvider.overrideWithValue(Flavor.local),
         networkAvailableProvider.overrideWithBuild((_, _) => true),
         appClockProvider.overrideWithValue(Clock(device.readClock)),
-        shoppingItemParserProvider.overrideWithValue(
-          const MockShoppingItemParser(delay: Duration.zero),
-        ),
         // The provider of the app would wake the scheduler at the sign-in. This
         // one stays halted: it runs the rounds it is asked for, but starts none
         // by itself and no timer.

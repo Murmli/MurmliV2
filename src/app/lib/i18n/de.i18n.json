@@ -471,8 +471,7 @@
       ],
       "label": "Neuer Artikel",
       "send": "Senden",
-      "attach": "Foto oder Sprachnotiz anhängen",
-      "processing": "„$text“ wird verarbeitet"
+      "attach": "Foto oder Sprachnotiz anhängen"
     },
     "empty": {
       "title": "Noch nichts auf der Liste",
@@ -756,6 +755,17 @@
       "dishSoap": "Spülmittel",
       "recipeName": "Gulasch",
       "fillerItem": "Testartikel $number"
+    }
+  },
+  "recordMarkers": {
+    "onlyOnDevice": {
+      "label": "Nur auf diesem Gerät",
+      "hint": "Die letzten Änderungen werden gesendet, sobald der Abgleich klappt."
+    },
+    "awaitingAi": {
+      "label": "Noch nicht von der KI bearbeitet",
+      "hint": "Murmli ordnet den Eintrag ein, sobald die KI fertig ist.",
+      "checkedHint": "Murmli ordnet den Eintrag ein, wenn du ihn wieder öffnest."
     }
   },
   "apiError": {

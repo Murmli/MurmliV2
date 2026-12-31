@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:clock/clock.dart';
 import 'package:dio/dio.dart';
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:talker/talker.dart';
 
@@ -30,6 +31,7 @@ import 'protocol/sync_response.dart';
 import 'protocol/sync_server_settings.dart';
 import 'response/sync_response_applier.dart';
 import 'response/sync_response_reader.dart';
+import 'status/read_again_after_hold.dart';
 import 'sync_command_holds.dart';
 import 'sync_local_data.dart';
 import 'sync_local_restore.dart';
@@ -145,7 +147,8 @@ class SyncCore {
   var _liveReconnectWindow = _builtInLiveReconnectWindow;
 
   /// Emits the hold of every write that queued commands, `null` for a write
-  /// without hold, and the hold of every [extendHold] that moved the end.
+  /// without hold or with commands exempt from it, and the hold of every
+  /// [extendHold] that moved the end.
   Stream<Duration?> get commandsQueued => _commandsQueued.stream;
 
   /// Identifies the stay of the signed-in account on this device, `null` while
@@ -161,12 +164,13 @@ class SyncCore {
   /// With [hold], rounds leave the queued commands out until [hold] has
   /// passed, so [withdraw] can take them back before the server sees them.
   /// Every held write moves the end of all held commands, which are released
-  /// together.
+  /// together. Commands exempt from the hold are sent as if the write had none,
+  /// but the write still moves the end of the commands held before.
   Future<T> write<T>(
     Future<T> Function(SyncWriteTransaction transaction) action, {
     Duration? hold,
   }) async {
-    final (result, queuedCommand) = await _database.transaction(() async {
+    final (result, queued, heldFor) = await _database.transaction(() async {
       final state = await _local.readState();
       if (!_isReady(state)) {
         throw const SyncNotReadyException();
@@ -191,14 +195,29 @@ class SyncCore {
         );
       }
       final queuedCommands = transaction.queuedCommands;
+      final exemptRecordIds = transaction.recordIdsExemptFromHold;
+      _holds.forgetRecords(exemptRecordIds);
+      final commandsToHold = {
+        for (final MapEntry(key: commandId, value: record)
+            in queuedCommands.entries)
+          if (!exemptRecordIds.contains(record.recordId)) commandId: record,
+      };
       // Held before the commit, so no round reads the commands unheld.
       if (hold != null && queuedCommands.isNotEmpty) {
-        _holds.hold(queuedCommands, hold);
+        if (commandsToHold.isEmpty) {
+          _holds.extend(hold);
+        } else {
+          _holds.hold(commandsToHold, hold);
+        }
       }
-      return (result, queuedCommands.isNotEmpty);
+      return (
+        result,
+        queuedCommands.isNotEmpty,
+        exemptRecordIds.isEmpty ? hold : null,
+      );
     });
-    if (queuedCommand && !_commandsQueued.isClosed) {
-      _commandsQueued.add(hold);
+    if (queued && !_commandsQueued.isClosed) {
+      _commandsQueued.add(heldFor);
     }
     return result;
   }
@@ -339,24 +358,22 @@ class SyncCore {
       )
       .distinct();
 
-  Stream<bool> watchHasPendingCommands(String recordId) =>
-      (_database.select(_database.syncCommands)
-            ..where((command) => command.recordId.equals(recordId))
-            ..limit(1))
-          .watch()
-          .map((commands) => commands.isNotEmpty)
-          .distinct();
-
   Future<int> pendingCommandCount() => _local.commandCount();
 
-  /// The number of records with queued changes that are not held back. The end
-  /// of a hold changes no table and emits nothing, only listening again finds
-  /// the released changes.
-  Stream<int> watchWaitingChangeCount() => _database
-      .select(_database.syncCommands)
-      .watch()
-      .asyncMap((_) => _sendableRecordCount())
-      .distinct();
+  /// The number of records with queued changes that are not held back. Counts
+  /// held ones when their hold ends by itself. After [releaseHeldCommands] or
+  /// a round that released them, only listening again finds them at once.
+  Stream<int> watchWaitingChangeCount() =>
+      _watchSendable(_sendableRecordCount).distinct();
+
+  /// The records of [dataType] in the scope that [watchWaitingChangeCount]
+  /// counts, by the same rules.
+  Stream<Set<String>> watchWaitingRecordIds({
+    required String scopeId,
+    required String dataType,
+  }) =>
+      _watchSendable(() => _sendableRecordIds(scopeId, dataType))
+          .distinct(setEquals);
 
   /// The commands of the scope still queued, also held ones and those a
   /// running request carries, `null` when none is. Throws
@@ -677,6 +694,27 @@ class SyncCore {
     ),
   );
 
+  Future<Set<String>> _sendableRecordIds(
+    String scopeId,
+    String dataType,
+  ) async {
+    final heldBack = await _heldBackCommands();
+    final table = _database.syncCommands;
+    final query = _database.selectOnly(table, distinct: true)
+      ..addColumns([table.recordId])
+      ..where(table.scopeId.equals(scopeId) & table.dataType.equals(dataType));
+    if (heldBack != null) {
+      query.where(heldBack.not());
+    }
+    return {for (final row in await query.get()) row.read(table.recordId)!};
+  }
+
+  Stream<T> _watchSendable<T>(Future<T> Function() read) => readAgainAfterHold(
+    changes: _database.select(_database.syncCommands).watch(),
+    holdRemaining: heldCommandsRemaining,
+    read: read,
+  );
+
   Future<int> _countSendableCommands(Expression<int> count) async {
     final heldBack = await _heldBackCommands();
     final query = _database.selectOnly(_database.syncCommands)
@@ -887,6 +925,7 @@ class _SyncWriteTransaction implements SyncWriteTransaction {
   final String? _personalScopeId;
   int? lastCommandTime;
   final queuedCommands = <String, SyncHeldRecord>{};
+  final recordIdsExemptFromHold = <String>{};
 
   @override
   String get personalScopeId =>
@@ -931,13 +970,42 @@ class _SyncWriteTransaction implements SyncWriteTransaction {
     required SyncDataType dataType,
     required String scopeId,
     required String recordId,
-  }) => _queue(
-    SyncCommandKind.delete,
-    dataType,
-    scopeId: scopeId,
-    recordId: recordId,
-    fields: null,
-  );
+    bool exemptFromHold = false,
+  }) {
+    if (exemptFromHold) {
+      recordIdsExemptFromHold.add(recordId);
+    }
+    return _queue(
+      SyncCommandKind.delete,
+      dataType,
+      scopeId: scopeId,
+      recordId: recordId,
+      fields: null,
+    );
+  }
+
+  @override
+  Future<List<SyncQueuedCommand>> queuedCommandsOf({
+    required SyncDataType dataType,
+    required String recordId,
+  }) async {
+    final database = _local.database;
+    final commands =
+        await (database.select(database.syncCommands)
+              ..where(
+                (command) =>
+                    command.dataType.equals(dataType.name) &
+                    command.recordId.equals(recordId),
+              )
+              ..orderBy([(command) => OrderingTerm.asc(command.sequence)]))
+            .get();
+    final kindsByName = SyncCommandKind.values.asNameMap();
+    return [
+      for (final command in commands)
+        if (kindsByName[command.kind] case final kind?)
+          (kind: kind, fields: decodeCommandFields(command)),
+    ];
+  }
 
   Future<String> _queue(
     SyncCommandKind kind,

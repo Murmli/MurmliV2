@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:app/app/core/database/app_database.dart';
 import 'package:app/app/features/settings/app_language.dart';
 import 'package:app/app/features/shopping_list/data/items/shopping_item_mapping.dart';
@@ -19,9 +21,24 @@ const _milk = ShoppingListItemRow(
   unit: 'liter',
   category: 'dairy',
   checked: false,
+  aiPending: false,
   language: 'de',
   createdAt: 1000,
   changedAt: 1000,
+);
+
+final _rawMilk = _milk.copyWith(
+  id: 'raw',
+  name: '2 Liter Milch',
+  quantity: const Value(null),
+  unit: const Value(null),
+  category: 'miscellaneous',
+);
+
+const _enteredMilk = NewShoppingItem(
+  name: '2 Liter Milch',
+  category: MarketCategory.miscellaneous,
+  isFreeText: true,
 );
 
 const _newMilk = NewShoppingItem(
@@ -44,6 +61,30 @@ void main() {
 
   Future<void> insertItems(List<ShoppingListItemRow> rows) => database.batch(
     (batch) => batch.insertAll(database.shoppingListItems, rows),
+  );
+
+  Future<void> queue(
+    String recordId, {
+    required String kind,
+    required Map<String, Object?> fields,
+  }) => database
+      .into(database.syncCommands)
+      .insert(
+        SyncCommandsCompanion.insert(
+          id: '$kind $recordId ${fields.keys}',
+          kind: kind,
+          scopeId: 'list',
+          dataType: 'shoppingListItem',
+          recordId: recordId,
+          time: 1000,
+          fields: Value(jsonEncode(fields)),
+        ),
+      );
+
+  Future<void> queueRawCreate(String recordId) => queue(
+    recordId,
+    kind: 'create',
+    fields: {'name': _rawMilk.name, 'freeText': true},
   );
 
   Future<void> insertList(String name) => database
@@ -149,6 +190,178 @@ void main() {
     }
   });
 
+  group('expectItemsAdded with entered text', () {
+    Future<void> expectEntered() => effects.expectItemsAdded(
+      [_enteredMilk],
+      listId: 'list',
+      previousItemIds: const {},
+    );
+
+    test('one raw item with the text as its name passes', () async {
+      await insertItems([_rawMilk]);
+      await queueRawCreate('raw');
+
+      await expectEntered();
+    });
+
+    test('a create without freeText fails', () async {
+      await insertItems([_rawMilk]);
+      await queue('raw', kind: 'create', fields: {'name': _rawMilk.name});
+
+      await expectLater(
+        expectEntered(),
+        failsWith(['device a: the new items']),
+      );
+    });
+
+    test('a marker the app set itself fails', () async {
+      await insertItems([_rawMilk.copyWith(aiPending: true)]);
+      await queueRawCreate('raw');
+
+      await expectLater(
+        expectEntered(),
+        failsWith(['device a: the new items']),
+      );
+    });
+
+    test('freeText for an item nobody entered as text fails', () async {
+      await insertItems([_milk]);
+      await queueRawCreate('milk');
+
+      await expectLater(
+        effects.expectItemsAdded(
+          [_newMilk],
+          listId: 'list',
+          previousItemIds: const {},
+        ),
+        failsWith(['device a: the new items']),
+      );
+    });
+  });
+
+  group('readRawness', () {
+    const waitingName = {'name': 'Milch'};
+
+    for (final (description, aiPending, hasRawCreate, change, expected) in [
+      (
+        'an item marked by the server',
+        true,
+        false,
+        null,
+        (isRefinedByServer: true, staysRaw: true),
+      ),
+      (
+        'an unsent raw item',
+        false,
+        true,
+        null,
+        (isRefinedByServer: true, staysRaw: true),
+      ),
+      (
+        'a raw item with a waiting check mark',
+        true,
+        false,
+        {'checked': true},
+        (isRefinedByServer: true, staysRaw: true),
+      ),
+      (
+        'a raw item with a waiting name',
+        true,
+        false,
+        waitingName,
+        (isRefinedByServer: true, staysRaw: false),
+      ),
+      (
+        'an unsent raw item with a waiting name',
+        false,
+        true,
+        waitingName,
+        (isRefinedByServer: true, staysRaw: false),
+      ),
+      (
+        'an item without marker',
+        false,
+        false,
+        null,
+        (isRefinedByServer: false, staysRaw: false),
+      ),
+    ]) {
+      test(description, () async {
+        await insertItems([
+          _rawMilk.copyWith(
+            aiPending: aiPending,
+            checked: change?.containsKey('checked'),
+          ),
+        ]);
+        if (hasRawCreate) {
+          await queueRawCreate('raw');
+        }
+        if (change != null) {
+          await queue('raw', kind: 'setFields', fields: change);
+        }
+
+        expect(await effects.readRawness('raw'), expected);
+      });
+    }
+
+    test('a raw item the server knows as checked', () async {
+      await insertItems([_rawMilk.copyWith(aiPending: true, checked: true)]);
+
+      expect(await effects.readRawness('raw'), (
+        isRefinedByServer: false,
+        staysRaw: true,
+      ));
+    });
+  });
+
+  group('expectDeletionHold', () {
+    const earlier = Duration(seconds: 1);
+    const hold = Duration(seconds: 5);
+    const later = Duration(seconds: 7);
+
+    void expectHold({
+      required bool isHeld,
+      Duration? before,
+      Duration? after,
+    }) => effects.expectDeletionHold(
+      'milk',
+      isHeld: isHeld,
+      hold: hold,
+      before: before,
+      after: after,
+    );
+
+    void expectFailure({
+      required bool isHeld,
+      Duration? before,
+      Duration? after,
+    }) => expect(
+      () => expectHold(isHeld: isHeld, before: before, after: after),
+      failsWith(['device a: the hold after deleting item milk']),
+    );
+
+    test('a deletion sent at once starts no hold', () {
+      expectHold(isHeld: false);
+      expectFailure(isHeld: false, after: hold);
+    });
+
+    test('a deletion sent at once moves the end of a running hold or ends '
+        'it', () {
+      expectHold(isHeld: false, before: earlier, after: hold);
+      expectHold(isHeld: false, before: later, after: later);
+      expectHold(isHeld: false, before: earlier);
+      expectFailure(isHeld: false, before: earlier, after: earlier);
+    });
+
+    test('a held deletion starts a hold or moves its end', () {
+      expectHold(isHeld: true, after: hold);
+      expectHold(isHeld: true, before: earlier, after: hold);
+      expectHold(isHeld: true, before: later, after: later);
+      expectFailure(isHeld: true);
+      expectFailure(isHeld: true, before: earlier, after: earlier);
+    });
+  });
+
   group('expectItemEdited', () {
     const edit = ShoppingItemEdit(
       name: 'Reis',
@@ -232,8 +445,10 @@ void main() {
     Future<void> expectUndone(
       List<ShoppingListItemRow> deletedRows, {
       Set<String> listIds = const {'list'},
+      Set<String> rawItemIds = const {},
     }) => effects.expectDeletionUndone(
       [for (final row in deletedRows) shoppingItemOf(row, null)],
+      rawItemIds: rawItemIds,
       previousListIds: listIds,
       previousItemIds: {'earlier'},
     );
@@ -266,6 +481,36 @@ void main() {
 
       await expectLater(expectUndone([bread]), failsWith(['device a']));
     });
+
+    for (final (isRaw, isRestoredAsRaw) in [
+      (true, true),
+      (true, false),
+      (false, false),
+      (false, true),
+    ]) {
+      test(
+        'a deleted item, raw: $isRaw, created anew, raw: '
+        '$isRestoredAsRaw, ${isRaw == isRestoredAsRaw ? 'passes' : 'fails'}',
+        () async {
+          await insertItems([_rawMilk.copyWith(id: 'new')]);
+          await (isRestoredAsRaw
+              ? queueRawCreate('new')
+              : queue('new', kind: 'create', fields: {'name': _rawMilk.name}));
+
+          final undone = expectUndone(
+            [_rawMilk],
+            rawItemIds: {if (isRaw) 'raw'},
+          );
+
+          await (isRaw == isRestoredAsRaw
+              ? undone
+              : expectLater(
+                  undone,
+                  failsWith(['device a: the items created anew']),
+                ));
+        },
+      );
+    }
 
     test('an item back under its old id and created anew fails', () async {
       await insertItems([_milk, _milk.copyWith(id: 'new')]);

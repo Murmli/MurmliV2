@@ -6,6 +6,7 @@ import 'package:app/app/features/shopping_list/models/sharing/members/shopping_l
 import 'package:app/app/features/shopping_list/models/time/relative_day.dart';
 import 'package:app/app/features/shopping_list/views/menus/shopping_item_menu_view.dart';
 import 'package:app/app/ui_kit/components/lists/list_entry.dart';
+import 'package:app/app/ui_kit/components/lists/record_markers.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -18,6 +19,7 @@ ShoppingItem _item({
   double? quantity,
   String? unitKey,
   bool checked = false,
+  bool aiPending = false,
   RecipeLink? recipeLink,
 }) => ShoppingItem(
   id: 'item',
@@ -27,6 +29,7 @@ ShoppingItem _item({
   unitKey: unitKey,
   category: MarketCategory.dairy,
   checked: checked,
+  aiPending: aiPending,
   language: 'de',
   createdAt: DateTime.utc(2026),
   changedAt: DateTime.utc(2026),
@@ -61,6 +64,7 @@ Future<_Calls> _pumpMenu(
   WidgetTester tester,
   ShoppingItem item, {
   ShoppingItemLastChange? lastChange,
+  bool isWaitingToSync = false,
 }) async {
   final calls = _Calls();
   await pumpView(
@@ -68,6 +72,7 @@ Future<_Calls> _pumpMenu(
     ShoppingItemMenuView(
       item: item,
       lastChange: lastChange,
+      isWaitingToSync: isWaitingToSync,
       onEdit: () => calls.edited++,
       onChangeCategory: () => calls.categoryChanges++,
       onDelete: () => calls.deleted++,
@@ -166,16 +171,89 @@ void main() {
         addTearDown(tester.view.reset);
         await _pumpMenu(
           tester,
-          _item(name: 'Haferflocken kernig ' * 6),
+          _item(name: 'Haferflocken kernig ' * 6, aiPending: true),
           lastChange: _lastChange(name: 'Annemarie ' * 4),
+          isWaitingToSync: true,
         );
 
         expect(tester.takeException(), isNull);
-        await tester.ensureVisible(find.text('Löschen'));
-        await tester.pumpAndSettle();
-        expect(find.text('Löschen').hitTestable(), findsOneWidget);
+        for (final entry in ['Bearbeiten', 'Kategorie ändern', 'Löschen']) {
+          await tester.ensureVisible(find.text(entry));
+          await tester.pumpAndSettle();
+          expect(find.text(entry).hitTestable(), findsOneWidget);
+        }
       });
     }
+  });
+
+  group('ShoppingItemMenuView markers', () {
+    setUpAll(() async {
+      await AppLocale.en.build();
+    });
+
+    tearDown(() => LocaleSettings.setLocaleSync(AppLocale.de));
+
+    Finder symbolOf(RecordMarker marker) => find.byIcon(marker.symbol);
+
+    for (final (locale, onlyOnDevice, awaitingAi) in [
+      (
+        AppLocale.de,
+        'Nur auf diesem Gerät',
+        'Noch nicht von der KI bearbeitet',
+      ),
+      (AppLocale.en, 'Only on this device', 'Not yet processed by the AI'),
+    ]) {
+      testWidgets('both explain themselves above the entries in '
+          '${locale.languageCode}', (tester) async {
+        LocaleSettings.setLocaleSync(locale);
+        await _pumpMenu(tester, _item(aiPending: true), isWaitingToSync: true);
+
+        final device = tester.getCenter(find.text(onlyOnDevice)).dy;
+        final ai = tester.getCenter(find.text(awaitingAi)).dy;
+        expect(symbolOf(RecordMarker.onlyOnDevice), findsOneWidget);
+        expect(symbolOf(RecordMarker.awaitingAi), findsOneWidget);
+        expect(device, lessThan(ai));
+        expect(ai, lessThan(tester.getCenter(find.byType(ListEntry).first).dy));
+      });
+    }
+
+    for (final (locale, checked, hint) in [
+      (
+        AppLocale.de,
+        false,
+        'Murmli ordnet den Eintrag ein, sobald die KI fertig ist.',
+      ),
+      (
+        AppLocale.de,
+        true,
+        'Murmli ordnet den Eintrag ein, wenn du ihn wieder öffnest.',
+      ),
+      (AppLocale.en, true, 'Murmli will sort the entry in when you reopen it.'),
+    ]) {
+      testWidgets('a raw item, checked: $checked, says "$hint"', (
+        tester,
+      ) async {
+        LocaleSettings.setLocaleSync(locale);
+        await _pumpMenu(tester, _item(aiPending: true, checked: checked));
+
+        expect(find.text(hint), findsOneWidget);
+      });
+    }
+
+    testWidgets('an item without markers has no line for them', (tester) async {
+      await _pumpMenu(tester, _item());
+
+      for (final marker in RecordMarker.values) {
+        expect(symbolOf(marker), findsNothing);
+      }
+    });
+
+    testWidgets('only the marker of the item is explained', (tester) async {
+      await _pumpMenu(tester, _item(), isWaitingToSync: true);
+
+      expect(symbolOf(RecordMarker.onlyOnDevice), findsOneWidget);
+      expect(symbolOf(RecordMarker.awaitingAi), findsNothing);
+    });
   });
 
   group('ShoppingItemMenuView entries', () {

@@ -104,6 +104,7 @@ void main() {
         'unit': 'gram',
         'checked': true,
         'language': 'deu',
+        'freeText': true,
       });
     });
 
@@ -136,6 +137,11 @@ void main() {
         'with a checked value that is no boolean',
         {..._validCreate, 'checked': 'yes'},
         'checked',
+      ),
+      (
+        'with a freeText value that is no boolean',
+        {..._validCreate, 'freeText': 'yes'},
+        'freeText',
       ),
       (
         'with a quantity key but no unit key',
@@ -184,6 +190,7 @@ void main() {
       ('a null name', {'name': null}, 'name'),
       ('an unknown category', {'category': 'toys'}, 'category'),
       ('a checked value that is no boolean', {'checked': 1}, 'checked'),
+      ('freeText', {'freeText': true}, 'freeText'),
     ]) {
       test('a setFields with $description throws for $field', () {
         expect(
@@ -254,6 +261,7 @@ void main() {
           unit: 'liter',
           category: 'dairy',
           checked: true,
+          aiPending: false,
           language: 'de',
           createdAt: 1000,
           changedAt: 2000,
@@ -300,6 +308,15 @@ void main() {
         expect((item.unit, item.category), ('bucket', 'toys'));
       },
     );
+
+    test('a later record without aiPending clears it', () async {
+      await writeServerItem({..._serverFields, 'aiPending': true});
+      expect((await readItems()).single.aiPending, isTrue);
+
+      await writeServerItem(_serverFields);
+
+      expect((await readItems()).single.aiPending, isFalse);
+    });
 
     test('a replacement keeps the recipe link of the item', () async {
       await writeServerItem(_serverFields);
@@ -387,6 +404,7 @@ void main() {
           unit: 'liter',
           category: 'dairy',
           checked: false,
+          aiPending: false,
           language: 'de',
           createdAt: 3000,
           changedAt: 3000,
@@ -469,6 +487,7 @@ void main() {
           name: '',
           category: 'miscellaneous',
           checked: false,
+          aiPending: false,
           language: '',
           createdAt: 3000,
           changedAt: 3000,

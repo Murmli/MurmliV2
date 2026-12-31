@@ -104,6 +104,14 @@ class SyncCommandHolds {
     );
   }
 
+  /// Ends the hold of every command that targets one of [recordIds]; none of
+  /// them can be withdrawn any more.
+  void forgetRecords(Set<String> recordIds) => forget([
+    for (final MapEntry(key: commandId, value: record)
+        in _withdrawableRecords.entries)
+      if (recordIds.contains(record.recordId)) commandId,
+  ]);
+
   void clear() {
     _withdrawableRecords.clear();
     _serverChanges.clear();

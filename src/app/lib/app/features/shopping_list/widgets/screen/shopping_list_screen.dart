@@ -12,6 +12,7 @@ import '../../../../ui_kit/hooks/use_restartable_delay.dart';
 import '../../models/items/shopping_item.dart';
 import '../../models/screen/shopping_list_screen_state.dart';
 import '../../models/sharing/members/shopping_list_member.dart';
+import '../../models/sync_status/sync_status.dart';
 import '../../models/writing/shopping_write_holds.dart';
 import '../../models/writing/shopping_write_result.dart';
 import '../../providers/items/held_checked_items_provider.dart';
@@ -23,6 +24,7 @@ import '../../providers/screen/shopping_entry_example_counter_provider.dart';
 import '../../providers/screen/shopping_list_screen_state_provider.dart';
 import '../../providers/sharing/members/shopping_list_people_provider.dart';
 import '../../providers/sync_status/sync_status_provider.dart';
+import '../../providers/sync_status/waiting_shopping_item_ids_provider.dart';
 import '../../views/screen/shopping_list_screen_view.dart';
 import '../dialogs/shopping_list_dialogs.dart';
 import '../feedback/show_deletion_undo.dart';
@@ -51,6 +53,12 @@ class ShoppingListScreen extends HookConsumerWidget {
         ref.watch(shoppingListPeopleProvider(listId)).value ?? const {},
       _ => const <String, ShoppingListMember>{},
     };
+    final waitingItemIds = switch (state) {
+      ShoppingListScreenOpened(:final listId) => ref.watch(
+        waitingShoppingItemIdsProvider(listId),
+      ),
+      _ => const <String>{},
+    };
     final messenger = ScaffoldMessenger.of(context);
     final translations = context.t;
     final actions = ref.watch(shoppingItemActionsProvider);
@@ -67,6 +75,10 @@ class ShoppingListScreen extends HookConsumerWidget {
     final shownSyncStatus = useSettledSyncStatus(
       ref.watch(currentSyncStatusProvider),
     );
+    // The markers appear together with the status in the line, never before it.
+    final markedItemIds = shownSyncStatus == SyncStatus.synced
+        ? const <String>{}
+        : waitingItemIds;
 
     Future<ShoppingWriteResult> uncheck(ShoppingItem item) async {
       final held = ref.read(heldCheckedItemsProvider);
@@ -122,7 +134,6 @@ class ShoppingListScreen extends HookConsumerWidget {
       state: state,
       header: const ShoppingListHeader(),
       statusLine: ShoppingListStatusLine(shownStatus: shownSyncStatus),
-      pendingEntries: ref.watch(shoppingItemEntryProvider),
       entryPlaceholder: examples[exampleCounter % examples.length],
       isOffline: !ref.watch(networkAvailableProvider),
       onCreateList: () => unawaited(openCreateShoppingListDialog(context, ref)),
@@ -142,6 +153,7 @@ class ShoppingListScreen extends HookConsumerWidget {
                 listId,
                 item,
                 lastChangedBy: people[item.changedBy],
+                isWaitingToSync: markedItemIds.contains(item.id),
               ),
             );
           }
@@ -169,6 +181,7 @@ class ShoppingListScreen extends HookConsumerWidget {
       },
       onRefresh: () => ref.read(syncSchedulerProvider).syncNow(),
       people: people,
+      waitingItemIds: markedItemIds,
       scrollController: useShoppingListScrollController(context, ref),
     );
   }
@@ -184,7 +197,7 @@ class ShoppingListScreen extends HookConsumerWidget {
       shoppingEntryExampleCounterProvider.notifier,
     );
     final result = await ref
-        .read(shoppingItemEntryProvider.notifier)
+        .read(shoppingItemEntryProvider)
         .submit(listId: listId, text: text);
     if (result is ShoppingWritten) {
       unawaited(AppHaptics.confirmation());

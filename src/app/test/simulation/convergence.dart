@@ -1,5 +1,4 @@
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
-import 'package:app/app/features/shopping_list/models/items/measurement_unit.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'device/device_snapshot.dart';
@@ -22,7 +21,7 @@ Future<void> converge(SimulationEnvironment environment) async {
   await _synchronize([first, second]);
 
   final listId = await first.createList('Einkauf');
-  await first.addItem(listId: listId, text: '2 liter milch');
+  await first.addItem(listId: listId, text: '2 Liter Milch');
   await _synchronize([first, second, first]);
 
   final differences = describeDifferences(
@@ -110,15 +109,17 @@ Future<void> _expectCreatedList(SimulatedDevice device, String listId) async {
         unit: item.unit,
         category: item.category,
         checked: item.checked,
+        aiPending: item.aiPending,
       ),
     ),
     [
       (
-        name: 'Milch',
-        quantity: 2.0,
-        unit: MeasurementUnit.liter.key,
-        category: MarketCategory.dairy.key,
+        name: '2 Liter Milch',
+        quantity: null,
+        unit: null,
+        category: MarketCategory.miscellaneous.key,
         checked: false,
+        aiPending: true,
       ),
     ],
     reason: device.name,

@@ -1,5 +1,4 @@
 import 'package:app/app/ui_kit/components/inputs/pill_input_field.dart';
-import 'package:app/app/ui_kit/components/inputs/processing_indicator.dart';
 import 'package:app/app/ui_kit/foundations/app_spacing.dart';
 import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,13 +13,7 @@ const _longText =
     'Frühstück am Wochenende, wenn die ganze Familie zu Besuch kommt und alle '
     'etwas Warmes essen möchten, bevor es zum Wandern geht';
 
-Widget _field(
-  BuildContext context, {
-  Widget? accessory,
-  String? announcement,
-  String initialText = '',
-  int? maxLength,
-}) {
+Widget _field(BuildContext context, {String initialText = '', int? maxLength}) {
   final entry = context.t.shoppingList.entry;
   return Padding(
     padding: const EdgeInsetsDirectional.all(AppSpacing.screenMargin),
@@ -32,25 +25,11 @@ Widget _field(
         sendLabel: entry.send,
         attachLabel: entry.attach,
         attachUnavailableHint: context.t.home.comingSoon,
-        accessory: accessory,
-        announcement: announcement,
         initialText: initialText,
         maxLength: maxLength,
         onSubmitted: (_) {},
       ),
     ),
-  );
-}
-
-Widget _processingField(BuildContext context, {String initialText = ''}) {
-  final processingText = context.t.shoppingList.entry.processing(
-    text: sampleEntryItemName,
-  );
-  return _field(
-    context,
-    accessory: ProcessingIndicator(semanticsLabel: processingText),
-    announcement: processingText,
-    initialText: initialText,
   );
 }
 
@@ -73,22 +52,6 @@ Widget typedPillInputField(BuildContext context) => _field(
     initialValue: sampleEntryText,
   ),
 );
-
-@widgetbook.UseCase(
-  name: 'Processing',
-  type: PillInputField,
-  path: '[Components]/Inputs',
-)
-Widget processingPillInputField(BuildContext context) =>
-    _processingField(context);
-
-@widgetbook.UseCase(
-  name: 'Processing while typing',
-  type: PillInputField,
-  path: '[Components]/Inputs',
-)
-Widget processingWhileTypingPillInputField(BuildContext context) =>
-    _processingField(context, initialText: sampleEntryText);
 
 @widgetbook.UseCase(
   name: 'Long text',

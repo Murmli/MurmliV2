@@ -1,5 +1,4 @@
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
-import 'package:app/app/features/shopping_list/models/items/pending_shopping_entry.dart';
 import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
 import 'package:app/app/features/shopping_list/models/lists/shopping_list_summary.dart';
 import 'package:app/app/features/shopping_list/models/screen/shopping_list_projection.dart';
@@ -15,7 +14,6 @@ Widget _screenView(
   BuildContext context, {
   List<ShoppingListSummary>? lists = singleSampleList,
   List<ShoppingItem>? items,
-  List<PendingShoppingEntry> pendingEntries = const [],
   bool isOffline = false,
 }) {
   final state = buildShoppingListScreenState(
@@ -31,7 +29,6 @@ Widget _screenView(
     state: state,
     header: sampleShoppingListHeader(context, state),
     statusLine: sampleShoppingListStatusLine(state),
-    pendingEntries: pendingEntries,
     entryPlaceholder: context.t.shoppingList.entry.examples.first,
     isOffline: isOffline,
     onCreateList: () {},
@@ -69,18 +66,11 @@ Widget noListShoppingListScreenView(BuildContext context) =>
     _screenView(context, lists: const []);
 
 @widgetbook.UseCase(
-  name: 'Parsing',
+  name: 'Opened',
   type: ShoppingListScreenView,
   path: '[Features]/Shopping list/Screen',
 )
-Widget parsingShoppingListScreenView(BuildContext context) => _screenView(
+Widget openedShoppingListScreenView(BuildContext context) => _screenView(
   context,
   items: [...vegetableSectionSamples, ...checkedSectionSamples],
-  pendingEntries: const [
-    PendingShoppingEntry(
-      id: 'sample-entry',
-      listId: 'sample-list',
-      text: 'Hafermilch',
-    ),
-  ],
 );

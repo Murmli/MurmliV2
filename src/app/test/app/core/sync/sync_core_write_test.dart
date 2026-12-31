@@ -189,27 +189,21 @@ void main() {
       await queued;
     });
 
-    test('marks the record as pending and counts its command until the server '
-        'confirmed it', () async {
-      final pending = expectLater(
-        harness.core.watchHasPendingCommands('note-a'),
-        emitsInOrder([false, true]),
-      );
-      await harness.create(testNote, 'note-a', 'a');
-      await harness.create(testNote, 'note-b', 'b');
-      await pending;
-      final pendingCountBeforeRound = await harness.core.pendingCommandCount();
-      harness.answerApplyingAll(token: 'second-token');
+    test(
+      'counts its command as pending until the server confirmed it',
+      () async {
+        await harness.create(testNote, 'note-a', 'a');
+        await harness.create(testNote, 'note-b', 'b');
+        final pendingCountBeforeRound = await harness.core
+            .pendingCommandCount();
+        harness.answerApplyingAll(token: 'second-token');
 
-      await harness.core.runRound();
+        await harness.core.runRound();
 
-      expect(pendingCountBeforeRound, 2);
-      expect(await harness.core.pendingCommandCount(), 0);
-      expect(
-        await harness.core.watchHasPendingCommands('note-a').first,
-        isFalse,
-      );
-    });
+        expect(pendingCountBeforeRound, 2);
+        expect(await harness.core.pendingCommandCount(), 0);
+      },
+    );
   });
 
   group('held write', () {

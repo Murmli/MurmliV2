@@ -16,6 +16,7 @@ class ShoppingItem with ShoppingItemMappable {
     required this.unitKey,
     required this.category,
     required this.checked,
+    required this.aiPending,
     required this.language,
     required this.createdAt,
     required this.changedAt,
@@ -33,6 +34,10 @@ class ShoppingItem with ShoppingItemMappable {
   final String? unitKey;
   final MarketCategory category;
   final bool checked;
+
+  /// Whether the server still waits for the AI to refine the item. Only the
+  /// server sets and clears it.
+  final bool aiPending;
   final String language;
   final DateTime createdAt;
   final DateTime changedAt;

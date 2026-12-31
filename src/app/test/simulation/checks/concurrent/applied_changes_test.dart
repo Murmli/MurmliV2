@@ -154,6 +154,72 @@ void main() {
     });
   });
 
+  group('raw items', () {
+    const entered = {
+      'name': '2 Liter Milch',
+      'category': 'miscellaneous',
+      'language': 'de',
+    };
+
+    for (final (description, isFreeText, change, isAiPending) in [
+      ('NoChange', true, null, true),
+      ('Check', true, {'checked': true}, true),
+      ('SameName', true, {'name': '2 Liter Milch'}, true),
+      ('NoAmountAgain', true, {'quantity': null, 'unit': null}, true),
+      ('OtherName', true, {'name': 'Milch'}, false),
+      ('Amount', true, {'quantity': 2, 'unit': 'liter'}, false),
+      ('OtherCategory', true, {'category': 'dairy'}, false),
+      ('NoFreeText', false, null, false),
+    ]) {
+      test('checkState_${description}_AiPendingHasToBe_$isAiPending', () {
+        recorder = ExchangeRecorder()
+          ..record(scopes: [personalBlock(), listBlock('list')])
+          ..record(
+            commands: [
+              _createList,
+              itemCommand(
+                'create item',
+                kind: 'create',
+                fields: {...entered, if (isFreeText) 'freeText': true},
+              ),
+              if (change != null) _change('change', time: 3000, fields: change),
+            ],
+          );
+        List<String> check({required bool aiPending}) => checkState(
+          snapshotWith(
+            itemFields: {...entered, ...?change, 'aiPending': aiPending},
+            changedAt: change == null ? 2000 : 3000,
+          ),
+        );
+
+        expect(check(aiPending: isAiPending), isEmpty);
+        expect(check(aiPending: !isAiPending), [contains('item.aiPending')]);
+      });
+    }
+
+    test('checkState_NameChangedAndBack_StaysWithoutMarker', () {
+      recorder = ExchangeRecorder()
+        ..record(scopes: [personalBlock(), listBlock('list')])
+        ..record(
+          commands: [
+            _createList,
+            itemCommand(
+              'create item',
+              kind: 'create',
+              fields: {...entered, 'freeText': true},
+            ),
+            _change('change', time: 3000, fields: {'name': 'Milch'}),
+            _change('back', time: 4000, fields: {'name': '2 Liter Milch'}),
+          ],
+        );
+
+      expect(
+        checkState(snapshotWith(itemFields: entered, changedAt: 4000)),
+        isEmpty,
+      );
+    });
+  });
+
   group('server writes', () {
     final createNote = noteCommand(
       'create note',

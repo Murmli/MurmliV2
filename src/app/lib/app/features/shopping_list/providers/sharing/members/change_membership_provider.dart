@@ -13,7 +13,6 @@ import '../../../../../core/identifiers/new_uuid.dart';
 import '../../../../../core/sync/sync_scheduler.dart';
 import '../../../models/sharing/members/membership_change.dart';
 import '../../../models/sharing/members/membership_change_state.dart';
-import '../../items/shopping_item_entry_provider.dart';
 import '../../lists/ready_shopping_lists_provider.dart';
 import '../../lists/shopping_list_repository_provider.dart';
 import '../invite/remembered_invitations_provider.dart';
@@ -90,10 +89,6 @@ class ChangeMembership extends _$ChangeMembership {
   Future<void> _carryOut() async {
     final syncScheduler = ref.read(syncSchedulerProvider);
     final invitations = ref.read(rememberedInvitationsProvider.notifier);
-    await ref.read(shoppingItemEntryProvider.notifier).whenWritten(listId);
-    if (!_isCurrent) {
-      return;
-    }
     final isSynced = await syncScheduler.syncScope(listId);
     if (!_isCurrent) {
       return;

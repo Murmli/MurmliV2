@@ -14,6 +14,7 @@ class NewShoppingItem with NewShoppingItemMappable {
     this.quantity,
     this.unit,
     this.recipeLink,
+    this.isFreeText = false,
   });
 
   final String name;
@@ -21,4 +22,7 @@ class NewShoppingItem with NewShoppingItemMappable {
   final double? quantity;
   final MeasurementUnit? unit;
   final RecipeLink? recipeLink;
+
+  /// Whether the server should refine the name as text typed by a person.
+  final bool isFreeText;
 }

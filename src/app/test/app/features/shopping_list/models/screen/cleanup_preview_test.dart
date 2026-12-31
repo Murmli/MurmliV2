@@ -14,6 +14,7 @@ ShoppingItem itemOf(String id, MarketCategory category) => ShoppingItem(
   unitKey: null,
   category: category,
   checked: false,
+  aiPending: false,
   language: 'de',
   createdAt: DateTime.fromMillisecondsSinceEpoch(0),
   changedAt: DateTime.fromMillisecondsSinceEpoch(0),

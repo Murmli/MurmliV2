@@ -23,6 +23,7 @@ class ShoppingListItems extends Table {
   TextColumn get unit => text().nullable()();
   TextColumn get category => text()();
   BoolColumn get checked => boolean().withDefault(const Constant(false))();
+  BoolColumn get aiPending => boolean().withDefault(const Constant(false))();
   TextColumn get language => text()();
   IntColumn get createdAt => integer()();
   IntColumn get changedAt => integer()();

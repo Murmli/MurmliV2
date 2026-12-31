@@ -2,12 +2,10 @@ import 'dart:async';
 
 import 'package:app/app/core/authentication/signed_in_account_provider.dart';
 import 'package:app/app/core/sync/sync_scheduler.dart';
-import 'package:app/app/features/shopping_list/data/parser/mock_shopping_item_parser.dart';
 import 'package:app/app/features/shopping_list/models/sharing/invite/remembered_invitation.dart';
 import 'package:app/app/features/shopping_list/models/sharing/members/membership_change.dart';
 import 'package:app/app/features/shopping_list/models/sharing/members/membership_change_state.dart';
 import 'package:app/app/features/shopping_list/providers/items/shopping_item_entry_provider.dart';
-import 'package:app/app/features/shopping_list/providers/items/shopping_item_parser_provider.dart';
 import 'package:app/app/features/shopping_list/providers/lists/opened_shopping_list_provider.dart';
 import 'package:app/app/features/shopping_list/providers/lists/shopping_list_repository_provider.dart';
 import 'package:app/app/features/shopping_list/providers/lists/shopping_lists_provider.dart';
@@ -57,9 +55,6 @@ void main() {
     harness = await SyncTestHarness.start(
       dataTypes: const [ShoppingListDataType(), ShoppingListItemDataType()],
       overrides: [
-        shoppingItemParserProvider.overrideWithValue(
-          const MockShoppingItemParser(delay: Duration(milliseconds: 5)),
-        ),
         shoppingListsProvider.overrideWith(
           (ref) => ref
               .watch(shoppingListRepositoryProvider)
@@ -134,7 +129,7 @@ void main() {
     final dialog = open(const LeaveList());
     unawaited(
       container
-          .read(shoppingItemEntryProvider.notifier)
+          .read(shoppingItemEntryProvider)
           .submit(listId: _listId, text: 'Apfel'),
     );
     Object? commandsBeforeLeaving;
@@ -150,7 +145,6 @@ void main() {
 
     notifierOf(const LeaveList()).confirm();
     expect(dialog.read(), _syncing);
-    await Future<void>.delayed(const Duration(milliseconds: 20));
     await settle();
 
     expect(

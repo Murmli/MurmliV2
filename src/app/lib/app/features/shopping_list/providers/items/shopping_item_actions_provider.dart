@@ -92,7 +92,10 @@ class ShoppingItemActions {
         if (!withdrawnIds.contains(item.id)) item,
     ];
     if (missingItems.isNotEmpty) {
-      await _repository.restoreItems(missingItems);
+      await _repository.restoreItems(
+        missingItems,
+        rawItemIds: heldDeletion?.rawItemIds ?? const {},
+      );
     }
   });
 

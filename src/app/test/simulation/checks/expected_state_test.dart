@@ -16,6 +16,7 @@ const _tables = {
 
 const _caseDirectories = [
   '../sync-cases/shopping',
+  '../sync-cases/shopping-ai',
   '../sync-cases/account/settings',
 ];
 
@@ -150,6 +151,7 @@ void main() {
       'unit': 'liter',
       'category': 'dairy',
       'checked': false,
+      'aiPending': false,
       'language': 'de',
       'createdAt': 2000,
       'changedAt': 2000,

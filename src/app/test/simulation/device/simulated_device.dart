@@ -621,7 +621,7 @@ class SimulatedDevice {
     await write(
       'adding the item',
       (container) => container
-          .read(shoppingItemEntryProvider.notifier)
+          .read(shoppingItemEntryProvider)
           .submit(listId: listId, text: text),
     );
     await settle();

@@ -11,7 +11,6 @@ import '../../../../ui_kit/foundations/app_symbols.dart';
 import '../../models/categories/displayed_category_order.dart';
 import '../../models/categories/market_category.dart';
 import '../../models/categories/shopping_category_group.dart';
-import '../../models/items/pending_shopping_entry.dart';
 import '../../models/items/shopping_item.dart';
 import '../../models/screen/shopping_list_screen_state.dart';
 import '../../models/sharing/members/shopping_list_member.dart';
@@ -25,7 +24,6 @@ class ShoppingListOpenedView extends HookWidget {
     required this.header,
     required this.statusLine,
     required this.state,
-    required this.pendingEntries,
     required this.entryPlaceholder,
     required this.onSubmitEntry,
     required this.itemActions,
@@ -34,6 +32,7 @@ class ShoppingListOpenedView extends HookWidget {
     required this.onClearChecked,
     required this.onRefresh,
     this.people = const {},
+    this.waitingItemIds = const {},
     this.scrollController,
     super.key,
   });
@@ -43,7 +42,6 @@ class ShoppingListOpenedView extends HookWidget {
   /// Stays at the top while [header] and the entry field scroll away.
   final Widget statusLine;
   final ShoppingListScreenOpened state;
-  final List<PendingShoppingEntry> pendingEntries;
   final String entryPlaceholder;
   final ValueChanged<String> onSubmitEntry;
   final ShoppingItemRowActions itemActions;
@@ -54,6 +52,9 @@ class ShoppingListOpenedView extends HookWidget {
 
   /// The people of a shared list by member id, empty for any other list.
   final Map<String, ShoppingListMember> people;
+
+  /// The items marked as only on this device.
+  final Set<String> waitingItemIds;
   final ScrollController? scrollController;
 
   @override
@@ -98,7 +99,6 @@ class ShoppingListOpenedView extends HookWidget {
                 bottom: AppSpacing.space8,
               ),
               child: ShoppingEntryField(
-                pendingEntries: pendingEntries,
                 placeholder: entryPlaceholder,
                 onSubmitted: onSubmitEntry,
               ),
@@ -144,6 +144,7 @@ class ShoppingListOpenedView extends HookWidget {
               isExpanded: !state.collapsedCategories.contains(category),
               onToggleSection: () => onToggleCategory(category),
               people: people,
+              waitingItemIds: waitingItemIds,
               latestItemOf: latestItemOf,
               actions: itemActions,
             ),
@@ -152,6 +153,7 @@ class ShoppingListOpenedView extends HookWidget {
             items: state.checkedItems,
             isExpanded: state.checkedExpanded,
             people: people,
+            waitingItemIds: waitingItemIds,
             latestItemOf: latestItemOf,
             onToggleCheckedSection: onToggleCheckedSection,
             actions: itemActions,

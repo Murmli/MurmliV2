@@ -34,9 +34,8 @@ class ShoppingListStatusLine extends ConsumerWidget {
       waitingChangeCount: ref.watch(waitingChangeCountProvider).value ?? 0,
       checkedCount: checkedCount,
       totalCount: totalCount,
-      onTap: () => unawaited(
-        openSyncStatusSheet(context, ref, shownStatus: shownStatus),
-      ),
+      onTap: () =>
+          unawaited(openSyncStatusSheet(context, shownStatus: shownStatus)),
     );
   }
 }

@@ -11,7 +11,8 @@ import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
 Widget _card(
   List<ShoppingItem> items, {
-  List<ShoppingListMember> changedBy = const [],
+  List<ShoppingListMember?> changedBy = const [],
+  bool isWaitingToSync = false,
 }) => CustomScrollView(
   slivers: [
     SliverPadding(
@@ -33,6 +34,7 @@ Widget _card(
                 lastChangedBy: changedBy.isEmpty
                     ? null
                     : changedBy[index % changedBy.length],
+                isWaitingToSync: isWaitingToSync,
               ),
           ],
         ),
@@ -149,6 +151,54 @@ final _changedSamples = [
   longNameSampleItem,
   checkedSampleItem,
 ];
+
+@widgetbook.UseCase(
+  name: 'Only on this device',
+  type: ShoppingItemRow,
+  path: '[Features]/Shopping list/Items',
+)
+Widget onlyOnDeviceShoppingItemRow(BuildContext context) => _card([
+  sampleShoppingItem(id: 'sample-new', name: sampleRawText),
+  openSampleItem,
+], isWaitingToSync: true);
+
+@widgetbook.UseCase(
+  name: 'Waiting for the AI',
+  type: ShoppingItemRow,
+  path: '[Features]/Shopping list/Items',
+)
+Widget awaitingAiShoppingItemRow(BuildContext context) =>
+    _card([rawSampleItem]);
+
+@widgetbook.UseCase(
+  name: 'Both markers',
+  type: ShoppingItemRow,
+  path: '[Features]/Shopping list/Items',
+)
+Widget bothMarkersShoppingItemRow(BuildContext context) => _bothMarkers();
+
+@widgetbook.UseCase(
+  name: 'Both markers, large text',
+  type: ShoppingItemRow,
+  path: '[Features]/Shopping list/Items',
+)
+Widget bothMarkersLargeTextShoppingItemRow(BuildContext context) =>
+    _withLargeText(context, _bothMarkers());
+
+Widget _bothMarkers() => _card(
+  [
+    rawSampleItem,
+    sampleShoppingItem(
+      id: 'sample-raw-long',
+      name: sampleLongName,
+      quantity: 500,
+      unitKey: 'gram',
+      aiPending: true,
+    ),
+  ],
+  changedBy: [null, sampleOtherMember],
+  isWaitingToSync: true,
+);
 
 @widgetbook.UseCase(
   name: 'Large text',

@@ -20,6 +20,7 @@ ShoppingItem shoppingItemOf(
   category:
       MarketCategory.fromKey(row.category) ?? MarketCategory.miscellaneous,
   checked: row.checked,
+  aiPending: row.aiPending,
   language: row.language,
   createdAt: DateTime.fromMillisecondsSinceEpoch(row.createdAt, isUtc: true),
   changedAt: DateTime.fromMillisecondsSinceEpoch(row.changedAt, isUtc: true),
@@ -63,11 +64,18 @@ Map<String, Object?> createFieldsOf(NewShoppingItem draft, String language) => {
   shoppingListItemCategoryField: draft.category.key,
   shoppingListItemCheckedField: false,
   shoppingListItemLanguageField: language,
+  if (draft.isFreeText) shoppingListItemFreeTextField: true,
 };
 
 /// The stored values of [item] for a new item that takes its place, also a unit
-/// key this version does not know, which the limits then reject.
-Map<String, Object?> restoredFieldsOf(ShoppingItem item) => {
+/// key this version does not know, which the limits then reject. With [isRaw],
+/// the server refines the new item like the one it replaces.
+Map<String, Object?> restoredFieldsOf(
+  ShoppingItem item, {
+  required bool isRaw,
+}) => {..._valueFieldsOf(item), if (isRaw) shoppingListItemFreeTextField: true};
+
+Map<String, Object?> _valueFieldsOf(ShoppingItem item) => {
   shoppingListItemNameField: item.name,
   shoppingListItemQuantityField: item.quantity,
   shoppingListItemUnitField: item.unitKey,
@@ -79,7 +87,8 @@ Map<String, Object?> restoredFieldsOf(ShoppingItem item) => {
 /// The complete record of [item] as the server sends it, to put the item back
 /// after its held write was withdrawn.
 Map<String, Object?> recordFieldsOf(ShoppingItem item) => {
-  ...restoredFieldsOf(item),
+  ..._valueFieldsOf(item),
+  shoppingListItemAiPendingField: item.aiPending,
   shoppingListItemCreatedAtField: item.createdAt.millisecondsSinceEpoch,
   shoppingListItemChangedAtField: item.changedAt.millisecondsSinceEpoch,
   shoppingListItemChangedByField: item.changedBy,
