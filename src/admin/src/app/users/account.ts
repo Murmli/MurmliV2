@@ -13,6 +13,10 @@ export interface AccountSearchResult {
 	readonly hasMore: boolean;
 }
 
+export interface ListedAccounts {
+	readonly accounts: readonly Pick<Account, "accountId" | "displayName">[];
+}
+
 /** A negative amount is a deduction. */
 export interface CreditCorrection {
 	readonly amount: number;
