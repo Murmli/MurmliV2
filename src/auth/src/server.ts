@@ -8,6 +8,7 @@ import type { TLSSocket } from "node:tls";
 import { getMigrations } from "better-auth/db/migration";
 import { getRequest, setResponse } from "better-call/node";
 import { handleAdminRequest } from "./authentication/admin.ts";
+import { processAppleNotification } from "./authentication/apple-notifications.ts";
 import { adminOrigin, auth, baseURL } from "./authentication/auth.ts";
 import {
 	createCredentialUser,
@@ -75,6 +76,11 @@ export async function run(
 				pathname === "/service/delete-user"
 			) {
 				await handleDeleteUser(request, response);
+			} else if (
+				request.method === "POST" &&
+				pathname === "/apple/notifications"
+			) {
+				await handleAppleNotification(request, response);
 			} else {
 				await handleAuthRequest(
 					request,
@@ -170,7 +176,7 @@ async function handleDeleteUser(
 		return;
 	}
 
-	const userId = await readUserId(request);
+	const userId = await readBodyProperty(request, "userId");
 	if (userId === undefined) {
 		response.writeHead(400);
 		response.end();
@@ -182,12 +188,24 @@ async function handleDeleteUser(
 	response.end();
 }
 
+async function handleAppleNotification(
+	request: IncomingMessage,
+	response: ServerResponse,
+): Promise<void> {
+	const token = await readBodyProperty(request, "payload");
+	response.writeHead(
+		token === undefined ? 400 : await processAppleNotification(token),
+	);
+	response.end();
+}
+
 function digest(value: string): Buffer {
 	return createHash("sha256").update(value).digest();
 }
 
-async function readUserId(
+async function readBodyProperty(
 	request: IncomingMessage,
+	name: string,
 ): Promise<string | undefined> {
 	let body = "";
 	for await (const chunk of request.setEncoding("utf8")) {
@@ -197,8 +215,8 @@ async function readUserId(
 		}
 	}
 	try {
-		const { userId } = JSON.parse(body) ?? {};
-		return typeof userId === "string" && userId !== "" ? userId : undefined;
+		const value = JSON.parse(body)?.[name];
+		return typeof value === "string" && value !== "" ? value : undefined;
 	} catch {
 		return undefined;
 	}

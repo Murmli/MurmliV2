@@ -93,6 +93,8 @@ public static class Extensions
             .WithEnvironment("AuthService__BaseAddress", auth.GetEndpoint("http"))
             .WithEnvironment("AuthService__Key", serviceKey)
             .WaitFor(auth);
+        // No WaitFor back: the API already waits for auth
+        auth.WithEnvironment("API_URL", api.GetEndpoint("http"));
 
         if (api.ApplicationBuilder.ExecutionContext.IsRunMode)
         {

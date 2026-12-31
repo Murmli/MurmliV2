@@ -239,10 +239,10 @@ OTLP nur mit `OTEL_EXPORTER_OTLP_ENDPOINT` (setzt Aspire im Run-Mode), Azure Mon
 
 ## `auth`
 
-- Nur Traces (HTTP ein und aus, `fetch`, `pg`, Spans von Better Auth mit Scope `better-auth`), keine OpenTelemetry-Metriken und -Logs. Better Auth loggt ab `warn` auf die Konsole, Container Apps schreibt sie in den Workspace.
+- Nur Traces (HTTP ein und aus, `fetch`, `pg`, Spans von Better Auth mit Scope `better-auth`), keine OpenTelemetry-Metriken und -Logs. Better Auth loggt ab `warn` auf die Konsole, Container Apps schreibt sie in den Workspace. Ebenso loggt `auth` zu jeder [Benachrichtigung von Apple](authentication.md#änderungen-am-apple-account) Art und Audience, bei einer Ablehnung nur den Fehlercode oder das unlesbare Feld und bei einer gescheiterten Löschung nur Statuscode oder Art des Fehlers, nie `sub`, Token oder Inhalt des JWT.
 - Ausgehende Spans über `node:http`/`node:https` tragen die URL samt Query, geschwärzt werden nur Zugangsdaten und einige Signatur-Parameter (etwa `sig`, `X-Amz-Signature`). In Azure steht so die `client_id` von `backend-identity` im Span des Token-Abrufs von `@azure/identity`.
 - Eingehende Spans tragen die Query mit derselben Einschränkung in `url.query` (bei einem OAuth-Callback `code` und `state`). Der Azure-Monitor-Exporter übernimmt sie nicht, im lokalen Dashboard steht sie.
-- `fetch`-Spans: URL ohne Query, von den Headern nur `User-Agent`, nie der Body. Über `fetch` ruft Better Auth Anmeldeanbieter auf, derzeit bei jeder Anmeldung mit Apple bzw. Google deren Schlüssel.
+- `fetch`-Spans: URL ohne Query, von den Headern nur `User-Agent`, nie der Body. Über `fetch` ruft Better Auth Anmeldeanbieter auf, derzeit bei jeder Anmeldung mit Apple bzw. Google deren Schlüssel. Bei einer Benachrichtigung von Apple ruft `auth` selbst darüber Apples Schlüssel ab (höchstens 10 Minuten im Speicher gehalten) und für eine Löschung `DELETE /v1/users/me` der API auf, deren Request steht so unter derselben Trace-ID.
 - `src/auth/src/main.ts` registriert nur die Hooks von import-in-the-middle und importiert Telemetrie und Server danach dynamisch: `node:http` wird nur instrumentiert, wenn die Hooks vor seinem ersten Import registriert sind, die Instrumentierung patcht `pg` beim Laden. `fetch` braucht keine Hooks (`diagnostics_channel`).
 - Export, Propagator (W3C Trace Context ohne Baggage), Sampler und `/health`-Filter wie bei .NET, `pg`-Spans ohne Parameterwerte.
 - Node läuft im Container als PID 1 und beendet sich bei SIGTERM und SIGINT nur über den eigenen Handler, der vorher die gepufferten Spans schreibt.

@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
 using System.Text.Json;
 using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.JavaScript;
@@ -359,6 +360,204 @@ public sealed class AuthenticationTests(AppHostFixture appHost) : IDisposable
     }
 
     [Fact(Timeout = 60_000)]
+    public async Task ReceiveAppleNotification_ConsentRevoked_EndsAllSessionsAndKeepsUser()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var subject = CreateAppleSubject();
+        using var firstSignInResponse = await SignInWithAppleAsync(appleBundleIdentifier, subject, origin: null, cancellationToken);
+        using var secondSignInResponse = await SignInWithAppleAsync(appleBundleIdentifier, subject, origin: null, cancellationToken);
+        using var tokenResponse = await GetTokenFromAppAsync(GetSessionToken(firstSignInResponse), cancellationToken);
+
+        using var notificationResponse = await SendAppleNotificationAsync(
+            appHost.CreateAppleNotification(appleBundleIdentifier, "consent-revoked", subject, GetNextSecond()),
+            cancellationToken
+        );
+        using var firstTokenAfterRevocationResponse = await GetTokenFromAppAsync(GetSessionToken(firstSignInResponse), cancellationToken);
+        using var secondTokenAfterRevocationResponse = await GetTokenFromAppAsync(GetSessionToken(secondSignInResponse), cancellationToken);
+        using var newSignInResponse = await SignInWithAppleAsync(appleBundleIdentifier, subject, origin: null, cancellationToken);
+        using var newTokenResponse = await GetTokenFromAppAsync(GetSessionToken(newSignInResponse), cancellationToken);
+
+        Assert.Equal(
+            (HttpStatusCode.OK, HttpStatusCode.Unauthorized, HttpStatusCode.Unauthorized),
+            (notificationResponse.StatusCode, firstTokenAfterRevocationResponse.StatusCode, secondTokenAfterRevocationResponse.StatusCode)
+        );
+        Assert.Equal(await ReadUserIdAsync(tokenResponse, cancellationToken), await ReadUserIdAsync(newTokenResponse, cancellationToken));
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task ReceiveAppleNotification_ConsentRevokedBeforeLatestSignIn_EndsOnlyOlderSession()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var subject = CreateAppleSubject();
+        using var olderSignInResponse = await SignInWithAppleAsync(appleBundleIdentifier, subject, origin: null, cancellationToken);
+        // Milliseconds read as seconds would lie in the far future and end the newer session too
+        var revokedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        using var newerSignInResponse = await SignInWithAppleAsync(appleBundleIdentifier, subject, origin: null, cancellationToken);
+
+        using var notificationResponse = await SendAppleNotificationAsync(
+            appHost.CreateAppleNotification(appleBundleIdentifier, "consent-revoked", subject, revokedAt),
+            cancellationToken
+        );
+        using var olderTokenResponse = await GetTokenFromAppAsync(GetSessionToken(olderSignInResponse), cancellationToken);
+        using var newerTokenResponse = await GetTokenFromAppAsync(GetSessionToken(newerSignInResponse), cancellationToken);
+
+        Assert.Equal(
+            (HttpStatusCode.OK, HttpStatusCode.Unauthorized, HttpStatusCode.OK),
+            (notificationResponse.StatusCode, olderTokenResponse.StatusCode, newerTokenResponse.StatusCode)
+        );
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task ReceiveAppleNotification_AudienceIsServicesId_EndsSession()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var subject = CreateAppleSubject();
+        using var signInResponse = await SignInWithAppleAsync(appleBundleIdentifier, subject, origin: null, cancellationToken);
+
+        using var notificationResponse = await SendAppleNotificationAsync(
+            appHost.CreateAppleNotification(appleServicesId, "consent-revoked", subject, GetNextSecond()),
+            cancellationToken
+        );
+        using var tokenResponse = await GetTokenFromAppAsync(GetSessionToken(signInResponse), cancellationToken);
+
+        Assert.Equal((HttpStatusCode.OK, HttpStatusCode.Unauthorized), (notificationResponse.StatusCode, tokenResponse.StatusCode));
+    }
+
+    [Theory(Timeout = 60_000)]
+    [InlineData("account-deleted", false)]
+    [InlineData("account-delete", true)]
+    public async Task ReceiveAppleNotification_AccountDeleted_DeletesAccount(string type, bool eventsAsText)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var subject = CreateAppleSubject();
+        using var signInResponse = await SignInWithAppleAsync(appleBundleIdentifier, subject, origin: null, cancellationToken);
+        using var tokenResponse = await GetTokenFromAppAsync(GetSessionToken(signInResponse), cancellationToken);
+        var accessToken = await ReadAccessTokenAsync(tokenResponse, cancellationToken);
+        using var getMeResponse = await GetMeAsync(accessToken, cancellationToken);
+
+        using var notificationResponse = await SendAppleNotificationAsync(
+            appHost.CreateAppleNotification(appleBundleIdentifier, type, subject, GetNextSecond(), eventsAsText),
+            cancellationToken
+        );
+        using var newSignInResponse = await SignInWithAppleAsync(appleBundleIdentifier, subject, origin: null, cancellationToken);
+        using var newTokenResponse = await GetTokenFromAppAsync(GetSessionToken(newSignInResponse), cancellationToken);
+        // Only after the new sign-in, this request would finish an incomplete deletion itself
+        using var getMeAfterDeletionResponse = await GetMeAsync(accessToken, cancellationToken);
+
+        Assert.Equal(
+            (HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.Unauthorized),
+            (getMeResponse.StatusCode, notificationResponse.StatusCode, getMeAfterDeletionResponse.StatusCode)
+        );
+        Assert.NotEqual(ReadUserId(accessToken), await ReadUserIdAsync(newTokenResponse, cancellationToken));
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task ReceiveAppleNotification_AccountDeletedBeforeAccountWasCreated_KeepsAccount()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var subject = CreateAppleSubject();
+        var deletedAt = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        using var signInResponse = await SignInWithAppleAsync(appleBundleIdentifier, subject, origin: null, cancellationToken);
+
+        using var notificationResponse = await SendAppleNotificationAsync(
+            appHost.CreateAppleNotification(appleBundleIdentifier, "account-deleted", subject, deletedAt),
+            cancellationToken
+        );
+        using var tokenResponse = await GetTokenFromAppAsync(GetSessionToken(signInResponse), cancellationToken);
+        using var newSignInResponse = await SignInWithAppleAsync(appleBundleIdentifier, subject, origin: null, cancellationToken);
+        using var newTokenResponse = await GetTokenFromAppAsync(GetSessionToken(newSignInResponse), cancellationToken);
+
+        Assert.Equal((HttpStatusCode.OK, HttpStatusCode.OK), (notificationResponse.StatusCode, tokenResponse.StatusCode));
+        Assert.Equal(await ReadUserIdAsync(tokenResponse, cancellationToken), await ReadUserIdAsync(newTokenResponse, cancellationToken));
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task ReceiveAppleNotification_FirstDeletionAttemptFails_DeletesAccountOnSecondAttempt()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var subject = CreateAppleSubject();
+        using var signInResponse = await SignInWithAppleAsync(appleBundleIdentifier, subject, origin: null, cancellationToken);
+        using var tokenResponse = await GetTokenFromAppAsync(GetSessionToken(signInResponse), cancellationToken);
+        var accessToken = await ReadAccessTokenAsync(tokenResponse, cancellationToken);
+        // The API asks RevenueCat only for an account it knows
+        using var getMeResponse = await GetMeAsync(accessToken, cancellationToken);
+        var failure = appHost.FailNextRevenueCatRequest();
+
+        using var notificationResponse = await SendAppleNotificationAsync(
+            appHost.CreateAppleNotification(appleBundleIdentifier, "account-deleted", subject, GetNextSecond()),
+            cancellationToken
+        );
+        using var newSignInResponse = await SignInWithAppleAsync(appleBundleIdentifier, subject, origin: null, cancellationToken);
+        using var newTokenResponse = await GetTokenFromAppAsync(GetSessionToken(newSignInResponse), cancellationToken);
+
+        Assert.True(failure.IsCompletedSuccessfully);
+        Assert.Equal((HttpStatusCode.OK, HttpStatusCode.OK), (getMeResponse.StatusCode, notificationResponse.StatusCode));
+        Assert.NotEqual(ReadUserId(accessToken), await ReadUserIdAsync(newTokenResponse, cancellationToken));
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task ReceiveAppleNotification_EmailDisabled_KeepsSession()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var subject = CreateAppleSubject();
+        using var signInResponse = await SignInWithAppleAsync(appleBundleIdentifier, subject, origin: null, cancellationToken);
+
+        using var notificationResponse = await SendAppleNotificationAsync(
+            appHost.CreateAppleNotification(appleBundleIdentifier, "email-disabled", subject, GetNextSecond()),
+            cancellationToken
+        );
+        using var tokenResponse = await GetTokenFromAppAsync(GetSessionToken(signInResponse), cancellationToken);
+
+        Assert.Equal((HttpStatusCode.OK, HttpStatusCode.OK), (notificationResponse.StatusCode, tokenResponse.StatusCode));
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task ReceiveAppleNotification_ForeignAudience_IsRejectedAndKeepsSession()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var subject = CreateAppleSubject();
+        using var signInResponse = await SignInWithAppleAsync(appleBundleIdentifier, subject, origin: null, cancellationToken);
+
+        using var notificationResponse = await SendAppleNotificationAsync(
+            appHost.CreateAppleNotification("com.example.foreign", "consent-revoked", subject, GetNextSecond()),
+            cancellationToken
+        );
+        using var tokenResponse = await GetTokenFromAppAsync(GetSessionToken(signInResponse), cancellationToken);
+
+        Assert.Equal((HttpStatusCode.BadRequest, HttpStatusCode.OK), (notificationResponse.StatusCode, tokenResponse.StatusCode));
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task ReceiveAppleNotification_SignedWithForeignKey_IsRejectedAndKeepsSession()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var subject = CreateAppleSubject();
+        using var signInResponse = await SignInWithAppleAsync(appleBundleIdentifier, subject, origin: null, cancellationToken);
+        using var foreignKey = RSA.Create(2048);
+
+        using var notificationResponse = await SendAppleNotificationAsync(
+            appHost.CreateAppleNotification(appleBundleIdentifier, "consent-revoked", subject, GetNextSecond(), signingKey: foreignKey),
+            cancellationToken
+        );
+        using var tokenResponse = await GetTokenFromAppAsync(GetSessionToken(signInResponse), cancellationToken);
+
+        Assert.Equal((HttpStatusCode.BadRequest, HttpStatusCode.OK), (notificationResponse.StatusCode, tokenResponse.StatusCode));
+    }
+
+    [Theory(Timeout = 60_000)]
+    [InlineData("consent-revoked")]
+    [InlineData("account-deleted")]
+    public async Task ReceiveAppleNotification_UnknownUser_ReturnsOk(string type)
+    {
+        using var response = await SendAppleNotificationAsync(
+            appHost.CreateAppleNotification(appleBundleIdentifier, type, CreateAppleSubject(), GetNextSecond()),
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact(Timeout = 60_000)]
     public async Task SignInWithGoogle_InvalidIdToken_IsRejected()
     {
         using var response = await authClient.PostAsJsonAsync(
@@ -406,15 +605,20 @@ public sealed class AuthenticationTests(AppHostFixture appHost) : IDisposable
 
     private static string CreateAppleSubject() => Guid.NewGuid().ToString();
 
+    // The current second would lie before a session created in it
+    private static long GetNextSecond() => DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 1;
+
     private static string GetSessionToken(HttpResponseMessage signInResponse) =>
         Assert.Single(signInResponse.Headers.GetValues("set-auth-token"));
 
     private static string GetSessionCookie(HttpResponseMessage signInResponse) =>
         Assert.Single(signInResponse.Headers.GetValues("Set-Cookie")).Split(';')[0];
 
-    private static async Task<string?> ReadUserIdAsync(HttpResponseMessage tokenResponse, CancellationToken cancellationToken)
+    private static async Task<string?> ReadUserIdAsync(HttpResponseMessage tokenResponse, CancellationToken cancellationToken) =>
+        ReadUserId(await ReadAccessTokenAsync(tokenResponse, cancellationToken));
+
+    private static string? ReadUserId(string accessToken)
     {
-        var accessToken = await ReadAccessTokenAsync(tokenResponse, cancellationToken);
         using var payload = JsonDocument.Parse(Base64Url.DecodeFromChars(accessToken.Split('.')[1]));
         return payload.RootElement.GetProperty("sub").GetString();
     }
@@ -492,6 +696,16 @@ public sealed class AuthenticationTests(AppHostFixture appHost) : IDisposable
         }
 
         return await authClient.SendAsync(request, cancellationToken);
+    }
+
+    private Task<HttpResponseMessage> SendAppleNotificationAsync(string payload, CancellationToken cancellationToken) =>
+        authClient.PostAsJsonAsync("/apple/notifications", new { payload }, cancellationToken);
+
+    private async Task<HttpResponseMessage> GetMeAsync(string accessToken, CancellationToken cancellationToken)
+    {
+        using var apiClient = appHost.App.CreateHttpClient("api");
+        apiClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        return await apiClient.GetAsync("/v1/users/me", cancellationToken);
     }
 
     private async Task<HttpResponseMessage> GetTokenFromAppAsync(string sessionToken, CancellationToken cancellationToken)
