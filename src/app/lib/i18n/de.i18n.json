@@ -855,9 +855,9 @@
           "title": "Bestätigung dauert länger",
           "hint": "Der Store hat den Kauf abgeschlossen, die Bestätigung dauert noch."
         },
-        "active": "Aktiv",
+        "active": "Abo aktiv",
         "renewsAt": "Verlängert sich am ${date: DateFormat(\"dd.MM.yyyy\")}",
-        "cancelled": "Gekündigt",
+        "cancelled": "Abo gekündigt",
         "endsAt": "Läuft bis ${date: DateFormat(\"dd.MM.yyyy\")}",
         "unavailable": {
           "title": "Abo-Stand gerade nicht abrufbar",

@@ -855,9 +855,9 @@
           "title": "Confirmation is taking longer",
           "hint": "The store has completed the purchase, the confirmation is still on its way."
         },
-        "active": "Active",
+        "active": "Subscription active",
         "renewsAt": "Renews on ${date: DateFormat(\"MMM d, y\")}",
-        "cancelled": "Cancelled",
+        "cancelled": "Subscription cancelled",
         "endsAt": "Runs until ${date: DateFormat(\"MMM d, y\")}",
         "unavailable": {
           "title": "Subscription status unavailable right now",
