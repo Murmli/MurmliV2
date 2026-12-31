@@ -240,6 +240,58 @@ public class InvitationEndpointsTests(SyncApiFixture fixture) : IClassFixture<Sy
     }
 
     [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task PreviewInvitation_ScopeIsDeletedBetweenItsStatements_ReturnsInvitationNotFound(int statementsBefore)
+    {
+        var read = new InterruptedRead("sync.");
+        await using var api = await StartInterruptedAsync(read);
+        var (owner, boardId, invitation, stranger) = await InviteStrangerAsync(api);
+        read.Interruption = () => owner.ApplyAllAsync(owner.DeleteBoard(boardId, api.TimeProvider.GetUtcNow()));
+        read.StatementsUntilInterruption = statementsBefore;
+
+        using var response = await stranger.PreviewInvitationAsync(invitation.GetSecret());
+
+        Assert.Equal(0, read.StatementsUntilInterruption);
+        await SyncTestDevice.AssertProblemAsync(response, HttpStatusCode.NotFound, TestProblemTypes.InvitationNotFound);
+    }
+
+    [Fact]
+    public async Task PreviewInvitation_ScopeIsDeletedAfterItsLabelIsRead_ReturnsInvitationNotFoundToMember()
+    {
+        // Without the dot it also counts the read of the label, because the test board lives in the schema synctest
+        var read = new InterruptedRead("sync");
+        await using var api = await StartInterruptedAsync(read);
+        var (owner, boardId) = await SharingSteps.CreateBoardAsync(api);
+        var invitation = await owner.CreateValidInvitationAsync(boardId);
+        var otherDevice = owner.OtherDevice();
+        read.Interruption = () => otherDevice.ApplyAllAsync(otherDevice.DeleteBoard(boardId, api.TimeProvider.GetUtcNow()));
+        read.StatementsUntilInterruption = 2;
+
+        using var response = await owner.PreviewInvitationAsync(invitation.GetSecret());
+
+        Assert.Equal(0, read.StatementsUntilInterruption);
+        await SyncTestDevice.AssertProblemAsync(response, HttpStatusCode.NotFound, TestProblemTypes.InvitationNotFound);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task PreviewInvitation_IsRevokedBetweenItsStatements_ReturnsInvitationNotFound(int statementsBefore)
+    {
+        var read = new InterruptedRead("sync.");
+        await using var api = await StartInterruptedAsync(read);
+        var (owner, boardId, invitation, stranger) = await InviteStrangerAsync(api);
+        read.Interruption = () => owner.RevokeInvitationAsync(boardId, invitation.InvitationId).SucceedAsync();
+        read.StatementsUntilInterruption = statementsBefore;
+
+        using var response = await stranger.PreviewInvitationAsync(invitation.GetSecret());
+
+        Assert.Equal(0, read.StatementsUntilInterruption);
+        await SyncTestDevice.AssertProblemAsync(response, HttpStatusCode.NotFound, TestProblemTypes.InvitationNotFound);
+    }
+
+    [Theory]
     [InlineData("expired", HttpStatusCode.Gone, TestProblemTypes.InvitationExpired)]
     [InlineData("revoked", HttpStatusCode.NotFound, TestProblemTypes.InvitationNotFound)]
     [InlineData("unknown", HttpStatusCode.NotFound, TestProblemTypes.InvitationNotFound)]
@@ -637,6 +689,17 @@ public class InvitationEndpointsTests(SyncApiFixture fixture) : IClassFixture<Sy
 
     private Task<ApiHost> StartInterruptedAsync(InterruptedRead read) =>
         ApiHost.StartAsync(fixture.CreateDatabaseConnectionString(), testDataTypes: true, interceptor: read);
+
+    private static async Task<(
+        SyncTestDevice Owner,
+        Guid BoardId,
+        CreatedInvitationResponse Invitation,
+        SyncTestDevice Stranger
+    )> InviteStrangerAsync(ApiHost api)
+    {
+        var (owner, boardId) = await SharingSteps.CreateBoardAsync(api);
+        return (owner, boardId, await owner.CreateValidInvitationAsync(boardId), await SyncTestDevice.SignInAsync(api));
+    }
 
     private async Task<string?> PrepareSecretAsync(SyncTestDevice owner, Guid boardId, CreatedInvitationResponse invitation, string secretKind)
     {
