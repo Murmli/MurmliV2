@@ -1,7 +1,9 @@
 import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../foundations/app_motion.dart';
+import '../../hooks/use_curved_animation.dart';
 import 'id_diff.dart';
 import 'reveal_transition.dart';
 
@@ -105,7 +107,7 @@ class _DiffSliverListState<T> extends State<DiffSliverList<T>> {
   );
 }
 
-class _CurvedReveal extends StatefulWidget {
+class _CurvedReveal extends HookWidget {
   const _CurvedReveal({
     required this.animation,
     required this.child,
@@ -118,56 +120,25 @@ class _CurvedReveal extends StatefulWidget {
   final Widget child;
 
   @override
-  State<_CurvedReveal> createState() => _CurvedRevealState();
-}
+  Widget build(BuildContext context) {
+    final curved = useCurvedAnimation(animation);
+    useEffect(() {
+      void handleStatus(AnimationStatus status) {
+        if (status.isDismissed) {
+          onExited?.call();
+        }
+      }
 
-class _CurvedRevealState extends State<_CurvedReveal> {
-  late CurvedAnimation _curved = _curve(widget.animation);
-
-  @override
-  void initState() {
-    super.initState();
-    widget.animation.addStatusListener(_handleStatus);
+      animation.addStatusListener(handleStatus);
+      return () => animation.removeStatusListener(handleStatus);
+    }, [animation, onExited]);
+    final isExiting = onExited != null;
+    return IgnorePointer(
+      ignoring: isExiting,
+      child: ExcludeSemantics(
+        excluding: isExiting,
+        child: RevealTransition(animation: curved, child: child),
+      ),
+    );
   }
-
-  void _handleStatus(AnimationStatus status) {
-    if (status.isDismissed) {
-      widget.onExited?.call();
-    }
-  }
-
-  CurvedAnimation _curve(Animation<double> parent) => CurvedAnimation(
-    parent: parent,
-    curve: AppMotion.curve,
-    reverseCurve: AppMotion.reverseCurve,
-  );
-
-  @override
-  void didUpdateWidget(_CurvedReveal oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.animation != widget.animation) {
-      oldWidget.animation.removeStatusListener(_handleStatus);
-      widget.animation.addStatusListener(_handleStatus);
-      _curved.dispose();
-      _curved = _curve(widget.animation);
-    }
-  }
-
-  @override
-  void dispose() {
-    widget.animation.removeStatusListener(_handleStatus);
-    _curved.dispose();
-    super.dispose();
-  }
-
-  bool get _isExiting => widget.onExited != null;
-
-  @override
-  Widget build(BuildContext context) => IgnorePointer(
-    ignoring: _isExiting,
-    child: ExcludeSemantics(
-      excluding: _isExiting,
-      child: RevealTransition(animation: _curved, child: widget.child),
-    ),
-  );
 }
