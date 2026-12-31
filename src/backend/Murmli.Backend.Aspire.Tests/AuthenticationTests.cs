@@ -169,10 +169,23 @@ public sealed class AuthenticationTests(AppHostFixture appHost) : IDisposable
     [InlineData("google:invented/a", 1)]
     public async Task StartAuth_UnreadableInitialAdmins_FailsWithoutRepeatingThem(string initialAdmins, int unreadableEntry)
     {
-        var output = await StartAuthWithoutUrlAsync(initialAdmins, TestContext.Current.CancellationToken);
+        var output = await StartAuthWithoutUrlAsync(initialAdmins, signInWithAppleKey: "none", TestContext.Current.CancellationToken);
 
         Assert.Contains($"INITIAL_ADMINS is unreadable at entry {unreadableEntry}.", output);
         Assert.DoesNotContain("invented", output);
+    }
+
+    [Theory(Timeout = 60_000)]
+    [InlineData("invented")]
+    // -----BEGIN PRIVATE KEY-----, invented, -----END PRIVATE KEY-----
+    [InlineData("LS0tLS1CRUdJTiBQUklWQVRFIEtFWS0tLS0tCmludmVudGVkCi0tLS0tRU5EIFBSSVZBVEUgS0VZLS0tLS0K")]
+    public async Task StartAuth_UnreadableSignInWithAppleKey_FailsWithoutRepeatingIt(string signInWithAppleKey)
+    {
+        var output = await StartAuthWithoutUrlAsync(initialAdmins: "none", signInWithAppleKey, TestContext.Current.CancellationToken);
+
+        Assert.Contains("SIGN_IN_WITH_APPLE_KEY is unreadable.", output);
+        Assert.DoesNotContain("invented", output);
+        Assert.DoesNotContain(signInWithAppleKey, output);
     }
 
     [Theory(Timeout = 60_000)]
@@ -181,9 +194,125 @@ public sealed class AuthenticationTests(AppHostFixture appHost) : IDisposable
     [InlineData(" ")]
     public async Task StartAuth_NoInitialAdmins_GetsPastThem(string initialAdmins)
     {
-        var output = await StartAuthWithoutUrlAsync(initialAdmins, TestContext.Current.CancellationToken);
+        var output = await StartAuthWithoutUrlAsync(initialAdmins, signInWithAppleKey: "none", TestContext.Current.CancellationToken);
 
         Assert.Contains("BETTER_AUTH_URL is not set.", output);
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task SignInWithApple_AuthorizationCode_StoresRefreshTokenOnlyEncrypted()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var subject = CreateAppleSubject();
+        var (authorizationCode, refreshToken) = appHost.AppleTokenServer.CreateAuthorization(subject);
+
+        using var response = await SignInWithAppleAsync(appleBundleIdentifier, subject, origin: null, authorizationCode, cancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var storedRefreshToken = await ReadStoredRefreshTokenAsync(subject, cancellationToken);
+        Assert.NotNull(storedRefreshToken);
+        Assert.DoesNotContain(refreshToken, storedRefreshToken);
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task SignInWithApple_AuthorizationCodeOfAnotherPerson_SucceedsWithoutStoringRefreshToken()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var subject = CreateAppleSubject();
+        var (authorizationCode, _) = appHost.AppleTokenServer.CreateAuthorization(CreateAppleSubject());
+
+        using var signInResponse = await SignInWithAppleAsync(
+            appleBundleIdentifier,
+            subject,
+            origin: null,
+            authorizationCode,
+            cancellationToken
+        );
+        using var tokenResponse = await GetTokenFromAppAsync(GetSessionToken(signInResponse), cancellationToken);
+
+        Assert.Equal((HttpStatusCode.OK, HttpStatusCode.OK), (signInResponse.StatusCode, tokenResponse.StatusCode));
+        Assert.Null(await ReadStoredRefreshTokenAsync(subject, cancellationToken));
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task SignInWithApple_AuthorizationCodeRejectedByApple_SucceedsWithoutStoringRefreshToken()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var subject = CreateAppleSubject();
+
+        using var signInResponse = await SignInWithAppleAsync(
+            appleBundleIdentifier,
+            subject,
+            origin: null,
+            authorizationCode: "code-unknown-to-apple",
+            cancellationToken
+        );
+        using var tokenResponse = await GetTokenFromAppAsync(GetSessionToken(signInResponse), cancellationToken);
+
+        Assert.Equal((HttpStatusCode.OK, HttpStatusCode.OK), (signInResponse.StatusCode, tokenResponse.StatusCode));
+        Assert.Null(await ReadStoredRefreshTokenAsync(subject, cancellationToken));
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task DeleteMe_RefreshTokenStored_RevokesExactlyThisTokenAndReturnsNoContent()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var subject = CreateAppleSubject();
+        var (authorizationCode, refreshToken) = appHost.AppleTokenServer.CreateAuthorization(subject);
+        var accessToken = await SignInWithAppleFromAppAsync(subject, authorizationCode, cancellationToken);
+        var earlierRevocations = appHost.AppleTokenServer.RevokedTokens.Count;
+
+        using var response = await DeleteMeAsync(accessToken, cancellationToken);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal([refreshToken], appHost.AppleTokenServer.RevokedTokens.Skip(earlierRevocations));
+        Assert.NotEqual(ReadUserId(accessToken), ReadUserId(await SignInWithAppleFromAppAsync(subject, authorizationCode: null, cancellationToken)));
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task DeleteMe_NoRefreshTokenStored_DeletesUserAndReportsFailedRevocation()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var subject = CreateAppleSubject();
+        var accessToken = await SignInWithAppleFromAppAsync(subject, authorizationCode: null, cancellationToken);
+
+        await AssertDeletionReportsFailedRevocationAsync(subject, accessToken, cancellationToken);
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task DeleteMe_RefreshTokenNoLongerValid_DeletesUserAndReportsFailedRevocation()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var subject = CreateAppleSubject();
+        var (authorizationCode, refreshToken) = appHost.AppleTokenServer.CreateAuthorization(subject);
+        var accessToken = await SignInWithAppleFromAppAsync(subject, authorizationCode, cancellationToken);
+        appHost.AppleTokenServer.InvalidateRefreshToken(refreshToken);
+
+        await AssertDeletionReportsFailedRevocationAsync(subject, accessToken, cancellationToken);
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task DeleteMe_AppleRejectsRevocation_DeletesUserAndReportsFailedRevocation()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var subject = CreateAppleSubject();
+        var (authorizationCode, _) = appHost.AppleTokenServer.CreateAuthorization(subject);
+        var accessToken = await SignInWithAppleFromAppAsync(subject, authorizationCode, cancellationToken);
+        appHost.AppleTokenServer.FailNextRevocation();
+
+        await AssertDeletionReportsFailedRevocationAsync(subject, accessToken, cancellationToken);
+    }
+
+    [Fact(Timeout = 60_000)]
+    public async Task DeleteMe_AppleAnswersTooSlowly_DeletesUserAndReportsFailedRevocation()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var subject = CreateAppleSubject();
+        var (authorizationCode, refreshToken) = appHost.AppleTokenServer.CreateAuthorization(subject);
+        var accessToken = await SignInWithAppleFromAppAsync(subject, authorizationCode, cancellationToken);
+        appHost.AppleTokenServer.AnswerSlowlyFor(refreshToken);
+
+        await AssertDeletionReportsFailedRevocationAsync(subject, accessToken, cancellationToken);
     }
 
     [Fact(Timeout = 60_000)]
@@ -632,8 +761,8 @@ public sealed class AuthenticationTests(AppHostFixture appHost) : IDisposable
     private static async Task<string> ReadAccessTokenAsync(HttpResponseMessage tokenResponse, CancellationToken cancellationToken) =>
         (await tokenResponse.Content.ReadFromJsonAsync<JsonElement>(cancellationToken)).GetProperty("token").GetString()!;
 
-    // Without BETTER_AUTH_URL auth ends right after it has read the list, before it touches the database
-    private async Task<string> StartAuthWithoutUrlAsync(string initialAdmins, CancellationToken cancellationToken)
+    // Without BETTER_AUTH_URL auth ends right after it has read the list and the key, before it touches the database
+    private async Task<string> StartAuthWithoutUrlAsync(string initialAdmins, string signInWithAppleKey, CancellationToken cancellationToken)
     {
         var auth = appHost
             .App.Services.GetRequiredService<DistributedApplicationModel>()
@@ -646,9 +775,13 @@ public sealed class AuthenticationTests(AppHostFixture appHost) : IDisposable
             RedirectStandardError = true,
             Environment =
             {
+                ["APPLE_BUNDLE_IDENTIFIER"] = "never-used",
+                ["APPLE_TEAM_ID"] = "never-used",
                 ["INITIAL_ADMINS"] = initialAdmins,
                 ["MURMLI_PASSWORD"] = "never-used",
                 ["MURMLI_URI"] = "postgresql://never-used",
+                ["SIGN_IN_WITH_APPLE_KEY"] = signInWithAppleKey,
+                ["SIGN_IN_WITH_APPLE_KEY_ID"] = "never-used",
             },
         };
 
@@ -678,18 +811,72 @@ public sealed class AuthenticationTests(AppHostFixture appHost) : IDisposable
         return await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
+    private async Task<string?> ReadStoredRefreshTokenAsync(string subject, CancellationToken cancellationToken)
+    {
+        await using var connection = new NpgsqlConnection(await appHost.App.GetConnectionStringAsync("murmli", cancellationToken));
+        await connection.OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand(
+            """SELECT "refreshToken" FROM "better-auth".account WHERE "providerId" = 'apple' AND "accountId" = @subject""",
+            connection
+        );
+        command.Parameters.AddWithValue("subject", subject);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        Assert.True(await reader.ReadAsync(cancellationToken));
+        return reader.IsDBNull(0) ? null : reader.GetString(0);
+    }
+
+    private async Task AssertDeletionReportsFailedRevocationAsync(string subject, string accessToken, CancellationToken cancellationToken)
+    {
+        using var response = await DeleteMeAsync(accessToken, cancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("""{"appleRevocationFailed":true}""", await response.Content.ReadAsStringAsync(cancellationToken));
+        Assert.NotEqual(ReadUserId(accessToken), ReadUserId(await SignInWithAppleFromAppAsync(subject, authorizationCode: null, cancellationToken)));
+    }
+
     private Task<HttpResponseMessage> SignInSeedUserAsync(CancellationToken cancellationToken) =>
         authClient.PostAsJsonAsync("/api/auth/sign-in/email", new { email = "test@murmli.de", password = "password" }, cancellationToken);
+
+    private async Task<string> SignInWithAppleFromAppAsync(string subject, string? authorizationCode, CancellationToken cancellationToken)
+    {
+        using var signInResponse = await SignInWithAppleAsync(
+            appleBundleIdentifier,
+            subject,
+            origin: null,
+            authorizationCode,
+            cancellationToken
+        );
+        using var tokenResponse = await GetTokenFromAppAsync(GetSessionToken(signInResponse), cancellationToken);
+        return await ReadAccessTokenAsync(tokenResponse, cancellationToken);
+    }
+
+    private Task<HttpResponseMessage> SignInWithAppleAsync(
+        string audience,
+        string subject,
+        string? origin,
+        CancellationToken cancellationToken
+    ) => SignInWithAppleAsync(audience, subject, origin, authorizationCode: null, cancellationToken);
 
     private async Task<HttpResponseMessage> SignInWithAppleAsync(
         string audience,
         string subject,
         string? origin,
+        string? authorizationCode,
         CancellationToken cancellationToken
     )
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/sign-in/social");
-        request.Content = JsonContent.Create(new { provider = "apple", idToken = new { token = appHost.CreateAppleToken(audience, subject) } });
+        var idToken = new { token = appHost.CreateAppleToken(audience, subject) };
+        request.Content = authorizationCode is null
+            ? JsonContent.Create(new { provider = "apple", idToken })
+            : JsonContent.Create(
+                new
+                {
+                    provider = "apple",
+                    idToken,
+                    additionalData = new { authorizationCode },
+                }
+            );
         if (origin is not null)
         {
             request.Headers.Add("Origin", origin);
@@ -706,6 +893,13 @@ public sealed class AuthenticationTests(AppHostFixture appHost) : IDisposable
         using var apiClient = appHost.App.CreateHttpClient("api");
         apiClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
         return await apiClient.GetAsync("/v1/users/me", cancellationToken);
+    }
+
+    private async Task<HttpResponseMessage> DeleteMeAsync(string accessToken, CancellationToken cancellationToken)
+    {
+        using var apiClient = appHost.App.CreateHttpClient("api");
+        apiClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        return await apiClient.DeleteAsync("/v1/users/me", cancellationToken);
     }
 
     private async Task<HttpResponseMessage> GetTokenFromAppAsync(string sessionToken, CancellationToken cancellationToken)

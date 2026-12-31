@@ -202,6 +202,8 @@ jobs:
       REVENUECAT_WEBHOOK_AUTHORIZATION: ${{ secrets.REVENUECAT_WEBHOOK_AUTHORIZATION }}
       REVENUECAT_WEBHOOK_SIGNING_SECRET: ${{ secrets.REVENUECAT_WEBHOOK_SIGNING_SECRET }}
       DATA_PROTECTION_CERTIFICATE: ${{ secrets.DATA_PROTECTION_CERTIFICATE }}
+      SIGN_IN_WITH_APPLE_KEY: ${{ secrets.SIGN_IN_WITH_APPLE_KEY }}
+      SIGN_IN_WITH_APPLE_KEY_ID: ${{ secrets.SIGN_IN_WITH_APPLE_KEY_ID }}
 
   deliver-app:
     needs: [lint, test, build-app, build-widgetbook, vulnerability-scan]

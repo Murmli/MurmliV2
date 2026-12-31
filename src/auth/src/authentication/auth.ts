@@ -1,8 +1,10 @@
 import { betterAuth } from "better-auth";
+import { createAuthMiddleware } from "better-auth/api";
 import { bearer, jwt } from "better-auth/plugins";
 import { PostgresDialect } from "kysely";
 import { pool } from "../infrastructure/database.ts";
 import { requireEnvironment } from "../infrastructure/environment.ts";
+import { storeAppleRefreshToken } from "./apple-tokens.ts";
 import { isInitialAdmin } from "./initial-admins.ts";
 
 export const baseURL = requireEnvironment("BETTER_AUTH_URL");
@@ -51,6 +53,27 @@ export const auth = betterAuth({
 				emailVerified: false,
 			}),
 		},
+	},
+	account: { encryptOAuthTokens: true },
+	hooks: {
+		after: createAuthMiddleware(async ({ path, body, context }) => {
+			// Also runs after a failed sign-in, only a successful one has a new session
+			if (
+				path !== "/sign-in/social" ||
+				context.newSession === null ||
+				body.provider !== "apple"
+			) {
+				return;
+			}
+			const authorizationCode = body.additionalData?.authorizationCode;
+			if (typeof authorizationCode === "string") {
+				await storeAppleRefreshToken(
+					authorizationCode,
+					context.newSession.user.id,
+					context,
+				);
+			}
+		}),
 	},
 	databaseHooks: {
 		// Provider ID tokens carry personal data such as Google's email, name and picture, Murmli stores none

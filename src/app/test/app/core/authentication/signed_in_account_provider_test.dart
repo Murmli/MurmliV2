@@ -83,7 +83,7 @@ void main() {
       container.read(apiClientProvider).get<void>('/v1/example');
 
   group('SignedInAccount', () {
-    test('signInWithApple requests no scopes, signs in with the identity token and the hashed nonce, exchanges the session token for a JSON web token and fetches the account with it', () async {
+    test('signInWithApple requests no scopes, signs in with the identity token, the hashed nonce and the authorization code, exchanges the session token for a JSON web token and fetches the account with it', () async {
       final apple = installFakeSignInWithApple();
       final requests = recordAuthenticationRequests(container);
 
@@ -99,6 +99,7 @@ void main() {
       expect(socialSignIn.data, {
         'provider': 'apple',
         'idToken': {'token': appleIdentityToken, 'nonce': rawNonce},
+        'additionalData': {'authorizationCode': 'apple-authorization-code'},
       });
       expect(
         apple.receivedNonce,
@@ -176,7 +177,7 @@ void main() {
       ),
     ]) {
       test(
-        'signInWithApple with $scenario returns failed without a request to the API, stays signed out and logs a warning without tokens',
+        'signInWithApple with $scenario returns failed without a request to the API, stays signed out and logs a warning without tokens or the authorization code',
         () async {
           installFakeSignInWithApple();
           final requests = recordAuthenticationRequests(
@@ -196,6 +197,7 @@ void main() {
             isNot(
               anyOf(
                 contains(appleIdentityToken),
+                contains('apple-authorization-code'),
                 contains('session-token'),
                 contains(sentNonce(requests.auth.requests.first)),
               ),
@@ -824,6 +826,41 @@ void main() {
       expect(secureStorage, storedSession(accountId));
       expect(warnings().single.message, endsWith(storageErrorCode));
     });
+
+    for (final (scenario, response, expectedResult) in [
+      ('204', ResponseBody.fromString('', 204), AccountDeletionResult.deleted),
+      (
+        'a failed Apple revocation',
+        jsonResponse({'appleRevocationFailed': true}),
+        AccountDeletionResult.deletedWithoutAppleRevocation,
+      ),
+      (
+        'an unknown body',
+        jsonResponse(['unknown']),
+        AccountDeletionResult.deleted,
+      ),
+    ]) {
+      test(
+        'deleteAccount answered with $scenario returns ${expectedResult.name}, signs out and deletes the stored session',
+        () async {
+          recordAuthenticationRequests(
+            container,
+            respondFromApi: (request) async => request.method == 'DELETE'
+                ? response
+                : await respondAsApi(request),
+          );
+          await signInWithEmail();
+
+          final result = await container
+              .read(signedInAccountProvider.notifier)
+              .deleteAccount();
+
+          expect(result, expectedResult);
+          expect(container.read(signedInAccountProvider), isNull);
+          expect(secureStorage, isEmpty);
+        },
+      );
+    }
 
     test('deleteAccount with a failed request to the API returns failed, stays signed in and keeps the stored session', () async {
       recordAuthenticationRequests(

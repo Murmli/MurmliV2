@@ -85,6 +85,40 @@ public class ExtensionsTests
     }
 
     [Fact]
+    public async Task AddAuth_SignInWithAppleKeySet_PassesParameterReferencesInsteadOfValues()
+    {
+        var environment = await AppHostEnvironment.GetAsync(
+            "auth",
+            [
+                .. AppHostEnvironment.PublishModeArguments,
+                "--Parameters:sign-in-with-apple-key=plain-text-key",
+                "--Parameters:sign-in-with-apple-key-id=plain-text-key-id",
+            ]
+        );
+
+        Assert.Equal(
+            ("{sign-in-with-apple-key.value}", "{sign-in-with-apple-key-id.value}"),
+            (environment["SIGN_IN_WITH_APPLE_KEY"], environment["SIGN_IN_WITH_APPLE_KEY_ID"])
+        );
+    }
+
+    [Theory]
+    [InlineData("sign-in-with-apple-key")]
+    [InlineData("sign-in-with-apple-key", "--Parameters:sign-in-with-apple-key=")]
+    [InlineData("sign-in-with-apple-key-id")]
+    [InlineData("sign-in-with-apple-key-id", "--Parameters:sign-in-with-apple-key-id=")]
+    public async Task AddAuth_SignInWithAppleKeyMissing_PassesNone(string parameterName, params string[] arguments) =>
+        Assert.Equal("none", await AppHostEnvironment.GetParameterValueAsync(parameterName, arguments));
+
+    [Fact]
+    public async Task AddAuth_AppleTeamIdSet_PassesItToAuth()
+    {
+        var environment = await AppHostEnvironment.GetAsync("auth", ["--Apple:TeamId=TEAM123456"]);
+
+        Assert.Equal("TEAM123456", environment["APPLE_TEAM_ID"]);
+    }
+
+    [Fact]
     public async Task AddAuth_AppleBundleIdentifierSet_PassesItToAuth()
     {
         var environment = await AppHostEnvironment.GetAsync("auth", ["--Apple:BundleIdentifier=de.example.app"]);

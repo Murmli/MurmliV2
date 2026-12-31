@@ -572,6 +572,46 @@ public class UserEndpointsTests(PostgresFixture postgres) : IClassFixture<Postgr
     }
 
     [Fact]
+    public async Task DeleteMe_AppleRevocationFailed_DeletesUserAndReportsFailure()
+    {
+        const string authUserId = "AuthUser0000000000000000000001";
+        await using var api = await ApiHost.StartAsync(connectionString);
+        await api.GetMeAsync(authUserId);
+        api.AuthService.ResponseStatusCode = HttpStatusCode.OK;
+        api.AuthService.ResponseBody = """{"appleRevocationFailed":true}""";
+
+        using var response = await SendAsync(api, HttpMethod.Delete, TestTokens.Create(authUserId));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(
+            """{"appleRevocationFailed":true}""",
+            await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)
+        );
+        Assert.Empty(await ReadUsersAsync(api));
+        Assert.Equal([authUserId, authUserId], (await ReadDeletedUsersAsync(api)).Select(deletedUser => deletedUser.AuthUserId));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("not json")]
+    [InlineData("null")]
+    [InlineData("""{"appleRevocationFailed":"true"}""")]
+    [InlineData("""{"appleRevocationFailed":false}""")]
+    public async Task DeleteMe_AuthServiceBodyWithoutReadableFailure_DeletesUserAndReturnsNoContent(string authServiceBody)
+    {
+        const string authUserId = "AuthUser0000000000000000000001";
+        await using var api = await ApiHost.StartAsync(connectionString);
+        await api.GetMeAsync(authUserId);
+        api.AuthService.ResponseStatusCode = HttpStatusCode.OK;
+        api.AuthService.ResponseBody = authServiceBody;
+
+        var statusCode = await DeleteMeAsync(api, TestTokens.Create(authUserId));
+
+        Assert.Equal(HttpStatusCode.NoContent, statusCode);
+        Assert.Empty(await ReadUsersAsync(api));
+    }
+
+    [Fact]
     public async Task DeleteMe_OwnerWithMembersAndOpenOffer_ScopeGoneAndMembersGetRemovedNotByOwnAccount()
     {
         await using var api = await ApiHost.StartAsync(connectionString, testDataTypes: true);

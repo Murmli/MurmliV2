@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Murmli.Backend.Api.AuthService;
 using Murmli.Backend.Api.Diagnostics;
 using Murmli.Backend.Data;
 using Murmli.Backend.Data.Extensions;
@@ -32,7 +33,7 @@ internal sealed partial class StaleAccountDeletionContributor(
                     {
                         // Records removed with an account's whole scopes are not counted as removed records of the run
                         // A started deletion runs to its end; the run stops only between accounts, inside its lease reserve
-                        if (await userRegistry.CompleteDeletionAsync(account.AuthUserId, CancellationToken.None))
+                        if (await userRegistry.CompleteDeletionAsync(account.AuthUserId, CancellationToken.None) != UserDeletionResult.Failed)
                         {
                             LogStaleAccountDeletionCompleted(account.Id);
                         }

@@ -27,6 +27,10 @@ public sealed class AppHostFixture : IAsyncLifetime
 
     private TaskCompletionSource? pendingRevenueCatFailure;
 
+    public AppHostFixture() => AppleTokenServer = new AppleTokenServer(CreateAppleToken);
+
+    public AppleTokenServer AppleTokenServer { get; }
+
     public DistributedApplication App { get; private set; } = null!;
 
     public string CreateAppleToken(string audience, string subject)
@@ -95,6 +99,8 @@ public sealed class AppHostFixture : IAsyncLifetime
                 "--Parameters:revenuecat-project-id=murmli-test-project",
                 "--Parameters:revenuecat-webhook-authorization=murmli-test-webhook-authorization",
                 "--Parameters:revenuecat-webhook-signing-secret=murmli-test-webhook-secret",
+                $"--Parameters:sign-in-with-apple-key={AppleTokenServer.CreateKeyFileAsBase64()}",
+                $"--Parameters:sign-in-with-apple-key-id={AppleTokenServer.KeyId}",
             ],
             cancellationToken
         );
@@ -110,6 +116,7 @@ public sealed class AppHostFixture : IAsyncLifetime
             return Task.CompletedTask;
         });
         await revenueCat.StartAsync(cancellationToken);
+        var appleTokenServerAddress = await AppleTokenServer.StartAsync(appHost.Configuration, cancellationToken);
         // The started API has the real AI provider and the real RevenueCat, no call may reach them
         appHost
             .CreateResourceBuilder(appHost.Resources.OfType<ProjectResource>().Single(resource => resource.Name == "api"))
@@ -121,7 +128,8 @@ public sealed class AppHostFixture : IAsyncLifetime
                 "NODE_OPTIONS",
                 $"--import={new Uri(Path.Combine(AppContext.BaseDirectory, "Infrastructure", "apple-keys.mjs")).AbsoluteUri}"
             )
-            .WithEnvironment("APPLE_KEYS", CreateAppleKeys());
+            .WithEnvironment("APPLE_KEYS", CreateAppleKeys())
+            .WithEnvironment("APPLE_TOKEN_SERVER", appleTokenServerAddress);
         App = await appHost.BuildAsync(cancellationToken);
         await App.StartAsync(cancellationToken);
         await App.ResourceNotifications.WaitForResourceHealthyAsync("api", cancellationToken);
@@ -139,6 +147,7 @@ public sealed class AppHostFixture : IAsyncLifetime
         }
 
         await revenueCat.DisposeAsync();
+        await AppleTokenServer.DisposeAsync();
         appleKey.Dispose();
     }
 

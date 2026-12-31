@@ -56,7 +56,7 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
 
         var userEndpoints = document.RootElement.GetProperty("paths").GetProperty("/v1/users/me");
         Assert.Equal(new[] { "200", "401", "503" }, ReadResponses(userEndpoints.GetProperty("get")));
-        Assert.Equal(new[] { "204", "503" }, ReadResponses(userEndpoints.GetProperty("delete")));
+        Assert.Equal(new[] { "200", "204", "503" }, ReadResponses(userEndpoints.GetProperty("delete")));
     }
 
     [Fact]

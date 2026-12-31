@@ -3,6 +3,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using Murmli.Backend.Api.AuthService;
 using Murmli.Backend.Api.Extensions;
 using Murmli.Backend.Api.Problems;
 using Murmli.Backend.Sync.Accounts;
@@ -77,14 +78,19 @@ internal static class UserEndpoints
         };
     }
 
-    public static async Task<Results<NoContent, ProblemHttpResult>> DeleteMeAsync(ClaimsPrincipal user, UserRegistry userRegistry)
+    public static async Task<Results<Ok<UserDeletionResponse>, NoContent, ProblemHttpResult>> DeleteMeAsync(
+        ClaimsPrincipal user,
+        UserRegistry userRegistry
+    )
     {
         // The app may close right after the tap, a started deletion must still run to the end
-        if (await userRegistry.DeleteAsync(user.GetAuthUserId(), CancellationToken.None))
+        var result = await userRegistry.DeleteAsync(user.GetAuthUserId(), CancellationToken.None);
+        return result switch
         {
-            return TypedResults.NoContent();
-        }
-
-        return TypedResults.Problem(statusCode: StatusCodes.Status502BadGateway);
+            UserDeletionResult.Deleted => TypedResults.NoContent(),
+            UserDeletionResult.DeletedWithoutAppleRevocation => TypedResults.Ok(new UserDeletionResponse(AppleRevocationFailed: true)),
+            UserDeletionResult.Failed => TypedResults.Problem(statusCode: StatusCodes.Status502BadGateway),
+            _ => throw new UnreachableException(),
+        };
     }
 }
