@@ -107,12 +107,6 @@ public sealed partial class SyncMembership
     public async Task<SyncInvitationListing> ListInvitationsAsync(Guid accountId, Guid scopeId, CancellationToken cancellationToken = default)
     {
         var now = timeProvider.GetUtcNowInMilliseconds();
-        var scope = await context.Set<SyncScope>().AsNoTracking().SingleOrDefaultAsync(scope => scope.Id == scopeId, cancellationToken);
-        if (await ReadOwnerRejectionAsync(accountId, scope, cancellationToken) is { } rejection)
-        {
-            return new SyncInvitationListing(rejection, [], now);
-        }
-
         var invitations = await context
             .Set<SyncInvitation>()
             .Where(invitation => invitation.ScopeId == scopeId && invitation.EndedAt == null && invitation.ExpiresAt > now)
@@ -120,6 +114,13 @@ public sealed partial class SyncMembership
             .ThenBy(invitation => invitation.Id)
             .Select(invitation => new SyncInvitationSummary(invitation.Id, invitation.ExpiresAt))
             .ToListAsync(cancellationToken);
+        // Checked last: without a lock the scope may be deleted or change its owner after the first statement, and an empty list would hide that
+        var scope = await context.Set<SyncScope>().AsNoTracking().SingleOrDefaultAsync(scope => scope.Id == scopeId, cancellationToken);
+        if (await ReadOwnerRejectionAsync(accountId, scope, cancellationToken) is { } rejection)
+        {
+            return new SyncInvitationListing(rejection, [], now);
+        }
+
         return new SyncInvitationListing(Rejection: null, invitations, now);
     }
 
@@ -151,8 +152,6 @@ public sealed partial class SyncMembership
                 {
                     invitation.Id,
                     invitation.ScopeId,
-                    invitation.ExpiresAt,
-                    invitation.EndedAt,
                     scope.Kind,
                     scope.OwnerAccountId,
                 }
@@ -163,23 +162,19 @@ public sealed partial class SyncMembership
             return RejectPreview(SyncMembershipRejection.InvitationNotFound, invitation?.Id, invitation?.ScopeId);
         }
 
-        // A member may look at the scope again after the invitation ended
-        var isMember = await IsActiveMemberAsync(accountId, invitation.ScopeId, cancellationToken);
-        if (!isMember && invitation.EndedAt is not null)
-        {
-            return RejectPreview(SyncMembershipRejection.InvitationNotFound, invitation.Id, invitation.ScopeId);
-        }
-
-        if (!isMember && invitation.ExpiresAt <= now)
-        {
-            return RejectPreview(SyncMembershipRejection.InvitationExpired, invitation.Id, invitation.ScopeId);
-        }
-
         var label = await root.ReadScopeLabelAsync(context, invitation.ScopeId, cancellationToken);
         var ownerName = await context
             .Users.Where(user => user.Id == invitation.OwnerAccountId)
             .Select(user => user.DisplayName)
             .SingleOrDefaultAsync(cancellationToken);
+        // Checked last: without a lock the scope may be deleted or the invitation may end after the first statement, and the preview would hide that
+        var isMember = await IsActiveMemberAsync(accountId, invitation.ScopeId, cancellationToken);
+        // A member may look at the scope again after the invitation ended
+        if (!isMember && await ReadInvitationRejectionAsync(invitation.Id, now, cancellationToken) is { } rejection)
+        {
+            return RejectPreview(rejection, invitation.Id, invitation.ScopeId);
+        }
+
         return new SyncInvitationPreview(Rejection: null, invitation.Kind, label, ownerName ?? "", isMember);
     }
 

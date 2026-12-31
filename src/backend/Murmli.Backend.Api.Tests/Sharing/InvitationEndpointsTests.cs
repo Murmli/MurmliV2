@@ -146,6 +146,43 @@ public class InvitationEndpointsTests(SyncApiFixture fixture) : IClassFixture<Sy
         Assert.Equal(now.ToUnixTimeMilliseconds(), listing.ServerTime);
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task ListInvitations_ScopeIsDeletedBetweenItsStatements_ReturnsScopeNotFound(int statementsBefore)
+    {
+        var read = new InterruptedRead("sync.");
+        await using var api = await StartInterruptedAsync(read);
+        var (owner, boardId) = await SharingSteps.CreateBoardAsync(api);
+        await owner.CreateValidInvitationAsync(boardId);
+        var otherDevice = owner.OtherDevice();
+        read.Interruption = () => otherDevice.ApplyAllAsync(otherDevice.DeleteBoard(boardId, api.TimeProvider.GetUtcNow()));
+        read.StatementsUntilInterruption = statementsBefore;
+
+        using var response = await owner.ListInvitationsAsync(boardId);
+
+        Assert.Equal(0, read.StatementsUntilInterruption);
+        await SyncTestDevice.AssertProblemAsync(response, HttpStatusCode.NotFound, TestProblemTypes.ScopeNotFound);
+    }
+
+    [Fact]
+    public async Task ListInvitations_OwnershipIsTransferredAfterItsFirstStatement_ReturnsNotScopeOwner()
+    {
+        var read = new InterruptedRead("sync.");
+        await using var api = await StartInterruptedAsync(read);
+        var (owner, boardId) = await SharingSteps.CreateBoardAsync(api);
+        var member = await SyncTestDevice.SignInAsync(api);
+        var memberId = await SharingSteps.AddMemberAsync(api, owner, member, boardId);
+        await owner.OfferOwnershipValidAsync(boardId, memberId);
+        read.Interruption = () => member.AcceptOwnershipOfferValidAsync(boardId);
+        read.StatementsUntilInterruption = 1;
+
+        using var response = await owner.ListInvitationsAsync(boardId);
+
+        Assert.Equal(0, read.StatementsUntilInterruption);
+        await SyncTestDevice.AssertProblemAsync(response, HttpStatusCode.Forbidden, TestProblemTypes.NotScopeOwner);
+    }
+
     [Fact]
     public async Task RevokeInvitation_Twice_SucceedsAndJoinFindsNone()
     {
@@ -200,6 +237,58 @@ public class InvitationEndpointsTests(SyncApiFixture fixture) : IClassFixture<Sy
         Assert.Equal(new InvitationPreviewResponse(TestBoardType.ScopeKindName, "board", owner.DisplayName, IsMember: true), memberPreview);
         Assert.True(ownerPreview.IsMember);
         await SyncTestDevice.AssertProblemAsync(strangerPreview, HttpStatusCode.NotFound, TestProblemTypes.InvitationNotFound);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task PreviewInvitation_ScopeIsDeletedBetweenItsStatements_ReturnsInvitationNotFound(int statementsBefore)
+    {
+        var read = new InterruptedRead("sync.");
+        await using var api = await StartInterruptedAsync(read);
+        var (owner, boardId, invitation, stranger) = await InviteStrangerAsync(api);
+        read.Interruption = () => owner.ApplyAllAsync(owner.DeleteBoard(boardId, api.TimeProvider.GetUtcNow()));
+        read.StatementsUntilInterruption = statementsBefore;
+
+        using var response = await stranger.PreviewInvitationAsync(invitation.GetSecret());
+
+        Assert.Equal(0, read.StatementsUntilInterruption);
+        await SyncTestDevice.AssertProblemAsync(response, HttpStatusCode.NotFound, TestProblemTypes.InvitationNotFound);
+    }
+
+    [Fact]
+    public async Task PreviewInvitation_ScopeIsDeletedAfterItsLabelIsRead_ReturnsInvitationNotFoundToMember()
+    {
+        // Without the dot it also counts the read of the label, because the test board lives in the schema synctest
+        var read = new InterruptedRead("sync");
+        await using var api = await StartInterruptedAsync(read);
+        var (owner, boardId) = await SharingSteps.CreateBoardAsync(api);
+        var invitation = await owner.CreateValidInvitationAsync(boardId);
+        var otherDevice = owner.OtherDevice();
+        read.Interruption = () => otherDevice.ApplyAllAsync(otherDevice.DeleteBoard(boardId, api.TimeProvider.GetUtcNow()));
+        read.StatementsUntilInterruption = 2;
+
+        using var response = await owner.PreviewInvitationAsync(invitation.GetSecret());
+
+        Assert.Equal(0, read.StatementsUntilInterruption);
+        await SyncTestDevice.AssertProblemAsync(response, HttpStatusCode.NotFound, TestProblemTypes.InvitationNotFound);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task PreviewInvitation_IsRevokedBetweenItsStatements_ReturnsInvitationNotFound(int statementsBefore)
+    {
+        var read = new InterruptedRead("sync.");
+        await using var api = await StartInterruptedAsync(read);
+        var (owner, boardId, invitation, stranger) = await InviteStrangerAsync(api);
+        read.Interruption = () => owner.RevokeInvitationAsync(boardId, invitation.InvitationId).SucceedAsync();
+        read.StatementsUntilInterruption = statementsBefore;
+
+        using var response = await stranger.PreviewInvitationAsync(invitation.GetSecret());
+
+        Assert.Equal(0, read.StatementsUntilInterruption);
+        await SyncTestDevice.AssertProblemAsync(response, HttpStatusCode.NotFound, TestProblemTypes.InvitationNotFound);
     }
 
     [Theory]
@@ -596,6 +685,20 @@ public class InvitationEndpointsTests(SyncApiFixture fixture) : IClassFixture<Sy
         Assert.Equal(boardId, preview["ScopeId"]);
         Assert.Equal("rejected", preview["Status"]);
         Assert.Equal("invitationExpired", preview["Reason"]);
+    }
+
+    private Task<ApiHost> StartInterruptedAsync(InterruptedRead read) =>
+        ApiHost.StartAsync(fixture.CreateDatabaseConnectionString(), testDataTypes: true, interceptor: read);
+
+    private static async Task<(
+        SyncTestDevice Owner,
+        Guid BoardId,
+        CreatedInvitationResponse Invitation,
+        SyncTestDevice Stranger
+    )> InviteStrangerAsync(ApiHost api)
+    {
+        var (owner, boardId) = await SharingSteps.CreateBoardAsync(api);
+        return (owner, boardId, await owner.CreateValidInvitationAsync(boardId), await SyncTestDevice.SignInAsync(api));
     }
 
     private async Task<string?> PrepareSecretAsync(SyncTestDevice owner, Guid boardId, CreatedInvitationResponse invitation, string secretKind)
