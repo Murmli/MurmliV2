@@ -35,6 +35,10 @@ export const routes: Routes = [
 						path: "credits",
 						component: AccountCredits,
 						title: "Credits",
+						canDeactivate: [
+							// Null when the page is already gone, such as with the end of the session
+							(page: AccountCredits | null) => page?.confirmLeave() ?? true,
+						],
 					},
 				],
 			},

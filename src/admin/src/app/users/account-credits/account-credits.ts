@@ -18,6 +18,7 @@ import {
 	readonly,
 	validate,
 } from "@angular/forms/signals";
+import { Router } from "@angular/router";
 import { HlmButtonImports } from "@spartan-ng/helm/button";
 import { HlmCardImports } from "@spartan-ng/helm/card";
 import { HlmLabelImports } from "@spartan-ng/helm/label";
@@ -130,7 +131,12 @@ export class AccountCredits implements OnInit {
 	private readonly injector = inject(Injector);
 	private readonly heading =
 		viewChild.required<ElementRef<HTMLElement>>("heading");
-	private readonly dialog = viewChild.required(ConfirmDialog);
+	private readonly confirmation =
+		viewChild.required<ConfirmDialog>("confirmation");
+	private readonly leaveConfirmation =
+		viewChild.required<ConfirmDialog>("leaveConfirmation");
+	private readonly router = inject(Router);
+	private leaveAnswer: Promise<boolean> | null = null;
 
 	constructor() {
 		// Each of these replaces or disables what may have held the focus, the heading stays
@@ -146,10 +152,26 @@ export class AccountCredits implements OnInit {
 				}
 			});
 		});
+		effect(() => {
+			// A step forward to this page again ends the navigation that asked and starts none
+			if (this.router.currentNavigation() === null) {
+				this.leaveConfirmation().cancel();
+			}
+		});
 	}
 
 	ngOnInit(): void {
 		this.load();
+	}
+
+	/** Asks the person while the outcome of a correction is open, it would be gone with this page. */
+	async confirmLeave(): Promise<boolean> {
+		if (this.status() !== "sending" && !this.store.hasUnanswered()) {
+			return true;
+		}
+		// Each further step back is a navigation of its own, which waits for the same answer
+		this.leaveAnswer ??= this.askToLeave();
+		return this.leaveAnswer;
 	}
 
 	protected load(): void {
@@ -162,6 +184,16 @@ export class AccountCredits implements OnInit {
 			await this.store.load();
 			this.isReloading.set(false);
 		}
+	}
+
+	private async askToLeave(): Promise<boolean> {
+		const isLeaving = await this.leaveConfirmation().confirm();
+		this.leaveAnswer = null;
+		if (!isLeaving) {
+			// On a phone the link was in the sidebar, which has closed meanwhile
+			replaceLostFocus(this.injector, this.heading);
+		}
+		return isLeaving;
 	}
 
 	private async confirmAndSend(): Promise<undefined> {
@@ -177,7 +209,7 @@ export class AccountCredits implements OnInit {
 		) {
 			return;
 		}
-		if (await this.dialog().confirm()) {
+		if (await this.confirmation().confirm()) {
 			this.status.set("sending");
 			const outcome = await this.store.send(correction);
 			this.status.set(outcome);

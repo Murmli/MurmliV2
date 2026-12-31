@@ -21,6 +21,7 @@ import {
 	findButton,
 	loseAnswer,
 	readAlerts,
+	readDialog,
 	readTexts,
 	refuse,
 	settle,
@@ -381,6 +382,7 @@ describe("Users", () => {
 			await loseAnswer(await sendCredit());
 			const late = expectLoad();
 			await goBack();
+			await click("Verlassen");
 			await click("Credits");
 			await showCredits({ balance: 150 });
 			await answer(late, { account, corrections: [] });
@@ -401,6 +403,9 @@ describe("Users", () => {
 			const late = expectLoad();
 			await goBack(3);
 
+			expect(readDialog()?.[0]).toBe("Credits verlassen?");
+
+			await click("Verlassen");
 			await answer(late, {
 				account: { ...account, displayName: "Zu spät" },
 				corrections: [],
@@ -419,6 +424,133 @@ describe("Users", () => {
 					.map(({ value }) => value)
 					.slice(2),
 			).toEqual(["", ""]);
+		});
+	});
+
+	describe("leaving the credits", () => {
+		const leave = () => click("Anderes Konto wählen");
+
+		async function openUnansweredCorrection(): Promise<void> {
+			await openCredits();
+			await loseAnswer(await sendCredit());
+			await showCredits();
+		}
+
+		it.each([
+			["runs", async () => {}, "Eine Korrektur läuft noch."],
+			[
+				"has no answer",
+				async (call: TestRequest) => {
+					await loseAnswer(call);
+					await showCredits();
+				},
+				"Es ist unklar, ob eine Korrektur gebucht wurde.",
+			],
+		])(
+			"asks while a correction %s, and staying loses nothing",
+			async (_, finish, message) => {
+				await openCredits();
+				const call = await sendCredit();
+				await finish(call);
+				await leave();
+
+				expect(readDialog()?.[1]).toContain(message);
+
+				await click("Abbrechen");
+
+				expect(readAddress()).toBe(`/user/${ownAccountId}/credits`);
+				expect(findInputs()[2].value).toBe("50");
+
+				await leave();
+				await click("Verlassen");
+
+				expect(readAddress()).toBe("/user");
+			},
+		);
+
+		it("says when the running correction ends while it asks", async () => {
+			await openCredits();
+			const call = await sendCredit();
+			await leave();
+			await answer(call, account);
+			await showCredits();
+
+			expect(readDialog()?.[1]).toBe(
+				"Die Korrektur ist inzwischen abgeschlossen. Wie sie ausging, steht auf dieser Seite.",
+			);
+
+			await click("Verlassen");
+
+			expect(readAddress()).toBe("/user");
+		});
+
+		it("puts a focus that got lost on the page when the person stays", async () => {
+			await openUnansweredCorrection();
+			(document.activeElement as HTMLElement).blur();
+			await goBack();
+			await click("Abbrechen");
+
+			expect(document.activeElement?.textContent).toBe("Kontostand");
+		});
+
+		it("asks nothing once the correction is booked", async () => {
+			await openCredits();
+			await answer(await sendCredit(), account);
+			await showCredits();
+			await leave();
+
+			expect(readDialog()).toBeNull();
+			expect(readAddress()).toBe("/user");
+		});
+
+		it.each([
+			["while it asks", settle],
+			["before it can ask", async () => {}],
+		])(
+			"asks only once when the person steps back again %s",
+			async (_, wait) => {
+				const goBackTwice = async () => {
+					TestBed.inject(Location).back();
+					await wait();
+					await goBack();
+				};
+				await openUnansweredCorrection();
+				await goBackTwice();
+				await click("Abbrechen");
+
+				expect(readDialog()).toBeNull();
+				expect(readAddress()).toBe(`/user/${ownAccountId}/credits`);
+
+				await goBackTwice();
+				await click("Verlassen");
+
+				expect(readAddress()).toBe("/user");
+			},
+		);
+
+		it("asks no longer when the person steps forward to the page again", async () => {
+			await openUnansweredCorrection();
+			await goBack();
+			await goBack(-1);
+
+			expect(readDialog()).toBeNull();
+			expect(readAddress()).toBe(`/user/${ownAccountId}/credits`);
+		});
+
+		it("keeps the history when a person stays after the back button", async () => {
+			await openUnansweredCorrection();
+			await goBack();
+
+			expect(readDialog()).not.toBeNull();
+
+			await click("Abbrechen");
+
+			expect(readAddress()).toBe(`/user/${ownAccountId}/credits`);
+
+			await goBack();
+			await click("Verlassen");
+
+			expect(readAddress()).toBe(`/user/${ownAccountId}`);
 		});
 	});
 });

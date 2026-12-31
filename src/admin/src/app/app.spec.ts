@@ -339,6 +339,24 @@ describe("App", () => {
 		backend.expectNone(`${accountsUrl}/search`);
 	});
 
+	it("leaves the address of the credits after the sign-out, when their page can no longer be asked", async () => {
+		await load(`/user/${account.accountId}/credits`);
+		await signIn();
+		await answer(backend.expectOne(`${accountsUrl}/search`), {
+			accounts: [account],
+			hasMore: false,
+		});
+		await answer(backend.expectOne(`${accountsUrl}/credits`), {
+			account,
+			corrections: [],
+		});
+		await signOut();
+		await answer(backend.expectOne(signOutUrl), null);
+
+		expect(page.querySelector("app-account-credits")).toBeNull();
+		expect(await TestBed.inject(Router).navigateByUrl("/user")).toBe(true);
+	});
+
 	it("moves the focus to the page when a navigation removes the element that had it", async () => {
 		await signIn();
 

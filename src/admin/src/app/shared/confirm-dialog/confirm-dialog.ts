@@ -24,6 +24,8 @@ export class ConfirmDialog {
 	readonly confirmLabel = input.required<string>();
 	/** For a step that deletes data. */
 	readonly isDestructive = input(false, { transform: booleanAttribute });
+	/** False for the question whether to leave the page: a further step in the history is no answer to it. */
+	readonly closeOnNavigation = input(true, { transform: booleanAttribute });
 	private readonly template = viewChild.required(TemplateRef);
 	private readonly dialog = inject(Dialog);
 	private readonly viewContainerRef = inject(ViewContainerRef);
@@ -50,6 +52,7 @@ export class ConfirmDialog {
 			autoFocus: "first-heading",
 			// The second click of a double click on the opening button hits the backdrop. Escape is handled below
 			disableClose: true,
+			closeOnNavigation: this.closeOnNavigation(),
 			// Before the CDK returns the focus, an inert page would refuse it
 			closePredicate: () => {
 				setPageInert(false);
@@ -83,6 +86,11 @@ export class ConfirmDialog {
 		const isConfirmed = await firstValueFrom(dialogRef.closed);
 		unregister();
 		return isConfirmed ?? false;
+	}
+
+	/** Closes the open confirmation as if the person had canceled it. */
+	cancel(): void {
+		this.dialog.getDialogById(dialogId)?.close();
 	}
 }
 

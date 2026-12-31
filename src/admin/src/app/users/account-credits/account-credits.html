@@ -142,7 +142,7 @@
 							<button hlmBtn type="submit" [attr.aria-disabled]="isBusy()">Korrigieren</button>
 						</div>
 					</form>
-					<app-confirm-dialog [heading]="isDeduction() ? 'Credits abziehen?' : 'Credits gutschreiben?'" [confirmLabel]="isDeduction() ? 'Abziehen' : 'Gutschreiben'">
+					<app-confirm-dialog #confirmation [heading]="isDeduction() ? 'Credits abziehen?' : 'Credits gutschreiben?'" [confirmLabel]="isDeduction() ? 'Abziehen' : 'Gutschreiben'">
 						@if (correction(); as correction) {
 							<p class="font-semibold wrap-anywhere">{{ account.displayName ?? "Ohne Anzeigenamen" }}</p>
 							<p class="font-mono text-xs/5 break-all text-muted-foreground">{{ account.accountId }}</p>
@@ -173,3 +173,14 @@
 		</section>
 	</div>
 }
+<app-confirm-dialog #leaveConfirmation heading="Credits verlassen?" confirmLabel="Verlassen" [closeOnNavigation]="false">
+	@if (status() === "sending") {
+		<p>Eine Korrektur läuft noch. Verlässt du die Seite jetzt, erfährst du ihren Ausgang nur noch aus dem Verlauf.</p>
+	} @else if (store.hasUnanswered()) {
+		<p>
+			Es ist unklar, ob eine Korrektur gebucht wurde. Verlässt du die Seite, prüfe den Verlauf, bevor du die Korrektur noch einmal eingibst, sonst wird sie vielleicht doppelt gebucht.
+		</p>
+	} @else {
+		<p>Die Korrektur ist inzwischen abgeschlossen. Wie sie ausging, steht auf dieser Seite.</p>
+	}
+</app-confirm-dialog>
