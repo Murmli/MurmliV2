@@ -457,6 +457,29 @@ public static class WebApplicationExtensions
             .WithDescription(
                 "Adds credits to the own balance of an account or takes some from it, and records who did it and why. The operation ID, the limits and the problem types are described in docs/api.md."
             );
+        adminEndpoints
+            .MapGet("/accounts/admins", AdminRoleEndpoints.ListAdminsAsync)
+            .Produces<AdminAccountListResponse>(StatusCodes.Status200OK)
+            .WithDescription("Lists the accounts with access to the admin area. The order and the problem types are described in docs/api.md.");
+        adminEndpoints
+            .MapPost("/accounts/admin-role", AdminRoleEndpoints.GetRoleAsync)
+            .Produces<AdminRoleResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .WithDescription(
+                "Shows whether an account has access to the admin area, and every time that was changed through the API, the newest first. The values and the problem types are described in docs/api.md."
+            );
+        adminEndpoints
+            .MapPost("/accounts/admin-role-changes", AdminRoleEndpoints.ChangeRoleAsync)
+            .Produces<AdminRoleResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .WithDescription(
+                "Gives another account access to the admin area or takes it away if the account does not already have the wanted state, and records the change. The values and the problem types are described in docs/api.md."
+            );
         version1.MapGet("/products", ProductEndpoints.SearchAsync);
         var syncOptions = application.Services.GetRequiredService<IOptions<SyncOptions>>().Value;
         version1

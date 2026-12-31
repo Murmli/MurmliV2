@@ -278,8 +278,13 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
         var correctCredits = paths.GetProperty(AdminAccountSteps.CorrectionsPath).GetProperty("post");
         AssertDescribedOperation(correctCredits, ["200", "400", "403", "404", "409", "410", "503"]);
         AssertTakesOperationId(correctCredits);
+        AssertDescribedOperation(paths.GetProperty(AdminRoleSteps.AdminsPath).GetProperty("get"), ["200", "403", "503"]);
+        var readRole = paths.GetProperty(AdminRoleSteps.RolePath).GetProperty("post");
+        AssertDescribedOperation(readRole, ["200", "400", "403", "404", "410", "503"]);
+        var changeRole = paths.GetProperty(AdminRoleSteps.ChangesPath).GetProperty("post");
+        AssertDescribedOperation(changeRole, ["200", "400", "403", "404", "409", "410", "503"]);
         Assert.All(
-            [searchAccounts, readCredits, correctCredits],
+            [searchAccounts, readCredits, correctCredits, readRole, changeRole],
             operation => Assert.True(operation.GetProperty("requestBody").GetProperty("content").TryGetProperty("application/json", out _))
         );
         var schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
@@ -289,6 +294,9 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
         Assert.True(schemas.TryGetProperty("AdminAccountCreditsResponse", out _));
         Assert.True(schemas.TryGetProperty("AdminCreditCorrectionRequest", out _));
         Assert.True(schemas.TryGetProperty("AdminAccountResponse", out _));
+        Assert.True(schemas.TryGetProperty("AdminAccountListResponse", out _));
+        Assert.True(schemas.TryGetProperty("AdminRoleResponse", out _));
+        Assert.True(schemas.TryGetProperty("AdminRoleChangeRequest", out _));
         Assert.True(schemas.TryGetProperty("AiModelPriceListResponse", out _));
         Assert.True(schemas.TryGetProperty("AiModelPriceAdditionRequest", out _));
         Assert.True(schemas.TryGetProperty("AiModelPriceChangeRequest", out _));

@@ -113,14 +113,14 @@ internal static class AdminAccountEndpoints
         };
     }
 
-    private static Guid GetOwnAccountId(HttpContext httpContext) => httpContext.Features.GetRequiredFeature<AccountFeature>().AccountId;
+    public static Guid GetOwnAccountId(HttpContext httpContext) => httpContext.Features.GetRequiredFeature<AccountFeature>().AccountId;
+
+    public static ProblemHttpResult AccountMissing(Guid accountId, Guid ownAccountId) =>
+        accountId == ownAccountId
+            ? CommonProblems.AccountGone()
+            : TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, type: ProblemTypes.AccountNotFound);
 
     // PostgreSQL text cannot store '\0'
     private static string? FindReason(string? reason) =>
         reason?.Trim() is { Length: > 0 and <= MaximumReasonLength } trimmed && !trimmed.Contains('\0') ? trimmed : null;
-
-    private static ProblemHttpResult AccountMissing(Guid accountId, Guid ownAccountId) =>
-        accountId == ownAccountId
-            ? CommonProblems.AccountGone()
-            : TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, type: ProblemTypes.AccountNotFound);
 }

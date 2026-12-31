@@ -1058,6 +1058,40 @@ namespace Murmli.Backend.Data.Migrations
                     b.ToTable("keys", "data_protection");
                 });
 
+            modelBuilder.Entity("Murmli.Backend.Data.Identity.AdminRoleChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<Guid?>("AuthorAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("author_account_id");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<bool>("IsGranted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_granted");
+
+                    b.HasKey("Id")
+                        .HasName("pk_admin_role_changes");
+
+                    b.HasIndex("AccountId")
+                        .HasDatabaseName("ix_admin_role_changes_account_id");
+
+                    b.HasIndex("AuthorAccountId")
+                        .HasDatabaseName("ix_admin_role_changes_author_account_id");
+
+                    b.ToTable("admin_role_changes", "identity");
+                });
+
             modelBuilder.Entity("Murmli.Backend.Data.Identity.DeletedUser", b =>
                 {
                     b.Property<long>("Id")
@@ -2014,6 +2048,22 @@ namespace Murmli.Backend.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_subscriptions_balances_account_id");
+                });
+
+            modelBuilder.Entity("Murmli.Backend.Data.Identity.AdminRoleChange", b =>
+                {
+                    b.HasOne("Murmli.Backend.Data.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_admin_role_changes_users_account_id");
+
+                    b.HasOne("Murmli.Backend.Data.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("AuthorAccountId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_admin_role_changes_users_author_account_id");
                 });
 
             modelBuilder.Entity("Murmli.Backend.Data.ShoppingLists.ShoppingCategoryOrder", b =>
