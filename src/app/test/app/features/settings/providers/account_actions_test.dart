@@ -80,9 +80,15 @@ void main() {
       ..elapse(const Duration(seconds: 1));
     expect(app.requests, [_report]);
 
-    app.delete(within: const Duration(seconds: 5));
-    expect(app.requests.where((request) => request == _report), hasLength(1));
-    expect(app.requests, contains(_deletion));
+    final deletion = app.container
+        .read(accountActionsProvider.notifier)
+        .delete();
+    app.elapse(const Duration(seconds: 3));
+    expect(app.requests, [_report]);
+
+    app.elapse(const Duration(seconds: 2));
+    expect(settle(app.async, deletion), AccountDeletionResult.deleted);
+    expect(app.requestsUntilDeletion, [_report, _deletion]);
   });
 
   purchaseReportTest('no report is sent while the server asks to '

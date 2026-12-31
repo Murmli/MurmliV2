@@ -3,6 +3,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/authentication/signed_in_account_provider.dart';
 import '../../../../core/logging/talker_provider.dart';
 import '../../../../core/purchases/report/purchase_reporter_provider.dart';
 import '../../../../core/purchases/subscription/purchases_account_provider.dart';
@@ -25,6 +26,7 @@ class PurchasesViewHost extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final results = useMemoized(
       () => PurchaseResults(
+        ref.read(signedInAccountProvider),
         ref.read(purchaseReporterProvider.notifier),
         ref.read(talkerProvider),
       ),

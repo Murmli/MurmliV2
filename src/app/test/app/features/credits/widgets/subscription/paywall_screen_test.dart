@@ -58,6 +58,10 @@ void main() {
     view.onPurchaseCompleted!(customerInfo(), storeTransaction);
 
     expect(app.reporter.reported, hasLength(1));
+    expect(
+      app.reporter.reportedAccount,
+      same(app.container.read(signedInAccountProvider)),
+    );
   });
 
   testWidgets('a completed purchase with unreadable customer data is only '

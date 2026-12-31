@@ -3,6 +3,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../account_status/synced_account_status.dart';
 import '../../account_status/synced_account_status_provider.dart';
 import '../../api/api_client_provider.dart';
+import '../../authentication/account.dart';
 import '../../authentication/signed_in_account_provider.dart';
 import '../../lifecycle/listen_for_return.dart';
 import '../../sync/sync_scheduler.dart';
@@ -56,10 +57,17 @@ class PurchaseReporter extends _$PurchaseReporter {
     return PurchaseReportProgress.none;
   }
 
-  /// For the customer data in the result of a purchase or restore. Only with
-  /// a running subscription the state starts to wait.
-  void reportCompleted(CustomerSubscription customer) =>
+  /// For the customer data in the result of a purchase or restore that
+  /// [account] started, ignored once its session has ended. Only with a running
+  /// subscription the state starts to wait.
+  void reportCompleted(
+    CustomerSubscription customer, {
+    required Account? account,
+  }) {
+    if (identical(ref.read(signedInAccountProvider), account)) {
       _session?.reportCompleted(customer);
+    }
+  }
 
   void reportNow() => _session?.reportNow();
 

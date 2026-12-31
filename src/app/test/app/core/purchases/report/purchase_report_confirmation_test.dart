@@ -144,7 +144,7 @@ void main() {
       'wait', (app) {
     app
       ..start()
-      ..reporter.reportCompleted(app.unsubscribed());
+      ..complete(app.unsubscribed());
     expect(app.progress, _none);
 
     app.elapse(const Duration(seconds: 1));
@@ -161,9 +161,7 @@ void main() {
       ..purchase()
       ..elapse(const Duration(milliseconds: 100))
       ..requests.clear()
-      ..reporter.reportCompleted(
-        app.unsubscribed(age: const Duration(minutes: 1)),
-      )
+      ..complete(app.unsubscribed(age: const Duration(minutes: 1)))
       ..elapse(const Duration(milliseconds: 100));
 
     expect(app.reports, hasLength(1));

@@ -147,7 +147,12 @@ class PurchaseReportTestApp {
   CustomerSubscription unsubscribed({Duration age = Duration.zero}) =>
       CustomerSubscription(requestedAt: clock.now().subtract(age));
 
-  void purchase() => reporter.reportCompleted(subscribed());
+  void purchase() => complete(subscribed());
+
+  void complete(CustomerSubscription customer) => reporter.reportCompleted(
+    customer,
+    account: container.read(signedInAccountProvider),
+  );
 
   void synchronize() {
     unawaited(container.read(syncSchedulerProvider).syncNow());

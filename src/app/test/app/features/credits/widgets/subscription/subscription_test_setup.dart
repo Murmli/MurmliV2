@@ -31,7 +31,19 @@ const storeTransaction = StoreTransaction(
 );
 final noticeTexts = AppLocale.de.buildSync().credits.subscription.notices;
 
-CustomerInfo customerInfo({String requestDate = _requestDate}) => CustomerInfo(
+const runningSubscription = SubscriptionInfo(
+  'product',
+  _requestDate,
+  true,
+  true,
+  true,
+  expiresDate: '2999-12-10T12:00:00Z',
+);
+
+CustomerInfo customerInfo({
+  String requestDate = _requestDate,
+  Map<String, SubscriptionInfo> subscriptions = const {},
+}) => CustomerInfo(
   const EntitlementInfos({}, {}),
   const {},
   const [],
@@ -41,6 +53,7 @@ CustomerInfo customerInfo({String requestDate = _requestDate}) => CustomerInfo(
   'account',
   const {},
   requestDate,
+  subscriptionsByProductIdentifier: subscriptions,
 );
 
 PurchasesError purchasesError(PurchasesErrorCode code) =>
@@ -52,6 +65,7 @@ class RecordingPurchaseReporter extends PurchaseReporter {
 
   final PurchaseReportProgress _progress;
   final reported = <CustomerSubscription>[];
+  Account? reportedAccount;
   int reportNowCount = 0;
 
   @override
@@ -61,17 +75,25 @@ class RecordingPurchaseReporter extends PurchaseReporter {
   void reportNow() => reportNowCount++;
 
   @override
-  void reportCompleted(CustomerSubscription customer) => reported.add(customer);
+  void reportCompleted(
+    CustomerSubscription customer, {
+    required Account? account,
+  }) {
+    reported.add(customer);
+    reportedAccount = account;
+  }
 }
 
 class SubscriptionPageApp {
   SubscriptionPageApp(
     this.tester, {
     PurchaseReportProgress progress = PurchaseReportProgress.none,
+    this.usesRealReporter = false,
   }) : reporter = RecordingPurchaseReporter(progress);
 
   final WidgetTester tester;
   final RecordingPurchaseReporter reporter;
+  final bool usesRealReporter;
   late final ProviderContainer container;
 
   FakePurchasesGateway get gateway =>
@@ -80,8 +102,9 @@ class SubscriptionPageApp {
   Future<void> open(
     PageRouteInfo<Object?> route, {
     bool isSdkUsable = true,
+    Answer respondFromApi = respondAsApi,
   }) async {
-    await openCredits(isSdkUsable: isSdkUsable);
+    await openCredits(isSdkUsable: isSdkUsable, respondFromApi: respondFromApi);
     unawaited(container.read(appRouterProvider).push(route));
     await tester.pumpAndSettle();
   }
@@ -99,7 +122,10 @@ class SubscriptionPageApp {
     container = await pumpApp(
       tester,
       signedInAccount: const Account(id: accountId),
-      overrides: [purchaseReporterProvider.overrideWith(() => reporter)],
+      overrides: [
+        if (!usesRealReporter)
+          purchaseReporterProvider.overrideWith(() => reporter),
+      ],
       respondFromApi: respondFromApi,
     );
     if (subscription != null) {

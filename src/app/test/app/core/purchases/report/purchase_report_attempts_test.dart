@@ -135,6 +135,52 @@ void main() {
     expect(app.progress, _takesLonger);
   });
 
+  purchaseReportTest('occasions during a wait of the server after the last '
+      'attempt cause exactly one attempt once it has ended', (app) {
+    app
+      ..start()
+      ..answerPurchase = unavailable
+      ..purchase()
+      ..elapse(const Duration(seconds: 20))
+      ..answerPurchase = problem(429, 'rate-limited', retryAfterSeconds: 300)
+      ..elapse(const Duration(seconds: 20));
+    expect(app.reports, hasLength(6));
+
+    app
+      ..answerPurchase = unavailable
+      ..returnToForeground()
+      ..setNetwork(isAvailable: false)
+      ..setNetwork(isAvailable: true)
+      ..elapse(const Duration(minutes: 4));
+    expect(app.reports, hasLength(6));
+    expect(app.progress, _takesLonger);
+
+    app.elapse(const Duration(minutes: 1));
+    expect(app.reports, hasLength(7));
+
+    app.elapse(const Duration(hours: 1));
+    expect(app.reports, hasLength(7));
+  });
+
+  purchaseReportTest('only the change to a status from the subscription is an '
+      'occasion, not every further sync with it', (app) {
+    app
+      ..start()
+      ..answerPurchase = unavailable
+      ..purchase()
+      ..elapse(allAttempts)
+      ..requests.clear()
+      ..status = subscriptionStatus
+      ..synchronize();
+    expect(app.reports, hasLength(1));
+
+    app
+      ..synchronize()
+      ..synchronize();
+
+    expect(app.reports, hasLength(1));
+  });
+
   purchaseReportTest('a purchase without a network is reported and confirmed '
       'after a restart with the network', (app) {
     app

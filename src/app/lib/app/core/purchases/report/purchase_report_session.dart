@@ -85,7 +85,7 @@ class PurchaseReportSession {
     } else if (_isAttempting) {
       _isFollowUpDue = true;
     } else if (_serverWait.remaining() != null) {
-      _scheduleNext(open);
+      _scheduleNext(open, isRequested: true);
     } else {
       unawaited(_attempt(open));
     }
@@ -235,15 +235,16 @@ class PurchaseReportSession {
     }
   }
 
-  void _scheduleNext(OpenPurchaseReport open) {
+  void _scheduleNext(OpenPurchaseReport open, {bool isRequested = false}) {
     _timer?.cancel();
-    if (open.hasAttemptsLeft) {
+    if (!open.hasAttemptsLeft && !open.report.takesLonger) {
+      _update(open, open.report.copyWith(takesLonger: true));
+    }
+    if (open.hasAttemptsLeft || isRequested) {
       _timer = Timer(_serverWait.remaining() ?? open.nextDelay(), () {
         _serverWait.clear();
         reportNow();
       });
-    } else if (!open.report.takesLonger) {
-      _update(open, open.report.copyWith(takesLonger: true));
     }
   }
 }
