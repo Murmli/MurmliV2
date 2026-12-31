@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Murmli.Backend.Ai.Diagnostics;
+using Murmli.Backend.Ai.Extensions;
 using Murmli.Backend.Ai.Providers;
 using Murmli.Backend.Billing.Credits;
 using Murmli.Backend.Billing.Extensions;
@@ -143,7 +144,9 @@ public sealed partial class ItemRefinementRunner
         RawEntry? raw;
         using (SuppressInstrumentationScope.Begin())
         {
-            raw = await FindRawAsync(context, scope.ServiceProvider.GetRequiredService<CreditLedger>(), failedPayers.Keys, now, cancellationToken);
+            raw =
+                await FindExcludedAsync(context, cancellationToken)
+                ?? await FindRawAsync(context, scope.ServiceProvider.GetRequiredService<CreditLedger>(), failedPayers.Keys, now, cancellationToken);
         }
 
         if (raw is null)
@@ -209,6 +212,54 @@ public sealed partial class ItemRefinementRunner
                 .ToListAsync(cancellationToken)
         ).SingleOrDefault();
 
+    // Without a creator nobody orders the entry, it only stops waiting: checked or not, covered or not
+    private static Task<RawEntry?> FindExcludedAsync(MurmliDbContext context, CancellationToken cancellationToken) =>
+        context
+            .Users.Where(user => user.AiExcludedUntil != null)
+            .Join(
+                context.Set<SyncMemberEntry>(),
+                user => user.Id,
+                member => member.AccountId,
+                (user, member) =>
+                    new
+                    {
+                        MemberId = member.Id,
+                        user.IsAiLocked,
+                        user.AiExcludedUntil,
+                    }
+            )
+            .Join(
+                context.Set<ShoppingListItem>().Where(item => item.AiPending),
+                creator => creator.MemberId,
+                item => item.CreatedByMemberId,
+                (creator, item) => new { Creator = creator, Item = item }
+            )
+            .Where(entry => entry.Creator.IsAiLocked || entry.Item.FreeTextArrivedAt <= entry.Creator.AiExcludedUntil)
+            .Where(entry => !context.Set<ItemRefinement>().Any(refinement => refinement.ItemId == entry.Item.Id))
+            .OrderBy(entry => entry.Item.FreeTextArrivedAt)
+            .Select(entry => new RawEntry(entry.Item, null, null))
+            .AsNoTracking()
+            .FirstOrDefaultAsync(cancellationToken);
+
+    // The search and the start ask the same: an entry that is found but never started would be found again at once, forever
+    private static IQueryable<ShoppingListItem> GetOrderableItems(MurmliDbContext context) =>
+        context
+            .GetAccountsWithAi()
+            .Join(
+                context.Set<SyncMemberEntry>(),
+                user => user.Id,
+                member => member.AccountId,
+                (user, member) => new { MemberId = member.Id, user.AiExcludedUntil }
+            )
+            .Join(
+                context.Set<ShoppingListItem>(),
+                creator => creator.MemberId,
+                item => item.CreatedByMemberId,
+                (creator, item) => new { creator.AiExcludedUntil, Item = item }
+            )
+            .Where(entry => entry.AiExcludedUntil == null || entry.Item.FreeTextArrivedAt > entry.AiExcludedUntil)
+            .Select(entry => entry.Item);
+
     private static Task<RawEntry?> FindRawAsync(
         MurmliDbContext context,
         CreditLedger ledger,
@@ -218,6 +269,7 @@ public sealed partial class ItemRefinementRunner
     )
     {
         var coveredAccountIds = ledger.GetCoveredAccountIds();
+        var orderableItems = GetOrderableItems(context);
         // The creator orders an entry. The debit decides again who pays, under its locks
         var creators = context
             .Set<SyncMemberEntry>()
@@ -259,7 +311,11 @@ public sealed partial class ItemRefinementRunner
             .Where(entry =>
                 entry.PayerId == null
                 // Contains would sum the lots of all accounts in every search
-                || (coveredAccountIds.Any(accountId => accountId == entry.PayerId) && !skippedPayerIds.Contains(entry.PayerId.Value))
+                || (
+                    coveredAccountIds.Any(accountId => accountId == entry.PayerId)
+                    && !skippedPayerIds.Contains(entry.PayerId.Value)
+                    && orderableItems.Any(item => item.Id == entry.Item.Id)
+                )
             )
             .OrderBy(entry => entry.Item.FreeTextArrivedAt)
             .Select(entry => new RawEntry(entry.Item, entry.CreatorId, entry.PayerId))
@@ -284,20 +340,23 @@ public sealed partial class ItemRefinementRunner
                 refinement.OrderId,
                 CreditActionKind.RefineShoppingListItem,
                 price,
-                startCancellationToken => TryAddRowAsync(context, refinement, startCancellationToken),
+                async startCancellationToken =>
+                    await GetOrderableItems(context).AnyAsync(item => item.Id == refinement.ItemId, startCancellationToken)
+                    && await TryAddRowAsync(context, refinement, startCancellationToken),
                 cancellationToken
             );
         return result is CreditDebitResult.Booked or CreditDebitResult.AlreadyBooked;
     }
 
-    // Adds nothing when another worker was faster or the entry was changed, checked or deleted since the lookup
+    // Adds nothing when another worker was faster or the entry was changed, checked or deleted since the lookup.
+    // Without an account the row only ends the waiting, for a checked entry as well
     private static async Task<bool> TryAddRowAsync(MurmliDbContext context, ItemRefinement refinement, CancellationToken cancellationToken) =>
         await context.Database.ExecuteSqlAsync(
             $"""
             INSERT INTO ai.item_refinements (item_id, order_id, account_id, checked_changed_at, next_attempt_at, failed_attempts)
             SELECT id, {refinement.OrderId}, {refinement.AccountId}, checked_changed_at, {refinement.NextAttemptAt}, 0
             FROM shopping.items
-            WHERE id = {refinement.ItemId} AND ai_pending AND NOT checked
+            WHERE id = {refinement.ItemId} AND ai_pending AND (NOT checked OR {refinement.AccountId is null})
             ON CONFLICT (item_id) DO NOTHING
             """,
             cancellationToken

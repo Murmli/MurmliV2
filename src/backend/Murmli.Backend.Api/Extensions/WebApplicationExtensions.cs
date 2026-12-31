@@ -480,6 +480,29 @@ public static class WebApplicationExtensions
             .WithDescription(
                 "Gives another account access to the admin area or takes it away if the account does not already have the wanted state, and records the change. The values and the problem types are described in docs/api.md."
             );
+        adminEndpoints
+            .MapGet("/accounts/ai-locked", AdminAiLockEndpoints.ListAiLockedAsync)
+            .Produces<AdminAccountListResponse>(StatusCodes.Status200OK)
+            .WithDescription("Lists the accounts whose AI is locked. The order and the problem types are described in docs/api.md.");
+        adminEndpoints
+            .MapPost("/accounts/ai-lock", AdminAiLockEndpoints.GetAiLockAsync)
+            .Produces<AdminAiLockResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .WithDescription(
+                "Shows whether the AI of an account is locked, and every time that was changed, the newest first. The values and the problem types are described in docs/api.md."
+            );
+        adminEndpoints
+            .MapPost("/accounts/ai-lock-changes", AdminAiLockEndpoints.ChangeAiLockAsync)
+            .Produces<AdminAiLockResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .WithDescription(
+                "Locks the AI of another account or lifts the lock if the account does not already have the wanted state, and records the change with its reason. The values and the problem types are described in docs/api.md."
+            );
         version1.MapGet("/products", ProductEndpoints.SearchAsync);
         var syncOptions = application.Services.GetRequiredService<IOptions<SyncOptions>>().Value;
         version1

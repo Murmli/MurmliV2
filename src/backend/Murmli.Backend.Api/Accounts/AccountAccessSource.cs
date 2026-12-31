@@ -35,7 +35,8 @@ internal sealed class AccountAccessSource(MurmliDbContext context, AccountAccess
         && status.MayShare == access.MayShare
         && status.MayTakeOverOwnership == access.MayTakeOverOwnership
         && status.Reason == access.Reason
-        && status.IsRefundLocked == access.IsRefundLocked;
+        && status.IsRefundLocked == access.IsRefundLocked
+        && status.IsAiLocked == access.IsAiLocked;
 
     private static SyncServerCommand CreateStatusCommand(Guid accountId, Guid personalScopeId, AccountAccess access) =>
         new(
@@ -52,6 +53,7 @@ internal sealed class AccountAccessSource(MurmliDbContext context, AccountAccess
                 [AccountStatusType.MayTakeOverOwnershipField] = JsonSerializer.SerializeToElement(access.MayTakeOverOwnership),
                 [AccountStatusType.ReasonField] = JsonSerializer.SerializeToElement(access.Reason),
                 [AccountStatusType.RefundLockedField] = JsonSerializer.SerializeToElement(access.IsRefundLocked),
+                [AccountStatusType.AiLockedField] = JsonSerializer.SerializeToElement(access.IsAiLocked),
             }
         );
 }

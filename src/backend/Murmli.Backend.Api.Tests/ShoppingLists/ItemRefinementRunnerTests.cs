@@ -1567,6 +1567,259 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
     }
 
     [Fact]
+    public async Task RunAsync_AiOfCreatorLocked_EndsTheWaitingOfTheirItemsAndRefinesThoseOfOthers()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString);
+        api.AiProvider.AnswerWithText(OneArticle);
+        var admin = await SignInAdminAsync(api);
+        var (locked, ownListId, waitingItemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        var checkedItemId = await ItemRefinementSteps.AddRawItemAsync(api, locked, ownListId);
+        await ChangeItemAsync(api, locked, ownListId, checkedItemId, "checked");
+        var aheadItemId = await ItemRefinementSteps.AddRawItemAsync(api, locked, ownListId, deviceClockAhead: TimeSpan.FromMinutes(3));
+        var (other, sharedListId, otherItemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        await SharingSteps.AddMemberAsync(api, other, locked, sharedListId);
+        await SharingSteps.AddMemberAsync(api, locked, other, ownListId);
+        var otherItemIdInOwnList = await ItemRefinementSteps.AddRawItemAsync(api, other, ownListId);
+        await admin.ChangeAiLockAsync(locked.AccountId, isLocked: true).SucceedAsync();
+        var laterItemId = await ItemRefinementSteps.AddRawItemAsync(api, locked, sharedListId);
+        Guid[] lockedItemIds = [waitingItemId, checkedItemId, aheadItemId, laterItemId];
+        var rawItems = await ReadItemsAsync(api, lockedItemIds);
+
+        await ItemRefinementSteps.RunAsync(api);
+
+        Assert.All(rawItems.Zip(await ReadItemsAsync(api, lockedItemIds)), items => AssertKeptWithoutMarker(items.First, items.Second));
+        Assert.All(await ReadItemsAsync(api, otherItemId, otherItemIdInOwnList), item => Assert.Equal(("Hafermilch", false), (item.Name, item.AiPending)));
+        Assert.Equal(2, api.AiProvider.Requests.Count);
+        Assert.Equal((0, 0), await ItemRefinementSteps.CountOrderBookingsAsync(api, locked.AccountId));
+        Assert.Equal((2, 0), await ItemRefinementSteps.CountOrderBookingsAsync(api, other.AccountId));
+        Assert.Empty(await ItemRefinementSteps.ReadRefinementsAsync(api));
+    }
+
+    [Fact]
+    public async Task RunAsync_AiLockLiftedBeforeAnyRun_RefinesOnlyWhatArrivesAfterwards()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString);
+        api.AiProvider.AnswerWithText(OneArticle);
+        var admin = await SignInAdminAsync(api);
+        var (device, listId, earlierItemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        await admin.ChangeAiLockAsync(device.AccountId, isLocked: true).SucceedAsync();
+        api.TimeProvider.Advance(TimeSpan.FromMinutes(1));
+        var itemIdDuringTheLock = await ItemRefinementSteps.AddRawItemAsync(api, device, listId);
+        await admin.ChangeAiLockAsync(device.AccountId, isLocked: false).SucceedAsync();
+        api.TimeProvider.Advance(TimeSpan.FromMilliseconds(1));
+        var laterItemId = await ItemRefinementSteps.AddRawItemAsync(api, device, listId);
+        var enteredOfflineItemId = await ItemRefinementSteps.AddRawItemAsync(api, device, listId, deviceClockAhead: TimeSpan.FromSeconds(-30));
+
+        await ItemRefinementSteps.RunAsync(api);
+
+        Assert.All(await ReadItemsAsync(api, earlierItemId, itemIdDuringTheLock), item => Assert.Equal((RawText, false), (item.Name, item.AiPending)));
+        Assert.All(await ReadItemsAsync(api, laterItemId, enteredOfflineItemId), item => Assert.Equal(("Hafermilch", false), (item.Name, item.AiPending)));
+        Assert.Equal((2, 0), await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId));
+    }
+
+    [Fact]
+    public async Task RunAsync_AiLockedWithoutCover_EndsTheWaiting()
+    {
+        await using var api = await StartWithCreditsAsync(0);
+        var admin = await SignInAdminAsync(api);
+        var (device, _, itemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        await ItemRefinementSteps.RunAsync(api);
+        var rawItem = await ReadItemAsync(api, itemId);
+        await admin.ChangeAiLockAsync(device.AccountId, isLocked: true).SucceedAsync();
+
+        await ItemRefinementSteps.RunAsync(api);
+
+        Assert.True(rawItem.AiPending);
+        AssertKeptWithoutMarker(rawItem, await ReadItemAsync(api, itemId));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RunAsync_AnotherAccountPays_OnlyTheLockOfTheCreatorCounts(bool isCreatorLocked)
+    {
+        await using var api = await SharedSubscriptionSteps.StartAsync(connectionString);
+        api.AiProvider.AnswerWithText(OneArticle);
+        var admin = await SignInAdminAsync(api);
+        var (payer, members) = await SharedSubscriptionSteps.SignInSharedAsync(api, 1);
+        var listId = await SharedSubscriptionSteps.CreateListAsync(api, members[0]);
+        var itemId = await ItemRefinementSteps.AddRawItemAsync(api, members[0], listId);
+        await admin.ChangeAiLockAsync((isCreatorLocked ? members[0] : payer).AccountId, isLocked: true).SucceedAsync();
+
+        await ItemRefinementSteps.RunAsync(api);
+
+        var item = await ReadItemAsync(api, itemId);
+        Assert.Equal((isCreatorLocked ? RawText : "Hafermilch", false), (item.Name, item.AiPending));
+        Assert.Equal((isCreatorLocked ? 0 : 1, 0), await ItemRefinementSteps.CountOrderBookingsAsync(api, payer.AccountId));
+        Assert.Equal((0, 0), await ItemRefinementSteps.CountOrderBookingsAsync(api, members[0].AccountId));
+    }
+
+    // Only with another payer: the debit locks the paying account, not the creator
+    [Fact]
+    public async Task RunAsync_AiLockedWhileTheStartWaits_BooksNothingAndEndsTheWaiting()
+    {
+        var administration = new DatabaseAdministration(connectionString);
+        await using var api = await SharedSubscriptionSteps.StartAsync(connectionString);
+        var admin = await SignInAdminAsync(api);
+        var (payer, members) = await SharedSubscriptionSteps.SignInSharedAsync(api, 1);
+        var listId = await SharedSubscriptionSteps.CreateListAsync(api, members[0]);
+        var itemId = await ItemRefinementSteps.AddRawItemAsync(api, members[0], listId);
+        Task run;
+        await using (await administration.LockCreditBalanceAsync(payer.AccountId))
+        {
+            run = ItemRefinementSteps.RunAsync(api);
+            await administration.WaitForLockWaitersAsync(1);
+            await admin.ChangeAiLockAsync(members[0].AccountId, isLocked: true).SucceedAsync();
+        }
+
+        await run;
+
+        var item = await ReadItemAsync(api, itemId);
+        Assert.Equal((RawText, false), (item.Name, item.AiPending));
+        Assert.Empty(api.AiProvider.Requests);
+        Assert.Equal((0, 0), await ItemRefinementSteps.CountOrderBookingsAsync(api, payer.AccountId));
+        Assert.Empty(await ItemRefinementSteps.ReadRefinementsAsync(api));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RunAsync_AiLockedDuringCall_EndsTheOrderNormally(bool isCheckedMeanwhile)
+    {
+        await using var api = await ApiHost.StartAsync(connectionString);
+        var admin = await SignInAdminAsync(api);
+        var (device, listId, itemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        var answer = api.AiProvider.HoldAnswer();
+        var run = ItemRefinementSteps.RunAsync(api);
+        await answer.WaitForCallAsync();
+        await admin.ChangeAiLockAsync(device.AccountId, isLocked: true).SucceedAsync();
+        if (isCheckedMeanwhile)
+        {
+            await ChangeItemAsync(api, device, listId, itemId, "checked");
+        }
+
+        answer.Release(AiProviderHttpMessageHandler.CreateText(OneArticle));
+        await run;
+
+        var item = await ReadItemAsync(api, itemId);
+        Assert.Equal((isCheckedMeanwhile ? RawText : "Hafermilch", false), (item.Name, item.AiPending));
+        Assert.Equal((1, 0), await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId));
+        Assert.Empty(await ItemRefinementSteps.ReadRefinementsAsync(api));
+    }
+
+    [Fact]
+    public async Task RunAsync_AiLockedWhileRetrying_EndsTheOrderNormally()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString);
+        var admin = await SignInAdminAsync(api);
+        var (device, _, itemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        await ItemRefinementSteps.RunAsync(api);
+        await admin.ChangeAiLockAsync(device.AccountId, isLocked: true).SucceedAsync();
+        await ItemRefinementSteps.RunAsync(api);
+        var itemBeforeRetry = await ReadItemAsync(api, itemId);
+        api.AiProvider.AnswerWithText(OneArticle);
+        api.TimeProvider.Advance(RetryDelays[0]);
+
+        await ItemRefinementSteps.RunAsync(api);
+
+        var item = await ReadItemAsync(api, itemId);
+        Assert.True(itemBeforeRetry.AiPending);
+        Assert.Equal(("Hafermilch", false), (item.Name, item.AiPending));
+        Assert.Equal((1, 0), await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId));
+    }
+
+    [Fact]
+    public async Task RunAsync_TwoInstancesAfterAiLock_EndTheWaitingOfEveryItemOnce()
+    {
+        const int itemCount = 20;
+        await using var api = await ApiHost.StartAsync(connectionString);
+        await using var otherApi = await ApiHost.StartAsync(connectionString, timeProvider: api.TimeProvider, aiProvider: api.AiProvider);
+        var admin = await SignInAdminAsync(api);
+        var (device, listId, _) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        for (var index = 1; index < itemCount; index++)
+        {
+            await ItemRefinementSteps.AddRawItemAsync(api, device, listId);
+        }
+
+        var versionBefore = (await ShoppingListQueries.ReadItemsAsync(api, listId)).Max(item => item.Version);
+        await admin.ChangeAiLockAsync(device.AccountId, isLocked: true).SucceedAsync();
+
+        await Task.WhenAll(
+            ItemRefinementSteps.RunAsync(api),
+            ItemRefinementSteps.RunAsync(api),
+            ItemRefinementSteps.RunAsync(otherApi),
+            ItemRefinementSteps.RunAsync(otherApi)
+        );
+
+        var items = await ShoppingListQueries.ReadItemsAsync(api, listId);
+        Assert.All(items, item => Assert.False(item.AiPending));
+        Assert.Equal(Enumerable.Range(1, itemCount).Select(offset => versionBefore + offset), items.Select(item => item.Version).Order());
+        Assert.Empty(await ItemRefinementSteps.ReadRefinementsAsync(api));
+        Assert.Empty(api.AiProvider.Requests);
+    }
+
+    [Fact]
+    public async Task RunAsync_ListHeldAfterAiLock_EndsTheWaitingOnceTheClaimIsOver()
+    {
+        var administration = new DatabaseAdministration(connectionString);
+        await using var api = await ApiHost.StartAsync(
+            connectionString,
+            new Dictionary<string, string?> { ["Sync:LockTimeout"] = "00:00:00.200", ["Database:MaxRetryCount"] = "0" }
+        );
+        var admin = await SignInAdminAsync(api);
+        var (device, listId, itemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        await admin.ChangeAiLockAsync(device.AccountId, isLocked: true).SucceedAsync();
+        await using (await administration.LockScopeRowAsync(listId))
+        {
+            await Assert.ThrowsAnyAsync<Exception>(() => ItemRefinementSteps.RunAsync(api));
+        }
+
+        var itemBeforeRetry = await ReadItemAsync(api, itemId);
+        api.TimeProvider.Advance(ClaimDuration);
+
+        await ItemRefinementSteps.RunAsync(api);
+
+        Assert.True(itemBeforeRetry.AiPending);
+        AssertKeptWithoutMarker(itemBeforeRetry, await ReadItemAsync(api, itemId));
+    }
+
+    [Fact]
+    public async Task RunAsync_AiLocksAndDeletionAtTheSameTime_EndWithoutDeadlock()
+    {
+        const int roundCount = 10;
+        // Without retries a deadlock would fail one of the requests or runs
+        await using var api = await ApiHost.StartAsync(connectionString, new Dictionary<string, string?> { ["Database:MaxRetryCount"] = "0" });
+        api.AiProvider.AnswerWithText(OneArticle);
+        var admin = await SignInAdminAsync(api);
+        for (var round = 0; round < roundCount; round++)
+        {
+            var (staying, listId, _) = await ItemRefinementSteps.CreateRawItemAsync(api);
+            var (leaving, _, _) = await ItemRefinementSteps.CreateRawItemAsync(api);
+            await SharingSteps.AddMemberAsync(api, staying, leaving, listId);
+            await ItemRefinementSteps.AddRawItemAsync(api, leaving, listId);
+            foreach (var device in (SyncTestDevice[])[staying, leaving])
+            {
+                await new DatabaseAdministration(connectionString).SetAdminAccessAsync(device.AccountId, hasAdminAccess: true);
+            }
+
+            await Task.WhenAll(
+                staying.ChangeAiLockAsync(leaving.AccountId, isLocked: true).SucceedAsync(),
+                leaving.ChangeAiLockAsync(staying.AccountId, isLocked: true).SucceedAsync(),
+                ItemRefinementSteps.RunAsync(api),
+                ItemRefinementSteps.RunAsync(api)
+            );
+            var lift = admin.ChangeAiLockAsync(leaving.AccountId, isLocked: false);
+            var deletion = api.DeleteMeAsync(leaving.AuthUserId);
+            await Task.WhenAll(lift, deletion, ItemRefinementSteps.RunAsync(api), ItemRefinementSteps.RunAsync(api));
+
+            Assert.Contains((await lift).StatusCode, (HttpStatusCode[])[HttpStatusCode.OK, HttpStatusCode.NotFound]);
+            Assert.Equal(HttpStatusCode.NoContent, await deletion);
+        }
+
+        Assert.Empty(await ItemRefinementSteps.ReadRefinementsAsync(api));
+    }
+
+    [Fact]
     public async Task RunAsync_DeviceClockAhead_WaitsForServerClock()
     {
         await using var api = await ApiHost.StartAsync(connectionString);
@@ -1666,8 +1919,13 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
                 .OrderBy(item => item.Name, StringComparer.Ordinal),
         ];
 
+    private Task<SyncTestDevice> SignInAdminAsync(ApiHost api) => AdminSettingSteps.SignInAdminAsync(api, connectionString);
+
     private static async Task<ShoppingListItem> ReadItemAsync(ApiHost api, Guid itemId) =>
         Assert.IsType<ShoppingListItem>(await ShoppingListQueries.ReadItemAsync(api, itemId));
+
+    private static Task<ShoppingListItem[]> ReadItemsAsync(ApiHost api, params Guid[] itemIds) =>
+        Task.WhenAll(itemIds.Select(itemId => ReadItemAsync(api, itemId)));
 
     private static void AssertKeptWithoutMarker(ShoppingListItem rawItem, ShoppingListItem item) =>
         Assert.Equal(

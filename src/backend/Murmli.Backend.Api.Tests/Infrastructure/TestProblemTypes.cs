@@ -22,6 +22,8 @@ internal static class TestProblemTypes
 
     public const string AiKeysChanged = "tag:murmli.de,2026:ai-keys-changed";
 
+    public const string AiLockChanged = "tag:murmli.de,2026:ai-lock-changed";
+
     public const string AiModelChanged = "tag:murmli.de,2026:ai-model-changed";
 
     public const string AiModelNotAccepted = "tag:murmli.de,2026:ai-model-not-accepted";

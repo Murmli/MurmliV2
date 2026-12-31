@@ -38,6 +38,9 @@ internal sealed class AdminAccountReader(MurmliDbContext context, CreditLedger c
     public Task<IReadOnlyList<AdminAccountNameResponse>> ListAdminsAsync(CancellationToken cancellationToken = default) =>
         ListAsync(user => user.Roles.Contains(UserRole.Admin), cancellationToken);
 
+    public Task<IReadOnlyList<AdminAccountNameResponse>> ListAiLockedAsync(CancellationToken cancellationToken = default) =>
+        ListAsync(user => user.IsAiLocked, cancellationToken);
+
     private async Task<IReadOnlyList<AdminAccountNameResponse>> ListAsync(Expression<Func<User, bool>> predicate, CancellationToken cancellationToken) =>
         await ActiveUsers
             .Where(predicate)

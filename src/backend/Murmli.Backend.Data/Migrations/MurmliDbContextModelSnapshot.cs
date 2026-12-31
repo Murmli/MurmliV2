@@ -106,6 +106,12 @@ namespace Murmli.Backend.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<bool>("IsAiLocked")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_ai_locked");
+
                     b.Property<bool>("IsRefundLocked")
                         .HasColumnType("boolean")
                         .HasColumnName("is_refund_locked");
@@ -1092,6 +1098,45 @@ namespace Murmli.Backend.Data.Migrations
                     b.ToTable("admin_role_changes", "identity");
                 });
 
+            modelBuilder.Entity("Murmli.Backend.Data.Identity.AiLockChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<Guid?>("AuthorAccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("author_account_id");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<bool>("IsLocked")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_locked");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.HasKey("Id")
+                        .HasName("pk_ai_lock_changes");
+
+                    b.HasIndex("AccountId")
+                        .HasDatabaseName("ix_ai_lock_changes_account_id");
+
+                    b.HasIndex("AuthorAccountId")
+                        .HasDatabaseName("ix_ai_lock_changes_author_account_id");
+
+                    b.ToTable("ai_lock_changes", "identity");
+                });
+
             modelBuilder.Entity("Murmli.Backend.Data.Identity.DeletedUser", b =>
                 {
                     b.Property<long>("Id")
@@ -1125,6 +1170,10 @@ namespace Murmli.Backend.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateTimeOffset?>("AiExcludedUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ai_excluded_until");
+
                     b.Property<string>("AuthUserId")
                         .IsRequired()
                         .HasColumnType("text")
@@ -1154,6 +1203,12 @@ namespace Murmli.Backend.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("display_name_confirmed_at");
 
+                    b.Property<bool>("IsAiLocked")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_ai_locked");
+
                     b.Property<DateOnly?>("LastRequestOn")
                         .HasColumnType("date")
                         .HasColumnName("last_request_on");
@@ -1168,12 +1223,18 @@ namespace Murmli.Backend.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_users");
 
+                    b.HasIndex("AiExcludedUntil")
+                        .HasDatabaseName("ix_users_ai_excluded_until")
+                        .HasFilter("ai_excluded_until IS NOT NULL");
+
                     b.HasIndex("AuthUserId")
                         .IsUnique()
                         .HasDatabaseName("ix_users_auth_user_id");
 
                     b.ToTable("users", "identity", t =>
                         {
+                            t.HasCheckConstraint("ck_users_ai_lock", "NOT is_ai_locked OR ai_excluded_until IS NOT NULL");
+
                             t.HasCheckConstraint("ck_users_roles", "roles <@ ARRAY['admin']::text[]");
                         });
                 });
@@ -2064,6 +2125,22 @@ namespace Murmli.Backend.Data.Migrations
                         .HasForeignKey("AuthorAccountId")
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_admin_role_changes_users_author_account_id");
+                });
+
+            modelBuilder.Entity("Murmli.Backend.Data.Identity.AiLockChange", b =>
+                {
+                    b.HasOne("Murmli.Backend.Data.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_ai_lock_changes_users_account_id");
+
+                    b.HasOne("Murmli.Backend.Data.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("AuthorAccountId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_ai_lock_changes_users_author_account_id");
                 });
 
             modelBuilder.Entity("Murmli.Backend.Data.ShoppingLists.ShoppingCategoryOrder", b =>
