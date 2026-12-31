@@ -29,6 +29,20 @@ export interface AccountRole {
 	readonly changes: readonly AdminRoleChange[];
 }
 
+/** Of a lock that a person sets by hand. The one after a refund is `isRefundLocked` of the account. */
+export interface AccountLockChange {
+	readonly isLocked: boolean;
+	readonly reason: string;
+	readonly changedAt: number;
+	readonly changedBy: string | null;
+}
+
+export interface AccountLockDetails {
+	readonly isLocked: boolean;
+	/** The newest first. */
+	readonly changes: readonly AccountLockChange[];
+}
+
 /** A negative amount is a deduction. */
 export interface CreditCorrection {
 	readonly amount: number;
