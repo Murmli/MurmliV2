@@ -30,6 +30,7 @@ public static class Extensions
     {
         var appleBundleIdentifier = builder.GetRequiredConfigurationValue("Apple:BundleIdentifier");
         var appleServicesId = builder.GetRequiredConfigurationValue("Apple:ServicesId");
+        var appleTeamId = builder.GetRequiredConfigurationValue("Apple:TeamId");
         var googleWebClientId = builder.GetRequiredConfigurationValue("Google:WebClientId");
 
         var auth = builder
@@ -49,6 +50,9 @@ public static class Extensions
             .WithEnvironment("JWT_AUDIENCE", JwtAudience)
             .WithEnvironment("APPLE_BUNDLE_IDENTIFIER", appleBundleIdentifier)
             .WithEnvironment("APPLE_SERVICES_ID", appleServicesId)
+            .WithEnvironment("APPLE_TEAM_ID", appleTeamId)
+            .WithEnvironment("SIGN_IN_WITH_APPLE_KEY", builder.AddOptionalSecretParameter("sign-in-with-apple-key"))
+            .WithEnvironment("SIGN_IN_WITH_APPLE_KEY_ID", builder.AddOptionalSecretParameter("sign-in-with-apple-key-id"))
             .WithEnvironment("GOOGLE_WEB_CLIENT_ID", googleWebClientId)
             .WithEnvironment("INITIAL_ADMINS", builder.AddOptionalSecretParameter("initial-admins"))
             .PublishAsAzureContainerApp(

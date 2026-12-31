@@ -1,4 +1,5 @@
 import { runWithTransaction } from "@better-auth/core/context";
+import { revokeAppleRefreshToken } from "./apple-tokens.ts";
 import { auth } from "./auth.ts";
 
 export async function userExists(email: string): Promise<boolean> {
@@ -37,11 +38,21 @@ export async function createCredentialUser(
 	});
 }
 
-export async function deleteUser(userId: string): Promise<void> {
+export async function deleteUser(
+	userId: string,
+): Promise<{ appleRevocationFailed: boolean }> {
 	const context = await auth.$context;
-	await runWithTransaction(context.adapter, async () => {
-		if (await context.internalAdapter.findUserById(userId)) {
-			await context.internalAdapter.deleteUser(userId);
+	const appleAccount = await runWithTransaction(context.adapter, async () => {
+		if (!(await context.internalAdapter.findUserById(userId))) {
+			return undefined;
 		}
+		const accounts = await context.internalAdapter.findAccounts(userId);
+		await context.internalAdapter.deleteUser(userId);
+		return accounts.find(({ providerId }) => providerId === "apple");
 	});
+	return {
+		appleRevocationFailed:
+			appleAccount !== undefined &&
+			!(await revokeAppleRefreshToken(appleAccount.refreshToken, context)),
+	};
 }

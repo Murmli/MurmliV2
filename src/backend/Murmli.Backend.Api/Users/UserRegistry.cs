@@ -83,7 +83,7 @@ internal sealed partial class UserRegistry(
     public Task AssignDisplayNameAsync(Guid accountId, CancellationToken cancellationToken = default) =>
         syncAccountLifecycle.EnsureDisplayNameAsync(accountId, DisplayNames.CreateRandom(), cancellationToken);
 
-    public async Task<bool> DeleteAsync(string authUserId, CancellationToken cancellationToken = default)
+    public async Task<UserDeletionResult> DeleteAsync(string authUserId, CancellationToken cancellationToken = default)
     {
         var userId = await context.Users.FindIdAsync(authUserId, cancellationToken);
         await AddDeletionRecordAsync(authUserId, cancellationToken);
@@ -95,7 +95,7 @@ internal sealed partial class UserRegistry(
         return await CompleteDeletionAsync(authUserId, cancellationToken);
     }
 
-    public async Task<bool> CompleteDeletionAsync(string authUserId, CancellationToken cancellationToken = default)
+    public async Task<UserDeletionResult> CompleteDeletionAsync(string authUserId, CancellationToken cancellationToken = default)
     {
         var userId = await context.Users.FindIdAsync(authUserId, cancellationToken);
         if (userId is { } accountId)
@@ -106,13 +106,14 @@ internal sealed partial class UserRegistry(
             await syncAccountLifecycle.EndMembershipsAsync(accountId, cancellationToken);
             if (!await revenueCatCustomerRemover.TryRemoveAsync(accountId, cancellationToken))
             {
-                return false;
+                return UserDeletionResult.Failed;
             }
         }
 
-        if (!await authServiceClient.TryDeleteUserAsync(authUserId, cancellationToken))
+        var result = await authServiceClient.TryDeleteUserAsync(authUserId, cancellationToken);
+        if (result == UserDeletionResult.Failed)
         {
-            return false;
+            return result;
         }
 
         // Written after the deletion in auth, so no token the user can still present is newer than this record
@@ -123,7 +124,7 @@ internal sealed partial class UserRegistry(
             .ExecuteDeleteAsync(cancellationToken);
 
         LogUserDeleted(userId);
-        return true;
+        return result;
     }
 
     private async Task<DateTimeOffset> AddDeletionRecordAsync(string authUserId, CancellationToken cancellationToken)

@@ -2,7 +2,7 @@
 
 ## Schemas
 
-- `better-auth`: die Tabellen von Better Auth mit Namen, E-Mails, Passwort-Hashes, Sessions und den verschlüsselten privaten JWT-Schlüsseln (`database.schemaName` in `src/auth/src/authentication/auth.ts`). In SQL wegen des Bindestrichs immer quotiert: `"better-auth"`.
+- `better-auth`: die Tabellen von Better Auth mit Namen, E-Mails, Passwort-Hashes, Sessions, den verschlüsselten [Refresh-Tokens von Apple](authentication.md#token-von-apple) und den verschlüsselten privaten JWT-Schlüsseln (`database.schemaName` in `src/auth/src/authentication/auth.ts`). In SQL wegen des Bindestrichs immer quotiert: `"better-auth"`.
 - `auth` migriert `better-auth` beim Start, bevor es lauscht: `getMigrations` aus `better-auth/db/migration` vergleicht mit dem Live-Schema, ergänzt nur, ist idempotent und wirft bei unsicheren Änderungen. Bringt ein Update von Better Auth eine Pflichtspalte ohne Default, startet die neue Revision nicht. Keine Sperre, weil `auth` höchstens 1 Replica hat, mit mehr braucht es ein Advisory Lock.
 - `backend-identity` darf als Entra-Admin Schemas anlegen: `murmli` gehört in Azure `azure_pg_admin`, auf Dev am 2026-11-14 geprüft (`has_database_privilege(..., 'CREATE')` true, `CREATE SCHEMA` läuft).
 - `identity`: die Konten (`users`) und die Löschvermerke gelöschter Konten (`deleted_users`), [authentication.md](authentication.md#datenmodell). Geschrieben nur von der API (`UserRegistry`, `UserTelemetryMiddleware`) und dem Sync-Kern (`SyncAccountLifecycle`), außer `users.roles`: Diese Spalte setzt die API nur beim Anlegen eines Kontos, danach ändert sie nur ein Mensch ([authentication.md](authentication.md#zugang-zum-admin-bereich)).

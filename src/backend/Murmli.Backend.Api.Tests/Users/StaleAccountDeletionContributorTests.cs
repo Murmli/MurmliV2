@@ -60,6 +60,28 @@ public class StaleAccountDeletionContributorTests(PostgresFixture postgres) : IC
         Assert.Equal(device.AccountId, completed.Attributes!.ToDictionary()[TestTelemetry.UserIdProperty]);
     }
 
+    [Fact]
+    public async Task RunAsync_AppleRevocationFailed_CompletesDeletion()
+    {
+        const string authUserId = "AuthUser0000000000000000000001";
+        var logRecords = new List<LogRecord>();
+        await using (var api = await ApiHost.StartAsync(postgres.CreateDatabaseConnectionString(), logRecords: logRecords))
+        {
+            await api.GetMeAsync(authUserId);
+            api.AuthService.ResponseStatusCode = HttpStatusCode.ServiceUnavailable;
+            Assert.Equal(HttpStatusCode.BadGateway, await api.DeleteMeAsync(authUserId));
+            api.AuthService.ResponseStatusCode = HttpStatusCode.OK;
+            api.AuthService.ResponseBody = """{"appleRevocationFailed":true}""";
+            api.TimeProvider.Advance(TimeSpan.FromMinutes(11));
+
+            await RunCleanupAsync(api);
+
+            Assert.Empty(await ReadUsersAsync(api));
+        }
+
+        Assert.Single(logRecords, logRecord => logRecord.EventId.Name == CompletedEvent);
+    }
+
     [Theory]
     [InlineData(1)]
     [InlineData(1000)]

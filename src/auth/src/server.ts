@@ -183,9 +183,14 @@ async function handleDeleteUser(
 		return;
 	}
 
-	await deleteUser(userId);
-	response.writeHead(204);
-	response.end();
+	const { appleRevocationFailed } = await deleteUser(userId);
+	if (appleRevocationFailed) {
+		response.writeHead(200, { "content-type": "application/json" });
+		response.end(JSON.stringify({ appleRevocationFailed }));
+	} else {
+		response.writeHead(204);
+		response.end();
+	}
 }
 
 async function handleAppleNotification(

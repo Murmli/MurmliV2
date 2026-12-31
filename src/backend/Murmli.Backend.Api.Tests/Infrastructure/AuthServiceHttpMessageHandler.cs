@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Net;
+using System.Text;
 
 namespace Murmli.Backend.Api.Tests.Infrastructure;
 
@@ -8,6 +9,8 @@ internal sealed class AuthServiceHttpMessageHandler : HttpMessageHandler
     private readonly ConcurrentQueue<AuthServiceRequest> requests = new();
 
     public HttpStatusCode ResponseStatusCode { get; set; } = HttpStatusCode.NoContent;
+
+    public string? ResponseBody { get; set; }
 
     public Exception? TransportFailure { get; set; }
 
@@ -31,6 +34,9 @@ internal sealed class AuthServiceHttpMessageHandler : HttpMessageHandler
             return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
         }
 
-        return new HttpResponseMessage(ResponseStatusCode);
+        return new HttpResponseMessage(ResponseStatusCode)
+        {
+            Content = ResponseBody is null ? null : new StringContent(ResponseBody, Encoding.UTF8, "application/json"),
+        };
     }
 }
