@@ -7,6 +7,7 @@ Signieren der iOS-App und Auslieferung über TestFlight. Flavors und Bundle-IDs 
 - Team Murmli im Apple Developer Program.
 - App ID `de.murmli.app.dev` mit den Capabilities „Sign In with Apple“ als eigene primäre App ID und „Associated Domains“ für die [Einladungslinks](app.md#links-öffnen-die-app).
 - Services ID `de.murmli.admin.dev` für die [Anmeldung im Browser](authentication.md#anmeldung-im-browser) (nur ein Mensch): mit „Sign In with Apple“, verknüpft mit der App ID `de.murmli.app.dev`, Domain `admin.dev.murmli.de`, Return URL `https://admin.dev.murmli.de/`. Apple verlangt die Return URL auch bei der Anmeldung im Popup, sie muss genau der gleichen, die der Admin-Bereich sendet. Eine falsche Services ID oder Return URL wirkt dort wie ein Abbruch, den Fehler zeigt nur das Popup von Apple ([authentication.md](authentication.md#anmeldeseite)). Weder Schlüssel noch Client Secret: `auth` prüft nur das ID-Token.
+- Adresse für die Benachrichtigungen über [Änderungen am Apple Account](authentication.md#änderungen-am-apple-account) (nur ein Mensch, nach dem ersten Deploy mit dem Endpunkt): `https://id.dev.murmli.de/apple/notifications`, einzutragen an der App ID `de.murmli.app.dev` unter „Sign In with Apple“ > „Configure“. Apple nimmt sie nur an einer primären App ID an und nur eine je Gruppe, die verknüpfte Services ID braucht also keine eigene. Ohne sie benachrichtigt Apple `auth` nie.
 - Ein Zertifikat „Apple Distribution“, gültig etwa ein Jahr ([erneuern](#zertifikat-erneuern)).
 - Team-Schlüssel der App Store Connect API mit der Rolle Admin.
 - App-Store-Profil „Murmli Dev App Store“ für `de.murmli.app.dev` (legt `sigh` an, wenn es fehlt).
@@ -56,7 +57,7 @@ In dieser Reihenfolge, sonst scheitert das Signieren im Pull Request am alten Pr
 
 ### `production` bauen
 
-Noch nicht gebaut, die CI baut nur `development` (Abschnitt entfällt, sobald sie `production` baut). Es fehlen der Transfer der Live-App samt App-Eintrag und App ID `de.murmli.app` ins Team Murmli, danach an der App ID „Sign In with Apple“ als eigene primäre App ID und „Associated Domains“ (alles ein Mensch), ein Eintrag für `production` in der Signing-Map von `prepare_signing` und der echte Host der Einladungslinks: `INVITATION_LINK_HOST` in den Configurations ohne Flavor und für `production` sowie auf Android `invitationLinkHost` in `build.gradle.kts` stehen auf dem Platzhalter `invitation-links.invalid`. Die Live-App nutzt Sign in with Apple nicht, Nutzer müssen nicht migriert werden.
+Noch nicht gebaut, die CI baut nur `development` (Abschnitt entfällt, sobald sie `production` baut). Es fehlen der Transfer der Live-App samt App-Eintrag und App ID `de.murmli.app` ins Team Murmli, danach an der App ID „Sign In with Apple“ als eigene primäre App ID, dort die Adresse für die Benachrichtigungen wie unter [Einrichtung bei Apple](#einrichtung-bei-apple), aber mit dem Host von `auth` in `production`, und „Associated Domains“ (alles ein Mensch), ein Eintrag für `production` in der Signing-Map von `prepare_signing` und der echte Host der Einladungslinks: `INVITATION_LINK_HOST` in den Configurations ohne Flavor und für `production` sowie auf Android `invitationLinkHost` in `build.gradle.kts` stehen auf dem Platzhalter `invitation-links.invalid`. Die Live-App nutzt Sign in with Apple nicht, Nutzer müssen nicht migriert werden.
 
 ### fastlane aktualisieren
 
