@@ -285,7 +285,7 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
         var schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
         Assert.True(schemas.TryGetProperty("AdminAccountSearchRequest", out _));
         Assert.True(schemas.TryGetProperty("AdminAccountSearchResponse", out _));
-        Assert.True(schemas.TryGetProperty("AdminAccountCreditsRequest", out _));
+        Assert.True(schemas.TryGetProperty("AdminAccountRequest", out _));
         Assert.True(schemas.TryGetProperty("AdminAccountCreditsResponse", out _));
         Assert.True(schemas.TryGetProperty("AdminCreditCorrectionRequest", out _));
         Assert.True(schemas.TryGetProperty("AdminAccountResponse", out _));

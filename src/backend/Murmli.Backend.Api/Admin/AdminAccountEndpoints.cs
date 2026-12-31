@@ -44,7 +44,7 @@ internal static class AdminAccountEndpoints
 
     public static async Task<IResult> GetCreditsAsync(
         HttpContext httpContext,
-        [FromBody] AdminAccountCreditsRequest? request,
+        [FromBody] AdminAccountRequest? request,
         [FromServices] AdminAccountReader reader,
         [FromServices] CreditLedger creditLedger,
         CancellationToken cancellationToken
