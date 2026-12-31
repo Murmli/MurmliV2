@@ -29,6 +29,8 @@ import type { ListedAccounts } from "../account";
 export class AccountList {
 	readonly heading = input.required<string>();
 	readonly list = input.required<Resource<ListedAccounts | undefined>>();
+	/** For a list that can be empty. */
+	readonly emptyText = input<string>();
 	readonly retried = output();
 	private readonly headingElement =
 		viewChild.required<ElementRef<HTMLElement>>("headingElement");

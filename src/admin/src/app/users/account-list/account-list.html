@@ -15,6 +15,8 @@
 						</div>
 						<a hlmBtn variant="outline" size="sm" [routerLink]="['/user', account.accountId]" [attr.aria-label]="'Öffnen: ' + name + ', ' + account.accountId">Öffnen</a>
 					</li>
+				} @empty {
+					<li class="py-3 text-muted-foreground">{{ emptyText() }}</li>
 				}
 			</ul>
 		} @else {
