@@ -13,7 +13,7 @@ export type ChangeFailure =
 
 export interface StoredChange<Refusal extends string> {
 	readonly request: Observable<unknown>;
-	readonly conflictType: string;
+	readonly conflictTypes: readonly string[];
 	/** Loads the state again, false if that failed. */
 	readonly refresh: () => Promise<boolean>;
 	/** Whether the state last loaded holds the change. */
@@ -24,7 +24,7 @@ export interface StoredChange<Refusal extends string> {
 
 export async function storeChange<Refusal extends string = never>({
 	request,
-	conflictType,
+	conflictTypes,
 	refresh,
 	isStored,
 	readRefusal,
@@ -42,7 +42,7 @@ export async function storeChange<Refusal extends string = never>({
 			return "rejected";
 		}
 		const isLoaded = await refresh();
-		if (hasProblemType(error, conflictType)) {
+		if (conflictTypes.some((type) => hasProblemType(error, type))) {
 			return isLoaded ? "conflict" : "conflict-not-loaded";
 		}
 		if (!isLoaded) {

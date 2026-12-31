@@ -19,7 +19,7 @@ interface AccountProperty {
 	/** The endpoints below `/v1/admin/accounts`. A change answers like a read. */
 	readonly readPath: string;
 	readonly changePath: string;
-	readonly conflictType: string;
+	readonly conflictTypes: readonly string[];
 }
 
 interface AccountPropertyState<Details> {
@@ -33,7 +33,7 @@ interface AccountPropertyState<Details> {
 export function withAccountProperty<Details>({
 	readPath,
 	changePath,
-	conflictType,
+	conflictTypes,
 }: AccountProperty) {
 	return signalStoreFeature(
 		withState<AccountPropertyState<Details>>({
@@ -82,7 +82,7 @@ export function withAccountProperty<Details>({
 					) {
 						const outcome = await storeChange({
 							request: send(changePath, change),
-							conflictType,
+							conflictTypes,
 							refresh,
 							isStored: () => {
 								const details = store.details();

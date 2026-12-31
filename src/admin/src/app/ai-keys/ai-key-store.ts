@@ -32,7 +32,7 @@ export const AiKeyStore = signalStore(
 				refusalType: "ai-key-not-accepted",
 				refusals,
 				unknownRefusal: "other",
-				conflictType: "ai-keys-changed",
+				conflictTypes: ["ai-keys-changed"],
 				refresh: store._refresh,
 				isStored,
 			});
