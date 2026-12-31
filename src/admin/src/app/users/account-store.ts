@@ -1,8 +1,15 @@
 import { HttpClient } from "@angular/common/http";
 import { inject } from "@angular/core";
-import { patchState, signalStore, withMethods, withState } from "@ngrx/signals";
+import {
+	patchState,
+	signalStore,
+	withComputed,
+	withMethods,
+	withState,
+} from "@ngrx/signals";
 import { firstValueFrom } from "rxjs";
 import { CONFIGURATION } from "../configuration";
+import { Session } from "../session/session";
 import type { Account, AccountSearchResult } from "./account";
 
 interface AccountState {
@@ -20,6 +27,15 @@ export const AccountStore = signalStore(
 		isMissing: false,
 		hasFailed: false,
 	}),
+	withComputed(({ account }, { state } = inject(Session)) => ({
+		isOwnAccount: () => {
+			const session = state();
+			return (
+				session.status === "signed-in" &&
+				session.accountId === account()?.accountId
+			);
+		},
+	})),
 	withMethods(
 		(
 			store,

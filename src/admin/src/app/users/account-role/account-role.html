@@ -1,4 +1,4 @@
-@let currentAccount = account();
+@let account = accountStore.account();
 @let role = store.details();
 <div class="grid items-start gap-6 @5xl/page:grid-cols-2">
 	<section hlmCard class="gap-3">
@@ -46,7 +46,7 @@
 				<button hlmBtn type="button" variant="outline" [attr.aria-disabled]="store.isLoading()" (click)="store.load()">{{ role ? "Stand neu laden" : "Erneut versuchen" }}</button>
 			} @else if (!role) {
 				<app-progress-message>Die Rolle wird geladen.</app-progress-message>
-			} @else if (isOwnAccount()) {
+			} @else if (accountStore.isOwnAccount()) {
 				<p class="text-muted-foreground">
 					Die eigene Rolle kannst du dir nicht entziehen. So behält mindestens ein Konto den Zugang. Entziehen kann sie dir ein anderes Konto mit Zugang.
 				</p>
@@ -75,8 +75,8 @@
 				<div>
 					<button hlmBtn type="button" [attr.aria-disabled]="status() === 'saving'" (click)="change(!isGranted)">{{ isGranted ? "Rolle entziehen" : "Rolle vergeben" }}</button>
 					<app-confirm-dialog [heading]="isGranted ? 'Rolle entziehen?' : 'Rolle vergeben?'" [confirmLabel]="isGranted ? 'Entziehen' : 'Vergeben'">
-						<p class="font-semibold wrap-anywhere">{{ currentAccount?.displayName ?? "Ohne Anzeigenamen" }}</p>
-						<p class="font-mono text-xs/5 break-all text-muted-foreground">{{ currentAccount?.accountId }}</p>
+						<p class="font-semibold wrap-anywhere">{{ account?.displayName ?? "Ohne Anzeigenamen" }}</p>
+						<p class="font-mono text-xs/5 break-all text-muted-foreground">{{ account?.accountId }}</p>
 						@if (isGranted) {
 							<p class="mt-3">Die Person hat danach keinen Zugang mehr. Das gilt ab ihrer nächsten Anfrage.</p>
 							<p class="mt-3">Steht sie auf der Liste der Umgebung, bekommt sie die Rolle mit einem neuen Konto wieder.</p>
