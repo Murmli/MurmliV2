@@ -58,8 +58,8 @@ SyncCore syncCore(Ref ref) {
     dataTypes: ref.watch(syncDataTypesProvider),
     crashReporter: ref.watch(crashReporterProvider),
     talker: ref.watch(talkerProvider),
-    signOutLocally: () =>
-        ref.read(signedInAccountProvider.notifier).signOutLocally(),
+    signOutOfGoneAccount: () =>
+        ref.read(signedInAccountProvider.notifier).signOutOfGoneAccount(),
   );
   ref
     ..onDispose(core.dispose)
@@ -112,7 +112,7 @@ class SyncCore {
     required List<SyncDataType> dataTypes,
     required this._crashReporter,
     required this._talker,
-    required this._signOutLocally,
+    required this._signOutOfGoneAccount,
   }) : _database = database,
        _local = SyncLocalData(database: database, dataTypes: dataTypes),
        _holds = SyncCommandHolds(_clock);
@@ -122,7 +122,7 @@ class SyncCore {
   final Clock _clock;
   final CrashReporter _crashReporter;
   final Talker _talker;
-  final Future<bool> Function() _signOutLocally;
+  final Future<bool> Function() _signOutOfGoneAccount;
   final SyncLocalData _local;
   final SyncCommandHolds _holds;
   final _scopesRemovedByOwnAccount = <String>{};
@@ -812,7 +812,7 @@ class SyncCore {
     if (accountId != _expectedAccountId) {
       return;
     }
-    if (!await _signOutLocally()) {
+    if (!await _signOutOfGoneAccount()) {
       _talker.warning('Signing out after the account was gone failed');
     }
   }

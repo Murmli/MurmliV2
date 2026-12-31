@@ -221,6 +221,13 @@ void main() {
       'out on the device', () async {
     await fillLocalData();
     harness.server.answerProblem(410, code: 'account-gone');
+    final endReasons = <SessionEndReason?>[];
+    harness.container.listen(
+      signedInAccountProvider,
+      (_, _) => endReasons.add(
+        harness.container.read(signedInAccountProvider.notifier).lastEndReason,
+      ),
+    );
 
     final outcome = await harness.core.runRound();
 
@@ -229,6 +236,7 @@ void main() {
     final state = await harness.readState();
     expect((state.accountId, state.deviceId, state.token), (null, null, null));
     expect(harness.container.read(signedInAccountProvider), isNull);
+    expect(endReasons, [SessionEndReason.accountMayBeDeleted]);
     expect(await const FlutterSecureStorage().readAll(), isEmpty);
   });
 

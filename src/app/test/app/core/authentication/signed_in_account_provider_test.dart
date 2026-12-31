@@ -862,6 +862,23 @@ void main() {
       );
     }
 
+    test('signOutOfGoneAccount when the stored session cannot be removed '
+        'returns false, stays signed in and sets no reason', () async {
+      await restoreFrom(
+        FailingSecureStorage(
+          storedSession(accountId),
+          failsToClear: true,
+          failsToWrite: true,
+        ),
+      );
+      final signedInAccount = container.read(signedInAccountProvider.notifier);
+
+      expect(await signedInAccount.signOutOfGoneAccount(), isFalse);
+
+      expect(container.read(signedInAccountProvider)?.id, accountId);
+      expect(signedInAccount.lastEndReason, isNull);
+    });
+
     test('deleteAccount with a failed request to the API returns failed, stays signed in and keeps the stored session', () async {
       recordAuthenticationRequests(
         container,
@@ -1015,5 +1032,109 @@ void main() {
       expect(container.read(signedInAccountProvider)?.id, accountId);
       expect(secureStorage, storedSession(accountId));
     });
+
+    void rejectSession() => recordAuthenticationRequests(
+      container,
+      respondFromAuth: (_) async => ResponseBody.fromString('', 401),
+    );
+
+    for (final (scenario, endSession, expectedReason)
+        in <(String, Future<void> Function(SignedInAccount), SessionEndReason)>[
+          (
+            'signOut',
+            (account) => account.signOut(),
+            SessionEndReason.signedOut,
+          ),
+          (
+            'signOutLocally',
+            (account) => account.signOutLocally(),
+            SessionEndReason.signedOut,
+          ),
+          (
+            'deleteAccount',
+            (account) async => expect(
+              await account.deleteAccount(),
+              AccountDeletionResult.deleted,
+            ),
+            SessionEndReason.accountMayBeDeleted,
+          ),
+          (
+            'deleteAccount whose session auth rejects',
+            (account) async {
+              rejectSession();
+              now = signInTime.add(const Duration(minutes: 14));
+              expect(
+                await account.deleteAccount(),
+                AccountDeletionResult.sessionEnded,
+              );
+            },
+            SessionEndReason.accountMayBeDeleted,
+          ),
+          (
+            'a renewal that auth rejects with 401',
+            (account) async {
+              rejectSession();
+              now = signInTime.add(const Duration(minutes: 14));
+              expect(await account.accessToken(), isNull);
+            },
+            SessionEndReason.accountMayBeDeleted,
+          ),
+        ]) {
+      test('$scenario tells listeners the reason ${expectedReason.name} when '
+          'the account becomes null', () async {
+        recordAuthenticationRequests(
+          container,
+          respondFromAuth: respondWithTokenIssuedNow,
+        );
+        await signInWithEmail();
+        final account = container.read(signedInAccountProvider.notifier);
+        final changes = <(bool, SessionEndReason?)>[];
+        container.listen(
+          signedInAccountProvider,
+          (_, next) => changes.add((next == null, account.lastEndReason)),
+        );
+
+        await endSession(account);
+
+        expect(changes, [(true, expectedReason)]);
+      });
+    }
+
+    for (final (scenario, statusCode) in [
+      ('rejects the session with 401', 401),
+      ('fails with 500', 500),
+    ]) {
+      test('signInWithEmail while auth $scenario keeps the reason of the '
+          'previous end', () async {
+        final account = container.read(signedInAccountProvider.notifier);
+        Future<void> failSignIn() async {
+          recordAuthenticationRequests(
+            container,
+            respondFromAuth: (request) async => request.uri.path == tokenPath
+                ? ResponseBody.fromString('', statusCode)
+                : await respondAsAuth(request),
+          );
+          expect(await signInWithEmail(), SignInResult.failed);
+        }
+
+        await failSignIn();
+        expect(account.lastEndReason, isNull);
+
+        for (final (endSession, reason) in [
+          (account.signOut, SessionEndReason.signedOut),
+          (account.deleteAccount, SessionEndReason.accountMayBeDeleted),
+        ]) {
+          recordAuthenticationRequests(
+            container,
+            respondFromAuth: respondWithTokenIssuedNow,
+          );
+          await signInWithEmail();
+          await endSession();
+          await failSignIn();
+
+          expect(account.lastEndReason, reason);
+        }
+      });
+    }
   });
 }
