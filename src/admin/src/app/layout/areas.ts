@@ -1,6 +1,7 @@
 import {
 	lucideChartColumn,
 	lucideCircleDollarSign,
+	lucideCirclePause,
 	lucideCpu,
 	lucideKeyRound,
 	lucideLayoutDashboard,
@@ -45,6 +46,7 @@ export const areas: readonly Area[] = [
 			{ path: "/ki-preise", label: "Preise", icon: lucideCircleDollarSign },
 			{ path: "/ki-modelle", label: "Modelle", icon: lucideCpu },
 			{ path: "/ki-schluessel", label: "Schlüssel", icon: lucideKeyRound },
+			{ path: "/ki-pause", label: "Pause", icon: lucideCirclePause },
 		],
 	},
 ];
