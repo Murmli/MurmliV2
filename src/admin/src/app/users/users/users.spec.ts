@@ -1,19 +1,12 @@
 import { Location } from "@angular/common";
-import {
+import type {
 	HttpTestingController,
-	type TestRequest,
+	TestRequest,
 } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
 import { Router } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
-import {
-	accessUrl,
-	accountUrl,
-	apiOrigin,
-	createAccessToken,
-	provideBackend,
-	tokenUrl,
-} from "../../../testing/backend";
+import { apiOrigin, signIn } from "../../../testing/backend";
 import {
 	answer,
 	click,
@@ -26,8 +19,6 @@ import {
 	refuse,
 	settle,
 } from "../../../testing/page";
-import { AdminAccess } from "../../session/admin-access";
-import { Session } from "../../session/session";
 import type {
 	Account,
 	AccountSearchResult,
@@ -52,17 +43,7 @@ describe("Users", () => {
 
 	beforeEach(async () => {
 		vi.useFakeTimers();
-		TestBed.configureTestingModule({ providers: provideBackend() });
-		backend = TestBed.inject(HttpTestingController);
-		TestBed.inject(AdminAccess);
-		void TestBed.inject(Session).restore();
-		backend.expectOne(tokenUrl).flush({ token: createAccessToken() });
-		await settle();
-		backend.expectOne(accountUrl).flush({ id: ownAccountId });
-		await settle();
-		backend
-			.expectOne(accessUrl)
-			.flush(null, { status: 204, statusText: "No Content" });
+		backend = await signIn(ownAccountId);
 		const harness = await RouterTestingHarness.create("/user");
 		page = harness.fixture.nativeElement;
 		TestBed.inject(Router).setUpLocationChangeListener();

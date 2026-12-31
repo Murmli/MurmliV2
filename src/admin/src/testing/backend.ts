@@ -1,7 +1,14 @@
-import { provideHttpClientTesting } from "@angular/common/http/testing";
+import {
+	HttpTestingController,
+	provideHttpClientTesting,
+} from "@angular/common/http/testing";
 import type { EnvironmentProviders, Provider } from "@angular/core";
+import { TestBed } from "@angular/core/testing";
 import { appConfig } from "../app/app.config";
 import { CONFIGURATION, type Configuration } from "../app/configuration";
+import { AdminAccess } from "../app/session/admin-access";
+import { Session } from "../app/session/session";
+import { settle } from "./page";
 
 export const apiOrigin = "https://api.example.com";
 export const authOrigin = "https://id.example.com";
@@ -38,4 +45,22 @@ export function createAccessToken(subject = "subject-1"): string {
 	return `header.${btoa(
 		JSON.stringify({ sub: subject, iat: issuedAt, exp: issuedAt + 15 * 60 }),
 	)}.signature`;
+}
+
+/** With access to the admin area. Needs fake timers. */
+export async function signIn(
+	accountId: string,
+): Promise<HttpTestingController> {
+	TestBed.configureTestingModule({ providers: provideBackend() });
+	const backend = TestBed.inject(HttpTestingController);
+	TestBed.inject(AdminAccess);
+	void TestBed.inject(Session).restore();
+	backend.expectOne(tokenUrl).flush({ token: createAccessToken() });
+	await settle();
+	backend.expectOne(accountUrl).flush({ id: accountId });
+	await settle();
+	backend
+		.expectOne(accessUrl)
+		.flush(null, { status: 204, statusText: "No Content" });
+	return backend;
 }
