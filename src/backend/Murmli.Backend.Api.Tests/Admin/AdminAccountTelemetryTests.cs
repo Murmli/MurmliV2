@@ -84,6 +84,7 @@ public class AdminAccountTelemetryTests(PostgresFixture postgres)
             var credits = await admin.ReadAccountCreditsAsync(accountId);
             Assert.Equal(balance, credits.Account.Balance);
             Assert.Equal([-deduction, credit], credits.Corrections.Select(correction => correction.Amount).Order());
+            await AssertAnswerAsync(admin.GetAccountAiUsageAsync(accountId), HttpStatusCode.OK);
             api.FlushMetrics();
         }
 
@@ -142,7 +143,7 @@ public class AdminAccountTelemetryTests(PostgresFixture postgres)
             .Where(activity => activity.GetTagItem("url.path") is string path && path.StartsWith("/v1/admin/accounts", StringComparison.Ordinal))
             .ToList();
         Assert.Equal(
-            [AdminAccountSteps.CorrectionsPath, AdminAccountSteps.CreditsPath, AdminAccountSteps.SearchPath],
+            [AdminAccountSteps.AiUsagePath, AdminAccountSteps.CorrectionsPath, AdminAccountSteps.CreditsPath, AdminAccountSteps.SearchPath],
             requests.Select(request => (string)request.GetTagItem("url.path")!).Distinct().Order(StringComparer.Ordinal)
         );
         Assert.All(requests, request => Assert.Null(request.GetTagItem("url.query")));

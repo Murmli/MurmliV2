@@ -546,6 +546,15 @@ public static class WebApplicationExtensions
             .WithDescription(
                 "Locks another account or lifts the lock if the account does not already have the wanted state, and records the change with its reason. The values and the problem types are described in docs/api.md."
             );
+        adminEndpoints
+            .MapPost("/accounts/ai-usage", AdminAccountAiUsageEndpoints.GetAiUsageAsync)
+            .Produces<AdminAccountAiUsageResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .WithDescription(
+                "Counts the AI orders an account has started over a period of German days, per day and in total. What counts, the default period, the limits, the values and the problem types are described in docs/api.md."
+            );
         version1.MapGet("/products", ProductEndpoints.SearchAsync);
         var syncOptions = application.Services.GetRequiredService<IOptions<SyncOptions>>().Value;
         version1
