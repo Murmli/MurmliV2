@@ -4,12 +4,14 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../../i18n/strings.g.dart';
 import '../../../../core/sync/status/last_synced_at_provider.dart';
 import '../../../../core/sync/status/sync_activity_provider.dart';
 import '../../../../core/sync/status/waiting_change_count_provider.dart';
 import '../../../../core/sync/sync_activity.dart';
 import '../../../../core/sync/sync_scheduler.dart';
 import '../../../../core/time/clock_provider.dart';
+import '../../../../core/time/relative_time_label.dart';
 import '../../../../ui_kit/components/sheets/bottom_sheet_frame.dart';
 import '../../models/sync_status/sync_status.dart';
 import '../../providers/sync_status/sync_status_provider.dart';
@@ -61,8 +63,14 @@ class SyncStatusSheet extends HookConsumerWidget {
       waitingChangeCount: shownStatus == SyncStatus.synced
           ? 0
           : ref.watch(waitingChangeCountProvider).value ?? 0,
-      lastSyncedAt: ref.watch(lastSyncedAtProvider).value,
-      now: ref.watch(appClockProvider).now(),
+      lastSyncedAtLabel: switch (ref.watch(lastSyncedAtProvider).value) {
+        null => null,
+        final lastSyncedAt => relativeTimeLabel(
+          context.t,
+          lastSyncedAt,
+          now: ref.watch(appClockProvider).now(),
+        ),
+      },
       isSyncing: isSyncing.value,
       onSyncNow: isPostponed ? null : () => unawaited(syncNow()),
     );

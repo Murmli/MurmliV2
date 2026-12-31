@@ -10,13 +10,14 @@ import '../notes/note_row.dart';
 typedef DeviceSnapshot = Map<String, Map<String, Map<String, Object?>>>;
 
 // Left out: sync_commands and sync_notices have checks of their own, the other
-// three belong to the device and never reach another one.
+// four belong to the device and never reach another one.
 Set<TableInfo<Table, Object?>> _leftOutTables(AppDatabase database) => {
   database.syncCommands,
   database.syncNotices,
   database.syncStates,
   database.shoppingListItemRecipes,
   database.accountSettingsReconciliations,
+  database.creditSnapshots,
 };
 
 Future<DeviceSnapshot> readDeviceSnapshot(AppDatabase database) async {

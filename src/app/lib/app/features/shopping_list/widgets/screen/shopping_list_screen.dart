@@ -9,6 +9,7 @@ import '../../../../core/network/network_available_provider.dart';
 import '../../../../core/sync/sync_scheduler.dart';
 import '../../../../ui_kit/foundations/app_haptics.dart';
 import '../../../../ui_kit/hooks/use_restartable_delay.dart';
+import '../../../credits/providers/credits_provider.dart';
 import '../../models/items/shopping_item.dart';
 import '../../models/screen/shopping_list_screen_state.dart';
 import '../../models/sharing/members/shopping_list_member.dart';
@@ -35,6 +36,7 @@ import '../sync_status/shopping_list_status_line.dart';
 import '../sync_status/use_settled_sync_status.dart';
 import 'shopping_list_header.dart';
 import 'shopping_list_scroll_controller.dart';
+import 'shopping_list_tab_visibility.dart';
 import 'vanished_list_switcher.dart';
 
 class ShoppingListScreen extends HookConsumerWidget {
@@ -47,6 +49,14 @@ class ShoppingListScreen extends HookConsumerWidget {
       ref,
       openSwitcher: () => openShoppingListSwitcher(context, ref),
     );
+    final credits = ref.watch(currentCreditsProvider.notifier);
+    final isTabSelected = isShoppingListTabSelected(context);
+    useEffect(() {
+      if (isTabSelected) {
+        unawaited(credits.refresh());
+      }
+      return null;
+    }, [isTabSelected]);
     final state = ref.watch(shoppingListScreenStateProvider);
     final people = switch (state) {
       ShoppingListScreenOpened(:final listId, isShared: true) =>

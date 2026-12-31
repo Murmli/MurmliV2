@@ -4,6 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/sync/status/waiting_change_count_provider.dart';
+import '../../../credits/widgets/open_credits_button.dart';
 import '../../models/screen/shopping_list_screen_state.dart';
 import '../../models/sync_status/sync_status.dart';
 import '../../providers/screen/shopping_list_screen_state_provider.dart';
@@ -36,6 +37,7 @@ class ShoppingListStatusLine extends ConsumerWidget {
       totalCount: totalCount,
       onTap: () =>
           unawaited(openSyncStatusSheet(context, shownStatus: shownStatus)),
+      trailing: const OpenCreditsButton(),
     );
   }
 }

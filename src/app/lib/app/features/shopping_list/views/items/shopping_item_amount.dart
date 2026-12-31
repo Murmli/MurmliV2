@@ -7,7 +7,7 @@ import '../../../../ui_kit/foundations/app_colors.dart';
 import '../../../../ui_kit/foundations/app_spacing.dart';
 import '../../models/sharing/members/shopping_list_member.dart';
 import '../sharing/members/shopping_list_member_color.dart';
-import 'last_change_label.dart';
+import 'last_changed_by_label.dart';
 import 'shopping_item_markers.dart';
 
 /// The quantity of a row and before it the circle of the person who changed the

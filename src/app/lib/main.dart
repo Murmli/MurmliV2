@@ -5,20 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 
-import 'app/app.dart';
-import 'app/core/authentication/signed_in_account_provider.dart';
-import 'app/core/crash_reporting/crash_reporting_provider.dart';
-import 'app/core/haptics/haptics_enabled_provider.dart';
 import 'app/core/logging/talker_provider.dart';
 import 'app/core/storage/preference_keys.dart';
 import 'app/core/storage/shared_preferences_provider.dart';
-import 'app/core/sync/live/live_connection.dart';
-import 'app/core/sync/sync_core.dart';
-import 'app/core/sync/sync_scheduler.dart';
-import 'app/features/settings/providers/account_settings_sync_provider.dart';
-import 'app/features/settings/providers/app_language_provider.dart';
-import 'app/features/shopping_list/providers/sharing/incoming_invitation_links_provider.dart';
-import 'i18n/strings.g.dart';
+import 'app/start_app.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -45,23 +35,7 @@ Future<void> main() async {
       talkerProvider.overrideWithValue(talker),
     ],
   );
-  await container.read(crashReportingProvider.notifier).start();
-  await container.read(signedInAccountProvider.notifier).restore();
-  container
-    ..read(hapticsEnabledProvider)
-    ..read(syncCoreProvider)
-    ..read(syncSchedulerProvider)
-    ..read(liveConnectionProvider)
-    ..read(accountSettingsSyncProvider)
-    ..read(incomingInvitationLinksProvider);
-  await container.read(selectedAppLanguageProvider).apply();
-
-  runApp(
-    UncontrolledProviderScope(
-      container: container,
-      child: TranslationProvider(child: const MurmliApp()),
-    ),
-  );
+  await startApp(container);
 }
 
 Stream<LicenseEntry> _assetLicenses() async* {

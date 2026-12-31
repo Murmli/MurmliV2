@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:app/app/core/time/relative_time_label.dart';
+import 'package:app/app/features/credits/views/credit_balance_button.dart';
 import 'package:app/app/features/shopping_list/models/sync_status/sync_status.dart';
 import 'package:app/app/features/shopping_list/views/sync_status/sync_status_line.dart';
 import 'package:app/app/features/shopping_list/views/sync_status/sync_status_view.dart';
@@ -14,6 +16,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../helpers/pump/pump_view.dart';
+import '../../../credits/credits_test_setup.dart';
 
 void main() {
   setUpAll(() async {
@@ -29,13 +32,17 @@ void main() {
 
   tearDown(() => LocaleSettings.setLocaleSync(AppLocale.de));
 
-  void useSmallScreenWithLargeText(WidgetTester tester) {
-    tester.platformDispatcher.textScaleFactorTestValue = 2;
-    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  void useSmallScreen(WidgetTester tester) {
     tester.view
       ..physicalSize = const Size(320, 568)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+  }
+
+  void useSmallScreenWithLargeText(WidgetTester tester) {
+    useSmallScreen(tester);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   }
 
   bool isCut(WidgetTester tester, Finder text) => tester
@@ -48,6 +55,8 @@ void main() {
     WidgetTester tester,
     SyncStatus status, {
     required int itemCount,
+    VoidCallback? onTap,
+    Widget? trailing,
   }) => pumpView(
     tester,
     Align(
@@ -57,7 +66,8 @@ void main() {
         waitingChangeCount: 12,
         checkedCount: itemCount,
         totalCount: itemCount,
-        onTap: () {},
+        onTap: onTap ?? () {},
+        trailing: trailing,
       ),
     ),
   );
@@ -76,6 +86,53 @@ void main() {
       }
     });
 
+    testWidgets('on a screen of 320 x 568 at text scale 2 every status line in '
+        '${locale.languageCode} is complete next to four digits of credits, '
+        'and both targets take their taps', (tester) async {
+      LocaleSettings.setLocaleSync(locale);
+      useSmallScreenWithLargeText(tester);
+
+      for (final status in SyncStatus.values) {
+        final taps = <String>[];
+        await pumpLine(
+          tester,
+          status,
+          itemCount: 20,
+          onTap: () => taps.add('sync'),
+          trailing: CreditBalanceButton(
+            state: availableCredits(balance: 1234),
+            onTap: () => taps.add('credits'),
+          ),
+        );
+
+        expect(tester.takeException(), isNull, reason: status.name);
+        for (final text in find.byType(Text).evaluate()) {
+          expect(
+            isCut(tester, find.byWidget(text.widget)),
+            isFalse,
+            reason: status.name,
+          );
+        }
+        final line = tester.getRect(find.byType(SyncStatusLine));
+        final credits = tester.getRect(find.byType(CreditBalanceButton));
+        expect(credits.right, line.right - AppSpacing.screenMargin);
+        for (final position in [
+          line.topLeft + const Offset(AppSpacing.screenMargin + 1, 1),
+          Offset(credits.left - 1, line.bottom - 1),
+          Offset(credits.left + 1, line.top + 1),
+          Offset(credits.right - 1, line.bottom - 1),
+        ]) {
+          await tester.tapAt(position);
+        }
+        expect(taps, [
+          'sync',
+          'sync',
+          'credits',
+          'credits',
+        ], reason: status.name);
+      }
+    });
+
     testWidgets('on a screen of 320 x 568 at text scale 2 every sheet in '
         '${locale.languageCode} is complete and its button reachable', (
       tester,
@@ -91,8 +148,11 @@ void main() {
             builder: (_, _) => SyncStatusView(
               status: status,
               waitingChangeCount: 1000,
-              lastSyncedAt: DateTime(2026, 12, 24, 22, 55),
-              now: DateTime(2026, 12, 29),
+              lastSyncedAtLabel: relativeTimeLabel(
+                locale.buildSync(),
+                DateTime(2026, 12, 24, 22, 55),
+                now: DateTime(2026, 12, 29),
+              ),
               isSyncing: false,
               onSyncNow: () {},
             ),
@@ -136,15 +196,31 @@ void main() {
     expect(line.bottom - text.bottom, AppSpacing.space8);
   });
 
-  testWidgets('a longer text is cut after two lines', (tester) async {
-    useSmallScreenWithLargeText(tester);
-    await pumpLine(tester, SyncStatus.failing, itemCount: 20);
-    final twoLines = tester.getSize(find.byType(SyncStatusLine)).height;
+  testWidgets('at the normal text size a longer text is cut after two lines, '
+      'the credits next to it are complete', (tester) async {
+    useSmallScreen(tester);
+    final button = CreditBalanceButton(
+      state: availableCredits(balance: 1234),
+      onTap: () {},
+    );
+    await pumpView(tester, Center(child: button));
+    final creditsWidth = tester.getSize(find.text('1.234')).width;
 
-    await pumpLine(tester, SyncStatus.failing, itemCount: 100000000);
+    await pumpLine(
+      tester,
+      SyncStatus.failing,
+      itemCount: 10000000000000,
+      trailing: button,
+    );
 
     expect(tester.takeException(), isNull);
-    expect(isCut(tester, find.byType(Text)), isTrue);
-    expect(tester.getSize(find.byType(SyncStatusLine)).height, twoLines);
+    final credits = find.text('1.234');
+    final details = find.byWidgetPredicate(
+      (widget) => widget is Text && widget.textSpan != null,
+    );
+    expect(isCut(tester, details), isTrue);
+    expect(tester.getSize(details).height, 2 * tester.getSize(credits).height);
+    expect(isCut(tester, credits), isFalse);
+    expect(tester.getSize(credits).width, creditsWidth);
   });
 }

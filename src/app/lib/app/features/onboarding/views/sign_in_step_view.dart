@@ -6,7 +6,7 @@ import '../../../ui_kit/foundations/app_colors.dart';
 import '../../../ui_kit/foundations/app_spacing.dart';
 import 'feature_grid.dart';
 import 'onboarding_step_layout.dart';
-import 'start_tokens_chip.dart';
+import 'start_credits_chip.dart';
 
 class SignInStepView extends StatelessWidget {
   const SignInStepView({
@@ -39,7 +39,7 @@ class SignInStepView extends StatelessWidget {
           const SizedBox(height: AppSpacing.space20),
           const FeatureGrid(),
           const SizedBox(height: AppSpacing.space16),
-          const StartTokensChip(),
+          const StartCreditsChip(),
         ],
       ),
       pinnedBottom: Column(

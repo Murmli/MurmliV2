@@ -6,7 +6,6 @@ import '../../../../ui_kit/components/lists/list_entry.dart';
 import '../../../../ui_kit/components/sheets/bottom_sheet_frame.dart';
 import '../../../../ui_kit/foundations/app_symbols.dart';
 import '../../models/sync_status/sync_status.dart';
-import 'last_synced_label.dart';
 import 'sync_status_appearance.dart';
 import 'sync_status_text.dart';
 
@@ -16,8 +15,7 @@ class SyncStatusView extends StatelessWidget {
   const SyncStatusView({
     required this.status,
     required this.waitingChangeCount,
-    required this.lastSyncedAt,
-    required this.now,
+    required this.lastSyncedAtLabel,
     required this.isSyncing,
     required this.onSyncNow,
     super.key,
@@ -27,8 +25,7 @@ class SyncStatusView extends StatelessWidget {
   final int waitingChangeCount;
 
   /// `null` before the first sync.
-  final DateTime? lastSyncedAt;
-  final DateTime now;
+  final String? lastSyncedAtLabel;
   final bool isSyncing;
 
   /// `null` while the server asked the app to wait.
@@ -84,11 +81,7 @@ class SyncStatusView extends StatelessWidget {
             variant: ListEntryVariant.menuWithFullSubtitle,
             icon: Symbols.history_rounded,
             title: translations.lastSynced.title,
-            subtitle: lastSyncedLabel(
-              context.t,
-              lastSyncedAt: lastSyncedAt,
-              now: now,
-            ),
+            subtitle: lastSyncedAtLabel ?? translations.lastSynced.never,
           ),
         ],
       ),

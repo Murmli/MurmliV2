@@ -1,23 +1,26 @@
 import 'package:app/app/features/shopping_list/models/sync_status/sync_status.dart';
 import 'package:app/app/features/shopping_list/views/sync_status/sync_status_view.dart';
+import 'package:app/i18n/strings.g.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:murmli_widgetbook/support/previews/sheet_preview.dart';
 import 'package:widgetbook_annotation/widgetbook_annotation.dart' as widgetbook;
 
-final _now = DateTime(2026, 12, 24, 14, 5);
+final _lastSyncedAt = DateTime(2026, 12, 24, 14, 5);
+
+String _today(Translations translations) =>
+    translations.relativeTime.today(time: _lastSyncedAt);
 
 Widget _sheet(
   SyncStatus status, {
   int waitingChangeCount = 0,
-  Duration sinceLastSync = Duration.zero,
+  String Function(Translations translations) lastSyncedAtLabel = _today,
   bool isSyncing = false,
   bool canSyncNow = true,
 }) => SheetPreview(
-  builder: (_, _) => SyncStatusView(
+  builder: (context, _) => SyncStatusView(
     status: status,
     waitingChangeCount: waitingChangeCount,
-    lastSyncedAt: _now.subtract(sinceLastSync),
-    now: _now,
+    lastSyncedAtLabel: lastSyncedAtLabel(context.t),
     isSyncing: isSyncing,
     onSyncNow: canSyncNow ? () {} : null,
   ),
@@ -54,7 +57,8 @@ Widget waitingSyncStatusView(BuildContext context) =>
 Widget offlineSyncStatusView(BuildContext context) => _sheet(
   SyncStatus.offline,
   waitingChangeCount: 2,
-  sinceLastSync: const Duration(days: 1),
+  lastSyncedAtLabel: (translations) =>
+      translations.relativeTime.yesterday(time: _lastSyncedAt),
 );
 
 @widgetbook.UseCase(
@@ -65,7 +69,10 @@ Widget offlineSyncStatusView(BuildContext context) => _sheet(
 Widget failingSyncStatusView(BuildContext context) => _sheet(
   SyncStatus.failing,
   waitingChangeCount: 2,
-  sinceLastSync: const Duration(days: 3),
+  lastSyncedAtLabel: (translations) => translations.relativeTime.otherDay(
+    date: _lastSyncedAt,
+    time: _lastSyncedAt,
+  ),
 );
 
 @widgetbook.UseCase(
@@ -85,8 +92,7 @@ Widget beforeTheFirstSyncSyncStatusView(BuildContext context) => SheetPreview(
   builder: (_, _) => SyncStatusView(
     status: SyncStatus.offline,
     waitingChangeCount: 2,
-    lastSyncedAt: null,
-    now: _now,
+    lastSyncedAtLabel: null,
     isSyncing: false,
     onSyncNow: () {},
   ),
