@@ -490,7 +490,7 @@ describe("AiUsage", () => {
 		expect(readEntry()).toEqual(["9999-12-30", "9999-12-31"]);
 	});
 
-	it("offers a retry when the usage cannot be loaded", async () => {
+	it("offers a retry when the usage cannot be loaded and does not lose the focus", async () => {
 		await open("/ki-verbrauch");
 		await refuse(expectLatest(), 503);
 
@@ -498,10 +498,12 @@ describe("AiUsage", () => {
 			"Der Verbrauch konnte nicht geladen werden.",
 		]);
 
+		findButton("Erneut versuchen").focus();
 		await click("Erneut versuchen");
 		await answer(expectLatest(), latest);
 
 		expect(readSums()).toEqual(shownSums);
+		expect(document.activeElement?.textContent).toBe("Verbrauch der KI");
 	});
 
 	it("loads both answers again after an outage", async () => {

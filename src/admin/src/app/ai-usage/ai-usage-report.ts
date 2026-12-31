@@ -1,4 +1,4 @@
-import type { Period } from "./period";
+import type { Period } from "../shared/period";
 
 export interface AiUsageSum {
 	readonly answers: number;
