@@ -841,6 +841,19 @@
       "failedTitle": "Der Server antwortet gerade nicht",
       "failedHint": "Versuche es später noch einmal.",
       "retry": "Noch einmal versuchen"
+    },
+    "subscription": {
+      "notices": {
+        "otherAccount": {
+          "title": "Abo gehört zu einem anderen Konto",
+          "message": "Das Abo aus deinem Store-Konto gehört zu einem anderen Murmli-Konto und bleibt dort, solange es aktiv ist."
+        },
+        "alreadyPurchased": {
+          "title": "Du hast dieses Abo schon",
+          "message": "In deinem Store-Konto gibt es das Abo bereits. Tippe beim Abo auf „Käufe wiederherstellen“, damit geprüft wird, ob du es mit diesem Konto nutzen kannst."
+        },
+        "confirm": "Verstanden"
+      }
     }
   },
   "relativeTime": {

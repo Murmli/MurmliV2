@@ -841,6 +841,19 @@
       "failedTitle": "The server isn't responding right now",
       "failedHint": "Please try again later.",
       "retry": "Try again"
+    },
+    "subscription": {
+      "notices": {
+        "otherAccount": {
+          "title": "Subscription belongs to another account",
+          "message": "The subscription from your store account belongs to another Murmli account and stays there as long as it's active."
+        },
+        "alreadyPurchased": {
+          "title": "You already have this subscription",
+          "message": "Your store account already has the subscription. Tap “Restore purchases” in the subscription section to check whether you can use it with this account."
+        },
+        "confirm": "Got it"
+      }
     }
   },
   "relativeTime": {
