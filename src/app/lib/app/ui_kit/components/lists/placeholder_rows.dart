@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../foundations/app_colors.dart';
@@ -13,7 +14,12 @@ const _quantityBarWidth = 32.0;
 const _barHeight = 14.0;
 const _barWidthFactors = [0.55, 0.4, 0.62, 0.35];
 
-class PlaceholderRows extends StatefulWidget {
+final _pulseOpacity = Tween<double>(
+  begin: 1,
+  end: _dimmedOpacity,
+).chain(CurveTween(curve: Curves.easeInOut));
+
+class PlaceholderRows extends HookWidget {
   const PlaceholderRows({
     required this.count,
     this.isAnimated = true,
@@ -24,67 +30,32 @@ class PlaceholderRows extends StatefulWidget {
   final bool isAnimated;
 
   @override
-  State<PlaceholderRows> createState() => _PlaceholderRowsState();
-}
-
-class _PlaceholderRowsState extends State<PlaceholderRows>
-    with SingleTickerProviderStateMixin {
-  late final _controller = AnimationController(
-    vsync: this,
-    duration: _pulseHalfCycle,
-  );
-  late final _animation = CurvedAnimation(
-    parent: _controller,
-    curve: Curves.easeInOut,
-  );
-  late final _opacity = Tween<double>(
-    begin: 1,
-    end: _dimmedOpacity,
-  ).animate(_animation);
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _updatePulse();
-  }
-
-  @override
-  void didUpdateWidget(PlaceholderRows oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    _updatePulse();
-  }
-
-  void _updatePulse() {
-    if (widget.isAnimated && !MediaQuery.disableAnimationsOf(context)) {
-      if (!_controller.isAnimating) {
-        unawaited(_controller.repeat(reverse: true));
+  Widget build(BuildContext context) {
+    final controller = useAnimationController(duration: _pulseHalfCycle);
+    final isPulsing = isAnimated && !MediaQuery.disableAnimationsOf(context);
+    useEffect(() {
+      if (isPulsing) {
+        unawaited(controller.repeat(reverse: true));
+      } else {
+        controller
+          ..stop()
+          ..value = 0;
       }
-    } else {
-      _controller
-        ..stop()
-        ..value = 0;
-    }
+      return null;
+    }, [isPulsing]);
+    final opacity = controller.drive(_pulseOpacity);
+    return ExcludeSemantics(
+      child: CardGroup(
+        children: [
+          for (var index = 0; index < count; index++)
+            _PlaceholderRow(
+              opacity: opacity,
+              barWidthFactor: _barWidthFactors[index % _barWidthFactors.length],
+            ),
+        ],
+      ),
+    );
   }
-
-  @override
-  void dispose() {
-    _animation.dispose();
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: CardGroup(
-      children: [
-        for (var index = 0; index < widget.count; index++)
-          _PlaceholderRow(
-            opacity: _opacity,
-            barWidthFactor: _barWidthFactors[index % _barWidthFactors.length],
-          ),
-      ],
-    ),
-  );
 }
 
 class _PlaceholderRow extends StatelessWidget {
