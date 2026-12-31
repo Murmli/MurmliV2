@@ -6,6 +6,7 @@ import 'app.dart';
 import 'core/authentication/signed_in_account_provider.dart';
 import 'core/crash_reporting/crash_reporting_provider.dart';
 import 'core/haptics/haptics_enabled_provider.dart';
+import 'core/purchases/subscription/purchases_account_provider.dart';
 import 'core/sync/live/live_connection.dart';
 import 'core/sync/sync_core.dart';
 import 'core/sync/sync_scheduler.dart';
@@ -20,6 +21,9 @@ Future<void> startApp(ProviderContainer container) async {
   container
     ..read(hapticsEnabledProvider)
     ..read(syncCoreProvider)
+    // Riverpod pauses a provider nobody listens to together with its own
+    // listeners, so read alone would miss a deletion or a return to the app.
+    ..listen(purchasesAccountProvider, (_, _) {})
     ..read(syncSchedulerProvider)
     ..read(creditsRefreshAfterRefinementProvider)
     ..read(liveConnectionProvider)

@@ -1,3 +1,4 @@
+import 'package:app/app/core/authentication/signed_in_account_provider.dart';
 import 'package:app/app/core/storage/preference_keys.dart';
 import 'package:app/app/core/sync/sync_core.dart';
 import 'package:app/app/start_app.dart';
@@ -5,6 +6,7 @@ import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers/authentication.dart';
+import '../helpers/fakes/purchases_gateway.dart';
 import '../helpers/preferences.dart';
 import '../helpers/provider_container.dart';
 import '../helpers/pump/pump_app.dart';
@@ -58,5 +60,39 @@ void main() {
     await settleJoining(tester);
 
     expect(creditRequestCount, 1);
+  });
+
+  testWidgets('the purchases SDK follows the account from the app start on '
+      'without any widget that shows it', (tester) async {
+    final gateway = FakePurchasesGateway();
+    final container = createContainer(
+      await createPreferences({PreferenceKeys.installed: true}),
+      clock: Clock(tester.binding.clock.now),
+      secureStorage: storedSession(shoppingListTestAccount.id),
+      incomingLinks: const Stream.empty(),
+      purchasesGateway: gateway,
+      overrides: [inBackground],
+    );
+    final server = FakeInvitationServer();
+    recordAuthenticationRequests(
+      container,
+      respondFromApi: (request) async =>
+          request.method == 'GET' && request.uri.path == '/v1/users/me'
+          ? jsonResponse({'id': shoppingListTestAccount.id})
+          : await server.respond(request),
+    );
+    await completeFirstSync(tester, container, shoppingListTestAccount);
+    final started = startApp(container);
+    await settleJoining(tester);
+    await started;
+    expect(gateway.customerId, shoppingListTestAccount.id);
+    expect(gateway.anonymous, isFalse);
+
+    await tester.runAsync(
+      container.read(signedInAccountProvider.notifier).signOutOfGoneAccount,
+    );
+    await settleJoining(tester);
+
+    expect(gateway.anonymous, isTrue);
   });
 }
