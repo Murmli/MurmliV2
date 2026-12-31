@@ -96,6 +96,9 @@ class SyncCommandHolds {
 
   void forget(Iterable<String> commandIds) {
     commandIds.forEach(_withdrawableRecords.remove);
+    if (_withdrawableRecords.isEmpty) {
+      _end = null;
+    }
     final heldRecordIds = {
       for (final record in _withdrawableRecords.values) record.recordId,
     };
