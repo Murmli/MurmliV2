@@ -1,3 +1,4 @@
+import { findReasonError } from "../shared/reason";
 import { readWholeNumber } from "../shared/whole-number";
 import type { CreditCorrection } from "./account";
 
@@ -8,9 +9,8 @@ export interface CreditCorrectionDraft {
 	readonly reason: string;
 }
 
-// The API refuses anything beyond these
+// The API refuses anything beyond it
 export const maximumAmount = 1_000_000;
-export const maximumReasonLength = 200;
 
 export const emptyDraft: CreditCorrectionDraft = {
 	direction: "",
@@ -41,16 +41,15 @@ export function readAmount(entry: string): number | null {
 export function readDraft({
 	direction,
 	amount: amountEntry,
-	reason: reasonEntry,
+	reason,
 }: CreditCorrectionDraft): CreditCorrection | null {
 	const amount = readAmount(amountEntry);
-	const reason = reasonEntry.trim();
-	return direction === "" ||
-		amount === null ||
-		reason === "" ||
-		reason.length > maximumReasonLength
+	return direction === "" || amount === null || findReasonError(reason) !== null
 		? null
-		: { amount: direction === "credit" ? amount : -amount, reason };
+		: {
+				amount: direction === "credit" ? amount : -amount,
+				reason: reason.trim(),
+			};
 }
 
 export function describeAmount(amount: number): string {

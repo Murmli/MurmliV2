@@ -28,6 +28,8 @@ import { replaceLostFocus } from "../../shared/lost-focus";
 import { Message } from "../../shared/message/message";
 import { NumberField } from "../../shared/number-field";
 import { ProgressMessage } from "../../shared/progress-message/progress-message";
+import { validateReason } from "../../shared/reason";
+import { ReasonField } from "../../shared/reason-field/reason-field";
 import {
 	AccountCreditsStore,
 	type CreditCorrectionOutcome,
@@ -38,7 +40,6 @@ import {
 	describeSignedAmount,
 	emptyDraft,
 	maximumAmount,
-	maximumReasonLength,
 	readAmount,
 	readDraft,
 } from "../credit-correction-value";
@@ -56,6 +57,7 @@ import {
 		Message,
 		NumberField,
 		ProgressMessage,
+		ReasonField,
 	],
 	providers: [AccountCreditsStore],
 	selector: "app-account-credits",
@@ -66,7 +68,6 @@ export class AccountCredits implements OnInit {
 	protected readonly accountStore = inject(AccountStore);
 	protected readonly describeAmount = describeAmount;
 	protected readonly maximumAmount = maximumAmount;
-	protected readonly maximumReasonLength = maximumReasonLength;
 	protected readonly status = signal<
 		"idle" | "checking" | "not-loaded" | "sending" | CreditCorrectionOutcome
 	>("idle");
@@ -106,13 +107,7 @@ export class AccountCredits implements OnInit {
 			validate(path.amount, ({ value }) =>
 				readAmount(value()) === null ? { kind: "not-allowed" } : undefined,
 			);
-			validate(path.reason, ({ value }) => {
-				const { length } = value().trim();
-				if (length === 0) {
-					return { kind: "missing" };
-				}
-				return length > maximumReasonLength ? { kind: "too-long" } : undefined;
-			});
+			validateReason(path.reason);
 		},
 		{
 			submission: {
