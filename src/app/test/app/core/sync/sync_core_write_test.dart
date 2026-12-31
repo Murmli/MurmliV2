@@ -271,6 +271,37 @@ void main() {
       expect(sentAfterSecondHold, [first, second]);
     });
 
+    test('keeps only its own hold after a longer hold was withdrawn', () async {
+      final withdrawnCommandId = await harness.setField(
+        testNote,
+        'server-note',
+        'checked',
+        hold: const Duration(seconds: 11),
+      );
+      expect(await withdrawRestoringOriginal(withdrawnCommandId), isTrue);
+
+      await harness.setField(testNote, 'server-note', 'again', hold: hold);
+
+      expect(harness.core.heldCommandsRemaining(), hold);
+    });
+
+    test('keeps only its own hold when the clock jumped back after an earlier '
+        'hold was sent', () async {
+      final sentCommandId = await harness.setField(
+        testNote,
+        'server-note',
+        'checked',
+        hold: hold,
+      );
+      harness.now = harness.now.add(hold);
+      expect(await runRoundSendingCommands(), [sentCommandId]);
+      harness.now = harness.now.subtract(const Duration(hours: 3));
+
+      await harness.setField(testNote, 'server-note', 'again', hold: hold);
+
+      expect(harness.core.heldCommandsRemaining(), hold);
+    });
+
     test('extendHold moves the end of every held command', () async {
       final commandId = await harness.setField(
         testNote,
