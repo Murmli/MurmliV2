@@ -281,9 +281,14 @@ public sealed partial class SyncMembership
             .Where(scope => scope.Id == scopeId)
             .Select(scope => scope.Kind)
             .SingleOrDefaultAsync(cancellationToken);
-        return kind is not null && registry.TryGetRoot(kind, out var root)
-            ? (kind, await root.ReadScopeLabelAsync(context, scopeId, cancellationToken))
-            : null;
+        if (kind is null || !registry.TryGetRoot(kind, out var root))
+        {
+            return null;
+        }
+
+        var label = await root.ReadScopeLabelAsync(context, scopeId, cancellationToken);
+        // Checked last: without a lock the scope may be deleted after the first statement, and the empty label would hide that
+        return await context.Set<SyncScope>().AnyAsync(scope => scope.Id == scopeId, cancellationToken) ? (kind, label) : null;
     }
 
     public Task<string?> RemoveMemberAsync(
