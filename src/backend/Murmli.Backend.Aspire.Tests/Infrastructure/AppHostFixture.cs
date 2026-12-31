@@ -6,6 +6,7 @@ using Aspire.Hosting;
 using Aspire.Hosting.ApplicationModel;
 using Aspire.Hosting.JavaScript;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 
 namespace Murmli.Backend.Aspire.Tests.Infrastructure;
 
@@ -15,6 +16,8 @@ public sealed class AppHostFixture : IAsyncLifetime
 
     public const string InitialAdminGoogleSubject = "100000000000000000001";
 
+    private const string AppleIssuer = "https://appleid.apple.com";
+
     private const string AppleKeyId = "murmli-test-apple-key";
 
     private readonly RSA appleKey = RSA.Create(2048);
@@ -22,26 +25,60 @@ public sealed class AppHostFixture : IAsyncLifetime
     // Stands in for RevenueCat, which the API asks to delete the customer of a deleted account
     private readonly WebApplication revenueCat = WebApplication.CreateSlimBuilder().Build();
 
+    private TaskCompletionSource? pendingRevenueCatFailure;
+
     public DistributedApplication App { get; private set; } = null!;
 
     public string CreateAppleToken(string audience, string subject)
     {
         var issuedAt = DateTimeOffset.UtcNow;
-        var header = Encode(new { alg = "RS256", kid = AppleKeyId });
-        var payload = Encode(
+        return CreateSignedToken(
             new
             {
-                iss = "https://appleid.apple.com",
+                iss = AppleIssuer,
                 aud = audience,
                 sub = subject,
                 iat = issuedAt.ToUnixTimeSeconds(),
                 exp = issuedAt.AddMinutes(10).ToUnixTimeSeconds(),
-            }
+            },
+            appleKey
         );
-        var signature = appleKey.SignData(Encoding.ASCII.GetBytes($"{header}.{payload}"), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
-        return $"{header}.{payload}.{Base64Url.EncodeToString(signature)}";
+    }
 
-        static string Encode<T>(T value) => Base64Url.EncodeToString(JsonSerializer.SerializeToUtf8Bytes(value));
+    public string CreateAppleNotification(
+        string audience,
+        string type,
+        string subject,
+        long eventTime,
+        bool eventsAsText = false,
+        RSA? signingKey = null
+    )
+    {
+        var events = new
+        {
+            type,
+            sub = subject,
+            event_time = eventTime,
+        };
+        return CreateSignedToken(
+            new
+            {
+                iss = AppleIssuer,
+                aud = audience,
+                iat = DateTimeOffset.UtcNow.ToUnixTimeSeconds(),
+                jti = Guid.NewGuid().ToString(),
+                events = eventsAsText ? JsonSerializer.Serialize(events) : (object)events,
+            },
+            signingKey ?? appleKey
+        );
+    }
+
+    // The returned task completes when the failure was delivered
+    public Task FailNextRevenueCatRequest()
+    {
+        var failure = new TaskCompletionSource();
+        pendingRevenueCatFailure = failure;
+        return failure.Task;
     }
 
     public async ValueTask InitializeAsync()
@@ -62,7 +99,16 @@ public sealed class AppHostFixture : IAsyncLifetime
             cancellationToken
         );
         revenueCat.Urls.Add("http://127.0.0.1:0");
-        revenueCat.Run(_ => Task.CompletedTask);
+        revenueCat.Run(context =>
+        {
+            if (Interlocked.Exchange(ref pendingRevenueCatFailure, null) is { } failure)
+            {
+                context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+                failure.SetResult();
+            }
+
+            return Task.CompletedTask;
+        });
         await revenueCat.StartAsync(cancellationToken);
         // The started API has the real AI provider and the real RevenueCat, no call may reach them
         appHost
@@ -94,6 +140,15 @@ public sealed class AppHostFixture : IAsyncLifetime
 
         await revenueCat.DisposeAsync();
         appleKey.Dispose();
+    }
+
+    private static string CreateSignedToken<TPayload>(TPayload payload, RSA signingKey)
+    {
+        var content = $"{Encode(new { alg = "RS256", kid = AppleKeyId })}.{Encode(payload)}";
+        var signature = signingKey.SignData(Encoding.ASCII.GetBytes(content), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        return $"{content}.{Base64Url.EncodeToString(signature)}";
+
+        static string Encode<T>(T value) => Base64Url.EncodeToString(JsonSerializer.SerializeToUtf8Bytes(value));
     }
 
     private string CreateAppleKeys()
