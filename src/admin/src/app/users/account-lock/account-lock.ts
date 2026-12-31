@@ -19,6 +19,7 @@ import { validateReason } from "../../shared/reason";
 import { ReasonField } from "../../shared/reason-field/reason-field";
 import type { ChangeFailure } from "../../shared/stored-change";
 import type { AccountAiLockStore } from "../account-ai-lock-store";
+import type { AccountLockStore } from "../account-lock-store";
 import { describeLockChange } from "../account-lock-value";
 import { AccountStore } from "../account-store";
 
@@ -43,8 +44,11 @@ export class AccountLock {
 	readonly lockedText = input.required<string>();
 	readonly unlockedText = input.required<string>();
 	readonly lockLabel = input.required<string>();
-	readonly liftHeading = input.required<string>();
-	readonly store = input.required<InstanceType<typeof AccountAiLockStore>>();
+	readonly liftLabel = input.required<string>();
+	readonly store =
+		input.required<
+			InstanceType<typeof AccountAiLockStore | typeof AccountLockStore>
+		>();
 	/** Whether the person may neither lock nor lift. */
 	readonly isBlocked = input.required<boolean>();
 	protected readonly account = inject(AccountStore).account;

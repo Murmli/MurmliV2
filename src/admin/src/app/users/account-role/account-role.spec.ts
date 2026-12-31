@@ -27,6 +27,7 @@ describe("AccountRole", () => {
 		balance: 100,
 		isPaidByOther: false,
 		isRefundLocked: false,
+		isLocked: false,
 	};
 	const ownAccountId = "3f1c0f5e-0000-4000-8000-0000000000ff";
 	const granted: AdminRoleChange = {

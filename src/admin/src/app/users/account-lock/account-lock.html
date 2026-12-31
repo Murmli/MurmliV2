@@ -1,4 +1,5 @@
 @let lock = store().details();
+@let changeLabel = lock?.isLocked ? liftLabel() : lockLabel();
 <section hlmCard class="gap-3">
 	<div hlmCardHeader>
 		<h2 #headingElement hlmCardTitle tabindex="-1" class="font-semibold outline-none">{{ heading() }}</h2>
@@ -28,7 +29,7 @@
 								Es ist unklar, ob die Änderung gespeichert wurde. Lade den Stand neu, bevor du es noch einmal versuchst.
 							}
 							@case ("conflict-not-loaded") {
-								Die Sperre wurde inzwischen geändert, der aktuelle Stand konnte aber nicht geladen werden. Es wurde nichts gespeichert.
+								Das Konto wurde inzwischen geändert, der aktuelle Stand konnte aber nicht geladen werden. Es wurde nichts gespeichert.
 							}
 							@default {
 								Die Sperre konnte nicht neu geladen werden. Diese Seite zeigt vielleicht einen alten Stand.
@@ -36,13 +37,21 @@
 						}
 					</p>
 				}
-				<button hlmBtn type="button" variant="outline" [attr.aria-disabled]="store().isLoading()" (click)="load()">{{ lock ? "Stand neu laden" : "Erneut versuchen" }}</button>
+				@let loadLabel = lock ? "Stand neu laden" : "Erneut versuchen";
+				<button hlmBtn type="button" variant="outline" [attr.aria-label]="loadLabel + ': ' + heading()" [attr.aria-disabled]="store().isLoading()" (click)="load()">{{ loadLabel }}</button>
 			} @else if (!lock) {
 				<app-progress-message>Die Sperre wird geladen.</app-progress-message>
 			} @else if (isBlocked()) {
+				@switch (status()) {
+					@case ("conflict")
+					@case ("conflict-not-loaded")
+					@case ("failed") {
+						<p role="alert" appMessage="warning">Das Konto wurde inzwischen geändert. Hier steht der aktuelle Stand, es wurde nichts gespeichert.</p>
+					}
+				}
 				<ng-content select="[blockedReason]" />
 			} @else {
-				<form [formRoot]="reasonForm" class="flex w-full max-w-xl flex-col gap-4">
+				<form [formRoot]="reasonForm" class="flex w-full max-w-xl flex-col gap-4" [attr.aria-label]="changeLabel">
 					<app-reason-field hint="In der App sieht die Person sie nie, sie steht nur hier im Admin-Bereich." [field]="reasonForm" [isRefused]="isRefused()" />
 					@switch (status()) {
 						@case ("saving") {
@@ -51,7 +60,7 @@
 						@case ("conflict")
 						@case ("conflict-not-loaded") {
 							<p role="alert" appMessage="warning">
-								Die Sperre wurde inzwischen geändert. Hier steht der aktuelle Stand, es wurde nichts gespeichert. Deine Begründung ist noch da, entscheide neu.
+								Das Konto wurde inzwischen geändert. Hier steht der aktuelle Stand, es wurde nichts gespeichert. Deine Begründung ist noch da, entscheide neu.
 							</p>
 						}
 						@case ("failed")
@@ -60,10 +69,10 @@
 						}
 					}
 					<div>
-						<button hlmBtn type="submit" [attr.aria-disabled]="status() === 'saving'">{{ lock.isLocked ? "Sperre aufheben" : lockLabel() }}</button>
+						<button hlmBtn type="submit" [attr.aria-disabled]="status() === 'saving'">{{ changeLabel }}</button>
 					</div>
 				</form>
-				<app-confirm-dialog [heading]="lock.isLocked ? liftHeading() : lockLabel() + '?'" [confirmLabel]="lock.isLocked ? 'Aufheben' : 'Sperren'">
+				<app-confirm-dialog [heading]="changeLabel + '?'" [confirmLabel]="lock.isLocked ? 'Aufheben' : 'Sperren'">
 					<p class="font-semibold wrap-anywhere">{{ account()?.displayName ?? "Ohne Anzeigenamen" }}</p>
 					<p class="font-mono text-xs/5 break-all text-muted-foreground">{{ account()?.accountId }}</p>
 					<dl class="confirmation-details my-3">

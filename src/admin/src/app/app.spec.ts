@@ -44,6 +44,7 @@ describe("App", () => {
 		balance: 100,
 		isPaidByOther: false,
 		isRefundLocked: false,
+		isLocked: false,
 	};
 	let backend: HttpTestingController;
 	let page: HTMLElement;

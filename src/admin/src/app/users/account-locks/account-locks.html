@@ -1,21 +1,59 @@
+@let account = accountStore.account();
 <app-account-lock
 	heading="KI"
 	lockedText="Die KI ist für dieses Konto gesperrt."
-	unlockedText="Die KI ist für dieses Konto nicht gesperrt."
+	[unlockedText]="account?.isLocked ? 'Die KI hat keine eigene Sperre, ist aber mit dem ganzen Konto gesperrt.' : 'Die KI ist für dieses Konto nicht gesperrt.'"
 	lockLabel="KI sperren"
-	liftHeading="Sperre der KI aufheben?"
+	liftLabel="Sperre der KI aufheben"
 	[store]="aiLock"
 	[isBlocked]="accountStore.isOwnAccount()"
 >
 	<p lockEffect>
-		Für dieses Konto startet kein neuer Auftrag an die KI, ein laufender endet noch. Seine Einträge bleiben, wie sie eingegeben wurden, auch die jetzt wartenden. Alles andere geht weiter: anmelden, Listen führen und teilen, das Konto löschen.
+		Für dieses Konto startet kein neuer Auftrag an die KI, ein laufender endet noch. Seine Einträge bleiben, wie sie eingegeben wurden, auch die jetzt wartenden.
+		@if (account?.isLocked) {
+			Die Sperre des ganzen Kontos bleibt bestehen.
+		} @else {
+			Alles andere geht weiter: anmelden, Listen führen und teilen, das Konto löschen.
+		}
 	</p>
-	<p liftEffect>Die KI gilt danach wieder für neue Einträge. Nachgeholt wird nichts.</p>
+	<p liftEffect>
+		@if (account?.isLocked) {
+			Solange das ganze Konto gesperrt ist, startet trotzdem kein Auftrag an die KI. Danach gilt sie wieder für neue Einträge. Nachgeholt wird nichts.
+		} @else {
+			Die KI gilt danach wieder für neue Einträge. Nachgeholt wird nichts.
+		}
+	</p>
 	<p blockedReason class="text-muted-foreground">
 		Die KI des eigenen Kontos kannst du weder sperren noch freigeben. So hebt niemand eine Sperre bei sich selbst auf.
 	</p>
 </app-account-lock>
-@if (accountStore.account()?.isRefundLocked) {
+<app-account-lock
+	heading="Ganzes Konto"
+	lockedText="Dieses Konto ist gesperrt, auch für die KI."
+	unlockedText="Dieses Konto ist nicht gesperrt."
+	lockLabel="Konto sperren"
+	liftLabel="Sperre des Kontos aufheben"
+	[store]="accountLock"
+	[isBlocked]="accountStore.isOwnAccount() || isLockPreventedByRole()"
+>
+	<div lockEffect class="grid gap-3">
+		<p>Das Konto kann danach nur noch lesen, auch in geteilten Listen. Es startet kein neuer Auftrag an die KI, ein laufender endet noch.</p>
+		<p>
+			Weiter möglich sind: anmelden, eine Liste verlassen, die eigene Liste löschen, ein Mitglied entfernen, eine Einladung widerrufen, das Teilen beenden, den Besitz abgeben, Angebote und Beitritte zurückziehen oder ablehnen, die Abo-Teilung verlassen und das Konto löschen. Andere Mitglieder nutzen geteilte Listen weiter.
+		</p>
+	</div>
+	<p liftEffect>
+		Das Konto kann danach wieder alles, was es ohne Sperre darf. Was der Server inzwischen abgelehnt hat, bleibt abgelehnt, und für die KI wird nichts nachgeholt. Gilt daneben eine Sperre der KI oder nach einer Erstattung, bleibt sie bestehen.
+	</p>
+	<p blockedReason class="text-muted-foreground">
+		@if (accountStore.isOwnAccount()) {
+			Das eigene Konto kannst du weder sperren noch freigeben. So hebt niemand eine Sperre bei sich selbst auf.
+		} @else {
+			Dieses Konto hat die Rolle <span class="font-mono">admin</span>. Entziehe ihm zuerst die <a class="link" routerLink="../rolle">Rolle</a>, dann lässt es sich sperren.
+		}
+	</p>
+</app-account-lock>
+@if (account?.isRefundLocked) {
 	<section hlmCard class="gap-3">
 		<div hlmCardHeader>
 			<h2 hlmCardTitle class="font-semibold">Nach einer Erstattung</h2>

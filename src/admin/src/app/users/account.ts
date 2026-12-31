@@ -6,6 +6,8 @@ export interface Account {
 	readonly balance: number;
 	readonly isPaidByOther: boolean;
 	readonly isRefundLocked: boolean;
+	/** The whole account, by hand. Independent of the lock after a refund. */
+	readonly isLocked: boolean;
 }
 
 export interface AccountSearchResult {
@@ -29,7 +31,7 @@ export interface AccountRole {
 	readonly changes: readonly AdminRoleChange[];
 }
 
-/** Of a lock that a person sets by hand. The one after a refund is `isRefundLocked` of the account. */
+/** Of a lock that a person sets by hand, on the AI or on the whole account. */
 export interface AccountLockChange {
 	readonly isLocked: boolean;
 	readonly reason: string;
@@ -41,6 +43,11 @@ export interface AccountLockDetails {
 	readonly isLocked: boolean;
 	/** The newest first. */
 	readonly changes: readonly AccountLockChange[];
+}
+
+/** An account with the role cannot be locked. */
+export interface WholeAccountLockDetails extends AccountLockDetails {
+	readonly hasAdminRole: boolean;
 }
 
 /** A negative amount is a deduction. */
