@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:app/app/core/authentication/account.dart';
-import 'package:app/app/core/logging/talker_provider.dart';
 import 'package:app/app/core/purchases/report/purchase_report_progress.dart';
 import 'package:app/app/core/purchases/report/purchase_reporter_provider.dart';
 import 'package:app/app/core/purchases/sdk/purchases_failure.dart';
@@ -19,6 +18,7 @@ import 'package:purchases_flutter/purchases_flutter.dart';
 
 import '../../../../../helpers/authentication.dart';
 import '../../../../../helpers/fakes/purchases_gateway.dart';
+import '../../../../../helpers/provider_container.dart';
 import '../../../../../helpers/pump/pump_app.dart';
 import '../../credits_test_setup.dart' show Answer;
 
@@ -64,7 +64,6 @@ class RecordingPurchaseReporter extends PurchaseReporter {
   void reportCompleted(CustomerSubscription customer) => reported.add(customer);
 }
 
-/// The signed-in app with the credits page open and a purchases page on it.
 class SubscriptionPageApp {
   SubscriptionPageApp(
     this.tester, {
@@ -117,8 +116,5 @@ class SubscriptionPageApp {
     await tester.pumpAndSettle();
   }
 
-  String log() => [
-    for (final entry in container.read(talkerProvider).history)
-      '${entry.generateTextMessage()} ${entry.exception} ${entry.error}',
-  ].join('\n');
+  String log() => logOf(container);
 }

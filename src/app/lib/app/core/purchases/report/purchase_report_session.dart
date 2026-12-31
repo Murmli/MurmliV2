@@ -59,7 +59,6 @@ class PurchaseReportSession {
 
   void dispose() => _timer?.cancel();
 
-  /// For the customer data that a finished purchase or restore brought.
   void reportCompleted(CustomerSubscription customer) {
     if (!_isCurrent()) {
       return;

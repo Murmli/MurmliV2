@@ -5,7 +5,6 @@ import 'package:app/app/core/api/problems/api_failure_reader.dart';
 import 'package:app/app/core/authentication/confirmed_account_id_provider.dart';
 import 'package:app/app/core/authentication/signed_in_account_provider.dart';
 import 'package:app/app/core/lifecycle/app_foreground_provider.dart';
-import 'package:app/app/core/logging/talker_provider.dart';
 import 'package:app/app/core/network/network_available_provider.dart';
 import 'package:app/app/core/storage/preference_keys.dart';
 import 'package:clock/clock.dart';
@@ -17,6 +16,7 @@ import '../../../helpers/authentication.dart';
 import '../../../helpers/fakes/http_client_adapter.dart';
 import '../../../helpers/preferences.dart';
 import '../../../helpers/provider_container.dart';
+import '../../features/credits/credits_test_setup.dart' show withoutNetwork;
 
 void main() {
   late ProviderContainer container;
@@ -84,12 +84,6 @@ void main() {
     container.read(networkAvailableProvider.notifier).state = isAvailable;
     await pumpEventQueue();
   }
-
-  Future<ResponseBody> withoutNetwork(RequestOptions request) async =>
-      throw DioException.connectionError(
-        requestOptions: request,
-        reason: 'no network',
-      );
 
   test('a restored session has a confirmed id only once the API answered with '
       'it, and occasions afterwards send nothing', () async {
@@ -237,10 +231,7 @@ void main() {
     answer = (_) async => jsonResponse({'id': 'new-account'});
     await startRestored();
 
-    final log = [
-      for (final entry in container.read(talkerProvider).history)
-        '${entry.generateTextMessage()} ${entry.exception} ${entry.error}',
-    ].join('\n');
+    final log = logOf(container);
     expect(log, contains('/v1/users/me 200'));
     expect(log, isNot(contains(accountId)));
     expect(log, isNot(contains('new-account')));

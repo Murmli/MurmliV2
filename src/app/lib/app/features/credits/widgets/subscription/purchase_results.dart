@@ -1,6 +1,7 @@
 import 'package:talker/talker.dart';
 
 import '../../../../core/purchases/report/purchase_reporter_provider.dart';
+import '../../../../core/purchases/sdk/log_purchases_failure.dart';
 import '../../../../core/purchases/sdk/purchases_failure.dart';
 import '../../../../core/purchases/subscription/customer_subscription.dart';
 import '../../models/subscription/purchase_notice.dart';
@@ -13,7 +14,6 @@ class PurchaseResults {
   final PurchaseReporter _reporter;
   final Talker _talker;
 
-  /// What to explain about the last purchase or restore.
   PurchaseNotice? get notice => _notice;
   PurchaseNotice? _notice;
 
@@ -22,7 +22,7 @@ class PurchaseResults {
     try {
       _reporter.reportCompleted(readCustomer());
     } on PurchasesFailure catch (failure) {
-      _log('result', failure);
+      warnOfPurchasesFailure(_talker, 'result', failure);
     }
   }
 
@@ -30,9 +30,10 @@ class PurchaseResults {
 
   void fail(PurchasesFailure failure, {required bool isRestore}) {
     _notice = purchaseNoticeOf(failure, isRestore: isRestore);
-    _log(isRestore ? 'restore' : 'purchase', failure);
+    warnOfPurchasesFailure(
+      _talker,
+      isRestore ? 'restore' : 'purchase',
+      failure,
+    );
   }
-
-  void _log(String step, PurchasesFailure failure) =>
-      _talker.warning('Purchases $step failed: ${failure.code}');
 }

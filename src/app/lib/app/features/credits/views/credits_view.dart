@@ -35,7 +35,6 @@ class CreditsView extends HookWidget {
     super.key,
   });
 
-  /// Shows in every [state], because it does not depend on the credits.
   final Widget subscriptionCard;
   final CreditsState state;
 

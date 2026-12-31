@@ -6,8 +6,7 @@ import '../api/api_client_provider.dart';
 import '../api/problems/api_failure.dart';
 import '../api/requests/api_request_result.dart';
 import '../api/requests/send_api_request.dart';
-import '../lifecycle/app_foreground_provider.dart';
-import '../network/network_available_provider.dart';
+import '../lifecycle/listen_for_return.dart';
 import '../time/clock_provider.dart';
 import '../time/server_wait.dart';
 import 'account.dart';
@@ -29,17 +28,7 @@ class ConfirmedAccountId extends _$ConfirmedAccountId {
     _unconfirmedAccount = null;
     _runningRequest = null;
     _serverWait = ServerWait(ref.watch(appClockProvider));
-    ref
-      ..listen(appForegroundProvider, (_, isForeground) {
-        if (isForeground) {
-          unawaited(retry());
-        }
-      })
-      ..listen(networkAvailableProvider, (previous, isAvailable) {
-        if (previous == false && isAvailable) {
-          unawaited(retry());
-        }
-      });
+    listenForReturn(ref, () => unawaited(retry()));
     if (account == null || account.isConfirmed) {
       return account?.id;
     }

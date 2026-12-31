@@ -1,6 +1,5 @@
 import 'package:app/app/core/authentication/signed_in_account_provider.dart';
 import 'package:app/app/core/lifecycle/app_foreground_provider.dart';
-import 'package:app/app/core/logging/talker_provider.dart';
 import 'package:app/app/core/network/network_available_provider.dart';
 import 'package:app/app/core/purchases/sdk/purchases_failure.dart';
 import 'package:app/app/core/purchases/sdk/purchases_gateway.dart';
@@ -111,8 +110,5 @@ class PurchasesAccountSetup {
         subscription: subscription.statusAt(now)!,
       );
 
-  String log() => [
-    for (final entry in container.read(talkerProvider).history)
-      '${entry.generateTextMessage()} ${entry.exception} ${entry.error}',
-  ].join('\n');
+  String log() => logOf(container);
 }

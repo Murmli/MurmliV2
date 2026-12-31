@@ -4,7 +4,6 @@ import 'package:app/app/core/account_status/account_status.dart';
 import 'package:app/app/core/authentication/signed_in_account_provider.dart';
 import 'package:app/app/core/database/app_database.dart';
 import 'package:app/app/core/lifecycle/app_foreground_provider.dart';
-import 'package:app/app/core/logging/talker_provider.dart';
 import 'package:app/app/core/network/network_available_provider.dart';
 import 'package:app/app/core/purchases/report/purchase_report_progress.dart';
 import 'package:app/app/core/purchases/report/purchase_report_random_provider.dart';
@@ -183,10 +182,7 @@ class PurchaseReportTestApp {
   List<PurchaseReportRow> storedReports() =>
       settle(async, database.select(database.purchaseReports).get());
 
-  String log() => [
-    for (final entry in container.read(talkerProvider).history)
-      '${entry.generateTextMessage()} ${entry.exception} ${entry.error}',
-  ].join('\n');
+  String log() => logOf(container);
 
   Future<ResponseBody> _respond(RequestOptions request) async {
     requests.add('${request.method} ${request.uri.path} $signedInId');

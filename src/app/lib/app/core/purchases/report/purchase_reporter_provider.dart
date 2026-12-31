@@ -61,7 +61,6 @@ class PurchaseReporter extends _$PurchaseReporter {
   void reportCompleted(CustomerSubscription customer) =>
       _session?.reportCompleted(customer);
 
-  /// For an opened page that shows the state and for trying again there.
   void reportNow() => _session?.reportNow();
 
   /// Tries once to send a report the backend has not accepted yet, because

@@ -78,3 +78,8 @@ ProviderContainer createContainer(
     ],
   );
 }
+
+String logOf(ProviderContainer container) => [
+  for (final entry in container.read(talkerProvider).history)
+    '${entry.generateTextMessage()} ${entry.exception} ${entry.error}',
+].join('\n');
