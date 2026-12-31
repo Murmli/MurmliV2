@@ -71,6 +71,10 @@ dependencies:
   google_sign_in_android: ^7.2.20
   google_sign_in_platform_interface: ^3.1.0
 
+  # Purchases
+  purchases_flutter: ^12.6.2
+  purchases_ui_flutter: ^12.6.2
+
   # Crash Reporting
   sentry_flutter: ^10.10.0
   clock: ^1.1.3

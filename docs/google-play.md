@@ -12,6 +12,9 @@ Signieren der Android-App und Auslieferung über Google Play. Flavors und App-ID
 - Die Einrichtungsaufgaben im Dashboard bleiben offen, solange die App nur intern getestet wird: Dann prüft Google das erste interne Release nicht. Sind sie erledigt, geht das erste Release in die Prüfung (Stunden bis sieben Tage).
 - Google-Cloud-Projekt „Murmli Google Play“ mit der Google Play Android Developer API und dem Service-Account `google-play-upload` ohne IAM-Rollen, mit JSON-Schlüssel ([ersetzen](#service-account-schlüssel-ersetzen)). Die Standardrichtlinie neuer Google-Cloud-Organisationen verbietet solche Schlüssel, für dieses Projekt ist „Disable service account key creation“ überschrieben (braucht die Rolle „Organization Policy Administrator“).
 - Der Service-Account ist in der Play Console unter „Users and permissions“ eingeladen, ohne Kontoberechtigungen, mit der App-Berechtigung „Release apps to testing tracks“ nur für „Murmli Dev“. Neue Berechtigungen greifen in der API erst nach bis zu 24 Stunden.
+- Die Berechtigung `com.android.vending.BILLING` kommt ohne eigenen Eintrag über die Play Billing Library des SDK von RevenueCat ins zusammengeführte Manifest. Abos lässt Google Play erst anlegen, wenn ein Build mit ihr hochgeladen ist.
+- RevenueCat bekommt einen eigenen Service-Account, getrennt von dem für Uploads und bewusst weitreichender, weil RevenueCat diese Rechte verlangt. Jede Umgebung hat ihren eigenen, im Google-Cloud-Projekt dieser Umgebung.
+- Tester des internen Tests müssen als Lizenztester eingetragen sein, bevor dort ein Abo kaufbar ist, sonst zahlen sie echtes Geld.
 - `production`: [`production` bauen](#production-bauen).
 
 ## Build in der CI
