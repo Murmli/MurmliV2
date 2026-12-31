@@ -64,7 +64,7 @@ void main() {
       purchasesAccountProvider,
       (_, next) => states.add(next),
     );
-    await setup.refresh();
+    await setup.returnToForeground();
 
     expect(setup.gateway.calls, ['read', 'read fresh']);
     expect(states, [
@@ -107,6 +107,24 @@ void main() {
     await setup.refresh();
 
     expect(setup.state(), setup.usableWith(setup.gateway.subscription));
+  });
+
+  test('a refresh shows a cancellation that the cache of the SDK does not know '
+      'yet, a return to the app reads the cache', () async {
+    await setup.start();
+    final cached = setup.gateway.subscription = subscribed(
+      requestedAt: setup.now,
+    );
+    await setup.signInAs('a');
+    final cancelled = setup.gateway.freshSubscription = CustomerSubscription(
+      requestedAt: setup.now.add(const Duration(seconds: 1)),
+      latest: cached.latest!.copyWith(isCancelled: true),
+    );
+
+    await setup.returnToForeground();
+    expect(setup.state(), setup.usableWith(cached));
+    await setup.refresh();
+    expect(setup.state(), setup.usableWith(cancelled));
   });
 
   test('the text of a state names no dates', () async {

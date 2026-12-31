@@ -1,10 +1,15 @@
 import 'package:app/app/core/authentication/signed_in_account_provider.dart';
+import 'package:app/app/core/database/app_database.dart';
+import 'package:app/app/core/purchases/report/purchase_report_progress.dart';
+import 'package:app/app/core/purchases/report/purchase_reporter_provider.dart';
 import 'package:app/app/core/storage/preference_keys.dart';
 import 'package:app/app/core/sync/sync_core.dart';
 import 'package:app/app/start_app.dart';
 import 'package:clock/clock.dart';
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../helpers/account_statuses.dart';
 import '../helpers/authentication.dart';
 import '../helpers/fakes/purchases_gateway.dart';
 import '../helpers/preferences.dart';
@@ -12,6 +17,7 @@ import '../helpers/provider_container.dart';
 import '../helpers/pump/pump_app.dart';
 import '../helpers/shopping_list/invitations.dart';
 import '../helpers/shopping_list/shopping_list_tab.dart';
+import 'core/sync/sync_test_setup.dart';
 import 'features/credits/credits_test_setup.dart';
 import 'features/shopping_list/data/items/drift_shopping_item_repository_test.dart'
     show listId, serverItem;
@@ -94,5 +100,64 @@ void main() {
     await settleJoining(tester);
 
     expect(gateway.anonymous, isTrue);
+  });
+
+  testWidgets('an open purchase report is sent from the app start on and '
+      'fetches the credits once confirmed', (tester) async {
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final container = createContainer(
+      await createPreferences({PreferenceKeys.installed: true}),
+      clock: Clock(tester.binding.clock.now),
+      secureStorage: storedSession(shoppingListTestAccount.id),
+      incomingLinks: const Stream.empty(),
+      database: database,
+      overrides: [inBackground],
+    );
+    final server = FakeInvitationServer()
+      ..scopes = [
+        scopeBlock(
+          personalScopeId,
+          fullState: true,
+          records: [accountStatusRecord(subscriptionStatus)],
+        ),
+      ];
+    final requests = <String>[];
+    recordAuthenticationRequests(
+      container,
+      respondFromApi: (request) async {
+        requests.add('${request.method} ${request.uri.path}');
+        return switch (request.uri.path) {
+          '/v1/users/me/purchases' => jsonResponse({
+            'subscriptionChanged': true,
+          }),
+          '/v1/credits' => jsonResponse(creditsBody(balance: 12)),
+          _ => await server.respond(request),
+        };
+      },
+    );
+    await completeFirstSync(tester, container, shoppingListTestAccount);
+    await tester.runAsync(
+      () => database
+          .into(database.purchaseReports)
+          .insert(
+            PurchaseReportsCompanion.insert(
+              awaitsConfirmation: true,
+              takesLonger: false,
+            ),
+          ),
+    );
+    final started = startApp(container);
+    await settleJoining(tester);
+    await started;
+
+    expect(
+      container.read(purchaseReporterProvider),
+      PurchaseReportProgress.none,
+    );
+    expect(
+      requests,
+      containsAllInOrder(['POST /v1/users/me/purchases', 'GET /v1/credits']),
+    );
   });
 }

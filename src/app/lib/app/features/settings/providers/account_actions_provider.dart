@@ -2,6 +2,8 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../core/authentication/signed_in_account_provider.dart';
 import '../../../core/haptics/haptics_enabled_provider.dart';
+import '../../../core/purchases/report/purchase_report_store_provider.dart';
+import '../../../core/purchases/report/purchase_reporter_provider.dart';
 import '../../../core/storage/preference_keys.dart';
 import '../../../core/storage/shared_preferences_provider.dart';
 import '../../shopping_list/providers/items/longer_deletion_undo_provider.dart';
@@ -39,6 +41,7 @@ class AccountActions extends _$AccountActions {
 
   Future<AccountDeletionResult> delete() =>
       _whileRunning(AccountAction.deletion, () async {
+        await _reportOpenPurchase();
         final result = await ref
             .read(signedInAccountProvider.notifier)
             .deleteAccount();
@@ -50,6 +53,14 @@ class AccountActions extends _$AccountActions {
         }
         return result;
       });
+
+  Future<void> _reportOpenPurchase() async {
+    final account = ref.read(signedInAccountProvider);
+    if (account != null &&
+        await ref.read(purchaseReportStoreProvider).read(account.id) != null) {
+      await ref.read(purchaseReporterProvider.notifier).reportBeforeDeletion();
+    }
+  }
 
   Future<void> _removeDeviceData() async {
     final preferences = ref.read(sharedPreferencesProvider);

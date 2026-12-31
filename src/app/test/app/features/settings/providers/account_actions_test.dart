@@ -1,0 +1,111 @@
+import 'package:app/app/core/authentication/signed_in_account_provider.dart';
+import 'package:app/app/features/settings/providers/account_actions_provider.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../../../helpers/authentication.dart';
+import '../../../core/purchases/report/purchase_report_test_setup.dart';
+import '../../../core/sync/live/sync_scheduler_test_setup.dart' show settle;
+import '../../credits/credits_test_setup.dart' show unavailable;
+
+const _report = 'POST /v1/users/me/purchases $accountId';
+const _deletion = 'DELETE /v1/users/me $accountId';
+
+extension on PurchaseReportTestApp {
+  /// Leaves a report the backend has not accepted.
+  void startWithOpenReport() {
+    start();
+    answerPurchase = unavailable;
+    purchase();
+    elapse(const Duration(milliseconds: 100));
+    requests.clear();
+  }
+
+  AccountDeletionResult delete({
+    Duration within = const Duration(milliseconds: 100),
+  }) {
+    final deletion = container.read(accountActionsProvider.notifier).delete();
+    elapse(within);
+    return settle(async, deletion);
+  }
+
+  Iterable<String> get requestsUntilDeletion =>
+      requests.take(requests.indexOf(_deletion) + 1);
+}
+
+void main() {
+  purchaseReportTest('deleting the account reports an open purchase first and '
+      'leaves nothing of it', (app) {
+    app
+      ..startWithOpenReport()
+      ..answerPurchase = accept;
+
+    expect(app.delete(), AccountDeletionResult.deleted);
+
+    expect(app.requestsUntilDeletion, [_report, _deletion]);
+    app.elapse(const Duration(minutes: 1));
+    expect(app.storedReports(), isEmpty);
+    expect(app.requests, hasLength(2));
+  });
+
+  for (final (description, answer, within) in [
+    ('fails', unavailable, const Duration(milliseconds: 100)),
+    ('stays unanswered', leaveUnanswered, const Duration(seconds: 61)),
+  ]) {
+    purchaseReportTest('the account is deleted even when the report '
+        '$description', (app) {
+      app
+        ..startWithOpenReport()
+        ..answerPurchase = answer;
+
+      expect(app.delete(within: within), AccountDeletionResult.deleted);
+
+      expect(app.requests.where((request) => request == _report), hasLength(1));
+      expect(app.storedReports(), isEmpty);
+    });
+  }
+
+  purchaseReportTest('the deletion waits for a running report instead of '
+      'sending a second one', (app) {
+    Future<ResponseBody> acceptSlowly(RequestOptions request) async {
+      await Future<void>.delayed(const Duration(seconds: 5));
+      return accept(request);
+    }
+
+    app
+      ..start()
+      ..requests.clear()
+      ..answerPurchase = acceptSlowly
+      ..purchase()
+      ..elapse(const Duration(seconds: 1));
+    expect(app.requests, [_report]);
+
+    app.delete(within: const Duration(seconds: 5));
+    expect(app.requests.where((request) => request == _report), hasLength(1));
+    expect(app.requests, contains(_deletion));
+  });
+
+  purchaseReportTest('no report is sent while the server asks to '
+      'wait', (app) {
+    app
+      ..start()
+      ..answerPurchase = problem(429, 'rate-limited', retryAfterSeconds: 30)
+      ..purchase()
+      ..elapse(const Duration(milliseconds: 100))
+      ..requests.clear()
+      ..delete();
+
+    expect(app.requests, [_deletion]);
+  });
+
+  purchaseReportTest('an accepted report is not sent again', (app) {
+    app
+      ..start()
+      ..purchase()
+      ..elapse(const Duration(milliseconds: 100))
+      ..requests.clear()
+      ..delete();
+
+    expect(app.requests, [_deletion]);
+  });
+}

@@ -186,12 +186,41 @@ void main() {
     await setup.start();
     setup.gateway.pendingLogIn = Completer();
     await setup.signInAs('a');
-    final attempts = [setup.refresh(), setup.refresh()];
     await setup.returnToForeground();
+    await setup.returnToNetwork();
     setup.gateway.pendingLogIn!.complete();
-    await Future.wait(attempts);
+    await pumpEventQueue();
 
     expect(setup.gateway.calls, ['language de', 'logIn a']);
+  });
+
+  test('refreshes during an attempt share one fresh read after it', () async {
+    setup.gateway.customerId = 'before-hot-restart';
+    await setup.start();
+    setup.gateway.pendingLogIn = Completer();
+    await setup.signInAs('a');
+    final refreshes = [setup.refresh(), setup.refresh()];
+    await setup.returnToForeground();
+    setup.gateway.pendingLogIn!.complete();
+    await Future.wait(refreshes);
+    await pumpEventQueue();
+
+    expect(setup.gateway.calls, ['language de', 'logIn a', 'read fresh']);
+  });
+
+  test('a refresh that waited through a change of the account reads '
+      'nothing', () async {
+    setup.gateway.customerId = 'before-hot-restart';
+    await setup.start();
+    final pending = setup.gateway.pendingLogIn = Completer();
+    await setup.signInAs('a');
+    final refresh = setup.refresh();
+    await setup.session().signOut();
+    pending.complete();
+    await refresh;
+
+    expect(setup.gateway.calls, ['language de', 'logIn a']);
+    expect(setup.state(), unavailableAccount);
   });
 
   test('the language of the SDK follows the app once it is '

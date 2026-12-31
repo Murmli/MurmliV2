@@ -9,11 +9,11 @@ import '../../authentication/signed_in_account_provider.dart';
 import '../../build_mode/debug_build_provider.dart';
 import '../../concurrency/serial_queue.dart';
 import '../../flavor/flavor_provider.dart';
-import '../../lifecycle/app_foreground_provider.dart';
+import '../../lifecycle/listen_for_return.dart';
 import '../../localization/effective_language_code_provider.dart';
 import '../../logging/talker_provider.dart';
-import '../../network/network_available_provider.dart';
 import '../../time/clock_provider.dart';
+import '../sdk/log_purchases_failure.dart';
 import '../sdk/purchases_api_key.dart';
 import '../sdk/purchases_failure.dart';
 import '../sdk/purchases_gateway_provider.dart';
@@ -32,6 +32,7 @@ class PurchasesAccount extends _$PurchasesAccount {
   var _isSdkUsable = false;
   CustomerSubscription? _known;
   Future<void>? _runningAttempt;
+  Future<void>? _waitingRefresh;
 
   @override
   PurchasesAccountState build() {
@@ -39,48 +40,58 @@ class PurchasesAccount extends _$PurchasesAccount {
     _account = account;
     _isSdkUsable = false;
     _known = null;
+    _waitingRefresh = null;
     ref
       ..onDispose(ref.watch(purchasesGatewayProvider).listen(_onReport))
-      ..listen(appForegroundProvider, (_, isForeground) {
-        if (isForeground) {
-          unawaited(refresh());
-        }
-      })
-      ..listen(networkAvailableProvider, (previous, isAvailable) {
-        if (previous == false && isAvailable) {
-          unawaited(refresh());
-        }
-      })
-      ..listen(
-        effectiveLanguageCodeProvider,
-        (_, _) => unawaited(_sdkChanges.add(_updateLanguage)),
-      );
+      ..listen(effectiveLanguageCodeProvider, (_, _) {
+        unawaited(_sdkChanges.add(_updateLanguage));
+      });
+    listenForReturn(ref, _onOccasion);
     if (account == null &&
         ref.read(signedInAccountProvider.notifier).lastEndReason ==
             SessionEndReason.accountMayBeDeleted) {
       unawaited(_sdkChanges.add(_reset));
     }
-    _runningAttempt = account == null ? null : _attempt(account);
+    _runningAttempt = account == null
+        ? null
+        : _attempt(account, isFresh: false);
     return _currentState();
   }
 
-  /// Completes when the running attempt, or the one this call starts, has
-  /// ended with any result, and at once when nobody is signed in.
+  /// Reads past the cache of the SDK, which can be minutes behind a purchase
+  /// or a cancellation. Completes with any result, and at once when nobody is
+  /// signed in. Calls during a running attempt share the read after it.
   Future<void> refresh() {
+    final account = _account;
+    final runningAttempt = _runningAttempt;
+    if (runningAttempt == null) {
+      return _waitingRefresh ?? _startAttempt(isFresh: true);
+    }
+    return _waitingRefresh ??= runningAttempt.whenComplete(() async {
+      if (_isSignedIn(account)) {
+        _waitingRefresh = null;
+        await _startAttempt(isFresh: true);
+      }
+    });
+  }
+
+  void _onOccasion() {
+    if (_runningAttempt == null && _waitingRefresh == null) {
+      unawaited(_startAttempt(isFresh: false));
+    }
+  }
+
+  Future<void> _startAttempt({required bool isFresh}) {
     final account = _account;
     if (account == null || !_isSignedIn(account)) {
       return Future.value();
     }
-    final runningAttempt = _runningAttempt;
-    if (runningAttempt != null) {
-      return runningAttempt;
-    }
-    final attempt = _runningAttempt = _attempt(account);
+    final attempt = _runningAttempt = _attempt(account, isFresh: isFresh);
     state = _currentState();
     return attempt;
   }
 
-  Future<void> _attempt(Account account) async {
+  Future<void> _attempt(Account account, {required bool isFresh}) async {
     try {
       final subscriptionOfLogIn = _isSdkUsable
           ? null
@@ -89,11 +100,12 @@ class PurchasesAccount extends _$PurchasesAccount {
         return;
       }
       final gateway = ref.read(purchasesGatewayProvider);
-      _accept(
-        account,
-        subscriptionOfLogIn ?? await _logged('read', gateway.readSubscription),
-      );
-      if (_isSignedIn(account) && _knownStatus() == null) {
+      if (subscriptionOfLogIn != null) {
+        _accept(account, subscriptionOfLogIn);
+      } else if (!isFresh) {
+        _accept(account, await _logged('read', gateway.readSubscription));
+      }
+      if (_isSignedIn(account) && (isFresh || _knownStatus() == null)) {
         _accept(
           account,
           await _logged('fresh read', gateway.readFreshSubscription),
@@ -226,18 +238,11 @@ class PurchasesAccount extends _$PurchasesAccount {
     isSdkUsable: _isSdkUsable,
     subscription:
         _knownStatus() ??
-        (_runningAttempt == null
+        (_runningAttempt == null && _waitingRefresh == null
             ? const SubscriptionUnavailable()
             : const SubscriptionLoading()),
   );
 
-  Future<T> _logged<T>(String step, Future<T> Function() call) async {
-    final talker = ref.read(talkerProvider);
-    try {
-      return await call();
-    } on PurchasesFailure catch (failure) {
-      talker.warning('Purchases $step failed: ${failure.code}');
-      rethrow;
-    }
-  }
+  Future<T> _logged<T>(String step, Future<T> Function() call) =>
+      logPurchasesFailure(ref.read(talkerProvider), step, call);
 }
