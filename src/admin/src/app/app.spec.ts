@@ -307,11 +307,11 @@ describe("App", () => {
 	});
 
 	it("opens the account of the address after a reload and moves the focus only once it is lost", async () => {
-		await load(`/credits/${account.accountId}`);
+		await load(`/user/${account.accountId}`);
 		await signIn();
-		const call = backend.expectOne(`${accountsUrl}/credits`);
+		const call = backend.expectOne(`${accountsUrl}/search`);
 
-		expect(call.request.body).toEqual({ accountId: account.accountId });
+		expect(call.request.body).toEqual({ term: account.accountId });
 		expect(document.activeElement).toBe(document.body);
 
 		await refuse(call, 503);
@@ -326,7 +326,7 @@ describe("App", () => {
 
 	it("shows neither term nor hits to the next person who signs in", async () => {
 		await signIn();
-		await follow("Credits");
+		await follow("User");
 		await searchAccount();
 		await signOut();
 		await answer(backend.expectOne(signOutUrl), null);
@@ -352,7 +352,7 @@ describe("App", () => {
 
 	it("leaves the focus where the page of an account puts it", async () => {
 		await signIn();
-		await follow("Credits");
+		await follow("User");
 		await searchAccount();
 		await follow(`Auswählen: Erika Beispiel, ${account.accountId}`);
 
@@ -486,7 +486,7 @@ describe("App", () => {
 		usePhone();
 		TestBed.inject(Router).setUpLocationChangeListener();
 		await signIn();
-		await TestBed.inject(Router).navigateByUrl("/credits");
+		await TestBed.inject(Router).navigateByUrl("/user");
 		await settle();
 		await click("Navigation ein- oder ausklappen");
 

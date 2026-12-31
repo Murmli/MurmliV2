@@ -1,0 +1,37 @@
+<a hlmBtn variant="outline" size="sm" routerLink="/user">
+	<ng-icon name="lucideArrowLeft" />
+	Anderes Konto wählen
+</a>
+@let account = store.isMissing() ? null : store.account();
+<section hlmCard class="mt-4">
+	<div hlmCardHeader class="grid min-w-0 gap-1">
+		<h1 #heading tabindex="-1" class="font-medium text-muted-foreground outline-none">Gewähltes Konto</h1>
+		@if (account) {
+			<p class="text-2xl font-semibold tracking-tight wrap-anywhere">{{ account.displayName ?? "Ohne Anzeigenamen" }}</p>
+			<p class="font-mono text-xs/5 break-all text-muted-foreground">{{ account.accountId }}</p>
+			<p class="text-muted-foreground tabular-nums">Angelegt am {{ describeDay(account.createdAt) }}</p>
+		}
+	</div>
+	@if (store.isMissing()) {
+		<div hlmCardContent>
+			<p role="alert" appMessage="error">
+				Zu dieser Konto-ID gibt es kein Konto. Ein Konto entsteht erst mit der ersten Anmeldung. Vielleicht wurde es auch gelöscht.
+			</p>
+		</div>
+	} @else if (store.hasFailed()) {
+		<div hlmCardContent>
+			<p role="alert" appMessage="error">Das Konto konnte nicht geladen werden.</p>
+			<button hlmBtn type="button" variant="outline" class="mt-4" (click)="load()">Erneut versuchen</button>
+		</div>
+	} @else if (!account) {
+		<div hlmCardContent>
+			<app-progress-message>Das Konto wird geladen.</app-progress-message>
+		</div>
+	}
+</section>
+@if (account) {
+	<nav class="segments mt-6" aria-label="Seiten dieses Kontos">
+		<a class="segment text-foreground" routerLink="credits" routerLinkActive ariaCurrentWhenActive="page">Credits</a>
+	</nav>
+	<router-outlet />
+}

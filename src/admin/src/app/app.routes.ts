@@ -7,7 +7,8 @@ import { NotFound } from "./not-found/not-found";
 import { Settings } from "./settings/settings/settings";
 import { Start } from "./start/start";
 import { AccountCredits } from "./users/account-credits/account-credits";
-import { isAccountId } from "./users/account-id";
+import { hasAccountId } from "./users/account-id";
+import { AccountPage } from "./users/account-page/account-page";
 import { AccountSearch } from "./users/account-search/account-search";
 import { Users } from "./users/users/users";
 
@@ -19,15 +20,23 @@ export const routes: Routes = [
 	{ path: "ki-modelle", component: AiModels, title: "KI-Modelle" },
 	{ path: "ki-schluessel", component: AiKeys, title: "KI-Schlüssel" },
 	{
-		path: "credits",
+		path: "user",
 		component: Users,
-		title: "Credits korrigieren",
+		title: "User",
 		children: [
 			{ path: "", component: AccountSearch },
 			{
 				path: ":accountId",
-				component: AccountCredits,
-				canMatch: [isAccountId],
+				component: AccountPage,
+				title: "Konto",
+				canMatch: [hasAccountId],
+				children: [
+					{
+						path: "credits",
+						component: AccountCredits,
+						title: "Credits",
+					},
+				],
 			},
 		],
 	},

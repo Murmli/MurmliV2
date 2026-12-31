@@ -7,7 +7,7 @@ import {
 	signal,
 } from "@angular/core";
 import { FormField, FormRoot, form, validate } from "@angular/forms/signals";
-import { RouterLink } from "@angular/router";
+import { Router, RouterLink } from "@angular/router";
 import { HlmButtonImports } from "@spartan-ng/helm/button";
 import { HlmCardImports } from "@spartan-ng/helm/card";
 import { HlmLabelImports } from "@spartan-ng/helm/label";
@@ -15,6 +15,7 @@ import { HlmTableImports } from "@spartan-ng/helm/table";
 import { Session } from "../../session/session";
 import { Message } from "../../shared/message/message";
 import { ProgressMessage } from "../../shared/progress-message/progress-message";
+import { isAccountId } from "../account-id";
 import { AccountSearchStore } from "../account-search-store";
 import { describeAmount, describeDay } from "../credit-correction-value";
 
@@ -37,10 +38,11 @@ export class AccountSearch {
 	protected readonly store = inject(AccountSearchStore);
 	protected readonly describeAmount = describeAmount;
 	protected readonly describeDay = describeDay;
+	private readonly router = inject(Router);
 	private readonly session = inject(Session);
 	protected readonly ownAccountLink = computed(() => {
 		const state = this.session.state();
-		return state.status === "signed-in" ? ["/credits", state.accountId] : null;
+		return state.status === "signed-in" ? ["/user", state.accountId] : null;
 	});
 	private readonly entry = signal(this.store.term());
 	private readonly isEntryRefused = linkedSignal({
@@ -62,7 +64,14 @@ export class AccountSearch {
 			),
 		{
 			submission: {
-				action: async () => this.store.search(this.entry().trim()),
+				action: async () => {
+					const term = this.entry().trim();
+					if (isAccountId(term)) {
+						await this.router.navigate(["/user", term]);
+					} else {
+						this.store.search(term);
+					}
+				},
 				onInvalid: () => {
 					this.isEntryRefused.set(true);
 					this.searchForm().focusBoundControl();

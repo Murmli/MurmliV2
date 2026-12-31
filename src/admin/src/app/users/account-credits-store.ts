@@ -1,5 +1,5 @@
 import { HttpClient } from "@angular/common/http";
-import { inject } from "@angular/core";
+import { DestroyRef, inject } from "@angular/core";
 import {
 	patchState,
 	signalStore,
@@ -11,7 +11,13 @@ import { firstValueFrom } from "rxjs";
 import { CONFIGURATION } from "../configuration";
 import { hasProblemType } from "../shared/problem-type";
 import { sequential } from "../shared/sequential";
-import type { Account, AccountCredits, CreditCorrection } from "./account";
+import type {
+	Account,
+	AccountCredits,
+	BookedCreditCorrection,
+	CreditCorrection,
+} from "./account";
+import { AccountStore } from "./account-store";
 
 interface PreparedCorrection extends CreditCorrection {
 	/** From before the first attempt, the current one may already contain this correction. */
@@ -30,61 +36,75 @@ export type CreditCorrectionOutcome =
 	| "unanswered";
 
 interface AccountCreditsState {
-	readonly credits: AccountCredits | null;
-	/** Deleted, or its deletion has begun. */
-	readonly isMissing: boolean;
-	/** The account could not be loaded, `credits` may be old. */
+	readonly corrections: readonly BookedCreditCorrection[] | null;
+	/** The credits could not be loaded, what is shown may be old. */
 	readonly hasFailed: boolean;
 	readonly _unanswered: readonly PreparedCorrection[];
 }
 
-// Provided for each account that is opened, so a late answer never reaches the next one
+// Provided by the page, so a late answer never reaches the next account
 export const AccountCreditsStore = signalStore(
 	withState<AccountCreditsState>({
-		credits: null,
-		isMissing: false,
+		corrections: null,
 		hasFailed: false,
 		_unanswered: [],
 	}),
-	withComputed(({ credits, _unanswered }) => ({
-		isLocked: () => credits()?.account.isRefundLocked ?? false,
+	withComputed(({ _unanswered }, { account } = inject(AccountStore)) => ({
+		isLocked: () => account()?.isRefundLocked ?? false,
 		hasUnanswered: () => _unanswered().length > 0,
 	})),
 	withMethods(
 		(
 			store,
+			accountStore = inject(AccountStore),
 			http = inject(HttpClient),
 			url = `${inject(CONFIGURATION).apiOrigin}/v1/admin/accounts`,
+			destroyRef = inject(DestroyRef),
 		) => {
+			const readAccountId = () => accountStore.account()?.accountId;
+
+			function changeAccount(changes: Partial<Account>): void {
+				// The account outlives this page, and a page opened since may already show a newer state
+				if (!destroyRef.destroyed) {
+					accountStore.change(changes);
+				}
+			}
+
 			/** Never fails, the outcome is in the signals. */
-			const load = sequential(async (accountId: string) => {
+			const load = sequential(async () => {
 				patchState(store, { hasFailed: false });
 				try {
-					const credits = await firstValueFrom(
-						http.post<AccountCredits>(`${url}/credits`, { accountId }),
+					const { account, corrections } = await firstValueFrom(
+						http.post<AccountCredits>(`${url}/credits`, {
+							accountId: readAccountId(),
+						}),
 					);
-					patchState(store, { credits, isMissing: false });
+					changeAccount(account);
+					patchState(store, { corrections });
 				} catch (error) {
-					patchState(
-						store,
-						isAccountMissing(error) ? { isMissing: true } : { hasFailed: true },
-					);
+					if (isAccountMissing(error)) {
+						accountStore.markMissing();
+					} else {
+						patchState(store, { hasFailed: true });
+					}
 				}
 			});
 
-			async function correct(
-				accountId: string,
-				{ operationId, amount, reason }: Required<PreparedCorrection>,
-			): Promise<CreditCorrectionOutcome> {
+			async function correct({
+				operationId,
+				amount,
+				reason,
+			}: Required<PreparedCorrection>): Promise<CreditCorrectionOutcome> {
 				try {
-					const account = await firstValueFrom(
-						http.post<Account>(
-							`${url}/credit-corrections`,
-							{ accountId, amount, reason },
-							{ headers: { "Murmli-Operation-Id": operationId } },
+					changeAccount(
+						await firstValueFrom(
+							http.post<Account>(
+								`${url}/credit-corrections`,
+								{ accountId: readAccountId(), amount, reason },
+								{ headers: { "Murmli-Operation-Id": operationId } },
+							),
 						),
 					);
-					patchState(store, changeAccount(account));
 					return "booked";
 				} catch (error) {
 					return readFailure(error);
@@ -93,15 +113,15 @@ export const AccountCreditsStore = signalStore(
 
 			function readFailure(error: unknown): CreditCorrectionOutcome {
 				if (hasProblemType(error, "credit-balance-insufficient")) {
-					patchState(store, changeAccount({ balance: error.error.balance }));
+					changeAccount({ balance: error.error.balance });
 					return "insufficient";
 				}
 				if (hasProblemType(error, "credit-balance-locked")) {
-					patchState(store, changeAccount({ isRefundLocked: true }));
+					changeAccount({ isRefundLocked: true });
 					return "locked";
 				}
 				if (isAccountMissing(error)) {
-					patchState(store, { isMissing: true });
+					accountStore.markMissing();
 					return "missing";
 				}
 				// Any other answer, such as a 401 or 408, says nothing about an earlier attempt
@@ -114,26 +134,25 @@ export const AccountCreditsStore = signalStore(
 				load,
 				/** Null while the account is not loaded. */
 				prepare(entry: CreditCorrection): PreparedCorrection | null {
-					const credits = store.credits();
+					const account = accountStore.account();
 					return (
-						credits &&
+						account &&
 						(store
 							._unanswered()
 							.find(
 								({ amount, reason }) =>
 									amount === entry.amount && reason === entry.reason,
-							) ?? { ...entry, balance: credits.account.balance })
+							) ?? { ...entry, balance: account.balance })
 					);
 				},
 				/** Null if neither the load nor the balance speaks against the correction, which may still change during the load. The page can be older than the database, but a repetition stays as it was. */
 				async check(
-					accountId: string,
 					readCorrection: () => PreparedCorrection | null,
 				): Promise<"not-loaded" | "insufficient" | null> {
 					if (readCorrection()?.operationId !== undefined) {
 						return null;
 					}
-					await load(accountId);
+					await load();
 					if (store.hasFailed()) {
 						return "not-loaded";
 					}
@@ -145,14 +164,13 @@ export const AccountCreditsStore = signalStore(
 						: null;
 				},
 				async send(
-					accountId: string,
 					correction: PreparedCorrection,
 				): Promise<CreditCorrectionOutcome> {
 					const operation = {
 						operationId: crypto.randomUUID(),
 						...correction,
 					};
-					const outcome = await correct(accountId, operation);
+					const outcome = await correct(operation);
 					patchState(store, ({ _unanswered }) => ({
 						_unanswered: [
 							..._unanswered.filter(
@@ -161,8 +179,12 @@ export const AccountCreditsStore = signalStore(
 							...(outcome === "unanswered" ? [operation] : []),
 						],
 					}));
-					if (outcome !== "insufficient" && outcome !== "rejected") {
-						void load(accountId);
+					if (
+						outcome === "booked" ||
+						outcome === "locked" ||
+						outcome === "unanswered"
+					) {
+						void load();
 					}
 					return outcome;
 				},
@@ -170,15 +192,6 @@ export const AccountCreditsStore = signalStore(
 		},
 	),
 );
-
-function changeAccount(changes: Partial<Account>) {
-	return ({ credits }: AccountCreditsState) => ({
-		credits: credits && {
-			...credits,
-			account: { ...credits.account, ...changes },
-		},
-	});
-}
 
 function isAccountMissing(error: unknown): boolean {
 	return (

@@ -1,0 +1,50 @@
+import { HttpClient } from "@angular/common/http";
+import { inject } from "@angular/core";
+import { patchState, signalStore, withMethods, withState } from "@ngrx/signals";
+import { firstValueFrom } from "rxjs";
+import { CONFIGURATION } from "../configuration";
+import type { Account, AccountSearchResult } from "./account";
+
+interface AccountState {
+	/** As in the last answer that a page got while it was open. */
+	readonly account: Account | null;
+	/** Deleted, its deletion has begun, or there never was one. */
+	readonly isMissing: boolean;
+	readonly hasFailed: boolean;
+}
+
+// Provided for each account that is opened. The pages below take the id from here, a matrix parameter in their address would replace it there
+export const AccountStore = signalStore(
+	withState<AccountState>({
+		account: null,
+		isMissing: false,
+		hasFailed: false,
+	}),
+	withMethods(
+		(
+			store,
+			http = inject(HttpClient),
+			url = `${inject(CONFIGURATION).apiOrigin}/v1/admin/accounts/search`,
+		) => ({
+			/** Never fails, the outcome is in the signals. */
+			async load(accountId: string): Promise<void> {
+				patchState(store, { hasFailed: false });
+				try {
+					const {
+						accounts: [account],
+					} = await firstValueFrom(
+						http.post<AccountSearchResult>(url, { term: accountId }),
+					);
+					patchState(store, account ? { account } : { isMissing: true });
+				} catch {
+					patchState(store, { hasFailed: true });
+				}
+			},
+			change: (changes: Partial<Account>) =>
+				patchState(store, ({ account }) => ({
+					account: account && { ...account, ...changes },
+				})),
+			markMissing: () => patchState(store, { isMissing: true }),
+		}),
+	),
+);
