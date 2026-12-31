@@ -41,7 +41,12 @@ enum SignInResult {
 
 enum SignOutResult { signedOut, authUnreachable }
 
-enum AccountDeletionResult { deleted, failed, sessionEnded }
+enum AccountDeletionResult {
+  deleted,
+  deletedWithoutAppleRevocation,
+  failed,
+  sessionEnded,
+}
 
 @Riverpod(keepAlive: true)
 class SignedInAccount extends _$SignedInAccount {
@@ -106,13 +111,12 @@ class SignedInAccount extends _$SignedInAccount {
 
   Future<SignInResult> signInWithApple() async {
     final rawNonce = generateNonce();
-    final String? identityToken;
+    final AuthorizationCredentialAppleID credential;
     try {
-      final credential = await SignInWithApple.getAppleIDCredential(
+      credential = await SignInWithApple.getAppleIDCredential(
         scopes: [],
         nonce: sha256.convert(utf8.encode(rawNonce)).toString(),
       );
-      identityToken = credential.identityToken;
     } on Exception catch (error) {
       if (error case SignInWithAppleAuthorizationException(
         code: AuthorizationErrorCode.canceled,
@@ -122,6 +126,7 @@ class SignedInAccount extends _$SignedInAccount {
       _logFailure('Apple credential', _credentialErrorCode(error));
       return SignInResult.failed;
     }
+    final identityToken = credential.identityToken;
     if (identityToken == null) {
       _logFailure('Apple credential', 'no identity token');
       return SignInResult.failed;
@@ -130,6 +135,7 @@ class SignedInAccount extends _$SignedInAccount {
       await _signInWithIdToken(
         provider: 'apple',
         idToken: {'token': identityToken, 'nonce': rawNonce},
+        additionalData: {'authorizationCode': credential.authorizationCode},
       ),
     );
   }
@@ -189,6 +195,7 @@ class SignedInAccount extends _$SignedInAccount {
   Future<String?> _signInWithIdToken({
     required String provider,
     required Map<String, String> idToken,
+    Map<String, String>? additionalData,
   }) async {
     const step = 'social sign-in';
     try {
@@ -196,7 +203,11 @@ class SignedInAccount extends _$SignedInAccount {
           .read(authClientProvider)
           .post<void>(
             '/api/auth/sign-in/social',
-            data: {'provider': provider, 'idToken': idToken},
+            data: {
+              'provider': provider,
+              'idToken': idToken,
+              'additionalData': ?additionalData,
+            },
           );
       return _sessionTokenOf(response, step);
     } on DioException catch (error) {
@@ -243,20 +254,30 @@ class SignedInAccount extends _$SignedInAccount {
 
   /// Deleting the account ends its sessions at auth.
   ///
+  /// [AccountDeletionResult.deletedWithoutAppleRevocation]: the account is
+  /// deleted, but the user has to disconnect Sign in with Apple in the Apple
+  /// settings, because the backend could not revoke it.
   /// [AccountDeletionResult.failed]: the request failed and apiClientProvider
   /// already showed the error popup, the user stays signed in.
   /// [AccountDeletionResult.sessionEnded]: auth rejected the session, usually
   /// because the account is already deleted and the response got lost.
   Future<AccountDeletionResult> deleteAccount() async {
+    final Response<Object?> response;
     try {
-      await ref.read(apiClientProvider).delete<void>('/v1/users/me');
+      response = await ref
+          .read(apiClientProvider)
+          .delete<Object?>('/v1/users/me');
     } on DioException {
       return _sessionToken == null
           ? AccountDeletionResult.sessionEnded
           : AccountDeletionResult.failed;
     }
     await _endSession();
-    return AccountDeletionResult.deleted;
+    return switch (response.data) {
+      {'appleRevocationFailed': true} =>
+        AccountDeletionResult.deletedWithoutAppleRevocation,
+      _ => AccountDeletionResult.deleted,
+    };
   }
 
   Future<void> _signOutAtAuth(String sessionToken) => ref

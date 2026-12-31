@@ -1,8 +1,6 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
-import '../../../core/authentication/sign_in_provider.dart';
 import '../../../core/authentication/signed_in_account_provider.dart';
-import '../../../core/flavor/flavor_provider.dart';
 import '../../../core/haptics/haptics_enabled_provider.dart';
 import '../../../core/storage/preference_keys.dart';
 import '../../../core/storage/shared_preferences_provider.dart';
@@ -46,10 +44,9 @@ class AccountActions extends _$AccountActions {
             .deleteAccount();
         if (result != AccountDeletionResult.failed) {
           await _removeDeviceData();
-          if (signInProviderOf(ref.read(flavorProvider)) ==
-              SignInProvider.apple) {
-            ref.read(pendingAppleDisconnectNoticeProvider.notifier).raise();
-          }
+        }
+        if (result == AccountDeletionResult.deletedWithoutAppleRevocation) {
+          ref.read(pendingAppleDisconnectNoticeProvider.notifier).raise();
         }
         return result;
       });

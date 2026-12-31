@@ -711,7 +711,12 @@ void main() {
         },
       );
 
-      Future<void> deleteAccountInDevelopment(WidgetTester tester) async {
+      Future<void> deleteAccountInDevelopment(
+        WidgetTester tester, {
+        Future<ResponseBody> Function(RequestOptions request) respondFromAuth =
+            respondAsAuth,
+        required ResponseBody deletionResponse,
+      }) async {
         final container = await pumpApp(
           tester,
           flavor: Flavor.development,
@@ -725,7 +730,8 @@ void main() {
         await tester.pumpAndSettle();
         recordAuthenticationRequests(
           container,
-          respondFromApi: (_) async => ResponseBody.fromString('', 204),
+          respondFromAuth: respondFromAuth,
+          respondFromApi: (_) async => deletionResponse,
         );
         await tapSettingsRow(tester, translations.account.deleteAccount);
         await slideToDelete(tester);
@@ -733,9 +739,12 @@ void main() {
       }
 
       testWidgets(
-        'confirming the deletion on iOS in development shows the notice to disconnect Sign in with Apple over the onboarding page',
+        'a deletion whose Apple revocation failed shows the notice to disconnect Sign in with Apple over the onboarding page',
         (tester) async {
-          await deleteAccountInDevelopment(tester);
+          await deleteAccountInDevelopment(
+            tester,
+            deletionResponse: jsonResponse({'appleRevocationFailed': true}),
+          );
 
           final notice = translations.account.appleDisconnectDialog;
           expect(find.text(notice.message), findsOneWidget);
@@ -744,22 +753,38 @@ void main() {
           expect(find.text(notice.message), findsNothing);
           expect(find.byType(OnboardingPage), findsOneWidget);
         },
-        variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+        variant: const TargetPlatformVariant({
+          TargetPlatform.iOS,
+          TargetPlatform.android,
+        }),
       );
 
-      testWidgets(
-        'confirming the deletion on Android in development shows no notice to disconnect Sign in with Apple',
-        (tester) async {
-          await deleteAccountInDevelopment(tester);
+      for (final (scenario, respondFromAuth, deletionStatusCode) in [
+        ('answered with 204', respondAsAuth, 204),
+        (
+          'whose session auth rejects',
+          (RequestOptions request) async => ResponseBody.fromString('', 401),
+          401,
+        ),
+      ]) {
+        testWidgets(
+          'a deletion $scenario shows no notice to disconnect Sign in with Apple on iOS',
+          (tester) async {
+            await deleteAccountInDevelopment(
+              tester,
+              respondFromAuth: respondFromAuth,
+              deletionResponse: ResponseBody.fromString('', deletionStatusCode),
+            );
 
-          expect(
-            find.text(translations.account.appleDisconnectDialog.message),
-            findsNothing,
-          );
-          expect(find.byType(OnboardingPage), findsOneWidget);
-        },
-        variant: TargetPlatformVariant.only(TargetPlatform.android),
-      );
+            expect(
+              find.text(translations.account.appleDisconnectDialog.message),
+              findsNothing,
+            );
+            expect(find.byType(OnboardingPage), findsOneWidget);
+          },
+          variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+        );
+      }
 
       testWidgets(
         'leaving and reopening the account page while the deletion is pending keeps sign out and delete account disabled',
