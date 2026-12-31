@@ -164,6 +164,24 @@ public class SharedSubscriptionInvitationTests(PostgresFixture postgres) : IClas
     }
 
     [Theory]
+    [InlineData(1)]
+    [InlineData(5)]
+    public async Task Preview_InvitationIsRevokedBetweenItsStatements_ReturnsInvitationNotFound(int statementsBefore)
+    {
+        var read = new InterruptedRead("billing.shared_subscription");
+        await using var api = await StartAsync(connectionString, interceptor: read);
+        var payer = await SignInPayerAsync(api);
+        var person = await SyncTestDevice.SignInAsync(api);
+        var invitation = await payer.InviteToSubscriptionValidAsync();
+        read.Interruption = () => payer.RevokeSubscriptionInvitationAsync(invitation.InvitationId).SucceedAsync();
+        read.StatementsUntilInterruption = statementsBefore;
+
+        await person.PreviewSubscriptionAsync(invitation.GetSecret()).FailAsync(HttpStatusCode.NotFound, TestProblemTypes.InvitationNotFound);
+
+        Assert.Equal(0, read.StatementsUntilInterruption);
+    }
+
+    [Theory]
     [InlineData("expired", HttpStatusCode.Gone, TestProblemTypes.InvitationExpired)]
     [InlineData("revoked", HttpStatusCode.NotFound, TestProblemTypes.InvitationNotFound)]
     [InlineData("unknown", HttpStatusCode.NotFound, TestProblemTypes.InvitationNotFound)]

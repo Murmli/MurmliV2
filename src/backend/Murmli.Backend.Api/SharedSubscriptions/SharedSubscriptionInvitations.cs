@@ -122,12 +122,18 @@ internal sealed partial class SharedSubscriptionInvitations(
             return (SyncMembershipRejection.InvitationNotFound, null);
         }
 
-        if (
-            standing == SharedSubscriptionStanding.None
-            && await ReadRejectionAsync(accountId, payer.Id, invitation, cancellationToken) is { } rejection
-        )
+        if (standing == SharedSubscriptionStanding.None)
         {
-            return (rejection, null);
+            if (await ReadRejectionAsync(accountId, payer.Id, invitation, cancellationToken) is { } rejection)
+            {
+                return (rejection, null);
+            }
+
+            // Checked last: without a lock the payer may revoke the invitation after the first statement
+            if (await FindAsync(secretHash, cancellationToken) is not { IsRevoked: false })
+            {
+                return (SyncMembershipRejection.InvitationNotFound, null);
+            }
         }
 
         return (null, new SharedSubscriptionPreviewResponse(payer.Name, standing));

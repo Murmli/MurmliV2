@@ -466,6 +466,26 @@ public class SharedSubscriptionOfferTests(PostgresFixture postgres) : IClassFixt
         Assert.Equal(listId, Assert.Single((await person.ReadSharedSubscriptionAsync()).Offers).ScopeId);
     }
 
+    [Theory]
+    [InlineData("sync.scopes")]
+    [InlineData("shopping.lists")]
+    public async Task State_OfferedListIsDeletedBetweenItsStatements_OmitsTheOffer(string table)
+    {
+        var read = new InterruptedRead(table);
+        await using var api = await StartAsync(connectionString, interceptor: read);
+        var (payer, members) = await SignInSharedAsync(api, 1);
+        var listId = await CreateListAsync(api, payer);
+        await payer.OfferListValidAsync(listId);
+        read.Interruption = async () =>
+            Assert.Null(Assert.Single((await payer.SyncShoppingAsync(payer.DeleteList(listId, api.TimeProvider.GetUtcNow()))).Results).Reason);
+        read.StatementsUntilInterruption = 1;
+
+        var state = await members[0].ReadSharedSubscriptionAsync();
+
+        Assert.Equal(0, read.StatementsUntilInterruption);
+        Assert.Empty(state.Offers);
+    }
+
     [Fact]
     public async Task Cleanup_ExpiredOffer_IsRemovedAfterTheRetentionOfStoredResults()
     {
