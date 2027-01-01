@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../../tool/sync_simulation/arguments.dart';
+import '../account_access/random_account_access.dart';
 import '../account_deletion/random_account_deletion.dart';
 import '../disturbances/random_clock.dart';
 import '../disturbances/random_hold.dart';
@@ -44,6 +45,7 @@ DrawnStep _step(
   databaseEvent: databaseEvent,
   accountDeletion: accountDeletion,
   sharing: null,
+  accountAccess: null,
 );
 
 void main() {
@@ -320,6 +322,22 @@ void main() {
       expect(
         draw(17, count: 100, mode: mode).map((drawn) => drawn.serverEvent),
         events,
+      );
+    }
+  });
+
+  test('drawSteps_AnyMode_HitsTheSameAccountsWithChangedRights', () {
+    final generator = RandomAccountAccessGenerator(17);
+    final hits = [
+      for (var index = 0; index < 100; index++)
+        pickAccountAccessHit(generator.next()),
+    ];
+
+    expect(hits, contains(isNotNull));
+    for (final mode in SimulationMode.values) {
+      expect(
+        draw(17, count: 100, mode: mode).map((drawn) => drawn.accountAccess),
+        hits,
       );
     }
   });

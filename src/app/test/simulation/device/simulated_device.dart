@@ -89,7 +89,7 @@ class SimulatedDevice {
   final InvitationSecrets invitationSecrets;
   late final ledger = CommandLedger(deviceName: name, book: book);
   late final changes = DeviceChanges(this);
-  late final _rejectedSettings = RejectedSettingsRule(
+  late final rejectedSettings = RejectedSettingsRule(
     deviceName: name,
     book: book,
   );
@@ -524,7 +524,7 @@ class SimulatedDevice {
 
   Future<void> observeQueue() async {
     final queued = await _queuedCommands();
-    _rejectedSettings.noteQueue(queued);
+    rejectedSettings.noteQueue(queued);
     ledger.observe(queued);
   }
 
@@ -751,11 +751,11 @@ class SimulatedDevice {
 
   Future<void> _checkRejectedSettings(List<SyncCommand> queued) async {
     if (account == null) {
-      _rejectedSettings.forgetAccount();
+      rejectedSettings.forgetAccount();
       return;
     }
-    _rejectedSettings.noteQueue(queued);
-    final failures = _rejectedSettings.check(
+    rejectedSettings.noteQueue(queued);
+    final failures = rejectedSettings.check(
       overrides: await readSettingsOverrides(database),
       mayWrite: await readMayWrite(database),
     );

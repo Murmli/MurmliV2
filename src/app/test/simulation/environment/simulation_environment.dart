@@ -5,6 +5,7 @@ import 'package:app/app/core/sync/protocol/sync_response.dart';
 import 'package:dio/dio.dart';
 
 import '../../../tool/sync_simulation/environment.dart';
+import '../recording/account_access/account_access_history.dart';
 
 const _snapshotPath = '/snapshots/simulation';
 
@@ -71,10 +72,25 @@ class SimulationEnvironment {
   /// clock. No request may be open.
   Future<void> restoreSnapshot() => _command('$_snapshotPath/restore');
 
-  Future<void> _command(String path) => _control.post<Object?>(
-    path,
-    options: Options(validateStatus: (status) => status == 204),
-  );
+  /// The server has to know the account of the [subject] already. No restore
+  /// takes the rights back.
+  Future<void> setAccountAccess(String subject, AccountAccess access) =>
+      _command(
+        '/account-access',
+        body: {
+          'subject': subject,
+          'mayWrite': access.mayWrite,
+          'mayShare': access.mayShare,
+          'mayTakeOverOwnership': access.mayTakeOverOwnership,
+        },
+      );
+
+  Future<void> _command(String path, {Map<String, Object>? body}) =>
+      _control.post<Object?>(
+        path,
+        data: body,
+        options: Options(validateStatus: (status) => status == 204),
+      );
 
   /// Lets the server write for the account of [subject]. It uses its own clock
   /// and command id instead of those of [command].

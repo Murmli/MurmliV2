@@ -4,6 +4,9 @@ import '../../device/simulated_device.dart';
 import '../../environment/accounts/simulated_user.dart';
 import '../../environment/simulation_bootstrap.dart';
 import '../../recording/sync_book.dart';
+import '../account_access/account_access.dart';
+import '../account_access/account_access_effects.dart';
+import '../account_access/random_account_access.dart';
 import '../account_deletion/account_deletion.dart';
 import '../account_deletion/random_account_deletion.dart';
 import '../device_actions.dart';
@@ -46,6 +49,11 @@ abstract class RunCourse {
     counts: parts.counts.sharing,
   );
   final _operations = OperationQueue();
+  late final _accountAccess = AccountAccessChanges(
+    environment: parts.simulation.environment,
+    book: parts.simulation.book,
+    protocol: parts.protocol,
+  );
 
   /// Those of the current account of each user.
   final _serverEvents = <SimulatedUser, ServerEvents>{};
@@ -136,6 +144,7 @@ abstract class RunCourse {
       await checkDevice(device);
     }
     endAccount(user.name);
+    _accountAccess.noteNewAccount(user);
     for (final device in devicesOfUser) {
       await simulation.signIn(device);
     }
@@ -180,6 +189,7 @@ abstract class RunCourse {
       counts: counts.parkings,
       checkDevice: checkDevice,
     );
+    await _accountAccess.allowWriting(parkingEvent.user, origin: origin);
     await parkingEvent.prepare();
     protocol.add(
       '$origin: all clocks jump ${clockJump.inMinutes} min ahead, then the '
@@ -227,7 +237,21 @@ abstract class RunCourse {
 
   /// Has to run once, at the end of the run.
   void countEffects() {
-    final exchanges = parts.simulation.book.exchanges;
+    final book = parts.simulation.book;
+    final recordedAccess = _accountAccess.recorded;
+    accountAccessChangesIn(recordedAccess)
+        .forEach(parts.counts.accountAccessChanges.add);
+    accountAccessOverlapsIn(
+      book,
+      recordedAccess,
+    ).forEach(parts.counts.accountAccessOverlaps.add);
+    for (final effects in [
+      accountAccessEffectsIn(book, recordedAccess),
+      for (final device in parts.devices) accountAccessEffectsOn(device),
+    ]) {
+      effects.forEach(parts.counts.accountAccessEffects.add);
+    }
+    final exchanges = book.exchanges;
     effectsIn(
       exchanges,
       exchangeCountAtJump: _exchangeCountAtJump,
@@ -277,6 +301,14 @@ abstract class RunCourse {
     counts.serverWriteResults.add(result.status);
     noteServerWrite(result, userName: user.name);
   }
+
+  /// Has to run once the last change has ended. The [origin] starts the line of
+  /// the protocol.
+  Future<void> changeAccountAccess(
+    RandomAccountAccess drawn, {
+    required String origin,
+  }) =>
+      _accountAccess.take(drawn, users: parts.simulation.users, origin: origin);
 
   /// The [origin] starts the line of the protocol.
   Future<void> takeStep(

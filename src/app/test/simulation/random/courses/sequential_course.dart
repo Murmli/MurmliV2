@@ -35,6 +35,7 @@ class SequentialCourse extends RunCourse {
         :databaseEvent,
         :accountDeletion,
         :sharing,
+        :accountAccess,
         fault: _,
         clockChange: _,
         hold: _,
@@ -53,6 +54,9 @@ class SequentialCourse extends RunCourse {
       if (serverEvent != null) {
         readAnswersForServerEvents();
         await takeServerEvent(serverEvent, origin: position);
+      }
+      if (accountAccess != null) {
+        await changeAccountAccess(accountAccess, origin: position);
       }
       final device = pickTarget(step.device, parts.devices);
       final clockChange = pickLastClockChange([

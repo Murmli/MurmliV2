@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import 'account_access/random_account_access.dart';
 import 'account_deletion/random_account_deletion.dart';
 import 'disturbances/random_clock.dart';
 import 'disturbances/random_fault.dart';
@@ -19,6 +20,7 @@ void main() {
     final holds = RandomHoldGenerator(17);
     final serverEvents = RandomServerEventGenerator(17);
     final sharing = RandomSharingGenerator(17);
+    final accountAccess = RandomAccountAccessGenerator(17);
     final jump = drawClockJump(17);
     final restore = drawServerRestore(17);
     final deletion = drawAccountDeletion(17);
@@ -30,6 +32,7 @@ void main() {
       'holds': {},
       'server events': {},
       'sharing': {},
+      'account access': {},
       'clock jump': {jump.occurrence, jump.position},
       'server restore': {restore.occurrence, restore.snapshot, restore.restore},
       'account deletion': {
@@ -69,6 +72,13 @@ void main() {
         drawnSharing.choice,
         drawnSharing.fault,
         drawnSharing.repetition,
+      ]);
+      final drawnAccess = accountAccess.next();
+      sequences['account access']!.addAll([
+        drawnAccess.occurrence,
+        drawnAccess.user,
+        drawnAccess.outcome,
+        drawnAccess.combination,
       ]);
     }
 

@@ -4,6 +4,7 @@ import '../../../tool/sync_simulation/arguments.dart';
 import '../environment/network_fault.dart';
 import '../environment/request_hold.dart';
 import '../recording/open_exchanges.dart';
+import 'account_access/account_access_effects.dart';
 import 'account_deletion/account_deletion.dart';
 import 'disturbances/random_clock.dart';
 import 'disturbances/random_fault.dart';
@@ -50,6 +51,18 @@ class RunCounts {
         AccountDeletionEffect.values,
         total: total?.accountDeletions,
       ),
+      accountAccessChanges = OccurrenceCounts(
+        AccountAccessChangeKind.values,
+        total: total?.accountAccessChanges,
+      ),
+      accountAccessEffects = OccurrenceCounts(
+        AccountAccessEffect.values,
+        total: total?.accountAccessEffects,
+      ),
+      accountAccessOverlaps = OccurrenceCounts(
+        AccountAccessOverlap.values,
+        total: total?.accountAccessOverlaps,
+      ),
       rejections = OccurrenceCounts(
         SyncRejectionReason.values,
         total: total?.rejections,
@@ -79,6 +92,9 @@ class RunCounts {
   final OccurrenceCounts<ParkingEffect> parkings;
   final OccurrenceCounts<RestoreEffect> restores;
   final OccurrenceCounts<AccountDeletionEffect> accountDeletions;
+  final OccurrenceCounts<AccountAccessChangeKind> accountAccessChanges;
+  final OccurrenceCounts<AccountAccessEffect> accountAccessEffects;
+  final OccurrenceCounts<AccountAccessOverlap> accountAccessOverlaps;
   final OccurrenceCounts<SyncRejectionReason> rejections;
 
   final OccurrenceCounts<BatchOverlap> batches;
@@ -101,10 +117,13 @@ class RunCounts {
       ('Parked commands', parkings),
       ('Restores of a snapshot and their effects', restores),
       ('Account deletions and their effects', accountDeletions),
+      ('Changes of rights', accountAccessChanges),
+      ('Effects of changed rights', accountAccessEffects),
       ('Rejections', rejections),
       ...sharing.named,
       if (_mode != SimulationMode.sequential) ...[
         ('Sharing beside other requests', sharing.overlaps),
+        ('Changes of rights beside requests', accountAccessOverlaps),
         ('Batches', batches),
         ('Requests beside others of their device', requests),
       ],

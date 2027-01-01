@@ -19,6 +19,16 @@ class RejectedSettingsRule {
   final _endedIds = <String>{};
   SettingsOverrides _overrides = const {};
   var _readExchangeCount = 0;
+  var _readCommandCount = 0;
+  var _keptCount = 0;
+  var _transferredCount = 0;
+
+  /// Counts every value the device began to keep to itself.
+  int get keptCount => _keptCount;
+
+  /// Counts the kept values the app queued by itself once the account could
+  /// write again.
+  int get transferredCount => _transferredCount;
 
   /// Has to see every command before a request carries it.
   void noteQueue(List<SyncCommand> queued) {
@@ -32,6 +42,7 @@ class RejectedSettingsRule {
   /// Has to run whenever the device has settled without an account.
   void forgetAccount() {
     _commands.clear();
+    _readCommandCount = 0;
     _endedIds.clear();
     _overrides = const {};
     _readExchangeCount = _book.exchanges.length;
@@ -55,6 +66,7 @@ class RejectedSettingsRule {
     final rejectedFields = <String>{
       for (final exchange in exchanges) ..._apply(exchange, expected),
     };
+    _count(overrides, mayWrite: mayWrite);
     _overrides = overrides;
     if (mayWrite == null) {
       return const [];
@@ -76,6 +88,24 @@ class RejectedSettingsRule {
           '$_deviceName: keeps $field ${overrides[field]} to itself after its '
               'rejection instead of ${expected[field]}',
     ];
+  }
+
+  void _count(SettingsOverrides overrides, {required bool? mayWrite}) {
+    final newCommands = [..._commands.values.skip(_readCommandCount)];
+    _readCommandCount = _commands.length;
+    _keptCount += overrides.entries
+        .where((entry) => _overrides[entry.key] != entry.value)
+        .length;
+    // While the device keeps a value, no user can queue one.
+    if (mayWrite ?? false) {
+      _transferredCount += _overrides.entries
+          .where(
+            (entry) => newCommands.any(
+              (command) => _fieldsOf(command)[entry.key] == entry.value,
+            ),
+          )
+          .length;
+    }
   }
 
   /// Adds to [overrides] what the device has to keep and returns the fields of

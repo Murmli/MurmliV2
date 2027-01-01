@@ -245,6 +245,27 @@ void main() {
       expect(check(const {}), isEmpty);
     });
 
+    test('counts a value the device kept and the app then queued', () {
+      check(_english);
+      check(_english);
+      queue([('transferred', _english)]);
+      check(const {}, mayWrite: true);
+      check(const {}, mayWrite: true);
+
+      expect((rule.keptCount, rule.transferredCount), (1, 1));
+    });
+
+    test('does not count a kept value the app dropped as transferred', () {
+      queue([('first', _english)]);
+      check(const {}, mayWrite: true);
+      reject('first', _english);
+      check(_english);
+      queue([('first', _english), ('other', _german)]);
+      check(const {}, mayWrite: true);
+
+      expect((rule.keptCount, rule.transferredCount), (1, 0));
+    });
+
     test('forgets the values of the former account', () {
       check(_german);
       rule.forgetAccount();
