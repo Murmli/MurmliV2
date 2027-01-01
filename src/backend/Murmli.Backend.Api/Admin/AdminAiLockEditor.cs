@@ -24,14 +24,11 @@ internal sealed class AdminAiLockEditor(MurmliDbContext context, AdminAccountUni
         string reason,
         Guid authorAccountId,
         CancellationToken cancellationToken = default
-    )
-    {
-        var changeId = Guid.NewGuid();
-        return units.ChangeAsync<AiLockChange>(
+    ) =>
+        units.ChangeAsync<AiLockChange>(
             accountId,
             authorAccountId,
-            change => change.Id == changeId,
-            async (_, account, attemptCancellationToken) =>
+            async (changeId, _, account, attemptCancellationToken) =>
             {
                 if (account is null)
                 {
@@ -64,5 +61,4 @@ internal sealed class AdminAiLockEditor(MurmliDbContext context, AdminAccountUni
             },
             cancellationToken
         );
-    }
 }

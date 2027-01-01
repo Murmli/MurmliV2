@@ -37,14 +37,11 @@ internal sealed class AdminRoleEditor(MurmliDbContext context, AdminAccountUnits
         bool isGranted,
         Guid authorAccountId,
         CancellationToken cancellationToken = default
-    )
-    {
-        var changeId = Guid.NewGuid();
-        return units.ChangeAsync<AdminRoleChange>(
+    ) =>
+        units.ChangeAsync<AdminRoleChange>(
             accountId,
             authorAccountId,
-            change => change.Id == changeId,
-            async (author, account, attemptCancellationToken) =>
+            async (changeId, author, account, attemptCancellationToken) =>
             {
                 // Every change leaves the role to its author, so accounts that revoke it from each other cannot take it from everyone
                 if (!author.Roles.Contains(UserRole.Admin))
@@ -83,5 +80,4 @@ internal sealed class AdminRoleEditor(MurmliDbContext context, AdminAccountUnits
             },
             cancellationToken
         );
-    }
 }

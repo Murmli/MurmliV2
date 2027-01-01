@@ -1,4 +1,3 @@
-using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Murmli.Backend.Data;
 using Murmli.Backend.Data.Identity;
@@ -8,21 +7,22 @@ namespace Murmli.Backend.Api.Admin;
 
 internal sealed class AdminAccountUnits(MurmliDbContext context, DatabaseUnits units)
 {
-    // The callback may run again. It gets the author and the account, the account as null if it does not exist or its deletion has begun
+    // The callback may run again, with the same ID for its entry in the log. After the ID it gets the author and the account, the account as null
+    // if it does not exist or its deletion has begun
     public async Task<AdminAccountChangeResult> ChangeAsync<TChange>(
         Guid accountId,
         Guid authorAccountId,
-        Expression<Func<TChange, bool>> isThisChange,
-        Func<User, User?, CancellationToken, Task<AdminAccountChangeResult>> changeAsync,
+        Func<Guid, User, User?, CancellationToken, Task<AdminAccountChangeResult>> changeAsync,
         CancellationToken cancellationToken = default
     )
-        where TChange : class
+        where TChange : AccountChange
     {
         if (accountId == authorAccountId)
         {
             return AdminAccountChangeResult.OwnAccount;
         }
 
+        var changeId = Guid.NewGuid();
         return await units.ExecuteAsync(
             async attemptCancellationToken =>
             {
@@ -35,11 +35,11 @@ internal sealed class AdminAccountUnits(MurmliDbContext context, DatabaseUnits u
                     .AsTracking()
                     .ToListAsync(attemptCancellationToken);
                 return accounts.SingleOrDefault(user => user.Id == authorAccountId) is { } author
-                    ? await changeAsync(author, accounts.SingleOrDefault(user => user.Id == accountId), attemptCancellationToken)
+                    ? await changeAsync(changeId, author, accounts.SingleOrDefault(user => user.Id == accountId), attemptCancellationToken)
                     : AdminAccountChangeResult.AuthorGone;
             },
             // A replay after an ambiguous commit would take its own change for that of someone else
-            verifyCancellationToken => context.Set<TChange>().AnyAsync(isThisChange, verifyCancellationToken),
+            verifyCancellationToken => context.Set<TChange>().AnyAsync(change => change.Id == changeId, verifyCancellationToken),
             cancellationToken
         );
     }
