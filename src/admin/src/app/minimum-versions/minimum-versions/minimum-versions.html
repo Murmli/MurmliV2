@@ -1,0 +1,29 @@
+<h1 #heading tabindex="-1" class="text-2xl font-semibold tracking-tight outline-none">Mindestversion</h1>
+@if (page(); as page) {
+	<p class="mt-2 max-w-3xl text-muted-foreground">
+		Wer eine ältere Version der App hat als die Mindestversion seiner Plattform, kann die App erst nach dem Update weiter nutzen. Eine Änderung gilt spätestens nach {{ page.appliesWithin }} überall. Wird die Mindestversion gesenkt oder entfernt, geht es in gesperrten Apps weiter, sobald man sie das nächste Mal öffnet.
+	</p>
+	@if (store.isOutdated()) {
+		@if (store.isRefreshing()) {
+			<app-progress-message class="mt-6">Der Stand wird neu geladen.</app-progress-message>
+		} @else {
+			<p role="alert" appMessage="warning" class="mt-6">Der Stand konnte nicht neu geladen werden. Diese Seite zeigt vielleicht einen alten.</p>
+		}
+		<button hlmBtn type="button" variant="outline" class="mt-3" [attr.aria-disabled]="store.isRefreshing()" (click)="store.refresh()">Stand neu laden</button>
+	}
+	<div class="mt-6 grid items-start gap-6 @5xl/page:grid-cols-2">
+		@for (minimum of page.platforms; track minimum.platform) {
+			<app-minimum-version-card [minimum]="minimum" [appliesWithin]="page.appliesWithin" />
+		}
+	</div>
+} @else {
+	@let isLoading = store.list.isLoading();
+	@if (isLoading) {
+		<app-progress-message class="mt-6">Der Stand wird geladen.</app-progress-message>
+	} @else {
+		<p role="alert" appMessage="error" class="mt-6">Der Stand konnte nicht geladen werden.</p>
+	}
+	@if (store.list.error()) {
+		<button hlmBtn type="button" variant="outline" class="mt-4" [attr.aria-disabled]="isLoading" (click)="store.reload()">Erneut versuchen</button>
+	}
+}
