@@ -105,7 +105,6 @@ class PurchasesAccount extends _$PurchasesAccount {
     return attempt;
   }
 
-  /// Completes with whether a fresh read became [lastFromServer].
   Future<bool> _attempt(Account account, {required bool isFresh}) async {
     try {
       final subscriptionOfLogIn = _isSdkUsable
