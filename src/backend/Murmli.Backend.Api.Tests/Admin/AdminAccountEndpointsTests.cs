@@ -137,12 +137,7 @@ public class AdminAccountEndpointsTests(PostgresFixture postgres) : IClassFixtur
         await using var api = await StartApiAsync();
         var admin = await SignInAdminAsync(api);
         var device = await AdminAccountSteps.SignInAsync(api, "Anna");
-        var accountId = state == "unknown" ? Guid.NewGuid() : device.AccountId;
-        if (state != "unknown")
-        {
-            api.AuthService.ResponseStatusCode = state == "deleted" ? HttpStatusCode.NoContent : HttpStatusCode.ServiceUnavailable;
-            Assert.Equal(state == "deleted" ? HttpStatusCode.NoContent : HttpStatusCode.BadGateway, await api.DeleteMeAsync(device.AuthUserId));
-        }
+        var accountId = await AdminAccountSteps.EndAccountAsync(api, device, state);
 
         var hitsOfId = await admin.FindAccountsAsync(accountId.ToString());
         var hitsOfName = await admin.FindAccountsAsync(state == "unknown" ? "Berta" : "Anna");

@@ -187,12 +187,7 @@ public class AdminAccountAiUsageEndpointsTests(PostgresFixture postgres) : IClas
         var admin = await SignInAdminAsync(api);
         var device = await SyncTestDevice.SignInAsync(api, firstSync: false);
         await CreditSteps.DebitAsync(api, device.AccountId, "order", 1);
-        var accountId = state == "unknown" ? Guid.NewGuid() : device.AccountId;
-        if (state != "unknown")
-        {
-            api.AuthService.ResponseStatusCode = state == "deleted" ? HttpStatusCode.NoContent : HttpStatusCode.ServiceUnavailable;
-            Assert.Equal(state == "deleted" ? HttpStatusCode.NoContent : HttpStatusCode.BadGateway, await api.DeleteMeAsync(device.AuthUserId));
-        }
+        var accountId = await AdminAccountSteps.EndAccountAsync(api, device, state);
 
         await admin.GetAccountAiUsageAsync(accountId).FailAsync(HttpStatusCode.NotFound, TestProblemTypes.AccountNotFound);
     }

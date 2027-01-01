@@ -175,12 +175,7 @@ public class AdminAccountLockEndpointsTests(PostgresFixture postgres) : IClassFi
         var admin = await SignInAdminAsync(api);
         var device = await SyncTestDevice.SignInAsync(api, firstSync: false);
         await admin.ChangeAccountLockAsync(device.AccountId, isLocked: true).SucceedAsync();
-        var accountId = state == "unknown" ? Guid.NewGuid() : device.AccountId;
-        if (state != "unknown")
-        {
-            api.AuthService.ResponseStatusCode = state == "deleted" ? HttpStatusCode.NoContent : HttpStatusCode.ServiceUnavailable;
-            Assert.Equal(state == "deleted" ? HttpStatusCode.NoContent : HttpStatusCode.BadGateway, await api.DeleteMeAsync(device.AuthUserId));
-        }
+        var accountId = await AdminAccountSteps.EndAccountAsync(api, device, state);
 
         await admin.GetAccountLockAsync(accountId).FailAsync(HttpStatusCode.NotFound, TestProblemTypes.AccountNotFound);
         await admin.ChangeAccountLockAsync(accountId, isLocked: true).FailAsync(HttpStatusCode.NotFound, TestProblemTypes.AccountNotFound);

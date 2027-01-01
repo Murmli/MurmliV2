@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using Murmli.Backend.Api.Admin;
@@ -19,6 +20,19 @@ internal static class AdminAccountSteps
         var device = await SyncTestDevice.SignInAsync(api, firstSync: false);
         await device.SetDisplayNameAsync(displayName).SucceedAsync();
         return device;
+    }
+
+    public static async Task<Guid> EndAccountAsync(ApiHost api, SyncTestDevice device, string state)
+    {
+        if (state == "unknown")
+        {
+            return Guid.NewGuid();
+        }
+
+        var isDeleted = state == "deleted";
+        api.AuthService.ResponseStatusCode = isDeleted ? HttpStatusCode.NoContent : HttpStatusCode.ServiceUnavailable;
+        Assert.Equal(isDeleted ? HttpStatusCode.NoContent : HttpStatusCode.BadGateway, await api.DeleteMeAsync(device.AuthUserId));
+        return device.AccountId;
     }
 
     public static Task<HttpResponseMessage> SearchAccountsAsync(this SyncTestDevice device, string? term) =>

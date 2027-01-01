@@ -191,12 +191,7 @@ public class AdminRoleEndpointsTests(PostgresFixture postgres) : IClassFixture<P
         await using var api = await StartApiAsync();
         var admin = await SignInAdminAsync(api);
         var device = await SignInAdminAsync(api);
-        var accountId = state == "unknown" ? Guid.NewGuid() : device.AccountId;
-        if (state != "unknown")
-        {
-            api.AuthService.ResponseStatusCode = state == "deleted" ? HttpStatusCode.NoContent : HttpStatusCode.ServiceUnavailable;
-            Assert.Equal(state == "deleted" ? HttpStatusCode.NoContent : HttpStatusCode.BadGateway, await api.DeleteMeAsync(device.AuthUserId));
-        }
+        var accountId = await AdminAccountSteps.EndAccountAsync(api, device, state);
 
         await admin.GetAdminRoleAsync(accountId).FailAsync(HttpStatusCode.NotFound, TestProblemTypes.AccountNotFound);
         await admin.ChangeAdminRoleAsync(accountId, isGranted: true).FailAsync(HttpStatusCode.NotFound, TestProblemTypes.AccountNotFound);
