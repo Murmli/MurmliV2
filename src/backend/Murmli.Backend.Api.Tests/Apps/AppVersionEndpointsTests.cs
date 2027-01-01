@@ -152,10 +152,7 @@ public class AppVersionEndpointsTests(PostgresFixture postgres) : IClassFixture<
                 api.SendFromAppAsync(HttpMethod.Get, AppVersionSteps.QueryPath, "1.9.0", platform)
                     .FailAsync(HttpStatusCode.ServiceUnavailable, TestProblemTypes.ServiceUnavailable)
         );
-        using (var response = await api.SendFromAppAsync(HttpMethod.Get, "/v1/users/me", "1.9.0", token: TestTokens.Create(admin.AuthUserId)))
-        {
-            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        }
+        await api.SendFromAppAsync(HttpMethod.Get, "/v1/users/me", "1.9.0", token: TestTokens.Create(admin.AuthUserId)).SucceedAsync();
 
         Assert.Equal("1.4", (await admin.ReadMinimumVersionsAsync()).Platforms.Single(minimum => minimum.Platform == "android").MinimumVersion);
         await admin.ChangeMinimumVersionAsync("1.4.0", "1.4", "android").SucceedAsync();
