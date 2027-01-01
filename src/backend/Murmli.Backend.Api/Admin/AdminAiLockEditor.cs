@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Murmli.Backend.Api.Database;
+using Murmli.Backend.Api.Extensions;
 using Murmli.Backend.Billing.Credits;
 using Murmli.Backend.Data;
 using Murmli.Backend.Data.Identity;
@@ -9,31 +10,14 @@ namespace Murmli.Backend.Api.Admin;
 internal sealed class AdminAiLockEditor(MurmliDbContext context, DatabaseUnits units, CreditLedger creditLedger, TimeProvider timeProvider)
 {
     // Null for an account that does not exist or whose deletion has begun
-    public Task<AdminAiLockResponse?> FindAsync(Guid accountId, CancellationToken cancellationToken = default) =>
-        context
+    public Task<AdminAiLockResponse?> FindAsync(Guid accountId, CancellationToken cancellationToken = default)
+    {
+        var changes = context.GetLockChanges<AiLockChange>(accountId);
+        return context
             .Users.Where(user => user.Id == accountId && user.DeletionStartedAt == null)
-            .Select(user => new AdminAiLockResponse(
-                user.IsAiLocked,
-                context
-                    .Set<AiLockChange>()
-                    .Where(change => change.AccountId == user.Id)
-                    .OrderByDescending(change => change.ChangedAt)
-                    .ThenByDescending(change => change.Id)
-                    .LeftJoin(
-                        context.Users,
-                        change => change.AuthorAccountId,
-                        author => author.Id,
-                        (change, author) =>
-                            new AdminLockChangeResponse(
-                                change.IsLocked,
-                                change.Reason,
-                                change.ChangedAt.ToUnixTimeMilliseconds(),
-                                author == null ? null : author.DisplayName
-                            )
-                    )
-                    .ToList()
-            ))
+            .Select(user => new AdminAiLockResponse(user.IsAiLocked, changes.ToList()))
             .SingleOrDefaultAsync(cancellationToken);
+    }
 
     public async Task<AdminAccountChangeResult> ChangeAsync(
         Guid accountId,
