@@ -5,6 +5,7 @@ import 'package:app/app/core/sync/protocol/sync_response.dart';
 import '../device/device_snapshot.dart';
 import '../notes/note_data_type.dart';
 import '../notes/note_row.dart';
+import '../recording/account_access/account_access_history.dart';
 
 extension ListCommand on SyncRequestCommand {
   bool get isListCreation => dataType == shoppingList && kind == 'create';
@@ -34,7 +35,7 @@ const _shoppingCategoryOrder = 'shoppingCategoryOrder';
 const accountProfile = 'accountProfile';
 const accountStatus = 'accountStatus';
 
-const _accountSettings = 'accountSettings';
+const accountSettings = 'accountSettings';
 const testNote = 'testNote';
 
 /// The fields that win or lose together, by data type.
@@ -51,7 +52,7 @@ const Map<String, List<List<String>>> _fieldGroups = {
   _shoppingCategoryOrder: [
     ['categories'],
   ],
-  _accountSettings: [
+  accountSettings: [
     ['language'],
     ['sendErrorReports'],
   ],
@@ -86,7 +87,7 @@ bool isSingleton(String dataType) => switch (dataType) {
   _shoppingCategoryOrder ||
   accountProfile ||
   accountStatus ||
-  _accountSettings => true,
+  accountSettings => true,
   _ => false,
 };
 
@@ -96,7 +97,7 @@ String tableOf(String dataType) => switch (dataType) {
   _shoppingCategoryOrder => $ShoppingCategoryOrdersTable.$name,
   accountProfile => $AccountProfilesTable.$name,
   accountStatus => $AccountStatusesTable.$name,
-  _accountSettings => $AccountSettingsTable.$name,
+  accountSettings => $AccountSettingsTable.$name,
   testNote => notesTable,
   _ => throw StateError('The checks do not know the data type $dataType'),
 };
@@ -128,6 +129,26 @@ Map<String, Object?> memberRowOf(
   isOwn: member.isOwn,
   ownershipOffered: member.ownershipOffered,
 ).toJson();
+
+/// The account status the simulation environment stores for these rights.
+Map<String, Object?> accountStatusRowOf(
+  AccountAccess access, {
+  required String scopeId,
+}) => rowOf(
+  accountStatus,
+  scopeId: scopeId,
+  recordId: scopeId,
+  fields: {
+    'mayWrite': access.mayWrite,
+    'mayShare': access.mayShare,
+    'mayTakeOverOwnership': access.mayTakeOverOwnership,
+    'refundLocked': false,
+    'reason': 'test',
+  },
+  createdAt: 0,
+  changedAt: 0,
+  changedBy: null,
+);
 
 /// The row of a record. A field without a value gets the default of a create.
 Map<String, Object?> rowOf(
@@ -174,7 +195,7 @@ Map<String, Object?> rowOf(
     refundLocked: fields['refundLocked']! as bool,
     reason: fields['reason']! as String,
   ).toJson(),
-  _accountSettings => AccountSettingsRow(
+  accountSettings => AccountSettingsRow(
     scopeId: scopeId,
     language: fields['language'] as String?,
     sendErrorReports: fields['sendErrorReports'] as bool?,

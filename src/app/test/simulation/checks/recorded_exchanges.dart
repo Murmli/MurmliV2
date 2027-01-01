@@ -5,6 +5,7 @@ import 'package:app/app/core/sync/protocol/sync_request.dart';
 import 'package:app/app/core/sync/protocol/sync_response.dart';
 
 import '../device/device_snapshot.dart';
+import '../recording/account_access/account_access_history.dart';
 import '../recording/membership/membership_operation.dart';
 import '../recording/order/event_span.dart';
 import '../recording/parking/parking_rule.dart';
@@ -16,6 +17,22 @@ typedef Json = Map<String, Object?>;
 const personalScopeId = 'personal';
 const defaultUserName = 'user 1';
 
+const withoutWriting = (
+  mayWrite: false,
+  mayShare: true,
+  mayTakeOverOwnership: true,
+);
+const withoutSharing = (
+  mayWrite: true,
+  mayShare: false,
+  mayTakeOverOwnership: true,
+);
+const withoutTakingOver = (
+  mayWrite: true,
+  mayShare: true,
+  mayTakeOverOwnership: false,
+);
+
 /// Writes exchanges into a book the way the simulated network does.
 class ExchangeRecorder {
   final book = SyncBook();
@@ -25,7 +42,7 @@ class ExchangeRecorder {
   var _overlapBegin = 0;
 
   /// Lets every exchange that [body] records overlap all others and all
-  /// operations it records. The operations follow one another.
+  /// operations and changes of rights it records. Those follow one another.
   void overlap(void Function() body) {
     _overlapBegin = book.takeTick();
     final records = _waitingRecords = [];
@@ -126,6 +143,15 @@ class ExchangeRecorder {
       serverTime: serverTime,
       waitingCommandIds: waitingCommandIds,
     ),
+  );
+
+  void changeAccess(
+    AccountAccess access, {
+    String userName = defaultUserName,
+  }) => book.accountAccess.noteChange(
+    userName,
+    access,
+    span: EventSpan(book.takeTick(), book.takeTick()),
   );
 
   /// Lets the app fail the [command] until it has to park it with an answer
@@ -233,15 +259,20 @@ Json noteCommand(
   'fields': ?fields,
 };
 
+/// Without [access] the answer does not name the account status.
 Json personalBlock({
   String scopeId = personalScopeId,
   List<Json> records = const [],
+  AccountAccess? access = fullAccountAccess,
   bool fullState = false,
 }) => {
   'scopeId': scopeId,
   'kind': 'personal',
   'fullState': fullState,
-  'records': records,
+  'records': [
+    ...records,
+    if (access != null) statusRecord(recordId: scopeId, access: access),
+  ],
   'deletedRecords': <Object>[],
   'members': <Object>[],
 };
@@ -255,24 +286,29 @@ Json profileRecord({
   'fields': {'displayName': displayName, 'displayNameConfirmed': false},
 };
 
-Json statusRecord({String recordId = personalScopeId, bool mayWrite = true}) =>
-    {
-      'dataType': 'accountStatus',
-      'id': recordId,
-      'fields': {
-        'mayWrite': mayWrite,
-        'mayShare': true,
-        'mayTakeOverOwnership': true,
-        'refundLocked': false,
-        'reason': 'test',
-      },
-    };
+Json statusRecord({
+  String recordId = personalScopeId,
+  AccountAccess access = fullAccountAccess,
+}) => {
+  'dataType': 'accountStatus',
+  'id': recordId,
+  'fields': {
+    'mayWrite': access.mayWrite,
+    'mayShare': access.mayShare,
+    'mayTakeOverOwnership': access.mayTakeOverOwnership,
+    'refundLocked': false,
+    'reason': 'test',
+  },
+};
 
-Json statusRow({String scopeId = personalScopeId, bool mayWrite = true}) => {
+Json statusRow({
+  String scopeId = personalScopeId,
+  AccountAccess access = fullAccountAccess,
+}) => {
   'scopeId': scopeId,
-  'mayWrite': mayWrite,
-  'mayShare': true,
-  'mayTakeOverOwnership': true,
+  'mayWrite': access.mayWrite,
+  'mayShare': access.mayShare,
+  'mayTakeOverOwnership': access.mayTakeOverOwnership,
   'refundLocked': false,
   'reason': 'test',
 };
@@ -317,6 +353,21 @@ Json memberEntry(
   'isOwn': isOwn,
   'ownershipOffered': ownershipOffered,
 };
+
+/// Without [access] the account status is missing.
+void addPersonalRows(
+  DeviceSnapshot snapshot,
+  String scopeId, {
+  AccountAccess? access = fullAccountAccess,
+}) {
+  snapshot['sync_scopes']![scopeId] = {'scopeId': scopeId, 'kind': 'personal'};
+  if (access != null) {
+    snapshot['account_statuses']![scopeId] = statusRow(
+      scopeId: scopeId,
+      access: access,
+    );
+  }
+}
 
 void addListRows(DeviceSnapshot snapshot, String listId, {String name = ''}) {
   snapshot['sync_scopes']![listId] = {

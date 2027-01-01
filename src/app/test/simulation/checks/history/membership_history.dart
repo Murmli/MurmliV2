@@ -3,10 +3,10 @@ import 'package:app/app/core/sync/protocol/sync_request.dart';
 import 'package:app/app/core/sync/protocol/sync_response.dart';
 
 import '../../device/device_snapshot.dart';
+import '../../recording/account_access/account_access_history.dart';
 import '../../recording/membership/membership_operation.dart';
 import '../../recording/order/event_span.dart';
 import '../../recording/sync_book.dart';
-import '../../recording/token_state.dart';
 import '../expected_rows.dart';
 import '../expected_state.dart';
 import '../membership/expected_member.dart';
@@ -31,12 +31,6 @@ typedef _State = ({
   EventSpan? operation,
 });
 
-typedef _NamedStatus = ({
-  Map<String, Object?> fields,
-  int databaseIdentityHash,
-  ScopeVersion? scopeVersion,
-});
-
 /// Every state of the membership since no request was open the last time.
 ///
 /// The operations of a run never overlap one another, so their order is known,
@@ -55,9 +49,11 @@ typedef _NamedStatus = ({
 class MembershipHistory {
   MembershipHistory(
     ExpectedMembership membership, {
+    required this._accountAccess,
     required this._onSharingOverlap,
   }) : _states = [_firstState(membership)];
 
+  final AccountAccessHistory _accountAccess;
   final void Function(SharingOverlap overlap) _onSharingOverlap;
   List<_State> _states;
   final _creations = <String, ScopeChange>{};
@@ -65,7 +61,6 @@ class MembershipHistory {
 
   final _personalScopeIdsByUserName = <String, String>{};
   final _nameConfirmationsByUserName = <String, bool>{};
-  final _statusesByUserName = <String, _NamedStatus>{};
 
   final _usersWithFirstList = <String>{};
 
@@ -111,11 +106,7 @@ class MembershipHistory {
     return [
       for (final (exchange, response) in answered)
         for (final block in response.scopes)
-          if (!_addNamedScope(
-            block,
-            userName: exchange.userName,
-            tokenState: response.tokenState,
-          ))
+          if (!_addNamedScope(block, userName: exchange.userName))
             'access: the response to ${exchange.deviceName} names the unknown '
                 'scope ${block.scopeId} (${block.kind})',
     ];
@@ -123,11 +114,7 @@ class MembershipHistory {
 
   /// The server creates only the personal scope with the profile and the first
   /// list of each account by itself.
-  bool _addNamedScope(
-    SyncScopeBlock block, {
-    required String userName,
-    required TokenState tokenState,
-  }) {
+  bool _addNamedScope(SyncScopeBlock block, {required String userName}) {
     final scopeId = block.scopeId;
     if (block.kind == personalKind) {
       for (final record in block.records) {
@@ -138,12 +125,6 @@ class MembershipHistory {
             () => fields['displayNameConfirmed']! as bool,
           );
           _latest.learnDisplayName(userName, fields['displayName']! as String);
-        } else if (record.dataType == accountStatus) {
-          _learnStatus(userName, (
-            fields: record.fields! as Map<String, Object?>,
-            databaseIdentityHash: tokenState.databaseIdentityHash,
-            scopeVersion: tokenState.scopeVersions[scopeId],
-          ));
         }
       }
       return _personalScopeIdsByUserName.putIfAbsent(userName, () => scopeId) ==
@@ -160,24 +141,6 @@ class MembershipHistory {
     return true;
   }
 
-  /// Of overlapping requests, the one the server processed first can end last,
-  /// so only the version of the scope tells which status is newer.
-  void _learnStatus(String userName, _NamedStatus status) {
-    if (_statusesByUserName[userName]
-        case (
-          fields: _,
-          :final databaseIdentityHash,
-          scopeVersion: (:final epoch, :final version),
-        )
-        when databaseIdentityHash == status.databaseIdentityHash) {
-      if (status.scopeVersion case final named?
-          when named.epoch == epoch && named.version < version) {
-        return;
-      }
-    }
-    _statusesByUserName[userName] = status;
-  }
-
   /// Has to see every operation in its order, each before the answers that
   /// ended after it began. Fails unless the server decided as the rules demand
   /// it in one of the possible orders.
@@ -186,6 +149,11 @@ class MembershipHistory {
     final membership = _latest;
     final range = CommitRange(span);
     var isScopeMissing = false;
+    final accountAccesses = _accountAccess.possibleDuring(
+      operation.userName,
+      span,
+    );
+    var accountAccess = accountAccesses.first;
     if (scopeId != null && !membership.isRepetition(operation)) {
       final presences = _presencesOf(
         scopeId,
@@ -193,22 +161,33 @@ class MembershipHistory {
         lastBefore: _states.length - 1,
         firstAfter: _states.length,
       );
-      final fitting = {
+      final options = [
         for (final presence in presences)
+          for (final accountAccess in accountAccesses)
+            (presence: presence, accountAccess: accountAccess),
+      ];
+      final fitting = [
+        for (final option in options)
           if (membership.rejectionOf(
                 operation,
-                isScopeMissing: presence != ScopePresence.present,
+                accountAccess: option.accountAccess,
+                isScopeMissing: option.presence != ScopePresence.present,
               ) ==
               rejection)
-            presence,
-      };
-      isScopeMissing = !(fitting.isEmpty ? presences : fitting).contains(
-        ScopePresence.present,
+            option,
+      ];
+      final candidates = fitting.isEmpty ? options : fitting;
+      final chosen = candidates.firstWhere(
+        (option) => option.presence == ScopePresence.present,
+        orElse: () => candidates.first,
       );
-      if (fitting.length == 1) {
+      isScopeMissing = chosen.presence != ScopePresence.present;
+      accountAccess = chosen.accountAccess;
+      final fittingPresences = {for (final option in fitting) option.presence};
+      if (fittingPresences.length == 1) {
         _narrow(
           scopeId,
-          fitting.single,
+          fittingPresences.single,
           lastBefore: _states.length - 1,
           firstAfter: _states.length,
           before: (change) => change.range.mustPrecedeCommit(range),
@@ -226,7 +205,11 @@ class MembershipHistory {
     }
     _states.add((
       membership: membership.copy()
-        ..apply(operation, isScopeMissing: isScopeMissing),
+        ..apply(
+          operation,
+          accountAccess: accountAccess,
+          isScopeMissing: isScopeMissing,
+        ),
       start: range,
       operation: span,
     ));
@@ -376,7 +359,6 @@ class MembershipHistory {
     };
     final formerName = _latest.endAccount(userName);
     _nameConfirmationsByUserName.remove(userName);
-    _statusesByUserName.remove(userName);
     _usersWithFirstList.remove(userName);
     return (endedScopeIds: endedScopeIds, formerName: formerName);
   }
@@ -414,17 +396,10 @@ class MembershipHistory {
           changedBy: null,
         );
       }
-      if (_statusesByUserName[userName] case final status?) {
-        snapshot[tableOf(accountStatus)]![scopeId] = rowOf(
-          accountStatus,
-          scopeId: scopeId,
-          recordId: scopeId,
-          fields: status.fields,
-          createdAt: 0,
-          changedAt: 0,
-          changedBy: null,
-        );
-      }
+      snapshot[tableOf(accountStatus)]![scopeId] = accountStatusRowOf(
+        _accountAccess.latestOf(userName),
+        scopeId: scopeId,
+      );
     }
     for (final scopeId in _latest.scopeIdsOf(userName)) {
       addScope(scopeId, shoppingList);

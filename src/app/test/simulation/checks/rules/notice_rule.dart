@@ -4,6 +4,7 @@ import 'package:app/app/core/sync/sync_notice.dart';
 
 import '../../recording/sync_book.dart';
 import '../device_observation.dart';
+import '../expected_rows.dart';
 
 /// Without a token the server cannot know what the device has.
 bool tellsLosses(SyncExchange exchange, RecordedResponse response) =>
@@ -52,10 +53,12 @@ class NoticeRule {
   /// Has to see the received answers of each device in their order.
   void demand(SyncExchange exchange, RecordedResponse response) {
     final notices = _expectedNotices.putIfAbsent(exchange.deviceName, () => []);
-    final removedScopeIds = <String>{};
+    final uncreatedListIds = _listIdsTheAccountMayNotCreate(response);
+    final removedScopeIds = {...uncreatedListIds};
     for (final scope in response.removedScopes) {
       removedScopeIds.add(scope.scopeId);
-      if (!scope.removedByOwnAccount) {
+      if (!scope.removedByOwnAccount &&
+          !uncreatedListIds.contains(scope.scopeId)) {
         notices.add(_describeRemoval(scope.scopeId));
       }
     }
@@ -64,8 +67,13 @@ class NoticeRule {
       if (!result.isFinal || !_receivedResultIds.add(command.id)) {
         continue;
       }
-      if (status == SyncResultStatus.rejected &&
-          !removedScopeIds.contains(command.scopeId)) {
+      final isNoticed =
+          !removedScopeIds.contains(command.scopeId) ||
+          command.isListCreation && uncreatedListIds.contains(command.scopeId);
+      final isKeptOnDevice =
+          command.dataType == accountSettings &&
+          reason == SyncRejectionReason.accountMayNotWrite;
+      if (status == SyncResultStatus.rejected && isNoticed && !isKeptOnDevice) {
         notices.add(
           _describeLostCommand(
             scopeId: command.scopeId,
@@ -89,6 +97,23 @@ class NoticeRule {
         ),
       );
     }
+  }
+
+  /// The notice about such a creation replaces the one about the removed scope.
+  Set<String> _listIdsTheAccountMayNotCreate(RecordedResponse response) {
+    final removedIds = {
+      for (final scope in response.removedScopes) scope.scopeId,
+    };
+    final namedIds = {for (final block in response.scopes) block.scopeId};
+    return {
+      for (final RecordedResult(:command, :reason) in response.results)
+        if (command.isListCreation &&
+            reason == SyncRejectionReason.accountMayNotWrite &&
+            (removedIds.contains(command.scopeId) ||
+                response.coversAllScopes &&
+                    !namedIds.contains(command.scopeId)))
+          command.scopeId,
+    };
   }
 
   /// A sign-out removes every notice.

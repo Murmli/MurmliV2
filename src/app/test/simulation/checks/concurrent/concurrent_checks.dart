@@ -9,6 +9,7 @@ import '../../recording/membership/membership_operation.dart';
 import '../../recording/order/event_span.dart';
 import '../../recording/sync_book.dart';
 import '../device_observation.dart';
+import '../expected_rows.dart';
 import '../history/membership_history.dart';
 import '../history/sharing_overlap.dart';
 import '../membership/expected_membership.dart';
@@ -32,6 +33,13 @@ typedef _Attempt = ({
   EventSpan span,
   bool isListShown,
   int serverTime,
+});
+
+/// The account status a device has to show after an answer, null without one.
+typedef _ReceivedStatus = ({
+  SyncExchange exchange,
+  String scopeId,
+  Map<String, Object?>? row,
 });
 
 /// Compares the devices of a run, which act at the same time, with what the
@@ -61,6 +69,7 @@ class ConcurrentChecks {
           _appliedChanges.referenceTo(listId, userName, operation),
       onSharingEffect: _onSharingEffect,
     ),
+    accountAccess: _book.accountAccess,
     onSharingOverlap: _onSharingOverlap,
   );
   final _waitingCommandRule = WaitingCommandRule();
@@ -75,6 +84,9 @@ class ConcurrentChecks {
   var _judgedExchangeCount = 0;
   var _judgedOperationCount = 0;
   final _attempts = <_Attempt>[];
+
+  /// Until the changes of the rights that overlap their answers are recorded.
+  final _receivedStatuses = <_ReceivedStatus>[];
   final _followedExchangeCounts = <String, int>{};
   final _mirrors = <String, ServerMirror>{};
 
@@ -190,6 +202,7 @@ class ConcurrentChecks {
       userName,
       keptMemberIds: _history.memberIdsByList,
     );
+    _book.accountAccess.endAccount(userName);
     _failWith(failures);
   }
 
@@ -281,8 +294,10 @@ class ConcurrentChecks {
     }
     failures
       ..addAll(_attempts.expand(_judgeAttempt))
+      ..addAll(_receivedStatuses.expand(_judgeStatus))
       ..addAll(_history.settle());
     _attempts.clear();
+    _receivedStatuses.clear();
     for (final known in _knownScopeIds.values) {
       known.removeRange(0, known.length - 1);
     }
@@ -305,7 +320,15 @@ class ConcurrentChecks {
     return [
       ...problems,
       ..._resultRule.check(exchange, response),
-      ..._decisionRules.judge(exchange, response, access: access),
+      ..._decisionRules.judge(
+        exchange,
+        response,
+        access: access,
+        accountAccesses: _book.accountAccess.possibleDuring(
+          exchange.userName,
+          exchange.span,
+        ),
+      ),
       ..._identityRule.check(exchange, response),
     ];
   }
@@ -361,6 +384,27 @@ class ConcurrentChecks {
     ];
   }
 
+  /// The status can be newer than the right behind the results of the same
+  /// answer, so it only has to fit one of the possible rights.
+  List<String> _judgeStatus(_ReceivedStatus received) {
+    final (:exchange, :scopeId, :row) = received;
+    final possible = [
+      for (final access in _book.accountAccess.possibleDuring(
+        exchange.userName,
+        exchange.span,
+      ))
+        jsonEncode(accountStatusRowOf(access, scopeId: scopeId)),
+    ];
+    return [
+      if (row == null)
+        'account status: after the answer to ${exchange.deviceName} it is '
+            'missing'
+      else if (!possible.contains(jsonEncode(row)))
+        'account status: after the answer to ${exchange.deviceName} it is '
+            '${jsonEncode(row)} instead of ${possible.join(' or ')}',
+    ];
+  }
+
   List<String> _checkDevice(DeviceObservation device) => [
     ..._followDevice(device.name, isSignedIn: device.isSignedIn),
     ...checkShownState(device, basis: _mirrors[device.name]!.snapshot),
@@ -393,6 +437,16 @@ class ConcurrentChecks {
       _decisionRules.noteReceivedAnswer(deviceName);
       _noticeRule.demand(exchange, response);
       mirror.apply(response);
+      for (final MapEntry(key: scopeId, value: scope)
+          in mirror.snapshot[$SyncScopesTable.$name]!.entries) {
+        if (scope['kind'] == personalKind) {
+          _receivedStatuses.add((
+            exchange: exchange,
+            scopeId: scopeId,
+            row: mirror.snapshot[$AccountStatusesTable.$name]![scopeId],
+          ));
+        }
+      }
       _noteKnownScopes(deviceName, tick: exchange.span.end);
       failures.addAll(_versionRule.check(deviceName, response.tokenState));
     }

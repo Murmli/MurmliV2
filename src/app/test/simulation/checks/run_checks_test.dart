@@ -5,6 +5,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../device/device_snapshot.dart';
+import '../recording/account_access/account_access_history.dart';
 import 'device_observation.dart';
 import 'expected_rows.dart';
 import 'expected_state.dart';
@@ -108,7 +109,7 @@ void main() {
   });
 
   DeviceSnapshot serverState({String userName = defaultUserName}) {
-    final state = ExpectedState();
+    final state = ExpectedState(accountAccess: recorder.book.accountAccess);
     recorder.book.exchanges.forEach(state.apply);
     return state.snapshot(userName);
   }
@@ -1020,6 +1021,171 @@ void main() {
       expect(() => checks.checkStep(observed()), reports(['removedScope']));
     });
 
+    test('checkStep_SettingTheAccountMayNotWrite_DemandsNoNotice', () {
+      final setting = {
+        'id': 'language',
+        'kind': 'create',
+        'scopeId': personalScopeId,
+        'dataType': 'accountSettings',
+        'recordId': personalScopeId,
+        'time': 3000,
+        'fields': {'language': 'german'},
+      };
+      recorder
+        ..changeAccess(withoutWriting)
+        ..record(
+          commands: [setting],
+          results: [
+            resultOf(setting, 'rejected', reason: 'accountMayNotWrite'),
+          ],
+        );
+
+      checks.checkStep(observed());
+      expect(
+        () => checks.checkStep(
+          observed(
+            notices: [
+              const SyncNoticeRow(
+                id: 1,
+                kind: 'rejectedCommand',
+                scopeId: personalScopeId,
+                dataType: 'accountSettings',
+                recordId: personalScopeId,
+                commandKind: 'create',
+                reason: 'accountMayNotWrite',
+                createdAt: 1,
+              ),
+            ],
+          ),
+        ),
+        reports(['superfluous', 'accountSettings']),
+      );
+    });
+
+    test('checkStep_ItemTheAccountMayNotWrite_DemandsItsNotice', () {
+      recorder
+        ..changeAccess(withoutWriting)
+        ..record(
+          commands: [_rename],
+          results: [
+            resultOf(_rename, 'rejected', reason: 'accountMayNotWrite'),
+          ],
+        );
+
+      checks.checkStep(
+        observed(
+          notices: [
+            _rejectionNotice.copyWith(
+              reason: const Value('accountMayNotWrite'),
+            ),
+          ],
+        ),
+      );
+      expect(
+        () => checks.checkStep(observed()),
+        reports(['missing rejectedCommand', 'accountMayNotWrite']),
+      );
+    });
+
+    group('list the account may not create', () {
+      final createList = {..._createListAhead, 'time': 3000};
+      final createItem = {
+        ...itemCommand('create new item', kind: 'create', fields: const {}),
+        'scopeId': 'new',
+        'recordId': 'new item',
+      };
+      const notice = SyncNoticeRow(
+        id: 1,
+        kind: 'rejectedCommand',
+        scopeId: 'new',
+        dataType: 'shoppingList',
+        recordId: 'new',
+        commandKind: 'create',
+        reason: 'accountMayNotWrite',
+        label: 'Markt',
+        createdAt: 1,
+      );
+
+      setUp(() {
+        recorder
+          ..changeAccess(withoutWriting)
+          ..record(
+            commands: [createList, createItem],
+            results: [
+              for (final command in [createList, createItem])
+                resultOf(command, 'rejected', reason: 'accountMayNotWrite'),
+            ],
+            removedScopes: [
+              {'scopeId': 'new', 'removedByOwnAccount': false},
+            ],
+          );
+      });
+
+      test('checkStep_OneRejectionNotice_Passes', () {
+        expect(
+          () => checks.checkStep(observed(notices: [notice])),
+          returnsNormally,
+        );
+      });
+
+      test('checkStep_RemovalNoticeInstead_IsReported', () {
+        expect(
+          () => checks.checkStep(observed(notices: [_removalNotice])),
+          reports(['missing rejectedCommand', 'superfluous removedScope']),
+        );
+      });
+
+      test('checkStep_NoticeForItsItem_IsReported', () {
+        expect(
+          () => checks.checkStep(
+            observed(
+              notices: [
+                notice,
+                notice.copyWith(
+                  dataType: const Value('shoppingListItem'),
+                  recordId: const Value('new item'),
+                ),
+              ],
+            ),
+          ),
+          reports(['superfluous rejectedCommand', 'new item']),
+        );
+      });
+    });
+
+    test('checkStep_UncreatedListMissingInTheFullAnswer_DemandsOneNotice', () {
+      final createList = {..._createListAhead, 'time': 3000};
+      final createItem = {
+        ...itemCommand('create new item', kind: 'create', fields: const {}),
+        'scopeId': 'new',
+      };
+      recorder
+        ..changeAccess(withoutWriting)
+        ..record(
+          commands: [createList, createItem],
+          results: [
+            for (final command in [createList, createItem])
+              resultOf(command, 'rejected', reason: 'accountMayNotWrite'),
+          ],
+          coversAllScopes: true,
+          scopes: [
+            personalBlock(access: withoutWriting, fullState: true),
+            listBlock('list', fullState: true),
+          ],
+        );
+
+      expect(
+        () => checks.checkStep(observed()),
+        throwsA(
+          isA<TestFailure>().having(
+            (failure) => 'missing'.allMatches(failure.message!).length,
+            'missing notices',
+            1,
+          ),
+        ),
+      );
+    });
+
     test('checkStep_RejectionOfOtherDevice_DemandsNoNotice', () {
       queueRename();
       recorder.record(deviceName: 'device b');
@@ -1257,6 +1423,126 @@ void main() {
     });
   });
 
+  group('account status', () {
+    Json personalState(AccountAccess access) => personalBlock(access: access);
+
+    DeviceSnapshot showing(AccountAccess access) =>
+        serverState()
+          ..['account_statuses']![personalScopeId] = statusRow(access: access);
+
+    test('checkStep_StatusMissingAfterTheFirstAnswer_IsReported', () {
+      expect(
+        () => checks.checkStep(
+          observed(snapshot: serverState()..['account_statuses']!.clear()),
+        ),
+        reports(['shown state', 'account_statuses', 'missing on device a']),
+      );
+    });
+
+    test('checkStep_ChangedRights_AreShownOnlyAfterAReceivedAnswer', () {
+      recorder
+        ..changeAccess(withoutWriting)
+        ..record(scopes: [personalState(withoutWriting)], isReceived: false);
+      checks.checkStep(observed(snapshot: showing(fullAccountAccess)));
+
+      recorder.record();
+      checks.checkStep(observed(snapshot: showing(withoutWriting)));
+      expect(
+        () => checks.checkStep(observed(snapshot: showing(fullAccountAccess))),
+        reports(['shown state', 'mayWrite']),
+      );
+    });
+
+    test('checkStep_RightsChangedAfterTheReadAnswer_KeepItsStatus', () {
+      recorder
+        ..record()
+        ..changeAccess(withoutWriting);
+
+      expect(
+        () => checks.checkStep(observed(snapshot: showing(fullAccountAccess))),
+        returnsNormally,
+      );
+    });
+
+    test('checkEnd_RightsNoDeviceLearned_AreReported', () {
+      checks.checkStep(observed());
+      recorder.changeAccess(withoutSharing);
+
+      expect(
+        () => checks.checkEnd([observed(snapshot: showing(fullAccountAccess))]),
+        reports(['final state', 'mayShare']),
+      );
+    });
+
+    group('after a restore', () {
+      setUp(() {
+        recorder.changeAccess(withoutSharing);
+        recorder.record(scopes: [personalState(withoutSharing)]);
+        recorder.book.noteServerSnapshot();
+        checks.noteServerSnapshot();
+        recorder.changeAccess(withoutWriting);
+        recorder.book.noteServerRestore();
+        checks.noteServerRestore();
+      });
+
+      void answer(AccountAccess access, {String status = 'rejected'}) =>
+          recorder.record(
+            commands: [_rename],
+            results: [
+              resultOf(
+                _rename,
+                status,
+                reason: status == 'rejected' ? 'accountMayNotWrite' : null,
+              ),
+            ],
+            hasToken: true,
+            coversAllScopes: true,
+            scopes: [
+              personalBlock(access: access, fullState: true),
+              listBlock('list', fullState: true),
+            ],
+            token: tokenOf(const {}, databaseIdentity: 2),
+          );
+
+      test('checkStep_RightsOfNow_Hold', () {
+        checks.checkStep(observed(snapshot: showing(withoutSharing)));
+        answer(withoutWriting);
+
+        expect(
+          () => checks.checkStep(
+            observed(
+              snapshot: showing(withoutWriting),
+              notices: [
+                _rejectionNotice.copyWith(
+                  reason: const Value('accountMayNotWrite'),
+                ),
+              ],
+            ),
+          ),
+          returnsNormally,
+        );
+      });
+
+      test('checkStep_StatusOfTheSnapshot_IsReported', () {
+        answer(withoutSharing);
+
+        expect(
+          () => checks.checkStep(observed(snapshot: showing(withoutSharing))),
+          reports(['names another account status of user 1']),
+        );
+      });
+
+      test('checkStep_CommandAppliedByTheRightOfTheSnapshot_IsReported', () {
+        answer(withoutWriting, status: 'applied');
+
+        expect(
+          () => checks.checkStep(observed(snapshot: showing(withoutWriting))),
+          reports(['rename', 'although the account may not write']),
+        );
+      });
+    });
+  });
+
   group('account', () {
     void endAccount() {
       checks
@@ -1304,6 +1590,27 @@ void main() {
       );
     });
 
+    test('endAccount_NextAccount_MayDoEverything', () {
+      recorder
+        ..changeAccess(withoutWriting)
+        ..record(scopes: [personalBlock(access: withoutWriting)]);
+      endAccount();
+      recorder.record(
+        scopes: [
+          personalBlock(scopeId: 'next scope'),
+          listBlock('next list', records: [listRecord('next list')]),
+        ],
+      );
+      final snapshot = emptySnapshot();
+      addListRows(snapshot, 'next list');
+      addPersonalRows(snapshot, 'next scope');
+
+      expect(
+        () => checks.checkEnd([observed(snapshot: snapshot)]),
+        returnsNormally,
+      );
+    });
+
     test('endAccount_PendingExchange_IsJudged', () {
       recorder.record(commands: [_rename], results: []);
 
@@ -1344,11 +1651,8 @@ void main() {
           listBlock('next list', records: [listRecord('next list')]),
         ],
       );
-      final next = emptySnapshot()
-        ..['sync_scopes']!['next scope'] = {
-          'scopeId': 'next scope',
-          'kind': 'personal',
-        };
+      final next = emptySnapshot();
+      addPersonalRows(next, 'next scope');
       addListRows(next, 'next list');
       recorder.record(
         deviceName: 'device b',

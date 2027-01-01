@@ -54,7 +54,7 @@ void main() {
   setUp(() => recorder = ExchangeRecorder());
 
   DeviceSnapshot expectedSnapshot() {
-    final state = ExpectedState();
+    final state = ExpectedState(accountAccess: recorder.book.accountAccess);
     recorder.book.exchanges.forEach(state.apply);
     return state.snapshot(defaultUserName);
   }
@@ -259,20 +259,59 @@ void main() {
   });
 
   group('account status', () {
-    test('apply_ChangedStatus_KeepsTheOneNamedLast', () {
-      for (final mayWrite in [true, false]) {
+    Json? row() => expectedSnapshot()['account_statuses']![personalScopeId];
+
+    test('snapshot_AccountNeverChanged_ExpectsEveryRight', () {
+      recorder.record(scopes: [personalBlock(access: null)]);
+
+      expect(row(), statusRow());
+    });
+
+    test('snapshot_ChangedRights_ExpectsTheOnesSetLast', () {
+      recorder.record(scopes: [personalBlock()]);
+      for (final access in [withoutWriting, withoutSharing]) {
+        recorder
+          ..changeAccess(access)
+          ..record(scopes: [personalBlock(access: access)]);
+      }
+      recorder.changeAccess(withoutTakingOver);
+
+      expect(row(), statusRow(access: withoutTakingOver));
+    });
+
+    for (final (description, status) in [
+      ('OtherRight', statusRecord(access: withoutWriting)),
+      (
+        'OtherReason',
+        {
+          ...statusRecord(),
+          'fields': {...statusRecord()['fields']! as Json, 'reason': 'other'},
+        },
+      ),
+      (
+        'RefundLocked',
+        {
+          ...statusRecord(),
+          'fields': {
+            ...statusRecord()['fields']! as Json,
+            'refundLocked': true,
+          },
+        },
+      ),
+    ]) {
+      test('apply_StatusWith${description}_Fails', () {
         recorder.record(
           scopes: [
-            personalBlock(records: [statusRecord(mayWrite: mayWrite)]),
+            personalBlock(access: null, records: [status]),
           ],
         );
-      }
-      recorder.record(scopes: [personalBlock()]);
 
-      expect(expectedSnapshot()['account_statuses'], {
-        personalScopeId: statusRow(mayWrite: false),
+        expect(
+          expectedSnapshot,
+          failsWith('names another account status of user 1 than the set one'),
+        );
       });
-    });
+    }
 
     test('apply_StatusInList_Fails', () {
       recordItem();

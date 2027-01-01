@@ -5,6 +5,7 @@ import 'package:app/app/core/sync/protocol/sync_request.dart';
 import 'package:app/app/core/sync/protocol/sync_response.dart';
 
 import '../checks/expected_rows.dart';
+import 'account_access/account_access_history.dart';
 import 'membership/membership_operation.dart';
 import 'open_exchanges.dart';
 import 'order/event_span.dart';
@@ -111,6 +112,9 @@ class SyncBook {
   var _tick = 0;
 
   final openExchanges = OpenExchanges();
+
+  final accountAccess = AccountAccessHistory();
+
   late final exchanges = UnmodifiableListView(_exchanges);
 
   /// In the order in which their answers arrived.
