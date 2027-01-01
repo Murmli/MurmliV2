@@ -81,6 +81,37 @@ export interface CreditBooking {
 	readonly authorDisplayName: string | null;
 }
 
+/** As RevenueCat last reported it. Status and renewal can be ones that only a newer version of it knows. */
+export interface Subscription {
+	/** The id of the product at RevenueCat. */
+	readonly productId: string | null;
+	readonly status: string | null;
+	readonly periodStartsAt: number;
+	readonly periodEndsAt: number | null;
+	/** Of the last payment that was confirmed, null together with its end. */
+	readonly paidPeriodStartsAt: number | null;
+	readonly paidPeriodEndsAt: number | null;
+	readonly refundedPeriodStartsAt: number | null;
+	/** Also for a while after the end of the period, until the renewal is known. */
+	readonly isActive: boolean;
+	readonly autoRenewalStatus: string | null;
+	/** Whether RevenueCat still lists it for this account. Otherwise the rest is the last known state. */
+	readonly isListed: boolean;
+	readonly isSandbox: boolean;
+	readonly fetchedAt: number;
+}
+
+/** The newest period first. */
+export interface AccountSubscriptions {
+	readonly account: Account;
+	readonly subscriptions: readonly Subscription[];
+}
+
+export interface RefreshedAccountSubscriptions extends AccountSubscriptions {
+	/** Since the last query of the API, not since this page was loaded. */
+	readonly subscriptionChanged: boolean;
+}
+
 /** The newest booking first. */
 export interface AccountCredits {
 	readonly account: Account;

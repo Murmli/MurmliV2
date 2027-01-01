@@ -15,6 +15,7 @@ import { AccountLocks } from "./users/account-locks/account-locks";
 import { AccountPage } from "./users/account-page/account-page";
 import { AccountRole } from "./users/account-role/account-role";
 import { AccountSearch } from "./users/account-search/account-search";
+import { AccountSubscriptions } from "./users/account-subscriptions/account-subscriptions";
 import { Users } from "./users/users/users";
 
 export const routes: Routes = [
@@ -42,6 +43,7 @@ export const routes: Routes = [
 				title: "Konto",
 				canMatch: [hasAccountId],
 				children: [
+					{ path: "abo", component: AccountSubscriptions, title: "Abo" },
 					{
 						path: "credits",
 						component: AccountCredits,

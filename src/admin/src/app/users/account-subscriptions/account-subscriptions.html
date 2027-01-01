@@ -1,0 +1,87 @@
+@let status = store.status();
+<h2 #heading tabindex="-1" class="text-xl font-semibold tracking-tight outline-none">Abo</h2>
+<p class="mt-2 max-w-3xl text-muted-foreground">
+	Hier steht, was Murmli zuletzt von RevenueCat über die Abos dieses Kontos erfahren hat. Die ID des Produkts, der Status und die Verlängerung stammen von RevenueCat. Ob ein Abo aktiv ist, entscheidet dagegen Murmli: Nach dem gezeigten Ende kann es noch aktiv sein, etwa bis seine Verlängerung feststeht. Umgekehrt ist es nach einer Erstattung oder einem Ende, das RevenueCat noch nicht gemeldet hat, mitunter nicht mehr aktiv, obwohl der Status anders klingt. Ändern, kündigen oder erstatten lässt es sich nur im Store.
+</p>
+@if (accountStore.account()?.isPaidByOther) {
+	<p appMessage="warning" class="mt-4">Für dieses Konto bezahlt gerade ein anderes über eine Abo-Teilung. Dessen Abo steht hier nicht.</p>
+}
+@if (store.subscriptions(); as subscriptions) {
+	<div class="mt-4 flex flex-col items-start gap-3">
+		<button hlmBtn type="button" variant="outline" [attr.aria-disabled]="status === 'refreshing'" (click)="store.refresh()">Bei RevenueCat neu abfragen</button>
+		@switch (status) {
+			@case ("refreshing") {
+				<app-progress-message>RevenueCat wird abgefragt.</app-progress-message>
+			}
+			@case ("changed") {
+				<p role="status" appMessage="success">Am Abo hat sich seit der letzten Abfrage etwas geändert. Hier steht der neue Stand.</p>
+			}
+			@case ("unchanged") {
+				<p role="status" appMessage="success">
+					@if (subscriptions.length === 0) {
+						Auch RevenueCat kennt derzeit kein Abo zu diesem Konto.
+					} @else {
+						Am Abo hat sich seit der letzten Abfrage durch Murmli nichts geändert. Hier steht der aktuelle Stand.
+					}
+				</p>
+			}
+			@case ("unavailable") {
+				<p role="alert" appMessage="warning">RevenueCat ist gerade nicht erreichbar. Hier steht weiter der gespeicherte Stand.</p>
+			}
+			@case ("not-refreshed") {
+				<p role="alert" appMessage="error">Die Abfrage ist fehlgeschlagen. Diese Seite zeigt vielleicht einen alten Stand. Du kannst gefahrlos noch einmal abfragen.</p>
+			}
+		}
+	</div>
+	@for (subscription of subscriptions; track $index) {
+		<section hlmCard class="mt-6">
+			<div hlmCardHeader class="flex flex-wrap items-center gap-2">
+				<h3 hlmCardTitle class="font-semibold wrap-anywhere">
+					@if (subscription.productId === null) {
+						Ohne Produkt
+					} @else {
+						Produkt <span class="font-mono">{{ subscription.productId }}</span>
+					}
+				</h3>
+				<p hlmBadge [variant]="subscription.isActive ? 'default' : 'secondary'">{{ subscription.isActive ? "Aktiv" : "Nicht aktiv" }}</p>
+				@if (subscription.isSandbox) {
+					<p hlmBadge variant="outline">Testumgebung</p>
+				}
+			</div>
+			<div hlmCardContent class="grid gap-3">
+				@if (!subscription.isListed) {
+					<p appMessage="warning">RevenueCat führt dieses Abo nicht mehr für dieses Konto, etwa nach einer Übertragung auf ein anderes. Hier steht, was zuletzt bekannt war.</p>
+				}
+				<dl class="confirmation-details tabular-nums">
+					@if (subscription.status !== null) {
+						<dt>Status bei RevenueCat</dt>
+						<dd>{{ describeStatus(subscription.status) }}</dd>
+						<dt>Verlängerung</dt>
+						<dd>{{ subscription.autoRenewalStatus === null ? "Unbekannt" : describeRenewal(subscription.autoRenewalStatus) }}</dd>
+					}
+					<dt>Zeitraum</dt>
+					<dd>{{ subscription.periodStartsAt | date: "dd.MM.yyyy, HH:mm" }} Uhr bis {{ subscription.periodEndsAt === null ? "auf Weiteres" : (subscription.periodEndsAt | date: "dd.MM.yyyy, HH:mm") + " Uhr" }}</dd>
+					<dt>Zuletzt bezahlt</dt>
+					@if (subscription.paidPeriodStartsAt === null) {
+						<dd>Bisher kein Zeitraum</dd>
+					} @else {
+						<dd>{{ subscription.paidPeriodStartsAt | date: "dd.MM.yyyy, HH:mm" }} Uhr bis {{ subscription.paidPeriodEndsAt | date: "dd.MM.yyyy, HH:mm" }} Uhr</dd>
+					}
+					@if (subscription.refundedPeriodStartsAt !== null) {
+						<dt>Erstattet</dt>
+						<dd>Zeitraum ab {{ subscription.refundedPeriodStartsAt | date: "dd.MM.yyyy, HH:mm" }} Uhr</dd>
+					}
+					<dt>Zuletzt abgefragt</dt>
+					<dd>{{ subscription.fetchedAt | date: "dd.MM.yyyy, HH:mm" }} Uhr</dd>
+				</dl>
+			</div>
+		</section>
+	} @empty {
+		<p class="mt-6">Zu diesem Konto ist kein Abo gespeichert.</p>
+	}
+} @else if (status === "not-loaded") {
+	<p role="alert" appMessage="error" class="mt-4">Das Abo konnte nicht geladen werden.</p>
+	<button hlmBtn type="button" variant="outline" class="mt-4" (click)="store.load()">Erneut versuchen</button>
+} @else {
+	<app-progress-message class="mt-4">Das Abo wird geladen.</app-progress-message>
+}
