@@ -13,7 +13,7 @@ import {
 	accepts,
 	answer,
 	click,
-	fill,
+	enter,
 	findButton,
 	findDialog,
 	findInputs,
@@ -21,6 +21,7 @@ import {
 	loseAnswer,
 	readAlerts,
 	readDialog,
+	readEntry,
 	readHistory,
 	readTexts,
 	refuse,
@@ -104,15 +105,6 @@ describe("Settings", () => {
 
 	const expectHistory = ({ name }: Setting) =>
 		backend.expectOne(`${settingsUrl}/${name}/changes`);
-
-	async function enter(...values: string[]): Promise<void> {
-		findInputs().forEach((input, index) => {
-			fill(input, values[index]);
-		});
-		await settle();
-	}
-
-	const readEntry = () => findInputs().map((input) => input.value);
 
 	const readAlert = () => readAlerts()[0];
 

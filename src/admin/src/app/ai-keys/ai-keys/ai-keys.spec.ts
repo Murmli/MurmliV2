@@ -12,12 +12,13 @@ import {
 import {
 	answer,
 	click,
-	fill,
+	enter,
 	findButton,
 	findInputs,
 	loseAnswer,
 	readAlerts,
 	readDialog,
+	readEntry,
 	readHistory,
 	readText,
 	readTexts,
@@ -110,15 +111,6 @@ describe("AiKeys", () => {
 
 	const expectRemoval = ({ id }: AiKey) =>
 		backend.expectOne({ method: "DELETE", url: `${keysUrl}/${id}` });
-
-	async function enter(...values: string[]): Promise<void> {
-		findInputs().forEach((input, index) => {
-			fill(input, values[index]);
-		});
-		await settle();
-	}
-
-	const readEntry = () => findInputs().map((input) => input.value);
 
 	const readKeys = () =>
 		Array.from(page.querySelectorAll("table"), (table) => [

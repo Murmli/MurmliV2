@@ -69,6 +69,16 @@ export function fill(input: HTMLInputElement, value: string): void {
 	input.dispatchEvent(new Event("input"));
 }
 
+/** One value for each field of the open form, in their order. */
+export async function enter(...values: string[]): Promise<void> {
+	findInputs().forEach((input, index) => {
+		fill(input, values[index]);
+	});
+	await settle();
+}
+
+export const readEntry = () => findInputs().map((input) => input.value);
+
 /** Whether the field lets the text in, typed unless another input type is given. */
 export const accepts = (
 	field: Element,

@@ -46,7 +46,7 @@ public sealed partial class BillingSettingsReader
     }
 
     // Null for a setting without a default, which the admin area does not list either
-    public BillingSettingKind? FindKind(string settingName) => defaults.Settings.SingleOrDefault(setting => setting.Name == settingName)?.Kind;
+    public BillingSettingKind? FindKind(string settingName) => defaults.Find(settingName)?.Kind;
 
     private async Task<IReadOnlyDictionary<string, string>> LoadAsync(CancellationToken cancellationToken)
     {

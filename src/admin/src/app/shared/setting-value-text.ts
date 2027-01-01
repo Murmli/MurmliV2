@@ -1,11 +1,4 @@
-import {
-	describeDuration,
-	fractionDigits,
-	ticksPerDay,
-	ticksPerHour,
-	ticksPerMinute,
-	ticksPerSecond,
-} from "./duration";
+import { describeDuration, parseDuration } from "./duration";
 
 export type SettingKind = "integer" | "duration" | "boolean";
 
@@ -21,10 +14,6 @@ export function parseValue(kind: SettingKind, text: string): bigint | null {
 		case "boolean":
 			return text === "true" ? 1n : text === "false" ? 0n : null;
 	}
-}
-
-export function parseFraction(digits: string): bigint {
-	return BigInt(digits.padEnd(fractionDigits, "0"));
 }
 
 export function describeValue(kind: SettingKind, value: bigint): string {
@@ -53,26 +42,4 @@ export function describeStoredText(
 		return "kein Eintrag";
 	}
 	return kind === null ? `„${text}“` : describeText(kind, text);
-}
-
-function parseDuration(text: string): bigint | null {
-	// .NET reads a number alone as days
-	if (/^\d+$/.test(text)) {
-		return BigInt(text) * ticksPerDay;
-	}
-	const match =
-		/^(?:(\d+)\.)?([01]\d|2[0-3]):([0-5]\d):([0-5]\d)(?:\.(\d{1,7}))?$/.exec(
-			text,
-		);
-	if (match === null) {
-		return null;
-	}
-	const [, days = "0", hours, minutes, seconds, fraction = ""] = match;
-	return (
-		BigInt(days) * ticksPerDay +
-		BigInt(hours) * ticksPerHour +
-		BigInt(minutes) * ticksPerMinute +
-		BigInt(seconds) * ticksPerSecond +
-		parseFraction(fraction)
-	);
 }

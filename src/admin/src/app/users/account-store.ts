@@ -11,6 +11,7 @@ import { firstValueFrom } from "rxjs";
 import { CONFIGURATION } from "../configuration";
 import { Session } from "../session/session";
 import type { Account, AccountSearchResult } from "./account";
+import { isAccountMissing } from "./account-missing";
 
 interface AccountState {
 	/** As in the last answer that a page got while it was open. */
@@ -40,7 +41,7 @@ export const AccountStore = signalStore(
 		(
 			store,
 			http = inject(HttpClient),
-			url = `${inject(CONFIGURATION).apiOrigin}/v1/admin/accounts/search`,
+			url = `${inject(CONFIGURATION).apiOrigin}/v1/admin/accounts`,
 		) => ({
 			/** Never fails, the outcome is in the signals. */
 			async load(accountId: string): Promise<void> {
@@ -49,11 +50,34 @@ export const AccountStore = signalStore(
 					const {
 						accounts: [account],
 					} = await firstValueFrom(
-						http.post<AccountSearchResult>(url, { term: accountId }),
+						http.post<AccountSearchResult>(`${url}/search`, {
+							term: accountId,
+						}),
 					);
 					patchState(store, account ? { account } : { isMissing: true });
 				} catch {
 					patchState(store, { hasFailed: true });
+				}
+			},
+			/** About this account. Fails like the call itself, but notes here first if the account is gone. */
+			async post<Answer>(
+				path: string,
+				body?: object,
+				headers?: Record<string, string>,
+			): Promise<Answer> {
+				try {
+					return await firstValueFrom(
+						http.post<Answer>(
+							`${url}/${path}`,
+							{ accountId: store.account()?.accountId, ...body },
+							{ headers },
+						),
+					);
+				} catch (error) {
+					if (isAccountMissing(error)) {
+						patchState(store, { isMissing: true });
+					}
+					throw error;
 				}
 			},
 			/** Only while the page that learned them is open: the account outlives it, and a page opened since may already show a newer state. */

@@ -47,6 +47,23 @@ export function withRefreshableList<List>(path: string) {
 					patchState(store, { isRefreshing: false });
 				}
 			},
+			/** For an entry that changes nothing. The page can be older than the database. */
+			async _checkUnchanged(holds: () => boolean) {
+				if (!(await store._refresh())) {
+					return "not-loaded";
+				}
+				return holds() ? "unchanged" : "conflict";
+			},
+			/** Null for a failure that a later reload has resolved by showing the current state. */
+			settle<Status extends string>(status: Status) {
+				if (store.isOutdated()) {
+					return status;
+				}
+				if (status === "not-loaded" || status === "outcome-unknown") {
+					return null;
+				}
+				return status === "conflict-not-loaded" ? "conflict" : status;
+			},
 		})),
 	);
 }

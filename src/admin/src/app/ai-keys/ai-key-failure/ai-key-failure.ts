@@ -13,16 +13,9 @@ export class AiKeyFailure {
 	readonly failure = input.required<Failure>();
 	private readonly store = inject(AiKeyStore);
 	/** Null once a later reload has shown whether the change was stored. */
-	protected readonly current = computed(() => {
-		const failure = this.failure();
-		if (this.store.isOutdated()) {
-			return failure;
-		}
-		if (failure === "outcome-unknown") {
-			return null;
-		}
-		return failure === "conflict-not-loaded" ? "conflict" : failure;
-	});
+	protected readonly current = computed(() =>
+		this.store.settle(this.failure()),
+	);
 
 	constructor() {
 		// The button of a key further down can leave the message above the visible area

@@ -1,6 +1,5 @@
 using System.Net;
 using System.Text.Json.Nodes;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Murmli.Backend.Api.Tests.Infrastructure;
@@ -66,13 +65,7 @@ public class SubscriptionRefreshTests(PostgresFixture postgres) : IClassFixture<
         await using var api = await ApiHost.StartAsync(connectionString, configureServices: services => services.AddHttpContextAccessor());
         var accountId = await api.GetMeAsync(AuthUserId);
         api.RevenueCat.SetSubscriptions(accountId, CreateSubscription("sub1", 0, 30));
-        api.RevenueCat.BeforeAnswer = _ =>
-        {
-            var aborted = new TaskCompletionSource();
-            api.Services.GetRequiredService<IHttpContextAccessor>().HttpContext!.RequestAborted.Register(aborted.SetResult);
-            api.HttpClient.CancelPendingRequests();
-            return aborted.Task;
-        };
+        LoseClientDuringTheQuery(api);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ReportPurchaseAsync(api, AuthUserId));
 

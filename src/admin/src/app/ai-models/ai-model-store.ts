@@ -37,16 +37,8 @@ export const AiModelStore = signalStore(
 				);
 
 		return {
-			/** The page can be older than the database. */
-			async checkUnchanged({
-				actionKind,
-				model,
-			}: AiActionModel): Promise<AiModelFailure> {
-				if (!(await store._refresh())) {
-					return "not-loaded";
-				}
-				return holds(actionKind, model) ? "unchanged" : "conflict";
-			},
+			checkUnchanged: ({ actionKind, model }: AiActionModel) =>
+				store._checkUnchanged(() => holds(actionKind, model)),
 			/** Stores the model once it has passed a test, and only if the database still holds the one of the given action. */
 			change(
 				{ actionKind, model: expectedModel }: AiActionModel,

@@ -3,7 +3,7 @@ export const ticksPerSecond = 10_000_000n;
 export const ticksPerMinute = 60n * ticksPerSecond;
 export const ticksPerHour = 60n * ticksPerMinute;
 export const ticksPerDay = 24n * ticksPerHour;
-export const fractionDigits = 7;
+const fractionDigits = 7;
 
 const listFormat = new Intl.ListFormat("de-DE");
 const dayFormat = createUnitFormat("day");
@@ -38,6 +38,32 @@ export function splitDuration(ticks: bigint) {
 		fraction:
 			fraction === 0n ? "" : fraction.toString().padStart(fractionDigits, "0"),
 	};
+}
+
+export function parseDuration(text: string): bigint | null {
+	// .NET reads a number alone as days
+	if (/^\d+$/.test(text)) {
+		return BigInt(text) * ticksPerDay;
+	}
+	const match =
+		/^(?:(\d+)\.)?([01]\d|2[0-3]):([0-5]\d):([0-5]\d)(?:\.(\d{1,7}))?$/.exec(
+			text,
+		);
+	if (match === null) {
+		return null;
+	}
+	const [, days = "0", hours, minutes, seconds, fraction = ""] = match;
+	return (
+		BigInt(days) * ticksPerDay +
+		BigInt(hours) * ticksPerHour +
+		BigInt(minutes) * ticksPerMinute +
+		BigInt(seconds) * ticksPerSecond +
+		parseFraction(fraction)
+	);
+}
+
+export function parseFraction(digits: string): bigint {
+	return BigInt(digits.padEnd(fractionDigits, "0"));
 }
 
 function createUnitFormat(unit: string): Intl.NumberFormat {

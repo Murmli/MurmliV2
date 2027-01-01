@@ -38,7 +38,7 @@ import {
 import {
 	describeStore,
 	excludesMoreVersions,
-	readVersion,
+	isVersion,
 } from "../minimum-version-value";
 
 @Component({
@@ -85,16 +85,8 @@ export class MinimumVersionEditor {
 		"idle" | "checking" | "saving" | MinimumVersionFailure
 	>({
 		source: this.store.isOutdated,
-		computation: (isOutdated, previous) => {
-			const status = previous?.value ?? "idle";
-			if (isOutdated) {
-				return status;
-			}
-			if (status === "not-loaded" || status === "outcome-unknown") {
-				return "idle";
-			}
-			return status === "conflict-not-loaded" ? "conflict" : status;
-		},
+		computation: (_, previous) =>
+			this.store.settle(previous?.value ?? "idle") ?? "idle",
 	});
 	private readonly destroyRef = inject(DestroyRef);
 	// Untracked, so the version loaded after a conflict never replaces the entry
@@ -117,9 +109,7 @@ export class MinimumVersionEditor {
 			readonly(path, { when: () => this.isBusy() });
 			hidden(path.version, { when: () => this.isRemoval() });
 			validate(path.version, ({ value }) =>
-				readVersion(value().trim()) === null
-					? { kind: "unreadable" }
-					: undefined,
+				isVersion(value().trim()) ? undefined : { kind: "unreadable" },
 			);
 			validateReason(path.reason);
 		},

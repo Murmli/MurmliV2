@@ -67,6 +67,14 @@ describe("ChangeLog", () => {
 		return call;
 	}
 
+	async function show(change: LoggedChange): Promise<void> {
+		await open();
+		await answer(expectLog(null, null), {
+			entries: [change],
+			nextCursor: null,
+		} satisfies ChangeLogPage);
+	}
+
 	const createPage = (
 		reasons: string[],
 		nextCursor: string | null = null,
@@ -223,11 +231,7 @@ describe("ChangeLog", () => {
 	])(
 		"says what has changed and leads to where it can be changed: $area",
 		async (change, texts, address) => {
-			await open();
-			await answer(expectLog(null, null), {
-				entries: [change],
-				nextCursor: null,
-			});
+			await show(change);
 
 			expect(readHistory(page)).toEqual([[author, ...texts]]);
 			expect(page.querySelector("li a")?.getAttribute("href")).toBe(address);
@@ -254,20 +258,14 @@ describe("ChangeLog", () => {
 	});
 
 	it("shows the values of a setting that the server no longer knows as they are", async () => {
-		await open();
-		await answer(expectLog(null, null), {
-			entries: [
-				{
-					...head,
-					area: "billingSettings",
-					settingName: "Removed",
-					valueKind: null,
-					oldValue: "00:41:00",
-					newValue: "7",
-				},
-			],
-			nextCursor: null,
-		} satisfies ChangeLogPage);
+		await show({
+			...head,
+			area: "billingSettings",
+			settingName: "Removed",
+			valueKind: null,
+			oldValue: "00:41:00",
+			newValue: "7",
+		});
 
 		expect(readHistory(page)[0].slice(2)).toEqual([
 			"Removed",
@@ -278,19 +276,13 @@ describe("ChangeLog", () => {
 	});
 
 	it("says when a person is gone or has no name", async () => {
-		await open();
-		await answer(expectLog(null, null), {
-			entries: [
-				{
-					...head,
-					area: "adminRole",
-					isGranted: false,
-					changedBy: null,
-					account: { ...account, displayName: null },
-				},
-			],
-			nextCursor: null,
-		} satisfies ChangeLogPage);
+		await show({
+			...head,
+			area: "adminRole",
+			isGranted: false,
+			changedBy: null,
+			account: { ...account, displayName: null },
+		});
 
 		expect(readHistory(page)[0].slice(0, 3)).toEqual([
 			"03.02.2026, 04:05 Uhr, Gelöschtes Konto",

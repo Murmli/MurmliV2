@@ -36,9 +36,7 @@ public class AdminChangeLogEndpointsTests(PostgresFixture postgres) : IClassFixt
     {
         await using var api = await ApiHost.StartAsync(connectionString);
         var admin = await AdminSettingSteps.SignInAdminAsync(api, connectionString);
-        var affected = await SyncTestDevice.SignInAsync(api, firstSync: false);
-        var newAdmin = await SyncTestDevice.SignInAsync(api, firstSync: false);
-        await ChangeEveryAreaOnceAsync(api, admin, affected, newAdmin);
+        var (affected, newAdmin) = await ChangeEveryAreaOnceAsync(api, admin);
 
         using var response = await admin.GetChangeLogAsync();
 
@@ -77,12 +75,7 @@ public class AdminChangeLogEndpointsTests(PostgresFixture postgres) : IClassFixt
     {
         await using var api = await ApiHost.StartAsync(connectionString);
         var admin = await AdminSettingSteps.SignInAdminAsync(api, connectionString);
-        await ChangeEveryAreaOnceAsync(
-            api,
-            admin,
-            await SyncTestDevice.SignInAsync(api, firstSync: false),
-            await SyncTestDevice.SignInAsync(api, firstSync: false)
-        );
+        await ChangeEveryAreaOnceAsync(api, admin);
         var protocols = await api.QueryDatabaseAsync(context =>
             Task.FromResult(
                 context
@@ -113,12 +106,7 @@ public class AdminChangeLogEndpointsTests(PostgresFixture postgres) : IClassFixt
     {
         await using var api = await ApiHost.StartAsync(connectionString);
         var admin = await AdminSettingSteps.SignInAdminAsync(api, connectionString);
-        await ChangeEveryAreaOnceAsync(
-            api,
-            admin,
-            await SyncTestDevice.SignInAsync(api, firstSync: false),
-            await SyncTestDevice.SignInAsync(api, firstSync: false)
-        );
+        await ChangeEveryAreaOnceAsync(api, admin);
         var all = await admin.ReadChangeLogAsync();
 
         var filtered = new List<AdminChangeLogEntryResponse>();
@@ -299,8 +287,10 @@ public class AdminChangeLogEndpointsTests(PostgresFixture postgres) : IClassFixt
         Assert.Equal([new AdminAccountNameResponse(otherAdmin.AccountId, "Anna"), new AdminAccountNameResponse(admin.AccountId, "Berta")], authors);
     }
 
-    private static async Task ChangeEveryAreaOnceAsync(ApiHost api, SyncTestDevice admin, SyncTestDevice affected, SyncTestDevice newAdmin)
+    private static async Task<(SyncTestDevice Affected, SyncTestDevice NewAdmin)> ChangeEveryAreaOnceAsync(ApiHost api, SyncTestDevice admin)
     {
+        var affected = await SyncTestDevice.SignInAsync(api, firstSync: false);
+        var newAdmin = await SyncTestDevice.SignInAsync(api, firstSync: false);
         api.AiProvider.AcceptKeys();
         api.AiProvider.AnswerWithText(
             ItemRefinementSteps.CreateArticles(("Bananen", 3, "piece", "fruits"), ("Mehl", 500, "gram", "bakingAndCooking"))
@@ -324,5 +314,7 @@ public class AdminChangeLogEndpointsTests(PostgresFixture postgres) : IClassFixt
             await change().SucceedAsync();
             api.TimeProvider.Advance(TimeSpan.FromMilliseconds(1));
         }
+
+        return (affected, newAdmin);
     }
 }

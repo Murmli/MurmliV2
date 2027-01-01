@@ -10,13 +10,14 @@ import {
 	accepts,
 	answer,
 	click,
-	fill,
+	enter,
 	findButton,
 	findDialog,
 	findInputs,
 	loseAnswer,
 	readAlerts,
 	readDialog,
+	readEntry,
 	readHistory,
 	readText,
 	readTexts,
@@ -133,15 +134,6 @@ describe("AiModelPrices", () => {
 
 	const expectDeletion = ({ id }: AiModelPrice) =>
 		backend.expectOne({ method: "DELETE", url: `${pricesUrl}/${id}` });
-
-	async function enter(...values: string[]): Promise<void> {
-		findInputs().forEach((input, index) => {
-			fill(input, values[index]);
-		});
-		await settle();
-	}
-
-	const readEntry = () => findInputs().map((input) => input.value);
 
 	/** The label of each group, followed by the models it offers. */
 	const readModelGroups = () =>

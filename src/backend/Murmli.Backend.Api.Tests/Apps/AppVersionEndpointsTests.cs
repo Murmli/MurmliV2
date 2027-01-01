@@ -1,7 +1,5 @@
-using System.Data.Common;
 using System.Net;
 using System.Net.Http.Headers;
-using Microsoft.EntityFrameworkCore.Diagnostics;
 using Murmli.Backend.Api.Admin;
 using Murmli.Backend.Api.Tests.Infrastructure;
 
@@ -102,15 +100,16 @@ public class AppVersionEndpointsTests(PostgresFixture postgres) : IClassFixture<
     [Fact]
     public async Task GetSupport_ManyAtTheSameTime_ReadTheMinimumVersionsOnceUntilTheyExpire()
     {
-        var reads = new MinimumVersionReads();
-        await using var api = await ApiHost.StartAsync(connectionString, interceptor: reads);
+        // One more than the expected reads, at 0 it stops counting
+        var read = new InterruptedRead("app.minimum_versions") { StatementsUntilInterruption = 3 };
+        await using var api = await ApiHost.StartAsync(connectionString, interceptor: read);
 
         await AskOftenAsync();
-        Assert.Equal(1, reads.Count);
+        Assert.Equal(2, read.StatementsUntilInterruption);
 
         api.ForgetMinimumVersions();
         await AskOftenAsync();
-        Assert.Equal(2, reads.Count);
+        Assert.Equal(1, read.StatementsUntilInterruption);
 
         Task AskOftenAsync() => Task.WhenAll(Enumerable.Range(0, 50).Select(_ => api.IsSupportedAsync("1.9.0")));
     }
@@ -153,10 +152,7 @@ public class AppVersionEndpointsTests(PostgresFixture postgres) : IClassFixture<
                 api.SendFromAppAsync(HttpMethod.Get, AppVersionSteps.QueryPath, "1.9.0", platform)
                     .FailAsync(HttpStatusCode.ServiceUnavailable, TestProblemTypes.ServiceUnavailable)
         );
-        using (var response = await api.SendFromAppAsync(HttpMethod.Get, "/v1/users/me", "1.9.0", token: TestTokens.Create(admin.AuthUserId)))
-        {
-            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        }
+        await api.SendFromAppAsync(HttpMethod.Get, "/v1/users/me", "1.9.0", token: TestTokens.Create(admin.AuthUserId)).SucceedAsync();
 
         Assert.Equal("1.4", (await admin.ReadMinimumVersionsAsync()).Platforms.Single(minimum => minimum.Platform == "android").MinimumVersion);
         await admin.ChangeMinimumVersionAsync("1.4.0", "1.4", "android").SucceedAsync();
@@ -168,26 +164,4 @@ public class AppVersionEndpointsTests(PostgresFixture postgres) : IClassFixture<
     private Task<ApiHost> StartApiAsync() => AdminSettingSteps.StartApiAsync(connectionString);
 
     private Task<SyncTestDevice> SignInAdminAsync(ApiHost api) => AdminSettingSteps.SignInAdminAsync(api, connectionString);
-
-    private sealed class MinimumVersionReads : DbCommandInterceptor
-    {
-        private int count;
-
-        public int Count => count;
-
-        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
-            DbCommand command,
-            CommandEventData eventData,
-            InterceptionResult<DbDataReader> result,
-            CancellationToken cancellationToken = default
-        )
-        {
-            if (command.CommandText.Contains("app.minimum_versions", StringComparison.Ordinal))
-            {
-                Interlocked.Increment(ref count);
-            }
-
-            return ValueTask.FromResult(result);
-        }
-    }
 }

@@ -1,4 +1,3 @@
-import { HttpClient } from "@angular/common/http";
 import { DestroyRef, inject } from "@angular/core";
 import {
 	patchState,
@@ -8,8 +7,6 @@ import {
 	withMethods,
 	withState,
 } from "@ngrx/signals";
-import { firstValueFrom } from "rxjs";
-import { CONFIGURATION } from "../configuration";
 import { hasProblemType } from "../shared/problem-type";
 import { sequential } from "../shared/sequential";
 import type {
@@ -64,19 +61,10 @@ export const AccountCreditsStore = signalStore(
 		(
 			store,
 			accountStore = inject(AccountStore),
-			http = inject(HttpClient),
-			url = `${inject(CONFIGURATION).apiOrigin}/v1/admin/accounts`,
 			destroyRef = inject(DestroyRef),
 		) => {
-			const readAccountId = () => accountStore.account()?.accountId;
-
 			const fetchBookings = (cursor: string | null) =>
-				firstValueFrom(
-					http.post<AccountCredits>(`${url}/credit-bookings`, {
-						accountId: readAccountId(),
-						cursor,
-					}),
-				);
+				accountStore.post<AccountCredits>("credit-bookings", { cursor });
 
 			async function loadNewest(): Promise<void> {
 				patchState(store, { hasFailed: false });
@@ -84,12 +72,8 @@ export const AccountCreditsStore = signalStore(
 					const { account, bookings, nextCursor } = await fetchBookings(null);
 					accountStore.change(account, destroyRef);
 					patchState(store, { bookings, nextCursor, olderStatus: "idle" });
-				} catch (error) {
-					if (isAccountMissing(error)) {
-						accountStore.markMissing();
-					} else {
-						patchState(store, { hasFailed: true });
-					}
+				} catch {
+					patchState(store, { hasFailed: true });
 				}
 			}
 
@@ -108,12 +92,8 @@ export const AccountCreditsStore = signalStore(
 						nextCursor: older.nextCursor,
 						olderStatus: "idle" as const,
 					}));
-				} catch (error) {
-					if (isAccountMissing(error)) {
-						accountStore.markMissing();
-					} else {
-						patchState(store, { olderStatus: "failed" });
-					}
+				} catch {
+					patchState(store, { olderStatus: "failed" });
 				}
 			}
 
@@ -132,12 +112,10 @@ export const AccountCreditsStore = signalStore(
 			}: Required<PreparedCorrection>): Promise<CreditCorrectionOutcome> {
 				try {
 					accountStore.change(
-						await firstValueFrom(
-							http.post<Account>(
-								`${url}/credit-corrections`,
-								{ accountId: readAccountId(), amount, reason },
-								{ headers: { "Murmli-Operation-Id": operationId } },
-							),
+						await accountStore.post<Account>(
+							"credit-corrections",
+							{ amount, reason },
+							{ "Murmli-Operation-Id": operationId },
 						),
 						destroyRef,
 					);
@@ -157,7 +135,6 @@ export const AccountCreditsStore = signalStore(
 					return "locked";
 				}
 				if (isAccountMissing(error)) {
-					accountStore.markMissing();
 					return "missing";
 				}
 				// Any other answer, such as a 401 or 408, says nothing about an earlier attempt

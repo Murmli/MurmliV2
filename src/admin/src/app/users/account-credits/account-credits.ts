@@ -180,7 +180,6 @@ export class AccountCredits {
 		if (
 			obstacle !== null ||
 			correction === null ||
-			this.accountStore.isMissing() ||
 			this.store.isRefundLocked()
 		) {
 			return;

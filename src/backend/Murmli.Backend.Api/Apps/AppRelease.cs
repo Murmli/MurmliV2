@@ -3,7 +3,7 @@ using Murmli.Backend.Data.Apps;
 
 namespace Murmli.Backend.Api.Apps;
 
-internal sealed record AppRelease(AppPlatform Platform, AppVersion Version)
+internal sealed record AppRelease(AppPlatform Platform, Version Version)
 {
     public const string PlatformHeader = "Murmli-App-Platform";
 

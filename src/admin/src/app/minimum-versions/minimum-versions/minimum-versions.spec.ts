@@ -8,12 +8,14 @@ import { apiOrigin, signIn } from "../../../testing/backend";
 import {
 	answer,
 	click,
+	enter,
 	fill,
 	findButton,
 	findInputs,
 	loseAnswer,
 	readAlerts,
 	readDialog,
+	readEntry,
 	readHistory,
 	readTexts,
 	refuse,
@@ -108,15 +110,6 @@ describe("MinimumVersions", () => {
 		await open();
 		await load(...platforms);
 	}
-
-	async function enter(...values: string[]): Promise<void> {
-		findInputs().forEach((input, index) => {
-			fill(input, values[index]);
-		});
-		await settle();
-	}
-
-	const readEntries = () => findInputs().map((input) => input.value);
 
 	const readOutcomes = () => readTexts("[role=status]");
 
@@ -261,7 +254,7 @@ describe("MinimumVersions", () => {
 
 			await click("Abbrechen");
 
-			expect(readEntries()).toEqual(entries);
+			expect(readEntry()).toEqual(entries);
 
 			await click(submit);
 			await click(confirm);
@@ -416,7 +409,7 @@ describe("MinimumVersions", () => {
 		await load(createMinimum("ios", "2.0.0"));
 
 		expect(readAlerts()).toEqual([conflicted]);
-		expect(readEntries()).toEqual([" 1.9.0 ", reason]);
+		expect(readEntry()).toEqual([" 1.9.0 ", reason]);
 	});
 
 	it("no longer says that the version is already set once the person enters another one or another one applies", async () => {
@@ -469,7 +462,7 @@ describe("MinimumVersions", () => {
 
 		expect(readAlerts()).toEqual([conflicted]);
 		expect(readCards()).toEqual([["iOS", "Mindestversion 2.0.0", since]]);
-		expect(readEntries()).toEqual(["1.10.0", reason]);
+		expect(readEntry()).toEqual(["1.10.0", reason]);
 
 		await click("Speichern");
 
@@ -591,7 +584,7 @@ describe("MinimumVersions", () => {
 		await refuse(await raise(), 400, "invalid-request");
 
 		expect(readAlerts()).toEqual([failed]);
-		expect(readEntries()).toEqual(["1.10.0", reason]);
+		expect(readEntry()).toEqual(["1.10.0", reason]);
 	});
 
 	it("locks the entry while it is saved and sends nothing twice", async () => {
@@ -618,7 +611,7 @@ describe("MinimumVersions", () => {
 		await load(createMinimum("android", null), createMinimum("ios", "1.7.0"));
 
 		expect(readOutcomes()).toEqual([saved]);
-		expect(readEntries()).toEqual(["1.8.0", reason]);
+		expect(readEntry()).toEqual(["1.8.0", reason]);
 
 		await click("Speichern");
 
