@@ -9,9 +9,9 @@ describe("Breadcrumbs", () => {
 		["the start page", "/", ["Übersicht"]],
 		["a page", "/ki-preise?tag=1#oben", ["KI", "Preise"]],
 		[
-			"the account of a page without its id",
-			"/credits/3f1c0f5e-0000-4000-8000-000000000001",
-			["Abo & Credits", "Credits"],
+			"the page of an account without its id",
+			"/user/3f1c0f5e-0000-4000-8000-000000000001/credits",
+			["User", "Konto", "Credits"],
 		],
 		["an unknown address", "/irgendwas/tief", ["Seite nicht gefunden"]],
 	])("shows where %s belongs", async (_, address, expected) => {

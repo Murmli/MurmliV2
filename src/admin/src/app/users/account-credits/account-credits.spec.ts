@@ -1,4 +1,3 @@
-import { Location } from "@angular/common";
 import {
 	HttpTestingController,
 	type TestRequest,
@@ -7,8 +6,6 @@ import { TestBed } from "@angular/core/testing";
 import { Router } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
 import {
-	accessUrl,
-	accountUrl,
 	apiOrigin,
 	createAccessToken,
 	provideBackend,
@@ -28,15 +25,9 @@ import {
 	refuse,
 	settle,
 } from "../../../testing/page";
-import { AdminAccess } from "../../session/admin-access";
-import { Session } from "../../session/session";
-import type {
-	Account,
-	AccountSearchResult,
-	BookedCreditCorrection,
-} from "../account";
+import type { Account, BookedCreditCorrection } from "../account";
 
-describe("CreditCorrections", () => {
+describe("AccountCredits", () => {
 	const accountsUrl = `${apiOrigin}/v1/admin/accounts`;
 	const account: Account = {
 		accountId: "3f1c0f5e-0000-4000-8000-000000000001",
@@ -46,7 +37,6 @@ describe("CreditCorrections", () => {
 		isPaidByOther: false,
 		isRefundLocked: false,
 	};
-	const ownAccountId = "3f1c0f5e-0000-4000-8000-0000000000ff";
 	const correction: BookedCreditCorrection = {
 		amount: 1500,
 		reason: "Kulanz",
@@ -63,27 +53,22 @@ describe("CreditCorrections", () => {
 		vi.useFakeTimers();
 		TestBed.configureTestingModule({ providers: provideBackend() });
 		backend = TestBed.inject(HttpTestingController);
-		TestBed.inject(AdminAccess);
-		void TestBed.inject(Session).restore();
+		const harness = await RouterTestingHarness.create(
+			`/user/${account.accountId}/credits`,
+		);
+		page = harness.fixture.nativeElement;
 		backend.expectOne(tokenUrl).flush({ token: createAccessToken() });
 		await settle();
-		backend.expectOne(accountUrl).flush({ id: ownAccountId });
-		await settle();
-		backend
-			.expectOne(accessUrl)
-			.flush(null, { status: 204, statusText: "No Content" });
-		const harness = await RouterTestingHarness.create("/credits");
-		page = harness.fixture.nativeElement;
-		TestBed.inject(Router).setUpLocationChangeListener();
-		await settle();
+		await answer(backend.expectOne(`${accountsUrl}/search`), {
+			accounts: [account],
+			hasMore: false,
+		});
 	});
 
 	afterEach(() => {
 		vi.useRealTimers();
 		backend.verify();
 	});
-
-	const expectSearch = () => backend.expectOne(`${accountsUrl}/search`);
 
 	const expectLoad = () => backend.expectOne(`${accountsUrl}/credits`);
 
@@ -93,18 +78,6 @@ describe("CreditCorrections", () => {
 	const readOperationId = ({ request }: TestRequest) =>
 		request.headers.get("Murmli-Operation-Id");
 
-	const readAddress = () => TestBed.inject(Location).path(true);
-
-	async function open(address: string): Promise<void> {
-		await TestBed.inject(Router).navigateByUrl(address);
-		await settle();
-	}
-
-	async function goBack(steps = 1): Promise<void> {
-		TestBed.inject(Location).historyGo(-steps);
-		await settle();
-	}
-
 	const showAccount = (
 		changes: Partial<Account> = {},
 		corrections: BookedCreditCorrection[] = [],
@@ -113,12 +86,6 @@ describe("CreditCorrections", () => {
 
 	const findInputs = () =>
 		Array.from(page.querySelectorAll<HTMLInputElement>("form input"));
-
-	async function search(term: string): Promise<void> {
-		fill(findInputs()[0], term);
-		await settle();
-		await click("Suchen");
-	}
 
 	/** Without a direction nothing changes the one chosen before. */
 	async function enter(
@@ -142,13 +109,6 @@ describe("CreditCorrections", () => {
 		return [credit.checked, deduction.checked, amount.value, reason.value];
 	};
 
-	async function openOwnAccount(
-		...state: Parameters<typeof showAccount>
-	): Promise<void> {
-		await click("Mein Konto");
-		await showAccount(...state);
-	}
-
 	async function submit(...entry: Parameters<typeof enter>): Promise<void> {
 		await enter(...entry);
 		await click("Korrigieren");
@@ -165,242 +125,41 @@ describe("CreditCorrections", () => {
 
 	const sendCredit = (amount = "50") => send("Gutschrift", amount, "Kulanz");
 
-	const readHits = () =>
-		Array.from(page.querySelectorAll("tbody tr"), (hit) =>
-			readTexts("p, td:not(:last-child)", hit),
-		);
-
-	const readAccount = () => readTexts("[data-slot=card-header] :is(p, dt, dd)");
-
-	describe("search", () => {
-		it("finds accounts and opens the chosen one at its address, which never contains the term", async () => {
-			const twin = {
-				...account,
-				accountId: "3f1c0f5e-0000-4000-8000-000000000002",
-				balance: -1234,
-			};
-			await search(" Erika ");
-			const call = expectSearch();
-
-			expect(call.request.body).toEqual({ term: "Erika" });
-
-			await answer(call, {
-				accounts: [account, twin],
-				hasMore: false,
-			} satisfies AccountSearchResult);
-
-			expect(readTexts("[role=status]")).toEqual(["2 Konten gefunden."]);
-			expect(readHits()).toEqual([
-				[
-					"Erika Beispiel",
-					account.accountId,
-					"Angelegt am 01.03.2026",
-					"Kontostand 100",
-				],
-				[
-					"Erika Beispiel",
-					twin.accountId,
-					"Angelegt am 01.03.2026",
-					"Kontostand -1.234",
-				],
-			]);
-			expect(readAddress()).toBe("/credits");
-
-			await click(`Auswählen: Erika Beispiel, ${twin.accountId}`);
-			const load = expectLoad();
-
-			expect(load.request.body).toEqual({ accountId: twin.accountId });
-			expect(document.activeElement?.textContent).toBe("Gewähltes Konto");
-
-			await answer(load, { account: twin, corrections: [] });
-
-			expect(readHits()).toEqual([]);
-			expect(readAccount()).toEqual([
-				"Erika Beispiel",
-				twin.accountId,
-				"Angelegt am 01.03.2026",
-				"Kontostand",
-				"-1.234",
-			]);
-			expect(readAddress()).toBe(`/credits/${twin.accountId}`);
-			expect(document.title).toBe("Credits korrigieren – Murmli Admin");
-		});
-
-		it("asks to refine the search when there are more accounts", async () => {
-			await search("Erika");
-			await answer(expectSearch(), { accounts: [account], hasMore: true });
-
-			expect(readTexts("[role=status]")).toEqual([
-				"Hier stehen nur die ersten 1 Konten, es gibt weitere. Grenze die Suche mit mehr vom Anzeigenamen oder der Konto-ID ein.",
-			]);
-		});
-
-		it("says when there is no account", async () => {
-			await search("niemand");
-			await answer(expectSearch(), { accounts: [], hasMore: false });
-
-			expect(readTexts("[role=status]")).toEqual(["Kein Konto gefunden."]);
-		});
-
-		it("explains a term it cannot search for", async () => {
-			const message =
-				"Danach lässt sich nicht suchen. Gib einen Teil des Anzeigenamens oder die ganze Konto-ID ein.";
-			await search(" ");
-
-			expect(readAlerts()).toEqual([message]);
-			expect(document.activeElement).toBe(findInputs()[0]);
-
-			await search("x".repeat(41));
-
-			expect(readAlerts()).toEqual([]);
-
-			await refuse(expectSearch(), 400, "invalid-request");
-
-			expect(readAlerts()).toEqual([message]);
-		});
-
-		it("offers a retry when the search fails", async () => {
-			await search("Erika");
-			await refuse(expectSearch(), 503);
-
-			expect(readAlerts()).toEqual(["Die Suche ist fehlgeschlagen."]);
-
-			await click("Erneut versuchen");
-			await answer(expectSearch(), { accounts: [account], hasMore: false });
-
-			expect(readTexts("[role=status]")).toEqual(["1 Konto gefunden."]);
-		});
-
-		it.each([
-			["the link", () => click("Anderes Konto wählen")],
-			["the back button", goBack],
-		])(
-			"shows term and hits at once after the return with %s and searches again, the balances may have changed",
-			async (_, leave) => {
-				await search("Erika");
-				await answer(expectSearch(), { accounts: [account], hasMore: false });
-				await click(`Auswählen: Erika Beispiel, ${account.accountId}`);
-				await showAccount();
-				await leave();
-
-				expect(readAddress()).toBe("/credits");
-				expect(findInputs()[0].value).toBe("Erika");
-				expect(readHits()[0]).toContain("Kontostand 100");
-
-				const call = expectSearch();
-
-				expect(call.request.body).toEqual({ term: "Erika" });
-
-				await answer(call, {
-					accounts: [{ ...account, balance: 7 }],
-					hasMore: false,
-				});
-
-				expect(readHits()[0]).toContain("Kontostand 7");
-			},
-		);
-	});
+	const readBalance = () =>
+		readTexts("app-account-credits [data-slot=card-header] p")[0];
 
 	describe("account", () => {
-		it("opens the own account directly and lists its corrections", async () => {
-			await click("Mein Konto");
+		it("lists the corrections with the newest first and asks only for this account", async () => {
 			const load = expectLoad();
 
-			expect(load.request.body).toEqual({ accountId: ownAccountId });
+			expect(load.request.body).toEqual({ accountId: account.accountId });
 
 			await answer(load, {
-				account: { ...account, accountId: ownAccountId, displayName: null },
+				account,
 				corrections: [
 					{ ...correction, amount: -30, authorDisplayName: null },
 					correction,
 				],
 			});
 
-			expect(readAccount().slice(0, 2)).toEqual([
-				"Ohne Anzeigenamen",
-				ownAccountId,
-			]);
+			expect(readBalance()).toBe("100");
 			expect(readHistory()).toEqual([
 				["03.02.2026, 04:05 Uhr, Gelöschtes Konto", "-30", "Kulanz"],
 				["03.02.2026, 04:05 Uhr, Max Muster", "+1.500", "Kulanz"],
 			]);
 		});
 
-		it("opens the account of an address with capital letters", async () => {
-			const accountId = account.accountId.toUpperCase();
-			await open(`/credits/${accountId}`);
-			const load = expectLoad();
-
-			expect(load.request.body).toEqual({ accountId });
-
-			await answer(load, { account, corrections: [] });
-
-			expect(readAccount()).toContain(account.accountId);
-		});
-
-		it.each([
-			"Erika",
-			`${account.accountId}0`,
-			`${account.accountId};accountId=${ownAccountId}`,
-		])("finds no page at the address of no account: %s", async (segment) => {
-			await open(`/credits/${segment}`);
-
-			expect(readTexts("h1")).toEqual(["Seite nicht gefunden"]);
-		});
-
-		it("keeps nothing of an account when the history leads directly to another", async () => {
-			await open(`/credits/${account.accountId}`);
-			await showAccount();
-			await click("Anderes Konto wählen");
-			await openOwnAccount();
-			const first = await sendCredit();
-			await loseAnswer(first);
-			const late = expectLoad();
-
-			expect(readAlerts()).toEqual([unanswered]);
-
-			await goBack(2);
-			const load = expectLoad();
-
-			expect(load.request.body).toEqual({ accountId: account.accountId });
-
-			await answer(late, {
-				account: { ...account, accountId: ownAccountId },
-				corrections: [correction],
-			});
-
-			expect(readAccount()).toEqual([]);
-
-			await answer(load, { account, corrections: [] });
-
-			expect(readAlerts()).toEqual([]);
-			expect(readEntry()).toEqual([false, false, "", ""]);
-			expect(page.textContent).not.toContain(correction.reason);
-
-			const second = await sendCredit();
-
-			expect(second.request.body.accountId).toBe(account.accountId);
-			expect(readOperationId(second)).not.toBe(readOperationId(first));
-
-			await loseAnswer(second);
-			await showAccount();
-		});
-
 		it("says when somebody else pays for the account", async () => {
-			const note = "Für dieses Konto bezahlt gerade ein anderes.";
-			await openOwnAccount();
+			await showAccount({ isPaidByOther: true });
 
-			expect(page.textContent).not.toContain(note);
-
-			await click("Anderes Konto wählen");
-			await openOwnAccount({ isPaidByOther: true });
-
-			expect(page.textContent).toContain(note);
+			expect(page.textContent).toContain(
+				"Für dieses Konto bezahlt gerade ein anderes.",
+			);
 			expect(findButton("Korrigieren")).not.toBeNull();
 		});
 
 		it("has no form for an account locked after a refund", async () => {
-			await openOwnAccount({ isRefundLocked: true }, [correction]);
+			await showAccount({ isRefundLocked: true }, [correction]);
 
 			expect(page.querySelector("form")).toBeNull();
 			expect(page.textContent).toContain(
@@ -409,21 +168,22 @@ describe("CreditCorrections", () => {
 			expect(readHistory()).toHaveLength(1);
 		});
 
-		it("offers a retry when the account cannot be loaded", async () => {
-			await click("Mein Konto");
+		it("offers a retry when the credits cannot be loaded", async () => {
 			await refuse(expectLoad(), 503);
 
-			expect(readAlerts()).toEqual(["Das Konto konnte nicht geladen werden."]);
+			expect(readAlerts()).toEqual([
+				"Die Credits konnten nicht geladen werden.",
+			]);
 
 			findButton("Erneut versuchen").focus();
 			await click("Erneut versuchen");
 
-			expect(document.activeElement?.textContent).toBe("Gewähltes Konto");
+			expect(document.activeElement?.textContent).toBe("Kontostand");
 
 			await showAccount();
 
 			expect(readAlerts()).toEqual([]);
-			expect(readAccount()).toContain(account.accountId);
+			expect(readBalance()).toBe("100");
 		});
 	});
 
@@ -435,7 +195,7 @@ describe("CreditCorrections", () => {
 			"asks before it books and shows the current balance before and after: %s",
 			async (direction, heading, confirmLabel, amount, balanceAfter) => {
 				const entry = amount === 1500 ? "1.500" : "100";
-				await openOwnAccount({ balance: 5000 });
+				await showAccount({ balance: 5000 });
 				await submit(direction, entry, " Kulanz ");
 
 				expect(readDialog()).toBeNull();
@@ -457,7 +217,7 @@ describe("CreditCorrections", () => {
 				const call = expectCorrection();
 
 				expect(call.request.body).toEqual({
-					accountId: ownAccountId,
+					accountId: account.accountId,
 					amount,
 					reason: "Kulanz",
 				});
@@ -472,7 +232,7 @@ describe("CreditCorrections", () => {
 		);
 
 		it("books what the confirmation shows when the amount changes between the submit and the next rendering", async () => {
-			await openOwnAccount();
+			await showAccount();
 			await enter("Gutschrift", "10", "Kulanz");
 			findButton("Korrigieren").click();
 			fill(findInputs()[2], "100");
@@ -491,13 +251,13 @@ describe("CreditCorrections", () => {
 		});
 
 		it("shows the balance of the answer at once, then the new entry, and empties the form", async () => {
-			await openOwnAccount();
+			await showAccount();
 			await answer(await sendCredit("1500"), { ...account, balance: 1590 });
 
 			expect(readTexts("[role=status]")).toEqual([
 				"Die Korrektur ist gebucht, der Kontostand beträgt jetzt 1.590.",
 			]);
-			expect(readAccount().at(-1)).toBe("1.590");
+			expect(readBalance()).toBe("1.590");
 			expect(readEntry()).toEqual([false, false, "", ""]);
 
 			await showAccount({ balance: 1590 }, [correction]);
@@ -509,16 +269,16 @@ describe("CreditCorrections", () => {
 		});
 
 		it("keeps the balance of the answer when the account cannot be loaded again", async () => {
-			await openOwnAccount();
+			await showAccount();
 			await answer(await sendCredit(), { ...account, balance: 150 });
 			await refuse(expectLoad(), 503);
 
 			expect(readAlerts()).toEqual([
-				"Das Konto konnte nicht neu geladen werden. Diese Seite zeigt vielleicht einen alten Stand.",
+				"Die Credits konnten nicht neu geladen werden. Diese Seite zeigt vielleicht einen alten Stand.",
 			]);
-			expect(readAccount().at(-1)).toBe("150");
+			expect(readBalance()).toBe("150");
 
-			await click("Konto neu laden");
+			await click("Credits neu laden");
 			await showAccount({ balance: 150 }, [correction]);
 
 			expect(readAlerts()).toEqual([]);
@@ -528,19 +288,19 @@ describe("CreditCorrections", () => {
 		it("says that it loads the account again, sends nothing twice and reports another failure", async () => {
 			const booked =
 				"Die Korrektur ist gebucht, der Kontostand beträgt jetzt 150.";
-			await openOwnAccount();
+			await showAccount();
 			await answer(await sendCredit(), { ...account, balance: 150 });
 
 			expect(readTexts("[role=status]")).toEqual([booked]);
 
 			await refuse(expectLoad(), 503);
-			const button = findButton("Konto neu laden");
+			const button = findButton("Credits neu laden");
 			button.focus();
-			await click("Konto neu laden");
-			await click("Konto neu laden");
+			await click("Credits neu laden");
+			await click("Credits neu laden");
 
 			expect(readTexts("[role=status]")).toEqual([
-				"Das Konto wird neu geladen.",
+				"Die Credits werden neu geladen.",
 				booked,
 			]);
 			expect(readAlerts()).toEqual([]);
@@ -549,18 +309,18 @@ describe("CreditCorrections", () => {
 
 			expect(readTexts("[role=status]")).toEqual([booked]);
 			expect(readAlerts()).toEqual([
-				"Das Konto konnte nicht neu geladen werden. Diese Seite zeigt vielleicht einen alten Stand.",
+				"Die Credits konnten nicht neu geladen werden. Diese Seite zeigt vielleicht einen alten Stand.",
 			]);
 			expect(document.activeElement).toBe(button);
 
-			await click("Konto neu laden");
+			await click("Credits neu laden");
 			await showAccount({ balance: 150 }, [correction]);
 
-			expect(document.activeElement?.textContent).toBe("Gewähltes Konto");
+			expect(document.activeElement?.textContent).toBe("Kontostand");
 		});
 
 		it("explains every missing entry and focuses the first", async () => {
-			await openOwnAccount();
+			await showAccount();
 			await answer(await sendCredit(), account);
 			await showAccount();
 
@@ -596,7 +356,7 @@ describe("CreditCorrections", () => {
 		])(
 			"never shows the success of the last correction next to an error of the next: %s",
 			async (_, continueWithError) => {
-				await openOwnAccount();
+				await showAccount();
 				await answer(await sendCredit(), account);
 				await showAccount();
 
@@ -613,13 +373,13 @@ describe("CreditCorrections", () => {
 		);
 
 		it("takes no typed comma in the amount", async () => {
-			await openOwnAccount();
+			await showAccount();
 
 			expect(accepts(findInputs()[2], ",")).toBe(false);
 		});
 
 		it("explains amount and reason as soon as they are invalid, a missing direction only after the submit, and withdraws the messages once they are valid", async () => {
-			await openOwnAccount();
+			await showAccount();
 
 			expect(readAlerts()).toEqual([]);
 
@@ -636,7 +396,7 @@ describe("CreditCorrections", () => {
 		});
 
 		it("refuses a deduction above the balance only after asking for the current one", async () => {
-			await openOwnAccount();
+			await showAccount();
 			await submit("Abzug", "101", "Kulanz");
 
 			expect(readDialog()).toBeNull();
@@ -659,9 +419,8 @@ describe("CreditCorrections", () => {
 		it("locks the entry while a request runs and sends nothing twice", async () => {
 			const readLocks = () =>
 				findInputs().map((input) => input.disabled || input.readOnly);
-			await openOwnAccount();
+			await showAccount();
 			await submit("Abzug", "101", "Kulanz");
-			await click("Anderes Konto wählen");
 
 			expect(readLocks()).toEqual([true, true, true, true]);
 
@@ -671,7 +430,6 @@ describe("CreditCorrections", () => {
 
 			await click("Abziehen");
 			await click("Korrigieren");
-			await click("Anderes Konto wählen");
 
 			expect(readLocks()).toEqual([true, true, true, true]);
 
@@ -683,7 +441,7 @@ describe("CreditCorrections", () => {
 		});
 
 		it("does not refuse a deduction when the current balance cannot be loaded", async () => {
-			await openOwnAccount();
+			await showAccount();
 			await submit("Abzug", "101", "Kulanz");
 			await refuse(expectLoad(), 503);
 
@@ -696,7 +454,7 @@ describe("CreditCorrections", () => {
 		it.each([
 			{
 				isMissing: true,
-				message: "Dieses Konto gibt es nicht oder nicht mehr.",
+				message: "Zu dieser Konto-ID gibt es kein Konto.",
 			},
 			{
 				isMissing: false,
@@ -705,7 +463,7 @@ describe("CreditCorrections", () => {
 		])(
 			"asks nothing when the check of the balance finds out: $message",
 			async ({ isMissing, message }) => {
-				await openOwnAccount();
+				await showAccount();
 				await submit("Abzug", "101", "Kulanz");
 				await (isMissing
 					? refuse(expectLoad(), 404, "account-not-found")
@@ -718,16 +476,17 @@ describe("CreditCorrections", () => {
 		);
 
 		it("asks nothing when the person has left the page before the check of the balance ends", async () => {
-			await openOwnAccount();
+			await showAccount();
 			await submit("Abzug", "10", "Kulanz");
-			await open("/irgendwas");
+			await TestBed.inject(Router).navigateByUrl("/irgendwas");
+			await settle();
 			await showAccount();
 
 			expect(document.querySelector(".cdk-overlay-backdrop")).toBeNull();
 		});
 
 		it("takes the current balance from the refusal and keeps the entry", async () => {
-			await openOwnAccount();
+			await showAccount();
 			await refuse(
 				await send("Abzug", "60", "Kulanz"),
 				409,
@@ -738,12 +497,12 @@ describe("CreditCorrections", () => {
 			expect(readAlerts()).toEqual([
 				`Der Kontostand reicht für diesen Abzug nicht, er beträgt 40. ${kept}.`,
 			]);
-			expect(readAccount().at(-1)).toBe("40");
+			expect(readBalance()).toBe("40");
 			expect(readEntry()).toEqual([false, true, "60", "Kulanz"]);
 		});
 
 		it("loads the account again when it was locked meanwhile", async () => {
-			await openOwnAccount();
+			await showAccount();
 			await refuse(await sendCredit(), 409, "credit-balance-locked");
 
 			expect(readAlerts()).toEqual([
@@ -753,7 +512,7 @@ describe("CreditCorrections", () => {
 
 			await showAccount({ balance: 0, isRefundLocked: true });
 
-			expect(readAccount().at(-1)).toBe("0");
+			expect(readBalance()).toBe("0");
 			expect(readAlerts()).toHaveLength(1);
 		});
 
@@ -761,19 +520,16 @@ describe("CreditCorrections", () => {
 			[404, "account-not-found"],
 			[410, "account-gone"],
 		])(
-			"loads the account again when it was deleted meanwhile (%i %s)",
+			"shows only that there is no account any more when it was deleted meanwhile (%i %s)",
 			async (status, type) => {
 				const message =
-					"Dieses Konto gibt es nicht oder nicht mehr. Seine Credits lassen sich nicht korrigieren.";
-				await openOwnAccount();
+					"Zu dieser Konto-ID gibt es kein Konto. Ein Konto entsteht erst mit der ersten Anmeldung. Vielleicht wurde es auch gelöscht.";
+				await showAccount();
 				await refuse(await sendCredit(), status, type);
 
 				expect(readAlerts()).toEqual([message]);
 
-				await refuse(expectLoad(), status, type);
-
-				expect(readAlerts()).toEqual([message]);
-				expect(readAccount()).toEqual([]);
+				expect(readTexts("nav a")).toEqual([]);
 				expect(page.querySelector("form")).toBeNull();
 			},
 		);
@@ -794,7 +550,7 @@ describe("CreditCorrections", () => {
 		])(
 			"stays the same when the same correction is sent again after %s",
 			async (_, fail) => {
-				await openOwnAccount();
+				await showAccount();
 				const first = await sendCredit();
 				await fail(first);
 				await showAccount({ balance: 150 }, [correction]);
@@ -832,7 +588,7 @@ describe("CreditCorrections", () => {
 		);
 
 		it("keeps the balance from before the first attempt, the current one may contain it", async () => {
-			await openOwnAccount();
+			await showAccount();
 			const first = await send("Abzug", "60", "Kulanz");
 			await loseAnswer(first);
 			await showAccount({ balance: 40 });
@@ -850,7 +606,7 @@ describe("CreditCorrections", () => {
 		});
 
 		it("survives the refusal of another correction", async () => {
-			await openOwnAccount();
+			await showAccount();
 			const first = await send("Abzug", "40", "Kulanz");
 			await loseAnswer(first);
 			await showAccount();
@@ -880,7 +636,7 @@ describe("CreditCorrections", () => {
 		] as const)(
 			"is new for another %s",
 			async (_, [direction, amount, reason]) => {
-				await openOwnAccount();
+				await showAccount();
 				const first = await loseFirst();
 				const second = await send(direction, amount, reason);
 
@@ -892,7 +648,7 @@ describe("CreditCorrections", () => {
 		);
 
 		it("is new after a refusal", async () => {
-			await openOwnAccount();
+			await showAccount();
 			const operationId = await loseFirst();
 			await click("Korrigieren");
 			await click("Gutschreiben");
@@ -928,7 +684,7 @@ describe("CreditCorrections", () => {
 		])(
 			"survives a %s, which says nothing about the first attempt",
 			async (_, fail) => {
-				await openOwnAccount();
+				await showAccount();
 				const operationId = await loseFirst();
 				await click("Korrigieren");
 				await click("Gutschreiben");
@@ -949,7 +705,7 @@ describe("CreditCorrections", () => {
 		);
 
 		it("survives a refused renewal of the token, which says nothing about the first attempt", async () => {
-			await openOwnAccount();
+			await showAccount();
 			const operationId = await loseFirst();
 			await vi.advanceTimersByTimeAsync(15 * 60 * 1000);
 			await click("Korrigieren");

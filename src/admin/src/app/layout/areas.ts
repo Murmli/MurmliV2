@@ -1,11 +1,11 @@
 import {
 	lucideChartColumn,
 	lucideCircleDollarSign,
-	lucideCoins,
 	lucideCpu,
 	lucideKeyRound,
 	lucideLayoutDashboard,
 	lucideSlidersHorizontal,
+	lucideUsers,
 } from "@ng-icons/lucide";
 
 interface Page {
@@ -15,14 +15,19 @@ interface Page {
 }
 
 interface Area {
-	/** Missing for the start page, which belongs to no area. */
+	/** Missing for the pages that belong to no area. */
 	readonly label?: string;
 	readonly pages: readonly Page[];
 }
 
 /** In the order of the sidebar. The breadcrumbs read the same list. */
 export const areas: readonly Area[] = [
-	{ pages: [{ path: "/", label: "Übersicht", icon: lucideLayoutDashboard }] },
+	{
+		pages: [
+			{ path: "/", label: "Übersicht", icon: lucideLayoutDashboard },
+			{ path: "/user", label: "User", icon: lucideUsers },
+		],
+	},
 	{
 		label: "Abo & Credits",
 		pages: [
@@ -31,7 +36,6 @@ export const areas: readonly Area[] = [
 				label: "Einstellungen",
 				icon: lucideSlidersHorizontal,
 			},
-			{ path: "/credits", label: "Credits", icon: lucideCoins },
 		],
 	},
 	{

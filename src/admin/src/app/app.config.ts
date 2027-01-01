@@ -12,6 +12,7 @@ import {
 	TitleStrategy,
 	withComponentInputBinding,
 	withInMemoryScrolling,
+	withRouterConfig,
 } from "@angular/router";
 import { provideHlmSidebarConfig } from "@spartan-ng/helm/sidebar";
 import { routes } from "./app.routes";
@@ -33,6 +34,8 @@ export const appConfig: ApplicationConfig = {
 			routes,
 			withComponentInputBinding(),
 			withInMemoryScrolling({ scrollPositionRestoration: "enabled" }),
+			// The default overwrites the entry of the history that a person has refused to go back to
+			withRouterConfig({ canceledNavigationResolution: "computed" }),
 		),
 		provideHlmSidebarConfig({
 			closeMobileSidebarOnMenuButtonClick: true,

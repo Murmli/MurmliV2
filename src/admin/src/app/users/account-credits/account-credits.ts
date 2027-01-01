@@ -5,7 +5,6 @@ import {
 	effect,
 	Injector,
 	inject,
-	input,
 	type OnInit,
 	signal,
 	untracked,
@@ -19,9 +18,7 @@ import {
 	readonly,
 	validate,
 } from "@angular/forms/signals";
-import { Router, RouterLink } from "@angular/router";
-import { NgIcon, provideIcons } from "@ng-icons/core";
-import { lucideArrowLeft } from "@ng-icons/lucide";
+import { Router } from "@angular/router";
 import { HlmButtonImports } from "@spartan-ng/helm/button";
 import { HlmCardImports } from "@spartan-ng/helm/card";
 import { HlmLabelImports } from "@spartan-ng/helm/label";
@@ -35,9 +32,9 @@ import {
 	AccountCreditsStore,
 	type CreditCorrectionOutcome,
 } from "../account-credits-store";
+import { AccountStore } from "../account-store";
 import {
 	describeAmount,
-	describeDay,
 	describeSignedAmount,
 	emptyDraft,
 	maximumAmount,
@@ -57,20 +54,17 @@ import {
 		HlmCardImports,
 		HlmLabelImports,
 		Message,
-		NgIcon,
 		NumberField,
 		ProgressMessage,
-		RouterLink,
 	],
-	providers: [AccountCreditsStore, provideIcons({ lucideArrowLeft })],
+	providers: [AccountCreditsStore],
 	selector: "app-account-credits",
 	templateUrl: "./account-credits.html",
 })
 export class AccountCredits implements OnInit {
-	readonly accountId = input.required<string>();
 	protected readonly store = inject(AccountCreditsStore);
+	protected readonly accountStore = inject(AccountStore);
 	protected readonly describeAmount = describeAmount;
-	protected readonly describeDay = describeDay;
 	protected readonly maximumAmount = maximumAmount;
 	protected readonly maximumReasonLength = maximumReasonLength;
 	protected readonly status = signal<
@@ -83,7 +77,7 @@ export class AccountCredits implements OnInit {
 	protected readonly isRefused = signal(false);
 	protected readonly history = computed(
 		() =>
-			this.store.credits()?.corrections.map((correction) => ({
+			this.store.corrections()?.map((correction) => ({
 				action: describeSignedAmount(correction.amount),
 				reason: correction.reason,
 				changedAt: correction.bookedAt,
@@ -134,29 +128,35 @@ export class AccountCredits implements OnInit {
 		},
 	);
 	protected hasHadFocus = false;
-	private readonly router = inject(Router);
 	private readonly injector = inject(Injector);
 	private readonly heading =
 		viewChild.required<ElementRef<HTMLElement>>("heading");
-	private readonly dialog = viewChild.required(ConfirmDialog);
+	private readonly confirmation =
+		viewChild.required<ConfirmDialog>("confirmation");
+	private readonly leaveConfirmation =
+		viewChild.required<ConfirmDialog>("leaveConfirmation");
+	private readonly router = inject(Router);
+	private leaveAnswer: Promise<boolean> | null = null;
 
 	constructor() {
 		// Each of these replaces or disables what may have held the focus, the heading stays
 		effect(() => {
-			this.store.isMissing();
 			this.store.hasFailed();
 			this.store.isLocked();
 			this.isBusy();
 			this.isReloading();
 			untracked(() => {
-				// On the first page of the app nothing can lose the focus before the person has moved it there
-				if (
-					this.hasHadFocus ||
-					this.router.lastSuccessfulNavigation()?.previousNavigation
-				) {
+				// A focus outside of this page is up to the page of the account
+				if (this.hasHadFocus) {
 					replaceLostFocus(this.injector, this.heading);
 				}
 			});
+		});
+		effect(() => {
+			// A step forward to this page again ends the navigation that asked and starts none
+			if (this.router.currentNavigation() === null) {
+				this.leaveConfirmation().cancel();
+			}
 		});
 	}
 
@@ -164,34 +164,54 @@ export class AccountCredits implements OnInit {
 		this.load();
 	}
 
+	/** Asks the person while the outcome of a correction is open, it would be gone with this page. */
+	async confirmLeave(): Promise<boolean> {
+		if (this.status() !== "sending" && !this.store.hasUnanswered()) {
+			return true;
+		}
+		// Each further step back is a navigation of its own, which waits for the same answer
+		this.leaveAnswer ??= this.askToLeave();
+		return this.leaveAnswer;
+	}
+
 	protected load(): void {
-		void this.store.load(this.accountId());
+		void this.store.load();
 	}
 
 	protected async reload(): Promise<void> {
 		if (!this.isReloading()) {
 			this.isReloading.set(true);
-			await this.store.load(this.accountId());
+			await this.store.load();
 			this.isReloading.set(false);
 		}
 	}
 
+	private async askToLeave(): Promise<boolean> {
+		const isLeaving = await this.leaveConfirmation().confirm();
+		this.leaveAnswer = null;
+		if (!isLeaving) {
+			// On a phone the link was in the sidebar, which has closed meanwhile
+			replaceLostFocus(this.injector, this.heading);
+		}
+		return isLeaving;
+	}
+
 	private async confirmAndSend(): Promise<undefined> {
 		this.status.set("checking");
-		const obstacle = await this.store.check(this.accountId(), this.correction);
+		const obstacle = await this.store.check(this.correction);
 		this.status.set(obstacle ?? "idle");
 		const correction = this.correction();
 		if (
 			obstacle !== null ||
 			correction === null ||
-			this.store.isMissing() ||
+			this.accountStore.isMissing() ||
 			this.store.isLocked()
 		) {
 			return;
 		}
-		if (await this.dialog().confirm()) {
+		if (await this.confirmation().confirm()) {
 			this.status.set("sending");
-			const outcome = await this.store.send(this.accountId(), correction);
+			const outcome = await this.store.send(correction);
 			this.status.set(outcome);
 			if (outcome === "booked") {
 				this.correctionForm().reset(emptyDraft);

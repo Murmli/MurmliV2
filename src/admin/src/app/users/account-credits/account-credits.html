@@ -1,39 +1,20 @@
-<a hlmBtn variant="outline" size="sm" [routerLink]="isBusy() ? null : '/credits'" [attr.aria-disabled]="isBusy()">
-	<ng-icon name="lucideArrowLeft" />
-	Anderes Konto wählen
-</a>
-@let account = store.isMissing() ? null : store.credits()?.account;
-@let name = account?.displayName ?? "Ohne Anzeigenamen";
-<section hlmCard class="mt-4">
-	<div hlmCardHeader class="flex flex-wrap items-start justify-between gap-x-12 gap-y-4">
-		<div class="grid min-w-0 flex-1 basis-xs gap-1">
-			<h2 #heading tabindex="-1" class="font-medium text-muted-foreground outline-none">Gewähltes Konto</h2>
-			@if (account) {
-				<p class="text-2xl font-semibold tracking-tight wrap-anywhere">{{ name }}</p>
-				<p class="font-mono text-xs/5 break-all text-muted-foreground">{{ account.accountId }}</p>
-				<p class="text-muted-foreground tabular-nums">Angelegt am {{ describeDay(account.createdAt) }}</p>
-			}
-		</div>
-		@if (account) {
-			<dl class="grid gap-1 @xl/page:text-right">
-				<dt class="text-muted-foreground">Kontostand</dt>
-				<dd class="text-2xl font-semibold tracking-tight tabular-nums">{{ describeAmount(account.balance) }}</dd>
-			</dl>
+@let account = accountStore.account();
+<section hlmCard>
+	<div hlmCardHeader class="grid gap-1">
+		<h2 #heading tabindex="-1" class="font-medium text-muted-foreground outline-none">Kontostand</h2>
+		@if (account && store.corrections()) {
+			<p class="text-2xl font-semibold tracking-tight tabular-nums">{{ describeAmount(account.balance) }}</p>
 		}
 	</div>
-	@if (store.isMissing()) {
-		<div hlmCardContent>
-			<p role="alert" appMessage="error">Dieses Konto gibt es nicht oder nicht mehr. Seine Credits lassen sich nicht korrigieren.</p>
-		</div>
-	} @else if (account) {
+	@if (account && store.corrections()) {
 		@if (store.hasFailed() || isReloading()) {
 			<div hlmCardContent>
 				@if (isReloading()) {
-					<app-progress-message>Das Konto wird neu geladen.</app-progress-message>
+					<app-progress-message>Die Credits werden neu geladen.</app-progress-message>
 				} @else {
-					<p role="alert" appMessage="warning">Das Konto konnte nicht neu geladen werden. Diese Seite zeigt vielleicht einen alten Stand.</p>
+					<p role="alert" appMessage="warning">Die Credits konnten nicht neu geladen werden. Diese Seite zeigt vielleicht einen alten Stand.</p>
 				}
-				<button hlmBtn type="button" variant="outline" class="mt-3" [attr.aria-disabled]="isReloading()" (click)="reload()">Konto neu laden</button>
+				<button hlmBtn type="button" variant="outline" class="mt-3" [attr.aria-disabled]="isReloading()" (click)="reload()">Credits neu laden</button>
 			</div>
 		}
 		@if (account.isPaidByOther) {
@@ -55,21 +36,24 @@
 		}
 	} @else if (store.hasFailed()) {
 		<div hlmCardContent>
-			<p role="alert" appMessage="error">Das Konto konnte nicht geladen werden.</p>
+			<p role="alert" appMessage="error">Die Credits konnten nicht geladen werden.</p>
 			<button hlmBtn type="button" variant="outline" class="mt-4" (click)="load()">Erneut versuchen</button>
 		</div>
 	} @else {
 		<div hlmCardContent>
-			<app-progress-message>Das Konto wird geladen.</app-progress-message>
+			<app-progress-message>Die Credits werden geladen.</app-progress-message>
 		</div>
 	}
 </section>
-@if (account) {
+@if (account && store.corrections()) {
 	<div class="mt-6 grid items-start gap-6" [class]="store.isLocked() ? '' : '@5xl/page:grid-cols-2'">
 		@if (!store.isLocked()) {
 			<section hlmCard>
 				<div hlmCardHeader>
 					<h2 hlmCardTitle class="font-semibold">Neue Korrektur</h2>
+					<p hlmCardDescription>
+						Eine Gutschrift gibt dem Konto Credits, ein Abzug nimmt ihm welche. Eine gebuchte Korrektur bleibt stehen, eine falsche gleichst du mit einer weiteren aus.
+					</p>
 				</div>
 				<div hlmCardContent>
 					<form [formRoot]="correctionForm" class="flex max-w-xl flex-col gap-4" aria-label="Credits korrigieren">
@@ -158,9 +142,9 @@
 							<button hlmBtn type="submit" [attr.aria-disabled]="isBusy()">Korrigieren</button>
 						</div>
 					</form>
-					<app-confirm-dialog [heading]="isDeduction() ? 'Credits abziehen?' : 'Credits gutschreiben?'" [confirmLabel]="isDeduction() ? 'Abziehen' : 'Gutschreiben'">
+					<app-confirm-dialog #confirmation [heading]="isDeduction() ? 'Credits abziehen?' : 'Credits gutschreiben?'" [confirmLabel]="isDeduction() ? 'Abziehen' : 'Gutschreiben'">
 						@if (correction(); as correction) {
-							<p class="font-semibold wrap-anywhere">{{ name }}</p>
+							<p class="font-semibold wrap-anywhere">{{ account.displayName ?? "Ohne Anzeigenamen" }}</p>
 							<p class="font-mono text-xs/5 break-all text-muted-foreground">{{ account.accountId }}</p>
 							<dl class="confirmation-details mt-3">
 								<dt>Art</dt>
@@ -189,3 +173,14 @@
 		</section>
 	</div>
 }
+<app-confirm-dialog #leaveConfirmation heading="Credits verlassen?" confirmLabel="Verlassen" [closeOnNavigation]="false">
+	@if (status() === "sending") {
+		<p>Eine Korrektur läuft noch. Verlässt du die Seite jetzt, erfährst du ihren Ausgang nur noch aus dem Verlauf.</p>
+	} @else if (store.hasUnanswered()) {
+		<p>
+			Es ist unklar, ob eine Korrektur gebucht wurde. Verlässt du die Seite, prüfe den Verlauf, bevor du die Korrektur noch einmal eingibst, sonst wird sie vielleicht doppelt gebucht.
+		</p>
+	} @else {
+		<p>Die Korrektur ist inzwischen abgeschlossen. Wie sie ausging, steht auf dieser Seite.</p>
+	}
+</app-confirm-dialog>

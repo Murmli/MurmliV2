@@ -130,7 +130,7 @@
 	@apply px-4 py-3 first:pl-6 last:pr-6;
 }
 
-/* A choice between a few values: labels with a hidden radio button or buttons with aria-pressed */
+/* A choice between a few values or pages: labels with a hidden radio button, buttons with aria-pressed or links with aria-current */
 @utility segments {
 	@apply inline-flex flex-wrap gap-1 rounded-lg bg-muted p-1 forced-colors:border;
 }
@@ -138,7 +138,8 @@
 @utility segment {
 	@apply relative grow cursor-pointer rounded-md px-3 py-1 text-center text-sm font-medium whitespace-nowrap text-foreground/60 select-none hover:text-foreground aria-disabled:cursor-wait aria-disabled:opacity-60;
 	&:has(:checked),
-	&[aria-pressed="true"] {
+	&[aria-pressed="true"],
+	&[aria-current="page"] {
 		@apply bg-background text-foreground shadow-sm forced-colors:border-2 forced-colors:px-2.5 forced-colors:py-0.5;
 	}
 	&:focus-visible,

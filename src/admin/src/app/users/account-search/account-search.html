@@ -1,3 +1,4 @@
+<h1 class="text-2xl font-semibold tracking-tight">User</h1>
 <form [formRoot]="searchForm" class="mt-6 flex flex-wrap items-end gap-3" aria-label="Konto suchen">
 	<label hlmLabel class="min-w-0 basis-md flex-col items-stretch">
 		Anzeigename oder Konto-ID
@@ -53,7 +54,7 @@
 						<td class="@3xl/page:body-cell"><span class="text-muted-foreground @3xl/page:hidden">Angelegt am </span>{{ describeDay(account.createdAt) }}</td>
 						<td class="font-medium @max-3xl/page:col-start-1 @3xl/page:body-cell @3xl/page:text-right"><span class="font-normal text-muted-foreground @3xl/page:hidden">Kontostand </span>{{ describeAmount(account.balance) }}</td>
 						<td class="text-right @max-3xl/page:col-start-2 @max-3xl/page:row-span-2 @max-3xl/page:row-start-2 @max-3xl/page:self-end @3xl/page:body-cell">
-							<a hlmBtn variant="outline" size="sm" [routerLink]="['/credits', account.accountId]" [attr.aria-label]="'Auswählen: ' + name + ', ' + account.accountId">Auswählen</a>
+							<a hlmBtn variant="outline" size="sm" [routerLink]="['/user', account.accountId]" [attr.aria-label]="'Auswählen: ' + name + ', ' + account.accountId">Auswählen</a>
 						</td>
 					</tr>
 				}
