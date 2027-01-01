@@ -39,9 +39,7 @@ class AccountDeletionSection extends HookConsumerWidget {
               : null,
           onTap: isReadingSubscription.value || runningAction != null
               ? null
-              : () => unawaited(
-                  _deleteAccount(context, ref, isReadingSubscription),
-                ),
+              : () => unawaited(_deleteAccount(context, isReadingSubscription)),
         ),
       ],
     );
@@ -49,19 +47,17 @@ class AccountDeletionSection extends HookConsumerWidget {
 
   Future<void> _deleteAccount(
     BuildContext context,
-    WidgetRef ref,
     ValueNotifier<bool> isReadingSubscription,
   ) async {
-    final account = ref.read(signedInAccountProvider);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final account = container.read(signedInAccountProvider);
     bool isSameAccount() =>
-        identical(ref.read(signedInAccountProvider), account);
+        identical(container.read(signedInAccountProvider), account);
 
     SubscriptionContinuation? continuation;
     isReadingSubscription.value = true;
     try {
-      continuation = await readSubscriptionContinuation(
-        ProviderScope.containerOf(context, listen: false),
-      );
+      continuation = await readSubscriptionContinuation(container);
     } finally {
       if (context.mounted) {
         isReadingSubscription.value = false;
@@ -92,8 +88,8 @@ class AccountDeletionSection extends HookConsumerWidget {
       cancelLabel: translations.cancel,
       slideLabel: translations.slideToDelete,
     );
-    if (isConfirmed && context.mounted && isSameAccount()) {
-      await ref.read(accountActionsProvider.notifier).delete();
+    if (isConfirmed && isSameAccount()) {
+      await container.read(accountActionsProvider.notifier).delete();
     }
   }
 }

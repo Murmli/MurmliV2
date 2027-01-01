@@ -130,6 +130,12 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> slideToDelete(WidgetTester tester) async {
+    final slider = find.byType(SlideToConfirm);
+    await tester.drag(slider, Offset(tester.getSize(slider).width, 0));
+    await tester.pumpAndSettle();
+  }
+
   Future<void> pumpTransition(WidgetTester tester) async {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
@@ -299,9 +305,7 @@ void main() {
         await tapAndSettle(tester, notice.continueToDeletion);
         expectConfirmation(confirmationTexts.undetermined);
 
-        final slider = find.byType(SlideToConfirm);
-        await tester.drag(slider, Offset(tester.getSize(slider).width, 0));
-        await tester.pumpAndSettle();
+        await slideToDelete(tester);
         expect(api.requests.single.method, 'DELETE');
         expect(find.byType(OnboardingPage), findsOneWidget);
       },
@@ -507,6 +511,72 @@ void main() {
         expect(api.requests, isEmpty);
       });
     }
+
+    testWidgets(
+      'when another account signs in while the notice is open continuing shows no confirmation',
+      (tester) async {
+        final container = await tapDeleteAccount(
+          tester,
+          subscription: _googlePlaySubscription,
+        );
+        container.read(signedInAccountProvider.notifier).state = const Account(
+          id: 'other-account',
+        );
+        await tester.pumpAndSettle();
+
+        await tapAndSettle(tester, notice.continueToDeletion);
+
+        expectNoDialog();
+        expect(api.requests, isEmpty);
+      },
+    );
+
+    testWidgets(
+      'when another account signs in while the confirmation is open sliding sends no request',
+      (tester) async {
+        final container = await tapDeleteAccount(tester);
+        container.read(signedInAccountProvider.notifier).state = const Account(
+          id: 'other-account',
+        );
+        await tester.pumpAndSettle();
+
+        await slideToDelete(tester);
+
+        expectNoDialog();
+        expect(api.requests, isEmpty);
+      },
+    );
+
+    testWidgets(
+      'a confirmed deletion goes through when the row is gone by then',
+      (tester) async {
+        final container = await openAccountPage(tester);
+        Future<void> pumpBody(Widget body) => tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: TranslationProvider(
+              child: MaterialApp(
+                theme: AppTheme.light,
+                home: Scaffold(body: body),
+              ),
+            ),
+          ),
+        );
+        await pumpBody(const AccountDeletionSection());
+        await tester.pumpAndSettle();
+        await tapAndSettle(tester, account.deleteAccount);
+        await pumpBody(const SizedBox());
+        await tester.pumpAndSettle();
+        expect(
+          find.byType(AccountDeletionSection, skipOffstage: false),
+          findsNothing,
+        );
+
+        await slideToDelete(tester);
+
+        expect(api.requests.single.method, 'DELETE');
+      },
+    );
 
     for (final (platform, subscription) in [
       (_onIos, _googlePlaySubscription),
