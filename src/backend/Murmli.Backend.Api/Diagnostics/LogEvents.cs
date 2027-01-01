@@ -37,4 +37,8 @@ internal static class LogEvents
     public const int SharedSubscriptionJoinExpired = 2016;
 
     public const int SharedSubscriptionDissolved = 2017;
+
+    public const int MinimumAppVersionsUnreadable = 2018;
+
+    public const int MinimumAppVersionChanged = 2019;
 }

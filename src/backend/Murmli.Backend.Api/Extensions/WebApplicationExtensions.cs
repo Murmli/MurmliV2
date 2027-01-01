@@ -5,6 +5,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Murmli.Backend.Api.Admin;
+using Murmli.Backend.Api.Apps;
 using Murmli.Backend.Api.Credits;
 using Murmli.Backend.Api.Database;
 using Murmli.Backend.Api.Live;
@@ -25,6 +26,8 @@ public static class WebApplicationExtensions
     {
         // A preflight carries no token and must be answered before authorization
         application.UseCors();
+        // Before the authentication, an app that is too old would otherwise only see that its sign-in has expired
+        application.UseMiddleware<AppVersionMiddleware>();
         application.UseAuthentication();
         application.UseAuthorization();
         application.UseMiddleware<UserTelemetryMiddleware>();
@@ -37,6 +40,8 @@ public static class WebApplicationExtensions
         );
 
         application.MapHealthChecks("/health").AllowAnonymous();
+        // Skips the whole pipeline, so neither AppVersionMiddleware nor the account of a token stands before the answer
+        application.MapGet("/app-version", AppVersionEndpoints.GetSupportAsync).AllowAnonymous().ExcludeFromDescription().ShortCircuit();
 
         var version1 = application.MapGroup("/v1");
         var databaseEndpoints = version1
@@ -450,6 +455,21 @@ public static class WebApplicationExtensions
             .ProducesProblem(StatusCodes.Status410Gone)
             .WithDescription(
                 "Pauses the AI for all accounts or starts it again, and records the change with its reason. The values and the problem types are described in docs/api.md."
+            );
+        adminEndpoints
+            .MapGet("/app/minimum-versions", MinimumAppVersionEndpoints.ListAsync)
+            .Produces<MinimumAppVersionListResponse>(StatusCodes.Status200OK)
+            .WithDescription(
+                "Lists the minimum version of the app per platform, with the log of its changes and the time after which a change applies everywhere. The values and the problem types are described in docs/api.md."
+            );
+        adminEndpoints
+            .MapPut("/app/minimum-versions/{platform}", MinimumAppVersionEndpoints.ChangeAsync)
+            .Produces<MinimumAppVersionListResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .WithDescription(
+                "Sets, changes or removes the minimum version of the app on a platform if it is still the expected one, and records the change with its reason. The values and the problem types are described in docs/api.md."
             );
         adminEndpoints
             .MapPost("/accounts/search", AdminAccountEndpoints.SearchAsync)

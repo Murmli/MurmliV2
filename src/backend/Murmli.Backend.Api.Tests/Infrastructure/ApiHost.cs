@@ -2,9 +2,11 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -323,6 +325,19 @@ internal sealed class ApiHost : IAsyncDisposable
             accountAccess
         );
     }
+
+    // Every mapped endpoint, with an ID nobody has in place of each route parameter
+    public IReadOnlyList<(HttpMethod Method, string Path)> ReadOperations() =>
+        [
+            .. Services
+                .GetRequiredService<EndpointDataSource>()
+                .Endpoints.OfType<RouteEndpoint>()
+                .SelectMany(endpoint =>
+                    (endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods ?? [HttpMethods.Get]).Select(method =>
+                        (new HttpMethod(method), Regex.Replace(endpoint.RoutePattern.RawText!, @"\{[^}]+\}", Guid.NewGuid().ToString()))
+                    )
+                ),
+        ];
 
     public async Task<Guid> GetMeAsync(string authUserId) => (await GetUserAsync(authUserId)).Id;
 

@@ -12,6 +12,7 @@ using Murmli.Backend.Ai.Extensions;
 using Murmli.Backend.Ai.ItemRefinements;
 using Murmli.Backend.Api.Accounts;
 using Murmli.Backend.Api.Admin;
+using Murmli.Backend.Api.Apps;
 using Murmli.Backend.Api.AuthService;
 using Murmli.Backend.Api.Database;
 using Murmli.Backend.Api.Diagnostics;
@@ -141,6 +142,7 @@ public static class HostApplicationBuilderExtensions
             .ValidateOnStart();
         builder.Services.AddSingleton<PurchaseReportRateLimiter>();
         builder.Services.AddSingleton<ApiTelemetry>();
+        builder.Services.AddSingleton<MinimumAppVersionReader>();
         builder.Services.AddHostedService<SyncCleanupService>();
         builder.Services.AddHostedService<LiveListener>();
         builder.Services.AddHostedService<ItemRefinementService>();
@@ -157,6 +159,7 @@ public static class HostApplicationBuilderExtensions
         builder.Services.AddScoped<AdminRoleEditor>();
         builder.Services.AddScoped<AdminAiLockEditor>();
         builder.Services.AddScoped<AdminAccountLockEditor>();
+        builder.Services.AddScoped<MinimumAppVersionEditor>();
         builder.Services.AddScoped<AiUsageReport>();
         builder.Services.AddScoped<AiModelPriceEditor>();
         builder.Services.AddScoped<SharedSubscriptionReader>();

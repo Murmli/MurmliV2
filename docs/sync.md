@@ -275,7 +275,7 @@ Der Block eines geteilten Bereichs nennt in `members` immer alle Mitgliedseintr�
 | `Content-Type: application/json` | Pflicht, sonst 415 |
 | `Accept-Encoding: gzip` | optional, erlaubt gzip für vollständige Stände ([Kompression](#kompression)); dart:io sendet ihn immer |
 
-Einen Header für die App-Version gibt es nicht ([Reserviert](#reserviert)).
+Dazu kann die App wie bei jeder Anfrage an die API ihre Plattform und Version nennen ([api.md](api.md#mindestversion-der-app)); bis [#69](https://github.com/Murmli/MurmliV2/issues/69) sendet sie diese Header nicht.
 
 Body:
 
@@ -559,7 +559,7 @@ Ein einzelnes Kommando lässt nie die ganze Anfrage scheitern. In den Fällen de
 | Fall | Status | `<code>` | Header, Felder | Gerät |
 | --- | --- | --- | --- | --- |
 | Konto gibt es nicht (mehr), es wird gerade gelöscht oder wurde während der Anfrage gelöscht | 410 | `account-gone` | – | alle lokalen Daten samt Warteschlange, Token und Geräte-ID löschen, Anmeldung zeigen |
-| App-Version wird nicht mehr unterstützt (reserviert, [#69](https://github.com/Murmli/MurmliV2/issues/69)) | 403 | `app-version-unsupported` | – | App bis zum Update sperren |
+| App-Version wird nicht mehr unterstützt ([api.md](api.md#mindestversion-der-app)) | 403 | `app-version-unsupported` | – | App bis zum Update sperren (ab [#69](https://github.com/Murmli/MurmliV2/issues/69)) |
 | Body über `maxRequestBytes` oder mehr als `maxCommandsPerRequest` Kommandos ([Vorgaben](#vorgaben)), nichts verarbeitet | 413 | `request-too-large` | Felder `maxRequestBytes` und `maxCommandsPerRequest`; eventuell `Connection: close` | mit halb so vielen Kommandos wiederholen; ist schon ein einzelnes Kommando zu groß, es aussortieren ([Aussortieren](#aussortieren)) |
 | Rate-Limit: Anfragen je Gerät oder Konto, Kommandos je Konto | 429 | `rate-limited` | `Retry-After` in ganzen Sekunden, aufgerundet, mindestens 1 | genau so lange warten, dann wiederholen |
 | Störung der Datenbank, Überlast, Frist der Anfrage (`Sync:RequestDeadline`, 45 s, höchstens 55 s und kürzer als die Zeitgrenze des Herunterfahrens der API, [azure.md](azure.md#herunterfahren)) überschritten | 503 | `service-unavailable` | `Retry-After`, eine zufällige ganze Zahl von Sekunden zwischen `Database:UnavailableRetryAfter` (10 s) und dem Doppelten | genau so lange warten, dann wiederholen |
@@ -571,7 +571,7 @@ Ein einzelnes Kommando lässt nie die ganze Anfrage scheitern. In den Fällen de
 
 Ist `token` oder ein Eintrag in `dataTypes` kein gültiger Unicode-Text (etwa ein einzelnes Surrogate als Escape `\ud800`) oder enthält der Name eines Felds im Rahmen ein einzelnes Surrogate als Escape, zählt das als Rahmen mit falschem Typ und ergibt 400 `invalid-request`; den Wert eines unbekannten Felds liest der Server nicht. Unlesbar im Sinn von [Token](#token) ist nur ein lesbarer String mit ungültigem Inhalt.
 
-Nach Anmeldung und Abruf des Kontos prüft der Server in dieser Reihenfolge: Konto (410), fehlender `Content-Type` (415), Geräte-ID (400), Anfragen je Gerät und Konto (429), Größe des Bodys (413), JSON und Rahmen (400), Zahl der Kommandos (413), Kommandos je Konto (429). Die ersten vier Prüfungen laufen, bevor er den Body liest. Einen vorhandenen `Content-Type`, der kein JSON ist, beantwortet schon das Routing mit 415, vor allen diesen Prüfungen.
+Nach Anmeldung und Abruf des Kontos prüft der Server in dieser Reihenfolge: Konto (410), fehlender `Content-Type` (415), Geräte-ID (400), Anfragen je Gerät und Konto (429), Größe des Bodys (413), JSON und Rahmen (400), Zahl der Kommandos (413), Kommandos je Konto (429). Die ersten vier Prüfungen laufen, bevor er den Body liest. Einen vorhandenen `Content-Type`, der kein JSON ist, beantwortet schon das Routing mit 415, vor allen diesen Prüfungen. Noch davor lehnt die API eine zu alte App-Version ab (403).
 
 Ein Gerät entfernt ein Kommando nur wegen eines Ergebnisses in einer lesbaren Antwort oder weil es das Kommando nach den Regeln aus [Aussortieren](#aussortieren) aussortiert, nie wegen eines Statuscodes: Schon eine Zwischenstation, die mit 400 antwortet, kostete sonst Änderungen.
 
@@ -623,7 +623,6 @@ Geschlossene Mengen kennt das Gerät samt ihrer reservierten Werte von Anfang an
 - `status` `accepted`: Der Server hat das Kommando entgegengenommen, aber noch nicht verarbeitet, für eine spätere Warteschlange im Backend ([#140](https://github.com/Murmli/MurmliV2/issues/140)). Das Gerät behält es, zählt es nicht als Fehlversuch und sendet es später erneut, nach dem nächsten Anstoß, sonst mit dem regelmäßigen Abruf. Ein Kommando, das nur `accepted` ist, löst keine Runden ohne Pause aus.
 - `hasMore`: „es gibt mehr“, für Antworten in Seiten. Bei `true` startet das Gerät sofort die nächste Runde.
 - `role` `readOnly`.
-- Problemtyp `app-version-unsupported` mit 403: Die App sperrt sich bis zum Update. Wie die App ihre Version nennt und welche Versionen der Server ablehnt, entscheidet [#69](https://github.com/Murmli/MurmliV2/issues/69); bis dahin gibt es keinen Header dafür.
 - Das Format-Byte des Tokens, für ein späteres anderes Format.
 
 ## Konfliktregeln
@@ -1805,7 +1804,6 @@ Die Tests prüfen nur Folgendes, nie Schwellen für Dauer, Verzögerung oder Ver
 | gzip nur für vollständige Stände, gesetzt von der Antwort selbst | Unabhängig von der Umgebung, ohne Wirkung auf den Live-Kanal. Antworten ohne vollständigen Stand bleiben unkomprimiert; hat ein Block den vollständigen Stand, komprimiert der Server auch die Änderungen anderer Bereiche derselben Antwort. Das ist vertretbar, denn BREACH braucht vom Angreifer gesteuerten Text und viele beobachtbare Antworten desselben Opfers; vollständige Stände der Bereiche eines anderen Kontos kann ein Mitglied nicht beliebig auslösen. Verworfen: die Middleware zur Antwortkompression von ASP.NET Core (ihre HTTPS-Prüfung kippt zwischen lokalem HTTP und den weitergereichten Headern in Azure, sie träfe den Ereignisstrom des Live-Kanals und bevorzugt zstd und br). |
 | Antwort Block für Block in einen Puffer | Mit gzip liegt ein großer vollständiger Stand nur komprimiert im Speicher, unkomprimiert höchstens ein Block; die Verbindung zur Datenbank ist frei, bevor das Gerät die Antwort lädt. Verworfen: die Antwort erst als Objekte aufbauen (der ganze Stand als Objekte im Speicher), direkt in den Body der Antwort schreiben (Transaktion und Verbindung blieben bis zum Ende des Downloads offen, und nach den ersten gesendeten Bytes ließe sich der Lesepfad nicht mehr wiederholen). |
 | `Accept-Encoding` streng gelesen, nur der Eintrag `gzip` zählt | Eine Antwort, die das Gerät nicht entpacken kann, kostet die ganze Runde, eine unkomprimierte liest jedes Gerät; dart:io nennt `gzip` immer ausdrücklich. Verworfen: `*` als gzip werten (RFC 9110 erlaubt es, kein Gerät braucht es), `x-gzip` wie `gzip` werten (RFC 9110 empfiehlt es, kein Gerät sendet es), fehlerhafte Einträge überspringen und den Rest werten. |
-| Kein Header für die App-Version, nur der Problemtyp `app-version-unsupported` reserviert | Wie die App ihre Version nennt und welche Versionen gelten, entscheidet [#69](https://github.com/Murmli/MurmliV2/issues/69). Verworfen: Header und Mindestversionen schon jetzt. |
 | `settings.maxRequestBytes` bindet das Gerät, die 413 ist nur ein Sicherheitsnetz | Eine 413 mit `Connection: close` kann bei dio als abgebrochene Verbindung ankommen. Verworfen: übergroße Bodys am Server bis zu einer zweiten, harten Grenze zu Ende lesen (eine Grenze mehr, darüber scheitert es trotzdem). |
 | Rate-Limits nach dem Abruf des Kontos und vor dem Lesen des Bodys | Jede 429 trägt `UserId`, und ein Gerät in einer Schleife kostet nur den Abruf des Kontos, weder das Parsen des Bodys noch Abfragen des Abgleichs. Kommandos je Konto prüft der Server erst nach dem Lesen, weil erst dann ihre Zahl feststeht. Verworfen: Rate-Limits vor dem Abruf des Kontos (jede 429 ohne `UserId`), alle erst nach dem Parsen des Bodys (bis zu 1 MB JSON je abgewiesener Anfrage). |
 | Kommandos je Konto als laufend nachgefüllter Eimer | Ein Konto an der Grenze sendet nach Minuten wieder, nicht erst nach einer Stunde. Eine Minute auf jedes `Retry-After` aufzuschlagen, damit es nie zu kurz ist, verkürzte die Wartezeit insgesamt nicht und verdoppelte sie bei kleinem Fehlbetrag. Verworfen: ein festes Fenster von einer Stunde (bis zu einer Stunde Stillstand). |

@@ -191,6 +191,14 @@ internal sealed class DatabaseAdministration(string connectionString)
     public Task MakeAiKeyUnreadableAsync(int position) =>
         UpdateSingleRowAsync("UPDATE ai.provider_keys SET protected_key = 'unreadable' WHERE position = @position", ("position", position));
 
+    // Takes any text, also one that the admin endpoint refuses
+    public Task SetMinimumAppVersionAsync(string platform, string version) =>
+        UpdateSingleRowAsync(
+            "UPDATE app.minimum_versions SET version = @version WHERE platform = @platform",
+            ("version", version),
+            ("platform", platform)
+        );
+
     public Task SetSharedSubscriptionJoinStateAsync(Guid joinId, string state) =>
         UpdateSingleRowAsync(
             "UPDATE billing.shared_subscription_joins SET state = @state WHERE id = @target",
@@ -384,6 +392,9 @@ internal sealed class DatabaseAdministration(string connectionString)
     public Task<HeldTransaction> LockAiActionModelsAsync() => HoldAsync("SELECT action_kind FROM ai.action_models FOR UPDATE", target: null);
 
     public Task<HeldTransaction> LockAiPauseAsync() => HoldAsync("SELECT is_paused FROM ai.pause FOR UPDATE", target: null);
+
+    public Task<HeldTransaction> LockMinimumAppVersionsAsync() =>
+        HoldAsync("SELECT platform FROM app.minimum_versions FOR UPDATE", target: null);
 
     public Task<HeldTransaction> BeginAiActionModelInsertAsync(string actionKind, string provider, string model) =>
         HoldAsync(InsertAiActionModel, target: null, ("actionKind", actionKind), ("provider", provider), ("model", model));

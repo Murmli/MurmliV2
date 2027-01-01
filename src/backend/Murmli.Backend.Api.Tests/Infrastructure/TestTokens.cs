@@ -32,18 +32,21 @@ internal static class TestTokens
 
     public static string CreateWithoutSubject() => Create([], Audience, issuedAt: null);
 
-    private static string Create(Dictionary<string, object> claims, string audience, DateTimeOffset? issuedAt)
+    public static string CreateExpired(string authUserId) =>
+        Create(new Dictionary<string, object> { ["sub"] = authUserId }, Audience, issuedAt: null, validFrom: DateTime.UtcNow.AddHours(-2));
+
+    private static string Create(Dictionary<string, object> claims, string audience, DateTimeOffset? issuedAt, DateTime? validFrom = null)
     {
-        var now = DateTime.UtcNow;
+        var notBefore = validFrom ?? DateTime.UtcNow;
         return new JsonWebTokenHandler().CreateToken(
             new SecurityTokenDescriptor
             {
                 Issuer = Issuer,
                 Audience = audience,
                 Claims = claims,
-                IssuedAt = issuedAt?.UtcDateTime ?? now,
-                NotBefore = now,
-                Expires = now.AddHours(1),
+                IssuedAt = issuedAt?.UtcDateTime ?? notBefore,
+                NotBefore = notBefore,
+                Expires = notBefore.AddHours(1),
                 SigningCredentials = new SigningCredentials(
                     new SymmetricSecurityKey(SigningKey),
                     SecurityAlgorithms.HmacSha256
