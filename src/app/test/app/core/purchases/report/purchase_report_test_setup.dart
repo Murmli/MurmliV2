@@ -9,6 +9,7 @@ import 'package:app/app/core/purchases/report/purchase_report_progress.dart';
 import 'package:app/app/core/purchases/report/purchase_report_random_provider.dart';
 import 'package:app/app/core/purchases/report/purchase_reporter_provider.dart';
 import 'package:app/app/core/purchases/subscription/customer_subscription.dart';
+import 'package:app/app/core/purchases/subscription/subscription_store.dart';
 import 'package:app/app/core/storage/preference_keys.dart';
 import 'package:app/app/core/sync/sync_scheduler.dart';
 import 'package:app/app/features/credits/providers/credits_refresh_after_purchase_provider.dart';
@@ -133,7 +134,12 @@ class PurchaseReportTestApp {
     final requestedAt = clock.now().subtract(age);
     return CustomerSubscription(
       requestedAt: requestedAt,
-      latest: LatestSubscription(endsAt: DateTime.utc(2031, 4, 5)),
+      subscriptions: [
+        StoreSubscription(
+          store: SubscriptionStore.appStore,
+          endsAt: DateTime.utc(2031, 4, 5),
+        ),
+      ],
     );
   }
 

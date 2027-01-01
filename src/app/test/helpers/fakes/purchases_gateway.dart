@@ -18,6 +18,9 @@ class FakePurchasesGateway implements PurchasesGateway {
   /// Holds back the end of the next log-ins.
   Completer<void>? pendingLogIn;
 
+  /// Holds back the end of the next fresh reads.
+  Completer<void>? pendingFreshRead;
+
   /// What the cache of the SDK holds.
   CustomerSubscription subscription = CustomerSubscription(
     requestedAt: DateTime.utc(2026),
@@ -75,7 +78,9 @@ class FakePurchasesGateway implements PurchasesGateway {
 
   @override
   Future<CustomerSubscription> readFreshSubscription() async {
-    _record('read fresh');
+    calls.add('read fresh');
+    await pendingFreshRead?.future;
+    _throwFailure();
     return freshSubscription ?? subscription;
   }
 

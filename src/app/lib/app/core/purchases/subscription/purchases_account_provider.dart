@@ -31,8 +31,13 @@ class PurchasesAccount extends _$PurchasesAccount {
   Account? _account;
   var _isSdkUsable = false;
   CustomerSubscription? _known;
-  Future<void>? _runningAttempt;
-  Future<void>? _waitingRefresh;
+  CustomerSubscription? _lastFromServer;
+  Future<bool>? _runningAttempt;
+  Future<bool>? _waitingRefresh;
+
+  /// The newest data about the signed-in account that came from RevenueCat and
+  /// not only from the store of the device.
+  CustomerSubscription? get lastFromServer => _lastFromServer;
 
   @override
   PurchasesAccountState build() {
@@ -40,6 +45,7 @@ class PurchasesAccount extends _$PurchasesAccount {
     _account = account;
     _isSdkUsable = false;
     _known = null;
+    _lastFromServer = null;
     _waitingRefresh = null;
     ref
       ..onDispose(ref.watch(purchasesGatewayProvider).listen(_onReport))
@@ -59,20 +65,28 @@ class PurchasesAccount extends _$PurchasesAccount {
   }
 
   /// Reads past the cache of the SDK, which can be minutes behind a purchase
-  /// or a cancellation. Completes with any result, and at once when nobody is
-  /// signed in. Calls during a running attempt share the read after it.
-  Future<void> refresh() {
-    final account = _account;
+  /// or a cancellation. Completes with whether that read brought data that is
+  /// now [lastFromServer], and at once when nobody is signed in. Calls during a
+  /// running attempt share the read after it.
+  Future<bool> refresh() {
     final runningAttempt = _runningAttempt;
     if (runningAttempt == null) {
       return _waitingRefresh ?? _startAttempt(isFresh: true);
     }
-    return _waitingRefresh ??= runningAttempt.whenComplete(() async {
-      if (_isSignedIn(account)) {
-        _waitingRefresh = null;
-        await _startAttempt(isFresh: true);
-      }
-    });
+    return _waitingRefresh ??= _refreshAfter(runningAttempt, _account);
+  }
+
+  Future<bool> _refreshAfter(Future<bool> attempt, Account? account) async {
+    try {
+      await attempt;
+    } on Object {
+      // An error that lasts fails the read below as well, for its caller.
+    }
+    if (!_isSignedIn(account)) {
+      return false;
+    }
+    _waitingRefresh = null;
+    return _startAttempt(isFresh: true);
   }
 
   void _onOccasion() {
@@ -81,23 +95,24 @@ class PurchasesAccount extends _$PurchasesAccount {
     }
   }
 
-  Future<void> _startAttempt({required bool isFresh}) {
+  Future<bool> _startAttempt({required bool isFresh}) {
     final account = _account;
     if (account == null || !_isSignedIn(account)) {
-      return Future.value();
+      return Future.value(false);
     }
     final attempt = _runningAttempt = _attempt(account, isFresh: isFresh);
     state = _currentState();
     return attempt;
   }
 
-  Future<void> _attempt(Account account, {required bool isFresh}) async {
+  /// Completes with whether a fresh read became [lastFromServer].
+  Future<bool> _attempt(Account account, {required bool isFresh}) async {
     try {
       final subscriptionOfLogIn = _isSdkUsable
           ? null
           : await _identify(account);
       if (!_isSignedIn(account) || !_isSdkUsable) {
-        return;
+        return false;
       }
       final gateway = ref.read(purchasesGatewayProvider);
       if (subscriptionOfLogIn != null) {
@@ -106,13 +121,15 @@ class PurchasesAccount extends _$PurchasesAccount {
         _accept(account, await _logged('read', gateway.readSubscription));
       }
       if (_isSignedIn(account) && (isFresh || _knownStatus() == null)) {
-        _accept(
+        return _accept(
           account,
           await _logged('fresh read', gateway.readFreshSubscription),
         );
       }
+      return false;
     } on PurchasesFailure {
       // Already logged, the state shows it and the next occasion tries again.
+      return false;
     } finally {
       if (_isSignedIn(account)) {
         _runningAttempt = null;
@@ -217,16 +234,29 @@ class PurchasesAccount extends _$PurchasesAccount {
     }
   }
 
-  void _accept(Account? account, CustomerSubscription subscription) {
-    final known = _known;
-    if (!_isSignedIn(account) ||
-        (known != null &&
-            subscription.requestedAt.isBefore(known.requestedAt))) {
-      return;
+  /// Whether [subscription] became [lastFromServer]. Data from the store of the
+  /// device carries the clock of the device, so the two are compared apart.
+  bool _accept(Account? account, CustomerSubscription subscription) {
+    if (!_isSignedIn(account)) {
+      return false;
     }
-    _known = subscription;
-    state = _currentState();
+    final isNewestFromServer =
+        !subscription.isFromDeviceStore &&
+        !_isOlder(subscription, _lastFromServer);
+    if (isNewestFromServer) {
+      _lastFromServer = subscription;
+    }
+    if (!_isOlder(subscription, _known)) {
+      _known = subscription;
+      state = _currentState();
+    }
+    return isNewestFromServer;
   }
+
+  bool _isOlder(
+    CustomerSubscription subscription,
+    CustomerSubscription? than,
+  ) => than != null && subscription.requestedAt.isBefore(than.requestedAt);
 
   bool _isSignedIn(Account? account) =>
       ref.mounted && identical(ref.read(signedInAccountProvider), account);

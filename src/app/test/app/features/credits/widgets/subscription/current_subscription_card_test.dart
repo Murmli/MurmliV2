@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:app/app/core/purchases/report/purchase_report_progress.dart';
 import 'package:app/app/core/purchases/subscription/customer_subscription.dart';
+import 'package:app/app/core/purchases/subscription/subscription_store.dart';
 import 'package:app/app/features/credits/customer_center_page.dart';
 import 'package:app/app/features/credits/paywall_page.dart';
 import 'package:app/i18n/strings.g.dart';
@@ -30,11 +31,14 @@ void main() {
     bool hasBillingIssue = false,
   }) => CustomerSubscription(
     requestedAt: requestedAt,
-    latest: LatestSubscription(
-      endsAt: DateTime.utc(2200),
-      isCancelled: isCancelled,
-      hasBillingIssue: hasBillingIssue,
-    ),
+    subscriptions: [
+      StoreSubscription(
+        store: SubscriptionStore.appStore,
+        endsAt: DateTime.utc(2200),
+        isCancelled: isCancelled,
+        billingIssueDetectedAt: hasBillingIssue ? requestedAt : null,
+      ),
+    ],
   );
 
   Future<void> openCredits(
