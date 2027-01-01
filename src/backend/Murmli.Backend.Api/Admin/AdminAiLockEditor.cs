@@ -9,14 +9,12 @@ namespace Murmli.Backend.Api.Admin;
 internal sealed class AdminAiLockEditor(MurmliDbContext context, DatabaseUnits units, CreditLedger creditLedger, TimeProvider timeProvider)
 {
     // Null for an account that does not exist or whose deletion has begun
-    public async Task<AdminAiLockResponse?> FindAsync(Guid accountId, CancellationToken cancellationToken = default)
-    {
-        var account = await context
+    public Task<AdminAiLockResponse?> FindAsync(Guid accountId, CancellationToken cancellationToken = default) =>
+        context
             .Users.Where(user => user.Id == accountId && user.DeletionStartedAt == null)
-            .Select(user => new
-            {
+            .Select(user => new AdminAiLockResponse(
                 user.IsAiLocked,
-                Changes = context
+                context
                     .Set<AiLockChange>()
                     .Where(change => change.AccountId == user.Id)
                     .OrderByDescending(change => change.ChangedAt)
@@ -26,31 +24,16 @@ internal sealed class AdminAiLockEditor(MurmliDbContext context, DatabaseUnits u
                         change => change.AuthorAccountId,
                         author => author.Id,
                         (change, author) =>
-                            new
-                            {
+                            new AdminLockChangeResponse(
                                 change.IsLocked,
                                 change.Reason,
-                                change.ChangedAt,
-                                ChangedBy = author == null ? null : author.DisplayName,
-                            }
+                                change.ChangedAt.ToUnixTimeMilliseconds(),
+                                author == null ? null : author.DisplayName
+                            )
                     )
-                    .ToList(),
-            })
+                    .ToList()
+            ))
             .SingleOrDefaultAsync(cancellationToken);
-        return account is null
-            ? null
-            : new AdminAiLockResponse(
-                account.IsAiLocked,
-                [
-                    .. account.Changes.Select(change => new AdminLockChangeResponse(
-                        change.IsLocked,
-                        change.Reason,
-                        change.ChangedAt.ToUnixTimeMilliseconds(),
-                        change.ChangedBy
-                    )),
-                ]
-            );
-    }
 
     public async Task<AdminAccountChangeResult> ChangeAsync(
         Guid accountId,

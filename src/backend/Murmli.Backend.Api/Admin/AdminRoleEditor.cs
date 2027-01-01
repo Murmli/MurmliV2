@@ -8,14 +8,12 @@ namespace Murmli.Backend.Api.Admin;
 internal sealed class AdminRoleEditor(MurmliDbContext context, DatabaseUnits units, TimeProvider timeProvider)
 {
     // Null for an account that does not exist or whose deletion has begun
-    public async Task<AdminRoleResponse?> FindAsync(Guid accountId, CancellationToken cancellationToken = default)
-    {
-        var role = await context
+    public Task<AdminRoleResponse?> FindAsync(Guid accountId, CancellationToken cancellationToken = default) =>
+        context
             .Users.Where(user => user.Id == accountId && user.DeletionStartedAt == null)
-            .Select(user => new
-            {
-                IsGranted = user.Roles.Contains(UserRole.Admin),
-                Changes = context
+            .Select(user => new AdminRoleResponse(
+                user.Roles.Contains(UserRole.Admin),
+                context
                     .Set<AdminRoleChange>()
                     .Where(change => change.AccountId == user.Id)
                     .OrderByDescending(change => change.ChangedAt)
@@ -25,29 +23,15 @@ internal sealed class AdminRoleEditor(MurmliDbContext context, DatabaseUnits uni
                         change => change.AuthorAccountId,
                         author => author.Id,
                         (change, author) =>
-                            new
-                            {
+                            new AdminRoleChangeResponse(
                                 change.IsGranted,
-                                change.ChangedAt,
-                                ChangedBy = author == null ? null : author.DisplayName,
-                            }
+                                change.ChangedAt.ToUnixTimeMilliseconds(),
+                                author == null ? null : author.DisplayName
+                            )
                     )
-                    .ToList(),
-            })
+                    .ToList()
+            ))
             .SingleOrDefaultAsync(cancellationToken);
-        return role is null
-            ? null
-            : new AdminRoleResponse(
-                role.IsGranted,
-                [
-                    .. role.Changes.Select(change => new AdminRoleChangeResponse(
-                        change.IsGranted,
-                        change.ChangedAt.ToUnixTimeMilliseconds(),
-                        change.ChangedBy
-                    )),
-                ]
-            );
-    }
 
     public async Task<AdminAccountChangeResult> ChangeAsync(
         Guid accountId,

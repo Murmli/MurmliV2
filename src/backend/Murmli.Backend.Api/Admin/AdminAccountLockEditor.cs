@@ -9,15 +9,13 @@ namespace Murmli.Backend.Api.Admin;
 internal sealed class AdminAccountLockEditor(MurmliDbContext context, DatabaseUnits units, CreditLedger creditLedger, TimeProvider timeProvider)
 {
     // Null for an account that does not exist or whose deletion has begun
-    public async Task<AdminAccountLockResponse?> FindAsync(Guid accountId, CancellationToken cancellationToken = default)
-    {
-        var account = await context
+    public Task<AdminAccountLockResponse?> FindAsync(Guid accountId, CancellationToken cancellationToken = default) =>
+        context
             .Users.Where(user => user.Id == accountId && user.DeletionStartedAt == null)
-            .Select(user => new
-            {
+            .Select(user => new AdminAccountLockResponse(
                 user.IsLocked,
-                HasAdminRole = user.Roles.Contains(UserRole.Admin),
-                Changes = context
+                user.Roles.Contains(UserRole.Admin),
+                context
                     .Set<AccountLockChange>()
                     .Where(change => change.AccountId == user.Id)
                     .OrderByDescending(change => change.ChangedAt)
@@ -27,32 +25,16 @@ internal sealed class AdminAccountLockEditor(MurmliDbContext context, DatabaseUn
                         change => change.AuthorAccountId,
                         author => author.Id,
                         (change, author) =>
-                            new
-                            {
+                            new AdminLockChangeResponse(
                                 change.IsLocked,
                                 change.Reason,
-                                change.ChangedAt,
-                                ChangedBy = author == null ? null : author.DisplayName,
-                            }
+                                change.ChangedAt.ToUnixTimeMilliseconds(),
+                                author == null ? null : author.DisplayName
+                            )
                     )
-                    .ToList(),
-            })
+                    .ToList()
+            ))
             .SingleOrDefaultAsync(cancellationToken);
-        return account is null
-            ? null
-            : new AdminAccountLockResponse(
-                account.IsLocked,
-                account.HasAdminRole,
-                [
-                    .. account.Changes.Select(change => new AdminLockChangeResponse(
-                        change.IsLocked,
-                        change.Reason,
-                        change.ChangedAt.ToUnixTimeMilliseconds(),
-                        change.ChangedBy
-                    )),
-                ]
-            );
-    }
 
     public async Task<AdminAccountChangeResult> ChangeAsync(
         Guid accountId,
