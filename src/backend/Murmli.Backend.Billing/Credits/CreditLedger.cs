@@ -119,17 +119,7 @@ public sealed class CreditLedger
                 && booking.Amount != 0
                 && (booking.ActionKind == null || booking.OrderingAccountId == accountId)
             );
-        if (before is not null)
-        {
-            bookings = bookings.Where(booking =>
-                EF.Functions.LessThan(ValueTuple.Create(booking.BookedAt, booking.Id), ValueTuple.Create(before.BookedAt, before.Id))
-            );
-        }
-
-        return await bookings
-            .OrderByDescending(booking => booking.BookedAt)
-            .ThenByDescending(booking => booking.Id)
-            .Take(count)
+        return await TakePage(bookings, before, count)
             // As stored: a kind that only a newer version knows must not fail the whole page
             .Select(booking => new CreditBookingEntry(
                 booking.Id,
@@ -139,6 +129,48 @@ public sealed class CreditLedger
                 booking.Amount,
                 booking.BookedAt
             ))
+            .ToListAsync(cancellationToken);
+    }
+
+    // Of the own balance, also of a member of a shared subscription, with the orders of everyone it pays for. For the admin area only: the app
+    // shows neither the orders of others nor the reason and the author of a correction
+    public async Task<IReadOnlyList<OwnCreditBookingEntry>> GetOwnBookingsAsync(
+        Guid accountId,
+        CreditBookingPosition? before,
+        int count,
+        CancellationToken cancellationToken = default
+    )
+    {
+        // Books the due expiries, as for the app
+        await GetOpenLotsAsync(accountId, cancellationToken);
+        var bookings = context.Set<CreditBooking>().Where(booking => booking.AccountId == accountId && booking.Amount != 0);
+        return await TakePage(bookings, before, count)
+            .LeftJoin(
+                context.Set<CreditCorrection>(),
+                booking => booking.Id,
+                correction => correction.BookingId,
+                (booking, correction) => new { Booking = booking, Correction = correction }
+            )
+            .LeftJoin(
+                context.Users,
+                entry => entry.Correction!.AuthorAccountId,
+                author => author.Id,
+                (entry, author) =>
+                    new OwnCreditBookingEntry(
+                        new CreditBookingEntry(
+                            entry.Booking.Id,
+                            (string)(object)entry.Booking.Kind,
+                            (string?)(object?)entry.Booking.Cause,
+                            (string?)(object?)entry.Booking.ActionKind,
+                            entry.Booking.Amount,
+                            entry.Booking.BookedAt
+                        ),
+                        // An order without an account is one of a deleted member
+                        entry.Booking.ActionKind != null && entry.Booking.OrderingAccountId != accountId,
+                        entry.Correction == null ? null : entry.Correction.Reason,
+                        author == null ? null : author.DisplayName
+                    )
+            )
             .ToListAsync(cancellationToken);
     }
 
@@ -702,6 +734,18 @@ public sealed class CreditLedger
 
     private CreditOperation CreateOperation(Guid accountId, string operationId) =>
         new(accountId, operationId, Guid.NewGuid(), timeProvider.GetUtcNow().TruncateToMilliseconds());
+
+    private static IQueryable<CreditBooking> TakePage(IQueryable<CreditBooking> bookings, CreditBookingPosition? before, int count)
+    {
+        if (before is not null)
+        {
+            bookings = bookings.Where(booking =>
+                EF.Functions.LessThan(ValueTuple.Create(booking.BookedAt, booking.Id), ValueTuple.Create(before.BookedAt, before.Id))
+            );
+        }
+
+        return bookings.OrderByDescending(booking => booking.BookedAt).ThenByDescending(booking => booking.Id).Take(count);
+    }
 
     private static IEnumerable<CreditLot> InOrderOfUse(IEnumerable<CreditLot> lots) =>
         lots.OrderBy(lot => lot.ExpiresAt is null).ThenBy(lot => lot.ExpiresAt).ThenBy(lot => lot.CreatedAt).ThenBy(lot => lot.Id);

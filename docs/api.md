@@ -261,7 +261,7 @@ Jeder Handler prüft in dieser Reihenfolge:
 
 ## Abo
 
-Zwei Endpunkte ([#281](https://github.com/Murmli/MurmliV2/issues/281)) halten den [Abo-Stand](billing.md#abo-stand) aktuell, einer für die App und einer für RevenueCat. Die Handler liegen in `Murmli.Backend.Api/Subscriptions` (`SubscriptionEndpoints`).
+Zwei Endpunkte ([#281](https://github.com/Murmli/MurmliV2/issues/281)) halten den [Abo-Stand](billing.md#abo-stand) aktuell, einer für die App und einer für RevenueCat. Die Handler liegen in `Murmli.Backend.Api/Subscriptions` (`SubscriptionEndpoints`). Für ein einzelnes Konto fragt außerdem der [Admin-Bereich](#abo-eines-kontos) RevenueCat ab.
 
 ### Kauf melden
 
@@ -341,7 +341,10 @@ Alles, was der [Admin-Bereich](admin.md) außer der Konto-ID von der API braucht
 | `PUT /v1/admin/app/minimum-versions/{platform}` | 200 mit allen Mindestversionen und ihren Protokollen nach der Änderung |
 | `POST /v1/admin/accounts/search` | 200 mit den [Konten](#korrekturen-von-credits), auf die ein Anzeigename oder eine Konto-ID passt |
 | `POST /v1/admin/accounts/credits` | 200 mit dem Kontostand eines Kontos und allen Korrekturen daran |
+| `POST /v1/admin/accounts/credit-bookings` | 200 mit einer Seite der [Buchungen eines Kontos](#buchungen-eines-kontos) |
 | `POST /v1/admin/accounts/credit-corrections` | 200 mit dem Konto nach der Korrektur |
+| `POST /v1/admin/accounts/subscriptions` | 200 mit den gespeicherten [Abos eines Kontos](#abo-eines-kontos) |
+| `POST /v1/admin/accounts/subscription-refreshes` | 200 mit den Abos eines Kontos nach einer neuen Abfrage bei RevenueCat |
 | `GET /v1/admin/accounts/admins` | 200 mit allen Konten, die die [Rolle `admin`](#rolle-admin) haben |
 | `POST /v1/admin/accounts/admin-role` | 200 mit der Angabe, ob ein Konto die Rolle hat, und ihrem Protokoll |
 | `POST /v1/admin/accounts/admin-role-changes` | 200 mit der Rolle und ihrem Protokoll nach der Änderung |
@@ -356,7 +359,7 @@ Alles, was der [Admin-Bereich](admin.md) außer der Konto-ID von der API braucht
 - Der Admin-Bereich fragt `GET /v1/admin/access` erst nach `GET /v1/users/me`: Das legt ein fehlendes Konto an und liefert die Konto-ID, die 403 nennt sie nicht.
 - `AdminAccessMiddleware` ([Pipeline](#pipeline)) prüft den Pfad ohne Rücksicht auf Groß- und Kleinschreibung und vor dem Endpunkt. Ohne Anmeldung antwortet alles unter `/v1/admin` mit 401, ohne Zugang mit 403 `admin-access-missing`, auch ein unbekannter Pfad, eine falsche Methode oder ein kaputter Body. Erst mit Zugang kommen 404, 405 und 400. Nur eine Anfrage, die eine zu alte App nennt, endet schon vorher ([Mindestversion der App](#mindestversion-der-app)).
 - Ob das Konto die Rolle `admin` hat (`identity.users.roles`), liest `UserTelemetryMiddleware` bei jeder Anfrage neu. Ein Entzug wirkt deshalb mit der nächsten Anfrage, auch wenn das JWT noch gilt.
-- 403 bekommt auch, wer kein Konto hat oder dessen Löschung begonnen hat, nie 410 `account-gone`. Die Handler prüfen deshalb weder Konto noch Zugang selbst; nur eine Änderung der [Rolle `admin`](#rolle-admin) sieht unter ihrer Sperre noch einmal nach, ob das ändernde Konto die Rolle noch hat. 410 antworten nur die Änderungen an [Einstellungen](#einstellungen), [Preisen](#preise-der-ki), [Modellen](#modelle-der-ki) und [Schlüsseln der KI](#schlüssel-der-ki), an der [Pause der KI](#pause-der-ki), an den [Mindestversionen der App](#mindestversionen-festlegen), an der Rolle, an der [Sperre der KI](#sperre-der-ki) und an der [Sperre eines Kontos](#sperre-eines-kontos), wenn das Konto währenddessen gelöscht wird, sowie Kontostand und Korrektur ([Korrekturen von Credits](#korrekturen-von-credits)), Rolle, Sperren und [KI-Nutzung](#ki-nutzung-eines-kontos) eines Kontos, wenn es das eigene ist und währenddessen gelöscht wird.
+- 403 bekommt auch, wer kein Konto hat oder dessen Löschung begonnen hat, nie 410 `account-gone`. Die Handler prüfen deshalb weder Konto noch Zugang selbst; nur eine Änderung der [Rolle `admin`](#rolle-admin) sieht unter ihrer Sperre noch einmal nach, ob das ändernde Konto die Rolle noch hat. 410 antworten nur die Änderungen an [Einstellungen](#einstellungen), [Preisen](#preise-der-ki), [Modellen](#modelle-der-ki) und [Schlüsseln der KI](#schlüssel-der-ki), an der [Pause der KI](#pause-der-ki), an den [Mindestversionen der App](#mindestversionen-festlegen), an der Rolle, an der [Sperre der KI](#sperre-der-ki) und an der [Sperre eines Kontos](#sperre-eines-kontos), wenn das Konto währenddessen gelöscht wird, sowie Kontostand und Korrektur ([Korrekturen von Credits](#korrekturen-von-credits)), [Buchungen](#buchungen-eines-kontos), [Abo](#abo-eines-kontos), Rolle, Sperren und [KI-Nutzung](#ki-nutzung-eines-kontos) eines Kontos, wenn es das eigene ist und währenddessen gelöscht wird.
 - Neue Endpunkte kommen in `UseApi` in die Gruppe `adminEndpoints`, eine Untergruppe von `databaseEndpoints` ([Anzeigename](#anzeigename)). Der Schutz hängt am Pfad und gilt für sie ohne weiteres Zutun. Eine fremde Konto-ID oder ein Suchbegriff steht dort nie in Pfad oder Query ([Entscheidungen](#entscheidungen)).
 
 ### Einstellungen
@@ -791,7 +794,7 @@ Freigeschaltete Konten sehen die [Mindestversion der App](#mindestversion-der-ap
 
 Kontosuche und Korrekturen am Kontostand eines Kontos ([#328](https://github.com/Murmli/MurmliV2/issues/328)). Die Handler liegen in `Murmli.Backend.Api/Admin` (`AdminAccountEndpoints`), was eine Korrektur bewirkt, beschreibt [billing.md](billing.md#korrekturen), die Regeln dazu stehen in [Murmli/BackOffice#23](https://github.com/Murmli/BackOffice/issues/23). Zeiten sind Unix-Millisekunden, Konten, Mengen und Begründungen in den Beispielen erfunden.
 
-Alle drei Endpunkte sind `POST`, auch die beiden, die nur lesen: Suchbegriff und Konto-ID stehen so nur im Body ([Entscheidungen](#entscheidungen)). Konto-IDs anderer nennt die API nur hier und in den Listen der Konten mit der [Rolle `admin`](#rolle-admin), mit [gesperrter KI](#sperre-der-ki) und der [gesperrten Konten](#sperre-eines-kontos), denn ein Anzeigename ist nicht eindeutig.
+Alle drei Endpunkte sind `POST`, auch die beiden, die nur lesen: Suchbegriff und Konto-ID stehen so nur im Body ([Entscheidungen](#entscheidungen)). Konto-IDs anderer nennt die API nur hier, beim [Abo](#abo-eines-kontos) und bei den [Buchungen eines Kontos](#buchungen-eines-kontos) und in den Listen der Konten mit der [Rolle `admin`](#rolle-admin), mit [gesperrter KI](#sperre-der-ki) und der [gesperrten Konten](#sperre-eines-kontos), denn ein Anzeigename ist nicht eindeutig.
 
 `POST /v1/admin/accounts/search` sucht Konten, etwa mit `{"term":"Erika"}`:
 
@@ -874,6 +877,137 @@ Die Antwort ist das Konto nach der Buchung in der Form von `accounts[]`, ohne di
 - Eine Ablehnung mit einem dieser Problem-Typen bucht nichts und merkt sich die Vorgangs-ID nicht. Nach ihr nimmt ein Client für den nächsten Versuch eine neue, ebenso für eine andere Korrektur: Eine schon gebuchte ID mit einer anderen Korrektur sähe wie ein Erfolg aus. Ohne Antwort und nach jeder anderen, neben einer 5xx auch 401, 408, 429 oder eine 400 ohne Problem-Typ, schickt er dieselbe Korrektur unter derselben ID noch einmal: Eine solche Antwort sagt nichts über einen früheren Versuch.
 - Wird das Konto, das korrigiert, währenddessen gelöscht, ist die Korrektur an einem anderen Konto trotzdem gebucht, `authorDisplayName` ist dann `null`.
 - Die App sieht eine Korrektur nur als Buchung der Art `correction`, ohne Begründung und ohne das Konto, das korrigiert hat ([Credits](#credits)).
+
+### Abo eines Kontos
+
+Die gespeicherten Abos eines einzelnen Kontos und eine neue Abfrage bei RevenueCat ([#514](https://github.com/Murmli/MurmliV2/issues/514)). Die Handler liegen in `Murmli.Backend.Api/Admin` (`AdminAccountSubscriptionEndpoints`), was der Abo-Stand bedeutet, beschreibt [billing.md](billing.md#abo-stand), die Regeln dazu stehen in [Murmli/BackOffice#23](https://github.com/Murmli/BackOffice/issues/23). Zeiten sind Unix-Millisekunden, Konto und Produkt im Beispiel erfunden.
+
+`POST /v1/admin/accounts/subscriptions` bekommt `{"accountId":"…"}` und antwortet mit dem Konto in der Form von `accounts[]` ([Korrekturen von Credits](#korrekturen-von-credits)) und allen Abos, die das Backend zu ihm gespeichert hat:
+
+```json
+{
+  "account": {
+    "accountId": "3f1c9a52-6d0e-4b7a-8c21-5e9d7f4a1b60",
+    "displayName": "Erika Beispiel",
+    "createdAt": 1767225600000,
+    "balance": 37,
+    "isPaidByOther": false,
+    "isRefundLocked": false,
+    "isLocked": false
+  },
+  "subscriptions": [
+    {
+      "productId": "prod0000000000",
+      "status": "active",
+      "periodStartsAt": 1767225600000,
+      "periodEndsAt": 1769904000000,
+      "paidPeriodStartsAt": 1767225600000,
+      "paidPeriodEndsAt": 1769904000000,
+      "refundedPeriodStartsAt": null,
+      "isActive": true,
+      "autoRenewalStatus": "will_renew",
+      "isListed": true,
+      "isSandbox": false,
+      "fetchedAt": 1767312000000
+    }
+  ]
+}
+```
+
+| Feld | Typ | Bedeutung |
+| --- | --- | --- |
+| `subscriptions` | Liste | alle gespeicherten Abos des Kontos selbst, der neueste Zeitraum zuerst; leer ohne ein Abo. Das Abo, das ein anderes Konto mit ihm [teilt](#abo-teilung), fehlt |
+| `subscriptions[].productId` | Text oder `null` | Id des Produkts bei RevenueCat |
+| `subscriptions[].status` | Text oder `null` | Status bei RevenueCat, auch ein unbekannter; `null`, wenn `isListed` `false` ist |
+| `subscriptions[].periodStartsAt`, `periodEndsAt` | Zahl, das Ende auch `null` | Zeitraum, den RevenueCat zuletzt gezeigt hat; `null` ohne bekanntes Ende |
+| `subscriptions[].paidPeriodStartsAt`, `paidPeriodEndsAt` | Zahl oder `null` | letzter Zeitraum mit [bestätigter Zahlung](billing.md#stand); beide `null` ohne einen |
+| `subscriptions[].refundedPeriodStartsAt` | Zahl oder `null` | Beginn des zuletzt erstatteten Zeitraums; `null` ohne Erstattung |
+| `subscriptions[].isActive` | Boolean | ob das Abo jetzt aktiv ist, nach der [Auskunft](billing.md#auskunft), also auch noch während der `RenewalTolerance` nach seinem Ende |
+| `subscriptions[].autoRenewalStatus` | Text oder `null` | ob sich das Abo verlängert, als Text von RevenueCat, auch ein unbekannter |
+| `subscriptions[].isListed` | Boolean | `false`, wenn RevenueCat das Abo nicht mehr für dieses Konto führt; Produkt, Zeiträume und `autoRenewalStatus` sind dann die zuletzt bekannten |
+| `subscriptions[].isSandbox` | Boolean | `true` bei einem Abo aus der Sandbox, es zählt wie ein echtes |
+| `subscriptions[].fetchedAt` | Zahl | Beginn der letzten Abfrage bei RevenueCat, deren Antwort gespeichert ist |
+
+`POST /v1/admin/accounts/subscription-refreshes` bekommt denselben Body, fragt aber zuerst RevenueCat nach allen Abos des Kontos, wie nach einem [gemeldeten Kauf](#kauf-melden). Der neue Stand und seine Buchungen sind gespeichert, wenn die 200 ankommt. Die Antwort hat dieselben Felder, gelesen nach der Abfrage, und dazu `subscriptionChanged`: `true`, wenn sich der gespeicherte Abo-Stand geändert hat. Verglichen wird mit der letzten gespeicherten Antwort von RevenueCat, gleich wer sie ausgelöst hat, nicht mit dem, was die Person zuvor gesehen hat. Auch bei `false` kann die Abfrage gebucht haben, etwa ein [Kontingent](billing.md#kontingent), dessen Einstellung bisher fehlte.
+
+Beide prüfen in dieser Reihenfolge:
+
+1. 400 `invalid-request`, wenn der Body oder `accountId` fehlt. Eine `accountId`, die keine UUID ist, und kaputtes JSON bekommen vorher die 400 des Frameworks ohne Problem-Typ.
+2. Gibt es das Konto nicht oder hat seine Löschung begonnen, 404 `account-not-found`, beim eigenen Konto 410 `account-gone`. Das Backend fragt RevenueCat dann gar nicht erst, und beginnt die Löschung während der Abfrage, speichert es nichts.
+3. Nur bei der Abfrage 502 `store-unavailable`, in denselben Fällen wie beim [Melden eines Kaufs](#kauf-melden): Der gespeicherte Stand bleibt, und von selbst wiederholt das Backend die Abfrage nicht.
+
+- Die Abfrage läuft auch weiter, wenn die Verbindung abbricht, damit gespeichert ist, was RevenueCat antwortet.
+- Sie lässt sich wiederholen, ohne etwas doppelt zu buchen, und zählt nicht in das Rate-Limit, das für die Meldungen der Person gilt. Ein eigenes hat sie nicht ([Entscheidungen](#entscheidungen)).
+
+### Buchungen eines Kontos
+
+Alle Buchungen am eigenen Kontostand eines einzelnen Kontos ([#514](https://github.com/Murmli/MurmliV2/issues/514)). Der Handler liegt in `Murmli.Backend.Api/Admin` (`AdminAccountEndpoints`), was anders ist als im [Verlauf der App](#credits), beschreibt [billing.md](billing.md#lesen-für-den-admin-bereich). Zeiten sind Unix-Millisekunden, Konten, Mengen und Begründung im Beispiel erfunden.
+
+`POST /v1/admin/accounts/credit-bookings` bekommt `{"accountId":"…","cursor":null}`, ab der zweiten Seite mit dem `nextCursor` der vorigen, und antwortet mit dem Konto in der Form von `accounts[]` ([Korrekturen von Credits](#korrekturen-von-credits)) und einer Seite seiner Buchungen:
+
+```json
+{
+  "account": {
+    "accountId": "3f1c9a52-6d0e-4b7a-8c21-5e9d7f4a1b60",
+    "displayName": "Erika Beispiel",
+    "createdAt": 1767225600000,
+    "balance": 37,
+    "isPaidByOther": false,
+    "isRefundLocked": false,
+    "isLocked": false
+  },
+  "bookings": [
+    {
+      "kind": "correction",
+      "cause": null,
+      "actionKind": null,
+      "amount": -4,
+      "bookedAt": 1767312000000,
+      "isOrderedByOther": false,
+      "reason": "Erfundene Begründung",
+      "authorDisplayName": "Murmli 4711"
+    },
+    {
+      "kind": "debit",
+      "cause": null,
+      "actionKind": "refineShoppingListItem",
+      "amount": -3,
+      "bookedAt": 1767268800000,
+      "isOrderedByOther": true,
+      "reason": null,
+      "authorDisplayName": null
+    },
+    {
+      "kind": "startingCredits",
+      "cause": null,
+      "actionKind": null,
+      "amount": 44,
+      "bookedAt": 1767225600000,
+      "isOrderedByOther": false,
+      "reason": null,
+      "authorDisplayName": null
+    }
+  ],
+  "nextCursor": null
+}
+```
+
+| Feld | Typ | Bedeutung |
+| --- | --- | --- |
+| `bookings` | Liste | höchstens 50 Buchungen, die neuesten zuerst; leer ohne Buchungen |
+| `bookings[].kind`, `cause`, `actionKind`, `amount`, `bookedAt` | wie im [Verlauf der App](#credits) | dieselben Werte wie dort, auch ein unbekannter kommt so, wie er gespeichert ist |
+| `bookings[].isOrderedByOther` | Boolean | `true` bei einer Abbuchung oder Rückbuchung, deren Auftrag ein anderes Mitglied der [Abo-Teilung](#abo-teilung) ausgelöst hat, auch ein inzwischen gelöschtes; welches, nennt die API nie |
+| `bookings[].reason` | Text oder `null` | nur bei einer Korrektur ihre Begründung |
+| `bookings[].authorDisplayName` | Text oder `null` | nur bei einer Korrektur der aktuelle Anzeigename des Kontos, das korrigiert hat; auch dort `null`, wenn es gelöscht ist |
+| `nextCursor` | Text oder `null` | Cursor der nächsten, älteren Seite, `null` auf der letzten |
+
+Geprüft wird in dieser Reihenfolge:
+
+1. 400 `invalid-request`, wenn der Body oder `accountId` fehlt oder `cursor` angegeben, aber nicht lesbar ist, auch leer. Eine `accountId`, die keine UUID ist, und kaputtes JSON bekommen vorher die 400 des Frameworks ohne Problem-Typ.
+2. Gibt es das Konto nicht oder hat seine Löschung begonnen, 404 `account-not-found`, beim eigenen Konto 410 `account-gone`.
+
+- Ein fälliger Verfall ist gebucht, bevor der Endpunkt liest. Zusammen ergeben alle Seiten deshalb `account.balance`, solange zwischen den Anfragen nichts gebucht wird.
+- Reihenfolge und Cursor sind dieselben wie im [Verlauf der App](#credits): Neue Buchungen verschieben keine spätere Seite und erscheinen erst nach einem neuen Laden.
 
 ### Rolle `admin`
 
@@ -1019,8 +1153,8 @@ Fehler, auf die Clients eigens reagieren, sind Problem Details mit `type` `tag:m
 
 | Code | Status | Header | Quelle |
 | --- | --- | --- | --- |
-| `service-unavailable` | 503 | `Retry-After` | `GET /app-version`, wenn die Mindestversionen nicht lesbar sind ([Mindestversion der App](#mindestversion-der-app)); `UserTelemetryMiddleware`, wenn der Abruf der Konto-Id, das Schreiben des Tags der letzten Anfrage oder die Vergabe des Anzeigenamens an einer Störung der Datenbank scheitert ([Pipeline](#pipeline)); `/v1/sync`, wenn der Kern an einer Störung der Datenbank scheitert oder die Frist der Anfrage abläuft; `PUT /v1/users/me/display-name`, `GET` und `DELETE /v1/users/me` (auch beim Abschluss einer begonnenen Kontolöschung, das Konto bleibt dann markiert, [authentication.md](authentication.md#konto-löschen)), die Endpunkte des Teilens, die der Abo-Teilung, die zu Credits, die beiden zum Abo und die zu den Einstellungen, zum Verbrauch, zu den Preisen, zu den Modellen, zu den Schlüsseln und zur Pause der KI sowie zu den Mindestversionen der App, zu den Korrekturen von Credits, zur Rolle `admin`, zu den Sperren und zur KI-Nutzung eines Kontos im [Admin-Bereich](#admin-bereich) über `DatabaseDisturbanceFilter` ([Anzeigename](#anzeigename)) |
-| `account-gone` | 410 | – | `/v1/sync`, `GET /v1/sync/live`, `PUT /v1/users/me/display-name`, die Endpunkte des Teilens, die der Abo-Teilung, die zu Credits und `POST /v1/users/me/purchases`: kein Konto zu `sub`, die Löschung des Kontos hat begonnen, oder (nicht bei den Endpunkten zu Credits) das Konto wurde während der Anfrage gelöscht. `PUT /v1/admin/settings/{name}` und die Änderungen an den [Preisen](#preise-der-ki), [Modellen](#modelle-der-ki) und [Schlüsseln der KI](#schlüssel-der-ki): nur Letzteres. `POST /v1/admin/accounts/credits`, `POST /v1/admin/accounts/credit-corrections`, `POST /v1/admin/accounts/admin-role`, `POST /v1/admin/accounts/ai-lock`, `POST /v1/admin/accounts/lock` und `POST /v1/admin/accounts/ai-usage`: ebenso, und nur, wenn sie das eigene Konto nennen. `POST /v1/admin/accounts/admin-role-changes`, `POST /v1/admin/accounts/ai-lock-changes`, `POST /v1/admin/accounts/lock-changes`, `POST /v1/admin/ai/pause-changes` und `PUT /v1/admin/app/minimum-versions/{platform}`: Das eigene Konto wurde währenddessen gelöscht, oder seine Löschung hat begonnen |
+| `service-unavailable` | 503 | `Retry-After` | `GET /app-version`, wenn die Mindestversionen nicht lesbar sind ([Mindestversion der App](#mindestversion-der-app)); `UserTelemetryMiddleware`, wenn der Abruf der Konto-Id, das Schreiben des Tags der letzten Anfrage oder die Vergabe des Anzeigenamens an einer Störung der Datenbank scheitert ([Pipeline](#pipeline)); `/v1/sync`, wenn der Kern an einer Störung der Datenbank scheitert oder die Frist der Anfrage abläuft; `PUT /v1/users/me/display-name`, `GET` und `DELETE /v1/users/me` (auch beim Abschluss einer begonnenen Kontolöschung, das Konto bleibt dann markiert, [authentication.md](authentication.md#konto-löschen)), die Endpunkte des Teilens, die der Abo-Teilung, die zu Credits, die beiden zum Abo und die zu den Einstellungen, zum Verbrauch, zu den Preisen, zu den Modellen, zu den Schlüsseln und zur Pause der KI sowie zu den Mindestversionen der App, zu den Korrekturen von Credits, zum Abo und zu den Buchungen eines Kontos, zur Rolle `admin`, zu den Sperren und zur KI-Nutzung eines Kontos im [Admin-Bereich](#admin-bereich) über `DatabaseDisturbanceFilter` ([Anzeigename](#anzeigename)) |
+| `account-gone` | 410 | – | `/v1/sync`, `GET /v1/sync/live`, `PUT /v1/users/me/display-name`, die Endpunkte des Teilens, die der Abo-Teilung, die zu Credits und `POST /v1/users/me/purchases`: kein Konto zu `sub`, die Löschung des Kontos hat begonnen, oder (nicht bei den Endpunkten zu Credits) das Konto wurde während der Anfrage gelöscht. `PUT /v1/admin/settings/{name}` und die Änderungen an den [Preisen](#preise-der-ki), [Modellen](#modelle-der-ki) und [Schlüsseln der KI](#schlüssel-der-ki): nur Letzteres. `POST /v1/admin/accounts/credits`, `POST /v1/admin/accounts/credit-bookings`, `POST /v1/admin/accounts/credit-corrections`, `POST /v1/admin/accounts/subscriptions`, `POST /v1/admin/accounts/subscription-refreshes`, `POST /v1/admin/accounts/admin-role`, `POST /v1/admin/accounts/ai-lock`, `POST /v1/admin/accounts/lock` und `POST /v1/admin/accounts/ai-usage`: ebenso, und nur, wenn sie das eigene Konto nennen. `POST /v1/admin/accounts/admin-role-changes`, `POST /v1/admin/accounts/ai-lock-changes`, `POST /v1/admin/accounts/lock-changes`, `POST /v1/admin/ai/pause-changes` und `PUT /v1/admin/app/minimum-versions/{platform}`: Das eigene Konto wurde währenddessen gelöscht, oder seine Löschung hat begonnen |
 | `app-version-unsupported` | 403 | – | jede Anfrage außer `GET /app-version`: Sie nennt eine App, deren Version älter ist als die Mindestversion ihrer Plattform ([Mindestversion der App](#mindestversion-der-app)) |
 | `admin-access-missing` | 403 | – | alles unter `/v1/admin`, auch unbekannte Pfade: Das Konto hat keinen Zugang zum Admin-Bereich, es gibt kein Konto zu `sub`, oder die Löschung des Kontos hat begonnen ([Admin-Bereich](#admin-bereich)) |
 | `setting-not-found` | 404 | – | `PUT /v1/admin/settings/{name}` und `GET /v1/admin/settings/{name}/changes`: Es gibt keine Einstellung mit diesem Namen ([Einstellungen](#einstellungen)) |
@@ -1037,7 +1171,7 @@ Fehler, auf die Clients eigens reagieren, sind Problem Details mit `type` `tag:m
 | `ai-provider-unavailable` | 502 | – | `POST /v1/admin/ai/keys` und `PUT /v1/admin/ai/models/{actionKind}`: Der Test beim KI-Anbieter hat kein Ergebnis, nichts wurde gespeichert |
 | `ai-pause-changed` | 409 | – | `POST /v1/admin/ai/pause-changes`: Die KI ist schon pausiert oder läuft schon wieder; nichts wurde geändert ([Pause der KI](#pause-der-ki)) |
 | `minimum-app-version-changed` | 409 | – | `PUT /v1/admin/app/minimum-versions/{platform}`: Gespeichert ist etwas anderes als `expectedMinimumVersion`, oder jemand hat die Mindestversion währenddessen geändert; nichts wurde geändert ([Mindestversionen festlegen](#mindestversionen-festlegen)) |
-| `account-not-found` | 404 | – | `POST /v1/admin/accounts/credits`, `POST /v1/admin/accounts/credit-corrections` ([Korrekturen von Credits](#korrekturen-von-credits)), `POST /v1/admin/accounts/admin-role` und `POST /v1/admin/accounts/admin-role-changes` ([Rolle `admin`](#rolle-admin)), `POST /v1/admin/accounts/ai-lock` und `POST /v1/admin/accounts/ai-lock-changes` ([Sperre der KI](#sperre-der-ki)), `POST /v1/admin/accounts/lock` und `POST /v1/admin/accounts/lock-changes` ([Sperre eines Kontos](#sperre-eines-kontos)), `POST /v1/admin/accounts/ai-usage` ([KI-Nutzung eines Kontos](#ki-nutzung-eines-kontos)): Es gibt kein Konto mit dieser ID, oder seine Löschung hat begonnen |
+| `account-not-found` | 404 | – | `POST /v1/admin/accounts/credits`, `POST /v1/admin/accounts/credit-corrections` ([Korrekturen von Credits](#korrekturen-von-credits)), `POST /v1/admin/accounts/credit-bookings` ([Buchungen eines Kontos](#buchungen-eines-kontos)), `POST /v1/admin/accounts/subscriptions` und `POST /v1/admin/accounts/subscription-refreshes` ([Abo eines Kontos](#abo-eines-kontos)), `POST /v1/admin/accounts/admin-role` und `POST /v1/admin/accounts/admin-role-changes` ([Rolle `admin`](#rolle-admin)), `POST /v1/admin/accounts/ai-lock` und `POST /v1/admin/accounts/ai-lock-changes` ([Sperre der KI](#sperre-der-ki)), `POST /v1/admin/accounts/lock` und `POST /v1/admin/accounts/lock-changes` ([Sperre eines Kontos](#sperre-eines-kontos)), `POST /v1/admin/accounts/ai-usage` ([KI-Nutzung eines Kontos](#ki-nutzung-eines-kontos)): Es gibt kein Konto mit dieser ID, oder seine Löschung hat begonnen |
 | `credit-balance-insufficient` | 409 | – | `POST /v1/admin/accounts/credit-corrections`: Der Abzug ist größer als der Kontostand, nichts wurde gebucht; mit dem Kontostand im Feld `balance` |
 | `credit-balance-locked` | 409 | – | `POST /v1/admin/accounts/credit-corrections`: Das Konto ist nach einer Erstattung gesperrt, nichts wurde gebucht |
 | `admin-role-changed` | 409 | – | `POST /v1/admin/accounts/admin-role-changes`: Das Konto hat die Rolle `admin` schon oder schon nicht mehr, oder das ändernde Konto hat sie währenddessen verloren; nichts wurde geändert ([Rolle `admin`](#rolle-admin)) |
@@ -1073,8 +1207,8 @@ Fehler, auf die Clients eigens reagieren, sind Problem Details mit `type` `tag:m
 | `display-name-change-limit-reached` | 409 | – | `PUT /v1/users/me/display-name`: Grenze der Änderungen je UTC-Tag erreicht; mit dem Feld `nextChangeAt` (Unix-Millisekunden, die nächste Mitternacht UTC) |
 | `request-too-large` | 413 | – | `/v1/sync`: Body über `Sync:MaxRequestBytes` oder mehr Kommandos als `Sync:MaxCommandsPerRequest`; mit den Feldern `maxRequestBytes` und `maxCommandsPerRequest` |
 | `rate-limited` | 429 | `Retry-After` | `/v1/sync`: zu viele Anfragen je Gerät oder Konto oder zu viele Kommandos je Konto ([sync.md](sync.md#grenzen)); Endpunkte des Teilens und der Abo-Teilung: zu viele Einladungen, Vorschauen und Beitritte oder übrige Vorgänge je Konto, zusammen gezählt ([Teilen](#teilen)); `GET /v1/sync/live`: zu viele Verbindungsaufbauten je Gerät oder schon die Höchstzahl an Verbindungen des Kontos ([Live-Kanal](#live-kanal)); `POST /v1/users/me/purchases`: zu viele Meldungen je Konto ([Abo](#abo)) |
-| `store-unavailable` | 502 | – | `POST /v1/users/me/purchases`: RevenueCat ist nicht erreichbar, antwortet unlesbar oder lehnt die Anfrage ab, oder die Reihenfolge der Antworten ist offen; der gespeicherte Stand bleibt ([Abo](#abo)) |
-| `invalid-request` | 400, 415 | – | `GET /app-version`: Plattform oder Version fehlt oder ist nicht lesbar ([Mindestversion der App](#mindestversion-der-app), 400). `/v1/sync`: Geräte-ID fehlt oder ist keine UUID v4, Body kein JSON oder Rahmen falsch (400); `Content-Type` fehlt (415). `GET /v1/sync/live`: Geräte-ID fehlt oder ist keine UUID v4 (400). `PUT /v1/users/me/display-name`: Body oder `displayName` fehlt (400). Vorschau und Beitritt, auch die der Abo-Teilung: Body oder `secret` fehlt; Anbieten des Besitzes: Body oder `memberId` fehlt; Beitritt, Mitglied entfernen, Verlassen, Teilen beenden, die Vorgänge am Besitz und in der Abo-Teilung die an einem Beitritt und an einem Angebot, Entfernen und Austritt: `Murmli-Operation-Id` fehlt oder ist keine UUID v4, oder unter ihr ist schon etwas anderes gespeichert (400). `GET /v1/credits/bookings`: `cursor` ist nicht lesbar (400). `PUT /v1/admin/settings/{name}`: Body oder `value` fehlt (400). `GET /v1/admin/ai/usage`: Der Zeitraum ist nicht erlaubt ([Verbrauch der KI](#verbrauch-der-ki), 400). `POST /v1/admin/ai/prices`, `PUT` und `DELETE /v1/admin/ai/prices/{priceId}`: Im Body fehlt etwas, oder ein Wert ist nicht erlaubt ([Preise der KI](#preise-der-ki), 400). `PUT /v1/admin/ai/models/{actionKind}`: ebenso ([Modelle der KI](#modelle-der-ki), 400). `POST /v1/admin/ai/keys`, `PUT /v1/admin/ai/keys/{keyId}/position` und `DELETE /v1/admin/ai/keys/{keyId}`: ebenso ([Schlüssel der KI](#schlüssel-der-ki), 400). `POST /v1/admin/ai/pause-changes`: ebenso ([Pause der KI](#pause-der-ki), 400). `PUT /v1/admin/app/minimum-versions/{platform}`: Der Body fehlt, ein Wert ist nicht erlaubt, oder es gibt die Plattform nicht ([Mindestversionen festlegen](#mindestversionen-festlegen), 400). `POST /v1/admin/accounts/search`, `POST /v1/admin/accounts/credits` und `POST /v1/admin/accounts/credit-corrections`: ebenso, bei der Korrektur auch, wenn `Murmli-Operation-Id` fehlt oder keine UUID v4 ist ([Korrekturen von Credits](#korrekturen-von-credits), 400). `POST /v1/admin/accounts/admin-role`, `POST /v1/admin/accounts/admin-role-changes`, `POST /v1/admin/accounts/ai-lock`, `POST /v1/admin/accounts/ai-lock-changes`, `POST /v1/admin/accounts/lock` und `POST /v1/admin/accounts/lock-changes`: Body oder eines seiner Felder fehlt, bei den Änderungen der beiden Sperren auch, wenn die Begründung nicht erlaubt ist (400). `POST /v1/admin/accounts/ai-usage`: Body oder `accountId` fehlt, oder der Zeitraum ist nicht erlaubt ([KI-Nutzung eines Kontos](#ki-nutzung-eines-kontos), 400) |
+| `store-unavailable` | 502 | – | `POST /v1/users/me/purchases` und `POST /v1/admin/accounts/subscription-refreshes`: RevenueCat ist nicht erreichbar, antwortet unlesbar oder lehnt die Anfrage ab, oder die Reihenfolge der Antworten ist offen; der gespeicherte Stand bleibt ([Abo](#abo), [Abo eines Kontos](#abo-eines-kontos)) |
+| `invalid-request` | 400, 415 | – | `GET /app-version`: Plattform oder Version fehlt oder ist nicht lesbar ([Mindestversion der App](#mindestversion-der-app), 400). `/v1/sync`: Geräte-ID fehlt oder ist keine UUID v4, Body kein JSON oder Rahmen falsch (400); `Content-Type` fehlt (415). `GET /v1/sync/live`: Geräte-ID fehlt oder ist keine UUID v4 (400). `PUT /v1/users/me/display-name`: Body oder `displayName` fehlt (400). Vorschau und Beitritt, auch die der Abo-Teilung: Body oder `secret` fehlt; Anbieten des Besitzes: Body oder `memberId` fehlt; Beitritt, Mitglied entfernen, Verlassen, Teilen beenden, die Vorgänge am Besitz und in der Abo-Teilung die an einem Beitritt und an einem Angebot, Entfernen und Austritt: `Murmli-Operation-Id` fehlt oder ist keine UUID v4, oder unter ihr ist schon etwas anderes gespeichert (400). `GET /v1/credits/bookings`: `cursor` ist nicht lesbar (400). `PUT /v1/admin/settings/{name}`: Body oder `value` fehlt (400). `GET /v1/admin/ai/usage`: Der Zeitraum ist nicht erlaubt ([Verbrauch der KI](#verbrauch-der-ki), 400). `POST /v1/admin/ai/prices`, `PUT` und `DELETE /v1/admin/ai/prices/{priceId}`: Im Body fehlt etwas, oder ein Wert ist nicht erlaubt ([Preise der KI](#preise-der-ki), 400). `PUT /v1/admin/ai/models/{actionKind}`: ebenso ([Modelle der KI](#modelle-der-ki), 400). `POST /v1/admin/ai/keys`, `PUT /v1/admin/ai/keys/{keyId}/position` und `DELETE /v1/admin/ai/keys/{keyId}`: ebenso ([Schlüssel der KI](#schlüssel-der-ki), 400). `POST /v1/admin/ai/pause-changes`: ebenso ([Pause der KI](#pause-der-ki), 400). `PUT /v1/admin/app/minimum-versions/{platform}`: Der Body fehlt, ein Wert ist nicht erlaubt, oder es gibt die Plattform nicht ([Mindestversionen festlegen](#mindestversionen-festlegen), 400). `POST /v1/admin/accounts/search`, `POST /v1/admin/accounts/credits` und `POST /v1/admin/accounts/credit-corrections`: ebenso, bei der Korrektur auch, wenn `Murmli-Operation-Id` fehlt oder keine UUID v4 ist ([Korrekturen von Credits](#korrekturen-von-credits), 400). `POST /v1/admin/accounts/credit-bookings`: Body oder `accountId` fehlt, oder `cursor` ist nicht lesbar (400). `POST /v1/admin/accounts/subscriptions` und `POST /v1/admin/accounts/subscription-refreshes`: Body oder `accountId` fehlt (400). `POST /v1/admin/accounts/admin-role`, `POST /v1/admin/accounts/admin-role-changes`, `POST /v1/admin/accounts/ai-lock`, `POST /v1/admin/accounts/ai-lock-changes`, `POST /v1/admin/accounts/lock` und `POST /v1/admin/accounts/lock-changes`: Body oder eines seiner Felder fehlt, bei den Änderungen der beiden Sperren auch, wenn die Begründung nicht erlaubt ist (400). `POST /v1/admin/accounts/ai-usage`: Body oder `accountId` fehlt, oder der Zeitraum ist nicht erlaubt ([KI-Nutzung eines Kontos](#ki-nutzung-eines-kontos), 400) |
 
 ## Entscheidungen
 
@@ -1084,13 +1218,13 @@ Fehler, auf die Clients eigens reagieren, sind Problem Details mit `type` `tag:m
 | Route-Handler beim Build erzeugt (`EnableRequestDelegateGenerator`) statt zur Laufzeit übersetzt | Grund und Messung stehen in [ci.md](ci.md#entscheidungen). Ein leerer Wert eines optionalen Query-Parameters, der kein String ist (`?from=`, `?removeFromLists=`), gilt dadurch als nicht angegeben; zur Laufzeit übersetzt wäre er eine 400. |
 | Kein `WithGroupName("v1")` | Mit nur dem Dokument `v1` landen alle Endpunkte ohnehin darin, ab einer zweiten Version setzt Asp.Versioning die Gruppennamen. |
 | Schalter `OpenApi:Enabled` statt `IsDevelopment()` | Die API läuft in Azure Dev als Production, `Development` setzt nur `aspire run` über die launchSettings. |
-| Problem Details über `AddProblemDetails()` | `UseExceptionHandler()` ohne Pfad braucht den `IProblemDetailsService`. Über ihn schreiben auch `TypedResults.ValidationProblem` (400) und `TypedResults.Problem` (502 beim Löschen des Kontos, 503 bei einer Störung der Datenbank, 400, 410, 413, 415 und 429 von `/v1/sync`, 400, 403, 409 und 410 beim Setzen des Anzeigenamens, 400, 403, 404, 409, 410 und 429 der Endpunkte des Teilens und der Abo-Teilung, 400, 410 und 429 des Live-Kanals, 400 und 410 der Endpunkte zu Credits, 410, 429 und 502 beim Melden eines Kaufs, 403 bei einer zu alten App, 400 und 503 von `GET /app-version`, 403 unter `/v1/admin`, 400, 404, 409 und 410 der Endpunkte zu den Einstellungen, zu den Preisen der KI, zu den Korrekturen von Credits, zur Rolle `admin` und zu den Sperren dort, 400, 409 und 410 der Endpunkte zur Pause der KI und zu den Mindestversionen der App dort, 400, 409, 410 und 502 der Endpunkte zu den Modellen und zu den Schlüsseln der KI dort, bei den Modellen auch 404, 400 beim Verbrauch der KI dort, 400, 404 und 410 bei der KI-Nutzung eines Kontos dort) samt `traceId`, ohne JSON im `Accept`-Header schreiben die beiden ihre Problem Details selbst. Ebenso die 500 der `UserTelemetryMiddleware`, ohne JSON im `Accept`-Header wie die des Handlers ohne Body. |
-| Zahlen im JSON der API streng (`ConfigureHttpJsonOptions` mit `NumberHandling = JsonNumberHandling.Strict`) | Eine Zahl in einem String gilt wie im Rahmen von `/v1/sync` als falscher Typ; Bodys, die Minimal API bindet, lesen Zahlen nur als Zahlen (derzeit binden `PUT /v1/users/me/display-name`, Vorschau, Beitritt und das Anbieten des Besitzes, Vorschau und Beitritt der Abo-Teilung, `PUT /v1/admin/settings/{name}`, die Änderungen an den [Preisen](#preise-der-ki), [Modellen](#modelle-der-ki) und [Schlüsseln der KI](#schlüssel-der-ki), an ihrer [Pause](#pause-der-ki) und an den [Mindestversionen der App](#mindestversionen-festlegen) und die Endpunkte zu den [Korrekturen von Credits](#korrekturen-von-credits), zur [Rolle `admin`](#rolle-admin), zu den Sperren [der KI](#sperre-der-ki) und [eines Kontos](#sperre-eines-kontos) und zur [KI-Nutzung eines Kontos](#ki-nutzung-eines-kontos) einen Body, mit Zahlen nur die Preise, das Verschieben eines Schlüssels und eine Korrektur). Das OpenAPI-Dokument beschreibt Zahlen als `integer` bzw. `number` statt als Zahl oder String mit `pattern`, was ein Client-Generator für Flutter sonst für jede Zahl übernähme. Gemeint ist nur `JsonNumberHandling.Strict`, nicht die Vorgabe `JsonSerializerOptions.Strict`. Verworfen: die Web-Standards (`AllowReadingFromString`). |
+| Problem Details über `AddProblemDetails()` | `UseExceptionHandler()` ohne Pfad braucht den `IProblemDetailsService`. Über ihn schreiben auch `TypedResults.ValidationProblem` (400) und `TypedResults.Problem` (502 beim Löschen des Kontos, 503 bei einer Störung der Datenbank, 400, 410, 413, 415 und 429 von `/v1/sync`, 400, 403, 409 und 410 beim Setzen des Anzeigenamens, 400, 403, 404, 409, 410 und 429 der Endpunkte des Teilens und der Abo-Teilung, 400, 410 und 429 des Live-Kanals, 400 und 410 der Endpunkte zu Credits, 410, 429 und 502 beim Melden eines Kaufs, 403 bei einer zu alten App, 400 und 503 von `GET /app-version`, 403 unter `/v1/admin`, 400, 404, 409 und 410 der Endpunkte zu den Einstellungen, zu den Preisen der KI, zu den Korrekturen von Credits, zur Rolle `admin` und zu den Sperren dort, 400, 409 und 410 der Endpunkte zur Pause der KI und zu den Mindestversionen der App dort, 400, 409, 410 und 502 der Endpunkte zu den Modellen und zu den Schlüsseln der KI dort, bei den Modellen auch 404, 400 beim Verbrauch der KI dort, 400, 404 und 410 beim Abo, bei den Buchungen und bei der KI-Nutzung eines Kontos dort, bei der Abfrage des Abos auch 502) samt `traceId`, ohne JSON im `Accept`-Header schreiben die beiden ihre Problem Details selbst. Ebenso die 500 der `UserTelemetryMiddleware`, ohne JSON im `Accept`-Header wie die des Handlers ohne Body. |
+| Zahlen im JSON der API streng (`ConfigureHttpJsonOptions` mit `NumberHandling = JsonNumberHandling.Strict`) | Eine Zahl in einem String gilt wie im Rahmen von `/v1/sync` als falscher Typ; Bodys, die Minimal API bindet, lesen Zahlen nur als Zahlen (derzeit binden `PUT /v1/users/me/display-name`, Vorschau, Beitritt und das Anbieten des Besitzes, Vorschau und Beitritt der Abo-Teilung, `PUT /v1/admin/settings/{name}`, die Änderungen an den [Preisen](#preise-der-ki), [Modellen](#modelle-der-ki) und [Schlüsseln der KI](#schlüssel-der-ki), an ihrer [Pause](#pause-der-ki) und an den [Mindestversionen der App](#mindestversionen-festlegen) und die Endpunkte zu den [Korrekturen von Credits](#korrekturen-von-credits), zum [Abo](#abo-eines-kontos) und zu den [Buchungen eines Kontos](#buchungen-eines-kontos), zur [Rolle `admin`](#rolle-admin), zu den Sperren [der KI](#sperre-der-ki) und [eines Kontos](#sperre-eines-kontos) und zur [KI-Nutzung eines Kontos](#ki-nutzung-eines-kontos) einen Body, mit Zahlen nur die Preise, das Verschieben eines Schlüssels und eine Korrektur). Das OpenAPI-Dokument beschreibt Zahlen als `integer` bzw. `number` statt als Zahl oder String mit `pattern`, was ein Client-Generator für Flutter sonst für jede Zahl übernähme. Gemeint ist nur `JsonNumberHandling.Strict`, nicht die Vorgabe `JsonSerializerOptions.Strict`. Verworfen: die Web-Standards (`AllowReadingFromString`). |
 | Suchbegriff im Query-String | Suchbegriffe sind keine Gesundheitsdaten, „Keine Gesundheitsdaten in URLs“ greift nicht. |
 | Tage in [Verbrauch](#verbrauch-der-ki), [Preisen](#preise-der-ki) und [Nutzung der KI](#ki-nutzung-eines-kontos) als `yyyy-MM-dd`, den Zeitraum ohne Angabe bestimmt der Server | Ein Kalendertag ist kein Zeitpunkt: Als Unix-Millisekunden müsste jeder Client die deutsche Zeitzone selbst umrechnen. Heute nach der Uhr des Browsers wäre in einer anderen Zeitzone oder mit falscher Uhr ein anderer Tag, und nur mit dem `TimeProvider` des Servers lässt es sich testen. |
 | Preise und Kosten der KI als Zahl | Ein Betrag hat höchstens 12 Ziffern, eine Zahl in JavaScript hält ihn genau, und Kosten zeigt der Admin-Bereich nur an, ohne sie zu addieren. Verworfen: Text wie bei den Einstellungen (nötig ist er dort nur, um auch einen ungültigen Eintrag zu zeigen, und ungültige Beträge lässt die Tabelle nicht zu). |
 | Ein Preis der KI im Pfad nur mit seiner Id, der erwartete Stand auch beim Löschen im Body | Pfad und Query stehen im Span der Anfrage, Modell und Beträge gehören dort nicht hin ([telemetry.md](telemetry.md#ki)). Verworfen: Modell und Tag im Pfad, der erwartete Stand in der Query. |
-| Kontosuche, Kontostand, Rolle, Sperren und KI-Nutzung eines Kontos im Admin-Bereich als `POST` mit Begriff und Konto-ID im Body | Pfad und Query stehen im Span der Anfrage ([telemetry.md](telemetry.md#abo-und-credits)), neben der `UserId` dessen, der sucht. Welches fremde Konto er ansieht und nach welchem Namen er sucht, gehört dort nicht hin. Verworfen: `GET` mit der Konto-ID im Pfad und dem Begriff in der Query wie bei der [Produktsuche](#produktsuche). |
+| Kontosuche, Kontostand, Buchungen, Abo, Rolle, Sperren und KI-Nutzung eines Kontos im Admin-Bereich als `POST` mit Begriff und Konto-ID im Body | Pfad und Query stehen im Span der Anfrage ([telemetry.md](telemetry.md#abo-und-credits)), neben der `UserId` dessen, der sucht. Welches fremde Konto er ansieht und nach welchem Namen er sucht, gehört dort nicht hin. Verworfen: `GET` mit der Konto-ID im Pfad und dem Begriff in der Query wie bei der [Produktsuche](#produktsuche). |
 | Problem-Typen als `tag:`-URI | `type` ist der Bezeichner aus RFC 9457, eine Tag-URI (RFC 4151) ist für Bezeichner ohne Seite dahinter gedacht. Verworfen: nur der Status, ein eigenes Feld `code`, `https:`-URIs ohne Seite. |
 | `Retry-After` der 503 mit Zufall | Verteilt die Rückkehr wartender Geräte, damit sie nach einer Störung nicht alle im selben Moment wiederkommen. Die 429 nennt dagegen die Wartezeit ihres Limits ohne Zufall: Jedes Gerät und jedes Konto hat eigene Zähler, eine gemeinsame Rückkehr aller Geräte gibt es dort nicht. |
 | Body von `/v1/sync` ohne Parameter-Binding | Das Binding liefe vor der Prüfung von Konto und Geräte-ID, und ein strenges Lesen (`JsonSerializerOptions.Strict`, doppelte Felder) machte aus einem fehlerhaften Kommando die 400 der ganzen Anfrage, die die App endlos wiederholt. |
@@ -1118,7 +1252,7 @@ Fehler, auf die Clients eigens reagieren, sind Problem Details mit `type` `tag:m
 | Pfad `/v1/credits`, nicht unter `/v1/users/me` | Ein Mitglied einer Abo-Teilung bezahlt aus dem Kontostand des Zahlers ([#287](https://github.com/Murmli/MurmliV2/issues/287)), er gehört nicht zum eigenen Konto. |
 | Preise als Liste von Objekten | Ein Eintrag kann später weitere Felder bekommen. Verworfen: ein Objekt mit der Kennung als Schlüssel und dem Preis als Wert. |
 | Verlauf seitenweise ab einer Stelle (Zeitpunkt und Id), fest 50 Buchungen je Seite | Neue Buchungen verschieben keine spätere Seite, und eine andere Größe braucht kein Update der App, weil sie nur `nextCursor` folgt. Verworfen: ein Offset (jede neue Buchung verschöbe alle Seiten), die Id der Buchung als Cursor mit Nachschlagen (eine unbekannte Id gäbe eine leere Seite statt eines Fehlers), eine Spalte mit fortlaufender Nummer (sie folgt dem Einfügen, ein Verfall gehört aber an sein Datum), ein Parameter für die Größe (er ließe sich nach dem ersten Live-Gang nicht mehr entfernen). |
-| Cursor weder signiert noch an das Konto gebunden | Die Abfrage filtert immer auf den Kontostand, der für das Konto bezahlt, und bei Aufträgen auf die eigenen, ein fremder oder erfundener Cursor ist deshalb nur eine andere Stelle in dem Verlauf, den das Konto ohnehin sieht. |
+| Cursor weder signiert noch an das Konto gebunden | Die Abfrage filtert immer auf den Kontostand, der für das Konto bezahlt, und bei Aufträgen auf die eigenen, ein fremder oder erfundener Cursor ist deshalb nur eine andere Stelle in dem Verlauf, den das Konto ohnehin sieht. Bei den [Buchungen eines Kontos](#buchungen-eines-kontos) im Admin-Bereich filtert sie ebenso auf das Konto aus dem Body. |
 | 400 bei einem nicht lesbaren Cursor statt der ersten Seite | Die erste Seite noch einmal zu liefern, zeigte Buchungen in der App doppelt. |
 | Kauf melden ohne Body, Antwort erst nach dem Speichern | Was die App über ihren Kauf weiß, ist keine Grundlage für Credits, und nach der 200 passt der Kontostand schon zum Kauf. Verworfen: nur auf das Ereignis von RevenueCat warten (es kommt später oder gar nicht, und lokal nie). |
 | Ereignisse von RevenueCat nur speichern, später verarbeiten | RevenueCat bricht eine langsame Zustellung ab und gibt nach wenigen Versuchen auf. Verworfen: in der Anfrage verarbeiten (ein Ausfall der API von RevenueCat ließe dann auch die Zustellung scheitern). |
@@ -1127,6 +1261,7 @@ Fehler, auf die Clients eigens reagieren, sind Problem Details mit `type` `tag:m
 | Zugang zum Admin-Bereich per Middleware auf dem Präfix `/v1/admin` | Sie schützt auch einen Endpunkt, der versehentlich außerhalb von `adminEndpoints` liegt, und unbekannte Pfade, antwortet vor dem Binding und nutzt das Konto, das `UserTelemetryMiddleware` schon gelesen hat. Verworfen: eine Policy an der Gruppe (sie liefe vor `UserTelemetryMiddleware` und bräuchte eine zweite Abfrage, deren Störungen als 500 ohne Body bei Kestrel endeten, oder eine andere Reihenfolge für alle Anfragen), ein Endpunktfilter an der Gruppe (er läuft erst nach dem Binding, ein kaputter Body bekäme 400 statt 403). Beide schützten nur, was in der Gruppe liegt. |
 | 403 statt 410 unter `/v1/admin` auch für ein Konto, dessen Löschung begonnen hat | Für den Admin-Bereich zählt nur, dass es keinen Zugang gibt, und eine Prüfung vor allen Endpunkten genügt. Verworfen: 410 `account-gone` wie an den übrigen Endpunkten (ein zweiter Ausgang, auf den der Admin-Bereich gleich reagierte). |
 | Keine Vorgangs-ID beim Ändern der [Rolle `admin`](#rolle-admin), der [Sperre der KI](#sperre-der-ki), der [Sperre eines Kontos](#sperre-eines-kontos) und der [Pause der KI](#pause-der-ki) | Es gibt nur zwei Zustände: Der gewünschte nennt zugleich den, den die Person gesehen hat. Gilt er schon, ändert sich nichts, und eine Wiederholung schreibt keinen zweiten Eintrag, anders als eine Korrektur, die ohne Vorgangs-ID zweimal buchte. Preis: Auch nach einer verlorenen Antwort kommt 409, was gilt, zeigen dann Stand und Protokoll. Eine Änderung, die dazwischen wieder rückgängig gemacht wurde, meldet die API nicht, die Wiederholung gilt dann als neue und steht im Protokoll, wie beim [Modell einer Aktion](database.md#ki). Verworfen: eine Vorgangs-ID wie bei den Korrekturen (eine Spalte mehr und Regeln für jeden Client, wann er sie wiederverwendet, für einen Fall, den das Protokoll zeigt). |
+| [Abfrage der Abos](#abo-eines-kontos) im Admin-Bereich ohne Rate-Limit, Vorgangs-ID und Eintrag in einem Protokoll | Nur Konten mit der Rolle `admin` erreichen sie, das Limit von RevenueCat zeigt sich als 502, und eine Wiederholung bucht nichts doppelt. In ein Protokoll gehört sie nicht, weil kein Mensch etwas entscheidet: Gespeichert wird nur, was RevenueCat antwortet. Verworfen: das Rate-Limit beim [Melden eines Kaufs](#kauf-melden) mitbenutzen (die Abfrage nähme der Person ihre eigenen Meldungen). |
 | 409 statt 403, wenn das Konto, das die [Rolle `admin`](#rolle-admin) ändert, sie währenddessen selbst verliert | 403 `admin-access-missing` kommt unter `/v1/admin` nur aus `AdminAccessMiddleware`, und die trifft schon die nächste Anfrage. Verworfen: 403 `admin-access-missing` auch vom Endpunkt (eine zweite Stelle, die über den Zugang entscheidet). |
 | Plattform und Version der App in zwei eigenen Headern | So nennt sie jede Anfrage gleich, auch eine ohne Body, und die Prüfung kommt ohne den Endpunkt aus. Verworfen: im `User-Agent` (er bräuchte ein eigenes Format und einen Parser dafür). |
 | `AppVersionMiddleware` nach `UseCors()` und vor `UseAuthentication()` | Eine zu alte App mit abgelaufener Anmeldung sähe sonst nur die 401, und eine Ablehnung trägt noch die Freigabe für den Admin-Bereich. |

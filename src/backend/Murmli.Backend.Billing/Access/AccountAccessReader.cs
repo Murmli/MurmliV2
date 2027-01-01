@@ -76,6 +76,20 @@ public sealed class AccountAccessReader(MurmliDbContext context, BillingSettings
     public Task<bool> IsLockedAsync(Guid accountId, CancellationToken cancellationToken = default) =>
         context.Users.AnyAsync(user => user.Id == accountId && user.IsLocked, cancellationToken);
 
+    // Only of the account itself, not what another account shares with it
+    public async Task<IReadOnlyList<AccountSubscription>> GetSubscriptionsAsync(Guid accountId, CancellationToken cancellationToken = default)
+    {
+        var endedBefore = timeProvider.GetUtcNow() - await settingsReader.GetAsync(BillingSettings.RenewalTolerance, cancellationToken);
+        var subscriptions = await context
+            .Set<Subscription>()
+            .AsNoTracking()
+            .Where(subscription => subscription.AccountId == accountId)
+            .OrderByDescending(subscription => subscription.PeriodStartsAt)
+            .ThenBy(subscription => subscription.Id)
+            .ToListAsync(cancellationToken);
+        return [.. subscriptions.Select(subscription => new AccountSubscription(subscription, subscription.ActiveUntil > endedBefore))];
+    }
+
     public async Task<bool> HasShareableSubscriptionAsync(Guid accountId, CancellationToken cancellationToken = default)
     {
         var endedBefore = timeProvider.GetUtcNow() - await settingsReader.GetAsync(BillingSettings.RenewalTolerance, cancellationToken);

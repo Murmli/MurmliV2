@@ -355,6 +355,9 @@ internal sealed class DatabaseAdministration(string connectionString)
     public Task<HeldTransaction> LockCreditBookingsTableAgainstReadsAsync() =>
         HoldAsync("LOCK TABLE billing.bookings IN ACCESS EXCLUSIVE MODE", target: null);
 
+    public Task<HeldTransaction> LockSubscriptionsTableAgainstReadsAsync() =>
+        HoldAsync("LOCK TABLE billing.subscriptions IN ACCESS EXCLUSIVE MODE", target: null);
+
     // Holds back every lock on an account while plain reads pass
     public Task<HeldTransaction> LockUsersTableAsync() => HoldAsync("LOCK TABLE identity.users IN EXCLUSIVE MODE", target: null);
 

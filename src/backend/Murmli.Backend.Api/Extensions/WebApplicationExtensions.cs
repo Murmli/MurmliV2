@@ -488,6 +488,34 @@ public static class WebApplicationExtensions
                 "Shows the credit balance of an account and its corrections, the newest first. The values and the problem types are described in docs/api.md."
             );
         adminEndpoints
+            .MapPost("/accounts/credit-bookings", AdminAccountEndpoints.ListCreditBookingsAsync)
+            .Produces<AdminCreditBookingsResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .WithDescription(
+                "Lists the bookings of the own credit balance of an account page by page, the newest first. The values, the cursor and the problem types are described in docs/api.md."
+            );
+        adminEndpoints
+            .MapPost("/accounts/subscriptions", AdminAccountSubscriptionEndpoints.GetSubscriptionsAsync)
+            .Produces<AdminAccountSubscriptionsResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .WithDescription(
+                "Shows the stored subscriptions of an account, the newest period first. The values and the problem types are described in docs/api.md."
+            );
+        adminEndpoints
+            .MapPost("/accounts/subscription-refreshes", AdminAccountSubscriptionEndpoints.RefreshSubscriptionsAsync)
+            .Produces<AdminSubscriptionRefreshResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .ProducesProblem(StatusCodes.Status502BadGateway)
+            .WithDescription(
+                "Fetches the subscriptions of an account from RevenueCat, stores them and shows them. The values and the problem types are described in docs/api.md."
+            );
+        adminEndpoints
             .MapPost("/accounts/credit-corrections", AdminAccountEndpoints.CorrectCreditsAsync)
             .Produces<AdminAccountResponse>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
