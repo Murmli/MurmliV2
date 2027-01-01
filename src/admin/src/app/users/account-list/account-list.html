@@ -1,12 +1,12 @@
-@let resource = list();
+@let result = list().result;
 <section hlmCard class="gap-3">
 	<div hlmCardHeader>
 		<h2 #headingElement hlmCardTitle tabindex="-1" class="font-semibold outline-none">{{ heading() }}</h2>
 	</div>
 	<div hlmCardContent>
-		@if (resource.hasValue()) {
+		@if (result.hasValue()) {
 			<ul class="-my-3 divide-y">
-				@for (account of resource.value().accounts; track account.accountId) {
+				@for (account of result.value().accounts; track account.accountId) {
 					@let name = account.displayName ?? "Ohne Anzeigenamen";
 					<li class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
 						<div class="min-w-0">
@@ -20,14 +20,14 @@
 				}
 			</ul>
 		} @else {
-			@let isLoading = resource.isLoading();
+			@let isLoading = result.isLoading();
 			@if (isLoading) {
 				<app-progress-message>Die Liste wird geladen.</app-progress-message>
 			} @else {
 				<p role="alert" appMessage="error">Die Liste konnte nicht geladen werden.</p>
 			}
-			@if (resource.error()) {
-				<button hlmBtn type="button" variant="outline" class="mt-4" [attr.aria-label]="'Liste erneut laden: ' + heading()" [attr.aria-disabled]="isLoading" (click)="retried.emit()">Liste erneut laden</button>
+			@if (result.error()) {
+				<button hlmBtn type="button" variant="outline" class="mt-4" [attr.aria-label]="'Liste erneut laden: ' + heading()" [attr.aria-disabled]="isLoading" (click)="list().reload()">Liste erneut laden</button>
 			}
 		}
 	</div>

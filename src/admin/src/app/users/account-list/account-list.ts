@@ -2,7 +2,6 @@ import {
 	Component,
 	type ElementRef,
 	input,
-	output,
 	type Resource,
 	viewChild,
 } from "@angular/core";
@@ -28,16 +27,18 @@ import type { ListedAccounts } from "../account";
 })
 export class AccountList {
 	readonly heading = input.required<string>();
-	readonly list = input.required<Resource<ListedAccounts | undefined>>();
+	readonly list = input.required<{
+		readonly result: Resource<ListedAccounts | undefined>;
+		reload(): void;
+	}>();
 	/** For a list that can be empty. */
 	readonly emptyText = input<string>();
-	readonly retried = output();
 	private readonly headingElement =
 		viewChild.required<ElementRef<HTMLElement>>("headingElement");
 
 	constructor() {
 		replaceLostFocusAfter(
-			() => this.list().error() !== undefined,
+			() => this.list().result.error() !== undefined,
 			this.headingElement,
 		);
 	}

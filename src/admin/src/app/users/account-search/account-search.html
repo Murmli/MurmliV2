@@ -68,7 +68,7 @@
 	<button hlmBtn type="button" variant="outline" class="mt-4" (click)="store.reload()">Erneut versuchen</button>
 }
 <div class="mt-6 grid items-start gap-6 @5xl/page:grid-cols-2">
-	<app-account-list heading="Konten mit Zugang" [list]="lists.admins" (retried)="lists.reloadAdmins()" />
-	<app-account-list heading="Konten mit gesperrter KI" emptyText="Gerade ist für kein Konto die KI gesperrt." [list]="lists.aiLocked" (retried)="lists.reloadAiLocked()" />
-	<app-account-list heading="Gesperrte Konten" emptyText="Gerade ist kein Konto gesperrt." [list]="lists.locked" (retried)="lists.reloadLocked()" />
+	<app-account-list heading="Konten mit Zugang" [list]="lists.admins" />
+	<app-account-list heading="Konten mit gesperrter KI" emptyText="Gerade ist für kein Konto die KI gesperrt." [list]="lists.aiLocked" />
+	<app-account-list heading="Gesperrte Konten" emptyText="Gerade ist kein Konto gesperrt." [list]="lists.locked" />
 </div>
