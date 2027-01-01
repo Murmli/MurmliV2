@@ -1,4 +1,3 @@
-import { DatePipe } from "@angular/common";
 import { httpResource } from "@angular/common/http";
 import {
 	Component,
@@ -8,9 +7,8 @@ import {
 	signal,
 	viewChild,
 } from "@angular/core";
-import { NgIcon, provideIcons } from "@ng-icons/core";
-import { lucideArrowRight } from "@ng-icons/lucide";
 import { HlmButtonImports } from "@spartan-ng/helm/button";
+import { ChangeEntry } from "../change-entry/change-entry";
 import { replaceLostFocusAfter } from "../lost-focus";
 import { Message } from "../message/message";
 import { ProgressMessage } from "../progress-message/progress-message";
@@ -27,8 +25,7 @@ export interface Change<Value> {
 /** Loads as soon as it exists, the button that opens it belongs to the page. */
 @Component({
 	host: { class: "block" },
-	imports: [DatePipe, HlmButtonImports, Message, NgIcon, ProgressMessage],
-	providers: [provideIcons({ lucideArrowRight })],
+	imports: [ChangeEntry, HlmButtonImports, Message, ProgressMessage],
 	selector: "app-change-history",
 	templateUrl: "./change-history.html",
 })
@@ -46,12 +43,22 @@ export class ChangeHistory<Value> {
 		const source = this.source();
 		return typeof source === "string" ? source : undefined;
 	});
-	protected readonly changes = computed(() => {
+	private readonly changes = computed(() => {
 		const source = this.source();
 		if (typeof source !== "string") {
 			return source;
 		}
 		return this.history.hasValue() ? this.history.value().changes : null;
+	});
+	protected readonly entries = computed(() => {
+		const describe = this.describeValue();
+		return this.changes()?.map(({ oldValue, newValue, ...change }) => ({
+			...change,
+			values: describe && {
+				old: describe(oldValue ?? null),
+				new: describe(newValue ?? null),
+			},
+		}));
 	});
 	private readonly list = viewChild<ElementRef<HTMLElement>>("list");
 

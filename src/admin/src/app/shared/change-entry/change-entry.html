@@ -1,0 +1,27 @@
+@let entry = change();
+<p class="w-44 shrink-0 wrap-anywhere text-muted-foreground tabular-nums">
+	<time [attr.datetime]="entry.changedAt | date: 'yyyy-MM-ddTHH:mm:ssZZZZZ'">{{ entry.changedAt | date: "dd.MM.yyyy, HH:mm" }} Uhr</time>
+	@if (entry.changedBy !== undefined) {
+		<span class="sr-only">, </span><span class="block">{{ entry.changedBy ?? "Gelöschtes Konto" }}</span>
+	}
+</p>
+<div class="min-w-0 flex-1 basis-56">
+	<ng-content />
+	@if (entry.action) {
+		<p class="font-medium tabular-nums">{{ entry.action }}</p>
+	}
+	@if (entry.reason) {
+		<p class="wrap-anywhere">{{ entry.reason }}</p>
+	}
+	@if (entry.values; as values) {
+		<dl class="flex flex-wrap items-baseline gap-x-2 wrap-anywhere tabular-nums">
+			<dt class="sr-only">Bisher</dt>
+			<dd class="text-muted-foreground">{{ values.old }}</dd>
+			<dt>
+				<ng-icon name="lucideArrowRight" class="translate-y-0.5 text-muted-foreground" />
+				<span class="sr-only">Neu</span>
+			</dt>
+			<dd class="font-medium">{{ values.new }}</dd>
+		</dl>
+	}
+</div>

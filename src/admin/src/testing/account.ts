@@ -1,6 +1,6 @@
 import type { HttpTestingController } from "@angular/common/http/testing";
 import { RouterTestingHarness } from "@angular/router/testing";
-import type { Account } from "../app/users/account";
+import type { Account, AccountCredits } from "../app/users/account";
 import { apiOrigin } from "./backend";
 import { answer, settle } from "./page";
 
@@ -14,6 +14,13 @@ export const account: Account = {
 	isPaidByOther: false,
 	isRefundLocked: false,
 	isLocked: false,
+};
+
+/** Without a booking. */
+export const credits: AccountCredits = {
+	account,
+	bookings: [],
+	nextCursor: null,
 };
 
 /** A page below the one of the account, until the answers to its own requests. */

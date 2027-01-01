@@ -21,7 +21,6 @@ import { Router } from "@angular/router";
 import { HlmButtonImports } from "@spartan-ng/helm/button";
 import { HlmCardImports } from "@spartan-ng/helm/card";
 import { HlmLabelImports } from "@spartan-ng/helm/label";
-import { ChangeHistory } from "../../shared/change-history/change-history";
 import { ConfirmDialog } from "../../shared/confirm-dialog/confirm-dialog";
 import { replaceLostFocus } from "../../shared/lost-focus";
 import { Message } from "../../shared/message/message";
@@ -34,9 +33,9 @@ import {
 	type CreditCorrectionOutcome,
 } from "../account-credits-store";
 import { AccountStore } from "../account-store";
+import { CreditBookings } from "../credit-bookings/credit-bookings";
 import {
 	describeAmount,
-	describeSignedAmount,
 	emptyDraft,
 	maximumAmount,
 	readAmount,
@@ -46,8 +45,8 @@ import {
 @Component({
 	host: { class: "mt-6 block", "(focusin)": "hasHadFocus = true" },
 	imports: [
-		ChangeHistory,
 		ConfirmDialog,
+		CreditBookings,
 		FormField,
 		FormRoot,
 		HlmButtonImports,
@@ -75,15 +74,6 @@ export class AccountCredits {
 	);
 	protected readonly isReloading = signal(false);
 	protected readonly isRefused = signal(false);
-	protected readonly history = computed(
-		() =>
-			this.store.corrections()?.map((correction) => ({
-				action: describeSignedAmount(correction.amount),
-				reason: correction.reason,
-				changedAt: correction.bookedAt,
-				changedBy: correction.authorDisplayName,
-			})) ?? [],
-	);
 	private readonly draft = signal(emptyDraft);
 	protected readonly isDeduction = computed(
 		() => this.draft().direction === "deduction",

@@ -6,7 +6,7 @@ import type {
 import { TestBed } from "@angular/core/testing";
 import { Router } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
-import { account, accountsUrl } from "../../../testing/account";
+import { account, accountsUrl, credits } from "../../../testing/account";
 import { ownAccountId, signIn } from "../../../testing/backend";
 import {
 	answer,
@@ -21,12 +21,7 @@ import {
 	refuse,
 	settle,
 } from "../../../testing/page";
-import type {
-	Account,
-	AccountSearchResult,
-	BookedCreditCorrection,
-	ListedAccounts,
-} from "../account";
+import type { Account, AccountSearchResult, ListedAccounts } from "../account";
 
 describe("Users", () => {
 	const listUrls = ["admins", "ai-locked", "locked"].map(
@@ -58,7 +53,7 @@ describe("Users", () => {
 
 	const expectSearch = () => backend.expectOne(`${accountsUrl}/search`);
 
-	const expectLoad = () => backend.expectOne(`${accountsUrl}/credits`);
+	const expectLoad = () => backend.expectOne(`${accountsUrl}/credit-bookings`);
 
 	const expectCorrection = () =>
 		backend.expectOne(`${accountsUrl}/credit-corrections`);
@@ -81,11 +76,11 @@ describe("Users", () => {
 			hasMore: false,
 		});
 
-	const showCredits = (
-		changes: Partial<Account> = {},
-		corrections: BookedCreditCorrection[] = [],
-	) =>
-		answer(expectLoad(), { account: { ...account, ...changes }, corrections });
+	const showCredits = (changes: Partial<Account> = {}) =>
+		answer(expectLoad(), {
+			...credits,
+			account: { ...account, ...changes },
+		});
 
 	async function search(term: string): Promise<void> {
 		fill(findInputs()[0], term);
@@ -381,12 +376,15 @@ describe("Users", () => {
 			await click("Credits");
 			const load = expectLoad();
 
-			expect(load.request.body).toEqual({ accountId: ownAccountId });
+			expect(load.request.body).toEqual({
+				accountId: ownAccountId,
+				cursor: null,
+			});
 			expect(readAddress()).toBe(`/user/${ownAccountId}/credits`);
 			expect(document.title).toBe("Credits – Murmli Admin");
 			expect(readAccount()).toContain(ownAccountId);
 
-			await answer(load, { account, corrections: [] });
+			await answer(load, credits);
 		});
 
 		it("opens the account of an address with capital letters", async () => {
@@ -394,9 +392,12 @@ describe("Users", () => {
 			await showAccount();
 			const load = expectLoad();
 
-			expect(load.request.body).toEqual({ accountId: account.accountId });
+			expect(load.request.body).toEqual({
+				accountId: account.accountId,
+				cursor: null,
+			});
 
-			await answer(load, { account, corrections: [] });
+			await answer(load, credits);
 		});
 
 		it.each([
@@ -421,9 +422,12 @@ describe("Users", () => {
 				await answer(search, { accounts: [account], hasMore: false });
 				const load = expectLoad();
 
-				expect(load.request.body).toEqual({ accountId: account.accountId });
+				expect(load.request.body).toEqual({
+					accountId: account.accountId,
+					cursor: null,
+				});
 
-				await answer(load, { account, corrections: [] });
+				await answer(load, credits);
 			},
 		);
 
@@ -452,7 +456,7 @@ describe("Users", () => {
 			await click("Verlassen");
 			await click("Credits");
 			await showCredits({ balance: 150 });
-			await answer(late, { account, corrections: [] });
+			await answer(late, credits);
 
 			expect(
 				readTexts("app-account-credits [data-slot=card-header] p")[0],
@@ -474,8 +478,8 @@ describe("Users", () => {
 
 			await click("Verlassen");
 			await answer(late, {
+				...credits,
 				account: { ...account, displayName: "Zu spät" },
-				corrections: [],
 			});
 
 			expect(readAccount()).toEqual([]);

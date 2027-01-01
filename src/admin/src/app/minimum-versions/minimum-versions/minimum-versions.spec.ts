@@ -185,7 +185,6 @@ describe("MinimumVersions", () => {
 				"keine Mindestversion",
 				"1.9.0",
 			],
-			[],
 		]);
 		expect(page.textContent).toContain(
 			"Eine Änderung gilt spätestens nach 1 Minute überall. Wird die Mindestversion gesenkt oder entfernt, geht es in gesperrten Apps weiter, sobald man sie das nächste Mal öffnet.",

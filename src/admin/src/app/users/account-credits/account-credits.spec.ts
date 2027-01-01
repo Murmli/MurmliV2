@@ -7,6 +7,7 @@ import { Router } from "@angular/router";
 import {
 	account,
 	accountsUrl,
+	credits,
 	openAccountPage,
 } from "../../../testing/account";
 import { createAccessToken, signIn, tokenUrl } from "../../../testing/backend";
@@ -25,13 +26,24 @@ import {
 	refuse,
 	settle,
 } from "../../../testing/page";
-import type { Account, BookedCreditCorrection } from "../account";
+import type { Account, CreditBooking } from "../account";
 
 describe("AccountCredits", () => {
-	const correction: BookedCreditCorrection = {
+	const booking: CreditBooking = {
+		kind: "startingCredits",
+		cause: null,
+		actionKind: null,
+		amount: 100,
+		bookedAt: new Date(2026, 1, 3, 4, 5).getTime(),
+		isOrderedByOther: false,
+		reason: null,
+		authorDisplayName: null,
+	};
+	const correction: CreditBooking = {
+		...booking,
+		kind: "correction",
 		amount: 1500,
 		reason: "Kulanz",
-		bookedAt: new Date(2026, 1, 3, 4, 5).getTime(),
 		authorDisplayName: "Max Muster",
 	};
 	const kept = "Es wurde nichts gebucht. Deine Eingabe ist noch da";
@@ -51,7 +63,7 @@ describe("AccountCredits", () => {
 		backend.verify();
 	});
 
-	const expectLoad = () => backend.expectOne(`${accountsUrl}/credits`);
+	const expectLoad = () => backend.expectOne(`${accountsUrl}/credit-bookings`);
 
 	const expectCorrection = () =>
 		backend.expectOne(`${accountsUrl}/credit-corrections`);
@@ -61,9 +73,14 @@ describe("AccountCredits", () => {
 
 	const showAccount = (
 		changes: Partial<Account> = {},
-		corrections: BookedCreditCorrection[] = [],
+		bookings: CreditBooking[] = [],
+		nextCursor: string | null = null,
 	) =>
-		answer(expectLoad(), { account: { ...account, ...changes }, corrections });
+		answer(expectLoad(), {
+			account: { ...account, ...changes },
+			bookings,
+			nextCursor,
+		});
 
 	/** Without a direction nothing changes the one chosen before. */
 	async function enter(
@@ -107,31 +124,24 @@ describe("AccountCredits", () => {
 		readTexts("app-account-credits [data-slot=card-header] p")[0];
 
 	describe("account", () => {
-		it("lists the corrections with the newest first and asks only for this account", async () => {
+		it("shows the balance and asks only for this account", async () => {
 			const load = expectLoad();
 
-			expect(load.request.body).toEqual({ accountId: account.accountId });
-
-			await answer(load, {
-				account,
-				corrections: [
-					{ ...correction, amount: -30, authorDisplayName: null },
-					correction,
-				],
+			expect(load.request.body).toEqual({
+				accountId: account.accountId,
+				cursor: null,
 			});
 
+			await answer(load, credits);
+
 			expect(readBalance()).toBe("100");
-			expect(readHistory()).toEqual([
-				["03.02.2026, 04:05 Uhr, Gelöschtes Konto", "-30", "Kulanz"],
-				["03.02.2026, 04:05 Uhr, Max Muster", "+1.500", "Kulanz"],
-			]);
 		});
 
-		it("says when somebody else pays for the account", async () => {
+		it("says when somebody else pays for the account, whose bookings are missing here", async () => {
 			await showAccount({ isPaidByOther: true });
 
 			expect(page.textContent).toContain(
-				"Für dieses Konto bezahlt gerade ein anderes.",
+				"Für dieses Konto bezahlt gerade ein anderes. Dessen Buchungen fehlen hier, auch die für Aktionen dieses Kontos.",
 			);
 			expect(findButton("Korrigieren")).not.toBeNull();
 		});
@@ -163,6 +173,211 @@ describe("AccountCredits", () => {
 			expect(readAlerts()).toEqual([]);
 			expect(readBalance()).toBe("100");
 		});
+	});
+
+	describe("bookings", () => {
+		const clickOlder = () => click("Ältere Einträge laden");
+
+		const expectOlder = (cursor: string) => {
+			const call = expectLoad();
+			expect(call.request.body).toEqual({
+				accountId: account.accountId,
+				cursor,
+			});
+			return call;
+		};
+
+		const createBookings = (...amounts: number[]) =>
+			amounts.map((amount) => ({ ...booking, amount }));
+
+		const readAmounts = () => readHistory().map(([, , amount]) => amount);
+
+		const readOlderButton = () =>
+			readTexts("app-credit-bookings button").join();
+
+		it("names every kind, why it was booked and who did it, in the order of the answer", async () => {
+			const time = "03.02.2026, 04:05 Uhr";
+			const action = "Bereinigen eines rohen Eintrags";
+			const actionKind = "refineShoppingListItem";
+			await showAccount({}, [
+				{ ...correction, amount: -30, authorDisplayName: null },
+				correction,
+				{ ...booking, kind: "reversal", actionKind, amount: 3 },
+				{
+					...booking,
+					kind: "debit",
+					actionKind,
+					amount: -3,
+					isOrderedByOther: true,
+				},
+				{ ...booking, kind: "expiry", cause: "date", amount: -7 },
+				{ ...booking, kind: "expiry", cause: "subscription", amount: -8 },
+				{ ...booking, kind: "expiry", cause: "storeRefund", amount: -9 },
+				{ ...booking, kind: "quota", amount: 2000 },
+				booking,
+			]);
+
+			expect(readHistory()).toEqual([
+				[`${time}, Gelöschtes Konto`, "Korrektur", "-30", "Kulanz"],
+				[`${time}, Max Muster`, "Korrektur", "+1.500", "Kulanz"],
+				[time, "Rückbuchung", "+3", action],
+				[
+					time,
+					"Abbuchung",
+					"-3",
+					action,
+					"Ausgelöst von einem Mitglied der Abo-Teilung",
+				],
+				[time, "Verfall", "-7", "Verfallsdatum erreicht"],
+				[
+					time,
+					"Verfall",
+					"-8",
+					"Im Zusammenhang mit einem Abo oder einer Abo-Teilung",
+				],
+				[time, "Verfall", "-9", "Erstattung durch den Store"],
+				[time, "Kontingent", "+2.000"],
+				[time, "Startguthaben", "+100"],
+			]);
+		});
+
+		it("shows the key of whatever it does not know yet", async () => {
+			await showAccount({}, [
+				{ ...booking, kind: "futureKind" },
+				{ ...booking, kind: "expiry", cause: "futureCause" },
+				{ ...booking, kind: "debit", actionKind: "futureAction" },
+			]);
+
+			expect(readHistory().map((texts) => [texts[1], texts[3]])).toEqual([
+				["futureKind", undefined],
+				["Verfall", "futureCause"],
+				["Abbuchung", "futureAction"],
+			]);
+		});
+
+		it("says that there is none", async () => {
+			await showAccount();
+
+			expect(readTexts("app-credit-bookings li")).toEqual([
+				"Bisher keine Buchung.",
+			]);
+			expect(readOlderButton()).toBe("");
+		});
+
+		it("appends the older ones page by page until there are no more and keeps the balance", async () => {
+			await showAccount({}, createBookings(4, 3), "first");
+			findButton("Ältere Einträge laden").focus();
+			await clickOlder();
+			await clickOlder();
+
+			expect(readTexts("app-credit-bookings [role=status]")).toEqual([
+				"Ältere Einträge werden geladen.",
+			]);
+
+			await answer(expectOlder("first"), {
+				account: { ...account, balance: 5 },
+				bookings: createBookings(2),
+				nextCursor: "second",
+			});
+
+			expect(readAmounts()).toEqual(["+4", "+3", "+2"]);
+			expect(readBalance()).toBe("100");
+			expect(document.activeElement).toBe(findButton("Ältere Einträge laden"));
+
+			await clickOlder();
+			await answer(expectOlder("second"), {
+				...credits,
+				bookings: createBookings(1),
+			});
+
+			expect(readAmounts()).toEqual(["+4", "+3", "+2", "+1"]);
+			expect(readOlderButton()).toBe("");
+			expect(document.activeElement?.tagName).toBe("OL");
+		});
+
+		it("keeps the list when the older ones cannot be loaded and tries again", async () => {
+			await showAccount({}, createBookings(2), "first");
+			await clickOlder();
+			await refuse(expectOlder("first"), 503);
+
+			expect(readAlerts()).toEqual([
+				"Die älteren Einträge konnten nicht geladen werden.",
+			]);
+			expect(readAmounts()).toEqual(["+2"]);
+
+			await clickOlder();
+
+			expect(readAlerts()).toEqual([]);
+
+			await answer(expectOlder("first"), {
+				...credits,
+				bookings: createBookings(1),
+			});
+
+			expect(readAmounts()).toEqual(["+2", "+1"]);
+		});
+
+		it("starts again with the newest after a correction, whatever older ones were on their way", async () => {
+			await showAccount({}, createBookings(2), "first");
+			await submit("Gutschrift", "1500", "Kulanz");
+			await showAccount({}, createBookings(2), "first");
+			await click("Gutschreiben");
+			await clickOlder();
+			const older = expectOlder("first");
+			await answer(expectCorrection(), { ...account, balance: 1600 });
+			await answer(older, {
+				...credits,
+				bookings: createBookings(1),
+			});
+
+			expect(readAmounts()).toEqual(["+2", "+1"]);
+
+			await showAccount(
+				{ balance: 1600 },
+				[correction, ...createBookings(2)],
+				"second",
+			);
+
+			expect(readAmounts()).toEqual(["+1.500", "+2"]);
+
+			await clickOlder();
+			await answer(expectOlder("second"), {
+				...credits,
+				bookings: createBookings(1),
+			});
+
+			expect(readAmounts()).toEqual(["+1.500", "+2", "+1"]);
+		});
+
+		it("loads the older ones of the new list when they are asked for while it loads, and only once", async () => {
+			await showAccount({}, createBookings(2), "first");
+			await submit("Gutschrift", "50", "Kulanz");
+			await clickOlder();
+			await clickOlder();
+			await showAccount({}, createBookings(3, 2), "second");
+			await answer(expectOlder("second"), {
+				...credits,
+				bookings: createBookings(1),
+				nextCursor: "third",
+			});
+
+			expect(readAmounts()).toEqual(["+3", "+2", "+1"]);
+		});
+
+		it.each([
+			[404, "account-not-found"],
+			[410, "account-gone"],
+		])(
+			"shows only that there is no account any more when loading older ones finds out (%i %s)",
+			async (status, type) => {
+				await showAccount({}, createBookings(2), "first");
+				await clickOlder();
+				await refuse(expectOlder("first"), status, type);
+
+				expect(readAlerts()).toHaveLength(1);
+				expect(page.querySelector("app-account-credits")).toBeNull();
+			},
+		);
 	});
 
 	describe("correction", () => {
@@ -241,7 +456,7 @@ describe("AccountCredits", () => {
 			await showAccount({ balance: 1590 }, [correction]);
 
 			expect(readHistory()).toEqual([
-				["03.02.2026, 04:05 Uhr, Max Muster", "+1.500", "Kulanz"],
+				["03.02.2026, 04:05 Uhr, Max Muster", "Korrektur", "+1.500", "Kulanz"],
 			]);
 			expect(readAlerts()).toEqual([]);
 		});
