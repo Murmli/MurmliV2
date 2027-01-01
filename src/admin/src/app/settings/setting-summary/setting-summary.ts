@@ -13,8 +13,8 @@ import { HlmCard, HlmCardImports } from "@spartan-ng/helm/card";
 import { replaceLostFocusAfter } from "../../shared/lost-focus";
 import { Message } from "../../shared/message/message";
 import { ProgressMessage } from "../../shared/progress-message/progress-message";
+import { describeTitle, findSettingText } from "../../shared/setting-text";
 import { SettingStore } from "../setting-store";
-import { describeTitle, findSettingText } from "../setting-text";
 
 @Component({
 	host: { class: "summary-card" },

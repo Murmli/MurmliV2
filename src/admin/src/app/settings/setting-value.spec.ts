@@ -1,14 +1,16 @@
+import {
+	describeText,
+	parseValue,
+	type SettingKind,
+} from "../shared/setting-value-text";
 import type { Setting } from "./setting";
 import {
 	createDraft,
 	describeRange,
-	describeText,
 	formatValue,
 	isInRange,
-	parseValue,
 	readDraft,
 	type SettingDraft,
-	type SettingKind,
 } from "./setting-value";
 
 const noDraft: SettingDraft = {
@@ -65,20 +67,6 @@ describe("setting values", () => {
 			expect(readDraft(kind, createDraft(kind, text))).toBe(value);
 		},
 	);
-
-	it.each([
-		["integer", "12a"],
-		["integer", "-5"],
-		["duration", "25:00:00"],
-		["duration", "bald"],
-		["boolean", "vielleicht"],
-	] as const)("%s text %s from the database stays as it is", (kind, text) => {
-		expect(describeText(kind, text)).toBe(`„${text}“`);
-	});
-
-	it("a duration without colons counts as days, like in .NET", () => {
-		expect(describeText("duration", "7")).toBe("7 Tage");
-	});
 
 	it.each([
 		["1500", "1500"],

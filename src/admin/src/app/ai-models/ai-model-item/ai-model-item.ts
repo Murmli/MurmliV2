@@ -12,6 +12,7 @@ import { NgIcon, provideIcons } from "@ng-icons/core";
 import { lucideHistory } from "@ng-icons/lucide";
 import { HlmButtonImports } from "@spartan-ng/helm/button";
 import { describeAction } from "../../shared/ai-action-text";
+import { type AiModelChoice, describeModel } from "../../shared/ai-model-text";
 import { describeProvider } from "../../shared/ai-provider-text";
 import {
 	type Change,
@@ -19,9 +20,8 @@ import {
 } from "../../shared/change-history/change-history";
 import { replaceLostFocus } from "../../shared/lost-focus";
 import { Message } from "../../shared/message/message";
-import type { AiActionModel, AiModelChoice } from "../ai-model";
+import type { AiActionModel } from "../ai-model";
 import { AiModelEditor } from "../ai-model-editor/ai-model-editor";
-import { describeModel } from "../ai-model-value";
 
 @Component({
 	host: {

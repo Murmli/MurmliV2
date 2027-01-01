@@ -24,10 +24,10 @@ import {
 	refuse,
 	settle,
 } from "../../../testing/page";
+import type { AiModelChoice } from "../../shared/ai-model-text";
 import type {
 	AiActionModel,
 	AiActionModelChange,
-	AiModelChoice,
 	AiModelList,
 } from "../ai-model";
 import { AiModels } from "./ai-models";

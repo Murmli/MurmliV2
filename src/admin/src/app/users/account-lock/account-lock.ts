@@ -16,11 +16,11 @@ import { Message } from "../../shared/message/message";
 import { ProgressMessage } from "../../shared/progress-message/progress-message";
 import { ReasonField } from "../../shared/reason-field/reason-field";
 import { createSwitchForm } from "../../shared/switch-form";
+import { describeLockChange } from "../../shared/switch-text";
 import type {
 	AccountAiLockStore,
 	AccountLockStore,
 } from "../account-lock-stores";
-import { describeLockChange } from "../account-lock-value";
 import { AccountStore } from "../account-store";
 
 /** What locking and lifting do and why neither is allowed, says the page in elements marked with `lockEffect`, `liftEffect` and `blockedReason`. */
@@ -65,7 +65,7 @@ export class AccountLock {
 				.details()
 				?.changes.map((change) => ({
 					...change,
-					action: describeLockChange(change),
+					action: describeLockChange(change.isLocked),
 				})) ?? [],
 	);
 	private readonly headingElement =

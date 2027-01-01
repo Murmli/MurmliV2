@@ -1,4 +1,7 @@
-import type { AiModelPriceChange, AiModelPriceState } from "./ai-model-price";
+import {
+	type AiModelPriceState,
+	maximumDecimals,
+} from "../shared/ai-model-price-text";
 
 /** What a person enters. */
 export interface AiModelPriceDraft {
@@ -9,21 +12,6 @@ export interface AiModelPriceDraft {
 }
 
 type AmountError = "unreadable" | "negative" | "ambiguous" | "too-precise";
-
-const maximumDecimals = 6;
-
-const amountFormat = new Intl.NumberFormat("de-DE", {
-	style: "currency",
-	currency: "USD",
-	maximumFractionDigits: maximumDecimals,
-});
-
-const dayFormat = new Intl.DateTimeFormat("de-DE", {
-	day: "2-digit",
-	month: "2-digit",
-	year: "numeric",
-	timeZone: "UTC",
-});
 
 /** The number whose JSON has exactly the entered digits, or why the entry is no amount. */
 export function readAmount(entry: string): number | AmountError {
@@ -49,26 +37,6 @@ export function readAmount(entry: string): number | AmountError {
 /** False also outside the years 2000 to 2999: a date input turns the entry 26 into the year 26. */
 export function isDay(entry: string): boolean {
 	return /^2\d{3}-\d{2}-\d{2}$/.test(entry);
-}
-
-export function describeAmount(amount: number): string {
-	return amountFormat.format(amount);
-}
-
-export function describeState(state: AiModelPriceState | null): string {
-	return state === null
-		? "kein Preis"
-		: `ab ${dayFormat.format(Date.parse(state.validFrom))}: Input ${describeAmount(state.inputPerMillionTokens)}, Output ${describeAmount(state.outputPerMillionTokens)} je Million Tokens`;
-}
-
-export function describeChange({
-	oldState,
-	newState,
-}: AiModelPriceChange): string {
-	if (oldState === null) {
-		return "Angelegt";
-	}
-	return newState === null ? "Gelöscht" : "Korrigiert";
 }
 
 export function createDraft(

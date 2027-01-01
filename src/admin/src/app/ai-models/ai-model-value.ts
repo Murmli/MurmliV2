@@ -1,6 +1,4 @@
 import { containsAiKey } from "../shared/ai-key-prefix";
-import { describeProvider } from "../shared/ai-provider-text";
-import type { AiModelChoice } from "./ai-model";
 
 const maximumModelLength = 200;
 
@@ -12,10 +10,4 @@ export function findModelError(
 		return "length";
 	}
 	return containsAiKey(model) ? "contains-key" : null;
-}
-
-export function describeModel(choice: AiModelChoice | null): string {
-	return choice === null
-		? "kein Modell"
-		: `${choice.model} (${describeProvider(choice.provider)})`;
 }

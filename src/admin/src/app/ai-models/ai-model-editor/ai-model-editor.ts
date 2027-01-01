@@ -21,21 +21,18 @@ import {
 } from "@angular/forms/signals";
 import { HlmButtonImports } from "@spartan-ng/helm/button";
 import { HlmLabelImports } from "@spartan-ng/helm/label";
+import { type AiModelChoice, describeModel } from "../../shared/ai-model-text";
 import { aiProviders, describeProvider } from "../../shared/ai-provider-text";
 import { ConfirmDialog } from "../../shared/confirm-dialog/confirm-dialog";
 import { Message } from "../../shared/message/message";
 import { ProgressMessage } from "../../shared/progress-message/progress-message";
-import {
-	type AiActionModel,
-	type AiModelChoice,
-	isSameModel,
-} from "../ai-model";
+import { type AiActionModel, isSameModel } from "../ai-model";
 import { AiModelFailure } from "../ai-model-failure/ai-model-failure";
 import {
 	AiModelStore,
 	type AiModelFailure as Failure,
 } from "../ai-model-store";
-import { describeModel, findModelError } from "../ai-model-value";
+import { findModelError } from "../ai-model-value";
 
 @Component({
 	host: { class: "block" },

@@ -24,16 +24,18 @@ import { ConfirmDialog } from "../../shared/confirm-dialog/confirm-dialog";
 import { Message } from "../../shared/message/message";
 import { NumberField } from "../../shared/number-field";
 import { ProgressMessage } from "../../shared/progress-message/progress-message";
+import {
+	describeText,
+	describeValue,
+	parseValue,
+} from "../../shared/setting-value-text";
 import type { Setting } from "../setting";
 import { type SettingOutcome, SettingStore } from "../setting-store";
 import {
 	createDraft,
 	describeRange,
-	describeText,
-	describeValue,
 	formatValue,
 	isInRange,
-	parseValue,
 	readDraft,
 } from "../setting-value";
 

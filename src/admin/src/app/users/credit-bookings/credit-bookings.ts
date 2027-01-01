@@ -2,12 +2,12 @@ import { Component, type ElementRef, inject, viewChild } from "@angular/core";
 import { HlmBadge } from "@spartan-ng/helm/badge";
 import { HlmButtonImports } from "@spartan-ng/helm/button";
 import { ChangeEntry } from "../../shared/change-entry/change-entry";
+import { describeSignedAmount } from "../../shared/credit-amount-text";
 import { replaceLostFocusAfter } from "../../shared/lost-focus";
 import { Message } from "../../shared/message/message";
 import { ProgressMessage } from "../../shared/progress-message/progress-message";
 import { AccountCreditsStore } from "../account-credits-store";
 import { describeKind, describeOccasion } from "../credit-booking-value";
-import { describeSignedAmount } from "../credit-correction-value";
 
 /** Takes the bookings from the store of the page around it. */
 @Component({

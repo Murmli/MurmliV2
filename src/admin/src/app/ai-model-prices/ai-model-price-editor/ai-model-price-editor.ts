@@ -21,16 +21,16 @@ import {
 import { RouterLink } from "@angular/router";
 import { HlmButtonImports } from "@spartan-ng/helm/button";
 import { HlmLabelImports } from "@spartan-ng/helm/label";
+import {
+	type AiModelPriceState,
+	describeState,
+} from "../../shared/ai-model-price-text";
 import { ConfirmDialog } from "../../shared/confirm-dialog/confirm-dialog";
 import { DateField } from "../../shared/date-field";
 import { Message } from "../../shared/message/message";
 import { NumberField } from "../../shared/number-field";
 import { ProgressMessage } from "../../shared/progress-message/progress-message";
-import {
-	type AiModelPrice,
-	type AiModelPriceState,
-	isSameState,
-} from "../ai-model-price";
+import { type AiModelPrice, isSameState } from "../ai-model-price";
 import {
 	type AiModelPriceEntry,
 	type AiModelPriceOutcome,
@@ -38,7 +38,6 @@ import {
 } from "../ai-model-price-store";
 import {
 	createDraft,
-	describeState,
 	isDay,
 	readAmount,
 	readDraft,

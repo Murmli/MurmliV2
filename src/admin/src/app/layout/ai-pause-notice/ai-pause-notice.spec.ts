@@ -60,7 +60,7 @@ describe("AiPauseNotice", () => {
 		expect(readText(notice)).toBe("");
 	});
 
-	it.each(["/ki-pause", "/technik", "/user", "/irgendwas"])(
+	it.each(["/ki-pause", "/protokoll", "/technik", "/user", "/irgendwas"])(
 		"says and asks nothing on %s",
 		async (address) => {
 			await open("/");

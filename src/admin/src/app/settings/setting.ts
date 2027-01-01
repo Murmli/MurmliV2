@@ -1,4 +1,4 @@
-import type { SettingKind } from "./setting-value";
+import type { SettingKind } from "../shared/setting-value-text";
 
 /** Values and limits are text as in the database, only `storedValue` can be anything a person wrote there by hand. */
 export interface Setting {

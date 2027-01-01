@@ -1,8 +1,4 @@
-export interface AiModelChoice {
-	readonly provider: string;
-	/** The identifier the provider knows it by. */
-	readonly model: string;
-}
+import type { AiModelChoice } from "../shared/ai-model-text";
 
 export interface AiActionModel {
 	readonly actionKind: string;

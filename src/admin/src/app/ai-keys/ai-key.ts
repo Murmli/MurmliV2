@@ -1,3 +1,5 @@
+import type { KeyChange } from "../shared/ai-key-text";
+
 export interface AiKey {
 	readonly id: string;
 	readonly provider: string;
@@ -7,14 +9,8 @@ export interface AiKey {
 	readonly isReadable: boolean;
 }
 
-export interface AiKeyChange {
+export interface AiKeyChange extends KeyChange {
 	readonly provider: string;
-	readonly name: string;
-	readonly lastCharacters: string;
-	/** Null when the change added the key. */
-	readonly oldPosition: number | null;
-	/** Null when the change removed the key. */
-	readonly newPosition: number | null;
 	readonly changedAt: number;
 	readonly changedBy: string | null;
 }

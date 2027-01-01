@@ -23,6 +23,10 @@ import { HlmButtonImports } from "@spartan-ng/helm/button";
 import { HlmLabelImports } from "@spartan-ng/helm/label";
 import { ConfirmDialog } from "../../shared/confirm-dialog/confirm-dialog";
 import { Message } from "../../shared/message/message";
+import {
+	describeMinimumVersion,
+	describePlatform,
+} from "../../shared/minimum-version-text";
 import { ProgressMessage } from "../../shared/progress-message/progress-message";
 import { validateReason } from "../../shared/reason";
 import { ReasonField } from "../../shared/reason-field/reason-field";
@@ -32,8 +36,6 @@ import {
 	MinimumVersionStore,
 } from "../minimum-version-store";
 import {
-	describeMinimumVersion,
-	describePlatform,
 	describeStore,
 	excludesMoreVersions,
 	readVersion,

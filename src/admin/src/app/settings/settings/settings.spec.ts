@@ -26,8 +26,8 @@ import {
 	refuse,
 	settle,
 } from "../../../testing/page";
+import { findSettingText } from "../../shared/setting-text";
 import type { Setting } from "../setting";
-import { findSettingText } from "../setting-text";
 import { Settings } from "./settings";
 
 describe("Settings", () => {

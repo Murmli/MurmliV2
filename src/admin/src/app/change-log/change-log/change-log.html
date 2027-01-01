@@ -1,0 +1,81 @@
+<h1 class="text-2xl font-semibold tracking-tight">Protokoll</h1>
+<p class="mt-2 max-w-3xl text-muted-foreground">
+	Was im Admin-Bereich geändert wurde, das Neueste zuerst. Änderungen direkt in der Datenbank fehlen hier, ebenso die Rolle <span class="font-mono">admin</span>, die ein Konto über die Liste der Umgebung bekommen hat. Mit einem gelöschten Konto verschwinden auch die Änderungen an ihm.
+</p>
+<div class="mt-6 flex flex-wrap items-end gap-3">
+	<label hlmLabel class="flex-col items-stretch">
+		Bereich
+		<select #areaChoice class="field" (change)="store.showArea(areaChoice.value || null)">
+			<option value="">Alle Bereiche</option>
+			@for (area of areas; track area.key) {
+				<option [value]="area.key" [selected]="area.key === store.area()">{{ area.label }}</option>
+			}
+		</select>
+	</label>
+	<label hlmLabel class="min-w-0 flex-col items-stretch">
+		Geändert von
+		<select #personChoice class="field" (change)="store.showPerson(personChoice.value || null)">
+			<option value="">Alle Personen</option>
+			@for (person of store.persons(); track person.accountId) {
+				<option [value]="person.accountId">{{ person.displayName ?? "Ohne Anzeigenamen" }}, {{ person.accountId }}</option>
+			}
+		</select>
+	</label>
+</div>
+@let havePersonsFailed = store.havePersonsFailed();
+@if (store.arePersonsLoading()) {
+	<app-progress-message class="mt-3">Die Personen werden geladen.</app-progress-message>
+} @else if (havePersonsFailed) {
+	<p role="alert" appMessage="error" class="mt-3">Die Personen konnten nicht geladen werden.</p>
+}
+@if (havePersonsFailed) {
+	<button hlmBtn type="button" variant="outline" class="mt-3" [attr.aria-disabled]="store.arePersonsLoading()" (click)="store.reloadPersons()">Personen erneut laden</button>
+}
+@if (entries(); as entries) {
+	<section hlmCard class="mt-6">
+		<div hlmCardContent>
+			<ol #list tabindex="-1" class="-my-2.5 divide-y outline-none" aria-label="Änderungen">
+				@for (entry of entries; track $index) {
+					<li appChangeEntry class="wrap-anywhere" [change]="entry">
+						<p>
+							@if (entry.link) {
+								<a [routerLink]="entry.link" class="link">{{ describeArea(entry.area) }}</a>
+							} @else {
+								{{ describeArea(entry.area) }}
+							}
+						</p>
+						@if (entry.account; as account) {
+							<p>{{ account.displayName ?? "Ohne Anzeigenamen" }} <span class="font-mono text-xs/5 text-muted-foreground">{{ account.accountId }}</span></p>
+						}
+					</li>
+				} @empty {
+					<li class="py-2.5 text-muted-foreground"><p role="status">{{ isFiltered() ? "Zu dieser Auswahl gibt es keine Änderung." : "Bisher keine Änderung." }}</p></li>
+				}
+			</ol>
+		</div>
+	</section>
+	@if (store.hasOlder()) {
+		@let status = store.olderStatus();
+		<div class="mt-4 flex flex-col items-start gap-3">
+			@switch (status) {
+				@case ("loading") {
+					<app-progress-message>Ältere Einträge werden geladen.</app-progress-message>
+				}
+				@case ("failed") {
+					<p role="alert" appMessage="error">Die älteren Einträge konnten nicht geladen werden.</p>
+				}
+			}
+			<button hlmBtn type="button" variant="outline" [attr.aria-disabled]="status === 'loading'" (click)="store.loadOlder()">Ältere Einträge laden</button>
+		</div>
+	}
+} @else {
+	@let isLoading = store.isLoading();
+	@if (isLoading) {
+		<app-progress-message class="mt-6">Das Protokoll wird geladen.</app-progress-message>
+	} @else {
+		<p role="alert" appMessage="error" class="mt-6">Das Protokoll konnte nicht geladen werden.</p>
+	}
+	@if (store.hasFailed()) {
+		<button hlmBtn type="button" variant="outline" class="mt-4" [attr.aria-disabled]="isLoading" (click)="store.reload()">Erneut versuchen</button>
+	}
+}

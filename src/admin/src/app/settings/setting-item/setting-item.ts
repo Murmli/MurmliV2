@@ -15,11 +15,15 @@ import { HlmButtonImports } from "@spartan-ng/helm/button";
 import { ChangeHistory } from "../../shared/change-history/change-history";
 import { replaceLostFocus } from "../../shared/lost-focus";
 import { Message } from "../../shared/message/message";
+import { describeTitle, findSettingText } from "../../shared/setting-text";
+import {
+	describeStoredText,
+	describeText,
+} from "../../shared/setting-value-text";
 import type { Setting } from "../setting";
 import { SettingEditor } from "../setting-editor/setting-editor";
 import { SettingStore } from "../setting-store";
-import { describeTitle, findSettingText } from "../setting-text";
-import { describeRange, describeText } from "../setting-value";
+import { describeRange } from "../setting-value";
 
 @Component({
 	host: {
@@ -62,7 +66,7 @@ export class SettingItem {
 	private readonly history = viewChild(ChangeHistory);
 
 	protected readonly describeStoredText = (text: string | null) =>
-		text === null ? "kein Eintrag" : describeText(this.setting().kind, text);
+		describeStoredText(this.setting().kind, text);
 
 	protected edit(): void {
 		this.isSaved.set(false);

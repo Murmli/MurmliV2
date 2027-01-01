@@ -15,8 +15,8 @@ import { replaceLostFocusAfter } from "../../shared/lost-focus";
 import { Message } from "../../shared/message/message";
 import { ProgressMessage } from "../../shared/progress-message/progress-message";
 import type { ChangeFailure } from "../../shared/stored-change";
+import { describeRoleChange } from "../../shared/switch-text";
 import { AccountRoleStore } from "../account-role-store";
-import { describeRoleChange } from "../account-role-value";
 import { AccountStore } from "../account-store";
 
 @Component({
@@ -44,7 +44,7 @@ export class AccountRole {
 		() =>
 			this.store.details()?.changes.map((change) => ({
 				...change,
-				action: describeRoleChange(change),
+				action: describeRoleChange(change.isGranted),
 			})) ?? [],
 	);
 	private readonly heading =
