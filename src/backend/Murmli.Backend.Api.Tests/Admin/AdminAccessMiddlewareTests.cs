@@ -1,9 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
-using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Routing;
-using Microsoft.Extensions.DependencyInjection;
 using Murmli.Backend.Api.Tests.Infrastructure;
 
 namespace Murmli.Backend.Api.Tests.Admin;
@@ -21,7 +18,9 @@ public class AdminAccessMiddlewareTests(PostgresFixture postgres) : IClassFixtur
     {
         await using var api = await ApiHost.StartAsync(connectionString);
         var device = await SyncTestDevice.SignInAsync(api, firstSync: false);
-        var operations = ReadAdminOperations(api);
+        var operations = api.ReadOperations()
+            .Where(operation => new PathString(operation.Path).StartsWithSegments(AdminPath, StringComparison.OrdinalIgnoreCase))
+            .ToArray();
 
         Assert.NotEmpty(operations);
         await Assert.AllAsync(
@@ -115,19 +114,6 @@ public class AdminAccessMiddlewareTests(PostgresFixture postgres) : IClassFixtur
 
         await SyncTestDevice.AssertProblemAsync(response, HttpStatusCode.Forbidden, TestProblemTypes.AdminAccessMissing);
     }
-
-    private static (HttpMethod Method, string Path)[] ReadAdminOperations(ApiHost api) =>
-        [
-            .. api
-                .Services.GetRequiredService<EndpointDataSource>()
-                .Endpoints.OfType<RouteEndpoint>()
-                .Where(endpoint => new PathString(endpoint.RoutePattern.RawText).StartsWithSegments(AdminPath, StringComparison.OrdinalIgnoreCase))
-                .SelectMany(endpoint =>
-                    (endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods ?? [HttpMethods.Get]).Select(method =>
-                        (new HttpMethod(method), Regex.Replace(endpoint.RoutePattern.RawText!, @"\{[^}]+\}", Guid.NewGuid().ToString()))
-                    )
-                ),
-        ];
 
     private static async Task<HttpStatusCode> GetStatusCodeAsync(ApiHost api, string path, string token)
     {
