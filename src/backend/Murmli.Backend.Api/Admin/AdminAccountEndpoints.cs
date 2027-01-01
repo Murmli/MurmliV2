@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+using Murmli.Backend.Api.Credits;
 using Murmli.Backend.Api.Problems;
 using Murmli.Backend.Api.Sharing;
 using Murmli.Backend.Api.Users;
@@ -12,6 +13,8 @@ namespace Murmli.Backend.Api.Admin;
 
 internal static class AdminAccountEndpoints
 {
+    private const int BookingsPerPage = 50;
+
     private const int MaximumAmount = 1_000_000;
 
     private const int MaximumReasonLength = 200;
@@ -72,6 +75,53 @@ internal static class AdminAccountEndpoints
                         correction.CorrectedBy
                     )),
                 ]
+            )
+        );
+    }
+
+    public static async Task<IResult> ListCreditBookingsAsync(
+        HttpContext httpContext,
+        [FromBody] AdminCreditBookingsRequest? request,
+        [FromServices] AdminAccountReader reader,
+        [FromServices] CreditLedger creditLedger,
+        CancellationToken cancellationToken
+    )
+    {
+        CreditBookingPosition? before = null;
+        if (
+            request?.AccountId is not { } accountId
+            || (request.Cursor is not null && !CreditBookingCursor.TryDecode(request.Cursor, out before))
+        )
+        {
+            return CommonProblems.InvalidRequest();
+        }
+
+        // One more than the page shows whether another page follows
+        var entries = await creditLedger.GetOwnBookingsAsync(accountId, before, BookingsPerPage + 1, cancellationToken);
+        // Last, otherwise an account deleted in between looks as if it had no bookings
+        if (await reader.FindAsync(accountId, cancellationToken) is not { } account)
+        {
+            return AccountMissing(accountId, GetOwnAccountId(httpContext));
+        }
+
+        return TypedResults.Ok(
+            new AdminCreditBookingsResponse(
+                account,
+                [
+                    .. entries
+                        .Take(BookingsPerPage)
+                        .Select(entry => new AdminCreditBookingResponse(
+                            entry.Booking.Kind,
+                            entry.Booking.Cause,
+                            entry.Booking.ActionKind,
+                            entry.Booking.Amount,
+                            entry.Booking.BookedAt.ToUnixTimeMilliseconds(),
+                            entry.IsOrderedByOther,
+                            entry.CorrectionReason,
+                            entry.CorrectedBy
+                        )),
+                ],
+                entries.Count > BookingsPerPage ? CreditBookingCursor.Encode(entries[BookingsPerPage - 1].Booking) : null
             )
         );
     }

@@ -303,6 +303,8 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
         AssertDescribedOperation(changeLock, ["200", "400", "403", "404", "409", "410", "503"]);
         var readAiUsage = paths.GetProperty(AdminAccountSteps.AiUsagePath).GetProperty("post");
         AssertDescribedOperation(readAiUsage, ["200", "400", "403", "404", "410", "503"]);
+        var listBookings = paths.GetProperty(AdminAccountSteps.BookingsPath).GetProperty("post");
+        AssertDescribedOperation(listBookings, ["200", "400", "403", "404", "410", "503"]);
         var readSubscriptions = paths.GetProperty(AdminAccountSteps.SubscriptionsPath).GetProperty("post");
         AssertDescribedOperation(readSubscriptions, ["200", "400", "403", "404", "410", "503"]);
         var refreshSubscriptions = paths.GetProperty(AdminAccountSteps.SubscriptionRefreshesPath).GetProperty("post");
@@ -319,6 +321,7 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
                 readLock,
                 changeLock,
                 readAiUsage,
+                listBookings,
                 readSubscriptions,
                 refreshSubscriptions,
             ],
@@ -339,6 +342,8 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
         Assert.True(schemas.TryGetProperty("AdminLockChangeRequest", out _));
         Assert.True(schemas.TryGetProperty("AdminAccountAiUsageRequest", out _));
         Assert.True(schemas.TryGetProperty("AdminAccountAiUsageResponse", out _));
+        Assert.True(schemas.TryGetProperty("AdminCreditBookingsRequest", out _));
+        Assert.True(schemas.TryGetProperty("AdminCreditBookingsResponse", out _));
         Assert.True(schemas.TryGetProperty("AdminAccountSubscriptionsResponse", out _));
         Assert.True(schemas.TryGetProperty("AdminSubscriptionRefreshResponse", out _));
         Assert.True(schemas.TryGetProperty("AiModelPriceListResponse", out _));

@@ -132,6 +132,48 @@ public sealed class CreditLedger
             .ToListAsync(cancellationToken);
     }
 
+    // Of the own balance, also of a member of a shared subscription, with the orders of everyone it pays for. For the admin area only: the app
+    // shows neither the orders of others nor the reason and the author of a correction
+    public async Task<IReadOnlyList<OwnCreditBookingEntry>> GetOwnBookingsAsync(
+        Guid accountId,
+        CreditBookingPosition? before,
+        int count,
+        CancellationToken cancellationToken = default
+    )
+    {
+        // Books the due expiries, as for the app
+        await GetOpenLotsAsync(accountId, cancellationToken);
+        var bookings = context.Set<CreditBooking>().Where(booking => booking.AccountId == accountId && booking.Amount != 0);
+        return await TakePage(bookings, before, count)
+            .LeftJoin(
+                context.Set<CreditCorrection>(),
+                booking => booking.Id,
+                correction => correction.BookingId,
+                (booking, correction) => new { Booking = booking, Correction = correction }
+            )
+            .LeftJoin(
+                context.Users,
+                entry => entry.Correction!.AuthorAccountId,
+                author => author.Id,
+                (entry, author) =>
+                    new OwnCreditBookingEntry(
+                        new CreditBookingEntry(
+                            entry.Booking.Id,
+                            (string)(object)entry.Booking.Kind,
+                            (string?)(object?)entry.Booking.Cause,
+                            (string?)(object?)entry.Booking.ActionKind,
+                            entry.Booking.Amount,
+                            entry.Booking.BookedAt
+                        ),
+                        // An order without an account is one of a deleted member
+                        entry.Booking.ActionKind != null && entry.Booking.OrderingAccountId != accountId,
+                        entry.Correction == null ? null : entry.Correction.Reason,
+                        author == null ? null : author.DisplayName
+                    )
+            )
+            .ToListAsync(cancellationToken);
+    }
+
     // The callback may run again. It writes through the same context without saving, so its changes and the bookings commit together.
     // False if the account is gone or its deletion has begun
     public Task<bool> ExecuteAsync(

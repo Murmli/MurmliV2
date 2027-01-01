@@ -83,6 +83,8 @@ public class AdminAccountTelemetryTests(PostgresFixture postgres)
             var credits = await admin.ReadAccountCreditsAsync(accountId);
             Assert.Equal(balance, credits.Account.Balance);
             Assert.Equal([-deduction, credit], credits.Corrections.Select(correction => correction.Amount).Order());
+            var bookings = (await admin.ReadAccountBookingsAsync(accountId)).Bookings;
+            Assert.Equal([null, bookedReason, bookedReason], bookings.Select(booking => booking.Reason).Order());
             await AssertAnswerAsync(admin.GetAccountAiUsageAsync(accountId), HttpStatusCode.OK);
             var subscription = RevenueCatSteps.CreateSubscription("sub1", 0, 30);
             subscription["product_id"] = product;
@@ -116,6 +118,7 @@ public class AdminAccountTelemetryTests(PostgresFixture postgres)
             activities,
             accountId,
             AdminAccountSteps.AiUsagePath,
+            AdminAccountSteps.BookingsPath,
             AdminAccountSteps.CorrectionsPath,
             AdminAccountSteps.CreditsPath,
             AdminAccountSteps.SearchPath,

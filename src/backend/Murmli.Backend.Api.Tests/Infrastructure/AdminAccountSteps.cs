@@ -11,6 +11,8 @@ internal static class AdminAccountSteps
 
     public const string CreditsPath = "/v1/admin/accounts/credits";
 
+    public const string BookingsPath = "/v1/admin/accounts/credit-bookings";
+
     public const string CorrectionsPath = "/v1/admin/accounts/credit-corrections";
 
     public const string AiUsagePath = "/v1/admin/accounts/ai-usage";
@@ -50,6 +52,12 @@ internal static class AdminAccountSteps
 
     public static Task<AdminAccountCreditsResponse> ReadAccountCreditsAsync(this SyncTestDevice device, Guid accountId) =>
         device.GetAccountCreditsAsync(accountId).ReadBodyAsync<AdminAccountCreditsResponse>();
+
+    public static Task<HttpResponseMessage> GetAccountBookingsAsync(this SyncTestDevice device, Guid accountId, string? cursor = null) =>
+        device.PostAsync(BookingsPath, JsonContent.Create(new { accountId, cursor }));
+
+    public static Task<AdminCreditBookingsResponse> ReadAccountBookingsAsync(this SyncTestDevice device, Guid accountId, string? cursor = null) =>
+        device.GetAccountBookingsAsync(accountId, cursor).ReadBodyAsync<AdminCreditBookingsResponse>();
 
     public static Task<HttpResponseMessage> CorrectCreditsAsync(
         this SyncTestDevice device,

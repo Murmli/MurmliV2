@@ -142,10 +142,12 @@ public class AdminAccountEndpointsTests(PostgresFixture postgres) : IClassFixtur
         var hitsOfId = await admin.FindAccountsAsync(accountId.ToString());
         var hitsOfName = await admin.FindAccountsAsync(state == "unknown" ? "Berta" : "Anna");
         using var credits = await admin.GetAccountCreditsAsync(accountId);
+        using var bookings = await admin.GetAccountBookingsAsync(accountId);
         using var correction = await admin.CorrectCreditsAsync(accountId, 5);
 
         Assert.All([hitsOfId, hitsOfName], result => Assert.Equal((0, false), (result.Accounts.Count, result.HasMore)));
         await AssertProblemWithoutValuesAsync(credits, HttpStatusCode.NotFound, TestProblemTypes.AccountNotFound);
+        await AssertProblemWithoutValuesAsync(bookings, HttpStatusCode.NotFound, TestProblemTypes.AccountNotFound);
         await AssertProblemWithoutValuesAsync(correction, HttpStatusCode.NotFound, TestProblemTypes.AccountNotFound);
         Assert.Empty((await CreditQueries.ReadAsync(api, accountId)).Corrections);
     }
@@ -184,6 +186,177 @@ public class AdminAccountEndpointsTests(PostgresFixture postgres) : IClassFixtur
             $$"""{"account":{"accountId":"{{device.AccountId}}","displayName":"Anna","createdAt":{{Start.ToUnixTimeMilliseconds()}},"balance":20,"isPaidByOther":false,"isRefundLocked":false,"isLocked":false},"corrections":[{"amount":-15,"reason":"second reason","bookedAt":{{Start.AddMinutes(1).ToUnixTimeMilliseconds()}},"authorDisplayName":"Berta"},{"amount":5,"reason":"first reason","bookedAt":{{Start.ToUnixTimeMilliseconds()}},"authorDisplayName":null}]}""",
             await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)
         );
+    }
+
+    [Fact]
+    public async Task ListCreditBookings_OrderAndCorrections_ReturnsThemNewestFirstWithoutTheIdsOfTheAuthors()
+    {
+        await using var api = await StartApiAsync();
+        var admin = await SignInAdminAsync(api);
+        var formerAdmin = await SignInAdminAsync(api);
+        await admin.SetDisplayNameAsync("Berta").SucceedAsync();
+        var device = await AdminAccountSteps.SignInAsync(api, "Anna");
+        api.TimeProvider.Advance(TimeSpan.FromMinutes(1));
+        await CreditSteps.DebitAsync(api, device.AccountId, "order", 4);
+        api.TimeProvider.Advance(TimeSpan.FromMinutes(1));
+        await formerAdmin.CorrectCreditsAsync(device.AccountId, 5, "first reason").SucceedAsync();
+        api.TimeProvider.Advance(TimeSpan.FromMinutes(1));
+        await admin.CorrectCreditsAsync(device.AccountId, -15, "second reason").SucceedAsync();
+        Assert.Equal(HttpStatusCode.NoContent, await api.DeleteMeAsync(formerAdmin.AuthUserId));
+
+        using var response = await admin.GetAccountBookingsAsync(device.AccountId);
+
+        Assert.Equal(
+            $$"""{"account":{"accountId":"{{device.AccountId}}","displayName":"Anna","createdAt":{{ToMilliseconds(0)}},"balance":16,"isPaidByOther":false,"isRefundLocked":false,"isLocked":false},"bookings":[{"kind":"correction","cause":null,"actionKind":null,"amount":-15,"bookedAt":{{ToMilliseconds(3)}},"isOrderedByOther":false,"reason":"second reason","authorDisplayName":"Berta"},{"kind":"correction","cause":null,"actionKind":null,"amount":5,"bookedAt":{{ToMilliseconds(2)}},"isOrderedByOther":false,"reason":"first reason","authorDisplayName":null},{"kind":"debit","cause":null,"actionKind":"refineShoppingListItem","amount":-4,"bookedAt":{{ToMilliseconds(1)}},"isOrderedByOther":false,"reason":null,"authorDisplayName":null},{"kind":"startingCredits","cause":null,"actionKind":null,"amount":30,"bookedAt":{{ToMilliseconds(0)}},"isOrderedByOther":false,"reason":null,"authorDisplayName":null}],"nextCursor":null}""",
+            await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)
+        );
+
+        static long ToMilliseconds(int minutes) => Start.AddMinutes(minutes).ToUnixTimeMilliseconds();
+    }
+
+    [Fact]
+    public async Task ListCreditBookings_SeveralPages_ReturnsEachBookingOnceNewestFirst()
+    {
+        await using var api = await StartApiAsync();
+        var admin = await SignInAdminAsync(api);
+        for (var amount = 1; amount <= 60; amount++)
+        {
+            api.TimeProvider.Advance(TimeSpan.FromMinutes(1));
+            await CreditSteps.CorrectAsync(api, admin.AccountId, $"correction-{amount}", amount, $"reason {amount}");
+        }
+
+        var first = await admin.ReadAccountBookingsAsync(admin.AccountId);
+        var second = await admin.ReadAccountBookingsAsync(admin.AccountId, first.NextCursor);
+
+        Assert.Equal(50, first.Bookings.Count);
+        Assert.Null(second.NextCursor);
+        Assert.Equal(
+            [.. Enumerable.Range(1, 60).Reverse().Select(amount => (amount, $"reason {amount}")), (StartingCredits, null)],
+            first.Bookings.Concat(second.Bookings).Select(booking => (booking.Amount, booking.Reason))
+        );
+        Assert.Equal(second.Account.Balance, first.Bookings.Concat(second.Bookings).Sum(booking => booking.Amount));
+    }
+
+    [Fact]
+    public async Task ListCreditBookings_PayerOfASharedSubscription_MarksTheOrdersOfOthersAndExplainsTheBalance()
+    {
+        await using var api = await SharedSubscriptionSteps.StartAsync(connectionString);
+        var admin = await SignInAdminAsync(api);
+        var (payer, members) = await SharedSubscriptionSteps.SignInSharedAsync(api, memberCount: 2);
+        await CreditSteps.DebitAsync(api, payer.AccountId, "order", 1);
+        await CreditSteps.DebitAsync(api, members[0].AccountId, "order", 2);
+        await CreditSteps.ReverseAsync(api, members[0].AccountId, "order");
+        await CreditSteps.DebitAsync(api, members[1].AccountId, "order", 3);
+        Assert.Equal(HttpStatusCode.NoContent, await api.DeleteMeAsync(members[1].AuthUserId));
+
+        var page = await admin.ReadAccountBookingsAsync(payer.AccountId);
+
+        Assert.Equal(
+            [(-3, true), (-2, true), (-1, false), (2, true)],
+            page.Bookings.Where(booking => booking.ActionKind is not null).Select(booking => (booking.Amount, booking.IsOrderedByOther)).Order()
+        );
+        Assert.DoesNotContain(page.Bookings, booking => booking is { ActionKind: null, IsOrderedByOther: true });
+        Assert.Equal(page.Account.Balance, page.Bookings.Sum(booking => booking.Amount));
+    }
+
+    [Fact]
+    public async Task ListCreditBookings_MemberOfASharedSubscription_ReturnsThoseOfItsOwnBalance()
+    {
+        await using var api = await SharedSubscriptionSteps.StartAsync(connectionString, $$"""{"StartingCredits":{{StartingCredits}}}""");
+        var admin = await SignInAdminAsync(api);
+        var (_, members) = await SharedSubscriptionSteps.SignInSharedAsync(api, memberCount: 1);
+        await CreditSteps.DebitAsync(api, members[0].AccountId, "paid by the payer", 2);
+        await CreditSteps.CorrectAsync(api, members[0].AccountId, "credit", 12);
+
+        var page = await admin.ReadAccountBookingsAsync(members[0].AccountId);
+
+        Assert.Equal((12, true), (page.Account.Balance, page.Account.IsPaidByOther));
+        Assert.Equal([-StartingCredits, 12, StartingCredits], page.Bookings.Select(booking => booking.Amount).Order());
+    }
+
+    [Fact]
+    public async Task ListCreditBookings_ExpiryDueButNotBooked_ReturnsIt()
+    {
+        await using var api = await StartApiAsync();
+        var admin = await SignInAdminAsync(api);
+        var expiresAt = Start.AddDays(1);
+        await CreditSteps.GrantAsync(api, admin.AccountId, "quota", 10, expiresAt);
+        api.TimeProvider.SetUtcNow(expiresAt.AddHours(1));
+
+        var page = await admin.ReadAccountBookingsAsync(admin.AccountId);
+
+        Assert.Equal(StartingCredits, page.Account.Balance);
+        Assert.Equal(("expiry", "date", -10, expiresAt.ToUnixTimeMilliseconds()), GetExpiry(page.Bookings[0]));
+        Assert.Equal(page.Account.Balance, page.Bookings.Sum(booking => booking.Amount));
+
+        static (string, string?, int, long) GetExpiry(AdminCreditBookingResponse booking) =>
+            (booking.Kind, booking.Cause, booking.Amount, booking.BookedAt);
+    }
+
+    [Fact]
+    public async Task ListCreditBookings_ExpiryWithoutChangeOfBalance_IsNotReturned()
+    {
+        await using var api = await StartApiAsync();
+        var admin = await SignInAdminAsync(api);
+        await CreditSteps.DebitAsync(api, admin.AccountId, "order", StartingCredits);
+        await CreditSteps.ExpireStartingCreditsAsync(api, admin.AccountId);
+        Assert.Contains((await CreditQueries.ReadAsync(api, admin.AccountId)).Bookings, booking => booking.Amount == 0);
+
+        var page = await admin.ReadAccountBookingsAsync(admin.AccountId);
+
+        Assert.Equal(["debit", "startingCredits"], page.Bookings.Select(booking => booking.Kind).Order());
+    }
+
+    [Fact]
+    public async Task ListCreditBookings_KindsOfNewerVersion_AreReturnedAsStored()
+    {
+        await using var api = await StartApiAsync();
+        var admin = await SignInAdminAsync(api);
+        await Administration.SetCreditBookingKindsAsync(admin.AccountId, "futureKind", "futureCause", "futureAction");
+
+        var booking = Assert.Single((await admin.ReadAccountBookingsAsync(admin.AccountId)).Bookings);
+
+        Assert.Equal(("futureKind", "futureCause", "futureAction"), (booking.Kind, booking.Cause, booking.ActionKind));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("{}")]
+    [InlineData("""{"cursor":null}""")]
+    [InlineData("""{"accountId":"ACCOUNT","cursor":""}""")]
+    [InlineData("""{"accountId":"ACCOUNT","cursor":"no cursor"}""")]
+    public async Task ListCreditBookings_AccountMissingOrCursorUnreadable_ReturnsInvalidRequest(string? body)
+    {
+        await using var api = await StartApiAsync();
+        var admin = await SignInAdminAsync(api);
+
+        using var response = await admin.PostJsonAsync(AdminAccountSteps.BookingsPath, body?.Replace("ACCOUNT", admin.AccountId.ToString()));
+
+        await AssertProblemWithoutValuesAsync(response, HttpStatusCode.BadRequest, TestProblemTypes.InvalidRequest);
+    }
+
+    [Theory]
+    [InlineData(true, HttpStatusCode.Gone, TestProblemTypes.AccountGone)]
+    [InlineData(false, HttpStatusCode.NotFound, TestProblemTypes.AccountNotFound)]
+    public async Task ListCreditBookings_DeletionStartsWhileReading_TellsTheOwnFromAnotherAccount(
+        bool isOwnAccount,
+        HttpStatusCode expectedStatusCode,
+        string expectedProblemType
+    )
+    {
+        await using var api = await StartApiAsync();
+        var admin = await SignInAdminAsync(api);
+        var accountId = isOwnAccount ? admin.AccountId : await api.GetMeAsync(SyncTestDevice.CreateAuthUserId());
+        await using var bookings = await Administration.LockCreditBookingsTableAgainstReadsAsync();
+        var page = admin.GetAccountBookingsAsync(accountId);
+        await Administration.WaitForLockWaitersAsync(1);
+        await using var deletionMarker = await Administration.BeginUserDeletionMarkerAsync(accountId);
+        await deletionMarker.CommitAsync();
+
+        await bookings.CommitAsync();
+
+        using var response = await page;
+        await AssertProblemWithoutValuesAsync(response, expectedStatusCode, expectedProblemType);
     }
 
     [Fact]
