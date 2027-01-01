@@ -17,9 +17,8 @@ import { isAccountMissing } from "./account-missing";
 import { AccountStore } from "./account-store";
 
 interface AccountProperty<Details> {
-	/** The endpoints below `/v1/admin/accounts`. A change answers like a read. */
-	readonly readPath: string;
-	readonly changePath: string;
+	/** Of the read below `/v1/admin/accounts`. A change goes to the same path with `-changes` and answers alike. */
+	readonly path: string;
 	readonly conflictTypes: readonly string[];
 	/** For a property that the other pages of the account show as well. */
 	readonly readAccount?: (details: Details) => Partial<Account>;
@@ -34,8 +33,7 @@ interface AccountPropertyState<Details> {
 
 /** Something about an account that a person switches on and off, such as its role, with its history. */
 export function withAccountProperty<Details>({
-	readPath,
-	changePath,
+	path,
 	conflictTypes,
 	readAccount,
 }: AccountProperty<Details>) {
@@ -53,9 +51,9 @@ export function withAccountProperty<Details>({
 				url = `${inject(CONFIGURATION).apiOrigin}/v1/admin/accounts`,
 				destroyRef = inject(DestroyRef),
 			) => {
-				const send = (path: string, change?: object) =>
+				const send = (endpoint: string, change?: object) =>
 					http
-						.post<Details>(`${url}/${path}`, {
+						.post<Details>(`${url}/${endpoint}`, {
 							accountId: accountStore.account()?.accountId,
 							...change,
 						})
@@ -78,7 +76,7 @@ export function withAccountProperty<Details>({
 				const refresh = sequential(async () => {
 					patchState(store, { isLoading: true });
 					try {
-						const details = await firstValueFrom(send(readPath));
+						const details = await firstValueFrom(send(path));
 						patchState(store, { details, isLoading: false, hasFailed: false });
 						return true;
 					} catch (error) {
@@ -102,7 +100,7 @@ export function withAccountProperty<Details>({
 						isStored: (details: Details) => boolean,
 					) {
 						const outcome = await storeChange({
-							request: send(changePath, change),
+							request: send(`${path}-changes`, change),
 							conflictTypes,
 							refresh,
 							isStored: () => {

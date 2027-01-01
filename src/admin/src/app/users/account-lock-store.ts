@@ -5,8 +5,7 @@ import { withAccountProperty } from "./account-property";
 // Provided by the page, so every visit starts with the current lock
 export const AccountLockStore = signalStore(
 	withAccountProperty<WholeAccountLockDetails>({
-		readPath: "lock",
-		changePath: "lock-changes",
+		path: "lock",
 		conflictTypes: ["account-lock-changed", "account-has-admin-role"],
 		readAccount: ({ isLocked }) => ({ isLocked }),
 	}),

@@ -5,8 +5,7 @@ import { withAccountProperty } from "./account-property";
 // Provided by the page, so every visit starts with the current lock
 export const AccountAiLockStore = signalStore(
 	withAccountProperty<AccountLockDetails>({
-		readPath: "ai-lock",
-		changePath: "ai-lock-changes",
+		path: "ai-lock",
 		conflictTypes: ["ai-lock-changed"],
 	}),
 	withMethods((store) => ({
