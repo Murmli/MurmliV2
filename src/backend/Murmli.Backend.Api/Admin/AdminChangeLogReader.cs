@@ -14,7 +14,7 @@ internal sealed class AdminChangeLogReader(MurmliDbContext context, AdminAccount
     private const int EntriesPerPage = 50;
 
     private IReadOnlyDictionary<string, IQueryable<LoggedChange>> ChangesByArea =>
-        new Dictionary<string, IQueryable<LoggedChange>>
+        field ??= new Dictionary<string, IQueryable<LoggedChange>>
         {
             [AdminChangeLogArea.BillingSettings] = context
                 .Set<BillingSettingChange>()
