@@ -9,9 +9,16 @@ export const AccountListsStore = signalStore(
 	withProps(() => {
 		const url = `${inject(CONFIGURATION).apiOrigin}/v1/admin/accounts`;
 		const admins = httpResource<ListedAccounts>(() => `${url}/admins`);
-		return { _admins: admins, admins: admins.asReadonly() };
+		const aiLocked = httpResource<ListedAccounts>(() => `${url}/ai-locked`);
+		return {
+			_admins: admins,
+			_aiLocked: aiLocked,
+			admins: admins.asReadonly(),
+			aiLocked: aiLocked.asReadonly(),
+		};
 	}),
-	withMethods(({ _admins }) => ({
+	withMethods(({ _admins, _aiLocked }) => ({
 		reloadAdmins: () => _admins.reload(),
+		reloadAiLocked: () => _aiLocked.reload(),
 	})),
 );

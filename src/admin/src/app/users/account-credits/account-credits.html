@@ -27,7 +27,7 @@
 		@if (store.isLocked()) {
 			<div hlmCardContent>
 				@if (status() === "locked") {
-					<p role="alert" appMessage="error" class="mb-3">Das Konto wurde inzwischen gesperrt. Es wurde nichts gebucht.</p>
+					<p role="alert" appMessage="error" class="mb-3">Das Konto ist inzwischen nach einer Erstattung gesperrt. Es wurde nichts gebucht.</p>
 				}
 				<p appMessage="warning" class="warning-box">
 					Dieses Konto ist nach einer Erstattung gesperrt. Solange lassen sich seine Credits nicht korrigieren.
@@ -86,27 +86,7 @@
 								<p role="alert" appMessage="error" [id]="amountField.name() + '-error'">Gib eine ganze Zahl von 1 bis {{ describeAmount(maximumAmount) }} ein.</p>
 							}
 						</div>
-						@let reasonField = correctionForm.reason();
-						@let hasReasonError = (isRefused() || reasonField.dirty()) && reasonField.invalid();
-						<div class="flex flex-col gap-2">
-							<label hlmLabel class="flex-col items-stretch">
-								Begründung
-								<input type="text" autocomplete="off" class="field" [formField]="correctionForm.reason" [attr.aria-invalid]="hasReasonError" [attr.aria-describedby]="reasonField.name() + '-hint' + (hasReasonError ? ' ' + reasonField.name() + '-error' : '')">
-							</label>
-							<p class="text-muted-foreground" [id]="reasonField.name() + '-hint'">Sie ist nur hier im Admin-Bereich zu sehen.</p>
-							@if (hasReasonError) {
-								<p role="alert" appMessage="error" [id]="reasonField.name() + '-error'">
-									@switch (reasonField.errors()[0].kind) {
-										@case ("missing") {
-											Gib eine Begründung ein.
-										}
-										@case ("too-long") {
-											Die Begründung darf höchstens {{ maximumReasonLength }} Zeichen haben.
-										}
-									}
-								</p>
-							}
-						</div>
+						<app-reason-field hint="Sie ist nur hier im Admin-Bereich zu sehen." [field]="correctionForm.reason" [isRefused]="isRefused()" />
 						@switch (status()) {
 							@case ("checking") {
 								<app-progress-message>Der aktuelle Kontostand wird geladen.</app-progress-message>

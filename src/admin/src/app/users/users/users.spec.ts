@@ -1,19 +1,12 @@
 import { Location } from "@angular/common";
-import {
+import type {
 	HttpTestingController,
-	type TestRequest,
+	TestRequest,
 } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
 import { Router } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
-import {
-	accessUrl,
-	accountUrl,
-	apiOrigin,
-	createAccessToken,
-	provideBackend,
-	tokenUrl,
-} from "../../../testing/backend";
+import { apiOrigin, signIn } from "../../../testing/backend";
 import {
 	answer,
 	click,
@@ -26,8 +19,6 @@ import {
 	refuse,
 	settle,
 } from "../../../testing/page";
-import { AdminAccess } from "../../session/admin-access";
-import { Session } from "../../session/session";
 import type {
 	Account,
 	AccountSearchResult,
@@ -37,7 +28,9 @@ import type {
 
 describe("Users", () => {
 	const accountsUrl = `${apiOrigin}/v1/admin/accounts`;
-	const adminsUrl = `${accountsUrl}/admins`;
+	const listUrls = ["admins", "ai-locked"].map(
+		(list) => `${accountsUrl}/${list}`,
+	);
 	const account: Account = {
 		accountId: "3f1c0f5e-0000-4000-8000-000000000001",
 		displayName: "Erika Beispiel",
@@ -52,32 +45,24 @@ describe("Users", () => {
 
 	beforeEach(async () => {
 		vi.useFakeTimers();
-		TestBed.configureTestingModule({ providers: provideBackend() });
-		backend = TestBed.inject(HttpTestingController);
-		TestBed.inject(AdminAccess);
-		void TestBed.inject(Session).restore();
-		backend.expectOne(tokenUrl).flush({ token: createAccessToken() });
-		await settle();
-		backend.expectOne(accountUrl).flush({ id: ownAccountId });
-		await settle();
-		backend
-			.expectOne(accessUrl)
-			.flush(null, { status: 204, statusText: "No Content" });
+		backend = await signIn(ownAccountId);
 		const harness = await RouterTestingHarness.create("/user");
 		page = harness.fixture.nativeElement;
 		TestBed.inject(Router).setUpLocationChangeListener();
 		await settle();
-		await answer(expectAdmins(), { accounts: [] });
+		for (const url of listUrls) {
+			await answer(backend.expectOne(url), { accounts: [] });
+		}
 	});
 
 	afterEach(() => {
 		vi.useRealTimers();
 		// Every return to the search asks for them again
-		backend.match(adminsUrl);
+		for (const url of listUrls) {
+			backend.match(url);
+		}
 		backend.verify();
 	});
-
-	const expectAdmins = () => backend.expectOne(adminsUrl);
 
 	const expectSearch = () => backend.expectOne(`${accountsUrl}/search`);
 
@@ -305,11 +290,20 @@ describe("Users", () => {
 		);
 	});
 
-	describe("accounts with access", () => {
+	describe.each([
+		{ heading: "Konten mit Zugang", path: "admins" },
+		{ heading: "Konten mit gesperrter KI", path: "ai-locked" },
+	])("list: $heading", ({ heading, path }) => {
+		const expectList = () => backend.expectOne(`${accountsUrl}/${path}`);
+
 		const readList = () =>
-			Array.from(page.querySelectorAll("app-account-list li"), (entry) =>
-				readTexts("p", entry),
-			);
+			Array.from(page.querySelectorAll("app-account-list"))
+				.filter((list) => readTexts("h2", list)[0] === heading)
+				.flatMap((list) =>
+					Array.from(list.querySelectorAll("li"), (entry) =>
+						readTexts("p", entry),
+					),
+				);
 
 		async function returnToSearch(): Promise<void> {
 			await open(`/user/${account.accountId}`);
@@ -317,13 +311,16 @@ describe("Users", () => {
 			await click("Anderes Konto wählen");
 		}
 
-		it("lists all of them anew on every visit, and an entry leads to the account", async () => {
+		it("shows all accounts anew on every visit, and an entry leads to the account", async () => {
 			const twin = "3f1c0f5e-0000-4000-8000-000000000002";
 			await returnToSearch();
 
-			expect(readTexts("[role=status]")).toEqual(["Die Liste wird geladen."]);
+			expect(readTexts("[role=status]")).toEqual([
+				"Die Liste wird geladen.",
+				"Die Liste wird geladen.",
+			]);
 
-			await answer(expectAdmins(), {
+			await answer(expectList(), {
 				accounts: [
 					{ accountId: account.accountId, displayName: "Erika Beispiel" },
 					{ accountId: twin, displayName: null },
@@ -342,10 +339,10 @@ describe("Users", () => {
 			await showAccount({ accountId: twin });
 		});
 
-		it("offers a retry when they cannot be loaded, and the search goes on", async () => {
-			const retry = "Liste erneut laden: Konten mit Zugang";
+		it("offers a retry when it cannot be loaded, and the search goes on", async () => {
+			const retry = `Liste erneut laden: ${heading}`;
 			await returnToSearch();
-			await refuse(expectAdmins(), 503);
+			await refuse(expectList(), 503);
 
 			expect(readAlerts()).toEqual(["Die Liste konnte nicht geladen werden."]);
 
@@ -359,13 +356,19 @@ describe("Users", () => {
 
 			expect(readAlerts()).toEqual([]);
 
-			await answer(expectAdmins(), {
+			await answer(expectList(), {
 				accounts: [{ accountId: ownAccountId, displayName: "Max Muster" }],
 			} satisfies ListedAccounts);
 
 			expect(readList()).toEqual([["Max Muster", ownAccountId]]);
-			expect(document.activeElement?.textContent).toBe("Konten mit Zugang");
+			expect(document.activeElement?.textContent).toBe(heading);
 		});
+	});
+
+	it("says when the AI is locked for no account", () => {
+		expect(readTexts("app-account-list li")).toContain(
+			"Gerade ist für kein Konto die KI gesperrt.",
+		);
 	});
 
 	describe("account", () => {

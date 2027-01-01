@@ -8,7 +8,6 @@ import {
 } from "@angular/core";
 import { HlmButtonImports } from "@spartan-ng/helm/button";
 import { HlmCardImports } from "@spartan-ng/helm/card";
-import { Session } from "../../session/session";
 import { ChangeHistory } from "../../shared/change-history/change-history";
 import { ConfirmDialog } from "../../shared/confirm-dialog/confirm-dialog";
 import { replaceLostFocusAfter } from "../../shared/lost-focus";
@@ -35,15 +34,7 @@ import { AccountStore } from "../account-store";
 })
 export class AccountRole {
 	protected readonly store = inject(AccountRoleStore);
-	protected readonly account = inject(AccountStore).account;
-	private readonly session = inject(Session);
-	protected readonly isOwnAccount = computed(() => {
-		const state = this.session.state();
-		return (
-			state.status === "signed-in" &&
-			state.accountId === this.account()?.accountId
-		);
-	});
+	protected readonly accountStore = inject(AccountStore);
 	protected readonly status = signal<
 		"idle" | "saving" | "granted" | "revoked" | "missing" | ChangeFailure
 	>("idle");

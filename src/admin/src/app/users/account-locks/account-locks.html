@@ -1,0 +1,29 @@
+<app-account-lock
+	heading="KI"
+	lockedText="Die KI ist für dieses Konto gesperrt."
+	unlockedText="Die KI ist für dieses Konto nicht gesperrt."
+	lockLabel="KI sperren"
+	liftHeading="Sperre der KI aufheben?"
+	[store]="aiLock"
+	[isBlocked]="accountStore.isOwnAccount()"
+>
+	<p lockEffect>
+		Für dieses Konto startet kein neuer Auftrag an die KI, ein laufender endet noch. Seine Einträge bleiben, wie sie eingegeben wurden, auch die jetzt wartenden. Alles andere geht weiter: anmelden, Listen führen und teilen, das Konto löschen.
+	</p>
+	<p liftEffect>Die KI gilt danach wieder für neue Einträge. Nachgeholt wird nichts.</p>
+	<p blockedReason class="text-muted-foreground">
+		Die KI des eigenen Kontos kannst du weder sperren noch freigeben. So hebt niemand eine Sperre bei sich selbst auf.
+	</p>
+</app-account-lock>
+@if (accountStore.account()?.isRefundLocked) {
+	<section hlmCard class="gap-3">
+		<div hlmCardHeader>
+			<h2 hlmCardTitle class="font-semibold">Nach einer Erstattung</h2>
+		</div>
+		<div hlmCardContent>
+			<p appMessage="warning">
+				Unabhängig von einer Sperre von Hand ist dieses Konto nach einer Erstattung gesperrt. Diese Sperre lässt sich hier nicht aufheben.
+			</p>
+		</div>
+	</section>
+}

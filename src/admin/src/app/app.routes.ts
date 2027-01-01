@@ -8,6 +8,7 @@ import { Settings } from "./settings/settings/settings";
 import { Start } from "./start/start";
 import { AccountCredits } from "./users/account-credits/account-credits";
 import { hasAccountId } from "./users/account-id";
+import { AccountLocks } from "./users/account-locks/account-locks";
 import { AccountPage } from "./users/account-page/account-page";
 import { AccountRole } from "./users/account-role/account-role";
 import { AccountSearch } from "./users/account-search/account-search";
@@ -42,6 +43,7 @@ export const routes: Routes = [
 						],
 					},
 					{ path: "rolle", component: AccountRole, title: "Rolle" },
+					{ path: "sperren", component: AccountLocks, title: "Sperren" },
 				],
 			},
 		],

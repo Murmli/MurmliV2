@@ -1,0 +1,88 @@
+@let lock = store().details();
+<section hlmCard class="gap-3">
+	<div hlmCardHeader>
+		<h2 #headingElement hlmCardTitle tabindex="-1" class="font-semibold outline-none">{{ heading() }}</h2>
+	</div>
+	<div hlmCardContent class="grid items-start gap-6 @5xl/page:grid-cols-2">
+		<div class="flex min-w-0 flex-col items-start gap-4">
+			@if (lock) {
+				<p>{{ lock.isLocked ? lockedText() : unlockedText() }}</p>
+			}
+			@switch (status()) {
+				@case ("locked") {
+					<p role="status" appMessage="success">Die Sperre wurde gesetzt.</p>
+				}
+				@case ("lifted") {
+					<p role="status" appMessage="success">Die Sperre wurde aufgehoben.</p>
+				}
+			}
+			@if (store().hasFailed()) {
+				@if (store().isLoading()) {
+					<app-progress-message>Die Sperre wird geladen.</app-progress-message>
+				} @else if (!lock) {
+					<p role="alert" appMessage="error">Die Sperre konnte nicht geladen werden.</p>
+				} @else {
+					<p role="alert" appMessage="warning">
+						@switch (status()) {
+							@case ("outcome-unknown") {
+								Es ist unklar, ob die Änderung gespeichert wurde. Lade den Stand neu, bevor du es noch einmal versuchst.
+							}
+							@case ("conflict-not-loaded") {
+								Die Sperre wurde inzwischen geändert, der aktuelle Stand konnte aber nicht geladen werden. Es wurde nichts gespeichert.
+							}
+							@default {
+								Die Sperre konnte nicht neu geladen werden. Diese Seite zeigt vielleicht einen alten Stand.
+							}
+						}
+					</p>
+				}
+				<button hlmBtn type="button" variant="outline" [attr.aria-disabled]="store().isLoading()" (click)="load()">{{ lock ? "Stand neu laden" : "Erneut versuchen" }}</button>
+			} @else if (!lock) {
+				<app-progress-message>Die Sperre wird geladen.</app-progress-message>
+			} @else if (isBlocked()) {
+				<ng-content select="[blockedReason]" />
+			} @else {
+				<form [formRoot]="reasonForm" class="flex w-full max-w-xl flex-col gap-4">
+					<app-reason-field hint="In der App sieht die Person sie nie, sie steht nur hier im Admin-Bereich." [field]="reasonForm" [isRefused]="isRefused()" />
+					@switch (status()) {
+						@case ("saving") {
+							<app-progress-message>Die Änderung wird gespeichert.</app-progress-message>
+						}
+						@case ("conflict")
+						@case ("conflict-not-loaded") {
+							<p role="alert" appMessage="warning">
+								Die Sperre wurde inzwischen geändert. Hier steht der aktuelle Stand, es wurde nichts gespeichert. Deine Begründung ist noch da, entscheide neu.
+							</p>
+						}
+						@case ("failed")
+						@case ("rejected") {
+							<p role="alert" appMessage="error">Das Speichern ist fehlgeschlagen. Deine Begründung ist noch da, bitte versuche es erneut.</p>
+						}
+					}
+					<div>
+						<button hlmBtn type="submit" [attr.aria-disabled]="status() === 'saving'">{{ lock.isLocked ? "Sperre aufheben" : lockLabel() }}</button>
+					</div>
+				</form>
+				<app-confirm-dialog [heading]="lock.isLocked ? liftHeading() : lockLabel() + '?'" [confirmLabel]="lock.isLocked ? 'Aufheben' : 'Sperren'">
+					<p class="font-semibold wrap-anywhere">{{ account()?.displayName ?? "Ohne Anzeigenamen" }}</p>
+					<p class="font-mono text-xs/5 break-all text-muted-foreground">{{ account()?.accountId }}</p>
+					<dl class="confirmation-details my-3">
+						<dt>Begründung</dt>
+						<dd>{{ reason().trim() }}</dd>
+					</dl>
+					@if (lock.isLocked) {
+						<ng-content select="[liftEffect]" />
+					} @else {
+						<ng-content select="[lockEffect]" />
+					}
+				</app-confirm-dialog>
+			}
+		</div>
+		@if (lock) {
+			<div class="min-w-0">
+				<h3 class="font-semibold">Verlauf</h3>
+				<app-change-history class="mt-1" [source]="history()" />
+			</div>
+		}
+	</div>
+</section>

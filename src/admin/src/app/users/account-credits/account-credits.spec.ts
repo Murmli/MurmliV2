@@ -506,7 +506,7 @@ describe("AccountCredits", () => {
 			await refuse(await sendCredit(), 409, "credit-balance-locked");
 
 			expect(readAlerts()).toEqual([
-				"Das Konto wurde inzwischen gesperrt. Es wurde nichts gebucht.",
+				"Das Konto ist inzwischen nach einer Erstattung gesperrt. Es wurde nichts gebucht.",
 			]);
 			expect(page.querySelector("form")).toBeNull();
 

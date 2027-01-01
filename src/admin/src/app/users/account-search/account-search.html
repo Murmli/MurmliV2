@@ -67,4 +67,7 @@
 	<p role="alert" appMessage="error" class="mt-6">Die Suche ist fehlgeschlagen.</p>
 	<button hlmBtn type="button" variant="outline" class="mt-4" (click)="store.reload()">Erneut versuchen</button>
 }
-<app-account-list class="mt-6" heading="Konten mit Zugang" [list]="lists.admins" (retried)="lists.reloadAdmins()" />
+<div class="mt-6 grid items-start gap-6 @5xl/page:grid-cols-2">
+	<app-account-list heading="Konten mit Zugang" [list]="lists.admins" (retried)="lists.reloadAdmins()" />
+	<app-account-list heading="Konten mit gesperrter KI" emptyText="Gerade ist für kein Konto die KI gesperrt." [list]="lists.aiLocked" (retried)="lists.reloadAiLocked()" />
+</div>

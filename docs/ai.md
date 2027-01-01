@@ -131,7 +131,7 @@ Jedes Anlegen, Korrigieren und Löschen eines Preises steht im Protokoll `ai.mod
 
 ## KI eines Kontos sperren
 
-Ein Mensch mit Zugang zum Admin-Bereich kann die KI eines einzelnen anderen Kontos sperren und die Sperre wieder aufheben ([#489](https://github.com/Murmli/MurmliV2/issues/489)), über die Endpunkte in [api.md](api.md#sperre-der-ki), je mit einer Begründung. Agents tun das nur lokal und in Tests. Eine Frist hat die Sperre nicht.
+Ein Mensch mit Zugang zum Admin-Bereich kann die KI eines einzelnen anderen Kontos sperren und die Sperre wieder aufheben ([#489](https://github.com/Murmli/MurmliV2/issues/489)), auf der Seite [Sperren](admin.md#sperren) des Kontos oder über die Endpunkte in [api.md](api.md#sperre-der-ki), je mit einer Begründung. Agents tun das nur lokal und in Tests. Eine Frist hat die Sperre nicht.
 
 - Mit der Sperre startet für das Konto kein neuer Auftrag, gleich für welche Funktion der KI, in welcher Liste und wer bezahlt. Es zählt nur das Konto, das den Auftrag auslöst: Einträge anderer Personen bereinigt das Backend weiter, auch in den Listen des gesperrten Kontos.
 - Ein schon gestarteter Auftrag läuft zu Ende, samt seinen Wiederholungen. Als gestartet gilt auch einer, den ein anderes Konto bezahlt und dessen Abbuchung im Augenblick der Sperre gerade festgeschrieben wird.
