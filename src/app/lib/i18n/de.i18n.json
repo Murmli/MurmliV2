@@ -532,6 +532,7 @@
     "unappliedChanges": {
       "general": "Einige Änderungen konnten nicht übernommen werden.",
       "clockAhead": "Einige Änderungen konnten nicht übernommen werden, weil die Uhr deines Geräts vorgeht.",
+      "accountMayNotWrite": "Einige Änderungen konnten nicht übernommen werden, weil das mit deinem Konto gerade nicht geht.",
       "more": "Mehr",
       "clockDialog": {
         "title": "Uhrzeit prüfen",
@@ -795,6 +796,11 @@
       "title": "Gerade keine Credits verfügbar",
       "hint": "Einträge, die du selbst anlegst, bearbeitet die KI deshalb im Moment nicht."
     },
+    "refundLocked": {
+      "title": "Konto gesperrt",
+      "hint": "Dein Konto ist nach einer Erstattung gesperrt.",
+      "history": "Dein Konto ist nach einer Erstattung gesperrt. Deine bisherigen Buchungen siehst du hier weiter."
+    },
     "validity": {
       "section": "Gültigkeit",
       "quota": "Kontingent",
@@ -876,6 +882,23 @@
         "confirm": "Verstanden"
       }
     }
+  },
+  "accountRestriction": {
+    "titles": {
+      "write": "Ändern geht gerade nicht",
+      "share": "Teilen geht gerade nicht",
+      "takeOverOwnership": "Übernehmen geht gerade nicht"
+    },
+    "messages": {
+      "refundLocked": "Dein Konto ist nach einer Erstattung gesperrt.",
+      "purchaseConfirming": "Dein Kauf wird noch bestätigt. Du musst nichts weiter tun.",
+      "withoutSubscription": "Dein Konto hat gerade kein Abo.",
+      "withCredits": "Du nutzt Murmli gerade ohne Abo mit Credits.",
+      "general": "Mit deinem Konto ist das zurzeit nicht möglich."
+    },
+    "toSubscription": "Zum Abo",
+    "toPurchase": "Kauf ansehen",
+    "close": "Schließen"
   },
   "relativeTime": {
     "today": "heute, ${time: DateFormat(\"HH:mm\")}",

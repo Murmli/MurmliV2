@@ -20,3 +20,8 @@ void closeNamedOverlays(NavigatorState navigator, String routeName) {
     (route) => route is! PopupRoute || route.settings.name != routeName,
   );
 }
+
+/// Closes every sheet and dialog above the current page, named or not.
+void closeAllOverlays(NavigatorState navigator) {
+  navigator.popUntil((route) => route is! PopupRoute);
+}
