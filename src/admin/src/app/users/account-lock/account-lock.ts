@@ -16,8 +16,10 @@ import { Message } from "../../shared/message/message";
 import { ProgressMessage } from "../../shared/progress-message/progress-message";
 import { ReasonField } from "../../shared/reason-field/reason-field";
 import { createSwitchForm } from "../../shared/switch-form";
-import type { AccountAiLockStore } from "../account-ai-lock-store";
-import type { AccountLockStore } from "../account-lock-store";
+import type {
+	AccountAiLockStore,
+	AccountLockStore,
+} from "../account-lock-stores";
 import { describeLockChange } from "../account-lock-value";
 import { AccountStore } from "../account-store";
 

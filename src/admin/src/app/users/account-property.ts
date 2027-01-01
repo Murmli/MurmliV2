@@ -16,7 +16,7 @@ import type { Account } from "./account";
 import { isAccountMissing } from "./account-missing";
 import { AccountStore } from "./account-store";
 
-interface AccountProperty<Details> {
+export interface AccountProperty<Details> {
 	/** Of the read below `/v1/admin/accounts`. A change goes to the same path with `-changes` and answers alike. */
 	readonly path: string;
 	readonly conflictTypes: readonly string[];
