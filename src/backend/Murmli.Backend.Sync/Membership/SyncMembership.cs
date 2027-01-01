@@ -462,7 +462,8 @@ public sealed partial class SyncMembership
             return null;
         }
 
-        var joinRejection = (await accessSource.ReadAsync(accountId, cancellationToken)).IsLocked
+        // Not from the query of the joiner, which ran before the lock of the scope
+        var joinRejection = await context.Users.AnyAsync(user => user.Id == accountId && user.IsLocked, cancellationToken)
             ? SyncMembershipRejection.AccountLocked
             : await ReadLimitRejectionAsync(scopeId, root, joiner.ForeignScopeCount, cancellationToken);
         if (await admitAsync(joinRejection, cancellationToken) is { } rejection)

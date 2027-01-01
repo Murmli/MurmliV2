@@ -399,6 +399,7 @@ public sealed partial class SyncAccountLifecycle
                 user.DisplayNameConfirmedAt,
                 user.DisplayNameChangedOn,
                 user.DisplayNameChangeCount,
+                user.IsLocked,
             })
             .SingleOrDefaultAsync(cancellationToken);
         if (personalScope is null || account is null || account.DeletionStartedAt is not null)
@@ -422,7 +423,7 @@ public sealed partial class SyncAccountLifecycle
         else
         {
             // Only for another name: a locked account must still get past the step of the app that confirms the first one
-            if ((await accessSource.ReadAsync(accountId, cancellationToken)).IsLocked)
+            if (account.IsLocked)
             {
                 return new SyncDisplayNameChange(SyncDisplayNameChangeStatus.AccountLocked, NextChangeAt: null);
             }

@@ -37,7 +37,6 @@ internal sealed class AccountAccessSource(MurmliDbContext context, AccountAccess
             access.MayWrite,
             access.MayShare,
             access.MayTakeOverOwnership,
-            access.IsLocked,
             personalScope is null || IsUpToDate(personalScope.Status, access, personalScope.IsAiPaused)
                 ? null
                 : CreateStatusCommand(accountId, personalScope.Id, access, personalScope.IsAiPaused)
