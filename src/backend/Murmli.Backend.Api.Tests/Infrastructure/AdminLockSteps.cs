@@ -14,6 +14,20 @@ internal static class AdminLockSteps
     public static Task<AdminLock.State> ReadLockAsync(this SyncTestDevice device, AdminLock adminLock, Guid accountId) =>
         device.GetLockAsync(adminLock, accountId).ReadBodyAsync<AdminLock.State>();
 
+    public static Task<HttpResponseMessage> ChangeAiLockAsync(
+        this SyncTestDevice device,
+        Guid accountId,
+        bool isLocked,
+        string reason = "made-up reason"
+    ) => device.ChangeLockAsync(AdminLock.Ai, accountId, isLocked, reason);
+
+    public static Task<HttpResponseMessage> ChangeAccountLockAsync(
+        this SyncTestDevice device,
+        Guid accountId,
+        bool isLocked,
+        string reason = "made-up reason"
+    ) => device.ChangeLockAsync(AdminLock.Account, accountId, isLocked, reason);
+
     public static Task<HttpResponseMessage> ChangeLockAsync(
         this SyncTestDevice device,
         AdminLock adminLock,
