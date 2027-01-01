@@ -1,4 +1,5 @@
 import {
+	parseFraction,
 	splitDuration,
 	ticksPerDay,
 	ticksPerHour,
@@ -7,7 +8,6 @@ import {
 } from "../shared/duration";
 import {
 	describeText,
-	parseFraction,
 	parseValue,
 	type SettingKind,
 } from "../shared/setting-value-text";
