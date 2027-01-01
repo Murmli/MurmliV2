@@ -73,7 +73,7 @@ export const ChangeLogStore = signalStore(
 		/** The newest first. Null as long as there is no answer to the filter. */
 		entries: () => {
 			const page = _newestPage();
-			return page && [...page.entries, ..._older().entries];
+			return page && [...page.entries, ..._older.entries()];
 		},
 		isLoading: () => _newest.isLoading(),
 		/** Also while they are loaded again. */
