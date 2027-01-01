@@ -6,9 +6,9 @@ using Microsoft.Extensions.Options;
 using Murmli.Backend.Data;
 using Murmli.Backend.Sync.Configuration;
 
-namespace Murmli.Backend.Api.SharedSubscriptions;
+namespace Murmli.Backend.Api.Database;
 
-internal sealed class SharedSubscriptionUnits(MurmliDbContext context, IOptions<SyncOptions> options)
+internal sealed class DatabaseUnits(MurmliDbContext context, IOptions<SyncOptions> options)
 {
     private readonly string lockTimeout = string.Create(CultureInfo.InvariantCulture, $"{(long)options.Value.LockTimeout.TotalMilliseconds}ms");
 

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Murmli.Backend.Api.Database;
 using Murmli.Backend.Api.Extensions;
 using Murmli.Backend.Billing.Credits;
 using Murmli.Backend.Billing.Settings;
@@ -17,7 +18,7 @@ internal sealed partial class SharedSubscriptionMembership(
     SharedSubscriptionInvitations invitations,
     SyncOperationRunner operationRunner,
     SyncMembership syncMembership,
-    SharedSubscriptionUnits units,
+    DatabaseUnits units,
     BillingSettingsReader settingsReader,
     CreditLedger creditLedger,
     TimeProvider timeProvider,

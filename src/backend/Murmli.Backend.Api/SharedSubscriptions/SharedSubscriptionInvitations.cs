@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Murmli.Backend.Api.Database;
 using Murmli.Backend.Api.Extensions;
 using Murmli.Backend.Billing.Access;
 using Murmli.Backend.Billing.Settings;
@@ -12,7 +13,7 @@ namespace Murmli.Backend.Api.SharedSubscriptions;
 internal sealed partial class SharedSubscriptionInvitations(
     MurmliDbContext context,
     SharedSubscriptionReader reader,
-    SharedSubscriptionUnits units,
+    DatabaseUnits units,
     AccountAccessReader accessReader,
     BillingSettingsReader settingsReader,
     TimeProvider timeProvider,

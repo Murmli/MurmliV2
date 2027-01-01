@@ -34,6 +34,15 @@ internal sealed class AdminAccountReader(MurmliDbContext context, CreditLedger c
         return new AdminAccountSearchResponse(await CreateResponsesAsync([.. users.Take(MaximumHits)], cancellationToken), users.Count > MaximumHits);
     }
 
+    public async Task<IReadOnlyList<AdminAccountNameResponse>> ListAdminsAsync(CancellationToken cancellationToken = default) =>
+        await ActiveUsers
+            .Where(user => user.Roles.Contains(UserRole.Admin))
+            .OrderBy(user => user.DisplayName)
+            .ThenBy(user => user.CreatedAt)
+            .ThenBy(user => user.Id)
+            .Select(user => new AdminAccountNameResponse(user.Id, user.DisplayName))
+            .ToListAsync(cancellationToken);
+
     private async Task<IReadOnlyList<AdminAccountResponse>> CreateResponsesAsync(List<User> users, CancellationToken cancellationToken)
     {
         var balances = await creditLedger.GetBalancesAsync([.. users.Select(user => user.Id)], cancellationToken);

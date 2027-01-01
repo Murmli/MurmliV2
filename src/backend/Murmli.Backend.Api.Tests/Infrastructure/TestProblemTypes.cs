@@ -14,6 +14,8 @@ internal static class TestProblemTypes
 
     public const string AdminAccessMissing = "tag:murmli.de,2026:admin-access-missing";
 
+    public const string AdminRoleChanged = "tag:murmli.de,2026:admin-role-changed";
+
     public const string AiActionNotFound = "tag:murmli.de,2026:ai-action-not-found";
 
     public const string AiKeyNotAccepted = "tag:murmli.de,2026:ai-key-not-accepted";
@@ -61,6 +63,8 @@ internal static class TestProblemTypes
     public const string NotScopeOwner = "tag:murmli.de,2026:not-scope-owner";
 
     public const string NotSharedSubscriptionPayer = "tag:murmli.de,2026:not-shared-subscription-payer";
+
+    public const string OwnAccountNotAllowed = "tag:murmli.de,2026:own-account-not-allowed";
 
     public const string OwnedScopeLimitReached = "tag:murmli.de,2026:owned-scope-limit-reached";
 
