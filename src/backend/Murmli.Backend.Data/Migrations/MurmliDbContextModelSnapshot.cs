@@ -112,6 +112,12 @@ namespace Murmli.Backend.Data.Migrations
                         .HasDefaultValue(false)
                         .HasColumnName("is_ai_locked");
 
+                    b.Property<bool>("IsAiPaused")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_ai_paused");
+
                     b.Property<bool>("IsLocked")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
@@ -324,6 +330,65 @@ namespace Murmli.Backend.Data.Migrations
                         .HasDatabaseName("ix_model_price_changes_account_id");
 
                     b.ToTable("model_price_changes", "ai");
+                });
+
+            modelBuilder.Entity("Murmli.Backend.Data.Ai.AiPause", b =>
+                {
+                    b.Property<bool>("Singleton")
+                        .HasColumnType("boolean")
+                        .HasColumnName("singleton");
+
+                    b.Property<bool>("IsPaused")
+                        .IsConcurrencyToken()
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_paused");
+
+                    b.HasKey("Singleton")
+                        .HasName("pk_pause");
+
+                    b.ToTable("pause", "ai", t =>
+                        {
+                            t.HasCheckConstraint("ck_pause_singleton", "singleton");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Singleton = true,
+                            IsPaused = false
+                        });
+                });
+
+            modelBuilder.Entity("Murmli.Backend.Data.Ai.AiPauseChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<bool>("IsPaused")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_paused");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.HasKey("Id")
+                        .HasName("pk_pause_changes");
+
+                    b.HasIndex("AccountId")
+                        .HasDatabaseName("ix_pause_changes_account_id");
+
+                    b.ToTable("pause_changes", "ai");
                 });
 
             modelBuilder.Entity("Murmli.Backend.Data.Ai.AiProviderKey", b =>
@@ -1979,6 +2044,15 @@ namespace Murmli.Backend.Data.Migrations
                         .HasForeignKey("AccountId")
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_model_price_changes_users_account_id");
+                });
+
+            modelBuilder.Entity("Murmli.Backend.Data.Ai.AiPauseChange", b =>
+                {
+                    b.HasOne("Murmli.Backend.Data.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_pause_changes_users_account_id");
                 });
 
             modelBuilder.Entity("Murmli.Backend.Data.Ai.AiProviderKeyChange", b =>

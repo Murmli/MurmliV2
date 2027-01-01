@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Murmli.Backend.Billing.Access;
 using Murmli.Backend.Data;
 using Murmli.Backend.Data.Accounts;
+using Murmli.Backend.Data.Ai;
 using Murmli.Backend.Data.Sync;
 using Murmli.Backend.Sync.Accounts;
 using Murmli.Backend.Sync.DataTypes;
@@ -18,7 +19,18 @@ internal sealed class AccountAccessSource(MurmliDbContext context, AccountAccess
         var personalScope = await context
             .Set<SyncScope>()
             .Where(scope => scope.OwnerAccountId == accountId && scope.Kind == SyncScope.PersonalKind)
-            .LeftJoin(context.Set<AccountStatus>(), scope => scope.Id, status => status.Id, (scope, status) => new { scope.Id, Status = status })
+            .LeftJoin(
+                context.Set<AccountStatus>(),
+                scope => scope.Id,
+                status => status.Id,
+                (scope, status) =>
+                    new
+                    {
+                        scope.Id,
+                        Status = status,
+                        IsAiPaused = context.Set<AiPause>().Any(pause => pause.IsPaused),
+                    }
+            )
             .AsNoTracking()
             .SingleOrDefaultAsync(cancellationToken);
         return new SyncAccountAccess(
@@ -26,11 +38,13 @@ internal sealed class AccountAccessSource(MurmliDbContext context, AccountAccess
             access.MayShare,
             access.MayTakeOverOwnership,
             access.IsLocked,
-            personalScope is null || IsUpToDate(personalScope.Status, access) ? null : CreateStatusCommand(accountId, personalScope.Id, access)
+            personalScope is null || IsUpToDate(personalScope.Status, access, personalScope.IsAiPaused)
+                ? null
+                : CreateStatusCommand(accountId, personalScope.Id, access, personalScope.IsAiPaused)
         );
     }
 
-    private static bool IsUpToDate(AccountStatus? status, AccountAccess access) =>
+    private static bool IsUpToDate(AccountStatus? status, AccountAccess access, bool isAiPaused) =>
         status is not null
         && status.MayWrite == access.MayWrite
         && status.MayShare == access.MayShare
@@ -38,9 +52,10 @@ internal sealed class AccountAccessSource(MurmliDbContext context, AccountAccess
         && status.Reason == access.Reason
         && status.IsRefundLocked == access.IsRefundLocked
         && status.IsAiLocked == access.IsAiLocked
-        && status.IsLocked == access.IsLocked;
+        && status.IsLocked == access.IsLocked
+        && status.IsAiPaused == isAiPaused;
 
-    private static SyncServerCommand CreateStatusCommand(Guid accountId, Guid personalScopeId, AccountAccess access) =>
+    private static SyncServerCommand CreateStatusCommand(Guid accountId, Guid personalScopeId, AccountAccess access, bool isAiPaused) =>
         new(
             Guid.NewGuid(),
             SyncActor.OnBehalfOf(accountId),
@@ -57,6 +72,7 @@ internal sealed class AccountAccessSource(MurmliDbContext context, AccountAccess
                 [AccountStatusType.RefundLockedField] = JsonSerializer.SerializeToElement(access.IsRefundLocked),
                 [AccountStatusType.AiLockedField] = JsonSerializer.SerializeToElement(access.IsAiLocked),
                 [AccountStatusType.LockedField] = JsonSerializer.SerializeToElement(access.IsLocked),
+                [AccountStatusType.AiPausedField] = JsonSerializer.SerializeToElement(isAiPaused),
             }
         );
 }

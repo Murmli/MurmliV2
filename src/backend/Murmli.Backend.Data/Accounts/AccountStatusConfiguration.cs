@@ -18,5 +18,6 @@ internal sealed class AccountStatusConfiguration : IEntityTypeConfiguration<Acco
         builder.Property(status => status.IsRefundLocked).HasColumnName("is_refund_locked");
         builder.Property(status => status.IsAiLocked).HasColumnName("is_ai_locked").HasDefaultValue(false);
         builder.Property(status => status.IsLocked).HasColumnName("is_locked").HasDefaultValue(false);
+        builder.Property(status => status.IsAiPaused).HasColumnName("is_ai_paused").HasDefaultValue(false);
     }
 }

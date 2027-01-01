@@ -47,6 +47,7 @@ public static class HostApplicationBuilderExtensions
             provider.GetRequiredService<TimeProvider>(),
             provider.GetRequiredService<IOptions<SyncOptions>>()
         ));
+        builder.Services.AddScoped<AiPauseEditor>();
         builder.Services.AddSingleton(provider => new ItemRefinementRunner(
             provider.GetRequiredService<IServiceScopeFactory>(),
             provider.GetRequiredService<ItemRefiner>(),

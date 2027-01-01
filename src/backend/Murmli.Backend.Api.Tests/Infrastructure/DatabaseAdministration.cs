@@ -383,6 +383,8 @@ internal sealed class DatabaseAdministration(string connectionString)
 
     public Task<HeldTransaction> LockAiActionModelsAsync() => HoldAsync("SELECT action_kind FROM ai.action_models FOR UPDATE", target: null);
 
+    public Task<HeldTransaction> LockAiPauseAsync() => HoldAsync("SELECT is_paused FROM ai.pause FOR UPDATE", target: null);
+
     public Task<HeldTransaction> BeginAiActionModelInsertAsync(string actionKind, string provider, string model) =>
         HoldAsync(InsertAiActionModel, target: null, ("actionKind", actionKind), ("provider", provider), ("model", model));
 

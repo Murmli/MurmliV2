@@ -437,6 +437,21 @@ public static class WebApplicationExtensions
                 "Tests an AI model with the request of the action, stores it if the model of the action is still the expected one, and records the change. The values, the reasons of a refusal and the problem types are described in docs/api.md."
             );
         adminEndpoints
+            .MapGet("/ai/pause", AiPauseEndpoints.GetPauseAsync)
+            .Produces<AiPauseResponse>(StatusCodes.Status200OK)
+            .WithDescription(
+                "Tells whether the AI is paused for all accounts, with the log of its changes and the time after which a change applies everywhere. The values and the problem types are described in docs/api.md."
+            );
+        adminEndpoints
+            .MapPost("/ai/pause-changes", AiPauseEndpoints.ChangePauseAsync)
+            .Produces<AiPauseResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .ProducesProblem(StatusCodes.Status409Conflict)
+            .ProducesProblem(StatusCodes.Status410Gone)
+            .WithDescription(
+                "Pauses the AI for all accounts or starts it again, and records the change with its reason. The values and the problem types are described in docs/api.md."
+            );
+        adminEndpoints
             .MapPost("/accounts/search", AdminAccountEndpoints.SearchAsync)
             .Produces<AdminAccountSearchResponse>(StatusCodes.Status200OK)
             .ProducesProblem(StatusCodes.Status400BadRequest)
