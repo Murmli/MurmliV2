@@ -105,10 +105,7 @@ internal static class AdminAccountEndpoints
                 type: ProblemTypes.CreditBalanceInsufficient,
                 extensions: new Dictionary<string, object?> { ["balance"] = balance }
             ),
-            (CreditCorrectionResult.RefundLocked, _) => TypedResults.Problem(
-                statusCode: StatusCodes.Status409Conflict,
-                type: ProblemTypes.CreditBalanceLocked
-            ),
+            (CreditCorrectionResult.RefundLocked, _) => Conflict(ProblemTypes.CreditBalanceLocked),
             _ => throw new UnreachableException(),
         };
     }
@@ -116,11 +113,29 @@ internal static class AdminAccountEndpoints
     public static Guid GetOwnAccountId(HttpContext httpContext) => httpContext.Features.GetRequiredFeature<AccountFeature>().AccountId;
 
     public static ProblemHttpResult AccountMissing(Guid accountId, Guid ownAccountId) =>
-        accountId == ownAccountId
-            ? CommonProblems.AccountGone()
-            : TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, type: ProblemTypes.AccountNotFound);
+        accountId == ownAccountId ? CommonProblems.AccountGone() : AccountNotFound();
+
+    public static IResult FoundOrMissing<TResponse>(TResponse? response, Guid accountId, Guid ownAccountId)
+        where TResponse : class => response is null ? AccountMissing(accountId, ownAccountId) : TypedResults.Ok(response);
+
+    public static ProblemHttpResult ChangeRefused(AdminAccountChangeResult result, string conflictType) =>
+        result switch
+        {
+            AdminAccountChangeResult.OwnAccount => Conflict(ProblemTypes.OwnAccountNotAllowed),
+            AdminAccountChangeResult.AuthorGone => CommonProblems.AccountGone(),
+            AdminAccountChangeResult.AccountMissing => AccountNotFound(),
+            AdminAccountChangeResult.Conflict => Conflict(conflictType),
+            AdminAccountChangeResult.AccountHasAdminRole => Conflict(ProblemTypes.AccountHasAdminRole),
+            AdminAccountChangeResult.AccountLocked => Conflict(ProblemTypes.AccountIsLocked),
+            _ => throw new UnreachableException(),
+        };
 
     // PostgreSQL text cannot store '\0'
     public static string? FindReason(string? reason) =>
         reason?.Trim() is { Length: > 0 and <= MaximumReasonLength } trimmed && !trimmed.Contains('\0') ? trimmed : null;
+
+    private static ProblemHttpResult AccountNotFound() =>
+        TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, type: ProblemTypes.AccountNotFound);
+
+    private static ProblemHttpResult Conflict(string type) => TypedResults.Problem(statusCode: StatusCodes.Status409Conflict, type: type);
 }

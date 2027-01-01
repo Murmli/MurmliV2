@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Murmli.Backend.Api.Problems;
@@ -17,7 +16,11 @@ internal static class AdminRoleEndpoints
         CancellationToken cancellationToken
     ) =>
         request?.AccountId is { } accountId
-            ? await CreateRoleResultAsync(accountId, AdminAccountEndpoints.GetOwnAccountId(httpContext), editor, cancellationToken)
+            ? AdminAccountEndpoints.FoundOrMissing(
+                await editor.FindAsync(accountId, cancellationToken),
+                accountId,
+                AdminAccountEndpoints.GetOwnAccountId(httpContext)
+            )
             : CommonProblems.InvalidRequest();
 
     public static async Task<IResult> ChangeRoleAsync(
@@ -33,34 +36,9 @@ internal static class AdminRoleEndpoints
         }
 
         var ownAccountId = AdminAccountEndpoints.GetOwnAccountId(httpContext);
-        return await editor.ChangeAsync(accountId, isGranted, ownAccountId, cancellationToken) switch
-        {
-            AdminAccountChangeResult.Stored => await CreateRoleResultAsync(accountId, ownAccountId, editor, cancellationToken),
-            AdminAccountChangeResult.OwnAccount => TypedResults.Problem(
-                statusCode: StatusCodes.Status409Conflict,
-                type: ProblemTypes.OwnAccountNotAllowed
-            ),
-            AdminAccountChangeResult.AuthorGone => CommonProblems.AccountGone(),
-            AdminAccountChangeResult.AccountMissing => AdminAccountEndpoints.AccountMissing(accountId, ownAccountId),
-            AdminAccountChangeResult.Conflict => TypedResults.Problem(
-                statusCode: StatusCodes.Status409Conflict,
-                type: ProblemTypes.AdminRoleChanged
-            ),
-            AdminAccountChangeResult.AccountLocked => TypedResults.Problem(
-                statusCode: StatusCodes.Status409Conflict,
-                type: ProblemTypes.AccountIsLocked
-            ),
-            _ => throw new UnreachableException(),
-        };
+        var result = await editor.ChangeAsync(accountId, isGranted, ownAccountId, cancellationToken);
+        return result == AdminAccountChangeResult.Stored
+            ? AdminAccountEndpoints.FoundOrMissing(await editor.FindAsync(accountId, cancellationToken), accountId, ownAccountId)
+            : AdminAccountEndpoints.ChangeRefused(result, ProblemTypes.AdminRoleChanged);
     }
-
-    private static async Task<IResult> CreateRoleResultAsync(
-        Guid accountId,
-        Guid ownAccountId,
-        AdminRoleEditor editor,
-        CancellationToken cancellationToken
-    ) =>
-        await editor.FindAsync(accountId, cancellationToken) is { } role
-            ? TypedResults.Ok(role)
-            : AdminAccountEndpoints.AccountMissing(accountId, ownAccountId);
 }

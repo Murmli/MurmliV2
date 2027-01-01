@@ -1,5 +1,4 @@
 using System.Net;
-using System.Text;
 using Murmli.Backend.Api.Admin;
 using Murmli.Backend.Api.Tests.Infrastructure;
 using Murmli.Backend.Billing.Credits;
@@ -124,7 +123,7 @@ public class AdminAccountEndpointsTests(PostgresFixture postgres) : IClassFixtur
         await using var api = await StartApiAsync();
         var admin = await SignInAdminAsync(api);
 
-        using var response = await admin.PostAsync(AdminAccountSteps.SearchPath, CreateContent(body));
+        using var response = await admin.PostJsonAsync(AdminAccountSteps.SearchPath, body);
 
         await AssertProblemWithoutValuesAsync(response, HttpStatusCode.BadRequest, TestProblemTypes.InvalidRequest);
     }
@@ -138,12 +137,7 @@ public class AdminAccountEndpointsTests(PostgresFixture postgres) : IClassFixtur
         await using var api = await StartApiAsync();
         var admin = await SignInAdminAsync(api);
         var device = await AdminAccountSteps.SignInAsync(api, "Anna");
-        var accountId = state == "unknown" ? Guid.NewGuid() : device.AccountId;
-        if (state != "unknown")
-        {
-            api.AuthService.ResponseStatusCode = state == "deleted" ? HttpStatusCode.NoContent : HttpStatusCode.ServiceUnavailable;
-            Assert.Equal(state == "deleted" ? HttpStatusCode.NoContent : HttpStatusCode.BadGateway, await api.DeleteMeAsync(device.AuthUserId));
-        }
+        var accountId = await AdminAccountSteps.EndAccountAsync(api, device, state);
 
         var hitsOfId = await admin.FindAccountsAsync(accountId.ToString());
         var hitsOfName = await admin.FindAccountsAsync(state == "unknown" ? "Berta" : "Anna");
@@ -165,7 +159,7 @@ public class AdminAccountEndpointsTests(PostgresFixture postgres) : IClassFixtur
         await using var api = await StartApiAsync();
         var admin = await SignInAdminAsync(api);
 
-        using var response = await admin.PostAsync(AdminAccountSteps.CreditsPath, CreateContent(body));
+        using var response = await admin.PostJsonAsync(AdminAccountSteps.CreditsPath, body);
 
         await AssertProblemWithoutValuesAsync(response, HttpStatusCode.BadRequest, TestProblemTypes.InvalidRequest);
     }
@@ -457,14 +451,12 @@ public class AdminAccountEndpointsTests(PostgresFixture postgres) : IClassFixtur
     private static AdminAccountResponse CreateResponse(Guid accountId, string? displayName, long balance = StartingCredits) =>
         new(accountId, displayName, Start.ToUnixTimeMilliseconds(), balance, IsPaidByOther: false, IsRefundLocked: false, IsLocked: false);
 
-    private static StringContent? CreateContent(string? body) => body is null ? null : new StringContent(body, Encoding.UTF8, "application/json");
-
     private static async Task<IEnumerable<int>> ReadCorrectionAmountsAsync(SyncTestDevice admin, Guid accountId) =>
         (await admin.ReadAccountCreditsAsync(accountId)).Corrections.Select(correction => correction.Amount).Order();
 
     private static async Task AssertInvalidCorrectionAsync(ApiHost api, SyncTestDevice admin, string? body, string? operationIdHeader)
     {
-        using var response = await admin.PostAsync(AdminAccountSteps.CorrectionsPath, CreateContent(body), operationIdHeader);
+        using var response = await admin.PostJsonAsync(AdminAccountSteps.CorrectionsPath, body, operationIdHeader);
 
         await AssertProblemWithoutValuesAsync(response, HttpStatusCode.BadRequest, TestProblemTypes.InvalidRequest);
         await AssertOnlyStartingCreditsAsync(api, admin.AccountId);

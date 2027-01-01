@@ -18,7 +18,7 @@ describe("AiPauseNotice", () => {
 
 	beforeEach(async () => {
 		vi.useFakeTimers();
-		backend = await signIn("3f1c0f5e-0000-4000-8000-0000000000ff");
+		backend = await signIn();
 	});
 
 	afterEach(() => {
@@ -80,6 +80,14 @@ describe("AiPauseNotice", () => {
 		expect(readText(notice)).toBe(isPausing);
 
 		await answer(load, { isPaused: true });
+
+		expect(readText(notice)).toBe(isPausing);
+	});
+
+	it("asks nothing when only the query of the page changes", async () => {
+		await open("/ki-verbrauch");
+		await answer(expectLoad(), { isPaused: true });
+		await visit("/ki-verbrauch?von=2026-02-01&bis=2026-02-02");
 
 		expect(readText(notice)).toBe(isPausing);
 	});

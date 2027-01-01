@@ -11,15 +11,18 @@ const pathsWithNotice = ["/", ...aiArea.pages.map(({ path }) => path)].filter(
 );
 
 export const AiPauseNoticeStore = signalStore(
-	withProps(() => ({ _router: inject(Router) })),
-	withProps(({ _router }) => {
+	withProps(() => {
 		const url = `${inject(CONFIGURATION).apiOrigin}/v1/admin/ai/pause`;
-		const hasNotice = computed(() => {
-			_router.lastSuccessfulNavigation();
-			const page = _router.routerState.snapshot.root.firstChild;
-			return pathsWithNotice.includes(`/${page?.routeConfig?.path}`);
+		const router = inject(Router);
+		const path = computed(() => {
+			router.lastSuccessfulNavigation();
+			const page = router.routerState.snapshot.root.firstChild;
+			return `/${page?.routeConfig?.path}`;
 		});
+		// A computed of its own: With path() in the request, each change between two of these pages would be a new one
+		const hasNotice = computed(() => pathsWithNotice.includes(path()));
 		return {
+			_path: path,
 			_pause: httpResource<{ readonly isPaused: boolean }>(() =>
 				hasNotice() ? url : undefined,
 			),
@@ -30,9 +33,9 @@ export const AiPauseNoticeStore = signalStore(
 		hasFailed: () => _pause.error() !== undefined,
 	})),
 	withHooks({
-		onInit: ({ _router, _pause }) => {
+		onInit: ({ _path, _pause }) => {
 			effect(() => {
-				_router.lastSuccessfulNavigation();
+				_path();
 				// Unlike a new request it keeps the notice in place. It does nothing while an older answer is still on its way
 				untracked(() => _pause.reload());
 			});

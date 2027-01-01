@@ -10,8 +10,6 @@ namespace Murmli.Backend.Api.Tests.Admin;
 [Collection<TelemetryCollection>]
 public class AdminRoleTelemetryTests(PostgresFixture postgres)
 {
-    private const string DatabaseCommandCategory = "Microsoft.EntityFrameworkCore.Database.Command";
-
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -54,26 +52,9 @@ public class AdminRoleTelemetryTests(PostgresFixture postgres)
             api.FlushMetrics();
         }
 
-        var requests = activities
-            .Where(activity => activity.GetTagItem("url.path") is string path && path.StartsWith("/v1/admin/accounts", StringComparison.Ordinal))
-            .ToList();
-        Assert.Equal(
-            [AdminRoleSteps.RolePath, AdminRoleSteps.ChangesPath, AdminRoleSteps.AdminsPath],
-            requests.Select(request => (string)request.GetTagItem("url.path")!).Distinct().Order(StringComparer.Ordinal)
-        );
-        Assert.All(requests, request => Assert.Null(request.GetTagItem("url.query")));
-        Assert.All(requests, request => Assert.DoesNotContain(accountId.ToString(), TestTelemetry.Describe(request), StringComparison.OrdinalIgnoreCase));
-        Assert.All(activities.Select(TestTelemetry.Describe), AssertCarriesNoName);
-        Assert.All(metricSnapshots.Select(TestTelemetry.Describe), AssertCarriesNoName);
+        TestTelemetry.AssertNoAccountInUrls(activities, accountId, AdminRoleSteps.RolePath, AdminRoleSteps.ChangesPath, AdminRoleSteps.AdminsPath);
         Assert.Contains(logRecords, logRecord => logRecord.Exception is not null);
         // Only the change of the display name itself writes a name into the parameters of a statement
-        Assert.All(
-            logRecords
-                .Where(logRecord => !recordSensitiveData || logRecord.CategoryName != DatabaseCommandCategory)
-                .Select(TestTelemetry.Describe),
-            AssertCarriesNoName
-        );
-
-        void AssertCarriesNoName(string text) => Assert.All(names, name => Assert.DoesNotContain(name, text, StringComparison.Ordinal));
+        TestTelemetry.AssertCarriesNone(names, activities, metricSnapshots, logRecords, recordSensitiveData);
     }
 }

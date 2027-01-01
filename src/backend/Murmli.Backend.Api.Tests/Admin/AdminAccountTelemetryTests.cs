@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Net;
-using System.Text;
 using Murmli.Backend.Api.Tests.Infrastructure;
 using Npgsql;
 using OpenTelemetry.Logs;
@@ -63,13 +62,9 @@ public class AdminAccountTelemetryTests(PostgresFixture postgres)
             await AssertAnswerAsync(admin.CorrectCreditsAsync(accountId, -uncovered, uncoveredReason), HttpStatusCode.Conflict);
             await AssertAnswerAsync(admin.CorrectCreditsAsync(accountId, notAllowed, rejectedReason), HttpStatusCode.BadRequest);
             await AssertAnswerAsync(
-                admin.PostAsync(
+                admin.PostJsonAsync(
                     AdminAccountSteps.CorrectionsPath,
-                    new StringContent(
-                        $$"""{"accountId":"{{accountId}}","reason":"{{rejectedReason}}","amount":"{{textAmount}}"}""",
-                        Encoding.UTF8,
-                        "application/json"
-                    ),
+                    $$"""{"accountId":"{{accountId}}","reason":"{{rejectedReason}}","amount":"{{textAmount}}"}""",
                     Guid.NewGuid().ToString()
                 ),
                 HttpStatusCode.BadRequest
@@ -107,7 +102,14 @@ public class AdminAccountTelemetryTests(PostgresFixture postgres)
                 $"{amount}"
             ),
         ];
-        AssertRequestsNameNoAccountInTheirUrl(activities, accountId);
+        TestTelemetry.AssertNoAccountInUrls(
+            activities,
+            accountId,
+            AdminAccountSteps.AiUsagePath,
+            AdminAccountSteps.CorrectionsPath,
+            AdminAccountSteps.CreditsPath,
+            AdminAccountSteps.SearchPath
+        );
         Assert.Contains(
             activities,
             activity => activity.GetTagItem("db.query.text") is string statement && statement.Contains("billing.corrections")
@@ -135,22 +137,6 @@ public class AdminAccountTelemetryTests(PostgresFixture postgres)
         }
 
         void AssertCarriesNoSensitiveValue(string text) => AssertCarriesNone(sensitiveValues, text);
-    }
-
-    private static void AssertRequestsNameNoAccountInTheirUrl(List<Activity> activities, Guid accountId)
-    {
-        var requests = activities
-            .Where(activity => activity.GetTagItem("url.path") is string path && path.StartsWith("/v1/admin/accounts", StringComparison.Ordinal))
-            .ToList();
-        Assert.Equal(
-            [AdminAccountSteps.AiUsagePath, AdminAccountSteps.CorrectionsPath, AdminAccountSteps.CreditsPath, AdminAccountSteps.SearchPath],
-            requests.Select(request => (string)request.GetTagItem("url.path")!).Distinct().Order(StringComparer.Ordinal)
-        );
-        Assert.All(requests, request => Assert.Null(request.GetTagItem("url.query")));
-        Assert.All(
-            requests,
-            request => Assert.DoesNotContain(accountId.ToString(), TestTelemetry.Describe(request), StringComparison.OrdinalIgnoreCase)
-        );
     }
 
     private static void AssertCarriesNone(string[] values, string text) =>

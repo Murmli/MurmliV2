@@ -4,6 +4,7 @@ import {
 	patchState,
 	signalStore,
 	withComputed,
+	withHooks,
 	withMethods,
 	withState,
 } from "@ngrx/signals";
@@ -186,4 +187,5 @@ export const AccountCreditsStore = signalStore(
 			};
 		},
 	),
+	withHooks({ onInit: ({ load }) => void load() }),
 );

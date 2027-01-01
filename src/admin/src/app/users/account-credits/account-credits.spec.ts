@@ -1,22 +1,22 @@
-import {
+import type {
 	HttpTestingController,
-	type TestRequest,
+	TestRequest,
 } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
 import { Router } from "@angular/router";
-import { RouterTestingHarness } from "@angular/router/testing";
 import {
-	apiOrigin,
-	createAccessToken,
-	provideBackend,
-	tokenUrl,
-} from "../../../testing/backend";
+	account,
+	accountsUrl,
+	openAccountPage,
+} from "../../../testing/account";
+import { createAccessToken, signIn, tokenUrl } from "../../../testing/backend";
 import {
 	accepts,
 	answer,
 	click,
 	fill,
 	findButton,
+	findInputs,
 	loseAnswer,
 	readAlerts,
 	readDialog,
@@ -28,16 +28,6 @@ import {
 import type { Account, BookedCreditCorrection } from "../account";
 
 describe("AccountCredits", () => {
-	const accountsUrl = `${apiOrigin}/v1/admin/accounts`;
-	const account: Account = {
-		accountId: "3f1c0f5e-0000-4000-8000-000000000001",
-		displayName: "Erika Beispiel",
-		createdAt: Date.parse("2026-02-28T23:30:00Z"),
-		balance: 100,
-		isPaidByOther: false,
-		isRefundLocked: false,
-		isLocked: false,
-	};
 	const correction: BookedCreditCorrection = {
 		amount: 1500,
 		reason: "Kulanz",
@@ -52,18 +42,8 @@ describe("AccountCredits", () => {
 
 	beforeEach(async () => {
 		vi.useFakeTimers();
-		TestBed.configureTestingModule({ providers: provideBackend() });
-		backend = TestBed.inject(HttpTestingController);
-		const harness = await RouterTestingHarness.create(
-			`/user/${account.accountId}/credits`,
-		);
-		page = harness.fixture.nativeElement;
-		backend.expectOne(tokenUrl).flush({ token: createAccessToken() });
-		await settle();
-		await answer(backend.expectOne(`${accountsUrl}/search`), {
-			accounts: [account],
-			hasMore: false,
-		});
+		backend = await signIn();
+		page = await openAccountPage(backend, "credits");
 	});
 
 	afterEach(() => {
@@ -84,9 +64,6 @@ describe("AccountCredits", () => {
 		corrections: BookedCreditCorrection[] = [],
 	) =>
 		answer(expectLoad(), { account: { ...account, ...changes }, corrections });
-
-	const findInputs = () =>
-		Array.from(page.querySelectorAll<HTMLInputElement>("form input"));
 
 	/** Without a direction nothing changes the one chosen before. */
 	async function enter(

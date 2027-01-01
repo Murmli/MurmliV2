@@ -6,12 +6,14 @@ import type {
 import { TestBed } from "@angular/core/testing";
 import { Router } from "@angular/router";
 import { RouterTestingHarness } from "@angular/router/testing";
-import { apiOrigin, signIn } from "../../../testing/backend";
+import { account, accountsUrl } from "../../../testing/account";
+import { ownAccountId, signIn } from "../../../testing/backend";
 import {
 	answer,
 	click,
 	fill,
 	findButton,
+	findInputs,
 	loseAnswer,
 	readAlerts,
 	readDialog,
@@ -27,26 +29,15 @@ import type {
 } from "../account";
 
 describe("Users", () => {
-	const accountsUrl = `${apiOrigin}/v1/admin/accounts`;
 	const listUrls = ["admins", "ai-locked", "locked"].map(
 		(list) => `${accountsUrl}/${list}`,
 	);
-	const account: Account = {
-		accountId: "3f1c0f5e-0000-4000-8000-000000000001",
-		displayName: "Erika Beispiel",
-		createdAt: Date.parse("2026-02-28T23:30:00Z"),
-		balance: 100,
-		isPaidByOther: false,
-		isRefundLocked: false,
-		isLocked: false,
-	};
-	const ownAccountId = "3f1c0f5e-0000-4000-8000-0000000000ff";
 	let backend: HttpTestingController;
 	let page: HTMLElement;
 
 	beforeEach(async () => {
 		vi.useFakeTimers();
-		backend = await signIn(ownAccountId);
+		backend = await signIn();
 		const harness = await RouterTestingHarness.create("/user");
 		page = harness.fixture.nativeElement;
 		TestBed.inject(Router).setUpLocationChangeListener();
@@ -95,9 +86,6 @@ describe("Users", () => {
 		corrections: BookedCreditCorrection[] = [],
 	) =>
 		answer(expectLoad(), { account: { ...account, ...changes }, corrections });
-
-	const findInputs = () =>
-		Array.from(page.querySelectorAll<HTMLInputElement>("form input"));
 
 	async function search(term: string): Promise<void> {
 		fill(findInputs()[0], term);

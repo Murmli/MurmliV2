@@ -16,6 +16,7 @@ export const tokenUrl = `${authOrigin}/api/auth/token`;
 export const signOutUrl = `${authOrigin}/api/auth/sign-out`;
 export const accountUrl = `${apiOrigin}/v1/users/me`;
 export const accessUrl = `${apiOrigin}/v1/admin/access`;
+export const ownAccountId = "3f1c0f5e-0000-4000-8000-0000000000ff";
 
 export function provideBackend({
 	testUserSignIn = false,
@@ -47,17 +48,15 @@ export function createAccessToken(subject = "subject-1"): string {
 	)}.signature`;
 }
 
-/** With access to the admin area. Needs fake timers. */
-export async function signIn(
-	accountId: string,
-): Promise<HttpTestingController> {
+/** As `ownAccountId` with access to the admin area. Needs fake timers. */
+export async function signIn(): Promise<HttpTestingController> {
 	TestBed.configureTestingModule({ providers: provideBackend() });
 	const backend = TestBed.inject(HttpTestingController);
 	TestBed.inject(AdminAccess);
 	void TestBed.inject(Session).restore();
 	backend.expectOne(tokenUrl).flush({ token: createAccessToken() });
 	await settle();
-	backend.expectOne(accountUrl).flush({ id: accountId });
+	backend.expectOne(accountUrl).flush({ id: ownAccountId });
 	await settle();
 	backend
 		.expectOne(accessUrl)

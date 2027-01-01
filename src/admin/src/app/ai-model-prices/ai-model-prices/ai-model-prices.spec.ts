@@ -13,6 +13,7 @@ import {
 	fill,
 	findButton,
 	findDialog,
+	findInputs,
 	loseAnswer,
 	readAlerts,
 	readDialog,
@@ -132,9 +133,6 @@ describe("AiModelPrices", () => {
 
 	const expectDeletion = ({ id }: AiModelPrice) =>
 		backend.expectOne({ method: "DELETE", url: `${pricesUrl}/${id}` });
-
-	const findInputs = () =>
-		Array.from(page.querySelectorAll<HTMLInputElement>("form input"));
 
 	async function enter(...values: string[]): Promise<void> {
 		findInputs().forEach((input, index) => {

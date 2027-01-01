@@ -14,6 +14,7 @@ import {
 	click,
 	fill,
 	findButton,
+	findInputs,
 	loseAnswer,
 	readAlerts,
 	readDialog,
@@ -103,9 +104,6 @@ describe("AiModels", () => {
 
 	const expectChange = ({ actionKind }: AiActionModel = refining) =>
 		backend.expectOne({ method: "PUT", url: `${modelsUrl}/${actionKind}` });
-
-	const findInputs = () =>
-		Array.from(page.querySelectorAll<HTMLInputElement>("form input"));
 
 	async function enter(...values: string[]): Promise<void> {
 		findInputs().forEach((input, index) => {

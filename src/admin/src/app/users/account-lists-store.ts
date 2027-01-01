@@ -1,6 +1,6 @@
 import { httpResource } from "@angular/common/http";
 import { inject } from "@angular/core";
-import { signalStore, withMethods, withProps } from "@ngrx/signals";
+import { signalStore, withProps } from "@ngrx/signals";
 import { CONFIGURATION } from "../configuration";
 import type { ListedAccounts } from "./account";
 
@@ -8,21 +8,17 @@ import type { ListedAccounts } from "./account";
 export const AccountListsStore = signalStore(
 	withProps(() => {
 		const url = `${inject(CONFIGURATION).apiOrigin}/v1/admin/accounts`;
-		const admins = httpResource<ListedAccounts>(() => `${url}/admins`);
-		const aiLocked = httpResource<ListedAccounts>(() => `${url}/ai-locked`);
-		const locked = httpResource<ListedAccounts>(() => `${url}/locked`);
+		const loadList = (path: string) => {
+			const result = httpResource<ListedAccounts>(() => `${url}/${path}`);
+			return {
+				result: result.asReadonly(),
+				reload: () => result.reload(),
+			};
+		};
 		return {
-			_admins: admins,
-			_aiLocked: aiLocked,
-			_locked: locked,
-			admins: admins.asReadonly(),
-			aiLocked: aiLocked.asReadonly(),
-			locked: locked.asReadonly(),
+			admins: loadList("admins"),
+			aiLocked: loadList("ai-locked"),
+			locked: loadList("locked"),
 		};
 	}),
-	withMethods(({ _admins, _aiLocked, _locked }) => ({
-		reloadAdmins: () => _admins.reload(),
-		reloadAiLocked: () => _aiLocked.reload(),
-		reloadLocked: () => _locked.reload(),
-	})),
 );

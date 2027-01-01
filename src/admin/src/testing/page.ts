@@ -61,6 +61,9 @@ export async function click(label: string): Promise<void> {
 	await settle();
 }
 
+export const findInputs = (container: ParentNode = document) =>
+	Array.from(container.querySelectorAll<HTMLInputElement>("form input"));
+
 export function fill(input: HTMLInputElement, value: string): void {
 	input.value = value;
 	input.dispatchEvent(new Event("input"));

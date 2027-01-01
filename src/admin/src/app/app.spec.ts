@@ -6,6 +6,7 @@ import {
 } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
 import { Router } from "@angular/router";
+import { account, accountsUrl } from "../testing/account";
 import {
 	accessUrl,
 	accountUrl,
@@ -21,6 +22,7 @@ import {
 	fill,
 	findButton,
 	findDialog,
+	findInputs,
 	findLink,
 	loseAnswer,
 	readAlerts,
@@ -33,20 +35,9 @@ import type { AiPauseDetails } from "./ai-pause/ai-pause-details";
 import { App } from "./app";
 import { Session } from "./session/session";
 import type { SettingList } from "./settings/setting";
-import type { Account } from "./users/account";
 
 describe("App", () => {
 	const adminUrl = `${apiOrigin}/v1/admin/settings`;
-	const accountsUrl = `${apiOrigin}/v1/admin/accounts`;
-	const account: Account = {
-		accountId: "3f1c0f5e-0000-4000-8000-000000000001",
-		displayName: "Erika Beispiel",
-		createdAt: Date.parse("2026-02-28T23:30:00Z"),
-		balance: 100,
-		isPaidByOther: false,
-		isRefundLocked: false,
-		isLocked: false,
-	};
 	let backend: HttpTestingController;
 	let page: HTMLElement;
 
@@ -133,8 +124,7 @@ describe("App", () => {
 		await click(label);
 	}
 
-	const findTerm = () =>
-		page.querySelectorAll<HTMLInputElement>("form input")[0];
+	const findTerm = () => findInputs()[0];
 
 	async function searchAccount(): Promise<void> {
 		fill(findTerm(), "Erika");
@@ -414,7 +404,7 @@ describe("App", () => {
 		expect(page.querySelector("main h1")?.textContent).toBe("KI-Pause");
 		expect(readNotice()).toEqual([]);
 
-		fill(page.querySelectorAll<HTMLInputElement>("form input")[0], "Behoben");
+		fill(findInputs()[0], "Behoben");
 		await settle();
 		await click("KI wieder starten");
 		await click("Starten");

@@ -2,9 +2,8 @@ import { Component, computed, inject } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import { HlmCardImports } from "@spartan-ng/helm/card";
 import { Message } from "../../shared/message/message";
-import { AccountAiLockStore } from "../account-ai-lock-store";
 import { AccountLock } from "../account-lock/account-lock";
-import { AccountLockStore } from "../account-lock-store";
+import { AccountAiLockStore, AccountLockStore } from "../account-lock-stores";
 import { AccountStore } from "../account-store";
 
 @Component({

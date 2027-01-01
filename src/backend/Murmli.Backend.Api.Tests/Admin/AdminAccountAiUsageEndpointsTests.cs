@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Net;
-using System.Text;
 using Microsoft.Extensions.Time.Testing;
 using Murmli.Backend.Api.Admin;
 using Murmli.Backend.Api.Tests.Infrastructure;
@@ -117,7 +116,10 @@ public class AdminAccountAiUsageEndpointsTests(PostgresFixture postgres) : IClas
         var admin = await SignInAdminAsync(api);
         await CreditSteps.DebitAsync(api, admin.AccountId, "order", 1);
 
-        using var response = await PostAsync(admin, $$"""{"accountId":"{{admin.AccountId}}","from":"2025-12-31","to":"2026-01-01"}""");
+        using var response = await admin.PostJsonAsync(
+            AdminAccountSteps.AiUsagePath,
+            $$"""{"accountId":"{{admin.AccountId}}","from":"2025-12-31","to":"2026-01-01"}"""
+        );
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal(
@@ -170,7 +172,8 @@ public class AdminAccountAiUsageEndpointsTests(PostgresFixture postgres) : IClas
         await using var api = await ApiHost.StartAsync(connectionString);
         var admin = await SignInAdminAsync(api);
 
-        await PostAsync(admin, body?.Replace("ACCOUNT", admin.AccountId.ToString()))
+        await admin
+            .PostJsonAsync(AdminAccountSteps.AiUsagePath, body?.Replace("ACCOUNT", admin.AccountId.ToString()))
             .FailAsync(HttpStatusCode.BadRequest, TestProblemTypes.InvalidRequest);
     }
 
@@ -184,12 +187,7 @@ public class AdminAccountAiUsageEndpointsTests(PostgresFixture postgres) : IClas
         var admin = await SignInAdminAsync(api);
         var device = await SyncTestDevice.SignInAsync(api, firstSync: false);
         await CreditSteps.DebitAsync(api, device.AccountId, "order", 1);
-        var accountId = state == "unknown" ? Guid.NewGuid() : device.AccountId;
-        if (state != "unknown")
-        {
-            api.AuthService.ResponseStatusCode = state == "deleted" ? HttpStatusCode.NoContent : HttpStatusCode.ServiceUnavailable;
-            Assert.Equal(state == "deleted" ? HttpStatusCode.NoContent : HttpStatusCode.BadGateway, await api.DeleteMeAsync(device.AuthUserId));
-        }
+        var accountId = await AdminAccountSteps.EndAccountAsync(api, device, state);
 
         await admin.GetAccountAiUsageAsync(accountId).FailAsync(HttpStatusCode.NotFound, TestProblemTypes.AccountNotFound);
     }
@@ -224,9 +222,6 @@ public class AdminAccountAiUsageEndpointsTests(PostgresFixture postgres) : IClas
 
     private static async Task<long> CountOrdersAsync(SyncTestDevice admin, SyncTestDevice device) =>
         (await admin.ReadAccountAiUsageAsync(device.AccountId, FirstDay, FirstDay)).Orders;
-
-    private static Task<HttpResponseMessage> PostAsync(SyncTestDevice admin, string? body) =>
-        admin.PostAsync(AdminAccountSteps.AiUsagePath, body is null ? null : new StringContent(body, Encoding.UTF8, "application/json"));
 
     private Task<SyncTestDevice> SignInAdminAsync(ApiHost api) => AdminSettingSteps.SignInAdminAsync(api, connectionString);
 }

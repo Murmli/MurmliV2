@@ -220,21 +220,15 @@ public sealed partial class ItemRefinementRunner
                 context.Set<SyncMemberEntry>(),
                 user => user.Id,
                 member => member.AccountId,
-                (user, member) =>
-                    new
-                    {
-                        MemberId = member.Id,
-                        IsExcluded = user.IsAiLocked || user.IsLocked,
-                        user.AiExcludedUntil,
-                    }
+                (user, member) => new { User = user, MemberId = member.Id }
             )
             .Join(
                 context.Set<ShoppingListItem>().Where(item => item.AiPending),
                 creator => creator.MemberId,
                 item => item.CreatedByMemberId,
-                (creator, item) => new { Creator = creator, Item = item }
+                (creator, item) => new { creator.User, Item = item }
             )
-            .Where(entry => entry.Creator.IsExcluded || entry.Item.FreeTextArrivedAt <= entry.Creator.AiExcludedUntil)
+            .Where(entry => entry.User.IsAiLocked || entry.User.IsLocked || entry.Item.FreeTextArrivedAt <= entry.User.AiExcludedUntil)
             .Where(entry => !context.Set<ItemRefinement>().Any(refinement => refinement.ItemId == entry.Item.Id))
             .OrderBy(entry => entry.Item.FreeTextArrivedAt)
             .Select(entry => new RawEntry(entry.Item, null, null))

@@ -19,6 +19,9 @@ internal sealed class AdminAccountReader(MurmliDbContext context, CreditLedger c
         return (await CreateResponsesAsync(users, cancellationToken)).SingleOrDefault();
     }
 
+    public Task<bool> ExistsAsync(Guid accountId, CancellationToken cancellationToken = default) =>
+        ActiveUsers.AnyAsync(user => user.Id == accountId, cancellationToken);
+
     public async Task<AdminAccountSearchResponse> SearchAsync(string namePart, CancellationToken cancellationToken = default)
     {
         var namePattern = namePart.EscapeLikePattern();

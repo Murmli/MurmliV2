@@ -4,8 +4,12 @@ import type {
 	TestRequest,
 } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
-import { RouterTestingHarness } from "@angular/router/testing";
-import { apiOrigin, signIn } from "../../../testing/backend";
+import {
+	account,
+	accountsUrl,
+	openAccountPage,
+} from "../../../testing/account";
+import { ownAccountId, signIn } from "../../../testing/backend";
 import {
 	answer,
 	click,
@@ -16,22 +20,10 @@ import {
 	readHistory,
 	readTexts,
 	refuse,
-	settle,
 } from "../../../testing/page";
 import type { Account, AccountRole, AdminRoleChange } from "../account";
 
 describe("AccountRole", () => {
-	const accountsUrl = `${apiOrigin}/v1/admin/accounts`;
-	const account: Account = {
-		accountId: "3f1c0f5e-0000-4000-8000-000000000001",
-		displayName: "Erika Beispiel",
-		createdAt: Date.parse("2026-02-28T23:30:00Z"),
-		balance: 100,
-		isPaidByOther: false,
-		isRefundLocked: false,
-		isLocked: false,
-	};
-	const ownAccountId = "3f1c0f5e-0000-4000-8000-0000000000ff";
 	const granted: AdminRoleChange = {
 		isGranted: true,
 		changedAt: new Date(2026, 1, 3, 4, 5).getTime(),
@@ -51,7 +43,7 @@ describe("AccountRole", () => {
 
 	beforeEach(async () => {
 		vi.useFakeTimers();
-		backend = await signIn(ownAccountId);
+		backend = await signIn();
 	});
 
 	afterEach(() => {
@@ -65,17 +57,8 @@ describe("AccountRole", () => {
 		backend.expectOne(`${accountsUrl}/admin-role-changes`);
 
 	/** Until the answer with the role. */
-	async function open(changes: Partial<Account> = {}): Promise<void> {
-		const shown = { ...account, ...changes };
-		const harness = await RouterTestingHarness.create(
-			`/user/${shown.accountId}/rolle`,
-		);
-		page = harness.fixture.nativeElement;
-		await settle();
-		await answer(backend.expectOne(`${accountsUrl}/search`), {
-			accounts: [shown],
-			hasMore: false,
-		});
+	async function open(changes?: Partial<Account>): Promise<void> {
+		page = await openAccountPage(backend, "rolle", changes);
 	}
 
 	async function show(role: AccountRole): Promise<void> {

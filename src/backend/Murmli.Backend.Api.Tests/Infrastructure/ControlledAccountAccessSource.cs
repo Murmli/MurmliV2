@@ -26,7 +26,6 @@ internal sealed class ControlledAccountAccessSource(MurmliDbContext context, Acc
             access.MayWrite,
             access.MayShare,
             access.MayTakeOverOwnership,
-            IsLocked: false,
             personalScope is null || stored == access
                 ? null
                 : new SyncServerCommand(

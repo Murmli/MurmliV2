@@ -1,17 +1,23 @@
 namespace Murmli.Backend.Api.Admin;
 
-internal static class AiUsagePeriod
+internal sealed record AiUsagePeriod(DateOnly From, DateOnly To)
 {
     private const int DefaultDayCount = 30;
 
     private const int MaximumDayCount = 366;
 
-    public static (DateOnly From, DateOnly To)? Find(DateOnly? from, DateOnly? to, TimeProvider timeProvider)
+    public DateTimeOffset Start => GermanCalendar.GetStart(From);
+
+    public DateTimeOffset End => GermanCalendar.GetStart(To.AddDays(1));
+
+    public IEnumerable<DateOnly> Days => Enumerable.Range(From.DayNumber, To.DayNumber - From.DayNumber + 1).Select(DateOnly.FromDayNumber);
+
+    public static AiUsagePeriod? Find(DateOnly? from, DateOnly? to, TimeProvider timeProvider)
     {
         if (from is null && to is null)
         {
             var today = GermanCalendar.GetToday(timeProvider);
-            return (today.AddDays(1 - DefaultDayCount), today);
+            return new AiUsagePeriod(today.AddDays(1 - DefaultDayCount), today);
         }
 
         if (
@@ -26,6 +32,6 @@ internal static class AiUsagePeriod
             return null;
         }
 
-        return (firstDay, lastDay);
+        return new AiUsagePeriod(firstDay, lastDay);
     }
 }

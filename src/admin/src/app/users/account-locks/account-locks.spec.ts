@@ -4,13 +4,18 @@ import type {
 	TestRequest,
 } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
-import { RouterTestingHarness } from "@angular/router/testing";
-import { apiOrigin, signIn } from "../../../testing/backend";
+import {
+	account,
+	accountsUrl,
+	openAccountPage,
+} from "../../../testing/account";
+import { ownAccountId, signIn } from "../../../testing/backend";
 import {
 	answer,
 	click,
 	fill,
 	findButton,
+	findInputs,
 	loseAnswer,
 	readAlerts,
 	readDialog,
@@ -27,17 +32,6 @@ import type {
 } from "../account";
 
 describe("AccountLocks", () => {
-	const accountsUrl = `${apiOrigin}/v1/admin/accounts`;
-	const account: Account = {
-		accountId: "3f1c0f5e-0000-4000-8000-000000000001",
-		displayName: "Erika Beispiel",
-		createdAt: Date.parse("2026-02-28T23:30:00Z"),
-		balance: 100,
-		isPaidByOther: false,
-		isRefundLocked: false,
-		isLocked: false,
-	};
-	const ownAccountId = "3f1c0f5e-0000-4000-8000-0000000000ff";
 	const locked: AccountLockChange = {
 		isLocked: true,
 		reason: "Tests mit Skripten",
@@ -113,7 +107,7 @@ describe("AccountLocks", () => {
 
 	beforeEach(async () => {
 		vi.useFakeTimers();
-		backend = await signIn(ownAccountId);
+		backend = await signIn();
 	});
 
 	afterEach(() => {
@@ -128,17 +122,8 @@ describe("AccountLocks", () => {
 		backend.expectOne(`${accountsUrl}/${path}-changes`);
 
 	/** Until the answers with the locks. */
-	async function open(changes: Partial<Account> = {}): Promise<void> {
-		const shown = { ...account, ...changes };
-		const harness = await RouterTestingHarness.create(
-			`/user/${shown.accountId}/sperren`,
-		);
-		page = harness.fixture.nativeElement;
-		await settle();
-		await answer(backend.expectOne(`${accountsUrl}/search`), {
-			accounts: [shown],
-			hasMore: false,
-		});
+	async function open(changes?: Partial<Account>): Promise<void> {
+		page = await openAccountPage(backend, "sperren", changes);
 	}
 
 	async function show(
@@ -160,13 +145,7 @@ describe("AccountLocks", () => {
 		return section;
 	}
 
-	function findReason(lock: Lock): HTMLInputElement {
-		const input = findSection(lock).querySelector("input");
-		if (!input) {
-			throw new Error("There is no field for the reason");
-		}
-		return input;
-	}
+	const findReason = (lock: Lock) => findInputs(findSection(lock))[0];
 
 	async function enter(lock: Lock, reason: string): Promise<void> {
 		fill(findReason(lock), reason);
@@ -189,7 +168,7 @@ describe("AccountLocks", () => {
 			answer(call, lock.toAnswer(details));
 
 		/** Until the answer with this lock, the other one is not set. */
-		async function openLock(changes: Partial<Account> = {}): Promise<void> {
+		async function openLock(changes?: Partial<Account>): Promise<void> {
 			await open(changes);
 			await answer(expectLoad(other), other.toAnswer(withoutLock));
 		}

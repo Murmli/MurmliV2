@@ -43,9 +43,8 @@ export class AccountRole {
 	protected readonly history = computed(
 		() =>
 			this.store.details()?.changes.map((change) => ({
+				...change,
 				action: describeRoleChange(change),
-				changedAt: change.changedAt,
-				changedBy: change.changedBy,
 			})) ?? [],
 	);
 	private readonly heading =

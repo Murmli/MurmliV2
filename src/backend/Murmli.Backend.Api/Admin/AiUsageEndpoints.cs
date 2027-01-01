@@ -14,6 +14,6 @@ internal static class AiUsageEndpoints
         CancellationToken cancellationToken
     ) =>
         AiUsagePeriod.Find(from, to, timeProvider) is { } period
-            ? TypedResults.Ok(await report.CreateAsync(period.From, period.To, cancellationToken))
+            ? TypedResults.Ok(await report.CreateAsync(period, cancellationToken))
             : CommonProblems.InvalidRequest();
 }

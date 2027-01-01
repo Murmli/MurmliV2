@@ -240,7 +240,7 @@ Die Endpunkte zur [Rolle `admin`](api.md#rolle-admin) haben weder einen eigenen 
 
 ### Sperren von Konto und KI
 
-Für die Endpunkte zur [Sperre der KI](api.md#sperre-der-ki) und zur [Sperre eines Kontos](api.md#sperre-eines-kontos) gilt dasselbe wie für die zur [Rolle `admin`](#rolle-admin), auch für die Begründung: Sie steht nur mit `Telemetry:RecordSensitiveData` und nur als SQL-Parameter in den EF-Core-Command-Logs, sonst nirgends, auch nicht nach einer abgelehnten oder gescheiterten Änderung. `AdminAiLockTelemetryTests` und `AdminAccountLockTelemetryTests` prüfen Begründung, Anzeigenamen und URL mit und ohne den Schalter. Nimmt das Bereinigen einem Eintrag wegen einer Sperre die Markierung, zeigt das nur `ItemRefinementCompleted` ([KI](#ki)), ohne Konto und ohne den Grund. Lehnt das Backend einen Beitritt ab, weil das eigene Konto gesperrt ist, steht in den Logs dazu als Grund `accountLocked`, nie warum oder von wem.
+Für die Endpunkte zur [Sperre der KI](api.md#sperre-der-ki) und zur [Sperre eines Kontos](api.md#sperre-eines-kontos) gilt dasselbe wie für die zur [Rolle `admin`](#rolle-admin), auch für die Begründung: Sie steht nur mit `Telemetry:RecordSensitiveData` und nur als SQL-Parameter in den EF-Core-Command-Logs, sonst nirgends, auch nicht nach einer abgelehnten oder gescheiterten Änderung. `AdminLockTelemetryTests` prüft für beide Sperren Begründung, Anzeigenamen und URL mit und ohne den Schalter. Nimmt das Bereinigen einem Eintrag wegen einer Sperre die Markierung, zeigt das nur `ItemRefinementCompleted` ([KI](#ki)), ohne Konto und ohne den Grund. Lehnt das Backend einen Beitritt ab, weil das eigene Konto gesperrt ist, steht in den Logs dazu als Grund `accountLocked`, nie warum oder von wem.
 
 ## Export
 

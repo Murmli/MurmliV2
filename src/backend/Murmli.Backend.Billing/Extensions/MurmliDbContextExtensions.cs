@@ -17,4 +17,18 @@ public static class MurmliDbContextExtensions
                 shared => shared.Id,
                 (member, shared) => new CreditPayer { AccountId = member.AccountId, PayerAccountId = shared.PayerAccountId }
             );
+
+    // Holds back the mark of an account deletion until the unit has ended
+    public static async Task<bool> LockActiveAccountForShareAsync(
+        this MurmliDbContext context,
+        Guid accountId,
+        CancellationToken cancellationToken = default
+    ) =>
+        (
+            await context
+                .Database.SqlQuery<Guid>(
+                    $"SELECT id AS \"Value\" FROM identity.users WHERE id = {accountId} AND deletion_started_at IS NULL FOR SHARE"
+                )
+                .ToListAsync(cancellationToken)
+        ).Count > 0;
 }

@@ -96,7 +96,7 @@ Eigenes SQL, nur feste Anweisungen, Werte immer als Parameter:
 | Marke für mehrere Konten (`MarkAccessChangedAsync`): `INSERT INTO billing.balances (account_id, access_change_id) SELECT id, gen_random_uuid() FROM identity.users WHERE id = ANY (…) AND deletion_started_at IS NULL ORDER BY id ON CONFLICT (account_id) DO UPDATE SET access_change_id = excluded.access_change_id` | `ExecuteSqlAsync` | EF Core kann kein `ON CONFLICT`. Eine Anweisung legt fehlende Zeilen an und sperrt in fester Reihenfolge |
 | Zahler einer Abbuchung: `SELECT shared.payer_account_id AS "Value" FROM billing.shared_subscription_members AS member JOIN billing.shared_subscriptions AS shared ON shared.id = member.shared_subscription_id WHERE member.account_id = … FOR KEY SHARE OF member` | `SqlQuery<Guid>(…).ToListAsync()` ohne LINQ-Operator danach, ohne Zeile bezahlt das Konto selbst | EF Core kann keine Zeilensperren |
 | Auslösendes Konto einer Rückbuchung und Konto, das korrigiert (`LockNamedAccountAsync`): `SELECT account_id AS "Value" FROM billing.balances WHERE account_id = … FOR KEY SHARE` | `SqlQuery<Guid>(…).ToListAsync()` ohne LINQ-Operator danach, ohne Zeile ist es gelöscht | EF Core kann keine Zeilensperren |
-| Konto für `ExecuteAsync`: `SELECT id AS "Value" FROM identity.users WHERE id = … AND deletion_started_at IS NULL FOR SHARE` | `SqlQuery<Guid>(…).ToListAsync()` ohne LINQ-Operator danach | EF Core kann keine Zeilensperren |
+| Konto für `ExecuteAsync` (`LockActiveAccountForShareAsync`): `SELECT id AS "Value" FROM identity.users WHERE id = … AND deletion_started_at IS NULL FOR SHARE` | `SqlQuery<Guid>(…).ToListAsync()` ohne LINQ-Operator danach | EF Core kann keine Zeilensperren |
 | `SELECT set_config('lock_timeout', …, true)` zu Beginn jeder Einheit | `ExecuteSqlAsync` | `SET LOCAL` nimmt keinen Parameter |
 
 ### Abo-Stand
@@ -190,7 +190,7 @@ Das Modell einer Aktion (`ai.action_models`) und sein Protokoll (`ai.action_mode
 - `action_kind` ist Text ohne Konverter: Die Zeile einer Aktion, die nur eine neuere Version kennt, stört so weder das Lesen noch den Start. Sie bleibt stehen.
 - Fremdschlüssel: nur `ai.action_model_changes.account_id` mit `ON DELETE SET NULL` auf `identity.users`, wie bei den Schlüsseln samt eigenem Index nur dafür (`ix_action_model_changes_account_id`) und mit derselben Bedeutung von 23503.
 
-Die [Pause](ai.md#ki-pausieren) (`ai.pause`) und ihr Protokoll (`ai.pause_changes`) schreibt `AiPauseEditor`, anders als Preise, Schlüssel und Modelle nicht über `AiSettingsWriter.StoreAsync`, sondern in einer eigenen Einheit der Execution Strategy in READ COMMITTED mit `lock_timeout` (`Sync:LockTimeout`). Nach einem unklaren Commit prüft sie wie bei der [Rolle `admin`](#rolle-admin) die Id der Protokollzeile:
+Die [Pause](ai.md#ki-pausieren) (`ai.pause`) und ihr Protokoll (`ai.pause_changes`) schreibt `AiPauseEditor`, anders als Preise, Schlüssel und Modelle nicht über `AiSettingsWriter.StoreAsync`, sondern in einer eigenen Einheit (`DatabaseUnits.ExecuteAsync` wie bei der [Abo-Teilung](#abo-teilung)). Nach einem unklaren Commit prüft sie wie bei der [Rolle `admin`](#rolle-admin) die Id der Protokollzeile:
 
 - Zuerst sperrt sie das ändernde Konto, mit derselben Anweisung wie `CreditLedger.ExecuteAsync` ([Kontostand](#kontostand)). Ist es gelöscht oder hat seine Löschung begonnen, ändert sie nichts (410 `account-gone`), und eine Markierung „wird gelöscht“, die gleichzeitig kommt, wartet auf ihr Ende. Ein Deadlock mit der Kontolöschung entsteht nicht, sie braucht nie die Zeile in `ai.pause`.
 - `ai.pause` hat genau eine Zeile (`CHECK (singleton)`). Sie kommt nicht pausiert aus der Migration (`HasData`), eine spätere Migration ändert ihren Wert nie.
@@ -201,7 +201,7 @@ Die [Pause](ai.md#ki-pausieren) (`ai.pause`) und ihr Protokoll (`ai.pause_change
 
 Regeln von `AdminRoleEditor`, der die Rolle eines Kontos (`identity.users.roles`) über die API ändert ([authentication.md](authentication.md#zugang-zum-admin-bereich), [api.md](api.md#rolle-admin)):
 
-- Transaktion: eine Einheit der Execution Strategy in READ COMMITTED mit `lock_timeout` (`DatabaseUnits.ExecuteAsync` wie bei der [Abo-Teilung](#abo-teilung)). Rolle und Zeile im Protokoll (`identity.admin_role_changes`) gehen in einem `SaveChangesAsync` hinaus.
+- Transaktion: eine Einheit der Execution Strategy in READ COMMITTED mit `lock_timeout` (`AdminAccountUnits.ChangeAsync` über `DatabaseUnits.ExecuteAsync` wie bei der [Abo-Teilung](#abo-teilung)). Rolle und Zeile im Protokoll (`identity.admin_role_changes`) gehen in einem `SaveChangesAsync` hinaus.
 - Sperren: das ändernde und das betroffene Konto, beide in einer Anweisung und in der Reihenfolge ihrer Konto-ID. In der Reihenfolge der Anfrage warteten zwei Konten, die sich gleichzeitig gegenseitig ändern, aufeinander. Einen Bereich oder einen Kontostand sperrt die Einheit nie.
 - Mindestens ein Konto behält die Rolle: Unter der Sperre muss das ändernde Konto sie noch haben, und sich selbst kann es sie nicht nehmen. Nach jedem Entzug hat sie also mindestens das Konto, das ihn vorgenommen hat. Verworfen: ein Concurrency-Token am betroffenen Konto wie bei den [Einstellungen](#einstellungen) (nähmen zwei Konten sich die Rolle gegenseitig, änderte jede Einheit eine andere Zeile, und beide gelängen) und das Zählen der Konten mit der Rolle (bräuchte eine Sperre über alle).
 - Ein Konto, dessen Löschung begonnen hat, kommt aus der Sperre nicht zurück. Eine Markierung „wird gelöscht“, die gleichzeitig kommt, wartet auf die Sperre.
@@ -215,7 +215,7 @@ Eigenes SQL, nur feste Anweisungen, Werte immer als Parameter:
 
 | Anweisung | Aufruf | Warum nicht LINQ |
 | --- | --- | --- |
-| Beide Konten (`LockActiveAccountsAsync`): `SELECT * FROM identity.users WHERE id IN (…, …) AND deletion_started_at IS NULL ORDER BY id FOR NO KEY UPDATE` | `FromSql(…).AsTracking().ToListAsync()` ohne LINQ-Operator danach, ein fehlendes Konto ist gelöscht oder wird gelöscht | EF Core kann keine Zeilensperren |
+| Beide Konten (`AdminAccountUnits.ChangeAsync`): `SELECT * FROM identity.users WHERE id IN (…, …) AND deletion_started_at IS NULL ORDER BY id FOR NO KEY UPDATE` | `FromSql(…).AsTracking().ToListAsync()` ohne LINQ-Operator danach, ein fehlendes Konto ist gelöscht oder wird gelöscht | EF Core kann keine Zeilensperren |
 
 ## Sperre der KI
 

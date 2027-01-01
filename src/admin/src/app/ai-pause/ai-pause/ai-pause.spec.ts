@@ -9,6 +9,7 @@ import {
 	click,
 	fill,
 	findButton,
+	findInputs,
 	loseAnswer,
 	readAlerts,
 	readDialog,
@@ -68,7 +69,7 @@ describe("AiPause", () => {
 
 	beforeEach(async () => {
 		vi.useFakeTimers();
-		backend = await signIn("3f1c0f5e-0000-4000-8000-0000000000ff");
+		backend = await signIn();
 	});
 
 	afterEach(() => {
@@ -92,13 +93,7 @@ describe("AiPause", () => {
 		await answer(expectLoad(), details);
 	}
 
-	function findReason(): HTMLInputElement {
-		const input = page.querySelector("input");
-		if (!input) {
-			throw new Error("There is no field for the reason");
-		}
-		return input;
-	}
+	const findReason = () => findInputs()[0];
 
 	async function enter(reason: string): Promise<void> {
 		fill(findReason(), reason);
