@@ -47,10 +47,8 @@ export class AiPause {
 			isPaused,
 			appliesWithin: describeSeconds(appliesWithinSeconds),
 			history: changes.map((change) => ({
+				...change,
 				action: describePauseChange(change),
-				reason: change.reason,
-				changedAt: change.changedAt,
-				changedBy: change.changedBy,
 			})),
 		};
 	});

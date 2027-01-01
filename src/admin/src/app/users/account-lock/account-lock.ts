@@ -64,10 +64,8 @@ export class AccountLock {
 			this.store()
 				.details()
 				?.changes.map((change) => ({
+					...change,
 					action: describeLockChange(change),
-					reason: change.reason,
-					changedAt: change.changedAt,
-					changedBy: change.changedBy,
 				})) ?? [],
 	);
 	private readonly headingElement =
