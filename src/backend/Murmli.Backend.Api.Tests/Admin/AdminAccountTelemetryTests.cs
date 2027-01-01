@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Net;
-using System.Text;
 using Murmli.Backend.Api.Tests.Infrastructure;
 using Npgsql;
 using OpenTelemetry.Logs;
@@ -63,13 +62,9 @@ public class AdminAccountTelemetryTests(PostgresFixture postgres)
             await AssertAnswerAsync(admin.CorrectCreditsAsync(accountId, -uncovered, uncoveredReason), HttpStatusCode.Conflict);
             await AssertAnswerAsync(admin.CorrectCreditsAsync(accountId, notAllowed, rejectedReason), HttpStatusCode.BadRequest);
             await AssertAnswerAsync(
-                admin.PostAsync(
+                admin.PostJsonAsync(
                     AdminAccountSteps.CorrectionsPath,
-                    new StringContent(
-                        $$"""{"accountId":"{{accountId}}","reason":"{{rejectedReason}}","amount":"{{textAmount}}"}""",
-                        Encoding.UTF8,
-                        "application/json"
-                    ),
+                    $$"""{"accountId":"{{accountId}}","reason":"{{rejectedReason}}","amount":"{{textAmount}}"}""",
                     Guid.NewGuid().ToString()
                 ),
                 HttpStatusCode.BadRequest
