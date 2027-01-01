@@ -48,6 +48,8 @@ internal static class ProblemTypes
 
     public const string AlreadyInSharedSubscription = "tag:murmli.de,2026:already-in-shared-subscription";
 
+    public const string AppVersionUnsupported = "tag:murmli.de,2026:app-version-unsupported";
+
     public const string ConsentMissing = "tag:murmli.de,2026:consent-missing";
 
     public const string CreditBalanceInsufficient = "tag:murmli.de,2026:credit-balance-insufficient";
@@ -69,6 +71,8 @@ internal static class ProblemTypes
     public const string MemberNotFound = "tag:murmli.de,2026:member-not-found";
 
     public const string MembershipLimitReached = "tag:murmli.de,2026:membership-limit-reached";
+
+    public const string MinimumAppVersionChanged = "tag:murmli.de,2026:minimum-app-version-changed";
 
     public const string NotInSharedSubscription = "tag:murmli.de,2026:not-in-shared-subscription";
 

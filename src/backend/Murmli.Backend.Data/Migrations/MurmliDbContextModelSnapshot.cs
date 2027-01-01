@@ -570,6 +570,74 @@ namespace Murmli.Backend.Data.Migrations
                     b.ToTable("item_refinements", "ai");
                 });
 
+            modelBuilder.Entity("Murmli.Backend.Data.Apps.MinimumAppVersion", b =>
+                {
+                    b.Property<string>("Platform")
+                        .HasColumnType("text")
+                        .HasColumnName("platform");
+
+                    b.Property<string>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("text")
+                        .HasColumnName("version");
+
+                    b.HasKey("Platform")
+                        .HasName("pk_minimum_versions");
+
+                    b.ToTable("minimum_versions", "app");
+
+                    b.HasData(
+                        new
+                        {
+                            Platform = "android"
+                        },
+                        new
+                        {
+                            Platform = "ios"
+                        });
+                });
+
+            modelBuilder.Entity("Murmli.Backend.Data.Apps.MinimumAppVersionChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AccountId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("account_id");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<string>("NewVersion")
+                        .HasColumnType("text")
+                        .HasColumnName("new_version");
+
+                    b.Property<string>("OldVersion")
+                        .HasColumnType("text")
+                        .HasColumnName("old_version");
+
+                    b.Property<string>("Platform")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("platform");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("reason");
+
+                    b.HasKey("Id")
+                        .HasName("pk_minimum_version_changes");
+
+                    b.HasIndex("AccountId")
+                        .HasDatabaseName("ix_minimum_version_changes_account_id");
+
+                    b.ToTable("minimum_version_changes", "app");
+                });
+
             modelBuilder.Entity("Murmli.Backend.Data.Billing.BillingSettingChange", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2071,6 +2139,15 @@ namespace Murmli.Backend.Data.Migrations
                         .HasForeignKey("AccountId")
                         .OnDelete(DeleteBehavior.SetNull)
                         .HasConstraintName("fk_item_refinements_balances_account_id");
+                });
+
+            modelBuilder.Entity("Murmli.Backend.Data.Apps.MinimumAppVersionChange", b =>
+                {
+                    b.HasOne("Murmli.Backend.Data.Identity.User", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_minimum_version_changes_users_account_id");
                 });
 
             modelBuilder.Entity("Murmli.Backend.Data.Billing.BillingSettingChange", b =>
