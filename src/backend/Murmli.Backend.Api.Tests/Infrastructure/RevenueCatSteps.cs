@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Murmli.Backend.Billing.Access;
@@ -111,6 +112,16 @@ internal static class RevenueCatSteps
             response.Headers.RetryAfter is not null
         );
     }
+
+    // Answers only once the server knows that the client is gone. The host needs AddHttpContextAccessor
+    public static void LoseClientDuringTheQuery(ApiHost api) =>
+        api.RevenueCat.BeforeAnswer = _ =>
+        {
+            var aborted = new TaskCompletionSource();
+            api.Services.GetRequiredService<IHttpContextAccessor>().HttpContext!.RequestAborted.Register(aborted.SetResult);
+            api.HttpClient.CancelPendingRequests();
+            return aborted.Task;
+        };
 
     public static async Task<bool> RefreshAsync(ApiHost api, string authUserId)
     {

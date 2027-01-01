@@ -1,5 +1,4 @@
 using System.Net;
-using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Murmli.Backend.Api.Admin;
 using Murmli.Backend.Api.Tests.Infrastructure;
@@ -205,13 +204,7 @@ public class AdminAccountSubscriptionEndpointsTests(PostgresFixture postgres) : 
         var admin = await SignInAdminAsync(api);
         var device = await SyncTestDevice.SignInAsync(api, firstSync: false);
         api.RevenueCat.SetSubscriptions(device.AccountId, CreateSubscription("sub1", 0, 30));
-        api.RevenueCat.BeforeAnswer = _ =>
-        {
-            var aborted = new TaskCompletionSource();
-            api.Services.GetRequiredService<IHttpContextAccessor>().HttpContext!.RequestAborted.Register(aborted.SetResult);
-            api.HttpClient.CancelPendingRequests();
-            return aborted.Task;
-        };
+        LoseClientDuringTheQuery(api);
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => admin.RefreshAccountSubscriptionsAsync(device.AccountId));
 
