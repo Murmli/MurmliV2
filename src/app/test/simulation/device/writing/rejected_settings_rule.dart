@@ -79,7 +79,9 @@ class RejectedSettingsRule {
       ];
     }
     // The device may have sent its own values in between.
-    if (exchanges.any(_grantsWriting)) {
+    if (exchanges.any(
+      (exchange) => grantsRight(exchange.response!.scopes, 'mayWrite'),
+    )) {
       return const [];
     }
     return [
@@ -140,15 +142,6 @@ class RejectedSettingsRule {
         !_endedIds.contains(other.id) &&
         _fieldsOf(other).containsKey(field),
   );
-
-  bool _grantsWriting(SyncExchange exchange) => exchange.response!.scopes
-      .expand((scope) => scope.records)
-      .any(
-        (record) => switch (record.fields) {
-          {'mayWrite': true} => record.dataType == accountStatus,
-          _ => false,
-        },
-      );
 }
 
 Map<String, Object> _fieldsOf(SyncCommand command) =>

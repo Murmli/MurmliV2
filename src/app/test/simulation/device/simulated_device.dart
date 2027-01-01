@@ -414,7 +414,6 @@ class SimulatedDevice {
     }
   }
 
-  /// Leaves out the rows that taking back [takenBack] may change.
   Future<void> expectUnchanged({
     required DeviceSnapshot since,
     required String cause,

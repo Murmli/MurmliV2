@@ -1,6 +1,5 @@
 import '../order/event_span.dart';
 
-/// What an account may do.
 typedef AccountAccess = ({
   bool mayWrite,
   bool mayShare,

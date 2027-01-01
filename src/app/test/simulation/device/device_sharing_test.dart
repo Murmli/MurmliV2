@@ -24,8 +24,6 @@ import '../environment/loopback_guard.dart';
 import '../environment/network_fault.dart';
 import '../environment/sharing/sharing_gate.dart';
 import '../environment/sharing/sharing_server.dart';
-import '../environment/simulation_bootstrap.dart';
-import '../environment/simulation_environment.dart';
 import '../random/device_actions.dart';
 import '../random/sharing/local_list.dart';
 import '../random/sharing/random_sharing.dart';
@@ -323,17 +321,7 @@ void main() {
     late SharingActions sharing;
 
     Future<void> boot({bool isOwner = true, bool hasList = true}) async {
-      final controlUrl = addressOf(
-        await serveOnLoopback(
-          (_, _) => jsonEncode({
-            'serverTime': simulationStart.millisecondsSinceEpoch,
-          }),
-        ),
-      );
-      final simulation = await SimulationBootstrap.start(
-        SimulationEnvironment(apiUrls: [unusedAddress], controlUrl: controlUrl),
-        apiUrls: [unusedAddress],
-      );
+      final simulation = await startServerlessSimulation();
       server = _AccessServer(isOwner: isOwner, hasList: hasList);
       device = await bootDevice(
         guard: simulation.guard,

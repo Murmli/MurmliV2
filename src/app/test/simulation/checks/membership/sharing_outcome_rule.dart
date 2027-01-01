@@ -1,5 +1,3 @@
-import 'package:app/app/core/sync/protocol/sync_response.dart';
-
 import '../../environment/sharing/sharing_gate.dart';
 import '../../recording/account_access/account_access_history.dart';
 import '../../recording/membership/membership_operation.dart';
@@ -137,7 +135,7 @@ List<String> _checkKnownLoss(
         exchange.deviceName == deviceName &&
         exchange.isReceived &&
         exchange.span.begin > begin &&
-        _returnsSharing(exchange),
+        grantsRight(exchange.response?.scopes ?? const [], 'mayShare'),
   );
   return [
     for (final MembershipOperation(:kind, :span) in operations)
@@ -149,17 +147,6 @@ List<String> _checkKnownLoss(
 }
 
 bool _deniesSharing(AccountAccess? rights) => rights?.mayShare == false;
-
-bool _returnsSharing(SyncExchange exchange) =>
-    [
-      for (final scope in exchange.response?.scopes ?? const <SyncScopeBlock>[])
-        ...scope.records,
-    ].any(
-      (record) => switch (record) {
-        SyncRecord(dataType: accountStatus, fields: {'mayShare': true}) => true,
-        _ => false,
-      },
-    );
 
 bool _isJustified(
   SharingAttempt attempt, {

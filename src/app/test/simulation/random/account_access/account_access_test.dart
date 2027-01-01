@@ -16,12 +16,6 @@ import '../run_counts.dart';
 import 'account_access.dart';
 import 'random_account_access.dart';
 
-const AccountAccess _withoutAny = (
-  mayWrite: false,
-  mayShare: false,
-  mayTakeOverOwnership: false,
-);
-
 /// Takes all rights from an account that has them and returns all to another.
 RandomAccountAccess _hit({int user = 0}) =>
     (occurrence: 0, user: user, outcome: 0, combination: 0);
@@ -113,7 +107,7 @@ void main() {
       },
     ]);
     expect(latestOf('user 1'), fullAccountAccess);
-    expect(latestOf('user 2'), _withoutAny);
+    expect(latestOf('user 2'), withoutAny);
     expect(protocol, [
       'step 1, rights of user 2: '
           'without mayWrite, mayShare, mayTakeOverOwnership, set',
@@ -170,7 +164,7 @@ void main() {
 
     await take(_hit());
 
-    expect(latestOf('user 1'), _withoutAny);
+    expect(latestOf('user 1'), withoutAny);
     expect(requests.last['subject'], user.subject);
     expect(requests.first['subject'], isNot(user.subject));
     expect(
@@ -206,7 +200,7 @@ void main() {
         'step 4, rights of user 1: all, set',
       ]);
       expect(latestOf('user 1'), fullAccountAccess);
-      expect(latestOf('user 2'), _withoutAny);
+      expect(latestOf('user 2'), withoutAny);
     });
 
     test('takeSteps_ChangeFails_NamesItsStep', () async {

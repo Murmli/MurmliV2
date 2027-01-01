@@ -32,6 +32,11 @@ const withoutTakingOver = (
   mayShare: true,
   mayTakeOverOwnership: false,
 );
+const withoutAny = (
+  mayWrite: false,
+  mayShare: false,
+  mayTakeOverOwnership: false,
+);
 
 /// Writes exchanges into a book the way the simulated network does.
 class ExchangeRecorder {

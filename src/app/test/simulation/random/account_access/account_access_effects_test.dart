@@ -8,12 +8,6 @@ import '../../recording/order/event_span.dart';
 import 'account_access.dart';
 import 'account_access_effects.dart';
 
-const AccountAccess _withoutAny = (
-  mayWrite: false,
-  mayShare: false,
-  mayTakeOverOwnership: false,
-);
-
 void main() {
   late SharingRecorder recorder;
   late List<RecordedAccountAccess> recorded;
@@ -40,9 +34,12 @@ void main() {
 
   void startNewAccount() => change(fullAccountAccess, isNewAccount: true);
 
-  /// Without how the run ended.
-  List<AccountAccessEffect> effects() =>
-      accountAccessEffectsIn(recorder.book, recorded).toList()..removeLast();
+  Iterable<AccountAccessEffect> effects() =>
+      accountAccessEffectsIn(recorder.book, recorded).where(
+        (effect) =>
+            effect != AccountAccessEffect.endedWithAllRights &&
+            effect != AccountAccessEffect.endedWithMissingRight,
+      );
 
   void reject(Json command, {bool isReceived = true}) => recorder.record(
     commands: [command],
@@ -121,15 +118,20 @@ void main() {
       expect(effects(), [AccountAccessEffect.appliedAfterReturn]);
     });
 
-    test('a list deletion, another device or a lost rejection shows no '
-        'return', () {
+    test('a list deletion or another device shows no return', () {
       change(withoutWriting);
       reject(renameItem('rejected'));
       recorder
         ..record(commands: [deleteList])
         ..record(deviceName: 'device b', commands: [renameItem('applied')]);
-      change(withoutWriting, person: ben);
+
+      expect(effects(), isEmpty);
+    });
+
+    test('a rejection the device never received shows no return', () {
+      change(withoutWriting);
       reject(renameItem('lost'), isReceived: false);
+      recorder.record(commands: [renameItem('applied')]);
 
       expect(effects(), isEmpty);
     });
@@ -203,7 +205,7 @@ void main() {
         ..operate(anna, MembershipOperationKind.leave, operationId: id);
       change(withoutWriting);
       deleteAndLeave('with other rights');
-      change(_withoutAny);
+      change(withoutAny);
       deleteAndLeave('without rights');
       recorder.operate(
         anna,

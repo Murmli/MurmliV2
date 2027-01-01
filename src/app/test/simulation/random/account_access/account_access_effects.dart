@@ -118,10 +118,8 @@ Iterable<AccountAccessEffect> accountAccessEffectsIn(
   List<RecordedAccountAccess> recorded,
 ) sync* {
   final history = AccountAccessHistory();
-  final latest = <String, AccountAccess>{};
   for (final (:userName, :access, :span, isNewAccount: _) in recorded) {
     history.noteChange(userName, access, span: span);
-    latest[userName] = access;
   }
 
   yield* _appliedAfterReturn(book.exchanges, recorded);
@@ -143,7 +141,9 @@ Iterable<AccountAccessEffect> accountAccessEffectsIn(
       yield AccountAccessEffect.listLeftWithoutRights;
     }
   }
-  yield latest.values.every((access) => access == fullAccountAccess)
+  yield recorded.every(
+        (entry) => history.latestOf(entry.userName) == fullAccountAccess,
+      )
       ? AccountAccessEffect.endedWithAllRights
       : AccountAccessEffect.endedWithMissingRight;
 }
@@ -230,7 +230,6 @@ Iterable<AccountAccessEffect> _memberChanges(
 List<RecordedResult> _resultsOf(SyncExchange exchange) =>
     exchange.response?.results ?? const [];
 
-/// Without the repetitions, which repeat an earlier decision.
 Iterable<RecordedResult> _newlyAppliedIn(SyncExchange exchange) =>
     _resultsOf(exchange).where(
       (result) =>

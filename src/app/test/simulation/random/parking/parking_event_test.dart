@@ -1,12 +1,9 @@
-import 'dart:convert';
-
 import 'package:app/app/features/settings/app_language.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../device/simulated_device.dart';
 import '../../device/writing/rights_server.dart';
 import '../../environment/simulation_bootstrap.dart';
-import '../../environment/simulation_environment.dart';
 import '../../simulated_device_setup.dart';
 import '../device_actions.dart';
 import '../occurrence_counts.dart';
@@ -21,16 +18,7 @@ void main() {
   late List<String> protocol;
 
   setUp(() async {
-    final controlUrl = addressOf(
-      await serveOnLoopback(
-        (_, _) =>
-            jsonEncode({'serverTime': simulationStart.millisecondsSinceEpoch}),
-      ),
-    );
-    simulation = await SimulationBootstrap.start(
-      SimulationEnvironment(apiUrls: [unusedAddress], controlUrl: controlUrl),
-      apiUrls: [unusedAddress],
-    );
+    simulation = await startServerlessSimulation();
     server = RightsServer()
       ..putSettings(language: 'system', sendErrorReports: true);
     device = await server.bootDeviceWith(simulation.guard);

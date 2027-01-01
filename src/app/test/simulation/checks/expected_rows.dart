@@ -23,6 +23,16 @@ bool isFirstList(SyncScopeBlock block) => switch (block.records) {
 
 typedef RecordKey = ({String dataType, String recordId});
 
+bool grantsRight(List<SyncScopeBlock> scopes, String field) => scopes
+    .expand((scope) => scope.records)
+    .any(
+      (record) => switch (record.fields) {
+        final Map<String, Object?> fields =>
+          record.dataType == accountStatus && fields[field] == true,
+        _ => false,
+      },
+    );
+
 /// Names the server in failures of its own writes.
 const serverWriter = 'the server write';
 

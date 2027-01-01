@@ -107,7 +107,6 @@ Future<DeviceSnapshot> readLocalData(AppDatabase database) async => {
   },
 };
 
-/// Without the rows that taking back [heldWrite] may change.
 DeviceSnapshot withoutHeldWrite(
   DeviceSnapshot snapshot,
   HeldShoppingWrite heldWrite,
