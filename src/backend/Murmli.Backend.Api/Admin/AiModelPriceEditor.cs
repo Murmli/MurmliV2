@@ -183,7 +183,7 @@ internal sealed class AiModelPriceEditor(MurmliDbContext context, TimeProvider t
     private static AiModelPriceState GetState(AiModelPrice price) =>
         new(price.ValidFrom, price.InputPerMillionTokens, price.OutputPerMillionTokens);
 
-    private static AiModelPriceState? FindState(DateOnly? validFrom, decimal? inputPerMillionTokens, decimal? outputPerMillionTokens) =>
+    public static AiModelPriceState? FindState(DateOnly? validFrom, decimal? inputPerMillionTokens, decimal? outputPerMillionTokens) =>
         validFrom is { } day && inputPerMillionTokens is { } input && outputPerMillionTokens is { } output
             ? new AiModelPriceState(day, input, output)
             : null;

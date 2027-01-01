@@ -91,7 +91,7 @@ internal static class TestTelemetry
     public static void AssertNoAccountInUrls(IEnumerable<Activity> activities, Guid accountId, params string[] expectedPaths)
     {
         var requests = activities
-            .Where(activity => activity.GetTagItem("url.path") is string path && path.StartsWith("/v1/admin/accounts", StringComparison.Ordinal))
+            .Where(activity => activity.GetTagItem("url.path") is string path && path.StartsWith("/v1/admin", StringComparison.Ordinal))
             .ToList();
         Assert.Equal(expectedPaths, requests.Select(request => (string)request.GetTagItem("url.path")!).Distinct().Order(StringComparer.Ordinal));
         Assert.All(requests, request => Assert.Null(request.GetTagItem("url.query")));

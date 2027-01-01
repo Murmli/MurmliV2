@@ -45,6 +45,9 @@ public sealed partial class BillingSettingsReader
         return values.TryGetValue(setting.Name, out var value) ? setting.Parse(value) : null;
     }
 
+    // Null for a setting without a default, which the admin area does not list either
+    public BillingSettingKind? FindKind(string settingName) => defaults.Settings.SingleOrDefault(setting => setting.Name == settingName)?.Kind;
+
     private async Task<IReadOnlyDictionary<string, string>> LoadAsync(CancellationToken cancellationToken)
     {
         // Taken before the query: no value outlives the cache duration, whichever of several concurrent loads is stored last

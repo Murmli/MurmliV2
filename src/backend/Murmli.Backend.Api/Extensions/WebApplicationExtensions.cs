@@ -326,6 +326,19 @@ public static class WebApplicationExtensions
                 "Confirms that the account has access to the admin area. The access and the problem types are described in docs/api.md."
             );
         adminEndpoints
+            .MapPost("/change-log", AdminChangeLogEndpoints.ReadChangeLogAsync)
+            .Produces<AdminChangeLogResponse>(StatusCodes.Status200OK)
+            .ProducesProblem(StatusCodes.Status400BadRequest)
+            .WithDescription(
+                "Lists the changes made in the admin area page by page, the newest first, all of them or only those of an area or an account. The values, the cursor and the problem types are described in docs/api.md."
+            );
+        adminEndpoints
+            .MapGet("/change-log/authors", AdminChangeLogEndpoints.ListAuthorsAsync)
+            .Produces<AdminAccountListResponse>(StatusCodes.Status200OK)
+            .WithDescription(
+                "Lists the accounts that have made changes in the admin area. The values and the problem types are described in docs/api.md."
+            );
+        adminEndpoints
             .MapGet("/settings", AdminSettingEndpoints.GetSettingsAsync)
             .Produces<AdminSettingListResponse>(StatusCodes.Status200OK)
             .WithDescription(

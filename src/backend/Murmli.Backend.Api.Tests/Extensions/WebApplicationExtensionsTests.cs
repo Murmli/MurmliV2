@@ -221,6 +221,10 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
 
         var paths = document.RootElement.GetProperty("paths");
         AssertDescribedOperation(paths.GetProperty(AdminAccessPath).GetProperty("get"), ["204", "403", "503"]);
+        var readChangeLog = paths.GetProperty(AdminChangeLogSteps.LogPath).GetProperty("post");
+        AssertDescribedOperation(readChangeLog, ["200", "400", "403", "503"]);
+        Assert.True(readChangeLog.GetProperty("requestBody").GetProperty("content").TryGetProperty("application/json", out _));
+        AssertDescribedOperation(paths.GetProperty(AdminChangeLogSteps.AuthorsPath).GetProperty("get"), ["200", "403", "503"]);
         AssertDescribedOperation(paths.GetProperty("/v1/admin/settings").GetProperty("get"), ["200", "403", "503"]);
         var changeSetting = paths.GetProperty("/v1/admin/settings/{name}").GetProperty("put");
         AssertDescribedOperation(changeSetting, ["200", "400", "403", "404", "409", "410", "503"]);
@@ -356,6 +360,8 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
         Assert.True(schemas.TryGetProperty("AiPauseChangeRequest", out _));
         Assert.True(schemas.TryGetProperty("MinimumAppVersionListResponse", out _));
         Assert.True(schemas.TryGetProperty("MinimumAppVersionChangeRequest", out _));
+        Assert.True(schemas.TryGetProperty("AdminChangeLogRequest", out _));
+        Assert.True(schemas.TryGetProperty("AdminChangeLogResponse", out _));
         Assert.True(schemas.TryGetProperty("AdminSettingListResponse", out _));
         Assert.True(schemas.TryGetProperty("AdminSettingChangeRequest", out _));
         Assert.True(schemas.TryGetProperty("AdminSettingChangeListResponse", out _));

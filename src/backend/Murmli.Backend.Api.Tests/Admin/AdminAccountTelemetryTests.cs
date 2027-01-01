@@ -87,6 +87,9 @@ public class AdminAccountTelemetryTests(PostgresFixture postgres)
                 page.Bookings.Select(booking => (booking.Amount, booking.Reason)).Order()
             );
             await AssertAnswerAsync(admin.GetAccountAiUsageAsync(accountId), HttpStatusCode.OK);
+            Assert.Equal([bookedReason, bookedReason], (await admin.ReadChangeLogAsync()).Entries.Select(entry => entry.Reason));
+            Assert.Empty((await admin.ReadChangeLogAsync(changedByAccountId: accountId)).Entries);
+            Assert.Equal(admin.AccountId, Assert.Single(await admin.ReadChangeLogAuthorsAsync()).AccountId);
             var subscription = RevenueCatSteps.CreateSubscription("sub1", 0, 30);
             subscription["product_id"] = product;
             api.RevenueCat.SetSubscriptions(accountId, subscription);
@@ -123,7 +126,9 @@ public class AdminAccountTelemetryTests(PostgresFixture postgres)
             AdminAccountSteps.CorrectionsPath,
             AdminAccountSteps.SearchPath,
             AdminAccountSteps.SubscriptionRefreshesPath,
-            AdminAccountSteps.SubscriptionsPath
+            AdminAccountSteps.SubscriptionsPath,
+            AdminChangeLogSteps.LogPath,
+            AdminChangeLogSteps.AuthorsPath
         );
         Assert.Contains(
             activities,
