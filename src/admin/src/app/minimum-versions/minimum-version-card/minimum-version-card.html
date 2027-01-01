@@ -1,0 +1,35 @@
+@let lastChange = minimum().changes.at(0);
+<section hlmCard class="gap-3">
+	<div hlmCardHeader>
+		<h2 hlmCardTitle class="font-semibold">{{ platform() }}</h2>
+	</div>
+	<div hlmCardContent class="flex flex-col items-start gap-4">
+		<div class="grid gap-1">
+			@if (minimum().minimumVersion; as version) {
+				<p class="font-medium tabular-nums">Mindestversion {{ version }}</p>
+			} @else {
+				<p class="font-medium">Keine Mindestversion, jede Version wird unterstützt.</p>
+			}
+			@if (lastChange) {
+				<p class="wrap-anywhere text-muted-foreground tabular-nums">Seit {{ lastChange.changedAt | date: "dd.MM.yyyy, HH:mm" }} Uhr, veranlasst von {{ lastChange.changedBy ?? "einem gelöschten Konto" }}.</p>
+			}
+		</div>
+		@if (isSaved()) {
+			<p role="status" appMessage="success">Gespeichert. Die Änderung gilt spätestens nach {{ appliesWithin() }} überall.</p>
+		}
+		@if (editing(); as mode) {
+			<app-minimum-version-editor class="w-full" [minimum]="minimum()" [isRemoval]="mode === 'removal'" (saved)="finish(true)" (cancelled)="finish(false)" />
+		} @else {
+			<div class="flex flex-wrap gap-2">
+				<button #changeButton hlmBtn type="button" variant="outline" size="sm" [attr.aria-label]="(minimum().minimumVersion ? 'Ändern: ' : 'Festlegen: ') + platform()" (click)="edit('change')">{{ minimum().minimumVersion ? "Ändern" : "Festlegen" }}</button>
+				@if (minimum().minimumVersion) {
+					<button hlmBtn type="button" variant="outline" size="sm" [attr.aria-label]="'Entfernen: ' + platform()" (click)="edit('removal')">Entfernen</button>
+				}
+			</div>
+		}
+		<div class="w-full border-t pt-4">
+			<h3 class="leading-none font-medium">Verlauf</h3>
+			<app-change-history class="mt-2 -mb-2.5" [source]="history()" [describeValue]="describeMinimumVersion" />
+		</div>
+	</div>
+</section>

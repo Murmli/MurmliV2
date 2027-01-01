@@ -6,6 +6,7 @@ import {
 	lucideKeyRound,
 	lucideLayoutDashboard,
 	lucideSlidersHorizontal,
+	lucideSmartphone,
 	lucideUsers,
 } from "@ng-icons/lucide";
 
@@ -39,6 +40,11 @@ export const areas: readonly Area[] = [
 		pages: [
 			{ path: "/", label: "Übersicht", icon: lucideLayoutDashboard },
 			{ path: "/user", label: "User", icon: lucideUsers },
+			{
+				path: "/mindestversion",
+				label: "Mindestversion",
+				icon: lucideSmartphone,
+			},
 		],
 	},
 	{

@@ -1,0 +1,74 @@
+<form [formRoot]="changeForm" class="flex max-w-xl flex-col gap-4" [attr.aria-label]="'Mindestversion für ' + platform()">
+	@if (!isRemoval()) {
+		@let field = changeForm.version();
+		@let hasError = (isRefused() || field.dirty()) && field.invalid();
+		<div class="flex flex-col gap-2">
+			<label hlmLabel class="flex-col items-stretch">
+				Mindestversion
+				<input type="text" autocomplete="off" class="field" [formField]="changeForm.version" [attr.aria-invalid]="hasError" [attr.aria-describedby]="field.name() + '-hint' + (hasError ? ' ' + field.name() + '-error' : '')">
+			</label>
+			<p class="text-muted-foreground" [id]="field.name() + '-hint'">Die älteste Version, mit der sich die App noch nutzen lässt, ohne Build-Nummer.</p>
+			@if (hasError) {
+				<p role="alert" appMessage="error" [id]="field.name() + '-error'">Gib drei Zahlen ohne führende Nullen und mit Punkten dazwischen ein, etwa 1.4.0.</p>
+			}
+		</div>
+	}
+	<app-reason-field hint="Sie steht nur hier im Admin-Bereich." [field]="changeForm.reason" [isRefused]="isRefused()" />
+	@switch (message()) {
+		@case ("checking") {
+			<app-progress-message>Der aktuelle Stand wird geladen.</app-progress-message>
+		}
+		@case ("saving") {
+			<app-progress-message>Die Änderung wird gespeichert.</app-progress-message>
+		}
+		@case ("not-loaded") {
+			<p role="alert" appMessage="error">Der aktuelle Stand konnte nicht geladen werden. Es wurde nichts gespeichert. Deine Eingabe ist noch da, bitte versuche es erneut.</p>
+		}
+		@case ("unchanged") {
+			<p role="alert" appMessage="error">
+				@if (isRemoval()) {
+					Es gibt schon keine Mindestversion mehr.
+				} @else {
+					Diese Mindestversion gilt schon.
+				}
+			</p>
+		}
+		@case ("conflict") {
+			<p role="alert" appMessage="warning">
+				Die Mindestversion hat sich inzwischen geändert, jetzt gilt: {{ describeMinimumVersion(minimum().minimumVersion) }}. Es wurde nichts gespeichert. Deine Eingabe ist noch da, entscheide neu.
+			</p>
+		}
+		@case ("conflict-not-loaded") {
+			<p role="alert" appMessage="warning">Die Mindestversion hat sich inzwischen geändert, der aktuelle Stand konnte aber nicht geladen werden. Es wurde nichts gespeichert.</p>
+		}
+		@case ("outcome-unknown") {
+			<p role="alert" appMessage="warning">Es ist unklar, ob die Änderung gespeichert wurde. Lade den Stand neu, bevor du es noch einmal versuchst.</p>
+		}
+		@case ("rejected")
+		@case ("failed") {
+			<p role="alert" appMessage="error">Das Speichern ist fehlgeschlagen. Deine Eingabe ist noch da, bitte versuche es erneut.</p>
+		}
+	}
+	<div class="flex flex-wrap gap-2">
+		<button hlmBtn type="submit" [attr.aria-disabled]="isBusy()">{{ isRemoval() ? "Entfernen" : "Speichern" }}</button>
+		<button hlmBtn type="button" variant="outline" [attr.aria-disabled]="isBusy()" (click)="cancel()">Abbrechen</button>
+	</div>
+</form>
+<app-confirm-dialog [heading]="isRemoval() ? 'Mindestversion entfernen?' : 'Mindestversion ändern?'" [confirmLabel]="isRemoval() ? 'Entfernen' : excludesMoreVersions() ? 'Ja, für alle verfügbar' : 'Ändern'">
+	<dl class="confirmation-details">
+		<dt>Plattform</dt>
+		<dd>{{ platform() }}</dd>
+		<dt>Bisher</dt>
+		<dd>{{ describeMinimumVersion(minimum().minimumVersion) }}</dd>
+		<dt>Neu</dt>
+		<dd class="font-semibold">{{ describeMinimumVersion(newVersion()) }}</dd>
+		<dt>Begründung</dt>
+		<dd>{{ reason() }}</dd>
+	</dl>
+	@if (excludesMoreVersions()) {
+		<div class="warning-box mt-4">
+			<p appMessage="warning">Alle mit einer älteren Version können die App bis zum Update nicht mehr nutzen.</p>
+			<p class="mt-1 ml-6 wrap-anywhere">Ist Version {{ newVersion() }} oder eine neuere {{ describeStore(minimum().platform) }} schon für alle verfügbar und nicht nur für einen Teil der Nutzer?</p>
+		</div>
+	}
+</app-confirm-dialog>

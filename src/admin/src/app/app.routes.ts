@@ -4,6 +4,7 @@ import { AiModelPrices } from "./ai-model-prices/ai-model-prices/ai-model-prices
 import { AiModels } from "./ai-models/ai-models/ai-models";
 import { AiPause } from "./ai-pause/ai-pause/ai-pause";
 import { AiUsage } from "./ai-usage/ai-usage/ai-usage";
+import { MinimumVersions } from "./minimum-versions/minimum-versions/minimum-versions";
 import { NotFound } from "./not-found/not-found";
 import { Settings } from "./settings/settings/settings";
 import { Start } from "./start/start";
@@ -18,6 +19,11 @@ import { Users } from "./users/users/users";
 
 export const routes: Routes = [
 	{ path: "", component: Start, title: "Übersicht" },
+	{
+		path: "mindestversion",
+		component: MinimumVersions,
+		title: "Mindestversion",
+	},
 	{ path: "einstellungen", component: Settings, title: "Einstellungen" },
 	{ path: "ki-verbrauch", component: AiUsage, title: "Verbrauch der KI" },
 	{ path: "ki-preise", component: AiModelPrices, title: "KI-Preise" },
