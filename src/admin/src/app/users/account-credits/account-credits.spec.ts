@@ -1,16 +1,15 @@
-import {
+import type {
 	HttpTestingController,
-	type TestRequest,
+	TestRequest,
 } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
 import { Router } from "@angular/router";
-import { RouterTestingHarness } from "@angular/router/testing";
-import { account, accountsUrl } from "../../../testing/account";
 import {
-	createAccessToken,
-	provideBackend,
-	tokenUrl,
-} from "../../../testing/backend";
+	account,
+	accountsUrl,
+	openAccountPage,
+} from "../../../testing/account";
+import { createAccessToken, signIn, tokenUrl } from "../../../testing/backend";
 import {
 	accepts,
 	answer,
@@ -42,18 +41,8 @@ describe("AccountCredits", () => {
 
 	beforeEach(async () => {
 		vi.useFakeTimers();
-		TestBed.configureTestingModule({ providers: provideBackend() });
-		backend = TestBed.inject(HttpTestingController);
-		const harness = await RouterTestingHarness.create(
-			`/user/${account.accountId}/credits`,
-		);
-		page = harness.fixture.nativeElement;
-		backend.expectOne(tokenUrl).flush({ token: createAccessToken() });
-		await settle();
-		await answer(backend.expectOne(`${accountsUrl}/search`), {
-			accounts: [account],
-			hasMore: false,
-		});
+		backend = await signIn();
+		page = await openAccountPage(backend, "credits");
 	});
 
 	afterEach(() => {
