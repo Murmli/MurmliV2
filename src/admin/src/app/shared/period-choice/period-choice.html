@@ -1,0 +1,33 @@
+<div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+	<form [formRoot]="periodForm" class="flex flex-wrap items-end gap-3" aria-label="Zeitraum">
+		<label hlmLabel class="flex-col items-stretch">
+			Von
+			<input type="date" appDateField class="field" [formField]="periodForm.from" [attr.aria-invalid]="isRefused()" [attr.aria-describedby]="isRefused() ? 'period-error' : null">
+		</label>
+		<label hlmLabel class="flex-col items-stretch">
+			Bis
+			<input type="date" appDateField class="field" [formField]="periodForm.to" [attr.aria-invalid]="isRefused()" [attr.aria-describedby]="isRefused() ? 'period-error' : null">
+		</label>
+		<button hlmBtn type="submit">Anzeigen</button>
+	</form>
+	@if (!source().hasTodayFailed()) {
+		<fieldset class="segments" aria-label="Schnellauswahl">
+			@for (dayCount of dayCounts; track dayCount) {
+				<button #quickChoice type="button" class="segment" [attr.aria-disabled]="source().today() === null" [attr.aria-pressed]="isShown(dayCount)" (click)="showLastDays(dayCount)"><span class="sr-only">Letzte </span>{{ dayCount }} Tage</button>
+			}
+		</fieldset>
+	}
+</div>
+@if (isRefused()) {
+	<p role="alert" id="period-error" appMessage="error" class="mt-3">
+		Dieser Zeitraum ist nicht möglich. Gib beide Tage an, das Ende nicht vor dem Beginn und höchstens 366 Tage.
+	</p>
+}
+@if (source().hasTodayFailed() && !source().hasFailed()) {
+	@if (source().isTodayLoading()) {
+		<app-progress-message class="mt-4">Die Schnellauswahl wird geladen.</app-progress-message>
+	} @else {
+		<p role="alert" appMessage="error" class="mt-4">Die Schnellauswahl konnte nicht geladen werden.</p>
+	}
+	<button hlmBtn type="button" variant="outline" class="mt-3" [attr.aria-disabled]="source().isTodayLoading()" (click)="source().retry()">Schnellauswahl erneut laden</button>
+}

@@ -1,0 +1,61 @@
+<h2 #heading tabindex="-1" class="text-xl font-semibold tracking-tight outline-none">KI-Nutzung</h2>
+<p class="mt-2 max-w-3xl text-muted-foreground">
+	Gezählt wird jeder Auftrag an die KI, den dieses Konto ausgelöst hat, auch wenn ein anderes Konto bezahlt hat. Tage zählen nach deutscher Zeit. Aufträge, die ein inzwischen gelöschtes Konto bezahlt hat, fehlen hier. Mit dem <a routerLink="/ki-verbrauch" class="link">Verbrauch der KI</a> sind die Zahlen nicht vergleichbar, dort zählen die Antworten.
+</p>
+<p class="mt-2"><a routerLink="../sperren" class="link">Zu den Sperren dieses Kontos</a></p>
+@if (store.period()) {
+	<app-period-choice class="mt-6" [source]="store" />
+}
+@if (store.report(); as usage) {
+	<section hlmCard class="mt-6" [class.pb-0]="usage.orders">
+		<div hlmCardHeader>
+			<h3 hlmCardTitle class="font-semibold">Aufträge</h3>
+			<p hlmCardDescription>{{ usage.from | date: "dd.MM.yyyy" }} bis {{ usage.to | date: "dd.MM.yyyy" }}</p>
+		</div>
+		@if (usage.orders) {
+			<div hlmCardContent>
+				<p class="text-2xl font-semibold tracking-tight tabular-nums">{{ describeOrders(usage.orders) }}</p>
+				<app-day-chart class="mt-6" label="Aufträge" [values]="chartValues()" [describeValue]="describeOrders" />
+			</div>
+			<details class="group border-t">
+				<summary class="flex cursor-pointer list-none items-center gap-2 px-6 py-3 font-medium focus-outline group-not-open:rounded-b-xl focus-visible:-outline-offset-2 [&::-webkit-details-marker]:hidden">
+					<ng-icon name="lucideChevronRight" class="text-[length:--spacing(4)] text-muted-foreground transition-transform group-open:rotate-90" />
+					Alle Tage als Tabelle
+				</summary>
+				<div appScrollRegion="Aufträge je Tag" class="rounded-b-xl border-t">
+					<table hlmTable>
+						<thead class="bg-muted/50">
+							<tr>
+								<th scope="col" class="head-cell">Tag</th>
+								<th scope="col" class="head-cell text-right">Aufträge</th>
+							</tr>
+						</thead>
+						<tbody class="tabular-nums">
+							@for (day of usage.days; track day.day) {
+								<tr class="border-t">
+									<th scope="row" class="body-cell text-left font-medium">{{ day.day | date: "dd.MM.yyyy" }}</th>
+									<td class="body-cell text-right">{{ describeOrders(day.orders) }}</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+				</div>
+			</details>
+		} @else {
+			<div hlmCardContent>
+				<p>Keine Aufträge in diesem Zeitraum.</p>
+			</div>
+		}
+	</section>
+} @else {
+	@let isLoading = store.isLoading();
+	@let hasFailed = store.hasFailed();
+	@if (isLoading) {
+		<app-progress-message class="mt-6">Die Nutzung wird geladen.</app-progress-message>
+	} @else if (hasFailed) {
+		<p role="alert" appMessage="error" class="mt-6">Die Nutzung konnte nicht geladen werden.</p>
+	}
+	@if (hasFailed) {
+		<button hlmBtn type="button" variant="outline" class="mt-4" [attr.aria-disabled]="isLoading" (click)="store.retry()">Erneut versuchen</button>
+	}
+}
