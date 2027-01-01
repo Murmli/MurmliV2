@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:app/app/core/account_profile/display_name_step_due_provider.dart';
+import 'package:app/app/core/account_status/account_rights_provider.dart';
 import 'package:app/app/core/api/api_client_provider.dart';
 import 'package:app/app/core/authentication/auth_client_provider.dart';
 import 'package:app/app/core/authentication/signed_in_account_provider.dart';
@@ -129,6 +130,8 @@ class DeviceIncarnation {
     await container.read(signedInAccountProvider.notifier).restore();
     container
       ..read(syncCoreProvider)
+      // Otherwise a loss the device knows would look unknown.
+      ..listen(accountRightsProvider, (_, _) {})
       ..read(accountSettingsSyncProvider)
       ..listen(shoppingListScreenStateProvider, (_, _) {})
       // The app also listens from its start. Read first by a join, the profile

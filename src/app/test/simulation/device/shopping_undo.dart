@@ -1,3 +1,4 @@
+import 'package:app/app/core/database/app_database.dart';
 import 'package:app/app/core/sync/sync_core.dart';
 import 'package:app/app/features/shopping_list/models/writing/held_shopping_write.dart';
 import 'package:app/app/features/shopping_list/models/writing/shopping_write_holds.dart';
@@ -53,36 +54,52 @@ class ShoppingUndo {
   bool _hasPassed(DateTime? end) =>
       end != null && !_device.clock.now.isBefore(end);
 
-  Future<void> checkHeld(String itemId) async {
+  /// Returns false if the app refused it because the account may not write.
+  Future<bool> checkHeld(String itemId) {
     _restartChecks();
-    await _device.write('checking the item', (container) async {
+    return _device.changes.run('checking the item', (container) async {
       final heldItems = container.read(heldCheckedItemsProvider.notifier)
         ..hold(itemId);
       final result = await container
           .read(shoppingItemActionsProvider)
           .checkHeld(itemId);
-      if (result case ShoppingWritten(:final held?)) {
+      if (result is! ShoppingWritten) {
+        heldItems.release(itemId);
+      } else if (result.held case final held?) {
         heldItems.attachCheck(itemId, held);
       }
       return result;
     });
-    await _device.settle();
   }
 
-  Future<void> takeBackCheck(String itemId) async {
+  /// Returns false if the app refused it because the account may not write.
+  Future<bool> takeBackCheck(String itemId) async {
     _restartChecks();
     final heldCheck = _device.incarnation.run(
       () =>
           _device.incarnation.container.read(heldCheckedItemsProvider)[itemId],
     );
-    await _device.write('taking back the check mark', (container) async {
-      final result = await container
-          .read(shoppingItemActionsProvider)
-          .uncheck(itemId, heldCheck: heldCheck);
-      container.read(heldCheckedItemsProvider.notifier).release(itemId);
-      return result;
-    });
-    await _device.settleAfterWithdrawal(heldCheck?.commandIds ?? const []);
+    final isTakenBack = await _device.changes.takeBack(
+      'taking back the check mark',
+      heldCheck ?? const HeldShoppingWrite(),
+      (container) async {
+        final result = await container
+            .read(shoppingItemActionsProvider)
+            .uncheck(itemId, heldCheck: heldCheck);
+        container.read(heldCheckedItemsProvider.notifier).release(itemId);
+        return result;
+      },
+    );
+    if (!isTakenBack) {
+      final item = await _readItem(itemId);
+      if (item?.checked != true) {
+        fail(
+          '${_device.name}: the app refused to take back the check mark of item '
+          '$itemId, which is no longer checked',
+        );
+      }
+    }
+    return isTakenBack;
   }
 
   /// Without this, an item unchecked without its held check would still offer
@@ -96,10 +113,12 @@ class ShoppingUndo {
   void _restartChecks() =>
       _checksEnd = _device.clock.now.add(checkedItemHoldDuration);
 
-  Future<void> deleteItem(String itemId, {required Duration offer}) =>
+  /// Returns false if the app refused it because the account may not write.
+  Future<bool> deleteItem(String itemId, {required Duration offer}) =>
       _delete(offer, (actions, hold) => actions.delete([itemId], hold: hold));
 
-  Future<void> deleteCheckedItems(
+  /// Returns false if the app refused it because the account may not write.
+  Future<bool> deleteCheckedItems(
     List<String> itemIds, {
     required Duration offer,
   }) => _delete(
@@ -107,55 +126,57 @@ class ShoppingUndo {
     (actions, hold) => actions.deleteChecked(itemIds, hold: hold),
   );
 
-  Future<void> _delete(
+  Future<bool> _delete(
     Duration offer,
     Future<ShoppingWriteResult> Function(
       ShoppingItemActions actions,
       Duration hold,
     )
     delete,
-  ) async {
-    await _device.write('deleting the items', (container) async {
-      final result = await delete(
-        container.read(shoppingItemActionsProvider),
-        deletionCommandHold(offer),
-      );
-      if (result case ShoppingWritten(:final held?)) {
-        container.read(deletionUndoQueueProvider.notifier).add(held);
-        _deletionsEnd = _device.clock.now.add(offer);
-      }
-      return result;
-    });
-    await _device.settle();
-  }
-
-  Future<void> undoDeletions() async {
-    final (undo, result) = await _device.perform((container) async {
-      final undo = container.read(deletionUndoQueueProvider.notifier).takeAll();
-      return (
-        undo,
-        await container
-            .read(shoppingItemActionsProvider)
-            .restore(undo.itemsBefore, heldDeletion: undo),
-      );
-    });
-    final isListGone =
-        result is ShoppingListUnavailable &&
-        await _isListMissing({
-          for (final item in undo.itemsBefore) item.listId,
-        });
-    if (result is! ShoppingWritten && !isListGone) {
-      fail('${_device.name}: undoing the deletion ended with $result');
+  ) => _device.changes.run('deleting the items', (container) async {
+    final result = await delete(
+      container.read(shoppingItemActionsProvider),
+      deletionCommandHold(offer),
+    );
+    if (result case ShoppingWritten(:final held?)) {
+      container.read(deletionUndoQueueProvider.notifier).add(held);
+      _deletionsEnd = _device.clock.now.add(offer);
     }
-    await _device.settleAfterWithdrawal(undo.commandIds);
+    return result;
+  });
+
+  /// Returns false if the app refused it because the account may not write,
+  /// which leaves at least one item missing. The offer is used up either way.
+  Future<bool> undoDeletions() async {
+    final undo = deletions;
+    final isUndone = await _device.changes.takeBack(
+      'undoing the deletion',
+      undo,
+      (container) {
+        container.read(deletionUndoQueueProvider.notifier).takeAll();
+        return container
+            .read(shoppingItemActionsProvider)
+            .restore(undo.itemsBefore, heldDeletion: undo);
+      },
+    );
+    if (!isUndone) {
+      final items = [
+        for (final item in undo.itemsBefore) await _readItem(item.id),
+      ];
+      if (!items.contains(null)) {
+        fail(
+          '${_device.name}: the app refused to undo the deletion although every '
+          'item is back',
+        );
+      }
+    }
+    return isUndone;
   }
 
-  Future<bool> _isListMissing(Set<String> listIds) async {
+  Future<ShoppingListItemRow?> _readItem(String itemId) {
     final database = _device.database;
-    final localListIds = {
-      for (final list in await database.select(database.shoppingLists).get())
-        list.id,
-    };
-    return !localListIds.containsAll(listIds);
+    return (database.select(
+      database.shoppingListItems,
+    )..where((item) => item.id.equals(itemId))).getSingleOrNull();
   }
 }

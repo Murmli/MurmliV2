@@ -7,6 +7,7 @@ import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
 import 'package:app/app/features/shopping_list/models/writing/shopping_write_holds.dart';
 import 'package:app/app/features/shopping_list/sync/shopping_list_item_data_type.dart';
 import 'package:drift/drift.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 import '../device/simulated_device.dart';
 import '../environment/network_fault.dart';
@@ -201,8 +202,9 @@ class DeviceActions {
         final item = pickTarget(step.target, items);
         final (:edit, :description) = chooseItemEdit(item, step.content);
         return planned('edit ${_describe([item])}: $description', () async {
-          await device.editItem(item, edit);
-          await effects.expectItemEdited(item.id, edit);
+          if (await device.editItem(item, edit)) {
+            await effects.expectItemEdited(item.id, edit);
+          }
         });
       case RandomAction.setChecked:
         final item = pickTarget(step.target, items);
@@ -210,27 +212,31 @@ class DeviceActions {
           '${item.checked ? 'uncheck' : 'check'} ${_describe([item])}',
           () async {
             undo.forgetCheck(item.id);
-            await device.setChecked(item.id, checked: !item.checked);
-            await effects.expectChecked(item.id, checked: !item.checked);
+            if (await device.setChecked(item.id, checked: !item.checked)) {
+              await effects.expectChecked(item.id, checked: !item.checked);
+            }
           },
         );
       case RandomAction.checkHeld:
         final item = pickTarget(step.target, uncheckedItems);
         return planned('check ${_describe([item])}, held', () async {
-          await undo.checkHeld(item.id);
-          await effects.expectChecked(item.id, checked: true);
+          if (await undo.checkHeld(item.id)) {
+            await effects.expectChecked(item.id, checked: true);
+          }
         });
       case RandomAction.takeBackCheck:
         final item = pickTarget(step.target, heldItems);
         return planned('take back the check of ${_describe([item])}', () async {
-          await undo.takeBackCheck(item.id);
-          await effects.expectChecked(item.id, checked: false);
+          if (await undo.takeBackCheck(item.id)) {
+            await effects.expectChecked(item.id, checked: false);
+          }
         });
       case RandomAction.deleteItem:
         final item = pickTarget(step.target, items);
         return planned('delete ${_describe([item])}', () async {
-          await device.deleteItems([item.id]);
-          await effects.expectItemsDeleted([item.id]);
+          if (await device.deleteItems([item.id])) {
+            await effects.expectItemsDeleted([item.id]);
+          }
         });
       case RandomAction.deleteItemHeld:
         final item = pickTarget(step.target, items);
@@ -240,7 +246,9 @@ class DeviceActions {
           () async {
             final rawness = await _noteRawness(device, item.id);
             final previousHold = undo.remainingHold;
-            await undo.deleteItem(item.id, offer: offer);
+            if (!await undo.deleteItem(item.id, offer: offer)) {
+              return;
+            }
             effects.expectDeletionHold(
               item.id,
               isHeld: !rawness.isRefinedByServer,
@@ -260,22 +268,26 @@ class DeviceActions {
           for (final itemId in targetIds) {
             await _noteRawness(device, itemId);
           }
-          await undo.deleteCheckedItems(targetIds, offer: offer);
-          await effects.expectItemsDeleted(targetIds);
+          if (await undo.deleteCheckedItems(targetIds, offer: offer)) {
+            await effects.expectItemsDeleted(targetIds);
+          }
         });
       case RandomAction.clearList:
         final targets = _itemsOfOneList(step.target, items);
         final targetIds = [for (final item in targets) item.id];
         return planned('clear ${listLabel(targets.first.listId)} of '
             '${_describe(targets)}', () async {
-          await device.deleteItems(targetIds);
-          await effects.expectItemsDeleted(targetIds);
+          if (await device.deleteItems(targetIds)) {
+            await effects.expectItemsDeleted(targetIds);
+          }
         });
       case RandomAction.undoDeletion:
         return planned(
           'undo the deletion of ${_describe(deletedItems)}',
           () async {
-            await undo.undoDeletions();
+            if (!await undo.undoDeletions()) {
+              return;
+            }
             await _registerNewItems(device);
             await effects.expectDeletionUndone(
               deletedItems,
@@ -296,28 +308,36 @@ class DeviceActions {
         return planned(
           'move category ${category.key} from $from to $to',
           () async {
-            await device.changeCategoryOrder(order);
-            await effects.expectCategoryOrder(order);
+            if (await device.changeCategoryOrder(order)) {
+              await effects.expectCategoryOrder(order);
+            }
           },
         );
       case RandomAction.resetCategoryOrder:
         return planned('reset the category order', () async {
-          await device.resetCategoryOrder();
-          await effects.expectCategoryOrderReset();
+          if (await device.resetCategoryOrder()) {
+            await effects.expectCategoryOrderReset();
+          }
         });
       case RandomAction.setLanguage:
         final language = pickTarget(step.content, AppLanguage.values);
         return planned('set the language to ${language.key}', () async {
-          await device.setLanguage(language);
-          await effects.expectLanguage(language);
+          if (await device.setLanguage(language)) {
+            await effects.expectLanguage(language);
+          } else {
+            await effects.expectLanguageOnDevice(language);
+          }
         });
       case RandomAction.setSendErrorReports:
         final sendErrorReports = step.content.isEven;
         return planned(
           'switch error reports ${sendErrorReports ? 'on' : 'off'}',
           () async {
-            await device.setSendErrorReports(sendErrorReports);
-            await effects.expectSendErrorReports(sendErrorReports);
+            if (await device.setSendErrorReports(sendErrorReports)) {
+              await effects.expectSendErrorReports(sendErrorReports);
+            } else {
+              await effects.expectSendErrorReportsOnDevice(sendErrorReports);
+            }
           },
         );
       case RandomAction.createNote:
@@ -333,6 +353,9 @@ class DeviceActions {
               title,
               style: choice?.style,
             );
+            if (noteId == null) {
+              return;
+            }
             noteLabels.register(noteId, number);
             await effects.expectNote(
               noteId,
@@ -348,8 +371,13 @@ class DeviceActions {
         return planned(
           'title ${noteLabels.labelOf(note.id)} "$title"',
           () async {
-            await device.notes.changeTitle(note, title);
-            await effects.expectNote(note.id, title: title, style: note.style);
+            if (await device.notes.changeTitle(note, title)) {
+              await effects.expectNote(
+                note.id,
+                title: title,
+                style: note.style,
+              );
+            }
           },
         );
       case RandomAction.changeNoteStyle:
@@ -361,15 +389,21 @@ class DeviceActions {
         return planned(
           'style ${noteLabels.labelOf(note.id)}: $description',
           () async {
-            await device.notes.changeStyle(note, style);
-            await effects.expectNote(note.id, title: note.title, style: style);
+            if (await device.notes.changeStyle(note, style)) {
+              await effects.expectNote(
+                note.id,
+                title: note.title,
+                style: style,
+              );
+            }
           },
         );
       case RandomAction.deleteNote:
         final note = pickTarget(step.target, notes);
         return planned('delete ${noteLabels.labelOf(note.id)}', () async {
-          await device.notes.delete(note);
-          await effects.expectNoteDeleted(note.id);
+          if (await device.notes.delete(note)) {
+            await effects.expectNoteDeleted(note.id);
+          }
         });
       case RandomAction.synchronize:
         return plannedRound(
@@ -412,9 +446,10 @@ class DeviceActions {
     }
   }
 
-  /// Returns the id of the new list.
-  Future<String> createList(SimulatedDevice device) =>
-      _createList(device, ++_listCount);
+  /// Returns the id of the new list. The account has to be allowed to write.
+  Future<String> createList(SimulatedDevice device) async =>
+      await _createList(device, ++_listCount) ??
+      fail('${device.name}: the app refused to create a list');
 
   Future<void> renameList(SimulatedDevice device, String listId) =>
       _renameList(device, listId, _nextNameOf(listId));
@@ -427,9 +462,12 @@ class DeviceActions {
 
   String listLabel(String id) => 'list ${_listNumbers[id]}';
 
-  Future<String> _createList(SimulatedDevice device, int number) async {
+  Future<String?> _createList(SimulatedDevice device, int number) async {
     final name = 'List $number';
-    final listId = await device.createList(name);
+    final listId = await device.createListIfAllowed(name);
+    if (listId == null) {
+      return null;
+    }
     _listNumbers[listId] = number;
     await _effectsOn(device).expectListName(listId, name);
     return listId;
@@ -443,8 +481,9 @@ class DeviceActions {
     String listId,
     String name,
   ) async {
-    await device.renameList(listId, name);
-    await _effectsOn(device).expectListName(listId, name);
+    if (await device.renameList(listId, name)) {
+      await _effectsOn(device).expectListName(listId, name);
+    }
   }
 
   /// Has to run before the item is deleted with an undo. It can come back under
@@ -473,7 +512,9 @@ class DeviceActions {
       for (final row in await database.select(database.shoppingListItems).get())
         row.id,
     };
-    await device.addItem(listId: listId, text: text);
+    if (!await device.addItem(listId: listId, text: text)) {
+      return;
+    }
     await _registerNewItems(device);
     await _effectsOn(device).expectItemsAdded(
       [

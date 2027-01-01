@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:app/app/core/database/app_database.dart';
+import 'package:app/app/features/settings/sync/account_settings_data_type.dart';
+import 'package:app/app/features/shopping_list/models/writing/held_shopping_write.dart';
 import 'package:drift/drift.dart';
 
 import '../notes/note_data_type.dart';
@@ -8,6 +10,9 @@ import '../notes/note_row.dart';
 
 /// Table, primary key, row.
 typedef DeviceSnapshot = Map<String, Map<String, Map<String, Object?>>>;
+
+/// By field of the account settings, the values that apply only on this device.
+typedef SettingsOverrides = Map<String, Object>;
 
 // Left out: sync_commands and sync_notices have checks of their own, the others
 // belong to the device and never reach another one.
@@ -101,6 +106,39 @@ Future<DeviceSnapshot> readLocalData(AppDatabase database) async => {
       '${row.id}': row.toJson(),
   },
 };
+
+/// Without the rows that taking back [heldWrite] may change.
+DeviceSnapshot withoutHeldWrite(
+  DeviceSnapshot snapshot,
+  HeldShoppingWrite heldWrite,
+) {
+  final itemIds = {for (final item in heldWrite.itemsBefore) item.id};
+  return {
+    for (final MapEntry(key: table, value: rows) in snapshot.entries)
+      table: {
+        for (final MapEntry(key: id, value: row) in rows.entries)
+          if (!(table == $SyncCommandsTable.$name &&
+                  heldWrite.commandIds.contains(id)) &&
+              !(table == $ShoppingListItemsTable.$name && itemIds.contains(id)))
+            id: row,
+      },
+  };
+}
+
+/// Null while the device does not know what its account may do.
+Future<bool?> readMayWrite(AppDatabase database) async =>
+    (await database.select(database.accountStatuses).getSingleOrNull())
+        ?.mayWrite;
+
+Future<SettingsOverrides> readSettingsOverrides(AppDatabase database) async {
+  final row = await database
+      .select(database.accountSettingsOverrides)
+      .getSingleOrNull();
+  return {
+    accountSettingsLanguageField: ?row?.language,
+    accountSettingsSendErrorReportsField: ?row?.sendErrorReports,
+  };
+}
 
 List<String> describeDifferences({
   required String firstName,

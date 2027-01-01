@@ -13,6 +13,7 @@ import 'package:app/app/features/settings/providers/account_settings_sync_provid
 import 'package:app/app/features/shopping_list/models/categories/market_category.dart';
 import 'package:app/app/features/shopping_list/models/items/shopping_item.dart';
 import 'package:app/app/features/shopping_list/models/items/shopping_item_edit.dart';
+import 'package:app/app/features/shopping_list/models/writing/held_shopping_write.dart';
 import 'package:app/app/features/shopping_list/models/writing/shopping_write_result.dart';
 import 'package:app/app/features/shopping_list/providers/categories/shopping_category_order_actions_provider.dart';
 import 'package:app/app/features/shopping_list/providers/categories/shopping_category_order_repository_provider.dart';
@@ -45,6 +46,8 @@ import 'device_sharing.dart';
 import 'device_snapshot.dart';
 import 'held_round.dart';
 import 'shopping_undo.dart';
+import 'writing/device_changes.dart';
+import 'writing/rejected_settings_rule.dart';
 
 const _maxRoundsPerSynchronization = 5;
 const _minSettlePasses = 3;
@@ -85,6 +88,11 @@ class SimulatedDevice {
   final SyncBook book;
   final InvitationSecrets invitationSecrets;
   late final ledger = CommandLedger(deviceName: name, book: book);
+  late final changes = DeviceChanges(this);
+  late final _rejectedSettings = RejectedSettingsRule(
+    deviceName: name,
+    book: book,
+  );
   late final undo = ShoppingUndo(this);
   late final notes = DeviceNotes(this);
   late final sharing = DeviceSharing(this);
@@ -121,7 +129,7 @@ class SimulatedDevice {
       final before = await readLocalData(database);
       incarnation.cutOff();
       await _releaseHeldRound(HeldRoundEnd.cutShort);
-      await _expectUnchanged(since: before, cause: 'the killed process');
+      await expectUnchanged(since: before, cause: 'the killed process');
     }
     incarnation.dispose();
     await boot();
@@ -353,7 +361,7 @@ class SimulatedDevice {
         await settle();
       }
       if (outcome is! SyncRoundCompleted && before != null) {
-        await _expectUnchanged(
+        await expectUnchanged(
           since: before,
           cause: 'the round with the fault ${fault.name}',
         );
@@ -406,23 +414,27 @@ class SimulatedDevice {
     }
   }
 
-  Future<void> _expectUnchanged({
+  /// Leaves out the rows that taking back [takenBack] may change.
+  Future<void> expectUnchanged({
     required DeviceSnapshot since,
     required String cause,
+    HeldShoppingWrite takenBack = const HeldShoppingWrite(),
   }) async {
-    final differences = await _describeChanges(since);
+    final differences = await _describeChanges(since, takenBack: takenBack);
     if (differences.isNotEmpty) {
       fail(['$name: $cause changed local data:', ...differences].join('\n'));
     }
   }
 
-  Future<List<String>> _describeChanges(DeviceSnapshot since) async =>
-      describeDifferences(
-        firstName: 'before',
-        first: since,
-        secondName: 'after',
-        second: await readLocalData(database),
-      );
+  Future<List<String>> _describeChanges(
+    DeviceSnapshot since, {
+    HeldShoppingWrite takenBack = const HeldShoppingWrite(),
+  }) async => describeDifferences(
+    firstName: 'before',
+    first: withoutHeldWrite(since, takenBack),
+    secondName: 'after',
+    second: withoutHeldWrite(await readLocalData(database), takenBack),
+  );
 
   Future<void> attemptRoundOffline() async {
     await incarnation.run(() async {
@@ -510,7 +522,11 @@ class SimulatedDevice {
     ];
   }
 
-  Future<void> observeQueue() async => ledger.observe(await _queuedCommands());
+  Future<void> observeQueue() async {
+    final queued = await _queuedCommands();
+    _rejectedSettings.noteQueue(queued);
+    ledger.observe(queued);
+  }
 
   Future<List<SyncCommand>> _queuedCommands() =>
       database.select(database.syncCommands).get();
@@ -562,31 +578,23 @@ class SimulatedDevice {
     return result;
   });
 
-  /// The caller settles afterwards.
-  Future<void> write(
-    String description,
-    Future<ShoppingWriteResult?> Function(ProviderContainer container) action,
-  ) async {
-    final result = await perform(action);
-    if (result is! ShoppingWritten) {
-      fail('$name: $description ended with $result');
-    }
-  }
-
   String? get _openedListId => incarnation.run(
     () => incarnation.container.read(openedShoppingListProvider).listId,
   );
 
-  Future<String> createList(String listName) async {
-    await write(
+  Future<String> createList(String listName) async =>
+      await createListIfAllowed(listName) ??
+      fail('$name: the app refused to create the list');
+
+  /// Returns null if the app refused it because the account may not write.
+  Future<String?> createListIfAllowed(String listName) async {
+    final isWritten = await changes.run(
       'creating the list',
       (container) => container
           .read(openedShoppingListProvider.notifier)
           .createList(listName),
     );
-    final listId = _openedListId!;
-    await settle();
-    return listId;
+    return isWritten ? _openedListId : null;
   }
 
   Future<void> openList(String listId) async {
@@ -598,62 +606,48 @@ class SimulatedDevice {
     await settle();
   }
 
-  Future<void> renameList(String listId, String listName) async {
-    await write(
-      'renaming the list',
-      (container) =>
-          container.read(shoppingListActionsProvider).rename(listId, listName),
-    );
-    await settle();
-  }
+  /// Like every change below, returns false if the app refused it because the
+  /// account may not write.
+  Future<bool> renameList(String listId, String listName) => changes.run(
+    'renaming the list',
+    (container) =>
+        container.read(shoppingListActionsProvider).rename(listId, listName),
+  );
 
-  Future<void> deleteList(String listId) async {
-    await write(
-      'deleting the list',
-      (container) => container
-          .read(openedShoppingListProvider.notifier)
-          .deleteList(listId),
-    );
-    await settle();
-  }
+  Future<bool> deleteList(String listId) => changes.run(
+    'deleting the list',
+    (container) =>
+        container.read(openedShoppingListProvider.notifier).deleteList(listId),
+    needsRight: false,
+  );
 
-  Future<void> addItem({required String listId, required String text}) async {
-    await write(
-      'adding the item',
-      (container) => container
-          .read(shoppingItemEntryProvider)
-          .submit(listId: listId, text: text),
-    );
-    await settle();
-  }
+  Future<bool> addItem({required String listId, required String text}) =>
+      changes.run(
+        'adding the item',
+        (container) => container
+            .read(shoppingItemEntryProvider)
+            .submit(listId: listId, text: text),
+      );
 
-  Future<void> editItem(ShoppingItem original, ShoppingItemEdit edit) async {
-    await write(
-      'editing the item',
-      (container) =>
-          container.read(shoppingItemActionsProvider).update(original, edit),
-    );
-    await settle();
-  }
+  Future<bool> editItem(ShoppingItem original, ShoppingItemEdit edit) =>
+      changes.run(
+        'editing the item',
+        (container) =>
+            container.read(shoppingItemActionsProvider).update(original, edit),
+      );
 
-  Future<void> setChecked(String itemId, {required bool checked}) async {
-    await write(
-      'setting the check mark',
-      (container) => container
-          .read(shoppingItemActionsProvider)
-          .setChecked(itemId, checked: checked),
-    );
-    await settle();
-  }
+  Future<bool> setChecked(String itemId, {required bool checked}) =>
+      changes.run(
+        'setting the check mark',
+        (container) => container
+            .read(shoppingItemActionsProvider)
+            .setChecked(itemId, checked: checked),
+      );
 
-  Future<void> deleteItems(List<String> itemIds) async {
-    await write(
-      'deleting the items',
-      (container) =>
-          container.read(shoppingItemActionsProvider).delete(itemIds),
-    );
-    await settle();
-  }
+  Future<bool> deleteItems(List<String> itemIds) => changes.run(
+    'deleting the items',
+    (container) => container.read(shoppingItemActionsProvider).delete(itemIds),
+  );
 
   Future<List<MarketCategory>> readCategoryOrder() => perform(
     (container) => container
@@ -662,41 +656,43 @@ class SimulatedDevice {
         .first,
   );
 
-  Future<void> changeCategoryOrder(List<MarketCategory> categories) async {
-    await write(
-      'changing the category order',
-      (container) => container
-          .read(shoppingCategoryOrderActionsProvider)
-          .change(categories),
-    );
-    await settle();
-  }
+  Future<bool> changeCategoryOrder(List<MarketCategory> categories) =>
+      changes.run(
+        'changing the category order',
+        (container) => container
+            .read(shoppingCategoryOrderActionsProvider)
+            .change(categories),
+      );
 
-  Future<void> resetCategoryOrder() async {
-    await write(
-      'resetting the category order',
-      (container) =>
-          container.read(shoppingCategoryOrderActionsProvider).reset(),
-    );
-    await settle();
-  }
+  Future<bool> resetCategoryOrder() => changes.run(
+    'resetting the category order',
+    (container) => container.read(shoppingCategoryOrderActionsProvider).reset(),
+  );
 
-  Future<void> setLanguage(AppLanguage language) async {
-    await perform(
-      (container) => container
-          .read(accountSettingsSyncProvider.notifier)
-          .setLanguage(language),
-    );
-    await settle();
-  }
+  /// Returns false if the language applies only on this device, because the
+  /// account may not write.
+  Future<bool> setLanguage(AppLanguage language) => _setSetting(
+    'setting the language',
+    (settings) => settings.setLanguage(language),
+  );
 
-  Future<void> setSendErrorReports(bool sendErrorReports) async {
-    await perform(
-      (container) => container
-          .read(accountSettingsSyncProvider.notifier)
-          .setSendErrorReports(sendErrorReports),
-    );
-    await settle();
+  /// Returns false if the choice applies only on this device, because the
+  /// account may not write.
+  Future<bool> setSendErrorReports(bool sendErrorReports) => _setSetting(
+    'setting the error reports',
+    (settings) => settings.setSendErrorReports(sendErrorReports),
+  );
+
+  Future<bool> _setSetting(
+    String description,
+    Future<void> Function(AccountSettingsSync settings) set,
+  ) async {
+    final mayWrite = await readMayWrite(database) ?? true;
+    await changes.run(description, (container) async {
+      await set(container.read(accountSettingsSyncProvider.notifier));
+      return const ShoppingWriteResult.written();
+    });
+    return mayWrite;
   }
 
   /// A notice tells of a change that was lost, which leaves equal states behind.
@@ -744,6 +740,7 @@ class SimulatedDevice {
               queued.length == previousCommandCount) {
             guard.throwIfViolated();
             observe(queued);
+            await _checkRejectedSettings(queued);
             return;
           }
           previousCommandCount = queued.length;
@@ -751,6 +748,21 @@ class SimulatedDevice {
         guard.throwIfViolated();
         fail('$name: the queue of commands does not come to rest');
       });
+
+  Future<void> _checkRejectedSettings(List<SyncCommand> queued) async {
+    if (account == null) {
+      _rejectedSettings.forgetAccount();
+      return;
+    }
+    _rejectedSettings.noteQueue(queued);
+    final failures = _rejectedSettings.check(
+      overrides: await readSettingsOverrides(database),
+      mayWrite: await readMayWrite(database),
+    );
+    if (failures.isNotEmpty) {
+      fail(failures.join('\n'));
+    }
+  }
 
   /// Nothing else ends a round of the scheduler. It would go on over the
   /// database the next process shares.
