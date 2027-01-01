@@ -73,6 +73,10 @@ internal static class UserEndpoints
                 type: ProblemTypes.DisplayNameChangeLimitReached,
                 extensions: new Dictionary<string, object?> { ["nextChangeAt"] = nextChangeAt.ToUnixTimeMilliseconds() }
             ),
+            { Status: SyncDisplayNameChangeStatus.AccountLocked } => TypedResults.Problem(
+                statusCode: StatusCodes.Status403Forbidden,
+                type: ProblemTypes.AccountLocked
+            ),
             { Status: SyncDisplayNameChangeStatus.AccountGone } => CommonProblems.AccountGone(),
             _ => throw new UnreachableException(),
         };

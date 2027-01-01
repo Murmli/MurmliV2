@@ -14,6 +14,10 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
             {
                 table.HasCheckConstraint("ck_users_roles", $"roles <@ ARRAY['{UserRole.Admin}']::text[]");
                 table.HasCheckConstraint("ck_users_ai_lock", "NOT is_ai_locked OR ai_excluded_until IS NOT NULL");
+                table.HasCheckConstraint(
+                    "ck_users_lock",
+                    $"NOT is_locked OR (ai_excluded_until IS NOT NULL AND NOT '{UserRole.Admin}' = ANY (roles))"
+                );
             }
         );
         builder.HasKey(user => user.Id).HasName("pk_users");
@@ -34,6 +38,7 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
         builder.Property(user => user.DisplayNameChangeCount).HasColumnName("display_name_change_count");
         builder.Property(user => user.Roles).HasColumnName("roles").HasDefaultValueSql("'{}'");
         builder.Property(user => user.IsAiLocked).HasColumnName("is_ai_locked").HasDefaultValue(false);
+        builder.Property(user => user.IsLocked).HasColumnName("is_locked").HasDefaultValue(false);
         builder.Property(user => user.AiExcludedUntil).HasColumnName("ai_excluded_until");
     }
 }

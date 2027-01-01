@@ -46,6 +46,10 @@ internal static class AdminRoleEndpoints
                 statusCode: StatusCodes.Status409Conflict,
                 type: ProblemTypes.AdminRoleChanged
             ),
+            AdminAccountChangeResult.AccountLocked => TypedResults.Problem(
+                statusCode: StatusCodes.Status409Conflict,
+                type: ProblemTypes.AccountIsLocked
+            ),
             _ => throw new UnreachableException(),
         };
     }

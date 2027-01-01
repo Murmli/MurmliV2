@@ -224,7 +224,7 @@ public sealed partial class ItemRefinementRunner
                     new
                     {
                         MemberId = member.Id,
-                        user.IsAiLocked,
+                        IsExcluded = user.IsAiLocked || user.IsLocked,
                         user.AiExcludedUntil,
                     }
             )
@@ -234,7 +234,7 @@ public sealed partial class ItemRefinementRunner
                 item => item.CreatedByMemberId,
                 (creator, item) => new { Creator = creator, Item = item }
             )
-            .Where(entry => entry.Creator.IsAiLocked || entry.Item.FreeTextArrivedAt <= entry.Creator.AiExcludedUntil)
+            .Where(entry => entry.Creator.IsExcluded || entry.Item.FreeTextArrivedAt <= entry.Creator.AiExcludedUntil)
             .Where(entry => !context.Set<ItemRefinement>().Any(refinement => refinement.ItemId == entry.Item.Id))
             .OrderBy(entry => entry.Item.FreeTextArrivedAt)
             .Select(entry => new RawEntry(entry.Item, null, null))

@@ -137,6 +137,57 @@ public class SharedSubscriptionJoinTests(PostgresFixture postgres) : IClassFixtu
     }
 
     [Fact]
+    public async Task Join_PersonLocked_IsRejectedForThemAndLooksNotOpenToThePayer()
+    {
+        await using var api = await StartAsync(connectionString);
+        var admin = await AdminSettingSteps.SignInAdminAsync(api, connectionString);
+        var (payer, waiting, secret) = await InviteAsync(api);
+        var join = await waiting.RequestJoinValidAsync(secret);
+        var person = await SyncTestDevice.SignInAsync(api);
+        await admin.ChangeAccountLockAsync(waiting.AccountId, isLocked: true).SucceedAsync();
+        await admin.ChangeAccountLockAsync(person.AccountId, isLocked: true).SucceedAsync();
+
+        await person.PreviewSubscriptionAsync(secret).FailAsync(HttpStatusCode.Forbidden, TestProblemTypes.AccountLocked);
+        await person.RequestJoinAsync(secret).FailAsync(HttpStatusCode.Forbidden, TestProblemTypes.AccountLocked);
+        await payer.ApproveJoinAsync(join.JoinId).FailAsync(HttpStatusCode.NotFound, TestProblemTypes.SharedSubscriptionJoinNotOpen);
+
+        Assert.Empty((await person.ReadSharedSubscriptionAsync()).Joins);
+        Assert.Equal(join.JoinId, Assert.Single((await payer.ReadSharedSubscriptionOverviewAsync()).Joins).JoinId);
+        await admin.ChangeAccountLockAsync(waiting.AccountId, isLocked: false).SucceedAsync();
+        await payer.ApproveJoinAsync(join.JoinId).SucceedAsync();
+    }
+
+    [Fact]
+    public async Task Join_PersonLocked_CanStillBeWithdrawnAndLeft()
+    {
+        await using var api = await StartAsync(connectionString);
+        var admin = await AdminSettingSteps.SignInAdminAsync(api, connectionString);
+        var (_, waiting, secret) = await InviteAsync(api);
+        var join = await waiting.RequestJoinValidAsync(secret);
+        var (_, members) = await SignInSharedAsync(api, memberCount: 1);
+        await admin.ChangeAccountLockAsync(waiting.AccountId, isLocked: true).SucceedAsync();
+        await admin.ChangeAccountLockAsync(members[0].AccountId, isLocked: true).SucceedAsync();
+
+        await waiting.WithdrawJoinAsync(join.JoinId).SucceedAsync();
+        await members[0].LeaveSubscriptionAsync().SucceedAsync();
+    }
+
+    [Fact]
+    public async Task ApproveJoin_PayerLocked_IsRejectedWhileDecliningGoesOn()
+    {
+        await using var api = await StartAsync(connectionString);
+        var admin = await AdminSettingSteps.SignInAdminAsync(api, connectionString);
+        var (payer, person, secret) = await InviteAsync(api);
+        var join = await person.RequestJoinValidAsync(secret);
+        await admin.ChangeAccountLockAsync(payer.AccountId, isLocked: true).SucceedAsync();
+
+        await payer.ApproveJoinAsync(join.JoinId).FailAsync(HttpStatusCode.Forbidden, TestProblemTypes.AccountLocked);
+
+        Assert.Equal(join, Assert.Single((await person.ReadSharedSubscriptionAsync()).Joins));
+        await payer.DeclineJoinAsync(join.JoinId).SucceedAsync();
+    }
+
+    [Fact]
     public async Task AnswerJoin_OfAnotherAccount_ChangesNothing()
     {
         await using var api = await StartAsync(connectionString);

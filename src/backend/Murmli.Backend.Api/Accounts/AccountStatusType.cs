@@ -20,6 +20,8 @@ internal sealed class AccountStatusType : SyncDataType<AccountStatus>
 
     public const string AiLockedField = "aiLocked";
 
+    public const string LockedField = "locked";
+
     private const int MaximumReasonLength = 50;
 
     protected override void Define(SyncDataTypeBuilder<AccountStatus> type)
@@ -31,5 +33,6 @@ internal sealed class AccountStatusType : SyncDataType<AccountStatus>
         type.ServerField(ReasonField, status => status.Reason, SyncFieldTypes.Text(0, MaximumReasonLength));
         type.ServerField(RefundLockedField, status => status.IsRefundLocked, SyncFieldTypes.Boolean());
         type.ServerField(AiLockedField, status => status.IsAiLocked, SyncFieldTypes.Boolean());
+        type.ServerField(LockedField, status => status.IsLocked, SyncFieldTypes.Boolean());
     }
 }

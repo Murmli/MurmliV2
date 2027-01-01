@@ -215,8 +215,8 @@ public sealed partial class SyncMembership
             attemptCancellationToken =>
                 JoinScopeAsync(
                     operation,
-                    async (limitRejection, admissionCancellationToken) =>
-                        await ReadInvitationRejectionAsync(invitation.Id, now, admissionCancellationToken) ?? limitRejection,
+                    async (joinRejection, admissionCancellationToken) =>
+                        await ReadInvitationRejectionAsync(invitation.Id, now, admissionCancellationToken) ?? joinRejection,
                     now,
                     attemptCancellationToken
                 ),
@@ -225,7 +225,7 @@ public sealed partial class SyncMembership
         return (result.IsRepetition ? result.Rejection : LogJoin(result.Rejection, invitation.Id, invitation.ScopeId), invitation.ScopeId);
     }
 
-    // The callback gets the limit that would reject the join and returns the final rejection, under the locks of the join
+    // The callback gets the lock of the account or the limit that would reject the join and returns the final rejection, under the locks of the join
     public async Task<string?> JoinByOfferAsync(
         Guid accountId,
         Guid operationId,
@@ -462,8 +462,10 @@ public sealed partial class SyncMembership
             return null;
         }
 
-        var limitRejection = await ReadLimitRejectionAsync(scopeId, root, joiner.ForeignScopeCount, cancellationToken);
-        if (await admitAsync(limitRejection, cancellationToken) is { } rejection)
+        var joinRejection = (await accessSource.ReadAsync(accountId, cancellationToken)).IsLocked
+            ? SyncMembershipRejection.AccountLocked
+            : await ReadLimitRejectionAsync(scopeId, root, joiner.ForeignScopeCount, cancellationToken);
+        if (await admitAsync(joinRejection, cancellationToken) is { } rejection)
         {
             return rejection;
         }

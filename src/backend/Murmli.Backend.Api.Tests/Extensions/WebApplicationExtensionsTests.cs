@@ -82,7 +82,7 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
         Assert.Contains("docs/api.md", displayName.GetProperty("description").GetString());
         Assert.True(displayName.GetProperty("requestBody").GetProperty("content").TryGetProperty("application/json", out _));
         Assert.Equal(
-            new[] { "200", "400", "409", "410", "503" },
+            new[] { "200", "400", "403", "409", "410", "503" },
             displayName.GetProperty("responses").EnumerateObject().Select(response => response.Name).Order(StringComparer.Ordinal)
         );
         var schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
@@ -109,7 +109,7 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
         AssertDescribedOperation(preview, ["200", "400", "404", "410", "429", "503"]);
         Assert.True(preview.GetProperty("requestBody").GetProperty("content").TryGetProperty("application/json", out _));
         var join = paths.GetProperty("/v1/invitations/join").GetProperty("post");
-        AssertDescribedOperation(join, ["200", "400", "404", "409", "410", "429", "503"]);
+        AssertDescribedOperation(join, ["200", "400", "403", "404", "409", "410", "429", "503"]);
         Assert.True(join.GetProperty("requestBody").GetProperty("content").TryGetProperty("application/json", out _));
         var operationId = Assert.Single(join.GetProperty("parameters").EnumerateArray());
         Assert.Equal(("Murmli-Operation-Id", "header"), (operationId.GetProperty("name").GetString(), operationId.GetProperty("in").GetString()));
@@ -155,10 +155,10 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
             ["204", "403", "410", "429", "503"]
         );
         var preview = paths.GetProperty("/v1/shared-subscription/invitations/preview").GetProperty("post");
-        AssertDescribedOperation(preview, ["200", "400", "404", "409", "410", "429", "503"]);
+        AssertDescribedOperation(preview, ["200", "400", "403", "404", "409", "410", "429", "503"]);
         Assert.True(preview.GetProperty("requestBody").GetProperty("content").TryGetProperty("application/json", out _));
         var requestJoin = paths.GetProperty("/v1/shared-subscription/joins").GetProperty("post");
-        AssertDescribedOperation(requestJoin, ["200", "400", "404", "409", "410", "429", "503"]);
+        AssertDescribedOperation(requestJoin, ["200", "400", "403", "404", "409", "410", "429", "503"]);
         Assert.True(requestJoin.GetProperty("requestBody").GetProperty("content").TryGetProperty("application/json", out _));
         var withdrawJoin = paths.GetProperty("/v1/shared-subscription/joins/{joinId}/withdraw").GetProperty("post");
         AssertDescribedOperation(withdrawJoin, ["204", "400", "404", "410", "429", "503"]);
@@ -177,7 +177,7 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
         var offerScope = paths.GetProperty("/v1/scopes/{scopeId}/shared-subscription-offer").GetProperty("put");
         AssertDescribedOperation(offerScope, ["200", "400", "403", "404", "409", "410", "429", "503"]);
         var acceptScopeOffer = paths.GetProperty("/v1/scopes/{scopeId}/shared-subscription-offer/accept").GetProperty("post");
-        AssertDescribedOperation(acceptScopeOffer, ["204", "400", "404", "409", "410", "429", "503"]);
+        AssertDescribedOperation(acceptScopeOffer, ["204", "400", "403", "404", "409", "410", "429", "503"]);
         var declineScopeOffer = paths.GetProperty("/v1/scopes/{scopeId}/shared-subscription-offer/decline").GetProperty("post");
         AssertDescribedOperation(declineScopeOffer, ["204", "400", "404", "410", "429", "503"]);
         AssertTakesOperationId(
@@ -288,8 +288,13 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
         AssertDescribedOperation(readAiLock, ["200", "400", "403", "404", "410", "503"]);
         var changeAiLock = paths.GetProperty(AdminAiLockSteps.ChangesPath).GetProperty("post");
         AssertDescribedOperation(changeAiLock, ["200", "400", "403", "404", "409", "410", "503"]);
+        AssertDescribedOperation(paths.GetProperty(AdminAccountLockSteps.LockedPath).GetProperty("get"), ["200", "403", "503"]);
+        var readLock = paths.GetProperty(AdminAccountLockSteps.LockPath).GetProperty("post");
+        AssertDescribedOperation(readLock, ["200", "400", "403", "404", "410", "503"]);
+        var changeLock = paths.GetProperty(AdminAccountLockSteps.ChangesPath).GetProperty("post");
+        AssertDescribedOperation(changeLock, ["200", "400", "403", "404", "409", "410", "503"]);
         Assert.All(
-            [searchAccounts, readCredits, correctCredits, readRole, changeRole, readAiLock, changeAiLock],
+            [searchAccounts, readCredits, correctCredits, readRole, changeRole, readAiLock, changeAiLock, readLock, changeLock],
             operation => Assert.True(operation.GetProperty("requestBody").GetProperty("content").TryGetProperty("application/json", out _))
         );
         var schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
@@ -303,6 +308,7 @@ public class WebApplicationExtensionsTests(PostgresFixture postgres) : IClassFix
         Assert.True(schemas.TryGetProperty("AdminRoleResponse", out _));
         Assert.True(schemas.TryGetProperty("AdminRoleChangeRequest", out _));
         Assert.True(schemas.TryGetProperty("AdminAiLockResponse", out _));
+        Assert.True(schemas.TryGetProperty("AdminAccountLockResponse", out _));
         Assert.True(schemas.TryGetProperty("AdminLockChangeRequest", out _));
         Assert.True(schemas.TryGetProperty("AiModelPriceListResponse", out _));
         Assert.True(schemas.TryGetProperty("AiModelPriceAdditionRequest", out _));

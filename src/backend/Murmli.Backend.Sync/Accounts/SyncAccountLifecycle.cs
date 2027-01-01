@@ -421,6 +421,12 @@ public sealed partial class SyncAccountLifecycle
         }
         else
         {
+            // Only for another name: a locked account must still get past the step of the app that confirms the first one
+            if ((await accessSource.ReadAsync(accountId, cancellationToken)).IsLocked)
+            {
+                return new SyncDisplayNameChange(SyncDisplayNameChangeStatus.AccountLocked, NextChangeAt: null);
+            }
+
             var today = DateOnly.FromDateTime(now.UtcDateTime);
             // now is read before the lock, so a concurrent change may already have counted on the next day
             var changeDay = account.DisplayNameChangedOn is { } changedOn && changedOn > today ? changedOn : today;

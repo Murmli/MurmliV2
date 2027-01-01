@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Murmli.Backend.Api.Database;
 using Murmli.Backend.Api.Extensions;
+using Murmli.Backend.Billing.Access;
 using Murmli.Backend.Billing.Credits;
 using Murmli.Backend.Billing.Settings;
 using Murmli.Backend.Data;
@@ -19,6 +20,7 @@ internal sealed partial class SharedSubscriptionMembership(
     SyncOperationRunner operationRunner,
     SyncMembership syncMembership,
     DatabaseUnits units,
+    AccountAccessReader accessReader,
     BillingSettingsReader settingsReader,
     CreditLedger creditLedger,
     TimeProvider timeProvider,
@@ -158,6 +160,11 @@ internal sealed partial class SharedSubscriptionMembership(
                     return SharedSubscriptionRejection.NotPayer;
                 }
 
+                if (await accessReader.IsLockedAsync(payerAccountId, attemptCancellationToken))
+                {
+                    return SyncMembershipRejection.AccountLocked;
+                }
+
                 if (!isActive || shared is null || !await joins.WhereOpen(timeProvider.GetUtcNow()).AnyAsync(attemptCancellationToken))
                 {
                     return SharedSubscriptionRejection.JoinNotOpen;
@@ -166,7 +173,8 @@ internal sealed partial class SharedSubscriptionMembership(
                 // The join stays open, the payer can try again once the reason is gone
                 if (await reader.ReadJoinRejectionAsync(joiningAccountId!.Value, shared.Id, attemptCancellationToken) is { } rejection)
                 {
-                    return rejection;
+                    // Whether somebody else is locked is not for the payer to know
+                    return rejection == SyncMembershipRejection.AccountLocked ? SharedSubscriptionRejection.JoinNotOpen : rejection;
                 }
 
                 // A withdrawal may have been committed since the check

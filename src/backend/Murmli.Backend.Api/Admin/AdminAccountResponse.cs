@@ -6,5 +6,6 @@ public sealed record AdminAccountResponse(
     long CreatedAt,
     long Balance,
     bool IsPaidByOther,
-    bool IsRefundLocked
+    bool IsRefundLocked,
+    bool IsLocked
 );

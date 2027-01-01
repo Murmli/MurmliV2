@@ -112,6 +112,23 @@ public class AdminRoleEndpointsTests(PostgresFixture postgres) : IClassFixture<P
     }
 
     [Fact]
+    public async Task ChangeAdminRole_GrantedToALockedAccount_IsRefusedUntilTheLockIsLifted()
+    {
+        await using var api = await StartApiAsync();
+        var admin = await SignInAdminAsync(api);
+        var device = await SyncTestDevice.SignInAsync(api, firstSync: false);
+        await admin.ChangeAccountLockAsync(device.AccountId, isLocked: true).SucceedAsync();
+
+        await admin.ChangeAdminRoleAsync(device.AccountId, isGranted: true).FailAsync(HttpStatusCode.Conflict, TestProblemTypes.AccountIsLocked);
+        var refusal = await Assert.ThrowsAsync<PostgresException>(() => Administration.SetAdminAccessAsync(device.AccountId, hasAdminAccess: true));
+
+        Assert.Equal("ck_users_lock", refusal.ConstraintName);
+        await AssertRoleAsync(admin, device.AccountId, hasAdminRole: false, []);
+        await admin.ChangeAccountLockAsync(device.AccountId, isLocked: false).SucceedAsync();
+        await admin.ChangeAdminRoleAsync(device.AccountId, isGranted: true).SucceedAsync();
+    }
+
+    [Fact]
     public async Task ChangeAdminRole_ChangedInTheDatabase_ReturnsConflictAndStaysOutOfTheProtocol()
     {
         await using var api = await StartApiAsync();

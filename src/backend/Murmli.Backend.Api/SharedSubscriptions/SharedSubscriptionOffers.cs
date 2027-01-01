@@ -57,13 +57,13 @@ internal sealed class SharedSubscriptionOffers(
             accountId,
             operationId,
             scopeId,
-            async (limitRejection, attemptCancellationToken) =>
+            async (joinRejection, attemptCancellationToken) =>
             {
-                // The offer stays open when a limit rejects the join, so the person can make room and accept again
-                var isOpen = limitRejection is null
+                // The offer stays open when a limit or a lock rejects the join, so the person can accept again once the reason is gone
+                var isOpen = joinRejection is null
                     ? await TryAnswerAsync(accountId, scopeId, ScopeOfferAnswer.Accepted, attemptCancellationToken)
                     : await OpenOffersOf(accountId, scopeId).AnyAsync(attemptCancellationToken);
-                return isOpen ? limitRejection : SharedSubscriptionRejection.OfferNotOpen;
+                return isOpen ? joinRejection : SharedSubscriptionRejection.OfferNotOpen;
             },
             cancellationToken
         );

@@ -42,6 +42,11 @@ internal sealed partial class SharedSubscriptionInvitations(
                     return (SharedSubscriptionRejection.NotPayer, null);
                 }
 
+                if (await accessReader.IsLockedAsync(accountId, attemptCancellationToken))
+                {
+                    return (SyncMembershipRejection.AccountLocked, null);
+                }
+
                 var shared = await context.LockSharedSubscriptionOfPayerAsync(accountId, attemptCancellationToken);
                 if (shared is null)
                 {

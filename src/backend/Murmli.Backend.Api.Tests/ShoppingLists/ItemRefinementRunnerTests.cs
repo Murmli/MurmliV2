@@ -1618,6 +1618,64 @@ public class ItemRefinementRunnerTests(PostgresFixture postgres) : IClassFixture
     }
 
     [Fact]
+    public async Task RunAsync_AccountOfCreatorLocked_EndsTheWaitingWithoutAnOrder()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString);
+        var admin = await SignInAdminAsync(api);
+        var (device, _, itemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        var rawItem = await ReadItemAsync(api, itemId);
+        await admin.ChangeAccountLockAsync(device.AccountId, isLocked: true).SucceedAsync();
+
+        await ItemRefinementSteps.RunAsync(api);
+
+        AssertKeptWithoutMarker(rawItem, await ReadItemAsync(api, itemId));
+        Assert.Empty(api.AiProvider.Requests);
+        Assert.Equal((0, 0), await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId));
+        Assert.Empty(await ItemRefinementSteps.ReadRefinementsAsync(api));
+    }
+
+    [Fact]
+    public async Task RunAsync_AccountLockLiftedBeforeAnyRun_RefinesOnlyWhatArrivesAfterwards()
+    {
+        await using var api = await ApiHost.StartAsync(connectionString);
+        api.AiProvider.AnswerWithText(OneArticle);
+        var admin = await SignInAdminAsync(api);
+        var (device, listId, earlierItemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        await admin.ChangeAccountLockAsync(device.AccountId, isLocked: true).SucceedAsync();
+        api.TimeProvider.Advance(TimeSpan.FromMinutes(1));
+        await admin.ChangeAccountLockAsync(device.AccountId, isLocked: false).SucceedAsync();
+        api.TimeProvider.Advance(TimeSpan.FromMilliseconds(1));
+        var laterItemId = await ItemRefinementSteps.AddRawItemAsync(api, device, listId);
+
+        await ItemRefinementSteps.RunAsync(api);
+
+        Assert.Equal(
+            [(RawText, false), ("Hafermilch", false)],
+            (await ReadItemsAsync(api, earlierItemId, laterItemId)).Select(item => (item.Name, item.AiPending))
+        );
+        Assert.Equal((1, 0), await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId));
+    }
+
+    [Fact]
+    public async Task RunAsync_AccountLockedDuringCall_EndsTheOrderNormally()
+    {
+        await using var api = await SharedSubscriptionSteps.StartAsync(connectionString);
+        var admin = await SignInAdminAsync(api);
+        var (device, _, itemId) = await ItemRefinementSteps.CreateRawItemAsync(api);
+        var answer = api.AiProvider.HoldAnswer();
+        var run = ItemRefinementSteps.RunAsync(api);
+        await answer.WaitForCallAsync();
+        await admin.ChangeAccountLockAsync(device.AccountId, isLocked: true).SucceedAsync();
+
+        answer.Release(AiProviderHttpMessageHandler.CreateText(OneArticle));
+        await run;
+
+        var item = await ReadItemAsync(api, itemId);
+        Assert.Equal(("Hafermilch", false), (item.Name, item.AiPending));
+        Assert.Equal((1, 0), await ItemRefinementSteps.CountOrderBookingsAsync(api, device.AccountId));
+    }
+
+    [Fact]
     public async Task RunAsync_AiLockedWithoutCover_EndsTheWaiting()
     {
         await using var api = await StartWithCreditsAsync(0);
