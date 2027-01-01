@@ -17,23 +17,15 @@ public sealed class AccountAccessReader(MurmliDbContext context, BillingSettings
         var payers = context.GetCreditPayers().Where(payer => payer.AccountId == accountId).Select(payer => (Guid?)payer.PayerAccountId);
         var account = await context
             .Users.Where(user => user.Id == accountId)
-            .LeftJoin(
-                context.Set<CreditBalance>(),
-                user => user.Id,
-                balance => balance.AccountId,
-                (user, balance) =>
-                    new
-                    {
-                        user.IsAiLocked,
-                        user.IsLocked,
-                        IsRefundLocked = (bool?)balance!.IsRefundLocked,
-                    }
-            )
             .Select(user => new
             {
                 user.IsAiLocked,
                 user.IsLocked,
-                user.IsRefundLocked,
+                IsRefundLocked = context
+                    .Set<CreditBalance>()
+                    .Where(balance => balance.AccountId == accountId)
+                    .Select(balance => (bool?)balance.IsRefundLocked)
+                    .SingleOrDefault(),
                 DepletedAt = context
                     .Set<CreditBalance>()
                     .Where(paying => paying.AccountId == (payers.SingleOrDefault() ?? accountId))
