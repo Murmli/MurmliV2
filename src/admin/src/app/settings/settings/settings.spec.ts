@@ -16,6 +16,7 @@ import {
 	fill,
 	findButton,
 	findDialog,
+	findInputs,
 	loseAnswer,
 	readAlerts,
 	readDialog,
@@ -90,19 +91,13 @@ describe("Settings", () => {
 		backend.expectOne(`${settingsUrl}/${name}/changes`);
 
 	async function enter(...values: string[]): Promise<void> {
-		page
-			.querySelectorAll<HTMLInputElement>("form input")
-			.forEach((input, index) => {
-				fill(input, values[index]);
-			});
+		findInputs().forEach((input, index) => {
+			fill(input, values[index]);
+		});
 		await settle();
 	}
 
-	const readEntry = () =>
-		Array.from(
-			page.querySelectorAll<HTMLInputElement>("form input"),
-			(input) => input.value,
-		);
+	const readEntry = () => findInputs().map((input) => input.value);
 
 	const readAlert = () => readAlerts()[0];
 
@@ -245,11 +240,9 @@ describe("Settings", () => {
 			page.querySelector<HTMLButtonElement>("tbody button")?.click();
 			await settle();
 
-			expect(
-				Array.from(page.querySelectorAll("form input"), (input) =>
-					accepts(input, ","),
-				),
-			).toEqual(accepted);
+			expect(findInputs().map((input) => accepts(input, ","))).toEqual(
+				accepted,
+			);
 		},
 	);
 
