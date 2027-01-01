@@ -43,6 +43,11 @@ import '../../../helpers/input/settings_rows.dart';
 import '../../../helpers/preferences.dart';
 import '../../../helpers/pump/pump_app.dart';
 
+// A restored session would first ask the API for its account.
+final _confirmedAccount = confirmedAccountIdProvider.overrideWithBuild(
+  (ref, notifier) => 'account',
+);
+
 void main() {
   final germanTranslations = AppLocale.de.buildSync();
   final translations = germanTranslations.settings;
@@ -59,7 +64,7 @@ void main() {
       storedPreferences: storedPreferences,
       profile: profile,
       networkAvailable: networkAvailable,
-      overrides: overrides,
+      overrides: [_confirmedAccount, ...overrides],
       signedInAccount: const Account(id: 'account'),
     );
     await tester.tap(find.byTooltip(germanTranslations.home.settingsTooltip));
@@ -506,6 +511,7 @@ void main() {
             ...storedPreferencesBeforeDeletion,
           },
           signedInAccount: const Account(id: 'account'),
+          overrides: [_confirmedAccount],
         );
         await startPurchases(tester, container);
         await tester.tap(
@@ -745,6 +751,7 @@ void main() {
           tester,
           flavor: Flavor.development,
           signedInAccount: const Account(id: 'account'),
+          overrides: [_confirmedAccount],
         );
         await startPurchases(tester, container);
         await tester.tap(
