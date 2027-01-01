@@ -1,0 +1,38 @@
+<ol #list tabindex="-1" class="-my-2.5 divide-y outline-none">
+	@for (booking of store.bookings(); track $index) {
+		@let isCorrection = booking.kind === "correction";
+		@let occasion = describeOccasion(booking);
+		<li appChangeEntry [change]="{ changedAt: booking.bookedAt, changedBy: isCorrection ? booking.authorDisplayName : undefined, reason: booking.reason }">
+			<div class="flex items-baseline justify-between gap-4 font-medium">
+				@if (isCorrection) {
+					<p hlmBadge>{{ describeKind(booking.kind) }}</p>
+				} @else {
+					<p class="min-w-0 wrap-anywhere">{{ describeKind(booking.kind) }}</p>
+				}
+				<p class="tabular-nums">{{ describeSignedAmount(booking.amount) }}</p>
+			</div>
+			@if (occasion !== null) {
+				<p class="wrap-anywhere text-muted-foreground">{{ occasion }}</p>
+			}
+			@if (booking.isOrderedByOther) {
+				<p class="text-muted-foreground">Ausgelöst von einem Mitglied der Abo-Teilung</p>
+			}
+		</li>
+	} @empty {
+		<li class="py-2.5 text-muted-foreground">Bisher keine Buchung.</li>
+	}
+</ol>
+@if (store.nextCursor() !== null) {
+	@let status = store.olderStatus();
+	<div class="mt-5 flex flex-col items-start gap-3">
+		@switch (status) {
+			@case ("loading") {
+				<app-progress-message>Ältere Einträge werden geladen.</app-progress-message>
+			}
+			@case ("failed") {
+				<p role="alert" appMessage="error">Die älteren Einträge konnten nicht geladen werden.</p>
+			}
+		}
+		<button hlmBtn type="button" variant="outline" [attr.aria-disabled]="status === 'loading'" (click)="store.loadOlder()">Ältere Einträge laden</button>
+	</div>
+}

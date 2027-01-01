@@ -65,13 +65,26 @@ export interface CreditCorrection {
 	readonly reason: string;
 }
 
-export interface BookedCreditCorrection extends CreditCorrection {
+/** Kind, cause and action kind can be ones that only a newer API knows. */
+export interface CreditBooking {
+	readonly kind: string;
+	/** Only of an expiry. */
+	readonly cause: string | null;
+	/** Only of a debit or its reversal. */
+	readonly actionKind: string | null;
+	readonly amount: number;
 	readonly bookedAt: number;
+	/** By a member of the shared subscription, also once the account of that member is deleted. */
+	readonly isOrderedByOther: boolean;
+	/** Only of a correction, as its author. */
+	readonly reason: string | null;
 	readonly authorDisplayName: string | null;
 }
 
-/** The newest correction first. */
+/** The newest booking first. */
 export interface AccountCredits {
 	readonly account: Account;
-	readonly corrections: readonly BookedCreditCorrection[];
+	readonly bookings: readonly CreditBooking[];
+	/** Of the next older ones, null if there are none. */
+	readonly nextCursor: string | null;
 }

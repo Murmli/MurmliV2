@@ -15,7 +15,7 @@ import { sequential } from "../shared/sequential";
 import type {
 	Account,
 	AccountCredits,
-	BookedCreditCorrection,
+	CreditBooking,
 	CreditCorrection,
 } from "./account";
 import { isAccountMissing } from "./account-missing";
@@ -38,7 +38,10 @@ export type CreditCorrectionOutcome =
 	| "unanswered";
 
 interface AccountCreditsState {
-	readonly corrections: readonly BookedCreditCorrection[] | null;
+	/** The newest first, older ones on demand. */
+	readonly bookings: readonly CreditBooking[] | null;
+	readonly nextCursor: string | null;
+	readonly olderStatus: "idle" | "loading" | "failed";
 	/** The credits could not be loaded, what is shown may be old. */
 	readonly hasFailed: boolean;
 	readonly _unanswered: readonly PreparedCorrection[];
@@ -47,7 +50,9 @@ interface AccountCreditsState {
 // Provided by the page, so a late answer never reaches the next account
 export const AccountCreditsStore = signalStore(
 	withState<AccountCreditsState>({
-		corrections: null,
+		bookings: null,
+		nextCursor: null,
+		olderStatus: "idle",
 		hasFailed: false,
 		_unanswered: [],
 	}),
@@ -65,17 +70,20 @@ export const AccountCreditsStore = signalStore(
 		) => {
 			const readAccountId = () => accountStore.account()?.accountId;
 
-			/** Never fails, the outcome is in the signals. */
-			const load = sequential(async () => {
+			const fetchBookings = (cursor: string | null) =>
+				firstValueFrom(
+					http.post<AccountCredits>(`${url}/credit-bookings`, {
+						accountId: readAccountId(),
+						cursor,
+					}),
+				);
+
+			async function loadNewest(): Promise<void> {
 				patchState(store, { hasFailed: false });
 				try {
-					const { account, corrections } = await firstValueFrom(
-						http.post<AccountCredits>(`${url}/credits`, {
-							accountId: readAccountId(),
-						}),
-					);
+					const { account, bookings, nextCursor } = await fetchBookings(null);
 					accountStore.change(account, destroyRef);
-					patchState(store, { corrections });
+					patchState(store, { bookings, nextCursor, olderStatus: "idle" });
 				} catch (error) {
 					if (isAccountMissing(error)) {
 						accountStore.markMissing();
@@ -83,7 +91,39 @@ export const AccountCreditsStore = signalStore(
 						patchState(store, { hasFailed: true });
 					}
 				}
-			});
+			}
+
+			async function appendOlder(): Promise<void> {
+				const cursor = store.nextCursor();
+				// The list may have been replaced by one without older ones since the click
+				if (cursor === null) {
+					return;
+				}
+				patchState(store, { olderStatus: "loading" });
+				try {
+					// Its account is left out: a newer balance would not fit the newest booking any more
+					const older = await fetchBookings(cursor);
+					patchState(store, ({ bookings }) => ({
+						bookings: [...(bookings ?? []), ...older.bookings],
+						nextCursor: older.nextCursor,
+						olderStatus: "idle" as const,
+					}));
+				} catch (error) {
+					if (isAccountMissing(error)) {
+						accountStore.markMissing();
+					} else {
+						patchState(store, { olderStatus: "failed" });
+					}
+				}
+			}
+
+			// One queue for both, otherwise older bookings could follow a list that was replaced meanwhile
+			const enqueue = sequential((operation: () => Promise<void>) =>
+				operation(),
+			);
+
+			/** Never fails, the outcome is in the signals. */
+			const load = () => enqueue(loadNewest);
 
 			async function correct({
 				operationId,
@@ -128,6 +168,14 @@ export const AccountCreditsStore = signalStore(
 
 			return {
 				load,
+				/** Never fails, the outcome is in the signals. */
+				async loadOlder(): Promise<void> {
+					if (store.olderStatus() !== "loading") {
+						// Already while it waits in the queue
+						patchState(store, { olderStatus: "loading" });
+						await enqueue(appendOlder);
+					}
+				},
 				/** Null while the account is not loaded. */
 				prepare(entry: CreditCorrection): PreparedCorrection | null {
 					const account = accountStore.account();

@@ -7,6 +7,7 @@ import { TestBed } from "@angular/core/testing";
 import {
 	account,
 	accountsUrl,
+	credits,
 	openAccountPage,
 } from "../../../testing/account";
 import { ownAccountId, signIn } from "../../../testing/backend";
@@ -569,9 +570,9 @@ describe("AccountLocks", () => {
 		expect(readBanner()).toEqual([isAccountLocked]);
 
 		await click("Credits");
-		await answer(backend.expectOne(`${accountsUrl}/credits`), {
+		await answer(backend.expectOne(`${accountsUrl}/credit-bookings`), {
+			...credits,
 			account: { ...account, isLocked: true },
-			corrections: [],
 		});
 
 		expect(readBanner()).toEqual([isAccountLocked]);

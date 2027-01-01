@@ -92,7 +92,8 @@ export function readDialog() {
 	return dialog && readTexts("h2, p, dd", dialog);
 }
 
+/** The entries of a history or of any other list of changes. */
 export const readHistory = (container: ParentNode = document) =>
-	Array.from(container.querySelectorAll("app-change-history li"), (change) =>
+	Array.from(container.querySelectorAll("li[appChangeEntry]"), (change) =>
 		readTexts("p, dd", change),
 	);

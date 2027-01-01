@@ -2,11 +2,11 @@
 <section hlmCard>
 	<div hlmCardHeader class="grid gap-1">
 		<h2 #heading tabindex="-1" class="font-medium text-muted-foreground outline-none">Kontostand</h2>
-		@if (account && store.corrections()) {
+		@if (account && store.bookings()) {
 			<p class="text-2xl font-semibold tracking-tight tabular-nums">{{ describeAmount(account.balance) }}</p>
 		}
 	</div>
-	@if (account && store.corrections()) {
+	@if (account && store.bookings()) {
 		@if (store.hasFailed() || isReloading()) {
 			<div hlmCardContent>
 				@if (isReloading()) {
@@ -20,7 +20,7 @@
 		@if (account.isPaidByOther) {
 			<div hlmCardContent>
 				<p appMessage="warning">
-					Für dieses Konto bezahlt gerade ein anderes. Eine Korrektur am eigenen Kontostand wirkt erst, wenn die Mitgliedschaft in der Abo-Teilung endet.
+					Für dieses Konto bezahlt gerade ein anderes. Dessen Buchungen fehlen hier, auch die für Aktionen dieses Kontos. Eine Korrektur am eigenen Kontostand wirkt erst, wenn die Mitgliedschaft in der Abo-Teilung endet.
 				</p>
 			</div>
 		}
@@ -45,7 +45,7 @@
 		</div>
 	}
 </section>
-@if (account && store.corrections()) {
+@if (account && store.bookings()) {
 	<div class="mt-6 grid items-start gap-6" [class]="store.isRefundLocked() ? '' : '@5xl/page:grid-cols-2'">
 		@if (!store.isRefundLocked()) {
 			<section hlmCard>
@@ -148,7 +148,7 @@
 				<h2 hlmCardTitle class="font-semibold">Verlauf</h2>
 			</div>
 			<div hlmCardContent>
-				<app-change-history class="-my-2.5" [source]="history()" />
+				<app-credit-bookings />
 			</div>
 		</section>
 	</div>

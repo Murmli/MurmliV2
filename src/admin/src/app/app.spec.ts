@@ -6,7 +6,7 @@ import {
 } from "@angular/common/http/testing";
 import { TestBed } from "@angular/core/testing";
 import { Router } from "@angular/router";
-import { account, accountsUrl } from "../testing/account";
+import { account, accountsUrl, credits } from "../testing/account";
 import {
 	accessUrl,
 	accountUrl,
@@ -338,10 +338,7 @@ describe("App", () => {
 			accounts: [account],
 			hasMore: false,
 		});
-		await answer(backend.expectOne(`${accountsUrl}/credits`), {
-			account,
-			corrections: [],
-		});
+		await answer(backend.expectOne(`${accountsUrl}/credit-bookings`), credits);
 		await signOut();
 		await answer(backend.expectOne(signOutUrl), null);
 
