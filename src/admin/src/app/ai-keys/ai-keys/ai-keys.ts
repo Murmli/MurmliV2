@@ -20,6 +20,12 @@ import { HlmBadgeImports } from "@spartan-ng/helm/badge";
 import { HlmButtonImports } from "@spartan-ng/helm/button";
 import { HlmCardImports } from "@spartan-ng/helm/card";
 import { HlmTableImports } from "@spartan-ng/helm/table";
+import {
+	describeKey,
+	describeKeyChange,
+	describeLastCharacters,
+	describePosition,
+} from "../../shared/ai-key-text";
 import { aiProviders, describeProvider } from "../../shared/ai-provider-text";
 import { ChangeHistory } from "../../shared/change-history/change-history";
 import { ConfirmDialog } from "../../shared/confirm-dialog/confirm-dialog";
@@ -34,12 +40,6 @@ import { type AiKey, moveKey } from "../ai-key";
 import { AiKeyEditor } from "../ai-key-editor/ai-key-editor";
 import { AiKeyFailure } from "../ai-key-failure/ai-key-failure";
 import { AiKeyStore, type AiKeyFailure as Failure } from "../ai-key-store";
-import {
-	describeChange,
-	describeKey,
-	describeLastCharacters,
-	describePosition,
-} from "../ai-key-value";
 
 interface PlannedChange {
 	readonly status: "moving" | "removing";
@@ -100,7 +100,7 @@ export class AiKeys {
 				history: changes
 					.filter((change) => change.provider === provider)
 					.map((change) => ({
-						action: describeChange(change),
+						action: describeKeyChange(change),
 						oldValue: change.oldPosition,
 						newValue: change.newPosition,
 						changedAt: change.changedAt,

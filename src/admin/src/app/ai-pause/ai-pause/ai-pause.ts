@@ -17,8 +17,8 @@ import { Message } from "../../shared/message/message";
 import { ProgressMessage } from "../../shared/progress-message/progress-message";
 import { ReasonField } from "../../shared/reason-field/reason-field";
 import { createSwitchForm } from "../../shared/switch-form";
+import { describePauseChange } from "../../shared/switch-text";
 import { AiPauseStore } from "../ai-pause-store";
-import { describePauseChange } from "../ai-pause-value";
 
 @Component({
 	imports: [
@@ -48,7 +48,7 @@ export class AiPause {
 			appliesWithin: describeSeconds(appliesWithinSeconds),
 			history: changes.map((change) => ({
 				...change,
-				action: describePauseChange(change),
+				action: describePauseChange(change.isPaused),
 			})),
 		};
 	});

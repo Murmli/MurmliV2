@@ -1,12 +1,11 @@
 import { Component, computed, inject, input } from "@angular/core";
+import { type AiModelChoice, describeModel } from "../../shared/ai-model-text";
 import { Message } from "../../shared/message/message";
 import { scrollIntoViewOnceRendered } from "../../shared/scroll-into-view";
-import type { AiModelChoice } from "../ai-model";
 import {
 	AiModelStore,
 	type AiModelFailure as Failure,
 } from "../ai-model-store";
-import { describeModel } from "../ai-model-value";
 
 @Component({
 	host: { class: "block empty:hidden" },

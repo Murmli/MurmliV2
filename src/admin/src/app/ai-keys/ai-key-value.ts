@@ -1,5 +1,4 @@
 import { containsAiKey } from "../shared/ai-key-prefix";
-import type { AiKey, AiKeyChange } from "./ai-key";
 
 /** What a person enters. The key is secret and never leaves the form except in the body of the request. */
 export interface AiKeyDraft {
@@ -32,29 +31,4 @@ export function findNameError(
 
 export function readLastCharacters(key: string): string {
 	return key.slice(-4);
-}
-
-export function describeLastCharacters(lastCharacters: string): string {
-	return `…${lastCharacters}`;
-}
-
-export function describeKey({
-	name,
-	lastCharacters,
-}: Pick<AiKey, "name" | "lastCharacters">): string {
-	return `${name} (${describeLastCharacters(lastCharacters)})`;
-}
-
-export function describePosition(position: number | null): string {
-	return position === null ? "kein Eintrag" : `Position ${position}`;
-}
-
-export function describeChange(change: AiKeyChange): string {
-	const key = describeKey(change);
-	if (change.oldPosition === null) {
-		return `Angelegt: ${key}`;
-	}
-	return change.newPosition === null
-		? `Entfernt: ${key}`
-		: `Verschoben: ${key}`;
 }

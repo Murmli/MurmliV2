@@ -9,10 +9,10 @@ import { CopyText } from "../../shared/copy-text/copy-text";
 import { describeSeconds } from "../../shared/duration";
 import { Message } from "../../shared/message/message";
 import { ProgressMessage } from "../../shared/progress-message/progress-message";
+import { findSettingText, type SettingPage } from "../../shared/setting-text";
 import type { Setting } from "../setting";
 import { SettingItem } from "../setting-item/setting-item";
 import { SettingStore } from "../setting-store";
-import { findSettingText, type SettingPage } from "../setting-text";
 
 interface SettingSection {
 	readonly heading: string;

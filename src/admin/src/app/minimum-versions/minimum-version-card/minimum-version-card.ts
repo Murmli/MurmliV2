@@ -14,12 +14,12 @@ import { HlmCardImports } from "@spartan-ng/helm/card";
 import { ChangeHistory } from "../../shared/change-history/change-history";
 import { replaceLostFocus } from "../../shared/lost-focus";
 import { Message } from "../../shared/message/message";
-import type { PlatformMinimumVersion } from "../minimum-version";
-import { MinimumVersionEditor } from "../minimum-version-editor/minimum-version-editor";
 import {
 	describeMinimumVersion,
 	describePlatform,
-} from "../minimum-version-value";
+} from "../../shared/minimum-version-text";
+import type { PlatformMinimumVersion } from "../minimum-version";
+import { MinimumVersionEditor } from "../minimum-version-editor/minimum-version-editor";
 
 @Component({
 	imports: [

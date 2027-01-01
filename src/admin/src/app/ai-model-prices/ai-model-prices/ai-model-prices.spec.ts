@@ -23,12 +23,12 @@ import {
 	refuse,
 	settle,
 } from "../../../testing/page";
+import { describeState } from "../../shared/ai-model-price-text";
 import type {
 	AiModelPrice,
 	AiModelPriceChange,
 	AiModelPriceList,
 } from "../ai-model-price";
-import { describeState } from "../ai-model-price-value";
 import { AiModelPrices } from "./ai-model-prices";
 
 describe("AiModelPrices", () => {

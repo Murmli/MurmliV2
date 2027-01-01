@@ -19,9 +19,6 @@ export const emptyDraft: CreditCorrectionDraft = {
 };
 
 const amountFormat = new Intl.NumberFormat("de-DE");
-const signedAmountFormat = new Intl.NumberFormat("de-DE", {
-	signDisplay: "exceptZero",
-});
 const dayFormat = new Intl.DateTimeFormat("de-DE", {
 	day: "2-digit",
 	month: "2-digit",
@@ -54,10 +51,6 @@ export function readDraft({
 
 export function describeAmount(amount: number): string {
 	return amountFormat.format(amount);
-}
-
-export function describeSignedAmount(amount: number): string {
-	return signedAmountFormat.format(amount);
 }
 
 /** The German day, wherever the browser is. */

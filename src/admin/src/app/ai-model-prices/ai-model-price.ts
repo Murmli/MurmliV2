@@ -1,10 +1,7 @@
-/** Both amounts in US dollars. */
-export interface AiModelPriceState {
-	/** The first German day as yyyy-MM-dd. */
-	readonly validFrom: string;
-	readonly inputPerMillionTokens: number;
-	readonly outputPerMillionTokens: number;
-}
+import type {
+	AiModelPriceState,
+	PriceChange,
+} from "../shared/ai-model-price-text";
 
 export interface AiModelPrice {
 	readonly id: string;
@@ -12,12 +9,8 @@ export interface AiModelPrice {
 	readonly state: AiModelPriceState;
 }
 
-export interface AiModelPriceChange {
+export interface AiModelPriceChange extends PriceChange {
 	readonly model: string;
-	/** Null when the change created the price. */
-	readonly oldState: AiModelPriceState | null;
-	/** Null when the change deleted the price. */
-	readonly newState: AiModelPriceState | null;
 	readonly changedAt: number;
 	readonly changedBy: string | null;
 }

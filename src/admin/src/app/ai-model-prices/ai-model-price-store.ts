@@ -12,12 +12,12 @@ import {
 } from "@ngrx/signals";
 import { firstValueFrom } from "rxjs";
 import { CONFIGURATION } from "../configuration";
+import type { AiModelPriceState } from "../shared/ai-model-price-text";
 import { hasProblemType } from "../shared/problem-type";
 import { withRefreshableList } from "../shared/refreshable-list";
 import {
 	type AiModelPrice,
 	type AiModelPriceList,
-	type AiModelPriceState,
 	isSameState,
 } from "./ai-model-price";
 

@@ -18,6 +18,7 @@ import {
 } from "@angular/forms/signals";
 import { HlmButtonImports } from "@spartan-ng/helm/button";
 import { HlmLabelImports } from "@spartan-ng/helm/label";
+import { describeLastCharacters } from "../../shared/ai-key-text";
 import { aiProviders, describeProvider } from "../../shared/ai-provider-text";
 import { ConfirmDialog } from "../../shared/confirm-dialog/confirm-dialog";
 import { Message } from "../../shared/message/message";
@@ -26,7 +27,6 @@ import { AiKeyFailure } from "../ai-key-failure/ai-key-failure";
 import { AiKeyStore, type AiKeyFailure as Failure } from "../ai-key-store";
 import {
 	type AiKeyDraft,
-	describeLastCharacters,
 	findNameError,
 	isKey,
 	readLastCharacters,

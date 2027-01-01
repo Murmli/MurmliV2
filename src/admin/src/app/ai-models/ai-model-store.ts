@@ -1,17 +1,13 @@
 import { HttpClient } from "@angular/common/http";
 import { inject } from "@angular/core";
 import { signalStore, withMethods } from "@ngrx/signals";
+import type { AiModelChoice } from "../shared/ai-model-text";
 import {
 	type AiSettingsFailure,
 	changeAiSettings,
 } from "../shared/ai-settings-change";
 import { withRefreshableList } from "../shared/refreshable-list";
-import {
-	type AiActionModel,
-	type AiModelChoice,
-	type AiModelList,
-	isSameModel,
-} from "./ai-model";
+import { type AiActionModel, type AiModelList, isSameModel } from "./ai-model";
 
 /** Why the model did not pass the test. */
 const refusals = [

@@ -16,6 +16,11 @@ import { HlmBadgeImports } from "@spartan-ng/helm/badge";
 import { HlmButtonImports } from "@spartan-ng/helm/button";
 import { HlmCardImports } from "@spartan-ng/helm/card";
 import { HlmTableImports } from "@spartan-ng/helm/table";
+import {
+	describeAmount,
+	describePriceChange,
+	describeState,
+} from "../../shared/ai-model-price-text";
 import { ChangeHistory } from "../../shared/change-history/change-history";
 import { ConfirmDialog } from "../../shared/confirm-dialog/confirm-dialog";
 import { replaceLostFocus } from "../../shared/lost-focus";
@@ -24,11 +29,6 @@ import { ProgressMessage } from "../../shared/progress-message/progress-message"
 import type { AiModelPrice, AiModelPriceChange } from "../ai-model-price";
 import { AiModelPriceEditor } from "../ai-model-price-editor/ai-model-price-editor";
 import { AiModelPriceStore } from "../ai-model-price-store";
-import {
-	describeAmount,
-	describeChange,
-	describeState,
-} from "../ai-model-price-value";
 
 interface Deletion {
 	readonly status:
@@ -77,7 +77,7 @@ export class AiModelPriceGroup {
 	});
 	protected readonly history = computed(() =>
 		this.changes().map((change) => ({
-			action: describeChange(change),
+			action: describePriceChange(change),
 			oldValue: change.oldState,
 			newValue: change.newState,
 			changedAt: change.changedAt,
