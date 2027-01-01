@@ -5,7 +5,6 @@ import {
 	effect,
 	Injector,
 	inject,
-	type OnInit,
 	signal,
 	untracked,
 	viewChild,
@@ -63,7 +62,7 @@ import {
 	selector: "app-account-credits",
 	templateUrl: "./account-credits.html",
 })
-export class AccountCredits implements OnInit {
+export class AccountCredits {
 	protected readonly store = inject(AccountCreditsStore);
 	protected readonly accountStore = inject(AccountStore);
 	protected readonly describeAmount = describeAmount;
@@ -155,10 +154,6 @@ export class AccountCredits implements OnInit {
 		});
 	}
 
-	ngOnInit(): void {
-		this.load();
-	}
-
 	/** Asks the person while the outcome of a correction is open, it would be gone with this page. */
 	async confirmLeave(): Promise<boolean> {
 		if (this.status() !== "sending" && !this.store.hasUnanswered()) {
@@ -167,10 +162,6 @@ export class AccountCredits implements OnInit {
 		// Each further step back is a navigation of its own, which waits for the same answer
 		this.leaveAnswer ??= this.askToLeave();
 		return this.leaveAnswer;
-	}
-
-	protected load(): void {
-		void this.store.load();
 	}
 
 	protected async reload(): Promise<void> {

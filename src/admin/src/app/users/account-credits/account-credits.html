@@ -37,7 +37,7 @@
 	} @else if (store.hasFailed()) {
 		<div hlmCardContent>
 			<p role="alert" appMessage="error">Die Credits konnten nicht geladen werden.</p>
-			<button hlmBtn type="button" variant="outline" class="mt-4" (click)="load()">Erneut versuchen</button>
+			<button hlmBtn type="button" variant="outline" class="mt-4" (click)="store.load()">Erneut versuchen</button>
 		</div>
 	} @else {
 		<div hlmCardContent>
