@@ -1,24 +1,13 @@
-using System.Data;
-using System.Globalization;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 using Murmli.Backend.Data;
 using Murmli.Backend.Data.Ai;
-using Murmli.Backend.Sync.Configuration;
+using Murmli.Backend.Sync.Operations;
 
 namespace Murmli.Backend.Ai.Settings;
 
-public sealed partial class AiPauseEditor(
-    MurmliDbContext context,
-    TimeProvider timeProvider,
-    IOptions<SyncOptions> options,
-    ILogger<AiPauseEditor> logger
-)
+public sealed partial class AiPauseEditor(MurmliDbContext context, DatabaseUnits units, TimeProvider timeProvider, ILogger<AiPauseEditor> logger)
 {
-    private readonly string lockTimeout = string.Create(CultureInfo.InvariantCulture, $"{(long)options.Value.LockTimeout.TotalMilliseconds}ms");
-
     public Task<AiPauseOverview> GetAsync(CancellationToken cancellationToken = default) =>
         context
             .Set<AiPause>()
@@ -50,15 +39,12 @@ public sealed partial class AiPauseEditor(
         AiSettingsChangeStatus status;
         try
         {
-            status = await context
-                .Database.CreateExecutionStrategy()
-                .ExecuteInTransactionAsync(
-                    attemptCancellationToken => ChangeInUnitAsync(changeId, isPaused, reason, accountId, attemptCancellationToken),
-                    // A replay after an ambiguous commit would take its own change for that of someone else
-                    verifyCancellationToken => context.Set<AiPauseChange>().AnyAsync(change => change.Id == changeId, verifyCancellationToken),
-                    IsolationLevel.ReadCommitted,
-                    cancellationToken
-                );
+            status = await units.ExecuteAsync(
+                attemptCancellationToken => ChangeInUnitAsync(changeId, isPaused, reason, accountId, attemptCancellationToken),
+                // A replay after an ambiguous commit would take its own change for that of someone else
+                verifyCancellationToken => context.Set<AiPauseChange>().AnyAsync(change => change.Id == changeId, verifyCancellationToken),
+                cancellationToken
+            );
         }
         // Only out here: the insert may have gone out with the update that met nothing, a commit would keep it
         catch (DbUpdateConcurrencyException)
@@ -82,9 +68,6 @@ public sealed partial class AiPauseEditor(
         CancellationToken cancellationToken
     )
     {
-        context.ChangeTracker.Clear();
-        context.Database.AutoSavepointsEnabled = false;
-        await context.Database.ExecuteSqlAsync($"SELECT set_config('lock_timeout', {lockTimeout}, true)", cancellationToken);
         if (!await LockActiveAccountAsync(accountId, cancellationToken))
         {
             return AiSettingsChangeStatus.AccountGone;

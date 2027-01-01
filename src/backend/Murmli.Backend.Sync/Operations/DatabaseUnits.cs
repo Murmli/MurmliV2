@@ -1,17 +1,15 @@
 using System.Data;
-using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Options;
 using Murmli.Backend.Data;
 using Murmli.Backend.Sync.Configuration;
+using Murmli.Backend.Sync.Extensions;
 
-namespace Murmli.Backend.Api.Database;
+namespace Murmli.Backend.Sync.Operations;
 
-internal sealed class DatabaseUnits(MurmliDbContext context, IOptions<SyncOptions> options)
+public sealed class DatabaseUnits(MurmliDbContext context, IOptions<SyncOptions> options)
 {
-    private readonly string lockTimeout = string.Create(CultureInfo.InvariantCulture, $"{(long)options.Value.LockTimeout.TotalMilliseconds}ms");
-
     public Task<TResult> ExecuteAsync<TResult>(
         Func<CancellationToken, Task<TResult>> executeAttemptAsync,
         Func<CancellationToken, Task<bool>> verifyAsync,
@@ -24,7 +22,7 @@ internal sealed class DatabaseUnits(MurmliDbContext context, IOptions<SyncOption
                 {
                     context.ChangeTracker.Clear();
                     context.Database.AutoSavepointsEnabled = false;
-                    await context.Database.ExecuteSqlAsync($"SELECT set_config('lock_timeout', {lockTimeout}, true)", attemptCancellationToken);
+                    await context.SetLockTimeoutAsync(options.Value.GetLockTimeoutSetting(), attemptCancellationToken);
                     return await executeAttemptAsync(attemptCancellationToken);
                 },
                 verifyAsync,

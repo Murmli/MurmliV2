@@ -1,12 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Murmli.Backend.Api.Database;
 using Murmli.Backend.Data;
 using Murmli.Backend.Data.Billing;
 using Murmli.Backend.Data.Extensions;
 using Murmli.Backend.Sync.Cleanup;
 using Murmli.Backend.Sync.Configuration;
+using Murmli.Backend.Sync.Operations;
 
 namespace Murmli.Backend.Api.SharedSubscriptions;
 

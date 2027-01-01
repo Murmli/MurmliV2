@@ -34,6 +34,7 @@ public static class HostApplicationBuilderExtensions
         builder.Services.AddSingleton<SyncTelemetry>();
         builder.Services.AddScoped<SyncCommandUnit>();
         builder.Services.AddScoped<SyncOperationRunner>();
+        builder.Services.AddScoped<DatabaseUnits>();
         builder.Services.AddScoped(provider => new SyncAccountLifecycle(
             provider.GetRequiredService<MurmliDbContext>(),
             provider.GetRequiredService<SyncDataTypeRegistry>(),

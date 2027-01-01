@@ -149,7 +149,6 @@ public static class HostApplicationBuilderExtensions
         builder.Services.AddSyncCleanupContributor<StaleAccountDeletionContributor>();
         builder.Services.AddSyncCleanupContributor<CheckedItemsCleanupContributor>();
         builder.Services.AddSyncCleanupContributor<SharedSubscriptionCleanupContributor>();
-        builder.Services.AddScoped<DatabaseUnits>();
         builder.Services.AddScoped<UserRegistry>();
         builder.Services.AddScoped<ProductSearch>();
         builder.Services.AddScoped<AdminAccountReader>();

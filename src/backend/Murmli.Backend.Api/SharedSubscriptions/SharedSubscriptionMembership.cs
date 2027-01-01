@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using Murmli.Backend.Api.Database;
 using Murmli.Backend.Api.Extensions;
 using Murmli.Backend.Billing.Access;
 using Murmli.Backend.Billing.Credits;
