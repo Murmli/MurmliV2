@@ -63,7 +63,7 @@ Damit das Löschen des Kontos auch die Verbindung im Apple Account trennt, speic
 - Widerruf: Nach dem Löschen des Nutzers prüft `auth` zuerst mit `grant_type=refresh_token`, ob das Token noch gilt, denn Apple bestätigt den Widerruf auch bei längst ungültigen Tokens. Erst danach folgt `POST /auth/revoke`. Beides zusammen dauert höchstens 5 s, weil die API nach 10 s aufgibt. Was die Löschung bei einem Fehler meldet: [Konto löschen](#konto-löschen), Schritt 8.
 - Das Client Secret signiert `auth` für jeden Aufruf neu (5 Minuten gültig). Der Apple-Provider von Better Auth bekommt es nie: Das öffnete dessen Redirect-Ablauf, und `/refresh-token`, das ohne Client Secret an Apple scheitert, gäbe das entschlüsselte Token heraus.
 - Angenommene Grenzen: Gespeichert ist nur das Token der letzten Anmeldung in der App. Konten von vor [#51](https://github.com/Murmli/MurmliV2/issues/51) haben bis zur nächsten Anmeldung in der App keins, und ein neues `BETTER_AUTH_SECRET` macht gespeicherte unlesbar. In beiden Fällen meldet die Löschung den Widerruf als gescheitert.
-- Offen, bis ein Mensch es in Dev geprüft hat (dann entfällt der Punkt): In der App mit Apple anmelden und das Konto löschen, einmal mit einem Gerät und einmal nach Anmeldungen auf zwei Geräten. Danach ist Murmli in den Apple-Einstellungen nicht mehr verbunden, und die App zeigt keinen Hinweis.
+- Offen, bis ein Mensch es in Dev geprüft hat (dann entfällt der Punkt): ob der Widerruf die Verbindung auch nach Anmeldungen auf zwei Geräten trennt. In der App auf beiden mit Apple anmelden und das Konto auf einem löschen. Danach ist Murmli in den Apple-Einstellungen nicht mehr verbunden, und die App zeigt keinen Hinweis. Mit einem Gerät ist das geprüft (2026-12-31).
 
 ### Sign in with Google
 
