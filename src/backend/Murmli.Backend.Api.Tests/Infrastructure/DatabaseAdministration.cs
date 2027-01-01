@@ -440,6 +440,15 @@ internal sealed class DatabaseAdministration(string connectionString)
         return tablesWithText;
     }
 
+    public async Task<long> CountRowsAsync(string table)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var connection = new NpgsqlConnection(connectionStringBuilder.ConnectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using var command = new NpgsqlCommand($"SELECT count(*) FROM {table}", connection);
+        return (long)(await command.ExecuteScalarAsync(cancellationToken))!;
+    }
+
     public async Task<long> CountOpenTransactionsAsync()
     {
         var cancellationToken = TestContext.Current.CancellationToken;

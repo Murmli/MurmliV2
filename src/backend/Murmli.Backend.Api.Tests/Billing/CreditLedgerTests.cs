@@ -865,7 +865,8 @@ public class CreditLedgerTests(PostgresFixture postgres) : IClassFixture<Postgre
 
         Assert.Equal(CreditCorrectionResult.Booked, await correction);
         Assert.Equal(10, await CreditSteps.GetBalanceAsync(api, accountId));
-        Assert.Equal(new CreditCorrectionEntry(10, "kept reason", Start, null), Assert.Single(await CreditSteps.GetCorrectionsAsync(api, accountId)));
+        var stored = Assert.Single((await CreditQueries.ReadAsync(api, accountId)).Corrections);
+        Assert.Equal(("kept reason", null), (stored.Reason, stored.AuthorAccountId));
     }
 
     [Theory]
@@ -942,30 +943,6 @@ public class CreditLedgerTests(PostgresFixture postgres) : IClassFixture<Postgre
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => CreditSteps.CorrectAsync(api, accountId, "correction", 0));
 
         Assert.Empty((await CreditQueries.ReadAsync(api, accountId)).Bookings);
-    }
-
-    [Fact]
-    public async Task GetCorrectionsAsync_SeveralAuthors_ReturnsThoseOfTheAccountNewestFirstWithCurrentNames()
-    {
-        await using var api = await StartApiAsync();
-        var device = await SyncTestDevice.SignInAsync(api, firstSync: false);
-        var author = await SyncTestDevice.SignInAsync(api, firstSync: false);
-        await CreditSteps.CorrectAsync(api, device.AccountId, "credit", 30, "first reason", author.AccountId);
-        await CreditSteps.CorrectAsync(api, author.AccountId, "other account", 50);
-        await CreditSteps.DebitAsync(api, device.AccountId, "debit", 1);
-        api.TimeProvider.Advance(TimeSpan.FromMinutes(1));
-        await CreditSteps.CorrectAsync(api, device.AccountId, "deduction", -10, "second reason");
-        await author.SetDisplayNameAsync("Renamed author").SucceedAsync();
-
-        var corrections = await CreditSteps.GetCorrectionsAsync(api, device.AccountId);
-
-        Assert.Equal(
-            [
-                new CreditCorrectionEntry(-10, "second reason", Start.AddMinutes(1), device.DisplayName),
-                new CreditCorrectionEntry(30, "first reason", Start, "Renamed author"),
-            ],
-            corrections
-        );
     }
 
     [Fact]

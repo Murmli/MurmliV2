@@ -127,7 +127,6 @@ public class CreditLedgerTelemetryTests(PostgresFixture postgres)
                 startingCredits + secondGrant + credit - deduction,
                 Assert.Single(await CreditSteps.GetBalancesAsync(api, accountId)).Balance
             );
-            Assert.All(await CreditSteps.GetCorrectionsAsync(api, accountId), correction => Assert.Equal(reason, correction.Reason));
             await CreditSteps.RefundAsync(api, accountId, "grant-2");
             await CreditSteps.ReverseAsync(api, accountId, "debit");
             await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => CreditSteps.DebitAsync(api, accountId, "invalid", -debit));

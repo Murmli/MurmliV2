@@ -141,51 +141,13 @@ public class AdminAccountEndpointsTests(PostgresFixture postgres) : IClassFixtur
 
         var hitsOfId = await admin.FindAccountsAsync(accountId.ToString());
         var hitsOfName = await admin.FindAccountsAsync(state == "unknown" ? "Berta" : "Anna");
-        using var credits = await admin.GetAccountCreditsAsync(accountId);
         using var bookings = await admin.GetAccountBookingsAsync(accountId);
         using var correction = await admin.CorrectCreditsAsync(accountId, 5);
 
         Assert.All([hitsOfId, hitsOfName], result => Assert.Equal((0, false), (result.Accounts.Count, result.HasMore)));
-        await AssertProblemWithoutValuesAsync(credits, HttpStatusCode.NotFound, TestProblemTypes.AccountNotFound);
         await AssertProblemWithoutValuesAsync(bookings, HttpStatusCode.NotFound, TestProblemTypes.AccountNotFound);
         await AssertProblemWithoutValuesAsync(correction, HttpStatusCode.NotFound, TestProblemTypes.AccountNotFound);
         Assert.Empty((await CreditQueries.ReadAsync(api, accountId)).Corrections);
-    }
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData("{}")]
-    [InlineData("""{"accountId":null}""")]
-    public async Task GetAccountCredits_WithoutAccountId_ReturnsInvalidRequest(string? body)
-    {
-        await using var api = await StartApiAsync();
-        var admin = await SignInAdminAsync(api);
-
-        using var response = await admin.PostJsonAsync(AdminAccountSteps.CreditsPath, body);
-
-        await AssertProblemWithoutValuesAsync(response, HttpStatusCode.BadRequest, TestProblemTypes.InvalidRequest);
-    }
-
-    [Fact]
-    public async Task GetAccountCredits_CorrectionsOfSeveralAuthors_ReturnsAccountAndThemNewestFirstWithoutTheIdsOfTheAuthors()
-    {
-        await using var api = await StartApiAsync();
-        var admin = await SignInAdminAsync(api);
-        var formerAdmin = await SignInAdminAsync(api);
-        await admin.SetDisplayNameAsync("Berta").SucceedAsync();
-        var device = await AdminAccountSteps.SignInAsync(api, "Anna");
-        await formerAdmin.CorrectCreditsAsync(device.AccountId, 5, "  first reason ").SucceedAsync();
-        api.TimeProvider.Advance(TimeSpan.FromMinutes(1));
-        await admin.CorrectCreditsAsync(device.AccountId, -15, "second reason").SucceedAsync();
-        await admin.CorrectCreditsAsync(admin.AccountId, 7, "reason of another account").SucceedAsync();
-        Assert.Equal(HttpStatusCode.NoContent, await api.DeleteMeAsync(formerAdmin.AuthUserId));
-
-        using var response = await admin.GetAccountCreditsAsync(device.AccountId);
-
-        Assert.Equal(
-            $$"""{"account":{"accountId":"{{device.AccountId}}","displayName":"Anna","createdAt":{{Start.ToUnixTimeMilliseconds()}},"balance":20,"isPaidByOther":false,"isRefundLocked":false,"isLocked":false},"corrections":[{"amount":-15,"reason":"second reason","bookedAt":{{Start.AddMinutes(1).ToUnixTimeMilliseconds()}},"authorDisplayName":"Berta"},{"amount":5,"reason":"first reason","bookedAt":{{Start.ToUnixTimeMilliseconds()}},"authorDisplayName":null}]}""",
-            await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)
-        );
     }
 
     [Fact]
@@ -194,7 +156,6 @@ public class AdminAccountEndpointsTests(PostgresFixture postgres) : IClassFixtur
         await using var api = await StartApiAsync();
         var admin = await SignInAdminAsync(api);
         var formerAdmin = await SignInAdminAsync(api);
-        await admin.SetDisplayNameAsync("Berta").SucceedAsync();
         var device = await AdminAccountSteps.SignInAsync(api, "Anna");
         api.TimeProvider.Advance(TimeSpan.FromMinutes(1));
         await CreditSteps.DebitAsync(api, device.AccountId, "order", 4);
@@ -202,6 +163,7 @@ public class AdminAccountEndpointsTests(PostgresFixture postgres) : IClassFixtur
         await formerAdmin.CorrectCreditsAsync(device.AccountId, 5, "first reason").SucceedAsync();
         api.TimeProvider.Advance(TimeSpan.FromMinutes(1));
         await admin.CorrectCreditsAsync(device.AccountId, -15, "second reason").SucceedAsync();
+        await admin.SetDisplayNameAsync("Berta").SucceedAsync();
         Assert.Equal(HttpStatusCode.NoContent, await api.DeleteMeAsync(formerAdmin.AuthUserId));
 
         using var response = await admin.GetAccountBookingsAsync(device.AccountId);
@@ -368,12 +330,10 @@ public class AdminAccountEndpointsTests(PostgresFixture postgres) : IClassFixtur
         var account = await admin.CorrectCreditsAsync(admin.AccountId, 12, "own reason").ReadBodyAsync<AdminAccountResponse>();
 
         Assert.Equal(CreateResponse(admin.AccountId, admin.DisplayName, StartingCredits + 12), account);
-        var credits = await admin.ReadAccountCreditsAsync(admin.AccountId);
-        Assert.Equal(account, credits.Account);
-        Assert.Equal(
-            new AdminCreditCorrectionResponse(12, "own reason", Start.ToUnixTimeMilliseconds(), admin.DisplayName),
-            Assert.Single(credits.Corrections)
-        );
+        var page = await admin.ReadAccountBookingsAsync(admin.AccountId);
+        Assert.Equal(account, page.Account);
+        var correction = Assert.Single(page.Bookings, booking => booking.Kind == "correction");
+        Assert.Equal((12, "own reason", admin.DisplayName), (correction.Amount, correction.Reason, correction.AuthorDisplayName));
     }
 
     [Fact]
@@ -388,7 +348,7 @@ public class AdminAccountEndpointsTests(PostgresFixture postgres) : IClassFixtur
         var deducted = await admin.CorrectCreditsAsync(device.AccountId, -1_000_000, reason).ReadBodyAsync<AdminAccountResponse>();
 
         Assert.Equal((StartingCredits + 1_000_000, StartingCredits), (credited.Balance, deducted.Balance));
-        Assert.All((await admin.ReadAccountCreditsAsync(device.AccountId)).Corrections, correction => Assert.Equal(reason, correction.Reason));
+        Assert.All((await CreditQueries.ReadAsync(api, device.AccountId)).Corrections, correction => Assert.Equal(reason, correction.Reason));
     }
 
     [Theory]
@@ -485,9 +445,8 @@ public class AdminAccountEndpointsTests(PostgresFixture postgres) : IClassFixtur
         await AssertProblemWithoutValuesAsync(response, HttpStatusCode.Conflict, TestProblemTypes.CreditBalanceLocked);
         var lockedAccount = CreateResponse(device.AccountId, "Anna", balance: 20) with { IsRefundLocked = true };
         Assert.Equal(lockedAccount, Assert.Single((await admin.FindAccountsAsync("Anna")).Accounts));
-        var credits = await admin.ReadAccountCreditsAsync(device.AccountId);
-        Assert.Equal(lockedAccount, credits.Account);
-        Assert.Empty(credits.Corrections);
+        Assert.Equal(lockedAccount, (await admin.ReadAccountBookingsAsync(device.AccountId)).Account);
+        Assert.Empty((await CreditQueries.ReadAsync(api, device.AccountId)).Corrections);
     }
 
     [Fact]
@@ -585,7 +544,7 @@ public class AdminAccountEndpointsTests(PostgresFixture postgres) : IClassFixtur
 
         Assert.Equal(CreateResponse(device.AccountId, "Anna", StartingCredits + 12) with { IsLocked = true }, corrected);
         Assert.Equal(corrected, Assert.Single((await admin.FindAccountsAsync("Anna")).Accounts));
-        Assert.Equal(corrected, (await admin.ReadAccountCreditsAsync(device.AccountId)).Account);
+        Assert.Equal(corrected, (await admin.ReadAccountBookingsAsync(device.AccountId)).Account);
     }
 
     [Fact]
@@ -601,11 +560,11 @@ public class AdminAccountEndpointsTests(PostgresFixture postgres) : IClassFixtur
 
         Assert.Equal(CreateResponse(member.AccountId, member.DisplayName, balance: 12) with { IsPaidByOther = true }, corrected);
         Assert.Equal(corrected, Assert.Single((await admin.FindAccountsAsync(member.AccountId.ToString())).Accounts));
-        Assert.Equal(corrected, (await admin.ReadAccountCreditsAsync(member.AccountId)).Account);
+        Assert.Equal(corrected, (await admin.ReadAccountBookingsAsync(member.AccountId)).Account);
         Assert.False(payerBefore.IsPaidByOther);
-        Assert.Equal(payerBefore, (await admin.ReadAccountCreditsAsync(payer.AccountId)).Account);
+        Assert.Equal(payerBefore, (await admin.ReadAccountBookingsAsync(payer.AccountId)).Account);
         await member.LeaveSubscriptionAsync().SucceedAsync();
-        Assert.Equal(corrected with { IsPaidByOther = false }, (await admin.ReadAccountCreditsAsync(member.AccountId)).Account);
+        Assert.Equal(corrected with { IsPaidByOther = false }, (await admin.ReadAccountBookingsAsync(member.AccountId)).Account);
     }
 
     private Task<ApiHost> StartApiAsync(LostCommitAnswer? commits = null) =>
@@ -625,7 +584,10 @@ public class AdminAccountEndpointsTests(PostgresFixture postgres) : IClassFixtur
         new(accountId, displayName, Start.ToUnixTimeMilliseconds(), balance, IsPaidByOther: false, IsRefundLocked: false, IsLocked: false);
 
     private static async Task<IEnumerable<int>> ReadCorrectionAmountsAsync(SyncTestDevice admin, Guid accountId) =>
-        (await admin.ReadAccountCreditsAsync(accountId)).Corrections.Select(correction => correction.Amount).Order();
+        (await admin.ReadAccountBookingsAsync(accountId))
+            .Bookings.Where(booking => booking.Kind == "correction")
+            .Select(booking => booking.Amount)
+            .Order();
 
     private static async Task AssertInvalidCorrectionAsync(ApiHost api, SyncTestDevice admin, string? body, string? operationIdHeader)
     {

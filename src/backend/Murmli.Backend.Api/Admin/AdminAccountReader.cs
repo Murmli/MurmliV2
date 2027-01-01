@@ -47,7 +47,7 @@ internal sealed class AdminAccountReader(MurmliDbContext context, CreditLedger c
     public Task<IReadOnlyList<AdminAccountNameResponse>> ListLockedAsync(CancellationToken cancellationToken = default) =>
         ListAsync(user => user.IsLocked, cancellationToken);
 
-    private async Task<IReadOnlyList<AdminAccountNameResponse>> ListAsync(Expression<Func<User, bool>> predicate, CancellationToken cancellationToken) =>
+    public async Task<IReadOnlyList<AdminAccountNameResponse>> ListAsync(Expression<Func<User, bool>> predicate, CancellationToken cancellationToken = default) =>
         await ActiveUsers
             .Where(predicate)
             .OrderBy(user => user.DisplayName)

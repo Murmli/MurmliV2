@@ -68,9 +68,6 @@ internal static class CreditSteps
                 )
         );
 
-    public static Task<List<CreditCorrectionEntry>> GetCorrectionsAsync(ApiHost api, Guid accountId) =>
-        UseLedgerAsync(api, ledger => ledger.GetCorrectionsAsync(accountId, TestContext.Current.CancellationToken));
-
     public static async Task<IEnumerable<CreditBalanceState>> GetBalancesAsync(ApiHost api, params Guid[] accountIds) =>
         (await UseLedgerAsync(api, ledger => ledger.GetBalancesAsync(accountIds, TestContext.Current.CancellationToken))).OrderBy(balance =>
             accountIds.IndexOf(balance.AccountId)
