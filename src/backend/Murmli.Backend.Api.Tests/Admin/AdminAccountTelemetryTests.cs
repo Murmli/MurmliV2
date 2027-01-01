@@ -107,7 +107,14 @@ public class AdminAccountTelemetryTests(PostgresFixture postgres)
                 $"{amount}"
             ),
         ];
-        AssertRequestsNameNoAccountInTheirUrl(activities, accountId);
+        TestTelemetry.AssertNoAccountInUrls(
+            activities,
+            accountId,
+            AdminAccountSteps.AiUsagePath,
+            AdminAccountSteps.CorrectionsPath,
+            AdminAccountSteps.CreditsPath,
+            AdminAccountSteps.SearchPath
+        );
         Assert.Contains(
             activities,
             activity => activity.GetTagItem("db.query.text") is string statement && statement.Contains("billing.corrections")
@@ -135,22 +142,6 @@ public class AdminAccountTelemetryTests(PostgresFixture postgres)
         }
 
         void AssertCarriesNoSensitiveValue(string text) => AssertCarriesNone(sensitiveValues, text);
-    }
-
-    private static void AssertRequestsNameNoAccountInTheirUrl(List<Activity> activities, Guid accountId)
-    {
-        var requests = activities
-            .Where(activity => activity.GetTagItem("url.path") is string path && path.StartsWith("/v1/admin/accounts", StringComparison.Ordinal))
-            .ToList();
-        Assert.Equal(
-            [AdminAccountSteps.AiUsagePath, AdminAccountSteps.CorrectionsPath, AdminAccountSteps.CreditsPath, AdminAccountSteps.SearchPath],
-            requests.Select(request => (string)request.GetTagItem("url.path")!).Distinct().Order(StringComparer.Ordinal)
-        );
-        Assert.All(requests, request => Assert.Null(request.GetTagItem("url.query")));
-        Assert.All(
-            requests,
-            request => Assert.DoesNotContain(accountId.ToString(), TestTelemetry.Describe(request), StringComparison.OrdinalIgnoreCase)
-        );
     }
 
     private static void AssertCarriesNone(string[] values, string text) =>

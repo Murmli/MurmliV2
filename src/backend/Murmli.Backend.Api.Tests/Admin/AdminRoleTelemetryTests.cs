@@ -52,15 +52,7 @@ public class AdminRoleTelemetryTests(PostgresFixture postgres)
             api.FlushMetrics();
         }
 
-        var requests = activities
-            .Where(activity => activity.GetTagItem("url.path") is string path && path.StartsWith("/v1/admin/accounts", StringComparison.Ordinal))
-            .ToList();
-        Assert.Equal(
-            [AdminRoleSteps.RolePath, AdminRoleSteps.ChangesPath, AdminRoleSteps.AdminsPath],
-            requests.Select(request => (string)request.GetTagItem("url.path")!).Distinct().Order(StringComparer.Ordinal)
-        );
-        Assert.All(requests, request => Assert.Null(request.GetTagItem("url.query")));
-        Assert.All(requests, request => Assert.DoesNotContain(accountId.ToString(), TestTelemetry.Describe(request), StringComparison.OrdinalIgnoreCase));
+        TestTelemetry.AssertNoAccountInUrls(activities, accountId, AdminRoleSteps.RolePath, AdminRoleSteps.ChangesPath, AdminRoleSteps.AdminsPath);
         Assert.Contains(logRecords, logRecord => logRecord.Exception is not null);
         // Only the change of the display name itself writes a name into the parameters of a statement
         TestTelemetry.AssertCarriesNone(names, activities, metricSnapshots, logRecords, recordSensitiveData);

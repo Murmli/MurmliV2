@@ -59,15 +59,7 @@ public class AdminLockTelemetryTests(PostgresFixture postgres)
             api.FlushMetrics();
         }
 
-        var requests = activities
-            .Where(activity => activity.GetTagItem("url.path") is string path && path.StartsWith("/v1/admin/accounts", StringComparison.Ordinal))
-            .ToList();
-        Assert.Equal(
-            [adminLock.LockPath, adminLock.ChangesPath, adminLock.ListPath],
-            requests.Select(request => (string)request.GetTagItem("url.path")!).Distinct().Order(StringComparer.Ordinal)
-        );
-        Assert.All(requests, request => Assert.Null(request.GetTagItem("url.query")));
-        Assert.All(requests, request => Assert.DoesNotContain(accountId.ToString(), TestTelemetry.Describe(request), StringComparison.OrdinalIgnoreCase));
+        TestTelemetry.AssertNoAccountInUrls(activities, accountId, adminLock.LockPath, adminLock.ChangesPath, adminLock.ListPath);
         Assert.Contains(logRecords, logRecord => logRecord.Exception is not null);
         Assert.Equal(recordSensitiveData, logRecords.Any(logRecord => TestTelemetry.Describe(logRecord).Contains(reason, StringComparison.Ordinal)));
         TestTelemetry.AssertCarriesNone([reason, .. names], activities, metricSnapshots, logRecords, recordSensitiveData);

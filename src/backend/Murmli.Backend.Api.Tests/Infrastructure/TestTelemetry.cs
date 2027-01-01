@@ -88,6 +88,16 @@ internal static class TestTelemetry
         );
     }
 
+    public static void AssertNoAccountInUrls(IEnumerable<Activity> activities, Guid accountId, params string[] expectedPaths)
+    {
+        var requests = activities
+            .Where(activity => activity.GetTagItem("url.path") is string path && path.StartsWith("/v1/admin/accounts", StringComparison.Ordinal))
+            .ToList();
+        Assert.Equal(expectedPaths, requests.Select(request => (string)request.GetTagItem("url.path")!).Distinct().Order(StringComparer.Ordinal));
+        Assert.All(requests, request => Assert.Null(request.GetTagItem("url.query")));
+        Assert.All(requests, request => Assert.DoesNotContain(accountId.ToString(), Describe(request), StringComparison.OrdinalIgnoreCase));
+    }
+
     private static string DescribeValue(MetricType type, MetricPoint point) =>
         type switch
         {
