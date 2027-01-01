@@ -44,12 +44,15 @@ export function describeText(kind: SettingKind, text: string): string {
 	return value === null ? `„${text}“` : describeValue(kind, value);
 }
 
-/** Null where nothing was stored. */
+/** The kind is null for a setting the server no longer knows, the text where nothing was stored. */
 export function describeStoredText(
-	kind: SettingKind,
+	kind: SettingKind | null,
 	text: string | null,
 ): string {
-	return text === null ? "kein Eintrag" : describeText(kind, text);
+	if (text === null) {
+		return "kein Eintrag";
+	}
+	return kind === null ? `„${text}“` : describeText(kind, text);
 }
 
 function parseDuration(text: string): bigint | null {

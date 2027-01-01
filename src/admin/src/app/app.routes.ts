@@ -4,6 +4,7 @@ import { AiModelPrices } from "./ai-model-prices/ai-model-prices/ai-model-prices
 import { AiModels } from "./ai-models/ai-models/ai-models";
 import { AiPause } from "./ai-pause/ai-pause/ai-pause";
 import { AiUsage } from "./ai-usage/ai-usage/ai-usage";
+import { ChangeLog } from "./change-log/change-log/change-log";
 import { MinimumVersions } from "./minimum-versions/minimum-versions/minimum-versions";
 import { NotFound } from "./not-found/not-found";
 import { Settings } from "./settings/settings/settings";
@@ -26,6 +27,7 @@ export const routes: Routes = [
 		component: MinimumVersions,
 		title: "Mindestversion",
 	},
+	{ path: "protokoll", component: ChangeLog, title: "Protokoll" },
 	{
 		path: "credits-preise",
 		component: Settings,

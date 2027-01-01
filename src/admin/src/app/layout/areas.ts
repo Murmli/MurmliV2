@@ -4,6 +4,7 @@ import {
 	lucideCirclePause,
 	lucideCoins,
 	lucideCpu,
+	lucideHistory,
 	lucideKeyRound,
 	lucideLayoutDashboard,
 	lucideShare2,
@@ -47,6 +48,7 @@ export const areas: readonly Area[] = [
 				label: "Mindestversion",
 				icon: lucideSmartphone,
 			},
+			{ path: "/protokoll", label: "Protokoll", icon: lucideHistory },
 		],
 	},
 	{
