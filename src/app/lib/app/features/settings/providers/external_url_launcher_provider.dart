@@ -7,4 +7,5 @@ part 'external_url_launcher_provider.g.dart';
 typedef ExternalUrlLauncher = Future<bool> Function(Uri uri);
 
 @riverpod
-ExternalUrlLauncher externalUrlLauncher(Ref ref) => launchUrl;
+ExternalUrlLauncher externalUrlLauncher(Ref ref) =>
+    (uri) => launchUrl(uri, mode: LaunchMode.externalApplication);

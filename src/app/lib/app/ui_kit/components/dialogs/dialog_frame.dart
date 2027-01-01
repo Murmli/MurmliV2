@@ -4,6 +4,7 @@ import '../../foundations/app_colors.dart';
 import '../../foundations/app_spacing.dart';
 import '../../foundations/app_typography.dart';
 import '../../foundations/themes/buttons/compact_filled_button_theme.dart';
+import '../../foundations/themes/buttons/compact_outlined_button_theme.dart';
 import '../../foundations/themes/buttons/compact_text_button_theme.dart';
 import '../icon_tile.dart';
 
@@ -13,6 +14,7 @@ class DialogFrame extends StatelessWidget {
   const DialogFrame({
     required this.title,
     required this.primaryAction,
+    this.secondaryAction,
     this.icon,
     this.tone = DialogTone.brand,
     this.message,
@@ -31,6 +33,7 @@ class DialogFrame extends StatelessWidget {
   final String? message;
   final Widget? content;
   final Widget primaryAction;
+  final Widget? secondaryAction;
   final String? cancelLabel;
 
   /// Without it the action behind [cancelLabel] is disabled.
@@ -44,6 +47,7 @@ class DialogFrame extends StatelessWidget {
     final icon = this.icon;
     final message = this.message;
     final content = this.content;
+    final secondaryAction = this.secondaryAction;
     final cancelLabel = this.cancelLabel;
     final destructive = tone == DialogTone.destructive;
     return Dialog(
@@ -95,6 +99,11 @@ class DialogFrame extends StatelessWidget {
                     spacing: AppSpacing.space8,
                     children: [
                       primaryAction,
+                      if (secondaryAction != null)
+                        OutlinedButtonTheme(
+                          data: buildCompactOutlinedButtonTheme(context),
+                          child: secondaryAction,
+                        ),
                       if (cancelLabel != null)
                         TextButton(
                           style: buildCompactTextButtonTheme(context).style,

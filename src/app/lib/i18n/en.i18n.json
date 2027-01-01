@@ -148,7 +148,36 @@
         "title": "Delete account?",
         "message": "Your account and all associated data will be deleted immediately and permanently. This cannot be undone.",
         "cancel": "Cancel",
-        "slideToDelete": "Slide to delete"
+        "slideToDelete": "Slide to delete",
+        "subscriptionMessages": {
+          "appStore": "This doesn't end your subscription, you have to cancel it yourself in the App Store. Your remaining credits expire.",
+          "googlePlay": "This doesn't end your subscription, you have to cancel it yourself on Google Play. Your remaining credits expire.",
+          "both": "This doesn't end your subscriptions, you have to cancel them yourself in the App Store and on Google Play. Your remaining credits expire.",
+          "cancelled": "Your remaining credits expire.",
+          "undetermined": "If you still have a subscription, this doesn't end it, and its remaining credits expire."
+        }
+      },
+      "subscriptionNotice": {
+        "title": "Your subscription continues",
+        "titleBoth": "Your subscriptions continue",
+        "titleUndetermined": "Do you still have a subscription?",
+        "appStoreOnThisDevice": "Deleting your account doesn't end your subscription. It keeps renewing and costing you until you cancel it yourself in the App Store.",
+        "googlePlayOnThisDevice": "Deleting your account doesn't end your subscription. It keeps renewing and costing you until you cancel it yourself on Google Play.",
+        "appStoreElsewhere": "Deleting your account doesn't end your subscription. It keeps renewing and costing you until you cancel it yourself in the App Store. To do that, open Settings on your iPhone or iPad, tap your name, then “Subscriptions”.",
+        "googlePlayElsewhere": "Deleting your account doesn't end your subscription. It keeps renewing and costing you until you cancel it yourself on Google Play. To do that, open the Play Store on your Android device, tap your profile picture, then “Payments & subscriptions”.",
+        "bothWithAppStoreOnThisDevice": "Deleting your account doesn't end your subscriptions. One in the App Store and one on Google Play keep renewing until you cancel both yourself. Cancel the one on Google Play on your Android device, in the Play Store under “Payments & subscriptions”.",
+        "bothWithGooglePlayOnThisDevice": "Deleting your account doesn't end your subscriptions. One in the App Store and one on Google Play keep renewing until you cancel both yourself. Cancel the one in the App Store on your iPhone or iPad, in Settings under your name and “Subscriptions”.",
+        "undetermined": "We can't tell right now whether you still have a subscription. Deleting your account doesn't end it. Please check the App Store and Google Play yourself and cancel it there if it still renews.",
+        "manage": "Manage subscription",
+        "continueToDeletion": "Continue to deletion",
+        "cancel": "Cancel",
+        "checking": "Checking your subscription …",
+        "manageFailedDialog": {
+          "title": "Couldn't open your subscriptions",
+          "appStore": "Open Settings on your iPhone or iPad, tap your name, then “Subscriptions”.",
+          "googlePlay": "Open the Play Store, tap your profile picture, then “Payments & subscriptions”.",
+          "confirm": "Got it"
+        }
       },
       "appleDisconnectDialog": {
         "title": "Account deleted",
