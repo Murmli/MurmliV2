@@ -11,6 +11,8 @@ internal static class AdminAccountSteps
 
     public const string CorrectionsPath = "/v1/admin/accounts/credit-corrections";
 
+    public const string AiUsagePath = "/v1/admin/accounts/ai-usage";
+
     public static async Task<SyncTestDevice> SignInAsync(ApiHost api, string displayName)
     {
         var device = await SyncTestDevice.SignInAsync(api, firstSync: false);
@@ -49,6 +51,31 @@ internal static class AdminAccountSteps
             ),
             (operationId ?? Guid.NewGuid()).ToString()
         );
+
+    public static Task<HttpResponseMessage> GetAccountAiUsageAsync(
+        this SyncTestDevice device,
+        Guid accountId,
+        DateOnly? from = null,
+        DateOnly? to = null
+    ) =>
+        device.PostAsync(
+            AiUsagePath,
+            JsonContent.Create(
+                new
+                {
+                    accountId,
+                    from,
+                    to,
+                }
+            )
+        );
+
+    public static Task<AdminAccountAiUsageResponse> ReadAccountAiUsageAsync(
+        this SyncTestDevice device,
+        Guid accountId,
+        DateOnly? from = null,
+        DateOnly? to = null
+    ) => device.GetAccountAiUsageAsync(accountId, from, to).ReadBodyAsync<AdminAccountAiUsageResponse>();
 
     public static async Task<HttpResponseMessage> PostAsync(
         this SyncTestDevice device,

@@ -99,7 +99,7 @@ Je Antwort des Anbieters mit Verbrauch entsteht eine Zeile in `ai.usages`, bevor
 
 Der Admin-Bereich summiert die Tabelle über einen wählbaren Zeitraum ([#326](https://github.com/Murmli/MurmliV2/issues/326)): Zahl der Antworten, Input- und Output-Tokens und [Kosten](#preise-und-kosten), je Tag, Modell und Aktionsart und insgesamt. Die Abfrage steht in `AiUsageReport` (`Murmli.Backend.Api/Admin`), den Endpunkt beschreibt [api.md](api.md#verbrauch-der-ki), die Seite [admin.md](admin.md#verbrauch-der-ki).
 
-- Es gibt nur Summen, keine Auswertung je Konto: Die Antwort enthält weder Konten noch Aufträge.
+- Die Auswertung kennt nur Summen über alle Konten, ihre Antwort enthält weder Konten noch Aufträge. Für ein einzelnes Konto gibt es die [Nutzung je Konto](#nutzung-je-konto).
 - Was in der Tabelle [fehlt](#verbrauch), fehlt auch in den Summen. Die Rechnung des Anbieters kann deshalb höher sein.
 - Tage sind Kalendertage nach deutscher Zeit (`Europe/Berlin`), bei der Zeitumstellung also 23 oder 25 Stunden lang. Welcher Tag heute ist und wann ein Tag beginnt, rechnet nur `GermanCalendar` aus, „heute“ nach dem `TimeProvider`.
 - Eine Aktionsart, die nur eine neuere Version kennt (etwa nach dem Zurückrollen eines Deploys), zählt mit ihrer Kennung mit.
@@ -129,6 +129,17 @@ Jedes Anlegen, Korrigieren und Löschen eines Preises steht im Protokoll `ai.mod
 - Preis und Protokoll schreibt nur `AiModelPriceEditor` (`Murmli.Backend.Api/Admin`), beides in einem `SaveChangesAsync`, also zusammen oder gar nicht ([database.md](database.md#ki)).
 - Es gelten die Regeln des [Protokolls der Einstellungen](billing.md#protokoll): Kein Code ändert oder löscht eine Zeile, sie bleibt ohne Frist, und eine Kontolöschung leert nur `account_id`. Eine abgelehnte Änderung und eine Korrektur, die nichts ändert, bekommen keine Zeile.
 - Eine Korrektur ändert den Tag und die Beträge, nie das Modell. Steht ein Preis beim falschen Modell, löscht man ihn und legt ihn neu an, so passt jede Zeile des Protokolls zu genau einem Modell.
+
+### Nutzung je Konto
+
+Vor einer [Sperre der KI](#ki-eines-kontos-sperren) lässt sich nachsehen, wie viel ein Konto sie nutzt ([#495](https://github.com/Murmli/MurmliV2/issues/495)): Die API nennt einem Menschen mit Zugang zum Admin-Bereich die Zahl der [Aufträge](#aufträge), die ein einzelnes Konto in einem Zeitraum ausgelöst hat, je Tag und insgesamt. Die Abfrage steht in `AdminAccountAiUsageReport` (`Murmli.Backend.Api/Admin`), den Endpunkt beschreibt [api.md](api.md#ki-nutzung-eines-kontos).
+
+- Gezählt wird jeder gestartete Auftrag, gleich wem die Liste gehört, wer ihn bezahlt hat und wie er ausging. Er zählt einmal, auch wenn er wiederholt oder zurückgebucht wurde, und an dem Tag, an dem er gestartet ist. Wird ein Eintrag abgehakt und zurückgeholt, zählt er nur dann erneut, wenn er noch roh ist und für ihn ein neuer Auftrag startet ([Ausgänge](#ausgänge), [Wiederholen](#wiederholen)).
+- Ein Eintrag, der auf Deckung wartet oder wegen einer Sperre oder der [Pause](#ki-pausieren) nicht starten darf, ist noch kein Auftrag und zählt nicht.
+- Hat ein anderes Konto den Auftrag bezahlt und ist es inzwischen gelöscht, fehlt er: Die Abbuchung ist mit dem Zahler verschwunden.
+- Gelesen werden die Abbuchungen in `billing.bookings`, denn `ai.usages` nennt kein Konto. Kostet einmal auch eine Aktion ohne KI Credits, muss die Abfrage sie ausschließen.
+- Mit den Zahlen der [Auswertung](#auswertung) lassen sich diese nicht vergleichen: Dort zählen die Antworten des Anbieters, und ein Auftrag kann mehrere haben oder keine. Für Tage und Zeitraum gelten dieselben Regeln (`AiUsagePeriod`, `GermanCalendar`).
+- Die Antwort nennt nie Einträge, Ergebnisse, Listen, Tokens oder Kosten. Mit dem Beginn seiner Löschung ist die Nutzung eines Kontos nicht mehr abrufbar.
 
 ## KI eines Kontos sperren
 
@@ -318,6 +329,8 @@ Eigener Code schreibt Eingaben und Ergebnisse der KI nie in Logs, Span-Attribute
 | Eine Metrik für den Verbrauch, aufgezeichnet in `AnthropicProvider` ([telemetry.md](telemetry.md#ki)) | Die Kosten je Art der Aktion samt der Aufrufe, deren Antwort nichts taugt, ergeben sich so ohne Auswertung einzelner Spans. |
 | Der Verbrauch jeder Antwort außerdem in der Datenbank ([Verbrauch](#verbrauch)) | Die Metrik kennt weder Auftrag noch Konto und läuft mit ihrer Aufbewahrung aus. Verworfen: Spalten in `ai.item_refinements` (die Zeile verschwindet mit dem Auftrag, und ein Auftrag kann mehrere Antworten haben), eine Konto-Spalte (die Abbuchung kennt das Konto schon), ein Fremdschlüssel auf die Abbuchung (die Zeile überlebt sie), gespeicherte Kosten (die Tokens bleiben richtig, wenn jemand einen Preis nachträgt oder korrigiert). Tokens aus dem Cache des Anbieters fehlen, weil das Backend ihn nicht nutzt: Wer ihn einschaltet, muss sie ergänzen, denn `input_tokens` enthält sie nicht. |
 | Tage der [Auswertung](#auswertung) nach deutscher Zeit, gruppiert in SQL | Die Datenbank liest leicht Hunderttausende Zeilen, die API bekommt nur eine je Tag, Modell und Aktionsart und ergänzt die Tage ohne Verbrauch. Verworfen: Tage nach UTC, eine Antwort kurz nach Mitternacht zählte dann zum Vortag. |
+| Die [Nutzung je Konto](#nutzung-je-konto) nur für ein einzelnes, gezielt genanntes Konto | Entscheidung von Manu (2026-12-31): Wer über eine Sperre der KI entscheidet, muss sehen, wie viel das Konto sie nutzt. Nur dafür ist die Entscheidung aus [#326](https://github.com/Murmli/MurmliV2/issues/326) aufgehoben, Verbrauch nie je Konto auszuwerten. Eine Rangliste und einen Vergleich über mehrere Konten gibt es bewusst nicht. |
+| Die [Nutzung je Konto](#nutzung-je-konto) zählt Abbuchungen | Eine Abbuchung entsteht genau einmal je Auftrag, beim Start, und nennt das auslösende Konto. Verworfen: `ai.usages` (kein Konto, und je Antwort eine Zeile), ein eigener Zähler je Konto und Tag (ein zweiter Stand, der abweichen kann und ältere Aufträge nicht kennt). |
 | Einfacher Index auf `answered_at` | Er reicht. Gemessen am 2026-12-25 in `postgres:18` mit 1 CPU und 2 GiB und 2 Millionen erfundenen Zeilen über drei Jahre: ein Jahr (rund 665.000 Zeilen) in 315 ms, 30 Tage (rund 55.000) in 34 ms, beides über den Index. Verworfen: ein Index, der auch die übrigen Spalten enthält. |
 | Ein [Preis](#preise-und-kosten) gilt nur für genau die Kennung, mit der der Anbieter antwortet | Sie nennt das Modell, das wirklich gearbeitet hat, und ein Preis unter einer anderen Kennung fällt als fehlend auf. Verworfen: das für die Aktion eingetragene Modell (steht nicht am Verbrauch und kann von der Antwort abweichen), ein Vergleich nur nach dem Anfang oder ohne Groß- und Kleinschreibung (träfe auch ein anderes Modell, und die falschen Kosten sähen vollständig aus). |
 | Ein fehlender Preis macht die Summe unvollständig | Zu niedrige Kosten sähen sonst aus wie richtige. Verworfen: mit 0 oder mit dem ersten späteren Preis rechnen. |
