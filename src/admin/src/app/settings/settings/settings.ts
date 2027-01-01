@@ -1,4 +1,5 @@
-import { Component, computed, inject } from "@angular/core";
+import { Component, computed, inject, input } from "@angular/core";
+import { RouterLink } from "@angular/router";
 import { NgIcon, provideIcons } from "@ng-icons/core";
 import { lucideChevronRight } from "@ng-icons/lucide";
 import { HlmButtonImports } from "@spartan-ng/helm/button";
@@ -11,7 +12,7 @@ import { ProgressMessage } from "../../shared/progress-message/progress-message"
 import type { Setting } from "../setting";
 import { SettingItem } from "../setting-item/setting-item";
 import { SettingStore } from "../setting-store";
-import { findSettingText } from "../setting-text";
+import { findSettingText, type SettingPage } from "../setting-text";
 
 interface SettingSection {
 	readonly heading: string;
@@ -28,6 +29,7 @@ interface SettingSection {
 		Message,
 		NgIcon,
 		ProgressMessage,
+		RouterLink,
 		SettingItem,
 	],
 	providers: [SettingStore, provideIcons({ lucideChevronRight })],
@@ -35,15 +37,22 @@ interface SettingSection {
 	templateUrl: "./settings.html",
 })
 export class Settings {
+	/** From the data of the route. */
+	readonly page = input.required<SettingPage>();
 	protected readonly store = inject(SettingStore);
-	protected readonly page = computed(() => {
+	protected readonly content = computed(() => {
 		if (!this.store.list.hasValue()) {
 			return null;
 		}
 		const { appliesWithinSeconds, settings } = this.store.list.value();
 		const sections = new Map<string, SettingSection>();
 		for (const setting of settings) {
-			const { section, label, explanation } = findSettingText(setting.name);
+			const { page, section, label, explanation } = findSettingText(
+				setting.name,
+			);
+			if (page !== this.page()) {
+				continue;
+			}
 			const heading = section ?? label;
 			const known = sections.get(heading) ?? {
 				heading,

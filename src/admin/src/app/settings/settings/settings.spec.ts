@@ -17,6 +17,7 @@ import {
 	findButton,
 	findDialog,
 	findInputs,
+	findLink,
 	loseAnswer,
 	readAlerts,
 	readDialog,
@@ -26,6 +27,7 @@ import {
 	settle,
 } from "../../../testing/page";
 import type { Setting } from "../setting";
+import { findSettingText } from "../setting-text";
 import { Settings } from "./settings";
 
 describe("Settings", () => {
@@ -48,6 +50,12 @@ describe("Settings", () => {
 		storedValue: "11.00:00:00",
 		isValid: true,
 	};
+	const quota: Setting = {
+		...credits,
+		name: "SubscriptionQuota.prodExample",
+		value: "77",
+		storedValue: "77",
+	};
 	const shareable: Setting = {
 		name: "SubscriptionShareable.prodExample",
 		kind: "boolean",
@@ -66,6 +74,7 @@ describe("Settings", () => {
 		TestBed.configureTestingModule({ providers: provideBackend() });
 		backend = TestBed.inject(HttpTestingController);
 		fixture = TestBed.createComponent(Settings);
+		fixture.componentRef.setInput("page", "/credits-preise");
 		page = fixture.nativeElement;
 		await settle();
 		backend.expectOne(tokenUrl).flush({ token: createAccessToken() });
@@ -78,11 +87,17 @@ describe("Settings", () => {
 		backend.verify();
 	});
 
-	const show = (...settings: Setting[]) =>
-		answer(backend.expectOne(settingsUrl), {
+	/** On the page of the first setting. */
+	function show(...settings: Setting[]): Promise<void> {
+		fixture.componentRef.setInput(
+			"page",
+			findSettingText(settings[0].name).page,
+		);
+		return answer(backend.expectOne(settingsUrl), {
 			appliesWithinSeconds: 90,
 			settings,
 		});
+	}
 
 	const expectChange = ({ name }: Setting) =>
 		backend.expectOne({ method: "PUT", url: `${settingsUrl}/${name}` });
@@ -110,14 +125,17 @@ describe("Settings", () => {
 		);
 
 	it("lists each setting with its explanation, readable value and range and says when a change applies", async () => {
-		await show(credits, retention);
+		await show(
+			{ ...credits, name: "SharedSubscriptionMaximumPersons" },
+			{ ...retention, name: "SharedSubscriptionJoinLifetime" },
+		);
 
 		expect(
 			readTexts("p").filter(
-				(text) => text === "Credits, mit denen ein neues Konto beginnt.",
+				(text) => text === "Wie viele Personen eine Abo-Teilung höchstens hat.",
 			),
 		).toHaveLength(1);
-		expect(page.textContent).toContain("StartingCredits");
+		expect(page.textContent).toContain("SharedSubscriptionMaximumPersons");
 		expect(readValues()).toEqual(["1.234", "11 Tage"]);
 		expect(readTexts("[scope=row] + td > p")).toEqual([
 			"Erlaubt: 3 bis 4.000",
@@ -130,31 +148,30 @@ describe("Settings", () => {
 
 	it("puts the settings of a section together, also when others stand between them", async () => {
 		await show(
-			credits,
 			retention,
-			{ ...credits, name: "SharedSubscriptionMaximumPersons" },
-			{ ...credits, name: "RefineShoppingListItemPrice" },
 			{ ...retention, name: "RenewalTolerance" },
+			{ ...retention, name: "RevenueCatDeletionRetention" },
 		);
 
 		expect(readSections()).toEqual([
-			["Credits", "Startguthaben", "Preis für das Bereinigen"],
-			["RevenueCat", "Aufbewahrung der RevenueCat-Ereignisse"],
-			["Abo-Teilung", "Höchstzahl der Personen"],
-			["Abo", "Toleranz nach dem Abo-Ende"],
+			[
+				"RevenueCat",
+				"Aufbewahrung der RevenueCat-Ereignisse",
+				"Aufbewahrung der Löschvermerke für RevenueCat",
+			],
+			["Toleranzen", "Toleranz nach dem Abo-Ende"],
 		]);
 	});
 
 	it("keeps the settings per product together by kind and names their product", async () => {
-		await show(
-			{ ...credits, name: "SubscriptionQuota.prodA" },
-			{ ...shareable, name: "SubscriptionShareable.prodA" },
-			{ ...credits, name: "SubscriptionQuota.prodB" },
-		);
+		await show({ ...quota, name: "SubscriptionQuota.prodA" }, credits, {
+			...quota,
+			name: "SubscriptionQuota.prodB",
+		});
 
 		expect(readSections()).toEqual([
 			["Kontingent", "prodA", "prodB"],
-			["Abo teilbar", "prodA"],
+			["Credits", "Startguthaben"],
 		]);
 		expect(
 			readTexts("p").filter((text) =>
@@ -165,16 +182,16 @@ describe("Settings", () => {
 
 	it("shows settings it does not know with their technical name in a section of their own", async () => {
 		await show(
-			credits,
+			retention,
 			{ ...credits, name: "SomethingNew.prodA" },
 			{ ...credits, name: "SomethingElse" },
 		);
 
 		expect(readSections()).toEqual([
-			["Credits", "Startguthaben"],
+			["RevenueCat", "Aufbewahrung der RevenueCat-Ereignisse"],
 			["Weitere", "SomethingNew.prodA", "SomethingElse"],
 		]);
-		expect(readValues()).toEqual(["1.234", "1.234", "1.234"]);
+		expect(readValues()).toEqual(["11 Tage", "1.234", "1.234"]);
 	});
 
 	it.each([
@@ -183,7 +200,7 @@ describe("Settings", () => {
 	])(
 		"says that the default applies when the database holds %s",
 		async (storedValue, note) => {
-			await show({ ...credits, storedValue, isValid: false }, retention);
+			await show({ ...credits, storedValue, isValid: false }, quota);
 
 			const [invalid, valid] = page.querySelectorAll("tbody");
 			expect(invalid.textContent).toContain(note);
@@ -341,7 +358,7 @@ describe("Settings", () => {
 	});
 
 	it("sends the new value once with the stored text the person saw and shows the answer", async () => {
-		await show({ ...credits, storedValue: "+1234" }, retention);
+		await show({ ...credits, storedValue: "+1234" }, quota);
 		await click("Ändern: Startguthaben");
 		await enter("2.000");
 		await click("Speichern");
@@ -356,7 +373,7 @@ describe("Settings", () => {
 		await click("Speichern");
 		await answer(change, { ...credits, value: "2000", storedValue: "2000" });
 
-		expect(readValues()).toEqual(["2.000", "11 Tage"]);
+		expect(readValues()).toEqual(["2.000", "77"]);
 		expect(page.querySelector("tbody [role=status]")?.textContent).toBe(
 			"Gespeichert. Der neue Wert gilt spätestens nach 1 Minute und 30 Sekunden überall.",
 		);
@@ -495,7 +512,7 @@ describe("Settings", () => {
 	);
 
 	it("shows the value of the other person after a conflict, keeps the entry and lets the person decide again", async () => {
-		await show(credits, retention);
+		await show(credits, quota);
 		await click("Verlauf: Startguthaben");
 		await answer(expectHistory(credits), { changes: [] });
 		await click("Ändern: Startguthaben");
@@ -505,7 +522,7 @@ describe("Settings", () => {
 		await refuse(expectChange(credits), 409, "setting-changed");
 		await show(
 			{ ...credits, value: "3000", storedValue: "3000" },
-			{ ...retention, value: "12.00:00:00", storedValue: "12.00:00:00" },
+			{ ...quota, value: "78", storedValue: "78" },
 		);
 		await answer(expectHistory(credits), {
 			changes: [
@@ -521,7 +538,7 @@ describe("Settings", () => {
 		expect(readAlert()).toContain(
 			"Der Wert wurde inzwischen geändert, jetzt gilt 3.000.",
 		);
-		expect(readValues()).toEqual(["3.000", "11 Tage"]);
+		expect(readValues()).toEqual(["3.000", "77"]);
 		expect(page.textContent).toContain("Erika Beispiel");
 		expect(readEntry()).toEqual(["2000"]);
 		expect(readDialog()).toBeNull();
@@ -752,42 +769,54 @@ describe("Settings", () => {
 			vi.unstubAllGlobals();
 		});
 
-		it("copies the values in force as one JSON object of texts", async () => {
+		it("copies the values in force of all pages as one JSON object of texts", async () => {
 			await show(
-				{ ...credits, storedValue: "12a", isValid: false },
 				retention,
+				{ ...credits, storedValue: "12a", isValid: false },
 				shareable,
 			);
 			await click("BILLING_DEFAULTS kopieren");
 
 			expect(writeText).toHaveBeenCalledExactlyOnceWith(
-				'{"StartingCredits":"1234","RevenueCatEventRetention":"11.00:00:00","SubscriptionShareable.prodExample":"true"}',
+				'{"RevenueCatEventRetention":"11.00:00:00","StartingCredits":"1234","SubscriptionShareable.prodExample":"true"}',
 			);
 		});
 
+		it.each([credits, shareable])(
+			"leads to the values from the page of $name",
+			async (setting) => {
+				await show(setting);
+
+				expect(page.querySelector("app-copy-text")).toBeNull();
+				expect(findLink("Technik").getAttribute("href")).toBe("/technik");
+			},
+		);
+
 		it("withdraws its confirmation once a value has changed and then copies the new value", async () => {
-			await show(credits);
+			await show(retention);
 			await click("BILLING_DEFAULTS kopieren");
 
 			expect(readTexts("app-copy-text [role=status]")).toEqual([
 				"BILLING_DEFAULTS kopiert.",
 			]);
 
-			await click("Ändern: Startguthaben");
-			await enter("2000");
+			await click("Ändern: Aufbewahrung der RevenueCat-Ereignisse");
+			await enter("12", "0", "0", "0");
 			await click("Speichern");
 			await click("Ändern");
-			await answer(expectChange(credits), {
-				...credits,
-				value: "2000",
-				storedValue: "2000",
+			await answer(expectChange(retention), {
+				...retention,
+				value: "12.00:00:00",
+				storedValue: "12.00:00:00",
 			});
 
 			expect(readTexts("app-copy-text [role=status]")).toEqual([""]);
 
 			await click("BILLING_DEFAULTS kopieren");
 
-			expect(writeText).toHaveBeenLastCalledWith('{"StartingCredits":"2000"}');
+			expect(writeText).toHaveBeenLastCalledWith(
+				'{"RevenueCatEventRetention":"12.00:00:00"}',
+			);
 		});
 	});
 });
