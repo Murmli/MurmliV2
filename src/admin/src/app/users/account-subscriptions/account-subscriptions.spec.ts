@@ -135,9 +135,13 @@ describe("AccountSubscriptions", () => {
 			expect(readAlerts()).toEqual([]);
 		});
 
-		it("shows an expired and a refunded one, in the order of the answer", async () => {
+		it("shows a refunded one as not active although RevenueCat reports it as active, and an expired one, in the order of the answer", async () => {
 			await show([
-				{ ...expired, refundedPeriodStartsAt: expired.paidPeriodStartsAt },
+				{
+					...running,
+					isActive: false,
+					refundedPeriodStartsAt: running.paidPeriodStartsAt,
+				},
 				{ ...expired, isSandbox: true },
 			]);
 
@@ -145,8 +149,8 @@ describe("AccountSubscriptions", () => {
 				[
 					"Produkt prodExample",
 					"Nicht aktiv",
-					"Status bei RevenueCat Abgelaufen",
-					"Verlängerung Verlängert sich nicht",
+					"Status bei RevenueCat Aktiv",
+					"Verlängerung Verlängert sich",
 					`Zeitraum ${period}`,
 					`Zuletzt bezahlt ${period}`,
 					"Erstattet Zeitraum ab 01.06.2026, 08:05 Uhr",
@@ -160,29 +164,6 @@ describe("AccountSubscriptions", () => {
 					"Verlängerung Verlängert sich nicht",
 					`Zeitraum ${period}`,
 					`Zuletzt bezahlt ${period}`,
-					"Zuletzt abgefragt 02.06.2026, 09:30 Uhr",
-				],
-			]);
-		});
-
-		it("shows a refunded one as not active although RevenueCat reports it as active again", async () => {
-			await show([
-				{
-					...running,
-					isActive: false,
-					refundedPeriodStartsAt: running.paidPeriodStartsAt,
-				},
-			]);
-
-			expect(readCards()).toEqual([
-				[
-					"Produkt prodExample",
-					"Nicht aktiv",
-					"Status bei RevenueCat Aktiv",
-					"Verlängerung Verlängert sich",
-					`Zeitraum ${period}`,
-					`Zuletzt bezahlt ${period}`,
-					"Erstattet Zeitraum ab 01.06.2026, 08:05 Uhr",
 					"Zuletzt abgefragt 02.06.2026, 09:30 Uhr",
 				],
 			]);
