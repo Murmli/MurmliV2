@@ -354,6 +354,53 @@ void main() {
           isReportedAs(outcome),
         );
       });
+
+      test('${outcome.name} after a first try that only read the invitations '
+          'of a gone list needs a cause such as ${fault.name}', () {
+        List<String> checkSecondTry({
+          required MembershipOperationKind kind,
+          SharingFault? requestFault,
+          AccountAccess? before = withoutSharing,
+          ScopeAccess access = ScopeAccess.none,
+        }) => check(
+          outcome,
+          kind: kind,
+          requestFault: requestFault,
+          repeatsAfterFailure: true,
+          rightsBefore: before,
+          access: access,
+        );
+
+        for (final kind in [
+          MembershipOperationKind.createInvitation,
+          MembershipOperationKind.revokeInvitation,
+        ]) {
+          expect(checkSecondTry(kind: kind, requestFault: fault), isEmpty);
+          for (final reported in [
+            checkSecondTry(kind: kind),
+            checkSecondTry(
+              kind: kind,
+              requestFault: fault,
+              before: fullAccountAccess,
+            ),
+            checkSecondTry(kind: kind, requestFault: fault, before: null),
+            checkSecondTry(
+              kind: kind,
+              requestFault: fault,
+              access: ScopeAccess.owner,
+            ),
+          ]) {
+            expect(reported, isReportedAs(outcome));
+          }
+        }
+        expect(
+          checkSecondTry(
+            kind: MembershipOperationKind.removeMember,
+            requestFault: fault,
+          ),
+          isReportedAs(outcome),
+        );
+      });
     }
 
     test('an offline device gets nothing, whether it tries twice or not', () {

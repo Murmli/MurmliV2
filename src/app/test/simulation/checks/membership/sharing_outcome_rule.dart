@@ -171,7 +171,16 @@ bool _isJustified(
   // Without a revocation it is that of the invitation the sheet had to create.
   final rejection = (last ?? received.lastOrNull)?.rejection;
   final isRoundFailed = roundFault != null && !attempt.repeatsAfterFailure;
-  final lastingRequestFault = attempt.repeatsAfterFailure ? null : requestFault;
+  // The first try only read the invitations, the fault waits for a change.
+  final isFaultLeftForSecondTry =
+      (kind == MembershipOperationKind.createInvitation ||
+          kind == MembershipOperationKind.revokeInvitation) &&
+      _deniesSharing(rightsBefore) &&
+      hasNoAccess;
+  final lastingRequestFault =
+      attempt.repeatsAfterFailure && !isFaultLeftForSecondTry
+      ? null
+      : requestFault;
   final isRejectedForRight =
       rejection ==
       (kind == MembershipOperationKind.acceptOwnershipOffer
