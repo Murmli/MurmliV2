@@ -48,7 +48,7 @@ public sealed class BillingSettingsEditor
         string settingName,
         CancellationToken cancellationToken = default
     ) =>
-        Find(settingName) is null
+        defaults.Find(settingName) is null
             ? null
             : await context
                 .Set<BillingSettingChange>()
@@ -73,7 +73,7 @@ public sealed class BillingSettingsEditor
         CancellationToken cancellationToken = default
     )
     {
-        if (Find(settingName) is not { } setting)
+        if (defaults.Find(settingName) is not { } setting)
         {
             return new BillingSettingChangeResult(BillingSettingChangeStatus.SettingNotFound);
         }
@@ -147,8 +147,6 @@ public sealed class BillingSettingsEditor
             return BillingSettingChangeStatus.AccountGone;
         }
     }
-
-    private BillingSetting? Find(string settingName) => defaults.Settings.SingleOrDefault(setting => setting.Name == settingName);
 
     private BillingSettingState Describe(BillingSetting setting, string? storedValue)
     {

@@ -15,6 +15,8 @@ internal sealed class BillingDefaults(IOptions<BillingOptions> options)
 
     public bool Contains(string settingName) => values.ContainsKey(settingName);
 
+    public BillingSetting? Find(string settingName) => Settings.SingleOrDefault(setting => setting.Name == settingName);
+
     public string Get(BillingSetting setting) => values[setting.Name]!;
 
     // Null for anything but a JSON object with unique names; a value that is no text, number or boolean becomes null
