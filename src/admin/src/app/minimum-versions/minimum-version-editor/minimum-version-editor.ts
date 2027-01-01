@@ -38,7 +38,7 @@ import {
 import {
 	describeStore,
 	excludesMoreVersions,
-	readVersion,
+	isVersion,
 } from "../minimum-version-value";
 
 @Component({
@@ -117,9 +117,7 @@ export class MinimumVersionEditor {
 			readonly(path, { when: () => this.isBusy() });
 			hidden(path.version, { when: () => this.isRemoval() });
 			validate(path.version, ({ value }) =>
-				readVersion(value().trim()) === null
-					? { kind: "unreadable" }
-					: undefined,
+				isVersion(value().trim()) ? undefined : { kind: "unreadable" },
 			);
 			validateReason(path.reason);
 		},
