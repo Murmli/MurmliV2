@@ -26,12 +26,14 @@ public class AdminAccountTelemetryTests(PostgresFixture postgres)
         const string failingReason = "reason Sparrowhawk";
         const string rejectedReason = "reason Oystercatcher";
         const string textAmount = "Chaffinch";
+        const string product = "prodWagtail";
         const int startingCredits = 554637;
         const int credit = 918273;
         const int deduction = 827364;
         const int uncovered = 736455;
         const int failing = 263544;
         const long notAllowed = 5463728191;
+        const int quota = 645372;
         const int balance = startingCredits + credit - deduction;
         var activities = new List<Activity>();
         var logRecords = new List<LogRecord>();
@@ -43,7 +45,9 @@ public class AdminAccountTelemetryTests(PostgresFixture postgres)
                 connectionString,
                 new Dictionary<string, string?>
                 {
-                    ["Billing:Defaults"] = BillingDefaultsJson.With($$"""{"StartingCredits":{{startingCredits}}}"""),
+                    ["Billing:Defaults"] = BillingDefaultsJson.With(
+                        $$"""{"StartingCredits":{{startingCredits}},"SubscriptionQuota.{{product}}":{{quota}}}"""
+                    ),
                     ["Telemetry:RecordSensitiveData"] = recordSensitiveData ? "true" : "false",
                 },
                 activities: activities,
@@ -80,6 +84,11 @@ public class AdminAccountTelemetryTests(PostgresFixture postgres)
             Assert.Equal(balance, credits.Account.Balance);
             Assert.Equal([-deduction, credit], credits.Corrections.Select(correction => correction.Amount).Order());
             await AssertAnswerAsync(admin.GetAccountAiUsageAsync(accountId), HttpStatusCode.OK);
+            var subscription = RevenueCatSteps.CreateSubscription("sub1", 0, 30);
+            subscription["product_id"] = product;
+            api.RevenueCat.SetSubscriptions(accountId, subscription);
+            Assert.True((await admin.ReadRefreshedSubscriptionsAsync(accountId)).SubscriptionChanged);
+            Assert.Equal(product, Assert.Single((await admin.ReadAccountSubscriptionsAsync(accountId)).Subscriptions).ProductId);
             api.FlushMetrics();
         }
 
@@ -94,11 +103,12 @@ public class AdminAccountTelemetryTests(PostgresFixture postgres)
             failingReason,
             rejectedReason,
             textAmount,
+            product,
         ];
         string[] sensitiveValues =
         [
             .. texts,
-            .. new[] { startingCredits, credit, deduction, uncovered, failing, notAllowed, startingCredits + credit, balance }.Select(amount =>
+            .. new[] { startingCredits, credit, deduction, uncovered, failing, notAllowed, quota, startingCredits + credit, balance }.Select(amount =>
                 $"{amount}"
             ),
         ];
@@ -108,7 +118,9 @@ public class AdminAccountTelemetryTests(PostgresFixture postgres)
             AdminAccountSteps.AiUsagePath,
             AdminAccountSteps.CorrectionsPath,
             AdminAccountSteps.CreditsPath,
-            AdminAccountSteps.SearchPath
+            AdminAccountSteps.SearchPath,
+            AdminAccountSteps.SubscriptionRefreshesPath,
+            AdminAccountSteps.SubscriptionsPath
         );
         Assert.Contains(
             activities,

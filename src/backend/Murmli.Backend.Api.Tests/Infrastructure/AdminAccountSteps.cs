@@ -15,6 +15,10 @@ internal static class AdminAccountSteps
 
     public const string AiUsagePath = "/v1/admin/accounts/ai-usage";
 
+    public const string SubscriptionsPath = "/v1/admin/accounts/subscriptions";
+
+    public const string SubscriptionRefreshesPath = "/v1/admin/accounts/subscription-refreshes";
+
     public static async Task<SyncTestDevice> SignInAsync(ApiHost api, string displayName)
     {
         var device = await SyncTestDevice.SignInAsync(api, firstSync: false);
@@ -91,6 +95,18 @@ internal static class AdminAccountSteps
         DateOnly? from = null,
         DateOnly? to = null
     ) => device.GetAccountAiUsageAsync(accountId, from, to).ReadBodyAsync<AdminAccountAiUsageResponse>();
+
+    public static Task<HttpResponseMessage> GetAccountSubscriptionsAsync(this SyncTestDevice device, Guid accountId) =>
+        device.PostAsync(SubscriptionsPath, JsonContent.Create(new { accountId }));
+
+    public static Task<AdminAccountSubscriptionsResponse> ReadAccountSubscriptionsAsync(this SyncTestDevice device, Guid accountId) =>
+        device.GetAccountSubscriptionsAsync(accountId).ReadBodyAsync<AdminAccountSubscriptionsResponse>();
+
+    public static Task<HttpResponseMessage> RefreshAccountSubscriptionsAsync(this SyncTestDevice device, Guid accountId) =>
+        device.PostAsync(SubscriptionRefreshesPath, JsonContent.Create(new { accountId }));
+
+    public static Task<AdminSubscriptionRefreshResponse> ReadRefreshedSubscriptionsAsync(this SyncTestDevice device, Guid accountId) =>
+        device.RefreshAccountSubscriptionsAsync(accountId).ReadBodyAsync<AdminSubscriptionRefreshResponse>();
 
     public static Task<HttpResponseMessage> PostJsonAsync(
         this SyncTestDevice device,

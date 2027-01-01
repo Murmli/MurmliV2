@@ -16,8 +16,6 @@ public class SubscriptionRefreshTests(PostgresFixture postgres) : IClassFixture<
 
     private const string OtherAuthUserId = "AuthUser0000000000000000000002";
 
-    private const string StoreUnavailable = "tag:murmli.de,2026:store-unavailable";
-
     // Of the product that RevenueCatSteps uses
     private const int Quota = 50;
 
@@ -143,7 +141,7 @@ public class SubscriptionRefreshTests(PostgresFixture postgres) : IClassFixture<
 
             var report = await ReportPurchaseAsync(api, AuthUserId);
 
-            Assert.Equal((HttpStatusCode.BadGateway, StoreUnavailable), (report.StatusCode, report.ProblemType));
+            Assert.Equal((HttpStatusCode.BadGateway, TestProblemTypes.StoreUnavailable), (report.StatusCode, report.ProblemType));
             Assert.Equal(failure != "tooSlow", await IsActiveAsync(api, accountId));
         }
 
@@ -608,7 +606,7 @@ public class SubscriptionRefreshTests(PostgresFixture postgres) : IClassFixture<
 
         var report = await ReportPurchaseAsync(api, AuthUserId);
 
-        Assert.Equal((HttpStatusCode.BadGateway, StoreUnavailable), (report.StatusCode, report.ProblemType));
+        Assert.Equal((HttpStatusCode.BadGateway, TestProblemTypes.StoreUnavailable), (report.StatusCode, report.ProblemType));
         api.TimeProvider.Advance(TimeSpan.FromSeconds(30));
         Assert.True(await RefreshAsync(api, AuthUserId));
         Assert.True(await IsActiveAsync(api, accountId));
